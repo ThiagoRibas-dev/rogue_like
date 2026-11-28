@@ -1,0 +1,31 @@
+{
+  "vow_of_nonviolence": {
+    "id": "vow_of_nonviolence",
+    "name": "Vow of Nonviolence",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "You forsake lethal violence against humanoids and helpless foes, gaining a +4 bonus to Save DC for nonlethal or incapacitating spells, powers, and special attacks (Book of Exalted Deeds p. 47).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "sacred_vow"
+    },
+    "invariantProfile": {
+      "trackId": "vow_of_nonviolence",
+      "watchedRules": ["no_lethal_harm_on_humanoids_or_helpless", "alignment_must_match_allowed"],
+      "atoneable": true,
+      "allowedAlignments": ["LG", "NG", "CG"]
+    },
+    "modifiers": [
+      {
+        "id": "von_nonlethal_dc",
+        "target": "save_dc",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": ["damage_mode:nonlethal"]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "dragon_cohort": {
+    "id": "dragon_cohort",
+    "name": "Dragon Cohort",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "isFighterBonusFeat": false,
+    "description": "You gain a dragon cohort as per Leadership, treating the dragon's Effective Character Level as 3 lower than listed.",
+    "cohortEclReduction": 3,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_character_level",
+          "minLevel": 9
+        },
+        {
+          "type": "has_tag",
+          "tag": "language:draconic"
+        }
+      ]
+    },
+    "modifiers": [],
+    "ruleOverrides": [],
+    "activatedAbilities": []
+  }
+}

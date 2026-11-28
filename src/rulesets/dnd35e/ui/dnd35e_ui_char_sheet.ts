@@ -247,7 +247,7 @@ export function projectCharacterSheetData(actor: unknown): UICharacterSheetModel
     touchAc: ac?.touchAC ?? BASE_AC_SCORE + dexMod,
     flatFootedAc: ac?.flatFootedAC ?? BASE_AC_SCORE,
     babTotal: chassis.totalBab,
-    initiativeBonus: dexMod,
+    initiativeBonus: evalResult?.dagResult.initiativeBonus ?? dexMod,
     grappleBonus: chassis.totalBab + strMod,
     combatSummary: attackGroups.map((g) => ({
       title: g.label,

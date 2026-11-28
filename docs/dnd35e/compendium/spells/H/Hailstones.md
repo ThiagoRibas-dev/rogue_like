@@ -1,0 +1,61 @@
+# Hailstones
+*(Evocation [Cold] — Savage Species 67; Spell Compendium 109)*
+
+- **Level:** Anagakok 3, Beholder Mage 3, Chameleon 3, Deathwalker 3, Fleshcrafter 3, Sha’ir 3, Sorcerer/Wizard 3, Soul Reaper 3
+- **School:** Evocation [Cold]
+- **Components:** V, S, M
+- **Casting Time:** 1 standard action
+- **Range:** Medium (100ft + 10ft / level)
+- **Target/Effect/Area:** You and touched objects weighing up to 50 pounds / level
+- **Duration:** Instantaneous
+- **Saving Throw:** None
+- **Spell Resistance:** Yes
+
+---
+
+## Description
+
+The crystal globes in your hand vibrate intensely before turning ice-cold. As you hurl them, they resemble balls of ice, an observation borne true when they strike and shatter into a shower of ice crystals. You create frigid hailstones that strike your enemies. You must succeed on a ranged touch attack to hit with a globe. Each hailstone.deals 5d6 points of cold damage. For every five caster levels, you gain an additional hailstone (maximum of four stones at 20th level), and all globes must be aimed at enemies that are all within 30 feet of each other. Material Component: A handful of crystal globes.
+
+
+Halaster’s Blacksphere [Forgotten Realms: City of Splendor—Waterdeep 153] Evocation [Force] Level: Anagakok 8, Beholder Mage 8, Deathwalker 8, Fleshcrafter 8, Sha’ir 8, Sorcerer/Wizard 8, Soul Reaper 8, Sublime Chord 8 Components: V, S, M Casting Time: 1 standard action Range: Medium (100 ft + 10 ft / level) Area: 10ft-radius burst and globe Duration: 2d4 rounds + 1 round / level Saving Throw: Reflex half; see text Spell Resistance: Yes This spell creates a burst of black force. The force burst causes 1d6 points of force damage per caster level (max 20d6) and envelops the affected area in a sphere of force with a radius of 10 feet, trapping creatures within. A successful Reflex save reduces the damage by half and negates the entrapment effect. Creatures trapped inside cannot escape except by those methods that can bypass or destroy a wall of force. This spell can be used in lieu of wall of force as part of creating a bead of force. Material Component: A small piece of charcoal and a small piece of onyx.
+
+
+Halaster’s Fetch I [Forgotten Realms: City of Splendor— Waterdeep 153] Conjuration (Calling) Level: Anagakok 4, Beholder Mage 4, Chameleon 4, Deathwalker 4, Fleshcrafter 4, Sha’ir 4, Sorcerer/Wizard 4, Soul Reaper 4, Sublime Chord 4 As summon monster I, except that called creatures do not disappear at the end of the spell’s duration. However, they become freewilled and outside the control of the caller after the spell expires.
+
+
+Halaster’s Fetch II [Forgotten Realms: City of Splendor— Waterdeep 153] Conjuration (Calling) Level: Anagakok 5, Beholder Mage 5, Chameleon 5, Deathwalker 5, Fleshcrafter 5, Sha’ir 5, Sorcerer/Wizard 5, Soul Reaper 5, Sublime Chord 5 As summon monster II, except that called creatures do not disappear at the end of the spell’s duration. However, they become freewilled and outside the control of the caller after the spell expires.
+
+
+Halaster’s Fetch III [Forgotten Realms: City of Splendor—Waterdeep 153] Conjuration (Calling) Level: Anagakok 6, Beholder Mage 6, Chameleon 6, Deathwalker 6, Fleshcrafter 6, Sha’ir 6, Sorcerer/Wizard 6, Soul Reaper 6, Sublime Chord 6 As summon monster III, except that called creatures do not disappear at the end of the spell’s duration. However, they become freewilled and outside the control of the caller after the spell expires.
+
+
+Halaster’s Fetch IV [Forgotten Realms: City of Splendor—Waterdeep 153] Conjuration (Calling) Level: Anagakok 7, Beholder Mage 7, Deathwalker 7, Fleshcrafter 7, Sha’ir 7, Sorcerer/Wizard 7, Soul Reaper 7, Sublime Chord 7 As summon monster IV, except that called creatures do not disappear at the end of the spell’s duration. However, they become freewilled and outside the control of the caller after the spell expires.
+
+
+Halaster’s Fetch V [Forgotten Realms: City of Splendor— Waterdeep 153] Conjuration (Calling) Level: Anagakok 8, Beholder Mage 8, Deathwalker 8, Fleshcrafter 8, Sha’ir 8, Sorcerer/Wizard 8, Soul Reaper 8, Sublime Chord 8 As summon monster V, except that called creatures do not disappear at the end of the spell’s duration. However, they become freewilled and outside the control of the caller after the spell expires.
+
+
+Halaster’s Fetch VI [Forgotten Realms: City of Splendor—Waterdeep 154] Conjuration (Calling)  Level: Anagakok 9, Beholder Mage 9, Deathwalker 9, Fleshcrafter 9, Sha’ir 9, Sorcerer/Wizard 9, Soul Reaper 9, Sublime Chord 9 As summon monster VI, except that called creatures do not disappear at the end of the spell’s duration. However, they become freewilled and outside the control of the caller after the spell expires.
+
+
+Halaster’s Image Swap [Forgotten Realms: City of Splendor—Waterdeep 154] Conjuration (Teleportation) Level: Anagakok 4, Bard 4, Beholder Mage 4, Chameleon 4, Deathwalker 4, Fleshcrafter 4, Sha’ir 4, Sorcerer/Wizard 4, Soul Reaper 4, Sublime Chord 4, Vigilante 4 Components: V Casting Time: 1 standard action Range: Medium (100 ft + 10 ft / level) Target: You and touched objects weighing up to 50 pounds / level Duration: Instantaneous Saving Throw: None and Will negates (object) Spell Resistance: No and Yes (object) You instantly swap locations with a projected image. You always arrive exactly where your image previously stood, and you leave a projected image in your wake. To anyone incapable of discerning that the projected image is an illusion, the image swap occurs without visual clue. To anyone capable of discerning that the projected image is an illusion, the image swap is effectively identical to a dimension door. This spell has no effect if you do not have a projected image in effect. Unlike teleport spells, use of Halaster’s image swap does not count as breaking one’s line of sight with a projected image. Material Component: A small replica of you (a doll).
+
+
+Halaster’s Light Step [Forgotten Realms: City of Splendor—Waterdeep 154] Transmutation Level: Anagakok 2, Bard 2, Beholder Mage 2, Chameleon 2, Deathwalker 2, Fleshcrafter 2, Sha’ir 2, Sorcerer/Wizard 2, Soul Reaper 2, Spellthief 2, Suel Arcanamach 2, Vigilante 2 As fly, except Halaster’s light step provides a maximum speed of 30 feet (20 feet if the subject wears medium or heavy armor). Additionally, the subject cannot ascend or descend vertically unless hovering 1 foot or less above terrain that ascends or descents at an angle of less than 45 degrees. The practical impact of this spell is to allow the recipient to walk along reasonably level terrain without leaving tracks and to stride across chasms at will. It also adds a +15 circumstance bonus on Climb checks, and a +10 circumstance bonus on Move Silently checks (which does not stack with the bonus provided by boots of elvenkind), and negates any change of falling. When this spell is used in combination with levitate, the combined effect is equivalent to the slow-speed fly spell. It provides no additional benefit if used in combination with fly.
+
+
+Halaster’s Scrying Cage [Expeditions to Undermountain 219] Abjuration Level: Anagakok 9, Beholder Mage 9, Deathwalker 9, Fleshcrafter 9, Sha’ir 9, Sorcerer/Wizard 9, Soul Reaper 9, Sublime Chord 9 Components: V, S, M Casting Time: 10 minutes Range: Close (25 ft + 5 ft / 2 levels) Area: One 10 cubic foot / level. Duration: Permanent Saving Throw: None Spell Resistance: No This spell modifies the functioning of all divination spells and spell-like abilities into, out of, and within its area of effect, and it bars the functioning of all divination (scrying) spells into, out of, and within its area of effect. If the spell is cast in an area adjoining or overlapping another scrying cage, the effects of both spells merge to create a single scrying cage. Undermountain, the greatest dungeon of Faerûn, is believed to have been enclosed within the largest scrying cage in existence in the Realms by means of this combinatorial effect. When this spell is cast within, into, or out of a scrying cage, divination (scrying) spells simply fail to work and the spell is wasted. Other divination spells cannot bypass any continuous physical barrier, such as a wall, ceiling or floor. Such spells can pass through any aperture, even one as small as a keyhole. Material Component: Diamond dust worth 1,000 gp.
+
+
+Halaster’s Shaking Hand [Forgotten Realms: City of Splendor—Waterdeep 154].Evocation Level: Anagakok 6, Beholder Mage 6, Chameleon 6, Deathwalker 6, Fleshcrafter 6, Sha’ir 6, Sorcerer/Wizard 6, Soul Reaper 6, Sublime Chord 6 As Bigby’s interposing hand, except that the hand can grapple the magic hand created by the following spells: Bigby’s clenched fist, Bigby’s crushing hand, Bigby’s forceful hand, and Bigby’s grasping hand. The shaking hand gets one grapple attack per round. Its grapple bonus against another magic hand is your level + your Intelligence or Charisma modifier (for wizards or sorcerers, respectfully), +9 for the hand’s Strength score (29), and +4 for being Large. Once grappled, a magic hand can only escape the shaking hand by making an opposed grapple check, unless the duration of the grappled hand exceeds the duration of the shaking hand. In cases where no Strength score is given, assume the magic hand has a Strength score of 17 + twice the level of the spell. Once a grapple is broken, nothing prevents your shaking hand from attempting another grapple check. For example, a wizard using Halaster’s shaking hand to grapple a sorcerer’s Bigby’s forceful hand, rolls an 10 on a d20, adds +4 for his own Intelligence score (18), adds +9 for the hand’s Strength score (29), and adds +4 for the hand’s size (Large), for a total of 27. The sorcerer rolls an 14 on a d20, adds +4 for his own Charisma score (18), adds +8 for the hand’s Strength score (27), and adds +4 for the hand’s size (Large), for a total of 30. the “handshake” (grapple) lasts for at least 1 more round. If however, the sorcerer had rolled a 15 or higher, the handshake would have been broken, at least until the shaking hand successfully grappled the forceful hand again.
+
+
+Halaster’s Teleport Cage [Expedition to Undermountain 219; Forgotten Realms: City of Splendor—Waterdeep 155] Abjuration Level: Anagakok 9, Beholder Mage 9, Deathwalker 9, Fleshcrafter 9, Sha’ir 9, Sorcerer/Wizard 9, Soul Reaper 9, Sublime Chord 9 Components: V, S, M Casting Time: 10 minutes Range: Close (25 ft + 5 ft / 2 levels) Area: One 10ft-cube / level. Duration: Permanent Saving Throw: None Spell Resistance: No This spell modifies the functioning of all conjuration (teleportation) spells and spell-like abilities, including dimension door, greater teleport, refuge, teleport, teleportation circle, and word of recall, into, out of, and within its area of effect. If the spell is cast in an area adjoining or overlapping another teleport cage, the effects of both spells merge to create a single teleport cage, Undermountain, the greatest dungeon of Faerûn, is believed to have been enclosed within the largest teleport cage in existence in the Realms by means of this combinatorial effect. When this spell is cast within a teleport cage, such translocation spells simply transport all affected creatures and objects to another random location within the teleport cage, For example, if a wizard casts teleport with in the confines of Undermountain, the encompassing teleport cage would cause him to appear at an other random location within the great dungeon. When a caster outside the area encompassed by a teleport cage attempts to teleport into it, this spell redirects his destination to an other random location reachable by the spell. For example, if a 9th-level wizard in the city above attempted to teleport into the depths of Undermountain, the encompassing teleport cage would cause him to appear at another random location with in 900 miles of the place where he cast the spell. Material Component: Diamond dust worth 1,000 gp.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Savage Species 67; Spell Compendium 109

@@ -1,0 +1,76 @@
+{
+  "sanctified_creature": {
+    "templateId": "sanctified_creature",
+    "name": "Sanctified Creature",
+    "sourceOrigin": "non_srd",
+    "kind": "acquired",
+    "targetCreatureTypes": [
+      "aberration",
+      "animal",
+      "dragon",
+      "fey",
+      "giant",
+      "humanoid",
+      "magical_beast",
+      "monstrous_humanoid",
+      "outsider",
+      "plant",
+      "vermin"
+    ],
+    "addSubtypes": ["good"],
+    "stripSubtypes": ["evil"],
+    "stripTemplates": ["fiendish", "half_fiend"],
+    "stripFeatCategories": ["vile"],
+    "flipAlignmentAxis": {
+      "goodEvil": "good",
+      "preserveLawChaos": true
+    },
+    "flipDrBypass": {
+      "from": "good",
+      "to": "evil"
+    },
+    "grantsAllLanguages": true,
+    "naturalArmorBonusDelta": 2,
+    "immunities": ["polymorph"],
+    "grantedTags": [
+      "subtype:good",
+      "alignment:good",
+      "trait:sanctified",
+      "trait:magic_circle_against_evil",
+      "trait:tongues"
+    ],
+    "auraOfMenace": {
+      "auraId": "aura_of_menace",
+      "name": "Aura of Menace",
+      "radiusFt": 20,
+      "saveType": "will",
+      "durationHours": 24,
+      "immunityCooldownHours": 24,
+      "breakOnTargetHit": true,
+      "penalties": [
+        { "id": "menace_atk", "target": "attack", "value": -2, "type": "untyped" },
+        { "id": "menace_ac", "target": "ac", "value": -2, "type": "untyped" },
+        { "id": "menace_saves", "target": "saves", "value": -2, "type": "untyped" }
+      ]
+    },
+    "rangedSpecialAttack": {
+      "abilityId": "light_ray",
+      "name": "Light Ray",
+      "rangeFt": 60,
+      "actionCost": "standard",
+      "dicePerTwoHd": 1,
+      "maxDice": 10,
+      "dieSides": 6,
+      "damageType": "untyped",
+      "targetTagsAll": ["alignment:evil"]
+    },
+    "invariantProfile": {
+      "trackId": "sanctified_alignment",
+      "watchedRules": ["alignment_must_match_allowed"],
+      "atoneable": true,
+      "allowedAlignments": ["LG", "NG", "CG"]
+    },
+    "levelAdjustmentDelta": 2,
+    "crAdjustment": 1
+  }
+}

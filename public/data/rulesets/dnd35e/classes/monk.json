@@ -59,18 +59,20 @@
         "description": "When unarmored and unencumbered, add Wisdom bonus (if positive) + 1 per 5 monk levels to AC (applies even against touch attacks or when flat-footed).",
         "modifiers": [
           {
-            "id": "monk_unarmored_ac_base",
+            "id": "monk_unarmored_wis_ac",
             "target": "ac",
-            "value": 1,
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "wis",
+              "minZero": true
+            },
             "type": "untyped",
             "condition": {
-              "selfTagsNone": [
-                "armor:light",
-                "armor:medium",
-                "armor:heavy",
-                "load:medium",
-                "load:heavy",
-                "load:overloaded"
+              "selfTagsAll": [
+                "armor:none",
+                "shield:none",
+                "load:light"
               ]
             }
           }
@@ -89,6 +91,13 @@
         "description": "Gain Improved Unarmed Strike as a bonus feat; unarmed damage scales from 1d6 at 1st to 2d10 at 20th level.",
         "grantedFeats": [
           "improved_unarmed_strike"
+        ],
+        "ruleOverrides": [
+          {
+            "id": "monk_unarmed_base_medium_dice_1",
+            "ruleKey": "unarmed_base_medium_dice",
+            "value": "1d6"
+          }
         ]
       },
       "monk_bonus_feat_1": {
@@ -194,7 +203,15 @@
           "maxBase": 1,
           "refreshCycle": "round",
           "actionCost": "immediate",
-          "icon": "👻"
+          "icon": "👻",
+          "poolAction": {
+            "kind": "immediate_self_status",
+            "statusId": "invisible_active",
+            "durationRounds": 1,
+            "cooldownStatusId": "invisible_fist_cooldown",
+            "cooldownRounds": 3,
+            "floatingText": "INVISIBLE!"
+          }
         },
         "grantedTags": [
           "feature:invisible_fist",
@@ -223,7 +240,22 @@
         "id": "monk_ac_bonus_1",
         "name": "Monk AC Bonus (+1)",
         "category": "ex",
-        "description": "Unarmored AC bonus increases to +1."
+        "description": "Unarmored AC bonus increases to +1.",
+        "modifiers": [
+          {
+            "id": "monk_ac_lvl5",
+            "target": "ac",
+            "value": 1,
+            "type": "untyped",
+            "condition": {
+              "selfTagsAll": [
+                "armor:none",
+                "shield:none",
+                "load:light"
+              ]
+            }
+          }
+        ]
       },
       "purity_of_body": {
         "id": "purity_of_body",
@@ -271,7 +303,22 @@
         "id": "monk_ac_bonus_2",
         "name": "Monk AC Bonus (+2)",
         "category": "ex",
-        "description": "Unarmored AC bonus increases to +2."
+        "description": "Unarmored AC bonus increases to +2.",
+        "modifiers": [
+          {
+            "id": "monk_ac_lvl10",
+            "target": "ac",
+            "value": 1,
+            "type": "untyped",
+            "condition": {
+              "selfTagsAll": [
+                "armor:none",
+                "shield:none",
+                "load:light"
+              ]
+            }
+          }
+        ]
       },
       "slow_fall_50": {
         "id": "slow_fall_50",
@@ -325,7 +372,22 @@
         "id": "monk_ac_bonus_3",
         "name": "Monk AC Bonus (+3)",
         "category": "ex",
-        "description": "Unarmored AC bonus increases to +3."
+        "description": "Unarmored AC bonus increases to +3.",
+        "modifiers": [
+          {
+            "id": "monk_ac_lvl15",
+            "target": "ac",
+            "value": 1,
+            "type": "untyped",
+            "condition": {
+              "selfTagsAll": [
+                "armor:none",
+                "shield:none",
+                "load:light"
+              ]
+            }
+          }
+        ]
       },
       "ki_strike_adamantine": {
         "id": "ki_strike_adamantine",
@@ -373,13 +435,110 @@
         "id": "monk_ac_bonus_4",
         "name": "Monk AC Bonus (+4)",
         "category": "ex",
-        "description": "Unarmored AC bonus increases to +4."
+        "description": "Unarmored AC bonus increases to +4.",
+        "modifiers": [
+          {
+            "id": "monk_ac_lvl20",
+            "target": "ac",
+            "value": 1,
+            "type": "untyped",
+            "condition": {
+              "selfTagsAll": [
+                "armor:none",
+                "shield:none",
+                "load:light"
+              ]
+            }
+          }
+        ]
       },
       "slow_fall_any": {
         "id": "slow_fall_any",
         "name": "Slow Fall (Any Distance)",
         "category": "ex",
         "description": "Take no falling damage from any height when within arm’s reach of a wall."
+      },
+      "oa_power_attack_intimidate": {
+        "id": "oa_power_attack_intimidate",
+        "name": "Overwhelming Attack (L1: Power Attack & +2 Intimidate)",
+        "category": "bonus_feat",
+        "description": "Replaces Monk 1st-level bonus feat with Power Attack (ignoring prerequisites) and +2 bonus on Intimidate checks.",
+        "virtualFeatGrants": [
+          {
+            "featId": "power_attack",
+            "ignorePrerequisites": true
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "oa_intimidate_bonus",
+            "target": "skill:intimidate",
+            "value": 2,
+            "type": "untyped"
+          }
+        ]
+      },
+      "oa_improved_bull_rush": {
+        "id": "oa_improved_bull_rush",
+        "name": "Overwhelming Attack (L2: Improved Bull Rush)",
+        "category": "bonus_feat",
+        "description": "Replaces Monk 2nd-level bonus feat with Improved Bull Rush (ignoring prerequisites).",
+        "virtualFeatGrants": [
+          {
+            "featId": "improved_bull_rush",
+            "ignorePrerequisites": true
+          }
+        ]
+      },
+      "oa_improved_overrun": {
+        "id": "oa_improved_overrun",
+        "name": "Overwhelming Attack (L6: Improved Overrun)",
+        "category": "bonus_feat",
+        "description": "Replaces Monk 6th-level bonus feat with Improved Overrun (ignoring prerequisites) and +4 bonus on Strength checks (including Bull Rush and Overrun) against foes you have demoralized within 10 rounds (UA p. 52).",
+        "virtualFeatGrants": [
+          {
+            "featId": "improved_overrun",
+            "ignorePrerequisites": true
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "oa_demoralized_str_check_bonus",
+            "target": "str_check",
+            "value": 4,
+            "type": "untyped",
+            "condition": {
+              "targetTagsAny": [
+                "condition:demoralized_by_self",
+                "status:demoralized"
+              ]
+            }
+          },
+          {
+            "id": "oa_demoralized_bull_rush_bonus",
+            "target": "bull_rush",
+            "value": 4,
+            "type": "untyped",
+            "condition": {
+              "targetTagsAny": [
+                "condition:demoralized_by_self",
+                "status:demoralized"
+              ]
+            }
+          },
+          {
+            "id": "oa_demoralized_overrun_bonus",
+            "target": "overrun",
+            "value": 4,
+            "type": "untyped",
+            "condition": {
+              "targetTagsAny": [
+                "condition:demoralized_by_self",
+                "status:demoralized"
+              ]
+            }
+          }
+        ]
       }
     },
     "acfSwaps": [
@@ -398,6 +557,31 @@
         "grantedFeature": "invisible_fist",
         "level": 2,
         "description": "Replaces Evasion: turn invisible for 1 round as an immediate action every 3 rounds."
+      },
+      {
+        "acfId": "monk_overwhelming_attack",
+        "name": "Overwhelming Attack Fighting Style",
+        "replacesFeature": "monk_bonus_feat_1",
+        "grantedFeature": "oa_power_attack_intimidate",
+        "level": 1,
+        "stagedSwaps": [
+          {
+            "level": 1,
+            "replacesFeature": "monk_bonus_feat_1",
+            "grantedFeature": "oa_power_attack_intimidate"
+          },
+          {
+            "level": 2,
+            "replacesFeature": "monk_bonus_feat_2",
+            "grantedFeature": "oa_improved_bull_rush"
+          },
+          {
+            "level": 6,
+            "replacesFeature": "monk_bonus_feat_6",
+            "grantedFeature": "oa_improved_overrun"
+          }
+        ],
+        "description": "Overwhelming Attack Monk Fighting Style (UA p. 52): replaces Monk bonus feats at L1, L2, and L6 with Power Attack +2 Intimidate, Improved Bull Rush, and Improved Overrun (+4 dmg vs demoralized)."
       }
     ],
     "progression": [

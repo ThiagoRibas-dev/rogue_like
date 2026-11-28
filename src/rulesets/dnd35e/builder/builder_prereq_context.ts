@@ -1,4 +1,9 @@
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import {
+  collectActorTacticalDeckPolicies,
+  computeActorInitiatorLevel,
+  countKnownManeuversByDiscipline
+} from '../combat/initiator.ts';
 import type { PrerequisiteEvalContext } from '../prerequisites.ts';
 import { evaluateRacialModifiers } from '../races.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
@@ -96,6 +101,7 @@ export function buildPrerequisiteContextForActor(
   return {
     abilityScores,
     totalBab: chassis.totalBab,
+    baseSaves: chassis.baseSaves,
     skillRanks: dndData.skillRanks,
     feats: dndData.feats,
     tags: activeTags,
@@ -124,6 +130,12 @@ export function buildPrerequisiteContextForActor(
     metamagicOrItemCreationFeatCount: countMetamagicAndItemCreationFeats(dndData.feats, sysContent),
     spellCountBySchool: castingMetrics.spellCountBySchool,
     maxSpellLevelBySchool: castingMetrics.maxSpellLevelBySchool,
-    ...(dndData.arcaneSchool !== undefined ? { arcaneSchool: dndData.arcaneSchool } : {})
+    ...(dndData.arcaneSchool !== undefined ? { arcaneSchool: dndData.arcaneSchool } : {}),
+    initiatorLevel: computeActorInitiatorLevel(dndData, {
+      classes: classRegistry,
+      ...(sysContent?.feats ? { feats: sysContent.feats } : {})
+    }),
+    knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(dndData, sysContent?.maneuvers, sysContent?.feats),
+    tacticalDeckPolicies: collectActorTacticalDeckPolicies(dndData.tracks, classRegistry)
   };
 }

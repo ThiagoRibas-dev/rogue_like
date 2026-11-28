@@ -1,5 +1,11 @@
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
-import type { DnD35ClassDefinition, DnD35FeatDefinition, DnD35RaceDefinition } from '../types/dnd35e_system.types.ts';
+import type { DnD35EntityData } from '../types/dnd35e.types.ts';
+import type {
+  DnD35ClassDefinition,
+  DnD35FeatDefinition,
+  DnD35RaceDefinition,
+  DnD35Template
+} from '../types/dnd35e_system.types.ts';
 
 /** The five canonical feat slot pool categories. */
 export type FeatSlotPoolType = 'general' | 'racial_bonus' | 'fighter_bonus' | 'wizard_bonus' | 'monk_bonus';
@@ -10,6 +16,7 @@ export interface FeatSlotDescriptor {
   readonly poolType: FeatSlotPoolType;
   readonly label: string;
   readonly allowedFeatIds?: ReadonlyArray<string> | undefined;
+  readonly allowedFeatCategories?: ReadonlyArray<string> | undefined;
   readonly ignorePrerequisites?: boolean | undefined;
 }
 
@@ -39,13 +46,25 @@ export function isFeatAllowedInSlot(featDef: DnD35FeatDefinition, slot: FeatSlot
   if (slot.allowedFeatIds && slot.allowedFeatIds.length > 0) {
     return slot.allowedFeatIds.includes(featDef.id) || slot.allowedFeatIds.includes(baseFeatId);
   }
+  if (slot.poolType === 'fighter_bonus') {
+    if (featDef.isFighterBonusFeat === true) return true;
+    if (
+      slot.allowedFeatCategories &&
+      featDef.featCategory !== undefined &&
+      slot.allowedFeatCategories.includes(featDef.featCategory)
+    ) {
+      return true;
+    }
+    return false;
+  }
+  if (slot.allowedFeatCategories && slot.allowedFeatCategories.length > 0) {
+    return featDef.featCategory !== undefined && slot.allowedFeatCategories.includes(featDef.featCategory);
+  }
 
   switch (slot.poolType) {
     case 'general':
     case 'racial_bonus':
       return true;
-    case 'fighter_bonus':
-      return featDef.isFighterBonusFeat === true;
     case 'wizard_bonus': {
       const isMetamagic = featDef.metamagicDescriptor !== undefined;
       const isItemCreationOrMastery =
@@ -62,17 +81,39 @@ export function isFeatAllowedInSlot(featDef: DnD35FeatDefinition, slot: FeatSlot
 }
 
 /**
- * Computes the 1st-level feat slot budget breakdown.
- *
- * @param raceDef Selected race definition.
- * @param classDef Selected starting class definition.
- * @param selectedAcfs Optional selected ACFs at 1st level.
- * @returns Feat budget counts and typed slot descriptors.
+ * Extracts a map from feat ID -> character level at which it was acquired, using `levelHistory`
+ * (or level `1` fallback for innate/legacy feats). Used to prevent retroactive periodic bonus feats.
+ */
+export function buildOwnedFeatAcquisitionLevelMap(
+  dndData: Pick<DnD35EntityData, 'feats' | 'levelHistory'>
+): ReadonlyMap<string, number> {
+  const acqMap = new Map<string, number>();
+  for (const rec of dndData.levelHistory ?? []) {
+    for (const rawFeat of rec.selectedFeats ?? []) {
+      const { baseFeatId } = parseParameterizedFeatId(rawFeat);
+      if (!acqMap.has(rawFeat)) acqMap.set(rawFeat, rec.characterLevel);
+      if (!acqMap.has(baseFeatId)) acqMap.set(baseFeatId, rec.characterLevel);
+    }
+  }
+  for (const rawFeat of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeat);
+    if (!acqMap.has(rawFeat)) acqMap.set(rawFeat, 1);
+    if (!acqMap.has(baseFeatId)) acqMap.set(baseFeatId, 1);
+  }
+  return acqMap;
+}
+
+/**
+ * Computes the 1st-level feat slot budget breakdown, including any non-retroactive acquisition bonus
+ * feat slots triggered by already-chosen feats (e.g. Vow of Poverty granting a bonus Exalted feat).
  */
 export function computeFirstLevelFeatSlotBudget(
   raceDef: DnD35RaceDefinition | undefined,
   classDef: DnD35ClassDefinition | undefined,
-  selectedAcfs: ReadonlyArray<string> = []
+  selectedAcfs: ReadonlyArray<string> = [],
+  currentSelectedFeats: ReadonlyArray<string> = [],
+  featRegistry?: Readonly<Record<string, DnD35FeatDefinition>>,
+  suppressedIds: ReadonlyArray<string> = []
 ): {
   readonly generalSlots: number;
   readonly humanBonusSlots: number;
@@ -118,7 +159,15 @@ export function computeFirstLevelFeatSlotBudget(
     }
 
     for (const fId of activeFeatures) {
-      if (fId.startsWith('fighter_bonus_feat')) {
+      const detail = classDef.featureDetails[fId];
+      if (detail?.bonusFeatSlotCategory) {
+        if (detail.bonusFeatSlotCategory === 'fighter_bonus') fighterBonusSlots = 1;
+        slots.push({
+          slotIndex: slotIndex++,
+          poolType: detail.bonusFeatSlotCategory,
+          label: detail.name ?? `Bonus Feat (${fId})`
+        });
+      } else if (fId.startsWith('fighter_bonus_feat')) {
         fighterBonusSlots = 1;
         slots.push({
           slotIndex: slotIndex++,
@@ -126,7 +175,6 @@ export function computeFirstLevelFeatSlotBudget(
           label: 'Fighter Bonus Feat'
         });
       } else {
-        const detail = classDef.featureDetails[fId];
         if (detail?.bonusFeatPool && detail.bonusFeatPool.length > 0) {
           slots.push({
             slotIndex: slotIndex++,
@@ -140,6 +188,29 @@ export function computeFirstLevelFeatSlotBudget(
     }
   }
 
+  if (featRegistry) {
+    const seenPeriodic = new Set<string>();
+    for (const rawFeatId of currentSelectedFeats) {
+      const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+      const featDef = featRegistry[rawFeatId] ?? featRegistry[baseFeatId];
+      const pbf = featDef?.periodicBonusFeat;
+      if (!featDef || !pbf || !pbf.grantOnAcquisition || seenPeriodic.has(featDef.id)) continue;
+      if (
+        suppressedIds.includes(featDef.id) ||
+        (pbf.requireActiveInvariantTrackId !== undefined && suppressedIds.includes(pbf.requireActiveInvariantTrackId))
+      ) {
+        continue;
+      }
+      seenPeriodic.add(featDef.id);
+      slots.push({
+        slotIndex: slotIndex++,
+        poolType: 'general',
+        allowedFeatCategories: [pbf.featCategory],
+        label: `${featDef.name} Bonus ${pbf.featCategory.charAt(0).toUpperCase() + pbf.featCategory.slice(1)} Feat`
+      });
+    }
+  }
+
   return {
     generalSlots,
     humanBonusSlots,
@@ -149,20 +220,25 @@ export function computeFirstLevelFeatSlotBudget(
   };
 }
 
+export interface LevelUpFeatSlotOptions {
+  readonly featRegistry?: Readonly<Record<string, DnD35FeatDefinition>> | undefined;
+  readonly ownedFeatAcquisitionLevels?: ReadonlyMap<string, number> | undefined;
+  readonly currentSelectedFeats?: ReadonlyArray<string> | undefined;
+  readonly suppressedIds?: ReadonlyArray<string> | undefined;
+  readonly appliedTemplateIds?: ReadonlyArray<string> | undefined;
+  readonly templateRegistry?: Readonly<Record<string, DnD35Template>> | undefined;
+}
+
 /**
  * Computes the typed feat slots earned when advancing an actor by one level.
- *
- * @param classDef The class definition being advanced.
- * @param nextClassLevel The new level in that class (e.g. 1 for multiclass, or prevLevel + 1).
- * @param nextTotalCharacterLevel The new total character level across all classes.
- * @param selectedAcfs Selected ACFs for this level (or previous levels).
- * @returns Array of typed `FeatSlotDescriptor`s earned at this level (may be empty).
  */
 export function computeLevelUpFeatSlots(
   classDef: DnD35ClassDefinition | undefined,
   nextClassLevel: number,
   nextTotalCharacterLevel: number,
-  selectedAcfs: ReadonlyArray<string> = []
+  selectedAcfs: ReadonlyArray<string> = [],
+  tradedDomainPowersCount = 0,
+  options?: LevelUpFeatSlotOptions
 ): ReadonlyArray<FeatSlotDescriptor> {
   const slots: FeatSlotDescriptor[] = [];
   let slotIndex = 0;
@@ -176,24 +252,124 @@ export function computeLevelUpFeatSlots(
     });
   }
 
-  if (!classDef) return slots;
+  const appendPeriodicBonusFeatSlots = (): void => {
+    const featRegistry = options?.featRegistry;
+    if (!featRegistry) return;
+    const suppressed = options?.suppressedIds ?? [];
+    const seen = new Set<string>();
+
+    // Non-retroactive periodic bonus feat at qualifying levels strictly AFTER acquisition
+    if (options?.ownedFeatAcquisitionLevels) {
+      for (const [rawFeatId, acqLevel] of options.ownedFeatAcquisitionLevels.entries()) {
+        const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+        const featDef = featRegistry[rawFeatId] ?? featRegistry[baseFeatId];
+        const pbf = featDef?.periodicBonusFeat;
+        if (!featDef || !pbf || seen.has(featDef.id)) continue;
+        if (
+          suppressed.includes(featDef.id) ||
+          (pbf.requireActiveInvariantTrackId !== undefined && suppressed.includes(pbf.requireActiveInvariantTrackId))
+        ) {
+          continue;
+        }
+        if (
+          acqLevel < nextTotalCharacterLevel &&
+          nextTotalCharacterLevel >= pbf.startHd &&
+          (nextTotalCharacterLevel - pbf.startHd) % pbf.intervalHd === 0
+        ) {
+          seen.add(featDef.id);
+          slots.push({
+            slotIndex: slotIndex++,
+            poolType: 'general',
+            allowedFeatCategories: [pbf.featCategory],
+            label: `${featDef.name} Bonus ${pbf.featCategory.charAt(0).toUpperCase() + pbf.featCategory.slice(1)} Feat`
+          });
+        }
+      }
+    }
+
+    // Immediate acquisition bonus feat (e.g. taking VoP at HD 3 grants its initial bonus feat at HD 3)
+    for (const rawFeatId of options?.currentSelectedFeats ?? []) {
+      const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+      const featDef = featRegistry[rawFeatId] ?? featRegistry[baseFeatId];
+      const pbf = featDef?.periodicBonusFeat;
+      if (!featDef || !pbf || !pbf.grantOnAcquisition || seen.has(featDef.id)) continue;
+      if (
+        suppressed.includes(featDef.id) ||
+        (pbf.requireActiveInvariantTrackId !== undefined && suppressed.includes(pbf.requireActiveInvariantTrackId))
+      ) {
+        continue;
+      }
+      seen.add(featDef.id);
+      slots.push({
+        slotIndex: slotIndex++,
+        poolType: 'general',
+        allowedFeatCategories: [pbf.featCategory],
+        label: `${featDef.name} Bonus ${pbf.featCategory.charAt(0).toUpperCase() + pbf.featCategory.slice(1)} Feat`
+      });
+    }
+    // Template periodic bonus feats (e.g., Wyrm of War grants 1 Fighter/Draconic bonus feat per 4 HD)
+    if (options?.templateRegistry) {
+      for (const tplId of options?.appliedTemplateIds ?? []) {
+        if (suppressed.includes(tplId)) continue;
+        const tpl = options.templateRegistry[tplId];
+        if (!tpl?.bonusFeatPerNHitDice || nextTotalCharacterLevel < tpl.bonusFeatPerNHitDice) continue;
+        if (nextTotalCharacterLevel % tpl.bonusFeatPerNHitDice === 0) {
+          slots.push({
+            slotIndex: slotIndex++,
+            poolType: tpl.bonusFeatSlotCategory ?? 'fighter_bonus',
+            ...(tpl.bonusFeatAllowedCategories.length > 0
+              ? { allowedFeatCategories: tpl.bonusFeatAllowedCategories }
+              : {}),
+            label: `${tpl.name} Bonus Feat (HD ${nextTotalCharacterLevel})`
+          });
+        }
+      }
+    }
+  };
+
+  if (!classDef) {
+    appendPeriodicBonusFeatSlots();
+    return slots;
+  }
 
   const row = classDef.progression.find((r) => r.level === nextClassLevel);
-  if (!row) return slots;
+  if (!row) {
+    appendPeriodicBonusFeatSlots();
+    return slots;
+  }
 
   const rawFeatures = row.features ?? [];
   const activeFeatures: string[] = [];
   for (const fId of rawFeatures) {
-    const swap = classDef.acfSwaps.find((s) => s.replacesFeature === fId && selectedAcfs.includes(s.acfId));
-    if (swap) {
-      if (swap.grantedFeature) activeFeatures.push(swap.grantedFeature);
+    let matchedSwap: { readonly grantedFeature?: string | undefined } | undefined;
+    for (const acf of classDef.acfSwaps) {
+      if (!selectedAcfs.includes(acf.acfId)) continue;
+      if (acf.replacesFeature === fId && acf.level === nextClassLevel) {
+        matchedSwap = acf;
+        break;
+      }
+      const staged = acf.stagedSwaps?.find((st) => st.level === nextClassLevel && st.replacesFeature === fId);
+      if (staged) {
+        matchedSwap = staged;
+        break;
+      }
+    }
+    if (matchedSwap) {
+      if (matchedSwap.grantedFeature) activeFeatures.push(matchedSwap.grantedFeature);
     } else {
       activeFeatures.push(fId);
     }
   }
 
   for (const fId of activeFeatures) {
-    if (fId.startsWith('fighter_bonus_feat') || fId === 'ek_bonus_fighter_feat') {
+    const detail = classDef.featureDetails[fId];
+    if (detail?.bonusFeatSlotCategory) {
+      slots.push({
+        slotIndex: slotIndex++,
+        poolType: detail.bonusFeatSlotCategory,
+        label: detail.name ?? `Bonus Feat (${classDef.name} ${nextClassLevel})`
+      });
+    } else if (fId.startsWith('fighter_bonus_feat') || fId === 'ek_bonus_fighter_feat') {
       slots.push({
         slotIndex: slotIndex++,
         poolType: 'fighter_bonus',
@@ -205,19 +381,28 @@ export function computeLevelUpFeatSlots(
         poolType: 'wizard_bonus',
         label: 'Wizard Bonus Feat (Metamagic / Item Creation)'
       });
-    } else {
-      const detail = classDef.featureDetails[fId];
-      if (detail?.bonusFeatPool && detail.bonusFeatPool.length > 0) {
+    } else if (detail?.bonusFeatPool && detail.bonusFeatPool.length > 0) {
+      slots.push({
+        slotIndex: slotIndex++,
+        poolType: 'monk_bonus',
+        label: detail.name ?? `Bonus Feat (${fId})`,
+        allowedFeatIds: detail.bonusFeatPool,
+        ignorePrerequisites: true
+      });
+    }
+
+    if (detail?.domainPowerTradeOption && tradedDomainPowersCount > 0) {
+      const cappedTrades = Math.min(detail.domainPowerTradeOption.maxTrades, tradedDomainPowersCount);
+      for (let t = 0; t < cappedTrades; t++) {
         slots.push({
           slotIndex: slotIndex++,
-          poolType: 'monk_bonus',
-          label: detail.name ?? `Bonus Feat (${fId})`,
-          allowedFeatIds: detail.bonusFeatPool,
-          ignorePrerequisites: true
+          poolType: detail.domainPowerTradeOption.grantedFeatSlotCategory,
+          label: `${detail.name} Bonus Feat (${t + 1})`
         });
       }
     }
   }
 
+  appendPeriodicBonusFeatSlots();
   return slots;
 }

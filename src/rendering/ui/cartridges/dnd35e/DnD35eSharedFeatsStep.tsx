@@ -13,6 +13,10 @@ import {
   type FeatSlotDescriptor,
   isFeatAllowedInSlot
 } from '../../../../rulesets/dnd35e/character_builder.ts';
+import {
+  computeMaxLearnableManeuverLevel,
+  countBaseFeatOccurrences
+} from '../../../../rulesets/dnd35e/combat/initiator.ts';
 import { getCanonicalBaseWeapons } from '../../../../rulesets/dnd35e/equipment_physics.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../../../../rulesets/dnd35e/prerequisites.ts';
 import {
@@ -39,6 +43,7 @@ type FeatFilterMode =
   | 'skill'
   | 'proficiency'
   | 'monster'
+  | 'exalted'
   | 'non_srd';
 
 const TARGETED_SCHOOLS: ReadonlyArray<string> = [
@@ -144,6 +149,44 @@ export function getFeatTargetOptions(
     }
     return CANONICAL_SPECIAL_ATTACKS;
   }
+  if (tCat === 'class') {
+    return Object.values(sys.classes ?? {})
+      .filter((c) => c.castingMode !== 'none' && c.castingTradition !== 'none')
+      .map((c) => c.id);
+  }
+  if (tCat === 'metamagic_feat') {
+    const allMetamagic = Object.values(sys.feats ?? {})
+      .filter((f) => f.metamagicDescriptor !== undefined)
+      .map((f) => f.id);
+    if (prereqCtx) {
+      const owned = allMetamagic.filter((fid) => prereqCtx.feats.includes(fid));
+      if (owned.length > 0) return owned;
+    }
+    return allMetamagic;
+  }
+  if (tCat === 'maneuver' || tCat === 'stance') {
+    const maxLvl = computeMaxLearnableManeuverLevel(prereqCtx?.initiatorLevel ?? 1);
+    const knownByDisc = prereqCtx?.knownManeuverCountByDiscipline ?? {};
+    const candidates = Object.values(sys.maneuvers ?? {})
+      .filter((m) => {
+        const matchesKind = tCat === 'stance' ? m.maneuverType === 'stance' : m.maneuverType !== 'stance';
+        if (!matchesKind) return false;
+        if (prereqCtx !== undefined) {
+          if (m.level > maxLvl) return false;
+          if (tCat === 'stance' && (knownByDisc[m.discipline] ?? 0) < 1) return false;
+          if (m.prerequisites && !evaluatePrerequisiteAST(m.prerequisites, prereqCtx)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
+      .map((m) => m.id);
+    return candidates;
+  }
+  if (tCat === 'soulmeld') {
+    return Object.values(sys.soulmelds ?? {})
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((m) => m.id);
+  }
   if (repeatable?.allowedTargets && repeatable.allowedTargets.length > 0) {
     return repeatable.allowedTargets;
   }
@@ -182,6 +225,7 @@ export function DnD35eSharedFeatsStep({
 
   const allFeats = Object.values(sys.feats).sort((a, b) => a.name.localeCompare(b.name));
   const hasNonSrdFeats = allFeats.some((f) => (f.sourceOrigin ?? 'srd') !== 'srd');
+  const hasExaltedFeats = allFeats.some((f) => f.featCategory === 'exalted');
   const resolvedInspectedId = sys.feats[inspectedFeatId] ? inspectedFeatId : (allFeats[0]?.id ?? '');
   const activeFeat = sys.feats[resolvedInspectedId] ?? allFeats[0];
 
@@ -200,6 +244,9 @@ export function DnD35eSharedFeatsStep({
     { id: 'proficiency', label: 'Proficiency' },
     { id: 'monster', label: 'Monster / Natural' }
   ];
+  if (hasExaltedFeats) {
+    featModes.push({ id: 'exalted', label: 'Exalted' });
+  }
   if (hasNonSrdFeats) {
     featModes.push({ id: 'non_srd', label: 'Homebrew / Non-SRD' });
   }
@@ -250,6 +297,7 @@ export function DnD35eSharedFeatsStep({
       else if (filterMode === 'skill') matchesCategory = cat.isSkillUtility;
       else if (filterMode === 'proficiency') matchesCategory = cat.isProficiency;
       else if (filterMode === 'monster') matchesCategory = cat.isMonster;
+      else if (filterMode === 'exalted') matchesCategory = cat.isExalted;
       else if (filterMode === 'non_srd') matchesCategory = cat.isNonSrd;
 
       let fuzzyScore: number | null = 0;
@@ -324,11 +372,17 @@ export function DnD35eSharedFeatsStep({
               meets
             } = entry;
 
+            const maxRepeats = feat.repeatable?.maxRepeats;
+            const totalFeatTakes = countBaseFeatOccurrences([...alreadyOwnedFeatIds, ...selectedFeatIds], feat.id);
+            const withinRepeatCap = maxRepeats === undefined || totalFeatTakes < maxRepeats;
+            const hasValidTarget = !isTargeted || curTarget !== undefined;
             const canAddMore =
               !alreadyOwned &&
               !alreadyPickedCurrentTarget &&
               allowedInSlot &&
               meets &&
+              withinRepeatCap &&
+              hasValidTarget &&
               selectedFeatIds.length < totalSlots &&
               (!isSelected || isStacking || isTargeted);
             const canToggle = isSelected || canAddMore;
@@ -375,7 +429,18 @@ export function DnD35eSharedFeatsStep({
                     <Select
                       ariaLabel={`${feat.name} target`}
                       value={curTarget ?? targetOpts[0]!}
-                      options={targetOpts.map((o) => ({ value: o, label: o.replace(/_/g, ' ') }))}
+                      options={targetOpts.map((o) => {
+                        const mDef =
+                          feat.repeatable?.targetCategory === 'maneuver' || feat.repeatable?.targetCategory === 'stance'
+                            ? sys.maneuvers?.[o]
+                            : undefined;
+                        return {
+                          value: o,
+                          label: mDef
+                            ? `${mDef.name} (Lv ${mDef.level} ${mDef.discipline.replace(/_/g, ' ')})`
+                            : o.replace(/_/g, ' ')
+                        };
+                      })}
                       onChange={(nextVal) => {
                         setSelectedTargetByFeatId((prev) => ({ ...prev, [feat.id]: nextVal }));
                         setInspectedFeatId(feat.id);
@@ -464,7 +529,7 @@ export function CharBuilderFeatsStep({ state, draft, onUpdateDraft }: CharBuilde
 
   const race = sys.races[draft.raceId];
   const cls = sys.classes[draft.classId];
-  const budget = computeFirstLevelFeatSlotBudget(race, cls, draft.selectedAcfs);
+  const budget = computeFirstLevelFeatSlotBudget(race, cls, draft.selectedAcfs, draft.selectedFeats, sys.feats);
   const basePrereqCtx = buildCreationDraftPrerequisiteContext(draft, sys, []);
   const prereqCtx = buildCreationDraftPrerequisiteContext(draft, sys, draft.selectedFeats);
   const parts = budget.slots.map((s) => s.label);

@@ -1,10 +1,14 @@
 import { computeAbilityModifier, computeEffectiveAbilityScore } from './abilities.ts';
 import { buildPrerequisiteContextForActor } from './builder/builder_prereq_context.ts';
+import { resolveDragonTierSnapshot } from './families/dragon_tier_effects.ts';
 import { evaluatePrerequisiteAST } from './prerequisites.ts';
 import { buildCreatureTypeAndSubtypeModifiers } from './semantic_tags.ts';
+import { DND35E_PSIONICS_KEY } from './constants/protocol_keys.constants.ts';
 import type {
   AbilityId,
   AbilityScoresRecord,
+  DnD35ActorPsiLikeAbilityEntry,
+  DnD35Alignment,
   DnD35EntityData,
   HitDieTrack,
   StatModifier
@@ -20,7 +24,42 @@ const MINDLESS_UNDEAD_WIS = 10;
 /** Mindless Undead fixed Charisma score (`1`). */
 const MINDLESS_UNDEAD_CHA = 1;
 
-/** Minimum Challenge Rating (`1/8`) permitted after applying negative template CR adjustments. */
+/** Standard languages unlocked when a Sanctified-style template grants speaking with all creatures. */
+const UNIVERSAL_SPEECH_LANGUAGES: ReadonlyArray<string> = [
+  'common',
+  'celestial',
+  'draconic',
+  'elven',
+  'auran',
+  'infernal',
+  'abyssal',
+  'sylvan',
+  'aquan',
+  'ignan',
+  'terran',
+  'undercommon',
+  'dwarven',
+  'giant',
+  'gnoll',
+  'gnome',
+  'goblin',
+  'halfling',
+  'orc'
+];
+
+function flipAlignmentGoodEvilAxis(
+  alignment: DnD35Alignment | undefined,
+  goodEvil: 'good' | 'evil',
+  preserveLawChaos: boolean
+): DnD35Alignment | undefined {
+  if (!alignment) return goodEvil === 'good' ? 'NG' : 'NE';
+  const lawChaos = alignment.startsWith('L') ? 'L' : alignment.startsWith('C') ? 'C' : 'N';
+  if (!preserveLawChaos) {
+    return goodEvil === 'good' ? 'NG' : 'NE';
+  }
+  const suffix = goodEvil === 'good' ? 'G' : 'E';
+  return `${lawChaos}${suffix}` as DnD35Alignment;
+}
 const MIN_TEMPLATE_ADJUSTED_CR = 0.125;
 
 /**
@@ -71,6 +110,104 @@ export function validateTemplatePrerequisites(
   return { valid: true };
 }
 
+function computeTemplateSrPrAndPlaAtHd(
+  template: DnD35Template,
+  effectiveTotalHd: number,
+  initialSr: number | undefined,
+  initialPr: number | undefined,
+  plaMap: Map<string, DnD35ActorPsiLikeAbilityEntry>
+): {
+  readonly spellResistance: number | undefined;
+  readonly powerResistance: number | undefined;
+} {
+  let spellResistance = initialSr;
+  if (template.spellResistanceFormula) {
+    const rawSr = template.spellResistanceFormula.base + template.spellResistanceFormula.perHitDie * effectiveTotalHd;
+    const cappedSr =
+      template.spellResistanceFormula.max !== undefined ? Math.min(template.spellResistanceFormula.max, rawSr) : rawSr;
+    spellResistance = Math.max(spellResistance ?? 0, cappedSr);
+  } else if (template.spellResistanceBonus !== undefined) {
+    spellResistance = Math.max(spellResistance ?? 0, template.spellResistanceBonus);
+  }
+
+  let powerResistance = initialPr;
+  if (template.powerResistanceFormula) {
+    let rawPr = template.powerResistanceFormula.base + template.powerResistanceFormula.perHitDie * effectiveTotalHd;
+    if (template.powerResistanceFormula.min !== undefined) {
+      rawPr = Math.max(template.powerResistanceFormula.min, rawPr);
+    }
+    if (template.powerResistanceFormula.max !== undefined) {
+      rawPr = Math.min(template.powerResistanceFormula.max, rawPr);
+    }
+    powerResistance = Math.max(powerResistance ?? 0, rawPr);
+  } else if (template.powerResistanceBonus !== undefined) {
+    powerResistance = Math.max(powerResistance ?? 0, template.powerResistanceBonus);
+  }
+
+  for (const [hdStr, grants] of Object.entries(template.plaUnlocksByHd ?? {})) {
+    const minHd = Number(hdStr);
+    if (Number.isNaN(minHd) || effectiveTotalHd < minHd) continue;
+    for (const grant of grants) {
+      const prev = plaMap.get(grant.powerId);
+      plaMap.set(grant.powerId, {
+        powerId: grant.powerId,
+        usesPerDay: Math.max(prev?.usesPerDay ?? 0, grant.usesPerDay),
+        manifesterLevelSource: grant.manifesterLevelSource,
+        scalingAbility: grant.scalingAbility,
+        sourceId: template.templateId
+      });
+    }
+  }
+
+  return { spellResistance, powerResistance };
+}
+
+/**
+ * Canonical SPOC syncing HD-scaled SR, PR, and `plaUnlocksByHd` across all applied templates
+ * whenever total Hit Dice change (creation, level-up, permanent level drain).
+ */
+export function syncAppliedTemplatesForTotalHd(
+  dndData: DnD35EntityData,
+  sysContent: DnD35SystemContent
+): DnD35EntityData {
+  const appliedIds = dndData.appliedTemplateIds ?? [];
+  if (appliedIds.length === 0) return dndData;
+
+  const effectiveTotalHd = Math.max(
+    1,
+    dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
+  );
+  const raceDef = dndData.raceId ? sysContent.races[dndData.raceId] : undefined;
+  const tierSnap =
+    raceDef && dndData.ageCategoryId ? resolveDragonTierSnapshot(raceDef, dndData.ageCategoryId) : undefined;
+  let spellResistance = tierSnap?.tier.spellResistance ?? raceDef?.spellResistance;
+  let powerResistance = raceDef?.powerResistance;
+
+  const appliedSet = new Set(appliedIds);
+  const plaMap = new Map<string, DnD35ActorPsiLikeAbilityEntry>();
+  for (const prevPla of dndData.psiLikeAbilities ?? []) {
+    if (prevPla.sourceId !== undefined && appliedSet.has(prevPla.sourceId)) continue;
+    plaMap.set(prevPla.powerId, prevPla);
+  }
+
+  for (const tplId of appliedIds) {
+    const tpl = sysContent.templates?.[tplId];
+    if (!tpl) continue;
+    const res = computeTemplateSrPrAndPlaAtHd(tpl, effectiveTotalHd, spellResistance, powerResistance, plaMap);
+    spellResistance = res.spellResistance;
+    powerResistance = res.powerResistance;
+  }
+
+  const nextPlas = plaMap.size > 0 ? Array.from(plaMap.values()) : undefined;
+  const { spellResistance: _oldSr, powerResistance: _oldPr, psiLikeAbilities: _oldPlas, ...rest } = dndData;
+  return {
+    ...rest,
+    ...(spellResistance !== undefined ? { spellResistance } : {}),
+    ...(powerResistance !== undefined ? { powerResistance } : {}),
+    ...(nextPlas !== undefined ? { psiLikeAbilities: nextPlas } : {})
+  };
+}
+
 /**
  * Applies an inherited or acquired creature template to an existing D&D 3.5e actor chassis,
  * producing a new immutable DnD35EntityData with all transformations applied.
@@ -86,6 +223,7 @@ export function applyCreatureTemplate(
   options?: {
     readonly enforcePrerequisites?: boolean;
     readonly sysContent?: Readonly<DnD35SystemContent>;
+    readonly effectiveTotalHdOverride?: number | undefined;
   }
 ): DnD35EntityData {
   if (
@@ -110,8 +248,20 @@ export function applyCreatureTemplate(
     creatureType = template.convertTypeMap[base.creatureType]!;
   }
   const grantedTags = template.grantedTags ?? [];
-  const existingSubtypes = base.subtypes ?? [];
+  const stripSubtypeSet = new Set(template.stripSubtypes ?? []);
+  const existingSubtypes = (base.subtypes ?? []).filter((st) => !stripSubtypeSet.has(st));
   const mergedSubtypes = Array.from(new Set([...existingSubtypes, ...template.addSubtypes, ...grantedTags]));
+  const nextAlignment = template.flipAlignmentAxis
+    ? flipAlignmentGoodEvilAxis(
+        base.alignment,
+        template.flipAlignmentAxis.goodEvil,
+        template.flipAlignmentAxis.preserveLawChaos
+      )
+    : base.alignment;
+  const stripTemplateSet = new Set(template.stripTemplates ?? []);
+  const nextAppliedTemplates = Array.from(
+    new Set([...(base.appliedTemplateIds ?? []).filter((tid) => !stripTemplateSet.has(tid)), template.templateId])
+  );
   const sizeCategory = template.sizeCategoryChange ?? base.sizeCategory;
 
   const isMindlessTemplate = template.grantedTags.includes('mindless');
@@ -228,7 +378,10 @@ export function applyCreatureTemplate(
     }));
   }
 
-  const effectiveTotalHd = nextTracks.reduce((sum, t) => sum + t.levels, 0);
+  const effectiveTotalHd =
+    options?.effectiveTotalHdOverride !== undefined
+      ? Math.max(1, options.effectiveTotalHdOverride)
+      : nextTracks.reduce((sum, t) => sum + t.levels, 0);
 
   let naturalArmorBonus = base.naturalArmorBonus;
   if (template.stripNaturalArmor) {
@@ -241,6 +394,14 @@ export function applyCreatureTemplate(
   }
 
   let damageReduction = base.damageReduction;
+  if (damageReduction && template.flipDrBypass) {
+    damageReduction = {
+      ...damageReduction,
+      bypassTags: damageReduction.bypassTags.map((tag) =>
+        tag === template.flipDrBypass!.from ? template.flipDrBypass!.to : tag
+      )
+    };
+  }
   if (template.damageReduction) {
     if (!damageReduction || template.damageReduction.amount >= damageReduction.amount) {
       damageReduction = template.damageReduction;
@@ -275,17 +436,29 @@ export function applyCreatureTemplate(
 
   const immunities = Array.from(new Set([...(base.immunities ?? []), ...(template.immunities ?? [])]));
 
-  let spellResistance = base.spellResistance;
-  if (template.spellResistanceFormula) {
-    const rawSr = template.spellResistanceFormula.base + template.spellResistanceFormula.perHitDie * effectiveTotalHd;
-    const cappedSr =
-      template.spellResistanceFormula.max !== undefined ? Math.min(template.spellResistanceFormula.max, rawSr) : rawSr;
-    spellResistance = Math.max(spellResistance ?? 0, cappedSr);
-  } else if (template.spellResistanceBonus !== undefined) {
-    spellResistance = Math.max(spellResistance ?? 0, template.spellResistanceBonus);
+  const plaMap = new Map<string, DnD35ActorPsiLikeAbilityEntry>();
+  for (const prevPla of base.psiLikeAbilities ?? []) {
+    plaMap.set(prevPla.powerId, prevPla);
   }
+  const { spellResistance, powerResistance } = computeTemplateSrPrAndPlaAtHd(
+    template,
+    effectiveTotalHd,
+    base.spellResistance,
+    base.powerResistance,
+    plaMap
+  );
+  const psiLikeAbilities = plaMap.size > 0 ? Array.from(plaMap.values()) : base.psiLikeAbilities;
 
-  const feats = Array.from(new Set([...(base.feats ?? []), ...(template.grantedFeats ?? [])]));
+  const stripFeatCategorySet = new Set(template.stripFeatCategories ?? []);
+  const filteredBaseFeats = (base.feats ?? []).filter((fid) => {
+    if (stripFeatCategorySet.size === 0 || !options?.sysContent?.feats) return true;
+    const cat = options.sysContent.feats[fid]?.featCategory;
+    return !cat || !stripFeatCategorySet.has(cat);
+  });
+  const feats = Array.from(new Set([...filteredBaseFeats, ...(template.grantedFeats ?? [])]));
+  const languages = template.grantsAllLanguages
+    ? Array.from(new Set([...(base.languages ?? []), ...UNIVERSAL_SPEECH_LANGUAGES]))
+    : base.languages;
   const naturalWeapons = template.grantedNaturalWeapons
     ? [...(base.naturalWeapons ?? []), ...template.grantedNaturalWeapons]
     : base.naturalWeapons;
@@ -312,14 +485,44 @@ export function applyCreatureTemplate(
     });
   }
 
+  if ((template.powerPointsBonus ?? 0) > 0) {
+    nextStatModifiers.push({
+      targetStat: `${DND35E_PSIONICS_KEY.PowerPointsPoolId}_per_day`,
+      value: template.powerPointsBonus,
+      bonusType: 'untyped',
+      sourceId: `template:${template.templateId}:power_points`,
+      sourcePath: `${templateRootPath}/trait:power_points`,
+      origin: 'su'
+    });
+  }
+
   const totalCrDelta = (template.crAdjustment ?? 0) + tierCrAdjustment;
   const adjustedCr = base.cr !== undefined ? Math.max(MIN_TEMPLATE_ADJUSTED_CR, base.cr + totalCrDelta) : undefined;
 
+  const proficiencyTags: string[] = [...(base.grantedProficiencyTags ?? [])];
+  for (const wp of template.grantsWeaponProficiencies ?? []) {
+    const tag = `proficiency:${wp}`;
+    if (!proficiencyTags.includes(tag)) proficiencyTags.push(tag);
+  }
+  for (const ap of template.grantsArmorProficiencies ?? []) {
+    const tag =
+      ap === 'shields' || ap === 'shield'
+        ? 'proficiency:shields'
+        : ap === 'tower_shields' || ap === 'tower_shield'
+          ? 'proficiency:tower_shield'
+          : `proficiency:armor_${ap}`;
+    if (!proficiencyTags.includes(tag)) proficiencyTags.push(tag);
+  }
+
   return {
     ...base,
+    ...(nextAlignment !== undefined ? { alignment: nextAlignment } : {}),
     creatureType,
     subtypes: mergedSubtypes,
+    ...(languages !== undefined ? { languages } : {}),
+    ...(proficiencyTags.length > 0 ? { grantedProficiencyTags: proficiencyTags } : {}),
     sizeCategory,
+    appliedTemplateIds: nextAppliedTemplates,
     abilityScores: resolvedAbilityScores,
     tracks: nextTracks,
     naturalArmorBonus,
@@ -327,6 +530,8 @@ export function applyCreatureTemplate(
     energyResistance,
     immunities,
     spellResistance,
+    ...(powerResistance !== undefined ? { powerResistance } : {}),
+    ...(psiLikeAbilities !== undefined ? { psiLikeAbilities } : {}),
     feats,
     naturalWeapons,
     levelAdjustment,

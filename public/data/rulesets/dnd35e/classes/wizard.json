@@ -78,7 +78,13 @@
           "abilityModStat": "int",
           "refreshCycle": "rest_8h",
           "actionCost": "immediate",
-          "icon": "⚡"
+          "icon": "⚡",
+          "poolAction": {
+            "kind": "immediate_evade_teleport",
+            "maxRangeTiles": 2,
+            "floatingText": "JAUNT!",
+            "actionVerb": "abruptly jaunts"
+          }
         },
         "grantedTags": [
           "feature:abrupt_jaunt",

@@ -124,6 +124,9 @@
     "name": "Keen",
     "description": "This ability doubles the normal threat range of a weapon.",
     "appliesTo": ["melee_weapon", "ranged_weapon", "thrown_weapon"],
+    "requiredDamageTypes": ["piercing", "slashing"],
+    "casterLevel": 10,
+    "auraSchool": "transmutation",
     "bonusEquivalent": 1,
     "effectBundle": {
       "bundleId": "item_enh:keen",
@@ -242,6 +245,8 @@
     "name": "Animated",
     "description": "An animated shield floats in the air to protect its wielder, freeing both hands.",
     "appliesTo": ["shield"],
+    "casterLevel": 12,
+    "auraSchool": "transmutation",
     "bonusEquivalent": 2,
     "effectBundle": {
       "bundleId": "item_enh:animated",
@@ -316,6 +321,142 @@
           "type": "enhancement"
         }
       ]
+    }
+  },
+  "blurring": {
+    "id": "blurring",
+    "name": "Blurring",
+    "description": "Three times per day on swift command, cloak wearer in illusory concealment (20% miss chance) for 5 rounds (MIC p. 9).",
+    "appliesTo": ["armor"],
+    "bonusEquivalent": 1,
+    "casterLevel": 5,
+    "auraSchool": "illusion",
+    "requiredSpells": ["blur"],
+    "effectBundle": {
+      "bundleId": "item_enh:blurring",
+      "name": "Blurring Armor",
+      "category": "item",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "blurring_charges",
+        "maxBase": 3,
+        "refreshCycle": "rest_8h",
+        "actionCost": "swift"
+      },
+      "activatedAbilities": [
+        {
+          "abilityId": "blurring_concealment",
+          "name": "Activate Blurring Concealment",
+          "shortLabel": "Blurring",
+          "actionCost": "swift",
+          "usageLimitPoolId": "blurring_charges",
+          "chargeCost": 1,
+          "grantedOverlayTurns": 5,
+          "grantedOverlayTags": ["blurring_active"],
+          "grantedOverlayModifiers": [
+            {
+              "id": "blurring_miss_chance",
+              "target": "miss_chance",
+              "value": 20,
+              "type": "circumstance"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "greater_blurring": {
+    "id": "greater_blurring",
+    "name": "Greater Blurring",
+    "description": "Upgrades Blurring armor to unlimited swift-action concealment lasting 10 minutes per activation (MIC p. 9).",
+    "appliesTo": ["armor"],
+    "bonusEquivalent": 2,
+    "casterLevel": 12,
+    "auraSchool": "illusion",
+    "synergyPrerequisiteIds": ["blurring"],
+    "effectBundle": {
+      "bundleId": "item_enh:greater_blurring",
+      "name": "Greater Blurring Armor",
+      "category": "item",
+      "usageMode": "activated",
+      "activatedAbilities": [
+        {
+          "abilityId": "greater_blurring_concealment",
+          "name": "Activate Greater Blurring",
+          "shortLabel": "Gr. Blurring",
+          "actionCost": "swift",
+          "grantedOverlayTurns": 100,
+          "grantedOverlayTags": ["blurring_active"],
+          "grantedOverlayModifiers": [
+            {
+              "id": "greater_blurring_miss_chance",
+              "target": "miss_chance",
+              "value": 20,
+              "type": "circumstance"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "restful": {
+    "id": "restful",
+    "name": "Restful",
+    "description": "Wearer can sleep in medium or heavy armor without fatigue and suffers only -5 on Listen checks while sleeping (Dungeonscape).",
+    "appliesTo": ["armor"],
+    "bonusEquivalent": 0,
+    "flatCostGp": 500,
+    "casterLevel": 5,
+    "auraSchool": "enchantment",
+    "effectBundle": {
+      "bundleId": "item_enh:restful",
+      "name": "Restful Armor",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": ["armor:restful", "trait:sleep_without_armor_fatigue"],
+      "modifiers": [
+        {
+          "id": "restful_sleep_listen",
+          "target": "skill:listen",
+          "value": 5,
+          "type": "untyped",
+          "condition": { "selfTagsAll": ["status:sleeping"] }
+        }
+      ]
+    }
+  },
+  "durable": {
+    "id": "durable",
+    "name": "Durable",
+    "description": "Metal armor or shield is immune to rust and caustic acid/ooze dissolving attacks (Dungeonscape).",
+    "appliesTo": ["armor", "shield"],
+    "requiredMaterialTags": ["metal"],
+    "bonusEquivalent": 0,
+    "flatCostGp": 500,
+    "casterLevel": 7,
+    "auraSchool": "abjuration",
+    "effectBundle": {
+      "bundleId": "item_enh:durable",
+      "name": "Durable Armor/Shield",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": ["item:durable_rust_immune", "item:durable_acid_immune"]
+    }
+  },
+  "sanctified": {
+    "id": "sanctified",
+    "name": "Sanctified",
+    "description": "Mundane deity engraving allowing the armor or shield to function as a Divine Focus without requiring +1 enhancement (Dungeonscape).",
+    "appliesTo": ["armor", "shield"],
+    "isMundaneModification": true,
+    "bonusEquivalent": 0,
+    "flatCostGp": 50,
+    "effectBundle": {
+      "bundleId": "item_enh:sanctified",
+      "name": "Sanctified Divine Focus",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": ["item:divine_focus", "item:sanctified"]
     }
   }
 }

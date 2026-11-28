@@ -1,0 +1,214 @@
+/**
+ * @file D&D 3.5e Tome of Battle Maneuver & Stance Execution Resolver.
+ * Validates grant status, `initiationCondition` gates, reach (`isTargetWithinMeleeReach`),
+ * and `actionBudget`, expends the deck card, and delegates Strike resolution directly to the
+ * singular melee orchestrator `resolveDnD35eMeleeAttack` (Rule #23).
+ */
+
+import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { toggleConsoleStanceGroup } from '../../../systems/stance.system.ts';
+import { expendTacticalDeckCard } from '../../../systems/tactical_deck.system.ts';
+import {
+  ComponentType,
+  type FighterComponent,
+  type PropertyOverlayComponent,
+  type StructuralComponent,
+  type TacticalDeckComponent,
+  type TacticalDoctrineComponent,
+  type TagsComponent
+} from '../../../types/components.types.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { IntentType } from '../../../types/intents/intent.enum.ts';
+import { consumeActionCostFromBudget } from '../action_economy.ts';
+import { processDnD35eDamage, resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
+import { DND35E_MANEUVER_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
+import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
+import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
+import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
+import type { StrikeManeuverOverlay } from './combat_exchange_pipeline.ts';
+import { computeActorInitiatorLevel } from './initiator.ts';
+
+/** Optional runtime parameters when initiating a martial maneuver or stance. */
+export interface ManeuverInitiationOptions {
+  readonly forcedAttackRoll?: number | undefined;
+  readonly preferredHealRecipientId?: EntityId | undefined;
+  readonly skipActionBudgetCheck?: boolean | undefined;
+}
+
+export {
+  applyDnD35eHealingToActor,
+  resolveActiveMartialStanceDefinition,
+  resolveActiveMartialStanceOnHitHeal,
+  resolveSteelyResolveHealPriority,
+  selectBestHealingRecipient
+} from './maneuver_healing.ts';
+
+/**
+ * Initiates a granted Martial Maneuver or activates a known Martial Stance for `actorId`.
+ * Validates encounter grant status, `initiationCondition` tags (e.g., `terrain:solid_ground`),
+ * melee reach (`isTargetWithinMeleeReach`), `Total Defense`, and `actionBudget`, then expends
+ * the card and delegates Strike execution to `resolveDnD35eMeleeAttack`.
+ */
+export function executeDnD35eManeuverInitiation(
+  state: GameState,
+  actorId: EntityId,
+  maneuverId: string,
+  targetEntityId?: EntityId,
+  options?: ManeuverInitiationOptions
+): { readonly state: GameState; readonly success: boolean; readonly reason?: string } {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const maneuverDef = sysContent?.maneuvers?.[maneuverId];
+  if (!sysContent || !maneuverDef) {
+    const msg = `Unknown martial maneuver "${maneuverId}".`;
+    return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+  }
+
+  const rawDnd = resolveEffectiveEntityDataWithOverlays(
+    getDnD35EntityData(state, actorId),
+    getComponent(state, actorId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined
+  );
+  const situational = resolveEntitySituationalTagContext(state, actorId, rawDnd);
+  const rawTags = (getComponent(state, actorId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const selfTags = projectDnD35ActorSemanticTags(
+    rawDnd,
+    rawTags,
+    situational,
+    sysContent.classes,
+    sysContent.skills,
+    sysContent.domains,
+    sysContent.feats,
+    sysContent.conditionEffects
+  );
+
+  if (
+    maneuverDef.initiationCondition &&
+    !matchesEntityTagCondition(maneuverDef.initiationCondition, undefined, undefined, selfTags)
+  ) {
+    const msg = `Cannot initiate ${maneuverDef.name}: initiation condition not met (e.g. must stand on solid ground).`;
+    return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+  }
+
+  const budget = rawDnd.actionBudget ?? hydrateEntityRoundActionBudget(state, actorId);
+  let nextBudget = budget;
+  if (options?.skipActionBudgetCheck !== true) {
+    type ActionCostType = Parameters<typeof consumeActionCostFromBudget>[1];
+    const costRes = consumeActionCostFromBudget(budget, maneuverDef.actionCost as ActionCostType);
+    if (!costRes.allowed) {
+      const msg = costRes.reason ?? `Not enough actions for ${maneuverDef.name}.`;
+      return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    }
+    nextBudget = costRes.budget;
+  }
+
+  if (maneuverDef.maneuverType === 'stance') {
+    const knowsStance = (rawDnd.knownStances ?? []).includes(maneuverId);
+    if (!knowsStance) {
+      const msg = `${maneuverDef.name} is not a known stance.`;
+      return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    }
+    const doctrine = getComponent(state, actorId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    let nextState = addComponent(
+      state,
+      actorId,
+      toggleConsoleStanceGroup(doctrine, DND35E_MANEUVER_KEY.StanceGroupMartial, maneuverId, false)
+    );
+    const liveDnd = getDnD35EntityData(nextState, actorId);
+    nextState = setDnD35EntityData(nextState, actorId, { ...liveDnd, actionBudget: nextBudget });
+    const actorName = resolveEntityDisplayName(nextState, actorId, 'Initiator');
+    nextState = addMessage(
+      nextState,
+      `${actorName} assumes the ${maneuverDef.name} stance.`,
+      MessageLogCategory.System
+    );
+    return { state: nextState, success: true };
+  }
+
+  const deckComp = getComponent(state, actorId, ComponentType.TacticalDeck) as TacticalDeckComponent | undefined;
+  const owningDeckId = deckComp
+    ? Object.values(deckComp.decks).find((d) => d.grantedIds.includes(maneuverId))?.deckId
+    : undefined;
+  if (!owningDeckId) {
+    const msg = `${maneuverDef.name} is not currently granted and ready to initiate.`;
+    return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+  }
+
+  if (maneuverDef.maneuverType === 'strike') {
+    if (targetEntityId === undefined) {
+      const msg = `${maneuverDef.name}: requires a target.`;
+      return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    }
+    const targetFighter = getComponent(state, targetEntityId, ComponentType.Fighter) as FighterComponent | undefined;
+    const targetStructural = getComponent(state, targetEntityId, ComponentType.Structural) as
+      StructuralComponent | undefined;
+    const strikeProfile = maneuverDef.strikeProfile;
+
+    if (!targetFighter && targetStructural && !strikeProfile?.allowStructuralTarget) {
+      const msg = `${maneuverDef.name}: cannot target inanimate objects.`;
+      return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    }
+    if (!targetFighter && !targetStructural) {
+      return { state, success: false, reason: 'Invalid strike target.' };
+    }
+
+    const attackerEval = evaluateDnD35eEntityDAG(state, actorId);
+    if (attackerEval && !attackerEval.canAttack) {
+      const msg = `Cannot initiate ${maneuverDef.name} while in Total Defense stance!`;
+      return { state: addMessage(state, msg, MessageLogCategory.CombatMiss), success: false, reason: msg };
+    }
+
+    const reachCheck = isTargetWithinMeleeReach(state, actorId, targetEntityId, attackerEval);
+    if (!reachCheck.inReach) {
+      const msg = `${maneuverDef.name}: target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`;
+      return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    }
+
+    const expRes = expendTacticalDeckCard(state, actorId, owningDeckId, maneuverId);
+    let runningState = setDnD35EntityData(expRes.state, actorId, {
+      ...getDnD35EntityData(expRes.state, actorId),
+      actionBudget: nextBudget
+    });
+
+    const initiatorLevel = computeActorInitiatorLevel(rawDnd, sysContent);
+    const strikeOverlay: StrikeManeuverOverlay = {
+      maneuverId: maneuverDef.id,
+      maneuverName: maneuverDef.name,
+      initiatorLevel,
+      ...(strikeProfile?.extraDamageDice !== undefined ? { extraDamageDice: strikeProfile.extraDamageDice } : {}),
+      extraBypassTags: strikeProfile?.bypassesAllDrAndHardness ? [DR_BYPASS_KEY.All] : [],
+      ...(strikeProfile?.onHitTargetStatus !== undefined ? { onHitTargetStatus: strikeProfile.onHitTargetStatus } : {}),
+      ...(strikeProfile?.onHitHeal !== undefined ? { onHitHeal: strikeProfile.onHitHeal } : {}),
+      ...(options?.preferredHealRecipientId !== undefined
+        ? { preferredHealRecipientId: options.preferredHealRecipientId }
+        : {})
+    };
+
+    const meleeRes = resolveDnD35eMeleeAttack(
+      runningState,
+      {
+        type: IntentType.MeleeAttack,
+        entityId: actorId,
+        defenderId: targetEntityId
+      },
+      {
+        skipActionBudgetCheck: true,
+        forceSingleStrike: true,
+        allowStructuralTarget: strikeProfile?.allowStructuralTarget ?? false,
+        enforceReach: true,
+        strikeOverlay,
+        ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {})
+      }
+    );
+
+    runningState = processDnD35eDamage(meleeRes.state);
+    return { state: runningState, success: meleeRes.success };
+  }
+
+  return { state, success: false, reason: `Unsupported maneuver type "${maneuverDef.maneuverType}".` };
+}

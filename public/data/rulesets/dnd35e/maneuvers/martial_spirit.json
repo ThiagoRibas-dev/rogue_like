@@ -1,0 +1,23 @@
+{
+  "martial_spirit": {
+    "id": "martial_spirit",
+    "name": "Martial Spirit",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 1,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "While in this stance, you or an ally within 30 feet heals 2 hit points each time you make a successful melee attack (Tome of Battle p. 60).",
+    "stanceProfile": {
+      "modifiers": [],
+      "ruleOverrides": [],
+      "onMeleeHitHeal": {
+        "flatBonus": 2,
+        "rangeFt": 30,
+        "targetScope": "self_or_ally"
+      }
+    }
+  }
+}

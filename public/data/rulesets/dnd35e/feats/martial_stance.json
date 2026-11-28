@@ -1,0 +1,23 @@
+{
+  "martial_stance": {
+    "id": "martial_stance",
+    "name": "Martial Stance",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "Learn a martial stance from any discipline in which you already know at least one martial maneuver and meet all stance prerequisites (Tome of Battle p. 31).",
+    "isFighterBonusFeat": true,
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "stance"
+    },
+    "grantsManeuverSelection": {
+      "kind": "stance",
+      "grantDisciplineKeySkillAsClassSkill": false
+    },
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "minCount": 1
+    },
+    "modifiers": []
+  }
+}

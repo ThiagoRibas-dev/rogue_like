@@ -44,6 +44,7 @@ export interface DnD35ResolvedActorStats {
   readonly fortificationPercent?: number | undefined;
   readonly concealmentMissChancePercent?: number | undefined;
   readonly flankingBonus?: number | undefined;
+  readonly initiativeBonus?: number | undefined;
 }
 
 /**
@@ -54,9 +55,12 @@ export interface DnD35CharacterLevelRecord {
   readonly characterLevel: number;
   readonly classId: string;
   readonly classLevel: number;
+  readonly entryKind?: 'class' | 'racial_hd' | undefined;
+  readonly ageCategoryId?: string | undefined;
   readonly hpRolled: number;
   readonly abilityScoreIncrease?: AbilityId | undefined;
   readonly addedSkillRanks: Readonly<Record<string, number>>;
+  readonly selectedSkillTricks?: ReadonlyArray<string> | undefined;
   readonly selectedFeats: ReadonlyArray<string>;
   readonly selectedAcfs: ReadonlyArray<string>;
   readonly learnedSpells: ReadonlyArray<string>;
@@ -66,9 +70,19 @@ export interface DnD35CharacterLevelRecord {
   readonly favoredEnemyAdded?: string | undefined;
   readonly favoredEnemyBoosted?: string | undefined;
   readonly rogueSpecialAbility?: string | undefined;
+  readonly deityId?: string | undefined;
+  readonly deityOfferedDomains?: ReadonlyArray<string> | undefined;
   readonly deityFavoredWeaponId?: string | undefined;
   readonly familiarId?: string | undefined;
   readonly animalCompanionId?: string | undefined;
+  readonly addedDomains?: ReadonlyArray<string> | undefined;
+  readonly tradedDomainPowers?: ReadonlyArray<string> | undefined;
+  readonly tradedDomainsForDevotion?:
+    ReadonlyArray<{ readonly domainId: string; readonly devotionFeatId: string }> | undefined;
+  readonly selectedManeuvers?: ReadonlyArray<string> | undefined;
+  readonly selectedStances?: ReadonlyArray<string> | undefined;
+  readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
+  readonly swappedManeuver?: { readonly removeId: string; readonly addId: string } | undefined;
 }
 
 /** Kind of spell slot available in D&D 3.5e Grimoires. */
@@ -187,6 +201,14 @@ export type DnD35SpellSchool =
   | 'universal';
 
 /** Serializable D&D 3.5e entity payload stored inside `RulesetDataComponent.payload`. */
+/** Timed or conditional Damage Reduction entry attached to an entity via `sourcePath`. */
+export interface TemporaryDamageReductionEntry {
+  readonly sourcePath: string;
+  readonly amount: number;
+  readonly bypassTags: ReadonlyArray<string>;
+  readonly requireAllTags?: boolean | undefined;
+}
+
 export interface DnD35EntityData {
   readonly archetypeId: string;
   readonly sizeCategory: CreatureSizeCategory;
@@ -201,6 +223,7 @@ export interface DnD35EntityData {
   readonly shieldBonus: number;
   readonly naturalArmorBonus: number;
   readonly damageReduction?: DamageReductionRule | undefined;
+  readonly temporaryDamageReductions?: ReadonlyArray<TemporaryDamageReductionEntry> | undefined;
   readonly energyResistance: Readonly<Record<string, number>>;
   readonly immunities: ReadonlyArray<string>;
   readonly vulnerabilities: ReadonlyArray<string>;
@@ -210,11 +233,21 @@ export interface DnD35EntityData {
   readonly conditions: ReadonlyArray<DnD35ConditionId>;
   readonly feats: ReadonlyArray<string>;
   readonly skillRanks: Readonly<Record<string, number>>;
+  readonly learnedSkillTricks?: ReadonlyArray<string> | undefined;
+  readonly knownManeuvers?: ReadonlyArray<string> | undefined;
+  readonly knownStances?: ReadonlyArray<string> | undefined;
+  readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
+  readonly shapedSoulmelds?: ReadonlyArray<string> | undefined;
+  readonly boundSoulmelds?: Readonly<Record<string, string>> | undefined;
+  readonly grantedClassSkills?: ReadonlyArray<string> | undefined;
   readonly creatureType?: string | undefined;
   readonly subtypes?: ReadonlyArray<string> | undefined;
   readonly languages?: ReadonlyArray<string> | undefined;
   readonly levelAdjustment?: number | undefined;
   readonly spellResistance?: number | undefined;
+  readonly powerResistance?: number | undefined;
+  readonly psiLikeAbilities?: ReadonlyArray<DnD35ActorPsiLikeAbilityEntry> | undefined;
+  readonly knownPsionicPowersByClass?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
   readonly senses?: SensoryProfile | undefined;
   readonly movementModes?: MovementModes | undefined;
   readonly naturalWeapons?: ReadonlyArray<NaturalWeaponDescriptor> | undefined;
@@ -223,10 +256,15 @@ export interface DnD35EntityData {
   readonly statModifiers?: ReadonlyArray<StatModifier> | undefined;
   readonly anatomyBodyPlan?: 'humanoid_biped' | 'quadruped' | 'marilith_6arm' | 'avian' | 'serpentine' | undefined;
   readonly raceId?: string | undefined;
+  readonly appliedTemplateIds?: ReadonlyArray<string> | undefined;
   readonly alignment?: DnD35Alignment | undefined;
   readonly favoredClass?: string | undefined;
   readonly selectedAcfs?: ReadonlyArray<string> | undefined;
   readonly domains?: ReadonlyArray<string> | undefined;
+  readonly baseDomains?: ReadonlyArray<string> | undefined;
+  readonly tradedDomainPowers?: ReadonlyArray<string> | undefined;
+  readonly tradedDomainsForDevotion?:
+    ReadonlyArray<{ readonly domainId: string; readonly devotionFeatId: string }> | undefined;
   readonly spontaneousDomainId?: string | undefined;
   readonly arcaneSchool?: DnD35SpellSchool | undefined;
   readonly prohibitedSchools?: ReadonlyArray<DnD35SpellSchool> | undefined;
@@ -241,7 +279,11 @@ export interface DnD35EntityData {
   readonly enforceMulticlassXpPenalty?: boolean | undefined;
   readonly levelHistory?: ReadonlyArray<DnD35CharacterLevelRecord> | undefined;
   readonly negativeLevels?: number | undefined;
+  readonly negativeLevelGraceUntilTurn?: number | undefined;
+  readonly designatedLeaderEntityId?: number | undefined;
   readonly suppressedBundleIds?: ReadonlyArray<string> | undefined;
+  readonly deityId?: string | undefined;
+  readonly deityOfferedDomains?: ReadonlyArray<string> | undefined;
   readonly deityFavoredWeaponId?: string | undefined;
   readonly familiarId?: string | undefined;
   readonly animalCompanionId?: string | undefined;
@@ -265,6 +307,52 @@ export interface DnD35EntityData {
         readonly restraintItemId: string;
       }
     | undefined;
+  /** Ordered ability priority list for VoP Exalted Ability Enhancement scaling (+2, +4/+2, +6/+4/+2, +8/+6/+4/+2). */
+  readonly vowEnhancementAbilityOrder?: ReadonlyArray<AbilityId> | undefined;
+  /** Pending Lliira's Blessing (or similar) next-round retry on a failed save vs enchantment/paralysis/hold. */
+  readonly pendingSaveRetry?:
+    | {
+        readonly effectId: string;
+        readonly dc: number;
+        readonly saveType: 'fort' | 'ref' | 'will';
+        readonly grantedByFeatId: string;
+        readonly sourceEntityId?: number | undefined;
+      }
+    | undefined;
+  /** Absolute world turn threshold until which a per-source aura cannot re-affect this actor (e.g., 24h after Aura of Menace break/save). */
+  readonly auraImmunityUntilTurnBySource?: Readonly<Record<string, number>> | undefined;
+  /** Active True Dragon / Elemental progression tier ID (e.g., `'very_young'`, `'adult'`). */
+  readonly ageCategoryId?: string | undefined;
+  /** Explicit weapon/armor/shield proficiency semantic tags granted by inherited/acquired templates (e.g., Wyrm of War). */
+  readonly grantedProficiencyTags?: ReadonlyArray<string> | undefined;
+  /** Shared dragon breath weapon recharge cooldown remaining in combat rounds. */
+  readonly breathCooldownRemainingRounds?: number | undefined;
+  /** Whether Entangling Exhalation (meta-breath toggle) is armed for the next breath weapon use. */
+  readonly entanglingExhalationActive?: boolean | undefined;
+  /** Ephemeral melee weapon materialized by abilities such as Purple Dragon Energy Blade. */
+  readonly ephemeralWeapon?:
+    | {
+        readonly sourceId: string;
+        readonly name: string;
+        readonly damageDice: string;
+        readonly damageTypes: ReadonlyArray<string>;
+        readonly isTouchAttack: boolean;
+        readonly addStrToDamage: boolean;
+        readonly useIterativeBab: boolean;
+        readonly maxAttacks: number;
+        readonly excludesNaturalWeaponIds: ReadonlyArray<string>;
+        readonly expiresOnTurn: number;
+      }
+    | undefined;
+}
+
+/** Unlocked Psi-Like Ability grant stored on an actor (e.g., from Phrenic Creature HD scaling). */
+export interface DnD35ActorPsiLikeAbilityEntry {
+  readonly powerId: string;
+  readonly usesPerDay: number;
+  readonly manifesterLevelSource: 'total_hd' | 'class_level';
+  readonly scalingAbility: AbilityId;
+  readonly sourceId: string;
 }
 
 /** Relational flanking tracking lists maintained on each combatant entity. */
@@ -282,4 +370,14 @@ export interface DnD35CompanionEntry {
   readonly name?: string | undefined;
   readonly tags: ReadonlyArray<string>;
   readonly entityId?: number | undefined;
+  readonly templateIds?: ReadonlyArray<string> | undefined;
+  readonly inheritMasterBaseSaves?: boolean | undefined;
+  readonly effectiveHdMode?: 'own' | 'master_total_hd' | undefined;
+  readonly effectiveCohortEcl?: number | undefined;
+  readonly hpFormula?: 'own' | 'half_master_max_hp' | undefined;
+  readonly respawnPolicy?: 'none' | 'next_dawn' | undefined;
+  readonly awaitingRespawnSinceDay?: number | undefined;
+  readonly awaitingRespawnSinceHour?: number | undefined;
+  readonly grantedTags?: ReadonlyArray<string> | undefined;
+  readonly scalingSourceClassId?: string | undefined;
 }

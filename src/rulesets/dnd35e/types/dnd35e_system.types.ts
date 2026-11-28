@@ -10,6 +10,8 @@ import {
   DnD35DeclarativeModifierSchema,
   DnD35DomainDefinitionSchema,
   DnD35EffectBundleSchema,
+  DnD35HdTieredFeatEffectSchema,
+  DnD35InvariantProfileSchema,
   DnD35RuleOverrideEntrySchema,
   PrerequisiteNodeSchema
 } from './system/effect_system.types.ts';
@@ -20,7 +22,13 @@ import {
   DnD35SubtypeDefinitionSchema,
   DnD35TemplateSchema
 } from './system/creature_system.types.ts';
-import { DnD35ItemDefinitionSchema, DnD35ItemEnhancementSchema } from './system/item_system.types.ts';
+import {
+  DnD35CraftingRulesSchema,
+  DnD35ItemDefinitionSchema,
+  DnD35ItemEnhancementSchema
+} from './system/item_system.types.ts';
+export * from './system/incarnum_system.types.ts';
+import { DnD35ClassMeldshaperProfileSchema, DnD35SoulmeldDefinitionSchema } from './system/incarnum_system.types.ts';
 
 // Re-export base types and schemas
 export * from './system/base_system.types.ts';
@@ -37,6 +45,12 @@ export * from './system/item_system.types.ts';
 // Re-export spell types and schemas
 export * from './system/spell_system.types.ts';
 import { DnD35SpellDefinitionSchema } from './system/spell_system.types.ts';
+export * from './system/psionics_system.types.ts';
+import { DnD35PsionicPowerDefinitionSchema } from './system/psionics_system.types.ts';
+
+// Re-export maneuver types and schemas
+export * from './system/maneuver_system.types.ts';
+import { DnD35ClassInitiatorProfileSchema, DnD35ManeuverDefinitionSchema } from './system/maneuver_system.types.ts';
 
 /** Zod schema for a single row in a class's level-by-level progression table (levels 1..maxLevel). */
 export const DnD35ClassLevelRowSchema = z.object({
@@ -87,7 +101,9 @@ export const DnD35ClassDefinitionSchema = z.object({
     .optional(),
   progression: z.array(DnD35ClassLevelRowSchema).min(1),
   featureDetails: z.record(z.string(), DnD35ClassFeatureDetailSchema).default({}),
-  acfSwaps: z.array(DnD35AcfSwapSchema).default([])
+  acfSwaps: z.array(DnD35AcfSwapSchema).default([]),
+  initiatorProfile: DnD35ClassInitiatorProfileSchema.optional(),
+  meldshaperProfile: DnD35ClassMeldshaperProfileSchema.optional()
 });
 /** Inferred type for a declarative class definition. */
 export type DnD35ClassDefinition = z.infer<typeof DnD35ClassDefinitionSchema>;
@@ -143,9 +159,23 @@ export type DnD35SkillDefinition = z.infer<typeof DnD35SkillDefinitionSchema>;
 /** Repeatable feat configuration distinguishing stacking vs targeted mechanics. */
 export const DnD35FeatRepeatableSchema = z.object({
   mode: z.enum(['stacking', 'targeted']),
-  targetCategory: z.enum(['weapon', 'natural_weapon', 'school', 'skill', 'ability']).optional(),
+  targetCategory: z
+    .enum([
+      'weapon',
+      'natural_weapon',
+      'school',
+      'skill',
+      'ability',
+      'class',
+      'metamagic_feat',
+      'maneuver',
+      'stance',
+      'soulmeld'
+    ])
+    .optional(),
   weaponProficiencyFilter: z.enum(['simple', 'martial', 'exotic']).optional(),
-  allowedTargets: z.array(z.string()).optional()
+  allowedTargets: z.array(z.string()).optional(),
+  maxRepeats: z.number().int().positive().optional()
 });
 export type DnD35FeatRepeatable = z.infer<typeof DnD35FeatRepeatableSchema>;
 
@@ -156,6 +186,10 @@ export const DnD35MetamagicDescriptorSchema = z.object({
   actionTimeOverride: z.enum(['swift', 'full_round']).optional(),
   rangeMultiplier: z.number().positive().optional(),
   durationMultiplier: z.number().positive().optional(),
+  fixedDurationOverride: z.enum(['24_hours']).optional(),
+  allowedRanges: z.array(z.enum(['personal', 'fixed', 'touch', 'close', 'medium', 'long'])).optional(),
+  forbidInstantaneous: z.boolean().optional(),
+  forbidDischargeable: z.boolean().optional(),
   areaMultiplier: z.number().positive().optional(),
   empowerDamageMultiplier: z.number().positive().optional(),
   maximizeVariableDice: z.boolean().optional(),
@@ -165,6 +199,16 @@ export const DnD35MetamagicDescriptorSchema = z.object({
   projectTouchToCloseRange: z.boolean().optional()
 });
 export type DnD35MetamagicDescriptor = z.infer<typeof DnD35MetamagicDescriptorSchema>;
+
+/** Resource-pool substitution rule for metamagic feats (e.g., Divine Metamagic fueling metamagic with Turning). */
+export const DnD35ResourceSubstitutedMetamagicSchema = z.object({
+  requiredPoolTag: z.string(),
+  baseCost: z.number().int().nonnegative().default(1),
+  costPerSlotBump: z.number().int().positive().default(1),
+  allowedCastingTraditions: z.array(z.enum(['arcane', 'divine'])).optional(),
+  requiresOwnedTargetFeat: z.boolean().default(true)
+});
+export type DnD35ResourceSubstitutedMetamagic = z.infer<typeof DnD35ResourceSubstitutedMetamagicSchema>;
 
 /** Check-result scaling tier for skill-to-combat feats such as Knowledge Devotion. */
 export const DnD35SkillCheckCombatBonusTierSchema = z.object({
@@ -190,13 +234,113 @@ export const DnD35FeatDefinitionSchema = z.object({
   name: z.string(),
   sourceOrigin: ContentSourceOriginSchema.default('srd'),
   featCategory: z
-    .enum(['general', 'combat', 'metamagic', 'spellcasting', 'skill', 'proficiency', 'monster', 'item_creation'])
+    .enum([
+      'general',
+      'combat',
+      'metamagic',
+      'spellcasting',
+      'skill',
+      'proficiency',
+      'monster',
+      'item_creation',
+      'divine',
+      'exalted',
+      'reserve',
+      'domain',
+      'tactical',
+      'psionic',
+      'incarnum'
+    ])
     .optional(),
   description: z.string(),
   isFighterBonusFeat: z.boolean().default(false),
+  devotionForDomainId: z.string().optional(),
   repeatable: DnD35FeatRepeatableSchema.optional(),
+  tacticalDeckModifiers: z
+    .object({
+      extraInitialGranted: z.number().int().nonnegative().optional(),
+      requiredRefreshPolicy: z.enum(['random_draw_auto_refresh', 'action_recovery']).optional()
+    })
+    .optional(),
+  grantsManeuverSelection: z
+    .object({
+      kind: z.enum(['maneuver', 'stance']),
+      grantDisciplineKeySkillAsClassSkill: z.boolean().default(false)
+    })
+    .optional(),
+  grantsSoulmeldSelection: z
+    .object({
+      allowAnyClassList: z.boolean().default(true),
+      bonusShapedSlot: z.boolean().default(true)
+    })
+    .optional(),
   metamagicDescriptor: DnD35MetamagicDescriptorSchema.optional(),
+  resourceSubstitutedMetamagic: DnD35ResourceSubstitutedMetamagicSchema.optional(),
   skillCheckCombatBonus: DnD35SkillCheckCombatBonusSchema.optional(),
+  periodicBonusFeat: z
+    .object({
+      featCategory: z.string(),
+      grantOnAcquisition: z.boolean().default(true),
+      intervalHd: z.number().int().positive().default(2),
+      startHd: z.number().int().positive().default(2),
+      requireActiveInvariantTrackId: z.string().optional()
+    })
+    .optional(),
+  hdTieredEffects: z.array(DnD35HdTieredFeatEffectSchema).default([]),
+  invariantProfile: DnD35InvariantProfileSchema.optional(),
+  ravageEffect: z
+    .object({
+      conditionId: z.string(),
+      delivery: z.enum(['unarmed_or_natural_hit', 'melee_hit']).default('unarmed_or_natural_hit'),
+      saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
+      dc: z.number().int().positive(),
+      abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('dex'),
+      initialDice: z.string(),
+      secondaryDice: z.string(),
+      secondaryDelayRounds: z.number().int().positive().default(10),
+      requiredTargetTagsAny: z.array(z.string()).default(['alignment:evil']),
+      bypassPoisonImmunity: z.boolean().default(true),
+      addSourceCharismaBonus: z.boolean().default(true),
+      extraEvilTierBonusDamage: z.number().int().nonnegative().default(1)
+    })
+    .optional(),
+  shatterAttackingWeapons: z
+    .object({
+      saveType: z.enum(['fort', 'ref', 'will']).default('fort'),
+      dcBase: z.number().int().nonnegative().default(10),
+      hdHalfScaling: z.boolean().default(true),
+      abilityMod: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('con'),
+      requireHitOnWielder: z.boolean().default(true),
+      immuneTargetTags: z.array(z.string()).default(['weapon:natural'])
+    })
+    .optional(),
+  stigmataProfile: z
+    .object({
+      maxConDamagePerUse: z.number().int().positive().default(6),
+      stepConDamage: z.number().int().positive().default(2),
+      hpPerHdPerStep: z.number().int().positive().default(1),
+      abilityDamageHealPerStep: z.number().int().nonnegative().default(1),
+      grantsDiseaseAndPoisonNeutralize: z.boolean().default(true)
+    })
+    .optional(),
+  nextRoundSaveRetry: z
+    .object({
+      requiredTagsAny: z.array(z.string())
+    })
+    .optional(),
+  lightAuraRadiusFt: z.number().int().nonnegative().optional(),
+  cohortEclReduction: z.number().int().nonnegative().optional(),
+  metaBreathProfile: z
+    .object({
+      toggleId: z.string(),
+      name: z.string(),
+      damageMultiplier: z.number().positive().default(0.5),
+      applyConditionId: z.string().optional(),
+      durationDice: z.string().optional(),
+      ongoingDamageDice: z.string().optional(),
+      extraCooldownRounds: z.number().int().nonnegative().default(0)
+    })
+    .optional(),
   prerequisites: PrerequisiteNodeSchema.optional(),
   effectBundle: DnD35EffectBundleSchema.optional(),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
@@ -205,6 +349,20 @@ export const DnD35FeatDefinitionSchema = z.object({
 });
 /** Inferred type for a declarative feat definition. */
 export type DnD35FeatDefinition = z.infer<typeof DnD35FeatDefinitionSchema>;
+
+/** Zod schema for a Complete Scoundrel style declarative Skill Trick definition (`skill_tricks/<id>.json`). */
+export const DnD35SkillTrickDefinitionSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  sourceOrigin: ContentSourceOriginSchema.default('non_srd'),
+  category: z.enum(['interaction', 'manipulation', 'mental', 'movement']),
+  skillPointCost: z.number().int().positive().default(2),
+  description: z.string(),
+  prerequisites: PrerequisiteNodeSchema.optional(),
+  refreshCycle: z.enum(['encounter', 'rest_8h']).default('encounter'),
+  effectBundle: DnD35EffectBundleSchema
+});
+export type DnD35SkillTrickDefinition = z.infer<typeof DnD35SkillTrickDefinitionSchema>;
 
 /**
  * Zod schema for the D&D 3.5e System Content ("Core Rulebook") registries loaded from
@@ -215,9 +373,14 @@ export const DnD35SystemContentSchema = z.object({
   classes: z.record(z.string(), DnD35ClassDefinitionSchema).default({}),
   domains: z.record(z.string(), DnD35DomainDefinitionSchema).default({}),
   skills: z.record(z.string(), DnD35SkillDefinitionSchema).default({}),
+  skillTricks: z.record(z.string(), DnD35SkillTrickDefinitionSchema).default({}),
   feats: z.record(z.string(), DnD35FeatDefinitionSchema).default({}),
+  maneuvers: z.record(z.string(), DnD35ManeuverDefinitionSchema).default({}),
+  soulmelds: z.record(z.string(), DnD35SoulmeldDefinitionSchema).default({}),
+  psionicPowers: z.record(z.string(), DnD35PsionicPowerDefinitionSchema).default({}),
   items: z.record(z.string(), DnD35ItemDefinitionSchema).default({}),
   itemEnhancements: z.record(z.string(), DnD35ItemEnhancementSchema).default({}),
+  craftingRules: z.record(z.string(), DnD35CraftingRulesSchema).default({}),
   spells: z.record(z.string(), DnD35SpellDefinitionSchema).default({}),
   templates: z.record(z.string(), DnD35TemplateSchema).default({}),
   races: z.record(z.string(), DnD35RaceDefinitionSchema).default({}),

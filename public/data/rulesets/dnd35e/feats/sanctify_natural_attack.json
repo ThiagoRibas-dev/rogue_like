@@ -1,0 +1,30 @@
+{
+  "sanctify_natural_attack": {
+    "id": "sanctify_natural_attack",
+    "name": "Sanctify Natural Attack",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "Your unarmed strikes and natural weapons overcome DR as good-aligned weapons and deal +1 extra sacred damage (+1d4 vs evil outsiders and evil undead) (Book of Exalted Deeds p. 45).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_bab",
+      "minBab": 5
+    },
+    "effectBundle": {
+      "bundleId": "sanctify_natural_attack",
+      "name": "Sanctify Natural Attack",
+      "category": "feat",
+      "grantedTags": ["weapon_bypass:good"],
+      "modifiers": [
+        {
+          "id": "sanctify_nat_atk_dmg",
+          "target": "damage",
+          "value": 1,
+          "type": "sacred",
+          "condition": { "targetTagsAny": ["alignment:evil"] }
+        }
+      ]
+    },
+    "modifiers": []
+  }
+}

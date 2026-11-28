@@ -842,6 +842,69 @@ This document records architectural decisions whose rationale is **non-obvious o
   - Retained `settingsVersion = 2` while bumping `keybindRevision = 3` so existing v2 schema assertions stay intact while `upgradePrePhase50CommandBindings` migrates untouched legacy stock bindings (`R` -> `F`/`dnd35e:rest_8h`, `T` -> `R`, `V` -> `K` for Investigation and `V` for Verb Menu, `J` for Factions, `Alt+*` for Debug) without overwriting custom user rebinds, and gated all Debug shortcuts/UI behind `debugModeEnabled: false`.
   - *Rationale*: Prevents accidental map spoilers (`R` revealing the whole map instead of aiming or resting), preserves player customizations across upgrades, and cleanly separates Primary combat/movement keys from Secondary panels and Tertiary/Debug commands.
 
+---
+
+### Level-20 Benchmark Core Primitives & Campaign Ruleset Knobs (Phase 51 Phase A, Milestone 193)
+
+- **Decision 1: Tier 1 Boundary Preservation for `RulesConfig.rulesetOptions` (`meta.ts`, `base_system.types.ts`, `srd_registry.ts`)**:
+  - Exposed an optional `rulesetOptions?: Record<string, unknown>` bag on Tier 1 `RulesConfigSchema` while validating concrete D&D 3.5e defaults (`DnD35RulesetOptionsSchema` via `resolveDnD35eRulesetOptions`) strictly in Tier 2 (`srd_registry.ts`) with memoized lookup.
+  - *Rationale*: Lets campaigns override ambiguous 3.5e rulings (`actionPointsMode`, `allowRelaxedDomainTradeOrder`, `stackSameSourceResourceBonus`, `turningPoolBoostDistribution`, `sanctifiedStripAbilitiesPolicy`, `psionicsMagicTransparency`, `craftingTimeMode`) declaratively without creating a forbidden Tier 1 -> Tier 2 dependency.
+
+- **Decision 2: BoED `exalted` AC Competition & Touch AC Rules in the Stacking Engine (`stats.types.ts`, `stacking_engine.ts`, `provenance.ts`)**:
+  - Added `'exalted'` and `'perfection'` to `BonusType`, routed `'exalted'` AC bonuses through compound armor competition (non-stacking with `armor` / `armor_enhancement`), stripped `'exalted'` on normal Touch AC, and preserved it against Incorporeal Touch and *brilliant energy* attacks.
+  - *Rationale*: Implements Book of Exalted Deeds armor-like exalted bonuses (*Vow of Poverty*, *Exalted Armor*) uniformly across all callers of `resolveTypedModifiersWithBreakdown`.
+
+- **Decision 3: Declarative Metamagic Substitution, HD-Capped CL & Live `valueFormula` (`spell_modifiers.ts`, `dynamic_formulas.ts`, `skills.ts`)**:
+  - Modeled *Practiced Spellcaster* via two-phase CL calculation (`capByActorMetric: 'total_hd'` before uncapped bonuses), *Persistent Spell* via `24_hours` (`getTurnsPerDay`), *Divine Metamagic* via `resourceSubstitutedMetamagic`, *Metamagic Rods* via `metamagicRodDescriptor` with 8-hour rest recharge, Reserve Feats via pure `resolveDynamicModifierValues`, and Skill Tricks (*Collector of Stories*) via `pool_active:<poolId>` tags paired with `StatQueryContext` propagation into `resolveSkillCheck`.
+  - *Rationale*: Satisfies Rule 21 ("New Content Mod" Litmus Test) so any new Reserve Feat, Metamagic feat/rod, or Skill Trick can be authored purely in Tier 3 JSON.
+
+---
+
+### Item Composition, Sockets, MIC Slot-Combining & Crafting Workbench (Phase 51 Phase B, Milestone 194)
+
+- **Decision 1: Ruleset-Agnostic Tier 1 `ItemComponent` Primitives & Recursive Socket Ownership (`item_components.types.ts`, `ecs_lifecycle.ts`, `save.ts`)**:
+  - Placed `attachedSockets`, `combinedEffects`, `itemOverlays`, and `attunedSinceDay` on Tier 1 `ItemComponent` using generic serializable payloads, reusing existing Console `LightEmitterComponent` and `ResourcePoolComponent` rather than domain-specific `glows`/`dailyCharges` flags, and extended `collectOwnedEntityIds` / `pruneOrphanEntities` / `tickEntityItemOverlays` so socketed child entities traverse Limbo and Save/Load safely.
+  - *Rationale*: Preserves strict Console/Cartridge boundaries (`AGENTS.md` Rule #16) while giving any RPG cartridge composable sockets, layered effects, timed item buffs, and attunement tracking.
+
+- **Decision 2: Tier 2 Item Metadata Preservation Over Tier 1 Zod Stripping (`srd_registry.ts`, `dnd35e_system.types.ts`)**:
+  - Updated `getDnD35ItemDefinition` and `getDnD35ItemsRegistry` to merge `{ ...sysDef, ...campDef }` so campaign-level JSON overrides (such as `dnd35e-crypt`'s `short_sword` `attackBonus: 3`) win on shared Tier 1 keys while preserving Tier 2 D&D 3.5e fields (`socketDescriptor`, `relicGate`, `conditionalPoolBonuses`, `metamagicRodDescriptor`, `retrieveAction`) that `CampaignDataSchema` strips from `campaign.items`.
+  - *Rationale*: Prevents silent metadata loss in ruleset modules and preserves campaign customization precedence simultaneously.
+
+- **Decision 3: Permanent vs. Overlay Enhancement Separation & MIC Table 6–11 Slot Affinities (`item_inheritance.ts`, `crafting_rules.json`, `spell_cast_effects.ts`)**:
+  - Separated `resolveEffectiveItemEnhancementBonus` into `permanentBonus` (used for Augment Crystal socket eligibility and ACP/hardness) vs. `effectiveBonus = max(permanentBonus, overlayTempBonus)` (used for combat AC, attack/damage, and weapon DR bypass), and drove MIC zero-surcharge slot combining from Tier 3 `crafting_rules.json`.
+  - *Rationale*: Enforces MIC p. 221 / SRD item-spell interactions (*Magic Vestment*, *Greater Magic Weapon*, Augment Crystals) and keeps both DMG `+50%` and MIC `×1.0` rules cleanly data-driven.
+
+- **Decision 4: Ruleset-Agnostic Tier 1 Sub-Target Picker & Class-Wide `allMatchingOption` Over Hardcoded Natural-Weapon Switches (Milestone 194.1 — `SubTargetPickerModal.tsx`, `targeting.system.ts`, `spell_subtarget.ts`, `attack_routine.ts`)**:
+  - Introduced generic Tier 1 `SubTargetRef` (`'item' | 'natural_limb' | 'all_matching' | 'batch'`), `RulesetContract.collectSubTargetCandidates`, and `RulesetContract.onActorGearChanged`, paired with a class-agnostic `allMatchingOption` descriptor on Tier 2 `'item_overlay'` units rather than a single-purpose `allowAllNaturalWeaponsBonus` flag.
+  - *Rationale*: Supports arbitrary `N`-armed creatures (Mariliths), multi-limbed natural-attack creatures (Dragons with Bite/Claws/Wings/Tail), and future class-wide item/limb effects cleanly without modal friction on single-candidate or AI casts, while preserving strict Tier 1 vs. Tier 2 separation.
+
+- **Decision 5: `as const` Protocol Key Registries & Normalized DR Bypass Vocabulary (Milestone 194.2 — `src/constants/protocol_keys.constants.ts`, `src/rulesets/dnd35e/constants/protocol_keys.constants.ts`, `damage_vitality.ts`, `scripts/run-validator.ts`)**:
+  - Chose `as const` key registries + derived string-literal union types + typed builders (`buildItemAbilityEffectId`, `normalizeBypassTag`, `hasBypassTag`, `buildNaturalLimbMagicTag`) across Tier 1 and Tier 2 over TypeScript `enum`s (`AGENTS.md` §5), and normalized `'bypass:*'`/`'material:*'` weapon/material tags against bare monster DR keys inside `doesAttackBypassDR` and `mitigateIncomingDamage` (with `DR_BYPASS_KEY.All` overcoming `DR X/-` per SRD Spells/Supernatural rules).
+  - *Rationale*: Eliminates split-brain string mismatches (`'bypass:magic'` vs `'magic'`) and silent DR/hardness bypass failures while keeping JSON-parsed Zod data directly assignable and free of Tier 3 content IDs.
+
+- **Decision 6: Tag-Unified `DnD35SmiteProfile`, Declarative `poolAction` Dispatch & `level_matrix` over Feature Branches (Milestone 195 — `pool_ability_resolver.ts`, `combat_acf_riders.ts`, `dynamic_formulas.ts`, `channel_spell.ts`)**:
+  - Modeled coexisting turning pools (*Destroy Undead* vs. *Turn Undead*), all Smite variants (*Paladin*, *Ordained Champion*, *KotR Smite Undead*), *Law Devotion*'s attack/AC modal stance reallocation + `1..20` scaling matrix, *Divine Bulwark* slot-sacrificing DR overlays (`temporaryDamageReductions`), and *Channel Spell* weapon-stored `storedSpellPayload` discharges purely through Zod-validated descriptors and semantic tags without branching on Tier 3 feat, domain, or class IDs (`AGENTS.md` Rule #21).
+  - *Rationale*: Ensures campaign authors can add new turning alternatives, devotions, smites, or weapon-channeling PrCs strictly in JSON while inheriting `actionBudget` consumption and HUD projection automatically.
+
+- **Decision 7: Quasi-Familiar HD/Save Scaling via `effectiveTotalHdOverride` & `next_dawn` Respawn Policies (`companions.ts`, `templates.ts`, `harrier_orders.ts`)**:
+  - Extended `applyCreatureTemplate` with `effectiveTotalHdOverride` so Master-HD-scaled companions reuse Celestial template tier tables cleanly while keeping their own `1 RHD` track, combined with `inheritMasterBaseSaves`, `half_master_max_hp`, and WorldClock `next_dawn` respawn markers synchronized on turn start, hour elapsed, and 8-hour rest.
+  - *Rationale*: Preserves Universal Actor Symmetry (`AGENTS.md` Rule #18) for creatures like Remi without duplicating template scaling or companion statblock pipelines.
+
+- **Decision 8: Source-Side `passiveAura` Formula Resolution, Unified "Available to Cast" Reserve Feats & Authentic Live-Pipeline Testing (Milestone 195.1 — `dnd35e_dag_adapter.ts`, `dynamic_formulas.ts`, `AGENTS.md`)**:
+  - Pre-resolve `valueFormula` entries on `passiveAura` modifiers against the aura emitter's `DnD35EntityData` and strip `valueFormula` before pushing onto recipient DAG inputs so recipient level-matrix evaluation never overwrites emitter scaling (*Empower Leader*, *Aura of Discipline*).
+  - Unified `highest_available_spell_level` in `dynamic_formulas.ts` around true D&D 3.5e *"available to cast"* semantics — counting prepared slots, spontaneous domain/cure/summon conversion of general slots (including unhydrated `spellsPerDay` and domain spell tables), and spontaneous casters using higher-level unexpended slots to cast lower-level known spells (`PHB p. 179`), cleanly separating the *Holy Warrior [Reserve]* feat from Ordained Champion L5's *Holy Warrior (Su)* Swift buff.
+  - Codified Golden Rule #22 in `AGENTS.md`: integration and milestone suites must construct actors via real character creation and level-by-level progression and invoke live Console/Cartridge entry points rather than synthetic shortcut fixtures.
+  - *Rationale*: Prevents hidden live-pipeline disconnects (e.g., two-pass companion upgrades, HUD fuel visibility, Dispel Magic prefix matching, stance allocation) from being masked by synthetic test fixtures.
+
+- **Decision 9: Tier 1 `TacticalDeck` & `DelayedDamageBuffer`, Turn-End Lifecycle Hook & Acyclic `maneuver_healing.ts` (Milestone 196 — `tactical_deck.system.ts`, `delayed_damage.system.ts`, `lifecycle.system.ts`, `initiator.ts`, `maneuver_healing.ts`, `maneuver_resolver.ts`)**:
+  - Separated generic card-hand cycling (`TacticalDeckComponent`) and delayed-damage buffering (`DelayedDamageBufferComponent`, tracking `pendingDrainAmount`, self-turn `deferredNextTurnAmount`, and `'hp_first' | 'buffer_first'` heal priority toggles) into Tier 1 Console systems driven by a new `RulesetContract.onActorTurnEnd` lifecycle hook (`runActorTurnEnd` in `addActorRoundEnergyElapsed`), while keeping Tier 2 initiator math (`initiator.ts`), acyclic buffer-aware healing (`maneuver_healing.ts`), and strike initiation (`maneuver_resolver.ts`) cleanly layered without circular `depcruise` edges.
+  - Modeled Crusader maneuvers, *Martial Spirit* stance, *Extra Granted Maneuver*, *Martial Study*, and *Martial Stance* through declarative Zod profiles (`maneuver_system.types.ts`) and fixed-point level-up prerequisite validation that prevents a maneuver from satisfying its own discipline count while letting a co-selected 1st-level stance unlock 1st-level maneuvers (`Tome of Battle` p. 39, 43).
+  - *Rationale*: Enables future *Book of Nine Swords* classes (*Warblade*, *Swordsage*), card-based RPG cartridges, and delayed-damage mitigation mechanics to reuse Console infrastructure identically without polluting combat or healing pipelines with D&D-specific branches.
+
+- **Decision 10: Single-Point-of-Contact (SPOC) Primitives & Zero Parallel Pipelines (Milestone 196.1 — `AGENTS.md` Rule #23, `footprint_resolver.ts`, `dnd35e_combat_adapter.ts`, `saving_throw_resolver.ts`, `delayed_damage.system.ts`, `action_economy.ts`, `initiator.ts`)**:
+  - Codified Golden Rule #23 in `AGENTS.md` (with mandatory Research Fragmentation Audits and Plan SPOC Tables) and consolidated 6 recurring gameplay operations onto single canonical owners: (1) melee reach & threat bands in `footprint_resolver.ts` (`resolveActorMeleeReachBand` / `isTargetWithinMeleeReach`, handling Tiny 0-ft reach & reach-weapon dead zones across all 7 callers), (2) melee strike orchestration in `resolveDnD35eMeleeAttack` (extended with `forceSingleStrike`, `strikeOverlay`, `allowStructuralTarget`, `enforceReach` so Martial Strikes inherit *Total Defense*, *Abrupt Jaunt*, *Invisible Fist*, and reach enforcement without forking a parallel strike pipeline), (3) acyclic actor saving throws in `saving_throw_resolver.ts` (`resolveActorSavingThrow` without importing `dnd35e_dag_adapter.ts`, unifying Evasion/Mettle/*Zealous Surge* across all 6 save callers), (4) delayed-buffer healing in `applyHealingWithDelayedBuffer` driven by `DelayedDamageBufferComponent.healPriority`, (5) action affordability in `canAffordActionCost`, and (6) shared maneuver/stance/feat validation in `initiator.ts` across Character Creation, Level-Up, and `<DnD35eSharedManeuversStep />`.
+  - *Rationale*: Auditing Milestone 196 exposed systemic duplication where new features bypassed reach, Total Defense, defensive reactions, or failed-save rerolls because lower-level primitives were called inline across multiple files. Establishing one SPOC orchestrator per cross-cutting operation guarantees every future ability, maneuver, or spell automatically inherits all defensive/spatial/economy invariants.
+
 
 
 

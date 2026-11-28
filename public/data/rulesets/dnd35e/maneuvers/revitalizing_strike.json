@@ -1,0 +1,33 @@
+{
+  "revitalizing_strike": {
+    "id": "revitalizing_strike",
+    "name": "Revitalizing Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 3,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a melee attack against a living/combatant target; on a hit, you or an ally within 10 feet heals 3d6 + initiator level (max +10) hit points (Tome of Battle p. 60).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 5 },
+        { "type": "min_discipline_maneuvers", "discipline": "devoted_spirit", "minCount": 1 }
+      ]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "onHitHeal": {
+        "dice": "3d6",
+        "flatBonus": 0,
+        "initiatorLevelBonusCap": 10,
+        "rangeFt": 10,
+        "targetScope": "self_or_ally",
+        "blockInanimateTargets": true
+      }
+    }
+  }
+}

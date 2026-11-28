@@ -1,0 +1,28 @@
+# Travel the Paths of the Mind
+*(Transmutation — Dragonlance: Tower of High Sorcery 52)*
+
+- **Level:** Anagakok 9, Beholder Mage 9, Deathwalker 9, Fleshcrafter 9, Sha’ir 9, Sorcerer/Wizard 9, Soul Reaper 9, Sublime Chord 9
+- **School:** Transmutation
+- **Components:** V, S, M, XP
+- **Casting Time:** 10 minutes
+- **Range:** Touch
+- **Target/Effect/Area:** One living creature touched, and up to 1 creature / level, all of which must be within 25 feet; see text
+- **Duration:** Special (D); see text
+- **Saving Throw:** Will negates
+- **Spell Resistance:** No
+
+---
+
+## Description
+
+You cast this spell upon one living creature, enabling yourself or others to travel into the target’s memories. You can travel — or send other travelers — back into an individual’s memories up to 5 years per level. If the target is unwilling, he is allowed a Will saving throw to resist the spell. Traveling into an individual’s memories can be a dangerous thing. The travelers bear witness to the events as they occurred, based on the target’s memory of how they occurred (which may be different from the actual events). To the travelers, events happen as if they were really there. The travelers can re-experience up to 1 hour per caster level worth of memories of the target creature. To the travelers, time progresses as normal, but to the target, only 1 minute passes per hour of the travelers experience. The threat to the travelers can be very real. Any dangers they encounter can harm them. Spells cast, items used, and actions performed seem real to the travelers, although such actions have no effect on the actual event, outside of altering the target’s memories of what happened. If a traveler dies in the memories, she must make an immediate Fortitude saving throw. If she fails the saving throw, she dies and remains forever trapped within the target’s mind, unable to return without the proper usage of a miracle or wish. The target will gradually forget the deceased individual ever existed. If the traveler succeeds on the saving throw, she emerges from the target’s mind with 0 hit points, in critical but stable condition. The travelers can emerge from the target’s memories only when the spell expires or the spellcaster releases them from the memory (dispelling the spell). When the travelers return from the memory, they retain any wounds they may have suffered and have lost anything they may have lost (including spells cast or items used), just as if they had truly experienced the events. If the target dies while the travelers are still within his memories, all travelers must immediately make a Fortitude saving throw (DC 15 + 1 per hour they have been within the dream). If they fail the saving throw, they die with the target. If they succeed, they emerge from the memories as normal. It is theoretically possible for the travelers to draw a person or item out from the target’s memories, although this is extremely difficult and dangerous. Anyone attempting to draw an item or person from the target’s mind must make a Will save (DC 20 + 1 per hour within the memories). The target must also make the same Will saving throw (involuntary; this save cannot be suppressed by the desires of the target). If the traveler succeeds but the target fails the saving throw, the item or person emerges from the memories. If the traveler fails but the target succeeds, the item or person remains within the target’s memories. If both fail, the traveler is immediately ejected from the memories without the item or person she was attempting to draw out. If both succeed on the saving throw, the traveler emerges from the memories without the item or person she was attempting to draw out. (It is very difficult to draw anything out of someone’s memories into reality.) The effect of removing something from a target’s memories is long-lasting. The target has no memories of the person or item after it was removed from his memory. The nature of the item or person is also completely based upon how the target remembers them, which may be very different from the reality. A person drawn out is effectively a simulacrum (see simulacrum in the Player’s Handbook), based upon the target’s memories. An item drawn out is only half as powerful as the original, if it was magical. [The exact nature of the item or person is determined by the Dungeon Master.] Material Component: A silver mirror engraved with runes and inlaid with diamond dust. XP Cost: 2,000 XP + 1,000 XP per traveler.
+
+
+Traveler’s Mount [Complete Divine 184; Spell Compendium 223] Transmutation Level: Blackguard 1, Consecrated Harrier 1, Druid 1, Holy Liberator 1, Metal Master 1, Paladin 1, Pious Templar 1, Ranger 1, Scaled Horror 1, Shaman (Kalamar) 1, Spirit Shaman 1, Spirit Speaker 1, Wild Reaper 1, Wind Walker 1, Winter Warden 1 Components: V, S Casting Time: 1 standard action Range: Touch Target: Animal or magical beast touched Duration: 1 hour / level Saving Throw: Will negates.Spell Resistance: Yes With words of encouragement, you make the creature better able to handle the rigors of overland travel, at the expense of its ability to fight. The touched animal or magical beast gets a 20ft-enhancement bonus to its speed, and it can hustle without taking damage or becoming fatigued as long as the spell is in effect. While bearing a rider, the mount no longer attacks in combat. The steed willingly bears its rider into battle; it just can’t use its own natural weapons for the duration of the spell.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Dragonlance: Tower of High Sorcery 52

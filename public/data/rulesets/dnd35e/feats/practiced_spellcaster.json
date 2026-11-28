@@ -1,0 +1,28 @@
+{
+  "practiced_spellcaster": {
+    "id": "practiced_spellcaster",
+    "name": "Practiced Spellcaster",
+    "sourceOrigin": "non_srd",
+    "featCategory": "spellcasting",
+    "description": "Your caster level for the chosen spellcasting class increases by +4, up to a maximum equal to your total Hit Dice (Complete Arcane / Complete Divine).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "class"
+    },
+    "prerequisites": {
+      "type": "min_skill_ranks",
+      "skillId": "spellcraft",
+      "minRanks": 4
+    },
+    "modifiers": [
+      {
+        "id": "practiced_spellcaster_cl_bonus",
+        "target": "caster_level",
+        "value": 4,
+        "capByActorMetric": "total_hd",
+        "type": "untyped"
+      }
+    ]
+  }
+}

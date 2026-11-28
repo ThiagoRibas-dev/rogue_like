@@ -24,6 +24,7 @@ export { spawnEntity, spawnItem, promoteEntity } from './ecs/ecs_spawner.ts';
 export {
   collectOwnedEntityIds,
   tickControllerLinksAndOverlays,
+  tickEntityItemOverlays,
   consumeResourcePool,
   refreshResourcePools,
   moveToLimbo

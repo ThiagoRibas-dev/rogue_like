@@ -1,0 +1,30 @@
+{
+  "white_raven_strike": {
+    "id": "white_raven_strike",
+    "name": "White Raven Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a melee attack dealing +4d6 extra damage and rendering the target flat-footed until the start of its next turn (Tome of Battle p. 94).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 7 },
+        { "type": "min_discipline_maneuvers", "discipline": "white_raven", "minCount": 1 }
+      ]
+    },
+    "strikeProfile": {
+      "extraDamageDice": "4d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "onHitTargetStatus": {
+        "kind": "apply_condition_until_target_turn_start",
+        "conditionId": "flat_footed"
+      }
+    }
+  }
+}

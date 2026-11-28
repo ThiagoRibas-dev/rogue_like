@@ -1,0 +1,24 @@
+# Call Undead III
+*(Conjuration [see text] — Dragonlance: Age of Mortals 68)*
+
+- **School:** Conjuration [see text]
+- **Components:** V, S
+- **Casting Time:** 1 standard action
+- **Range:** -
+- **Target/Effect/Area:** One or more called creatures, no two of which can be more than 30 feet apart This spell functions like call undead I, except that you can call one undead creature from the 3rd-level, or 1d3 creature of the same kind from the 2nd-level list, or 1d4+1 creatures of the same kind from the 1stlevel list.
+- **Duration:** Instantaneous
+- **Saving Throw:** None
+- **Spell Resistance:** 
+
+---
+
+## Description
+
+No description available.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Dragonlance: Age of Mortals 68

@@ -1,0 +1,31 @@
+{
+  "psionic_blast": {
+    "id": "psionic_blast",
+    "name": "Psionic Blast",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 3,
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 30,
+    "areaShape": "cone",
+    "areaRadiusFt": 30,
+    "targetScope": "area_enemies",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "appliesStatusId": "stunned",
+    "baseDurationRounds": 1,
+    "augmentation": {
+      "ppPerStep": 2,
+      "durationRoundsPerStep": 1,
+      "summaryText": "+1 round stun duration per 2 additional PP."
+    },
+    "description": "Projects a 30-ft cone of mental shock stunning all foes within for 1 round (+1 round per 2 PP), Will negates."
+  }
+}

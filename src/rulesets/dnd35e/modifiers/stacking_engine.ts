@@ -67,18 +67,31 @@ export function resolveTypedModifiersWithBreakdown(
     }
 
     if (ignoreArmor && isArmorOrNaturalBonus(mod.bonusType)) {
-      const isForceOrGhostTouchEffect =
+      const isParryingShieldAllowed =
+        context?.includeShieldInTouchAc === true &&
+        (mod.bonusType === 'shield' || mod.bonusType === 'shield_enhancement');
+      const isForceGhostOrExalted =
         againstIncorporealTouch &&
-        (mod.bonusType === 'armor' ||
-          mod.bonusType === 'armor_enhancement' ||
-          mod.bonusType === 'shield' ||
-          mod.bonusType === 'shield_enhancement') &&
-        (mod.effectTags?.includes('force') === true || mod.effectTags?.includes('ghost_touch') === true);
+        (mod.bonusType === 'exalted' ||
+          ((mod.bonusType === 'armor' ||
+            mod.bonusType === 'armor_enhancement' ||
+            mod.bonusType === 'shield' ||
+            mod.bonusType === 'shield_enhancement') &&
+            (mod.effectTags?.includes('force') === true || mod.effectTags?.includes('ghost_touch') === true)));
 
-      if (!isForceOrGhostTouchEffect) {
+      if (!isParryingShieldAllowed && !isForceGhostOrExalted) {
         suppressedModifiers.push({ modifier: mod, reason: 'touch_attack' });
         continue;
       }
+    } else if (
+      context?.effectTags?.includes('brilliant_energy') === true &&
+      (mod.bonusType === 'armor' ||
+        mod.bonusType === 'armor_enhancement' ||
+        mod.bonusType === 'shield' ||
+        mod.bonusType === 'shield_enhancement')
+    ) {
+      suppressedModifiers.push({ modifier: mod, reason: 'touch_attack' });
+      continue;
     }
 
     if (ignoreDodge && mod.bonusType === 'dodge' && mod.value > 0) {
@@ -131,15 +144,36 @@ export function resolveTypedModifiersWithBreakdown(
 
   for (const bucket of Object.values(circumstanceBySource)) {
     if (bucket.length === 0) continue;
-    bucket.sort((a, b) => b.value - a.value);
-    const winner = bucket[0];
-    if (winner !== undefined) {
-      activeModifiers.push(winner);
-      byOriginLayer[classifyModifierOriginLayer(winner)] += winner.value;
-      const winnerPath = getModifierSourcePath(winner);
-      for (let i = 1; i < bucket.length; i++) {
-        const loser = bucket[i];
-        if (loser !== undefined) {
+    const grouped = new Map<string, StatModifier[]>();
+    const ungrouped: StatModifier[] = [];
+    for (const m of bucket) {
+      if (m.stackWithSameTypeGroup) {
+        const arr = grouped.get(m.stackWithSameTypeGroup) ?? [];
+        arr.push(m);
+        grouped.set(m.stackWithSameTypeGroup, arr);
+      } else {
+        ungrouped.push(m);
+      }
+    }
+    ungrouped.sort((a, b) => b.value - a.value);
+    let winningMembers: StatModifier[] = ungrouped.length > 0 ? [ungrouped[0]!] : [];
+    let bestVal = ungrouped.length > 0 ? ungrouped[0]!.value : -1;
+    for (const grp of grouped.values()) {
+      const grpSum = grp.reduce((s, m) => s + m.value, 0);
+      if (grpSum > bestVal) {
+        bestVal = grpSum;
+        winningMembers = grp;
+      }
+    }
+    const winSet = new Set(winningMembers);
+    if (winningMembers.length > 0) {
+      for (const w of winningMembers) {
+        activeModifiers.push(w);
+        byOriginLayer[classifyModifierOriginLayer(w)] += w.value;
+      }
+      const winnerPath = getModifierSourcePath(winningMembers[0]!);
+      for (const loser of bucket) {
+        if (!winSet.has(loser)) {
           shadowedModifiers.push({ modifier: loser, shadowedBySourcePath: winnerPath });
         }
       }
@@ -152,8 +186,15 @@ export function resolveTypedModifiersWithBreakdown(
   ): void => {
     const baseMods = nonStackingBuckets[baseType] ?? [];
     const enhMods = nonStackingBuckets[enhType] ?? [];
+    const allExaltedMods = baseType === 'armor' ? (nonStackingBuckets['exalted'] ?? []) : [];
+    const exaltedAcMods = baseType === 'armor' ? allExaltedMods.filter((m) => m.targetStat === 'ac') : [];
+    if (baseType === 'armor' && exaltedAcMods.length > 0) {
+      const nonAcExalted = allExaltedMods.filter((m) => m.targetStat !== 'ac');
+      if (nonAcExalted.length > 0) nonStackingBuckets['exalted'] = nonAcExalted;
+      else delete nonStackingBuckets['exalted'];
+    }
 
-    if (baseMods.length === 0 && enhMods.length === 0) {
+    if (baseMods.length === 0 && enhMods.length === 0 && exaltedAcMods.length === 0) {
       return;
     }
 
@@ -163,68 +204,98 @@ export function resolveTypedModifiersWithBreakdown(
     mundaneBaseMods.sort((a, b) => b.value - a.value || (b.effectTags?.length ?? 0) - (a.effectTags?.length ?? 0));
     enhMods.sort((a, b) => b.value - a.value || (b.effectTags?.length ?? 0) - (a.effectTags?.length ?? 0));
     standaloneMods.sort((a, b) => b.value - a.value || (b.effectTags?.length ?? 0) - (a.effectTags?.length ?? 0));
+    exaltedAcMods.sort((a, b) => b.value - a.value || (b.effectTags?.length ?? 0) - (a.effectTags?.length ?? 0));
 
     const bestMundane = mundaneBaseMods[0];
     const bestEnh = enhMods[0];
     const bestStandalone = standaloneMods[0];
 
-    const mundaneCompoundValue = (bestMundane?.value ?? 0) + (bestEnh?.value ?? 0);
-    const standaloneValue = bestStandalone?.value ?? 0;
-
-    if (bestMundane !== undefined || bestEnh !== undefined) {
-      if (mundaneCompoundValue >= standaloneValue) {
-        if (bestMundane !== undefined) {
-          activeModifiers.push(bestMundane);
-          byOriginLayer[classifyModifierOriginLayer(bestMundane)] += bestMundane.value;
-        }
-        if (bestEnh !== undefined) {
-          activeModifiers.push(bestEnh);
-          byOriginLayer[classifyModifierOriginLayer(bestEnh)] += bestEnh.value;
-        }
-        const winnerPath = bestMundane ? getModifierSourcePath(bestMundane) : getModifierSourcePath(bestEnh!);
-        if (bestStandalone !== undefined) {
-          shadowedModifiers.push({ modifier: bestStandalone, shadowedBySourcePath: winnerPath });
-        }
-        for (let i = 1; i < mundaneBaseMods.length; i++) {
-          const m = mundaneBaseMods[i];
-          if (m) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
-        }
-        for (let i = 1; i < enhMods.length; i++) {
-          const m = enhMods[i];
-          if (m) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: getModifierSourcePath(bestEnh!) });
-        }
-        for (let i = 1; i < standaloneMods.length; i++) {
-          const m = standaloneMods[i];
-          if (m) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
-        }
+    // Group Exalted AC modifiers supporting explicit `stackWithSameTypeGroup` (e.g. VoP + VoPeace)
+    const exaltedGrouped = new Map<string, StatModifier[]>();
+    const exaltedUngrouped: StatModifier[] = [];
+    for (const m of exaltedAcMods) {
+      if (m.stackWithSameTypeGroup) {
+        const arr = exaltedGrouped.get(m.stackWithSameTypeGroup) ?? [];
+        arr.push(m);
+        exaltedGrouped.set(m.stackWithSameTypeGroup, arr);
       } else {
-        activeModifiers.push(bestStandalone!);
-        byOriginLayer[classifyModifierOriginLayer(bestStandalone!)] += bestStandalone!.value;
-        const winnerPath = getModifierSourcePath(bestStandalone!);
-        if (bestMundane !== undefined) {
-          shadowedModifiers.push({ modifier: bestMundane, shadowedBySourcePath: winnerPath });
-        }
-        if (bestEnh !== undefined) {
-          shadowedModifiers.push({ modifier: bestEnh, shadowedBySourcePath: winnerPath });
-        }
-        for (const m of mundaneBaseMods) {
-          if (m !== bestMundane) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
-        }
-        for (const m of enhMods) {
-          if (m !== bestEnh) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
-        }
-        for (let i = 1; i < standaloneMods.length; i++) {
-          const m = standaloneMods[i];
-          if (m) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
-        }
+        exaltedUngrouped.push(m);
       }
-    } else if (bestStandalone !== undefined) {
+    }
+    let bestExaltedMembers: StatModifier[] = exaltedUngrouped.length > 0 ? [exaltedUngrouped[0]!] : [];
+    let bestExaltedValue = exaltedUngrouped.length > 0 ? exaltedUngrouped[0]!.value : -1;
+    for (const grp of exaltedGrouped.values()) {
+      const grpSum = grp.reduce((s, m) => s + m.value, 0);
+      if (grpSum > bestExaltedValue) {
+        bestExaltedValue = grpSum;
+        bestExaltedMembers = grp;
+      }
+    }
+    const exaltedWinningSet = new Set(bestExaltedMembers);
+
+    const hasMundane = bestMundane !== undefined || bestEnh !== undefined;
+    const mundaneCompoundValue = hasMundane ? (bestMundane?.value ?? 0) + (bestEnh?.value ?? 0) : -1;
+    const standaloneValue = bestStandalone !== undefined ? bestStandalone.value : -1;
+    const exaltedValue = bestExaltedValue;
+
+    let winnerKind: 'mundane' | 'standalone' | 'exalted';
+    if (hasMundane && mundaneCompoundValue >= standaloneValue && mundaneCompoundValue >= exaltedValue) {
+      winnerKind = 'mundane';
+    } else if (bestStandalone !== undefined && standaloneValue >= exaltedValue) {
+      winnerKind = 'standalone';
+    } else {
+      winnerKind = 'exalted';
+    }
+
+    let winnerPath = '';
+    if (winnerKind === 'mundane') {
+      if (bestMundane !== undefined) {
+        activeModifiers.push(bestMundane);
+        byOriginLayer[classifyModifierOriginLayer(bestMundane)] += bestMundane.value;
+      }
+      if (bestEnh !== undefined) {
+        activeModifiers.push(bestEnh);
+        byOriginLayer[classifyModifierOriginLayer(bestEnh)] += bestEnh.value;
+      }
+      winnerPath = bestMundane ? getModifierSourcePath(bestMundane) : getModifierSourcePath(bestEnh!);
+      for (let i = 1; i < mundaneBaseMods.length; i++) {
+        const m = mundaneBaseMods[i];
+        if (m) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
+      }
+      for (let i = 1; i < enhMods.length; i++) {
+        const m = enhMods[i];
+        if (m) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: getModifierSourcePath(bestEnh!) });
+      }
+      for (const m of standaloneMods) {
+        shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
+      }
+      for (const m of exaltedAcMods) {
+        shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
+      }
+    } else if (winnerKind === 'standalone' && bestStandalone !== undefined) {
       activeModifiers.push(bestStandalone);
       byOriginLayer[classifyModifierOriginLayer(bestStandalone)] += bestStandalone.value;
-      const winnerPath = getModifierSourcePath(bestStandalone);
+      winnerPath = getModifierSourcePath(bestStandalone);
+      for (const m of mundaneBaseMods) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
+      for (const m of enhMods) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
       for (let i = 1; i < standaloneMods.length; i++) {
         const m = standaloneMods[i];
         if (m) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
+      }
+      for (const m of exaltedAcMods) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
+    } else if (bestExaltedMembers.length > 0) {
+      for (const ex of bestExaltedMembers) {
+        activeModifiers.push(ex);
+        byOriginLayer[classifyModifierOriginLayer(ex)] += ex.value;
+      }
+      winnerPath = getModifierSourcePath(bestExaltedMembers[0]!);
+      for (const m of mundaneBaseMods) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
+      for (const m of enhMods) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
+      for (const m of standaloneMods) shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
+      for (const m of exaltedAcMods) {
+        if (!exaltedWinningSet.has(m)) {
+          shadowedModifiers.push({ modifier: m, shadowedBySourcePath: winnerPath });
+        }
       }
     }
   };
@@ -282,15 +353,36 @@ export function resolveTypedModifiersWithBreakdown(
       continue;
     }
 
-    bucket.sort((a, b) => b.value - a.value);
-    const winner = bucket[0];
-    if (winner !== undefined) {
-      activeModifiers.push(winner);
-      byOriginLayer[classifyModifierOriginLayer(winner)] += winner.value;
-      const winnerPath = getModifierSourcePath(winner);
-      for (let i = 1; i < bucket.length; i++) {
-        const loser = bucket[i];
-        if (loser !== undefined) {
+    const grouped = new Map<string, StatModifier[]>();
+    const ungrouped: StatModifier[] = [];
+    for (const m of bucket) {
+      if (m.stackWithSameTypeGroup) {
+        const arr = grouped.get(m.stackWithSameTypeGroup) ?? [];
+        arr.push(m);
+        grouped.set(m.stackWithSameTypeGroup, arr);
+      } else {
+        ungrouped.push(m);
+      }
+    }
+    ungrouped.sort((a, b) => b.value - a.value);
+    let winningMembers: StatModifier[] = ungrouped.length > 0 ? [ungrouped[0]!] : [];
+    let bestVal = ungrouped.length > 0 ? ungrouped[0]!.value : -1;
+    for (const grp of grouped.values()) {
+      const grpSum = grp.reduce((s, m) => s + m.value, 0);
+      if (grpSum > bestVal) {
+        bestVal = grpSum;
+        winningMembers = grp;
+      }
+    }
+    const winSet = new Set(winningMembers);
+    if (winningMembers.length > 0) {
+      for (const w of winningMembers) {
+        activeModifiers.push(w);
+        byOriginLayer[classifyModifierOriginLayer(w)] += w.value;
+      }
+      const winnerPath = getModifierSourcePath(winningMembers[0]!);
+      for (const loser of bucket) {
+        if (!winSet.has(loser)) {
           shadowedModifiers.push({ modifier: loser, shadowedBySourcePath: winnerPath });
         }
       }

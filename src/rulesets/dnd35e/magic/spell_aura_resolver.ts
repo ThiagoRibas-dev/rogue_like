@@ -11,7 +11,9 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { ActiveRetaliationRiderEntry } from '../combat/retaliation_resolver.ts';
+import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import { rollD20 } from '../math/dice.ts';
+import type { SaveType } from '../types/dnd35e.types.ts';
 import type { StatModifier } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35SpellDefinition } from '../types/dnd35e_system.types.ts';
 import { classifyEffectPolarity, formatSpellModifiersSummary, POLARITY_COLORS } from './spell_duration.ts';
@@ -261,6 +263,7 @@ export function resolveAuraFirstEntrySaveAndSr(
     readonly saveDc: number;
     readonly occupantSaveModifier: number;
     readonly casterLevel: number;
+    readonly saveType?: SaveType | undefined;
     readonly occupantSpellResistance?: number | undefined;
     readonly forcedSrRoll?: number | undefined;
     readonly forcedSaveRoll?: number | undefined;
@@ -277,6 +280,7 @@ export function resolveAuraFirstEntrySaveAndSr(
     return [state, existing];
   }
 
+  let runningState = state;
   let outcome: 'saved' | 'failed' | 'sr_blocked' = 'failed';
   const sr = params.occupantSpellResistance ?? 0;
   if (sr > 0) {
@@ -287,8 +291,16 @@ export function resolveAuraFirstEntrySaveAndSr(
   }
 
   if (outcome !== 'sr_blocked') {
-    const saveRoll = rollD20('save', params.occupantSaveModifier, params.forcedSaveRoll);
-    if (!saveRoll.isAutoFailure && (saveRoll.isAutoSuccess || saveRoll.total >= params.saveDc)) {
+    const saveRes = resolveActorSavingThrow({
+      state: runningState,
+      entityId: occupantId,
+      saveType: params.saveType ?? 'will',
+      saveModifier: params.occupantSaveModifier,
+      dc: params.saveDc,
+      ...(params.forcedSaveRoll !== undefined ? { forcedNaturalRoll: params.forcedSaveRoll } : {})
+    });
+    runningState = saveRes.state;
+    if (saveRes.success) {
       outcome = 'saved';
     }
   }
@@ -301,5 +313,5 @@ export function resolveAuraFirstEntrySaveAndSr(
     }
   };
 
-  return [addComponent(state, fieldEntityId, updatedField), outcome];
+  return [addComponent(runningState, fieldEntityId, updatedField), outcome];
 }

@@ -44,6 +44,7 @@ export type Verb =
   | 'order_follow'
   | 'order_hold'
   | 'order_target'
+  | 'order_harry'
   | 'charge'
   | 'harvest'
   | 'pray'
@@ -98,6 +99,7 @@ export const VERBS: ReadonlyArray<Verb> = [
   'order_follow',
   'order_hold',
   'order_target',
+  'order_harry',
   'charge',
   'harvest',
   'pray',

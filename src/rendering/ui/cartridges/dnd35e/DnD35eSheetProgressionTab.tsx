@@ -6,6 +6,7 @@
 import type { JSX } from 'preact';
 import { getDnD35EntityData } from '../../../../rulesets/dnd35e/srd_registry.ts';
 import { getDnD35SystemContent } from '../../../../rulesets/dnd35e/types/dnd35e_system.types.ts';
+import { getActorInvariantTracks } from '../../../../systems/invariant_track.system.ts';
 import type { EntityId, GameState } from '../../../../types/game-state.types.ts';
 import { Badge } from '../../primitives/DataDisplay.tsx';
 import { classifyDnD35eFeatCategory } from './DnD35eInspector.tsx';
@@ -24,6 +25,7 @@ export function DnD35eSheetProgressionTab({ state, playerId }: DnD35eSheetProgre
   const sys = getDnD35SystemContent(state.campaign);
   const featRegistry = sys?.feats ?? {};
   const history = dndData.levelHistory ?? [];
+  const invariantTracks = getActorInvariantTracks(state, playerId);
 
   let runningLevel = 1;
   const fallbackTrackRows = dndData.tracks.map((trk) => {
@@ -54,7 +56,10 @@ export function DnD35eSheetProgressionTab({ state, playerId }: DnD35eSheetProgre
               let badgeTone: 'neutral' | 'info' | 'warning' = 'neutral';
               if (def) {
                 const cat = classifyDnD35eFeatCategory(def);
-                if (cat.isMagic) {
+                if (cat.isExalted) {
+                  badgeLabel = 'EXALTED';
+                  badgeTone = 'warning';
+                } else if (cat.isMagic) {
                   badgeLabel = 'MAGIC';
                   badgeTone = 'info';
                 } else if (cat.isFighterBonus || cat.isCombat) {
@@ -76,6 +81,27 @@ export function DnD35eSheetProgressionTab({ state, playerId }: DnD35eSheetProgre
 
         <div className="ui-dnd-subbanner">Class, Domain &amp; Racial Traits</div>
         <div className="ui-dnd-card-list">
+          {invariantTracks.length > 0 ? (
+            <>
+              <div className="ui-dnd-subbanner">{`Vows, Oaths & Invariants (${invariantTracks.length})`}</div>
+              {invariantTracks.map((trk) => {
+                const isViolated = trk.status === 'violated';
+                return (
+                  <div key={trk.trackId} className="ui-dnd-card" title={trk.violationReason ?? trk.label}>
+                    <div className="ui-dnd-card__row">
+                      <span className="ui-dnd-card__title">{`${isViolated ? '⚠️' : '⚖️'} ${trk.label}`}</span>
+                      <Badge tone={isViolated ? 'danger' : 'success'}>{isViolated ? 'VIOLATED' : 'ACTIVE'}</Badge>
+                    </div>
+                    {isViolated && trk.violationReason ? (
+                      <div className="ui-dnd-card__sub">{`${trk.violationReason}${trk.atoneable ? ' (Atoneable)' : ' (Permanent)'}`}</div>
+                    ) : (
+                      <div className="ui-dnd-card__sub">{`Code: ${trk.watchedRules.map((r) => r.replace(/_/g, ' ')).join(', ')}`}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </>
+          ) : null}
           {(dndData.activeClassFeatures ?? []).map((cfId) => (
             <div key={cfId} className="ui-dnd-card">
               <div className="ui-dnd-card__row">

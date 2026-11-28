@@ -22,6 +22,7 @@ export type PrerequisiteNode =
   | { readonly type: 'not'; readonly child: PrerequisiteNode }
   | { readonly type: 'min_ability'; readonly ability: AbilityId; readonly minScore: number }
   | { readonly type: 'min_bab'; readonly minBab: number }
+  | { readonly type: 'min_base_save'; readonly save: 'fort' | 'ref' | 'will'; readonly minValue: number }
   | { readonly type: 'min_skill_ranks'; readonly skillId: string; readonly minRanks: number }
   | {
       readonly type: 'min_skill_count_at_ranks';
@@ -74,12 +75,23 @@ export type PrerequisiteNode =
   | {
       readonly type: 'race_in';
       readonly allowedRaces: ReadonlyArray<string>;
+    }
+  | { readonly type: 'min_initiator_level'; readonly minLevel: number }
+  | {
+      readonly type: 'min_discipline_maneuvers';
+      readonly discipline?: string | undefined;
+      readonly minCount: number;
+    }
+  | {
+      readonly type: 'has_tactical_deck_policy';
+      readonly policy: 'random_draw_auto_refresh' | 'action_recovery' | 'encounter_once';
     };
 
 /** Snapshot of an entity's stats used to evaluate a `PrerequisiteNode` AST. */
 export interface PrerequisiteEvalContext {
   readonly abilityScores: Readonly<Record<AbilityId, number | null>>;
   readonly totalBab: number;
+  readonly baseSaves?: { readonly fort: number; readonly ref: number; readonly will: number } | undefined;
   readonly skillRanks: Readonly<Record<string, number>>;
   readonly feats: ReadonlyArray<string>;
   readonly tags: ReadonlyArray<string>;
@@ -110,4 +122,8 @@ export interface PrerequisiteEvalContext {
   readonly arcaneSchool?: DnD35SpellSchool | 'universal' | undefined;
   readonly naturalWeaponIds?: ReadonlyArray<string> | undefined;
   readonly targetId?: string | undefined;
+  readonly initiatorLevel?: number | undefined;
+  readonly knownManeuverCountByDiscipline?: Readonly<Record<string, number>> | undefined;
+  readonly tacticalDeckPolicies?:
+    ReadonlyArray<'random_draw_auto_refresh' | 'action_recovery' | 'encounter_once'> | undefined;
 }

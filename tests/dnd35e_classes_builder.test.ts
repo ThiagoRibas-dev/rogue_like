@@ -67,7 +67,7 @@ import { ComponentType, type FighterComponent } from '../src/types/components.ty
 import { buildGameState, loadCampaignFromDisk } from './helpers.ts';
 
 describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, ACFs, Domains & Character Builder', () => {
-  it('loads and validates all 11 Base PC Classes, 5 NPC Classes, 10 Prestige Classes, and 22 Cleric Domains via split JSONs', () => {
+  it('loads and validates all 11 Base PC Classes, 5 NPC Classes, 13 Prestige Classes, and 22 Cleric Domains via split JSONs', () => {
     const campaign = loadCampaignFromDisk('dnd35e-crypt');
     const sys = getDnD35SystemContent(campaign);
     expect(sys).not.toBeNull();
@@ -81,6 +81,7 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
       'barbarian',
       'bard',
       'cleric',
+      'crusader',
       'druid',
       'fighter',
       'monk',
@@ -88,6 +89,7 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
       'ranger',
       'rogue',
       'sorcerer',
+      'totemist',
       'wizard'
     ]);
 
@@ -107,8 +109,11 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
       'duelist',
       'dwarven_defender',
       'eldritch_knight',
+      'knight_of_the_raven',
       'loremaster',
       'mystic_theurge',
+      'ordained_champion',
+      'righteous_cohort_of_kiri_jolith',
       'shadowdancer'
     ]);
 
@@ -634,8 +639,8 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
     expect(sys.races['gelatinous_cube']?.isPlayableRace).toBe(false);
     expect(sys.races['beholder']?.isPlayableRace).toBe(false);
 
-    // 2. All 50 SRD skills loaded with synergies, actions, and Take 10/20 flags
-    expect(Object.keys(sys.skills).length).toBe(50);
+    // 2. All 51 D&D skills loaded with synergies, actions, and Take 10/20 flags
+    expect(Object.keys(sys.skills).length).toBe(51);
     const bluffTargets = getSkillsGrantedSynergyBy('bluff', sys.skills);
     expect(bluffTargets).toContain('diplomacy');
     expect(bluffTargets).toContain('disguise');

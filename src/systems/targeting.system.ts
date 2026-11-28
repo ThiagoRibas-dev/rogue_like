@@ -136,8 +136,51 @@ export function processFireAimedIntent(
 
   const ruleset = getRuleset(state.campaign?.manifest?.rulesetId);
   if (context && ruleset.resolveAimedAction) {
-    const { targetingMode: _targetingMode, ...restState } = state;
-    return ruleset.resolveAimedAction(restState as GameState, intent.entityId, { x: targetX, y: targetY }, context);
+    const { targetingMode: _targetingMode, pendingSubTargetSelection: _prevPending, ...restState } = state;
+    const cleanState = restState as GameState;
+    const targetPos = { x: targetX, y: targetY, ...(targetZ !== 0 ? { z: targetZ } : {}) };
+
+    if (
+      context.subTarget === undefined &&
+      context.targetItemEntityId === undefined &&
+      ruleset.collectSubTargetCandidates
+    ) {
+      const subRes = ruleset.collectSubTargetCandidates(cleanState, intent.entityId, targetPos, context);
+      if (subRes?.requiresSubTarget) {
+        if (subRes.candidates.length === 0) {
+          return {
+            state: addMessage(cleanState, 'No valid target item or natural weapon found.', MessageLogCategory.System),
+            success: false
+          };
+        }
+        const isPlayer = getComponent(cleanState, intent.entityId, ComponentType.Player) !== undefined;
+        if (!isPlayer || context.autoSelectSubTarget === true || subRes.candidates.length === 1) {
+          const chosenRef = subRes.candidates[0]!.ref;
+          const nextContext = {
+            ...context,
+            subTarget: chosenRef,
+            ...(chosenRef.kind === 'item' ? { targetItemEntityId: chosenRef.itemEntityId } : {})
+          };
+          return ruleset.resolveAimedAction(cleanState, intent.entityId, targetPos, nextContext);
+        }
+        return {
+          state: {
+            ...cleanState,
+            pendingSubTargetSelection: {
+              actorId: intent.entityId,
+              targetEntityId: subRes.targetEntityId ?? intent.entityId,
+              targetPos,
+              promptTitle: subRes.promptTitle ?? 'Select Target',
+              context,
+              candidates: subRes.candidates
+            }
+          },
+          success: false
+        };
+      }
+    }
+
+    return ruleset.resolveAimedAction(cleanState, intent.entityId, targetPos, context);
   }
 
   const entitiesAtTarget = getEntitiesAtPosition(state, targetX, targetY, targetZ);

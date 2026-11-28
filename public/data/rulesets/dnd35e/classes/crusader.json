@@ -1,0 +1,287 @@
+{
+  "crusader": {
+    "id": "crusader",
+    "name": "Crusader",
+    "sourceOrigin": "non_srd",
+    "allowedAlignments": ["LG", "NG", "CG", "LN", "CN", "LE", "NE", "CE"],
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 4,
+    "classSkills": [
+      "balance",
+      "concentration",
+      "craft",
+      "diplomacy",
+      "intimidate",
+      "jump",
+      "knowledge_history",
+      "knowledge_religion",
+      "martial_lore",
+      "ride"
+    ],
+    "defaultStartingPackageId": "pkg_paladin",
+    "castingMode": "none",
+    "castingTradition": "none",
+    "proficiencies": {
+      "weapons": ["simple", "martial"],
+      "armor": ["light", "medium", "heavy"],
+      "shields": ["shields", "tower_shields"]
+    },
+    "initiatorProfile": {
+      "deckId": "crusader_maneuvers",
+      "disciplines": ["devoted_spirit", "stone_dragon", "white_raven"],
+      "refreshPolicy": "random_draw_auto_refresh",
+      "fullInitiatorProgression": true,
+      "maneuversKnownByLevel": {
+        "1": 5, "2": 5, "3": 6, "4": 6, "5": 7,
+        "6": 7, "7": 8, "8": 8, "9": 9, "10": 9,
+        "11": 10, "12": 10, "13": 11, "14": 11, "15": 12,
+        "16": 12, "17": 13, "18": 13, "19": 14, "20": 14
+      },
+      "maneuversReadiedByLevel": {
+        "1": 5, "2": 5, "3": 5, "4": 6, "5": 6,
+        "6": 6, "7": 7, "8": 7, "9": 7, "10": 8,
+        "11": 8, "12": 8, "13": 9, "14": 9, "15": 9,
+        "16": 10, "17": 10, "18": 10, "19": 11, "20": 11
+      },
+      "maneuversGrantedByLevel": {
+        "1": 2, "2": 2, "3": 2, "4": 3, "5": 3,
+        "6": 3, "7": 4, "8": 4, "9": 4, "10": 4,
+        "11": 4, "12": 4, "13": 5, "14": 5, "15": 5,
+        "16": 5, "17": 5, "18": 5, "19": 6, "20": 6
+      },
+      "stancesKnownByLevel": {
+        "1": 1, "2": 1, "3": 2, "4": 2, "5": 2,
+        "6": 2, "7": 2, "8": 2, "9": 3, "10": 3,
+        "11": 3, "12": 3, "13": 3, "14": 3, "15": 4,
+        "16": 4, "17": 4, "18": 4, "19": 4, "20": 4
+      },
+      "swapManeuverAtLevels": [4, 6, 8, 10, 12, 14, 16, 18, 20]
+    },
+    "featureDetails": {
+      "furious_counterstrike": {
+        "id": "furious_counterstrike",
+        "name": "Furious Counterstrike",
+        "category": "ex",
+        "description": "Gain an untyped bonus on attack rolls and damage rolls equal to 1 + floor(delayedDamagePool / 5) (minimum +1 when pool > 0, max +6).",
+        "modifiers": [
+          {
+            "id": "furious_counterstrike_attack",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "delayed_damage_buffer_tier",
+              "step": 5,
+              "minNonZero": 1,
+              "maxBonus": 6
+            },
+            "type": "untyped"
+          },
+          {
+            "id": "furious_counterstrike_damage",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "delayed_damage_buffer_tier",
+              "step": 5,
+              "minNonZero": 1,
+              "maxBonus": 6
+            },
+            "type": "untyped"
+          }
+        ]
+      },
+      "steely_resolve": {
+        "id": "steely_resolve",
+        "name": "Steely Resolve",
+        "category": "ex",
+        "usageMode": "toggle",
+        "description": "Buffer up to 5 (+5 per 4 Crusader levels) points of incoming HP damage into a delayed damage pool until the end of your next turn.",
+        "delayedDamageCapacityByLevel": {
+          "1": 5, "2": 5, "3": 5, "4": 10, "5": 10,
+          "6": 10, "7": 10, "8": 15, "9": 15, "10": 15,
+          "11": 15, "12": 20, "13": 20, "14": 20, "15": 20,
+          "16": 25, "17": 25, "18": 25, "19": 25, "20": 30
+        },
+        "activatedAbilities": [
+          {
+            "abilityId": "hp_first",
+            "name": "Steely Resolve: Heal HP First",
+            "shortLabel": "Heal HP 1st",
+            "description": "Apply incoming healing to current HP first, overflowing any remainder to reduce the delayed damage pool.",
+            "actionCost": "free",
+            "toggleGroup": "steely_resolve_heal_priority",
+            "isDefaultInGroup": true
+          },
+          {
+            "abilityId": "buffer_first",
+            "name": "Steely Resolve: Heal Buffer First",
+            "shortLabel": "Heal Pool 1st",
+            "description": "Apply incoming healing to reduce the delayed damage pool first, overflowing any remainder to current HP.",
+            "actionCost": "free",
+            "toggleGroup": "steely_resolve_heal_priority",
+            "isDefaultInGroup": false
+          }
+        ]
+      },
+      "steely_resolve_10": {
+        "id": "steely_resolve_10",
+        "name": "Steely Resolve 10",
+        "category": "ex",
+        "description": "Delayed damage pool capacity increases to 10."
+      },
+      "steely_resolve_15": {
+        "id": "steely_resolve_15",
+        "name": "Steely Resolve 15",
+        "category": "ex",
+        "description": "Delayed damage pool capacity increases to 15."
+      },
+      "steely_resolve_20": {
+        "id": "steely_resolve_20",
+        "name": "Steely Resolve 20",
+        "category": "ex",
+        "description": "Delayed damage pool capacity increases to 20."
+      },
+      "steely_resolve_25": {
+        "id": "steely_resolve_25",
+        "name": "Steely Resolve 25",
+        "category": "ex",
+        "description": "Delayed damage pool capacity increases to 25."
+      },
+      "steely_resolve_30": {
+        "id": "steely_resolve_30",
+        "name": "Steely Resolve 30",
+        "category": "ex",
+        "description": "Delayed damage pool capacity increases to 30."
+      },
+      "indomitable_soul": {
+        "id": "indomitable_soul",
+        "name": "Indomitable Soul",
+        "category": "ex",
+        "description": "Add Charisma bonus (minimum +0) to Will saving throws; does not stack with Paladin Divine Grace.",
+        "modifiers": [
+          {
+            "id": "indomitable_soul_will",
+            "target": "will",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "cha",
+              "minZero": true
+            },
+            "type": "untyped",
+            "condition": {
+              "selfTagsNone": ["feature:divine_grace"]
+            }
+          }
+        ]
+      },
+      "zealous_surge": {
+        "id": "zealous_surge",
+        "name": "Zealous Surge",
+        "category": "ex",
+        "description": "Once per day, automatically reroll a failed saving throw (must accept the second result).",
+        "resourcePool": {
+          "poolId": "zealous_surge",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "failed_save_reroll"
+          }
+        }
+      },
+      "crusader_smite": {
+        "id": "crusader_smite",
+        "name": "Smite",
+        "category": "ex",
+        "description": "Declare before a melee attack against any foe: add CHA bonus to attack roll and Crusader level to damage (1/day at 6th, 2/day at 18th).",
+        "grantedTags": ["ability:smite", "effect:smite"],
+        "resourcePool": {
+          "poolId": "crusader_smite",
+          "maxBase": 1,
+          "maxByClassLevel": {
+            "1": 0, "2": 0, "3": 0, "4": 0, "5": 0,
+            "6": 1, "7": 1, "8": 1, "9": 1, "10": 1,
+            "11": 1, "12": 1, "13": 1, "14": 1, "15": 1,
+            "16": 1, "17": 1, "18": 2, "19": 2, "20": 2
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "arm_smite",
+            "smiteProfile": {
+              "smiteId": "crusader_smite",
+              "name": "Crusader Smite",
+              "armedStatusId": "pool_crusader_smite_active",
+              "poolId": "crusader_smite",
+              "alternatePoolCost": 1,
+              "actionCost": "free",
+              "attackAbility": "cha",
+              "damageScalingSource": "class_level",
+              "damageScalingId": "crusader",
+              "doubleBonusDamageOnNat20WithoutConfirm": false,
+              "rerollIncorporealMissChance": false,
+              "refundOnMissOrInvalidCharge": false
+            }
+          }
+        }
+      },
+      "crusader_smite_2": {
+        "id": "crusader_smite_2",
+        "name": "Smite (2/day)",
+        "category": "ex",
+        "description": "Gain an additional daily use of Crusader Smite."
+      },
+      "crusader_diehard": {
+        "id": "crusader_diehard",
+        "name": "Diehard",
+        "category": "ex",
+        "description": "Gain the Diehard feat as a bonus feat even if you do not meet its prerequisites.",
+        "virtualFeatGrants": [
+          {
+            "featId": "diehard",
+            "ignorePrerequisites": true
+          }
+        ]
+      },
+      "mettle": {
+        "id": "mettle",
+        "name": "Mettle",
+        "category": "ex",
+        "description": "On a successful Fortitude or Will save against an effect that normally has a partial or half effect on success, completely negate the effect.",
+        "ruleOverrides": [
+          {
+            "id": "crusader_mettle_override",
+            "ruleKey": "mettle_fort_will_negate",
+            "value": true,
+            "priority": 10
+          }
+        ]
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 1, "fortSave": 2, "refSave": 0, "willSave": 0, "features": ["furious_counterstrike", "steely_resolve"] },
+      { "level": 2, "bab": 2, "fortSave": 3, "refSave": 0, "willSave": 0, "features": ["indomitable_soul"] },
+      { "level": 3, "bab": 3, "fortSave": 3, "refSave": 1, "willSave": 1, "features": ["zealous_surge"] },
+      { "level": 4, "bab": 4, "fortSave": 4, "refSave": 1, "willSave": 1, "features": ["steely_resolve_10"] },
+      { "level": 5, "bab": 5, "fortSave": 4, "refSave": 1, "willSave": 1, "features": [] },
+      { "level": 6, "bab": 6, "fortSave": 5, "refSave": 2, "willSave": 2, "features": ["crusader_smite"] },
+      { "level": 7, "bab": 7, "fortSave": 5, "refSave": 2, "willSave": 2, "features": [] },
+      { "level": 8, "bab": 8, "fortSave": 6, "refSave": 2, "willSave": 2, "features": ["steely_resolve_15"] },
+      { "level": 9, "bab": 9, "fortSave": 6, "refSave": 3, "willSave": 3, "features": [] },
+      { "level": 10, "bab": 10, "fortSave": 7, "refSave": 3, "willSave": 3, "features": ["crusader_diehard"] },
+      { "level": 11, "bab": 11, "fortSave": 7, "refSave": 3, "willSave": 3, "features": [] },
+      { "level": 12, "bab": 12, "fortSave": 8, "refSave": 4, "willSave": 4, "features": ["steely_resolve_20"] },
+      { "level": 13, "bab": 13, "fortSave": 8, "refSave": 4, "willSave": 4, "features": ["mettle"] },
+      { "level": 14, "bab": 14, "fortSave": 9, "refSave": 4, "willSave": 4, "features": [] },
+      { "level": 15, "bab": 15, "fortSave": 9, "refSave": 5, "willSave": 5, "features": [] },
+      { "level": 16, "bab": 16, "fortSave": 10, "refSave": 5, "willSave": 5, "features": ["steely_resolve_25"] },
+      { "level": 17, "bab": 17, "fortSave": 10, "refSave": 5, "willSave": 5, "features": [] },
+      { "level": 18, "bab": 18, "fortSave": 11, "refSave": 6, "willSave": 6, "features": ["crusader_smite_2"] },
+      { "level": 19, "bab": 19, "fortSave": 11, "refSave": 6, "willSave": 6, "features": [] },
+      { "level": 20, "bab": 20, "fortSave": 12, "refSave": 6, "willSave": 6, "features": ["steely_resolve_30"] }
+    ]
+  }
+}

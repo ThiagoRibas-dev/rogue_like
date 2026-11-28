@@ -1,0 +1,25 @@
+{
+  "nightstick": {
+    "id": "nightstick",
+    "name": "Nightstick",
+    "unidentifiedName": "Dark Obsidian Rod",
+    "description": "Black rod carved of darkwood/obsidian granting any possessor with Turn or Rebuke Undead +4 extra daily turning attempts (does not stack with additional Nightsticks under default rules) (Libris Mortis p. 78).",
+    "glyph": "/",
+    "fg": "#64748b",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "tool",
+    "weight": 2,
+    "baseValue": 7500,
+    "tags": ["magic", "rod", "slotless", "turning_booster"],
+    "conditionalPoolBonuses": [
+      {
+        "poolId": "turn_undead",
+        "targetPoolTag": "pool:turn_undead_equivalent",
+        "value": 4,
+        "sameSourceStackKey": "item:nightstick"
+      }
+    ],
+    "spriteId": "dcss_item_rod_rod_0_new"
+  }
+}

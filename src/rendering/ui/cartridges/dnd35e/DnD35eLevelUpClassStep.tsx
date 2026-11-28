@@ -3,7 +3,7 @@
  */
 
 import type { JSX } from 'preact';
-import type { LevelUpChoice } from '../../../../rulesets/dnd35e/character_builder.ts';
+import { type LevelUpChoice, resolveClassOrRacialHdDefinition } from '../../../../rulesets/dnd35e/character_builder.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../../../../rulesets/dnd35e/prerequisites.ts';
 import {
   buildHitDieTrackFromClass,
@@ -61,15 +61,28 @@ export function DnD35eLevelUpClassStep({
   sys,
   onUpdateDraft
 }: DnD35eLevelUpClassStepProps): JSX.Element {
-  const classes = Object.values(sys.classes);
+  const raceDef = dndData.raceId ? sys.races[dndData.raceId] : undefined;
+  const racialHdDef =
+    raceDef && (raceDef.rhdProgression !== undefined || dndData.tracks.some((t) => t.trackCategory === 'racial_hd'))
+      ? resolveClassOrRacialHdDefinition(raceDef.creatureType, raceDef, sys).classDef
+      : undefined;
+  const classes = racialHdDef ? [racialHdDef, ...Object.values(sys.classes)] : Object.values(sys.classes);
   const existingAdvTrack = dndData.tracks.find((t) => t.trackId === activeCls.id);
+  const isAdvancingRhd =
+    existingAdvTrack?.trackCategory === 'racial_hd' ||
+    (raceDef !== undefined && activeCls.id === raceDef.creatureType && sys.classes[activeCls.id] === undefined);
   const prevClassLevel = existingAdvTrack ? existingAdvTrack.levels : 0;
   const rowDef = getClassLevelRow(activeCls, nextClassLevel);
 
-  const simulatedTrack = buildHitDieTrackFromClass(activeCls, nextClassLevel);
+  const simulatedBaseTrack = buildHitDieTrackFromClass(activeCls, nextClassLevel);
+  const simulatedTrack = isAdvancingRhd
+    ? { ...simulatedBaseTrack, trackCategory: 'racial_hd' as const }
+    : simulatedBaseTrack;
   const simulatedTracks = dndData.tracks.map((t) => (t.trackId === activeCls.id ? simulatedTrack : t));
   if (!existingAdvTrack) simulatedTracks.push(simulatedTrack);
   const xpMult = calculateMulticlassXpMultiplier(simulatedTracks, sys.classes, dndData.favoredClass ?? 'any');
+  const totalLa = dndData.levelAdjustment ?? 0;
+  const projectedEcl = newTotalHd + totalLa;
 
   const eligibleAcfs = activeCls.acfSwaps.filter((a) => {
     if (a.level !== nextClassLevel) return false;
@@ -177,7 +190,7 @@ export function DnD35eLevelUpClassStep({
                     {`${cls.name} (${curLevel > 0 ? `Lv ${curLevel}` : 'New Class'})`}
                   </strong>
                   <span className="ui-dnd-card__sub">
-                    {`d${cls.hitDieSides} HD • ${cls.isPrestige ? 'Prestige' : 'Base'} • ${reasonText}`}
+                    {`d${cls.hitDieSides} HD • ${cls.id === raceDef?.creatureType && sys.classes[cls.id] === undefined ? 'Racial HD' : cls.isPrestige ? 'Prestige' : 'Base'} • ${reasonText}`}
                   </span>
                 </div>
               </button>
@@ -190,6 +203,9 @@ export function DnD35eLevelUpClassStep({
         <h3 className="ui-dnd-inspector__title">{`Advancing: ${activeCls.name} (Level ${nextClassLevel})`}</h3>
 
         <div className="ui-dnd-card">
+          <div className="ui-dnd-card__sub">
+            {`Projected Progression: ${newTotalHd} Total HD + ${totalLa} LA = ECL ${projectedEcl}`}
+          </div>
           <div className="ui-dnd-card__sub">
             {`Hit Die: d${activeCls.hitDieSides} (Gain +${Math.floor(activeCls.hitDieSides / 2) + 1} HP avg + CON mod)`}
           </div>

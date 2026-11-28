@@ -1,5 +1,6 @@
 import { addComponent, getComponent } from '../../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
@@ -13,7 +14,8 @@ import {
   removeStatusEffectById,
   syncSpatialFlankingGraph
 } from '../spatial/flanking_graph.ts';
-import type { DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
+import type { AbilityId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
+import type { DnD35SmiteProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 /** Canonical status ID applied when Paladin's Smite Evil pool is armed. */
 export const SMITE_EVIL_ACTIVE_STATUS_ID = 'pool_smite_evil_active';
@@ -41,20 +43,84 @@ const RAGE_WILL_GREATER = 3;
 const RAGE_WILL_MIGHTY = 4;
 const RAGE_AC_PENALTY = -2;
 
-/** Resolved Smite Evil & Charging Smite attack/damage context for a single strike. */
+/** Default backward-compatible Paladin Smite Evil profile when JSON omits explicit `smiteProfile`. */
+const DEFAULT_PALADIN_SMITE_PROFILE: DnD35SmiteProfile = {
+  smiteId: 'smite_evil',
+  name: 'Smite Evil',
+  armedStatusId: SMITE_EVIL_ACTIVE_STATUS_ID,
+  poolId: 'smite_evil',
+  alternatePoolCost: 1,
+  actionCost: 'free',
+  targetCondition: { targetTagsAny: ['alignment:evil'] },
+  attackAbility: 'cha',
+  damageScalingSource: 'scaling_pool',
+  damageScalingId: 'smite_evil_damage_level',
+  chargeMultiplierTag: 'trait:charging_smite',
+  chargeDamageMultiplier: 3,
+  refundOnMissOrInvalidCharge: false,
+  doubleBonusDamageOnNat20WithoutConfirm: false,
+  rerollIncorporealMissChance: false
+};
+
+/** Resolved Smite & Charging Smite attack/damage context for a single strike. */
 export interface SmiteStrikeContext {
   readonly isSmiteAttempt: boolean;
   readonly isChargingSmiteAttack: boolean;
   readonly smiteTargetWasEvil: boolean;
+  readonly smiteTargetMatched: boolean;
   readonly smiteAttackBonus: number;
   readonly smiteDamageBonus: number;
+  readonly doubleBonusDamageOnNat20WithoutConfirm: boolean;
+  readonly rerollIncorporealMissChance: boolean;
+  readonly activeProfile?: DnD35SmiteProfile | undefined;
+}
+
+/** Collects all declarative `DnD35SmiteProfile`s from an actor's active class features and feats. */
+export function collectActiveSmiteProfiles(
+  attackerData: DnD35EntityData,
+  sysContent?: DnD35SystemContent | null
+): ReadonlyArray<DnD35SmiteProfile> {
+  const collected: DnD35SmiteProfile[] = [];
+  const seenIds = new Set<string>();
+  const pushProfile = (profile: DnD35SmiteProfile | undefined): void => {
+    if (!profile || seenIds.has(profile.smiteId)) return;
+    seenIds.add(profile.smiteId);
+    collected.push(profile);
+  };
+
+  if (sysContent) {
+    const activeFeatures = new Set(attackerData.activeClassFeatures ?? []);
+    for (const track of attackerData.tracks ?? []) {
+      const cls = sysContent.classes[track.trackId];
+      if (!cls) continue;
+      for (const [fid, detail] of Object.entries(cls.featureDetails ?? {})) {
+        if (activeFeatures.size > 0 && !activeFeatures.has(fid)) continue;
+        pushProfile(detail.smiteProfile);
+        if (detail.resourcePool?.poolAction?.kind === 'arm_smite') {
+          pushProfile(detail.resourcePool.poolAction.smiteProfile);
+        }
+      }
+    }
+    for (const featId of attackerData.feats ?? []) {
+      const featDef = sysContent.feats[featId];
+      if (!featDef) continue;
+      pushProfile(featDef.effectBundle?.smiteProfile);
+      if (featDef.effectBundle?.resourcePool?.poolAction?.kind === 'arm_smite') {
+        pushProfile(featDef.effectBundle.resourcePool.poolAction.smiteProfile);
+      }
+    }
+  }
+
+  pushProfile(DEFAULT_PALADIN_SMITE_PROFILE);
+  return collected;
 }
 
 /**
- * Resolves whether Smite Evil and/or Charging Smite (`trait:charging_smite`) apply to the current melee strike:
- * - Requires `status:pool_smite_evil_active` on attacker.
- * - Grants `+max(0, CHA)` to attack and `+smiteLevel` to damage against `alignment:evil` targets.
- * - With `trait:charging_smite` on a Charge (`>= 10 ft` moved or `stance:charge`), grants `+2 * smiteLevel` extra damage (`3 * smiteLevel` total).
+ * Resolves any armed declarative Smite (`DnD35SmiteProfile`) and/or Charging Smite (`trait:charging_smite`)
+ * context for the current melee strike:
+ * - Evaluates `profile.targetCondition` via `matchesEntityTagCondition`.
+ * - Grants `+max(0, attackAbilityMod)` to attack and scaling level/HD bonus damage against valid targets.
+ * - Supports `doubleBonusDamageOnNat20WithoutConfirm`, `rerollIncorporealMissChance`, and Charge damage multipliers.
  */
 export function resolveSmiteAndChargeContext(params: {
   readonly attackerData: DnD35EntityData;
@@ -62,44 +128,85 @@ export function resolveSmiteAndChargeContext(params: {
   readonly defenderSelfTags: ReadonlyArray<string>;
   readonly attackerChaMod: number;
   readonly isChargeAttack: boolean;
+  readonly abilityModifiers?: Readonly<Record<AbilityId, number>> | undefined;
+  readonly sysContent?: DnD35SystemContent | null | undefined;
 }): SmiteStrikeContext {
   const { attackerData, attackerSelfTags, defenderSelfTags, attackerChaMod, isChargeAttack } = params;
-  const isSmiteAttempt = attackerSelfTags.includes(`status:${SMITE_EVIL_ACTIVE_STATUS_ID}`);
-  if (!isSmiteAttempt) {
+  const profiles = collectActiveSmiteProfiles(attackerData, params.sysContent);
+  const activeProfile = profiles.find((p) => attackerSelfTags.includes(`status:${p.armedStatusId}`));
+
+  if (!activeProfile) {
     return {
       isSmiteAttempt: false,
       isChargingSmiteAttack: false,
       smiteTargetWasEvil: false,
+      smiteTargetMatched: false,
       smiteAttackBonus: 0,
-      smiteDamageBonus: 0
+      smiteDamageBonus: 0,
+      doubleBonusDamageOnNat20WithoutConfirm: false,
+      rerollIncorporealMissChance: false
     };
   }
 
-  const smiteTargetWasEvil = defenderSelfTags.includes('alignment:evil');
-  const paladinLevels = (attackerData.tracks ?? [])
-    .filter((t) => t.trackId === 'paladin')
-    .reduce((sum, t) => sum + t.levels, 0);
-  const smiteLevel = Math.max(1, attackerData.scalingPools?.['smite_evil_damage_level'] ?? paladinLevels);
+  const smiteTargetMatched = activeProfile.targetCondition
+    ? matchesEntityTagCondition(activeProfile.targetCondition, defenderSelfTags, undefined, attackerSelfTags)
+    : true;
   const hasChargingSmite =
-    attackerSelfTags.includes('trait:charging_smite') || attackerSelfTags.includes('feature:charging_smite');
+    activeProfile.chargeMultiplierTag !== undefined &&
+    (attackerSelfTags.includes(activeProfile.chargeMultiplierTag) ||
+      attackerSelfTags.includes('feature:charging_smite'));
   const isChargingSmiteAttack = isChargeAttack && hasChargingSmite;
 
-  if (!smiteTargetWasEvil) {
+  if (!smiteTargetMatched) {
     return {
       isSmiteAttempt: true,
       isChargingSmiteAttack,
       smiteTargetWasEvil: false,
+      smiteTargetMatched: false,
       smiteAttackBonus: 0,
-      smiteDamageBonus: 0
+      smiteDamageBonus: 0,
+      doubleBonusDamageOnNat20WithoutConfirm: activeProfile.doubleBonusDamageOnNat20WithoutConfirm,
+      rerollIncorporealMissChance: activeProfile.rerollIncorporealMissChance,
+      activeProfile
     };
   }
+
+  let baseDmgBonus = 1;
+  if (activeProfile.damageScalingSource === 'scaling_pool') {
+    const key = activeProfile.damageScalingId ?? 'smite_evil_damage_level';
+    const scalingPoolVal = attackerData.scalingPools?.[key];
+    baseDmgBonus = Math.max(1, scalingPoolVal ?? 1);
+  } else if (activeProfile.damageScalingSource === 'class_level') {
+    const clsId = activeProfile.damageScalingId;
+    const clsLevels = clsId
+      ? (attackerData.tracks ?? []).filter((t) => t.trackId === clsId).reduce((sum, t) => sum + t.levels, 0)
+      : 0;
+    baseDmgBonus = Math.max(1, clsLevels);
+  } else {
+    baseDmgBonus = Math.max(
+      1,
+      (attackerData.tracks ?? []).reduce((sum, t) => sum + t.levels, 0)
+    );
+  }
+  if (activeProfile.damageMaxCap !== undefined) {
+    baseDmgBonus = Math.min(activeProfile.damageMaxCap, baseDmgBonus);
+  }
+
+  const abMod =
+    params.abilityModifiers?.[activeProfile.attackAbility] ??
+    (activeProfile.attackAbility === 'cha' ? attackerChaMod : 0);
+  const chargeMult = isChargingSmiteAttack ? (activeProfile.chargeDamageMultiplier ?? 3) : 1;
 
   return {
     isSmiteAttempt: true,
     isChargingSmiteAttack,
-    smiteTargetWasEvil: true,
-    smiteAttackBonus: Math.max(0, attackerChaMod),
-    smiteDamageBonus: isChargingSmiteAttack ? smiteLevel * 3 : smiteLevel
+    smiteTargetWasEvil: smiteTargetMatched,
+    smiteTargetMatched: true,
+    smiteAttackBonus: Math.max(0, abMod),
+    smiteDamageBonus: baseDmgBonus * chargeMult,
+    doubleBonusDamageOnNat20WithoutConfirm: activeProfile.doubleBonusDamageOnNat20WithoutConfirm,
+    rerollIncorporealMissChance: activeProfile.rerollIncorporealMissChance,
+    activeProfile
   };
 }
 
@@ -190,17 +297,20 @@ export function finalizeStrikeAcfStateUpdates(params: {
   const { attackerId, defenderId, attackerSelfTags, hit, smiteCtx, isDecisiveStrike } = params;
 
   if (smiteCtx.isSmiteAttempt) {
-    runningState = removeStatusEffectById(runningState, attackerId, SMITE_EVIL_ACTIVE_STATUS_ID);
-    if (smiteCtx.isChargingSmiteAttack && (!hit || !smiteCtx.smiteTargetWasEvil)) {
+    const profile = smiteCtx.activeProfile ?? DEFAULT_PALADIN_SMITE_PROFILE;
+    runningState = removeStatusEffectById(runningState, attackerId, profile.armedStatusId);
+    const shouldRefund =
+      (smiteCtx.isChargingSmiteAttack || profile.refundOnMissOrInvalidCharge) && (!hit || !smiteCtx.smiteTargetMatched);
+    if (shouldRefund) {
       const poolComp = getComponent(runningState, attackerId, ComponentType.ResourcePool) as
         ResourcePoolComponent | undefined;
-      const smiteEntry = poolComp?.pools['smite_evil'];
+      const smiteEntry = poolComp?.pools[profile.poolId];
       if (poolComp && smiteEntry && smiteEntry.current < smiteEntry.max) {
         runningState = addComponent(runningState, attackerId, {
           ...poolComp,
           pools: {
             ...poolComp.pools,
-            smite_evil: {
+            [profile.poolId]: {
               ...smiteEntry,
               current: Math.min(smiteEntry.max, smiteEntry.current + 1)
             }
@@ -208,7 +318,7 @@ export function finalizeStrikeAcfStateUpdates(params: {
         });
         runningState = addMessage(
           runningState,
-          '[Charging Smite] Charge strike failed to smite — Smite Evil attempt is not expended!',
+          `[${profile.name}] Strike did not land on a valid target — ${profile.name} attempt is not expended!`,
           MessageLogCategory.System
         );
       }

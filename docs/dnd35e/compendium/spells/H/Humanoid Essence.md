@@ -1,0 +1,23 @@
+# Humanoid Essence
+*(Transmutation — Races of Eberron 186)*
+
+- **School:** Transmutation
+- **Components:** V, S
+- **Casting Time:** 1 standard action
+- **Range:** -
+- **Duration:** Instantaneous
+- **Saving Throw:** Will negates
+- **Spell Resistance:** Yes
+
+---
+
+## Description
+
+As lesser humanoid essence with the following additional effects. The construct becomes subject to critical hits, sneak attacks, nonlethal damage, stunning, ability damage, ability drain, death effects, and necromancy effects. In addition, a warforged affected by this spell loses its racial fortification against critical hits and sneak attacks (including any improvements to that fortification). This spell counters and dispels lesser construct essence and construct essence. If this spell is cast on a creature under the effect of lesser construct essence, the latter spell is automatically ended. If this spell is cast on a creature under the effect of construct essence, both spells are dispelled and have no effect. It has no effect if cast on a creature under the effect of greater construct essence.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Races of Eberron 186

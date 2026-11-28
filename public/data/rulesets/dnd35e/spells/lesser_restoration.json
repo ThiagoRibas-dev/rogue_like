@@ -1,0 +1,76 @@
+{
+  "lesser_restoration": {
+    "id": "lesser_restoration",
+    "name": "Lesser Restoration",
+    "description": "Dispels magical ability penalties, heals 1d4 points of temporary ability damage to one ability score, removes fatigue, and lessens exhaustion to fatigue.",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "druid": 2,
+      "paladin": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "healing",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "lesser_restoration_cleansing",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "lesser_restoration_bundle",
+          "name": "Lesser Restoration",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "id": "lesser_restoration_ability_heal",
+              "ruleKey": "heals_temporary_ability_damage_and_fatigue",
+              "value": "1d4",
+              "priority": 10
+            }
+          ],
+          "grantedTags": [
+            "lesser_restoration_cleansed"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "healing",
+      "cure_ability_damage"
+    ]
+  }
+}

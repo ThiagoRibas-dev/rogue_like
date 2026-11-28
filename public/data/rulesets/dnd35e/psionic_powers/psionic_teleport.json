@@ -1,0 +1,23 @@
+{
+  "psionic_teleport": {
+    "id": "psionic_teleport",
+    "name": "Teleport, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "level": 5,
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "long",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "teleportation"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 1,
+    "description": "Instantly transports yourself across vast distances or across the battlefield."
+  }
+}

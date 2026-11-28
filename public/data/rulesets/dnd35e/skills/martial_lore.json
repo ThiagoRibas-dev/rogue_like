@@ -1,0 +1,19 @@
+{
+  "martial_lore": {
+    "id": "martial_lore",
+    "name": "Martial Lore",
+    "sourceOrigin": "non_srd",
+    "skillGroup": "general",
+    "keyAbility": "int",
+    "trainedOnly": true,
+    "acpMultiplier": 0,
+    "retryAllowed": false,
+    "take10Allowed": true,
+    "take20Allowed": false,
+    "synergyFromSkills": [],
+    "synergyNotes": "Used to identify martial maneuvers, stances, and disciplines as they are initiated (Tome of Battle p. 28).",
+    "actions": [],
+    "studiedCreatureTags": [],
+    "rankThresholdModifiers": []
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "crystal_of_return_least": {
+    "id": "crystal_of_return_least",
+    "name": "Least Crystal of Return",
+    "unidentifiedName": "Tiny Faceted Quartz",
+    "description": "Attach to a masterwork or magical weapon (Move action, no AoO) to draw the weapon as a free action (MIC p. 65).",
+    "glyph": "*",
+    "fg": "#38bdf8",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "tool",
+    "weight": 0,
+    "baseValue": 300,
+    "tags": ["magic", "augment_crystal", "crystal:least"],
+    "socketDescriptor": {
+      "hostCategories": ["weapon"],
+      "minPermanentEnhancement": 0,
+      "requireMasterwork": true,
+      "attachAction": "move",
+      "provokesAoO": false
+    },
+    "effectBundle": {
+      "bundleId": "socket_crystal_of_return_least",
+      "name": "Least Crystal of Return",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": ["crystal:quick_draw"]
+    },
+    "spriteId": "item_crystal_pendant"
+  }
+}

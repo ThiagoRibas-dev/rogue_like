@@ -20,6 +20,58 @@ export function toItemInstanceId(id: string): ItemInstanceId {
 }
 
 /**
+ * Serializable secondary effect attached to a slotted item instance (e.g. MIC common effect composition).
+ */
+export interface AttachedItemEffectRecord {
+  readonly effectId: string;
+  readonly tier: number;
+  readonly slotType?: string | undefined;
+  readonly sourcePath?: string | undefined;
+}
+
+/**
+ * Trigger metadata for an item overlay that discharges on contact or strike.
+ */
+export interface ItemOverlayTriggerDescriptor {
+  readonly triggerType: 'touch_or_hit';
+  readonly targetTagsAny: ReadonlyArray<string>;
+  readonly charges: number;
+}
+
+/**
+ * Serializable stored-spell charge payload attached to a weapon/item via Channel Spell or Spell Storing.
+ */
+export interface ItemOverlayStoredSpellPayload {
+  readonly spellId: string;
+  readonly classId: string;
+  readonly casterLevel: number;
+  readonly spellLevel: number;
+  readonly saveDc: number;
+  readonly singleTargetOverride: boolean;
+  readonly dischargeMode?: 'next_hit' | 'all_hits_this_round' | undefined;
+  readonly maxCharges: number;
+  readonly remainingCharges: number;
+}
+
+/**
+ * Serializable, ruleset-agnostic temporary or permanent overlay attached to a specific item instance.
+ */
+export interface ItemOverlayEntry {
+  readonly overlayId: string;
+  readonly sourceId: string;
+  readonly sourcePath: string;
+  readonly applierId?: EntityId | undefined;
+  readonly powerLevel?: number | undefined;
+  readonly remainingTurns: number;
+  readonly isPermanent?: boolean | undefined;
+  readonly bonusMagnitude?: number | undefined;
+  readonly grantedTags?: ReadonlyArray<string> | undefined;
+  readonly statModifiers?: ReadonlyArray<unknown> | undefined;
+  readonly triggerDescriptor?: ItemOverlayTriggerDescriptor | undefined;
+  readonly storedSpellPayload?: ItemOverlayStoredSpellPayload | undefined;
+}
+
+/**
  * Component tagging an entity as an item and linking it to its ITEM_REGISTRY definition.
  * Every field here is serializable — no functions or closures.
  */
@@ -33,6 +85,10 @@ export interface ItemComponent {
   readonly specialMaterial?: string | undefined;
   readonly enhancementBonus?: number | undefined;
   readonly enhancements?: ReadonlyArray<string> | undefined;
+  readonly attachedSockets?: ReadonlyArray<EntityId> | undefined;
+  readonly combinedEffects?: ReadonlyArray<AttachedItemEffectRecord> | undefined;
+  readonly itemOverlays?: ReadonlyArray<ItemOverlayEntry> | undefined;
+  readonly attunedSinceDay?: number | undefined;
 }
 
 /**
@@ -70,6 +126,8 @@ export interface EquipmentSlotInstance {
   readonly limbGroupId?: string | undefined;
   readonly occupiedBySlotId?: string | undefined;
   readonly suppressed?: boolean | undefined;
+  /** Non-empty when an overlay (such as an Incarnum Chakra Bind) locks this physical equipment slot. */
+  readonly lockedByOverlayId?: string | undefined;
 }
 
 /**

@@ -1,3 +1,8 @@
+import {
+  CONSOLE_ACTION_EFFECT_ID,
+  CONSOLE_EFFECT_ID_PREFIX,
+  parseItemAbilityEffectId
+} from '../../constants/protocol_keys.constants.ts';
 import { addComponent, getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { ComponentType, type FighterComponent } from '../../types/components.types.ts';
@@ -13,6 +18,7 @@ import { isHostile } from '../../utils/faction.ts';
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from './cartridge/dnd35e_combat_adapter.ts';
 import { onDnD35eStatusEffectExpired, projectDnD35eActiveEffects } from './cartridge/dnd35e_active_effects.ts';
 import { computeDnD35eEffectiveStats, evaluateDnD35eEntityDAG } from './cartridge/dnd35e_dag_adapter.ts';
+import { evaluateActorGearInvariants, onActorInvariantStateChangedHandler } from './combat/invariant_enforcement.ts';
 import { onDnD35eEntitySpawned } from './cartridge/dnd35e_spawn_hydrator.ts';
 import {
   executeDnD35eChargeAction,
@@ -56,21 +62,47 @@ import {
 import { evaluateDnD35eLanguageComprehension } from './skills/language_comprehension.ts';
 import { getDnD35EntityData, setDnD35EntityData } from './srd_registry.ts';
 import { executeAbruptJauntTeleport } from './combat/immediate_reactions.ts';
+import { executeHarrierHarryCommand, HARRIER_COMMAND_RANGE_FT } from './combat/harrier_orders.ts';
+import { executeDnD35eManeuverInitiation } from './combat/maneuver_resolver.ts';
 import { executeDnD35eResourcePoolAbility } from './combat/pool_ability_resolver.ts';
+import {
+  buildChannelSpellPickerCandidates,
+  channelSpellIntoWeapon,
+  findActiveChannelSpellProfile,
+  findPrimaryMeleeWeaponEntityId
+} from './magic/channel_spell.ts';
+import { FEET_PER_GRID_SQUARE } from './spatial/grid_geometry.ts';
+import { activateEquippedItemAbility } from './equipment/item_activation.ts';
 import { executeDruidShapeshift, type DnD35ShapeshiftFormId } from './shapeshift.ts';
-import { resolveDnD35eActorSpatialProfile, syncDnD35eActorSpatialFootprint } from './spatial/footprint_resolver.ts';
+import {
+  resolveActorMeleeReachBand,
+  resolveDnD35eActorSpatialProfile,
+  syncDnD35eActorSpatialFootprint
+} from './spatial/footprint_resolver.ts';
 import { toggleActorFastStealth, toggleActorStealth } from './spatial/stealth_resolver.ts';
 import { evaluateActorTileHazardOccupation } from './spatial/terrain_traversal_resolver.ts';
 import { executeDnD35eSpellCast, resolveDnD35eSpellItemEffect } from './magic/spell_cast_resolver.ts';
+import {
+  executeSoulmeldTeleport,
+  initiateSoulmeldTeleportTargeting,
+  parseReallocatePointsEffectId,
+  reallocateActorEssentia
+} from './magic/incarnum.ts';
+import { collectDnD35eSpellSubTargetCandidates } from './magic/spell_subtarget.ts';
+import { syncActorResourcePoolsComponent } from './level_ledger.ts';
 import { spawnArcaneCasterSpellbookLoot } from './magic/spellbook_loot.ts';
 import { DND35E_SYSTEM_CONTENT_FILES } from './system_content_files.ts';
 import { getDnD35SystemContent, parseDnD35SystemContent } from './types/dnd35e_system.types.ts';
 
+import { DND35E_INCARNUM_KEY, DND35E_MANEUVER_KEY, DND35E_PSIONICS_KEY } from './constants/protocol_keys.constants.ts';
+import { executePsionicPower, initiatePsionicAbilityUse } from './magic/psionics_resolver.ts';
+import { parsePsionicEffectId } from './magic/psionics_scaling.ts';
 import {
   canDnD35eActorPerformIntent,
   hasDnD35eActorActedThisTurn,
   hasDnD35eActorMovementInProgress,
   onDnD35eActorMovementStep,
+  onDnD35eActorTurnEnd,
   onDnD35eActorTurnStart,
   onDnD35eWorldHourElapsed,
   resolveDnD35eActionEnergyCost
@@ -267,6 +299,7 @@ export const dnd35eRulesetContract: RulesetContract = {
   validateWandActivation: validateDnD35eWandActivation,
   projectInspectLoreLines: projectDnD35eInspectLoreLines,
   onActorTurnStart: onDnD35eActorTurnStart,
+  onActorTurnEnd: onDnD35eActorTurnEnd,
   onActorMovementStep: onDnD35eActorMovementStep,
   getEntityMovementModes(state, entityId) {
     return resolveDnD35eMovementModes(state, entityId);
@@ -278,6 +311,14 @@ export const dnd35eRulesetContract: RulesetContract = {
   canActorPerformIntent: canDnD35eActorPerformIntent,
   hasActorActedThisTurn: hasDnD35eActorActedThisTurn,
   hasActorMovementInProgress: hasDnD35eActorMovementInProgress,
+  collectSubTargetCandidates: collectDnD35eSpellSubTargetCandidates,
+  onActorGearChanged(state, actorId) {
+    const sys = getDnD35SystemContent(state.campaign);
+    if (!sys) return state;
+    const synced = syncActorResourcePoolsComponent(state, actorId, getDnD35EntityData(state, actorId), sys);
+    return evaluateActorGearInvariants(synced, actorId);
+  },
+  onActorInvariantStateChanged: onActorInvariantStateChangedHandler,
   resolveAimedAction(state, actorId, targetPos, context) {
     if (context.verb === 'cast_spell' && context.spellId && context.classId) {
       return executeDnD35eSpellCast(state, actorId, targetPos, {
@@ -286,11 +327,32 @@ export const dnd35eRulesetContract: RulesetContract = {
         slotId: context.slotId,
         spellLevel: context.spellLevel,
         convertedSpellId: context.convertedSpellId,
-        metamagicFeatIds: context.metamagicFeatIds
+        metamagicFeatIds: context.metamagicFeatIds,
+        ...(context.targetItemEntityId !== undefined ? { targetItemEntityId: context.targetItemEntityId } : {}),
+        ...(context.subTarget !== undefined ? { subTarget: context.subTarget } : {})
       });
     }
     if (context.verb === 'abrupt_jaunt') {
       return executeAbruptJauntTeleport(state, actorId, targetPos.x, targetPos.y, true);
+    }
+    if (
+      (context.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
+        context.verb === DND35E_PSIONICS_KEY.VerbActivatePla) &&
+      context.spellId
+    ) {
+      return executePsionicPower(
+        state,
+        actorId,
+        { x: targetPos.x, y: targetPos.y, ...(targetPos.z !== undefined ? { z: targetPos.z } : {}) },
+        {
+          powerId: context.spellId,
+          isPsiLikeAbility: context.verb === DND35E_PSIONICS_KEY.VerbActivatePla,
+          ...(context.spellLevel !== undefined ? { requestedAugmentPp: context.spellLevel } : {})
+        }
+      );
+    }
+    if (context.verb === DND35E_INCARNUM_KEY.VerbSoulmeldTeleport && context.spellId) {
+      return executeSoulmeldTeleport(state, actorId, context.spellId, targetPos.x, targetPos.y);
     }
     if (context.verb === 'charge') {
       const targetZ = targetPos.z ?? 0;
@@ -314,11 +376,143 @@ export const dnd35eRulesetContract: RulesetContract = {
       }
       return executeDnD35eChargeAction(state, actorId, targetId);
     }
+    if (context.verb === 'channel_spell' && context.subTarget?.kind === 'spell_choice') {
+      const weaponId = findPrimaryMeleeWeaponEntityId(state, actorId);
+      if (weaponId === undefined) {
+        return {
+          state: addMessage(state, 'Channel Spell: Equip a melee weapon first.', MessageLogCategory.System),
+          success: false
+        };
+      }
+      return channelSpellIntoWeapon(state, actorId, weaponId, context.subTarget.classId, context.subTarget.spellId, {
+        slotId: context.subTarget.slotId,
+        spellLevel: context.subTarget.spellLevel
+      });
+    }
+    if (context.verb === 'order_harry') {
+      const targetZ = targetPos.z ?? 0;
+      const occupants = getEntitiesAtPosition(state, targetPos.x, targetPos.y, targetZ);
+      const targetId = occupants.find((id) => {
+        if (id === actorId) return false;
+        const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
+        return fighter !== undefined && fighter.hp > 0 && isHostile(state, actorId, id);
+      });
+      if (targetId === undefined) {
+        return {
+          state: addMessage(state, '[Harry] Select a living hostile target within 30 ft.', MessageLogCategory.System),
+          success: false
+        };
+      }
+      return executeHarrierHarryCommand(state, actorId, targetId);
+    }
+    if (context.verb === 'initiate_maneuver' && context.convertedSpellId) {
+      const maneuverId = context.convertedSpellId;
+      const targetZ = targetPos.z ?? 0;
+      const occupants = getEntitiesAtPosition(state, targetPos.x, targetPos.y, targetZ);
+      const targetId =
+        occupants.find((id) => {
+          if (id === actorId) return false;
+          const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
+          return fighter !== undefined && fighter.hp > 0 && isHostile(state, actorId, id);
+        }) ??
+        occupants.find((id) => {
+          if (id === actorId) return false;
+          const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
+          if (fighter !== undefined && fighter.hp > 0) return true;
+          return getComponent(state, id, ComponentType.Structural) !== undefined;
+        });
+      if (targetId === undefined) {
+        return {
+          state: addMessage(
+            state,
+            'Select an adjacent target to initiate your martial strike.',
+            MessageLogCategory.System
+          ),
+          success: false
+        };
+      }
+      return executeDnD35eManeuverInitiation(state, actorId, maneuverId, targetId);
+    }
     return { state, success: false };
   },
   resolveUseAbility(state, intent) {
-    if (intent.effectId === 'action:charge') {
+    if (intent.effectId === CONSOLE_ACTION_EFFECT_ID.Charge) {
       return initiateDnD35eChargeTargeting(state, intent.entityId);
+    }
+    if (intent.effectId === 'channel_spell' || intent.effectId.startsWith('channel_spell:')) {
+      const sys = getDnD35SystemContent(state.campaign) ?? undefined;
+      const match = findActiveChannelSpellProfile(state, intent.entityId, sys);
+      if (!match) {
+        return {
+          state: addMessage(state, 'No active Channel Spell class ability found.', MessageLogCategory.System),
+          success: false
+        };
+      }
+      const weaponId = findPrimaryMeleeWeaponEntityId(state, intent.entityId);
+      if (weaponId === undefined) {
+        return {
+          state: addMessage(state, `${match.profile.name}: Equip a melee weapon first.`, MessageLogCategory.System),
+          success: false
+        };
+      }
+      if (intent.effectId.startsWith('channel_spell:')) {
+        const parts = intent.effectId.split(':');
+        const classId = parts[1];
+        const spellId = parts[2];
+        const slotId = parts[3];
+        if (classId && spellId) {
+          return channelSpellIntoWeapon(state, intent.entityId, weaponId, classId, spellId, {
+            ...(slotId ? { slotId } : {})
+          });
+        }
+      }
+      const candidates = buildChannelSpellPickerCandidates(state, intent.entityId, match.profile, sys);
+      if (candidates.length === 0) {
+        return {
+          state: addMessage(
+            state,
+            `${match.profile.name}: No eligible creature-targeting spells available to channel.`,
+            MessageLogCategory.System
+          ),
+          success: false
+        };
+      }
+      const actorPos = getComponent(state, intent.entityId, ComponentType.Position) ?? { x: 0, y: 0, z: 0 };
+      return {
+        state: {
+          ...state,
+          pendingSubTargetSelection: {
+            actorId: intent.entityId,
+            targetEntityId: intent.entityId,
+            targetPos: { x: actorPos.x, y: actorPos.y, ...(actorPos.z !== undefined ? { z: actorPos.z } : {}) },
+            promptTitle: `${match.profile.name} — Choose Spell`,
+            context: { verb: 'channel_spell' },
+            candidates
+          }
+        },
+        success: true
+      };
+    }
+    if (intent.effectId === 'harrier_harry') {
+      const pos = getComponent(state, intent.entityId, ComponentType.Position);
+      if (!pos) return { state, success: false };
+      return {
+        state: addMessage(
+          {
+            ...state,
+            targetingMode: {
+              active: true,
+              x: pos.x,
+              y: pos.y,
+              maxRangeTiles: Math.floor(HARRIER_COMMAND_RANGE_FT / FEET_PER_GRID_SQUARE),
+              context: { verb: 'order_harry' }
+            }
+          },
+          'Select a hostile target within 30 ft for your Harrier to Harry.',
+          MessageLogCategory.System
+        ),
+        success: true
+      };
     }
     if (intent.effectId === 'skill:stealth') {
       const res = toggleActorStealth(state, intent.entityId);
@@ -327,9 +521,64 @@ export const dnd35eRulesetContract: RulesetContract = {
     if (intent.effectId === 'skill:fast_stealth') {
       return { state: toggleActorFastStealth(state, intent.entityId), success: true };
     }
-    if (intent.effectId.startsWith('pool:')) {
-      const poolId = intent.effectId.slice('pool:'.length);
+    if (intent.effectId.startsWith(DND35E_MANEUVER_KEY.EffectPrefixManeuver)) {
+      const maneuverId = intent.effectId.slice(DND35E_MANEUVER_KEY.EffectPrefixManeuver.length);
+      const sys = getDnD35SystemContent(state.campaign);
+      const mDef = sys?.maneuvers?.[maneuverId];
+      if (!mDef) {
+        return {
+          state: addMessage(state, `Unknown martial maneuver "${maneuverId}".`, MessageLogCategory.System),
+          success: false
+        };
+      }
+      if (mDef.range === 'personal' || mDef.maneuverType === 'stance') {
+        return executeDnD35eManeuverInitiation(state, intent.entityId, maneuverId);
+      }
+      const pos = getComponent(state, intent.entityId, ComponentType.Position);
+      if (!pos) return { state, success: false };
+      const reachBand = resolveActorMeleeReachBand(state, intent.entityId);
+      const maxRangeTiles = Math.max(1, Math.floor(reachBand.maxReachFt / FEET_PER_GRID_SQUARE));
+      return {
+        state: addMessage(
+          {
+            ...state,
+            targetingMode: {
+              active: true,
+              x: pos.x,
+              y: pos.y,
+              maxRangeTiles,
+              context: { verb: 'initiate_maneuver', convertedSpellId: maneuverId }
+            }
+          },
+          `Select a melee target for ${mDef.name}.`,
+          MessageLogCategory.System
+        ),
+        success: true
+      };
+    }
+    const parsedRealloc = parseReallocatePointsEffectId(intent.effectId);
+    if (parsedRealloc && parsedRealloc.poolId === DND35E_INCARNUM_KEY.EssentiaPoolId) {
+      return reallocateActorEssentia(state, intent.entityId, parsedRealloc.allocations);
+    }
+    if (intent.effectId.startsWith(DND35E_INCARNUM_KEY.EffectPrefixSoulmeld)) {
+      const meldId = intent.effectId.slice(DND35E_INCARNUM_KEY.EffectPrefixSoulmeld.length);
+      return initiateSoulmeldTeleportTargeting(state, intent.entityId, meldId);
+    }
+    if (parsePsionicEffectId(intent.effectId)) {
+      return initiatePsionicAbilityUse(state, intent.entityId, intent.effectId);
+    }
+    if (intent.effectId.startsWith(CONSOLE_EFFECT_ID_PREFIX.Pool)) {
+      const poolId = intent.effectId.slice(CONSOLE_EFFECT_ID_PREFIX.Pool.length);
       return executeDnD35eResourcePoolAbility(state, intent.entityId, poolId);
+    }
+    const parsedItemAbility = parseItemAbilityEffectId(intent.effectId);
+    if (parsedItemAbility) {
+      return activateEquippedItemAbility(
+        state,
+        intent.entityId,
+        parsedItemAbility.itemEntityId as EntityId,
+        parsedItemAbility.abilityId
+      );
     }
     if (intent.effectId.startsWith('shapeshift:')) {
       const formId = intent.effectId.slice('shapeshift:'.length) as DnD35ShapeshiftFormId;

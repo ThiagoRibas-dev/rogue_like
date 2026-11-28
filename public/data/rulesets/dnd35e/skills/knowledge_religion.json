@@ -34,6 +34,12 @@
     "studiedCreatureTags": [
       "type:undead"
     ],
-    "rankThresholdModifiers": []
+    "rankThresholdModifiers": [
+      {
+        "minRanks": 5,
+        "grantedTags": ["skill_ranks_5plus:knowledge_religion"],
+        "modifiers": []
+      }
+    ]
   }
 }

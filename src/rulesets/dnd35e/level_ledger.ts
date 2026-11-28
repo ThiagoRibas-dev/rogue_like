@@ -1,5 +1,13 @@
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { DISCIPLINE_KEY_SKILL_MAP } from './combat/initiator.ts';
 import { FAVORED_ENEMY_BONUS_STEP } from './companions.ts';
+import { syncFeatHdTieredGrantsAndModifiers } from './combat/invariant_scaling.ts';
+import { parseParameterizedFeatId } from './effect_bundle.ts';
+import {
+  buildRaceHitDieTrack,
+  resolveHighestDragonTierForHd,
+  syncEntityDragonAgeTier
+} from './families/dragon_tier_effects.ts';
 import { buildHitDieTrackFromClass } from './progression.ts';
 import { buildClassChoiceModifiers, collectClassChoiceFeats } from './progression/ledger_choices.ts';
 import {
@@ -7,17 +15,24 @@ import {
   buildNegativeLevelModifiers,
   collectActiveClassFeaturesAndPools
 } from './progression/ledger_features_spells.ts';
-import { applyNegativeLevelsToActor, applyPermanentLevelDrain } from './progression/ledger_level_drain.ts';
+import {
+  applyNegativeLevelsToActor,
+  applyPermanentLevelDrain,
+  expireNegativeLevelGraceIfElapsed
+} from './progression/ledger_level_drain.ts';
 import {
   buildClassAndDomainEffectModifiers,
   buildCombatRuleOverridesFromActiveRules,
   buildFeatEffectModifiers,
+  buildSkillTrickEffectModifiers,
+  collectActiveClassAndDomainRuleOverrides,
   collectActiveFeatRuleOverrides,
   collectActiveGrantedAndVirtualFeats,
   type ResolvedActiveCombatRules
 } from './progression/ledger_modifiers.ts';
 import { buildKnowledgeDevotionModifiers, buildSkillRankThresholdModifiers } from './skills.ts';
 import { projectDnD35ActorSemanticTags } from './semantic_tags.ts';
+import { syncAppliedTemplatesForTotalHd } from './templates.ts';
 import type {
   AbilityScoresRecord,
   DnD35CharacterLevelRecord,
@@ -41,11 +56,17 @@ export * from './progression/ledger_modifiers.ts';
 export function rebuildActorStateFromLevelHistory(
   currentData: DnD35EntityData,
   levelHistory: ReadonlyArray<DnD35CharacterLevelRecord>,
-  sysContent: DnD35SystemContent
+  sysContent: DnD35SystemContent,
+  currentGlobalTurn = 0
 ): DnD35EntityData {
   const classCounts = new Map<string, number>();
   const classOrder: string[] = [];
+  let racialHdFromHistory = 0;
   for (const rec of levelHistory) {
+    if (rec.entryKind === 'racial_hd' || sysContent.classes[rec.classId] === undefined) {
+      racialHdFromHistory += 1;
+      continue;
+    }
     const current = classCounts.get(rec.classId) ?? 0;
     classCounts.set(rec.classId, current + 1);
     if (!classOrder.includes(rec.classId)) {
@@ -53,7 +74,12 @@ export function rebuildActorStateFromLevelHistory(
     }
   }
 
-  const racialTracks = currentData.tracks.filter((t) => sysContent.classes[t.trackId] === undefined);
+  const raceDefForRhd = currentData.raceId ? sysContent.races[currentData.raceId] : undefined;
+  const ctEngineForRhd = raceDefForRhd ? sysContent.creatureTypes[raceDefForRhd.creatureType] : undefined;
+  const racialTracks: HitDieTrack[] =
+    racialHdFromHistory > 0 && raceDefForRhd
+      ? [buildRaceHitDieTrack(raceDefForRhd, ctEngineForRhd, racialHdFromHistory)]
+      : [...currentData.tracks.filter((t) => sysContent.classes[t.trackId] === undefined)];
   const classTracks: HitDieTrack[] = [];
   for (const classId of classOrder) {
     const classDef = sysContent.classes[classId];
@@ -63,16 +89,32 @@ export function rebuildActorStateFromLevelHistory(
     }
   }
   const nextTracks: ReadonlyArray<HitDieTrack> = [...racialTracks, ...classTracks];
+  const tierSyncedCurrentData =
+    racialHdFromHistory > 0 && raceDefForRhd && (raceDefForRhd.rhdProgression?.tiers?.length ?? 0) > 0
+      ? (() => {
+          const targetTier = resolveHighestDragonTierForHd(raceDefForRhd, racialHdFromHistory);
+          return targetTier
+            ? syncEntityDragonAgeTier(currentData, raceDefForRhd, targetTier.tierId, ctEngineForRhd)
+            : currentData;
+        })()
+      : currentData;
 
-  const baseAbilities: AbilityScoresRecord = currentData.abilityScores;
+  const baseAbilities: AbilityScoresRecord = tierSyncedCurrentData.abilityScores;
   const skillRanks: Record<string, number> = {};
+  const skillTricksSet = new Set<string>();
   const rebuiltFeats: string[] = [];
   const acfsSet = new Set<string>();
   const spellsSet = new Set<string>();
+  const maneuversList: string[] = [];
+  const stancesList: string[] = [];
+  let explicitReadiedManeuvers: ReadonlyArray<string> | undefined;
 
   for (const rec of levelHistory) {
     for (const [sId, delta] of Object.entries(rec.addedSkillRanks)) {
       skillRanks[sId] = (skillRanks[sId] ?? 0) + delta;
+    }
+    for (const stId of rec.selectedSkillTricks ?? []) {
+      skillTricksSet.add(stId);
     }
     for (const f of rec.selectedFeats) {
       const baseId = f.includes(':') ? f.split(':')[0]! : f;
@@ -84,10 +126,26 @@ export function rebuildActorStateFromLevelHistory(
     }
     for (const a of rec.selectedAcfs) acfsSet.add(a);
     for (const sp of rec.learnedSpells) spellsSet.add(sp);
+    for (const mId of rec.selectedManeuvers ?? []) {
+      if (!maneuversList.includes(mId)) maneuversList.push(mId);
+    }
+    if (rec.swappedManeuver) {
+      const removeIdx = maneuversList.indexOf(rec.swappedManeuver.removeId);
+      if (removeIdx >= 0) maneuversList.splice(removeIdx, 1);
+      if (!maneuversList.includes(rec.swappedManeuver.addId)) {
+        maneuversList.push(rec.swappedManeuver.addId);
+      }
+    }
+    for (const stId of rec.selectedStances ?? []) {
+      if (!stancesList.includes(stId)) stancesList.push(stId);
+    }
+    if (rec.readiedManeuvers !== undefined && rec.readiedManeuvers.length > 0) {
+      explicitReadiedManeuvers = rec.readiedManeuvers;
+    }
   }
 
   const selectedAcfs = Array.from(acfsSet);
-  const suppressedIds = currentData.suppressedBundleIds ?? [];
+  const suppressedIds = tierSyncedCurrentData.suppressedBundleIds ?? [];
 
   const featurePoolSummary = collectActiveClassFeaturesAndPools(
     nextTracks,
@@ -97,9 +155,56 @@ export function rebuildActorStateFromLevelHistory(
     suppressedIds
   );
 
+  // Resolve cumulative domains, bonus domains, traded domain powers, and whole-domain Devotion trades
+  const baseDomains = currentData.baseDomains ?? currentData.domains ?? [];
+  const domainSet = new Set<string>(baseDomains);
+  const tradedPowerSet = new Set<string>(
+    currentData.baseDomains === undefined ? (currentData.tradedDomainPowers ?? []) : []
+  );
+  const devotionTrades: Array<{ readonly domainId: string; readonly devotionFeatId: string }> = [];
+  for (const rec of levelHistory) {
+    for (const dId of rec.addedDomains ?? []) domainSet.add(dId);
+    for (const pId of rec.tradedDomainPowers ?? []) tradedPowerSet.add(pId);
+    for (const trade of rec.tradedDomainsForDevotion ?? []) {
+      domainSet.delete(trade.domainId);
+      tradedPowerSet.delete(trade.domainId);
+      if (!devotionTrades.some((t) => t.domainId === trade.domainId)) {
+        devotionTrades.push(trade);
+      }
+      if (!rebuiltFeats.includes(trade.devotionFeatId)) {
+        rebuiltFeats.push(trade.devotionFeatId);
+      }
+    }
+  }
+
+  let fixedSpontaneousDomainId: string | undefined;
+  for (const track of nextTracks) {
+    const classDef = sysContent.classes[track.trackId];
+    if (!classDef || track.levels <= 0) continue;
+    for (const fid of featurePoolSummary.activeFeatureIds) {
+      const detail = classDef.featureDetails[fid];
+      if (!detail || suppressedIds.includes(fid)) continue;
+      if (detail.grantsBonusDomain?.preferredDomainId) {
+        const prefId = detail.grantsBonusDomain.preferredDomainId;
+        if (!domainSet.has(prefId) && !devotionTrades.some((t) => t.domainId === prefId)) {
+          domainSet.add(prefId);
+        }
+      }
+      if (detail.spontaneousConversionFixedDomainId) {
+        fixedSpontaneousDomainId = detail.spontaneousConversionFixedDomainId;
+      }
+    }
+  }
+  const effectiveDomains = Array.from(domainSet);
+  const effectiveTradedPowers = Array.from(tradedPowerSet);
+  const resolvedSpontaneousDomainId = fixedSpontaneousDomainId ?? currentData.spontaneousDomainId;
+
   const preliminaryData: DnD35EntityData = {
     ...currentData,
     tracks: nextTracks,
+    domains: effectiveDomains,
+    tradedDomainPowers: effectiveTradedPowers,
+    ...(resolvedSpontaneousDomainId !== undefined ? { spontaneousDomainId: resolvedSpontaneousDomainId } : {}),
     activeClassFeatures: featurePoolSummary.activeFeatureIds,
     scalingPools: featurePoolSummary.scalingPools
   };
@@ -116,11 +221,12 @@ export function rebuildActorStateFromLevelHistory(
   const bundleGrantedFeats = collectActiveGrantedAndVirtualFeats(
     nextTracks,
     selectedAcfs,
-    currentData.domains ?? [],
+    effectiveDomains,
     sysContent.classes,
     sysContent.domains,
     suppressedIds,
-    activeTags
+    activeTags,
+    effectiveTradedPowers
   );
   for (const f of bundleGrantedFeats) {
     if (!rebuiltFeats.includes(f)) {
@@ -164,7 +270,7 @@ export function rebuildActorStateFromLevelHistory(
 
   const choiceFeats = collectClassChoiceFeats(
     featurePoolSummary.activeFeatureIds,
-    currentData.domains ?? [],
+    effectiveDomains,
     deityFavoredWeaponId,
     combatStyle,
     familiarId,
@@ -172,7 +278,8 @@ export function rebuildActorStateFromLevelHistory(
     featurePoolSummary.scalingPools,
     rogueSpecialAbilities,
     sysContent,
-    activeTags
+    activeTags,
+    effectiveTradedPowers
   );
   for (const f of choiceFeats) {
     if (!rebuiltFeats.includes(f)) rebuiltFeats.push(f);
@@ -181,7 +288,7 @@ export function rebuildActorStateFromLevelHistory(
   const spellbooksByClass = buildActorSpellbooksByClass(
     nextTracks,
     levelHistory,
-    currentData.domains ?? [],
+    effectiveDomains,
     currentData.prohibitedSchools ?? [],
     sysContent,
     currentData.alignment
@@ -192,7 +299,27 @@ export function rebuildActorStateFromLevelHistory(
     }
   }
 
-  const nonClassMods = (currentData.statModifiers ?? []).filter((m) => {
+  const grantedClassSkillsSet = new Set<string>();
+  for (const rawFeat of rebuiltFeats) {
+    const parsed = parseParameterizedFeatId(rawFeat);
+    const featDef = sysContent.feats?.[rawFeat] ?? sysContent.feats?.[parsed.baseFeatId];
+    const grantSpec = featDef?.grantsManeuverSelection;
+    if (!grantSpec || !parsed.targetId) continue;
+    const mDef = sysContent.maneuvers?.[parsed.targetId];
+    if (!mDef) continue;
+    if (grantSpec.kind === 'maneuver') {
+      if (!maneuversList.includes(mDef.id)) maneuversList.push(mDef.id);
+    } else if (grantSpec.kind === 'stance') {
+      if (!stancesList.includes(mDef.id)) stancesList.push(mDef.id);
+    }
+    if (grantSpec.grantDisciplineKeySkillAsClassSkill) {
+      const keySkill = DISCIPLINE_KEY_SKILL_MAP[mDef.discipline];
+      if (keySkill) grantedClassSkillsSet.add(keySkill);
+    }
+  }
+  const grantedClassSkills = Array.from(grantedClassSkillsSet);
+
+  const nonClassMods = (tierSyncedCurrentData.statModifiers ?? []).filter((m) => {
     const sp = m.sourcePath ?? '';
     return (
       !sp.startsWith('class:') &&
@@ -200,6 +327,7 @@ export function rebuildActorStateFromLevelHistory(
       !sp.startsWith('familiar:') &&
       !sp.startsWith('condition:negative_level') &&
       !sp.startsWith('skill:') &&
+      !sp.startsWith('skill_trick:') &&
       !sp.startsWith('feat:')
     );
   });
@@ -207,11 +335,12 @@ export function rebuildActorStateFromLevelHistory(
   const classAndDomainMods = buildClassAndDomainEffectModifiers(
     nextTracks,
     selectedAcfs,
-    currentData.domains ?? [],
+    effectiveDomains,
     sysContent.classes,
     sysContent.domains,
     suppressedIds,
-    activeTags
+    activeTags,
+    effectiveTradedPowers
   );
   const choiceMods = buildClassChoiceModifiers(
     favoredEnemies,
@@ -231,8 +360,22 @@ export function rebuildActorStateFromLevelHistory(
         suppressedIds
       )
     : [];
+  const learnedSkillTricks = Array.from(skillTricksSet);
+  const skillTrickMods = sysContent.skillTricks
+    ? buildSkillTrickEffectModifiers(learnedSkillTricks, sysContent.skillTricks, suppressedIds)
+    : [];
   const skillThresholdMods = sysContent.skills ? buildSkillRankThresholdModifiers(skillRanks, sysContent.skills) : [];
-  const negMods = buildNegativeLevelModifiers(currentData.negativeLevels ?? 0);
+  const hasActiveNegativeLevelGrace =
+    currentData.negativeLevelGraceUntilTurn !== undefined &&
+    currentGlobalTurn < currentData.negativeLevelGraceUntilTurn;
+  const negMods = hasActiveNegativeLevelGrace ? [] : buildNegativeLevelModifiers(currentData.negativeLevels ?? 0);
+  const preTieredData: DnD35EntityData = {
+    ...currentData,
+    tracks: nextTracks,
+    feats: rebuiltFeats
+  };
+  const nextTotalHd = nextTracks.reduce((sum, t) => sum + t.levels, 0);
+  const hdTieredFeatGrants = syncFeatHdTieredGrantsAndModifiers(preTieredData, sysContent, Math.max(1, nextTotalHd));
 
   const syncedCompanions = [...(currentData.companions ?? [])];
   if (animalCompanionId && !syncedCompanions.some((c) => c.tags.includes('animal_companion'))) {
@@ -249,36 +392,109 @@ export function rebuildActorStateFromLevelHistory(
       tags: ['familiar']
     });
   }
+  // Pass 1: gather all companionUpgradeTags across every active class feature before hydrating companionGrant entries.
+  const upgradeTagsByClass = new Map<string, string[]>();
+  for (const track of nextTracks) {
+    const classDef = sysContent.classes[track.trackId];
+    if (!classDef || track.levels <= 0) continue;
+    const collected: string[] = [];
+    for (const fid of featurePoolSummary.activeFeatureIds) {
+      const detail = classDef.featureDetails[fid];
+      if (!detail || suppressedIds.includes(fid)) continue;
+      for (const ut of detail.companionUpgradeTags ?? []) {
+        if (!collected.includes(ut)) collected.push(ut);
+      }
+    }
+    upgradeTagsByClass.set(track.trackId, collected);
+  }
+  // Pass 2: hydrate each companionGrant using the complete set of upgrade tags earned on that track.
+  for (const track of nextTracks) {
+    const classDef = sysContent.classes[track.trackId];
+    if (!classDef || track.levels <= 0) continue;
+    const classUpgrades = upgradeTagsByClass.get(track.trackId) ?? [];
+    for (const fid of featurePoolSummary.activeFeatureIds) {
+      const detail = classDef.featureDetails[fid];
+      if (!detail?.companionGrant || suppressedIds.includes(fid)) continue;
+      const grant = detail.companionGrant;
+      const existingIdx = syncedCompanions.findIndex((c) => c.id === grant.id);
+      const mergedGrantedTags = Array.from(new Set([...grant.grantedTags, ...classUpgrades]));
+      const nextEntry = {
+        ...(existingIdx >= 0 ? syncedCompanions[existingIdx]! : {}),
+        id: grant.id,
+        raceId: grant.raceId,
+        ...(grant.name !== undefined ? { name: grant.name } : {}),
+        tags: grant.tags,
+        ...(grant.templateIds.length > 0 ? { templateIds: grant.templateIds } : {}),
+        inheritMasterBaseSaves: grant.inheritMasterBaseSaves,
+        effectiveHdMode: grant.effectiveHdMode,
+        hpFormula: grant.hpFormula,
+        respawnPolicy: grant.respawnPolicy,
+        ...(mergedGrantedTags.length > 0 ? { grantedTags: mergedGrantedTags } : {}),
+        scalingSourceClassId: track.trackId
+      };
+      if (existingIdx >= 0) {
+        syncedCompanions[existingIdx] = nextEntry;
+      } else {
+        syncedCompanions.push(nextEntry);
+      }
+    }
+  }
 
-  return {
-    ...currentData,
-    abilityScores: baseAbilities,
-    tracks: nextTracks,
-    skillRanks,
-    feats: rebuiltFeats,
-    selectedAcfs,
-    knownSpells: Array.from(spellsSet),
-    spellbooksByClass,
-    scalingPools: featurePoolSummary.scalingPools,
-    activeClassFeatures: featurePoolSummary.activeFeatureIds,
-    levelHistory,
-    ...(deityFavoredWeaponId !== undefined ? { deityFavoredWeaponId } : {}),
-    ...(combatStyle !== undefined ? { combatStyle } : {}),
-    ...(familiarId !== undefined ? { familiarId } : {}),
-    ...(animalCompanionId !== undefined ? { animalCompanionId } : {}),
-    companions: syncedCompanions,
-    favoredEnemies,
-    rogueSpecialAbilities,
-    statModifiers: [
-      ...nonClassMods,
-      ...classAndDomainMods,
-      ...choiceMods,
-      ...featMods,
-      ...knowledgeDevotionMods,
-      ...skillThresholdMods,
-      ...negMods
-    ]
-  };
+  const {
+    knownManeuvers: _oldKnownManeuvers,
+    knownStances: _oldKnownStances,
+    readiedManeuvers: _oldReadiedManeuvers,
+    grantedClassSkills: _oldGrantedClassSkills,
+    ...baseCurrentData
+  } = tierSyncedCurrentData;
+
+  return syncAppliedTemplatesForTotalHd(
+    {
+      ...baseCurrentData,
+      abilityScores: baseAbilities,
+      tracks: nextTracks,
+      baseDomains,
+      domains: effectiveDomains,
+      ...(effectiveTradedPowers.length > 0 ? { tradedDomainPowers: effectiveTradedPowers } : {}),
+      ...(devotionTrades.length > 0 ? { tradedDomainsForDevotion: devotionTrades } : {}),
+      ...(resolvedSpontaneousDomainId !== undefined ? { spontaneousDomainId: resolvedSpontaneousDomainId } : {}),
+      skillRanks,
+      ...(learnedSkillTricks.length > 0 ? { learnedSkillTricks } : {}),
+      feats: rebuiltFeats,
+      selectedAcfs,
+      ...(maneuversList.length > 0 ? { knownManeuvers: maneuversList } : {}),
+      ...(stancesList.length > 0 ? { knownStances: stancesList } : {}),
+      ...(explicitReadiedManeuvers !== undefined
+        ? { readiedManeuvers: explicitReadiedManeuvers.filter((id) => maneuversList.includes(id)) }
+        : {}),
+      ...(grantedClassSkills.length > 0 ? { grantedClassSkills } : {}),
+      knownSpells: Array.from(spellsSet),
+      spellbooksByClass,
+      scalingPools: featurePoolSummary.scalingPools,
+      activeClassFeatures: featurePoolSummary.activeFeatureIds,
+      levelHistory,
+      ...(deityFavoredWeaponId !== undefined ? { deityFavoredWeaponId } : {}),
+      ...(combatStyle !== undefined ? { combatStyle } : {}),
+      ...(familiarId !== undefined ? { familiarId } : {}),
+      ...(animalCompanionId !== undefined ? { animalCompanionId } : {}),
+      companions: syncedCompanions,
+      favoredEnemies,
+      rogueSpecialAbilities,
+      temporaryDamageReductions: hdTieredFeatGrants.temporaryDamageReductions,
+      statModifiers: [
+        ...nonClassMods,
+        ...classAndDomainMods,
+        ...choiceMods,
+        ...featMods,
+        ...hdTieredFeatGrants.statModifiers,
+        ...knowledgeDevotionMods,
+        ...skillThresholdMods,
+        ...skillTrickMods,
+        ...negMods
+      ]
+    },
+    sysContent
+  );
 }
 
 /**
@@ -306,6 +522,9 @@ export {
 export {
   applyNegativeLevelsToActor,
   buildCombatRuleOverridesFromActiveRules,
+  buildSkillTrickEffectModifiers,
+  collectActiveClassAndDomainRuleOverrides,
   collectActiveFeatRuleOverrides,
+  expireNegativeLevelGraceIfElapsed,
   type ResolvedActiveCombatRules
 };

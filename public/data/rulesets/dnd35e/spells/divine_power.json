@@ -7,7 +7,9 @@
     "levelByClass": {
       "cleric": 4
     },
-    "levelByDomain": {},
+    "levelByDomain": {
+      "war": 4
+    },
     "levelByAccessTag": {},
     "school": "evocation",
     "descriptors": [],
@@ -60,7 +62,23 @@
       "energyResistances": {},
       "activatedAbilities": []
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "unitId": "divine_power_temp_hp",
+        "targetRole": "caster",
+        "type": "healing",
+        "dice": "0d1",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0
+        },
+        "invertsForUndead": false,
+        "isTemporaryHp": true,
+        "metamagicScalable": false
+      }
+    ],
     "tags": [
       "divine",
       "evocation",

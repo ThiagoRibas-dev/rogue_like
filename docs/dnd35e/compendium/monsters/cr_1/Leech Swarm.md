@@ -1,0 +1,23 @@
+# Leech Swarm
+*(- — Storm p162)*
+
+## Stats
+
+| Stat | Value |
+|------|-------|
+| **Size/Type** | - - |
+| **Challenge Rating** | 1 |
+| **Source** | Storm p162 |
+
+---
+
+## Description
+
+The Leech Swarm is a creature from the Storm p162 sourcebook.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 PDF
+- Original source: Storm p162

@@ -1,5 +1,6 @@
 import { addComponent, getComponent, removeComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
+import { absorbDamageIntoDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
 import {
   appendInteractionFrame,
   createInteractionChain,
@@ -19,12 +20,19 @@ import { GameEventType } from '../../../types/events.types.ts';
 import { EngineMode, type EntityId, type GameState } from '../../../types/game-state.types.ts';
 import type { MeleeAttackIntent } from '../../../types/intents/combat.intents.ts';
 import { consumeStandardActionFromBudget } from '../action_economy.ts';
-import { executeCombatStrikeExchange } from '../combat/combat_exchange_pipeline.ts';
-import { evaluateVitalityStatus, mitigateIncomingDamage } from '../combat/damage_vitality.ts';
+import { executeCombatStrikeExchange, type StrikeManeuverOverlay } from '../combat/combat_exchange_pipeline.ts';
+import {
+  evaluateVitalityStatus,
+  mitigateIncomingDamage,
+  resolveEffectiveDamageReduction
+} from '../combat/damage_vitality.ts';
+import { resolveEffectiveEnergyResistance } from '../combat/invariant_scaling.ts';
 import { evaluateOffTurnImmediateReactions } from '../combat/immediate_reactions.ts';
 import { applySrdObjectAttackDamage } from '../combat/object_durability_resolver.ts';
+import { DND35E_MANEUVER_KEY, DR_BYPASS_KEY, hasBypassTag } from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
+import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, resolveDamageTypeFromTags, setDnD35EntityData } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
@@ -51,6 +59,11 @@ export function resolveDnD35eMeleeAttack(
     readonly isChargeAttack?: boolean | undefined;
     readonly interaction?: InteractionChain | undefined;
     readonly skipActionBudgetCheck?: boolean | undefined;
+    readonly forceSingleStrike?: boolean | undefined;
+    readonly strikeOverlay?: StrikeManeuverOverlay | undefined;
+    readonly allowStructuralTarget?: boolean | undefined;
+    readonly forcedAttackRoll?: number | undefined;
+    readonly enforceReach?: boolean | undefined;
   }
 ): { state: GameState; success: boolean } {
   const { entityId: attackerId, defenderId } = intent;
@@ -62,13 +75,37 @@ export function resolveDnD35eMeleeAttack(
     return { state, success: false };
   }
 
+  if (options?.enforceReach === true) {
+    const reachCheck = isTargetWithinMeleeReach(state, attackerId, defenderId);
+    if (!reachCheck.inReach) {
+      return {
+        state: addMessage(
+          state,
+          `Target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`,
+          MessageLogCategory.System
+        ),
+        success: false
+      };
+    }
+  }
+
   if (!targetFighter && targetStructural) {
+    if (options?.allowStructuralTarget === false) {
+      return {
+        state: addMessage(state, 'Cannot target inanimate objects with this strike.', MessageLogCategory.System),
+        success: false
+      };
+    }
     const attackerEval = evaluateDnD35eEntityDAG(state, attackerId);
     const primaryStrike = attackerEval?.attackRoutine.strikes[0];
     const diceTotal = primaryStrike ? Math.max(1, evaluateDiceExpression(primaryStrike.weaponDice).total) : 1;
+    const extraManeuverDice = options?.strikeOverlay?.extraDamageDice
+      ? Math.max(0, evaluateDiceExpression(options.strikeOverlay.extraDamageDice).total)
+      : 0;
     const rawDamage = Math.max(
       1,
       diceTotal +
+        extraManeuverDice +
         (primaryStrike
           ? primaryStrike.strDamageBonus + primaryStrike.doctrineDamageBonus + primaryStrike.flatDamageBonus
           : 0)
@@ -76,15 +113,22 @@ export function resolveDnD35eMeleeAttack(
     const dmgType = resolveDamageTypeFromTags(
       primaryStrike?.weaponDamageType ? [primaryStrike.weaponDamageType] : ['slashing']
     );
-    const weaponMaterialTag = primaryStrike?.bypassTags?.includes('adamantine') ? 'adamantine' : undefined;
+    const strikeTags = primaryStrike?.bypassTags ?? [];
+    const weaponMaterialTag =
+      hasBypassTag(strikeTags, DR_BYPASS_KEY.Adamantine) || hasBypassTag(strikeTags, DR_BYPASS_KEY.Hardness20)
+        ? DR_BYPASS_KEY.Adamantine
+        : undefined;
+    const bypassAllHardness = hasBypassTag(options?.strikeOverlay?.extraBypassTags ?? [], DR_BYPASS_KEY.All);
     const objRes = applySrdObjectAttackDamage(state, defenderId, {
       rawDamage,
       damageType: dmgType,
+      bypassAllHardness,
       ...(weaponMaterialTag !== undefined ? { weaponMaterialTag } : {})
     });
     const atkName = resolveEntityDisplayName(objRes.state, attackerId, 'Attacker');
     const objName = resolveEntityDisplayName(objRes.state, defenderId, 'the object');
-    const msg = `${atkName} strikes ${objName} for ${objRes.evaluation.netDamage} structural damage (${objRes.remainingHp}/${objRes.evaluation.effectiveMaxHp} HP remaining, hardness ${objRes.evaluation.effectiveHardness}).`;
+    const maneuverSuffix = options?.strikeOverlay?.maneuverName ? ` with ${options.strikeOverlay.maneuverName}` : '';
+    const msg = `${atkName} strikes ${objName}${maneuverSuffix} for ${objRes.evaluation.netDamage} structural damage (${objRes.remainingHp}/${objRes.evaluation.effectiveMaxHp} HP remaining, hardness ${objRes.evaluation.effectiveHardness}).`;
     return {
       state: addMessage(objRes.state, msg, MessageLogCategory.CombatHit),
       success: true
@@ -204,18 +248,21 @@ export function resolveDnD35eMeleeAttack(
     attackerSelfTags.includes('trait:pounce') ||
     attackerData.hasPounce === true;
   const isChargeAttack = options?.isChargeAttack === true;
-  const isFullAttack = isChargeAttack
-    ? hasPounce
-    : distanceMovedFt <= FIVE_FOOT_STEP_MAX_DISTANCE_FT && (actionBudget ? actionBudget.moveRemaining >= 1 : true);
+  const isFullAttack =
+    options?.forceSingleStrike === true
+      ? false
+      : isChargeAttack
+        ? hasPounce
+        : distanceMovedFt <= FIVE_FOOT_STEP_MAX_DISTANCE_FT && (actionBudget ? actionBudget.moveRemaining >= 1 : true);
   const strikes = isFullAttack ? attackerEval.attackRoutine.strikes : attackerEval.attackRoutine.strikes.slice(0, 1);
 
   if (strikes.length === 0) {
     return { state: activeState, success: false };
   }
 
-  // Consume Standard (or Full-Round) action in actionBudget if present
+  // Consume Standard (or Full-Round) action in actionBudget if present and not pre-consumed by caller
   let updatedAttackerData = attackerData;
-  if (actionBudget) {
+  if (actionBudget && options?.skipActionBudgetCheck !== true) {
     const consumesFullRound = isFullAttack || isChargeAttack;
     const nextStd = consumesFullRound ? 0 : Math.max(0, actionBudget.standardRemaining - 1);
     const nextMove = consumesFullRound ? 0 : actionBudget.moveRemaining;
@@ -236,13 +283,25 @@ export function resolveDnD35eMeleeAttack(
     };
   }
 
-  let runningState = actionBudget ? setDnD35EntityData(activeState, attackerId, updatedAttackerData) : activeState;
+  let runningState =
+    actionBudget && options?.skipActionBudgetCheck !== true
+      ? setDnD35EntityData(activeState, attackerId, updatedAttackerData)
+      : activeState;
   let anyStrikeAttempted = false;
   let defenderHpRemaining = targetFighter.hp;
   let cleavesUsedThisTurn = 0;
 
   for (let sIdx = 0; sIdx < strikes.length; sIdx++) {
     const strike = strikes[sIdx]!;
+    if (options?.enforceReach === true || isFullAttack) {
+      const strikeReachCheck = isTargetWithinMeleeReach(runningState, attackerId, defenderId, attackerEval, {
+        strikeReachFtOverride: strike.reachFt,
+        strikesAdjacentOverride: strike.strikesAdjacent
+      });
+      if (!strikeReachCheck.inReach) {
+        continue;
+      }
+    }
     anyStrikeAttempted = true;
 
     const exchangeRes = executeCombatStrikeExchange({
@@ -261,7 +320,9 @@ export function resolveDnD35eMeleeAttack(
       defenderHpRemaining,
       cleavesUsedThisTurn,
       isChargeAttack,
-      interaction: actionInteraction
+      interaction: actionInteraction,
+      ...(options?.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
+      ...(options?.strikeOverlay !== undefined ? { strikeOverlay: options.strikeOverlay } : {})
     });
 
     runningState = exchangeRes.state;
@@ -270,6 +331,14 @@ export function resolveDnD35eMeleeAttack(
 
     if (defenderHpRemaining <= 0) {
       break;
+    }
+  }
+
+  if (anyStrikeAttempted && attackerData.ephemeralWeapon) {
+    const postData = getDnD35EntityData(runningState, attackerId);
+    if (postData.ephemeralWeapon) {
+      const { ephemeralWeapon: _expired, ...cleanedData } = postData;
+      runningState = setDnD35EntityData(runningState, attackerId, cleanedData);
     }
   }
 
@@ -302,11 +371,15 @@ export function processDnD35eDamage(state: GameState): GameState {
         for (const inst of damageComp.instances) {
           const dmgType = resolveDamageTypeFromTags(inst.tags);
           const isRanged = inst.tags.includes('ranged') || inst.tags.includes('throw');
-          const weaponMaterialTag = inst.tags.includes('adamantine') ? 'adamantine' : undefined;
+          const weaponMaterialTag =
+            hasBypassTag(inst.tags, DR_BYPASS_KEY.Adamantine) || hasBypassTag(inst.tags, DR_BYPASS_KEY.Hardness20)
+              ? DR_BYPASS_KEY.Adamantine
+              : undefined;
           const objRes = applySrdObjectAttackDamage(nextState, entityId, {
             rawDamage: Math.max(0, inst.amount),
             damageType: dmgType,
             isRangedWeapon: isRanged,
+            bypassAllHardness: hasBypassTag(inst.tags, DR_BYPASS_KEY.All),
             ...(weaponMaterialTag !== undefined ? { weaponMaterialTag } : {})
           });
           nextState = objRes.state;
@@ -316,30 +389,44 @@ export function processDnD35eDamage(state: GameState): GameState {
     }
 
     const defenderData = getDnD35EntityData(nextState, entityId);
-    let totalDamage = 0;
+    let bufferableDamage = 0;
+    let unbufferableDrainDamage = 0;
     let lastAttackerId: EntityId | undefined;
     let lastInteraction: InteractionChain | undefined;
 
     for (const inst of damageComp.instances) {
+      if (inst.tags.includes(DND35E_MANEUVER_KEY.DamageTagDelayedDrain)) {
+        unbufferableDrainDamage += Math.max(0, inst.amount);
+        continue;
+      }
       const dmgType = resolveDamageTypeFromTags(inst.tags);
+      const effectiveDefenderDr = resolveEffectiveDamageReduction(defenderData);
       const mitigated = mitigateIncomingDamage({
         rawDamage: Math.max(0, inst.amount),
         damageType: dmgType,
         attackBypassTags: inst.tags,
-        ...(defenderData.damageReduction !== undefined ? { damageReduction: defenderData.damageReduction } : {}),
-        energyResistance: defenderData.energyResistance,
+        ...(effectiveDefenderDr !== undefined ? { damageReduction: effectiveDefenderDr } : {}),
+        energyResistance: resolveEffectiveEnergyResistance(defenderData),
         immunities: defenderData.immunities,
         vulnerabilities: defenderData.vulnerabilities
       });
-      totalDamage += mitigated.finalDamage;
+      bufferableDamage += mitigated.finalDamage;
       if (inst.interaction !== undefined) lastInteraction = inst.interaction;
       const instOriginator =
         inst.interaction !== undefined ? resolveInteractionOriginator(inst.interaction) : inst.sourceEntityId;
       if (instOriginator !== undefined) lastAttackerId = instOriginator;
     }
 
-    const newHp = fighter.hp - totalDamage;
-    nextState = addComponent(nextState, entityId, { ...fighter, hp: newHp });
+    const bufRes = absorbDamageIntoDelayedBuffer(nextState, entityId, bufferableDamage);
+    nextState = bufRes.state;
+    const totalDamage = bufRes.overflowDamage + unbufferableDrainDamage;
+
+    const latestFighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent;
+    const newHp = latestFighter.hp - totalDamage;
+    nextState = addComponent(nextState, entityId, { ...latestFighter, hp: newHp });
+    if (bufRes.absorbed > 0) {
+      nextState = addFloatingText(nextState, entityId, `${bufRes.absorbed} DELAYED`, '#fbbf24');
+    }
     nextState = {
       ...nextState,
       events: [

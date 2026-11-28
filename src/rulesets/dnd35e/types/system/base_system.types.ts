@@ -122,14 +122,21 @@ export type DnD35DamageReduction = z.infer<typeof DnD35DamageReductionSchema>;
 /** Zod schema for an on-hit poison, disease, or curse rider. */
 export const OnHitRiderDescriptorSchema = z.object({
   riderId: z.string(),
-  type: z.enum(['poison', 'disease', 'energy_drain', 'curse', 'paralysis']),
+  type: z.enum(['poison', 'disease', 'energy_drain', 'curse', 'paralysis', 'ravage']),
   delivery: z.enum(['injury', 'contact']),
   saveType: z.enum(['fort', 'ref', 'will']),
   dc: z.number().int().positive(),
   initialEffectDescription: z.string(),
   secondaryEffectDescription: z.string().optional(),
   secondaryDelayRounds: z.number().int().positive().optional(),
-  grantedTags: z.array(z.string()).optional()
+  grantedTags: z.array(z.string()).optional(),
+  requiredTargetTagsAny: z.array(z.string()).optional(),
+  bypassImmunityTags: z.array(z.string()).optional(),
+  abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+  initialDamageDice: z.string().optional(),
+  secondaryDamageDice: z.string().optional(),
+  addSourceCharismaToPrimaryDamage: z.boolean().default(false),
+  flatPrimaryBonusDamage: z.number().int().nonnegative().default(0)
 });
 /** Inferred type for on-hit rider descriptors. */
 export type OnHitRiderDescriptor = z.infer<typeof OnHitRiderDescriptorSchema>;
@@ -158,6 +165,7 @@ export const NaturalWeaponDescriptorSchema = z.object({
   critThreatMin: z.number().int().min(1).max(20).default(20),
   critMultiplier: z.number().int().min(2).max(4).default(2),
   reachFt: z.number().int().positive().optional(),
+  limbGroupId: z.string().optional(),
   riders: z.array(OnHitRiderDescriptorSchema).optional()
 });
 /** Inferred type for natural weapon descriptors. */
@@ -208,3 +216,23 @@ export const DnD35MagicImmunityExceptionSchema = z.object({
 });
 /** Inferred type for a declarative magic immunity exception rule. */
 export type DnD35MagicImmunityException = z.infer<typeof DnD35MagicImmunityExceptionSchema>;
+
+/** Campaign-configurable D&D 3.5e ruleset variant switches stored under `RulesConfig.rulesetOptions`. */
+export const DnD35RulesetOptionsSchema = z.object({
+  actionPointsMode: z.enum(['none', 'eberron', 'unearthed_arcana']).default('none'),
+  allowRelaxedDomainTradeOrder: z.boolean().default(false),
+  stackSameSourceResourceBonus: z.boolean().default(false),
+  turningPoolBoostDistribution: z
+    .enum(['per_creature_kind', 'per_matching_pool', 'single_designated_pool'])
+    .default('per_matching_pool'),
+  sanctifiedStripAbilitiesPolicy: z
+    .enum(['all_su_and_sla', 'evil_only', 'preserve_breath_weapon'])
+    .default('all_su_and_sla'),
+  psionicsMagicTransparency: z.boolean().default(true),
+  craftingTimeMode: z.enum(['instant_workbench', 'simulated_downtime']).default('instant_workbench')
+});
+/** Inferred type for campaign-configurable D&D 3.5e ruleset options. */
+export type DnD35RulesetOptions = z.infer<typeof DnD35RulesetOptionsSchema>;
+
+/** Canonical default D&D 3.5e ruleset options matching RAW/research §7.5 defaults. */
+export const DEFAULT_DND35E_RULESET_OPTIONS: DnD35RulesetOptions = DnD35RulesetOptionsSchema.parse({});

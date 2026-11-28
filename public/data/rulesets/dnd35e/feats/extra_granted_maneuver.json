@@ -1,0 +1,19 @@
+{
+  "extra_granted_maneuver": {
+    "id": "extra_granted_maneuver",
+    "name": "Extra Granted Maneuver",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "You begin each encounter and each recovery refresh with one additional readied maneuver granted (Tome of Battle p. 30).",
+    "isFighterBonusFeat": false,
+    "tacticalDeckModifiers": {
+      "extraInitialGranted": 1,
+      "requiredRefreshPolicy": "random_draw_auto_refresh"
+    },
+    "prerequisites": {
+      "type": "has_tactical_deck_policy",
+      "policy": "random_draw_auto_refresh"
+    },
+    "modifiers": []
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "magic_fang": {
+    "id": "magic_fang",
+    "name": "Magic Fang",
+    "description": "Magic fang gives one natural weapon or unarmed strike of the subject a +1 enhancement bonus on attack and damage rolls.",
+    "level": 1,
+    "levelByClass": {
+      "druid": 1,
+      "ranger": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "item_overlay",
+        "unitId": "magic_fang_unit",
+        "targetRole": "primary_target",
+        "targetItemFilter": "natural_weapon",
+        "enhancementScaling": {
+          "baseValue": 1,
+          "perCL": 0,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 1
+        },
+        "emitsTargetItemTag": "magic_fang_active"
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "weapon_buff"
+    ]
+  }
+}

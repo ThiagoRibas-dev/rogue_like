@@ -1,4 +1,4 @@
-import type { AbilityId, StatModifier } from '../types/dnd35e.types.ts';
+import type { AbilityId, StatModifier, StatQueryContext } from '../types/dnd35e.types.ts';
 
 /** Minimum whole ranks required in a source skill to grant a +2 Synergy bonus. */
 export const SYNERGY_REQUIRED_RANKS = 5;
@@ -118,6 +118,7 @@ export interface SkillCheckParams {
   readonly carriesPenaltyOnFailure?: boolean;
   readonly forcedNaturalRoll?: number;
   readonly minSkillRanksFloor?: number | undefined;
+  readonly context?: StatQueryContext | undefined;
 }
 
 /** Result of a resolved Skill Check or Ability Check. */

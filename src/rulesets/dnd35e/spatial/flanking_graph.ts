@@ -1,5 +1,6 @@
 import { addComponent, getComponent, removeComponent } from '../../../core/ecs.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import {
   ComponentType,
   type FighterComponent,
@@ -10,10 +11,14 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { getFactionRelation, isHostile } from '../../../utils/faction.ts';
 import { isFlankingTarget } from './cover_senses.ts';
-import { computeRectFootprintSquares, measureFootprintToFootprintDistanceFt } from './footprint_resolver.ts';
+import {
+  computeRectFootprintSquares,
+  measureFootprintToFootprintDistanceFt,
+  resolveActorMeleeReachBand
+} from './footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
-import { FEET_PER_GRID_SQUARE, SIZE_METRICS } from './grid_geometry.ts';
+import { FEET_PER_GRID_SQUARE } from './grid_geometry.ts';
 import type { DnD35EntityData, DnD35FlankingRelations } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
@@ -112,8 +117,8 @@ function isDefenderImmuneToFlanking(
   attackerData: DnD35EntityData
 ): boolean {
   if (
-    defenderTags.includes('trait:all_around_vision') ||
-    defenderTags.includes('trait:immune_flanking') ||
+    defenderTags.includes(DND35E_TRAIT_TAG.AllAroundVision) ||
+    defenderTags.includes(DND35E_TRAIT_TAG.ImmuneFlanking) ||
     (defenderData.immunities?.includes('flanking') ?? false)
   ) {
     return true;
@@ -121,7 +126,7 @@ function isDefenderImmuneToFlanking(
 
   const hasImprovedUncannyDodge =
     defenderTags.includes('feature:improved_uncanny_dodge') ||
-    defenderTags.includes('trait:improved_uncanny_dodge') ||
+    defenderTags.includes(DND35E_TRAIT_TAG.ImprovedUncannyDodge) ||
     (defenderData.activeClassFeatures?.includes('improved_uncanny_dodge') ?? false);
   if (!hasImprovedUncannyDodge) {
     return false;
@@ -171,8 +176,7 @@ export function evaluateEntityFlankingTarget(params: {
 
   if (attackerId === defenderId) return false;
 
-  const attackerReachFt =
-    SIZE_METRICS[attackerData.sizeCategory ?? 'medium']?.naturalReachTallFt ?? FEET_PER_GRID_SQUARE;
+  const attackerReachFt = resolveActorMeleeReachBand(state, attackerId).maxReachFt;
   const attackerReach = Math.floor(attackerReachFt / FEET_PER_GRID_SQUARE);
   if (!canThreatenTarget(attackerPos, defenderPos, attackerReach, attackerSelfTags, attackerData)) {
     return false;
@@ -192,7 +196,7 @@ export function evaluateEntityFlankingTarget(params: {
   }
 
   // Solo flanking rule override
-  if (attackerSelfTags.includes('trait:flank_alone') || attackerSelfTags.includes('rule:flank_alone')) {
+  if (attackerSelfTags.includes(DND35E_TRAIT_TAG.FlankAlone) || attackerSelfTags.includes('rule:flank_alone')) {
     return true;
   }
 
@@ -208,8 +212,7 @@ export function evaluateEntityFlankingTarget(params: {
       (!isHostile(state, attackerId, otherId) && isHostile(state, otherId, defenderId));
     if (!isAlly) continue;
 
-    const otherData = getDnD35EntityData(state, otherId);
-    const otherReachFt = SIZE_METRICS[otherData.sizeCategory ?? 'medium']?.naturalReachTallFt ?? FEET_PER_GRID_SQUARE;
+    const otherReachFt = resolveActorMeleeReachBand(state, otherId).maxReachFt;
     const otherReach = Math.floor(otherReachFt / FEET_PER_GRID_SQUARE);
     if (otherReach <= 0) continue;
     const distToDefFt = measureFootprintToFootprintDistanceFt(
@@ -241,9 +244,9 @@ export function evaluateEntityFlankingTarget(params: {
 
   // Offset / Island of Blades style flanking override: any threatening ally in a distinct square suffices
   const hasOffsetFlanking =
-    attackerSelfTags.includes('trait:offset_flanking') ||
-    attackerSelfTags.includes('trait:island_of_blades') ||
-    attackerSelfTags.includes('trait:adaptable_flanker');
+    attackerSelfTags.includes(DND35E_TRAIT_TAG.OffsetFlanking) ||
+    attackerSelfTags.includes(DND35E_TRAIT_TAG.IslandOfBlades) ||
+    attackerSelfTags.includes(DND35E_TRAIT_TAG.AdaptableFlanker);
   if (hasOffsetFlanking) {
     return threateningAllyPositions.some((ally) => ally.x !== attackerPos.x || ally.y !== attackerPos.y);
   }
@@ -295,7 +298,7 @@ export function syncSpatialFlankingGraph(state: GameState): GameState {
     if (!fighter || fighter.hp <= 0 || !pos) continue;
 
     const data = getDnD35EntityData(state, id);
-    const baseReachFt = SIZE_METRICS[data.sizeCategory ?? 'medium']?.naturalReachTallFt ?? FEET_PER_GRID_SQUARE;
+    const baseReachFt = resolveActorMeleeReachBand(state, id).maxReachFt;
     const maxReachFt = Math.max(
       FEET_PER_GRID_SQUARE * MAX_TACTICAL_REACH_MULTIPLIER,
       baseReachFt * MAX_TACTICAL_REACH_MULTIPLIER

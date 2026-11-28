@@ -1,0 +1,140 @@
+{
+  "default": {
+    "armorMultiplierGp": 1000,
+    "weaponMultiplierGp": 2000,
+    "actualEnhancementCap": 5,
+    "effectiveBonusCap": 10,
+    "minEnhancementForSpecialAbilities": 1,
+    "clPerEnhancement": 3,
+    "hardnessPerPlus": 2,
+    "hpPerPlus": 10,
+    "masterworkCostsGp": {
+      "armor": 150,
+      "weapon": 300,
+      "double_weapon": 600
+    },
+    "creationGoldRatio": 0.5,
+    "creationXpRatio": 0.04,
+    "gpPerCreationDay": 1000,
+    "minCreationDays": 1,
+    "multiAbilitySurchargeRatio": 1.5,
+    "offAffinitySurchargeRatio": 1.5,
+    "slotlessMultiplier": 2,
+    "skillDiscountRatio": 0.9,
+    "classOrAlignmentDiscountRatio": 0.7,
+    "ammunitionBatchSize": 50,
+    "itemSaveBaseDc": 10,
+    "commonEffects": {
+      "ability_str": {
+        "id": "ability_str",
+        "name": "Strength Enhancement",
+        "modifierTarget": "str",
+        "bonusType": "enhancement",
+        "allowedSlots": ["arm", "hand", "waist"],
+        "allowedTiers": [2, 4, 6],
+        "costMultiplierGp": 1000,
+        "formulaKind": "quadratic",
+        "casterLevelByTier": { "2": 8, "4": 8, "6": 8 }
+      },
+      "ability_dex": {
+        "id": "ability_dex",
+        "name": "Dexterity Enhancement",
+        "modifierTarget": "dex",
+        "bonusType": "enhancement",
+        "allowedSlots": ["arm", "foot", "hand", "torso"],
+        "allowedTiers": [2, 4, 6],
+        "costMultiplierGp": 1000,
+        "formulaKind": "quadratic",
+        "casterLevelByTier": { "2": 8, "4": 8, "6": 8 }
+      },
+      "ability_con": {
+        "id": "ability_con",
+        "name": "Constitution Enhancement",
+        "modifierTarget": "con",
+        "bonusType": "enhancement",
+        "allowedSlots": ["body", "neck", "torso", "waist"],
+        "allowedTiers": [2, 4, 6],
+        "costMultiplierGp": 1000,
+        "formulaKind": "quadratic",
+        "casterLevelByTier": { "2": 8, "4": 8, "6": 8 }
+      },
+      "ability_int": {
+        "id": "ability_int",
+        "name": "Intelligence Enhancement",
+        "modifierTarget": "int",
+        "bonusType": "enhancement",
+        "allowedSlots": ["eyes", "head", "neck"],
+        "allowedTiers": [2, 4, 6],
+        "costMultiplierGp": 1000,
+        "formulaKind": "quadratic",
+        "casterLevelByTier": { "2": 8, "4": 8, "6": 8 }
+      },
+      "ability_wis": {
+        "id": "ability_wis",
+        "name": "Wisdom Enhancement",
+        "modifierTarget": "wis",
+        "bonusType": "enhancement",
+        "allowedSlots": ["eyes", "head", "neck"],
+        "allowedTiers": [2, 4, 6],
+        "costMultiplierGp": 1000,
+        "formulaKind": "quadratic",
+        "casterLevelByTier": { "2": 8, "4": 8, "6": 8 }
+      },
+      "ability_cha": {
+        "id": "ability_cha",
+        "name": "Charisma Enhancement",
+        "modifierTarget": "cha",
+        "bonusType": "enhancement",
+        "allowedSlots": ["head", "shoulders", "neck"],
+        "allowedTiers": [2, 4, 6],
+        "costMultiplierGp": 1000,
+        "formulaKind": "quadratic",
+        "casterLevelByTier": { "2": 8, "4": 8, "6": 8 }
+      },
+      "armor_bonus": {
+        "id": "armor_bonus",
+        "name": "Armor Bonus",
+        "modifierTarget": "ac",
+        "bonusType": "armor",
+        "allowedSlots": ["arm", "body"],
+        "allowedTiers": [1, 2, 3, 4, 5, 6, 7, 8],
+        "costMultiplierGp": 1000,
+        "formulaKind": "quadratic",
+        "casterLevelByTier": { "1": 7, "2": 7, "3": 7, "4": 7, "5": 7, "6": 7, "7": 7, "8": 7 }
+      },
+      "deflection_bonus": {
+        "id": "deflection_bonus",
+        "name": "Deflection Bonus to AC",
+        "modifierTarget": "ac",
+        "bonusType": "deflection",
+        "allowedSlots": ["body", "ring", "finger", "shoulders"],
+        "allowedTiers": [1, 2, 3, 4, 5],
+        "costMultiplierGp": 2000,
+        "formulaKind": "quadratic",
+        "casterLevelByTier": { "1": 5, "2": 6, "3": 9, "4": 12, "5": 15 }
+      },
+      "natural_armor_enhancement": {
+        "id": "natural_armor_enhancement",
+        "name": "Natural Armor Enhancement",
+        "modifierTarget": "ac",
+        "bonusType": "natural_armor_enhancement",
+        "allowedSlots": ["neck", "body", "torso"],
+        "allowedTiers": [1, 2, 3, 4, 5],
+        "costMultiplierGp": 2000,
+        "formulaKind": "quadratic",
+        "casterLevelByTier": { "1": 5, "2": 6, "3": 9, "4": 12, "5": 15 }
+      },
+      "resistance_saves": {
+        "id": "resistance_saves",
+        "name": "Resistance Bonus to Saving Throws",
+        "modifierTarget": "saves",
+        "bonusType": "resistance",
+        "allowedSlots": ["shoulders", "torso"],
+        "allowedTiers": [1, 2, 3, 4, 5],
+        "costMultiplierGp": 1000,
+        "formulaKind": "quadratic",
+        "casterLevelByTier": { "1": 5, "2": 6, "3": 9, "4": 12, "5": 15 }
+      }
+    }
+  }
+}

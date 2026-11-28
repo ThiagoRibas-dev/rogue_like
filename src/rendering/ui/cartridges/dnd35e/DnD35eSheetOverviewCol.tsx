@@ -8,8 +8,10 @@ import { useState } from 'preact/hooks';
 import { getComponent } from '../../../../core/ecs.ts';
 import { projectDnD35eActiveEffects } from '../../../../rulesets/dnd35e/cartridge/dnd35e_active_effects.ts';
 import type { evaluateDnD35eEntityDAG } from '../../../../rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
+import { resolveEffectiveResistanceAgainstEffect } from '../../../../rulesets/dnd35e/magic/resistance_resolver.ts';
 import { aggregateProgressionChassis, computeXpThresholdForLevel } from '../../../../rulesets/dnd35e/progression.ts';
 import { getDnD35EntityData } from '../../../../rulesets/dnd35e/srd_registry.ts';
+import { getActorInvariantTracks } from '../../../../systems/invariant_track.system.ts';
 import {
   ALL_ABILITY_IDS,
   type AbilityId,
@@ -158,8 +160,45 @@ export function DnD35eSheetOverviewCol({
     }
   ];
 
+  const magicRes = resolveEffectiveResistanceAgainstEffect(state, playerId, 'magic', {
+    ...(evalResult
+      ? {
+          targetDndData: evalResult.dndData,
+          targetModifiers: evalResult.statModifiers,
+          targetSelfTags: evalResult.selfTags
+        }
+      : {})
+  });
+  const defenseBoxes: Array<{
+    readonly label: string;
+    readonly value: string;
+    readonly title?: string | undefined;
+  }> = [...defenses];
+  if (magicRes.rawSr > 0 || magicRes.rawPr > 0) {
+    if (magicRes.rawSr > 0) {
+      defenseBoxes.push({
+        label: 'SR',
+        value: `${magicRes.rawSr}`,
+        title: magicRes.transparencyActive
+          ? `Spell Resistance ${magicRes.rawSr} (Effective PR/SR: ${magicRes.effectiveResistance} via Transparency)`
+          : `Spell Resistance ${magicRes.rawSr}`
+      });
+    }
+    if (magicRes.rawPr > 0) {
+      defenseBoxes.push({
+        label: 'PR',
+        value: `${magicRes.rawPr}`,
+        title: magicRes.transparencyActive
+          ? `Power Resistance ${magicRes.rawPr} (Effective PR/SR: ${magicRes.effectiveResistance} via Transparency)`
+          : `Power Resistance ${magicRes.rawPr}`
+      });
+    }
+  }
+
   const clock = getEffectiveWorldClockConfig(state);
   const projectedEffects = projectDnD35eActiveEffects(state, playerId);
+  const invariantTracks = getActorInvariantTracks(state, playerId);
+  const violatedTracks = invariantTracks.filter((t) => t.status === 'violated');
   const skills = (sheetModel.skillRows ?? []).filter((s) => (showTrainedOnly ? s.ranks > 0 : true));
 
   return (
@@ -200,7 +239,7 @@ export function DnD35eSheetOverviewCol({
 
       <div className="ui-dnd-subbanner">Defenses &amp; Saves</div>
       <div className="ui-dnd-stat-grid ui-dnd-stat-grid--4">
-        {defenses.map((d) => (
+        {defenseBoxes.map((d) => (
           <div key={d.label} className="ui-dnd-stat-box" title={d.title}>
             <span className="ui-dnd-stat-box__label">{d.label}</span>
             <span className="ui-dnd-stat-box__val">{d.value}</span>
@@ -210,7 +249,12 @@ export function DnD35eSheetOverviewCol({
 
       <div className="ui-dnd-subbanner">Active Effects &amp; Conditions</div>
       <div className="ui-dnd-chip-row">
-        {projectedEffects.length === 0 ? (
+        {violatedTracks.map((trk) => (
+          <Badge key={`breach_${trk.trackId}`} tone="danger" title={trk.violationReason}>
+            {`⚠️ ${trk.label} Broken`}
+          </Badge>
+        ))}
+        {projectedEffects.length === 0 && violatedTracks.length === 0 ? (
           <Badge tone="neutral">Normal</Badge>
         ) : (
           projectedEffects.map((eff) => {

@@ -2,6 +2,7 @@ import {
   ComponentType,
   type InventoryComponent,
   type EquipmentComponent,
+  type ItemComponent,
   type ShopComponent,
   type ControllerLinkComponent,
   type PositionComponent,
@@ -53,6 +54,13 @@ export function collectOwnedEntityIds(state: GameState, rootEntityId: EntityId):
       }
     }
 
+    const itemComp = getComponent(state, currentId, ComponentType.Item) as ItemComponent | undefined;
+    if (itemComp?.attachedSockets) {
+      for (const socketId of itemComp.attachedSockets) {
+        if (!visited.has(socketId)) queue.push(socketId);
+      }
+    }
+
     // Traverse companion, minion, and summon links where currentId is the controller
     for (const candidateId of state.entities) {
       if (visited.has(candidateId)) continue;
@@ -94,9 +102,49 @@ export function restoreSuppressedEquipmentSlots(state: GameState, entityId: Enti
 }
 
 /**
+ * Ticks non-permanent `itemOverlays` durations on a single item entity by `elapsedTurns`,
+ * pruning expired entries while preserving permanent overlays.
+ *
+ * @param state Current GameState.
+ * @param entityId Item entity ID to inspect.
+ * @param elapsedTurns Number of turns elapsed (defaults to `1`).
+ * @returns Updated GameState.
+ */
+export function tickEntityItemOverlays(state: GameState, entityId: EntityId, elapsedTurns = 1): GameState {
+  if (elapsedTurns <= 0) return state;
+  const itemComp = getComponent(state, entityId, ComponentType.Item) as ItemComponent | undefined;
+  if (!itemComp?.itemOverlays || itemComp.itemOverlays.length === 0) {
+    return state;
+  }
+
+  let changed = false;
+  const nextOverlays = itemComp.itemOverlays.flatMap((entry) => {
+    if (entry.isPermanent === true) {
+      return [entry];
+    }
+    const nextRemaining = entry.remainingTurns - elapsedTurns;
+    changed = true;
+    if (nextRemaining <= 0) {
+      return [];
+    }
+    return [{ ...entry, remainingTurns: nextRemaining }];
+  });
+
+  if (!changed) return state;
+  if (nextOverlays.length === 0) {
+    const { itemOverlays: _cleared, ...rest } = itemComp;
+    return addComponent(state, entityId, rest);
+  }
+  return addComponent(state, entityId, {
+    ...itemComp,
+    itemOverlays: nextOverlays
+  });
+}
+
+/**
  * Ticks duration counters on PropertyOverlayComponents by `elapsedTurns` and manages expiration
  * of ControllerLinkComponents. Expired overlays restore suppressed equipment slots; expired
- * temporary summons are despawned.
+ * temporary summons are despawned. Also decays temporary `ItemComponent.itemOverlays`.
  *
  * @param state The current game state.
  * @param elapsedTurns Number of turns elapsed (defaults to `1`).
@@ -107,6 +155,8 @@ export function tickControllerLinksAndOverlays(state: GameState, elapsedTurns = 
   let nextState = state;
 
   for (const entityId of nextState.entities) {
+    nextState = tickEntityItemOverlays(nextState, entityId, elapsedTurns);
+
     // Tick property overlay
     const overlay = getComponent(nextState, entityId, ComponentType.PropertyOverlay) as
       PropertyOverlayComponent | undefined;
@@ -190,11 +240,13 @@ export function refreshResourcePools(state: GameState, entityId: EntityId, cycle
   let changed = false;
 
   for (const [poolId, entry] of Object.entries(poolComp.pools)) {
-    const matchesCycle =
-      entry.refreshCycle === cycle ||
-      cycle === 'rest_8h' ||
-      (cycle === 'short_rest' && (entry.refreshCycle === 'encounter' || entry.refreshCycle === 'round')) ||
-      (cycle === 'encounter' && entry.refreshCycle === 'round');
+    const isLevelOnlyPool = entry.refreshCycle === 'on_level_up';
+    const matchesCycle = isLevelOnlyPool
+      ? cycle === 'on_level_up'
+      : entry.refreshCycle === cycle ||
+        cycle === 'rest_8h' ||
+        (cycle === 'short_rest' && (entry.refreshCycle === 'encounter' || entry.refreshCycle === 'round')) ||
+        (cycle === 'encounter' && entry.refreshCycle === 'round');
     if (matchesCycle && entry.current !== entry.max) {
       nextPools[poolId] = { ...entry, current: entry.max };
       changed = true;

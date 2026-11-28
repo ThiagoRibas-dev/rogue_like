@@ -9,6 +9,9 @@
     "bg": "transparent",
     "category": "armor",
     "weight": 5,
+    "fixedLoadedWeightLbs": 5,
+    "retrieveAction": "move",
+    "retrieveProvokesAoO": false,
     "baseValue": 2000,
     "tags": [
       "magic",
@@ -28,6 +31,7 @@
       "category": "su",
       "usageMode": "passive",
       "description": "Extradimensional backpack that holds up to 120 lb. and makes retrieving any stored item a move action that does not provoke AoOs.",
+      "grantedTags": ["item:handy_haversack", "trait:retrieve_move_no_aoo"],
       "modifiers": []
     },
     "carryBonus": 12,

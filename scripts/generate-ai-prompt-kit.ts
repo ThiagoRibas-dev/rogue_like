@@ -316,8 +316,10 @@ function extractJSDocs(source: string): Map<string, string> {
  */
 function extractCampaignCategoryKeys(source: string): string[] {
   const keys: string[] = [];
-  // Match the CampaignCategorySchemas object literal keys
-  const objMatch = source.match(/CampaignCategorySchemas[^=]*=\s*\{([^}]+)\}/s);
+  // Match either literal CampaignCategorySchemas or the root CampaignDataSchema z.object definition.
+  const objMatch =
+    source.match(/CampaignCategorySchemas[^=]*=\s*\{([^}]+)\}/s) ??
+    source.match(/CampaignDataSchema\s*=\s*z\.object\(\{([\s\S]+?)\r?\n\}\);/);
   if (objMatch) {
     const body = objMatch[1]!;
     const keyMatches = body.matchAll(/^\s*(\w+):/gm);

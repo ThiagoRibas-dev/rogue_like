@@ -33,58 +33,19 @@
     "aoeRadiusFt": 0,
     "effectUnits": [
       {
-        "type": "stat_bundle",
+        "type": "item_overlay",
         "unitId": "gmw_bundle_unit",
         "targetRole": "primary_target",
-        "effectBundle": {
-          "bundleId": "gmw_bundle",
-          "name": "Greater Magic Weapon",
-          "category": "trait",
-          "usageMode": "passive",
-          "modifiers": [
-            {
-              "id": "gmw_atk",
-              "target": "attack",
-              "value": 1,
-              "type": "enhancement"
-            },
-            {
-              "id": "gmw_dmg",
-              "target": "damage",
-              "value": 1,
-              "type": "enhancement"
-            }
-          ],
-          "ruleOverrides": [],
-          "grantedTags": [
-            "gmw_active"
-          ],
-          "immunities": [],
-          "vulnerabilities": [],
-          "energyResistances": {},
-          "activatedAbilities": [],
-          "classSkillsAdded": [],
-          "grantedFeats": [],
-          "virtualFeatGrants": []
+        "targetItemFilter": "weapon",
+        "enhancementScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 4,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 5
         },
-        "statScalingRules": {
-          "attack": {
-            "baseValue": 0,
-            "perCL": 1,
-            "clStepInterval": 4,
-            "startAboveCL": 0,
-            "minCap": 1,
-            "maxCap": 5
-          },
-          "damage": {
-            "baseValue": 0,
-            "perCL": 1,
-            "clStepInterval": 4,
-            "startAboveCL": 0,
-            "minCap": 1,
-            "maxCap": 5
-          }
-        }
+        "emitsTargetItemTag": "gmw_active"
       }
     ],
     "tags": [

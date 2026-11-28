@@ -1,0 +1,21 @@
+{
+  "parrying_shield": {
+    "id": "parrying_shield",
+    "name": "Parrying Shield",
+    "description": "You add your shield bonus (and shield enhancement bonus) to your Touch Armor Class (Lords of Madness p. 181).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "has_proficiency",
+      "scope": "shield"
+    },
+    "modifiers": [],
+    "ruleOverrides": [
+      {
+        "id": "parrying_shield_touch_ac",
+        "ruleKey": "add_shield_bonus_to_touch_ac",
+        "value": true,
+        "priority": 10
+      }
+    ]
+  }
+}

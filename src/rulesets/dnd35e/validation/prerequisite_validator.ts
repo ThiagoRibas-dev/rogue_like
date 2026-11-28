@@ -94,6 +94,7 @@ export function validatePrerequisiteNodeReferences(
       return;
     case 'min_ability':
     case 'min_bab':
+    case 'min_base_save':
     case 'min_feat_count':
     case 'has_tag':
     case 'min_caster_level':
@@ -106,6 +107,9 @@ export function validatePrerequisiteNodeReferences(
     case 'size_in':
     case 'alignment_in':
     case 'min_spell_level':
+    case 'min_initiator_level':
+    case 'min_discipline_maneuvers':
+    case 'has_tactical_deck_policy':
       return;
   }
 }

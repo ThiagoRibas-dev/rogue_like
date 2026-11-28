@@ -77,7 +77,8 @@
         "grantedTags": [
           "feature:turn_or_rebuke",
           "trait:special_attack",
-          "special_attack:turn_undead"
+          "special_attack:turn_undead",
+          "pool:turn_undead_equivalent"
         ],
         "scalingPoolContribution": {
           "poolId": "turn_undead_effective_level",
@@ -89,8 +90,167 @@
           "poolId": "turn_undead",
           "maxBase": 3,
           "abilityModStat": "cha",
-          "refreshCycle": "rest_8h"
+          "refreshCycle": "rest_8h",
+          "poolTags": [
+            "pool:turn_undead_equivalent"
+          ],
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "turn_or_rebuke_undead",
+            "isGreaterTurning": false,
+            "rangeFt": 60
+          }
         }
+      },
+      "destroy_undead": {
+        "id": "destroy_undead",
+        "name": "Destroy Undead (Lightbringer)",
+        "category": "su",
+        "description": "Replaces Turn/Rebuke Undead: deal 1d6 positive energy damage per Cleric turning level to all undead within 30 ft (Will DC 10 + turning level + CHA half). Incorporeal undead take full damage without miss chance; Turn Resistance subtracts from damage.",
+        "grantedTags": [
+          "feature:turn_or_rebuke",
+          "trait:special_attack",
+          "special_attack:destroy_undead",
+          "pool:turn_undead_equivalent"
+        ],
+        "scalingPoolContribution": {
+          "poolId": "turn_undead_effective_level",
+          "multiplier": 1,
+          "offset": 0,
+          "minClassLevel": 1
+        },
+        "resourcePool": {
+          "poolId": "destroy_undead",
+          "maxBase": 3,
+          "abilityModStat": "cha",
+          "refreshCycle": "rest_8h",
+          "poolTags": [
+            "pool:turn_undead_equivalent"
+          ],
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 30,
+            "damageDiePerLevel": "d6",
+            "levelSource": "scaling_pool",
+            "levelSourceId": "turn_undead_effective_level",
+            "damageType": "positive",
+            "saveType": "will",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "cha",
+            "saveHalfDamage": true,
+            "targetCondition": {
+              "targetTagsAny": [
+                "type:undead"
+              ]
+            },
+            "ignoreIncorporealMiss": true,
+            "subtractTargetStat": "turn_resistance"
+          }
+        }
+      },
+      "undead_intuition": {
+        "id": "undead_intuition",
+        "name": "Undead Intuition",
+        "category": "ex",
+        "description": "Gain an insight bonus (+1 at Cleric L2-5, +2 at L6-9, +3 at L10-13, +4 at L14-17, +5 at L18-20) on Knowledge (religion), Listen, Search, Sense Motive, and Spot checks against undead.",
+        "modifiers": [
+          {
+            "id": "undead_intuition_spot",
+            "target": "skill:spot",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "cleric",
+              "valuesByLevel": {
+                "1": 0, "2": 1, "3": 1, "4": 1, "5": 1,
+                "6": 2, "7": 2, "8": 2, "9": 2,
+                "10": 3, "11": 3, "12": 3, "13": 3,
+                "14": 4, "15": 4, "16": 4, "17": 4,
+                "18": 5, "19": 5, "20": 5
+              }
+            },
+            "type": "insight",
+            "condition": { "targetTagsAny": ["type:undead"] }
+          },
+          {
+            "id": "undead_intuition_listen",
+            "target": "skill:listen",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "cleric",
+              "valuesByLevel": {
+                "1": 0, "2": 1, "3": 1, "4": 1, "5": 1,
+                "6": 2, "7": 2, "8": 2, "9": 2,
+                "10": 3, "11": 3, "12": 3, "13": 3,
+                "14": 4, "15": 4, "16": 4, "17": 4,
+                "18": 5, "19": 5, "20": 5
+              }
+            },
+            "type": "insight",
+            "condition": { "targetTagsAny": ["type:undead"] }
+          },
+          {
+            "id": "undead_intuition_search",
+            "target": "skill:search",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "cleric",
+              "valuesByLevel": {
+                "1": 0, "2": 1, "3": 1, "4": 1, "5": 1,
+                "6": 2, "7": 2, "8": 2, "9": 2,
+                "10": 3, "11": 3, "12": 3, "13": 3,
+                "14": 4, "15": 4, "16": 4, "17": 4,
+                "18": 5, "19": 5, "20": 5
+              }
+            },
+            "type": "insight",
+            "condition": { "targetTagsAny": ["type:undead"] }
+          },
+          {
+            "id": "undead_intuition_sense_motive",
+            "target": "skill:sense_motive",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "cleric",
+              "valuesByLevel": {
+                "1": 0, "2": 1, "3": 1, "4": 1, "5": 1,
+                "6": 2, "7": 2, "8": 2, "9": 2,
+                "10": 3, "11": 3, "12": 3, "13": 3,
+                "14": 4, "15": 4, "16": 4, "17": 4,
+                "18": 5, "19": 5, "20": 5
+              }
+            },
+            "type": "insight",
+            "condition": { "targetTagsAny": ["type:undead"] }
+          },
+          {
+            "id": "undead_intuition_knowledge_religion",
+            "target": "skill:knowledge_religion",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "cleric",
+              "valuesByLevel": {
+                "1": 0, "2": 1, "3": 1, "4": 1, "5": 1,
+                "6": 2, "7": 2, "8": 2, "9": 2,
+                "10": 3, "11": 3, "12": 3, "13": 3,
+                "14": 4, "15": 4, "16": 4, "17": 4,
+                "18": 5, "19": 5, "20": 5
+              }
+            },
+            "type": "insight",
+            "condition": { "targetTagsAny": ["type:undead"] }
+          }
+        ]
       }
     },
     "acfSwaps": [
@@ -101,6 +261,25 @@
         "grantedFeature": "domain_spontaneity",
         "level": 1,
         "description": "Replaces spontaneous Cure/Inflict casting: spontaneously convert prepared spells into spells from one chosen domain, and prepare Cure or Inflict spells in domain spell slots (PHB II p. 37)."
+      },
+      {
+        "acfId": "cleric_lightbringer_1",
+        "name": "Lightbringer Cleric",
+        "replacesFeature": "turn_or_rebuke_undead",
+        "grantedFeature": "destroy_undead",
+        "level": 1,
+        "stagedSwaps": [
+          {
+            "level": 1,
+            "replacesFeature": "turn_or_rebuke_undead",
+            "grantedFeature": "destroy_undead"
+          },
+          {
+            "level": 2,
+            "grantedFeature": "undead_intuition"
+          }
+        ],
+        "description": "Lightbringer Cleric ACF (EtCR p. 206): trades Turn/Rebuke Undead at L1 for Destroy Undead (positive energy burst) and gains Undead Intuition at L2."
       }
     ],
     "progression": [

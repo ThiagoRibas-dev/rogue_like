@@ -1,0 +1,26 @@
+{
+  "divine_surge": {
+    "id": "divine_surge",
+    "name": "Divine Surge",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 4,
+    "maneuverType": "strike",
+    "classification": "su",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Channel unbridled divine energy into a single devastating melee attack dealing +8d8 extra damage (Tome of Battle p. 59).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "min_initiator_level", "minLevel": 7 },
+        { "type": "min_discipline_maneuvers", "discipline": "devoted_spirit", "minCount": 1 }
+      ]
+    },
+    "strikeProfile": {
+      "extraDamageDice": "8d8",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false
+    }
+  }
+}

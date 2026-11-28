@@ -1,0 +1,50 @@
+{
+  "collector_of_stories": {
+    "id": "collector_of_stories",
+    "name": "Collector of Stories",
+    "sourceOrigin": "non_srd",
+    "category": "mental",
+    "skillPointCost": 2,
+    "description": "Once per encounter, when making a trained Knowledge check to identify a creature or learn its special powers and vulnerabilities, gain a +5 competence bonus on the check (Complete Scoundrel p. 85).",
+    "prerequisites": {
+      "type": "min_skill_count_at_ranks",
+      "skillPrefix": "knowledge_",
+      "minRanks": 5,
+      "minCount": 1
+    },
+    "refreshCycle": "encounter",
+    "effectBundle": {
+      "bundleId": "skill_trick:collector_of_stories",
+      "name": "Collector of Stories",
+      "category": "feat",
+      "usageMode": "triggered",
+      "modifiers": [
+        {
+          "id": "collector_of_stories_lore_bonus",
+          "target": "skills",
+          "value": 5,
+          "type": "competence",
+          "condition": {
+            "selfTagsAll": ["pool_active:skill_trick:collector_of_stories"],
+            "effectTagsAny": ["skill_use:monster_lore"]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": ["skill_trick:collector_of_stories"],
+      "grantedFeats": [],
+      "virtualFeatGrants": [],
+      "classSkillsAdded": [],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": [],
+      "resourcePool": {
+        "poolId": "skill_trick:collector_of_stories",
+        "maxBase": 1,
+        "refreshCycle": "encounter",
+        "actionCost": "free"
+      }
+    }
+  }
+}

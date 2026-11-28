@@ -1,0 +1,167 @@
+{
+  "phrenic": {
+    "templateId": "phrenic",
+    "name": "Phrenic Creature",
+    "kind": "inherited",
+    "targetCreatureTypes": [
+      "aberration",
+      "animal",
+      "dragon",
+      "fey",
+      "giant",
+      "humanoid",
+      "magical_beast",
+      "monstrous_humanoid",
+      "outsider",
+      "plant",
+      "vermin"
+    ],
+    "allowedAlignments": [
+      "LG",
+      "NG",
+      "CG",
+      "LN",
+      "N",
+      "CN",
+      "LE",
+      "NE",
+      "CE"
+    ],
+    "addSubtypes": [
+      "psionic"
+    ],
+    "abilityScoreModifiers": {
+      "int": 2,
+      "wis": 2,
+      "cha": 4
+    },
+    "powerPointsBonus": 1,
+    "powerResistanceFormula": {
+      "base": 10,
+      "perHitDie": 1
+    },
+    "plaUnlocksByHd": {
+      "1": [
+        {
+          "powerId": "defensive_precognition",
+          "usesPerDay": 3,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        },
+        {
+          "powerId": "force_screen",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "3": [
+        {
+          "powerId": "empty_mind",
+          "usesPerDay": 3,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        },
+        {
+          "powerId": "mind_thrust",
+          "usesPerDay": 3,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "5": [
+        {
+          "powerId": "body_adjustment",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        },
+        {
+          "powerId": "brain_lock",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "7": [
+        {
+          "powerId": "aversion",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        },
+        {
+          "powerId": "psionic_blast",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "9": [
+        {
+          "powerId": "intellect_fortress",
+          "usesPerDay": 3,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        },
+        {
+          "powerId": "psychic_crush",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "11": [
+        {
+          "powerId": "psionic_dominate",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "13": [
+        {
+          "powerId": "energy_current",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        },
+        {
+          "powerId": "tower_of_iron_will",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "15": [
+        {
+          "powerId": "psionic_teleport",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "17": [
+        {
+          "powerId": "fusion",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ],
+      "19": [
+        {
+          "powerId": "microcosm",
+          "usesPerDay": 1,
+          "manifesterLevelSource": "total_hd",
+          "scalingAbility": "cha"
+        }
+      ]
+    },
+    "grantedTags": [
+      "trait:naturally_psionic",
+      "subtype:psionic"
+    ],
+    "levelAdjustmentDelta": 2
+  }
+}

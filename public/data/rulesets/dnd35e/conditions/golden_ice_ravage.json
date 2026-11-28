@@ -1,0 +1,10 @@
+{
+  "golden_ice_ravage": {
+    "id": "golden_ice_ravage",
+    "name": "Golden Ice Ravage",
+    "description": "Ravaged by Touch of Golden Ice (1d6+ DEX initial, 2d6+ DEX secondary ravage after 1 minute against evil targets).",
+    "grantedTags": ["condition:ravaged", "condition:golden_ice_ravage"],
+    "modifiers": [],
+    "ruleOverrides": []
+  }
+}

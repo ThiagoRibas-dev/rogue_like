@@ -1,0 +1,22 @@
+{
+  "mountain_hammer": {
+    "id": "mountain_hammer",
+    "name": "Mountain Hammer",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 2,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "While standing on solid ground, make a single melee attack dealing +2d6 extra damage and automatically overcoming all damage reduction and hardness (usable on unattended objects, Tome of Battle p. 84).",
+    "initiationCondition": {
+      "selfTagsAll": ["terrain:solid_ground"]
+    },
+    "strikeProfile": {
+      "extraDamageDice": "2d6",
+      "bypassesAllDrAndHardness": true,
+      "allowStructuralTarget": true
+    }
+  }
+}

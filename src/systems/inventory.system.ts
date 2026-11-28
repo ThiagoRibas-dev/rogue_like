@@ -15,6 +15,7 @@ import {
   resolveEntityDisplayName
 } from '../core/ecs.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+import { getActiveRuleset } from '../rulesets/registry.ts';
 import { GameEventType, type GameEvent } from '../types/events.types.ts';
 import { processQuestEvent } from './quest.system.ts';
 import type { ActionResult } from '../types/intents/intent.union.ts';
@@ -143,6 +144,7 @@ export function processPickUpIntent(state: GameState, entityId: EntityId, target
     items: [...inventory.items, itemEntityId]
   };
   nextState = addComponent(nextState, entityId, nextInventory);
+  nextState = getActiveRuleset(nextState)?.onActorGearChanged?.(nextState, entityId) ?? nextState;
 
   if (getComponent(nextState, entityId, ComponentType.Player)) {
     nextState = processQuestEvent(nextState, 'gather', itemComp.itemId, 1);
@@ -211,6 +213,7 @@ export function processDropIntent(
     items: inventory.items.filter((_, i) => i !== itemIndex)
   };
   nextState = addComponent(nextState, entityId, nextInventory);
+  nextState = getActiveRuleset(nextState)?.onActorGearChanged?.(nextState, entityId) ?? nextState;
 
   const droppedPos = { type: ComponentType.Position as const, x: pos.x, y: pos.y };
   nextState = addComponent(nextState, itemEntityId, droppedPos);
@@ -282,6 +285,7 @@ export function grantItemToActorInventory(
 
   if (inventory) {
     nextState = addComponent(nextState, recipientId, { ...inventory, items: currentInventoryItems });
+    nextState = getActiveRuleset(nextState)?.onActorGearChanged?.(nextState, recipientId) ?? nextState;
   }
   if (isPlayer) {
     nextState = processQuestEvent(nextState, 'gather', itemId, safeCount);

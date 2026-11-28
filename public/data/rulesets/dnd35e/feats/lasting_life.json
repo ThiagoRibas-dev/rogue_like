@@ -1,0 +1,35 @@
+{
+  "lasting_life": {
+    "id": "lasting_life",
+    "name": "Lasting Life",
+    "description": "Once per round as a standard action, you can attempt a Will save against a negative level's DC to shrug it off permanently (Libris Mortis p. 28).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "has_feat", "featId": "endurance" },
+        { "type": "has_feat", "featId": "enduring_life" }
+      ]
+    },
+    "modifiers": [],
+    "effectBundle": {
+      "bundleId": "feat_lasting_life",
+      "name": "Lasting Life",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "lasting_life_shed",
+        "maxBase": 0,
+        "unlimitedUses": true,
+        "refreshCycle": "round",
+        "actionCost": "standard",
+        "icon": "✨",
+        "poolTags": [],
+        "poolAction": {
+          "kind": "shed_negative_level_will",
+          "defaultDc": 15
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "reliquary_holy_symbol": {
+    "id": "reliquary_holy_symbol",
+    "name": "Reliquary Holy Symbol",
+    "unidentifiedName": "Silver Reliquary",
+    "description": "Serves as a silver holy symbol and grants +1 daily Turn/Rebuke Undead attempt per qualifying prerequisite (5+ ranks Knowledge [religion], Improved Turning, or a [Divine] feat) (MIC p. 120).",
+    "glyph": "\"",
+    "fg": "#fbbf24",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "armor",
+    "weight": 1,
+    "baseValue": 1000,
+    "tags": ["magic", "wondrous", "holy_symbol", "item:divine_focus", "slot:neck"],
+    "equippable": {
+      "slot": "neck",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "conditionalPoolBonuses": [
+      {
+        "poolId": "turn_undead",
+        "targetPoolTag": "pool:turn_undead_equivalent",
+        "value": 1,
+        "condition": { "selfTagsAll": ["skill_ranks_5plus:knowledge_religion"] }
+      },
+      {
+        "poolId": "turn_undead",
+        "targetPoolTag": "pool:turn_undead_equivalent",
+        "value": 1,
+        "condition": { "selfTagsAll": ["feat:improved_turning"] }
+      },
+      {
+        "poolId": "turn_undead",
+        "targetPoolTag": "pool:turn_undead_equivalent",
+        "value": 1,
+        "condition": { "selfTagsAll": ["feat_category:divine"] }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "item_reliquary_holy_symbol",
+      "name": "Reliquary Holy Symbol",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": ["item:divine_focus", "item:holy_symbol"]
+    },
+    "spriteId": "item_ankh"
+  }
+}

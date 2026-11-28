@@ -586,7 +586,7 @@ describe('D&D 3.5e Ruleset Cartridge — 6-Layer Pyramid & 3-Tier Separation Ver
     expect(Object.keys(sysContent!.classes)).toEqual(
       expect.arrayContaining(['fighter', 'rogue', 'cleric', 'wizard', 'warrior', 'expert', 'adept', 'aristocrat', 'commoner'])
     );
-    expect(Object.keys(sysContent!.classes).length).toBe(26);
+    expect(Object.keys(sysContent!.classes).length).toBe(31);
     expect(sysContent!.classes['cleric']?.progression[0]?.bab).toBe(0);
     expect(sysContent!.classes['cleric']?.progression[1]?.bab).toBe(1);
     expect(sysContent!.skills['swim']?.acpMultiplier).toBe(2);

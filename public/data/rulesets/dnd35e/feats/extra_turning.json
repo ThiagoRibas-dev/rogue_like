@@ -15,6 +15,7 @@
       {
         "id": "extra_turn_attempts_per_day",
         "target": "turn_attempts_per_day",
+        "targetPoolTag": "pool:turn_undead_equivalent",
         "value": 4,
         "type": "untyped"
       }

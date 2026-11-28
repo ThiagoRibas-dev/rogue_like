@@ -87,8 +87,12 @@ export function computeClassLevelSlotSummaries(
   const abScore = effectiveAbilities?.[book.governingAbility]?.base ?? 10;
   const abMod = computeAbilityModifier(abScore);
   const classDef = systemContent?.classes?.[book.classId];
-  const classLevel = dndData.tracks?.find((t) => t.trackId === book.classId)?.levels ?? 1;
-  const progRow = classDef?.progression?.[classLevel - 1];
+  const rawTrackLevel = dndData.tracks?.find((t) => t.trackId === book.classId)?.levels ?? 1;
+  const effectiveProgressionLevel = Math.max(
+    1,
+    Math.min(classDef?.maxLevel ?? 20, Math.max(rawTrackLevel, book.effectiveCasterLevel))
+  );
+  const progRow = classDef?.progression?.[effectiveProgressionLevel - 1];
   const summaries: SpellLevelSlotSummary[] = [];
 
   for (let lvl = 0; lvl <= MAX_SPELL_LEVEL; lvl++) {

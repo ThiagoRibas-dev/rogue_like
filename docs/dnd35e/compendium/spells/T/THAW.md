@@ -1,0 +1,23 @@
+# THAW
+*(Unknown — SRD Website)*
+
+- **School:** Unknown
+- **Components:** V, S
+- **Casting Time:** 1 standard action
+- **Range:** -
+- **Duration:** Instantaneous
+- **Saving Throw:** None
+- **Spell Resistance:** No
+
+---
+
+## Description
+
+You and your gear merge with ice. Winter’s Embrace : Subject takes 1d8 damage/round; can cause fatigue. 4TH LEVEL Boreal Wind : Gust of cold wind deals 1d4 cold damage/level and knocks creatures back. Conjure Ice Beast IV : Conjures ice creature to fight for you. Freeze Armor : Locks up suits of metal armor and equipment, dealing damage and impeding movement. Frostfell Slide : Move instantly from one area of frostfell to another. Hibernal Healing : You absorb ice, slush, and snow, curing 10 points/level of damage (max 150). 5TH LEVEL Blizzard : Temperature drops and powerful blizzard reduces visibility to zero. Call Avalanche : Avalanche of ice and snow falls from the sky, burying subjects. Conjure Ice Beast V : Conjures ice creature to fight for you. Hibernate : Sends subject into state of hibernation for one week/level. Ice Shield : Subject gains damage reduction 15/—. Mantle of the Icy Soul : Gives subject the cold subtype. Pass through Ice : Subject can pass through ice or snow like water. Wall of Coldfire : Deals 2d4 of cold damage out to 10 ft. and 1d4 out to 20 ft. Passing through wall deals 2d6 frostburn damage +1/level. 6TH LEVEL Animate Snow : Turns snow into creatures to fight for you. Conjure Ice Beast VI : Conjures ice creature to fight for you. Death Hail : Summons a storm of death hail. Entomb : Captures subjects in blocks of ice, suffocating them. Ice Rift : Intense quake shakes 40-ft. radius spread of ice. Move Snow and Ice : Digs trenches and builds hills in ice and snow. Snow Wave : Knocks creatures prone and deals 4d6 crushing damage and 1d6 cold damage. 7TH LEVEL Aura of Cold, Greater : Intense cold deals 2d6 damage to creatures within 10 ft. Conjure Ice Beast VII : Conjures ice creature to fight for you. Raise Ice Forest : Conjures trees of ice. Whiteout : Snow and wind obscure sight; creatures affected may become lost. 8TH LEVEL Conjure Ice Beast VIII : Conjures ice creature to fight for you. Fimbulwinter : Creates winter weather for miles around you that lasts for months. Frostfell : Intense cold turns all subjects in area into ice. Glacier : Conjures glaciers that attack your enemies. 9TH LEVEL Cometstrike : Three comets per round strike targets, each dealing 3d6 bludgeoning damage and 1d4/level cold damage. Conjure Ice Beast IX : Conjures ice creature to fight for you. PALADIN SPELLS 3RD LEVEL Binding Snow : Snow freezes, impeding movement. 4TH LEVEL Aura of Cold, Lesser : Intense cold deals 1d6 damage to creatures within 5 ft. RANGER SPELLS 1ST LEVEL Conjure Ice Beast I : Conjures ice creature to fight for you. Crunchy Snow : –20 penalty on Move Silently checks in area. Ease of Breath : +20 inherent bonus on Fortitude saves to resist altitude sickness. Ice Skate : While on ice, your speed increases by 60 feet. Ivory Flesh : Flesh turns white, granting +5 circumstance bonus on Hide checks in snow and ice. Snowsight : Normal vision in winter weather conditions. 2ND LEVEL Conjure Ice Beast II : Conjures ice creature to fight for you. Snow Walk : Increase your speed and walk effortlessly on top of snow without leaving tracks or scent. Zone of Glacial Cold : Deals 1d6 cold damage to all creatures in area. 3RD LEVEL Binding Snow : Snow freezes, impeding movement. Conjure Ice Beast III : Conjures ice creature to fight for you. 4TH LEVEL Aura of Cold, Lesser : Intense cold deals 1d6 damage to creatures within 5 ft. Conjure Ice Beast IV : Conjures ice creature to fight for you. Frostfell Slide : Move instantly from one area of frostfell to another. SORCERER/WIZARD SPELLS 1ST LEVEL Conj Glaze Lock : Jams locks with snow and ice, raising Open Lock DC by 10 and lock’s hardness by 5. Necro Shivering Touch, Lesser : Touch deals 1d6 Dex damage. Trans Float : Subject becomes buoyant. Snowdrift : Forms existing snow into another shape. 2ND LEVEL Abjur Icicle : Magical trap hangs from ceiling, dealing 4d6 damage when triggered. Conj Ice Darts : Icicle missiles deal 2d4 damage, half of which is cold. Obscuring Snow : Obscures sight in a 30-ft. radius around the caster. Zone of Glacial Cold : Deals 1d6 cold damage to all creatures in area. Evoc Leomund’s Tiny Igloo : Creates igloo that lasts for 2 hours/level. Numbing Sphere : Creates rolling ball of intense cold that deals 1d6 cold damage plus 1d4 Dex damage, lasts 1 round/leve
+
+---
+
+## Source Reference
+
+- Extracted from: 🌐 SRD Website
+- URL: https://srd.dndtools.org/srd/magic/spells/spells/spellsfrost.html#THAW

@@ -3,7 +3,14 @@
  * Applies evaluated `DnD35SpellEffectUnit`s and top-level `effectBundle`s.
  */
 
-import { addComponent, getComponent, queryEntities, removeComponent } from '../../../core/ecs.ts';
+import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
+import {
+  addComponent,
+  getComponent,
+  queryEntities,
+  removeComponent,
+  resolveEntityDisplayName
+} from '../../../core/ecs.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
@@ -12,22 +19,34 @@ import {
   ComponentType,
   type DamageComponent,
   type FighterComponent,
+  type ItemComponent,
+  type ItemOverlayEntry,
   type MovementModes,
   type PositionComponent,
   type PropertyOverlayComponent,
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
-import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import type { EntityId, GameState, SubTargetRef } from '../../../types/game-state.types.ts';
 import { assertNever } from '../../../utils/assert.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import {
+  buildBypassTag,
+  buildNaturalLimbMagicTag,
+  buildNaturalLimbTag,
+  DND35E_NATURAL_LIMB_KEY,
+  DR_BYPASS_KEY
+} from '../constants/protocol_keys.constants.ts';
 import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
+import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import {
   measureFootprintToFootprintDistanceFt,
   syncDnD35eActorSpatialFootprint
 } from '../spatial/footprint_resolver.ts';
-import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
 import {
   ALL_ABILITY_IDS,
   type AbilityScoresRecord,
@@ -38,6 +57,7 @@ import { applyNegativeLevelsToActor } from '../progression/ledger_level_drain.ts
 import type { DnD35RaceDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition, DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
 import { evaluateMetamagicDamage, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
+import { applyMagicPsionicDamageMitigation } from './resistance_resolver.ts';
 import { applySpecialSpellUnit } from './spell_cast_units.ts';
 import {
   evaluateSpellScalingRule,
@@ -51,6 +71,14 @@ import {
   parseSpellDurationTurns,
   POLARITY_COLORS
 } from './spell_duration.ts';
+import {
+  collectActorNaturalLimbCandidates,
+  collectActorSubTargetCandidates,
+  findNaturalLimbCandidate,
+  formatSubTargetCastMessage,
+  itemMatchesOverlayFilter,
+  resolveItemOwnershipRelation
+} from './spell_subtarget.ts';
 
 const MIN_ABILITY_SCORE_DEFAULT = 1;
 const DEFAULT_FORM_ABILITY_SCORE = 10;
@@ -133,10 +161,113 @@ export interface ApplySpellEffectsContext {
   readonly totalBab: number;
   readonly saveResultByUnitId: Readonly<Record<string, boolean>>;
   readonly sysContent: DnD35SystemContent | undefined;
+  readonly targetItemEntityId?: EntityId | undefined;
+  readonly subTarget?: SubTargetRef | undefined;
+}
+
+const MAX_ITEM_OVERLAY_ENHANCEMENT = 5;
+
+function applyLimbSpellOverlay(params: {
+  readonly state: GameState;
+  readonly casterId: EntityId;
+  readonly targetId: EntityId;
+  readonly spell: DnD35SpellDefinition;
+  readonly unitId: string;
+  readonly castId: string;
+  readonly casterLevel: number;
+  readonly parsedDuration: { readonly isPermanent: boolean; readonly durationTurns: number };
+  readonly limbKey: string;
+  readonly limbLabel: string;
+  readonly bonusMagnitude: number | undefined;
+  readonly extraTags: ReadonlyArray<string>;
+  readonly extraMods: ReadonlyArray<StatModifier>;
+}): GameState {
+  const {
+    state,
+    casterId,
+    targetId,
+    spell,
+    unitId,
+    castId,
+    casterLevel,
+    parsedDuration,
+    limbKey,
+    limbLabel,
+    bonusMagnitude,
+    extraTags,
+    extraMods
+  } = params;
+  const sourcePath = `spell:${spell.id}:${castId}/unit:${unitId}/limb:${limbKey}`;
+  const effectTagsAny =
+    limbKey === DND35E_NATURAL_LIMB_KEY.All ? [DND35E_NATURAL_LIMB_KEY.TagAll] : [buildNaturalLimbTag(limbKey)];
+  const limbMods: StatModifier[] = [...extraMods];
+  if (bonusMagnitude !== undefined && bonusMagnitude > 0) {
+    limbMods.push(
+      {
+        targetStat: 'strike_attack',
+        value: bonusMagnitude,
+        bonusType: 'enhancement',
+        sourceId: `${spell.id}:${limbKey}:atk`,
+        sourcePath: `${sourcePath}/atk`,
+        origin: 'spell',
+        condition: { effectTagsAny }
+      },
+      {
+        targetStat: 'strike_damage',
+        value: bonusMagnitude,
+        bonusType: 'enhancement',
+        sourceId: `${spell.id}:${limbKey}:dmg`,
+        sourcePath: `${sourcePath}/dmg`,
+        origin: 'spell',
+        condition: { effectTagsAny }
+      }
+    );
+  }
+
+  const targetDnd = getDnD35EntityData(state, targetId);
+  const limbSuffix = `/limb:${limbKey}/`;
+  const existingMods = (targetDnd.statModifiers ?? []).filter((m) => {
+    const p = m.sourcePath ?? '';
+    return !(p.startsWith(`spell:${spell.id}:`) && p.includes(limbSuffix));
+  });
+  let nextState = setDnD35EntityData(state, targetId, {
+    ...targetDnd,
+    statModifiers: [...existingMods, ...limbMods]
+  });
+  const magicTag =
+    limbKey === DND35E_NATURAL_LIMB_KEY.All ? DND35E_NATURAL_LIMB_KEY.MagicAll : buildNaturalLimbMagicTag(limbKey);
+  const grantedTags = Array.from(
+    new Set([...(bonusMagnitude !== undefined && bonusMagnitude > 0 ? [magicTag] : []), ...extraTags])
+  );
+  const statusComp = getComponent(nextState, targetId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  const bonusLabel = bonusMagnitude !== undefined && bonusMagnitude > 0 ? ` (+${bonusMagnitude})` : '';
+  const entry = {
+    effectId: `${spell.id}:${limbKey}`,
+    duration: parsedDuration.isPermanent ? 1 : parsedDuration.durationTurns,
+    sourceEntityId: casterId,
+    sourcePath,
+    casterLevel,
+    polarity: 'buff' as const,
+    displayName: `${spell.name}${bonusLabel} — ${limbLabel}`,
+    summary: `Enhances ${limbLabel}${bonusLabel}`,
+    color: POLARITY_COLORS.buff,
+    ...(parsedDuration.isPermanent ? { isPermanent: true } : {}),
+    ...(grantedTags.length > 0 ? { grantedTags } : {})
+  };
+  const filtered = (statusComp?.activeEffects ?? []).filter((e) => e.effectId !== entry.effectId);
+  nextState = addComponent(nextState, targetId, {
+    type: ComponentType.StatusEffects,
+    activeEffects: [...filtered, entry]
+  });
+  return nextState;
 }
 
 function buildScaledDiceExpression(baseDice: string, scaledDiceCount: number, scaledFlat: number): string {
   const normalized = baseDice.replace(/\s+/g, '');
+  if (normalized === '0') {
+    return String(scaledFlat);
+  }
   const match = /^(\d+)d(\d+)(?:([+-])(\d+))?$/i.exec(normalized);
   if (!match) {
     return scaledFlat !== 0 ? `${normalized}${scaledFlat > 0 ? `+${scaledFlat}` : scaledFlat}` : normalized;
@@ -157,9 +288,14 @@ function queueDamageOnEntity(
   amount: number,
   damageType: string
 ): GameState {
-  if (amount <= 0) return state;
+  const mitigatedAmount = applyMagicPsionicDamageMitigation(state, targetId, amount);
+  if (mitigatedAmount <= 0) return state;
   const existing = getComponent(state, targetId, ComponentType.Damage) as DamageComponent | undefined;
-  const nextInstance = { amount, sourceEntityId, tags: [damageType] };
+  const nextInstance = {
+    amount: mitigatedAmount,
+    sourceEntityId,
+    tags: [CONSOLE_EFFECT_TAG.Spell, damageType, buildBypassTag(DR_BYPASS_KEY.All)]
+  };
   return addComponent(state, targetId, {
     type: ComponentType.Damage,
     instances: [...(existing?.instances ?? []), nextInstance]
@@ -217,6 +353,19 @@ function applySingleSpellUnit(
   if (saved && (saveEffect === 'negates' || saveEffect === 'disbelief')) {
     return runningState;
   }
+  if (saved && saveEffect === 'partial') {
+    const unitSaveType = unit.savingThrow?.saveType ?? spell.savingThrow?.saveType;
+    if (unitSaveType === 'fort' || unitSaveType === 'will') {
+      const targetDagForMettle = evaluateDnD35eEntityDAG(runningState, targetId);
+      const hasMettle =
+        targetDagForMettle?.ruleOverrides?.some(
+          (r) => r.ruleKey === DND35E_RULE_KEY.MettleFortWillNegate && r.value === true
+        ) ?? false;
+      if (hasMettle) {
+        return runningState;
+      }
+    }
+  }
 
   switch (unit.type) {
     case 'damage': {
@@ -232,7 +381,15 @@ function applySingleSpellUnit(
         totalAmt += evaluateMetamagicDamage(expr, unitMeta).totalDamage;
       }
       if (saved && saveEffect === 'half') {
-        totalAmt = Math.floor(totalAmt / 2);
+        const unitSaveType = unit.savingThrow?.saveType ?? spell.savingThrow?.saveType;
+        const targetDagForMettle = evaluateDnD35eEntityDAG(runningState, targetId);
+        const hasMettle =
+          (unitSaveType === 'fort' || unitSaveType === 'will') &&
+          (targetDagForMettle?.ruleOverrides?.some(
+            (r) => r.ruleKey === DND35E_RULE_KEY.MettleFortWillNegate && r.value === true
+          ) ??
+            false);
+        totalAmt = hasMettle ? 0 : Math.floor(totalAmt / 2);
       }
       return queueDamageOnEntity(runningState, targetId, casterId, totalAmt, unit.damageType);
     }
@@ -271,22 +428,13 @@ function applySingleSpellUnit(
       }
       const fighter = getComponent(runningState, targetId, ComponentType.Fighter) as FighterComponent | undefined;
       if (!fighter) return runningState;
-      const dag = evaluateDnD35eEntityDAG(runningState, targetId);
-      const maxHp = Math.max(fighter.maxHp, dag?.dagResult.maxHp ?? fighter.maxHp);
-      const nextHp = Math.min(maxHp, fighter.hp + amount);
-      const restored = Math.max(0, nextHp - fighter.hp);
-      runningState = addComponent(runningState, targetId, { ...fighter, hp: nextHp });
-      if (targetDnd.nonlethalDamage > 0 && amount > 0) {
-        const reducedNonlethal = Math.min(targetDnd.nonlethalDamage, amount);
-        runningState = setDnD35EntityData(runningState, targetId, {
-          ...targetDnd,
-          nonlethalDamage: targetDnd.nonlethalDamage - reducedNonlethal
-        });
-      }
-      if (restored > 0) {
-        runningState = addFloatingText(runningState, targetId, `+${restored}`, '#4ade80');
-      }
-      return addMessage(runningState, `${spell.name} heals ${restored} HP.`, MessageLogCategory.System);
+      const healRes = applyDnD35eHealingToActor(runningState, targetId, amount);
+      runningState = healRes.state;
+      return addMessage(
+        runningState,
+        `${spell.name} heals ${healRes.hpRestored} HP${healRes.bufferReduced > 0 ? ` and reduces delayed damage by ${healRes.bufferReduced}` : ''}.`,
+        MessageLogCategory.System
+      );
     }
 
     case 'stat_bundle': {
@@ -358,6 +506,71 @@ function applySingleSpellUnit(
           runningState = addMessage(
             runningState,
             `${spell.name} restores drained abilities and dispels negative levels.`,
+            MessageLogCategory.System
+          );
+        }
+      }
+      const lesserHealOverride = unit.effectBundle.ruleOverrides.find(
+        (r) => r.ruleKey === 'heals_temporary_ability_damage_and_fatigue'
+      );
+      if (lesserHealOverride) {
+        const curDnd = getDnD35EntityData(runningState, targetId);
+        const healAmt = Math.max(
+          1,
+          evaluateDiceExpression(typeof lesserHealOverride.value === 'string' ? lesserHealOverride.value : '1d4').total
+        );
+        const nextAbilities: Record<string, AbilityScoresRecord[keyof AbilityScoresRecord]> = {
+          ...curDnd.abilityScores
+        };
+        let worstAb: (typeof ALL_ABILITY_IDS)[number] | undefined;
+        let worstDmg = 0;
+        let changed = false;
+        for (const abId of ALL_ABILITY_IDS) {
+          const score = curDnd.abilityScores[abId];
+          if (score.damage > worstDmg) {
+            worstDmg = score.damage;
+            worstAb = abId;
+          }
+          if (score.tempPenalty > 0) {
+            nextAbilities[abId] = { ...nextAbilities[abId]!, tempPenalty: 0 };
+            changed = true;
+          }
+        }
+        if (worstAb !== undefined && worstDmg > 0) {
+          const prevScore = nextAbilities[worstAb]!;
+          nextAbilities[worstAb] = { ...prevScore, damage: Math.max(0, prevScore.damage - healAmt) };
+          changed = true;
+        }
+        const abilityIdSet = new Set<string>(ALL_ABILITY_IDS);
+        const existingMods = curDnd.statModifiers ?? [];
+        const cleanedMods = existingMods.filter(
+          (m) => !(m.origin === 'spell' && m.value < 0 && abilityIdSet.has(m.targetStat))
+        );
+        if (cleanedMods.length !== existingMods.length) changed = true;
+
+        const prevConds = curDnd.conditions ?? [];
+        let nextConds: ReadonlyArray<DnD35ConditionId> = [...prevConds];
+        if (nextConds.includes('exhausted')) {
+          nextConds = applyConditionWithEscalation(
+            nextConds.filter((c) => c !== 'exhausted'),
+            'fatigued',
+            sysContent?.conditionEffects
+          );
+          changed = true;
+        } else if (nextConds.includes('fatigued')) {
+          nextConds = nextConds.filter((c) => c !== 'fatigued');
+          changed = true;
+        }
+        if (changed) {
+          runningState = setDnD35EntityData(runningState, targetId, {
+            ...curDnd,
+            abilityScores: nextAbilities as unknown as AbilityScoresRecord,
+            statModifiers: cleanedMods,
+            conditions: nextConds
+          });
+          runningState = addMessage(
+            runningState,
+            `${spell.name} restores temporary ability damage and relieves fatigue.`,
             MessageLogCategory.System
           );
         }
@@ -562,6 +775,205 @@ function applySingleSpellUnit(
       );
     }
 
+    case 'item_overlay': {
+      const parsed = parseSpellDurationTurns(spell.duration, casterLevel, {
+        extend: metamagic.extend === true,
+        persistent: metamagic.persistent === true,
+        isConditionOrBuffSpell: true,
+        clock: getEffectiveWorldClockConfig(runningState)
+      });
+      if (!parsed.isPermanent && parsed.durationTurns <= 0) return runningState;
+
+      const scaledBonus = unit.enhancementScaling
+        ? Math.min(
+            MAX_ITEM_OVERLAY_ENHANCEMENT,
+            Math.max(0, evaluateSpellScalingRule(unit.enhancementScaling, casterLevel))
+          )
+        : undefined;
+      const overlayMods = unit.effectBundle
+        ? materializeSpellUnitModifiers(
+            spell,
+            { ...unit, type: 'stat_bundle', effectBundle: unit.effectBundle },
+            casterLevel,
+            castId
+          )
+        : [];
+      const grantedTags = Array.from(
+        new Set([
+          ...(unit.effectBundle?.grantedTags ?? []),
+          ...(unit.emitsTargetItemTag ? [unit.emitsTargetItemTag] : [])
+        ])
+      );
+      const ownerName = resolveEntityDisplayName(runningState, targetId, 'Target');
+      const itemsRegistry = getDnD35ItemsRegistry(runningState.campaign);
+
+      let chosenRef: SubTargetRef | undefined = ctx.subTarget;
+      if (!chosenRef && ctx.targetItemEntityId !== undefined) {
+        chosenRef = { kind: 'item', itemEntityId: ctx.targetItemEntityId };
+      }
+      if (!chosenRef) {
+        const autoCandidates = collectActorSubTargetCandidates(runningState, targetId, unit.targetItemFilter, {
+          spellId: spell.id,
+          singleBonusPreview: scaledBonus,
+          ...(unit.allMatchingOption !== undefined ? { allMatchingOption: unit.allMatchingOption } : {})
+        });
+        chosenRef = autoCandidates[0]?.ref;
+      }
+      if (!chosenRef) {
+        return addMessage(
+          runningState,
+          `${spell.name}: No eligible target item or natural weapon found.`,
+          MessageLogCategory.System
+        );
+      }
+
+      const applySingleRef = (
+        curState: GameState,
+        ref: SubTargetRef,
+        overrideBonus?: number
+      ): { readonly state: GameState; readonly applied: boolean } => {
+        const effectiveBonus = overrideBonus ?? scaledBonus;
+        if (ref.kind === 'item') {
+          const itemComp = getComponent(curState, ref.itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+          const rawDef = itemComp ? itemsRegistry[itemComp.itemId] : undefined;
+          const effDef = rawDef ? resolveEffectiveItemDefinition(rawDef, itemsRegistry, itemComp) : undefined;
+          if (!itemComp || !effDef || !itemMatchesOverlayFilter(effDef, unit.targetItemFilter)) {
+            return { state: curState, applied: false };
+          }
+          const overlayEntry: ItemOverlayEntry = {
+            overlayId: `spell:${spell.id}:${unit.unitId}`,
+            sourceId: spell.id,
+            sourcePath: `spell:${spell.id}:${castId}/unit:${unit.unitId}`,
+            applierId: casterId,
+            powerLevel: casterLevel,
+            remainingTurns: parsed.isPermanent ? 1 : parsed.durationTurns,
+            ...(parsed.isPermanent ? { isPermanent: true } : {}),
+            ...(effectiveBonus !== undefined ? { bonusMagnitude: effectiveBonus } : {}),
+            ...(grantedTags.length > 0 ? { grantedTags } : {}),
+            ...(overlayMods.length > 0 ? { statModifiers: overlayMods } : {})
+          };
+          const nextOverlays = [...(itemComp.itemOverlays ?? []).filter((o) => o.sourceId !== spell.id), overlayEntry];
+          let sNext = addComponent(curState, ref.itemEntityId, { ...itemComp, itemOverlays: nextOverlays });
+          const itemName = resolveEntityDisplayName(sNext, ref.itemEntityId, effDef.name);
+          const relation = resolveItemOwnershipRelation(sNext, targetId, ref.itemEntityId, effDef);
+          sNext = addMessage(
+            sNext,
+            formatSubTargetCastMessage({
+              spellName: spell.name,
+              bonusMagnitude: effectiveBonus,
+              targetLabel: itemName,
+              relation,
+              ownerName
+            }),
+            MessageLogCategory.System
+          );
+          return { state: sNext, applied: true };
+        }
+
+        if (ref.kind === 'natural_limb') {
+          const limbCand = findNaturalLimbCandidate(curState, targetId, ref);
+          const limbKey = limbCand?.limbKey ?? `${ref.limbId}#${ref.limbIndex ?? 0}`;
+          const limbLabel = limbCand ? limbCand.label.replace(/\s*\([^)]*\)$/, '') : ref.limbId.replace(/_/g, ' ');
+          let sNext = applyLimbSpellOverlay({
+            state: curState,
+            casterId,
+            targetId,
+            spell,
+            unitId: unit.unitId,
+            castId,
+            casterLevel,
+            parsedDuration: parsed,
+            limbKey,
+            limbLabel,
+            bonusMagnitude: effectiveBonus,
+            extraTags: grantedTags,
+            extraMods: overlayMods
+          });
+          sNext = addMessage(
+            sNext,
+            formatSubTargetCastMessage({
+              spellName: spell.name,
+              bonusMagnitude: effectiveBonus,
+              targetLabel: limbLabel,
+              relation: 'of',
+              ownerName
+            }),
+            MessageLogCategory.System
+          );
+          return { state: sNext, applied: true };
+        }
+
+        if (ref.kind === 'batch') {
+          let sNext = curState;
+          let anyApplied = false;
+          for (const childRef of ref.refs) {
+            const r = applySingleRef(sNext, childRef, effectiveBonus);
+            sNext = r.state;
+            if (r.applied) anyApplied = true;
+          }
+          return { state: sNext, applied: anyApplied };
+        }
+
+        // kind === 'all_matching'
+        const effectiveFilter = unit.allMatchingOption?.filterOverride ?? unit.targetItemFilter;
+        const allBonus = unit.allMatchingOption?.fixedBonusMagnitude ?? effectiveBonus;
+        if (effectiveFilter === 'natural_weapon') {
+          const limbs = collectActorNaturalLimbCandidates(curState, targetId);
+          if (limbs.length === 0) return { state: curState, applied: false };
+          const allLabel = unit.allMatchingOption?.label ?? 'All Natural Weapons';
+          let sNext = applyLimbSpellOverlay({
+            state: curState,
+            casterId,
+            targetId,
+            spell,
+            unitId: unit.unitId,
+            castId,
+            casterLevel,
+            parsedDuration: parsed,
+            limbKey: 'all',
+            limbLabel: allLabel,
+            bonusMagnitude: allBonus,
+            extraTags: grantedTags,
+            extraMods: overlayMods
+          });
+          sNext = addMessage(
+            sNext,
+            formatSubTargetCastMessage({
+              spellName: spell.name,
+              bonusMagnitude: allBonus,
+              targetLabel: allLabel,
+              relation: 'of',
+              ownerName
+            }),
+            MessageLogCategory.System
+          );
+          return { state: sNext, applied: true };
+        }
+
+        const matching = collectActorSubTargetCandidates(curState, targetId, effectiveFilter, {
+          spellId: spell.id
+        }).filter((c) => c.ref.kind === 'item' || c.ref.kind === 'natural_limb');
+        let sNext = curState;
+        let anyApplied = false;
+        for (const cand of matching) {
+          const r = applySingleRef(sNext, cand.ref, allBonus);
+          sNext = r.state;
+          if (r.applied) anyApplied = true;
+        }
+        return { state: sNext, applied: anyApplied };
+      };
+
+      const appliedRes = applySingleRef(runningState, chosenRef);
+      if (!appliedRes.applied) {
+        return addMessage(
+          runningState,
+          `${spell.name}: No eligible target item or natural weapon found.`,
+          MessageLogCategory.System
+        );
+      }
+      return appliedRes.state;
+    }
+
     default:
       return assertNever(unit);
   }
@@ -606,11 +1018,13 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
 
   const spellSourcePath = `spell:${ctx.spell.id}:${ctx.castId}`;
   const isExtended = ctx.metamagic.extend === true;
+  const isPersistent = ctx.metamagic.persistent === true;
   const activeClock = getEffectiveWorldClockConfig(runningState);
 
   if (tracker.modifiers.length > 0 || tracker.grantedTags.length > 0) {
     const parsed = parseSpellDurationTurns(ctx.spell.duration, ctx.casterLevel, {
       extend: isExtended,
+      persistent: isPersistent,
       isConditionOrBuffSpell: true,
       clock: activeClock
     });
@@ -663,6 +1077,7 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
       } else {
         const parsedCond = parseSpellDurationTurns(entry.unit.duration ?? ctx.spell.duration, ctx.casterLevel, {
           extend: isExtended,
+          persistent: isPersistent,
           fallbackRoundsForCondition: true,
           clock: activeClock
         });

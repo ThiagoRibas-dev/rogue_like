@@ -1,11 +1,17 @@
+import {
+  collectActorTacticalDeckPolicies,
+  computeActorInitiatorLevel,
+  countKnownManeuversByDiscipline
+} from '../combat/initiator.ts';
 import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
+import { resolveDragonTierSnapshot } from '../families/dragon_tier_effects.ts';
 import type { PrerequisiteEvalContext } from '../prerequisites.ts';
 import { buildHitDieTrackFromClass, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { collectClassChoiceFeats } from '../progression/ledger_choices.ts';
 import { evaluateRacialModifiers } from '../races.ts';
 import type { AbilityId, HitDieTrack } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
-import type { CharacterCreationDraft } from './builder_core.ts';
+import { resolveClassOrRacialHdDefinition, type CharacterCreationDraft } from './builder_core.ts';
 import {
   collectActorNaturalWeaponIds,
   computeActorSpellcastingPrereqMetrics,
@@ -27,24 +33,59 @@ import { collectActorProficiencies } from './builder_prereq_proficiencies.ts';
 export function buildCreationDraftPrerequisiteContext(
   draft: CharacterCreationDraft,
   sysContent: DnD35SystemContent,
-  accumulatedFeatsThisStep: ReadonlyArray<string> = []
+  accumulatedFeatsThisStep: ReadonlyArray<string> = [],
+  overrideManeuvers?: ReadonlyArray<string>,
+  overrideStances?: ReadonlyArray<string>
 ): PrerequisiteEvalContext {
   const raceDef = sysContent.races[draft.raceId];
-  const classDef = sysContent.classes[draft.classId];
+  const { classDef } = resolveClassOrRacialHdDefinition(draft.classId, raceDef, sysContent);
+  const tierSnap =
+    raceDef && draft.dragonAgeCategoryId ? resolveDragonTierSnapshot(raceDef, draft.dragonAgeCategoryId) : undefined;
+  const effRaceAdj = tierSnap?.abilityAdjustments ?? raceDef?.abilityAdjustments;
+
+  let tplStr = 0;
+  let tplDex = 0;
+  let tplCon = 0;
+  let tplInt = 0;
+  let tplWis = 0;
+  let tplCha = 0;
+  const tplTags: string[] = [];
+  const tplFeats: string[] = [];
+  for (const tplId of draft.templateIds ?? []) {
+    const tpl = sysContent.templates?.[tplId];
+    if (!tpl) continue;
+    tplStr += tpl.abilityScoreModifiers.str ?? 0;
+    tplDex += tpl.abilityScoreModifiers.dex ?? 0;
+    tplCon += tpl.abilityScoreModifiers.con ?? 0;
+    tplInt += tpl.abilityScoreModifiers.int ?? 0;
+    tplWis += tpl.abilityScoreModifiers.wis ?? 0;
+    tplCha += tpl.abilityScoreModifiers.cha ?? 0;
+    tplTags.push(...tpl.grantedTags, ...tpl.addSubtypes.map((s) => `subtype:${s}`));
+    for (const wp of tpl.grantsWeaponProficiencies ?? []) tplTags.push(`proficiency:${wp}`);
+    for (const ap of tpl.grantsArmorProficiencies ?? []) {
+      tplTags.push(ap === 'shields' || ap === 'shield' ? 'proficiency:shields' : `proficiency:armor_${ap}`);
+    }
+    tplFeats.push(...tpl.grantedFeats);
+  }
 
   const abilityScores: Record<AbilityId, number | null> = {
-    str: draft.baseAbilityScores.str + (raceDef?.abilityAdjustments.str ?? 0),
-    dex: draft.baseAbilityScores.dex + (raceDef?.abilityAdjustments.dex ?? 0),
-    con: draft.baseAbilityScores.con + (raceDef?.abilityAdjustments.con ?? 0),
-    int: draft.baseAbilityScores.int + (raceDef?.abilityAdjustments.int ?? 0),
-    wis: draft.baseAbilityScores.wis + (raceDef?.abilityAdjustments.wis ?? 0),
-    cha: draft.baseAbilityScores.cha + (raceDef?.abilityAdjustments.cha ?? 0)
+    str: draft.baseAbilityScores.str + (effRaceAdj?.str ?? 0) + tplStr,
+    dex: draft.baseAbilityScores.dex + (effRaceAdj?.dex ?? 0) + tplDex,
+    con: draft.baseAbilityScores.con + (effRaceAdj?.con ?? 0) + tplCon,
+    int: draft.baseAbilityScores.int + (effRaceAdj?.int ?? 0) + tplInt,
+    wis: draft.baseAbilityScores.wis + (effRaceAdj?.wis ?? 0) + tplWis,
+    cha: draft.baseAbilityScores.cha + (effRaceAdj?.cha ?? 0) + tplCha
   };
 
   if (!raceDef || !classDef) {
     return {
       abilityScores,
       totalBab: classDef?.progression[0]?.bab ?? 0,
+      baseSaves: {
+        fort: classDef?.progression[0]?.fortSave ?? 0,
+        ref: classDef?.progression[0]?.refSave ?? 0,
+        will: classDef?.progression[0]?.willSave ?? 0
+      },
       skillRanks: draft.skillRanks,
       feats: accumulatedFeatsThisStep,
       tags: [],
@@ -60,10 +101,11 @@ export function buildCreationDraftPrerequisiteContext(
 
   const racialEval = evaluateRacialModifiers(raceDef);
   const tags = new Set<string>([
-    `size:${raceDef.size}`,
+    `size:${tierSnap?.tier.sizeCategory ?? raceDef.size}`,
     raceDef.creatureType,
     `type:${raceDef.creatureType}`,
-    ...racialEval.grantedTags
+    ...racialEval.grantedTags,
+    ...tplTags
   ]);
   for (const sub of raceDef.subtypes ?? []) {
     tags.add(sub);
@@ -126,7 +168,7 @@ export function buildCreationDraftPrerequisiteContext(
     sysContent,
     activeTags
   );
-  const allFeats = Array.from(new Set([...autoGrantedFeats, ...choiceFeats, ...accumulatedFeatsThisStep]));
+  const allFeats = Array.from(new Set([...autoGrantedFeats, ...tplFeats, ...choiceFeats, ...accumulatedFeatsThisStep]));
   const featTagSnapshot = Array.from(tags);
   for (const rawFeatId of allFeats) {
     const parsed = parseParameterizedFeatId(rawFeatId);
@@ -172,6 +214,11 @@ export function buildCreationDraftPrerequisiteContext(
   return {
     abilityScores,
     totalBab: classDef.progression[0]?.bab ?? 0,
+    baseSaves: {
+      fort: classDef.progression[0]?.fortSave ?? 0,
+      ref: classDef.progression[0]?.refSave ?? 0,
+      will: classDef.progression[0]?.willSave ?? 0
+    },
     skillRanks: draft.skillRanks,
     feats: allFeats,
     tags: activeTagsWithFeats,
@@ -200,6 +247,17 @@ export function buildCreationDraftPrerequisiteContext(
     metamagicOrItemCreationFeatCount: countMetamagicAndItemCreationFeats(allFeats, sysContent),
     spellCountBySchool: castingMetrics.spellCountBySchool,
     maxSpellLevelBySchool: castingMetrics.maxSpellLevelBySchool,
-    ...(draft.arcaneSchool !== undefined ? { arcaneSchool: draft.arcaneSchool } : {})
+    ...(draft.arcaneSchool !== undefined ? { arcaneSchool: draft.arcaneSchool } : {}),
+    initiatorLevel: computeActorInitiatorLevel({ tracks: simulatedTracks, feats: allFeats }, sysContent),
+    knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(
+      {
+        knownManeuvers: overrideManeuvers ?? draft.selectedManeuvers ?? [],
+        knownStances: overrideStances ?? draft.selectedStances ?? [],
+        feats: allFeats
+      },
+      sysContent.maneuvers,
+      sysContent.feats
+    ),
+    tacticalDeckPolicies: collectActorTacticalDeckPolicies(simulatedTracks, sysContent.classes)
   };
 }

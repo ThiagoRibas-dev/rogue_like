@@ -1,18 +1,36 @@
-import { getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { resetPointAllocationTurnFlags } from '../../../systems/point_allocation.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { drainDelayedDamageBufferAtTurnEnd } from '../../../systems/delayed_damage.system.ts';
 import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';
 import { isTileKeyInFov } from '../../../map/map_accessor.ts';
 import {
   ComponentType,
+  type DamageComponent,
   type FieldComponent,
   type FighterComponent,
-  type PositionComponent
+  type PositionComponent,
+  type StatusEffectsComponent,
+  type TagsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DisplacementContext } from '../../../types/ruleset.types.ts';
 import { evaluateActorFloorStepHazards } from '../combat/floor_hazard_resolver.ts';
+import { evaluateHarrierBaffleOnTurnStart, evaluateHarrierFalterOnMovementStep } from '../combat/harrier_orders.ts';
+import { processTurnStartBreathAndOngoingEffects } from '../combat/breath_weapon_resolver.ts';
+import {
+  evaluateActorAlignmentInvariants,
+  evaluateActorGearInvariants,
+  evaluatePeaceAndMenaceAuras
+} from '../combat/invariant_enforcement.ts';
 import { evaluateAdjacentEnemyReactionsOnMove } from '../combat/immediate_reactions.ts';
+import { processPendingSaveRetryOnTurnStart } from '../combat/saving_throw_resolver.ts';
+import { processPendingDawnCompanionRespawns, syncDeadCompanionRespawnMarkers } from '../companions.ts';
+import { DND35E_MANEUVER_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { processDnD35eDamage } from './dnd35e_combat_adapter.ts';
+import { expireNegativeLevelGraceIfElapsed } from '../level_ledger.ts';
 import { resolveAuraFirstEntrySaveAndSr } from '../magic/spell_aura_resolver.ts';
+import { resolveEffectiveResistanceAgainstEffect } from '../magic/resistance_resolver.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import {
   DISTRACTED_FLANKED_STATUS_ID,
@@ -138,11 +156,16 @@ export function evaluateActorAuraEntrySaves(state: GameState, occupantId: Entity
       const saveMod = baseSave + abilityMod;
       const cl = field.casterLevel ?? DEFAULT_CASTER_LEVEL;
       const saveDc = BASE_SPELL_DC + spell.level + Math.floor(cl / 2);
-      const sr = dag.dndData.spellResistance;
+      const sr = resolveEffectiveResistanceAgainstEffect(runningState, occupantId, 'magic', {
+        targetDndData: dag.dndData,
+        targetModifiers: dag.statModifiers,
+        targetSelfTags: dag.selfTags
+      }).effectiveResistance;
 
       const [nextState, outcome] = resolveAuraFirstEntrySaveAndSr(runningState, fieldEntityId, occupantId, {
         saveDc,
         occupantSaveModifier: saveMod,
+        ...(saveType !== 'none' ? { saveType } : {}),
         casterLevel: cl,
         ...(sr !== undefined && sr > 0 ? { occupantSpellResistance: sr } : {})
       });
@@ -186,16 +209,45 @@ export function evaluateActorAuraEntrySaves(state: GameState, occupantId: Entity
  */
 export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): GameState {
   let nextState = syncDnD35eActorSpatialFootprint(state, entityId);
+  nextState = resetPointAllocationTurnFlags(nextState, entityId);
+  nextState = expireNegativeLevelGraceIfElapsed(nextState, entityId);
   nextState = evaluateActorLightExposure(nextState, entityId, 'turn_start');
   const dndData = getDnD35EntityData(nextState, entityId);
   const freshBudget = hydrateEntityRoundActionBudget(nextState, entityId);
-  const refreshedConditions = (dndData.conditions ?? []).filter((c) => c !== 'charging');
+  const statusComp = getComponent(nextState, entityId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  const hasSuppressAoo =
+    statusComp?.activeEffects.some((e) => e.effectId === DND35E_MANEUVER_KEY.StatusSuppressAoO && e.duration > 0) ??
+    false;
+  const adjustedBudget = hasSuppressAoo ? { ...freshBudget, aooRemaining: 0 } : freshBudget;
+  const hasUntilTurnStartFf =
+    statusComp?.activeEffects.some((e) => e.effectId === DND35E_MANEUVER_KEY.StatusFlatFootedUntilTurnStart) ?? false;
+  if (hasUntilTurnStartFf && statusComp) {
+    const remainingStatuses = statusComp.activeEffects.filter(
+      (e) => e.effectId !== DND35E_MANEUVER_KEY.StatusFlatFootedUntilTurnStart
+    );
+    if (remainingStatuses.length === 0) {
+      nextState = removeComponent(nextState, entityId, ComponentType.StatusEffects);
+    } else {
+      nextState = addComponent(nextState, entityId, { ...statusComp, activeEffects: remainingStatuses });
+    }
+  }
+  const refreshedConditions = (dndData.conditions ?? []).filter(
+    (c) => c !== 'charging' && (!hasUntilTurnStartFf || c !== 'flat_footed')
+  );
 
   nextState = setDnD35EntityData(nextState, entityId, {
     ...dndData,
     conditions: refreshedConditions,
-    actionBudget: freshBudget
+    actionBudget: adjustedBudget
   });
+  nextState = syncDeadCompanionRespawnMarkers(nextState, entityId);
+  nextState = evaluateHarrierBaffleOnTurnStart(nextState, entityId);
+  nextState = evaluateActorAlignmentInvariants(nextState, entityId);
+  nextState = evaluateActorGearInvariants(nextState, entityId);
+  nextState = processPendingSaveRetryOnTurnStart(nextState, entityId);
+  nextState = evaluatePeaceAndMenaceAuras(nextState, entityId);
+  nextState = processTurnStartBreathAndOngoingEffects(nextState, entityId);
 
   const actorPos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
   if (actorPos) {
@@ -224,6 +276,42 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
   }
 
   return evaluateActorAuraEntrySaves(nextState, entityId);
+}
+
+/**
+ * D&D 3.5e Ruleset Turn-End hook:
+ * Drains `DelayedDamageBufferComponent.pendingDrainAmount` (Steely Resolve) directly onto HP,
+ * promoting `deferredNextTurnAmount` into the following turn's drain bucket.
+ *
+ * @param state Current immutable GameState.
+ * @param entityId The actor whose turn is ending.
+ * @returns Updated GameState.
+ */
+export function onDnD35eActorTurnEnd(state: GameState, entityId: EntityId): GameState {
+  const drainRes = drainDelayedDamageBufferAtTurnEnd(state, entityId);
+  let nextState = drainRes.state;
+  if (drainRes.drainedAmount > 0) {
+    const existingDmg = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
+    nextState = addComponent(nextState, entityId, {
+      type: ComponentType.Damage,
+      instances: [
+        ...(existingDmg?.instances ?? []),
+        {
+          amount: drainRes.drainedAmount,
+          sourceEntityId: entityId,
+          tags: [DND35E_MANEUVER_KEY.DamageTagDelayedDrain, 'untyped']
+        }
+      ]
+    });
+    const actorName = resolveEntityDisplayName(nextState, entityId, 'Actor');
+    nextState = addMessage(
+      nextState,
+      `${actorName} takes ${drainRes.drainedAmount} delayed damage as Steely Resolve drains.`,
+      MessageLogCategory.CombatHit
+    );
+    nextState = processDnD35eDamage(nextState);
+  }
+  return nextState;
 }
 
 /**
@@ -291,8 +379,25 @@ export function onDnD35eActorMovementStep(
     nextState = syncSpatialFlankingGraph(nextState);
   }
   nextState = evaluateActorLightExposure(nextState, entityId, 'move_or_field');
+  nextState = evaluatePeaceAndMenaceAuras(nextState, entityId);
+
+  const entityTagsComp = getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined;
+  const noProvokeMovementAoo = entityTagsComp?.tags.includes(DND35E_TRAIT_TAG.NoProvokeMovementAoo) === true;
+
+  const isSingleTileStep = Math.max(Math.abs(toPos.x - fromPos.x), Math.abs(toPos.y - fromPos.y)) <= 1;
+  const isFiveFootStep =
+    !noProvokeMovementAoo &&
+    displacementContext?.mode !== 'teleport' &&
+    displacementContext?.isForced !== true &&
+    isSingleTileStep &&
+    (getDnD35EntityData(nextState, entityId).actionBudget?.distanceMovedThisRoundFt ?? 0) <= FEET_PER_GRID_SQUARE &&
+    displacementContext?.provokesAoO === false;
+  const falterRes = evaluateHarrierFalterOnMovementStep(nextState, entityId, fromPos, toPos, isFiveFootStep);
+  nextState = falterRes.state;
 
   const skipAdjacentReactions =
+    noProvokeMovementAoo ||
+    falterRes.provokedFiveFootAoo ||
     (displacementContext?.isForced === true && !displacementContext.provokesAoO) ||
     displacementContext?.mode === 'teleport';
   if (!skipAdjacentReactions) {
@@ -305,7 +410,7 @@ export function onDnD35eActorMovementStep(
 /**
  * D&D 3.5e World-Hour-Elapsed hook:
  * Recovers nonlethal damage naturally at `1 * totalHD` points per hour for all living actors
- * (`CON` not a non-ability) per PHB p. 146.
+ * (`CON` not a non-ability) per PHB p. 146, and respawns any `next_dawn` companions whose dawn has arrived.
  *
  * @param state Current immutable GameState.
  * @param hoursElapsed Positive count of whole game hours crossed.
@@ -313,12 +418,13 @@ export function onDnD35eActorMovementStep(
  */
 export function onDnD35eWorldHourElapsed(state: GameState, hoursElapsed: number): GameState {
   if (hoursElapsed <= 0) return state;
-  let nextState = state;
+  let nextState = processPendingDawnCompanionRespawns(state);
 
   for (const entityId of nextState.entities) {
     const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
     if (!fighter || fighter.hp <= 0) continue;
 
+    nextState = expireNegativeLevelGraceIfElapsed(nextState, entityId);
     const dndData = getDnD35EntityData(nextState, entityId);
     if (dndData.nonlethalDamage <= 0) continue;
     if (dndData.abilityScores?.con?.base === null) continue;

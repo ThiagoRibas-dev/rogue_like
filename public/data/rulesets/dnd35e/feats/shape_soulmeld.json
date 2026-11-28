@@ -1,0 +1,24 @@
+{
+  "shape_soulmeld": {
+    "id": "shape_soulmeld",
+    "name": "Shape Soulmeld",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Select any one soulmeld from the incarnate or totemist list. You can shape that soulmeld (+1 shaped soulmeld capacity) with a meldshaper level equal to half your character level (Magic of Incarnum p. 40).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "con",
+      "minScore": 13
+    },
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "soulmeld",
+      "maxRepeats": 10
+    },
+    "grantsSoulmeldSelection": {
+      "bonusShapedSlot": true
+    },
+    "modifiers": []
+  }
+}

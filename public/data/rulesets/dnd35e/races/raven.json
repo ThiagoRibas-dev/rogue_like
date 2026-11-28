@@ -7,6 +7,12 @@
     "subtypes": [],
     "size": "tiny",
     "baseLandSpeedFt": 10,
+    "movementModes": {
+      "land": 10,
+      "fly": 40,
+      "maneuverability": "average"
+    },
+    "anatomyBodyPlan": "avian",
     "naturalArmorBonus": 0,
     "abilityAdjustments": {
       "str": -9,

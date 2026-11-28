@@ -1,0 +1,53 @@
+{
+  "boots_of_the_unending_journey": {
+    "id": "boots_of_the_unending_journey",
+    "name": "Boots of the Unending Journey",
+    "unidentifiedName": "Travel-Worn Leather Boots",
+    "description": "Grants +10 ft. enhancement bonus to land speed if wearer's alignment has a Neutral component. True Relic Power (Fharlanghn + True Believer / 4th-lvl divine slot): immune to fatigue/exhaustion and continuous pass without trace (MIC p. 79).",
+    "glyph": "]",
+    "fg": "#10b981",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "armor",
+    "weight": 1,
+    "baseValue": 4000,
+    "tags": ["magic", "wondrous", "relic", "slot:foot"],
+    "equippable": {
+      "slot": "foot",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item_boots_unending_journey",
+      "name": "Boots of the Unending Journey",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "boots_unending_journey_speed",
+          "target": "speed",
+          "value": 10,
+          "type": "enhancement",
+          "condition": { "selfTagsAny": ["alignment:neutral"] }
+        }
+      ]
+    },
+    "relicGate": {
+      "deityId": "fharlanghn",
+      "requiredFeatId": "true_believer",
+      "minHitDice": 7,
+      "sacrificeSpellSlotLevel": 4,
+      "relicEffectBundle": {
+        "bundleId": "item_boots_unending_journey_relic",
+        "name": "Boots of the Unending Journey (Relic Power)",
+        "category": "item",
+        "usageMode": "passive",
+        "immunities": ["fatigue", "exhaustion"],
+        "grantedTags": ["relic:boots_of_the_unending_journey", "spell:pass_without_trace_continuous"]
+      }
+    },
+    "spriteId": "dcss_item_armor_feet_boots_1_brown_new"
+  }
+}

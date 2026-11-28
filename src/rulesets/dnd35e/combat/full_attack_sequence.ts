@@ -44,6 +44,7 @@ export interface NaturalWeaponLimbEntry {
   readonly damageType?: DnD35DamageType | undefined;
   readonly critThreatMin?: number | undefined;
   readonly critMultiplier?: number | undefined;
+  readonly reachFt?: number | undefined;
   readonly riders?: ReadonlyArray<OnHitRiderDescriptor> | undefined;
 }
 

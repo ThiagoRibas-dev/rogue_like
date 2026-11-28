@@ -1,0 +1,28 @@
+# Ensnarement
+*(Abjuration — Dragon Magazine 336 78)*
+
+- **Level:** Anagakok 6, Beholder Mage 6, Chameleon 6, Deathwalker 6, Fleshcrafter 6, Sha’ir 6, Sorcerer/Wizard 6, Soul Reaper 6, Sublime Chord 6
+- **School:** Abjuration
+- **Components:** V, S, M
+- **Casting Time:** 10 minutes
+- **Range:** Touch
+- **Target/Effect/Area:** Living, corporeal creature touched
+- **Duration:** Instantaneous
+- **Saving Throw:** No
+- **Spell Resistance:** No
+
+---
+
+## Description
+
+Casters use this spell to augment the power of magic circles prepared for the use with planar binding. By inscribing a circle of entrapping runes in a 10 ft-radius, any magic circle cast upon the same area within the next hour is made more potent. Creating this initial circle requires a Spellcraft check (DC 25), which the DM makes in secret. The caster may take 10 on this check if he is not rushed or threatened, but may not take 20. If the check fails, the ensnarement has no effect, though there is no outward sign of this failure. A magic circle augmented by ensnarement is more effective when used in conjunction with planar binding in three ways. First, the called creature automatically acts as if a dimensional anchor had been cast on it for as long as it is in the magic circle. Second, any time the caster is forced to make an opposed Charisma check against a creature bound in a magic circle he has enhanced with ensnarement, he may use his Intelligence modifier rather than Charisma modifier. Third, the caster gains a +4 bonus on all caster level checks made to overcome the spell resistance of a creature bound in the magic circle that is enhanced by ensnarement. Material Component: Powered onyx worth at least 1,000gp, which is used to draw the required diagrams.
+
+
+Ensul’s Soultheft [Forgotten Realms: City of Splendor— Waterdeep 152] Necromancy [Evil] Level: Anagakok 9, Beholder Mage 9, Deathwalker 9, Fleshcrafter 9, Sha’ir 9, Sorcerer/Wizard 9, Soul Reaper 9, Sublime Chord 9 Components: V, S, M Casting Time: 1 full round Range: Touch Target: Living, corporeal creature touched Duration: 1 round / level (D); see text Saving Throw: Will negates Spell Resistance: Yes Crackling black radiance surrounds your left hand. While the spell lasts, you can make touch attacks to steal the lifeforce of another creature in a manner that heals and renews you, diluting diseases and poisons, and prolonging your life span. With a successful melee touch attack, you drain 1d4 points of Intelligence from the victim touched. This is permanent ability drain. For every point of Intelligence drained, you heal 5 points of damage. Healing gin excess of your normal maximum is retained as temporary hit points that fade after 1 hour. In addition, you receive an immediate Fortitude save against any diseases or poisons currently ravaging your body when you drain a foe’s Intelligence, as long as the disease or poison in question allows a Fortitude save in the first place. The DC for this saving throw is the same as the DC of the original effect that poisoned or infected you, and there is no penalty if you fail this new saving throw. If a victim is reduced to 0 Intelligence as a result of this spell, it dies. A victim slain in this manner is forever dead and cannot be brought back by raise dead, resurrection, or similar magic unless used in conjunction with a miracle or wish. When you slay a victim in this manner, you do not age for a number of days equal to the number of points of Intelligence drained. If the victim was a spell caster, the gain in lifespan is increased by the sum of the spell levels prepared by or available to the victim at the time of death. If the victim was a psion, the gain in lifespan is increased by a number of days equal to the victim’s power point reserve. Ensul’s soultheft lasts for 1 round per level, during which time you can attempt touch attacks as often as once per round. Some users of this spell arrange for the victim to be restrained or otherwise helpless, so that they can be easily drained for multiple rounds. Material Component: A drop of blood taken from a vampire.Entangle [Player’s Handbook 3.5 227] Transmutation Level: Beloved of Valarian 1, Branch of Zivilyn 1, Consecrated Harrier 1, Druid 1, Druid of the West (Warcraft) 1, Elven Ranger (Warcraft) 1, Incarnate 1, Metal Master 1, Nentyar Hunter 1, Plant 1, Ranger 1, Scaled Horror 1, Shaman (Kalamar) 1, Spirit Shaman 1, Spirit Speaker 1, Totemic Demonslayer 1, Watery Death 1, Wild Reaper 1, Wind Walker 1, Winter Warden 1 Components: V, S, DF Casting Time: 1 standard action Range: Long (400 ft + 40 ft / level) Target: Plants in a 40ft-radius spread Duration: 1 minute / level (D) Saving Throw: Reflex partial; see text Spell Resistance: No Grasses, weeds, bushes, and even trees wrap, twist, and entwine about creatures in the area or those that enter the area, holding them fast and causing them to become entangled. The creature can break free and move half its normal speed by using a full-round action to make a DC 20 Strength check or a DC 20 Escape Artist check. A creature that succeeds on a Reflex save is not entangled but can still move at only half speed through the area. Each round on your turn, the plants once again attempt to entangle all creatures that have avoided or escaped entanglement. Note: the DM may alter the effects of the spell somewhat, based on the nature of the entangling plants.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Dragon Magazine 336 78

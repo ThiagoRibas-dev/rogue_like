@@ -1,0 +1,31 @@
+{
+  "crystal_of_return_lesser": {
+    "id": "crystal_of_return_lesser",
+    "name": "Lesser Crystal of Return",
+    "unidentifiedName": "Glowing Faceted Quartz",
+    "description": "Attach to a permanent +1 or better weapon (Move action, no AoO) for Quick Draw and calling the weapon up to 30 ft. as a Move action (MIC p. 65).",
+    "glyph": "*",
+    "fg": "#0ea5e9",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "tool",
+    "weight": 0,
+    "baseValue": 1000,
+    "tags": ["magic", "augment_crystal", "crystal:lesser"],
+    "socketDescriptor": {
+      "hostCategories": ["weapon"],
+      "minPermanentEnhancement": 1,
+      "requireMasterwork": true,
+      "attachAction": "move",
+      "provokesAoO": false
+    },
+    "effectBundle": {
+      "bundleId": "socket_crystal_of_return_lesser",
+      "name": "Lesser Crystal of Return",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": ["crystal:quick_draw", "crystal:call_30ft"]
+    },
+    "spriteId": "item_crystal_pendant"
+  }
+}

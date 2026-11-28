@@ -1,0 +1,13 @@
+{
+  "sacred_vow": {
+    "id": "sacred_vow",
+    "name": "Sacred Vow",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You have willingly given yourself to the service of a good deity or cause, gaining a +2 perfection bonus on Diplomacy checks (Book of Exalted Deeds p. 45).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      { "id": "sacred_vow_diplomacy", "target": "skill:diplomacy", "value": 2, "type": "perfection" }
+    ]
+  }
+}

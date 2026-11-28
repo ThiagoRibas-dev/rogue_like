@@ -26,6 +26,11 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
       minScore: z.number().int()
     }),
     z.object({ type: z.literal('min_bab'), minBab: z.number().int() }),
+    z.object({
+      type: z.literal('min_base_save'),
+      save: z.enum(['fort', 'ref', 'will']),
+      minValue: z.number().int()
+    }),
     z.object({ type: z.literal('min_skill_ranks'), skillId: z.string(), minRanks: z.number() }),
     z.object({
       type: z.literal('min_skill_count_at_ranks'),
@@ -101,6 +106,16 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
       school: DnD35SpellSchoolSchema.optional(),
       minSchoolSpellCount: z.number().int().positive().optional()
     }),
-    z.object({ type: z.literal('race_in'), allowedRaces: z.array(z.string()) })
+    z.object({ type: z.literal('race_in'), allowedRaces: z.array(z.string()) }),
+    z.object({ type: z.literal('min_initiator_level'), minLevel: z.number().int().positive() }),
+    z.object({
+      type: z.literal('min_discipline_maneuvers'),
+      discipline: z.string().optional(),
+      minCount: z.number().int().positive()
+    }),
+    z.object({
+      type: z.literal('has_tactical_deck_policy'),
+      policy: z.enum(['random_draw_auto_refresh', 'action_recovery', 'encounter_once'])
+    })
   ])
 );

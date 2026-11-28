@@ -1,4 +1,82 @@
 {
+  "src/rulesets/dnd35e/families/dragon_tier_effects.ts": {
+    "domain": "D&D 3.5e: Monster Engines & Templates",
+    "tier": "tier2_cartridge",
+    "responsibility": "Single Point of Contact (SPOC) for True Dragon age-tier stat snapshots, tall/long natural weapon reach resolution, progressive age-tier synchronization, and filtered breath weapon mode lookup.",
+    "canonicalEntryPoints": [
+      "BREATH_WEAPON_POOL_PREFIX",
+      "resolveDragonNaturalWeaponWithReach",
+      "resolveDragonTierSnapshot",
+      "resolveHighestDragonTierForHd",
+      "syncEntityDragonAgeTier",
+      "buildRaceHitDieTrack",
+      "resolveActorBreathWeaponModes",
+      "findActorBreathWeaponPoolDescriptor"
+    ],
+    "ownershipBoundary": {
+      "includes": "Acyclic Dragon RHD tier resolution and breath weapon descriptor filtering.",
+      "excludes": "Runtime combat breath damage/save execution (owned by breath_weapon_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Do not import combat or cartridge runtime modules into dragon_tier_effects.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/breath_weapon_resolver.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Multi-Mode Dragon Breath Weapon SPOC handling shared 1d4 recharge clocks, Vow of Nonviolence DC bonuses, Entangling Exhalation meta-breath toggles, split energy damage, ability-damage/sleep cones, and Energy Blade ephemeral weapon arming.",
+    "canonicalEntryPoints": [
+      "BreathWeaponExecutionOptions",
+      "executeMetaBreathToggle",
+      "processTurnStartBreathAndOngoingEffects",
+      "executeDragonBreathWeaponMode"
+    ],
+    "ownershipBoundary": {
+      "includes": "Runtime execution of declarative breathWeapons modes and meta-breath turn-start ticks.",
+      "excludes": "Static Dragon age-tier snapshot calculation (owned by dragon_tier_effects.ts)."
+    },
+    "antiPatterns": [
+      "Never roll raw breath weapon saves outside resolveActorSavingThrow."
+    ]
+  },
+  "src/rulesets/dnd35e/constants/protocol_keys.constants.ts": {
+    "domain": "D&D 3.5e: Ruleset Definitions & Math",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical Tier 2 D&D 3.5e Cartridge protocol key registries (as const), DR/hardness/incorporeal bypass normalizers, and typed semantic tag builders.",
+    "canonicalEntryPoints": [
+      "DR_BYPASS_KEY",
+      "DrBypassKey",
+      "VALID_DR_BYPASS_KEYS",
+      "BYPASS_TAG_PREFIX",
+      "MATERIAL_TAG_PREFIX",
+      "buildBypassTag",
+      "normalizeBypassTag",
+      "hasBypassTag",
+      "DND35E_TAG_PREFIX",
+      "DND35E_ARMOR_TAG",
+      "DnD35ArmorTag",
+      "DND35E_LOAD_TAG",
+      "DnD35LoadTag",
+      "DND35E_ALIGNMENT_TAG",
+      "DnD35AlignmentTag",
+      "DND35E_WIELDING_TAG",
+      "DND35E_NATURAL_LIMB_KEY",
+      "DND35E_TRAIT_TAG",
+      "DnD35TraitTag",
+      "DND35E_IMMUNITY_KEY",
+      "DnD35ImmunityKey",
+      "buildWeaponTag",
+      "buildNaturalLimbTag",
+      "buildNaturalLimbMagicTag"
+    ],
+    "ownershipBoundary": {
+      "includes": "Fixed D&D 3.5e mechanical tag vocabularies, DR bypass normalization helpers, and namespace prefix builders.",
+      "excludes": "Tier 3 content IDs (spells, items, feats, races) or Tier 1 Console globals."
+    },
+    "antiPatterns": [
+      "Never duplicate raw 'bypass:*', 'trait:*', 'armor:*', or 'natural_limb:*' protocol literals outside protocol_keys.constants.ts."
+    ]
+  },
   "src/rendering/ui/cartridges/dnd35e/DnD35eInspector.tsx": {
     "domain": "D&D 3.5e: Tactical UI & Character Sheet",
     "tier": "tier2_ui",
@@ -122,6 +200,21 @@
     },
     "antiPatterns": [
       "Do not duplicate spell slot math outside src/rulesets/dnd35e/magic/spellbook_slots.ts."
+    ]
+  },
+  "src/rendering/ui/cartridges/dnd35e/DnD35eWorkbenchModal.tsx": {
+    "domain": "D&D 3.5e: Tactical UI & Character Sheet",
+    "tier": "tier2_ui",
+    "responsibility": "Preact Enchanting & Augment Workbench modal for permanent weapon/armor upgrades, MIC Table 6-11 slot composition, and Augment Crystal socketing.",
+    "canonicalEntryPoints": [
+      "DnD35eWorkbenchModal"
+    ],
+    "ownershipBoundary": {
+      "includes": "Preact Workbench UI controls and item inspection panels.",
+      "excludes": "SRD/MIC crafting math and socket mutations (owned by src/rulesets/dnd35e/equipment/item_crafting.ts)."
+    },
+    "antiPatterns": [
+      "Do not duplicate SRD pricing or socket compatibility checks outside src/rulesets/dnd35e/equipment/item_crafting.ts."
     ]
   },
   "src/rendering/ui/cartridges/dnd35e/DnD35eSpellbookPanes.tsx": {
@@ -347,6 +440,24 @@
       "Do not branch on specific feat IDs to determine selectable targets; read feat.repeatable metadata."
     ]
   },
+  "src/rendering/ui/cartridges/dnd35e/DnD35eSharedManeuversStep.tsx": {
+    "domain": "D&D 3.5e: Tactical UI & Character Sheet",
+    "tier": "tier2_ui",
+    "responsibility": "Shared Preact 2-pane Martial Maneuvers & Stances selector (with discipline filters, fuzzy search, even-level swapping, and inspector) reused by Character Creation and Level-Up.",
+    "canonicalEntryPoints": [
+      "DnD35eSharedManeuversStepProps",
+      "DnD35eSharedManeuversStep",
+      "CharBuilderManeuversStepProps",
+      "CharBuilderManeuversStep"
+    ],
+    "ownershipBoundary": {
+      "includes": "Shared maneuver/stance picker UI and CharBuilderManeuversStep wrapper.",
+      "excludes": "Maneuver legality validation (owned by src/rulesets/dnd35e/combat/initiator.ts)."
+    },
+    "antiPatterns": [
+      "Never duplicate maneuver or stance picker UI inside CharBuilderModal or LevelUpModal."
+    ]
+  },
   "src/rendering/ui/cartridges/dnd35e/DnD35eSharedSkillsStep.tsx": {
     "domain": "D&D 3.5e: Tactical UI & Character Sheet",
     "tier": "tier2_ui",
@@ -438,6 +549,7 @@
     "canonicalEntryPoints": [
       "SpellCastUIRequest",
       "initiateSpellCastFromUI",
+      "initiatePsionicAbilityFromUI",
       "dispatchSpellCastFromLiveUI"
     ],
     "ownershipBoundary": {
@@ -499,7 +611,8 @@
       "consumeMoveActionFromBudget",
       "downgradeStandardToMove",
       "consumeMovementStepFt",
-      "takeFiveFootStep"
+      "takeFiveFootStep",
+      "canAffordActionCost"
     ],
     "ownershipBoundary": {
       "includes": "Coordinating facade and primary orchestration exports declared directly in src/rulesets/dnd35e/action_economy.ts.",
@@ -1066,6 +1179,27 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/combat_exchange_phases.ts."
     ]
   },
+  "src/rulesets/dnd35e/combat/harrier_orders.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves harrier companion tactical orders (Swift-action Harry 30 ft., automatic turn-start Baffle Will save, automatic Falter follow and 5-ft step AoO provocation).",
+    "canonicalEntryPoints": [
+      "HARRIER_COMMAND_RANGE_FT",
+      "HARRIED_STATUS_ID",
+      "BAFFLED_STATUS_ID",
+      "findActiveHarrierCompanion",
+      "executeHarrierHarryCommand",
+      "evaluateHarrierBaffleOnTurnStart",
+      "evaluateHarrierFalterOnMovementStep"
+    ],
+    "ownershipBoundary": {
+      "includes": "Harrier tactical order resolution and AoO suppression/provocation hooks.",
+      "excludes": "Companion spawning and template scaling (owned by companions.ts)."
+    },
+    "antiPatterns": [
+      "Do not hardcode specific class IDs or companion names; gate strictly on companion_ability:* tags."
+    ]
+  },
   "src/rulesets/dnd35e/combat/combat_exchange_pipeline.ts": {
     "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
     "tier": "tier2_cartridge",
@@ -1255,6 +1389,48 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/pool_ability_resolver.ts."
     ]
   },
+  "src/rulesets/dnd35e/combat/invariant_enforcement.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Enforces declarative Vow/Oath/Alignment invariant profiles, HD-tiered exalted feat scaling, Ex-Righteous Cohort suppression, Aura of Menace & Calm proximity checks, and BoED melee hit effects.",
+    "canonicalEntryPoints": [
+      "syncActorInvariantTracksFromEntityData",
+      "evaluateActorGearInvariants",
+      "evaluateActorAlignmentInvariants",
+      "evaluateActorCombatActionInvariants",
+      "onActorInvariantStateChangedHandler",
+      "atoneActorInvariantTrack",
+      "evaluatePeaceAndMenaceAuras",
+      "clearBreakOnHitAurasAndGrantImmunity",
+      "resolveMeleeHitExaltedAndAuraTriggers"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure declarative D&D 3.5e BoED invariant checking, HD-tiered feat resolution, and aura/ravage melee triggers.",
+      "excludes": "Generic component storage (owned by src/systems/invariant_track.system.ts)."
+    },
+    "antiPatterns": [
+      "Do not branch on specific feat IDs or template IDs inside invariant enforcement functions."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/invariant_scaling.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Provides pure acyclic HD-tiered feat scaling, energy resistance merging, invariant profile collection, and Save DC modifier evaluation helpers.",
+    "canonicalEntryPoints": [
+      "getActorTotalHitDice",
+      "collectActorInvariantProfiles",
+      "resolveEffectiveEnergyResistance",
+      "syncFeatHdTieredGrantsAndModifiers",
+      "resolveActorSaveDcBonusFromModifiers"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure acyclic data helpers for HD-tiered feat effects, suppression-aware energy resistances, and save DC modifiers.",
+      "excludes": "Component mutation and combat/aura resolution (owned by src/rulesets/dnd35e/combat/invariant_enforcement.ts)."
+    },
+    "antiPatterns": [
+      "Do not import saving_throw_resolver.ts or spatial resolvers inside invariant_scaling.ts."
+    ]
+  },
   "src/rulesets/dnd35e/combat/retaliation_resolver.ts": {
     "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
     "tier": "tier2_cartridge",
@@ -1409,6 +1585,47 @@
     "antiPatterns": [
       "Never inspect EquipmentComponent.slots or item tags for weapon properties directly in combat resolvers or UI views.",
       "Never use pre-Stage-1 dndData.sizeCategory when evaluating weapon effort shifts (must use post-Stage-1 effectiveSize)."
+    ]
+  },
+  "src/rulesets/dnd35e/equipment/item_activation.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Activates declarative item and enhancement abilities using ResourcePool charges and action-budget grants or temporary overlays.",
+    "canonicalEntryPoints": [
+      "resolveItemAbilityDescriptor",
+      "activateEquippedItemAbility"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/equipment/item_activation.ts.",
+      "excludes": "External UI state or crafting pricing math."
+    },
+    "antiPatterns": [
+      "Do not duplicate item ability activation outside src/rulesets/dnd35e/equipment/item_activation.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/equipment/item_crafting.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "SRD magic item pricing, crafting GP/XP/days calculation, enhancement & Augment Crystal compatibility validators, and MIC Table 6-11 slot composition.",
+    "canonicalEntryPoints": [
+      "resolveCraftingRules",
+      "resolveItemHardnessAndHp",
+      "computeArmorOrWeaponBasePriceGp",
+      "computeCommonEffectPriceGp",
+      "computeCombinedItemMarketPriceGp",
+      "computeCraftingCostAndDays",
+      "validateEnhancementCompatibility",
+      "validateSocketAttachment",
+      "attachSocketToItem",
+      "detachSocketFromItem",
+      "applyWorkbenchEnchantment"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/equipment/item_crafting.ts.",
+      "excludes": "Tier 1 inventory ownership traversal or UI rendering."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/equipment/item_crafting.ts."
     ]
   },
   "src/rulesets/dnd35e/equipment/item_inheritance.ts": {
@@ -1631,6 +1848,44 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/magic/spell_aura_resolver.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/spell_subtarget.ts": {
+    "domain": "D&D 3.5e: Layer 6 — Vancian Magic & Fields",
+    "tier": "tier2_cartridge",
+    "responsibility": "Enumerates valid item, natural weapon limb, and agnostic bulk-class (all_matching) sub-target candidates for D&D 3.5e spells and formats explicit ownership-aware cast log messages.",
+    "canonicalEntryPoints": [
+      "itemMatchesOverlayFilter",
+      "collectActorNaturalLimbCandidates",
+      "collectActorSubTargetCandidates",
+      "collectDnD35eSpellSubTargetCandidates",
+      "findNaturalLimbCandidate",
+      "resolveItemOwnershipRelation",
+      "formatSubTargetCastMessage"
+    ],
+    "ownershipBoundary": {
+      "includes": "Declarative item/limb filtering, multi-hand & multi-limb candidate enumeration, and cast message formatting.",
+      "excludes": "Tier 1 modal rendering or direct targeting-state UI mutations."
+    },
+    "antiPatterns": [
+      "Do not hardcode specific spell IDs or creature-type names when enumerating sub-target candidates."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/channel_spell.ts": {
+    "domain": "D&D 3.5e: Layer 6 — Vancian Magic & Fields",
+    "tier": "tier2_cartridge",
+    "responsibility": "Implements weapon-stored spell channeling (Move action to bind creature-targeting spell onto equipped melee weapon and single-target SR/Save discharge on melee hit).",
+    "canonicalEntryPoints": [
+      "findActiveChannelSpellProfile",
+      "channelSpellIntoWeapon",
+      "dischargeChanneledSpellOnHit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Channel Spell slot validation, ItemOverlayEntry storage with FIFO eviction, and hit discharge.",
+      "excludes": "General spell targeting and AoE resolution (owned by spell_cast_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Do not hardcode spell lists or class IDs; read DnD35ChannelSpellProfile declaratively."
     ]
   },
   "src/rulesets/dnd35e/magic/spell_cast_effects.ts": {
@@ -1982,6 +2237,21 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/modifiers/dag_resolver.ts."
     ]
   },
+  "src/rulesets/dnd35e/modifiers/dynamic_formulas.ts": {
+    "domain": "D&D 3.5e: Layer 1 — Math, Bonus Stacking & Stat DAG",
+    "tier": "tier2_cartridge",
+    "responsibility": "Evaluates dynamic live-state valueFormula expressions (e.g., highest_available_spell_level for Reserve Feats like Holy Warrior) before Stat DAG resolution.",
+    "canonicalEntryPoints": [
+      "resolveDynamicModifierValues"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/modifiers/dynamic_formulas.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/modifiers/dynamic_formulas.ts."
+    ]
+  },
   "src/rulesets/dnd35e/modifiers/provenance.ts": {
     "domain": "D&D 3.5e: Layer 1 — Math, Bonus Stacking & Stat DAG",
     "tier": "tier2_cartridge",
@@ -2082,6 +2352,23 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/progression.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/progression/action_points.ts": {
+    "domain": "D&D 3.5e: Character Builder, Progression & Ledger",
+    "tier": "tier2_cartridge",
+    "responsibility": "Computes campaign-configurable Action Points pool capacities (none / eberron / unearthed_arcana) and Nd6-keep-highest spend rolls.",
+    "canonicalEntryPoints": [
+      "computeActionPointPoolMax",
+      "computeActionPointDieCount",
+      "rollActionPointBonus"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/progression/action_points.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/progression/action_points.ts."
     ]
   },
   "src/rulesets/dnd35e/progression/class_features_xp.ts": {
@@ -2528,7 +2815,11 @@
       "measureFootprintToTileDistanceFt",
       "computeTacticalLandSpeedWithArmor",
       "resolveDnD35eActorSpatialProfile",
-      "syncDnD35eActorSpatialFootprint"
+      "syncDnD35eActorSpatialFootprint",
+      "ActorMeleeReachBand",
+      "resolveActorMeleeReachBand",
+      "isWithinMeleeReachBand",
+      "isTargetWithinMeleeReach"
     ],
     "ownershipBoundary": {
       "includes": "Pure implementation and exports for src/rulesets/dnd35e/spatial/footprint_resolver.ts.",
@@ -3002,8 +3293,10 @@
     "canonicalEntryPoints": [
       "QuickcastUIState",
       "QuickcastSpellTile",
+      "QuickcastPsionicTile",
       "QuickcastLevelRow",
       "QuickcastClassSection",
+      "QuickcastPsionicsSection",
       "QuickcastPanelViewModel",
       "buildDnD35eQuickcastModel"
     ],
@@ -3197,6 +3490,260 @@
     },
     "antiPatterns": [
       "Do not branch on specific spell IDs instead of declarative lang:* and trait:* tags."
+    ]
+  },
+  "src/rulesets/dnd35e/types/system/maneuver_system.types.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Zod schemas and TypeScript types for Tome of Battle martial disciplines, strikes, stances, and class initiator progression profiles.",
+    "canonicalEntryPoints": [
+      "DnD35MartialDisciplineSchema",
+      "DnD35MartialDiscipline",
+      "DnD35ManeuverStrikeProfileSchema",
+      "DnD35ManeuverStrikeProfile",
+      "DnD35ManeuverStanceProfileSchema",
+      "DnD35ManeuverStanceProfile",
+      "DnD35ManeuverDefinitionSchema",
+      "DnD35ManeuverDefinition",
+      "DnD35ClassInitiatorProfileSchema",
+      "DnD35ClassInitiatorProfile"
+    ],
+    "ownershipBoundary": {
+      "includes": "Declarative Zod contracts for Tier 3 maneuver JSONs and class initiator profiles.",
+      "excludes": "Runtime maneuver resolution or HUD projection."
+    },
+    "antiPatterns": [
+      "Do not duplicate maneuver or stance Zod definitions outside maneuver_system.types.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/initiator.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Computes D&D 3.5e Initiator Level (full + half non-initiator), max learnable maneuver level, discipline counts, shared maneuver/stance/feat validation (SPOC #6), tactical deck policy aggregation, and actor deck/buffer synchronization.",
+    "canonicalEntryPoints": [
+      "DISCIPLINE_KEY_SKILL_MAP",
+      "countBaseFeatOccurrences",
+      "computeActorInitiatorLevel",
+      "computeMaxLearnableManeuverLevel",
+      "countKnownManeuversByDiscipline",
+      "collectActorTacticalDeckPolicies",
+      "lookupInitiatorMatrixCount",
+      "ManeuverSelectionValidationParams",
+      "ManeuverValidationResult",
+      "validateActorManeuverAndStanceSelections",
+      "validateManeuverGrantingFeats",
+      "syncActorTacticalDecksAndDelayedBuffer"
+    ],
+    "ownershipBoundary": {
+      "includes": "Initiator level math, discipline key-skill mapping, shared maneuver/stance validation, and synchronization of Tier 1 TacticalDeck and DelayedDamageBuffer components from actor progression.",
+      "excludes": "Melee strike resolution or healing application."
+    },
+    "antiPatterns": [
+      "Do not hardcode Crusader/Swordsage/Warblade or Martial Study/Stance IDs instead of reading class.initiatorProfile and feat.grantsManeuverSelection."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/saving_throw_resolver.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic SPOC #3 orchestrator for live actor saving throws (resolveSavingThrow + Evasion/Mettle + automatic failed_save_reroll pool consumption like Zealous Surge) shared across spells, auras, pools, harrier orders, and terrain hazards.",
+    "canonicalEntryPoints": [
+      "ActorSavingThrowParams",
+      "ActorSavingThrowResult",
+      "resolveActorSavingThrow"
+    ],
+    "ownershipBoundary": {
+      "includes": "Live actor saving throw resolution, Mettle override lookup, and failed-save reroll pool consumption.",
+      "excludes": "Importing dnd35e_dag_adapter.ts (must remain acyclic so spell_aura_resolver.ts can call it safely)."
+    },
+    "antiPatterns": [
+      "Never roll raw d20 saves inline or re-implement failed_save_reroll loops outside saving_throw_resolver.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/maneuver_healing.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic healing helper integrating D&D 3.5e healing with Steely Resolve heal-priority toggles and active Martial Stance on-hit healing (e.g. Martial Spirit).",
+    "canonicalEntryPoints": [
+      "resolveSteelyResolveHealPriority",
+      "applyDnD35eHealingToActor",
+      "resolveActiveMartialStanceDefinition",
+      "selectBestHealingRecipient",
+      "resolveActiveMartialStanceOnHitHeal"
+    ],
+    "ownershipBoundary": {
+      "includes": "Delayed-buffer-aware D&D 3.5e actor healing and stance-triggered on-hit healing selection.",
+      "excludes": "Maneuver deck expenditure or full melee strike orchestration (owned by maneuver_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Do not import combat_exchange_pipeline.ts or maneuver_resolver.ts into maneuver_healing.ts (must remain acyclic leaf helper)."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/maneuver_resolver.ts": {
+    "domain": "D&D 3.5e: Tome of Battle — Initiators & Maneuvers",
+    "tier": "tier2_cartridge",
+    "responsibility": "Executes Tome of Battle martial strike and stance initiations against creatures or structural objects through the live combat pipeline and TacticalDeck expenditure.",
+    "canonicalEntryPoints": [
+      "ManeuverInitiationOptions",
+      "executeDnD35eManeuverInitiation"
+    ],
+    "ownershipBoundary": {
+      "includes": "Coordinating strike overlays (extra dice, DR/hardness bypass, on-hit status, on-hit healing), object durability strikes, and stance switching.",
+      "excludes": "Core combat strike damage pipeline internals (owned by combat_exchange_pipeline.ts)."
+    },
+    "antiPatterns": [
+      "Do not branch on specific maneuver IDs; read declarative strike/stance profiles from maneuver JSON definitions."
+    ]
+  },
+  "src/rulesets/dnd35e/types/system/incarnum_system.types.ts": {
+    "domain": "D&D 3.5e: Magic of Incarnum & Chakra Binds",
+    "tier": "tier2_cartridge",
+    "responsibility": "Zod schemas for D&D 3.5e Magic of Incarnum soulmelds, chakra bind effects, teleport profiles, and class meldshaper progression matrices.",
+    "canonicalEntryPoints": [
+      "DnD35ChakraIdSchema",
+      "DnD35SoulmeldTeleportProfileSchema",
+      "DnD35SoulmeldChakraBindEffectSchema",
+      "DnD35SoulmeldDefinitionSchema",
+      "DnD35ClassMeldshaperProfileSchema"
+    ],
+    "ownershipBoundary": {
+      "includes": "Zod schema definitions for soulmelds, chakras, and class meldshaping progressions.",
+      "excludes": "Runtime Essentia allocation and soulmeld simulation logic (owned by src/rulesets/dnd35e/magic/incarnum.ts)."
+    },
+    "antiPatterns": [
+      "Do not hardcode Tier 3 soulmeld or class IDs in schema literals."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/incarnum.ts": {
+    "domain": "D&D 3.5e: Magic of Incarnum & Chakra Binds",
+    "tier": "tier2_cartridge",
+    "responsibility": "Evaluates Magic of Incarnum HD-based Essentia Capacity, class meldshaping limits (CON - 10), feat-granted soulmelds, Chakra Binds with physical slot locks vs. virtual Totem bind, dynamic natural-weapon injection, Swift Essentia reinvestment, and soulmeld teleportation.",
+    "canonicalEntryPoints": [
+      "ESSENTIA_CAPACITY_BY_HD",
+      "CHAKRA_SLOT_DEFINITIONS",
+      "computeEssentiaCapacityForHd",
+      "computeActorMeldshapingSummary",
+      "resolveSoulmeldEssentiaCapacity",
+      "syncActorIncarnumState",
+      "shapeActorSoulmeld",
+      "unshapeActorSoulmeld",
+      "bindActorSoulmeldToChakra",
+      "unbindActorChakra",
+      "collectActorIncarnumDAGContributions",
+      "reallocateActorEssentia",
+      "resolveSoulmeldTeleportProfile",
+      "initiateSoulmeldTeleportTargeting",
+      "executeSoulmeldTeleport",
+      "parseReallocatePointsEffectId"
+    ],
+    "ownershipBoundary": {
+      "includes": "Incarnum meldshaping summary, shaped/bound soulmeld mutations, chakra slot-lock sync, Essentia reallocation, and soulmeld teleport resolution.",
+      "excludes": "Generic point-pool allocation mechanics (owned by src/systems/point_allocation.system.ts) or equipment slot locking primitives (owned by src/systems/inventory/equipment_slots.ts)."
+    },
+    "antiPatterns": [
+      "Do not branch on specific soulmeld IDs such as blink_shirt or girallon_arms in TypeScript code; read declarative teleportAbility and boundEffectsByChakra from systemContent.soulmelds."
+    ]
+  },
+  "src/rendering/ui/cartridges/dnd35e/DnD35eSheetIncarnumPanel.tsx": {
+    "domain": "D&D 3.5e: Magic of Incarnum & Chakra Binds",
+    "tier": "tier2_ui",
+    "responsibility": "Preact Character Sheet Incarnum panel rendering live Essentia capacity/pool readout, interactive soulmeld shaping/unshaping, Chakra Bind toggles, and Swift-action Essentia steppers.",
+    "canonicalEntryPoints": [
+      "DnD35eSheetIncarnumPanelProps",
+      "DnD35eSheetIncarnumPanel"
+    ],
+    "ownershipBoundary": {
+      "includes": "Character sheet meldshaping panel, Chakra bind buttons, and Essentia allocation steppers.",
+      "excludes": "Incarnum capacity calculation, Chakra bind validation, and Essentia mutations (owned by src/rulesets/dnd35e/magic/incarnum.ts)."
+    },
+    "antiPatterns": [
+      "Do not hardcode specific soulmeld IDs or capacity tables in UI components."
+    ]
+  },
+  "src/rendering/ui/cartridges/dnd35e/DnD35eSharedSoulmeldsStep.tsx": {
+    "domain": "D&D 3.5e: Magic of Incarnum & Chakra Binds",
+    "tier": "tier2_ui",
+    "responsibility": "Shared 2-pane Preact Soulmeld Selection step used across Character Creation and Level-Up modals for meldshaping classes.",
+    "canonicalEntryPoints": [
+      "DnD35eSharedSoulmeldsStepProps",
+      "DnD35eSharedSoulmeldsStep",
+      "CharBuilderSoulmeldsStepProps",
+      "CharBuilderSoulmeldsStep"
+    ],
+    "ownershipBoundary": {
+      "includes": "Class-filtered Soulmeld selection picker and Chakra bind detail inspector.",
+      "excludes": "Meldshaping limits and character hydration (owned by src/rulesets/dnd35e/magic/incarnum.ts and builder_hydrator_*.ts)."
+    },
+    "antiPatterns": [
+      "Do not hardcode Totemist or Incarnate lists; inspect classDef.meldshaperProfile.meldshaperListId declaratively."
+    ]
+  },
+  "src/rulesets/dnd35e/types/system/psionics_system.types.ts": {
+    "domain": "D&D 3.5e: XPH Psionics & Psi-Like Abilities",
+    "tier": "tier2_cartridge",
+    "responsibility": "Zod schemas for XPH Psionic powers, augmentation ladders, immediate save/defense reaction descriptors, and HD-based PLA unlock entries.",
+    "canonicalEntryPoints": [
+      "DnD35PsionicDisciplineSchema",
+      "DnD35PsionicAugmentationSchema",
+      "DnD35PsionicImmediateReactionSchema",
+      "DnD35PsionicPowerDefinitionSchema",
+      "DnD35PlaUnlockEntrySchema"
+    ],
+    "ownershipBoundary": {
+      "includes": "Zod schema definitions for psionic powers, augmentations, immediate reactions, and template/race PLA unlock progression.",
+      "excludes": "Runtime power manifestation, augmentation math, PR/SR checks, and immediate reaction evaluation (owned by psionics_scaling.ts, psionics_resolver.ts, resistance_resolver.ts, and immediate_reactions.ts)."
+    },
+    "antiPatterns": [
+      "Do not hardcode Tier 3 power IDs or template unlock tables inside schema definitions."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/resistance_resolver.ts": {
+    "domain": "D&D 3.5e: XPH Psionics & Magic Resistance Transparency",
+    "tier": "tier2_cartridge",
+    "responsibility": "Single-Point-of-Contact (SPOC) resolver computing effective SR and PR honoring campaign psionicsMagicTransparency, reactive PR/SR floors, conditional resistance modifiers, penetration checks, and incoming magic/psionic damage mitigation (e.g., Intellect Fortress).",
+    "canonicalEntryPoints": [
+      "resolveActorSpellAndPowerResistance",
+      "resolveEffectiveResistanceAgainstEffect",
+      "rollResistancePenetrationCheck",
+      "applyMagicPsionicDamageMitigation"
+    ],
+    "ownershipBoundary": {
+      "includes": "Effective SR/PR computation, Psionics-Magic Transparency switching, CL/ML penetration rolls, and reactive spell/psionic damage halving.",
+      "excludes": "Individual spell effect resolution and psionic augmentation math."
+    },
+    "antiPatterns": [
+      "Do not read targetDndData.spellResistance inline in spell, maneuver, or psionic callers; always route through resolveEffectiveResistanceAgainstEffect."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/psionics_scaling.ts": {
+    "domain": "D&D 3.5e: XPH Psionics & Psi-Like Abilities",
+    "tier": "tier2_cartridge",
+    "responsibility": "Pure acyclic leaf helper parsing psionic/PLA effect IDs and evaluating Manifester Level, XPH PP augmentation caps, auto-augmented PLA scaling, Save DCs, durations, damage/heal dice, and granted PR.",
+    "canonicalEntryPoints": [
+      "parsePsionicEffectId",
+      "resolvePsionicPowerScale"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure scaling math and effect ID parsing safe for import by turn budget, immediate reactions, resolvers, and UI projectors.",
+      "excludes": "GameState mutation, resource consumption, saving throws, and damage dispatch (owned by psionics_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Do not import heavy combat or lifecycle modules here; keep psionics_scaling.ts an acyclic leaf module."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/psionics_resolver.ts": {
+    "domain": "D&D 3.5e: XPH Psionics & Psi-Like Abilities",
+    "tier": "tier2_cartridge",
+    "responsibility": "Runtime execution SPOC for Psionic Powers and auto-augmented Psi-Like Abilities, handling action/PP/PLA pool charges, PR/SR transparency checks, Mind-Affecting immunity, Save resolution, stat modifier buffs, self-healing, damage, and Psychic Crush HP drops.",
+    "canonicalEntryPoints": [
+      "initiatePsionicAbilityUse",
+      "executePsionicPower"
+    ],
+    "ownershipBoundary": {
+      "includes": "Psionic power targeting setup and execution, PP/PLA expenditure, and psionic effect resolution.",
+      "excludes": "Turn-budget pure scaling inspection (psionics_scaling.ts) and UI presentation."
+    },
+    "antiPatterns": [
+      "Do not hardcode specific power IDs in resolver branches; drive all power effects from DnD35PsionicPowerDefinition JSON fields."
     ]
   }
 }

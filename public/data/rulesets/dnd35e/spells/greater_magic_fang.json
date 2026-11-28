@@ -1,0 +1,63 @@
+{
+  "greater_magic_fang": {
+    "id": "greater_magic_fang",
+    "name": "Greater Magic Fang",
+    "description": "Grants one natural weapon or unarmed strike of the subject a +1 enhancement bonus on attack and damage rolls per four caster levels (maximum +5), or grants all of the subject's natural weapons a +1 enhancement bonus.",
+    "level": 3,
+    "levelByClass": {
+      "druid": 3,
+      "ranger": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "item_overlay",
+        "unitId": "greater_magic_fang_unit",
+        "targetRole": "primary_target",
+        "targetItemFilter": "natural_weapon",
+        "enhancementScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 4,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 5
+        },
+        "allMatchingOption": {
+          "label": "All Natural Weapons",
+          "fixedBonusMagnitude": 1
+        },
+        "emitsTargetItemTag": "greater_magic_fang_active"
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "weapon_buff"
+    ]
+  }
+}

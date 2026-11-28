@@ -7,7 +7,14 @@ import { type EntityId, type GameState, UIMode } from '../../types/game-state.ty
 import type { ApplyIntent, ApplyIntentTarget } from '../../types/intents/interaction.intents.ts';
 import { isHostile } from '../../utils/faction.ts';
 import { executeDnD35eChargeAction, validateChargeLine } from './combat/charge_resolver.ts';
+import {
+  executeHarrierHarryCommand,
+  findActiveHarrierCompanion,
+  HARRIER_COMMAND_RANGE_FT
+} from './combat/harrier_orders.ts';
+import { DND35E_ABILITY_TAG } from './constants/protocol_keys.constants.ts';
 import { aggregateProgressionChassis } from './progression.ts';
+import { measureFootprintToFootprintDistanceFt } from './spatial/footprint_resolver.ts';
 import { resolveMonsterLoreCheck, TAKE_10_VALUE, UMD_ACTIVATE_WAND_DC } from './skills.ts';
 import { resolveDungeonSkillVerb } from './skills/dungeon_skill_verbs.ts';
 import {
@@ -71,6 +78,28 @@ export function resolveDnD35eSkillVerb(
     }
     return executeDnD35eChargeAction(state, intent.entityId, targetEntityId);
   }
+  if (intent.verb === 'order_harry') {
+    let targetEntityId: EntityId | undefined;
+    if (intent.target.type === 'entity') {
+      targetEntityId = intent.target.entityId;
+    } else if (intent.target.type === 'tile') {
+      const actorPos = getComponent(state, intent.entityId, ComponentType.Position);
+      const targetZ = intent.target.z ?? actorPos?.z ?? 0;
+      const candidates = getEntitiesAtPosition(state, intent.target.x, intent.target.y, targetZ);
+      targetEntityId = candidates.find((id) => {
+        if (id === intent.entityId) return false;
+        const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
+        return fighter !== undefined && fighter.hp > 0 && isHostile(state, intent.entityId, id);
+      });
+    }
+    if (targetEntityId === undefined) {
+      return {
+        state: addMessage(state, '[Harry] Select a living hostile target.', MessageLogCategory.System),
+        success: false
+      };
+    }
+    return executeHarrierHarryCommand(state, intent.entityId, targetEntityId);
+  }
   return resolveDungeonSkillVerb(state, intent) ?? resolveSocialCombatSkillVerb(state, intent);
 }
 
@@ -103,6 +132,28 @@ export function getDnD35eValidVerbsForTarget(
     if (hostileTargetId !== undefined && validateChargeLine(state, sourceEntityId, hostileTargetId).valid) {
       verbs.add('charge');
     }
+    if (
+      hostileTargetId !== undefined &&
+      findActiveHarrierCompanion(state, sourceEntityId, DND35E_ABILITY_TAG.CompanionHarry) !== undefined
+    ) {
+      const srcPos = getComponent(state, sourceEntityId, ComponentType.Position);
+      const tgtPos = getComponent(state, hostileTargetId, ComponentType.Position);
+      if (srcPos && tgtPos) {
+        const distFt = measureFootprintToFootprintDistanceFt(
+          srcPos.x,
+          srcPos.y,
+          srcPos.footprintWidth ?? 1,
+          srcPos.footprintHeight ?? 1,
+          tgtPos.x,
+          tgtPos.y,
+          tgtPos.footprintWidth ?? 1,
+          tgtPos.footprintHeight ?? 1
+        );
+        if (distFt <= HARRIER_COMMAND_RANGE_FT) {
+          verbs.add('order_harry');
+        }
+      }
+    }
   } else if (target.type === 'entity') {
     if (getComponent(state, target.entityId, ComponentType.Lock) !== undefined) {
       verbs.add('unlock');
@@ -130,6 +181,31 @@ export function getDnD35eValidVerbsForTarget(
       validateChargeLine(state, sourceEntityId, target.entityId).valid
     ) {
       verbs.add('charge');
+    }
+    if (
+      target.entityId !== sourceEntityId &&
+      targetFighter !== undefined &&
+      targetFighter.hp > 0 &&
+      isHostile(state, sourceEntityId, target.entityId) &&
+      findActiveHarrierCompanion(state, sourceEntityId, DND35E_ABILITY_TAG.CompanionHarry) !== undefined
+    ) {
+      const srcPos = getComponent(state, sourceEntityId, ComponentType.Position);
+      const tgtPos = getComponent(state, target.entityId, ComponentType.Position);
+      if (srcPos && tgtPos) {
+        const distFt = measureFootprintToFootprintDistanceFt(
+          srcPos.x,
+          srcPos.y,
+          srcPos.footprintWidth ?? 1,
+          srcPos.footprintHeight ?? 1,
+          tgtPos.x,
+          tgtPos.y,
+          tgtPos.footprintWidth ?? 1,
+          tgtPos.footprintHeight ?? 1
+        );
+        if (distFt <= HARRIER_COMMAND_RANGE_FT) {
+          verbs.add('order_harry');
+        }
+      }
     }
   }
 

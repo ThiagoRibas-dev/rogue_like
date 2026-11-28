@@ -1,0 +1,21 @@
+{
+  "stone_bones": {
+    "id": "stone_bones",
+    "name": "Stone Bones",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "While standing on solid ground, deliver a crushing Stone Dragon strike that hardens your body against retaliation (Tome of Battle p. 84).",
+    "initiationCondition": {
+      "selfTagsAll": ["terrain:solid_ground"]
+    },
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false
+    }
+  }
+}

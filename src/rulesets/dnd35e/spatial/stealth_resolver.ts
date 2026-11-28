@@ -1,4 +1,5 @@
 import { addComponent, getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { getEntityMovementModes } from '../../../systems/movement_displacement.ts';
 import { updateActorTacticalDoctrine } from '../../../systems/stance.system.ts';
@@ -103,12 +104,12 @@ function resolveObserverSensoryProfile(state: GameState, observerId: EntityId): 
   const senses = directSenses ?? dag?.dndData.senses;
   const tags = dag?.selfTags ?? [];
   return {
-    lowLightVision: senses?.lowLightVision ?? tags.includes('trait:low_light_vision'),
-    darkvisionRangeFt: senses?.darkvisionRangeFt ?? (tags.includes('trait:darkvision') ? 60 : 0),
+    lowLightVision: senses?.lowLightVision ?? tags.includes(DND35E_TRAIT_TAG.LowLightVision),
+    darkvisionRangeFt: senses?.darkvisionRangeFt ?? (tags.includes(DND35E_TRAIT_TAG.Darkvision) ? 60 : 0),
     blindsenseRangeFt: senses?.blindsenseRangeFt ?? 0,
     blindsightRangeFt: senses?.blindsightRangeFt ?? 0,
-    tremorsenseRangeFt: senses?.tremorsenseRangeFt ?? (tags.includes('trait:tremorsense') ? 60 : 0),
-    scentRangeFt: senses?.scentRangeFt ?? (tags.includes('trait:scent') ? DEFAULT_SCENT_RANGE_FT : 0)
+    tremorsenseRangeFt: senses?.tremorsenseRangeFt ?? (tags.includes(DND35E_TRAIT_TAG.Tremorsense) ? 60 : 0),
+    scentRangeFt: senses?.scentRangeFt ?? (tags.includes(DND35E_TRAIT_TAG.Scent) ? DEFAULT_SCENT_RANGE_FT : 0)
   };
 }
 
@@ -123,12 +124,12 @@ function hasDirectHostileObserverWithoutConcealment(
   actorPos: PositionComponent,
   selfTags: ReadonlyArray<string>
 ): boolean {
-  if (selfTags.includes('trait:hide_in_plain_sight') || selfTags.includes('feat:hide_in_plain_sight')) {
+  if (selfTags.includes(DND35E_TRAIT_TAG.HideInPlainSight) || selfTags.includes('feat:hide_in_plain_sight')) {
     return false;
   }
   const lightReading = resolveTileLightReading(state, actorPos.x, actorPos.y);
   const isWallAt = (x: number, y: number): boolean => isTileOpaqueWall(state, x, y);
-  const targetInvisible = selfTags.includes('trait:invisible');
+  const targetInvisible = selfTags.includes(DND35E_TRAIT_TAG.Invisible);
 
   for (const otherId of state.entities) {
     if (otherId === actorId) continue;
@@ -359,7 +360,7 @@ export function evaluateStealthDetection(
   const actorDag = evaluateDnD35eEntityDAG(state, stealthActorId);
   const actorSelfTags = actorDag?.selfTags ?? [];
   const hasHideInPlainSight =
-    actorSelfTags.includes('trait:hide_in_plain_sight') || actorSelfTags.includes('feat:hide_in_plain_sight');
+    actorSelfTags.includes(DND35E_TRAIT_TAG.HideInPlainSight) || actorSelfTags.includes('feat:hide_in_plain_sight');
   const actorModes = getEntityMovementModes(state, stealthActorId);
   const actorGrounded = (actorModes?.fly ?? 0) <= 0;
   const lightReading = resolveTileLightReading(state, actorPos.x, actorPos.y);
@@ -444,7 +445,7 @@ export function evaluateStealthDetection(
     // Visual detection when observer has unobstructed Line of Effect
     if (!cover.blocksLineOfEffect) {
       const concealment = evaluateConcealmentAndSenses(lightReading.level, obsPos, actorPos, senses, {
-        ...(actorSelfTags.includes('trait:invisible') ? { targetInvisible: true } : {}),
+        ...(actorSelfTags.includes(DND35E_TRAIT_TAG.Invisible) ? { targetInvisible: true } : {}),
         targetGrounded: actorGrounded
       });
 

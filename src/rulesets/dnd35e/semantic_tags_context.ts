@@ -1,4 +1,5 @@
 import { getComponent } from '../../core/ecs.ts';
+import { getTileDefAt } from '../../map/map_accessor.ts';
 import { resolveAreaEnvironmentProfile } from '../../systems/world_clock.system.ts';
 import type { AreaEnvironmentType } from '../../types/campaign.types.ts';
 import {
@@ -6,6 +7,7 @@ import {
   type EquipmentComponent,
   type ItemComponent,
   type PositionComponent,
+  type ResourcePoolComponent,
   type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../types/components.types.ts';
@@ -26,9 +28,11 @@ export interface SituationalTagContext {
   readonly doctrine?: TacticalDoctrineComponent | undefined;
   readonly activeStatusEffectIds?: ReadonlyArray<string> | undefined;
   readonly activeStatusGrantedTags?: ReadonlyArray<string> | undefined;
+  readonly activePoolIds?: ReadonlyArray<string> | undefined;
   readonly environmentType?: AreaEnvironmentType | undefined;
   readonly phaseId?: string | undefined;
   readonly lightReading?: TileLightReading | undefined;
+  readonly terrainSurface?: 'solid_ground' | 'airborne' | 'swimming' | undefined;
 }
 
 /** Minimum armor bonus threshold heuristic for Heavy Armor when no item tag is present. */
@@ -180,6 +184,27 @@ export function resolveEntitySituationalTagContext(
     dndData.anatomyBodyPlan === 'quadruped'
   ).loadTier;
 
+  const poolComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const activePoolIds = poolComp
+    ? Object.entries(poolComp.pools)
+        .filter(([, entry]) => entry.current > 0)
+        .map(([poolId]) => poolId)
+    : [];
+
+  let terrainSurface: SituationalTagContext['terrainSurface'] = 'solid_ground';
+  if ((pos?.z ?? 0) > 0) {
+    terrainSurface = 'airborne';
+  } else if (pos) {
+    const tileDef = getTileDefAt(state, pos.x, pos.y, pos.z ?? 0);
+    if (
+      tileDef?.hazardKind === 'deep_water' ||
+      tileDef?.tags?.includes('deep_water') ||
+      tileDef?.tags?.includes('swimming')
+    ) {
+      terrainSurface = 'swimming';
+    }
+  }
+
   return {
     armorCategory,
     hasShield,
@@ -188,8 +213,10 @@ export function resolveEntitySituationalTagContext(
     environmentType: envProfile.environmentType,
     phaseId: envProfile.clock.phaseId,
     lightReading,
+    terrainSurface,
     ...(doctrine !== undefined ? { doctrine } : {}),
     ...(activeStatusEffectIds.length > 0 ? { activeStatusEffectIds } : {}),
-    ...(activeStatusGrantedTags.length > 0 ? { activeStatusGrantedTags } : {})
+    ...(activeStatusGrantedTags.length > 0 ? { activeStatusGrantedTags } : {}),
+    ...(activePoolIds.length > 0 ? { activePoolIds } : {})
   };
 }

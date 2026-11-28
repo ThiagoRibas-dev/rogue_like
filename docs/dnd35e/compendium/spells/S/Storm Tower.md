@@ -1,0 +1,40 @@
+# Storm Tower
+*(Abjuration [Air] — Complete Divine 182; Forgotten Realms: Magic of Faerûn 125; Spell Compendium 210)*
+
+- **Level:** Druid 7, Metal Master 7, Shaman (Kalamar) 7, Spirit Shaman 7, Wild Reaper 7, Wind Walker 7, Winter Warden 7
+- **School:** Abjuration [Air]
+- **Components:** V, S
+- **Casting Time:** 1 round
+- **Range:** Long (400ft + 40ft / level)
+- **Target/Effect/Area:** One ship
+- **Duration:** 1 round / level (D)
+- **Saving Throw:** Fortitude negates; see text
+- **Spell Resistance:** Yes
+
+---
+
+## Description
+
+You form an enormous tower of dark, swirling storm clouds and howling wind. A storm tower absorbs any electricity damage dealt to those within it. Magic missiles cannot be cast into, out of, or within a storm tower. The storm tower is composed of windstorm-strength winds (DMG 95), making ranged attacks impossible within it, though it has no effect on the movement of creatures within it. However, only Gargantuan or Colossal creatures can pass through the outer edge of the storm tower; all creatures of smaller size must succeed on a Fortitude saving throw to enter; otherwise, they are checked at the edge. Anyone within a storm tower has concealment relative to those outside the tower. The howling winds of a storm tower also apply a – 10 penalty on Listen checks made within 50 feet of it (including all those made inside the tower).  You can fly at a speed of 40 feet, and you gain immunity to thrown weapons and projectile ranged attacks. You are completely unaffected by natural or magical wind, easily able to hold your position and not subject to other adverse effects of extreme wind. Finally, you can discharge a bolt of electricity from your eyes once per round. You enemies’ spell resistance applies to these lightning attacks. Doing this is a standard action that does not provoke attacks of opportunity, has a range of 100 feet, and requires a ranged touch attack. You gain a +3 bonus on the attack roll if the opponent is wearing metal armor, made out of metal, or carrying a lot of metal. If you hit, the bolt deals 1d6 points of electricity damage per two caster levels (maximum 10d6), with no saving throw allowed.
+
+
+Stormrunner’s Ward [Stormwrack 122] Abjuration Level: Anagakok 2, Beholder Mage 2, Chameleon 2, Cultist of the Shattered Peak 2, Deathwalker 2, Fleshcrafter 2, Sha’ir 2, Sorcerer/Wizard 2, Soul Reaper 2, Spellthief 2, Suel Arcanamach 2 Components: V, S, M Casting Time: 1 full round Range: Touch Target: One ship Duration: 1 hour / level (D) Saving Throw: None Spell Resistance: No You ward a single ship against foundering and storm damage, making it easier to sail in dangerous weather. You add a +4 bonus on any checks made to sail in severe winds, windstorms, or gales. You also add this bonus to foundering checks and capsizing checks for that ship. This bonus improves by +1 per 4 caster levels, to a maximum of +8. The stormrunner’s ward does nothing to protect the crew from the winds and green water that might roll over the side of the ship. Material Component: Handful of copper powder.
+
+
+ Storm Wall [Dragonlance Campaign Setting 112] Evocation [Electricity] Level: Anagakok 4, Beholder Mage 4, Chameleon 4, Deathwalker 4, Fleshcrafter 4, Sha’ir 4, Sorcerer/Wizard 4, Soul Reaper 4, Sublime Chord 4 Components: V, S, M Casting Time: 1 standard action Range: Medium (100 ft + 10 ft / level) Effect: Opaque sheet of electricity up to 20ft-long / caster level or a ring of lightning with a 5ft-radius / caster level; either form 20ft-high Duration: Concentration + 1 round / level Saving Throw: None; see text Spell Resistance: Yes An immobile, sparking curtain of radiant electricity springs into existence. One side of the wall, selected by you, sends forth miniature bolts of lightning, causing 2d4 points of electricity damage to creatures within 10 feet and 1d4 points of electricity damage to those past 10 feet but within 20 feet. The wall deals this damage when it appears and each round that a creatures enters or remains in the area. In addition, the wall deals 2d4 points of electricity damage plus one point per caster level (maximum +20) to any creature passing through it. The wall deals double damage to metal creatures, creatures wearing metal armor, or carrying lots of metal objects. If you evoke the wall so that it appears where creatures are, each creature takes damage as if passing through the wall. Each such creature can avoid the wall by making a successful Reflex save. (If the creature ends up on the sparking side of the wall, it takes 2d4 points of damage, as normal.) The storm wall can be smothered by using enough dirt or sand to ground the electricity. For each cubic foot of sand used, one corresponding foot of the wall can be smothered. Material Component: A lodestone.
+
+
+ Stormslave [Dragon Magazine 347 77] Enchantment and Evocation [Electricity, Evil] Level: Anagakok 6, Ancestral Speaker 6, Arcane Disciple 6, Archivist 6, Aspirant 6, Beholder Mage 6, Benevolent 6, Chameleon 6, Cleric 6, Crusader (base) 6, Deathwalker 6, Evangelist 6, Favored Soul 6, Fleshcrafter 6, Mystic 6, Sha’ir 6, Sorcerer/Wizard 6, Soul Reaper 6, Sublime Chord 6, Ur-Priest 6 Components: V, S Casting Time: 1 standard action Range: Medium (100 ft + 10 ft / level) Target: One creature Duration: 1 round / level Saving Throw: Reflex partial Spell Resistance: Yes Chains of lightning bind a target, entangling it and dealing 2d6 points of electricity damage each round. A target may escape by taking a full-round action to make a DC 25 Strength check or a DC 30 Escape Artist check. Additionally, the target can choose to free itself from the chains of electricity by submitting to a charm monster effect. The target becomes aware of this option 1 round after the spell is cast. If the target allows this, the storm slave spell ends, and the target is affected as if by charm monster with no Will save (the target is considered to have consciously failed any saving throw). If the target of the storm slave makes its Reflex save, it is not entangled by the lightning and only takes 1d6 points of electricity damage a round. It may still end the spell by allowing itself to be affected by a charm monster effect. A creature that touches the target of the spell, takes 1d6 points of electricity damage.
+
+
+ Stormrage [Complete Divine 182; Forgotten Realms: Magic of Faerûn 125; Spell Compendium 210] Transmutation [Electricity] Level: Ancestral Speaker 8, Arcane Disciple 8, Archivist 8, Aspirant 8, Benevolent 8, Cleric 8, Crusader (base) 8, Druid 8, Evangelist 8, Favored Soul 8, Metal Master 8, Mystic 8, Shaman (Kalamar) 8, Spirit Shaman 8, Ur-Priest 8, Wild Reaper 8, Wind Walker 8, Winter Warden 8 Components: V, S, DF Casting Time: 1 standard action Range: Personal Target: You Duration: 1 minute / level (D) You harness the powers of wind and storm to move, protect yourself, and attack.
+
+
+ Stormvoice [Forgotten Realms: Champions of Valor 59] Evocation [Sonic] Level: Initiate of Horus-Re 2 Components: V, S, DF Casting Time: 1 standard action Range: Personal Target: You Duration: 1 minute / level (D) or until discharged Your voice is amplified greatly. Subtract 10 from the DC of Listen checks made to hear you talking (even whispering). You also gain a +2 competence bonus on Intimidate checks. While this spell is active, you can use a swift action to create a 15ft-long cone-shaped burst of intense sound with a shout. Every creature in the area takes 1d8 points of sonic damage and must succeed on a.Fortitude save to avoid being stunned for 1 round. Doing this discharges the spell. Creatures that cannot hear are not stunned but are still damaged.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Complete Divine 182; Forgotten Realms: Magic of Faerûn 125; Spell Compendium 210

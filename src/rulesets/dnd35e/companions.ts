@@ -1,20 +1,123 @@
 import { addComponent, createEntity, getComponent, getEntitiesAtPosition } from '../../core/ecs.ts';
+import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { evaluateTileTraversal } from '../../systems/movement_displacement.ts';
 import { buildAnatomyEquipmentSlots } from '../../systems/inventory.system.ts';
 import type { AnatomyBodyPlan } from '../../systems/inventory/equipment_slots.ts';
+import { getEffectiveWorldClockConfig, readWorldClock } from '../../systems/world_clock.system.ts';
 import {
   ComponentType,
   type ControllerLinkComponent,
   type FighterComponent,
-  type PositionComponent
+  type PositionComponent,
+  type TagsComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
 import { hydrateArchetypeData } from './archetype_resolver.ts';
 import { evaluateDnD35ActorStatDAG } from './modifiers/dag_resolver.ts';
+import { aggregateProgressionChassis } from './progression.ts';
 import { getDnD35EntityData, getDnD35Race, setDnD35EntityData } from './srd_registry.ts';
+import { applyCreatureTemplate } from './templates.ts';
 import type { AbilityScoresRecord, DnD35CompanionEntry, DnD35EntityData } from './types/dnd35e.types.ts';
-import { getDnD35SystemContent, type DnD35RaceDefinition } from './types/dnd35e_system.types.ts';
+import {
+  getDnD35SystemContent,
+  type DnD35RaceDefinition,
+  type DnD35SystemContent
+} from './types/dnd35e_system.types.ts';
+
+/** Standard Leadership maximum cohort ECL offset below master character level (`masterLevel - 2`). */
+const LEADERSHIP_COHORT_MAX_ECL_OFFSET = 2;
+
+/**
+ * Evaluates Leadership / Dragon Cohort ECL eligibility for pairing `cohortData` with `masterData`.
+ * Applies any declarative `featDef.cohortEclReduction` (e.g., *Dragon Cohort* `-3` for Dragon cohorts).
+ */
+export function evaluateCohortEligibilityForMaster(
+  masterData: DnD35EntityData,
+  cohortData: DnD35EntityData,
+  sysContent?: DnD35SystemContent | null
+): {
+  readonly eligible: boolean;
+  readonly rawCohortEcl: number;
+  readonly effectiveCohortEcl: number;
+  readonly maxAllowedCohortEcl: number;
+  readonly eclReductionApplied: number;
+} {
+  const masterChassis = aggregateProgressionChassis(masterData.tracks, 0, masterData.levelAdjustment ?? 0);
+  const cohortChassis = aggregateProgressionChassis(cohortData.tracks, 0, cohortData.levelAdjustment ?? 0);
+  const rawCohortEcl = cohortChassis.ecl;
+  const maxAllowedCohortEcl = Math.max(1, masterChassis.ecl - LEADERSHIP_COHORT_MAX_ECL_OFFSET);
+
+  let eclReductionApplied = 0;
+  if (cohortData.creatureType === 'dragon' && sysContent?.feats) {
+    for (const rawFeatId of masterData.feats ?? []) {
+      const fDef = sysContent.feats[rawFeatId] ?? sysContent.feats[rawFeatId.split(':')[0] ?? rawFeatId];
+      if (fDef?.cohortEclReduction !== undefined) {
+        eclReductionApplied = Math.max(eclReductionApplied, fDef.cohortEclReduction);
+      }
+    }
+  }
+  const effectiveCohortEcl = Math.max(1, rawCohortEcl - eclReductionApplied);
+  return {
+    eligible: effectiveCohortEcl <= maxAllowedCohortEcl,
+    rawCohortEcl,
+    effectiveCohortEcl,
+    maxAllowedCohortEcl,
+    eclReductionApplied
+  };
+}
+
+/**
+ * Links an autonomously leveled Cohort actor entity (`cohortEntityId`) onto `masterEntityId`
+ * via `ControllerLinkComponent` (`tags: ['cohort']`) and `masterData.companions`, returning eligibility details.
+ */
+export function bindCohortEntityToMaster(
+  state: GameState,
+  masterEntityId: EntityId,
+  cohortEntityId: EntityId,
+  options?: { readonly id?: string | undefined; readonly name?: string | undefined }
+): { readonly state: GameState; readonly eligible: boolean; readonly effectiveCohortEcl: number } {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const masterData = getDnD35EntityData(state, masterEntityId);
+  const cohortData = getDnD35EntityData(state, cohortEntityId);
+  const evalRes = evaluateCohortEligibilityForMaster(masterData, cohortData, sysContent);
+  if (!evalRes.eligible) {
+    return { state, eligible: false, effectiveCohortEcl: evalRes.effectiveCohortEcl };
+  }
+
+  let nextState = addComponent(state, cohortEntityId, {
+    type: ComponentType.ControllerLink,
+    controllerEntityId: masterEntityId,
+    tags: ['cohort'],
+    shareInitiative: true,
+    stance: 'defensive'
+  });
+  if (!getComponent(nextState, cohortEntityId, ComponentType.AI)) {
+    nextState = addComponent(nextState, cohortEntityId, {
+      type: ComponentType.AI,
+      profileId: COMPANION_DEFAULT_AI_PROFILE_ID
+    });
+  }
+  const cohortId = options?.id ?? `cohort_${cohortEntityId}`;
+  const prevCompanions = masterData.companions ?? [];
+  const nextEntry: DnD35CompanionEntry = {
+    id: cohortId,
+    raceId: cohortData.raceId ?? 'human',
+    ...(options?.name !== undefined ? { name: options.name } : {}),
+    tags: ['cohort'],
+    entityId: cohortEntityId,
+    effectiveCohortEcl: evalRes.effectiveCohortEcl
+  };
+  const updatedCompanions = prevCompanions.some((c) => c.entityId === cohortEntityId || c.id === cohortId)
+    ? prevCompanions.map((c) => (c.entityId === cohortEntityId || c.id === cohortId ? nextEntry : c))
+    : [...prevCompanions, nextEntry];
+
+  nextState = setDnD35EntityData(nextState, masterEntityId, {
+    ...masterData,
+    companions: updatedCompanions
+  });
+  return { state: nextState, eligible: true, effectiveCohortEcl: evalRes.effectiveCohortEcl };
+}
 
 /** Initial and incremental bonus for Ranger Favored Enemy (`+2`). */
 export const FAVORED_ENEMY_BONUS_STEP = 2;
@@ -128,13 +231,135 @@ export function syncActorCompanionsAndFamiliars(state: GameState, masterEntityId
   }
 
   let nextState = state;
-  const sysContent = (getDnD35SystemContent(nextState.campaign) ?? undefined) as Record<string, unknown> | undefined;
+  const sysContent = getDnD35SystemContent(nextState.campaign);
   for (const entry of entries) {
-    const raceDef = getDnD35Race(sysContent, entry.raceId);
-    if (raceDef)
-      nextState = syncSingleCompanionEntry(nextState, masterEntityId, masterPos, dndData, entry, raceDef, sysContent);
+    if (entry.awaitingRespawnSinceDay !== undefined) continue;
+    const raceDef = getDnD35Race(sysContent as unknown as Record<string, unknown> | undefined, entry.raceId);
+    if (raceDef) {
+      nextState = syncSingleCompanionEntry(
+        nextState,
+        masterEntityId,
+        masterPos,
+        getDnD35EntityData(nextState, masterEntityId),
+        entry,
+        raceDef,
+        sysContent
+      );
+    }
   }
   return nextState;
+}
+
+const DEFAULT_DAWN_START_HOUR = 5;
+
+function getDawnStartHour(state: GameState): number {
+  const dawnPhase = getEffectiveWorldClockConfig(state).phases.find((p) => p.id === 'dawn');
+  return dawnPhase?.startHour ?? DEFAULT_DAWN_START_HOUR;
+}
+
+function hasDawnPassedSinceDeath(
+  diedDay: number,
+  diedHour: number,
+  nowDay: number,
+  nowHour: number,
+  dawnHour: number
+): boolean {
+  if (diedHour < dawnHour) {
+    return nowDay > diedDay || (nowDay === diedDay && nowHour >= dawnHour);
+  }
+  return (nowDay === diedDay + 1 && nowHour >= dawnHour) || nowDay > diedDay + 1;
+}
+
+/**
+ * Checks whether any `respawnPolicy: 'next_dawn'` companion of `masterEntityId` has died
+ * or been removed from the active entity roster, stamping `awaitingRespawnSinceDay` / `Hour`.
+ */
+export function syncDeadCompanionRespawnMarkers(state: GameState, masterEntityId: EntityId): GameState {
+  const dndData = getDnD35EntityData(state, masterEntityId);
+  const companions = dndData.companions;
+  if (!companions || companions.length === 0) return state;
+
+  const clock = readWorldClock(state);
+  let changed = false;
+  const nextCompanions = companions.map((entry): DnD35CompanionEntry => {
+    if (entry.respawnPolicy !== 'next_dawn' || entry.awaitingRespawnSinceDay !== undefined) {
+      return entry;
+    }
+    if (entry.entityId === undefined) return entry;
+    const servantId = entry.entityId as EntityId;
+    const fighter = getComponent(state, servantId, ComponentType.Fighter) as FighterComponent | undefined;
+    const death = getComponent(state, servantId, ComponentType.Death);
+    const isAlive = state.entities.includes(servantId) && fighter !== undefined && fighter.hp > 0 && !death;
+    if (isAlive) return entry;
+
+    changed = true;
+    const { entityId: _deadId, ...rest } = entry;
+    return {
+      ...rest,
+      awaitingRespawnSinceDay: clock.day,
+      awaitingRespawnSinceHour: clock.hour
+    };
+  });
+
+  if (!changed) return state;
+  return setDnD35EntityData(state, masterEntityId, { ...dndData, companions: nextCompanions });
+}
+
+/**
+ * Sweeps all entities carrying `next_dawn` companions: marks any newly fallen companions,
+ * then respawns every awaiting companion once the WorldClock crosses the next dawn hour.
+ */
+export function processPendingDawnCompanionRespawns(state: GameState): GameState {
+  let runningState = state;
+  const clock = readWorldClock(runningState);
+  const dawnHour = getDawnStartHour(runningState);
+
+  for (const masterId of [...runningState.entities]) {
+    runningState = syncDeadCompanionRespawnMarkers(runningState, masterId);
+    const dndData = getDnD35EntityData(runningState, masterId);
+    const companions = dndData.companions;
+    if (!companions || companions.length === 0) continue;
+
+    let anyReady = false;
+    const respawnedNames: string[] = [];
+    const cleared = companions.map((entry): DnD35CompanionEntry => {
+      if (
+        entry.respawnPolicy !== 'next_dawn' ||
+        entry.awaitingRespawnSinceDay === undefined ||
+        entry.awaitingRespawnSinceHour === undefined
+      ) {
+        return entry;
+      }
+      if (
+        !hasDawnPassedSinceDeath(
+          entry.awaitingRespawnSinceDay,
+          entry.awaitingRespawnSinceHour,
+          clock.day,
+          clock.hour,
+          dawnHour
+        )
+      ) {
+        return entry;
+      }
+      anyReady = true;
+      respawnedNames.push(entry.name ?? entry.raceId.replace(/_/g, ' '));
+      const { awaitingRespawnSinceDay: _d, awaitingRespawnSinceHour: _h, entityId: _e, ...rest } = entry;
+      return rest;
+    });
+
+    if (!anyReady) continue;
+    runningState = setDnD35EntityData(runningState, masterId, { ...dndData, companions: cleared });
+    runningState = syncActorCompanionsAndFamiliars(runningState, masterId);
+    for (const displayName of respawnedNames) {
+      runningState = addMessage(
+        runningState,
+        `${displayName} returns with the morning dawn!`,
+        MessageLogCategory.System
+      );
+    }
+  }
+
+  return runningState;
 }
 
 function syncSingleCompanionEntry(
@@ -144,27 +369,30 @@ function syncSingleCompanionEntry(
   masterData: DnD35EntityData,
   entry: DnD35CompanionEntry,
   raceDef: DnD35RaceDefinition,
-  sysContent?: Record<string, unknown>
+  sysContent?: ReturnType<typeof getDnD35SystemContent>
 ): GameState {
-  const baseData = hydrateArchetypeData(raceDef, undefined, sysContent);
+  const hydrated = hydrateArchetypeData(
+    raceDef,
+    undefined,
+    sysContent as unknown as Record<string, unknown> | undefined
+  );
+  const baseData: DnD35EntityData =
+    masterData.alignment !== undefined ? { ...hydrated, alignment: masterData.alignment } : hydrated;
   const isCompanion = entry.tags.includes('animal_companion');
   const isFamiliar = entry.tags.includes('familiar');
   const compAdv = isCompanion
     ? computeAnimalCompanionAdvancement(masterData.scalingPools?.['animal_companion_effective_level'] ?? 1)
     : undefined;
+  const masterChassis = aggregateProgressionChassis(masterData.tracks, 0);
   const effFamLevel =
-    masterData.scalingPools?.['familiar_master_effective_level'] ??
-    Math.max(
-      1,
-      masterData.tracks.reduce((sum, t) => sum + t.levels, 0)
-    );
+    masterData.scalingPools?.['familiar_master_effective_level'] ?? Math.max(1, masterChassis.totalHD);
   const famAdv = isFamiliar ? computeFamiliarAdvancement(effFamLevel) : undefined;
   const masterFighter = getComponent(state, masterEntityId, ComponentType.Fighter) as FighterComponent | undefined;
 
   const bonusHd = compAdv?.bonusHd ?? 0;
   const totalNatArmor =
     baseData.naturalArmorBonus + (compAdv?.naturalArmorBonus ?? 0) + (famAdv?.naturalArmorBonus ?? 0);
-  const scaledData: DnD35EntityData = {
+  let scaledData: DnD35EntityData = {
     ...baseData,
     tracks: baseData.tracks.map((t) => ({ ...t, levels: t.levels + bonusHd })),
     naturalArmorBonus: totalNatArmor,
@@ -172,7 +400,9 @@ function syncSingleCompanionEntry(
       str: makeAbilityEntry((baseData.abilityScores.str?.base ?? 10) + (compAdv?.strDexBonus ?? 0)),
       dex: makeAbilityEntry((baseData.abilityScores.dex?.base ?? 10) + (compAdv?.strDexBonus ?? 0)),
       con: baseData.abilityScores.con ?? makeAbilityEntry(10),
-      int: makeAbilityEntry(Math.max(baseData.abilityScores.int?.base ?? 2, famAdv?.intScore ?? 2)),
+      int: famAdv
+        ? makeAbilityEntry(Math.max(baseData.abilityScores.int?.base ?? 2, famAdv.intScore))
+        : baseData.abilityScores.int,
       wis: baseData.abilityScores.wis ?? makeAbilityEntry(12),
       cha: baseData.abilityScores.cha ?? makeAbilityEntry(6)
     },
@@ -188,21 +418,57 @@ function syncSingleCompanionEntry(
     )
   };
 
+  if (entry.templateIds && entry.templateIds.length > 0 && sysContent?.templates) {
+    const hdOverride = entry.effectiveHdMode === 'master_total_hd' ? Math.max(1, masterChassis.totalHD) : undefined;
+    for (const tplId of entry.templateIds) {
+      const tplDef = sysContent.templates[tplId];
+      if (!tplDef) continue;
+      scaledData = applyCreatureTemplate(scaledData, tplDef, {
+        sysContent,
+        ...(hdOverride !== undefined ? { effectiveTotalHdOverride: hdOverride } : {})
+      });
+    }
+  }
+
+  if (entry.inheritMasterBaseSaves === true && scaledData.tracks.length > 0) {
+    const ownChassis = aggregateProgressionChassis(scaledData.tracks, 0);
+    const firstTrack = scaledData.tracks[0]!;
+    scaledData = {
+      ...scaledData,
+      tracks: [
+        {
+          ...firstTrack,
+          explicitFort: Math.max(ownChassis.baseSaves.fort, masterChassis.baseSaves.fort),
+          explicitRef: Math.max(ownChassis.baseSaves.ref, masterChassis.baseSaves.ref),
+          explicitWill: Math.max(ownChassis.baseSaves.will, masterChassis.baseSaves.will)
+        },
+        ...scaledData.tracks.slice(1)
+      ]
+    };
+  }
+
   const dagStats = evaluateDnD35ActorStatDAG({
-    baseSize: raceDef.size ?? 'medium',
+    baseSize: scaledData.sizeCategory,
     rawAbilities: scaledData.abilityScores,
     tracks: scaledData.tracks,
-    baseNaturalArmor: totalNatArmor,
+    baseNaturalArmor: scaledData.naturalArmorBonus,
     statModifiers: scaledData.statModifiers ?? []
   });
 
   const masterMaxHp = masterFighter?.maxHp ?? 6;
   const masterBab = masterFighter?.attack ?? 0;
-  return upsertLinkedServantActor(state, masterEntityId, masterPos, entry.tags, {
+  const computedHp =
+    entry.hpFormula === 'half_master_max_hp'
+      ? Math.max(1, Math.floor(masterMaxHp / 2))
+      : isFamiliar
+        ? Math.max(dagStats.maxHp, Math.max(1, Math.floor(masterMaxHp / 2)))
+        : dagStats.maxHp;
+
+  const upsertRes = upsertLinkedServantActor(state, masterEntityId, masterPos, entry.tags, entry.grantedTags ?? [], {
     name: entry.name ?? `${raceDef.name}${isFamiliar ? ' Familiar' : ''}`,
     renderChar: raceDef.name.charAt(0).toLowerCase(),
     renderColor: isFamiliar ? '#deb887' : '#c0a080',
-    hp: isFamiliar ? Math.max(dagStats.maxHp, Math.max(1, Math.floor(masterMaxHp / 2))) : dagStats.maxHp,
+    hp: computedHp,
     attack: isFamiliar
       ? Math.max(dagStats.attackBonus, masterBab + dagStats.effectiveAbilityModifiers.dex)
       : dagStats.attackBonus,
@@ -214,6 +480,17 @@ function syncSingleCompanionEntry(
     bodyPlan: raceDef.anatomyBodyPlan ?? (isCompanion ? 'quadruped' : 'humanoid_biped'),
     dndData: scaledData
   });
+
+  const latestMaster = getDnD35EntityData(upsertRes.state, masterEntityId);
+  if (latestMaster.companions?.some((c) => c.id === entry.id)) {
+    const updatedList = latestMaster.companions.map((c): DnD35CompanionEntry => {
+      if (c.id !== entry.id) return c;
+      const { awaitingRespawnSinceDay: _d, awaitingRespawnSinceHour: _h, ...rest } = c;
+      return { ...rest, entityId: upsertRes.entityId };
+    });
+    return setDnD35EntityData(upsertRes.state, masterEntityId, { ...latestMaster, companions: updatedList });
+  }
+  return upsertRes.state;
 }
 
 function findAdjacentCompanionSpawnTile(
@@ -246,6 +523,7 @@ function upsertLinkedServantActor(
   masterEntityId: EntityId,
   masterPos: PositionComponent,
   tags: ReadonlyArray<string>,
+  grantedTags: ReadonlyArray<string>,
   spec: {
     readonly name: string;
     readonly renderChar: string;
@@ -257,11 +535,16 @@ function upsertLinkedServantActor(
     readonly bodyPlan: AnatomyBodyPlan;
     readonly dndData: DnD35EntityData;
   }
-): GameState {
+): { readonly state: GameState; readonly entityId: EntityId } {
   let nextState = state;
   const existingId = nextState.entities.find((id) => {
     const link = getComponent(nextState, id, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
-    return link !== undefined && link.controllerEntityId === masterEntityId && tags.some((t) => link.tags.includes(t));
+    if (!link || link.controllerEntityId !== masterEntityId || !tags.some((t) => link.tags.includes(t))) {
+      return false;
+    }
+    const fighter = getComponent(nextState, id, ComponentType.Fighter) as FighterComponent | undefined;
+    const death = getComponent(nextState, id, ComponentType.Death);
+    return fighter !== undefined && fighter.hp > 0 && !death;
   });
 
   if (existingId !== undefined) {
@@ -295,7 +578,15 @@ function upsertLinkedServantActor(
         defense: spec.ac
       });
     }
-    return setDnD35EntityData(nextState, existingId, spec.dndData);
+    if (grantedTags.length > 0) {
+      const prevTags =
+        (getComponent(nextState, existingId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+      nextState = addComponent(nextState, existingId, {
+        type: ComponentType.Tags,
+        tags: Array.from(new Set([...prevTags, ...grantedTags]))
+      });
+    }
+    return { state: setDnD35EntityData(nextState, existingId, spec.dndData), entityId: existingId };
   }
 
   const spawnPos = findAdjacentCompanionSpawnTile(nextState, masterPos, spec.dndData);
@@ -331,10 +622,11 @@ function upsertLinkedServantActor(
       xpGiven: 0
     },
     { type: ComponentType.Inventory, items: [], baseCapacity: COMPANION_INVENTORY_BASE_CAPACITY },
-    { type: ComponentType.Equipment, slots: buildAnatomyEquipmentSlots(spec.bodyPlan) }
+    { type: ComponentType.Equipment, slots: buildAnatomyEquipmentSlots(spec.bodyPlan) },
+    ...(grantedTags.length > 0 ? [{ type: ComponentType.Tags, tags: Array.from(new Set(grantedTags)) } as const] : [])
   ] as const;
   for (const comp of initialComponents) {
     nextState = addComponent(nextState, entId, comp);
   }
-  return setDnD35EntityData(nextState, entId, spec.dndData);
+  return { state: setDnD35EntityData(nextState, entId, spec.dndData), entityId: entId };
 }

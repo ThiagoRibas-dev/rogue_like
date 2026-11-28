@@ -26,7 +26,9 @@ import { resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts'
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { computeActorTacticalLandSpeedFt } from '../cartridge/dnd35e_turn_budget.ts';
 import {
+  isWithinMeleeReachBand,
   measureFootprintToFootprintDistanceFt,
+  resolveActorMeleeReachBand,
   resolveDnD35eActorSpatialProfile
 } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
@@ -105,33 +107,6 @@ function computeActorTacticalChargeSpeedFt(
     return computeActorTacticalLandSpeedFt(state, actorId, bestAltSpeed);
   }
   return computeActorTacticalLandSpeedFt(state, actorId, undefined);
-}
-
-function resolvePrimaryChargeStrikeReach(
-  state: Readonly<GameState>,
-  attackerId: EntityId,
-  naturalReachFt: number,
-  precomputedEval?: ReturnType<typeof evaluateDnD35eEntityDAG>
-): { readonly reachFt: number; readonly strikesAdjacent: boolean } {
-  const attackerEval = precomputedEval ?? evaluateDnD35eEntityDAG(state, attackerId);
-  const primaryStrike = attackerEval?.attackRoutine.strikes[0];
-  if (!primaryStrike) {
-    return { reachFt: naturalReachFt, strikesAdjacent: true };
-  }
-  const strikeReachFt = Math.max(naturalReachFt, primaryStrike.reachFt ?? naturalReachFt);
-  const strikesAdjacent = primaryStrike.strikesAdjacent ?? true;
-  return {
-    reachFt: strikeReachFt,
-    strikesAdjacent
-  };
-}
-
-function isWithinLegalStrikeBand(distFt: number, reachFt: number, strikesAdjacent: boolean): boolean {
-  if (distFt > reachFt) return false;
-  if (!strikesAdjacent && distFt <= FEET_PER_GRID_SQUARE) {
-    return false;
-  }
-  return true;
 }
 
 function computeBresenhamSteps(
@@ -232,8 +207,9 @@ export function validateChargeLine(
     attackerEval?.chargeIgnoresDifficultTerrain === true ||
     (attackerEval?.selfTags.includes('trait:charge_ignores_difficult_terrain') ?? false);
   const attackerProfile = resolveDnD35eActorSpatialProfile(state, attackerId, attackerPos.facing);
-  const naturalReachFt = Math.max(FEET_PER_GRID_SQUARE, attackerProfile.naturalReachTiles * FEET_PER_GRID_SQUARE);
-  const { reachFt, strikesAdjacent } = resolvePrimaryChargeStrikeReach(state, attackerId, naturalReachFt, attackerEval);
+  const reachBand = resolveActorMeleeReachBand(state, attackerId, attackerEval, { primaryStrikeOnly: true });
+  const reachFt = reachBand.maxReachFt;
+  const strikesAdjacent = reachBand.strikesAdjacent;
 
   const atkW = Math.max(1, attackerPos.footprintWidth ?? attackerProfile.baseWidth);
   const atkH = Math.max(1, attackerPos.footprintHeight ?? attackerProfile.baseHeight);
@@ -349,7 +325,7 @@ export function validateChargeLine(
       defW,
       defH
     );
-    if (isWithinLegalStrikeBand(currentDistFt, reachFt, strikesAdjacent)) {
+    if (isWithinMeleeReachBand(currentDistFt, reachBand)) {
       break;
     }
   }
@@ -364,7 +340,7 @@ export function validateChargeLine(
     defW,
     defH
   );
-  if (!isWithinLegalStrikeBand(endDistFt, reachFt, strikesAdjacent)) {
+  if (!isWithinMeleeReachBand(endDistFt, reachBand)) {
     return fail('Charge target cannot be reached along a clear straight line.');
   }
   if (validSteps.length < CHARGE_MIN_STEPS || totalDistanceFt < CHARGE_MOVEMENT_MIN_FT) {
@@ -546,8 +522,7 @@ export function executeDnD35eChargeAction(
   }
 
   const postProfile = resolveDnD35eActorSpatialProfile(nextState, attackerId, postAtkPos.facing);
-  const naturalReachFt = Math.max(FEET_PER_GRID_SQUARE, postProfile.naturalReachTiles * FEET_PER_GRID_SQUARE);
-  const { reachFt, strikesAdjacent } = resolvePrimaryChargeStrikeReach(nextState, attackerId, naturalReachFt);
+  const postReachBand = resolveActorMeleeReachBand(nextState, attackerId, undefined, { primaryStrikeOnly: true });
   const postDistFt = measureFootprintToFootprintDistanceFt(
     postAtkPos.x,
     postAtkPos.y,
@@ -559,7 +534,7 @@ export function executeDnD35eChargeAction(
     postDefPos.footprintHeight ?? 1
   );
   if (
-    !isWithinLegalStrikeBand(postDistFt, reachFt, strikesAdjacent) ||
+    !isWithinMeleeReachBand(postDistFt, postReachBand) ||
     dispRes.stepsMoved < CHARGE_MIN_STEPS ||
     actualDistanceMovedFt < CHARGE_MOVEMENT_MIN_FT
   ) {

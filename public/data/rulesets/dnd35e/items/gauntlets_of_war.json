@@ -1,0 +1,47 @@
+{
+  "gauntlets_of_war": {
+    "id": "gauntlets_of_war",
+    "name": "Gauntlets of War",
+    "unidentifiedName": "Iron-Plated Gauntlets",
+    "description": "Grants +1 untyped bonus on melee weapon damage rolls, increased to +3 when wielding your patron deity's favored weapon if your deity offers the War domain (Complete Champion p. 139).",
+    "glyph": "[",
+    "fg": "#ef4444",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "armor",
+    "weight": 1,
+    "baseValue": 4000,
+    "tags": ["magic", "wondrous", "slot:arm"],
+    "equippable": {
+      "slot": "arm",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item_gauntlets_of_war",
+      "name": "Gauntlets of War",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "gauntlets_of_war_base_dmg",
+          "target": "damage",
+          "value": 1,
+          "type": "untyped"
+        },
+        {
+          "id": "gauntlets_of_war_favored_bonus",
+          "target": "damage",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["wielding:deity_favored_weapon", "deity_offers_domain:war"]
+          }
+        }
+      ]
+    },
+    "spriteId": "dcss_item_armor_hands_gauntlet_1"
+  }
+}

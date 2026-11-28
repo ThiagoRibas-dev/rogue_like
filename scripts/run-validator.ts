@@ -41,6 +41,11 @@ import {
   resolveThemeSpriteSheets
 } from '../src/utils/sprite_pack.ts';
 import { getAllRulesets, getRuleset } from '../src/rulesets/registry.ts';
+import {
+  BYPASS_TAG_PREFIX,
+  normalizeBypassTag,
+  VALID_DR_BYPASS_KEYS
+} from '../src/rulesets/dnd35e/constants/protocol_keys.constants.ts';
 import type { RulesetId } from '../src/types/ruleset.types.ts';
 import { validateSsotRegistries } from './ssot_parity.ts';
 
@@ -605,6 +610,27 @@ function validateRulesetDiskParity(): { readonly errors: ReadonlyArray<string>; 
       const fullPath = join(rulesetPath, desc.filename);
       if (!existsSync(fullPath)) {
         errors.push(`Ruleset "${rulesetId}" declares descriptor "${desc.filename}", but file is missing on disk.`);
+        continue;
+      }
+      if (desc.filename === 'item_enhancements.json') {
+        try {
+          const enhMap = JSON.parse(readFileSync(fullPath, 'utf-8')) as Record<string, unknown>;
+          for (const [enhId, enhVal] of Object.entries(enhMap)) {
+            const bundle = (enhVal as { effectBundle?: { grantedTags?: unknown } } | undefined)?.effectBundle;
+            const grantedTags = Array.isArray(bundle?.grantedTags) ? bundle.grantedTags : [];
+            for (const rawTag of grantedTags) {
+              if (typeof rawTag === 'string' && rawTag.startsWith(BYPASS_TAG_PREFIX)) {
+                if (!VALID_DR_BYPASS_KEYS.has(normalizeBypassTag(rawTag))) {
+                  errors.push(
+                    `Ruleset "${rulesetId}" file "item_enhancements.json" (${enhId}) uses unregistered DR bypass tag "${rawTag}".`
+                  );
+                }
+              }
+            }
+          }
+        } catch {
+          // Schema parsing handles invalid JSON syntax elsewhere.
+        }
       }
     }
 
@@ -649,6 +675,48 @@ function validateRulesetDiskParity(): { readonly errors: ReadonlyArray<string>; 
               errors.push(
                 `Ruleset "${rulesetId}" file "${relFilename}" inner identifier (${String(innerId)}) does not match filename stem "${stem}".`
               );
+            }
+            const validateDrBypassList = (rawTags: unknown, contextLabel: string): void => {
+              if (!Array.isArray(rawTags)) return;
+              for (const rawTag of rawTags) {
+                if (typeof rawTag === 'string' && !VALID_DR_BYPASS_KEYS.has(normalizeBypassTag(rawTag))) {
+                  errors.push(
+                    `Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}) uses unregistered DR bypass key "${rawTag}".`
+                  );
+                }
+              }
+            };
+            validateDrBypassList(
+              (inner['damageReduction'] as { bypassTags?: unknown } | undefined)?.bypassTags,
+              'damageReduction'
+            );
+            const rhdTiers = (inner['rhdProgression'] as { tiers?: unknown } | undefined)?.tiers;
+            if (Array.isArray(rhdTiers)) {
+              for (const t of rhdTiers) {
+                const dr = (t as { damageReduction?: { bypassTags?: unknown }; tierId?: string }).damageReduction;
+                validateDrBypassList(dr?.bypassTags, `rhdProgression:${String((t as { tierId?: string }).tierId ?? '')}`);
+              }
+            }
+            const hdScaling = inner['hdTieredScaling'];
+            if (Array.isArray(hdScaling)) {
+              for (const hs of hdScaling) {
+                const dr = (hs as { damageReduction?: { bypassTags?: unknown } }).damageReduction;
+                validateDrBypassList(dr?.bypassTags, 'hdTieredScaling');
+              }
+            }
+            const bundleTags = (inner['effectBundle'] as { grantedTags?: unknown } | undefined)?.grantedTags;
+            const itemTags = [
+              ...(Array.isArray(inner['tags']) ? inner['tags'] : []),
+              ...(Array.isArray(bundleTags) ? bundleTags : [])
+            ];
+            for (const rawTag of itemTags) {
+              if (typeof rawTag === 'string' && rawTag.startsWith(BYPASS_TAG_PREFIX)) {
+                if (!VALID_DR_BYPASS_KEYS.has(normalizeBypassTag(rawTag))) {
+                  errors.push(
+                    `Ruleset "${rulesetId}" file "${relFilename}" uses unregistered DR bypass tag "${rawTag}".`
+                  );
+                }
+              }
             }
           }
         } catch (err) {

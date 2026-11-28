@@ -1,0 +1,18 @@
+{
+  "expandable_pole": {
+    "id": "expandable_pole",
+    "name": "Expandable Pole",
+    "unidentifiedName": "Segmented Iron Rod",
+    "description": "Telescoping wooden-and-iron pole extending from 1 ft. to 11 ft. as a Move action for safely probing floors, chests, and triggers (Dungeonscape).",
+    "glyph": "/",
+    "fg": "#a16207",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "tool",
+    "weight": 1,
+    "baseValue": 5,
+    "retrieveAction": "move",
+    "tags": ["mundane", "gear", "expandable_pole", "probe_reach:11ft"],
+    "spriteId": "dcss_item_staff_staff_0"
+  }
+}

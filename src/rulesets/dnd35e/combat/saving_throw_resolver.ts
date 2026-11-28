@@ -1,0 +1,327 @@
+/**
+ * @file Acyclic Single-Point-of-Contact (SPOC) Actor Saving Throw Resolver (`resolveActorSavingThrow`).
+ * Wraps pure `resolveSavingThrow` (`damage_vitality.ts`) with declarative `Mettle` (`mettle_fort_will_negate`),
+ * `Evasion`, and automatic `failed_save_reroll` resource pool consumption (e.g., Crusader *Zealous Surge*).
+ * Intentionally does NOT import `dnd35e_dag_adapter.ts` so `spell_aura_resolver.ts` and all combat/magic
+ * modules can call it without circular dependencies.
+ */
+
+import {
+  addComponent,
+  consumeResourcePool,
+  getComponent,
+  removeComponent,
+  resolveEntityDisplayName
+} from '../../../core/ecs.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import {
+  ComponentType,
+  type ResourcePoolComponent,
+  type StatusEffectsComponent
+} from '../../../types/components.types.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { aggregateProgressionChassis } from '../progression.ts';
+import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
+import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import type { SaveType } from '../types/dnd35e.types.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { resolveSavingThrow } from './damage_vitality.ts';
+import { evaluateSaveImmediateReaction } from './immediate_reactions.ts';
+
+/** Parameters for resolving an actor's saving throw through the canonical SPOC resolver. */
+export interface ActorSavingThrowParams {
+  readonly state: GameState;
+  readonly entityId: EntityId;
+  readonly saveType: SaveType;
+  readonly saveModifier: number;
+  readonly dc: number;
+  readonly saveEffect?: 'negates' | 'half' | 'partial' | 'disbelief' | 'none' | undefined;
+  readonly evasionTier?: 'none' | 'evasion' | 'improved_evasion' | undefined;
+  readonly hasMettle?: boolean | undefined;
+  readonly forcedNaturalRoll?: number | undefined;
+  readonly allowReroll?: boolean | undefined;
+  readonly effectId?: string | undefined;
+  readonly effectTags?: ReadonlyArray<string> | undefined;
+  readonly sourceEntityId?: number | undefined;
+}
+
+/** Result of resolving an actor's saving throw (including updated state if a reroll pool fired). */
+export interface ActorSavingThrowResult {
+  readonly state: GameState;
+  readonly success: boolean;
+  readonly naturalRoll: number;
+  readonly total: number;
+  readonly damageMultiplier: 0 | 0.5 | 1;
+  readonly rerolledByFeatureName?: string | undefined;
+}
+
+function actorHasDeclarativeMettle(state: GameState, entityId: EntityId): boolean {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  if (!sysContent) return false;
+  const dndData = getDnD35EntityData(state, entityId);
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes[track.trackId];
+    if (!cls) continue;
+    for (const fid of dndData.activeClassFeatures ?? []) {
+      if (suppressedIds.includes(fid)) continue;
+      const detail = cls.featureDetails[fid];
+      if (detail?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.MettleFortWillNegate && r.value === true)) {
+        return true;
+      }
+    }
+  }
+  for (const rawFeat of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeat);
+    if (suppressedIds.includes(baseFeatId) || suppressedIds.includes(rawFeat)) continue;
+    const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
+    const overrides = [...(featDef?.ruleOverrides ?? []), ...(featDef?.effectBundle?.ruleOverrides ?? [])];
+    if (overrides.some((r) => r.ruleKey === DND35E_RULE_KEY.MettleFortWillNegate && r.value === true)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function findAvailableFailedSaveRerollPool(
+  state: GameState,
+  entityId: EntityId
+): { readonly poolId: string; readonly featureName: string } | undefined {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  if (!sysContent) return undefined;
+  const pools = (getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined)?.pools;
+  if (!pools) return undefined;
+  const dndData = getDnD35EntityData(state, entityId);
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes[track.trackId];
+    if (!cls) continue;
+    for (const detail of Object.values(cls.featureDetails ?? {})) {
+      const rp = detail.resourcePool;
+      if (rp?.poolAction?.kind !== 'failed_save_reroll') continue;
+      if (suppressedIds.includes(detail.id)) continue;
+      if (!(dndData.activeClassFeatures ?? []).includes(detail.id)) continue;
+      if ((pools[rp.poolId]?.current ?? 0) > 0) {
+        return { poolId: rp.poolId, featureName: detail.name };
+      }
+    }
+  }
+  for (const rawFeat of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeat);
+    if (suppressedIds.includes(baseFeatId) || suppressedIds.includes(rawFeat)) continue;
+    const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
+    const rp = featDef?.effectBundle?.resourcePool;
+    if (rp?.poolAction?.kind === 'failed_save_reroll' && (pools[rp.poolId]?.current ?? 0) > 0) {
+      return { poolId: rp.poolId, featureName: featDef?.name ?? rp.poolId };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Resolves a D&D 3.5e saving throw for `entityId` through one canonical SPOC pipeline:
+ * 1. Evaluates initial save via `resolveSavingThrow` (`Evasion` / `Improved Evasion` / `Mettle`).
+ * 2. On failure (when `allowReroll !== false`), checks active declarative `failed_save_reroll`
+ *    resource pools (e.g., Crusader *Zealous Surge*), consumes 1 use, rerolls, and logs the retry.
+ */
+export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSavingThrowResult {
+  const reactionRes = evaluateSaveImmediateReaction(params.state, params.entityId, params.saveType);
+  const runningState = reactionRes.state;
+  const effectiveSaveModifier = params.saveModifier + reactionRes.saveBonus;
+
+  const saveEffect = params.saveEffect ?? 'negates';
+  const isReflexHalfDamageEffect = params.saveType === 'ref' && (saveEffect === 'half' || saveEffect === 'partial');
+  const isFortOrWillPartialEffect =
+    (params.saveType === 'fort' || params.saveType === 'will') && (saveEffect === 'half' || saveEffect === 'partial');
+  const hasMettle =
+    params.hasMettle ?? (isFortOrWillPartialEffect ? actorHasDeclarativeMettle(runningState, params.entityId) : false);
+
+  const initial = resolveSavingThrow({
+    saveType: params.saveType,
+    baseSave: effectiveSaveModifier,
+    abilityModifier: 0,
+    dc: params.dc,
+    isReflexHalfDamageEffect,
+    ...(params.evasionTier !== undefined ? { evasionTier: params.evasionTier } : {}),
+    isFortOrWillPartialEffect,
+    hasMettle,
+    ...(params.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: params.forcedNaturalRoll } : {})
+  });
+
+  if (initial.success || params.allowReroll === false) {
+    const withRetry = !initial.success ? maybeScheduleNextRoundSaveRetry(runningState, params) : runningState;
+    return {
+      state: withRetry,
+      success: initial.success,
+      naturalRoll: initial.naturalRoll,
+      total: initial.total,
+      damageMultiplier: initial.damageMultiplier
+    };
+  }
+
+  const rerollCandidate = findAvailableFailedSaveRerollPool(runningState, params.entityId);
+  if (!rerollCandidate) {
+    const withRetry = maybeScheduleNextRoundSaveRetry(runningState, params);
+    return {
+      state: withRetry,
+      success: initial.success,
+      naturalRoll: initial.naturalRoll,
+      total: initial.total,
+      damageMultiplier: initial.damageMultiplier
+    };
+  }
+
+  const consumed = consumeResourcePool(runningState, params.entityId, rerollCandidate.poolId, 1);
+  const reroll = resolveSavingThrow({
+    saveType: params.saveType,
+    baseSave: effectiveSaveModifier,
+    abilityModifier: 0,
+    dc: params.dc,
+    isReflexHalfDamageEffect,
+    ...(params.evasionTier !== undefined ? { evasionTier: params.evasionTier } : {}),
+    isFortOrWillPartialEffect,
+    hasMettle
+  });
+
+  const withMsg = addMessage(
+    consumed.state,
+    `${rerollCandidate.featureName}: Rerolled failed ${params.saveType.toUpperCase()} save (${reroll.total} vs DC ${params.dc}) -> ${reroll.success ? 'SUCCESS!' : 'FAILED'}`,
+    reroll.success ? MessageLogCategory.CombatHit : MessageLogCategory.CombatMiss
+  );
+  const nextState = !reroll.success ? maybeScheduleNextRoundSaveRetry(withMsg, params) : withMsg;
+
+  return {
+    state: nextState,
+    success: reroll.success,
+    naturalRoll: reroll.naturalRoll,
+    total: reroll.total,
+    damageMultiplier: reroll.damageMultiplier,
+    rerolledByFeatureName: rerollCandidate.featureName
+  };
+}
+
+function maybeScheduleNextRoundSaveRetry(state: GameState, params: ActorSavingThrowParams): GameState {
+  if (!params.effectId || !params.effectTags || params.effectTags.length === 0) return state;
+  const sysContent = getDnD35SystemContent(state.campaign);
+  if (!sysContent?.feats) return state;
+  const dndData = getDnD35EntityData(state, params.entityId);
+  const suppressed = dndData.suppressedBundleIds ?? [];
+
+  for (const rawFeatId of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
+    const retrySpec = featDef?.nextRoundSaveRetry;
+    if (!featDef || !retrySpec) continue;
+    if (
+      suppressed.includes(rawFeatId) ||
+      suppressed.includes(featDef.id) ||
+      (featDef.invariantProfile && suppressed.includes(featDef.invariantProfile.trackId))
+    ) {
+      continue;
+    }
+    const matchesEffect = retrySpec.requiredTagsAny.some(
+      (tag) => params.effectTags!.includes(tag) || params.effectId === tag
+    );
+    if (!matchesEffect) continue;
+
+    return setDnD35EntityData(state, params.entityId, {
+      ...dndData,
+      pendingSaveRetry: {
+        effectId: params.effectId,
+        dc: params.dc,
+        saveType: params.saveType,
+        grantedByFeatId: featDef.id,
+        ...(params.sourceEntityId !== undefined ? { sourceEntityId: params.sourceEntityId } : {})
+      }
+    });
+  }
+  return state;
+}
+
+/**
+ * Resolves any pending 1-round delayed save retry (e.g. Lliira's Blessing vs paralysis/hold/entangle)
+ * when `entityId`'s next turn starts, clearing the afflicted condition on success.
+ */
+export function processPendingSaveRetryOnTurnStart(
+  state: GameState,
+  entityId: EntityId,
+  options?: { readonly forcedNaturalRoll?: number | undefined }
+): GameState {
+  const dndData = getDnD35EntityData(state, entityId);
+  const pending = dndData.pendingSaveRetry;
+  if (!pending) return state;
+
+  const { pendingSaveRetry: _cleared, ...withoutPending } = dndData;
+  let nextState = setDnD35EntityData(state, entityId, withoutPending);
+
+  const chassis = aggregateProgressionChassis(dndData.tracks, 0);
+  const abId = pending.saveType === 'fort' ? 'con' : pending.saveType === 'ref' ? 'dex' : 'wis';
+  const abMod = computeAbilityModifier(computeEffectiveAbilityScore(dndData.abilityScores[abId]));
+  const sysContent = getDnD35SystemContent(nextState.campaign);
+  const featName = sysContent?.feats?.[pending.grantedByFeatId]?.name ?? pending.grantedByFeatId;
+  const selfTags = projectDnD35ActorSemanticTags(
+    dndData,
+    [],
+    undefined,
+    sysContent?.classes,
+    sysContent?.skills,
+    sysContent?.domains,
+    sysContent?.feats
+  );
+  const retryBonus = selfTags.length > 0 ? 0 : 0;
+
+  const res = resolveActorSavingThrow({
+    state: nextState,
+    entityId,
+    saveType: pending.saveType,
+    saveModifier: chassis.baseSaves[pending.saveType] + abMod + retryBonus,
+    dc: pending.dc,
+    saveEffect: 'negates',
+    allowReroll: false,
+    ...(options?.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: options.forcedNaturalRoll } : {})
+  });
+  nextState = res.state;
+  const actorName = resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`);
+
+  if (res.success) {
+    const statuses = getComponent(nextState, entityId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    if (statuses) {
+      const filtered = statuses.activeEffects.filter(
+        (e) => e.effectId !== pending.effectId && e.linkedConditionId !== pending.effectId
+      );
+      if (filtered.length === 0) {
+        nextState = removeComponent(nextState, entityId, ComponentType.StatusEffects);
+      } else {
+        nextState = addComponent(nextState, entityId, { ...statuses, activeEffects: filtered });
+      }
+    }
+    const latestDnd = getDnD35EntityData(nextState, entityId);
+    if (latestDnd.conditions.some((c) => c === pending.effectId || c === 'paralyzed' || c === 'entangled')) {
+      nextState = setDnD35EntityData(nextState, entityId, {
+        ...latestDnd,
+        conditions: latestDnd.conditions.filter((c) => c !== pending.effectId)
+      });
+    }
+    nextState = addMessage(
+      nextState,
+      `${featName}: ${actorName} succeeds on next-round retry save (${res.total} vs DC ${pending.dc}) and breaks free of ${pending.effectId}!`,
+      MessageLogCategory.CombatHit
+    );
+  } else {
+    nextState = addMessage(
+      nextState,
+      `${featName}: ${actorName} fails next-round retry save (${res.total} vs DC ${pending.dc}).`,
+      MessageLogCategory.CombatMiss
+    );
+  }
+
+  return nextState;
+}

@@ -1,0 +1,130 @@
+{
+  "totemist": {
+    "id": "totemist",
+    "name": "Totemist",
+    "sourceOrigin": "non_srd",
+    "allowedAlignments": ["LG", "NG", "CG", "LN", "N", "CN", "LE", "NE", "CE"],
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": false,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "handle_animal",
+      "knowledge_nature",
+      "listen",
+      "profession",
+      "ride",
+      "spot",
+      "survival",
+      "swim"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "proficiencies": {
+      "weapons": ["simple"],
+      "armor": ["light"],
+      "shields": []
+    },
+    "meldshaperProfile": {
+      "meldshaperListId": "totemist",
+      "governingAbility": "con",
+      "soulmeldsByClassLevel": {
+        "1": 2, "2": 3, "3": 3, "4": 4, "5": 4,
+        "6": 4, "7": 5, "8": 5, "9": 5, "10": 6,
+        "11": 6, "12": 6, "13": 7, "14": 7, "15": 7,
+        "16": 8, "17": 8, "18": 8, "19": 9, "20": 9
+      },
+      "essentiaByClassLevel": {
+        "1": 1, "2": 2, "3": 2, "4": 3, "5": 3,
+        "6": 4, "7": 5, "8": 5, "9": 6, "10": 7,
+        "11": 8, "12": 9, "13": 10, "14": 11, "15": 12,
+        "16": 14, "17": 15, "18": 16, "19": 18, "20": 20
+      },
+      "chakraBindsByClassLevel": {
+        "1": 0, "2": 1, "3": 1, "4": 1, "5": 1,
+        "6": 2, "7": 2, "8": 2, "9": 2, "10": 3,
+        "11": 3, "12": 3, "13": 3, "14": 4, "15": 4,
+        "16": 4, "17": 4, "18": 5, "19": 5, "20": 5
+      },
+      "unlockedChakrasByClassLevel": {
+        "2": ["totem"],
+        "5": ["crown", "feet", "hands"],
+        "9": ["arms", "brow", "shoulders"],
+        "14": ["throat", "waist"],
+        "17": ["heart"]
+      },
+      "bonusCapacityByChakraAtLevel": {
+        "2": { "totem": 1 },
+        "15": { "totem": 2 }
+      }
+    },
+    "featureDetails": {
+      "wild_empathy": {
+        "id": "wild_empathy",
+        "name": "Wild Empathy",
+        "category": "ex",
+        "description": "Improve the attitude of an animal or magical beast (Magic of Incarnum p. 30)."
+      },
+      "totemist_illiteracy": {
+        "id": "totemist_illiteracy",
+        "name": "Illiteracy",
+        "category": "ex",
+        "description": "Totemists do not automatically know how to read and write unless another class grants literacy or 2 skill points are spent."
+      },
+      "totem_chakra_bind": {
+        "id": "totem_chakra_bind",
+        "name": "Totem Chakra Bind (+1 Capacity)",
+        "category": "su",
+        "description": "Unlock your Totem chakra bind (does not occupy a magic item slot) and increase the Essentia capacity of any soulmeld bound to your Totem chakra by +1."
+      },
+      "totem_protection": {
+        "id": "totem_protection",
+        "name": "Totem's Protection",
+        "category": "ex",
+        "description": "Gain a +2 bonus on saving throws against supernatural and spell-like abilities of magical beasts.",
+        "modifiers": [
+          {
+            "id": "totem_protection_saves",
+            "target": "saves",
+            "value": 2,
+            "type": "untyped",
+            "condition": {
+              "targetTagsAny": ["type:magical_beast"]
+            }
+          }
+        ]
+      },
+      "rebind_totem_soulmeld": {
+        "id": "rebind_totem_soulmeld",
+        "name": "Rebind Totem Soulmeld (1/day)",
+        "category": "su",
+        "description": "As a full-round action once per day, unbind your Totem soulmeld and bind another shaped soulmeld to your Totem chakra."
+      }
+    },
+    "progression": [
+      { "level": 1, "bab": 0, "fortSave": 2, "refSave": 2, "willSave": 0, "features": ["wild_empathy", "totemist_illiteracy"] },
+      { "level": 2, "bab": 1, "fortSave": 3, "refSave": 3, "willSave": 0, "features": ["totem_chakra_bind"] },
+      { "level": 3, "bab": 2, "fortSave": 3, "refSave": 3, "willSave": 1, "features": ["totem_protection"] },
+      { "level": 4, "bab": 3, "fortSave": 4, "refSave": 4, "willSave": 1, "features": [] },
+      { "level": 5, "bab": 3, "fortSave": 4, "refSave": 4, "willSave": 1, "features": [] },
+      { "level": 6, "bab": 4, "fortSave": 5, "refSave": 5, "willSave": 2, "features": [] },
+      { "level": 7, "bab": 5, "fortSave": 5, "refSave": 5, "willSave": 2, "features": [] },
+      { "level": 8, "bab": 6, "fortSave": 6, "refSave": 6, "willSave": 2, "features": [] },
+      { "level": 9, "bab": 6, "fortSave": 6, "refSave": 6, "willSave": 3, "features": [] },
+      { "level": 10, "bab": 7, "fortSave": 7, "refSave": 7, "willSave": 3, "features": [] },
+      { "level": 11, "bab": 8, "fortSave": 7, "refSave": 7, "willSave": 3, "features": ["rebind_totem_soulmeld"] },
+      { "level": 12, "bab": 9, "fortSave": 8, "refSave": 8, "willSave": 4, "features": [] },
+      { "level": 13, "bab": 9, "fortSave": 8, "refSave": 8, "willSave": 4, "features": [] },
+      { "level": 14, "bab": 10, "fortSave": 9, "refSave": 9, "willSave": 4, "features": [] },
+      { "level": 15, "bab": 11, "fortSave": 9, "refSave": 9, "willSave": 5, "features": [] },
+      { "level": 16, "bab": 12, "fortSave": 10, "refSave": 10, "willSave": 5, "features": [] },
+      { "level": 17, "bab": 12, "fortSave": 10, "refSave": 10, "willSave": 5, "features": [] },
+      { "level": 18, "bab": 13, "fortSave": 11, "refSave": 11, "willSave": 6, "features": [] },
+      { "level": 19, "bab": 14, "fortSave": 11, "refSave": 11, "willSave": 6, "features": [] },
+      { "level": 20, "bab": 15, "fortSave": 12, "refSave": 12, "willSave": 6, "features": [] }
+    ]
+  }
+}

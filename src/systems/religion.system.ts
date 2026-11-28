@@ -1,3 +1,4 @@
+import { CONSOLE_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
 import { addComponent, getComponent, resolveEntityDisplayName } from '../core/ecs.ts';
 import {
   ComponentType,
@@ -18,7 +19,7 @@ export const DEFAULT_TABOO_FAVOR_PENALTY = -15;
 export const DEFAULT_ALTAR_PRAYER_FAVOR_BONUS = 5;
 
 /** Prefix on entity/template tags identifying an altar or shrine's patron deity (`deity:<id>`). */
-const DEITY_TAG_PREFIX = 'deity:';
+const DEITY_TAG_PREFIX = CONSOLE_TAG_PREFIX.Deity;
 
 /**
  * Adjusts an actor's `ReligionComponent.favorScore` with their patron deity (`deityOrPatronId`),

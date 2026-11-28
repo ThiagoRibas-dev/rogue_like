@@ -19,6 +19,7 @@ import { LedgerModal } from '../modals/LedgerModal.tsx';
 import { LegendsModal } from '../modals/LegendsModal.tsx';
 import { NemesisDossierModal } from '../modals/NemesisDossierModal.tsx';
 import { QuestsModal } from '../modals/QuestsModal.tsx';
+import { SubTargetPickerModal } from '../modals/SubTargetPickerModal.tsx';
 import { Automap3DModal } from '../modals/Automap3DModal.tsx';
 import { TradeModal } from '../modals/TradeModal.tsx';
 import { DialogHost } from '../primitives/DialogHost.tsx';
@@ -56,6 +57,7 @@ export function AppUiRoot(): JSX.Element {
       <Automap3DModal />
       <DebugOverlay />
       <ConsoleModalHost />
+      <SubTargetPickerModal />
       <HelpModal />
       <LoadingOverlay />
       <DialogHost />

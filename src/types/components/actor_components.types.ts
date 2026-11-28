@@ -124,6 +124,7 @@ export interface ActiveStatusEffect {
   readonly linkedConditionId?: string | undefined;
   readonly grantedTags?: ReadonlyArray<string> | undefined;
   readonly isPermanent?: boolean | undefined;
+  readonly breakOnHitSourceEntityId?: EntityId | undefined;
 }
 
 /**
@@ -319,7 +320,7 @@ export interface ControllerLinkComponent {
 /**
  * Canonical recharge cycle for modular resource pools.
  */
-export type ResourceRefreshCycle = 'round' | 'encounter' | 'short_rest' | 'rest_8h';
+export type ResourceRefreshCycle = 'round' | 'encounter' | 'short_rest' | 'rest_8h' | 'on_level_up';
 
 /**
  * Pool entry for modular character resources (rage uses, turn undead, smite, ki).
@@ -332,6 +333,10 @@ export interface ResourcePoolEntry {
   readonly refreshCycle?: ResourceRefreshCycle | undefined;
   readonly actionCost?: 'standard' | 'move' | 'full_round' | 'swift' | 'immediate' | 'free' | 'none' | undefined;
   readonly icon?: string | undefined;
+  readonly poolTags?: ReadonlyArray<string> | undefined;
+  readonly unlimitedUses?: boolean | undefined;
+  readonly fuelPoolTag?: string | undefined;
+  readonly fuelPoolCost?: number | undefined;
 }
 
 /**
@@ -349,7 +354,15 @@ export type WeaponGripMode = 'one_handed' | 'two_handed' | 'double_weapon_twf';
 
 /** Trigger condition for an armed off-turn Immediate Action reaction ability. */
 export type ImmediateReactionTrigger =
-  'off' | 'before_melee_attack' | 'before_any_attack' | 'on_enemy_adjacent_move' | 'on_enemy_spell_cast';
+  | 'off'
+  | 'before_melee_attack'
+  | 'before_any_attack'
+  | 'on_enemy_adjacent_move'
+  | 'on_enemy_spell_cast'
+  | 'on_will_save'
+  | 'on_fort_save'
+  | 'on_ref_save'
+  | 'on_incoming_psionic_or_spell';
 
 /** Configuration for an armed Immediate Action reaction ability (e.g. 'abrupt_jaunt', 'invisible_fist'). */
 export interface ImmediateReactionPolicy {
@@ -429,4 +442,104 @@ export interface LaborProfileComponent {
   readonly type: ComponentType.LaborProfile;
   readonly priorities: Readonly<Record<LaborKind, number>>;
   readonly activeJob?: ActiveLaborJobState | undefined;
+}
+
+/** Canonical refresh policy governing a ruleset-agnostic Tier 1 Tactical Deck. */
+export type TacticalDeckRefreshPolicy = 'random_draw_auto_refresh' | 'action_recovery' | 'encounter_once';
+
+/** Serializable state for one named Tactical Deck (`known` / `readied` / `granted` / `withheld` / `expended`). */
+export interface TacticalDeckState {
+  readonly deckId: string;
+  readonly refreshPolicy: TacticalDeckRefreshPolicy;
+  readonly knownIds: ReadonlyArray<string>;
+  readonly readiedIds: ReadonlyArray<string>;
+  readonly grantedIds: ReadonlyArray<string>;
+  readonly withheldIds: ReadonlyArray<string>;
+  readonly expendedIds: ReadonlyArray<string>;
+  readonly initialGrantedCount: number;
+  readonly initializedForEncounter: boolean;
+}
+
+/** Component tracking ruleset-agnostic tactical card/maneuver decks on an actor. */
+export interface TacticalDeckComponent {
+  readonly type: ComponentType.TacticalDeck;
+  readonly decks: Readonly<Record<string, TacticalDeckState>>;
+}
+
+/** Priority order when healing is applied to an actor carrying a Delayed Damage Buffer. */
+export type DelayedDamageHealPriority = 'hp_first' | 'buffer_first';
+
+/**
+ * Component buffering incoming HP damage up to `maxCapacity` and draining at the end of the actor's next turn.
+ * Off-turn damage enters `pendingDrainAmount` (drains at end of upcoming turn); damage taken during the actor's
+ * own turn enters `deferredNextTurnAmount` and promotes at turn end to drain at the end of the following turn.
+ */
+export interface DelayedDamageBufferComponent {
+  readonly type: ComponentType.DelayedDamageBuffer;
+  readonly maxCapacity: number;
+  readonly pendingDrainAmount: number;
+  readonly deferredNextTurnAmount: number;
+  readonly bufferedAmount: number;
+  readonly isActorsOwnTurn: boolean;
+  readonly healPriority?: DelayedDamageHealPriority | undefined;
+  readonly sourcePath?: string | undefined;
+}
+
+/**
+ * Serializable state for a ruleset-agnostic mutable integer point allocation pool (e.g., Essentia).
+ */
+export interface PointAllocationPoolState {
+  readonly poolId: string;
+  readonly totalPoints: number;
+  readonly allocations: Readonly<Record<string, number>>;
+  readonly capacityByReceptacle: Readonly<Record<string, number>>;
+  readonly defaultCapacity: number;
+  readonly reallocatedThisRound?: boolean | undefined;
+}
+
+/**
+ * Component tracking ruleset-agnostic mutable integer point pools assigned across active receptacles.
+ */
+export interface PointAllocationComponent {
+  readonly type: ComponentType.PointAllocation;
+  readonly pools: Readonly<Record<string, PointAllocationPoolState>>;
+}
+
+/**
+ * Ruleset-agnostic invariant condition rule watched continuously on an actor
+ * (e.g., *Vow of Poverty* gear vows, alignment locks, nonviolence / peace oaths).
+ */
+export type InvariantConditionRule =
+  | 'no_magic_or_masterwork_gear'
+  | 'no_armor_or_shield'
+  | 'no_weapon_use'
+  | 'alignment_must_match_allowed'
+  | 'no_lethal_harm_on_humanoids_or_helpless'
+  | 'no_lethal_harm_on_living'
+  | 'no_abandoning_allies';
+
+/**
+ * Single JSON-serializable Invariant Track entry monitoring a progressive feature/vow/template.
+ */
+export interface InvariantTrackEntry {
+  readonly trackId: string;
+  readonly label: string;
+  readonly sourcePathPrefix: string;
+  readonly watchedRules: ReadonlyArray<InvariantConditionRule>;
+  readonly status: 'active' | 'violated';
+  readonly acquiredAtCharacterLevel: number;
+  readonly atoneable: boolean;
+  readonly allowedAlignments?: ReadonlyArray<string> | undefined;
+  readonly onBreakApplyStatusId?: string | undefined;
+  readonly breakDurationTurns?: number | undefined;
+  readonly violatedAtTurn?: number | undefined;
+  readonly violationReason?: string | undefined;
+}
+
+/**
+ * Component storing all active and violated invariant tracks protecting an actor's progressive tracks.
+ */
+export interface InvariantTrackComponent {
+  readonly type: ComponentType.InvariantTrack;
+  readonly tracks: ReadonlyArray<InvariantTrackEntry>;
 }

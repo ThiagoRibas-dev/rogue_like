@@ -8,15 +8,22 @@ import { getTileDefAt, getTileIdAt, isInMapBounds } from '../../../map/map_acces
 import { scheduleTimedTerrainRevert, sculptTerrainVoxel } from '../../../systems/construction.system.ts';
 import { applyFluidToVoxel, processDirtyFluidChunks } from '../../../systems/physics/fluid_physics.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   ComponentType,
+  type EquipmentComponent,
   type FieldComponent,
+  type InventoryComponent,
+  type ItemComponent,
   type PositionComponent,
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { resolveEffectiveResistanceAgainstEffect } from './resistance_resolver.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
 import { evaluateActorLightExposure } from '../spatial/light_exposure.ts';
@@ -26,7 +33,7 @@ import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { StatModifier } from '../types/stats.types.ts';
 import type { DnD35SpellDefinition, DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
 import { resolveDispelCheck, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
-import { evaluateSpellScalingRule } from './spell_effects.ts';
+import { evaluateSpellScalingRule, projectSpellEffectTags } from './spell_effects.ts';
 import { DEFAULT_DISPEL_FALLBACK_CL } from './spell_duration.ts';
 import { materializeSummonedCreatureModifiers } from './spell_modifiers.ts';
 import { resolveIterativeSpellStrike } from './spell_strike_resolver.ts';
@@ -84,13 +91,48 @@ export function applySpecialSpellUnit(params: {
         : targetPos;
       if (!anchorPos) return runningState;
       const [sWithEnt, fieldEntityId] = createEntity(runningState);
+      let lightRadiusMultiplier = 1;
+      const casterDag = evaluateDnD35eEntityDAG(runningState, casterId);
+      if (casterDag && sysContent) {
+        const spellEffectTags = projectSpellEffectTags(spell, metamagic);
+        const casterOverrides = [
+          ...collectActiveFeatRuleOverrides(
+            casterDag.dndData.feats ?? [],
+            sysContent.feats,
+            casterDag.dndData.suppressedBundleIds ?? [],
+            casterDag.selfTags
+          ),
+          ...collectActiveClassAndDomainRuleOverrides(
+            casterDag.dndData.tracks,
+            casterDag.dndData.selectedAcfs ?? [],
+            casterDag.dndData.domains ?? [],
+            sysContent.classes,
+            sysContent.domains,
+            casterDag.dndData.suppressedBundleIds ?? [],
+            casterDag.selfTags,
+            casterDag.dndData.tradedDomainPowers ?? []
+          )
+        ];
+        for (const ro of casterOverrides) {
+          if (ro.ruleKey !== DND35E_RULE_KEY.LightIlluminationMultiplier || typeof ro.value !== 'number') continue;
+          if (
+            ro.condition &&
+            !matchesEntityTagCondition(ro.condition, undefined, spellEffectTags, casterDag.selfTags)
+          ) {
+            continue;
+          }
+          if (ro.value > lightRadiusMultiplier) {
+            lightRadiusMultiplier = ro.value;
+          }
+        }
+      }
       const fieldComp: FieldComponent = {
         type: ComponentType.Field,
         fieldType: unit.fieldType,
         intensity: Math.max(1, casterLevel),
         duration: DEFAULT_FIELD_DURATION_ROUNDS * (metamagic.extend ? 2 : 1),
         ...(unit.anchorToCaster ? { anchorEntityId: casterId } : {}),
-        radiusFt: unit.radiusFt * (metamagic.widen ? 2 : 1),
+        radiusFt: unit.radiusFt * (metamagic.widen ? 2 : 1) * lightRadiusMultiplier,
         sourceEntityId: casterId,
         blocksLoS: unit.blocksLoS,
         blocksLoE: unit.blocksLoE,
@@ -160,44 +202,83 @@ export function applySpecialSpellUnit(params: {
         }
       }
 
-      if (dispelledRoots.size > 0) {
-        const remainingStatuses = activeStatuses.filter(
-          (eff) => !eff.sourcePath || !dispelledRoots.has(eff.sourcePath.split('/').slice(0, 2).join('/'))
-        );
-        const removedConditions = activeStatuses
-          .filter((eff) => eff.sourcePath && dispelledRoots.has(eff.sourcePath.split('/').slice(0, 2).join('/')))
-          .map((eff) => eff.linkedConditionId)
-          .filter((c): c is string => c !== undefined);
-
-        const nextConditions =
-          removedConditions.length > 0
-            ? (targetDnd.conditions ?? []).filter((cond) => {
-                if (!removedConditions.includes(cond)) return true;
-                return remainingStatuses.some((rem) => rem.linkedConditionId === cond);
-              })
-            : targetDnd.conditions;
-
-        runningState = setDnD35EntityData(runningState, targetId, {
-          ...targetDnd,
-          statModifiers: cleaned,
-          conditions: nextConditions
+      let dispelledItemOverlayCount = 0;
+      const targetEquip = getComponent(runningState, targetId, ComponentType.Equipment) as
+        EquipmentComponent | undefined;
+      const targetInv = getComponent(runningState, targetId, ComponentType.Inventory) as InventoryComponent | undefined;
+      const ownedItemIds = Array.from(
+        new Set<EntityId>([
+          ...(targetEquip?.slots.map((s) => s.equippedItem).filter((id): id is EntityId => id !== null) ?? []),
+          ...(targetInv?.items ?? [])
+        ])
+      );
+      for (const itemEntityId of ownedItemIds) {
+        const ic = getComponent(runningState, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+        if (!ic?.itemOverlays || ic.itemOverlays.length === 0) continue;
+        const surviving = ic.itemOverlays.filter((ov) => {
+          if (!ov.sourcePath.startsWith(unit.revokesPathPrefix)) return true;
+          const res = resolveDispelCheck(
+            Math.min(casterLevel, unit.maxCasterLevelBonus),
+            ov.powerLevel ?? DEFAULT_DISPEL_FALLBACK_CL,
+            unit.maxCasterLevelBonus > 10
+          );
+          if (res.dispelled) {
+            dispelledItemOverlayCount++;
+            return false;
+          }
+          return true;
         });
+        if (surviving.length !== ic.itemOverlays.length) {
+          if (surviving.length === 0) {
+            const { itemOverlays: _cleared, ...restItem } = ic;
+            runningState = addComponent(runningState, itemEntityId, restItem);
+          } else {
+            runningState = addComponent(runningState, itemEntityId, { ...ic, itemOverlays: surviving });
+          }
+        }
+      }
 
-        if (statusComp) {
-          if (remainingStatuses.length === 0) {
-            runningState = removeComponent(runningState, targetId, ComponentType.StatusEffects);
-          } else if (remainingStatuses.length !== activeStatuses.length) {
-            runningState = addComponent(runningState, targetId, {
-              ...statusComp,
-              activeEffects: remainingStatuses
-            });
+      const totalDispelled = dispelledRoots.size + dispelledItemOverlayCount;
+      if (totalDispelled > 0) {
+        if (dispelledRoots.size > 0) {
+          const remainingStatuses = activeStatuses.filter(
+            (eff) => !eff.sourcePath || !dispelledRoots.has(eff.sourcePath.split('/').slice(0, 2).join('/'))
+          );
+          const removedConditions = activeStatuses
+            .filter((eff) => eff.sourcePath && dispelledRoots.has(eff.sourcePath.split('/').slice(0, 2).join('/')))
+            .map((eff) => eff.linkedConditionId)
+            .filter((c): c is string => c !== undefined);
+
+          const nextConditions =
+            removedConditions.length > 0
+              ? (targetDnd.conditions ?? []).filter((cond) => {
+                  if (!removedConditions.includes(cond)) return true;
+                  return remainingStatuses.some((rem) => rem.linkedConditionId === cond);
+                })
+              : targetDnd.conditions;
+
+          runningState = setDnD35EntityData(runningState, targetId, {
+            ...targetDnd,
+            statModifiers: cleaned,
+            conditions: nextConditions
+          });
+
+          if (statusComp) {
+            if (remainingStatuses.length === 0) {
+              runningState = removeComponent(runningState, targetId, ComponentType.StatusEffects);
+            } else if (remainingStatuses.length !== activeStatuses.length) {
+              runningState = addComponent(runningState, targetId, {
+                ...statusComp,
+                activeEffects: remainingStatuses
+              });
+            }
           }
         }
 
         runningState = syncDnD35eActorSpatialFootprint(runningState, targetId);
         runningState = addMessage(
           runningState,
-          `${spell.name} dispels ${dispelledRoots.size} active spell effect(s)!`,
+          `${spell.name} dispels ${totalDispelled} active spell effect(s)!`,
           MessageLogCategory.System
         );
       }
@@ -252,7 +333,11 @@ export function applySpecialSpellUnit(params: {
         casterLevel,
         targetFullAC: targetDag.dagResult.acBreakdown.fullAC,
         targetTouchAC: targetDag.dagResult.acBreakdown.touchAC,
-        targetSpellResistance: targetDnd.spellResistance,
+        targetSpellResistance: resolveEffectiveResistanceAgainstEffect(runningState, targetId, 'magic', {
+          targetDndData: targetDnd,
+          targetModifiers: targetDag.statModifiers,
+          targetSelfTags: targetDag.selfTags
+        }).effectiveResistance,
         targetImmuneToCrits: targetDnd.immunities.includes('critical_hits'),
         targetConcealmentPercent: targetDag.dagResult.concealmentMissChancePercent,
         targetFortificationPercent: targetDag.dagResult.fortificationPercent,

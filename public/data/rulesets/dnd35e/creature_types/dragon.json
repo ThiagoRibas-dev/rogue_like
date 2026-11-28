@@ -8,6 +8,28 @@
     "refCurve": "good",
     "willCurve": "good",
     "skillPointsPerLevel": 6,
+    "classSkills": [
+      "concentration",
+      "diplomacy",
+      "escape_artist",
+      "intimidate",
+      "knowledge_arcana",
+      "knowledge_architecture",
+      "knowledge_dungeoneering",
+      "knowledge_geography",
+      "knowledge_history",
+      "knowledge_local",
+      "knowledge_nature",
+      "knowledge_nobility",
+      "knowledge_planes",
+      "knowledge_religion",
+      "listen",
+      "search",
+      "sense_motive",
+      "spellcraft",
+      "spot",
+      "use_magic_device"
+    ],
     "defaultTraits": [
       "darkvision_60",
       "low_light_vision"

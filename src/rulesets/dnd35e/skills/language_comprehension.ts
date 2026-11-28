@@ -1,4 +1,10 @@
+import {
+  buildSpeakCreatureTypeTag,
+  CONSOLE_LANG_TAG,
+  CONSOLE_TRAIT_TAG
+} from '../../../constants/protocol_keys.constants.ts';
 import { getComponent } from '../../../core/ecs.ts';
+import { DND35E_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
 import {
   DEFAULT_SHARED_LANGUAGE_ID,
   getActorKnownLanguages,
@@ -83,14 +89,17 @@ export function evaluateDnD35eLanguageComprehension(
   const listenerTags = listenerDag?.selfTags ?? [];
   const speakerTags = speakerDag?.selfTags ?? [];
   const speakerFighter = getComponent(state, speakerId, ComponentType.Fighter) as FighterComponent | undefined;
-  const speakerType = speakerDnd.creatureType ?? speakerTags.find((t) => t.startsWith('type:'))?.slice('type:'.length);
+  const speakerType =
+    speakerDnd.creatureType ??
+    speakerTags.find((t) => t.startsWith(DND35E_TAG_PREFIX.Type))?.slice(DND35E_TAG_PREFIX.Type.length);
 
   // 1. Dead targets or mindless undead require Speak with Dead (`lang:speak_creature_type:undead`)
   const isSpeakerDead = speakerFighter !== undefined && speakerFighter.hp <= 0;
   const isMindlessUndead = speakerType === 'undead' && speakerDnd.abilityScores?.int?.base === null;
   if (isSpeakerDead || isMindlessUndead) {
     const langId = effectiveLanguageIds[0] ?? 'dead_speech';
-    if (listenerTags.includes('lang:speak_creature_type:undead')) {
+    const speakDeadTag = buildSpeakCreatureTypeTag('undead');
+    if (listenerTags.includes(speakDeadTag)) {
       return {
         understood: true,
         canSpeakBack: true,
@@ -99,7 +108,7 @@ export function evaluateDnD35eLanguageComprehension(
         comprehensionReason: resolveTagComprehensionSourceName(
           state,
           listenerId,
-          'lang:speak_creature_type:undead',
+          speakDeadTag,
           formatCreatureTypeSpeechFallback('undead')
         )
       };
@@ -118,11 +127,11 @@ export function evaluateDnD35eLanguageComprehension(
     speakerInt !== null && speakerInt >= 3 && speakerType !== 'animal' && speakerType !== 'plant';
   const nonVocalLanguage = speakerType !== undefined ? NON_VOCAL_CREATURE_TYPES[speakerType] : undefined;
   if (speakerType !== undefined && nonVocalLanguage !== undefined && !isIntelligentNonHumanoid) {
-    const requiredTag = `lang:speak_creature_type:${speakerType}`;
+    const requiredTag = buildSpeakCreatureTypeTag(speakerType);
     const langId = effectiveLanguageIds[0] ?? nonVocalLanguage;
-    if (listenerTags.includes(requiredTag) || listenerTags.includes('trait:telepathy')) {
-      const reason = listenerTags.includes('trait:telepathy')
-        ? resolveTagComprehensionSourceName(state, listenerId, 'trait:telepathy', 'Telepathy')
+    if (listenerTags.includes(requiredTag) || listenerTags.includes(CONSOLE_TRAIT_TAG.Telepathy)) {
+      const reason = listenerTags.includes(CONSOLE_TRAIT_TAG.Telepathy)
+        ? resolveTagComprehensionSourceName(state, listenerId, CONSOLE_TRAIT_TAG.Telepathy, 'Telepathy')
         : resolveTagComprehensionSourceName(
             state,
             listenerId,
@@ -160,7 +169,7 @@ export function evaluateDnD35eLanguageComprehension(
     speakerLanguages[0] ??
     DEFAULT_SHARED_LANGUAGE_ID;
 
-  if (listenerTags.includes('lang:speak_all')) {
+  if (listenerTags.includes(CONSOLE_LANG_TAG.SpeakAll)) {
     return {
       understood: true,
       canSpeakBack: true,
@@ -170,7 +179,7 @@ export function evaluateDnD35eLanguageComprehension(
     };
   }
 
-  if (listenerTags.includes('trait:telepathy')) {
+  if (listenerTags.includes(CONSOLE_TRAIT_TAG.Telepathy)) {
     return {
       understood: true,
       canSpeakBack: true,
@@ -202,7 +211,7 @@ export function evaluateDnD35eLanguageComprehension(
     };
   }
 
-  if (listenerTags.includes('lang:comprehend_all')) {
+  if (listenerTags.includes(CONSOLE_LANG_TAG.ComprehendAll)) {
     return {
       understood: true,
       canSpeakBack: false,

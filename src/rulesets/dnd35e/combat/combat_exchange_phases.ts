@@ -15,8 +15,7 @@ import {
 } from '../spatial/cover_senses.ts';
 import { evaluateDnD35eElevationCombat } from '../spatial/dnd35e_spatial_3d.ts';
 import { evaluateEntityFlankingTarget } from '../spatial/flanking_graph.ts';
-import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
-import { FEET_PER_GRID_SQUARE, SIZE_METRICS } from '../spatial/grid_geometry.ts';
+import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { isActorDusted } from '../spatial/stealth_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35DamageType, DnD35EntityData, OnHitRiderDescriptor, SensoryProfile } from '../types/dnd35e.types.ts';
@@ -24,7 +23,8 @@ import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge
 import { resolveAttackRoll } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import { resolveCleaveFollowupEligibility } from './cleave_whirlwind.ts';
-import { mitigateIncomingDamage, resolveSavingThrow } from './damage_vitality.ts';
+import { mitigateIncomingDamage, resolveEffectiveDamageReduction, resolveSavingThrow } from './damage_vitality.ts';
+import { resolveEffectiveEnergyResistance } from './invariant_scaling.ts';
 import {
   applyConditionWithEscalation,
   resolveSpecialAbilitySaveDc,
@@ -195,28 +195,16 @@ export function resolveOnDropCleaveFollowup(
 
   let cleaveTargetId: EntityId | undefined;
   let cleaveTargetName = 'foe';
-  const attackerReachFt =
-    SIZE_METRICS[attackerEval.dagResult.effectiveSize]?.naturalReachTallFt ?? FEET_PER_GRID_SQUARE;
   for (const candId of state.entities) {
     if (candId === droppedDefenderId || candId === attackerId) continue;
     const candFighter = getComponent(state, candId, ComponentType.Fighter) as FighterComponent | undefined;
     const candPos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
     if (!candFighter || candFighter.hp <= 0 || !candPos) continue;
 
-    const hDistFt = measureFootprintToFootprintDistanceFt(
-      attackerPos.x,
-      attackerPos.y,
-      attackerPos.footprintWidth ?? 1,
-      attackerPos.footprintHeight ?? 1,
-      candPos.x,
-      candPos.y,
-      candPos.footprintWidth ?? 1,
-      candPos.footprintHeight ?? 1
-    );
-    const feetPerZ = state.campaign.rules.map.feetPerZLevel ?? FEET_PER_GRID_SQUARE;
-    const dzFt = Math.abs((attackerPos.z ?? 0) - (candPos.z ?? 0)) * feetPerZ;
-    const candDistFt = Math.max(hDistFt, dzFt);
-    if (candDistFt <= attackerReachFt && isHostile(state, attackerId, candId)) {
+    if (
+      isHostile(state, attackerId, candId) &&
+      isTargetWithinMeleeReach(state, attackerId, candId, attackerEval).inReach
+    ) {
       cleaveTargetId = candId;
       cleaveTargetName = resolveEntityDisplayName(state, candId, 'foe');
       break;
@@ -307,12 +295,13 @@ export function resolveNaturalWeaponOnHitRiders(params: {
 }): GameState {
   let runningState = params.state;
   const { defenderData } = params;
+  const effectiveDefenderDr = resolveEffectiveDamageReduction(defenderData);
   const physMitigation = mitigateIncomingDamage({
     rawDamage: params.rawPhysicalDamage,
     damageType: params.weaponDamageType,
     attackBypassTags: params.bypassTags,
-    ...(defenderData.damageReduction !== undefined ? { damageReduction: defenderData.damageReduction } : {}),
-    energyResistance: defenderData.energyResistance,
+    ...(effectiveDefenderDr !== undefined ? { damageReduction: effectiveDefenderDr } : {}),
+    energyResistance: resolveEffectiveEnergyResistance(defenderData),
     immunities: defenderData.immunities,
     vulnerabilities: defenderData.vulnerabilities
   });

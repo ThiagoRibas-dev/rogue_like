@@ -6,6 +6,8 @@
 
 import { consumeResourcePool, getComponent, getEntitiesAtPosition } from '../../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
+import { resolveEffectiveResistanceAgainstEffect } from './resistance_resolver.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   ComponentType,
@@ -21,6 +23,7 @@ import { evaluateReactiveCounterspellInterrupt } from './counterspell_interrupt.
 import { resolveSpellEffectiveCasterLevel } from './spell_modifiers.ts';
 import {
   collectEquippedArcaneSpellFailure,
+  commitMetamagicSubstitutions,
   computeSpellRangeTiles,
   consumeSpellActionBudget,
   type DnD35SpellCastContext,
@@ -28,14 +31,19 @@ import {
   expendCasterSpellSlot,
   isCasterThreatenedInMelee,
   matchesTargetCategoryFilter,
-  summarizeMetamagic
+  planMetamagicSubstitutions,
+  summarizeMetamagic,
+  validateMetamagicForSpell
 } from './spell_cast_helpers.ts';
 import { resolveCastPipeline } from './spellcasting.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
-import { rollD20 } from '../math/dice.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
+import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
+import { resolveActorSaveDcBonusFromModifiers } from '../combat/invariant_scaling.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { measureFootprintToTileDistanceFt } from '../spatial/footprint_resolver.ts';
@@ -76,12 +84,35 @@ export function executeDnD35eSpellCast(
     };
   }
 
-  const meta = summarizeMetamagic(castContext.metamagicFeatIds, sysContent);
+  const baseSpellLevel = castContext.spellLevel ?? spell.levelByClass[book.classId] ?? spell.level;
+  const subPlan = planMetamagicSubstitutions(state, casterId, castContext, baseSpellLevel, book, sysContent);
+  if (!subPlan.ok) {
+    return {
+      state: addMessage(state, subPlan.reason ?? 'Metamagic substitution failed.', MessageLogCategory.System),
+      success: false
+    };
+  }
+  const metaValidation = validateMetamagicForSpell(spell, subPlan.effectiveMetamagicFeatIds, sysContent);
+  if (!metaValidation.valid) {
+    return {
+      state: addMessage(
+        state,
+        metaValidation.reason ?? 'Metamagic cannot modify this spell.',
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  const meta = summarizeMetamagic(subPlan.effectiveMetamagicFeatIds, sysContent, subPlan.slotFreeFeatIds);
   const casterMods = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
   const spellEffectTags = projectSpellEffectTags(spell, meta.flags);
+  const casterChassis = aggregateProgressionChassis(casterDag.dndData.tracks, 0);
   const effectiveCasterLevel = resolveSpellEffectiveCasterLevel(spell, book.effectiveCasterLevel, casterMods, {
     casterSelfTags: casterDag.selfTags,
-    metamagic: meta.flags
+    metamagic: meta.flags,
+    actorTotalHd: casterChassis.totalHD,
+    castingClassId: book.classId
   });
   const dcMods = casterMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
   const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
@@ -168,7 +199,6 @@ export function executeDnD35eSpellCast(
   }
   const auraQuickenMax = evaluateActiveSpellAuraContributions(state, casterId, casterDag.selfTags).quickenMaxSpellLevel;
   const grantedQuickenMax = Math.max(directQuickenMax, auraQuickenMax);
-  const baseSpellLevel = castContext.spellLevel ?? spell.levelByClass[book.classId] ?? spell.level;
   const effectiveSpellLevel = baseSpellLevel + meta.slotBump;
   const useGrantedQuicken =
     !meta.isQuickened &&
@@ -177,12 +207,46 @@ export function executeDnD35eSpellCast(
     (effectiveBudget === undefined || effectiveBudget.swiftRemaining >= 1);
   const effectiveMetaForBudget = useGrantedQuicken ? { ...meta, isQuickened: true } : meta;
 
+  const casterRules = [
+    ...collectActiveFeatRuleOverrides(
+      casterDag.dndData.feats ?? [],
+      sysContent?.feats,
+      casterDag.dndData.suppressedBundleIds ?? [],
+      casterDag.selfTags
+    ),
+    ...collectActiveClassAndDomainRuleOverrides(
+      casterDag.dndData.tracks,
+      casterDag.dndData.selectedAcfs ?? [],
+      casterDag.dndData.domains ?? [],
+      sysContent?.classes,
+      sysContent?.domains,
+      casterDag.dndData.suppressedBundleIds ?? [],
+      casterDag.selfTags,
+      casterDag.dndData.tradedDomainPowers ?? []
+    )
+  ];
+  const hasRapidSpontaneousDomainCasting = casterRules.some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.RapidSpontaneousDomainCasting && r.value === true
+  );
+  const isSpontaneousDomainConversion =
+    castContext.convertedSpellId !== undefined &&
+    casterDag.dndData.spontaneousDomainId !== undefined &&
+    spell.levelByDomain?.[casterDag.dndData.spontaneousDomainId] !== undefined;
+  let effectiveCastingTime = spell.castingTime;
+  if (hasRapidSpontaneousDomainCasting && isSpontaneousDomainConversion) {
+    if (effectiveCastingTime === 'full_round' || effectiveCastingTime === '1_round') {
+      effectiveCastingTime = 'standard';
+    } else if (effectiveCastingTime === 'standard') {
+      effectiveCastingTime = 'swift';
+    }
+  }
+
   const actionRes = consumeSpellActionBudget(
     effectiveBudget,
-    spell.castingTime,
+    effectiveCastingTime,
     book.castingMode === 'spontaneous',
     effectiveMetaForBudget,
-    shouldUseMetamagicSpecialist
+    shouldUseMetamagicSpecialist || (hasRapidSpontaneousDomainCasting && isSpontaneousDomainConversion)
   );
   if (!actionRes.allowed) {
     return {
@@ -205,6 +269,7 @@ export function executeDnD35eSpellCast(
     spellbooksByClass: { ...(rawCasterDnd.spellbooksByClass ?? {}), [castContext.classId]: slotRes.updatedBook },
     ...(actionRes.budget !== undefined ? { actionBudget: actionRes.budget } : {})
   });
+  runningState = commitMetamagicSubstitutions(runningState, casterId, subPlan);
 
   if (useGrantedQuicken) {
     runningState = addMessage(
@@ -300,7 +365,8 @@ export function executeDnD35eSpellCast(
   const casterSelfUnits = evaluateSpellEffectUnitsForTarget(spell, {
     casterSelfTags: casterDag.selfTags,
     targetTags: casterDag.selfTags,
-    metamagic: meta.flags
+    metamagic: meta.flags,
+    casterLevel: effectiveCasterLevel
   }).filter(
     (u) =>
       u.type !== 'spatial_field' &&
@@ -355,10 +421,21 @@ export function executeDnD35eSpellCast(
   }
 
   for (const targetId of targets) {
+    if (targetId !== casterId) {
+      runningState = evaluateIncomingMagicOrPsionicReaction(runningState, targetId, casterId).state;
+    }
     const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
     const hasExplicitCategories = (spell.targeting?.validTargetCategories?.length ?? 0) > 0;
     if (!targetDag && !hasExplicitCategories) continue;
-    const targetSr = targetDag?.dndData.spellResistance ?? 0;
+    const targetSr = targetDag
+      ? resolveEffectiveResistanceAgainstEffect(runningState, targetId, 'magic', {
+          targetDndData: targetDag.dndData,
+          targetModifiers: targetDag.statModifiers,
+          targetSelfTags: targetDag.selfTags,
+          casterSelfTags: casterDag.selfTags,
+          effectTags: spellEffectTags
+        }).effectiveResistance
+      : 0;
     if (spell.allowsSpellResistance && targetSr > 0 && targetId !== casterId) {
       const targetSrPenBonus = resolveTypedModifiers(srPenMods, {
         selfTags: casterDag.selfTags,
@@ -390,6 +467,7 @@ export function executeDnD35eSpellCast(
       casterSelfTags: casterDag.selfTags,
       targetTags: targetDag?.selfTags ?? [],
       metamagic: meta.flags,
+      casterLevel: effectiveCasterLevel,
       ...(targetFighter ? { targetCurrentHp: targetFighter.hp } : {}),
       ...(targetChassis ? { targetHitDice: targetChassis.totalHD } : {})
     }).filter((u) => {
@@ -433,20 +511,62 @@ export function executeDnD35eSpellCast(
       targetTags: targetDag?.selfTags,
       effectTags: spellEffectTags
     });
-    const effectiveSaveDC = basePipe.saveDC - dcBonus + targetDcBonus;
+    const nonlethalFeatDcBonus = resolveActorSaveDcBonusFromModifiers(
+      casterDag.dndData,
+      sysContent,
+      casterDag.selfTags,
+      targetDag?.selfTags,
+      spellEffectTags
+    );
+    const effectiveSaveDC = basePipe.saveDC - dcBonus + targetDcBonus + nonlethalFeatDcBonus;
+
+    const rollSaveWithOptionalReroll = (
+      saveType: 'fort' | 'ref' | 'will',
+      saveBonus: number,
+      saveEffect?: 'negates' | 'half' | 'partial' | 'disbelief' | 'none' | 'harmless'
+    ): boolean => {
+      const saveRes = resolveActorSavingThrow({
+        state: runningState,
+        entityId: targetId,
+        saveType,
+        saveModifier: saveBonus,
+        dc: effectiveSaveDC,
+        saveEffect: saveEffect === 'harmless' ? 'none' : saveEffect,
+        effectId: spell.id,
+        effectTags: spellEffectTags,
+        sourceEntityId: casterId
+      });
+      runningState = saveRes.state;
+      return saveRes.success;
+    };
 
     if (topSave && topSave.saveType !== 'none' && targetId !== casterId && targetDag) {
       const saveDag = resolveSaveTargetDag();
-      const saveRoll = rollD20('save', saveDag!.dagResult.saves[topSave.saveType]);
-      saveResultByUnitId['top_level'] =
-        !saveRoll.isAutoFailure && (saveRoll.isAutoSuccess || saveRoll.total >= effectiveSaveDC);
+      saveResultByUnitId['top_level'] = rollSaveWithOptionalReroll(
+        topSave.saveType,
+        saveDag!.dagResult.saves[topSave.saveType] + (topSave.saveModifier ?? 0),
+        topSave.effect
+      );
     }
     for (const u of units) {
       const uSave = u.savingThrow ?? topSave;
       if (uSave && uSave.saveType !== 'none' && targetId !== casterId && targetDag) {
-        const saveDag = resolveSaveTargetDag();
-        const roll = rollD20('save', saveDag!.dagResult.saves[uSave.saveType]);
-        saveResultByUnitId[u.unitId] = !roll.isAutoFailure && (roll.isAutoSuccess || roll.total >= effectiveSaveDC);
+        const sharesTopSave =
+          saveResultByUnitId['top_level'] !== undefined &&
+          (u.savingThrow === undefined ||
+            (topSave !== undefined &&
+              u.savingThrow.saveType === topSave.saveType &&
+              (u.savingThrow.saveModifier ?? 0) === (topSave.saveModifier ?? 0)));
+        if (sharesTopSave) {
+          saveResultByUnitId[u.unitId] = saveResultByUnitId['top_level']!;
+        } else {
+          const saveDag = resolveSaveTargetDag();
+          saveResultByUnitId[u.unitId] = rollSaveWithOptionalReroll(
+            uSave.saveType,
+            saveDag!.dagResult.saves[uSave.saveType] + (uSave.saveModifier ?? 0),
+            uSave.effect
+          );
+        }
       }
     }
 
@@ -463,7 +583,9 @@ export function executeDnD35eSpellCast(
       casterAbilityMod: govAbMod,
       totalBab: chassis.totalBab,
       saveResultByUnitId,
-      sysContent
+      sysContent,
+      ...(castContext.targetItemEntityId !== undefined ? { targetItemEntityId: castContext.targetItemEntityId } : {}),
+      ...(castContext.subTarget !== undefined ? { subTarget: castContext.subTarget } : {})
     });
   }
 
@@ -534,6 +656,7 @@ export function resolveDnD35eSpellItemEffect(
       casterSelfTags: userDag?.selfTags ?? [],
       targetTags: targetDag?.selfTags ?? [],
       metamagic: noMetamagic,
+      casterLevel: itemCasterLevel,
       ...(targetFighter ? { targetCurrentHp: targetFighter.hp } : {}),
       ...(targetChassis ? { targetHitDice: targetChassis.totalHD } : {})
     });
@@ -559,16 +682,41 @@ export function resolveDnD35eSpellItemEffect(
         }) ?? targetDag;
       const topSave = spell.savingThrow;
       if (topSave && topSave.saveType !== 'none' && topSave.effect !== 'harmless' && !isPureHealingForLiving) {
-        const saveRoll = rollD20('save', contextualSaveDag.dagResult.saves[topSave.saveType]);
-        saveResultByUnitId['top_level'] =
-          !saveRoll.isAutoFailure && (saveRoll.isAutoSuccess || saveRoll.total >= itemSaveDc);
+        const saveRes = resolveActorSavingThrow({
+          state: runningState,
+          entityId: currentTargetId,
+          saveType: topSave.saveType,
+          saveModifier: contextualSaveDag.dagResult.saves[topSave.saveType] + (topSave.saveModifier ?? 0),
+          dc: itemSaveDc,
+          saveEffect: topSave.effect
+        });
+        runningState = saveRes.state;
+        saveResultByUnitId['top_level'] = saveRes.success;
       }
       for (const u of units) {
         if (u.type === 'healing' && isLivingNonHostile) continue;
         const uSave = u.savingThrow ?? topSave;
         if (uSave && uSave.saveType !== 'none' && uSave.effect !== 'harmless') {
-          const roll = rollD20('save', contextualSaveDag.dagResult.saves[uSave.saveType]);
-          saveResultByUnitId[u.unitId] = !roll.isAutoFailure && (roll.isAutoSuccess || roll.total >= itemSaveDc);
+          const sharesTopSave =
+            saveResultByUnitId['top_level'] !== undefined &&
+            (u.savingThrow === undefined ||
+              (topSave !== undefined &&
+                u.savingThrow.saveType === topSave.saveType &&
+                (u.savingThrow.saveModifier ?? 0) === (topSave.saveModifier ?? 0)));
+          if (sharesTopSave) {
+            saveResultByUnitId[u.unitId] = saveResultByUnitId['top_level']!;
+          } else {
+            const uSaveRes = resolveActorSavingThrow({
+              state: runningState,
+              entityId: currentTargetId,
+              saveType: uSave.saveType,
+              saveModifier: contextualSaveDag.dagResult.saves[uSave.saveType] + (uSave.saveModifier ?? 0),
+              dc: itemSaveDc,
+              saveEffect: uSave.effect
+            });
+            runningState = uSaveRes.state;
+            saveResultByUnitId[u.unitId] = uSaveRes.success;
+          }
         }
       }
     }

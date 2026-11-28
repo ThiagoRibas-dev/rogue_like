@@ -55,6 +55,42 @@ export function validateDnD35eSystemContentIntegrity(
     }
   }
 
+  for (const [trickKey, trickDef] of Object.entries(sys.skillTricks ?? {})) {
+    if (trickDef.id !== trickKey) {
+      errors.push({
+        path: `systemContent.skillTricks.${trickKey}.id`,
+        message: `SkillTrick key "${trickKey}" does not match inner id "${trickDef.id}".`,
+        severity: 'error'
+      });
+    }
+    if (trickDef.prerequisites) {
+      validatePrerequisiteNodeReferences(
+        trickDef.prerequisites,
+        `systemContent.skillTricks.${trickKey}.prerequisites`,
+        sys,
+        errors
+      );
+    }
+  }
+
+  for (const [maneuverKey, maneuverDef] of Object.entries(sys.maneuvers ?? {})) {
+    if (maneuverDef.id !== maneuverKey) {
+      errors.push({
+        path: `systemContent.maneuvers.${maneuverKey}.id`,
+        message: `Maneuver key "${maneuverKey}" does not match inner id "${maneuverDef.id}".`,
+        severity: 'error'
+      });
+    }
+    if (maneuverDef.prerequisites) {
+      validatePrerequisiteNodeReferences(
+        maneuverDef.prerequisites,
+        `systemContent.maneuvers.${maneuverKey}.prerequisites`,
+        sys,
+        errors
+      );
+    }
+  }
+
   for (const [enhKey, enhDef] of Object.entries(sys.itemEnhancements ?? {})) {
     if (enhDef.id !== enhKey) {
       errors.push({
@@ -62,6 +98,15 @@ export function validateDnD35eSystemContentIntegrity(
         message: `Item enhancement key "${enhKey}" does not match inner id "${enhDef.id}".`,
         severity: 'error'
       });
+    }
+    for (const synId of enhDef.synergyPrerequisiteIds ?? []) {
+      if (!sys.itemEnhancements?.[synId]) {
+        errors.push({
+          path: `systemContent.itemEnhancements.${enhKey}.synergyPrerequisiteIds`,
+          message: `Item enhancement "${enhKey}" references missing synergy prerequisite "${synId}".`,
+          severity: 'error'
+        });
+      }
     }
   }
 
@@ -218,6 +263,56 @@ export function validateDnD35eSystemContentIntegrity(
         message: `Subtype key "${subKey}" does not match inner subtypeId "${subDef.subtypeId}".`,
         severity: 'error'
       });
+    }
+  }
+
+  for (const [meldKey, meldDef] of Object.entries(sys.soulmelds ?? {})) {
+    if (meldDef.id !== meldKey) {
+      errors.push({
+        path: `systemContent.soulmelds.${meldKey}.id`,
+        message: `Soulmeld key "${meldKey}" does not match inner id "${meldDef.id}".`,
+        severity: 'error'
+      });
+    }
+    if (meldDef.classLists.length === 0) {
+      errors.push({
+        path: `systemContent.soulmelds.${meldKey}.classLists`,
+        message: `Soulmeld "${meldKey}" must belong to at least one meldshaping class list.`,
+        severity: 'error'
+      });
+    }
+    for (const boundChakra of Object.keys(meldDef.boundEffectsByChakra ?? {})) {
+      if (!meldDef.chakras.includes(boundChakra as (typeof meldDef.chakras)[number])) {
+        errors.push({
+          path: `systemContent.soulmelds.${meldKey}.boundEffectsByChakra.${boundChakra}`,
+          message: `Soulmeld "${meldKey}" defines bound effect for "${boundChakra}" which is not in its bindable chakras list.`,
+          severity: 'error'
+        });
+      }
+    }
+  }
+
+  for (const [powerKey, powerDef] of Object.entries(sys.psionicPowers ?? {})) {
+    if (powerDef.id !== powerKey) {
+      errors.push({
+        path: `systemContent.psionicPowers.${powerKey}.id`,
+        message: `Psionic power key "${powerKey}" does not match inner id "${powerDef.id}".`,
+        severity: 'error'
+      });
+    }
+  }
+
+  for (const [tplKey, tplDef] of Object.entries(sys.templates)) {
+    for (const grants of Object.values(tplDef.plaUnlocksByHd ?? {})) {
+      for (const grant of grants) {
+        if (!sys.psionicPowers?.[grant.powerId]) {
+          errors.push({
+            path: `systemContent.templates.${tplKey}.plaUnlocksByHd`,
+            message: `Template "${tplKey}" references unknown psionic power "${grant.powerId}" in plaUnlocksByHd.`,
+            severity: 'error'
+          });
+        }
+      }
     }
   }
 

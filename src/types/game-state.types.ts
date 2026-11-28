@@ -195,6 +195,39 @@ export interface TelemetryMetrics {
   readonly questsCompleted: number;
 }
 
+/** Discriminated reference to a sub-target owned by a targeted actor (item, natural limb, class bulk, or batch). */
+export type SubTargetRef =
+  | { readonly kind: 'item'; readonly itemEntityId: EntityId }
+  | { readonly kind: 'natural_limb'; readonly limbId: string; readonly limbIndex?: number | undefined }
+  | { readonly kind: 'all_matching'; readonly filterKey: string }
+  | { readonly kind: 'batch'; readonly refs: ReadonlyArray<SubTargetRef> }
+  | {
+      readonly kind: 'spell_choice';
+      readonly classId: string;
+      readonly spellId: string;
+      readonly slotId?: string | undefined;
+      readonly spellLevel?: number | undefined;
+    };
+
+/** UI-ready candidate entry shown in the Tier 1 Console Sub-Target Picker modal. */
+export interface SubTargetCandidateDTO {
+  readonly ref: SubTargetRef;
+  readonly label: string;
+  readonly categoryLabel: string;
+  readonly detail?: string | undefined;
+  readonly isEquippedOrNatural: boolean;
+}
+
+/** Transient UI state on GameState when the player must choose a sub-target on a selected entity. */
+export interface PendingSubTargetSelection {
+  readonly actorId: EntityId;
+  readonly targetEntityId: EntityId;
+  readonly targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined };
+  readonly promptTitle: string;
+  readonly context: TargetingContext;
+  readonly candidates: ReadonlyArray<SubTargetCandidateDTO>;
+}
+
 /** Metadata carried while spatial targeting mode is active. */
 export interface TargetingContext {
   readonly verb: string;
@@ -207,6 +240,9 @@ export interface TargetingContext {
   readonly convertedSpellId?: string | undefined;
   readonly metamagicFeatIds?: ReadonlyArray<string> | undefined;
   readonly aoeShape?: 'single' | 'burst' | 'emanation' | 'spread' | 'cone' | 'line' | 'cylinder' | 'wall' | undefined;
+  readonly subTarget?: SubTargetRef | undefined;
+  readonly targetItemEntityId?: EntityId | undefined;
+  readonly autoSelectSubTarget?: boolean | undefined;
 }
 
 /**
@@ -261,6 +297,7 @@ export interface GameState {
         readonly context?: TargetingContext | undefined;
       }
     | undefined;
+  readonly pendingSubTargetSelection?: PendingSubTargetSelection | undefined;
   readonly inspectMode?:
     | {
         readonly active: boolean;

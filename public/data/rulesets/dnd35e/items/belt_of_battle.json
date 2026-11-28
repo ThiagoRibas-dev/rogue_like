@@ -1,0 +1,73 @@
+{
+  "belt_of_battle": {
+    "id": "belt_of_battle",
+    "name": "Belt of Battle",
+    "unidentifiedName": "Bronze-Buckled Leather Belt",
+    "description": "Grants +2 competence bonus on Initiative. Holds 3 charges/day; spend 1/2/3 charges as a Swift action to gain +1 Move / Standard / Full-Round action (MIC p. 73).",
+    "glyph": "=",
+    "fg": "#f59e0b",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "armor",
+    "weight": 0.5,
+    "baseValue": 12000,
+    "tags": ["magic", "wondrous", "slot:waist"],
+    "equippable": {
+      "slot": "waist",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item_belt_of_battle",
+      "name": "Belt of Battle",
+      "category": "item",
+      "usageMode": "activated",
+      "modifiers": [
+        {
+          "id": "belt_of_battle_init",
+          "target": "initiative",
+          "value": 2,
+          "type": "competence"
+        }
+      ],
+      "resourcePool": {
+        "poolId": "belt_of_battle_charges",
+        "maxBase": 3,
+        "refreshCycle": "rest_8h",
+        "actionCost": "swift"
+      },
+      "activatedAbilities": [
+        {
+          "abilityId": "belt_of_battle_move",
+          "name": "Belt of Battle: Extra Move Action (1 chg)",
+          "shortLabel": "+Move",
+          "actionCost": "swift",
+          "usageLimitPoolId": "belt_of_battle_charges",
+          "chargeCost": 1,
+          "grantBudgetAction": "move"
+        },
+        {
+          "abilityId": "belt_of_battle_standard",
+          "name": "Belt of Battle: Extra Standard Action (2 chg)",
+          "shortLabel": "+Std",
+          "actionCost": "swift",
+          "usageLimitPoolId": "belt_of_battle_charges",
+          "chargeCost": 2,
+          "grantBudgetAction": "standard"
+        },
+        {
+          "abilityId": "belt_of_battle_full_round",
+          "name": "Belt of Battle: Extra Full-Round Action (3 chg)",
+          "shortLabel": "+Full",
+          "actionCost": "swift",
+          "usageLimitPoolId": "belt_of_battle_charges",
+          "chargeCost": 3,
+          "grantBudgetAction": "full_round"
+        }
+      ]
+    },
+    "spriteId": "item_ankh"
+  }
+}

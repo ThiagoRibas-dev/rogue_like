@@ -1,0 +1,23 @@
+{
+  "lliiras_blessing": {
+    "id": "lliiras_blessing",
+    "name": "Lliira's Blessing",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "You gain a +2 sacred bonus on Escape Artist checks and on saving throws against paralysis, hold, and entanglement effects, and gain a second saving throw on the following round whenever you fail one (Champions of Valor p. 30).",
+    "isFighterBonusFeat": false,
+    "nextRoundSaveRetry": {
+      "requiredTagsAny": ["descriptor:mind_affecting", "effect:paralysis", "effect:hold", "effect:entangle", "paralyzed", "hold_person", "entangled", "brain_lock"]
+    },
+    "modifiers": [
+      { "id": "lliira_escape", "target": "skill:escape_artist", "value": 2, "type": "sacred" },
+      {
+        "id": "lliira_saves",
+        "target": "saves",
+        "value": 2,
+        "type": "sacred",
+        "condition": { "effectTagsAny": ["effect:paralysis", "effect:hold", "effect:entangle", "descriptor:mind_affecting"] }
+      }
+    ]
+  }
+}

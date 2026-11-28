@@ -1,0 +1,423 @@
+{
+  "righteous_cohort_of_kiri_jolith": {
+    "id": "righteous_cohort_of_kiri_jolith",
+    "name": "Righteous Cohort of Kiri-Jolith",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 2,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "diplomacy",
+      "intimidate",
+      "jump",
+      "knowledge_religion",
+      "listen",
+      "ride",
+      "spot",
+      "swim"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "allowedAlignments": ["LG", "NG"],
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "alignment_in", "allowedAlignments": ["LG", "NG"] },
+        { "type": "min_bab", "minBab": 4 },
+        { "type": "min_base_save", "save": "fort", "minValue": 4 },
+        { "type": "min_skill_ranks", "skillId": "diplomacy", "minRanks": 8 },
+        { "type": "min_skill_ranks", "skillId": "knowledge_religion", "minRanks": 4 },
+        { "type": "min_skill_ranks", "skillId": "spot", "minRanks": 4 },
+        { "type": "has_proficiency", "scope": "martial_all" },
+        { "type": "has_feat", "featId": "diehard" },
+        { "type": "min_spell_level", "tradition": "divine", "minSpellLevel": 2 }
+      ]
+    },
+    "proficiencies": {
+      "weapons": ["simple", "martial"],
+      "armor": ["light", "medium", "heavy"],
+      "shields": ["shields"]
+    },
+    "featureDetails": {
+      "rc_fraternal_oath": {
+        "id": "rc_fraternal_oath",
+        "name": "Fraternal Oath (Su)",
+        "category": "su",
+        "description": "Sworn brotherhood of Kiri-Jolith: grants a morale bonus equal to Wisdom bonus on Aid Another checks in combat; willingly abandoning allies imposes -2 to attacks, saves, and checks for 24 hours.",
+        "grantedTags": ["trait:fraternal_oath"]
+      },
+      "rc_rallying_cry": {
+        "id": "rc_rallying_cry",
+        "name": "Rallying Cry (Su)",
+        "category": "su",
+        "description": "Once per day (2/day at 4th, 3/day at 8th), utter a powerful shout granting all allies within 60 ft a +1 morale bonus on their next attack roll and +5 ft speed until your next turn (language-dependent, mind-affecting).",
+        "resourcePool": {
+          "poolId": "rallying_cry",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "1": 1, "2": 1, "3": 1,
+            "4": 2, "5": 2, "6": 2, "7": 2,
+            "8": 3, "9": 3, "10": 3
+          },
+          "refreshCycle": "rest_8h",
+          "poolTags": [],
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "aoe_ally_buff",
+            "rangeFt": 60,
+            "statusId": "rallying_cry_buff",
+            "durationRounds": 1,
+            "effectTags": ["language_dependent", "mind_affecting"],
+            "includeSelf": true,
+            "modifiers": [
+              { "id": "rallying_cry_atk", "target": "attack", "value": 1, "type": "morale" },
+              { "id": "rallying_cry_speed", "target": "land_speed", "value": 5, "type": "untyped" }
+            ]
+          }
+        }
+      },
+      "rc_lesser_aura_of_discipline": {
+        "id": "rc_lesser_aura_of_discipline",
+        "name": "Lesser Aura of Discipline (Ex)",
+        "category": "ex",
+        "description": "All allies within 30 ft (including yourself) gain a +2 morale bonus on saving throws vs mind-affecting effects (charms, compulsions, fear) and vs spells/abilities of chaotic outsiders or clerics of chaotic deities.",
+        "passiveAura": {
+          "auraId": "lesser_aura_of_discipline",
+          "radiusFt": 30,
+          "includeSelf": true,
+          "requiresDesignatedLeader": false,
+          "grantedTags": ["aura:discipline_lesser"],
+          "modifiers": [
+            {
+              "id": "rc_lesser_aura_mind_affecting",
+              "target": "saves",
+              "value": 2,
+              "type": "morale",
+              "condition": { "effectTagsAny": ["mind_affecting", "charm", "compulsion", "fear"] }
+            },
+            {
+              "id": "rc_lesser_aura_chaotic_foes",
+              "target": "saves",
+              "value": 2,
+              "type": "morale",
+              "condition": { "targetTagsAny": ["subtype:chaotic", "alignment:chaotic"] }
+            }
+          ]
+        }
+      },
+      "rc_bonus_feat_3": {
+        "id": "rc_bonus_feat_3",
+        "name": "Bonus Fighter Feat (L3)",
+        "category": "bonus_feat",
+        "description": "Gain a bonus Fighter feat at 3rd level (Text Trumps Table: L3 and L6 only).",
+        "bonusFeatSlotCategory": "fighter_bonus"
+      },
+      "rc_empower_leader": {
+        "id": "rc_empower_leader",
+        "name": "Empower Leader (Su)",
+        "category": "su",
+        "description": "So long as your designated leader is within 30 ft, he gains a morale bonus (+2 at L3, +3 at L5, +4 at L8, +5 at L10) to Charisma-based skill checks, Will saves, and weapon damage rolls (does not stack with Aura of Discipline).",
+        "passiveAura": {
+          "auraId": "empower_leader",
+          "radiusFt": 30,
+          "includeSelf": false,
+          "requiresDesignatedLeader": true,
+          "grantedTags": ["aura:empower_leader"],
+          "modifiers": [
+            {
+              "id": "rc_empower_leader_will",
+              "target": "will",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "righteous_cohort_of_kiri_jolith",
+                "valuesByLevel": {
+                  "3": 2, "4": 2,
+                  "5": 3, "6": 3, "7": 3,
+                  "8": 4, "9": 4,
+                  "10": 5
+                }
+              },
+              "type": "morale"
+            },
+            {
+              "id": "rc_empower_leader_damage",
+              "target": "strike_damage",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "righteous_cohort_of_kiri_jolith",
+                "valuesByLevel": {
+                  "3": 2, "4": 2,
+                  "5": 3, "6": 3, "7": 3,
+                  "8": 4, "9": 4,
+                  "10": 5
+                }
+              },
+              "type": "morale",
+              "condition": { "effectTagsAny": ["weapon:melee", "weapon:ranged"] }
+            },
+            {
+              "id": "rc_empower_leader_diplomacy",
+              "target": "skill:diplomacy",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "righteous_cohort_of_kiri_jolith",
+                "valuesByLevel": {
+                  "3": 2, "4": 2,
+                  "5": 3, "6": 3, "7": 3,
+                  "8": 4, "9": 4,
+                  "10": 5
+                }
+              },
+              "type": "morale"
+            },
+            {
+              "id": "rc_empower_leader_intimidate",
+              "target": "skill:intimidate",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "righteous_cohort_of_kiri_jolith",
+                "valuesByLevel": {
+                  "3": 2, "4": 2,
+                  "5": 3, "6": 3, "7": 3,
+                  "8": 4, "9": 4,
+                  "10": 5
+                }
+              },
+              "type": "morale"
+            },
+            {
+              "id": "rc_empower_leader_bluff",
+              "target": "skill:bluff",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "righteous_cohort_of_kiri_jolith",
+                "valuesByLevel": {
+                  "3": 2, "4": 2,
+                  "5": 3, "6": 3, "7": 3,
+                  "8": 4, "9": 4,
+                  "10": 5
+                }
+              },
+              "type": "morale"
+            },
+            {
+              "id": "rc_empower_leader_gather_info",
+              "target": "skill:gather_information",
+              "value": 0,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "class_level",
+                "sourceId": "righteous_cohort_of_kiri_jolith",
+                "valuesByLevel": {
+                  "3": 2, "4": 2,
+                  "5": 3, "6": 3, "7": 3,
+                  "8": 4, "9": 4,
+                  "10": 5
+                }
+              },
+              "type": "morale"
+            }
+          ]
+        }
+      },
+      "rc_second_wind": {
+        "id": "rc_second_wind",
+        "name": "Second Wind (Ex)",
+        "category": "ex",
+        "description": "Once per battle as a free action that does not provoke an attack of opportunity, heal hit points equal to your character level.",
+        "resourcePool": {
+          "poolId": "second_wind",
+          "maxBase": 1,
+          "refreshCycle": "encounter",
+          "poolTags": [],
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "self_heal",
+            "healFormula": "character_level"
+          }
+        }
+      },
+      "rc_bonus_feat_6": {
+        "id": "rc_bonus_feat_6",
+        "name": "Bonus Fighter Feat (L6)",
+        "category": "bonus_feat",
+        "description": "Gain a bonus Fighter feat at 6th level (Text Trumps Table: L3 and L6 only).",
+        "bonusFeatSlotCategory": "fighter_bonus"
+      },
+      "rc_greater_aura_of_discipline": {
+        "id": "rc_greater_aura_of_discipline",
+        "name": "Greater Aura of Discipline (Ex)",
+        "category": "ex",
+        "description": "Aura of Discipline expands to 60 ft and its morale bonus increases to +4.",
+        "passiveAura": {
+          "auraId": "greater_aura_of_discipline",
+          "radiusFt": 60,
+          "includeSelf": true,
+          "requiresDesignatedLeader": false,
+          "grantedTags": ["aura:discipline_greater"],
+          "modifiers": [
+            {
+              "id": "rc_greater_aura_mind_affecting",
+              "target": "saves",
+              "value": 4,
+              "type": "morale",
+              "condition": { "effectTagsAny": ["mind_affecting", "charm", "compulsion", "fear"] }
+            },
+            {
+              "id": "rc_greater_aura_chaotic_foes",
+              "target": "saves",
+              "value": 4,
+              "type": "morale",
+              "condition": { "targetTagsAny": ["subtype:chaotic", "alignment:chaotic"] }
+            }
+          ]
+        }
+      },
+      "rc_unswerving_honor": {
+        "id": "rc_unswerving_honor",
+        "name": "Unswerving Honor (Su)",
+        "category": "su",
+        "description": "Become immune to all mind-affecting spells and spell-like abilities (including charms, compulsions, and fear), and gain Spell Resistance 15 + 1/2 character level against spells and SLAs of chaotic outsiders and clerics of chaotic deities.",
+        "grantedTags": [
+          "immunity:mind_affecting",
+          "immunity:charm",
+          "immunity:compulsion",
+          "immunity:fear"
+        ],
+        "modifiers": [
+          {
+            "id": "rc_unswerving_honor_chaotic_sr",
+            "target": "spell_resistance",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "character_level",
+              "valuesByLevel": {
+                "1": 15, "2": 16, "3": 16, "4": 17, "5": 17,
+                "6": 18, "7": 18, "8": 19, "9": 19, "10": 20,
+                "11": 20, "12": 21, "13": 21, "14": 22, "15": 22,
+                "16": 23, "17": 23, "18": 24, "19": 24, "20": 25
+              }
+            },
+            "type": "untyped",
+            "condition": { "targetTagsAny": ["subtype:chaotic", "alignment:chaotic"] }
+          }
+        ]
+      },
+      "rc_divine_casting_advancement": {
+        "id": "rc_divine_casting_advancement",
+        "name": "+1 Divine Spellcasting Level",
+        "category": "caster_advancement",
+        "description": "Gain new spells per day and caster level as if also gaining a level in a previous divine spellcasting class."
+      }
+    },
+    "acfSwaps": [],
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "features": ["rc_divine_casting_advancement", "rc_fraternal_oath", "rc_rallying_cry"],
+        "advancesSpellcasting": "divine"
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "features": ["rc_divine_casting_advancement", "rc_lesser_aura_of_discipline"],
+        "advancesSpellcasting": "divine"
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "features": ["rc_divine_casting_advancement", "rc_bonus_feat_3", "rc_empower_leader"],
+        "bonusFeatSlot": true,
+        "advancesSpellcasting": "divine"
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": ["rc_divine_casting_advancement"],
+        "advancesSpellcasting": "divine"
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": ["rc_divine_casting_advancement"],
+        "advancesSpellcasting": "divine"
+      },
+      {
+        "level": 6,
+        "bab": 4,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "features": ["rc_divine_casting_advancement", "rc_bonus_feat_6", "rc_second_wind"],
+        "bonusFeatSlot": true,
+        "advancesSpellcasting": "divine"
+      },
+      {
+        "level": 7,
+        "bab": 5,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "features": ["rc_divine_casting_advancement", "rc_greater_aura_of_discipline"],
+        "advancesSpellcasting": "divine"
+      },
+      {
+        "level": 8,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 6,
+        "features": ["rc_divine_casting_advancement"],
+        "advancesSpellcasting": "divine"
+      },
+      {
+        "level": 9,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 6,
+        "features": ["rc_divine_casting_advancement"],
+        "advancesSpellcasting": "divine"
+      },
+      {
+        "level": 10,
+        "bab": 7,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 7,
+        "features": ["rc_divine_casting_advancement", "rc_unswerving_honor"],
+        "advancesSpellcasting": "divine"
+      }
+    ]
+  }
+}

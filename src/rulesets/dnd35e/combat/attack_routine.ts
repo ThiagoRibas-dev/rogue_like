@@ -1,7 +1,17 @@
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import type { TacticalDoctrineComponent, WeaponGripMode } from '../../../types/components.types.ts';
 import type { EntityId } from '../../../types/game-state.types.ts';
+import {
+  buildNaturalLimbMagicTag,
+  buildNaturalLimbTag,
+  buildWeaponTag,
+  DND35E_NATURAL_LIMB_KEY,
+  DND35E_RULE_KEY,
+  DND35E_WIELDING_TAG,
+  DR_BYPASS_KEY
+} from '../constants/protocol_keys.constants.ts';
 import type { ResolvedActorWeapons } from '../equipment_physics.ts';
-import type { DnD35DamageType, DnD35WeaponDamageRider } from '../types/dnd35e_system.types.ts';
+import type { DnD35DamageType, DnD35RuleOverrideEntry, DnD35WeaponDamageRider } from '../types/dnd35e_system.types.ts';
 import { type AttackRollParams, computeHandednessStrDamage } from './attack_roll.ts';
 import {
   buildFullAttackSequence,
@@ -9,8 +19,14 @@ import {
   type NaturalWeaponLimbEntry
 } from './full_attack_sequence.ts';
 import { resolveTypedModifiers, resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
-import type { OnHitRiderDescriptor, StatModifier, StatResolutionBreakdown } from '../types/dnd35e.types.ts';
-import { computeExpandedCritThreatMin } from '../equipment/weapon_profile_parser.ts';
+import type {
+  AbilityId,
+  DnD35EntityData,
+  OnHitRiderDescriptor,
+  StatModifier,
+  StatResolutionBreakdown
+} from '../types/dnd35e.types.ts';
+import { computeExpandedCritThreatMin, scaleWeaponDamageDice } from '../equipment_physics.ts';
 import { computeStrikeDoctrineDamageBonus, evaluateTacticalDoctrineModifiers } from './tactical_doctrine.ts';
 
 const WHIRLING_FRENZY_FALLBACK_ATK_PENALTY = -2;
@@ -45,6 +61,8 @@ export interface DnD35ResolvedStrikeProfile {
   readonly strikesAdjacent?: boolean | undefined;
   readonly naturalWeaponId?: string | undefined;
   readonly damageMultiplier?: number | undefined;
+  readonly isTouchAttack?: boolean | undefined;
+  readonly isEnergyAttack?: boolean | undefined;
 }
 
 /**
@@ -78,10 +96,19 @@ export function resolveActorAttackRoutine(params: {
   readonly statModifiers?: ReadonlyArray<StatModifier> | undefined;
   readonly selfTags?: ReadonlyArray<string> | undefined;
   readonly targetTags?: ReadonlyArray<string> | undefined;
+  readonly deityFavoredWeaponId?: string | undefined;
+  readonly abilityModifiers?: Readonly<Record<AbilityId, number>> | undefined;
+  readonly ruleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
+  readonly defaultNaturalReachFt?: number | undefined;
+  readonly ephemeralWeapon?: DnD35EntityData['ephemeralWeapon'] | undefined;
 }): DnD35ResolvedAttackRoutine {
   const primary = params.resolvedWeapons.primaryWeapon;
   const offHands = params.resolvedWeapons.offHandWeapons;
-  const isPureNaturalRoutine = !primary.isArmed && (params.naturalWeapons ?? []).length > 0;
+  const excludedNatIds = params.ephemeralWeapon?.excludesNaturalWeaponIds ?? [];
+  const filteredNaturals = (params.naturalWeapons ?? []).filter((nw) => !excludedNatIds.includes(nw.id));
+  const hasImprovedUnarmed = params.selfTags?.includes('feat:improved_unarmed_strike') ?? false;
+  const isPureNaturalRoutine =
+    !primary.isArmed && !params.ephemeralWeapon && !hasImprovedUnarmed && filteredNaturals.length > 0;
   const finesseDelta =
     params.hasWeaponFinesse === true && params.dexModifier !== undefined
       ? Math.max(0, params.dexModifier - params.strModifier)
@@ -135,15 +162,30 @@ export function resolveActorAttackRoutine(params: {
     weaponId: primary.weaponItemId,
     offHandWeaponId: offHands[0]?.weaponItemId,
     offHandWeaponIds,
-    naturalWeaponLimbs: params.naturalWeapons,
+    naturalWeaponLimbs: filteredNaturals,
     occupiedLimbGroupIds: params.resolvedWeapons.occupiedLimbGroupIds
   });
 
+  const maxEphemeralAttacks = params.ephemeralWeapon?.maxAttacks;
+  let ephemeralPrimaryUsed = 0;
+
   const strikes: DnD35ResolvedStrikeProfile[] = [];
   let offHandCounter = 0;
+  const naturalLimbOccurrenceById = new Map<string, number>();
 
   for (let i = 0; i < seq.entries.length; i++) {
     const entry = seq.entries[i]!;
+    if (
+      params.ephemeralWeapon &&
+      entry.attackSource === 'manufactured_primary' &&
+      maxEphemeralAttacks !== undefined &&
+      ephemeralPrimaryUsed >= maxEphemeralAttacks
+    ) {
+      continue;
+    }
+    if (params.ephemeralWeapon && entry.attackSource === 'manufactured_primary') {
+      ephemeralPrimaryUsed++;
+    }
     const isManufactured =
       entry.attackSource === 'manufactured_primary' || entry.attackSource === 'manufactured_offhand';
     const offWeapon =
@@ -165,12 +207,72 @@ export function resolveActorAttackRoutine(params: {
         : (offWeapon?.baseWeaponId ?? offWeapon?.weaponItemId ?? entry.weaponId)
       : entry.naturalWeaponId;
 
+    let naturalLimbKey: string | undefined;
+    if (!isManufactured && entry.naturalWeaponId !== undefined) {
+      const idx = naturalLimbOccurrenceById.get(entry.naturalWeaponId) ?? 0;
+      naturalLimbOccurrenceById.set(entry.naturalWeaponId, idx + 1);
+      naturalLimbKey = `${entry.naturalWeaponId}#${idx}`;
+    } else if (isManufactured && entry.attackSource === 'manufactured_primary' && !primary.isArmed) {
+      naturalLimbKey = `${DND35E_NATURAL_LIMB_KEY.UnarmedStrike}#0`;
+    }
+
+    const isFavoredWeaponStrike =
+      params.deityFavoredWeaponId !== undefined &&
+      (strikeBaseWeaponId === params.deityFavoredWeaponId || strikeWeaponId === params.deityFavoredWeaponId);
+
     const strikeEffectTags: string[] = [
-      ...(strikeBaseWeaponId !== undefined ? [`weapon:${strikeBaseWeaponId}`] : []),
-      ...(strikeWeaponId !== undefined && strikeWeaponId !== strikeBaseWeaponId ? [`weapon:${strikeWeaponId}`] : []),
+      ...(strikeBaseWeaponId !== undefined ? [buildWeaponTag(strikeBaseWeaponId)] : []),
+      ...(strikeWeaponId !== undefined && strikeWeaponId !== strikeBaseWeaponId
+        ? [buildWeaponTag(strikeWeaponId)]
+        : []),
+      ...(isFavoredWeaponStrike ? [DND35E_WIELDING_TAG.DeityFavoredWeapon] : []),
+      ...(naturalLimbKey !== undefined
+        ? [
+            buildNaturalLimbTag(naturalLimbKey),
+            buildNaturalLimbTag(naturalLimbKey.split('#')[0]!),
+            DND35E_NATURAL_LIMB_KEY.TagAll
+          ]
+        : []),
       `attack_source:${entry.attackSource}`,
-      isManufactured ? 'weapon_group:manufactured' : 'weapon_group:natural'
+      isManufactured && primary.isArmed ? 'weapon_group:manufactured' : 'weapon_group:natural',
+      ...(!isManufactured ? ['weapon:natural'] : []),
+      ...(isManufactured && (!primary.isArmed || primary.proficiencyCategory === 'simple') ? ['weapon:simple'] : []),
+      'weapon:melee'
     ];
+
+    let hasAtkOverride = false;
+    let atkOverridePriority = -Infinity;
+    let atkOverrideMod = params.strModifier;
+    let hasDmgOverride = false;
+    let dmgOverridePriority = -Infinity;
+    let dmgAbilityOverrideMod = params.strModifier;
+    if (params.ruleOverrides && params.abilityModifiers) {
+      for (const ro of params.ruleOverrides) {
+        if (typeof ro.value !== 'string') continue;
+        if (
+          ro.condition &&
+          !matchesEntityTagCondition(ro.condition, params.targetTags, strikeEffectTags, params.selfTags)
+        ) {
+          continue;
+        }
+        const abMod = params.abilityModifiers[ro.value as AbilityId];
+        if (abMod === undefined) continue;
+        const prio = ro.priority ?? 0;
+        if (ro.ruleKey === DND35E_RULE_KEY.AttackAbilityOverride && (!hasAtkOverride || prio >= atkOverridePriority)) {
+          hasAtkOverride = true;
+          atkOverridePriority = prio;
+          atkOverrideMod = abMod;
+        } else if (
+          ro.ruleKey === DND35E_RULE_KEY.DamageAbilityOverride &&
+          (!hasDmgOverride || prio >= dmgOverridePriority)
+        ) {
+          hasDmgOverride = true;
+          dmgOverridePriority = prio;
+          dmgAbilityOverrideMod = abMod;
+        }
+      }
+    }
+    const atkAbilityOverrideDelta = hasAtkOverride ? atkOverrideMod - params.strModifier : 0;
 
     const strikeCandidateMods = params.statModifiers ?? [];
     let strikeAttackMod = 0;
@@ -207,8 +309,8 @@ export function resolveActorAttackRoutine(params: {
       const isNaturalOrUnarmed = !wpn.isArmed;
       const strDmg =
         !isOffHand && wpn.cannotTwoHandStr && strikeHandedness === 'two_handed'
-          ? computeHandednessStrDamage(params.strModifier, 'one_handed')
-          : computeHandednessStrDamage(params.strModifier, strikeHandedness);
+          ? computeHandednessStrDamage(dmgAbilityOverrideMod, 'one_handed')
+          : computeHandednessStrDamage(dmgAbilityOverrideMod, strikeHandedness);
       const doctrineDmg = computeStrikeDoctrineDamageBonus(
         params.doctrine,
         params.totalBab,
@@ -218,55 +320,85 @@ export function resolveActorAttackRoutine(params: {
       );
       const wpnFinesseBonus =
         wpn.isFinesseEligible === true || wpn.handedness === 'light' || isNaturalOrUnarmed ? finesseDelta : 0;
+      const effectiveAbilityBonusDelta = hasAtkOverride
+        ? Math.max(wpnFinesseBonus, atkAbilityOverrideDelta)
+        : wpnFinesseBonus;
       const critMin =
         critThreatExpansionSteps > 0
           ? computeExpandedCritThreatMin(wpn.baseCritThreatMin ?? wpn.critThreatMin, critThreatExpansionSteps)
           : wpn.critThreatMin;
 
-      const hasMagicWeaponTag = params.selfTags?.includes('weapon:magic') === true;
-      const strikeBypassTags = hasMagicWeaponTag ? Array.from(new Set([...wpn.bypassTags, 'magic'])) : wpn.bypassTags;
+      const hasMagicWeaponTag =
+        params.selfTags?.includes(DND35E_WIELDING_TAG.MagicWeapon) === true ||
+        (naturalLimbKey !== undefined &&
+          (params.selfTags?.includes(buildNaturalLimbMagicTag(naturalLimbKey)) === true ||
+            params.selfTags?.includes(buildNaturalLimbMagicTag(naturalLimbKey.split('#')[0]!)) === true ||
+            params.selfTags?.includes(DND35E_NATURAL_LIMB_KEY.MagicAll) === true));
+      const strikeBypassTags = hasMagicWeaponTag
+        ? Array.from(new Set([...wpn.bypassTags, DR_BYPASS_KEY.Magic]))
+        : wpn.bypassTags;
+
+      const resolvedUnarmedDice = (() => {
+        if (wpn.isArmed || !params.ruleOverrides) return wpn.weaponDice;
+        let bestDice: string | undefined;
+        let bestAvg = -1;
+        for (const ro of params.ruleOverrides) {
+          if (ro.ruleKey !== 'unarmed_base_medium_dice' || typeof ro.value !== 'string') continue;
+          const m = /^(\d+)d(\d+)$/.exec(ro.value);
+          const avg = m ? Number(m[1]) * ((Number(m[2]) + 1) / 2) : 0;
+          if (avg > bestAvg) {
+            bestAvg = avg;
+            bestDice = ro.value;
+          }
+        }
+        return bestDice ? scaleWeaponDamageDice(bestDice, 'medium', wpn.weaponSize) : wpn.weaponDice;
+      })();
+      const isEphemeralStrike = params.ephemeralWeapon !== undefined && entry.attackSource === 'manufactured_primary';
+      const effectiveEphemeral = isEphemeralStrike ? params.ephemeralWeapon : undefined;
 
       strikes.push({
-        index: i,
-        label: wpn.weaponName,
+        index: strikes.length,
+        label: effectiveEphemeral ? effectiveEphemeral.name : wpn.weaponName,
         attackSource: entry.attackSource,
         handedness: strikeHandedness,
-        isNaturalOrUnarmed,
+        isNaturalOrUnarmed: isEphemeralStrike ? false : isNaturalOrUnarmed,
         attackBonus:
           entry.attackBonus +
-          wpn.attackBonus +
-          wpn.sizeAttackPenalty +
-          wpn.nonproficiencyPenalty +
-          wpnFinesseBonus +
+          (effectiveEphemeral ? 0 : wpn.attackBonus + wpn.sizeAttackPenalty + wpn.nonproficiencyPenalty) +
+          effectiveAbilityBonusDelta +
           strikeAttackMod,
-        weaponDice: wpn.weaponDice,
-        weaponDamageType: wpn.weaponDamageType,
-        strDamageBonus: strDmg,
-        doctrineDamageBonus: doctrineDmg,
-        flatDamageBonus: params.flatDamageBonus + wpn.damageBonus + strikeDamageMod,
-        critThreatMin: critMin,
-        critMultiplier: wpn.critMultiplier,
-        bypassTags: strikeBypassTags,
-        damageRiders: wpn.damageRiders,
+        weaponDice: effectiveEphemeral ? effectiveEphemeral.damageDice : resolvedUnarmedDice,
+        weaponDamageType: effectiveEphemeral
+          ? ((effectiveEphemeral.damageTypes[0] ?? 'untyped') as DnD35DamageType)
+          : wpn.weaponDamageType,
+        strDamageBonus: effectiveEphemeral && !effectiveEphemeral.addStrToDamage ? 0 : strDmg,
+        doctrineDamageBonus: effectiveEphemeral ? 0 : doctrineDmg,
+        flatDamageBonus: params.flatDamageBonus + (effectiveEphemeral ? 0 : wpn.damageBonus) + strikeDamageMod,
+        critThreatMin: effectiveEphemeral ? 20 : critMin,
+        critMultiplier: effectiveEphemeral ? 2 : wpn.critMultiplier,
+        bypassTags: effectiveEphemeral ? [...effectiveEphemeral.damageTypes] : strikeBypassTags,
+        damageRiders: effectiveEphemeral ? undefined : wpn.damageRiders,
         critThreatBreakdown,
-        weaponId: wpn.weaponItemId,
-        baseWeaponId: wpn.baseWeaponId ?? wpn.weaponItemId,
-        ...(wpn.itemEntityId !== undefined ? { weaponEntityId: wpn.itemEntityId } : {}),
-        ...(wpn.slotId !== undefined ? { weaponSlotId: wpn.slotId } : {}),
+        weaponId: effectiveEphemeral ? effectiveEphemeral.sourceId : wpn.weaponItemId,
+        baseWeaponId: effectiveEphemeral ? effectiveEphemeral.sourceId : (wpn.baseWeaponId ?? wpn.weaponItemId),
+        ...(wpn.itemEntityId !== undefined && !effectiveEphemeral ? { weaponEntityId: wpn.itemEntityId } : {}),
+        ...(wpn.slotId !== undefined && !effectiveEphemeral ? { weaponSlotId: wpn.slotId } : {}),
         ...(wpn.reachFt !== undefined ? { reachFt: wpn.reachFt } : {}),
-        ...(wpn.strikesAdjacent !== undefined ? { strikesAdjacent: wpn.strikesAdjacent } : {})
+        ...(wpn.strikesAdjacent !== undefined ? { strikesAdjacent: wpn.strikesAdjacent } : {}),
+        ...(effectiveEphemeral?.isTouchAttack ? { isTouchAttack: true } : {}),
+        ...(effectiveEphemeral ? { isEnergyAttack: true } : {})
       });
     } else {
       const isPrimary = entry.attackSource === 'natural_primary';
-      const natLimb = params.naturalWeapons?.find((nw) => nw.id === entry.naturalWeaponId);
-      const isSole =
-        isPrimary && (params.naturalWeapons?.length ?? 0) === 1 && (params.naturalWeapons?.[0]?.count ?? 0) === 1;
+      const natLimb = filteredNaturals.find((nw) => nw.id === entry.naturalWeaponId);
+      const isSole = isPrimary && filteredNaturals.length === 1 && (filteredNaturals[0]?.count ?? 0) === 1;
       const strikeHandedness: AttackRollParams['handedness'] = isPrimary
         ? isSole
           ? 'primary_natural_sole'
           : 'one_handed'
         : 'off_hand';
-      const strDmg = computeHandednessStrDamage(params.strModifier, strikeHandedness);
+      const strDmg = computeHandednessStrDamage(dmgAbilityOverrideMod, strikeHandedness);
+      const natEffectiveAbilityDelta = hasAtkOverride ? Math.max(finesseDelta, atkAbilityOverrideDelta) : finesseDelta;
       const doctrineDmg = computeStrikeDoctrineDamageBonus(params.doctrine, params.totalBab, strikeHandedness, true);
       const baseCrit = natLimb?.critThreatMin ?? 20;
       const critMin =
@@ -274,19 +406,23 @@ export function resolveActorAttackRoutine(params: {
 
       const hasMagicNaturalTag =
         params.selfTags?.includes('natural_weapon:magic') === true ||
-        params.selfTags?.includes('weapon:magic') === true;
+        params.selfTags?.includes(DND35E_WIELDING_TAG.MagicWeapon) === true ||
+        params.selfTags?.includes(DND35E_NATURAL_LIMB_KEY.MagicAll) === true ||
+        (naturalLimbKey !== undefined &&
+          (params.selfTags?.includes(buildNaturalLimbMagicTag(naturalLimbKey)) === true ||
+            params.selfTags?.includes(buildNaturalLimbMagicTag(naturalLimbKey.split('#')[0]!)) === true));
       const natBypass = hasMagicNaturalTag
-        ? Array.from(new Set([natLimb?.damageType ?? 'slashing', 'magic']))
+        ? Array.from(new Set([natLimb?.damageType ?? 'slashing', DR_BYPASS_KEY.Magic]))
         : [natLimb?.damageType ?? 'slashing'];
 
       strikes.push({
-        index: i,
+        index: strikes.length,
         label:
           natLimb?.name ?? entry.naturalWeaponId ?? (isPrimary ? 'Primary Natural Attack' : 'Secondary Natural Attack'),
         attackSource: entry.attackSource,
         handedness: strikeHandedness,
         isNaturalOrUnarmed: true,
-        attackBonus: entry.attackBonus + finesseDelta + strikeAttackMod,
+        attackBonus: entry.attackBonus + natEffectiveAbilityDelta + strikeAttackMod,
         weaponDice: natLimb?.dice ?? '1d4',
         weaponDamageType: natLimb?.damageType ?? 'slashing',
         strDamageBonus: strDmg,
@@ -298,7 +434,7 @@ export function resolveActorAttackRoutine(params: {
         ...(natLimb?.riders !== undefined ? { onHitRiders: natLimb.riders } : {}),
         critThreatBreakdown,
         naturalWeaponId: entry.naturalWeaponId,
-        reachFt: 5,
+        reachFt: natLimb?.reachFt ?? params.defaultNaturalReachFt ?? 5,
         strikesAdjacent: true
       });
     }

@@ -1,0 +1,17 @@
+{
+  "glyph_seal_greater": {
+    "id": "glyph_seal_greater",
+    "name": "Greater Glyph Seal",
+    "unidentifiedName": "Radiant Opal Seal",
+    "description": "Stores any spell of 5th level or lower as a triggered glyph of warding affixed to an object or container (MIC p. 161).",
+    "glyph": "*",
+    "fg": "#c084fc",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "tool",
+    "weight": 0,
+    "baseValue": 4000,
+    "tags": ["magic", "wondrous", "glyph_seal", "max_spell_level:5"],
+    "spriteId": "dcss_item_misc_misc_disc_new"
+  }
+}

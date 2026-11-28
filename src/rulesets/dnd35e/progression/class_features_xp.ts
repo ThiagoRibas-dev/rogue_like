@@ -46,17 +46,28 @@ export function computeNpcClassCrContribution(npcClassLevels: number, hasMonster
 export function resolveActiveClassFeatures(
   baseClassFeatures: ReadonlyArray<string>,
   activeAcfIds: ReadonlyArray<string>,
-  classDef: DnD35ClassDefinition
+  classDef: DnD35ClassDefinition,
+  maxReachedLevel?: number
 ): ReadonlyArray<string> {
   let active = [...baseClassFeatures];
 
+  const applyStage = (replaces?: string, also?: ReadonlyArray<string>, grants?: string): void => {
+    const removedSet = new Set<string>([...(replaces ? [replaces] : []), ...(also ?? [])]);
+    if (removedSet.size > 0) {
+      active = active.filter((f) => !removedSet.has(f));
+    }
+    if (grants && !active.includes(grants)) {
+      active.push(grants);
+    }
+  };
+
   for (const acfId of activeAcfIds) {
     const swap = classDef.acfSwaps.find((s) => s.acfId === acfId);
-    if (swap) {
-      const removedSet = new Set<string>([swap.replacesFeature, ...(swap.alsoReplacesFeatures ?? [])]);
-      active = active.filter((f) => !removedSet.has(f));
-      if (!active.includes(swap.grantedFeature)) {
-        active.push(swap.grantedFeature);
+    if (!swap) continue;
+    applyStage(swap.replacesFeature, swap.alsoReplacesFeatures, swap.grantedFeature);
+    for (const stage of swap.stagedSwaps ?? []) {
+      if (maxReachedLevel === undefined || stage.level <= maxReachedLevel) {
+        applyStage(stage.replacesFeature, stage.alsoReplacesFeatures, stage.grantedFeature);
       }
     }
   }
@@ -66,7 +77,7 @@ export function resolveActiveClassFeatures(
 
 /**
  * Collects all baseline feature IDs granted by a class from level 1 through `maxReachedLevel`,
- * applying any active ACF swaps at or below `maxReachedLevel`.
+ * applying any active ACF swaps (including multi-level `stagedSwaps`) at or below `maxReachedLevel`.
  *
  * @param classDef Class definition from System Content.
  * @param maxReachedLevel Current class level reached ($\ge 1$).
@@ -92,7 +103,7 @@ export function collectClassFeaturesUpToLevel(
     const swap = classDef.acfSwaps.find((s) => s.acfId === acfId);
     return swap !== undefined && swap.level <= clampedLevel;
   });
-  return resolveActiveClassFeatures(baseFeatures, eligibleAcfs, classDef);
+  return resolveActiveClassFeatures(baseFeatures, eligibleAcfs, classDef, clampedLevel);
 }
 
 /**

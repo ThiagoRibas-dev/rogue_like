@@ -5,6 +5,8 @@
 import type { JSX } from 'preact';
 import {
   type CharacterCreationDraft,
+  computeCreationDraftEclSummary,
+  resolveClassOrRacialHdDefinition,
   resolveClassSpellAcquisitionMode
 } from '../../../../rulesets/dnd35e/character_builder.ts';
 import type { DnD35Alignment } from '../../../../rulesets/dnd35e/types/dnd35e.types.ts';
@@ -51,8 +53,15 @@ export function CharBuilderClassStep({
   const sys = getDnD35SystemContent(state.campaign);
   if (!sys) return null;
 
-  const classes = Object.values(sys.classes).filter((c) => !c.isPrestige && (showNpcClasses || !c.isNpcClass));
-  const activeCls = sys.classes[draft.classId];
+  const raceDef = sys.races[draft.raceId];
+  const baseClasses = Object.values(sys.classes).filter((c) => !c.isPrestige && (showNpcClasses || !c.isNpcClass));
+  const racialHdDef =
+    raceDef && (raceDef.rhdProgression !== undefined || showNpcClasses)
+      ? resolveClassOrRacialHdDefinition(raceDef.creatureType, raceDef, sys).classDef
+      : undefined;
+  const classes = racialHdDef ? [racialHdDef, ...baseClasses] : baseClasses;
+  const { classDef: activeCls } = resolveClassOrRacialHdDefinition(draft.classId, raceDef, sys);
+  const eclSummary = computeCreationDraftEclSummary(draft, sys);
 
   const activeFeatures = activeCls
     ? Object.keys(activeCls.featureDetails).filter((fId) => {
@@ -108,6 +117,9 @@ export function CharBuilderClassStep({
       </div>
 
       <div className="ui-dnd-wizard-pane">
+        <div className="ui-dnd-banner ui-dnd-banner--success">
+          {`ECL ${eclSummary.ecl} (${eclSummary.startingRacialHd} RHD + ${eclSummary.classHd} Class + ${eclSummary.totalLa} LA)`}
+        </div>
         {activeCls ? (
           <>
             <h3 className="ui-dnd-inspector__title">{`${activeCls.name} (d${activeCls.hitDieSides} Hit Die)`}</h3>

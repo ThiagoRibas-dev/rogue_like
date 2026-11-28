@@ -1,0 +1,44 @@
+{
+  "empty_mind": {
+    "id": "empty_mind",
+    "name": "Empty Mind",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 1,
+    "basePpCost": 1,
+    "manifestingTime": "immediate",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "will",
+        "target": "save_will",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "modifierValuePerStep": 1,
+      "summaryText": "+1 additional Will save bonus per 2 additional PP."
+    },
+    "immediateReaction": {
+      "triggerWindows": [
+        "on_will_save"
+      ],
+      "saveBonusBase": 2,
+      "bonusType": "untyped",
+      "durationRounds": 1,
+      "floatingText": "EMPTY MIND!"
+    },
+    "description": "You clear your mind as an immediate action, gaining a +2 bonus (+1 per 2 PP) on Will saves until your next turn."
+  }
+}

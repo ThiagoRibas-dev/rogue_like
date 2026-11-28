@@ -389,6 +389,9 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const flankingMods = [...(modsByStat['flanking_attack_bonus'] ?? []), ...(modsByStat['flanking_bonus'] ?? [])];
   const flankingBonus = FLANKING_ATTACK_BONUS + resolveTypedModifiers(flankingMods, stageContext);
 
+  const initiativeMods = modsByStat['initiative'] ?? [];
+  const initiativeBonus = dexMod + resolveTypedModifiers(initiativeMods, stageContext);
+
   return {
     effectiveSize: sizeResult.sizeCategory,
     sizeRankIndex: sizeResult.rankIndex,
@@ -411,6 +414,7 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     saveBreakdowns,
     speed,
     flankingBonus,
+    initiativeBonus,
     ...(fortificationPercent > 0 ? { fortificationPercent } : {}),
     ...(concealmentMissChancePercent > 0 ? { concealmentMissChancePercent } : {})
   };

@@ -1,0 +1,18 @@
+{
+  "leading_the_attack": {
+    "id": "leading_the_attack",
+    "name": "Leading the Attack",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a disciplined White Raven strike that inspires your allies to press the attack against your foe (Tome of Battle p. 91).",
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false
+    }
+  }
+}

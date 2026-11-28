@@ -28,8 +28,7 @@
       "vermin": "magical_beast"
     },
     "addSubtypes": [
-      "extraplanar",
-      "good"
+      "extraplanar"
     ],
     "minimumIntelligence": 3,
     "hdTieredScaling": [
@@ -59,6 +58,21 @@
       },
       {
         "minHd": 8,
+        "maxHd": 11,
+        "damageReduction": {
+          "amount": 5,
+          "bypassTags": [
+            "magic"
+          ]
+        },
+        "energyResistances": {
+          "acid": 10,
+          "cold": 10,
+          "electricity": 10
+        }
+      },
+      {
+        "minHd": 12,
         "damageReduction": {
           "amount": 10,
           "bypassTags": [

@@ -1,4 +1,5 @@
 import { rng } from '../../../core/rng.ts';
+import { DR_BYPASS_KEY, hasBypassTag, normalizeBypassTag } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import type { DamageReductionRule, DnD35DamageType, SaveType, VitalityStatus } from '../types/dnd35e.types.ts';
@@ -31,13 +32,48 @@ const PHYSICAL_DAMAGE_TYPES: ReadonlyArray<DnD35DamageType> = ['bludgeoning', 'p
  * @returns True if the attack bypasses DR completely.
  */
 export function doesAttackBypassDR(rule: DamageReductionRule, attackBypassTags: ReadonlyArray<string>): boolean {
-  if (rule.bypassTags.length === 0 || rule.bypassTags.includes('-')) {
+  if (hasBypassTag(attackBypassTags, DR_BYPASS_KEY.All)) {
+    return true;
+  }
+  if (rule.bypassTags.length === 0 || rule.bypassTags.includes(DR_BYPASS_KEY.None)) {
     return false;
   }
+  const normalizedAttackTags = new Set(attackBypassTags.map(normalizeBypassTag));
   if (rule.requireAllTags === true) {
-    return rule.bypassTags.every((t) => attackBypassTags.includes(t));
+    return rule.bypassTags.every((t) => normalizedAttackTags.has(normalizeBypassTag(t)));
   }
-  return rule.bypassTags.some((t) => attackBypassTags.includes(t));
+  return rule.bypassTags.some((t) => normalizedAttackTags.has(normalizeBypassTag(t)));
+}
+
+/**
+ * Resolves an actor's effective highest Damage Reduction across permanent `damageReduction`
+ * and active `temporaryDamageReductions`.
+ *
+ * @param dndData Effective actor ruleset data.
+ * @returns Highest active `DamageReductionRule` or `undefined` if none apply.
+ */
+export function resolveEffectiveDamageReduction(dndData: {
+  readonly damageReduction?: DamageReductionRule | undefined;
+  readonly temporaryDamageReductions?:
+    | ReadonlyArray<{
+        readonly amount: number;
+        readonly bypassTags: ReadonlyArray<string>;
+        readonly requireAllTags?: boolean | undefined;
+      }>
+    | undefined;
+}): DamageReductionRule | undefined {
+  let best = dndData.damageReduction;
+  for (const temp of dndData.temporaryDamageReductions ?? []) {
+    if (temp.amount <= 0) continue;
+    if (!best || temp.amount >= best.amount) {
+      best = {
+        amount: temp.amount,
+        bypassTags: temp.bypassTags,
+        ...(temp.requireAllTags !== undefined ? { requireAllTags: temp.requireAllTags } : {})
+      };
+    }
+  }
+  return best;
 }
 
 /**
@@ -110,9 +146,12 @@ export function mitigateIncomingDamage(options: {
   }
 
   if (options.objectHardness !== undefined && options.objectHardness > 0) {
+    const bypassAllHardness = hasBypassTag(options.attackBypassTags, DR_BYPASS_KEY.All);
     const adamantineBypass =
-      options.attackBypassTags.includes('adamantine') && options.objectHardness < ADAMANTINE_BYPASS_HARDNESS_MAX;
-    if (!adamantineBypass) {
+      (hasBypassTag(options.attackBypassTags, DR_BYPASS_KEY.Adamantine) ||
+        hasBypassTag(options.attackBypassTags, DR_BYPASS_KEY.Hardness20)) &&
+      options.objectHardness < ADAMANTINE_BYPASS_HARDNESS_MAX;
+    if (!bypassAllHardness && !adamantineBypass) {
       workingDamage = Math.max(0, workingDamage - options.objectHardness);
     }
   }
@@ -231,6 +270,8 @@ export function resolveSavingThrow(options: {
   readonly dc: number;
   readonly isReflexHalfDamageEffect?: boolean;
   readonly evasionTier?: 'none' | 'evasion' | 'improved_evasion';
+  readonly isFortOrWillPartialEffect?: boolean;
+  readonly hasMettle?: boolean;
   readonly forcedNaturalRoll?: number;
 }): {
   readonly success: boolean;
@@ -251,6 +292,11 @@ export function resolveSavingThrow(options: {
     } else {
       damageMultiplier = evasion === 'improved_evasion' ? 0.5 : 1;
     }
+  } else if (
+    (options.saveType === 'fort' || options.saveType === 'will') &&
+    options.isFortOrWillPartialEffect === true
+  ) {
+    damageMultiplier = success ? (options.hasMettle === true ? 0 : 0.5) : 1;
   } else {
     damageMultiplier = success ? 0 : 1;
   }

@@ -32,13 +32,16 @@ export function collectClassChoiceFeats(
   scalingPools: Readonly<Record<string, number>> = {},
   rogueSpecialAbilities: ReadonlyArray<string> = [],
   sysContent?: DnD35SystemContent,
-  activeTags: ReadonlyArray<string> = []
+  activeTags: ReadonlyArray<string> = [],
+  tradedDomainPowers: ReadonlyArray<string> = []
 ): ReadonlyArray<string> {
   const granted = new Set<string>();
 
   if (deityFavoredWeaponId && sysContent?.domains) {
     const grantsDeityWeaponProfAndFocus = domains.some(
-      (domId) => sysContent.domains[domId]?.grantsDeityFavoredWeaponProficiencyAndFocus === true
+      (domId) =>
+        !tradedDomainPowers.includes(domId) &&
+        sysContent.domains[domId]?.grantsDeityFavoredWeaponProficiencyAndFocus === true
     );
     if (grantsDeityWeaponProfAndFocus) {
       const favoredDef = sysContent.items?.[deityFavoredWeaponId];

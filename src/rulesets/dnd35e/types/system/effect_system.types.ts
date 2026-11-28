@@ -44,11 +44,54 @@ export const DnD35ModifierTagConditionSchema = z.object({
 });
 export type DnD35ModifierTagCondition = z.infer<typeof DnD35ModifierTagConditionSchema>;
 
+/** Dynamic runtime modifier value formula schema (`highest_available_spell_level` or explicit `level_matrix`). */
+export const DnD35ModifierValueFormulaSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('highest_available_spell_level'),
+    requiredDomainId: z.string().optional(),
+    requiredDescriptors: z.array(z.string()).optional(),
+    requiredSchools: z.array(z.string()).optional(),
+    minSpellLevel: z.number().int().min(1).max(9).default(1),
+    multiplier: z.number().default(1)
+  }),
+  z.object({
+    kind: z.literal('level_matrix'),
+    source: z.enum(['character_level', 'class_level', 'scaling_pool']),
+    sourceId: z.string().optional(),
+    valuesByLevel: z.record(z.string(), z.number()),
+    defaultValue: z.number().optional()
+  }),
+  z.object({
+    kind: z.literal('delayed_damage_buffer_tier'),
+    step: z.number().int().positive().default(5),
+    minNonZero: z.number().int().nonnegative().default(1),
+    maxBonus: z.number().int().positive().default(6)
+  }),
+  z.object({
+    kind: z.literal('ability_modifier'),
+    ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']),
+    minZero: z.boolean().optional()
+  }),
+  z.object({
+    kind: z.literal('allocated_points'),
+    poolId: z.string(),
+    receptacleId: z.string(),
+    multiplier: z.number().default(1),
+    flatOffset: z.number().default(0)
+  })
+]);
+export type DnD35ModifierValueFormula = z.infer<typeof DnD35ModifierValueFormulaSchema>;
+
 /** Zod schema for a declarative Effect Provider modifier entry on a class feature, domain, feat, or race. */
 export const DnD35DeclarativeModifierSchema = z.object({
   id: z.string(),
   target: z.string(),
   value: z.number(),
+  valueFormula: DnD35ModifierValueFormulaSchema.optional(),
+  capByActorMetric: z.enum(['total_hd']).optional(),
+  sameSourceStackKey: z.string().optional(),
+  stackWithSameTypeGroup: z.string().optional(),
+  targetPoolTag: z.string().optional(),
   type: z.enum([
     'alchemical',
     'armor',
@@ -59,6 +102,7 @@ export const DnD35DeclarativeModifierSchema = z.object({
     'deflection',
     'dodge',
     'enhancement',
+    'exalted',
     'form_override',
     'haste',
     'inherent',
@@ -67,6 +111,7 @@ export const DnD35DeclarativeModifierSchema = z.object({
     'morale',
     'natural_armor',
     'natural_armor_enhancement',
+    'perfection',
     'profane',
     'racial',
     'resistance',
@@ -92,7 +137,8 @@ export const DnD35RuleOverrideEntrySchema = z.object({
   id: z.string(),
   ruleKey: z.string(),
   value: z.union([z.boolean(), z.number(), z.string()]),
-  priority: z.number().int().default(10)
+  priority: z.number().int().default(10),
+  condition: DnD35ModifierTagConditionSchema.optional()
 });
 export type DnD35RuleOverrideEntry = z.infer<typeof DnD35RuleOverrideEntrySchema>;
 
@@ -178,9 +224,233 @@ export const DnD35ActivatedAbilityDescriptorSchema = z.object({
       damageDeltaPerPoint: z.number().default(0),
       acDeltaPerPoint: z.number().default(0)
     })
-    .optional()
+    .optional(),
+  chargeCost: z.number().int().positive().optional(),
+  grantBudgetAction: z.enum(['move', 'standard', 'full_round']).optional(),
+  grantedOverlayTurns: z.number().int().positive().optional(),
+  grantedOverlayModifiers: z.array(DnD35DeclarativeModifierSchema).optional(),
+  grantedOverlayTags: z.array(z.string()).optional()
 });
 export type DnD35ActivatedAbilityDescriptor = z.infer<typeof DnD35ActivatedAbilityDescriptorSchema>;
+
+/** Declarative tag-conditional resource pool bonus (e.g., Reliquary Holy Symbol, Nightstick). */
+export const DnD35ConditionalPoolBonusSchema = z.object({
+  poolId: z.string(),
+  targetPoolTag: z.string().optional(),
+  value: z.number().int(),
+  sameSourceStackKey: z.string().optional(),
+  condition: DnD35ModifierTagConditionSchema.optional()
+});
+export type DnD35ConditionalPoolBonus = z.infer<typeof DnD35ConditionalPoolBonusSchema>;
+
+/** Declarative tag-unified Smite strike profile (Paladin Smite Evil, Ordained Champion Smite, KotR Smite Undead, Crusader Smite). */
+export const DnD35SmiteProfileSchema = z.object({
+  smiteId: z.string(),
+  name: z.string(),
+  armedStatusId: z.string(),
+  poolId: z.string(),
+  alternatePoolTag: z.string().optional(),
+  alternatePoolCost: z.number().int().positive().default(1),
+  actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).default('free'),
+  targetCondition: DnD35ModifierTagConditionSchema.optional(),
+  attackAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('cha'),
+  damageScalingSource: z.enum(['scaling_pool', 'class_level', 'total_hd']).default('class_level'),
+  damageScalingId: z.string().optional(),
+  damageMaxCap: z.number().int().positive().optional(),
+  chargeMultiplierTag: z.string().optional(),
+  chargeDamageMultiplier: z.number().int().positive().optional(),
+  refundOnMissOrInvalidCharge: z.boolean().default(false),
+  doubleBonusDamageOnNat20WithoutConfirm: z.boolean().default(false),
+  rerollIncorporealMissChance: z.boolean().default(false)
+});
+export type DnD35SmiteProfile = z.infer<typeof DnD35SmiteProfileSchema>;
+
+/** Declarative weapon-stored spell channeling profile (Ordained Champion, Spellsword, Duskblade). */
+export const DnD35ChannelSpellProfileSchema = z.object({
+  channelId: z.string(),
+  name: z.string(),
+  actionCost: z.enum(['move', 'standard', 'full_round']).default('move'),
+  maxStoredSpells: z.number().int().positive().default(1),
+  durationTurns: z.number().int().positive().default(4800),
+  allowedCastTimes: z.array(z.string()).default(['free', 'swift', 'immediate', 'move', 'standard']),
+  requiresCreatureTarget: z.boolean().default(true),
+  singleTargetOverride: z.boolean().default(true),
+  dischargeMode: z.enum(['next_hit', 'all_hits_this_round']).default('next_hit')
+});
+export type DnD35ChannelSpellProfile = z.infer<typeof DnD35ChannelSpellProfileSchema>;
+
+/** Declarative runtime resolution payload for activated resource pools. */
+export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('turn_or_rebuke_undead'),
+    isGreaterTurning: z.boolean().default(false),
+    rangeFt: z.number().int().positive().default(60)
+  }),
+  z.object({
+    kind: z.literal('aoe_damage_burst'),
+    rangeFt: z.number().int().positive(),
+    damageDiePerLevel: z.string().default('d6'),
+    levelSource: z.enum(['scaling_pool', 'class_level', 'character_level']).default('scaling_pool'),
+    levelSourceId: z.string().optional(),
+    damageType: DnD35DamageTypeSchema.default('positive'),
+    saveType: z.enum(['fort', 'ref', 'will']).default('will'),
+    saveDcFormula: z
+      .enum(['10_plus_level_plus_ability', '10_plus_half_level_plus_ability'])
+      .default('10_plus_level_plus_ability'),
+    saveAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('cha'),
+    saveHalfDamage: z.boolean().default(true),
+    targetCondition: DnD35ModifierTagConditionSchema.optional(),
+    ignoreIncorporealMiss: z.boolean().default(true),
+    subtractTargetStat: z.string().optional()
+  }),
+  z.object({
+    kind: z.literal('aoe_ally_buff'),
+    rangeFt: z.number().int().positive(),
+    statusId: z.string(),
+    durationRounds: z.number().int().positive().default(1),
+    effectTags: z.array(z.string()).default([]),
+    modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+    includeSelf: z.boolean().default(false)
+  }),
+  z.object({
+    kind: z.literal('self_heal'),
+    healFormula: z.enum(['character_level', 'level_times_ability_mod', 'class_level']),
+    abilityId: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional()
+  }),
+  z.object({
+    kind: z.literal('arm_smite'),
+    smiteProfile: DnD35SmiteProfileSchema
+  }),
+  z.object({
+    kind: z.literal('spell_slot_sacrifice_buff'),
+    minSlotLevel: z.number().int().min(1).max(9).default(1),
+    durationSource: z.enum(['class_level', 'fixed']).default('class_level'),
+    durationSourceId: z.string().optional(),
+    fixedDurationRounds: z.number().int().positive().optional(),
+    effectKind: z.enum(['damage_reduction', 'melee_damage_bonus']),
+    valueBaseOffset: z.number().int().default(1),
+    drBypassTags: z.array(z.string()).default(['chaotic']),
+    bonusType: DnD35BonusTypeSchema.default('untyped'),
+    statusId: z.string()
+  }),
+  z.object({
+    kind: z.literal('modal_allocation_buff'),
+    statusId: z.string(),
+    durationRounds: z.number().int().positive().default(10),
+    toggleGroup: z.string(),
+    defaultModeId: z.string(),
+    bonusTypeByAlignment: z
+      .object({
+        evil: DnD35BonusTypeSchema.default('profane'),
+        other: DnD35BonusTypeSchema.default('sacred')
+      })
+      .optional(),
+    valuesByCharacterLevel: z.record(z.string(), z.number().int()),
+    modes: z
+      .array(
+        z.object({
+          modeId: z.string(),
+          label: z.string(),
+          targetStat: z.string()
+        })
+      )
+      .min(2),
+    extraUsePoolTag: z.string().optional(),
+    extraUsePoolCost: z.number().int().positive().optional()
+  }),
+  z.object({
+    kind: z.literal('status_buff'),
+    statusId: z.string(),
+    durationRounds: z.number().int().positive().default(5),
+    modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+    ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
+    alternatePoolTag: z.string().optional(),
+    alternatePoolCost: z.number().int().positive().optional()
+  }),
+  z.object({
+    kind: z.literal('shed_negative_level_will'),
+    defaultDc: z.number().int().positive().default(15)
+  }),
+  z.object({
+    kind: z.literal('aoe_remove_negative_levels_turning'),
+    rangeFt: z.number().int().positive().default(30),
+    alternatePoolTag: z.string().optional(),
+    alternatePoolCost: z.number().int().positive().default(1)
+  }),
+  z.object({
+    kind: z.literal('failed_save_reroll')
+  }),
+  z.object({
+    kind: z.literal('immediate_self_status'),
+    statusId: z.string(),
+    durationRounds: z.number().int().positive().default(1),
+    cooldownStatusId: z.string().optional(),
+    cooldownRounds: z.number().int().positive().optional(),
+    floatingText: z.string().optional()
+  }),
+  z.object({
+    kind: z.literal('immediate_evade_teleport'),
+    maxRangeTiles: z.number().int().positive().default(2),
+    floatingText: z.string().optional(),
+    actionVerb: z.string().optional()
+  }),
+  z.object({
+    kind: z.literal('ranged_touch_ray'),
+    rangeFt: z.number().int().positive().default(60),
+    dicePerTwoHd: z.number().int().positive().default(1),
+    maxDice: z.number().int().positive().default(10),
+    dieSides: z.number().int().positive().default(6),
+    damageType: z.string().default('untyped'),
+    targetTagsAll: z.array(z.string()).default([])
+  }),
+  z.object({
+    kind: z.literal('stigmata_touch_heal'),
+    maxConDamagePerUse: z.number().int().positive().default(6),
+    stepConDamage: z.number().int().positive().default(2),
+    hpPerHdPerStep: z.number().int().positive().default(1),
+    abilityDamageHealPerStep: z.number().int().nonnegative().default(1),
+    grantsDiseaseAndPoisonNeutralize: z.boolean().default(true)
+  }),
+  z.object({
+    kind: z.literal('breath_weapon_mode'),
+    modeId: z.string()
+  }),
+  z.object({
+    kind: z.literal('toggle_meta_breath'),
+    featId: z.string()
+  })
+]);
+export type DnD35PoolActionDescriptor = z.infer<typeof DnD35PoolActionDescriptorSchema>;
+
+/** Declarative passive proximity aura granted by a class feature (e.g. Aura of Discipline, Empower Leader). */
+export const DnD35PassiveAuraSchema = z.object({
+  auraId: z.string(),
+  radiusFt: z.number().int().positive(),
+  includeSelf: z.boolean().default(true),
+  requiresDesignatedLeader: z.boolean().default(false),
+  modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+  grantedTags: z.array(z.string()).default([])
+});
+export type DnD35PassiveAura = z.infer<typeof DnD35PassiveAuraSchema>;
+
+/** Canonical declarative resource pool definition schema shared across features, domains, and bundles. */
+export const DnD35ResourcePoolDescriptorSchema = z.object({
+  poolId: z.string(),
+  maxBase: z.number().int().nonnegative(),
+  perClassLevel: z.number().nonnegative().optional(),
+  maxByClassLevel: z.record(z.string(), z.number().int().nonnegative()).optional(),
+  abilityModStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+  refreshCycle: z.enum(['round', 'encounter', 'short_rest', 'rest_8h', 'on_level_up']).default('rest_8h'),
+  actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).optional(),
+  icon: z.string().optional(),
+  poolTags: z.array(z.string()).default([]),
+  creatureKind: z.string().optional(),
+  unlimitedUses: z.boolean().optional(),
+  fuelPoolTag: z.string().optional(),
+  fuelPoolCost: z.number().int().positive().optional(),
+  poolAction: DnD35PoolActionDescriptorSchema.optional()
+});
+export type DnD35ResourcePoolDescriptor = z.infer<typeof DnD35ResourcePoolDescriptorSchema>;
 
 /**
  * Universal Zod schema for a named, atomic Effect Bundle (`DnD35EffectBundleSchema`).
@@ -216,17 +486,8 @@ export const DnD35EffectBundleSchema = z.object({
   damageReduction: DnD35DamageReductionSchema.optional(),
   spellResistance: z.number().int().nonnegative().optional(),
   activatedAbilities: z.array(DnD35ActivatedAbilityDescriptorSchema).default([]),
-  resourcePool: z
-    .object({
-      poolId: z.string(),
-      maxBase: z.number().int().nonnegative(),
-      perClassLevel: z.number().nonnegative().optional(),
-      abilityModStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
-      refreshCycle: z.enum(['round', 'encounter', 'short_rest', 'rest_8h']).default('rest_8h'),
-      actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).optional(),
-      icon: z.string().optional()
-    })
-    .optional()
+  smiteProfile: DnD35SmiteProfileSchema.optional(),
+  resourcePool: DnD35ResourcePoolDescriptorSchema.optional()
 });
 export type DnD35EffectBundle = z.infer<typeof DnD35EffectBundleSchema>;
 
@@ -261,23 +522,102 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   activatedAbilities: z.array(DnD35ActivatedAbilityDescriptorSchema).default([]),
   upgradeOnDuplicateFeatureId: z.string().optional(),
   scalingPoolContribution: DnD35ScalingPoolContributionSchema.optional(),
-  resourcePool: z
+  resourcePool: DnD35ResourcePoolDescriptorSchema.optional(),
+  bonusFeatPool: z.array(z.string()).optional(),
+  bonusFeatSlotCategory: z.enum(['fighter_bonus', 'wizard_bonus', 'general']).optional(),
+  grantsBonusDomain: z
     .object({
-      poolId: z.string(),
-      maxBase: z.number().int().nonnegative(),
-      perClassLevel: z.number().nonnegative().optional(),
-      abilityModStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
-      refreshCycle: z.enum(['round', 'encounter', 'short_rest', 'rest_8h']).default('rest_8h'),
-      actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).optional(),
-      icon: z.string().optional()
+      preferredDomainId: z.string().optional(),
+      fallbackToDeityDomain: z.boolean().default(false),
+      upgradePoolOnDuplicate: z
+        .object({
+          poolId: z.string(),
+          deltaMax: z.number().int().positive()
+        })
+        .optional()
     })
     .optional(),
-  bonusFeatPool: z.array(z.string()).optional(),
+  domainPowerTradeOption: z
+    .object({
+      maxTrades: z.number().int().positive(),
+      excludedDomainIds: z.array(z.string()).default([]),
+      grantedFeatSlotCategory: z.enum(['fighter_bonus', 'general']).default('fighter_bonus')
+    })
+    .optional(),
   combatStyleFeatByChoice: z.record(z.string(), z.string()).optional(),
-  spontaneousConversionMode: z.enum(['cure_or_inflict', 'domain', 'summon_nature_ally']).optional()
+  spontaneousConversionMode: z.enum(['cure_or_inflict', 'domain', 'summon_nature_ally']).optional(),
+  spontaneousConversionFixedDomainId: z.string().optional(),
+  smiteProfile: DnD35SmiteProfileSchema.optional(),
+  channelSpellProfile: DnD35ChannelSpellProfileSchema.optional(),
+  passiveAura: DnD35PassiveAuraSchema.optional(),
+  delayedDamageCapacityByLevel: z.record(z.string(), z.number().int().nonnegative()).optional(),
+  companionGrant: z
+    .object({
+      id: z.string(),
+      raceId: z.string(),
+      name: z.string().optional(),
+      tags: z.array(z.string()),
+      templateIds: z.array(z.string()).default([]),
+      inheritMasterBaseSaves: z.boolean().default(false),
+      effectiveHdMode: z.enum(['own', 'master_total_hd']).default('own'),
+      hpFormula: z.enum(['own', 'half_master_max_hp']).default('own'),
+      respawnPolicy: z.enum(['none', 'next_dawn']).default('none'),
+      grantedTags: z.array(z.string()).default([])
+    })
+    .optional(),
+  companionUpgradeTags: z.array(z.string()).default([]),
+  invariantProfile: z
+    .object({
+      trackId: z.string(),
+      watchedRules: z.array(
+        z.enum([
+          'no_magic_or_masterwork_gear',
+          'no_armor_or_shield',
+          'no_weapon_use',
+          'alignment_must_match_allowed',
+          'no_lethal_harm_on_humanoids_or_helpless',
+          'no_lethal_harm_on_living',
+          'no_abandoning_allies'
+        ])
+      ),
+      atoneable: z.boolean().default(true),
+      allowedAlignments: z.array(z.string()).optional(),
+      onBreakApplyStatusId: z.string().optional(),
+      breakDurationTurns: z.number().int().positive().optional()
+    })
+    .optional()
 });
 export type DnD35ClassFeatureDetail = z.infer<typeof DnD35ClassFeatureDetailSchema>;
+
+/** Declarative invariant oath / alignment / gear monitor descriptor usable by feats, templates, and class features. */
+export const DnD35InvariantProfileSchema = DnD35ClassFeatureDetailSchema.shape.invariantProfile.unwrap();
+export type DnD35InvariantProfile = z.infer<typeof DnD35InvariantProfileSchema>;
+
+/** Declarative HD-tiered scaling block (used by feats such as Vow of Poverty). */
+export const DnD35HdTieredFeatEffectSchema = z.object({
+  minHd: z.number().int().positive(),
+  maxHd: z.number().int().positive().optional(),
+  modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+  grantedTags: z.array(z.string()).default([]),
+  damageReduction: z
+    .object({
+      amount: z.number().int().nonnegative(),
+      bypassTags: z.array(z.string())
+    })
+    .optional(),
+  energyResistances: z.record(z.string(), z.number().int().nonnegative()).default({}),
+  abilityEnhancementBonuses: z.array(z.number().int().positive()).default([])
+});
+export type DnD35HdTieredFeatEffect = z.infer<typeof DnD35HdTieredFeatEffectSchema>;
 export type DnD35SpontaneousConversionMode = 'cure_or_inflict' | 'domain' | 'summon_nature_ally';
+
+/** Zod schema for an Alternate Class Feature (ACF) swap stage on multi-level ACFs. */
+export const DnD35AcfStagedSwapSchema = z.object({
+  level: z.number().int().positive(),
+  replacesFeature: z.string().optional(),
+  alsoReplacesFeatures: z.array(z.string()).default([]),
+  grantedFeature: z.string()
+});
 
 /** Zod schema for an Alternate Class Feature (ACF) swap. */
 export const DnD35AcfSwapSchema = z.object({
@@ -287,6 +627,7 @@ export const DnD35AcfSwapSchema = z.object({
   alsoReplacesFeatures: z.array(z.string()).default([]),
   grantedFeature: z.string(),
   level: z.number().int().positive(),
+  stagedSwaps: z.array(DnD35AcfStagedSwapSchema).optional(),
   description: z.string().optional(),
   requiredArcaneSchool: DnD35SpellSchoolSchema.optional(),
   prerequisites: PrerequisiteNodeSchema.optional(),
@@ -307,16 +648,7 @@ export const DnD35DomainDefinitionSchema = z.object({
   classSkillsAdded: z.array(z.string()).default([]),
   featGrants: z.array(z.string()).default([]),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
-  resourcePool: z
-    .object({
-      poolId: z.string(),
-      maxBase: z.number().int().nonnegative(),
-      abilityModStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
-      refreshCycle: z.enum(['round', 'encounter', 'short_rest', 'rest_8h']).default('rest_8h'),
-      actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).optional(),
-      icon: z.string().optional()
-    })
-    .optional(),
+  resourcePool: DnD35ResourcePoolDescriptorSchema.optional(),
   domainSpells: z.record(z.string(), z.string()).default({})
 });
 export type DnD35DomainDefinition = z.infer<typeof DnD35DomainDefinitionSchema>;
@@ -326,31 +658,7 @@ export const DnD35RacialConditionalModifierSchema = z.object({
   id: z.string(),
   target: z.string(),
   value: z.number(),
-  type: z.enum([
-    'alchemical',
-    'armor',
-    'base',
-    'circumstance',
-    'competence',
-    'deflection',
-    'dodge',
-    'enhancement',
-    'form_override',
-    'haste',
-    'inherent',
-    'insight',
-    'luck',
-    'morale',
-    'natural_armor',
-    'profane',
-    'racial',
-    'resistance',
-    'sacred',
-    'shield',
-    'size',
-    'size_step',
-    'untyped'
-  ]),
+  type: DnD35BonusTypeSchema,
   condition: DnD35ModifierTagConditionSchema
 });
 export type DnD35RacialConditionalModifier = z.infer<typeof DnD35RacialConditionalModifierSchema>;

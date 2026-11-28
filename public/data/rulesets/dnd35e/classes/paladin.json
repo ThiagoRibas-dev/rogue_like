@@ -148,7 +148,10 @@
           "poolId": "turn_undead",
           "maxBase": 3,
           "abilityModStat": "cha",
-          "refreshCycle": "rest_8h"
+          "refreshCycle": "rest_8h",
+          "poolTags": [
+            "pool:turn_undead_equivalent"
+          ]
         }
       },
       "charging_smite": {

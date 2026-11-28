@@ -1,4 +1,10 @@
 import { projectConsoleStanceSelfTags } from '../../systems/stance.system.ts';
+import {
+  DND35E_ALIGNMENT_TAG,
+  DND35E_TAG_PREFIX,
+  DND35E_TERRAIN_TAG,
+  DND35E_TRAIT_TAG
+} from './constants/protocol_keys.constants.ts';
 import { evaluateEffectBundle, isActivationConditionMet, parseParameterizedFeatId } from './effect_bundle.ts';
 import { appendSourcePath } from './modifiers.ts';
 import {
@@ -33,7 +39,7 @@ export const CONSTRUCT_BONUS_HP_BY_SIZE: Readonly<Partial<Record<CreatureSizeCat
 export const DEFAULT_ACROBATIC_SKILL_THRESHOLD_RANKS = 5;
 
 /** Default semantic tags emitted by on-hit rider descriptors when omitted in JSON. */
-const DEFAULT_RIDER_SPECIAL_ATTACK_TAGS: ReadonlyArray<string> = ['trait:special_attack'];
+const DEFAULT_RIDER_SPECIAL_ATTACK_TAGS: ReadonlyArray<string> = [DND35E_TRAIT_TAG.SpecialAttack];
 
 /**
  * Emits declarative `StatModifier` entries for an actor's Creature Type (`type:construct` bonus HP by size)
@@ -145,24 +151,35 @@ export function projectDnD35ActorSemanticTags(
   conditionRegistry?: Readonly<Record<string, DnD35ConditionDefinition>>
 ): ReadonlyArray<string> {
   const tags = new Set<string>(existingTags);
-  tags.add(`size:${dndData.sizeCategory}`);
+  tags.add(`${DND35E_TAG_PREFIX.Size}${dndData.sizeCategory}`);
   if (dndData.creatureType) {
     tags.add(dndData.creatureType);
-    tags.add(`type:${dndData.creatureType}`);
+    tags.add(`${DND35E_TAG_PREFIX.Type}${dndData.creatureType}`);
   }
   for (const subtype of dndData.subtypes ?? []) {
     tags.add(subtype);
-    tags.add(`subtype:${subtype}`);
+    tags.add(`${DND35E_TAG_PREFIX.Subtype}${subtype}`);
   }
 
   if (dndData.alignment) {
     const alignUpper = dndData.alignment.toUpperCase();
-    tags.add(`alignment:${alignUpper.toLowerCase()}`);
-    if (alignUpper.includes('L')) tags.add('alignment:lawful');
-    if (alignUpper.includes('C')) tags.add('alignment:chaotic');
-    if (alignUpper.includes('G')) tags.add('alignment:good');
-    if (alignUpper.includes('E')) tags.add('alignment:evil');
-    if (alignUpper === 'N' || alignUpper.includes('N')) tags.add('alignment:neutral');
+    tags.add(`${DND35E_TAG_PREFIX.Alignment}${alignUpper.toLowerCase()}`);
+    tags.add(`${DND35E_TAG_PREFIX.Alignment}${alignUpper}`);
+    if (alignUpper.includes('L')) tags.add(DND35E_ALIGNMENT_TAG.Lawful);
+    if (alignUpper.includes('C')) tags.add(DND35E_ALIGNMENT_TAG.Chaotic);
+    if (alignUpper.includes('G')) tags.add(DND35E_ALIGNMENT_TAG.Good);
+    if (alignUpper.includes('E')) tags.add(DND35E_ALIGNMENT_TAG.Evil);
+    if (alignUpper === 'N' || alignUpper.includes('N')) tags.add(DND35E_ALIGNMENT_TAG.Neutral);
+  }
+
+  if (dndData.deityId) {
+    tags.add(`${DND35E_TAG_PREFIX.Deity}${dndData.deityId}`);
+  }
+  for (const offeredDom of dndData.deityOfferedDomains ?? []) {
+    tags.add(`${DND35E_TAG_PREFIX.DeityOffersDomain}${offeredDom}`);
+  }
+  if (dndData.deityFavoredWeaponId) {
+    tags.add(`${DND35E_TAG_PREFIX.DeityFavoredWeapon}${dndData.deityFavoredWeaponId}`);
   }
 
   const hasClassTracks = dndData.tracks?.some((t) => t.levels > 0 && t.trackCategory !== 'racial_hd') ?? false;
@@ -176,10 +193,17 @@ export function projectDnD35ActorSemanticTags(
     }) ?? false;
 
   if (dndData.spentLiteracySkillPoints === true || hasLiterateClass || !hasClassTracks) {
-    tags.add('trait:literate');
+    tags.add(DND35E_TRAIT_TAG.Literate);
   }
 
-  const hasExplicitArmorTag = Array.from(tags).some((t) => t.startsWith('armor:'));
+  for (const pTag of dndData.grantedProficiencyTags ?? []) {
+    tags.add(pTag);
+  }
+  for (const lang of dndData.languages ?? []) {
+    tags.add(`language:${lang.toLowerCase()}`);
+  }
+
+  const hasExplicitArmorTag = Array.from(tags).some((t) => t.startsWith(DND35E_TAG_PREFIX.Armor));
   if (!hasExplicitArmorTag) {
     const armorCat =
       situationalContext?.armorCategory ??
@@ -190,12 +214,17 @@ export function projectDnD35ActorSemanticTags(
           : dndData.armorBonus >= 1
             ? 'light'
             : 'none');
-    tags.add(`armor:${armorCat}`);
+    tags.add(`${DND35E_TAG_PREFIX.Armor}${armorCat}`);
+  }
+  const hasExplicitShieldTag = tags.has('shield:equipped') || tags.has('shield:none');
+  if (!hasExplicitShieldTag) {
+    const hasShield = situationalContext?.hasShield ?? dndData.shieldBonus > 0;
+    tags.add(hasShield ? 'shield:equipped' : 'shield:none');
   }
 
-  const hasExplicitLoadTag = Array.from(tags).some((t) => t.startsWith('load:'));
+  const hasExplicitLoadTag = Array.from(tags).some((t) => t.startsWith(DND35E_TAG_PREFIX.Load));
   if (!hasExplicitLoadTag && situationalContext?.loadCategory) {
-    tags.add(`load:${situationalContext.loadCategory}`);
+    tags.add(`${DND35E_TAG_PREFIX.Load}${situationalContext.loadCategory}`);
   }
 
   for (const featId of dndData.activeClassFeatures ?? []) {
@@ -216,15 +245,18 @@ export function projectDnD35ActorSemanticTags(
         }
       }
       if (!matchingDetailFound || anyDetailActivated) {
-        tags.add(`feature:${featId}`);
+        tags.add(`${DND35E_TAG_PREFIX.Feature}${featId}`);
       }
     } else {
-      tags.add(`feature:${featId}`);
+      tags.add(`${DND35E_TAG_PREFIX.Feature}${featId}`);
     }
   }
 
+  const tradedPowers = dndData.tradedDomainPowers ?? [];
   for (const domId of dndData.domains ?? []) {
-    tags.add(`domain:${domId}`);
+    tags.add(`${DND35E_TAG_PREFIX.Domain}${domId}`);
+    tags.add(`${DND35E_TAG_PREFIX.DeityOffersDomain}${domId}`);
+    if (tradedPowers.includes(domId)) continue;
     const domDef = domainRegistry?.[domId];
     for (const gTag of domDef?.grantedPowerBundle?.grantedTags ?? []) {
       tags.add(gTag);
@@ -236,13 +268,47 @@ export function projectDnD35ActorSemanticTags(
     const suppressed = dndData.suppressedBundleIds ?? [];
     for (const rawFeatId of dndData.feats ?? []) {
       const parsed = parseParameterizedFeatId(rawFeatId);
+      tags.add(`feat:${rawFeatId}`);
+      tags.add(`feat:${parsed.baseFeatId}`);
       const featDef = featRegistry[rawFeatId] ?? featRegistry[parsed.baseFeatId];
+      if (featDef?.featCategory) {
+        tags.add(`feat_category:${featDef.featCategory}`);
+      }
       const bundle = featDef?.effectBundle;
       if (!bundle || suppressed.includes(bundle.bundleId)) continue;
       if (!isActivationConditionMet(bundle.activationCondition, featTagSnapshot)) continue;
       for (const gTag of bundle.grantedTags ?? []) {
         tags.add(gTag);
       }
+    }
+    const actorTotalHd = Math.max(
+      1,
+      (dndData.tracks ?? []).reduce((sum, t) => sum + t.levels, 0)
+    );
+    for (const rawFeatId of dndData.feats ?? []) {
+      const parsed = parseParameterizedFeatId(rawFeatId);
+      const featDef = featRegistry[rawFeatId] ?? featRegistry[parsed.baseFeatId];
+      if (!featDef || featDef.hdTieredEffects.length === 0) continue;
+      if (
+        suppressed.includes(rawFeatId) ||
+        suppressed.includes(featDef.id) ||
+        (featDef.invariantProfile && suppressed.includes(featDef.invariantProfile.trackId))
+      ) {
+        continue;
+      }
+      for (const tier of featDef.hdTieredEffects) {
+        if (actorTotalHd >= tier.minHd && (tier.maxHd === undefined || actorTotalHd <= tier.maxHd)) {
+          for (const gTag of tier.grantedTags) {
+            tags.add(gTag);
+          }
+        }
+      }
+    }
+  } else {
+    for (const rawFeatId of dndData.feats ?? []) {
+      const parsed = parseParameterizedFeatId(rawFeatId);
+      tags.add(`feat:${rawFeatId}`);
+      tags.add(`feat:${parsed.baseFeatId}`);
     }
   }
 
@@ -323,6 +389,9 @@ export function projectDnD35ActorSemanticTags(
   for (const grantedTag of situationalContext?.activeStatusGrantedTags ?? []) {
     tags.add(grantedTag);
   }
+  for (const poolId of situationalContext?.activePoolIds ?? []) {
+    tags.add(`pool_active:${poolId}`);
+  }
 
   if (situationalContext?.environmentType) {
     tags.add(`env:${situationalContext.environmentType}`);
@@ -333,6 +402,9 @@ export function projectDnD35ActorSemanticTags(
 
   if (situationalContext?.phaseId) {
     tags.add(`time:${situationalContext.phaseId}`);
+    if (situationalContext.phaseId.toLowerCase().includes('night')) {
+      tags.add('env:night');
+    }
   }
 
   if (situationalContext?.lightReading) {
@@ -346,6 +418,17 @@ export function projectDnD35ActorSemanticTags(
     if (triggeredDazzled) {
       tags.add('condition:dazzled');
     }
+  }
+
+  if (situationalContext?.terrainSurface === 'airborne') {
+    tags.add(DND35E_TERRAIN_TAG.Airborne);
+    if ((dndData.movementModes?.fly ?? 0) > 0) {
+      tags.add('move:flying');
+    }
+  } else if (situationalContext?.terrainSurface === 'swimming') {
+    tags.add(DND35E_TERRAIN_TAG.Swimming);
+  } else if (situationalContext?.terrainSurface === 'solid_ground') {
+    tags.add(DND35E_TERRAIN_TAG.SolidGround);
   }
 
   return Array.from(tags);

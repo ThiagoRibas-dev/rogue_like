@@ -783,6 +783,7 @@
     "responsibility": "Ownership traversal, limbo movement, controller link ticking, and resource pool management.",
     "canonicalEntryPoints": [
       "collectOwnedEntityIds",
+      "tickEntityItemOverlays",
       "tickControllerLinksAndOverlays",
       "consumeResourcePool",
       "refreshResourcePools",
@@ -7307,6 +7308,23 @@
       "Never expose unexplored tiles outside explicit God Mode omniscient toggle."
     ]
   },
+  "src/rendering/ui/modals/SubTargetPickerModal.tsx": {
+    "domain": "Core Console: Presentation & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Tier 1 Console modal for selecting a sub-target (wielded/worn item, natural weapon limb, or agnostic bulk class option) when a player aims an item- or limb-targeted action at an entity with multiple valid candidates.",
+    "canonicalEntryPoints": [
+      "SubTargetPickerModal",
+      "confirmPendingSubTargetSelection",
+      "cancelPendingSubTargetSelection"
+    ],
+    "ownershipBoundary": {
+      "includes": "Generic pendingSubTargetSelection modal UI, keyboard shortcuts (a-z, 1-9, Escape), and clean continuation into targeting/ruleset resolution.",
+      "excludes": "Ruleset-specific spell/item candidate enumeration or combat math."
+    },
+    "antiPatterns": [
+      "Never import ruleset cartridge types or spell definitions inside SubTargetPickerModal.tsx."
+    ]
+  },
   "src/utils/fuzzy_match.ts": {
     "domain": "Core Console: Engine Foundations & Utilities",
     "tier": "tier1_console",
@@ -7320,6 +7338,35 @@
     },
     "antiPatterns": [
       "Do not duplicate fuzzy string scoring loops inside individual UI modals."
+    ]
+  },
+  "src/constants/protocol_keys.constants.ts": {
+    "domain": "Core Console: Constants & Dictionaries",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Core Console protocol key registries (as const) for effect dispatch prefixes, universal trait/creature-type/language tags, and typed key builders/parsers.",
+    "canonicalEntryPoints": [
+      "CONSOLE_EFFECT_ID_PREFIX",
+      "ConsoleEffectIdPrefix",
+      "CONSOLE_ACTION_EFFECT_ID",
+      "ConsoleActionEffectId",
+      "CONSOLE_TAG_PREFIX",
+      "CONSOLE_TRAIT_TAG",
+      "ConsoleTraitTag",
+      "CONSOLE_CREATURE_TYPE_TAG",
+      "ConsoleCreatureTypeTag",
+      "CONSOLE_LANG_TAG",
+      "CONSOLE_EFFECT_TAG",
+      "buildPoolEffectId",
+      "buildItemAbilityEffectId",
+      "parseItemAbilityEffectId",
+      "buildSpeakCreatureTypeTag"
+    ],
+    "ownershipBoundary": {
+      "includes": "Ruleset-agnostic Console protocol keys, prefix constants, and pure string builders/parsers.",
+      "excludes": "Ruleset-specific mechanical keys or Tier 3 content IDs."
+    },
+    "antiPatterns": [
+      "Never place ruleset-specific vocabularies or Tier 3 content IDs inside src/constants/protocol_keys.constants.ts."
     ]
   },
   "src/systems/language.system.ts": {
@@ -7340,6 +7387,83 @@
     },
     "antiPatterns": [
       "Do not hardcode ruleset spell IDs or creature-type exceptions inside Console language helpers."
+    ]
+  },
+  "src/systems/tactical_deck.system.ts": {
+    "domain": "Core Console: Combat & Tactical Action Primitives",
+    "tier": "tier1_console",
+    "responsibility": "Manages encounter-level granted/withheld/expended tactical card decks with random-draw auto-refresh, encounter-once, or recharge policies.",
+    "canonicalEntryPoints": [
+      "initializeEncounterDeck",
+      "ensureActorDecksInitialized",
+      "expendTacticalDeckCard",
+      "advanceTacticalDecksAtTurnEnd",
+      "recoverActorTacticalDecks"
+    ],
+    "ownershipBoundary": {
+      "includes": "Generic TacticalDeckComponent deck lifecycle initialization, card expenditure, turn-end draw/refresh, and recovery.",
+      "excludes": "Ruleset-specific maneuver damage/healing effects or initiator level progression math."
+    },
+    "antiPatterns": [
+      "Do not hardcode D&D maneuver IDs or Crusader class checks inside src/systems/tactical_deck.system.ts."
+    ]
+  },
+  "src/systems/delayed_damage.system.ts": {
+    "domain": "Core Console: Combat & Tactical Action Primitives",
+    "tier": "tier1_console",
+    "responsibility": "Buffers incoming HP damage into DelayedDamageBufferComponent with self-turn next-turn deferral, split heal priority (hp_first vs buffer_first), and turn-end non-rebuffered drain.",
+    "canonicalEntryPoints": [
+      "absorbDamageIntoDelayedBuffer",
+      "applyHealingWithDelayedBuffer",
+      "markDelayedBufferTurnStart",
+      "drainDelayedDamageBufferAtTurnEnd"
+    ],
+    "ownershipBoundary": {
+      "includes": "Generic DelayedDamageBufferComponent damage absorption, priority-aware healing, turn-start flagging, and turn-end drain.",
+      "excludes": "Ruleset-specific attack/damage bonus formulas such as Furious Counterstrike."
+    },
+    "antiPatterns": [
+      "Do not bypass absorbDamageIntoDelayedBuffer or applyHealingWithDelayedBuffer when DelayedDamageBufferComponent is attached."
+    ]
+  },
+  "src/systems/point_allocation.system.ts": {
+    "domain": "Core Console: Combat & Tactical Action Primitives",
+    "tier": "tier1_console",
+    "responsibility": "Manages generic mutable per-round point allocation pools (PointAllocationComponent) with per-receptacle capacities and once-per-round reallocation guards.",
+    "canonicalEntryPoints": [
+      "getAllocatedPoints",
+      "getUnallocatedPoints",
+      "syncPointAllocationPool",
+      "reallocatePoolPoints",
+      "resetPointAllocationTurnFlags",
+      "removePointAllocationPool"
+    ],
+    "ownershipBoundary": {
+      "includes": "Generic PointAllocationComponent pool synchronization, point redistribution across receptacles, and turn-start reset.",
+      "excludes": "Ruleset-specific capacity scaling formulas or Essentia/soulmeld effects (owned by src/rulesets/dnd35e/magic/incarnum.ts)."
+    },
+    "antiPatterns": [
+      "Do not hardcode Essentia or chakra rules inside src/systems/point_allocation.system.ts."
+    ]
+  },
+  "src/systems/invariant_track.system.ts": {
+    "domain": "Core Console: Combat & Tactical Action Primitives",
+    "tier": "tier1_console",
+    "responsibility": "Tracks declarative invariant oaths, vows, and alignment constraints (InvariantTrackComponent) with transition dispatch to RulesetContract.onActorInvariantStateChanged.",
+    "canonicalEntryPoints": [
+      "getActorInvariantTracks",
+      "isInvariantTrackActive",
+      "upsertInvariantTrack",
+      "pruneInvariantTracks",
+      "markInvariantTrackViolated",
+      "atoneInvariantTrack"
+    ],
+    "ownershipBoundary": {
+      "includes": "Generic InvariantTrackComponent synchronization, breach marking, atonement restoration, and ruleset state transition hooks.",
+      "excludes": "Ruleset-specific vow penalties, gear bans, or exalted feat suppression logic (owned by src/rulesets/dnd35e/combat/invariant_enforcement.ts)."
+    },
+    "antiPatterns": [
+      "Do not hardcode Vow of Poverty or Sanctified alignment rules inside src/systems/invariant_track.system.ts."
     ]
   }
 }

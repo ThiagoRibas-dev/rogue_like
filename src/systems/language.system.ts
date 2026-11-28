@@ -1,3 +1,4 @@
+import { CONSOLE_LANG_TAG, CONSOLE_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { getComponent } from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
@@ -298,11 +299,12 @@ export function evaluateActorDialogueComprehension(
 
   const listenerTags = (getComponent(state, listenerId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
   if (
-    listenerTags.includes('lang:speak_all') ||
-    listenerTags.includes('trait:telepathy') ||
-    listenerTags.includes('lang:comprehend_all')
+    listenerTags.includes(CONSOLE_LANG_TAG.SpeakAll) ||
+    listenerTags.includes(CONSOLE_TRAIT_TAG.Telepathy) ||
+    listenerTags.includes(CONSOLE_LANG_TAG.ComprehendAll)
   ) {
-    const canSpeak = listenerTags.includes('lang:speak_all') || listenerTags.includes('trait:telepathy');
+    const canSpeak =
+      listenerTags.includes(CONSOLE_LANG_TAG.SpeakAll) || listenerTags.includes(CONSOLE_TRAIT_TAG.Telepathy);
     return {
       understood: true,
       canSpeakBack: canSpeak,

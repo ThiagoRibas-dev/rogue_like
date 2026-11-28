@@ -1,0 +1,333 @@
+{
+  "ordained_champion": {
+    "id": "ordained_champion",
+    "name": "Ordained Champion",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 2,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "diplomacy",
+      "intimidate",
+      "knowledge_religion",
+      "ride",
+      "spellcraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "allowedAlignments": ["LG", "LN", "LE", "NG", "NE"],
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "alignment_in", "allowedAlignments": ["LG", "LN", "LE", "NG", "NE"] },
+        { "type": "min_skill_ranks", "skillId": "knowledge_religion", "minRanks": 7 },
+        { "type": "has_feat", "featId": "weapon_focus" },
+        { "type": "min_spell_level", "tradition": "divine", "minSpellLevel": 1 },
+        {
+          "type": "or",
+          "children": [
+            { "type": "has_tag", "tag": "domain:war" },
+            { "type": "has_tag", "tag": "deity_offers_domain:war" }
+          ]
+        }
+      ]
+    },
+    "proficiencies": {
+      "weapons": ["simple", "martial"],
+      "armor": ["light", "medium", "heavy"],
+      "shields": ["shields"]
+    },
+    "featureDetails": {
+      "oc_bonus_domain": {
+        "id": "oc_bonus_domain",
+        "name": "Bonus Domain",
+        "category": "ex",
+        "description": "Gain the War domain, or another domain offered by your deity if you already possess the War domain (Complete Champion p. 91).",
+        "grantsBonusDomain": {
+          "preferredDomainId": "war",
+          "fallbackToDeityDomain": true
+        }
+      },
+      "oc_combat_feats": {
+        "id": "oc_combat_feats",
+        "name": "Combat Feats",
+        "category": "bonus_feat",
+        "description": "At 1st level, you may trade away the granted powers of any number of your domains (keeping domain spells and slots) to gain an equal number of Fighter bonus feats.",
+        "domainPowerTradeOption": {
+          "maxTrades": 10,
+          "excludedDomainIds": [],
+          "grantedFeatSlotCategory": "fighter_bonus"
+        }
+      },
+      "oc_modified_spontaneous_casting": {
+        "id": "oc_modified_spontaneous_casting",
+        "name": "Modified Spontaneous Casting (War)",
+        "category": "ex",
+        "description": "Replace spontaneous Cure/Inflict conversion with spontaneous conversion of prepared spells into War domain spells.",
+        "spontaneousConversionMode": "domain",
+        "spontaneousConversionFixedDomainId": "war"
+      },
+      "oc_continued_advancement": {
+        "id": "oc_continued_advancement",
+        "name": "Continued Turning Advancement",
+        "category": "ex",
+        "description": "Ordained Champion levels stack with previous turning classes to determine effective turning level and damage bonuses.",
+        "scalingPoolContribution": {
+          "poolId": "turn_undead_effective_level",
+          "multiplier": 1,
+          "offset": 0,
+          "minClassLevel": 1
+        }
+      },
+      "oc_divine_casting_advancement": {
+        "id": "oc_divine_casting_advancement",
+        "name": "+1 Divine Spellcasting Level",
+        "category": "caster_advancement",
+        "description": "Gain new spells per day and caster level as if also gaining a level in your divine spellcasting class."
+      },
+      "oc_smite": {
+        "id": "oc_smite",
+        "name": "Smite (Su)",
+        "category": "su",
+        "description": "Spend one daily use of Turn/Rebuke Undead as a swift action to add CHA bonus to attack and effective turning level to damage on your next melee strike (unrestricted by alignment).",
+        "resourcePool": {
+          "poolId": "ordained_smite",
+          "maxBase": 0,
+          "fuelPoolTag": "pool:turn_undead_equivalent",
+          "fuelPoolCost": 1,
+          "refreshCycle": "rest_8h",
+          "poolTags": [],
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "arm_smite",
+            "smiteProfile": {
+              "smiteId": "ordained_smite",
+              "name": "Smite (Ordained Champion)",
+              "armedStatusId": "pool_ordained_smite_active",
+              "poolId": "ordained_smite",
+              "alternatePoolTag": "pool:turn_undead_equivalent",
+              "alternatePoolCost": 1,
+              "actionCost": "swift",
+              "attackAbility": "cha",
+              "damageScalingSource": "scaling_pool",
+              "damageScalingId": "turn_undead_effective_level",
+              "refundOnMissOrInvalidCharge": false,
+              "doubleBonusDamageOnNat20WithoutConfirm": false,
+              "rerollIncorporealMissChance": false
+            }
+          }
+        }
+      },
+      "oc_diehard": {
+        "id": "oc_diehard",
+        "name": "Diehard (Bonus Feat)",
+        "category": "bonus_feat",
+        "description": "Gain Diehard as a bonus feat at 2nd level (ignoring prerequisites).",
+        "virtualFeatGrants": [
+          { "featId": "diehard", "ignorePrerequisites": true }
+        ]
+      },
+      "oc_channel_spell": {
+        "id": "oc_channel_spell",
+        "name": "Channel Spell (Sp)",
+        "category": "sp",
+        "description": "As a move action, channel a creature-targeting spell into your melee weapon for up to 8 hours; discharges single-target on next melee hit.",
+        "grantedTags": ["ability:channel_spell"],
+        "channelSpellProfile": {
+          "channelId": "ordained_channel_spell",
+          "name": "Channel Spell (Sp)",
+          "actionCost": "move",
+          "maxStoredSpells": 1,
+          "durationTurns": 4800,
+          "allowedCastTimes": ["free", "swift", "immediate", "move", "standard"],
+          "requiresCreatureTarget": true,
+          "singleTargetOverride": true,
+          "dischargeMode": "next_hit"
+        }
+      },
+      "oc_divine_bulwark": {
+        "id": "oc_divine_bulwark",
+        "name": "Divine Bulwark (Sp)",
+        "category": "sp",
+        "description": "As a swift action, sacrifice a prepared or spontaneous divine spell slot to gain DR (1 + slot level)/chaotic for rounds equal to Ordained Champion level.",
+        "resourcePool": {
+          "poolId": "divine_bulwark",
+          "maxBase": 0,
+          "unlimitedUses": true,
+          "refreshCycle": "rest_8h",
+          "poolTags": [],
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "spell_slot_sacrifice_buff",
+            "minSlotLevel": 1,
+            "durationSource": "class_level",
+            "durationSourceId": "ordained_champion",
+            "effectKind": "damage_reduction",
+            "valueBaseOffset": 1,
+            "drBypassTags": ["chaotic"],
+            "statusId": "divine_bulwark_dr"
+          }
+        }
+      },
+      "oc_fist_of_the_gods": {
+        "id": "oc_fist_of_the_gods",
+        "name": "Fist of the Gods (Sp)",
+        "category": "sp",
+        "description": "As a swift action, sacrifice a divine spell slot to gain a melee damage bonus equal to 1 + slot level for rounds equal to Ordained Champion level.",
+        "resourcePool": {
+          "poolId": "fist_of_the_gods",
+          "maxBase": 0,
+          "unlimitedUses": true,
+          "refreshCycle": "rest_8h",
+          "poolTags": [],
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "spell_slot_sacrifice_buff",
+            "minSlotLevel": 1,
+            "durationSource": "class_level",
+            "durationSourceId": "ordained_champion",
+            "effectKind": "melee_damage_bonus",
+            "valueBaseOffset": 1,
+            "bonusType": "untyped",
+            "statusId": "fist_of_the_gods_active"
+          }
+        }
+      },
+      "oc_rapid_spontaneous_casting": {
+        "id": "oc_rapid_spontaneous_casting",
+        "name": "Rapid Spontaneous Casting (Ex)",
+        "category": "ex",
+        "description": "Spontaneous War domain spells normally requiring 1 standard action are cast as a swift action, 1-round/full-round spells are cast as a standard action, and metamagic does not increase casting time (Complete Champion p. 92).",
+        "ruleOverrides": [
+          {
+            "id": "oc_rapid_spontaneous_rule",
+            "ruleKey": "rapid_spontaneous_domain_casting",
+            "value": true,
+            "priority": 10
+          }
+        ]
+      },
+      "oc_holy_warrior": {
+        "id": "oc_holy_warrior",
+        "name": "Holy Warrior (Su)",
+        "category": "su",
+        "description": "Spend one daily use of Turn/Rebuke Undead as a swift action to use your Wisdom modifier in place of your Strength modifier on melee attack and damage rolls for 5 rounds (Complete Champion p. 92).",
+        "resourcePool": {
+          "poolId": "oc_holy_warrior",
+          "maxBase": 0,
+          "fuelPoolTag": "pool:turn_undead_equivalent",
+          "fuelPoolCost": 1,
+          "refreshCycle": "rest_8h",
+          "poolTags": [],
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "oc_holy_warrior_active",
+            "durationRounds": 5,
+            "alternatePoolTag": "pool:turn_undead_equivalent",
+            "alternatePoolCost": 1,
+            "modifiers": [],
+            "ruleOverrides": [
+              {
+                "id": "oc_holy_warrior_atk",
+                "ruleKey": "attack_ability_override",
+                "value": "wis",
+                "priority": 10
+              },
+              {
+                "id": "oc_holy_warrior_dmg",
+                "ruleKey": "damage_ability_override",
+                "value": "wis",
+                "priority": 10
+              }
+            ]
+          }
+        }
+      },
+      "oc_war_caster": {
+        "id": "oc_war_caster",
+        "name": "War Caster (Ex)",
+        "category": "ex",
+        "description": "Gain a +2 bonus to effective caster level whenever casting spells on the War domain spell list (Complete Champion p. 92).",
+        "modifiers": [
+          {
+            "id": "oc_war_caster_cl_bonus",
+            "target": "caster_level",
+            "value": 2,
+            "type": "untyped",
+            "condition": { "effectTagsAny": ["domain:war"] }
+          }
+        ]
+      }
+    },
+    "acfSwaps": [],
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "oc_bonus_domain",
+          "oc_combat_feats",
+          "oc_modified_spontaneous_casting",
+          "oc_continued_advancement"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "features": [
+          "oc_divine_casting_advancement",
+          "oc_smite",
+          "oc_diehard"
+        ],
+        "advancesSpellcasting": "divine"
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "features": [
+          "oc_divine_casting_advancement",
+          "oc_channel_spell",
+          "oc_divine_bulwark"
+        ],
+        "advancesSpellcasting": "divine"
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "oc_fist_of_the_gods",
+          "oc_rapid_spontaneous_casting"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "oc_divine_casting_advancement",
+          "oc_holy_warrior",
+          "oc_war_caster"
+        ],
+        "advancesSpellcasting": "divine"
+      }
+    ]
+  }
+}

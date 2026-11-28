@@ -1,0 +1,31 @@
+{
+  "aversion": {
+    "id": "aversion",
+    "name": "Aversion",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 2,
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "appliesStatusId": "frightened",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 600,
+    "augmentation": {
+      "ppPerStep": 2,
+      "saveDcBonusPerStep": 1,
+      "summaryText": "+1 Save DC per 2 additional PP."
+    },
+    "description": "Implants a powerful mental revulsion, compelling the target to stay away (Will negates)."
+  }
+}

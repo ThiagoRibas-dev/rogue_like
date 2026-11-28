@@ -1,0 +1,21 @@
+{
+  "persistent_spell": {
+    "id": "persistent_spell",
+    "name": "Persistent Spell",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "A persistent spell with a personal or fixed range lasts 24 hours. Uses a spell slot six levels higher than the spell's actual level (Complete Arcane / PGtF).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "extend_spell"
+    },
+    "metamagicDescriptor": {
+      "slotLevelAdjustment": 6,
+      "fixedDurationOverride": "24_hours",
+      "allowedRanges": ["personal", "fixed"],
+      "forbidInstantaneous": true,
+      "forbidDischargeable": true
+    }
+  }
+}

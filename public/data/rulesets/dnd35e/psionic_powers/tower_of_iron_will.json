@@ -1,0 +1,39 @@
+{
+  "tower_of_iron_will": {
+    "id": "tower_of_iron_will",
+    "name": "Tower of Iron Will",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 5,
+    "basePpCost": 9,
+    "manifestingTime": "immediate",
+    "rangeType": "fixed_ft",
+    "rangeFt": 10,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 10,
+    "targetScope": "area_allies",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 1,
+    "grantedPrFormulaBase": 19,
+    "augmentation": {
+      "ppPerStep": 1,
+      "grantedPrPerStep": 1,
+      "summaryText": "+1 Power Resistance per additional PP."
+    },
+    "immediateReaction": {
+      "triggerWindows": [
+        "on_incoming_psionic_or_spell"
+      ],
+      "grantedPrBase": 19,
+      "durationRounds": 1,
+      "floatingText": "TOWER OF IRON WILL!"
+    },
+    "description": "Creates a 10-ft bastion of mental resilience granting PR 19 (+1 per additional PP) until your next turn."
+  }
+}

@@ -4,6 +4,7 @@ import type {
   AttitudeComponent,
   ChronicleComponent,
   ControllerLinkComponent,
+  DelayedDamageBufferComponent,
   FactionComponent,
   FighterComponent,
   GodModeComponent,
@@ -15,9 +16,12 @@ import type {
   NeedsComponent,
   NemesisComponent,
   PlayerComponent,
+  PointAllocationComponent,
   ResourcePoolComponent,
   StatusEffectsComponent,
-  TacticalDoctrineComponent
+  TacticalDeckComponent,
+  TacticalDoctrineComponent,
+  InvariantTrackComponent
 } from './components/actor_components.types.ts';
 import type {
   CoatingComponent,
@@ -107,13 +111,26 @@ export type {
   NeedMeterState,
   NeedsComponent,
   ActiveLaborJobState,
-  LaborProfileComponent
+  LaborProfileComponent,
+  TacticalDeckRefreshPolicy,
+  TacticalDeckState,
+  TacticalDeckComponent,
+  PointAllocationPoolState,
+  PointAllocationComponent,
+  DelayedDamageHealPriority,
+  DelayedDamageBufferComponent,
+  InvariantConditionRule,
+  InvariantTrackEntry,
+  InvariantTrackComponent
 } from './components/actor_components.types.ts';
 
 // Re-export Item & Equipment Components & Types
 export { toItemInstanceId } from './components/item_components.types.ts';
 export type {
   ItemInstanceId,
+  AttachedItemEffectRecord,
+  ItemOverlayTriggerDescriptor,
+  ItemOverlayEntry,
   ItemComponent,
   CoatingComponent,
   InventoryComponent,
@@ -220,7 +237,11 @@ export const enum ComponentType {
   Religion = 'Religion',
   IdentityMask = 'IdentityMask',
   Needs = 'Needs',
-  LaborProfile = 'LaborProfile'
+  LaborProfile = 'LaborProfile',
+  TacticalDeck = 'TacticalDeck',
+  DelayedDamageBuffer = 'DelayedDamageBuffer',
+  PointAllocation = 'PointAllocation',
+  InvariantTrack = 'InvariantTrack'
 }
 
 /**
@@ -280,4 +301,8 @@ export type Component =
   | ReligionComponent
   | IdentityMaskComponent
   | NeedsComponent
-  | LaborProfileComponent;
+  | LaborProfileComponent
+  | TacticalDeckComponent
+  | DelayedDamageBufferComponent
+  | PointAllocationComponent
+  | InvariantTrackComponent;

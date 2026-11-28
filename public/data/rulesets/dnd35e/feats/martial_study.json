@@ -1,0 +1,20 @@
+{
+  "martial_study": {
+    "id": "martial_study",
+    "name": "Martial Study",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "Learn a martial maneuver from a chosen discipline (whose key skill becomes a permanent class skill for all current and future classes). May be taken up to three times; non-adepts may initiate the chosen maneuver once per encounter (Tome of Battle p. 31).",
+    "isFighterBonusFeat": true,
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "maneuver",
+      "maxRepeats": 3
+    },
+    "grantsManeuverSelection": {
+      "kind": "maneuver",
+      "grantDisciplineKeySkillAsClassSkill": true
+    },
+    "modifiers": []
+  }
+}

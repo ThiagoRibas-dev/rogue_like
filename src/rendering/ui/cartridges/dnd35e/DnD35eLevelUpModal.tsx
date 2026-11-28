@@ -10,6 +10,7 @@ import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { computeAbilityModifier } from '../../../../rulesets/dnd35e/abilities.ts';
 import {
   applyLevelUpToActor,
+  buildOwnedFeatAcquisitionLevelMap,
   buildPostLevelUpPrerequisiteContext,
   buildPrerequisiteContextForActor,
   calculateLevelSkillPointBudget,
@@ -18,8 +19,10 @@ import {
   getActorEverClassSkillIds,
   getEffectiveClassSkillIds,
   type LevelUpChoice,
+  resolveClassOrRacialHdDefinition,
   validateLevelUpStep
 } from '../../../../rulesets/dnd35e/character_builder.ts';
+import { lookupInitiatorMatrixCount } from '../../../../rulesets/dnd35e/combat/initiator.ts';
 import { aggregateProgressionChassis, computeXpThresholdForLevel } from '../../../../rulesets/dnd35e/progression.ts';
 import { getDnD35EntityData } from '../../../../rulesets/dnd35e/srd_registry.ts';
 import { type AbilityId, ALL_ABILITY_IDS } from '../../../../rulesets/dnd35e/types/dnd35e.types.ts';
@@ -33,10 +36,12 @@ import { ModalShell } from '../../primitives/ModalShell.tsx';
 import { type TabItem, Tabs } from '../../primitives/Tabs.tsx';
 import { DnD35eLevelUpClassStep } from './DnD35eLevelUpClassStep.tsx';
 import { DnD35eSharedFeatsStep } from './DnD35eSharedFeatsStep.tsx';
+import { DnD35eSharedManeuversStep } from './DnD35eSharedManeuversStep.tsx';
+import { DnD35eSharedSoulmeldsStep } from './DnD35eSharedSoulmeldsStep.tsx';
 import { DnD35eSharedSkillsStep } from './DnD35eSharedSkillsStep.tsx';
 import { DnD35eSharedSpellsStep } from './DnD35eSharedSpellsStep.tsx';
 
-type LevelUpTabId = 'class' | 'skills' | 'feats' | `spells:${string}`;
+type LevelUpTabId = 'class' | 'skills' | 'feats' | 'maneuvers' | 'soulmelds' | `spells:${string}`;
 
 function createDefaultLevelUpDraft(defaultClassId: string): LevelUpChoice {
   return {
@@ -87,14 +92,18 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
   const [draft, setDraft] = useState<LevelUpChoice>(() => createDefaultLevelUpDraft(initialClassId));
 
   const prereqCtx = buildPrerequisiteContextForActor(dndData, sys.classes, sys);
+  const raceDef = dndData.raceId ? sys.races[dndData.raceId] : undefined;
   const currentChassis = aggregateProgressionChassis(dndData.tracks, 0, dndData.levelAdjustment ?? 0);
   const nextCharLevel = currentChassis.totalHD + 1;
+  const totalLa = dndData.levelAdjustment ?? 0;
+  const nextEcl = nextCharLevel + totalLa;
 
-  const activeCls = sys.classes[draft.classId] ?? Object.values(sys.classes)[0]!;
+  const activeCls =
+    resolveClassOrRacialHdDefinition(draft.classId, raceDef, sys).classDef ??
+    sys.classes[draft.classId] ??
+    Object.values(sys.classes)[0]!;
   const existingTrack = dndData.tracks.find((t) => t.trackId === activeCls.id);
   const nextClassLevel = (existingTrack ? existingTrack.levels : 0) + 1;
-
-  const raceDef = dndData.raceId ? sys.races[dndData.raceId] : undefined;
   const intScore = (dndData.abilityScores.int.base ?? 10) + (draft.abilityScoreIncrease === 'int' ? 1 : 0);
   const intMod = computeAbilityModifier(intScore);
   const skillBudget = calculateLevelSkillPointBudget(
@@ -104,14 +113,25 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
     0,
     raceDef?.extraSkillPointsPerLevel ?? 0
   );
-  const activeLevelClassSkillIds = getEffectiveClassSkillIds(activeCls, dndData.domains ?? [], sys);
+  const activeLevelClassSkillIds = Array.from(
+    new Set([
+      ...getEffectiveClassSkillIds(activeCls, dndData.domains ?? [], sys),
+      ...(dndData.grantedClassSkills ?? [])
+    ])
+  );
   const everClassSkillIds = getActorEverClassSkillIds(dndData, activeCls.id, dndData.domains ?? [], sys);
   const literacyCost = draft.spendSkillPointsForLiteracy === true ? 2 : 0;
   const skillSpent = calculateSkillAllocationCost(draft.addedSkillRanks, activeLevelClassSkillIds) + literacyCost;
   const skillRemaining = Math.max(0, Math.round((skillBudget - skillSpent) * 100) / 100);
 
   const activeAcfs = [...(dndData.selectedAcfs ?? []), ...(draft.selectedAcfs ?? [])];
-  const featSlots = computeLevelUpFeatSlots(activeCls, nextClassLevel, nextCharLevel, activeAcfs);
+  const ownedFeatAcquisitionLevels = buildOwnedFeatAcquisitionLevelMap(dndData);
+  const featSlots = computeLevelUpFeatSlots(activeCls, nextClassLevel, nextCharLevel, activeAcfs, 0, {
+    featRegistry: sys.feats,
+    ownedFeatAcquisitionLevels,
+    currentSelectedFeats: draft.selectedFeats,
+    suppressedIds: dndData.suppressedBundleIds
+  });
   const totalFeatSlots = featSlots.length;
 
   const { prestigeSlots, effectivePrestigeTargets, spellTabs } = computeLevelUpSpellTabs(
@@ -127,6 +147,38 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
       ? { ...draft, advancedSpellcastingClassIds: effectivePrestigeTargets }
       : draft;
 
+  const initProf = activeCls.initiatorProfile;
+  const prevClassLvl = existingTrack ? existingTrack.levels : 0;
+  const maneuverSlots = initProf
+    ? Math.max(
+        0,
+        lookupInitiatorMatrixCount(initProf.maneuversKnownByLevel, nextClassLevel) -
+          (prevClassLvl > 0 ? lookupInitiatorMatrixCount(initProf.maneuversKnownByLevel, prevClassLvl) : 0)
+      )
+    : 0;
+  const stanceSlots = initProf
+    ? Math.max(
+        0,
+        lookupInitiatorMatrixCount(initProf.stancesKnownByLevel, nextClassLevel) -
+          (prevClassLvl > 0 ? lookupInitiatorMatrixCount(initProf.stancesKnownByLevel, prevClassLvl) : 0)
+      )
+    : 0;
+  const canSwapManeuver =
+    initProf !== undefined &&
+    initProf.swapManeuverAtLevels.includes(nextClassLevel) &&
+    (dndData.knownManeuvers?.length ?? 0) > 0;
+  const showManeuversTab = initProf !== undefined && (maneuverSlots > 0 || stanceSlots > 0 || canSwapManeuver);
+  const meldProf = activeCls.meldshaperProfile;
+  const govScoreMeld = meldProf
+    ? (dndData.abilityScores[meldProf.governingAbility].base ?? 10) +
+      (effectiveDraft.abilityScoreIncrease === meldProf.governingAbility ? 1 : 0)
+    : 10;
+  const meldLimitNext = meldProf
+    ? Math.min(meldProf.soulmeldsByClassLevel[String(nextClassLevel)] ?? 0, Math.max(0, govScoreMeld - 10))
+    : 0;
+  const priorShaped = dndData.shapedSoulmelds ?? [];
+  const showSoulmeldsTab = meldProf !== undefined && meldLimitNext > priorShaped.length;
+
   const tabsMeta: Array<{ readonly id: LevelUpTabId; readonly label: string }> = [
     { id: 'class', label: `1. Class & HP (HD ${nextCharLevel})` },
     { id: 'skills', label: `2. Skills (${skillRemaining}/${skillBudget} pts)` }
@@ -135,6 +187,22 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
     tabsMeta.push({
       id: 'feats',
       label: `3. Feats (${effectiveDraft.selectedFeats.length}/${totalFeatSlots})`
+    });
+  }
+  if (showManeuversTab) {
+    const pickedTotal = (effectiveDraft.selectedManeuvers?.length ?? 0) + (effectiveDraft.selectedStances?.length ?? 0);
+    const quotaTotal = maneuverSlots + stanceSlots;
+    const stepNum = tabsMeta.length + 1;
+    tabsMeta.push({
+      id: 'maneuvers',
+      label: `${stepNum}. Maneuvers (${pickedTotal}/${quotaTotal})`
+    });
+  }
+  if (showSoulmeldsTab) {
+    const stepNum = tabsMeta.length + 1;
+    tabsMeta.push({
+      id: 'soulmelds',
+      label: `${stepNum}. Soulmelds (${priorShaped.length + (effectiveDraft.selectedSoulmelds?.length ?? 0)}/${meldLimitNext})`
     });
   }
   spellTabs.forEach((st) => {
@@ -239,7 +307,9 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
     effectiveDraft,
     activeCls,
     sys,
-    effectiveDraft.selectedFeats
+    effectiveDraft.selectedFeats,
+    effectiveDraft.selectedManeuvers ?? [],
+    effectiveDraft.selectedStances ?? []
   );
   const featSummaryLabel =
     totalFeatSlots > 0
@@ -252,11 +322,17 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
 
   return (
     <ModalShell
-      title={`⭐ Level Up Advancement (Hit Die ${nextCharLevel})`}
+      title={
+        totalLa > 0
+          ? `⭐ Level Up Advancement (HD ${nextCharLevel} • ECL ${nextEcl})`
+          : `⭐ Level Up Advancement (Hit Die ${nextCharLevel})`
+      }
       subtitle={
-        totalFeatSlots > 0
-          ? 'Choose advancing class track, skill ranks, feats, and new spells'
-          : 'Choose advancing class track, skill ranks, and new spells'
+        totalLa > 0
+          ? `ECL Breakdown: ${nextCharLevel} HD + ${totalLa} LA = ECL ${nextEcl}${totalFeatSlots > 0 ? ' • New Feat Slot Earned' : ''}`
+          : totalFeatSlots > 0
+            ? 'Choose advancing class track, skill ranks, feats, and new spells'
+            : 'Choose advancing class track, skill ranks, and new spells'
       }
       size="xl"
       scrollMode="panes"
@@ -312,6 +388,49 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
             selectedFeatIds={effectiveDraft.selectedFeats}
             prereqCtx={postPrereqCtx}
             onUpdateSelectedFeats={(nextFeats) => setDraft({ ...effectiveDraft, selectedFeats: nextFeats })}
+          />
+        ) : resolvedTab === 'maneuvers' ? (
+          <DnD35eSharedManeuversStep
+            sys={sys}
+            classDef={activeCls}
+            initiatorLevel={postPrereqCtx.initiatorLevel ?? 1}
+            maneuverSlots={maneuverSlots}
+            stanceSlots={stanceSlots}
+            canSwapManeuver={canSwapManeuver}
+            priorKnownManeuvers={dndData.knownManeuvers ?? []}
+            priorKnownStances={dndData.knownStances ?? []}
+            selectedManeuvers={effectiveDraft.selectedManeuvers ?? []}
+            selectedStances={effectiveDraft.selectedStances ?? []}
+            swappedManeuver={effectiveDraft.swappedManeuver}
+            buildPrereqContext={(accM, accS) =>
+              buildPostLevelUpPrerequisiteContext(
+                dndData,
+                effectiveDraft,
+                activeCls,
+                sys,
+                effectiveDraft.selectedFeats,
+                accM,
+                accS
+              )
+            }
+            onUpdateSelections={({ selectedManeuvers, selectedStances, swappedManeuver }) => {
+              const { swappedManeuver: _oldSwap, ...restDraft } = effectiveDraft;
+              setDraft({
+                ...restDraft,
+                selectedManeuvers,
+                selectedStances,
+                ...(swappedManeuver !== undefined ? { swappedManeuver } : {})
+              });
+            }}
+          />
+        ) : resolvedTab === 'soulmelds' ? (
+          <DnD35eSharedSoulmeldsStep
+            sys={sys}
+            classDef={activeCls}
+            maxShapedLimit={meldLimitNext}
+            priorShapedSoulmelds={priorShaped}
+            selectedSoulmelds={effectiveDraft.selectedSoulmelds ?? []}
+            onUpdateSelectedSoulmelds={(next) => setDraft({ ...effectiveDraft, selectedSoulmelds: next })}
           />
         ) : activeSpellTab ? (
           <DnD35eSharedSpellsStep

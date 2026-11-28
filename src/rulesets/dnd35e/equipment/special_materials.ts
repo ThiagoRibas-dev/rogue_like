@@ -1,4 +1,5 @@
 import type { ItemDefinition } from '../../../types/campaign/item.ts';
+import { buildBypassTag, DR_BYPASS_KEY, MATERIAL_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
 import { dndFloor } from '../math/multipliers.ts';
 
 /**
@@ -125,29 +126,29 @@ export function computeMaterialEquipmentStats(
  */
 export function applyMaterialPhysics(baseItem: ItemDefinition, material: SpecialMaterialType): ItemDefinition {
   const existingTags = baseItem.tags ?? [];
-  const nextTags = Array.from(new Set([...existingTags, material, `material:${material}`]));
+  const nextTags = Array.from(new Set([...existingTags, material, `${MATERIAL_TAG_PREFIX}${material}`]));
   let nextWeight = baseItem.weight;
   const nextEquippable = baseItem.equippable ? { ...baseItem.equippable } : undefined;
 
   switch (material) {
     case 'mithral':
       nextWeight = Math.max(1, dndFloor(baseItem.weight * HALF_WEIGHT_MULTIPLIER));
-      nextTags.push('bypass:silver', 'mithral_acp_reduce:3', 'mithral_max_dex_add:2', 'mithral_asf_reduce:10');
+      nextTags.push('mithral_acp_reduce:3', 'mithral_max_dex_add:2', 'mithral_asf_reduce:10');
       break;
 
     case 'adamantine':
-      nextTags.push('bypass:adamantine', 'bypass:hardness_20');
+      nextTags.push(buildBypassTag(DR_BYPASS_KEY.Adamantine), buildBypassTag(DR_BYPASS_KEY.Hardness20));
       break;
 
     case 'silver':
-      nextTags.push('bypass:silver');
+      nextTags.push(buildBypassTag(DR_BYPASS_KEY.Silver));
       if (baseItem.category === 'weapon') {
         nextTags.push('weapon_damage_penalty:1');
       }
       break;
 
     case 'cold_iron':
-      nextTags.push('bypass:cold_iron');
+      nextTags.push(buildBypassTag(DR_BYPASS_KEY.ColdIron));
       break;
 
     case 'darkwood':

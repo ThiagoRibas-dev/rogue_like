@@ -3,9 +3,10 @@
  * Delegates component updates to `src/systems/stance.system.ts`.
  */
 
-import { getComponent } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs.ts';
 import { queuePlayerIntent, setGameState } from '../../core/game-loop.ts';
 import { markAllDomainsDirty, markDomainDirty, PresentationDomain } from '../../core/presentation_queue.ts';
+import { DND35E_MANEUVER_KEY } from '../../rulesets/dnd35e/constants/protocol_keys.constants.ts';
 import { canToggleTwoHandedGrip } from '../../rulesets/dnd35e/equipment_physics.ts';
 import { SHAPESHIFT_STANCE_GROUP_ID } from '../../rulesets/dnd35e/shapeshift.ts';
 import { getDnD35EntityData } from '../../rulesets/dnd35e/srd_registry.ts';
@@ -15,7 +16,12 @@ import {
   getLastLoadedDnD35SystemContent
 } from '../../rulesets/dnd35e/types/dnd35e_system.types.ts';
 import { toggleConsoleStanceGroup, updateActorTacticalDoctrine } from '../../systems/stance.system.ts';
-import { ComponentType, type TacticalDoctrineComponent } from '../../types/components.types.ts';
+import {
+  ComponentType,
+  type DelayedDamageBufferComponent,
+  type DelayedDamageHealPriority,
+  type TacticalDoctrineComponent
+} from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { IntentType } from '../../types/intents/intent.enum.ts';
 import type { UIStanceModeEntry } from '../../types/ui_adapter.types.ts';
@@ -131,6 +137,17 @@ export function toggleDnD35eActorStance(
     return;
   }
 
+  if (matchingMode?.groupId === DND35E_MANEUVER_KEY.StanceGroupMartial) {
+    queuePlayerIntent({
+      type: IntentType.UseAbility,
+      entityId: playerId,
+      effectId: `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${stanceId}`,
+      abilityName: matchingMode.label
+    });
+    markAllDomainsDirty();
+    return;
+  }
+
   if (abilityDesc?.doctrineToggleKey === 'decisiveStrike') {
     const nextDS = !(docComp?.decisiveStrike ?? false);
     applyDoctrineUpdate(state, playerId, {
@@ -149,7 +166,21 @@ export function toggleDnD35eActorStance(
 
   if (matchingMode?.groupId) {
     const nextDoctrine = toggleConsoleStanceGroup(docComp, matchingMode.groupId, stanceId, false);
-    applyDoctrineUpdate(state, playerId, { activeStanceGroups: nextDoctrine.activeStanceGroups });
+    let nextState = updateActorTacticalDoctrine(state, playerId, {
+      activeStanceGroups: nextDoctrine.activeStanceGroups
+    });
+    if (matchingMode.groupId === DND35E_MANEUVER_KEY.StanceGroupSteelyResolveHeal) {
+      const nextPriority: DelayedDamageHealPriority =
+        stanceId === DND35E_MANEUVER_KEY.HealPriorityBufferFirst ? 'buffer_first' : 'hp_first';
+      const existingBuf = getComponent(nextState, playerId, ComponentType.DelayedDamageBuffer) as
+        DelayedDamageBufferComponent | undefined;
+      if (existingBuf) {
+        nextState = addComponent(nextState, playerId, { ...existingBuf, healPriority: nextPriority });
+      }
+    }
+    setGameState(nextState);
+    markDomainDirty(PresentationDomain.HUD);
+    markDomainDirty(PresentationDomain.Modals);
   } else if (stanceId.includes(':')) {
     const parts = stanceId.split(':');
     const nextDoctrine = toggleConsoleStanceGroup(docComp, parts[0]!, parts[1]!, false);

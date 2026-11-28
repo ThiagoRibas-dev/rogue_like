@@ -9,12 +9,14 @@ import type { DisplacementContext } from '../types/ruleset.types.ts';
 import { processActorBreathTick } from './breath.system.ts';
 import { tickCorpseDecay } from './corpse.system.ts';
 import { processCrossingsTick } from './crossing.system.ts';
+import { markDelayedBufferTurnStart } from './delayed_damage.system.ts';
 import { syncAnchoredFieldsForEntity } from './field.system.ts';
 import { processLedgerSystem } from './ledger.system.ts';
 import { processActorLightEmittersTick } from './light_emitter.system.ts';
 import { tickAIAlertnessDecay } from './sound.system.ts';
 import { resetTriggeredReactionsForNewRound } from './stance.system.ts';
 import { processStatusEffectsTick } from './status-effect.system.ts';
+import { advanceTacticalDecksAtTurnEnd, ensureActorDecksInitialized } from './tactical_deck.system.ts';
 import { processTraps } from './trigger.system.ts';
 import { applyElapsedWorldHours } from './world_clock.system.ts';
 
@@ -36,6 +38,8 @@ export function runActorTurnStart(state: GameState, entityId: EntityId): GameSta
   nextState = processActorLightEmittersTick(nextState, entityId);
   nextState = tickAIAlertnessDecay(nextState, entityId);
   nextState = resolveStateStabilization(nextState);
+  nextState = ensureActorDecksInitialized(nextState, entityId);
+  nextState = markDelayedBufferTurnStart(nextState, entityId);
 
   // 1. Reset Tier 1 per-round triggered reaction quotas (e.g. retaliation riders)
   const doctrine = getComponent(nextState, entityId, ComponentType.TacticalDoctrine) as
@@ -80,6 +84,24 @@ export function runActorTurnStart(state: GameState, entityId: EntityId): GameSta
     nextState = ruleset.onActorTurnStart(nextState, entityId);
   }
 
+  return nextState;
+}
+
+/**
+ * Universal Tier 1 Console Actor Turn-End lifecycle window:
+ * 1. Advances `random_draw_auto_refresh` Tactical Decks (`advanceTacticalDecksAtTurnEnd`).
+ * 2. Invokes ruleset-specific turn-end lifecycle hook (`onActorTurnEnd`, e.g., Steely Resolve drain).
+ *
+ * @param state Current immutable GameState.
+ * @param entityId The actor whose turn is ending.
+ * @returns Updated GameState after turn-end processing.
+ */
+export function runActorTurnEnd(state: GameState, entityId: EntityId): GameState {
+  let nextState = advanceTacticalDecksAtTurnEnd(state, entityId);
+  const ruleset = getRuleset(nextState.campaign?.manifest?.rulesetId);
+  if (ruleset.onActorTurnEnd) {
+    nextState = ruleset.onActorTurnEnd(nextState, entityId);
+  }
   return nextState;
 }
 

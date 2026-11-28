@@ -1,0 +1,22 @@
+{
+  "nimbus_of_light": {
+    "id": "nimbus_of_light",
+    "name": "Nimbus of Light",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "Your body sheds bright golden illumination (5-ft bright / 10-ft shadowy light), granting a +2 circumstance bonus on Diplomacy and Sense Motive checks with good creatures (Book of Exalted Deeds p. 44).",
+    "isFighterBonusFeat": false,
+    "lightAuraRadiusFt": 5,
+    "effectBundle": {
+      "bundleId": "nimbus_of_light",
+      "name": "Nimbus of Light",
+      "category": "feat",
+      "grantedTags": ["trait:nimbus_of_light"],
+      "modifiers": [
+        { "id": "nimbus_diplomacy", "target": "skill:diplomacy", "value": 2, "type": "circumstance" },
+        { "id": "nimbus_sense_motive", "target": "skill:sense_motive", "value": 2, "type": "circumstance" }
+      ]
+    },
+    "modifiers": []
+  }
+}

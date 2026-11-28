@@ -6,14 +6,28 @@
 
 import type { ComponentChildren } from 'preact';
 import { createApplyAction } from '../../../../actions/interaction.actions.ts';
+import {
+  buildPoolEffectId,
+  CONSOLE_ACTION_EFFECT_ID,
+  CONSOLE_EFFECT_ID_PREFIX
+} from '../../../../constants/protocol_keys.constants.ts';
 import type { Verb } from '../../../../constants/verbs.constants.ts';
 import { getComponent } from '../../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../../core/game-loop.ts';
 import { openModal } from '../../../../core/modal_manager.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
+import {
+  DND35E_INCARNUM_KEY,
+  DND35E_MANEUVER_KEY,
+  DND35E_PSIONICS_KEY
+} from '../../../../rulesets/dnd35e/constants/protocol_keys.constants.ts';
+import { resolveActorBreathWeaponModes } from '../../../../rulesets/dnd35e/families/dragon_tier_effects.ts';
 import { aggregateProgressionChassis } from '../../../../rulesets/dnd35e/progression.ts';
 import { getDnD35EntityData } from '../../../../rulesets/dnd35e/srd_registry.ts';
-import { getDnD35SystemContent } from '../../../../rulesets/dnd35e/types/dnd35e_system.types.ts';
+import {
+  getDnD35SystemContent,
+  getLastLoadedDnD35SystemContent
+} from '../../../../rulesets/dnd35e/types/dnd35e_system.types.ts';
 import { DnD35UIAdapter } from '../../../../rulesets/dnd35e/ui/dnd35e_ui_adapter.ts';
 import { ComponentType, type TacticalDoctrineComponent } from '../../../../types/components.types.ts';
 import { type EntityId, type GameState, UIMode } from '../../../../types/game-state.types.ts';
@@ -28,6 +42,7 @@ import { canPlayerLevelUpDnD35e, DnD35eLevelUpModal } from './DnD35eLevelUpModal
 import { DnD35eQuickcastOverlay } from './DnD35eQuickcastOverlay.tsx';
 import { DnD35eSheetModal } from './DnD35eSheetModal.tsx';
 import { DnD35eSpellbookModal } from './DnD35eSpellbookModal.tsx';
+import { DnD35eWorkbenchModal } from './DnD35eWorkbenchModal.tsx';
 
 const FIXED_EXPERTISE_CAP = 5;
 const dndAdapter = new DnD35UIAdapter();
@@ -50,6 +65,10 @@ function renderSpellbookPreact(state: GameState): ComponentChildren {
 
 function renderQuickcastPreact(state: GameState): ComponentChildren {
   return <DnD35eQuickcastOverlay state={state} />;
+}
+
+function renderWorkbenchPreact(state: GameState): ComponentChildren {
+  return <DnD35eWorkbenchModal state={state} />;
 }
 
 /**
@@ -101,6 +120,17 @@ export const dnd35eUIDefinition: CartridgeUIDefinition = {
       tier: 'secondary',
       scopes: ['world_gameplay', 'active_modal'],
       defaultBindings: [{ key: 'u' }],
+      preventDefault: true,
+      source: 'cartridge:dnd35e'
+    },
+    {
+      id: 'dnd35e:workbench',
+      label: 'Enchanting Workbench',
+      description: 'Open the magic item enchanting, MIC slot-combining, and augment crystal workbench.',
+      category: 'cartridge',
+      tier: 'secondary',
+      scopes: ['world_gameplay', 'active_modal'],
+      defaultBindings: [{ key: 'w', shift: true }],
       preventDefault: true,
       source: 'cartridge:dnd35e'
     }
@@ -158,7 +188,14 @@ export const dnd35eUIDefinition: CartridgeUIDefinition = {
       defaultKey: 'z',
       isAvailable: (state: GameState, playerId: EntityId): boolean => {
         const dndData = getDnD35EntityData(state, playerId);
-        return Object.keys(dndData.spellbooksByClass ?? {}).length > 0;
+        const sys = getDnD35SystemContent(state.campaign) ?? getLastLoadedDnD35SystemContent() ?? undefined;
+        return (
+          Object.keys(dndData.spellbooksByClass ?? {}).length > 0 ||
+          (dndData.shapedSoulmelds?.length ?? 0) > 0 ||
+          (dndData.psiLikeAbilities?.length ?? 0) > 0 ||
+          Object.keys(dndData.knownPsionicPowersByClass ?? {}).length > 0 ||
+          resolveActorBreathWeaponModes(dndData, sys).modes.length > 0
+        );
       }
     },
     {
@@ -170,7 +207,14 @@ export const dnd35eUIDefinition: CartridgeUIDefinition = {
       defaultKey: 'b',
       isAvailable: (state: GameState, playerId: EntityId): boolean => {
         const dndData = getDnD35EntityData(state, playerId);
-        return Object.keys(dndData.spellbooksByClass ?? {}).length > 0;
+        const sys = getDnD35SystemContent(state.campaign) ?? getLastLoadedDnD35SystemContent() ?? undefined;
+        return (
+          Object.keys(dndData.spellbooksByClass ?? {}).length > 0 ||
+          (dndData.shapedSoulmelds?.length ?? 0) > 0 ||
+          (dndData.psiLikeAbilities?.length ?? 0) > 0 ||
+          Object.keys(dndData.knownPsionicPowersByClass ?? {}).length > 0 ||
+          resolveActorBreathWeaponModes(dndData, sys).modes.length > 0
+        );
       }
     },
     {
@@ -191,6 +235,14 @@ export const dnd35eUIDefinition: CartridgeUIDefinition = {
       modalId: 'level_up',
       defaultKey: 'u',
       isAvailable: (state: GameState, playerId: EntityId): boolean => canPlayerLevelUpDnD35e(state, playerId)
+    },
+    {
+      id: 'dnd35e_workbench',
+      commandId: 'dnd35e:workbench',
+      label: 'Workbench',
+      icon: '⚒️',
+      modalId: 'workbench',
+      defaultKey: 'Shift+W'
     }
   ],
 
@@ -268,7 +320,17 @@ export const dnd35eUIDefinition: CartridgeUIDefinition = {
       queuePlayerIntent({
         type: IntentType.UseAbility,
         entityId: playerId,
-        effectId: payload.verb === 'charge' ? 'action:charge' : `pool:${payload.id}`,
+        effectId:
+          payload.verb === 'charge'
+            ? CONSOLE_ACTION_EFFECT_ID.Charge
+            : payload.id.startsWith(CONSOLE_EFFECT_ID_PREFIX.ItemAbility) ||
+                payload.id.startsWith(DND35E_INCARNUM_KEY.EffectPrefixSoulmeld) ||
+                payload.id.startsWith(DND35E_MANEUVER_KEY.EffectPrefixManeuver) ||
+                payload.id.startsWith(DND35E_PSIONICS_KEY.EffectPrefixPla) ||
+                payload.id.startsWith(DND35E_PSIONICS_KEY.EffectPrefixPsionic) ||
+                payload.id.startsWith(CONSOLE_EFFECT_ID_PREFIX.ReallocatePoints)
+              ? payload.id
+              : buildPoolEffectId(payload.id),
         abilityName: slot.label
       });
       markAllDomainsDirty();
@@ -314,6 +376,12 @@ export const dnd35eUIDefinition: CartridgeUIDefinition = {
       overlayElementId: 'dnd35e-quickcast-overlay',
       allowEscapeClose: true,
       renderPreact: renderQuickcastPreact
+    },
+    workbench: {
+      modalId: 'workbench',
+      overlayElementId: 'dnd35e-workbench-overlay',
+      allowEscapeClose: true,
+      renderPreact: renderWorkbenchPreact
     }
   }
 };

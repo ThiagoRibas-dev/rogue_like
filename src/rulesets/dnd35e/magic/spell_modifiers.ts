@@ -26,18 +26,33 @@ export function resolveSpellEffectiveCasterLevel(
     readonly casterSelfTags?: ReadonlyArray<string>;
     readonly targetTags?: ReadonlyArray<string>;
     readonly metamagic?: MetamagicSpellModifiers;
+    readonly actorTotalHd?: number;
+    readonly castingClassId?: string;
   }
 ): number {
   const clMods = casterModifiers.filter((m) => m.targetStat === 'caster_level');
   if (clMods.length === 0) return baseCasterLevel;
 
-  const effectTags = projectSpellEffectTags(spell, context?.metamagic);
-  const bonus = resolveTypedModifiers(clMods, {
+  const baseEffectTags = projectSpellEffectTags(spell, context?.metamagic);
+  const effectTags = context?.castingClassId
+    ? [...baseEffectTags, `casting_class:${context.castingClassId}`]
+    : baseEffectTags;
+  const queryCtx = {
     selfTags: context?.casterSelfTags,
     targetTags: context?.targetTags,
     effectTags
-  });
-  return baseCasterLevel + bonus;
+  };
+
+  const hdCappedMods = clMods.filter((m) => m.capByActorMetric === 'total_hd');
+  const uncappedMods = clMods.filter((m) => m.capByActorMetric !== 'total_hd');
+
+  const cappedBonus = hdCappedMods.length > 0 ? resolveTypedModifiers(hdCappedMods, queryCtx) : 0;
+  const afterCapped =
+    context?.actorTotalHd !== undefined && cappedBonus > 0
+      ? Math.max(baseCasterLevel, Math.min(context.actorTotalHd, baseCasterLevel + cappedBonus))
+      : baseCasterLevel + cappedBonus;
+  const uncappedBonus = uncappedMods.length > 0 ? resolveTypedModifiers(uncappedMods, queryCtx) : 0;
+  return afterCapped + uncappedBonus;
 }
 
 /**

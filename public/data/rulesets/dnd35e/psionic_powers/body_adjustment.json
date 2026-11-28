@@ -1,0 +1,28 @@
+{
+  "body_adjustment": {
+    "id": "body_adjustment",
+    "name": "Body Adjustment",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseHealDiceCount": 1,
+    "healDieSides": 12,
+    "baseDurationRounds": 1,
+    "augmentation": {
+      "ppPerStep": 2,
+      "healDicePerStep": 1,
+      "summaryText": "+1d12 HP healed per 2 additional PP."
+    },
+    "description": "Seizes control of your body's natural healing process, curing 1d12 HP (+1d12 per 2 additional PP)."
+  }
+}

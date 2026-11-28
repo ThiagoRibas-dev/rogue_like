@@ -1,11 +1,91 @@
 import type { ItemComponent } from '../../../types/components.types.ts';
-import type { DnD35EntityData } from '../types/dnd35e.types.ts';
-import type { DnD35ClassDefinition, DnD35ItemDefinition } from '../types/dnd35e_system.types.ts';
+import type { DnD35DamageType, DnD35EntityData } from '../types/dnd35e.types.ts';
+import type { DnD35ClassDefinition, DnD35ItemDefinition, DnD35ItemEnhancement } from '../types/dnd35e_system.types.ts';
 import type { SpecialMaterialType } from './special_materials.ts';
 
 const NONPROFICIENCY_ATTACK_PENALTY = -4;
 const CRIT_THREAT_CEILING = 21;
 const MIN_CRIT_THREAT_ROLL = 2;
+
+const INHERENTLY_MASTERWORK_MATERIALS: ReadonlySet<string> = new Set([
+  'masterwork',
+  'mithral',
+  'adamantine',
+  'darkwood'
+]);
+
+/** Collects deduplicated enhancement IDs from an item definition (`enhancements`, `magicalProperties.enhancements`) and runtime `ItemComponent`. */
+export function collectItemEnhancementIds(
+  itemDef: DnD35ItemDefinition,
+  itemComp?: ItemComponent
+): ReadonlyArray<string> {
+  return Array.from(
+    new Set([
+      ...(itemDef.enhancements ?? []),
+      ...(itemDef.magicalProperties?.enhancements ?? []),
+      ...(itemComp?.enhancements ?? [])
+    ])
+  );
+}
+
+/** Returns true if an item is masterwork or higher (permanent enhancement >= +1, masterwork flag/tag, or inherently masterwork material). */
+export function isItemMasterworkOrHigher(itemDef: DnD35ItemDefinition, itemComp?: ItemComponent): boolean {
+  const permEnh = itemComp?.enhancementBonus ?? itemDef.magicalProperties?.enhancementBonus ?? 0;
+  if (permEnh > 0) return true;
+  if (itemDef.magicalProperties?.isMasterwork === true) return true;
+  const mat = itemComp?.specialMaterial ?? itemDef.specialMaterial;
+  if (mat !== undefined && INHERENTLY_MASTERWORK_MATERIALS.has(mat)) return true;
+  return (itemDef.tags ?? []).includes('masterwork');
+}
+
+/** Resolves the effective physical damage type of a weapon definition + tags. */
+export function resolveWeaponDamageType(
+  itemDef: DnD35ItemDefinition,
+  itemTags: ReadonlyArray<string> = itemDef.tags ?? []
+): DnD35DamageType {
+  if (itemDef.weaponStats?.damageType) return itemDef.weaponStats.damageType;
+  if (itemTags.includes('bludgeoning')) return 'bludgeoning';
+  if (itemTags.includes('piercing')) return 'piercing';
+  return 'slashing';
+}
+
+/** Checks whether a declarative item enhancement is compatible with a weapon's damage type. */
+export function isEnhancementCompatibleWithDamageType(
+  enhancement: DnD35ItemEnhancement | undefined,
+  damageType: DnD35DamageType
+): boolean {
+  if (!enhancement?.requiredDamageTypes || enhancement.requiredDamageTypes.length === 0) {
+    return true;
+  }
+  return enhancement.requiredDamageTypes.includes(damageType);
+}
+
+/**
+ * Resolves permanent vs. temporary overlay enhancement bonuses on an item instance.
+ * Per MIC rules, Augment Crystal socket tiers check strictly `permanentBonus`,
+ * whereas combat AC/attack/damage/DR resolution uses `effectiveBonus = max(permanentBonus, overlayTempBonus)`.
+ *
+ * @param itemDef Resolved item definition.
+ * @param itemComp Optional runtime `ItemComponent` instance.
+ * @returns `{ permanentBonus, overlayTempBonus, effectiveBonus }`.
+ */
+export function resolveEffectiveItemEnhancementBonus(
+  itemDef: DnD35ItemDefinition,
+  itemComp?: ItemComponent
+): { readonly permanentBonus: number; readonly overlayTempBonus: number; readonly effectiveBonus: number } {
+  const permanentBonus = Math.max(0, itemComp?.enhancementBonus ?? itemDef.magicalProperties?.enhancementBonus ?? 0);
+  let overlayTempBonus = 0;
+  for (const overlay of itemComp?.itemOverlays ?? []) {
+    if (overlay.bonusMagnitude !== undefined && overlay.bonusMagnitude > overlayTempBonus) {
+      overlayTempBonus = overlay.bonusMagnitude;
+    }
+  }
+  return {
+    permanentBonus,
+    overlayTempBonus,
+    effectiveBonus: Math.max(permanentBonus, overlayTempBonus)
+  };
+}
 
 /**
  * Doubles a weapon's critical threat range (e.g. 20 -> 19, 19 -> 17, 18 -> 15) for Keen or Improved Critical.
@@ -201,6 +281,18 @@ export function evaluateNonproficiencyPenalty(
       )
   );
   if (hasSpecificOrCategoryFeat) {
+    return 0;
+  }
+
+  const profTags = dndData?.grantedProficiencyTags ?? [];
+  if (
+    (effectiveCategory === 'simple' &&
+      (profTags.includes('proficiency:simple') || profTags.includes('proficiency:martial'))) ||
+    (effectiveCategory === 'martial' && profTags.includes('proficiency:martial')) ||
+    weaponIdsToCheck.some(
+      (wId) => profTags.includes(`proficiency:${wId}`) || profTags.includes(`proficiency:weapon:${wId}`)
+    )
+  ) {
     return 0;
   }
 

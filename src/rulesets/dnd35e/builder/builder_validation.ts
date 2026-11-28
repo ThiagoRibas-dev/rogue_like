@@ -1,5 +1,10 @@
 import type { CurrencyConfig, ItemDefinition } from '../../../types/campaign.types.ts';
 import { computeAbilityModifier } from '../abilities.ts';
+import {
+  countBaseFeatOccurrences,
+  validateActorManeuverAndStanceSelections,
+  validateManeuverGrantingFeats
+} from '../combat/initiator.ts';
 import { DND35E_CP_PER_GP, DND35E_DEFAULT_CURRENCY_CONFIG } from '../currency.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../prerequisites.ts';
@@ -16,6 +21,7 @@ import {
   isFeatAllowedInSlot,
   MAX_CHARACTER_NAME_LENGTH,
   MAX_CHARACTER_TITLE_LENGTH,
+  resolveClassOrRacialHdDefinition,
   resolveClassStartingWealthCp,
   STARTING_EQUIPMENT_PACKAGES,
   validateSpecialistSchoolSelection
@@ -45,13 +51,23 @@ export {
  */
 export function validateCharacterCreationStep(
   draft: CharacterCreationDraft,
-  stepId: 'race' | 'class' | 'abilities' | 'skills' | 'feats' | 'spells' | 'equipment' | 'summary',
+  stepId:
+    | 'race'
+    | 'class'
+    | 'abilities'
+    | 'skills'
+    | 'feats'
+    | 'spells'
+    | 'maneuvers'
+    | 'soulmelds'
+    | 'equipment'
+    | 'summary',
   sysContent: DnD35SystemContent,
   campaignItems?: Readonly<Record<string, ItemDefinition>>,
   currencyCfg: Readonly<CurrencyConfig> = DND35E_DEFAULT_CURRENCY_CONFIG
 ): { readonly valid: boolean; readonly reason?: string } {
   const raceDef = sysContent.races[draft.raceId];
-  const classDef = sysContent.classes[draft.classId];
+  const { classDef } = resolveClassOrRacialHdDefinition(draft.classId, raceDef, sysContent);
 
   if (stepId === 'race') {
     if (!raceDef) return { valid: false, reason: 'Please select a valid race.' };
@@ -158,7 +174,13 @@ export function validateCharacterCreationStep(
 
   if (stepId === 'feats') {
     if (!raceDef || !classDef) return { valid: false, reason: 'Select race and class first.' };
-    const featBudget = computeFirstLevelFeatSlotBudget(raceDef, classDef, draft.selectedAcfs);
+    const featBudget = computeFirstLevelFeatSlotBudget(
+      raceDef,
+      classDef,
+      draft.selectedAcfs,
+      draft.selectedFeats,
+      sysContent.feats
+    );
     if (draft.selectedFeats.length !== featBudget.totalSlots) {
       return {
         valid: false,
@@ -181,9 +203,20 @@ export function validateCharacterCreationStep(
       if (featDef.repeatable?.mode === 'targeted' && !targetId) {
         return { valid: false, reason: `Feat ${featDef.name} requires a specific target selection.` };
       }
+      if (featDef.grantsSoulmeldSelection !== undefined && targetId && !sysContent.soulmelds?.[targetId]) {
+        return { valid: false, reason: `Unknown soulmeld target "${targetId}" for feat ${featDef.name}.` };
+      }
       const baseCtx = buildCreationDraftPrerequisiteContext(draft, sysContent, accumulatedFeats);
       if (featDef.repeatable?.mode !== 'stacking' && baseCtx.feats.includes(featId)) {
         return { valid: false, reason: `Duplicate non-stacking feat selected: ${featDef.name}` };
+      }
+      if (featDef.repeatable?.maxRepeats !== undefined) {
+        if (countBaseFeatOccurrences(baseCtx.feats, baseFeatId) >= featDef.repeatable.maxRepeats) {
+          return {
+            valid: false,
+            reason: `${featDef.name} may be taken at most ${featDef.repeatable.maxRepeats} time(s).`
+          };
+        }
       }
       if (!slot?.ignorePrerequisites && featDef.prerequisites) {
         const ctx: PrerequisiteEvalContext = targetId ? { ...baseCtx, targetId } : baseCtx;
@@ -191,7 +224,47 @@ export function validateCharacterCreationStep(
           return { valid: false, reason: `Prerequisites not met for feat: ${featDef.name}` };
         }
       }
+      const maneuverFeatCheck = validateManeuverGrantingFeats([featId], baseCtx.feats, baseCtx, sysContent);
+      if (!maneuverFeatCheck.valid) {
+        return maneuverFeatCheck;
+      }
       accumulatedFeats.push(featId);
+    }
+    return { valid: true };
+  }
+
+  if (stepId === 'maneuvers') {
+    if (!classDef || !raceDef) return { valid: true };
+    return validateActorManeuverAndStanceSelections({
+      classDef,
+      prevClassLevel: 0,
+      nextClassLevel: 1,
+      existingKnownManeuvers: [],
+      existingKnownStances: [],
+      selectedManeuvers: draft.selectedManeuvers ?? [],
+      selectedStances: draft.selectedStances ?? [],
+      requireFullQuota: true,
+      buildPrereqContext: (accM, accS) =>
+        buildCreationDraftPrerequisiteContext(draft, sysContent, draft.selectedFeats, accM, accS),
+      sysContent
+    });
+  }
+
+  if (stepId === 'soulmelds') {
+    if (!classDef?.meldshaperProfile || !raceDef) return { valid: true };
+    const mp = classDef.meldshaperProfile;
+    const govScore =
+      (draft.baseAbilityScores[mp.governingAbility] ?? 10) + (raceDef.abilityAdjustments[mp.governingAbility] ?? 0);
+    const maxLimit = Math.min(mp.soulmeldsByClassLevel['1'] ?? 0, Math.max(0, govScore - 10));
+    const chosen = draft.selectedSoulmelds ?? [];
+    if (chosen.length > maxLimit) {
+      return { valid: false, reason: `${classDef.name} can shape at most ${maxLimit} soulmeld(s) at Level 1.` };
+    }
+    for (const meldId of chosen) {
+      const mDef = sysContent.soulmelds?.[meldId];
+      if (!mDef || !mDef.classLists.includes(mp.meldshaperListId)) {
+        return { valid: false, reason: `Soulmeld "${meldId}" is not on the ${classDef.name} soulmeld list.` };
+      }
     }
     return { valid: true };
   }

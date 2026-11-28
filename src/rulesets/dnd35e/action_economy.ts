@@ -169,6 +169,102 @@ export function consumeMoveActionFromBudget(budget: DnD35ActionBudget): {
 }
 
 /**
+ * Consumes an arbitrary declarative D&D 3.5e action cost (`standard`, `move`, `full_round`,
+ * `swift`, `immediate`, `free`, or `none`) from `budget`.
+ *
+ * @param budget Current round action budget.
+ * @param actionCost Declarative action cost category.
+ * @returns Resolution object indicating whether the action was permitted and the updated budget.
+ */
+export function consumeActionCostFromBudget(
+  budget: DnD35ActionBudget,
+  actionCost: 'standard' | 'move' | 'full_round' | 'swift' | 'immediate' | 'free' | 'none'
+): { readonly allowed: boolean; readonly budget: DnD35ActionBudget; readonly reason?: string } {
+  switch (actionCost) {
+    case 'free':
+    case 'none':
+      return { allowed: true, budget };
+    case 'swift':
+    case 'immediate': {
+      const res = useImmediateAction(budget, true);
+      return res.allowed
+        ? { allowed: true, budget: res.budget }
+        : { allowed: false, budget, reason: 'No Swift/Immediate Action remaining this round.' };
+    }
+    case 'move': {
+      const res = consumeMoveActionFromBudget(budget);
+      return res.allowed
+        ? { allowed: true, budget: res.budget }
+        : { allowed: false, budget, reason: 'No Move Action remaining this round.' };
+    }
+    case 'standard': {
+      const res = consumeStandardActionFromBudget(budget);
+      return res.allowed
+        ? { allowed: true, budget: res.budget }
+        : { allowed: false, budget, reason: 'No Standard Action remaining this round.' };
+    }
+    case 'full_round': {
+      if (budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 0) {
+        return { allowed: false, budget, reason: 'Requires a Full-Round Action (Standard + Move remaining).' };
+      }
+      return {
+        allowed: true,
+        budget: {
+          ...budget,
+          standardRemaining: budget.standardRemaining - 1,
+          moveRemaining: budget.moveRemaining - 1,
+          movementRemainingFt: 0,
+          canMoveFurtherThisRound: false,
+          hasActedThisRound: true
+        }
+      };
+    }
+  }
+}
+
+/**
+ * Non-mutating SPOC affordability query delegating directly to `consumeActionCostFromBudget`.
+ *
+ * @param budget Current round action budget (returns `true` if `undefined`).
+ * @param actionCost Declarative action cost category.
+ * @returns `true` if the action can be afforded in the current round budget.
+ */
+export function canAffordActionCost(
+  budget: DnD35ActionBudget | undefined,
+  actionCost: Parameters<typeof consumeActionCostFromBudget>[1]
+): boolean {
+  if (!budget) return true;
+  return consumeActionCostFromBudget(budget, actionCost).allowed;
+}
+
+/**
+ * Grants an extra Move, Standard, or Full-Round action onto an actor's round budget
+ * (e.g., *Belt of Battle* charges).
+ *
+ * @param budget Current `DnD35ActionBudget`.
+ * @param actionKind Kind of extra action granted (`'move' | 'standard' | 'full_round'`).
+ * @returns Updated `DnD35ActionBudget`.
+ */
+export function grantExtraActionToBudget(
+  budget: DnD35ActionBudget,
+  actionKind: 'move' | 'standard' | 'full_round'
+): DnD35ActionBudget {
+  switch (actionKind) {
+    case 'move':
+      return { ...budget, moveRemaining: budget.moveRemaining + 1, canMoveFurtherThisRound: true };
+    case 'standard':
+      return { ...budget, standardRemaining: budget.standardRemaining + 1 };
+    case 'full_round':
+      return {
+        ...budget,
+        standardRemaining: budget.standardRemaining + 1,
+        moveRemaining: budget.moveRemaining + 1,
+        canMoveFurtherThisRound: true
+      };
+  }
+}
+
+/**
  * Downgrades an available `Standard` action into a second `Move` action (Double Move).
  *
  * @param budget Current `DnD35ActionBudget`.

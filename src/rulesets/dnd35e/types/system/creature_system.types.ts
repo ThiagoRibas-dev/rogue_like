@@ -20,10 +20,12 @@ import {
 import {
   DnD35DeclarativeModifierSchema,
   DnD35EffectBundleSchema,
+  DnD35InvariantProfileSchema,
   DnD35RacialConditionalModifierSchema,
   DnD35RuleOverrideEntrySchema,
   PrerequisiteNodeSchema
 } from './effect_system.types.ts';
+import { DnD35PlaUnlockEntrySchema } from './psionics_system.types.ts';
 
 /** Zod schema for an actor's default equipped or inventory armament entry. */
 export const DnD35DefaultEquipmentEntrySchema = z.object({
@@ -125,16 +127,105 @@ export const DnD35TemplateSchema = z.object({
     .optional(),
   immunities: z.array(z.string()).default([]),
   spellResistanceBonus: z.number().int().nonnegative().optional(),
+  powerResistanceFormula: z
+    .object({
+      base: z.number().int().nonnegative(),
+      perHitDie: z.number().int().nonnegative(),
+      min: z.number().int().nonnegative().optional(),
+      max: z.number().int().positive().optional()
+    })
+    .optional(),
+  powerResistanceBonus: z.number().int().nonnegative().optional(),
+  powerPointsBonus: z.number().int().nonnegative().default(0),
+  plaUnlocksByHd: z.record(z.string(), z.array(DnD35PlaUnlockEntrySchema)).default({}),
   grantedFeats: z.array(z.string()).default([]),
   grantedTags: z.array(z.string()).default([]),
   grantedNaturalWeapons: z.array(NaturalWeaponDescriptorSchema).optional(),
   specialQualityBundles: z.array(DnD35EffectBundleSchema).default([]),
   stripNaturalArmor: z.boolean().optional(),
   deflectionBonusFromChaMinOne: z.boolean().optional(),
+  flipAlignmentAxis: z
+    .object({
+      goodEvil: z.enum(['good', 'evil']),
+      preserveLawChaos: z.boolean().default(true)
+    })
+    .optional(),
+  stripTemplates: z.array(z.string()).default([]),
+  stripSubtypes: z.array(z.string()).default([]),
+  stripFeatCategories: z.array(z.string()).default([]),
+  flipDrBypass: z
+    .object({
+      from: z.string(),
+      to: z.string()
+    })
+    .optional(),
+  grantsAllLanguages: z.boolean().default(false),
+  auraOfMenace: z
+    .object({
+      auraId: z.string().default('aura_of_menace'),
+      name: z.string().default('Aura of Menace'),
+      radiusFt: z.number().int().positive().default(20),
+      saveType: z.enum(['fort', 'ref', 'will']).default('will'),
+      durationHours: z.number().int().positive().default(24),
+      immunityCooldownHours: z.number().int().positive().default(24),
+      breakOnTargetHit: z.boolean().default(true),
+      penalties: z.array(DnD35DeclarativeModifierSchema).default([])
+    })
+    .optional(),
+  rangedSpecialAttack: z
+    .object({
+      abilityId: z.string(),
+      name: z.string(),
+      rangeFt: z.number().int().positive().default(60),
+      actionCost: z.enum(['standard', 'move', 'swift', 'free']).default('standard'),
+      dicePerTwoHd: z.number().int().positive().default(1),
+      maxDice: z.number().int().positive().default(10),
+      dieSides: z.number().int().positive().default(6),
+      damageType: z.string().default('untyped'),
+      targetTagsAll: z.array(z.string()).default([])
+    })
+    .optional(),
+  invariantProfile: DnD35InvariantProfileSchema.optional(),
+  bonusFeatPerNHitDice: z.number().int().positive().optional(),
+  bonusFeatSlotCategory: z.enum(['fighter_bonus', 'general']).optional(),
+  bonusFeatAllowedCategories: z.array(z.string()).default([]),
+  grantsWeaponProficiencies: z.array(z.string()).default([]),
+  grantsArmorProficiencies: z.array(z.string()).default([]),
   levelAdjustmentDelta: z.number().int().default(0),
   crAdjustment: z.number().optional()
 });
 export type DnD35Template = z.infer<typeof DnD35TemplateSchema>;
+
+/** Declarative multi-mode breath weapon definition (e.g. True Dragon cone/burst/energy blade). */
+export const DnD35BreathWeaponModeSchema = z.object({
+  modeId: z.string(),
+  name: z.string(),
+  effectKind: z.enum(['damage', 'ability_damage', 'condition', 'ephemeral_weapon']).default('damage'),
+  shape: z.enum(['cone', 'line', 'burst', 'self']),
+  baseRangeFt: z.number().int().positive().optional(),
+  rangeFtBySize: z.record(SizeCategorySchema, z.number().int().positive()).optional(),
+  damageTypes: z.array(DnD35DamageTypeSchema).default(['fire']),
+  dieType: z.union([z.literal('d4'), z.literal('d6'), z.literal('d8'), z.literal('d10')]).default('d6'),
+  diceCountOverride: z.number().int().positive().optional(),
+  abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+  abilityDamagePerTwoTiers: z.number().int().positive().optional(),
+  abilityDamageFixed: z.number().int().positive().optional(),
+  applyConditionId: z.string().optional(),
+  conditionDurationDice: z.string().optional(),
+  durationAddTierIndex: z.boolean().default(false),
+  saveType: z.enum(['fort', 'ref', 'will']).default('ref'),
+  saveEffect: z.enum(['half', 'negates', 'partial']).default('half'),
+  rechargeDice: z.string().default('1d4'),
+  usesPerDay: z.number().int().positive().optional(),
+  minTierIndex: z.number().int().positive().default(1),
+  dcBase: z.number().int().default(10),
+  dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('con'),
+  excludesNaturalWeaponIds: z.array(z.string()).default([]),
+  maxIterativeAttacks: z.number().int().positive().optional(),
+  durationRounds: z.number().int().positive().optional(),
+  grantedTags: z.array(z.string()).optional()
+});
+export type DnD35BreathWeaponMode = z.infer<typeof DnD35BreathWeaponModeSchema>;
 
 /** Zod schema for a single tier in a race's RHD progression ladder (e.g. Dragon age category or Elemental size step). */
 export const DnD35ProgressionTierSchema = z.object({
@@ -143,6 +234,8 @@ export const DnD35ProgressionTierSchema = z.object({
   tierIndex: z.number().int().positive(),
   hitDice: z.number().int().positive(),
   sizeCategory: SizeCategorySchema,
+  levelAdjustment: z.number().int().nullable().optional(),
+  movementModes: DnD35MovementModesSchema.optional(),
   abilityAdjustmentsDelta: z
     .object({
       str: z.number().int().default(0),
@@ -157,8 +250,11 @@ export const DnD35ProgressionTierSchema = z.object({
   breathDiceCount: z.number().int().positive().optional(),
   frightfulPresence: z.boolean().default(false),
   spellResistance: z.number().int().nonnegative().optional(),
+  innateCasterLevel: z.number().int().nonnegative().optional(),
+  innateCastingClassId: z.string().optional(),
   damageReduction: DnD35DamageReductionSchema.optional(),
   unlockedNaturalWeapons: z.array(NaturalWeaponDescriptorSchema).default([]),
+  unlockedBundles: z.array(DnD35EffectBundleSchema).default([]),
   cr: z.number().positive()
 });
 export type DnD35ProgressionTier = z.infer<typeof DnD35ProgressionTierSchema>;
@@ -221,6 +317,7 @@ export const DnD35RaceDefinitionSchema = z.object({
   defaultClassLevels: z.array(z.object({ classId: z.string(), levels: z.number().int().positive() })).default([]),
   levelAdjustment: z.number().int().nonnegative().default(0),
   favoredClass: z.string().default('fighter'),
+  classSkills: z.array(z.string()).default([]),
   bonusFeatAtFirstLevel: z.boolean().default(false),
   extraSkillPointsFirstLevel: z.number().int().nonnegative().default(0),
   extraSkillPointsPerLevel: z.number().int().nonnegative().default(0),
@@ -228,6 +325,29 @@ export const DnD35RaceDefinitionSchema = z.object({
     .object({ base: z.number().int().nonnegative(), perHitDie: z.number().int().nonnegative() })
     .optional(),
   spellResistance: z.number().int().nonnegative().optional(),
+  powerResistanceFormula: z
+    .object({
+      base: z.number().int().nonnegative(),
+      perHitDie: z.number().int().nonnegative(),
+      min: z.number().int().nonnegative().optional(),
+      max: z.number().int().positive().optional()
+    })
+    .optional(),
+  powerResistance: z.number().int().nonnegative().optional(),
+  powerPointsBonus: z.number().int().nonnegative().default(0),
+  plaUnlocksByHd: z.record(z.string(), z.array(DnD35PlaUnlockEntrySchema)).default({}),
+  slaUnlocksByTier: z
+    .record(
+      z.string(),
+      z.array(
+        z.object({
+          spellId: z.string(),
+          usesPerDay: z.number().int().positive(),
+          casterLevel: z.number().int().positive().optional()
+        })
+      )
+    )
+    .default({}),
   damageReduction: DnD35DamageReductionSchema.optional(),
   energyResistances: z.record(z.string(), z.number().int().nonnegative()).default({}),
   immunities: z.array(z.string()).default([]),
@@ -259,6 +379,7 @@ export const DnD35RaceDefinitionSchema = z.object({
   magicImmunityExceptions: z.array(DnD35MagicImmunityExceptionSchema).optional(),
   companionTags: z.array(z.string()).default([]),
   masterEffectBundle: DnD35EffectBundleSchema.optional(),
+  breathWeapons: z.array(DnD35BreathWeaponModeSchema).default([]),
   breathWeapon: z
     .object({
       shape: z.enum(['cone', 'line']),
@@ -293,6 +414,7 @@ export const DnD35CreatureTypeEngineSchema = z.object({
     )
     .optional(),
   skillPointsPerLevel: z.number().int().nonnegative(),
+  classSkills: z.array(z.string()).default([]),
   defaultTraits: z.array(z.string()).default([]),
   immunities: z.array(z.string()).default([]),
   hasConstitutionScore: z.boolean().default(true),

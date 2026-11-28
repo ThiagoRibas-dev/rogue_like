@@ -1,0 +1,91 @@
+{
+  "incarnate_avatar": {
+    "id": "incarnate_avatar",
+    "name": "Incarnate Avatar",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["soul"],
+    "alignmentDescriptors": ["good", "evil", "law", "chaos"],
+    "description": "Embody your alignment as an insight bonus scaling with invested essentia: Good grants +1 insight AC per essentia, Lawful grants +1 insight on melee attack rolls per essentia, Chaotic grants +1 insight on ranged attack rolls per essentia, and Evil grants +1 insight on melee damage per essentia (Magic of Incarnum p. 71).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_incarnate_avatar",
+      "name": "Incarnate Avatar",
+      "category": "su",
+      "description": "Insight bonus to AC (+1/essentia for Good), attack, or damage scaling with invested essentia.",
+      "modifiers": [
+        {
+          "id": "incarnate_avatar_good_ac",
+          "target": "ac",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "incarnate_avatar",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight",
+          "condition": {
+            "selfTagsAll": ["alignment:good"]
+          }
+        },
+        {
+          "id": "incarnate_avatar_lawful_attack",
+          "target": "attack",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "incarnate_avatar",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight",
+          "condition": {
+            "selfTagsAll": ["alignment:lawful"],
+            "selfTagsNone": ["alignment:good", "alignment:evil"]
+          }
+        },
+        {
+          "id": "incarnate_avatar_chaotic_attack",
+          "target": "attack",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "incarnate_avatar",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight",
+          "condition": {
+            "selfTagsAll": ["alignment:chaotic"],
+            "selfTagsNone": ["alignment:good", "alignment:evil"]
+          }
+        },
+        {
+          "id": "incarnate_avatar_evil_damage",
+          "target": "damage",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "incarnate_avatar",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight",
+          "condition": {
+            "selfTagsAll": ["alignment:evil"],
+            "selfTagsNone": ["alignment:lawful", "alignment:chaotic"]
+          }
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "soul": {
+        "description": "Grants immunity to spells and effects of the opposed alignment and intensifies your avatar aura."
+      }
+    }
+  }
+}

@@ -1,0 +1,289 @@
+{
+  "vow_of_poverty": {
+    "id": "vow_of_poverty",
+    "name": "Vow of Poverty",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "You renounce all material possessions (magic/masterwork gear, armor, wealth) and gain exalted AC, Deflection, Resistance, Natural Armor, Strike enhancement, DR, Energy Resistances, Ability Enhancements, and non-retroactive bonus Exalted feats (Book of Exalted Deeds p. 48).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "sacred_vow"
+    },
+    "periodicBonusFeat": {
+      "featCategory": "exalted",
+      "grantOnAcquisition": true,
+      "intervalHd": 2,
+      "startHd": 2,
+      "requireActiveInvariantTrackId": "vow_of_poverty"
+    },
+    "invariantProfile": {
+      "trackId": "vow_of_poverty",
+      "watchedRules": ["no_magic_or_masterwork_gear", "no_armor_or_shield", "alignment_must_match_allowed"],
+      "atoneable": true,
+      "allowedAlignments": ["LG", "NG", "CG"]
+    },
+    "hdTieredEffects": [
+      {
+        "minHd": 1,
+        "maxHd": 2,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 4, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" }
+        ]
+      },
+      {
+        "minHd": 3,
+        "maxHd": 3,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 5, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" }
+        ],
+        "grantedTags": ["trait:endure_elements"]
+      },
+      {
+        "minHd": 4,
+        "maxHd": 4,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 5, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_atk", "target": "attack", "value": 1, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 1, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic"]
+      },
+      {
+        "minHd": 5,
+        "maxHd": 5,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 5, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_atk", "target": "attack", "value": 1, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 1, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "trait:sustenance"]
+      },
+      {
+        "minHd": 6,
+        "maxHd": 6,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 6, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 1, "type": "deflection" },
+          { "id": "vop_atk", "target": "attack", "value": 1, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 1, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "trait:sustenance"]
+      },
+      {
+        "minHd": 7,
+        "maxHd": 7,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 6, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 1, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 1, "type": "resistance" },
+          { "id": "vop_atk", "target": "attack", "value": 1, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 1, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "trait:sustenance"],
+        "abilityEnhancementBonuses": [2]
+      },
+      {
+        "minHd": 8,
+        "maxHd": 8,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 6, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 1, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 1, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 1, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 1, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 1, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "trait:sustenance", "trait:mind_shielding"],
+        "abilityEnhancementBonuses": [2]
+      },
+      {
+        "minHd": 9,
+        "maxHd": 9,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 7, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 1, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 1, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 1, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 1, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 1, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "trait:sustenance", "trait:mind_shielding"],
+        "abilityEnhancementBonuses": [2]
+      },
+      {
+        "minHd": 10,
+        "maxHd": 10,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 7, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 1, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 1, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 1, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 2, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 2, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "weapon_bypass:good", "trait:sustenance", "trait:mind_shielding"],
+        "damageReduction": { "amount": 5, "bypassTags": ["magic"] },
+        "abilityEnhancementBonuses": [2]
+      },
+      {
+        "minHd": 11,
+        "maxHd": 11,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 7, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 1, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 1, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 1, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 2, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 2, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "weapon_bypass:good", "trait:sustenance", "trait:mind_shielding"],
+        "damageReduction": { "amount": 5, "bypassTags": ["magic"] },
+        "abilityEnhancementBonuses": [4, 2]
+      },
+      {
+        "minHd": 12,
+        "maxHd": 12,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 8, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 2, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 1, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 1, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 2, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 2, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "weapon_bypass:good", "trait:sustenance", "trait:greater_sustenance", "trait:mind_shielding"],
+        "damageReduction": { "amount": 5, "bypassTags": ["magic"] },
+        "abilityEnhancementBonuses": [4, 2]
+      },
+      {
+        "minHd": 13,
+        "maxHd": 13,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 8, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 2, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 2, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 1, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 2, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 2, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "weapon_bypass:good", "trait:sustenance", "trait:greater_sustenance", "trait:mind_shielding"],
+        "damageReduction": { "amount": 5, "bypassTags": ["magic"] },
+        "energyResistances": { "fire": 5, "cold": 5, "acid": 5, "electricity": 5, "sonic": 5 },
+        "abilityEnhancementBonuses": [4, 2]
+      },
+      {
+        "minHd": 14,
+        "maxHd": 14,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 8, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 2, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 2, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 1, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 3, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 3, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "weapon_bypass:good", "trait:sustenance", "trait:greater_sustenance", "trait:mind_shielding", "trait:freedom_of_movement"],
+        "damageReduction": { "amount": 5, "bypassTags": ["magic"] },
+        "energyResistances": { "fire": 5, "cold": 5, "acid": 5, "electricity": 5, "sonic": 5 },
+        "abilityEnhancementBonuses": [4, 2]
+      },
+      {
+        "minHd": 15,
+        "maxHd": 15,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 9, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 2, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 2, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 1, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 3, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 3, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "weapon_bypass:good", "trait:sustenance", "trait:greater_sustenance", "trait:mind_shielding", "trait:freedom_of_movement"],
+        "damageReduction": { "amount": 5, "bypassTags": ["evil"] },
+        "energyResistances": { "fire": 5, "cold": 5, "acid": 5, "electricity": 5, "sonic": 5 },
+        "abilityEnhancementBonuses": [6, 4, 2]
+      },
+      {
+        "minHd": 16,
+        "maxHd": 16,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 9, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 2, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 2, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 2, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 3, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 3, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "weapon_bypass:good", "trait:sustenance", "trait:greater_sustenance", "trait:mind_shielding", "trait:freedom_of_movement"],
+        "damageReduction": { "amount": 5, "bypassTags": ["evil"] },
+        "energyResistances": { "fire": 5, "cold": 5, "acid": 5, "electricity": 5, "sonic": 5 },
+        "abilityEnhancementBonuses": [6, 4, 2]
+      },
+      {
+        "minHd": 17,
+        "maxHd": 17,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 9, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 2, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 3, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 2, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 4, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 4, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "weapon_bypass:good", "trait:sustenance", "trait:greater_sustenance", "trait:mind_shielding", "trait:freedom_of_movement"],
+        "damageReduction": { "amount": 5, "bypassTags": ["evil"] },
+        "energyResistances": { "fire": 5, "cold": 5, "acid": 5, "electricity": 5, "sonic": 5 },
+        "abilityEnhancementBonuses": [6, 4, 2]
+      },
+      {
+        "minHd": 18,
+        "maxHd": 18,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 10, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 3, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 3, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 2, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 4, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 4, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "weapon_bypass:good", "trait:sustenance", "trait:greater_sustenance", "trait:mind_shielding", "trait:freedom_of_movement", "trait:true_seeing"],
+        "damageReduction": { "amount": 5, "bypassTags": ["evil"] },
+        "energyResistances": { "fire": 5, "cold": 5, "acid": 5, "electricity": 5, "sonic": 5 },
+        "abilityEnhancementBonuses": [6, 4, 2]
+      },
+      {
+        "minHd": 19,
+        "maxHd": 19,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 10, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 3, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 3, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 2, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 4, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 4, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "weapon_bypass:good", "trait:sustenance", "trait:greater_sustenance", "trait:mind_shielding", "trait:freedom_of_movement", "trait:true_seeing"],
+        "damageReduction": { "amount": 10, "bypassTags": ["evil"] },
+        "energyResistances": { "fire": 5, "cold": 5, "acid": 5, "electricity": 5, "sonic": 5 },
+        "abilityEnhancementBonuses": [8, 6, 4, 2]
+      },
+      {
+        "minHd": 20,
+        "modifiers": [
+          { "id": "vop_ac", "target": "ac", "value": 10, "type": "exalted", "stackWithSameTypeGroup": "vow_exalted_ac" },
+          { "id": "vop_defl", "target": "ac", "value": 3, "type": "deflection" },
+          { "id": "vop_res", "target": "saves", "value": 3, "type": "resistance" },
+          { "id": "vop_nat", "target": "ac", "value": 2, "type": "natural_armor" },
+          { "id": "vop_atk", "target": "attack", "value": 5, "type": "enhancement" },
+          { "id": "vop_dmg", "target": "damage", "value": 5, "type": "enhancement" }
+        ],
+        "grantedTags": ["trait:endure_elements", "weapon_bypass:magic", "weapon_bypass:good", "trait:sustenance", "trait:greater_sustenance", "trait:mind_shielding", "trait:freedom_of_movement", "trait:true_seeing", "trait:regeneration_vop"],
+        "damageReduction": { "amount": 10, "bypassTags": ["evil"] },
+        "energyResistances": { "fire": 15, "cold": 15, "acid": 15, "electricity": 15, "sonic": 15 },
+        "abilityEnhancementBonuses": [8, 6, 4, 2]
+      }
+    ],
+    "modifiers": []
+  }
+}

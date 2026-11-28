@@ -11,7 +11,8 @@ import type {
   DnD35ClassDefinition,
   DnD35DomainDefinition,
   DnD35FeatDefinition,
-  DnD35RuleOverrideEntry
+  DnD35RuleOverrideEntry,
+  DnD35SkillTrickDefinition
 } from '../types/dnd35e_system.types.ts';
 
 /**
@@ -25,7 +26,8 @@ export function collectActiveGrantedAndVirtualFeats(
   classRegistry: Readonly<Record<string, DnD35ClassDefinition>>,
   domainRegistry: Readonly<Record<string, DnD35DomainDefinition>>,
   suppressedBundleIds: ReadonlyArray<string> = [],
-  activeSelfTags?: ReadonlyArray<string>
+  activeSelfTags?: ReadonlyArray<string>,
+  tradedDomainPowers: ReadonlyArray<string> = []
 ): ReadonlyArray<string> {
   const granted = new Set<string>();
 
@@ -45,6 +47,7 @@ export function collectActiveGrantedAndVirtualFeats(
   }
 
   for (const domainId of domains) {
+    if (tradedDomainPowers.includes(domainId)) continue;
     const domainDef = domainRegistry[domainId];
     if (!domainDef) continue;
     if (domainDef.grantedPowerBundle) {
@@ -76,7 +79,8 @@ export function buildClassAndDomainEffectModifiers(
   classRegistry: Readonly<Record<string, DnD35ClassDefinition>>,
   domainRegistry: Readonly<Record<string, DnD35DomainDefinition>>,
   suppressedBundleIds: ReadonlyArray<string> = [],
-  activeSelfTags?: ReadonlyArray<string>
+  activeSelfTags?: ReadonlyArray<string>,
+  tradedDomainPowers: ReadonlyArray<string> = []
 ): ReadonlyArray<StatModifier> {
   const modifiers: StatModifier[] = [];
 
@@ -130,6 +134,11 @@ export function buildClassAndDomainEffectModifiers(
         modifiers.push({
           targetStat: mod.target,
           value: mod.value,
+          ...(mod.valueFormula !== undefined ? { valueFormula: mod.valueFormula } : {}),
+          ...(mod.capByActorMetric !== undefined ? { capByActorMetric: mod.capByActorMetric } : {}),
+          ...(mod.sameSourceStackKey !== undefined ? { sameSourceStackKey: mod.sameSourceStackKey } : {}),
+          ...(mod.stackWithSameTypeGroup !== undefined ? { stackWithSameTypeGroup: mod.stackWithSameTypeGroup } : {}),
+          ...(mod.targetPoolTag !== undefined ? { targetPoolTag: mod.targetPoolTag } : {}),
           bonusType: mod.type,
           sourceId: `class:${classDef.id}:${mod.id}`,
           sourcePath: appendSourcePath(featureRoot, mod.id),
@@ -142,6 +151,7 @@ export function buildClassAndDomainEffectModifiers(
   }
 
   for (const domainId of domains) {
+    if (tradedDomainPowers.includes(domainId)) continue;
     const domainDef = domainRegistry[domainId];
     if (!domainDef) continue;
     const domainRoot = appendSourcePath('class:cleric', `domain:${domainDef.id}`);
@@ -158,6 +168,11 @@ export function buildClassAndDomainEffectModifiers(
         modifiers.push({
           targetStat: mod.target,
           value: mod.value,
+          ...(mod.valueFormula !== undefined ? { valueFormula: mod.valueFormula } : {}),
+          ...(mod.capByActorMetric !== undefined ? { capByActorMetric: mod.capByActorMetric } : {}),
+          ...(mod.sameSourceStackKey !== undefined ? { sameSourceStackKey: mod.sameSourceStackKey } : {}),
+          ...(mod.stackWithSameTypeGroup !== undefined ? { stackWithSameTypeGroup: mod.stackWithSameTypeGroup } : {}),
+          ...(mod.targetPoolTag !== undefined ? { targetPoolTag: mod.targetPoolTag } : {}),
           bonusType: mod.type,
           sourceId: `domain:${domainDef.id}:${mod.id}`,
           sourcePath: appendSourcePath(domainRoot, mod.id),
@@ -205,6 +220,11 @@ export function buildFeatEffectModifiers(
         modifiers.push({
           targetStat: mod.target,
           value: mod.value,
+          ...(mod.valueFormula !== undefined ? { valueFormula: mod.valueFormula } : {}),
+          ...(mod.capByActorMetric !== undefined ? { capByActorMetric: mod.capByActorMetric } : {}),
+          ...(mod.sameSourceStackKey !== undefined ? { sameSourceStackKey: mod.sameSourceStackKey } : {}),
+          ...(mod.stackWithSameTypeGroup !== undefined ? { stackWithSameTypeGroup: mod.stackWithSameTypeGroup } : {}),
+          ...(mod.targetPoolTag !== undefined ? { targetPoolTag: mod.targetPoolTag } : {}),
           bonusType: mod.type,
           sourceId: `${featRoot}:${mod.id}`,
           sourcePath: appendSourcePath(featRoot, mod.id),
@@ -228,6 +248,74 @@ export function buildFeatEffectModifiers(
   }
 
   return modifiers;
+}
+
+/**
+ * Builds `StatModifier` entries from an actor's learned Skill Tricks (`learnedSkillTricks`),
+ * preserving hierarchical `sourcePath` (`skill_trick:<trickId>/bundle:...`) for encounter consumption tracking.
+ */
+export function buildSkillTrickEffectModifiers(
+  trickIds: ReadonlyArray<string> | undefined,
+  trickRegistry: Readonly<Record<string, DnD35SkillTrickDefinition>> | undefined,
+  suppressedBundleIds: ReadonlyArray<string> = []
+): ReadonlyArray<StatModifier> {
+  if (!trickRegistry || !trickIds || trickIds.length === 0) return [];
+  const modifiers: StatModifier[] = [];
+  for (const trickId of trickIds) {
+    const trickDef = trickRegistry[trickId];
+    if (!trickDef || suppressedBundleIds.includes(trickId)) continue;
+    const evalRes = evaluateEffectBundle(trickDef.effectBundle, `skill_trick:${trickId}`, suppressedBundleIds);
+    modifiers.push(...evalRes.statModifiers);
+  }
+  return modifiers;
+}
+
+/**
+ * Collects declarative `DnD35RuleOverrideEntry` records from an actor's active class features and domains,
+ * respecting `suppressedBundleIds`, `tradedDomainPowers`, and bundle `activationCondition`.
+ */
+export function collectActiveClassAndDomainRuleOverrides(
+  tracks: ReadonlyArray<HitDieTrack>,
+  selectedAcfs: ReadonlyArray<string>,
+  domains: ReadonlyArray<string>,
+  classRegistry: Readonly<Record<string, DnD35ClassDefinition>> | undefined,
+  domainRegistry: Readonly<Record<string, DnD35DomainDefinition>> | undefined,
+  suppressedBundleIds: ReadonlyArray<string> = [],
+  activeSelfTags?: ReadonlyArray<string>,
+  tradedDomainPowers: ReadonlyArray<string> = []
+): ReadonlyArray<DnD35RuleOverrideEntry> {
+  const overrides: DnD35RuleOverrideEntry[] = [];
+
+  if (classRegistry) {
+    for (const track of tracks) {
+      const classDef = classRegistry[track.trackId];
+      if (!classDef) continue;
+      const activeFeatures = collectClassFeaturesUpToLevel(classDef, track.levels, selectedAcfs);
+      for (const featureId of activeFeatures) {
+        const detail = classDef.featureDetails[featureId];
+        if (!detail || detail.ruleOverrides.length === 0) continue;
+        if (!isActivationConditionMet(detail.activationCondition, activeSelfTags)) continue;
+        overrides.push(...detail.ruleOverrides);
+      }
+    }
+  }
+
+  if (domainRegistry) {
+    for (const domId of domains) {
+      if (tradedDomainPowers.includes(domId)) continue;
+      const domainDef = domainRegistry[domId];
+      if (!domainDef?.grantedPowerBundle) continue;
+      const evalRes = evaluateEffectBundle(
+        domainDef.grantedPowerBundle,
+        `domain:${domId}`,
+        suppressedBundleIds,
+        activeSelfTags
+      );
+      overrides.push(...evalRes.ruleOverrides);
+    }
+  }
+
+  return overrides;
 }
 
 /**

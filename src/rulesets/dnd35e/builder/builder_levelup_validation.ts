@@ -1,4 +1,9 @@
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import {
+  countBaseFeatOccurrences,
+  validateActorManeuverAndStanceSelections,
+  validateManeuverGrantingFeats
+} from '../combat/initiator.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import {
@@ -10,11 +15,13 @@ import {
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import {
+  buildOwnedFeatAcquisitionLevelMap,
   calculateLevelSkillPointBudget,
   calculateSkillAllocationCost,
   computeLevelUpFeatSlots,
   getEffectiveClassSkillIds,
   isFeatAllowedInSlot,
+  resolveClassOrRacialHdDefinition,
   type LevelUpChoice
 } from './builder_core.ts';
 import { buildPostLevelUpPrerequisiteContext, buildPrerequisiteContextForActor } from './builder_prereq_context.ts';
@@ -25,6 +32,12 @@ const ABILITY_SCORE_INCREASE_HD_STEP = 4;
 
 /** Skill point cost required for an illiterate character (e.g. Barbarian) to gain Literacy (`2`). */
 const LITERACY_SKILL_POINT_COST = 2;
+
+/** Maximum skill tricks purchasable in a single level-up (`1`). */
+const MAX_SKILL_TRICKS_PER_LEVEL = 1;
+
+/** Total skill trick cap divisor (`floor(HD / 2)`). */
+const SKILL_TRICK_TOTAL_HD_DIVISOR = 2;
 
 /**
  * Validates a specific step of the Level-Up modal.
@@ -41,7 +54,8 @@ export function validateLevelUpStep(
   stepKey: string,
   sysContent: DnD35SystemContent
 ): { readonly valid: boolean; readonly reason?: string } {
-  const classDef = sysContent.classes[choice.classId];
+  const raceDefForClass = dndData.raceId ? sysContent.races[dndData.raceId] : undefined;
+  const { classDef } = resolveClassOrRacialHdDefinition(choice.classId, raceDefForClass, sysContent);
   if (!classDef) {
     return { valid: false, reason: 'Please select a valid class to advance.' };
   }
@@ -185,9 +199,42 @@ export function validateLevelUpStep(
       0,
       raceDef?.extraSkillPointsPerLevel ?? 0
     );
-    const activeLevelClassSkills = getEffectiveClassSkillIds(classDef, dndData.domains ?? [], sysContent);
+    const activeLevelClassSkills = Array.from(
+      new Set([
+        ...getEffectiveClassSkillIds(classDef, dndData.domains ?? [], sysContent),
+        ...(dndData.grantedClassSkills ?? [])
+      ])
+    );
     const literacyCost = choice.spendSkillPointsForLiteracy === true ? LITERACY_SKILL_POINT_COST : 0;
-    const spent = calculateSkillAllocationCost(choice.addedSkillRanks, activeLevelClassSkills) + literacyCost;
+    const chosenTricks = choice.selectedSkillTricks ?? [];
+    if (chosenTricks.length > MAX_SKILL_TRICKS_PER_LEVEL) {
+      return { valid: false, reason: `At most ${MAX_SKILL_TRICKS_PER_LEVEL} skill trick may be learned per level.` };
+    }
+    const existingTricks = dndData.learnedSkillTricks ?? [];
+    const maxTotalTricks = Math.floor(newTotalHd / SKILL_TRICK_TOTAL_HD_DIVISOR);
+    if (existingTricks.length + chosenTricks.length > maxTotalTricks) {
+      return {
+        valid: false,
+        reason: `Total learned skill tricks (${existingTricks.length + chosenTricks.length}) exceeds cap of ${maxTotalTricks} at HD ${newTotalHd}.`
+      };
+    }
+    let tricksCost = 0;
+    const trickCtx = buildPostLevelUpPrerequisiteContext(dndData, choice, classDef, sysContent, []);
+    for (const trickId of chosenTricks) {
+      const trickDef = sysContent.skillTricks?.[trickId];
+      if (!trickDef) {
+        return { valid: false, reason: `Unknown skill trick "${trickId}".` };
+      }
+      if (existingTricks.includes(trickId)) {
+        return { valid: false, reason: `Already learned skill trick "${trickDef.name}".` };
+      }
+      if (trickDef.prerequisites && !evaluatePrerequisiteAST(trickDef.prerequisites, trickCtx)) {
+        return { valid: false, reason: `Prerequisites not met for skill trick "${trickDef.name}".` };
+      }
+      tricksCost += trickDef.skillPointCost;
+    }
+    const spent =
+      calculateSkillAllocationCost(choice.addedSkillRanks, activeLevelClassSkills) + literacyCost + tricksCost;
     if (spent > budget) return { valid: false, reason: `Skill points overspent (${spent}/${budget}).` };
     if (spent < budget)
       return { valid: false, reason: `Allocate all remaining skill points (${spent}/${budget} spent).` };
@@ -196,7 +243,22 @@ export function validateLevelUpStep(
 
   if (stepKey === 'feats') {
     const activeAcfs = [...(dndData.selectedAcfs ?? []), ...(choice.selectedAcfs ?? [])];
-    const slots = computeLevelUpFeatSlots(classDef, nextClassLevel, newTotalHd, activeAcfs);
+    const ownedAcq = buildOwnedFeatAcquisitionLevelMap(dndData);
+    const slots = computeLevelUpFeatSlots(
+      classDef,
+      nextClassLevel,
+      newTotalHd,
+      activeAcfs,
+      choice.tradedDomainPowers?.length ?? 0,
+      {
+        featRegistry: sysContent.feats,
+        ownedFeatAcquisitionLevels: ownedAcq,
+        currentSelectedFeats: choice.selectedFeats,
+        suppressedIds: dndData.suppressedBundleIds,
+        appliedTemplateIds: dndData.appliedTemplateIds,
+        templateRegistry: sysContent.templates
+      }
+    );
     if (choice.selectedFeats.length !== slots.length) {
       return {
         valid: false,
@@ -218,9 +280,28 @@ export function validateLevelUpStep(
       if (featDef.repeatable?.mode === 'targeted' && !targetId) {
         return { valid: false, reason: `Feat ${featDef.name} requires a specific target selection.` };
       }
-      const ctx = buildPostLevelUpPrerequisiteContext(dndData, choice, classDef, sysContent, accumulatedFeats);
+      if (featDef.grantsSoulmeldSelection !== undefined && targetId && !sysContent.soulmelds?.[targetId]) {
+        return { valid: false, reason: `Unknown soulmeld target "${targetId}" for feat ${featDef.name}.` };
+      }
+      const ctx = buildPostLevelUpPrerequisiteContext(
+        dndData,
+        choice,
+        classDef,
+        sysContent,
+        accumulatedFeats,
+        choice.selectedManeuvers ?? [],
+        choice.selectedStances ?? []
+      );
       if (featDef.repeatable?.mode !== 'stacking' && ctx.feats.includes(featId)) {
         return { valid: false, reason: `Duplicate non-stacking feat selected: ${featDef.name}` };
+      }
+      if (featDef.repeatable?.maxRepeats !== undefined) {
+        if (countBaseFeatOccurrences(ctx.feats, baseFeatId) >= featDef.repeatable.maxRepeats) {
+          return {
+            valid: false,
+            reason: `${featDef.name} may be taken at most ${featDef.repeatable.maxRepeats} time(s).`
+          };
+        }
       }
       if (!slot?.ignorePrerequisites && featDef.prerequisites) {
         const evalCtx: PrerequisiteEvalContext = targetId ? { ...ctx, targetId } : ctx;
@@ -228,7 +309,41 @@ export function validateLevelUpStep(
           return { valid: false, reason: `Prerequisites not met for feat: ${featDef.name}` };
         }
       }
+      const maneuverFeatCheck = validateManeuverGrantingFeats([featId], ctx.feats, ctx, sysContent);
+      if (!maneuverFeatCheck.valid) {
+        return maneuverFeatCheck;
+      }
       accumulatedFeats.push(featId);
+    }
+    return { valid: true };
+  }
+
+  if (stepKey === 'maneuvers') {
+    return validateActorManeuverAndStanceSelections({
+      classDef,
+      prevClassLevel: existingTrack ? existingTrack.levels : 0,
+      nextClassLevel,
+      existingKnownManeuvers: dndData.knownManeuvers ?? [],
+      existingKnownStances: dndData.knownStances ?? [],
+      selectedManeuvers: choice.selectedManeuvers ?? [],
+      selectedStances: choice.selectedStances ?? [],
+      ...(choice.swappedManeuver !== undefined ? { swappedManeuver: choice.swappedManeuver } : {}),
+      requireFullQuota: true,
+      buildPrereqContext: (accM, accS) =>
+        buildPostLevelUpPrerequisiteContext(dndData, choice, classDef, sysContent, choice.selectedFeats, accM, accS),
+      sysContent
+    });
+  }
+
+  if (stepKey === 'soulmelds') {
+    const mp = classDef.meldshaperProfile;
+    if (!mp) return { valid: true };
+    const chosen = choice.selectedSoulmelds ?? [];
+    for (const meldId of chosen) {
+      const mDef = sysContent.soulmelds?.[meldId];
+      if (!mDef || !mDef.classLists.includes(mp.meldshaperListId)) {
+        return { valid: false, reason: `Soulmeld "${meldId}" is not on the ${classDef.name} soulmeld list.` };
+      }
     }
     return { valid: true };
   }

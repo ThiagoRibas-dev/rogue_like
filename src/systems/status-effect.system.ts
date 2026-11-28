@@ -30,6 +30,7 @@ export interface ActiveStatusEffectMetadata {
   readonly grantedTags?: ReadonlyArray<string> | undefined;
   readonly isPermanent?: boolean | undefined;
   readonly replaceExisting?: boolean | undefined;
+  readonly breakOnHitSourceEntityId?: EntityId | undefined;
 }
 
 /**
@@ -352,7 +353,10 @@ export function applyStatusEffect(
     ...(metadata?.casterLevel !== undefined ? { casterLevel: metadata.casterLevel } : {}),
     ...(metadata?.linkedConditionId !== undefined ? { linkedConditionId: metadata.linkedConditionId } : {}),
     ...(metadata?.grantedTags !== undefined ? { grantedTags: metadata.grantedTags } : {}),
-    ...(metadata?.isPermanent !== undefined ? { isPermanent: metadata.isPermanent } : {})
+    ...(metadata?.isPermanent !== undefined ? { isPermanent: metadata.isPermanent } : {}),
+    ...(metadata?.breakOnHitSourceEntityId !== undefined
+      ? { breakOnHitSourceEntityId: metadata.breakOnHitSourceEntityId }
+      : {})
   };
 
   let nextState = state;
@@ -387,7 +391,10 @@ export function applyStatusEffect(
           ...(metadata?.casterLevel !== undefined ? { casterLevel: metadata.casterLevel } : {}),
           ...(metadata?.linkedConditionId !== undefined ? { linkedConditionId: metadata.linkedConditionId } : {}),
           ...(metadata?.grantedTags !== undefined ? { grantedTags: metadata.grantedTags } : {}),
-          ...(metadata?.isPermanent !== undefined ? { isPermanent: metadata.isPermanent } : {})
+          ...(metadata?.isPermanent !== undefined ? { isPermanent: metadata.isPermanent } : {}),
+          ...(metadata?.breakOnHitSourceEntityId !== undefined
+            ? { breakOnHitSourceEntityId: metadata.breakOnHitSourceEntityId }
+            : {})
         };
       }
     } else {

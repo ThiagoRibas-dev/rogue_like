@@ -1,0 +1,22 @@
+{
+  "fusion": {
+    "id": "fusion",
+    "name": "Fusion",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 8,
+    "basePpCost": 15,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 10,
+    "description": "Temporarily merges yourself and a willing creature into one combined form combining abilities and actions."
+  }
+}

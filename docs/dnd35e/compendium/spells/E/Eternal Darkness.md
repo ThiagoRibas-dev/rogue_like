@@ -1,0 +1,34 @@
+# Eternal Darkness
+*(Abjuration — Rokugan: Bloodspeakers 42)*
+
+- **Level:** Maho-Tsukai 3
+- **School:** Abjuration
+- **Components:** V, S, M, F
+- **Casting Time:** 1 round
+- **Range:** Close (25 ft + 5 ft / 2 levels)
+- **Target/Effect/Area:** Corpse
+- **Duration:** 1 round / level
+- **Saving Throw:** None
+- **Spell Resistance:** No
+
+---
+
+## Description
+
+You choose an undead creature and protect it from destruction by giving it the ability to regenerate. The undead regains 4 hit points/round from all types of damage, including fire, holy water, sunlight, and magical weapons and spells. If the undead is brought below 0 hit points, it continues to fight normally, though removal of limbs may slow its movement. During the duration of the spell, only the complete destruction of the target will prevent it from regenerating (as with clerical destruction, a raise dead spell or a disintegration). Material Component: unlisted. Focus: unlisted.
+
+
+ Estanna’s Stew [Book of Exalted Deeds 99] Conjuration (Healing) Level: Ancestral Speaker 2, Arcane Disciple 2, Archivist 2, Aspirant 2, Benevolent 2, Chameleon 2, Cleric 2, Crusader (base) 2, Druid 2, Evangelist 2, Favored Soul 2, Holy Liberator 2, Knight of the Chase 2, Metal Master 2, Mystic 2, Paladin 2, Pious Templar 2, Shaman (Kalamar) 2, Spirit Shaman 2, Ur-Priest 2, Wild Reaper 2, Wind Walker 2, Winter Warden 2 Components: V, S, F Casting Time: 1 round Range: 0 feet Effect: Fills pot with healing stew (1 serving / 2 levels) Duration: Instantaneous; see text Saving Throw: Will half (harmless); see text Spell Resistance: Yes (harmless) This spell calls upon Estanna, goddess of hearth and home (described in Book of Exalted Deeds, chapter 2: Variant Rules), to fill a specially crafted stewpot with a potent healing stew. The caster must be hold the pot in hand when Estanna’s stew is cast; otherwise, the spell fails and is wasted. The spell creates one serving per two caster levels (maximum 5). A single serving heals 1d6+1 points of damage and requires a standard action to consume. Any portion of the stew that is not consumed disappears after 1 hour. The stew can be splashed onto a single undead creature within 10 feet. If a ranged touch attack succeeds, the undead creature takes 1d6+ 1 points of damage per serving splashed on it. The undead creature can apply spell resistance and can attempt a Will save to take half damage. Focus: An engraved stewpot worth at least 50 sp. In the World of Greyhawk, this spell calls upon the caster’s patron deity and is named after the creator, a cleric of Berei.
+
+
+ Eternal Repose [Dragonlance: Age of Mortals 71] Necromancy Level: Anagakok 8, Ancestral Speaker 8, Arcane Disciple 8, Archivist 8, Aspirant 8, Beholder Mage 8, Benevolent 8, Cleric 8, Crusader (base) 8, Deathwalker 8, Evangelist 8, Favored Soul 8, Fleshcrafter 8, Mystic 8, Sha’ir 8, Sorcerer/Wizard 8, Soul Reaper 8, Sublime Chord 8, Ur-Priest 8 Components: V, S, M/DF Casting Time: 1 standard action Range: Touch Target: Corpse Duration: Permanent Saving Throw: None Spell Resistance: No You encase a corpse within a nearly indestructible shell of amber, preventing the body from decomposing and protecting it from harm. The corpse is protected as if under a temporal stasis spell. No effect or force can harm the body within the amber coffin, nor can the body be affected by any magical spell. The body is unaffected by the ravages of time, untouched by decay or rot. As long as the body remains within the amber coffin, it cannot be raised, resurrected, or contacted. The amber coffin is translucent and extremely resistant to damage. The coffin is 1 inch thick per caster level, stretching out from the body in the center of the coffin. The coffin has 30 hit points per inch of thickness, with a hardness of 15. If the coffin is destroyed, the body within is released from the spell, decay and decomposition setting in as normal, from that point onwards. A freedom spell cast upon the amber coffin will dispel the coffin, as well the application of a limited wish, miracle, or wish spell. Material Component: A chunk of amber containing the preserved body of an insect or some other creature.
+
+
+ Eternal Darkness [Kalamar: Strength and Honor 150, Kalamar: The Lost Tomb of Kruk-Ma-Kali 83]  Necromancy  Eternal Rest [Ravenloft: Legacy of Blood 71].Level: Ancestral Speaker 6, Arcane Disciple 6, Archivist 6, Aspirant 6, Benevolent 6, Chameleon 6, Cleric 6, Crusader (base) 6, Evangelist 6, Favored Soul 6, Mystic 6, Ur-Priest 6 Components: V, S, DF Casting Time: 1 standard action Range: Close (25 ft. + 5 ft./2 levels) Effect: Ray (see text) Duration: Instantaneous Saving Throw: Will partial (see text) Spell Resistance: Yes This spell creates a ray of golden light that destroys one undead creature’s material body (if it has one), causing it to crumble to dust, which is then wafted away in a swirling breeze. This spell affects incorporeal undead without the usual incorporeal miss chance, and such a creature merely winks out of existence if it fails its save. If the target makes a successful save, it still takes 6d6 points of damage. If the creature has a special quality that allows it to return after destruction (such as a vampire’s fast healing power or a ghost’s rejuvenation power), the creature gains a bonus equal to its Charisma modifier on its saving throw. If such a creature fails its saving throw against this spell, it must make a successful Will save at the same DC (also with its Charisma modifier as a bonus) to return. If the creature’s method of return normally requires a saving throw (as a ghost’s rejuvenation power does), the creature must first make that saving throw, then make the Will saving throw against this spell. You can improve your chance of success by presenting at least one object or substance that the target hates, fears, or otherwise finds repulsive or painful (such as a mirror and bud of garlic for a vampire). For each such object or substance, you gain a +1 bonus on your caster level check to overcome the target’s spell resistance (if any), and the spell’s saving throw DC increases by +1. A particular creature’s history might suggest additional objects or substances that would make the spell more effective. This spell can also be cast when an undead creature has been physically destroyed and its remains are not present. In this case, the spell must be aimed at the spot where the creature was destroyed, and it must be used within 1 minute of the undead creature’s destruction. No attack roll is required for this use of the spell. This spell can destroy an undead darklord’s physical form, but it cannot prevent the darklord from returning.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Rokugan: Bloodspeakers 42

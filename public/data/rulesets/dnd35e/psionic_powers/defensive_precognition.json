@@ -1,0 +1,53 @@
+{
+  "defensive_precognition": {
+    "id": "defensive_precognition",
+    "name": "Precognition, Defensive",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 1,
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "ac",
+        "target": "ac",
+        "value": 1,
+        "type": "insight"
+      },
+      {
+        "id": "fort",
+        "target": "save_fort",
+        "value": 1,
+        "type": "insight"
+      },
+      {
+        "id": "ref",
+        "target": "save_ref",
+        "value": 1,
+        "type": "insight"
+      },
+      {
+        "id": "will",
+        "target": "save_will",
+        "value": 1,
+        "type": "insight"
+      }
+    ],
+    "augmentation": {
+      "ppPerStep": 3,
+      "modifierValuePerStep": 1,
+      "summaryText": "+1 insight bonus to AC and all saving throws per 3 additional PP."
+    },
+    "description": "Your sixth sense warns you of danger, granting a +1 insight bonus to AC and all saving throws (scales with augmentation)."
+  }
+}

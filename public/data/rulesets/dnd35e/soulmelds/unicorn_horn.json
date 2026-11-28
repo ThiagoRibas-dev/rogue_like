@@ -1,0 +1,98 @@
+{
+  "unicorn_horn": {
+    "id": "unicorn_horn",
+    "name": "Unicorn Horn",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "brow"],
+    "alignmentDescriptors": [],
+    "description": "Incarnum forms a spiraling ivory horn atop your forehead, granting a +2 competence bonus on Heal and Sense Motive checks (+2 per invested essentia). Bound to the Totem chakra, grants a secondary gore attack (Magic of Incarnum p. 91).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_unicorn_horn",
+      "name": "Unicorn Horn",
+      "category": "su",
+      "description": "+2 competence on Heal and Sense Motive (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "unicorn_heal",
+          "target": "skill:heal",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "unicorn_horn",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        },
+        {
+          "id": "unicorn_sense_motive",
+          "target": "skill:sense_motive",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "unicorn_horn",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "totem": {
+        "description": "Grants a secondary gore natural attack dealing 1d6 piercing damage (+1 enhancement per invested essentia).",
+        "grantedNaturalWeapons": [
+          {
+            "id": "unicorn_gore",
+            "name": "Unicorn Horn Gore",
+            "naturalType": "gore",
+            "count": 1,
+            "isPrimary": false,
+            "damageDice": "1d6",
+            "damageType": "piercing",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "unicorn_horn"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "unicorn_gore_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "unicorn_horn",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:unicorn_gore"]
+            }
+          },
+          {
+            "id": "unicorn_gore_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "unicorn_horn",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:unicorn_gore"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

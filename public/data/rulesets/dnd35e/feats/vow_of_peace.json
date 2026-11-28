@@ -1,0 +1,49 @@
+{
+  "vow_of_peace": {
+    "id": "vow_of_peace",
+    "name": "Vow of Peace",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "You project a 20-ft Aura of Calm, gain +2 Natural Armor, +2 Deflection, and +2 stacking Exalted AC, and cause manufactured weapons that strike you to shatter unless their wielder succeeds on a Fortitude save (Book of Exalted Deeds p. 48).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        { "type": "has_feat", "featId": "sacred_vow" },
+        { "type": "has_feat", "featId": "vow_of_nonviolence" }
+      ]
+    },
+    "invariantProfile": {
+      "trackId": "vow_of_peace",
+      "watchedRules": ["no_lethal_harm_on_living", "alignment_must_match_allowed"],
+      "atoneable": true,
+      "allowedAlignments": ["LG", "NG", "CG"]
+    },
+    "shatterAttackingWeapons": {
+      "saveType": "fort",
+      "dcBase": 10,
+      "hdHalfScaling": true,
+      "abilityMod": "con",
+      "requireHitOnWielder": true,
+      "immuneTargetTags": ["weapon:natural"]
+    },
+    "effectBundle": {
+      "bundleId": "vow_of_peace",
+      "name": "Vow of Peace",
+      "category": "feat",
+      "grantedTags": ["trait:aura_of_calm"],
+      "modifiers": [
+        { "id": "vopeace_nat", "target": "ac", "value": 2, "type": "natural_armor" },
+        { "id": "vopeace_defl", "target": "ac", "value": 2, "type": "deflection" },
+        {
+          "id": "vopeace_exalted_ac",
+          "target": "ac",
+          "value": 2,
+          "type": "exalted",
+          "stackWithSameTypeGroup": "vow_exalted_ac"
+        }
+      ]
+    },
+    "modifiers": []
+  }
+}

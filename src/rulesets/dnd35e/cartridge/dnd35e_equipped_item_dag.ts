@@ -1,24 +1,35 @@
 import { getComponent } from '../../../core/ecs.ts';
+import { readWorldClock } from '../../../systems/world_clock.system.ts';
 import { ComponentType, type EquipmentComponent, type ItemComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { NaturalWeaponLimbEntry } from '../combat/attack_resolver.ts';
+import { resolveCraftingRules, validateSocketAttachment } from '../equipment/item_crafting.ts';
 import { computeMaterialEquipmentStats } from '../equipment/special_materials.ts';
-import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import {
+  collectItemEnhancementIds,
+  isEnhancementCompatibleWithDamageType,
+  resolveEffectiveItemDefinition,
+  resolveEffectiveItemEnhancementBonus,
+  resolveWeaponDamageType
+} from '../equipment/item_inheritance.ts';
 import { scaleWeaponDamageDice, stepDamageDiceLadder } from '../equipment/weapon_scaling.ts';
 import { evaluateEffectBundle } from '../effect_bundle.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers.ts';
-import type { CreatureSizeCategory, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
+import { getDnD35ItemDefinition, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type {
-  DnD35ItemDefinition,
-  DnD35ItemEnhancement,
-  DnD35RuleOverrideEntry
-} from '../types/dnd35e_system.types.ts';
+  CreatureSizeCategory,
+  DnD35EntityData,
+  NaturalWeaponDescriptor,
+  StatModifier
+} from '../types/dnd35e.types.ts';
+import { type DnD35RuleOverrideEntry, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 /** Result of evaluating equipped item DAG contributions across active anatomical slots. */
 export interface EquippedItemDAGContributions {
   readonly modifiers: ReadonlyArray<StatModifier>;
   readonly grantedTags: ReadonlyArray<string>;
   readonly ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry>;
+  readonly immunities: ReadonlyArray<string>;
   readonly maxDexBonusCap: number | undefined;
   readonly armorCheckPenalty: number;
   readonly hasStructuredArmorOrShield: boolean;
@@ -73,7 +84,8 @@ export function collectEquippedItemDAGContributions(
   state: GameState,
   entityId: EntityId,
   suppressedBundleIds: ReadonlyArray<string>,
-  activeSelfTags: ReadonlyArray<string>
+  activeSelfTags: ReadonlyArray<string>,
+  actorTotalHd = 1
 ): EquippedItemDAGContributions {
   const equipment = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
   if (!equipment) {
@@ -81,6 +93,7 @@ export function collectEquippedItemDAGContributions(
       modifiers: [],
       grantedTags: [],
       ruleOverrides: [],
+      immunities: [],
       maxDexBonusCap: undefined,
       armorCheckPenalty: 0,
       hasStructuredArmorOrShield: false
@@ -90,23 +103,29 @@ export function collectEquippedItemDAGContributions(
   const modifiers: StatModifier[] = [];
   const grantedTags: string[] = [];
   const ruleOverrides: DnD35RuleOverrideEntry[] = [];
+  const immunities: string[] = [];
   let maxDexBonusCap: number | undefined;
   let armorCheckPenalty = 0;
   let hasStructuredArmorOrShield = false;
 
+  const mergedItems = getDnD35ItemsRegistry(state.campaign);
+  const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
+  const sysEnhancements = sysContent?.itemEnhancements ?? {};
+
   for (const slot of equipment.slots) {
-    if (slot.equippedItem === null || slot.suppressed === true) continue;
+    if (slot.equippedItem === null || slot.suppressed === true || slot.lockedByOverlayId !== undefined) continue;
     const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
     if (!itemComp) continue;
-    const rawItemDef = state.campaign.items[itemComp.itemId] as DnD35ItemDefinition | undefined;
+    const rawItemDef = mergedItems[itemComp.itemId];
     if (!rawItemDef) continue;
-    const itemDef = resolveEffectiveItemDefinition(rawItemDef, state.campaign.items, itemComp);
+    const itemDef = resolveEffectiveItemDefinition(rawItemDef, mergedItems, itemComp);
 
     const itemRoot = `item:${itemDef.id}`;
     const itemTags = itemDef.tags ?? [];
     const isGhostTouch = itemDef.magicalProperties?.ghostTouch === true || itemTags.includes('ghost_touch');
     const isMithral =
       itemDef.specialMaterial === 'mithral' || itemTags.includes('mithral') || itemTags.includes('material:mithral');
+    const enhResolved = resolveEffectiveItemEnhancementBonus(itemDef, itemComp);
 
     if (itemDef.armorStats) {
       hasStructuredArmorOrShield = true;
@@ -115,7 +134,7 @@ export function collectEquippedItemDAGContributions(
       const targetSubStat = isShield ? 'worn_shield_bonus' : 'worn_armor_bonus';
       const baseType = isShield ? 'shield' : 'armor';
       const enhType = isShield ? 'shield_enhancement' : 'armor_enhancement';
-      const enhVal = itemDef.magicalProperties?.enhancementBonus ?? 0;
+      const enhVal = enhResolved.effectiveBonus;
 
       if (itemDef.armorStats.armorBonus > 0) {
         modifiers.push({
@@ -152,19 +171,25 @@ export function collectEquippedItemDAGContributions(
             ? computeMaterialEquipmentStats('mithral').acpReduction
             : mat === 'adamantine' || mat === 'darkwood'
               ? computeMaterialEquipmentStats(mat).acpReduction
-              : enhVal > 0 || mat === 'masterwork' || itemTags.includes('masterwork')
+              : enhResolved.permanentBonus > 0 || mat === 'masterwork' || itemTags.includes('masterwork')
                 ? 1
                 : 0;
         armorCheckPenalty += Math.min(0, rawAcp + matReduction);
       }
     }
 
+    const weaponDamageType = itemDef.category === 'weapon' ? resolveWeaponDamageType(itemDef, itemTags) : undefined;
     const weaponTags =
       itemDef.category === 'weapon'
         ? Array.from(new Set([`weapon:${itemDef.id}`, ...(itemDef.baseItemId ? [`weapon:${itemDef.baseItemId}`] : [])]))
         : [];
 
-    if (itemDef.category === 'weapon' && (itemDef.magicalProperties?.keen === true || itemTags.includes('keen'))) {
+    if (
+      itemDef.category === 'weapon' &&
+      (itemDef.magicalProperties?.keen === true || itemTags.includes('keen')) &&
+      weaponDamageType !== undefined &&
+      isEnhancementCompatibleWithDamageType(sysEnhancements['keen'], weaponDamageType)
+    ) {
       modifiers.push({
         targetStat: 'crit_threat_doubling',
         value: 1,
@@ -207,31 +232,114 @@ export function collectEquippedItemDAGContributions(
       );
     }
 
-    if (itemDef.effectBundle) {
+    const isAttuned =
+      itemDef.attunementDaysRequired === undefined ||
+      (itemComp.attunedSinceDay !== undefined &&
+        readWorldClock(state).day - itemComp.attunedSinceDay >= itemDef.attunementDaysRequired);
+    if (itemDef.attunementDaysRequired !== undefined && isAttuned) {
+      grantedTags.push(`item_attuned:${itemDef.id}`);
+    }
+
+    if (itemDef.effectBundle && isAttuned) {
       const evalRes = evaluateEffectBundle(itemDef.effectBundle, itemRoot, suppressedBundleIds, activeSelfTags);
       modifiers.push(...scopeWeaponModifiers(evalRes.statModifiers, weaponTags));
       grantedTags.push(...evalRes.grantedTags);
       ruleOverrides.push(...evalRes.ruleOverrides);
+      immunities.push(...evalRes.immunities);
     }
 
-    const sysEnhancements =
-      (state.campaign.systemContent?.['itemEnhancements'] as Record<string, DnD35ItemEnhancement> | undefined) ?? {};
-    const enhancementsList = Array.from(
-      new Set([...(itemDef.enhancements ?? []), ...(itemDef.magicalProperties?.enhancements ?? [])])
-    );
+    if (itemComp.combinedEffects && itemComp.combinedEffects.length > 0) {
+      const craftingRules = resolveCraftingRules(sysContent);
+      for (const combined of itemComp.combinedEffects) {
+        const commonDef = craftingRules.commonEffects[combined.effectId];
+        if (!commonDef || !commonDef.allowedTiers.includes(combined.tier)) continue;
+        modifiers.push({
+          targetStat: commonDef.modifierTarget as StatModifier['targetStat'],
+          value: combined.tier,
+          bonusType: commonDef.bonusType,
+          sourceId: `${itemRoot}:mic:${combined.effectId}`,
+          sourcePath: combined.sourcePath ?? `${itemRoot}/mic:${combined.effectId}`,
+          origin: 'su'
+        });
+      }
+    }
+
+    for (const socketEntityId of itemComp.attachedSockets ?? []) {
+      const socketComp = getComponent(state, socketEntityId, ComponentType.Item) as ItemComponent | undefined;
+      const socketDef = socketComp ? getDnD35ItemDefinition(state.campaign, socketComp.itemId) : undefined;
+      if (!socketComp || !socketDef?.effectBundle) continue;
+      const { attachedSockets: _ignored, ...hostWithoutSockets } = itemComp;
+      const compat = validateSocketAttachment(itemDef, hostWithoutSockets, socketDef);
+      if (!compat.valid) continue;
+      const evalRes = evaluateEffectBundle(
+        socketDef.effectBundle,
+        `${itemRoot}/socket:${socketDef.id}`,
+        suppressedBundleIds,
+        activeSelfTags
+      );
+      modifiers.push(...scopeWeaponModifiers(evalRes.statModifiers, weaponTags));
+      grantedTags.push(...evalRes.grantedTags);
+      ruleOverrides.push(...evalRes.ruleOverrides);
+      immunities.push(...evalRes.immunities);
+    }
+
+    for (const overlay of itemComp.itemOverlays ?? []) {
+      for (const oTag of overlay.grantedTags ?? []) {
+        grantedTags.push(oTag);
+      }
+      const overlayMods = (overlay.statModifiers ?? []) as ReadonlyArray<StatModifier>;
+      if (overlayMods.length > 0) {
+        modifiers.push(...scopeWeaponModifiers(overlayMods, weaponTags));
+      }
+    }
+
+    if (itemDef.relicGate) {
+      const deityOk =
+        itemDef.relicGate.deityId === undefined || activeSelfTags.includes(`deity:${itemDef.relicGate.deityId}`);
+      const hdOk = itemDef.relicGate.minHitDice === undefined || actorTotalHd >= itemDef.relicGate.minHitDice;
+      const featOrSlotOk =
+        activeSelfTags.includes(`feat:${itemDef.relicGate.requiredFeatId}`) ||
+        activeSelfTags.includes(`relic_sacrificed:${itemDef.id}`);
+      if (deityOk && hdOk && featOrSlotOk) {
+        const evalRes = evaluateEffectBundle(
+          itemDef.relicGate.relicEffectBundle,
+          `${itemRoot}/relic`,
+          suppressedBundleIds,
+          activeSelfTags
+        );
+        modifiers.push(...scopeWeaponModifiers(evalRes.statModifiers, weaponTags));
+        grantedTags.push(...evalRes.grantedTags);
+        ruleOverrides.push(...evalRes.ruleOverrides);
+        immunities.push(...evalRes.immunities);
+      }
+    }
+
+    const enhancementsList = collectItemEnhancementIds(itemDef, itemComp);
     for (const enhId of enhancementsList) {
       const enh = sysEnhancements[enhId];
+      if (weaponDamageType !== undefined && !isEnhancementCompatibleWithDamageType(enh, weaponDamageType)) {
+        continue;
+      }
       if (enh?.effectBundle) {
         const enhRoot = `${itemRoot}/enh:${enhId}`;
         const evalRes = evaluateEffectBundle(enh.effectBundle, enhRoot, suppressedBundleIds, activeSelfTags);
         modifiers.push(...scopeWeaponModifiers(evalRes.statModifiers, weaponTags));
         grantedTags.push(...evalRes.grantedTags);
         ruleOverrides.push(...evalRes.ruleOverrides);
+        immunities.push(...evalRes.immunities);
       }
     }
   }
 
-  return { modifiers, grantedTags, ruleOverrides, maxDexBonusCap, armorCheckPenalty, hasStructuredArmorOrShield };
+  return {
+    modifiers,
+    grantedTags,
+    ruleOverrides,
+    immunities: Array.from(new Set(immunities)),
+    maxDexBonusCap,
+    armorCheckPenalty,
+    hasStructuredArmorOrShield
+  };
 }
 
 /**
@@ -249,7 +357,8 @@ export function buildActorNaturalWeaponLimbs(
   entityId: EntityId,
   dndData: DnD35EntityData,
   effectiveSize: CreatureSizeCategory,
-  activeModifiers: ReadonlyArray<StatModifier> = dndData.statModifiers ?? []
+  activeModifiers: ReadonlyArray<StatModifier> = dndData.statModifiers ?? [],
+  extraNaturalWeapons: ReadonlyArray<NaturalWeaponDescriptor> = []
 ): ReadonlyArray<NaturalWeaponLimbEntry> {
   const equipment = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
   const handSlotLimbGroups: string[] = [];
@@ -273,7 +382,7 @@ export function buildActorNaturalWeaponLimbs(
   const stepMods = activeModifiers.filter((m) => m.targetStat === 'natural_damage_size_step');
 
   const naturalLimbs: NaturalWeaponLimbEntry[] = [];
-  for (const nw of dndData.naturalWeapons ?? []) {
+  for (const nw of [...(dndData.naturalWeapons ?? []), ...extraNaturalWeapons]) {
     const sizeScaledDice = scaleWeaponDamageDice(nw.damageDice, dndData.sizeCategory, effectiveSize);
     const natTags = Array.from(new Set([`weapon:${nw.id}`, `weapon:${nw.naturalType}`]));
     const stepBonus =
@@ -281,7 +390,9 @@ export function buildActorNaturalWeaponLimbs(
     const scaledDice = stepDamageDiceLadder(sizeScaledDice, stepBonus);
     if ((nw.naturalType === 'claw' || nw.naturalType === 'slam') && nw.count > 1) {
       for (let cIdx = 0; cIdx < nw.count; cIdx++) {
-        const limbGroupId = availableHandLimbs[cIdx] ?? (cIdx === 0 ? 'hand_main' : `hand_off_${cIdx}`);
+        const limbGroupId = nw.limbGroupId
+          ? `${nw.limbGroupId}_${cIdx}`
+          : (availableHandLimbs[cIdx] ?? (cIdx === 0 ? 'hand_main' : `hand_off_${cIdx}`));
         naturalLimbs.push({
           id: nw.id,
           name: nw.name,
@@ -292,17 +403,21 @@ export function buildActorNaturalWeaponLimbs(
           damageType: nw.damageType,
           critThreatMin: nw.critThreatMin,
           critMultiplier: nw.critMultiplier,
+          ...(nw.reachFt !== undefined ? { reachFt: nw.reachFt } : {}),
           ...(nw.riders !== undefined ? { riders: nw.riders } : {})
         });
       }
       continue;
     }
 
-    let limbGroupId: string | undefined;
-    if (nw.naturalType === 'tail_slap' || nw.naturalType === 'tail_sweep' || nw.id.includes('tail'))
-      limbGroupId = 'tail';
-    else if (nw.naturalType === 'claw' || nw.naturalType === 'slam') limbGroupId = availableHandLimbs[0] ?? 'hand_main';
-    else if (nw.naturalType === 'bite' || nw.naturalType === 'gore') limbGroupId = 'head';
+    let limbGroupId: string | undefined = nw.limbGroupId;
+    if (limbGroupId === undefined) {
+      if (nw.naturalType === 'tail_slap' || nw.naturalType === 'tail_sweep' || nw.id.includes('tail'))
+        limbGroupId = 'tail';
+      else if (nw.naturalType === 'claw' || nw.naturalType === 'slam')
+        limbGroupId = availableHandLimbs[0] ?? 'hand_main';
+      else if (nw.naturalType === 'bite' || nw.naturalType === 'gore') limbGroupId = 'head';
+    }
     naturalLimbs.push({
       id: nw.id,
       name: nw.name,
@@ -313,6 +428,7 @@ export function buildActorNaturalWeaponLimbs(
       damageType: nw.damageType,
       critThreatMin: nw.critThreatMin,
       critMultiplier: nw.critMultiplier,
+      ...(nw.reachFt !== undefined ? { reachFt: nw.reachFt } : {}),
       ...(nw.riders !== undefined ? { riders: nw.riders } : {})
     });
   }

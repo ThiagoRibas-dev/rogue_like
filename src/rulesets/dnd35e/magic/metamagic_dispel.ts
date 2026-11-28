@@ -8,6 +8,7 @@ export interface MetamagicSpellModifiers {
   readonly empower?: boolean | undefined;
   readonly maximize?: boolean | undefined;
   readonly extend?: boolean | undefined;
+  readonly persistent?: boolean | undefined;
   readonly widen?: boolean | undefined;
   readonly silent?: boolean | undefined;
   readonly still?: boolean | undefined;

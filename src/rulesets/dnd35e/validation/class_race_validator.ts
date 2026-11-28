@@ -103,6 +103,31 @@ export function validateDnD35eClassesRacesTemplates(
           severity: 'error'
         });
       }
+      for (const [sIdx, stage] of (acf.stagedSwaps ?? []).entries()) {
+        if (stage.level < 1 || stage.level > classDef.maxLevel) {
+          errors.push({
+            path: `systemContent.classes.${classKey}.acfSwaps.${acf.acfId}.stagedSwaps[${sIdx}].level`,
+            message: `ACF "${acf.acfId}" stage at index ${sIdx} on class "${classKey}" has level ${stage.level} outside 1..${classDef.maxLevel}.`,
+            severity: 'error'
+          });
+        }
+        if (stage.replacesFeature && !grantedFeatures.has(stage.replacesFeature)) {
+          errors.push({
+            path: `systemContent.classes.${classKey}.acfSwaps.${acf.acfId}.stagedSwaps[${sIdx}].replacesFeature`,
+            message: `ACF "${acf.acfId}" stage replaces feature "${stage.replacesFeature}" which is never granted in progression.`,
+            severity: 'error'
+          });
+        }
+        const stageHasDetail = classDef.featureDetails && classDef.featureDetails[stage.grantedFeature] !== undefined;
+        const stageHasFeat = sys.feats && sys.feats[stage.grantedFeature] !== undefined;
+        if (!stageHasDetail && !stageHasFeat) {
+          errors.push({
+            path: `systemContent.classes.${classKey}.acfSwaps.${acf.acfId}.stagedSwaps[${sIdx}].grantedFeature`,
+            message: `ACF "${acf.acfId}" stage grants feature "${stage.grantedFeature}" missing from featureDetails and feats.`,
+            severity: 'error'
+          });
+        }
+      }
       if (acf.prerequisites) {
         validatePrerequisiteNodeReferences(
           acf.prerequisites,
@@ -129,6 +154,77 @@ export function validateDnD35eClassesRacesTemplates(
           message: `Class "${classKey}" references unknown classSkill "${skillId}".`,
           severity: 'error'
         });
+      }
+    }
+
+    if (classDef.initiatorProfile) {
+      const prof = classDef.initiatorProfile;
+      for (const swapLvl of prof.swapManeuverAtLevels) {
+        if (swapLvl < 1 || swapLvl > classDef.maxLevel) {
+          errors.push({
+            path: `systemContent.classes.${classKey}.initiatorProfile.swapManeuverAtLevels`,
+            message: `Class "${classKey}" swapManeuverAtLevels contains level ${swapLvl} outside 1..${classDef.maxLevel}.`,
+            severity: 'error'
+          });
+        }
+      }
+      for (let lvl = 1; lvl <= classDef.maxLevel; lvl++) {
+        const key = String(lvl);
+        const known = prof.maneuversKnownByLevel[key];
+        const readied = prof.maneuversReadiedByLevel[key];
+        const granted = prof.maneuversGrantedByLevel?.[key];
+        if (known !== undefined && readied !== undefined && readied > known) {
+          errors.push({
+            path: `systemContent.classes.${classKey}.initiatorProfile.maneuversReadiedByLevel.${key}`,
+            message: `Class "${classKey}" level ${lvl} maneuversReadied (${readied}) exceeds maneuversKnown (${known}).`,
+            severity: 'error'
+          });
+        }
+        if (readied !== undefined && granted !== undefined && granted > readied) {
+          errors.push({
+            path: `systemContent.classes.${classKey}.initiatorProfile.maneuversGrantedByLevel.${key}`,
+            message: `Class "${classKey}" level ${lvl} maneuversGranted (${granted}) exceeds maneuversReadied (${readied}).`,
+            severity: 'error'
+          });
+        }
+      }
+    }
+
+    if (classDef.meldshaperProfile) {
+      const mp = classDef.meldshaperProfile;
+      for (let lvl = 1; lvl <= classDef.maxLevel; lvl++) {
+        const key = String(lvl);
+        if (mp.soulmeldsByClassLevel[key] === undefined) {
+          errors.push({
+            path: `systemContent.classes.${classKey}.meldshaperProfile.soulmeldsByClassLevel.${key}`,
+            message: `Class "${classKey}" meldshaperProfile is missing soulmeldsByClassLevel entry for level ${lvl}.`,
+            severity: 'error'
+          });
+        }
+        if (mp.essentiaByClassLevel[key] === undefined) {
+          errors.push({
+            path: `systemContent.classes.${classKey}.meldshaperProfile.essentiaByClassLevel.${key}`,
+            message: `Class "${classKey}" meldshaperProfile is missing essentiaByClassLevel entry for level ${lvl}.`,
+            severity: 'error'
+          });
+        }
+        if (mp.chakraBindsByClassLevel[key] === undefined) {
+          errors.push({
+            path: `systemContent.classes.${classKey}.meldshaperProfile.chakraBindsByClassLevel.${key}`,
+            message: `Class "${classKey}" meldshaperProfile is missing chakraBindsByClassLevel entry for level ${lvl}.`,
+            severity: 'error'
+          });
+        }
+      }
+      for (const lvlStr of Object.keys(mp.unlockedChakrasByClassLevel)) {
+        const lvl = Number(lvlStr);
+        if (Number.isNaN(lvl) || lvl < 1 || lvl > classDef.maxLevel) {
+          errors.push({
+            path: `systemContent.classes.${classKey}.meldshaperProfile.unlockedChakrasByClassLevel.${lvlStr}`,
+            message: `Class "${classKey}" meldshaperProfile unlockedChakras level "${lvlStr}" outside 1..${classDef.maxLevel}.`,
+            severity: 'error'
+          });
+        }
       }
     }
   }

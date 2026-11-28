@@ -3,23 +3,47 @@
  * Projects combat stances, activated class/domain abilities, and the 12-slot NWN2-style hotbar from live ECS state.
  */
 
+import { buildItemAbilityEffectId } from '../../../constants/protocol_keys.constants.ts';
 import { getComponent } from '../../../core/ecs.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { type ConsoleStanceGroupOption, resolveActiveStanceInGroup } from '../../../systems/stance.system.ts';
 import {
   ComponentType,
   type EquipmentComponent,
+  type FighterComponent,
   type InventoryComponent,
+  type ItemComponent,
+  type PointAllocationComponent,
   type ResourcePoolComponent,
   type ResourcePoolEntry,
-  type TacticalDoctrineComponent
+  type TacticalDeckComponent,
+  type TacticalDoctrineComponent,
+  type TagsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { UIActionEconomyPip, UIHotbarSlot, UIStanceModeEntry } from '../../../types/ui_adapter.types.ts';
+import { isHandWieldSlot } from '../../../utils/equipment.ts';
+import { canAffordActionCost } from '../action_economy.ts';
 import { extractActorTacticalDials } from '../combat/tactical_doctrine.ts';
-import { resolveResourcePoolActionCost } from '../progression/ledger_resource_pools.ts';
+import { DND35E_INCARNUM_KEY, DND35E_MANEUVER_KEY, DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
+import { resolveSoulmeldTeleportProfile } from '../magic/incarnum.ts';
+import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
+import { collectItemEnhancementIds, resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import {
+  buildChannelSpellPickerCandidates,
+  findActiveChannelSpellProfile,
+  findPrimaryMeleeWeaponEntityId
+} from '../magic/channel_spell.ts';
+import {
+  findActorResourcePoolDescriptor,
+  findSystemResourcePoolDescriptor,
+  resolveResourcePoolActionCost
+} from '../progression/ledger_resource_pools.ts';
+import { getDnD35ItemDefinition, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import {
   type DnD35ClassDefinition,
+  type DnD35EffectBundle,
   type DnD35FeatDefinition,
   type DnD35SkillDefinition,
   getDnD35SystemContent,
@@ -129,12 +153,19 @@ export function buildActorStanceModes(
 
   const effectiveFeats = sysFeats ?? getLastLoadedDnD35SystemContent()?.feats;
   for (const featId of dndData.feats ?? []) {
-    for (const act of effectiveFeats?.[featId]?.activatedAbilities ?? []) {
+    const featDef = effectiveFeats?.[featId];
+    const featAbilities = [
+      ...(featDef?.activatedAbilities ?? []),
+      ...(featDef?.effectBundle?.activatedAbilities ?? [])
+    ];
+    for (const act of featAbilities) {
       if (act.toggleGroup) {
+        const activeVal = activeGroups[act.toggleGroup];
+        const isActive = activeVal !== undefined ? activeVal === act.abilityId : act.isDefaultInGroup === true;
         addMode(
           act.abilityId,
           act.shortLabel ?? act.name,
-          activeGroups[act.toggleGroup] === act.abilityId,
+          isActive,
           act.description ?? `${act.name} (${act.toggleGroup})`,
           act.toggleGroup
         );
@@ -145,6 +176,20 @@ export function buildActorStanceModes(
   for (const opt of auraStanceOptions ?? []) {
     const isActive = resolveActiveStanceInGroup(doctrine, opt.groupId, auraStanceOptions, true) === opt.stanceId;
     addMode(opt.stanceId, opt.label, isActive, opt.tooltipText ?? `${opt.label} (${opt.groupId})`, opt.groupId);
+  }
+
+  const effectiveManeuvers = getLastLoadedDnD35SystemContent()?.maneuvers;
+  const activeMartialStanceId = activeGroups[DND35E_MANEUVER_KEY.StanceGroupMartial];
+  for (const stanceId of dndData.knownStances ?? []) {
+    const mDef = effectiveManeuvers?.[stanceId];
+    if (!mDef || mDef.maneuverType !== 'stance') continue;
+    addMode(
+      stanceId,
+      mDef.name,
+      activeMartialStanceId === stanceId,
+      `${mDef.name} (${mDef.discipline.replace(/_/g, ' ')} Lv ${mDef.level} Stance): ${mDef.description}`,
+      DND35E_MANEUVER_KEY.StanceGroupMartial
+    );
   }
   return modes;
 }
@@ -185,9 +230,11 @@ export function buildActorHotbarSlots(
     state && entityId !== undefined
       ? (getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined)
       : undefined;
+  const seenHandItemIds = new Set<EntityId>();
   for (const slot of equip?.slots ?? []) {
-    if (!state || (slot.slotType !== 'main_hand' && slot.slotType !== 'off_hand') || slot.equippedItem === null)
+    if (!state || !isHandWieldSlot(slot) || slot.equippedItem === null || seenHandItemIds.has(slot.equippedItem))
       continue;
+    seenHandItemIds.add(slot.equippedItem);
     const item = mapEntityItemToUI(state, slot.equippedItem, true);
     if (item) {
       pushCand(item.name, item.iconUrl ?? '⚔️', `${item.name} (${slot.id})`, {
@@ -199,10 +246,7 @@ export function buildActorHotbarSlots(
   }
 
   if (state && entityId !== undefined && getComponent(state, entityId, ComponentType.Fighter) !== undefined) {
-    const budget = dndData.actionBudget;
-    const chargeDisabled =
-      budget !== undefined &&
-      (budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 0);
+    const chargeDisabled = !canAffordActionCost(dndData.actionBudget, 'full_round');
     pushCand(
       'Charge',
       '⚡',
@@ -212,17 +256,211 @@ export function buildActorHotbarSlots(
     );
   }
 
-  for (const [poolId, entry] of Object.entries((resourcePools ?? dndData.resourcePools)?.pools ?? {})) {
-    if (entry.max <= 0) continue;
+  if (state && entityId !== undefined) {
+    const hasActiveHarrier = (dndData.companions ?? []).some((comp) => {
+      if (comp.entityId === undefined || !comp.grantedTags?.includes('companion_ability:harry')) return false;
+      const cf = getComponent(state, comp.entityId as EntityId, ComponentType.Fighter) as FighterComponent | undefined;
+      return cf !== undefined && cf.hp > 0;
+    });
+    if (hasActiveHarrier) {
+      const swiftDisabled = !canAffordActionCost(dndData.actionBudget, 'swift');
+      pushCand(
+        'Harry (Swift)',
+        '🦅',
+        'Harrier Harry (Swift Action, 30 ft): Command your harrier to distract a target (-2 AC on failed Will save).',
+        { kind: 'ability', id: 'harrier_harry', verb: 'order_harry' },
+        swiftDisabled
+      );
+    }
+  }
+
+  if (state && entityId !== undefined) {
+    const channelMatch = findActiveChannelSpellProfile(state, entityId, sys);
+    if (channelMatch) {
+      const primaryMelee = findPrimaryMeleeWeaponEntityId(state, entityId);
+      const candidates = buildChannelSpellPickerCandidates(state, entityId, channelMatch.profile, sys);
+      const actionLabel = ACTION_COST_LABELS[channelMatch.profile.actionCost] ?? channelMatch.profile.actionCost;
+      const actionUnavailable = !canAffordActionCost(dndData.actionBudget, channelMatch.profile.actionCost);
+      pushCand(
+        channelMatch.profile.name,
+        '✨',
+        `${channelMatch.profile.name} (${actionLabel}): Store a creature-targeting spell into your equipped melee weapon.`,
+        { kind: 'ability', id: 'channel_spell' },
+        primaryMelee === undefined || candidates.length === 0 || actionUnavailable
+      );
+    }
+  }
+
+  if (state && entityId !== undefined && sys?.maneuvers) {
+    const deckComp = getComponent(state, entityId, ComponentType.TacticalDeck) as TacticalDeckComponent | undefined;
+    if (deckComp) {
+      const situational = resolveEntitySituationalTagContext(state, entityId, dndData as DnD35EntityData);
+      const rawTags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+      const selfTags = projectDnD35ActorSemanticTags(
+        dndData as DnD35EntityData,
+        rawTags,
+        situational,
+        sys.classes,
+        sys.skills,
+        sys.domains,
+        sys.feats,
+        sys.conditionEffects
+      );
+      const seenGranted = new Set<string>();
+      for (const deck of Object.values(deckComp.decks)) {
+        for (const mId of deck.grantedIds) {
+          if (seenGranted.has(mId)) continue;
+          seenGranted.add(mId);
+          const mDef = sys.maneuvers[mId];
+          if (!mDef) continue;
+          const costUnavailable = !canAffordActionCost(dndData.actionBudget, mDef.actionCost);
+          const condBlocked =
+            mDef.initiationCondition !== undefined &&
+            !matchesEntityTagCondition(mDef.initiationCondition, undefined, undefined, selfTags);
+          const actionLabel = ACTION_COST_LABELS[mDef.actionCost] ?? mDef.actionCost;
+          pushCand(
+            mDef.name,
+            '⚔️',
+            `${mDef.name} [Granted] (${actionLabel}, ${mDef.discipline.replace(/_/g, ' ')} ${mDef.level}): ${mDef.description}`,
+            { kind: 'ability', id: `${DND35E_MANEUVER_KEY.EffectPrefixManeuver}${mId}` },
+            costUnavailable || condBlocked
+          );
+        }
+      }
+    }
+  }
+
+  if (state && entityId !== undefined && sys?.soulmelds && (dndData.shapedSoulmelds?.length ?? 0) > 0) {
+    const pointComp = getComponent(state, entityId, ComponentType.PointAllocation) as
+      PointAllocationComponent | undefined;
+    for (const meldId of dndData.shapedSoulmelds ?? []) {
+      const meldDef = sys.soulmelds[meldId];
+      if (!meldDef?.teleportAbility) continue;
+      const resolvedTp = resolveSoulmeldTeleportProfile(dndData as DnD35EntityData, pointComp, meldDef);
+      if (!resolvedTp) continue;
+      const actionLabel = ACTION_COST_LABELS[resolvedTp.actionCost] ?? resolvedTp.actionCost;
+      const isDisabled = !canAffordActionCost(dndData.actionBudget, resolvedTp.actionCost);
+      pushCand(
+        `${meldDef.name} (${resolvedTp.maxRangeFt} ft)`,
+        '🌀',
+        `${meldDef.teleportAbility.name} (${actionLabel}, ${resolvedTp.maxRangeFt} ft): ${meldDef.description}`,
+        { kind: 'ability', id: `${DND35E_INCARNUM_KEY.EffectPrefixSoulmeld}${meldId}` },
+        isDisabled
+      );
+    }
+  }
+
+  const allPools = (resourcePools ?? dndData.resourcePools)?.pools ?? {};
+  for (const [poolId, entry] of Object.entries(allPools)) {
+    if (poolId === DND35E_PSIONICS_KEY.PowerPointsPoolId) continue;
+    const isUnlimited = entry.unlimitedUses === true;
+    const fuelTag = entry.fuelPoolTag;
+    const fuelCost = entry.fuelPoolCost ?? 1;
+    if (entry.max <= 0 && !isUnlimited && fuelTag === undefined) continue;
+
+    const fuelAvailable =
+      fuelTag !== undefined
+        ? Object.values(allPools).reduce(
+            (sum, other) => (other.poolTags?.includes(fuelTag) ? sum + other.current : sum),
+            0
+          )
+        : 0;
     const displayName = entry.label ?? poolId.replace(/_/g, ' ');
     const actionType = ACTION_COST_LABELS[resolveResourcePoolActionCost(poolId, entry, sys)] ?? 'Standard Action';
+    const poolAction =
+      (sys
+        ? findActorResourcePoolDescriptor(dndData as DnD35EntityData, poolId, sys)?.poolDesc.poolAction
+        : undefined) ?? findSystemResourcePoolDescriptor(poolId, sys)?.poolDesc.poolAction;
+    const bwCooldown =
+      poolAction?.kind === 'breath_weapon_mode' ? Math.max(0, dndData.breathCooldownRemainingRounds ?? 0) : 0;
+    const isMetaBreathToggle = poolAction?.kind === 'toggle_meta_breath';
+    const isMetaBreathOn = isMetaBreathToggle && dndData.entanglingExhalationActive === true;
+
+    const slotLabel =
+      bwCooldown > 0
+        ? `${displayName} (CD ${bwCooldown}r)`
+        : isMetaBreathToggle
+          ? `${displayName} (${isMetaBreathOn ? 'ON' : 'OFF'})`
+          : isUnlimited
+            ? displayName
+            : entry.max > 0
+              ? `${displayName} (${entry.current}/${entry.max})`
+              : `${displayName} (${Math.floor(fuelAvailable / fuelCost)})`;
+    const slotTooltip =
+      bwCooldown > 0
+        ? `${displayName}: Recharging (${bwCooldown} round(s) remaining) (${actionType})`
+        : isMetaBreathToggle
+          ? `${displayName}: ${isMetaBreathOn ? 'Armed (half damage + entangled/burn)' : 'Disarmed'} (${actionType})`
+          : isUnlimited
+            ? `${displayName} (${actionType})`
+            : entry.max > 0
+              ? `${displayName}: ${entry.current}/${entry.max} uses remaining${fuelTag ? ` (or ${fuelCost} ${fuelTag}, ${fuelAvailable} avail.)` : ''} (${actionType})`
+              : `${displayName}: fueled by ${fuelTag} (${fuelAvailable} avail., ${fuelCost}/use) (${actionType})`;
+    const isDisabled =
+      bwCooldown > 0 ||
+      (isUnlimited ? false : entry.current <= 0 && (fuelTag === undefined || fuelAvailable < fuelCost));
     pushCand(
-      `${displayName} (${entry.current}/${entry.max})`,
+      slotLabel,
       entry.icon ?? getPoolAbilityIcon(poolId),
-      `${displayName}: ${entry.current}/${entry.max} uses remaining (${actionType})`,
-      { kind: 'ability', id: poolId, remainingCount: entry.current },
-      entry.current <= 0
+      slotTooltip,
+      {
+        kind: 'ability',
+        id: poolId,
+        remainingCount: entry.max > 0 ? entry.current : Math.floor(fuelAvailable / fuelCost)
+      },
+      isDisabled
     );
+  }
+
+  if (state && equip) {
+    const mergedItems = getDnD35ItemsRegistry(state.campaign);
+    const enhReg = sys?.itemEnhancements ?? {};
+    const seenEquippedItems = new Set<EntityId>();
+    for (const slot of equip.slots) {
+      if (slot.equippedItem === null || seenEquippedItems.has(slot.equippedItem)) continue;
+      seenEquippedItems.add(slot.equippedItem);
+      const itemEntId = slot.equippedItem;
+      const itemComp = getComponent(state, itemEntId, ComponentType.Item) as ItemComponent | undefined;
+      const rawDef = itemComp ? getDnD35ItemDefinition(state.campaign, itemComp.itemId) : undefined;
+      if (!itemComp || !rawDef) continue;
+      const effDef = resolveEffectiveItemDefinition(rawDef, mergedItems, itemComp);
+      const itemPools = getComponent(state, itemEntId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+
+      const bundles: DnD35EffectBundle[] = [];
+      if (effDef.effectBundle) bundles.push(effDef.effectBundle);
+      for (const enhId of collectItemEnhancementIds(effDef, itemComp)) {
+        const eb = enhReg[enhId]?.effectBundle;
+        if (eb) bundles.push(eb);
+      }
+
+      const seenAbilityIds = new Set<string>();
+      for (const bundle of bundles) {
+        for (const ab of bundle.activatedAbilities) {
+          if (seenAbilityIds.has(ab.abilityId)) continue;
+          seenAbilityIds.add(ab.abilityId);
+          const poolId = ab.usageLimitPoolId ?? bundle.resourcePool?.poolId;
+          const livePool = poolId !== undefined ? itemPools?.pools[poolId] : undefined;
+          const current = livePool?.current ?? (poolId !== undefined ? bundle.resourcePool?.maxBase : undefined);
+          const max = livePool?.max ?? (poolId !== undefined ? bundle.resourcePool?.maxBase : undefined);
+          const chargeCost = ab.chargeCost ?? 1;
+          const baseName = ab.shortLabel ?? ab.name;
+          const label = current !== undefined && max !== undefined ? `${baseName} (${current}/${max})` : baseName;
+          const actionLabel = ACTION_COST_LABELS[ab.actionCost] ?? ab.actionCost;
+          const isDisabled = current !== undefined && current < chargeCost;
+          pushCand(
+            label,
+            '🔮',
+            `${effDef.name}: ${ab.name} (${actionLabel}${chargeCost > 1 ? `, ${chargeCost} charges` : ''})`,
+            {
+              kind: 'ability',
+              id: buildItemAbilityEffectId(itemEntId, ab.abilityId),
+              ...(current !== undefined ? { remainingCount: current } : {})
+            },
+            isDisabled
+          );
+        }
+      }
+    }
   }
 
   for (const [classId, book] of Object.entries(dndData.spellbooksByClass ?? {})) {

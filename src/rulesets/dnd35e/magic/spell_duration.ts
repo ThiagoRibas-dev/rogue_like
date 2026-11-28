@@ -148,6 +148,7 @@ export function parseSpellDurationTurns(
   casterLevel: number,
   options?: {
     readonly extend?: boolean | undefined;
+    readonly persistent?: boolean | undefined;
     readonly fallbackRoundsForCondition?: boolean | undefined;
     readonly isConditionOrBuffSpell?: boolean | undefined;
     readonly clock?: TurnDurationScale | undefined;
@@ -156,6 +157,13 @@ export function parseSpellDurationTurns(
   const cl = Math.max(1, casterLevel);
   const mults = buildDurationMultipliers(options?.clock ?? DND35E_DEFAULT_WORLD_CLOCK_CONFIG);
   const raw = (rawDuration ?? 'instantaneous').trim().toLowerCase().replace(/_/g, ' ');
+  if (options?.persistent === true && raw.length > 0 && raw !== 'instantaneous' && !raw.includes('discharged')) {
+    return {
+      durationTurns: Math.max(MIN_ACTIVE_SPELL_DURATION_ROUNDS, mults.turnsPerDay),
+      isPermanent: false,
+      isConcentration: false
+    };
+  }
   if (!raw || raw === 'instantaneous') {
     if (options?.fallbackRoundsForCondition === true) {
       const base = DEFAULT_INSTANTANEOUS_CONDITION_DURATION_ROUNDS;

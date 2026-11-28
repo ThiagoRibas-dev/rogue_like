@@ -1,11 +1,227 @@
 import { addComponent, getComponent, removeComponent } from '../../../core/ecs.ts';
-import { ComponentType, type ResourcePoolComponent, type ResourcePoolEntry } from '../../../types/components.types.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import {
+  ComponentType,
+  type EquipmentComponent,
+  type InventoryComponent,
+  type ItemComponent,
+  type ResourcePoolComponent,
+  type ResourcePoolEntry
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import { DND35E_POOL_TAG, DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { BREATH_WEAPON_POOL_PREFIX, resolveActorBreathWeaponModes } from '../families/dragon_tier_effects.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
-import { collectClassFeaturesUpToLevel } from '../progression.ts';
+import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
+import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
+import { resolveEntitySituationalTagContext } from '../semantic_tags_context.ts';
+import { resolveDnD35eRulesetOptions } from '../srd_registry.ts';
 import type { AbilityId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
-import { type DnD35SystemContent, getLastLoadedDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import {
+  DEFAULT_DND35E_RULESET_OPTIONS,
+  type DnD35ItemDefinition,
+  type DnD35ResourcePoolDescriptor,
+  type DnD35RulesetOptions,
+  type DnD35SystemContent,
+  getLastLoadedDnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
+import { computeActionPointPoolMax } from './action_points.ts';
+
+/**
+ * Looks up the declarative `DnD35ResourcePoolDescriptor` on an actor's active classes, domains, or feats
+ * matching `poolId` without hardcoding content IDs.
+ */
+export function findActorResourcePoolDescriptor(
+  dndData: Pick<
+    DnD35EntityData,
+    | 'tracks'
+    | 'domains'
+    | 'feats'
+    | 'selectedAcfs'
+    | 'tradedDomainPowers'
+    | 'appliedTemplateIds'
+    | 'raceId'
+    | 'ageCategoryId'
+  >,
+  poolId: string,
+  sysContent?: DnD35SystemContent | null
+):
+  | {
+      readonly poolDesc: DnD35ResourcePoolDescriptor;
+      readonly label: string;
+      readonly owningClassId?: string;
+    }
+  | undefined {
+  const effectiveSys = sysContent ?? getLastLoadedDnD35SystemContent();
+  if (!effectiveSys) return undefined;
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = effectiveSys.classes?.[track.trackId];
+    if (!cls) continue;
+    const activeFeats = collectClassFeaturesUpToLevel(cls, track.levels, dndData.selectedAcfs ?? []);
+    for (const detail of Object.values(cls.featureDetails ?? {})) {
+      if (detail.resourcePool?.poolId === poolId && activeFeats.includes(detail.id)) {
+        return { poolDesc: detail.resourcePool, label: detail.name, owningClassId: cls.id };
+      }
+    }
+  }
+  for (const domId of dndData.domains ?? []) {
+    if (dndData.tradedDomainPowers?.includes(domId)) continue;
+    const dom = effectiveSys.domains?.[domId];
+    const rp = dom?.resourcePool ?? dom?.grantedPowerBundle?.resourcePool;
+    if (rp?.poolId === poolId && dom) {
+      return { poolDesc: rp, label: dom.name };
+    }
+  }
+  for (const rawFeatId of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    const featDef = effectiveSys.feats?.[rawFeatId] ?? effectiveSys.feats?.[baseFeatId];
+    const rp = featDef?.effectBundle?.resourcePool;
+    if (rp?.poolId === poolId && featDef) {
+      return { poolDesc: rp, label: featDef.name };
+    }
+  }
+  for (const tplId of dndData.appliedTemplateIds ?? []) {
+    const rsa = effectiveSys.templates?.[tplId]?.rangedSpecialAttack;
+    if (rsa && rsa.abilityId === poolId) {
+      return {
+        label: rsa.name,
+        poolDesc: {
+          poolId: rsa.abilityId,
+          maxBase: 1,
+          refreshCycle: 'rest_8h',
+          actionCost: rsa.actionCost,
+          unlimitedUses: true,
+          poolTags: ['template_special_attack'],
+          poolAction: {
+            kind: 'ranged_touch_ray',
+            rangeFt: rsa.rangeFt,
+            dicePerTwoHd: rsa.dicePerTwoHd,
+            maxDice: rsa.maxDice,
+            dieSides: rsa.dieSides,
+            damageType: rsa.damageType,
+            targetTagsAll: rsa.targetTagsAll
+          }
+        }
+      };
+    }
+  }
+  if (poolId.startsWith(BREATH_WEAPON_POOL_PREFIX)) {
+    const modeId = poolId.slice(BREATH_WEAPON_POOL_PREFIX.length);
+    for (const raceDef of Object.values(effectiveSys.races ?? {})) {
+      const mode = raceDef.breathWeapons?.find((m) => m.modeId === modeId);
+      if (mode) {
+        return {
+          label: mode.name,
+          poolDesc: {
+            poolId,
+            maxBase: mode.usesPerDay ?? 1,
+            refreshCycle: mode.usesPerDay !== undefined ? 'rest_8h' : 'round',
+            actionCost: 'standard',
+            unlimitedUses: mode.usesPerDay === undefined,
+            poolTags: ['breath_weapon'],
+            poolAction: {
+              kind: 'breath_weapon_mode',
+              modeId: mode.modeId
+            }
+          }
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Looks up a declarative `DnD35ResourcePoolDescriptor` anywhere in `sysContent` (classes, domains, feats)
+ * by `poolId` for actors holding an owned `ResourcePoolEntry` in `ResourcePoolComponent`.
+ */
+export function findSystemResourcePoolDescriptor(
+  poolId: string,
+  sysContent?: DnD35SystemContent | null
+):
+  | {
+      readonly poolDesc: DnD35ResourcePoolDescriptor;
+      readonly label: string;
+      readonly owningClassId?: string;
+    }
+  | undefined {
+  const effectiveSys = sysContent ?? getLastLoadedDnD35SystemContent();
+  if (!effectiveSys) return undefined;
+  for (const cls of Object.values(effectiveSys.classes ?? {})) {
+    for (const detail of Object.values(cls.featureDetails ?? {})) {
+      if (detail.resourcePool?.poolId === poolId) {
+        return { poolDesc: detail.resourcePool, label: detail.name, owningClassId: cls.id };
+      }
+    }
+  }
+  for (const dom of Object.values(effectiveSys.domains ?? {})) {
+    const rp = dom.resourcePool ?? dom.grantedPowerBundle?.resourcePool;
+    if (rp?.poolId === poolId) {
+      return { poolDesc: rp, label: dom.name };
+    }
+  }
+  for (const featDef of Object.values(effectiveSys.feats ?? {})) {
+    const rp = featDef.effectBundle?.resourcePool;
+    if (rp?.poolId === poolId) {
+      return { poolDesc: rp, label: featDef.name };
+    }
+  }
+  for (const tplDef of Object.values(effectiveSys.templates ?? {})) {
+    const rsa = tplDef.rangedSpecialAttack;
+    if (rsa && rsa.abilityId === poolId) {
+      return {
+        label: rsa.name,
+        poolDesc: {
+          poolId: rsa.abilityId,
+          maxBase: 1,
+          refreshCycle: 'rest_8h',
+          actionCost: rsa.actionCost,
+          unlimitedUses: true,
+          poolTags: ['template_special_attack'],
+          poolAction: {
+            kind: 'ranged_touch_ray',
+            rangeFt: rsa.rangeFt,
+            dicePerTwoHd: rsa.dicePerTwoHd,
+            maxDice: rsa.maxDice,
+            dieSides: rsa.dieSides,
+            damageType: rsa.damageType,
+            targetTagsAll: rsa.targetTagsAll
+          }
+        }
+      };
+    }
+  }
+  if (poolId.startsWith(BREATH_WEAPON_POOL_PREFIX)) {
+    const modeId = poolId.slice(BREATH_WEAPON_POOL_PREFIX.length);
+    for (const raceDef of Object.values(effectiveSys.races ?? {})) {
+      const mode = raceDef.breathWeapons?.find((m) => m.modeId === modeId);
+      if (mode) {
+        return {
+          label: mode.name,
+          poolDesc: {
+            poolId,
+            maxBase: mode.usesPerDay ?? 1,
+            refreshCycle: mode.usesPerDay !== undefined ? 'rest_8h' : 'round',
+            actionCost: 'standard',
+            unlimitedUses: mode.usesPerDay === undefined,
+            poolTags: ['breath_weapon'],
+            poolAction: {
+              kind: 'breath_weapon_mode',
+              modeId: mode.modeId
+            }
+          }
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Looks up a declarative `DnD35ResourcePoolDescriptor` anywhere in `sysContent` (classes, domains, feats)
 
 /**
  * Resolves the canonical action cost of a resource pool entry from the entry itself or from
@@ -45,12 +261,66 @@ const POOL_MODIFIER_TARGET_ALIASES: Readonly<Record<string, ReadonlyArray<string
   turn_undead: ['turn_attempts_per_day']
 };
 
-/**
- * Resolves unconditional `StatModifier` bonuses targeting a modular resource pool capacity
- * (`<poolId>`, `<poolId>_uses`, `<poolId>_per_day`, `<poolId>_attempts_per_day`, or canonical aliases)
- * via the D&D 3.5e 18-type bonus stacking engine.
- */
-function resolvePoolModifierBonus(poolId: string, statModifiers: ReadonlyArray<StatModifier> | undefined): number {
+interface PoolMetaRecord {
+  readonly poolTags: Set<string>;
+  readonly creatureKind?: string | undefined;
+}
+
+function deduplicateSameSourcePoolModifiers(
+  modifiers: ReadonlyArray<StatModifier>,
+  allowSameSourceStacking: boolean
+): ReadonlyArray<StatModifier> {
+  if (allowSameSourceStacking) return modifiers;
+  const bestByKey = new Map<string, StatModifier>();
+  const unkeyed: StatModifier[] = [];
+  for (const mod of modifiers) {
+    if (!mod.sameSourceStackKey) {
+      unkeyed.push(mod);
+      continue;
+    }
+    const existing = bestByKey.get(mod.sameSourceStackKey);
+    if (!existing || mod.value > existing.value) {
+      bestByKey.set(mod.sameSourceStackKey, mod);
+    }
+  }
+  return [...unkeyed, ...bestByKey.values()];
+}
+
+function doesPoolReceiveTagBoost(
+  poolId: string,
+  tag: string,
+  orderedPoolIds: ReadonlyArray<string>,
+  poolMeta: Readonly<Record<string, PoolMetaRecord>>,
+  distribution: DnD35RulesetOptions['turningPoolBoostDistribution'],
+  preferredPoolId?: string
+): boolean {
+  const matching = orderedPoolIds.filter((id) => poolMeta[id]?.poolTags.has(tag));
+  if (matching.length === 0 || !matching.includes(poolId)) return false;
+  switch (distribution) {
+    case 'per_matching_pool':
+      return true;
+    case 'single_designated_pool': {
+      const designated = preferredPoolId && matching.includes(preferredPoolId) ? preferredPoolId : matching[0];
+      return poolId === designated;
+    }
+    case 'per_creature_kind': {
+      const kind = poolMeta[poolId]?.creatureKind ?? poolId;
+      const sameKind = matching.filter((id) => (poolMeta[id]?.creatureKind ?? id) === kind);
+      const chosen = preferredPoolId && sameKind.includes(preferredPoolId) ? preferredPoolId : sameKind[0];
+      return poolId === chosen;
+    }
+  }
+}
+
+function resolvePoolModifierBonus(
+  poolId: string,
+  statModifiers: ReadonlyArray<StatModifier> | undefined,
+  allowSameSourceStacking = false,
+  actorSelfTags?: ReadonlyArray<string>,
+  orderedPoolIds: ReadonlyArray<string> = [],
+  poolMeta: Readonly<Record<string, PoolMetaRecord>> = {},
+  distribution: DnD35RulesetOptions['turningPoolBoostDistribution'] = 'per_matching_pool'
+): number {
   if (!statModifiers || statModifiers.length === 0) return 0;
   const acceptedTargets = new Set<string>([
     poolId,
@@ -59,34 +329,213 @@ function resolvePoolModifierBonus(poolId: string, statModifiers: ReadonlyArray<S
     `${poolId}_attempts_per_day`,
     ...(POOL_MODIFIER_TARGET_ALIASES[poolId] ?? [])
   ]);
-  const matching = statModifiers.filter((m) => m.condition === undefined && acceptedTargets.has(m.targetStat));
-  return matching.length > 0 ? resolveTypedModifiers(matching) : 0;
+  const resolvePreferredTargetPool = (targetStat: string): string | undefined => {
+    for (const candidateId of orderedPoolIds) {
+      if (
+        targetStat === candidateId ||
+        targetStat === `${candidateId}_uses` ||
+        targetStat === `${candidateId}_per_day` ||
+        targetStat === `${candidateId}_attempts_per_day` ||
+        (POOL_MODIFIER_TARGET_ALIASES[candidateId]?.includes(targetStat) ?? false)
+      ) {
+        return candidateId;
+      }
+    }
+    return undefined;
+  };
+  const matching = deduplicateSameSourcePoolModifiers(
+    statModifiers.filter((m) => {
+      const condOk =
+        m.condition === undefined ||
+        (actorSelfTags !== undefined && matchesEntityTagCondition(m.condition, undefined, undefined, actorSelfTags));
+      if (!condOk) return false;
+
+      if (m.targetPoolTag !== undefined) {
+        const preferred = resolvePreferredTargetPool(m.targetStat);
+        return doesPoolReceiveTagBoost(poolId, m.targetPoolTag, orderedPoolIds, poolMeta, distribution, preferred);
+      }
+      if (m.targetStat === 'turn_attempts_per_day') {
+        const preferred = resolvePreferredTargetPool(m.targetStat);
+        return doesPoolReceiveTagBoost(
+          poolId,
+          DND35E_POOL_TAG.TurnUndeadEquivalent,
+          orderedPoolIds,
+          poolMeta,
+          distribution,
+          preferred
+        );
+      }
+      return acceptedTargets.has(m.targetStat);
+    }),
+    allowSameSourceStacking
+  );
+  return matching.length > 0
+    ? resolveTypedModifiers(matching, actorSelfTags ? { selfTags: actorSelfTags } : undefined)
+    : 0;
+}
+
+/** Collects conditional & slotless item resource pool modifiers (e.g., Reliquary Holy Symbol, Nightstick). */
+export function collectActorItemPoolModifiers(
+  state: GameState,
+  entityId: EntityId,
+  dndData: DnD35EntityData,
+  sysContent: DnD35SystemContent
+): { readonly modifiers: ReadonlyArray<StatModifier>; readonly selfTags: ReadonlyArray<string> } {
+  const situ = resolveEntitySituationalTagContext(state, entityId, dndData);
+  const selfTags = projectDnD35ActorSemanticTags(
+    dndData,
+    [],
+    situ,
+    sysContent.classes,
+    sysContent.skills,
+    sysContent.domains,
+    sysContent.feats,
+    sysContent.conditionEffects
+  );
+  const equipment = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  const inventory = getComponent(state, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
+
+  const candidateItemIds: Array<{ readonly id: EntityId; readonly equipped: boolean }> = [];
+  const seen = new Set<EntityId>();
+  for (const slot of equipment?.slots ?? []) {
+    if (slot.equippedItem !== null && slot.suppressed !== true && !seen.has(slot.equippedItem)) {
+      seen.add(slot.equippedItem);
+      candidateItemIds.push({ id: slot.equippedItem, equipped: true });
+    }
+  }
+  for (const itemId of inventory?.items ?? []) {
+    if (!seen.has(itemId)) {
+      seen.add(itemId);
+      candidateItemIds.push({ id: itemId, equipped: false });
+    }
+  }
+
+  const modifiers: StatModifier[] = [];
+  for (const { id: itemEntityId, equipped } of candidateItemIds) {
+    const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+    if (!itemComp) continue;
+    const itemDef = (sysContent.items[itemComp.itemId] ?? state.campaign.items[itemComp.itemId]) as
+      DnD35ItemDefinition | undefined;
+    if (!itemDef) continue;
+    // Slotted items require equipping; slotless items (equippable === undefined, e.g. Nightstick) work while carried.
+    if (itemDef.equippable !== undefined && !equipped) continue;
+
+    for (let idx = 0; idx < (itemDef.conditionalPoolBonuses ?? []).length; idx++) {
+      const bonus = itemDef.conditionalPoolBonuses[idx]!;
+      modifiers.push({
+        targetStat: bonus.poolId as StatModifier['targetStat'],
+        value: bonus.value,
+        bonusType: 'untyped',
+        sourceId: `item:${itemDef.id}:pool:${idx}`,
+        sourcePath: `item:${itemDef.id}/pool:${bonus.poolId}:${idx}`,
+        origin: 'su',
+        ...(bonus.sameSourceStackKey !== undefined ? { sameSourceStackKey: bonus.sameSourceStackKey } : {}),
+        ...(bonus.targetPoolTag !== undefined ? { targetPoolTag: bonus.targetPoolTag } : {}),
+        ...(bonus.condition !== undefined ? { condition: bonus.condition } : {})
+      });
+    }
+  }
+
+  return { modifiers, selfTags };
 }
 
 /**
- * Computes a `ResourcePoolComponent` strictly from active class features and domains that
- * explicitly declare a `resourcePool` block in system JSON, incorporating unconditional
- * pool modifiers (e.g. Extra Turning) and preserving remaining `current` charges across
- * rebuilds/level-ups when `previousPoolComp` is supplied.
+ * Computes a `ResourcePoolComponent` from active class features, domains, Skill Tricks, and
+ * campaign Action Point settings, incorporating unconditional pool modifiers and preserving
+ * remaining `current` charges across rebuilds/level-ups when `previousPoolComp` is supplied.
  *
  * @param dndData Actor's hydrated D&D 3.5e entity data.
  * @param sysContent Loaded D&D 3.5e system content.
  * @param previousPoolComp Optional existing `ResourcePoolComponent` to preserve spent uses.
- * @returns Hydrated `ResourcePoolComponent`, or `undefined` if no active feature/domain defines a `resourcePool`.
+ * @param rulesetOptions Optional campaign `DnD35RulesetOptions`.
+ * @returns Hydrated `ResourcePoolComponent`, or `undefined` if no pools are active.
  */
 export function buildActorResourcePoolsComponent(
   dndData: DnD35EntityData,
   sysContent: DnD35SystemContent,
-  previousPoolComp?: ResourcePoolComponent
+  previousPoolComp?: ResourcePoolComponent,
+  rulesetOptions: DnD35RulesetOptions = DEFAULT_DND35E_RULESET_OPTIONS,
+  itemPoolContext?: {
+    readonly modifiers: ReadonlyArray<StatModifier>;
+    readonly selfTags?: ReadonlyArray<string> | undefined;
+  }
 ): ResourcePoolComponent | undefined {
   const pools: Record<string, ResourcePoolEntry> = {};
+  const poolMeta: Record<string, PoolMetaRecord> = {};
   const suppressedIds = dndData.suppressedBundleIds ?? [];
+  const tradedPowers = dndData.tradedDomainPowers ?? [];
+  const resolvePoolFuelSpec = (rp: {
+    readonly unlimitedUses?: boolean | undefined;
+    readonly fuelPoolTag?: string | undefined;
+    readonly fuelPoolCost?: number | undefined;
+    readonly poolAction?:
+      | {
+          readonly kind: string;
+          readonly smiteProfile?: {
+            readonly alternatePoolTag?: string | undefined;
+            readonly alternatePoolCost: number;
+          };
+          readonly extraUsePoolTag?: string | undefined;
+          readonly extraUsePoolCost?: number | undefined;
+          readonly alternatePoolTag?: string | undefined;
+          readonly alternatePoolCost?: number | undefined;
+        }
+      | undefined;
+  }): {
+    readonly unlimitedUses: boolean;
+    readonly fuelPoolTag?: string | undefined;
+    readonly fuelPoolCost?: number | undefined;
+  } => {
+    const action = rp.poolAction;
+    const unlimitedUses =
+      rp.unlimitedUses === true ||
+      action?.kind === 'spell_slot_sacrifice_buff' ||
+      action?.kind === 'shed_negative_level_will';
+    const fuelPoolTag =
+      rp.fuelPoolTag ??
+      (action?.kind === 'arm_smite'
+        ? action.smiteProfile?.alternatePoolTag
+        : action?.kind === 'modal_allocation_buff'
+          ? action.extraUsePoolTag
+          : action?.kind === 'status_buff' || action?.kind === 'aoe_remove_negative_levels_turning'
+            ? action.alternatePoolTag
+            : undefined);
+    const fuelPoolCost =
+      rp.fuelPoolCost ??
+      (action?.kind === 'arm_smite'
+        ? action.smiteProfile?.alternatePoolCost
+        : action?.kind === 'modal_allocation_buff'
+          ? action.extraUsePoolCost
+          : action?.kind === 'status_buff' || action?.kind === 'aoe_remove_negative_levels_turning'
+            ? action.alternatePoolCost
+            : undefined);
+    return {
+      unlimitedUses,
+      ...(fuelPoolTag !== undefined ? { fuelPoolTag } : {}),
+      ...(fuelPoolCost !== undefined ? { fuelPoolCost } : {})
+    };
+  };
+
+  const registerPoolMeta = (poolId: string, tags: ReadonlyArray<string> | undefined, creatureKind?: string): void => {
+    const prev = poolMeta[poolId];
+    const mergedTags = new Set<string>(prev?.poolTags ?? []);
+    for (const t of tags ?? []) mergedTags.add(t);
+    const resolvedKind =
+      creatureKind ??
+      prev?.creatureKind ??
+      (mergedTags.has(DND35E_POOL_TAG.TurnUndeadEquivalent) ? 'undead' : undefined);
+    poolMeta[poolId] = {
+      poolTags: mergedTags,
+      ...(resolvedKind !== undefined ? { creatureKind: resolvedKind } : {})
+    };
+  };
 
   const getAbilityMod = (ab: AbilityId): number => {
     const score = computeEffectiveAbilityScore(dndData.abilityScores[ab]);
     return score === null ? 0 : computeAbilityModifier(score);
   };
 
+  const duplicatePoolUpgrades: Array<{ readonly poolId: string; readonly deltaMax: number }> = [];
   for (const track of dndData.tracks) {
     if (track.levels <= 0) continue;
     const classDef = sysContent.classes[track.trackId];
@@ -96,14 +545,28 @@ export function buildActorResourcePoolsComponent(
     for (const featId of trackFeatures) {
       if (suppressedIds.includes(featId)) continue;
       const detail = classDef.featureDetails[featId];
+      if (detail?.grantsBonusDomain?.upgradePoolOnDuplicate && detail.grantsBonusDomain.preferredDomainId) {
+        const prefId = detail.grantsBonusDomain.preferredDomainId;
+        const baseHad = (dndData.baseDomains ?? []).includes(prefId);
+        const historyAdded = (dndData.levelHistory ?? []).some((rec) => rec.addedDomains?.includes(prefId));
+        if (baseHad || historyAdded) {
+          duplicatePoolUpgrades.push(detail.grantsBonusDomain.upgradePoolOnDuplicate);
+        }
+      }
       const rp = detail?.resourcePool;
       if (!rp) continue;
 
+      const explicitMatrixVal = rp.maxByClassLevel?.[String(track.levels)];
       const levelContrib = rp.perClassLevel !== undefined ? Math.floor(rp.perClassLevel * track.levels) : 0;
       const abilContrib = rp.abilityModStat !== undefined ? Math.max(0, getAbilityMod(rp.abilityModStat)) : 0;
-      const max = Math.max(0, rp.maxBase + levelContrib + abilContrib);
-      if (max <= 0) continue;
+      const max =
+        explicitMatrixVal !== undefined
+          ? Math.max(0, explicitMatrixVal + abilContrib)
+          : Math.max(0, rp.maxBase + levelContrib + abilContrib);
+      const fuel = resolvePoolFuelSpec(rp);
+      if (max <= 0 && !fuel.unlimitedUses && fuel.fuelPoolTag === undefined) continue;
 
+      registerPoolMeta(rp.poolId, rp.poolTags, rp.creatureKind);
       const existing = pools[rp.poolId];
       const combinedMax = (existing?.max ?? 0) + max;
       const prevCurrent = previousPoolComp?.pools[rp.poolId]?.current;
@@ -114,12 +577,16 @@ export function buildActorResourcePoolsComponent(
         label: detail.name,
         refreshCycle: rp.refreshCycle,
         ...(rp.actionCost !== undefined ? { actionCost: rp.actionCost } : {}),
-        ...(rp.icon !== undefined ? { icon: rp.icon } : {})
+        ...(rp.icon !== undefined ? { icon: rp.icon } : {}),
+        ...(fuel.unlimitedUses ? { unlimitedUses: true } : {}),
+        ...(fuel.fuelPoolTag !== undefined ? { fuelPoolTag: fuel.fuelPoolTag } : {}),
+        ...(fuel.fuelPoolCost !== undefined ? { fuelPoolCost: fuel.fuelPoolCost } : {})
       };
     }
   }
 
   for (const domId of dndData.domains ?? []) {
+    if (tradedPowers.includes(domId)) continue;
     const domDef = sysContent.domains[domId];
     const rp = domDef?.resourcePool ?? domDef?.grantedPowerBundle?.resourcePool;
     if (!rp) continue;
@@ -128,6 +595,7 @@ export function buildActorResourcePoolsComponent(
     const max = Math.max(0, rp.maxBase + abilContrib);
     if (max <= 0) continue;
 
+    registerPoolMeta(rp.poolId, rp.poolTags, rp.creatureKind);
     const existing = pools[rp.poolId];
     const combinedMax = (existing?.max ?? 0) + max;
     const prevCurrent = previousPoolComp?.pools[rp.poolId]?.current;
@@ -142,8 +610,178 @@ export function buildActorResourcePoolsComponent(
     };
   }
 
+  for (const upg of duplicatePoolUpgrades) {
+    const existing = pools[upg.poolId];
+    if (!existing) continue;
+    const nextMax = existing.max + upg.deltaMax;
+    const prevCurrent = previousPoolComp?.pools[upg.poolId]?.current;
+    pools[upg.poolId] = {
+      ...existing,
+      max: nextMax,
+      current: prevCurrent !== undefined ? Math.min(nextMax, prevCurrent) : nextMax
+    };
+  }
+
+  for (const rawFeatId of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    const featDef = sysContent.feats?.[rawFeatId] ?? sysContent.feats?.[baseFeatId];
+    if (
+      !featDef ||
+      suppressedIds.includes(rawFeatId) ||
+      suppressedIds.includes(featDef.id) ||
+      (featDef.invariantProfile && suppressedIds.includes(featDef.invariantProfile.trackId))
+    ) {
+      continue;
+    }
+    const rp = featDef.effectBundle?.resourcePool;
+    if (!rp) continue;
+
+    const abilContrib = rp.abilityModStat !== undefined ? Math.max(0, getAbilityMod(rp.abilityModStat)) : 0;
+    const max = Math.max(0, rp.maxBase + abilContrib);
+    const fuel = resolvePoolFuelSpec(rp);
+    if (max <= 0 && !fuel.unlimitedUses && fuel.fuelPoolTag === undefined) continue;
+
+    registerPoolMeta(rp.poolId, rp.poolTags, rp.creatureKind);
+    const existing = pools[rp.poolId];
+    const combinedMax = (existing?.max ?? 0) + max;
+    const prevCurrent = previousPoolComp?.pools[rp.poolId]?.current;
+    pools[rp.poolId] = {
+      current: prevCurrent !== undefined ? Math.min(combinedMax, prevCurrent) : combinedMax,
+      max: combinedMax,
+      resetOnRest: rp.refreshCycle === 'rest_8h' || rp.refreshCycle === 'short_rest',
+      label: featDef.name,
+      refreshCycle: rp.refreshCycle,
+      ...(rp.actionCost !== undefined ? { actionCost: rp.actionCost } : {}),
+      ...(rp.icon !== undefined ? { icon: rp.icon } : {}),
+      ...(fuel.unlimitedUses ? { unlimitedUses: true } : {}),
+      ...(fuel.fuelPoolTag !== undefined ? { fuelPoolTag: fuel.fuelPoolTag } : {}),
+      ...(fuel.fuelPoolCost !== undefined ? { fuelPoolCost: fuel.fuelPoolCost } : {})
+    };
+  }
+
+  for (const tplId of dndData.appliedTemplateIds ?? []) {
+    if (suppressedIds.includes(tplId)) continue;
+    const tplDef = sysContent.templates?.[tplId];
+    if (!tplDef?.rangedSpecialAttack) continue;
+    if (tplDef.invariantProfile && suppressedIds.includes(tplDef.invariantProfile.trackId)) continue;
+    const rsa = tplDef.rangedSpecialAttack;
+    registerPoolMeta(rsa.abilityId, ['template_special_attack']);
+    pools[rsa.abilityId] = {
+      current: 1,
+      max: 1,
+      resetOnRest: true,
+      label: rsa.name,
+      refreshCycle: 'rest_8h',
+      actionCost: rsa.actionCost,
+      unlimitedUses: true,
+      icon: '✨'
+    };
+  }
+
+  for (const trickId of dndData.learnedSkillTricks ?? []) {
+    const trickDef = sysContent.skillTricks?.[trickId];
+    if (!trickDef) continue;
+    const rp = trickDef.effectBundle.resourcePool;
+    const poolId = rp?.poolId ?? `skill_trick:${trickId}`;
+    const max = Math.max(1, rp?.maxBase ?? 1);
+    const refreshCycle = rp?.refreshCycle ?? trickDef.refreshCycle;
+    const prevCurrent = previousPoolComp?.pools[poolId]?.current;
+    pools[poolId] = {
+      current: prevCurrent !== undefined ? Math.min(max, prevCurrent) : max,
+      max,
+      resetOnRest: refreshCycle === 'rest_8h',
+      label: trickDef.name,
+      refreshCycle,
+      actionCost: rp?.actionCost ?? 'free',
+      ...(rp?.icon !== undefined ? { icon: rp.icon } : {})
+    };
+  }
+
+  if (rulesetOptions.actionPointsMode !== 'none') {
+    const totalHd = aggregateProgressionChassis(dndData.tracks, 0).totalHD;
+    const apMax = computeActionPointPoolMax(totalHd, rulesetOptions.actionPointsMode);
+    if (apMax > 0) {
+      const prevApCurrent = previousPoolComp?.pools['action_points']?.current;
+      pools['action_points'] = {
+        current: prevApCurrent !== undefined ? Math.min(apMax, prevApCurrent) : apMax,
+        max: apMax,
+        resetOnRest: false,
+        label: 'Action Points',
+        refreshCycle: 'on_level_up',
+        actionCost: 'free'
+      };
+    }
+  }
+
+  for (const mode of resolveActorBreathWeaponModes(dndData, sysContent).modes) {
+    const bwPoolId = `${BREATH_WEAPON_POOL_PREFIX}${mode.modeId}`;
+    registerPoolMeta(bwPoolId, ['breath_weapon']);
+    const maxUses = mode.usesPerDay ?? 1;
+    const prevCurrent = previousPoolComp?.pools[bwPoolId]?.current;
+    pools[bwPoolId] = {
+      current: prevCurrent !== undefined ? Math.min(maxUses, prevCurrent) : maxUses,
+      max: maxUses,
+      resetOnRest: mode.usesPerDay !== undefined,
+      label: mode.name,
+      refreshCycle: mode.usesPerDay !== undefined ? 'rest_8h' : 'round',
+      actionCost: 'standard',
+      ...(mode.usesPerDay === undefined ? { unlimitedUses: true } : {}),
+      icon: '🐉'
+    };
+  }
+
+  for (const pla of dndData.psiLikeAbilities ?? []) {
+    const powerDef = sysContent.psionicPowers?.[pla.powerId];
+    if (!powerDef || pla.usesPerDay <= 0) continue;
+    const poolId = `${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${pla.powerId}`;
+    registerPoolMeta(poolId, [DND35E_PSIONICS_KEY.PoolTagPsionic, DND35E_PSIONICS_KEY.PoolTagPsiLikeAbility]);
+    const prevCurrent = previousPoolComp?.pools[poolId]?.current;
+    pools[poolId] = {
+      current: prevCurrent !== undefined ? Math.min(pla.usesPerDay, prevCurrent) : pla.usesPerDay,
+      max: pla.usesPerDay,
+      resetOnRest: true,
+      label: `${powerDef.name} (PLA)`,
+      refreshCycle: 'rest_8h',
+      actionCost: powerDef.manifestingTime,
+      icon: '🧠'
+    };
+  }
+
+  const combinedPoolModifiers = [...(dndData.statModifiers ?? []), ...(itemPoolContext?.modifiers ?? [])];
+  const orderedForPp = Array.from(new Set([...Object.keys(pools), DND35E_PSIONICS_KEY.PowerPointsPoolId]));
+  const ppBonus = resolvePoolModifierBonus(
+    DND35E_PSIONICS_KEY.PowerPointsPoolId,
+    combinedPoolModifiers,
+    rulesetOptions.stackSameSourceResourceBonus,
+    itemPoolContext?.selfTags,
+    orderedForPp,
+    poolMeta,
+    rulesetOptions.turningPoolBoostDistribution
+  );
+  if (pools[DND35E_PSIONICS_KEY.PowerPointsPoolId] === undefined && ppBonus > 0) {
+    registerPoolMeta(DND35E_PSIONICS_KEY.PowerPointsPoolId, [DND35E_PSIONICS_KEY.PoolTagPsionic]);
+    pools[DND35E_PSIONICS_KEY.PowerPointsPoolId] = {
+      current: 0,
+      max: 0,
+      resetOnRest: true,
+      label: 'Power Points',
+      refreshCycle: 'rest_8h',
+      actionCost: 'free',
+      icon: '💠'
+    };
+  }
+
+  const orderedPoolIds = Object.keys(pools);
   for (const [poolId, entry] of Object.entries(pools)) {
-    const modBonus = resolvePoolModifierBonus(poolId, dndData.statModifiers);
+    const modBonus = resolvePoolModifierBonus(
+      poolId,
+      combinedPoolModifiers,
+      rulesetOptions.stackSameSourceResourceBonus,
+      itemPoolContext?.selfTags,
+      orderedPoolIds,
+      poolMeta,
+      rulesetOptions.turningPoolBoostDistribution
+    );
     if (modBonus === 0) continue;
     const adjustedMax = Math.max(0, entry.max + modBonus);
     if (adjustedMax <= 0) {
@@ -156,6 +794,16 @@ export function buildActorResourcePoolsComponent(
       max: adjustedMax,
       current: prevCurrent !== undefined ? Math.min(adjustedMax, prevCurrent) : adjustedMax
     };
+  }
+
+  for (const [poolId, entry] of Object.entries(pools)) {
+    const tags = poolMeta[poolId]?.poolTags;
+    if (tags && tags.size > 0) {
+      pools[poolId] = {
+        ...entry,
+        poolTags: [...tags]
+      };
+    }
   }
 
   if (Object.keys(pools).length === 0) {
@@ -185,7 +833,9 @@ export function syncActorResourcePoolsComponent(
   sysContent: DnD35SystemContent
 ): GameState {
   const existingComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
-  const nextComp = buildActorResourcePoolsComponent(dndData, sysContent, existingComp);
+  const rulesetOptions = resolveDnD35eRulesetOptions(state.campaign);
+  const itemPoolContext = collectActorItemPoolModifiers(state, entityId, dndData, sysContent);
+  const nextComp = buildActorResourcePoolsComponent(dndData, sysContent, existingComp, rulesetOptions, itemPoolContext);
   if (!nextComp) {
     return existingComp ? removeComponent(state, entityId, ComponentType.ResourcePool) : state;
   }

@@ -1,0 +1,22 @@
+{
+  "douse_the_flames": {
+    "id": "douse_the_flames",
+    "name": "Douse the Flames",
+    "sourceOrigin": "non_srd",
+    "discipline": "white_raven",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a melee attack; if it hits, the target cannot make attacks of opportunity for 1 round (still threatens its space for flanking, Tome of Battle p. 90).",
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false,
+      "onHitTargetStatus": {
+        "kind": "suppress_aoo",
+        "durationRounds": 1
+      }
+    }
+  }
+}

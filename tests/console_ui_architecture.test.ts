@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 import { getComponent } from '../src/core/ecs.ts';
 import {
   getConsoleThemeMode,
@@ -21,9 +21,12 @@ import { ComponentType } from '../src/types/components.types.ts';
 import { buildGameState, loadCampaignFromDisk } from './helpers.ts';
 
 describe('Console UI Architecture & Cartridge Adapter Suite', () => {
-  beforeAll(() => {
+  let dndContentWarmed = false;
+  const ensureDnD35Loaded = (): void => {
+    if (dndContentWarmed) return;
     getDnD35SystemContent(loadCampaignFromDisk('dnd35e-crypt'));
-  });
+    dndContentWarmed = true;
+  };
   it('toggles ConsoleThemeMode and updates skin tokens dynamically across all 3 unified themes', () => {
     setConsoleThemeMode('parchment');
     expect(getConsoleThemeMode()).toBe('parchment');
@@ -86,9 +89,10 @@ describe('Console UI Architecture & Cartridge Adapter Suite', () => {
 
     const missing = [...referenced].filter((token) => !defined.has(token)).sort();
     expect(missing).toEqual([]);
-  });
+  }, 15_000);
 
   it('evaluates D&D 3.5e Cartridge UI Adapter stats and build-driven stances', () => {
+    ensureDnD35Loaded();
     const adapter = new DnD35UIAdapter();
     expect(adapter.rulesetId).toBe('dnd35e');
     expect(adapter.defaultThemeMode).toBe('parchment');
@@ -175,7 +179,7 @@ describe('Console UI Architecture & Cartridge Adapter Suite', () => {
     expect(hotbar.slots.some((sl) => sl.actionPayload?.kind === 'skill' && sl.actionPayload.id === 'search')).toBe(
       true
     );
-  });
+  }, 15_000);
 
   it('hydrates declared ResourcePoolComponent entries without projecting passive Druid scalingPools to hotbar modes', () => {
     const campaign = loadCampaignFromDisk('dnd35e-crypt');

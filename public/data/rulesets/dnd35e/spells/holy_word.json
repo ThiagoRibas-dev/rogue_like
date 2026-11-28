@@ -37,11 +37,69 @@
         "targetRole": "area_occupant",
         "type": "condition",
         "conditionId": "deafened",
+        "duration": "1d4 rounds",
+        "maxHdRelativeToCl": 0,
+        "savingThrow": {
+          "saveType": "none",
+          "effect": "none"
+        },
         "condition": {
           "targetTagsNone": [
-            "alignment:LG",
-            "alignment:NG",
-            "alignment:CG"
+            "alignment:good",
+            "condition:deafened"
+          ]
+        }
+      },
+      {
+        "unitId": "holy_word_blind",
+        "targetRole": "area_occupant",
+        "type": "condition",
+        "conditionId": "blinded",
+        "duration": "2d4 rounds",
+        "maxHdRelativeToCl": -1,
+        "savingThrow": {
+          "saveType": "none",
+          "effect": "none"
+        },
+        "condition": {
+          "targetTagsNone": [
+            "alignment:good",
+            "condition:deafened"
+          ]
+        }
+      },
+      {
+        "unitId": "holy_word_paralyze",
+        "targetRole": "area_occupant",
+        "type": "condition",
+        "conditionId": "paralyzed",
+        "duration": "1d10 minutes",
+        "maxHdRelativeToCl": -5,
+        "savingThrow": {
+          "saveType": "none",
+          "effect": "none"
+        },
+        "condition": {
+          "targetTagsNone": [
+            "alignment:good",
+            "condition:deafened"
+          ]
+        }
+      },
+      {
+        "unitId": "holy_word_kill",
+        "targetRole": "area_occupant",
+        "type": "save_or_die",
+        "onFailOutcome": "dead",
+        "maxHdRelativeToCl": -10,
+        "savingThrow": {
+          "saveType": "none",
+          "effect": "none"
+        },
+        "condition": {
+          "targetTagsNone": [
+            "alignment:good",
+            "condition:deafened"
           ]
         }
       },
@@ -50,14 +108,17 @@
         "targetRole": "area_occupant",
         "type": "save_or_die",
         "onFailOutcome": "banished",
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates",
+          "saveModifier": -4
+        },
         "condition": {
           "targetTagsAll": [
             "subtype:extraplanar"
           ],
-          "targetTagsAny": [
-            "alignment:LE",
-            "alignment:NE",
-            "alignment:CE"
+          "targetTagsNone": [
+            "alignment:good"
           ]
         }
       }

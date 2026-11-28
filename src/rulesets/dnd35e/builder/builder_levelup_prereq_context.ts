@@ -1,4 +1,9 @@
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import {
+  collectActorTacticalDeckPolicies,
+  computeActorInitiatorLevel,
+  countKnownManeuversByDiscipline
+} from '../combat/initiator.ts';
 import type { PrerequisiteEvalContext } from '../prerequisites.ts';
 import {
   aggregateProgressionChassis,
@@ -38,7 +43,9 @@ export function buildPostLevelUpPrerequisiteContext(
   choice: LevelUpChoice,
   classDef: DnD35ClassDefinition,
   sysContent: DnD35SystemContent,
-  accumulatedFeatsThisLevel: ReadonlyArray<string> = []
+  accumulatedFeatsThisLevel: ReadonlyArray<string> = [],
+  accumulatedManeuversThisLevel: ReadonlyArray<string> = [],
+  accumulatedStancesThisLevel: ReadonlyArray<string> = []
 ): PrerequisiteEvalContext {
   const abilityScores: Record<AbilityId, number | null> = {
     str: computeEffectiveAbilityScore(dndData.abilityScores.str),
@@ -54,12 +61,17 @@ export function buildPostLevelUpPrerequisiteContext(
 
   const existingTrack = dndData.tracks.find((t) => t.trackId === classDef.id);
   const nextClassLevel = (existingTrack ? existingTrack.levels : 0) + 1;
+  const isRacialHdTrack = sysContent.classes[classDef.id] === undefined;
+  const buildSimulatedTrack = (lvls: number): HitDieTrack => ({
+    ...buildHitDieTrackFromClass(classDef, lvls),
+    ...(isRacialHdTrack ? { trackCategory: 'racial_hd' as const } : {})
+  });
 
   const simulatedTracks: HitDieTrack[] = dndData.tracks.map((t) =>
-    t.trackId === classDef.id ? buildHitDieTrackFromClass(classDef, nextClassLevel) : t
+    t.trackId === classDef.id ? buildSimulatedTrack(nextClassLevel) : t
   );
   if (!existingTrack) {
-    simulatedTracks.push(buildHitDieTrackFromClass(classDef, 1));
+    simulatedTracks.push(buildSimulatedTrack(1));
   }
 
   const conMod = computeAbilityModifier(abilityScores.con);
@@ -77,14 +89,24 @@ export function buildPostLevelUpPrerequisiteContext(
     ...(choice.selectedAcfs ?? [])
   ]);
   const combinedActiveFeatures = Array.from(new Set([...(dndData.activeClassFeatures ?? []), ...activeFeatures]));
-  const combinedDomains = Array.from(new Set(dndData.domains ?? []));
+  const combinedDomainSet = new Set<string>([...(dndData.domains ?? []), ...(choice.addedDomains ?? [])]);
+  const devotionFeatsFromTrade: string[] = [];
+  for (const trade of choice.tradedDomainsForDevotion ?? []) {
+    combinedDomainSet.delete(trade.domainId);
+    devotionFeatsFromTrade.push(trade.devotionFeatId);
+  }
+  const combinedDomains = Array.from(combinedDomainSet);
+  const combinedTradedPowers = Array.from(
+    new Set([...(dndData.tradedDomainPowers ?? []), ...(choice.tradedDomainPowers ?? [])])
+  );
   const simulatedDndForTags: DnD35EntityData = {
     ...dndData,
     tracks: simulatedTracks,
     activeClassFeatures: combinedActiveFeatures,
     domains: combinedDomains,
+    tradedDomainPowers: combinedTradedPowers,
     skillRanks: simulatedSkills,
-    feats: Array.from(new Set([...(dndData.feats ?? []), ...accumulatedFeatsThisLevel]))
+    feats: Array.from(new Set([...(dndData.feats ?? []), ...accumulatedFeatsThisLevel, ...devotionFeatsFromTrade]))
   };
   const raceDef = dndData.raceId ? sysContent.races[dndData.raceId] : undefined;
   const racialTags = raceDef ? evaluateRacialModifiers(raceDef, dndData.suppressedBundleIds).grantedTags : [];
@@ -108,10 +130,16 @@ export function buildPostLevelUpPrerequisiteContext(
     dndData.scalingPools ?? {},
     [...(dndData.rogueSpecialAbilities ?? []), ...(choice.rogueSpecialAbility ? [choice.rogueSpecialAbility] : [])],
     sysContent,
-    activeTags
+    activeTags,
+    combinedTradedPowers
   );
 
-  const simulatedFeats: string[] = [...(dndData.feats ?? []), ...choiceFeats, ...accumulatedFeatsThisLevel];
+  const simulatedFeats: string[] = [
+    ...(dndData.feats ?? []),
+    ...choiceFeats,
+    ...accumulatedFeatsThisLevel,
+    ...devotionFeatsFromTrade
+  ];
   for (const featKey of activeFeatures) {
     const featDetail = classDef.featureDetails[featKey];
     if (featDetail?.grantedFeats) {
@@ -176,6 +204,7 @@ export function buildPostLevelUpPrerequisiteContext(
   return {
     abilityScores,
     totalBab: chassis.totalBab,
+    baseSaves: chassis.baseSaves,
     skillRanks: simulatedSkills,
     feats: deduplicatedFeats,
     tags: activeTags,
@@ -204,6 +233,22 @@ export function buildPostLevelUpPrerequisiteContext(
     metamagicOrItemCreationFeatCount: countMetamagicAndItemCreationFeats(deduplicatedFeats, sysContent),
     spellCountBySchool: castingMetrics.spellCountBySchool,
     maxSpellLevelBySchool: castingMetrics.maxSpellLevelBySchool,
-    ...(dndData.arcaneSchool !== undefined ? { arcaneSchool: dndData.arcaneSchool } : {})
+    ...(dndData.arcaneSchool !== undefined ? { arcaneSchool: dndData.arcaneSchool } : {}),
+    initiatorLevel: computeActorInitiatorLevel({ tracks: simulatedTracks, feats: deduplicatedFeats }, sysContent),
+    knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(
+      {
+        knownManeuvers: Array.from(
+          new Set([
+            ...(dndData.knownManeuvers ?? []).filter((id) => id !== choice.swappedManeuver?.removeId),
+            ...accumulatedManeuversThisLevel
+          ])
+        ),
+        knownStances: Array.from(new Set([...(dndData.knownStances ?? []), ...accumulatedStancesThisLevel])),
+        feats: deduplicatedFeats
+      },
+      sysContent.maneuvers,
+      sysContent.feats
+    ),
+    tacticalDeckPolicies: collectActorTacticalDeckPolicies(simulatedTracks, sysContent.classes)
   };
 }

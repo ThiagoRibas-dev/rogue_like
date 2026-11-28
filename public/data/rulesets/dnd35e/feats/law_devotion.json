@@ -1,0 +1,66 @@
+{
+  "law_devotion": {
+    "id": "law_devotion",
+    "name": "Law Devotion",
+    "devotionForDomainId": "law",
+    "description": "Once per day as a swift action (or spend 3 Turn/Rebuke attempts), gain +3 (+5 at 10th level, +7 at 15th level) sacred/profane bonus that you can allocate at the start of each turn to either Attack Rolls or Armor Class for 10 rounds (Complete Champion p. 61).",
+    "isFighterBonusFeat": false,
+    "modifiers": [],
+    "effectBundle": {
+      "bundleId": "feat_law_devotion",
+      "name": "Law Devotion",
+      "category": "feat",
+      "usageMode": "toggle",
+      "grantedTags": ["feat_category:domain_devotion"],
+      "resourcePool": {
+        "poolId": "law_devotion",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "poolTags": [],
+        "actionCost": "swift",
+        "poolAction": {
+          "kind": "modal_allocation_buff",
+          "statusId": "law_devotion_active",
+          "durationRounds": 10,
+          "toggleGroup": "law_devotion_allocation",
+          "defaultModeId": "ac",
+          "bonusTypeByAlignment": {
+            "evil": "profane",
+            "other": "sacred"
+          },
+          "valuesByCharacterLevel": {
+            "1": 3, "2": 3, "3": 3, "4": 3, "5": 3, "6": 3, "7": 3, "8": 3, "9": 3,
+            "10": 5, "11": 5, "12": 5, "13": 5, "14": 5,
+            "15": 7, "16": 7, "17": 7, "18": 7, "19": 7, "20": 7
+          },
+          "modes": [
+            { "modeId": "attack", "label": "Law Devotion -> Attack", "targetStat": "attack" },
+            { "modeId": "ac", "label": "Law Devotion -> AC", "targetStat": "ac" }
+          ],
+          "extraUsePoolTag": "pool:turn_undead_equivalent",
+          "extraUsePoolCost": 3
+        }
+      },
+      "activatedAbilities": [
+        {
+          "abilityId": "attack",
+          "name": "Law Devotion: Attack",
+          "shortLabel": "Law -> Atk",
+          "description": "Allocate Law Devotion sacred/profane bonus to attack rolls.",
+          "actionCost": "free",
+          "toggleGroup": "law_devotion_allocation",
+          "isDefaultInGroup": false
+        },
+        {
+          "abilityId": "ac",
+          "name": "Law Devotion: AC",
+          "shortLabel": "Law -> AC",
+          "description": "Allocate Law Devotion sacred/profane bonus to Armor Class.",
+          "actionCost": "free",
+          "toggleGroup": "law_devotion_allocation",
+          "isDefaultInGroup": true
+        }
+      ]
+    }
+  }
+}

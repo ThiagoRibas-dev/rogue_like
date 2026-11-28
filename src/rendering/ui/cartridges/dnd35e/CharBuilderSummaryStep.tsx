@@ -7,9 +7,11 @@ import { useMemo, useRef, useState } from 'preact/hooks';
 import {
   applyCharacterCreationToPlayer,
   type CharacterCreationDraft,
+  computeCreationDraftEclSummary,
   MAX_CHARACTER_MANNERISMS,
   MAX_CHARACTER_NAME_LENGTH,
   MAX_CHARACTER_TITLE_LENGTH,
+  resolveClassOrRacialHdDefinition,
   resolveClassSpellAcquisitionMode
 } from '../../../../rulesets/dnd35e/character_builder.ts';
 import { computeEncumbranceState } from '../../../../rulesets/dnd35e/combat/tactical_doctrine.ts';
@@ -308,6 +310,18 @@ export function CharBuilderSummaryStep({
 
       <div className="ui-dnd-wizard-pane">
         <h3 className="ui-dnd-inspector__title">{`${displayName} — ${sheet.raceName} ${sheet.levelSummary}`}</h3>
+        {sys
+          ? (() => {
+              const ecl = computeCreationDraftEclSummary(draft, sys);
+              const { classDef } = resolveClassOrRacialHdDefinition(draft.classId, sys.races[draft.raceId], sys);
+              const clsLabel = classDef?.name ?? draft.classId;
+              return (
+                <div className="ui-dnd-card__sub" style={{ marginBottom: '6px' }}>
+                  {`ECL ${ecl.ecl} (${ecl.totalHd} HD + ${ecl.totalLa} LA) • Starting Track: ${clsLabel}`}
+                </div>
+              );
+            })()
+          : null}
 
         <div className="ui-dnd-stat-grid">
           <div className="ui-dnd-stat-box">

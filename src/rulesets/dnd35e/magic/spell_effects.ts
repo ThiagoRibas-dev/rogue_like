@@ -1,4 +1,5 @@
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { DND35E_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
 import { appendSourcePath } from '../modifiers/provenance.ts';
 import type { BonusType, StatModifier } from '../types/dnd35e.types.ts';
 import type {
@@ -36,6 +37,21 @@ export function projectSpellEffectTags(
   for (const descriptor of spell.descriptors) {
     tags.add(`descriptor:${descriptor}`);
     tags.add(descriptor);
+    if (descriptor === 'nonlethal') {
+      tags.add('damage_mode:nonlethal');
+    }
+  }
+  const hasNonlethalOrIncapacitatingUnit = spell.effectUnits.some(
+    (u) =>
+      u.type === 'condition' &&
+      (u.conditionId === 'asleep' ||
+        u.conditionId === 'calmed' ||
+        u.conditionId === 'dazed' ||
+        u.conditionId === 'paralyzed' ||
+        u.conditionId === 'unconscious')
+  );
+  if (hasNonlethalOrIncapacitatingUnit) {
+    tags.add('damage_mode:nonlethal');
   }
   tags.add(`classification:${spell.classification}`);
 
@@ -66,6 +82,11 @@ export function projectSpellEffectTags(
 
   for (const tag of spell.tags) {
     tags.add(tag);
+  }
+  if (spell.levelByDomain) {
+    for (const domId of Object.keys(spell.levelByDomain)) {
+      tags.add(`${DND35E_TAG_PREFIX.Domain}${domId}`);
+    }
   }
 
   return Array.from(tags);
@@ -111,6 +132,7 @@ export function evaluateSpellEffectUnitsForTarget(
     readonly metamagic?: MetamagicSpellModifiers;
     readonly targetCurrentHp?: number;
     readonly targetHitDice?: number;
+    readonly casterLevel?: number;
   }
 ): ReadonlyArray<DnD35SpellEffectUnit> {
   const effectTags = projectSpellEffectTags(spell, context.metamagic);
@@ -123,6 +145,15 @@ export function evaluateSpellEffectUnitsForTarget(
         context.casterSelfTags
       );
       if (!tagMatch) return false;
+    }
+
+    if (
+      unit.maxHdRelativeToCl !== undefined &&
+      context.casterLevel !== undefined &&
+      context.targetHitDice !== undefined &&
+      context.targetHitDice > context.casterLevel + unit.maxHdRelativeToCl
+    ) {
+      return false;
     }
 
     if (unit.type === 'save_or_die') {

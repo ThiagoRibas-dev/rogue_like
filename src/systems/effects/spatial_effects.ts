@@ -1,3 +1,4 @@
+import { CONSOLE_EFFECT_TAG } from '../../constants/protocol_keys.constants.ts';
 import { getComponent, addComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
 import {
   ComponentType,
@@ -95,7 +96,7 @@ export function resolveDamageNearestEffect(
   const damageInstance: DamageInstance = {
     amount: effectDef.value,
     sourceEntityId: userId,
-    tags: ['spell', 'magic']
+    tags: [CONSOLE_EFFECT_TAG.Spell, CONSOLE_EFFECT_TAG.Magic]
   };
 
   if (existingDamageComp) {
@@ -144,7 +145,7 @@ export function resolveDamageAreaEffect(
       const damageInstance: DamageInstance = {
         amount: effectDef.value,
         sourceEntityId: userId,
-        tags: ['spell', 'magic', 'aoe']
+        tags: [CONSOLE_EFFECT_TAG.Spell, CONSOLE_EFFECT_TAG.Magic, CONSOLE_EFFECT_TAG.Aoe]
       };
 
       if (existingDamageComp) {

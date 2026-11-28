@@ -16,6 +16,7 @@ import {
   finalizeBulkTimeEventsAndRespawn
 } from '../../../systems/rest.system.ts';
 import { resetTriggeredReactionsForNewRound } from '../../../systems/stance.system.ts';
+import { recoverActorTacticalDecks } from '../../../systems/tactical_deck.system.ts';
 import { formatWorldClockShort, readWorldClock } from '../../../systems/world_clock.system.ts';
 import type { BulkTimeAdvanceResult } from '../../../systems/world_time_skip.ts';
 import {
@@ -30,12 +31,24 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
+import { syncActorIncarnumState } from './incarnum.ts';
+import { processPendingDawnCompanionRespawns } from '../companions.ts';
+import { DND35E_ARMOR_TAG, DND35E_IMMUNITY_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { evaluateEffectBundle } from '../effect_bundle.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveTypedModifiers } from '../modifiers.ts';
-import { buildActorResourcePoolsComponent } from '../progression/ledger_resource_pools.ts';
+import {
+  buildActorResourcePoolsComponent,
+  collectActorItemPoolModifiers
+} from '../progression/ledger_resource_pools.ts';
 import { HEAL_SKILL_STANDARD_DC, TAKE_10_VALUE } from '../skills.ts';
-import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import {
+  getDnD35EntityData,
+  getDnD35ItemDefinition,
+  getDnD35ItemsRegistry,
+  resolveDnD35eRulesetOptions,
+  setDnD35EntityData
+} from '../srd_registry.ts';
 import {
   ALL_ABILITY_IDS,
   type AbilityId,
@@ -54,6 +67,16 @@ export const LONG_TERM_CARE_RECOVERY_MULTIPLIER = 2;
 
 /** Status effect IDs cured upon completing an 8-hour rest (`limping`, `caltrop_wound`). */
 const REST_CURED_STATUS_IDS: ReadonlySet<string> = new Set(['limping', 'caltrop_wound']);
+
+const STANDARD_REST_HOURS = 8;
+const FAST_REST_HOURS = 2;
+const FAST_REST_DIVISOR = 4;
+const TWO_HOURS_IN_ROUNDS = Math.max(1, Math.floor(EIGHT_HOURS_IN_ROUNDS / FAST_REST_DIVISOR));
+const FAST_REST_TAG = DND35E_TRAIT_TAG.Sleep2hFullRest;
+const NO_ARMOR_SLEEP_FATIGUE_TAG = DND35E_TRAIT_TAG.SleepWithoutArmorFatigue;
+const MEDIUM_ARMOR_TAG = DND35E_ARMOR_TAG.Medium;
+const HEAVY_ARMOR_TAG = DND35E_ARMOR_TAG.Heavy;
+const FATIGUE_IMMUNITY_ID = DND35E_IMMUNITY_KEY.Fatigue;
 
 /**
  * Collects passive `skill:heal` StatModifiers from any carried item in `actorId`'s inventory
@@ -160,12 +183,10 @@ export function applyEightHourRestToActor(
   const dndData = getDnD35EntityData(nextState, actorId);
   const abilities = dndData.abilityScores;
 
-  let abilityDamageHealed = false;
   const healedAbilities = { ...abilities } as Record<AbilityId, (typeof abilities)[AbilityId]>;
   for (const ab of ALL_ABILITY_IDS) {
     const entry = abilities[ab];
     if (entry.damage > 0) {
-      abilityDamageHealed = true;
       healedAbilities[ab] = { ...entry, damage: Math.max(0, entry.damage - mult) };
     } else {
       healedAbilities[ab] = entry;
@@ -201,6 +222,17 @@ export function applyEightHourRestToActor(
     nextConditions = currentConditions.filter((c) => c !== 'fatigued');
   }
 
+  const preRestDag = evaluateDnD35eEntityDAG(nextState, actorId);
+  const preRestTags = preRestDag?.selfTags ?? [];
+  const preRestImmunities = preRestDag?.dndData.immunities ?? [];
+  const suffersArmorSleepFatigue =
+    (preRestTags.includes(MEDIUM_ARMOR_TAG) || preRestTags.includes(HEAVY_ARMOR_TAG)) &&
+    !preRestTags.includes(NO_ARMOR_SLEEP_FATIGUE_TAG) &&
+    !preRestImmunities.includes(FATIGUE_IMMUNITY_ID);
+  if (suffersArmorSleepFatigue && !nextConditions.includes('fatigued')) {
+    nextConditions = [...nextConditions, 'fatigued'];
+  }
+
   let updatedDndData = {
     ...dndData,
     abilityScores: healedAbilities,
@@ -225,10 +257,16 @@ export function applyEightHourRestToActor(
   }
 
   const sysContent = getDnD35SystemContent(nextState.campaign);
-  if (abilityDamageHealed && sysContent) {
+  if (sysContent) {
     const existingPools = getComponent(nextState, actorId, ComponentType.ResourcePool) as
       ResourcePoolComponent | undefined;
-    const rebuiltPools = buildActorResourcePoolsComponent(updatedDndData, sysContent, existingPools);
+    const rebuiltPools = buildActorResourcePoolsComponent(
+      updatedDndData,
+      sysContent,
+      existingPools,
+      resolveDnD35eRulesetOptions(nextState.campaign),
+      collectActorItemPoolModifiers(nextState, actorId, updatedDndData, sysContent)
+    );
     if (existingPools || rebuiltPools) {
       nextState = addComponent(nextState, actorId, {
         type: ComponentType.ResourcePool,
@@ -238,8 +276,29 @@ export function applyEightHourRestToActor(
         }
       });
     }
+    nextState = syncActorIncarnumState(nextState, actorId, updatedDndData, sysContent);
   }
   nextState = refreshResourcePools(nextState, actorId, 'rest_8h');
+  nextState = recoverActorTacticalDecks(nextState, actorId);
+
+  const actorInv = getComponent(nextState, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+  const actorEquip = getComponent(nextState, actorId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  const ownedItemIds = new Set<EntityId>([
+    ...(actorInv?.items ?? []),
+    ...(actorEquip?.slots.map((s) => s.equippedItem).filter((id): id is EntityId => id !== null) ?? [])
+  ]);
+  for (const itemEntityId of ownedItemIds) {
+    nextState = refreshResourcePools(nextState, itemEntityId, 'rest_8h');
+    const itemComp = getComponent(nextState, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+    const rawDef = itemComp ? getDnD35ItemDefinition(nextState.campaign, itemComp.itemId) : undefined;
+    const effDef = rawDef
+      ? resolveEffectiveItemDefinition(rawDef, getDnD35ItemsRegistry(nextState.campaign), itemComp)
+      : undefined;
+    const rodDesc = effDef?.metamagicRodDescriptor;
+    if (itemComp && rodDesc && itemComp.charges !== rodDesc.usesPerDay) {
+      nextState = addComponent(nextState, itemEntityId, { ...itemComp, charges: rodDesc.usesPerDay });
+    }
+  }
 
   updatedDndData = {
     ...getDnD35EntityData(nextState, actorId),
@@ -265,7 +324,11 @@ export function applyEightHourRestToActor(
  * @param playerId Player EntityId.
  * @returns Updated GameState.
  */
-export function finalizeEightHourRestRecovery(bulkRes: BulkTimeAdvanceResult, playerId: EntityId): GameState {
+export function finalizeEightHourRestRecovery(
+  bulkRes: BulkTimeAdvanceResult,
+  playerId: EntityId,
+  restHours = STANDARD_REST_HOURS
+): GameState {
   if (bulkRes.interruptedReason !== undefined) {
     const respawnedState = finalizeBulkTimeEventsAndRespawn(bulkRes.state, bulkRes.summaryEvents, 'rested');
     return addMessage(
@@ -287,6 +350,7 @@ export function finalizeEightHourRestRecovery(bulkRes: BulkTimeAdvanceResult, pl
   }
 
   nextState = finalizeBulkTimeEventsAndRespawn(nextState, bulkRes.summaryEvents, 'rested');
+  nextState = processPendingDawnCompanionRespawns(nextState);
 
   const careNote = recoveryMultiplier > 1 ? ' Long-Term Care doubled natural healing (2x).' : '';
   const retentionNote =
@@ -295,14 +359,15 @@ export function finalizeEightHourRestRecovery(bulkRes: BulkTimeAdvanceResult, pl
       : '';
   return addMessage(
     nextState,
-    `Rest completed (8 hours). It is now ${formatWorldClockShort(readWorldClock(nextState))}. All eligible daily spell slots and abilities refreshed.${careNote}${retentionNote}`,
+    `Rest completed (${restHours} hours). It is now ${formatWorldClockShort(readWorldClock(nextState))}. All eligible daily spell slots and abilities refreshed.${careNote}${retentionNote}`,
     MessageLogCategory.System
   );
 }
 
 /**
- * Performs an 8-hour rest synchronously when safe, evaluating watch-chunk camp ambushes in non-safe
- * areas and interrupting cleanly if an ambush or environmental hazard emerges mid-rest.
+ * Performs an 8-hour rest (or 2-hour fast rest when `trait:sleep_2h_full_rest` is active) synchronously
+ * when safe, evaluating watch-chunk camp ambushes in non-safe areas and interrupting cleanly if an ambush
+ * or environmental hazard emerges mid-rest.
  *
  * @param state Current immutable GameState.
  * @param playerId Player EntityId.
@@ -320,10 +385,14 @@ export function executeEightHourRest(
   if (!safety.safe) {
     return addMessage(state, safety.reason ?? 'You cannot rest right now!', MessageLogCategory.System);
   }
+  const playerDag = evaluateDnD35eEntityDAG(state, playerId);
+  const hasFastRest = playerDag?.selfTags.includes(FAST_REST_TAG) ?? false;
+  const restRounds = hasFastRest ? TWO_HOURS_IN_ROUNDS : EIGHT_HOURS_IN_ROUNDS;
+  const restHours = hasFastRest ? FAST_REST_HOURS : STANDARD_REST_HOURS;
   const bulkRes = executeWatchChunkedBulkRest(
     state,
     playerId,
-    EIGHT_HOURS_IN_ROUNDS,
+    restRounds,
     (current) => {
       const check = evaluateActorRestSafety(current, playerId);
       return check.safe ? undefined : check.reason;
@@ -331,5 +400,5 @@ export function executeEightHourRest(
     forcedAmbushRollPerWatch,
     forcedWatchD20
   );
-  return finalizeEightHourRestRecovery(bulkRes, playerId);
+  return finalizeEightHourRestRecovery(bulkRes, playerId, restHours);
 }

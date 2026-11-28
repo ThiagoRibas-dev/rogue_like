@@ -42,6 +42,8 @@ export function evaluatePrerequisiteAST(node: PrerequisiteNode, context: Prerequ
     }
     case 'min_bab':
       return context.totalBab >= node.minBab;
+    case 'min_base_save':
+      return (context.baseSaves?.[node.save] ?? 0) >= node.minValue;
     case 'min_skill_ranks': {
       const wholeRanks = dndFloor(context.skillRanks[node.skillId] ?? 0);
       return wholeRanks >= node.minRanks;
@@ -159,5 +161,17 @@ export function evaluatePrerequisiteAST(node: PrerequisiteNode, context: Prerequ
     }
     case 'race_in':
       return context.raceId !== undefined && node.allowedRaces.includes(context.raceId);
+    case 'min_initiator_level':
+      return (context.initiatorLevel ?? 0) >= node.minLevel;
+    case 'min_discipline_maneuvers': {
+      const counts = context.knownManeuverCountByDiscipline ?? {};
+      if (node.discipline !== undefined) {
+        return (counts[node.discipline] ?? 0) >= node.minCount;
+      }
+      const totalKnown = Object.values(counts).reduce((sum, c) => sum + c, 0);
+      return totalKnown >= node.minCount;
+    }
+    case 'has_tactical_deck_policy':
+      return context.tacticalDeckPolicies?.includes(node.policy) === true;
   }
 }

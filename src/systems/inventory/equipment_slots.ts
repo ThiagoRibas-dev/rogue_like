@@ -1,8 +1,14 @@
 import type { GameState, EntityId } from '../../types/game-state.types.ts';
-import { ComponentType, type EquipmentComponent, type EquipmentSlotInstance } from '../../types/components.types.ts';
+import {
+  ComponentType,
+  type EquipmentComponent,
+  type EquipmentSlotInstance,
+  type ItemComponent
+} from '../../types/components.types.ts';
 import { getComponent, addComponent } from '../../core/ecs.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
+import { readWorldClock } from '../world_clock.system.ts';
 import { GameEventType, type GameEvent } from '../../types/events.types.ts';
 import {
   getSlotLimbGroupKey,
@@ -13,6 +19,27 @@ import {
 
 const SINGLE_HAND_FALLBACK_REQUIRED = 1;
 const TWO_HAND_REQUIRED = 2;
+
+function stampItemAttunementOnEquip(state: GameState, itemEntityId: EntityId): GameState {
+  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+  const def = itemComp ? state.campaign.items[itemComp.itemId] : undefined;
+  if (!itemComp || def?.attunementDaysRequired === undefined || itemComp.attunedSinceDay !== undefined) {
+    return state;
+  }
+  return addComponent(state, itemEntityId, {
+    ...itemComp,
+    attunedSinceDay: readWorldClock(state).day
+  });
+}
+
+function clearItemAttunementOnUnequip(state: GameState, itemEntityId: EntityId): GameState {
+  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+  if (!itemComp || itemComp.attunedSinceDay === undefined) {
+    return state;
+  }
+  const { attunedSinceDay: _cleared, ...rest } = itemComp;
+  return addComponent(state, itemEntityId, rest);
+}
 
 function clearGripLockIfMatching(
   slot: EquipmentSlotInstance,
@@ -53,6 +80,9 @@ function resolveHandRequirementFallback(
   if (def?.equippable?.slot === 'two_handed' || tags.includes('two_handed')) {
     return { requiredHands: TWO_HAND_REQUIRED };
   }
+  if (def?.equippable?.slot === 'hand' && def.armorStats === undefined && def.category !== 'weapon') {
+    return { requiredHands: 0 };
+  }
   return { requiredHands: SINGLE_HAND_FALLBACK_REQUIRED };
 }
 
@@ -68,17 +98,73 @@ function resolveItemHands(
   return resolveHandRequirementFallback(state, itemEntityId);
 }
 
+/**
+ * Returns `true` when an equipment slot is suppressed (e.g., Wild Shape melding) or locked by an active overlay.
+ */
+export function isEquipmentSlotBlocked(slot: EquipmentSlotInstance): boolean {
+  return slot.suppressed === true || slot.lockedByOverlayId !== undefined;
+}
+
+/**
+ * Synchronizes overlay lock ownership (`lockedByOverlayId`) for slots managed under `overlayPrefix`,
+ * unlocking any slot previously locked under `overlayPrefix` that is no longer claimed and locking
+ * unoccupied matching physical slots claimed in `desiredLockIdBySlotType`.
+ */
+export function syncEquipmentSlotOverlayLocks(
+  state: GameState,
+  entityId: EntityId,
+  overlayPrefix: string,
+  desiredLockIdBySlotType: Readonly<Record<string, string>>
+): GameState {
+  const equipment = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (!equipment) return state;
+
+  let changed = false;
+
+  const nextSlots: EquipmentSlotInstance[] = equipment.slots.map((slot) => {
+    const isOwnedLock = slot.lockedByOverlayId?.startsWith(overlayPrefix) === true;
+    const desiredLockId = desiredLockIdBySlotType[slot.slotType];
+
+    if (desiredLockId !== undefined && slot.suppressed !== true) {
+      if (slot.lockedByOverlayId === desiredLockId) {
+        return slot;
+      }
+      changed = true;
+      return { ...slot, lockedByOverlayId: desiredLockId };
+    }
+
+    if (isOwnedLock) {
+      changed = true;
+      const { lockedByOverlayId: _cleared, ...rest } = slot;
+      return rest;
+    }
+
+    return slot;
+  });
+
+  if (!changed) return state;
+  return addComponent(state, entityId, { ...equipment, slots: nextSlots });
+}
+
 function findMatchingSlotsForRequestedType(
   slots: ReadonlyArray<EquipmentSlotInstance>,
   slotType: string
 ): EquipmentSlotInstance[] {
-  const active = slots.filter((s) => s.suppressed !== true);
+  const active = slots.filter((s) => !isEquipmentSlotBlocked(s));
   const exact = active.filter((s) => s.slotType === slotType);
   if (exact.length > 0) return exact;
   if (slotType === 'two_handed' || slotType === 'main_hand' || slotType === 'off_hand') {
     return active.filter((s) => s.slotType === 'hand' || s.slotType === 'held' || s.slotType === 'main_hand');
   }
   return [];
+}
+
+function hasLockedSlotForRequestedType(slots: ReadonlyArray<EquipmentSlotInstance>, slotType: string): boolean {
+  const candidates =
+    slotType === 'two_handed' || slotType === 'main_hand' || slotType === 'off_hand'
+      ? slots.filter((s) => s.slotType === slotType || s.slotType === 'hand' || s.slotType === 'held')
+      : slots.filter((s) => s.slotType === slotType);
+  return candidates.length > 0 && candidates.every((s) => s.lockedByOverlayId !== undefined || s.suppressed === true);
 }
 
 /**
@@ -118,10 +204,13 @@ export function processEquipItemIntent(
   const slotType = def.equippable.slot;
   const matchingSlots = findMatchingSlotsForRequestedType(equipment.slots, slotType);
   if (matchingSlots.length === 0) {
+    const lockedByOverlay = hasLockedSlotForRequestedType(equipment.slots, slotType);
     return {
       state: addMessage(
         state,
-        `You have no available ${slotType} slot to equip the ${itemName}.`,
+        lockedByOverlay
+          ? `Cannot equip the ${itemName}: your ${slotType} slot is locked by an active overlay.`
+          : `You have no available ${slotType} slot to equip the ${itemName}.`,
         MessageLogCategory.System
       ),
       success: false
@@ -144,6 +233,7 @@ export function processEquipItemIntent(
     const events: GameEvent[] = [];
     if (targetSlot.equippedItem !== null && targetSlot.equippedItem !== itemEntityId) {
       const oldName = resolveDisplayItemName(nextState, targetSlot.equippedItem);
+      nextState = clearItemAttunementOnUnequip(nextState, targetSlot.equippedItem);
       nextState = addMessage(nextState, `You unequip the ${oldName}.`, MessageLogCategory.System);
       events.push({ type: GameEventType.ItemUnequipped, entityId, itemId: targetSlot.equippedItem });
     }
@@ -152,6 +242,8 @@ export function processEquipItemIntent(
       slots: equipment.slots.map((s) => (s.id === targetSlot!.id ? { ...s, equippedItem: itemEntityId } : s))
     };
     nextState = addComponent(nextState, entityId, nextEquipment);
+    nextState = stampItemAttunementOnEquip(nextState, itemEntityId);
+    nextState = getActiveRuleset(nextState)?.onActorGearChanged?.(nextState, entityId) ?? nextState;
     events.push({ type: GameEventType.ItemEquipped, entityId, itemId: itemEntityId });
     return {
       state: addMessage(nextState, `You equip the ${itemName}.`, MessageLogCategory.System),
@@ -168,7 +260,7 @@ export function processEquipItemIntent(
     };
   }
 
-  const allHandSlots = equipment.slots.filter((s) => s.suppressed !== true && isHandWieldSlot(s));
+  const allHandSlots = equipment.slots.filter((s) => !isEquipmentSlotBlocked(s) && isHandWieldSlot(s));
   const distinctHands = new Set<string>(allHandSlots.map(getSlotLimbGroupKey));
   if (handReq.requiredHands > distinctHands.size) {
     return {
@@ -251,6 +343,7 @@ export function processEquipItemIntent(
   for (const slot of equipment.slots) {
     if (slotsToClear.has(slot.id) && slot.equippedItem !== null && slot.equippedItem !== itemEntityId) {
       const oldName = resolveDisplayItemName(nextState, slot.equippedItem);
+      nextState = clearItemAttunementOnUnequip(nextState, slot.equippedItem);
       nextState = addMessage(nextState, `You unequip the ${oldName}.`, MessageLogCategory.System);
       events.push({ type: GameEventType.ItemUnequipped, entityId, itemId: slot.equippedItem });
     }
@@ -274,6 +367,8 @@ export function processEquipItemIntent(
   };
 
   nextState = addComponent(nextState, entityId, nextEquipment);
+  nextState = stampItemAttunementOnEquip(nextState, itemEntityId);
+  nextState = getActiveRuleset(nextState)?.onActorGearChanged?.(nextState, entityId) ?? nextState;
   events.push({ type: GameEventType.ItemEquipped, entityId, itemId: itemEntityId });
 
   return {
@@ -320,7 +415,9 @@ export function processUnequipItemIntent(
     })
   };
 
-  const nextState = addComponent(state, entityId, nextEquipment);
+  let nextState = addComponent(state, entityId, nextEquipment);
+  nextState = clearItemAttunementOnUnequip(nextState, itemEntityId);
+  nextState = getActiveRuleset(nextState)?.onActorGearChanged?.(nextState, entityId) ?? nextState;
 
   return {
     state: addMessage(nextState, `You unequip the ${itemName}.`, MessageLogCategory.System),

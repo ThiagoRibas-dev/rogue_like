@@ -10,6 +10,10 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import {
+  syncActorTacticalDecksAndDelayedBuffer,
+  validateActorManeuverAndStanceSelections
+} from '../combat/initiator.ts';
 import { FAVORED_ENEMY_BONUS_STEP, syncActorCompanionsAndFamiliars } from '../companions.ts';
 import {
   buildClassAndDomainEffectModifiers,
@@ -23,6 +27,13 @@ import {
   collectClassFeaturesUpToLevel
 } from '../progression.ts';
 import { applyRaceToActorChassis } from '../races.ts';
+import { applyCreatureTemplate } from '../templates.ts';
+import { syncActorIncarnumState } from '../magic/incarnum.ts';
+import {
+  evaluateActorAlignmentInvariants,
+  evaluateActorGearInvariants,
+  syncActorInvariantTracksFromEntityData
+} from '../combat/invariant_enforcement.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type {
@@ -35,11 +46,13 @@ import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import {
   type CharacterCreationDraft,
   INVENTORY_CAPACITY_HEADROOM,
+  resolveClassOrRacialHdDefinition,
   STARTING_EQUIPMENT_PACKAGES,
   type StartingPackageItemEntry,
   computeCustomKitCostCp,
   resolveClassStartingWealthCp
 } from './builder_core.ts';
+import { buildCreationDraftPrerequisiteContext } from './builder_prereq_context.ts';
 
 /**
  * Applies a completed 7-Step `CharacterCreationDraft` to an entity in `GameState`.
@@ -53,7 +66,7 @@ export function applyCharacterCreationToPlayer(
   if (!sysContent) return state;
 
   const raceDef = sysContent.races[draft.raceId];
-  const classDef = sysContent.classes[draft.classId];
+  const { classDef, isRacialHd } = resolveClassOrRacialHdDefinition(draft.classId, raceDef, sysContent);
   if (!raceDef || !classDef) return state;
 
   const currentData = getDnD35EntityData(state, entityId);
@@ -80,10 +93,24 @@ export function applyCharacterCreationToPlayer(
     feats: []
   };
   const creatureTypeEngine = sysContent.creatureTypes[raceDef.creatureType];
-  const withRaceResult = applyRaceToActorChassis(withBaseAbilities, raceDef, creatureTypeEngine);
-  const withRace = withRaceResult.entityData;
-  const levelOneTrack = buildHitDieTrackFromClass(classDef, 1);
-  const nextTracks: ReadonlyArray<HitDieTrack> = [...withRace.tracks, levelOneTrack];
+  const withRaceResult = applyRaceToActorChassis(withBaseAbilities, raceDef, creatureTypeEngine, {
+    ...(draft.dragonAgeCategoryId !== undefined ? { tierId: draft.dragonAgeCategoryId } : {}),
+    ...(draft.startingRacialHdCount !== undefined ? { startingRacialHdCount: draft.startingRacialHdCount } : {}),
+    subtypesRegistry: sysContent.subtypes
+  });
+  let withRace = withRaceResult.entityData;
+  for (const tplId of draft.templateIds ?? []) {
+    const tplDef = sysContent.templates?.[tplId];
+    if (tplDef) {
+      withRace = applyCreatureTemplate(withRace, tplDef, { sysContent });
+    }
+  }
+  const existingRhdCount = withRace.tracks
+    .filter((t) => t.trackCategory === 'racial_hd' || sysContent.classes[t.trackId] === undefined)
+    .reduce((sum, t) => sum + t.levels, 0);
+  const nextTracks: ReadonlyArray<HitDieTrack> = isRacialHd
+    ? withRace.tracks
+    : [...withRace.tracks, buildHitDieTrackFromClass(classDef, 1)];
   const suppressedIds = currentData.suppressedBundleIds ?? [];
   const activeTags = projectDnD35ActorSemanticTags(
     withRace,
@@ -118,22 +145,116 @@ export function applyCharacterCreationToPlayer(
   );
   const mergedFeats = Array.from(new Set([...withRace.feats, ...draft.selectedFeats, ...grantedFeats]));
 
-  const levelOneRecord: DnD35CharacterLevelRecord = {
-    characterLevel: 1,
-    classId: classDef.id,
-    classLevel: 1,
-    hpRolled: classDef.hitDieSides,
-    addedSkillRanks: draft.skillRanks,
-    selectedFeats: draft.selectedFeats,
-    selectedAcfs: draft.selectedAcfs,
-    learnedSpells: draft.knownSpells,
-    learnedSpellsByClass: { [classDef.id]: draft.knownSpells },
-    ...(draft.deityFavoredWeaponId !== undefined ? { deityFavoredWeaponId: draft.deityFavoredWeaponId } : {}),
-    ...(draft.combatStyle !== undefined ? { combatStyle: draft.combatStyle } : {}),
-    ...(draft.favoredEnemyType !== undefined ? { favoredEnemyAdded: draft.favoredEnemyType } : {}),
-    ...(draft.familiarId !== undefined ? { familiarId: draft.familiarId } : {}),
-    ...(draft.animalCompanionId !== undefined ? { animalCompanionId: draft.animalCompanionId } : {})
-  };
+  const rawSelectedManeuvers = draft.selectedManeuvers ?? [];
+  const rawSelectedStances = draft.selectedStances ?? [];
+  let validSelectedManeuvers: string[] = [...rawSelectedManeuvers];
+  let validSelectedStances: string[] = [...rawSelectedStances];
+  if (rawSelectedManeuvers.length > 0 || rawSelectedStances.length > 0) {
+    const fullCheck = validateActorManeuverAndStanceSelections({
+      classDef,
+      prevClassLevel: 0,
+      nextClassLevel: 1,
+      existingKnownManeuvers: [],
+      existingKnownStances: [],
+      selectedManeuvers: rawSelectedManeuvers,
+      selectedStances: rawSelectedStances,
+      requireFullQuota: false,
+      buildPrereqContext: (accM, accS) =>
+        buildCreationDraftPrerequisiteContext(draft, sysContent, draft.selectedFeats, accM, accS),
+      sysContent
+    });
+    if (!fullCheck.valid) {
+      validSelectedStances = [];
+      for (const sId of rawSelectedStances) {
+        const check = validateActorManeuverAndStanceSelections({
+          classDef,
+          prevClassLevel: 0,
+          nextClassLevel: 1,
+          existingKnownManeuvers: [],
+          existingKnownStances: [],
+          selectedManeuvers: [],
+          selectedStances: [...validSelectedStances, sId],
+          requireFullQuota: false,
+          buildPrereqContext: (accM, accS) =>
+            buildCreationDraftPrerequisiteContext(draft, sysContent, draft.selectedFeats, accM, accS),
+          sysContent
+        });
+        if (check.valid) validSelectedStances.push(sId);
+      }
+      validSelectedManeuvers = [];
+      for (const mId of rawSelectedManeuvers) {
+        const check = validateActorManeuverAndStanceSelections({
+          classDef,
+          prevClassLevel: 0,
+          nextClassLevel: 1,
+          existingKnownManeuvers: [],
+          existingKnownStances: [],
+          selectedManeuvers: [...validSelectedManeuvers, mId],
+          selectedStances: validSelectedStances,
+          requireFullQuota: false,
+          buildPrereqContext: (accM, accS) =>
+            buildCreationDraftPrerequisiteContext(draft, sysContent, draft.selectedFeats, accM, accS),
+          sysContent
+        });
+        if (check.valid) validSelectedManeuvers.push(mId);
+      }
+    }
+  }
+  const validReadiedManeuvers = (draft.readiedManeuvers ?? []).filter((id) => validSelectedManeuvers.includes(id));
+
+  const initialHistory: DnD35CharacterLevelRecord[] = [];
+  if (isRacialHd) {
+    const totalInitRhd = Math.max(1, existingRhdCount);
+    for (let hdIdx = 1; hdIdx <= totalInitRhd; hdIdx++) {
+      initialHistory.push({
+        characterLevel: hdIdx,
+        classId: raceDef.creatureType,
+        classLevel: hdIdx,
+        entryKind: 'racial_hd',
+        ...(draft.dragonAgeCategoryId !== undefined ? { ageCategoryId: draft.dragonAgeCategoryId } : {}),
+        hpRolled: classDef.hitDieSides,
+        addedSkillRanks: hdIdx === 1 ? draft.skillRanks : {},
+        selectedFeats: hdIdx === 1 ? draft.selectedFeats : [],
+        selectedAcfs: [],
+        learnedSpells: []
+      });
+    }
+  } else {
+    for (let hdIdx = 1; hdIdx <= existingRhdCount; hdIdx++) {
+      initialHistory.push({
+        characterLevel: hdIdx,
+        classId: raceDef.creatureType,
+        classLevel: hdIdx,
+        entryKind: 'racial_hd',
+        ...(draft.dragonAgeCategoryId !== undefined ? { ageCategoryId: draft.dragonAgeCategoryId } : {}),
+        hpRolled: creatureTypeEngine?.hitDieSides ?? 8,
+        addedSkillRanks: {},
+        selectedFeats: [],
+        selectedAcfs: [],
+        learnedSpells: []
+      });
+    }
+    initialHistory.push({
+      characterLevel: existingRhdCount + 1,
+      classId: classDef.id,
+      classLevel: 1,
+      entryKind: 'class',
+      hpRolled: classDef.hitDieSides,
+      addedSkillRanks: draft.skillRanks,
+      selectedFeats: draft.selectedFeats,
+      selectedAcfs: draft.selectedAcfs,
+      learnedSpells: draft.knownSpells,
+      learnedSpellsByClass: { [classDef.id]: draft.knownSpells },
+      ...(validSelectedManeuvers.length > 0 ? { selectedManeuvers: validSelectedManeuvers } : {}),
+      ...(validSelectedStances.length > 0 ? { selectedStances: validSelectedStances } : {}),
+      ...(validReadiedManeuvers.length > 0 ? { readiedManeuvers: validReadiedManeuvers } : {}),
+      ...(draft.deityFavoredWeaponId !== undefined ? { deityFavoredWeaponId: draft.deityFavoredWeaponId } : {}),
+      ...(draft.combatStyle !== undefined ? { combatStyle: draft.combatStyle } : {}),
+      ...(draft.favoredEnemyType !== undefined ? { favoredEnemyAdded: draft.favoredEnemyType } : {}),
+      ...(draft.familiarId !== undefined ? { familiarId: draft.familiarId } : {}),
+      ...(draft.animalCompanionId !== undefined ? { animalCompanionId: draft.animalCompanionId } : {})
+    });
+  }
 
   const basePreRebuildData: DnD35EntityData = {
     ...withRace,
@@ -142,6 +263,7 @@ export function applyCharacterCreationToPlayer(
     favoredClass: raceDef.favoredClass,
     tracks: nextTracks,
     selectedAcfs: draft.selectedAcfs,
+    baseDomains: draft.domains,
     domains: draft.domains,
     ...(draft.deityFavoredWeaponId !== undefined ? { deityFavoredWeaponId: draft.deityFavoredWeaponId } : {}),
     ...(draft.familiarId !== undefined ? { familiarId: draft.familiarId } : {}),
@@ -181,11 +303,11 @@ export function applyCharacterCreationToPlayer(
     armorBonus: draft.equipmentMode === 'custom' ? 0 : equipPkg.armorBonus,
     shieldBonus: draft.equipmentMode === 'custom' ? 0 : equipPkg.shieldBonus,
     hasPounce,
-    levelHistory: [levelOneRecord],
-    statModifiers: [...withRaceResult.statModifiers, ...classAndDomainMods]
+    levelHistory: initialHistory,
+    statModifiers: [...(withRace.statModifiers ?? []), ...classAndDomainMods]
   };
 
-  const rebuiltData = rebuildActorStateFromLevelHistory(basePreRebuildData, [levelOneRecord], sysContent);
+  const rebuiltData = rebuildActorStateFromLevelHistory(basePreRebuildData, initialHistory, sysContent);
   const updatedData: DnD35EntityData = {
     ...rebuiltData,
     feats: Array.from(new Set([...withRace.feats, ...rebuiltData.feats])),
@@ -218,7 +340,20 @@ export function applyCharacterCreationToPlayer(
       ...(nextSpriteId !== undefined ? { spriteId: nextSpriteId } : {})
     });
   }
-  runningState = syncActorResourcePoolsComponent(runningState, entityId, updatedData, sysContent);
+  const dataWithSoulmelds: DnD35EntityData =
+    draft.selectedSoulmelds && draft.selectedSoulmelds.length > 0
+      ? {
+          ...updatedData,
+          shapedSoulmelds: Array.from(new Set([...(updatedData.shapedSoulmelds ?? []), ...draft.selectedSoulmelds]))
+        }
+      : updatedData;
+  if (dataWithSoulmelds !== updatedData) {
+    runningState = setDnD35EntityData(runningState, entityId, dataWithSoulmelds);
+  }
+  runningState = syncActorResourcePoolsComponent(runningState, entityId, dataWithSoulmelds, sysContent);
+  runningState = syncActorTacticalDecksAndDelayedBuffer(runningState, entityId, dataWithSoulmelds, sysContent);
+  runningState = syncActorIncarnumState(runningState, entityId, dataWithSoulmelds, sysContent);
+  runningState = syncActorInvariantTracksFromEntityData(runningState, entityId);
 
   const inventory = getComponent(runningState, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
   const equipment = getComponent(runningState, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
@@ -300,6 +435,8 @@ export function applyCharacterCreationToPlayer(
   }
 
   runningState = syncActorCompanionsAndFamiliars(runningState, entityId);
+  runningState = evaluateActorAlignmentInvariants(runningState, entityId);
+  runningState = evaluateActorGearInvariants(runningState, entityId);
 
   const fighter = getComponent(runningState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
   if (!fighter) return runningState;

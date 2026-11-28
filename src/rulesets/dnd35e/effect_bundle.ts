@@ -121,6 +121,11 @@ export function evaluateEffectBundle(
     return {
       targetStat: mod.target,
       value: mod.value,
+      ...(mod.valueFormula !== undefined ? { valueFormula: mod.valueFormula } : {}),
+      ...(mod.capByActorMetric !== undefined ? { capByActorMetric: mod.capByActorMetric } : {}),
+      ...(mod.sameSourceStackKey !== undefined ? { sameSourceStackKey: mod.sameSourceStackKey } : {}),
+      ...(mod.stackWithSameTypeGroup !== undefined ? { stackWithSameTypeGroup: mod.stackWithSameTypeGroup } : {}),
+      ...(mod.targetPoolTag !== undefined ? { targetPoolTag: mod.targetPoolTag } : {}),
       bonusType: mod.type,
       sourceId: `${bundle.bundleId}:${mod.id}`,
       sourcePath: appendSourcePath(bundlePath, mod.id),
@@ -202,9 +207,23 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
   const isSkillTargeted = targetCategory === 'skill';
   const isSchoolTargeted = targetCategory === 'school';
   const isAbilityTargeted = targetCategory === 'ability';
+  const isClassTargeted = targetCategory === 'class';
 
   const transformedModifiers: DnD35DeclarativeModifier[] = baseBundle.modifiers.map((mod) => {
-    if (isWeaponTargeted) {
+    if (isClassTargeted) {
+      if (mod.target === 'caster_level') {
+        const existingTags = mod.condition?.effectTagsAll ?? [];
+        const classTag = `casting_class:${targetId}`;
+        const effectTagsAll = existingTags.includes(classTag) ? existingTags : [...existingTags, classTag];
+        return {
+          ...mod,
+          condition: {
+            ...(mod.condition ?? {}),
+            effectTagsAll
+          }
+        };
+      }
+    } else if (isWeaponTargeted) {
       const isAttackMod = mod.target === 'attack' || mod.target === 'strike_attack';
       const isDamageMod = mod.target === 'damage' || mod.target === 'strike_damage';
       const isCritMod = mod.target === 'crit_threat_doubling';

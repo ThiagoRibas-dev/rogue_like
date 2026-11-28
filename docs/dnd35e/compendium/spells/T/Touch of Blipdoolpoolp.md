@@ -1,0 +1,25 @@
+# Touch of Blipdoolpoolp
+*(Transmutation — Dragon Magazine 342 46)*
+
+- **Level:** Ancestral Speaker 3, Arcane Disciple 3, Archivist 3, Aspirant 3, Benevolent 3, Chameleon 3, Cleric 3, Crusader (base) 3, Druid 3, Evangelist 3, Favored Soul 3, Knight of the Chase 3, Metal Master 3, Mystic 3, Shaman (Kalamar) 3, Spirit Shaman 3, Ur-Priest 3, Wild Reaper 3, Wind Walker 3, Winter Warden 3
+- **School:** Transmutation
+- **Components:** V, S, DF
+- **Casting Time:** 1 standard action
+- **Range:** Personal
+- **Target/Effect/Area:** You
+- **Duration:** 1 minute / level Your hand turns into an enormous lobster-like claw. This claw gives you a natural attack with reach and deals bludgeoning damage as indicated on the following chart. If you attack only with the claw, making it your primary attack, the claw adds 1-1/2 times your Strength modifier to damage. The claw can also be used as a secondary attack in conjunction with a manufactured weapon. Such secondary attacks do not interfere with your primary attack as attacking with an offhand weapon would, but you take the usual -5 penalty and add only half of your Strength modifier to damage. Regardless of how you use the claw, you are considered armed while this spell is in effect. If you hit with this claw attack, you can attempt a grapple check against your opponent without provoking an attack of opportunity and as if you were one size category larger. If you succeed at the grapple attempt, the claw establishes a hold and deals additional damage, as described on the following table, each round with a successful grapple check. The claw's size bonus applies on all disarm, grapple, and trip attempts made with the claw. A creature that already possesses a claw attack may use its own claw damage or that granted by the spell, whichever is greater. You cannot hold any objects in your transformed hand or cast spells with somatic components while your hand is in this shape. Size Damage Reach Size Bonus Fine 1 0 ft -12 Diminutive 1 0 ft -8 Tiny 1d3 5 ft -4 Small 1d4 5 ft +0 Medium 1d6 10 ft +4 Large 1d8 15 ft +8 Huge 2d6 20 ft +12 Gargantuan 2d8 40 ft +16 Colossal 4d6 60 ft +20  Touch of Agony [Dragonlance: War of the Lance 49] Necromancy Level: Anagakok 2, Ancestral Speaker 2, Arcane Disciple 2, Archivist 2, Aspirant 2, Beholder Mage 2, Benevolent 2, Chameleon 2, Cleric 2, Crusader (base) 2, Deathwalker 2, Evangelist 2, Favored Soul 2, Fleshcrafter 2, Knight of the Chase 2, Mystic 2, Sha’ir 2, Sorcerer/Wizard 2, Soul Reaper 2, Ur-Priest 2
+- **Saving Throw:** Fort negates
+- **Spell Resistance:** Yes
+
+---
+
+## Description
+
+Touch of Chaos [Exemplars of Evil 29] Transmutation [Chaos, Evil] Level: Anagakok 5, Beholder Mage 5, Chameleon 5, Deathwalker 5, Fleshcrafter 5, Sha’ir 5, Sorcerer/Wizard 5, Soul Reaper 5, Sublime Chord 5, Suel Arcanamach 5 Components: V, S, M Casting Time: 1 standard action Range: Touch Target: Living creature touched Duration: 1 round / 2 levels Saving Throw: Fortitude negates Spell Resistance: Yes With a hand dripping with pale violet slime, you touch your foe, causing him to collapse into a pile of shifting tissue.Your touch causes a creature to undergo a terrifying transformation. A target that fails its save collapses into a spongy mass of flesh and sinew and takes 1 point of Wisdom drain. Each round, as a free action, the target can attempt a new Fortitude save to regain its form. If the save fails, the target remains transformed and takes another 1 point of Wisdom drain. A target afflicted with touch of chaos cannot use possessions or cast spells. It takes a -4 penalty to Dexterity, its land speed drops to 10 feet, and it loses all other modes of movement. The target can lash out with tentacles that burst from its flesh, but it attacks the closest creature, whether friend or foe. The attack is made at a -4 penalty and has a 50% miss chance. If a tentacle hits the creature, it deals damage based on the afflicted target’s size (Small, 1d3 points; Medium, 1d4 points; and Large, 1d6 points). Material Component: Slime from a chaos beast.  Duration: Permanent (D) Saving Throw: Fortitude negates Spell Resistance: Yes You confer a blessing of darkness upon the target creature, increasing its connections to the power of Jigoku. The target creature gains one Shadowlands Power (see Creatures of Rokugan, page 101), chosen randomly by the DM, obeying the normal rules for acquiring Shadowlands powers. The target gains Shadowlands Taint in proportion to the power gained: a Minor Power increases the target’s Taint modifier by two, a Major Power increases the target’s Taint modifier by four, and a Greater Power increases the target’s Taint modifier by six. The Shadowlands Taint inflicted by this spell cannot be removed in any manner unless the other effects of this (the Shadowlands Taint) are also removed. Targets that become Lost due to the use of this spell fall under your permanent control.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Dragon Magazine 342 46

@@ -1,0 +1,458 @@
+{
+  "dragon_purple": {
+    "id": "dragon_purple",
+    "name": "Purple Dragon",
+    "sourceOrigin": "non_srd",
+    "isPlayableRace": true,
+    "creatureType": "dragon",
+    "subtypes": [
+      "dragonblood"
+    ],
+    "alignment": "LE",
+    "size": "medium",
+    "baseLandSpeedFt": 40,
+    "movementModes": {
+      "land": 40,
+      "fly": 150,
+      "maneuverability": "poor",
+      "burrow": 20
+    },
+    "abilityAdjustments": {
+      "str": 9,
+      "dex": 0,
+      "con": 5,
+      "int": 4,
+      "wis": 3,
+      "cha": 2
+    },
+    "senses": {
+      "lowLightVision": true,
+      "darkvisionRangeFt": 120,
+      "blindsenseRangeFt": 60,
+      "blindsightRangeFt": 0,
+      "tremorsenseRangeFt": 0,
+      "scentRangeFt": 0
+    },
+    "naturalArmorBonus": 5,
+    "levelAdjustment": 2,
+    "favoredClass": "sorcerer",
+    "classSkills": [
+      "bluff",
+      "hide",
+      "move_silently"
+    ],
+    "immunities": [
+      "sleep",
+      "paralysis"
+    ],
+    "vulnerabilities": [],
+    "energyResistances": {},
+    "automaticLanguages": [
+      "draconic"
+    ],
+    "naturalWeapons": [
+      {
+        "id": "bite",
+        "name": "Bite",
+        "naturalType": "bite",
+        "isPrimary": true,
+        "count": 1,
+        "damageDice": "1d8",
+        "damageType": "piercing",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "reachFt": 5
+      },
+      {
+        "id": "claws",
+        "name": "Claw",
+        "naturalType": "claw",
+        "isPrimary": false,
+        "count": 2,
+        "damageDice": "1d6",
+        "damageType": "slashing",
+        "critThreatMin": 20,
+        "critMultiplier": 2,
+        "reachFt": 5
+      }
+    ],
+    "breathWeapons": [
+      {
+        "modeId": "cone_of_searing_energy",
+        "name": "Cone of Searing Energy",
+        "effectKind": "damage",
+        "shape": "cone",
+        "rangeFtBySize": {
+          "medium": 30,
+          "large": 40,
+          "huge": 50,
+          "gargantuan": 60,
+          "colossal": 70
+        },
+        "damageTypes": [
+          "untyped"
+        ],
+        "dieType": "d10",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "rechargeDice": "1d4",
+        "minTierIndex": 1,
+        "dcBase": 10,
+        "dcAbility": "con",
+        "grantedTags": [
+          "trait:breath_weapon"
+        ]
+      },
+      {
+        "modeId": "burst_of_blinding_power",
+        "name": "Burst of Blinding Power",
+        "effectKind": "condition",
+        "shape": "burst",
+        "rangeFtBySize": {
+          "medium": 30,
+          "large": 40,
+          "huge": 60,
+          "gargantuan": 80,
+          "colossal": 100
+        },
+        "damageTypes": [
+          "untyped"
+        ],
+        "dieType": "d10",
+        "applyConditionId": "blinded",
+        "conditionDurationDice": "1d6",
+        "saveType": "ref",
+        "saveEffect": "negates",
+        "rechargeDice": "1d4",
+        "minTierIndex": 1,
+        "dcBase": 10,
+        "dcAbility": "con",
+        "grantedTags": [
+          "trait:breath_weapon"
+        ]
+      },
+      {
+        "modeId": "energy_blade",
+        "name": "Energy Blade",
+        "effectKind": "ephemeral_weapon",
+        "shape": "self",
+        "damageTypes": [
+          "untyped"
+        ],
+        "dieType": "d10",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "rechargeDice": "1d4",
+        "minTierIndex": 1,
+        "dcBase": 10,
+        "dcAbility": "con",
+        "excludesNaturalWeaponIds": [
+          "bite"
+        ],
+        "maxIterativeAttacks": 4,
+        "durationRounds": 1,
+        "grantedTags": [
+          "trait:breath_weapon"
+        ]
+      }
+    ],
+    "rhdProgression": {
+      "baseHdCount": 7,
+      "tiers": [
+        {
+          "tierId": "wyrmling",
+          "name": "Wyrmling",
+          "tierIndex": 1,
+          "hitDice": 7,
+          "sizeCategory": "medium",
+          "levelAdjustment": 2,
+          "abilityAdjustmentsDelta": { "str": 0, "dex": 0, "con": 0, "int": 0, "wis": 0, "cha": 0 },
+          "naturalArmorBonusDelta": 0,
+          "breathDiceCount": 2,
+          "frightfulPresence": false,
+          "unlockedNaturalWeapons": [],
+          "unlockedBundles": [
+            {
+              "bundleId": "purple_night_flier",
+              "name": "Night Flier",
+              "category": "ex",
+              "usageMode": "passive",
+              "modifiers": [
+                {
+                  "id": "night_flier_hide",
+                  "target": "skill:hide",
+                  "value": 10,
+                  "type": "racial",
+                  "condition": {
+                    "selfTagsAll": [
+                      "env:night",
+                      "move:flying"
+                    ]
+                  }
+                }
+              ],
+              "ruleOverrides": [
+                {
+                  "id": "night_flier_ignore_size",
+                  "ruleKey": "ignore_skill_size_penalty:hide",
+                  "value": true,
+                  "condition": {
+                    "selfTagsAll": [
+                      "env:night",
+                      "move:flying"
+                    ]
+                  }
+                }
+              ],
+              "grantedTags": [
+                "trait:night_flier"
+              ],
+              "grantedFeats": [],
+              "virtualFeatGrants": [],
+              "immunities": [],
+              "vulnerabilities": [],
+              "energyResistances": {},
+              "activatedAbilities": []
+            }
+          ],
+          "cr": 2
+        },
+        {
+          "tierId": "very_young",
+          "name": "Very Young",
+          "tierIndex": 2,
+          "hitDice": 10,
+          "sizeCategory": "large",
+          "levelAdjustment": 3,
+          "abilityAdjustmentsDelta": { "str": 4, "dex": 0, "con": 2, "int": 0, "wis": 2, "cha": 2 },
+          "naturalArmorBonusDelta": 3,
+          "breathDiceCount": 4,
+          "frightfulPresence": false,
+          "unlockedNaturalWeapons": [
+            { "id": "bite", "name": "Bite", "naturalType": "bite", "isPrimary": true, "count": 1, "damageDice": "2d6", "damageType": "piercing", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 10 },
+            { "id": "claws", "name": "Claw", "naturalType": "claw", "isPrimary": false, "count": 2, "damageDice": "1d8", "damageType": "slashing", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 5 },
+            { "id": "wings", "name": "Wing", "naturalType": "wings", "isPrimary": false, "count": 2, "damageDice": "1d6", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 5 },
+            { "id": "tail_slap", "name": "Tail Slap", "naturalType": "tail_slap", "isPrimary": false, "count": 1, "damageDice": "1d8", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 5 }
+          ],
+          "unlockedBundles": [],
+          "cr": 3
+        },
+        {
+          "tierId": "young",
+          "name": "Young",
+          "tierIndex": 3,
+          "hitDice": 13,
+          "sizeCategory": "large",
+          "levelAdjustment": 3,
+          "abilityAdjustmentsDelta": { "str": 8, "dex": 0, "con": 2, "int": 0, "wis": 2, "cha": 4 },
+          "naturalArmorBonusDelta": 6,
+          "breathDiceCount": 6,
+          "frightfulPresence": false,
+          "innateCasterLevel": 1,
+          "innateCastingClassId": "sorcerer",
+          "unlockedNaturalWeapons": [],
+          "unlockedBundles": [],
+          "cr": 4
+        },
+        {
+          "tierId": "juvenile",
+          "name": "Juvenile",
+          "tierIndex": 4,
+          "hitDice": 16,
+          "sizeCategory": "large",
+          "levelAdjustment": 4,
+          "abilityAdjustmentsDelta": { "str": 12, "dex": 0, "con": 4, "int": 2, "wis": 4, "cha": 6 },
+          "naturalArmorBonusDelta": 9,
+          "breathDiceCount": 8,
+          "frightfulPresence": false,
+          "innateCasterLevel": 3,
+          "innateCastingClassId": "sorcerer",
+          "unlockedNaturalWeapons": [],
+          "unlockedBundles": [],
+          "cr": 6
+        },
+        {
+          "tierId": "young_adult",
+          "name": "Young Adult",
+          "tierIndex": 5,
+          "hitDice": 19,
+          "sizeCategory": "huge",
+          "levelAdjustment": null,
+          "movementModes": { "land": 40, "fly": 200, "maneuverability": "poor", "burrow": 20 },
+          "abilityAdjustmentsDelta": { "str": 14, "dex": 0, "con": 6, "int": 2, "wis": 4, "cha": 8 },
+          "naturalArmorBonusDelta": 12,
+          "breathDiceCount": 10,
+          "frightfulPresence": true,
+          "spellResistance": 19,
+          "innateCasterLevel": 5,
+          "innateCastingClassId": "sorcerer",
+          "damageReduction": { "amount": 5, "bypassTags": ["magic"] },
+          "unlockedNaturalWeapons": [
+            { "id": "bite", "name": "Bite", "naturalType": "bite", "isPrimary": true, "count": 1, "damageDice": "2d8", "damageType": "piercing", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 15 },
+            { "id": "claws", "name": "Claw", "naturalType": "claw", "isPrimary": false, "count": 2, "damageDice": "2d6", "damageType": "slashing", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 10 },
+            { "id": "wings", "name": "Wing", "naturalType": "wings", "isPrimary": false, "count": 2, "damageDice": "1d8", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 10 },
+            { "id": "tail_slap", "name": "Tail Slap", "naturalType": "tail_slap", "isPrimary": false, "count": 1, "damageDice": "2d6", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 10 },
+            { "id": "crush", "name": "Crush", "naturalType": "crush", "isPrimary": false, "count": 1, "damageDice": "2d8", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 10 }
+          ],
+          "unlockedBundles": [],
+          "cr": 12
+        },
+        {
+          "tierId": "adult",
+          "name": "Adult",
+          "tierIndex": 6,
+          "hitDice": 22,
+          "sizeCategory": "huge",
+          "levelAdjustment": null,
+          "movementModes": { "land": 40, "fly": 200, "maneuverability": "poor", "burrow": 20 },
+          "abilityAdjustmentsDelta": { "str": 16, "dex": 0, "con": 6, "int": 4, "wis": 6, "cha": 10 },
+          "naturalArmorBonusDelta": 15,
+          "breathDiceCount": 12,
+          "frightfulPresence": true,
+          "spellResistance": 21,
+          "innateCasterLevel": 7,
+          "innateCastingClassId": "sorcerer",
+          "damageReduction": { "amount": 5, "bypassTags": ["magic"] },
+          "unlockedNaturalWeapons": [],
+          "unlockedBundles": [],
+          "cr": 14
+        },
+        {
+          "tierId": "mature_adult",
+          "name": "Mature Adult",
+          "tierIndex": 7,
+          "hitDice": 25,
+          "sizeCategory": "huge",
+          "levelAdjustment": null,
+          "movementModes": { "land": 40, "fly": 200, "maneuverability": "poor", "burrow": 20 },
+          "abilityAdjustmentsDelta": { "str": 16, "dex": 0, "con": 8, "int": 6, "wis": 6, "cha": 12 },
+          "naturalArmorBonusDelta": 18,
+          "breathDiceCount": 14,
+          "frightfulPresence": true,
+          "spellResistance": 23,
+          "innateCasterLevel": 9,
+          "innateCastingClassId": "sorcerer",
+          "damageReduction": { "amount": 10, "bypassTags": ["magic"] },
+          "unlockedNaturalWeapons": [],
+          "unlockedBundles": [],
+          "cr": 16
+        },
+        {
+          "tierId": "old",
+          "name": "Old",
+          "tierIndex": 8,
+          "hitDice": 28,
+          "sizeCategory": "gargantuan",
+          "levelAdjustment": null,
+          "movementModes": { "land": 40, "fly": 200, "maneuverability": "clumsy", "burrow": 20 },
+          "abilityAdjustmentsDelta": { "str": 18, "dex": 0, "con": 10, "int": 8, "wis": 10, "cha": 14 },
+          "naturalArmorBonusDelta": 21,
+          "breathDiceCount": 16,
+          "frightfulPresence": true,
+          "spellResistance": 25,
+          "innateCasterLevel": 11,
+          "innateCastingClassId": "sorcerer",
+          "damageReduction": { "amount": 10, "bypassTags": ["magic"] },
+          "unlockedNaturalWeapons": [
+            { "id": "bite", "name": "Bite", "naturalType": "bite", "isPrimary": true, "count": 1, "damageDice": "4d6", "damageType": "piercing", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 20 },
+            { "id": "claws", "name": "Claw", "naturalType": "claw", "isPrimary": false, "count": 2, "damageDice": "2d8", "damageType": "slashing", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 15 },
+            { "id": "wings", "name": "Wing", "naturalType": "wings", "isPrimary": false, "count": 2, "damageDice": "2d6", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 15 },
+            { "id": "tail_slap", "name": "Tail Slap", "naturalType": "tail_slap", "isPrimary": false, "count": 1, "damageDice": "2d8", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 15 },
+            { "id": "crush", "name": "Crush", "naturalType": "crush", "isPrimary": false, "count": 1, "damageDice": "4d6", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 15 },
+            { "id": "tail_sweep", "name": "Tail Sweep", "naturalType": "tail_sweep", "isPrimary": false, "count": 1, "damageDice": "2d6", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 15 }
+          ],
+          "unlockedBundles": [],
+          "cr": 18
+        },
+        {
+          "tierId": "very_old",
+          "name": "Very Old",
+          "tierIndex": 9,
+          "hitDice": 31,
+          "sizeCategory": "gargantuan",
+          "levelAdjustment": null,
+          "movementModes": { "land": 40, "fly": 200, "maneuverability": "clumsy", "burrow": 20 },
+          "abilityAdjustmentsDelta": { "str": 20, "dex": 0, "con": 12, "int": 10, "wis": 10, "cha": 18 },
+          "naturalArmorBonusDelta": 25,
+          "breathDiceCount": 18,
+          "frightfulPresence": true,
+          "spellResistance": 27,
+          "innateCasterLevel": 13,
+          "innateCastingClassId": "sorcerer",
+          "damageReduction": { "amount": 15, "bypassTags": ["magic"] },
+          "unlockedNaturalWeapons": [],
+          "unlockedBundles": [],
+          "cr": 20
+        },
+        {
+          "tierId": "ancient",
+          "name": "Ancient",
+          "tierIndex": 10,
+          "hitDice": 34,
+          "sizeCategory": "gargantuan",
+          "levelAdjustment": null,
+          "movementModes": { "land": 40, "fly": 200, "maneuverability": "clumsy", "burrow": 20 },
+          "abilityAdjustmentsDelta": { "str": 22, "dex": 0, "con": 14, "int": 12, "wis": 12, "cha": 22 },
+          "naturalArmorBonusDelta": 28,
+          "breathDiceCount": 20,
+          "frightfulPresence": true,
+          "spellResistance": 29,
+          "innateCasterLevel": 15,
+          "innateCastingClassId": "sorcerer",
+          "damageReduction": { "amount": 15, "bypassTags": ["magic"] },
+          "unlockedNaturalWeapons": [],
+          "unlockedBundles": [],
+          "cr": 21
+        },
+        {
+          "tierId": "wyrm",
+          "name": "Wyrm",
+          "tierIndex": 11,
+          "hitDice": 37,
+          "sizeCategory": "gargantuan",
+          "levelAdjustment": null,
+          "movementModes": { "land": 40, "fly": 200, "maneuverability": "clumsy", "burrow": 20 },
+          "abilityAdjustmentsDelta": { "str": 24, "dex": 0, "con": 16, "int": 12, "wis": 12, "cha": 26 },
+          "naturalArmorBonusDelta": 31,
+          "breathDiceCount": 22,
+          "frightfulPresence": true,
+          "spellResistance": 31,
+          "innateCasterLevel": 17,
+          "innateCastingClassId": "sorcerer",
+          "damageReduction": { "amount": 20, "bypassTags": ["magic"] },
+          "unlockedNaturalWeapons": [],
+          "unlockedBundles": [],
+          "cr": 23
+        },
+        {
+          "tierId": "great_wyrm",
+          "name": "Great Wyrm",
+          "tierIndex": 12,
+          "hitDice": 40,
+          "sizeCategory": "colossal",
+          "levelAdjustment": null,
+          "movementModes": { "land": 40, "fly": 250, "maneuverability": "clumsy", "burrow": 20 },
+          "abilityAdjustmentsDelta": { "str": 28, "dex": 0, "con": 16, "int": 14, "wis": 14, "cha": 30 },
+          "naturalArmorBonusDelta": 34,
+          "breathDiceCount": 24,
+          "frightfulPresence": true,
+          "spellResistance": 33,
+          "innateCasterLevel": 20,
+          "innateCastingClassId": "sorcerer",
+          "damageReduction": { "amount": 20, "bypassTags": ["magic"] },
+          "unlockedNaturalWeapons": [
+            { "id": "bite", "name": "Bite", "naturalType": "bite", "isPrimary": true, "count": 1, "damageDice": "4d8", "damageType": "piercing", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 30 },
+            { "id": "claws", "name": "Claw", "naturalType": "claw", "isPrimary": false, "count": 2, "damageDice": "4d6", "damageType": "slashing", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 20 },
+            { "id": "wings", "name": "Wing", "naturalType": "wings", "isPrimary": false, "count": 2, "damageDice": "2d8", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 20 },
+            { "id": "tail_slap", "name": "Tail Slap", "naturalType": "tail_slap", "isPrimary": false, "count": 1, "damageDice": "4d6", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 20 },
+            { "id": "crush", "name": "Crush", "naturalType": "crush", "isPrimary": false, "count": 1, "damageDice": "4d8", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 20 },
+            { "id": "tail_sweep", "name": "Tail Sweep", "naturalType": "tail_sweep", "isPrimary": false, "count": 1, "damageDice": "2d8", "damageType": "bludgeoning", "critThreatMin": 20, "critMultiplier": 2, "reachFt": 20 }
+          ],
+          "unlockedBundles": [],
+          "cr": 25
+        }
+      ]
+    },
+    "cr": 3
+  }
+}

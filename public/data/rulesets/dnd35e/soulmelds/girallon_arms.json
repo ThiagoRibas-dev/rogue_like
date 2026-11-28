@@ -1,0 +1,115 @@
+{
+  "girallon_arms": {
+    "id": "girallon_arms",
+    "name": "Girallon Arms",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "arms"],
+    "alignmentDescriptors": [],
+    "description": "Incarnum forms two translucent blue ghostly arms beneath your own. Grants +2 competence on Climb and Jump checks and +2 competence on grapple checks (+2 per invested essentia). Bound to the Totem chakra, grants two 1d4 secondary claw natural attacks gaining +1 enhancement per invested essentia.",
+    "shapedBundle": {
+      "bundleId": "soulmeld_girallon_arms",
+      "name": "Girallon Arms",
+      "category": "su",
+      "description": "Competence bonuses to Climb, Jump, and Grapple (+2/essentia).",
+      "modifiers": [
+        {
+          "id": "girallon_climb",
+          "target": "skill:climb",
+          "value": 2,
+          "type": "competence"
+        },
+        {
+          "id": "girallon_jump",
+          "target": "skill:jump",
+          "value": 2,
+          "type": "competence"
+        },
+        {
+          "id": "girallon_grapple",
+          "target": "grapple",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "girallon_arms",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "totem": {
+        "description": "Two ghostly extra arms grant two 1d4 claw natural attacks (secondary unless primary), gaining a +1 enhancement bonus on attack and damage rolls per point of invested essentia.",
+        "grantedNaturalWeapons": [
+          {
+            "id": "girallon_claw",
+            "name": "Girallon Claw",
+            "naturalType": "claw",
+            "count": 2,
+            "isPrimary": false,
+            "damageDice": "1d4",
+            "damageType": "slashing",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "girallon_arm"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "girallon_totem_claw_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "girallon_arms",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:girallon_claw"]
+            }
+          },
+          {
+            "id": "girallon_totem_claw_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "girallon_arms",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:girallon_claw"]
+            }
+          }
+        ]
+      },
+      "arms": {
+        "description": "Rend additional claw damage when both claws hit and gain +2 competence on Climb per invested essentia.",
+        "modifiers": [
+          {
+            "id": "girallon_arms_climb",
+            "target": "skill:climb",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "girallon_arms",
+              "multiplier": 2,
+              "flatOffset": 0
+            },
+            "type": "competence"
+          }
+        ]
+      }
+    }
+  }
+}

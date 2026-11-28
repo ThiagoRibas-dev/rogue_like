@@ -1,0 +1,18 @@
+{
+  "vanguard_strike": {
+    "id": "vanguard_strike",
+    "name": "Vanguard Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "devoted_spirit",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Make a melee attack that opens your foe's guard, guiding allied assaults against the target until the start of your next turn (Tome of Battle p. 61).",
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false
+    }
+  }
+}

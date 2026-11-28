@@ -286,6 +286,7 @@ export const RulesConfigSchema = z.object({
   psychology: PsychologyRulesConfigSchema.optional(),
   reputation: ReputationConfigSchema.optional(),
   macroWorld: MacroWorldConfigSchema.optional(),
+  rulesetOptions: z.record(z.string(), z.unknown()).optional(),
   spawning: z.object({
     maxMonstersPerRoom: z.number().int().nonnegative(),
     maxItemsPerRoom: z.number().int().nonnegative(),

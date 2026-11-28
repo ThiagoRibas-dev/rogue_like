@@ -1,7 +1,18 @@
 import { buildCreatureTypeAndSubtypeModifiers } from './semantic_tags.ts';
+import { DND35E_PSIONICS_KEY } from './constants/protocol_keys.constants.ts';
+import { resolveDragonTierSnapshot } from './families/dragon_tier_effects.ts';
 import { evaluateEffectBundle } from './effect_bundle.ts';
-import type { DnD35EntityData, HitDieTrack, StatModifier } from './types/dnd35e.types.ts';
-import type { DnD35CreatureTypeEngine, DnD35RaceDefinition } from './types/dnd35e_system.types.ts';
+import type {
+  DnD35ActorPsiLikeAbilityEntry,
+  DnD35EntityData,
+  HitDieTrack,
+  StatModifier
+} from './types/dnd35e.types.ts';
+import type {
+  DnD35CreatureTypeEngine,
+  DnD35RaceDefinition,
+  DnD35SubtypeDefinition
+} from './types/dnd35e_system.types.ts';
 
 /**
  * Result of applying an SRD 3.5e Race Definition to an actor's chassis.
@@ -47,6 +58,9 @@ export function evaluateRacialModifiers(
 
   if (race.breathWeapon) {
     grantedTags.push(...(race.breathWeapon.grantedTags ?? DEFAULT_BREATH_WEAPON_TAGS));
+  }
+  for (const bw of race.breathWeapons ?? []) {
+    grantedTags.push(...(bw.grantedTags ?? DEFAULT_BREATH_WEAPON_TAGS));
   }
 
   for (const nw of race.naturalWeapons ?? []) {
@@ -108,8 +122,22 @@ export function evaluateRacialModifiers(
 export function applyRaceToActorChassis(
   base: DnD35EntityData,
   race: DnD35RaceDefinition,
-  creatureTypeEngine?: DnD35CreatureTypeEngine
+  creatureTypeEngine?: DnD35CreatureTypeEngine,
+  options?: {
+    readonly tierId?: string | undefined;
+    readonly startingRacialHdCount?: number | undefined;
+    readonly subtypesRegistry?: Readonly<Record<string, DnD35SubtypeDefinition>> | undefined;
+  }
 ): AppliedRaceResult {
+  const tierSnap = options?.tierId ? resolveDragonTierSnapshot(race, options.tierId) : undefined;
+  const effectiveAdj = tierSnap?.abilityAdjustments ?? {
+    str: race.abilityAdjustments.str,
+    dex: race.abilityAdjustments.dex,
+    con: race.abilityAdjustments.con,
+    int: race.abilityAdjustments.int,
+    wis: race.abilityAdjustments.wis,
+    cha: race.abilityAdjustments.cha
+  };
   const nextScores: Record<
     string,
     { base: number | null; inherentBonus: number; damage: number; drain: number; tempPenalty: number }
@@ -118,7 +146,7 @@ export function applyRaceToActorChassis(
 
   for (const s of stats) {
     const current = base.abilityScores[s];
-    const rawAdj = race.abilityAdjustments[s];
+    const rawAdj = effectiveAdj[s];
     if (
       rawAdj === null ||
       (s === 'con' && creatureTypeEngine?.hasConstitutionScore === false) ||
@@ -153,7 +181,10 @@ export function applyRaceToActorChassis(
 
   // Racial Hit Dice tracks (e.g. Bugbear 3d8 Humanoid, Ogre 4d8 Giant)
   let nextTracks: ReadonlyArray<HitDieTrack> = base.tracks;
-  const rhdCount = race.rhdProgression?.baseHdCount ?? race.racialHitDice?.count ?? 0;
+  const rhdCount =
+    options?.startingRacialHdCount !== undefined
+      ? Math.max(0, options.startingRacialHdCount)
+      : (tierSnap?.tier.hitDice ?? race.rhdProgression?.baseHdCount ?? race.racialHitDice?.count ?? 0);
   let racialHdCount = 0;
 
   if (rhdCount > 0) {
@@ -219,6 +250,38 @@ export function applyRaceToActorChassis(
     spellResistance = Math.max(spellResistance ?? 0, computedSr);
   }
 
+  let powerResistance = base.powerResistance ?? race.powerResistance;
+  if (race.powerResistanceFormula) {
+    let computedPr = race.powerResistanceFormula.base + race.powerResistanceFormula.perHitDie * totalHd;
+    if (race.powerResistanceFormula.min !== undefined) {
+      computedPr = Math.max(race.powerResistanceFormula.min, computedPr);
+    }
+    if (race.powerResistanceFormula.max !== undefined) {
+      computedPr = Math.min(race.powerResistanceFormula.max, computedPr);
+    }
+    powerResistance = Math.max(powerResistance ?? 0, computedPr);
+  }
+
+  const plaMap = new Map<string, DnD35ActorPsiLikeAbilityEntry>();
+  for (const prevPla of base.psiLikeAbilities ?? []) {
+    plaMap.set(prevPla.powerId, prevPla);
+  }
+  for (const [hdStr, grants] of Object.entries(race.plaUnlocksByHd ?? {})) {
+    const minHd = Number(hdStr);
+    if (Number.isNaN(minHd) || totalHd < minHd) continue;
+    for (const grant of grants) {
+      const prev = plaMap.get(grant.powerId);
+      plaMap.set(grant.powerId, {
+        powerId: grant.powerId,
+        usesPerDay: Math.max(prev?.usesPerDay ?? 0, grant.usesPerDay),
+        manifesterLevelSource: grant.manifesterLevelSource,
+        scalingAbility: grant.scalingAbility,
+        sourceId: race.id
+      });
+    }
+  }
+  const psiLikeAbilities = plaMap.size > 0 ? Array.from(plaMap.values()) : base.psiLikeAbilities;
+
   // Sensory Profile
   const darkvisionRangeFt = Math.max(
     base.senses?.darkvisionRangeFt ?? 0,
@@ -236,15 +299,19 @@ export function applyRaceToActorChassis(
     scentRangeFt: Math.max(base.senses?.scentRangeFt ?? 0, race.senses?.scentRangeFt ?? 0)
   };
 
-  // Movement Modes
-  const movementModes = {
+  const effectiveSize = tierSnap?.tier.sizeCategory ?? race.size;
+  const effectiveLa = tierSnap?.levelAdjustment ?? race.levelAdjustment ?? 0;
+  const effectiveMove: DnD35EntityData['movementModes'] = tierSnap?.movementModes ?? {
     ...base.movementModes,
     ...(race.movementModes ?? {}),
     land: race.movementModes?.land ?? race.baseLandSpeedFt
   };
 
   // Natural Armor
-  const naturalArmorBonus = Math.max(base.naturalArmorBonus, race.naturalArmorBonus ?? 0);
+  const naturalArmorBonus = Math.max(
+    base.naturalArmorBonus,
+    tierSnap?.naturalArmorBonus ?? race.naturalArmorBonus ?? 0
+  );
 
   // Energy Resistances
   const energyResistance: Record<string, number> = { ...base.energyResistance };
@@ -267,43 +334,94 @@ export function applyRaceToActorChassis(
   const statModifiers: StatModifier[] = [
     ...(base.statModifiers ?? []),
     ...racialMods.statModifiers,
-    ...creatureTypeMods
+    ...creatureTypeMods,
+    ...((race.powerPointsBonus ?? 0) > 0
+      ? [
+          {
+            targetStat: `${DND35E_PSIONICS_KEY.PowerPointsPoolId}_per_day`,
+            value: race.powerPointsBonus,
+            bonusType: 'untyped' as const,
+            sourceId: `race:${race.id}:power_points`,
+            sourcePath: `${raceRootPath}/trait:power_points`,
+            origin: 'ex' as const
+          }
+        ]
+      : [])
   ];
 
   const racialBonusFeats = race.defaultClassLevels && race.defaultClassLevels.length > 0 ? [] : (race.feats ?? []);
-  const feats = Array.from(new Set([...(base.feats ?? []), ...racialBonusFeats]));
+  const feats = Array.from(new Set([...(base.feats ?? []), ...racialBonusFeats, ...(tierSnap?.unlockedFeats ?? [])]));
+  const finalStatModifiers = [...statModifiers, ...(tierSnap?.unlockedModifiers ?? [])];
 
-  const ecl = totalHd + (race.levelAdjustment ?? 0);
+  const ecl = totalHd + effectiveLa;
   const mergedLanguages =
     (base.languages?.length ?? 0) > 0 || (race.automaticLanguages?.length ?? 0) > 0
       ? Array.from(new Set([...(base.languages ?? []), ...(race.automaticLanguages ?? [])]))
       : undefined;
 
+  const tierSpellRes = tierSnap?.tier.spellResistance ?? spellResistance;
+  const tierDr = tierSnap?.tier.damageReduction ?? race.damageReduction;
+  const effectiveNaturalWeapons =
+    tierSnap && tierSnap.naturalWeapons.length > 0
+      ? [...tierSnap.naturalWeapons]
+      : race.naturalWeapons.length > 0
+        ? race.naturalWeapons
+        : base.naturalWeapons;
+
+  const allSubtypes = Array.from(new Set([...subtypes, ...(tierSnap?.unlockedTags ?? [])]));
+  const immunitySet = new Set<string>([
+    ...(base.immunities ?? []),
+    ...(race.immunities ?? []),
+    ...(creatureTypeEngine?.immunities ?? [])
+  ]);
+  const vulnerabilitySet = new Set<string>([...(base.vulnerabilities ?? []), ...(race.vulnerabilities ?? [])]);
+  if (options?.subtypesRegistry) {
+    for (const subId of allSubtypes) {
+      const subDef = options.subtypesRegistry[subId];
+      if (!subDef) continue;
+      for (const imm of subDef.immunities ?? []) immunitySet.add(imm);
+      for (const vuln of subDef.vulnerabilities ?? []) vulnerabilitySet.add(vuln);
+      for (const tb of subDef.traitBundles ?? []) {
+        for (const imm of tb.immunities ?? []) immunitySet.add(imm);
+        for (const vuln of tb.vulnerabilities ?? []) vulnerabilitySet.add(vuln);
+      }
+    }
+  }
+  const mergedImmunities = Array.from(immunitySet);
+  const mergedVulnerabilities = Array.from(vulnerabilitySet);
+
   const updatedEntityData: DnD35EntityData = {
     ...base,
     raceId: race.id,
     creatureType: race.creatureType,
-    subtypes,
+    subtypes: allSubtypes,
+    ...(mergedImmunities.length > 0 ? { immunities: mergedImmunities } : {}),
+    ...(mergedVulnerabilities.length > 0 ? { vulnerabilities: mergedVulnerabilities } : {}),
+    ...(tierSnap !== undefined ? { ageCategoryId: tierSnap.tier.tierId } : {}),
     ...(mergedLanguages !== undefined ? { languages: mergedLanguages } : {}),
-    sizeCategory: race.size,
+    sizeCategory: effectiveSize,
     abilityScores: nextScores as unknown as DnD35EntityData['abilityScores'],
     tracks: nextTracks,
     naturalArmorBonus,
     energyResistance,
-    ...(spellResistance !== undefined ? { spellResistance } : {}),
+    ...(tierDr !== undefined ? { damageReduction: tierDr } : {}),
+    ...(tierSpellRes !== undefined ? { spellResistance: tierSpellRes } : {}),
+    ...(powerResistance !== undefined ? { powerResistance } : {}),
+    ...(psiLikeAbilities !== undefined ? { psiLikeAbilities } : {}),
     senses,
-    movementModes,
-    levelAdjustment: race.levelAdjustment,
+    movementModes: effectiveMove,
+    levelAdjustment: effectiveLa,
     anatomyBodyPlan: race.anatomyBodyPlan ?? base.anatomyBodyPlan ?? 'humanoid_biped',
-    naturalWeapons: race.naturalWeapons.length > 0 ? race.naturalWeapons : base.naturalWeapons,
+    naturalWeapons: effectiveNaturalWeapons,
     hasPounce: race.hasPounce || base.hasPounce,
     feats,
-    statModifiers
+    ...(tierSnap?.tier.cr !== undefined ? { cr: tierSnap.tier.cr } : race.cr !== undefined ? { cr: race.cr } : {}),
+    statModifiers: finalStatModifiers
   };
 
   return {
     entityData: updatedEntityData,
-    statModifiers,
+    statModifiers: finalStatModifiers,
     ecl
   };
 }

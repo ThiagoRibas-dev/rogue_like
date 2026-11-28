@@ -1,0 +1,336 @@
+/**
+ * @file Canonical Tier 2 D&D 3.5e Cartridge protocol key registries (`as const`), DR bypass normalization,
+ * and typed tag builders. Never stores Tier 3 content IDs (Rule #21).
+ */
+
+/** Canonical bare Damage Reduction, hardness, and incorporeal bypass keys (SRD). */
+export const DR_BYPASS_KEY = {
+  Magic: 'magic',
+  Silver: 'silver',
+  ColdIron: 'cold_iron',
+  Adamantine: 'adamantine',
+  Good: 'good',
+  Evil: 'evil',
+  Lawful: 'lawful',
+  Chaotic: 'chaotic',
+  Epic: 'epic',
+  Incorporeal: 'incorporeal',
+  Hardness20: 'hardness_20',
+  All: 'all',
+  None: '-',
+  Bludgeoning: 'bludgeoning',
+  Piercing: 'piercing',
+  Slashing: 'slashing'
+} as const;
+
+/** Union of canonical DR / hardness / incorporeal bypass keys. */
+export type DrBypassKey = (typeof DR_BYPASS_KEY)[keyof typeof DR_BYPASS_KEY];
+
+/** Immutable Set of every valid canonical `DrBypassKey` value for validator parity checks. */
+export const VALID_DR_BYPASS_KEYS: ReadonlySet<string> = new Set<string>(Object.values(DR_BYPASS_KEY));
+
+/** Canonical namespace prefix for item-level bypass tags (`bypass:magic`, `bypass:adamantine`, etc.). */
+export const BYPASS_TAG_PREFIX = 'bypass:';
+
+/** Canonical namespace prefix for special material tags (`material:silver`, etc.). */
+export const MATERIAL_TAG_PREFIX = 'material:';
+
+/**
+ * Builds an item-namespaced bypass tag (e.g. `bypass:magic`, `bypass:adamantine`).
+ * @param key Canonical bypass key.
+ * @returns Namespaced `bypass:<key>` tag string.
+ */
+export function buildBypassTag(key: DrBypassKey): string {
+  return `${BYPASS_TAG_PREFIX}${key}`;
+}
+
+/**
+ * Normalizes any DR/material bypass tag (`'bypass:magic'`, `'material:adamantine'`,
+ * `'alchemical_silver'`, or bare `'magic'`) to its canonical bare `DrBypassKey` string.
+ * @param rawTag Raw tag or bypass key string.
+ * @returns Normalized bare lowercase key string.
+ */
+export function normalizeBypassTag(rawTag: string): string {
+  let normalized = rawTag.trim().toLowerCase();
+  if (normalized.startsWith(BYPASS_TAG_PREFIX)) {
+    normalized = normalized.slice(BYPASS_TAG_PREFIX.length);
+  } else if (normalized.startsWith(MATERIAL_TAG_PREFIX)) {
+    normalized = normalized.slice(MATERIAL_TAG_PREFIX.length);
+  }
+  if (normalized === 'alchemical_silver') return DR_BYPASS_KEY.Silver;
+  return normalized;
+}
+
+/**
+ * Checks whether `tags` satisfies `key` under canonical normalization (handling both bare and `bypass:` forms).
+ * @param tags Attack or item bypass tags.
+ * @param key Target `DrBypassKey` requirement.
+ * @returns True if any entry in `tags` normalizes to `key`.
+ */
+export function hasBypassTag(tags: ReadonlyArray<string>, key: DrBypassKey): boolean {
+  const target = normalizeBypassTag(key);
+  for (const tag of tags) {
+    if (normalizeBypassTag(tag) === target) return true;
+  }
+  return false;
+}
+
+/** Canonical D&D 3.5e semantic tag & hierarchical `sourcePath` namespace prefixes. */
+export const DND35E_TAG_PREFIX = {
+  Size: 'size:',
+  Type: 'type:',
+  Subtype: 'subtype:',
+  Alignment: 'alignment:',
+  Deity: 'deity:',
+  DeityOffersDomain: 'deity_offers_domain:',
+  DeityFavoredWeapon: 'deity_favored_weapon:',
+  Armor: 'armor:',
+  Load: 'load:',
+  Feature: 'feature:',
+  Domain: 'domain:',
+  Feat: 'feat:',
+  Weapon: 'weapon:',
+  Wielding: 'wielding:',
+  NaturalLimb: 'natural_limb:',
+  NaturalLimbMagic: 'natural_limb_magic:',
+  PoolActive: 'pool_active:',
+  Pool: 'pool:',
+  Effect: 'effect:',
+  Ability: 'ability:',
+  CompanionAbility: 'companion_ability:',
+  SourceSpell: 'spell:',
+  SourceItem: 'item:',
+  SourceStatus: 'status:'
+} as const;
+
+/** Canonical D&D 3.5e equipped armor weight category semantic tags. */
+export const DND35E_ARMOR_TAG = {
+  None: 'armor:none',
+  Light: 'armor:light',
+  Medium: 'armor:medium',
+  Heavy: 'armor:heavy'
+} as const;
+
+/** Union of canonical D&D 3.5e armor category tags. */
+export type DnD35ArmorTag = (typeof DND35E_ARMOR_TAG)[keyof typeof DND35E_ARMOR_TAG];
+
+/** Canonical D&D 3.5e encumbrance load category semantic tags. */
+export const DND35E_LOAD_TAG = {
+  Light: 'load:light',
+  Medium: 'load:medium',
+  Heavy: 'load:heavy',
+  Overloaded: 'load:overloaded'
+} as const;
+
+/** Union of canonical D&D 3.5e encumbrance load tags. */
+export type DnD35LoadTag = (typeof DND35E_LOAD_TAG)[keyof typeof DND35E_LOAD_TAG];
+
+/** Canonical D&D 3.5e alignment axis semantic tags. */
+export const DND35E_ALIGNMENT_TAG = {
+  Lawful: 'alignment:lawful',
+  Chaotic: 'alignment:chaotic',
+  Good: 'alignment:good',
+  Evil: 'alignment:evil',
+  Neutral: 'alignment:neutral'
+} as const;
+
+/** Union of canonical D&D 3.5e alignment axis tags. */
+export type DnD35AlignmentTag = (typeof DND35E_ALIGNMENT_TAG)[keyof typeof DND35E_ALIGNMENT_TAG];
+
+/** Canonical D&D 3.5e wielding-state semantic tags. */
+export const DND35E_WIELDING_TAG = {
+  TwoWeapons: 'wielding:two_weapons',
+  DeityFavoredWeapon: 'wielding:deity_favored_weapon',
+  MagicWeapon: 'weapon:magic'
+} as const;
+
+/** Canonical natural weapon limb constants for Magic Fang & per-limb overlays. */
+export const DND35E_NATURAL_LIMB_KEY = {
+  All: 'all',
+  UnarmedStrike: 'unarmed_strike',
+  TagAll: 'natural_limb:all',
+  MagicAll: 'natural_limb_magic:all'
+} as const;
+
+/** Canonical engine-evaluated D&D 3.5e mechanical trait tags (`trait:*`). */
+export const DND35E_TRAIT_TAG = {
+  Literate: 'trait:literate',
+  Sleep2hFullRest: 'trait:sleep_2h_full_rest',
+  SleepWithoutArmorFatigue: 'trait:sleep_without_armor_fatigue',
+  UnencumberedSpeed: 'trait:unencumbered_speed',
+  SingleActionsOnly: 'trait:single_actions_only',
+  Pounce: 'trait:pounce',
+  Stability: 'trait:stability',
+  Invisible: 'trait:invisible',
+  Blurred: 'trait:blurred',
+  LowLightVision: 'trait:low_light_vision',
+  Darkvision: 'trait:darkvision',
+  Tremorsense: 'trait:tremorsense',
+  Scent: 'trait:scent',
+  HideInPlainSight: 'trait:hide_in_plain_sight',
+  AllAroundVision: 'trait:all_around_vision',
+  ImmuneFlanking: 'trait:immune_flanking',
+  ImprovedUncannyDodge: 'trait:improved_uncanny_dodge',
+  FlankAlone: 'trait:flank_alone',
+  OffsetFlanking: 'trait:offset_flanking',
+  IslandOfBlades: 'trait:island_of_blades',
+  AdaptableFlanker: 'trait:adaptable_flanker',
+  Incorporeal: 'trait:incorporeal',
+  FillsSpace: 'trait:fills_space',
+  LightBlindness: 'trait:light_blindness',
+  BalanceUncannyFlatFooted: 'trait:balance_uncanny_flat_footed',
+  ChargeIgnoresDifficultTerrain: 'trait:charge_ignores_difficult_terrain',
+  SpecialAttack: 'trait:special_attack',
+  MightyRage: 'trait:mighty_rage',
+  GreaterRage: 'trait:greater_rage',
+  MightyWhirlingFrenzy: 'trait:mighty_whirling_frenzy',
+  GreaterWhirlingFrenzy: 'trait:greater_whirling_frenzy',
+  ChargingSmite: 'trait:charging_smite',
+  PenetratingStrike: 'trait:penetrating_strike',
+  DistractingAttack: 'trait:distracting_attack',
+  DungeonCrasher1: 'trait:dungeon_crasher_1',
+  DungeonCrasher2: 'trait:dungeon_crasher_2',
+  NoProvokeMovementAoo: 'trait:no_provoke_movement_aoo'
+} as const;
+
+/** Union of canonical engine-evaluated D&D 3.5e mechanical trait tags. */
+export type DnD35TraitTag = (typeof DND35E_TRAIT_TAG)[keyof typeof DND35E_TRAIT_TAG];
+
+/** Canonical D&D 3.5e cross-class scaling pool identifiers (`scalingPools`). */
+export const DND35E_SCALING_POOL_KEY = {
+  TurnUndeadEffectiveLevel: 'turn_undead_effective_level',
+  LegacyTurnUndeadLevel: 'turn_undead_level',
+  SmiteEvilDamageLevel: 'smite_evil_damage_level',
+  SneakAttackDice: 'sneak_attack_dice',
+  WildShapeLevel: 'wild_shape_level',
+  AnimalCompanionEffectiveLevel: 'animal_companion_effective_level',
+  FamiliarMasterEffectiveLevel: 'familiar_master_effective_level',
+  HarrierEffectiveLevel: 'harrier_effective_level'
+} as const;
+
+/** Union of canonical D&D 3.5e scaling pool keys. */
+export type DnD35ScalingPoolKey = (typeof DND35E_SCALING_POOL_KEY)[keyof typeof DND35E_SCALING_POOL_KEY];
+
+/** Canonical D&D 3.5e resource-pool capability tags (`pool:*`). */
+export const DND35E_POOL_TAG = {
+  TurnUndeadEquivalent: 'pool:turn_undead_equivalent'
+} as const;
+
+/** Canonical D&D 3.5e semantic ability family and companion-ability tags. */
+export const DND35E_ABILITY_TAG = {
+  EffectSmite: 'effect:smite',
+  AbilitySmite: 'ability:smite',
+  EffectChannelSpell: 'effect:channel_spell',
+  AbilityChannelSpell: 'ability:channel_spell',
+  EffectRemoveNegativeLevel: 'effect:remove_negative_level',
+  CompanionHarry: 'companion_ability:harry',
+  CompanionBaffle: 'companion_ability:baffle',
+  CompanionFalter: 'companion_ability:falter',
+  CompanionChannelSpell: 'companion_ability:channel_spell',
+  CompanionSightLink: 'companion_ability:sight_link'
+} as const;
+
+/** Canonical D&D 3.5e declarative `RuleOverride` keys (`ruleKey`). */
+export const DND35E_RULE_KEY = {
+  AddShieldBonusToTouchAc: 'add_shield_bonus_to_touch_ac',
+  NegativeLevelGraceMinutesPerCon: 'negative_level_grace_minutes_per_con',
+  NoProvokeMovementAoo: 'no_provoke_movement_aoo',
+  RapidSpontaneousDomainCasting: 'rapid_spontaneous_domain_casting',
+  AttackAbilityOverride: 'attack_ability_override',
+  DamageAbilityOverride: 'damage_ability_override',
+  LightIlluminationMultiplier: 'light_illumination_multiplier',
+  MettleFortWillNegate: 'mettle_fort_will_negate',
+  SplitChakra: 'split_chakra'
+} as const;
+
+/** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
+export const DND35E_TERRAIN_TAG = {
+  SolidGround: 'terrain:solid_ground',
+  Airborne: 'terrain:airborne',
+  Swimming: 'terrain:swimming'
+} as const;
+
+/** Canonical D&D 3.5e Tome of Battle stance, deck, and combat status constants. */
+export const DND35E_MANEUVER_KEY = {
+  StanceGroupMartial: 'martial_stance',
+  StanceGroupSteelyResolveHeal: 'steely_resolve_heal_priority',
+  HealPriorityHpFirst: 'hp_first',
+  HealPriorityBufferFirst: 'buffer_first',
+  EffectPrefixManeuver: 'maneuver:',
+  StandaloneStudyDeckId: 'martial_study_standalone',
+  DamageTagDelayedDrain: 'delayed_drain',
+  StatusSuppressAoO: 'doused_no_aoo',
+  StatusFlatFootedUntilTurnStart: 'flat_footed_until_turn_start'
+} as const;
+
+/** Canonical D&D 3.5e Magic of Incarnum pool, overlay, effect-prefix, and targeting constants. */
+export const DND35E_INCARNUM_KEY = {
+  EssentiaPoolId: 'essentia',
+  OverlayPrefixChakra: 'chakra:',
+  EffectPrefixSoulmeld: 'soulmeld:',
+  VerbSoulmeldTeleport: 'soulmeld_teleport'
+} as const;
+
+/** Canonical D&D 3.5e XPH Psionics & Psi-Like Ability constants. */
+export const DND35E_PSIONICS_KEY = {
+  PowerPointsPoolId: 'power_points',
+  EffectPrefixPsionic: 'psionic:',
+  EffectPrefixPla: 'pla:',
+  PsiLikeAbilityPoolPrefix: 'pla:',
+  VerbManifestPower: 'manifest_power',
+  VerbActivatePla: 'activate_pla',
+  TagNaturallyPsionic: 'trait:naturally_psionic',
+  TagPsionicSubtype: 'subtype:psionic',
+  PoolTagPsionic: 'psionic',
+  PoolTagPsiLikeAbility: 'psi_like_ability'
+} as const;
+
+/** Union of canonical D&D 3.5e declarative rule keys. */
+export type DnD35RuleKey = (typeof DND35E_RULE_KEY)[keyof typeof DND35E_RULE_KEY];
+
+/** Canonical D&D 3.5e immunity keys checked across rest, combat, and condition resolvers. */
+export const DND35E_IMMUNITY_KEY = {
+  Fatigue: 'fatigue',
+  Exhaustion: 'exhaustion',
+  Poison: 'poison',
+  Disease: 'disease',
+  CriticalHits: 'critical_hits',
+  SneakAttack: 'sneak_attack',
+  MindAffecting: 'mind_affecting',
+  Sleep: 'sleep',
+  Paralysis: 'paralysis',
+  Stunning: 'stunning',
+  DeathEffects: 'death_effects',
+  EnergyDrain: 'energy_drain',
+  AbilityDrain: 'ability_drain'
+} as const;
+
+/** Union of canonical D&D 3.5e immunity keys. */
+export type DnD35ImmunityKey = (typeof DND35E_IMMUNITY_KEY)[keyof typeof DND35E_IMMUNITY_KEY];
+
+/**
+ * Builds a `weapon:<weaponId>` semantic effect tag.
+ * @param weaponId Weapon base ID or variant ID.
+ * @returns Canonical `weapon:<weaponId>` tag.
+ */
+export function buildWeaponTag(weaponId: string): string {
+  return `${DND35E_TAG_PREFIX.Weapon}${weaponId}`;
+}
+
+/**
+ * Builds a `natural_limb:<limbKey>` semantic effect tag.
+ * @param limbKey Canonical natural limb key (e.g. `claw#0`, `claw`, `all`).
+ * @returns Canonical `natural_limb:<limbKey>` tag.
+ */
+export function buildNaturalLimbTag(limbKey: string): string {
+  return `${DND35E_TAG_PREFIX.NaturalLimb}${limbKey}`;
+}
+
+/**
+ * Builds a `natural_limb_magic:<limbKey>` magic-bypass tag.
+ * @param limbKey Canonical natural limb key (e.g. `claw#0`, `claw`, `all`).
+ * @returns Canonical `natural_limb_magic:<limbKey>` tag.
+ */
+export function buildNaturalLimbMagicTag(limbKey: string): string {
+  return `${DND35E_TAG_PREFIX.NaturalLimbMagic}${limbKey}`;
+}

@@ -1,0 +1,23 @@
+# GHOST TRAP
+*(Unknown — SRD Website)*
+
+- **School:** Unknown
+- **Components:** V, S
+- **Casting Time:** 1 standard action
+- **Range:** -
+- **Duration:** Instantaneous
+- **Saving Throw:** None
+- **Spell Resistance:** No
+
+---
+
+## Description
+
+You gain undead traits. 9TH LEVEL Necrotic Termination : Permanently eliminates encysted subject. Plague of Undead : Animates horde of undead. DOMAINS DEATHBOUND DOMAIN Granted Powers : Your limit for controlling undead animated with spells increases to three times your caster level instead of the normal two times caster level. Domain Spells Chill of the Grave : Ray causes cold damage. Blade of Pain and Fear : Creates blade of gnashing teeth. Fangs of the Vampire King : Grow vampire fangs. Wither Limb : Cause enemy’s limbs to wither. Revive Undead : Restores undeath to undead that was destroyed up to 1 day/level ago. Awaken Undead : Grant sentience to otherwise mindless undead. Avasculate : Reduce foe to 0 hp and stun foe for 1 round by purging blood vessels. Avascular Mass : Reduce foe to 0 hp and stun foe for 1 round by purging blood vessels, which can trap creatures in 20-ft. radius from victim. Wail of the Banshee* : Kills one creature/level. HUNGER DOMAIN Granted Powers : You gain a bite attack. If you are Small, your bite attack deals 1d4 points of damage; Medium, 1d6; or Large, 1d8. You are proficient with your bite, and considered armed. If you already have a natural bite attack, use the higher of the two damage values. This is considered a secondary natural attack. Domain Spells Ghoul Light : Light provides turn resistance. Ghoul Glyph : Glyph wards area, paralyzes victims. Ghoul Gesture : Ray paralyzes target. Enervation : Subject gains 1d4 negative levels. Ghoul Gauntlet : Convert victim to a ghoul under your control. Eyes of the King : Summon fiendish dire bats. Field of Ghouls : Transform dying creatures into ghouls. Bite of the King : Swallow enemies whole. Energy Drain : Subject gains 2d4 negative levels. UNDEATH DOMAIN Granted Powers : You gain Extra Turning as a bonus feat. Domain Spells Detect Undead : Reveals undead within 60 ft. Desecrate : Fills area with negative energy, making undead stronger. Animate Dead : Creates undead skeletons and zombies. Death Ward : Grants immunity to death spells and negative energy effects. Circle of Death : Kills 1d4/level HD of creatures. Create Undead : Creates ghouls, ghasts, mummies, or mohrgs. Control Undead : Undead don’t attack you while under your command. Create Greater Undead : Create shadows, wraiths, specters, or devourers. Energy Drain : Subject gains 2d4 negative levels. DRUID SPELLS 4TH LEVEL Sheltered Vitality : Subject gains immunity to fatigue, exhaustion, ability damage, and ability drain. 8TH LEVEL Spark of Life : Undead creature loses most immunities. 9TH LEVEL Death Ward, Mass : As death ward, but more targets. PALADIN SPELLS 3RD LEVEL Undead Bane Weapon : Weapon gains undead bane property and is considered good-aligned. SORCERER/WIZARD SPELLS 1ST LEVEL Abjur Ectoplasmic Armor : Gain +6 armor bonus against incorporeal touch attacks. Conj Summon Undead I : Summons undead to fight for you. Necro Necrotic Awareness : Sense encysted subjects. 2ND LEVEL Conj Summon Undead II : Summons undead to fight for you. Evoc Blade of Pain and Fear : Creates blade of gnashing teeth. Trans Ghost Touch Armor : Armor works normally against incorporeal attacks. Necro Ghoul Glyph : Glyph wards area, paralyzes victims. Necrotic Cyst : Encyst undead sac of tissue in subject. Necrotic Scrying : Hear or see encysted subject at a distance. Spawn Screen : You resist being transformed into an undead spawn if slain. 3RD LEVEL Abjur Ectoplasmic Feedback : Incorporeal attackers take 1d6 damage. Conj Summon Undead III : Summons undead to fight for you. Necro Incorporeal Enhancement : Grant bonuses to incorporeal undead. Necrotic Bloat : Encysted subject takes 1d6 damage/level. 4TH LEVEL Conj Bloodstar : Hovering construct wounds foe each time foe is damaged. Summon Undead IV : Summons undead to fight for you. Necro Necrotic Domination : Completely control encysted subject. 5TH LEVEL Conj Summon Undead V : Summons undead to fight for you. Necro Haunt Shift : Turn corporeal and incorporeal undead into haunting presences. Kiss of the Vampire : You gain vampirelike supernatural abilities, but are vulnerable to attacks that harm undead. Necrotic Burst : Encysted subject killed, cyst begins to roam. Night�s Caress : Touched foe take 1d6 points of damage per level plus 1d6+2 Con damage. 6TH LEVEL Necro Ghoul Gauntlet : Convert victim to a ghou
+
+---
+
+## Source Reference
+
+- Extracted from: 🌐 SRD Website
+- URL: https://srd.dndtools.org/srd/magic/spells/spells/spellslm.html#GHOST TRAP

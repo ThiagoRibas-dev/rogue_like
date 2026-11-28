@@ -8,9 +8,15 @@ import {
   type RulesetDataComponent,
   type TemplateComponent
 } from '../../types/components.types.ts';
+import type { CampaignData } from '../../types/campaign.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { buildAbilityScoresRecord, getDnD35Archetype, hydrateArchetypeData } from './archetype_resolver.ts';
-import { resolveEffectiveItemDefinition } from './equipment/item_inheritance.ts';
+import { resolveEffectiveItemDefinition, resolveEffectiveItemEnhancementBonus } from './equipment/item_inheritance.ts';
+import {
+  DEFAULT_DND35E_RULESET_OPTIONS,
+  type DnD35RulesetOptions,
+  DnD35RulesetOptionsSchema
+} from './types/system/base_system.types.ts';
 import type { DnD35DamageType, DnD35EntityData } from './types/dnd35e.types.ts';
 import type {
   DnD35CreatureTypeEngine,
@@ -19,6 +25,7 @@ import type {
   DnD35SubtypeDefinition,
   DnD35Template
 } from './types/dnd35e_system.types.ts';
+import { getDnD35SystemContent } from './types/dnd35e_system.types.ts';
 
 // Re-export extracted single-concern modules for backward compatibility (Rule 15)
 export {
@@ -48,6 +55,41 @@ export {
   DEFAULT_CREATURE_ARCHETYPE,
   getDnD35Archetype
 } from './archetype_resolver.ts';
+
+/**
+ * Resolves the canonical Tier 2 D&D 3.5e item definition (preserving `socketDescriptor`,
+ * `relicGate`, `conditionalPoolBonuses`, `metamagicRodDescriptor`, etc. stripped from Tier 1 `campaign.items`).
+ *
+ * @param campaign Active CampaignData.
+ * @param itemId Item definition ID.
+ * @returns Resolved `DnD35ItemDefinition`, or `undefined` if not present.
+ */
+export function getDnD35ItemDefinition(campaign: CampaignData, itemId: string): DnD35ItemDefinition | undefined {
+  const sysItem = getDnD35SystemContent(campaign)?.items?.[itemId];
+  const campItem = campaign.items[itemId] as Partial<DnD35ItemDefinition> | undefined;
+  if (sysItem && campItem) {
+    return { ...sysItem, ...campItem } as DnD35ItemDefinition;
+  }
+  return sysItem ?? (campItem as DnD35ItemDefinition | undefined);
+}
+
+/**
+ * Returns the merged Tier 2 + campaign item definition map (campaign overrides winning for shared fields while
+ * preserving Tier 2 D&D 3.5e metadata stripped from Tier 1 `campaign.items`).
+ *
+ * @param campaign Active CampaignData.
+ * @returns Combined item registry record.
+ */
+export function getDnD35ItemsRegistry(campaign: CampaignData): Record<string, DnD35ItemDefinition> {
+  const sysItems = getDnD35SystemContent(campaign)?.items ?? {};
+  const merged: Record<string, DnD35ItemDefinition> = { ...sysItems };
+  for (const [id, campDef] of Object.entries(campaign.items)) {
+    const sysDef = merged[id];
+    const campPartial = campDef as unknown as Partial<DnD35ItemDefinition>;
+    merged[id] = sysDef ? ({ ...sysDef, ...campPartial } as DnD35ItemDefinition) : (campPartial as DnD35ItemDefinition);
+  }
+  return merged;
+}
 
 /**
  * Retrieves or deterministically hydrates `DnD35EntityData` for an entity.
@@ -169,6 +211,7 @@ export function getEquippedItemBonuses(
     return { equipAttackBonus: 0, equipArmorBonus: 0, equipDamageBonus: 0 };
   }
 
+  const mergedItems = getDnD35ItemsRegistry(state.campaign);
   let equipAttackBonus = 0;
   let equipArmorBonus = 0;
   let equipDamageBonus = 0;
@@ -176,13 +219,11 @@ export function getEquippedItemBonuses(
   for (const slot of equipment.slots) {
     if (slot.equippedItem === null || slot.suppressed === true) continue;
     const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
-    const rawItemDef = itemComp
-      ? (state.campaign.items[itemComp.itemId] as DnD35ItemDefinition | undefined)
-      : undefined;
+    const rawItemDef = itemComp ? mergedItems[itemComp.itemId] : undefined;
     if (!rawItemDef) continue;
-    const itemDef = resolveEffectiveItemDefinition(rawItemDef, state.campaign.items, itemComp);
+    const itemDef = resolveEffectiveItemDefinition(rawItemDef, mergedItems, itemComp);
     if (itemDef.category === 'weapon') {
-      const enhBonus = itemDef.magicalProperties?.enhancementBonus ?? 0;
+      const enhBonus = resolveEffectiveItemEnhancementBonus(itemDef, itemComp).effectiveBonus;
       const mwBonus = itemDef.magicalProperties?.isMasterwork === true && enhBonus === 0 ? 1 : 0;
       const wpnAtk = Math.max(itemDef.equippable?.attackBonus ?? 0, enhBonus, mwBonus);
       const isMainHand = slot.slotType === 'main_hand' || slot.id.startsWith('main_hand');
@@ -267,4 +308,28 @@ export function getDnD35Subtype(
 ): DnD35SubtypeDefinition | undefined {
   const subtypes = systemContent?.['subtypes'] as Record<string, DnD35SubtypeDefinition> | undefined;
   return subtypes?.[subtypeId];
+}
+
+const rulesetOptionsCache = new WeakMap<object, DnD35RulesetOptions>();
+
+/**
+ * Resolves and memoizes campaign-level `DnD35RulesetOptions` from `campaign.rules.rulesetOptions`,
+ * falling back to `DEFAULT_DND35E_RULESET_OPTIONS` when absent or partially specified.
+ *
+ * @param campaign Optional CampaignData document.
+ * @returns Validated `DnD35RulesetOptions`.
+ */
+export function resolveDnD35eRulesetOptions(campaign?: CampaignData): DnD35RulesetOptions {
+  const raw = campaign?.rules?.rulesetOptions;
+  if (!raw || typeof raw !== 'object') {
+    return DEFAULT_DND35E_RULESET_OPTIONS;
+  }
+  const cached = rulesetOptionsCache.get(raw);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const res = DnD35RulesetOptionsSchema.safeParse(raw);
+  const resolved = res.success ? res.data : DEFAULT_DND35E_RULESET_OPTIONS;
+  rulesetOptionsCache.set(raw, resolved);
+  return resolved;
 }

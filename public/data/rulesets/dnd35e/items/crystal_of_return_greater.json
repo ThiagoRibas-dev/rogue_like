@@ -1,0 +1,31 @@
+{
+  "crystal_of_return_greater": {
+    "id": "crystal_of_return_greater",
+    "name": "Greater Crystal of Return",
+    "unidentifiedName": "Radiant Faceted Quartz",
+    "description": "Attach to a permanent +3 or better weapon (Move action, no AoO) for Quick Draw, 30-ft call, and the returning thrown property (MIC p. 65).",
+    "glyph": "*",
+    "fg": "#6366f1",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "tool",
+    "weight": 0,
+    "baseValue": 4000,
+    "tags": ["magic", "augment_crystal", "crystal:greater"],
+    "socketDescriptor": {
+      "hostCategories": ["weapon"],
+      "minPermanentEnhancement": 3,
+      "requireMasterwork": true,
+      "attachAction": "move",
+      "provokesAoO": false
+    },
+    "effectBundle": {
+      "bundleId": "socket_crystal_of_return_greater",
+      "name": "Greater Crystal of Return",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": ["crystal:quick_draw", "crystal:call_30ft", "crystal:returning"]
+    },
+    "spriteId": "item_crystal_pendant"
+  }
+}

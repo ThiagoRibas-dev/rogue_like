@@ -1,3 +1,4 @@
+import { DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
 import { scaleWeaponDamageDice } from '../equipment/weapon_scaling.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import type { CreatureSizeCategory } from '../types/dnd35e.types.ts';
@@ -98,7 +99,7 @@ export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ag
     weaponDamageType: 'piercing',
     weaponCritThreatMin: 20,
     weaponCritMultiplier: 2,
-    weaponBypassTags: ['magic'],
+    weaponBypassTags: [DR_BYPASS_KEY.Magic],
     armorBonus: 0,
     shieldBonus: 0,
     naturalArmorBonus: naturalArmor,
@@ -111,7 +112,10 @@ export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ag
     skillRanks: { search: totalHd, spot: totalHd, listen: totalHd },
     creatureType: 'dragon',
     subtypes: dragonRace.subtypes,
-    levelAdjustment: 0,
+    levelAdjustment:
+      tier.levelAdjustment !== undefined && tier.levelAdjustment !== null
+        ? tier.levelAdjustment
+        : (dragonRace.levelAdjustment ?? 0),
     senses: dragonRace.senses ?? {
       lowLightVision: true,
       darkvisionRangeFt: 120,
@@ -121,11 +125,30 @@ export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ag
       scentRangeFt: 0
     },
     movementModes: {
-      land: dragonRace.movementModes?.land ?? 40,
-      fly: dragonRace.movementModes?.fly ?? 150,
-      maneuverability: sizeRank >= SIZE_METRICS.gargantuan.rankIndex ? 'clumsy' : 'poor'
+      land: tier.movementModes?.land ?? dragonRace.movementModes?.land ?? 40,
+      fly: tier.movementModes?.fly ?? dragonRace.movementModes?.fly ?? 150,
+      ...((tier.movementModes?.swim ?? dragonRace.movementModes?.swim !== undefined)
+        ? { swim: tier.movementModes?.swim ?? dragonRace.movementModes?.swim }
+        : {}),
+      ...((tier.movementModes?.burrow ?? dragonRace.movementModes?.burrow !== undefined)
+        ? { burrow: tier.movementModes?.burrow ?? dragonRace.movementModes?.burrow }
+        : {}),
+      maneuverability:
+        tier.movementModes?.maneuverability ??
+        dragonRace.movementModes?.maneuverability ??
+        (sizeRank >= SIZE_METRICS.gargantuan.rankIndex ? 'clumsy' : 'poor')
     },
-    naturalWeapons,
+    naturalWeapons: naturalWeapons.map((w) => ({
+      ...w,
+      reachFt:
+        w.reachFt ??
+        Math.max(
+          5,
+          w.naturalType === 'bite'
+            ? SIZE_METRICS[targetSize].naturalReachTallFt
+            : SIZE_METRICS[targetSize].naturalReachLongFt
+        )
+    })),
     hasPounce: false,
     singleActionsOnly: false,
     advancementRanges: [],

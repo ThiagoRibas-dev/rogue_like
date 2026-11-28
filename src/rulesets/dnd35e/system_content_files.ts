@@ -7,6 +7,7 @@ const CLASS_IDS: ReadonlyArray<string> = [
   'barbarian',
   'bard',
   'cleric',
+  'crusader',
   'druid',
   'fighter',
   'monk',
@@ -29,7 +30,11 @@ const CLASS_IDS: ReadonlyArray<string> = [
   'eldritch_knight',
   'loremaster',
   'mystic_theurge',
-  'shadowdancer'
+  'shadowdancer',
+  'ordained_champion',
+  'knight_of_the_raven',
+  'righteous_cohort_of_kiri_jolith',
+  'totemist'
 ];
 
 const DOMAIN_IDS: ReadonlyArray<string> = [
@@ -92,6 +97,7 @@ const SKILL_IDS: ReadonlyArray<string> = [
   'knowledge_planes',
   'knowledge_religion',
   'listen',
+  'martial_lore',
   'move_silently',
   'open_lock',
   'perform',
@@ -113,6 +119,8 @@ const SKILL_IDS: ReadonlyArray<string> = [
 const TEMPLATE_IDS: ReadonlyArray<string> = [
   'celestial',
   'fiendish',
+  'phrenic',
+  'sanctified_creature',
   'half_dragon_red',
   'half_dragon_black',
   'half_dragon_gold',
@@ -123,7 +131,27 @@ const TEMPLATE_IDS: ReadonlyArray<string> = [
   'zombie',
   'lich',
   'vampire',
-  'ghost'
+  'ghost',
+  'wyrm_of_war'
+];
+
+const PSIONIC_POWER_IDS: ReadonlyArray<string> = [
+  'aversion',
+  'body_adjustment',
+  'brain_lock',
+  'defensive_precognition',
+  'empty_mind',
+  'energy_current',
+  'force_screen',
+  'fusion',
+  'intellect_fortress',
+  'microcosm',
+  'mind_thrust',
+  'psionic_blast',
+  'psionic_dominate',
+  'psionic_teleport',
+  'psychic_crush',
+  'tower_of_iron_will'
 ];
 
 const CREATURE_TYPE_IDS: ReadonlyArray<string> = [
@@ -235,6 +263,8 @@ const RACE_IDS: ReadonlyArray<string> = [
   'dragon_green',
   'dragon_white',
   'dragon_gold',
+  'dragon_iron',
+  'dragon_purple',
   'dragon_silver',
   'dragon_bronze',
   'dragon_copper',
@@ -257,8 +287,26 @@ const RACE_IDS: ReadonlyArray<string> = [
   'eagle'
 ];
 
+const SKILL_TRICK_IDS: ReadonlyArray<string> = ['collector_of_stories'];
+
+const SOULMELD_IDS: ReadonlyArray<string> = ['blink_shirt', 'girallon_arms', 'incarnate_avatar', 'unicorn_horn'];
+
+const MANEUVER_IDS: ReadonlyArray<string> = [
+  'crusaders_strike',
+  'divine_surge',
+  'douse_the_flames',
+  'leading_the_attack',
+  'martial_spirit',
+  'mountain_hammer',
+  'revitalizing_strike',
+  'stone_bones',
+  'vanguard_strike',
+  'white_raven_strike'
+];
+
 const CONDITION_IDS: ReadonlyArray<string> = [
   'asleep',
+  'aura_of_menace',
   'blinded',
   'bound',
   'calmed',
@@ -275,6 +323,7 @@ const CONDITION_IDS: ReadonlyArray<string> = [
   'fatigued',
   'flat_footed',
   'frightened',
+  'golden_ice_ravage',
   'grappled',
   'helpless',
   'nauseated',
@@ -299,7 +348,11 @@ export const DND35E_SYSTEM_CONTENT_FILES: ReadonlyArray<RulesetSystemFileDescrip
   ...CLASS_IDS.map((id) => ({ key: 'classes', filename: `classes/${id}.json` })),
   ...DOMAIN_IDS.map((id) => ({ key: 'domains', filename: `domains/${id}.json` })),
   ...SKILL_IDS.map((id) => ({ key: 'skills', filename: `skills/${id}.json` })),
+  ...SKILL_TRICK_IDS.map((id) => ({ key: 'skillTricks', filename: `skill_tricks/${id}.json` })),
+  ...SOULMELD_IDS.map((id) => ({ key: 'soulmelds', filename: `soulmelds/${id}.json` })),
   ...FEAT_IDS.map((id) => ({ key: 'feats', filename: `feats/${id}.json` })),
+  ...MANEUVER_IDS.map((id) => ({ key: 'maneuvers', filename: `maneuvers/${id}.json` })),
+  ...PSIONIC_POWER_IDS.map((id) => ({ key: 'psionicPowers', filename: `psionic_powers/${id}.json` })),
   ...SPELL_IDS.map((id) => ({ key: 'spells', filename: `spells/${id}.json` })),
   ...TEMPLATE_IDS.map((id) => ({ key: 'templates', filename: `templates/${id}.json` })),
   ...RACE_IDS.map((id) => ({ key: 'races', filename: `races/${id}.json` })),
@@ -307,5 +360,6 @@ export const DND35E_SYSTEM_CONTENT_FILES: ReadonlyArray<RulesetSystemFileDescrip
   ...SUBTYPE_IDS.map((id) => ({ key: 'subtypes', filename: `subtypes/${id}.json` })),
   ...ITEM_IDS.map((id) => ({ key: 'items', filename: `items/${id}.json` })),
   { key: 'itemEnhancements', filename: 'item_enhancements.json' },
+  { key: 'craftingRules', filename: 'crafting_rules.json' },
   ...CONDITION_IDS.map((id) => ({ key: 'conditionEffects', filename: `conditions/${id}.json` }))
 ];

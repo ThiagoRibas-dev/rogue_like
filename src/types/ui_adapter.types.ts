@@ -42,6 +42,8 @@ export interface UIAnatomicalSlotDescriptor {
   readonly rail: 'left' | 'right' | 'extra';
   readonly equippedItem: UIInventoryItem | null;
   readonly suppressed?: boolean;
+  readonly lockedByOverlayId?: string | undefined;
+  readonly lockedOverlayLabel?: string | undefined;
   readonly occupiedBySlotId?: string;
   readonly isExtraLimb?: boolean;
 }

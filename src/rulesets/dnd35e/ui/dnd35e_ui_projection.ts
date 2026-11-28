@@ -21,9 +21,16 @@ import type {
   UIInventoryItem
 } from '../../../types/ui_adapter.types.ts';
 import type { DnD35ResolvedStrikeProfile } from '../combat/attack_routine.ts';
+import { DND35E_INCARNUM_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { CHAKRA_SLOT_DEFINITIONS } from '../magic/incarnum.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
-import type { DnD35ItemDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import {
+  type DnD35ChakraId,
+  type DnD35ItemDefinition,
+  type DnD35SystemContent,
+  getDnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
 
 const NATURAL_20 = 20;
 const ASCII_LOWERCASE_A = 97;
@@ -181,6 +188,20 @@ export function buildAnatomicalSlotsFromEquipment(
     const emptyGlyph = mapped?.emptyGlyph ?? direct?.glyph ?? '🦾';
 
     const equippedItem = state && slot.equippedItem !== null ? mapEntityItemToUI(state, slot.equippedItem, true) : null;
+    let lockedOverlayLabel: string | undefined;
+    if (slot.lockedByOverlayId !== undefined) {
+      if (slot.lockedByOverlayId.startsWith(DND35E_INCARNUM_KEY.OverlayPrefixChakra)) {
+        const parts = slot.lockedByOverlayId.slice(DND35E_INCARNUM_KEY.OverlayPrefixChakra.length).split(':');
+        const chId = parts[0] as DnD35ChakraId | undefined;
+        const meldId = parts[1];
+        const chLabel = (chId ? CHAKRA_SLOT_DEFINITIONS[chId]?.label : undefined) ?? chId ?? 'Chakra';
+        const sys = state ? getDnD35SystemContent(state.campaign) : null;
+        const meldName = meldId ? (sys?.soulmelds?.[meldId]?.name ?? meldId.replace(/_/g, ' ')) : '';
+        lockedOverlayLabel = meldName ? `${chLabel} Bind (${meldName})` : `${chLabel} Bind`;
+      } else {
+        lockedOverlayLabel = slot.lockedByOverlayId;
+      }
+    }
     return {
       slotId: slot.id,
       slotType: slot.slotType,
@@ -188,6 +209,8 @@ export function buildAnatomicalSlotsFromEquipment(
       emptyGlyph,
       rail,
       suppressed: slot.suppressed === true,
+      ...(slot.lockedByOverlayId !== undefined ? { lockedByOverlayId: slot.lockedByOverlayId } : {}),
+      ...(lockedOverlayLabel !== undefined ? { lockedOverlayLabel } : {}),
       ...(slot.occupiedBySlotId ? { occupiedBySlotId: slot.occupiedBySlotId } : {}),
       isExtraLimb: rail === 'extra',
       equippedItem

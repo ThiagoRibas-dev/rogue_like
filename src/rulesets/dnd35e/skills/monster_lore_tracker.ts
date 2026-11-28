@@ -1,4 +1,10 @@
-import { addComponent, getComponent, queryEntities, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import {
+  addComponent,
+  consumeResourcePool,
+  getComponent,
+  queryEntities,
+  resolveEntityDisplayName
+} from '../../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,
@@ -9,11 +15,15 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { resolveMonsterLoreCheck, TAKE_10_VALUE } from '../skills.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import {
   CREATURE_TYPE_TO_KNOWLEDGE_SKILL,
   evaluateActorSkillCheck,
   resolveEntityDnD35Data
 } from './skill_verb_helpers.ts';
+
+/** Minimum whole ranks required for trained-only Monster Lore tricks (`1`). */
+const MIN_TRAINED_LORE_RANKS = 1;
 
 /** Knowledge item key prefix used to persist discovered Monster Lore facts on `MemoryComponent.knowledge`. */
 export const MONSTER_LORE_KNOWLEDGE_KEY_PREFIX = 'monster_lore:';
@@ -113,10 +123,20 @@ export function evaluateAndRecordMonsterLore(
   }
 
   const knowledgeSkillId = CREATURE_TYPE_TO_KNOWLEDGE_SKILL[targetDnd.creatureType] ?? 'knowledge_local';
+  const observerDnd = resolveEntityDnD35Data(state, observerEntityId);
+  const observerKnowledgeRanks = Math.floor(observerDnd.skillRanks?.[knowledgeSkillId] ?? 0);
+  const loreEffectTags = observerKnowledgeRanks >= MIN_TRAINED_LORE_RANKS ? ['skill_use:monster_lore'] : [];
   const targetChassis = aggregateProgressionChassis(targetDnd.tracks, 0);
   const crOrHd = Math.max(1, targetDnd.cr ?? targetChassis.totalHD);
 
-  const { check } = evaluateActorSkillCheck(state, observerEntityId, knowledgeSkillId, 0, 'take10');
+  const { check, triggeredSkillTrickIds } = evaluateActorSkillCheck(
+    state,
+    observerEntityId,
+    knowledgeSkillId,
+    0,
+    'take10',
+    loreEffectTags
+  );
   const isTrained = check.wholeRanks >= 1;
   const rollTotal =
     options?.forcedD20 !== undefined ? options.forcedD20 + check.totalModifier : TAKE_10_VALUE + check.totalModifier;
@@ -149,6 +169,15 @@ export function evaluateAndRecordMonsterLore(
       [knowledgeKey]: newKnowledgeItem
     }
   });
+
+  if (triggeredSkillTrickIds && triggeredSkillTrickIds.length > 0) {
+    const sysContent = getDnD35SystemContent(nextState.campaign);
+    for (const trickId of triggeredSkillTrickIds) {
+      const trickDef = sysContent?.skillTricks?.[trickId];
+      const poolId = trickDef?.effectBundle.resourcePool?.poolId ?? `skill_trick:${trickId}`;
+      nextState = consumeResourcePool(nextState, observerEntityId, poolId, 1).state;
+    }
+  }
 
   if (loreRes.success && options?.announceInLog === true) {
     const targetName = resolveEntityDisplayName(nextState, targetEntityId, creatureKey);

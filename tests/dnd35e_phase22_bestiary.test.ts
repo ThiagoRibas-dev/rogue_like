@@ -121,9 +121,9 @@ describe('Phase 22: D&D 3.5e System Content Pillar 1 (Milestones 106-109)', () =
   });
 
   describe('Milestone 107: Inherited & Acquired Creature Templates (templates/ & templates.ts)', () => {
-    it('validates all 13 SRD templates against DnD35TemplateSchema', () => {
+    it('validates all loaded SRD & expansion templates against DnD35TemplateSchema', () => {
       const templateIds = Object.keys(templatesRaw);
-      expect(templateIds.length).toBe(13);
+      expect(templateIds.length).toBeGreaterThanOrEqual(13);
       for (const [, t] of Object.entries(templatesRaw)) {
         const parsed = DnD35TemplateSchema.safeParse(t);
         expect(parsed.success).toBe(true);

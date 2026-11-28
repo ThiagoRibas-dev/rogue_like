@@ -1,7 +1,7 @@
+import { CONSOLE_EFFECT_TAG } from '../constants/protocol_keys.constants.ts';
 import { getComponent, removeEntity, addComponent, resolveEntityDisplayName } from '../core/ecs.ts';
 import {
   ComponentType,
-  type FighterComponent,
   type InventoryComponent,
   type ItemComponent,
   type DamageComponent,
@@ -10,6 +10,7 @@ import {
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { assertNever } from '../utils/assert.ts';
 import { getEffectiveStats } from '../utils/stats.ts';
+import { applyHealingWithDelayedBuffer } from './delayed_damage.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { GameEventType, type GameEvent } from '../types/events.types.ts';
 import type { UseAbilityIntent } from '../types/intents/combat.intents.ts';
@@ -59,8 +60,9 @@ export function applyItemEffect(
       if (!fighter) return state;
 
       const { maxHp } = getEffectiveStats(state, userId);
-      const healed = Math.min(effectDef.value, maxHp - fighter.hp);
-      if (healed <= 0) {
+      const healRes = applyHealingWithDelayedBuffer(state, userId, effectDef.value, maxHp);
+      const totalRestored = healRes.hpRestored + healRes.bufferReduced;
+      if (totalRestored <= 0) {
         return addMessage(
           state,
           `You drink the ${itemName}, but you are already at full health.`,
@@ -68,18 +70,15 @@ export function applyItemEffect(
         );
       }
 
-      const nextFighter: FighterComponent = { ...fighter, hp: fighter.hp + healed };
-      const nextState = addComponent(state, userId, nextFighter);
-
       const targetName =
-        getComponent(state, userId, ComponentType.Player) !== undefined
+        getComponent(healRes.state, userId, ComponentType.Player) !== undefined
           ? 'You'
-          : resolveEntityDisplayName(state, userId, 'Something');
+          : resolveEntityDisplayName(healRes.state, userId, 'Something');
       const msg = effectDef.message
         .replace('{item}', itemName)
-        .replace('{value}', String(healed))
+        .replace('{value}', String(totalRestored))
         .replace('{target}', targetName);
-      return addMessage(nextState, msg, MessageLogCategory.CombatHit);
+      return addMessage(healRes.state, msg, MessageLogCategory.CombatHit);
     }
 
     case 'damage': {
@@ -100,7 +99,7 @@ export function applyItemEffect(
       const damageInstance: DamageInstance = {
         amount: effectDef.value,
         sourceEntityId: userId,
-        tags: ['spell', 'magic']
+        tags: [CONSOLE_EFFECT_TAG.Spell, CONSOLE_EFFECT_TAG.Magic]
       };
 
       if (existingDamageComp) {

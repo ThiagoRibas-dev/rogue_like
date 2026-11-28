@@ -1,0 +1,37 @@
+{
+  "force_screen": {
+    "id": "force_screen",
+    "name": "Force Screen",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 1,
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "force"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "shield_ac",
+        "target": "ac",
+        "value": 4,
+        "type": "shield"
+      }
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "modifierValuePerStep": 1,
+      "summaryText": "+1 shield bonus to AC per 4 additional PP."
+    },
+    "description": "Creates an invisible mobile disk of force providing a +4 shield bonus to AC (+1 per 4 additional PP)."
+  }
+}

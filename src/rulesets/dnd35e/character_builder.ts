@@ -1,14 +1,17 @@
 import { computeAbilityModifier } from './abilities.ts';
+import { countBaseFeatOccurrences, lookupInitiatorMatrixCount } from './combat/initiator.ts';
 import { parseParameterizedFeatId } from './effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from './prerequisites.ts';
 import {
   calculateLevelSkillPointBudget,
   calculateSkillAllocationCost,
   type CharacterCreationDraft,
+  computeCreationDraftEclSummary,
   computeFirstLevelFeatSlotBudget,
   getEffectiveClassSkillIds,
   getSkillMaxRanks,
   isFeatAllowedInSlot,
+  resolveClassOrRacialHdDefinition,
   resolveClassStartingWealthCp,
   STARTING_EQUIPMENT_PACKAGES
 } from './builder/builder_core.ts';
@@ -32,8 +35,23 @@ export function sanitizeDraftOnRaceOrClassChange(
   sysContent: DnD35SystemContent
 ): CharacterCreationDraft {
   const raceDef = sysContent.races[draft.raceId];
-  const classDef = sysContent.classes[draft.classId];
+  const { classDef } = resolveClassOrRacialHdDefinition(draft.classId, raceDef, sysContent);
   if (!raceDef || !classDef) return draft;
+
+  const tiers = raceDef.rhdProgression?.tiers ?? [];
+  const validTierId =
+    tiers.length > 0
+      ? draft.dragonAgeCategoryId && tiers.some((t) => t.tierId === draft.dragonAgeCategoryId)
+        ? draft.dragonAgeCategoryId
+        : tiers[0]?.tierId
+      : undefined;
+  const startingRacialHdCount =
+    tiers.length > 0 || (raceDef.rhdProgression?.baseHdCount ?? 0) > 0 ? draft.startingRacialHdCount : undefined;
+  const filteredTemplates = (draft.templateIds ?? []).filter((tplId) => {
+    const tpl = sysContent.templates?.[tplId];
+    const allowedTypes = tpl?.targetCreatureTypes ?? [];
+    return tpl !== undefined && (allowedTypes.length === 0 || allowedTypes.includes(raceDef.creatureType));
+  });
 
   const allowedAlignments = classDef.allowedAlignments;
   const alignment: DnD35Alignment =
@@ -74,10 +92,19 @@ export function sanitizeDraftOnRaceOrClassChange(
   const prohibitedSchools = hasArcaneSchool && arcaneSchool !== 'universal' ? draft.prohibitedSchools : [];
   const favoredEnemyType = hasFavoredEnemy ? (draft.favoredEnemyType ?? 'undead') : undefined;
 
+  const { dragonAgeCategoryId: _oldAgeId, startingRacialHdCount: _oldRhdCount, ...draftBase } = draft;
+  const draftPreSkill: CharacterCreationDraft = {
+    ...draftBase,
+    ...(validTierId !== undefined ? { dragonAgeCategoryId: validTierId } : {}),
+    ...(startingRacialHdCount !== undefined ? { startingRacialHdCount } : {}),
+    ...(filteredTemplates.length > 0 ? { templateIds: filteredTemplates } : { templateIds: [] })
+  };
+  const eclSummary = computeCreationDraftEclSummary(draftPreSkill, sysContent);
+
   const classSkills = getEffectiveClassSkillIds(classDef, domains, sysContent);
-  const intAdj = raceDef.abilityAdjustments.int ?? 0;
+  const intAdj = eclSummary.combinedAbilityAdjustments.int;
   const intMod = computeAbilityModifier(draft.baseAbilityScores.int + intAdj);
-  const totalHd = Math.max(1, (raceDef.rhdProgression?.baseHdCount ?? 0) + 1);
+  const totalHd = eclSummary.totalHd;
   const budget = calculateLevelSkillPointBudget(
     classDef.skillPointsPerLevel,
     intMod,
@@ -101,7 +128,7 @@ export function sanitizeDraftOnRaceOrClassChange(
   const skillRanks = newCost <= budget ? clampedRanks : {};
 
   const intermediateDraft: CharacterCreationDraft = {
-    ...draft,
+    ...draftPreSkill,
     alignment,
     selectedAcfs,
     domains,
@@ -114,7 +141,13 @@ export function sanitizeDraftOnRaceOrClassChange(
     skillRanks
   };
 
-  const featBudget = computeFirstLevelFeatSlotBudget(raceDef, classDef, selectedAcfs);
+  const featBudget = computeFirstLevelFeatSlotBudget(
+    raceDef,
+    classDef,
+    selectedAcfs,
+    draft.selectedFeats,
+    sysContent.feats
+  );
   const selectedFeats: string[] = [];
   for (const featId of draft.selectedFeats) {
     if (selectedFeats.length >= featBudget.totalSlots) break;
@@ -126,6 +159,12 @@ export function sanitizeDraftOnRaceOrClassChange(
     if (featDef.repeatable?.mode === 'targeted' && !targetId) continue;
     const baseCtx = buildCreationDraftPrerequisiteContext(intermediateDraft, sysContent, selectedFeats);
     if (featDef.repeatable?.mode !== 'stacking' && baseCtx.feats.includes(featId)) continue;
+    if (
+      featDef.repeatable?.maxRepeats !== undefined &&
+      countBaseFeatOccurrences(baseCtx.feats, baseFeatId) >= featDef.repeatable.maxRepeats
+    ) {
+      continue;
+    }
     const ctxWithTarget: PrerequisiteEvalContext = targetId ? { ...baseCtx, targetId } : baseCtx;
     if (
       slot?.ignorePrerequisites ||
@@ -180,10 +219,42 @@ export function sanitizeDraftOnRaceOrClassChange(
     draft.customStartingBudgetCp !== undefined;
   const nextCustomBudgetCp = keepRolledBudget ? draft.customStartingBudgetCp : resolveClassStartingWealthCp(classDef);
 
+  const initProf = classDef.initiatorProfile;
+  const maxL1Maneuvers = initProf ? lookupInitiatorMatrixCount(initProf.maneuversKnownByLevel, 1) : 0;
+  const maxL1Stances = initProf ? lookupInitiatorMatrixCount(initProf.stancesKnownByLevel, 1) : 0;
+  const selectedManeuvers = initProf
+    ? (draft.selectedManeuvers ?? [])
+        .filter((id) => {
+          const m = sysContent.maneuvers?.[id];
+          return (
+            m !== undefined &&
+            m.maneuverType !== 'stance' &&
+            m.level <= 1 &&
+            initProf.disciplines.includes(m.discipline)
+          );
+        })
+        .slice(0, maxL1Maneuvers)
+    : [];
+  const selectedStances = initProf
+    ? (draft.selectedStances ?? [])
+        .filter((id) => {
+          const m = sysContent.maneuvers?.[id];
+          return (
+            m !== undefined &&
+            m.maneuverType === 'stance' &&
+            m.level <= 1 &&
+            initProf.disciplines.includes(m.discipline)
+          );
+        })
+        .slice(0, maxL1Stances)
+    : [];
+
   return {
     ...intermediateDraft,
     selectedFeats,
     knownSpells,
+    selectedManeuvers,
+    selectedStances,
     equipmentPackageId: resolvedPkgId,
     ...(draft.customStartingBudgetCp !== undefined || draft.equipmentMode === 'custom'
       ? {

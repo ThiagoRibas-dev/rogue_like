@@ -1,0 +1,71 @@
+{
+  "intuitive_attack": {
+    "id": "intuitive_attack",
+    "name": "Intuitive Attack",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "isFighterBonusFeat": true,
+    "description": "With a simple weapon of your size (including unarmed strike) or any natural weapon, you may use your Wisdom modifier instead of your Strength modifier on attack rolls.",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 1
+        },
+        {
+          "type": "has_tag",
+          "tag": "alignment:good"
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_intuitive_attack",
+      "name": "Intuitive Attack",
+      "category": "feat",
+      "usageMode": "passive",
+      "modifiers": [],
+      "ruleOverrides": [
+        {
+          "id": "intuitive_attack_wis",
+          "ruleKey": "attack_ability_override",
+          "value": "wis",
+          "priority": 10,
+          "condition": {
+            "effectTagsAny": [
+              "weapon:simple",
+              "weapon:natural",
+              "weapon:unarmed_strike"
+            ]
+          }
+        }
+      ],
+      "grantedTags": [
+        "feat:intuitive_attack"
+      ],
+      "grantedFeats": [],
+      "virtualFeatGrants": [],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": []
+    },
+    "modifiers": [],
+    "ruleOverrides": [
+      {
+        "id": "intuitive_attack_wis",
+        "ruleKey": "attack_ability_override",
+        "value": "wis",
+        "priority": 10,
+        "condition": {
+          "effectTagsAny": [
+            "weapon:simple",
+            "weapon:natural",
+            "weapon:unarmed_strike"
+          ]
+        }
+      }
+    ],
+    "activatedAbilities": []
+  }
+}

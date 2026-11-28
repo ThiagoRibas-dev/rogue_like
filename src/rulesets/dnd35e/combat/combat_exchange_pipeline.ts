@@ -1,7 +1,8 @@
-import { addComponent, getComponent } from '../../../core/ecs.ts';
+import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
 import { appendInteractionFrame, createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
   type DamageComponent,
@@ -9,9 +10,19 @@ import {
   type InteractionChain
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import {
+  DND35E_IMMUNITY_KEY,
+  DND35E_MANEUVER_KEY,
+  DND35E_TAG_PREFIX,
+  DR_BYPASS_KEY,
+  hasBypassTag
+} from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
+import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35SystemContent, type DnD35ManeuverStrikeProfile } from '../types/dnd35e_system.types.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
+import { dischargeChanneledSpellOnHit } from '../magic/channel_spell.ts';
 import { resolveAttackRoll } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import {
@@ -26,9 +37,27 @@ import {
   resolveSneakAttackDiceCount
 } from './combat_acf_riders.ts';
 import { applyAndConsumeWeaponCoatingOnHit } from './floor_hazard_resolver.ts';
+import { resolveMeleeHitExaltedAndAuraTriggers } from './invariant_enforcement.ts';
 import { summarizeConditionEffects } from './maneuvers_conditions.ts';
+import {
+  applyDnD35eHealingToActor,
+  resolveActiveMartialStanceOnHitHeal,
+  selectBestHealingRecipient
+} from './maneuver_healing.ts';
 import { applyPostStrikeRetaliationPhase } from './retaliation_resolver.ts';
 import { breakActorStealth } from '../spatial/stealth_resolver.ts';
+
+/** Optional Martial Strike maneuver overlay injected when resolving a Tome of Battle strike. */
+export interface StrikeManeuverOverlay {
+  readonly maneuverId: string;
+  readonly maneuverName: string;
+  readonly initiatorLevel: number;
+  readonly extraDamageDice?: string | undefined;
+  readonly extraBypassTags?: ReadonlyArray<string> | undefined;
+  readonly onHitTargetStatus?: DnD35ManeuverStrikeProfile['onHitTargetStatus'] | undefined;
+  readonly onHitHeal?: DnD35ManeuverStrikeProfile['onHitHeal'] | undefined;
+  readonly preferredHealRecipientId?: EntityId | undefined;
+}
 
 /** Parameters for executing a single strike exchange through the 5-phase combat pipeline. */
 export interface StrikeExchangeParams {
@@ -50,6 +79,7 @@ export interface StrikeExchangeParams {
   readonly forcedRiderSaveRoll?: number | undefined;
   readonly isChargeAttack?: boolean | undefined;
   readonly interaction?: InteractionChain | undefined;
+  readonly strikeOverlay?: StrikeManeuverOverlay | undefined;
 }
 
 /** Result of executing a single strike exchange. */
@@ -137,23 +167,28 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     params.isChargeAttack
   );
 
-  const targetAC = defenderEval.dagResult.acBreakdown.fullAC;
-  const bypassTags = strike.bypassTags;
+  const targetAC = strike.isTouchAttack
+    ? defenderEval.dagResult.acBreakdown.touchAC
+    : defenderEval.dagResult.acBreakdown.fullAC;
+  const bypassTags = params.strikeOverlay?.extraBypassTags?.length
+    ? Array.from(new Set([...strike.bypassTags, ...params.strikeOverlay.extraBypassTags]))
+    : strike.bypassTags;
   const weaponDamageType = strike.weaponDamageType;
 
   const isIncorporealWithoutGhostTouch =
-    defenderSelfTags.includes('subtype:incorporeal') &&
+    defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}incorporeal`) &&
     !bypassTags.includes('ghost_touch') &&
-    !bypassTags.includes('bypass:incorporeal');
+    !hasBypassTag(bypassTags, DR_BYPASS_KEY.Incorporeal);
   const targetImmuneToCrits =
     defenderData.abilityScores?.con?.base === null ||
-    (defenderData.immunities?.includes('critical_hits') ?? false) ||
-    defenderSelfTags.includes('type:elemental') ||
-    defenderSelfTags.includes('type:ooze') ||
-    defenderSelfTags.includes('type:plant') ||
-    defenderSelfTags.includes('subtype:swarm') ||
+    (defenderData.immunities?.includes(DND35E_IMMUNITY_KEY.CriticalHits) ?? false) ||
+    defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}elemental`) ||
+    defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}ooze`) ||
+    defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}plant`) ||
+    defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}swarm`) ||
     isIncorporealWithoutGhostTouch;
 
+  const sysContent = getDnD35SystemContent(runningState.campaign);
   const smiteCtx = resolveSmiteAndChargeContext({
     attackerData,
     attackerSelfTags,
@@ -161,7 +196,9 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     attackerChaMod:
       attackerEval.dagResult.effectiveAbilityModifiers?.cha ??
       Math.floor(((attackerData.abilityScores?.cha?.base ?? 10) - 10) / 2),
-    isChargeAttack: params.isChargeAttack === true || attackerSelfTags.includes('stance:charge')
+    isChargeAttack: params.isChargeAttack === true || attackerSelfTags.includes('stance:charge'),
+    abilityModifiers: attackerEval.dagResult.effectiveAbilityModifiers,
+    sysContent
   });
   const strikeDmgMult =
     strike.damageMultiplier ?? (attackerSelfTags.includes('status:decisive_strike_aoo_active') ? 2 : 1);
@@ -179,7 +216,8 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     critThreatMin: strike.critThreatMin,
     critMultiplier: strike.critMultiplier,
     targetImmuneToCrits,
-    hasBlindFight: attackerEval.hasBlindFight,
+    hasBlindFight:
+      attackerEval.hasBlindFight || (smiteCtx.rerollIncorporealMissChance && isIncorporealWithoutGhostTouch),
     ...(defenderEval.dagResult.fortificationPercent !== undefined
       ? { fortificationPercent: defenderEval.dagResult.fortificationPercent }
       : {}),
@@ -214,18 +252,38 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
 
   // Phase 3: OnHitRidersPhase (Weapon Damage Riders & Damage Queueing)
   const existingDamage = getComponent(runningState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
-  const multipliedBaseDamage = rollResult.totalDamage * strikeDmgMult;
+  const nat20SmiteBonus =
+    smiteCtx.doubleBonusDamageOnNat20WithoutConfirm &&
+    rollResult.naturalAttackRoll === 20 &&
+    !rollResult.isCriticalConfirmed
+      ? smiteCtx.smiteDamageBonus
+      : 0;
+  const multipliedBaseDamage = rollResult.totalDamage * strikeDmgMult + nat20SmiteBonus;
   const newInstances: DamageInstance[] = [
     {
       amount: multipliedBaseDamage,
       sourceEntityId: attackerId,
-      tags: ['melee', 'physical', weaponDamageType, ...bypassTags],
+      tags: ['melee', strike.isEnergyAttack ? 'touch' : 'physical', weaponDamageType, ...bypassTags],
       interaction: hitChain
     }
   ];
 
   let riderText = smiteCtx.smiteDamageBonus > 0 ? ` [Smite +${smiteCtx.smiteDamageBonus}]` : '';
   let totalRiderDamage = 0;
+
+  if (params.strikeOverlay?.extraDamageDice) {
+    const maneuverExtra = Math.max(0, evaluateDiceExpression(params.strikeOverlay.extraDamageDice).total);
+    if (maneuverExtra > 0) {
+      newInstances.push({
+        amount: maneuverExtra,
+        sourceEntityId: attackerId,
+        tags: ['melee', 'physical', weaponDamageType, ...bypassTags],
+        interaction: hitChain
+      });
+      totalRiderDamage += maneuverExtra;
+      riderText += ` + ${maneuverExtra} (${params.strikeOverlay.maneuverName})`;
+    }
+  }
 
   const defenderCond = summarizeConditionEffects(defenderData.conditions ?? []);
   const defenderHasUncanny =
@@ -309,6 +367,104 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     runningState = coatingOutcome.state;
     totalRiderDamage += coatingOutcome.bonusDamage;
     riderText += coatingOutcome.riderText;
+
+    const channeledOutcome = dischargeChanneledSpellOnHit(runningState, attackerId, defenderId, strike.weaponEntityId);
+    runningState = channeledOutcome.state;
+    riderText += channeledOutcome.riderText;
+  }
+
+  // Active Martial Stance passive on-hit healing (e.g. Martial Spirit: +2 HP within 30 ft)
+  const stanceHealOutcome = resolveActiveMartialStanceOnHitHeal(
+    runningState,
+    attackerId,
+    sysContent ?? undefined,
+    params.strikeOverlay?.preferredHealRecipientId
+  );
+  runningState = stanceHealOutcome.state;
+  riderText += stanceHealOutcome.riderText;
+
+  // Strike Maneuver on-hit target riders (suppress AoO or apply flat_footed until target turn start)
+  const onHitStatus = params.strikeOverlay?.onHitTargetStatus;
+  if (onHitStatus?.kind === 'suppress_aoo') {
+    const defDndNow = getDnD35EntityData(runningState, defenderId);
+    if (defDndNow.actionBudget) {
+      runningState = setDnD35EntityData(runningState, defenderId, {
+        ...defDndNow,
+        actionBudget: { ...defDndNow.actionBudget, aooRemaining: 0 }
+      });
+    }
+    runningState = applyStatusEffect(
+      runningState,
+      defenderId,
+      DND35E_MANEUVER_KEY.StatusSuppressAoO,
+      onHitStatus.durationRounds,
+      attackerId,
+      undefined,
+      {
+        displayName: `${params.strikeOverlay!.maneuverName} (No AoO)`,
+        sourcePath: `maneuver:${params.strikeOverlay!.maneuverId}/no_aoo`,
+        replaceExisting: true,
+        polarity: 'debuff'
+      }
+    );
+    riderText += ' [No AoOs 1 rd]';
+  } else if (onHitStatus?.kind === 'apply_condition_until_target_turn_start') {
+    const defDndNow = getDnD35EntityData(runningState, defenderId);
+    const conds = defDndNow.conditions ?? [];
+    const condId = onHitStatus.conditionId;
+    if (!conds.includes(condId)) {
+      runningState = setDnD35EntityData(runningState, defenderId, {
+        ...defDndNow,
+        conditions: [...conds, condId]
+      });
+    }
+    runningState = applyStatusEffect(
+      runningState,
+      defenderId,
+      DND35E_MANEUVER_KEY.StatusFlatFootedUntilTurnStart,
+      2,
+      attackerId,
+      undefined,
+      {
+        displayName: `${params.strikeOverlay!.maneuverName} (${condId.replace(/_/g, ' ')})`,
+        sourcePath: `maneuver:${params.strikeOverlay!.maneuverId}/${condId}`,
+        linkedConditionId: condId,
+        replaceExisting: true,
+        polarity: 'debuff'
+      }
+    );
+    riderText += ` [${condId.toUpperCase()}]`;
+  }
+
+  // Strike Maneuver on-hit healing (e.g. Revitalizing Strike: 3d6 + min(IL, 10) within 10 ft)
+  const onHitHeal = params.strikeOverlay?.onHitHeal;
+  if (onHitHeal) {
+    const isInanimate =
+      getComponent(runningState, defenderId, ComponentType.Structural) !== undefined &&
+      getComponent(runningState, defenderId, ComponentType.Fighter) === undefined;
+    if (!onHitHeal.blockInanimateTargets || !isInanimate) {
+      const baseHeal = onHitHeal.dice ? Math.max(0, evaluateDiceExpression(onHitHeal.dice).total) : 0;
+      const ilBonus =
+        onHitHeal.initiatorLevelBonusCap !== undefined
+          ? Math.min(onHitHeal.initiatorLevelBonusCap, params.strikeOverlay!.initiatorLevel)
+          : 0;
+      const totalHeal = Math.max(0, baseHeal + onHitHeal.flatBonus + ilBonus);
+      if (totalHeal > 0) {
+        const recId = selectBestHealingRecipient(
+          runningState,
+          attackerId,
+          onHitHeal.rangeFt,
+          onHitHeal.targetScope,
+          params.strikeOverlay?.preferredHealRecipientId
+        );
+        if (recId !== undefined) {
+          const healRes = applyDnD35eHealingToActor(runningState, recId, totalHeal);
+          runningState = healRes.state;
+          const recName = resolveEntityDisplayName(runningState, recId, 'ally');
+          riderText += ` [${params.strikeOverlay!.maneuverName}: heals ${recName} ${totalHeal} HP]`;
+        }
+      }
+    }
   }
 
   currentDefenderHp -= multipliedBaseDamage + totalRiderDamage;
@@ -345,8 +501,18 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     });
   }
 
-  // Phase 4: PostStrikeReactionPhase (Retaliation Riders & Defender Doctrine)
   runningState = applyPostStrikeRetaliationPhase(runningState, attackerId, defenderId, attackerData, defenderSelfTags);
+  runningState = resolveMeleeHitExaltedAndAuraTriggers({
+    state: runningState,
+    attackerId,
+    defenderId,
+    isUnarmed: strike.weaponId === 'unarmed_strike' || strike.baseWeaponId === 'unarmed_strike',
+    isNaturalWeapon: strike.naturalWeaponId !== undefined,
+    ...(strike.weaponEntityId !== undefined ? { weaponEntityId: strike.weaponEntityId } : {}),
+    totalDamageDealt: multipliedBaseDamage + totalRiderDamage,
+    isLethalDamage: strike.weaponId !== 'sap',
+    ...(params.forcedRiderSaveRoll !== undefined ? { forcedSaveRoll: params.forcedRiderSaveRoll } : {})
+  });
 
   // Phase 5: OnDropFollowupPhase (Cleave Follow-up Strikes)
   const foeDropped = currentDefenderHp <= 0;

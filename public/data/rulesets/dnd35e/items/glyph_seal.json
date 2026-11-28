@@ -1,0 +1,17 @@
+{
+  "glyph_seal": {
+    "id": "glyph_seal",
+    "name": "Glyph Seal",
+    "unidentifiedName": "Inscribed Opal Seal",
+    "description": "Thumb-sized opal inlaid with silver runes that stores any divine or arcane spell of 2nd level or lower as a triggered glyph of warding affixed to an object or container (MIC p. 161).",
+    "glyph": "*",
+    "fg": "#a78bfa",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "tool",
+    "weight": 0,
+    "baseValue": 1000,
+    "tags": ["magic", "wondrous", "glyph_seal", "max_spell_level:2"],
+    "spriteId": "dcss_item_misc_misc_disc_new"
+  }
+}

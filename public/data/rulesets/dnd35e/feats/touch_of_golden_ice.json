@@ -1,0 +1,30 @@
+{
+  "touch_of_golden_ice": {
+    "id": "touch_of_golden_ice",
+    "name": "Touch of Golden Ice",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "Any evil creature touched by your bare hands, fist, or natural weapons is afflicted by golden ice ravage (Fort DC 14; 1d6+ DEX initial, 2d6+ DEX secondary), bypassing poison immunity (Book of Exalted Deeds p. 47).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "con",
+      "minScore": 13
+    },
+    "ravageEffect": {
+      "conditionId": "golden_ice_ravage",
+      "delivery": "unarmed_or_natural_hit",
+      "saveType": "fort",
+      "dc": 14,
+      "abilityDamageStat": "dex",
+      "initialDice": "1d6",
+      "secondaryDice": "2d6",
+      "secondaryDelayRounds": 10,
+      "requiredTargetTagsAny": ["alignment:evil"],
+      "bypassPoisonImmunity": true,
+      "addSourceCharismaBonus": true,
+      "extraEvilTierBonusDamage": 1
+    },
+    "modifiers": []
+  }
+}

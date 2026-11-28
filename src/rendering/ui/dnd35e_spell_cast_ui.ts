@@ -15,7 +15,56 @@ import { getDnD35SystemContent } from '../../rulesets/dnd35e/types/dnd35e_system
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { ComponentType, type PositionComponent } from '../../types/components.types.ts';
 import { type EntityId, type GameState, type TargetingContext, UIMode } from '../../types/game-state.types.ts';
+import { IntentType } from '../../types/intents/intent.enum.ts';
 import { closeCartridgeModal } from './cartridge_ui_registry.ts';
+
+/**
+ * Initiates any activated pool, psionic, or breath ability from UI surfaces
+ * via `IntentType.UseAbility`. Closes open cartridge modals unless `keepModalOpen` is set.
+ */
+export function initiatePoolAbilityFromUI(
+  state: GameState,
+  playerId: EntityId,
+  effectId: string,
+  abilityName: string,
+  options?: { readonly keepModalOpen?: boolean }
+): void {
+  let nextState = state;
+  if (!options?.keepModalOpen) {
+    while (nextState.uiMode === UIMode.CartridgeModal || nextState.uiMode === UIMode.Inventory) {
+      const afterClose = closeCartridgeModal(nextState);
+      if (
+        afterClose.uiMode === nextState.uiMode &&
+        afterClose.activeCartridgeModalId === nextState.activeCartridgeModalId
+      ) {
+        nextState = { ...afterClose, uiMode: UIMode.Game };
+        break;
+      }
+      nextState = afterClose;
+    }
+    setGameState(nextState);
+  }
+  queuePlayerIntent({
+    type: IntentType.UseAbility,
+    entityId: playerId,
+    effectId,
+    abilityName
+  });
+  markAllDomainsDirty();
+}
+
+/**
+ * Initiates a Psionic Power manifestation or Psi-Like Ability activation from Quickcast or Hotbar UI
+ * via `IntentType.UseAbility` (`pla:<powerId>` or `psionic:<powerId>[=<augmentPp>]`).
+ */
+export function initiatePsionicAbilityFromUI(
+  state: GameState,
+  playerId: EntityId,
+  effectId: string,
+  abilityName: string
+): void {
+  initiatePoolAbilityFromUI(state, playerId, effectId, abilityName);
+}
 
 /** Request payload passed from Quickcast, Hotbar, or Spellbook UI controls. */
 export interface SpellCastUIRequest {

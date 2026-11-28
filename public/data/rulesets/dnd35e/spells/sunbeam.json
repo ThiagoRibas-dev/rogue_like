@@ -1,0 +1,135 @@
+{
+  "sunbeam": {
+    "id": "sunbeam",
+    "name": "Sunbeam",
+    "description": "Projects a dazzling beam of intense sunlight each round (up to 1 beam per 3 CL, max 6) that permanently blinds creatures (4d6 damage, Reflex half/negates) and deals 1d6 damage per CL (max 20d6) to undead, fungi, mold, oozes, and slimes, destroying sunlight-vulnerable undead.",
+    "level": 7,
+    "levelByClass": {
+      "druid": 7
+    },
+    "levelByDomain": {
+      "sun": 7
+    },
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "light"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "fixed",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "half"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "line",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "unitId": "sunbeam_blind",
+        "targetRole": "area_occupant",
+        "type": "condition",
+        "conditionId": "blinded",
+        "duration": "permanent",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        },
+        "condition": {
+          "targetTagsNone": [
+            "trait:sightless"
+          ]
+        }
+      },
+      {
+        "unitId": "sunbeam_living_damage",
+        "targetRole": "area_occupant",
+        "type": "damage",
+        "dice": "4d6",
+        "damageType": "untyped",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "half"
+        },
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:ooze",
+            "type:plant",
+            "trait:sunlight_vulnerability"
+          ]
+        }
+      },
+      {
+        "unitId": "sunbeam_undead_ooze_damage",
+        "targetRole": "area_occupant",
+        "type": "damage",
+        "dice": "1d6",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 20
+        },
+        "damageType": "untyped",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "half"
+        },
+        "condition": {
+          "targetTagsAny": [
+            "type:undead",
+            "type:ooze",
+            "type:plant"
+          ],
+          "targetTagsNone": [
+            "trait:sunlight_vulnerability"
+          ]
+        }
+      },
+      {
+        "unitId": "sunbeam_sunlight_vulnerable_destroy",
+        "targetRole": "area_occupant",
+        "type": "save_or_die",
+        "onFailOutcome": "dead",
+        "onSavePartialDamageDice": "10d6",
+        "onSaveDamageType": "untyped",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "partial"
+        },
+        "condition": {
+          "targetTagsAll": [
+            "type:undead",
+            "trait:sunlight_vulnerability"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "light",
+      "sunbeam",
+      "anti_undead",
+      "aoe"
+    ]
+  }
+}

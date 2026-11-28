@@ -1,0 +1,29 @@
+{
+  "enduring_life": {
+    "id": "enduring_life",
+    "name": "Enduring Life",
+    "description": "Whenever you gain negative levels, their penalties do not take effect for a number of minutes equal to your Constitution modifier (min 1 minute), and you gain +4 on Fortitude saves to remove negative levels (Libris Mortis p. 26).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "endurance"
+    },
+    "modifiers": [
+      {
+        "id": "enduring_life_remove_neg_save",
+        "target": "fort",
+        "value": 4,
+        "type": "untyped",
+        "condition": { "effectTagsAny": ["effect:remove_negative_level"] }
+      }
+    ],
+    "ruleOverrides": [
+      {
+        "id": "enduring_life_grace_window",
+        "ruleKey": "negative_level_grace_minutes_per_con",
+        "value": true,
+        "priority": 10
+      }
+    ]
+  }
+}

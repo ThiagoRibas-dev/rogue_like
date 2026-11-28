@@ -4,7 +4,7 @@ import type { CampaignData, CurrencyConfig, StatusEffectDefinition, WorldClockCo
 import type { ActiveStatusEffect, MovementModes, StatusEffectPolarity } from './components.types.ts';
 import type { CardinalFacing } from './components/world_components.types.ts';
 import type { GameEvent } from './events.types.ts';
-import type { EntityId, GameState, TargetingContext } from './game-state.types.ts';
+import type { EntityId, GameState, SubTargetCandidateDTO, TargetingContext } from './game-state.types.ts';
 import type { MeleeAttackIntent, UseAbilityIntent } from './intents/combat.intents.ts';
 import type { ApplyIntent, ApplyIntentTarget } from './intents/interaction.intents.ts';
 import type { Intent } from './intents/intent.union.ts';
@@ -322,6 +322,14 @@ export interface RulesetContract {
   onActorTurnStart?(state: GameState, entityId: EntityId): GameState;
 
   /**
+   * Optional hook invoked at the end of an actor's turn (after Tier 1 tactical deck advancement).
+   * @param state The current GameState.
+   * @param entityId The actor whose turn is ending.
+   * @returns Updated GameState.
+   */
+  onActorTurnEnd?(state: GameState, entityId: EntityId): GameState;
+
+  /**
    * Optional hook invoked immediately after an actor completes a single movement step to `(toPos.x, toPos.y)`.
    * @param state The current GameState.
    * @param entityId The moving entity ID.
@@ -394,6 +402,56 @@ export interface RulesetContract {
    * @returns True if the actor still has an active in-progress move pool.
    */
   hasActorMovementInProgress?(state: GameState, entityId: EntityId): boolean;
+
+  /**
+   * Optional hook inspecting an aimed action at `targetPos` to determine whether it requires choosing
+   * a sub-target on the targeted entity (e.g., a specific weapon across N hands, armor vs shield, or
+   * a natural weapon limb such as a dragon's bite/claw/wing/tail).
+   *
+   * @param state The current GameState (with targetingMode cleared).
+   * @param actorId The acting entity ID.
+   * @param targetPos Confirmed target coordinates.
+   * @param context Active TargetingContext metadata.
+   * @returns Sub-target candidate list and metadata, or `null` if the action does not target sub-targets.
+   */
+  collectSubTargetCandidates?(
+    state: GameState,
+    actorId: EntityId,
+    targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+    context: TargetingContext
+  ): {
+    readonly requiresSubTarget: boolean;
+    readonly targetEntityId?: EntityId | undefined;
+    readonly promptTitle?: string | undefined;
+    readonly candidates: ReadonlyArray<SubTargetCandidateDTO>;
+  } | null;
+
+  /**
+   * Optional hook invoked by Tier 1 inventory/equipment systems after an actor equips, unequips,
+   * picks up, or drops an item so cartridges can resync gear-dependent derived components (e.g. resource pools).
+   *
+   * @param state Current GameState after the gear mutation.
+   * @param actorId Actor whose carried/equipped gear changed.
+   * @returns Updated GameState.
+   */
+  onActorGearChanged?(state: GameState, actorId: EntityId): GameState;
+
+  /**
+   * Optional hook invoked by Tier 1 invariant tracking when an actor's oath/vow/invariant
+   * state transitions between `'active'` and `'violated'` (e.g. gear breach or atonement).
+   *
+   * @param state Current GameState after the invariant track transition.
+   * @param actorId Actor whose invariant track changed.
+   * @param trackId Identifier of the transitioned track.
+   * @param newStatus Resulting status (`'active'` or `'violated'`).
+   * @returns Updated GameState.
+   */
+  onActorInvariantStateChanged?(
+    state: GameState,
+    actorId: EntityId,
+    trackId: string,
+    newStatus: 'active' | 'violated'
+  ): GameState;
 
   /**
    * Optional hook resolving an aimed targeting action (e.g. spell cast or targeted ability) confirmed at `targetPos`.

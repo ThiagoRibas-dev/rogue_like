@@ -1,0 +1,25 @@
+{
+  "microcosm": {
+    "id": "microcosm",
+    "name": "Microcosm",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 9,
+    "basePpCost": 17,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "appliesStatusId": "helpless",
+    "baseDurationRounds": 100,
+    "description": "Traps a target with 100 or fewer hit points inside an inescapable solitary dreamworld (no saving throw)."
+  }
+}

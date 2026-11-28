@@ -4,16 +4,20 @@
  * equipped Arcane Spell Failure lookup, and target/AoE enumeration.
  */
 
-import { getComponent } from '../../../core/ecs.ts';
+import { consumeResourcePool, getComponent, addComponent } from '../../../core/ecs.ts';
 import {
   ComponentType,
   type EquipmentComponent,
   type FighterComponent,
+  type InventoryComponent,
   type ItemComponent,
-  type PositionComponent
+  type PositionComponent,
+  type ResourcePoolComponent
 } from '../../../types/components.types.ts';
-import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import type { EntityId, GameState, SubTargetRef } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { getSpontaneousMetamagicActionType, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
 import { computeClassLevelSlotSummaries, reconcilePreparedSlots } from './spellbook_slots.ts';
 
@@ -23,7 +27,7 @@ export {
   predictSpellAoEVictims
 } from './target_category_filter.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
-import { getDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemDefinition, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { DnD35ActionBudget, DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
 import type { DnD35ItemDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
@@ -36,6 +40,16 @@ export interface DnD35SpellCastContext {
   readonly spellLevel?: number | undefined;
   readonly convertedSpellId?: string | undefined;
   readonly metamagicFeatIds?: ReadonlyArray<string> | undefined;
+  readonly divineMetamagicSubstitutions?:
+    | ReadonlyArray<{
+        readonly featId: string;
+        readonly targetMetamagicFeatId: string;
+        readonly poolId?: string | undefined;
+      }>
+    | undefined;
+  readonly metamagicRodEntityId?: EntityId | undefined;
+  readonly targetItemEntityId?: EntityId | undefined;
+  readonly subTarget?: SubTargetRef | undefined;
 }
 
 /** Aggregated metamagic state computed from active feat IDs. */
@@ -73,12 +87,14 @@ export function computeSpellRangeTiles(
 /** Summarizes metamagic flags and slot/range/area adjustments from active feat and rod IDs. */
 export function summarizeMetamagic(
   featIds: ReadonlyArray<string> | undefined,
-  sysContent: DnD35SystemContent | undefined
+  sysContent: DnD35SystemContent | undefined,
+  slotFreeFeatIds?: ReadonlySet<string>
 ): MetamagicSummary {
   const flags = {
     empower: false,
     maximize: false,
     extend: false,
+    persistent: false,
     widen: false,
     silent: false,
     still: false,
@@ -93,9 +109,11 @@ export function summarizeMetamagic(
 
   for (const fid of featIds ?? []) {
     const isRod = fid.startsWith('rod:');
-    const desc = sysContent?.feats?.[isRod ? `${fid.slice(4)}_spell` : fid]?.metamagicDescriptor;
+    const normalizedId = isRod ? `${fid.slice(4)}_spell` : fid;
+    const desc = sysContent?.feats?.[normalizedId]?.metamagicDescriptor;
     if (!desc) continue;
-    if (!isRod) slotBump += desc.slotLevelAdjustment;
+    const isSlotFree = isRod || (slotFreeFeatIds?.has(normalizedId) ?? false) || (slotFreeFeatIds?.has(fid) ?? false);
+    if (!isSlotFree) slotBump += desc.slotLevelAdjustment;
     if ((desc.empowerDamageMultiplier ?? 0) > 1) {
       flags.empower = true;
       hasNonQuicken = true;
@@ -106,6 +124,10 @@ export function summarizeMetamagic(
     }
     if ((desc.durationMultiplier ?? 0) > 1) {
       flags.extend = true;
+      hasNonQuicken = true;
+    }
+    if (desc.fixedDurationOverride === '24_hours') {
+      flags.persistent = true;
       hasNonQuicken = true;
     }
     if ((desc.areaMultiplier ?? 0) > 1) {
@@ -138,6 +160,307 @@ export function summarizeMetamagic(
   }
 
   return { flags, slotBump, isQuickened, hasNonQuickenMetamagic: hasNonQuicken, rangeMultiplier, areaMultiplier };
+}
+
+/** Checks whether a metamagic feat's declarative restrictions allow modifying `spell`. */
+export function validateMetamagicForSpell(
+  spell: DnD35SpellDefinition,
+  featIds: ReadonlyArray<string> | undefined,
+  sysContent: DnD35SystemContent | undefined
+): { readonly valid: boolean; readonly reason?: string } {
+  const lowerDur = spell.duration.trim().toLowerCase();
+  const isFixedAreaFromCaster = spell.range === 'personal' && spell.aoeShape !== 'single' && spell.aoeRadiusFt > 0;
+
+  for (const fid of featIds ?? []) {
+    const normalizedId = fid.startsWith('rod:') ? `${fid.slice(4)}_spell` : fid;
+    const featDef = sysContent?.feats?.[normalizedId];
+    const desc = featDef?.metamagicDescriptor;
+    if (!desc) continue;
+
+    if (desc.allowedRanges && desc.allowedRanges.length > 0) {
+      const rangeMatches =
+        desc.allowedRanges.includes(spell.range as (typeof desc.allowedRanges)[number]) ||
+        (isFixedAreaFromCaster && desc.allowedRanges.includes('fixed'));
+      if (!rangeMatches) {
+        return {
+          valid: false,
+          reason: `${featDef?.name ?? normalizedId} cannot modify ${spell.name} (range "${spell.range}" is ineligible).`
+        };
+      }
+    }
+    if (desc.forbidInstantaneous && lowerDur === 'instantaneous') {
+      return {
+        valid: false,
+        reason: `${featDef?.name ?? normalizedId} cannot modify instantaneous spell ${spell.name}.`
+      };
+    }
+    if (desc.forbidDischargeable && lowerDur.includes('discharged')) {
+      return {
+        valid: false,
+        reason: `${featDef?.name ?? normalizedId} cannot modify dischargeable spell ${spell.name}.`
+      };
+    }
+  }
+  return { valid: true };
+}
+
+function actorOwnsItemEntity(state: GameState, actorId: EntityId, itemEntityId: EntityId): boolean {
+  const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+  if (inv?.items.includes(itemEntityId)) return true;
+  const equip = getComponent(state, actorId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  return equip?.slots.some((s) => s.equippedItem === itemEntityId) ?? false;
+}
+
+export function collectPoolIdsMatchingTag(
+  dndData: ReturnType<typeof getDnD35EntityData>,
+  requiredPoolTag: string,
+  sysContent: DnD35SystemContent | undefined
+): ReadonlySet<string> {
+  const matching = new Set<string>();
+  const activeFeats = new Set(dndData.activeClassFeatures ?? []);
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent?.classes?.[track.trackId];
+    if (!cls) continue;
+    for (const detail of Object.values(cls.featureDetails ?? {})) {
+      if (!detail.resourcePool) continue;
+      if (activeFeats.size > 0 && !activeFeats.has(detail.id)) continue;
+      if (detail.grantedTags.includes(requiredPoolTag) || detail.resourcePool.poolTags.includes(requiredPoolTag)) {
+        matching.add(detail.resourcePool.poolId);
+      }
+    }
+  }
+  const tradedPowers = dndData.tradedDomainPowers ?? [];
+  for (const domId of dndData.domains ?? []) {
+    if (tradedPowers.includes(domId)) continue;
+    const dom = sysContent?.domains?.[domId];
+    const rp = dom?.resourcePool ?? dom?.grantedPowerBundle?.resourcePool;
+    if (
+      rp &&
+      (dom?.grantedPowerBundle?.grantedTags.includes(requiredPoolTag) || rp.poolTags.includes(requiredPoolTag))
+    ) {
+      matching.add(rp.poolId);
+    }
+  }
+  for (const rawFeatId of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    const featDef = sysContent?.feats?.[rawFeatId] ?? sysContent?.feats?.[baseFeatId];
+    const rp = featDef?.effectBundle?.resourcePool;
+    if (rp && (rp.poolTags.includes(requiredPoolTag) || featDef?.effectBundle?.grantedTags.includes(requiredPoolTag))) {
+      matching.add(rp.poolId);
+    }
+  }
+  return matching;
+}
+
+export interface MetamagicSubstitutionPlan {
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly effectiveMetamagicFeatIds: ReadonlyArray<string>;
+  readonly slotFreeFeatIds: ReadonlySet<string>;
+  readonly poolSpends: ReadonlyArray<{ readonly poolId: string; readonly amount: number; readonly label: string }>;
+  readonly rodConsumeEntityId?: EntityId | undefined;
+  readonly rodNextCharges?: number | undefined;
+  readonly rodName?: string | undefined;
+}
+
+/** Validates Divine Metamagic pool substitutions and Metamagic Rod eligibility without mutating state. */
+export function planMetamagicSubstitutions(
+  state: GameState,
+  casterId: EntityId,
+  castContext: DnD35SpellCastContext,
+  baseSpellLevel: number,
+  book: DnD35ClassSpellbookState,
+  sysContent: DnD35SystemContent | undefined
+): MetamagicSubstitutionPlan {
+  const featIds = [...(castContext.metamagicFeatIds ?? [])];
+  const slotFree = new Set<string>();
+  const poolSpends: Array<{ readonly poolId: string; readonly amount: number; readonly label: string }> = [];
+  const dndData = getDnD35EntityData(state, casterId);
+  const poolComp = getComponent(state, casterId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+
+  let rodNextCharges: number | undefined;
+  let rodName: string | undefined;
+  if (castContext.metamagicRodEntityId !== undefined) {
+    if (!actorOwnsItemEntity(state, casterId, castContext.metamagicRodEntityId)) {
+      return {
+        ok: false,
+        reason: 'Caster does not possess the specified metamagic rod.',
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        poolSpends
+      };
+    }
+    const rodComp = getComponent(state, castContext.metamagicRodEntityId, ComponentType.Item) as
+      ItemComponent | undefined;
+    const rawRodDef = rodComp ? (state.campaign.items[rodComp.itemId] as DnD35ItemDefinition | undefined) : undefined;
+    const rodDef = rawRodDef ? resolveEffectiveItemDefinition(rawRodDef, state.campaign.items, rodComp) : undefined;
+    const rodDesc = rodDef?.metamagicRodDescriptor;
+    if (!rodComp || !rodDef || !rodDesc) {
+      return {
+        ok: false,
+        reason: 'Specified item is not a valid metamagic rod.',
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        poolSpends
+      };
+    }
+    if (baseSpellLevel > rodDesc.maxSpellLevel) {
+      return {
+        ok: false,
+        reason: `${rodDef.name} only affects spells of level ${rodDesc.maxSpellLevel} or lower.`,
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        poolSpends
+      };
+    }
+    const currentCharges = rodComp.charges ?? rodDesc.usesPerDay;
+    if (currentCharges < 1) {
+      return {
+        ok: false,
+        reason: `${rodDef.name} has no daily uses remaining.`,
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        poolSpends
+      };
+    }
+    rodNextCharges = currentCharges - 1;
+    rodName = rodDef.name;
+    if (!featIds.includes(rodDesc.metamagicFeatId)) {
+      featIds.push(rodDesc.metamagicFeatId);
+    }
+    slotFree.add(rodDesc.metamagicFeatId);
+  }
+
+  const remainingByPool: Record<string, number> = {};
+  for (const [k, v] of Object.entries(poolComp?.pools ?? {})) remainingByPool[k] = v.current;
+
+  for (const sub of castContext.divineMetamagicSubstitutions ?? []) {
+    const subFeatDef = sysContent?.feats?.[sub.featId];
+    const subRule = subFeatDef?.resourceSubstitutedMetamagic;
+    if (!subFeatDef || !subRule) {
+      return {
+        ok: false,
+        reason: `${sub.featId} does not support resource-substituted metamagic.`,
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        poolSpends
+      };
+    }
+    const actorFeats = dndData.feats ?? [];
+    const parameterizedId = `${sub.featId}:${sub.targetMetamagicFeatId}`;
+    const hasSubFeat =
+      actorFeats.includes(parameterizedId) ||
+      actorFeats.includes(sub.featId) ||
+      actorFeats.some(
+        (f) =>
+          parseParameterizedFeatId(f).baseFeatId === sub.featId &&
+          parseParameterizedFeatId(f).targetId === sub.targetMetamagicFeatId
+      );
+    if (!hasSubFeat) {
+      return {
+        ok: false,
+        reason: `Caster lacks ${subFeatDef.name} (${sub.targetMetamagicFeatId}).`,
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        poolSpends
+      };
+    }
+    if (subRule.allowedCastingTraditions && !subRule.allowedCastingTraditions.includes(book.castingTradition)) {
+      return {
+        ok: false,
+        reason: `${subFeatDef.name} only fuels ${subRule.allowedCastingTraditions.join('/')} spells.`,
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        poolSpends
+      };
+    }
+    if (subRule.requiresOwnedTargetFeat && !actorFeats.includes(sub.targetMetamagicFeatId)) {
+      return {
+        ok: false,
+        reason: `${subFeatDef.name} requires knowing ${sub.targetMetamagicFeatId}.`,
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        poolSpends
+      };
+    }
+    const targetDesc = sysContent?.feats?.[sub.targetMetamagicFeatId]?.metamagicDescriptor;
+    if (!targetDesc) {
+      return {
+        ok: false,
+        reason: `${sub.targetMetamagicFeatId} is not a metamagic feat.`,
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        poolSpends
+      };
+    }
+    const cost = subRule.baseCost + targetDesc.slotLevelAdjustment * subRule.costPerSlotBump;
+    const qualifyingPools = collectPoolIdsMatchingTag(dndData, subRule.requiredPoolTag, sysContent);
+    const splitSpends: Array<{ readonly poolId: string; readonly amount: number }> = [];
+    if (sub.poolId !== undefined) {
+      if (qualifyingPools.has(sub.poolId) && (remainingByPool[sub.poolId] ?? 0) >= cost) {
+        splitSpends.push({ poolId: sub.poolId, amount: cost });
+      }
+    } else {
+      let needed = cost;
+      for (const pid of qualifyingPools) {
+        if (needed <= 0) break;
+        const avail = remainingByPool[pid] ?? 0;
+        if (avail <= 0) continue;
+        const take = Math.min(needed, avail);
+        splitSpends.push({ poolId: pid, amount: take });
+        needed -= take;
+      }
+      if (needed > 0) splitSpends.length = 0;
+    }
+
+    if (splitSpends.length === 0) {
+      return {
+        ok: false,
+        reason: `Insufficient ${subRule.requiredPoolTag} pool uses (need ${cost}).`,
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        poolSpends
+      };
+    }
+    for (const sp of splitSpends) {
+      remainingByPool[sp.poolId] = (remainingByPool[sp.poolId] ?? 0) - sp.amount;
+      poolSpends.push({ poolId: sp.poolId, amount: sp.amount, label: subFeatDef.name });
+    }
+    if (!featIds.includes(sub.targetMetamagicFeatId)) {
+      featIds.push(sub.targetMetamagicFeatId);
+    }
+    slotFree.add(sub.targetMetamagicFeatId);
+  }
+
+  return {
+    ok: true,
+    effectiveMetamagicFeatIds: featIds,
+    slotFreeFeatIds: slotFree,
+    poolSpends,
+    ...(castContext.metamagicRodEntityId !== undefined ? { rodConsumeEntityId: castContext.metamagicRodEntityId } : {}),
+    ...(rodNextCharges !== undefined ? { rodNextCharges } : {}),
+    ...(rodName !== undefined ? { rodName } : {})
+  };
+}
+
+/** Commits planned DMM pool spends and Metamagic Rod charge consumption onto `GameState`. */
+export function commitMetamagicSubstitutions(
+  state: GameState,
+  casterId: EntityId,
+  plan: MetamagicSubstitutionPlan
+): GameState {
+  let nextState = state;
+  for (const spend of plan.poolSpends) {
+    nextState = consumeResourcePool(nextState, casterId, spend.poolId, spend.amount).state;
+  }
+  if (plan.rodConsumeEntityId !== undefined && plan.rodNextCharges !== undefined) {
+    const rodComp = getComponent(nextState, plan.rodConsumeEntityId, ComponentType.Item) as ItemComponent | undefined;
+    if (rodComp) {
+      nextState = addComponent(nextState, plan.rodConsumeEntityId, { ...rodComp, charges: plan.rodNextCharges });
+    }
+  }
+  return nextState;
 }
 
 /** Validates and consumes the appropriate 5-tier action economy pip for a cast spell. */
@@ -216,12 +539,23 @@ export function expendCasterSpellSlot(
             )
           ];
 
-    const targetIdx =
+    let targetIdx =
       castContext.slotId !== undefined
         ? hydratedSlots.findIndex(
             (s) => s.slotId === castContext.slotId && !s.expended && s.preparedSpellId !== undefined
           )
         : hydratedSlots.findIndex((s) => s.preparedSpellId === castContext.spellId && !s.expended);
+
+    if (targetIdx === -1 && castContext.convertedSpellId !== undefined) {
+      const targetLevel =
+        castContext.spellLevel ??
+        (dndData.spontaneousDomainId ? spell.levelByDomain?.[dndData.spontaneousDomainId] : undefined) ??
+        spell.levelByClass[book.classId] ??
+        spell.level;
+      targetIdx = hydratedSlots.findIndex(
+        (s) => !s.expended && s.preparedSpellId !== undefined && s.slotKind !== 'domain' && s.spellLevel >= targetLevel
+      );
+    }
 
     if (targetIdx === -1) {
       return { ok: false, updatedBook: book, reason: `No unexpended prepared slot available for ${spell.name}.` };
@@ -276,7 +610,10 @@ export function collectEquippedArcaneSpellFailure(state: GameState, casterId: En
     if (slot.equippedItem === null || slot.suppressed === true) continue;
     const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
     if (!itemComp) continue;
-    const def = state.campaign.items[itemComp.itemId] as DnD35ItemDefinition | undefined;
+    const rawDef = getDnD35ItemDefinition(state.campaign, itemComp.itemId);
+    const def = rawDef
+      ? resolveEffectiveItemDefinition(rawDef, getDnD35ItemsRegistry(state.campaign), itemComp)
+      : undefined;
     totalAsf += def?.armorStats?.arcaneSpellFailure ?? 0;
   }
   return Math.min(100, totalAsf);

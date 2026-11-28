@@ -109,6 +109,7 @@ export interface ObjectDamageEvaluationInput {
   readonly isCriticalExtraDamage?: boolean | undefined;
   readonly isNonlethal?: boolean | undefined;
   readonly weaponMaterialTag?: string | undefined;
+  readonly bypassAllHardness?: boolean | undefined;
   readonly isIneffectiveWeaponType?: boolean | undefined;
   readonly isMaterialVulnerableToAttack?: boolean | undefined;
 }
@@ -227,7 +228,8 @@ export function evaluateSrdObjectDamage(
   }
 
   const bypassesHardness =
-    input.weaponMaterialTag === 'adamantine' && effectiveHardness < SRD_ADAMANTINE_BYPASS_HARDNESS_THRESHOLD;
+    input.bypassAllHardness === true ||
+    (input.weaponMaterialTag === 'adamantine' && effectiveHardness < SRD_ADAMANTINE_BYPASS_HARDNESS_THRESHOLD);
   const appliedHardness = bypassesHardness ? 0 : effectiveHardness;
   const netDamage = Math.max(0, scaledDamage - appliedHardness);
 

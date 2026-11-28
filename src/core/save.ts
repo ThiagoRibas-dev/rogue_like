@@ -209,6 +209,8 @@ export function pruneOrphanEntities(state: GameState): GameState {
     equip?.slots.forEach((s) => s.equippedItem !== null && mark(s.equippedItem));
     const shop = record.components[ComponentType.Shop] as ShopComponent | undefined;
     shop?.inventory.forEach(mark);
+    const itemComp = record.components[ComponentType.Item] as ItemComponent | undefined;
+    itemComp?.attachedSockets?.forEach(mark);
   }
 
   let modified = false;

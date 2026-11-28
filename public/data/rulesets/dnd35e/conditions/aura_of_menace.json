@@ -1,0 +1,17 @@
+{
+  "aura_of_menace": {
+    "id": "aura_of_menace",
+    "name": "Aura of Menace",
+    "description": "Unnerved by a sanctified aura of righteous menace (-2 penalty on attacks, AC, and saves for 24 hours or until hitting the sanctified creature).",
+    "grantedTags": ["condition:aura_of_menace"],
+    "modifiers": [
+      { "id": "menace_atk", "target": "attack", "value": -2, "type": "untyped" },
+      { "id": "menace_ac", "target": "ac", "value": -2, "type": "untyped" },
+      { "id": "menace_saves", "target": "saves", "value": -2, "type": "untyped" }
+    ],
+    "saveModifiers": [
+      { "saveType": "all", "value": -2, "bonusType": "untyped" }
+    ],
+    "ruleOverrides": []
+  }
+}

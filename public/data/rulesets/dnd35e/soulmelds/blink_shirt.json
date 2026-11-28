@@ -1,0 +1,40 @@
+{
+  "blink_shirt": {
+    "id": "blink_shirt",
+    "name": "Blink Shirt",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "heart"],
+    "alignmentDescriptors": [],
+    "description": "As a standard action, teleport up to 10 ft plus 10 ft per invested essentia (your turn immediately ends after teleporting). Bound to your Totem chakra, activating the teleport requires only a move action (Magic of Incarnum p. 60).",
+    "teleportAbility": {
+      "abilityId": "blink_shirt",
+      "name": "Blink Shirt Teleport",
+      "actionCost": "standard",
+      "teleportProfile": {
+        "baseRangeFt": 10,
+        "rangeFtPerPoint": 10,
+        "endsTurnAfterUse": true,
+        "requiresLineOfEffect": true
+      }
+    },
+    "boundEffectsByChakra": {
+      "totem": {
+        "description": "Activating Blink Shirt teleportation requires only a move action (still ends your turn afterward).",
+        "activatedAbilityActionCostOverride": "move"
+      },
+      "heart": {
+        "description": "Grants blur concealment (20% miss chance).",
+        "modifiers": [
+          {
+            "id": "blink_shirt_heart_miss",
+            "target": "miss_chance",
+            "value": 20,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": ["trait:blurred"]
+      }
+    }
+  }
+}

@@ -33,6 +33,7 @@ export type BonusType =
   | 'deflection'
   | 'dodge'
   | 'enhancement'
+  | 'exalted'
   | 'form_override'
   | 'haste'
   | 'inherent'
@@ -41,6 +42,7 @@ export type BonusType =
   | 'morale'
   | 'natural_armor'
   | 'natural_armor_enhancement'
+  | 'perfection'
   | 'profane'
   | 'racial'
   | 'resistance'
@@ -76,6 +78,44 @@ export interface StatModifierCondition {
 }
 
 /**
+ * Dynamic modifier value formula inspected at runtime (e.g. Reserve Feats or level-by-level progression matrices).
+ */
+export type StatModifierValueFormula =
+  | {
+      readonly kind: 'highest_available_spell_level';
+      readonly requiredDomainId?: string | undefined;
+      readonly requiredDescriptors?: ReadonlyArray<string> | undefined;
+      readonly requiredSchools?: ReadonlyArray<string> | undefined;
+      readonly minSpellLevel?: number | undefined;
+      readonly multiplier?: number | undefined;
+    }
+  | {
+      readonly kind: 'level_matrix';
+      readonly source: 'character_level' | 'class_level' | 'scaling_pool';
+      readonly sourceId?: string | undefined;
+      readonly valuesByLevel: Readonly<Record<string, number>>;
+      readonly defaultValue?: number | undefined;
+    }
+  | {
+      readonly kind: 'delayed_damage_buffer_tier';
+      readonly step: number;
+      readonly minNonZero: number;
+      readonly maxBonus: number;
+    }
+  | {
+      readonly kind: 'ability_modifier';
+      readonly ability: AbilityId;
+      readonly minZero?: boolean | undefined;
+    }
+  | {
+      readonly kind: 'allocated_points';
+      readonly poolId: string;
+      readonly receptacleId: string;
+      readonly multiplier?: number | undefined;
+      readonly flatOffset?: number | undefined;
+    };
+
+/**
  * A single typed stat modifier entry evaluated at query time.
  * `sourcePath` records the slash-delimited causal lineage (e.g., `"template:ghost/subtype:incorporeal/deflection_ac"`
  * or `"type:construct/trait:construct_bonus_hp"`) for fast prefix revocation, suppression, and UI breadcrumbs.
@@ -83,6 +123,11 @@ export interface StatModifierCondition {
 export interface StatModifier {
   readonly targetStat: string;
   readonly value: number;
+  readonly valueFormula?: StatModifierValueFormula | undefined;
+  readonly capByActorMetric?: 'total_hd' | undefined;
+  readonly sameSourceStackKey?: string | undefined;
+  readonly stackWithSameTypeGroup?: string | undefined;
+  readonly targetPoolTag?: string | undefined;
   readonly bonusType: BonusType;
   readonly sourceId: string;
   readonly sourcePath?: string | undefined;
@@ -112,6 +157,11 @@ export interface StatQueryContext {
    * `effectTags: ['force']` (such as Mage Armor or Shield) remain active against incorporeal touch attacks.
    */
   readonly againstIncorporealTouch?: boolean | undefined;
+  /**
+   * When true alongside `ignoreArmorAndNatural: true`, shield & shield enhancement bonuses remain
+   * active against touch attacks (e.g., *Parrying Shield* feat).
+   */
+  readonly includeShieldInTouchAc?: boolean | undefined;
   readonly maxDexBonus?: number | undefined;
   readonly selfTags?: ReadonlyArray<string> | undefined;
   readonly targetTags?: ReadonlyArray<string> | undefined;

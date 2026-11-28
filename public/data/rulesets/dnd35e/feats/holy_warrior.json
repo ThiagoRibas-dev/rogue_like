@@ -1,0 +1,50 @@
+{
+  "holy_warrior": {
+    "id": "holy_warrior",
+    "name": "Holy Warrior",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "Reserve Feat: As long as you have a War domain spell of 4th level or higher available to cast, you gain a bonus equal to that spell's level on weapon damage rolls. Secondary benefit: +1 competence bonus to caster level on [Force] spells (Complete Champion).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_tag",
+          "tag": "domain:war"
+        },
+        {
+          "type": "min_spell_level",
+          "tradition": "divine",
+          "minSpellLevel": 4
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "holy_warrior_weapon_damage",
+        "target": "strike_damage",
+        "value": 0,
+        "valueFormula": {
+          "kind": "highest_available_spell_level",
+          "requiredDomainId": "war",
+          "minSpellLevel": 4,
+          "multiplier": 1
+        },
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": ["weapon:melee", "weapon:ranged"]
+        }
+      },
+      {
+        "id": "holy_warrior_force_cl",
+        "target": "caster_level",
+        "value": 1,
+        "type": "competence",
+        "condition": {
+          "effectTagsAny": ["descriptor:force"]
+        }
+      }
+    ]
+  }
+}

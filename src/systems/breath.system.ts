@@ -1,3 +1,4 @@
+import { CONSOLE_CREATURE_TYPE_TAG, CONSOLE_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { addComponent, getComponent, removeComponent, resolveEntityDisplayName } from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
@@ -29,11 +30,11 @@ export function isEntityImmuneToDrowning(state: Readonly<GameState>, entityId: E
   const tagsComp = getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined;
   const tags = tagsComp?.tags ?? [];
   if (
-    tags.includes('trait:water_breathing') ||
+    tags.includes(CONSOLE_TRAIT_TAG.WaterBreathing) ||
     tags.includes('water_breathing') ||
-    tags.includes('type:undead') ||
+    tags.includes(CONSOLE_CREATURE_TYPE_TAG.Undead) ||
     tags.includes('undead') ||
-    tags.includes('type:construct') ||
+    tags.includes(CONSOLE_CREATURE_TYPE_TAG.Construct) ||
     tags.includes('construct')
   ) {
     return true;
@@ -42,7 +43,7 @@ export function isEntityImmuneToDrowning(state: Readonly<GameState>, entityId: E
   const traitsComp = getComponent(state, entityId, ComponentType.Traits) as TraitsComponent | undefined;
   const traits = traitsComp?.traits ?? [];
   if (
-    traits.includes('trait:water_breathing') ||
+    traits.includes(CONSOLE_TRAIT_TAG.WaterBreathing) ||
     traits.includes('water_breathing') ||
     traits.includes('undead') ||
     traits.includes('construct')

@@ -1,0 +1,37 @@
+{
+  "intellect_fortress": {
+    "id": "intellect_fortress",
+    "name": "Intellect Fortress",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 4,
+    "basePpCost": 7,
+    "manifestingTime": "immediate",
+    "rangeType": "fixed_ft",
+    "rangeFt": 20,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 20,
+    "targetScope": "area_allies",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 1,
+    "halvesIncomingMagicOrPsionicDamage": true,
+    "augmentation": {
+      "ppPerStep": 2,
+      "durationRoundsPerStep": 1,
+      "summaryText": "+1 round duration per 2 additional PP."
+    },
+    "immediateReaction": {
+      "triggerWindows": [
+        "on_incoming_psionic_or_spell"
+      ],
+      "halvesIncomingMagicOrPsionicDamage": true,
+      "durationRounds": 1,
+      "floatingText": "INTELLECT FORTRESS!"
+    },
+    "description": "Erects a 20-ft bastion of thought-shielding as an immediate action, halving all incoming damage from spells, powers, SLAs, and PLAs."
+  }
+}

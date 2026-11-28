@@ -10,7 +10,9 @@
       "cleric": 1,
       "paladin": 1
     },
-    "levelByDomain": {},
+    "levelByDomain": {
+      "war": 1
+    },
     "levelByAccessTag": {},
     "school": "transmutation",
     "descriptors": [],

@@ -1,4 +1,6 @@
+import { resolveDragonTierSnapshot, type ResolvedDragonTierSnapshot } from '../families/dragon_tier_effects.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
+import { evaluateBabCurve, evaluateSaveCurve } from '../progression.ts';
 import { computeMaxSkillRankCap, SYNERGY_REQUIRED_RANKS } from '../skills.ts';
 import {
   type AbilityId,
@@ -7,7 +9,12 @@ import {
   type DnD35EntityData,
   type DnD35SpellSchool
 } from '../types/dnd35e.types.ts';
-import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type {
+  DnD35ClassDefinition,
+  DnD35RaceDefinition,
+  DnD35SystemContent,
+  DnD35Template
+} from '../types/dnd35e_system.types.ts';
 
 /** Standard D&D 3.5e DMG Point-Buy cost table (scores 8 through 18). */
 export const POINT_BUY_COST_TABLE: Readonly<Record<number, number>> = {
@@ -83,6 +90,9 @@ export interface CharacterCreationDraft {
   readonly glyphColor?: string | undefined;
   readonly mannerisms?: ReadonlyArray<string> | undefined;
   readonly raceId: string;
+  readonly dragonAgeCategoryId?: string | undefined;
+  readonly startingRacialHdCount?: number | undefined;
+  readonly templateIds?: ReadonlyArray<string> | undefined;
   readonly classId: string;
   readonly alignment: DnD35Alignment;
   readonly abilityMethod: 'point_buy' | 'elite_array' | 'rolled_4d6kh3';
@@ -107,6 +117,14 @@ export interface CharacterCreationDraft {
   readonly deityFavoredWeaponId?: string | undefined;
   readonly familiarId?: string | undefined;
   readonly animalCompanionId?: string | undefined;
+  readonly addedDomains?: ReadonlyArray<string> | undefined;
+  readonly tradedDomainPowers?: ReadonlyArray<string> | undefined;
+  readonly tradedDomainsForDevotion?:
+    ReadonlyArray<{ readonly domainId: string; readonly devotionFeatId: string }> | undefined;
+  readonly selectedManeuvers?: ReadonlyArray<string> | undefined;
+  readonly selectedStances?: ReadonlyArray<string> | undefined;
+  readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
+  readonly selectedSoulmelds?: ReadonlyArray<string> | undefined;
 }
 
 /** Input payload for advancing an actor by 1 class level in the Level-Up Modal. */
@@ -115,6 +133,7 @@ export interface LevelUpChoice {
   readonly hpMethod: 'average' | 'roll';
   readonly abilityScoreIncrease?: AbilityId | undefined;
   readonly addedSkillRanks: Readonly<Record<string, number>>;
+  readonly selectedSkillTricks?: ReadonlyArray<string> | undefined;
   readonly spendSkillPointsForLiteracy?: boolean | undefined;
   readonly selectedFeats: ReadonlyArray<string>;
   readonly selectedAcfs?: ReadonlyArray<string> | undefined;
@@ -128,6 +147,15 @@ export interface LevelUpChoice {
   readonly deityFavoredWeaponId?: string | undefined;
   readonly familiarId?: string | undefined;
   readonly animalCompanionId?: string | undefined;
+  readonly addedDomains?: ReadonlyArray<string> | undefined;
+  readonly tradedDomainPowers?: ReadonlyArray<string> | undefined;
+  readonly tradedDomainsForDevotion?:
+    ReadonlyArray<{ readonly domainId: string; readonly devotionFeatId: string }> | undefined;
+  readonly selectedManeuvers?: ReadonlyArray<string> | undefined;
+  readonly selectedStances?: ReadonlyArray<string> | undefined;
+  readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
+  readonly swappedManeuver?: { readonly removeId: string; readonly addId: string } | undefined;
+  readonly selectedSoulmelds?: ReadonlyArray<string> | undefined;
 }
 
 /**
@@ -198,7 +226,9 @@ export function calculateSkillAllocationCost(
 export {
   type FeatSlotPoolType,
   type FeatSlotDescriptor,
+  type LevelUpFeatSlotOptions,
   WIZARD_BONUS_ITEM_CREATION_AND_MASTERY_FEATS,
+  buildOwnedFeatAcquisitionLevelMap,
   isFeatAllowedInSlot,
   computeFirstLevelFeatSlotBudget,
   computeLevelUpFeatSlots
@@ -252,8 +282,19 @@ export function getActorEverClassSkillIds(
   };
   const addFromClass = (cId: string): void => {
     const cDef = sysContent.classes[cId];
-    if (!cDef) return;
-    for (const sId of cDef.classSkills) addSkillWithSubskills(sId);
+    if (cDef) {
+      for (const sId of cDef.classSkills) addSkillWithSubskills(sId);
+      return;
+    }
+    const raceDef = dndData?.raceId ? sysContent.races[dndData.raceId] : undefined;
+    if (
+      raceDef &&
+      (cId === 'racial_hd' || cId === raceDef.creatureType || cId === `racial:${raceDef.id}` || cId === raceDef.id)
+    ) {
+      const ctEngine = sysContent.creatureTypes[raceDef.creatureType];
+      for (const sId of ctEngine?.classSkills ?? []) addSkillWithSubskills(sId);
+      for (const sId of raceDef.classSkills ?? []) addSkillWithSubskills(sId);
+    }
   };
   if (dndData) {
     for (const track of dndData.tracks) {
@@ -268,6 +309,7 @@ export function getActorEverClassSkillIds(
       for (const s of dom.classSkillsAdded) addSkillWithSubskills(s);
     }
   }
+  for (const s of dndData?.grantedClassSkills ?? []) addSkillWithSubskills(s);
   return Array.from(skills);
 }
 
@@ -298,4 +340,170 @@ export function validateSpecialistSchoolSelection(
     };
   }
   return { valid: true };
+}
+
+/**
+ * Resolves a class definition OR synthesizes an ephemeral Racial HD class definition
+ * when advancing creature hit dice (`'racial_hd'`, `<creatureType>`, or `'racial:<raceId>'`).
+ */
+export function resolveClassOrRacialHdDefinition(
+  classId: string,
+  raceDef: DnD35RaceDefinition | undefined,
+  sysContent: DnD35SystemContent
+): { readonly classDef: DnD35ClassDefinition | undefined; readonly isRacialHd: boolean } {
+  const realClass = sysContent.classes[classId];
+  if (realClass) {
+    return { classDef: realClass, isRacialHd: false };
+  }
+  if (!raceDef) {
+    return { classDef: undefined, isRacialHd: false };
+  }
+  const matchesRacial =
+    classId === 'racial_hd' ||
+    classId === raceDef.creatureType ||
+    classId === `racial:${raceDef.id}` ||
+    classId === raceDef.id;
+  if (!matchesRacial) {
+    return { classDef: undefined, isRacialHd: false };
+  }
+  const ctEngine = sysContent.creatureTypes[raceDef.creatureType];
+  const mergedClassSkills = Array.from(new Set([...(ctEngine?.classSkills ?? []), ...(raceDef.classSkills ?? [])]));
+  const babCurve = raceDef.racialHitDice?.babCurve ?? ctEngine?.babCurve ?? 'three_quarters';
+  const fortCurve =
+    raceDef.rhdProgression?.saveCurveOverrides?.fortCurve ??
+    raceDef.racialHitDice?.fortCurve ??
+    ctEngine?.fortCurve ??
+    'poor';
+  const refCurve =
+    raceDef.rhdProgression?.saveCurveOverrides?.refCurve ??
+    raceDef.racialHitDice?.refCurve ??
+    ctEngine?.refCurve ??
+    'poor';
+  const willCurve =
+    raceDef.rhdProgression?.saveCurveOverrides?.willCurve ??
+    raceDef.racialHitDice?.willCurve ??
+    ctEngine?.willCurve ??
+    'poor';
+  const maxRhdLevels = 60;
+  const rhdProgression = Array.from({ length: maxRhdLevels }, (_, idx) => {
+    const lvl = idx + 1;
+    return {
+      level: lvl,
+      bab: evaluateBabCurve(babCurve, lvl),
+      fortSave: evaluateSaveCurve(fortCurve, lvl),
+      refSave: evaluateSaveCurve(refCurve, lvl),
+      willSave: evaluateSaveCurve(willCurve, lvl),
+      features: []
+    };
+  });
+  const virtualClass: DnD35ClassDefinition = {
+    id: raceDef.creatureType,
+    name: `${raceDef.name} (${ctEngine?.name ?? raceDef.creatureType} HD)`,
+    sourceOrigin: raceDef.sourceOrigin,
+    hitDieSides: raceDef.racialHitDice?.hitDieSides ?? ctEngine?.hitDieSides ?? 8,
+    skillPointsPerLevel: raceDef.racialHitDice?.skillPointsPerLevel ?? ctEngine?.skillPointsPerLevel ?? 2,
+    classSkills: mergedClassSkills,
+    maxLevel: maxRhdLevels,
+    isPrestige: false,
+    isNpcClass: false,
+    castingMode: 'none',
+    castingTradition: 'none',
+    grantsLiteracy: true,
+    proficiencies: {
+      weapons: ctEngine?.weaponProficiencies ?? ['natural'],
+      armor: ctEngine?.armorProficiencies ?? [],
+      shields: []
+    },
+    progression: rhdProgression,
+    acfSwaps: [],
+    featureDetails: {}
+  };
+  return { classDef: virtualClass, isRacialHd: true };
+}
+
+/** Live starting ECL & trait summary for a `CharacterCreationDraft`. */
+export interface CreationDraftEclSummary {
+  readonly startingRacialHd: number;
+  readonly classHd: number;
+  readonly totalHd: number;
+  readonly raceLa: number;
+  readonly templateLa: number;
+  readonly totalLa: number;
+  readonly ecl: number;
+  readonly tierSnapshot?: ResolvedDragonTierSnapshot | undefined;
+  readonly appliedTemplates: ReadonlyArray<DnD35Template>;
+  readonly combinedAbilityAdjustments: Readonly<Record<AbilityId, number>>;
+}
+
+/**
+ * Canonical SPOC helper computing a `CharacterCreationDraft`'s Racial HD, Class HD,
+ * Race + Template Level Adjustment, Starting ECL, active Dragon Age Tier, and combined ability adjustments.
+ */
+export function computeCreationDraftEclSummary(
+  draft: CharacterCreationDraft,
+  sysContent: DnD35SystemContent
+): CreationDraftEclSummary {
+  const raceDef = sysContent.races[draft.raceId];
+  const tiers = raceDef?.rhdProgression?.tiers ?? [];
+  const defaultTierId = tiers[0]?.tierId;
+  const resolvedTierId =
+    draft.dragonAgeCategoryId && tiers.some((t) => t.tierId === draft.dragonAgeCategoryId)
+      ? draft.dragonAgeCategoryId
+      : defaultTierId;
+  const tierSnapshot = raceDef && resolvedTierId ? resolveDragonTierSnapshot(raceDef, resolvedTierId) : undefined;
+
+  const startingRacialHd =
+    draft.startingRacialHdCount !== undefined
+      ? Math.max(1, draft.startingRacialHdCount)
+      : (tierSnapshot?.tier.hitDice ?? raceDef?.rhdProgression?.baseHdCount ?? 0);
+  const { isRacialHd } = resolveClassOrRacialHdDefinition(draft.classId, raceDef, sysContent);
+  const classHd = !raceDef || isRacialHd ? 0 : 1;
+  const totalHd = Math.max(1, startingRacialHd + classHd);
+
+  const raceLa = tierSnapshot?.tier.levelAdjustment ?? raceDef?.levelAdjustment ?? 0;
+  const appliedTemplates: DnD35Template[] = [];
+  const seenTplIds = new Set<string>();
+  for (const tplId of draft.templateIds ?? []) {
+    if (seenTplIds.has(tplId)) continue;
+    const tpl = sysContent.templates?.[tplId];
+    if (!tpl) continue;
+    const allowedTypes = tpl.targetCreatureTypes ?? [];
+    if (raceDef && allowedTypes.length > 0 && !allowedTypes.includes(raceDef.creatureType)) {
+      continue;
+    }
+    seenTplIds.add(tplId);
+    appliedTemplates.push(tpl);
+  }
+  const templateLa = appliedTemplates.reduce((sum, tpl) => sum + (tpl.levelAdjustmentDelta ?? 0), 0);
+  const totalLa = raceLa + templateLa;
+
+  const combinedAbilityAdjustments: Record<AbilityId, number> = {
+    str: 0,
+    dex: 0,
+    con: 0,
+    int: 0,
+    wis: 0,
+    cha: 0
+  };
+  const baseSource = tierSnapshot?.abilityAdjustments ?? raceDef?.abilityAdjustments;
+  for (const ab of ALL_ABILITY_IDS) {
+    let totalAdj = baseSource?.[ab] ?? 0;
+    for (const tpl of appliedTemplates) {
+      totalAdj += tpl.abilityScoreModifiers?.[ab] ?? 0;
+    }
+    combinedAbilityAdjustments[ab] = totalAdj;
+  }
+
+  return {
+    startingRacialHd,
+    classHd,
+    totalHd,
+    raceLa,
+    templateLa,
+    totalLa,
+    ecl: totalHd + totalLa,
+    ...(tierSnapshot !== undefined ? { tierSnapshot } : {}),
+    appliedTemplates,
+    combinedAbilityAdjustments
+  };
 }

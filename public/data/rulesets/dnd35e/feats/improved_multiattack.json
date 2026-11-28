@@ -1,0 +1,32 @@
+{
+  "improved_multiattack": {
+    "id": "improved_multiattack",
+    "name": "Improved Multiattack",
+    "sourceOrigin": "srd",
+    "featCategory": "monster",
+    "isFighterBonusFeat": false,
+    "description": "Your secondary attacks with natural weapons take no penalty (0 instead of -2 or -5).",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "multiattack"
+        },
+        {
+          "type": "min_natural_attacks",
+          "minCount": 3
+        }
+      ]
+    },
+    "modifiers": [],
+    "ruleOverrides": [
+      {
+        "id": "improved_multiattack_secondary_penalty",
+        "ruleKey": "secondary_natural_attack_penalty",
+        "value": 0
+      }
+    ],
+    "activatedAbilities": []
+  }
+}

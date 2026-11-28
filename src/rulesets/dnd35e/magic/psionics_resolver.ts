@@ -1,0 +1,483 @@
+/**
+ * @file XPH Psionics & Psi-Like Ability Manifestation Resolver (`psionics_resolver.ts`).
+ * Executes psionic power manifestations and auto-augmented Psi-Like Abilities (PLAs),
+ * honoring `power_points` pools, `basePp + augment <= ML` caps, `psionicsMagicTransparency`,
+ * and off-turn Immediate Action defense windows.
+ */
+
+import {
+  addComponent,
+  consumeResourcePool,
+  getComponent,
+  getEntitiesAtPosition,
+  resolveEntityDisplayName
+} from '../../../core/ecs.ts';
+import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
+import { addFloatingText } from '../../../systems/damage.system.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import {
+  ComponentType,
+  type DamageComponent,
+  type FighterComponent,
+  type PositionComponent,
+  type ResourcePoolComponent
+} from '../../../types/components.types.ts';
+import { type EntityId, type GameState } from '../../../types/game-state.types.ts';
+import { isHostile } from '../../../utils/faction.ts';
+import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import { consumeActionCostFromBudget } from '../action_economy.ts';
+import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
+import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
+import { resolveActorSaveDcBonusFromModifiers } from '../combat/invariant_scaling.ts';
+import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
+import { buildBypassTag, DND35E_PSIONICS_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
+import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { aggregateProgressionChassis } from '../progression.ts';
+import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
+import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
+import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import type { DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
+import { type DnD35PsionicPowerDefinition, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { parsePsionicEffectId, resolvePsionicPowerScale } from './psionics_scaling.ts';
+import {
+  applyMagicPsionicDamageMitigation,
+  resolveEffectiveResistanceAgainstEffect,
+  rollResistancePenetrationCheck
+} from './resistance_resolver.ts';
+
+function queuePsionicDamage(
+  state: GameState,
+  targetId: EntityId,
+  casterId: EntityId,
+  amount: number,
+  damageType: string
+): GameState {
+  if (amount <= 0) return state;
+  const existing = getComponent(state, targetId, ComponentType.Damage) as DamageComponent | undefined;
+  const queued = addComponent(state, targetId, {
+    type: ComponentType.Damage,
+    instances: [
+      ...(existing?.instances ?? []),
+      {
+        amount,
+        sourceEntityId: casterId,
+        tags: [CONSOLE_EFFECT_TAG.Spell, damageType, buildBypassTag(DR_BYPASS_KEY.All)]
+      }
+    ]
+  });
+  return processDnD35eDamage(queued);
+}
+
+function resolvePowerRangeTiles(power: DnD35PsionicPowerDefinition, ml: number): number {
+  if (power.rangeType === 'personal') return 0;
+  if (power.rangeType === 'touch') return 1;
+  if (power.rangeType === 'close') return Math.max(1, Math.floor((25 + Math.floor(ml / 2) * 5) / FEET_PER_GRID_SQUARE));
+  if (power.rangeType === 'medium') return Math.max(1, Math.floor((100 + ml * 10) / FEET_PER_GRID_SQUARE));
+  if (power.rangeType === 'long') return Math.max(1, Math.floor((400 + ml * 40) / FEET_PER_GRID_SQUARE));
+  return Math.max(1, Math.floor((power.rangeFt ?? 30) / FEET_PER_GRID_SQUARE));
+}
+
+function resolveSaveModifierForEntity(dndData: DnD35EntityData, saveType: 'fort' | 'ref' | 'will'): number {
+  const chassis = aggregateProgressionChassis(dndData.tracks, 0, dndData.levelAdjustment ?? 0);
+  const ab = saveType === 'fort' ? 'con' : saveType === 'ref' ? 'dex' : 'wis';
+  const score = computeEffectiveAbilityScore(dndData.abilityScores[ab]);
+  const abMod = score === null ? 0 : computeAbilityModifier(score);
+  const saveTargetStat = `save_${saveType}`;
+  const modBonus = resolveTypedModifiers(
+    (dndData.statModifiers ?? []).filter(
+      (m) => m.targetStat === saveTargetStat || m.targetStat === saveType || m.targetStat === 'save_all'
+    )
+  );
+  return chassis.baseSaves[saveType] + abMod + modBonus;
+}
+
+/** Execution options for `executePsionicPower`. */
+export interface ExecutePsionicPowerOptions {
+  readonly powerId: string;
+  readonly isPsiLikeAbility: boolean;
+  readonly requestedAugmentPp?: number | undefined;
+  readonly manifesterLevelOverride?: number | undefined;
+  readonly forcedPrRoll?: number | undefined;
+  readonly forcedSaveRoll?: number | undefined;
+}
+
+/**
+ * Initiates manifesting a psionic power or activating a Psi-Like Ability from `effectId`
+ * (`'pla:<powerId>'` or `'psionic:<powerId>[=<augmentPp>]'`).
+ * Self/burst powers manifest immediately; creature/targeted powers enter aimed targeting mode.
+ */
+export function initiatePsionicAbilityUse(
+  state: GameState,
+  actorId: EntityId,
+  effectId: string
+): { readonly state: GameState; readonly success: boolean } {
+  const parsed = parsePsionicEffectId(effectId);
+  if (!parsed) return { state, success: false };
+
+  const sys = getDnD35SystemContent(state.campaign);
+  const power = sys?.psionicPowers?.[parsed.powerId];
+  if (!power) {
+    return {
+      state: addMessage(state, `Unknown psionic power "${parsed.powerId}".`, MessageLogCategory.System),
+      success: false
+    };
+  }
+
+  const pos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+  if (power.rangeType === 'personal' || power.areaShape === 'burst_self' || power.targetScope === 'self') {
+    const targetPos = pos ? { x: pos.x, y: pos.y, z: pos.z ?? 0 } : { x: 0, y: 0, z: 0 };
+    return executePsionicPower(state, actorId, targetPos, {
+      powerId: power.id,
+      isPsiLikeAbility: parsed.mode === 'pla',
+      requestedAugmentPp: parsed.explicitAugmentPp
+    });
+  }
+
+  const dndData = getDnD35EntityData(state, actorId);
+  const scaled = resolvePsionicPowerScale(dndData, power, {
+    isPsiLikeAbility: parsed.mode === 'pla',
+    requestedAugmentPp: parsed.explicitAugmentPp
+  });
+  if (scaled.exceedsManifesterCap) {
+    return {
+      state: addMessage(
+        state,
+        `${power.name}: Total PP (${power.basePpCost + (parsed.explicitAugmentPp ?? 0)}) exceeds Manifester Level (${scaled.manifesterLevel}).`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  const maxRangeTiles = Math.max(1, resolvePowerRangeTiles(power, scaled.manifesterLevel));
+  if (!pos) return { state, success: false };
+
+  const verb = parsed.mode === 'pla' ? DND35E_PSIONICS_KEY.VerbActivatePla : DND35E_PSIONICS_KEY.VerbManifestPower;
+  return {
+    state: addMessage(
+      {
+        ...state,
+        targetingMode: {
+          active: true,
+          x: pos.x,
+          y: pos.y,
+          maxRangeTiles,
+          context: {
+            verb,
+            spellId: power.id,
+            spellLevel: parsed.explicitAugmentPp ?? 0
+          }
+        }
+      },
+      `${power.name}: Select target within ${maxRangeTiles * FEET_PER_GRID_SQUARE} ft (ML ${scaled.manifesterLevel}, DC ${scaled.saveDc}).`,
+      MessageLogCategory.System
+    ),
+    success: true
+  };
+}
+
+/**
+ * Executes a Psionic Power or auto-augmented Psi-Like Ability against `(targetPos)`,
+ * consuming actions and PP/PLA charges, triggering incoming PR/damage reactions, checking PR/SR
+ * transparency, rolling saves, and applying damage, healing, or buff modifiers.
+ */
+export function executePsionicPower(
+  state: GameState,
+  casterId: EntityId,
+  targetPos: { readonly x: number; readonly y: number; readonly z?: number },
+  options: ExecutePsionicPowerOptions
+): { readonly state: GameState; readonly success: boolean } {
+  const sys = getDnD35SystemContent(state.campaign);
+  const power = sys?.psionicPowers?.[options.powerId];
+  if (!power) {
+    return {
+      state: addMessage(state, `Unknown psionic power "${options.powerId}".`, MessageLogCategory.System),
+      success: false
+    };
+  }
+
+  const casterDnd = getDnD35EntityData(state, casterId);
+  const scaled = resolvePsionicPowerScale(casterDnd, power, {
+    isPsiLikeAbility: options.isPsiLikeAbility,
+    requestedAugmentPp: options.requestedAugmentPp,
+    manifesterLevelOverride: options.manifesterLevelOverride
+  });
+  if (scaled.exceedsManifesterCap) {
+    return {
+      state: addMessage(
+        state,
+        `${power.name}: Total Power Points (${power.basePpCost + (options.requestedAugmentPp ?? 0)}) exceed Manifester Level (${scaled.manifesterLevel}).`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  const budget = casterDnd.actionBudget;
+  if (budget) {
+    const costRes = consumeActionCostFromBudget(budget, power.manifestingTime);
+    if (!costRes.allowed) {
+      return {
+        state: addMessage(
+          state,
+          costRes.reason ?? `${power.name}: No ${power.manifestingTime} action remaining.`,
+          MessageLogCategory.System
+        ),
+        success: false
+      };
+    }
+  }
+
+  const poolId = options.isPsiLikeAbility
+    ? `${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${power.id}`
+    : DND35E_PSIONICS_KEY.PowerPointsPoolId;
+  const chargeCost = options.isPsiLikeAbility ? 1 : scaled.ppSpentFromPool;
+  const poolComp = getComponent(state, casterId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  if ((poolComp?.pools[poolId]?.current ?? 0) < chargeCost) {
+    return {
+      state: addMessage(
+        state,
+        `${power.name}: Insufficient ${options.isPsiLikeAbility ? 'PLA uses' : 'Power Points'}.`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  let runningState = consumeResourcePool(state, casterId, poolId, chargeCost).state;
+  const latestCasterDnd = getDnD35EntityData(runningState, casterId);
+  if (latestCasterDnd.actionBudget) {
+    const nextBudget = consumeActionCostFromBudget(latestCasterDnd.actionBudget, power.manifestingTime).budget;
+    runningState = setDnD35EntityData(runningState, casterId, { ...latestCasterDnd, actionBudget: nextBudget });
+  }
+
+  const casterPos = getComponent(runningState, casterId, ComponentType.Position) as PositionComponent | undefined;
+  const targets: EntityId[] = [];
+  if (power.targetScope === 'self') {
+    targets.push(casterId);
+  } else if (power.areaShape === 'burst_self' || power.areaShape === 'cone') {
+    const radiusFt = power.areaRadiusFt ?? 20;
+    for (const candId of runningState.entities) {
+      const f = getComponent(runningState, candId, ComponentType.Fighter) as FighterComponent | undefined;
+      const p = getComponent(runningState, candId, ComponentType.Position) as PositionComponent | undefined;
+      if (!f || f.hp <= 0 || !p || !casterPos) continue;
+      if (candId === casterId && power.targetScope === 'area_enemies') continue;
+      if (power.targetScope === 'area_enemies' && !isHostile(runningState, casterId, candId)) continue;
+      if (power.targetScope === 'area_allies' && candId !== casterId && isHostile(runningState, casterId, candId))
+        continue;
+      const distFt = measureFootprintToFootprintDistanceFt(
+        casterPos.x,
+        casterPos.y,
+        casterPos.footprintWidth ?? 1,
+        casterPos.footprintHeight ?? 1,
+        p.x,
+        p.y,
+        p.footprintWidth ?? 1,
+        p.footprintHeight ?? 1
+      );
+      if (distFt <= radiusFt) {
+        targets.push(candId);
+      }
+    }
+  } else {
+    const occupants = getEntitiesAtPosition(runningState, targetPos.x, targetPos.y, targetPos.z ?? 0);
+    const chosen =
+      occupants.find((id) => {
+        const f = getComponent(runningState, id, ComponentType.Fighter) as FighterComponent | undefined;
+        return (
+          f !== undefined &&
+          f.hp > 0 &&
+          (power.targetScope === 'hostile' ? isHostile(runningState, casterId, id) : true)
+        );
+      }) ?? occupants[0];
+    if (chosen !== undefined) targets.push(chosen);
+  }
+
+  const casterName = resolveEntityDisplayName(runningState, casterId, `Actor #${casterId}`);
+  const modeLabel = options.isPsiLikeAbility ? 'PLA' : `${scaled.ppSpentFromPool} PP`;
+  runningState = addMessage(
+    runningState,
+    `${casterName} manifests ${power.name} (${modeLabel}, ML ${scaled.manifesterLevel}, DC ${scaled.saveDc}).`,
+    MessageLogCategory.System
+  );
+
+  for (const targetId of targets) {
+    if (targetId !== casterId) {
+      runningState = evaluateIncomingMagicOrPsionicReaction(runningState, targetId, casterId).state;
+    }
+
+    const targetDnd = getDnD35EntityData(runningState, targetId);
+    if (power.descriptors.includes('mind_affecting') && targetDnd.immunities.includes('mind_affecting')) {
+      runningState = addMessage(
+        runningState,
+        `${resolveEntityDisplayName(runningState, targetId, `Actor #${targetId}`)} is immune to mind-affecting powers.`,
+        MessageLogCategory.CombatMiss
+      );
+      continue;
+    }
+
+    if (power.allowsPowerResistance && targetId !== casterId) {
+      const resCheck = resolveEffectiveResistanceAgainstEffect(runningState, targetId, 'psionic', {
+        targetDndData: targetDnd
+      });
+      if (resCheck.effectiveResistance > 0) {
+        const pen = rollResistancePenetrationCheck({
+          casterOrManifesterLevel: scaled.manifesterLevel,
+          targetResistance: resCheck.effectiveResistance,
+          forcedRoll: options.forcedPrRoll
+        });
+        if (!pen.penetrated) {
+          runningState = addMessage(
+            runningState,
+            `${resolveEntityDisplayName(runningState, targetId, `Actor #${targetId}`)}'s resistance (${resCheck.effectiveResistance}) negates ${power.name}!`,
+            MessageLogCategory.CombatMiss
+          );
+          continue;
+        }
+      }
+    }
+
+    let saved = false;
+    let saveMult: 0 | 0.5 | 1 = 1;
+    if (power.saveType !== 'none' && targetId !== casterId) {
+      const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+      const saveMod =
+        targetDag?.dagResult.saves[power.saveType] ?? resolveSaveModifierForEntity(targetDnd, power.saveType);
+      const powerEffectTags: string[] = [
+        'classification:psionic',
+        ...(power.descriptors ?? []).map((d) => `descriptor:${d}`),
+        ...(power.descriptors ?? []),
+        ...(power.damageDice === undefined || power.descriptors?.includes('mind_affecting')
+          ? ['damage_mode:nonlethal']
+          : [])
+      ];
+      const psionicSys = getDnD35SystemContent(runningState.campaign) ?? undefined;
+      const powerDcBonus = resolveActorSaveDcBonusFromModifiers(
+        casterDnd,
+        psionicSys,
+        [],
+        targetDag?.selfTags,
+        powerEffectTags
+      );
+      const saveRes = resolveActorSavingThrow({
+        state: runningState,
+        entityId: targetId,
+        saveType: power.saveType,
+        saveModifier: saveMod,
+        dc: scaled.saveDc + powerDcBonus,
+        saveEffect: power.saveEffect,
+        forcedNaturalRoll: options.forcedSaveRoll,
+        effectId: power.id,
+        effectTags: powerEffectTags,
+        sourceEntityId: casterId
+      });
+      runningState = saveRes.state;
+      saved = saveRes.success;
+      saveMult = saveRes.damageMultiplier;
+    }
+
+    if (
+      power.modifiers.length > 0 ||
+      power.grantedPrFormulaBase !== undefined ||
+      power.halvesIncomingMagicOrPsionicDamage
+    ) {
+      const sourcePath = `${options.isPsiLikeAbility ? 'pla' : 'psionic'}:${power.id}`;
+      const latestTgt = getDnD35EntityData(runningState, targetId);
+      const cleanedMods = revokeModifiersByPathPrefix(latestTgt.statModifiers ?? [], sourcePath);
+      const emittedMods: StatModifier[] = power.modifiers.map((m) => ({
+        targetStat: m.target,
+        value: m.value + scaled.modifierValueBonus,
+        bonusType: m.type,
+        sourceId: `${sourcePath}:${m.id}`,
+        sourcePath: `${sourcePath}/${m.id}`,
+        origin: options.isPsiLikeAbility ? 'sp' : 'su',
+        ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
+        ...(m.condition !== undefined ? { condition: m.condition } : {})
+      }));
+      runningState = setDnD35EntityData(runningState, targetId, {
+        ...latestTgt,
+        statModifiers: [...cleanedMods, ...emittedMods]
+      });
+      const statusId = power.grantedPrFormulaBase !== undefined ? `reactive_pr:${power.id}` : `psionic_${power.id}`;
+      const potency = power.grantedPrFormulaBase !== undefined ? scaled.grantedPr : 1 + scaled.modifierValueBonus;
+      runningState = applyStatusEffect(
+        runningState,
+        targetId,
+        statusId,
+        Math.max(1, scaled.durationRounds),
+        casterId,
+        undefined,
+        {
+          displayName: power.name,
+          sourcePath,
+          casterLevel: potency,
+          replaceExisting: true,
+          polarity: 'buff'
+        }
+      );
+      if (power.halvesIncomingMagicOrPsionicDamage) {
+        runningState = applyStatusEffect(
+          runningState,
+          targetId,
+          'intellect_fortress_active',
+          Math.max(1, scaled.durationRounds),
+          casterId,
+          undefined,
+          { displayName: `${power.name} (1/2 Dmg)`, sourcePath, replaceExisting: true, polarity: 'buff' }
+        );
+      }
+    }
+
+    if (scaled.healDiceCount > 0 || power.healDice) {
+      const expr = power.healDice ?? `${scaled.healDiceCount}d${power.healDieSides}`;
+      const healTotal = evaluateDiceExpression(expr).total;
+      const healRes = applyDnD35eHealingToActor(runningState, targetId, healTotal);
+      runningState = healRes.state;
+      runningState = addFloatingText(runningState, targetId, `+${healRes.hpRestored} HP`, '#2ecc71');
+    }
+
+    if (power.dropHpToNegativeOneOnFailedSave) {
+      const targetFighter = getComponent(runningState, targetId, ComponentType.Fighter) as FighterComponent | undefined;
+      if (!saved && targetFighter) {
+        const dropDmg = Math.max(0, targetFighter.hp + 1);
+        runningState = queuePsionicDamage(runningState, targetId, casterId, dropDmg, power.damageType ?? 'untyped');
+      } else if (saved && power.partialSaveDamageDice) {
+        const partialDmg = applyMagicPsionicDamageMitigation(
+          runningState,
+          targetId,
+          evaluateDiceExpression(power.partialSaveDamageDice).total
+        );
+        runningState = queuePsionicDamage(runningState, targetId, casterId, partialDmg, power.damageType ?? 'untyped');
+      }
+      continue;
+    }
+
+    if (scaled.damageDiceCount > 0 || power.damageDice) {
+      if (saved && power.saveEffect === 'negates') {
+        continue;
+      }
+      const expr = power.damageDice ?? `${scaled.damageDiceCount}d${power.damageDieSides}`;
+      const rawDmg = Math.floor(evaluateDiceExpression(expr).total * saveMult);
+      const dmg = applyMagicPsionicDamageMitigation(runningState, targetId, rawDmg);
+      if (dmg > 0) {
+        runningState = queuePsionicDamage(runningState, targetId, casterId, dmg, power.damageType ?? 'untyped');
+      }
+    }
+
+    if (power.appliesStatusId && (!saved || power.saveEffect === 'none')) {
+      const dur = Math.max(1, scaled.durationRounds);
+      runningState = applyStatusEffect(runningState, targetId, power.appliesStatusId, dur, casterId, undefined, {
+        displayName: power.name,
+        linkedConditionId: power.appliesStatusId,
+        polarity: 'debuff'
+      });
+    }
+  }
+
+  return { state: runningState, success: true };
+}

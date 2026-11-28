@@ -16,7 +16,7 @@ import { shouldSkipTurn } from '../systems/status-effect.system.ts';
 import { addMessage, MessageLogCategory } from '../systems/message.system.ts';
 import { processAITurn } from '../systems/ai.system.ts';
 import { processFieldsTick } from '../systems/field.system.ts';
-import { resolveActorActionEnergyCost, runActorTurnStart } from '../systems/lifecycle.system.ts';
+import { resolveActorActionEnergyCost, runActorTurnEnd, runActorTurnStart } from '../systems/lifecycle.system.ts';
 import { updateExploredTiles } from '../systems/map.system.ts';
 import { processSchemeTurn } from '../systems/scheme.system.ts';
 import { applyIntentWithCost } from './loop/intent_cost_resolver.ts';
@@ -149,10 +149,15 @@ function addActorRoundEnergyElapsed(state: GameState, entityId: EntityId, delta:
   if (delta <= 0) return state;
   const actor = getComponent(state, entityId, ComponentType.Actor) as ActorComponent | undefined;
   if (!actor) return state;
-  return addComponent(state, entityId, {
+  const nextElapsed = (actor.rtwpRoundEnergyElapsed ?? 0) + delta;
+  const updated = addComponent(state, entityId, {
     ...actor,
-    rtwpRoundEnergyElapsed: (actor.rtwpRoundEnergyElapsed ?? 0) + delta
+    rtwpRoundEnergyElapsed: nextElapsed
   });
+  if (state.engineMode === EngineMode.TurnBased || nextElapsed >= DEFAULT_ACTOR_TURN_DURATION) {
+    return runActorTurnEnd(updated, entityId);
+  }
+  return updated;
 }
 
 function concludeSkippedTurn(state: GameState, entityId: EntityId): GameState {

@@ -164,8 +164,13 @@ export function evaluateActorSkillCheck(
   actorId: EntityId,
   skillId: string,
   dc: number,
-  takeMode: 'roll' | 'take10' | 'take20' = 'roll'
-): { readonly check: SkillCheckResult; readonly dndData: DnD35EntityData } {
+  takeMode: 'roll' | 'take10' | 'take20' = 'roll',
+  effectTags?: ReadonlyArray<string>
+): {
+  readonly check: SkillCheckResult;
+  readonly dndData: DnD35EntityData;
+  readonly triggeredSkillTrickIds?: ReadonlyArray<string> | undefined;
+} {
   const dndData = resolveEntityDnD35Data(state, actorId);
   const sys = getDnD35SystemContent(state.campaign);
   const sysSkillDef = sys?.skills[skillId];
@@ -201,7 +206,8 @@ export function evaluateActorSkillCheck(
     sys?.conditionEffects
   );
 
-  const entityDag = evaluateDnD35eEntityDAG(state, actorId, undefined, { dndData, selfTags });
+  const contextOverride = effectTags && effectTags.length > 0 ? { effectTags } : undefined;
+  const entityDag = evaluateDnD35eEntityDAG(state, actorId, contextOverride, { dndData, selfTags });
   const dagResult =
     entityDag?.dagResult ??
     evaluateDnD35ActorStatDAG({
@@ -225,7 +231,7 @@ export function evaluateActorSkillCheck(
       armorBonus: dndData.armorBonus,
       shieldBonus: dndData.shieldBonus,
       statModifiers: dndData.statModifiers ?? [],
-      context: { selfTags }
+      context: { selfTags, ...(effectTags ? { effectTags } : {}) }
     });
 
   const knackFloor = getBardicKnackFloor(dndData);
@@ -241,12 +247,22 @@ export function evaluateActorSkillCheck(
       minSkillRanksFloor: knackFloor,
       skillRegistry: sys?.skills,
       conditionRegistry: sys?.conditionEffects,
-      context: { selfTags }
+      context: { selfTags, ...(effectTags ? { effectTags } : {}) }
     });
 
   const resolvedSkill = resolvedSkills[skillId];
   const keyAbility: AbilityId = resolvedSkill?.keyAbility ?? definition.keyAbility;
   const keyAbilityModifier = resolvedSkill?.keyAbilityModifier ?? dagResult.effectiveAbilityModifiers[keyAbility];
+
+  const activeModifiers = resolvedSkill?.modifierBreakdown.activeModifiers ?? [];
+  const triggeredSkillTrickIds = Array.from(
+    new Set(
+      activeModifiers
+        .map((m) => m.sourcePath)
+        .filter((sp): sp is string => sp !== undefined && sp.startsWith('skill_trick:'))
+        .map((sp) => sp.split('/')[0]!.slice('skill_trick:'.length))
+    )
+  );
 
   const check = resolveSkillCheck({
     definition: { ...definition, keyAbility },
@@ -254,13 +270,21 @@ export function evaluateActorSkillCheck(
     allSkillRanks: dndData.skillRanks,
     keyAbilityModifier,
     armorCheckPenalty: entityDag?.armorCheckPenalty ?? 0,
-    modifiers: resolvedSkill?.modifierBreakdown.activeModifiers ?? [],
+    modifiers: activeModifiers,
     dc,
     takeMode,
+    context: {
+      selfTags: entityDag?.selfTags ?? selfTags,
+      ...(effectTags && effectTags.length > 0 ? { effectTags } : {})
+    },
     ...(knackFloor !== undefined ? { minSkillRanksFloor: knackFloor } : {})
   });
 
-  return { check, dndData };
+  return {
+    check,
+    dndData,
+    ...(triggeredSkillTrickIds.length > 0 ? { triggeredSkillTrickIds } : {})
+  };
 }
 
 /**

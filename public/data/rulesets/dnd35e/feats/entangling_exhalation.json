@@ -1,0 +1,76 @@
+{
+  "entangling_exhalation": {
+    "id": "entangling_exhalation",
+    "name": "Entangling Exhalation",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "isFighterBonusFeat": false,
+    "description": "When you use your breath weapon, you can choose to deal half its normal damage. Any creature taking damage from the breath weapon becomes entangled for 1d4 rounds and takes 1d6 damage of the same energy type each round.",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "has_tag",
+              "tag": "subtype:dragonblood"
+            },
+            {
+              "type": "has_tag",
+              "tag": "type:dragon"
+            }
+          ]
+        },
+        {
+          "type": "has_tag",
+          "tag": "trait:breath_weapon"
+        }
+      ]
+    },
+    "metaBreathProfile": {
+      "toggleId": "entangling_exhalation",
+      "name": "Entangling Exhalation",
+      "damageMultiplier": 0.5,
+      "applyConditionId": "entangled",
+      "durationDice": "1d4",
+      "ongoingDamageDice": "1d6",
+      "extraCooldownRounds": 0
+    },
+    "effectBundle": {
+      "bundleId": "feat_entangling_exhalation",
+      "name": "Entangling Exhalation",
+      "category": "feat",
+      "usageMode": "toggle",
+      "modifiers": [],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "feat:entangling_exhalation"
+      ],
+      "grantedFeats": [],
+      "virtualFeatGrants": [],
+      "immunities": [],
+      "vulnerabilities": [],
+      "energyResistances": {},
+      "activatedAbilities": [],
+      "resourcePool": {
+        "poolId": "entangling_exhalation",
+        "maxBase": 1,
+        "refreshCycle": "round",
+        "actionCost": "free",
+        "unlimitedUses": true,
+        "icon": "🌀",
+        "poolTags": [
+          "meta_breath_toggle"
+        ],
+        "poolAction": {
+          "kind": "toggle_meta_breath",
+          "featId": "entangling_exhalation"
+        }
+      }
+    },
+    "modifiers": [],
+    "ruleOverrides": [],
+    "activatedAbilities": []
+  }
+}

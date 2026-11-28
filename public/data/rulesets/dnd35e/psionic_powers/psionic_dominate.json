@@ -1,0 +1,31 @@
+{
+  "psionic_dominate": {
+    "id": "psionic_dominate",
+    "name": "Dominate, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 4,
+    "basePpCost": 7,
+    "manifestingTime": "full_round",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "appliesStatusId": "dominated",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 10,
+    "augmentation": {
+      "ppPerStep": 2,
+      "saveDcBonusPerStep": 1,
+      "summaryText": "+1 Save DC per 2 additional PP."
+    },
+    "description": "Telepathically seizes control of a creature's actions (Will negates)."
+  }
+}

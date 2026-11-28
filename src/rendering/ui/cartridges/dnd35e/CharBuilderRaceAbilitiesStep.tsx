@@ -8,10 +8,12 @@ import {
   calculateLevelSkillPointBudget,
   calculatePointBuyCost,
   type CharacterCreationDraft,
+  computeCreationDraftEclSummary,
   ELITE_ABILITY_ARRAY,
   POINT_BUY_MAX_SCORE,
   POINT_BUY_MIN_SCORE,
   POINT_BUY_PRESETS,
+  resolveClassOrRacialHdDefinition,
   rollAbilityScores4d6DropLowest
 } from '../../../../rulesets/dnd35e/character_builder.ts';
 import { ALL_ABILITY_IDS } from '../../../../rulesets/dnd35e/types/dnd35e.types.ts';
@@ -52,6 +54,23 @@ export function CharBuilderRaceStep({
   const playableCount = allRaces.filter((r) => r.isPlayableRace).length;
   const visibleRaces = showMonstrousRaces ? allRaces : allRaces.filter((r) => r.isPlayableRace);
   const activeRace = sys.races[draft.raceId] ?? visibleRaces[0];
+  const eclSummary = computeCreationDraftEclSummary(draft, sys);
+  const raceTiers = activeRace?.rhdProgression?.tiers ?? [];
+  const inheritedTemplates = Object.values(sys.templates ?? {}).filter((tpl) => {
+    const allowedTypes = tpl.targetCreatureTypes ?? [];
+    return (
+      tpl.kind === 'inherited' &&
+      (!activeRace || allowedTypes.length === 0 || allowedTypes.includes(activeRace.creatureType))
+    );
+  });
+  const selectedTemplateIds = draft.templateIds ?? [];
+  const isChronologicalStart = draft.startingRacialHdCount === 1 && (eclSummary.tierSnapshot?.tier.hitDice ?? 1) > 1;
+
+  const handleToggleTemplate = (tplId: string): void => {
+    const exists = selectedTemplateIds.includes(tplId);
+    const nextTemplates = exists ? selectedTemplateIds.filter((id) => id !== tplId) : [...selectedTemplateIds, tplId];
+    onUpdateDraft({ ...draft, templateIds: nextTemplates });
+  };
 
   return (
     <div className="ui-dnd-wizard-stage">
@@ -84,7 +103,75 @@ export function CharBuilderRaceStep({
         </div>
       </div>
 
-      <div className="ui-dnd-wizard-pane">{activeRace ? <DnD35eRaceInspector race={activeRace} /> : null}</div>
+      <div className="ui-dnd-wizard-pane">
+        <div className="ui-dnd-banner ui-dnd-banner--success">
+          {`Starting ECL ${eclSummary.ecl} = ${eclSummary.startingRacialHd} Racial HD + ${eclSummary.classHd} Class HD + ${eclSummary.totalLa} LA (${eclSummary.raceLa} Race${eclSummary.templateLa > 0 ? ` + ${eclSummary.templateLa} Template` : ''})`}
+        </div>
+
+        {raceTiers.length > 0 ? (
+          <>
+            <div className="ui-dnd-subbanner">Age Category / Progression Tier</div>
+            <div className="ui-dnd-chip-row">
+              {raceTiers.map((tier) => {
+                const active = eclSummary.tierSnapshot?.tier.tierId === tier.tierId;
+                const tierLa = tier.levelAdjustment ?? activeRace?.levelAdjustment ?? 0;
+                return (
+                  <Chip
+                    key={tier.tierId}
+                    active={active}
+                    onClick={() => {
+                      const { startingRacialHdCount: _oldStart, ...restDraft } = draft;
+                      onUpdateDraft({
+                        ...restDraft,
+                        dragonAgeCategoryId: tier.tierId
+                      });
+                    }}
+                  >
+                    {`${tier.name} (${tier.hitDice} HD, LA +${tierLa})`}
+                  </Chip>
+                );
+              })}
+            </div>
+            {(eclSummary.tierSnapshot?.tier.hitDice ?? 1) > 1 ? (
+              <div className="ui-dnd-chip-row">
+                <Chip
+                  active={!isChronologicalStart}
+                  onClick={() => {
+                    const { startingRacialHdCount: _oldStart, ...restDraft } = draft;
+                    onUpdateDraft(restDraft);
+                  }}
+                >
+                  {`Start at Tier Full RHD (${eclSummary.tierSnapshot?.tier.hitDice})`}
+                </Chip>
+                <Chip
+                  active={isChronologicalStart}
+                  onClick={() => onUpdateDraft({ ...draft, startingRacialHdCount: 1 })}
+                >
+                  Chronological Start (1 HD)
+                </Chip>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+
+        {inheritedTemplates.length > 0 ? (
+          <>
+            <div className="ui-dnd-subbanner">Inherited Templates &amp; Sovereign Archetypes</div>
+            <div className="ui-dnd-chip-row">
+              {inheritedTemplates.map((tpl) => {
+                const active = selectedTemplateIds.includes(tpl.templateId);
+                return (
+                  <Chip key={tpl.templateId} active={active} onClick={() => handleToggleTemplate(tpl.templateId)}>
+                    {`${active ? '☑ ' : ''}${tpl.name} (LA +${tpl.levelAdjustmentDelta ?? 0})`}
+                  </Chip>
+                );
+              })}
+            </div>
+          </>
+        ) : null}
+
+        {activeRace ? <DnD35eRaceInspector race={activeRace} eclSummary={eclSummary} /> : null}
+      </div>
     </div>
   );
 }
@@ -107,7 +194,8 @@ export function CharBuilderAbilitiesStep({
   const sys = getDnD35SystemContent(state.campaign);
   if (!sys) return null;
   const race = sys.races[draft.raceId];
-  const cls = sys.classes[draft.classId];
+  const { classDef: cls } = resolveClassOrRacialHdDefinition(draft.classId, race, sys);
+  const eclSummary = computeCreationDraftEclSummary(draft, sys);
 
   const spent = calculatePointBuyCost(draft.baseAbilityScores);
 
@@ -124,9 +212,9 @@ export function CharBuilderAbilitiesStep({
     modeLabel = 'Mode: Rolled 4d6 Drop Lowest — Click Roll 4d6kh3 to reroll or ⇅ to arrange';
   }
 
-  const conMod = computeAbilityModifier(draft.baseAbilityScores.con + (race?.abilityAdjustments.con ?? 0));
-  const dexMod = computeAbilityModifier(draft.baseAbilityScores.dex + (race?.abilityAdjustments.dex ?? 0));
-  const intMod = computeAbilityModifier(draft.baseAbilityScores.int + (race?.abilityAdjustments.int ?? 0));
+  const conMod = computeAbilityModifier(draft.baseAbilityScores.con + eclSummary.combinedAbilityAdjustments.con);
+  const dexMod = computeAbilityModifier(draft.baseAbilityScores.dex + eclSummary.combinedAbilityAdjustments.dex);
+  const intMod = computeAbilityModifier(draft.baseAbilityScores.int + eclSummary.combinedAbilityAdjustments.int);
   const lv1Hp = cls ? Math.max(1, cls.hitDieSides + conMod) : 1;
   const lv1Skills =
     cls && race

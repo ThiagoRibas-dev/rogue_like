@@ -1,4 +1,5 @@
 import { addComponent, getComponent } from '../../../core/ecs.ts';
+import { DND35E_TAG_PREFIX, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type {
   ActorComponent,
   FighterComponent,
@@ -201,7 +202,8 @@ export function resolveDnD35eActorSpatialProfile(
   const overlay = getComponent(state, entityId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined;
   const rawData = getDnD35EntityData(state, entityId);
   if (!rawData) {
-    const fallbackIncorporeal = rawTags.includes('subtype:incorporeal') || rawTags.includes('trait:incorporeal');
+    const fallbackIncorporeal =
+      rawTags.includes(`${DND35E_TAG_PREFIX.Subtype}incorporeal`) || rawTags.includes(DND35E_TRAIT_TAG.Incorporeal);
     const fallbackFly = (actorComp?.movementModes?.fly ?? 0) > 0 || rawTags.includes('condition:flying');
     return {
       baseWidth: Math.max(1, pos?.footprintWidth ?? 1),
@@ -213,14 +215,14 @@ export function resolveDnD35eActorSpatialProfile(
       isHelpless,
       isIncorporeal: fallbackIncorporeal,
       isFlying: fallbackFly,
-      isCompletelyFillingSpace: rawTags.includes('trait:fills_space')
+      isCompletelyFillingSpace: rawTags.includes(DND35E_TRAIT_TAG.FillsSpace)
     };
   }
 
   const effectiveData = resolveEffectiveEntityDataWithOverlays(rawData, overlay);
   const baseStatMods = effectiveData.statModifiers ?? [];
   const hasEquipment = getComponent(state, entityId, ComponentType.Equipment) !== undefined;
-  const hasFeatModsAlready = baseStatMods.some((m) => (m.sourcePath ?? '').startsWith('feat:'));
+  const hasFeatModsAlready = baseStatMods.some((m) => (m.sourcePath ?? '').startsWith(DND35E_TAG_PREFIX.Feat));
   const hasUnhydratedFeats = !hasFeatModsAlready && (effectiveData.feats ?? []).length > 0;
   const evalResult = hasEquipment || hasUnhydratedFeats ? evaluateDnD35eEntityDAG(state, entityId) : undefined;
   const fallbackSize = resolveEffectiveSizeCategory(
@@ -240,13 +242,13 @@ export function resolveDnD35eActorSpatialProfile(
   const combinedTags = new Set<string>([...rawTags, ...(overlay?.grantedTags ?? []), ...(evalResult?.selfTags ?? [])]);
   const isIncorporeal =
     effectiveData.subtypes?.includes('incorporeal') === true ||
-    combinedTags.has('subtype:incorporeal') ||
-    combinedTags.has('trait:incorporeal');
+    combinedTags.has(`${DND35E_TAG_PREFIX.Subtype}incorporeal`) ||
+    combinedTags.has(DND35E_TRAIT_TAG.Incorporeal);
   const isFlying =
     (effectiveData.movementModes?.fly ?? actorComp?.movementModes?.fly ?? 0) > 0 ||
     combinedTags.has('condition:flying');
   const isCompletelyFillingSpace =
-    effectiveData.isCompletelyFillingSpace === true || combinedTags.has('trait:fills_space');
+    effectiveData.isCompletelyFillingSpace === true || combinedTags.has(DND35E_TRAIT_TAG.FillsSpace);
 
   return {
     baseWidth: dims.width,
@@ -313,4 +315,138 @@ export function syncDnD35eActorSpatialFootprint(state: GameState, entityId: Enti
   };
 
   return addComponent(state, entityId, nextPos);
+}
+
+/** Resolved melee reach envelope in feet for an actor (natural reach + weapon reach band). */
+export interface ActorMeleeReachBand {
+  readonly naturalReachFt: number;
+  readonly maxReachFt: number;
+  readonly strikesAdjacent: boolean;
+}
+
+/**
+ * Canonical SPOC resolver for an actor's melee reach band (`naturalReachFt`, weapon-extended `maxReachFt`,
+ * and whether adjacent 5-ft squares can be threatened/struck).
+ *
+ * @param state Current `GameState`.
+ * @param actorId Actor `EntityId`.
+ * @param precomputedEval Optional pre-evaluated DAG result to avoid redundant evaluation.
+ * @param options Optional flags (`primaryStrikeOnly` for Charge primary strike reach band).
+ * @returns Resolved `ActorMeleeReachBand`.
+ */
+export function resolveActorMeleeReachBand(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  precomputedEval?: ReturnType<typeof evaluateDnD35eEntityDAG>,
+  options?: { readonly primaryStrikeOnly?: boolean | undefined }
+): ActorMeleeReachBand {
+  const evalRes = precomputedEval ?? evaluateDnD35eEntityDAG(state as GameState, actorId);
+  const dndData = evalRes?.dndData ?? getDnD35EntityData(state as GameState, actorId);
+  const effectiveSize: CreatureSizeCategory = evalRes?.dagResult.effectiveSize ?? dndData.sizeCategory ?? 'medium';
+  const metrics = SIZE_METRICS[effectiveSize] ?? SIZE_METRICS.medium;
+  const isLongAnatomy = dndData.anatomyBodyPlan === 'quadruped' || dndData.anatomyBodyPlan === 'serpentine';
+  const naturalReachFt = isLongAnatomy ? metrics.naturalReachLongFt : metrics.naturalReachTallFt;
+
+  const strikes = evalRes?.attackRoutine.strikes ?? [];
+  if (strikes.length === 0) {
+    return { naturalReachFt, maxReachFt: naturalReachFt, strikesAdjacent: true };
+  }
+  if (options?.primaryStrikeOnly) {
+    const primary = strikes[0]!;
+    const maxReachFt =
+      naturalReachFt === 0
+        ? primary.strikesAdjacent === false
+          ? FEET_PER_GRID_SQUARE
+          : 0
+        : Math.max(naturalReachFt, primary.reachFt ?? naturalReachFt);
+    return {
+      naturalReachFt,
+      maxReachFt,
+      strikesAdjacent: primary.strikesAdjacent ?? true
+    };
+  }
+  let maxReachFt = naturalReachFt;
+  let strikesAdjacent = false;
+  for (const s of strikes) {
+    const sReach =
+      naturalReachFt === 0
+        ? s.strikesAdjacent === false
+          ? FEET_PER_GRID_SQUARE
+          : 0
+        : Math.max(naturalReachFt, s.reachFt ?? naturalReachFt);
+    if (sReach > maxReachFt) maxReachFt = sReach;
+    if (s.strikesAdjacent !== false) strikesAdjacent = true;
+  }
+  return { naturalReachFt, maxReachFt, strikesAdjacent };
+}
+
+/**
+ * Pure melee band check (`distFt <= maxReachFt`, plus adjacent 5-ft dead-zone check for pure reach weapons).
+ *
+ * @param distFt Distance in feet between attacker and target footprints.
+ * @param band Resolved `ActorMeleeReachBand`.
+ * @returns `true` if `distFt` falls within the legal melee strike/threat band.
+ */
+export function isWithinMeleeReachBand(distFt: number, band: ActorMeleeReachBand): boolean {
+  if (band.maxReachFt <= 0) return distFt === 0;
+  if (distFt > band.maxReachFt) return false;
+  if (!band.strikesAdjacent && distFt <= FEET_PER_GRID_SQUARE) return false;
+  return true;
+}
+
+/**
+ * Canonical 3D footprint-to-footprint melee reach check between `attackerId` and `targetId`.
+ *
+ * @param state Current `GameState`.
+ * @param attackerId Attacking or threatening entity ID.
+ * @param targetId Target entity ID.
+ * @param precomputedAttackerEval Optional pre-evaluated attacker DAG result.
+ * @param options Optional flags (`primaryStrikeOnly` or explicit `targetPosOverride` for move-step checks).
+ * @returns Reach check result `{ inReach, distanceFt, band }`.
+ */
+export function isTargetWithinMeleeReach(
+  state: Readonly<GameState>,
+  attackerId: EntityId,
+  targetId: EntityId,
+  precomputedAttackerEval?: ReturnType<typeof evaluateDnD35eEntityDAG>,
+  options?: {
+    readonly primaryStrikeOnly?: boolean | undefined;
+    readonly strikeReachFtOverride?: number | undefined;
+    readonly strikesAdjacentOverride?: boolean | undefined;
+    readonly targetPosOverride?:
+      { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
+  }
+): { readonly inReach: boolean; readonly distanceFt: number; readonly band: ActorMeleeReachBand } {
+  const band: ActorMeleeReachBand =
+    options?.strikeReachFtOverride !== undefined
+      ? {
+          naturalReachFt: options.strikeReachFtOverride,
+          maxReachFt: options.strikeReachFtOverride,
+          strikesAdjacent: options.strikesAdjacentOverride ?? true
+        }
+      : resolveActorMeleeReachBand(state, attackerId, precomputedAttackerEval, {
+          primaryStrikeOnly: options?.primaryStrikeOnly
+        });
+  const atkPos = getComponent(state as GameState, attackerId, ComponentType.Position) as PositionComponent | undefined;
+  const tgtPos = getComponent(state as GameState, targetId, ComponentType.Position) as PositionComponent | undefined;
+  const targetX = options?.targetPosOverride?.x ?? tgtPos?.x;
+  const targetY = options?.targetPosOverride?.y ?? tgtPos?.y;
+  const targetZ = options?.targetPosOverride?.z ?? tgtPos?.z ?? 0;
+  if (!atkPos || targetX === undefined || targetY === undefined) {
+    return { inReach: false, distanceFt: Infinity, band };
+  }
+  const hDistFt = measureFootprintToFootprintDistanceFt(
+    atkPos.x,
+    atkPos.y,
+    atkPos.footprintWidth ?? 1,
+    atkPos.footprintHeight ?? 1,
+    targetX,
+    targetY,
+    tgtPos?.footprintWidth ?? 1,
+    tgtPos?.footprintHeight ?? 1
+  );
+  const feetPerZ = state.campaign.rules.map.feetPerZLevel ?? FEET_PER_GRID_SQUARE;
+  const dzFt = Math.abs((atkPos.z ?? 0) - targetZ) * feetPerZ;
+  const distanceFt = Math.max(hDistFt, dzFt);
+  return { inReach: isWithinMeleeReachBand(distanceFt, band), distanceFt, band };
 }

@@ -20,6 +20,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
@@ -326,12 +327,19 @@ export function resolveGapJumpTraversal(params: {
   }
 
   // Failed Jump -> Reflex save DC 15 to catch the ledge
-  const refMod = dag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
-  const refRoll = rollD20('save', refMod, params.forcedReflexD20);
-  if (refRoll.total >= JUMP_LEDGE_CATCH_REFLEX_DC) {
+  const refMod = dag?.dagResult.saves.ref ?? dag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
+  const refRes = resolveActorSavingThrow({
+    state,
+    entityId,
+    saveType: 'ref',
+    saveModifier: refMod,
+    dc: JUMP_LEDGE_CATCH_REFLEX_DC,
+    ...(params.forcedReflexD20 !== undefined ? { forcedNaturalRoll: params.forcedReflexD20 } : {})
+  });
+  if (refRes.success) {
     const msgState = addMessage(
-      state,
-      `${actorName} comes up short (Jump ${jumpRoll.total} vs DC ${dc}) but catches the ledge (Reflex ${refRoll.total} vs DC ${JUMP_LEDGE_CATCH_REFLEX_DC})!`,
+      refRes.state,
+      `${actorName} comes up short (Jump ${jumpRoll.total} vs DC ${dc}) but catches the ledge (Reflex ${refRes.total} vs DC ${JUMP_LEDGE_CATCH_REFLEX_DC})!`,
       MessageLogCategory.System
     );
     return {
@@ -346,10 +354,11 @@ export function resolveGapJumpTraversal(params: {
 
   const hazardX = params.pitX ?? (fromPos ? fromPos.x + Math.sign(landingX - fromPos.x) : landingX);
   const hazardY = params.pitY ?? (fromPos ? fromPos.y + Math.sign(landingY - fromPos.y) : landingY);
+  const postSaveState = refRes.state;
   const preJumpDmgCount =
-    (getComponent(state, entityId, ComponentType.Damage) as DamageComponent | undefined)?.instances.length ?? 0;
+    (getComponent(postSaveState, entityId, ComponentType.Damage) as DamageComponent | undefined)?.instances.length ?? 0;
   const fallDisp = displaceEntityStep({
-    state,
+    state: postSaveState,
     entityId,
     targetX: hazardX,
     targetY: hazardY,

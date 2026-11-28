@@ -1,0 +1,32 @@
+{
+  "psychic_crush": {
+    "id": "psychic_crush",
+    "name": "Psychic Crush",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 5,
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "partial",
+    "saveModifierBonus": 4,
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageType": "untyped",
+    "partialSaveDamageDice": "3d6",
+    "dropHpToNegativeOneOnFailedSave": true,
+    "baseDurationRounds": 1,
+    "augmentation": {
+      "ppPerStep": 2,
+      "saveDcBonusPerStep": 1,
+      "summaryText": "+1 Save DC per 2 additional PP."
+    },
+    "description": "Crushes the victim's life force: failed Will save (+4 bonus) drops target to -1 HP; successful save deals 3d6 psionic damage."
+  }
+}

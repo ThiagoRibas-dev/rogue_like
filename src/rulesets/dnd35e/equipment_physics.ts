@@ -1,4 +1,5 @@
 import { getComponent } from '../../core/ecs.ts';
+import { isEquipmentSlotBlocked } from '../../systems/inventory/equipment_slots.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -50,7 +51,9 @@ export function resolveAllEquippedWeaponProfiles(
 
   const equipment = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
 
-  const handSlots = (equipment?.slots ?? []).filter((s) => s.suppressed !== true && isHandWieldSlot(s));
+  const handSlots = (equipment?.slots ?? []).filter(
+    (s) => s.suppressed !== true && !isEquipmentSlotBlocked(s) && isHandWieldSlot(s)
+  );
 
   const isSlotHandFreed = (s: EquipmentSlotInstance): boolean => {
     if (s.equippedItem === null) return true;
@@ -65,7 +68,7 @@ export function resolveAllEquippedWeaponProfiles(
 
   const occupiedLimbGroups = new Set<string>();
   for (const s of equipment?.slots ?? []) {
-    if (s.equippedItem !== null && s.suppressed !== true && s.limbGroupId) {
+    if (s.equippedItem !== null && s.suppressed !== true && !isEquipmentSlotBlocked(s) && s.limbGroupId) {
       if (isHandWieldSlot(s) && isSlotHandFreed(s)) {
         continue;
       }
@@ -320,6 +323,10 @@ export function resolveDnD35eItemHandRequirement(
 
   if (effectiveDef.equippable?.slot === 'two_handed' || itemTags.includes('two_handed')) {
     return { requiredHands: 2 };
+  }
+  // Worn garments on hands (gloves, gauntlets) leave hands free to hold weapons or shields.
+  if (effectiveDef.equippable?.slot === 'hand' && effectiveDef.armorStats === undefined) {
+    return { requiredHands: 0 };
   }
   return { requiredHands: 1 };
 }

@@ -76,7 +76,8 @@ export type DnD35SpellComponents = z.infer<typeof DnD35SpellComponentsSchema>;
 /** Saving throw descriptor for a spell or individual spell effect unit. */
 export const DnD35SpellSavingThrowSchema = z.object({
   saveType: z.enum(['fort', 'ref', 'will', 'none']),
-  effect: z.enum(['negates', 'half', 'partial', 'disbelief', 'harmless', 'none']).default('negates')
+  effect: z.enum(['negates', 'half', 'partial', 'disbelief', 'harmless', 'none']).default('negates'),
+  saveModifier: z.number().int().optional()
 });
 export type DnD35SpellSavingThrow = z.infer<typeof DnD35SpellSavingThrowSchema>;
 
@@ -121,9 +122,32 @@ const SpellEffectUnitBaseSchema = z.object({
   condition: DnD35ModifierTagConditionSchema.optional(),
   savingThrow: DnD35SpellSavingThrowSchema.optional(),
   allowsSpellResistance: z.boolean().optional(),
+  /** Upper HD bound relative to effective Caster Level (`targetHitDice <= casterLevel + maxHdRelativeToCl`), e.g. for Holy Word / Blasphemy. */
+  maxHdRelativeToCl: z.number().int().optional(),
   /** When this unit is active on >= 1 target, projects this tag onto the caster's selfTags (e.g. tether:battletide:enemy_affected). */
   emitsTetherTagToCaster: z.string().optional()
 });
+
+/** Filter classifying which sub-targets (items and/or natural weapon limbs) a spell overlay can target. */
+export const DnD35SubTargetFilterSchema = z.enum([
+  'weapon',
+  'armor_or_shield',
+  'armor',
+  'shield',
+  'natural_weapon',
+  'weapon_or_natural',
+  'any'
+]);
+export type DnD35SubTargetFilter = z.infer<typeof DnD35SubTargetFilterSchema>;
+
+/** Optional bulk/all-matching mode for any sub-targeted overlay effect (e.g. Greater Magic Fang +1 to all natural weapons). */
+export const DnD35AllMatchingSubTargetOptionSchema = z.object({
+  label: z.string().optional(),
+  fixedBonusMagnitude: z.number().int().nonnegative().optional(),
+  filterOverride: DnD35SubTargetFilterSchema.optional(),
+  exclusive: z.boolean().optional()
+});
+export type DnD35AllMatchingSubTargetOption = z.infer<typeof DnD35AllMatchingSubTargetOptionSchema>;
 
 /** Discriminated union of modular spell effect units (`DnD35SpellEffectUnitSchema`). */
 export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
@@ -261,6 +285,14 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     depth: z.number().int().min(1).max(7).default(4),
     radiusTiles: z.number().int().nonnegative().default(1),
     depthScaling: DnD35SpellScalingRuleSchema.optional()
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('item_overlay'),
+    targetItemFilter: DnD35SubTargetFilterSchema.default('any'),
+    enhancementScaling: DnD35SpellScalingRuleSchema.optional(),
+    allMatchingOption: DnD35AllMatchingSubTargetOptionSchema.optional(),
+    effectBundle: DnD35EffectBundleSchema.optional(),
+    emitsTargetItemTag: z.string().optional()
   })
 ]);
 export type DnD35SpellEffectUnit = z.infer<typeof DnD35SpellEffectUnitSchema>;

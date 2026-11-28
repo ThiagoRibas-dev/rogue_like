@@ -1,0 +1,25 @@
+# Minimus Containment
+*(Conjuration (Summoning) — Dragon Magazine 336 82)*
+
+- **Level:** Anagakok 8, Beholder Mage 8, Deathwalker 8, Fleshcrafter 8, Sha’ir 8, Sorcerer/Wizard 8, Soul Reaper 8, Sublime Chord 8
+- **School:** Conjuration (Summoning)
+- **Components:** V, S, F
+- **Casting Time:** 10 minutes
+- **Range:** Close (25 ft + 5 ft / 2 levels)
+- **Target/Effect/Area:** One willing elemental or outsider caught in a planar binding
+- **Duration:** Permanent (see text)
+- **Saving Throw:** No
+- **Spell Resistance:** No
+
+---
+
+## Description
+
+Minimus containment can only be cast on a creature already trapped in a planar binding spell, and only if that creature agrees to submit to the spell as a servicethe caster compels it to perform (see lesser planar binding). The target must be aware of and have agreed to the exact terms set by the minimus containment when it consents to the spell, and these conditions cannot be changed. Minimus containment binds the spirit and material body of the target elemental or outsider into a gem (the focus), in a manner similar to trap the soul. The gem then detects as a magic item (exhibiting conjuration magic with a caster level equal to the target's HD), but there is no way to identify the magic property of the gem (not even identify or analyze dweomer reveals the presence of the trapped creature). The bound creature remains within the gem for a certain period of time or until a specified condition is met (set by the caster and known to the target before submitting to the spell). The condition must be one the target creature would recognize if it was physically present. For example, a bound creature could be released if its gem is stolen, as it would know a theft if it saw one, but couldn't be released when the first brave man touched the gem, since bravery is not so easily defined or detected. Once the condition is met, the target creature is released and must perform a single predetermined task. At the end of this task, the gem turns to worthless dust and the creature is immediately sent to its home plane. If the described conditions do not occur within the agreed upon timeframe, the creature is automatically set free (leaving the gem undamaged) and returns to its home plane. The target creature's material body and spirit can be transferred into another nonliving object (such as a gold piece, spellbook, or weapon) by grinding the gem to dust and sprinkling it over the new object. This requires a Spellcraft check with a DC equal to 15 + the bound creature's HD. On a failed check the creature is instead released and may return to its home plane or attack the caster. This function is often used to bind outsiders to serve as guardians of valuable items. These items are not destroyed as a gem is when the creature bound within is freed and completes its task. Convincing a creature to submit to a minimus containment is incredibly difficult. The length of time that a creature is contained and the conditions of its release determine the Charisma penalty the caster takes when the caster tries to compel it to serve the caster. The following tables outline the Charisma penalties for a variety of variables. The difficulty of the task a creature must perform once released does not influence the Charisma penalty except in cases of incredibly difficult or lengthy feats (such as destroying an artifact or tasks that would take multiple years to perform). A bound creature will never agree to perform a task that is impossible for it to succeed at (such as killing a deity or dousing the sun). Ultimately, the DM determines the total Charisma check penalty using the totals gained from the relevant charts as a guideline. If the caster rolls a natural 1 on the Charisma check to compel the elemental or outsider to accept this spell, the target breaks free of its binding and can escape or attack the caster as normal. Alternatively, if it so wishes, it may trap the caster’s soul within the gem used as the focus of this spell and possess the caster’s body for a number of days equal to its Hit Dice, as per magic jar. At the end of this time the creature leaves the caster’s body and may return home or stay on the current plane. Regardless of its decision, the caster remains trapped within the gem, the caster’s body unaffected by raise dead, resurrection, or similar spells. Only magic jar, miracle, or wish can restore the caster from the gem back to the caster’s original body. If the gem is destroyed while the caster’s soul is trapped within the caster dies but can then be raised or resurrected as normal. Focus: A gem worth at least 100 gp per HD of the target creature. Minor Binding (Crab Clan Secret Spell) Rokugan: Way of the Shugenja 25 Abjuration Level: Shugenja 3 (Earth)  As major binding, except that minor binding may not bind any target with a taint modifier higher than 4. This spell is known only to the Kuni, a notable exception to the Crab’s normal reluctance to keep their spells secret.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Dragon Magazine 336 82

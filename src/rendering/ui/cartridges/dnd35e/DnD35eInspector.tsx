@@ -4,7 +4,11 @@
  */
 
 import type { JSX } from 'preact';
-import { getSpellLevelForClass, SYNERGY_RANK_THRESHOLD } from '../../../../rulesets/dnd35e/character_builder.ts';
+import {
+  type CreationDraftEclSummary,
+  getSpellLevelForClass,
+  SYNERGY_RANK_THRESHOLD
+} from '../../../../rulesets/dnd35e/character_builder.ts';
 import {
   evaluatePrerequisiteAST,
   type PrerequisiteEvalContext,
@@ -59,6 +63,7 @@ export interface DnD35eFeatCategoryFlags {
   readonly isSkillUtility: boolean;
   readonly isProficiency: boolean;
   readonly isMonster: boolean;
+  readonly isExalted: boolean;
   readonly isNonSrd: boolean;
 }
 
@@ -140,6 +145,7 @@ export function classifyDnD35eFeatCategory(feat: DnD35FeatDefinition): DnD35eFea
     descLower.includes('brew a potion') ||
     descLower.includes('forge a magic');
 
+  const isExalted = explicitCat === 'exalted';
   const isNonSrd = (feat.sourceOrigin ?? 'srd') !== 'srd';
 
   return {
@@ -152,6 +158,7 @@ export function classifyDnD35eFeatCategory(feat: DnD35FeatDefinition): DnD35eFea
     isSkillUtility,
     isProficiency,
     isMonster,
+    isExalted,
     isNonSrd
   };
 }
@@ -222,6 +229,18 @@ export function formatPrerequisiteLeafLabel(node: PrerequisiteNode, ctx: Prerequ
         node.school && node.minSchoolSpellCount ? ` (${node.minSchoolSpellCount}+ ${node.school} spells)` : '';
       return `Cast ${node.minSpellLevel}th-level ${modeStr}${node.tradition} spells${schoolStr}`;
     }
+    case 'min_base_save': {
+      const saveLabel = node.save === 'fort' ? 'Fortitude' : node.save === 'ref' ? 'Reflex' : 'Will';
+      return `Base ${saveLabel} Save +${node.minValue}`;
+    }
+    case 'min_initiator_level':
+      return `Initiator Level ${node.minLevel}+`;
+    case 'min_discipline_maneuvers':
+      return node.discipline
+        ? `${node.minCount}+ ${node.discipline.replace(/_/g, ' ')} maneuver(s)`
+        : `${node.minCount}+ martial maneuver(s)`;
+    case 'has_tactical_deck_policy':
+      return `Martial Adept Maneuver Deck (${node.policy.replace(/_/g, ' ')})`;
     case 'not':
       return `Not (${formatPrerequisiteLeafLabel(node.child, ctx)})`;
     case 'and':
@@ -242,12 +261,19 @@ function flattenAndPrereqs(node: PrerequisiteNode): ReadonlyArray<PrerequisiteNo
 /** Props for `<DnD35eRaceInspector />`. */
 export interface DnD35eRaceInspectorProps {
   readonly race: DnD35RaceDefinition;
+  readonly eclSummary?: CreationDraftEclSummary | undefined;
 }
 
 /**
- * Declarative right-pane inspector for a D&D 3.5e Race definition.
+ * Declarative right-pane inspector for a D&D 3.5e Race definition (and active age tier / templates).
  */
-export function DnD35eRaceInspector({ race }: DnD35eRaceInspectorProps): JSX.Element {
+export function DnD35eRaceInspector({ race, eclSummary }: DnD35eRaceInspectorProps): JSX.Element {
+  const tierSnap = eclSummary?.tierSnapshot;
+  const activeSize = tierSnap?.tier.sizeCategory ?? race.size;
+  const activeNatArmor = tierSnap?.naturalArmorBonus ?? race.naturalArmorBonus ?? 0;
+  const activeLandSpeed = tierSnap?.tier.movementModes?.land ?? race.movementModes?.land ?? race.baseLandSpeedFt;
+  const displayAbilities = eclSummary?.combinedAbilityAdjustments ?? race.abilityAdjustments;
+
   const traits: string[] = [];
   if (race.darkvisionFt && race.darkvisionFt > 0) traits.push(`Darkvision ${race.darkvisionFt} ft.`);
   if (race.lowLightVision) traits.push('Low-Light Vision (see twice as far in shadowy illumination).');
@@ -260,8 +286,18 @@ export function DnD35eRaceInspector({ race }: DnD35eRaceInspectorProps): JSX.Ele
   if (race.unencumberedSpeedInHeavyArmor) {
     traits.push('Steady Stride: Base speed is never reduced by medium/heavy armor or medium/heavy load.');
   }
-  if ((race.naturalArmorBonus ?? 0) > 0) {
-    traits.push(`Natural Armor: +${race.naturalArmorBonus} natural armor bonus to AC.`);
+  if (activeNatArmor > 0) {
+    traits.push(`Natural Armor: +${activeNatArmor} natural armor bonus to AC.`);
+  }
+  if (tierSnap) {
+    traits.push(
+      `Age Tier (${tierSnap.tier.name}): ${tierSnap.tier.hitDice} Racial HD, ${tierSnap.naturalWeapons.length} natural attacks${tierSnap.tier.spellResistance ? `, SR ${tierSnap.tier.spellResistance}` : ''}.`
+    );
+  }
+  for (const tpl of eclSummary?.appliedTemplates ?? []) {
+    traits.push(
+      `Template (${tpl.name}): LA ${formatSigned(tpl.levelAdjustmentDelta ?? 0)}${tpl.powerResistanceFormula ? ', Grants Power Resistance' : ''}${tpl.bonusFeatPerNHitDice ? `, +1 bonus feat every ${tpl.bonusFeatPerNHitDice} HD` : ''}.`
+    );
   }
   for (const bundle of race.traitBundles) {
     traits.push(`${bundle.name}: ${bundle.description ?? 'Racial trait effect.'}`);
@@ -271,26 +307,32 @@ export function DnD35eRaceInspector({ race }: DnD35eRaceInspectorProps): JSX.Ele
   }
   traits.push(`Automatic Languages: ${race.automaticLanguages.join(', ')}`);
 
+  const raceLa = eclSummary?.raceLa ?? race.levelAdjustment;
+  const templateLa = eclSummary?.templateLa ?? 0;
+  const rhdCount = eclSummary?.startingRacialHd ?? race.rhdProgression?.baseHdCount ?? 0;
+
   return (
     <div className="ui-dnd-inspector">
-      <h3 className="ui-dnd-inspector__title">{race.name}</h3>
+      <h3 className="ui-dnd-inspector__title">{tierSnap ? `${race.name} (${tierSnap.tier.name})` : race.name}</h3>
       <div className="ui-dnd-chip-row">
         {renderSourceOriginBadge(race.sourceOrigin)}
-        <Badge>{`Size: ${race.size.toUpperCase()}`}</Badge>
+        <Badge>{`Size: ${activeSize.toUpperCase()}`}</Badge>
         <Badge>{`Type: ${race.creatureType}`}</Badge>
         {race.subtypes.length > 0 ? <Badge>{`Subtypes: ${race.subtypes.join(', ')}`}</Badge> : null}
-        <Badge>{`Speed: ${race.baseLandSpeedFt} ft`}</Badge>
+        <Badge>{`Speed: ${activeLandSpeed} ft`}</Badge>
         <Badge>{`Favored: ${race.favoredClass}`}</Badge>
-        {race.levelAdjustment > 0 ? <Badge tone="warning">{`LA +${race.levelAdjustment}`}</Badge> : null}
-        {(race.rhdProgression?.baseHdCount ?? 0) > 0 ? (
-          <Badge tone="warning">{`Racial HD: ${race.rhdProgression?.baseHdCount}`}</Badge>
+        {raceLa > 0 ? <Badge tone="warning">{`Race LA +${raceLa}`}</Badge> : null}
+        {templateLa > 0 ? <Badge tone="warning">{`Template LA +${templateLa}`}</Badge> : null}
+        {rhdCount > 0 ? <Badge tone="warning">{`Racial HD: ${rhdCount}`}</Badge> : null}
+        {eclSummary ? (
+          <Badge tone="info">{`ECL ${eclSummary.ecl} (${eclSummary.totalHd} HD + ${eclSummary.totalLa} LA)`}</Badge>
         ) : null}
       </div>
 
-      <div className="ui-dnd-subbanner">Ability Score Adjustments</div>
+      <div className="ui-dnd-subbanner">Combined Ability Score Adjustments</div>
       <div className="ui-dnd-chip-row">
         {ALL_ABILITY_IDS.map((ab) => {
-          const adj = race.abilityAdjustments[ab] ?? 0;
+          const adj = displayAbilities[ab] ?? 0;
           const tone = adj > 0 ? 'success' : adj < 0 ? 'danger' : 'neutral';
           return (
             <Badge key={ab} tone={tone}>

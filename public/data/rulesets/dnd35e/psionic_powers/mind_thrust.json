@@ -1,0 +1,31 @@
+{
+  "mind_thrust": {
+    "id": "mind_thrust",
+    "name": "Mind Thrust",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 1,
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 1,
+    "damageDieSides": 10,
+    "baseDurationRounds": 1,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 1,
+      "summaryText": "+1d10 psionic damage per additional PP."
+    },
+    "description": "Assails a creature's mind for 1d10 damage (+1d10 per additional PP), Will negates."
+  }
+}

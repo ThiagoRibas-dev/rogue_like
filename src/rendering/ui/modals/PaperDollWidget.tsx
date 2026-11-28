@@ -78,15 +78,27 @@ export function PaperDollWidget({
 
   const renderSlotButton = (slot: UIAnatomicalSlotDescriptor): JSX.Element => {
     const equipped = slot.equippedItem;
+    const isOverlayLocked = slot.lockedByOverlayId !== undefined;
+    const isBlocked = slot.suppressed === true || isOverlayLocked;
     const title = slot.suppressed
       ? `${slot.label}: Melded / Suppressed`
-      : slot.occupiedBySlotId
-        ? `${slot.label}: 2H Grip (${slot.occupiedBySlotId})`
-        : equipped
-          ? `${slot.label}: ${equipped.name} (Click or Enter to Unequip, ? to Examine)`
-          : `${slot.label} (${slot.slotType})`;
+      : isOverlayLocked
+        ? `${slot.label}: Locked by ${slot.lockedOverlayLabel ?? slot.lockedByOverlayId}`
+        : slot.occupiedBySlotId
+          ? `${slot.label}: 2H Grip (${slot.occupiedBySlotId})`
+          : equipped
+            ? `${slot.label}: ${equipped.name} (Click or Enter to Unequip, ? to Examine)`
+            : `${slot.label} (${slot.slotType})`;
 
-    const tagText = slot.suppressed ? 'Melded' : slot.occupiedBySlotId ? '2H' : slot.isExtraLimb ? '+Limb' : null;
+    const tagText = slot.suppressed
+      ? 'Melded'
+      : isOverlayLocked
+        ? 'Bound'
+        : slot.occupiedBySlotId
+          ? '2H'
+          : slot.isExtraLimb
+            ? '+Limb'
+            : null;
 
     const handleKeyDown = (event: TargetedKeyboardEvent<HTMLButtonElement>): void => {
       if (!equipped || !onInspectItem) return;
@@ -110,10 +122,11 @@ export function PaperDollWidget({
         className="ui-pd-slot"
         data-equipped={equipped ? 'true' : undefined}
         data-suppressed={slot.suppressed ? 'true' : undefined}
+        data-locked={isOverlayLocked ? 'true' : undefined}
         title={title}
-        disabled={slot.suppressed === true}
+        disabled={isBlocked}
         onClick={(): void => {
-          if (equipped && !slot.suppressed) {
+          if (equipped && !isBlocked) {
             onUnequipItem?.(slot.slotId, equipped);
           }
         }}
@@ -123,9 +136,11 @@ export function PaperDollWidget({
         onKeyDown={handleKeyDown}
       >
         <span className="ui-pd-slot__icon" aria-hidden="true">
-          {slot.suppressed ? '🔒' : (equipped?.iconUrl ?? slot.emptyGlyph)}
+          {slot.suppressed ? '🔒' : isOverlayLocked ? '🔮' : (equipped?.iconUrl ?? slot.emptyGlyph)}
         </span>
-        <span className="ui-pd-slot__caption">{equipped ? equipped.name : slot.label}</span>
+        <span className="ui-pd-slot__caption">
+          {isOverlayLocked ? (slot.lockedOverlayLabel ?? slot.label) : equipped ? equipped.name : slot.label}
+        </span>
         {tagText ? <span className="ui-pd-slot__tag">{tagText}</span> : null}
       </button>
     );

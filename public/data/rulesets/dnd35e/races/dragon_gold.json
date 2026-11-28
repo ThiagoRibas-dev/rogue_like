@@ -4,16 +4,83 @@
     "name": "Gold Dragon",
     "creatureType": "dragon",
     "subtypes": [
-      "fire"
+      "fire",
+      "dragonblood"
     ],
-    "alignment": "lawful_good",
+    "alignment": "LG",
     "size": "medium",
-    "baseLandSpeedFt": 40,
+    "baseLandSpeedFt": 60,
     "movementModes": {
-      "land": 40,
+      "land": 60,
       "fly": 200,
-      "maneuverability": "poor"
+      "maneuverability": "poor",
+      "swim": 60
     },
+    "classSkills": [
+      "disguise",
+      "heal",
+      "swim"
+    ],
+    "levelAdjustment": 4,
+    "automaticLanguages": [
+      "draconic"
+    ],
+    "breathWeapons": [
+      {
+        "modeId": "cone_of_fire",
+        "name": "Cone of Fire",
+        "effectKind": "damage",
+        "shape": "cone",
+        "rangeFtBySize": {
+          "medium": 30,
+          "large": 40,
+          "huge": 50,
+          "gargantuan": 60,
+          "colossal": 70
+        },
+        "damageTypes": [
+          "fire"
+        ],
+        "dieType": "d10",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "rechargeDice": "1d4",
+        "minTierIndex": 1,
+        "dcBase": 10,
+        "dcAbility": "con",
+        "grantedTags": [
+          "trait:breath_weapon"
+        ]
+      },
+      {
+        "modeId": "cone_of_weakening_gas",
+        "name": "Cone of Weakening Gas",
+        "effectKind": "ability_damage",
+        "shape": "cone",
+        "rangeFtBySize": {
+          "medium": 30,
+          "large": 40,
+          "huge": 50,
+          "gargantuan": 60,
+          "colossal": 70
+        },
+        "damageTypes": [
+          "untyped"
+        ],
+        "dieType": "d10",
+        "abilityDamageStat": "str",
+        "abilityDamagePerTwoTiers": 1,
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "rechargeDice": "1d4",
+        "minTierIndex": 1,
+        "dcBase": 10,
+        "dcAbility": "con",
+        "grantedTags": [
+          "trait:breath_weapon"
+        ]
+      }
+    ],
     "unencumberedSpeedInHeavyArmor": false,
     "abilityAdjustments": {
       "str": 6,
@@ -50,6 +117,7 @@
           "tierIndex": 1,
           "hitDice": 8,
           "sizeCategory": "medium",
+          "levelAdjustment": 4,
           "abilityAdjustmentsDelta": {
             "str": 0,
             "dex": 0,
@@ -61,6 +129,26 @@
           "naturalArmorBonusDelta": 0,
           "breathDiceCount": 2,
           "frightfulPresence": false,
+          "unlockedBundles": [
+            {
+              "bundleId": "gold_water_breathing_alternate_form",
+              "name": "Alternate Form & Water Breathing",
+              "category": "su",
+              "usageMode": "passive",
+              "modifiers": [],
+              "ruleOverrides": [],
+              "grantedTags": [
+                "trait:water_breathing",
+                "ability:alternate_form"
+              ],
+              "grantedFeats": [],
+              "virtualFeatGrants": [],
+              "immunities": [],
+              "vulnerabilities": [],
+              "energyResistances": {},
+              "activatedAbilities": []
+            }
+          ],
           "unlockedNaturalWeapons": [
             {
               "id": "wings",
@@ -82,8 +170,9 @@
           "tierIndex": 2,
           "hitDice": 11,
           "sizeCategory": "large",
+          "levelAdjustment": 5,
           "abilityAdjustmentsDelta": {
-            "str": 2,
+            "str": 4,
             "dex": 0,
             "con": 2,
             "int": 2,
@@ -95,6 +184,30 @@
           "frightfulPresence": false,
           "unlockedNaturalWeapons": [
             {
+              "id": "bite",
+              "name": "Bite",
+              "naturalType": "bite",
+              "isPrimary": true,
+              "count": 1,
+              "damageDice": "2d6",
+              "damageType": "piercing",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "reachFt": 10
+            },
+            {
+              "id": "claws",
+              "name": "Claw",
+              "naturalType": "claw",
+              "isPrimary": false,
+              "count": 2,
+              "damageDice": "1d8",
+              "damageType": "slashing",
+              "critThreatMin": 20,
+              "critMultiplier": 2,
+              "reachFt": 5
+            },
+            {
               "id": "wings",
               "name": "Wing",
               "naturalType": "wings",
@@ -103,7 +216,8 @@
               "damageDice": "1d6",
               "damageType": "bludgeoning",
               "critThreatMin": 20,
-              "critMultiplier": 2
+              "critMultiplier": 2,
+              "reachFt": 5
             },
             {
               "id": "tail_slap",
@@ -114,10 +228,11 @@
               "damageDice": "1d8",
               "damageType": "bludgeoning",
               "critThreatMin": 20,
-              "critMultiplier": 2
+              "critMultiplier": 2,
+              "reachFt": 5
             }
           ],
-          "cr": 4
+          "cr": 7
         },
         {
           "tierId": "young",
@@ -751,7 +866,6 @@
       ]
     },
     "defaultClassLevels": [],
-    "levelAdjustment": 0,
     "favoredClass": "sorcerer",
     "bonusFeatAtFirstLevel": false,
     "extraSkillPointsFirstLevel": 0,
@@ -768,9 +882,6 @@
     "conditionalModifiers": [],
     "traitBundles": [],
     "weaponFamiliarityIds": [],
-    "automaticLanguages": [
-      "common"
-    ],
     "naturalWeapons": [
       {
         "id": "bite",
@@ -781,10 +892,11 @@
         "damageDice": "1d8",
         "damageType": "piercing",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "reachFt": 5
       },
       {
-        "id": "claw",
+        "id": "claws",
         "name": "Claw",
         "naturalType": "claw",
         "isPrimary": false,
@@ -792,7 +904,8 @@
         "damageDice": "1d6",
         "damageType": "slashing",
         "critThreatMin": 20,
-        "critMultiplier": 2
+        "critMultiplier": 2,
+        "reachFt": 5
       }
     ],
     "weaponDice": "1d8",

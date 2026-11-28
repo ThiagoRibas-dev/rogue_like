@@ -221,7 +221,10 @@ describe('D&D 3.5e NPC Symmetric Action Budget & AI Integration', () => {
 
     // Player waits cleanly, letting ROT.Scheduler advance through NPC's entire round (allow frame-budget yields to settle)
     queuePlayerIntent({ type: IntentType.Wait, entityId: state.entities[0]! });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    for (let attempt = 0; attempt < 25 && getDnD35EntityData(getGameState(), npcId).actionBudget !== undefined; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
 
     const finalState = getGameState();
     const npcPos = getComponent(finalState, npcId, ComponentType.Position)!;

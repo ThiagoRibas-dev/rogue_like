@@ -1,0 +1,40 @@
+{
+  "wyrm_of_war": {
+    "templateId": "wyrm_of_war",
+    "name": "Wyrm of War",
+    "sourceOrigin": "non_srd",
+    "kind": "inherited",
+    "targetCreatureTypes": [
+      "dragon"
+    ],
+    "addSubtypes": [],
+    "abilityScoreModifiers": {},
+    "naturalArmorBonusDelta": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "plaUnlocksByHd": {},
+    "grantedFeats": [],
+    "grantedTags": [
+      "archetype:wyrm_of_war"
+    ],
+    "specialQualityBundles": [],
+    "bonusFeatPerNHitDice": 4,
+    "bonusFeatSlotCategory": "fighter_bonus",
+    "bonusFeatAllowedCategories": [
+      "fighter_bonus",
+      "monster"
+    ],
+    "grantsWeaponProficiencies": [
+      "simple",
+      "martial"
+    ],
+    "grantsArmorProficiencies": [
+      "light",
+      "medium",
+      "heavy",
+      "shields"
+    ],
+    "levelAdjustmentDelta": 0,
+    "crAdjustment": 0
+  }
+}

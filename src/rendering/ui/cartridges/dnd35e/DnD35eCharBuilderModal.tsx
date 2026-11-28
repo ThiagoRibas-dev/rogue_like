@@ -14,6 +14,8 @@ import {
   applyCharacterCreationToPlayer,
   type CharacterCreationDraft,
   computeClassSpellSelectionBudget,
+  computeCreationDraftEclSummary,
+  resolveClassOrRacialHdDefinition,
   sanitizeDraftOnRaceOrClassChange,
   validateCharacterCreationStep
 } from '../../../../rulesets/dnd35e/character_builder.ts';
@@ -37,10 +39,13 @@ import { CharBuilderAbilitiesStep, CharBuilderRaceStep } from './CharBuilderRace
 import { expandDnD35SpriteHints } from './CharBuilderSpritePicker.tsx';
 import { CharBuilderSummaryStep } from './CharBuilderSummaryStep.tsx';
 import { CharBuilderFeatsStep } from './DnD35eSharedFeatsStep.tsx';
+import { CharBuilderManeuversStep } from './DnD35eSharedManeuversStep.tsx';
+import { CharBuilderSoulmeldsStep } from './DnD35eSharedSoulmeldsStep.tsx';
 import { CharBuilderSkillsStep } from './DnD35eSharedSkillsStep.tsx';
 import { CharBuilderSpellsStep } from './DnD35eSharedSpellsStep.tsx';
 
-type WizardStepId = 'race' | 'class' | 'abilities' | 'skills' | 'feats' | 'spells' | 'equipment' | 'summary';
+type WizardStepId =
+  'race' | 'class' | 'abilities' | 'skills' | 'feats' | 'spells' | 'maneuvers' | 'soulmelds' | 'equipment' | 'summary';
 
 interface WizardStepDescriptor {
   readonly id: WizardStepId;
@@ -78,13 +83,18 @@ function getActiveWizardSteps(
   draft: CharacterCreationDraft,
   sys: DnD35SystemContent
 ): ReadonlyArray<WizardStepDescriptor> {
-  const cls = sys.classes[draft.classId];
   const race = sys.races[draft.raceId];
-  const intMod = computeAbilityModifier((draft.baseAbilityScores.int ?? 10) + (race?.abilityAdjustments.int ?? 0));
+  const { classDef: cls } = resolveClassOrRacialHdDefinition(draft.classId, race, sys);
+  const eclSummary = computeCreationDraftEclSummary(draft, sys);
+  const intMod = computeAbilityModifier(
+    (draft.baseAbilityScores.int ?? 10) + eclSummary.combinedAbilityAdjustments.int
+  );
   const spellBudget = cls
     ? computeClassSpellSelectionBudget(cls, 0, 1, intMod, draft.prohibitedSchools, draft.domains, [], sys)
     : undefined;
   const includeSpells = spellBudget?.requiresManualSelection === true;
+  const includeManeuvers = cls?.initiatorProfile !== undefined;
+  const includeSoulmelds = cls?.meldshaperProfile !== undefined;
 
   const baseSteps: WizardStepDescriptor[] = [
     { id: 'race', label: '1. Race' },
@@ -94,13 +104,16 @@ function getActiveWizardSteps(
     { id: 'feats', label: '5. Feats' }
   ];
   if (includeSpells) {
-    baseSteps.push({ id: 'spells', label: `6. ${cls?.name ?? ''} Spells`.trim() });
-    baseSteps.push({ id: 'equipment', label: '7. Equipment' });
-    baseSteps.push({ id: 'summary', label: '8. Review & Identity' });
-  } else {
-    baseSteps.push({ id: 'equipment', label: '6. Equipment' });
-    baseSteps.push({ id: 'summary', label: '7. Review & Identity' });
+    baseSteps.push({ id: 'spells', label: `${baseSteps.length + 1}. ${cls?.name ?? ''} Spells`.trim() });
   }
+  if (includeManeuvers) {
+    baseSteps.push({ id: 'maneuvers', label: `${baseSteps.length + 1}. ${cls?.name ?? ''} Maneuvers`.trim() });
+  }
+  if (includeSoulmelds) {
+    baseSteps.push({ id: 'soulmelds', label: `${baseSteps.length + 1}. ${cls?.name ?? ''} Soulmelds`.trim() });
+  }
+  baseSteps.push({ id: 'equipment', label: `${baseSteps.length + 1}. Equipment` });
+  baseSteps.push({ id: 'summary', label: `${baseSteps.length + 1}. Review & Identity` });
   return baseSteps;
 }
 
@@ -261,10 +274,16 @@ function DnD35eCharBuilderWizardInner({ state }: DnD35eCharBuilderModalProps): J
     </div>
   );
 
+  const eclSummary = computeCreationDraftEclSummary(effectiveDraft, sys);
+  const eclLabel =
+    eclSummary.ecl > 1
+      ? `Starting ECL ${eclSummary.ecl} (${eclSummary.totalHd} HD + ${eclSummary.totalLa} LA)`
+      : 'Build your Level 1 adventurer across Race, Class, Abilities, Skills, Feats, Spells & Equipment';
+
   return (
     <ModalShell
       title="⚔️ D&D 3.5e Character Creation"
-      subtitle="Build your Level 1 adventurer across Race, Class, Abilities, Skills, Feats, Spells & Equipment"
+      subtitle={eclLabel}
       size="xl"
       scrollMode="panes"
       showCloseButton={false}
@@ -308,6 +327,10 @@ function DnD35eCharBuilderWizardInner({ state }: DnD35eCharBuilderModalProps): J
           <CharBuilderFeatsStep state={state} draft={effectiveDraft} onUpdateDraft={updateDraft} />
         ) : activeStep.id === 'spells' ? (
           <CharBuilderSpellsStep state={state} draft={effectiveDraft} onUpdateDraft={updateDraft} />
+        ) : activeStep.id === 'maneuvers' ? (
+          <CharBuilderManeuversStep state={state} draft={effectiveDraft} onUpdateDraft={updateDraft} />
+        ) : activeStep.id === 'soulmelds' ? (
+          <CharBuilderSoulmeldsStep state={state} draft={effectiveDraft} onUpdateDraft={updateDraft} />
         ) : activeStep.id === 'equipment' ? (
           <CharBuilderEquipmentStep state={state} draft={effectiveDraft} sys={sys} onUpdateDraft={updateDraft} />
         ) : (

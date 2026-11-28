@@ -6,6 +6,13 @@ import {
   type WeaponGripMode
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import {
+  buildBypassTag,
+  BYPASS_TAG_PREFIX,
+  DND35E_TAG_PREFIX,
+  DR_BYPASS_KEY,
+  MATERIAL_TAG_PREFIX
+} from '../constants/protocol_keys.constants.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import type {
   CreatureSizeCategory,
@@ -23,11 +30,15 @@ import type {
 } from '../types/dnd35e_system.types.ts';
 import { buildFeatEffectModifiers } from '../progression/ledger_modifiers.ts';
 import {
+  collectItemEnhancementIds,
   computeExpandedCritThreatMin,
   evaluateNonproficiencyPenalty,
   getCanonicalBaseWeapons,
-  resolveEffectiveItemDefinition
+  isEnhancementCompatibleWithDamageType,
+  resolveEffectiveItemDefinition,
+  resolveEffectiveItemEnhancementBonus
 } from './item_inheritance.ts';
+import { getDnD35ItemsRegistry } from '../srd_registry.ts';
 import { type SpecialMaterialType, applyMaterialPhysics, computeMaterialEquipmentStats } from './special_materials.ts';
 import { evaluateWeaponWieldingProfile, scaleWeaponDamageDice } from './weapon_scaling.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
@@ -58,6 +69,7 @@ export interface EquippedWeaponProfile {
   readonly inherentEffort: 'light' | 'one_handed' | 'two_handed';
   readonly effectiveEffort: 'light' | 'one_handed' | 'two_handed';
   readonly handedness: 'light' | 'one_handed' | 'two_handed';
+  readonly proficiencyCategory?: 'simple' | 'martial' | 'exotic' | undefined;
   readonly isDoubleWeapon?: boolean | undefined;
   readonly isFinesseEligible?: boolean | undefined;
   readonly cannotTwoHandStr?: boolean | undefined;
@@ -112,6 +124,7 @@ export function buildUnarmedProfile(wielderSize: CreatureSizeCategory, isOffHand
     inherentEffort: 'light',
     effectiveEffort: 'light',
     handedness: 'light',
+    proficiencyCategory: 'simple',
     isFinesseEligible: true,
     reachFt: 5,
     strikesAdjacent: true,
@@ -183,9 +196,8 @@ export function parseEquippedItem(
   const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
   if (!itemComp) return undefined;
 
-  const sysItems = (state.campaign.systemContent?.['items'] as Record<string, DnD35ItemDefinition> | undefined) ?? {};
-  const mergedItems = { ...sysItems, ...state.campaign.items };
-  const rawItemDef = mergedItems[itemComp.itemId] as DnD35ItemDefinition | undefined;
+  const mergedItems = getDnD35ItemsRegistry(state.campaign);
+  const rawItemDef = mergedItems[itemComp.itemId];
   if (!rawItemDef || rawItemDef.category !== 'weapon') return undefined;
 
   const baseItemDef = resolveEffectiveItemDefinition(rawItemDef, mergedItems, itemComp);
@@ -208,23 +220,46 @@ export function parseEquippedItem(
     'cold_iron',
     'darkwood'
   ] as const satisfies ReadonlyArray<SpecialMaterialType>) {
-    if (declaredMat === mat || itemTags.includes(mat) || itemTags.includes(`material:${mat}`)) {
+    if (declaredMat === mat || itemTags.includes(mat) || itemTags.includes(`${MATERIAL_TAG_PREFIX}${mat}`)) {
       finalItemDef = applyMaterialPhysics(finalItemDef, mat) as DnD35ItemDefinition;
       weaponPenalty += computeMaterialEquipmentStats(mat).weaponDamagePenalty;
     }
   }
 
   for (const tag of finalItemDef.tags ?? []) {
-    if (tag.startsWith('bypass:') || tag.startsWith('material:')) bypassTags.push(tag);
+    if (tag.startsWith(BYPASS_TAG_PREFIX) || tag.startsWith(MATERIAL_TAG_PREFIX)) bypassTags.push(tag);
   }
-  if ((magicalProps?.enhancementBonus ?? 0) >= 1) bypassTags.push('bypass:magic');
+  for (const socketId of itemComp.attachedSockets ?? []) {
+    const sComp = getComponent(state, socketId, ComponentType.Item) as ItemComponent | undefined;
+    const sDef = sComp ? (mergedItems[sComp.itemId] as DnD35ItemDefinition | undefined) : undefined;
+    for (const sTag of sDef?.effectBundle?.grantedTags ?? []) {
+      bypassTags.push(sTag);
+    }
+  }
+  for (const overlay of itemComp.itemOverlays ?? []) {
+    for (const oTag of overlay.grantedTags ?? []) {
+      bypassTags.push(oTag);
+    }
+  }
+  const resolvedEnh = resolveEffectiveItemEnhancementBonus(baseItemDef, itemComp);
+  const enhBonus = resolvedEnh.effectiveBonus;
+  if (enhBonus >= 1) bypassTags.push(buildBypassTag(DR_BYPASS_KEY.Magic));
+
+  let damageType: DnD35DamageType = weaponStats?.damageType ?? 'slashing';
+  if (!weaponStats?.damageType) {
+    if (itemTags.includes('bludgeoning')) damageType = 'bludgeoning';
+    else if (itemTags.includes('piercing')) damageType = 'piercing';
+    else if (itemTags.includes('slashing')) damageType = 'slashing';
+  }
+  bypassTags.push(damageType);
 
   const sysEnhancements =
     (state.campaign.systemContent?.['itemEnhancements'] as Record<string, DnD35ItemEnhancement> | undefined) ?? {};
   const damageRiders: DnD35WeaponDamageRider[] = [];
-  const enhancementsList = magicalProps?.enhancements ?? [];
+  const enhancementsList = collectItemEnhancementIds(baseItemDef, itemComp);
   for (const enhId of enhancementsList) {
     const enh = sysEnhancements[enhId];
+    if (!isEnhancementCompatibleWithDamageType(enh, damageType)) continue;
     if (enh?.damageRiders) damageRiders.push(...enh.damageRiders);
     if (enh?.effectBundle?.grantedTags) bypassTags.push(...enh.effectBundle.grantedTags);
   }
@@ -254,14 +289,6 @@ export function parseEquippedItem(
 
   const scaledDice = scaleWeaponDamageDice(baseDice, 'medium', weaponSize);
 
-  let damageType: DnD35DamageType = weaponStats?.damageType ?? 'slashing';
-  if (!weaponStats?.damageType) {
-    if (itemTags.includes('bludgeoning')) damageType = 'bludgeoning';
-    else if (itemTags.includes('piercing')) damageType = 'piercing';
-    else if (itemTags.includes('slashing')) damageType = 'slashing';
-  }
-  bypassTags.push(damageType);
-
   let critThreatMin = weaponStats?.critThreatMin ?? DEFAULT_CRIT_THREAT_MIN;
   const threatTag = itemTags.find((t) => t.startsWith('critThreatMin:') || t.startsWith('threat:'));
   if (threatTag) {
@@ -280,7 +307,10 @@ export function parseEquippedItem(
     ...existingMods.filter((m) => m.targetStat === 'crit_threat_doubling'),
     ...derivedFeatMods.filter((m) => m.targetStat === 'crit_threat_doubling')
   ];
-  if (magicalProps?.keen === true || itemTags.includes('keen') || enhancementsList.includes('keen')) {
+  if (
+    (magicalProps?.keen === true || itemTags.includes('keen') || enhancementsList.includes('keen')) &&
+    isEnhancementCompatibleWithDamageType(sysEnhancements['keen'], damageType)
+  ) {
     candidateCritMods.push({
       targetStat: 'crit_threat_doubling',
       value: 1,
@@ -288,13 +318,15 @@ export function parseEquippedItem(
       sourceId: `item:${baseItemDef.id}:keen`,
       sourcePath: `item:${baseItemDef.id}/keen`,
       origin: 'magical',
-      condition: { effectTagsAny: [`weapon:${baseWeaponId}`, `weapon:${baseItemDef.id}`] }
+      condition: {
+        effectTagsAny: [`${DND35E_TAG_PREFIX.Weapon}${baseWeaponId}`, `${DND35E_TAG_PREFIX.Weapon}${baseItemDef.id}`]
+      }
     });
   }
 
   const baseCritThreatMin = critThreatMin;
   const threatDoublingBreakdown = resolveTypedModifiersWithBreakdown(candidateCritMods, {
-    effectTags: [`weapon:${baseWeaponId}`, `weapon:${baseItemDef.id}`]
+    effectTags: [`${DND35E_TAG_PREFIX.Weapon}${baseWeaponId}`, `${DND35E_TAG_PREFIX.Weapon}${baseItemDef.id}`]
   });
   critThreatMin = computeExpandedCritThreatMin(baseCritThreatMin, threatDoublingBreakdown.total);
 
@@ -312,7 +344,6 @@ export function parseEquippedItem(
   const isFinesseEligible =
     weaponStats?.isFinesseEligible === true || effectiveEffort === 'light' || itemTags.includes('finesse');
 
-  const enhBonus = magicalProps?.enhancementBonus ?? 0;
   const masterworkAtk = magicalProps?.isMasterwork === true && enhBonus === 0 ? 1 : 0;
   const attackBonus = Math.max(baseItemDef.equippable?.attackBonus ?? 0, enhBonus, masterworkAtk);
   const classesRegistry = state.campaign.systemContent?.['classes'] as Record<string, DnD35ClassDefinition> | undefined;
@@ -345,6 +376,7 @@ export function parseEquippedItem(
     inherentEffort,
     effectiveEffort,
     handedness: effectiveEffort,
+    proficiencyCategory: weaponStats?.proficiencyCategory ?? (isExotic1HMartial2H ? 'exotic' : 'simple'),
     isDoubleWeapon,
     isFinesseEligible,
     cannotTwoHandStr,

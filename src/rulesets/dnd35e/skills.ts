@@ -134,7 +134,7 @@ export function resolveSkillCheck(params: SkillCheckParams): SkillCheckResult {
   const synergyBonus = computeSkillSynergyBonus(params.definition.synergyFromSkills ?? [], params.allSkillRanks ?? {});
   const acpPenaltyMagnitude = Math.abs(params.armorCheckPenalty ?? 0) * (params.definition.acpMultiplier ?? 0);
   const acpApplied = -acpPenaltyMagnitude;
-  const typedBonusSum = params.modifiers ? resolveTypedModifiers(params.modifiers) : 0;
+  const typedBonusSum = params.modifiers ? resolveTypedModifiers(params.modifiers, params.context) : 0;
 
   const totalModifier = wholeRanks + (params.keyAbilityModifier ?? 0) + synergyBonus + typedBonusSum + acpApplied;
 

@@ -1,13 +1,18 @@
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
 import {
   ComponentType,
   type ActiveStatusEffect,
+  type DelayedDamageBufferComponent,
+  type EquipmentComponent,
+  type ItemComponent,
   type PropertyOverlayComponent,
   type StatusEffectsComponent,
-  type StatusEffectPolarity
+  type StatusEffectPolarity,
+  type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { ActiveEffectDisplayDTO } from '../../../types/ruleset.types.ts';
+import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
 import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { POLARITY_COLORS } from '../magic/spell_duration.ts';
@@ -67,12 +72,21 @@ export function onDnD35eStatusEffectExpired(
   let nextState = state;
   const dndData = getDnD35EntityData(nextState, entityId);
   let nextModifiers = dndData.statModifiers ?? [];
+  let nextTempDr = dndData.temporaryDamageReductions ?? [];
   let changed = false;
 
   if (expiredEffect.sourcePath) {
     const cleaned = revokeModifiersByPathPrefix(nextModifiers, expiredEffect.sourcePath);
     if (cleaned.length !== nextModifiers.length) {
       nextModifiers = cleaned;
+      changed = true;
+    }
+    const cleanedDr = nextTempDr.filter(
+      (entry) =>
+        entry.sourcePath !== expiredEffect.sourcePath && !entry.sourcePath.startsWith(`${expiredEffect.sourcePath}/`)
+    );
+    if (cleanedDr.length !== nextTempDr.length) {
+      nextTempDr = cleanedDr;
       changed = true;
     }
   }
@@ -94,6 +108,7 @@ export function onDnD35eStatusEffectExpired(
     nextState = setDnD35EntityData(nextState, entityId, {
       ...dndData,
       statModifiers: nextModifiers,
+      temporaryDamageReductions: nextTempDr.length > 0 ? nextTempDr : undefined,
       conditions: nextConditions
     });
     nextState = syncDnD35eActorSpatialFootprint(nextState, entityId);
@@ -171,6 +186,39 @@ export function projectDnD35eActiveEffects(
     });
   }
 
+  const equipment = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  const seenOverlayIds = new Set<string>();
+  for (const slot of equipment?.slots ?? []) {
+    if (slot.equippedItem === null || slot.suppressed === true) continue;
+    const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+    if (!itemComp?.itemOverlays || itemComp.itemOverlays.length === 0) continue;
+    const itemName = resolveEntityDisplayName(state, slot.equippedItem, itemComp.itemId);
+    for (const itemOv of itemComp.itemOverlays) {
+      const key = `item_overlay:${slot.equippedItem}:${itemOv.overlayId}`;
+      if (seenOverlayIds.has(key)) continue;
+      seenOverlayIds.add(key);
+      const spellDef = sysContent?.spells?.[itemOv.sourceId];
+      const baseName =
+        spellDef?.name ??
+        itemOv.sourceId
+          .split('_')
+          .map((w) => (w.length > 0 ? w[0]!.toUpperCase() + w.slice(1) : w))
+          .join(' ');
+      const bonusNote =
+        itemOv.bonusMagnitude !== undefined && itemOv.bonusMagnitude > 0 ? ` (+${itemOv.bonusMagnitude})` : '';
+      results.push({
+        id: key,
+        label: `${baseName}${bonusNote} — ${itemName}`,
+        polarity: 'buff',
+        durationTurns: itemOv.remainingTurns,
+        ...(itemOv.isPermanent === true ? { isPermanent: true } : {}),
+        summary: `Active on ${itemName}`,
+        sourceLabel: itemOv.sourcePath.startsWith('spell:') ? 'Spell' : 'Item',
+        color: POLARITY_COLORS.buff
+      });
+    }
+  }
+
   const dag = evaluateDnD35eEntityDAG(state as GameState, entityId);
   const auraContrib = evaluateActiveSpellAuraContributions(state as GameState, entityId, dag?.selfTags ?? []);
   for (const aura of auraContrib.activeAuras) {
@@ -184,6 +232,36 @@ export function projectDnD35eActiveEffects(
       summary: `${aura.summary} (Aura)`,
       sourceLabel: 'Aura',
       color: aura.color
+    });
+  }
+
+  const delayedBuf = getComponent(state, entityId, ComponentType.DelayedDamageBuffer) as
+    DelayedDamageBufferComponent | undefined;
+  if (delayedBuf && delayedBuf.maxCapacity > 0 && delayedBuf.bufferedAmount > 0) {
+    results.push({
+      id: 'steely_resolve_buffer',
+      label: `Steely Resolve (${delayedBuf.bufferedAmount}/${delayedBuf.maxCapacity})`,
+      polarity: 'mixed',
+      isPermanent: true,
+      summary: `${delayedBuf.bufferedAmount} delayed damage queued to drain at turn end`,
+      sourceLabel: 'Martial',
+      color: POLARITY_COLORS.mixed
+    });
+  }
+
+  const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const stanceId = doctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial];
+  if (stanceId && sysContent?.maneuvers?.[stanceId]) {
+    const stanceDef = sysContent.maneuvers[stanceId]!;
+    results.push({
+      id: `martial_stance:${stanceId}`,
+      label: stanceDef.name,
+      polarity: 'buff',
+      isPermanent: true,
+      summary: stanceDef.description,
+      sourceLabel: 'Stance',
+      color: POLARITY_COLORS.buff
     });
   }
 

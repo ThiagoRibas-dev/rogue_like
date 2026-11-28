@@ -1,0 +1,32 @@
+{
+  "ring_of_sustenance": {
+    "id": "ring_of_sustenance",
+    "name": "Ring of Sustenance",
+    "unidentifiedName": "Plain Silver Ring",
+    "description": "Continuously refreshes body and spirit without food or water and reduces daily sleep needed for an 8-hour rest to 2 hours, once attuned by wearing continuously for 7 days (SRD).",
+    "glyph": "=",
+    "fg": "#38bdf8",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 2500,
+    "attunementDaysRequired": 7,
+    "tags": ["magic", "ring", "slot:finger"],
+    "equippable": {
+      "slot": "finger",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item_ring_of_sustenance",
+      "name": "Ring of Sustenance",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": ["trait:sleep_2h_full_rest", "trait:no_food_or_water_needed"]
+    },
+    "spriteId": "dcss_item_amulet_ring_cyan"
+  }
+}

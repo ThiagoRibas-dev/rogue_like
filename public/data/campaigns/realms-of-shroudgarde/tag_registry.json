@@ -948,5 +948,100 @@
     "category": "item",
     "color": "#af7ac5",
     "description": "Cosmetics, wigs, and props used for Disguise checks and concealing identity."
+  },
+  "slot:waist": {
+    "category": "item",
+    "color": "#9b59b6",
+    "description": "SRD/MIC item slot tag: waist (belts)."
+  },
+  "slot:ring": {
+    "category": "item",
+    "color": "#9b59b6",
+    "description": "SRD/MIC item slot tag: ring (finger)."
+  },
+  "ring": {
+    "category": "item",
+    "color": "#f1c40f",
+    "description": "Magic ring item category."
+  },
+  "augment_crystal": {
+    "category": "item",
+    "color": "#38bdf8",
+    "description": "MIC Augment Crystal socketed onto a weapon, armor, or shield."
+  },
+  "crystal:least": {
+    "category": "item",
+    "color": "#94a3b8",
+    "description": "Least Augment Crystal (requires masterwork or higher host)."
+  },
+  "crystal:lesser": {
+    "category": "item",
+    "color": "#38bdf8",
+    "description": "Lesser Augment Crystal (requires +1 permanent enhancement or higher host)."
+  },
+  "crystal:greater": {
+    "category": "item",
+    "color": "#818cf8",
+    "description": "Greater Augment Crystal (requires +3 permanent enhancement or higher host)."
+  },
+  "mundane": {
+    "category": "item",
+    "color": "#95a5a6",
+    "description": "Nonmagical mundane gear."
+  },
+  "gear": {
+    "category": "item",
+    "color": "#95a5a6",
+    "description": "Adventuring utility gear."
+  },
+  "expandable_pole": {
+    "category": "item",
+    "color": "#b45309",
+    "description": "Collapsible 11-ft dungeon probing pole."
+  },
+  "probe_reach:11ft": {
+    "category": "item",
+    "color": "#d97706",
+    "description": "Trap-probing reach descriptor (11 ft)."
+  },
+  "glyph_seal": {
+    "category": "item",
+    "color": "#a855f7",
+    "description": "Portable container-warding spell seal (MIC)."
+  },
+  "max_spell_level:2": {
+    "category": "item",
+    "color": "#a855f7",
+    "description": "Stores triggered spells up to 2nd level."
+  },
+  "max_spell_level:5": {
+    "category": "item",
+    "color": "#c084fc",
+    "description": "Stores triggered spells up to 5th level."
+  },
+  "slotless": {
+    "category": "item",
+    "color": "#e2e8f0",
+    "description": "Slotless wondrous item operating from carried inventory."
+  },
+  "turning_booster": {
+    "category": "item",
+    "color": "#facc15",
+    "description": "Item that increases daily Turning / Rebuke Undead pool capacity."
+  },
+  "item:divine_focus": {
+    "category": "item",
+    "color": "#facc15",
+    "description": "Valid Divine Focus for divine spellcasting."
+  },
+  "shapesand": {
+    "category": "item",
+    "color": "#eab308",
+    "description": "Alchemical sand shaped via Wisdom check (Sandstorm)."
+  },
+  "wis_dc:16": {
+    "category": "item",
+    "color": "#eab308",
+    "description": "Requires a DC 16 Wisdom check to shape or maintain."
   }
 }

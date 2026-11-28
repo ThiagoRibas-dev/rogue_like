@@ -1,0 +1,639 @@
+/**
+ * @file D&D 3.5e Tome of Battle Initiator Level, Discipline Key Skills, Maneuver Prerequisite Counts,
+ * shared maneuver/stance & maneuver-granting feat validation (SPOC #6),
+ * and `TacticalDeck` / `DelayedDamageBuffer` synchronization from class progressions & feats.
+ */
+
+import { addComponent, getComponent, removeComponent } from '../../../core/ecs.ts';
+import { initializeEncounterDeck } from '../../../systems/tactical_deck.system.ts';
+import {
+  ComponentType,
+  type DelayedDamageBufferComponent,
+  type TacticalDeckComponent,
+  type TacticalDeckState,
+  type TacticalDoctrineComponent
+} from '../../../types/components.types.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../prerequisites.ts';
+import { collectClassFeaturesUpToLevel } from '../progression.ts';
+import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import type { DnD35EntityData } from '../types/dnd35e.types.ts';
+import type {
+  DnD35ClassDefinition,
+  DnD35FeatDefinition,
+  DnD35ManeuverDefinition,
+  DnD35MartialDiscipline,
+  DnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
+
+/** Canonical Tome of Battle mapping from martial discipline ID to its associated Key Skill ID. */
+export const DISCIPLINE_KEY_SKILL_MAP: Readonly<Record<DnD35MartialDiscipline, string>> = {
+  desert_wind: 'tumble',
+  devoted_spirit: 'intimidate',
+  diamond_mind: 'concentration',
+  iron_heart: 'balance',
+  setting_sun: 'sense_motive',
+  shadow_hand: 'hide',
+  stone_dragon: 'balance',
+  tiger_claw: 'jump',
+  white_raven: 'diplomacy'
+};
+
+const MAX_MANEUVER_LEVEL = 9;
+
+/** Counts how many times a parameterized or base feat sharing `baseFeatId` appears in `feats`. */
+export function countBaseFeatOccurrences(feats: ReadonlyArray<string>, baseFeatId: string): number {
+  let count = 0;
+  for (const raw of feats) {
+    if (parseParameterizedFeatId(raw).baseFeatId === baseFeatId) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Computes an actor's effective Initiator Level (`IL`) per *Tome of Battle* p. 39:
+ * - Full-progression martial adept classes contribute `1/lvl`.
+ * - Non-adept classes and Racial Hit Dice contribute `floor(levels / 2)`.
+ * - Pure non-adepts with any maneuver-granting feat (`grantsManeuverSelection`) have `max(1, floor(totalHd / 2))`.
+ *
+ * @param dndData Actor's `DnD35EntityData` (or partial tracks/feats).
+ * @param sysContent Loaded D&D 3.5e system content (`classes` and optional `feats`).
+ * @returns Total Initiator Level (`>= 0`).
+ */
+export function computeActorInitiatorLevel(
+  dndData: Pick<DnD35EntityData, 'tracks' | 'feats'>,
+  sysContent: (Pick<DnD35SystemContent, 'classes'> & Partial<Pick<DnD35SystemContent, 'feats'>>) | undefined
+): number {
+  let fullAdeptLevels = 0;
+  let nonAdeptLevels = 0;
+
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent?.classes?.[track.trackId];
+    if (cls?.initiatorProfile?.fullInitiatorProgression) {
+      fullAdeptLevels += track.levels;
+    } else {
+      nonAdeptLevels += track.levels;
+    }
+  }
+
+  if (fullAdeptLevels > 0) {
+    return fullAdeptLevels + Math.floor(nonAdeptLevels / 2);
+  }
+  const hasMartialFeat = (dndData.feats ?? []).some((f) => {
+    const { baseFeatId } = parseParameterizedFeatId(f);
+    const featDef = sysContent?.feats?.[f] ?? sysContent?.feats?.[baseFeatId];
+    return featDef?.grantsManeuverSelection !== undefined;
+  });
+  if (hasMartialFeat || nonAdeptLevels > 0) {
+    return Math.max(1, Math.floor(nonAdeptLevels / 2));
+  }
+  return 0;
+}
+
+/**
+ * Computes the highest maneuver level learnable at `initiatorLevel` (`floor((IL + 1) / 2)`, capped at `9`).
+ */
+export function computeMaxLearnableManeuverLevel(initiatorLevel: number): number {
+  if (initiatorLevel <= 0) return 0;
+  return Math.min(MAX_MANEUVER_LEVEL, Math.floor((initiatorLevel + 1) / 2));
+}
+
+/**
+ * Counts how many distinct maneuvers & stances an actor knows per martial discipline
+ * (combining `knownManeuvers`, `knownStances`, and any feat declaring `grantsManeuverSelection`).
+ */
+export function countKnownManeuversByDiscipline(
+  dndData: Pick<DnD35EntityData, 'knownManeuvers' | 'knownStances' | 'feats'>,
+  maneuvers: Readonly<Record<string, DnD35ManeuverDefinition>> | undefined,
+  feats?: Readonly<Record<string, DnD35FeatDefinition>> | undefined
+): Readonly<Record<string, number>> {
+  if (!maneuvers) return {};
+  const seen = new Set<string>([...(dndData.knownManeuvers ?? []), ...(dndData.knownStances ?? [])]);
+  for (const rawFeat of dndData.feats ?? []) {
+    const { baseFeatId, targetId } = parseParameterizedFeatId(rawFeat);
+    if (!targetId || !maneuvers[targetId]) continue;
+    if (feats) {
+      const featDef = feats[rawFeat] ?? feats[baseFeatId];
+      if (!featDef?.grantsManeuverSelection) continue;
+    }
+    seen.add(targetId);
+  }
+  const counts: Record<string, number> = {};
+  for (const mId of seen) {
+    const mDef = maneuvers[mId];
+    if (!mDef) continue;
+    counts[mDef.discipline] = (counts[mDef.discipline] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/**
+ * Resolves the list of active initiator `TacticalDeckRefreshPolicy` values possessed by `dndData.tracks`.
+ */
+export function collectActorTacticalDeckPolicies(
+  tracks: DnD35EntityData['tracks'],
+  classes: Readonly<Record<string, DnD35ClassDefinition>> | undefined
+): ReadonlyArray<'random_draw_auto_refresh' | 'action_recovery'> {
+  if (!classes) return [];
+  const policies: Array<'random_draw_auto_refresh' | 'action_recovery'> = [];
+  for (const track of tracks) {
+    if (track.levels <= 0) continue;
+    const pol = classes[track.trackId]?.initiatorProfile?.refreshPolicy;
+    if (pol && !policies.includes(pol)) {
+      policies.push(pol);
+    }
+  }
+  return policies;
+}
+
+/** Resolves an explicit integer progression count from a `Record<string, number>` level matrix. */
+export function lookupInitiatorMatrixCount(
+  matrix: Readonly<Record<string, number>> | undefined,
+  classLevel: number
+): number {
+  if (!matrix || classLevel <= 0) return 0;
+  const direct = matrix[String(classLevel)];
+  if (direct !== undefined) return direct;
+  let bestLvl = 0;
+  let bestVal = 0;
+  for (const [k, v] of Object.entries(matrix)) {
+    const n = Number(k);
+    if (!Number.isNaN(n) && n <= classLevel && n > bestLvl) {
+      bestLvl = n;
+      bestVal = v;
+    }
+  }
+  return bestVal;
+}
+
+/** Parameters for SPOC #6 shared class maneuver & stance selection validation. */
+export interface ManeuverSelectionValidationParams {
+  readonly classDef: DnD35ClassDefinition;
+  readonly prevClassLevel: number;
+  readonly nextClassLevel: number;
+  readonly existingKnownManeuvers: ReadonlyArray<string>;
+  readonly existingKnownStances: ReadonlyArray<string>;
+  readonly selectedManeuvers: ReadonlyArray<string>;
+  readonly selectedStances: ReadonlyArray<string>;
+  readonly swappedManeuver?: { readonly removeId: string; readonly addId: string } | undefined;
+  readonly requireFullQuota: boolean;
+  readonly buildPrereqContext: (
+    accumulatedManeuvers: ReadonlyArray<string>,
+    accumulatedStances: ReadonlyArray<string>
+  ) => PrerequisiteEvalContext;
+  readonly sysContent: DnD35SystemContent;
+}
+
+/** Result of shared maneuver/stance or feat-maneuver validation. */
+export interface ManeuverValidationResult {
+  readonly valid: boolean;
+  readonly reason?: string;
+}
+
+/**
+ * Canonical SPOC #6 validator for class-granted maneuver, stance, and even-level maneuver swap selections.
+ * Shared across Character Creation validation/hydration and Level-Up validation/hydration.
+ * Uses a fixed-point loop so co-selected stances/maneuvers can unlock same-level prerequisites
+ * without ever allowing a maneuver to self-satisfy its own prerequisite count.
+ */
+export function validateActorManeuverAndStanceSelections(
+  params: ManeuverSelectionValidationParams
+): ManeuverValidationResult {
+  const {
+    classDef,
+    prevClassLevel,
+    nextClassLevel,
+    existingKnownManeuvers,
+    existingKnownStances,
+    selectedManeuvers,
+    selectedStances,
+    swappedManeuver,
+    requireFullQuota,
+    buildPrereqContext,
+    sysContent
+  } = params;
+  const initProf = classDef.initiatorProfile;
+
+  if (!initProf) {
+    if (selectedManeuvers.length > 0 || selectedStances.length > 0 || swappedManeuver !== undefined) {
+      return { valid: false, reason: `${classDef.name} does not grant martial maneuvers or stances.` };
+    }
+    return { valid: true };
+  }
+
+  const baseCtx = buildPrereqContext([], []);
+  const postIl = baseCtx.initiatorLevel ?? 0;
+  const maxLearnLvl = computeMaxLearnableManeuverLevel(postIl);
+
+  const eligibleCatalogManeuverCount = Object.values(sysContent.maneuvers ?? {}).filter(
+    (m) =>
+      m.maneuverType !== 'stance' &&
+      m.level <= maxLearnLvl &&
+      initProf.disciplines.includes(m.discipline) &&
+      !existingKnownManeuvers.includes(m.id)
+  ).length;
+  const eligibleCatalogStanceCount = Object.values(sysContent.maneuvers ?? {}).filter(
+    (m) =>
+      m.maneuverType === 'stance' &&
+      m.level <= maxLearnLvl &&
+      initProf.disciplines.includes(m.discipline) &&
+      !existingKnownStances.includes(m.id)
+  ).length;
+
+  const prevKnown = prevClassLevel > 0 ? lookupInitiatorMatrixCount(initProf.maneuversKnownByLevel, prevClassLevel) : 0;
+  const nextKnown = lookupInitiatorMatrixCount(initProf.maneuversKnownByLevel, nextClassLevel);
+  const maxNewManeuvers = Math.max(0, nextKnown - prevKnown);
+  const requiredManeuvers = Math.min(maxNewManeuvers, eligibleCatalogManeuverCount);
+
+  if (selectedManeuvers.length > maxNewManeuvers) {
+    return {
+      valid: false,
+      reason: `${classDef.name} level ${nextClassLevel} grants ${maxNewManeuvers} new maneuver(s), got ${selectedManeuvers.length}.`
+    };
+  }
+  if (requireFullQuota && selectedManeuvers.length < requiredManeuvers) {
+    return {
+      valid: false,
+      reason: `Select ${requiredManeuvers} maneuver(s) before continuing (${selectedManeuvers.length}/${requiredManeuvers} selected).`
+    };
+  }
+
+  const prevStances = prevClassLevel > 0 ? lookupInitiatorMatrixCount(initProf.stancesKnownByLevel, prevClassLevel) : 0;
+  const nextStances = lookupInitiatorMatrixCount(initProf.stancesKnownByLevel, nextClassLevel);
+  const maxNewStances = Math.max(0, nextStances - prevStances);
+  const requiredStances = Math.min(maxNewStances, eligibleCatalogStanceCount);
+
+  if (selectedStances.length > maxNewStances) {
+    return {
+      valid: false,
+      reason: `${classDef.name} level ${nextClassLevel} grants ${maxNewStances} new stance(s), got ${selectedStances.length}.`
+    };
+  }
+  if (requireFullQuota && selectedStances.length < requiredStances) {
+    return {
+      valid: false,
+      reason: `Select ${requiredStances} stance(s) before continuing (${selectedStances.length}/${requiredStances} selected).`
+    };
+  }
+
+  if (swappedManeuver) {
+    if (!initProf.swapManeuverAtLevels.includes(nextClassLevel)) {
+      return {
+        valid: false,
+        reason: `${classDef.name} level ${nextClassLevel} does not permit swapping a known maneuver.`
+      };
+    }
+    if (!existingKnownManeuvers.includes(swappedManeuver.removeId)) {
+      return {
+        valid: false,
+        reason: `Cannot swap out unknown maneuver "${swappedManeuver.removeId}".`
+      };
+    }
+  }
+
+  const seenManeuvers = new Set<string>(existingKnownManeuvers.filter((id) => id !== swappedManeuver?.removeId));
+  for (const id of [...selectedManeuvers, ...(swappedManeuver ? [swappedManeuver.addId] : [])]) {
+    if (seenManeuvers.has(id)) {
+      const mName = sysContent.maneuvers?.[id]?.name ?? id;
+      return { valid: false, reason: `Duplicate or already-known maneuver selected: "${mName}".` };
+    }
+    seenManeuvers.add(id);
+  }
+
+  const seenStances = new Set<string>(existingKnownStances);
+  for (const id of selectedStances) {
+    if (seenStances.has(id)) {
+      const mName = sysContent.maneuvers?.[id]?.name ?? id;
+      return { valid: false, reason: `Duplicate or already-known stance selected: "${mName}".` };
+    }
+    seenStances.add(id);
+  }
+
+  const toValidate: Array<{ readonly id: string; readonly expectedType: 'stance' | 'non_stance' }> = [
+    ...selectedStances.map((id) => ({ id, expectedType: 'stance' as const })),
+    ...selectedManeuvers.map((id) => ({ id, expectedType: 'non_stance' as const })),
+    ...(swappedManeuver ? [{ id: swappedManeuver.addId, expectedType: 'non_stance' as const }] : [])
+  ];
+
+  const accumulatedManeuvers: string[] = [];
+  const accumulatedStances: string[] = [];
+  let pending = [...toValidate];
+  while (pending.length > 0) {
+    let madeProgress = false;
+    const nextPending: typeof pending = [];
+    let firstPrereqFailure: string | undefined;
+    for (const entry of pending) {
+      const mDef = sysContent.maneuvers?.[entry.id];
+      if (!mDef) {
+        return { valid: false, reason: `Unknown martial maneuver "${entry.id}".` };
+      }
+      if (entry.expectedType === 'stance' && mDef.maneuverType !== 'stance') {
+        return { valid: false, reason: `"${mDef.name}" is not a martial stance.` };
+      }
+      if (entry.expectedType === 'non_stance' && mDef.maneuverType === 'stance') {
+        return { valid: false, reason: `"${mDef.name}" is a stance and cannot occupy a maneuver slot.` };
+      }
+      if (!initProf.disciplines.includes(mDef.discipline)) {
+        return {
+          valid: false,
+          reason: `${classDef.name} cannot learn ${mDef.discipline} maneuver "${mDef.name}".`
+        };
+      }
+      if (mDef.level > maxLearnLvl) {
+        return {
+          valid: false,
+          reason: `${mDef.name} (level ${mDef.level}) exceeds Initiator Level ${postIl} max (${maxLearnLvl}).`
+        };
+      }
+      const seqPrereqCtx = buildPrereqContext(accumulatedManeuvers, accumulatedStances);
+      if (mDef.prerequisites && !evaluatePrerequisiteAST(mDef.prerequisites, seqPrereqCtx)) {
+        firstPrereqFailure ??= `Prerequisites not met for maneuver "${mDef.name}".`;
+        nextPending.push(entry);
+        continue;
+      }
+      madeProgress = true;
+      if (entry.expectedType === 'stance') {
+        accumulatedStances.push(entry.id);
+      } else {
+        accumulatedManeuvers.push(entry.id);
+      }
+    }
+    if (!madeProgress) {
+      return {
+        valid: false,
+        reason: firstPrereqFailure ?? 'Prerequisites not met for selected martial maneuvers.'
+      };
+    }
+    pending = nextPending;
+  }
+
+  return { valid: true };
+}
+
+/**
+ * Canonical SPOC #6 validator for maneuver-granting and stance-granting feats (e.g., *Martial Study*, *Martial Stance*)
+ * using declarative `featDef.grantsManeuverSelection` and `featDef.repeatable?.maxRepeats`.
+ */
+export function validateManeuverGrantingFeats(
+  selectedFeats: ReadonlyArray<string>,
+  priorFeats: ReadonlyArray<string>,
+  featPrereqCtx: PrerequisiteEvalContext,
+  sysContent: DnD35SystemContent
+): ManeuverValidationResult {
+  const postIl = featPrereqCtx.initiatorLevel ?? 0;
+  const maxLearnLvl = computeMaxLearnableManeuverLevel(postIl);
+  const runningFeats = [...priorFeats];
+
+  for (const rawFeat of selectedFeats) {
+    const parsed = parseParameterizedFeatId(rawFeat);
+    const featDef = sysContent.feats[parsed.baseFeatId];
+    if (!featDef) continue;
+
+    if (featDef.repeatable?.maxRepeats !== undefined) {
+      const existingCount = countBaseFeatOccurrences(runningFeats, parsed.baseFeatId);
+      if (existingCount >= featDef.repeatable.maxRepeats) {
+        return {
+          valid: false,
+          reason: `${featDef.name} may be taken at most ${featDef.repeatable.maxRepeats} time(s).`
+        };
+      }
+    }
+
+    if (featDef.grantsManeuverSelection) {
+      if (!parsed.targetId) {
+        return { valid: false, reason: `Feat ${featDef.name} requires a target maneuver or stance.` };
+      }
+      const mDef = sysContent.maneuvers?.[parsed.targetId];
+      if (!mDef) {
+        return {
+          valid: false,
+          reason: `Unknown maneuver/stance target "${parsed.targetId}" for ${featDef.name}.`
+        };
+      }
+      if (featDef.grantsManeuverSelection.kind === 'stance' && mDef.maneuverType !== 'stance') {
+        return { valid: false, reason: `${featDef.name} must select a martial stance.` };
+      }
+      if (featDef.grantsManeuverSelection.kind === 'maneuver' && mDef.maneuverType === 'stance') {
+        return {
+          valid: false,
+          reason: `${featDef.name} cannot select a stance; use a stance-granting feat instead.`
+        };
+      }
+      if (featDef.grantsManeuverSelection.kind === 'stance') {
+        const counts = featPrereqCtx.knownManeuverCountByDiscipline ?? {};
+        if ((counts[mDef.discipline] ?? 0) < 1) {
+          return {
+            valid: false,
+            reason: `${featDef.name} (${mDef.name}) requires knowing at least 1 ${mDef.discipline} maneuver.`
+          };
+        }
+      }
+      if (mDef.level > maxLearnLvl) {
+        return {
+          valid: false,
+          reason: `${mDef.name} (level ${mDef.level}) exceeds Initiator Level ${postIl} max (${maxLearnLvl}).`
+        };
+      }
+      if (mDef.prerequisites && !evaluatePrerequisiteAST(mDef.prerequisites, featPrereqCtx)) {
+        return { valid: false, reason: `Prerequisites not met for ${featDef.name} (${mDef.name}).` };
+      }
+    }
+
+    runningFeats.push(rawFeat);
+  }
+
+  return { valid: true };
+}
+
+function sameOrderedIds(a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * Synchronizes `ComponentType.TacticalDeck` and `ComponentType.DelayedDamageBuffer` on `entityId`
+ * from declarative `initiatorProfile` classes, feat `tacticalDeckModifiers`, feat `grantsManeuverSelection`,
+ * and active class feature `delayedDamageCapacityByLevel` tables.
+ * Preserves live encounter deck/buffer state when capacities and readied cards have not changed.
+ */
+export function syncActorTacticalDecksAndDelayedBuffer(
+  state: GameState,
+  entityId: EntityId,
+  dndData: DnD35EntityData,
+  sysContent: DnD35SystemContent
+): GameState {
+  const existingDeckComp = getComponent(state, entityId, ComponentType.TacticalDeck) as
+    TacticalDeckComponent | undefined;
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+
+  const knownManeuvers = [...(dndData.knownManeuvers ?? [])];
+  const featGrantedManeuvers: string[] = [];
+  for (const rawFeat of dndData.feats ?? []) {
+    const { baseFeatId, targetId } = parseParameterizedFeatId(rawFeat);
+    const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
+    if (featDef?.grantsManeuverSelection?.kind === 'maneuver' && targetId && sysContent.maneuvers[targetId]) {
+      if (!knownManeuvers.includes(targetId)) knownManeuvers.push(targetId);
+      if (!featGrantedManeuvers.includes(targetId)) featGrantedManeuvers.push(targetId);
+    }
+  }
+
+  const nextDecks: Record<string, TacticalDeckState> = {};
+  const initiatorClassEntries = dndData.tracks
+    .filter((t) => t.levels > 0 && sysContent.classes[t.trackId]?.initiatorProfile !== undefined)
+    .map((t) => ({
+      track: t,
+      cls: sysContent.classes[t.trackId]!,
+      profile: sysContent.classes[t.trackId]!.initiatorProfile!
+    }));
+
+  // Per ToB p. 31, if the actor has any martial adept class, cross-discipline feat-granted maneuvers
+  // are added to the adept's known maneuvers (primary initiator deck) rather than a 1/encounter standalone deck.
+  const otherDeckDisciplines = new Set<string>();
+  for (let i = 1; i < initiatorClassEntries.length; i++) {
+    for (const d of initiatorClassEntries[i]!.profile.disciplines) {
+      otherDeckDisciplines.add(d);
+    }
+  }
+
+  const coveredByInitiatorDeck = new Set<string>();
+  for (let idx = 0; idx < initiatorClassEntries.length; idx++) {
+    const { track, profile } = initiatorClassEntries[idx]!;
+    const classKnown = knownManeuvers.filter((mId) => {
+      const mDef = sysContent.maneuvers[mId];
+      if (!mDef) return false;
+      if (profile.disciplines.includes(mDef.discipline)) return true;
+      return idx === 0 && featGrantedManeuvers.includes(mId) && !otherDeckDisciplines.has(mDef.discipline);
+    });
+    const finalKnown = classKnown.length > 0 ? classKnown : [...knownManeuvers];
+    for (const kId of finalKnown) coveredByInitiatorDeck.add(kId);
+
+    const maxReadied = lookupInitiatorMatrixCount(profile.maneuversReadiedByLevel, track.levels);
+    const explicitReadied = (dndData.readiedManeuvers ?? []).filter((mId) => finalKnown.includes(mId));
+    const readiedIds =
+      explicitReadied.length > 0 ? explicitReadied.slice(0, maxReadied) : finalKnown.slice(0, maxReadied);
+
+    let extraGranted = 0;
+    for (const rawFeat of dndData.feats ?? []) {
+      const { baseFeatId } = parseParameterizedFeatId(rawFeat);
+      if (suppressedIds.includes(rawFeat) || suppressedIds.includes(baseFeatId)) continue;
+      const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
+      const mod = featDef?.tacticalDeckModifiers;
+      if (!mod) continue;
+      if (mod.requiredRefreshPolicy !== undefined && mod.requiredRefreshPolicy !== profile.refreshPolicy) {
+        continue;
+      }
+      extraGranted += mod.extraInitialGranted ?? 0;
+    }
+
+    const baseGranted = lookupInitiatorMatrixCount(profile.maneuversGrantedByLevel, track.levels);
+    const initialGrantedCount = Math.min(readiedIds.length, Math.max(1, baseGranted + extraGranted));
+    const prevDeck = existingDeckComp?.decks[profile.deckId];
+
+    if (
+      prevDeck &&
+      prevDeck.refreshPolicy === profile.refreshPolicy &&
+      prevDeck.initialGrantedCount === initialGrantedCount &&
+      sameOrderedIds(prevDeck.readiedIds, readiedIds)
+    ) {
+      nextDecks[profile.deckId] = { ...prevDeck, knownIds: finalKnown };
+    } else {
+      const freshDeck: TacticalDeckState = {
+        deckId: profile.deckId,
+        refreshPolicy: profile.refreshPolicy,
+        knownIds: finalKnown,
+        readiedIds,
+        grantedIds: [],
+        withheldIds: readiedIds,
+        expendedIds: [],
+        initialGrantedCount,
+        initializedForEncounter: false
+      };
+      nextDecks[profile.deckId] = initializeEncounterDeck(freshDeck);
+    }
+  }
+
+  // Non-initiator Martial Study standalone 1/encounter deck
+  const standaloneIds = knownManeuvers.filter((id) => !coveredByInitiatorDeck.has(id));
+  if (standaloneIds.length > 0) {
+    const prevStandalone = existingDeckComp?.decks[DND35E_MANEUVER_KEY.StandaloneStudyDeckId];
+    if (prevStandalone && sameOrderedIds(prevStandalone.readiedIds, standaloneIds)) {
+      nextDecks[DND35E_MANEUVER_KEY.StandaloneStudyDeckId] = { ...prevStandalone, knownIds: standaloneIds };
+    } else {
+      nextDecks[DND35E_MANEUVER_KEY.StandaloneStudyDeckId] = initializeEncounterDeck({
+        deckId: DND35E_MANEUVER_KEY.StandaloneStudyDeckId,
+        refreshPolicy: 'encounter_once',
+        knownIds: standaloneIds,
+        readiedIds: standaloneIds,
+        grantedIds: standaloneIds,
+        withheldIds: [],
+        expendedIds: [],
+        initialGrantedCount: standaloneIds.length,
+        initializedForEncounter: true
+      });
+    }
+  }
+
+  let runningState = state;
+  if (Object.keys(nextDecks).length > 0) {
+    runningState = addComponent(runningState, entityId, {
+      type: ComponentType.TacticalDeck,
+      decks: nextDecks
+    });
+  } else if (existingDeckComp) {
+    runningState = removeComponent(runningState, entityId, ComponentType.TacticalDeck);
+  }
+
+  // Hydrate DelayedDamageBuffer from active class features declaring `delayedDamageCapacityByLevel`
+  let maxDelayedCapacity = 0;
+  let bufferSourcePath: string | undefined;
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes[track.trackId];
+    if (!cls) continue;
+    const activeFids = collectClassFeaturesUpToLevel(cls, track.levels, dndData.selectedAcfs ?? []);
+    for (const fid of activeFids) {
+      if (suppressedIds.includes(fid)) continue;
+      const capMap = cls.featureDetails[fid]?.delayedDamageCapacityByLevel;
+      if (!capMap) continue;
+      const cap = lookupInitiatorMatrixCount(capMap, track.levels);
+      if (cap > maxDelayedCapacity) {
+        maxDelayedCapacity = cap;
+        bufferSourcePath = `class:${track.trackId}/${fid}`;
+      }
+    }
+  }
+
+  const existingBuf = getComponent(runningState, entityId, ComponentType.DelayedDamageBuffer) as
+    DelayedDamageBufferComponent | undefined;
+  const existingDoc = getComponent(runningState, entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  if (maxDelayedCapacity > 0) {
+    const modePriority = existingDoc?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupSteelyResolveHeal];
+    const healPriority =
+      modePriority === 'buffer_first' || modePriority === 'hp_first'
+        ? modePriority
+        : (existingBuf?.healPriority ?? 'hp_first');
+    const nextBuf: DelayedDamageBufferComponent = {
+      type: ComponentType.DelayedDamageBuffer,
+      maxCapacity: maxDelayedCapacity,
+      pendingDrainAmount: existingBuf?.pendingDrainAmount ?? 0,
+      deferredNextTurnAmount: existingBuf?.deferredNextTurnAmount ?? 0,
+      bufferedAmount: existingBuf?.bufferedAmount ?? 0,
+      isActorsOwnTurn: existingBuf?.isActorsOwnTurn ?? false,
+      healPriority,
+      ...(bufferSourcePath !== undefined ? { sourcePath: bufferSourcePath } : {})
+    };
+    runningState = addComponent(runningState, entityId, nextBuf);
+  } else if (existingBuf) {
+    runningState = removeComponent(runningState, entityId, ComponentType.DelayedDamageBuffer);
+  }
+
+  return runningState;
+}

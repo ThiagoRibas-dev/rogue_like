@@ -1,0 +1,32 @@
+{
+  "divine_metamagic": {
+    "id": "divine_metamagic",
+    "name": "Divine Metamagic",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "Channel energy from your Turn or Rebuke Undead pool (1 + metamagic slot adjustment uses) to apply a chosen metamagic feat you know to a divine spell without increasing its spell slot level (Complete Divine).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "metamagic_feat"
+    },
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "feature:turn_or_rebuke"
+    },
+    "resourceSubstitutedMetamagic": {
+      "requiredPoolTag": "pool:turn_undead_equivalent",
+      "baseCost": 1,
+      "costPerSlotBump": 1,
+      "allowedCastingTraditions": ["divine"],
+      "requiresOwnedTargetFeat": true
+    },
+    "effectBundle": {
+      "bundleId": "feat_divine_metamagic_tags",
+      "name": "Divine Metamagic",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": ["feat_category:divine"]
+    }
+  }
+}

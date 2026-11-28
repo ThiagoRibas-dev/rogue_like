@@ -1,0 +1,308 @@
+import { getAllocatedPoints } from '../../../systems/point_allocation.system.ts';
+import type { PointAllocationComponent } from '../../../types/components.types.ts';
+import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import type { DnD35EntityData, StatModifier, StatModifierValueFormula } from '../types/dnd35e.types.ts';
+import type { DnD35DomainDefinition, DnD35SpellDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+
+/** Runtime live-state metrics supplied when evaluating dynamic `valueFormula` modifiers. */
+export interface DynamicFormulaRuntimeContext {
+  readonly delayedDamageBufferedAmount?: number | undefined;
+  readonly pointAllocations?: PointAllocationComponent | undefined;
+}
+
+function spellMatchesValueFormula(
+  spell: DnD35SpellDefinition,
+  formula: Extract<StatModifierValueFormula, { readonly kind: 'highest_available_spell_level' }>,
+  domainsRegistry: Readonly<Record<string, DnD35DomainDefinition>> | undefined
+): boolean {
+  if (formula.requiredDomainId) {
+    const domId = formula.requiredDomainId;
+    const domDef = domainsRegistry?.[domId];
+    const inSpellDomainMap = spell.levelByDomain[domId] !== undefined;
+    const inDomainSpells = domDef !== undefined && Object.values(domDef.domainSpells ?? {}).includes(spell.id);
+    if (!inSpellDomainMap && !inDomainSpells) {
+      return false;
+    }
+  }
+
+  if (formula.requiredDescriptors && formula.requiredDescriptors.length > 0) {
+    const hasAllDesc = formula.requiredDescriptors.every((d) => spell.descriptors.includes(d));
+    if (!hasAllDesc) return false;
+  }
+
+  if (formula.requiredSchools && formula.requiredSchools.length > 0) {
+    if (!formula.requiredSchools.includes(spell.school)) return false;
+  }
+
+  return true;
+}
+
+function resolveHighestDomainSpellLevelUpTo(
+  maxSlotLevel: number,
+  domainId: string,
+  formula: Extract<StatModifierValueFormula, { readonly kind: 'highest_available_spell_level' }>,
+  sysContent: DnD35SystemContent
+): number {
+  let highest = 0;
+  const domDef = sysContent.domains?.[domainId];
+  const needsSpellDetails =
+    (formula.requiredDescriptors !== undefined && formula.requiredDescriptors.length > 0) ||
+    (formula.requiredSchools !== undefined && formula.requiredSchools.length > 0);
+  for (const [lvlStr, spId] of Object.entries(domDef?.domainSpells ?? {})) {
+    const lvl = Number(lvlStr);
+    if (Number.isNaN(lvl) || lvl > maxSlotLevel || lvl <= highest) continue;
+    const sp = sysContent.spells?.[spId];
+    if (sp) {
+      if (spellMatchesValueFormula(sp, formula, sysContent.domains)) {
+        highest = lvl;
+      }
+    } else if (!needsSpellDetails && (!formula.requiredDomainId || formula.requiredDomainId === domainId)) {
+      // Domain table explicitly declares a spell at this level even if its full spell JSON is not loaded.
+      highest = lvl;
+    }
+  }
+  for (const sp of Object.values(sysContent.spells ?? {})) {
+    const domLvl = sp.levelByDomain[domainId];
+    if (domLvl !== undefined && domLvl <= maxSlotLevel && domLvl > highest) {
+      if (spellMatchesValueFormula(sp, formula, sysContent.domains)) {
+        highest = domLvl;
+      }
+    }
+  }
+  return highest;
+}
+
+function resolveHighestSpontaneousConversionSpellLevelUpTo(
+  maxSlotLevel: number,
+  conversionMode: 'cure_or_inflict' | 'summon_nature_ally',
+  formula: Extract<StatModifierValueFormula, { readonly kind: 'highest_available_spell_level' }>,
+  sysContent: DnD35SystemContent
+): number {
+  if (formula.requiredDomainId) return 0;
+  let highest = 0;
+  for (const sp of Object.values(sysContent.spells ?? {})) {
+    const matchesFamily =
+      conversionMode === 'cure_or_inflict'
+        ? sp.subschool === 'healing' || sp.descriptors.includes('healing')
+        : sp.subschool === 'summoning';
+    if (!matchesFamily) continue;
+    if (!spellMatchesValueFormula(sp, formula, sysContent.domains)) continue;
+    if (sp.level <= maxSlotLevel && sp.level > highest) {
+      highest = sp.level;
+    }
+  }
+  return highest;
+}
+
+function evaluateHighestAvailableSpellLevel(
+  formula: Extract<StatModifierValueFormula, { readonly kind: 'highest_available_spell_level' }>,
+  dndData: DnD35EntityData,
+  sysContent: DnD35SystemContent
+): number {
+  const minLevel = formula.minSpellLevel ?? 1;
+  let highest = 0;
+
+  const classRegistry = sysContent.classes ?? {};
+  const activeFeatures = dndData.activeClassFeatures ?? [];
+  const activeConversionModes = new Set<'cure_or_inflict' | 'domain' | 'summon_nature_ally'>();
+  for (const track of dndData.tracks) {
+    const cls = classRegistry[track.trackId];
+    if (!cls) continue;
+    for (const fid of activeFeatures) {
+      const mode = cls.featureDetails?.[fid]?.spontaneousConversionMode;
+      if (mode) activeConversionModes.add(mode);
+    }
+  }
+  const hasDomainSpontaneousFeature =
+    dndData.spontaneousDomainId !== undefined &&
+    (activeConversionModes.has('domain') || dndData.spontaneousDomainId.length > 0);
+
+  const checkSpontaneousConversionAtSlotLevel = (slotLevel: number): void => {
+    if (slotLevel < minLevel) return;
+    if (
+      hasDomainSpontaneousFeature &&
+      dndData.spontaneousDomainId !== undefined &&
+      (!formula.requiredDomainId || formula.requiredDomainId === dndData.spontaneousDomainId)
+    ) {
+      const domLvl = resolveHighestDomainSpellLevelUpTo(slotLevel, dndData.spontaneousDomainId, formula, sysContent);
+      if (domLvl >= minLevel) {
+        highest = Math.max(highest, domLvl);
+      }
+    }
+    if (activeConversionModes.has('cure_or_inflict')) {
+      const convLvl = resolveHighestSpontaneousConversionSpellLevelUpTo(
+        slotLevel,
+        'cure_or_inflict',
+        formula,
+        sysContent
+      );
+      if (convLvl >= minLevel) highest = Math.max(highest, convLvl);
+    }
+    if (activeConversionModes.has('summon_nature_ally')) {
+      const convLvl = resolveHighestSpontaneousConversionSpellLevelUpTo(
+        slotLevel,
+        'summon_nature_ally',
+        formula,
+        sysContent
+      );
+      if (convLvl >= minLevel) highest = Math.max(highest, convLvl);
+    }
+  };
+
+  for (const book of Object.values(dndData.spellbooksByClass ?? {})) {
+    if (book.castingMode === 'prepared') {
+      const preparedSlots = book.preparedSlots ?? [];
+      for (const slot of preparedSlots) {
+        if (slot.expended || slot.spellLevel < minLevel) continue;
+        if (slot.preparedSpellId) {
+          const sp = sysContent.spells?.[slot.preparedSpellId];
+          if (sp && spellMatchesValueFormula(sp, formula, sysContent.domains)) {
+            highest = Math.max(highest, slot.spellLevel);
+          }
+        }
+        if (slot.slotKind === 'general') {
+          checkSpontaneousConversionAtSlotLevel(slot.spellLevel);
+        }
+      }
+
+      if (preparedSlots.length === 0) {
+        for (const spId of book.preparedSpellIds ?? []) {
+          const sp = sysContent.spells?.[spId];
+          if (!sp || !spellMatchesValueFormula(sp, formula, sysContent.domains)) continue;
+          const spLvl =
+            (formula.requiredDomainId ? sp.levelByDomain[formula.requiredDomainId] : undefined) ??
+            sp.levelByClass[book.classId] ??
+            sp.level;
+          if (spLvl >= minLevel) {
+            highest = Math.max(highest, spLvl);
+          }
+        }
+        for (const [lvlStr, count] of Object.entries(book.spellsPerDay ?? {})) {
+          const lvl = Number(lvlStr);
+          if (!Number.isNaN(lvl) && count > 0) {
+            checkSpontaneousConversionAtSlotLevel(lvl);
+          }
+        }
+      }
+    } else if (book.castingMode === 'spontaneous') {
+      // Find the highest unexpended spontaneous slot level (PHB p. 179: higher slots may cast lower-level known spells).
+      let maxRemainingSpontaneousSlotLevel = 0;
+      for (const [lvlStr, maxCount] of Object.entries(book.spellsPerDay ?? {})) {
+        const lvl = Number(lvlStr);
+        if (Number.isNaN(lvl)) continue;
+        const remaining = maxCount - (book.spontaneousSlotsUsedByLevel?.[lvlStr] ?? 0);
+        if (remaining > 0 && lvl > maxRemainingSpontaneousSlotLevel) {
+          maxRemainingSpontaneousSlotLevel = lvl;
+        }
+      }
+      if (maxRemainingSpontaneousSlotLevel < minLevel) continue;
+      for (const spId of book.knownSpellIds ?? []) {
+        const sp = sysContent.spells?.[spId];
+        if (!sp || !spellMatchesValueFormula(sp, formula, sysContent.domains)) continue;
+        const spLvl =
+          (formula.requiredDomainId ? sp.levelByDomain[formula.requiredDomainId] : undefined) ??
+          sp.levelByClass[book.classId] ??
+          sp.level;
+        if (spLvl >= minLevel && spLvl <= maxRemainingSpontaneousSlotLevel) {
+          highest = Math.max(highest, spLvl);
+        }
+      }
+    }
+  }
+
+  if (highest < minLevel) {
+    return 0;
+  }
+  return highest * (formula.multiplier ?? 1);
+}
+
+/**
+ * Resolves dynamic live-state `valueFormula` entries on active `StatModifier`s
+ * (such as Reserve Feats inspecting remaining unexpended spell slots) before DAG evaluation.
+ *
+ * @param modifiers Candidate `StatModifier` entries for an actor.
+ * @param dndData Actor's hydrated D&D 3.5e entity data.
+ * @param sysContent Loaded D&D 3.5e system content (or `null`/`undefined`).
+ * @returns Normalized `StatModifier` array with resolved numeric `value`s.
+ */
+function evaluateLevelMatrix(
+  formula: Extract<StatModifierValueFormula, { readonly kind: 'level_matrix' }>,
+  dndData: DnD35EntityData
+): number {
+  let lvl = 0;
+  if (formula.source === 'character_level') {
+    lvl = Math.max(
+      1,
+      dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
+    );
+  } else if (formula.source === 'class_level' && formula.sourceId) {
+    lvl = dndData.tracks.find((t) => t.trackId === formula.sourceId)?.levels ?? 0;
+  } else if (formula.source === 'scaling_pool' && formula.sourceId) {
+    lvl = dndData.scalingPools?.[formula.sourceId] ?? 0;
+  }
+  const direct = formula.valuesByLevel[String(lvl)];
+  if (direct !== undefined) return direct;
+  let bestKey = -1;
+  let bestVal = formula.defaultValue ?? 0;
+  for (const [k, v] of Object.entries(formula.valuesByLevel)) {
+    const num = Number(k);
+    if (!Number.isNaN(num) && num <= lvl && num > bestKey) {
+      bestKey = num;
+      bestVal = v;
+    }
+  }
+  return bestVal;
+}
+
+export function resolveDynamicModifierValues(
+  modifiers: ReadonlyArray<StatModifier>,
+  dndData: DnD35EntityData,
+  sysContent: DnD35SystemContent | null | undefined,
+  runtimeContext?: DynamicFormulaRuntimeContext
+): ReadonlyArray<StatModifier> {
+  if (!modifiers.some((m) => m.valueFormula !== undefined)) {
+    return modifiers;
+  }
+
+  return modifiers.map((mod) => {
+    if (!mod.valueFormula) return mod;
+    switch (mod.valueFormula.kind) {
+      case 'highest_available_spell_level': {
+        if (!sysContent) return mod;
+        const computed = evaluateHighestAvailableSpellLevel(mod.valueFormula, dndData, sysContent);
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
+      case 'level_matrix': {
+        const computed = evaluateLevelMatrix(mod.valueFormula, dndData);
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
+      case 'delayed_damage_buffer_tier': {
+        const buffered = Math.max(0, runtimeContext?.delayedDamageBufferedAmount ?? 0);
+        const computed =
+          buffered <= 0
+            ? 0
+            : Math.min(
+                mod.valueFormula.maxBonus,
+                mod.valueFormula.minNonZero + Math.floor(buffered / mod.valueFormula.step)
+              );
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
+      case 'ability_modifier': {
+        const rawScore = dndData.abilityScores?.[mod.valueFormula.ability];
+        const effScore = rawScore ? computeEffectiveAbilityScore(rawScore) : null;
+        const abMod = computeAbilityModifier(effScore);
+        const computed = mod.valueFormula.minZero ? Math.max(0, abMod) : abMod;
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
+      case 'allocated_points': {
+        const pts = getAllocatedPoints(
+          runtimeContext?.pointAllocations,
+          mod.valueFormula.poolId,
+          mod.valueFormula.receptacleId
+        );
+        const computed = pts * (mod.valueFormula.multiplier ?? 1) + (mod.valueFormula.flatOffset ?? 0);
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
+    }
+  });
+}

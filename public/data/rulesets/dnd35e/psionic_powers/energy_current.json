@@ -1,0 +1,31 @@
+{
+  "energy_current": {
+    "id": "energy_current",
+    "name": "Energy Current",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 5,
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "electricity"
+    ],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageType": "electricity",
+    "baseDamageDiceCount": 9,
+    "damageDieSides": 6,
+    "baseDurationRounds": 1,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 1,
+      "summaryText": "+1d6 energy damage per additional PP."
+    },
+    "description": "Channels an arc of intense energy dealing 9d6 damage (+1d6 per additional PP), Reflex half."
+  }
+}

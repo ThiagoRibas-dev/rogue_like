@@ -1,7 +1,17 @@
 import { z } from 'zod';
 import { ItemDefinitionSchema } from '../../../../types/campaign/item.ts';
-import { ContentSourceOriginSchema, DnD35DamageTypeSchema, OnHitRiderDescriptorSchema } from './base_system.types.ts';
-import { DnD35EffectBundleSchema, DnD35ModifierTagConditionSchema } from './effect_system.types.ts';
+import {
+  ContentSourceOriginSchema,
+  DnD35AlignmentSchema,
+  DnD35DamageTypeSchema,
+  OnHitRiderDescriptorSchema
+} from './base_system.types.ts';
+import {
+  DnD35BonusTypeSchema,
+  DnD35ConditionalPoolBonusSchema,
+  DnD35EffectBundleSchema,
+  DnD35ModifierTagConditionSchema
+} from './effect_system.types.ts';
 
 /** Canonical D&D 3.5e special material types. */
 export const DnD35SpecialMaterialSchema = z.enum([
@@ -69,12 +79,28 @@ export const DnD35WeaponDamageRiderSchema = z.object({
 });
 export type DnD35WeaponDamageRider = z.infer<typeof DnD35WeaponDamageRiderSchema>;
 
+/** Declarative metamagic rod capability attached to an item definition. */
+export const DnD35MetamagicRodDescriptorSchema = z.object({
+  metamagicFeatId: z.string(),
+  maxSpellLevel: z.number().int().min(1).max(9),
+  usesPerDay: z.number().int().positive().default(3)
+});
+export type DnD35MetamagicRodDescriptor = z.infer<typeof DnD35MetamagicRodDescriptorSchema>;
+
 /** First-class D&D 3.5e Weapon/Armor Special Ability (Enhancement) definition (`item_enhancements.json`). */
 export const DnD35ItemEnhancementSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string(),
   appliesTo: z.array(z.enum(['melee_weapon', 'ranged_weapon', 'thrown_weapon', 'armor', 'shield'])).min(1),
+  requiredDamageTypes: z.array(DnD35DamageTypeSchema).optional(),
+  requiredMaterialTags: z.array(z.string()).default([]),
+  synergyPrerequisiteIds: z.array(z.string()).default([]),
+  isMundaneModification: z.boolean().default(false),
+  casterLevel: z.number().int().positive().optional(),
+  auraSchool: z.string().optional(),
+  requiredFeats: z.array(z.string()).default([]),
+  requiredSpells: z.array(z.string()).default([]),
   bonusEquivalent: z.number().int().min(0).max(5).default(1),
   flatCostGp: z.number().nonnegative().optional(),
   damageRiders: z.array(DnD35WeaponDamageRiderSchema).default([]),
@@ -82,6 +108,72 @@ export const DnD35ItemEnhancementSchema = z.object({
   effectBundle: DnD35EffectBundleSchema.optional()
 });
 export type DnD35ItemEnhancement = z.infer<typeof DnD35ItemEnhancementSchema>;
+
+/** Declarative Augment Crystal / socket descriptor gating attachment onto permanent item enhancements. */
+export const DnD35SocketDescriptorSchema = z.object({
+  hostCategories: z.array(z.enum(['weapon', 'armor', 'shield'])).min(1),
+  minPermanentEnhancement: z.number().int().min(0).max(5).default(0),
+  requireMasterwork: z.boolean().default(true),
+  attachAction: z.enum(['free', 'move', 'standard']).default('move'),
+  provokesAoO: z.boolean().default(false)
+});
+export type DnD35SocketDescriptor = z.infer<typeof DnD35SocketDescriptorSchema>;
+
+/** Declarative Relic activation gate (e.g. Boots of the Unending Journey true relic power). */
+export const DnD35RelicGateSchema = z.object({
+  deityId: z.string().optional(),
+  requiredFeatId: z.string().default('true_believer'),
+  minHitDice: z.number().int().positive().default(1),
+  sacrificeSpellSlotLevel: z.number().int().min(1).max(9).optional(),
+  relicEffectBundle: DnD35EffectBundleSchema
+});
+export type DnD35RelicGate = z.infer<typeof DnD35RelicGateSchema>;
+
+/** Declarative MIC Table 6-11 Common Item Effect slot affinity & pricing formula. */
+export const DnD35CommonItemEffectSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  modifierTarget: z.string(),
+  bonusType: DnD35BonusTypeSchema,
+  allowedSlots: z.array(z.string()).min(1),
+  allowedTiers: z.array(z.number().int().positive()).min(1),
+  costMultiplierGp: z.number().positive(),
+  formulaKind: z.enum(['quadratic', 'linear']).default('quadratic'),
+  casterLevelByTier: z.record(z.string(), z.number().int().positive()).default({})
+});
+export type DnD35CommonItemEffect = z.infer<typeof DnD35CommonItemEffectSchema>;
+
+/** Declarative SRD & MIC magic item crafting / pricing rules registry (`crafting_rules.json`). */
+export const DnD35CraftingRulesSchema = z.object({
+  armorMultiplierGp: z.number().positive().default(1000),
+  weaponMultiplierGp: z.number().positive().default(2000),
+  actualEnhancementCap: z.number().int().positive().default(5),
+  effectiveBonusCap: z.number().int().positive().default(10),
+  minEnhancementForSpecialAbilities: z.number().int().positive().default(1),
+  clPerEnhancement: z.number().int().positive().default(3),
+  hardnessPerPlus: z.number().int().nonnegative().default(2),
+  hpPerPlus: z.number().int().nonnegative().default(10),
+  masterworkCostsGp: z
+    .object({
+      armor: z.number().nonnegative().default(150),
+      weapon: z.number().nonnegative().default(300),
+      double_weapon: z.number().nonnegative().default(600)
+    })
+    .default({ armor: 150, weapon: 300, double_weapon: 600 }),
+  creationGoldRatio: z.number().positive().default(0.5),
+  creationXpRatio: z.number().positive().default(0.04),
+  gpPerCreationDay: z.number().positive().default(1000),
+  minCreationDays: z.number().int().positive().default(1),
+  multiAbilitySurchargeRatio: z.number().positive().default(1.5),
+  offAffinitySurchargeRatio: z.number().positive().default(1.5),
+  slotlessMultiplier: z.number().positive().default(2),
+  skillDiscountRatio: z.number().positive().default(0.9),
+  classOrAlignmentDiscountRatio: z.number().positive().default(0.7),
+  ammunitionBatchSize: z.number().int().positive().default(50),
+  itemSaveBaseDc: z.number().int().default(10),
+  commonEffects: z.record(z.string(), DnD35CommonItemEffectSchema).default({})
+});
+export type DnD35CraftingRules = z.infer<typeof DnD35CraftingRulesSchema>;
 
 /** Structured magical armament properties. */
 export const DnD35MagicalPropertiesSchema = z.object({
@@ -113,6 +205,14 @@ export const DnD35ItemDefinitionSchema = ItemDefinitionSchema.extend({
   specialMaterial: DnD35SpecialMaterialSchema.optional(),
   magicalProperties: DnD35MagicalPropertiesSchema.optional(),
   enhancements: z.array(z.string()).default([]),
+  retrieveAction: z.enum(['free', 'move', 'standard']).optional(),
+  retrieveProvokesAoO: z.boolean().optional(),
+  requiredNeutralAlignmentComponent: z.boolean().optional(),
+  allowedAlignments: z.array(DnD35AlignmentSchema).optional(),
+  socketDescriptor: DnD35SocketDescriptorSchema.optional(),
+  relicGate: DnD35RelicGateSchema.optional(),
+  conditionalPoolBonuses: z.array(DnD35ConditionalPoolBonusSchema).default([]),
+  metamagicRodDescriptor: DnD35MetamagicRodDescriptorSchema.optional(),
   effectBundle: DnD35EffectBundleSchema.optional()
 });
 export type DnD35ItemDefinition = z.infer<typeof DnD35ItemDefinitionSchema>;

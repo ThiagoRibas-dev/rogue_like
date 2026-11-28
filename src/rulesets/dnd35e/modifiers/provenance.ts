@@ -206,6 +206,7 @@ export function isArmorOrNaturalBonus(bonusType: BonusType): boolean {
   switch (bonusType) {
     case 'armor':
     case 'armor_enhancement':
+    case 'exalted':
     case 'shield':
     case 'shield_enhancement':
     case 'natural_armor':

@@ -22,6 +22,7 @@ import type {
   TilePassabilityTier,
   TileTraversalEvaluation
 } from '../types/ruleset.types.ts';
+import { CONSOLE_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { FLUID_WADING_DEPTH } from '../constants/world_chunk.constants.ts';
 import {
   getFluidByteAt,
@@ -49,7 +50,7 @@ const NORMAL_TILE_MOVEMENT_COST = 100;
 /** Minimum multiplier applied to difficult terrain (`2`). */
 const DIFFICULT_TERRAIN_MIN_MULTIPLIER = 2;
 
-const IMMOVABLE_TAG_IDS: ReadonlySet<string> = new Set(['immovable', 'trait:immovable']);
+const IMMOVABLE_TAG_IDS: ReadonlySet<string> = new Set([CONSOLE_TRAIT_TAG.ImmovableBare, CONSOLE_TRAIT_TAG.Immovable]);
 
 /**
  * Checks whether an entity is immovable via `EntityTemplate.immovable`, `TagsComponent`,

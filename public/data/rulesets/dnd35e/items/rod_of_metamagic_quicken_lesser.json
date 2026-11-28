@@ -15,6 +15,11 @@
       "rod",
       "metamagic_rod:quicken"
     ],
+    "metamagicRodDescriptor": {
+      "metamagicFeatId": "quicken_spell",
+      "maxSpellLevel": 3,
+      "usesPerDay": 3
+    },
     "spriteId": "dcss_item_rod_rod_0_new"
   }
 }

@@ -1,4 +1,5 @@
 import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { canUseTriggeredReactionThisRound, incrementTriggeredReactionUse } from '../../../systems/stance.system.ts';
 import {
@@ -9,6 +10,7 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { buildBypassTag, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { evaluateSpellScalingRule, projectSpellEffectTags } from '../magic/spell_effects.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
@@ -18,7 +20,8 @@ import { getDnD35EntityData } from '../srd_registry.ts';
 import type { DamageReductionRule, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35DamageType } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
-import { mitigateIncomingDamage } from './damage_vitality.ts';
+import { mitigateIncomingDamage, resolveEffectiveDamageReduction } from './damage_vitality.ts';
+import { resolveEffectiveEnergyResistance } from './invariant_scaling.ts';
 
 /** Maximum grid distance in tiles (`1`, i.e. 5 ft.) considered adjacent for `melee_adjacent` / `melee_or_spell_adjacent`. */
 const ADJACENT_MAX_TILE_DISTANCE = 1;
@@ -95,7 +98,11 @@ export function resolveRetaliationRiders(params: {
     const mitigated = mitigateIncomingDamage({
       rawDamage,
       damageType: dmgType,
-      attackBypassTags: ['spell', dmgType, ...(unit.bypassesDr ? ['bypass:all'] : [])],
+      attackBypassTags: [
+        CONSOLE_EFFECT_TAG.Spell,
+        dmgType,
+        ...(unit.bypassesDr ? [buildBypassTag(DR_BYPASS_KEY.All)] : [])
+      ],
       ...(effectiveDr !== undefined ? { damageReduction: effectiveDr } : {}),
       ...(params.attackerEnergyResistance !== undefined ? { energyResistance: params.attackerEnergyResistance } : {}),
       ...(params.attackerImmunities !== undefined ? { immunities: params.attackerImmunities } : {}),
@@ -213,8 +220,8 @@ export function applyPostStrikeRetaliationPhase(
     chebyshevDistanceTiles: distTiles,
     attackerName,
     defenderName,
-    attackerDr: attackerData.damageReduction,
-    attackerEnergyResistance: attackerData.energyResistance,
+    attackerDr: resolveEffectiveDamageReduction(attackerData),
+    attackerEnergyResistance: resolveEffectiveEnergyResistance(attackerData),
     attackerImmunities: attackerData.immunities,
     attackerVulnerabilities: attackerData.vulnerabilities
   });

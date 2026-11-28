@@ -4,9 +4,32 @@
  * collapsible class sections, and level-0..9 compact spell tile rows.
  */
 
+import { getComponent } from '../../../core/ecs.ts';
+import { getUnallocatedPoints } from '../../../systems/point_allocation.system.ts';
+import {
+  ComponentType,
+  type PointAllocationComponent,
+  type ResourcePoolComponent
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier } from '../abilities.ts';
+import { canAffordActionCost } from '../action_economy.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { collectActorMetaBreathFeats, resolveBreathWeaponSaveDc } from '../combat/breath_weapon_resolver.ts';
+import { DND35E_INCARNUM_KEY, DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
+import {
+  BREATH_WEAPON_POOL_PREFIX,
+  resolveActorBreathWeaponModes,
+  resolveDragonTierSnapshot
+} from '../families/dragon_tier_effects.ts';
+import { dndFloor } from '../math/multipliers.ts';
+import {
+  CHAKRA_SLOT_DEFINITIONS,
+  computeActorMeldshapingSummary,
+  resolveSoulmeldEssentiaCapacity,
+  resolveSoulmeldTeleportProfile
+} from '../magic/incarnum.ts';
+import { resolvePsionicPowerScale } from '../magic/psionics_scaling.ts';
 import {
   computeClassLevelSlotSummaries,
   getSpontaneousConversionTargets,
@@ -30,6 +53,7 @@ const BASE_SPELL_DC = 10;
 export interface QuickcastUIState {
   readonly activeModifierIds: ReadonlyArray<string>;
   readonly collapsedClassIds: ReadonlyArray<string>;
+  readonly augmentPpByPowerId?: Readonly<Record<string, number>> | undefined;
 }
 
 export interface QuickcastSpellTile {
@@ -61,9 +85,104 @@ export interface QuickcastClassSection {
   readonly rows: ReadonlyArray<QuickcastLevelRow>;
 }
 
+export interface QuickcastIncarnumTeleportAction {
+  readonly effectId: string;
+  readonly name: string;
+  readonly actionCost: string;
+  readonly rangeFt: number;
+  readonly isDisabled: boolean;
+}
+
+export interface QuickcastIncarnumReceptacle {
+  readonly meldId: string;
+  readonly meldName: string;
+  readonly allocatedPoints: number;
+  readonly capacity: number;
+  readonly boundChakraId?: string | undefined;
+  readonly boundChakraLabel?: string | undefined;
+  readonly teleportAction?: QuickcastIncarnumTeleportAction | undefined;
+  readonly summaryLine: string;
+}
+
+export interface QuickcastIncarnumSection {
+  readonly totalEssentia: number;
+  readonly unallocatedEssentia: number;
+  readonly canReallocateThisRound: boolean;
+  readonly canAffordSwift: boolean;
+  readonly isCollapsed: boolean;
+  readonly receptacles: ReadonlyArray<QuickcastIncarnumReceptacle>;
+}
+
+export interface QuickcastPsionicTile {
+  readonly effectId: string;
+  readonly powerId: string;
+  readonly powerName: string;
+  readonly discipline: string;
+  readonly level: number;
+  readonly isPla: boolean;
+  readonly basePpCost: number;
+  readonly augmentPp: number;
+  readonly maxAugmentPp: number;
+  readonly manifesterLevel: number;
+  readonly remainingUses: number;
+  readonly maxUses: number;
+  readonly actionCost: string;
+  readonly saveDc: number;
+  readonly augmentationSummary: string;
+  readonly canAugment: boolean;
+  readonly isDisabled: boolean;
+}
+
+export interface QuickcastPsionicsSection {
+  readonly powerPointsCurrent: number;
+  readonly powerPointsMax: number;
+  readonly manifesterLevel: number;
+  readonly isCollapsed: boolean;
+  readonly plaTiles: ReadonlyArray<QuickcastPsionicTile>;
+  readonly manifestedTiles: ReadonlyArray<QuickcastPsionicTile>;
+}
+
+export interface QuickcastMetaBreathToggle {
+  readonly featId: string;
+  readonly togglePoolId: string;
+  readonly name: string;
+  readonly isActive: boolean;
+  readonly canAffordFree: boolean;
+  readonly extraCooldownRounds: number;
+  readonly damageMultiplier: number;
+  readonly ongoingDamageDice?: string | undefined;
+}
+
+export interface QuickcastBreathModeTile {
+  readonly poolId: string;
+  readonly modeId: string;
+  readonly name: string;
+  readonly shape: string;
+  readonly rangeFt: number;
+  readonly damageLabel: string;
+  readonly damageTypes: ReadonlyArray<string>;
+  readonly saveType: string;
+  readonly saveDc: number;
+  readonly rechargeDice: string;
+  readonly remainingUses: number;
+  readonly maxUses: number;
+  readonly isUnlimited: boolean;
+  readonly isDisabled: boolean;
+}
+
+export interface QuickcastBreathSection {
+  readonly cooldownRemainingRounds: number;
+  readonly isCollapsed: boolean;
+  readonly metaToggles: ReadonlyArray<QuickcastMetaBreathToggle>;
+  readonly modes: ReadonlyArray<QuickcastBreathModeTile>;
+}
+
 export interface QuickcastPanelViewModel {
   readonly modifiers: ReadonlyArray<QuickcastModifierToggle>;
   readonly sections: ReadonlyArray<QuickcastClassSection>;
+  readonly incarnum?: QuickcastIncarnumSection | undefined;
+  readonly psionics?: QuickcastPsionicsSection | undefined;
+  readonly breath?: QuickcastBreathSection | undefined;
 }
 
 function makeTile(
@@ -322,5 +441,260 @@ export function buildDnD35eQuickcastModel(
     });
   }
 
-  return { modifiers, sections };
+  const incarnumSummary = computeActorMeldshapingSummary(dndData, sys);
+  const shapedIds = dndData.shapedSoulmelds ?? [];
+  let incarnum: QuickcastIncarnumSection | undefined;
+  if (incarnumSummary.totalEssentia > 0 || shapedIds.length > 0) {
+    const pointComp = getComponent(state, playerId, ComponentType.PointAllocation) as
+      PointAllocationComponent | undefined;
+    const essentiaPool = pointComp?.pools[DND35E_INCARNUM_KEY.EssentiaPoolId];
+    const totalEssentia = essentiaPool?.totalPoints ?? incarnumSummary.totalEssentia;
+    const unallocatedEssentia = essentiaPool ? getUnallocatedPoints(essentiaPool) : totalEssentia;
+    const boundByMeld = new Map<string, string>();
+    for (const [chId, mId] of Object.entries(dndData.boundSoulmelds ?? {})) {
+      boundByMeld.set(mId, chId);
+    }
+
+    const receptacles: QuickcastIncarnumReceptacle[] = shapedIds.map((meldId) => {
+      const meldDef = sys?.soulmelds?.[meldId];
+      const boundChakraId = boundByMeld.get(meldId);
+      const boundChakraLabel = boundChakraId
+        ? (CHAKRA_SLOT_DEFINITIONS[boundChakraId as keyof typeof CHAKRA_SLOT_DEFINITIONS]?.label ?? boundChakraId)
+        : undefined;
+      const allocatedPoints = essentiaPool?.allocations[meldId] ?? 0;
+      const capacity =
+        essentiaPool?.capacityByReceptacle[meldId] ??
+        resolveSoulmeldEssentiaCapacity(meldId, incarnumSummary, dndData.boundSoulmelds);
+
+      let teleportAction: QuickcastIncarnumTeleportAction | undefined;
+      if (meldDef?.teleportAbility) {
+        const tp = resolveSoulmeldTeleportProfile(dndData, pointComp, meldDef);
+        if (tp) {
+          teleportAction = {
+            effectId: `${DND35E_INCARNUM_KEY.EffectPrefixSoulmeld}${meldId}`,
+            name: meldDef.teleportAbility.name,
+            actionCost: tp.actionCost,
+            rangeFt: tp.maxRangeFt,
+            isDisabled: !canAffordActionCost(dndData.actionBudget, tp.actionCost)
+          };
+        }
+      }
+
+      return {
+        meldId,
+        meldName: meldDef?.name ?? meldId.replace(/_/g, ' '),
+        allocatedPoints,
+        capacity,
+        ...(boundChakraId !== undefined ? { boundChakraId } : {}),
+        ...(boundChakraLabel !== undefined ? { boundChakraLabel } : {}),
+        ...(teleportAction !== undefined ? { teleportAction } : {}),
+        summaryLine: meldDef?.description ?? ''
+      };
+    });
+
+    incarnum = {
+      totalEssentia,
+      unallocatedEssentia,
+      canReallocateThisRound: essentiaPool?.reallocatedThisRound !== true,
+      canAffordSwift: canAffordActionCost(dndData.actionBudget, 'swift'),
+      isCollapsed: collapsedSet.has('__incarnum__'),
+      receptacles
+    };
+  }
+
+  const poolComp = getComponent(state, playerId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const ppPool = poolComp?.pools[DND35E_PSIONICS_KEY.PowerPointsPoolId];
+  const plaEntries = dndData.psiLikeAbilities ?? [];
+  const knownPsionicClassEntries = Object.entries(dndData.knownPsionicPowersByClass ?? {}).flatMap(([, ids]) => ids);
+  const psionicsPowersReg = sys?.psionicPowers ?? {};
+  let psionics: QuickcastPsionicsSection | undefined;
+
+  if (plaEntries.length > 0 || knownPsionicClassEntries.length > 0 || (ppPool?.max ?? 0) > 0) {
+    const augmentMap = uiState.augmentPpByPowerId ?? {};
+    const plaTiles: QuickcastPsionicTile[] = [];
+    let maxObservedMl = 1;
+
+    for (const pla of plaEntries) {
+      const powerDef = psionicsPowersReg[pla.powerId];
+      if (!powerDef) continue;
+      const scale = resolvePsionicPowerScale(dndData, powerDef, { isPsiLikeAbility: true });
+      maxObservedMl = Math.max(maxObservedMl, scale.manifesterLevel);
+      const poolEntry = poolComp?.pools[`${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${pla.powerId}`];
+      const rem = poolEntry?.current ?? pla.usesPerDay;
+      const maxU = poolEntry?.max ?? pla.usesPerDay;
+      const canAct = canAffordActionCost(dndData.actionBudget, powerDef.manifestingTime);
+      plaTiles.push({
+        effectId: `${DND35E_PSIONICS_KEY.EffectPrefixPla}${powerDef.id}`,
+        powerId: powerDef.id,
+        powerName: powerDef.name,
+        discipline: powerDef.discipline,
+        level: powerDef.level,
+        isPla: true,
+        basePpCost: powerDef.basePpCost,
+        augmentPp: scale.augmentPpSpent,
+        maxAugmentPp: Math.max(0, scale.manifesterLevel - powerDef.basePpCost),
+        manifesterLevel: scale.manifesterLevel,
+        remainingUses: rem,
+        maxUses: maxU,
+        actionCost: powerDef.manifestingTime,
+        saveDc: scale.saveDc,
+        augmentationSummary: powerDef.augmentation?.summaryText ?? '',
+        canAugment: false,
+        isDisabled: rem <= 0 || !canAct
+      });
+    }
+
+    const manifestedTiles: QuickcastPsionicTile[] = [];
+    const seenManifested = new Set<string>();
+    const curPp = ppPool?.current ?? 0;
+    const maxPp = ppPool?.max ?? 0;
+
+    for (const powerId of knownPsionicClassEntries) {
+      if (seenManifested.has(powerId)) continue;
+      seenManifested.add(powerId);
+      const powerDef = psionicsPowersReg[powerId];
+      if (!powerDef) continue;
+      const baseScale = resolvePsionicPowerScale(dndData, powerDef, { isPsiLikeAbility: false, requestedAugmentPp: 0 });
+      maxObservedMl = Math.max(maxObservedMl, baseScale.manifesterLevel);
+      const maxMlAug = Math.max(0, baseScale.manifesterLevel - powerDef.basePpCost);
+      const maxPpAug = Math.max(0, curPp - powerDef.basePpCost);
+      const maxAugmentPp = powerDef.augmentation ? Math.min(maxMlAug, maxPpAug) : 0;
+      const requestedAug = Math.max(0, Math.min(maxAugmentPp, augmentMap[powerId] ?? 0));
+      const scale = resolvePsionicPowerScale(dndData, powerDef, {
+        isPsiLikeAbility: false,
+        requestedAugmentPp: requestedAug
+      });
+      const canAct = canAffordActionCost(dndData.actionBudget, powerDef.manifestingTime);
+      const effectId =
+        requestedAug > 0
+          ? `${DND35E_PSIONICS_KEY.EffectPrefixPsionic}${powerDef.id}=${requestedAug}`
+          : `${DND35E_PSIONICS_KEY.EffectPrefixPsionic}${powerDef.id}`;
+      manifestedTiles.push({
+        effectId,
+        powerId: powerDef.id,
+        powerName: powerDef.name,
+        discipline: powerDef.discipline,
+        level: powerDef.level,
+        isPla: false,
+        basePpCost: powerDef.basePpCost,
+        augmentPp: scale.augmentPpSpent,
+        maxAugmentPp,
+        manifesterLevel: scale.manifesterLevel,
+        remainingUses: curPp,
+        maxUses: maxPp,
+        actionCost: powerDef.manifestingTime,
+        saveDc: scale.saveDc,
+        augmentationSummary: powerDef.augmentation?.summaryText ?? '',
+        canAugment: powerDef.augmentation !== undefined && maxMlAug > 0,
+        isDisabled: curPp < scale.ppSpentFromPool || scale.exceedsManifesterCap || !canAct
+      });
+    }
+
+    plaTiles.sort((a, b) => a.level - b.level || a.powerName.localeCompare(b.powerName));
+    manifestedTiles.sort((a, b) => a.level - b.level || a.powerName.localeCompare(b.powerName));
+
+    psionics = {
+      powerPointsCurrent: curPp,
+      powerPointsMax: maxPp,
+      manifesterLevel: maxObservedMl,
+      isCollapsed: collapsedSet.has('__psionics__'),
+      plaTiles,
+      manifestedTiles
+    };
+  }
+
+  let breath: QuickcastBreathSection | undefined;
+  const breathResolution = resolveActorBreathWeaponModes(dndData, sys ?? undefined);
+  if (breathResolution.modes.length > 0) {
+    const bwCooldown = Math.max(0, dndData.breathCooldownRemainingRounds ?? 0);
+    const totalHd = Math.max(
+      1,
+      dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
+    );
+    const raceDef = dndData.raceId ? sys?.races?.[dndData.raceId] : undefined;
+    const tierSnap =
+      dndData.ageCategoryId && raceDef ? resolveDragonTierSnapshot(raceDef, dndData.ageCategoryId) : undefined;
+    const effSize = dag?.dagResult.effectiveSize ?? dndData.sizeCategory;
+    const canActStandard = canAffordActionCost(dndData.actionBudget, 'standard');
+    const canActFree = canAffordActionCost(dndData.actionBudget, 'free');
+    const entanglingActive = dndData.entanglingExhalationActive === true;
+
+    const metaFeats = collectActorMetaBreathFeats(dndData, sys ?? undefined);
+    const metaToggles: QuickcastMetaBreathToggle[] = metaFeats
+      .filter((f) => f.metaBreathProfile !== undefined)
+      .map((f) => {
+        const mp = f.metaBreathProfile!;
+        const poolId = f.effectBundle?.resourcePool?.poolId ?? mp.toggleId;
+        return {
+          featId: f.id,
+          togglePoolId: poolId,
+          name: mp.name,
+          isActive: entanglingActive,
+          canAffordFree: canActFree,
+          extraCooldownRounds: mp.extraCooldownRounds,
+          damageMultiplier: mp.damageMultiplier,
+          ...(mp.ongoingDamageDice !== undefined ? { ongoingDamageDice: mp.ongoingDamageDice } : {})
+        };
+      });
+
+    const activeMult = entanglingActive && metaToggles.length > 0 ? metaToggles[0]!.damageMultiplier : 1;
+
+    const breathTiles: QuickcastBreathModeTile[] = breathResolution.modes.map((mode) => {
+      const poolId = `${BREATH_WEAPON_POOL_PREFIX}${mode.modeId}`;
+      const poolEntry = poolComp?.pools[poolId];
+      const maxUses = poolEntry?.max ?? mode.usesPerDay ?? 1;
+      const isUnlimited = mode.usesPerDay === undefined && poolEntry?.unlimitedUses !== false;
+      const remainingUses = isUnlimited ? -1 : (poolEntry?.current ?? mode.usesPerDay ?? 0);
+      const saveDc = resolveBreathWeaponSaveDc(dndData, mode, totalHd, dag, sys ?? undefined);
+      const rangeFt = mode.rangeFtBySize?.[effSize] ?? mode.baseRangeFt ?? 30;
+      const baseDice =
+        mode.diceCountOverride ?? breathResolution.tierBreathDiceCount ?? tierSnap?.tier.breathDiceCount ?? 2;
+      const effectiveDice =
+        mode.effectKind === 'ephemeral_weapon'
+          ? Math.max(1, dndFloor(baseDice / 2))
+          : activeMult < 1
+            ? Math.max(1, dndFloor(baseDice * activeMult))
+            : baseDice;
+      const damageLabel =
+        mode.effectKind === 'ability_damage'
+          ? `${effectiveDice}${mode.dieType} ${mode.abilityDamageStat?.toUpperCase() ?? 'STR'} dmg`
+          : mode.effectKind === 'condition'
+            ? `${mode.applyConditionId ?? 'condition'} (${effectiveDice}${mode.dieType} rds)`
+            : mode.effectKind === 'ephemeral_weapon'
+              ? `${effectiveDice}${mode.dieType} blade (touch)`
+              : `${effectiveDice}${mode.dieType} ${mode.damageTypes.join('/')}${activeMult < 1 ? ' [½+Entangle]' : ''}`;
+
+      return {
+        poolId,
+        modeId: mode.modeId,
+        name: mode.name,
+        shape: mode.shape,
+        rangeFt,
+        damageLabel,
+        damageTypes: mode.damageTypes,
+        saveType: mode.saveType,
+        saveDc,
+        rechargeDice: mode.rechargeDice,
+        remainingUses,
+        maxUses,
+        isUnlimited,
+        isDisabled: bwCooldown > 0 || !canActStandard || (!isUnlimited && remainingUses <= 0)
+      };
+    });
+
+    breath = {
+      cooldownRemainingRounds: bwCooldown,
+      isCollapsed: collapsedSet.has('__breath__'),
+      metaToggles,
+      modes: breathTiles
+    };
+  }
+
+  return {
+    modifiers,
+    sections,
+    ...(incarnum !== undefined ? { incarnum } : {}),
+    ...(psionics !== undefined ? { psionics } : {}),
+    ...(breath !== undefined ? { breath } : {})
+  };
 }

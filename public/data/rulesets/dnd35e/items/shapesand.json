@@ -1,0 +1,17 @@
+{
+  "shapesand": {
+    "id": "shapesand",
+    "name": "Shapesand",
+    "unidentifiedName": "Jar of Black Sand",
+    "description": "Psychoreactive sand reshaped via a DC 16 Wisdom check into any non-magical tool or item fitting its 12 lb. jug volume (Sandstorm p. 102).",
+    "glyph": ",",
+    "fg": "#78716c",
+    "bg": "transparent",
+    "sourceOrigin": "non_srd",
+    "category": "tool",
+    "weight": 12,
+    "baseValue": 100,
+    "tags": ["alchemical", "mundane", "shapesand", "wis_dc:16"],
+    "spriteId": "item_coin_purse"
+  }
+}

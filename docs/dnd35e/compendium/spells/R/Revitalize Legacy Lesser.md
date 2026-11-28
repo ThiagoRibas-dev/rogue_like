@@ -1,0 +1,23 @@
+# Revitalize Legacy, Lesser
+*(Transmutation — Weapons of Legacy 17)*
+
+- **School:** Transmutation
+- **Components:** V, S
+- **Casting Time:** 1 standard action
+- **Range:** -
+- **Duration:** Instantaneous
+- **Saving Throw:** None
+- **Spell Resistance:** 
+
+---
+
+## Description
+
+No description available.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Weapons of Legacy 17

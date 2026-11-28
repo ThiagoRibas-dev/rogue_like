@@ -1,0 +1,42 @@
+{
+  "stigmata": {
+    "id": "stigmata",
+    "name": "Stigmata",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "As a full-round or standard touch action, suffer Constitution damage to heal allies for 1 HP per Hit Die per 2 CON sacrificed, restore ability damage, and neutralize poison/disease (Book of Exalted Deeds p. 46).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "nimbus_of_light"
+    },
+    "stigmataProfile": {
+      "maxConDamagePerUse": 6,
+      "stepConDamage": 2,
+      "hpPerHdPerStep": 1,
+      "abilityDamageHealPerStep": 1,
+      "grantsDiseaseAndPoisonNeutralize": true
+    },
+    "effectBundle": {
+      "bundleId": "stigmata",
+      "name": "Stigmata",
+      "category": "feat",
+      "resourcePool": {
+        "poolId": "stigmata_martyr_touch",
+        "maxBase": 1,
+        "refreshCycle": "round",
+        "actionCost": "standard",
+        "unlimitedUses": true,
+        "poolAction": {
+          "kind": "stigmata_touch_heal",
+          "maxConDamagePerUse": 6,
+          "stepConDamage": 2,
+          "hpPerHdPerStep": 1,
+          "abilityDamageHealPerStep": 1,
+          "grantsDiseaseAndPoisonNeutralize": true
+        }
+      }
+    },
+    "modifiers": []
+  }
+}

@@ -338,7 +338,7 @@ export function computeActorCarriedWeightLbs(state: GameState, entityId: EntityI
       excludedStarterOutfit = true;
       continue;
     }
-    totalLbs += itemDef.weight ?? 0;
+    totalLbs += rawDef.fixedLoadedWeightLbs ?? itemDef.weight ?? 0;
   }
   return totalLbs;
 }
