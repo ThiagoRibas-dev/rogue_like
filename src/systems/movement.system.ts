@@ -20,6 +20,7 @@ import { processApplyIntent } from './apply.system.ts';
 import { processMeleeAttackIntent } from './combat.system.ts';
 import { isPlayerControlledCompanion } from './companion_commands.system.ts';
 import { processInteractIntent } from './intent.system.ts';
+import { reportActorActionBlocked } from './feedback.system.ts';
 import { runActorMovementStep } from './lifecycle.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import {
@@ -314,7 +315,11 @@ export function processMoveIntent(
             ? 'deep water'
             : 'a wall';
       return {
-        state: addMessage(state, `Ouch! You bumped into ${obstacleName}.`, MessageLogCategory.CombatHit),
+        state: reportActorActionBlocked(state, entityId, {
+          headText: 'Blocked',
+          logMessage: `Ouch! You bumped into ${obstacleName}.`,
+          logCategory: MessageLogCategory.CombatHit
+        }),
         success: false
       };
     }
@@ -465,7 +470,14 @@ export function processMoveIntent(
 
     const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
     if (isPlayer) {
-      return { state: addMessage(state, 'Something is in the way.', MessageLogCategory.CombatHit), success: false };
+      return {
+        state: reportActorActionBlocked(state, entityId, {
+          headText: 'Blocked',
+          logMessage: 'Something is in the way.',
+          logCategory: MessageLogCategory.CombatHit
+        }),
+        success: false
+      };
     }
     return { state, success: false };
   }

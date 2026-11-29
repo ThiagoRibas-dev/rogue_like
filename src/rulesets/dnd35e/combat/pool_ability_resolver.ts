@@ -1,6 +1,7 @@
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { addComponent, consumeResourcePool, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
+import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
@@ -1040,11 +1041,10 @@ export function executeDnD35eResourcePoolAbility(
   if (poolAction?.kind === 'breath_weapon_mode' && (dndData.breathCooldownRemainingRounds ?? 0) > 0) {
     const actorName = resolveEntityDisplayName(state, actorId, 'Dragon');
     return {
-      state: addMessage(
-        state,
-        `${actorName}'s breath weapon is recharging (${dndData.breathCooldownRemainingRounds} round(s) remaining).`,
-        MessageLogCategory.System
-      ),
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Recharging',
+        logMessage: `${actorName}'s breath weapon is recharging (${dndData.breathCooldownRemainingRounds} round(s) remaining).`
+      }),
       success: false
     };
   }
@@ -1060,11 +1060,10 @@ export function executeDnD35eResourcePoolAbility(
     );
     if (!sacrificePlan) {
       return {
-        state: addMessage(
-          state,
-          `${label}: Requires an unexpended spell slot of level ${poolAction.minSlotLevel}+ to sacrifice.`,
-          MessageLogCategory.System
-        ),
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'No Spell Slots',
+          logMessage: `${label}: Requires an unexpended spell slot of level ${poolAction.minSlotLevel}+ to sacrifice.`
+        }),
         success: false
       };
     }
@@ -1093,6 +1092,8 @@ export function executeDnD35eResourcePoolAbility(
     poolAction?.kind === 'shed_negative_level_will' ||
     poolAction?.kind === 'toggle_meta_breath';
 
+  const maxUses = entry?.max ?? resolvedDesc?.poolDesc.maxBase ?? 0;
+
   const consumeActionAndCharges = (
     baseState: GameState,
     spendCharge: boolean
@@ -1104,11 +1105,10 @@ export function executeDnD35eResourcePoolAbility(
       const actionRes = consumeActionCostFromBudget(activeBudget, actionCost);
       if (!actionRes.allowed) {
         return {
-          state: addMessage(
-            baseState,
-            `${label}: ${actionRes.reason ?? `No ${actionCost} action remaining this round.`}`,
-            MessageLogCategory.System
-          ),
+          state: reportActorActionBlocked(baseState, actorId, {
+            headText: actionRes.shortLabel ?? 'No Action',
+            logMessage: `${label}: ${actionRes.reason ?? `No ${actionCost} action remaining this round.`}`
+          }),
           allowed: false
         };
       }
@@ -1124,7 +1124,10 @@ export function executeDnD35eResourcePoolAbility(
         const consumed = consumeResourcePool(next, actorId, poolId, 1);
         if (!consumed.allowed) {
           return {
-            state: addMessage(baseState, `${label}: Unable to expend pool charge.`, MessageLogCategory.System),
+            state: reportActorActionBlocked(baseState, actorId, {
+              headText: maxUses > 0 ? `0/${maxUses} Uses` : '0 Uses',
+              logMessage: `${label}: Unable to expend pool charge.`
+            }),
             allowed: false
           };
         }
@@ -1141,11 +1144,10 @@ export function executeDnD35eResourcePoolAbility(
         const totalAvailable = matchingIds.reduce((sum, mid) => sum + (currentPools?.pools[mid]?.current ?? 0), 0);
         if (totalAvailable < alternatePoolCost) {
           return {
-            state: addMessage(
-              baseState,
-              `${label}: Requires ${alternatePoolCost} uses of ${alternatePoolTag} (only ${totalAvailable} available).`,
-              MessageLogCategory.System
-            ),
+            state: reportActorActionBlocked(baseState, actorId, {
+              headText: `${totalAvailable}/${alternatePoolCost} Uses`,
+              logMessage: `${label}: Requires ${alternatePoolCost} uses of ${alternatePoolTag} (only ${totalAvailable} available).`
+            }),
             allowed: false
           };
         }
@@ -1165,7 +1167,10 @@ export function executeDnD35eResourcePoolAbility(
         }
       } else {
         return {
-          state: addMessage(baseState, `${label}: No uses remaining.`, MessageLogCategory.System),
+          state: reportActorActionBlocked(baseState, actorId, {
+            headText: maxUses > 0 ? `0/${maxUses} Uses` : '0 Uses',
+            logMessage: `${label}: No uses remaining.`
+          }),
           allowed: false
         };
       }
@@ -1210,13 +1215,26 @@ export function executeDnD35eResourcePoolAbility(
         options?.preferredPoolId
       )
     : [];
-  const hasAltCharges =
-    alternatePoolTag !== undefined &&
-    matchingAltIds.reduce((sum, mid) => sum + (poolComp?.pools[mid]?.current ?? 0), 0) >= alternatePoolCost;
+  const altTotalAvailable = alternatePoolTag
+    ? matchingAltIds.reduce((sum, mid) => sum + (poolComp?.pools[mid]?.current ?? 0), 0)
+    : 0;
+  const hasAltCharges = alternatePoolTag !== undefined && altTotalAvailable >= alternatePoolCost;
 
   if (!isUnlimitedPool && !hasOwnCharges && !hasAltCharges) {
+    if (alternatePoolTag && altTotalAvailable > 0) {
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: `${altTotalAvailable}/${alternatePoolCost} Uses`,
+          logMessage: `${label}: Requires ${alternatePoolCost} uses of ${alternatePoolTag} (only ${altTotalAvailable} available).`
+        }),
+        success: false
+      };
+    }
     return {
-      state: addMessage(state, `${label}: No uses remaining.`, MessageLogCategory.System),
+      state: reportActorActionBlocked(state, actorId, {
+        headText: maxUses > 0 ? `0/${maxUses} Uses` : '0 Uses',
+        logMessage: `${label}: No uses remaining.`
+      }),
       success: false
     };
   }

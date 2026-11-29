@@ -32,6 +32,7 @@ import {
 import { EngineMode, type EntityId, type GameState, UIMode } from '../../../types/game-state.types.ts';
 import { IntentType } from '../../../types/intents/intent.enum.ts';
 import type { Intent } from '../../../types/intents/intent.union.ts';
+import type { IntentAffordabilityEvaluation } from '../../../types/ruleset.types.ts';
 import { assertNever } from '../../../utils/assert.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { resolveItemAbilityDescriptor } from '../equipment/item_activation.ts';
@@ -684,20 +685,46 @@ export function resolveDnD35eActionEnergyCost(
   }
 }
 
-/** Checks whether an entity's current `DnD35ActionBudget` permits executing `intent` in either TB or RTwP mode. */
-export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): boolean {
+/**
+ * Evaluates whether an entity's current `DnD35ActionBudget` permits executing `intent` in either TB or RTwP mode,
+ * returning structured `headText` and `reason` metadata when blocked.
+ */
+export function evaluateDnD35eActorIntentAffordability(
+  state: GameState,
+  intent: Intent
+): IntentAffordabilityEvaluation {
   const budget = getDnD35EntityData(state, intent.entityId).actionBudget;
-  if (!budget) return true;
+  if (!budget) return { allowed: true };
 
   switch (intent.type) {
-    case IntentType.Move:
-      return (
+    case IntentType.Move: {
+      const canWalk =
         budget.canMoveFurtherThisRound &&
-        (budget.movementRemainingFt >= FEET_PER_GRID_SQUARE || budget.moveRemaining > 0 || budget.standardRemaining > 0)
-      );
+        (budget.movementRemainingFt >= FEET_PER_GRID_SQUARE ||
+          budget.moveRemaining > 0 ||
+          budget.standardRemaining > 0);
+      return canWalk
+        ? { allowed: true }
+        : {
+            allowed: false,
+            headText: '0 ft Movement',
+            reason: budget.canMoveFurtherThisRound
+              ? 'No movement remaining this round.'
+              : 'Cannot move further this round.'
+          };
+    }
     case IntentType.UseAbility: {
       if (intent.effectId === CONSOLE_ACTION_EFFECT_ID.Charge) {
-        return budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
+        const canCharge =
+          budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
+        return canCharge
+          ? { allowed: true }
+          : {
+              allowed: false,
+              headText: 'No Full-Round Action',
+              reason:
+                '[Charge] Charge requires a Full-Round action (both Standard and Move actions available and 0 ft moved).'
+            };
       }
       const parsedItemAbility = parseItemAbilityEffectId(intent.effectId);
       if (parsedItemAbility) {
@@ -707,29 +734,39 @@ export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): b
           parsedItemAbility.abilityId
         );
         const cost = match?.ability.actionCost ?? 'standard';
-        if (cost === 'free' || cost === 'none') return true;
-        if (cost === 'swift' || cost === 'immediate') return budget.swiftRemaining >= 1;
-        if (cost === 'move') return budget.moveRemaining > 0 || budget.standardRemaining > 0;
-        if (cost === 'full_round') return budget.standardRemaining >= 1 && budget.moveRemaining >= 1;
         if (
+          cost === 'standard' &&
           state.targetingMode?.active &&
           (state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
             state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbActivatePla) &&
           state.targetingMode.context.spellId
         ) {
           const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[state.targetingMode.context.spellId];
-          return consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard').allowed;
+          const pRes = consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard');
+          return pRes.allowed ? { allowed: true } : { allowed: false, headText: pRes.shortLabel, reason: pRes.reason };
         }
-        return budget.standardRemaining >= 1;
+        const res = consumeActionCostFromBudget(budget, cost);
+        return res.allowed
+          ? { allowed: true }
+          : {
+              allowed: false,
+              headText: res.shortLabel,
+              reason: match ? `${match.ability.name}: Required ${cost} action unavailable.` : res.reason
+            };
       }
       const parsedRealloc = parseReallocatePointsEffectId(intent.effectId);
       if (parsedRealloc && parsedRealloc.poolId === DND35E_INCARNUM_KEY.EssentiaPoolId) {
         const pointComp = getComponent(state, intent.entityId, ComponentType.PointAllocation) as
           PointAllocationComponent | undefined;
-        return (
-          budget.swiftRemaining >= 1 &&
-          pointComp?.pools[DND35E_INCARNUM_KEY.EssentiaPoolId]?.reallocatedThisRound !== true
-        );
+        if (pointComp?.pools[DND35E_INCARNUM_KEY.EssentiaPoolId]?.reallocatedThisRound === true) {
+          return {
+            allowed: false,
+            headText: 'Already Reallocated',
+            reason: 'Essentia can only be reallocated once per round.'
+          };
+        }
+        const res = consumeActionCostFromBudget(budget, 'swift');
+        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
       if (intent.effectId.startsWith(DND35E_INCARNUM_KEY.EffectPrefixSoulmeld)) {
         const meldId = intent.effectId.slice(DND35E_INCARNUM_KEY.EffectPrefixSoulmeld.length);
@@ -739,13 +776,26 @@ export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): b
         const resolvedTp = meldDef
           ? resolveSoulmeldTeleportProfile(getDnD35EntityData(state, intent.entityId), pointComp, meldDef)
           : undefined;
-        if (!resolvedTp) return false;
-        return consumeActionCostFromBudget(budget, resolvedTp.actionCost).allowed;
+        if (!resolvedTp) {
+          return {
+            allowed: false,
+            headText: 'Cannot Activate',
+            reason: 'Soulmeld teleportation profile is not active.'
+          };
+        }
+        const res = consumeActionCostFromBudget(budget, resolvedTp.actionCost);
+        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
       const parsedPsionic = parsePsionicEffectId(intent.effectId);
       if (parsedPsionic) {
         const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[parsedPsionic.powerId];
-        if (!powerDef) return false;
+        if (!powerDef) {
+          return {
+            allowed: false,
+            headText: 'Unknown Power',
+            reason: `Unknown psionic power "${parsedPsionic.powerId}".`
+          };
+        }
         const dndData = getDnD35EntityData(state, intent.entityId);
         const isPla = parsedPsionic.mode === 'pla';
         const scaled = resolvePsionicPowerScale(dndData, powerDef, {
@@ -754,26 +804,65 @@ export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): b
             ? { requestedAugmentPp: parsedPsionic.explicitAugmentPp }
             : {})
         });
-        if (scaled.exceedsManifesterCap) return false;
+        if (scaled.exceedsManifesterCap) {
+          return {
+            allowed: false,
+            headText: 'Exceeds ML Cap',
+            reason: `${powerDef.name}: Total expenditure (${powerDef.basePpCost + (parsedPsionic.explicitAugmentPp ?? 0)} PP) exceeds Manifester Level cap (${scaled.manifesterLevel}).`
+          };
+        }
         const poolComp = getComponent(state, intent.entityId, ComponentType.ResourcePool) as
           ResourcePoolComponent | undefined;
         const poolId = isPla
           ? `${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${powerDef.id}`
           : DND35E_PSIONICS_KEY.PowerPointsPoolId;
         const chargeCost = isPla ? 1 : scaled.ppSpentFromPool;
-        if ((poolComp?.pools[poolId]?.current ?? 0) < chargeCost) return false;
-        return consumeActionCostFromBudget(budget, powerDef.manifestingTime).allowed;
+        const currentPool = poolComp?.pools[poolId]?.current ?? 0;
+        if (currentPool < chargeCost) {
+          return {
+            allowed: false,
+            headText: isPla ? '0 Uses' : 'No Power Points',
+            reason: isPla
+              ? `${powerDef.name}: No daily Psi-Like Ability uses remaining.`
+              : `${powerDef.name}: Insufficient Power Points (requires ${chargeCost} PP, have ${currentPool}).`
+          };
+        }
+        const res = consumeActionCostFromBudget(budget, powerDef.manifestingTime);
+        return res.allowed
+          ? { allowed: true }
+          : {
+              allowed: false,
+              headText: res.shortLabel,
+              reason: `${powerDef.name}: Required ${powerDef.manifestingTime} action is unavailable.`
+            };
+      }
+      if (intent.effectId.startsWith(DND35E_MANEUVER_KEY.EffectPrefixManeuver)) {
+        const mId = intent.effectId.slice(DND35E_MANEUVER_KEY.EffectPrefixManeuver.length);
+        const mDef = getDnD35SystemContent(state.campaign)?.maneuvers?.[mId];
+        if (!mDef) return { allowed: true };
+        const res = consumeActionCostFromBudget(budget, mDef.actionCost);
+        return res.allowed
+          ? { allowed: true }
+          : {
+              allowed: false,
+              headText: res.shortLabel,
+              reason: `Cannot initiate ${mDef.name}: requires a ${mDef.actionCost} action.`
+            };
       }
       if (intent.effectId === 'harrier_harry') {
-        return budget.swiftRemaining >= 1;
+        const res = consumeActionCostFromBudget(budget, 'swift');
+        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
       if (intent.effectId === 'channel_spell' || intent.effectId.startsWith('channel_spell:')) {
-        return budget.moveRemaining > 0 || budget.standardRemaining > 0;
+        const res = consumeActionCostFromBudget(budget, 'move');
+        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
       if (intent.effectId.startsWith(DND35E_SPELL_KEY.EffectPrefixSpellAbility)) {
         const rest = intent.effectId.slice(DND35E_SPELL_KEY.EffectPrefixSpellAbility.length);
         const sep = rest.indexOf(':');
-        if (sep <= 0 || sep >= rest.length - 1) return false;
+        if (sep <= 0 || sep >= rest.length - 1) {
+          return { allowed: false, headText: 'Cannot Use', reason: 'Invalid spell ability identifier.' };
+        }
         const spellId = rest.slice(0, sep);
         const abilityId = rest.slice(sep + 1);
         const statusComp = getComponent(state, intent.entityId, ComponentType.StatusEffects) as
@@ -784,8 +873,15 @@ export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): b
           spellId,
           abilityId
         );
-        if (!entry?.ability.rangedTouchRay) return false;
-        return consumeActionCostFromBudget(budget, entry.ability.actionCost).allowed;
+        if (!entry?.ability.rangedTouchRay) {
+          return {
+            allowed: false,
+            headText: 'Cannot Use',
+            reason: 'Active spell ray ability is no longer available.'
+          };
+        }
+        const res = consumeActionCostFromBudget(budget, entry.ability.actionCost);
+        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
       const poolId = intent.effectId.startsWith(CONSOLE_EFFECT_ID_PREFIX.Pool)
         ? intent.effectId.slice(CONSOLE_EFFECT_ID_PREFIX.Pool.length)
@@ -798,24 +894,32 @@ export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): b
         : intent.effectId.startsWith('shapeshift')
           ? 'swift'
           : 'standard';
-      if (actionCost === 'free' || actionCost === 'none') return true;
-      if (actionCost === 'swift' || actionCost === 'immediate') return budget.swiftRemaining >= 1;
-      if (actionCost === 'move') return budget.moveRemaining > 0 || budget.standardRemaining > 0;
       if (actionCost === 'full_round') {
-        return budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
+        const canFullRound =
+          budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
+        return canFullRound
+          ? { allowed: true }
+          : {
+              allowed: false,
+              headText: 'No Full-Round Action',
+              reason: 'Requires a Full-Round action (both Standard and Move actions available and 0 ft moved).'
+            };
       }
       if (
+        actionCost === 'standard' &&
         state.targetingMode?.active &&
         (state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
           state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbActivatePla) &&
         state.targetingMode.context.spellId
       ) {
         const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[state.targetingMode.context.spellId];
-        return consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard').allowed;
+        const pRes = consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard');
+        return pRes.allowed ? { allowed: true } : { allowed: false, headText: pRes.shortLabel, reason: pRes.reason };
       }
-      return budget.standardRemaining >= 1;
+      const res = consumeActionCostFromBudget(budget, actionCost);
+      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
     }
-    case IntentType.MeleeAttack:
+    case IntentType.MeleeAttack: {
       if (
         state.targetingMode?.active &&
         (state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
@@ -823,18 +927,31 @@ export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): b
         state.targetingMode.context.spellId
       ) {
         const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[state.targetingMode.context.spellId];
-        return consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard').allowed;
+        const pRes = consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard');
+        return pRes.allowed ? { allowed: true } : { allowed: false, headText: pRes.shortLabel, reason: pRes.reason };
       }
-      return budget.standardRemaining >= 1;
-    case IntentType.Apply:
+      const res = consumeStandardActionFromBudget(budget);
+      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
+    }
+    case IntentType.Apply: {
       if (isFreeTradeModeIntent(state, intent) || intent.verb === 'talk') {
-        return true;
+        return { allowed: true };
       }
       if (intent.verb === 'order_harry') {
-        return budget.swiftRemaining >= 1;
+        const res = consumeActionCostFromBudget(budget, 'swift');
+        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
       if (intent.verb === 'charge') {
-        return budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
+        const canCharge =
+          budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
+        return canCharge
+          ? { allowed: true }
+          : {
+              allowed: false,
+              headText: 'No Full-Round Action',
+              reason:
+                '[Charge] Charge requires a Full-Round action (both Standard and Move actions available and 0 ft moved).'
+            };
       }
       if (
         state.targetingMode?.active &&
@@ -843,28 +960,43 @@ export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): b
         state.targetingMode.context.spellId
       ) {
         const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[state.targetingMode.context.spellId];
-        return consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard').allowed;
+        const pRes = consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard');
+        return pRes.allowed ? { allowed: true } : { allowed: false, headText: pRes.shortLabel, reason: pRes.reason };
       }
-      return budget.standardRemaining >= 1;
-    case IntentType.FireAimed:
+      const res = consumeStandardActionFromBudget(budget);
+      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
+    }
+    case IntentType.FireAimed: {
       if (
         state.targetingMode?.active &&
         (state.targetingMode.context?.verb === DND35E_REACTION_KEY.VerbImmediateEvadeTeleport ||
           state.targetingMode.context?.verb === 'order_harry')
       ) {
-        return budget.swiftRemaining >= 1;
+        const res = consumeActionCostFromBudget(budget, 'swift');
+        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
       if (state.targetingMode?.active && state.targetingMode.context?.verb === 'channel_spell') {
-        return budget.moveRemaining > 0 || budget.standardRemaining > 0;
+        const res = consumeActionCostFromBudget(budget, 'move');
+        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
       if (state.targetingMode?.active && state.targetingMode.context?.verb === 'charge') {
-        return budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
+        const canCharge =
+          budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
+        return canCharge
+          ? { allowed: true }
+          : {
+              allowed: false,
+              headText: 'No Full-Round Action',
+              reason:
+                '[Charge] Charge requires a Full-Round action (both Standard and Move actions available and 0 ft moved).'
+            };
       }
       if (state.targetingMode?.active && state.targetingMode.context?.verb === 'initiate_maneuver') {
         const mId = state.targetingMode.context.convertedSpellId;
         const mDef = mId ? getDnD35SystemContent(state.campaign)?.maneuvers?.[mId] : undefined;
         const mCost = mDef?.actionCost ?? 'standard';
-        return consumeActionCostFromBudget(budget, mCost).allowed;
+        const res = consumeActionCostFromBudget(budget, mCost);
+        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
       if (
         state.targetingMode?.active &&
@@ -877,8 +1009,15 @@ export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): b
         const resolvedTp = meldDef
           ? resolveSoulmeldTeleportProfile(getDnD35EntityData(state, intent.entityId), pointComp, meldDef)
           : undefined;
-        if (!resolvedTp) return false;
-        return consumeActionCostFromBudget(budget, resolvedTp.actionCost).allowed;
+        if (!resolvedTp) {
+          return {
+            allowed: false,
+            headText: 'Cannot Activate',
+            reason: 'Soulmeld teleportation profile is not active.'
+          };
+        }
+        const res = consumeActionCostFromBudget(budget, resolvedTp.actionCost);
+        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
       if (
         state.targetingMode?.active &&
@@ -887,7 +1026,8 @@ export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): b
         state.targetingMode.context.spellId
       ) {
         const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[state.targetingMode.context.spellId];
-        return consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard').allowed;
+        const pRes = consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard');
+        return pRes.allowed ? { allowed: true } : { allowed: false, headText: pRes.shortLabel, reason: pRes.reason };
       }
       if (
         state.targetingMode?.active &&
@@ -903,22 +1043,29 @@ export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): b
           state.targetingMode.context.spellId,
           state.targetingMode.context.slotId
         );
-        return consumeActionCostFromBudget(budget, entry?.ability.actionCost ?? 'standard').allowed;
+        const res = consumeActionCostFromBudget(budget, entry?.ability.actionCost ?? 'standard');
+        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
-      return budget.standardRemaining >= 1;
-    case IntentType.EquipItem:
+      const res = consumeStandardActionFromBudget(budget);
+      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
+    }
+    case IntentType.EquipItem: {
       if (
         budget.quickDrawContainerUsedThisRound !== true &&
         hasEquippedQuickDrawContainer(state, intent.entityId) &&
         isItemEligibleForQuickDrawContainer(state, intent.entityId, intent.itemIndex)
       ) {
-        return true;
+        return { allowed: true };
       }
-      return budget.moveRemaining > 0 || budget.standardRemaining > 0;
+      const res = consumeMoveActionFromBudget(budget);
+      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
+    }
     case IntentType.PickUp:
     case IntentType.UnequipItem:
-    case IntentType.Interact:
-      return budget.moveRemaining > 0 || budget.standardRemaining > 0;
+    case IntentType.Interact: {
+      const res = consumeMoveActionFromBudget(budget);
+      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
+    }
     case IntentType.Wait:
     case IntentType.ChangeArea:
     case IntentType.Drop:
@@ -957,10 +1104,15 @@ export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): b
     case IntentType.ToggleAutomap:
     case IntentType.SetAutomapNote:
     case IntentType.ToggleCartridgeModal:
-      return true;
+      return { allowed: true };
     default:
       return assertNever(intent);
   }
+}
+
+/** Checks whether an entity's current `DnD35ActionBudget` permits executing `intent` in either TB or RTwP mode. */
+export function canDnD35eActorPerformIntent(state: GameState, intent: Intent): boolean {
+  return evaluateDnD35eActorIntentAffordability(state, intent).allowed;
 }
 
 /** Returns true if the entity has already expended any movement or action resources in its active round budget. */

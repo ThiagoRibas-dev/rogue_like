@@ -185,6 +185,15 @@ export interface RulesetSystemFileDescriptor {
 }
 
 /**
+ * Structured result returned by pre-action intent affordability evaluation (`evaluateActorIntentAffordability`).
+ */
+export interface IntentAffordabilityEvaluation {
+  readonly allowed: boolean;
+  readonly headText?: string | undefined;
+  readonly reason?: string | undefined;
+}
+
+/**
  * Domain-Driven Contract implemented by every pluggable Ruleset Cartridge (`src/rulesets/<rulesetId>/`).
  */
 export interface RulesetContract {
@@ -375,6 +384,16 @@ export interface RulesetContract {
     baseEnergyCost: number,
     preActionState?: GameState
   ): { readonly state: GameState; readonly energyCost: number };
+
+  /**
+   * Optional hook returning a structured affordability evaluation (`allowed`, compact `headText`
+   * for above-actor sprite feedback, and detailed `reason` for Chronicle logging) for a candidate
+   * Intent during an actor's active turn.
+   * @param state The current GameState.
+   * @param intent Candidate Intent to evaluate.
+   * @returns Structured `IntentAffordabilityEvaluation`.
+   */
+  evaluateActorIntentAffordability?(state: GameState, intent: Intent): IntentAffordabilityEvaluation;
 
   /**
    * Optional hook checking whether an actor currently has sufficient intra-turn action resources

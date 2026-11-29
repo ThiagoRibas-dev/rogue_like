@@ -7,6 +7,7 @@
  */
 
 import { addComponent, getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
@@ -106,7 +107,11 @@ export function executeHarrierHarryCommand(
   const harrierId = findActiveHarrierCompanion(state, masterId, DND35E_ABILITY_TAG.CompanionHarry);
   if (harrierId === undefined) {
     return {
-      state: addMessage(state, 'Harry: No active Harrier companion available.', MessageLogCategory.System),
+      state: reportActorActionBlocked(state, masterId, {
+        headText: 'No Companion',
+        logMessage: 'Harry: No active Harrier companion available.',
+        dedupeKey: `${masterId}:harry:no_companion`
+      }),
       success: false
     };
   }
@@ -122,7 +127,11 @@ export function executeHarrierHarryCommand(
     !isHostile(state, masterId, targetEnemyId)
   ) {
     return {
-      state: addMessage(state, 'Harry: Target must be a living hostile creature.', MessageLogCategory.System),
+      state: reportActorActionBlocked(state, masterId, {
+        headText: 'Invalid Target',
+        logMessage: 'Harry: Target must be a living hostile creature.',
+        dedupeKey: `${masterId}:harry:invalid_target`
+      }),
       success: false
     };
   }
@@ -139,11 +148,11 @@ export function executeHarrierHarryCommand(
   );
   if (distFt > HARRIER_COMMAND_RANGE_FT) {
     return {
-      state: addMessage(
-        state,
-        `Harry: Target is ${distFt} ft away (must be within ${HARRIER_COMMAND_RANGE_FT} ft).`,
-        MessageLogCategory.System
-      ),
+      state: reportActorActionBlocked(state, masterId, {
+        headText: 'Out of Range',
+        logMessage: `Harry: Target is ${distFt} ft away (must be within ${HARRIER_COMMAND_RANGE_FT} ft).`,
+        dedupeKey: `${masterId}:harry:range`
+      }),
       success: false
     };
   }
@@ -153,7 +162,11 @@ export function executeHarrierHarryCommand(
   const swRes = consumeActionCostFromBudget(activeBudget, 'swift');
   if (!swRes.allowed) {
     return {
-      state: addMessage(state, `Harry: ${swRes.reason ?? 'No Swift action remaining.'}`, MessageLogCategory.System),
+      state: reportActorActionBlocked(state, masterId, {
+        headText: swRes.shortLabel ?? 'No Swift Action',
+        logMessage: `Harry: ${swRes.reason ?? 'No Swift action remaining.'}`,
+        dedupeKey: `${masterId}:harry:action`
+      }),
       success: false
     };
   }

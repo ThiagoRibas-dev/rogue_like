@@ -1,4 +1,5 @@
 import { getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
@@ -61,6 +62,7 @@ const CHARGE_BLOCKING_CONDITIONS: ReadonlySet<string> = new Set([
 /** Structured validation output produced by `validateChargeLine`. */
 export interface ChargeValidationResult {
   readonly valid: boolean;
+  readonly shortLabel?: string | undefined;
   readonly reason?: string | undefined;
   readonly stepDeltas: ReadonlyArray<{ readonly dx: number; readonly dy: number }>;
   readonly totalDistanceFt: number;
@@ -158,8 +160,9 @@ export function validateChargeLine(
   attackerId: EntityId,
   defenderId: EntityId
 ): ChargeValidationResult {
-  const fail = (reason: string): ChargeValidationResult => ({
+  const fail = (reason: string, shortLabel = 'Cannot Charge'): ChargeValidationResult => ({
     valid: false,
+    shortLabel,
     reason,
     stepDeltas: [],
     totalDistanceFt: 0,
@@ -167,7 +170,7 @@ export function validateChargeLine(
   });
 
   if (attackerId === defenderId) {
-    return fail('Cannot Charge yourself.');
+    return fail('Cannot Charge yourself.', 'Invalid Target');
   }
 
   const attackerFighter = getComponent(state, attackerId, ComponentType.Fighter) as FighterComponent | undefined;
@@ -179,7 +182,7 @@ export function validateChargeLine(
     return fail('Attacker cannot act.');
   }
   if (!defenderFighter || defenderFighter.hp <= 0 || !defenderPos) {
-    return fail('Charge requires a living target.');
+    return fail('Charge requires a living target.', 'Invalid Target');
   }
 
   const attackerOverlay = getComponent(state, attackerId, ComponentType.PropertyOverlay) as
@@ -192,13 +195,13 @@ export function validateChargeLine(
   const budget = attackerData.actionBudget;
   if (budget) {
     if (budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 0) {
-      return fail('Charge requires a Full-Round Action with no prior movement this round.');
+      return fail('Charge requires a Full-Round Action with no prior movement this round.', 'No Full-Round Action');
     }
   }
 
   const attackerEval = evaluateDnD35eEntityDAG(state, attackerId);
   if (attackerEval && !attackerEval.canAttack) {
-    return fail('Cannot Charge while in Total Defense stance.');
+    return fail('Cannot Charge while in Total Defense stance.', 'Total Defense');
   }
   if (attackerEval?.canCharge === false) {
     return fail('Current condition prevents executing a Charge.');
@@ -221,7 +224,7 @@ export function validateChargeLine(
   const attackerZ = attackerPos.z ?? 0;
   const defenderZ = defenderPos.z ?? 0;
   if (attackerZ !== defenderZ && (movementModes?.fly === undefined || movementModes.fly <= 0)) {
-    return fail('Cannot Charge across elevation tiers without flight.');
+    return fail('Cannot Charge across elevation tiers without flight.', 'Path Blocked');
   }
 
   const hStartDistFt = measureFootprintToFootprintDistanceFt(
@@ -237,7 +240,7 @@ export function validateChargeLine(
   const feetPerZ = state.campaign.rules.map.feetPerZLevel ?? FEET_PER_GRID_SQUARE;
   const startDistFt = Math.max(hStartDistFt, Math.abs(attackerZ - defenderZ) * feetPerZ);
   if (startDistFt <= reachFt) {
-    return fail('Too close to Charge; requires moving at least 10 ft in a straight line.');
+    return fail('Too close to Charge; requires moving at least 10 ft in a straight line.', 'Too Close');
   }
 
   const tacticalSpeedFt = computeActorTacticalChargeSpeedFt(state, attackerId, movementModes);
@@ -269,7 +272,7 @@ export function validateChargeLine(
     const nextX = simPos.x + step.dx;
     const nextY = simPos.y + step.dy;
     if (!isInMapBounds(state.map, nextX, nextY)) {
-      return fail('Charge path leaves the map.');
+      return fail('Charge path leaves the map.', 'Path Blocked');
     }
 
     const placement = resolveMovementFootprintPlacement({
@@ -282,10 +285,10 @@ export function validateChargeLine(
         canChargeTraverseTile(tileDef, movementModes, ignoresDifficultTerrain, state, tx, ty)
     });
     if (!placement.valid) {
-      return fail('Charge line is blocked by an obstacle or difficult terrain.');
+      return fail('Charge line is blocked by an obstacle or difficult terrain.', 'Path Blocked');
     }
     if (placement.isSqueezing) {
-      return fail('Cannot Charge while squeezing through a narrow space.');
+      return fail('Cannot Charge while squeezing through a narrow space.', 'Path Blocked');
     }
 
     const occupancy = evaluateFootprintOccupancy({
@@ -298,7 +301,7 @@ export function validateChargeLine(
       targetH: placement.height
     });
     if (occupancy.blocked) {
-      return fail('Charge line is obstructed by another creature.');
+      return fail('Charge line is obstructed by another creature.', 'Path Blocked');
     }
 
     const isDiag = step.dx !== 0 && step.dy !== 0;
@@ -342,13 +345,16 @@ export function validateChargeLine(
     defH
   );
   if (!isWithinMeleeReachBand(endDistFt, reachBand)) {
-    return fail('Charge target cannot be reached along a clear straight line.');
+    return fail('Charge target cannot be reached along a clear straight line.', 'Path Blocked');
   }
   if (validSteps.length < CHARGE_MIN_STEPS || totalDistanceFt < CHARGE_MOVEMENT_MIN_FT) {
-    return fail('Charge requires moving at least 10 ft (2 squares) in a straight line.');
+    return fail('Charge requires moving at least 10 ft (2 squares) in a straight line.', 'Too Close');
   }
   if (totalDistanceFt > maxChargeDistanceFt) {
-    return fail(`Charge distance (${totalDistanceFt} ft) exceeds 2x tactical speed (${maxChargeDistanceFt} ft).`);
+    return fail(
+      `Charge distance (${totalDistanceFt} ft) exceeds 2x tactical speed (${maxChargeDistanceFt} ft).`,
+      'Out of Range'
+    );
   }
 
   return {
@@ -376,11 +382,10 @@ export function initiateDnD35eChargeTargeting(
   const budget = dndData.actionBudget;
   if (budget && (budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 0)) {
     return {
-      state: addMessage(
-        state,
-        'Charge requires a Full-Round Action with no prior movement this round.',
-        MessageLogCategory.System
-      ),
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'No Full-Round Action',
+        logMessage: 'Charge requires a Full-Round Action with no prior movement this round.'
+      }),
       success: false
     };
   }
@@ -455,11 +460,11 @@ export function executeDnD35eChargeAction(
   const validation = validateChargeLine(state, attackerId, defenderId);
   if (!validation.valid) {
     return {
-      state: addMessage(
-        state,
-        `[Charge] ${validation.reason ?? 'Cannot Charge target.'}`,
-        MessageLogCategory.CombatMiss
-      ),
+      state: reportActorActionBlocked(state, attackerId, {
+        headText: validation.shortLabel ?? 'Cannot Charge',
+        logMessage: `[Charge] ${validation.reason ?? 'Cannot Charge target.'}`,
+        logCategory: MessageLogCategory.CombatMiss
+      }),
       success: false
     };
   }

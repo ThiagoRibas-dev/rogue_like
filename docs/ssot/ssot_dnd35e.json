@@ -1015,6 +1015,7 @@
       "hydrateEntityRoundActionBudget",
       "finalizeBudgetAfterAction",
       "resolveDnD35eActionEnergyCost",
+      "evaluateDnD35eActorIntentAffordability",
       "canDnD35eActorPerformIntent",
       "hasDnD35eActorActedThisTurn",
       "hasDnD35eActorMovementInProgress"

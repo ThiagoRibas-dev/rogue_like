@@ -5,6 +5,7 @@
  */
 
 import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,
@@ -201,7 +202,15 @@ export function channelSpellIntoWeapon(
 
   if (!isWeaponEquippedByActor(state, actorId, weaponEntityId)) {
     const msg = `${profile.name}: Weapon must be equipped to channel a spell into it.`;
-    return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'No Melee Weapon',
+        logMessage: msg,
+        dedupeKey: `${actorId}:channel_spell:no_weapon`
+      }),
+      success: false,
+      reason: msg
+    };
   }
 
   const itemComp = getComponent(state, weaponEntityId, ComponentType.Item) as ItemComponent | undefined;
@@ -210,7 +219,15 @@ export function channelSpellIntoWeapon(
     itemDef?.tags.includes('ranged') || itemDef?.tags.includes('bow') || itemDef?.tags.includes('crossbow');
   if (!itemComp || !itemDef || itemDef.category !== 'weapon' || isRangedWeapon) {
     const msg = `${profile.name}: Target item must be an equipped melee weapon.`;
-    return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'No Melee Weapon',
+        logMessage: msg,
+        dedupeKey: `${actorId}:channel_spell:no_weapon`
+      }),
+      success: false,
+      reason: msg
+    };
   }
 
   const spell = sysContent?.spells?.[spellId];
@@ -221,12 +238,28 @@ export function channelSpellIntoWeapon(
 
   if (!profile.allowedCastTimes.includes(spell.castingTime)) {
     const msg = `${profile.name}: Cannot channel ${spell.name} (casting time "${spell.castingTime}" disallowed).`;
-    return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Invalid Spell',
+        logMessage: msg,
+        dedupeKey: `${actorId}:channel_spell:invalid:${spellId}`
+      }),
+      success: false,
+      reason: msg
+    };
   }
 
   if (profile.requiresCreatureTarget && spell.range === 'personal') {
     const msg = `${profile.name}: Only spells that target creatures (not personal range) can be channeled.`;
-    return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Invalid Spell',
+        logMessage: msg,
+        dedupeKey: `${actorId}:channel_spell:invalid:${spellId}`
+      }),
+      success: false,
+      reason: msg
+    };
   }
 
   const dndData = getDnD35EntityData(state, actorId);
@@ -246,7 +279,15 @@ export function channelSpellIntoWeapon(
     const actionRes = consumeActionCostFromBudget(activeBudget, profile.actionCost);
     if (!actionRes.allowed) {
       const msg = `${profile.name}: ${actionRes.reason ?? `No ${profile.actionCost} action remaining.`}`;
-      return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: actionRes.shortLabel ?? 'No Action',
+          logMessage: msg,
+          dedupeKey: `${actorId}:channel_spell:action`
+        }),
+        success: false,
+        reason: msg
+      };
     }
     nextBudget = actionRes.budget;
   }
@@ -267,7 +308,15 @@ export function channelSpellIntoWeapon(
   );
   if (!slotRes.ok) {
     const msg = slotRes.reason ?? `${profile.name}: No unexpended spell slot for ${spell.name}.`;
-    return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'No Spell Slots',
+        logMessage: msg,
+        dedupeKey: `${actorId}:channel_spell:slots:${spellId}`
+      }),
+      success: false,
+      reason: msg
+    };
   }
 
   const casterDag = evaluateDnD35eEntityDAG(state, actorId);

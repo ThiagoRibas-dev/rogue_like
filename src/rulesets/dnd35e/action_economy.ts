@@ -106,9 +106,16 @@ export function createRoundActionBudget(options: {
 export function consumeStandardActionFromBudget(budget: DnD35ActionBudget): {
   readonly allowed: boolean;
   readonly budget: DnD35ActionBudget;
+  readonly shortLabel?: string | undefined;
+  readonly reason?: string | undefined;
 } {
   if (budget.standardRemaining < 1) {
-    return { allowed: false, budget };
+    return {
+      allowed: false,
+      budget,
+      shortLabel: 'No Standard Action',
+      reason: 'No Standard action remaining this round.'
+    };
   }
   const nextStd = budget.standardRemaining - 1;
   const movedAlready = budget.distanceMovedThisRoundFt > 0;
@@ -136,6 +143,8 @@ export function consumeStandardActionFromBudget(budget: DnD35ActionBudget): {
 export function consumeMoveActionFromBudget(budget: DnD35ActionBudget): {
   readonly allowed: boolean;
   readonly budget: DnD35ActionBudget;
+  readonly shortLabel?: string | undefined;
+  readonly reason?: string | undefined;
 } {
   if (budget.moveRemaining > 0) {
     const nextMove = budget.moveRemaining - 1;
@@ -165,7 +174,12 @@ export function consumeMoveActionFromBudget(budget: DnD35ActionBudget): {
       }
     };
   }
-  return { allowed: false, budget };
+  return {
+    allowed: false,
+    budget,
+    shortLabel: 'No Move Action',
+    reason: 'No Move (or Standard) action remaining this round.'
+  };
 }
 
 /**
@@ -174,12 +188,17 @@ export function consumeMoveActionFromBudget(budget: DnD35ActionBudget): {
  *
  * @param budget Current round action budget.
  * @param actionCost Declarative action cost category.
- * @returns Resolution object indicating whether the action was permitted and the updated budget.
+ * @returns Resolution object indicating whether the action was permitted, the updated budget, and structured failure labels.
  */
 export function consumeActionCostFromBudget(
   budget: DnD35ActionBudget,
   actionCost: 'standard' | 'move' | 'full_round' | 'swift' | 'immediate' | 'free' | 'none'
-): { readonly allowed: boolean; readonly budget: DnD35ActionBudget; readonly reason?: string } {
+): {
+  readonly allowed: boolean;
+  readonly budget: DnD35ActionBudget;
+  readonly shortLabel?: string | undefined;
+  readonly reason?: string | undefined;
+} {
   switch (actionCost) {
     case 'free':
     case 'none':
@@ -189,23 +208,43 @@ export function consumeActionCostFromBudget(
       const res = useImmediateAction(budget, true);
       return res.allowed
         ? { allowed: true, budget: res.budget }
-        : { allowed: false, budget, reason: 'No Swift/Immediate Action remaining this round.' };
+        : {
+            allowed: false,
+            budget,
+            shortLabel: actionCost === 'immediate' ? 'No Immediate Action' : 'No Swift Action',
+            reason: 'No Swift/Immediate Action remaining this round.'
+          };
     }
     case 'move': {
       const res = consumeMoveActionFromBudget(budget);
       return res.allowed
         ? { allowed: true, budget: res.budget }
-        : { allowed: false, budget, reason: 'No Move Action remaining this round.' };
+        : {
+            allowed: false,
+            budget,
+            shortLabel: 'No Move Action',
+            reason: 'No Move Action remaining this round.'
+          };
     }
     case 'standard': {
       const res = consumeStandardActionFromBudget(budget);
       return res.allowed
         ? { allowed: true, budget: res.budget }
-        : { allowed: false, budget, reason: 'No Standard Action remaining this round.' };
+        : {
+            allowed: false,
+            budget,
+            shortLabel: 'No Standard Action',
+            reason: 'No Standard Action remaining this round.'
+          };
     }
     case 'full_round': {
       if (budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 0) {
-        return { allowed: false, budget, reason: 'Requires a Full-Round Action (Standard + Move remaining).' };
+        return {
+          allowed: false,
+          budget,
+          shortLabel: 'No Full-Round Action',
+          reason: 'Requires a Full-Round Action (Standard + Move remaining).'
+        };
       }
       return {
         allowed: true,

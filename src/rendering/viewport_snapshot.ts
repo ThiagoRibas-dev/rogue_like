@@ -345,7 +345,8 @@ export function buildViewportSnapshot(state: GameState, viewportW: number, viewp
       color: effect.color,
       vx,
       vy,
-      inViewport
+      inViewport,
+      ...(effect.anchor !== undefined ? { anchor: effect.anchor } : {})
     };
   });
 

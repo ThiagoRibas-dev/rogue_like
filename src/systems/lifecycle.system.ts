@@ -5,7 +5,7 @@ import { getRuleset } from '../rulesets/registry.ts';
 import { ComponentType, type AIComponent, type TacticalDoctrineComponent } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
-import type { DisplacementContext } from '../types/ruleset.types.ts';
+import type { DisplacementContext, IntentAffordabilityEvaluation } from '../types/ruleset.types.ts';
 import { processActorBreathTick } from './breath.system.ts';
 import { tickCorpseDecay } from './corpse.system.ts';
 import { processCrossingsTick } from './crossing.system.ts';
@@ -171,6 +171,25 @@ export function resolveActorActionEnergyCost(
 }
 
 /**
+ * Evaluates whether an actor currently has sufficient intra-turn action resources in the active ruleset
+ * to execute `intent`, returning a structured `{ allowed, headText?, reason? }` payload for pre-action gating.
+ *
+ * @param state Current immutable GameState.
+ * @param intent Candidate Intent to evaluate.
+ * @returns Structured `IntentAffordabilityEvaluation`.
+ */
+export function evaluateActorIntentAffordability(state: GameState, intent: Intent): IntentAffordabilityEvaluation {
+  const ruleset = getRuleset(state.campaign?.manifest?.rulesetId);
+  if (ruleset.evaluateActorIntentAffordability) {
+    return ruleset.evaluateActorIntentAffordability(state, intent);
+  }
+  if (ruleset.canActorPerformIntent) {
+    return { allowed: ruleset.canActorPerformIntent(state, intent) };
+  }
+  return { allowed: true };
+}
+
+/**
  * Checks whether an actor currently has sufficient intra-turn action resources in the active ruleset
  * to execute `intent`. Defaults to `true` when the ruleset does not enforce intra-turn budgets.
  *
@@ -179,11 +198,7 @@ export function resolveActorActionEnergyCost(
  * @returns True if the actor can perform the intent.
  */
 export function canActorPerformIntent(state: GameState, intent: Intent): boolean {
-  const ruleset = getRuleset(state.campaign?.manifest?.rulesetId);
-  if (ruleset.canActorPerformIntent) {
-    return ruleset.canActorPerformIntent(state, intent);
-  }
-  return true;
+  return evaluateActorIntentAffordability(state, intent).allowed;
 }
 
 /**

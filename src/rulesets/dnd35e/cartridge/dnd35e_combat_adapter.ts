@@ -1,6 +1,7 @@
 import { addComponent, getComponent, removeComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { absorbDamageIntoDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
+import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import {
   appendInteractionFrame,
   createInteractionChain,
@@ -89,25 +90,52 @@ export function resolveDnD35eMeleeAttack(
     const reachCheck = isTargetWithinMeleeReach(state, attackerId, defenderId);
     if (!reachCheck.inReach) {
       return {
-        state: addMessage(
-          state,
-          `Target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`,
-          MessageLogCategory.System
-        ),
+        state: reportActorActionBlocked(state, attackerId, {
+          headText: 'Out of Reach',
+          logMessage: `Target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`
+        }),
         success: false
       };
     }
   }
 
+  const preAttackerEval = evaluateDnD35eEntityDAG(state, attackerId);
+  if (preAttackerEval && !preAttackerEval.canAttack) {
+    return {
+      state: reportActorActionBlocked(state, attackerId, {
+        headText: 'Total Defense',
+        logMessage: 'Cannot attack while in Total Defense stance!',
+        logCategory: MessageLogCategory.CombatMiss
+      }),
+      success: false
+    };
+  }
+
+  const preAttackerData = getDnD35EntityData(state, attackerId);
+  const preActionBudget =
+    preAttackerData.actionBudget ??
+    (state.engineMode === EngineMode.RTwP ? hydrateEntityRoundActionBudget(state, attackerId) : undefined);
+  if (options?.skipActionBudgetCheck !== true && preActionBudget && preActionBudget.standardRemaining < 1) {
+    return {
+      state: reportActorActionBlocked(state, attackerId, {
+        headText: 'No Standard Action',
+        logMessage: 'No Standard action remaining to attack this round.'
+      }),
+      success: false
+    };
+  }
+
   if (!targetFighter && targetStructural) {
     if (options?.allowStructuralTarget === false) {
       return {
-        state: addMessage(state, 'Cannot target inanimate objects with this strike.', MessageLogCategory.System),
+        state: reportActorActionBlocked(state, attackerId, {
+          headText: 'Invalid Target',
+          logMessage: 'Cannot target inanimate objects with this strike.'
+        }),
         success: false
       };
     }
-    const attackerEval = evaluateDnD35eEntityDAG(state, attackerId);
-    const primaryStrike = attackerEval?.attackRoutine.strikes[0];
+    const primaryStrike = preAttackerEval?.attackRoutine.strikes[0];
     const diceTotal = primaryStrike ? Math.max(1, evaluateDiceExpression(primaryStrike.weaponDice).total) : 1;
     const extraManeuverDice = options?.strikeOverlay?.extraDamageDice
       ? Math.max(0, evaluateDiceExpression(options.strikeOverlay.extraDamageDice).total)
@@ -135,12 +163,20 @@ export function resolveDnD35eMeleeAttack(
       bypassAllHardness,
       ...(weaponMaterialTag !== undefined ? { weaponMaterialTag } : {})
     });
-    const atkName = resolveEntityDisplayName(objRes.state, attackerId, 'Attacker');
-    const objName = resolveEntityDisplayName(objRes.state, defenderId, 'the object');
+    let structuralNextState = objRes.state;
+    if (options?.skipActionBudgetCheck !== true && preActionBudget) {
+      const stdRes = consumeStandardActionFromBudget(preActionBudget);
+      structuralNextState = setDnD35EntityData(structuralNextState, attackerId, {
+        ...getDnD35EntityData(structuralNextState, attackerId),
+        actionBudget: stdRes.budget
+      });
+    }
+    const atkName = resolveEntityDisplayName(structuralNextState, attackerId, 'Attacker');
+    const objName = resolveEntityDisplayName(structuralNextState, defenderId, 'the object');
     const maneuverSuffix = options?.strikeOverlay?.maneuverName ? ` with ${options.strikeOverlay.maneuverName}` : '';
     const msg = `${atkName} strikes ${objName}${maneuverSuffix} for ${objRes.evaluation.netDamage} structural damage (${objRes.remainingHp}/${objRes.evaluation.effectiveMaxHp} HP remaining, hardness ${objRes.evaluation.effectiveHardness}).`;
     return {
-      state: addMessage(objRes.state, msg, MessageLogCategory.CombatHit),
+      state: addMessage(structuralNextState, msg, MessageLogCategory.CombatHit),
       success: true
     };
   }
@@ -252,7 +288,11 @@ export function resolveDnD35eMeleeAttack(
 
   if (!attackerEval.canAttack) {
     return {
-      state: addMessage(activeState, 'Cannot attack while in Total Defense stance!', MessageLogCategory.CombatMiss),
+      state: reportActorActionBlocked(activeState, attackerId, {
+        headText: 'Total Defense',
+        logMessage: 'Cannot attack while in Total Defense stance!',
+        logCategory: MessageLogCategory.CombatMiss
+      }),
       success: false
     };
   }
@@ -261,7 +301,13 @@ export function resolveDnD35eMeleeAttack(
     attackerData.actionBudget ??
     (activeState.engineMode === EngineMode.RTwP ? hydrateEntityRoundActionBudget(activeState, attackerId) : undefined);
   if (options?.skipActionBudgetCheck !== true && actionBudget && actionBudget.standardRemaining < 1) {
-    return { state: activeState, success: false };
+    return {
+      state: reportActorActionBlocked(activeState, attackerId, {
+        headText: 'No Standard Action',
+        logMessage: 'No Standard action remaining to attack this round.'
+      }),
+      success: false
+    };
   }
 
   const distanceMovedFt = actionBudget?.distanceMovedThisRoundFt ?? 0;

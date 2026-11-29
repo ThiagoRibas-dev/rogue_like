@@ -3,6 +3,7 @@ import type { ApplyIntent } from '../types/intents/interaction.intents.ts';
 import { ComponentType, type ItemComponent, type PositionComponent } from '../types/components.types.ts';
 import { addComponent, getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
+import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { getBresenhamLine } from '../utils/grid.ts';
 import { getTileDefAt } from '../map/map_accessor.ts';
@@ -30,7 +31,12 @@ export function processWandZap(state: GameState, intent: ApplyIntent): { state: 
   if (activeRuleset.validateWandActivation) {
     const wandValidation = activeRuleset.validateWandActivation(state, intent.entityId, intent.toolEntityId);
     if (!wandValidation.allowed) {
-      return { state: wandValidation.state, success: false };
+      return {
+        state: reportActorActionBlocked(wandValidation.state, intent.entityId, {
+          headText: 'Activation Failed'
+        }),
+        success: false
+      };
     }
   }
 
@@ -63,7 +69,10 @@ export function processWandZap(state: GameState, intent: ApplyIntent): { state: 
   const currentCharges = itemComp.charges ?? zappable.charges ?? zappable.currentCharges ?? zappable.maxCharges;
   if (currentCharges !== undefined && currentCharges <= 0) {
     return {
-      state: addMessage(state, `The ${itemName} has no charges remaining.`, MessageLogCategory.System),
+      state: reportActorActionBlocked(state, intent.entityId, {
+        headText: '0 Charges',
+        logMessage: `The ${itemName} has no charges remaining.`
+      }),
       success: false
     };
   }

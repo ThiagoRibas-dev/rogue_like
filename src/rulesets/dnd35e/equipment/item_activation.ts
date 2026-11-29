@@ -1,5 +1,6 @@
 import { CONSOLE_EFFECT_ID_PREFIX } from '../../../constants/protocol_keys.constants.ts';
 import { addComponent, consumeResourcePool, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,
@@ -10,19 +11,14 @@ import {
   type ResourcePoolComponent
 } from '../../../types/components.types.ts';
 import { EngineMode, type EntityId, type GameState } from '../../../types/game-state.types.ts';
-import {
-  consumeMoveActionFromBudget,
-  consumeStandardActionFromBudget,
-  createRoundActionBudget,
-  grantExtraActionToBudget
-} from '../action_economy.ts';
+import { consumeActionCostFromBudget, createRoundActionBudget, grantExtraActionToBudget } from '../action_economy.ts';
 import {
   getDnD35EntityData,
   getDnD35ItemDefinition,
   getDnD35ItemsRegistry,
   setDnD35EntityData
 } from '../srd_registry.ts';
-import type { DnD35ActionBudget, StatModifier } from '../types/dnd35e.types.ts';
+import type { StatModifier } from '../types/dnd35e.types.ts';
 import {
   type DnD35ActivatedAbilityDescriptor,
   type DnD35ItemDefinition,
@@ -82,39 +78,6 @@ export function resolveItemAbilityDescriptor(
   return undefined;
 }
 
-function consumeAbilityActionFromBudget(
-  budget: DnD35ActionBudget,
-  actionCost: DnD35ActivatedAbilityDescriptor['actionCost']
-): { readonly allowed: boolean; readonly budget: DnD35ActionBudget } {
-  switch (actionCost) {
-    case 'free':
-    case 'none':
-      return { allowed: true, budget };
-    case 'swift':
-    case 'immediate':
-      if (budget.swiftRemaining < 1) return { allowed: false, budget };
-      return {
-        allowed: true,
-        budget: { ...budget, swiftRemaining: budget.swiftRemaining - 1, hasActedThisRound: true }
-      };
-    case 'move':
-      return consumeMoveActionFromBudget(budget);
-    case 'standard':
-      return consumeStandardActionFromBudget(budget);
-    case 'full_round':
-      if (budget.standardRemaining < 1 || budget.moveRemaining < 1) return { allowed: false, budget };
-      return {
-        allowed: true,
-        budget: {
-          ...budget,
-          standardRemaining: budget.standardRemaining - 1,
-          moveRemaining: budget.moveRemaining - 1,
-          hasActedThisRound: true
-        }
-      };
-  }
-}
-
 /**
  * Activates a declarative item or enhancement ability (e.g. *Belt of Battle* action grants or *Blurring* armor),
  * consuming action budget + item `ResourcePoolComponent` charges and applying granted budget actions or overlays.
@@ -131,14 +94,23 @@ export function activateEquippedItemAbility(
   const isCarried = inv?.items.includes(itemEntityId) ?? false;
   if (!isEquipped && !isCarried) {
     return {
-      state: addMessage(state, 'You do not possess that item.', MessageLogCategory.System),
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Not Carried',
+        logMessage: 'You do not possess that item.'
+      }),
       success: false
     };
   }
 
   const match = resolveItemAbilityDescriptor(state, itemEntityId, abilityId);
   if (!match) {
-    return { state: addMessage(state, 'Item ability is unavailable.', MessageLogCategory.System), success: false };
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Unavailable',
+        logMessage: 'Item ability is unavailable.'
+      }),
+      success: false
+    };
   }
 
   let nextState = state;
@@ -149,14 +121,13 @@ export function activateEquippedItemAbility(
   let nextBudget = dndData.actionBudget;
   if (nextState.engineMode === EngineMode.TurnBased) {
     const activeBudget = dndData.actionBudget ?? createRoundActionBudget({ dexModifier: 0 });
-    const actRes = consumeAbilityActionFromBudget(activeBudget, ability.actionCost);
+    const actRes = consumeActionCostFromBudget(activeBudget, ability.actionCost);
     if (!actRes.allowed) {
       return {
-        state: addMessage(
-          nextState,
-          `${ability.name}: Required ${ability.actionCost} action unavailable.`,
-          MessageLogCategory.System
-        ),
+        state: reportActorActionBlocked(nextState, actorId, {
+          headText: actRes.shortLabel ?? 'No Action',
+          logMessage: `${ability.name}: Required ${ability.actionCost} action unavailable.`
+        }),
         success: false
       };
     }
@@ -187,12 +158,13 @@ export function activateEquippedItemAbility(
     }
     const spent = consumeResourcePool(nextState, itemEntityId, poolId, chargeCost);
     if (!spent.allowed) {
+      const currentCharges = itemPools?.pools[poolId]?.current ?? 0;
+      const maxCharges = itemPools?.pools[poolId]?.max ?? resourcePool?.maxBase ?? chargeCost;
       return {
-        state: addMessage(
-          nextState,
-          `${itemName}: Insufficient charges for ${ability.name}.`,
-          MessageLogCategory.System
-        ),
+        state: reportActorActionBlocked(nextState, actorId, {
+          headText: `${currentCharges}/${maxCharges} Charges`,
+          logMessage: `${itemName}: Insufficient charges for ${ability.name}.`
+        }),
         success: false
       };
     }

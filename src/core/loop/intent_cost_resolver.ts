@@ -9,7 +9,8 @@ import { pushTelemetryEvents } from '../telemetry.ts';
 import { recordTurnSample } from '../performance.ts';
 import { getEffectiveStats } from '../../utils/stats.ts';
 import type { GameEvent } from '../../types/events.types.ts';
-import { resolveActorActionEnergyCost } from '../../systems/lifecycle.system.ts';
+import { reportActorActionBlocked } from '../../systems/feedback.system.ts';
+import { evaluateActorIntentAffordability, resolveActorActionEnergyCost } from '../../systems/lifecycle.system.ts';
 import { updateExploredTiles } from '../../systems/map.system.ts';
 import { evaluateAutoPause } from '../auto_pause.ts';
 import { getTileDefAt } from '../../map/map_accessor.ts';
@@ -32,6 +33,23 @@ import { processTier2LocalCadence } from '../simulation_cadence.ts';
  */
 export function applyIntentWithCost(state: GameState, intent: Intent): ActionResult {
   const turnTime0 = performance.now();
+  const isImmediateIntent = 'isImmediate' in intent && intent.isImmediate;
+  if (!isImmediateIntent) {
+    const afford = evaluateActorIntentAffordability(state, intent);
+    if (!afford.allowed) {
+      const blockedState = reportActorActionBlocked(state, intent.entityId, {
+        headText: afford.headText ?? 'No Action',
+        logMessage: afford.reason ?? 'Not enough actions remaining this round.'
+      });
+      return {
+        state: blockedState,
+        success: false,
+        energyCost: 0,
+        events: []
+      };
+    }
+  }
+
   const posBefore = getComponent(state, intent.entityId, ComponentType.Position);
   const result = dispatchAction(state, intent);
   let nextState = result.state;

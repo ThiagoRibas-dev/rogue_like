@@ -11,6 +11,7 @@ import {
   getEntitiesAtPosition,
   resolveEntityDisplayName
 } from '../../../core/ecs.ts';
+import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
 import {
@@ -121,18 +122,20 @@ export function executeDnD35eSpellCast(
   const subPlan = planMetamagicSubstitutions(state, casterId, castContext, baseSpellLevel, book, sysContent);
   if (!subPlan.ok) {
     return {
-      state: addMessage(state, subPlan.reason ?? 'Metamagic substitution failed.', MessageLogCategory.System),
+      state: reportActorActionBlocked(state, casterId, {
+        headText: subPlan.shortLabel ?? 'No Uses',
+        logMessage: subPlan.reason ?? 'Metamagic substitution failed.'
+      }),
       success: false
     };
   }
   const metaValidation = validateMetamagicForSpell(spell, subPlan.effectiveMetamagicFeatIds, sysContent);
   if (!metaValidation.valid) {
     return {
-      state: addMessage(
-        state,
-        metaValidation.reason ?? 'Metamagic cannot modify this spell.',
-        MessageLogCategory.System
-      ),
+      state: reportActorActionBlocked(state, casterId, {
+        headText: 'Invalid Metamagic',
+        logMessage: metaValidation.reason ?? 'Metamagic cannot modify this spell.'
+      }),
       success: false
     };
   }
@@ -193,11 +196,10 @@ export function executeDnD35eSpellCast(
   const distTiles = Math.round(minDistanceFt / FEET_PER_GRID_SQUARE);
   if (spell.range !== 'personal' && distTiles > maxRangeTiles) {
     return {
-      state: addMessage(
-        state,
-        `${spell.name} is out of range (${distTiles} > ${maxRangeTiles} tiles).`,
-        MessageLogCategory.System
-      ),
+      state: reportActorActionBlocked(state, casterId, {
+        headText: 'Out of Range',
+        logMessage: `${spell.name} is out of range (${distTiles} > ${maxRangeTiles} tiles).`
+      }),
       success: false
     };
   }
@@ -283,7 +285,10 @@ export function executeDnD35eSpellCast(
   );
   if (!actionRes.allowed) {
     return {
-      state: addMessage(state, actionRes.reason ?? 'Cannot cast spell right now.', MessageLogCategory.System),
+      state: reportActorActionBlocked(state, casterId, {
+        headText: actionRes.shortLabel ?? 'No Action',
+        logMessage: actionRes.reason ?? 'Cannot cast spell right now.'
+      }),
       success: false
     };
   }
@@ -298,11 +303,10 @@ export function executeDnD35eSpellCast(
           : abState.base + abState.inherentBonus - abState.damage - abState.drain - abState.tempPenalty;
       if (effScore === null || effScore <= 1) {
         return {
-          state: addMessage(
-            state,
-            `${spell.name} requires a ${cost.ability.toUpperCase()} sacrifice the caster cannot pay.`,
-            MessageLogCategory.System
-          ),
+          state: reportActorActionBlocked(state, casterId, {
+            headText: 'Low Ability Score',
+            logMessage: `${spell.name} requires a ${cost.ability.toUpperCase()} sacrifice the caster cannot pay.`
+          }),
           success: false
         };
       }
@@ -312,7 +316,10 @@ export function executeDnD35eSpellCast(
   const slotRes = expendCasterSpellSlot(book, spell, castContext, meta.slotBump, state, casterId, sysContent);
   if (!slotRes.ok) {
     return {
-      state: addMessage(state, slotRes.reason ?? 'No slot available.', MessageLogCategory.System),
+      state: reportActorActionBlocked(state, casterId, {
+        headText: 'No Spell Slots',
+        logMessage: slotRes.reason ?? 'No slot available.'
+      }),
       success: false
     };
   }

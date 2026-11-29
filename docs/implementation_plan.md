@@ -1,253 +1,484 @@
-# Milestone 199 (Phase 52): Complete Remaining Legacy Protocol Literal Sweep, HD-by-HD Matrix Migration & Extended Validator Parity
+# Implementation Plan — Milestone 200: Player Resource-Exhaustion & Blocked-Action Sprite Feedback + Pre-Action Affordability SPOC (Phase 52)
 
-Completes the Phase 52 hygiene sweep by migrating all 84 remaining raw protocol string literals onto the canonical `as const` Protocol Key Registries, converting the 5 legacy range-bucketed HD scaling tables (`celestial.json`, `fiendish.json`, `ogre.json`, `owlbear.json`, `wolf.json`) to explicit HD-by-HD matrices, fixing the SRD `fiendish.json` DR/subtype bug and `syncAppliedTemplatesForTotalHd` DR/resistance re-sync gap, and adding automated validator cross-checks and ESLint guardrails.
+## 1. Architectural Compliance & Mandatory Tables
 
----
-
-## User Review & Critical Decisions
-
-> [!IMPORTANT]
-> Because the Phase 1 questionnaire was dismissed, this plan adopts the recommended architectural defaults aligned with `AGENTS.md` §5 and the Level-20 Benchmark preliminary research (`docs/dnd35e/L20_BENCHMARK_PRELIMINARY_RESEARCH.md` §7.1 #2):
-> - **Clean Schema Cutover to HD-by-HD Matrices:** Replaces legacy `hdTieredScaling` and `advancementRanges` range-bucket arrays with explicit HD-by-HD `Record<string, Entry>` maps (`hdScalingByHd` on templates and `advancementByHd` on racial HD progressions), matching `plaUnlocksByHd` and `classes/*.json`.
-> - **SRD `fiendish.json` Fix & `syncAppliedTemplatesForTotalHd` Parity:** Fixes `fiendish.json` so `DR 10/magic` unlocks at `12+ HD` (instead of `8 HD`) and removes the erroneous `"evil"` subtype addition (matching Remi's `celestial.json`), while updating `syncAppliedTemplatesForTotalHd` to re-sync HD-scaled template `damageReduction` and `energyResistance` whenever an actor's total HD changes.
-> - **Blocking Validator & ESLint Guardrails:** Enforces registered protocol keys (`trait:*`, `armor:*`, `load:*`, `alignment:*`, `lang:*`, `bypass:*`) in `scripts/run-validator.ts` (while keeping Tier 3 content-ID tags open per Rule #21) and bans raw `'bypass:*'`, `'natural_limb:*'`, `'item_ability:*'`, and `'pool:*'` string literals in `.eslintrc.cjs`.
-
----
-
-## 1. Single-Point-of-Contact (SPOC) & Reuse Table (Rule #23)
+### A. Single-Point-of-Contact (SPOC) & Reuse Table (`AGENTS.md` Rule #23)
 
 | Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | :--- | :--- | :--- | :--- |
-| **Tier 1 & Tier 2 Protocol Key Vocabulary & Validator Sets** | `src/constants/protocol_keys.constants.ts` & `src/rulesets/dnd35e/constants/protocol_keys.constants.ts` (**Extend**) | All 26 `.ts` files with remaining raw protocol literals + `scripts/run-validator.ts`. | Eliminates 84 scattered `'trait:*'`, `'type:*'`, `'subtype:*'`, `'feature:*'`, `'status:*'`, `'rule:*'`, and `'armor:*'` string literals across combat, spatial, progression, builder, and DAG modules. |
-| **Template HD-by-HD Matrix Resolution (`hdScalingByHd`)** | `resolveTemplateHdMatrixEntry(template, effectiveTotalHd)` in `src/rulesets/dnd35e/templates.ts` (**Create / Consolidate**) | `applyCreatureTemplate` AND `syncAppliedTemplatesForTotalHd` (`src/rulesets/dnd35e/templates.ts`). | Eliminates range-bucket iteration (`minHd`/`maxHd`) and fixes the split-brain gap where `syncAppliedTemplatesForTotalHd` updated SR/PR/PLAs on level-up/drain without updating HD-scaled template DR and energy resistances. |
-| **Monster HD-by-HD Advancement Lookup (`advancementByHd`)** | `advanceMonsterByHitDice(archetype, targetHitDice)` in `src/rulesets/dnd35e/creature_advancement.ts` (**Extend**) | `advanceMonsterByHitDice` + `hydrateArchetypeFromRace` (`race_hydrator.ts`). | Replaces `advancementRanges` range-bucket scanning with $O(1)$ `advancementByHd[String(clampedTargetHd)]` lookup. |
-| **Ruleset JSON Protocol Tag Validation** | `validateRulesetProtocolTags(inner, relFilename, errors)` in `scripts/run-validator.ts` (**Extend**) | `validateRulesetsDiskParity` (`scripts/run-validator.ts`). | Prevents typos in `trait:*`, `armor:*`, `load:*`, `alignment:*`, and `lang:*` tags across `grantedTags`, `tags`, and recursive `condition` blocks without restricting Tier 3 custom tags. |
+| **SPOC #1: Deterministic Above-Actor Floating Feedback & Chronicle Log** | **Create** `addAboveActorFloatingText` & `reportActorActionBlocked` in `src/systems/feedback.system.ts`; **Extend** `VisualEffect` (`game-state.types.ts`), `VisualEffectDTO` (`viewport_snapshot.types.ts`, `viewport_snapshot.ts`), `renderVisualEffectsOverlay` (`vfx_overlay.ui.ts`), and `.visual-effect--above-actor` (`layout.css`). | `intent_cost_resolver.ts`, `movement.system.ts`, `apply.system.ts`, `zap.system.ts`, `dnd35e_combat_adapter.ts`, `item_activation.ts`, `maneuver_resolver.ts`, `pool_ability_resolver.ts`, `spell_cast_resolver.ts`, `charge_resolver.ts`, `channel_spell.ts`, `harrier_orders.ts`, `psionics_resolver.ts`, `incarnum.ts`. | Prevents calling `addFloatingText` (`damage.system.ts`) on failed/blocked actions (which consumes `3` `ROT.RNG` rolls per call and corrupts seed determinism), prevents multi-tile off-center head labels, and prevents DOM node spam on held keys via `dedupeKey`. |
+| **SPOC #2: 5-Tier Action Cost Consumption with Short Head-Text Labels** | **Extend** `consumeActionCostFromBudget` (and tier helpers `consumeStandardActionFromBudget`, `consumeMoveActionFromBudget`, `consumeSwiftActionFromBudget`, `consumeImmediateActionFromBudget`) in `src/rulesets/dnd35e/action_economy.ts` and `consumeSpellActionBudget` in `src/rulesets/dnd35e/magic/spell_cast_helpers.ts` with `shortLabel?: string`. | `dnd35e_turn_budget.ts`, `item_activation.ts`, `maneuver_resolver.ts`, `pool_ability_resolver.ts`, `channel_spell.ts`, `harrier_orders.ts`, `psionics_resolver.ts`, `incarnum.ts`. | **Evicts** private duplicate `consumeAbilityActionFromBudget` in `src/rulesets/dnd35e/equipment/item_activation.ts` and eliminates ad-hoc `if (cost === 'swift') ...` chains in `dnd35e_turn_budget.ts`. |
+| **SPOC #3: Pre-Dispatch Intent Affordability Gate** | **Create** `evaluateActorIntentAffordability` in `src/systems/lifecycle.system.ts` + `RulesetContract.evaluateActorIntentAffordability` (`src/types/ruleset.types.ts`) + `evaluateDnD35eActorIntentAffordability` (`src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts`); **Gate** `applyIntentWithCost` (`src/core/loop/intent_cost_resolver.ts`). | `applyIntentWithCost` (`intent_cost_resolver.ts`), `canActorPerformIntent` (`lifecycle.system.ts`), `canDnD35eActorPerformIntent` (`dnd35e_turn_budget.ts`). | Prevents `dispatchAction` from mutating world/inventory state when the actor has `0` actions/movement for `PickUp`, `EquipItem`, `UnequipItem`, `Interact`, `Apply`, or `Move`, and prevents `resolveDnD35eActionEnergyCost` from prematurely ending the player's turn via `clearBudgetAndEndRound` while other action tiers remain. |
+| **SPOC #4: Pre-Reaction Melee Attack Budget, Stance & Structural Object Gate** | **Extend** `resolveDnD35eMeleeAttack` in `src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts`. | All melee attacks (`processMeleeAttackIntent`, bump-to-attack in `movement.system.ts`, `executeDnD35eChargeAction`, `executeDnD35eManeuverInitiation`). | Prevents `evaluateOffTurnImmediateReactions` (`before_melee_attack`, e.g., *Abrupt Jaunt*) from firing on an attack the attacker cannot afford (`standardRemaining < 1`) or cannot execute (*Total Defense*), and prevents free `0`-Standard-action structural object attacks. |
 
----
+### B. Cascading Effects Matrix (`AGENTS.md` Rule #15)
 
-## 2. Cascading Effects Matrix (Rule #15)
-
-| Change | Upstream (Callers, Producers, Data Authors) | Downstream (Consumers, Renderers, Validators, Saves) | Lateral (Mirrors, Sibling Content, Docs, Tests) |
+| Change | Upstream | Downstream | Lateral |
 | :--- | :--- | :--- | :--- |
-| **1. Protocol Key Registry Expansion & 26-File Sweep** | `src/constants/protocol_keys.constants.ts`, `src/rulesets/dnd35e/constants/protocol_keys.constants.ts`. | `combat_acf_riders.ts`, `semantic_tags.ts`, `semantic_tags_context.ts`, `floor_hazard_resolver.ts`, `dag_resolver.ts`, `combat_exchange_phases.ts`, `combat_exchange_pipeline.ts`, `bull_rush_resolver.ts`, `charge_resolver.ts`, `invariant_enforcement.ts`, `breath_weapon_resolver.ts`, `attack_routine.ts`, `flanking_graph.ts`, `light_exposure.ts`, `dnd35e_dag_adapter.ts`, `dnd35e_combat_adapter.ts`, `dnd35e_ruleset.ts`, `races.ts`, `templates.ts`, `spell_cast_resolver.ts`, `spell_cast_effects.ts`, `counterspell_interrupt.ts`, `ledger_features_spells.ts`, `builder_draft_prereq_context.ts`, `builder_prereq_proficiencies.ts`, `corpse.system.ts`. | `scripts/run-validator.ts`, `.eslintrc.cjs`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`. |
-| **2. `hdTieredScaling` -> `hdScalingByHd` Matrix Migration** | `public/data/rulesets/dnd35e/templates/{celestial,fiendish}.json`, `DnD35TemplateSchema` (`creature_system.types.ts`). | `applyCreatureTemplate` & `syncAppliedTemplatesForTotalHd` (`templates.ts`), `scripts/run-validator.ts`. | `tests/currency_trade_and_campaign.test.ts`, `tests/phase51_phaseF4_l20_benchmark.test.tsx` (Remi L20 Celestial Raven), `tests/phase52_m199_protocol_hygiene.test.ts`. |
-| **3. `advancementRanges` -> `advancementByHd` Matrix Migration** | `public/data/rulesets/dnd35e/races/{ogre,owlbear,wolf}.json` (+ removal of empty `"advancementRanges": []` from sibling `races/*.json`), `DnD35AdvancementHdEntrySchema` (`base_system.types.ts`, `creature_system.types.ts`). | `advanceMonsterByHitDice` (`creature_advancement.ts`), `race_hydrator.ts`, `archetype_resolver.ts`, `dragon_synthesizer.ts`, `elemental_synthesizer.ts`. | `tests/dnd35e_phase22_bestiary.test.ts`, `tests/phase52_m199_protocol_hygiene.test.ts`. |
-| **4. Extended Validator Cross-Checks & ESLint Guardrail** | `VALID_DND35E_TRAIT_TAGS`, `VALID_DND35E_ARMOR_TAGS`, `VALID_DND35E_LOAD_TAGS`, `VALID_DND35E_ALIGNMENT_TAGS`, `isValidConsoleLangTag`. | `scripts/run-validator.ts`, `.eslintrc.cjs`. | `public/data/rulesets/dnd35e/item_enhancements.json` (`restful` tag cleanup), `docs/MILESTONES.md`. |
+| **`VisualEffect` / `VisualEffectDTO` (`anchor`, `dedupeKey`)** | `addAboveActorFloatingText`, `reportActorActionBlocked` (`feedback.system.ts`), `addFloatingText` (`damage.system.ts`) | `buildViewportSnapshot` (`viewport_snapshot.ts`), `renderVisualEffectsOverlay` (`vfx_overlay.ui.ts`), `.visual-effect--above-actor` (`layout.css`) | `docs/ssot/ssot_console.json`, `docs/SSOT_CONSOLE.md` |
+| **`consumeActionCostFromBudget` (`shortLabel` field)** | `action_economy.ts`, `spell_cast_helpers.ts` | `evaluateDnD35eActorIntentAffordability`, `item_activation.ts`, `maneuver_resolver.ts`, `pool_ability_resolver.ts`, `channel_spell.ts`, `harrier_orders.ts`, `psionics_resolver.ts`, `incarnum.ts` | `tests/dnd35e_action_economy.test.ts` |
+| **`evaluateActorIntentAffordability` & `applyIntentWithCost` gate** | `turn.system.ts`, `rtwp.system.ts`, tests calling `applyIntentWithCost` | `reportActorActionBlocked` on unaffordable intents; `energyCost: 0` returned so turn remains open | `canActorPerformIntent` & `canDnD35eActorPerformIntent` remain boolean wrappers for AI behaviors (`ai.system.ts`, `hunt.behavior.ts`, `wander.behavior.ts`) |
+| **`resolveDnD35eMeleeAttack` pre-reaction & structural budget gate** | `combat.system.ts`, `movement.system.ts`, `charge_resolver.ts`, `maneuver_resolver.ts` | `evaluateOffTurnImmediateReactions`, `applySrdObjectAttackDamage`, `reportActorActionBlocked` | `docs/ssot/ssot_dnd35e.json`, `docs/SSOT_DND35E.md` |
 
----
-
-## 3. Declarative Purity & Anti-Hardcoding Audit Table (Rule #21)
+### C. Declarative Purity & Anti-Hardcoding Audit Table (`AGENTS.md` Rule #21)
 
 | Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
 | :--- | :--- | :--- | :--- |
-| **Template DR / Energy Resistance / CR Scaling by HD** | Hardcoding `if (templateId === 'celestial' && hd >= 12)` in `templates.ts`. | Declarative `hdScalingByHd: Record<string, DnD35TemplateHdMatrixEntry>` in `templates/*.json` resolved generically via `resolveTemplateHdMatrixEntry`. | **Yes** — any mod template can define arbitrary per-HD DR, energy resistances, and CR adjustments purely in JSON. |
-| **Monster Size & CR Advancement by HD** | Hardcoding monster size thresholds in `creature_advancement.ts`. | Declarative `advancementByHd: Record<string, { sizeCategory, crAdjustment }>` in `races/*.json`. | **Yes** — any monster race can author its exact HD-by-HD size/CR progression table in JSON. |
-| **Validator Protocol Tag Checking** | Validating every tag prefix including `feat:*`, `spell:*`, `domain:*`, or custom narrative tags against a hardcoded `.ts` list. | Validating **only** closed engine protocol namespaces (`trait:*`, `armor:*`, `load:*`, `alignment:*`, `lang:*`, `bypass:*`) while leaving content-ID and custom narrative tags completely open. | **Yes** — campaign authors can add new weapons, feats, domains, deities, and custom tags in JSON without editing any `.ts` file. |
+| **Action-Cost Exhaustion Head Labels** | Branching on specific feat/spell/ability IDs (`if (effectId === 'harrier_harry') return 'No Swift'`). | Derived generically from the 5-tier `actionCost` parameter in `consumeActionCostFromBudget` (`"No Standard Action"`, `"No Move Action"`, `"No Swift Action"`, `"No Immediate Action"`, `"No Full-Round Action"`). | **Yes** — any new JSON ability, feat, item, spell, or maneuver declaring `actionCost` automatically emits the matching head-text label. |
+| **Pool & Item Charge Exhaustion Head Labels** | Hardcoding pool names or capacities (`if (poolId === 'turn_undead')`). | Reads live `ResourcePoolComponent.pools[poolId]` (`current` / `max`), `DnD35ResourcePoolDescriptor.maxBase`, and `ItemComponent.charges` dynamically (`"0/${maxUses} Uses"`, `"0 Charges"`). | **Yes** — any new JSON class/domain/feat/item resource pool or wand automatically displays its exact charge ratio. |
 
 ---
 
-## 4. Step-by-Step Implementation Specification & Code Snippets
+## 2. Step-by-Step Implementation Specification & Code Snippets
 
-### Step 1: Expand Tier 1 & Tier 2 Protocol Key Registries (`src/constants/protocol_keys.constants.ts` & `src/rulesets/dnd35e/constants/protocol_keys.constants.ts`)
+### Step 1: SPOC #1 — Tier 1 Deterministic Feedback & Above-Actor VFX Primitive
 
-1. In `src/constants/protocol_keys.constants.ts`, add `CONSOLE_SUBTYPE_TAG` and `isValidConsoleLangTag`:
+#### 1.1 `src/types/game-state.types.ts` & `src/rendering/viewport_snapshot.types.ts`
+Extend `VisualEffect` and `VisualEffectDTO` with optional `anchor` and `dedupeKey`:
 ```ts
-/** Universal creature-subtype tags read by Tier 1 Console systems (e.g. incorporeal corpse suppression). */
-export const CONSOLE_SUBTYPE_TAG = {
-  Incorporeal: 'subtype:incorporeal'
-} as const;
+// In src/types/game-state.types.ts:
+export interface VisualEffect {
+  readonly id: string;
+  readonly type: 'floating_text' | 'particle_burst';
+  readonly x: number;
+  readonly y: number;
+  readonly content: string;
+  readonly color: string;
+  readonly createdAt: number;
+  readonly durationMs: number;
+  /** Optional vertical anchor relative to `(x, y)` tile coordinates (`'center'` default, `'above_actor'` for head feedback). */
+  readonly anchor?: 'center' | 'above_actor' | undefined;
+  /** Optional deduplication key; when set, replaces any existing active VisualEffect sharing the same key. */
+  readonly dedupeKey?: string | undefined;
+}
 
-/** Union of canonical Tier 1 creature-subtype tags. */
-export type ConsoleSubtypeTag = (typeof CONSOLE_SUBTYPE_TAG)[keyof typeof CONSOLE_SUBTYPE_TAG];
-
-/**
- * Checks whether a `lang:*` protocol tag is a valid Tier 1 language comprehension protocol tag.
- * @param tag Raw tag string starting with `lang:`.
- * @returns True if `tag` matches `lang:speak_all`, `lang:comprehend_all`, or `lang:speak_creature_type:<non-empty>`.
- */
-export function isValidConsoleLangTag(tag: string): boolean {
-  if (tag === CONSOLE_LANG_TAG.SpeakAll || tag === CONSOLE_LANG_TAG.ComprehendAll) return true;
-  if (tag.startsWith(CONSOLE_LANG_TAG.SpeakCreatureTypePrefix)) {
-    return tag.slice(CONSOLE_LANG_TAG.SpeakCreatureTypePrefix.length).trim().length > 0;
-  }
-  return false;
+// In src/rendering/viewport_snapshot.types.ts:
+export interface VisualEffectDTO {
+  readonly id: string;
+  readonly type: 'floating_text' | 'particle_burst';
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly content: string;
+  readonly color: string;
+  readonly createdAt: number;
+  readonly durationMs: number;
+  readonly anchor?: 'center' | 'above_actor' | undefined;
 }
 ```
 
-2. In `src/rulesets/dnd35e/constants/protocol_keys.constants.ts`, add `DND35E_CREATURE_TYPE_TAG`, `DND35E_SUBTYPE_TAG`, `DND35E_FEATURE_TAG`, `DND35E_STATUS_TAG`, expand `DND35E_ALIGNMENT_TAG` & `DND35E_TRAIT_TAG`, and export `VALID_DND35E_*_TAGS` Sets for validator parity:
+#### 1.2 `src/rendering/viewport_snapshot.ts` & `src/rendering/ui/vfx_overlay.ui.ts` & `src/styles/layout.css`
+Pass `anchor` through in `buildViewportSnapshot` (`src/rendering/viewport_snapshot.ts:338`), apply `.visual-effect--above-actor` in `renderVisualEffectsOverlay` (`src/rendering/ui/vfx_overlay.ui.ts`), and add unstyled crisp typography in `src/styles/layout.css`:
 ```ts
-/** Canonical D&D 3.5e creature type semantic tags (`type:*`). */
-export const DND35E_CREATURE_TYPE_TAG = {
-  Undead: 'type:undead',
-  Construct: 'type:construct',
-  Elemental: 'type:elemental',
-  Outsider: 'type:outsider'
-} as const;
-
-/** Canonical D&D 3.5e creature subtype semantic tags (`subtype:*`). */
-export const DND35E_SUBTYPE_TAG = {
-  Incorporeal: 'subtype:incorporeal',
-  Psionic: 'subtype:psionic',
-  Good: 'subtype:good',
-  Evil: 'subtype:evil',
-  Cold: 'subtype:cold',
-  Fire: 'subtype:fire',
-  Shapechanger: 'subtype:shapechanger'
-} as const;
-
-/** Canonical D&D 3.5e engine-evaluated class feature semantic tags (`feature:*`). */
-export const DND35E_FEATURE_TAG = {
-  PoisonUse: 'feature:poison_use',
-  Evasion: 'feature:evasion',
-  ImprovedEvasion: 'feature:improved_evasion',
-  UncannyDodge: 'feature:uncanny_dodge',
-  ImprovedUncannyDodge: 'feature:improved_uncanny_dodge',
-  DungeonCrasher: 'feature:dungeon_crasher',
-  ChargingSmite: 'feature:charging_smite',
-  PenetratingStrike: 'feature:penetrating_strike',
-  DistractingAttack: 'feature:distracting_attack',
-  SneakAttackPrefix: 'feature:sneak_attack_'
-} as const;
-
-/** Canonical D&D 3.5e active combat status semantic tags (`status:*`). */
-export const DND35E_STATUS_TAG = {
-  RageActive: 'status:rage_active',
-  WhirlingFrenzyActive: 'status:whirling_frenzy_active',
-  PoolWhirlingFrenzyActive: 'status:pool_whirling_frenzy_active',
-  DecisiveStrikeAooActive: 'status:decisive_strike_aoo_active',
-  DistractedFlanked: 'status:distracted_flanked'
-} as const;
-
-export const VALID_DND35E_ARMOR_TAGS: ReadonlySet<string> = new Set<string>(Object.values(DND35E_ARMOR_TAG));
-export const VALID_DND35E_LOAD_TAGS: ReadonlySet<string> = new Set<string>(Object.values(DND35E_LOAD_TAG));
-export const VALID_DND35E_ALIGNMENT_TAGS: ReadonlySet<string> = new Set<string>(Object.values(DND35E_ALIGNMENT_TAG));
-export const VALID_DND35E_TRAIT_TAGS: ReadonlySet<string> = new Set<string>(Object.values(DND35E_TRAIT_TAG));
+// In src/rendering/viewport_snapshot.ts:
+  const visualEffects: VisualEffectDTO[] = state.visualEffects.map((effect) => {
+    const screenPos = worldToScreen(
+      Math.floor(effect.x),
+      Math.floor(effect.y),
+      cameraX,
+      cameraY,
+      viewportW,
+      viewportH,
+      state.isRotated
+    );
+    const fracX = effect.x - Math.floor(effect.x);
+    const fracY = effect.y - Math.floor(effect.y);
+    return {
+      id: effect.id,
+      type: effect.type,
+      screenX: screenPos.x + fracX,
+      screenY: screenPos.y + fracY,
+      content: effect.content,
+      color: effect.color,
+      createdAt: effect.createdAt,
+      durationMs: effect.durationMs,
+      ...(effect.anchor !== undefined ? { anchor: effect.anchor } : {})
+    };
+  });
 ```
-
----
-
-### Step 2: Sweep All 84 Remaining Raw Protocol Literals Across 26 Source Files
-
-Replace every remaining raw `'trait:*'`, `'type:*'`, `'subtype:*'`, `'feature:*'`, `'status:*'`, `'rule:*'`, and `'armor:*'` literal across:
-- `src/systems/corpse.system.ts` (`CONSOLE_SUBTYPE_TAG.Incorporeal`)
-- `src/rulesets/dnd35e/combat/combat_acf_riders.ts` (17 literals -> `DND35E_ALIGNMENT_TAG.Evil`, `DND35E_TRAIT_TAG.*`, `DND35E_FEATURE_TAG.*`, `DND35E_STATUS_TAG.*`)
-- `src/rulesets/dnd35e/semantic_tags.ts` & `src/rulesets/dnd35e/semantic_tags_context.ts` (`DND35E_CREATURE_TYPE_TAG.Construct`, `DND35E_SUBTYPE_TAG.Incorporeal`, `DND35E_TRAIT_TAG.*`, `DND35E_ARMOR_TAG.*`)
-- `src/rulesets/dnd35e/combat/floor_hazard_resolver.ts`, `combat_exchange_phases.ts`, `combat_exchange_pipeline.ts`, `bull_rush_resolver.ts`, `charge_resolver.ts`, `invariant_enforcement.ts`, `breath_weapon_resolver.ts`, `attack_routine.ts`
-- `src/rulesets/dnd35e/spatial/flanking_graph.ts`, `light_exposure.ts`
-- `src/rulesets/dnd35e/modifiers/dag_resolver.ts`, `cartridge/dnd35e_dag_adapter.ts`, `cartridge/dnd35e_combat_adapter.ts`, `dnd35e_ruleset.ts`, `races.ts`, `templates.ts`
-- `src/rulesets/dnd35e/magic/spell_cast_resolver.ts`, `spell_cast_effects.ts`, `counterspell_interrupt.ts`
-- `src/rulesets/dnd35e/progression/ledger_features_spells.ts`, `builder/builder_draft_prereq_context.ts`, `builder/builder_prereq_proficiencies.ts`, `types/dnd35e_system.types.ts`
-
----
-
-### Step 3: Migrate `hdTieredScaling` & `advancementRanges` to HD-by-HD Matrices (`hdScalingByHd` & `advancementByHd`)
-
-1. **Schema Updates (`base_system.types.ts` & `creature_system.types.ts`):**
 ```ts
-/** Zod schema for an explicit HD-by-HD monster advancement entry (`advancementByHd[hd]`). */
-export const DnD35AdvancementHdEntrySchema = z.object({
-  sizeCategory: SizeCategorySchema,
-  crAdjustment: z.number().default(0)
-});
-export type DnD35AdvancementHdEntry = z.infer<typeof DnD35AdvancementHdEntrySchema>;
-
-/** Zod schema for an explicit HD-by-HD template scaling entry (`hdScalingByHd[hd]`). */
-export const DnD35TemplateHdMatrixEntrySchema = z.object({
-  damageReduction: DnD35DamageReductionSchema.optional(),
-  energyResistances: z.record(z.string(), z.number().int().nonnegative()).optional(),
-  crAdjustment: z.number().optional()
-});
-export type DnD35TemplateHdMatrixEntry = z.infer<typeof DnD35TemplateHdMatrixEntrySchema>;
-```
-Replace `advancementRanges` with `advancementByHd: z.record(z.string(), DnD35AdvancementHdEntrySchema).default({})` on `DnD35ArchetypeSchema` and `DnD35RhdProgressionSchema`, and replace `hdTieredScaling` with `hdScalingByHd: z.record(z.string(), DnD35TemplateHdMatrixEntrySchema).default({})` on `DnD35TemplateSchema`.
-
-2. **Canonical Template HD Matrix SPOC (`src/rulesets/dnd35e/templates.ts`):**
-```ts
-/**
- * Resolves the highest matching `hdScalingByHd` matrix entry for `effectiveTotalHd` (exact HD match,
- * or highest defined numeric HD key `<= effectiveTotalHd` for 20+ HD scaling).
- */
-export function resolveTemplateHdMatrixEntry(
-  template: DnD35Template,
-  effectiveTotalHd: number
-): DnD35TemplateHdMatrixEntry | undefined {
-  const matrix = template.hdScalingByHd;
-  if (!matrix) return undefined;
-  const exact = matrix[String(effectiveTotalHd)];
-  if (exact) return exact;
-  let bestHd = -1;
-  let bestEntry: DnD35TemplateHdMatrixEntry | undefined;
-  for (const [hdStr, entry] of Object.entries(matrix)) {
-    const hd = Number(hdStr);
-    if (!Number.isNaN(hd) && hd <= effectiveTotalHd && hd > bestHd) {
-      bestHd = hd;
-      bestEntry = entry;
+// In src/rendering/ui/vfx_overlay.ui.ts:
+    if (!el) {
+      el = document.createElement('div');
+      el.className = `visual-effect visual-effect--${effect.type}${
+        effect.anchor === 'above_actor' ? ' visual-effect--above-actor' : ''
+      }`;
+      el.style.setProperty('--vfx-color', effect.color);
+      el.style.setProperty('--vfx-duration', `${effect.durationMs}ms`);
+      el.textContent = effect.content;
+      overlayContainer.appendChild(el);
+      activeVfxElements.set(effect.id, el);
     }
+```
+```css
+/* In src/styles/layout.css: */
+.visual-effect--above-actor {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  background: none;
+  border: none;
+  padding: 0;
+  text-shadow:
+    -1px -1px 0 #000,
+     1px -1px 0 #000,
+    -1px  1px 0 #000,
+     1px  1px 0 #000,
+     0    2px 4px rgba(0, 0, 0, 0.85);
+  transform: translate(-50%, -100%);
+  animation: float-up-above-actor var(--vfx-duration, 950ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes float-up-above-actor {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -85%) scale(0.92);
   }
-  return bestEntry;
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -105%) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -135%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -150%) scale(0.96);
+  }
 }
 ```
-Call `resolveTemplateHdMatrixEntry` in **both** `applyCreatureTemplate` and `syncAppliedTemplatesForTotalHd` so HD-scaled template `damageReduction` and `energyResistance` stay synchronized across level-ups and level drain.
 
-3. **Canonical Monster Advancement Matrix Lookup (`src/rulesets/dnd35e/creature_advancement.ts`):**
+#### 1.3 Create `src/systems/feedback.system.ts`
+Create `src/systems/feedback.system.ts` with deterministic monotonic counter IDs (zero `ROT.RNG` calls), `Footprint` top-center anchoring, and `dedupeKey` replacement:
 ```ts
-  // 1. Determine target size category from explicit HD-by-HD advancementByHd matrix
-  let targetSize: CreatureSizeCategory = archetype.sizeCategory;
-  let rangeCrAdjustment = 0;
+/**
+ * @file Tier 1 Deterministic Actor Feedback & Above-Head Floating Text SPOC (`feedback.system.ts`).
+ * Provides zero-PRNG above-actor floating text (`addAboveActorFloatingText`) and unified
+ * blocked-action / resource-exhaustion reporting (`reportActorActionBlocked`) with multi-tile
+ * Footprint horizontal centering and held-key `dedupeKey` replacement.
+ */
 
-  const matrixEntry = archetype.advancementByHd?.[String(clampedTargetHd)];
-  if (matrixEntry) {
-    targetSize = matrixEntry.sizeCategory;
-    rangeCrAdjustment = matrixEntry.crAdjustment;
+import { getComponent } from '../core/ecs.ts';
+import { isTileKeyInFov } from '../map/map_accessor.ts';
+import {
+  ComponentType,
+  type ControllerLinkComponent,
+  type FootprintComponent,
+  type PositionComponent
+} from '../types/components.types.ts';
+import type { EntityId, GameState, VisualEffect } from '../types/game-state.types.ts';
+import { addMessage, MessageLogCategory } from './message.system.ts';
+
+/** Default amber-gold warning color for blocked action or exhausted resource floating labels. */
+export const BLOCKED_ACTION_TEXT_COLOR = '#ffcc66';
+
+/** Default duration in milliseconds (`950`) for above-actor floating text feedback. */
+export const ABOVE_ACTOR_TEXT_DURATION_MS = 950;
+
+let monotonicFeedbackCounter = 0;
+
+/** Options for `reportActorActionBlocked`. */
+export interface BlockedActionFeedbackOptions {
+  readonly headText: string;
+  readonly logMessage: string;
+  readonly logCategory?: MessageLogCategory | undefined;
+  readonly color?: string | undefined;
+  readonly dedupeKey?: string | undefined;
+}
+
+function shouldEmitAboveActorVfx(state: Readonly<GameState>, actorId: EntityId, pos: PositionComponent): boolean {
+  const isPlayer = getComponent(state, actorId, ComponentType.Player) !== undefined;
+  if (isPlayer) return true;
+  const link = getComponent(state, actorId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+  const isPlayerCompanion =
+    link !== undefined && getComponent(state, link.controllerEntityId, ComponentType.Player) !== undefined;
+  if (!isPlayerCompanion && state.activeTurnEntityId !== actorId) {
+    return false;
   }
-```
+  return state.cachedFov.size === 0 || isTileKeyInFov(state, pos.x, pos.y);
+}
 
-4. **Tier 3 JSON Updates:**
-   - `public/data/rulesets/dnd35e/templates/celestial.json`: Convert `hdTieredScaling` to explicit `"1"`..`"20"` `hdScalingByHd` entries (`1–3`: Acid/Cold/Elec 5; `4–7`: Acid/Cold/Elec 5, DR 5/magic, CR +1; `8–11`: Acid/Cold/Elec 10, DR 5/magic, CR +2; `12–20`: Acid/Cold/Elec 10, DR 10/magic, CR +2).
-   - `public/data/rulesets/dnd35e/templates/fiendish.json`: Remove erroneous `"evil"` from `addSubtypes` (leaving `["extraplanar"]` per SRD) and convert `hdTieredScaling` to explicit `"1"`..`"20"` `hdScalingByHd` entries (`1–3`: Cold/Fire 5; `4–7`: Cold/Fire 5, DR 5/magic, CR +1; `8–11`: Cold/Fire 10, DR 5/magic, CR +2; `12–20`: Cold/Fire 10, DR 10/magic, CR +2).
-   - `public/data/rulesets/dnd35e/races/ogre.json`, `owlbear.json`, `wolf.json`: Convert `advancementRanges` to explicit per-HD `advancementByHd` maps (`ogre`: HD `5..7` Large/+1, `8..12` Huge/+2; `owlbear`: HD `6..8` Large/+0, `9..15` Huge/+2; `wolf`: HD `3` Medium/+0, `4..6` Large/+1), and remove unused empty `"advancementRanges": []` from the remaining `races/*.json` files.
+/**
+ * Spawns or replaces an unstyled, single-line floating text label anchored directly above
+ * the horizontal center of `entityId`'s top edge (`Footprint` / `PositionComponent`),
+ * using a deterministic monotonic ID without touching `ROT.RNG`.
+ */
+export function addAboveActorFloatingText(
+  state: GameState,
+  entityId: EntityId,
+  content: string,
+  color: string = BLOCKED_ACTION_TEXT_COLOR,
+  dedupeKey: string = `blocked:${entityId}`
+): GameState {
+  const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
+  if (!pos || !shouldEmitAboveActorVfx(state, entityId, pos)) {
+    return state;
+  }
+
+  const footprint = getComponent(state, entityId, ComponentType.Footprint) as FootprintComponent | undefined;
+  const width = Math.max(1, pos.footprintWidth ?? footprint?.width ?? 1);
+  const centerX = pos.x + (width - 1) / 2;
+  const topY = pos.y;
+
+  monotonicFeedbackCounter += 1;
+  const newEffect: VisualEffect = {
+    id: `vfx_above_${state.globalTurn}_${monotonicFeedbackCounter}`,
+    type: 'floating_text',
+    x: centerX,
+    y: topY,
+    content,
+    color,
+    createdAt: Date.now(),
+    durationMs: ABOVE_ACTOR_TEXT_DURATION_MS,
+    anchor: 'above_actor',
+    dedupeKey
+  };
+
+  const filtered = state.visualEffects.filter((e) => e.dedupeKey !== dedupeKey);
+  return {
+    ...state,
+    visualEffects: [...filtered, newEffect]
+  };
+}
+
+/**
+ * Canonical SPOC for reporting a blocked action or exhausted resource on `actorId`:
+ * 1. Appends `options.logMessage` to the Chronicle message log (deduplicated via `addMessage`).
+ * 2. Emits above-actor floating text (`options.headText`) centered above `actorId`'s sprite
+ *    (replacing any in-flight label with the same `dedupeKey`), consuming zero `ROT.RNG` calls.
+ */
+export function reportActorActionBlocked(
+  state: GameState,
+  actorId: EntityId,
+  options: BlockedActionFeedbackOptions
+): GameState {
+  const withLog = addMessage(
+    state,
+    options.logMessage,
+    options.logCategory ?? MessageLogCategory.System
+  );
+  return addAboveActorFloatingText(
+    withLog,
+    actorId,
+    options.headText,
+    options.color ?? BLOCKED_ACTION_TEXT_COLOR,
+    options.dedupeKey ?? `blocked:${actorId}`
+  );
+}
+```
 
 ---
 
-### Step 4: Extended Validator Cross-Checks (`scripts/run-validator.ts`) & ESLint Guardrail (`.eslintrc.cjs`)
+### Step 2: SPOC #2 & #3 — Structured Pre-Action Affordability Gate & Action-Cost Reason Unification
 
-1. Remove non-canonical `"armor:restful"` from `public/data/rulesets/dnd35e/item_enhancements.json` line 416 (retaining `"trait:sleep_without_armor_fatigue"`).
-2. In `scripts/run-validator.ts`, recursively scan `grantedTags`, `tags`, and `condition` (`selfTagsAll`, `selfTagsAny`, `selfTagsNone`, `targetTagsAll`, `targetTagsAny`, `targetTagsNone`, `effectTagsAll`, `effectTagsAny`, `effectTagsNone`) across all ruleset JSONs and validate any tag starting with:
-   - `trait:` against `VALID_DND35E_TRAIT_TAGS`
-   - `armor:` against `VALID_DND35E_ARMOR_TAGS`
-   - `load:` against `VALID_DND35E_LOAD_TAGS`
-   - `alignment:` against `VALID_DND35E_ALIGNMENT_TAGS`
-   - `lang:` against `isValidConsoleLangTag`
-   - `bypass:` against `VALID_DR_BYPASS_KEYS`
-   Also update the `hdTieredScaling` DR bypass check in `scripts/run-validator.ts:700` to inspect `hdScalingByHd`.
-3. In `.eslintrc.cjs`, add an override for `src/**/*.ts` (excluding `src/**/protocol_keys.constants.ts`) banning raw `'bypass:*'`, `'natural_limb:*'`, `'item_ability:*'`, and `'pool:*'` string literals via `no-restricted-syntax`:
-```js
-    {
-      files: ['src/**/*.ts', 'src/**/*.tsx'],
-      excludedFiles: ['src/**/protocol_keys.constants.ts'],
-      rules: {
-        'no-restricted-syntax': [
-          'error',
-          {
-            selector: 'TSImportType',
-            message: 'Inline import() types are banned (AGENTS.md §8). Import the type at the top of the file.'
-          },
-          {
-            selector: 'Literal[value=/^(bypass|natural_limb|item_ability|pool):/]',
-            message: 'Raw protocol string literals (bypass:*, natural_limb:*, item_ability:*, pool:*) are banned outside protocol_keys.constants.ts (AGENTS.md §5).'
-          }
-        ]
-      }
+#### 2.1 `src/rulesets/dnd35e/action_economy.ts` & `src/rulesets/dnd35e/magic/spell_cast_helpers.ts`
+Extend `ActionBudgetConsumptionResult` with `shortLabel?: string | undefined`:
+- `consumeStandardActionFromBudget`: when `budget.standardRemaining < 1`, return `{ allowed: false, budget, shortLabel: 'No Standard Action', reason: 'No Standard action remaining this round.' }`.
+- `consumeMoveActionFromBudget`: when `budget.moveRemaining < 1 && budget.standardRemaining < 1`, return `{ allowed: false, budget, shortLabel: 'No Move Action', reason: 'No Move (or Standard) action remaining this round.' }`.
+- `consumeSwiftActionFromBudget`: when `budget.swiftRemaining < 1`, return `{ allowed: false, budget, shortLabel: 'No Swift Action', reason: 'No Swift action remaining this round.' }`.
+- `consumeImmediateActionFromBudget`: when disallowed, return `shortLabel: 'No Immediate Action'` (or `'No Swift Action'` when on-turn).
+- `consumeActionCostFromBudget`:
+  - `'full_round'`: when `budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 5`, return `{ allowed: false, budget, shortLabel: 'No Full-Round Action', reason: 'Requires a Full-Round Action (Standard + Move, max 5-ft step).' }`.
+  - Delegates `'standard'`, `'move'`, `'swift'`, `'immediate'` so `shortLabel` and `reason` are always populated on failure.
+- `consumeSpellActionBudget` (`src/rulesets/dnd35e/magic/spell_cast_helpers.ts`): add `readonly shortLabel?: string | undefined` to return type (`'No Swift Action'`, `'No Full-Round Action'`, `'No Standard Action'`).
+- In `src/rulesets/dnd35e/equipment/item_activation.ts`, delete `consumeAbilityActionFromBudget` and call `consumeActionCostFromBudget(activeBudget, ability.actionCost)`.
+
+#### 2.2 `src/types/ruleset.types.ts` & `src/systems/lifecycle.system.ts`
+Add `IntentAffordabilityEvaluation` and `evaluateActorIntentAffordability`:
+```ts
+// In src/types/ruleset.types.ts:
+export interface IntentAffordabilityEvaluation {
+  readonly allowed: boolean;
+  readonly headText?: string | undefined;
+  readonly reason?: string | undefined;
+}
+// On RulesetContract:
+  evaluateActorIntentAffordability?(state: GameState, intent: Intent): IntentAffordabilityEvaluation;
+  canActorPerformIntent?(state: GameState, intent: Intent): boolean;
+```
+```ts
+// In src/systems/lifecycle.system.ts:
+export function evaluateActorIntentAffordability(
+  state: GameState,
+  intent: Intent
+): IntentAffordabilityEvaluation {
+  const ruleset = getActiveRuleset(state);
+  if (ruleset.evaluateActorIntentAffordability) {
+    return ruleset.evaluateActorIntentAffordability(state, intent);
+  }
+  if (ruleset.canActorPerformIntent) {
+    return { allowed: ruleset.canActorPerformIntent(state, intent) };
+  }
+  return { allowed: true };
+}
+
+export function canActorPerformIntent(state: GameState, intent: Intent): boolean {
+  return evaluateActorIntentAffordability(state, intent).allowed;
+}
+```
+
+#### 2.3 `src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts` & `src/core/loop/intent_cost_resolver.ts`
+Implement `evaluateDnD35eActorIntentAffordability(state: GameState, intent: Intent): IntentAffordabilityEvaluation` in `dnd35e_turn_budget.ts`:
+- For `IntentType.Move`:
+  - Check if walking movement is still available:
+    `const canWalk = budget.canMoveFurtherThisRound && (budget.movementRemainingFt >= FEET_PER_GRID_SQUARE || budget.moveRemaining > 0 || budget.standardRemaining > 0);`
+  - If `canWalk` is `true`, return `{ allowed: true }`.
+  - If `canWalk` is `false`, check if the target step `(pos.x + intent.dx, pos.y + intent.dy)` is an in-place bump interaction against an adjacent occupant (`evaluateFootprintOccupancy`):
+    - If `occupancy.meleeTargetId !== undefined` (or blocked by a non-openable `Structural` object), delegate affordability to `consumeStandardActionFromBudget(budget)` (`'No Standard Action'`).
+    - If blocked by an entity with `ComponentType.Dialogue`, return `{ allowed: true }`.
+    - If blocked by an openable door or `ComponentType.Interactable`, delegate to `consumeActionCostFromBudget(budget, 'standard')` / `'move'`.
+    - Otherwise (actual walking movement or bumping a wall with 0 movement), return:
+      - If `budget.fiveFootStepTakenThisRound`: `{ allowed: false, headText: '5-ft Step Taken', reason: 'Cannot move further this round after taking a 5-foot step.' }`
+      - Else: `{ allowed: false, headText: '0 ft Movement', reason: 'No movement remaining this round.' }`.
+- For `IntentType.PickUp`, `IntentType.UnequipItem`, `IntentType.Interact`, and non-free `IntentType.EquipItem`:
+  - Delegate to `consumeMoveActionFromBudget(budget)` -> `{ allowed: false, headText: 'No Move Action', reason: 'No Move (or Standard) action remaining this round.' }`.
+- For `IntentType.MeleeAttack`, `IntentType.Apply`, `IntentType.UseAbility`, `IntentType.FireAimed`:
+  - Delegate every action-cost check to `consumeActionCostFromBudget(budget, cost)` so every rejection carries `headText: res.shortLabel` and `reason: res.reason`.
+  - Note: For `IntentType.UseAbility` with `CONSOLE_EFFECT_ID_PREFIX.Pool`, check `consumeActionCostFromBudget(budget, actionCost)` only when `poolAction?.kind !== 'immediate_self_status' && poolAction?.kind !== 'immediate_evade_teleport'` (or let `consumeActionCostFromBudget` check `'immediate'` / `'swift'`).
+- Make `canDnD35eActorPerformIntent(state, intent)` return `evaluateDnD35eActorIntentAffordability(state, intent).allowed`.
+- Wire `evaluateDnD35eActorIntentAffordability` onto `dnd35eRulesetContract` (`src/rulesets/dnd35e/dnd35e_ruleset.ts` and `dnd35e_lifecycle_adapter.ts`).
+- Gate `applyIntentWithCost` in `src/core/loop/intent_cost_resolver.ts`:
+```ts
+export function applyIntentWithCost(state: GameState, intent: Intent): ActionResult {
+  const turnTime0 = performance.now();
+  const isImmediate = 'isImmediate' in intent && intent.isImmediate;
+  if (!isImmediate) {
+    const afford = evaluateActorIntentAffordability(state, intent);
+    if (!afford.allowed) {
+      const blockedState = reportActorActionBlocked(state, intent.entityId, {
+        headText: afford.headText ?? 'No Action',
+        logMessage: afford.reason ?? 'Not enough actions remaining this round.'
+      });
+      return {
+        state: blockedState,
+        success: false,
+        energyCost: 0,
+        events: []
+      };
     }
+  }
+
+  const posBefore = getComponent(state, intent.entityId, ComponentType.Position);
+  const result = dispatchAction(state, intent);
 ```
+Look at that `isRejectedAttempt` check in `applyIntentWithCost`:
+Previously, when an action failed inside `dispatchAction` (e.g., `processMoveIntent` bumping into a wall and calling `addMessage`, or `processApplyIntent` saying `"That is out of reach."`, or `executeDnD35eSpellCast` failing with `"Out of range"`), `nextState !== state` was **true** because `state.messages` changed! And then `applyIntentWithCost` called `resolveActionEnergyCost(nextState, intent, baseCost, state)` which **consumed the player's Move or Standard action on a failed wall bump or out-of-reach click!**
+Wait — let's verify how `processMoveIntent` and `action.registry.ts` work today!
+Let's check `src/actions/action.registry.ts` before finalizing that detail.
 
 ---
 
-### Step 5: Authentic Live-Pipeline Tests (`tests/phase52_m199_protocol_hygiene.test.ts`) & 8-Stage Verification
+### Step 3: SPOC #4 — Fix Bump-Attack Budget, Reaction Ordering & Structural Strike Check
 
-1. Update `tests/currency_trade_and_campaign.test.ts:555` to use `hdScalingByHd` instead of `hdTieredScaling`.
-2. Create `tests/phase52_m199_protocol_hygiene.test.ts` verifying:
-   - **Celestial & Fiendish HD-by-HD Matrix & Live HD Re-Sync:** Applying `celestial` and `fiendish` at 3 HD, 6 HD, 10 HD (`DR 5/magic`, Resist 10), and 12+ HD (`DR 10/magic`, Resist 10), plus proving `syncAppliedTemplatesForTotalHd` upgrades DR from `5/magic` to `10/magic` and Resist from `5` to `10` when a companion/actor advances from 4 HD to 12 HD.
-   - **Monster HD-by-HD Advancement Matrix (`wolf`, `ogre`, `owlbear`):** Advancing `wolf` (2 -> 3 Medium, 2 -> 4 Large), `ogre` (4 -> 6 Large, 4 -> 8 Huge), and `owlbear` (5 -> 7 Large, 5 -> 9 Huge) via `advanceMonsterByHitDice`.
-   - **Protocol Key Registry Parity:** Verifying `VALID_DND35E_TRAIT_TAGS`, `VALID_DND35E_ARMOR_TAGS`, `VALID_DND35E_LOAD_TAGS`, `VALID_DND35E_ALIGNMENT_TAGS`, and `isValidConsoleLangTag`.
-3. Run the complete 8-stage `./verify.sh` verification pipeline and update `docs/MILESTONES.md`, `docs/ARCHITECTURE.md`, and `docs/DECISIONS.md`.
+In `src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts` (`resolveDnD35eMeleeAttack`):
+1. Immediately after `if (!attackerFighter) return { state, success: false };`:
+   - If `options?.enforceReach === true`: check `isTargetWithinMeleeReach(state, attackerId, defenderId)`. If `!reachCheck.inReach`, return:
+     ```ts
+     return {
+       state: reportActorActionBlocked(state, attackerId, {
+         headText: 'Out of Reach',
+         logMessage: `Target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`
+       }),
+       success: false
+     };
+     ```
+2. Evaluate attacker pre-reaction eligibility (`preAttackerData`, `preAttackerEval`, `preActionBudget`) **before** both `!targetFighter && targetStructural` and `evaluateOffTurnImmediateReactions`:
+   ```ts
+   const preAttackerData = resolveEffectiveEntityDataWithOverlays(
+     getDnD35EntityData(state, attackerId),
+     getComponent(state, attackerId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined
+   );
+   const preAttackerEval = evaluateDnD35eEntityDAG(state, attackerId);
+   if (preAttackerEval && !preAttackerEval.canAttack) {
+     return {
+       state: reportActorActionBlocked(state, attackerId, {
+         headText: 'Total Defense',
+         logMessage: 'Cannot attack while in Total Defense stance!',
+         logCategory: MessageLogCategory.CombatMiss
+       }),
+       success: false
+     };
+   }
+   const preActionBudget =
+     preAttackerData.actionBudget ??
+     (state.engineMode === EngineMode.RTwP ? hydrateEntityRoundActionBudget(state, attackerId) : undefined);
+   if (options?.skipActionBudgetCheck !== true && preActionBudget && preActionBudget.standardRemaining < 1) {
+     return {
+       state: reportActorActionBlocked(state, attackerId, {
+         headText: 'No Standard Action',
+         logMessage: 'No Standard action remaining this round.'
+       }),
+       success: false
+     };
+   }
+   ```
+3. In the `!targetFighter && targetStructural` block:
+   - If `options?.allowStructuralTarget === false`, return `reportActorActionBlocked` with `headText: 'Invalid Target'`.
+   - When `options?.skipActionBudgetCheck !== true && preActionBudget`, consume the Standard action from `preActionBudget` via `consumeStandardActionFromBudget(preActionBudget)` and persist `actionBudget` on `attackerId` so structural strikes properly spend the attacker's Standard Action.
+
+---
+
+### Step 4: Unify Tier 1 & Tier 2 Resource-Exhaustion & Blocked-Action Callers
+
+Route all blocked-action and resource-exhaustion branches through `reportActorActionBlocked`:
+1. **`src/systems/movement.system.ts`**:
+   - Wall / chasm / deep water collision (lines 316–319): `headText: 'Blocked'`, `logMessage: 'Ouch! You bumped into ${obstacleName}.'`, `logCategory: MessageLogCategory.CombatHit`.
+   - Solid non-swappable blocker entity (lines 467–469): `headText: 'Blocked'`, `logMessage: 'Something is in the way.'`, `logCategory: MessageLogCategory.CombatHit`.
+2. **`src/systems/apply.system.ts`**:
+   - Out of interaction reach (line 221): `headText: 'Out of Reach'`, `logMessage: 'That is out of reach.'`.
+   - `command` non-companion (line 280): `headText: 'Invalid Target'`.
+   - `talk` no target (line 299): `headText: 'No Target'`.
+   - `attack` no target (line 326): `headText: 'No Target'`.
+   - `shove` no target (line 365) / immovable (line 373) / no leverage (line 404): `headText: 'No Target'` / `'Immovable'` / `'Cannot Shove'`.
+   - Unmatched fallback (line 711): `headText: 'Cannot Use'`, `logMessage: 'Nothing interesting happens.'`.
+3. **`src/systems/zap.system.ts`**:
+   - `!wandGate.allowed` (lines 94–106): `reportActorActionBlocked` with `headText: 'Activation Failed'`.
+   - `currentCharges <= 0` (lines 113–122): `reportActorActionBlocked` with `headText: '0 Charges'`, `logMessage: 'The ${itemDef.name} is out of charges!'`.
+4. **`src/rulesets/dnd35e/equipment/item_activation.ts`**:
+   - Action cost unavailable: `headText: actRes.shortLabel ?? 'No Action'`.
+   - Insufficient item charges: `headText: '${currentCharges}/${maxCharges} Charges'`.
+5. **`src/rulesets/dnd35e/combat/maneuver_resolver.ts`**:
+   - Initiation condition not met: `headText: 'Condition Unmet'`.
+   - Action cost unavailable: `headText: costRes.shortLabel ?? 'No Action'`.
+   - Not a known stance: `headText: 'Unknown Stance'`.
+   - Maneuver not granted: `headText: 'Not Granted'`.
+   - Total Defense: `headText: 'Total Defense'`.
+   - Out of reach: `headText: 'Out of Reach'`.
+6. **`src/rulesets/dnd35e/combat/pool_ability_resolver.ts`**:
+   - Breath weapon recharging: `headText: 'Recharging'`.
+   - No spell slot to sacrifice: `headText: 'No Spell Slots'`.
+   - Action cost unavailable: `headText: actionRes.shortLabel ?? 'No Action'`.
+   - Insufficient alternate pool fuel: `headText: '${totalAvailable}/${alternatePoolCost} Uses'`.
+   - Pool uses exhausted: `headText: '0/${maxUses} Uses'`.
+7. **`src/rulesets/dnd35e/magic/spell_cast_resolver.ts` & `src/rulesets/dnd35e/magic/spell_cast_helpers.ts`**:
+   - `planMetamagicSubstitutions`: include `shortLabel?: string` (`'0 Charges'` for depleted metamagic rod, `'No Uses'` for insufficient DMM pool uses) and route `!subPlan.ok` through `reportActorActionBlocked`.
+   - `!metaValidation.valid`: `headText: 'Invalid Metamagic'`.
+   - Out of range (`distTiles > maxRangeTiles`): `headText: 'Out of Range'`.
+   - `!actionRes.allowed`: `headText: actionRes.shortLabel ?? 'No Action'`.
+   - Ability sacrifice unaffordable: `headText: 'Low Ability Score'`.
+   - `!slotRes.ok`: `headText: 'No Spell Slots'`.
+8. **`src/rulesets/dnd35e/combat/charge_resolver.ts`**:
+   - `validateChargeLine`: include `shortLabel?: string` on `ChargeValidationResult` (`'No Full-Round Action'`, `'Total Defense'`, `'Cannot Charge'`, `'Too Close'`, `'Out of Range'`, `'Path Blocked'`) and route both `initiateDnD35eChargeTargeting` and `executeDnD35eChargeAction` failures through `reportActorActionBlocked`.
+9. **`src/rulesets/dnd35e/magic/channel_spell.ts` & `src/rulesets/dnd35e/combat/harrier_orders.ts` & `src/rulesets/dnd35e/magic/psionics_resolver.ts` & `src/rulesets/dnd35e/magic/incarnum.ts`**:
+   - Route missing action budget (`shortLabel`), missing spell slots (`'No Spell Slots'`), missing melee weapon (`'No Melee Weapon'`), out of range (`'Out of Range'`), and insufficient Power Points (`'No Power Points'`) through `reportActorActionBlocked`.
+
+---
+
+### Step 5: Authentic Live-Pipeline Verification (`Rule #22`), SSOT Sync & 8-Stage Pipeline
+
+1. Create `tests/phase52_m200_action_feedback.test.ts` testing through live Console & Cartridge pipelines (`applyCharacterCreationToPlayer`, `onDnD35eActorTurnStart`, `applyIntentWithCost`):
+   - **Test 1 — Bump-Attack with 0 Standard Actions (`SPOC #1, #3, #4`):**
+     - Player spends Standard action, still has Move + Swift actions remaining, and bump-attacks an adjacent enemy with *Abrupt Jaunt* (`immediate_evade_teleport`) armed.
+     - Asserts `ROT.RNG.getState()` is 100% identical before and after the blocked bump-attack.
+     - Asserts the defender's `before_melee_attack` immediate reaction does **not** fire (defender stays at original position with full pool charges).
+     - Asserts player's turn remains open (`energyCost === 0`, Move and Swift actions preserved).
+     - Asserts `state.visualEffects` contains an `above_actor` effect with `content: 'No Standard Action'` and `dedupeKey: "blocked:${playerId}"`, and repeating the blocked bump replaces the effect in-place (`visualEffects.length === 1`) and increments the Chronicle message count (`count === 2`).
+   - **Test 2 — Pre-Action Affordability Gate for Console Actions (`PickUp`, `EquipItem`, `Apply`, `Move`):**
+     - Player with `0` Move and `0` Standard actions (1 Swift action remaining) attempts `PickUp`, `EquipItem`, `Apply` (open door), and `Move`.
+     - Asserts inventory, equipment, door state, and position are **not** mutated, the player's turn does **not** prematurely end (`energyCost === 0`, Swift action remains usable), and `"No Move Action"` / `"No Standard Action"` / `"0 ft Movement"` `above_actor` feedback is emitted.
+   - **Test 3 — Multi-Tile Footprint Centering & Held-Key Deduplication:**
+     - Large (`2x2`) actor emits blocked feedback (`"Blocked"` on wall collision); asserts `visualEffects[0].x === pos.x + 0.5`, `visualEffects[0].y === pos.y`, and `anchor === 'above_actor'`.
+   - **Test 4 — Resource Exhaustion & Blocked Actions Across Spell, Pool, Maneuver, Charge, Item & Wand Zap:**
+     - Live checks for `"No Spell Slots"`, `"Out of Range"`, `"0/1 Uses"` (exhausted pool), `"Not Granted"` (ungranted maneuver), `"Total Defense"`, `"Path Blocked"` / `"Too Close"` (Charge), `"0 Charges"` (0-charge wand zap), and `"Out of Reach"` (`Apply`).
+2. Register `src/systems/feedback.system.ts` in `docs/ssot/ssot_console.json`, update `docs/ssot/ssot_console.json` / `docs/ssot/ssot_dnd35e.json` entry points (`evaluateActorIntentAffordability`, `evaluateDnD35eActorIntentAffordability`), regenerate `docs/SSOT_CONSOLE.md` and `docs/SSOT_DND35E.md` via `bun scripts/map-codebase.ts`, update `docs/MILESTONES.md`, and run all 8 stages of `./verify.sh`.

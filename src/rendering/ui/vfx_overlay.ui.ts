@@ -67,7 +67,7 @@ export function renderVisualEffectsOverlay(
     if (!el) {
       el = document.createElement('div');
       el.id = effect.id;
-      el.className = 'visual-effect';
+      el.className = effect.anchor === 'above_actor' ? 'visual-effect visual-effect--above-actor' : 'visual-effect';
       el.textContent = effect.content;
       el.style.color = effect.color;
       overlay.appendChild(el);
@@ -76,7 +76,10 @@ export function renderVisualEffectsOverlay(
     if (effect.inViewport) {
       el.style.display = 'block';
       const pxX = offsetX + effect.vx * tileWidthPx + tileWidthPx / 2;
-      const pxY = offsetY + effect.vy * tileHeightPx + tileHeightPx / 2;
+      const pxY =
+        effect.anchor === 'above_actor'
+          ? offsetY + effect.vy * tileHeightPx
+          : offsetY + effect.vy * tileHeightPx + tileHeightPx / 2;
       el.style.left = `${pxX}px`;
       el.style.top = `${pxY}px`;
     } else {

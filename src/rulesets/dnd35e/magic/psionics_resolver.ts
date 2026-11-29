@@ -15,6 +15,7 @@ import {
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
+import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { resolveCardinalFacingVector } from '../../../systems/movement_footprint.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
@@ -148,11 +149,11 @@ export function initiatePsionicAbilityUse(
   });
   if (scaled.exceedsManifesterCap) {
     return {
-      state: addMessage(
-        state,
-        `${power.name}: Total PP (${power.basePpCost + (parsed.explicitAugmentPp ?? 0)}) exceeds Manifester Level (${scaled.manifesterLevel}).`,
-        MessageLogCategory.System
-      ),
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Exceeds ML Cap',
+        logMessage: `${power.name}: Total PP (${power.basePpCost + (parsed.explicitAugmentPp ?? 0)}) exceeds Manifester Level (${scaled.manifesterLevel}).`,
+        dedupeKey: `${actorId}:psionics:${power.id}:cap`
+      }),
       success: false
     };
   }
@@ -212,11 +213,11 @@ export function executePsionicPower(
   });
   if (scaled.exceedsManifesterCap) {
     return {
-      state: addMessage(
-        state,
-        `${power.name}: Total Power Points (${power.basePpCost + (options.requestedAugmentPp ?? 0)}) exceed Manifester Level (${scaled.manifesterLevel}).`,
-        MessageLogCategory.System
-      ),
+      state: reportActorActionBlocked(state, casterId, {
+        headText: 'Exceeds ML Cap',
+        logMessage: `${power.name}: Total Power Points (${power.basePpCost + (options.requestedAugmentPp ?? 0)}) exceed Manifester Level (${scaled.manifesterLevel}).`,
+        dedupeKey: `${casterId}:psionics:${power.id}:cap`
+      }),
       success: false
     };
   }
@@ -226,11 +227,11 @@ export function executePsionicPower(
     const costRes = consumeActionCostFromBudget(budget, power.manifestingTime);
     if (!costRes.allowed) {
       return {
-        state: addMessage(
-          state,
-          costRes.reason ?? `${power.name}: No ${power.manifestingTime} action remaining.`,
-          MessageLogCategory.System
-        ),
+        state: reportActorActionBlocked(state, casterId, {
+          headText: costRes.shortLabel ?? 'No Action',
+          logMessage: costRes.reason ?? `${power.name}: No ${power.manifestingTime} action remaining.`,
+          dedupeKey: `${casterId}:psionics:${power.id}:action`
+        }),
         success: false
       };
     }
@@ -243,11 +244,11 @@ export function executePsionicPower(
   const poolComp = getComponent(state, casterId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
   if ((poolComp?.pools[poolId]?.current ?? 0) < chargeCost) {
     return {
-      state: addMessage(
-        state,
-        `${power.name}: Insufficient ${options.isPsiLikeAbility ? 'PLA uses' : 'Power Points'}.`,
-        MessageLogCategory.System
-      ),
+      state: reportActorActionBlocked(state, casterId, {
+        headText: options.isPsiLikeAbility ? '0 Uses' : 'No Power Points',
+        logMessage: `${power.name}: Insufficient ${options.isPsiLikeAbility ? 'PLA uses' : 'Power Points'}.`,
+        dedupeKey: `${casterId}:psionics:${power.id}:pool`
+      }),
       success: false
     };
   }

@@ -46,6 +46,7 @@ export interface VisualEffectDTO {
   readonly vx: number;
   readonly vy: number;
   readonly inViewport: boolean;
+  readonly anchor?: 'center' | 'above_actor' | undefined;
 }
 
 /**

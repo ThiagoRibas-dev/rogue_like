@@ -60,6 +60,7 @@ import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import {
   canDnD35eActorPerformIntent,
+  evaluateDnD35eActorIntentAffordability,
   hasDnD35eActorActedThisTurn,
   hasDnD35eActorMovementInProgress,
   hydrateEntityRoundActionBudget,
@@ -68,6 +69,7 @@ import {
 
 export {
   canDnD35eActorPerformIntent,
+  evaluateDnD35eActorIntentAffordability,
   hasDnD35eActorActedThisTurn,
   hasDnD35eActorMovementInProgress,
   hydrateEntityRoundActionBudget,

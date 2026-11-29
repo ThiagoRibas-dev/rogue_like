@@ -256,6 +256,7 @@ export function collectPoolIdsMatchingTag(
 
 export interface MetamagicSubstitutionPlan {
   readonly ok: boolean;
+  readonly shortLabel?: string | undefined;
   readonly reason?: string;
   readonly effectiveMetamagicFeatIds: ReadonlyArray<string>;
   readonly slotFreeFeatIds: ReadonlySet<string>;
@@ -286,6 +287,7 @@ export function planMetamagicSubstitutions(
     if (!actorOwnsItemEntity(state, casterId, castContext.metamagicRodEntityId)) {
       return {
         ok: false,
+        shortLabel: 'Not Carried',
         reason: 'Caster does not possess the specified metamagic rod.',
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
@@ -302,6 +304,7 @@ export function planMetamagicSubstitutions(
     if (!rodComp || !rodDef || !rodDesc) {
       return {
         ok: false,
+        shortLabel: 'Invalid Rod',
         reason: 'Specified item is not a valid metamagic rod.',
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
@@ -311,6 +314,7 @@ export function planMetamagicSubstitutions(
     if (baseSpellLevel > rodDesc.maxSpellLevel) {
       return {
         ok: false,
+        shortLabel: 'Spell Level Too High',
         reason: `${rodDef.name} only affects spells of level ${rodDesc.maxSpellLevel} or lower.`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
@@ -321,6 +325,7 @@ export function planMetamagicSubstitutions(
     if (currentCharges < 1) {
       return {
         ok: false,
+        shortLabel: '0 Charges',
         reason: `${rodDef.name} has no daily uses remaining.`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
@@ -344,6 +349,7 @@ export function planMetamagicSubstitutions(
     if (!subFeatDef || !subRule) {
       return {
         ok: false,
+        shortLabel: 'Invalid Metamagic',
         reason: `${sub.featId} does not support resource-substituted metamagic.`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
@@ -363,6 +369,7 @@ export function planMetamagicSubstitutions(
     if (!hasSubFeat) {
       return {
         ok: false,
+        shortLabel: 'Missing Feat',
         reason: `Caster lacks ${subFeatDef.name} (${sub.targetMetamagicFeatId}).`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
@@ -372,6 +379,7 @@ export function planMetamagicSubstitutions(
     if (subRule.allowedCastingTraditions && !subRule.allowedCastingTraditions.includes(book.castingTradition)) {
       return {
         ok: false,
+        shortLabel: 'Invalid Tradition',
         reason: `${subFeatDef.name} only fuels ${subRule.allowedCastingTraditions.join('/')} spells.`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
@@ -381,6 +389,7 @@ export function planMetamagicSubstitutions(
     if (subRule.requiresOwnedTargetFeat && !actorFeats.includes(sub.targetMetamagicFeatId)) {
       return {
         ok: false,
+        shortLabel: 'Missing Feat',
         reason: `${subFeatDef.name} requires knowing ${sub.targetMetamagicFeatId}.`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
@@ -391,6 +400,7 @@ export function planMetamagicSubstitutions(
     if (!targetDesc) {
       return {
         ok: false,
+        shortLabel: 'Invalid Metamagic',
         reason: `${sub.targetMetamagicFeatId} is not a metamagic feat.`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
@@ -420,6 +430,7 @@ export function planMetamagicSubstitutions(
     if (splitSpends.length === 0) {
       return {
         ok: false,
+        shortLabel: 'No Uses',
         reason: `Insufficient ${subRule.requiredPoolTag} pool uses (need ${cost}).`,
         effectiveMetamagicFeatIds: featIds,
         slotFreeFeatIds: slotFree,
@@ -473,11 +484,22 @@ export function consumeSpellActionBudget(
   isSpontaneous: boolean,
   meta: MetamagicSummary,
   bypassSpontaneousMetamagicTimeIncrease = false
-): { readonly allowed: boolean; readonly budget?: DnD35ActionBudget | undefined; readonly reason?: string } {
+): {
+  readonly allowed: boolean;
+  readonly budget?: DnD35ActionBudget | undefined;
+  readonly shortLabel?: string | undefined;
+  readonly reason?: string;
+} {
   if (!budget) return { allowed: true };
 
   if (meta.isQuickened || castingTime === 'swift' || castingTime === 'immediate') {
-    if (budget.swiftRemaining < 1) return { allowed: false, reason: 'No Swift action remaining this round.' };
+    if (budget.swiftRemaining < 1) {
+      return {
+        allowed: false,
+        shortLabel: 'No Swift Action',
+        reason: 'No Swift action remaining this round.'
+      };
+    }
     return {
       allowed: true,
       budget: { ...budget, swiftRemaining: budget.swiftRemaining - 1, hasActedThisRound: true }
@@ -489,7 +511,11 @@ export function consumeSpellActionBudget(
     : getSpontaneousMetamagicActionType(isSpontaneous, meta.hasNonQuickenMetamagic);
   if (castingTime === 'full_round' || castingTime === '1_round' || spMetaAction === 'full_round') {
     if (budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 5) {
-      return { allowed: false, reason: 'Requires a Full-Round Action (Standard + Move).' };
+      return {
+        allowed: false,
+        shortLabel: 'No Full-Round Action',
+        reason: 'Requires a Full-Round Action (Standard + Move).'
+      };
     }
     return {
       allowed: true,
@@ -504,7 +530,13 @@ export function consumeSpellActionBudget(
     };
   }
 
-  if (budget.standardRemaining < 1) return { allowed: false, reason: 'No Standard action remaining this round.' };
+  if (budget.standardRemaining < 1) {
+    return {
+      allowed: false,
+      shortLabel: 'No Standard Action',
+      reason: 'No Standard action remaining this round.'
+    };
+  }
   const movedBeforeCast = budget.distanceMovedThisRoundFt > 0;
   return {
     allowed: true,

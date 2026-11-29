@@ -127,6 +127,10 @@ export interface VisualEffect {
   readonly content: string;
   readonly color: string;
   readonly expiresAt: number; // performance.now() + duration
+  /** Optional vertical anchor mode (`'center'` default, `'above_actor'` for top-edge head feedback). */
+  readonly anchor?: 'center' | 'above_actor' | undefined;
+  /** Optional deduplication key; replaces any existing active VisualEffect sharing the same key. */
+  readonly dedupeKey?: string | undefined;
 }
 
 /**

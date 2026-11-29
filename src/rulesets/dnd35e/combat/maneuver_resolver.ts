@@ -6,6 +6,7 @@
  */
 
 import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { toggleConsoleStanceGroup } from '../../../systems/stance.system.ts';
@@ -91,7 +92,14 @@ export function executeDnD35eManeuverInitiation(
     !matchesEntityTagCondition(maneuverDef.initiationCondition, undefined, undefined, selfTags)
   ) {
     const msg = `Cannot initiate ${maneuverDef.name}: initiation condition not met (e.g. must stand on solid ground).`;
-    return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Condition Unmet',
+        logMessage: msg
+      }),
+      success: false,
+      reason: msg
+    };
   }
 
   const budget = rawDnd.actionBudget ?? hydrateEntityRoundActionBudget(state, actorId);
@@ -101,7 +109,14 @@ export function executeDnD35eManeuverInitiation(
     const costRes = consumeActionCostFromBudget(budget, maneuverDef.actionCost as ActionCostType);
     if (!costRes.allowed) {
       const msg = costRes.reason ?? `Not enough actions for ${maneuverDef.name}.`;
-      return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: costRes.shortLabel ?? 'No Action',
+          logMessage: msg
+        }),
+        success: false,
+        reason: msg
+      };
     }
     nextBudget = costRes.budget;
   }
@@ -110,7 +125,14 @@ export function executeDnD35eManeuverInitiation(
     const knowsStance = (rawDnd.knownStances ?? []).includes(maneuverId);
     if (!knowsStance) {
       const msg = `${maneuverDef.name} is not a known stance.`;
-      return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'Unknown Stance',
+          logMessage: msg
+        }),
+        success: false,
+        reason: msg
+      };
     }
     const doctrine = getComponent(state, actorId, ComponentType.TacticalDoctrine) as
       TacticalDoctrineComponent | undefined;
@@ -136,13 +158,27 @@ export function executeDnD35eManeuverInitiation(
     : undefined;
   if (!owningDeckId) {
     const msg = `${maneuverDef.name} is not currently granted and ready to initiate.`;
-    return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Not Granted',
+        logMessage: msg
+      }),
+      success: false,
+      reason: msg
+    };
   }
 
   if (maneuverDef.maneuverType === 'strike') {
     if (targetEntityId === undefined) {
       const msg = `${maneuverDef.name}: requires a target.`;
-      return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'No Target',
+          logMessage: msg
+        }),
+        success: false,
+        reason: msg
+      };
     }
     const targetFighter = getComponent(state, targetEntityId, ComponentType.Fighter) as FighterComponent | undefined;
     const targetStructural = getComponent(state, targetEntityId, ComponentType.Structural) as
@@ -151,7 +187,14 @@ export function executeDnD35eManeuverInitiation(
 
     if (!targetFighter && targetStructural && !strikeProfile?.allowStructuralTarget) {
       const msg = `${maneuverDef.name}: cannot target inanimate objects.`;
-      return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'Invalid Target',
+          logMessage: msg
+        }),
+        success: false,
+        reason: msg
+      };
     }
     if (!targetFighter && !targetStructural) {
       return { state, success: false, reason: 'Invalid strike target.' };
@@ -160,13 +203,28 @@ export function executeDnD35eManeuverInitiation(
     const attackerEval = evaluateDnD35eEntityDAG(state, actorId);
     if (attackerEval && !attackerEval.canAttack) {
       const msg = `Cannot initiate ${maneuverDef.name} while in Total Defense stance!`;
-      return { state: addMessage(state, msg, MessageLogCategory.CombatMiss), success: false, reason: msg };
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'Total Defense',
+          logMessage: msg,
+          logCategory: MessageLogCategory.CombatMiss
+        }),
+        success: false,
+        reason: msg
+      };
     }
 
     const reachCheck = isTargetWithinMeleeReach(state, actorId, targetEntityId, attackerEval);
     if (!reachCheck.inReach) {
       const msg = `${maneuverDef.name}: target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`;
-      return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'Out of Reach',
+          logMessage: msg
+        }),
+        success: false,
+        reason: msg
+      };
     }
 
     const expRes = expendTacticalDeckCard(state, actorId, owningDeckId, maneuverId);

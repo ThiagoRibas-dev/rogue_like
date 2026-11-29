@@ -4,6 +4,7 @@ import {
   parseItemAbilityEffectId
 } from '../../constants/protocol_keys.constants.ts';
 import { addComponent, getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { reportActorActionBlocked } from '../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { ComponentType, type FighterComponent } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
@@ -113,6 +114,7 @@ import { executePsionicPower, initiatePsionicAbilityUse } from './magic/psionics
 import { parsePsionicEffectId } from './magic/psionics_scaling.ts';
 import {
   canDnD35eActorPerformIntent,
+  evaluateDnD35eActorIntentAffordability,
   hasDnD35eActorActedThisTurn,
   hasDnD35eActorMovementInProgress,
   onDnD35eActorMovementStep,
@@ -322,6 +324,7 @@ export const dnd35eRulesetContract: RulesetContract = {
     return validateChargeLine(state, attackerId, defenderId).valid;
   },
   resolveActionEnergyCost: resolveDnD35eActionEnergyCost,
+  evaluateActorIntentAffordability: evaluateDnD35eActorIntentAffordability,
   canActorPerformIntent: canDnD35eActorPerformIntent,
   hasActorActedThisTurn: hasDnD35eActorActedThisTurn,
   hasActorMovementInProgress: hasDnD35eActorMovementInProgress,
@@ -399,7 +402,11 @@ export const dnd35eRulesetContract: RulesetContract = {
       const weaponId = findPrimaryMeleeWeaponEntityId(state, actorId);
       if (weaponId === undefined) {
         return {
-          state: addMessage(state, 'Channel Spell: Equip a melee weapon first.', MessageLogCategory.System),
+          state: reportActorActionBlocked(state, actorId, {
+            headText: 'No Melee Weapon',
+            logMessage: 'Channel Spell: Equip a melee weapon first.',
+            dedupeKey: `${actorId}:channel_spell:no_weapon`
+          }),
           success: false
         };
       }
@@ -418,7 +425,11 @@ export const dnd35eRulesetContract: RulesetContract = {
       });
       if (targetId === undefined) {
         return {
-          state: addMessage(state, '[Harry] Select a living hostile target within 30 ft.', MessageLogCategory.System),
+          state: reportActorActionBlocked(state, actorId, {
+            headText: 'No Target',
+            logMessage: '[Harry] Select a living hostile target within 30 ft.',
+            dedupeKey: `${actorId}:harry:no_target`
+          }),
           success: false
         };
       }
@@ -442,11 +453,11 @@ export const dnd35eRulesetContract: RulesetContract = {
         });
       if (targetId === undefined) {
         return {
-          state: addMessage(
-            state,
-            'Select an adjacent target to initiate your martial strike.',
-            MessageLogCategory.System
-          ),
+          state: reportActorActionBlocked(state, actorId, {
+            headText: 'No Target',
+            logMessage: 'Select an adjacent target to initiate your martial strike.',
+            dedupeKey: `${actorId}:maneuver:no_target`
+          }),
           success: false
         };
       }
@@ -470,7 +481,11 @@ export const dnd35eRulesetContract: RulesetContract = {
       const weaponId = findPrimaryMeleeWeaponEntityId(state, intent.entityId);
       if (weaponId === undefined) {
         return {
-          state: addMessage(state, `${match.profile.name}: Equip a melee weapon first.`, MessageLogCategory.System),
+          state: reportActorActionBlocked(state, intent.entityId, {
+            headText: 'No Melee Weapon',
+            logMessage: `${match.profile.name}: Equip a melee weapon first.`,
+            dedupeKey: `${intent.entityId}:channel_spell:no_weapon`
+          }),
           success: false
         };
       }
@@ -488,11 +503,11 @@ export const dnd35eRulesetContract: RulesetContract = {
       const candidates = buildChannelSpellPickerCandidates(state, intent.entityId, match.profile, sys);
       if (candidates.length === 0) {
         return {
-          state: addMessage(
-            state,
-            `${match.profile.name}: No eligible creature-targeting spells available to channel.`,
-            MessageLogCategory.System
-          ),
+          state: reportActorActionBlocked(state, intent.entityId, {
+            headText: 'No Spell Slots',
+            logMessage: `${match.profile.name}: No eligible creature-targeting spells available to channel.`,
+            dedupeKey: `${intent.entityId}:channel_spell:no_slots`
+          }),
           success: false
         };
       }

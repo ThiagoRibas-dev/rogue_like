@@ -2,6 +2,7 @@ import type { ApplyFailedEvent, ApplyResolvedEvent, GameEvent } from '../types/e
 import { GameEventType } from '../types/events.types.ts';
 import { UIMode, type GameState } from '../types/game-state.types.ts';
 import type { ApplyIntent } from '../types/intents/interaction.intents.ts';
+import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { processProjectileThrow } from './projectile.system.ts';
 import { processMeleeAttackIntent } from './combat.system.ts';
@@ -218,7 +219,10 @@ export function processApplyIntent(
       reason: 'Target is out of interaction reach.'
     };
     return {
-      state: addMessage(state, 'That is out of reach.', MessageLogCategory.System),
+      state: reportActorActionBlocked(state, intent.entityId, {
+        headText: 'Out of Reach',
+        logMessage: 'That is out of reach.'
+      }),
       success: false,
       events: [failedEvent]
     };
@@ -277,7 +281,10 @@ export function processApplyIntent(
       return startDialogue(state, intent.target.entityId, COMPANION_ORDERS_DIALOGUE_ID);
     }
     return {
-      state: addMessage(state, 'You can only command your own companions.', MessageLogCategory.System),
+      state: reportActorActionBlocked(state, intent.entityId, {
+        headText: 'Invalid Target',
+        logMessage: 'You can only command your own companions.'
+      }),
       success: false
     };
   }
@@ -296,7 +303,10 @@ export function processApplyIntent(
           : undefined;
     if (targetEntityId === undefined) {
       return {
-        state: addMessage(state, 'There is no one there to talk to.', MessageLogCategory.System),
+        state: reportActorActionBlocked(state, intent.entityId, {
+          headText: 'No Target',
+          logMessage: 'There is no one there to talk to.'
+        }),
         success: false
       };
     }
@@ -323,7 +333,10 @@ export function processApplyIntent(
           : undefined;
     if (targetEntityId === undefined || targetEntityId === intent.entityId) {
       return {
-        state: addMessage(state, 'There is nothing there to attack.', MessageLogCategory.System),
+        state: reportActorActionBlocked(state, intent.entityId, {
+          headText: 'No Target',
+          logMessage: 'There is nothing there to attack.'
+        }),
         success: false
       };
     }
@@ -362,7 +375,10 @@ export function processApplyIntent(
           : undefined;
     if (targetEntityId === undefined || targetEntityId === intent.entityId) {
       return {
-        state: addMessage(state, 'There is no one there to shove.', MessageLogCategory.System),
+        state: reportActorActionBlocked(state, intent.entityId, {
+          headText: 'No Target',
+          logMessage: 'There is no one there to shove.'
+        }),
         success: false
       };
     }
@@ -370,7 +386,11 @@ export function processApplyIntent(
     const targetName = resolveEntityDisplayName(state, targetEntityId, 'them');
     if (isEntityImmovable(state, targetEntityId)) {
       return {
-        state: addMessage(state, `${targetName} is immovable and refuses to budge!`, MessageLogCategory.CombatMiss),
+        state: reportActorActionBlocked(state, intent.entityId, {
+          headText: 'Immovable',
+          logMessage: `${targetName} is immovable and refuses to budge!`,
+          logCategory: MessageLogCategory.CombatMiss
+        }),
         success: false
       };
     }
@@ -401,7 +421,10 @@ export function processApplyIntent(
     const dy = Math.sign(targetPos.y - actorPos.y);
     if (dx === 0 && dy === 0) {
       return {
-        state: addMessage(state, `You cannot get leverage to shove ${targetName}.`, MessageLogCategory.System),
+        state: reportActorActionBlocked(state, intent.entityId, {
+          headText: 'Cannot Shove',
+          logMessage: `You cannot get leverage to shove ${targetName}.`
+        }),
         success: false
       };
     }
@@ -708,7 +731,10 @@ export function processApplyIntent(
     reason: 'No reaction matched this combination.'
   };
 
-  const stateWithMessage = addMessage(state, `Nothing interesting happens.`, MessageLogCategory.System);
+  const stateWithMessage = reportActorActionBlocked(state, intent.entityId, {
+    headText: 'Cannot Use',
+    logMessage: 'Nothing interesting happens.'
+  });
 
   return {
     state: stateWithMessage,

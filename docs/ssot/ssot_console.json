@@ -3669,6 +3669,25 @@
       "Do not duplicate or bypass exports from src/systems/dialogue.system.ts."
     ]
   },
+  "src/systems/feedback.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 SPOC for blocked-action, resource-exhaustion, and above-actor floating head-text feedback without consuming ROT.RNG.",
+    "canonicalEntryPoints": [
+      "BLOCKED_ACTION_TEXT_COLOR",
+      "ABOVE_ACTOR_TEXT_DURATION_MS",
+      "BlockedActionFeedbackOptions",
+      "addAboveActorFloatingText",
+      "reportActorActionBlocked"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/systems/feedback.system.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/systems/feedback.system.ts."
+    ]
+  },
   "src/systems/disguise.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
@@ -3971,6 +3990,7 @@
       "runActorTurnStart",
       "runActorMovementStep",
       "resolveActorActionEnergyCost",
+      "evaluateActorIntentAffordability",
       "canActorPerformIntent",
       "hasActorActedThisTurn",
       "hasActorMovementInProgress"

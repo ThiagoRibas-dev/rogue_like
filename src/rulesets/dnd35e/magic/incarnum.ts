@@ -10,6 +10,7 @@ import { getComponent } from '../../../core/ecs.ts';
 import { CONSOLE_EFFECT_ID_PREFIX } from '../../../constants/protocol_keys.constants.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { syncEquipmentSlotOverlayLocks } from '../../../systems/inventory/equipment_slots.ts';
+import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   evaluateTileTraversal,
@@ -620,25 +621,33 @@ export function reallocateActorEssentia(
       PointAllocationComponent | undefined;
     if (pointComp?.pools[DND35E_INCARNUM_KEY.EssentiaPoolId]?.reallocatedThisRound === true) {
       return {
-        state: addMessage(syncedState, 'Essentia can only be reallocated once per round.', MessageLogCategory.System),
+        state: reportActorActionBlocked(syncedState, entityId, {
+          headText: 'Already Reallocated',
+          logMessage: 'Essentia can only be reallocated once per round.',
+          dedupeKey: `${entityId}:essentia:reallocated`
+        }),
         success: false
       };
     }
     const costRes = consumeActionCostFromBudget(budget, 'swift');
     if (!costRes.allowed) {
       return {
-        state: addMessage(
-          syncedState,
-          costRes.reason ?? 'No Swift Action remaining to reallocate Essentia.',
-          MessageLogCategory.System
-        ),
+        state: reportActorActionBlocked(syncedState, entityId, {
+          headText: costRes.shortLabel ?? 'No Swift Action',
+          logMessage: costRes.reason ?? 'No Swift Action remaining to reallocate Essentia.',
+          dedupeKey: `${entityId}:essentia:action`
+        }),
         success: false
       };
     }
     const res = reallocatePoolPoints(syncedState, entityId, DND35E_INCARNUM_KEY.EssentiaPoolId, requestedAllocations);
     if (!res.success) {
       return {
-        state: addMessage(syncedState, res.reason ?? 'Unable to reallocate Essentia.', MessageLogCategory.System),
+        state: reportActorActionBlocked(syncedState, entityId, {
+          headText: 'Invalid Essentia',
+          logMessage: res.reason ?? 'Unable to reallocate Essentia.',
+          dedupeKey: `${entityId}:essentia:invalid`
+        }),
         success: false
       };
     }
@@ -655,7 +664,11 @@ export function reallocateActorEssentia(
   const res = reallocatePoolPoints(syncedState, entityId, DND35E_INCARNUM_KEY.EssentiaPoolId, requestedAllocations);
   if (!res.success) {
     return {
-      state: addMessage(syncedState, res.reason ?? 'Unable to reallocate Essentia.', MessageLogCategory.System),
+      state: reportActorActionBlocked(syncedState, entityId, {
+        headText: 'Invalid Essentia',
+        logMessage: res.reason ?? 'Unable to reallocate Essentia.',
+        dedupeKey: `${entityId}:essentia:invalid`
+      }),
       success: false
     };
   }
@@ -740,15 +753,18 @@ export function initiateSoulmeldTeleportTargeting(
     return { state, success: false };
   }
 
-  if (dndData.actionBudget && !consumeActionCostFromBudget(dndData.actionBudget, resolved.actionCost).allowed) {
-    return {
-      state: addMessage(
-        state,
-        `Cannot activate ${meldDef.name}: requires a ${resolved.actionCost} action.`,
-        MessageLogCategory.System
-      ),
-      success: false
-    };
+  if (dndData.actionBudget) {
+    const costRes = consumeActionCostFromBudget(dndData.actionBudget, resolved.actionCost);
+    if (!costRes.allowed) {
+      return {
+        state: reportActorActionBlocked(state, entityId, {
+          headText: costRes.shortLabel ?? 'No Action',
+          logMessage: `Cannot activate ${meldDef.name}: requires a ${resolved.actionCost} action.`,
+          dedupeKey: `${entityId}:soulmeld:${meldId}:action`
+        }),
+        success: false
+      };
+    }
   }
 
   return {
@@ -837,7 +853,11 @@ export function executeSoulmeldTeleport(
   const dndData = getDnD35EntityData(state, actorId);
   if (!(dndData.shapedSoulmelds ?? []).includes(meldId)) {
     return {
-      state: addMessage(state, `${meldDef.name} is not currently shaped.`, MessageLogCategory.System),
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Not Shaped',
+        logMessage: `${meldDef.name} is not currently shaped.`,
+        dedupeKey: `${actorId}:soulmeld:${meldId}:unshaped`
+      }),
       success: false
     };
   }
@@ -852,11 +872,11 @@ export function executeSoulmeldTeleport(
     const costRes = consumeActionCostFromBudget(budget, resolved.actionCost);
     if (!costRes.allowed) {
       return {
-        state: addMessage(
-          state,
-          costRes.reason ?? `No ${resolved.actionCost} action remaining.`,
-          MessageLogCategory.System
-        ),
+        state: reportActorActionBlocked(state, actorId, {
+          headText: costRes.shortLabel ?? 'No Action',
+          logMessage: costRes.reason ?? `No ${resolved.actionCost} action remaining.`,
+          dedupeKey: `${actorId}:soulmeld:${meldId}:action`
+        }),
         success: false
       };
     }
@@ -874,11 +894,11 @@ export function executeSoulmeldTeleport(
     )
   ) {
     return {
-      state: addMessage(
-        state,
-        `${meldDef.name}: Destination must be an unoccupied, passable square within ${resolved.maxRangeFt} ft.`,
-        MessageLogCategory.System
-      ),
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Invalid Destination',
+        logMessage: `${meldDef.name}: Destination must be an unoccupied, passable square within ${resolved.maxRangeFt} ft.`,
+        dedupeKey: `${actorId}:soulmeld:${meldId}:dest`
+      }),
       success: false
     };
   }
@@ -897,7 +917,11 @@ export function executeSoulmeldTeleport(
   });
   if (!disp.moved) {
     return {
-      state: addMessage(state, `${meldDef.name}: Destination is blocked.`, MessageLogCategory.System),
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Blocked',
+        logMessage: `${meldDef.name}: Destination is blocked.`,
+        dedupeKey: `${actorId}:soulmeld:${meldId}:blocked`
+      }),
       success: false
     };
   }
