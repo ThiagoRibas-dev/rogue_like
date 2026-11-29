@@ -171,7 +171,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
   const bypassTags = params.strikeOverlay?.extraBypassTags?.length
     ? Array.from(new Set([...strike.bypassTags, ...params.strikeOverlay.extraBypassTags]))
     : strike.bypassTags;
-  const isBrilliantEnergy = bypassTags.includes('brilliant_energy');
+  const isBrilliantEnergy = bypassTags.includes(DR_BYPASS_KEY.BrilliantEnergy);
   const isDefenderNonliving =
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}undead`) ||
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}construct`) ||
@@ -223,7 +223,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
       ? (evaluateDnD35eEntityDAG(
           runningState,
           defenderId,
-          { targetTags: attackerSelfTags, effectTags: ['brilliant_energy'] },
+          { targetTags: attackerSelfTags, effectTags: [DR_BYPASS_KEY.BrilliantEnergy] },
           { dndData: defenderData, selfTags: defenderSelfTags }
         ) ?? defenderEval)
       : defenderEval;

@@ -26,7 +26,7 @@ import { isHostile } from '../../../utils/faction.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { useImmediateAction } from '../action_economy_reactions.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/dnd35e_turn_budget.ts';
 import { resolveSkillCheck } from '../skills.ts';
 import { evaluateCover } from '../spatial/cover_senses.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -179,7 +179,7 @@ export function commitCounterspellSlotReaction(params: {
   if (!reactorDag) return { state, countered: false };
 
   const activeBudget = reactorDag.dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, reactorId);
-  const immRes = useImmediateAction(activeBudget, false);
+  const immRes = useImmediateAction(activeBudget, isEntityCurrentlyOnTurn(state, reactorId));
   if (!immRes.allowed && state.engineMode === EngineMode.TurnBased) return { state, countered: false };
 
   const hasImproved =
@@ -257,7 +257,7 @@ export function evaluateReactiveCounterspellInterrupt(
     const candDag = evaluateDnD35eEntityDAG(state, candId);
     if (!candDag) continue;
     const activeBudget = candDag.dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, candId);
-    const immRes = useImmediateAction(activeBudget, false);
+    const immRes = useImmediateAction(activeBudget, isEntityCurrentlyOnTurn(state, candId));
     if (!immRes.allowed && state.engineMode === EngineMode.TurnBased) continue;
 
     const hasImproved =
@@ -307,12 +307,13 @@ export function evaluateReactiveCounterspellInterrupt(
       state.pendingReactionPrompt === undefined
     ) {
       const option: PendingReactionOption = {
-        optionId: `counterspell:${selectedSlot.counterSpellId}`,
+        optionId: `counterspell:${candId}:${selectedSlot.counterSpellId}`,
         reactionKey: 'counterspell',
         label: `Counterspell with ${counterSpellName}`,
         detail: `Immediate Action — Expend ${counterSpellName} to counter ${casterName}'s ${spell.name}`,
         actionCost: 'immediate',
         kind: 'counterspell',
+        reactorId: candId,
         spellId: selectedSlot.counterSpellId,
         classId: selectedSlot.classId
       };

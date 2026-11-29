@@ -588,11 +588,35 @@ describe('Phase F.1 (Milestone 198.1) — Reactive Interception, Contingencies &
     expect(res.success).toBe(true);
     state = res.state;
 
-    // Reset turn action budget for off-turn reactions
+    // Reset turn action budget for reactions
     state = runActorTurnStart(state, seerId);
 
-    // 1. Default auto_trigger on Visions of the Future during Will save grants +6 insight
+    // 1a. Without an explicit policy, player dischargeable wards default to safe pre_arm_next_roll (must NOT auto-burn)
     const preSaveTotal = evaluateDnD35eEntityDAG(state, seerId)!.dagResult.saves.will;
+    const unArmedSaveRes = resolveActorSavingThrow({
+      state,
+      entityId: seerId,
+      saveType: 'will',
+      saveModifier: preSaveTotal,
+      dc: preSaveTotal + 15,
+      forcedNaturalRoll: 10
+    });
+    expect(unArmedSaveRes.total).toBe(preSaveTotal + 10);
+    state = unArmedSaveRes.state;
+    const stillActiveStatuses = getComponent(state, seerId, ComponentType.StatusEffects) as StatusEffectsComponent;
+    expect(stillActiveStatuses.activeEffects.some((e) => e.effectId === 'spell:visions_of_the_future')).toBe(true);
+
+    // 1b. With explicit auto_trigger policy on Visions of the Future, Will save discharges for +6 insight
+    state = addComponent(state, seerId, {
+      type: ComponentType.TacticalDoctrine,
+      reactionPolicies: {
+        'status:visions_of_the_future': {
+          enabled: true,
+          trigger: 'on_will_save',
+          mode: 'auto_trigger'
+        }
+      }
+    } as TacticalDoctrineComponent);
     const saveRes = resolveActorSavingThrow({
       state,
       entityId: seerId,
@@ -761,7 +785,8 @@ describe('Phase F.1 (Milestone 198.1) — Reactive Interception, Contingencies &
     expect(getComponent(declined, heroId, ComponentType.Death)).toBeDefined();
 
     // Branch 2: Accept -> casts Delay Death & survives at -20 HP
-    const accepted = dnd35eRulesetContract.resolvePendingReactionPrompt!(promptedState, 'spell:delay_death');
+    const delayDeathOptId = promptedState.pendingReactionPrompt!.options[0]!.optionId;
+    const accepted = dnd35eRulesetContract.resolvePendingReactionPrompt!(promptedState, delayDeathOptId);
     expect(accepted.pendingReactionPrompt).toBeUndefined();
     expect(getComponent(accepted, heroId, ComponentType.Death)).toBeUndefined();
     const accStatuses = getComponent(accepted, heroId, ComponentType.StatusEffects) as StatusEffectsComponent;
@@ -828,7 +853,8 @@ describe('Phase F.1 (Milestone 198.1) — Reactive Interception, Contingencies &
     const preWizHp = (getComponent(battleState, wizId, ComponentType.Fighter) as FighterComponent).hp;
 
     // Accept counterspell -> Magic Missile is countered, Wizard takes 0 damage
-    const counteredState = dnd35eRulesetContract.resolvePendingReactionPrompt!(battleState, 'counterspell:magic_missile');
+    const csOptId = battleState.pendingReactionPrompt!.options[0]!.optionId;
+    const counteredState = dnd35eRulesetContract.resolvePendingReactionPrompt!(battleState, csOptId);
     expect(counteredState.pendingReactionPrompt).toBeUndefined();
     expect((getComponent(counteredState, wizId, ComponentType.Fighter) as FighterComponent).hp).toBe(preWizHp);
     expect(counteredState.messages.some((m) => m.text.includes('counterspells Magic Missile'))).toBe(true);

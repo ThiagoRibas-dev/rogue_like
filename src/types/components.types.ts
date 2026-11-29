@@ -84,6 +84,7 @@ export type {
   ActiveStatusContingency,
   ActiveStatusDischargePayload,
   ActiveStatusBreathModeDescriptor,
+  ActiveStatusOngoingBurn,
   ActiveStatusEffect,
   StatusEffectsComponent,
   AttitudeTier,

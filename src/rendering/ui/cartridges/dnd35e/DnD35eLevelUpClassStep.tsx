@@ -145,7 +145,8 @@ export function DnD35eLevelUpClassStep({
               !cls.allowedAlignments || cls.allowedAlignments.length === 0
                 ? true
                 : cls.allowedAlignments.includes(dndData.alignment ?? 'N');
-            const meetsPrereq = cls.prerequisites ? evaluatePrerequisiteAST(cls.prerequisites, prereqCtx) : true;
+            const meetsPrereq =
+              curLevel === 0 && cls.prerequisites ? evaluatePrerequisiteAST(cls.prerequisites, prereqCtx) : true;
             const isEligible = !atCap && meetsAlign && meetsPrereq;
 
             const reasonText = atCap

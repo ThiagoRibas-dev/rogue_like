@@ -30,7 +30,7 @@ export {
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { DnD35ActionBudget, DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
-import type { DnD35ItemDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
 
 /** Context payload describing a player or AI spell cast request. */
@@ -294,8 +294,10 @@ export function planMetamagicSubstitutions(
     }
     const rodComp = getComponent(state, castContext.metamagicRodEntityId, ComponentType.Item) as
       ItemComponent | undefined;
-    const rawRodDef = rodComp ? (state.campaign.items[rodComp.itemId] as DnD35ItemDefinition | undefined) : undefined;
-    const rodDef = rawRodDef ? resolveEffectiveItemDefinition(rawRodDef, state.campaign.items, rodComp) : undefined;
+    const rawRodDef = rodComp ? getDnD35ItemDefinition(state.campaign, rodComp.itemId) : undefined;
+    const rodDef = rawRodDef
+      ? resolveEffectiveItemDefinition(rawRodDef, getDnD35ItemsRegistry(state.campaign), rodComp)
+      : undefined;
     const rodDesc = rodDef?.metamagicRodDescriptor;
     if (!rodComp || !rodDef || !rodDesc) {
       return {
@@ -690,10 +692,7 @@ export function buildCasterTargetRelationalTags(
       const effDef = rawDef ? resolveEffectiveItemDefinition(rawDef, itemsRegistry, itemComp) : undefined;
       const overlayTags = (itemComp.itemOverlays ?? []).flatMap((ov) => ov.grantedTags ?? []);
       const itemTags = [...(effDef?.tags ?? []), ...overlayTags].map((t) => t.toLowerCase());
-      const isHolySymbol =
-        itemTags.includes('holy_symbol') ||
-        itemTags.includes('item:holy_symbol') ||
-        itemComp.itemId.toLowerCase().includes('holy_symbol');
+      const isHolySymbol = itemTags.includes('holy_symbol') || itemTags.includes('item:holy_symbol');
       if (!isHolySymbol) continue;
 
       const explicitDeityMatch =

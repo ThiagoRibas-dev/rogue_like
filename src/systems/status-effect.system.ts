@@ -51,17 +51,69 @@ export interface ActiveStatusEffectMetadata {
   readonly ongoingBurn?: ActiveStatusOngoingBurn | undefined;
 }
 
+/** Prefix on `ActiveStatusEffect.grantedTags` that suspends ongoing status effects matching `<tag>`. */
+const SUSPEND_STATUS_TAG_PREFIX = 'suspend_status_tag:';
+
+function collectSuspendedStatusTags(activeEffects: ReadonlyArray<ActiveStatusEffect>): ReadonlySet<string> {
+  const suspended = new Set<string>();
+  for (const eff of activeEffects) {
+    if (!eff.grantedTags) continue;
+    for (const tag of eff.grantedTags) {
+      if (tag.startsWith(SUSPEND_STATUS_TAG_PREFIX)) {
+        const targetTag = tag.slice(SUSPEND_STATUS_TAG_PREFIX.length);
+        if (targetTag.length > 0) {
+          suspended.add(targetTag);
+        }
+      }
+    }
+  }
+  return suspended;
+}
+
+function isStatusEffectSuspended(
+  active: ActiveStatusEffect,
+  def: GameState['campaign']['status'][string] | undefined,
+  suspendedTags: ReadonlySet<string>
+): boolean {
+  if (suspendedTags.size === 0) return false;
+  if (active.grantedTags?.some((t) => t.startsWith(SUSPEND_STATUS_TAG_PREFIX))) {
+    return false;
+  }
+  if (suspendedTags.has(active.effectId) || suspendedTags.has(`effect:${active.effectId}`)) {
+    return true;
+  }
+  if (def?.tags) {
+    for (const t of def.tags) {
+      const normalized = t.startsWith('effect:') ? t : `effect:${t}`;
+      if (suspendedTags.has(t) || suspendedTags.has(normalized)) {
+        return true;
+      }
+    }
+  }
+  if (active.grantedTags) {
+    for (const t of active.grantedTags) {
+      const normalized = t.startsWith('effect:') ? t : `effect:${t}`;
+      if (suspendedTags.has(t) || suspendedTags.has(normalized)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /**
- * Returns `true` when at least one active status effect on `entityId` requires per-turn
+ * Returns `true` when at least one active, non-suspended status effect on `entityId` requires per-turn
  * evaluation (`perTurnDamage`, `perTurnHeal`, or an unresolved `secondaryTriggerAfterTurns`).
  */
 export function hasPerTurnStatusActivity(state: Readonly<GameState>, entityId: EntityId): boolean {
   const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   if (!statuses || statuses.activeEffects.length === 0) return false;
+  const suspendedTags = collectSuspendedStatusTags(statuses.activeEffects);
 
   return statuses.activeEffects.some((eff) => {
     const def = state.campaign.status[eff.effectId];
     if (!def) return false;
+    if (isStatusEffectSuspended(eff, def, suspendedTags)) return false;
     const hasPerTurnTick = (def.perTurnDamage ?? 0) > 0 || (def.perTurnHeal ?? 0) > 0;
     const hasPendingSecondary = def.secondaryTriggerAfterTurns !== undefined && eff.secondaryResolved !== true;
     return hasPerTurnTick || hasPendingSecondary;
@@ -107,9 +159,14 @@ function tickActorStatusEffectsSingleTurn(state: GameState, entityId: EntityId):
 
   let xpToGrant: { source: EntityId; amount: number } | null = null;
   let damageInteraction: InteractionChain | undefined;
+  const suspendedTags = collectSuspendedStatusTags(statuses.activeEffects);
 
   for (const active of statuses.activeEffects) {
     const def = state.campaign.status[active.effectId];
+    if (isStatusEffectSuspended(active, def, suspendedTags)) {
+      nextActiveEffects.push(active);
+      continue;
+    }
     let nextElapsed = active.elapsedTurns ?? 0;
     let nextSecondaryResolved = active.secondaryResolved === true;
     const statusEffectFrame = {
@@ -269,46 +326,69 @@ export function advanceActorStatusEffectsByTurns(
   let nextState = state;
   let remaining = turnsElapsed;
 
-  while (remaining > 0 && hasPerTurnStatusActivity(nextState, entityId)) {
-    nextState = tickActorStatusEffectsSingleTurn(nextState, entityId);
-    remaining -= 1;
-  }
-
-  if (remaining <= 0) return nextState;
-
-  const statuses = getComponent(nextState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
-  if (!statuses || statuses.activeEffects.length === 0) return nextState;
-
-  const isPlayer = getComponent(nextState, entityId, ComponentType.Player) !== undefined;
-  const nextActiveEffects: ActiveStatusEffect[] = [];
-  const expiredEffects: ActiveStatusEffect[] = [];
-
-  for (const active of statuses.activeEffects) {
-    if (active.isPermanent === true) {
-      nextActiveEffects.push(active);
-      continue;
+  while (remaining > 0) {
+    while (remaining > 0 && hasPerTurnStatusActivity(nextState, entityId)) {
+      nextState = tickActorStatusEffectsSingleTurn(nextState, entityId);
+      remaining -= 1;
     }
-    const nextDuration = active.duration - remaining;
-    if (nextDuration > 0) {
-      nextActiveEffects.push({ ...active, duration: nextDuration });
-    } else {
-      expiredEffects.push(active);
-      if (isPlayer) {
-        nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
+
+    if (remaining <= 0) return nextState;
+
+    const statuses = getComponent(nextState, entityId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    if (!statuses || statuses.activeEffects.length === 0) return nextState;
+
+    const suspendedTags = collectSuspendedStatusTags(statuses.activeEffects);
+    let step = remaining;
+    if (suspendedTags.size > 0) {
+      let shortestSuspendingWard: number | undefined;
+      for (const eff of statuses.activeEffects) {
+        if (eff.isPermanent === true) continue;
+        if (eff.grantedTags?.some((t) => t.startsWith(SUSPEND_STATUS_TAG_PREFIX))) {
+          shortestSuspendingWard =
+            shortestSuspendingWard === undefined ? eff.duration : Math.min(shortestSuspendingWard, eff.duration);
+        }
+      }
+      if (shortestSuspendingWard !== undefined && shortestSuspendingWard > 0) {
+        step = Math.min(remaining, shortestSuspendingWard);
       }
     }
+
+    const isPlayer = getComponent(nextState, entityId, ComponentType.Player) !== undefined;
+    const nextActiveEffects: ActiveStatusEffect[] = [];
+    const expiredEffects: ActiveStatusEffect[] = [];
+
+    for (const active of statuses.activeEffects) {
+      const def = nextState.campaign.status[active.effectId];
+      if (active.isPermanent === true || isStatusEffectSuspended(active, def, suspendedTags)) {
+        nextActiveEffects.push(active);
+        continue;
+      }
+      const nextDuration = active.duration - step;
+      if (nextDuration > 0) {
+        nextActiveEffects.push({ ...active, duration: nextDuration });
+      } else {
+        expiredEffects.push(active);
+        if (isPlayer) {
+          nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
+        }
+      }
+    }
+
+    if (nextActiveEffects.length === 0) {
+      nextState = removeComponent(nextState, entityId, ComponentType.StatusEffects);
+    } else {
+      nextState = addComponent(nextState, entityId, {
+        type: ComponentType.StatusEffects,
+        activeEffects: nextActiveEffects
+      });
+    }
+
+    nextState = notifyExpiredStatusEffects(nextState, entityId, expiredEffects);
+    remaining -= step;
   }
 
-  if (nextActiveEffects.length === 0) {
-    nextState = removeComponent(nextState, entityId, ComponentType.StatusEffects);
-  } else {
-    nextState = addComponent(nextState, entityId, {
-      type: ComponentType.StatusEffects,
-      activeEffects: nextActiveEffects
-    });
-  }
-
-  return notifyExpiredStatusEffects(nextState, entityId, expiredEffects);
+  return nextState;
 }
 
 /**

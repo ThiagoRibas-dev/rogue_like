@@ -749,7 +749,12 @@ function evaluateDnD35eEntityDAGInternal(
       if (unit.type !== 'stat_bundle') continue;
       if (
         unit.condition &&
-        !matchesEntityTagCondition(unit.condition, contextOverride?.targetTags, contextOverride?.effectTags, mergedSelfTags)
+        !matchesEntityTagCondition(
+          unit.condition,
+          contextOverride?.targetTags,
+          contextOverride?.effectTags,
+          mergedSelfTags
+        )
       ) {
         continue;
       }

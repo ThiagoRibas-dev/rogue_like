@@ -51,7 +51,8 @@
           "modifiers": [],
           "ruleOverrides": [],
           "grantedTags": [
-            "delay_disease_active"
+            "delay_disease_active",
+            "suspend_status_tag:effect:disease"
           ],
           "immunities": [
             "disease"

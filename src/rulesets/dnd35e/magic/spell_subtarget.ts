@@ -370,7 +370,9 @@ export function collectDnD35eSpellSubTargetCandidates(
     };
   }
 
-  const chosenResUnit = spell.effectUnits.find((u) => u.type === 'stat_bundle' && u.chosenEnergyResistance !== undefined);
+  const chosenResUnit = spell.effectUnits.find(
+    (u) => u.type === 'stat_bundle' && u.chosenEnergyResistance !== undefined
+  );
   if (chosenResUnit && chosenResUnit.type === 'stat_bundle' && chosenResUnit.chosenEnergyResistance) {
     const cfg = chosenResUnit.chosenEnergyResistance;
     if (cfg.allowedElements.length > 1) {

@@ -3,7 +3,14 @@
  * `spell_strike`, `save_or_die`, `energy_drain`) called by `spell_cast_effects.ts`.
  */
 
-import { addComponent, createEntity, getComponent, removeComponent, resolveEntityDisplayName, spawnEntity } from '../../../core/ecs.ts';
+import {
+  addComponent,
+  createEntity,
+  getComponent,
+  removeComponent,
+  resolveEntityDisplayName,
+  spawnEntity
+} from '../../../core/ecs.ts';
 import { getTileDefAt, getTileIdAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { scheduleTimedTerrainRevert, sculptTerrainVoxel } from '../../../systems/construction.system.ts';
 import { applyFluidToVoxel, processDirtyFluidChunks } from '../../../systems/physics/fluid_physics.ts';

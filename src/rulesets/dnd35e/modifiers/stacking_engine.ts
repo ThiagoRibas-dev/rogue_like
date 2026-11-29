@@ -1,4 +1,5 @@
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
 import type {
   BonusType,
   OriginLayer,
@@ -84,7 +85,7 @@ export function resolveTypedModifiersWithBreakdown(
         continue;
       }
     } else if (
-      context?.effectTags?.includes('brilliant_energy') === true &&
+      context?.effectTags?.includes(DR_BYPASS_KEY.BrilliantEnergy) === true &&
       (mod.bonusType === 'armor' ||
         mod.bonusType === 'armor_enhancement' ||
         mod.bonusType === 'shield' ||

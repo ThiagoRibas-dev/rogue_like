@@ -241,7 +241,7 @@ describe('Phase F.3 (Milestone 198.3) — Track 6.3 & 6.4 Spells, Mounts, Legacy
     state = levelUpActorTo(sameDeityAlly.state, sameDeityAlly.entityId, 'fighter', 8);
     const sameAllyId = sameDeityAlly.entityId;
 
-    const diffDeityAlly = createActor(state, buildFighterDraft('DiffDeityAlly', 'pelor'), { x: 13, y: 5 });
+    const diffDeityAlly = createActor(state, buildFighterDraft('DiffDeityAlly', 'pelor'), { x: 11, y: 6 });
     state = levelUpActorTo(diffDeityAlly.state, diffDeityAlly.entityId, 'fighter', 8);
     const diffAllyId = diffDeityAlly.entityId;
 
@@ -337,10 +337,14 @@ describe('Phase F.3 (Milestone 198.3) — Track 6.3 & 6.4 Spells, Mounts, Legacy
     // 5. Snowshoes (+10 enhancement speed + ignore_difficult_terrain:snow_ice) & Superior Resistance (+6 resistance saves)
     state = setPreparedSpellOnActor(state, casterId, 'cleric', 'snowshoes', 1);
     const preSnowSpeed = evaluateDnD35eEntityDAG(state, diffAllyId)!.dagResult.speed;
-    state = executeDnD35eSpellCast(state, casterId, { x: 13, y: 5 }, { classId: 'cleric', spellId: 'snowshoes' }).state;
+    const snowRes = executeDnD35eSpellCast(state, casterId, { x: 11, y: 6 }, { classId: 'cleric', spellId: 'snowshoes' });
+    expect(snowRes.success).toBe(true);
+    state = snowRes.state;
     const postSnowDag = evaluateDnD35eEntityDAG(state, diffAllyId)!;
     expect(postSnowDag.dagResult.speed).toBe(preSnowSpeed + 10);
-    expect(postSnowDag.ruleOverrides.some((r) => r.ruleKey === 'ignore_difficult_terrain:snow_ice' && r.value === true)).toBe(true);
+    expect(postSnowDag.ruleOverrides?.some((r) => r.ruleKey === 'ignore_difficult_terrain:snow_ice' && r.value === true)).toBe(
+      true
+    );
 
     const preSupSave = evaluateDnD35eEntityDAG(state, sameAllyId)!.dagResult.saves.ref;
     state = setPreparedSpellOnActor(state, casterId, 'cleric', 'superior_resistance', 6);
@@ -648,19 +652,24 @@ describe('Phase F.3 (Milestone 198.3) — Track 6.3 & 6.4 Spells, Mounts, Legacy
     expect((getComponent(state, summonedMount!, ComponentType.Faction) as FactionComponent).factionId).toBe('player');
     expect(getDnD35EntityData(state, summonedMount!).immunities).toContain('poison');
 
-    // Verify Pegasus mount race via direct spawn / Valiant Steed default
+    // Advance turn to refresh caster actionBudget before calling a second mount (Pegasus)
+    state = runActorTurnStart(state, casterId);
     state = setPreparedSpellOnActor(state, casterId, 'cleric', 'valiant_steed', 6);
-    state = executeDnD35eSpellCast(state, casterId, { x: 10, y: 6 }, {
+    const pegRes = executeDnD35eSpellCast(state, casterId, { x: 10, y: 6 }, {
       classId: 'cleric',
       spellId: 'valiant_steed',
       subTarget: { kind: 'spell_choice', spellId: 'pegasus', classId: 'cleric', spellLevel: 6 }
-    }).state;
+    });
+    expect(pegRes.success).toBe(true);
+    state = pegRes.state;
     const pegasusMount = state.entities.find((eid) => {
       const link = getComponent(state, eid, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
       return link?.controllerEntityId === casterId && getDnD35EntityData(state, eid).raceId === 'pegasus';
     });
     expect(pegasusMount).toBeDefined();
     expect(getDnD35EntityData(state, pegasusMount!).movementModes?.fly).toBe(120);
-    expect(dnd35eRulesetContract.validateCampaignData(state.campaign).valid).toBe(true);
+    expect(
+      (dnd35eRulesetContract.validateCampaignRuleset?.(state.campaign) ?? []).filter((e) => e.severity === 'error')
+    ).toEqual([]);
   });
 });

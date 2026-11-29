@@ -65,7 +65,7 @@ export function applyLevelUpToActor(
   }
 
   const prereqCtx = buildPrerequisiteContextForActor(dndData, sysContent.classes, sysContent);
-  if (classDef.prerequisites) {
+  if (nextClassLevel === 1 && classDef.prerequisites) {
     if (!evaluatePrerequisiteAST(classDef.prerequisites, prereqCtx)) {
       return { state, success: false, errorReason: `Prerequisites not met for ${classDef.name}.` };
     }

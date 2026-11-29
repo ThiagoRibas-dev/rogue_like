@@ -72,6 +72,7 @@ export function resolveDnD35eMeleeAttack(
     readonly allowStructuralTarget?: boolean | undefined;
     readonly forcedAttackRoll?: number | undefined;
     readonly enforceReach?: boolean | undefined;
+    readonly skipOffTurnReactions?: boolean | undefined;
   }
 ): { state: GameState; success: boolean } {
   const { entityId: attackerId, defenderId } = intent;
@@ -161,8 +162,20 @@ export function resolveDnD35eMeleeAttack(
     actorId: attackerId
   });
 
-  const reactionRes = evaluateOffTurnImmediateReactions(state, 'before_melee_attack', attackerId, defenderId);
+  const reactionRes =
+    options?.skipOffTurnReactions === true
+      ? { state, triggered: false, defenderTeleportedOutOfReach: false, promptedForReaction: false }
+      : evaluateOffTurnImmediateReactions(state, 'before_melee_attack', attackerId, defenderId, {
+          ...(options?.isChargeAttack !== undefined ? { isChargeAttack: options.isChargeAttack } : {}),
+          ...(options?.skipActionBudgetCheck !== undefined
+            ? { skipActionBudgetCheck: options.skipActionBudgetCheck }
+            : {}),
+          interaction: actionInteraction
+        });
   let activeState = reactionRes.state;
+  if (reactionRes.promptedForReaction) {
+    return { state: activeState, success: true };
+  }
   const attackerData = resolveEffectiveEntityDataWithOverlays(
     getDnD35EntityData(activeState, attackerId),
     getComponent(activeState, attackerId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined
@@ -417,7 +430,7 @@ export function processDnD35eDamage(state: GameState): GameState {
         (inst.tags.includes('melee') ||
           inst.tags.includes('ranged') ||
           inst.tags.includes('weapon') ||
-          inst.tags.includes('physical'));
+          inst.tags.includes('natural'));
       const preHalvedDamage = Math.max(0, inst.amount);
       const effectiveRawDamage =
         halvesWeaponDamage && isPhysicalAttack ? dndFloor(preHalvedDamage / 2) : preHalvedDamage;

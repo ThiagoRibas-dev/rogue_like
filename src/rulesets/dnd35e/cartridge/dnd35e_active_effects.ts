@@ -17,6 +17,7 @@ import type { ActiveEffectDisplayDTO } from '../../../types/ruleset.types.ts';
 import { evaluateVitalityStatus } from '../combat/damage_vitality.ts';
 import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveExpiredRavageSecondarySave } from '../combat/invariant_enforcement.ts';
+import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
 import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { POLARITY_COLORS } from '../magic/spell_duration.ts';
@@ -143,13 +144,22 @@ export function onDnD35eStatusEffectExpired(
       { suppressDeathThreshold, hasDiehard }
     );
     if (vitality.status === 'dead' || (!isPlayer && fighter.hp <= 0 && !suppressDeathThreshold)) {
-      const actorName = resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`);
-      nextState = addComponent(nextState, entityId, { type: ComponentType.Death });
-      nextState = addMessage(
-        nextState,
-        `${actorName} succumbs as ${expiredEffect.displayName ?? expiredEffect.effectId} expires (${fighter.hp} HP)!`,
-        MessageLogCategory.CombatMiss
-      );
+      const interceptRes = evaluateLethalDamageInterception({
+        state: nextState,
+        entityId,
+        newHp: fighter.hp,
+        ...(postDag !== undefined ? { entityDag: postDag } : {})
+      });
+      nextState = interceptRes.state;
+      if (!interceptRes.deathPrevented && !interceptRes.promptedForReaction) {
+        const actorName = resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`);
+        nextState = addComponent(nextState, entityId, { type: ComponentType.Death });
+        nextState = addMessage(
+          nextState,
+          `${actorName} succumbs as ${expiredEffect.displayName ?? expiredEffect.effectId} expires (${interceptRes.resultingHp} HP)!`,
+          MessageLogCategory.CombatMiss
+        );
+      }
     }
   }
 

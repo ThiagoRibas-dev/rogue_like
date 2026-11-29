@@ -428,7 +428,7 @@ export function resolveActorAttackRoutine(params: {
       const extraNatBypassTags = (params.selfTags ?? [])
         .filter((t) => t.startsWith(DND35E_TAG_PREFIX.WeaponBypassPrefix))
         .map((t) => t.slice(DND35E_TAG_PREFIX.WeaponBypassPrefix.length))
-        .filter((k) => !(k === 'brilliant_energy' && isNonlivingNatural));
+        .filter((k) => !(k === DR_BYPASS_KEY.BrilliantEnergy && isNonlivingNatural));
       const natBypass =
         hasMagicNaturalTag || extraNatBypassTags.length > 0
           ? Array.from(

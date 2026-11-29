@@ -184,8 +184,7 @@ export function processTurnStartBreathAndOngoingEffects(state: GameState, entity
   const statuses = getComponent(nextState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   const ongoingEffects = (statuses?.activeEffects ?? []).filter(
     (e) =>
-      e.duration > 0 &&
-      (e.effectId.startsWith(DND35E_BREATH_KEY.MetaBreathBurnPrefix) || e.ongoingBurn !== undefined)
+      e.duration > 0 && (e.effectId.startsWith(DND35E_BREATH_KEY.MetaBreathBurnPrefix) || e.ongoingBurn !== undefined)
   );
   for (const eff of ongoingEffects) {
     let diceExpr = '1d6';

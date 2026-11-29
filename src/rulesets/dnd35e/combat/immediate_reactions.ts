@@ -22,15 +22,21 @@ import {
   type FighterComponent,
   type ImmediateReactionPolicy,
   type ImmediateReactionTrigger,
+  type InteractionChain,
   type PositionComponent,
   type ResourcePoolComponent,
   type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
-import type { EntityId, GameState, PendingReactionOption } from '../../../types/game-state.types.ts';
+import type {
+  EntityId,
+  GameState,
+  PendingReactionDeferredContext,
+  PendingReactionOption
+} from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { useImmediateAction } from '../action_economy_reactions.ts';
-import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/dnd35e_turn_budget.ts';
 import { DND35E_PSIONICS_KEY, DND35E_REACTION_KEY } from '../constants/protocol_keys.constants.ts';
 import { parsePsionicEffectId, resolvePsionicPowerScale } from '../magic/psionics_scaling.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
@@ -109,6 +115,14 @@ export interface StatusDischargeResult {
   readonly totalSaveBonus: number;
 }
 
+export interface IncomingAttackContinuationOptions {
+  readonly isChargeAttack?: boolean | undefined;
+  readonly skipActionBudgetCheck?: boolean | undefined;
+  readonly flatAttackBonus?: number | undefined;
+  readonly damageBonus?: number | undefined;
+  readonly interaction?: InteractionChain | undefined;
+}
+
 /**
  * Evaluates active `dischargePayload` status buffs on `actorId` whose `triggerWindows` match `triggerWindow`
  * and discharges them according to `TacticalDoctrineComponent.reactionPolicies` (`auto_trigger`,
@@ -120,6 +134,18 @@ export function tryDischargeActiveStatusReaction(
   triggerWindow: ImmediateReactionTrigger,
   options?: {
     readonly skillId?: string | undefined;
+    readonly dc?: number | undefined;
+    readonly takeMode?: 'roll' | 'take10' | 'take20' | undefined;
+    readonly effectTags?: ReadonlyArray<string> | undefined;
+    readonly forcedD20?: number | undefined;
+    readonly attackerId?: EntityId | undefined;
+    readonly attackContext?: IncomingAttackContinuationOptions | undefined;
+    readonly saveModifier?: number | undefined;
+    readonly saveEffect?: 'negates' | 'half' | 'partial' | 'disbelief' | 'none' | undefined;
+    readonly effectId?: string | undefined;
+    readonly sourceEntityId?: number | undefined;
+    readonly forcedNaturalRoll?: number | undefined;
+    readonly allowAutoPausePrompt?: boolean | undefined;
     readonly autoApplyModifiers?: boolean | undefined;
     readonly isOnTurn?: boolean | undefined;
     readonly forceImmediatePromptChoice?: string | undefined;
@@ -181,12 +207,17 @@ export function tryDischargeActiveStatusReaction(
     const policy: ImmediateReactionPolicy | undefined = policies[policyKey];
     if (policy && !policy.enabled) continue;
 
-    const mode = options?.forceImmediatePromptChoice ? 'auto_trigger' : (policy?.mode ?? 'auto_trigger');
+    const isPlayerControlled = isPlayerOrCompanionReactor(runningState, actorId);
+    const defaultPolicyMode = isPlayerControlled ? 'pre_arm_next_roll' : 'auto_trigger';
+    const mode = options?.forceImmediatePromptChoice ? 'auto_trigger' : (policy?.mode ?? defaultPolicyMode);
     if (mode === 'pre_arm_next_roll' && policy?.preArmed !== true) continue;
 
     let nextBudget = activeBudget;
     if (eff.dischargePayload.actionCost === 'immediate') {
-      const isOnTurn = options?.isOnTurn ?? (triggerWindow === 'on_skill_check' && activeBudget.swiftRemaining >= 1);
+      const isOnTurn =
+        options?.isOnTurn ??
+        (isEntityCurrentlyOnTurn(runningState, actorId) ||
+          (triggerWindow === 'on_skill_check' && activeBudget.swiftRemaining >= 1));
       const immRes = useImmediateAction(activeBudget, isOnTurn);
       if (!immRes.allowed) continue;
       nextBudget = immRes.budget;
@@ -195,18 +226,66 @@ export function tryDischargeActiveStatusReaction(
     const actorName = resolveEntityDisplayName(runningState, actorId, 'Actor');
     if (
       mode === 'auto_pause_prompt' &&
-      isPlayerOrCompanionReactor(runningState, actorId) &&
+      options?.allowAutoPausePrompt !== false &&
+      isPlayerControlled &&
       !runningState.pendingReactionPrompt
     ) {
       const option: PendingReactionOption = {
-        optionId: `discharge:${eff.effectId}`,
+        optionId: `discharge:${actorId}:${eff.effectId}`,
         reactionKey: policyKey,
         label: `Discharge ${eff.displayName ?? eff.effectId}`,
         detail: `${eff.dischargePayload.actionCost === 'immediate' ? 'Immediate' : 'Free'} Action — Expend ward for immediate bonus`,
         actionCost: eff.dischargePayload.actionCost,
         kind: 'discharge_status',
+        reactorId: actorId,
         statusEffectId: eff.effectId
       };
+      let deferredContext: PendingReactionDeferredContext;
+      if (triggerWindow === 'on_skill_check') {
+        deferredContext = {
+          kind: 'skill_check',
+          actorId,
+          skillId: options?.skillId ?? '',
+          dc: options?.dc ?? 0,
+          ...(options?.takeMode !== undefined ? { takeMode: options.takeMode } : {}),
+          ...(options?.effectTags !== undefined ? { effectTags: options.effectTags } : {}),
+          ...(options?.forcedD20 !== undefined ? { forcedD20: options.forcedD20 } : {})
+        };
+      } else if (triggerWindow === 'before_melee_attack' || triggerWindow === 'before_any_attack') {
+        deferredContext = {
+          kind: 'incoming_attack',
+          attackerId: options?.attackerId ?? actorId,
+          defenderId: actorId,
+          ...(options?.attackContext?.isChargeAttack !== undefined
+            ? { isChargeAttack: options.attackContext.isChargeAttack }
+            : {}),
+          ...(options?.attackContext?.skipActionBudgetCheck !== undefined
+            ? { skipActionBudgetCheck: options.attackContext.skipActionBudgetCheck }
+            : {}),
+          ...(options?.attackContext?.flatAttackBonus !== undefined
+            ? { flatAttackBonus: options.attackContext.flatAttackBonus }
+            : {}),
+          ...(options?.attackContext?.damageBonus !== undefined
+            ? { damageBonus: options.attackContext.damageBonus }
+            : {}),
+          ...(options?.attackContext?.interaction !== undefined
+            ? { interaction: options.attackContext.interaction }
+            : {})
+        };
+      } else {
+        deferredContext = {
+          kind: 'incoming_save',
+          targetId: actorId,
+          saveType: triggerWindow === 'on_fort_save' ? 'fort' : triggerWindow === 'on_ref_save' ? 'ref' : 'will',
+          saveModifier: options?.saveModifier ?? 0,
+          dc: options?.dc ?? 0,
+          ...(options?.saveEffect !== undefined ? { saveEffect: options.saveEffect } : {}),
+          ...(options?.effectId !== undefined ? { effectId: options.effectId } : {}),
+          ...(options?.effectTags !== undefined ? { effectTags: options.effectTags } : {}),
+          ...(options?.sourceEntityId !== undefined ? { sourceEntityId: options.sourceEntityId } : {}),
+          ...(options?.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: options.forcedNaturalRoll } : {})
+        };
+      }
       const pausedState: GameState = addMessage(
         {
           ...runningState,
@@ -218,17 +297,7 @@ export function tryDischargeActiveStatusReaction(
             title: `Discharge Ward (${actorName})`,
             summary: `Discharge ${eff.displayName ?? eff.effectId} now?`,
             options: [option],
-            deferredContext:
-              triggerWindow === 'on_skill_check'
-                ? { kind: 'skill_check', skillId: options?.skillId ?? 'spot', dc: 15 }
-                : triggerWindow === 'before_melee_attack' || triggerWindow === 'before_any_attack'
-                  ? { kind: 'incoming_attack', attackerId: actorId }
-                  : {
-                      kind: 'incoming_save',
-                      saveType:
-                        triggerWindow === 'on_fort_save' ? 'fort' : triggerWindow === 'on_ref_save' ? 'ref' : 'will',
-                      dc: 15
-                    }
+            deferredContext
           }
         },
         `[Auto-Pause] ${AUTOPAUSE_REASON_LABELS.reaction_opportunity}: Discharge ${eff.displayName ?? eff.effectId}?`,
@@ -666,28 +735,49 @@ export function evaluateOffTurnImmediateReactions(
   state: GameState,
   triggerWindow: 'on_enemy_adjacent_move' | 'before_melee_attack' | 'before_any_attack',
   triggeringActorId: EntityId,
-  defenderId: EntityId
-): { readonly state: GameState; readonly triggered: boolean; readonly defenderTeleportedOutOfReach: boolean } {
+  defenderId: EntityId,
+  attackContext?: IncomingAttackContinuationOptions
+): {
+  readonly state: GameState;
+  readonly triggered: boolean;
+  readonly defenderTeleportedOutOfReach: boolean;
+  readonly promptedForReaction: boolean;
+} {
   if (triggeringActorId === defenderId || !isHostile(state, triggeringActorId, defenderId)) {
-    return { state, triggered: false, defenderTeleportedOutOfReach: false };
+    return { state, triggered: false, defenderTeleportedOutOfReach: false, promptedForReaction: false };
   }
+  const defenderOnTurn = isEntityCurrentlyOnTurn(state, defenderId);
   let workingState = state;
   let wardTriggered = false;
   if (triggerWindow === 'before_melee_attack' || triggerWindow === 'before_any_attack') {
     const wardRes = tryDischargeActiveStatusReaction(workingState, defenderId, triggerWindow, {
+      attackerId: triggeringActorId,
+      ...(attackContext !== undefined ? { attackContext } : {}),
       autoApplyModifiers: true,
-      isOnTurn: false
+      isOnTurn: defenderOnTurn
     });
     workingState = wardRes.state;
     wardTriggered = wardRes.triggered;
     if (wardRes.promptedForReaction) {
-      return { state: workingState, triggered: false, defenderTeleportedOutOfReach: false };
+      return {
+        state: workingState,
+        triggered: false,
+        defenderTeleportedOutOfReach: false,
+        promptedForReaction: true
+      };
     }
   }
   const policies = (
     getComponent(workingState, defenderId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined
   )?.reactionPolicies;
-  if (!policies) return { state: workingState, triggered: wardTriggered, defenderTeleportedOutOfReach: false };
+  if (!policies) {
+    return {
+      state: workingState,
+      triggered: wardTriggered,
+      defenderTeleportedOutOfReach: false,
+      promptedForReaction: false
+    };
+  }
 
   const matchesWindow = (t: string): boolean =>
     t !== 'off' && (t === triggerWindow || (t === 'before_any_attack' && triggerWindow === 'before_melee_attack'));
@@ -696,6 +786,19 @@ export function evaluateOffTurnImmediateReactions(
   const sysContent = getDnD35SystemContent(workingState.campaign);
   const poolComp = getComponent(workingState, defenderId, ComponentType.ResourcePool) as
     ResourcePoolComponent | undefined;
+
+  const buildAttackDeferredContext = (): PendingReactionDeferredContext => ({
+    kind: 'incoming_attack',
+    attackerId: triggeringActorId,
+    defenderId,
+    ...(attackContext?.isChargeAttack !== undefined ? { isChargeAttack: attackContext.isChargeAttack } : {}),
+    ...(attackContext?.skipActionBudgetCheck !== undefined
+      ? { skipActionBudgetCheck: attackContext.skipActionBudgetCheck }
+      : {}),
+    ...(attackContext?.flatAttackBonus !== undefined ? { flatAttackBonus: attackContext.flatAttackBonus } : {}),
+    ...(attackContext?.damageBonus !== undefined ? { damageBonus: attackContext.damageBonus } : {}),
+    ...(attackContext?.interaction !== undefined ? { interaction: attackContext.interaction } : {})
+  });
 
   for (const [poolId, policy] of Object.entries(policies)) {
     if (!policy.enabled || !matchesWindow(policy.trigger)) continue;
@@ -709,7 +812,9 @@ export function evaluateOffTurnImmediateReactions(
     if (!poolAction) continue;
 
     const activeBudget = dndData.actionBudget ?? hydrateEntityRoundActionBudget(workingState, defenderId);
-    if ((poolComp?.pools[poolId]?.current ?? 0) <= 0 || !useImmediateAction(activeBudget, false).allowed) continue;
+    if ((poolComp?.pools[poolId]?.current ?? 0) <= 0 || !useImmediateAction(activeBudget, defenderOnTurn).allowed) {
+      continue;
+    }
 
     if (poolAction.kind === 'immediate_evade_teleport') {
       const defPos = getComponent(workingState, defenderId, ComponentType.Position) as PositionComponent | undefined;
@@ -728,12 +833,13 @@ export function evaluateOffTurnImmediateReactions(
           const defName = resolveEntityDisplayName(workingState, defenderId, 'Defender');
           const atkName = resolveEntityDisplayName(workingState, triggeringActorId, 'Attacker');
           const option: PendingReactionOption = {
-            optionId: `pool:${poolId}`,
+            optionId: `pool:${defenderId}:${poolId}`,
             reactionKey: poolId,
             label: `Use ${desc.label}`,
             detail: `Immediate Action — Teleport away from ${atkName}`,
             actionCost: 'immediate',
             kind: 'pool_ability',
+            reactorId: defenderId,
             poolId
           };
           const pausedState = addMessage(
@@ -747,15 +853,20 @@ export function evaluateOffTurnImmediateReactions(
                 title: `Reaction Opportunity (${defName})`,
                 summary: `${atkName} threatens ${defName}! Trigger ${desc.label}?`,
                 options: [option],
-                deferredContext: { kind: 'incoming_attack', attackerId: triggeringActorId }
+                deferredContext: buildAttackDeferredContext()
               }
             },
             `[Auto-Pause] ${AUTOPAUSE_REASON_LABELS.reaction_opportunity}: Trigger ${desc.label}?`,
             MessageLogCategory.System
           );
-          return { state: pausedState, triggered: false, defenderTeleportedOutOfReach: false };
+          return {
+            state: pausedState,
+            triggered: false,
+            defenderTeleportedOutOfReach: false,
+            promptedForReaction: true
+          };
         }
-        const res = executeAbruptJauntTeleport(workingState, defenderId, evadeTile.x, evadeTile.y, false, {
+        const res = executeAbruptJauntTeleport(workingState, defenderId, evadeTile.x, evadeTile.y, defenderOnTurn, {
           poolId,
           abilityName: desc.label,
           maxRangeTiles: poolAction.maxRangeTiles,
@@ -767,7 +878,12 @@ export function evaluateOffTurnImmediateReactions(
           const reachRes = isTargetWithinMeleeReach(clearedState, triggeringActorId, defenderId, undefined, {
             targetPosOverride: { x: evadeTile.x, y: evadeTile.y, z: defPos.z ?? 0 }
           });
-          return { state: clearedState, triggered: true, defenderTeleportedOutOfReach: !reachRes.inReach };
+          return {
+            state: clearedState,
+            triggered: true,
+            defenderTeleportedOutOfReach: !reachRes.inReach,
+            promptedForReaction: false
+          };
         }
       }
     } else if (poolAction.kind === 'immediate_self_status') {
@@ -779,12 +895,13 @@ export function evaluateOffTurnImmediateReactions(
         const defName = resolveEntityDisplayName(workingState, defenderId, 'Defender');
         const atkName = resolveEntityDisplayName(workingState, triggeringActorId, 'Attacker');
         const option: PendingReactionOption = {
-          optionId: `pool:${poolId}`,
+          optionId: `pool:${defenderId}:${poolId}`,
           reactionKey: poolId,
           label: `Use ${desc.label}`,
           detail: `Immediate Action — Activate ${desc.label} before ${atkName}'s strike`,
           actionCost: 'immediate',
           kind: 'pool_ability',
+          reactorId: defenderId,
           poolId
         };
         const pausedState = addMessage(
@@ -798,13 +915,18 @@ export function evaluateOffTurnImmediateReactions(
               title: `Reaction Opportunity (${defName})`,
               summary: `${atkName} threatens ${defName}! Trigger ${desc.label}?`,
               options: [option],
-              deferredContext: { kind: 'incoming_attack', attackerId: triggeringActorId }
+              deferredContext: buildAttackDeferredContext()
             }
           },
           `[Auto-Pause] ${AUTOPAUSE_REASON_LABELS.reaction_opportunity}: Trigger ${desc.label}?`,
           MessageLogCategory.System
         );
-        return { state: pausedState, triggered: false, defenderTeleportedOutOfReach: false };
+        return {
+          state: pausedState,
+          triggered: false,
+          defenderTeleportedOutOfReach: false,
+          promptedForReaction: true
+        };
       }
       const res = executeImmediateSelfStatusReaction(workingState, defenderId, {
         poolId,
@@ -814,32 +936,68 @@ export function evaluateOffTurnImmediateReactions(
         cooldownStatusId: poolAction.cooldownStatusId,
         cooldownRounds: poolAction.cooldownRounds,
         floatingText: poolAction.floatingText,
-        isOnTurn: false
+        isOnTurn: defenderOnTurn
       });
       if (res.success) {
         return {
           state: clearPolicyPreArmed(res.state, defenderId, poolId),
           triggered: true,
-          defenderTeleportedOutOfReach: false
+          defenderTeleportedOutOfReach: false,
+          promptedForReaction: false
         };
       }
     }
   }
 
-  return { state: workingState, triggered: wardTriggered, defenderTeleportedOutOfReach: false };
+  return {
+    state: workingState,
+    triggered: wardTriggered,
+    defenderTeleportedOutOfReach: false,
+    promptedForReaction: false
+  };
 }
 
 /** Evaluates armed Immediate Action save-boosting reaction policies (e.g. *Empty Mind*) before rolling a save. */
 export function evaluateSaveImmediateReaction(
   state: GameState,
   entityId: EntityId,
-  saveType: SaveType
-): { readonly state: GameState; readonly saveBonus: number; readonly triggeredFeatureName?: string | undefined } {
+  saveType: SaveType,
+  options?: {
+    readonly dc?: number | undefined;
+    readonly saveModifier?: number | undefined;
+    readonly saveEffect?: 'negates' | 'half' | 'partial' | 'disbelief' | 'none' | undefined;
+    readonly effectId?: string | undefined;
+    readonly effectTags?: ReadonlyArray<string> | undefined;
+    readonly sourceEntityId?: number | undefined;
+    readonly forcedNaturalRoll?: number | undefined;
+    readonly allowAutoPausePrompt?: boolean | undefined;
+  }
+): {
+  readonly state: GameState;
+  readonly saveBonus: number;
+  readonly promptedForReaction: boolean;
+  readonly triggeredFeatureName?: string | undefined;
+} {
   const expectedWindow = saveType === 'will' ? 'on_will_save' : saveType === 'fort' ? 'on_fort_save' : 'on_ref_save';
   const dischargeRes = tryDischargeActiveStatusReaction(state, entityId, expectedWindow, {
+    ...(options?.dc !== undefined ? { dc: options.dc } : {}),
+    ...(options?.saveModifier !== undefined ? { saveModifier: options.saveModifier } : {}),
+    ...(options?.saveEffect !== undefined ? { saveEffect: options.saveEffect } : {}),
+    ...(options?.effectId !== undefined ? { effectId: options.effectId } : {}),
+    ...(options?.effectTags !== undefined ? { effectTags: options.effectTags } : {}),
+    ...(options?.sourceEntityId !== undefined ? { sourceEntityId: options.sourceEntityId } : {}),
+    ...(options?.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: options.forcedNaturalRoll } : {}),
+    ...(options?.allowAutoPausePrompt !== undefined ? { allowAutoPausePrompt: options.allowAutoPausePrompt } : {}),
     autoApplyModifiers: true
   });
   const runningState = dischargeRes.state;
+  if (dischargeRes.promptedForReaction) {
+    return {
+      state: runningState,
+      saveBonus: 0,
+      promptedForReaction: true
+    };
+  }
   const accumulatedBonus = dischargeRes.totalSaveBonus;
   const triggeredName = dischargeRes.dischargedEffectIds[0];
 
@@ -850,6 +1008,7 @@ export function evaluateSaveImmediateReaction(
     return {
       state: runningState,
       saveBonus: accumulatedBonus,
+      promptedForReaction: false,
       ...(triggeredName !== undefined ? { triggeredFeatureName: triggeredName } : {})
     };
   }
@@ -859,12 +1018,13 @@ export function evaluateSaveImmediateReaction(
     return {
       state: runningState,
       saveBonus: accumulatedBonus,
+      promptedForReaction: false,
       ...(triggeredName !== undefined ? { triggeredFeatureName: triggeredName } : {})
     };
   }
 
   const dndData = getDnD35EntityData(runningState, entityId);
-  const isOnTurn = false;
+  const isOnTurn = isEntityCurrentlyOnTurn(runningState, entityId);
   const activeStatuses = (
     getComponent(runningState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined
   )?.activeEffects;
@@ -936,12 +1096,18 @@ export function evaluateSaveImmediateReaction(
       `[Immediate Action] ${powerDef.name} grants +${totalBonus} on ${saveType.toUpperCase()} saves!`,
       MessageLogCategory.System
     );
-    return { state: nextState, saveBonus: accumulatedBonus + totalBonus, triggeredFeatureName: powerDef.name };
+    return {
+      state: nextState,
+      saveBonus: accumulatedBonus + totalBonus,
+      promptedForReaction: false,
+      triggeredFeatureName: powerDef.name
+    };
   }
 
   return {
     state: runningState,
     saveBonus: accumulatedBonus,
+    promptedForReaction: false,
     ...(triggeredName !== undefined ? { triggeredFeatureName: triggeredName } : {})
   };
 }
@@ -967,7 +1133,7 @@ export function evaluateIncomingMagicOrPsionicReaction(
   if (!sysContent?.psionicPowers) return { state, triggered: false };
 
   const dndData = getDnD35EntityData(state, targetId);
-  const isOnTurn = false;
+  const isOnTurn = isEntityCurrentlyOnTurn(state, targetId);
 
   for (const [policyKey, policy] of Object.entries(policies)) {
     if (!policy.enabled || policy.trigger !== 'on_incoming_psionic_or_spell') continue;
@@ -1051,7 +1217,7 @@ export function executeIncomingReactionOption(
   defenderId: EntityId,
   attackerId: EntityId,
   poolId: string
-): { readonly state: GameState; readonly triggered: boolean } {
+): { readonly state: GameState; readonly triggered: boolean; readonly defenderTeleportedOutOfReach: boolean } {
   const dndData = getDnD35EntityData(state, defenderId);
   const sysContent = getDnD35SystemContent(state.campaign);
   const poolComp = getComponent(state, defenderId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
@@ -1059,24 +1225,32 @@ export function executeIncomingReactionOption(
     findActorResourcePoolDescriptor(dndData, poolId, sysContent) ??
     (poolComp?.pools[poolId] !== undefined ? findSystemResourcePoolDescriptor(poolId, sysContent) : undefined);
   const poolAction = desc?.poolDesc.poolAction;
-  if (!desc || !poolAction) return { state, triggered: false };
+  if (!desc || !poolAction) return { state, triggered: false, defenderTeleportedOutOfReach: false };
+
+  const defenderOnTurn = isEntityCurrentlyOnTurn(state, defenderId);
 
   if (poolAction.kind === 'immediate_evade_teleport') {
     const defPos = getComponent(state, defenderId, ComponentType.Position) as PositionComponent | undefined;
     const atkPos = getComponent(state, attackerId, ComponentType.Position) as PositionComponent | undefined;
     const evadeTile =
       defPos && atkPos ? findBestEvadeTile(state, defenderId, defPos, atkPos, poolAction.maxRangeTiles) : undefined;
-    if (!evadeTile) return { state, triggered: false };
-    const res = executeAbruptJauntTeleport(state, defenderId, evadeTile.x, evadeTile.y, false, {
+    if (!evadeTile || !defPos) return { state, triggered: false, defenderTeleportedOutOfReach: false };
+    const res = executeAbruptJauntTeleport(state, defenderId, evadeTile.x, evadeTile.y, defenderOnTurn, {
       poolId,
       abilityName: desc.label,
       maxRangeTiles: poolAction.maxRangeTiles,
       floatingText: poolAction.floatingText,
       actionVerb: poolAction.actionVerb
     });
+    if (!res.success) return { state: res.state, triggered: false, defenderTeleportedOutOfReach: false };
+    const clearedState = clearPolicyPreArmed(res.state, defenderId, poolId);
+    const reachRes = isTargetWithinMeleeReach(clearedState, attackerId, defenderId, undefined, {
+      targetPosOverride: { x: evadeTile.x, y: evadeTile.y, z: defPos.z ?? 0 }
+    });
     return {
-      state: res.success ? clearPolicyPreArmed(res.state, defenderId, poolId) : res.state,
-      triggered: res.success
+      state: clearedState,
+      triggered: true,
+      defenderTeleportedOutOfReach: !reachRes.inReach
     };
   }
 
@@ -1089,15 +1263,16 @@ export function executeIncomingReactionOption(
       cooldownStatusId: poolAction.cooldownStatusId,
       cooldownRounds: poolAction.cooldownRounds,
       floatingText: poolAction.floatingText,
-      isOnTurn: false
+      isOnTurn: defenderOnTurn
     });
     return {
       state: res.success ? clearPolicyPreArmed(res.state, defenderId, poolId) : res.state,
-      triggered: res.success
+      triggered: res.success,
+      defenderTeleportedOutOfReach: false
     };
   }
 
-  return { state, triggered: false };
+  return { state, triggered: false, defenderTeleportedOutOfReach: false };
 }
 
 /** Cycles a reaction policy's execution mode across `'auto_trigger'`, `'auto_pause_prompt'`, and `'pre_arm_next_roll'`. */

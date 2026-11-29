@@ -21,7 +21,8 @@ import { DND35E_DEATH_HP_THRESHOLD } from '../combat/damage_vitality.ts';
 import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
 import { evaluateActorFloorStepHazards } from '../combat/floor_hazard_resolver.ts';
 import { evaluateHarrierBaffleOnTurnStart, evaluateHarrierFalterOnMovementStep } from '../combat/harrier_orders.ts';
-import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
+import { resolveActorSaveDcBonusFromModifiers } from '../combat/invariant_scaling.ts';
+import { resolveTypedModifiers, resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { processTurnStartBreathAndOngoingEffects } from '../combat/breath_weapon_resolver.ts';
 import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
 import { evaluateSimpleDurationRounds } from '../combat/item_overlay_triggers.ts';
@@ -33,7 +34,7 @@ import {
 import { evaluateAdjacentEnemyReactionsOnMove } from '../combat/immediate_reactions.ts';
 import { processPendingSaveRetryOnTurnStart } from '../combat/saving_throw_resolver.ts';
 import { processPendingDawnCompanionRespawns, syncDeadCompanionRespawnMarkers } from '../companions.ts';
-import { DND35E_MANEUVER_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { processDnD35eDamage } from './dnd35e_combat_adapter.ts';
 import { expireNegativeLevelGraceIfElapsed } from '../level_ledger.ts';
 import { resolveAuraFirstEntrySaveAndSr } from '../magic/spell_aura_resolver.ts';
@@ -41,7 +42,6 @@ import { buildCasterTargetRelationalTags } from '../magic/spell_cast_helpers.ts'
 import { POLARITY_COLORS } from '../magic/spell_duration.ts';
 import { projectSpellEffectTags } from '../magic/spell_effects.ts';
 import { resolveEffectiveResistanceAgainstEffect } from '../magic/resistance_resolver.ts';
-import { aggregateProgressionChassis } from '../progression.ts';
 import {
   DISTRACTED_FLANKED_STATUS_ID,
   removeStatusEffectById,
@@ -166,22 +166,34 @@ export function evaluateActorAuraEntrySaves(state: GameState, occupantId: Entity
       }
 
       const saveType = unit.savingThrow?.saveType ?? 'will';
-      const chassis = aggregateProgressionChassis(dag.dndData.tracks, 0);
-      const abilityMod =
-        saveType === 'fort'
-          ? (dag.dagResult.effectiveAbilityModifiers.con ?? 0)
-          : saveType === 'ref'
-            ? (dag.dagResult.effectiveAbilityModifiers.dex ?? 0)
-            : (dag.dagResult.effectiveAbilityModifiers.wis ?? 0);
-      const baseSave =
-        saveType === 'fort'
-          ? chassis.baseSaves.fort
-          : saveType === 'ref'
-            ? chassis.baseSaves.ref
-            : chassis.baseSaves.will;
-      const saveMod = baseSave + abilityMod;
+      const saveMod = saveType === 'none' ? 0 : dag.dagResult.saves[saveType];
       const cl = field.casterLevel ?? DEFAULT_CASTER_LEVEL;
-      const saveDc = BASE_SPELL_DC + spell.level + Math.floor(cl / 2);
+      const sourceDag =
+        field.sourceEntityId !== undefined ? evaluateDnD35eEntityDAG(runningState, field.sourceEntityId) : undefined;
+      let casterAbMod = Math.floor(cl / 2);
+      let dcBonus = 0;
+      if (sourceDag) {
+        const spellbooks = Object.values(sourceDag.dndData.spellbooksByClass ?? {});
+        const governingAbility = spellbooks[0]?.governingAbility ?? 'wis';
+        casterAbMod = sourceDag.dagResult.effectiveAbilityModifiers[governingAbility] ?? casterAbMod;
+        const auraEffectTags = projectSpellEffectTags(spell);
+        const sourceMods = sourceDag.statModifiers ?? sourceDag.dndData.statModifiers ?? [];
+        const dcMods = sourceMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
+        dcBonus =
+          resolveTypedModifiers(dcMods, {
+            selfTags: sourceDag.selfTags,
+            targetTags: dag.selfTags,
+            effectTags: auraEffectTags
+          }) +
+          resolveActorSaveDcBonusFromModifiers(
+            sourceDag.dndData,
+            sysContent,
+            sourceDag.selfTags,
+            dag.selfTags,
+            auraEffectTags
+          );
+      }
+      const saveDc = BASE_SPELL_DC + spell.level + casterAbMod + dcBonus;
       const sr = resolveEffectiveResistanceAgainstEffect(runningState, occupantId, 'magic', {
         targetDndData: dag.dndData,
         targetModifiers: dag.statModifiers,
@@ -318,16 +330,17 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
     const fastHealDag = evaluateDnD35eEntityDAG(nextState, entityId);
     if (fastHealDag) {
       const fastHealAmt = resolveTypedModifiersWithBreakdown(
-        fastHealDag.statModifiers.filter((m) => m.targetStat === 'fast_healing'),
+        (fastHealDag.statModifiers ?? []).filter((m) => m.targetStat === 'fast_healing'),
         { selfTags: fastHealDag.selfTags }
       ).total;
-      const isLiving = fastHealDag.dndData.creatureType !== 'undead' && fastHealDag.dndData.creatureType !== 'construct';
-      const minAliveHp = isLiving ? DND35E_DEATH_HP_THRESHOLD : 0;
-      const hasDelayDeath =
-        (getComponent(nextState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)?.activeEffects.some(
-          (e) => e.effectId === 'spell:delay_death' && e.duration > 0
+      const isLiving =
+        fastHealDag.dndData.creatureType !== 'undead' && fastHealDag.dndData.creatureType !== 'construct';
+      const minAliveHp = isLiving ? (fastHealDag.dagResult.deathHpThreshold ?? DND35E_DEATH_HP_THRESHOLD) : 0;
+      const hasSuppressDeathThreshold =
+        fastHealDag.ruleOverrides?.some(
+          (r) => r.ruleKey === DND35E_RULE_KEY.SuppressHpDeathThreshold && r.value === true
         ) ?? false;
-      if (fastHealAmt > 0 && (turnStartFighter.hp > minAliveHp || hasDelayDeath)) {
+      if (fastHealAmt > 0 && (turnStartFighter.hp > minAliveHp || hasSuppressDeathThreshold)) {
         const wasDyingOrUnstable = turnStartFighter.hp <= 0 || fastHealDag.dndData.isStable === false;
         const healRes = applyDnD35eHealingToActor(nextState, entityId, fastHealAmt, fastHealDag.dagResult.maxHp);
         nextState = healRes.state;

@@ -292,7 +292,9 @@ export function executeDnD35eSpellCast(
     if (cost.costType === 'ability_sacrifice' && cost.timing === 'on_cast') {
       const abState = rawCasterDndPre.abilityScores[cost.ability];
       const effScore =
-        abState.base === null ? null : abState.base + abState.inherentBonus - abState.damage - abState.drain - abState.tempPenalty;
+        abState.base === null
+          ? null
+          : abState.base + abState.inherentBonus - abState.damage - abState.drain - abState.tempPenalty;
       if (effScore === null || effScore <= 1) {
         return {
           state: addMessage(
@@ -586,6 +588,19 @@ function resolveSpellDeliveryAfterCounterspell(params: {
   }
 
   if (casterSelfUnits.length > 0) {
+    const casterSelfDcBonus =
+      resolveTypedModifiers(dcMods, {
+        selfTags: casterDag.selfTags,
+        targetTags: casterDag.selfTags,
+        effectTags: spellEffectTags
+      }) +
+      resolveActorSaveDcBonusFromModifiers(
+        casterDag.dndData,
+        sysContent,
+        casterDag.selfTags,
+        casterDag.selfTags,
+        spellEffectTags
+      );
     runningState = applyResolvedSpellEffectsToTarget({
       state: runningState,
       casterId,
@@ -600,6 +615,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       totalBab,
       saveResultByUnitId: {},
       sysContent,
+      dcBonus: casterSelfDcBonus,
       ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
     });
   }
@@ -827,6 +843,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         totalBab,
         saveResultByUnitId,
         sysContent,
+        dcBonus: targetDcBonus + nonlethalFeatDcBonus,
         ...(params.targetItemEntityId !== undefined ? { targetItemEntityId: params.targetItemEntityId } : {}),
         ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
       });

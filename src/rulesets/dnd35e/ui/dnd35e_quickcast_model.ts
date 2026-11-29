@@ -653,7 +653,8 @@ export function buildDnD35eQuickcastModel(
       const isUnlimited = mode.usesPerDay === undefined && poolEntry?.unlimitedUses !== false;
       const remainingUses = isUnlimited ? -1 : (poolEntry?.current ?? mode.usesPerDay ?? 0);
       const saveDc =
-        (mode as ResolvedActorBreathMode).dcOverride ?? resolveBreathWeaponSaveDc(dndData, mode, totalHd, dag, sys ?? undefined);
+        (mode as ResolvedActorBreathMode).dcOverride ??
+        resolveBreathWeaponSaveDc(dndData, mode, totalHd, dag, sys ?? undefined);
       const rangeFt = mode.rangeFtBySize?.[effSize] ?? mode.baseRangeFt ?? 30;
       const baseDice =
         mode.diceCountOverride ?? breathResolution.tierBreathDiceCount ?? tierSnap?.tier.breathDiceCount ?? 2;

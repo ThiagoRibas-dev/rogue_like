@@ -307,6 +307,7 @@ export interface SkillCheckWithReactionsResult {
   readonly dndData: DnD35EntityData;
   readonly triggeredSkillTrickIds?: ReadonlyArray<string> | undefined;
   readonly dischargedEffectIds: ReadonlyArray<string>;
+  readonly deferred?: boolean | undefined;
 }
 
 /**
@@ -323,19 +324,38 @@ export function resolveActorSkillCheckWithReactions(
   effectTags?: ReadonlyArray<string>,
   forcedD20?: number
 ): SkillCheckWithReactionsResult {
-  let nextState = state;
-  let extraModifiers: ReadonlyArray<StatModifier> = [];
-  let dischargedEffectIds: ReadonlyArray<string> = [];
-
-  if (takeMode === 'roll') {
-    const dischargeRes = tryDischargeActiveStatusReaction(nextState, actorId, 'on_skill_check', {
-      skillId,
-      autoApplyModifiers: false
-    });
-    nextState = dischargeRes.state;
-    extraModifiers = dischargeRes.grantedModifiers;
-    dischargedEffectIds = dischargeRes.dischargedEffectIds;
+  const dischargeRes = tryDischargeActiveStatusReaction(state, actorId, 'on_skill_check', {
+    skillId,
+    dc,
+    takeMode,
+    ...(effectTags !== undefined ? { effectTags } : {}),
+    ...(forcedD20 !== undefined ? { forcedD20 } : {}),
+    autoApplyModifiers: false
+  });
+  const nextState = dischargeRes.state;
+  if (dischargeRes.promptedForReaction) {
+    const dndData = getDnD35EntityData(nextState, actorId);
+    return {
+      state: nextState,
+      check: {
+        allowed: true,
+        naturalRoll: 0,
+        wholeRanks: 0,
+        synergyBonus: 0,
+        acpApplied: 0,
+        totalModifier: 0,
+        totalRoll: 0,
+        dc,
+        success: false,
+        durationMultiplier: 1
+      },
+      dndData,
+      dischargedEffectIds: [],
+      deferred: true
+    };
   }
+  const extraModifiers: ReadonlyArray<StatModifier> = dischargeRes.grantedModifiers;
+  const dischargedEffectIds: ReadonlyArray<string> = dischargeRes.dischargedEffectIds;
 
   const evalRes = evaluateActorSkillCheck(
     nextState,

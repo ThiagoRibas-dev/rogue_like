@@ -7,10 +7,12 @@ import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.t
 import {
   addComponent,
   getComponent,
+  getEntitiesAtPosition,
   queryEntities,
   removeComponent,
   resolveEntityDisplayName
 } from '../../../core/ecs.ts';
+import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
@@ -40,25 +42,23 @@ import {
   buildBypassTag,
   buildNaturalLimbMagicTag,
   buildNaturalLimbTag,
+  DND35E_IMMUNITY_KEY,
   DND35E_NATURAL_LIMB_KEY,
+  DND35E_RULE_KEY,
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
+import { resolveAttackRoll } from '../combat/attack_roll.ts';
 import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
 import { evaluateSimpleDurationRounds } from '../combat/item_overlay_triggers.ts';
 import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
-import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
-import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
 import {
   measureFootprintToFootprintDistanceFt,
   syncDnD35eActorSpatialFootprint
 } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
-import {
-  applyAbilityScoreLoss,
-  computeEffectiveAbilityScore,
-  evaluateAbilityCollapseState
-} from '../abilities.ts';
+import { applyAbilityScoreLoss, computeEffectiveAbilityScore, evaluateAbilityCollapseState } from '../abilities.ts';
 import {
   ALL_ABILITY_IDS,
   type AbilityScoresRecord,
@@ -98,6 +98,11 @@ const DEFAULT_FORM_ABILITY_SCORE = 10;
 const DEFAULT_FORM_LAND_SPEED_FT = 30;
 const SHAPECHANGE_OVERLAY_PRIORITY = 115;
 const POLYMORPH_OVERLAY_PRIORITY = 110;
+const ENERGY_IMMUNITY_EQUIVALENT_RESISTANCE = 999;
+const BASE_SPELL_SAVE_DC = 10;
+const BASE_TOUCH_AC = 10;
+const DEFAULT_RANGED_TOUCH_CRIT_THREAT = 20;
+const DEFAULT_RANGED_TOUCH_CRIT_MULTIPLIER = 2;
 const CURE_ONLY_CONDITION_SENTINELS: ReadonlySet<string> = new Set([
   'none',
   'heal_restoration',
@@ -174,8 +179,47 @@ export interface ApplySpellEffectsContext {
   readonly totalBab: number;
   readonly saveResultByUnitId: Readonly<Record<string, boolean>>;
   readonly sysContent: DnD35SystemContent | undefined;
+  readonly dcBonus?: number | undefined;
   readonly targetItemEntityId?: EntityId | undefined;
   readonly subTarget?: SubTargetRef | undefined;
+}
+
+function canFootprintOccupySwapDestination(
+  state: GameState,
+  anchorX: number,
+  anchorY: number,
+  width: number,
+  height: number,
+  z: number,
+  ignoredIds: ReadonlySet<EntityId>
+): boolean {
+  const safeW = Math.max(1, width);
+  const safeH = Math.max(1, height);
+  for (let dy = 0; dy < safeH; dy++) {
+    for (let dx = 0; dx < safeW; dx++) {
+      const tx = anchorX + dx;
+      const ty = anchorY + dy;
+      if (!isInMapBounds(state.map, tx, ty, z)) {
+        return false;
+      }
+      const tileDef = getTileDefAt(state, tx, ty, z);
+      if (!tileDef || !tileDef.walkable) {
+        return false;
+      }
+      const occupants = getEntitiesAtPosition(state, tx, ty, z);
+      for (const occId of occupants) {
+        if (ignoredIds.has(occId)) continue;
+        const isBlocking =
+          getComponent(state, occId, ComponentType.Fighter) !== undefined ||
+          getComponent(state, occId, ComponentType.Actor) !== undefined ||
+          getComponent(state, occId, ComponentType.Structural) !== undefined;
+        if (isBlocking) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
 }
 
 const MAX_ITEM_OVERLAY_ENHANCEMENT = 5;
@@ -419,21 +463,29 @@ function applySingleSpellUnit(
         const burnDag = evaluateDnD35eEntityDAG(runningState, targetId);
         const isImmuneToBurnType =
           (burnDag?.dndData.immunities ?? []).includes(burnCfg.damageType) ||
-          (burnDag?.dndData.energyResistance?.[burnCfg.damageType] ?? 0) >= 999;
+          (burnDag?.dndData.energyResistance?.[burnCfg.damageType] ?? 0) >= ENERGY_IMMUNITY_EQUIVALENT_RESISTANCE;
         if (!isImmuneToBurnType) {
           const burnDur = burnCfg.durationRounds * (metamagic.extend ? EXTEND_METAMAGIC_DURATION_MULTIPLIER : 1);
-          runningState = applyStatusEffect(runningState, targetId, `${burnCfg.statusId}:${spell.id}`, burnDur, casterId, undefined, {
-            displayName: burnCfg.displayName ?? `${spell.name} Burn`,
-            polarity: 'debuff',
-            color: POLARITY_COLORS.debuff,
-            sourcePath: `spell:${spell.id}:${castId}/unit:${unit.unitId}:burn`,
-            casterLevel,
-            ongoingBurn: {
-              damageDice: burnCfg.damageDice,
-              damageType: burnCfg.damageType
-            },
-            replaceExisting: true
-          });
+          runningState = applyStatusEffect(
+            runningState,
+            targetId,
+            `${burnCfg.statusId}:${spell.id}`,
+            burnDur,
+            casterId,
+            undefined,
+            {
+              displayName: burnCfg.displayName ?? `${spell.name} Burn`,
+              polarity: 'debuff',
+              color: POLARITY_COLORS.debuff,
+              sourcePath: `spell:${spell.id}:${castId}/unit:${unit.unitId}:burn`,
+              casterLevel,
+              ongoingBurn: {
+                damageDice: burnCfg.damageDice,
+                damageType: burnCfg.damageType
+              },
+              replaceExisting: true
+            }
+          );
           runningState = addMessage(
             runningState,
             `${resolveEntityDisplayName(runningState, targetId, 'Target')} catches fire (${burnCfg.damageDice} ${burnCfg.damageType}/rd)!`,
@@ -461,16 +513,32 @@ function applySingleSpellUnit(
         let totalHostileDmg = 0;
         if (unit.requiresRangedTouchForHostile && isHostile(runningState, casterId, targetId)) {
           const casterDag = evaluateDnD35eEntityDAG(runningState, casterId);
+          const strMod = casterDag?.dagResult.effectiveAbilityModifiers.str ?? 0;
           const dexMod = casterDag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
-          const rayAtkBonus = ctx.totalBab + dexMod;
-          const touchAc = targetDag?.dagResult.acBreakdown.touchAC ?? 10;
+          const rayAtkBonus =
+            casterDag !== undefined ? casterDag.dagResult.attackBonus - strMod + dexMod : ctx.totalBab + dexMod;
+          const touchAc = targetDag?.dagResult.acBreakdown.touchAC ?? BASE_TOUCH_AC;
+          const targetImmuneToCrits =
+            isUndead || (targetDag?.dndData.immunities ?? []).includes(DND35E_IMMUNITY_KEY.CriticalHits);
           let hitCount = 0;
           for (let p = 0; p < projectiles; p++) {
-            const atkRoll = rollD20('attack', rayAtkBonus);
-            if (atkRoll.isAutoSuccess || (!atkRoll.isAutoFailure && atkRoll.total >= touchAc)) {
+            const rollRes = resolveAttackRoll({
+              attackBonus: rayAtkBonus,
+              targetAC: touchAc,
+              weaponDice: expr,
+              strModifier: 0,
+              handedness: 'one_handed',
+              flatDamageBonus: 0,
+              critThreatMin: DEFAULT_RANGED_TOUCH_CRIT_THREAT,
+              critMultiplier: DEFAULT_RANGED_TOUCH_CRIT_MULTIPLIER,
+              targetImmuneToCrits
+            });
+            if (rollRes.hit) {
               hitCount++;
-              const rayDmg = Math.max(1, evaluateMetamagicDamage(expr, unitMeta).totalDamage);
-              totalHostileDmg += atkRoll.naturalRoll === 20 ? rayDmg * 2 : rayDmg;
+              const baseRayDmg = Math.max(1, evaluateMetamagicDamage(expr, unitMeta).totalDamage);
+              const critMult =
+                rollRes.isCriticalConfirmed && !targetImmuneToCrits ? DEFAULT_RANGED_TOUCH_CRIT_MULTIPLIER : 1;
+              totalHostileDmg += baseRayDmg * critMult;
             }
           }
           if (hitCount === 0) {
@@ -746,11 +814,7 @@ function applySingleSpellUnit(
       const imm = targetDag?.dndData.immunities ?? [];
       if (spell.descriptors.some((desc) => imm.includes(desc))) {
         const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
-        return addMessage(
-          runningState,
-          `${targetName} is immune to ${spell.name}.`,
-          MessageLogCategory.CombatMiss
-        );
+        return addMessage(runningState, `${targetName} is immune to ${spell.name}.`, MessageLogCategory.CombatMiss);
       }
       const targetDnd = getDnD35EntityData(runningState, targetId);
       if (unit.harmKind === 'damage' || unit.harmKind === 'drain') {
@@ -1027,7 +1091,7 @@ function applySingleSpellUnit(
             const saveDur = td.onSavedDurationFormula
               ? evaluateSimpleDurationRounds(td.onSavedDurationFormula, casterLevel)
               : undefined;
-            const saveDc = 10 + spell.level + ctx.casterAbilityMod;
+            const saveDc = BASE_SPELL_SAVE_DC + spell.level + ctx.casterAbilityMod + (ctx.dcBonus ?? 0);
             triggerDescriptor = {
               triggerType: td.triggerType,
               targetTagsAny: [...td.targetTagsAny],
@@ -1136,7 +1200,7 @@ function applySingleSpellUnit(
             castId,
             casterLevel,
             parsedDuration: parsed,
-            limbKey: 'all',
+            limbKey: DND35E_NATURAL_LIMB_KEY.All,
             limbLabel: allLabel,
             bonusMagnitude: allBonus,
             extraTags: grantedTags,
@@ -1320,6 +1384,38 @@ function applySingleSpellUnit(
       const casterPos = getComponent(runningState, casterId, ComponentType.Position) as PositionComponent | undefined;
       const otherPos = getComponent(runningState, targetId, ComponentType.Position) as PositionComponent | undefined;
       if (!casterPos || !otherPos) return runningState;
+      const casterW = Math.max(1, casterPos.footprintWidth ?? 1);
+      const casterH = Math.max(1, casterPos.footprintHeight ?? 1);
+      const otherW = Math.max(1, otherPos.footprintWidth ?? 1);
+      const otherH = Math.max(1, otherPos.footprintHeight ?? 1);
+      const swapPairIds = new Set<EntityId>([casterId, targetId]);
+      const casterFitsAtOther = canFootprintOccupySwapDestination(
+        runningState,
+        otherPos.x,
+        otherPos.y,
+        casterW,
+        casterH,
+        otherPos.z ?? 0,
+        swapPairIds
+      );
+      const otherFitsAtCaster = canFootprintOccupySwapDestination(
+        runningState,
+        casterPos.x,
+        casterPos.y,
+        otherW,
+        otherH,
+        casterPos.z ?? 0,
+        swapPairIds
+      );
+      const casterName = resolveEntityDisplayName(runningState, casterId, 'Caster');
+      const otherName = resolveEntityDisplayName(runningState, targetId, 'Ally');
+      if (!casterFitsAtOther || !otherFitsAtCaster) {
+        return addMessage(
+          runningState,
+          `${spell.name}: Insufficient clear space to swap positions between ${casterName} and ${otherName}.`,
+          MessageLogCategory.CombatMiss
+        );
+      }
       const nextCasterPos: PositionComponent = {
         ...casterPos,
         x: otherPos.x,
@@ -1336,8 +1432,6 @@ function applySingleSpellUnit(
       runningState = addComponent(runningState, targetId, nextOtherPos);
       runningState = syncDnD35eActorSpatialFootprint(runningState, casterId);
       runningState = syncDnD35eActorSpatialFootprint(runningState, targetId);
-      const casterName = resolveEntityDisplayName(runningState, casterId, 'Caster');
-      const otherName = resolveEntityDisplayName(runningState, targetId, 'Ally');
       return addMessage(
         runningState,
         `${spell.name}: ${casterName} and ${otherName} swap positions cleanly${unit.provokesAoO ? '' : ' without provoking AoOs'}!`,
@@ -1356,7 +1450,7 @@ function applySingleSpellUnit(
       const scaledDiceCount =
         chosenMode.diceCountOverride ??
         (unit.diceCountScaling ? Math.max(1, evaluateSpellScalingRule(unit.diceCountScaling, casterLevel)) : 0);
-      const saveDc = 10 + spell.level + ctx.casterAbilityMod;
+      const saveDc = BASE_SPELL_SAVE_DC + spell.level + ctx.casterAbilityMod + (ctx.dcBonus ?? 0);
       const descriptor: ActiveStatusBreathModeDescriptor = {
         modeId: chosenMode.modeId,
         name: chosenMode.name,

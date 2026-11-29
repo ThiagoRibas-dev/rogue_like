@@ -650,7 +650,11 @@ export function spawnSummonedRaceActor(params: {
   readonly sysContent?: DnD35SystemContent | undefined;
 }): { readonly state: GameState; readonly entityId: EntityId } {
   const { state, raceDef, x, y, z, factionId, controllerEntityId, expirationTurn, extraModifiers, sysContent } = params;
-  const hydrated = hydrateArchetypeData(raceDef, undefined, sysContent as unknown as Record<string, unknown> | undefined);
+  const hydrated = hydrateArchetypeData(
+    raceDef,
+    undefined,
+    sysContent as unknown as Record<string, unknown> | undefined
+  );
   const dndData: DnD35EntityData =
     extraModifiers && extraModifiers.length > 0
       ? { ...hydrated, statModifiers: [...(hydrated.statModifiers ?? []), ...extraModifiers] }
@@ -666,7 +670,8 @@ export function spawnSummonedRaceActor(params: {
     1,
     dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
   );
-  let [nextState, entId] = createEntity(state);
+  const [createdState, entId] = createEntity(state);
+  let nextState = createdState;
   const comps = [
     {
       type: ComponentType.Actor,

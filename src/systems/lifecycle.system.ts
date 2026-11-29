@@ -33,7 +33,8 @@ import { applyElapsedWorldHours } from './world_clock.system.ts';
  * @returns Updated GameState after turn-start processing.
  */
 export function runActorTurnStart(state: GameState, entityId: EntityId): GameState {
-  let nextState = processStatusEffectsTick(state, entityId);
+  let nextState: GameState = { ...state, activeTurnEntityId: entityId };
+  nextState = processStatusEffectsTick(nextState, entityId);
   nextState = processActorBreathTick(nextState, entityId);
   nextState = processActorLightEmittersTick(nextState, entityId);
   nextState = tickAIAlertnessDecay(nextState, entityId);
@@ -101,6 +102,10 @@ export function runActorTurnEnd(state: GameState, entityId: EntityId): GameState
   const ruleset = getRuleset(nextState.campaign?.manifest?.rulesetId);
   if (ruleset.onActorTurnEnd) {
     nextState = ruleset.onActorTurnEnd(nextState, entityId);
+  }
+  if (nextState.activeTurnEntityId === entityId) {
+    const { activeTurnEntityId: _cleared, ...rest } = nextState;
+    nextState = rest;
   }
   return nextState;
 }

@@ -50,7 +50,7 @@
       {
         "type": "condition",
         "unitId": "hand_of_the_faithful_stun",
-        "targetRole": "secondary_enemy",
+        "targetRole": "area_occupant",
         "conditionId": "stunned",
         "duration": "1 rounds",
         "eachRoundSaveRetry": true,

@@ -15,6 +15,7 @@ export const DR_BYPASS_KEY = {
   Chaotic: 'chaotic',
   Epic: 'epic',
   Incorporeal: 'incorporeal',
+  BrilliantEnergy: 'brilliant_energy',
   Hardness20: 'hardness_20',
   All: 'all',
   None: '-',

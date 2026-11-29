@@ -98,6 +98,14 @@ const QUICK_DRAW_CONTAINER_TAG = 'quick_draw_container';
 const QUICK_DRAW_CONTAINER_MAX_ITEM_WEIGHT_LBS = 3;
 
 /**
+ * Canonical SPOC check for whether `entityId` is currently executing its own active turn
+ * (governing D&D 3.5e on-turn swift vs off-turn immediate action consumption).
+ */
+export function isEntityCurrentlyOnTurn(state: Readonly<GameState>, entityId: EntityId): boolean {
+  return state.activeTurnEntityId === entityId;
+}
+
+/**
  * Checks whether an actor currently has at least one equipped item carrying the declarative
  * `'quick_draw_container'` tag (e.g. `bandoleer`, `potion_belt`, `masterwork_bandoleer`, `masterwork_potion_belt`).
  */

@@ -1004,8 +1004,10 @@ export function resolveExpiredRavageSecondarySave(
   if (!fighter || fighter.hp <= 0) return state;
 
   const targetDnd = getDnD35EntityData(state, entityId);
+  const targetDag = evaluateDnD35eEntityDAG(state, entityId);
+  const effectiveImmunities = targetDag?.dndData.immunities ?? targetDnd.immunities;
   const isImmune =
-    (!ravage.bypassPoisonImmunity && targetDnd.immunities.includes('poison')) ||
+    (!ravage.bypassPoisonImmunity && effectiveImmunities.includes('poison')) ||
     targetDnd.abilityScores.con.base === null ||
     targetDnd.abilityScores[ravage.abilityDamageStat]?.base === null;
   if (isImmune) return state;

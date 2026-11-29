@@ -5,10 +5,12 @@ import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import type {
   AbilityScoresRecord,
   CreatureSizeCategory,
+  DnD35DamageType,
   DnD35EntityData,
   HitDieTrack,
   StatModifier
 } from '../types/dnd35e.types.ts';
+import { DnD35DamageTypeSchema } from '../types/system/base_system.types.ts';
 import type {
   DnD35BreathWeaponMode,
   DnD35CreatureTypeEngine,
@@ -31,13 +33,20 @@ function collectStatusGrantedBreathModes(statusComp?: StatusEffectsComponent): R
   for (const eff of statusComp.activeEffects) {
     if (eff.duration <= 0 || !eff.grantedBreathModes || eff.grantedBreathModes.length === 0) continue;
     for (const gm of eff.grantedBreathModes) {
+      const parsedDamageTypes: DnD35DamageType[] = [];
+      for (const dt of gm.damageTypes) {
+        const parsed = DnD35DamageTypeSchema.safeParse(dt);
+        if (parsed.success) {
+          parsedDamageTypes.push(parsed.data);
+        }
+      }
       granted.push({
         modeId: gm.modeId,
         name: gm.name,
-        effectKind: gm.damageTypes.length > 0 ? 'damage' : 'condition',
+        effectKind: parsedDamageTypes.length > 0 ? 'damage' : 'condition',
         shape: gm.shape,
         baseRangeFt: gm.baseRangeFt,
-        damageTypes: [...gm.damageTypes],
+        damageTypes: parsedDamageTypes,
         dieType: gm.dieType,
         ...(gm.diceCountOverride !== undefined ? { diceCountOverride: gm.diceCountOverride } : {}),
         saveType: gm.saveType,

@@ -23,6 +23,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -46,6 +47,10 @@ export interface ActorSavingThrowParams {
   readonly effectId?: string | undefined;
   readonly effectTags?: ReadonlyArray<string> | undefined;
   readonly sourceEntityId?: number | undefined;
+  /** When true, permits `auto_pause_prompt` discharge wards to suspend this save with `deferred: true`. */
+  readonly allowAutoPausePrompt?: boolean | undefined;
+  /** When true, skips evaluating immediate save reactions (used when replaying a deferred save prompt). */
+  readonly skipReactionPrompts?: boolean | undefined;
 }
 
 /** Result of resolving an actor's saving throw (including updated state if a reroll pool fired). */
@@ -56,6 +61,7 @@ export interface ActorSavingThrowResult {
   readonly total: number;
   readonly damageMultiplier: 0 | 0.5 | 1;
   readonly rerolledByFeatureName?: string | undefined;
+  readonly deferred?: boolean | undefined;
 }
 
 function actorHasDeclarativeMettle(state: GameState, entityId: EntityId): boolean {
@@ -132,8 +138,30 @@ function findAvailableFailedSaveRerollPool(
  *    resource pools (e.g., Crusader *Zealous Surge*), consumes 1 use, rerolls, and logs the retry.
  */
 export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSavingThrowResult {
-  const reactionRes = evaluateSaveImmediateReaction(params.state, params.entityId, params.saveType);
+  const reactionRes =
+    params.skipReactionPrompts === true
+      ? { state: params.state, saveBonus: 0, promptedForReaction: false }
+      : evaluateSaveImmediateReaction(params.state, params.entityId, params.saveType, {
+          dc: params.dc,
+          saveModifier: params.saveModifier,
+          ...(params.saveEffect !== undefined ? { saveEffect: params.saveEffect } : {}),
+          ...(params.effectId !== undefined ? { effectId: params.effectId } : {}),
+          ...(params.effectTags !== undefined ? { effectTags: params.effectTags } : {}),
+          ...(params.sourceEntityId !== undefined ? { sourceEntityId: params.sourceEntityId } : {}),
+          ...(params.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: params.forcedNaturalRoll } : {}),
+          allowAutoPausePrompt: params.allowAutoPausePrompt === true
+        });
   const runningState = reactionRes.state;
+  if (reactionRes.promptedForReaction) {
+    return {
+      state: runningState,
+      success: false,
+      naturalRoll: 0,
+      total: 0,
+      damageMultiplier: 1,
+      deferred: true
+    };
+  }
   const effectiveSaveModifier = params.saveModifier + reactionRes.saveBonus;
 
   const saveEffect = params.saveEffect ?? 'negates';
@@ -303,21 +331,48 @@ export function processPendingSaveRetryOnTurnStart(
   if (res.success) {
     const statuses = getComponent(nextState, entityId, ComponentType.StatusEffects) as
       StatusEffectsComponent | undefined;
+    const removedConditions = new Set<string>([pending.effectId]);
+    const removedSourcePaths: string[] = [];
     if (statuses) {
-      const filtered = statuses.activeEffects.filter(
-        (e) => e.effectId !== pending.effectId && e.linkedConditionId !== pending.effectId
-      );
-      if (filtered.length === 0) {
+      const keptEffects = [];
+      for (const eff of statuses.activeEffects) {
+        const matchesPending =
+          eff.effectId === pending.effectId ||
+          eff.effectId === `spell:${pending.effectId}` ||
+          eff.linkedConditionId === pending.effectId;
+        if (matchesPending) {
+          if (eff.linkedConditionId) {
+            removedConditions.add(eff.linkedConditionId);
+          }
+          if (eff.sourcePath) {
+            removedSourcePaths.push(eff.sourcePath);
+          }
+        } else {
+          keptEffects.push(eff);
+        }
+      }
+      if (keptEffects.length === 0) {
         nextState = removeComponent(nextState, entityId, ComponentType.StatusEffects);
       } else {
-        nextState = addComponent(nextState, entityId, { ...statuses, activeEffects: filtered });
+        nextState = addComponent(nextState, entityId, { ...statuses, activeEffects: keptEffects });
       }
     }
     const latestDnd = getDnD35EntityData(nextState, entityId);
-    if (latestDnd.conditions.some((c) => c === pending.effectId || c === 'paralyzed' || c === 'entangled')) {
+    let nextMods = latestDnd.statModifiers ?? [];
+    let modsChanged = false;
+    for (const sourcePath of removedSourcePaths) {
+      const revoked = revokeModifiersByPathPrefix(nextMods, sourcePath);
+      if (revoked.length !== nextMods.length) {
+        nextMods = revoked;
+        modsChanged = true;
+      }
+    }
+    const nextConditions = latestDnd.conditions.filter((c) => !removedConditions.has(c));
+    if (modsChanged || nextConditions.length !== latestDnd.conditions.length) {
       nextState = setDnD35EntityData(nextState, entityId, {
         ...latestDnd,
-        conditions: latestDnd.conditions.filter((c) => c !== pending.effectId)
+        conditions: nextConditions,
+        statModifiers: nextMods
       });
     }
     nextState = addMessage(

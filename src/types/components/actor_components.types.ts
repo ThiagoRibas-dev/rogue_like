@@ -145,13 +145,13 @@ export interface ActiveStatusDischargePayload {
 
 /** Serializable breath weapon profile granted temporarily by an active status effect. */
 export interface ActiveStatusBreathModeDescriptor {
-  readonly id: string;
-  readonly label: string;
-  readonly energyType: string;
+  readonly modeId: string;
+  readonly name: string;
   readonly shape: 'cone' | 'line';
-  readonly rangeFt: number;
-  readonly damageDice: string;
-  readonly maxDiceCount?: number | undefined;
+  readonly baseRangeFt: number;
+  readonly damageTypes: ReadonlyArray<string>;
+  readonly dieType: 'd4' | 'd6' | 'd8' | 'd10' | 'd12';
+  readonly diceCountOverride?: number | undefined;
   readonly saveType: 'ref' | 'fort' | 'will';
   readonly saveEffect: 'half' | 'negates';
   readonly rechargeDice?: string | undefined;

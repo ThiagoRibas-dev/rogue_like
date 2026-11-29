@@ -386,7 +386,8 @@ export function buildActorHotbarSlots(
         : undefined;
     const poolAction =
       (sys
-        ? findActorResourcePoolDescriptor(dndData as DnD35EntityData, poolId, sys, statusCompForPool)?.poolDesc.poolAction
+        ? findActorResourcePoolDescriptor(dndData as DnD35EntityData, poolId, sys, statusCompForPool)?.poolDesc
+            .poolAction
         : undefined) ?? findSystemResourcePoolDescriptor(poolId, sys)?.poolDesc.poolAction;
     const bwCooldown =
       poolAction?.kind === 'breath_weapon_mode' ? Math.max(0, dndData.breathCooldownRemainingRounds ?? 0) : 0;
@@ -518,13 +519,7 @@ export function buildActorHotbarSlots(
         bwCooldown > 0
           ? `${mode.name}: Recharging (${bwCooldown} round(s) remaining) (Standard Action)`
           : `${mode.name} (${mode.baseRangeFt}-ft ${mode.shape}, Standard Action)`;
-      pushCand(
-        slotLabel,
-        '🐉',
-        slotTooltip,
-        { kind: 'ability', id: bwPoolId },
-        bwCooldown > 0 || stdUnavailable
-      );
+      pushCand(slotLabel, '🐉', slotTooltip, { kind: 'ability', id: bwPoolId }, bwCooldown > 0 || stdUnavailable);
     }
   }
 

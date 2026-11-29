@@ -238,6 +238,8 @@ export interface PendingReactionOption {
   readonly detail: string;
   readonly actionCost: 'immediate' | 'free';
   readonly kind: 'spell' | 'discharge_status' | 'pool_ability' | 'psionic' | 'counterspell';
+  /** Specific acting entity for this option when multiple party reactors offer reactions in one prompt. */
+  readonly reactorId?: EntityId | undefined;
   readonly spellId?: string | undefined;
   readonly classId?: string | undefined;
   readonly statusEffectId?: string | undefined;
@@ -253,8 +255,28 @@ export type PendingReactionDeferredContext =
       readonly killerId?: EntityId | undefined;
       readonly interaction?: InteractionChain | undefined;
     }
-  | { readonly kind: 'incoming_attack'; readonly attackerId: EntityId }
-  | { readonly kind: 'incoming_save'; readonly saveType: 'fort' | 'ref' | 'will'; readonly dc: number }
+  | {
+      readonly kind: 'incoming_attack';
+      readonly attackerId: EntityId;
+      readonly defenderId: EntityId;
+      readonly isChargeAttack?: boolean | undefined;
+      readonly skipActionBudgetCheck?: boolean | undefined;
+      readonly flatAttackBonus?: number | undefined;
+      readonly damageBonus?: number | undefined;
+      readonly interaction?: InteractionChain | undefined;
+    }
+  | {
+      readonly kind: 'incoming_save';
+      readonly targetId: EntityId;
+      readonly saveType: 'fort' | 'ref' | 'will';
+      readonly saveModifier: number;
+      readonly dc: number;
+      readonly saveEffect?: 'negates' | 'half' | 'partial' | 'disbelief' | 'none' | undefined;
+      readonly effectId?: string | undefined;
+      readonly effectTags?: ReadonlyArray<string> | undefined;
+      readonly sourceEntityId?: number | undefined;
+      readonly forcedNaturalRoll?: number | undefined;
+    }
   | {
       readonly kind: 'enemy_spell';
       readonly casterId: EntityId;
@@ -271,7 +293,15 @@ export type PendingReactionDeferredContext =
       readonly totalBab: number;
       readonly castId: string;
     }
-  | { readonly kind: 'skill_check'; readonly skillId: string; readonly dc: number };
+  | {
+      readonly kind: 'skill_check';
+      readonly actorId: EntityId;
+      readonly skillId: string;
+      readonly dc: number;
+      readonly takeMode?: 'roll' | 'take10' | 'take20' | undefined;
+      readonly effectTags?: ReadonlyArray<string> | undefined;
+      readonly forcedD20?: number | undefined;
+    };
 
 /** Transient UI/simulation prompt paused on GameState awaiting an Accept or Decline decision for an immediate reaction. */
 export interface PendingReactionPrompt {
@@ -333,6 +363,8 @@ export interface GameState {
   readonly vacancyTurns?: Readonly<Record<string, number>> | undefined;
   /** Global turn counter for cooldown tracking. */
   readonly globalTurn: number;
+  /** EntityId of the actor currently taking its active turn (for on-turn vs off-turn immediate action rules). */
+  readonly activeTurnEntityId?: EntityId | undefined;
   /** Cooldown tracker: turn number of the last cheat-death event globally. */
   readonly lastCheatDeathTurn: number;
   /**

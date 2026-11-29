@@ -645,6 +645,22 @@ export const dnd35eRulesetContract: RulesetContract = {
         ? statusDef.tags.map((t) => (t.startsWith('effect:') ? t : `effect:${t}`))
         : [`effect:${statusDef.id}`];
     const baseDag = evaluateDnD35eEntityDAG(state, entityId);
+    const liveImmunities = baseDag?.dndData.immunities ?? [];
+    const isImmune = effectTags.some((tag) => {
+      const normalized = tag.startsWith('effect:') ? tag.slice('effect:'.length) : tag;
+      return liveImmunities.includes(normalized) || liveImmunities.includes(tag);
+    });
+    if (isImmune) {
+      const name = resolveEntityDisplayName(state, entityId, 'Someone');
+      return {
+        state: addMessage(
+          state,
+          `${name} is immune to secondary ${statusDef.name} effects.`,
+          MessageLogCategory.System
+        ),
+        resisted: true
+      };
+    }
     const contextualDag = evaluateDnD35eEntityDAG(state, entityId, { effectTags });
     const totalFort = contextualDag?.dagResult.saves.fort ?? baseDag?.dagResult.saves.fort ?? 0;
     const baselineFort = baseDag?.dagResult.saves.fort ?? totalFort;

@@ -24,7 +24,7 @@ import { type EntityId, type GameState, type PendingReactionOption } from '../..
 import { isHostile } from '../../../utils/faction.ts';
 import { useImmediateAction } from '../action_economy_reactions.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/dnd35e_turn_budget.ts';
 import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { applyResolvedSpellEffectsToTarget } from '../magic/spell_cast_effects.ts';
 import { computeSpellRangeTiles, expendCasterSpellSlot, summarizeMetamagic } from '../magic/spell_cast_helpers.ts';
@@ -316,7 +316,8 @@ export function evaluateLethalDamageInterception(params: {
 
     const healRes = applyDnD35eHealingToActor(nextState, entityId, healAmount);
     nextState = healRes.state;
-    nextState = addFloatingText(nextState, entityId, 'FORTUNATE FATE!', '#facc15');
+    const contingencyBanner = `${(contingencyStatus.displayName ?? 'CONTINGENCY').toUpperCase()}!`;
+    nextState = addFloatingText(nextState, entityId, contingencyBanner, '#facc15');
     nextState = addMessage(
       nextState,
       `[Contingency] ${contingencyStatus.displayName ?? contingencyStatus.effectId} triggers for ${targetName} (+${healAmount} HP)!`,
@@ -360,7 +361,7 @@ export function evaluateLethalDamageInterception(params: {
     liveDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SuppressHpDeathThreshold && r.value === true) ??
     false;
   if (activeSuppress) {
-    nextState = addFloatingText(nextState, entityId, 'DELAY DEATH', '#facc15');
+    nextState = addFloatingText(nextState, entityId, 'DEATH DELAYED', '#facc15');
     nextState = addMessage(
       nextState,
       `${targetName} cheats death while death-delaying magic persists (${currentHp} HP)!`,
@@ -406,7 +407,8 @@ export function evaluateLethalDamageInterception(params: {
     const reactorDag = evaluateDnD35eEntityDAG(nextState, reactorId);
     if (!reactorDag) continue;
     const activeBudget = reactorDag.dndData.actionBudget ?? hydrateEntityRoundActionBudget(nextState, reactorId);
-    if (!useImmediateAction(activeBudget, false).allowed) continue;
+    const reactorOnTurn = isEntityCurrentlyOnTurn(nextState, reactorId);
+    if (!useImmediateAction(activeBudget, reactorOnTurn).allowed) continue;
 
     const reactorPos = getComponent(nextState, reactorId, ComponentType.Position) as PositionComponent | undefined;
 
@@ -458,7 +460,7 @@ export function evaluateLethalDamageInterception(params: {
           spellId: spell.id,
           preferredClassId: slotCandidate.classId,
           policyKey,
-          isOnTurn: false
+          isOnTurn: reactorOnTurn
         });
         if (execRes.success) {
           return {
@@ -471,15 +473,15 @@ export function evaluateLethalDamageInterception(params: {
       } else if (isPlayerOrCompanionReactor(nextState, reactorId)) {
         const reactorName = resolveEntityDisplayName(nextState, reactorId, 'Caster');
         promptOptions.push({
-          optionId: `spell:${spell.id}`,
+          optionId: `spell:${reactorId}:${spell.id}`,
           reactionKey: policyKey,
           label: `Cast ${spell.name}${reactorId === entityId ? '' : ` (${reactorName})`}`,
           detail: `Immediate Action — Prevent lethal death for ${targetName} (${currentHp} HP)`,
           actionCost: 'immediate',
           kind: 'spell',
+          reactorId,
           spellId: spell.id,
           classId: slotCandidate.classId,
-          reactorId,
           policyMode: mode
         });
       }
@@ -488,9 +490,7 @@ export function evaluateLethalDamageInterception(params: {
 
   if (promptOptions.length > 0 && nextState.pendingReactionPrompt === undefined) {
     const first = promptOptions[0]!;
-    const cleanOptions: PendingReactionOption[] = promptOptions.map(
-      ({ reactorId: _r, policyMode: _m, ...rest }) => rest
-    );
+    const cleanOptions: PendingReactionOption[] = promptOptions.map(({ policyMode: _m, ...rest }) => rest);
     const pausedState: GameState = addMessage(
       {
         ...nextState,

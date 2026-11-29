@@ -79,7 +79,7 @@ export function validateLevelUpStep(
       }
     }
     const prereqCtx = buildPrerequisiteContextForActor(dndData, sysContent.classes, sysContent);
-    if (classDef.prerequisites) {
+    if (nextClassLevel === 1 && classDef.prerequisites) {
       if (!evaluatePrerequisiteAST(classDef.prerequisites, prereqCtx)) {
         return { valid: false, reason: `Prerequisites not met for ${classDef.name}.` };
       }

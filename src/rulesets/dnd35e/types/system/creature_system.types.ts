@@ -208,7 +208,9 @@ export const DnD35BreathWeaponModeSchema = z.object({
   baseRangeFt: z.number().int().positive().optional(),
   rangeFtBySize: z.record(SizeCategorySchema, z.number().int().positive()).optional(),
   damageTypes: z.array(DnD35DamageTypeSchema).default(['fire']),
-  dieType: z.union([z.literal('d4'), z.literal('d6'), z.literal('d8'), z.literal('d10')]).default('d6'),
+  dieType: z
+    .union([z.literal('d4'), z.literal('d6'), z.literal('d8'), z.literal('d10'), z.literal('d12')])
+    .default('d6'),
   diceCountOverride: z.number().int().positive().optional(),
   abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
   abilityDamagePerTwoTiers: z.number().int().positive().optional(),

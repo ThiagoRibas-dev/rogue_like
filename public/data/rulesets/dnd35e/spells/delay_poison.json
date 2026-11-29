@@ -54,7 +54,8 @@
           "modifiers": [],
           "ruleOverrides": [],
           "grantedTags": [
-            "delay_poison_active"
+            "delay_poison_active",
+            "suspend_status_tag:effect:poison"
           ],
           "immunities": [
             "poison"
