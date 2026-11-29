@@ -35,6 +35,7 @@ import { applySrdObjectAttackDamage } from '../combat/object_durability_resolver
 import {
   DND35E_MANEUVER_KEY,
   DND35E_RULE_KEY,
+  DND35E_TRAIT_TAG,
   DR_BYPASS_KEY,
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
@@ -266,7 +267,7 @@ export function resolveDnD35eMeleeAttack(
   const distanceMovedFt = actionBudget?.distanceMovedThisRoundFt ?? 0;
   const hasPounce =
     attackerSelfTags.includes('special_attack:pounce') ||
-    attackerSelfTags.includes('trait:pounce') ||
+    attackerSelfTags.includes(DND35E_TRAIT_TAG.Pounce) ||
     attackerData.hasPounce === true;
   const isChargeAttack = options?.isChargeAttack === true;
   const isFullAttack =

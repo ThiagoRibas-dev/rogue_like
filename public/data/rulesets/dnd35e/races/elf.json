@@ -21,7 +21,6 @@
     "lowLightVision": true,
     "rhdProgression": {
       "baseHdCount": 0,
-      "advancementRanges": [],
       "tiers": []
     },
     "defaultClassLevels": [],

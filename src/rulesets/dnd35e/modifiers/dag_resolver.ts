@@ -2,6 +2,7 @@ import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abiliti
 import { DND35E_DEATH_HP_THRESHOLD } from '../combat/damage_vitality.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { FLANKING_ATTACK_BONUS } from '../spatial/cover_senses.ts';
+import { DND35E_SUBTYPE_TAG } from '../constants/protocol_keys.constants.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 
 /** SRD penalty (`-4`) applied to attack rolls and AC while squeezing in a narrow space. */
@@ -214,13 +215,16 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     return m;
   });
 
-  if ((input.isIncorporeal === true || stageSelfTagSet.has('subtype:incorporeal')) && !hasIncorporealDeflectionMod) {
+  if (
+    (input.isIncorporeal === true || stageSelfTagSet.has(DND35E_SUBTYPE_TAG.Incorporeal)) &&
+    !hasIncorporealDeflectionMod
+  ) {
     stage4EmittedMods.push({
       targetStat: 'ac',
       value: chaDeflection,
       bonusType: 'deflection',
       sourceId: 'incorporeal_cha_deflection',
-      sourcePath: 'subtype:incorporeal/deflection_ac',
+      sourcePath: `${DND35E_SUBTYPE_TAG.Incorporeal}/deflection_ac`,
       origin: 'su'
     });
   }

@@ -3036,7 +3036,9 @@
     "canonicalEntryPoints": [
       "applyCreatureTemplate",
       "applyInheritedTemplate",
-      "applyAcquiredTemplate"
+      "applyAcquiredTemplate",
+      "resolveTemplateHdMatrixEntry",
+      "syncAppliedTemplatesForTotalHd"
     ],
     "ownershipBoundary": {
       "includes": "Pure implementation and exports for src/rulesets/dnd35e/templates.ts.",
@@ -3172,8 +3174,8 @@
       "OnHitRiderDescriptor",
       "NaturalWeaponDescriptorSchema",
       "NaturalWeaponDescriptor",
-      "DnD35AdvancementRangeSchema",
-      "DnD35AdvancementRange",
+      "DnD35AdvancementHdEntrySchema",
+      "DnD35AdvancementHdEntry",
       "DnD35SensoryProfileSchema",
       "DnD35SensoryProfile",
       "DnD35MovementModesSchema",
@@ -3196,8 +3198,8 @@
       "DnD35Archetype",
       "DnD35DefaultEquipmentEntrySchema",
       "DnD35DefaultEquipmentEntry",
-      "DnD35TemplateHdTierSchema",
-      "DnD35TemplateHdTier",
+      "DnD35TemplateHdMatrixEntrySchema",
+      "DnD35TemplateHdMatrixEntry",
       "DnD35TemplateSchema",
       "DnD35Template",
       "DnD35ProgressionTierSchema",

@@ -101,11 +101,13 @@ import { DND35E_SYSTEM_CONTENT_FILES } from './system_content_files.ts';
 import { getDnD35SystemContent, parseDnD35SystemContent } from './types/dnd35e_system.types.ts';
 
 import {
+  DND35E_CREATURE_TYPE_TAG,
   DND35E_INCARNUM_KEY,
   DND35E_MANEUVER_KEY,
   DND35E_PSIONICS_KEY,
   DND35E_REACTION_KEY,
-  DND35E_SPELL_KEY
+  DND35E_SPELL_KEY,
+  DND35E_TRAIT_TAG
 } from './constants/protocol_keys.constants.ts';
 import { executePsionicPower, initiatePsionicAbilityUse } from './magic/psionics_resolver.ts';
 import { parsePsionicEffectId } from './magic/psionics_scaling.ts';
@@ -694,9 +696,9 @@ export const dnd35eRulesetContract: RulesetContract = {
     if (!dag) return false;
     if (dag.dagResult.abilityBreakdowns?.con?.effectiveScore === null) return true;
     return (
-      dag.selfTags.includes('trait:water_breathing') ||
-      dag.selfTags.includes('type:undead') ||
-      dag.selfTags.includes('type:construct')
+      dag.selfTags.includes(DND35E_TRAIT_TAG.WaterBreathing) ||
+      dag.selfTags.includes(DND35E_CREATURE_TYPE_TAG.Undead) ||
+      dag.selfTags.includes(DND35E_CREATURE_TYPE_TAG.Construct)
     );
   },
   getActorMaxBreathTurns(state, entityId) {

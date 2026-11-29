@@ -3,10 +3,11 @@ import { buildPrerequisiteContextForActor } from './builder/builder_prereq_conte
 import { resolveDragonTierSnapshot } from './families/dragon_tier_effects.ts';
 import { evaluatePrerequisiteAST } from './prerequisites.ts';
 import { buildCreatureTypeAndSubtypeModifiers } from './semantic_tags.ts';
-import { DND35E_BREATH_KEY, DND35E_PSIONICS_KEY } from './constants/protocol_keys.constants.ts';
+import { DND35E_BREATH_KEY, DND35E_PSIONICS_KEY, DND35E_TRAIT_TAG } from './constants/protocol_keys.constants.ts';
 import type {
   AbilityId,
   AbilityScoresRecord,
+  DamageReductionRule,
   DnD35ActorPsiLikeAbilityEntry,
   DnD35Alignment,
   DnD35EntityData,
@@ -17,7 +18,8 @@ import {
   DEFAULT_DND35E_RULESET_OPTIONS,
   type DnD35RulesetOptions,
   type DnD35SystemContent,
-  type DnD35Template
+  type DnD35Template,
+  type DnD35TemplateHdMatrixEntry
 } from './types/dnd35e_system.types.ts';
 
 /** Undead Hit Die sides (`d12`). */
@@ -168,7 +170,40 @@ function computeTemplateSrPrAndPlaAtHd(
 }
 
 /**
- * Canonical SPOC syncing HD-scaled SR, PR, and `plaUnlocksByHd` across all applied templates
+ * Resolves the explicit HD matrix entry for a template at a given effective Hit Dice total.
+ * If not directly present, falls back to the highest key <= effectiveTotalHd,
+ * or the lowest key if all keys are > effectiveTotalHd.
+ *
+ * @param template Template definition containing hdScalingByHd matrix.
+ * @param effectiveTotalHd Total Hit Dice of the creature.
+ * @returns Matched DnD35TemplateHdMatrixEntry or undefined if no matrix is defined.
+ */
+export function resolveTemplateHdMatrixEntry(
+  template: DnD35Template,
+  effectiveTotalHd: number
+): DnD35TemplateHdMatrixEntry | undefined {
+  const matrix = template.hdScalingByHd;
+  if (!matrix || Object.keys(matrix).length === 0) {
+    return undefined;
+  }
+  const directMatch = matrix[String(effectiveTotalHd)];
+  if (directMatch) {
+    return directMatch;
+  }
+  const numericKeys = Object.keys(matrix)
+    .map((k) => Number(k))
+    .filter((n) => !Number.isNaN(n))
+    .sort((a, b) => a - b);
+  if (numericKeys.length === 0) {
+    return undefined;
+  }
+  const lowerOrEqualKeys = numericKeys.filter((k) => k <= effectiveTotalHd);
+  const targetKey = lowerOrEqualKeys.length > 0 ? lowerOrEqualKeys[lowerOrEqualKeys.length - 1] : numericKeys[0];
+  return matrix[String(targetKey)];
+}
+
+/**
+ * Canonical SPOC syncing HD-scaled SR, PR, DR, energy resistances, and `plaUnlocksByHd` across all applied templates
  * whenever total Hit Dice change (creation, level-up, permanent level drain).
  */
 export function syncAppliedTemplatesForTotalHd(
@@ -188,6 +223,12 @@ export function syncAppliedTemplatesForTotalHd(
   let spellResistance = tierSnap?.tier.spellResistance ?? raceDef?.spellResistance;
   let powerResistance = raceDef?.powerResistance;
 
+  let damageReduction: DamageReductionRule | undefined =
+    tierSnap?.tier.damageReduction ?? raceDef?.damageReduction ?? dndData.damageReduction;
+  const energyResistance: Record<string, number> = {
+    ...(raceDef?.energyResistances ?? dndData.energyResistance ?? {})
+  };
+
   const appliedSet = new Set(appliedIds);
   const plaMap = new Map<string, DnD35ActorPsiLikeAbilityEntry>();
   for (const prevPla of dndData.psiLikeAbilities ?? []) {
@@ -201,12 +242,54 @@ export function syncAppliedTemplatesForTotalHd(
     const res = computeTemplateSrPrAndPlaAtHd(tpl, effectiveTotalHd, spellResistance, powerResistance, plaMap);
     spellResistance = res.spellResistance;
     powerResistance = res.powerResistance;
+
+    if (tpl.damageReduction) {
+      if (!damageReduction || tpl.damageReduction.amount >= damageReduction.amount) {
+        damageReduction = {
+          amount: tpl.damageReduction.amount,
+          bypassTags: tpl.damageReduction.bypassTags,
+          ...(tpl.damageReduction.requireAllTags !== undefined
+            ? { requireAllTags: tpl.damageReduction.requireAllTags }
+            : {})
+        };
+      }
+    }
+    for (const [key, val] of Object.entries(tpl.energyResistances ?? {})) {
+      energyResistance[key] = Math.max(energyResistance[key] ?? 0, val);
+    }
+
+    const matrixEntry = resolveTemplateHdMatrixEntry(tpl, effectiveTotalHd);
+    if (matrixEntry) {
+      if (matrixEntry.damageReduction) {
+        if (!damageReduction || matrixEntry.damageReduction.amount >= damageReduction.amount) {
+          damageReduction = {
+            amount: matrixEntry.damageReduction.amount,
+            bypassTags: matrixEntry.damageReduction.bypassTags,
+            ...(matrixEntry.damageReduction.requireAllTags !== undefined
+              ? { requireAllTags: matrixEntry.damageReduction.requireAllTags }
+              : {})
+          };
+        }
+      }
+      for (const [key, val] of Object.entries(matrixEntry.energyResistances ?? {})) {
+        energyResistance[key] = Math.max(energyResistance[key] ?? 0, typeof val === 'number' ? val : 0);
+      }
+    }
   }
 
   const nextPlas = plaMap.size > 0 ? Array.from(plaMap.values()) : undefined;
-  const { spellResistance: _oldSr, powerResistance: _oldPr, psiLikeAbilities: _oldPlas, ...rest } = dndData;
+  const {
+    spellResistance: _oldSr,
+    powerResistance: _oldPr,
+    psiLikeAbilities: _oldPlas,
+    damageReduction: _oldDr,
+    energyResistance: _oldEr,
+    ...rest
+  } = dndData;
   return {
     ...rest,
+    energyResistance,
+    ...(damageReduction !== undefined ? { damageReduction } : {}),
     ...(spellResistance !== undefined ? { spellResistance } : {}),
     ...(powerResistance !== undefined ? { powerResistance } : {}),
     ...(nextPlas !== undefined ? { psiLikeAbilities: nextPlas } : {})
@@ -421,22 +504,19 @@ export function applyCreatureTemplate(
   }
 
   let tierCrAdjustment = 0;
-  if (template.hdTieredScaling) {
-    for (const tier of template.hdTieredScaling) {
-      if (effectiveTotalHd >= tier.minHd && (tier.maxHd === undefined || effectiveTotalHd <= tier.maxHd)) {
-        if (tier.damageReduction) {
-          if (!damageReduction || tier.damageReduction.amount >= damageReduction.amount) {
-            damageReduction = tier.damageReduction;
-          }
-        }
-        const tierResistances = tier.energyResistances ?? {};
-        for (const [key, val] of Object.entries(tierResistances)) {
-          energyResistance[key] = Math.max(energyResistance[key] ?? 0, typeof val === 'number' ? val : 0);
-        }
-        if (tier.crAdjustment !== undefined) {
-          tierCrAdjustment = tier.crAdjustment;
-        }
+  const matrixEntry = resolveTemplateHdMatrixEntry(template, effectiveTotalHd);
+  if (matrixEntry) {
+    if (matrixEntry.damageReduction) {
+      if (!damageReduction || matrixEntry.damageReduction.amount >= damageReduction.amount) {
+        damageReduction = matrixEntry.damageReduction;
       }
+    }
+    const matrixResistances = matrixEntry.energyResistances ?? {};
+    for (const [key, val] of Object.entries(matrixResistances)) {
+      energyResistance[key] = Math.max(energyResistance[key] ?? 0, typeof val === 'number' ? val : 0);
+    }
+    if (matrixEntry.crAdjustment !== undefined) {
+      tierCrAdjustment = matrixEntry.crAdjustment;
     }
   }
 
@@ -471,7 +551,7 @@ export function applyCreatureTemplate(
   const levelAdjustment = (base.levelAdjustment ?? 0) + (template.levelAdjustmentDelta ?? 0);
 
   const isSingleActionsOnly =
-    grantedTags.includes('single_actions_only') || grantedTags.includes('trait:single_actions_only');
+    grantedTags.includes('single_actions_only') || grantedTags.includes(DND35E_TRAIT_TAG.SingleActionsOnly);
   const singleActionsOnly = isSingleActionsOnly ? true : (base.singleActionsOnly ?? false);
 
   const rawStripPolicy = template.stripSpecialAttacksPolicy ?? 'none';

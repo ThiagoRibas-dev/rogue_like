@@ -2,6 +2,7 @@ import { isSpellAlignmentAllowedForActor } from '../builder/builder_spells.ts';
 import { collectActorDomainSpellIds } from '../magic/spellbook_slots.ts';
 import { collectClassFeaturesUpToLevel, computeEffectiveClassCastingLevel, getClassLevelRow } from '../progression.ts';
 import { isActivationConditionMet } from '../effect_bundle.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type {
   DnD35Alignment,
   DnD35CharacterLevelRecord,
@@ -42,7 +43,7 @@ export function collectActiveClassFeaturesAndPools(
     return def !== undefined && def.grantsLiteracy !== false;
   });
   if (hasLiterateClass || spentLiteracySkillPoints) {
-    grantedTags.add('trait:literate');
+    grantedTags.add(DND35E_TRAIT_TAG.Literate);
   }
 
   const seenFeatures = new Set<string>();

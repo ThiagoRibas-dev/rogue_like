@@ -348,7 +348,7 @@ describe('Milestone 103: Tier 2 D&D 3.5e Actor Chassis, Natural Attacks & Templa
     const fiendishWolf = applyCreatureTemplate(baseWolf, fiendishTemplate);
     expect(fiendishWolf.creatureType).toBe('magical_beast');
     expect(fiendishWolf.subtypes).toContain('extraplanar');
-    expect(fiendishWolf.subtypes).toContain('evil');
+    expect(fiendishWolf.subtypes).not.toContain('evil');
     expect(fiendishWolf.energyResistance.cold).toBe(5);
     expect(fiendishWolf.energyResistance.fire).toBe(5);
     expect(fiendishWolf.spellResistance).toBe(7); // 5 + 2 HD

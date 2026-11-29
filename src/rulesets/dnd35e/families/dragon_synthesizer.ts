@@ -151,7 +151,7 @@ export function synthesizeDragonFromRaceTier(dragonRace: DnD35RaceDefinition, ag
     })),
     hasPounce: false,
     singleActionsOnly: false,
-    advancementRanges: [],
+    advancementByHd: {},
     defaultEquipment: dragonRace.defaultEquipment ?? [],
     cr: tier.cr
   };

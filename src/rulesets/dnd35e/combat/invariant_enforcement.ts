@@ -29,6 +29,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { DND35E_CREATURE_TYPE_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
@@ -749,7 +750,8 @@ export function resolveMeleeHitExaltedAndAuraTriggers(params: {
         ? Math.max(0, computeAbilityModifier(computeEffectiveAbilityScore(attackerDnd.abilityScores.cha)))
         : 0;
       const evilTierBonus =
-        defenderSelfTags.includes('type:outsider') || defenderSelfTags.includes('type:undead')
+        defenderSelfTags.includes(DND35E_CREATURE_TYPE_TAG.Outsider) ||
+        defenderSelfTags.includes(DND35E_CREATURE_TYPE_TAG.Undead)
           ? ravage.extraEvilTierBonusDamage * 2
           : ravage.extraEvilTierBonusDamage;
       const initialRoll = Math.max(1, evaluateDiceExpression(ravage.initialDice).total);
@@ -905,7 +907,7 @@ function evaluateSourceAuraPairAgainstTarget(
   }
 
   // 2. Declarative Aura of Calm from active Feats (`aura:peace_calm` / `trait:aura_of_calm`)
-  if (sourceSelfTags.includes('trait:aura_of_calm') && distFt <= DEFAULT_PEACE_CALM_AURA_RADIUS_FT) {
+  if (sourceSelfTags.includes(DND35E_TRAIT_TAG.AuraOfCalm) && distFt <= DEFAULT_PEACE_CALM_AURA_RADIUS_FT) {
     const immunityKey = `calm_emotions:${sourceId}`;
     const latestTgt = getDnD35EntityData(nextState, targetId);
     const immuneUntil = latestTgt.auraImmunityUntilTurnBySource?.[immunityKey] ?? -1;

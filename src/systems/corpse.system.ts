@@ -1,4 +1,4 @@
-import { CONSOLE_CREATURE_TYPE_TAG } from '../constants/protocol_keys.constants.ts';
+import { CONSOLE_CREATURE_TYPE_TAG, CONSOLE_SUBTYPE_TAG } from '../constants/protocol_keys.constants.ts';
 import {
   addComponent,
   createEntity,
@@ -33,7 +33,7 @@ const INCORPOREAL_TAGS: ReadonlySet<string> = new Set([
   'summoned',
   'elemental',
   CONSOLE_CREATURE_TYPE_TAG.Elemental,
-  'subtype:incorporeal'
+  CONSOLE_SUBTYPE_TAG.Incorporeal
 ]);
 
 /**

@@ -18,6 +18,7 @@ import { evaluateEntityFlankingTarget } from '../spatial/flanking_graph.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { isActorDusted } from '../spatial/stealth_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type { DnD35DamageType, DnD35EntityData, OnHitRiderDescriptor, SensoryProfile } from '../types/dnd35e.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { resolveAttackRoll } from './attack_roll.ts';
@@ -106,16 +107,16 @@ export function resolveStrikePreAttackContext(
       defenderPos.z ?? 0
     );
     const observerSenses: SensoryProfile = {
-      lowLightVision: attackerData.senses?.lowLightVision ?? attackerSelfTags.includes('trait:low_light_vision'),
+      lowLightVision: attackerData.senses?.lowLightVision ?? attackerSelfTags.includes(DND35E_TRAIT_TAG.LowLightVision),
       darkvisionRangeFt:
-        attackerData.senses?.darkvisionRangeFt ?? (attackerSelfTags.includes('trait:darkvision') ? 60 : 0),
+        attackerData.senses?.darkvisionRangeFt ?? (attackerSelfTags.includes(DND35E_TRAIT_TAG.Darkvision) ? 60 : 0),
       blindsenseRangeFt: attackerData.senses?.blindsenseRangeFt ?? 0,
       blindsightRangeFt: attackerData.senses?.blindsightRangeFt ?? 0,
       tremorsenseRangeFt: attackerData.senses?.tremorsenseRangeFt ?? 0,
       scentRangeFt: attackerData.senses?.scentRangeFt ?? 0
     };
-    const targetInvisible = defenderSelfTags.includes('trait:invisible');
-    const targetBlurred = defenderSelfTags.includes('trait:blurred');
+    const targetInvisible = defenderSelfTags.includes(DND35E_TRAIT_TAG.Invisible);
+    const targetBlurred = defenderSelfTags.includes(DND35E_TRAIT_TAG.Blurred);
     const targetDusted = isActorDusted(state, defenderId);
     const sensoryConcealment = evaluateConcealmentAndSenses(
       tileIllumination,

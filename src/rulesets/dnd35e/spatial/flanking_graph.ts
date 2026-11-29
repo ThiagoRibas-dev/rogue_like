@@ -1,6 +1,6 @@
 import { addComponent, getComponent, removeComponent } from '../../../core/ecs.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
-import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_FEATURE_TAG, DND35E_STATUS_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import {
   ComponentType,
   type FighterComponent,
@@ -125,7 +125,7 @@ function isDefenderImmuneToFlanking(
   }
 
   const hasImprovedUncannyDodge =
-    defenderTags.includes('feature:improved_uncanny_dodge') ||
+    defenderTags.includes(DND35E_FEATURE_TAG.ImprovedUncannyDodge) ||
     defenderTags.includes(DND35E_TRAIT_TAG.ImprovedUncannyDodge) ||
     (defenderData.activeClassFeatures?.includes('improved_uncanny_dodge') ?? false);
   if (!hasImprovedUncannyDodge) {
@@ -189,7 +189,7 @@ export function evaluateEntityFlankingTarget(params: {
   // Target-side virtual flanked condition (e.g. Distracting Attack)
   const defenderStatuses = getActiveStatusIds(state, defenderId);
   if (
-    defenderSelfTags.includes('status:distracted_flanked') ||
+    defenderSelfTags.includes(DND35E_STATUS_TAG.DistractedFlanked) ||
     defenderStatuses.includes(DISTRACTED_FLANKED_STATUS_ID)
   ) {
     return true;

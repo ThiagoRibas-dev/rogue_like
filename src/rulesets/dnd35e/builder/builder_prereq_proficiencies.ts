@@ -1,5 +1,6 @@
 import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { HitDieTrack } from '../types/dnd35e.types.ts';
+import { DND35E_CREATURE_TYPE_TAG } from '../constants/protocol_keys.constants.ts';
 
 /**
  * Extracts weapon, armor, and shield proficiency categories and specific weapon IDs for an actor.
@@ -71,7 +72,7 @@ export function collectActorProficiencies(
     }
   }
 
-  if (tags.includes('type:outsider') || tags.includes('outsider')) {
+  if (tags.includes(DND35E_CREATURE_TYPE_TAG.Outsider) || tags.includes('outsider')) {
     weaponCategories.add('simple');
     weaponCategories.add('martial');
   }

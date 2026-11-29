@@ -31,61 +31,28 @@
       "extraplanar"
     ],
     "minimumIntelligence": 3,
-    "hdTieredScaling": [
-      {
-        "minHd": 1,
-        "maxHd": 3,
-        "energyResistances": {
-          "acid": 5,
-          "cold": 5,
-          "electricity": 5
-        }
-      },
-      {
-        "minHd": 4,
-        "maxHd": 7,
-        "damageReduction": {
-          "amount": 5,
-          "bypassTags": [
-            "magic"
-          ]
-        },
-        "energyResistances": {
-          "acid": 5,
-          "cold": 5,
-          "electricity": 5
-        }
-      },
-      {
-        "minHd": 8,
-        "maxHd": 11,
-        "damageReduction": {
-          "amount": 5,
-          "bypassTags": [
-            "magic"
-          ]
-        },
-        "energyResistances": {
-          "acid": 10,
-          "cold": 10,
-          "electricity": 10
-        }
-      },
-      {
-        "minHd": 12,
-        "damageReduction": {
-          "amount": 10,
-          "bypassTags": [
-            "magic"
-          ]
-        },
-        "energyResistances": {
-          "acid": 10,
-          "cold": 10,
-          "electricity": 10
-        }
-      }
-    ],
+    "hdScalingByHd": {
+      "1": { "energyResistances": { "acid": 5, "cold": 5, "electricity": 5 } },
+      "2": { "energyResistances": { "acid": 5, "cold": 5, "electricity": 5 } },
+      "3": { "energyResistances": { "acid": 5, "cold": 5, "electricity": 5 } },
+      "4": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "energyResistances": { "acid": 5, "cold": 5, "electricity": 5 }, "crAdjustment": 1 },
+      "5": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "energyResistances": { "acid": 5, "cold": 5, "electricity": 5 }, "crAdjustment": 1 },
+      "6": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "energyResistances": { "acid": 5, "cold": 5, "electricity": 5 }, "crAdjustment": 1 },
+      "7": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "energyResistances": { "acid": 5, "cold": 5, "electricity": 5 }, "crAdjustment": 1 },
+      "8": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "9": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "10": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "11": { "damageReduction": { "amount": 5, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "12": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "13": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "14": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "15": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "16": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "17": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "18": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "19": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 },
+      "20": { "damageReduction": { "amount": 10, "bypassTags": ["magic"] }, "energyResistances": { "acid": 10, "cold": 10, "electricity": 10 }, "crAdjustment": 2 }
+    },
     "spellResistanceFormula": {
       "base": 5,
       "perHitDie": 1,

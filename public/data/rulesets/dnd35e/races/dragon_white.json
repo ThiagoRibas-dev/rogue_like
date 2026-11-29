@@ -42,7 +42,6 @@
     "naturalArmorBonus": 2,
     "rhdProgression": {
       "baseHdCount": 3,
-      "advancementRanges": [],
       "tiers": [
         {
           "tierId": "wyrmling",

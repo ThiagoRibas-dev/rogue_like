@@ -16,6 +16,7 @@ import { computeActorCarriedWeightLbs, computeEncumbranceState } from './combat/
 import { computeMaterialEquipmentStats } from './equipment/special_materials.ts';
 import { resolveEffectiveItemDefinition } from './equipment/item_inheritance.ts';
 import { resolveTileLightReading, type TileLightReading } from './spatial/cover_senses.ts';
+import { DND35E_ARMOR_TAG } from './constants/protocol_keys.constants.ts';
 import type { DnD35EntityData } from './types/dnd35e.types.ts';
 import type { DnD35ItemDefinition } from './types/dnd35e_system.types.ts';
 
@@ -109,18 +110,18 @@ export function resolveEntitySituationalTagContext(
         const defBonus = itemDef.equippable?.defenseBonus ?? 0;
         let rawCat: 'light' | 'medium' | 'heavy' | undefined;
         if (
-          itemTags.includes('armor:heavy') ||
+          itemTags.includes(DND35E_ARMOR_TAG.Heavy) ||
           itemTags.includes('heavy_armor') ||
           defBonus >= HEAVY_ARMOR_BONUS_THRESHOLD
         ) {
           rawCat = 'heavy';
         } else if (
-          itemTags.includes('armor:medium') ||
+          itemTags.includes(DND35E_ARMOR_TAG.Medium) ||
           itemTags.includes('medium_armor') ||
           defBonus >= MEDIUM_ARMOR_BONUS_THRESHOLD
         ) {
           rawCat = 'medium';
-        } else if (defBonus >= 1 || itemTags.includes('armor:light') || itemTags.includes('light_armor')) {
+        } else if (defBonus >= 1 || itemTags.includes(DND35E_ARMOR_TAG.Light) || itemTags.includes('light_armor')) {
           rawCat = 'light';
         }
         if (rawCat) {

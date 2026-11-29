@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   BabCurveIdSchema,
   ContentSourceOriginSchema,
-  DnD35AdvancementRangeSchema,
+  DnD35AdvancementHdEntrySchema,
   DnD35AlignmentSchema,
   DnD35DamageReductionSchema,
   DnD35DamageTypeSchema,
@@ -68,22 +68,20 @@ export const DnD35ArchetypeSchema = z.object({
   isCompletelyFillingSpace: z.boolean().optional(),
   footprint: DnD35FootprintDimensionsSchema.optional(),
   footprintsBySize: DnD35FootprintsBySizeSchema.optional(),
-  advancementRanges: z.array(DnD35AdvancementRangeSchema).default([]),
+  advancementByHd: z.record(z.string(), DnD35AdvancementHdEntrySchema).default({}),
   magicImmunityExceptions: z.array(DnD35MagicImmunityExceptionSchema).optional(),
   cr: z.number().optional()
 });
 /** Inferred type for a declarative System Content archetype. */
 export type DnD35Archetype = z.infer<typeof DnD35ArchetypeSchema>;
 
-/** Zod schema for HD-tiered scaling on templates (e.g., Celestial/Fiendish DR & energy resistance). */
-export const DnD35TemplateHdTierSchema = z.object({
-  minHd: z.number().int().positive(),
-  maxHd: z.number().int().positive().optional(),
+/** Zod schema for explicit HD-scaled parameters on templates (e.g., Celestial/Fiendish DR & energy resistance). */
+export const DnD35TemplateHdMatrixEntrySchema = z.object({
   damageReduction: DnD35DamageReductionSchema.optional(),
   energyResistances: z.record(z.string(), z.number().int().nonnegative()).optional(),
-  crAdjustment: z.number().optional()
+  crAdjustment: z.number().int().nonnegative().optional()
 });
-export type DnD35TemplateHdTier = z.infer<typeof DnD35TemplateHdTierSchema>;
+export type DnD35TemplateHdMatrixEntry = z.infer<typeof DnD35TemplateHdMatrixEntrySchema>;
 
 /** Zod schema for an inherited or acquired template definition (`templates.json`). */
 export const DnD35TemplateSchema = z.object({
@@ -117,7 +115,7 @@ export const DnD35TemplateSchema = z.object({
   sizeTieredNaturalArmor: z.record(SizeCategorySchema, z.number().int().nonnegative()).optional(),
   damageReduction: DnD35DamageReductionSchema.optional(),
   energyResistances: z.record(z.string(), z.number().int().nonnegative()).default({}),
-  hdTieredScaling: z.array(DnD35TemplateHdTierSchema).optional(),
+  hdScalingByHd: z.record(z.string(), DnD35TemplateHdMatrixEntrySchema).default({}),
   spellResistanceFormula: z
     .object({
       base: z.number().int().nonnegative(),
@@ -274,7 +272,7 @@ export const DnD35RhdProgressionSchema = z.object({
       willCurve: SaveCurveIdSchema.optional()
     })
     .optional(),
-  advancementRanges: z.array(DnD35AdvancementRangeSchema).default([]),
+  advancementByHd: z.record(z.string(), DnD35AdvancementHdEntrySchema).default({}),
   tiers: z.array(DnD35ProgressionTierSchema).default([])
 });
 export type DnD35RhdProgression = z.infer<typeof DnD35RhdProgressionSchema>;

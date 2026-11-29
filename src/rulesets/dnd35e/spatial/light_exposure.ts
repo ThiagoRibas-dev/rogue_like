@@ -6,6 +6,7 @@ import { resolveEntitySituationalTagContext } from '../semantic_tags_context.ts'
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 
 /**
  * Evaluates SRD Light Blindness (`trait:light_blindness`) exposure at an actor's current tile:
@@ -39,7 +40,7 @@ export function evaluateActorLightExposure(
     sysContent?.conditionEffects
   );
 
-  if (!selfTags.includes('trait:light_blindness')) {
+  if (!selfTags.includes(DND35E_TRAIT_TAG.LightBlindness)) {
     return state;
   }
 

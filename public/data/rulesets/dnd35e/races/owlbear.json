@@ -31,20 +31,18 @@
         "refCurve": "good",
         "willCurve": "poor"
       },
-      "advancementRanges": [
-        {
-          "minHd": 6,
-          "maxHd": 8,
-          "sizeCategory": "large",
-          "crAdjustment": 0
-        },
-        {
-          "minHd": 9,
-          "maxHd": 15,
-          "sizeCategory": "huge",
-          "crAdjustment": 2
-        }
-      ],
+      "advancementByHd": {
+        "6": { "sizeCategory": "large", "crAdjustment": 0 },
+        "7": { "sizeCategory": "large", "crAdjustment": 0 },
+        "8": { "sizeCategory": "large", "crAdjustment": 0 },
+        "9": { "sizeCategory": "huge", "crAdjustment": 2 },
+        "10": { "sizeCategory": "huge", "crAdjustment": 2 },
+        "11": { "sizeCategory": "huge", "crAdjustment": 2 },
+        "12": { "sizeCategory": "huge", "crAdjustment": 2 },
+        "13": { "sizeCategory": "huge", "crAdjustment": 2 },
+        "14": { "sizeCategory": "huge", "crAdjustment": 2 },
+        "15": { "sizeCategory": "huge", "crAdjustment": 2 }
+      },
       "tiers": []
     },
     "defaultClassLevels": [],

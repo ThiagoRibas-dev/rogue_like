@@ -30,7 +30,6 @@
     "naturalArmorBonus": 1,
     "rhdProgression": {
       "baseHdCount": 0,
-      "advancementRanges": [],
       "tiers": []
     },
     "defaultClassLevels": [

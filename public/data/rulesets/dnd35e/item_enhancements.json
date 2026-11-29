@@ -413,7 +413,7 @@
       "name": "Restful Armor",
       "category": "item",
       "usageMode": "passive",
-      "grantedTags": ["armor:restful", "trait:sleep_without_armor_fatigue"],
+      "grantedTags": ["trait:sleep_without_armor_fatigue"],
       "modifiers": [
         {
           "id": "restful_sleep_listen",

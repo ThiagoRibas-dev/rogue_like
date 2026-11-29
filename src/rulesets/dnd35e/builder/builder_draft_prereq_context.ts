@@ -9,6 +9,7 @@ import type { PrerequisiteEvalContext } from '../prerequisites.ts';
 import { buildHitDieTrackFromClass, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { collectClassChoiceFeats } from '../progression/ledger_choices.ts';
 import { evaluateRacialModifiers } from '../races.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type { AbilityId, HitDieTrack } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveClassOrRacialHdDefinition, type CharacterCreationDraft } from './builder_core.ts';
@@ -112,7 +113,7 @@ export function buildCreationDraftPrerequisiteContext(
     tags.add(`subtype:${sub}`);
   }
   if (classDef.grantsLiteracy !== false) {
-    tags.add('trait:literate');
+    tags.add(DND35E_TRAIT_TAG.Literate);
   }
   const tagSnapshot = Array.from(tags);
   for (const fId of activeFeatures) {

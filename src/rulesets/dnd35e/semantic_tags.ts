@@ -1,6 +1,8 @@
 import { projectConsoleStanceSelfTags } from '../../systems/stance.system.ts';
 import {
   DND35E_ALIGNMENT_TAG,
+  DND35E_CREATURE_TYPE_TAG,
+  DND35E_SUBTYPE_TAG,
   DND35E_TAG_PREFIX,
   DND35E_TERRAIN_TAG,
   DND35E_TRAIT_TAG
@@ -63,7 +65,10 @@ export function buildCreatureTypeAndSubtypeModifiers(
   const mods: StatModifier[] = [];
 
   if (creatureType === 'construct') {
-    const typePath = appendSourcePath(parentSourcePath, 'type:construct/trait:construct_bonus_hp');
+    const typePath = appendSourcePath(
+      parentSourcePath,
+      `${DND35E_CREATURE_TYPE_TAG.Construct}/${DND35E_TRAIT_TAG.ConstructBonusHp}`
+    );
     const customBonusTable =
       (systemContent?.['creatureTypes'] as Record<string, DnD35CreatureTypeEngine> | undefined)?.['construct']
         ?.constructBonusHpBySize ?? CONSTRUCT_BONUS_HP_BY_SIZE;
@@ -76,7 +81,7 @@ export function buildCreatureTypeAndSubtypeModifiers(
           sourceId: `type:construct:bonus_hp:${sizeKey}`,
           sourcePath: typePath,
           origin: 'ex',
-          condition: { selfTagsAll: ['type:construct', `size:${sizeKey}`] }
+          condition: { selfTagsAll: [DND35E_CREATURE_TYPE_TAG.Construct, `size:${sizeKey}`] }
         });
       }
     }
@@ -84,7 +89,7 @@ export function buildCreatureTypeAndSubtypeModifiers(
 
   if (subtypes && subtypes.includes('incorporeal')) {
     const incorporealDeflection = Math.max(1, chaModifier);
-    const subtypePath = appendSourcePath(parentSourcePath, 'subtype:incorporeal/deflection_ac');
+    const subtypePath = appendSourcePath(parentSourcePath, `${DND35E_SUBTYPE_TAG.Incorporeal}/deflection_ac`);
     mods.push({
       targetStat: 'ac',
       value: incorporealDeflection,
@@ -92,7 +97,7 @@ export function buildCreatureTypeAndSubtypeModifiers(
       sourceId: 'subtype:incorporeal:deflection_ac',
       sourcePath: subtypePath,
       origin: 'su',
-      condition: { selfTagsAll: ['subtype:incorporeal'] }
+      condition: { selfTagsAll: [DND35E_SUBTYPE_TAG.Incorporeal] }
     });
   }
 
@@ -317,7 +322,7 @@ export function projectDnD35ActorSemanticTags(
   }
 
   if (dndData.hasPounce === true || dndData.activeClassFeatures?.includes('pounce') === true) {
-    tags.add('trait:special_attack');
+    tags.add(DND35E_TRAIT_TAG.SpecialAttack);
     tags.add('special_attack:pounce');
   }
 
@@ -345,10 +350,10 @@ export function projectDnD35ActorSemanticTags(
     }
   } else {
     if (Math.floor(dndData.skillRanks?.['balance'] ?? 0) >= DEFAULT_ACROBATIC_SKILL_THRESHOLD_RANKS) {
-      tags.add('trait:balance_uncanny_flat_footed');
+      tags.add(DND35E_TRAIT_TAG.BalanceUncannyFlatFooted);
     }
     if (Math.floor(dndData.skillRanks?.['tumble'] ?? 0) >= DEFAULT_ACROBATIC_SKILL_THRESHOLD_RANKS) {
-      tags.add('trait:tumble_acrobatic_defense');
+      tags.add(DND35E_TRAIT_TAG.TumbleAcrobaticDefense);
     }
   }
 
@@ -381,7 +386,7 @@ export function projectDnD35ActorSemanticTags(
   for (const statusId of situationalContext?.activeStatusEffectIds ?? []) {
     tags.add(`status:${statusId}`);
     if (statusId === 'invisible_active') {
-      tags.add('trait:invisible');
+      tags.add(DND35E_TRAIT_TAG.Invisible);
     } else if (statusId === 'squeezing') {
       tags.add('condition:squeezing');
     }
@@ -413,8 +418,8 @@ export function projectDnD35ActorSemanticTags(
       tags.add('light:sunlight');
     }
     const triggeredDazzled =
-      (tags.has('trait:light_blindness') && situationalContext.lightReading.isBright) ||
-      (tags.has('trait:light_sensitivity') && situationalContext.lightReading.isSunlight);
+      (tags.has(DND35E_TRAIT_TAG.LightBlindness) && situationalContext.lightReading.isBright) ||
+      (tags.has(DND35E_TRAIT_TAG.LightSensitivity) && situationalContext.lightReading.isSunlight);
     if (triggeredDazzled) {
       tags.add('condition:dazzled');
     }

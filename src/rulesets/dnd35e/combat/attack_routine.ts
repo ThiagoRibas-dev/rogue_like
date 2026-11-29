@@ -7,6 +7,7 @@ import {
   buildWeaponTag,
   DND35E_NATURAL_LIMB_KEY,
   DND35E_RULE_KEY,
+  DND35E_STATUS_TAG,
   DND35E_TAG_PREFIX,
   DND35E_WIELDING_TAG,
   DR_BYPASS_KEY
@@ -127,8 +128,8 @@ export function resolveActorAttackRoutine(params: {
 
   const whirlingActive =
     params.doctrine?.whirlingFrenzy === true ||
-    (params.selfTags?.includes('status:pool_whirling_frenzy_active') ?? false) ||
-    (params.selfTags?.includes('status:whirling_frenzy_active') ?? false);
+    (params.selfTags?.includes(DND35E_STATUS_TAG.PoolWhirlingFrenzyActive) ?? false) ||
+    (params.selfTags?.includes(DND35E_STATUS_TAG.WhirlingFrenzyActive) ?? false);
   const extraFullBabMods = (params.statModifiers ?? []).filter((m) => m.targetStat === 'extra_full_bab_attacks');
   const hasWhirlingAtkMod = (params.statModifiers ?? []).some((m) => m.sourceId === 'whirling_frenzy_attack');
   const hasWhirlingExtraMod = extraFullBabMods.some((m) => m.sourceId === 'whirling_frenzy_extra_attack');

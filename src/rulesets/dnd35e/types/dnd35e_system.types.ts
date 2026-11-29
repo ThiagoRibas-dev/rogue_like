@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { CampaignData } from '../../../types/campaign.types.ts';
+import { DND35E_ALIGNMENT_TAG } from '../constants/protocol_keys.constants.ts';
 import { ContentSourceOriginSchema, DnD35AlignmentSchema } from './system/base_system.types.ts';
 import {
   DnD35AcfSwapSchema,
@@ -298,7 +299,7 @@ export const DnD35FeatDefinitionSchema = z.object({
       initialDice: z.string(),
       secondaryDice: z.string(),
       secondaryDelayRounds: z.number().int().positive().default(10),
-      requiredTargetTagsAny: z.array(z.string()).default(['alignment:evil']),
+      requiredTargetTagsAny: z.array(z.string()).default([DND35E_ALIGNMENT_TAG.Evil]),
       bypassPoisonImmunity: z.boolean().default(true),
       addSourceCharismaBonus: z.boolean().default(true),
       extraEvilTierBonusDamage: z.number().int().nonnegative().default(1)

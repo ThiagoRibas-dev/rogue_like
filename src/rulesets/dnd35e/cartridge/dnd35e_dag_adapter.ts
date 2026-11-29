@@ -40,6 +40,7 @@ import { collectActiveSpellStanceOptions } from '../magic/spell_effects.ts';
 import { collectActorIncarnumDAGContributions } from '../magic/incarnum.ts';
 import { projectConsoleStanceSelfTags } from '../../../systems/stance.system.ts';
 import {
+  DND35E_FEATURE_TAG,
   DND35E_MANEUVER_KEY,
   DND35E_RULE_KEY,
   DND35E_TAG_PREFIX,
@@ -884,7 +885,7 @@ function evaluateDnD35eEntityDAGInternal(
       (!condSummary.losesDexToAC &&
         (!mergedSelfTags.includes('self:balancing') ||
           mergedSelfTags.includes(DND35E_TRAIT_TAG.BalanceUncannyFlatFooted))) ||
-      mergedSelfTags.includes('feature:uncanny_dodge'),
+      mergedSelfTags.includes(DND35E_FEATURE_TAG.UncannyDodge),
     statModifiers: mods,
     context: ctx
   });

@@ -227,7 +227,7 @@ export function hydrateRaceAsArchetype(
       : {}),
     ...(raceDef.footprint !== undefined ? { footprint: raceDef.footprint } : {}),
     ...(raceDef.footprintsBySize !== undefined ? { footprintsBySize: raceDef.footprintsBySize } : {}),
-    advancementRanges: raceDef.rhdProgression?.advancementRanges ?? [],
+    advancementByHd: raceDef.rhdProgression?.advancementByHd ?? {},
     ...(raceDef.magicImmunityExceptions !== undefined
       ? { magicImmunityExceptions: raceDef.magicImmunityExceptions }
       : {}),

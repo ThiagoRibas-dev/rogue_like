@@ -128,13 +128,76 @@ export const DND35E_LOAD_TAG = {
 /** Union of canonical D&D 3.5e encumbrance load tags. */
 export type DnD35LoadTag = (typeof DND35E_LOAD_TAG)[keyof typeof DND35E_LOAD_TAG];
 
+/** Canonical D&D 3.5e creature type semantic tags (`type:*`). */
+export const DND35E_CREATURE_TYPE_TAG = {
+  Undead: 'type:undead',
+  Construct: 'type:construct',
+  Elemental: 'type:elemental',
+  Outsider: 'type:outsider'
+} as const;
+
+/** Union of canonical D&D 3.5e creature type tags. */
+export type DnD35CreatureTypeTag = (typeof DND35E_CREATURE_TYPE_TAG)[keyof typeof DND35E_CREATURE_TYPE_TAG];
+
+/** Canonical D&D 3.5e creature subtype semantic tags (`subtype:*`). */
+export const DND35E_SUBTYPE_TAG = {
+  Incorporeal: 'subtype:incorporeal',
+  Psionic: 'subtype:psionic',
+  Good: 'subtype:good',
+  Evil: 'subtype:evil',
+  Cold: 'subtype:cold',
+  Fire: 'subtype:fire',
+  Shapechanger: 'subtype:shapechanger'
+} as const;
+
+/** Union of canonical D&D 3.5e creature subtype tags. */
+export type DnD35SubtypeTag = (typeof DND35E_SUBTYPE_TAG)[keyof typeof DND35E_SUBTYPE_TAG];
+
+/** Canonical D&D 3.5e engine-evaluated class feature semantic tags (`feature:*`). */
+export const DND35E_FEATURE_TAG = {
+  PoisonUse: 'feature:poison_use',
+  Evasion: 'feature:evasion',
+  ImprovedEvasion: 'feature:improved_evasion',
+  UncannyDodge: 'feature:uncanny_dodge',
+  ImprovedUncannyDodge: 'feature:improved_uncanny_dodge',
+  DungeonCrasher: 'feature:dungeon_crasher',
+  ChargingSmite: 'feature:charging_smite',
+  PenetratingStrike: 'feature:penetrating_strike',
+  DistractingAttack: 'feature:distracting_attack',
+  SneakAttackPrefix: 'feature:sneak_attack_'
+} as const;
+
+/** Union of canonical D&D 3.5e class feature tags. */
+export type DnD35FeatureTag = (typeof DND35E_FEATURE_TAG)[keyof typeof DND35E_FEATURE_TAG];
+
+/** Canonical D&D 3.5e active combat status semantic tags (`status:*`). */
+export const DND35E_STATUS_TAG = {
+  RageActive: 'status:rage_active',
+  WhirlingFrenzyActive: 'status:whirling_frenzy_active',
+  PoolWhirlingFrenzyActive: 'status:pool_whirling_frenzy_active',
+  DecisiveStrikeAooActive: 'status:decisive_strike_aoo_active',
+  DistractedFlanked: 'status:distracted_flanked'
+} as const;
+
+/** Union of canonical D&D 3.5e combat status tags. */
+export type DnD35StatusTag = (typeof DND35E_STATUS_TAG)[keyof typeof DND35E_STATUS_TAG];
+
 /** Canonical D&D 3.5e alignment axis semantic tags. */
 export const DND35E_ALIGNMENT_TAG = {
   Lawful: 'alignment:lawful',
   Chaotic: 'alignment:chaotic',
   Good: 'alignment:good',
   Evil: 'alignment:evil',
-  Neutral: 'alignment:neutral'
+  Neutral: 'alignment:neutral',
+  LawfulGood: 'alignment:LG',
+  NeutralGood: 'alignment:NG',
+  ChaoticGood: 'alignment:CG',
+  LawfulNeutral: 'alignment:LN',
+  TrueNeutral: 'alignment:N',
+  ChaoticNeutral: 'alignment:CN',
+  LawfulEvil: 'alignment:LE',
+  NeutralEvil: 'alignment:NE',
+  ChaoticEvil: 'alignment:CE'
 } as const;
 
 /** Union of canonical D&D 3.5e alignment axis tags. */
@@ -193,11 +256,63 @@ export const DND35E_TRAIT_TAG = {
   DistractingAttack: 'trait:distracting_attack',
   DungeonCrasher1: 'trait:dungeon_crasher_1',
   DungeonCrasher2: 'trait:dungeon_crasher_2',
-  NoProvokeMovementAoo: 'trait:no_provoke_movement_aoo'
+  NoProvokeMovementAoo: 'trait:no_provoke_movement_aoo',
+  WaterBreathing: 'trait:water_breathing',
+  Immovable: 'trait:immovable',
+  AuraOfCalm: 'trait:aura_of_calm',
+  TumbleAcrobaticDefense: 'trait:tumble_acrobatic_defense',
+  LightSensitivity: 'trait:light_sensitivity',
+  MetamagicSpecialist: 'trait:metamagic_specialist',
+  ImprovedCounterspell: 'trait:improved_counterspell',
+  NaturallyPsionic: 'trait:naturally_psionic',
+  ConstructBonusHp: 'trait:construct_bonus_hp',
+  BardicKnack: 'trait:bardic_knack',
+  BreathWeapon: 'trait:breath_weapon',
+  CastInWildShape: 'trait:cast_in_wild_shape',
+  DruidicAvenger: 'trait:druidic_avenger',
+  EndureElements: 'trait:endure_elements',
+  FastMovement: 'trait:fast_movement',
+  FeatherFall: 'trait:feather_fall',
+  FraternalOath: 'trait:fraternal_oath',
+  FreedomOfMovement: 'trait:freedom_of_movement',
+  GreaterSustenance: 'trait:greater_sustenance',
+  HealingHymn: 'trait:healing_hymn',
+  Illiterate: 'trait:illiterate',
+  MagicCircleAgainstEvil: 'trait:magic_circle_against_evil',
+  Metalsense: 'trait:metalsense',
+  MindShielding: 'trait:mind_shielding',
+  NightFlier: 'trait:night_flier',
+  NimbusOfLight: 'trait:nimbus_of_light',
+  NoFoodOrWaterNeeded: 'trait:no_food_or_water_needed',
+  RegenerationVop: 'trait:regeneration_vop',
+  RetrieveMoveNoAoo: 'trait:retrieve_move_no_aoo',
+  Sanctified: 'trait:sanctified',
+  Shapeshift: 'trait:shapeshift',
+  ShapeshiftActive: 'trait:shapeshift_active',
+  Sightless: 'trait:sightless',
+  SpeakWithRavens: 'trait:speak_with_ravens',
+  SunlightVulnerability: 'trait:sunlight_vulnerability',
+  Sustenance: 'trait:sustenance',
+  Tongues: 'trait:tongues',
+  Track: 'trait:track',
+  TrueSeeing: 'trait:true_seeing',
+  WalkOnAir: 'trait:walk_on_air'
 } as const;
 
 /** Union of canonical engine-evaluated D&D 3.5e mechanical trait tags. */
 export type DnD35TraitTag = (typeof DND35E_TRAIT_TAG)[keyof typeof DND35E_TRAIT_TAG];
+
+/** Immutable Set of every valid canonical armor category tag for validator parity checks. */
+export const VALID_DND35E_ARMOR_TAGS: ReadonlySet<string> = new Set<string>(Object.values(DND35E_ARMOR_TAG));
+
+/** Immutable Set of every valid canonical encumbrance load tag for validator parity checks. */
+export const VALID_DND35E_LOAD_TAGS: ReadonlySet<string> = new Set<string>(Object.values(DND35E_LOAD_TAG));
+
+/** Immutable Set of every valid canonical alignment tag for validator parity checks. */
+export const VALID_DND35E_ALIGNMENT_TAGS: ReadonlySet<string> = new Set<string>(Object.values(DND35E_ALIGNMENT_TAG));
+
+/** Immutable Set of every valid canonical mechanical trait tag for validator parity checks. */
+export const VALID_DND35E_TRAIT_TAGS: ReadonlySet<string> = new Set<string>(Object.values(DND35E_TRAIT_TAG));
 
 /** Canonical D&D 3.5e cross-class scaling pool identifiers (`scalingPools`). */
 export const DND35E_SCALING_POOL_KEY = {

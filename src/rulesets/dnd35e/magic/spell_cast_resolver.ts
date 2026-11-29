@@ -70,6 +70,7 @@ import {
   DND35E_IMMUNITY_KEY,
   DND35E_RULE_KEY,
   DND35E_SPELL_KEY,
+  DND35E_TRAIT_TAG,
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
@@ -204,7 +205,7 @@ export function executeDnD35eSpellCast(
   const poolComp = getComponent(state, casterId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
   const metamagicPool = poolComp?.pools['metamagic_specialist'];
   const hasMetamagicSpecialistTrait =
-    casterDag.selfTags.includes('trait:metamagic_specialist') ||
+    casterDag.selfTags.includes(DND35E_TRAIT_TAG.MetamagicSpecialist) ||
     (casterDag.dndData.activeClassFeatures ?? []).includes('metamagic_specialist') ||
     (casterDag.dndData.feats ?? []).includes('metamagic_specialist');
   const shouldUseMetamagicSpecialist =

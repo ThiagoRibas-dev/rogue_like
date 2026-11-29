@@ -1,5 +1,5 @@
 import { buildCreatureTypeAndSubtypeModifiers } from './semantic_tags.ts';
-import { DND35E_PSIONICS_KEY } from './constants/protocol_keys.constants.ts';
+import { DND35E_PSIONICS_KEY, DND35E_TRAIT_TAG } from './constants/protocol_keys.constants.ts';
 import { resolveDragonTierSnapshot } from './families/dragon_tier_effects.ts';
 import { evaluateEffectBundle } from './effect_bundle.ts';
 import type {
@@ -27,10 +27,13 @@ export interface AppliedRaceResult {
 const MIN_SENTIENT_INT = 3;
 
 /** Default semantic tags emitted by special attack descriptors when omitted in JSON. */
-const DEFAULT_SPECIAL_ATTACK_TAGS: ReadonlyArray<string> = ['trait:special_attack'];
+const DEFAULT_SPECIAL_ATTACK_TAGS: ReadonlyArray<string> = [DND35E_TRAIT_TAG.SpecialAttack];
 
 /** Default semantic tags emitted by racial breathWeapon descriptors when omitted in JSON. */
-const DEFAULT_BREATH_WEAPON_TAGS: ReadonlyArray<string> = ['trait:special_attack', 'special_attack:breath_weapon'];
+const DEFAULT_BREATH_WEAPON_TAGS: ReadonlyArray<string> = [
+  DND35E_TRAIT_TAG.SpecialAttack,
+  'special_attack:breath_weapon'
+];
 
 /**
  * Evaluates all declarative racial mechanics on a `DnD35RaceDefinition` (trait bundles,
@@ -53,7 +56,7 @@ export function evaluateRacialModifiers(
   const raceRootPath = `race:${race.id}`;
 
   if (race.unencumberedSpeedInHeavyArmor) {
-    grantedTags.push('trait:unencumbered_speed');
+    grantedTags.push(DND35E_TRAIT_TAG.UnencumberedSpeed);
   }
 
   if (race.breathWeapon) {

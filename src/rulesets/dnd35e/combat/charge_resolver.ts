@@ -34,6 +34,7 @@ import {
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { CHARGE_MOVEMENT_MIN_FT } from './combat_acf_riders.ts';
 import { applyConditionWithEscalation } from './maneuvers_conditions.ts';
 
@@ -205,7 +206,7 @@ export function validateChargeLine(
 
   const ignoresDifficultTerrain =
     attackerEval?.chargeIgnoresDifficultTerrain === true ||
-    (attackerEval?.selfTags.includes('trait:charge_ignores_difficult_terrain') ?? false);
+    (attackerEval?.selfTags.includes(DND35E_TRAIT_TAG.ChargeIgnoresDifficultTerrain) ?? false);
   const attackerProfile = resolveDnD35eActorSpatialProfile(state, attackerId, attackerPos.facing);
   const reachBand = resolveActorMeleeReachBand(state, attackerId, attackerEval, { primaryStrikeOnly: true });
   const reachFt = reachBand.maxReachFt;

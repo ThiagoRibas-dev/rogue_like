@@ -649,7 +649,7 @@ To complete Universal Actor Symmetry (**AGENTS.md Rule 18**) and Unified Effect 
    - Each race definition cleanly separates intrinsic **Race Chassis** properties (`size`, `creatureType`, `subtypes`, `abilityAdjustments`, `defaultAbilityScores`, `landSpeed`, `movementModes`, `naturalArmorBonus`, `senses`, `naturalWeapons`, `traitBundles`, `favoredClass`, `levelAdjustment`, `defaultClassLevels`, `defaultFeats`, `defaultSkillRanks`) from its **Racial Hit Dice Progression (`rhdProgression`)**:
      - `baseHdCount`: `0` for 1-HD humanoids whose racial HD is replaced by their first class level (`human`, `dwarf`, `elf`, `orc`, `goblin`, `kobold`, `hobgoblin`), or $\ge 1$ for creatures with intrinsic Racial Hit Dice (`ogre`, `minotaur`, `bugbear`, `skeleton`, `dragon_red`, etc.).
      - `saveCurveOverrides`: Optional per-race overrides to the Creature Type's default good/poor saves (e.g., Air/Fire Elementals overriding Elemental saves to `ref: 'good'`; Earth/Water Elementals overriding to `fort: 'good'`).
-     - `advancementRanges`: Standard Monster Manual HD-to-Size advancement brackets.
+     - `advancementByHd`: Explicit Monster Manual HD-to-Size advancement matrix (`Record<string, DnD35AdvancementHdEntry>`).
      - `tiers`: Multi-tier RHD progression tables (`DnD35ProgressionTierSchema`) powering True Dragon 12-Age-Category synthesis (`wyrmling` through `great_wyrm` with creature-specific `unlockedNaturalWeapons` on each tier) and Elemental 6-Step size synthesis (`small` through `elder`).
 
 3. **5 SRD NPC Classes (`warrior`, `expert`, `adept`, `aristocrat`, `commoner`)**:

@@ -31,20 +31,12 @@
         "refCurve": "good",
         "willCurve": "poor"
       },
-      "advancementRanges": [
-        {
-          "minHd": 3,
-          "maxHd": 3,
-          "sizeCategory": "medium",
-          "crAdjustment": 0
-        },
-        {
-          "minHd": 4,
-          "maxHd": 6,
-          "sizeCategory": "large",
-          "crAdjustment": 1
-        }
-      ],
+      "advancementByHd": {
+        "3": { "sizeCategory": "medium", "crAdjustment": 0 },
+        "4": { "sizeCategory": "large", "crAdjustment": 1 },
+        "5": { "sizeCategory": "large", "crAdjustment": 1 },
+        "6": { "sizeCategory": "large", "crAdjustment": 1 }
+      },
       "tiers": []
     },
     "defaultClassLevels": [],

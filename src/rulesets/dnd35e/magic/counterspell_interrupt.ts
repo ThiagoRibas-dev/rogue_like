@@ -30,6 +30,7 @@ import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cart
 import { resolveSkillCheck } from '../skills.ts';
 import { evaluateCover } from '../spatial/cover_senses.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type { DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
@@ -261,7 +262,7 @@ export function evaluateReactiveCounterspellInterrupt(
     if (!immRes.allowed && state.engineMode === EngineMode.TurnBased) continue;
 
     const hasImproved =
-      candDag.selfTags.includes('trait:improved_counterspell') ||
+      candDag.selfTags.includes(DND35E_TRAIT_TAG.ImprovedCounterspell) ||
       (candDag.dndData.feats ?? []).includes('improved_counterspell');
     const selectedSlot = findBestCounterspellSlot(state, candId, spell, hasImproved, sysContent);
     if (!selectedSlot) continue;

@@ -27,6 +27,7 @@ import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { resolveActorSkillCheckWithReactions } from '../skills/skill_verb_helpers.ts';
+import { DND35E_CREATURE_TYPE_TAG, DND35E_FEATURE_TAG } from '../constants/protocol_keys.constants.ts';
 import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
@@ -499,7 +500,7 @@ export function resolveDipWeaponCoating(params: {
   if (isPoison) {
     const dag = evaluateDnD35eEntityDAG(nextState, actorId);
     const hasPoisonUse =
-      (dag?.selfTags.includes('feature:poison_use') ?? false) ||
+      (dag?.selfTags.includes(DND35E_FEATURE_TAG.PoisonUse) ?? false) ||
       (dag?.dndData.activeClassFeatures?.includes('poison_use') ?? false);
     if (!hasPoisonUse) {
       const mishapRoll = rollD20('ability_check', 0, params.forcedMishapD20);
@@ -556,7 +557,7 @@ export function resolveDipWeaponCoating(params: {
             coatingItemId: sourceItem.itemId,
             bonusDamageDice: '2d4',
             bonusDamageType: 'positive',
-            targetConditionTag: 'type:undead',
+            targetConditionTag: DND35E_CREATURE_TYPE_TAG.Undead,
             interaction: dipInteraction
           }
         : {
@@ -693,9 +694,9 @@ export function applyAndConsumeWeaponCoatingOnHit(
     const immunities = getDnD35EntityData(nextState, defenderId).immunities ?? [];
     const isPoisonImmune =
       immunities.includes('poison') ||
-      defenderSelfTags.includes('type:undead') ||
-      defenderSelfTags.includes('type:construct') ||
-      defenderSelfTags.includes('type:elemental');
+      defenderSelfTags.includes(DND35E_CREATURE_TYPE_TAG.Undead) ||
+      defenderSelfTags.includes(DND35E_CREATURE_TYPE_TAG.Construct) ||
+      defenderSelfTags.includes(DND35E_CREATURE_TYPE_TAG.Elemental);
     if (!isPoisonImmune) {
       nextState = applyStatusEffect(nextState, defenderId, 'poison', 11, attackerId, coatingChain);
       riderText += ' [Poisoned]';

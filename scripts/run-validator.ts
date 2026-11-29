@@ -44,8 +44,13 @@ import { getAllRulesets, getRuleset } from '../src/rulesets/registry.ts';
 import {
   BYPASS_TAG_PREFIX,
   normalizeBypassTag,
+  VALID_DND35E_ALIGNMENT_TAGS,
+  VALID_DND35E_ARMOR_TAGS,
+  VALID_DND35E_LOAD_TAGS,
+  VALID_DND35E_TRAIT_TAGS,
   VALID_DR_BYPASS_KEYS
 } from '../src/rulesets/dnd35e/constants/protocol_keys.constants.ts';
+import { isValidConsoleLangTag } from '../src/constants/protocol_keys.constants.ts';
 import type { RulesetId } from '../src/types/ruleset.types.ts';
 import { validateSsotRegistries } from './ssot_parity.ts';
 
@@ -616,16 +621,26 @@ function validateRulesetDiskParity(): { readonly errors: ReadonlyArray<string>; 
         try {
           const enhMap = JSON.parse(readFileSync(fullPath, 'utf-8')) as Record<string, unknown>;
           for (const [enhId, enhVal] of Object.entries(enhMap)) {
+            const checkEnhTag = (tag: unknown, prop: string): void => {
+              if (typeof tag !== 'string') return;
+              if (tag.startsWith('trait:') && !VALID_DND35E_TRAIT_TAGS.has(tag)) {
+                errors.push(`Ruleset "${rulesetId}" file "item_enhancements.json" (${enhId}.${prop}) uses unregistered trait tag "${tag}".`);
+              } else if (tag.startsWith('armor:') && !VALID_DND35E_ARMOR_TAGS.has(tag)) {
+                errors.push(`Ruleset "${rulesetId}" file "item_enhancements.json" (${enhId}.${prop}) uses unregistered armor tag "${tag}".`);
+              } else if (tag.startsWith('load:') && !VALID_DND35E_LOAD_TAGS.has(tag)) {
+                errors.push(`Ruleset "${rulesetId}" file "item_enhancements.json" (${enhId}.${prop}) uses unregistered load tag "${tag}".`);
+              } else if (tag.startsWith('alignment:') && !VALID_DND35E_ALIGNMENT_TAGS.has(tag)) {
+                errors.push(`Ruleset "${rulesetId}" file "item_enhancements.json" (${enhId}.${prop}) uses unregistered alignment tag "${tag}".`);
+              } else if (tag.startsWith('lang:') && !isValidConsoleLangTag(tag)) {
+                errors.push(`Ruleset "${rulesetId}" file "item_enhancements.json" (${enhId}.${prop}) uses invalid lang tag "${tag}".`);
+              } else if (tag.startsWith(BYPASS_TAG_PREFIX) && !VALID_DR_BYPASS_KEYS.has(normalizeBypassTag(tag))) {
+                errors.push(`Ruleset "${rulesetId}" file "item_enhancements.json" (${enhId}.${prop}) uses unregistered DR bypass tag "${tag}".`);
+              }
+            };
             const bundle = (enhVal as { effectBundle?: { grantedTags?: unknown } } | undefined)?.effectBundle;
             const grantedTags = Array.isArray(bundle?.grantedTags) ? bundle.grantedTags : [];
             for (const rawTag of grantedTags) {
-              if (typeof rawTag === 'string' && rawTag.startsWith(BYPASS_TAG_PREFIX)) {
-                if (!VALID_DR_BYPASS_KEYS.has(normalizeBypassTag(rawTag))) {
-                  errors.push(
-                    `Ruleset "${rulesetId}" file "item_enhancements.json" (${enhId}) uses unregistered DR bypass tag "${rawTag}".`
-                  );
-                }
-              }
+              checkEnhTag(rawTag, 'grantedTags');
             }
           }
         } catch {
@@ -697,27 +712,58 @@ function validateRulesetDiskParity(): { readonly errors: ReadonlyArray<string>; 
                 validateDrBypassList(dr?.bypassTags, `rhdProgression:${String((t as { tierId?: string }).tierId ?? '')}`);
               }
             }
-            const hdScaling = inner['hdTieredScaling'];
-            if (Array.isArray(hdScaling)) {
-              for (const hs of hdScaling) {
-                const dr = (hs as { damageReduction?: { bypassTags?: unknown } }).damageReduction;
-                validateDrBypassList(dr?.bypassTags, 'hdTieredScaling');
+            const hdScaling = inner['hdScalingByHd'];
+            if (hdScaling && typeof hdScaling === 'object') {
+              for (const entry of Object.values(hdScaling as Record<string, unknown>)) {
+                const dr = (entry as { damageReduction?: { bypassTags?: unknown } }).damageReduction;
+                validateDrBypassList(dr?.bypassTags, 'hdScalingByHd');
               }
             }
-            const bundleTags = (inner['effectBundle'] as { grantedTags?: unknown } | undefined)?.grantedTags;
-            const itemTags = [
-              ...(Array.isArray(inner['tags']) ? inner['tags'] : []),
-              ...(Array.isArray(bundleTags) ? bundleTags : [])
-            ];
-            for (const rawTag of itemTags) {
-              if (typeof rawTag === 'string' && rawTag.startsWith(BYPASS_TAG_PREFIX)) {
-                if (!VALID_DR_BYPASS_KEYS.has(normalizeBypassTag(rawTag))) {
-                  errors.push(
-                    `Ruleset "${rulesetId}" file "${relFilename}" uses unregistered DR bypass tag "${rawTag}".`
-                  );
+            const scanProtocolTags = (obj: unknown, contextLabel: string): void => {
+              if (!obj || typeof obj !== 'object') return;
+              if (Array.isArray(obj)) {
+                for (const item of obj) {
+                  if (typeof item === 'string') {
+                    if (item.startsWith('trait:') && !VALID_DND35E_TRAIT_TAGS.has(item)) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}) uses unregistered trait tag "${item}".`);
+                    } else if (item.startsWith('armor:') && !VALID_DND35E_ARMOR_TAGS.has(item)) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}) uses unregistered armor tag "${item}".`);
+                    } else if (item.startsWith('load:') && !VALID_DND35E_LOAD_TAGS.has(item)) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}) uses unregistered load tag "${item}".`);
+                    } else if (item.startsWith('alignment:') && !VALID_DND35E_ALIGNMENT_TAGS.has(item)) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}) uses unregistered alignment tag "${item}".`);
+                    } else if (item.startsWith('lang:') && !isValidConsoleLangTag(item)) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}) uses invalid lang tag "${item}".`);
+                    } else if (item.startsWith(BYPASS_TAG_PREFIX) && !VALID_DR_BYPASS_KEYS.has(normalizeBypassTag(item))) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}) uses unregistered DR bypass tag "${item}".`);
+                    }
+                  } else {
+                    scanProtocolTags(item, contextLabel);
+                  }
+                }
+              } else {
+                for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+                  if (typeof v === 'string') {
+                    if (v.startsWith('trait:') && !VALID_DND35E_TRAIT_TAGS.has(v)) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}.${k}) uses unregistered trait tag "${v}".`);
+                    } else if (v.startsWith('armor:') && !VALID_DND35E_ARMOR_TAGS.has(v)) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}.${k}) uses unregistered armor tag "${v}".`);
+                    } else if (v.startsWith('load:') && !VALID_DND35E_LOAD_TAGS.has(v)) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}.${k}) uses unregistered load tag "${v}".`);
+                    } else if (v.startsWith('alignment:') && !VALID_DND35E_ALIGNMENT_TAGS.has(v)) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}.${k}) uses unregistered alignment tag "${v}".`);
+                    } else if (v.startsWith('lang:') && !isValidConsoleLangTag(v)) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}.${k}) uses invalid lang tag "${v}".`);
+                    } else if (v.startsWith(BYPASS_TAG_PREFIX) && !VALID_DR_BYPASS_KEYS.has(normalizeBypassTag(v))) {
+                      errors.push(`Ruleset "${rulesetId}" file "${relFilename}" (${contextLabel}.${k}) uses unregistered DR bypass tag "${v}".`);
+                    }
+                  } else {
+                    scanProtocolTags(v, `${contextLabel}.${k}`);
+                  }
                 }
               }
-            }
+            };
+            scanProtocolTags(inner, stem);
           }
         } catch (err) {
           errors.push(

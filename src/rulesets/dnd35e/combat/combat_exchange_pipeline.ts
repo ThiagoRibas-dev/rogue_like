@@ -11,9 +11,12 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import {
+  DND35E_FEATURE_TAG,
   DND35E_IMMUNITY_KEY,
   DND35E_MANEUVER_KEY,
+  DND35E_STATUS_TAG,
   DND35E_TAG_PREFIX,
+  DND35E_TRAIT_TAG,
   DR_BYPASS_KEY,
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
@@ -180,7 +183,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
 
   const sysContent = getDnD35SystemContent(runningState.campaign);
   const strikeDmgMult =
-    strike.damageMultiplier ?? (attackerSelfTags.includes('status:decisive_strike_aoo_active') ? 2 : 1);
+    strike.damageMultiplier ?? (attackerSelfTags.includes(DND35E_STATUS_TAG.DecisiveStrikeAooActive) ? 2 : 1);
   const isDecisiveStrike = strikeDmgMult > 1;
   const smiteCtx = resolveSmiteAndChargeContext({
     attackerData,
@@ -328,12 +331,13 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
 
   const defenderCond = summarizeConditionEffects(defenderData.conditions ?? []);
   const defenderHasUncanny =
-    defenderSelfTags.includes('feature:uncanny_dodge') || defenderSelfTags.includes('feature:improved_uncanny_dodge');
+    defenderSelfTags.includes(DND35E_FEATURE_TAG.UncannyDodge) ||
+    defenderSelfTags.includes(DND35E_FEATURE_TAG.ImprovedUncannyDodge);
   const nonFlatFootedDeniedDex = (defenderData.conditions ?? []).some(
     (c) => c === 'blinded' || c === 'stunned' || c === 'helpless' || c === 'paralyzed' || c === 'unconscious'
   );
   const isTargetDeniedDex =
-    attackerSelfTags.includes('trait:invisible') ||
+    attackerSelfTags.includes(DND35E_TRAIT_TAG.Invisible) ||
     nonFlatFootedDeniedDex ||
     (defenderCond.losesDexToAC && !defenderHasUncanny);
 

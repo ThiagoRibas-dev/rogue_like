@@ -77,6 +77,24 @@ module.exports = {
       }
     },
     {
+      // Banned raw protocol key string literals in src/ (Milestone 199)
+      files: ['src/**/*.ts', 'src/**/*.tsx'],
+      excludedFiles: ['src/**/protocol_keys.constants.ts'],
+      rules: {
+        'no-restricted-syntax': [
+          'error',
+          {
+            selector: 'TSImportType',
+            message: 'Inline import() types are banned (AGENTS.md §8). Import the type at the top of the file.'
+          },
+          {
+            selector: 'Literal[value=/^(bypass|natural_limb|item_ability|pool):/]',
+            message: 'Raw protocol key string literals are banned in src/ (Milestone 199). Import canonical protocol constants or helper functions from protocol_keys.constants.ts.'
+          }
+        ]
+      }
+    },
+    {
       // Pure JSON-serializable ECS components (AGENTS.md Section 4): No Map or Set in components.types.ts
       files: ['src/types/components.types.ts'],
       rules: {

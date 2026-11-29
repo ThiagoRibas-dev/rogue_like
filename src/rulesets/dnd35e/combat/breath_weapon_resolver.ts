@@ -15,7 +15,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { DND35E_BREATH_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_BREATH_KEY, DND35E_FEATURE_TAG } from '../constants/protocol_keys.constants.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
   findActorBreathWeaponPoolDescriptor,
@@ -397,9 +397,9 @@ export function executeDragonBreathWeaponMode(
     const tDag = evaluateDnD35eEntityDAG(nextState, tid);
     const saveMod = tDag?.dagResult.saves[mode.saveType] ?? 0;
     const evasionTier =
-      mode.saveType === 'ref' && (tDag?.selfTags.includes('feature:improved_evasion') ?? false)
+      mode.saveType === 'ref' && (tDag?.selfTags.includes(DND35E_FEATURE_TAG.ImprovedEvasion) ?? false)
         ? ('improved_evasion' as const)
-        : mode.saveType === 'ref' && (tDag?.selfTags.includes('feature:evasion') ?? false)
+        : mode.saveType === 'ref' && (tDag?.selfTags.includes(DND35E_FEATURE_TAG.Evasion) ?? false)
           ? ('evasion' as const)
           : ('none' as const);
 

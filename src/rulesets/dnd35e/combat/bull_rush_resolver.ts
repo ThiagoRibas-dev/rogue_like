@@ -7,6 +7,7 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
+import { DND35E_FEATURE_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type { StatModifier } from '../types/dnd35e.types.ts';
 import { resolveCombatManeuver } from './maneuvers_conditions.ts';
 
@@ -58,10 +59,10 @@ export function resolveDungeonCrasherProfile(
       strMultiplier: Math.max(1, modMult > 0 ? modMult : DUNGEON_CRASHER_T1_STR_MULT)
     };
   }
-  if (selfTags.includes('trait:dungeon_crasher_2')) {
+  if (selfTags.includes(DND35E_TRAIT_TAG.DungeonCrasher2)) {
     return { diceCount: DUNGEON_CRASHER_T2_DICE, strMultiplier: DUNGEON_CRASHER_T2_STR_MULT };
   }
-  if (selfTags.includes('trait:dungeon_crasher_1') || selfTags.includes('feature:dungeon_crasher')) {
+  if (selfTags.includes(DND35E_TRAIT_TAG.DungeonCrasher1) || selfTags.includes(DND35E_FEATURE_TAG.DungeonCrasher)) {
     return { diceCount: DUNGEON_CRASHER_T1_DICE, strMultiplier: DUNGEON_CRASHER_T1_STR_MULT };
   }
   return { diceCount: 0, strMultiplier: 0 };
@@ -107,7 +108,7 @@ export function resolveBullRushImpact(
   const defName = resolveEntityDisplayName(state, defenderId, 'Defender');
   if (
     isEntityImmovable(state, defenderId) ||
-    defenderEval.selfTags.includes('trait:immovable') ||
+    defenderEval.selfTags.includes(DND35E_TRAIT_TAG.Immovable) ||
     defenderEval.selfTags.includes('immovable')
   ) {
     const immState = addMessage(
@@ -159,7 +160,7 @@ export function resolveBullRushImpact(
       opposedBonus: resolvedBullRushBonus,
       provokesAoO: !suppressesAoO
     },
-    defenderStabilityBonus: defenderEval.selfTags.includes('trait:stability') ? BULL_RUSH_STABILITY_BONUS : 0,
+    defenderStabilityBonus: defenderEval.selfTags.includes(DND35E_TRAIT_TAG.Stability) ? BULL_RUSH_STABILITY_BONUS : 0,
     ...(params.forcedOpposedRolls !== undefined ? { forcedOpposedRolls: params.forcedOpposedRolls } : {})
   });
 

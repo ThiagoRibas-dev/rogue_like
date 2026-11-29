@@ -171,15 +171,13 @@ export const NaturalWeaponDescriptorSchema = z.object({
 /** Inferred type for natural weapon descriptors. */
 export type NaturalWeaponDescriptor = z.infer<typeof NaturalWeaponDescriptorSchema>;
 
-/** Zod schema for an SRD monster advancement size/HD range. */
-export const DnD35AdvancementRangeSchema = z.object({
-  minHd: z.number().int().positive(),
-  maxHd: z.number().int().positive(),
+/** Zod schema for an explicit Hit Dice advancement entry. */
+export const DnD35AdvancementHdEntrySchema = z.object({
   sizeCategory: SizeCategorySchema,
-  crAdjustment: z.number().default(0)
+  crAdjustment: z.number().nonnegative()
 });
-/** Inferred type for monster advancement ranges. */
-export type DnD35AdvancementRange = z.infer<typeof DnD35AdvancementRangeSchema>;
+/** Inferred type for explicit Hit Dice advancement entries. */
+export type DnD35AdvancementHdEntry = z.infer<typeof DnD35AdvancementHdEntrySchema>;
 
 /** Zod schema for sensory profile on an archetype or race. */
 export const DnD35SensoryProfileSchema = z.object({

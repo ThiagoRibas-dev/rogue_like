@@ -84,7 +84,7 @@ export function synthesizeElementalFromRaceTier(elementalRace: DnD35RaceDefiniti
     naturalWeapons: tier.unlockedNaturalWeapons.length > 0 ? tier.unlockedNaturalWeapons : elementalRace.naturalWeapons,
     hasPounce: false,
     singleActionsOnly: false,
-    advancementRanges: [],
+    advancementByHd: {},
     defaultEquipment: elementalRace.defaultEquipment ?? [],
     cr: tier.cr
   };

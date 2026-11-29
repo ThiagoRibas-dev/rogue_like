@@ -34,7 +34,7 @@ const CUMULATIVE_SIZE_OFFSETS: Readonly<Record<CreatureSizeCategory, SizeStatRow
 
 /**
  * Advances a D&D 3.5e Monster Archetype to a target Hit Dice count,
- * applying size category shifts (if matching an advancementRanges bracket),
+ * applying size category shifts (if matching an advancementByHd entry),
  * SRD ability adjustments, natural armor scaling, natural weapon dice scaling,
  * BAB, saves, and CR calculations.
  *
@@ -47,16 +47,28 @@ export function advanceMonsterByHitDice(archetype: DnD35Archetype, targetHitDice
   const clampedTargetHd = Math.max(1, targetHitDice);
   const additionalHd = Math.max(0, clampedTargetHd - currentHd);
 
-  // 1. Determine target size category from advancementRanges
+  // 1. Determine target size category from advancementByHd matrix
   let targetSize: CreatureSizeCategory = archetype.sizeCategory;
   let rangeCrAdjustment = 0;
 
-  if (archetype.advancementRanges && archetype.advancementRanges.length > 0) {
-    for (const range of archetype.advancementRanges) {
-      if (clampedTargetHd >= range.minHd && clampedTargetHd <= range.maxHd) {
-        targetSize = range.sizeCategory;
-        rangeCrAdjustment = range.crAdjustment;
-        break;
+  if (archetype.advancementByHd && Object.keys(archetype.advancementByHd).length > 0) {
+    const directEntry = archetype.advancementByHd[String(clampedTargetHd)];
+    if (directEntry) {
+      targetSize = directEntry.sizeCategory;
+      rangeCrAdjustment = directEntry.crAdjustment;
+    } else {
+      const numericKeys = Object.keys(archetype.advancementByHd)
+        .map((k) => Number(k))
+        .filter((n) => !Number.isNaN(n))
+        .sort((a, b) => a - b);
+      if (numericKeys.length > 0) {
+        const lowerOrEqualKeys = numericKeys.filter((k) => k <= clampedTargetHd);
+        const targetKey = lowerOrEqualKeys.length > 0 ? lowerOrEqualKeys[lowerOrEqualKeys.length - 1] : numericKeys[0];
+        const entry = archetype.advancementByHd[String(targetKey)];
+        if (entry) {
+          targetSize = entry.sizeCategory;
+          rangeCrAdjustment = entry.crAdjustment;
+        }
       }
     }
   }

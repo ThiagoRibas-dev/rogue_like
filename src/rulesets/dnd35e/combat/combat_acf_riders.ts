@@ -14,6 +14,12 @@ import {
   removeStatusEffectById,
   syncSpatialFlankingGraph
 } from '../spatial/flanking_graph.ts';
+import {
+  DND35E_ALIGNMENT_TAG,
+  DND35E_FEATURE_TAG,
+  DND35E_STATUS_TAG,
+  DND35E_TRAIT_TAG
+} from '../constants/protocol_keys.constants.ts';
 import type { AbilityId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35SmiteProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
@@ -51,11 +57,11 @@ const DEFAULT_PALADIN_SMITE_PROFILE: DnD35SmiteProfile = {
   poolId: 'smite_evil',
   alternatePoolCost: 1,
   actionCost: 'free',
-  targetCondition: { targetTagsAny: ['alignment:evil'] },
+  targetCondition: { targetTagsAny: [DND35E_ALIGNMENT_TAG.Evil] },
   attackAbility: 'cha',
   damageScalingSource: 'scaling_pool',
   damageScalingId: 'smite_evil_damage_level',
-  chargeMultiplierTag: 'trait:charging_smite',
+  chargeMultiplierTag: DND35E_TRAIT_TAG.ChargingSmite,
   chargeDamageMultiplier: 3,
   refundOnMissOrInvalidCharge: false,
   doubleBonusDamageOnNat20WithoutConfirm: false,
@@ -154,7 +160,7 @@ export function resolveSmiteAndChargeContext(params: {
   const hasChargingSmite =
     activeProfile.chargeMultiplierTag !== undefined &&
     (attackerSelfTags.includes(activeProfile.chargeMultiplierTag) ||
-      attackerSelfTags.includes('feature:charging_smite'));
+      attackerSelfTags.includes(DND35E_FEATURE_TAG.ChargingSmite));
   const isChargingSmiteAttack = isChargeAttack && hasChargingSmite;
 
   if (!smiteTargetMatched) {
@@ -221,7 +227,7 @@ export function resolveSneakAttackDiceCount(
   const poolDice = attackerData.scalingPools?.['sneak_attack_dice'] ?? 0;
   if (poolDice > 0) return poolDice;
 
-  const featureSneakDice = attackerSelfTags.filter((t) => t.startsWith('feature:sneak_attack_')).length;
+  const featureSneakDice = attackerSelfTags.filter((t) => t.startsWith(DND35E_FEATURE_TAG.SneakAttackPrefix)).length;
   return featureSneakDice;
 }
 
@@ -260,7 +266,8 @@ export function resolvePrecisionDamageOnHit(params: {
   }
 
   const hasPenetratingStrike =
-    attackerSelfTags.includes('trait:penetrating_strike') || attackerSelfTags.includes('feature:penetrating_strike');
+    attackerSelfTags.includes(DND35E_TRAIT_TAG.PenetratingStrike) ||
+    attackerSelfTags.includes(DND35E_FEATURE_TAG.PenetratingStrike);
 
   if (targetImmuneToCrits || fortificationNegated) {
     if (isFlanking && hasPenetratingStrike) {
@@ -331,7 +338,8 @@ export function finalizeStrikeAcfStateUpdates(params: {
 
   if (
     hit &&
-    (attackerSelfTags.includes('trait:distracting_attack') || attackerSelfTags.includes('feature:distracting_attack'))
+    (attackerSelfTags.includes(DND35E_TRAIT_TAG.DistractingAttack) ||
+      attackerSelfTags.includes(DND35E_FEATURE_TAG.DistractingAttack))
   ) {
     runningState = applyStatusEffect(
       runningState,
@@ -363,13 +371,15 @@ export function collectRageAndFrenzyModifiers(
   const mods: StatModifier[] = [];
   const whirlingActive =
     doctrine?.whirlingFrenzy === true ||
-    selfTags.includes('status:pool_whirling_frenzy_active') ||
-    selfTags.includes('status:whirling_frenzy_active');
+    selfTags.includes(DND35E_STATUS_TAG.PoolWhirlingFrenzyActive) ||
+    selfTags.includes(DND35E_STATUS_TAG.WhirlingFrenzyActive);
 
   if (whirlingActive) {
-    const isMighty = selfTags.includes('trait:mighty_whirling_frenzy') || selfTags.includes('trait:mighty_rage');
+    const isMighty =
+      selfTags.includes(DND35E_TRAIT_TAG.MightyWhirlingFrenzy) || selfTags.includes(DND35E_TRAIT_TAG.MightyRage);
     const isGreater =
-      !isMighty && (selfTags.includes('trait:greater_whirling_frenzy') || selfTags.includes('trait:greater_rage'));
+      !isMighty &&
+      (selfTags.includes(DND35E_TRAIT_TAG.GreaterWhirlingFrenzy) || selfTags.includes(DND35E_TRAIT_TAG.GreaterRage));
     const strVal = isMighty
       ? WHIRLING_FRENZY_STR_MIGHTY
       : isGreater
@@ -426,9 +436,9 @@ export function collectRageAndFrenzyModifiers(
     return mods;
   }
 
-  if (selfTags.includes('status:rage_active')) {
-    const isMighty = selfTags.includes('trait:mighty_rage');
-    const isGreater = !isMighty && selfTags.includes('trait:greater_rage');
+  if (selfTags.includes(DND35E_STATUS_TAG.RageActive)) {
+    const isMighty = selfTags.includes(DND35E_TRAIT_TAG.MightyRage);
+    const isGreater = !isMighty && selfTags.includes(DND35E_TRAIT_TAG.GreaterRage);
     const statVal = isMighty ? RAGE_STAT_MIGHTY : isGreater ? RAGE_STAT_GREATER : RAGE_STAT_BASE;
     const willVal = isMighty ? RAGE_WILL_MIGHTY : isGreater ? RAGE_WILL_GREATER : RAGE_WILL_BASE;
 
@@ -438,7 +448,7 @@ export function collectRageAndFrenzyModifiers(
         value: statVal,
         bonusType: 'untyped',
         sourceId: 'rage_str',
-        sourcePath: 'status:rage_active/str',
+        sourcePath: `${DND35E_STATUS_TAG.RageActive}/str`,
         origin: 'ex'
       },
       {
@@ -446,7 +456,7 @@ export function collectRageAndFrenzyModifiers(
         value: statVal,
         bonusType: 'untyped',
         sourceId: 'rage_con',
-        sourcePath: 'status:rage_active/con',
+        sourcePath: `${DND35E_STATUS_TAG.RageActive}/con`,
         origin: 'ex'
       },
       {
@@ -454,7 +464,7 @@ export function collectRageAndFrenzyModifiers(
         value: willVal,
         bonusType: 'morale',
         sourceId: 'rage_will',
-        sourcePath: 'status:rage_active/will',
+        sourcePath: `${DND35E_STATUS_TAG.RageActive}/will`,
         origin: 'ex'
       },
       {
@@ -462,7 +472,7 @@ export function collectRageAndFrenzyModifiers(
         value: RAGE_AC_PENALTY,
         bonusType: 'untyped',
         sourceId: 'rage_ac',
-        sourcePath: 'status:rage_active/ac',
+        sourcePath: `${DND35E_STATUS_TAG.RageActive}/ac`,
         origin: 'ex'
       }
     );

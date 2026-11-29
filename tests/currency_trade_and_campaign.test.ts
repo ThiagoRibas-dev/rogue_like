@@ -552,7 +552,9 @@ describe('Phase 40 Remediation Regressions (Trade Arbitrage, Haggling, Dialogue 
       specialQualityBundles: [],
       levelAdjustmentDelta: 0,
       crAdjustment: 1,
-      hdTieredScaling: [{ minHd: 4, maxHd: 7, crAdjustment: 1 }]
+      hdScalingByHd: {
+        '4': { crAdjustment: 1 }
+      }
     };
 
     const templated = applyCreatureTemplate(baseData, tpl);

@@ -54,12 +54,36 @@ export const CONSOLE_CREATURE_TYPE_TAG = {
 /** Union of canonical Tier 1 creature-type tags. */
 export type ConsoleCreatureTypeTag = (typeof CONSOLE_CREATURE_TYPE_TAG)[keyof typeof CONSOLE_CREATURE_TYPE_TAG];
 
+/** Universal creature-subtype tags read by Tier 1 Console systems (e.g. incorporeal corpse suppression). */
+export const CONSOLE_SUBTYPE_TAG = {
+  Incorporeal: 'subtype:incorporeal'
+} as const;
+
+/** Union of canonical Tier 1 creature-subtype tags. */
+export type ConsoleSubtypeTag = (typeof CONSOLE_SUBTYPE_TAG)[keyof typeof CONSOLE_SUBTYPE_TAG];
+
 /** Universal language comprehension protocol tags read by `language.system.ts`. */
 export const CONSOLE_LANG_TAG = {
   SpeakAll: 'lang:speak_all',
   ComprehendAll: 'lang:comprehend_all',
   SpeakCreatureTypePrefix: 'lang:speak_creature_type:'
 } as const;
+
+/** Union of canonical Tier 1 language comprehension tags. */
+export type ConsoleLangTag = (typeof CONSOLE_LANG_TAG)[keyof typeof CONSOLE_LANG_TAG];
+
+/**
+ * Checks whether a `lang:*` protocol tag is a valid Tier 1 language comprehension protocol tag.
+ * @param tag Raw tag string starting with `lang:`.
+ * @returns True if `tag` matches `lang:speak_all`, `lang:comprehend_all`, or `lang:speak_creature_type:<non-empty>`.
+ */
+export function isValidConsoleLangTag(tag: string): boolean {
+  if (tag === CONSOLE_LANG_TAG.SpeakAll || tag === CONSOLE_LANG_TAG.ComprehendAll) return true;
+  if (tag.startsWith(CONSOLE_LANG_TAG.SpeakCreatureTypePrefix)) {
+    return tag.slice(CONSOLE_LANG_TAG.SpeakCreatureTypePrefix.length).trim().length > 0;
+  }
+  return false;
+}
 
 /** Generic effect classification tags emitted by Tier 1 spatial/effect resolvers. */
 export const CONSOLE_EFFECT_TAG = {

@@ -42,6 +42,7 @@ import {
   buildBypassTag,
   buildNaturalLimbMagicTag,
   buildNaturalLimbTag,
+  DND35E_CREATURE_TYPE_TAG,
   DND35E_IMMUNITY_KEY,
   DND35E_NATURAL_LIMB_KEY,
   DND35E_RULE_KEY,
@@ -507,7 +508,7 @@ function applySingleSpellUnit(
       const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
       const isUndead =
         targetDnd.creatureType === 'undead' ||
-        (targetDag?.selfTags.includes('type:undead') ?? false) ||
+        (targetDag?.selfTags.includes(DND35E_CREATURE_TYPE_TAG.Undead) ?? false) ||
         (targetDag?.selfTags.includes('undead') ?? false);
       if (isUndead && unit.invertsForUndead) {
         let totalHostileDmg = 0;
