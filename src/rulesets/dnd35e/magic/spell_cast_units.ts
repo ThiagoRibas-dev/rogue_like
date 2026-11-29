@@ -311,7 +311,7 @@ export function applySpecialSpellUnit(params: {
       if (raceDef && !chosen.templateId) {
         const spawned = spawnSummonedRaceActor({
           state: runningState,
-          raceId: chosen.raceId,
+          raceDef,
           x: targetPos.x,
           y: targetPos.y,
           z: targetPos.z ?? 0,

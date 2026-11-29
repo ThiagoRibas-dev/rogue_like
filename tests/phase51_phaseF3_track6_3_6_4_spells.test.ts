@@ -8,7 +8,7 @@ import {
   type CharacterCreationDraft
 } from '../src/rulesets/dnd35e/character_builder.ts';
 import { evaluateDnD35eEntityDAG } from '../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
-import { resolveDnD35eMeleeAttack } from '../src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts';
+import { processDnD35eDamage, resolveDnD35eMeleeAttack } from '../src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts';
 import { executeDragonBreathWeaponMode } from '../src/rulesets/dnd35e/combat/breath_weapon_resolver.ts';
 import { resolveSlipperyFloorStepHazard } from '../src/rulesets/dnd35e/combat/floor_hazard_resolver.ts';
 import { dnd35eRulesetContract } from '../src/rulesets/dnd35e/dnd35e_ruleset.ts';
@@ -328,7 +328,7 @@ describe('Phase F.3 (Milestone 198.3) — Track 6.3 & 6.4 Spells, Mounts, Legacy
       { skipActionBudgetCheck: true, forcedAttackRoll: 18 }
     );
     expect(rwAtkEx.success).toBe(true);
-    state = rwAtkEx.state;
+    state = processDnD35eDamage(rwAtkEx.state);
     expect((getComponent(state, foeId, ComponentType.Fighter) as FighterComponent).hp).toBeLessThan(preFoeRwHp);
     expect(afterHasteDag.statModifiers?.filter((m) => m.targetStat === 'extra_full_bab_attacks').length).toBeGreaterThanOrEqual(
       1
@@ -336,9 +336,9 @@ describe('Phase F.3 (Milestone 198.3) — Track 6.3 & 6.4 Spells, Mounts, Legacy
 
     // 5. Snowshoes (+10 enhancement speed + ignore_difficult_terrain:snow_ice) & Superior Resistance (+6 resistance saves)
     state = setPreparedSpellOnActor(state, casterId, 'cleric', 'snowshoes', 1);
-    const preSnowSpeed = evaluateDnD35eEntityDAG(state, sameAllyId)!.dagResult.speed;
-    state = executeDnD35eSpellCast(state, casterId, { x: 12, y: 5 }, { classId: 'cleric', spellId: 'snowshoes' }).state;
-    const postSnowDag = evaluateDnD35eEntityDAG(state, sameAllyId)!;
+    const preSnowSpeed = evaluateDnD35eEntityDAG(state, diffAllyId)!.dagResult.speed;
+    state = executeDnD35eSpellCast(state, casterId, { x: 13, y: 5 }, { classId: 'cleric', spellId: 'snowshoes' }).state;
+    const postSnowDag = evaluateDnD35eEntityDAG(state, diffAllyId)!;
     expect(postSnowDag.dagResult.speed).toBe(preSnowSpeed + 10);
     expect(postSnowDag.ruleOverrides.some((r) => r.ruleKey === 'ignore_difficult_terrain:snow_ice' && r.value === true)).toBe(true);
 
@@ -404,10 +404,11 @@ describe('Phase F.3 (Milestone 198.3) — Track 6.3 & 6.4 Spells, Mounts, Legacy
       { skipActionBudgetCheck: true, forcedAttackRoll: 18, forceSingleStrike: true }
     );
     expect(strikeOut.success).toBe(true);
-    const dmgTaken = 100 - (getComponent(strikeOut.state, allyId, ComponentType.Fighter) as FighterComponent).hp;
+    state = processDnD35eDamage(strikeOut.state);
+    const dmgTaken = 100 - (getComponent(state, allyId, ComponentType.Fighter) as FighterComponent).hp;
     // Halved melee damage from non-buffed Fighter 10 (1d8 + 4 Str = 5..12 -> halved = 2..6)
+    expect(dmgTaken).toBeGreaterThan(0);
     expect(dmgTaken).toBeLessThanOrEqual(8);
-    state = strikeOut.state;
 
     // 3. Delay Disease, Delay Poison, Mass Death Ward + Death/Energy Drain blocking
     state = setPreparedSpellOnActor(state, clericId, 'cleric', 'delay_disease', 1);
@@ -452,7 +453,7 @@ describe('Phase F.3 (Milestone 198.3) — Track 6.3 & 6.4 Spells, Mounts, Legacy
     });
     state = setPreparedSpellOnActor(state, clericId, 'cleric', 'heroes_feast', 6);
     state = executeDnD35eSpellCast(state, clericId, { x: 6, y: 5 }, { classId: 'cleric', spellId: 'heroes_feast' }).state;
-    expect((getComponent(state, allyId, ComponentType.Fighter) as FighterComponent).hp).toBeGreaterThan(50);
+    expect(getDnD35EntityData(state, allyId).tempHp).toBeGreaterThan(0);
     expect(getDnD35EntityData(state, allyId).conditions).not.toContain('diseased');
     expect(getDnD35EntityData(state, allyId).conditions).not.toContain('nauseated');
     expect(evaluateDnD35eEntityDAG(state, allyId)!.dndData.immunities).toContain('fear');

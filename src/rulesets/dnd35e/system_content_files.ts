@@ -306,40 +306,6 @@ const MANEUVER_IDS: ReadonlyArray<string> = [
   'white_raven_strike'
 ];
 
-const SKILL_TRICK_IDS: ReadonlyArray<string> = ['collector_of_stories'];
-
-const SOULMELD_IDS: ReadonlyArray<string> = ['blink_shirt', 'girallon_arms', 'incarnate_avatar', 'unicorn_horn'];
-
-const MANEUVER_IDS: ReadonlyArray<string> = [
-  'crusaders_strike',
-  'divine_surge',
-  'douse_the_flames',
-  'leading_the_attack',
-  'martial_spirit',
-  'mountain_hammer',
-  'revitalizing_strike',
-  'stone_bones',
-  'vanguard_strike',
-  'white_raven_strike'
-];
-
-const SKILL_TRICK_IDS: ReadonlyArray<string> = ['collector_of_stories'];
-
-const SOULMELD_IDS: ReadonlyArray<string> = ['blink_shirt', 'girallon_arms', 'incarnate_avatar', 'unicorn_horn'];
-
-const MANEUVER_IDS: ReadonlyArray<string> = [
-  'crusaders_strike',
-  'divine_surge',
-  'douse_the_flames',
-  'leading_the_attack',
-  'martial_spirit',
-  'mountain_hammer',
-  'revitalizing_strike',
-  'stone_bones',
-  'vanguard_strike',
-  'white_raven_strike'
-];
-
 const CONDITION_IDS: ReadonlyArray<string> = [
   'asleep',
   'aura_of_menace',
