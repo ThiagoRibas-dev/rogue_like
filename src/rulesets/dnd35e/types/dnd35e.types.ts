@@ -95,6 +95,7 @@ export interface DnD35PreparedSlotEntry {
   readonly slotKind: DnD35SpellSlotKind;
   readonly preparedSpellId?: string | undefined;
   readonly expended: boolean;
+  readonly remainingCasts?: number | undefined;
   readonly castTimestampTurn?: number | undefined;
 }
 
@@ -317,6 +318,7 @@ export interface DnD35EntityData {
         readonly saveType: 'fort' | 'ref' | 'will';
         readonly grantedByFeatId: string;
         readonly sourceEntityId?: number | undefined;
+        readonly effectTags?: ReadonlyArray<string> | undefined;
       }
     | undefined;
   /** Absolute world turn threshold until which a per-source aura cannot re-affect this actor (e.g., 24h after Aura of Menace break/save). */
@@ -327,8 +329,8 @@ export interface DnD35EntityData {
   readonly grantedProficiencyTags?: ReadonlyArray<string> | undefined;
   /** Shared dragon breath weapon recharge cooldown remaining in combat rounds. */
   readonly breathCooldownRemainingRounds?: number | undefined;
-  /** Whether Entangling Exhalation (meta-breath toggle) is armed for the next breath weapon use. */
-  readonly entanglingExhalationActive?: boolean | undefined;
+  /** Declarative meta-breath feat IDs currently armed for the next breath weapon use (e.g. `['entangling_exhalation']`). */
+  readonly activeMetaBreathFeatIds?: ReadonlyArray<string> | undefined;
   /** Ephemeral melee weapon materialized by abilities such as Purple Dragon Energy Blade. */
   readonly ephemeralWeapon?:
     | {

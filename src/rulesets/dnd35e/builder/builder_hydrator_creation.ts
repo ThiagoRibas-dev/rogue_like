@@ -35,7 +35,7 @@ import {
   syncActorInvariantTracksFromEntityData
 } from '../combat/invariant_enforcement.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
-import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35EntityData, resolveDnD35eRulesetOptions, setDnD35EntityData } from '../srd_registry.ts';
 import type {
   AbilityScoresRecord,
   DnD35CharacterLevelRecord,
@@ -89,6 +89,7 @@ export function applyCharacterCreationToPlayer(
   const withBaseAbilities: DnD35EntityData = {
     ...currentData,
     abilityScores: rawBaseScores,
+    naturalArmorBonus: 0,
     tracks: [],
     feats: []
   };
@@ -99,10 +100,11 @@ export function applyCharacterCreationToPlayer(
     subtypesRegistry: sysContent.subtypes
   });
   let withRace = withRaceResult.entityData;
+  const rulesetOptions = resolveDnD35eRulesetOptions(state.campaign);
   for (const tplId of draft.templateIds ?? []) {
     const tplDef = sysContent.templates?.[tplId];
     if (tplDef) {
-      withRace = applyCreatureTemplate(withRace, tplDef, { sysContent });
+      withRace = applyCreatureTemplate(withRace, tplDef, { sysContent, rulesetOptions });
     }
   }
   const existingRhdCount = withRace.tracks
@@ -111,7 +113,9 @@ export function applyCharacterCreationToPlayer(
   const nextTracks: ReadonlyArray<HitDieTrack> = isRacialHd
     ? withRace.tracks
     : [...withRace.tracks, buildHitDieTrackFromClass(classDef, 1)];
-  const suppressedIds = currentData.suppressedBundleIds ?? [];
+  const suppressedIds = Array.from(
+    new Set([...(currentData.suppressedBundleIds ?? []), ...(withRace.suppressedBundleIds ?? [])])
+  );
   const activeTags = projectDnD35ActorSemanticTags(
     withRace,
     [],
@@ -265,6 +269,7 @@ export function applyCharacterCreationToPlayer(
     selectedAcfs: draft.selectedAcfs,
     baseDomains: draft.domains,
     domains: draft.domains,
+    ...(draft.deityId !== undefined && draft.deityId.trim().length > 0 ? { deityId: draft.deityId } : {}),
     ...(draft.deityFavoredWeaponId !== undefined ? { deityFavoredWeaponId: draft.deityFavoredWeaponId } : {}),
     ...(draft.familiarId !== undefined ? { familiarId: draft.familiarId } : {}),
     ...(draft.animalCompanionId !== undefined ? { animalCompanionId: draft.animalCompanionId } : {}),
@@ -399,9 +404,13 @@ export function applyCharacterCreationToPlayer(
             if (targetSlotType === 'main_hand' || targetSlotType === 'off_hand') {
               return s.slotType === targetSlotType || s.slotType === 'hand' || s.slotType === 'held';
             }
-            return targetSlotType === 'torso'
-              ? s.slotType === 'torso' || s.slotType === 'body'
-              : s.slotType === targetSlotType;
+            if (targetSlotType === 'torso') {
+              return s.slotType === 'torso' || s.slotType === 'body';
+            }
+            if (targetSlotType === 'back') {
+              return s.slotType === 'back' || s.slotType === 'shoulders';
+            }
+            return s.slotType === targetSlotType;
           });
           if (slot) (slot as { equippedItem: EntityId | null }).equippedItem = itemEntityId;
         }

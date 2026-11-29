@@ -11,7 +11,9 @@ import type { evaluateDnD35eEntityDAG } from '../../../../rulesets/dnd35e/cartri
 import {
   getNextCounterspellReactionTrigger,
   getNextDeclarativeReactionTrigger,
-  getNextReactionTrigger
+  getNextReactionMode,
+  getNextReactionTrigger,
+  STATUS_REACTION_POLICY_PREFIX
 } from '../../../../rulesets/dnd35e/combat/immediate_reactions.ts';
 import { computeActorInitiatorLevel } from '../../../../rulesets/dnd35e/combat/initiator.ts';
 import {
@@ -29,8 +31,10 @@ import { DnD35UIAdapter } from '../../../../rulesets/dnd35e/ui/dnd35e_ui_adapter
 import {
   ComponentType,
   type DelayedDamageBufferComponent,
+  type ImmediateReactionPolicyMode,
   type ImmediateReactionTrigger,
   type ResourcePoolComponent,
+  type StatusEffectsComponent,
   type TacticalDeckComponent,
   type TacticalDoctrineComponent
 } from '../../../../types/components.types.ts';
@@ -44,6 +48,7 @@ import { Chip } from '../../primitives/DataDisplay.tsx';
 import { DnD35eSheetIncarnumPanel } from './DnD35eSheetIncarnumPanel.tsx';
 
 const MAX_QUICK_POWER_ATTACK = 5;
+const SPELL_REACTION_POLICY_PREFIX = 'spell:';
 
 const REACTION_TRIGGER_LABELS: Readonly<Record<ImmediateReactionTrigger, string>> = {
   off: 'React: Off',
@@ -54,7 +59,16 @@ const REACTION_TRIGGER_LABELS: Readonly<Record<ImmediateReactionTrigger, string>
   on_will_save: 'React: Will Save',
   on_fort_save: 'React: Fort Save',
   on_ref_save: 'React: Ref Save',
-  on_incoming_psionic_or_spell: 'React: Incoming Spell/Psi'
+  on_any_save: 'React: Any Save',
+  on_incoming_psionic_or_spell: 'React: Incoming Spell/Psi',
+  on_lethal_hp_threshold: 'React: Lethal HP',
+  on_skill_check: 'React: Skill Check'
+};
+
+const REACTION_MODE_LABELS: Readonly<Record<ImmediateReactionPolicyMode, string>> = {
+  auto_trigger: 'Mode: Auto',
+  auto_pause_prompt: 'Mode: Prompt',
+  pre_arm_next_roll: 'Mode: Pre-Arm'
 };
 
 const BASELINE_STANCE_IDS: ReadonlySet<string> = new Set([
@@ -154,6 +168,22 @@ export function DnD35eSheetAttacksCol({
     ? (sysContent?.maneuvers?.[activeMartialStanceId]?.name ?? activeMartialStanceId.replace(/_/g, ' '))
     : 'None';
 
+  const statusComp = getComponent(state, playerId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const activeDischargeWards = (statusComp?.activeEffects ?? []).filter(
+    (eff) => eff.dischargePayload !== undefined && eff.duration > 0
+  );
+  const immediateSpellIds = Array.from(
+    new Set(
+      Object.values(dndData.spellbooksByClass ?? {}).flatMap((book) => [
+        ...(book.preparedSlots ?? []).filter((s) => !s.expended && s.preparedSpellId).map((s) => s.preparedSpellId!),
+        ...(book.castingMode === 'spontaneous' ? book.knownSpellIds : [])
+      ])
+    )
+  ).filter((spellId) => {
+    const def = sysContent?.spells?.[spellId];
+    return def !== undefined && def.castingTime === 'immediate' && def.immediateReaction !== undefined;
+  });
+
   const handleUsePool = (poolId: string, abilityName: string): void => {
     const live = getGameState() ?? state;
     setGameState(closeCartridgeModal(live));
@@ -166,15 +196,67 @@ export function DnD35eSheetAttacksCol({
     markAllDomainsDirty();
   };
 
+  const handleCyclePolicyMode = (
+    policyKey: string,
+    defaultTrigger: ImmediateReactionTrigger,
+    curTrigger: ImmediateReactionTrigger,
+    curMode: ImmediateReactionPolicyMode
+  ): void => {
+    const live = getGameState() ?? state;
+    const liveDoc = getComponent(live, playerId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    const existing = liveDoc?.reactionPolicies?.[policyKey];
+    const nextMode = getNextReactionMode(curMode);
+    const effectiveTrigger = curTrigger !== 'off' ? curTrigger : defaultTrigger;
+    applyDoctrineUpdate(live, playerId, {
+      reactionPolicies: {
+        ...(liveDoc?.reactionPolicies ?? {}),
+        [policyKey]: {
+          enabled: existing?.enabled ?? effectiveTrigger !== 'off',
+          trigger: existing?.trigger ?? effectiveTrigger,
+          mode: nextMode,
+          ...(nextMode === 'pre_arm_next_roll' ? { preArmed: existing?.preArmed ?? false } : {})
+        }
+      }
+    });
+    markAllDomainsDirty();
+  };
+
+  const handleTogglePreArm = (policyKey: string, fallbackTrigger: ImmediateReactionTrigger): void => {
+    const live = getGameState() ?? state;
+    const liveDoc = getComponent(live, playerId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    const existing = liveDoc?.reactionPolicies?.[policyKey];
+    const nextArmed = !(existing?.mode === 'pre_arm_next_roll' && existing.preArmed === true);
+    const effectiveTrigger = existing?.trigger && existing.trigger !== 'off' ? existing.trigger : fallbackTrigger;
+    applyDoctrineUpdate(live, playerId, {
+      reactionPolicies: {
+        ...(liveDoc?.reactionPolicies ?? {}),
+        [policyKey]: {
+          enabled: true,
+          trigger: effectiveTrigger,
+          mode: 'pre_arm_next_roll',
+          preArmed: nextArmed
+        }
+      }
+    });
+    markAllDomainsDirty();
+  };
+
   const handleCyclePoolReaction = (poolId: string, curTrigger: ImmediateReactionTrigger): void => {
     const live = getGameState() ?? state;
     const liveDoc = getComponent(live, playerId, ComponentType.TacticalDoctrine) as
       TacticalDoctrineComponent | undefined;
+    const existing = liveDoc?.reactionPolicies?.[poolId];
     const nextTrigger = getNextReactionTrigger(curTrigger);
     applyDoctrineUpdate(live, playerId, {
       reactionPolicies: {
         ...(liveDoc?.reactionPolicies ?? {}),
-        [poolId]: { enabled: nextTrigger !== 'off', trigger: nextTrigger }
+        [poolId]: {
+          ...(existing ?? {}),
+          enabled: nextTrigger !== 'off',
+          trigger: nextTrigger
+        }
       }
     });
     markAllDomainsDirty();
@@ -184,11 +266,16 @@ export function DnD35eSheetAttacksCol({
     const live = getGameState() ?? state;
     const liveDoc = getComponent(live, playerId, ComponentType.TacticalDoctrine) as
       TacticalDoctrineComponent | undefined;
+    const existing = liveDoc?.reactionPolicies?.['counterspell'];
     const nextTrigger = getNextCounterspellReactionTrigger(curCsTrigger);
     applyDoctrineUpdate(live, playerId, {
       reactionPolicies: {
         ...(liveDoc?.reactionPolicies ?? {}),
-        counterspell: { enabled: nextTrigger !== 'off', trigger: nextTrigger }
+        counterspell: {
+          ...(existing ?? {}),
+          enabled: nextTrigger !== 'off',
+          trigger: nextTrigger
+        }
       }
     });
     markAllDomainsDirty();
@@ -214,11 +301,16 @@ export function DnD35eSheetAttacksCol({
     const live = getGameState() ?? state;
     const liveDoc = getComponent(live, playerId, ComponentType.TacticalDoctrine) as
       TacticalDoctrineComponent | undefined;
+    const existing = liveDoc?.reactionPolicies?.[policyKey];
     const nextTrigger = getNextDeclarativeReactionTrigger(curTrigger, supportedTriggers);
     applyDoctrineUpdate(live, playerId, {
       reactionPolicies: {
         ...(liveDoc?.reactionPolicies ?? {}),
-        [policyKey]: { enabled: nextTrigger !== 'off', trigger: nextTrigger }
+        [policyKey]: {
+          ...(existing ?? {}),
+          enabled: nextTrigger !== 'off',
+          trigger: nextTrigger
+        }
       }
     });
     markAllDomainsDirty();
@@ -301,6 +393,7 @@ export function DnD35eSheetAttacksCol({
               const isImmediate = resolveResourcePoolActionCost(poolId, entry, sysContent) === 'immediate';
               const policy = doctrine?.reactionPolicies?.[poolId];
               const curTrigger: ImmediateReactionTrigger = policy?.enabled ? policy.trigger : 'off';
+              const curMode: ImmediateReactionPolicyMode = policy?.mode ?? 'auto_trigger';
               return (
                 <div key={poolId} className="ui-dnd-card">
                   <div className="ui-dnd-card__row">
@@ -315,9 +408,30 @@ export function DnD35eSheetAttacksCol({
                         Use
                       </Button>
                       {isImmediate ? (
-                        <Chip active={curTrigger !== 'off'} onClick={() => handleCyclePoolReaction(poolId, curTrigger)}>
-                          {REACTION_TRIGGER_LABELS[curTrigger]}
-                        </Chip>
+                        <>
+                          <Chip
+                            active={curTrigger !== 'off'}
+                            onClick={() => handleCyclePoolReaction(poolId, curTrigger)}
+                          >
+                            {REACTION_TRIGGER_LABELS[curTrigger]}
+                          </Chip>
+                          {curTrigger !== 'off' ? (
+                            <Chip
+                              active={curMode !== 'auto_trigger'}
+                              onClick={() => handleCyclePolicyMode(poolId, 'before_melee_attack', curTrigger, curMode)}
+                            >
+                              {REACTION_MODE_LABELS[curMode]}
+                            </Chip>
+                          ) : null}
+                          {curTrigger !== 'off' && curMode === 'pre_arm_next_roll' ? (
+                            <Chip
+                              active={policy?.preArmed === true}
+                              onClick={() => handleTogglePreArm(poolId, curTrigger)}
+                            >
+                              {policy?.preArmed === true ? 'Armed' : 'Arm Next'}
+                            </Chip>
+                          ) : null}
+                        </>
                       ) : null}
                     </div>
                   </div>
@@ -328,16 +442,114 @@ export function DnD35eSheetAttacksCol({
               <div className="ui-dnd-card">
                 <div className="ui-dnd-card__row">
                   <span className="ui-dnd-card__title">Counterspell (Immediate)</span>
-                  <Chip
-                    active={curCsTrigger === 'on_enemy_spell_cast'}
-                    title="Automatically counter hostile spells via Immediate Action + Spellcraft (DC 15 + spell level)."
-                    onClick={handleCycleCounterspell}
-                  >
-                    {REACTION_TRIGGER_LABELS[curCsTrigger]}
-                  </Chip>
+                  <div className="ui-dnd-chip-row">
+                    <Chip
+                      active={curCsTrigger === 'on_enemy_spell_cast'}
+                      title="Counter hostile spells via Immediate Action + Spellcraft (DC 15 + spell level)."
+                      onClick={handleCycleCounterspell}
+                    >
+                      {REACTION_TRIGGER_LABELS[curCsTrigger]}
+                    </Chip>
+                    {curCsTrigger !== 'off' ? (
+                      <Chip
+                        active={(csPolicy?.mode ?? 'auto_trigger') !== 'auto_trigger'}
+                        onClick={() =>
+                          handleCyclePolicyMode(
+                            'counterspell',
+                            'on_enemy_spell_cast',
+                            curCsTrigger,
+                            csPolicy?.mode ?? 'auto_trigger'
+                          )
+                        }
+                      >
+                        {REACTION_MODE_LABELS[csPolicy?.mode ?? 'auto_trigger']}
+                      </Chip>
+                    ) : null}
+                    {curCsTrigger !== 'off' && csPolicy?.mode === 'pre_arm_next_roll' ? (
+                      <Chip
+                        active={csPolicy.preArmed === true}
+                        onClick={() => handleTogglePreArm('counterspell', 'on_enemy_spell_cast')}
+                      >
+                        {csPolicy.preArmed === true ? 'Armed' : 'Arm Next'}
+                      </Chip>
+                    ) : null}
+                  </div>
                 </div>
               </div>
             ) : null}
+            {activeDischargeWards.map((eff) => {
+              const bareId = eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId;
+              const policyKey = `${STATUS_REACTION_POLICY_PREFIX}${bareId}`;
+              const policy = doctrine?.reactionPolicies?.[policyKey];
+              const defaultTrigger = eff.dischargePayload?.triggerWindows[0] ?? 'on_any_save';
+              const curTrigger: ImmediateReactionTrigger =
+                policy?.enabled === false ? 'off' : (policy?.trigger ?? defaultTrigger);
+              const curMode: ImmediateReactionPolicyMode = policy?.mode ?? 'auto_trigger';
+              const isPreArmed = curMode === 'pre_arm_next_roll' && policy?.preArmed === true;
+              return (
+                <div key={policyKey} className="ui-dnd-card">
+                  <div className="ui-dnd-card__row">
+                    <span className="ui-dnd-card__title">{`Ward: ${eff.displayName ?? eff.effectId}`}</span>
+                    <div className="ui-dnd-chip-row">
+                      <Chip
+                        active={curMode !== 'auto_trigger'}
+                        onClick={() => handleCyclePolicyMode(policyKey, defaultTrigger, curTrigger, curMode)}
+                      >
+                        {REACTION_MODE_LABELS[curMode]}
+                      </Chip>
+                      <Chip
+                        active={isPreArmed}
+                        title="Pre-arm this discharge ward to fire automatically on your very next matching roll."
+                        onClick={() => handleTogglePreArm(policyKey, defaultTrigger)}
+                      >
+                        {isPreArmed ? 'Pre-Armed' : 'Pre-Arm Next Roll'}
+                      </Chip>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+            {immediateSpellIds.map((spellId) => {
+              const spellDef = sysContent?.spells?.[spellId];
+              if (!spellDef?.immediateReaction) return null;
+              const policyKey = `${SPELL_REACTION_POLICY_PREFIX}${spellId}`;
+              const policy = doctrine?.reactionPolicies?.[policyKey];
+              const supported = spellDef.immediateReaction.triggerWindows;
+              const defaultTrigger = supported[0] ?? 'on_lethal_hp_threshold';
+              const curTrigger: ImmediateReactionTrigger = policy?.enabled ? policy.trigger : 'off';
+              const curMode: ImmediateReactionPolicyMode = policy?.mode ?? 'auto_trigger';
+              return (
+                <div key={policyKey} className="ui-dnd-card">
+                  <div className="ui-dnd-card__row">
+                    <span className="ui-dnd-card__title">{`Spell: ${spellDef.name} (Immediate)`}</span>
+                    <div className="ui-dnd-chip-row">
+                      <Chip
+                        active={curTrigger !== 'off'}
+                        onClick={() => handleCyclePsionicReaction(policyKey, curTrigger, supported)}
+                      >
+                        {REACTION_TRIGGER_LABELS[curTrigger]}
+                      </Chip>
+                      {curTrigger !== 'off' ? (
+                        <Chip
+                          active={curMode !== 'auto_trigger'}
+                          onClick={() => handleCyclePolicyMode(policyKey, defaultTrigger, curTrigger, curMode)}
+                        >
+                          {REACTION_MODE_LABELS[curMode]}
+                        </Chip>
+                      ) : null}
+                      {curTrigger !== 'off' && curMode === 'pre_arm_next_roll' ? (
+                        <Chip
+                          active={policy?.preArmed === true}
+                          onClick={() => handleTogglePreArm(policyKey, defaultTrigger)}
+                        >
+                          {policy?.preArmed === true ? 'Armed' : 'Arm Next'}
+                        </Chip>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </>
         )}
       </div>
@@ -385,12 +597,37 @@ export function DnD35eSheetAttacksCol({
                         Use
                       </Button>
                       {reaction ? (
-                        <Chip
-                          active={curTrigger !== 'off'}
-                          onClick={() => handleCyclePsionicReaction(poolKey, curTrigger, reaction.triggerWindows)}
-                        >
-                          {REACTION_TRIGGER_LABELS[curTrigger]}
-                        </Chip>
+                        <>
+                          <Chip
+                            active={curTrigger !== 'off'}
+                            onClick={() => handleCyclePsionicReaction(poolKey, curTrigger, reaction.triggerWindows)}
+                          >
+                            {REACTION_TRIGGER_LABELS[curTrigger]}
+                          </Chip>
+                          {curTrigger !== 'off' ? (
+                            <Chip
+                              active={(policy?.mode ?? 'auto_trigger') !== 'auto_trigger'}
+                              onClick={() =>
+                                handleCyclePolicyMode(
+                                  poolKey,
+                                  reaction.triggerWindows[0] ?? 'on_will_save',
+                                  curTrigger,
+                                  policy?.mode ?? 'auto_trigger'
+                                )
+                              }
+                            >
+                              {REACTION_MODE_LABELS[policy?.mode ?? 'auto_trigger']}
+                            </Chip>
+                          ) : null}
+                          {curTrigger !== 'off' && policy?.mode === 'pre_arm_next_roll' ? (
+                            <Chip
+                              active={policy.preArmed === true}
+                              onClick={() => handleTogglePreArm(poolKey, reaction.triggerWindows[0] ?? 'on_will_save')}
+                            >
+                              {policy.preArmed === true ? 'Armed' : 'Arm Next'}
+                            </Chip>
+                          ) : null}
+                        </>
                       ) : null}
                     </div>
                   </div>

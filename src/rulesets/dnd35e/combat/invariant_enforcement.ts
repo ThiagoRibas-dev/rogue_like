@@ -16,6 +16,7 @@ import { addMessage, MessageLogCategory } from '../../../systems/message.system.
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
+  type ActiveStatusEffect,
   type EquipmentComponent,
   type FighterComponent,
   type InvariantTrackEntry,
@@ -27,13 +28,16 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import type { DnD35EntityData } from '../types/dnd35e.types.ts';
+import type { DnD35EntityData, SaveType } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
+import { applyConditionWithEscalation } from './condition_registry.ts';
 import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
 import {
   type CollectedInvariantProfile,
@@ -87,6 +91,36 @@ const HUMANOID_CREATURE_TYPES: ReadonlySet<string> = new Set(['humanoid', 'monst
 
 /** Helpless conditions covered by `no_lethal_harm_on_humanoids_or_helpless`. */
 const HELPLESS_CONDITIONS: ReadonlySet<string> = new Set(['helpless', 'paralyzed', 'unconscious']);
+
+/** Canonical effect tags for Vow of Peace *Aura of Calm* (receives Vow of Nonviolence `+4` DC). */
+const AURA_OF_CALM_EFFECT_TAGS: ReadonlyArray<string> = [
+  'aura:calm',
+  'mind_affecting',
+  'compulsion',
+  'damage_mode:nonlethal',
+  'nonlethal',
+  'save_or_disable'
+];
+
+function resolveTargetSaveModifier(
+  state: GameState,
+  targetId: EntityId,
+  saveType: SaveType,
+  fallbackDnd: DnD35EntityData
+): number {
+  const dag = evaluateDnD35eEntityDAG(state, targetId);
+  if (dag) return dag.dagResult.saves[saveType];
+  const chassis = aggregateProgressionChassis(fallbackDnd.tracks, 0, fallbackDnd.levelAdjustment ?? 0);
+  const ab = saveType === 'fort' ? 'con' : saveType === 'ref' ? 'dex' : 'wis';
+  const score = computeEffectiveAbilityScore(fallbackDnd.abilityScores[ab]);
+  return chassis.baseSaves[saveType] + (score === null ? 0 : computeAbilityModifier(score));
+}
+
+function isExaltedFeatId(featId: string, sysContent: Readonly<DnD35SystemContent> | undefined): boolean {
+  if (!sysContent?.feats) return false;
+  const { baseFeatId } = parseParameterizedFeatId(featId);
+  return (sysContent.feats[featId] ?? sysContent.feats[baseFeatId])?.featCategory === 'exalted';
+}
 
 /**
  * Synchronizes an entity's `InvariantTrackComponent` entries from its declarative `invariantProfile` sources,
@@ -393,34 +427,13 @@ export function onActorInvariantStateChangedHandler(
   const label = track?.label ?? matchedProfile?.displayName ?? trackId;
 
   if (newStatus === 'violated') {
-    nextState = addMessage(
-      nextState,
-      `${actorName} has violated ${label}! Sacred/exalted benefits are suspended${track?.violationReason ? `: ${track.violationReason}` : '.'}`,
-      MessageLogCategory.System
-    );
-    if (matchedProfile?.profile.onBreakApplyStatusId) {
-      nextState = applyStatusEffect(
-        nextState,
-        actorId,
-        matchedProfile.profile.onBreakApplyStatusId,
-        matchedProfile.profile.breakDurationTurns ?? 100,
-        actorId,
-        undefined,
-        {
-          displayName: `${label} Violated`,
-          polarity: 'debuff'
-        }
-      );
-    }
     // Ex-Righteous Cohort cascade: remove exalted feat benefits / mark cohorts when master breaks a vow
     if (matchedProfile?.ownerKind === 'feat') {
       for (const comp of nextData.companions ?? []) {
         if (!comp.entityId || !comp.tags.includes('cohort')) continue;
         const compEntityId = comp.entityId as EntityId;
         const compDnd = getDnD35EntityData(nextState, compEntityId);
-        const compExaltedIds = (compDnd.feats ?? []).filter(
-          (fid) => sysContent?.feats?.[fid]?.featCategory === 'exalted'
-        );
+        const compExaltedIds = (compDnd.feats ?? []).filter((fid) => isExaltedFeatId(fid, sysContent));
         if (compExaltedIds.length > 0) {
           nextState = setDnD35EntityData(nextState, compEntityId, {
             ...compDnd,
@@ -438,22 +451,33 @@ export function onActorInvariantStateChangedHandler(
       }
     }
   } else {
-    nextState = addMessage(
-      nextState,
-      `${actorName} atones and restores ${label}; all sacred benefits return!`,
-      MessageLogCategory.System
-    );
     for (const comp of nextData.companions ?? []) {
       if (!comp.entityId || !comp.tags.includes('cohort')) continue;
       const compEntityId = comp.entityId as EntityId;
       const compDnd = getDnD35EntityData(nextState, compEntityId);
       const compSuppressed = compDnd.suppressedBundleIds ?? [];
       if (compSuppressed.includes('ex_righteous_cohort')) {
+        const ownViolatedTokens = new Set<string>();
+        const ownProfiles = collectActorInvariantProfiles(compDnd, sysContent);
+        for (const ownTrack of getActorInvariantTracks(nextState, compEntityId)) {
+          if (ownTrack.status !== 'violated') continue;
+          ownViolatedTokens.add(ownTrack.trackId);
+          const ownParts = ownTrack.sourcePathPrefix.split(':');
+          if (ownParts.length > 1 && ownParts[1]) {
+            ownViolatedTokens.add(ownParts[1].split('/')[0]!);
+          }
+          const matchedOwn = ownProfiles.find((p) => p.profile.trackId === ownTrack.trackId);
+          if (matchedOwn?.ownerId) ownViolatedTokens.add(matchedOwn.ownerId);
+        }
         nextState = setDnD35EntityData(nextState, compEntityId, {
           ...compDnd,
-          suppressedBundleIds: compSuppressed.filter(
-            (id) => id !== 'ex_righteous_cohort' && sysContent?.feats?.[id]?.featCategory !== 'exalted'
-          )
+          suppressedBundleIds: compSuppressed.filter((id) => {
+            if (id === 'ex_righteous_cohort') return false;
+            if (ownViolatedTokens.has(id) || ownViolatedTokens.has(parseParameterizedFeatId(id).baseFeatId)) {
+              return true;
+            }
+            return !isExaltedFeatId(id, sysContent);
+          })
         });
       }
     }
@@ -617,9 +641,9 @@ export function resolveMeleeHitExaltedAndAuraTriggers(params: {
         EquipmentComponent | undefined;
       const itemComp = getComponent(nextState, params.weaponEntityId, ComponentType.Item) as ItemComponent | undefined;
       const enhancementSaveBonus = itemComp?.enhancementBonus ?? 0;
-      const atkChassis = aggregateProgressionChassis(attackerDnd.tracks, 0);
-      const wielderConMod = computeAbilityModifier(computeEffectiveAbilityScore(attackerDnd.abilityScores.con));
-      const saveMod = atkChassis.baseSaves[shatterSpec.saveType] + wielderConMod + enhancementSaveBonus;
+      const saveMod =
+        resolveTargetSaveModifier(nextState, params.attackerId, shatterSpec.saveType, attackerDnd) +
+        enhancementSaveBonus;
 
       const saveRes = resolveActorSavingThrow({
         state: nextState,
@@ -628,6 +652,9 @@ export function resolveMeleeHitExaltedAndAuraTriggers(params: {
         saveModifier: saveMod,
         dc,
         saveEffect: 'negates',
+        effectId: 'vow_shatter_weapons',
+        effectTags: ['su', 'shatter_weapon'],
+        sourceEntityId: params.defenderId,
         ...(params.forcedSaveRoll !== undefined ? { forcedNaturalRoll: params.forcedSaveRoll } : {})
       });
       nextState = saveRes.state;
@@ -701,11 +728,7 @@ export function resolveMeleeHitExaltedAndAuraTriggers(params: {
       latestDefenderDnd.abilityScores[ravage.abilityDamageStat]?.base === null;
     if (isImmune) continue;
 
-    const defChassis = aggregateProgressionChassis(latestDefenderDnd.tracks, 0);
-    const saveAb = ravage.saveType === 'fort' ? 'con' : ravage.saveType === 'ref' ? 'dex' : 'wis';
-    const defSaveMod =
-      defChassis.baseSaves[ravage.saveType] +
-      computeAbilityModifier(computeEffectiveAbilityScore(latestDefenderDnd.abilityScores[saveAb]));
+    const defSaveMod = resolveTargetSaveModifier(nextState, params.defenderId, ravage.saveType, latestDefenderDnd);
     const saveRes = resolveActorSavingThrow({
       state: nextState,
       entityId: params.defenderId,
@@ -713,6 +736,9 @@ export function resolveMeleeHitExaltedAndAuraTriggers(params: {
       saveModifier: defSaveMod,
       dc: ravage.dc,
       saveEffect: 'negates',
+      effectId: `feat:${featDef.id}/ravage`,
+      effectTags: ['ravage', 'exalted', 'good'],
+      sourceEntityId: params.attackerId,
       ...(params.forcedSaveRoll !== undefined ? { forcedNaturalRoll: params.forcedSaveRoll } : {})
     });
     nextState = saveRes.state;
@@ -726,9 +752,7 @@ export function resolveMeleeHitExaltedAndAuraTriggers(params: {
         defenderSelfTags.includes('type:outsider') || defenderSelfTags.includes('type:undead')
           ? ravage.extraEvilTierBonusDamage * 2
           : ravage.extraEvilTierBonusDamage;
-      const diceSidesMatch = /^1d(\d+)$/i.exec(ravage.initialDice.trim());
-      const diceSides = diceSidesMatch ? Number(diceSidesMatch[1]) : 6;
-      const initialRoll = Math.max(1, Math.min(diceSides, Math.ceil(diceSides / 2)));
+      const initialRoll = Math.max(1, evaluateDiceExpression(ravage.initialDice).total);
       const totalAbilityDmg = initialRoll + chaBonus + evilTierBonus;
       const curAb = latestDefenderDnd.abilityScores[ravage.abilityDamageStat];
       if (curAb && curAb.base !== null) {
@@ -744,12 +768,13 @@ export function resolveMeleeHitExaltedAndAuraTriggers(params: {
         nextState,
         params.defenderId,
         ravage.conditionId,
-        ravage.secondaryDelayRounds + 1,
+        ravage.secondaryDelayRounds,
         params.attackerId,
         undefined,
         {
           displayName: featDef.name,
           sourcePath: `feat:${featDef.id}/ravage`,
+          casterLevel: chaBonus,
           polarity: 'debuff'
         }
       );
@@ -830,18 +855,7 @@ function evaluateSourceAuraPairAgainstTarget(
     const totalHd = getActorTotalHitDice(sourceDnd);
     const chaMod = computeAbilityModifier(computeEffectiveAbilityScore(sourceDnd.abilityScores.cha));
     const dc = BASE_SAVE_DC + Math.floor(totalHd / 2) + chaMod;
-    const targetChassis = aggregateProgressionChassis(targetDnd.tracks, 0);
-    const saveMod =
-      targetChassis.baseSaves[menace.saveType] +
-      computeAbilityModifier(
-        computeEffectiveAbilityScore(
-          menace.saveType === 'fort'
-            ? targetDnd.abilityScores.con
-            : menace.saveType === 'ref'
-              ? targetDnd.abilityScores.dex
-              : targetDnd.abilityScores.wis
-        )
-      );
+    const saveMod = resolveTargetSaveModifier(nextState, targetId, menace.saveType, targetDnd);
 
     const saveRes = resolveActorSavingThrow({
       state: nextState,
@@ -850,6 +864,9 @@ function evaluateSourceAuraPairAgainstTarget(
       saveModifier: saveMod,
       dc,
       saveEffect: 'negates',
+      effectId: menace.auraId,
+      effectTags: ['aura', 'su', 'mind_affecting'],
+      sourceEntityId: sourceId,
       ...(options?.forcedSaveRoll !== undefined ? { forcedNaturalRoll: options.forcedSaveRoll } : {})
     });
     nextState = saveRes.state;
@@ -893,14 +910,28 @@ function evaluateSourceAuraPairAgainstTarget(
     const latestTgt = getDnD35EntityData(nextState, targetId);
     const immuneUntil = latestTgt.auraImmunityUntilTurnBySource?.[immunityKey] ?? -1;
     const alreadyCalmed = latestTgt.conditions.includes('calmed');
-    if (immuneUntil <= nextState.globalTurn && !alreadyCalmed) {
+    const isMindAffectingImmune = latestTgt.immunities.includes('mind_affecting');
+    if (immuneUntil <= nextState.globalTurn && !alreadyCalmed && !isMindAffectingImmune) {
       const totalHd = getActorTotalHitDice(sourceDnd);
       const chaMod = computeAbilityModifier(computeEffectiveAbilityScore(sourceDnd.abilityScores.cha));
-      const dc = BASE_SAVE_DC + Math.floor(totalHd / 2) + chaMod;
-      const targetChassis = aggregateProgressionChassis(latestTgt.tracks, 0);
-      const willMod =
-        targetChassis.baseSaves.will +
-        computeAbilityModifier(computeEffectiveAbilityScore(latestTgt.abilityScores.wis));
+      const targetSelfTags = projectDnD35ActorSemanticTags(
+        latestTgt,
+        [],
+        undefined,
+        sysContent.classes,
+        sysContent.skills,
+        sysContent.domains,
+        sysContent.feats
+      );
+      const featDcBonus = resolveActorSaveDcBonusFromModifiers(
+        sourceDnd,
+        sysContent,
+        sourceSelfTags,
+        targetSelfTags,
+        AURA_OF_CALM_EFFECT_TAGS
+      );
+      const dc = BASE_SAVE_DC + Math.floor(totalHd / 2) + chaMod + featDcBonus;
+      const willMod = resolveTargetSaveModifier(nextState, targetId, 'will', latestTgt);
       const saveRes = resolveActorSavingThrow({
         state: nextState,
         entityId: targetId,
@@ -908,6 +939,9 @@ function evaluateSourceAuraPairAgainstTarget(
         saveModifier: willMod,
         dc,
         saveEffect: 'negates',
+        effectId: 'aura:calm',
+        effectTags: AURA_OF_CALM_EFFECT_TAGS,
+        sourceEntityId: sourceId,
         ...(options?.forcedSaveRoll !== undefined ? { forcedNaturalRoll: options.forcedSaveRoll } : {})
       });
       nextState = saveRes.state;
@@ -924,10 +958,16 @@ function evaluateSourceAuraPairAgainstTarget(
           }
         });
       } else {
+        const refreshedTgt = getDnD35EntityData(nextState, targetId);
+        nextState = setDnD35EntityData(nextState, targetId, {
+          ...refreshedTgt,
+          conditions: applyConditionWithEscalation(refreshedTgt.conditions, 'calmed')
+        });
         nextState = applyStatusEffect(nextState, targetId, 'calmed', 10, sourceId, undefined, {
           displayName: 'Aura of Calm',
           linkedConditionId: 'calmed',
           polarity: 'debuff',
+          replaceExisting: true,
           sourcePath: `aura:calm/${sourceId}`
         });
         nextState = addMessage(
@@ -940,6 +980,97 @@ function evaluateSourceAuraPairAgainstTarget(
   }
 
   return nextState;
+}
+
+/**
+ * Resolves the secondary ability-damage saving throw when a declarative Exalted Ravage status
+ * (e.g., *Touch of Golden Ice* after `secondaryDelayRounds`) expires on `entityId`.
+ */
+export function resolveExpiredRavageSecondarySave(
+  state: GameState,
+  entityId: EntityId,
+  expiredEffect: ActiveStatusEffect,
+  options?: { readonly forcedSaveRoll?: number | undefined }
+): GameState {
+  const match = /^feat:([^/]+)\/ravage$/.exec(expiredEffect.sourcePath ?? '');
+  if (!match) return state;
+  const featId = match[1]!;
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const featDef = sysContent?.feats?.[featId];
+  const ravage = featDef?.ravageEffect;
+  if (!featDef || !ravage || !ravage.secondaryDice) return state;
+
+  const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (!fighter || fighter.hp <= 0) return state;
+
+  const targetDnd = getDnD35EntityData(state, entityId);
+  const isImmune =
+    (!ravage.bypassPoisonImmunity && targetDnd.immunities.includes('poison')) ||
+    targetDnd.abilityScores.con.base === null ||
+    targetDnd.abilityScores[ravage.abilityDamageStat]?.base === null;
+  if (isImmune) return state;
+
+  const saveMod = resolveTargetSaveModifier(state, entityId, ravage.saveType, targetDnd);
+  const saveRes = resolveActorSavingThrow({
+    state,
+    entityId,
+    saveType: ravage.saveType,
+    saveModifier: saveMod,
+    dc: ravage.dc,
+    saveEffect: 'negates',
+    effectId: `feat:${featDef.id}/ravage_secondary`,
+    effectTags: ['ravage', 'exalted', 'good'],
+    ...(expiredEffect.sourceEntityId !== undefined ? { sourceEntityId: expiredEffect.sourceEntityId } : {}),
+    ...(options?.forcedSaveRoll !== undefined ? { forcedNaturalRoll: options.forcedSaveRoll } : {})
+  });
+  let nextState = saveRes.state;
+  const targetName = resolveEntityDisplayName(nextState, entityId, `Creature #${entityId}`);
+  if (saveRes.success) {
+    return addMessage(
+      nextState,
+      `${targetName} resists secondary ${featDef.name} ravage (DC ${ravage.dc}).`,
+      MessageLogCategory.CombatMiss
+    );
+  }
+
+  let chaBonus = expiredEffect.casterLevel ?? 0;
+  if (ravage.addSourceCharismaBonus && expiredEffect.sourceEntityId !== undefined) {
+    const srcDnd = getDnD35EntityData(nextState, expiredEffect.sourceEntityId);
+    if (srcDnd.abilityScores.cha.base !== null) {
+      chaBonus = Math.max(0, computeAbilityModifier(computeEffectiveAbilityScore(srcDnd.abilityScores.cha)));
+    }
+  }
+  const targetSelfTags = projectDnD35ActorSemanticTags(
+    targetDnd,
+    [],
+    undefined,
+    sysContent.classes,
+    sysContent.skills,
+    sysContent.domains,
+    sysContent.feats
+  );
+  const evilTierBonus =
+    targetSelfTags.includes('type:outsider') || targetSelfTags.includes('type:undead')
+      ? ravage.extraEvilTierBonusDamage * 2
+      : ravage.extraEvilTierBonusDamage;
+  const secondaryRoll = Math.max(1, evaluateDiceExpression(ravage.secondaryDice).total);
+  const totalAbilityDmg = secondaryRoll + chaBonus + evilTierBonus;
+  const latestTgt = getDnD35EntityData(nextState, entityId);
+  const curAb = latestTgt.abilityScores[ravage.abilityDamageStat];
+  if (curAb && curAb.base !== null) {
+    nextState = setDnD35EntityData(nextState, entityId, {
+      ...latestTgt,
+      abilityScores: {
+        ...latestTgt.abilityScores,
+        [ravage.abilityDamageStat]: { ...curAb, damage: curAb.damage + totalAbilityDmg }
+      }
+    });
+  }
+  return addMessage(
+    nextState,
+    `[Ravage Secondary] ${targetName} fails secondary save vs ${featDef.name} (DC ${ravage.dc}), taking ${totalAbilityDmg} ${ravage.abilityDamageStat.toUpperCase()} damage!`,
+    MessageLogCategory.CombatHit
+  );
 }
 
 /**

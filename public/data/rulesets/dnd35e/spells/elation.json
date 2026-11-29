@@ -1,0 +1,105 @@
+{
+  "elation": {
+    "id": "elation",
+    "name": "Elation",
+    "sourceOrigin": "non_srd",
+    "description": "Living allies within 80 feet gain a +2 morale bonus to effective Strength and Dexterity and a +5 foot increase to speed.",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "bard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "ally",
+        "self"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 80,
+    "effectUnits": [
+      {
+        "unitId": "elation_buff",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "validTargetCategories": [
+          "ally",
+          "self"
+        ],
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "elation_bundle",
+          "name": "Elation",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "elation_str",
+              "target": "str",
+              "value": 2,
+              "type": "morale"
+            },
+            {
+              "id": "elation_dex",
+              "target": "dex",
+              "value": 2,
+              "type": "morale"
+            },
+            {
+              "id": "elation_speed",
+              "target": "speed",
+              "value": 5,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "elation_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "arcane",
+      "enchantment",
+      "buff",
+      "morale"
+    ]
+  }
+}

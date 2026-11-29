@@ -158,12 +158,23 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     flatBonusScaling: DnD35SpellScalingRuleSchema.optional(),
     projectileCountScaling: DnD35SpellScalingRuleSchema.optional(),
     damageType: DnD35DamageTypeSchema.default('untyped'),
-    metamagicScalable: z.boolean().default(true)
+    metamagicScalable: z.boolean().default(true),
+    ongoingBurnOnFailedSave: z
+      .object({
+        damageDice: z.string(),
+        damageType: DnD35DamageTypeSchema.default('fire'),
+        durationRounds: z.number().int().positive().default(10),
+        statusId: z.string().default('burning'),
+        displayName: z.string().optional()
+      })
+      .optional()
   }),
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('healing'),
     dice: z.string(),
     flatBonusScaling: DnD35SpellScalingRuleSchema.optional(),
+    projectileCountScaling: DnD35SpellScalingRuleSchema.optional(),
+    requiresRangedTouchForHostile: z.boolean().default(false),
     invertsForUndead: z.boolean().default(true),
     isTemporaryHp: z.boolean().default(false),
     metamagicScalable: z.boolean().default(true)
@@ -190,7 +201,22 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     type: z.literal('stat_bundle'),
     effectBundle: DnD35EffectBundleSchema,
     /** Optional CL-based dynamic scaling overrides keyed by modifier.targetStat. */
-    statScalingRules: z.record(z.string(), DnD35SpellScalingRuleSchema).optional()
+    statScalingRules: z.record(z.string(), DnD35SpellScalingRuleSchema).optional(),
+    chosenEnergyResistance: z
+      .object({
+        scaling: DnD35SpellScalingRuleSchema.optional(),
+        tiers: z
+          .array(
+            z.object({
+              minCl: z.number().int().positive(),
+              value: z.number().int().nonnegative()
+            })
+          )
+          .optional(),
+        defaultElement: DnD35DamageTypeSchema.default('fire'),
+        allowedElements: z.array(DnD35DamageTypeSchema).default(['fire', 'cold', 'electricity', 'acid', 'sonic'])
+      })
+      .optional()
   }),
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('spatial_field'),
@@ -200,6 +226,8 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     blocksLoS: z.boolean().default(false),
     blocksLoE: z.boolean().default(false),
     movementCostMultiplier: z.number().positive().optional(),
+    slipperyBalanceDc: z.number().int().positive().optional(),
+    triggerSlipOnTurnStart: z.boolean().default(false),
     suppressedTags: z.array(z.string()).default([]),
     illuminationOverride: DnD35FieldIlluminationOverrideSchema.optional()
   }),
@@ -292,10 +320,121 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     enhancementScaling: DnD35SpellScalingRuleSchema.optional(),
     allMatchingOption: DnD35AllMatchingSubTargetOptionSchema.optional(),
     effectBundle: DnD35EffectBundleSchema.optional(),
-    emitsTargetItemTag: z.string().optional()
+    emitsTargetItemTag: z.string().optional(),
+    triggerDescriptor: z
+      .object({
+        triggerType: z.literal('touch_or_hit').default('touch_or_hit'),
+        targetTagsAny: z.array(z.string()).default([]),
+        targetCondition: DnD35ModifierTagConditionSchema.optional(),
+        charges: z.number().int().positive().default(1),
+        damageDice: z.string().default('1d4'),
+        damageDiceCountScaling: DnD35SpellScalingRuleSchema.optional(),
+        damageType: DnD35DamageTypeSchema.default('positive'),
+        saveType: z.enum(['fort', 'ref', 'will']).optional(),
+        onFailedSaveConditionId: z.string().optional(),
+        onFailedSaveDurationFormula: z.string().optional(),
+        onSavedConditionId: z.string().optional(),
+        onSavedDurationFormula: z.string().optional(),
+        revertsShapechanger: z.boolean().optional()
+      })
+      .optional()
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('contingency'),
+    trigger: z.enum(['on_lethal_hp_threshold']).default('on_lethal_hp_threshold'),
+    healPerCl: z.number().int().nonnegative().optional(),
+    healCap: z.number().int().nonnegative().optional(),
+    flatHeal: z.number().int().nonnegative().optional(),
+    cureConditionIds: z.array(z.string()).default([]),
+    consumesStatus: z.boolean().default(true)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('discharge_buff'),
+    triggerWindows: z
+      .array(
+        z.enum([
+          'before_melee_attack',
+          'before_any_attack',
+          'on_enemy_adjacent_move',
+          'on_enemy_spell_cast',
+          'on_will_save',
+          'on_fort_save',
+          'on_ref_save',
+          'on_any_save',
+          'on_incoming_psionic_or_spell',
+          'on_lethal_hp_threshold',
+          'on_skill_check'
+        ])
+      )
+      .default([]),
+    durationRoundsAfterDischarge: z.number().int().nonnegative().default(1),
+    actionCost: z.enum(['immediate', 'free']).default('immediate'),
+    effectBundle: DnD35EffectBundleSchema,
+    statScalingRules: z.record(z.string(), DnD35SpellScalingRuleSchema).optional()
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('spell_turning_pool'),
+    turnLevelsDice: z.string().default('1d4+6'),
+    expireWhenDepleted: z.boolean().default(true),
+    modalRequiredStanceTag: z.string().optional()
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('spell_slot_multiply'),
+    maxSpellLevel: z.number().int().min(1).max(9).default(3),
+    multiplier: z.number().int().min(2).max(5).default(3),
+    requirePrepared: z.boolean().default(true)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('swap_positions'),
+    requireWillingAlly: z.boolean().default(true),
+    provokesAoO: z.boolean().default(false)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('grant_breath_weapon'),
+    defaultModeId: z.string(),
+    diceCountScaling: DnD35SpellScalingRuleSchema.optional(),
+    modes: z.array(
+      z.object({
+        modeId: z.string(),
+        name: z.string(),
+        shape: z.enum(['cone', 'line']).default('cone'),
+        baseRangeFt: z.number().int().positive().default(15),
+        damageTypes: z.array(DnD35DamageTypeSchema).default([]),
+        dieType: z.enum(['d4', 'd6', 'd8', 'd10', 'd12']).default('d8'),
+        diceCountOverride: z.number().int().nonnegative().optional(),
+        saveType: z.enum(['fort', 'ref', 'will']).default('ref'),
+        saveEffect: z.enum(['half', 'negates']).default('half'),
+        rechargeDice: z.string().default('1d4'),
+        applyConditionId: z.string().optional(),
+        conditionDurationDice: z.string().optional()
+      })
+    )
   })
 ]);
 export type DnD35SpellEffectUnit = z.infer<typeof DnD35SpellEffectUnitSchema>;
+
+/** Declarative immediate-cast reaction metadata authored on reactive spells (e.g. Delay Death). */
+export const DnD35ImmediateSpellReactionSchema = z.object({
+  triggerWindows: z
+    .array(
+      z.enum([
+        'on_lethal_hp_threshold',
+        'on_any_save',
+        'on_will_save',
+        'on_fort_save',
+        'on_ref_save',
+        'before_melee_attack',
+        'before_any_attack',
+        'on_incoming_psionic_or_spell',
+        'on_enemy_spell_cast',
+        'on_skill_check'
+      ])
+    )
+    .default([]),
+  allowProtectAlly: z.boolean().default(true),
+  maxRangeFtOverride: z.number().int().nonnegative().optional()
+});
+export type DnD35ImmediateSpellReaction = z.infer<typeof DnD35ImmediateSpellReactionSchema>;
 
 /** Zod schema for a declarative, tag-driven D&D 3.5e spell definition (`spells/<id>.json`). */
 export const DnD35SpellDefinitionSchema = z.object({
@@ -327,6 +466,7 @@ export const DnD35SpellDefinitionSchema = z.object({
   damageType: DnD35DamageTypeSchema.optional(),
   effectBundle: DnD35EffectBundleSchema.optional(),
   effectUnits: z.array(DnD35SpellEffectUnitSchema).default([]),
+  immediateReaction: DnD35ImmediateSpellReactionSchema.optional(),
   tags: z.array(z.string()).default([])
 });
 export type DnD35SpellDefinition = z.infer<typeof DnD35SpellDefinitionSchema>;

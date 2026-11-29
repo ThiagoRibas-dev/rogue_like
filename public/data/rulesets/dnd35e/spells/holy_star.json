@@ -1,0 +1,143 @@
+{
+  "holy_star": {
+    "id": "holy_star",
+    "name": "Holy Star",
+    "description": "You create a shimmering star of divine energy that grants one of three free-action modes each round: Spell Turning (1d4+3 spell levels), Cover (+6 circumstance AC), or Fire Bolt (90-ft ranged touch ray dealing 1d6/2 CL, max 10d6 fire).",
+    "level": 7,
+    "levelByClass": {
+      "cleric": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "3 rounds",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "holy_star_modes",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "holy_star_bundle",
+          "name": "Holy Star",
+          "category": "trait",
+          "usageMode": "toggle",
+          "modifiers": [
+            {
+              "id": "holy_star_cover_ac",
+              "target": "ac",
+              "value": 6,
+              "type": "circumstance",
+              "condition": {
+                "selfTagsAll": [
+                  "stance:holy_star_mode:cover"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [
+            {
+              "id": "holy_star_reflect_rule",
+              "ruleKey": "reflects_targeted_spells",
+              "value": true,
+              "priority": 10,
+              "condition": {
+                "selfTagsAll": [
+                  "stance:holy_star_mode:turning"
+                ]
+              }
+            }
+          ],
+          "grantedTags": [
+            "holy_star_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [
+            {
+              "abilityId": "cover",
+              "name": "Holy Star: Cover (+6 AC)",
+              "shortLabel": "Star: Cover",
+              "description": "Switches the Holy Star to defense mode (+6 circumstance bonus to AC).",
+              "actionCost": "free",
+              "toggleGroup": "holy_star_mode",
+              "grantsSelfTag": "stance:holy_star_mode:cover",
+              "isDefaultInGroup": true
+            },
+            {
+              "abilityId": "turning",
+              "name": "Holy Star: Spell Turning",
+              "shortLabel": "Star: Turn",
+              "description": "Switches the Holy Star to intercept and turn targeted spells (1d4+3 levels pool).",
+              "actionCost": "free",
+              "toggleGroup": "holy_star_mode",
+              "grantsSelfTag": "stance:holy_star_mode:turning"
+            },
+            {
+              "abilityId": "fire_bolt",
+              "name": "Holy Star: Fire Bolt",
+              "shortLabel": "Fire Bolt",
+              "description": "Fires a 90-ft ranged touch ray dealing 1d6 per 2 caster levels (max 10d6) fire damage once per round while in Fire Bolt mode.",
+              "actionCost": "free",
+              "toggleGroup": "holy_star_mode",
+              "grantsSelfTag": "stance:holy_star_mode:fire_bolt",
+              "rangedTouchRay": {
+                "rangeFt": 90,
+                "damageDice": "1d6",
+                "diceCountScaling": {
+                  "baseValue": 0,
+                  "perCL": 1,
+                  "clStepInterval": 2,
+                  "startAboveCL": 0,
+                  "maxCap": 10
+                },
+                "damageType": "fire",
+                "allowsSpellResistance": true,
+                "maxUsesPerRound": 1,
+                "requiresStanceTag": "stance:holy_star_mode:fire_bolt"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "type": "spell_turning_pool",
+        "unitId": "holy_star_turning_pool",
+        "targetRole": "primary_target",
+        "turnLevelsDice": "1d4+3",
+        "expireWhenDepleted": false,
+        "modalRequiredStanceTag": "stance:holy_star_mode:turning"
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "reflection",
+      "stance_group",
+      "fire"
+    ]
+  }
+}

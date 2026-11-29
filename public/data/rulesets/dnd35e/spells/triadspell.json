@@ -1,0 +1,50 @@
+{
+  "triadspell": {
+    "id": "triadspell",
+    "name": "Triadspell",
+    "description": "Divides one prepared spell of 3rd level or lower in your memory so that you can cast that prepared spell up to three times before the slot is expended.",
+    "level": 5,
+    "levelByClass": {
+      "cleric": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "spell_slot_multiply",
+        "unitId": "triadspell_multiply",
+        "targetRole": "primary_target",
+        "maxSpellLevel": 3,
+        "multiplier": 3,
+        "requirePrepared": true
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "slot_manipulation"
+    ]
+  }
+}

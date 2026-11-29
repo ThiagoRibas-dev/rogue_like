@@ -16,7 +16,7 @@ import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
 import { hydrateArchetypeData } from './archetype_resolver.ts';
 import { evaluateDnD35ActorStatDAG } from './modifiers/dag_resolver.ts';
 import { aggregateProgressionChassis } from './progression.ts';
-import { getDnD35EntityData, getDnD35Race, setDnD35EntityData } from './srd_registry.ts';
+import { getDnD35EntityData, getDnD35Race, resolveDnD35eRulesetOptions, setDnD35EntityData } from './srd_registry.ts';
 import { applyCreatureTemplate } from './templates.ts';
 import type { AbilityScoresRecord, DnD35CompanionEntry, DnD35EntityData } from './types/dnd35e.types.ts';
 import {
@@ -420,11 +420,13 @@ function syncSingleCompanionEntry(
 
   if (entry.templateIds && entry.templateIds.length > 0 && sysContent?.templates) {
     const hdOverride = entry.effectiveHdMode === 'master_total_hd' ? Math.max(1, masterChassis.totalHD) : undefined;
+    const rulesetOptions = resolveDnD35eRulesetOptions(state.campaign);
     for (const tplId of entry.templateIds) {
       const tplDef = sysContent.templates[tplId];
       if (!tplDef) continue;
       scaledData = applyCreatureTemplate(scaledData, tplDef, {
         sysContent,
+        rulesetOptions,
         ...(hdOverride !== undefined ? { effectiveTotalHdOverride: hdOverride } : {})
       });
     }
@@ -629,4 +631,78 @@ function upsertLinkedServantActor(
     nextState = addComponent(nextState, entId, comp);
   }
   return { state: setDnD35EntityData(nextState, entId, spec.dndData), entityId: entId };
+}
+
+/**
+ * Spawns or hydrates a freshly summoned creature directly from a D&D 3.5e `raceDef` at `(x, y)`
+ * aligned with `factionId`, attaching authentic HD/HP/AC/attack, movement modes, and anatomy slots.
+ */
+export function spawnSummonedRaceActor(params: {
+  readonly state: GameState;
+  readonly raceDef: DnD35RaceDefinition;
+  readonly x: number;
+  readonly y: number;
+  readonly z?: number | undefined;
+  readonly factionId: string;
+  readonly controllerEntityId: EntityId;
+  readonly expirationTurn: number;
+  readonly extraModifiers?: ReadonlyArray<NonNullable<DnD35EntityData['statModifiers']>[number]> | undefined;
+  readonly sysContent?: DnD35SystemContent | undefined;
+}): { readonly state: GameState; readonly entityId: EntityId } {
+  const { state, raceDef, x, y, z, factionId, controllerEntityId, expirationTurn, extraModifiers, sysContent } = params;
+  const hydrated = hydrateArchetypeData(raceDef, undefined, sysContent as unknown as Record<string, unknown> | undefined);
+  const dndData: DnD35EntityData =
+    extraModifiers && extraModifiers.length > 0
+      ? { ...hydrated, statModifiers: [...(hydrated.statModifiers ?? []), ...extraModifiers] }
+      : hydrated;
+  const dagStats = evaluateDnD35ActorStatDAG({
+    baseSize: dndData.sizeCategory,
+    rawAbilities: dndData.abilityScores,
+    tracks: dndData.tracks,
+    baseNaturalArmor: dndData.naturalArmorBonus,
+    statModifiers: dndData.statModifiers ?? []
+  });
+  const totalHd = Math.max(
+    1,
+    dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
+  );
+  let [nextState, entId] = createEntity(state);
+  const comps = [
+    {
+      type: ComponentType.Actor,
+      speed: 100,
+      ...(dndData.movementModes !== undefined ? { movementModes: dndData.movementModes } : {})
+    },
+    { type: ComponentType.Position, x, y, ...(z !== undefined && z !== 0 ? { z } : {}) },
+    { type: ComponentType.Renderable, glyph: raceDef.name.charAt(0).toUpperCase(), fg: '#f8fafc', bg: '#000000' },
+    {
+      type: ComponentType.ControllerLink,
+      controllerEntityId,
+      tags: ['summon', 'temporary_ally'],
+      shareInitiative: true,
+      stance: 'aggressive' as const,
+      expirationTurn
+    },
+    { type: ComponentType.AI, profileId: COMPANION_DEFAULT_AI_PROFILE_ID },
+    { type: ComponentType.Faction, factionId },
+    { type: ComponentType.Attitude, attitude: 'helpful' as const },
+    { type: ComponentType.Identity, name: raceDef.name, mannerisms: ['summoned'] },
+    {
+      type: ComponentType.Fighter,
+      hp: dagStats.maxHp,
+      maxHp: dagStats.maxHp,
+      attack: dagStats.attackBonus,
+      defense: dagStats.acBreakdown.fullAC,
+      level: totalHd,
+      xp: 0,
+      xpGiven: 0
+    },
+    { type: ComponentType.Inventory, items: [], baseCapacity: COMPANION_INVENTORY_BASE_CAPACITY },
+    { type: ComponentType.Equipment, slots: buildAnatomyEquipmentSlots(raceDef.anatomyBodyPlan ?? 'quadruped') }
+  ] as const;
+  for (const comp of comps) {
+    nextState = addComponent(nextState, entId, comp);
+  }
+  nextState = setDnD35EntityData(nextState, entId, dndData);
+  return { state: nextState, entityId: entId };
 }

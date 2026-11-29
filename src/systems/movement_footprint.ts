@@ -64,6 +64,26 @@ export function resolveCardinalFacing(
 }
 
 /**
+ * Converts a `CardinalFacing` direction into a unit `(dx, dy)` grid vector (defaults to east `{ dx: 1, dy: 0 }`).
+ */
+export function resolveCardinalFacingVector(facing?: CardinalFacing): {
+  readonly dx: number;
+  readonly dy: number;
+} {
+  switch (facing) {
+    case 'north':
+      return { dx: 0, dy: -1 };
+    case 'south':
+      return { dx: 0, dy: 1 };
+    case 'west':
+      return { dx: -1, dy: 0 };
+    case 'east':
+    case undefined:
+      return { dx: 1, dy: 0 };
+  }
+}
+
+/**
  * Computes minimum Chebyshev distance in tiles between two rectangular grid footprints.
  * Returns `0` if the footprints overlap, `1` if adjacent.
  */

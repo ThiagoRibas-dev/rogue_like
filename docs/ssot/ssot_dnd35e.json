@@ -1217,6 +1217,23 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/combat_exchange_pipeline.ts."
     ]
   },
+  "src/rulesets/dnd35e/combat/item_overlay_triggers.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves declarative ItemOverlayTriggerDescriptor payloads (e.g. Sacred Item) on weapon strikes and armor/shield retaliation contact.",
+    "canonicalEntryPoints": [
+      "ItemOverlayContactResult",
+      "resolveItemOverlayContactTriggers",
+      "evaluateSimpleDurationRounds"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/item_overlay_triggers.ts.",
+      "excludes": "Spell cast overlay attachment (owned by spell_cast_effects.ts)."
+    },
+    "antiPatterns": [
+      "Do not hardcode specific spell IDs; drive trigger targets, damage, saves, and conditions from triggerDescriptor fields."
+    ]
+  },
   "src/rulesets/dnd35e/combat/condition_registry.ts": {
     "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
     "tier": "tier2_cartridge",
@@ -1925,6 +1942,23 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/magic/spell_cast_helpers.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/spell_turning.ts": {
+    "domain": "D&D 3.5e: Layer 6 — Vancian Magic & Fields",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves SRD Spell Turning level pools, full/partial reflection deflection, pool depletion expiry, and turning-vs-turning resonance.",
+    "canonicalEntryPoints": [
+      "SpellTurningOutcome",
+      "initializeSpellTurningPool",
+      "evaluateSpellTurningInterception"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/magic/spell_turning.ts.",
+      "excludes": "Full spell cast orchestration (owned by spell_cast_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/magic/spell_turning.ts."
     ]
   },
   "src/rulesets/dnd35e/magic/spell_cast_resolver.ts": {
@@ -3744,6 +3778,38 @@
     },
     "antiPatterns": [
       "Do not hardcode specific power IDs in resolver branches; drive all power effects from DnD35PsionicPowerDefinition JSON fields."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/lethal_interception.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC evaluating pre-death lethal-HP interceptions across dormant contingency watchers (Fortunate Fate), active suppress_hp_death_threshold overrides (Delay Death), and armed immediate-cast defensive spells honoring auto_trigger, pre_arm_next_roll, and auto_pause_prompt modes.",
+    "canonicalEntryPoints": [
+      "LethalInterceptionResult",
+      "executeArmedImmediateSpellOption",
+      "evaluateLethalDamageInterception"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pre-death contingency evaluation and armed lethal-HP immediate-cast defensive spell resolution.",
+      "excludes": "Generic off-turn reaction modal continuation routing (owned by pending_reaction_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never add ComponentType.Death at a damage sink without routing through evaluateLethalDamageInterception or applyDnD35eVitalityAndDamage."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/pending_reaction_resolver.ts": {
+    "domain": "D&D 3.5e: Layer 6 — Vancian Magic & Fields",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic orchestrator resolving GameState.pendingReactionPrompt choices ('decline' or chosen PendingReactionOption) across lethal_damage, enemy_spell, incoming_attack, incoming_save, and skill_check contexts.",
+    "canonicalEntryPoints": [
+      "resolveDnD35ePendingReactionPrompt"
+    ],
+    "ownershipBoundary": {
+      "includes": "Dispatching confirmed or declined PendingReactionPrompt continuations across combat, spellcasting, and immediate reaction subsystems.",
+      "excludes": "Low-level off-turn reaction eligibility evaluation (owned by immediate_reactions.ts and lethal_interception.ts)."
+    },
+    "antiPatterns": [
+      "Never mutate GameState.pendingReactionPrompt in UI components outside RulesetContract.resolvePendingReactionPrompt."
     ]
   }
 }

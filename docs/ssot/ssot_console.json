@@ -7465,6 +7465,21 @@
     "antiPatterns": [
       "Do not hardcode Vow of Poverty or Sanctified alignment rules inside src/systems/invariant_track.system.ts."
     ]
+  },
+  "src/rendering/ui/modals/PendingReactionPromptModal.tsx": {
+    "domain": "Core Console: Presentation & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Generic Preact off-turn immediate reaction decision modal mounted when GameState.pendingReactionPrompt is active, offering keyboard-hotkey and button selection delegated to RulesetContract.resolvePendingReactionPrompt.",
+    "canonicalEntryPoints": [
+      "PendingReactionPromptModal"
+    ],
+    "ownershipBoundary": {
+      "includes": "Ruleset-agnostic rendering and Decline/Option hotkey handling for PendingReactionPrompt.",
+      "excludes": "Ruleset-specific reaction eligibility, action spending, or spell execution (owned by RulesetContract.resolvePendingReactionPrompt)."
+    },
+    "antiPatterns": [
+      "Do not hardcode D&D 3.5e spell or reaction IDs inside PendingReactionPromptModal.tsx."
+    ]
   }
 }
 

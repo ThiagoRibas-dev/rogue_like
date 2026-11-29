@@ -1,0 +1,83 @@
+{
+  "superior_resistance": {
+    "id": "superior_resistance",
+    "name": "Resistance, Superior",
+    "sourceOrigin": "non_srd",
+    "description": "The subject receives a +6 resistance bonus on all saving throws for 24 hours.",
+    "level": 6,
+    "levelByClass": {
+      "cleric": 6,
+      "bard": 6,
+      "druid": 6,
+      "sorcerer": 6,
+      "wizard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "24 hours",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "single_creature"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "superior_resistance_buff",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "superior_resistance_bundle",
+          "name": "Resistance, Superior",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "sup_res_saves",
+              "target": "saves",
+              "value": 6,
+              "type": "resistance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "superior_resistance_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "arcane",
+      "abjuration",
+      "buff",
+      "saves"
+    ]
+  }
+}

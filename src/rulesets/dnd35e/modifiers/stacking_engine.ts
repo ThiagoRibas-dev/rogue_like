@@ -110,10 +110,31 @@ export function resolveTypedModifiersWithBreakdown(
     candidates.push(mod);
   }
 
+  const sameSourceGroups = new Map<string, StatModifier[]>();
+  const dedupedCandidates: StatModifier[] = [];
+  for (const mod of candidates) {
+    if (mod.value > 0 && mod.sameSourceStackKey !== undefined) {
+      const list = sameSourceGroups.get(mod.sameSourceStackKey) ?? [];
+      list.push(mod);
+      sameSourceGroups.set(mod.sameSourceStackKey, list);
+    } else {
+      dedupedCandidates.push(mod);
+    }
+  }
+  for (const list of sameSourceGroups.values()) {
+    list.sort((a, b) => b.value - a.value);
+    const winner = list[0]!;
+    dedupedCandidates.push(winner);
+    const winnerPath = getModifierSourcePath(winner);
+    for (let i = 1; i < list.length; i++) {
+      shadowedModifiers.push({ modifier: list[i]!, shadowedBySourcePath: winnerPath });
+    }
+  }
+
   const circumstanceBySource: Record<string, StatModifier[]> = {};
   const nonStackingBuckets: Partial<Record<BonusType, StatModifier[]>> = {};
 
-  for (const mod of candidates) {
+  for (const mod of dedupedCandidates) {
     if (mod.value < 0) {
       activeModifiers.push(mod);
       byOriginLayer[classifyModifierOriginLayer(mod)] += mod.value;

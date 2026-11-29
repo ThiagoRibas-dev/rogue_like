@@ -1,0 +1,141 @@
+{
+  "visions_of_the_future": {
+    "id": "visions_of_the_future",
+    "name": "Visions of the Future",
+    "description": "You gain a continuous +2 sacred bonus to all saving throws and +2 dodge bonus to AC. As an immediate action, you can discharge the spell to instead gain an insight bonus equal to half your caster level (+floor(CL/2)) to AC (dodge) and saving throws (insight) until the start of your next turn.",
+    "level": 8,
+    "levelByClass": {
+      "cleric": 8,
+      "wizard": 8,
+      "sorcerer": 8
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "10_minutes",
+    "range": "personal",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "visions_passive_buff",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "visions_passive_bundle",
+          "name": "Visions of the Future",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "visions_passive_ac",
+              "target": "ac",
+              "value": 2,
+              "type": "dodge"
+            },
+            {
+              "id": "visions_passive_saves",
+              "target": "saves",
+              "value": 2,
+              "type": "sacred"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "visions_of_the_future_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "type": "discharge_buff",
+        "unitId": "visions_discharge",
+        "targetRole": "primary_target",
+        "triggerWindows": [
+          "before_any_attack",
+          "on_any_save"
+        ],
+        "durationRoundsAfterDischarge": 1,
+        "actionCost": "immediate",
+        "statScalingRules": {
+          "ac": {
+            "baseValue": 0,
+            "perCL": 1,
+            "clStepInterval": 2,
+            "startAboveCL": 0,
+            "minCap": 1,
+            "maxCap": 25
+          },
+          "saves": {
+            "baseValue": 0,
+            "perCL": 1,
+            "clStepInterval": 2,
+            "startAboveCL": 0,
+            "minCap": 1,
+            "maxCap": 25
+          }
+        },
+        "effectBundle": {
+          "bundleId": "visions_discharge_bundle",
+          "name": "Visions of the Future (Discharged)",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "visions_discharged_ac",
+              "target": "ac",
+              "value": 1,
+              "type": "dodge"
+            },
+            {
+              "id": "visions_discharged_saves",
+              "target": "saves",
+              "value": 1,
+              "type": "insight"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "visions_of_the_future_discharged"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "divination",
+      "discharge_buff",
+      "immediate"
+    ]
+  }
+}

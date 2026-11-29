@@ -4,6 +4,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { ApplyIntentTarget } from '../../../types/intents/interaction.intents.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { tryDischargeActiveStatusReaction } from '../combat/immediate_reactions.ts';
 import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { evaluateDnD35ActorStatDAG } from '../modifiers.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
@@ -15,7 +16,7 @@ import {
   type SkillCheckResult
 } from '../skills.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
-import type { AbilityId, DnD35EntityData } from '../types/dnd35e.types.ts';
+import type { AbilityId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 /** Default Search DC (`20`) for hidden dungeon traps when not overridden on the entity. */
@@ -63,6 +64,13 @@ export const CREATURE_TYPE_TO_KNOWLEDGE_SKILL: Readonly<Record<string, string>> 
 
 /** Fallback core skill definitions when campaign `systemContent` is not loaded in minimal test fixtures. */
 const FALLBACK_SKILL_DEFINITIONS: Readonly<Record<string, SkillCheckDefinition>> = {
+  balance: {
+    skillId: 'balance',
+    keyAbility: 'dex',
+    trainedOnly: false,
+    acpMultiplier: 1,
+    synergyFromSkills: ['tumble']
+  },
   search: {
     skillId: 'search',
     keyAbility: 'int',
@@ -165,7 +173,9 @@ export function evaluateActorSkillCheck(
   skillId: string,
   dc: number,
   takeMode: 'roll' | 'take10' | 'take20' = 'roll',
-  effectTags?: ReadonlyArray<string>
+  effectTags?: ReadonlyArray<string>,
+  forcedD20?: number,
+  extraModifiers?: ReadonlyArray<StatModifier>
 ): {
   readonly check: SkillCheckResult;
   readonly dndData: DnD35EntityData;
@@ -255,9 +265,11 @@ export function evaluateActorSkillCheck(
   const keyAbilityModifier = resolvedSkill?.keyAbilityModifier ?? dagResult.effectiveAbilityModifiers[keyAbility];
 
   const activeModifiers = resolvedSkill?.modifierBreakdown.activeModifiers ?? [];
+  const combinedModifiers =
+    extraModifiers && extraModifiers.length > 0 ? [...activeModifiers, ...extraModifiers] : activeModifiers;
   const triggeredSkillTrickIds = Array.from(
     new Set(
-      activeModifiers
+      combinedModifiers
         .map((m) => m.sourcePath)
         .filter((sp): sp is string => sp !== undefined && sp.startsWith('skill_trick:'))
         .map((sp) => sp.split('/')[0]!.slice('skill_trick:'.length))
@@ -270,13 +282,14 @@ export function evaluateActorSkillCheck(
     allSkillRanks: dndData.skillRanks,
     keyAbilityModifier,
     armorCheckPenalty: entityDag?.armorCheckPenalty ?? 0,
-    modifiers: activeModifiers,
+    modifiers: combinedModifiers,
     dc,
     takeMode,
     context: {
       selfTags: entityDag?.selfTags ?? selfTags,
       ...(effectTags && effectTags.length > 0 ? { effectTags } : {})
     },
+    ...(forcedD20 !== undefined ? { forcedNaturalRoll: forcedD20 } : {}),
     ...(knackFloor !== undefined ? { minSkillRanksFloor: knackFloor } : {})
   });
 
@@ -284,6 +297,63 @@ export function evaluateActorSkillCheck(
     check,
     dndData,
     ...(triggeredSkillTrickIds.length > 0 ? { triggeredSkillTrickIds } : {})
+  };
+}
+
+/** Outcome returned by the SPOC `resolveActorSkillCheckWithReactions` skill resolver. */
+export interface SkillCheckWithReactionsResult {
+  readonly state: GameState;
+  readonly check: SkillCheckResult;
+  readonly dndData: DnD35EntityData;
+  readonly triggeredSkillTrickIds?: ReadonlyArray<string> | undefined;
+  readonly dischargedEffectIds: ReadonlyArray<string>;
+}
+
+/**
+ * Canonical SPOC for active D&D 3.5e skill checks: checks and discharges any armed `on_skill_check`
+ * status wards (e.g. *Divine Insight*) when rolling actively, merges any granted insight bonuses into
+ * the skill check DAG calculation, and returns the updated immutable `GameState`.
+ */
+export function resolveActorSkillCheckWithReactions(
+  state: GameState,
+  actorId: EntityId,
+  skillId: string,
+  dc: number,
+  takeMode: 'roll' | 'take10' | 'take20' = 'roll',
+  effectTags?: ReadonlyArray<string>,
+  forcedD20?: number
+): SkillCheckWithReactionsResult {
+  let nextState = state;
+  let extraModifiers: ReadonlyArray<StatModifier> = [];
+  let dischargedEffectIds: ReadonlyArray<string> = [];
+
+  if (takeMode === 'roll') {
+    const dischargeRes = tryDischargeActiveStatusReaction(nextState, actorId, 'on_skill_check', {
+      skillId,
+      autoApplyModifiers: false
+    });
+    nextState = dischargeRes.state;
+    extraModifiers = dischargeRes.grantedModifiers;
+    dischargedEffectIds = dischargeRes.dischargedEffectIds;
+  }
+
+  const evalRes = evaluateActorSkillCheck(
+    nextState,
+    actorId,
+    skillId,
+    dc,
+    takeMode,
+    effectTags,
+    forcedD20,
+    extraModifiers
+  );
+
+  return {
+    state: nextState,
+    check: evalRes.check,
+    dndData: evalRes.dndData,
+    ...(evalRes.triggeredSkillTrickIds !== undefined ? { triggeredSkillTrickIds: evalRes.triggeredSkillTrickIds } : {}),
+    dischargedEffectIds
   };
 }
 

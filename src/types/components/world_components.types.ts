@@ -215,6 +215,8 @@ export interface FieldComponent {
   readonly blocksLoE?: boolean | undefined;
   readonly suppressedTags?: ReadonlyArray<string> | undefined;
   readonly movementCostMultiplier?: number | undefined;
+  readonly slipperyBalanceDc?: number | undefined;
+  readonly triggerSlipOnTurnStart?: boolean | undefined;
   readonly spellId?: string | undefined;
   readonly castId?: string | undefined;
   readonly casterLevel?: number | undefined;

@@ -93,7 +93,13 @@ export class InputScopeManager {
     if (this.rebindCapture !== null) return ['rebind_capture'];
     if (this.systemDialogHook?.isOpen()) return ['system_dialog'];
     if (this.helpOverlayHook?.isOpen()) return ['help_overlay'];
-    if (isModalUIMode(state.uiMode) || state.pendingSubTargetSelection !== undefined) return ['active_modal'];
+    if (
+      isModalUIMode(state.uiMode) ||
+      state.pendingSubTargetSelection !== undefined ||
+      state.pendingReactionPrompt !== undefined
+    ) {
+      return ['active_modal'];
+    }
     if (state.uiMode === UIMode.Editor) return ['editor'];
     if (state.uiMode === UIMode.Game) {
       if (this.hudFocusHook?.isActive()) return ['hud_focus'];
@@ -207,8 +213,8 @@ export class InputScopeManager {
       return true;
     }
 
-    // Sub-Target Picker overlay handles its own a-z / 1-9 / Escape shortcuts cleanly
-    if (state.pendingSubTargetSelection !== undefined) {
+    // Sub-Target Picker & Pending Reaction Prompt overlays handle their own 1-9 / Esc shortcuts cleanly
+    if (state.pendingSubTargetSelection !== undefined || state.pendingReactionPrompt !== undefined) {
       return false;
     }
 

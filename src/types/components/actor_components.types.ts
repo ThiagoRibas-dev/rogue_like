@@ -105,6 +105,67 @@ export interface FactionComponent {
  */
 export type StatusEffectPolarity = 'buff' | 'debuff' | 'mixed' | 'neutral';
 
+/** Declarative semantic tag filter evaluated when a discharged bonus applies. */
+export interface ActiveStatusModifierCondition {
+  readonly selfTagsAll?: ReadonlyArray<string> | undefined;
+  readonly selfTagsAny?: ReadonlyArray<string> | undefined;
+  readonly effectTagsAll?: ReadonlyArray<string> | undefined;
+  readonly effectTagsAny?: ReadonlyArray<string> | undefined;
+  readonly targetTagsAll?: ReadonlyArray<string> | undefined;
+  readonly targetTagsAny?: ReadonlyArray<string> | undefined;
+}
+
+/** Serializable numeric modifier payload carried by a dischargeable status effect. */
+export interface ActiveStatusModifierEntry {
+  readonly id?: string | undefined;
+  readonly targetStat: string;
+  readonly value: number;
+  readonly bonusType: string;
+  readonly condition?: ActiveStatusModifierCondition | undefined;
+}
+
+/** Declarative contingency watcher stored on an active status effect (e.g. Fortunate Fate). */
+export interface ActiveStatusContingency {
+  readonly trigger: 'on_lethal_hp_threshold';
+  readonly healPerCl?: number | undefined;
+  readonly healCap?: number | undefined;
+  readonly flatHeal?: number | undefined;
+  readonly cureConditionIds?: ReadonlyArray<string> | undefined;
+  readonly consumesStatus: boolean;
+}
+
+/** Declarative dischargeable buff payload stored on an active status effect (e.g. Visions of the Future, Divine Insight). */
+export interface ActiveStatusDischargePayload {
+  readonly triggerWindows: ReadonlyArray<ImmediateReactionTrigger>;
+  readonly durationRoundsAfterDischarge: number;
+  readonly actionCost: 'immediate' | 'free';
+  readonly grantedModifiers: ReadonlyArray<ActiveStatusModifierEntry>;
+  readonly grantedTags?: ReadonlyArray<string> | undefined;
+}
+
+/** Serializable breath weapon profile granted temporarily by an active status effect. */
+export interface ActiveStatusBreathModeDescriptor {
+  readonly id: string;
+  readonly label: string;
+  readonly energyType: string;
+  readonly shape: 'cone' | 'line';
+  readonly rangeFt: number;
+  readonly damageDice: string;
+  readonly maxDiceCount?: number | undefined;
+  readonly saveType: 'ref' | 'fort' | 'will';
+  readonly saveEffect: 'half' | 'negates';
+  readonly rechargeDice?: string | undefined;
+  readonly dcOverride?: number | undefined;
+  readonly applyConditionId?: string | undefined;
+  readonly conditionDurationDice?: string | undefined;
+}
+
+/** Serializable per-turn ongoing burn rider on an active status effect (e.g. catch-on-fire or clinging breath). */
+export interface ActiveStatusOngoingBurn {
+  readonly damageDice: string;
+  readonly damageType: string;
+}
+
 /**
  * An instance of a status effect applied to an entity.
  */
@@ -125,6 +186,16 @@ export interface ActiveStatusEffect {
   readonly grantedTags?: ReadonlyArray<string> | undefined;
   readonly isPermanent?: boolean | undefined;
   readonly breakOnHitSourceEntityId?: EntityId | undefined;
+  readonly contingency?: ActiveStatusContingency | undefined;
+  readonly dischargePayload?: ActiveStatusDischargePayload | undefined;
+  readonly dynamicEnergyResistances?: Readonly<Record<string, number>> | undefined;
+  readonly remainingTurnLevels?: number | undefined;
+  readonly modalRequiredStanceTag?: string | undefined;
+  readonly expireTurningWhenDepleted?: boolean | undefined;
+  readonly modalSpellId?: string | undefined;
+  readonly activeModeId?: string | undefined;
+  readonly grantedBreathModes?: ReadonlyArray<ActiveStatusBreathModeDescriptor> | undefined;
+  readonly ongoingBurn?: ActiveStatusOngoingBurn | undefined;
 }
 
 /**
@@ -362,12 +433,20 @@ export type ImmediateReactionTrigger =
   | 'on_will_save'
   | 'on_fort_save'
   | 'on_ref_save'
-  | 'on_incoming_psionic_or_spell';
+  | 'on_any_save'
+  | 'on_incoming_psionic_or_spell'
+  | 'on_lethal_hp_threshold'
+  | 'on_skill_check';
+
+/** Execution mode governing how an armed reaction policy fires when its trigger window opens. */
+export type ImmediateReactionPolicyMode = 'auto_trigger' | 'auto_pause_prompt' | 'pre_arm_next_roll';
 
 /** Configuration for an armed Immediate Action reaction ability (e.g. 'abrupt_jaunt', 'invisible_fist'). */
 export interface ImmediateReactionPolicy {
   readonly enabled: boolean;
   readonly trigger: ImmediateReactionTrigger;
+  readonly mode?: ImmediateReactionPolicyMode | undefined;
+  readonly preArmed?: boolean | undefined;
 }
 
 /**

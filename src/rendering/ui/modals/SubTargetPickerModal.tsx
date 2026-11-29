@@ -133,7 +133,11 @@ export function SubTargetPickerModal(): JSX.Element | null {
                   ? `all:${cand.ref.filterKey}:${index}`
                   : cand.ref.kind === 'spell_choice'
                     ? `spell:${cand.ref.classId}:${cand.ref.spellId}:${cand.ref.slotId ?? index}`
-                    : `batch:${index}`;
+                    : cand.ref.kind === 'energy_type'
+                      ? `energy:${cand.ref.energyType}`
+                      : cand.ref.kind === 'breath_mode'
+                        ? `breath:${cand.ref.modeId}`
+                        : `batch:${index}`;
           return (
             <Button key={key} variant="ghost" onClick={() => handleSelect(cand)}>
               <Keycap fallbackLabel={hotkey} />

@@ -1,0 +1,79 @@
+{
+  "delay_poison": {
+    "id": "delay_poison",
+    "name": "Delay Poison",
+    "sourceOrigin": "srd",
+    "description": "The subject becomes temporarily immune to poison, suspending any new or existing poison effects until the spell ends.",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "bard": 2,
+      "druid": 2,
+      "paladin": 2,
+      "ranger": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "healing",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "single_creature"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "delay_poison_ward",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "delay_poison_bundle",
+          "name": "Delay Poison",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "delay_poison_active"
+          ],
+          "immunities": [
+            "poison"
+          ],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "arcane",
+      "conjuration",
+      "healing",
+      "ward"
+    ]
+  }
+}

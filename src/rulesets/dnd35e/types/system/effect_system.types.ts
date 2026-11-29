@@ -30,19 +30,37 @@ export const DnD35TargetCategorySchema = z.enum([
 ]);
 export type DnD35TargetCategory = z.infer<typeof DnD35TargetCategorySchema>;
 
+/** Declarative tag-matching condition interface supporting recursive boolean `anyOf`/`allOf` combinators. */
+export interface DnD35ModifierTagCondition {
+  readonly selfTagsAll?: ReadonlyArray<string> | undefined;
+  readonly selfTagsAny?: ReadonlyArray<string> | undefined;
+  readonly selfTagsNone?: ReadonlyArray<string> | undefined;
+  readonly targetTagsAll?: ReadonlyArray<string> | undefined;
+  readonly targetTagsAny?: ReadonlyArray<string> | undefined;
+  readonly targetTagsNone?: ReadonlyArray<string> | undefined;
+  readonly effectTagsAll?: ReadonlyArray<string> | undefined;
+  readonly effectTagsAny?: ReadonlyArray<string> | undefined;
+  readonly effectTagsNone?: ReadonlyArray<string> | undefined;
+  readonly anyOf?: ReadonlyArray<DnD35ModifierTagCondition> | undefined;
+  readonly allOf?: ReadonlyArray<DnD35ModifierTagCondition> | undefined;
+}
+
 /** Zod schema for tag-matching conditions on declarative modifiers and effect units. */
-export const DnD35ModifierTagConditionSchema = z.object({
-  selfTagsAll: z.array(z.string()).optional(),
-  selfTagsAny: z.array(z.string()).optional(),
-  selfTagsNone: z.array(z.string()).optional(),
-  targetTagsAll: z.array(z.string()).optional(),
-  targetTagsAny: z.array(z.string()).optional(),
-  targetTagsNone: z.array(z.string()).optional(),
-  effectTagsAll: z.array(z.string()).optional(),
-  effectTagsAny: z.array(z.string()).optional(),
-  effectTagsNone: z.array(z.string()).optional()
-});
-export type DnD35ModifierTagCondition = z.infer<typeof DnD35ModifierTagConditionSchema>;
+export const DnD35ModifierTagConditionSchema: z.ZodType<DnD35ModifierTagCondition> = z.lazy(() =>
+  z.object({
+    selfTagsAll: z.array(z.string()).optional(),
+    selfTagsAny: z.array(z.string()).optional(),
+    selfTagsNone: z.array(z.string()).optional(),
+    targetTagsAll: z.array(z.string()).optional(),
+    targetTagsAny: z.array(z.string()).optional(),
+    targetTagsNone: z.array(z.string()).optional(),
+    effectTagsAll: z.array(z.string()).optional(),
+    effectTagsAny: z.array(z.string()).optional(),
+    effectTagsNone: z.array(z.string()).optional(),
+    anyOf: z.array(DnD35ModifierTagConditionSchema).optional(),
+    allOf: z.array(DnD35ModifierTagConditionSchema).optional()
+  })
+);
 
 /** Dynamic runtime modifier value formula schema (`highest_available_spell_level` or explicit `level_matrix`). */
 export const DnD35ModifierValueFormulaSchema = z.discriminatedUnion('kind', [
@@ -229,7 +247,27 @@ export const DnD35ActivatedAbilityDescriptorSchema = z.object({
   grantBudgetAction: z.enum(['move', 'standard', 'full_round']).optional(),
   grantedOverlayTurns: z.number().int().positive().optional(),
   grantedOverlayModifiers: z.array(DnD35DeclarativeModifierSchema).optional(),
-  grantedOverlayTags: z.array(z.string()).optional()
+  grantedOverlayTags: z.array(z.string()).optional(),
+  rangedTouchRay: z
+    .object({
+      rangeFt: z.number().int().positive().default(90),
+      damageDice: z.string().default('1d6'),
+      diceCountScaling: z
+        .object({
+          baseValue: z.number().default(0),
+          perCL: z.number().default(0),
+          clStepInterval: z.number().int().positive().default(1),
+          startAboveCL: z.number().int().nonnegative().default(0),
+          minCap: z.number().optional(),
+          maxCap: z.number().optional()
+        })
+        .optional(),
+      damageType: DnD35DamageTypeSchema.default('fire'),
+      allowsSpellResistance: z.boolean().default(true),
+      maxUsesPerRound: z.number().int().positive().default(1),
+      requiresStanceTag: z.string().optional()
+    })
+    .optional()
 });
 export type DnD35ActivatedAbilityDescriptor = z.infer<typeof DnD35ActivatedAbilityDescriptorSchema>;
 
@@ -404,7 +442,7 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     targetTagsAll: z.array(z.string()).default([])
   }),
   z.object({
-    kind: z.literal('stigmata_touch_heal'),
+    kind: z.literal('con_sacrifice_touch_heal'),
     maxConDamagePerUse: z.number().int().positive().default(6),
     stepConDamage: z.number().int().positive().default(2),
     hpPerHdPerStep: z.number().int().positive().default(1),

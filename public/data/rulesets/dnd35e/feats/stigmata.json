@@ -28,7 +28,7 @@
         "actionCost": "standard",
         "unlimitedUses": true,
         "poolAction": {
-          "kind": "stigmata_touch_heal",
+          "kind": "con_sacrifice_touch_heal",
           "maxConDamagePerUse": 6,
           "stepConDamage": 2,
           "hpPerHdPerStep": 1,

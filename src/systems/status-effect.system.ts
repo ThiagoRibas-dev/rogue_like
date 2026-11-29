@@ -11,7 +11,15 @@ import { getComponent, addComponent, removeComponent, resolveEntityDisplayName }
 import { getRuleset } from '../rulesets/registry.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { getEffectiveStats } from '../utils/stats.ts';
-import type { DamageComponent, DamageInstance, InteractionChain } from '../types/components.types.ts';
+import type {
+  ActiveStatusBreathModeDescriptor,
+  ActiveStatusContingency,
+  ActiveStatusDischargePayload,
+  ActiveStatusOngoingBurn,
+  DamageComponent,
+  DamageInstance,
+  InteractionChain
+} from '../types/components.types.ts';
 import { appendInteractionFrame, createInteractionChain } from './interaction_provenance.system.ts';
 import { resolveGravityForEntity } from './gravity.system.ts';
 
@@ -31,6 +39,16 @@ export interface ActiveStatusEffectMetadata {
   readonly isPermanent?: boolean | undefined;
   readonly replaceExisting?: boolean | undefined;
   readonly breakOnHitSourceEntityId?: EntityId | undefined;
+  readonly contingency?: ActiveStatusContingency | undefined;
+  readonly dischargePayload?: ActiveStatusDischargePayload | undefined;
+  readonly dynamicEnergyResistances?: Readonly<Record<string, number>> | undefined;
+  readonly remainingTurnLevels?: number | undefined;
+  readonly modalRequiredStanceTag?: string | undefined;
+  readonly expireTurningWhenDepleted?: boolean | undefined;
+  readonly modalSpellId?: string | undefined;
+  readonly activeModeId?: string | undefined;
+  readonly grantedBreathModes?: ReadonlyArray<ActiveStatusBreathModeDescriptor> | undefined;
+  readonly ongoingBurn?: ActiveStatusOngoingBurn | undefined;
 }
 
 /**
@@ -356,7 +374,23 @@ export function applyStatusEffect(
     ...(metadata?.isPermanent !== undefined ? { isPermanent: metadata.isPermanent } : {}),
     ...(metadata?.breakOnHitSourceEntityId !== undefined
       ? { breakOnHitSourceEntityId: metadata.breakOnHitSourceEntityId }
-      : {})
+      : {}),
+    ...(metadata?.contingency !== undefined ? { contingency: metadata.contingency } : {}),
+    ...(metadata?.dischargePayload !== undefined ? { dischargePayload: metadata.dischargePayload } : {}),
+    ...(metadata?.dynamicEnergyResistances !== undefined
+      ? { dynamicEnergyResistances: metadata.dynamicEnergyResistances }
+      : {}),
+    ...(metadata?.remainingTurnLevels !== undefined ? { remainingTurnLevels: metadata.remainingTurnLevels } : {}),
+    ...(metadata?.modalRequiredStanceTag !== undefined
+      ? { modalRequiredStanceTag: metadata.modalRequiredStanceTag }
+      : {}),
+    ...(metadata?.expireTurningWhenDepleted !== undefined
+      ? { expireTurningWhenDepleted: metadata.expireTurningWhenDepleted }
+      : {}),
+    ...(metadata?.modalSpellId !== undefined ? { modalSpellId: metadata.modalSpellId } : {}),
+    ...(metadata?.activeModeId !== undefined ? { activeModeId: metadata.activeModeId } : {}),
+    ...(metadata?.grantedBreathModes !== undefined ? { grantedBreathModes: metadata.grantedBreathModes } : {}),
+    ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {})
   };
 
   let nextState = state;
@@ -394,7 +428,23 @@ export function applyStatusEffect(
           ...(metadata?.isPermanent !== undefined ? { isPermanent: metadata.isPermanent } : {}),
           ...(metadata?.breakOnHitSourceEntityId !== undefined
             ? { breakOnHitSourceEntityId: metadata.breakOnHitSourceEntityId }
-            : {})
+            : {}),
+          ...(metadata?.contingency !== undefined ? { contingency: metadata.contingency } : {}),
+          ...(metadata?.dischargePayload !== undefined ? { dischargePayload: metadata.dischargePayload } : {}),
+          ...(metadata?.dynamicEnergyResistances !== undefined
+            ? { dynamicEnergyResistances: metadata.dynamicEnergyResistances }
+            : {}),
+          ...(metadata?.remainingTurnLevels !== undefined ? { remainingTurnLevels: metadata.remainingTurnLevels } : {}),
+          ...(metadata?.modalRequiredStanceTag !== undefined
+            ? { modalRequiredStanceTag: metadata.modalRequiredStanceTag }
+            : {}),
+          ...(metadata?.expireTurningWhenDepleted !== undefined
+            ? { expireTurningWhenDepleted: metadata.expireTurningWhenDepleted }
+            : {}),
+          ...(metadata?.modalSpellId !== undefined ? { modalSpellId: metadata.modalSpellId } : {}),
+          ...(metadata?.activeModeId !== undefined ? { activeModeId: metadata.activeModeId } : {}),
+          ...(metadata?.grantedBreathModes !== undefined ? { grantedBreathModes: metadata.grantedBreathModes } : {}),
+          ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {})
         };
       }
     } else {

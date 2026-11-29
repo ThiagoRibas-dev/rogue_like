@@ -1,0 +1,81 @@
+{
+  "brilliant_aura": {
+    "id": "brilliant_aura",
+    "name": "Brilliant Aura",
+    "description": "Allied creatures' manufactured and natural weapons shed light as brilliant energy, ignoring armor and shield bonuses to AC while passing harmlessly through undead, constructs, and inanimate objects.",
+    "level": 8,
+    "levelByClass": {
+      "cleric": 8,
+      "druid": 8,
+      "wizard": 7,
+      "sorcerer": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "light"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "brilliant_aura_buff",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "brilliant_aura_bundle",
+          "name": "Brilliant Aura",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "weapon_bypass:brilliant_energy",
+            "light_20ft"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "arcane",
+      "transmutation",
+      "light",
+      "weapon_buff"
+    ]
+  }
+}

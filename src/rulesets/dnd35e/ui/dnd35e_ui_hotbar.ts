@@ -6,7 +6,12 @@
 import { buildItemAbilityEffectId } from '../../../constants/protocol_keys.constants.ts';
 import { getComponent } from '../../../core/ecs.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
-import { type ConsoleStanceGroupOption, resolveActiveStanceInGroup } from '../../../systems/stance.system.ts';
+import {
+  type ConsoleStanceGroupOption,
+  canUseTriggeredReactionThisRound,
+  projectConsoleStanceSelfTags,
+  resolveActiveStanceInGroup
+} from '../../../systems/stance.system.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -16,6 +21,7 @@ import {
   type PointAllocationComponent,
   type ResourcePoolComponent,
   type ResourcePoolEntry,
+  type StatusEffectsComponent,
   type TacticalDeckComponent,
   type TacticalDoctrineComponent,
   type TagsComponent
@@ -25,7 +31,14 @@ import type { UIActionEconomyPip, UIHotbarSlot, UIStanceModeEntry } from '../../
 import { isHandWieldSlot } from '../../../utils/equipment.ts';
 import { canAffordActionCost } from '../action_economy.ts';
 import { extractActorTacticalDials } from '../combat/tactical_doctrine.ts';
-import { DND35E_INCARNUM_KEY, DND35E_MANEUVER_KEY, DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_INCARNUM_KEY,
+  DND35E_MANEUVER_KEY,
+  DND35E_PSIONICS_KEY,
+  DND35E_SPELL_KEY
+} from '../constants/protocol_keys.constants.ts';
+import { collectActiveSpellActivatedAbilities, collectActiveSpellStanceOptions } from '../magic/spell_effects.ts';
+import { BREATH_WEAPON_POOL_PREFIX, resolveActorBreathWeaponModes } from '../families/dragon_tier_effects.ts';
 import { resolveSoulmeldTeleportProfile } from '../magic/incarnum.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
 import { collectItemEnhancementIds, resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
@@ -367,14 +380,19 @@ export function buildActorHotbarSlots(
         : 0;
     const displayName = entry.label ?? poolId.replace(/_/g, ' ');
     const actionType = ACTION_COST_LABELS[resolveResourcePoolActionCost(poolId, entry, sys)] ?? 'Standard Action';
+    const statusCompForPool =
+      state && entityId !== undefined
+        ? (getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)
+        : undefined;
     const poolAction =
       (sys
-        ? findActorResourcePoolDescriptor(dndData as DnD35EntityData, poolId, sys)?.poolDesc.poolAction
+        ? findActorResourcePoolDescriptor(dndData as DnD35EntityData, poolId, sys, statusCompForPool)?.poolDesc.poolAction
         : undefined) ?? findSystemResourcePoolDescriptor(poolId, sys)?.poolDesc.poolAction;
     const bwCooldown =
       poolAction?.kind === 'breath_weapon_mode' ? Math.max(0, dndData.breathCooldownRemainingRounds ?? 0) : 0;
     const isMetaBreathToggle = poolAction?.kind === 'toggle_meta_breath';
-    const isMetaBreathOn = isMetaBreathToggle && dndData.entanglingExhalationActive === true;
+    const isMetaBreathOn =
+      isMetaBreathToggle && (dndData.activeMetaBreathFeatIds?.includes(poolAction.featId) ?? false);
 
     const slotLabel =
       bwCooldown > 0
@@ -463,16 +481,64 @@ export function buildActorHotbarSlots(
     }
   }
 
+  if (state && entityId !== undefined && sys?.spells) {
+    const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+    const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    const activeSpellAbilities = collectActiveSpellActivatedAbilities(statusComp, sys);
+    if (activeSpellAbilities.length > 0) {
+      const stanceOpts = collectActiveSpellStanceOptions(statusComp, sys);
+      const projectedStanceTags = new Set(projectConsoleStanceSelfTags(doctrine, stanceOpts));
+      for (const entry of activeSpellAbilities) {
+        const ab = entry.ability;
+        if (!ab.rangedTouchRay) continue;
+        if (ab.rangedTouchRay.requiresStanceTag && !projectedStanceTags.has(ab.rangedTouchRay.requiresStanceTag))
+          continue;
+        const triggerKey = `${DND35E_SPELL_KEY.EffectPrefixSpellAbility}${entry.spellId}:${ab.abilityId}`;
+        const usesOk = canUseTriggeredReactionThisRound(doctrine, triggerKey, ab.rangedTouchRay.maxUsesPerRound);
+        const actionOk = canAffordActionCost(dndData.actionBudget, ab.actionCost);
+        const actionLabel = ACTION_COST_LABELS[ab.actionCost] ?? ab.actionCost;
+        pushCand(
+          ab.shortLabel ?? ab.name,
+          '🔥',
+          `${entry.spellName}: ${ab.name} (${actionLabel}, ${ab.rangedTouchRay.rangeFt} ft ray)`,
+          { kind: 'ability', id: triggerKey },
+          !usesOk || !actionOk
+        );
+      }
+    }
+    const statusBwModes = resolveActorBreathWeaponModes(dndData as DnD35EntityData, sys, statusComp).modes;
+    const bwCooldown = Math.max(0, dndData.breathCooldownRemainingRounds ?? 0);
+    const stdUnavailable = !canAffordActionCost(dndData.actionBudget, 'standard');
+    for (const mode of statusBwModes) {
+      const bwPoolId = `${BREATH_WEAPON_POOL_PREFIX}${mode.modeId}`;
+      if (allPools[bwPoolId] !== undefined) continue;
+      const slotLabel = bwCooldown > 0 ? `${mode.name} (CD ${bwCooldown}r)` : mode.name;
+      const slotTooltip =
+        bwCooldown > 0
+          ? `${mode.name}: Recharging (${bwCooldown} round(s) remaining) (Standard Action)`
+          : `${mode.name} (${mode.baseRangeFt}-ft ${mode.shape}, Standard Action)`;
+      pushCand(
+        slotLabel,
+        '🐉',
+        slotTooltip,
+        { kind: 'ability', id: bwPoolId },
+        bwCooldown > 0 || stdUnavailable
+      );
+    }
+  }
+
   for (const [classId, book] of Object.entries(dndData.spellbooksByClass ?? {})) {
     if (book.castingMode === 'prepared') {
       const groups = new Map<string, { spellId: string; slotId?: string; count: number; level?: number }>();
       if (book.preparedSlots && book.preparedSlots.length > 0) {
         for (const s of book.preparedSlots) {
           if (s.expended || !s.preparedSpellId) continue;
+          const casts = s.remainingCasts ?? 1;
           const key = `${s.spellLevel}:${s.preparedSpellId}`;
           const prev = groups.get(key);
-          if (prev) prev.count += 1;
-          else groups.set(key, { spellId: s.preparedSpellId, slotId: s.slotId, count: 1, level: s.spellLevel });
+          if (prev) prev.count += casts;
+          else groups.set(key, { spellId: s.preparedSpellId, slotId: s.slotId, count: casts, level: s.spellLevel });
         }
       } else {
         for (const spId of book.preparedSpellIds) {

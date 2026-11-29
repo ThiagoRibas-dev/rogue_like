@@ -20,7 +20,7 @@ const DYING_STABILIZATION_PERCENT = 10;
 const ADAMANTINE_BYPASS_HARDNESS_MAX = 20;
 
 /** Physical weapon damage types subject to Damage Reduction (`DR`). */
-const PHYSICAL_DAMAGE_TYPES: ReadonlyArray<DnD35DamageType> = ['bludgeoning', 'piercing', 'slashing'];
+export const PHYSICAL_DAMAGE_TYPES: ReadonlyArray<DnD35DamageType> = ['bludgeoning', 'piercing', 'slashing'];
 
 /**
  * Checks whether an incoming physical attack's bypass tags satisfy a defender's
@@ -184,13 +184,27 @@ export function evaluateVitalityStatus(
   nonlethalDamage: number,
   isStable: boolean,
   conIsNull = false,
-  deathHpThreshold = DND35E_DEATH_HP_THRESHOLD
+  deathHpThreshold = DND35E_DEATH_HP_THRESHOLD,
+  options?: {
+    readonly suppressDeathThreshold?: boolean | undefined;
+    readonly hasDiehard?: boolean | undefined;
+  }
 ): {
   readonly status: VitalityStatus;
   readonly isUnconscious: boolean;
   readonly triggersMassiveDamageCheck: boolean;
 } {
+  const suppressDeath = options?.suppressDeathThreshold === true;
+  const hasDiehard = options?.hasDiehard === true;
+
   if (conIsNull) {
+    if (currentHp <= 0 && suppressDeath) {
+      return {
+        status: hasDiehard ? 'disabled' : 'dying',
+        isUnconscious: !hasDiehard,
+        triggersMassiveDamageCheck: false
+      };
+    }
     return {
       status: currentHp <= 0 ? 'dead' : 'healthy',
       isUnconscious: currentHp <= 0,
@@ -199,9 +213,19 @@ export function evaluateVitalityStatus(
   }
 
   if (currentHp <= deathHpThreshold) {
+    if (suppressDeath) {
+      return {
+        status: hasDiehard ? 'disabled' : 'dying',
+        isUnconscious: !hasDiehard,
+        triggersMassiveDamageCheck: false
+      };
+    }
     return { status: 'dead', isUnconscious: true, triggersMassiveDamageCheck: false };
   }
   if (currentHp < 0) {
+    if (hasDiehard) {
+      return { status: 'disabled', isUnconscious: false, triggersMassiveDamageCheck: false };
+    }
     return {
       status: isStable ? 'stable' : 'dying',
       isUnconscious: true,

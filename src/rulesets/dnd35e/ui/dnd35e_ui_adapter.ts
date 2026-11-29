@@ -11,6 +11,7 @@ import {
   type EquipmentComponent,
   type InventoryComponent,
   type ResourcePoolComponent,
+  type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type {
@@ -27,6 +28,7 @@ import { computeActorCarriedWeightLbs, computeEncumbranceState } from '../combat
 import { canToggleTwoHandedGrip } from '../equipment_physics.ts';
 import { DND35E_CP_PER_GP, DND35E_DEFAULT_CURRENCY_CONFIG } from '../currency.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
+import { collectActiveSpellStanceOptions } from '../magic/spell_effects.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { buildActorActionPips, buildActorHotbarSlots, buildActorStanceModes } from './dnd35e_ui_hotbar.ts';
 import { buildAnatomicalSlotsFromEquipment, mapEntityItemToUI } from './dnd35e_ui_projection.ts';
@@ -145,8 +147,14 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
         : dndData.resourcePools;
 
     const sys = state ? getDnD35SystemContent(state.campaign) : undefined;
+    const statusComp =
+      state && entityId !== undefined
+        ? (getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)
+        : undefined;
     const auraContrib =
       state && entityId !== undefined ? evaluateActiveSpellAuraContributions(state, entityId) : undefined;
+    const spellStanceOptions = collectActiveSpellStanceOptions(statusComp, sys ?? undefined);
+    const combinedStanceOptions = [...(auraContrib?.stanceGroupOptions ?? []), ...spellStanceOptions];
     const allow2HGrip = state && entityId !== undefined ? canToggleTwoHandedGrip(state, entityId) : false;
     return {
       activeBank,
@@ -157,7 +165,7 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
         doctrine,
         undefined,
         sys?.feats,
-        auraContrib?.stanceGroupOptions,
+        combinedStanceOptions,
         sys?.classes,
         allow2HGrip
       ),

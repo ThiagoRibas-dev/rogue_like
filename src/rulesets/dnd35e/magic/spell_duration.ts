@@ -59,6 +59,7 @@ const STAT_LABEL_MAP: Readonly<Record<string, string>> = {
   save_fear: 'Saves vs Fear',
   skills: 'Skills',
   skill_all: 'Skills',
+  all_skills: 'Skills',
   speed: 'Speed',
   land_speed: 'Speed',
   max_hp: 'Max HP',
@@ -215,6 +216,17 @@ export function parseSpellDurationTurns(
     working = working.split(' or ')[0]!.trim();
   }
 
+  let maxCapTurns: number | undefined;
+  const maxMatch = /\s*\(\s*max\s+(\d+)\s*(rounds?|minutes?|mins?|hours?|hrs?|days?)\s*\)\s*$/i.exec(working);
+  if (maxMatch) {
+    const capQty = Number.parseInt(maxMatch[1] ?? '0', 10);
+    const capUnitMult = unitRoundsMultiplier(maxMatch[2] ?? 'round', mults);
+    if (capQty > 0) {
+      maxCapTurns = capQty * capUnitMult;
+    }
+    working = working.slice(0, maxMatch.index).trim();
+  }
+
   let totalTurns = 0;
   if (working === '1 use/level' || working === '1 use per level') {
     totalTurns = cl;
@@ -231,6 +243,10 @@ export function parseSpellDurationTurns(
     if (parts.length > 0 && totalTurns === 0 && isConcentration) {
       totalTurns = mults.turnsPerMinute;
     }
+  }
+
+  if (maxCapTurns !== undefined && totalTurns > 0) {
+    totalTurns = Math.min(totalTurns, maxCapTurns);
   }
 
   if (totalTurns > 0 && options?.extend === true) {

@@ -1,0 +1,66 @@
+{
+  "shivering_touch": {
+    "id": "shivering_touch",
+    "name": "Shivering Touch",
+    "sourceOrigin": "non_srd",
+    "description": "A numbing chill freezes the subject's joints on a successful melee touch attack, dealing 3d6 points of Dexterity damage with no saving throw. Creatures with the cold subtype are immune.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "targeting": {
+      "mode": "single_creature"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "ability_harm",
+        "unitId": "shivering_touch_dex",
+        "targetRole": "primary_target",
+        "ability": "dex",
+        "harmKind": "damage",
+        "dice": "3d6",
+        "minimumScore": 0,
+        "condition": {
+          "targetTagsNone": [
+            "subtype:cold"
+          ]
+        },
+        "allowsSpellResistance": true,
+        "metamagicScalable": true
+      }
+    ],
+    "tags": [
+      "divine",
+      "arcane",
+      "necromancy",
+      "cold",
+      "ability_damage",
+      "touch"
+    ]
+  }
+}

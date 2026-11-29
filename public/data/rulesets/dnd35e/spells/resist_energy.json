@@ -42,30 +42,55 @@
     },
     "aoeShape": "single",
     "aoeRadiusFt": 0,
-    "effectBundle": {
-      "bundleId": "resist_energy_bundle",
-      "name": "Resist Energy",
-      "category": "trait",
-      "usageMode": "passive",
-      "modifiers": [],
-      "ruleOverrides": [],
-      "grantedTags": [
-        "resist_energy_active"
-      ],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {
-        "fire": 10,
-        "cold": 10,
-        "electricity": 10,
-        "acid": 10,
-        "sonic": 10
-      },
-      "activatedAbilities": [],
-      "classSkillsAdded": [],
-      "grantedFeats": [],
-      "virtualFeatGrants": []
-    },
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "resist_energy_choice",
+        "targetRole": "primary_target",
+        "chosenEnergyResistance": {
+          "tiers": [
+            {
+              "minCl": 1,
+              "value": 10
+            },
+            {
+              "minCl": 7,
+              "value": 20
+            },
+            {
+              "minCl": 11,
+              "value": 30
+            }
+          ],
+          "defaultElement": "fire",
+          "allowedElements": [
+            "fire",
+            "cold",
+            "electricity",
+            "acid",
+            "sonic"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "resist_energy_bundle",
+          "name": "Resist Energy",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "resist_energy_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
     "tags": [
       "arcane",
       "divine",

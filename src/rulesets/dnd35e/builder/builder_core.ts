@@ -114,6 +114,7 @@ export interface CharacterCreationDraft {
   readonly customStartingBudgetClassId?: string | undefined;
   readonly customEquipmentItems?: ReadonlyArray<StartingPackageItemEntry> | undefined;
   readonly customFreeOutfitId?: string | undefined;
+  readonly deityId?: string | undefined;
   readonly deityFavoredWeaponId?: string | undefined;
   readonly familiarId?: string | undefined;
   readonly animalCompanionId?: string | undefined;

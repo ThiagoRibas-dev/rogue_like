@@ -21,7 +21,7 @@ import { evaluateDiceExpression } from '../math/dice.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { getDnD35SystemContent, type DnD35ManeuverStrikeProfile } from '../types/dnd35e_system.types.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
-import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
+import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { dischargeChanneledSpellOnHit } from '../magic/channel_spell.ts';
 import { resolveAttackRoll } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
@@ -38,6 +38,7 @@ import {
 } from './combat_acf_riders.ts';
 import { applyAndConsumeWeaponCoatingOnHit } from './floor_hazard_resolver.ts';
 import { resolveMeleeHitExaltedAndAuraTriggers } from './invariant_enforcement.ts';
+import { resolveItemOverlayContactTriggers } from './item_overlay_triggers.ts';
 import { summarizeConditionEffects } from './maneuvers_conditions.ts';
 import {
   applyDnD35eHealingToActor,
@@ -167,13 +168,69 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     params.isChargeAttack
   );
 
-  const targetAC = strike.isTouchAttack
-    ? defenderEval.dagResult.acBreakdown.touchAC
-    : defenderEval.dagResult.acBreakdown.fullAC;
   const bypassTags = params.strikeOverlay?.extraBypassTags?.length
     ? Array.from(new Set([...strike.bypassTags, ...params.strikeOverlay.extraBypassTags]))
     : strike.bypassTags;
+  const isBrilliantEnergy = bypassTags.includes('brilliant_energy');
+  const isDefenderNonliving =
+    defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}undead`) ||
+    defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}construct`) ||
+    getComponent(runningState, defenderId, ComponentType.Structural) !== undefined;
   const weaponDamageType = strike.weaponDamageType;
+
+  const sysContent = getDnD35SystemContent(runningState.campaign);
+  const strikeDmgMult =
+    strike.damageMultiplier ?? (attackerSelfTags.includes('status:decisive_strike_aoo_active') ? 2 : 1);
+  const isDecisiveStrike = strikeDmgMult > 1;
+  const smiteCtx = resolveSmiteAndChargeContext({
+    attackerData,
+    attackerSelfTags,
+    defenderSelfTags,
+    attackerChaMod:
+      attackerEval.dagResult.effectiveAbilityModifiers?.cha ??
+      Math.floor(((attackerData.abilityScores?.cha?.base ?? 10) - 10) / 2),
+    isChargeAttack: params.isChargeAttack === true || attackerSelfTags.includes('stance:charge'),
+    abilityModifiers: attackerEval.dagResult.effectiveAbilityModifiers,
+    sysContent
+  });
+
+  if (isBrilliantEnergy && isDefenderNonliving) {
+    runningState = addMessage(
+      runningState,
+      `${preContext.strikeLabel} (Brilliant Energy) passes harmlessly through nonliving matter!`,
+      MessageLogCategory.CombatMiss
+    );
+    runningState = finalizeStrikeAcfStateUpdates({
+      state: runningState,
+      attackerId,
+      defenderId,
+      attackerSelfTags,
+      hit: false,
+      smiteCtx,
+      isDecisiveStrike
+    });
+    return {
+      state: runningState,
+      hit: false,
+      defenderHpRemaining: currentDefenderHp,
+      cleavesUsedThisTurn: cleavesCount,
+      foeDropped: false
+    };
+  }
+
+  const brilliantAdjustedDefenderEval =
+    isBrilliantEnergy && !strike.isTouchAttack
+      ? (evaluateDnD35eEntityDAG(
+          runningState,
+          defenderId,
+          { targetTags: attackerSelfTags, effectTags: ['brilliant_energy'] },
+          { dndData: defenderData, selfTags: defenderSelfTags }
+        ) ?? defenderEval)
+      : defenderEval;
+
+  const targetAC = strike.isTouchAttack
+    ? defenderEval.dagResult.acBreakdown.touchAC
+    : brilliantAdjustedDefenderEval.dagResult.acBreakdown.fullAC;
 
   const isIncorporealWithoutGhostTouch =
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}incorporeal`) &&
@@ -187,22 +244,6 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}plant`) ||
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}swarm`) ||
     isIncorporealWithoutGhostTouch;
-
-  const sysContent = getDnD35SystemContent(runningState.campaign);
-  const smiteCtx = resolveSmiteAndChargeContext({
-    attackerData,
-    attackerSelfTags,
-    defenderSelfTags,
-    attackerChaMod:
-      attackerEval.dagResult.effectiveAbilityModifiers?.cha ??
-      Math.floor(((attackerData.abilityScores?.cha?.base ?? 10) - 10) / 2),
-    isChargeAttack: params.isChargeAttack === true || attackerSelfTags.includes('stance:charge'),
-    abilityModifiers: attackerEval.dagResult.effectiveAbilityModifiers,
-    sysContent
-  });
-  const strikeDmgMult =
-    strike.damageMultiplier ?? (attackerSelfTags.includes('status:decisive_strike_aoo_active') ? 2 : 1);
-  const isDecisiveStrike = strikeDmgMult > 1;
 
   // Phase 2: StrikeRollPhase (Attack Roll, Confirmation & Fortification)
   const rollResult = resolveAttackRoll({
@@ -371,6 +412,19 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     const channeledOutcome = dischargeChanneledSpellOnHit(runningState, attackerId, defenderId, strike.weaponEntityId);
     runningState = channeledOutcome.state;
     riderText += channeledOutcome.riderText;
+
+    const overlayContactOutcome = resolveItemOverlayContactTriggers(
+      runningState,
+      strike.weaponEntityId,
+      attackerId,
+      defenderId,
+      defenderSelfTags,
+      attackerSelfTags,
+      hitChain
+    );
+    runningState = overlayContactOutcome.state;
+    totalRiderDamage += overlayContactOutcome.bonusDamage;
+    riderText += overlayContactOutcome.riderText;
   }
 
   // Active Martial Stance passive on-hit healing (e.g. Martial Spirit: +2 HP within 30 ft)

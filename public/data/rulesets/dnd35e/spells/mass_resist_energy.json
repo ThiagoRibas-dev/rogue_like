@@ -1,0 +1,113 @@
+{
+  "mass_resist_energy": {
+    "id": "mass_resist_energy",
+    "name": "Resist Energy, Mass",
+    "sourceOrigin": "non_srd",
+    "description": "Up to 1 creature per caster level within 30 feet gains resistance 10 (20 at CL 7+, 30 at CL 11+) against a chosen energy type.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3,
+      "druid": 4,
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0,
+        "minCap": 1
+      },
+      "validTargetCategories": [
+        "ally",
+        "self"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "mass_resist_energy_choice",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "validTargetCategories": [
+          "ally",
+          "self"
+        ],
+        "chosenEnergyResistance": {
+          "tiers": [
+            {
+              "minCl": 1,
+              "value": 10
+            },
+            {
+              "minCl": 7,
+              "value": 20
+            },
+            {
+              "minCl": 11,
+              "value": 30
+            }
+          ],
+          "defaultElement": "fire",
+          "allowedElements": [
+            "fire",
+            "cold",
+            "electricity",
+            "acid",
+            "sonic"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "mass_resist_energy_bundle",
+          "name": "Resist Energy, Mass",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "resist_energy_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "arcane",
+      "abjuration",
+      "energy_resistance"
+    ]
+  }
+}

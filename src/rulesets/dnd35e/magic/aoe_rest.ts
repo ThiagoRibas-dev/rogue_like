@@ -390,11 +390,12 @@ export function resolveSpellbookEightHourRest(options: {
   let retainedRecentCastCount = restRes.retainedRecentCastCount;
   const refreshedSlots: DnD35PreparedSlotEntry[] = sourceSlots.map((entry, idx) => {
     const postSlot = restRes.refreshedSlots[idx];
+    const { remainingCasts: _cleared, ...cleanEntry } = entry;
     if (!entry.expended) {
-      return entry;
+      return cleanEntry;
     }
     if (postSlot?.status === 'expended') {
-      return entry;
+      return cleanEntry;
     }
     return {
       slotId: entry.slotId,

@@ -48,6 +48,7 @@
         "blocksLoS": false,
         "blocksLoE": false,
         "movementCostMultiplier": 2,
+        "slipperyBalanceDc": 15,
         "suppressedTags": []
       }
     ],

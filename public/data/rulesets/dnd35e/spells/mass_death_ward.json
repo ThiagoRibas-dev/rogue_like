@@ -1,0 +1,91 @@
+{
+  "mass_death_ward": {
+    "id": "mass_death_ward",
+    "name": "Death Ward, Mass",
+    "sourceOrigin": "non_srd",
+    "description": "Up to 1 creature per caster level within 30 feet becomes immune to all death spells, magical death effects, energy drain, and negative energy effects.",
+    "level": 8,
+    "levelByClass": {
+      "cleric": 8,
+      "druid": 9
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0,
+        "minCap": 1
+      },
+      "validTargetCategories": [
+        "ally",
+        "self"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "mass_death_ward_buff",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "validTargetCategories": [
+          "ally",
+          "self"
+        ],
+        "effectBundle": {
+          "bundleId": "mass_death_ward_bundle",
+          "name": "Death Ward, Mass",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "death_ward_active"
+          ],
+          "immunities": [
+            "death_effects",
+            "energy_drain",
+            "negative"
+          ],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "necromancy",
+      "ward",
+      "death_ward"
+    ]
+  }
+}

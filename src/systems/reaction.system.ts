@@ -49,11 +49,13 @@ export interface EntityTagCondition {
   readonly effectTagsAny?: ReadonlyArray<string> | undefined;
   readonly effectTagsNone?: ReadonlyArray<string> | undefined;
   readonly targetSizeMin?: string | undefined;
+  readonly anyOf?: ReadonlyArray<EntityTagCondition> | undefined;
+  readonly allOf?: ReadonlyArray<EntityTagCondition> | undefined;
 }
 
 /**
  * Checks if self tags, target tags, and effect tags satisfy an EntityTagCondition.
- * Evaluates selfTagsAll/Any/None, targetTagsAll/Any/None, and effectTagsAll/Any/None.
+ * Evaluates selfTagsAll/Any/None, targetTagsAll/Any/None, effectTagsAll/Any/None, and optional anyOf/allOf subconditions.
  *
  * @param condition The tag condition to evaluate.
  * @param targetTags Optional tags of the opponent/target entity.
@@ -146,6 +148,23 @@ export function matchesEntityTagCondition(
         if (effectTags.includes(tag)) return false;
       }
     }
+  }
+
+  if (condition.allOf && condition.allOf.length > 0) {
+    for (const sub of condition.allOf) {
+      if (!matchesEntityTagCondition(sub, targetTags, effectTags, selfTags)) return false;
+    }
+  }
+
+  if (condition.anyOf && condition.anyOf.length > 0) {
+    let anyMatched = false;
+    for (const sub of condition.anyOf) {
+      if (matchesEntityTagCondition(sub, targetTags, effectTags, selfTags)) {
+        anyMatched = true;
+        break;
+      }
+    }
+    if (!anyMatched) return false;
   }
 
   return true;

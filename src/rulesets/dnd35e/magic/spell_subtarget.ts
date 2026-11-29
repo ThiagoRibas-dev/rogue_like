@@ -310,8 +310,41 @@ export function collectDnD35eSpellSubTargetCandidates(
   const spell = sysContent?.spells?.[effectiveSpellId];
   if (!spell) return null;
 
-  const overlayUnit = spell.effectUnits.find((u) => u.type === 'item_overlay');
-  if (!overlayUnit || overlayUnit.type !== 'item_overlay') return null;
+  const slotMultiplyUnit = spell.effectUnits.find((u) => u.type === 'spell_slot_multiply');
+  if (slotMultiplyUnit && slotMultiplyUnit.type === 'spell_slot_multiply') {
+    const dndData = getDnD35EntityData(state, actorId);
+    const candidates: SubTargetCandidateDTO[] = [];
+    for (const [bookClassId, book] of Object.entries(dndData.spellbooksByClass ?? {})) {
+      if (book.castingMode !== 'prepared') continue;
+      for (const slot of book.preparedSlots ?? []) {
+        if (slot.expended || !slot.preparedSpellId) continue;
+        if (slot.spellLevel > slotMultiplyUnit.maxSpellLevel) continue;
+        if (slot.preparedSpellId === effectiveSpellId && slot.slotId === context.slotId) continue;
+        const targetSpellName =
+          sysContent?.spells?.[slot.preparedSpellId]?.name ?? slot.preparedSpellId.replace(/_/g, ' ');
+        const castsLabel = (slot.remainingCasts ?? 1) > 1 ? ` • ×${slot.remainingCasts} casts` : '';
+        candidates.push({
+          ref: {
+            kind: 'spell_choice',
+            classId: bookClassId,
+            spellId: slot.preparedSpellId,
+            slotId: slot.slotId,
+            spellLevel: slot.spellLevel
+          },
+          label: targetSpellName,
+          categoryLabel: `${bookClassId.toUpperCase()} Lv ${slot.spellLevel}`,
+          detail: `Slot [${slot.slotId}] -> ×${slotMultiplyUnit.multiplier} casts${castsLabel}`,
+          isEquippedOrNatural: true
+        });
+      }
+    }
+    return {
+      requiresSubTarget: true,
+      targetEntityId: actorId,
+      promptTitle: `Select Prepared Spell (<= Lv ${slotMultiplyUnit.maxSpellLevel}) — ${spell.name}`,
+      candidates
+    };
+  }
 
   const casterPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
   const casterZ = casterPos?.z ?? 0;
@@ -319,6 +352,90 @@ export function collectDnD35eSpellSubTargetCandidates(
   const dndData = getDnD35EntityData(state, actorId);
   const book = context.classId ? (dndData.spellbooksByClass ?? {})[context.classId] : undefined;
   const cl = book?.effectiveCasterLevel ?? 1;
+
+  const breathUnit = spell.effectUnits.find((u) => u.type === 'grant_breath_weapon');
+  if (breathUnit && breathUnit.type === 'grant_breath_weapon' && breathUnit.modes.length > 1) {
+    const candidates: SubTargetCandidateDTO[] = breathUnit.modes.map((m) => ({
+      ref: { kind: 'breath_mode', modeId: m.modeId },
+      label: m.name,
+      categoryLabel: m.damageTypes.length > 0 ? m.damageTypes.join('/') : (m.applyConditionId ?? 'condition'),
+      detail: `${m.baseRangeFt}-ft ${m.shape} (${m.saveType.toUpperCase()} ${m.saveEffect})`,
+      isEquippedOrNatural: true
+    }));
+    return {
+      requiresSubTarget: true,
+      targetEntityId: actorId,
+      promptTitle: `Choose Breath Mode — ${spell.name}`,
+      candidates
+    };
+  }
+
+  const chosenResUnit = spell.effectUnits.find((u) => u.type === 'stat_bundle' && u.chosenEnergyResistance !== undefined);
+  if (chosenResUnit && chosenResUnit.type === 'stat_bundle' && chosenResUnit.chosenEnergyResistance) {
+    const cfg = chosenResUnit.chosenEnergyResistance;
+    if (cfg.allowedElements.length > 1) {
+      let resistVal = 0;
+      if (cfg.tiers && cfg.tiers.length > 0) {
+        for (const t of cfg.tiers) {
+          if (cl >= t.minCl && t.value > resistVal) resistVal = t.value;
+        }
+      } else if (cfg.scaling) {
+        resistVal = Math.max(0, evaluateSpellScalingRule(cfg.scaling, cl));
+      }
+      const isAreaOrPersonal = spell.range === 'personal' || (spell.aoeShape !== 'single' && spell.aoeRadiusFt > 0);
+      let energyTargetId: EntityId | undefined = isAreaOrPersonal ? actorId : undefined;
+      if (energyTargetId === undefined) {
+        const occupants = getEntitiesAtPosition(state, targetPos.x, targetPos.y, targetZ);
+        energyTargetId = occupants.find((id) => {
+          const f = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
+          return f !== undefined && f.hp > 0;
+        });
+      }
+      if (energyTargetId !== undefined) {
+        const candidates: SubTargetCandidateDTO[] = cfg.allowedElements.map((el) => ({
+          ref: { kind: 'energy_type', energyType: el },
+          label: `${el.charAt(0).toUpperCase()}${el.slice(1)} Resistance`,
+          categoryLabel: 'Energy',
+          detail: `Resist ${resistVal} vs ${el}`,
+          isEquippedOrNatural: true
+        }));
+        return {
+          requiresSubTarget: true,
+          targetEntityId: energyTargetId,
+          promptTitle: `Choose Energy Type — ${spell.name}`,
+          candidates
+        };
+      }
+    }
+  }
+
+  const summonUnit = spell.effectUnits.find((u) => u.type === 'summon');
+  if (summonUnit && summonUnit.type === 'summon') {
+    const eligible = summonUnit.summonPool.filter((e) => cl >= e.minCasterLevel);
+    const maxMinCl = eligible.reduce((m, e) => Math.max(m, e.minCasterLevel), 0);
+    const topTier = eligible.filter((e) => e.minCasterLevel === maxMinCl);
+    if (topTier.length > 1) {
+      const candidates: SubTargetCandidateDTO[] = topTier.map((entry) => {
+        const raceName = sysContent?.races?.[entry.raceId]?.name ?? entry.raceId.replace(/_/g, ' ');
+        return {
+          ref: { kind: 'spell_choice', classId: 'summon', spellId: entry.raceId, spellLevel: spell.level },
+          label: raceName,
+          categoryLabel: 'Summon',
+          detail: `Summon ${raceName}`,
+          isEquippedOrNatural: true
+        };
+      });
+      return {
+        requiresSubTarget: true,
+        targetEntityId: actorId,
+        promptTitle: `Choose Creature — ${spell.name}`,
+        candidates
+      };
+    }
+  }
+
+  const overlayUnit = spell.effectUnits.find((u) => u.type === 'item_overlay');
+  if (!overlayUnit || overlayUnit.type !== 'item_overlay') return null;
 
   let targetEntityId: EntityId | undefined;
   if (spell.range === 'personal') {

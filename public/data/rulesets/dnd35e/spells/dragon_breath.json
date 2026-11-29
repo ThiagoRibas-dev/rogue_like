@@ -1,0 +1,195 @@
+{
+  "dragon_breath": {
+    "id": "dragon_breath",
+    "name": "Dragon Breath",
+    "sourceOrigin": "non_srd",
+    "description": "Grants the breath weapon of a chosen true dragon (1d8 energy damage per 2 CL max 10d8 in a 15-ft cone or 30-ft line, or 1d6-round sleep/slow/paralyzing gas cone), usable every 1d4 rounds.",
+    "level": 5,
+    "levelByClass": {
+      "cleric": 5,
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "dragon_breath_grant",
+        "targetRole": "caster",
+        "type": "grant_breath_weapon",
+        "defaultModeId": "dragon_breath_red",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 10
+        },
+        "modes": [
+          {
+            "modeId": "dragon_breath_black",
+            "name": "Black Dragon (Acid Line)",
+            "shape": "line",
+            "baseRangeFt": 30,
+            "damageTypes": [
+              "acid"
+            ],
+            "dieType": "d8",
+            "saveType": "ref",
+            "saveEffect": "half",
+            "rechargeDice": "1d4"
+          },
+          {
+            "modeId": "dragon_breath_blue",
+            "name": "Blue Dragon (Lightning Line)",
+            "shape": "line",
+            "baseRangeFt": 30,
+            "damageTypes": [
+              "electricity"
+            ],
+            "dieType": "d8",
+            "saveType": "ref",
+            "saveEffect": "half",
+            "rechargeDice": "1d4"
+          },
+          {
+            "modeId": "dragon_breath_green",
+            "name": "Green Dragon (Acid Cone)",
+            "shape": "cone",
+            "baseRangeFt": 15,
+            "damageTypes": [
+              "acid"
+            ],
+            "dieType": "d8",
+            "saveType": "ref",
+            "saveEffect": "half",
+            "rechargeDice": "1d4"
+          },
+          {
+            "modeId": "dragon_breath_red",
+            "name": "Red Dragon (Fire Cone)",
+            "shape": "cone",
+            "baseRangeFt": 15,
+            "damageTypes": [
+              "fire"
+            ],
+            "dieType": "d8",
+            "saveType": "ref",
+            "saveEffect": "half",
+            "rechargeDice": "1d4"
+          },
+          {
+            "modeId": "dragon_breath_white",
+            "name": "White Dragon (Cold Cone)",
+            "shape": "cone",
+            "baseRangeFt": 15,
+            "damageTypes": [
+              "cold"
+            ],
+            "dieType": "d8",
+            "saveType": "ref",
+            "saveEffect": "half",
+            "rechargeDice": "1d4"
+          },
+          {
+            "modeId": "dragon_breath_brass",
+            "name": "Brass Dragon (Sleep Cone)",
+            "shape": "cone",
+            "baseRangeFt": 15,
+            "damageTypes": [],
+            "dieType": "d8",
+            "diceCountOverride": 0,
+            "saveType": "will",
+            "saveEffect": "negates",
+            "rechargeDice": "1d4",
+            "applyConditionId": "asleep",
+            "conditionDurationDice": "1d6"
+          },
+          {
+            "modeId": "dragon_breath_bronze",
+            "name": "Bronze Dragon (Lightning Line)",
+            "shape": "line",
+            "baseRangeFt": 30,
+            "damageTypes": [
+              "electricity"
+            ],
+            "dieType": "d8",
+            "saveType": "ref",
+            "saveEffect": "half",
+            "rechargeDice": "1d4"
+          },
+          {
+            "modeId": "dragon_breath_copper",
+            "name": "Copper Dragon (Slow Cone)",
+            "shape": "cone",
+            "baseRangeFt": 15,
+            "damageTypes": [],
+            "dieType": "d8",
+            "diceCountOverride": 0,
+            "saveType": "fort",
+            "saveEffect": "negates",
+            "rechargeDice": "1d4",
+            "applyConditionId": "slowed",
+            "conditionDurationDice": "1d6"
+          },
+          {
+            "modeId": "dragon_breath_gold",
+            "name": "Gold Dragon (Fire Cone)",
+            "shape": "cone",
+            "baseRangeFt": 15,
+            "damageTypes": [
+              "fire"
+            ],
+            "dieType": "d8",
+            "saveType": "ref",
+            "saveEffect": "half",
+            "rechargeDice": "1d4"
+          },
+          {
+            "modeId": "dragon_breath_silver",
+            "name": "Silver Dragon (Paralyzing Cone)",
+            "shape": "cone",
+            "baseRangeFt": 15,
+            "damageTypes": [],
+            "dieType": "d8",
+            "diceCountOverride": 0,
+            "saveType": "fort",
+            "saveEffect": "negates",
+            "rechargeDice": "1d4",
+            "applyConditionId": "paralyzed",
+            "conditionDurationDice": "1d6"
+          }
+        ]
+      }
+    ],
+    "tags": [
+      "divine",
+      "arcane",
+      "evocation",
+      "breath_weapon"
+    ]
+  }
+}

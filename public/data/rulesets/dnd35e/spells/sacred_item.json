@@ -1,0 +1,103 @@
+{
+  "sacred_item": {
+    "id": "sacred_item",
+    "name": "Sacred Item",
+    "description": "Imbue an object with positive energy that discharges 1d4/CL (max 10d4) positive damage against the next undead creature or evil outsider/shapechanger touching or struck by it.",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 4,
+      "paladin": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "full_round",
+    "range": "touch",
+    "duration": "permanent",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "targeting": {
+      "mode": "single_creature",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "effectUnits": [
+      {
+        "type": "item_overlay",
+        "unitId": "sacred_item_imbue",
+        "targetRole": "primary_target",
+        "targetItemFilter": "any",
+        "emitsTargetItemTag": "sacred_item",
+        "triggerDescriptor": {
+          "triggerType": "touch_or_hit",
+          "targetTagsAny": [
+            "type:undead",
+            "type:outsider",
+            "subtype:shapechanger"
+          ],
+          "targetCondition": {
+            "anyOf": [
+              {
+                "selfTagsAll": [
+                  "type:undead"
+                ]
+              },
+              {
+                "selfTagsAll": [
+                  "alignment:evil",
+                  "type:outsider"
+                ]
+              },
+              {
+                "selfTagsAll": [
+                  "alignment:evil",
+                  "subtype:shapechanger"
+                ]
+              }
+            ]
+          },
+          "charges": 1,
+          "damageDice": "1d4",
+          "damageDiceCountScaling": {
+            "baseValue": 0,
+            "perCL": 1,
+            "clStepInterval": 1,
+            "startAboveCL": 0,
+            "maxCap": 10
+          },
+          "damageType": "positive",
+          "saveType": "will",
+          "onFailedSaveConditionId": "panicked",
+          "onFailedSaveDurationFormula": "1d4",
+          "onSavedConditionId": "shaken",
+          "onSavedDurationFormula": "1d4",
+          "revertsShapechanger": true
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "abjuration",
+      "good",
+      "item_buff",
+      "anti_undead"
+    ]
+  }
+}

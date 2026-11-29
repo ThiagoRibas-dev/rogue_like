@@ -1,0 +1,80 @@
+{
+  "delay_death": {
+    "id": "delay_death",
+    "name": "Delay Death",
+    "description": "The subject becomes unable to die from hit point damage for 1 round per level. The subject still falls unconscious and dying at -1 HP or lower unless able to act (such as via Diehard), and dies immediately if still at lethal negative HP when the spell expires.",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "immediate",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "immediateReaction": {
+      "triggerWindows": [
+        "on_lethal_hp_threshold"
+      ],
+      "allowProtectAlly": true
+    },
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "delay_death_suppression",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "delay_death_bundle",
+          "name": "Delay Death",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "id": "delay_death_suppress_rule",
+              "ruleKey": "suppress_hp_death_threshold",
+              "value": true,
+              "priority": 20
+            }
+          ],
+          "grantedTags": [
+            "delay_death_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "necromancy",
+      "immediate",
+      "anti_death"
+    ]
+  }
+}

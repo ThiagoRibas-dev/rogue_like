@@ -7,6 +7,7 @@ import {
   buildWeaponTag,
   DND35E_NATURAL_LIMB_KEY,
   DND35E_RULE_KEY,
+  DND35E_TAG_PREFIX,
   DND35E_WIELDING_TAG,
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
@@ -334,9 +335,19 @@ export function resolveActorAttackRoutine(params: {
           (params.selfTags?.includes(buildNaturalLimbMagicTag(naturalLimbKey)) === true ||
             params.selfTags?.includes(buildNaturalLimbMagicTag(naturalLimbKey.split('#')[0]!)) === true ||
             params.selfTags?.includes(DND35E_NATURAL_LIMB_KEY.MagicAll) === true));
-      const strikeBypassTags = hasMagicWeaponTag
-        ? Array.from(new Set([...wpn.bypassTags, DR_BYPASS_KEY.Magic]))
-        : wpn.bypassTags;
+      const extraWeaponBypassTags = (params.selfTags ?? [])
+        .filter((t) => t.startsWith(DND35E_TAG_PREFIX.WeaponBypassPrefix))
+        .map((t) => t.slice(DND35E_TAG_PREFIX.WeaponBypassPrefix.length));
+      const strikeBypassTags =
+        hasMagicWeaponTag || extraWeaponBypassTags.length > 0
+          ? Array.from(
+              new Set([
+                ...wpn.bypassTags,
+                ...(hasMagicWeaponTag ? [DR_BYPASS_KEY.Magic] : []),
+                ...extraWeaponBypassTags
+              ])
+            )
+          : wpn.bypassTags;
 
       const resolvedUnarmedDice = (() => {
         if (wpn.isArmed || !params.ruleOverrides) return wpn.weaponDice;
@@ -411,9 +422,23 @@ export function resolveActorAttackRoutine(params: {
         (naturalLimbKey !== undefined &&
           (params.selfTags?.includes(buildNaturalLimbMagicTag(naturalLimbKey)) === true ||
             params.selfTags?.includes(buildNaturalLimbMagicTag(naturalLimbKey.split('#')[0]!)) === true));
-      const natBypass = hasMagicNaturalTag
-        ? Array.from(new Set([natLimb?.damageType ?? 'slashing', DR_BYPASS_KEY.Magic]))
-        : [natLimb?.damageType ?? 'slashing'];
+      const isNonlivingNatural =
+        params.selfTags?.includes(`${DND35E_TAG_PREFIX.Type}undead`) === true ||
+        params.selfTags?.includes(`${DND35E_TAG_PREFIX.Type}construct`) === true;
+      const extraNatBypassTags = (params.selfTags ?? [])
+        .filter((t) => t.startsWith(DND35E_TAG_PREFIX.WeaponBypassPrefix))
+        .map((t) => t.slice(DND35E_TAG_PREFIX.WeaponBypassPrefix.length))
+        .filter((k) => !(k === 'brilliant_energy' && isNonlivingNatural));
+      const natBypass =
+        hasMagicNaturalTag || extraNatBypassTags.length > 0
+          ? Array.from(
+              new Set([
+                natLimb?.damageType ?? 'slashing',
+                ...(hasMagicNaturalTag ? [DR_BYPASS_KEY.Magic] : []),
+                ...extraNatBypassTags
+              ])
+            )
+          : [natLimb?.damageType ?? 'slashing'];
 
       strikes.push({
         index: strikes.length,

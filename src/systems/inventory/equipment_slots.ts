@@ -153,6 +153,10 @@ function findMatchingSlotsForRequestedType(
   const active = slots.filter((s) => !isEquipmentSlotBlocked(s));
   const exact = active.filter((s) => s.slotType === slotType);
   if (exact.length > 0) return exact;
+  if (slotType === 'back' || slotType === 'shoulders') {
+    const alias = slotType === 'back' ? 'shoulders' : 'back';
+    return active.filter((s) => s.slotType === alias);
+  }
   if (slotType === 'two_handed' || slotType === 'main_hand' || slotType === 'off_hand') {
     return active.filter((s) => s.slotType === 'hand' || s.slotType === 'held' || s.slotType === 'main_hand');
   }
@@ -163,7 +167,9 @@ function hasLockedSlotForRequestedType(slots: ReadonlyArray<EquipmentSlotInstanc
   const candidates =
     slotType === 'two_handed' || slotType === 'main_hand' || slotType === 'off_hand'
       ? slots.filter((s) => s.slotType === slotType || s.slotType === 'hand' || s.slotType === 'held')
-      : slots.filter((s) => s.slotType === slotType);
+      : slotType === 'back' || slotType === 'shoulders'
+        ? slots.filter((s) => s.slotType === 'back' || s.slotType === 'shoulders')
+        : slots.filter((s) => s.slotType === slotType);
   return candidates.length > 0 && candidates.every((s) => s.lockedByOverlayId !== undefined || s.suppressed === true);
 }
 

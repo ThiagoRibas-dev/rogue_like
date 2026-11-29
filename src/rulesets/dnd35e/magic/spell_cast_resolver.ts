@@ -4,24 +4,49 @@
  * executes `resolveCastPipeline`, saving throws, SR, AoE geometry, and damage/buff application.
  */
 
-import { consumeResourcePool, getComponent, getEntitiesAtPosition } from '../../../core/ecs.ts';
+import {
+  addComponent,
+  consumeResourcePool,
+  getComponent,
+  getEntitiesAtPosition,
+  resolveEntityDisplayName
+} from '../../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
-import { resolveEffectiveResistanceAgainstEffect } from './resistance_resolver.ts';
+import {
+  applyMagicPsionicDamageMitigation,
+  resolveEffectiveResistanceAgainstEffect,
+  rollResistancePenetrationCheck
+} from './resistance_resolver.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { canUseTriggeredReactionThisRound, incrementTriggeredReactionUse } from '../../../systems/stance.system.ts';
+import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
 import {
   ComponentType,
+  type DamageComponent,
   type FighterComponent,
   type PositionComponent,
-  type ResourcePoolComponent
+  type ResourcePoolComponent,
+  type StatusEffectsComponent,
+  type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import { EngineMode, type EntityId, type GameState } from '../../../types/game-state.types.ts';
 import { evaluateActiveSpellAuraContributions } from './spell_aura_resolver.ts';
-import { evaluateSpellEffectUnitsForTarget, projectSpellEffectTags } from './spell_effects.ts';
-import { applyResolvedSpellEffectsToTarget } from './spell_cast_effects.ts';
-import { evaluateReactiveCounterspellInterrupt } from './counterspell_interrupt.ts';
-import { resolveSpellEffectiveCasterLevel } from './spell_modifiers.ts';
 import {
+  evaluateSpellEffectUnitsForTarget,
+  evaluateSpellScalingRule,
+  findActiveSpellAbilityEntry,
+  projectSpellEffectTags
+} from './spell_effects.ts';
+import { applyResolvedSpellEffectsToTarget, buildScaledDiceExpression } from './spell_cast_effects.ts';
+import { evaluateSpellTurningInterception } from './spell_turning.ts';
+import { type DeferredEnemySpellCastContext, evaluateReactiveCounterspellInterrupt } from './counterspell_interrupt.ts';
+import { resolveSpellEffectiveCasterLevel } from './spell_modifiers.ts';
+import { resolveAttackRoll } from '../combat/attack_roll.ts';
+import { consumeActionCostFromBudget } from '../action_economy.ts';
+import { DND35E_BASE_AC, resolveTypedModifiers } from '../modifiers.ts';
+import {
+  buildCasterTargetRelationalTags,
   collectEquippedArcaneSpellFailure,
   commitMetamagicSubstitutions,
   computeSpellRangeTiles,
@@ -40,16 +65,23 @@ import { isHostile } from '../../../utils/faction.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
-import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import {
+  buildBypassTag,
+  DND35E_IMMUNITY_KEY,
+  DND35E_RULE_KEY,
+  DND35E_SPELL_KEY,
+  DR_BYPASS_KEY
+} from '../constants/protocol_keys.constants.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import { resolveActorSaveDcBonusFromModifiers } from '../combat/invariant_scaling.ts';
-import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { computeAbilityModifier } from '../abilities.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { measureFootprintToTileDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { type DnD35SystemContent, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 export { computeSpellRangeTiles, summarizeMetamagic, type DnD35SpellCastContext } from './spell_cast_helpers.ts';
 
@@ -255,6 +287,25 @@ export function executeDnD35eSpellCast(
     };
   }
 
+  const rawCasterDndPre = getDnD35EntityData(state, casterId);
+  for (const cost of spell.components.casterCosts ?? []) {
+    if (cost.costType === 'ability_sacrifice' && cost.timing === 'on_cast') {
+      const abState = rawCasterDndPre.abilityScores[cost.ability];
+      const effScore =
+        abState.base === null ? null : abState.base + abState.inherentBonus - abState.damage - abState.drain - abState.tempPenalty;
+      if (effScore === null || effScore <= 1) {
+        return {
+          state: addMessage(
+            state,
+            `${spell.name} requires a ${cost.ability.toUpperCase()} sacrifice the caster cannot pay.`,
+            MessageLogCategory.System
+          ),
+          success: false
+        };
+      }
+    }
+  }
+
   const slotRes = expendCasterSpellSlot(book, spell, castContext, meta.slotBump, state, casterId, sysContent);
   if (!slotRes.ok) {
     return {
@@ -264,11 +315,33 @@ export function executeDnD35eSpellCast(
   }
 
   const rawCasterDnd = getDnD35EntityData(state, casterId);
+  const nextCasterAbilities = { ...rawCasterDnd.abilityScores };
+  const costMsgs: string[] = [];
+  for (const cost of spell.components.casterCosts ?? []) {
+    if (cost.costType !== 'ability_sacrifice' || cost.timing !== 'on_cast') continue;
+    const abCur = nextCasterAbilities[cost.ability];
+    if (abCur.base === null) continue;
+    const rollAmt = Math.max(1, evaluateDiceExpression(cost.diceFormula).total);
+    nextCasterAbilities[cost.ability] = {
+      ...abCur,
+      ...(cost.harmKind === 'damage'
+        ? { damage: abCur.damage + rollAmt }
+        : cost.harmKind === 'penalty'
+          ? { tempPenalty: abCur.tempPenalty + rollAmt }
+          : { drain: abCur.drain + rollAmt })
+    };
+    costMsgs.push(`${spell.name}: Caster sacrifices ${rollAmt} ${cost.ability.toUpperCase()} ${cost.harmKind}.`);
+  }
+
   let runningState = setDnD35EntityData(state, casterId, {
     ...rawCasterDnd,
+    abilityScores: nextCasterAbilities,
     spellbooksByClass: { ...(rawCasterDnd.spellbooksByClass ?? {}), [castContext.classId]: slotRes.updatedBook },
     ...(actionRes.budget !== undefined ? { actionBudget: actionRes.budget } : {})
   });
+  for (const cm of costMsgs) {
+    runningState = addMessage(runningState, cm, MessageLogCategory.System);
+  }
   runningState = commitMetamagicSubstitutions(runningState, casterId, subPlan);
 
   if (useGrantedQuicken) {
@@ -339,12 +412,131 @@ export function executeDnD35eSpellCast(
     };
   }
 
-  const counterRes = evaluateReactiveCounterspellInterrupt(runningState, casterId, casterPos, spell, sysContent);
-  if (counterRes.countered) {
+  const castMsgCount = runningState.messages.length;
+  const lastCastCount = castMsgCount > 0 ? (runningState.messages[castMsgCount - 1]?.count ?? 1) : 0;
+  const castId = `cast_${runningState.globalTurn}_${castMsgCount}_${lastCastCount}_${spell.id}`;
+  const chassis = aggregateProgressionChassis(casterDag.dndData.tracks, 0);
+
+  const counterRes = evaluateReactiveCounterspellInterrupt(
+    runningState,
+    casterId,
+    casterPos,
+    spell,
+    sysContent,
+    undefined,
+    {
+      kind: 'enemy_spell',
+      casterId,
+      spellId: effectiveSpellId,
+      targetX: targetPos.x,
+      targetY: targetPos.y,
+      targetZ,
+      effectiveCasterLevel,
+      govAbScore,
+      govAbMod,
+      concMod,
+      dcBonus,
+      spellPenetrationBonus,
+      totalBab: chassis.totalBab,
+      castId
+    }
+  );
+  if (counterRes.countered || counterRes.deferred) {
     return { state: counterRes.state, success: true };
   }
-  runningState = counterRes.state;
 
+  return resolveSpellDeliveryAfterCounterspell({
+    state: counterRes.state,
+    casterId,
+    casterPos,
+    targetPos: { x: targetPos.x, y: targetPos.y, z: targetZ },
+    spell,
+    castId,
+    effectiveCasterLevel,
+    govAbScore,
+    govAbMod,
+    concMod,
+    spellPenetrationBonus,
+    totalBab: chassis.totalBab,
+    meta,
+    castSpellLevel: Math.max(1, effectiveSpellLevel),
+    ...(castContext.targetItemEntityId !== undefined ? { targetItemEntityId: castContext.targetItemEntityId } : {}),
+    ...(castContext.subTarget !== undefined ? { subTarget: castContext.subTarget } : {}),
+    sysContent: sysContent ?? undefined
+  });
+}
+
+/** Resumes a spell cast that paused at `evaluateReactiveCounterspellInterrupt` once the player declines to counterspell. */
+export function resumeDeferredSpellCast(
+  state: GameState,
+  ctx: DeferredEnemySpellCastContext
+): { readonly state: GameState; readonly success: boolean } {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const spell = sysContent?.spells?.[ctx.spellId];
+  const casterPos = getComponent(state, ctx.casterId, ComponentType.Position) as PositionComponent | undefined;
+  if (!spell || !casterPos) return { state, success: false };
+
+  const meta = summarizeMetamagic(undefined, sysContent);
+  return resolveSpellDeliveryAfterCounterspell({
+    state,
+    casterId: ctx.casterId,
+    casterPos,
+    targetPos: { x: ctx.targetX, y: ctx.targetY, z: ctx.targetZ },
+    spell,
+    castId: ctx.castId,
+    effectiveCasterLevel: ctx.effectiveCasterLevel,
+    govAbScore: ctx.govAbScore,
+    govAbMod: ctx.govAbMod,
+    concMod: ctx.concMod,
+    spellPenetrationBonus: ctx.spellPenetrationBonus,
+    totalBab: ctx.totalBab,
+    meta,
+    sysContent: sysContent ?? undefined
+  });
+}
+
+function resolveSpellDeliveryAfterCounterspell(params: {
+  readonly state: GameState;
+  readonly casterId: EntityId;
+  readonly casterPos: PositionComponent;
+  readonly targetPos: { readonly x: number; readonly y: number; readonly z: number };
+  readonly spell: NonNullable<DnD35SystemContent>['spells'][string];
+  readonly castId: string;
+  readonly effectiveCasterLevel: number;
+  readonly govAbScore: number;
+  readonly govAbMod: number;
+  readonly concMod: number;
+  readonly spellPenetrationBonus: number;
+  readonly totalBab: number;
+  readonly meta: ReturnType<typeof summarizeMetamagic>;
+  readonly castSpellLevel?: number | undefined;
+  readonly targetItemEntityId?: EntityId | undefined;
+  readonly subTarget?: DnD35SpellCastContext['subTarget'] | undefined;
+  readonly sysContent: DnD35SystemContent | undefined;
+}): { readonly state: GameState; readonly success: boolean } {
+  const {
+    casterId,
+    casterPos,
+    targetPos,
+    spell,
+    castId,
+    effectiveCasterLevel,
+    govAbScore,
+    govAbMod,
+    concMod,
+    totalBab,
+    meta,
+    sysContent
+  } = params;
+  const casterDag = evaluateDnD35eEntityDAG(params.state, casterId);
+  if (!casterDag) return { state: params.state, success: false };
+
+  const casterMods = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
+  const spellEffectTags = projectSpellEffectTags(spell, meta.flags);
+  const dcMods = casterMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
+  const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
+
+  let runningState = params.state;
   const targets = enumerateSpellTargets(
     runningState,
     casterId,
@@ -355,9 +547,6 @@ export function executeDnD35eSpellCast(
     meta.flags.judicious
   );
   runningState = addMessage(runningState, `You cast ${spell.name}!`, MessageLogCategory.CombatHit);
-  const castMsgCount = runningState.messages.length;
-  const lastCastCount = castMsgCount > 0 ? (runningState.messages[castMsgCount - 1]?.count ?? 1) : 0;
-  const castId = `cast_${runningState.globalTurn}_${castMsgCount}_${lastCastCount}_${spell.id}`;
 
   const placementUnits = spell.effectUnits.filter(
     (u) => u.type === 'spatial_field' || u.type === 'summon' || u.type === 'terrain_sculpt' || u.type === 'fluid_spawn'
@@ -365,6 +554,7 @@ export function executeDnD35eSpellCast(
   const casterSelfUnits = evaluateSpellEffectUnitsForTarget(spell, {
     casterSelfTags: casterDag.selfTags,
     targetTags: casterDag.selfTags,
+    extraEffectTags: buildCasterTargetRelationalTags(runningState, casterId, casterId),
     metamagic: meta.flags,
     casterLevel: effectiveCasterLevel
   }).filter(
@@ -375,23 +565,23 @@ export function executeDnD35eSpellCast(
       u.type !== 'fluid_spawn' &&
       u.targetRole === 'caster'
   );
-  const chassis = aggregateProgressionChassis(casterDag.dndData.tracks, 0);
 
   if (placementUnits.length > 0) {
     runningState = applyResolvedSpellEffectsToTarget({
       state: runningState,
       casterId,
       targetId: casterId,
-      targetPos: { x: targetPos.x, y: targetPos.y, z: targetZ },
+      targetPos: { x: targetPos.x, y: targetPos.y, z: targetPos.z },
       spell,
       units: placementUnits,
       casterLevel: effectiveCasterLevel,
       castId,
       metamagic: meta.flags,
       casterAbilityMod: govAbMod,
-      totalBab: chassis.totalBab,
+      totalBab,
       saveResultByUnitId: {},
-      sysContent
+      sysContent,
+      ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
     });
   }
 
@@ -407,9 +597,10 @@ export function executeDnD35eSpellCast(
       castId,
       metamagic: meta.flags,
       casterAbilityMod: govAbMod,
-      totalBab: chassis.totalBab,
+      totalBab,
       saveResultByUnitId: {},
-      sysContent
+      sysContent,
+      ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
     });
   }
 
@@ -420,173 +611,226 @@ export function executeDnD35eSpellCast(
     };
   }
 
-  for (const targetId of targets) {
-    if (targetId !== casterId) {
-      runningState = evaluateIncomingMagicOrPsionicReaction(runningState, targetId, casterId).state;
+  for (const rawTargetId of targets) {
+    if (rawTargetId !== casterId) {
+      runningState = evaluateIncomingMagicOrPsionicReaction(runningState, rawTargetId, casterId).state;
     }
-    const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
-    const hasExplicitCategories = (spell.targeting?.validTargetCategories?.length ?? 0) > 0;
-    if (!targetDag && !hasExplicitCategories) continue;
-    const targetSr = targetDag
-      ? resolveEffectiveResistanceAgainstEffect(runningState, targetId, 'magic', {
-          targetDndData: targetDag.dndData,
-          targetModifiers: targetDag.statModifiers,
-          targetSelfTags: targetDag.selfTags,
-          casterSelfTags: casterDag.selfTags,
-          effectTags: spellEffectTags
-        }).effectiveResistance
-      : 0;
-    if (spell.allowsSpellResistance && targetSr > 0 && targetId !== casterId) {
-      const targetSrPenBonus = resolveTypedModifiers(srPenMods, {
-        selfTags: casterDag.selfTags,
-        targetTags: targetDag?.selfTags,
-        effectTags: spellEffectTags
+
+    let targetResolutionList: ReadonlyArray<{ readonly targetId: EntityId; readonly isReflected: boolean }> = [
+      { targetId: rawTargetId, isReflected: false }
+    ];
+    if (rawTargetId !== casterId) {
+      const turningRes = evaluateSpellTurningInterception({
+        state: runningState,
+        casterId,
+        targetId: rawTargetId,
+        spell,
+        effectiveSpellLevel: params.castSpellLevel ?? Math.max(1, spell.level + meta.slotBump)
       });
-      const srCheck = resolveCastPipeline({
-        classification: spell.classification,
-        spellLevel: spell.level,
-        casterLevel: effectiveCasterLevel,
-        keyAbilityScore: govAbScore,
-        concentrationModifier: concMod,
-        targetSpellResistance: targetSr,
-        spellPenetrationBonus: targetSrPenBonus
-      });
-      if (!srCheck.succeeded) {
-        runningState = addMessage(
-          runningState,
-          `Target's Spell Resistance resists ${spell.name}!`,
-          MessageLogCategory.CombatMiss
-        );
+      runningState = turningRes.state;
+      if (
+        turningRes.outcome === 'resonance_field' &&
+        (turningRes.resonanceResult === 'drained' || turningRes.resonanceResult === 'rift_negated')
+      ) {
         continue;
       }
+      if (turningRes.outcome === 'resonance_field' && turningRes.resonanceResult === 'affects_both') {
+        targetResolutionList = [
+          { targetId: rawTargetId, isReflected: false },
+          { targetId: casterId, isReflected: true }
+        ];
+      } else if (turningRes.outcome === 'reflected_full' || turningRes.outcome === 'partial_turn') {
+        targetResolutionList = [{ targetId: turningRes.newTargetId, isReflected: true }];
+      } else {
+        targetResolutionList = [{ targetId: turningRes.newTargetId, isReflected: false }];
+      }
     }
 
-    const targetFighter = getComponent(runningState, targetId, ComponentType.Fighter) as FighterComponent | undefined;
-    const targetChassis = targetDag ? aggregateProgressionChassis(targetDag.dndData.tracks, 0) : undefined;
-    const units = evaluateSpellEffectUnitsForTarget(spell, {
-      casterSelfTags: casterDag.selfTags,
-      targetTags: targetDag?.selfTags ?? [],
-      metamagic: meta.flags,
-      casterLevel: effectiveCasterLevel,
-      ...(targetFighter ? { targetCurrentHp: targetFighter.hp } : {}),
-      ...(targetChassis ? { targetHitDice: targetChassis.totalHD } : {})
-    }).filter((u) => {
-      if (
-        u.type === 'spatial_field' ||
-        u.type === 'summon' ||
-        u.type === 'terrain_sculpt' ||
-        u.type === 'fluid_spawn' ||
-        u.targetRole === 'caster'
-      ) {
-        return false;
-      }
-      if (u.validTargetCategories && u.validTargetCategories.length > 0) {
-        if (!matchesTargetCategoryFilter(runningState, casterId, targetId, u.validTargetCategories)) return false;
-      }
-      if (
-        meta.flags.judicious &&
-        (u.type === 'damage' || u.type === 'save_or_die' || u.type === 'energy_drain' || u.type === 'ability_harm') &&
-        (targetId === casterId || !isHostile(runningState, casterId, targetId))
-      ) {
-        return false;
-      }
-      return true;
-    });
-
-    const saveResultByUnitId: Record<string, boolean> = {};
-    const topSave = spell.savingThrow;
-    let contextualSaveTargetDag = undefined as typeof targetDag;
-    const resolveSaveTargetDag = (): typeof targetDag => {
-      if (!targetDag) return undefined;
-      if (contextualSaveTargetDag !== undefined) return contextualSaveTargetDag;
-      contextualSaveTargetDag =
-        evaluateDnD35eEntityDAG(runningState, targetId, {
-          effectTags: spellEffectTags,
-          targetTags: casterDag.selfTags
-        }) ?? targetDag;
-      return contextualSaveTargetDag;
-    };
-    const targetDcBonus = resolveTypedModifiers(dcMods, {
-      selfTags: casterDag.selfTags,
-      targetTags: targetDag?.selfTags,
-      effectTags: spellEffectTags
-    });
-    const nonlethalFeatDcBonus = resolveActorSaveDcBonusFromModifiers(
-      casterDag.dndData,
-      sysContent,
-      casterDag.selfTags,
-      targetDag?.selfTags,
-      spellEffectTags
-    );
-    const effectiveSaveDC = basePipe.saveDC - dcBonus + targetDcBonus + nonlethalFeatDcBonus;
-
-    const rollSaveWithOptionalReroll = (
-      saveType: 'fort' | 'ref' | 'will',
-      saveBonus: number,
-      saveEffect?: 'negates' | 'half' | 'partial' | 'disbelief' | 'none' | 'harmless'
-    ): boolean => {
-      const saveRes = resolveActorSavingThrow({
-        state: runningState,
-        entityId: targetId,
-        saveType,
-        saveModifier: saveBonus,
-        dc: effectiveSaveDC,
-        saveEffect: saveEffect === 'harmless' ? 'none' : saveEffect,
-        effectId: spell.id,
-        effectTags: spellEffectTags,
-        sourceEntityId: casterId
-      });
-      runningState = saveRes.state;
-      return saveRes.success;
-    };
-
-    if (topSave && topSave.saveType !== 'none' && targetId !== casterId && targetDag) {
-      const saveDag = resolveSaveTargetDag();
-      saveResultByUnitId['top_level'] = rollSaveWithOptionalReroll(
-        topSave.saveType,
-        saveDag!.dagResult.saves[topSave.saveType] + (topSave.saveModifier ?? 0),
-        topSave.effect
-      );
-    }
-    for (const u of units) {
-      const uSave = u.savingThrow ?? topSave;
-      if (uSave && uSave.saveType !== 'none' && targetId !== casterId && targetDag) {
-        const sharesTopSave =
-          saveResultByUnitId['top_level'] !== undefined &&
-          (u.savingThrow === undefined ||
-            (topSave !== undefined &&
-              u.savingThrow.saveType === topSave.saveType &&
-              (u.savingThrow.saveModifier ?? 0) === (topSave.saveModifier ?? 0)));
-        if (sharesTopSave) {
-          saveResultByUnitId[u.unitId] = saveResultByUnitId['top_level']!;
-        } else {
-          const saveDag = resolveSaveTargetDag();
-          saveResultByUnitId[u.unitId] = rollSaveWithOptionalReroll(
-            uSave.saveType,
-            saveDag!.dagResult.saves[uSave.saveType] + (uSave.saveModifier ?? 0),
-            uSave.effect
+    for (const { targetId, isReflected } of targetResolutionList) {
+      const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+      const hasExplicitCategories = (spell.targeting?.validTargetCategories?.length ?? 0) > 0;
+      if (!targetDag && !hasExplicitCategories) continue;
+      const relationalTags = buildCasterTargetRelationalTags(runningState, casterId, targetId);
+      const targetEffectTags =
+        relationalTags.length > 0 ? Array.from(new Set([...spellEffectTags, ...relationalTags])) : spellEffectTags;
+      const targetSr = targetDag
+        ? resolveEffectiveResistanceAgainstEffect(runningState, targetId, 'magic', {
+            targetDndData: targetDag.dndData,
+            targetModifiers: targetDag.statModifiers,
+            targetSelfTags: targetDag.selfTags,
+            casterSelfTags: casterDag.selfTags,
+            effectTags: targetEffectTags
+          }).effectiveResistance
+        : 0;
+      if (spell.allowsSpellResistance && targetSr > 0 && (targetId !== casterId || isReflected)) {
+        const targetSrPenBonus = resolveTypedModifiers(srPenMods, {
+          selfTags: casterDag.selfTags,
+          targetTags: targetDag?.selfTags,
+          effectTags: targetEffectTags
+        });
+        const srCheck = resolveCastPipeline({
+          classification: spell.classification,
+          spellLevel: spell.level,
+          casterLevel: effectiveCasterLevel,
+          keyAbilityScore: govAbScore,
+          concentrationModifier: concMod,
+          targetSpellResistance: targetSr,
+          spellPenetrationBonus: targetSrPenBonus
+        });
+        if (!srCheck.succeeded) {
+          runningState = addMessage(
+            runningState,
+            `Target's Spell Resistance resists ${spell.name}!`,
+            MessageLogCategory.CombatMiss
           );
+          continue;
         }
       }
-    }
 
-    runningState = applyResolvedSpellEffectsToTarget({
-      state: runningState,
-      casterId,
-      targetId,
-      targetPos,
-      spell,
-      units,
-      casterLevel: effectiveCasterLevel,
-      castId,
-      metamagic: meta.flags,
-      casterAbilityMod: govAbMod,
-      totalBab: chassis.totalBab,
-      saveResultByUnitId,
-      sysContent,
-      ...(castContext.targetItemEntityId !== undefined ? { targetItemEntityId: castContext.targetItemEntityId } : {}),
-      ...(castContext.subTarget !== undefined ? { subTarget: castContext.subTarget } : {})
-    });
+      const targetFighter = getComponent(runningState, targetId, ComponentType.Fighter) as FighterComponent | undefined;
+      const targetChassis = targetDag ? aggregateProgressionChassis(targetDag.dndData.tracks, 0) : undefined;
+      const units = evaluateSpellEffectUnitsForTarget(spell, {
+        casterSelfTags: casterDag.selfTags,
+        targetTags: targetDag?.selfTags ?? [],
+        extraEffectTags: relationalTags,
+        metamagic: meta.flags,
+        casterLevel: effectiveCasterLevel,
+        ...(targetFighter ? { targetCurrentHp: targetFighter.hp } : {}),
+        ...(targetChassis ? { targetHitDice: targetChassis.totalHD } : {})
+      }).filter((u) => {
+        if (
+          u.type === 'spatial_field' ||
+          u.type === 'summon' ||
+          u.type === 'terrain_sculpt' ||
+          u.type === 'fluid_spawn' ||
+          u.targetRole === 'caster'
+        ) {
+          return false;
+        }
+        if (u.validTargetCategories && u.validTargetCategories.length > 0) {
+          if (!matchesTargetCategoryFilter(runningState, casterId, targetId, u.validTargetCategories)) return false;
+        }
+        if (
+          meta.flags.judicious &&
+          (u.type === 'damage' || u.type === 'save_or_die' || u.type === 'energy_drain' || u.type === 'ability_harm') &&
+          (targetId === casterId || !isHostile(runningState, casterId, targetId))
+        ) {
+          return false;
+        }
+        return true;
+      });
+
+      const saveResultByUnitId: Record<string, boolean> = {};
+      const topSave = spell.savingThrow;
+      let contextualSaveTargetDag = undefined as typeof targetDag;
+      const resolveSaveTargetDag = (): typeof targetDag => {
+        if (!targetDag) return undefined;
+        if (contextualSaveTargetDag !== undefined) return contextualSaveTargetDag;
+        contextualSaveTargetDag =
+          evaluateDnD35eEntityDAG(runningState, targetId, {
+            effectTags: targetEffectTags,
+            targetTags: casterDag.selfTags
+          }) ?? targetDag;
+        return contextualSaveTargetDag;
+      };
+      const targetDcBonus = resolveTypedModifiers(dcMods, {
+        selfTags: casterDag.selfTags,
+        targetTags: targetDag?.selfTags,
+        effectTags: targetEffectTags
+      });
+      const nonlethalFeatDcBonus = resolveActorSaveDcBonusFromModifiers(
+        casterDag.dndData,
+        sysContent,
+        casterDag.selfTags,
+        targetDag?.selfTags,
+        targetEffectTags
+      );
+      const effectiveSaveDC =
+        10 + spell.level + computeAbilityModifier(govAbScore) + targetDcBonus + nonlethalFeatDcBonus;
+
+      const rollSaveWithOptionalReroll = (
+        saveType: 'fort' | 'ref' | 'will',
+        saveBonus: number,
+        saveEffect?: 'negates' | 'half' | 'partial' | 'disbelief' | 'none' | 'harmless'
+      ): boolean => {
+        const saveRes = resolveActorSavingThrow({
+          state: runningState,
+          entityId: targetId,
+          saveType,
+          saveModifier: saveBonus,
+          dc: effectiveSaveDC,
+          saveEffect: saveEffect === 'harmless' ? 'none' : saveEffect,
+          effectId: spell.id,
+          effectTags: targetEffectTags,
+          sourceEntityId: casterId
+        });
+        runningState = saveRes.state;
+        return saveRes.success;
+      };
+
+      const canTargetRollSave = targetId !== casterId || isReflected;
+      const skipsFriendlyHarmless = (eff: string | undefined): boolean =>
+        eff === 'harmless' && !isHostile(runningState, casterId, targetId);
+      if (
+        topSave &&
+        topSave.saveType !== 'none' &&
+        canTargetRollSave &&
+        targetDag &&
+        !skipsFriendlyHarmless(topSave.effect)
+      ) {
+        const saveDag = resolveSaveTargetDag();
+        saveResultByUnitId['top_level'] = rollSaveWithOptionalReroll(
+          topSave.saveType,
+          saveDag!.dagResult.saves[topSave.saveType] + (topSave.saveModifier ?? 0),
+          topSave.effect
+        );
+      }
+      for (const u of units) {
+        const uSave = u.savingThrow ?? topSave;
+        if (
+          uSave &&
+          uSave.saveType !== 'none' &&
+          canTargetRollSave &&
+          targetDag &&
+          !skipsFriendlyHarmless(uSave.effect)
+        ) {
+          const sharesTopSave =
+            saveResultByUnitId['top_level'] !== undefined &&
+            (u.savingThrow === undefined ||
+              (topSave !== undefined &&
+                u.savingThrow.saveType === topSave.saveType &&
+                (u.savingThrow.saveModifier ?? 0) === (topSave.saveModifier ?? 0)));
+          if (sharesTopSave) {
+            saveResultByUnitId[u.unitId] = saveResultByUnitId['top_level']!;
+          } else {
+            const saveDag = resolveSaveTargetDag();
+            saveResultByUnitId[u.unitId] = rollSaveWithOptionalReroll(
+              uSave.saveType,
+              saveDag!.dagResult.saves[uSave.saveType] + (uSave.saveModifier ?? 0),
+              uSave.effect
+            );
+          }
+        }
+      }
+
+      runningState = applyResolvedSpellEffectsToTarget({
+        state: runningState,
+        casterId,
+        targetId,
+        targetPos,
+        spell,
+        units,
+        casterLevel: effectiveCasterLevel,
+        castId,
+        metamagic: meta.flags,
+        casterAbilityMod: govAbMod,
+        totalBab,
+        saveResultByUnitId,
+        sysContent,
+        ...(params.targetItemEntityId !== undefined ? { targetItemEntityId: params.targetItemEntityId } : {}),
+        ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
+      });
+    }
   }
 
   runningState = processDnD35eDamage(runningState);
@@ -743,4 +987,305 @@ export function resolveDnD35eSpellItemEffect(
   }
 
   return processDnD35eDamage(runningState);
+}
+
+const DEFAULT_RANGED_TOUCH_CRIT_THREAT = 20;
+const DEFAULT_RANGED_TOUCH_CRIT_MULTIPLIER = 2;
+
+function parseActiveSpellAbilityEffectId(
+  effectId: string
+): { readonly spellId: string; readonly abilityId: string } | undefined {
+  if (!effectId.startsWith(DND35E_SPELL_KEY.EffectPrefixSpellAbility)) return undefined;
+  const rest = effectId.slice(DND35E_SPELL_KEY.EffectPrefixSpellAbility.length);
+  const sep = rest.indexOf(':');
+  if (sep <= 0 || sep >= rest.length - 1) return undefined;
+  return { spellId: rest.slice(0, sep), abilityId: rest.slice(sep + 1) };
+}
+
+/**
+ * Initiates targeting mode for an active spell-granted `rangedTouchRay` ability (e.g., *Holy Star* Mode 3 *Fire Bolt*).
+ *
+ * @param state Current GameState.
+ * @param actorId Caster entity ID.
+ * @param effectId Hotbar ability effect ID (`spell_ability:<spellId>:<abilityId>`).
+ * @returns Updated GameState and whether targeting was entered.
+ */
+export function initiateActiveSpellAbilityTargeting(
+  state: GameState,
+  actorId: EntityId,
+  effectId: string
+): { readonly state: GameState; readonly success: boolean } {
+  const parsed = parseActiveSpellAbilityEffectId(effectId);
+  if (!parsed) return { state, success: false };
+
+  const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
+  const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const entry = findActiveSpellAbilityEntry(statusComp, sysContent, parsed.spellId, parsed.abilityId);
+  const ray = entry?.ability.rangedTouchRay;
+  if (!entry || !ray) {
+    return {
+      state: addMessage(state, `Active spell ability "${effectId}" is not available.`, MessageLogCategory.System),
+      success: false
+    };
+  }
+
+  const dag = evaluateDnD35eEntityDAG(state, actorId);
+  if (ray.requiresStanceTag && !(dag?.selfTags.includes(ray.requiresStanceTag) ?? false)) {
+    return {
+      state: addMessage(
+        state,
+        `${entry.ability.name} requires switching ${entry.spellName} to the matching mode first.`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  const doctrine = getComponent(state, actorId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  if (!canUseTriggeredReactionThisRound(doctrine, effectId, ray.maxUsesPerRound)) {
+    return {
+      state: addMessage(state, `${entry.ability.name} has already been used this round.`, MessageLogCategory.System),
+      success: false
+    };
+  }
+
+  const pos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+  if (!pos) return { state, success: false };
+
+  return {
+    state: addMessage(
+      {
+        ...state,
+        targetingMode: {
+          active: true,
+          x: pos.x,
+          y: pos.y,
+          ...(pos.z !== undefined ? { z: pos.z } : {}),
+          maxRangeTiles: Math.max(1, Math.floor(ray.rangeFt / FEET_PER_GRID_SQUARE)),
+          context: {
+            verb: DND35E_SPELL_KEY.VerbSpellRayAttack,
+            spellId: parsed.spellId,
+            slotId: parsed.abilityId
+          }
+        }
+      },
+      `Select a target within ${ray.rangeFt} ft for ${entry.ability.name}.`,
+      MessageLogCategory.System
+    ),
+    success: true
+  };
+}
+
+/**
+ * Resolves a targeted ranged touch ray attack granted by an active timed spell
+ * (e.g., *Holy Star* Mode 3 *Fire Bolt* dealing `1d6 / 2 CL` max `10d6` fire damage).
+ *
+ * @param state Current GameState.
+ * @param actorId Caster entity ID.
+ * @param targetPos Targeted grid coordinate.
+ * @param spellId Parent active spell ID.
+ * @param abilityId Activated ability ID inside the parent spell.
+ * @param forcedAttackRoll Optional deterministic d20 roll for unit/regression testing.
+ * @returns Updated GameState and whether the action resolved.
+ */
+export function executeActiveSpellRayAttack(
+  state: GameState,
+  actorId: EntityId,
+  targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  spellId: string,
+  abilityId: string,
+  forcedAttackRoll?: number
+): { readonly state: GameState; readonly success: boolean } {
+  const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
+  const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const entry = findActiveSpellAbilityEntry(statusComp, sysContent, spellId, abilityId);
+  const ray = entry?.ability.rangedTouchRay;
+  const casterDag = evaluateDnD35eEntityDAG(state, actorId);
+  const casterPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+  if (!entry || !ray || !casterDag || !casterPos) {
+    return { state, success: false };
+  }
+
+  if (ray.requiresStanceTag && !casterDag.selfTags.includes(ray.requiresStanceTag)) {
+    return {
+      state: addMessage(
+        state,
+        `${entry.ability.name} requires the matching active ${entry.spellName} mode.`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  const triggerKey = `${DND35E_SPELL_KEY.EffectPrefixSpellAbility}${spellId}:${abilityId}`;
+  const doctrine = getComponent(state, actorId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  if (!canUseTriggeredReactionThisRound(doctrine, triggerKey, ray.maxUsesPerRound)) {
+    return {
+      state: addMessage(state, `${entry.ability.name} has already been used this round.`, MessageLogCategory.System),
+      success: false
+    };
+  }
+
+  const targetZ = targetPos.z ?? casterPos.z ?? 0;
+  const distFt = measureDnD35Distance3DFt(
+    casterPos.x,
+    casterPos.y,
+    casterPos.z ?? 0,
+    targetPos.x,
+    targetPos.y,
+    targetZ
+  );
+  if (distFt > ray.rangeFt) {
+    return {
+      state: addMessage(
+        state,
+        `${entry.ability.name} is out of range (${Math.round(distFt)} ft > ${ray.rangeFt} ft).`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  const occupants = getEntitiesAtPosition(state, targetPos.x, targetPos.y, targetZ);
+  const targetId =
+    occupants.find((id) => {
+      if (id === actorId) return false;
+      const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
+      return fighter !== undefined && fighter.hp > 0 && isHostile(state, actorId, id);
+    }) ??
+    occupants.find((id) => {
+      if (id === actorId) return false;
+      const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
+      return fighter !== undefined && fighter.hp > 0;
+    });
+
+  if (targetId === undefined) {
+    return {
+      state: addMessage(
+        state,
+        `No valid target at (${targetPos.x}, ${targetPos.y}) for ${entry.ability.name}.`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  let runningState = state;
+  const rawCasterDnd = getDnD35EntityData(runningState, actorId);
+  const effectiveBudget =
+    rawCasterDnd.actionBudget ??
+    (runningState.engineMode === EngineMode.RTwP ? hydrateEntityRoundActionBudget(runningState, actorId) : undefined);
+  if (effectiveBudget !== undefined && entry.ability.actionCost !== 'free' && entry.ability.actionCost !== 'none') {
+    const budgetRes = consumeActionCostFromBudget(effectiveBudget, entry.ability.actionCost);
+    if (!budgetRes.allowed) {
+      return {
+        state: addMessage(
+          runningState,
+          budgetRes.reason ?? `Cannot use ${entry.ability.name} right now.`,
+          MessageLogCategory.System
+        ),
+        success: false
+      };
+    }
+    runningState = setDnD35EntityData(runningState, actorId, {
+      ...rawCasterDnd,
+      actionBudget: budgetRes.budget
+    });
+  }
+
+  runningState = addComponent(runningState, actorId, incrementTriggeredReactionUse(doctrine, triggerKey));
+
+  const casterName = resolveEntityDisplayName(runningState, actorId, 'Caster');
+  const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+  const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+  const parentSpell = sysContent?.spells?.[spellId];
+  const spellEffectTags = parentSpell ? projectSpellEffectTags(parentSpell) : [CONSOLE_EFFECT_TAG.Spell];
+
+  if (ray.allowsSpellResistance && targetDag) {
+    const targetSr = resolveEffectiveResistanceAgainstEffect(runningState, targetId, 'magic', {
+      targetDndData: targetDag.dndData,
+      targetModifiers: targetDag.statModifiers,
+      targetSelfTags: targetDag.selfTags,
+      casterSelfTags: casterDag.selfTags,
+      effectTags: spellEffectTags
+    }).effectiveResistance;
+    if (targetSr > 0) {
+      const casterMods = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
+      const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
+      const penBonus = resolveTypedModifiers(srPenMods, {
+        selfTags: casterDag.selfTags,
+        targetTags: targetDag.selfTags,
+        effectTags: spellEffectTags
+      });
+      const penRes = rollResistancePenetrationCheck({
+        casterOrManifesterLevel: entry.casterLevel,
+        penetrationBonus: penBonus,
+        targetResistance: targetSr
+      });
+      if (!penRes.penetrated) {
+        runningState = addMessage(
+          runningState,
+          `${targetName}'s Spell Resistance (${targetSr}) resists ${entry.ability.name}!`,
+          MessageLogCategory.CombatMiss
+        );
+        return { state: runningState, success: true };
+      }
+    }
+  }
+
+  const strMod = casterDag.dagResult.effectiveAbilityModifiers.str;
+  const dexMod = casterDag.dagResult.effectiveAbilityModifiers.dex;
+  const rangedTouchBonus = casterDag.dagResult.attackBonus - strMod + dexMod;
+  const touchAc = targetDag?.dagResult.acBreakdown.touchAC ?? DND35E_BASE_AC;
+  const scaledDiceCount = ray.diceCountScaling ? evaluateSpellScalingRule(ray.diceCountScaling, entry.casterLevel) : 0;
+  const weaponDice = buildScaledDiceExpression(ray.damageDice, scaledDiceCount, 0);
+  const targetImmuneToCrits = (targetDag?.dndData.immunities ?? []).includes(DND35E_IMMUNITY_KEY.CriticalHits);
+
+  const rollRes = resolveAttackRoll({
+    attackBonus: rangedTouchBonus,
+    targetAC: touchAc,
+    weaponDice,
+    strModifier: 0,
+    handedness: 'one_handed',
+    flatDamageBonus: 0,
+    critThreatMin: DEFAULT_RANGED_TOUCH_CRIT_THREAT,
+    critMultiplier: DEFAULT_RANGED_TOUCH_CRIT_MULTIPLIER,
+    targetImmuneToCrits,
+    ...(forcedAttackRoll !== undefined ? { forcedAttackRoll } : {})
+  });
+
+  if (!rollRes.hit) {
+    runningState = addMessage(
+      runningState,
+      `${casterName}'s ${entry.ability.name} misses ${targetName} (${rollRes.totalAttackRoll} vs Touch AC ${touchAc}).`,
+      MessageLogCategory.CombatMiss
+    );
+    return { state: runningState, success: true };
+  }
+
+  const mitigated = applyMagicPsionicDamageMitigation(runningState, targetId, rollRes.totalDamage);
+  if (mitigated > 0) {
+    const existingDmg = getComponent(runningState, targetId, ComponentType.Damage) as DamageComponent | undefined;
+    runningState = addComponent(runningState, targetId, {
+      type: ComponentType.Damage,
+      instances: [
+        ...(existingDmg?.instances ?? []),
+        {
+          amount: mitigated,
+          sourceEntityId: actorId,
+          tags: [CONSOLE_EFFECT_TAG.Spell, ray.damageType, 'ray', 'ranged_touch', buildBypassTag(DR_BYPASS_KEY.All)]
+        }
+      ]
+    });
+    runningState = processDnD35eDamage(runningState);
+  }
+
+  runningState = addMessage(
+    runningState,
+    `${casterName}'s ${entry.ability.name} hits ${targetName} (${rollRes.totalAttackRoll} vs Touch AC ${touchAc}) for ${mitigated} ${ray.damageType} damage!`,
+    MessageLogCategory.CombatHit
+  );
+  return { state: runningState, success: true };
 }

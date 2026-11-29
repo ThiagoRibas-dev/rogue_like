@@ -1,0 +1,79 @@
+{
+  "hand_of_the_faithful": {
+    "id": "hand_of_the_faithful",
+    "name": "Hand of the Faithful",
+    "description": "Creates an invisible 10-ft-radius immobile emanation warded by your patron deity. Creatures who do not worship your deity or openly wear your deity's holy symbol must succeed on a Fortitude save upon entering or be stunned for 1 round.",
+    "level": 1,
+    "levelByClass": {
+      "cleric": 1,
+      "paladin": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_minute",
+    "range": "close",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "hand_of_the_faithful_field",
+        "fieldType": "field_hand_of_the_faithful",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": []
+      },
+      {
+        "type": "condition",
+        "unitId": "hand_of_the_faithful_stun",
+        "targetRole": "secondary_enemy",
+        "conditionId": "stunned",
+        "duration": "1 rounds",
+        "eachRoundSaveRetry": true,
+        "allowsSpellResistance": true,
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        },
+        "condition": {
+          "effectTagsNone": [
+            "relation:same_deity",
+            "relation:wears_caster_holy_symbol"
+          ]
+        },
+        "curesConditions": []
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "ward",
+      "deity_ward",
+      "stun"
+    ]
+  }
+}

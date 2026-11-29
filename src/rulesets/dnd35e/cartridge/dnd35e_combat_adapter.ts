@@ -24,12 +24,20 @@ import { executeCombatStrikeExchange, type StrikeManeuverOverlay } from '../comb
 import {
   evaluateVitalityStatus,
   mitigateIncomingDamage,
+  PHYSICAL_DAMAGE_TYPES,
   resolveEffectiveDamageReduction
 } from '../combat/damage_vitality.ts';
+import { dndFloor } from '../math/multipliers.ts';
 import { resolveEffectiveEnergyResistance } from '../combat/invariant_scaling.ts';
 import { evaluateOffTurnImmediateReactions } from '../combat/immediate_reactions.ts';
+import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
 import { applySrdObjectAttackDamage } from '../combat/object_durability_resolver.ts';
-import { DND35E_MANEUVER_KEY, DR_BYPASS_KEY, hasBypassTag } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_MANEUVER_KEY,
+  DND35E_RULE_KEY,
+  DR_BYPASS_KEY,
+  hasBypassTag
+} from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
@@ -388,7 +396,11 @@ export function processDnD35eDamage(state: GameState): GameState {
       continue;
     }
 
-    const defenderData = getDnD35EntityData(nextState, entityId);
+    const defenderDag = evaluateDnD35eEntityDAG(nextState, entityId);
+    const defenderData = defenderDag?.dndData ?? getDnD35EntityData(nextState, entityId);
+    const halvesWeaponDamage =
+      defenderDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.HalvesWeaponDamage && r.value === true) ??
+      false;
     let bufferableDamage = 0;
     let unbufferableDrainDamage = 0;
     let lastAttackerId: EntityId | undefined;
@@ -400,9 +412,18 @@ export function processDnD35eDamage(state: GameState): GameState {
         continue;
       }
       const dmgType = resolveDamageTypeFromTags(inst.tags);
+      const isPhysicalAttack =
+        PHYSICAL_DAMAGE_TYPES.includes(dmgType) &&
+        (inst.tags.includes('melee') ||
+          inst.tags.includes('ranged') ||
+          inst.tags.includes('weapon') ||
+          inst.tags.includes('physical'));
+      const preHalvedDamage = Math.max(0, inst.amount);
+      const effectiveRawDamage =
+        halvesWeaponDamage && isPhysicalAttack ? dndFloor(preHalvedDamage / 2) : preHalvedDamage;
       const effectiveDefenderDr = resolveEffectiveDamageReduction(defenderData);
       const mitigated = mitigateIncomingDamage({
-        rawDamage: Math.max(0, inst.amount),
+        rawDamage: effectiveRawDamage,
         damageType: dmgType,
         attackBypassTags: inst.tags,
         ...(effectiveDefenderDr !== undefined ? { damageReduction: effectiveDefenderDr } : {}),
@@ -447,21 +468,50 @@ export function processDnD35eDamage(state: GameState): GameState {
 
     const isPlayer = getComponent(nextState, entityId, ComponentType.Player) !== undefined;
     const conIsNull = defenderData.abilityScores.con.base === null;
-    const defenderDag = evaluateDnD35eEntityDAG(nextState, entityId);
+    const postDag = evaluateDnD35eEntityDAG(nextState, entityId) ?? defenderDag;
+    const suppressDeathThreshold =
+      postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SuppressHpDeathThreshold && r.value === true) ??
+      false;
+    const hasDiehard =
+      postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ActWhileNegativeHp && r.value === true) ??
+      false;
+    const autoStabilize =
+      postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.AutoStabilizeNegativeHp && r.value === true) ??
+      false;
+
+    let effectiveIsStable = defenderData.isStable;
+    if (newHp < 0 && !effectiveIsStable && autoStabilize) {
+      const latestDnd = getDnD35EntityData(nextState, entityId);
+      nextState = setDnD35EntityData(nextState, entityId, { ...latestDnd, isStable: true });
+      effectiveIsStable = true;
+    }
+
     const vitality = evaluateVitalityStatus(
       newHp,
       defenderData.nonlethalDamage,
-      defenderData.isStable,
+      effectiveIsStable,
       conIsNull,
-      defenderDag?.dagResult.deathHpThreshold
+      postDag?.dagResult.deathHpThreshold,
+      { suppressDeathThreshold, hasDiehard }
     );
 
-    if (vitality.status === 'dead' || (!isPlayer && newHp <= 0)) {
-      nextState = addComponent(nextState, entityId, {
-        type: ComponentType.Death,
+    if (vitality.status === 'dead' || (!isPlayer && newHp <= 0 && !suppressDeathThreshold)) {
+      const interception = evaluateLethalDamageInterception({
+        state: nextState,
+        entityId,
+        newHp,
         ...(lastAttackerId !== undefined ? { killerId: lastAttackerId } : {}),
-        ...(lastInteraction !== undefined ? { interaction: lastInteraction } : {})
+        ...(lastInteraction !== undefined ? { interaction: lastInteraction } : {}),
+        ...(postDag !== undefined ? { defenderDag: postDag } : {})
       });
+      nextState = interception.state;
+      if (!interception.deathPrevented) {
+        nextState = addComponent(nextState, entityId, {
+          type: ComponentType.Death,
+          ...(lastAttackerId !== undefined ? { killerId: lastAttackerId } : {}),
+          ...(lastInteraction !== undefined ? { interaction: lastInteraction } : {})
+        });
+      }
     }
   }
   return nextState;

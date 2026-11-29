@@ -1,0 +1,91 @@
+{
+  "divine_insight": {
+    "id": "divine_insight",
+    "name": "Divine Insight",
+    "sourceOrigin": "non_srd",
+    "description": "Imbues your senses with divine foresight. Before making any single skill check during the duration, you may discharge the spell as an immediate action to gain an insight bonus equal to 5 + your caster level (maximum +15).",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "paladin": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "discharge_buff",
+        "unitId": "divine_insight_discharge",
+        "targetRole": "primary_target",
+        "triggerWindows": [
+          "on_skill_check"
+        ],
+        "durationRoundsAfterDischarge": 0,
+        "actionCost": "immediate",
+        "statScalingRules": {
+          "all_skills": {
+            "baseValue": 5,
+            "perCL": 1,
+            "clStepInterval": 1,
+            "startAboveCL": 0,
+            "minCap": 5,
+            "maxCap": 15
+          }
+        },
+        "effectBundle": {
+          "bundleId": "divine_insight_bundle",
+          "name": "Divine Insight",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "divine_insight_skill",
+              "target": "all_skills",
+              "value": 5,
+              "type": "insight"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "divine_insight_ready"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "divination",
+      "discharge_buff",
+      "insight",
+      "skill"
+    ]
+  }
+}

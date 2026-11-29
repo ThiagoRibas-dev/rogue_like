@@ -1,6 +1,8 @@
 import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { resolveCardinalFacingVector } from '../../../systems/movement_footprint.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
@@ -13,15 +15,18 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { DND35E_BREATH_KEY } from '../constants/protocol_keys.constants.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
   findActorBreathWeaponPoolDescriptor,
   resolveActorBreathWeaponModes,
   resolveDragonTierSnapshot
 } from '../families/dragon_tier_effects.ts';
+import { computeAoEAffectedSquares } from '../magic/aoe_rest.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
+import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { AbilityId, DnD35ConditionId, DnD35EntityData, DnD35ResolvedActorStats } from '../types/dnd35e.types.ts';
 import {
@@ -36,19 +41,27 @@ import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
 
 export { BREATH_WEAPON_POOL_PREFIX, findActorBreathWeaponPoolDescriptor, resolveActorBreathWeaponModes };
 
-/** Standard SRD cone length at Medium size when not overridden (`15 ft`). */
+/** Standard SRD cone length at Medium size when not overridden (`30 ft`). */
 const DEFAULT_BREATH_RANGE_FT = 30;
 /** Standard half-HD divisor (`2`) for Breath Weapon Save DC `10 + floor(HD / 2) + abilityMod`. */
 const BREATH_DC_HD_DIVISOR = 2;
-/** Ongoing Entangling Exhalation status duration fallback if dice roll < 1 (`1`). */
+/** Ongoing meta-breath burn duration fallback if dice roll < 1 (`1`). */
 const MIN_ENTANGLING_DURATION_ROUNDS = 1;
 
 /** Optional runtime parameters for deterministic tests or targeted breath casts. */
 export interface BreathWeaponExecutionOptions {
   readonly targetEntityId?: EntityId | undefined;
+  readonly targetPos?: { readonly x: number; readonly y: number } | undefined;
   readonly forcedSaveRoll?: number | undefined;
   readonly forcedRechargeRoll?: number | undefined;
   readonly forceEntangle?: boolean | undefined;
+}
+
+/** Canonical SPOC formula for ability-damage breath modes (e.g., Gold Dragon *Weakening Gas*: `1` STR/age tier). */
+export function computeBreathAbilityDamageCount(mode: DnD35BreathWeaponMode, currentTierIndex: number): number {
+  if (mode.abilityDamageFixed !== undefined) return Math.max(1, mode.abilityDamageFixed);
+  const divisor = Math.max(1, mode.abilityDamagePerTwoTiers ?? 2);
+  return Math.max(1, Math.ceil(Math.max(1, currentTierIndex) / divisor));
 }
 
 /** Returns all declarative meta-breath feats (e.g. *Entangling Exhalation*) owned by the actor. */
@@ -70,11 +83,15 @@ export function collectActorMetaBreathFeats(
   return out;
 }
 
-function findActiveMetaBreathFeat(
+function collectActiveMetaBreathFeats(
   dndData: DnD35EntityData,
-  sysContent: DnD35SystemContent
-): DnD35FeatDefinition | undefined {
-  return collectActorMetaBreathFeats(dndData, sysContent)[0];
+  sysContent: DnD35SystemContent,
+  forceAll = false
+): ReadonlyArray<DnD35FeatDefinition> {
+  const owned = collectActorMetaBreathFeats(dndData, sysContent);
+  if (forceAll) return owned;
+  const activeSet = new Set(dndData.activeMetaBreathFeatIds ?? []);
+  return owned.filter((f) => activeSet.has(f.id));
 }
 
 /** Builds canonical semantic tags for a breath weapon mode (`breath_weapon`, `breath:<id>`, energy types, `damage_mode:nonlethal`). */
@@ -117,13 +134,17 @@ export function executeMetaBreathToggle(
   const dndData = getDnD35EntityData(state, actorId);
   const sysContent = getDnD35SystemContent(state.campaign);
   const featDef = sysContent?.feats?.[featId];
-  const nextActive = !(dndData.entanglingExhalationActive === true);
+  const currentActive = dndData.activeMetaBreathFeatIds ?? [];
+  const nextActive = !currentActive.includes(featId);
+  const nextIds = nextActive
+    ? Array.from(new Set([...currentActive, featId]))
+    : currentActive.filter((id) => id !== featId);
   let nextState = setDnD35EntityData(state, actorId, {
     ...dndData,
-    entanglingExhalationActive: nextActive
+    activeMetaBreathFeatIds: nextIds
   });
   const actorName = resolveEntityDisplayName(nextState, actorId, 'Creature');
-  const label = featDef?.name ?? 'Entangling Exhalation';
+  const label = featDef?.name ?? featId;
   nextState = addMessage(
     nextState,
     `${actorName} ${nextActive ? 'prepares' : 'disarms'} ${label} for next breath weapon.`,
@@ -162,12 +183,24 @@ export function processTurnStartBreathAndOngoingEffects(state: GameState, entity
 
   const statuses = getComponent(nextState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   const ongoingEffects = (statuses?.activeEffects ?? []).filter(
-    (e) => e.duration > 0 && e.effectId.startsWith('entangling_exhalation_burn:')
+    (e) =>
+      e.duration > 0 &&
+      (e.effectId.startsWith(DND35E_BREATH_KEY.MetaBreathBurnPrefix) || e.ongoingBurn !== undefined)
   );
   for (const eff of ongoingEffects) {
-    const parts = eff.effectId.split(':');
-    const diceExpr = parts[1] ?? '1d6';
-    const energyType = parts[2] ?? 'fire';
+    let diceExpr = '1d6';
+    let energyType = 'fire';
+    let sourceTag = 'breath_weapon';
+    if (eff.ongoingBurn !== undefined) {
+      diceExpr = eff.ongoingBurn.damageDice;
+      energyType = eff.ongoingBurn.damageType;
+      sourceTag = 'spell';
+    } else if (eff.effectId.startsWith(DND35E_BREATH_KEY.MetaBreathBurnPrefix)) {
+      const payload = eff.effectId.slice(DND35E_BREATH_KEY.MetaBreathBurnPrefix.length);
+      const parts = payload.split(':');
+      diceExpr = parts[0] ?? '1d6';
+      energyType = parts[1] ?? 'fire';
+    }
     const burnDmg = Math.max(1, evaluateDiceExpression(diceExpr).total);
     const existingDmg = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
     nextState = addComponent(nextState, entityId, {
@@ -177,14 +210,14 @@ export function processTurnStartBreathAndOngoingEffects(state: GameState, entity
         {
           amount: burnDmg,
           sourceEntityId: eff.sourceEntityId,
-          tags: ['breath_weapon', 'ongoing', energyType]
+          tags: [sourceTag, 'ongoing', energyType]
         }
       ]
     });
     const targetName = resolveEntityDisplayName(nextState, entityId, 'Creature');
     nextState = addMessage(
       nextState,
-      `${targetName} takes ${burnDmg} ${energyType} damage from Entangling Exhalation.`,
+      `${targetName} takes ${burnDmg} ${energyType} damage from ${eff.displayName ?? 'ongoing burn'}.`,
       MessageLogCategory.CombatHit
     );
     nextState = processDnD35eDamage(nextState);
@@ -206,7 +239,12 @@ export function executeDragonBreathWeaponMode(
 ): GameState {
   const sysContent = getDnD35SystemContent(state.campaign);
   const dndData = getDnD35EntityData(state, actorId);
-  const { modes, currentTierIndex, tierBreathDiceCount } = resolveActorBreathWeaponModes(dndData, sysContent);
+  const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const { modes, currentTierIndex, tierBreathDiceCount } = resolveActorBreathWeaponModes(
+    dndData,
+    sysContent,
+    statusComp
+  );
   const mode = modes.find((m) => m.modeId === modeId);
   if (!mode || !sysContent) return state;
 
@@ -225,16 +263,17 @@ export function executeDragonBreathWeaponMode(
     dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
   );
   const breathTags = buildBreathWeaponEffectTags(mode);
-  const saveDc = resolveBreathWeaponSaveDc(dndData, mode, totalHd, dag, sysContent);
+  const saveDc = mode.dcOverride ?? resolveBreathWeaponSaveDc(dndData, mode, totalHd, dag, sysContent);
 
-  const metaFeat = findActiveMetaBreathFeat(dndData, sysContent);
-  const useEntangle =
-    (options?.forceEntangle ?? dndData.entanglingExhalationActive === true) &&
-    metaFeat?.metaBreathProfile !== undefined;
-  const metaProfile = useEntangle ? metaFeat?.metaBreathProfile : undefined;
+  const activeMetaFeats = collectActiveMetaBreathFeats(dndData, sysContent, options?.forceEntangle === true);
+  const activeMetaProfiles = activeMetaFeats
+    .map((f) => f.metaBreathProfile)
+    .filter((p): p is NonNullable<typeof p> => p !== undefined);
+  const metaDamageMultiplier = activeMetaProfiles.reduce((acc, p) => acc * p.damageMultiplier, 1);
+  const metaExtraCooldown = activeMetaProfiles.reduce((acc, p) => acc + p.extraCooldownRounds, 0);
 
   const rechargeRoll = options?.forcedRechargeRoll ?? Math.max(1, evaluateDiceExpression(mode.rechargeDice).total);
-  const totalCooldown = rechargeRoll + (metaProfile?.extraCooldownRounds ?? 0);
+  const totalCooldown = rechargeRoll + metaExtraCooldown;
 
   const raceDef = dndData.raceId ? sysContent.races[dndData.raceId] : undefined;
   const tierSnap =
@@ -283,13 +322,55 @@ export function executeDragonBreathWeaponMode(
   if (options?.targetEntityId !== undefined) {
     targets.push(options.targetEntityId);
   } else {
+    let aoeTileSet: ReadonlySet<string> | undefined;
+    if (actorPos && (mode.shape === 'cone' || mode.shape === 'line')) {
+      const fw = actorPos.footprintWidth ?? 1;
+      const fh = actorPos.footprintHeight ?? 1;
+      const rawAim = options?.targetPos;
+      const facingVec = resolveCardinalFacingVector(actorPos.facing);
+      const dirX =
+        rawAim && (rawAim.x !== actorPos.x || rawAim.y !== actorPos.y) ? rawAim.x - actorPos.x : facingVec.dx;
+      const dirY =
+        rawAim && (rawAim.x !== actorPos.x || rawAim.y !== actorPos.y) ? rawAim.y - actorPos.y : facingVec.dy;
+      const originX = dirX > 0 ? actorPos.x + fw - 1 : dirX < 0 ? actorPos.x : actorPos.x + Math.floor((fw - 1) / 2);
+      const originY = dirY > 0 ? actorPos.y + fh - 1 : dirY < 0 ? actorPos.y : actorPos.y + Math.floor((fh - 1) / 2);
+      const origin = { x: originX, y: originY };
+      const tileRadius = Math.max(1, dndFloor(breathRangeFt / FEET_PER_GRID_SQUARE));
+      const len = Math.hypot(dirX, dirY) || 1;
+      const aimTarget =
+        mode.shape === 'line'
+          ? {
+              x: origin.x + Math.round((dirX / len) * tileRadius),
+              y: origin.y + Math.round((dirY / len) * tileRadius)
+            }
+          : rawAim && (rawAim.x !== origin.x || rawAim.y !== origin.y)
+            ? rawAim
+            : { x: origin.x + Math.sign(dirX || 1), y: origin.y + Math.sign(dirY) };
+      const isWallAt = (x: number, y: number): boolean =>
+        !isInMapBounds(nextState.map, x, y) || !(getTileDefAt(nextState, x, y)?.transparent ?? false);
+      const affectedSquares = computeAoEAffectedSquares(mode.shape, origin, aimTarget, breathRangeFt, isWallAt);
+      aoeTileSet = new Set(affectedSquares.map((sq) => `${sq.x},${sq.y}`));
+    }
+
     for (const candId of nextState.entities) {
       if (candId === actorId) continue;
       const fighter = getComponent(nextState, candId, ComponentType.Fighter) as FighterComponent | undefined;
       const candPos = getComponent(nextState, candId, ComponentType.Position) as PositionComponent | undefined;
       if (!fighter || fighter.hp <= 0 || !candPos) continue;
       if (!isHostile(nextState, actorId, candId)) continue;
-      if (actorPos) {
+      if (aoeTileSet) {
+        const cw = candPos.footprintWidth ?? 1;
+        const ch = candPos.footprintHeight ?? 1;
+        let overlaps = false;
+        for (let oy = 0; oy < ch && !overlaps; oy++) {
+          for (let ox = 0; ox < cw && !overlaps; ox++) {
+            if (aoeTileSet.has(`${candPos.x + ox},${candPos.y + oy}`)) {
+              overlaps = true;
+            }
+          }
+        }
+        if (!overlaps) continue;
+      } else if (actorPos) {
         const distFt = measureFootprintToFootprintDistanceFt(
           actorPos.x,
           actorPos.y,
@@ -340,7 +421,8 @@ export function executeDragonBreathWeaponMode(
 
     if (mode.effectKind === 'damage') {
       const rolledRaw = Math.max(1, evaluateDiceExpression(`${baseDiceCount}${mode.dieType}`).total);
-      const afterMetaRaw = metaProfile ? Math.max(1, Math.floor(rolledRaw * metaProfile.damageMultiplier)) : rolledRaw;
+      const afterMetaRaw =
+        activeMetaProfiles.length > 0 ? Math.max(1, Math.floor(rolledRaw * metaDamageMultiplier)) : rolledRaw;
       const finalAmt = Math.floor(afterMetaRaw * saveRes.damageMultiplier);
       if (finalAmt > 0) {
         const types = mode.damageTypes.length > 0 ? mode.damageTypes : ['untyped'];
@@ -365,7 +447,8 @@ export function executeDragonBreathWeaponMode(
         );
         nextState = processDnD35eDamage(nextState);
 
-        if (metaProfile?.applyConditionId) {
+        for (const metaProfile of activeMetaProfiles) {
+          if (!metaProfile.applyConditionId) continue;
           const entRounds = Math.max(
             MIN_ENTANGLING_DURATION_ROUNDS,
             metaProfile.durationDice ? evaluateDiceExpression(metaProfile.durationDice).total : 1
@@ -378,25 +461,27 @@ export function executeDragonBreathWeaponMode(
           nextState = applyStatusEffect(nextState, tid, metaProfile.applyConditionId, entRounds, actorId, undefined, {
             displayName: metaProfile.name,
             linkedConditionId: metaProfile.applyConditionId,
+            replaceExisting: true,
             polarity: 'debuff'
           });
           if (metaProfile.ongoingDamageDice && types[0]) {
             nextState = applyStatusEffect(
               nextState,
               tid,
-              `entangling_exhalation_burn:${metaProfile.ongoingDamageDice}:${types[0]}`,
+              `${DND35E_BREATH_KEY.MetaBreathBurnPrefix}${metaProfile.ongoingDamageDice}:${types[0]}`,
               entRounds,
               actorId,
               undefined,
               {
                 displayName: `${metaProfile.name} Burn`,
+                replaceExisting: true,
                 polarity: 'debuff'
               }
             );
           }
           nextState = addMessage(
             nextState,
-            `${tName} becomes entangled for ${entRounds} round(s) by ${metaProfile.name}!`,
+            `${tName} becomes ${metaProfile.applyConditionId} for ${entRounds} round(s) by ${metaProfile.name}!`,
             MessageLogCategory.CombatHit
           );
         }
@@ -420,8 +505,7 @@ export function executeDragonBreathWeaponMode(
     }
 
     if (mode.effectKind === 'ability_damage' && mode.abilityDamageStat) {
-      const dmgCount =
-        mode.abilityDamageFixed ?? Math.max(1, dndFloor(currentTierIndex / (mode.abilityDamagePerTwoTiers ?? 2)) + 1);
+      const dmgCount = computeBreathAbilityDamageCount(mode, currentTierIndex);
       const tDnd = getDnD35EntityData(nextState, tid);
       const abState = tDnd.abilityScores[mode.abilityDamageStat];
       if (abState.base !== null) {
@@ -454,6 +538,7 @@ export function executeDragonBreathWeaponMode(
       nextState = applyStatusEffect(nextState, tid, mode.applyConditionId, totalDur, actorId, undefined, {
         displayName: mode.name,
         linkedConditionId: mode.applyConditionId,
+        replaceExisting: true,
         polarity: 'debuff'
       });
       nextState = addMessage(
@@ -461,22 +546,6 @@ export function executeDragonBreathWeaponMode(
         `${tName} is afflicted with ${mode.applyConditionId} for ${totalDur} round(s) by ${mode.name}!`,
         MessageLogCategory.CombatHit
       );
-      if (metaProfile?.applyConditionId && metaProfile.applyConditionId !== mode.applyConditionId) {
-        const entDur = Math.max(
-          MIN_ENTANGLING_DURATION_ROUNDS,
-          metaProfile.durationDice ? evaluateDiceExpression(metaProfile.durationDice).total : 1
-        );
-        const curTDnd = getDnD35EntityData(nextState, tid);
-        nextState = setDnD35EntityData(nextState, tid, {
-          ...curTDnd,
-          conditions: applyConditionWithEscalation(curTDnd.conditions, metaProfile.applyConditionId as DnD35ConditionId)
-        });
-        nextState = applyStatusEffect(nextState, tid, metaProfile.applyConditionId, entDur, actorId, undefined, {
-          displayName: metaProfile.name,
-          linkedConditionId: metaProfile.applyConditionId,
-          polarity: 'debuff'
-        });
-      }
     }
   }
 

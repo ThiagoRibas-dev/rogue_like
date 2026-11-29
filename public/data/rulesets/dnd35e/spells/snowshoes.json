@@ -1,0 +1,87 @@
+{
+  "snowshoes": {
+    "id": "snowshoes",
+    "name": "Snowshoes",
+    "sourceOrigin": "non_srd",
+    "description": "The subject gains a +10 foot enhancement bonus to land speed and ignores movement penalties caused by snow and ice terrain.",
+    "level": 1,
+    "levelByClass": {
+      "cleric": 1,
+      "druid": 1,
+      "ranger": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "single_creature"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "snowshoes_buff",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "snowshoes_bundle",
+          "name": "Snowshoes",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "snowshoes_speed",
+              "target": "speed",
+              "value": 10,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [
+            {
+              "id": "snowshoes_ignore_ice",
+              "ruleKey": "ignore_difficult_terrain:snow_ice",
+              "value": true,
+              "priority": 10
+            }
+          ],
+          "grantedTags": [
+            "snowshoes_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "mobility",
+      "buff"
+    ]
+  }
+}

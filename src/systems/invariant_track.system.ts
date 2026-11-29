@@ -109,7 +109,7 @@ export function markInvariantTrackViolated(
       Math.max(1, target.breakDurationTurns ?? 10),
       entityId,
       undefined,
-      { displayName: `${target.label} Breach`, polarity: 'debuff' }
+      { displayName: `${target.label} Breach`, polarity: 'debuff', replaceExisting: true }
     );
   }
   const actorName = resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`);

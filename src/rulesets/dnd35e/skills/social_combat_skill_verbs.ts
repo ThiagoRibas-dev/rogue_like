@@ -25,6 +25,7 @@ import {
   DEMORALIZE_BASE_DC,
   evaluateActorSkillCheck,
   FAVORABLE_SOCIAL_MARKUP_MODIFIER,
+  resolveActorSkillCheckWithReactions,
   resolveActorWisModFromDAG,
   saveEntityDnD35Data,
   UNFAVORABLE_SOCIAL_MARKUP_MODIFIER
@@ -46,14 +47,14 @@ export function resolveSocialCombatSkillVerb(
         };
       }
       const npcId = intent.target.entityId;
-      const { check } = evaluateActorSkillCheck(
+      const { state: afterSkillState, check } = resolveActorSkillCheckWithReactions(
         state,
         intent.entityId,
         'diplomacy',
         DIPLOMACY_INDIFFERENT_TO_FRIENDLY_DC
       );
       const currentAttitude: AttitudeTier =
-        (getComponent(state, npcId, ComponentType.Attitude) as AttitudeComponent | undefined)?.attitude ??
+        (getComponent(afterSkillState, npcId, ComponentType.Attitude) as AttitudeComponent | undefined)?.attitude ??
         'indifferent';
       const diplomacyResult = resolveDiplomacyCheck(currentAttitude, check.totalRoll);
       const isFavorable =
@@ -61,7 +62,7 @@ export function resolveSocialCombatSkillVerb(
         diplomacyResult.newAttitude === 'friendly' ||
         diplomacyResult.newAttitude === 'helpful';
 
-      let nextState = addComponent(state, npcId, {
+      let nextState = addComponent(afterSkillState, npcId, {
         type: ComponentType.Attitude,
         attitude: diplomacyResult.newAttitude
       });
@@ -104,13 +105,18 @@ export function resolveSocialCombatSkillVerb(
         };
       }
       const npcId = intent.target.entityId;
-      const { check } = evaluateActorSkillCheck(state, intent.entityId, 'intimidate', DEMORALIZE_BASE_DC);
-      const { dndData: npcDnd } = evaluateActorSkillCheck(state, npcId, 'sense_motive', 0, 'take10');
+      const { state: afterSkillState, check } = resolveActorSkillCheckWithReactions(
+        state,
+        intent.entityId,
+        'intimidate',
+        DEMORALIZE_BASE_DC
+      );
+      const { dndData: npcDnd } = evaluateActorSkillCheck(afterSkillState, npcId, 'sense_motive', 0, 'take10');
       const npcChassis = aggregateProgressionChassis(npcDnd.tracks, 0);
-      const npcWisMod = resolveActorWisModFromDAG(state, npcId);
+      const npcWisMod = resolveActorWisModFromDAG(afterSkillState, npcId);
 
       const success = resolveDemoralizeCheck(check.totalRoll, Math.max(1, npcChassis.totalHD), npcWisMod);
-      let nextState = state;
+      let nextState = afterSkillState;
 
       if (success) {
         const updatedConditions: ReadonlyArray<DnD35ConditionId> = npcDnd.conditions.includes('shaken')
@@ -160,9 +166,14 @@ export function resolveSocialCombatSkillVerb(
         };
       }
       const npcId = intent.target.entityId;
-      const { check: bluffCheck } = evaluateActorSkillCheck(state, intent.entityId, 'bluff', 0);
-      const { check: npcSenseCheck, dndData: npcDnd } = evaluateActorSkillCheck(
+      const { state: afterSkillState, check: bluffCheck } = resolveActorSkillCheckWithReactions(
         state,
+        intent.entityId,
+        'bluff',
+        0
+      );
+      const { check: npcSenseCheck, dndData: npcDnd } = evaluateActorSkillCheck(
+        afterSkillState,
         npcId,
         'sense_motive',
         0,
@@ -182,7 +193,7 @@ export function resolveSocialCombatSkillVerb(
       const npcWisMod = npcSenseCheck.totalModifier - npcSenseCheck.wholeRanks - npcSenseCheck.synergyBonus;
 
       const success = resolveFeintCheck(feintTotal, npcSenseCheck.totalModifier, npcChassis.totalBab, npcWisMod);
-      let nextState = state;
+      let nextState = afterSkillState;
 
       if (success) {
         const updatedConditions: ReadonlyArray<DnD35ConditionId> = npcDnd.conditions.includes('flat_footed')

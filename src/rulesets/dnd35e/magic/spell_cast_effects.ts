@@ -17,10 +17,16 @@ import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
 import {
   ComponentType,
+  type ActiveStatusBreathModeDescriptor,
+  type ActiveStatusContingency,
+  type ActiveStatusDischargePayload,
+  type ActiveStatusModifierCondition,
+  type ActiveStatusModifierEntry,
   type DamageComponent,
   type FighterComponent,
   type ItemComponent,
   type ItemOverlayEntry,
+  type ItemOverlayTriggerDescriptor,
   type MovementModes,
   type PositionComponent,
   type PropertyOverlayComponent,
@@ -38,15 +44,21 @@ import {
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
 import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
+import { evaluateSimpleDurationRounds } from '../combat/item_overlay_triggers.ts';
 import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
 import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
-import { evaluateDiceExpression } from '../math/dice.ts';
+import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import {
   measureFootprintToFootprintDistanceFt,
   syncDnD35eActorSpatialFootprint
 } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
+import {
+  applyAbilityScoreLoss,
+  computeEffectiveAbilityScore,
+  evaluateAbilityCollapseState
+} from '../abilities.ts';
 import {
   ALL_ABILITY_IDS,
   type AbilityScoresRecord,
@@ -59,6 +71,7 @@ import type { DnD35SpellDefinition, DnD35SpellEffectUnit } from '../types/system
 import { evaluateMetamagicDamage, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
 import { applyMagicPsionicDamageMitigation } from './resistance_resolver.ts';
 import { applySpecialSpellUnit } from './spell_cast_units.ts';
+import { initializeSpellTurningPool } from './spell_turning.ts';
 import {
   evaluateSpellScalingRule,
   materializeSpellUnitModifiers,
@@ -263,7 +276,7 @@ function applyLimbSpellOverlay(params: {
   return nextState;
 }
 
-function buildScaledDiceExpression(baseDice: string, scaledDiceCount: number, scaledFlat: number): string {
+export function buildScaledDiceExpression(baseDice: string, scaledDiceCount: number, scaledFlat: number): string {
   const normalized = baseDice.replace(/\s+/g, '');
   if (normalized === '0') {
     return String(scaledFlat);
@@ -338,6 +351,15 @@ interface AppliedTargetSpellEffectsTracker {
     readonly unit: Extract<DnD35SpellEffectUnit, { type: 'condition' }>;
   }>;
   hasAbilityHarm: boolean;
+  contingency?: ActiveStatusContingency | undefined;
+  dischargePayload?: ActiveStatusDischargePayload | undefined;
+  remainingTurnLevels?: number | undefined;
+  modalRequiredStanceTag?: string | undefined;
+  expireTurningWhenDepleted?: boolean | undefined;
+  modalSpellId?: string | undefined;
+  activeModeId?: string | undefined;
+  dynamicEnergyResistances?: Record<string, number> | undefined;
+  grantedBreathModes?: ActiveStatusBreathModeDescriptor[] | undefined;
 }
 
 function applySingleSpellUnit(
@@ -391,14 +413,88 @@ function applySingleSpellUnit(
             false);
         totalAmt = hasMettle ? 0 : Math.floor(totalAmt / 2);
       }
-      return queueDamageOnEntity(runningState, targetId, casterId, totalAmt, unit.damageType);
+      runningState = queueDamageOnEntity(runningState, targetId, casterId, totalAmt, unit.damageType);
+      if (!saved && unit.ongoingBurnOnFailedSave) {
+        const burnCfg = unit.ongoingBurnOnFailedSave;
+        const burnDag = evaluateDnD35eEntityDAG(runningState, targetId);
+        const isImmuneToBurnType =
+          (burnDag?.dndData.immunities ?? []).includes(burnCfg.damageType) ||
+          (burnDag?.dndData.energyResistance?.[burnCfg.damageType] ?? 0) >= 999;
+        if (!isImmuneToBurnType) {
+          const burnDur = burnCfg.durationRounds * (metamagic.extend ? EXTEND_METAMAGIC_DURATION_MULTIPLIER : 1);
+          runningState = applyStatusEffect(runningState, targetId, `${burnCfg.statusId}:${spell.id}`, burnDur, casterId, undefined, {
+            displayName: burnCfg.displayName ?? `${spell.name} Burn`,
+            polarity: 'debuff',
+            color: POLARITY_COLORS.debuff,
+            sourcePath: `spell:${spell.id}:${castId}/unit:${unit.unitId}:burn`,
+            casterLevel,
+            ongoingBurn: {
+              damageDice: burnCfg.damageDice,
+              damageType: burnCfg.damageType
+            },
+            replaceExisting: true
+          });
+          runningState = addMessage(
+            runningState,
+            `${resolveEntityDisplayName(runningState, targetId, 'Target')} catches fire (${burnCfg.damageDice} ${burnCfg.damageType}/rd)!`,
+            MessageLogCategory.CombatHit
+          );
+        }
+      }
+      return runningState;
     }
 
     case 'healing': {
       const flatBonus = unit.flatBonusScaling ? evaluateSpellScalingRule(unit.flatBonusScaling, casterLevel) : 0;
+      const projectiles = unit.projectileCountScaling
+        ? Math.max(1, evaluateSpellScalingRule(unit.projectileCountScaling, casterLevel))
+        : 1;
       const expr = buildScaledDiceExpression(unit.dice, 0, flatBonus);
       const unitMeta = unit.metamagicScalable ? metamagic : undefined;
-      let amount = Math.max(1, evaluateMetamagicDamage(expr, unitMeta).totalDamage);
+      const targetDnd = getDnD35EntityData(runningState, targetId);
+      const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+      const isUndead =
+        targetDnd.creatureType === 'undead' ||
+        (targetDag?.selfTags.includes('type:undead') ?? false) ||
+        (targetDag?.selfTags.includes('undead') ?? false);
+      if (isUndead && unit.invertsForUndead) {
+        let totalHostileDmg = 0;
+        if (unit.requiresRangedTouchForHostile && isHostile(runningState, casterId, targetId)) {
+          const casterDag = evaluateDnD35eEntityDAG(runningState, casterId);
+          const dexMod = casterDag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
+          const rayAtkBonus = ctx.totalBab + dexMod;
+          const touchAc = targetDag?.dagResult.acBreakdown.touchAC ?? 10;
+          let hitCount = 0;
+          for (let p = 0; p < projectiles; p++) {
+            const atkRoll = rollD20('attack', rayAtkBonus);
+            if (atkRoll.isAutoSuccess || (!atkRoll.isAutoFailure && atkRoll.total >= touchAc)) {
+              hitCount++;
+              const rayDmg = Math.max(1, evaluateMetamagicDamage(expr, unitMeta).totalDamage);
+              totalHostileDmg += atkRoll.naturalRoll === 20 ? rayDmg * 2 : rayDmg;
+            }
+          }
+          if (hitCount === 0) {
+            return addMessage(
+              runningState,
+              `${spell.name}: All ${projectiles} ray(s) miss ${resolveEntityDisplayName(runningState, targetId, 'target')} (Touch AC ${touchAc}).`,
+              MessageLogCategory.CombatMiss
+            );
+          }
+        } else {
+          for (let p = 0; p < projectiles; p++) {
+            totalHostileDmg += Math.max(1, evaluateMetamagicDamage(expr, unitMeta).totalDamage);
+          }
+          if (saved && saveEffect === 'half') {
+            totalHostileDmg = Math.floor(totalHostileDmg / 2);
+          }
+        }
+        return queueDamageOnEntity(runningState, targetId, casterId, totalHostileDmg, 'positive');
+      }
+
+      let amount = 0;
+      for (let p = 0; p < projectiles; p++) {
+        amount += Math.max(1, evaluateMetamagicDamage(expr, unitMeta).totalDamage);
+      }
       const hymnBonus = resolveHealingHymnBonus(runningState, casterId);
       if (hymnBonus > 0) {
         amount += hymnBonus;
@@ -410,15 +506,6 @@ function applySingleSpellUnit(
       }
       if (saved && saveEffect === 'half') {
         amount = Math.floor(amount / 2);
-      }
-      const targetDnd = getDnD35EntityData(runningState, targetId);
-      const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
-      const isUndead =
-        targetDnd.creatureType === 'undead' ||
-        (targetDag?.selfTags.includes('type:undead') ?? false) ||
-        (targetDag?.selfTags.includes('undead') ?? false);
-      if (isUndead && unit.invertsForUndead) {
-        return queueDamageOnEntity(runningState, targetId, casterId, amount, 'positive');
       }
       if (unit.isTemporaryHp) {
         const nextTemp = Math.max(targetDnd.tempHp, amount);
@@ -442,6 +529,47 @@ function applySingleSpellUnit(
       tracker.modifiers.push(...unitMods);
       for (const gTag of unit.effectBundle.grantedTags) {
         if (!tracker.grantedTags.includes(gTag)) tracker.grantedTags.push(gTag);
+      }
+      if (unit.chosenEnergyResistance) {
+        const cfg = unit.chosenEnergyResistance;
+        const requestedElem = ctx.subTarget?.kind === 'energy_type' ? ctx.subTarget.energyType : undefined;
+        const chosenElement =
+          requestedElem && cfg.allowedElements.includes(requestedElem as typeof cfg.defaultElement)
+            ? requestedElem
+            : cfg.defaultElement;
+        let resistVal = 0;
+        if (cfg.tiers && cfg.tiers.length > 0) {
+          for (const tier of cfg.tiers) {
+            if (casterLevel >= tier.minCl && tier.value > resistVal) {
+              resistVal = tier.value;
+            }
+          }
+        } else if (cfg.scaling) {
+          resistVal = Math.max(0, evaluateSpellScalingRule(cfg.scaling, casterLevel));
+        }
+        if (resistVal > 0) {
+          const prevResMap = tracker.dynamicEnergyResistances ?? {};
+          tracker.dynamicEnergyResistances = {
+            ...prevResMap,
+            [chosenElement]: Math.max(prevResMap[chosenElement] ?? 0, resistVal)
+          };
+          runningState = addMessage(
+            runningState,
+            `${spell.name} grants ${chosenElement} resistance ${resistVal} to ${resolveEntityDisplayName(runningState, targetId, 'Target')}.`,
+            MessageLogCategory.System
+          );
+        }
+      }
+      const toggleAct = unit.effectBundle.activatedAbilities.find((a) => a.toggleGroup !== undefined);
+      if (toggleAct) {
+        tracker.modalSpellId = spell.id;
+        const defaultAct =
+          unit.effectBundle.activatedAbilities.find(
+            (a) => a.toggleGroup === toggleAct.toggleGroup && a.isDefaultInGroup === true
+          ) ?? toggleAct;
+        if (tracker.activeModeId === undefined) {
+          tracker.activeModeId = defaultAct.abilityId;
+        }
       }
       runningState = appendTargetModifiers(runningState, targetId, spell.id, castId, unitMods);
       const clearsDrain = unit.effectBundle.ruleOverrides.some(
@@ -613,14 +741,61 @@ function applySingleSpellUnit(
     case 'ability_harm': {
       const flat = unit.flatBonusScaling ? evaluateSpellScalingRule(unit.flatBonusScaling, casterLevel) : 0;
       const expr = buildScaledDiceExpression(unit.dice, 0, flat);
-      const penalty = Math.max(MIN_ABILITY_SCORE_DEFAULT, evaluateDiceExpression(expr).total);
+      const rawLoss = Math.max(MIN_ABILITY_SCORE_DEFAULT, evaluateDiceExpression(expr).total);
+      const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+      const imm = targetDag?.dndData.immunities ?? [];
+      if (spell.descriptors.some((desc) => imm.includes(desc))) {
+        const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+        return addMessage(
+          runningState,
+          `${targetName} is immune to ${spell.name}.`,
+          MessageLogCategory.CombatMiss
+        );
+      }
       const targetDnd = getDnD35EntityData(runningState, targetId);
+      if (unit.harmKind === 'damage' || unit.harmKind === 'drain') {
+        const curAb = targetDnd.abilityScores[unit.ability];
+        if (curAb.base === null) return runningState;
+        const currentEff = computeEffectiveAbilityScore(curAb) ?? curAb.base;
+        const allowedMaxLoss = Math.max(0, currentEff - unit.minimumScore);
+        const appliedLoss = Math.min(rawLoss, allowedMaxLoss);
+        if (appliedLoss <= 0) return runningState;
+        const updatedAb = applyAbilityScoreLoss(
+          curAb,
+          unit.harmKind === 'damage' ? { damageDelta: appliedLoss } : { drainDelta: appliedLoss }
+        );
+        const nextAbilities: AbilityScoresRecord = {
+          ...targetDnd.abilityScores,
+          [unit.ability]: updatedAb
+        };
+        const collapse = evaluateAbilityCollapseState(nextAbilities);
+        const nextConds =
+          collapse === 'helpless_paralyzed'
+            ? applyConditionWithEscalation(targetDnd.conditions, 'paralyzed', sysContent?.conditionEffects)
+            : collapse === 'unconscious'
+              ? applyConditionWithEscalation(targetDnd.conditions, 'unconscious', sysContent?.conditionEffects)
+              : targetDnd.conditions;
+        runningState = setDnD35EntityData(runningState, targetId, {
+          ...targetDnd,
+          abilityScores: nextAbilities,
+          conditions: nextConds
+        });
+        if (collapse === 'dead') {
+          runningState = addComponent(runningState, targetId, { type: ComponentType.Death, killerId: casterId });
+        }
+        const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+        return addMessage(
+          runningState,
+          `${spell.name} deals ${appliedLoss} ${unit.ability.toUpperCase()} ${unit.harmKind} to ${targetName}.`,
+          MessageLogCategory.CombatHit
+        );
+      }
       const mod: StatModifier = {
         sourceId: unit.unitId,
         sourcePath: `spell:${spell.id}:${castId}/unit:${unit.unitId}`,
         targetStat: unit.ability,
         bonusType: 'untyped',
-        value: -penalty,
+        value: -rawLoss,
         origin: 'spell'
       };
       tracker.modifiers.push(mod);
@@ -653,6 +828,7 @@ function applySingleSpellUnit(
         casterAbilityMod: ctx.casterAbilityMod,
         totalBab: ctx.totalBab,
         sysContent,
+        ...(ctx.subTarget !== undefined ? { subTarget: ctx.subTarget } : {}),
         queueDamage: queueDamageOnEntity,
         buildDice: buildScaledDiceExpression
       });
@@ -840,6 +1016,35 @@ function applySingleSpellUnit(
           if (!itemComp || !effDef || !itemMatchesOverlayFilter(effDef, unit.targetItemFilter)) {
             return { state: curState, applied: false };
           }
+          let triggerDescriptor: ItemOverlayTriggerDescriptor | undefined;
+          if (unit.triggerDescriptor) {
+            const td = unit.triggerDescriptor;
+            const scaledDiceCount = td.damageDiceCountScaling
+              ? evaluateSpellScalingRule(td.damageDiceCountScaling, casterLevel)
+              : 0;
+            const diceExpr = td.damageDice ? buildScaledDiceExpression(td.damageDice, scaledDiceCount, 0) : undefined;
+            const failDur = evaluateSimpleDurationRounds(td.onFailedSaveDurationFormula, casterLevel);
+            const saveDur = td.onSavedDurationFormula
+              ? evaluateSimpleDurationRounds(td.onSavedDurationFormula, casterLevel)
+              : undefined;
+            const saveDc = 10 + spell.level + ctx.casterAbilityMod;
+            triggerDescriptor = {
+              triggerType: td.triggerType,
+              targetTagsAny: [...td.targetTagsAny],
+              ...(td.targetCondition !== undefined ? { targetCondition: td.targetCondition } : {}),
+              charges: td.charges,
+              ...(diceExpr !== undefined ? { damageDice: diceExpr } : {}),
+              ...(td.damageType !== undefined ? { damageType: td.damageType } : {}),
+              ...(td.saveType !== undefined ? { saveType: td.saveType, saveDc } : {}),
+              ...(td.onFailedSaveConditionId !== undefined
+                ? { onFailedSaveConditionId: td.onFailedSaveConditionId, onFailedSaveDurationRounds: failDur }
+                : {}),
+              ...(td.onSavedConditionId !== undefined
+                ? { onSavedConditionId: td.onSavedConditionId, onSavedDurationRounds: saveDur }
+                : {}),
+              ...(td.revertsShapechanger ? { revertsShapechanger: true } : {})
+            };
+          }
           const overlayEntry: ItemOverlayEntry = {
             overlayId: `spell:${spell.id}:${unit.unitId}`,
             sourceId: spell.id,
@@ -850,7 +1055,8 @@ function applySingleSpellUnit(
             ...(parsed.isPermanent ? { isPermanent: true } : {}),
             ...(effectiveBonus !== undefined ? { bonusMagnitude: effectiveBonus } : {}),
             ...(grantedTags.length > 0 ? { grantedTags } : {}),
-            ...(overlayMods.length > 0 ? { statModifiers: overlayMods } : {})
+            ...(overlayMods.length > 0 ? { statModifiers: overlayMods } : {}),
+            ...(triggerDescriptor !== undefined ? { triggerDescriptor } : {})
           };
           const nextOverlays = [...(itemComp.itemOverlays ?? []).filter((o) => o.sourceId !== spell.id), overlayEntry];
           let sNext = addComponent(curState, ref.itemEntityId, { ...itemComp, itemOverlays: nextOverlays });
@@ -974,6 +1180,208 @@ function applySingleSpellUnit(
       return appliedRes.state;
     }
 
+    case 'contingency': {
+      tracker.contingency = {
+        trigger: unit.trigger,
+        ...(unit.healPerCl !== undefined ? { healPerCl: unit.healPerCl } : {}),
+        ...(unit.healCap !== undefined ? { healCap: unit.healCap } : {}),
+        ...(unit.flatHeal !== undefined ? { flatHeal: unit.flatHeal } : {}),
+        ...(unit.cureConditionIds.length > 0 ? { cureConditionIds: [...unit.cureConditionIds] } : {}),
+        consumesStatus: unit.consumesStatus
+      };
+      return runningState;
+    }
+
+    case 'discharge_buff': {
+      const unitBundleMods = materializeSpellUnitModifiers(
+        spell,
+        {
+          type: 'stat_bundle',
+          unitId: unit.unitId,
+          targetRole: unit.targetRole,
+          condition: unit.condition,
+          statScalingRules: unit.statScalingRules,
+          effectBundle: unit.effectBundle
+        },
+        casterLevel,
+        castId
+      );
+      const scaledMods: ActiveStatusModifierEntry[] = unitBundleMods.map((mod) => {
+        const scalingRule = unit.statScalingRules?.[mod.targetStat];
+        const value = scalingRule ? evaluateSpellScalingRule(scalingRule, casterLevel) : mod.value;
+        const cond: ActiveStatusModifierCondition | undefined = mod.condition
+          ? {
+              ...(mod.condition.selfTagsAll ? { selfTagsAll: [...mod.condition.selfTagsAll] } : {}),
+              ...(mod.condition.selfTagsAny ? { selfTagsAny: [...mod.condition.selfTagsAny] } : {}),
+              ...(mod.condition.effectTagsAny ? { effectTagsAny: [...mod.condition.effectTagsAny] } : {}),
+              ...(mod.condition.targetTagsAll ? { targetTagsAll: [...mod.condition.targetTagsAll] } : {}),
+              ...(mod.condition.targetTagsAny ? { targetTagsAny: [...mod.condition.targetTagsAny] } : {})
+            }
+          : undefined;
+        return {
+          targetStat: mod.targetStat,
+          value,
+          bonusType: mod.bonusType,
+          ...(cond !== undefined ? { condition: cond } : {})
+        };
+      });
+      tracker.dischargePayload = {
+        triggerWindows: [...unit.triggerWindows],
+        durationRoundsAfterDischarge: unit.durationRoundsAfterDischarge,
+        actionCost: unit.actionCost,
+        grantedModifiers: scaledMods,
+        ...(unit.effectBundle.grantedTags.length > 0 ? { grantedTags: [...unit.effectBundle.grantedTags] } : {})
+      };
+      return runningState;
+    }
+
+    case 'spell_turning_pool': {
+      const rolledLevels = initializeSpellTurningPool(unit.turnLevelsDice);
+      tracker.remainingTurnLevels = rolledLevels;
+      tracker.expireTurningWhenDepleted = unit.expireWhenDepleted;
+      if (unit.modalRequiredStanceTag !== undefined) {
+        tracker.modalRequiredStanceTag = unit.modalRequiredStanceTag;
+      }
+      return addMessage(
+        runningState,
+        `${spell.name} surrounds target with a spell turning field (${rolledLevels} spell levels).`,
+        MessageLogCategory.System
+      );
+    }
+
+    case 'spell_slot_multiply': {
+      const targetDnd = getDnD35EntityData(runningState, targetId);
+      const chosenSub = ctx.subTarget?.kind === 'spell_choice' ? ctx.subTarget : undefined;
+      const nextBooks = { ...targetDnd.spellbooksByClass };
+      let updatedClassId: string | undefined;
+      let updatedSpellName: string | undefined;
+
+      const tryMultiplyInBook = (classId: string): boolean => {
+        const book = nextBooks[classId];
+        if (!book) return false;
+        if (unit.requirePrepared && book.castingMode !== 'prepared') return false;
+        const slots = book.preparedSlots ?? [];
+        const matchIdx = slots.findIndex((s) => {
+          if (s.expended || !s.preparedSpellId) return false;
+          if (s.spellLevel > unit.maxSpellLevel) return false;
+          if (chosenSub) {
+            if (chosenSub.slotId !== undefined) return s.slotId === chosenSub.slotId;
+            return s.preparedSpellId === chosenSub.spellId && s.spellLevel === chosenSub.spellLevel;
+          }
+          return true;
+        });
+        if (matchIdx < 0) return false;
+        const targetSlot = slots[matchIdx]!;
+        const nextSlots = slots.map((s, idx) => (idx === matchIdx ? { ...s, remainingCasts: unit.multiplier } : s));
+        nextBooks[classId] = { ...book, preparedSlots: nextSlots };
+        updatedClassId = classId;
+        updatedSpellName = sysContent?.spells?.[targetSlot.preparedSpellId ?? '']?.name ?? targetSlot.preparedSpellId;
+        return true;
+      };
+
+      if (chosenSub?.classId && tryMultiplyInBook(chosenSub.classId)) {
+        // Applied to chosen class book
+      } else {
+        for (const classId of Object.keys(nextBooks)) {
+          if (tryMultiplyInBook(classId)) break;
+        }
+      }
+
+      if (!updatedClassId || !updatedSpellName) {
+        return addMessage(
+          runningState,
+          `${spell.name}: No eligible prepared spell of level <= ${unit.maxSpellLevel} available to multiply.`,
+          MessageLogCategory.System
+        );
+      }
+
+      runningState = setDnD35EntityData(runningState, targetId, {
+        ...targetDnd,
+        spellbooksByClass: nextBooks
+      });
+      const ownerName = resolveEntityDisplayName(runningState, targetId, 'Caster');
+      return addMessage(
+        runningState,
+        `${spell.name}: ${ownerName}'s ${updatedSpellName} may now be cast ${unit.multiplier} times from that slot!`,
+        MessageLogCategory.System
+      );
+    }
+
+    case 'swap_positions': {
+      if (targetId === casterId) return runningState;
+      if (unit.requireWillingAlly && isHostile(runningState, casterId, targetId)) {
+        const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+        return addMessage(
+          runningState,
+          `${spell.name}: Hostile ${targetName} refuses tactical position swap.`,
+          MessageLogCategory.CombatMiss
+        );
+      }
+      const casterPos = getComponent(runningState, casterId, ComponentType.Position) as PositionComponent | undefined;
+      const otherPos = getComponent(runningState, targetId, ComponentType.Position) as PositionComponent | undefined;
+      if (!casterPos || !otherPos) return runningState;
+      const nextCasterPos: PositionComponent = {
+        ...casterPos,
+        x: otherPos.x,
+        y: otherPos.y,
+        ...(otherPos.z !== undefined ? { z: otherPos.z } : {})
+      };
+      const nextOtherPos: PositionComponent = {
+        ...otherPos,
+        x: casterPos.x,
+        y: casterPos.y,
+        ...(casterPos.z !== undefined ? { z: casterPos.z } : {})
+      };
+      runningState = addComponent(runningState, casterId, nextCasterPos);
+      runningState = addComponent(runningState, targetId, nextOtherPos);
+      runningState = syncDnD35eActorSpatialFootprint(runningState, casterId);
+      runningState = syncDnD35eActorSpatialFootprint(runningState, targetId);
+      const casterName = resolveEntityDisplayName(runningState, casterId, 'Caster');
+      const otherName = resolveEntityDisplayName(runningState, targetId, 'Ally');
+      return addMessage(
+        runningState,
+        `${spell.name}: ${casterName} and ${otherName} swap positions cleanly${unit.provokesAoO ? '' : ' without provoking AoOs'}!`,
+        MessageLogCategory.System
+      );
+    }
+
+    case 'grant_breath_weapon': {
+      const subModeId = ctx.subTarget?.kind === 'breath_mode' ? ctx.subTarget.modeId : undefined;
+      const chosenMode =
+        (subModeId ? unit.modes.find((m) => m.modeId === subModeId) : undefined) ??
+        unit.modes.find((m) => m.modeId === unit.defaultModeId) ??
+        unit.modes[0];
+      if (!chosenMode) return runningState;
+
+      const scaledDiceCount =
+        chosenMode.diceCountOverride ??
+        (unit.diceCountScaling ? Math.max(1, evaluateSpellScalingRule(unit.diceCountScaling, casterLevel)) : 0);
+      const saveDc = 10 + spell.level + ctx.casterAbilityMod;
+      const descriptor: ActiveStatusBreathModeDescriptor = {
+        modeId: chosenMode.modeId,
+        name: chosenMode.name,
+        shape: chosenMode.shape,
+        baseRangeFt: chosenMode.baseRangeFt,
+        damageTypes: [...chosenMode.damageTypes],
+        dieType: chosenMode.dieType,
+        diceCountOverride: scaledDiceCount,
+        saveType: chosenMode.saveType,
+        saveEffect: chosenMode.saveEffect,
+        rechargeDice: chosenMode.rechargeDice,
+        dcOverride: saveDc,
+        ...(chosenMode.applyConditionId !== undefined ? { applyConditionId: chosenMode.applyConditionId } : {}),
+        ...(chosenMode.conditionDurationDice !== undefined
+          ? { conditionDurationDice: chosenMode.conditionDurationDice }
+          : {})
+      };
+      tracker.grantedBreathModes = [...(tracker.grantedBreathModes ?? []), descriptor];
+      return addMessage(
+        runningState,
+        `${spell.name} grants ${chosenMode.name} (${chosenMode.baseRangeFt}-ft ${chosenMode.shape}, DC ${saveDc})!`,
+        MessageLogCategory.System
+      );
+    }
+
     default:
       return assertNever(unit);
   }
@@ -985,11 +1393,18 @@ function applySingleSpellUnit(
  */
 export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext): GameState {
   let runningState = ctx.state;
+  const topToggleAct = ctx.spell.effectBundle?.activatedAbilities.find((a) => a.toggleGroup !== undefined);
+  const topDefaultAct = topToggleAct
+    ? (ctx.spell.effectBundle?.activatedAbilities.find(
+        (a) => a.toggleGroup === topToggleAct.toggleGroup && a.isDefaultInGroup === true
+      ) ?? topToggleAct)
+    : undefined;
   const tracker: AppliedTargetSpellEffectsTracker = {
     modifiers: [],
     grantedTags: [...(ctx.spell.effectBundle?.grantedTags ?? [])],
     appliedConditions: [],
-    hasAbilityHarm: false
+    hasAbilityHarm: false,
+    ...(topToggleAct !== undefined ? { modalSpellId: ctx.spell.id, activeModeId: topDefaultAct?.abilityId } : {})
   };
 
   const topMods = materializeTopLevelSpellModifiers(ctx.spell, ctx.castId);
@@ -1021,7 +1436,16 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
   const isPersistent = ctx.metamagic.persistent === true;
   const activeClock = getEffectiveWorldClockConfig(runningState);
 
-  if (tracker.modifiers.length > 0 || tracker.grantedTags.length > 0) {
+  if (
+    tracker.modifiers.length > 0 ||
+    tracker.grantedTags.length > 0 ||
+    tracker.contingency !== undefined ||
+    tracker.dischargePayload !== undefined ||
+    tracker.remainingTurnLevels !== undefined ||
+    tracker.modalSpellId !== undefined ||
+    tracker.dynamicEnergyResistances !== undefined ||
+    tracker.grantedBreathModes !== undefined
+  ) {
     const parsed = parseSpellDurationTurns(ctx.spell.duration, ctx.casterLevel, {
       extend: isExtended,
       persistent: isPersistent,
@@ -1035,10 +1459,23 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
         ...(singleCondId !== undefined ? { linkedConditionId: singleCondId } : {}),
         hasAbilityHarm: tracker.hasAbilityHarm
       });
-      const summary = formatSpellModifiersSummary(tracker.modifiers, {
+      const baseSummary = formatSpellModifiersSummary(tracker.modifiers, {
         grantedTags: tracker.grantedTags,
         ...(singleCondId !== undefined ? { linkedConditionId: singleCondId } : {})
       });
+      const dynamicSummaryParts: string[] = [];
+      if (baseSummary) dynamicSummaryParts.push(baseSummary);
+      if (tracker.dynamicEnergyResistances) {
+        for (const [el, amt] of Object.entries(tracker.dynamicEnergyResistances)) {
+          dynamicSummaryParts.push(`Resist ${el} ${amt}`);
+        }
+      }
+      if (tracker.grantedBreathModes) {
+        for (const bm of tracker.grantedBreathModes) {
+          dynamicSummaryParts.push(bm.name);
+        }
+      }
+      const summary = dynamicSummaryParts.join('; ');
       runningState = applyStatusEffect(
         runningState,
         ctx.targetId,
@@ -1056,6 +1493,21 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
           ...(singleCondId !== undefined ? { linkedConditionId: singleCondId } : {}),
           ...(tracker.grantedTags.length > 0 ? { grantedTags: tracker.grantedTags } : {}),
           ...(parsed.isPermanent ? { isPermanent: true } : {}),
+          ...(tracker.contingency !== undefined ? { contingency: tracker.contingency } : {}),
+          ...(tracker.dischargePayload !== undefined ? { dischargePayload: tracker.dischargePayload } : {}),
+          ...(tracker.remainingTurnLevels !== undefined ? { remainingTurnLevels: tracker.remainingTurnLevels } : {}),
+          ...(tracker.modalRequiredStanceTag !== undefined
+            ? { modalRequiredStanceTag: tracker.modalRequiredStanceTag }
+            : {}),
+          ...(tracker.expireTurningWhenDepleted !== undefined
+            ? { expireTurningWhenDepleted: tracker.expireTurningWhenDepleted }
+            : {}),
+          ...(tracker.modalSpellId !== undefined ? { modalSpellId: tracker.modalSpellId } : {}),
+          ...(tracker.activeModeId !== undefined ? { activeModeId: tracker.activeModeId } : {}),
+          ...(tracker.dynamicEnergyResistances !== undefined
+            ? { dynamicEnergyResistances: tracker.dynamicEnergyResistances }
+            : {}),
+          ...(tracker.grantedBreathModes !== undefined ? { grantedBreathModes: tracker.grantedBreathModes } : {}),
           replaceExisting: true
         }
       );

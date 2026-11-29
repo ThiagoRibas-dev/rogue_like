@@ -12,6 +12,7 @@ import {
   bindCohortEntityToMaster,
   evaluateCohortEligibilityForMaster
 } from '../src/rulesets/dnd35e/companions.ts';
+import { resolveActorBreathWeaponModes } from '../src/rulesets/dnd35e/families/dragon_tier_effects.ts';
 import { aggregateProgressionChassis } from '../src/rulesets/dnd35e/progression.ts';
 import { syncActorResourcePoolsComponent } from '../src/rulesets/dnd35e/level_ledger.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../src/rulesets/dnd35e/srd_registry.ts';
@@ -302,19 +303,32 @@ describe('Phase E.6 — Playable Dragons, Wyrm of War, OA Monk, Natural/Unarmed 
 
     // Enable Entangling Exhalation toggle -> fire Cone of Superheated Sparks
     state = executeDnD35eResourcePoolAbility(state, ironId, 'entangling_exhalation').state;
-    expect(getDnD35EntityData(state, ironId).entanglingExhalationActive).toBe(true);
+    expect(getDnD35EntityData(state, ironId).activeMetaBreathFeatIds).toContain('entangling_exhalation');
 
+    // Place a second hostile enemy behind the dragon (x=2, y=5) to verify directional cone geometry!
+    const behindSpawn = createBaseTurnActor(state, { name: 'Rear Foe', factionId: 'monsters', x: 2, y: 5 });
+    state = behindSpawn.state;
+    const behindId = behindSpawn.entityId;
+
+    // Aim East (toward x=7, y=5): front foe is hit & entangled, rear foe at x=2 takes 0 damage!
     state = executeDnD35eResourcePoolAbility(state, ironId, 'breath_weapon:cone_of_superheated_sparks', {
-      targetEntityId: foeId,
+      targetPos: { x: 8, y: 5 },
       forcedSaveRoll: 2,
       forcedRechargeRoll: 2
     }).state;
     const foeData = getDnD35EntityData(state, foeId);
     expect(foeData.conditions).toContain('entangled');
-    // Shared breath cooldown active (2 rounds) -> Cone of Sleep Gas blocked until turn ticks!
+    expect((getComponent(state, behindId, ComponentType.Fighter) as FighterComponent).hp).toBe(100);
+    // Shared breath cooldown active (2 rounds) -> Cone of Sleep Gas blocked WITHOUT consuming Standard Action!
     expect(getDnD35EntityData(state, ironId).breathCooldownRemainingRounds).toBe(2);
     state = runActorTurnStart(state, ironId);
     expect(getDnD35EntityData(state, ironId).breathCooldownRemainingRounds).toBe(1);
+    const stdBeforeBlocked = getDnD35EntityData(state, ironId).actionBudget?.standardRemaining;
+    const blockedRes = executeDnD35eResourcePoolAbility(state, ironId, 'breath_weapon:cone_of_sleep_gas', {
+      targetEntityId: foeId
+    });
+    expect(blockedRes.success).toBe(false);
+    expect(getDnD35EntityData(blockedRes.state, ironId).actionBudget?.standardRemaining).toBe(stdBeforeBlocked);
     state = runActorTurnStart(state, ironId);
     expect(getDnD35EntityData(state, ironId).breathCooldownRemainingRounds).toBe(0);
 
@@ -392,7 +406,19 @@ describe('Phase E.6 — Playable Dragons, Wyrm of War, OA Monk, Natural/Unarmed 
       forcedSaveRoll: 2,
       forcedRechargeRoll: 2
     }).state;
-    expect(getDnD35EntityData(state, gasTarget.entityId).abilityScores.str.damage).toBeGreaterThanOrEqual(2);
+    // Exact SRD formula: Very Young (tier 2) Gold Dragon Weakening Gas deals exactly 2 STR damage!
+    expect(getDnD35EntityData(state, gasTarget.entityId).abilityScores.str.damage).toBe(2);
+
+    // 4. Sanctified Creature stripSpecialAttacksPolicy: RAW default strips breath; preserve_breath_weapon retains it
+    const sys = getDnD35SystemContent(state.campaign)!;
+    const sanctTpl = sys.templates!['sanctified_creature']!;
+    const rawSanctified = applyCreatureTemplate(getDnD35EntityData(state, pId), sanctTpl, { sysContent: sys });
+    expect(resolveActorBreathWeaponModes(rawSanctified, sys).modes.length).toBe(0);
+    const preservedSanctified = applyCreatureTemplate(getDnD35EntityData(state, pId), sanctTpl, {
+      sysContent: sys,
+      rulesetOptions: { sanctifiedStripAbilitiesPolicy: 'preserve_breath_weapon' }
+    });
+    expect(resolveActorBreathWeaponModes(preservedSanctified, sys).modes.length).toBe(3);
   });
 
   test('Dragon Cohort reduces effective dragon cohort ECL by 3 for Leadership binding (ECL 21 Myn legal for L20 Master)', () => {

@@ -262,6 +262,7 @@ describe('Phase E.7 — 3-Chassis Myn Benchmarks (Gold / Purple / Iron Dragons) 
     // Vow of Nonviolence adds +4 DC to Weakening Gas (save_or_disable), NOT to lethal Cone of Fire!
     expect(gasTile.saveDc - fireTile.saveDc).toBe(4);
     expect(fireTile.damageLabel).toContain('4d10 fire');
+    expect(gasTile.damageLabel).toBe('2 STR dmg');
 
     const qcHtml = renderToString(h(DnD35eQuickcastOverlay, { state }));
     expect(qcHtml).toContain('BREATH WEAPONS');
@@ -328,11 +329,22 @@ describe('Phase E.7 — 3-Chassis Myn Benchmarks (Gold / Purple / Iron Dragons) 
       customEquipmentItems: []
     });
 
-    // Sanctify LE -> LG preserving Law!
+    // Verify BoED RAW default ('all_su_and_sla') strips racial breath weapons, while 'preserve_breath_weapon' keeps them!
+    const rawSanctifiedPreview = applyCreatureTemplate(
+      getDnD35EntityData(state, mynId),
+      sys.templates!['sanctified_creature']!,
+      { sysContent: sys }
+    );
+    expect(rawSanctifiedPreview.suppressedBundleIds).toContain('racial_breath_weapons');
+
+    // Sanctify LE -> LG preserving Law under campaign 'preserve_breath_weapon' house-rule to exercise Purple tri-mode breath!
     state = setDnD35EntityData(
       state,
       mynId,
-      applyCreatureTemplate(getDnD35EntityData(state, mynId), sys.templates!['sanctified_creature']!, { sysContent: sys })
+      applyCreatureTemplate(getDnD35EntityData(state, mynId), sys.templates!['sanctified_creature']!, {
+        sysContent: sys,
+        rulesetOptions: { sanctifiedStripAbilitiesPolicy: 'preserve_breath_weapon' }
+      })
     );
     expect(getDnD35EntityData(state, mynId).alignment).toBe('LG');
 
@@ -603,17 +615,28 @@ describe('Phase E.7 — 3-Chassis Myn Benchmarks (Gold / Purple / Iron Dragons) 
       .hp;
     expect(400 - nearHpAfter).toBeGreaterThan(biteOnlyDmg * 2);
 
-    // Breath test: Entangling Exhalation + Cone of Sleep Gas puts Near Orc asleep & entangled with ongoing 1d6 burn
+    // Breath test: Entangling Exhalation applies entangled + burn ONLY to damaging breath (Superheated Sparks), NOT non-damaging Sleep Gas (RotD p. 101)!
     state = executeDnD35eResourcePoolAbility(state, mynId, 'entangling_exhalation').state;
-    const sleepGasRes = executeDnD35eResourcePoolAbility(state, mynId, 'breath_weapon:cone_of_sleep_gas', {
+    const sparksRes = executeDnD35eResourcePoolAbility(state, mynId, 'breath_weapon:cone_of_superheated_sparks', {
       targetEntityId: nearId,
+      forcedSaveRoll: 1,
+      forcedRechargeRoll: 1
+    });
+    expect(sparksRes.success).toBe(true);
+    state = sparksRes.state;
+    expect(getDnD35EntityData(state, nearId).conditions).toContain('entangled');
+
+    // Tick recharge (1 round) and fire non-damaging Cone of Sleep Gas on Far Orc while Entangling Exhalation is still armed -> asleep ONLY (not entangled)
+    state = runActorTurnStart(state, mynId);
+    const sleepGasRes = executeDnD35eResourcePoolAbility(state, mynId, 'breath_weapon:cone_of_sleep_gas', {
+      targetEntityId: farId,
       forcedSaveRoll: 1,
       forcedRechargeRoll: 2
     });
     expect(sleepGasRes.success).toBe(true);
-    const nearDndAfterSleep = getDnD35EntityData(sleepGasRes.state, nearId);
-    expect(nearDndAfterSleep.conditions).toContain('asleep');
-    expect(nearDndAfterSleep.conditions).toContain('entangled');
+    const farDndAfterSleep = getDnD35EntityData(sleepGasRes.state, farId);
+    expect(farDndAfterSleep.conditions).toContain('asleep');
+    expect(farDndAfterSleep.conditions).not.toContain('entangled');
 
     // Cohort binding: L20 Master with Leadership + Dragon Cohort binds ECL 21 Iron Dragon Myn -> ACL 18 <= 18!
     const masterSpawn = spawnActor(state, { name: 'Triel', isPlayer: true, x: 4, y: 5, z: 0 });

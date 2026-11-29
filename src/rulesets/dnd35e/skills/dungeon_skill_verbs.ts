@@ -57,8 +57,8 @@ import type { DnD35ItemDefinition } from '../types/dnd35e_system.types.ts';
 import {
   DEFAULT_TRAP_DISABLE_DC,
   DEFAULT_TRAP_SEARCH_DC,
-  evaluateActorSkillCheck,
   findTargetEntityWithComponent,
+  resolveActorSkillCheckWithReactions,
   resolveEntityDnD35Data,
   saveEntityDnD35Data,
   SEARCH_SCAN_RADIUS_TILES
@@ -194,28 +194,33 @@ export function resolveDungeonSkillVerb(
 ): { state: GameState; success: boolean; events?: readonly GameEvent[] } | null {
   switch (intent.verb) {
     case 'search': {
-      const { check, dndData } = evaluateActorSkillCheck(state, intent.entityId, 'search', DEFAULT_TRAP_SEARCH_DC);
+      const {
+        state: afterSkillState,
+        check,
+        dndData
+      } = resolveActorSkillCheckWithReactions(state, intent.entityId, 'search', DEFAULT_TRAP_SEARCH_DC);
       const hasTrapfinding = (dndData.activeClassFeatures ?? []).includes('trapfinding');
 
       const centerPos: { readonly x: number; readonly y: number } | undefined =
         intent.target.type === 'tile'
           ? { x: intent.target.x, y: intent.target.y }
           : intent.target.type === 'entity'
-            ? (getComponent(state, intent.target.entityId, ComponentType.Position) as PositionComponent | undefined)
-            : (getComponent(state, intent.entityId, ComponentType.Position) as PositionComponent | undefined);
+            ? (getComponent(afterSkillState, intent.target.entityId, ComponentType.Position) as
+                PositionComponent | undefined)
+            : (getComponent(afterSkillState, intent.entityId, ComponentType.Position) as PositionComponent | undefined);
 
       let spottedTraps = 0;
       if (centerPos) {
         for (let dy = -SEARCH_SCAN_RADIUS_TILES; dy <= SEARCH_SCAN_RADIUS_TILES; dy++) {
           for (let dx = -SEARCH_SCAN_RADIUS_TILES; dx <= SEARCH_SCAN_RADIUS_TILES; dx++) {
             const entitiesAt = getEntitiesAtPosition(
-              state,
+              afterSkillState,
               centerPos.x + dx,
               centerPos.y + dy,
               'z' in centerPos && typeof centerPos.z === 'number' ? centerPos.z : 0
             );
             for (const eid of entitiesAt) {
-              const trap = getComponent(state, eid, ComponentType.Trap) as TrapComponent | undefined;
+              const trap = getComponent(afterSkillState, eid, ComponentType.Trap) as TrapComponent | undefined;
               if (trap && !trap.triggered) {
                 if (resolveTrapSearchCheck(check.totalRoll, DEFAULT_TRAP_SEARCH_DC, hasTrapfinding)) {
                   spottedTraps++;
@@ -239,7 +244,7 @@ export function resolveDungeonSkillVerb(
         toolEntityId: intent.toolEntityId
       };
       return {
-        state: addMessage(state, msg, MessageLogCategory.System),
+        state: addMessage(afterSkillState, msg, MessageLogCategory.System),
         success: true,
         events: [event]
       };
@@ -253,23 +258,36 @@ export function resolveDungeonSkillVerb(
           : undefined;
       const lockDc = lockComp && lockComp.difficulty > 0 ? lockComp.difficulty : OPEN_LOCK_DEFAULT_SIMPLE_DC;
 
-      const { check } = evaluateActorSkillCheck(state, intent.entityId, 'open_lock', lockDc);
+      const { state: afterSkillState, check } = resolveActorSkillCheckWithReactions(
+        state,
+        intent.entityId,
+        'open_lock',
+        lockDc
+      );
       if (!check.allowed) {
         return {
-          state: addMessage(state, 'You cannot pick locks without training in Open Lock.', MessageLogCategory.System),
+          state: addMessage(
+            afterSkillState,
+            'You cannot pick locks without training in Open Lock.',
+            MessageLogCategory.System
+          ),
           success: false
         };
       }
 
       if (lockComp?.jammed === true) {
         return {
-          state: addMessage(state, 'The lock mechanism is jammed and cannot be picked.', MessageLogCategory.System),
+          state: addMessage(
+            afterSkillState,
+            'The lock mechanism is jammed and cannot be picked.',
+            MessageLogCategory.System
+          ),
           success: false
         };
       }
 
       const success = resolveOpenLockCheck(check.totalRoll, lockDc);
-      let nextState = state;
+      let nextState = afterSkillState;
       if (success && lockEntityId !== undefined && lockComp !== undefined) {
         nextState = addComponent(nextState, lockEntityId, {
           ...lockComp,
@@ -315,11 +333,15 @@ export function resolveDungeonSkillVerb(
           : undefined;
       const trapDc = DEFAULT_TRAP_DISABLE_DC;
 
-      const { check, dndData } = evaluateActorSkillCheck(state, intent.entityId, 'disable_device', trapDc);
+      const {
+        state: afterSkillState,
+        check,
+        dndData
+      } = resolveActorSkillCheckWithReactions(state, intent.entityId, 'disable_device', trapDc);
       if (!check.allowed) {
         return {
           state: addMessage(
-            state,
+            afterSkillState,
             'You cannot disarm mechanisms without training in Disable Device.',
             MessageLogCategory.System
           ),
@@ -331,7 +353,7 @@ export function resolveDungeonSkillVerb(
       const isMagicTrap = trapComp?.triggerId.includes('magic') === true;
       const disarmOutcome = resolveDisableTrapCheck(check.totalRoll, trapDc, isMagicTrap, hasTrapfinding);
 
-      let nextState = state;
+      let nextState = afterSkillState;
       let wasReset = false;
       if (disarmOutcome.success && trapEntityId !== undefined && trapComp !== undefined) {
         const hasLock = getComponent(nextState, trapEntityId, ComponentType.Lock) !== undefined;
@@ -396,9 +418,14 @@ export function resolveDungeonSkillVerb(
     }
 
     case 'heal': {
-      const { check } = evaluateActorSkillCheck(state, intent.entityId, 'heal', HEAL_SKILL_STANDARD_DC);
-      const kitInfo = collectInventoryMedicalKitHealModifiers(state, intent.entityId);
-      const dag = evaluateDnD35eEntityDAG(state, intent.entityId);
+      const { state: afterSkillState, check } = resolveActorSkillCheckWithReactions(
+        state,
+        intent.entityId,
+        'heal',
+        HEAL_SKILL_STANDARD_DC
+      );
+      const kitInfo = collectInventoryMedicalKitHealModifiers(afterSkillState, intent.entityId);
+      const dag = evaluateDnD35eEntityDAG(afterSkillState, intent.entityId);
       const existingHealMods = dag?.resolvedSkills['heal']?.modifierBreakdown.activeModifiers ?? [];
       const kitBonus =
         kitInfo.modifiers.length > 0
@@ -407,7 +434,7 @@ export function resolveDungeonSkillVerb(
       const effectiveRoll = check.totalRoll + kitBonus;
       const success = resolveHealSkillCheck(effectiveRoll, HEAL_SKILL_STANDARD_DC);
 
-      let nextState = state;
+      let nextState = afterSkillState;
       const patientId = intent.target.type === 'entity' ? intent.target.entityId : intent.entityId;
       if (success) {
         const patientDnd = resolveEntityDnD35Data(nextState, patientId);

@@ -10,7 +10,8 @@
  * Reason a run-time automatic pause was triggered.
  * Used both as the evaluator's return discriminator and as a stable label key.
  */
-export type AutoPauseReason = 'enemy_spotted' | 'nemesis_spotted' | 'low_health' | 'detrimental_status' | 'narrative';
+export type AutoPauseReason =
+  'enemy_spotted' | 'nemesis_spotted' | 'low_health' | 'detrimental_status' | 'narrative' | 'reaction_opportunity';
 
 /**
  * User-tunable auto-pause preferences for Real-Time with Pause mode.
@@ -58,5 +59,6 @@ export const AUTOPAUSE_REASON_LABELS: Readonly<Record<AutoPauseReason, string>> 
   nemesis_spotted: 'Nemesis spotted',
   low_health: 'Health critical',
   detrimental_status: 'Detrimental status effect',
-  narrative: 'Narrative development'
+  narrative: 'Narrative development',
+  reaction_opportunity: 'Reaction opportunity'
 };

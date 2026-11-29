@@ -36,7 +36,9 @@ import { collectRageAndFrenzyModifiers } from '../combat/combat_acf_riders.ts';
 import { syncFeatHdTieredGrantsAndModifiers } from '../combat/invariant_scaling.ts';
 import { computeActorCarriedWeightLbs, computeEncumbranceState } from '../combat/tactical_doctrine.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
+import { collectActiveSpellStanceOptions } from '../magic/spell_effects.ts';
 import { collectActorIncarnumDAGContributions } from '../magic/incarnum.ts';
+import { projectConsoleStanceSelfTags } from '../../../systems/stance.system.ts';
 import {
   DND35E_MANEUVER_KEY,
   DND35E_RULE_KEY,
@@ -237,7 +239,15 @@ function areStatusEffectsStructurallyEqual(
       ea.sourcePath !== eb.sourcePath ||
       ea.polarity !== eb.polarity ||
       ea.isPermanent !== eb.isPermanent ||
-      ea.linkedConditionId !== eb.linkedConditionId
+      ea.linkedConditionId !== eb.linkedConditionId ||
+      ea.remainingTurnLevels !== eb.remainingTurnLevels ||
+      ea.modalRequiredStanceTag !== eb.modalRequiredStanceTag ||
+      ea.expireTurningWhenDepleted !== eb.expireTurningWhenDepleted ||
+      ea.modalSpellId !== eb.modalSpellId ||
+      ea.activeModeId !== eb.activeModeId ||
+      ea.dynamicEnergyResistances !== eb.dynamicEnergyResistances ||
+      ea.grantedBreathModes !== eb.grantedBreathModes ||
+      ea.ongoingBurn !== eb.ongoingBurn
     ) {
       return false;
     }
@@ -638,7 +648,10 @@ function evaluateDnD35eEntityDAGInternal(
   pushMod('attack', condSummary.meleeAttackPenalty, 'untyped', 'conditions', 'condition:status/attack_penalty', 'ex');
 
   const isIncorporeal = dndData.subtypes?.includes('incorporeal') === true;
-  const stanceTags: string[] = [];
+  const activeSpellStanceOptions = collectActiveSpellStanceOptions(statusComp, sysContent ?? undefined);
+  const stanceTags: string[] = [
+    ...projectConsoleStanceSelfTags(doctrine, [...auraContrib.stanceGroupOptions, ...activeSpellStanceOptions])
+  ];
   if (doctrine?.totalDefense === true) stanceTags.push('stance:total_defense');
   else if (doctrine?.fightingDefensively === true) stanceTags.push('stance:fighting_defensively');
 
@@ -715,18 +728,39 @@ function evaluateDnD35eEntityDAGInternal(
     dndData.tradedDomainPowers ?? []
   );
   const statusSpellRuleOverrides: DnD35RuleOverrideEntry[] = [];
+  const statusSpellImmunities: string[] = [];
+  const statusSpellEnergyResistances: Record<string, number> = {};
   const activeStatusIdSet = new Set<string>();
   for (const activeEffect of statusComp?.activeEffects ?? []) {
     if (activeEffect.duration <= 0 && activeEffect.isPermanent !== true) continue;
     activeStatusIdSet.add(activeEffect.effectId);
-    const spellDef = sysContent?.spells?.[activeEffect.effectId];
-    if (spellDef?.effectBundle?.ruleOverrides) {
+    const bareSpellId = activeEffect.effectId.startsWith('spell:')
+      ? activeEffect.effectId.slice('spell:'.length)
+      : activeEffect.effectId;
+    const spellDef = sysContent?.spells?.[activeEffect.effectId] ?? sysContent?.spells?.[bareSpellId];
+    if (spellDef?.effectBundle) {
       statusSpellRuleOverrides.push(...spellDef.effectBundle.ruleOverrides);
+      statusSpellImmunities.push(...spellDef.effectBundle.immunities);
+      for (const [elem, val] of Object.entries(spellDef.effectBundle.energyResistances ?? {})) {
+        statusSpellEnergyResistances[elem] = Math.max(statusSpellEnergyResistances[elem] ?? 0, val);
+      }
     }
     for (const unit of spellDef?.effectUnits ?? []) {
-      if (unit.type === 'stat_bundle' && unit.effectBundle.ruleOverrides) {
-        statusSpellRuleOverrides.push(...unit.effectBundle.ruleOverrides);
+      if (unit.type !== 'stat_bundle') continue;
+      if (
+        unit.condition &&
+        !matchesEntityTagCondition(unit.condition, contextOverride?.targetTags, contextOverride?.effectTags, mergedSelfTags)
+      ) {
+        continue;
       }
+      statusSpellRuleOverrides.push(...unit.effectBundle.ruleOverrides);
+      statusSpellImmunities.push(...unit.effectBundle.immunities);
+      for (const [elem, val] of Object.entries(unit.effectBundle.energyResistances ?? {})) {
+        statusSpellEnergyResistances[elem] = Math.max(statusSpellEnergyResistances[elem] ?? 0, val);
+      }
+    }
+    for (const [elem, val] of Object.entries(activeEffect.dynamicEnergyResistances ?? {})) {
+      statusSpellEnergyResistances[elem] = Math.max(statusSpellEnergyResistances[elem] ?? 0, val);
     }
   }
   if (activeStatusIdSet.size > 0 && sysContent) {
@@ -976,13 +1010,29 @@ function evaluateDnD35eEntityDAGInternal(
   });
 
   const mergedImmunities = Array.from(
-    new Set([...(dndData.immunities ?? []), ...itemContrib.immunities, ...incarnumContrib.immunities])
+    new Set([
+      ...(dndData.immunities ?? []),
+      ...itemContrib.immunities,
+      ...incarnumContrib.immunities,
+      ...statusSpellImmunities
+    ])
   );
+  const mergedEnergyResistance: Record<string, number> = { ...(dndData.energyResistance ?? {}) };
+  let hasExtraEnergyRes = false;
+  for (const [elem, val] of Object.entries(statusSpellEnergyResistances)) {
+    if (val > (mergedEnergyResistance[elem] ?? 0)) {
+      mergedEnergyResistance[elem] = val;
+      hasExtraEnergyRes = true;
+    }
+  }
+  const hasExtraImmunities =
+    itemContrib.immunities.length > 0 || incarnumContrib.immunities.length > 0 || statusSpellImmunities.length > 0;
   const mergedDndData: DnD35EntityData =
-    itemContrib.immunities.length > 0 || incarnumContrib.immunities.length > 0
+    hasExtraImmunities || hasExtraEnergyRes
       ? {
           ...dndData,
-          immunities: mergedImmunities
+          ...(hasExtraImmunities ? { immunities: mergedImmunities } : {}),
+          ...(hasExtraEnergyRes ? { energyResistance: mergedEnergyResistance } : {})
         }
       : dndData;
 

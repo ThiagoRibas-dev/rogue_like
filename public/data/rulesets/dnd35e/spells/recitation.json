@@ -1,0 +1,198 @@
+{
+  "recitation": {
+    "id": "recitation",
+    "name": "Recitation",
+    "sourceOrigin": "non_srd",
+    "description": "Allies within 60 feet gain a +2 luck bonus to attack rolls, AC, and saving throws (+3 if they worship your patron deity), while enemies suffer a -2 luck penalty to attack rolls, AC, and saving throws.",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "ally",
+        "self",
+        "enemy"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "unitId": "recitation_ally_same_deity",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "validTargetCategories": [
+          "ally",
+          "self"
+        ],
+        "condition": {
+          "effectTagsAll": [
+            "relation:same_deity"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "recitation_same_deity_bundle",
+          "name": "Recitation (Faithful)",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "rec_same_atk",
+              "target": "attack",
+              "value": 3,
+              "type": "luck"
+            },
+            {
+              "id": "rec_same_ac",
+              "target": "ac",
+              "value": 3,
+              "type": "luck"
+            },
+            {
+              "id": "rec_same_saves",
+              "target": "saves",
+              "value": 3,
+              "type": "luck"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "recitation_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      },
+      {
+        "unitId": "recitation_ally_other",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "validTargetCategories": [
+          "ally",
+          "self"
+        ],
+        "condition": {
+          "effectTagsNone": [
+            "relation:same_deity"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "recitation_other_ally_bundle",
+          "name": "Recitation (Ally)",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "rec_other_atk",
+              "target": "attack",
+              "value": 2,
+              "type": "luck"
+            },
+            {
+              "id": "rec_other_ac",
+              "target": "ac",
+              "value": 2,
+              "type": "luck"
+            },
+            {
+              "id": "rec_other_saves",
+              "target": "saves",
+              "value": 2,
+              "type": "luck"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "recitation_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      },
+      {
+        "unitId": "recitation_enemy_debuff",
+        "targetRole": "secondary_enemy",
+        "type": "stat_bundle",
+        "validTargetCategories": [
+          "enemy"
+        ],
+        "effectBundle": {
+          "bundleId": "recitation_enemy_bundle",
+          "name": "Recitation (Condemned)",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "rec_enemy_atk",
+              "target": "attack",
+              "value": -2,
+              "type": "luck"
+            },
+            {
+              "id": "rec_enemy_ac",
+              "target": "ac",
+              "value": -2,
+              "type": "luck"
+            },
+            {
+              "id": "rec_enemy_saves",
+              "target": "saves",
+              "value": -2,
+              "type": "luck"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "recitation_condemned"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "conjuration",
+      "buff",
+      "debuff",
+      "luck"
+    ]
+  }
+}

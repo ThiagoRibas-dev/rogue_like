@@ -728,6 +728,11 @@ export interface RulesetContract {
    * Optional hook resolving a hostile or forceful `shove` maneuver (e.g. stationary Bull Rush knockback in D&D 3.5e).
    */
   resolveShove?(state: GameState, actorId: EntityId, targetEntityId: EntityId): ShoveResolutionResult;
+
+  /**
+   * Optional hook resolving an active `GameState.pendingReactionPrompt` decision (`optionId` or `'decline'`).
+   */
+  resolvePendingReactionPrompt?(state: GameState, chosenOptionId: string): GameState;
 }
 
 /** Result of evaluating language comprehension between a listener and speaker/text source. */

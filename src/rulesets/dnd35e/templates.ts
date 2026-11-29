@@ -3,7 +3,7 @@ import { buildPrerequisiteContextForActor } from './builder/builder_prereq_conte
 import { resolveDragonTierSnapshot } from './families/dragon_tier_effects.ts';
 import { evaluatePrerequisiteAST } from './prerequisites.ts';
 import { buildCreatureTypeAndSubtypeModifiers } from './semantic_tags.ts';
-import { DND35E_PSIONICS_KEY } from './constants/protocol_keys.constants.ts';
+import { DND35E_BREATH_KEY, DND35E_PSIONICS_KEY } from './constants/protocol_keys.constants.ts';
 import type {
   AbilityId,
   AbilityScoresRecord,
@@ -13,7 +13,12 @@ import type {
   HitDieTrack,
   StatModifier
 } from './types/dnd35e.types.ts';
-import type { DnD35SystemContent, DnD35Template } from './types/dnd35e_system.types.ts';
+import {
+  DEFAULT_DND35E_RULESET_OPTIONS,
+  type DnD35RulesetOptions,
+  type DnD35SystemContent,
+  type DnD35Template
+} from './types/dnd35e_system.types.ts';
 
 /** Undead Hit Die sides (`d12`). */
 const UNDEAD_HIT_DIE_SIDES = 12;
@@ -224,6 +229,7 @@ export function applyCreatureTemplate(
     readonly enforcePrerequisites?: boolean;
     readonly sysContent?: Readonly<DnD35SystemContent>;
     readonly effectiveTotalHdOverride?: number | undefined;
+    readonly rulesetOptions?: Pick<DnD35RulesetOptions, 'sanctifiedStripAbilitiesPolicy'> | undefined;
   }
 ): DnD35EntityData {
   if (
@@ -468,11 +474,47 @@ export function applyCreatureTemplate(
     grantedTags.includes('single_actions_only') || grantedTags.includes('trait:single_actions_only');
   const singleActionsOnly = isSingleActionsOnly ? true : (base.singleActionsOnly ?? false);
 
+  const rawStripPolicy = template.stripSpecialAttacksPolicy ?? 'none';
+  const effectiveStripPolicy =
+    rawStripPolicy === 'campaign_option'
+      ? (options?.rulesetOptions?.sanctifiedStripAbilitiesPolicy ??
+        DEFAULT_DND35E_RULESET_OPTIONS.sanctifiedStripAbilitiesPolicy)
+      : rawStripPolicy;
+
+  const isPreExistingRacialOrTemplateSuSp = (m: StatModifier): boolean => {
+    const sp = m.sourcePath ?? '';
+    const isFromRaceOrTpl = sp.startsWith('race:') || sp.startsWith('template:');
+    return isFromRaceOrTpl && (m.origin === 'su' || m.origin === 'sp');
+  };
+
+  const filteredBaseModifiers = (base.statModifiers ?? []).filter((m) => {
+    if (effectiveStripPolicy === 'none' || !isPreExistingRacialOrTemplateSuSp(m)) return true;
+    if (effectiveStripPolicy === 'all_su_and_sla') return false;
+    if (effectiveStripPolicy === 'preserve_breath_weapon') {
+      return (m.sourcePath ?? '').includes('breath') || m.sourceId.includes('breath');
+    }
+    if (effectiveStripPolicy === 'evil_only') {
+      const hasEvilMarker =
+        (m.sourcePath ?? '').includes('evil') ||
+        m.sourceId.includes('evil') ||
+        (m.effectTags?.includes('evil') ?? false);
+      return !hasEvilMarker;
+    }
+    return true;
+  });
+
+  const nextSuppressedBundleIds = Array.from(
+    new Set([
+      ...(base.suppressedBundleIds ?? []),
+      ...(effectiveStripPolicy === 'all_su_and_sla' ? [DND35E_BREATH_KEY.RacialBreathSuppressedToken] : [])
+    ])
+  );
+
   const resolvedAbilityScores = nextScores as unknown as AbilityScoresRecord;
   const chaMod = computeAbilityModifier(computeEffectiveAbilityScore(resolvedAbilityScores.cha));
   const templateRootPath = `template:${template.templateId}`;
   const providerMods = buildCreatureTypeAndSubtypeModifiers(creatureType, mergedSubtypes, chaMod, templateRootPath);
-  const nextStatModifiers: StatModifier[] = [...(base.statModifiers ?? []), ...providerMods];
+  const nextStatModifiers: StatModifier[] = [...filteredBaseModifiers, ...providerMods];
 
   if (template.deflectionBonusFromChaMinOne && !mergedSubtypes.includes('incorporeal')) {
     nextStatModifiers.push({
@@ -523,6 +565,7 @@ export function applyCreatureTemplate(
     ...(proficiencyTags.length > 0 ? { grantedProficiencyTags: proficiencyTags } : {}),
     sizeCategory,
     appliedTemplateIds: nextAppliedTemplates,
+    ...(nextSuppressedBundleIds.length > 0 ? { suppressedBundleIds: nextSuppressedBundleIds } : {}),
     abilityScores: resolvedAbilityScores,
     tracks: nextTracks,
     naturalArmorBonus,

@@ -562,7 +562,7 @@ describe('Milestone 197.3 (Phase E.3): XPH Psionics, PR<->SR Transparency & Decl
     const defenderStatuses = (
       getComponent(fortTrigger.state, defenderRes.entityId, ComponentType.StatusEffects) as StatusEffectsComponent
     ).activeEffects;
-    expect(defenderStatuses.some((e) => e.effectId === 'intellect_fortress_active')).toBe(true);
+    expect(defenderStatuses.some((e) => e.effectId === 'half_magic_psionic_damage')).toBe(true);
     expect(
       (getComponent(fortTrigger.state, defenderRes.entityId, ComponentType.ResourcePool) as ResourcePoolComponent).pools[
         'pla:intellect_fortress'
@@ -603,7 +603,7 @@ describe('Milestone 197.3 (Phase E.3): XPH Psionics, PR<->SR Transparency & Decl
       effectId: 'pool:abrupt_jaunt'
     });
     expect(jauntStart.success).toBe(true);
-    expect(jauntStart.state.targetingMode?.context?.verb).toBe('abrupt_jaunt');
+    expect(jauntStart.state.targetingMode?.context?.verb).toBe('immediate_evade_teleport');
 
     const monkRes = setupRealActor(
       baseState,

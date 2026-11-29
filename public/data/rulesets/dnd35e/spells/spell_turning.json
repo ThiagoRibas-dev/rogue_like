@@ -54,7 +54,15 @@
       "energyResistances": {},
       "activatedAbilities": []
     },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "type": "spell_turning_pool",
+        "unitId": "spell_turning_pool",
+        "targetRole": "primary_target",
+        "turnLevelsDice": "1d4+6",
+        "expireWhenDepleted": true
+      }
+    ],
     "tags": [
       "abjuration",
       "defense",

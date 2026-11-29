@@ -1,0 +1,82 @@
+{
+  "ice_slick": {
+    "id": "ice_slick",
+    "name": "Ice Slick",
+    "sourceOrigin": "non_srd",
+    "description": "Coats a 20-foot square solid surface in slippery ice. Creatures in the area must make a Reflex save or fall prone, and creatures moving or starting inside must succeed on a DC 10 Balance check.",
+    "level": 1,
+    "levelByClass": {
+      "cleric": 1,
+      "druid": 1,
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "spatial_zone"
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "type": "spatial_field",
+        "unitId": "ice_slick_field",
+        "targetRole": "primary_target",
+        "fieldType": "frozen_surface",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "movementCostMultiplier": 2,
+        "slipperyBalanceDc": 10,
+        "triggerSlipOnTurnStart": true,
+        "suppressedTags": []
+      },
+      {
+        "type": "condition",
+        "unitId": "ice_slick_prone",
+        "targetRole": "area_occupant",
+        "conditionId": "prone",
+        "duration": "instantaneous",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        },
+        "curesConditions": []
+      }
+    ],
+    "tags": [
+      "divine",
+      "arcane",
+      "conjuration",
+      "cold",
+      "hazard",
+      "prone"
+    ]
+  }
+}

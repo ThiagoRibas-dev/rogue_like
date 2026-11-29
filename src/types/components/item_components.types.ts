@@ -30,12 +30,39 @@ export interface AttachedItemEffectRecord {
 }
 
 /**
- * Trigger metadata for an item overlay that discharges on contact or strike.
+ * Declarative tag filter evaluated when checking if an item overlay trigger fires on a creature.
+ */
+export interface ItemOverlayTriggerTagCondition {
+  readonly selfTagsAll?: ReadonlyArray<string> | undefined;
+  readonly selfTagsAny?: ReadonlyArray<string> | undefined;
+  readonly selfTagsNone?: ReadonlyArray<string> | undefined;
+  readonly targetTagsAll?: ReadonlyArray<string> | undefined;
+  readonly targetTagsAny?: ReadonlyArray<string> | undefined;
+  readonly targetTagsNone?: ReadonlyArray<string> | undefined;
+  readonly effectTagsAll?: ReadonlyArray<string> | undefined;
+  readonly effectTagsAny?: ReadonlyArray<string> | undefined;
+  readonly effectTagsNone?: ReadonlyArray<string> | undefined;
+  readonly anyOf?: ReadonlyArray<ItemOverlayTriggerTagCondition> | undefined;
+  readonly allOf?: ReadonlyArray<ItemOverlayTriggerTagCondition> | undefined;
+}
+
+/**
+ * Trigger metadata for an item overlay that discharges on contact or strike (e.g. Sacred Item).
  */
 export interface ItemOverlayTriggerDescriptor {
   readonly triggerType: 'touch_or_hit';
   readonly targetTagsAny: ReadonlyArray<string>;
+  readonly targetCondition?: ItemOverlayTriggerTagCondition | undefined;
   readonly charges: number;
+  readonly damageDice?: string | undefined;
+  readonly damageType?: string | undefined;
+  readonly saveType?: 'fort' | 'ref' | 'will' | undefined;
+  readonly saveDc?: number | undefined;
+  readonly onFailedSaveConditionId?: string | undefined;
+  readonly onFailedSaveDurationRounds?: number | undefined;
+  readonly onSavedConditionId?: string | undefined;
+  readonly onSavedDurationRounds?: number | undefined;
+  readonly revertsShapechanger?: boolean | undefined;
 }
 
 /**

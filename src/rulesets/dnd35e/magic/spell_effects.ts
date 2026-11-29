@@ -1,7 +1,10 @@
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import type { ConsoleStanceGroupOption } from '../../../systems/stance.system.ts';
+import type { ActiveStatusEffect, StatusEffectsComponent } from '../../../types/components.types.ts';
 import { DND35E_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
 import { appendSourcePath } from '../modifiers/provenance.ts';
 import type { BonusType, StatModifier } from '../types/dnd35e.types.ts';
+import type { DnD35ActivatedAbilityDescriptor, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type {
   DnD35SpellDefinition,
   DnD35SpellEffectUnit,
@@ -129,13 +132,18 @@ export function evaluateSpellEffectUnitsForTarget(
   context: {
     readonly casterSelfTags?: ReadonlyArray<string>;
     readonly targetTags?: ReadonlyArray<string>;
+    readonly extraEffectTags?: ReadonlyArray<string>;
     readonly metamagic?: MetamagicSpellModifiers;
     readonly targetCurrentHp?: number;
     readonly targetHitDice?: number;
     readonly casterLevel?: number;
   }
 ): ReadonlyArray<DnD35SpellEffectUnit> {
-  const effectTags = projectSpellEffectTags(spell, context.metamagic);
+  const baseEffectTags = projectSpellEffectTags(spell, context.metamagic);
+  const effectTags =
+    context.extraEffectTags && context.extraEffectTags.length > 0
+      ? Array.from(new Set([...baseEffectTags, ...context.extraEffectTags]))
+      : baseEffectTags;
   return spell.effectUnits.filter((unit) => {
     if (unit.condition) {
       const tagMatch = matchesEntityTagCondition(
@@ -225,6 +233,10 @@ export function materializeSpellUnitModifiers(
       bonusType: declMod.type as BonusType,
       value: finalValue,
       origin: 'spell',
+      ...(declMod.sameSourceStackKey !== undefined ? { sameSourceStackKey: declMod.sameSourceStackKey } : {}),
+      ...(declMod.stackWithSameTypeGroup !== undefined
+        ? { stackWithSameTypeGroup: declMod.stackWithSameTypeGroup }
+        : {}),
       effectTags: declMod.effectTags ? [...declMod.effectTags] : undefined,
       condition: declMod.condition
     });
@@ -259,6 +271,10 @@ export function materializeTopLevelSpellModifiers(
       bonusType: declMod.type as BonusType,
       value: declMod.value,
       origin: 'spell',
+      ...(declMod.sameSourceStackKey !== undefined ? { sameSourceStackKey: declMod.sameSourceStackKey } : {}),
+      ...(declMod.stackWithSameTypeGroup !== undefined
+        ? { stackWithSameTypeGroup: declMod.stackWithSameTypeGroup }
+        : {}),
       effectTags: declMod.effectTags ? [...declMod.effectTags] : undefined,
       condition: declMod.condition
     });
@@ -298,4 +314,97 @@ export function projectActiveSpellTetherTags(
   }
 
   return Array.from(tetherTags);
+}
+
+/**
+ * Active activated ability descriptor projected from an actor's active timed/permanent spell `StatusEffects`.
+ */
+export interface ActiveSpellActivatedAbilityEntry {
+  readonly spellId: string;
+  readonly spellName: string;
+  readonly ability: DnD35ActivatedAbilityDescriptor;
+  readonly casterLevel: number;
+  readonly statusEffect: ActiveStatusEffect;
+}
+
+/**
+ * Collects all `activatedAbilities` from currently active spell `StatusEffect`s on an actor.
+ */
+export function collectActiveSpellActivatedAbilities(
+  statusComp: StatusEffectsComponent | undefined,
+  sysContent: DnD35SystemContent | undefined
+): ReadonlyArray<ActiveSpellActivatedAbilityEntry> {
+  if (!statusComp || !sysContent?.spells) return [];
+  const results: ActiveSpellActivatedAbilityEntry[] = [];
+  const seen = new Set<string>();
+
+  for (const eff of statusComp.activeEffects) {
+    if (eff.duration <= 0 && eff.isPermanent !== true) continue;
+    const rawSpellId =
+      eff.modalSpellId ?? (eff.effectId.startsWith('spell:') ? eff.effectId.slice('spell:'.length) : eff.effectId);
+    const spellDef = sysContent.spells[rawSpellId];
+    if (!spellDef) continue;
+
+    const cl = eff.casterLevel ?? 1;
+    const pushAll = (abilities: ReadonlyArray<DnD35ActivatedAbilityDescriptor> | undefined): void => {
+      for (const ab of abilities ?? []) {
+        const key = `${spellDef.id}:${ab.abilityId}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        results.push({
+          spellId: spellDef.id,
+          spellName: spellDef.name,
+          ability: ab,
+          casterLevel: cl,
+          statusEffect: eff
+        });
+      }
+    };
+
+    pushAll(spellDef.effectBundle?.activatedAbilities);
+    for (const unit of spellDef.effectUnits) {
+      if (unit.type === 'stat_bundle') {
+        pushAll(unit.effectBundle.activatedAbilities);
+      }
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Projects `ConsoleStanceGroupOption`s for modal active spell stances (e.g., *Holy Star*).
+ */
+export function collectActiveSpellStanceOptions(
+  statusComp: StatusEffectsComponent | undefined,
+  sysContent: DnD35SystemContent | undefined
+): ReadonlyArray<ConsoleStanceGroupOption> {
+  const options: ConsoleStanceGroupOption[] = [];
+  for (const entry of collectActiveSpellActivatedAbilities(statusComp, sysContent)) {
+    const ab = entry.ability;
+    if (!ab.toggleGroup) continue;
+    options.push({
+      groupId: ab.toggleGroup,
+      stanceId: ab.abilityId,
+      label: ab.shortLabel ?? ab.name,
+      ...(ab.grantsSelfTag !== undefined ? { grantsSelfTag: ab.grantsSelfTag } : {}),
+      ...(ab.isDefaultInGroup !== undefined ? { isDefaultInGroup: ab.isDefaultInGroup } : {}),
+      tooltipText: ab.description ?? `${entry.spellName}: ${ab.name}`
+    });
+  }
+  return options;
+}
+
+/**
+ * Looks up a specific active spell ability entry (`spellId` + `abilityId`) on an actor's active status effects.
+ */
+export function findActiveSpellAbilityEntry(
+  statusComp: StatusEffectsComponent | undefined,
+  sysContent: DnD35SystemContent | undefined,
+  spellId: string,
+  abilityId: string
+): ActiveSpellActivatedAbilityEntry | undefined {
+  return collectActiveSpellActivatedAbilities(statusComp, sysContent).find(
+    (entry) => entry.spellId === spellId && entry.ability.abilityId === abilityId
+  );
 }

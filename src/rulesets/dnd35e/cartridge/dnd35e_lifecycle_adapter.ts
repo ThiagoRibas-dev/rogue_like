@@ -15,9 +15,16 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DisplacementContext } from '../../../types/ruleset.types.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { DND35E_DEATH_HP_THRESHOLD } from '../combat/damage_vitality.ts';
+import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
 import { evaluateActorFloorStepHazards } from '../combat/floor_hazard_resolver.ts';
 import { evaluateHarrierBaffleOnTurnStart, evaluateHarrierFalterOnMovementStep } from '../combat/harrier_orders.ts';
+import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { processTurnStartBreathAndOngoingEffects } from '../combat/breath_weapon_resolver.ts';
+import { applyConditionWithEscalation } from '../combat/condition_registry.ts';
+import { evaluateSimpleDurationRounds } from '../combat/item_overlay_triggers.ts';
 import {
   evaluateActorAlignmentInvariants,
   evaluateActorGearInvariants,
@@ -30,6 +37,9 @@ import { DND35E_MANEUVER_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_key
 import { processDnD35eDamage } from './dnd35e_combat_adapter.ts';
 import { expireNegativeLevelGraceIfElapsed } from '../level_ledger.ts';
 import { resolveAuraFirstEntrySaveAndSr } from '../magic/spell_aura_resolver.ts';
+import { buildCasterTargetRelationalTags } from '../magic/spell_cast_helpers.ts';
+import { POLARITY_COLORS } from '../magic/spell_duration.ts';
+import { projectSpellEffectTags } from '../magic/spell_effects.ts';
 import { resolveEffectiveResistanceAgainstEffect } from '../magic/resistance_resolver.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import {
@@ -45,6 +55,7 @@ import { evaluateStealthDetection, isActorStealthed } from '../spatial/stealth_r
 import { evaluateActorTileHazardOccupation } from '../spatial/terrain_traversal_resolver.ts';
 import { evaluateAndRecordMonsterLore } from '../skills/monster_lore_tracker.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import {
@@ -139,6 +150,21 @@ export function evaluateActorAuraEntrySaves(state: GameState, occupantId: Entity
       const dag = evaluateDnD35eEntityDAG(runningState, occupantId);
       if (!dag) continue;
 
+      if (unit.condition) {
+        const relationalTags =
+          field.sourceEntityId !== undefined
+            ? buildCasterTargetRelationalTags(runningState, field.sourceEntityId, occupantId)
+            : [];
+        const sourceSelfTags =
+          field.sourceEntityId !== undefined
+            ? (evaluateDnD35eEntityDAG(runningState, field.sourceEntityId)?.selfTags ?? [])
+            : [];
+        const effectTags = Array.from(new Set([...projectSpellEffectTags(spell), ...relationalTags]));
+        if (!matchesEntityTagCondition(unit.condition, dag.selfTags, effectTags, sourceSelfTags)) {
+          continue;
+        }
+      }
+
       const saveType = unit.savingThrow?.saveType ?? 'will';
       const chassis = aggregateProgressionChassis(dag.dndData.tracks, 0);
       const abilityMod =
@@ -185,6 +211,32 @@ export function evaluateActorAuraEntrySaves(state: GameState, occupantId: Entity
           MessageLogCategory.CombatHit
         );
       } else {
+        if (unit.type === 'condition' && unit.conditionId !== 'none') {
+          const occDnd = getDnD35EntityData(runningState, occupantId);
+          const nextConds = applyConditionWithEscalation(
+            occDnd.conditions ?? [],
+            unit.conditionId as DnD35ConditionId,
+            sysContent?.conditionEffects
+          );
+          runningState = setDnD35EntityData(runningState, occupantId, { ...occDnd, conditions: nextConds });
+          const durRounds = evaluateSimpleDurationRounds(unit.duration ?? spell.duration, cl);
+          runningState = applyStatusEffect(
+            runningState,
+            occupantId,
+            `spell:${spell.id}:${unit.unitId}`,
+            durRounds,
+            field.sourceEntityId,
+            undefined,
+            {
+              displayName: `${spell.name} (${unit.conditionId})`,
+              linkedConditionId: unit.conditionId,
+              polarity: 'debuff',
+              color: POLARITY_COLORS.debuff,
+              casterLevel: cl,
+              replaceExisting: true
+            }
+          );
+        }
         runningState = addMessage(
           runningState,
           `${occupantName} succumbs to ${spell.name} emanation (Save Failed)!`,
@@ -245,9 +297,55 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
   nextState = evaluateHarrierBaffleOnTurnStart(nextState, entityId);
   nextState = evaluateActorAlignmentInvariants(nextState, entityId);
   nextState = evaluateActorGearInvariants(nextState, entityId);
-  nextState = processPendingSaveRetryOnTurnStart(nextState, entityId);
+  const pendingRetry = getDnD35EntityData(nextState, entityId).pendingSaveRetry;
+  if (pendingRetry) {
+    const retryEffectTags = Array.from(
+      new Set([`effect:${pendingRetry.effectId}`, pendingRetry.effectId, ...(pendingRetry.effectTags ?? [])])
+    );
+    const retryDag = evaluateDnD35eEntityDAG(nextState, entityId, { effectTags: retryEffectTags });
+    nextState = processPendingSaveRetryOnTurnStart(
+      nextState,
+      entityId,
+      retryDag ? { liveSaveTotals: retryDag.dagResult.saves } : undefined
+    );
+  }
   nextState = evaluatePeaceAndMenaceAuras(nextState, entityId);
   nextState = processTurnStartBreathAndOngoingEffects(nextState, entityId);
+
+  const turnStartFighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  const isDead = getComponent(nextState, entityId, ComponentType.Death) !== undefined;
+  if (turnStartFighter && !isDead) {
+    const fastHealDag = evaluateDnD35eEntityDAG(nextState, entityId);
+    if (fastHealDag) {
+      const fastHealAmt = resolveTypedModifiersWithBreakdown(
+        fastHealDag.statModifiers.filter((m) => m.targetStat === 'fast_healing'),
+        { selfTags: fastHealDag.selfTags }
+      ).total;
+      const isLiving = fastHealDag.dndData.creatureType !== 'undead' && fastHealDag.dndData.creatureType !== 'construct';
+      const minAliveHp = isLiving ? DND35E_DEATH_HP_THRESHOLD : 0;
+      const hasDelayDeath =
+        (getComponent(nextState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)?.activeEffects.some(
+          (e) => e.effectId === 'spell:delay_death' && e.duration > 0
+        ) ?? false;
+      if (fastHealAmt > 0 && (turnStartFighter.hp > minAliveHp || hasDelayDeath)) {
+        const wasDyingOrUnstable = turnStartFighter.hp <= 0 || fastHealDag.dndData.isStable === false;
+        const healRes = applyDnD35eHealingToActor(nextState, entityId, fastHealAmt, fastHealDag.dagResult.maxHp);
+        nextState = healRes.state;
+        if (wasDyingOrUnstable) {
+          const curDnd = getDnD35EntityData(nextState, entityId);
+          nextState = setDnD35EntityData(nextState, entityId, { ...curDnd, isStable: true });
+        }
+        if (healRes.hpRestored > 0 || healRes.bufferReduced > 0) {
+          const actorName = resolveEntityDisplayName(nextState, entityId, 'Creature');
+          nextState = addMessage(
+            nextState,
+            `${actorName}'s Fast Healing ${fastHealAmt} restores ${healRes.hpRestored} HP${healRes.bufferReduced > 0 ? ` (-${healRes.bufferReduced} delayed pool)` : ''}.`,
+            MessageLogCategory.System
+          );
+        }
+      }
+    }
+  }
 
   const actorPos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
   if (actorPos) {

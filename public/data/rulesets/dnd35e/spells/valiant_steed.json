@@ -1,0 +1,81 @@
+{
+  "valiant_steed": {
+    "id": "valiant_steed",
+    "name": "Valiant Steed",
+    "sourceOrigin": "non_srd",
+    "description": "Calls a noble pegasus or unicorn from the celestial planes to serve as your steed and ally for up to 1 day per caster level, at a sacrifice cost of 1d3 points of Strength drain.",
+    "level": 6,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "special:sanctified": 6
+    },
+    "school": "conjuration",
+    "subschool": "calling",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "1_hour",
+    "range": "close",
+    "duration": "1 day/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": true,
+      "corrupt": false,
+      "casterCosts": [
+        {
+          "costType": "ability_sacrifice",
+          "ability": "str",
+          "harmKind": "drain",
+          "diceFormula": "1d3",
+          "timing": "on_cast",
+          "description": "1d3 Strength drain upon casting"
+        }
+      ]
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "spatial_zone"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "summon",
+        "unitId": "valiant_steed_summon",
+        "targetRole": "primary_target",
+        "summonPool": [
+          {
+            "raceId": "pegasus",
+            "countDice": "1",
+            "minCasterLevel": 1
+          },
+          {
+            "raceId": "unicorn",
+            "countDice": "1",
+            "minCasterLevel": 1
+          }
+        ],
+        "durationRoundsScaling": {
+          "baseValue": 14400,
+          "perCL": 0,
+          "clStepInterval": 1,
+          "startAboveCL": 0
+        }
+      }
+    ],
+    "tags": [
+      "sanctified",
+      "good",
+      "conjuration",
+      "calling",
+      "summon",
+      "mount"
+    ]
+  }
+}

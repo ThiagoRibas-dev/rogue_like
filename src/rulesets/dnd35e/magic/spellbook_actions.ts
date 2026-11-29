@@ -123,7 +123,8 @@ export function prepareSpellIntoSpecificSlot(
     );
   }
 
-  initialSlots[slotIdx] = { ...oldSlot, preparedSpellId: spellId, expended: false };
+  const { remainingCasts: _cleared, ...cleanOldSlot } = oldSlot;
+  initialSlots[slotIdx] = { ...cleanOldSlot, preparedSpellId: spellId, expended: false };
   const nextState = persistUpdatedSpellbookSlots(state, playerId, dndData, classId, book, initialSlots);
 
   return addMessage(nextState, `Memorized ${spellDisplayName} into slot [${slotId}]`, MessageLogCategory.System);

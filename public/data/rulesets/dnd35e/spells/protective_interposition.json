@@ -1,0 +1,129 @@
+{
+  "protective_interposition": {
+    "id": "protective_interposition",
+    "name": "Protective Interposition",
+    "description": "You instantaneously swap places with a willing adjacent ally without provoking attacks of opportunity. The ally gains a +2 sacred bonus to AC and saving throws for 1 round, and you gain a +2 sacred bonus on a melee attack roll this round.",
+    "level": 1,
+    "levelByClass": {
+      "cleric": 1,
+      "paladin": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "teleportation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "touch",
+    "duration": "1 round",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "single_creature",
+      "validTargetCategories": [
+        "ally"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "swap_positions",
+        "unitId": "protective_interposition_swap",
+        "targetRole": "primary_target",
+        "requireWillingAlly": true,
+        "provokesAoO": false
+      },
+      {
+        "type": "stat_bundle",
+        "unitId": "protective_interposition_ally_buff",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "protective_interposition_ally_bundle",
+          "name": "Protective Interposition (Ally)",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "pi_ally_ac",
+              "target": "ac",
+              "value": 2,
+              "type": "sacred"
+            },
+            {
+              "id": "pi_ally_save",
+              "target": "saves",
+              "value": 2,
+              "type": "sacred"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "protective_interposition_warded"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "type": "stat_bundle",
+        "unitId": "protective_interposition_caster_buff",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "protective_interposition_caster_bundle",
+          "name": "Protective Interposition (Caster)",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "pi_caster_melee_atk",
+              "target": "strike_attack",
+              "value": 2,
+              "type": "sacred",
+              "condition": {
+                "effectTagsAny": [
+                  "weapon:melee"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "conjuration",
+      "teleportation",
+      "swift",
+      "tactical"
+    ]
+  }
+}

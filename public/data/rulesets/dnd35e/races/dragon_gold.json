@@ -2,6 +2,7 @@
   "dragon_gold": {
     "id": "dragon_gold",
     "name": "Gold Dragon",
+    "isPlayableRace": true,
     "creatureType": "dragon",
     "subtypes": [
       "fire",

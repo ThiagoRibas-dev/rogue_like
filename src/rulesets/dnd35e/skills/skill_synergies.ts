@@ -210,7 +210,10 @@ export function resolveActorSkillsSnapshot(
   } = params;
 
   const isAllSkillsTarget = (targetStat: string): boolean =>
-    targetStat === 'skills' || targetStat === 'skill_all' || targetStat === 'skill_check';
+    targetStat === 'skills' ||
+    targetStat === 'skill_all' ||
+    targetStat === 'all_skills' ||
+    targetStat === 'skill_check';
   const isSpecificSkillTarget = (targetStat: string, skillId: string): boolean =>
     targetStat === `skill:${skillId}` || targetStat === `skill_${skillId}`;
 

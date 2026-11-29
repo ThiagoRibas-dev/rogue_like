@@ -79,6 +79,11 @@ export type {
 } from './components/actor_components.types.ts';
 export type {
   StatusEffectPolarity,
+  ActiveStatusModifierCondition,
+  ActiveStatusModifierEntry,
+  ActiveStatusContingency,
+  ActiveStatusDischargePayload,
+  ActiveStatusBreathModeDescriptor,
   ActiveStatusEffect,
   StatusEffectsComponent,
   AttitudeTier,
@@ -99,6 +104,7 @@ export type {
   ResourcePoolComponent,
   WeaponGripMode,
   ImmediateReactionTrigger,
+  ImmediateReactionPolicyMode,
   ImmediateReactionPolicy,
   StealthStanceState,
   TacticalDoctrineComponent,

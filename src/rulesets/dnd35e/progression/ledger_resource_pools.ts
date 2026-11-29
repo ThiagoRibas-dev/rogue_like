@@ -6,13 +6,18 @@ import {
   type InventoryComponent,
   type ItemComponent,
   type ResourcePoolComponent,
-  type ResourcePoolEntry
+  type ResourcePoolEntry,
+  type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { DND35E_POOL_TAG, DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
-import { BREATH_WEAPON_POOL_PREFIX, resolveActorBreathWeaponModes } from '../families/dragon_tier_effects.ts';
+import {
+  BREATH_WEAPON_POOL_PREFIX,
+  findActorBreathWeaponPoolDescriptor,
+  resolveActorBreathWeaponModes
+} from '../families/dragon_tier_effects.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
@@ -44,9 +49,11 @@ export function findActorResourcePoolDescriptor(
     | 'appliedTemplateIds'
     | 'raceId'
     | 'ageCategoryId'
+    | 'suppressedBundleIds'
   >,
   poolId: string,
-  sysContent?: DnD35SystemContent | null
+  sysContent?: DnD35SystemContent | null,
+  statusComp?: StatusEffectsComponent
 ):
   | {
       readonly poolDesc: DnD35ResourcePoolDescriptor;
@@ -109,6 +116,25 @@ export function findActorResourcePoolDescriptor(
     }
   }
   if (poolId.startsWith(BREATH_WEAPON_POOL_PREFIX)) {
+    const actorBw = findActorBreathWeaponPoolDescriptor(dndData, poolId, effectiveSys, statusComp);
+    if (actorBw) {
+      const mode = actorBw.mode;
+      return {
+        label: mode.name,
+        poolDesc: {
+          poolId,
+          maxBase: mode.usesPerDay ?? 1,
+          refreshCycle: mode.usesPerDay !== undefined ? 'rest_8h' : 'round',
+          actionCost: 'standard',
+          unlimitedUses: mode.usesPerDay === undefined,
+          poolTags: ['breath_weapon'],
+          poolAction: {
+            kind: 'breath_weapon_mode',
+            modeId: mode.modeId
+          }
+        }
+      };
+    }
     const modeId = poolId.slice(BREATH_WEAPON_POOL_PREFIX.length);
     for (const raceDef of Object.values(effectiveSys.races ?? {})) {
       const mode = raceDef.breathWeapons?.find((m) => m.modeId === modeId);
@@ -458,7 +484,8 @@ export function buildActorResourcePoolsComponent(
   itemPoolContext?: {
     readonly modifiers: ReadonlyArray<StatModifier>;
     readonly selfTags?: ReadonlyArray<string> | undefined;
-  }
+  },
+  statusComp?: StatusEffectsComponent
 ): ResourcePoolComponent | undefined {
   const pools: Record<string, ResourcePoolEntry> = {};
   const poolMeta: Record<string, PoolMetaRecord> = {};
@@ -713,7 +740,7 @@ export function buildActorResourcePoolsComponent(
     }
   }
 
-  for (const mode of resolveActorBreathWeaponModes(dndData, sysContent).modes) {
+  for (const mode of resolveActorBreathWeaponModes(dndData, sysContent, statusComp).modes) {
     const bwPoolId = `${BREATH_WEAPON_POOL_PREFIX}${mode.modeId}`;
     registerPoolMeta(bwPoolId, ['breath_weapon']);
     const maxUses = mode.usesPerDay ?? 1;
@@ -833,9 +860,17 @@ export function syncActorResourcePoolsComponent(
   sysContent: DnD35SystemContent
 ): GameState {
   const existingComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   const rulesetOptions = resolveDnD35eRulesetOptions(state.campaign);
   const itemPoolContext = collectActorItemPoolModifiers(state, entityId, dndData, sysContent);
-  const nextComp = buildActorResourcePoolsComponent(dndData, sysContent, existingComp, rulesetOptions, itemPoolContext);
+  const nextComp = buildActorResourcePoolsComponent(
+    dndData,
+    sysContent,
+    existingComp,
+    rulesetOptions,
+    itemPoolContext,
+    statusComp
+  );
   if (!nextComp) {
     return existingComp ? removeComponent(state, entityId, ComponentType.ResourcePool) : state;
   }

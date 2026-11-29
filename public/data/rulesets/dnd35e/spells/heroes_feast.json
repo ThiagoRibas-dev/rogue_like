@@ -28,8 +28,15 @@
       "casterCosts": []
     },
     "allowsSpellResistance": false,
-    "aoeShape": "single",
-    "aoeRadiusFt": 0,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "ally",
+        "self"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
     "effectUnits": [
       {
         "unitId": "feast_temp_hp",
@@ -39,13 +46,24 @@
         "flatBonusScaling": {
           "baseValue": 0,
           "perCL": 1,
-          "clStepInterval": 1,
+          "clStepInterval": 2,
           "startAboveCL": 0,
           "maxCap": 10
         },
-        "invertsForUndead": true,
+        "invertsForUndead": false,
         "isTemporaryHp": true,
         "metamagicScalable": true
+      },
+      {
+        "unitId": "feast_cures",
+        "targetRole": "primary_target",
+        "type": "condition",
+        "conditionId": "none",
+        "duration": "instantaneous",
+        "curesConditions": [
+          "diseased",
+          "nauseated"
+        ]
       },
       {
         "unitId": "feast_morale_buffs",

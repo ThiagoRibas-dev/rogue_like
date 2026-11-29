@@ -21,6 +21,7 @@
     "stripSubtypes": ["evil"],
     "stripTemplates": ["fiendish", "half_fiend"],
     "stripFeatCategories": ["vile"],
+    "stripSpecialAttacksPolicy": "campaign_option",
     "flipAlignmentAxis": {
       "goodEvil": "good",
       "preserveLawChaos": true

@@ -10,6 +10,7 @@ import {
   type FighterComponent,
   type PositionComponent,
   type ResourcePoolComponent,
+  type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import { EngineMode, type EntityId, type GameState } from '../../../types/game-state.types.ts';
@@ -272,7 +273,8 @@ export interface ResourcePoolExecutionOptions {
   readonly forcedRechargeRoll?: number | undefined;
   readonly forceEntangle?: boolean | undefined;
   readonly targetEntityId?: EntityId | undefined;
-  readonly stigmataSteps?: number | undefined;
+  readonly targetPos?: { readonly x: number; readonly y: number } | undefined;
+  readonly sacrificeSteps?: number | undefined;
 }
 
 function orderPoolIdsWithPreference(matchingSet: ReadonlySet<string>, preferredPoolId?: string): string[] {
@@ -922,15 +924,15 @@ function executeDeclarativePoolAction(
       return processDnD35eDamage(nextState);
     }
 
-    case 'stigmata_touch_heal': {
-      const stepsRequested = Math.max(1, options?.stigmataSteps ?? 1);
+    case 'con_sacrifice_touch_heal': {
+      const stepsRequested = Math.max(1, options?.sacrificeSteps ?? 1);
       const conDamage = Math.min(action.maxConDamagePerUse, stepsRequested * action.stepConDamage);
       const effectiveSteps = Math.max(1, Math.floor(conDamage / action.stepConDamage));
       const curCon = dndData.abilityScores.con;
       if (curCon.base === null || curCon.base - curCon.damage - conDamage <= 0) {
         return addMessage(
           state,
-          `${label}: Insufficient Constitution to bear Stigmata wounds.`,
+          `${label}: Insufficient Constitution to bear the sacrifice.`,
           MessageLogCategory.System
         );
       }
@@ -975,6 +977,7 @@ function executeDeclarativePoolAction(
     case 'breath_weapon_mode':
       return executeDragonBreathWeaponMode(state, actorId, action.modeId, {
         ...(options?.targetEntityId !== undefined ? { targetEntityId: options.targetEntityId } : {}),
+        ...(options?.targetPos !== undefined ? { targetPos: options.targetPos } : {}),
         ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {}),
         ...(options?.forcedRechargeRoll !== undefined ? { forcedRechargeRoll: options.forcedRechargeRoll } : {}),
         ...(options?.forceEntangle !== undefined ? { forceEntangle: options.forceEntangle } : {})
@@ -1007,11 +1010,12 @@ export function executeDnD35eResourcePoolAbility(
   options?: ResourcePoolExecutionOptions
 ): { readonly state: GameState; readonly success: boolean } {
   const poolComp = getComponent(state, actorId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   const entry = poolComp?.pools[poolId];
   const dndData = getDnD35EntityData(state, actorId);
   const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
   const resolvedDesc =
-    findActorResourcePoolDescriptor(dndData, poolId, sysContent) ??
+    findActorResourcePoolDescriptor(dndData, poolId, sysContent, statusComp) ??
     (entry !== undefined ? findSystemResourcePoolDescriptor(poolId, sysContent) : undefined);
   const poolAction = resolvedDesc?.poolDesc.poolAction;
   const label = entry?.label ?? resolvedDesc?.label ?? poolId.replace(/_/g, ' ');
@@ -1032,6 +1036,17 @@ export function executeDnD35eResourcePoolAbility(
   }
   if (poolAction?.kind === 'immediate_evade_teleport') {
     return initiateImmediateEvadeTeleportTargeting(state, actorId, poolId, label, poolAction.maxRangeTiles);
+  }
+  if (poolAction?.kind === 'breath_weapon_mode' && (dndData.breathCooldownRemainingRounds ?? 0) > 0) {
+    const actorName = resolveEntityDisplayName(state, actorId, 'Dragon');
+    return {
+      state: addMessage(
+        state,
+        `${actorName}'s breath weapon is recharging (${dndData.breathCooldownRemainingRounds} round(s) remaining).`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
   }
 
   let sacrificePlan: SacrificeSlotPlan | undefined;

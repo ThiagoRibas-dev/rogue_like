@@ -737,7 +737,7 @@ describe('Milestone 136 — Active ACF Mechanical Pipeline, Relational Flanking 
     expect(jauntStep1Res.success).toBe(true);
     expect(jauntStep1.targetingMode?.active).toBe(true);
     expect(jauntStep1.targetingMode?.maxRangeTiles).toBe(2);
-    expect(jauntStep1.targetingMode?.context?.verb).toBe('abrupt_jaunt');
+    expect(jauntStep1.targetingMode?.context?.verb).toBe('immediate_evade_teleport');
     const step1Energy = resolveDnD35eActionEnergyCost(jauntStep1, jauntIntent, 100, state);
     expect(step1Energy.energyCost).toBe(0);
 

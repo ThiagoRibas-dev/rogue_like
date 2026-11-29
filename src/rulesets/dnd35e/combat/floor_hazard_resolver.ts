@@ -26,6 +26,7 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { resolveActorSkillCheckWithReactions } from '../skills/skill_verb_helpers.ts';
 import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
@@ -330,29 +331,38 @@ export function resolveSlipperyFloorStepHazard(
   const pos = getComponent(state, entityId, ComponentType.Position);
   const resolvedZ = z ?? pos?.z ?? 0;
   const activeFields = queryActiveFieldsAtPosition(state, x, y, resolvedZ);
-  const hasGrease = activeFields.some((f) => f.field.fieldType === 'grease');
+  const dndData = getDnD35EntityData(state, entityId);
+  if (dndData.conditions.includes('prone')) {
+    return { state, triggered: false, fellProne: false };
+  }
+
+  const declarativeSlipField = activeFields.find((f) => f.field.slipperyBalanceDc !== undefined);
+  const hasGrease = activeFields.some((f) => f.field.fieldType === 'grease' || f.field.fieldType === 'field_grease');
   const hasMarblesField = activeFields.some(
     (f) => f.field.fieldType === 'marbles' || f.field.fieldType === 'ice' || f.field.fieldType === 'frozen_surface'
   );
   const tileEntities = getEntitiesAtPosition(state, x, y, resolvedZ);
   const hasMarblesItem = tileEntities.some((eid) => resolveItemTags(state, eid).includes('marbles_hazard'));
 
-  if (!hasGrease && !hasMarblesField && !hasMarblesItem) {
+  if (!declarativeSlipField && !hasGrease && !hasMarblesField && !hasMarblesItem) {
     return { state, triggered: false, fellProne: false };
   }
 
-  const dc = hasGrease ? GREASE_BALANCE_DC : MARBLES_BALANCE_DC;
-  const hazardLabel = hasGrease ? 'grease slick' : 'marbles';
-  const dag = evaluateDnD35eEntityDAG(state, entityId);
-  const balanceMod = dag?.resolvedSkills['balance']?.totalModifier ?? dag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
-  const roll = rollD20('skill_check', balanceMod, forcedD20);
-  const actorName = resolveEntityDisplayName(state, entityId, 'The mover');
+  const dc = declarativeSlipField?.field.slipperyBalanceDc ?? (hasGrease ? GREASE_BALANCE_DC : MARBLES_BALANCE_DC);
+  const hazardLabel =
+    declarativeSlipField?.field.fieldType === 'frozen_surface' || declarativeSlipField?.field.fieldType === 'ice'
+      ? 'ice slick'
+      : hasGrease || declarativeSlipField?.field.fieldType === 'field_grease'
+        ? 'grease slick'
+        : 'marbles';
+  const skillRes = resolveActorSkillCheckWithReactions(state, entityId, 'balance', dc, 'roll', undefined, forcedD20);
+  const actorName = resolveEntityDisplayName(skillRes.state, entityId, 'The mover');
 
-  if (roll.total >= dc) {
+  if (skillRes.check.success) {
     return {
       state: addMessage(
-        state,
-        `${actorName} keeps their footing across the ${hazardLabel} (Balance ${roll.total} vs DC ${dc}).`,
+        skillRes.state,
+        `${actorName} keeps their footing across the ${hazardLabel} (Balance ${skillRes.check.totalRoll} vs DC ${dc}).`,
         MessageLogCategory.System
       ),
       triggered: true,
@@ -360,10 +370,10 @@ export function resolveSlipperyFloorStepHazard(
     };
   }
 
-  let nextState = addProneCondition(state, entityId);
+  let nextState = addProneCondition(skillRes.state, entityId);
   nextState = addMessage(
     nextState,
-    `${actorName} slips on the ${hazardLabel} (Balance ${roll.total} vs DC ${dc}) and falls prone!`,
+    `${actorName} slips on the ${hazardLabel} (Balance ${skillRes.check.totalRoll} vs DC ${dc}) and falls prone!`,
     MessageLogCategory.CombatHit
   );
   return {

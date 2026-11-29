@@ -24,6 +24,7 @@ import {
   evaluatePeaceAndMenaceAuras,
   resolveActorSaveDcBonusFromModifiers,
   resolveEffectiveEnergyResistance,
+  resolveExpiredRavageSecondarySave,
   syncActorInvariantTracksFromEntityData
 } from '../src/rulesets/dnd35e/combat/invariant_enforcement.ts';
 import { executeDnD35eResourcePoolAbility } from '../src/rulesets/dnd35e/combat/pool_ability_resolver.ts';
@@ -42,7 +43,11 @@ import {
   buildAnatomyEquipmentSlots,
   processEquipItemIntent
 } from '../src/systems/inventory/equipment_slots.ts';
-import { getActorInvariantTracks, isInvariantTrackActive } from '../src/systems/invariant_track.system.ts';
+import {
+  getActorInvariantTracks,
+  isInvariantTrackActive,
+  markInvariantTrackViolated
+} from '../src/systems/invariant_track.system.ts';
 import { runActorTurnStart } from '../src/systems/lifecycle.system.ts';
 import { applyStatusEffect } from '../src/systems/status-effect.system.ts';
 import {
@@ -291,11 +296,23 @@ describe('Phase E.5 — InvariantTrackComponent, BoED Vows, Sanctified Creature 
       items: invAfter.items.filter((id) => id !== magicSwordId)
     });
 
+    // Also give the cohort an independent violated track (vow_of_nonviolence) to ensure master atonement doesn't clear cohort's own breach
+    const cohortDndPre = getDnD35EntityData(state, cohortId);
+    state = setDnD35EntityData(state, cohortId, {
+      ...cohortDndPre,
+      feats: [...cohortDndPre.feats, 'vow_of_nonviolence']
+    });
+    state = syncActorInvariantTracksFromEntityData(state, cohortId);
+    state = markInvariantTrackViolated(state, cohortId, 'vow_of_nonviolence', 'Cohort own breach').state;
+
     const cleanAtone = atoneActorInvariantTrack(state, heroId, 'vow_of_poverty');
     expect(cleanAtone.atoned).toBe(true);
     state = cleanAtone.state;
     expect(isInvariantTrackActive(state, heroId, 'vow_of_poverty')).toBe(true);
-    expect(getDnD35EntityData(state, cohortId).suppressedBundleIds ?? []).not.toContain('ex_righteous_cohort');
+    const cohortSuppressedPost = getDnD35EntityData(state, cohortId).suppressedBundleIds ?? [];
+    expect(cohortSuppressedPost).not.toContain('ex_righteous_cohort');
+    expect(cohortSuppressedPost).not.toContain('nimbus_of_light');
+    expect(cohortSuppressedPost).toContain('vow_of_nonviolence');
   });
 
   test('Sanctified Creature template, Aura of Menace, Light Ray, Touch of Golden Ice, Shatter Weapons, VoN +4 DC, Lliira & Stigmata', () => {
@@ -405,11 +422,13 @@ describe('Phase E.5 — InvariantTrackComponent, BoED Vows, Sanctified Creature 
     const evilBase = getDnD35EntityData(state, evilId);
     state = setDnD35EntityData(state, evilId, { ...evilBase, immunities: ['poison'] });
 
-    // Trigger proximity Aura of Menace + Aura of Calm with forced nat 1 save -> both apply!
+    // Trigger proximity Aura of Menace + Aura of Calm with forced nat 1 save -> both apply, including 'calmed' condition & VoN +4 DC (10 + 0 + 4 CHA + 4 VoN = 18)!
     state = evaluatePeaceAndMenaceAuras(state, evilId, { forcedSaveRoll: 1 });
     const evilStatusesAfterAura = getComponent(state, evilId, ComponentType.StatusEffects);
     expect(evilStatusesAfterAura?.activeEffects.some((e) => e.effectId === 'aura_of_menace')).toBe(true);
     expect(evilStatusesAfterAura?.activeEffects.some((e) => e.effectId === 'calmed')).toBe(true);
+    expect(getDnD35EntityData(state, evilId).conditions).toContain('calmed');
+    expect(state.messages.some((m) => m.text.includes('Aura of Calm (DC 18)'))).toBe(true);
 
     // Evil Marauder hits Hero -> Aura of Menace breaks & Shatter Weapons destroys Evil's weapon on forced fail (nat 1)
     const preCombatEvilEquip = getComponent(state, evilId, ComponentType.Equipment) as EquipmentComponent;
@@ -464,7 +483,7 @@ describe('Phase E.5 — InvariantTrackComponent, BoED Vows, Sanctified Creature 
     const heroHpBeforeStig = getComponent(state, heroId, ComponentType.Fighter)!.hp;
     const stigmataRes = executeDnD35eResourcePoolAbility(state, heroId, 'stigmata_martyr_touch', {
       targetEntityId: heroId,
-      stigmataSteps: 1
+      sacrificeSteps: 1
     });
     expect(stigmataRes.success).toBe(true);
     state = stigmataRes.state;
@@ -498,7 +517,15 @@ describe('Phase E.5 — InvariantTrackComponent, BoED Vows, Sanctified Creature 
     });
     expect(iceRes.hit).toBe(true);
     state = iceRes.state;
-    expect(getDnD35EntityData(state, evilId).abilityScores.dex.damage).toBeGreaterThan(0);
+    const dexDmgInitial = getDnD35EntityData(state, evilId).abilityScores.dex.damage;
+    expect(dexDmgInitial).toBeGreaterThan(0);
+    const ravageEff = getComponent(state, evilId, ComponentType.StatusEffects)?.activeEffects.find(
+      (e) => e.effectId === 'golden_ice_ravage'
+    );
+    expect(ravageEff).toBeDefined();
+    // Secondary ravage save triggers on status expiry and deals additional 2d6+ DEX damage on fail!
+    state = resolveExpiredRavageSecondarySave(state, evilId, ravageEff!, { forcedSaveRoll: 1 });
+    expect(getDnD35EntityData(state, evilId).abilityScores.dex.damage).toBeGreaterThan(dexDmgInitial);
 
     // Lliira's Blessing: fail Will save against brain_lock/hold -> records pendingSaveRetry -> succeeds on turn start
     const failedSave = resolveActorSavingThrow({

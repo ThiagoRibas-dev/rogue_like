@@ -3,7 +3,7 @@
  * `spell_strike`, `save_or_die`, `energy_drain`) called by `spell_cast_effects.ts`.
  */
 
-import { addComponent, createEntity, getComponent, removeComponent, spawnEntity } from '../../../core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeComponent, resolveEntityDisplayName, spawnEntity } from '../../../core/ecs.ts';
 import { getTileDefAt, getTileIdAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { scheduleTimedTerrainRevert, sculptTerrainVoxel } from '../../../systems/construction.system.ts';
 import { applyFluidToVoxel, processDirtyFluidChunks } from '../../../systems/physics/fluid_physics.ts';
@@ -12,17 +12,19 @@ import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   ComponentType,
   type EquipmentComponent,
+  type FactionComponent,
   type FieldComponent,
   type InventoryComponent,
   type ItemComponent,
   type PositionComponent,
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
-import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import type { EntityId, GameState, SubTargetRef } from '../../../types/game-state.types.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { spawnSummonedRaceActor } from '../companions.ts';
 import { resolveEffectiveResistanceAgainstEffect } from './resistance_resolver.ts';
-import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_IMMUNITY_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
@@ -65,6 +67,7 @@ export function applySpecialSpellUnit(params: {
   readonly casterAbilityMod: number;
   readonly totalBab: number;
   readonly sysContent: DnD35SystemContent | undefined;
+  readonly subTarget?: SubTargetRef | undefined;
   readonly queueDamage: QueueDamageFn;
   readonly buildDice: BuildDiceFn;
 }): GameState {
@@ -138,6 +141,8 @@ export function applySpecialSpellUnit(params: {
         blocksLoE: unit.blocksLoE,
         suppressedTags: unit.suppressedTags,
         ...(unit.movementCostMultiplier !== undefined ? { movementCostMultiplier: unit.movementCostMultiplier } : {}),
+        ...(unit.slipperyBalanceDc !== undefined ? { slipperyBalanceDc: unit.slipperyBalanceDc } : {}),
+        ...(unit.triggerSlipOnTurnStart ? { triggerSlipOnTurnStart: true } : {}),
         spellId: spell.id,
         castId,
         casterLevel,
@@ -287,19 +292,51 @@ export function applySpecialSpellUnit(params: {
 
     case 'summon': {
       const eligible = unit.summonPool.filter((entry) => casterLevel >= entry.minCasterLevel);
-      const chosen = eligible[eligible.length - 1] ?? unit.summonPool[0];
+      const subRaceId = params.subTarget?.kind === 'spell_choice' ? params.subTarget.spellId : undefined;
+      const chosen =
+        (subRaceId ? eligible.find((entry) => entry.raceId === subRaceId) : undefined) ??
+        eligible[eligible.length - 1] ??
+        unit.summonPool[0];
       if (!chosen) return runningState;
       const durationRounds = unit.durationRoundsScaling
         ? evaluateSpellScalingRule(unit.durationRoundsScaling, casterLevel)
         : Math.max(1, casterLevel);
-      const [spawnedState, minionId] = spawnEntity(runningState, chosen.raceId, targetPos.x, targetPos.y);
-      let nextState = addComponent(spawnedState, minionId, {
-        type: ComponentType.ControllerLink,
-        controllerEntityId: casterId,
-        tags: ['summon', 'temporary_ally'],
-        stance: 'aggressive',
-        expirationTurn: spawnedState.globalTurn + durationRounds * (metamagic.extend ? 2 : 1)
-      });
+      const expirationTurn = runningState.globalTurn + durationRounds * (metamagic.extend ? 2 : 1);
+      const casterFaction =
+        (getComponent(runningState, casterId, ComponentType.Faction) as FactionComponent | undefined)?.factionId ??
+        'player';
+      const raceDef = sysContent?.races?.[chosen.raceId];
+      let nextState: GameState;
+      let minionId: EntityId;
+      if (raceDef && !chosen.templateId) {
+        const spawned = spawnSummonedRaceActor({
+          state: runningState,
+          raceId: chosen.raceId,
+          x: targetPos.x,
+          y: targetPos.y,
+          z: targetPos.z ?? 0,
+          controllerEntityId: casterId,
+          factionId: casterFaction,
+          expirationTurn,
+          sysContent
+        });
+        nextState = spawned.state;
+        minionId = spawned.entityId;
+      } else {
+        const [spawnedState, spawnedId] = spawnEntity(runningState, chosen.raceId, targetPos.x, targetPos.y);
+        minionId = spawnedId;
+        nextState = addComponent(spawnedState, minionId, {
+          type: ComponentType.Faction,
+          factionId: casterFaction
+        });
+        nextState = addComponent(nextState, minionId, {
+          type: ComponentType.ControllerLink,
+          controllerEntityId: casterId,
+          tags: ['summon', 'temporary_ally'],
+          stance: 'aggressive',
+          expirationTurn
+        });
+      }
       const casterDag = evaluateDnD35eEntityDAG(runningState, casterId);
       const casterMods = casterDag?.statModifiers ?? getDnD35EntityData(runningState, casterId).statModifiers ?? [];
       const summonMods = materializeSummonedCreatureModifiers(spell, unit, casterMods, castId, {
@@ -315,7 +352,7 @@ export function applySpecialSpellUnit(params: {
       }
       nextState = addMessage(
         nextState,
-        `${spell.name} summons ${chosen.raceId.replace(/_/g, ' ')}!`,
+        `${spell.name} summons ${raceDef?.name ?? chosen.raceId.replace(/_/g, ' ')}!`,
         MessageLogCategory.System
       );
       return nextState;
@@ -367,6 +404,23 @@ export function applySpecialSpellUnit(params: {
         }
         return runningState;
       }
+      const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+      const imm = targetDag?.dndData.immunities ?? [];
+      const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+      if (unit.onFailOutcome === 'dead' && imm.includes(DND35E_IMMUNITY_KEY.DeathEffects)) {
+        return addMessage(
+          runningState,
+          `${targetName} is immune to death effects (${spell.name}).`,
+          MessageLogCategory.CombatMiss
+        );
+      }
+      if (unit.onFailOutcome === 'stunned' && imm.includes(DND35E_IMMUNITY_KEY.Stunning)) {
+        return addMessage(
+          runningState,
+          `${targetName} is immune to stunning (${spell.name}).`,
+          MessageLogCategory.CombatMiss
+        );
+      }
       if (unit.onFailOutcome === 'dead') {
         return addComponent(runningState, targetId, { type: ComponentType.Death, killerId: casterId });
       }
@@ -377,6 +431,16 @@ export function applySpecialSpellUnit(params: {
     }
 
     case 'energy_drain': {
+      const targetDag = evaluateDnD35eEntityDAG(runningState, targetId);
+      const imm = targetDag?.dndData.immunities ?? [];
+      if (imm.includes(DND35E_IMMUNITY_KEY.EnergyDrain) || imm.includes(DND35E_IMMUNITY_KEY.Negative)) {
+        const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+        return addMessage(
+          runningState,
+          `${targetName} is immune to energy drain (${spell.name}).`,
+          MessageLogCategory.CombatMiss
+        );
+      }
       const levels = Math.max(1, evaluateDiceExpression(unit.dice).total);
       const targetDnd = getDnD35EntityData(runningState, targetId);
       return setDnD35EntityData(runningState, targetId, {

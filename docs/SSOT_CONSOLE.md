@@ -22,7 +22,7 @@
 - [Core Console: Map Generation & Spatial Plane (7 files)](#core-console-map-generation-spatial-plane)
 - [Core Console: Narrative, Quests & Social Systems (1 files)](#core-console-narrative-quests-social-systems)
 - [Core Console: Persistence & Delta Storage (1 files)](#core-console-persistence-delta-storage)
-- [Core Console: Presentation & UI Views (35 files)](#core-console-presentation-ui-views)
+- [Core Console: Presentation & UI Views (36 files)](#core-console-presentation-ui-views)
 - [Core Console: Rendering & UI Views (87 files)](#core-console-rendering-ui-views)
 - [Core Console: Ruleset Cartridge Registry (1 files)](#core-console-ruleset-cartridge-registry)
 - [Core Console: Types & World Chunk Contracts (1 files)](#core-console-types-world-chunk-contracts)
@@ -436,7 +436,7 @@
 
 ## Core Console: Presentation & UI Views
 
-**Modules in this domain:** 35
+**Modules in this domain:** 36
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -470,6 +470,7 @@
 | `src/rendering/ui/modals/LegendsModal.tsx` | `tier1_console` | Accessible 5-tab Preact World Map, Historical Figures, Sites, Artifacts, and Chronicle browser modal. | `LegendsModal` | **Includes:** Read-only interactive presentation and filtering of MacroWorldState and LegendsArchive.<br>**Excludes:** Direct state mutation outside ToggleLegendsIntent. | • Do not use innerHTML or hardcoded dark colors inside LegendsModal.tsx. |
 | `src/rendering/ui/modals/NemesisDossierModal.tsx` | `tier1_console` | Nemesis Hierarchies, Player Chronicle Timeline, and Notable Entity Chronicles modal. | `NemesisDossierModal` | **Includes:** Pure implementation and exports for src/rendering/ui/modals/NemesisDossierModal.tsx.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rendering/ui/modals/NemesisDossierModal.tsx. |
 | `src/rendering/ui/modals/PaperDollWidget.tsx` | `tier1_console` | Keyboard-accessible anatomical equipment paper doll widget with Weapon Sets I-IV and extra limbs drawer. | `PaperDollWidget`, `PaperDollWidgetProps` | **Includes:** Pure implementation and exports for src/rendering/ui/modals/PaperDollWidget.tsx.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rendering/ui/modals/PaperDollWidget.tsx. |
+| `src/rendering/ui/modals/PendingReactionPromptModal.tsx` | `tier1_console` | Generic Preact off-turn immediate reaction decision modal mounted when GameState.pendingReactionPrompt is active, offering keyboard-hotkey and button selection delegated to RulesetContract.resolvePendingReactionPrompt. | `PendingReactionPromptModal` | **Includes:** Ruleset-agnostic rendering and Decline/Option hotkey handling for PendingReactionPrompt.<br>**Excludes:** Ruleset-specific reaction eligibility, action spending, or spell execution (owned by RulesetContract.resolvePendingReactionPrompt). | • Do not hardcode D&D 3.5e spell or reaction IDs inside PendingReactionPromptModal.tsx. |
 | `src/rendering/ui/modals/QuestsModal.tsx` | `tier1_console` | Filterable Quest Journal modal showing Active, Completed, and Failed quests, objectives, and rewards. | `QuestsModal` | **Includes:** Pure implementation and exports for src/rendering/ui/modals/QuestsModal.tsx.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rendering/ui/modals/QuestsModal.tsx. |
 | `src/rendering/ui/modals/SubTargetPickerModal.tsx` | `tier1_console` | Tier 1 Console modal for selecting a sub-target (wielded/worn item, natural weapon limb, or agnostic bulk class option) when a player aims an item- or limb-targeted action at an entity with multiple valid candidates. | `SubTargetPickerModal`, `confirmPendingSubTargetSelection`, `cancelPendingSubTargetSelection` | **Includes:** Generic pendingSubTargetSelection modal UI, keyboard shortcuts (a-z, 1-9, Escape), and clean continuation into targeting/ruleset resolution.<br>**Excludes:** Ruleset-specific spell/item candidate enumeration or combat math. | • Never import ruleset cartridge types or spell definitions inside SubTargetPickerModal.tsx. |
 | `src/rendering/ui/modals/TradeModal.tsx` | `tier1_console` | Dual-pane Trade & Barter modal with multi-denomination currency, disposition pricing, and social haggle actions. | `TradeModal` | **Includes:** Pure implementation and exports for src/rendering/ui/modals/TradeModal.tsx.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rendering/ui/modals/TradeModal.tsx. |

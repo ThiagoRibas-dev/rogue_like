@@ -1,6 +1,7 @@
 import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
 import { setActorSubmersionState } from '../../../systems/breath.system.ts';
 import { queryCrossingAtPosition, spawnCrossingEntity } from '../../../systems/crossing.system.ts';
+import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   displaceEntityStep,
@@ -20,6 +21,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { resolveSlipperyFloorStepHazard } from '../combat/floor_hazard_resolver.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -761,6 +763,15 @@ export function evaluateActorTileHazardOccupation(
     const evalRes = evaluateTileTraversal(tileDef, modes, state, x, y);
     if (evalRes.passability === 'hazardous' && (evalRes.hazardKind === 'pit' || evalRes.hazardKind === 'chasm')) {
       return applyPitFallConsequences(state, entityId);
+    }
+  } else {
+    const activeFields = queryActiveFieldsAtPosition(state, x, y);
+    const hasTurnStartSlipField = activeFields.some(
+      (f) => f.field.triggerSlipOnTurnStart === true && f.field.slipperyBalanceDc !== undefined
+    );
+    if (hasTurnStartSlipField) {
+      const slipped = resolveSlipperyFloorStepHazard(state, entityId, x, y);
+      return setActorSubmersionState(slipped.state, entityId, false);
     }
   }
 

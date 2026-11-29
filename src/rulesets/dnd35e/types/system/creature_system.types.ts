@@ -153,6 +153,9 @@ export const DnD35TemplateSchema = z.object({
   stripTemplates: z.array(z.string()).default([]),
   stripSubtypes: z.array(z.string()).default([]),
   stripFeatCategories: z.array(z.string()).default([]),
+  stripSpecialAttacksPolicy: z
+    .enum(['none', 'all_su_and_sla', 'evil_only', 'preserve_breath_weapon', 'campaign_option'])
+    .default('none'),
   flipDrBypass: z
     .object({
       from: z.string(),

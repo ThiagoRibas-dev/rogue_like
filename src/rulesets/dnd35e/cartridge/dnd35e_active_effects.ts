@@ -1,9 +1,11 @@
-import { getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,
   type ActiveStatusEffect,
   type DelayedDamageBufferComponent,
   type EquipmentComponent,
+  type FighterComponent,
   type ItemComponent,
   type PropertyOverlayComponent,
   type StatusEffectsComponent,
@@ -12,7 +14,9 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { ActiveEffectDisplayDTO } from '../../../types/ruleset.types.ts';
-import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import { evaluateVitalityStatus } from '../combat/damage_vitality.ts';
+import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { resolveExpiredRavageSecondarySave } from '../combat/invariant_enforcement.ts';
 import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { POLARITY_COLORS } from '../magic/spell_duration.ts';
@@ -112,6 +116,41 @@ export function onDnD35eStatusEffectExpired(
       conditions: nextConditions
     });
     nextState = syncDnD35eActorSpatialFootprint(nextState, entityId);
+  }
+
+  if (expiredEffect.sourcePath?.endsWith('/ravage')) {
+    nextState = resolveExpiredRavageSecondarySave(nextState, entityId, expiredEffect);
+  }
+
+  const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  const alreadyDead = getComponent(nextState, entityId, ComponentType.Death) !== undefined;
+  if (fighter && !alreadyDead) {
+    const postDag = evaluateDnD35eEntityDAG(nextState, entityId);
+    const postDnd = postDag?.dndData ?? getDnD35EntityData(nextState, entityId);
+    const suppressDeathThreshold =
+      postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SuppressHpDeathThreshold && r.value === true) ??
+      false;
+    const hasDiehard =
+      postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ActWhileNegativeHp && r.value === true) ??
+      false;
+    const isPlayer = getComponent(nextState, entityId, ComponentType.Player) !== undefined;
+    const vitality = evaluateVitalityStatus(
+      fighter.hp,
+      postDnd.nonlethalDamage,
+      postDnd.isStable,
+      postDnd.abilityScores?.con?.base === null,
+      postDag?.dagResult.deathHpThreshold,
+      { suppressDeathThreshold, hasDiehard }
+    );
+    if (vitality.status === 'dead' || (!isPlayer && fighter.hp <= 0 && !suppressDeathThreshold)) {
+      const actorName = resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`);
+      nextState = addComponent(nextState, entityId, { type: ComponentType.Death });
+      nextState = addMessage(
+        nextState,
+        `${actorName} succumbs as ${expiredEffect.displayName ?? expiredEffect.effectId} expires (${fighter.hp} HP)!`,
+        MessageLogCategory.CombatMiss
+      );
+    }
   }
 
   return nextState;

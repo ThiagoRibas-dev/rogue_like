@@ -1,0 +1,68 @@
+{
+  "fortunate_fate": {
+    "id": "fortunate_fate",
+    "name": "Fortunate Fate",
+    "description": "Surrounds the subject with a contingent healing ward. If the subject would suffer lethal hit point damage, a heal effect (10 HP/CL, max 150) automatically discharges to restore HP and cure negative conditions before death occurs.",
+    "level": 7,
+    "levelByClass": {
+      "cleric": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "healing",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_minute",
+    "range": "touch",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "contingency",
+        "unitId": "fortunate_fate_contingency",
+        "targetRole": "primary_target",
+        "trigger": "on_lethal_hp_threshold",
+        "healPerCl": 10,
+        "healCap": 150,
+        "cureConditionIds": [
+          "blinded",
+          "confused",
+          "dazed",
+          "dazzled",
+          "deafened",
+          "diseased",
+          "exhausted",
+          "fatigued",
+          "nauseated",
+          "sickened",
+          "stunned"
+        ],
+        "consumesStatus": true
+      }
+    ],
+    "tags": [
+      "divine",
+      "conjuration",
+      "healing",
+      "contingency",
+      "anti_death"
+    ]
+  }
+}

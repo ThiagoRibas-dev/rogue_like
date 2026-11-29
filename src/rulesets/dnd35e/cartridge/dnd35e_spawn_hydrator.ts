@@ -12,7 +12,7 @@ import { DND35E_BASE_AC } from '../modifiers.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { computeDnD35eCrXp } from '../progression/cr_xp_table.ts';
 import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
-import { getDnD35Race, getDnD35Template, setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35Race, getDnD35Template, resolveDnD35eRulesetOptions, setDnD35EntityData } from '../srd_registry.ts';
 import { applyCreatureTemplate } from '../templates.ts';
 import type { AbilityScoresRecord, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -116,14 +116,14 @@ export function onDnD35eEntitySpawned(state: GameState, entityId: EntityId): Gam
     ? (rawRulesetData['templates'] as ReadonlyArray<string>)
     : undefined;
   if (templateIds && templateIds.length > 0) {
+    const rulesetOptions = resolveDnD35eRulesetOptions(state.campaign);
     for (const tplId of templateIds) {
       const tplDef = getDnD35Template(sysContent, tplId);
       if (tplDef) {
-        dndData = applyCreatureTemplate(
-          dndData,
-          tplDef,
-          parsedSysContent ? { sysContent: parsedSysContent } : undefined
-        );
+        dndData = applyCreatureTemplate(dndData, tplDef, {
+          ...(parsedSysContent ? { sysContent: parsedSysContent } : {}),
+          rulesetOptions
+        });
       }
     }
   }

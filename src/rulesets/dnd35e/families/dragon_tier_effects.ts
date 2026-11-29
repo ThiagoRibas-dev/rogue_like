@@ -1,4 +1,5 @@
-import type { MovementModes } from '../../../types/components.types.ts';
+import type { MovementModes, StatusEffectsComponent } from '../../../types/components.types.ts';
+import { DND35E_BREATH_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateEffectBundle } from '../effect_bundle.ts';
 import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import type {
@@ -19,21 +20,82 @@ import type {
 /** Canonical pool ID prefix for synthesized Dragon breath weapon modes. */
 export const BREATH_WEAPON_POOL_PREFIX = 'breath_weapon:';
 
+/** Resolved breath weapon mode combining racial/age-tier modes and active spell-granted breath modes. */
+export interface ResolvedActorBreathMode extends DnD35BreathWeaponMode {
+  readonly dcOverride?: number | undefined;
+}
+
+function collectStatusGrantedBreathModes(statusComp?: StatusEffectsComponent): ReadonlyArray<ResolvedActorBreathMode> {
+  if (!statusComp) return [];
+  const granted: ResolvedActorBreathMode[] = [];
+  for (const eff of statusComp.activeEffects) {
+    if (eff.duration <= 0 || !eff.grantedBreathModes || eff.grantedBreathModes.length === 0) continue;
+    for (const gm of eff.grantedBreathModes) {
+      granted.push({
+        modeId: gm.modeId,
+        name: gm.name,
+        effectKind: gm.damageTypes.length > 0 ? 'damage' : 'condition',
+        shape: gm.shape,
+        baseRangeFt: gm.baseRangeFt,
+        damageTypes: [...gm.damageTypes],
+        dieType: gm.dieType,
+        ...(gm.diceCountOverride !== undefined ? { diceCountOverride: gm.diceCountOverride } : {}),
+        saveType: gm.saveType,
+        saveEffect: gm.saveEffect,
+        rechargeDice: gm.rechargeDice ?? '1d4',
+        minTierIndex: 1,
+        dcBase: 10,
+        dcAbility: 'con',
+        durationAddTierIndex: false,
+        excludesNaturalWeaponIds: [],
+        grantedTags: [],
+        ...(gm.applyConditionId !== undefined ? { applyConditionId: gm.applyConditionId } : {}),
+        ...(gm.conditionDurationDice !== undefined ? { conditionDurationDice: gm.conditionDurationDice } : {}),
+        ...(gm.dcOverride !== undefined ? { dcOverride: gm.dcOverride } : {})
+      });
+    }
+  }
+  return granted;
+}
+
+function mergeBreathModes(
+  racialModes: ReadonlyArray<ResolvedActorBreathMode>,
+  statusModes: ReadonlyArray<ResolvedActorBreathMode>
+): ReadonlyArray<ResolvedActorBreathMode> {
+  if (statusModes.length === 0) return racialModes;
+  if (racialModes.length === 0) return statusModes;
+  const seen = new Set(racialModes.map((m) => m.modeId));
+  const merged = [...racialModes];
+  for (const sm of statusModes) {
+    if (!seen.has(sm.modeId)) {
+      seen.add(sm.modeId);
+      merged.push(sm);
+    }
+  }
+  return merged;
+}
+
 /**
- * Looks up a creature's declarative breath weapon modes (`race.breathWeapons` or legacy `race.breathWeapon`)
- * filtered to modes unlocked at the creature's current age tier.
+ * Looks up a creature's declarative breath weapon modes (`race.breathWeapons`, legacy `race.breathWeapon`,
+ * and any active spell-granted breath modes in `statusComp`) filtered to modes unlocked at the creature's age tier.
  */
 export function resolveActorBreathWeaponModes(
-  dndData: Pick<DnD35EntityData, 'raceId' | 'ageCategoryId' | 'tracks'>,
-  sysContent?: DnD35SystemContent | null
+  dndData: Pick<DnD35EntityData, 'raceId' | 'ageCategoryId' | 'tracks' | 'suppressedBundleIds'>,
+  sysContent?: DnD35SystemContent | null,
+  statusComp?: StatusEffectsComponent
 ): {
-  readonly modes: ReadonlyArray<DnD35BreathWeaponMode>;
+  readonly modes: ReadonlyArray<ResolvedActorBreathMode>;
   readonly currentTierIndex: number;
   readonly tierBreathDiceCount?: number | undefined;
 } {
-  if (!dndData.raceId || !sysContent) return { modes: [], currentTierIndex: 1 };
+  const statusModes = collectStatusGrantedBreathModes(statusComp);
+  if (!dndData.raceId || !sysContent) {
+    return { modes: statusModes, currentTierIndex: 1 };
+  }
   const raceDef = sysContent.races[dndData.raceId];
-  if (!raceDef) return { modes: [], currentTierIndex: 1 };
+  if (!raceDef) {
+    return { modes: statusModes, currentTierIndex: 1 };
+  }
 
   const racialHdCount = dndData.tracks
     .filter((t) => t.trackCategory === 'racial_hd' || sysContent.classes[t.trackId] === undefined)
@@ -47,16 +109,21 @@ export function resolveActorBreathWeaponModes(
   const currentTierIndex = tier?.tierIndex ?? 1;
   const tierBreathDiceCount = tier?.breathDiceCount;
 
+  if (dndData.suppressedBundleIds?.includes(DND35E_BREATH_KEY.RacialBreathSuppressedToken)) {
+    return { modes: statusModes, currentTierIndex, tierBreathDiceCount };
+  }
+
   if (raceDef.breathWeapons && raceDef.breathWeapons.length > 0) {
+    const racialModes = raceDef.breathWeapons.filter((m) => currentTierIndex >= m.minTierIndex);
     return {
-      modes: raceDef.breathWeapons.filter((m) => currentTierIndex >= m.minTierIndex),
+      modes: mergeBreathModes(racialModes, statusModes),
       currentTierIndex,
       tierBreathDiceCount
     };
   }
 
   if (raceDef.breathWeapon) {
-    const legacyMode: DnD35BreathWeaponMode = {
+    const legacyMode: ResolvedActorBreathMode = {
       modeId: 'primary_breath',
       name: `Breath Weapon (${raceDef.breathWeapon.damageType})`,
       effectKind: 'damage',
@@ -74,21 +141,22 @@ export function resolveActorBreathWeaponModes(
       excludesNaturalWeaponIds: [],
       grantedTags: raceDef.breathWeapon.grantedTags
     };
-    return { modes: [legacyMode], currentTierIndex, tierBreathDiceCount };
+    return { modes: mergeBreathModes([legacyMode], statusModes), currentTierIndex, tierBreathDiceCount };
   }
 
-  return { modes: [], currentTierIndex, tierBreathDiceCount };
+  return { modes: statusModes, currentTierIndex, tierBreathDiceCount };
 }
 
 /** Looks up a single breath weapon descriptor by poolId (`breath_weapon:<modeId>`). */
 export function findActorBreathWeaponPoolDescriptor(
-  dndData: Pick<DnD35EntityData, 'raceId' | 'ageCategoryId' | 'tracks'>,
+  dndData: Pick<DnD35EntityData, 'raceId' | 'ageCategoryId' | 'tracks' | 'suppressedBundleIds'>,
   poolId: string,
-  sysContent?: DnD35SystemContent | null
-): { readonly mode: DnD35BreathWeaponMode; readonly tierBreathDiceCount?: number | undefined } | undefined {
+  sysContent?: DnD35SystemContent | null,
+  statusComp?: StatusEffectsComponent
+): { readonly mode: ResolvedActorBreathMode; readonly tierBreathDiceCount?: number | undefined } | undefined {
   if (!poolId.startsWith(BREATH_WEAPON_POOL_PREFIX)) return undefined;
   const modeId = poolId.slice(BREATH_WEAPON_POOL_PREFIX.length);
-  const { modes, tierBreathDiceCount } = resolveActorBreathWeaponModes(dndData, sysContent);
+  const { modes, tierBreathDiceCount } = resolveActorBreathWeaponModes(dndData, sysContent, statusComp);
   const mode = modes.find((m) => m.modeId === modeId);
   if (!mode) return undefined;
   return { mode, tierBreathDiceCount };
@@ -180,21 +248,17 @@ export function resolveDragonTierSnapshot(
   }
 
   const baseMove = dragonRace.movementModes ?? { land: dragonRace.baseLandSpeedFt };
+  const resolvedFly = tier.movementModes?.fly ?? baseMove.fly;
+  const resolvedManeuver = tier.movementModes?.maneuverability ?? baseMove.maneuverability;
+  const resolvedSwim = tier.movementModes?.swim ?? baseMove.swim;
+  const resolvedBurrow = tier.movementModes?.burrow ?? baseMove.burrow;
   const movementModes: MovementModes = {
     ...(tier.movementModes ?? baseMove),
     land: tier.movementModes?.land ?? baseMove.land ?? dragonRace.baseLandSpeedFt,
-    ...((tier.movementModes?.fly ?? baseMove.fly !== undefined)
-      ? { fly: tier.movementModes?.fly ?? baseMove.fly }
-      : {}),
-    ...((tier.movementModes?.maneuverability ?? baseMove.maneuverability !== undefined)
-      ? { maneuverability: tier.movementModes?.maneuverability ?? baseMove.maneuverability }
-      : {}),
-    ...((tier.movementModes?.swim ?? baseMove.swim !== undefined)
-      ? { swim: tier.movementModes?.swim ?? baseMove.swim }
-      : {}),
-    ...((tier.movementModes?.burrow ?? baseMove.burrow !== undefined)
-      ? { burrow: tier.movementModes?.burrow ?? baseMove.burrow }
-      : {})
+    ...(resolvedFly !== undefined ? { fly: resolvedFly } : {}),
+    ...(resolvedManeuver !== undefined ? { maneuverability: resolvedManeuver } : {}),
+    ...(resolvedSwim !== undefined ? { swim: resolvedSwim } : {}),
+    ...(resolvedBurrow !== undefined ? { burrow: resolvedBurrow } : {})
   };
 
   const levelAdjustment =
@@ -287,6 +351,16 @@ export function syncEntityDragonAgeTier(
   const natArmorDelta = nextSnap.naturalArmorBonus - prevTierNatArmor;
   const nextNatArmor = Math.max(0, dndData.naturalArmorBonus + natArmorDelta);
 
+  const nextSr =
+    nextSnap.tier.spellResistance !== undefined
+      ? Math.max(dndData.spellResistance ?? 0, nextSnap.tier.spellResistance)
+      : dndData.spellResistance;
+  const nextDr =
+    nextSnap.tier.damageReduction !== undefined &&
+    (!dndData.damageReduction || nextSnap.tier.damageReduction.amount >= dndData.damageReduction.amount)
+      ? nextSnap.tier.damageReduction
+      : dndData.damageReduction;
+
   return {
     ...dndData,
     ageCategoryId: targetTierId,
@@ -296,8 +370,8 @@ export function syncEntityDragonAgeTier(
     naturalWeapons: [...nextSnap.naturalWeapons],
     movementModes: nextSnap.movementModes,
     levelAdjustment: nextLa,
-    ...(nextSnap.tier.spellResistance !== undefined ? { spellResistance: nextSnap.tier.spellResistance } : {}),
-    ...(nextSnap.tier.damageReduction !== undefined ? { damageReduction: nextSnap.tier.damageReduction } : {}),
+    ...(nextSr !== undefined ? { spellResistance: nextSr } : {}),
+    ...(nextDr !== undefined ? { damageReduction: nextDr } : {}),
     cr: nextSnap.tier.cr,
     feats,
     statModifiers: [...cleanedMods, ...nextSnap.unlockedModifiers]

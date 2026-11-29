@@ -27,6 +27,7 @@ import {
 } from './combat/charge_resolver.ts';
 import { resolveBullRushImpact } from './combat/bull_rush_resolver.ts';
 import { resolveSavingThrow } from './combat/damage_vitality.ts';
+import { resolveDnD35ePendingReactionPrompt } from './magic/pending_reaction_resolver.ts';
 import {
   evaluateDnD35eAltitudeAdjustment,
   evaluateDnD35eElevationCombat,
@@ -81,7 +82,12 @@ import {
 } from './spatial/footprint_resolver.ts';
 import { toggleActorFastStealth, toggleActorStealth } from './spatial/stealth_resolver.ts';
 import { evaluateActorTileHazardOccupation } from './spatial/terrain_traversal_resolver.ts';
-import { executeDnD35eSpellCast, resolveDnD35eSpellItemEffect } from './magic/spell_cast_resolver.ts';
+import {
+  executeActiveSpellRayAttack,
+  executeDnD35eSpellCast,
+  initiateActiveSpellAbilityTargeting,
+  resolveDnD35eSpellItemEffect
+} from './magic/spell_cast_resolver.ts';
 import {
   executeSoulmeldTeleport,
   initiateSoulmeldTeleportTargeting,
@@ -94,7 +100,13 @@ import { spawnArcaneCasterSpellbookLoot } from './magic/spellbook_loot.ts';
 import { DND35E_SYSTEM_CONTENT_FILES } from './system_content_files.ts';
 import { getDnD35SystemContent, parseDnD35SystemContent } from './types/dnd35e_system.types.ts';
 
-import { DND35E_INCARNUM_KEY, DND35E_MANEUVER_KEY, DND35E_PSIONICS_KEY } from './constants/protocol_keys.constants.ts';
+import {
+  DND35E_INCARNUM_KEY,
+  DND35E_MANEUVER_KEY,
+  DND35E_PSIONICS_KEY,
+  DND35E_REACTION_KEY,
+  DND35E_SPELL_KEY
+} from './constants/protocol_keys.constants.ts';
 import { executePsionicPower, initiatePsionicAbilityUse } from './magic/psionics_resolver.ts';
 import { parsePsionicEffectId } from './magic/psionics_scaling.ts';
 import {
@@ -332,8 +344,13 @@ export const dnd35eRulesetContract: RulesetContract = {
         ...(context.subTarget !== undefined ? { subTarget: context.subTarget } : {})
       });
     }
-    if (context.verb === 'abrupt_jaunt') {
-      return executeAbruptJauntTeleport(state, actorId, targetPos.x, targetPos.y, true);
+    if (context.verb === DND35E_SPELL_KEY.VerbSpellRayAttack && context.spellId && context.slotId) {
+      return executeActiveSpellRayAttack(state, actorId, targetPos, context.spellId, context.slotId);
+    }
+    if (context.verb === DND35E_REACTION_KEY.VerbImmediateEvadeTeleport) {
+      return executeAbruptJauntTeleport(state, actorId, targetPos.x, targetPos.y, true, {
+        ...(context.spellId !== undefined ? { poolId: context.spellId } : {})
+      });
     }
     if (
       (context.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
@@ -564,6 +581,9 @@ export const dnd35eRulesetContract: RulesetContract = {
       const meldId = intent.effectId.slice(DND35E_INCARNUM_KEY.EffectPrefixSoulmeld.length);
       return initiateSoulmeldTeleportTargeting(state, intent.entityId, meldId);
     }
+    if (intent.effectId.startsWith(DND35E_SPELL_KEY.EffectPrefixSpellAbility)) {
+      return initiateActiveSpellAbilityTargeting(state, intent.entityId, intent.effectId);
+    }
     if (parsePsionicEffectId(intent.effectId)) {
       return initiatePsionicAbilityUse(state, intent.entityId, intent.effectId);
     }
@@ -684,6 +704,7 @@ export const dnd35eRulesetContract: RulesetContract = {
   onEntityFallLanded: resolveDnD35eFallLanded,
   canActorAdjustAltitude: evaluateDnD35eAltitudeAdjustment,
   evaluateLanguageComprehension: evaluateDnD35eLanguageComprehension,
+  resolvePendingReactionPrompt: resolveDnD35ePendingReactionPrompt,
   resolveShove(state, actorId, targetEntityId) {
     const res = resolveBullRushImpact(state, {
       attackerId: actorId,

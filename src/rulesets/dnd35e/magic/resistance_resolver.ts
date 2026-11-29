@@ -8,6 +8,7 @@ import { getComponent } from '../../../core/ecs.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { ComponentType, type StatusEffectsComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { getDnD35EntityData, resolveDnD35eRulesetOptions } from '../srd_registry.ts';
@@ -63,10 +64,10 @@ export function resolveActorSpellAndPowerResistance(params: {
 
   for (const st of params.activeStatuses ?? []) {
     if (st.casterLevel !== undefined && st.casterLevel > 0) {
-      if (st.effectId.startsWith('reactive_pr:') || st.effectId === 'tower_of_iron_will_pr') {
+      if (st.effectId.startsWith(DND35E_PSIONICS_KEY.ReactivePrStatusPrefix)) {
         rawPr = Math.max(rawPr, st.casterLevel);
       }
-      if (st.effectId.startsWith('reactive_sr:')) {
+      if (st.effectId.startsWith(DND35E_PSIONICS_KEY.ReactiveSrStatusPrefix)) {
         rawSr = Math.max(rawSr, st.casterLevel);
       }
     }
@@ -151,7 +152,9 @@ export function rollResistancePenetrationCheck(params: {
 export function applyMagicPsionicDamageMitigation(state: GameState, targetId: EntityId, rawDamage: number): number {
   if (rawDamage <= 0) return 0;
   const statusComp = getComponent(state, targetId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
-  const hasIntellectFortress =
-    statusComp?.activeEffects.some((e) => e.effectId === 'intellect_fortress_active' && e.duration > 0) ?? false;
-  return hasIntellectFortress ? Math.floor(rawDamage / 2) : rawDamage;
+  const hasHalfMagicPsionicDefense =
+    statusComp?.activeEffects.some(
+      (e) => e.effectId === DND35E_PSIONICS_KEY.HalfMagicPsionicDamageStatusId && e.duration > 0
+    ) ?? false;
+  return hasHalfMagicPsionicDefense ? Math.floor(rawDamage / 2) : rawDamage;
 }

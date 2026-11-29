@@ -1,0 +1,109 @@
+{
+  "sublime_revelry": {
+    "id": "sublime_revelry",
+    "name": "Sublime Revelry",
+    "sourceOrigin": "non_srd",
+    "description": "Allies gain immunity to mind-affecting effects, are cured of pain/nausea/sickened penalties, and take only half damage from all melee and ranged weapon attacks.",
+    "level": 9,
+    "levelByClass": {
+      "cleric": 9
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0,
+        "minCap": 1
+      },
+      "validTargetCategories": [
+        "ally",
+        "self"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "sublime_revelry_cure",
+        "targetRole": "primary_target",
+        "type": "condition",
+        "conditionId": "none",
+        "duration": "instantaneous",
+        "curesConditions": [
+          "nauseated",
+          "sickened"
+        ]
+      },
+      {
+        "unitId": "sublime_revelry_ward",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "validTargetCategories": [
+          "ally",
+          "self"
+        ],
+        "effectBundle": {
+          "bundleId": "sublime_revelry_bundle",
+          "name": "Sublime Revelry",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "id": "sr_halves_weapon_dmg",
+              "ruleKey": "halves_weapon_damage",
+              "value": true,
+              "priority": 10
+            }
+          ],
+          "grantedTags": [
+            "sublime_revelry_active"
+          ],
+          "immunities": [
+            "mind_affecting"
+          ],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "enchantment",
+      "buff",
+      "defense"
+    ]
+  }
+}

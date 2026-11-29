@@ -238,7 +238,8 @@ function maybeScheduleNextRoundSaveRetry(state: GameState, params: ActorSavingTh
         dc: params.dc,
         saveType: params.saveType,
         grantedByFeatId: featDef.id,
-        ...(params.sourceEntityId !== undefined ? { sourceEntityId: params.sourceEntityId } : {})
+        ...(params.sourceEntityId !== undefined ? { sourceEntityId: params.sourceEntityId } : {}),
+        ...(params.effectTags && params.effectTags.length > 0 ? { effectTags: params.effectTags } : {})
       }
     });
   }
@@ -252,7 +253,10 @@ function maybeScheduleNextRoundSaveRetry(state: GameState, params: ActorSavingTh
 export function processPendingSaveRetryOnTurnStart(
   state: GameState,
   entityId: EntityId,
-  options?: { readonly forcedNaturalRoll?: number | undefined }
+  options?: {
+    readonly forcedNaturalRoll?: number | undefined;
+    readonly liveSaveTotals?: Readonly<Record<SaveType, number>> | undefined;
+  }
 ): GameState {
   const dndData = getDnD35EntityData(state, entityId);
   const pending = dndData.pendingSaveRetry;
@@ -261,27 +265,33 @@ export function processPendingSaveRetryOnTurnStart(
   const { pendingSaveRetry: _cleared, ...withoutPending } = dndData;
   let nextState = setDnD35EntityData(state, entityId, withoutPending);
 
-  const chassis = aggregateProgressionChassis(dndData.tracks, 0);
-  const abId = pending.saveType === 'fort' ? 'con' : pending.saveType === 'ref' ? 'dex' : 'wis';
-  const abMod = computeAbilityModifier(computeEffectiveAbilityScore(dndData.abilityScores[abId]));
   const sysContent = getDnD35SystemContent(nextState.campaign);
   const featName = sysContent?.feats?.[pending.grantedByFeatId]?.name ?? pending.grantedByFeatId;
-  const selfTags = projectDnD35ActorSemanticTags(
-    dndData,
-    [],
-    undefined,
-    sysContent?.classes,
-    sysContent?.skills,
-    sysContent?.domains,
-    sysContent?.feats
-  );
-  const retryBonus = selfTags.length > 0 ? 0 : 0;
+  let effectiveSaveMod: number;
+  if (options?.liveSaveTotals !== undefined) {
+    effectiveSaveMod = options.liveSaveTotals[pending.saveType];
+  } else {
+    const chassis = aggregateProgressionChassis(dndData.tracks, 0);
+    const abId = pending.saveType === 'fort' ? 'con' : pending.saveType === 'ref' ? 'dex' : 'wis';
+    const abMod = computeAbilityModifier(computeEffectiveAbilityScore(dndData.abilityScores[abId]));
+    // Preserve tag projection consistency when invoked directly without pre-evaluated DAG totals.
+    void projectDnD35ActorSemanticTags(
+      dndData,
+      [],
+      undefined,
+      sysContent?.classes,
+      sysContent?.skills,
+      sysContent?.domains,
+      sysContent?.feats
+    );
+    effectiveSaveMod = chassis.baseSaves[pending.saveType] + abMod;
+  }
 
   const res = resolveActorSavingThrow({
     state: nextState,
     entityId,
     saveType: pending.saveType,
-    saveModifier: chassis.baseSaves[pending.saveType] + abMod + retryBonus,
+    saveModifier: effectiveSaveMod,
     dc: pending.dc,
     saveEffect: 'negates',
     allowReroll: false,

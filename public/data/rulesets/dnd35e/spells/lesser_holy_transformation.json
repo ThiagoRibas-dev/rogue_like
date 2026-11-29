@@ -1,0 +1,100 @@
+{
+  "lesser_holy_transformation": {
+    "id": "lesser_holy_transformation",
+    "name": "Holy Transformation, Lesser",
+    "sourceOrigin": "non_srd",
+    "description": "Your type changes to Outsider (Good), granting a +2 sacred bonus to Strength, Constitution, and all saving throws, darkvision 60 ft., and a fly speed of 60 ft. (good).",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "lesser_holy_transformation_buff",
+        "targetRole": "caster",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "lesser_holy_transformation_bundle",
+          "name": "Holy Transformation, Lesser",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "lht_str",
+              "target": "str",
+              "value": 2,
+              "type": "sacred"
+            },
+            {
+              "id": "lht_con",
+              "target": "con",
+              "value": 2,
+              "type": "sacred"
+            },
+            {
+              "id": "lht_saves",
+              "target": "saves",
+              "value": 2,
+              "type": "sacred"
+            }
+          ],
+          "ruleOverrides": [
+            {
+              "id": "lht_can_fly",
+              "ruleKey": "can_fly",
+              "value": true
+            }
+          ],
+          "grantedTags": [
+            "lesser_holy_transformation_active",
+            "type:outsider",
+            "subtype:good",
+            "trait:darkvision",
+            "flight:good",
+            "fly_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "good",
+      "buff",
+      "flight"
+    ]
+  }
+}

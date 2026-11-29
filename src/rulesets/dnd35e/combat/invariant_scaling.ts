@@ -269,7 +269,8 @@ export function resolveActorSaveDcBonusFromModifiers(
   const suppressed = dndData.suppressedBundleIds ?? [];
   const mods: StatModifier[] = [...(dndData.statModifiers ?? []).filter((m) => m.targetStat === 'save_dc')];
 
-  if (sysContent?.feats && mods.length === 0) {
+  const seenSourceIds = new Set<string>(mods.map((m) => m.sourceId));
+  if (sysContent?.feats) {
     for (const rawFeat of dndData.feats ?? []) {
       const { baseFeatId } = parseParameterizedFeatId(rawFeat);
       const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
@@ -283,11 +284,14 @@ export function resolveActorSaveDcBonusFromModifiers(
       }
       for (const m of [...featDef.modifiers, ...(featDef.effectBundle?.modifiers ?? [])]) {
         if (m.target !== 'save_dc') continue;
+        const sourceId = `feat:${featDef.id}:${m.id}`;
+        if (seenSourceIds.has(sourceId)) continue;
+        seenSourceIds.add(sourceId);
         mods.push({
           targetStat: m.target,
           value: m.value,
           bonusType: m.type,
-          sourceId: `feat:${featDef.id}:${m.id}`,
+          sourceId,
           sourcePath: `feat:${featDef.id}/${m.id}`,
           origin: 'su',
           ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),

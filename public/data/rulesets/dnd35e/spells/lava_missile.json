@@ -1,0 +1,82 @@
+{
+  "lava_missile": {
+    "id": "lava_missile",
+    "name": "Lava Missile",
+    "sourceOrigin": "non_srd",
+    "description": "Unerring bolts of molten lava streak toward a target (1 missile + 1 per 2 caster levels beyond 1st, max 5), each dealing 1d4 fire damage and forcing a Reflex save to avoid catching fire (1d6 fire per round).",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "druid": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "fire"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "partial"
+    },
+    "targeting": {
+      "mode": "single_creature"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "type": "damage",
+        "unitId": "lava_missile_fire",
+        "targetRole": "primary_target",
+        "dice": "1d4",
+        "projectileCountScaling": {
+          "baseValue": 1,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 1,
+          "minCap": 1,
+          "maxCap": 5
+        },
+        "damageType": "fire",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "partial"
+        },
+        "allowsSpellResistance": true,
+        "metamagicScalable": true,
+        "ongoingBurnOnFailedSave": {
+          "damageDice": "1d6",
+          "damageType": "fire",
+          "durationRounds": 10,
+          "statusId": "burning",
+          "displayName": "Lava Burn"
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "arcane",
+      "evocation",
+      "fire",
+      "burn"
+    ]
+  }
+}

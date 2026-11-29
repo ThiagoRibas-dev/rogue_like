@@ -21,6 +21,7 @@ import {
   CREATURE_TYPE_TO_KNOWLEDGE_SKILL,
   evaluateActorSkillCheck,
   findTargetEntityWithComponent,
+  resolveActorSkillCheckWithReactions,
   resolveEntityDnD35Data
 } from './skills/skill_verb_helpers.ts';
 import { collectCreatureLoreTraitDescriptors, getPersistedMonsterLoreTraits } from './skills/monster_lore_tracker.ts';
@@ -256,12 +257,18 @@ export function validateDnD35eWandActivation(
     }
   }
 
-  const { check } = evaluateActorSkillCheck(state, entityId, 'use_magic_device', UMD_ACTIVATE_WAND_DC, 'roll');
+  const { state: afterSkillState, check } = resolveActorSkillCheckWithReactions(
+    state,
+    entityId,
+    'use_magic_device',
+    UMD_ACTIVATE_WAND_DC,
+    'roll'
+  );
   if (!check.allowed) {
     return {
       allowed: false,
       state: addMessage(
-        state,
+        afterSkillState,
         'You cannot activate this wand (untrained in Use Magic Device).',
         MessageLogCategory.System
       )
@@ -272,14 +279,14 @@ export function validateDnD35eWandActivation(
     return {
       allowed: false,
       state: addMessage(
-        state,
+        afterSkillState,
         `Use Magic Device check failed (${check.totalRoll} vs DC ${UMD_ACTIVATE_WAND_DC}). The wand fails to activate.`,
         MessageLogCategory.System
       )
     };
   }
 
-  return { allowed: true, state };
+  return { allowed: true, state: afterSkillState };
 }
 
 /**

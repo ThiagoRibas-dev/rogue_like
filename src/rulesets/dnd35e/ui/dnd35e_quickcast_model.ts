@@ -9,18 +9,24 @@ import { getUnallocatedPoints } from '../../../systems/point_allocation.system.t
 import {
   ComponentType,
   type PointAllocationComponent,
-  type ResourcePoolComponent
+  type ResourcePoolComponent,
+  type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier } from '../abilities.ts';
 import { canAffordActionCost } from '../action_economy.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { collectActorMetaBreathFeats, resolveBreathWeaponSaveDc } from '../combat/breath_weapon_resolver.ts';
+import {
+  collectActorMetaBreathFeats,
+  computeBreathAbilityDamageCount,
+  resolveBreathWeaponSaveDc
+} from '../combat/breath_weapon_resolver.ts';
 import { DND35E_INCARNUM_KEY, DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
   resolveActorBreathWeaponModes,
-  resolveDragonTierSnapshot
+  resolveDragonTierSnapshot,
+  type ResolvedActorBreathMode
 } from '../families/dragon_tier_effects.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import {
@@ -604,7 +610,8 @@ export function buildDnD35eQuickcastModel(
   }
 
   let breath: QuickcastBreathSection | undefined;
-  const breathResolution = resolveActorBreathWeaponModes(dndData, sys ?? undefined);
+  const statusComp = getComponent(state, playerId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const breathResolution = resolveActorBreathWeaponModes(dndData, sys ?? undefined, statusComp);
   if (breathResolution.modes.length > 0) {
     const bwCooldown = Math.max(0, dndData.breathCooldownRemainingRounds ?? 0);
     const totalHd = Math.max(
@@ -617,7 +624,7 @@ export function buildDnD35eQuickcastModel(
     const effSize = dag?.dagResult.effectiveSize ?? dndData.sizeCategory;
     const canActStandard = canAffordActionCost(dndData.actionBudget, 'standard');
     const canActFree = canAffordActionCost(dndData.actionBudget, 'free');
-    const entanglingActive = dndData.entanglingExhalationActive === true;
+    const activeMetaIds = new Set(dndData.activeMetaBreathFeatIds ?? []);
 
     const metaFeats = collectActorMetaBreathFeats(dndData, sys ?? undefined);
     const metaToggles: QuickcastMetaBreathToggle[] = metaFeats
@@ -629,7 +636,7 @@ export function buildDnD35eQuickcastModel(
           featId: f.id,
           togglePoolId: poolId,
           name: mp.name,
-          isActive: entanglingActive,
+          isActive: activeMetaIds.has(f.id),
           canAffordFree: canActFree,
           extraCooldownRounds: mp.extraCooldownRounds,
           damageMultiplier: mp.damageMultiplier,
@@ -637,7 +644,7 @@ export function buildDnD35eQuickcastModel(
         };
       });
 
-    const activeMult = entanglingActive && metaToggles.length > 0 ? metaToggles[0]!.damageMultiplier : 1;
+    const activeMult = metaToggles.reduce((acc, t) => (t.isActive ? acc * t.damageMultiplier : acc), 1);
 
     const breathTiles: QuickcastBreathModeTile[] = breathResolution.modes.map((mode) => {
       const poolId = `${BREATH_WEAPON_POOL_PREFIX}${mode.modeId}`;
@@ -645,7 +652,8 @@ export function buildDnD35eQuickcastModel(
       const maxUses = poolEntry?.max ?? mode.usesPerDay ?? 1;
       const isUnlimited = mode.usesPerDay === undefined && poolEntry?.unlimitedUses !== false;
       const remainingUses = isUnlimited ? -1 : (poolEntry?.current ?? mode.usesPerDay ?? 0);
-      const saveDc = resolveBreathWeaponSaveDc(dndData, mode, totalHd, dag, sys ?? undefined);
+      const saveDc =
+        (mode as ResolvedActorBreathMode).dcOverride ?? resolveBreathWeaponSaveDc(dndData, mode, totalHd, dag, sys ?? undefined);
       const rangeFt = mode.rangeFtBySize?.[effSize] ?? mode.baseRangeFt ?? 30;
       const baseDice =
         mode.diceCountOverride ?? breathResolution.tierBreathDiceCount ?? tierSnap?.tier.breathDiceCount ?? 2;
@@ -655,14 +663,18 @@ export function buildDnD35eQuickcastModel(
           : activeMult < 1
             ? Math.max(1, dndFloor(baseDice * activeMult))
             : baseDice;
+      const abilityDmgCount = computeBreathAbilityDamageCount(mode, breathResolution.currentTierIndex);
+      const condDurLabel = mode.conditionDurationDice
+        ? `${mode.conditionDurationDice}${mode.durationAddTierIndex ? `+${breathResolution.currentTierIndex}` : ''}`
+        : `${1 + (mode.durationAddTierIndex ? breathResolution.currentTierIndex : 0)}`;
       const damageLabel =
         mode.effectKind === 'ability_damage'
-          ? `${effectiveDice}${mode.dieType} ${mode.abilityDamageStat?.toUpperCase() ?? 'STR'} dmg`
+          ? `${abilityDmgCount} ${mode.abilityDamageStat?.toUpperCase() ?? 'STR'} dmg`
           : mode.effectKind === 'condition'
-            ? `${mode.applyConditionId ?? 'condition'} (${effectiveDice}${mode.dieType} rds)`
+            ? `${mode.applyConditionId ?? 'condition'} (${condDurLabel} rds)`
             : mode.effectKind === 'ephemeral_weapon'
               ? `${effectiveDice}${mode.dieType} blade (touch)`
-              : `${effectiveDice}${mode.dieType} ${mode.damageTypes.join('/')}${activeMult < 1 ? ' [½+Entangle]' : ''}`;
+              : `${effectiveDice}${mode.dieType} ${mode.damageTypes.join('/')}${activeMult < 1 ? ' [½+Meta]' : ''}`;
 
       return {
         poolId,

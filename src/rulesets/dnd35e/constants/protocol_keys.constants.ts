@@ -98,6 +98,8 @@ export const DND35E_TAG_PREFIX = {
   Effect: 'effect:',
   Ability: 'ability:',
   CompanionAbility: 'companion_ability:',
+  Relation: 'relation:',
+  WeaponBypassPrefix: 'weapon_bypass:',
   SourceSpell: 'spell:',
   SourceItem: 'item:',
   SourceStatus: 'status:'
@@ -240,7 +242,13 @@ export const DND35E_RULE_KEY = {
   DamageAbilityOverride: 'damage_ability_override',
   LightIlluminationMultiplier: 'light_illumination_multiplier',
   MettleFortWillNegate: 'mettle_fort_will_negate',
-  SplitChakra: 'split_chakra'
+  SplitChakra: 'split_chakra',
+  SuppressHpDeathThreshold: 'suppress_hp_death_threshold',
+  ActWhileNegativeHp: 'act_while_negative_hp',
+  AutoStabilizeNegativeHp: 'auto_stabilize_negative_hp',
+  HalvesWeaponDamage: 'halves_weapon_damage',
+  ReflectsTargetedSpells: 'reflects_targeted_spells',
+  IgnoreSnowIceDifficultTerrain: 'ignore_difficult_terrain:snow_ice'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -282,7 +290,34 @@ export const DND35E_PSIONICS_KEY = {
   TagNaturallyPsionic: 'trait:naturally_psionic',
   TagPsionicSubtype: 'subtype:psionic',
   PoolTagPsionic: 'psionic',
-  PoolTagPsiLikeAbility: 'psi_like_ability'
+  PoolTagPsiLikeAbility: 'psi_like_ability',
+  ReactivePrStatusPrefix: 'reactive_pr:',
+  ReactiveSrStatusPrefix: 'reactive_sr:',
+  HalfMagicPsionicDamageStatusId: 'half_magic_psionic_damage'
+} as const;
+
+/** Canonical D&D 3.5e declarative immediate-reaction targeting & status keys. */
+export const DND35E_REACTION_KEY = {
+  VerbImmediateEvadeTeleport: 'immediate_evade_teleport'
+} as const;
+
+/** Canonical D&D 3.5e breath weapon & meta-breath protocol keys. */
+export const DND35E_BREATH_KEY = {
+  MetaBreathBurnPrefix: 'meta_breath_ongoing_burn:',
+  RacialBreathSuppressedToken: 'racial_breath_weapons'
+} as const;
+
+/** Canonical D&D 3.5e active spell-ability & spell-ray targeting protocol keys. */
+export const DND35E_SPELL_KEY = {
+  EffectPrefixSpellAbility: 'spell_ability:',
+  VerbSpellRayAttack: 'spell_ray_attack'
+} as const;
+
+/** Canonical D&D 3.5e caster-vs-target relational semantic tags (`relation:*`). */
+export const DND35E_RELATION_TAG = {
+  SameDeity: 'relation:same_deity',
+  DifferentDeity: 'relation:different_deity',
+  WearsCasterHolySymbol: 'relation:wears_caster_holy_symbol'
 } as const;
 
 /** Union of canonical D&D 3.5e declarative rule keys. */
@@ -302,7 +337,8 @@ export const DND35E_IMMUNITY_KEY = {
   Stunning: 'stunning',
   DeathEffects: 'death_effects',
   EnergyDrain: 'energy_drain',
-  AbilityDrain: 'ability_drain'
+  AbilityDrain: 'ability_drain',
+  Negative: 'negative'
 } as const;
 
 /** Union of canonical D&D 3.5e immunity keys. */

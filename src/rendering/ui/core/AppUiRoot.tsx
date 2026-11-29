@@ -18,6 +18,7 @@ import { InvestigationModal } from '../modals/InvestigationModal.tsx';
 import { LedgerModal } from '../modals/LedgerModal.tsx';
 import { LegendsModal } from '../modals/LegendsModal.tsx';
 import { NemesisDossierModal } from '../modals/NemesisDossierModal.tsx';
+import { PendingReactionPromptModal } from '../modals/PendingReactionPromptModal.tsx';
 import { QuestsModal } from '../modals/QuestsModal.tsx';
 import { SubTargetPickerModal } from '../modals/SubTargetPickerModal.tsx';
 import { Automap3DModal } from '../modals/Automap3DModal.tsx';
@@ -58,6 +59,7 @@ export function AppUiRoot(): JSX.Element {
       <DebugOverlay />
       <ConsoleModalHost />
       <SubTargetPickerModal />
+      <PendingReactionPromptModal />
       <HelpModal />
       <LoadingOverlay />
       <DialogHost />

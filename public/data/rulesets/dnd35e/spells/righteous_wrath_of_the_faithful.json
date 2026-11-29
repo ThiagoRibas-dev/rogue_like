@@ -1,0 +1,102 @@
+{
+  "righteous_wrath_of_the_faithful": {
+    "id": "righteous_wrath_of_the_faithful",
+    "name": "Righteous Wrath of the Faithful",
+    "sourceOrigin": "non_srd",
+    "description": "Allies within 30 feet enter a divine battle fervor, gaining +3 morale to melee attack and damage rolls and 1 extra attack at highest BAB during a full attack (does not stack with Haste).",
+    "level": 5,
+    "levelByClass": {
+      "cleric": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "ally",
+        "self"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "rwotf_fervor",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "validTargetCategories": [
+          "ally",
+          "self"
+        ],
+        "effectBundle": {
+          "bundleId": "righteous_wrath_bundle",
+          "name": "Righteous Wrath of the Faithful",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "rwotf_melee_atk",
+              "target": "strike_attack",
+              "value": 3,
+              "type": "morale"
+            },
+            {
+              "id": "rwotf_melee_dmg",
+              "target": "strike_damage",
+              "value": 3,
+              "type": "morale"
+            },
+            {
+              "id": "rwotf_extra_attack",
+              "target": "extra_full_bab_attacks",
+              "value": 1,
+              "type": "haste"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "righteous_wrath_active",
+            "effect_group:haste_extra_attack"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "enchantment",
+      "buff",
+      "extra_attack"
+    ]
+  }
+}

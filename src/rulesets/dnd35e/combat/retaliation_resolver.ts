@@ -5,23 +5,28 @@ import { canUseTriggeredReactionThisRound, incrementTriggeredReactionUse } from 
 import {
   ComponentType,
   type DamageComponent,
+  type EquipmentComponent,
+  type ItemComponent,
   type PositionComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { buildBypassTag, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { evaluateSpellScalingRule, projectSpellEffectTags } from '../magic/spell_effects.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
-import { getDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemsRegistry } from '../srd_registry.ts';
 import type { DamageReductionRule, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35DamageType } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
 import { mitigateIncomingDamage, resolveEffectiveDamageReduction } from './damage_vitality.ts';
 import { resolveEffectiveEnergyResistance } from './invariant_scaling.ts';
+import { resolveItemOverlayContactTriggers } from './item_overlay_triggers.ts';
 
 /** Maximum grid distance in tiles (`1`, i.e. 5 ft.) considered adjacent for `melee_adjacent` / `melee_or_spell_adjacent`. */
 const ADJACENT_MAX_TILE_DISTANCE = 1;
@@ -188,60 +193,96 @@ export function applyPostStrikeRetaliationPhase(
       combinedRiders.push(entry);
     }
   }
-  if (combinedRiders.length === 0) return state;
-
   let runningState = state;
-  const attackerPos = getComponent(runningState, attackerId, ComponentType.Position) as PositionComponent | undefined;
-  const defenderPos = getComponent(runningState, defenderId, ComponentType.Position) as PositionComponent | undefined;
-  const distTiles =
-    attackerPos && defenderPos
-      ? Math.floor(
-          measureFootprintToFootprintDistanceFt(
-            attackerPos.x,
-            attackerPos.y,
-            attackerPos.footprintWidth ?? 1,
-            attackerPos.footprintHeight ?? 1,
-            defenderPos.x,
-            defenderPos.y,
-            defenderPos.footprintWidth ?? 1,
-            defenderPos.footprintHeight ?? 1
-          ) / FEET_PER_GRID_SQUARE
-        )
-      : 1;
-  const defenderDoctrine = getComponent(runningState, defenderId, ComponentType.TacticalDoctrine) as
-    TacticalDoctrineComponent | undefined;
-  const attackerName = resolveEntityDisplayName(runningState, attackerId, 'Attacker');
-  const defenderName = resolveEntityDisplayName(runningState, defenderId, 'Defender');
+  if (combinedRiders.length > 0) {
+    const attackerPos = getComponent(runningState, attackerId, ComponentType.Position) as PositionComponent | undefined;
+    const defenderPos = getComponent(runningState, defenderId, ComponentType.Position) as PositionComponent | undefined;
+    const distTiles =
+      attackerPos && defenderPos
+        ? Math.floor(
+            measureFootprintToFootprintDistanceFt(
+              attackerPos.x,
+              attackerPos.y,
+              attackerPos.footprintWidth ?? 1,
+              attackerPos.footprintHeight ?? 1,
+              defenderPos.x,
+              defenderPos.y,
+              defenderPos.footprintWidth ?? 1,
+              defenderPos.footprintHeight ?? 1
+            ) / FEET_PER_GRID_SQUARE
+          )
+        : 1;
+    const defenderDoctrine = getComponent(runningState, defenderId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    const attackerName = resolveEntityDisplayName(runningState, attackerId, 'Attacker');
+    const defenderName = resolveEntityDisplayName(runningState, defenderId, 'Defender');
 
-  const retResult = resolveRetaliationRiders({
-    activeRiders: combinedRiders,
-    defenderDoctrine,
-    triggerType: 'melee',
-    chebyshevDistanceTiles: distTiles,
-    attackerName,
-    defenderName,
-    attackerDr: resolveEffectiveDamageReduction(attackerData),
-    attackerEnergyResistance: resolveEffectiveEnergyResistance(attackerData),
-    attackerImmunities: attackerData.immunities,
-    attackerVulnerabilities: attackerData.vulnerabilities
-  });
-
-  if (retResult.updatedDefenderDoctrine) {
-    runningState = addComponent(runningState, defenderId, retResult.updatedDefenderDoctrine);
-  }
-  for (const msg of retResult.logMessages) {
-    runningState = addMessage(runningState, msg, MessageLogCategory.CombatHit);
-  }
-  if (retResult.totalDamageToAttacker > 0) {
-    const attackerExistingDmg = getComponent(runningState, attackerId, ComponentType.Damage) as
-      DamageComponent | undefined;
-    runningState = addComponent(runningState, attackerId, {
-      type: ComponentType.Damage,
-      instances: [
-        ...(attackerExistingDmg?.instances ?? []),
-        { amount: retResult.totalDamageToAttacker, sourceEntityId: defenderId, tags: ['retaliation', 'force', 'spell'] }
-      ]
+    const retResult = resolveRetaliationRiders({
+      activeRiders: combinedRiders,
+      defenderDoctrine,
+      triggerType: 'melee',
+      chebyshevDistanceTiles: distTiles,
+      attackerName,
+      defenderName,
+      attackerDr: resolveEffectiveDamageReduction(attackerData),
+      attackerEnergyResistance: resolveEffectiveEnergyResistance(attackerData),
+      attackerImmunities: attackerData.immunities,
+      attackerVulnerabilities: attackerData.vulnerabilities
     });
+
+    if (retResult.updatedDefenderDoctrine) {
+      runningState = addComponent(runningState, defenderId, retResult.updatedDefenderDoctrine);
+    }
+    for (const msg of retResult.logMessages) {
+      runningState = addMessage(runningState, msg, MessageLogCategory.CombatHit);
+    }
+    if (retResult.totalDamageToAttacker > 0) {
+      const attackerExistingDmg = getComponent(runningState, attackerId, ComponentType.Damage) as
+        DamageComponent | undefined;
+      runningState = addComponent(runningState, attackerId, {
+        type: ComponentType.Damage,
+        instances: [
+          ...(attackerExistingDmg?.instances ?? []),
+          {
+            amount: retResult.totalDamageToAttacker,
+            sourceEntityId: defenderId,
+            tags: ['retaliation', 'force', 'spell']
+          }
+        ]
+      });
+    }
+  }
+
+  const equipComp = getComponent(runningState, defenderId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (equipComp) {
+    const itemsRegistry = getDnD35ItemsRegistry(runningState.campaign);
+    const seenArmorShieldIds = new Set<EntityId>();
+    const attackerSelfTags = evaluateDnD35eEntityDAG(runningState, attackerId)?.selfTags ?? [];
+    for (const slot of equipComp.slots) {
+      if (slot.equippedItem === null || slot.suppressed === true || seenArmorShieldIds.has(slot.equippedItem)) {
+        continue;
+      }
+      const itemComp = getComponent(runningState, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+      if (!itemComp?.itemOverlays || itemComp.itemOverlays.length === 0) continue;
+      const rawDef = itemsRegistry[itemComp.itemId];
+      const effDef = rawDef ? resolveEffectiveItemDefinition(rawDef, itemsRegistry, itemComp) : undefined;
+      if (
+        !effDef ||
+        (effDef.category !== 'armor' && effDef.armorStats === undefined && !effDef.tags.includes('shield'))
+      ) {
+        continue;
+      }
+      seenArmorShieldIds.add(slot.equippedItem);
+      const triggerRes = resolveItemOverlayContactTriggers(
+        runningState,
+        slot.equippedItem,
+        defenderId,
+        attackerId,
+        attackerSelfTags,
+        defenderSelfTags
+      );
+      runningState = triggerRes.state;
+    }
   }
   return runningState;
 }

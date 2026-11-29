@@ -17,6 +17,7 @@ import type { SaveType } from '../types/dnd35e.types.ts';
 import type { StatModifier } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35SpellDefinition } from '../types/dnd35e_system.types.ts';
 import { classifyEffectPolarity, formatSpellModifiersSummary, POLARITY_COLORS } from './spell_duration.ts';
+import { buildCasterTargetRelationalTags } from './spell_cast_helpers.ts';
 import { materializeSpellUnitModifiers, projectSpellEffectTags } from './spell_effects.ts';
 
 /**
@@ -132,7 +133,12 @@ export function evaluateActiveSpellAuraContributions(
     const castId = field.castId ?? `aura_${field.spellId}`;
     const casterLevel = field.casterLevel ?? 9;
     const role = resolveAuraOccupantRole(state, entityId, field.sourceEntityId);
-    const effectTags = projectSpellEffectTags(spell);
+    const relationalTags =
+      field.sourceEntityId !== undefined ? buildCasterTargetRelationalTags(state, field.sourceEntityId, entityId) : [];
+    const effectTags =
+      relationalTags.length > 0
+        ? Array.from(new Set([...projectSpellEffectTags(spell), ...relationalTags]))
+        : projectSpellEffectTags(spell);
     const saveOutcome = field.auraSaveMemory?.[String(entityId)];
     const fieldMods: StatModifier[] = [];
     const fieldTags: string[] = [];

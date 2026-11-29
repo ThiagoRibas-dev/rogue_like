@@ -1,0 +1,96 @@
+{
+  "mass_lesser_vigor": {
+    "id": "mass_lesser_vigor",
+    "name": "Vigor, Mass Lesser",
+    "sourceOrigin": "non_srd",
+    "description": "Up to 1 creature per 2 caster levels gains fast healing 1 (healing 1 HP/round and automatically stabilizing when dying) for 10 rounds + 1 round/level (max 25 rounds).",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3,
+      "druid": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "healing",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "10 rounds + 1 round/level (max 25 rounds)",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 2,
+        "startAboveCL": 0,
+        "minCap": 1
+      },
+      "validTargetCategories": [
+        "ally",
+        "self"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "mass_lesser_vigor_fh",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "validTargetCategories": [
+          "ally",
+          "self"
+        ],
+        "effectBundle": {
+          "bundleId": "mass_lesser_vigor_bundle",
+          "name": "Vigor, Mass Lesser",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "vigor_fast_heal_1",
+              "target": "fast_healing",
+              "value": 1,
+              "type": "untyped",
+              "sameSourceStackKey": "vigor_fast_healing"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "vigor_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "conjuration",
+      "healing",
+      "fast_healing"
+    ]
+  }
+}

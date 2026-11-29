@@ -1,4 +1,4 @@
-import type { Component } from './components.types.ts';
+import type { Component, ImmediateReactionTrigger, InteractionChain } from './components.types.ts';
 import type { CampaignData } from './campaign.types.ts';
 import type { Quest } from './quests.types.ts';
 import type { Intent } from './intents/intent.union.ts';
@@ -207,7 +207,9 @@ export type SubTargetRef =
       readonly spellId: string;
       readonly slotId?: string | undefined;
       readonly spellLevel?: number | undefined;
-    };
+    }
+  | { readonly kind: 'energy_type'; readonly energyType: string }
+  | { readonly kind: 'breath_mode'; readonly modeId: string };
 
 /** UI-ready candidate entry shown in the Tier 1 Console Sub-Target Picker modal. */
 export interface SubTargetCandidateDTO {
@@ -226,6 +228,60 @@ export interface PendingSubTargetSelection {
   readonly promptTitle: string;
   readonly context: TargetingContext;
   readonly candidates: ReadonlyArray<SubTargetCandidateDTO>;
+}
+
+/** Single actionable option presented in an off-turn immediate reaction prompt modal. */
+export interface PendingReactionOption {
+  readonly optionId: string;
+  readonly reactionKey: string;
+  readonly label: string;
+  readonly detail: string;
+  readonly actionCost: 'immediate' | 'free';
+  readonly kind: 'spell' | 'discharge_status' | 'pool_ability' | 'psionic' | 'counterspell';
+  readonly spellId?: string | undefined;
+  readonly classId?: string | undefined;
+  readonly statusEffectId?: string | undefined;
+  readonly poolId?: string | undefined;
+}
+
+/** Discriminated continuation context stored while awaiting player confirmation on a paused reaction opportunity. */
+export type PendingReactionDeferredContext =
+  | {
+      readonly kind: 'lethal_damage';
+      readonly victimId: EntityId;
+      readonly newHp: number;
+      readonly killerId?: EntityId | undefined;
+      readonly interaction?: InteractionChain | undefined;
+    }
+  | { readonly kind: 'incoming_attack'; readonly attackerId: EntityId }
+  | { readonly kind: 'incoming_save'; readonly saveType: 'fort' | 'ref' | 'will'; readonly dc: number }
+  | {
+      readonly kind: 'enemy_spell';
+      readonly casterId: EntityId;
+      readonly spellId: string;
+      readonly targetX: number;
+      readonly targetY: number;
+      readonly targetZ: number;
+      readonly effectiveCasterLevel: number;
+      readonly govAbScore: number;
+      readonly govAbMod: number;
+      readonly concMod: number;
+      readonly dcBonus: number;
+      readonly spellPenetrationBonus: number;
+      readonly totalBab: number;
+      readonly castId: string;
+    }
+  | { readonly kind: 'skill_check'; readonly skillId: string; readonly dc: number };
+
+/** Transient UI/simulation prompt paused on GameState awaiting an Accept or Decline decision for an immediate reaction. */
+export interface PendingReactionPrompt {
+  readonly promptId: string;
+  readonly reactorId: EntityId;
+  readonly trigger: ImmediateReactionTrigger;
+  readonly title: string;
+  readonly summary: string;
+  readonly options: ReadonlyArray<PendingReactionOption>;
+  readonly deferredContext: PendingReactionDeferredContext;
 }
 
 /** Metadata carried while spatial targeting mode is active. */
@@ -298,6 +354,7 @@ export interface GameState {
       }
     | undefined;
   readonly pendingSubTargetSelection?: PendingSubTargetSelection | undefined;
+  readonly pendingReactionPrompt?: PendingReactionPrompt | undefined;
   readonly inspectMode?:
     | {
         readonly active: boolean;

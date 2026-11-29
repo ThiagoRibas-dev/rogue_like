@@ -18,6 +18,7 @@ import type { EntityId, GameState, SubTargetRef } from '../../../types/game-stat
 import { isHostile } from '../../../utils/faction.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { DND35E_RELATION_TAG } from '../constants/protocol_keys.constants.ts';
 import { getSpontaneousMetamagicActionType, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
 import { computeClassLevelSlotSummaries, reconcilePreparedSlots } from './spellbook_slots.ts';
 
@@ -560,11 +561,22 @@ export function expendCasterSpellSlot(
     if (targetIdx === -1) {
       return { ok: false, updatedBook: book, reason: `No unexpended prepared slot available for ${spell.name}.` };
     }
-    hydratedSlots[targetIdx] = {
-      ...hydratedSlots[targetIdx]!,
-      expended: true,
-      castTimestampTurn: state.globalTurn
-    };
+    const prevSlot = hydratedSlots[targetIdx]!;
+    const currentCasts = prevSlot.remainingCasts ?? 1;
+    if (currentCasts > 1) {
+      hydratedSlots[targetIdx] = {
+        ...prevSlot,
+        remainingCasts: currentCasts - 1,
+        castTimestampTurn: state.globalTurn
+      };
+    } else {
+      const { remainingCasts: _cleared, ...restSlot } = prevSlot;
+      hydratedSlots[targetIdx] = {
+        ...restSlot,
+        expended: true,
+        castTimestampTurn: state.globalTurn
+      };
+    }
     const preparedSpellIds = hydratedSlots
       .filter((s) => s.preparedSpellId !== undefined && !s.expended)
       .map((s) => s.preparedSpellId!);
@@ -628,4 +640,79 @@ export function isCasterThreatenedInMelee(state: GameState, casterId: EntityId, 
     if (f && f.hp > 0 && p && Math.max(Math.abs(p.x - casterPos.x), Math.abs(p.y - casterPos.y)) <= 1) return true;
   }
   return false;
+}
+
+/**
+ * Projects dynamic caster-vs-target relational semantic tags (`relation:same_deity`,
+ * `relation:different_deity`, `relation:wears_caster_holy_symbol`) for spells whose modifiers or
+ * immunity gates branch on patron deity or holy symbol (e.g. *Recitation*, *Hand of the Faithful*).
+ *
+ * @param state Current immutable GameState.
+ * @param casterId Spellcaster entity ID.
+ * @param targetId Target or aura-occupant entity ID.
+ * @returns Deduplicated relational semantic tags for `effectTags` evaluation.
+ */
+export function buildCasterTargetRelationalTags(
+  state: Readonly<GameState>,
+  casterId: EntityId,
+  targetId: EntityId
+): ReadonlyArray<string> {
+  const casterDnd = getDnD35EntityData(state, casterId);
+  const targetDnd = getDnD35EntityData(state, targetId);
+  const casterDeity = casterDnd.deityId?.trim().toLowerCase();
+  const targetDeity = targetDnd.deityId?.trim().toLowerCase();
+  const tags: string[] = [];
+
+  if (casterDeity && targetDeity && casterDeity === targetDeity) {
+    tags.push(DND35E_RELATION_TAG.SameDeity);
+  } else {
+    tags.push(DND35E_RELATION_TAG.DifferentDeity);
+  }
+
+  if (casterDeity) {
+    const itemsRegistry = getDnD35ItemsRegistry(state.campaign);
+    const equip = getComponent(state, targetId, ComponentType.Equipment) as EquipmentComponent | undefined;
+    const inv = getComponent(state, targetId, ComponentType.Inventory) as InventoryComponent | undefined;
+    const itemEntityIds = new Set<EntityId>();
+    for (const slot of equip?.slots ?? []) {
+      if (slot.equippedItem !== null && slot.suppressed !== true) {
+        itemEntityIds.add(slot.equippedItem);
+      }
+    }
+    for (const invItemId of inv?.items ?? []) {
+      itemEntityIds.add(invItemId);
+    }
+
+    for (const itemEntityId of itemEntityIds) {
+      const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+      if (!itemComp) continue;
+      const rawDef = itemsRegistry[itemComp.itemId];
+      const effDef = rawDef ? resolveEffectiveItemDefinition(rawDef, itemsRegistry, itemComp) : undefined;
+      const overlayTags = (itemComp.itemOverlays ?? []).flatMap((ov) => ov.grantedTags ?? []);
+      const itemTags = [...(effDef?.tags ?? []), ...overlayTags].map((t) => t.toLowerCase());
+      const isHolySymbol =
+        itemTags.includes('holy_symbol') ||
+        itemTags.includes('item:holy_symbol') ||
+        itemComp.itemId.toLowerCase().includes('holy_symbol');
+      if (!isHolySymbol) continue;
+
+      const explicitDeityMatch =
+        effDef?.relicGate?.deityId?.toLowerCase() === casterDeity ||
+        itemTags.includes(`deity:${casterDeity}`) ||
+        itemTags.includes(`holy_symbol:${casterDeity}`);
+      const hasConflictingDeity =
+        (effDef?.relicGate?.deityId !== undefined && effDef.relicGate.deityId.toLowerCase() !== casterDeity) ||
+        itemTags.some(
+          (t) =>
+            (t.startsWith('deity:') && t !== `deity:${casterDeity}`) ||
+            (t.startsWith('holy_symbol:') && t !== `holy_symbol:${casterDeity}`)
+        );
+      if (explicitDeityMatch || (!hasConflictingDeity && (targetDeity === casterDeity || !targetDeity))) {
+        tags.push(DND35E_RELATION_TAG.WearsCasterHolySymbol);
+        break;
+      }
+    }
+  }
+
+  return tags;
 }

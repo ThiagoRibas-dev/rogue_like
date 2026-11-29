@@ -560,9 +560,13 @@ export function collectActorIncarnumDAGContributions(
   for (const [chakraStr, meldId] of Object.entries(validBounds)) {
     const meld = sysContent.soulmelds[meldId];
     if (!meld) continue;
+    const meldRoot = `${DND35E_INCARNUM_KEY.EffectPrefixSoulmeld}${meldId}`;
+    const bindRoot = `${meldRoot}/chakra:${chakraStr}`;
+    if (suppressedIds.includes(meldId) || suppressedIds.includes(meldRoot) || suppressedIds.includes(bindRoot)) {
+      continue;
+    }
     const bindEffect = meld.boundEffectsByChakra?.[chakraStr as DnD35ChakraId];
     if (!bindEffect) continue;
-    const bindRoot = `${DND35E_INCARNUM_KEY.EffectPrefixSoulmeld}${meldId}/chakra:${chakraStr}`;
 
     for (const m of bindEffect.modifiers) {
       modifiers.push({
@@ -571,6 +575,7 @@ export function collectActorIncarnumDAGContributions(
         ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
         ...(m.capByActorMetric !== undefined ? { capByActorMetric: m.capByActorMetric } : {}),
         ...(m.sameSourceStackKey !== undefined ? { sameSourceStackKey: m.sameSourceStackKey } : {}),
+        ...(m.stackWithSameTypeGroup !== undefined ? { stackWithSameTypeGroup: m.stackWithSameTypeGroup } : {}),
         ...(m.targetPoolTag !== undefined ? { targetPoolTag: m.targetPoolTag } : {}),
         bonusType: m.type,
         sourceId: `${bindRoot}:${m.id}`,

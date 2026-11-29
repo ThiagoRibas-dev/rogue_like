@@ -13,8 +13,10 @@ import {
   resolveEntityDisplayName
 } from '../../../core/ecs.ts';
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
+import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { resolveCardinalFacingVector } from '../../../systems/movement_footprint.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
@@ -43,6 +45,7 @@ import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import { type DnD35PsionicPowerDefinition, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { computeAoEAffectedSquares } from './aoe_rest.ts';
 import { parsePsionicEffectId, resolvePsionicPowerScale } from './psionics_scaling.ts';
 import {
   applyMagicPsionicDamageMitigation,
@@ -262,6 +265,18 @@ export function executePsionicPower(
     targets.push(casterId);
   } else if (power.areaShape === 'burst_self' || power.areaShape === 'cone') {
     const radiusFt = power.areaRadiusFt ?? 20;
+    let coneTileSet: ReadonlySet<string> | undefined;
+    if (power.areaShape === 'cone' && casterPos) {
+      const facingVec = resolveCardinalFacingVector(casterPos.facing);
+      const aimX =
+        targetPos.x !== casterPos.x || targetPos.y !== casterPos.y ? targetPos.x : casterPos.x + facingVec.dx;
+      const aimY =
+        targetPos.x !== casterPos.x || targetPos.y !== casterPos.y ? targetPos.y : casterPos.y + facingVec.dy;
+      const isWallAt = (x: number, y: number): boolean =>
+        !isInMapBounds(runningState.map, x, y) || !(getTileDefAt(runningState, x, y)?.transparent ?? false);
+      const coneTiles = computeAoEAffectedSquares('cone', casterPos, { x: aimX, y: aimY }, radiusFt, isWallAt);
+      coneTileSet = new Set(coneTiles.map((sq) => `${sq.x},${sq.y}`));
+    }
     for (const candId of runningState.entities) {
       const f = getComponent(runningState, candId, ComponentType.Fighter) as FighterComponent | undefined;
       const p = getComponent(runningState, candId, ComponentType.Position) as PositionComponent | undefined;
@@ -270,6 +285,22 @@ export function executePsionicPower(
       if (power.targetScope === 'area_enemies' && !isHostile(runningState, casterId, candId)) continue;
       if (power.targetScope === 'area_allies' && candId !== casterId && isHostile(runningState, casterId, candId))
         continue;
+      if (coneTileSet) {
+        const fw = p.footprintWidth ?? 1;
+        const fh = p.footprintHeight ?? 1;
+        let overlapsCone = false;
+        for (let oy = 0; oy < fh && !overlapsCone; oy++) {
+          for (let ox = 0; ox < fw && !overlapsCone; ox++) {
+            if (coneTileSet.has(`${p.x + ox},${p.y + oy}`)) {
+              overlapsCone = true;
+            }
+          }
+        }
+        if (overlapsCone) {
+          targets.push(candId);
+        }
+        continue;
+      }
       const distFt = measureFootprintToFootprintDistanceFt(
         casterPos.x,
         casterPos.y,
@@ -357,10 +388,11 @@ export function executePsionicPower(
           : [])
       ];
       const psionicSys = getDnD35SystemContent(runningState.campaign) ?? undefined;
+      const casterDag = evaluateDnD35eEntityDAG(runningState, casterId);
       const powerDcBonus = resolveActorSaveDcBonusFromModifiers(
         casterDnd,
         psionicSys,
-        [],
+        casterDag?.selfTags ?? [],
         targetDag?.selfTags,
         powerEffectTags
       );
@@ -403,7 +435,10 @@ export function executePsionicPower(
         ...latestTgt,
         statModifiers: [...cleanedMods, ...emittedMods]
       });
-      const statusId = power.grantedPrFormulaBase !== undefined ? `reactive_pr:${power.id}` : `psionic_${power.id}`;
+      const statusId =
+        power.grantedPrFormulaBase !== undefined
+          ? `${DND35E_PSIONICS_KEY.ReactivePrStatusPrefix}${power.id}`
+          : `psionic_${power.id}`;
       const potency = power.grantedPrFormulaBase !== undefined ? scaled.grantedPr : 1 + scaled.modifierValueBonus;
       runningState = applyStatusEffect(
         runningState,
@@ -424,7 +459,7 @@ export function executePsionicPower(
         runningState = applyStatusEffect(
           runningState,
           targetId,
-          'intellect_fortress_active',
+          DND35E_PSIONICS_KEY.HalfMagicPsionicDamageStatusId,
           Math.max(1, scaled.durationRounds),
           casterId,
           undefined,
