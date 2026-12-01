@@ -339,7 +339,8 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     saveHalfDamage: z.boolean().default(true),
     targetCondition: DnD35ModifierTagConditionSchema.optional(),
     ignoreIncorporealMiss: z.boolean().default(true),
-    subtractTargetStat: z.string().optional()
+    subtractTargetStat: z.string().optional(),
+    excludeAllies: z.boolean().optional()
   }),
   z.object({
     kind: z.literal('aoe_ally_buff'),

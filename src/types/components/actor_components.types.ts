@@ -1,3 +1,4 @@
+import type { FriendlyFireDisposition } from '../../constants/friendly_fire.constants.ts';
 import type { ComponentType } from '../components.types.ts';
 import type { EntityId } from '../game-state.types.ts';
 import type { InteractionChain } from '../interaction_provenance.types.ts';
@@ -112,6 +113,8 @@ export interface AIComponent {
   readonly lastBehaviorId?: string | undefined;
   /** Transient last Utility AI evaluation breakdown for Debug Inspector (omitted on save). */
   readonly lastUtilitySnapshot?: UtilityDecisionSnapshot | undefined;
+  /** Per-actor tactical attitude toward risking ally or self harm. */
+  readonly friendlyFireDisposition?: FriendlyFireDisposition | undefined;
 }
 
 /**
@@ -347,6 +350,8 @@ export interface MemoryComponent {
   readonly moodTier?: MoodTier | undefined;
   readonly activeInspiration?: ActiveInspirationState | undefined;
   readonly activeMentalBreak?: ActiveMentalBreakState | undefined;
+  /** Cumulative count of friendly-fire hits received from an allied actor or controller. */
+  readonly friendlyFireHitsReceived?: number | undefined;
 }
 
 /**

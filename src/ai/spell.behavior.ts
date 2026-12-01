@@ -1,11 +1,19 @@
-import { type GameState, type EntityId } from '../types/game-state.types.ts';
-import { type Intent } from '../types/intents/intent.union.ts';
-import { IntentType } from '../types/intents/intent.enum.ts';
-import { ComponentType } from '../types/components.types.ts';
+import {
+  AttackDeliveryKind,
+  FF_DEFAULT_AOE_RADIUS_TILES,
+  type FriendlyFireDisposition
+} from '../constants/friendly_fire.constants.ts';
 import { getComponent } from '../core/ecs.ts';
 import { computeFOV } from '../map/fov.ts';
-import { matchesTargetFilters } from '../systems/effects/spatial_effects.ts';
-import { isHostile } from '../utils/faction.ts';
+import {
+  evaluateDispositionAllowsAttack,
+  predictFriendlyFireExposure,
+  resolveActorFriendlyFireDisposition
+} from '../systems/combat/friendly_fire.ts';
+import { ComponentType } from '../types/components.types.ts';
+import { type EntityId, type GameState } from '../types/game-state.types.ts';
+import { IntentType } from '../types/intents/intent.enum.ts';
+import { type Intent } from '../types/intents/intent.union.ts';
 import { resolveAITarget } from './companion_targeting.ts';
 
 interface AbilityDef {
@@ -17,32 +25,10 @@ interface AbilityDef {
   readonly skipAlliesInAoE?: boolean;
 }
 
-function wouldAbilityHarmFriendlies(
-  state: GameState,
-  casterId: EntityId,
-  centerX: number,
-  centerY: number,
-  radiusTiles: number,
-  checkSelf: boolean
-): boolean {
-  for (const id of state.entities) {
-    const fighter = getComponent(state, id, ComponentType.Fighter);
-    const otherPos = getComponent(state, id, ComponentType.Position);
-    if (!fighter || fighter.hp <= 0 || !otherPos) continue;
-    const dist = Math.hypot(otherPos.x - centerX, otherPos.y - centerY);
-    if (dist > radiusTiles) continue;
-    if (id === casterId) {
-      if (checkSelf) return true;
-      continue;
-    }
-    if (!isHostile(state, casterId, id)) return true;
-  }
-  return false;
-}
-
 /**
  * Spell casting behavior: evaluates a list of abilities and casts the first valid one
- * on the highest-priority hostile target in range while avoiding AoE friendly fire.
+ * on the highest-priority hostile target in range while honoring the actor's
+ * {@link FriendlyFireDisposition} and the active {@link FriendlyFirePolicy} SPOC.
  */
 export function spellBehavior(
   state: GameState,
@@ -67,8 +53,10 @@ export function spellBehavior(
   const minDistance = resolved.distance;
   const targetX = pos.x + resolved.dx;
   const targetY = pos.y + resolved.dy;
+  const dispositionOverride = params.friendlyFireDisposition as FriendlyFireDisposition | undefined;
+  const disposition = resolveActorFriendlyFireDisposition(state, entityId, dispositionOverride);
 
-  // Try to use the first ability that is in range, off cooldown, and safe from AoE friendly fire
+  // Try to use the first ability that is in range, off cooldown, and approved by disposition
   for (const ability of abilities) {
     if (minDistance > ability.range) continue;
     if ((cooldowns[ability.effectId] ?? 0) > 0) continue;
@@ -76,22 +64,35 @@ export function spellBehavior(
     const effectDef = state.campaign.effects[ability.effectId];
     if (!effectDef) continue;
 
-    if (!ability.skipAlliesInAoE) {
-      if (effectDef.type === 'damage_area') {
-        const radius = ability.aoeRadiusTiles ?? effectDef.radius ?? 3;
-        const hitsFriendly = state.entities.some((id) => {
-          if (id === entityId) return false;
-          const f = getComponent(state, id, ComponentType.Fighter);
-          const p = getComponent(state, id, ComponentType.Position);
-          if (!f || f.hp <= 0 || !p) return false;
-          if (!matchesTargetFilters(state, entityId, id, effectDef)) return false;
-          return Math.hypot(p.x - pos.x, p.y - pos.y) <= radius && !isHostile(state, entityId, id);
-        });
-        if (hitsFriendly) continue;
-      } else if ((ability.aoeRadiusTiles ?? 0) > 0) {
-        if (wouldAbilityHarmFriendlies(state, entityId, targetX, targetY, ability.aoeRadiusTiles!, true)) {
-          continue;
-        }
+    const skipAllies =
+      ability.skipAlliesInAoE === true || effectDef.targetFilters?.factions?.includes('hostile') === true;
+
+    if (effectDef.type === 'damage_area') {
+      const radius = ability.aoeRadiusTiles ?? effectDef.radius ?? FF_DEFAULT_AOE_RADIUS_TILES;
+      const exposure = predictFriendlyFireExposure(state, entityId, {
+        deliveryKind: AttackDeliveryKind.AreaEffect,
+        originPos: { x: pos.x, y: pos.y, z: pos.z ?? 0 },
+        targetPos: { x: pos.x, y: pos.y, z: pos.z ?? 0 },
+        radiusTiles: radius,
+        isOffensive: true,
+        skipAllies,
+        allowSelfHit: false
+      });
+      if (!evaluateDispositionAllowsAttack(disposition, exposure)) {
+        continue;
+      }
+    } else if ((ability.aoeRadiusTiles ?? 0) > 0) {
+      const exposure = predictFriendlyFireExposure(state, entityId, {
+        deliveryKind: AttackDeliveryKind.AreaEffect,
+        originPos: { x: pos.x, y: pos.y, z: pos.z ?? 0 },
+        targetPos: { x: targetX, y: targetY, z: pos.z ?? 0 },
+        radiusTiles: ability.aoeRadiusTiles!,
+        isOffensive: true,
+        skipAllies,
+        allowSelfHit: true
+      });
+      if (!evaluateDispositionAllowsAttack(disposition, exposure)) {
+        continue;
       }
     }
 

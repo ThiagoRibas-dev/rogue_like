@@ -1,4 +1,8 @@
 import {
+  DND35E_DEFAULT_FRIENDLY_FIRE_POLICY,
+  type FriendlyFirePolicy
+} from '../../constants/friendly_fire.constants.ts';
+import {
   CONSOLE_ACTION_EFFECT_ID,
   CONSOLE_EFFECT_ID_PREFIX,
   parseItemAbilityEffectId
@@ -28,7 +32,9 @@ import {
 } from './combat/charge_resolver.ts';
 import { resolveBullRushImpact } from './combat/bull_rush_resolver.ts';
 import { resolveSavingThrow } from './combat/damage_vitality.ts';
+import { evaluateDnD35eNpcFriendlyFireInfightingChance } from './combat/npc_infighting_matrix.ts';
 import { resolveDnD35ePendingReactionPrompt } from './magic/pending_reaction_resolver.ts';
+import { computeDnD35eTargetingPreviewTiles } from './magic/target_category_filter.ts';
 import {
   evaluateDnD35eAltitudeAdjustment,
   evaluateDnD35eElevationCombat,
@@ -755,5 +761,10 @@ export const dnd35eRulesetContract: RulesetContract = {
     const matching = (evaluated.statModifiers ?? []).filter((m) => m.targetStat === targetStat);
     if (matching.length === 0) return 0;
     return resolveTypedModifiersWithBreakdown(matching, { selfTags: evaluated.selfTags }).total;
-  }
+  },
+  resolveFriendlyFirePolicy(state): FriendlyFirePolicy {
+    return state.campaign.rules.combat?.friendlyFirePolicy ?? DND35E_DEFAULT_FRIENDLY_FIRE_POLICY;
+  },
+  evaluateNpcFriendlyFireInfightingChance: evaluateDnD35eNpcFriendlyFireInfightingChance,
+  computeTargetingPreviewTiles: computeDnD35eTargetingPreviewTiles
 };

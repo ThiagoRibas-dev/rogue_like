@@ -77,6 +77,12 @@ export function buildDefaultValueForZodSchema(schema: z.ZodTypeAny): unknown {
     const opts = inner.options as ReadonlyArray<string | number>;
     return opts[0] ?? '';
   }
+  if (inner instanceof z.ZodNativeEnum) {
+    const vals = Object.values(inner._def.values as Record<string, string | number>).filter(
+      (v) => typeof v === 'string' || typeof v === 'number'
+    );
+    return vals[0] ?? '';
+  }
   if (inner instanceof z.ZodTuple) {
     const items = inner.items as ReadonlyArray<z.ZodTypeAny>;
     return items.map((item) => buildDefaultValueForZodSchema(item));

@@ -4,6 +4,7 @@
  * executes `resolveCastPipeline`, saving throws, SR, AoE geometry, and damage/buff application.
  */
 
+import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
 import {
   addComponent,
   consumeResourcePool,
@@ -11,6 +12,7 @@ import {
   getEntitiesAtPosition,
   resolveEntityDisplayName
 } from '../../../core/ecs.ts';
+import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
@@ -61,6 +63,7 @@ import {
   summarizeMetamagic,
   validateMetamagicForSpell
 } from './spell_cast_helpers.ts';
+import { isHarmfulDnD35SpellEffectUnit, isOffensiveDnD35Spell } from './target_category_filter.ts';
 import { resolveCastPipeline } from './spellcasting.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
@@ -734,12 +737,19 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         if (u.validTargetCategories && u.validTargetCategories.length > 0) {
           if (!matchesTargetCategoryFilter(runningState, casterId, targetId, u.validTargetCategories)) return false;
         }
-        if (
-          meta.flags.judicious &&
-          (u.type === 'damage' || u.type === 'save_or_die' || u.type === 'energy_drain' || u.type === 'ability_harm') &&
-          (targetId === casterId || !isHostile(runningState, casterId, targetId))
-        ) {
-          return false;
+        if (isHarmfulDnD35SpellEffectUnit(u, spell.savingThrow, runningState.campaign.status)) {
+          const unitDeliveryKind =
+            spell.aoeRadiusFt > 0 ? AttackDeliveryKind.AreaEffect : AttackDeliveryKind.SingleTarget;
+          if (
+            !canAttackHarmTarget(runningState, casterId, targetId, unitDeliveryKind, {
+              isOffensive: true,
+              skipAllies: meta.flags.judicious,
+              isExplicitTarget: unitDeliveryKind === AttackDeliveryKind.SingleTarget,
+              allowSelfHit: unitDeliveryKind === AttackDeliveryKind.AreaEffect && spell.aoeShape !== 'cone'
+            })
+          ) {
+            return false;
+          }
         }
         return true;
       });
@@ -911,7 +921,17 @@ export function resolveDnD35eSpellItemEffect(
   const isAreaSpell = spell.aoeShape !== 'single' && spell.aoeRadiusFt > 0;
   const enumeratedTargets =
     isAreaSpell && userPosComp ? enumerateSpellTargets(state, userId, userPosComp, targetPos, spell, 1, false) : [];
-  const targetIds: ReadonlyArray<EntityId> = enumeratedTargets.length > 0 ? enumeratedTargets : [targetId];
+  const offensiveItemSpell = isOffensiveDnD35Spell(spell, state.campaign.status);
+  const targetIds: ReadonlyArray<EntityId> =
+    isAreaSpell && userPosComp
+      ? enumeratedTargets
+      : canAttackHarmTarget(state, userId, targetId, AttackDeliveryKind.SingleTarget, {
+            isOffensive: offensiveItemSpell,
+            isExplicitTarget: true,
+            allowSelfHit: targetId === userId
+          })
+        ? [targetId]
+        : [];
 
   let runningState = state;
   let emittedBundleMsg = spell.effectBundle !== undefined;

@@ -1,5 +1,7 @@
+import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
 import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
+import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { resolveCardinalFacingVector } from '../../../systems/movement_footprint.ts';
@@ -12,7 +14,6 @@ import {
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { isHostile } from '../../../utils/faction.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_BREATH_KEY, DND35E_FEATURE_TAG } from '../constants/protocol_keys.constants.ts';
@@ -319,7 +320,15 @@ export function executeDragonBreathWeaponMode(
 
   const targets: EntityId[] = [];
   if (options?.targetEntityId !== undefined) {
-    targets.push(options.targetEntityId);
+    if (
+      canAttackHarmTarget(nextState, actorId, options.targetEntityId, AttackDeliveryKind.Breath, {
+        isOffensive: true,
+        isExplicitTarget: true,
+        allowSelfHit: false
+      })
+    ) {
+      targets.push(options.targetEntityId);
+    }
   } else {
     let aoeTileSet: ReadonlySet<string> | undefined;
     if (actorPos && (mode.shape === 'cone' || mode.shape === 'line')) {
@@ -356,7 +365,14 @@ export function executeDragonBreathWeaponMode(
       const fighter = getComponent(nextState, candId, ComponentType.Fighter) as FighterComponent | undefined;
       const candPos = getComponent(nextState, candId, ComponentType.Position) as PositionComponent | undefined;
       if (!fighter || fighter.hp <= 0 || !candPos) continue;
-      if (!isHostile(nextState, actorId, candId)) continue;
+      if (
+        !canAttackHarmTarget(nextState, actorId, candId, AttackDeliveryKind.Breath, {
+          isOffensive: true,
+          allowSelfHit: false
+        })
+      ) {
+        continue;
+      }
       if (aoeTileSet) {
         const cw = candPos.footprintWidth ?? 1;
         const ch = candPos.footprintHeight ?? 1;

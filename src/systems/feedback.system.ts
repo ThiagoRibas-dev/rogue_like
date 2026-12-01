@@ -29,14 +29,21 @@ export interface BlockedActionFeedbackOptions {
   readonly dedupeKey?: string | undefined;
 }
 
-function shouldEmitAboveActorVfx(state: Readonly<GameState>, actorId: EntityId, pos: PositionComponent): boolean {
+function shouldEmitAboveActorVfx(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  pos: PositionComponent,
+  allowOffTurnVisibleActor = false
+): boolean {
   const isPlayer = getComponent(state, actorId, ComponentType.Player) !== undefined;
   if (isPlayer) return true;
-  const link = getComponent(state, actorId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
-  const isPlayerCompanion =
-    link !== undefined && getComponent(state, link.controllerEntityId, ComponentType.Player) !== undefined;
-  if (!isPlayerCompanion && state.activeTurnEntityId !== actorId) {
-    return false;
+  if (!allowOffTurnVisibleActor) {
+    const link = getComponent(state, actorId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+    const isPlayerCompanion =
+      link !== undefined && getComponent(state, link.controllerEntityId, ComponentType.Player) !== undefined;
+    if (!isPlayerCompanion && state.activeTurnEntityId !== actorId) {
+      return false;
+    }
   }
   return state.cachedFov.size === 0 || isTileKeyInFov(state, pos.x, pos.y);
 }
@@ -51,6 +58,7 @@ function shouldEmitAboveActorVfx(state: Readonly<GameState>, actorId: EntityId, 
  * @param content Compact single-line text label (e.g. `"No Standard Action"`, `"0/1 Uses"`).
  * @param color Optional CSS color (defaults to `BLOCKED_ACTION_TEXT_COLOR`).
  * @param dedupeKey Optional deduplication key (defaults to `"blocked:${entityId}"`).
+ * @param allowOffTurnVisibleActor When true, allows reactive off-turn barks on any actor visible in FOV.
  * @returns Updated GameState with the replaced or appended `VisualEffect`.
  */
 export function addAboveActorFloatingText(
@@ -58,10 +66,11 @@ export function addAboveActorFloatingText(
   entityId: EntityId,
   content: string,
   color: string = BLOCKED_ACTION_TEXT_COLOR,
-  dedupeKey: string = `blocked:${entityId}`
+  dedupeKey: string = `blocked:${entityId}`,
+  allowOffTurnVisibleActor = false
 ): GameState {
   const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
-  if (!pos || !shouldEmitAboveActorVfx(state, entityId, pos)) {
+  if (!pos || !shouldEmitAboveActorVfx(state, entityId, pos, allowOffTurnVisibleActor)) {
     return state;
   }
 

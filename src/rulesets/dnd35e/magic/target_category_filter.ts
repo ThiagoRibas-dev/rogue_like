@@ -2,7 +2,10 @@
  * @file Declarative target category filtering for D&D 3.5e spells, effect units, and activated abilities.
  */
 
+import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
 import { getComponent, getEntitiesAtPosition } from '../../../core/ecs.ts';
+import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
+import type { StatusEffectDefinition } from '../../../types/campaign.types.ts';
 import {
   ComponentType,
   type FighterComponent,
@@ -10,25 +13,212 @@ import {
   type TagsComponent,
   type TrapComponent
 } from '../../../types/components.types.ts';
-import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import type { EntityId, GameState, TargetingContext } from '../../../types/game-state.types.ts';
 import { getFactionRelation, isHostile } from '../../../utils/faction.ts';
 import { getMapZBounds, getTileDefAt, isInMapBounds, isMultiZMap } from '../../../map/map_accessor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_DEATH_HP_THRESHOLD } from '../combat/damage_vitality.ts';
+import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import type { DnD35TargetCategory } from '../types/system/effect_system.types.ts';
-import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
+import type { DnD35PsionicPowerDefinition } from '../types/system/psionics_system.types.ts';
+import type {
+  DnD35SpellDefinition,
+  DnD35SpellEffectUnit,
+  DnD35SpellSavingThrow
+} from '../types/system/spell_system.types.ts';
 import { computeAoEAffectedSquares, computeAoEAffectedSquares3D, type AoETemplateShape } from './aoe_rest.ts';
 
 const ALLEGIANCE_CATEGORIES: ReadonlySet<DnD35TargetCategory> = new Set(['self', 'ally', 'enemy', 'neutral']);
 
-/** Returns true if a spell or its effect units contain harmful offensive effects. */
-export function isOffensiveDnD35Spell(spell: DnD35SpellDefinition): boolean {
-  if (spell.effectUnits.length > 0) {
-    return spell.effectUnits.some(
-      (u) => u.type === 'damage' || u.type === 'save_or_die' || u.type === 'energy_drain' || u.type === 'ability_harm'
-    );
+/**
+ * Evaluates whether a single `DnD35SpellEffectUnit` is harmful/offensive based strictly on
+ * declarative schema fields (zero spell-ID hardcoding).
+ */
+export function isHarmfulDnD35SpellEffectUnit(
+  unit: DnD35SpellEffectUnit,
+  spellSavingThrow?: DnD35SpellSavingThrow,
+  statusDefs?: Readonly<Record<string, StatusEffectDefinition>>
+): boolean {
+  if (unit.targetRole === 'caster' || unit.targetRole === 'secondary_ally') {
+    return false;
   }
-  return Boolean(spell.damageDice);
+  const effectiveSave = unit.savingThrow ?? spellSavingThrow;
+  const isHarmlessSave = effectiveSave?.effect === 'harmless';
+
+  switch (unit.type) {
+    case 'damage':
+    case 'save_or_die':
+    case 'energy_drain':
+    case 'ability_harm':
+      return true;
+    case 'condition': {
+      if (unit.curesConditions.length > 0 || isHarmlessSave) return false;
+      const statusDef = statusDefs?.[unit.conditionId];
+      return statusDef?.detrimental !== false;
+    }
+    case 'stat_bundle': {
+      if (isHarmlessSave) return false;
+      return unit.effectBundle.modifiers.some((m) => m.value < 0);
+    }
+    case 'form_overlay':
+      return unit.overlayMode === 'baleful_polymorph';
+    case 'dispel':
+      return !isHarmlessSave;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Returns true if a D&D 3.5e spell is harmful/offensive (damage, save-or-die, energy drain,
+ * ability harm, detrimental AoE/control conditions, negative stat debuffs, baleful polymorph, or dispel).
+ */
+export function isOffensiveDnD35Spell(
+  spell: DnD35SpellDefinition,
+  statusDefs?: Readonly<Record<string, StatusEffectDefinition>>
+): boolean {
+  if (spell.effectUnits.length > 0) {
+    return spell.effectUnits.some((u) => isHarmfulDnD35SpellEffectUnit(u, spell.savingThrow, statusDefs));
+  }
+  if (spell.damageDice) return true;
+  if (spell.effectBundle && spell.savingThrow?.effect !== 'harmless') {
+    if (spell.effectBundle.modifiers.some((m) => m.value < 0)) return true;
+  }
+  return false;
+}
+
+/**
+ * Returns true if a D&D 3.5e Psionic Power or Psi-Like Ability is harmful/offensive based on
+ * declarative power schema fields (damage, lethal save, detrimental status, negative modifiers, or hostile scope).
+ */
+export function isOffensiveDnD35PsionicPower(
+  power: DnD35PsionicPowerDefinition,
+  statusDefs?: Readonly<Record<string, StatusEffectDefinition>>
+): boolean {
+  if (power.targetScope === 'self' || power.targetScope === 'ally' || power.targetScope === 'area_allies') {
+    return false;
+  }
+  if (power.damageDice || power.baseDamageDiceCount > 0 || power.dropHpToNegativeOneOnFailedSave) {
+    return true;
+  }
+  if (power.appliesStatusId !== undefined) {
+    const statusDef = statusDefs?.[power.appliesStatusId];
+    if (statusDef?.detrimental !== false) return true;
+  }
+  if (power.modifiers.some((m) => m.value < 0)) {
+    return true;
+  }
+  return power.targetScope === 'hostile' || power.targetScope === 'area_enemies';
+}
+
+/** Unified targeting specification produced by {@link buildDnD35eTargetingSpec} for both Magic and Psionics. */
+export interface DnD35eTargetingSpec {
+  readonly radiusTiles: number;
+  readonly maxRangeTiles: number;
+  readonly context: TargetingContext;
+}
+
+/** Input payload for building a unified D&D 3.5e targeting mode spec across Magic and Psionics. */
+export interface BuildDnD35eTargetingSpecParams {
+  readonly baseContext: TargetingContext;
+  readonly aoeShape?: TargetingContext['aoeShape'] | undefined;
+  readonly aoeRadiusFt: number;
+  readonly maxRangeTiles: number;
+  readonly isOffensive: boolean;
+  readonly skipAllies?: boolean | undefined;
+}
+
+/**
+ * Single-Point-of-Contact builder constructing unified map `targetingMode` metadata (`radiusTiles`,
+ * `maxRangeTiles`, `aoeShape`, `isOffensive`, `skipAllies`) for both D&D 3.5e Spells and Psionic Powers.
+ */
+export function buildDnD35eTargetingSpec(params: BuildDnD35eTargetingSpecParams): DnD35eTargetingSpec {
+  const radiusTiles = params.aoeRadiusFt > 0 ? Math.max(1, Math.round(params.aoeRadiusFt / FEET_PER_GRID_SQUARE)) : 0;
+  const normalizedShape =
+    params.aoeShape === 'burst' ||
+    params.aoeShape === 'emanation' ||
+    params.aoeShape === 'spread' ||
+    params.aoeShape === 'cone' ||
+    params.aoeShape === 'line'
+      ? params.aoeShape
+      : undefined;
+
+  const context: TargetingContext = {
+    ...params.baseContext,
+    ...(normalizedShape !== undefined ? { aoeShape: normalizedShape } : {}),
+    ...(params.skipAllies === true ? { skipAllies: true } : {}),
+    isOffensive: params.isOffensive
+  };
+
+  return {
+    radiusTiles,
+    maxRangeTiles: params.maxRangeTiles,
+    context
+  };
+}
+
+/**
+ * Projects exact D&D 3.5e AoE preview tiles (`computeAoEAffectedSquares` / `computeAoEAffectedSquares3D`)
+ * for an active targeting mode (spells, psionics, breath weapons) so 90° cones, lines, bursts, and
+ * spreads match execution geometry and wall occlusion 1:1.
+ */
+export function computeDnD35eTargetingPreviewTiles(
+  state: Readonly<GameState>,
+  _actorId: EntityId,
+  originPos: { readonly x: number; readonly y: number; readonly z: number },
+  targetPos: { readonly x: number; readonly y: number; readonly z: number }
+): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }> | undefined {
+  const targeting = state.targetingMode;
+  if (!targeting?.active) return undefined;
+  const ctx = targeting.context;
+  const shapeRaw = ctx?.aoeShape;
+  const radiusTiles = targeting.radius ?? 0;
+
+  if (
+    shapeRaw !== 'cone' &&
+    shapeRaw !== 'line' &&
+    shapeRaw !== 'burst' &&
+    shapeRaw !== 'spread' &&
+    shapeRaw !== 'emanation'
+  ) {
+    return undefined;
+  }
+
+  const effectiveRadiusTiles =
+    radiusTiles > 0 ? radiusTiles : shapeRaw === 'cone' || shapeRaw === 'line' ? (targeting.maxRangeTiles ?? 0) : 0;
+  if (effectiveRadiusTiles <= 0) return undefined;
+
+  const radiusFt = effectiveRadiusTiles * FEET_PER_GRID_SQUARE;
+  const templateShape: AoETemplateShape =
+    shapeRaw === 'cone' || shapeRaw === 'line' || shapeRaw === 'burst' ? shapeRaw : 'spread';
+  const isDirectional = templateShape === 'cone' || templateShape === 'line';
+  const origin = isDirectional ? originPos : targetPos;
+
+  // Avoid degenerate zero-vector cone/line when cursor sits directly on the caster.
+  if (isDirectional && targetPos.x === originPos.x && targetPos.y === originPos.y) {
+    return [];
+  }
+
+  if (isMultiZMap(state.map)) {
+    const zBounds = getMapZBounds(state.map);
+    const isWallAt3D = (x: number, y: number, z: number): boolean => {
+      if (z < zBounds.minZ || z > zBounds.maxZ || !isInMapBounds(state.map, x, y, z)) return true;
+      const def = getTileDefAt(state, x, y, z);
+      if (!def) return true;
+      return !def.walkable && def.isOpenAir !== true;
+    };
+    return computeAoEAffectedSquares3D(templateShape, origin, targetPos, radiusFt, isWallAt3D);
+  }
+
+  const isWallAt2D = (x: number, y: number): boolean => {
+    if (!isInMapBounds(state.map, x, y)) return true;
+    return !(getTileDefAt(state, x, y)?.walkable ?? false);
+  };
+  return computeAoEAffectedSquares(templateShape, origin, targetPos, radiusFt, isWallAt2D).map((sq) => ({
+    x: sq.x,
+    y: sq.y,
+    z: targetPos.z
+  }));
 }
 
 /**
@@ -130,12 +320,13 @@ export function enumerateSpellTargets(
   }
 
   const validCategories = spell.targeting?.validTargetCategories;
-  const shouldSkipAllies = skipAllies && isOffensiveDnD35Spell(spell);
+  const offensiveSpell = isOffensiveDnD35Spell(spell, state.campaign.status);
+  const deliveryKind =
+    isArea && spell.aoeRadiusFt > 0 ? AttackDeliveryKind.AreaEffect : AttackDeliveryKind.SingleTarget;
   const excludesCasterFromPersonalAoE =
     spell.range === 'personal' &&
     !(validCategories?.includes('self') ?? false) &&
-    (isOffensiveDnD35Spell(spell) ||
-      spell.effectUnits.some((u) => u.type === 'condition' && u.curesConditions.length === 0));
+    (offensiveSpell || spell.effectUnits.some((u) => u.type === 'condition' && u.curesConditions.length === 0));
   const isEligible = (id: EntityId): boolean => {
     if (excludesCasterFromPersonalAoE && id === casterId) {
       return false;
@@ -145,7 +336,16 @@ export function enumerateSpellTargets(
     } else {
       if (!isActorAliveForTargeting(state, id)) return false;
     }
-    if (shouldSkipAllies && (id === casterId || !isHostile(state, casterId, id))) {
+    if (
+      offensiveSpell &&
+      !canAttackHarmTarget(state, casterId, id, deliveryKind, {
+        isOffensive: true,
+        skipAllies,
+        isExplicitTarget: deliveryKind === AttackDeliveryKind.SingleTarget,
+        allowSelfHit:
+          deliveryKind === AttackDeliveryKind.AreaEffect && spell.aoeShape !== 'cone' && !excludesCasterFromPersonalAoE
+      })
+    ) {
       return false;
     }
     return true;

@@ -330,6 +330,8 @@ export interface TargetingContext {
   readonly convertedSpellId?: string | undefined;
   readonly metamagicFeatIds?: ReadonlyArray<string> | undefined;
   readonly aoeShape?: 'single' | 'burst' | 'emanation' | 'spread' | 'cone' | 'line' | 'cylinder' | 'wall' | undefined;
+  readonly skipAllies?: boolean | undefined;
+  readonly isOffensive?: boolean | undefined;
   readonly subTarget?: SubTargetRef | undefined;
   readonly targetItemEntityId?: EntityId | undefined;
   readonly autoSelectSubTarget?: boolean | undefined;

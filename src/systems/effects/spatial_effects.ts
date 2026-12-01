@@ -1,5 +1,7 @@
+import { AttackDeliveryKind } from '../../constants/friendly_fire.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../../constants/protocol_keys.constants.ts';
 import { getComponent, addComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { canAttackHarmTarget } from '../combat/friendly_fire.ts';
 import {
   ComponentType,
   type DamageComponent,
@@ -133,6 +135,16 @@ export function resolveDamageAreaEffect(
     if (!targetFighter || !targetPos) continue;
 
     if (!matchesTargetFilters(state, userId, id, effectDef)) continue;
+    const skipAllies = effectDef.targetFilters?.factions?.includes('hostile') === true;
+    if (
+      !canAttackHarmTarget(nextState, userId, id, AttackDeliveryKind.AreaEffect, {
+        isOffensive: true,
+        skipAllies,
+        allowSelfHit: false
+      })
+    ) {
+      continue;
+    }
 
     const dist = Math.sqrt(Math.pow(targetPos.x - userPos.x, 2) + Math.pow(targetPos.y - userPos.y, 2));
     if (dist <= radius) {

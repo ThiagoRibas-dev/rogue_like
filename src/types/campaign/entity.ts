@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FriendlyFireDisposition } from '../../constants/friendly_fire.constants.ts';
 import { ResponseCurveKind, UtilityConsiderationKind } from '../../constants/schedule.constants.ts';
 import { EquipmentSlotEnum } from './item.ts';
 import { ContentSourceOriginSchema, ScheduleBlockSchema } from './meta.ts';
@@ -30,7 +31,8 @@ export const EntityTemplateSchema = z.object({
     .object({
       profileId: z.string(),
       aggroRadius: z.number().int().positive().optional(),
-      wanders: z.boolean().optional()
+      wanders: z.boolean().optional(),
+      friendlyFireDisposition: z.nativeEnum(FriendlyFireDisposition).optional().describe('Friendly Fire Disposition')
     })
     .optional(),
   inventoryConfig: z
@@ -265,8 +267,19 @@ const SharedUtilityBehaviorFields = {
   utilityWeight: z.number().optional(),
   hysteresisBonus: z.number().nonnegative().optional(),
   considerations: z.array(UtilityConsiderationSchema).optional(),
-  weightModifiers: z.record(z.string(), z.number()).optional()
+  weightModifiers: z.record(z.string(), z.number()).optional(),
+  friendlyFireDisposition: z.nativeEnum(FriendlyFireDisposition).optional().describe('Friendly Fire Disposition')
 };
+
+/** Zod schema for an individual spell ability entry inside a `'spell'` AI behavior. */
+export const AISpellAbilityEntrySchema = z.object({
+  effectId: z.string(),
+  abilityName: z.string().optional(),
+  range: z.number().int().positive(),
+  cooldown: z.number().int().nonnegative(),
+  aoeRadiusTiles: z.number().int().nonnegative().optional(),
+  skipAlliesInAoE: z.boolean().optional()
+});
 
 /** Zod schema defining individual behavior entries for entities. */
 export const AIBehaviorEntrySchema = z.discriminatedUnion('behaviorId', [
@@ -283,7 +296,15 @@ export const AIBehaviorEntrySchema = z.discriminatedUnion('behaviorId', [
   }),
   z.object({
     behaviorId: z.literal('ranged'),
-    spellId: z.string(),
+    spellId: z.string().optional(),
+    effectId: z.string().optional(),
+    abilityName: z.string().optional(),
+    range: z.number().int().positive().optional(),
+    ...SharedUtilityBehaviorFields
+  }),
+  z.object({
+    behaviorId: z.literal('spell'),
+    abilities: z.array(AISpellAbilityEntrySchema),
     ...SharedUtilityBehaviorFields
   }),
   z.object({
@@ -314,7 +335,8 @@ export type AIBehaviorEntry = z.infer<typeof AIBehaviorEntrySchema>;
 export const AIProfileSchema = z.object({
   id: z.string(),
   behaviors: z.array(AIBehaviorEntrySchema),
-  barks: z.record(z.string(), z.array(z.string())).optional()
+  barks: z.record(z.string(), z.array(z.string())).optional(),
+  friendlyFireDisposition: z.nativeEnum(FriendlyFireDisposition).optional().describe('Friendly Fire Disposition')
 });
 /** Inferred type for an AI profile. */
 export type AIProfile = z.infer<typeof AIProfileSchema>;

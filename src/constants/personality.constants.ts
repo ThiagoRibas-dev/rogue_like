@@ -1,3 +1,5 @@
+import { FF_THOUGHT_DURATION_TURNS, FF_THOUGHT_MAX_STACKS, FF_THOUGHT_MOOD_DELTA } from './friendly_fire.constants.ts';
+
 /** The stress threshold at which an entity forms a core memory and potentially promotes. */
 export const STRESS_CORE_MEMORY_THRESHOLD = 100;
 
@@ -193,7 +195,8 @@ export enum ThoughtSlot {
   SiteBurned = 'site_burned',
   Harmed = 'harmed_in_combat',
   DefeatedFoe = 'defeated_foe',
-  Kicked = 'kicked_indignity'
+  Kicked = 'kicked_indignity',
+  HitByFriendlyFire = 'hit_by_friendly_fire'
 }
 
 /** Canonical recovery driver identifiers evaluated by `processActorNeedsTick`. */
@@ -569,6 +572,12 @@ export const DEFAULT_THOUGHT_DEFINITIONS: Readonly<Record<string, DefaultThought
     moodDelta: THOUGHT_MOOD_KICKED,
     durationTurns: THOUGHT_DURATION_EVENT,
     maxStacks: THOUGHT_MAX_STACKS_EVENT
+  },
+  [ThoughtSlot.HitByFriendlyFire]: {
+    thoughtId: ThoughtSlot.HitByFriendlyFire,
+    moodDelta: FF_THOUGHT_MOOD_DELTA,
+    durationTurns: FF_THOUGHT_DURATION_TURNS,
+    maxStacks: FF_THOUGHT_MAX_STACKS
   }
 };
 

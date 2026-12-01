@@ -1,4 +1,28 @@
 import {
+  DEED_TAG_FRIENDLY_FIRE,
+  FF_BARK_BETRAYAL,
+  FF_BARK_NEUTRAL_HIT,
+  FF_BARK_STRIKE_1,
+  FF_BARK_STRIKE_2,
+  FF_BETRAYAL_LOYALTY_DELTA,
+  FF_BETRAYAL_RESENTMENT_DELTA,
+  FF_COMPANION_BETRAYAL_STRIKES,
+  FF_COMPANION_SEVERE_HP_RATIO,
+  FF_COMPANION_STANCE_DROP_STRIKES,
+  FF_NON_COMPANION_RESENTMENT_DELTA,
+  FF_RELATIONSHIP_AXIS_LOYALTY,
+  FF_RELATIONSHIP_AXIS_MAX,
+  FF_RELATIONSHIP_AXIS_MIN,
+  FF_RELATIONSHIP_AXIS_RESENTMENT,
+  FF_STRIKE1_LOYALTY_DELTA,
+  FF_STRIKE1_RESENTMENT_DELTA,
+  FF_STRIKE2_LOYALTY_DELTA,
+  FF_STRIKE2_RESENTMENT_DELTA,
+  FF_WARNING_COLOR_AMBER,
+  FF_WARNING_COLOR_CRIMSON
+} from '../constants/friendly_fire.constants.ts';
+import { ThoughtSlot } from '../constants/personality.constants.ts';
+import {
   DEFAULT_ALLIED_FACTION_RIPPLE_RATIO,
   DEFAULT_ATTACK_STANDING_PENALTY,
   DEFAULT_DISGUISE_ATTACK_SUSPICION_GAIN,
@@ -9,19 +33,32 @@ import {
   MAX_FACTION_STANDING,
   MIN_FACTION_STANDING
 } from '../constants/reputation.constants.ts';
-import { addComponent, createDefaultMemoryComponent, getComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import {
+  addComponent,
+  createDefaultMemoryComponent,
+  getComponent,
+  removeComponent,
+  resolveEntityDisplayName
+} from '../core/ecs.ts';
+import { rng } from '../core/rng.ts';
 import { has3DLineOfSight } from '../map/fov_3d.ts';
+import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,
   type AttitudeComponent,
+  type ControllerLinkComponent,
   type FactionComponent,
+  type FighterComponent,
   type IdentityMaskComponent,
   type MemoryComponent,
   type PositionComponent
 } from '../types/components.types.ts';
 import { GameEventType, type EntityDamagedEvent } from '../types/events.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { isHostile, provokeActorHostility } from '../utils/faction.ts';
+import { addAboveActorFloatingText } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+import { addTimedThought, resolveConfiguredThought } from './psychology/thoughts.system.ts';
 import { shouldSkipTurn } from './status-effect.system.ts';
 
 /** Fully resolved reputation rule parameters combining campaign overrides with Console defaults. */
@@ -320,13 +357,167 @@ export function applyReputationCrime(
   return nextState;
 }
 
+function clampRelationshipAxis(val: number): number {
+  return Math.max(FF_RELATIONSHIP_AXIS_MIN, Math.min(FF_RELATIONSHIP_AXIS_MAX, Math.round(val)));
+}
+
 /**
- * Evaluates newly emitted `EntityDamaged` events from `startIndex` onward for non-lethal
- * attacks against non-hostile faction members (skipping entities flagged `Death` so lethal
- * hits resolve solely through `processReputationOnKill`).
+ * Records a friendly-fire memory imprint (`friendlyFireHitsReceived`, `'act:friendly_fire'` deed tag,
+ * `relationshipAxes` adjustments, optional `timesBetrayed` increment, and `ThoughtSlot.HitByFriendlyFire`).
+ */
+function recordFriendlyFireMemory(
+  state: GameState,
+  victimId: EntityId,
+  attackerId: EntityId,
+  resentmentDelta: number,
+  loyaltyDelta: number,
+  incrementBetrayed: boolean
+): { readonly state: GameState; readonly hitCount: number } {
+  const existing =
+    (getComponent(state, victimId, ComponentType.Memory) as MemoryComponent | undefined) ??
+    createDefaultMemoryComponent();
+  const hitCount = (existing.friendlyFireHitsReceived ?? 0) + 1;
+  const prevAxes = existing.relationshipAxes ?? {};
+  const nextAxes: Record<string, number> = {
+    ...prevAxes,
+    [FF_RELATIONSHIP_AXIS_RESENTMENT]: clampRelationshipAxis(
+      (prevAxes[FF_RELATIONSHIP_AXIS_RESENTMENT] ?? 0) + resentmentDelta
+    ),
+    ...(loyaltyDelta !== 0
+      ? {
+          [FF_RELATIONSHIP_AXIS_LOYALTY]: clampRelationshipAxis(
+            (prevAxes[FF_RELATIONSHIP_AXIS_LOYALTY] ?? 0) + loyaltyDelta
+          )
+        }
+      : {})
+  };
+  const nextFacts = existing.facts.includes(DEED_TAG_FRIENDLY_FIRE)
+    ? existing.facts
+    : [...existing.facts, DEED_TAG_FRIENDLY_FIRE];
+
+  let nextState = addComponent(state, victimId, {
+    ...existing,
+    facts: nextFacts,
+    relationshipAxes: nextAxes,
+    friendlyFireHitsReceived: hitCount,
+    ...(incrementBetrayed ? { timesBetrayed: (existing.timesBetrayed ?? 0) + 1 } : {})
+  });
+
+  const attackerName = resolveEntityDisplayName(nextState, attackerId, 'an ally');
+  const thoughtInput = resolveConfiguredThought(
+    nextState.campaign,
+    ThoughtSlot.HitByFriendlyFire,
+    `Struck by friendly fire from ${attackerName}`,
+    { relatedEntityId: attackerId }
+  );
+  nextState = addTimedThought(nextState, victimId, thoughtInput);
+
+  return { state: nextState, hitCount };
+}
+
+/**
+ * Applies the graduated friendly-fire reaction curve for a controlled companion struck by its controller:
+ * - Strike 1 (non-severe): warning bark, resentment/loyalty shift, thought; stays allied.
+ * - Strike 2 (non-severe): stern bark, drops stance to `'passive'` and clears `commandTargetId`.
+ * - Strike 3+ OR severe/lethal hit (>= 50% max HP or HP <= 0): betrayal bark, severs `ControllerLink`, provokes hostility.
+ */
+function applyControlledCompanionFriendlyFireReaction(
+  state: GameState,
+  attackerId: EntityId,
+  victimId: EntityId,
+  damageAmount: number,
+  controllerLink: ControllerLinkComponent
+): GameState {
+  const combatRules = state.campaign.rules.combat;
+  const stanceDropStrikes = combatRules?.companionStanceDropStrikes ?? FF_COMPANION_STANCE_DROP_STRIKES;
+  const betrayalStrikes = combatRules?.companionBetrayalStrikes ?? FF_COMPANION_BETRAYAL_STRIKES;
+  const severeHpRatio = combatRules?.companionSevereHpRatio ?? FF_COMPANION_SEVERE_HP_RATIO;
+
+  const victimFighter = getComponent(state, victimId, ComponentType.Fighter) as FighterComponent | undefined;
+  const hasDeath = getComponent(state, victimId, ComponentType.Death) !== undefined;
+  const victimMaxHp = Math.max(1, victimFighter?.maxHp ?? 1);
+  const victimHp = victimFighter?.hp ?? 0;
+  const isLethalOrSevere = hasDeath || victimHp <= 0 || damageAmount >= victimMaxHp * severeHpRatio;
+
+  const existingMemory = getComponent(state, victimId, ComponentType.Memory) as MemoryComponent | undefined;
+  const projectedHitCount = (existingMemory?.friendlyFireHitsReceived ?? 0) + 1;
+  const isBetrayal = isLethalOrSevere || projectedHitCount >= betrayalStrikes;
+  const isStanceDrop = !isBetrayal && projectedHitCount >= stanceDropStrikes;
+
+  const resentmentDelta = isBetrayal
+    ? FF_BETRAYAL_RESENTMENT_DELTA
+    : isStanceDrop
+      ? FF_STRIKE2_RESENTMENT_DELTA
+      : FF_STRIKE1_RESENTMENT_DELTA;
+  const loyaltyDelta = isBetrayal
+    ? FF_BETRAYAL_LOYALTY_DELTA
+    : isStanceDrop
+      ? FF_STRIKE2_LOYALTY_DELTA
+      : FF_STRIKE1_LOYALTY_DELTA;
+
+  const recorded = recordFriendlyFireMemory(state, victimId, attackerId, resentmentDelta, loyaltyDelta, isBetrayal);
+  let nextState = recorded.state;
+  const victimName = resolveEntityDisplayName(nextState, victimId, 'Your companion');
+
+  if (isBetrayal) {
+    nextState = addAboveActorFloatingText(
+      nextState,
+      victimId,
+      FF_BARK_BETRAYAL,
+      FF_WARNING_COLOR_CRIMSON,
+      `ff_bark:${victimId}`,
+      true
+    );
+    nextState = addMessage(
+      nextState,
+      `${victimName} shouts: "${FF_BARK_BETRAYAL}" and breaks allegiance!`,
+      MessageLogCategory.CombatHit
+    );
+    nextState = removeComponent(nextState, victimId, ComponentType.ControllerLink);
+    nextState = provokeActorHostility(nextState, victimId, attackerId);
+    return nextState;
+  }
+
+  if (isStanceDrop) {
+    const { commandTargetId: _clearedTarget, ...restLink } = controllerLink;
+    nextState = addComponent(nextState, victimId, {
+      ...restLink,
+      stance: 'passive'
+    });
+    nextState = addAboveActorFloatingText(
+      nextState,
+      victimId,
+      FF_BARK_STRIKE_2,
+      FF_WARNING_COLOR_CRIMSON,
+      `ff_bark:${victimId}`,
+      true
+    );
+    nextState = addMessage(
+      nextState,
+      `${victimName} snaps: "${FF_BARK_STRIKE_2}" (Stance dropped to Passive).`,
+      MessageLogCategory.CombatHit
+    );
+    return nextState;
+  }
+
+  nextState = addAboveActorFloatingText(
+    nextState,
+    victimId,
+    FF_BARK_STRIKE_1,
+    FF_WARNING_COLOR_AMBER,
+    `ff_bark:${victimId}`,
+    true
+  );
+  nextState = addMessage(nextState, `${victimName} yells: "${FF_BARK_STRIKE_1}"`, MessageLogCategory.System);
+  return nextState;
+}
+
+/**
+ * Evaluates newly emitted `EntityDamaged` events from `startIndex` onward for friendly-fire
+ * reactions (controlled companions & non-hostile allies/neutrals) and faction standing crimes.
  *
  * @param state Current GameState after damage resolution.
- * @param startIndex Event array offset before damage resolution.
+ * @param startIndex Event array offset before damage/intent resolution.
  * @returns Updated GameState.
  */
 export function processReputationOnDamageEvents(state: GameState, startIndex: number): GameState {
@@ -341,9 +532,6 @@ export function processReputationOnDamageEvents(state: GameState, startIndex: nu
     const damageEvt = evt as EntityDamagedEvent;
     if (damageEvt.amount <= 0) continue;
 
-    // Defer fatal blows to `processReputationOnKill` in `death.system.ts` to avoid double penalties.
-    if (getComponent(nextState, damageEvt.entityId, ComponentType.Death) !== undefined) continue;
-
     const attackerId = damageEvt.sourceEntityId ?? damageEvt.interaction?.originatorEntityId;
     if (attackerId === undefined || attackerId === damageEvt.entityId) continue;
 
@@ -351,7 +539,94 @@ export function processReputationOnDamageEvents(state: GameState, startIndex: nu
     if (seenPairs.has(pairKey)) continue;
     seenPairs.add(pairKey);
 
+    // Defer fatal blows to `processReputationOnKill` in `death.system.ts` to avoid corpse barks or double penalties.
+    if (getComponent(nextState, damageEvt.entityId, ComponentType.Death) !== undefined) continue;
+
+    const controllerLink = getComponent(nextState, damageEvt.entityId, ComponentType.ControllerLink) as
+      ControllerLinkComponent | undefined;
+    if (controllerLink !== undefined && controllerLink.controllerEntityId === attackerId) {
+      nextState = applyControlledCompanionFriendlyFireReaction(
+        nextState,
+        attackerId,
+        damageEvt.entityId,
+        damageEvt.amount,
+        controllerLink
+      );
+      continue;
+    }
+
+    const wasNonHostile = !isHostile(nextState, attackerId, damageEvt.entityId);
     nextState = applyReputationCrime(nextState, attackerId, damageEvt.entityId, false);
+
+    if (wasNonHostile) {
+      const isPlayerAttacker = getComponent(nextState, attackerId, ComponentType.Player) !== undefined;
+      if (isPlayerAttacker) {
+        const attackerMask = getComponent(nextState, attackerId, ComponentType.IdentityMask) as
+          IdentityMaskComponent | undefined;
+        const disguiseStillIntact = attackerMask !== undefined && attackerMask.suspicion < attackerMask.maxSuspicion;
+        if (!disguiseStillIntact) {
+          nextState = recordFriendlyFireMemory(
+            nextState,
+            damageEvt.entityId,
+            attackerId,
+            FF_NON_COMPANION_RESENTMENT_DELTA,
+            0,
+            false
+          ).state;
+          nextState = addAboveActorFloatingText(
+            nextState,
+            damageEvt.entityId,
+            FF_BARK_NEUTRAL_HIT,
+            FF_WARNING_COLOR_AMBER,
+            `ff_bark:${damageEvt.entityId}`,
+            true
+          );
+          nextState = provokeActorHostility(nextState, damageEvt.entityId, attackerId);
+        }
+      } else {
+        // NPC-vs-NPC friendly fire: disabled by default at the Console level; Cartridges may supply a
+        // declarative condition matrix via `evaluateNpcFriendlyFireInfightingChance`.
+        const prevMem = getComponent(nextState, damageEvt.entityId, ComponentType.Memory) as
+          MemoryComponent | undefined;
+        const priorHitsFromAttacker =
+          prevMem?.thoughts?.filter(
+            (t) => t.relatedEntityId === attackerId && t.thoughtId === ThoughtSlot.HitByFriendlyFire
+          ).length ?? 0;
+        const victimFighter = getComponent(nextState, damageEvt.entityId, ComponentType.Fighter) as
+          FighterComponent | undefined;
+        const damageRatio = damageEvt.amount / Math.max(1, victimFighter?.maxHp ?? 1);
+
+        nextState = recordFriendlyFireMemory(
+          nextState,
+          damageEvt.entityId,
+          attackerId,
+          FF_NON_COMPANION_RESENTMENT_DELTA,
+          0,
+          false
+        ).state;
+
+        const infightingChance =
+          getActiveRuleset(nextState).evaluateNpcFriendlyFireInfightingChance?.(nextState, {
+            attackerId,
+            victimId: damageEvt.entityId,
+            damageAmount: damageEvt.amount,
+            damageRatio,
+            priorHitsFromAttacker
+          }) ?? 0;
+
+        if (infightingChance > 0 && rng.getUniform() < infightingChance) {
+          nextState = addAboveActorFloatingText(
+            nextState,
+            damageEvt.entityId,
+            FF_BARK_NEUTRAL_HIT,
+            FF_WARNING_COLOR_AMBER,
+            `ff_bark:${damageEvt.entityId}`,
+            true
+          );
+          nextState = provokeActorHostility(nextState, damageEvt.entityId, attackerId);
+        }
+      }
+    }
   }
 
   return nextState;

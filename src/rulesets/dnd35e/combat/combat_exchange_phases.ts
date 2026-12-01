@@ -1,4 +1,6 @@
+import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
 import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,
@@ -7,7 +9,6 @@ import {
   type PositionComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { isHostile } from '../../../utils/faction.ts';
 import {
   evaluateConcealmentAndSenses,
   FLANKING_ATTACK_BONUS,
@@ -203,7 +204,10 @@ export function resolveOnDropCleaveFollowup(
     if (!candFighter || candFighter.hp <= 0 || !candPos) continue;
 
     if (
-      isHostile(state, attackerId, candId) &&
+      canAttackHarmTarget(state, attackerId, candId, AttackDeliveryKind.Cleave, {
+        isOffensive: true,
+        allowSelfHit: false
+      }) &&
       isTargetWithinMeleeReach(state, attackerId, candId, attackerEval).inReach
     ) {
       cleaveTargetId = candId;

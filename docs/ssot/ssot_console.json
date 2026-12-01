@@ -346,6 +346,32 @@
       "Do not duplicate or bypass exports from src/constants/display.constants.ts."
     ]
   },
+  "src/constants/friendly_fire.constants.ts": {
+    "domain": "Core Console: Constants & Dictionaries",
+    "tier": "tier1_console",
+    "responsibility": "Named enums, policy/disposition defaults, ally-hit escalation thresholds, relationship axis deltas, and diegetic warning tokens for the Friendly-Fire SPOC.",
+    "canonicalEntryPoints": [
+      "FriendlyFirePolicy",
+      "AttackDeliveryKind",
+      "FriendlyFireDisposition",
+      "DEFAULT_CONSOLE_FRIENDLY_FIRE_POLICY",
+      "DND35E_DEFAULT_FRIENDLY_FIRE_POLICY",
+      "DEFAULT_AI_FRIENDLY_FIRE_DISPOSITION",
+      "PRAGMATIC_MIN_ENEMIES_PER_ALLY",
+      "DEED_TAG_FRIENDLY_FIRE",
+      "FF_COMPANION_STANCE_DROP_STRIKES",
+      "FF_COMPANION_BETRAYAL_STRIKES",
+      "FF_COMPANION_SEVERE_HP_RATIO",
+      "RECKLESS_OVERRIDE_STATUS_IDS"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure constants and enums governing friendly-fire policy, AI disposition, targeting HUD warnings, and companion ally-hit reaction thresholds.",
+      "excludes": "Simulation logic or ruleset-specific overrides."
+    },
+    "antiPatterns": [
+      "Do not hardcode friendly-fire string literals, strike thresholds, or pragmatic ratios outside src/constants/friendly_fire.constants.ts."
+    ]
+  },
   "src/constants/investigation_filter.constants.ts": {
     "domain": "Core Console: Constants & Dictionaries",
     "tier": "tier1_console",
@@ -3534,6 +3560,29 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/systems/combat.system.ts."
+    ]
+  },
+  "src/systems/combat/friendly_fire.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Single-Point-of-Contact (SPOC) for friendly-fire policy resolution, harm gating, spatial exposure prediction, AI friendly-fire disposition evaluation, and player targeting cursor exposure projection.",
+    "canonicalEntryPoints": [
+      "CanAttackHarmTargetOptions",
+      "FriendlyFireExposureQuery",
+      "FriendlyFireExposureResult",
+      "resolveEffectiveFriendlyFirePolicy",
+      "canAttackHarmTarget",
+      "predictFriendlyFireExposure",
+      "resolveActorFriendlyFireDisposition",
+      "evaluateDispositionAllowsAttack",
+      "evaluateTargetingModeFriendlyFire"
+    ],
+    "ownershipBoundary": {
+      "includes": "Unified friendly-fire gating across all AoE, breath, cleave, beam/cone, bolt, and projectile pipelines plus AI disposition and targeting preview evaluation.",
+      "excludes": "Combat damage resolution, ruleset-specific spell/breath geometry, or DOM/canvas rendering."
+    },
+    "antiPatterns": [
+      "Never write inline isHostile or Euclidean ally-check guards in combat, spell, breath, zap, projectile, or AI modules; always route through src/systems/combat/friendly_fire.ts."
     ]
   },
   "src/systems/companion_commands.system.ts": {

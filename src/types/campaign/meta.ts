@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FriendlyFirePolicy } from '../../constants/friendly_fire.constants.ts';
 import { WorkRateRoundingMode } from '../../constants/personality.constants.ts';
 import { WeekdayKind } from '../../constants/schedule.constants.ts';
 import type { ScheduleBlockSpec } from '../components/actor_components.types.ts';
@@ -406,6 +407,18 @@ export const MacroWorldConfigSchema = z.object({
 /** Inferred type for Ring 2 macro-world configuration. */
 export type MacroWorldConfig = z.infer<typeof MacroWorldConfigSchema>;
 
+/** Zod schema configuring campaign-wide friendly-fire rules and companion ally-hit tolerance thresholds. */
+export const CombatRulesConfigSchema = z
+  .object({
+    friendlyFirePolicy: z.nativeEnum(FriendlyFirePolicy).optional().describe('Friendly Fire Policy'),
+    companionStanceDropStrikes: z.number().int().min(1).optional().describe('Companion Stance Drop Strikes'),
+    companionBetrayalStrikes: z.number().int().min(1).optional().describe('Companion Betrayal Strikes'),
+    companionSevereHpRatio: z.number().min(0.05).max(1).optional().describe('Companion Severe Hit HP Ratio')
+  })
+  .describe('Combat & Friendly Fire Rules');
+/** Inferred type for campaign combat rules configuration. */
+export type CombatRulesConfig = z.infer<typeof CombatRulesConfigSchema>;
+
 /** Zod schema for campaign engine configuration rules. */
 export const RulesConfigSchema = z.object({
   map: z.object({
@@ -433,6 +446,7 @@ export const RulesConfigSchema = z.object({
       starving: z.number().int().nonnegative()
     })
   }),
+  combat: CombatRulesConfigSchema.optional(),
   worldClock: WorldClockConfigSchema.optional(),
   restPressure: RestPressureConfigSchema.optional(),
   durabilityConfig: DurabilityConfigSchema.optional(),

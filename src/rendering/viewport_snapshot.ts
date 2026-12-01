@@ -2,8 +2,14 @@
  * @file Pure view projection engine that converts GameState and ECS state into immutable ViewportSnapshot DTOs.
  */
 
+import {
+  FF_WARNING_ASCII_BG,
+  FF_WARNING_ASCII_FG,
+  FF_WARNING_MARKER_GLYPH
+} from '../constants/friendly_fire.constants.ts';
 import { MAX_RENDER_DEPTH_LAYERS } from '../constants/world_chunk.constants.ts';
 import { getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
+import { evaluateTargetingModeFriendlyFire } from '../systems/combat/friendly_fire.ts';
 import {
   ComponentType,
   type FieldComponent,
@@ -13,7 +19,7 @@ import {
 } from '../types/components.types.ts';
 import { getAvailableSpriteKeys } from './sprite_keys.ts';
 import { recordMissingSprite } from './render_debug.ts';
-import type { GameState } from '../types/game-state.types.ts';
+import type { EntityId, GameState } from '../types/game-state.types.ts';
 import {
   getFluidByteAt,
   getMapZBounds,
@@ -90,6 +96,42 @@ export function buildViewportSnapshot(state: GameState, viewportW: number, viewp
       if (zone.areaId !== state.currentAreaId) continue;
       for (const cell of zone.cells) {
         stockpileCoordKeys.add(`${cell.x},${cell.y},${cell.z}`);
+      }
+    }
+  }
+
+  const endangeredAllyTileKeys = new Set<string>();
+  const previewBlastTileKeys = new Set<string>();
+  let hasExactPreviewTiles = false;
+  if (state.targetingMode?.active) {
+    const exposure = evaluateTargetingModeFriendlyFire(state);
+    if (exposure) {
+      if (exposure.previewTiles && exposure.previewTiles.length > 0) {
+        hasExactPreviewTiles = true;
+        for (const pt of exposure.previewTiles) {
+          previewBlastTileKeys.add(`${pt.x},${pt.y},${pt.z}`);
+        }
+      }
+      const addEntityFootprintKeys = (entityId: EntityId): void => {
+        const ep = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
+        if (!ep) return;
+        const fw = Math.max(1, ep.footprintWidth ?? 1);
+        const fh = Math.max(1, ep.footprintHeight ?? 1);
+        const ez = ep.z ?? 0;
+        for (let oy = 0; oy < fh; oy++) {
+          for (let ox = 0; ox < fw; ox++) {
+            endangeredAllyTileKeys.add(`${ep.x + ox},${ep.y + oy},${ez}`);
+          }
+        }
+      };
+      for (const id of [...exposure.allyIds, ...exposure.neutralIds]) {
+        addEntityFootprintKeys(id);
+      }
+      if (exposure.hitsSelf) {
+        const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+        if (playerId !== undefined) {
+          addEntityFootprintKeys(playerId);
+        }
       }
     }
   }
@@ -300,9 +342,16 @@ export function buildViewportSnapshot(state: GameState, viewportW: number, viewp
         const dx = mapX - state.targetingMode.x;
         const dy = mapY - state.targetingMode.y;
         const radius = state.targetingMode.radius ?? 0;
-        if (dx === 0 && dy === 0) {
+        const tileKey = `${mapX},${mapY},${viewZ}`;
+        const isEndangeredAllyTile = endangeredAllyTileKeys.has(tileKey);
+        const isBlastTile = hasExactPreviewTiles
+          ? previewBlastTileKeys.has(tileKey)
+          : radius > 0 && dx * dx + dy * dy <= radius * radius;
+        if (isEndangeredAllyTile) {
+          highlight = { glyph: FF_WARNING_MARKER_GLYPH, fg: FF_WARNING_ASCII_FG, bg: FF_WARNING_ASCII_BG };
+        } else if (dx === 0 && dy === 0) {
           highlight = { glyph: 'X', fg: '#000000', bg: '#ffff00' };
-        } else if (radius > 0 && dx * dx + dy * dy <= radius * radius) {
+        } else if (isBlastTile) {
           highlight = { glyph: '*', fg: '#ffdd88', bg: '#7c2d12' };
         }
       } else if (

@@ -39,6 +39,22 @@
       "Never roll raw breath weapon saves outside resolveActorSavingThrow."
     ]
   },
+  "src/rulesets/dnd35e/combat/npc_infighting_matrix.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Cartridge-level declarative condition matrix computing NPC-vs-NPC friendly-fire infighting probability from D&D 3.5e alignment, Intelligence (mindless immunity), psychology temperament facets, mood/mental breaks, damage severity ratio, and repeated friendly-fire history.",
+    "canonicalEntryPoints": [
+      "DND35E_NPC_INFIGHTING_MATRIX",
+      "evaluateDnD35eNpcFriendlyFireInfightingChance"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure D&D 3.5e Cartridge infighting probability computation consumed by Console reputation.system.ts via RulesetContract.evaluateNpcFriendlyFireInfightingChance.",
+      "excludes": "Console reputation state mutation, floating text emission, or hostility flipping (owned by reputation.system.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode creature template or monster IDs; evaluate strictly via alignment, Int, psychology facets, mood, and damage ratio."
+    ]
+  },
   "src/rulesets/dnd35e/constants/protocol_keys.constants.ts": {
     "domain": "D&D 3.5e: Ruleset Definitions & Math",
     "tier": "tier2_cartridge",

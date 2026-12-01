@@ -6,7 +6,7 @@
 
 - [D&D 3.5e: Cartridge Adapters, Core & Validation (38 files)](#d-d-3-5e-cartridge-adapters-core-validation)
 - [D&D 3.5e: Character Builder, Progression & Ledger (25 files)](#d-d-3-5e-character-builder-progression-ledger)
-- [D&D 3.5e: Combat & Tactical Action Resolution (2 files)](#d-d-3-5e-combat-tactical-action-resolution)
+- [D&D 3.5e: Combat & Tactical Action Resolution (3 files)](#d-d-3-5e-combat-tactical-action-resolution)
 - [D&D 3.5e: Layer 1 — Math, Bonus Stacking & Stat DAG (9 files)](#d-d-3-5e-layer-1-math-bonus-stacking-stat-dag)
 - [D&D 3.5e: Layer 3 — Skills & Social Systems (1 files)](#d-d-3-5e-layer-3-skills-social-systems)
 - [D&D 3.5e: Layer 3 — Spatial Geometry & Senses (8 files)](#d-d-3-5e-layer-3-spatial-geometry-senses)
@@ -103,12 +103,13 @@
 
 ## D&D 3.5e: Combat & Tactical Action Resolution
 
-**Modules in this domain:** 2
+**Modules in this domain:** 3
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/rulesets/dnd35e/combat/breath_weapon_resolver.ts` | `tier2_cartridge` | Multi-Mode Dragon Breath Weapon SPOC handling shared 1d4 recharge clocks, Vow of Nonviolence DC bonuses, Entangling Exhalation meta-breath toggles, split energy damage, ability-damage/sleep cones, and Energy Blade ephemeral weapon arming. | `BreathWeaponExecutionOptions`, `executeMetaBreathToggle`, `processTurnStartBreathAndOngoingEffects`, `executeDragonBreathWeaponMode` | **Includes:** Runtime execution of declarative breathWeapons modes and meta-breath turn-start ticks.<br>**Excludes:** Static Dragon age-tier snapshot calculation (owned by dragon_tier_effects.ts). | • Never roll raw breath weapon saves outside resolveActorSavingThrow. |
 | `src/rulesets/dnd35e/combat/lethal_interception.ts` | `tier2_cartridge` | Canonical SPOC evaluating pre-death lethal-HP interceptions across dormant contingency watchers (Fortunate Fate), active suppress_hp_death_threshold overrides (Delay Death), and armed immediate-cast defensive spells honoring auto_trigger, pre_arm_next_roll, and auto_pause_prompt modes. | `LethalInterceptionResult`, `executeArmedImmediateSpellOption`, `evaluateLethalDamageInterception` | **Includes:** Pre-death contingency evaluation and armed lethal-HP immediate-cast defensive spell resolution.<br>**Excludes:** Generic off-turn reaction modal continuation routing (owned by pending_reaction_resolver.ts). | • Never add ComponentType.Death at a damage sink without routing through evaluateLethalDamageInterception or applyDnD35eVitalityAndDamage. |
+| `src/rulesets/dnd35e/combat/npc_infighting_matrix.ts` | `tier2_cartridge` | Cartridge-level declarative condition matrix computing NPC-vs-NPC friendly-fire infighting probability from D&D 3.5e alignment, Intelligence (mindless immunity), psychology temperament facets, mood/mental breaks, damage severity ratio, and repeated friendly-fire history. | `DND35E_NPC_INFIGHTING_MATRIX`, `evaluateDnD35eNpcFriendlyFireInfightingChance` | **Includes:** Pure D&D 3.5e Cartridge infighting probability computation consumed by Console reputation.system.ts via RulesetContract.evaluateNpcFriendlyFireInfightingChance.<br>**Excludes:** Console reputation state mutation, floating text emission, or hostility flipping (owned by reputation.system.ts). | • Never hardcode creature template or monster IDs; evaluate strictly via alignment, Int, psychology facets, mood, and damage ratio. |
 
 ## D&D 3.5e: Layer 1 — Math, Bonus Stacking & Stat DAG
 

@@ -3,9 +3,11 @@
  * status pips, torchlight FOV center, and path preview DTOs for the 60Hz presenter.
  */
 
+import { AttackDeliveryKind, FF_WARNING_CRITICAL_ALLY_COUNT } from '../constants/friendly_fire.constants.ts';
 import { getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
 import { getHoverState } from '../core/hover_state.ts';
 import { MAX_UNIT_STATUS_PIPS } from '../constants/ui.constants.ts';
+import { evaluateTargetingModeFriendlyFire } from '../systems/combat/friendly_fire.ts';
 import {
   ComponentType,
   type FighterComponent,
@@ -25,6 +27,7 @@ import { getEffectiveStats } from '../utils/stats.ts';
 import type {
   TacticalAttitude,
   TacticalCursorDTO,
+  TacticalFriendlyFireWarningDTO,
   TacticalPathStepDTO,
   TacticalUnitBadgeDTO,
   TacticalViewportDTO
@@ -299,10 +302,56 @@ function buildTacticalCursorData(
     }
   }
 
+  let friendlyFireWarning: TacticalFriendlyFireWarningDTO | undefined;
+  if (state.targetingMode?.active) {
+    const exposure = evaluateTargetingModeFriendlyFire(state);
+    if (exposure && (exposure.allyIds.length > 0 || exposure.neutralIds.length > 0 || exposure.hitsSelf)) {
+      const endangeredIds: EntityId[] = [...exposure.allyIds, ...exposure.neutralIds];
+      if (exposure.hitsSelf && playerEntityId !== undefined) {
+        endangeredIds.push(playerEntityId);
+      }
+      const activeViewZ = resolveActiveViewZ(state);
+      const affectedCoords: Array<{ readonly vx: number; readonly vy: number }> = [];
+      for (const id of endangeredIds) {
+        const ep = getComponent(state, id, ComponentType.Position) as PositionComponent | undefined;
+        if (!ep || (ep.z ?? 0) !== activeViewZ) continue;
+        const fw = Math.max(1, ep.footprintWidth ?? 1);
+        const fh = Math.max(1, ep.footprintHeight ?? 1);
+        for (let oy = 0; oy < fh; oy++) {
+          for (let ox = 0; ox < fw; ox++) {
+            const evx = ep.x + ox - cameraX;
+            const evy = ep.y + oy - cameraY;
+            if (evx >= 0 && evx < viewportW && evy >= 0 && evy < viewportH) {
+              affectedCoords.push({ vx: evx, vy: evy });
+            }
+          }
+        }
+      }
+      const allyCount = exposure.allyIds.length;
+      const neutralCount = exposure.neutralIds.length;
+      const severity: 'warn' | 'critical' =
+        exposure.hitsSelf || allyCount >= FF_WARNING_CRITICAL_ALLY_COUNT ? 'critical' : 'warn';
+      const contextLabel = exposure.deliveryKind === AttackDeliveryKind.LineOfFire ? 'IN LINE' : 'IN BLAST';
+      const parts: string[] = [];
+      if (allyCount > 0) parts.push(`${allyCount} ${allyCount === 1 ? 'ALLY' : 'ALLIES'}`);
+      if (neutralCount > 0) parts.push(`${neutralCount} ${neutralCount === 1 ? 'NEUTRAL' : 'NEUTRALS'}`);
+      if (exposure.hitsSelf) parts.push('SELF');
+      friendlyFireWarning = {
+        allyCount,
+        neutralCount,
+        hitsSelf: exposure.hitsSelf,
+        severity,
+        label: `! ${parts.join(' + ')} ${contextLabel}`,
+        affectedCoords
+      };
+    }
+  }
+
   return {
     vx,
     vy,
     attitude,
-    pathSteps
+    pathSteps,
+    ...(friendlyFireWarning !== undefined ? { friendlyFireWarning } : {})
   };
 }

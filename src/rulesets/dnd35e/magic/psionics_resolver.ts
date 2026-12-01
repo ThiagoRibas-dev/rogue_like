@@ -5,6 +5,7 @@
  * and off-turn Immediate Action defense windows.
  */
 
+import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
 import {
   addComponent,
   consumeResourcePool,
@@ -14,6 +15,7 @@ import {
 } from '../../../core/ecs.ts';
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
+import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
@@ -47,6 +49,7 @@ import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import { type DnD35PsionicPowerDefinition, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { computeAoEAffectedSquares } from './aoe_rest.ts';
+import { buildDnD35eTargetingSpec, isOffensiveDnD35PsionicPower } from './target_category_filter.ts';
 import { parsePsionicEffectId, resolvePsionicPowerScale } from './psionics_scaling.ts';
 import {
   applyMagicPsionicDamageMitigation,
@@ -162,6 +165,20 @@ export function initiatePsionicAbilityUse(
   if (!pos) return { state, success: false };
 
   const verb = parsed.mode === 'pla' ? DND35E_PSIONICS_KEY.VerbActivatePla : DND35E_PSIONICS_KEY.VerbManifestPower;
+  const normalizedAoeShape = power.areaShape === 'cone' ? 'cone' : undefined;
+  const targetingSpec = buildDnD35eTargetingSpec({
+    baseContext: {
+      verb,
+      spellId: power.id,
+      spellLevel: parsed.explicitAugmentPp ?? 0
+    },
+    ...(normalizedAoeShape !== undefined ? { aoeShape: normalizedAoeShape } : {}),
+    aoeRadiusFt: power.areaShape === 'single' ? 0 : (power.areaRadiusFt ?? 20),
+    maxRangeTiles,
+    isOffensive: isOffensiveDnD35PsionicPower(power, state.campaign.status),
+    skipAllies: power.targetScope === 'area_enemies'
+  });
+
   return {
     state: addMessage(
       {
@@ -170,12 +187,9 @@ export function initiatePsionicAbilityUse(
           active: true,
           x: pos.x,
           y: pos.y,
-          maxRangeTiles,
-          context: {
-            verb,
-            spellId: power.id,
-            spellLevel: parsed.explicitAugmentPp ?? 0
-          }
+          radius: targetingSpec.radiusTiles,
+          maxRangeTiles: targetingSpec.maxRangeTiles,
+          context: targetingSpec.context
         }
       },
       `${power.name}: Select target within ${maxRangeTiles * FEET_PER_GRID_SQUARE} ft (ML ${scaled.manifesterLevel}, DC ${scaled.saveDc}).`,
@@ -261,6 +275,7 @@ export function executePsionicPower(
   }
 
   const casterPos = getComponent(runningState, casterId, ComponentType.Position) as PositionComponent | undefined;
+  const offensivePower = isOffensiveDnD35PsionicPower(power, runningState.campaign.status);
   const targets: EntityId[] = [];
   if (power.targetScope === 'self') {
     targets.push(casterId);
@@ -282,10 +297,18 @@ export function executePsionicPower(
       const f = getComponent(runningState, candId, ComponentType.Fighter) as FighterComponent | undefined;
       const p = getComponent(runningState, candId, ComponentType.Position) as PositionComponent | undefined;
       if (!f || f.hp <= 0 || !p || !casterPos) continue;
-      if (candId === casterId && power.targetScope === 'area_enemies') continue;
-      if (power.targetScope === 'area_enemies' && !isHostile(runningState, casterId, candId)) continue;
-      if (power.targetScope === 'area_allies' && candId !== casterId && isHostile(runningState, casterId, candId))
+      if (power.targetScope === 'area_allies') {
+        if (candId !== casterId && isHostile(runningState, casterId, candId)) continue;
+      } else if (
+        offensivePower &&
+        !canAttackHarmTarget(runningState, casterId, candId, AttackDeliveryKind.AreaEffect, {
+          isOffensive: true,
+          skipAllies: power.targetScope === 'area_enemies',
+          allowSelfHit: false
+        })
+      ) {
         continue;
+      }
       if (coneTileSet) {
         const fw = p.footprintWidth ?? 1;
         const fh = p.footprintHeight ?? 1;
@@ -318,15 +341,25 @@ export function executePsionicPower(
     }
   } else {
     const occupants = getEntitiesAtPosition(runningState, targetPos.x, targetPos.y, targetPos.z ?? 0);
+    const eligibleOccupants = occupants.filter((id) => {
+      const f = getComponent(runningState, id, ComponentType.Fighter) as FighterComponent | undefined;
+      if (!f || f.hp <= 0) return false;
+      if (
+        offensivePower &&
+        !canAttackHarmTarget(runningState, casterId, id, AttackDeliveryKind.SingleTarget, {
+          isOffensive: true,
+          isExplicitTarget: true,
+          allowSelfHit: id === casterId
+        })
+      ) {
+        return false;
+      }
+      return true;
+    });
     const chosen =
-      occupants.find((id) => {
-        const f = getComponent(runningState, id, ComponentType.Fighter) as FighterComponent | undefined;
-        return (
-          f !== undefined &&
-          f.hp > 0 &&
-          (power.targetScope === 'hostile' ? isHostile(runningState, casterId, id) : true)
-        );
-      }) ?? occupants[0];
+      (power.targetScope === 'hostile'
+        ? eligibleOccupants.find((id) => isHostile(runningState, casterId, id))
+        : undefined) ?? eligibleOccupants[0];
     if (chosen !== undefined) targets.push(chosen);
   }
 

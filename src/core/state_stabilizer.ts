@@ -14,7 +14,7 @@ import { MAX_STABILIZATION_ITERATIONS } from '../constants/pacing.constants.ts';
  * @param state The game state to stabilize.
  * @returns The fully stabilized game state.
  */
-export function resolveStateStabilization(state: GameState): GameState {
+export function resolveStateStabilization(state: GameState, initialEventIndex?: number): GameState {
   let nextState = state;
   let iteration = 0;
   let processedEventIndex = 0;
@@ -24,7 +24,9 @@ export function resolveStateStabilization(state: GameState): GameState {
     const prevEventCount = nextState.events.length;
 
     nextState = processDamageSystem(nextState);
-    nextState = processReputationOnDamageEvents(nextState, prevEventCount);
+    const reputationStartIndex =
+      iteration === 1 && initialEventIndex !== undefined ? Math.min(initialEventIndex, prevEventCount) : prevEventCount;
+    nextState = processReputationOnDamageEvents(nextState, reputationStartIndex);
     nextState = processDeathSystem(nextState);
     const triggerResult = processGlobalTriggers(nextState, processedEventIndex);
     nextState = triggerResult.state;

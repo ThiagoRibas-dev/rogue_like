@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { FriendlyFirePolicy } from '../constants/friendly_fire.constants.ts';
 import type { Verb } from '../constants/verbs.constants.ts';
 import type { CampaignData, CurrencyConfig, StatusEffectDefinition, WorldClockConfig } from './campaign.types.ts';
 import type { ActiveStatusEffect, MovementModes, StatusEffectPolarity } from './components.types.ts';
@@ -246,6 +247,35 @@ export interface RulesetContract {
    * @returns The ruleset-scoped ViewGroups array.
    */
   getEditorViewGroups(baseGroups: ReadonlyArray<ViewGroup>): ReadonlyArray<ViewGroup>;
+
+  /**
+   * Resolves this ruleset's default friendly-fire policy when campaign `rules.combat.friendlyFirePolicy` is omitted.
+   * @param state The current GameState.
+   * @returns The effective FriendlyFirePolicy for this ruleset.
+   */
+  resolveFriendlyFirePolicy?(state: GameState): FriendlyFirePolicy;
+
+  /**
+   * Optional Cartridge-level condition matrix computing the probability (`0..1`) that a non-companion NPC
+   * retaliates against another non-hostile NPC after taking friendly fire.
+   * Console defaults to `0` (disabled) when this hook is omitted.
+   */
+  evaluateNpcFriendlyFireInfightingChance?(
+    state: Readonly<GameState>,
+    context: NpcFriendlyFireInfightingContext
+  ): number;
+
+  /**
+   * Optional Cartridge-level spatial template projector returning the exact grid tiles covered by an active
+   * targeting mode (e.g. D&D 3.5e 90° cones, lines, bursts, and spreads with wall occlusion) so cursor previews
+   * and friendly-fire exposure match execution 1:1.
+   */
+  computeTargetingPreviewTiles?(
+    state: Readonly<GameState>,
+    actorId: EntityId,
+    originPos: { readonly x: number; readonly y: number; readonly z: number },
+    targetPos: { readonly x: number; readonly y: number; readonly z: number }
+  ): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }> | undefined;
 
   /**
    * Returns the list of declarative base registry files loaded from `public/data/rulesets/<rulesetId>/`.
@@ -829,4 +859,13 @@ export interface DialogueSkillCheckResult {
   readonly dc: number;
   readonly margin: number;
   readonly breakdown: string;
+}
+
+/** Input payload supplied to `RulesetContract.evaluateNpcFriendlyFireInfightingChance`. */
+export interface NpcFriendlyFireInfightingContext {
+  readonly attackerId: EntityId;
+  readonly victimId: EntityId;
+  readonly damageAmount: number;
+  readonly damageRatio: number;
+  readonly priorHitsFromAttacker: number;
 }

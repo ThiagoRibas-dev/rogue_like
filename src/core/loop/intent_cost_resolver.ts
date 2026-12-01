@@ -50,6 +50,7 @@ export function applyIntentWithCost(state: GameState, intent: Intent): ActionRes
     }
   }
 
+  const preDispatchEventCount = state.events.length;
   const posBefore = getComponent(state, intent.entityId, ComponentType.Position);
   const result = dispatchAction(state, intent);
   let nextState = result.state;
@@ -112,7 +113,7 @@ export function applyIntentWithCost(state: GameState, intent: Intent): ActionRes
     };
   }
 
-  nextState = resolveStateStabilization(nextState);
+  nextState = resolveStateStabilization(nextState, preDispatchEventCount);
   const tAfterStabilization = performance.now();
 
   const finalResult: ActionResult = { state: nextState, success: result.success, energyCost };

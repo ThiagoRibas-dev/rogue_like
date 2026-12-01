@@ -1,5 +1,7 @@
+import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { addComponent, consumeResourcePool, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
@@ -431,7 +433,16 @@ function executeDeclarativePoolAction(
         if (candId === actorId) continue;
         const fighter = getComponent(nextState, candId, ComponentType.Fighter) as FighterComponent | undefined;
         const candPos = getComponent(nextState, candId, ComponentType.Position) as PositionComponent | undefined;
-        if (!fighter || fighter.hp <= 0 || !candPos || !isHostile(nextState, actorId, candId)) continue;
+        if (!fighter || fighter.hp <= 0 || !candPos) continue;
+        if (
+          !canAttackHarmTarget(nextState, actorId, candId, AttackDeliveryKind.AreaEffect, {
+            isOffensive: true,
+            skipAllies: action.excludeAllies ?? true,
+            allowSelfHit: false
+          })
+        ) {
+          continue;
+        }
 
         const distFt = measureFootprintToFootprintDistanceFt(
           actorPos.x,

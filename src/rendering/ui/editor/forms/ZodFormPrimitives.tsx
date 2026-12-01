@@ -246,10 +246,16 @@ export function ZodPrimitiveField({
         <Checkbox label={label} checked={Boolean(value)} onChange={(next) => commitValue(next)} />
       </FormField>
     );
-  } else if (schema instanceof z.ZodEnum) {
-    const enumOpts: SelectOption[] = (schema.options as ReadonlyArray<string | number>).map((opt) => ({
-      value: String(opt),
-      label: String(opt)
+  } else if (schema instanceof z.ZodEnum || schema instanceof z.ZodNativeEnum) {
+    const rawValues: ReadonlyArray<string | number> =
+      schema instanceof z.ZodEnum
+        ? (schema.options as ReadonlyArray<string | number>)
+        : Object.values(schema._def.values as Record<string, string | number>).filter(
+            (v) => typeof v === 'string' || typeof v === 'number'
+          );
+    const enumOpts: SelectOption[] = Array.from(new Set(rawValues.map((opt) => String(opt)))).map((opt) => ({
+      value: opt,
+      label: opt
     }));
     const curStr = typeof value === 'string' || typeof value === 'number' ? String(value) : (enumOpts[0]?.value ?? '');
     control = (

@@ -1,119 +1,167 @@
-# Milestone 202 Research Notes — Utility AI Response Curves, `ScheduleComponent`, Place Tags & Analytical LOD Catch-Up
+# Milestone 203 Research Notes — Unified Friendly-Fire Policy SPOC, AI Dispositions & Ally-Hit Reactions
 
-**Phase 53 / Milestone 202**  
-*Prepared per `AGENTS.md` §1 Steps 1–3 (`docs/MILESTONES.md:2722-2730` & `docs/dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md` `§L.1`, `§L.2`, `§O.5`, `§O.7`, `§R.2 #2/#6`, `§R.3 #3`, `§S.1 #7/#11`).*
-
-> **Git Status Note (`AGENTS.md` Rule #2 & Environment Check):**  
-> Workspace root `/` (`/app/applet`) does not contain a `.git` repository directory (only `.gitignore`, `.gitattributes`, and `.github`), so `git status`, `git diff`, `git commit`, and `git push` cannot execute inside this sandbox. Commit and push must be performed from a local clone with git initialized.
+> **Status:** Research Complete — Awaiting User Review & Plan Approval (`AGENTS.md` §1 Steps 1–5; Rule #5).
+> **Scope:** Milestone 203 (*Phase 53 — Post-M200 Five-Pillar Roadmap: Friendly-Fire Unification, AI Dispositions, Targeting Warnings & Ally-Hit Social Consequences*).
+> **Authoritative Spec References:**
+> - `docs/MILESTONES.md` (lines 2732–2740)
+> - `docs/dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md` (`§J.2`, `§L.4`, `§N.1–N.3`, `§S.2 #5`)
+> - `docs/ARCHITECTURE.md`, `docs/SSOT_CONSOLE.md`, `docs/SSOT_DND35E.md`
 
 ---
 
 ## 1. Core Rules & Standards Reiteration (`AGENTS.md` & `docs/ARCHITECTURE.md`)
 
-1. **Strict TypeScript Discipline (`AGENTS.md` §3):**
-   - `exactOptionalPropertyTypes: true`: Never assign `undefined` to optional properties; omit keys conditionally or mark unions explicitly where read.
-   - Zero `any` (`Rule #11`), zero magic gameplay literals (`Rule #12` — hoist all weights, thresholds, default radii, and durations into named constants/enums), explicit return types on every function, `readonly` / `ReadonlyArray` by default, `satisfies` over `as`, and exhaustive `switch` statements with `assertNever`.
-   - Use standard TypeScript `enum`s (never `const enum` for new engine enums and never bare string literal switches) for closed categories (`UtilityConsiderationKind`, `ResponseCurveKind`, `ScheduleActivityKind`, `DayPhaseAlias`, `WeekdayKind`).
-2. **Pure ECS & Tiered Architecture (`Rule #16`, `Rule #18`, `Rule #19`):**
-   - All new actor state (`ScheduleComponent`, AI hysteresis & snapshot state on `AIComponent`) and spatial place registries (`ColonySimulationState.placeAnchors`) are pure, JSON-serializable data structures (`GameState` immutable).
-   - **Three-Tier Placement (`Rule #16`):** Utility AI scoring, `ScheduleComponent`, Place Tags, Routine Behaviors, and `applyActorScheduleCatchUp` belong strictly in **Tier 1 (Console Engine)** (`src/systems/`, `src/ai/`, `src/types/`), consuming Tier 3 campaign JSON (`schedules.json`, `ai.json`, `occupations.json`, `entities.json`, `areas.json`) cleanly with zero ruleset-specific branching.
-   - **Zero Content-ID Branching (`Rule #21`):** Engine code must pass the *"New Content Mod" Litmus Test* — never branch on specific campaign entity/occupation/schedule/place IDs (like `'barkeep_bertram'` or `'golden_grain_inn'`); always resolve declaratively via schema tags, component fields, and registry definitions.
-3. **Observability & Defensive Simulation (`ARCHITECTURE.md` §2 & `§S.1 #11`):**
-   - Keep player-facing HUD strictly diegetic; expose Utility AI scores, hysteresis, and active schedule blocks inside the **Developer Debug Overlay** (`src/rendering/ui/modals/DebugOverlay.tsx`, gated on `UIMode.Debug`).
-   - Gracefully fall back (do not crash or soft-lock) if an actor lacks `ScheduleComponent`, has an unmapped `placeTag`, or references a target in an unreachable/unloaded coordinate.
-4. **Verification Gate:** All changes must pass `./verify.sh` across all 8 stages (`tsc`, Prettier, ESLint, dependency-cruiser, knip deadcode, `bun test`, Vite build, campaign & SSOT parity validator) plus `Rule #22` live-pipeline tests.
+All work in Milestone 203 obeys the following non-negotiable architectural laws:
+
+1. **Three-Tier Placement Heuristic (Rule #16):**
+   - **Tier 1 — Core Console Engine (`src/systems/combat/friendly_fire.ts`, `src/constants/friendly_fire.constants.ts`, `src/types/`, `src/systems/`, `src/ai/`):** Owns the universal `FriendlyFirePolicy` / `AttackDeliveryKind` / `FriendlyFireDisposition` contracts, `canAttackHarmTarget(...)`, `predictFriendlyFireExposure(...)`, AI disposition gating, targeting cursor warning projection, and the `'act:friendly_fire'` reputation/companion reaction handler.
+   - **Tier 2 — Ruleset Cartridge (`src/rulesets/dnd35e/`):** Implements `RulesetContract.resolveFriendlyFirePolicy?` (`dnd35e_ruleset.ts`) returning `'aoe_only'` by default (honoring campaign `rules.combat.friendlyFirePolicy` overrides) and routes D&D 3.5e spells, breath weapons, cleave, and AoE abilities through the Tier 1 SPOC.
+   - **Tier 3 — Campaign / System Content (`public/data/campaigns/*/campaign.json`, `entities.json`, `ai_profiles.json`):** Author campaign-level `rules.combat.friendlyFirePolicy`, optional ally-hit tolerance thresholds, and per-creature/profile `friendlyFireDisposition` declaratively in JSON.
+2. **Zero `any` (Rule #11) & Zero Magic Values (Rule #12):** Every policy string, delivery kind, disposition, damage/hit threshold, loyalty/resentment delta, thought slot, mood delta, and HUD warning color/glyph is backed by a strict enum or named constant in `src/constants/friendly_fire.constants.ts` (and `src/constants/personality.constants.ts`).
+3. **Strict TypeScript (`exactOptionalPropertyTypes: true`, explicit return types, exhaustive `switch` with `assertNever`):** Optional properties are omitted rather than assigned `undefined`.
+4. **Zero Content-ID Branching (Rule #21 — "New Content Mod" Litmus Test):** Engine and Cartridge TypeScript code must never branch on specific feat/spell/item/faction IDs (e.g., `featId === 'judicious_spell'` or `featId === 'sculpt_spell'` or `factionId === 'undead'`). Ally-exemption must flow through declarative metadata (`skipAllies`, `metamagic.judicious`, `RuleOverride` / `excludeAllies`) and per-actor `friendlyFireDisposition` fields.
+5. **Single-Point-of-Contact Primitives & Zero Parallel Pipelines (Rule #23):** Every combat, spell, breath, zap, projectile, and AI AoE evaluation must call the single `src/systems/combat/friendly_fire.ts` SPOC rather than ad-hoc `!isHostile(...)` gates or inline AoE ally scans (`wouldAbilityHarmFriendlies`).
+6. **Authentic Live-Pipeline Testing (Rule #22):** Milestone 203 integration tests must exercise live actor creation, real spell casting, breath weapon resolution, zap/projectile firing, AI turns, targeting cursor snapshots, and `applyIntentWithCost` -> `resolveStateStabilization` -> `processReputationOnDamageEvents` end-to-end.
+7. **Dependency-Cruiser & ECS Purity (`.dependency-cruiser.cjs`):**
+   - Verified `.dependency-cruiser.cjs` lines 1–97: `src/systems/combat/friendly_fire.ts` may import `src/types/`, `src/constants/`, `src/utils/`, `src/core/`, and `src/rulesets/registry.ts` (exempted from circularity at line 15), and must never import `src/rulesets/dnd35e/` directly or `src/rendering/`.
+   - `src/rulesets/dnd35e/*` and `src/rendering/*` may cleanly import `src/systems/combat/friendly_fire.ts`.
+   - Note: `src/systems/combat/` does not currently exist; creating `src/systems/combat/friendly_fire.ts` requires registering it in `docs/ssot/ssot_console.json` and regenerating `docs/SSOT_CONSOLE.md` via `bun scripts/map-codebase.ts`.
 
 ---
 
-## 2. Verified Codebase Findings Across Milestone 202 Scope
+## 2. Verified Codebase Findings
 
-### 2.1 Utility AI Scorer (`src/systems/ai.system.ts`, `src/types/campaign/entity.ts`, `src/types/components/actor_components.types.ts`)
-- **Current scoring pipeline (`src/systems/ai.system.ts:96-113`):**
-  - Scores each `profile.behaviors` entry as `(profile.behaviors.length - index) * 1000 + sum(facets[facetName] * multiplier)` from `entry.weightModifiers`, sorts descending, and executes behaviors sequentially (`lines 152-201`) returning the first `intent !== null` that passes `canActorPerformIntent(nextState, intent)`.
-  - `BEHAVIOR_REGISTRY` (`ai.system.ts:19-27`) registers `'hunt'`, `'wander'`, `'flee'`, `'ranged'`, `'spell'`, `'follow'`, `'labor'`. Notably, `spell` is in `BEHAVIOR_REGISTRY` even though `AIBehaviorEntrySchema` (`src/types/campaign/entity.ts:242-271`) currently only accepts a `z.discriminatedUnion` over `'hunt' | 'flee' | 'ranged' | 'follow' | 'wander' | 'labor'`.
-  - `'labor'` (`ai.system.ts:169-173`) invokes `selectAndReserveLaborAction(nextState, entityId, searchRadius)`, which can update `nextState` (`colonyState.reservations` / `activeJob`) even if a reservation fails or falls through.
-- **Target Schema Extension (`§L.1`):**
-  - Extend `AIBehaviorEntrySchema` entries with optional:
-    - `baseScore?: number` (optional override; if `considerations` is omitted, retain exact legacy `(profile.behaviors.length - index) * 1000 + facetWeights` scoring for 100% backward compatibility).
-    - `considerations?: UtilityConsideration[]` with inputs (`need_deficit`, `hp_ratio`, `schedule_match`, `threat_present`, `facet`, `bond_present`, `has_available_job`), curves (`linear`, `quadratic`, `inverse`, `logistic`, `step`), `slope`, `threshold`, `invert`, and `weight`.
-    - `hysteresisBonus?: number` / cooldown or profile-level `hysteresisBonus` so an actor already performing a non-combat routine/activity does not oscillate every turn when two needs/blocks tie near a boundary.
-- **`AIComponent` (`src/types/components/actor_components.types.ts:72-85`):**
-  - Currently stores `profileId`, `aggroRadius`, `wanders`, `cooldowns`, `alertnessState`, `lastHeardPos`, `alertnessDecayTurns`.
-  - Can hold optional `activeBehaviorId?: string`, `activeActivityId?: string`, `activeBehaviorTurns?: number`, and `lastUtilitySnapshot?: UtilityDecisionSnapshot` (`chosenBehaviorId`, `activeScheduleActivity`, `activePlaceTag`, `topScores[]`, `evaluatedAtTurn`) updated when `processAITurn` selects a winner.
+### 2.1 The 6+ Combat / Spell / Breath / Zap / Projectile Pipelines (Current Inconsistent State)
 
-### 2.2 Diurnal Clock, Seasons & `ScheduleComponent` (`src/systems/world_clock.system.ts`, `src/types/campaign/meta.ts`, `src/types/components.types.ts`)
-- **Existing World Clock & Calendar Substrate (`src/systems/world_clock.system.ts:56-202, 335-367`):**
-  - `readWorldClock(state)` computes `{ day, hour, minute, phaseId, phaseLabel, skyIllumination, isNaturalSunlight }` from `state.globalTurn` and `getEffectiveWorldClockConfig(state)`.
-  - `DEFAULT_WORLD_CLOCK_CONFIG.phases` defines `'night'` (00:00), `'dawn'` (05:00), `'day'` (07:00), `'dusk'` (18:00), `'night'` (20:00). Campaigns/rulesets can customize `hoursPerDay` and `phases`.
-  - `readSeasonalCalendar(state)` deterministically computes `{ year, season, seasonIndex, dayOfSeason, dayOfYear }` across `DAYS_PER_SEASON = 14`, `SEASONS_PER_YEAR = 4` (`'spring' | 'summer' | 'autumn' | 'winter'`).
-  - Weekday/weekend can be computed deterministically from `clock.day` (7-day week `(day - 1) % 7`: Monday..Sunday / `weekday` vs `weekend` mask).
-- **Existing Occupation Hooks (`src/types/campaign/meta.ts:293-304`):**
-  - `OccupationDefinitionSchema` **already declares** `defaultScheduleTemplateId: z.string().optional()` (line 299) and `placeTag: z.string().optional()` (line 300).
-  - `public/data/campaigns/default/occupations.json` already authors `"placeTag": "workshop:masonry"` on `"mason"`; `shroudgarde/occupations.json` defines `farmer`, `tavern_keeper`, and `town_watch` without `placeTag` or `defaultScheduleTemplateId` yet.
-  - `shroudgarde/entities.json:669-780` defines town NPCs (`constable_derek`, `barkeep_bertram`, `villager_subverted`) with `occupationId`, `persistent: true`, `dialogueId`, and `tags: ["actor"]`, **but no `ai` profile** (so they currently take no autonomous turns).
-- **`ComponentType` (`src/types/components.types.ts:195-255`):**
-  - Must add `Schedule = 'Schedule'`, `ScheduleComponent` interface (`actor_components.types.ts`), and `KNOWN_COMPONENT_TYPE_MAP` entry (`src/editor/campaign_validator.ts:24-84`).
-
-### 2.3 Spatial Place-Tags, `ColonySimulationState`, & 3D Pathfinding (`src/types/colony.types.ts`, `src/ai/pathfinding_hpa.ts`, `src/systems/labor/workshop.system.ts`)
-- **Spatial Substrate:**
-  - `GameState.colonyState` (`src/types/colony.types.ts:87-93`) holds `designations`, `stockpiles`, `reservations`, `workshops`, `timedTerrainReverts`.
-  - `default/entities.json:726-745` places `masonry_workshop` (`tags: ["workshop:masonry"]`) and `camp_bed` (`tags: ["furniture:bed"]`).
-  - `shroudgarde/areas.json` contains static hub areas (`shroudgarde_gate`, `shroudgarde_courtyard`, `shroudgarde_inner_keep`, `orlane_east`, `golden_grain_inn`, etc.) with `placedEntities`.
-  - Adding a canonical `placeAnchors` registry on `ColonySimulationState` (`§R.2 #2`) keyed by area + tag (`PlaceAnchorRecord`: `{ areaId, placeTag, x, y, z, radius?, sourceEntityId?, patrolWaypoints? }`) unifies entity-tagged anchors (`place:*`, `workshop:*`, `furniture:*`), explicit `AreaDefinition.placeAnchors`, and room bounds (`state.activeRooms` / `RoomBounds.subBiome`).
-- **3D Pathfinding (`src/ai/pathfinding_hpa.ts` & `src/ai/labor.behavior.ts:66-103`):**
-  - `computeHierarchicalNextStep` handles multi-Z 3D paths natively using flow fields + bounded local 3D A* (`computeBoundedAStar3DStep`).
-
-### 2.4 Catch-Up & Wake Boundaries (`chunk_streaming.ts`, `map.system.ts`, `world_time_skip.ts`)
-Verified all 3 wake/catch-up integration sites (`POST_M200` `§L.2`):
-1. `src/systems/map/chunk_streaming.ts:379, 410`: `updateStreamingWorldWindow` calls `applyAnalyticalChunkCatchUp(deltaChunk, state.globalTurn)` and wakes chunk entities via `wakeEntitiesForChunks`. Persistent entities in woken chunks wake back into `workingState.entities` here.
-2. `src/systems/map.system.ts:248-262, 358-368`: `processChangeAreaIntent` wakes saved/generated floor entities + `nextPersistentEntities` belonging to `targetAreaId` (lines 249-261), updates `spatialIndex` (line 358), calls `applyAnalyticalActiveGridCatchUp` (line 360), then `updateStreamingWorldWindow` or `materializeMacroSitesForArea`, then `updateExploredTiles(nextState)` (line 391 — populates `cachedFov`!).
-   - **Important ordering insight:** At `map.system.ts:360`, `state.cachedFov` was explicitly reset to `new Set()` (`line 355`) and isn't recomputed until `line 391` (`updateExploredTiles`). Therefore, `applyActorScheduleCatchUp` on area entry must either run **after** `updateExploredTiles` (computing visibility from the player's new entry coordinates so NPCs in immediate line-of-sight don't pop while offscreen ones relocate) OR accept an explicit offscreen predicate `isInFov` computed once player landing position FOV is established! Running `applyActorScheduleCatchUp` immediately after `updateExploredTiles` (or after computing arrival FOV) ensures offscreen vs visible separation works cleanly on area transitions.
-3. `src/systems/world_time_skip.ts:129, 274, 341`: `advanceLocalElapsedTimeByTurns`, `advanceWorldTimeBulk`, and `advanceWorldTimeBulkAsync` call `applyAnalyticalActiveGridCatchUp` after skipping turns/hours.
-
-### 2.5 Developer Debug Overlay (`src/rendering/ui/modals/DebugOverlay.tsx`, `src/core/game-loop.ts`)
-- `DebugOverlay.tsx` renders when `state.uiMode === UIMode.Debug` and already inspects cursor coordinates (`inspectMode` / `targetingMode`) and world telemetry (`perfTracker`, recent events, `fieldsAtCursor`).
-- Adding an **AI Utility & Schedule Inspector** section in `DebugOverlay.tsx` showing the hovered/inspected actor (plus a compact summary list of active AI actors in the area: name, active schedule activity & placeTag, `chosenBehaviorId`, and top `lastUtilitySnapshot.scores`) satisfies `§S.1 #11` with zero clutter on the gameplay HUD.
-
----
-
-## 3. Mandatory Existing Primitives & Fragmentation Audit (`Rule #23`)
-
-| Recurring Operation | Current State in Codebase | Fragmentation / Risk Flagged | Canonical SPOC Plan (M202) |
+| # | Pipeline & Exact Location | Current Ally-Hit Behavior | Specific Gap vs Milestone 203 & D&D 3.5e RAW |
 |---|---|---|---|
-| **1. 3D HPA* Actor Movement Step** | `hunt.behavior.ts`, `follow.behavior.ts`, and `ai.system.ts` call `computeNextStepToward` (`follow.behavior.ts`); meanwhile `labor.behavior.ts:66-103` reimplements `resolveMoveStepToward` calling `computeHierarchicalNextStep` with `getEntityMovementModes` + `canTraverseTile` + `canTraverseVerticalTiles`. | Two parallel movement-step helpers exist (`computeNextStepToward` vs `resolveMoveStepToward`), and routine behaviors (`sleep`, `eat`, `socialize`, `worship`, `leisure`, `patrol`) also need 3D HPA* pathing with optional adjacent-vs-exact stopping. | Export one canonical `resolveActorHpaMoveStep` (e.g., from `src/ai/pathfinding_hpa.ts` or `src/ai/follow.behavior.ts`) handling 3D movement modes, vertical links, and `stopAdjacent`, and route `labor.behavior.ts` + routine behaviors through it (`Rule #23`). |
-| **2. Active-Turn vs Analytical Catch-Up Needs Updates** | `world_time_skip.ts:190` invokes `processActorPsychologyTick(stepped, 1)` inside `stepBulkMacroCadence` every 10 turns across **all** active entities; simultaneously M202 adds `applyActorScheduleCatchUp` at `world_time_skip.ts:274,341` to advance `NeedsComponent` analytically for offscreen (`!isTileKeyInFov`) actors. | **Double-tick risk:** If `stepBulkMacroCadence` runs neighborhood `processActorPsychologyTick` on offscreen actors during a rest/wait AND `applyActorScheduleCatchUp` also runs on `lastScheduleSyncTurn`, offscreen actors' needs would decay/recover twice! Also during an 8-hour rest, offscreen sleeping townsfolk should analytically recover `rest` via their sleep schedule rather than decay while standing idle on turn 0. | Gate cleanly via `lastScheduleSyncTurn`: have `applyActorScheduleCatchUp` compute elapsed closed-form schedule-weighted recovery/decay strictly over `(targetTurn - lastScheduleSyncTurn)` for **unseen** (`!isTileKeyInFov`) actors with `ScheduleComponent`, while `stepBulkMacroCadence` skips `Needs` ticks for actors whose `ScheduleComponent` is managed by analytical catch-up during that bulk skip (or updates `lastScheduleSyncTurn` per macro psychology tick for onscreen actors). |
-| **3. Needs Satisfaction & Recovery Math** | `needs.system.ts:282` exports `satisfyActorNeed` and `needs.system.ts:439` exports `processActorNeedsTick`. | Routine behaviors (`eat` consuming carried/nearby food or visiting tavern, `sleep` next to bed, `worship`, `socialize`) must not mutate `NeedsComponent` directly inline. | Add clean `needs.system.ts` helper (`applyAnalyticalScheduleNeedProgress` / reuse `satisfyActorNeed` + `resolveNeedDefinitions`) so all routine need math lives inside `needs.system.ts` (`Rule #23`). |
-| **4. Place-Tag Discovery & Spatial Anchors** | Workshops are stored in `colonyState.workshops`; rooms in `state.activeRooms`; furniture entities (`furniture:bed`, `workshop:*`) in `state.entities` + `TagsComponent`; area definitions in `state.campaign.areas`. | No central index exists for `place:home`, `place:workplace`, `place:tavern`, `place:shrine`, `place:shop`, `place:patrol_route` across `ScheduleComponent`, `labor.behavior.ts`, and `ai`. | Add `placeAnchors` to `ColonySimulationState` (`§R.2 #2`) + one canonical `src/systems/schedule.system.ts` resolver (`syncAreaPlaceAnchors` / `bindActorSchedulePlaces` / `resolvePlaceTargetCoord`) queried by both AI behaviors and catch-up. |
-| **5. Schedule Block Evaluation** | No `ScheduleComponent` evaluator exists yet. | Risk of Utility AI (`schedule_match`), routine behaviors (`getActiveRoutineDestination`), `DebugOverlay`, and `applyActorScheduleCatchUp` each re-implementing time/phase/season/weekday/festival matching. | Single `resolveActiveScheduleBlock(state, entityId, turnOffset?)` in `src/systems/schedule.system.ts` used by all 4 callers (`Rule #23`). |
+| 1 | **D&D 3.5e Spells** — `src/rulesets/dnd35e/magic/target_category_filter.ts:100–242`, `src/rulesets/dnd35e/magic/spell_cast_resolver.ts:550–565, 735–745` | `enumerateSpellTargets(..., skipAllies)` hits allies in offensive AoEs by default unless `skipAllies` (`meta.flags.judicious`) is true. Line 738 re-checks `meta.flags.judicious && !isHostile(...)` manually. `predictSpellAoEVictims` (lines 222–242) only wraps `enumerateSpellTargets` with `skipAllies = false`. | Does not consult `canAttackHarmTarget` / campaign `rules.combat.friendlyFirePolicy`. Cannot honor `'never'` campaign mode or `'always'` / `'aoe_only'` consistently. Duplicates `judicious` hostility check at `spell_cast_resolver.ts:738`. |
+| 2 | **D&D 3.5e Breath Weapons** — `src/rulesets/dnd35e/combat/breath_weapon_resolver.ts:355–365` | **Line 359:** `if (!isHostile(nextState, actorId, candId)) continue;` — **hardcoded ally immunity!** | **Breaks D&D 3.5e RAW!** A dragon's cone/line breath weapon silently passes through allies and neutrals with zero damage. Must route through `canAttackHarmTarget(state, actorId, candId, AttackDeliveryKind.Breath, { isOffensive: true })`. |
+| 3 | **D&D 3.5e Cleave / Great Cleave** — `src/rulesets/dnd35e/combat/combat_exchange_phases.ts:200–215` | **Line 206:** `isHostile(state, attackerId, candId)` — only cleaves hostiles. | Correctly skips allies under `'never'`/`'aoe_only'`/`'line_of_fire'`, **but** ignores `'always'` policy (or confused/berserk reckless melee cleave) and doesn't consult the SPOC (`AttackDeliveryKind.Cleave`). |
+| 4 | **Generic Spatial Area Effects** — `src/systems/effects/spatial_effects.ts:117–169` | `resolveDamageAreaEffect` iterates `state.entities` within radius and only filters via `matchesTargetFilters` (line 135). Hits allies unless `targetFilters.factions` specifies `['hostile']`. | Does not consult `canAttackHarmTarget` (`AttackDeliveryKind.AreaEffect`). Ignores campaign `friendlyFirePolicy: 'never'` and cannot honor ally-exempt overrides uniformly. |
+| 5 | **Zaps (Wands / Bolts / Beams / Cones)** — `src/systems/zap.system.ts:95–155` | Bolts stop at the first living `Fighter` (lines 102–108); beams & cones hit every non-self `Fighter` on affected tiles (lines 137–149). Zero friendly-fire policy check! | Bolts hit allies even under `'never'` or `'aoe_only'`; beams/cones hit allies even under `'never'`. Needs `canAttackHarmTarget` with `AttackDeliveryKind.LineOfFire` (bolts) and `AttackDeliveryKind.AreaEffect` (beams/cones). |
+| 6 | **Thrown / Ranged Projectiles** — `src/systems/projectile.system.ts:115–145` | 3D Bresenham ray stops at the first living `Fighter` along the path (lines 118–131). Zero friendly-fire policy check! | An ally standing between the thrower and an enemy intercepts the projectile even under `'never'` or `'aoe_only'`. Needs `canAttackHarmTarget` with `AttackDeliveryKind.LineOfFire` (passing safely through unharmable allies when policy is `'never'`/`'aoe_only'`, and intercepting when policy is `'line_of_fire'`/`'always'`, or when the ally is the explicit intended target). |
+| 7 *(Bonus Audit Catch)* | **D&D 3.5e Psionic AoEs** — `src/rulesets/dnd35e/magic/psionics_resolver.ts:285–288` | Hardcodes `if (power.targetScope === 'area_enemies' && !isHostile(...)) continue;` for `burst_self` / `cone` powers; raw non-`area_enemies` blasts lack policy gating. | Should route offensive AoE psionic targets through `canAttackHarmTarget(state, casterId, candId, AttackDeliveryKind.AreaEffect, { skipAllies: power.targetScope === 'area_enemies' })` so campaign `'never'` policy also shields allies from untargeted psionic bursts. |
+| 8 *(Bonus Audit Catch)* | **D&D 3.5e Resource Pool AoE Bursts** — `src/rulesets/dnd35e/combat/pool_ability_resolver.ts:430–435` | Hardcodes `if (!isHostile(nextState, actorId, candId)) continue;` on `aoe_damage` pool abilities. | Should route through `canAttackHarmTarget` with `skipAllies: action.excludeAllies ?? true` (backward-compatible default for Turn Undead / Channel / Smite bursts, while allowing indiscriminate AoE pool abilities to opt into `excludeAllies: false` declaratively in JSON). |
+
+> **Existing Test Safety Verification (`tests/phase51_phaseE6_dragons_breath.test.ts`):** Inspected lines 300–360 — the Iron Dragon's breath test places both test targets (`foeId` and `behindId`) in `factionId: 'monsters'` (hostile to the player dragon) and verifies directional cone geometry. No existing breath weapon test assumes allies stand safely inside a dragon's cone.
 
 ---
 
-## 4. Preliminary Cascading Effects Matrix (`Rule #15`)
+### 2.2 CRITICAL LATENT BUG DISCOVERED — Inline `processDnD35eDamage` Bypasses `processReputationOnDamageEvents`
 
-| Change | Upstream (Callers / Producers / Authors) | Downstream (Consumers / Validators / Serializers) | Lateral (Mirrors / Sibling Campaigns / Tooling) |
+During codebase verification of `src/core/state_stabilizer.ts` and `src/systems/reputation.system.ts`, we uncovered a major structural bug affecting ALL D&D 3.5e damage pipelines:
+
+- **`src/core/state_stabilizer.ts:24–27`:**
+  ```ts
+  const prevEventCount = nextState.events.length;
+  nextState = processDamageSystem(nextState);
+  nextState = processReputationOnDamageEvents(nextState, prevEventCount);
+  ```
+- **Why this works for Classic combat:** Classic attacks attach a `DamageComponent` during intent execution; `processDamageSystem` runs *inside* `resolveStateStabilization`, pushing `GameEventType.EntityDamaged` at indices `>= prevEventCount`.
+- **Why this FAILS for D&D 3.5e spells, breath weapons, maneuvers, psionics, and pool abilities:**
+  - `spell_cast_resolver.ts` (lines 861, 1014, 1307), `breath_weapon_resolver.ts` (lines 222, 447), `maneuver_resolver.ts` (line 267), `pool_ability_resolver.ts` (lines 492, 925), and `psionics_resolver.ts` (line 77) all call `processDnD35eDamage()` **inline during intent execution** (inside `applyIntent` / `executeAction`).
+  - By the time `applyIntentWithCost` (`src/core/loop/intent_cost_resolver.ts:116`) invokes `resolveStateStabilization(nextState)`, those `EntityDamaged` events are **already sitting in `nextState.events` at indices `< prevEventCount`**!
+  - Therefore, `processReputationOnDamageEvents(nextState, prevEventCount)` **never sees them**. Without fixing this event-window boundary, Milestone 203's ally-hit reputation/companion reactions would fire for Classic zaps/projectiles but silently **never fire** for D&D 3.5e *Fireball* or *Dragon Breath*!
+- **Root-Cause Fix:**
+  - Capture `const preDispatchEventCount = state.events.length;` before dispatching the intent in `applyIntentWithCost` (`src/core/loop/intent_cost_resolver.ts`).
+  - Add an optional `initialEventIndex?: number` parameter to `resolveStateStabilization(state, initialEventIndex)` (`src/core/state_stabilizer.ts`).
+  - On stabilization pass `i === 0`, scan `EntityDamaged` events starting from `initialEventIndex !== undefined ? Math.min(initialEventIndex, prevEventCount) : prevEventCount`; on subsequent cascade passes (`i > 0`), scan from `prevEventCount` as before.
+  - Because `processDamageSystem` only emits new events at indices `>= prevEventCount`, zero events are double-counted and **every** damage source (Classic melee, projectiles, zaps, D&D 3.5e melee, spells, breath weapons, maneuvers, psionics) flows cleanly through one single `processReputationOnDamageEvents` SPOC!
+
+---
+
+### 2.3 AI Friendly-Fire Evaluation & Dispositions
+
+- **`src/ai/spell.behavior.ts:20–41, 80–90`:**
+  - Contains an inline, duplicated helper `wouldAbilityHarmFriendlies(state, entityId, targetPos, radius)` that does a naive Euclidean circle scan (`dx*dx + dy*dy <= radius*radius`) ignoring walls/LoE, ignoring cone/line geometry, ignoring campaign `friendlyFirePolicy`, and hardcoding cautious behavior for every NPC caster.
+  - Has a second inline check at lines 80–90 duplicating the same guard before returning `UseAbility`.
+- **`src/ai/ranged.behavior.ts:71–79`:**
+  - Throws items or fires ranged effects (`UseAbility` / `Throw`) with **zero** line-of-fire ally exposure check.
+- **`src/systems/ai.system.ts:410–615`:**
+  - Already handles `confused` status and `activeMentalBreak` (`Berserk`, `HideInRoom`).
+  - Passes merged `params` to behavior functions (`spellBehavior`, `rangedBehavior`), giving us a clean path to pass resolved `friendlyFireDisposition` (with runtime overrides: confused / berserk actors automatically escalate to `reckless`!).
+- **`src/types/campaign/entity.ts`:**
+  - `EntityTemplateSchema.ai` (lines 70–85) currently accepts `{ profileId, aggroRadius, wanders }`.
+  - `AIProfileSchema` (lines 310–350) and `SharedUtilityBehaviorFields` (lines 240–270) have no `friendlyFireDisposition` field yet.
+  - **Bonus Schema Catch:** `ai.system.ts:76` registers `AIBehaviorKey.Spell` (`'spell'`), yet `AIBehaviorEntrySchema` (`entity.ts:272–309`) omits `'spell'` from its discriminated union. Adding `friendlyFireDisposition` cleanly to `EntityTemplateSchema.ai`, `AIProfileSchema`, `SharedUtilityBehaviorFields`, and `AIComponent` (`src/types/components/actor_components.types.ts:98–115`) — and hydrating it in `src/core/ecs/ecs_spawner.ts:119–127` — keeps all AI authoring 100% schema-validated and JSON-driven.
+
+---
+
+### 2.4 Player Targeting Cursor & Diegetic Friendly-Fire Warning
+
+- **Targeting State (`src/types/game-state.types.ts:95–135`):**
+  - `GameState.targetingMode` holds `{ active, x, y, z?, radius?, maxRangeTiles?, context?: TargetingContext }`.
+  - `TargetingContext` currently supports `verb` (`'cast_spell'`, `'zap'`, `'throw'`, `'order_harry'`, `'initiate_maneuver'`, `'manifest_power'`, etc.), `spellId`, `itemEntityId`, `castOptions` (including `metamagicFeatIds` / `judicious`), and `convertedSpellId`.
+- **Two Rendering Paths (Both Must Stay Synchronized):**
+  1. **ASCII / ROT Viewport (`src/rendering/viewport_snapshot.ts:295–315`):** Renders cursor `X` (`#000000`/`#ffff00`) and circular AoE tiles `*` (`#ffdd88`/`#7c2d12`). Can tint endangered ally tiles with a distinct amber/red danger highlight (`!`) when `predictFriendlyFireExposure` reports allies in the blast or line of fire.
+  2. **Tactical Overlay / Sprite Mode (`src/rendering/tactical_snapshot.ts:226–309` -> `src/rendering/viewport_snapshot.types.ts:125–175` -> `src/rendering/ui/tactical_overlay.ui.ts:248–294`):**
+     - `tactical_snapshot.ts` builds `TacticalCursorDTO` (`vx, vy, attitude, pathSteps`).
+     - `tactical_overlay.ui.ts` draws corner brackets around the cursor and Bresenham path dots.
+     - Extending `TacticalCursorDTO` with an optional `friendlyFireWarning` payload (`allyCount`, `neutralCount`, `hitsSelf`, `affectedAllyCoords`, `label`) lets `tactical_overlay.ui.ts` render pulsing amber/crimson warning brackets, `!` badges over endangered allies/neutrals, and a diegetic micro-banner (`! 1 ALLY IN BLAST` / `! LINE OF FIRE`) directly in the world viewport — driven 100% by `predictFriendlyFireExposure(...)`.
+
+---
+
+### 2.5 Ally-Hit Reactions, Companions & Pre-M204 Social Hooks
+
+- **`src/systems/reputation.system.ts:230–345`:**
+  - `processReputationOnDamageEvents` currently listens for `GameEventType.EntityDamaged`, detects when `sourceEntityId` is the player and `victim` is non-hostile, applies generic faction standing penalty, and calls `provokeActorHostility` immediately on any non-hostile hit (`isNeutralOrFriendly` — wait: for controlled companions/party members, an accidental single AoE clip should NOT immediately turn a loyal companion hostile on hit #1 unless lethal, whereas repeated hits or lethal damage MUST degrade compliance and eventually break trust!).
+- **Existing Tier 1 Primitives Ready Today (Pre-M204 `SocialGraphComponent`):**
+  - `MemoryComponent` (`src/types/components/actor_components.types.ts:323–350`) already stores:
+    - `relationshipAxes?: Readonly<Record<string, number>>` (`loyalty`, `resentment`, `respect`, `fear`),
+    - `thoughts?: ReadonlyArray<Thought>` (managed via `addTimedThought` + `ThoughtSlot` in `src/systems/psychology/thoughts.system.ts` & `src/constants/personality.constants.ts`),
+    - `grudges`, `factionStandings`, `timesBetrayed`.
+  - `ControllerLinkComponent` (`src/types/components/actor_components.types.ts:408–419`) stores `controllerEntityId`, `tags`, `stance?: CompanionStance`, `commandTargetId?: EntityId`.
+  - `src/systems/feedback.system.ts` exposes `addAboveActorFloatingText` for diegetic overhead warning barks (e.g., `"Watch your fire!"`, `"Enough — I'm out!"`).
+  - `src/utils/faction.ts` exposes `provokeActorHostility`, `isHostile`, `isFriendly`, `isCompanionOf`.
+- **Clean M203 -> M204–M208 Forward-Compatibility:**
+  - Emitting a structured friendly-fire reaction record (updating `MemoryComponent.relationshipAxes` `resentment`/`loyalty`, pushing `ThoughtSlot.HitByFriendlyFire`, tracking `friendlyFireHitsReceived` on `MemoryComponent`, recording deed tag `'act:friendly_fire'`, and emitting an optional `GameEventType.FriendlyFireIncident` or structured event payload) satisfies M203 completely today while giving M204 (`SocialGraphComponent`), M205 (witnesses/gossip), and M208 (command refusal) a clean, zero-refactor hook to subscribe to!
+
+---
+
+## 3. Existing Primitives & Fragmentation Audit (`AGENTS.md` Rule #23)
+
+| Recurring Operation | Current Fragmented Call Sites | Status / Problem | Canonical M203 SPOC Owner |
 |---|---|---|---|
-| **Add `AIBehaviorEntrySchema` `considerations[]`, curves, `hysteresisBonus`, `'spell'`, & routine behaviors (`sleep`, `eat`, `socialize`, `worship`, `leisure`, `patrol`)** (`src/types/campaign/entity.ts`, `src/systems/ai.system.ts`, `src/ai/`) | Campaign authors (`ai.json`), `blank_slate_campaign.ts`, `default/ai.json`, `shroudgarde/ai.json` (`town_folk` / `town_guard` / `shopkeeper` profiles) | `processAITurn`, `DebugOverlay.tsx` (`lastUtilitySnapshot`), `campaign_validator.ts` (`validateAIPersonalityModifiers` — extend to validate facets inside `considerations[]` & schedule activity refs), `save.ts` (if `lastUtilitySnapshot` is pruned or capped) | `dnd35e-crypt/ai.json`, `megacampaign/ai.json`, `realms-of-shroudgarde/ai.json` (must continue passing strict Zod & validator checks unchanged), `reference_index.ts` (facet / jobTag references) |
-| **Add `ScheduleComponent` & `ComponentType.Schedule`** (`src/types/components.types.ts`, `src/types/components/actor_components.types.ts`) | `ecs_spawner.ts` (`spawnEntity` instantiating `ScheduleComponent` from `template.scheduleId` / `occupation.defaultScheduleTemplateId` + auto-binding `boundPlaces`), `OccupationDefinitionSchema.defaultScheduleTemplateId` | `schedule.system.ts`, `ai.system.ts`, `chunk_catchup.ts`, `map.system.ts`, `chunk_streaming.ts`, `world_time_skip.ts`, `save.ts` (persisted cleanly via ECS `components` map), `DebugOverlay.tsx` | `KNOWN_COMPONENT_TYPE_MAP` in `src/editor/campaign_validator.ts:24`, `ecs_core.ts` / `ecs_lifecycle.ts` (`wakeEntitiesForChunks`, persistent entity restore) |
-| **Add `schedules` top-level campaign file (`schedules.json`) & `rules.calendarFestivals` / area `placeAnchors`** (`src/types/campaign.types.ts`, `src/types/campaign/meta.ts`, `src/types/campaign/world.ts`) | Campaign JSON authors, `loadCampaign` (`loader.ts`), `normalizeInstalledCampaignData` (`loader.ts`), `workspace_file_service.ts` (`CAMPAIGN_FILES`), `run-validator.ts` (`CATEGORY_FILE_OVERRIDES`/loader), `blank_slate_campaign.ts` | `schedule.system.ts`, `entity.validator.ts` (validate `occupation.defaultScheduleTemplateId`, `entity.scheduleId`, `aiProfileId`), `campaign_validator.ts` (validate `ScheduleDefinition` hours, phases, seasons, placeTags), `ZodFormRenderer` / Editor UI | `AUTHORING_LEVELS` (`campaign.constants.ts`), `CAMPAIGN_CATEGORY_META` (`editor_config.ts`), `resolveOptionsByKind` (`ui_utils.ts`), `ReferenceTargetKind` (`reference_index.ts`), `generate-ai-prompt-kit.ts` (`xrefMd` + dependency order), all 5 campaigns |
-| **Add `placeAnchors` to `ColonySimulationState`** (`src/types/colony.types.ts`, `src/systems/labor/job_blackboard.ts`) | `ensureColonyState`, `ecs_spawner.ts` (auto-registering spawned tagged furniture/stations like `furniture:bed`, `workshop:*`, `place:*`), `map_generation_spawner.ts` / `map.system.ts` (syncing area anchors & rooms on area enter/gen) | `schedule.system.ts` (`bindActorSchedulePlaces`, target coordinate resolution), `ai/routine.behavior.ts`, `chunk_catchup.ts` (`applyActorScheduleCatchUp`) | `save.ts` (backward-compatible hydration when `colonyState.placeAnchors` is absent in older v1 saves — `ensureColonyState` backfills cleanly!) |
-| **Wire `applyActorScheduleCatchUp` across 3 wake boundaries** (`chunk_catchup.ts`, `chunk_streaming.ts`, `map.system.ts`, `world_time_skip.ts`) | `updateStreamingWorldWindow`, `processChangeAreaIntent`, `advanceLocalElapsedTimeByTurns`, `advanceWorldTimeBulk`, `advanceWorldTimeBulkAsync` | `NeedsComponent` meters, `PositionComponent` & `spatialIndex` (`updateSpatialIndex` / tile relocation), `ScheduleComponent.lastScheduleSyncTurn` | `game-loop.ts`, `docs/ssot/ssot_console.json`, `docs/ARCHITECTURE.md` |
+| **Can attack harm target?** (Policy + Hostility + Self + Ally-Exemption) | `target_category_filter.ts:130`, `spell_cast_resolver.ts:740`, `breath_weapon_resolver.ts:359`, `combat_exchange_phases.ts:206`, `spatial_effects.ts:135`, `zap.system.ts:102,139`, `projectile.system.ts:122`, `psionics_resolver.ts:286`, `pool_ability_resolver.ts:434` | **Fragmented across 9 sites** with 4 incompatible rules (breath blocks allies, spells hit allies, zaps/projectiles always hit allies, cleave skips allies). | `canAttackHarmTarget` in `src/systems/combat/friendly_fire.ts` (delegating default policy lookup to `resolveEffectiveFriendlyFirePolicy` -> `RulesetContract.resolveFriendlyFirePolicy?`). |
+| **Predict friendly-fire exposure** (Allies/neutrals/self in AoE or line-of-fire) | `spell.behavior.ts:20–41` (`wouldAbilityHarmFriendlies`), `target_category_filter.ts:222–242` (`predictSpellAoEVictims`), missing entirely in `ranged.behavior.ts` & `tactical_snapshot.ts` | **Duplicated & incomplete** (AI ignores walls/cones/lines/policy; UI shows zero ally warning; ranged AI has no LoF check). | `predictFriendlyFireExposure` in `src/systems/combat/friendly_fire.ts` (reused by AI `spell.behavior.ts`, AI `ranged.behavior.ts`, `tactical_snapshot.ts`, `viewport_snapshot.ts`, and `target_category_filter.ts`). |
+| **Evaluate AI disposition gate** (`cautious` / `pragmatic` / `reckless` / `fanatic` + `confused`/`berserk` overrides) | Hardcoded `if (wouldAbilityHarmFriendlies(...)) continue` in `spell.behavior.ts:80` | **Hardcoded cautious-only**; impossible for fanatics/undead/dragons/confused actors to act in character. | `evaluateDispositionAllowsAttack` + `resolveActorFriendlyFireDisposition` in `src/systems/combat/friendly_fire.ts`. |
+| **Resolve effective campaign/ruleset policy** | None (implicit per pipeline) | **Missing**; no `rules.combat.friendlyFirePolicy` schema or `RulesetContract` hook. | `resolveEffectiveFriendlyFirePolicy` in `src/systems/combat/friendly_fire.ts` + `RulesetContract.resolveFriendlyFirePolicy?`. |
+| **Post-damage reputation & ally-hit reaction** | `state_stabilizer.ts:24–27` + `reputation.system.ts:230–345` | **Latent bypass bug:** inline `processDnD35eDamage()` emits `EntityDamaged` before `resolveStateStabilization` records `prevEventCount`, skipping `processReputationOnDamageEvents`. | `processReputationOnDamageEvents` (`src/systems/reputation.system.ts`) fed via unified event-window `initialEventIndex` from `intent_cost_resolver.ts` -> `state_stabilizer.ts`. |
 
 ---
 
-## 5. Open Design Questions & Assumptions for User Confirmation (`Rule #7`)
+## 4. Cascading Effects Matrix (`AGENTS.md` Rule #15)
 
-Please confirm or adjust the following design choices before I write `./docs/implementation_plan.md`:
+| Change | Upstream (Callers / Producers / Authors) | Downstream (Consumers / Renderers / Validators / Saves) | Lateral (Mirrors / Sibling Campaigns / Docs / Tests) |
+|---|---|---|---|
+| **New `src/systems/combat/friendly_fire.ts` & `src/constants/friendly_fire.constants.ts`** | Imported by `target_category_filter.ts`, `spell_cast_resolver.ts`, `breath_weapon_resolver.ts`, `combat_exchange_phases.ts`, `spatial_effects.ts`, `zap.system.ts`, `projectile.system.ts`, `psionics_resolver.ts`, `pool_ability_resolver.ts`, `spell.behavior.ts`, `ranged.behavior.ts`, `tactical_snapshot.ts`, `viewport_snapshot.ts`. | Pure simulation module; zero save schema mutation. Must pass `.dependency-cruiser.cjs` (only imports `rulesets/registry.ts`, never concrete cartridges). | Register in `docs/ssot/ssot_console.json`, regenerate `docs/SSOT_CONSOLE.md`, update `docs/ARCHITECTURE.md`. |
+| **`RulesConfigSchema.combat` (`friendlyFirePolicy`, optional ally-hit thresholds) in `src/types/campaign/meta.ts`** | Authored in `public/data/campaigns/*/campaign.json` (`rules.combat`); read by `resolveEffectiveFriendlyFirePolicy` & `reputation.system.ts`. | `scripts/run-validator.ts` Zod validation; `scripts/generate-ai-prompt-kit.ts` schema reference; save files inherit campaign config (non-breaking optional field). | All 5 campaigns (`default`, `shroudgarde`, `cyberpunk`, `dnd35e_test`, `scifi`) remain valid with `rules.combat` optional; add explicit showcase values in `shroudgarde` / `default` if desired. |
+| **`RulesetContract.resolveFriendlyFirePolicy?` in `src/types/ruleset.types.ts` & `dnd35e_ruleset.ts`** | Called by `resolveEffectiveFriendlyFirePolicy` via `getRulesetContract(state.campaign.rules.rulesetId)`. | Classic ruleset omits hook -> Console default `'aoe_only'` (or `'never'` — see Open Question #1); D&D 3.5e returns `'aoe_only'`. | Update `docs/ssot/ssot_dnd35e.json` / `docs/SSOT_DND35E.md` if needed; check mock `RulesetContract` fixtures in tests. |
+| **Wire `breath_weapon_resolver.ts` through `canAttackHarmTarget`** | `executeDnD35eBreathWeapon` & breath weapon tests (`phase51_phaseE6_dragons_breath.test.ts`, `phase51_phaseE7_myn_benchmark.test.tsx`). | Allies/neutrals inside a dragon's cone/line now take damage & saves under `'aoe_only'`/`'always'`, and emit `EntityDamaged` events triggering ally-hit reactions! | Verify all existing breath tests pass; add new M203 live-pipeline tests verifying breath hits allies under `'aoe_only'` and spares allies under `'never'`. |
+| **Wire `zap.system.ts` & `projectile.system.ts` through `canAttackHarmTarget`** | `apply.system.ts` (`IntentType.Zap`, `IntentType.Throw`), AI `ranged.behavior.ts`. | Under `'never'`/`'aoe_only'`, non-targeted allies along a bolt/projectile line do not intercept shots; under `'line_of_fire'`/`'always'`, allies in the line intercept and trigger ally-hit reactions. | Existing `tests/m179_dnd35e_3d_mechanics.test.ts` and ranged tests unaffected when shooting hostiles; add new M203 policy matrix tests. |
+| **AI `friendlyFireDisposition` (`entity.ts`, `actor_components.types.ts`, `ecs_spawner.ts`, `ai.system.ts`, `spell.behavior.ts`, `ranged.behavior.ts`)** | Campaign `entities.json` (`ai.friendlyFireDisposition`), `ai_profiles.json` (`friendlyFireDisposition` / behavior override), runtime status (`confused`) & `activeMentalBreak` (`berserk`). | `ecs_spawner.ts` hydrates `AIComponent.friendlyFireDisposition`; `spell.behavior.ts` & `ranged.behavior.ts` gate AoEs & shots via `evaluateDispositionAllowsAttack`; old `wouldAbilityHarmFriendlies` evicted. | Optional field on `AIComponent` & schemas -> 100% backward compatible with existing saves & campaigns; update `generate-ai-prompt-kit.ts` & validator if needed. |
+| **Targeting Cursor Friendly-Fire Warning (`viewport_snapshot.types.ts`, `tactical_snapshot.ts`, `viewport_snapshot.ts`, `tactical_overlay.ui.ts`)** | `GameState.targetingMode` (from `dnd35e_spell_cast_ui.ts`, `targeting.system.ts`, `psionics_resolver.ts`, `apply.system.ts` zap/throw). | `TacticalCursorDTO.friendlyFireWarning` rendered as amber/crimson brackets + `!` markers on endangered allies in both Tactical Overlay canvas and ASCII/ROT viewport. | Purely visual DTO projection; zero mutation of headless simulation state; verify `diagnose_render.ts` / headless rendering tests pass. |
+| **Unified `initialEventIndex` in `intent_cost_resolver.ts` -> `state_stabilizer.ts` + `'act:friendly_fire'` in `reputation.system.ts`** | All damage emitters (`processDamageSystem`, `processDnD35eDamage`, `zap.system.ts`, `projectile.system.ts`, `spatial_effects.ts`). | `processReputationOnDamageEvents` now catches **all** D&D 3.5e spell/breath/maneuver/psionic hits as well as Classic hits; applies graduated companion reaction (bark + resentment/loyalty + `ThoughtSlot.HitByFriendlyFire` -> stance drop -> `ControllerLink` severance & hostility) and faction penalties on non-companion neutrals/friendlies. | Check existing tests that harm non-hostiles via D&D 3.5e spells/breath to ensure none unexpectedly break; update `personality.constants.ts` (`ThoughtSlot.HitByFriendlyFire`). |
 
-1. **`schedules.json` Authoring & Template Precedence:**
-   - I propose adding optional `schedules.json` (`CampaignData.schedules`, defaulting `{}`) alongside optional `scheduleId` / `scheduleOverrides` on `EntityTemplateSchema`. At spawn, an actor gets a `ScheduleComponent` if `template.scheduleId` or `occupation.defaultScheduleTemplateId` resolves (or explicit `template.scheduleOverrides` is set). Does that match how you want campaign authors to assign schedules?
-2. **Routine Activity Execution Scope (`sleep`, `eat`, `socialize`, `worship`, `leisure`, `patrol`, `work`):**
-   - For `'work'`, routine AI will delegate to `selectAndReserveLaborAction` (so colonists with designations/workshops work at their `place:workplace` during work hours, and townsfolk without active colony bills patrol/tend near their `placeTag`).
-   - For `'eat'`, an actor will prefer consuming an `'edible'` / satiate item from inventory (or moving to `place:tavern` / `place:home` to recover `nourishment` smoothly via a tavern/home meal recovery fallback if unstocked so townsfolk don't starve offline).
-   - For `'sleep'`, moving to `place:home` (or nearest `furniture:bed` anchor) and recovering `rest` (complemented by `NeedsComponent`'s existing `furniture:bed` proximity driver).
-   - For `'socialize'` / `'worship'` / `'leisure'` / `'patrol'`, routing via 3D HPA* (`resolveActorHpaMoveStep`) to the bound `placeTag` (`place:tavern`, `place:shrine`, hobby/leisure site, or cycling patrol waypoints around `place:patrol_route` / town gates), with light bounded local idle movement once arrived. Is this scope right for M202?
-3. **`bond_present` Utility Consideration Pre-M204:**
-   - `SocialGraphComponent` arrives in Milestone 204. Until M204 lands, should the `bond_present` consideration check existing pre-M204 relationship substrates (`ControllerLinkComponent` controller/companion tags, same-faction allies, or `MemoryComponent.relationshipAxes`) and otherwise gracefully return `0`?
-4. **Preventing Needs Double-Tick During `world_time_skip.ts` Bulk Rest/Wait:**
-   - Currently `stepBulkMacroCadence` (`world_time_skip.ts:190`) calls `processActorPsychologyTick` across all actors every 10 turns during bulk waits/rests. For Milestone 202, if we let `applyActorScheduleCatchUp` analytically resolve `NeedsComponent` + position for **offscreen** (`!isTileKeyInFov`) scheduled actors in $O(1)$ using `lastScheduleSyncTurn`, I propose skipping `processActorNeedsTick` inside `stepBulkMacroCadence` for offscreen scheduled actors (or passing an exclusion filter during bulk skip) so their needs never double-decay/double-recover while the player camps/waits. Confirm this separation?
-5. **Debug Snapshot Scope (`lastUtilitySnapshot` in `DebugOverlay.tsx`):**
-   - I propose keeping `lastUtilitySnapshot` compact (`chosenBehaviorId`, `activeScheduleActivity`, top 3 scored behaviors with breakdown) on `AIComponent`, clearing/updating it each AI decision, and displaying inspected/cursor AI actor details (plus a concise area AI inspector table) inside `DebugOverlay.tsx` only when `UIMode.Debug` is active. Should we also strip `lastUtilitySnapshot` during save serialization (`save.ts`) so saves stay lean?
+---
+
+## 5. Architectural Pushbacks, Latent Bugs & Open Questions (`AGENTS.md` Rule #9)
+
+Before writing code, please confirm these 4 architectural decisions:
+
+1. **Inline `processDnD35eDamage` Reputation-Event Bypass (Recommended Fix):**
+   - *Finding:* Because `spell_cast_resolver.ts`, `breath_weapon_resolver.ts`, `maneuver_resolver.ts`, `pool_ability_resolver.ts`, and `psionics_resolver.ts` call `processDnD35eDamage()` inline *before* `resolveStateStabilization`, `processReputationOnDamageEvents` currently misses **100%** of D&D 3.5e spell and breath friendly-fire damage.
+   - *Proposal:* Pass `preDispatchEventCount` from `applyIntentWithCost` (`intent_cost_resolver.ts`) into `resolveStateStabilization(state, initialEventIndex)` so pass 0 scans all `EntityDamaged` events emitted during intent execution and stabilization alike. Also guard direct test calls to `executeDnD35eSpellCast` / `executeDnD35eBreathWeapon` by documenting that full reputation reactions run through the live turn pipeline (`applyIntentWithCost` / `resolveStateStabilization`).
+2. **Default Console Policy vs D&D 3.5e Ruleset Policy:**
+   - *Proposal:* Default `FriendlyFirePolicy` for `dnd35e` ruleset = `'aoe_only'` (D&D 3.5e RAW: fireballs, cones, breath weapons, bursts harm allies; single-target bolts/projectiles/melee cleave spare allies unless aimed directly at them). Default fallback for Classic / unspecified rulesets = `'aoe_only'` (matching existing `spatial_effects.ts` + `zap` beam/cone behavior while protecting allies from accidental bolt/throw interception unless a campaign sets `'line_of_fire'` or `'always'`). Campaigns can override freely via `rules.combat.friendlyFirePolicy`.
+3. **Graduated Companion Friendly-Fire Tolerance vs Instant Neutral Provocation:**
+   - *Pushback against instant hostility for companions:* For unlinked neutrals/friendlies (town guards, merchants), hitting them with an AoE or shot should still apply faction penalty & hostility as today (or 1 warning if minor splash? — standard roguelike expectation is that blasting a town guard provokes guards). **However**, for controlled companions (`ControllerLinkComponent` linking victim -> attacker), turning a party member permanently hostile on a single 4-HP splash clip feels terrible.
+   - *Proposal:* Graduated companion reaction curve (all thresholds named constants & overridable via `rules.combat`):
+     - **Strike 1 (non-lethal):** Overhead warning bark (`"Watch your fire!"`), `ThoughtSlot.HitByFriendlyFire`, `relationshipAxes.resentment += 15`, `relationshipAxes.loyalty -= 10`, `friendlyFireHitsReceived = 1`, deed tag `'act:friendly_fire'` logged. Companion stays allied.
+     - **Strike 2 (non-lethal):** Stern warning bark (`"Enough! Watch where you aim!"`), `resentment += 25`, `loyalty -= 20`, companion stance drops to `'passive'` & clears `commandTargetId` (refuses aggressive orders until calmed/re-ordered).
+     - **Strike 3+ OR Lethal / Severe Threshold (e.g., damage >= 50% of victim's max HP or drops victim <= 0 HP):** Betrayal bark (`"You've turned on me!"`), `timesBetrayed += 1`, severs `ControllerLinkComponent`, and calls `provokeActorHostility`.
+   - *Bonus:* Non-companion neutral/friendly actors still provoke hostility immediately (plus record `'act:friendly_fire'` & resentment/thought if they survive).
+4. **Scope of Bonus Audit Catches (`psionics_resolver.ts` & `pool_ability_resolver.ts`):**
+   - `POST_M200_FIVE_PILLARS_RESEARCH.md §J.2` lists 6 pipelines (`target_category_filter`, `breath_weapon_resolver`, `combat_exchange_phases`, `spatial_effects`, `zap.system`, `projectile.system`). Our audit found 2 additional D&D 3.5e AoE resolvers (`psionics_resolver.ts:286` and `pool_ability_resolver.ts:434`) that also hardcode `!isHostile(...)`.
+   - *Proposal:* Wire both through `canAttackHarmTarget` as well (`skipAllies: power.targetScope === 'area_enemies'` for psionics; `skipAllies: action.excludeAllies ?? true` for pool abilities) so there are **zero** remaining raw `!isHostile` AoE gates in the entire codebase (100% Rule #23 compliance).

@@ -1,8 +1,10 @@
+import { AttackDeliveryKind } from '../constants/friendly_fire.constants.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import type { ApplyIntent } from '../types/intents/interaction.intents.ts';
 import { ComponentType, type ItemComponent, type PositionComponent } from '../types/components.types.ts';
 import { addComponent, getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
+import { canAttackHarmTarget, isOffensiveItemEffect } from './combat/friendly_fire.ts';
 import { reportActorActionBlocked } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { getBresenhamLine } from '../utils/grid.ts';
@@ -79,6 +81,10 @@ export function processWandZap(state: GameState, intent: ApplyIntent): { state: 
 
   let nextState = addMessage(state, `${userName} ${verb} the ${itemName}.`, MessageLogCategory.System);
 
+  const zapEffectDef = state.campaign.effects[zappable.effectId];
+  const isOffensiveZap = isOffensiveItemEffect(nextState, zapEffectDef);
+  const zapDeliveryKind = zappable.pattern === 'bolt' ? AttackDeliveryKind.LineOfFire : AttackDeliveryKind.AreaEffect;
+
   const affectedTiles: Array<{ x: number; y: number }> = [];
 
   if (zappable.pattern === 'bolt' || zappable.pattern === 'beam') {
@@ -98,11 +104,21 @@ export function processWandZap(state: GameState, intent: ApplyIntent): { state: 
         break; // Stop at walls for both bolt and beam
       }
 
-      // Check for entities (bolt stops at first entity, beam goes through)
+      // Check for entities (bolt stops at first harmable entity, beam goes through)
       if (zappable.pattern === 'bolt') {
+        const isDest = point.x === targetX && point.y === targetY;
         const entitiesAtPoint = getEntitiesAtPosition(state, point.x, point.y, userPos.z ?? 0);
-        const hitEntity = entitiesAtPoint.find((id) => getComponent(state, id, ComponentType.Fighter) !== undefined);
-        if (hitEntity && hitEntity !== intent.entityId) {
+        const hitEntity = entitiesAtPoint.find(
+          (id) =>
+            id !== intent.entityId &&
+            getComponent(state, id, ComponentType.Fighter) !== undefined &&
+            canAttackHarmTarget(nextState, intent.entityId, id, AttackDeliveryKind.LineOfFire, {
+              isOffensive: isOffensiveZap,
+              isExplicitTarget: isDest,
+              allowSelfHit: false
+            })
+        );
+        if (hitEntity !== undefined) {
           break; // Bolt stops on hit
         }
       }
@@ -132,20 +148,29 @@ export function processWandZap(state: GameState, intent: ApplyIntent): { state: 
     }
   }
 
-  // Apply effect to all entities in the affected tiles
+  // Apply effect to all eligible entities in the affected tiles
   let hitSomeone = false;
   for (const pt of affectedTiles) {
+    const isDest = pt.x === targetX && pt.y === targetY;
     const entitiesAtPoint = getEntitiesAtPosition(state, pt.x, pt.y, userPos.z ?? 0);
     for (const id of entitiesAtPoint) {
-      if (id !== intent.entityId) {
-        nextState = applyItemEffect(nextState, intent.entityId, zappable.effectId, itemName, id);
-        hitSomeone = true;
-
-        // Trigger zap reaction
-        const targetPayload = { type: 'entity' as const, entityId: id };
-        const reactionResult = processReactions(nextState, 'zap', intent.entityId, targetPayload, intent.toolEntityId);
-        nextState = reactionResult.state;
+      if (id === intent.entityId) continue;
+      if (
+        !canAttackHarmTarget(nextState, intent.entityId, id, zapDeliveryKind, {
+          isOffensive: isOffensiveZap,
+          isExplicitTarget: zappable.pattern === 'bolt' && isDest,
+          allowSelfHit: false
+        })
+      ) {
+        continue;
       }
+      nextState = applyItemEffect(nextState, intent.entityId, zappable.effectId, itemName, id);
+      hitSomeone = true;
+
+      // Trigger zap reaction
+      const targetPayload = { type: 'entity' as const, entityId: id };
+      const reactionResult = processReactions(nextState, 'zap', intent.entityId, targetPayload, intent.toolEntityId);
+      nextState = reactionResult.state;
     }
 
     // Trigger tile reaction

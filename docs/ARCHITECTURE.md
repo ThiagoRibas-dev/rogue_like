@@ -1186,6 +1186,23 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.46 Unified Friendly-Fire Policy SPOC, AI Dispositions & Ally-Hit Reactions (Phase 53, Milestone 203)
+
+1. **Tier 1 Friendly-Fire Policy & Exposure SPOC (`src/constants/friendly_fire.constants.ts`, `src/systems/combat/friendly_fire.ts`, `src/types/campaign/meta.ts`, `src/types/ruleset.types.ts`)**:
+   - Consolidates all friendly-fire gating into `resolveEffectiveFriendlyFirePolicy`, `canAttackHarmTarget`, `isActorRecklessOverrideActive`, `isOffensiveItemEffect`, `predictFriendlyFireExposure`, `resolveActorFriendlyFireDisposition`, `evaluateDispositionAllowsAttack`, and `evaluateTargetingModeFriendlyFire`.
+   - Policy precedence evaluates actor mental break/confusion (`'always'`, overriding `skipAllies`) → spell/ability override → campaign `rules.combat.friendlyFirePolicy` (`'never' | 'aoe_only' | 'line_of_fire' | 'always'`) → `RulesetContract.resolveFriendlyFirePolicy?(state)` (`dnd35e` default `'aoe_only'`) → `DEFAULT_CONSOLE_FRIENDLY_FIRE_POLICY`. Under `'never'`, off is off for allies across all delivery kinds.
+   - Wires all 6 core pipelines (`target_category_filter.ts` + `spell_cast_resolver.ts`, `breath_weapon_resolver.ts`, `combat_exchange_phases.ts` Cleave, `spatial_effects.ts`, `zap.system.ts`, `projectile.system.ts`) plus `psionics_resolver.ts` and `pool_ability_resolver.ts` (`excludeAllies`) through `canAttackHarmTarget`.
+2. **Unified Magic/Psionics Targeting, AI Dispositions & Diegetic Warnings (`src/rulesets/dnd35e/magic/target_category_filter.ts`, `src/ai/spell.behavior.ts`, `src/ai/ranged.behavior.ts`, `src/rendering/tactical_snapshot.ts`, `src/rendering/viewport_snapshot.ts`, `src/rendering/ui/editor/forms/ZodFormPrimitives.tsx`)**:
+   - Unifies Magic (`dnd35e_spell_cast_ui.ts`) and Psionics (`psionics_resolver.ts`) targeting metadata through `buildDnD35eTargetingSpec`, and delegates exact D&D 3.5e 90° cone/line/burst/spread preview geometry via `RulesetContract.computeTargetingPreviewTiles` (`computeDnD35eTargetingPreviewTiles`).
+   - Replaces inline Euclidean ally checks with `predictFriendlyFireExposure` + `evaluateDispositionAllowsAttack` across `cautious`, `pragmatic` (2:1 enemy:ally ratio), `reckless`, and `fanatic` dispositions, with automatic `Reckless` escalation for `confused` / `berserk` actors.
+   - Projects multi-tile footprint & Z-filtered `TacticalCursorDTO.friendlyFireWarning` and ASCII `!` highlights from `evaluateTargetingModeFriendlyFire(state)`, and adds `ZodNativeEnum` dropdown + default-value support in the Campaign Editor (`ZodFormPrimitives.tsx`, `zod_form_helpers.ts`, `blank_slate_campaign.ts`).
+3. **Inline-Damage Event Stabilization Window, Graduated Ally-Hit Reactions & Cartridge Infighting Matrix (`src/core/loop/intent_cost_resolver.ts`, `src/core/state_stabilizer.ts`, `src/systems/reputation.system.ts`, `src/rulesets/dnd35e/combat/npc_infighting_matrix.ts`)**:
+   - `applyIntentWithCost` captures `preDispatchEventCount` before `dispatchAction` and passes it to `resolveStateStabilization(nextState, preDispatchEventCount)` so inline D&D 3.5e spell/breath/ability `EntityDamaged` events are never skipped by `processReputationOnDamageEvents`.
+   - Emits `'act:friendly_fire'`, `ThoughtSlot.HitByFriendlyFire`, relationship axis shifts (`resentment`/`loyalty`), overhead floating barks, and a graduated companion reaction curve (Strike 1 warning → Strike 2 `'passive'` stance + cleared `commandTargetId` → Strike 3+ or `>= 50%` max HP severing `ControllerLink` and provoking hostility; fatal blows defer cleanly to `processReputationOnKill`).
+   - NPC-vs-NPC friendly-fire infighting is disabled by default at the Console level (`0%`) and hooks into optional `RulesetContract.evaluateNpcFriendlyFireInfightingChance`, implemented in the D&D 3.5e Cartridge (`npc_infighting_matrix.ts`) as a declarative condition matrix over alignment, Intelligence (mindless immunity), psychology facets, mood/mental breaks, damage ratio, and repeated friendly-fire history.
+
+---
+
 ## 10. Key Design Decisions
 
 > **📋 Key design decisions and their detailed rationale are documented in [DECISIONS.md](./DECISIONS.md).**

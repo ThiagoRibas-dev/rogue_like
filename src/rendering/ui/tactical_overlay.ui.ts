@@ -5,6 +5,11 @@
  */
 
 import type { Display } from 'rot-js';
+import {
+  FF_WARNING_COLOR_AMBER,
+  FF_WARNING_COLOR_CRIMSON,
+  FF_WARNING_MARKER_GLYPH
+} from '../../constants/friendly_fire.constants.ts';
 import { TACTICAL_COLORS } from '../../constants/ui.constants.ts';
 import type { TacticalAttitude, TacticalViewportDTO } from '../viewport_snapshot.types.ts';
 import { getTilePixelMetrics } from './vfx_overlay.ui.ts';
@@ -268,8 +273,16 @@ export function renderTacticalOverlay(
     const armX = Math.max(4, Math.floor(tileWidthPx * BRACKET_ARM_RATIO));
     const armY = Math.max(4, Math.floor(tileHeightPx * BRACKET_ARM_RATIO));
 
-    ctx.strokeStyle = getAttitudeColor(cursor.attitude);
-    ctx.lineWidth = 2;
+    const ffWarning = cursor.friendlyFireWarning;
+    const warningColor =
+      ffWarning !== undefined
+        ? ffWarning.severity === 'critical'
+          ? FF_WARNING_COLOR_CRIMSON
+          : FF_WARNING_COLOR_AMBER
+        : undefined;
+
+    ctx.strokeStyle = warningColor ?? getAttitudeColor(cursor.attitude);
+    ctx.lineWidth = warningColor !== undefined ? 3 : 2;
 
     ctx.beginPath();
     // Top-left bracket
@@ -289,5 +302,43 @@ export function renderTacticalOverlay(
     ctx.lineTo(cx + 1, cy + tileHeightPx - 1);
     ctx.lineTo(cx + 1, cy + tileHeightPx - armY);
     ctx.stroke();
+
+    // 4. Diegetic Friendly-Fire Exposure Markers & Cursor Warning Label
+    if (ffWarning !== undefined && warningColor !== undefined) {
+      const markerFontPx = Math.max(10, Math.floor(tileHeightPx * 0.55));
+      ctx.font = `bold ${markerFontPx}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const coord of ffWarning.affectedCoords) {
+        const ax = coord.vx * tileWidthPx;
+        const ay = coord.vy * tileHeightPx;
+        ctx.strokeStyle = warningColor;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(ax + 1, ay + 1, tileWidthPx - 2, tileHeightPx - 2);
+        ctx.fillStyle = warningColor;
+        ctx.fillText(FF_WARNING_MARKER_GLYPH, ax + tileWidthPx * 0.5, ay + tileHeightPx * 0.25);
+      }
+
+      const labelFontPx = 11;
+      ctx.font = `bold ${labelFontPx}px monospace`;
+      const textWidth = ctx.measureText(ffWarning.label).width;
+      const padX = 5;
+      const boxW = Math.ceil(textWidth + padX * 2);
+      const boxH = labelFontPx + 6;
+      const labelX = Math.max(
+        2,
+        Math.min(ctx.canvas.width - boxW - 2, Math.floor(cx + tileWidthPx * 0.5 - boxW * 0.5))
+      );
+      const labelY = cy - boxH - 4 >= 2 ? cy - boxH - 4 : cy + tileHeightPx + 4;
+      ctx.fillStyle = 'rgba(15, 10, 10, 0.88)';
+      ctx.fillRect(labelX, labelY, boxW, boxH);
+      ctx.strokeStyle = warningColor;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(labelX, labelY, boxW, boxH);
+      ctx.fillStyle = warningColor;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ffWarning.label, labelX + padX, labelY + boxH * 0.5);
+    }
   }
 }

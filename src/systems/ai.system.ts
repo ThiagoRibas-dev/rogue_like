@@ -56,6 +56,7 @@ import { IntentType } from '../types/intents/intent.enum.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
 import { assertNever } from '../utils/assert.ts';
 import { isHostile } from '../utils/faction.ts';
+import { resolveActorFriendlyFireDisposition } from './combat/friendly_fire.ts';
 import { canActorPerformIntent, hasActorActedThisTurn } from './lifecycle.system.ts';
 import { executeSay } from './message.system.ts';
 import {
@@ -538,10 +539,16 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
     const behaviorFn = BEHAVIOR_REGISTRY[entry.behaviorId];
     if (!behaviorFn) continue;
 
+    const effectiveDisposition = resolveActorFriendlyFireDisposition(
+      nextState,
+      entityId,
+      entry.friendlyFireDisposition
+    );
     const params = {
       ...entry,
       ...(ai.aggroRadius !== undefined ? { aggroRadius: ai.aggroRadius } : {}),
-      ...(ai.wanders !== undefined ? { wanders: ai.wanders } : {})
+      ...(ai.wanders !== undefined ? { wanders: ai.wanders } : {}),
+      friendlyFireDisposition: effectiveDisposition
     };
 
     let intent: Intent | null;

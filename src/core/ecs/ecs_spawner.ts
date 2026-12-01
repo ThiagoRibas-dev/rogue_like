@@ -121,7 +121,10 @@ export function spawnEntity(
         type: ComponentType.AI,
         profileId: template.ai.profileId,
         ...(template.ai.aggroRadius !== undefined ? { aggroRadius: template.ai.aggroRadius } : {}),
-        ...(template.ai.wanders !== undefined ? { wanders: template.ai.wanders } : {})
+        ...(template.ai.wanders !== undefined ? { wanders: template.ai.wanders } : {}),
+        ...(template.ai.friendlyFireDisposition !== undefined
+          ? { friendlyFireDisposition: template.ai.friendlyFireDisposition }
+          : {})
       };
       batch.addComponent(entityId, ai);
     }

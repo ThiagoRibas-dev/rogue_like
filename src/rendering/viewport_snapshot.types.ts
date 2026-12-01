@@ -143,6 +143,18 @@ export interface TacticalPathStepDTO {
 }
 
 /**
+ * Presentational DTO warning the player when the active targeting cursor would harm allies, neutrals, or self.
+ */
+export interface TacticalFriendlyFireWarningDTO {
+  readonly allyCount: number;
+  readonly neutralCount: number;
+  readonly hitsSelf: boolean;
+  readonly severity: 'warn' | 'critical';
+  readonly label: string;
+  readonly affectedCoords: ReadonlyArray<{ readonly vx: number; readonly vy: number }>;
+}
+
+/**
  * Presentational DTO for the animated corner-bracket cursor and path preview.
  */
 export interface TacticalCursorDTO {
@@ -150,6 +162,7 @@ export interface TacticalCursorDTO {
   readonly vy: number;
   readonly attitude: TacticalAttitude | 'terrain';
   readonly pathSteps: ReadonlyArray<TacticalPathStepDTO>;
+  readonly friendlyFireWarning?: TacticalFriendlyFireWarningDTO | undefined;
 }
 
 /**

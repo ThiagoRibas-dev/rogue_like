@@ -1,3 +1,4 @@
+import { AttackDeliveryKind } from '../constants/friendly_fire.constants.ts';
 import type { GameState, EntityId } from '../types/game-state.types.ts';
 import type { ApplyIntent } from '../types/intents/interaction.intents.ts';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../core/ecs.ts';
 import { getTileDefAt } from '../map/map_accessor.ts';
 import { getBresenhamLine3D } from '../utils/grid.ts';
+import { canAttackHarmTarget } from './combat/friendly_fire.ts';
 import { resolveGravityForEntity } from './gravity.system.ts';
 import { processReactions } from './reaction.system.ts';
 import { rng } from '../core/rng.ts';
@@ -114,15 +116,27 @@ export function processProjectileThrow(state: GameState, intent: ApplyIntent): {
     }
 
     // Check Entity Collisions
+    const isDestTile = point.x === targetX && point.y === targetY && point.z === targetZ;
     const entitiesAtPoint = getEntitiesAtPosition(state, point.x, point.y, point.z);
-    const blocker = entitiesAtPoint.find(
-      (id) =>
-        id !== intent.entityId &&
-        (getComponent(state, id, ComponentType.Fighter) !== undefined ||
-          getComponent(state, id, ComponentType.Structural) !== undefined)
-    );
+    const blocker = entitiesAtPoint.find((id) => {
+      if (id === intent.entityId) return false;
+      if (getComponent(state, id, ComponentType.Structural) !== undefined) {
+        return true;
+      }
+      if (getComponent(state, id, ComponentType.Fighter) === undefined) {
+        return false;
+      }
+      const isExplicit =
+        (intent.target.type === 'entity' && intent.target.entityId === id) ||
+        (intent.target.type === 'tile' && isDestTile);
+      return canAttackHarmTarget(state, intent.entityId, id, AttackDeliveryKind.LineOfFire, {
+        isOffensive: true,
+        isExplicitTarget: isExplicit,
+        allowSelfHit: false
+      });
+    });
 
-    if (blocker && blocker !== intent.entityId) {
+    if (blocker !== undefined) {
       hitEntityId = blocker;
       impactX = point.x;
       impactY = point.y;

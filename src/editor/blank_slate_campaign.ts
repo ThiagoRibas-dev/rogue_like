@@ -1,6 +1,10 @@
-import { type CampaignData, type GenericSystemContent } from '../types/campaign.types.ts';
-import { loadCampaign, loadRulesetSystemContent } from '../core/loader.ts';
 import { CURRENT_SCHEMA_VERSION } from '../constants/campaign.constants.ts';
+import {
+  DEFAULT_CONSOLE_FRIENDLY_FIRE_POLICY,
+  DND35E_DEFAULT_FRIENDLY_FIRE_POLICY
+} from '../constants/friendly_fire.constants.ts';
+import { loadCampaign, loadRulesetSystemContent } from '../core/loader.ts';
+import { type CampaignData, type GenericSystemContent } from '../types/campaign.types.ts';
 import type { RulesetId } from '../types/ruleset.types.ts';
 
 /**
@@ -68,6 +72,9 @@ export function createBlankSlateCampaign(
           health_potion: 1
         },
         lootDropChance: 0
+      },
+      combat: {
+        friendlyFirePolicy: isDnD ? DND35E_DEFAULT_FRIENDLY_FIRE_POLICY : DEFAULT_CONSOLE_FRIENDLY_FIRE_POLICY
       }
     },
     theme: {
