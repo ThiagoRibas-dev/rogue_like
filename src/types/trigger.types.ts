@@ -295,6 +295,12 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     onFailureNodeId: z.string().optional(),
     successConsequences: z.array(z.record(z.string(), z.unknown())).optional(),
     failureConsequences: z.array(z.record(z.string(), z.unknown())).optional()
+  }),
+  z.object({
+    type: z.literal('execute_social_action'),
+    actionId: z.string().min(1),
+    targetId: z.string().optional(),
+    giftItemId: z.number().int().optional()
   })
 ]);
 

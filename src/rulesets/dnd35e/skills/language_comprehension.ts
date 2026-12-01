@@ -128,8 +128,17 @@ export function evaluateDnD35eLanguageComprehension(
   const nonVocalLanguage = speakerType !== undefined ? NON_VOCAL_CREATURE_TYPES[speakerType] : undefined;
   if (speakerType !== undefined && nonVocalLanguage !== undefined && !isIntelligentNonHumanoid) {
     const requiredTag = buildSpeakCreatureTypeTag(speakerType);
-    const langId = effectiveLanguageIds[0] ?? nonVocalLanguage;
-    if (listenerTags.includes(requiredTag) || listenerTags.includes(CONSOLE_TRAIT_TAG.Telepathy)) {
+    const langId = (effectiveLanguageIds[0] ?? nonVocalLanguage).trim().toLowerCase();
+    const directListenerLangs = new Set([
+      ...getActorKnownLanguages(state, listenerId),
+      ...(listenerDnd.languages ?? []).map((l) => l.trim().toLowerCase())
+    ]);
+    if (
+      listenerTags.includes(requiredTag) ||
+      listenerTags.includes(CONSOLE_TRAIT_TAG.Telepathy) ||
+      directListenerLangs.has(langId) ||
+      directListenerLangs.has(nonVocalLanguage)
+    ) {
       const reason = listenerTags.includes(CONSOLE_TRAIT_TAG.Telepathy)
         ? resolveTagComprehensionSourceName(state, listenerId, CONSOLE_TRAIT_TAG.Telepathy, 'Telepathy')
         : resolveTagComprehensionSourceName(
@@ -142,7 +151,7 @@ export function evaluateDnD35eLanguageComprehension(
         understood: true,
         canSpeakBack: true,
         activeLanguageId: langId,
-        comprehendedViaMagic: true,
+        comprehendedViaMagic: !directListenerLangs.has(langId) && !directListenerLangs.has(nonVocalLanguage),
         comprehensionReason: reason
       };
     }

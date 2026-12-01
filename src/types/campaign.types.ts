@@ -39,7 +39,10 @@ import {
   ReactionDefinitionSchema,
   ProceduralQuestTemplateSchema,
   RelationshipThresholdSchema,
-  PreferencePoolDefinitionSchema
+  PreferencePoolDefinitionSchema,
+  SocialActionDefinitionSchema,
+  DialogueSnippetRuleSchema,
+  BondTypeDefinitionSchema
 } from './campaign/social.ts';
 
 import {
@@ -100,6 +103,9 @@ export const CampaignDataSchema = z.object({
   occupations: z.record(z.string(), OccupationDefinitionSchema).default({}),
   schedules: z.record(z.string(), ScheduleTemplateSchema).default({}),
   preferencePools: z.record(z.string(), PreferencePoolDefinitionSchema).default({}),
+  socialActions: z.record(z.string(), SocialActionDefinitionSchema).default({}),
+  dialoguePools: z.record(z.string(), DialogueSnippetRuleSchema).default({}),
+  bondTypes: z.record(z.string(), BondTypeDefinitionSchema).default({}),
   nemesisHierarchies: z.record(z.string(), NemesisHierarchySchema).default({}),
   knowledgePropagation: z.array(KnowledgePropagationRuleSchema).default([]),
   rumorPropagation: z.array(RumorPropagationRuleSchema).default([]),

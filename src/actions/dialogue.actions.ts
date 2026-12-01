@@ -16,6 +16,7 @@ import { addMessage, MessageLogCategory } from '../systems/message.system.ts';
 import { applyConsequence } from '../systems/trigger.system.ts';
 import { resolveDialogueTree, startDialogue } from '../systems/dialogue.system.ts';
 import { transferKnowledge } from '../systems/knowledge.system.ts';
+import { composeProceduralDialogueLine } from '../systems/social/procedural_dialogue.ts';
 export { transferKnowledge };
 
 /**
@@ -49,9 +50,18 @@ export function processSelectDialogueOptionIntent(
   const option = node.options.find((o) => o.id === intent.optionId);
   if (!option) return { state, success: false };
 
-  // Evaluate actions
+  // Evaluate actions (clear any prior turn's textOverride first so only consequences of THIS option trigger routing)
   let nextState: GameState = {
     ...state,
+    ...(state.activeDialogue
+      ? {
+          activeDialogue: {
+            treeId: state.activeDialogue.treeId,
+            currentNodeId: state.activeDialogue.currentNodeId,
+            npcEntityId: state.activeDialogue.npcEntityId
+          }
+        }
+      : {}),
     events: [
       ...state.events,
       {
@@ -227,9 +237,14 @@ export function processAskAboutIntent(
     const targetNodeId = currentNode.onUnknownNodeId ?? currentNodeId;
     const targetNode = tree.nodes[targetNodeId];
 
-    const lines = npcMemory?.deflectionLines ?? DEFAULT_DEFLECTION_LINES;
-    const index = rng.getUniformInt(0, lines.length - 1);
-    const deflectionLine = lines[index] ?? DEFAULT_DEFLECTION_LINES[0]!;
+    let deflectionLine: string;
+    if (npcMemory?.deflectionLines && npcMemory.deflectionLines.length > 0) {
+      const index = rng.getUniformInt(0, npcMemory.deflectionLines.length - 1);
+      deflectionLine = npcMemory.deflectionLines[index] ?? DEFAULT_DEFLECTION_LINES[0]!;
+    } else {
+      const composed = composeProceduralDialogueLine(state, npcEntityId, intent.entityId, 'deflection');
+      deflectionLine = composed.ruleId !== 'fallback_empty' ? composed.text : DEFAULT_DEFLECTION_LINES[0]!;
+    }
 
     if (targetNode) {
       textOverride = targetNode.text.includes('{deflection}')

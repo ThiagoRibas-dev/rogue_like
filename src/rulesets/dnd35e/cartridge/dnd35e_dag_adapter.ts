@@ -1,6 +1,10 @@
 import { MOOD_BREAKING_MORALE_PENALTY, MOOD_ECSTATIC_MORALE_BONUS } from '../../../constants/personality.constants.ts';
 import { getComponent } from '../../../core/ecs.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import {
+  collectActiveBondTacticalSynergies,
+  computeBondSynergyCacheSignature
+} from '../../../systems/social/bond_synergies.ts';
 import { resolveAreaEnvironmentProfile } from '../../../systems/world_clock.system.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import {
@@ -144,6 +148,7 @@ interface CachedEntityDAGEntry {
   readonly envPhase: string;
   readonly envDay: number;
   readonly moodTier: MemoryComponent['moodTier'];
+  readonly bondSynergySignature: string;
   readonly fieldEntries: ReadonlyArray<ActiveFieldSnapshotEntry>;
   readonly result: DnD35EntityDAGResult | undefined;
 }
@@ -351,6 +356,7 @@ export function evaluateDnD35eEntityDAG(
   const factionRef = getComponent(state, entityId, ComponentType.Faction) as FactionComponent | undefined;
   const posRef = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
   const moodTier = (getComponent(state, entityId, ComponentType.Memory) as MemoryComponent | undefined)?.moodTier;
+  const bondSynergySignature = computeBondSynergyCacheSignature(state, entityId);
   const isSqueezing = posRef?.isSqueezing === true;
   const envProfile = resolveAreaEnvironmentProfile(state);
   const fieldEntries = getActiveFieldsForComponents(state);
@@ -387,6 +393,7 @@ export function evaluateDnD35eEntityDAG(
     cached.envPhase === envProfile.clock.phaseId &&
     cached.envDay === envProfile.clock.day &&
     cached.moodTier === moodTier &&
+    cached.bondSynergySignature === bondSynergySignature &&
     (!hasAnyFields || (cached.factionRef === factionRef && cached.posX === posX && cached.posY === posY)) &&
     areFieldSnapshotsEqual(cached.fieldEntries, fieldEntries) &&
     areEquippedItemsEqual(cached.equippedItemRefs, equippedItemRefs) &&
@@ -440,6 +447,7 @@ export function evaluateDnD35eEntityDAG(
     envPhase: envProfile.clock.phaseId,
     envDay: envProfile.clock.day,
     moodTier,
+    bondSynergySignature,
     fieldEntries,
     result
   });
@@ -681,6 +689,17 @@ function evaluateDnD35eEntityDAGInternal(
     pushMod('attack', MOOD_BREAKING_MORALE_PENALTY, 'morale', 'psychology_mood', 'psychology:mood/breaking', 'mundane');
     pushMod('saves', MOOD_BREAKING_MORALE_PENALTY, 'morale', 'psychology_mood', 'psychology:mood/breaking', 'mundane');
     pushMod('skills', MOOD_BREAKING_MORALE_PENALTY, 'morale', 'psychology_mood', 'psychology:mood/breaking', 'mundane');
+  }
+
+  for (const bondSynergy of collectActiveBondTacticalSynergies(state, entityId)) {
+    pushMod(
+      bondSynergy.targetStat as StatModifier['targetStat'],
+      bondSynergy.value,
+      bondSynergy.bonusType as StatModifier['bonusType'],
+      bondSynergy.sourceId,
+      bondSynergy.sourcePath,
+      'ex'
+    );
   }
 
   const activeStanceId = doctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial];

@@ -46,8 +46,9 @@ import {
   isPlayerControlledCompanion,
   processCompanionVerbIntent
 } from './companion_commands.system.ts';
-import { startDialogue } from './dialogue.system.ts';
+import { canActorEnterProceduralDialogue, startDialogue } from './dialogue.system.ts';
 import { processInteractIntent } from './intent.system.ts';
+import { getSocialActionDefinition } from './social/social_action_executor.ts';
 import { canIgniteLightEmitterItem, igniteLightEmitter, refuelLightEmitter } from './light_emitter.system.ts';
 import { canHarvestCorpseEntity, harvestCorpseEntity } from './corpse.system.ts';
 import { isAltarOrShrineEntity, prayAtAltarOrShrine } from './religion.system.ts';
@@ -270,7 +271,12 @@ export function processApplyIntent(
     );
   }
 
-  if (intent.verb === 'intimidate' || intent.verb === 'persuade' || intent.verb === 'feint') {
+  if (
+    intent.verb === 'intimidate' ||
+    intent.verb === 'persuade' ||
+    intent.verb === 'feint' ||
+    getSocialActionDefinition(state.campaign, intent.verb) !== undefined
+  ) {
     return processSocialIntent(state, intent);
   }
 
@@ -299,7 +305,8 @@ export function processApplyIntent(
               (id) =>
                 id !== intent.entityId &&
                 (getComponent(state, id, ComponentType.Dialogue) !== undefined ||
-                  isPlayerControlledCompanion(state, intent.entityId, id))
+                  isPlayerControlledCompanion(state, intent.entityId, id) ||
+                  canActorEnterProceduralDialogue(state, intent.entityId, id))
             )
           : undefined;
     if (targetEntityId === undefined) {
@@ -820,7 +827,11 @@ function collectRawValidVerbsForTarget(
     if (target.entityId !== sourceEntityId) {
       const targetDialogue = getComponent(state, target.entityId, ComponentType.Dialogue);
       const isCompanion = isPlayerControlledCompanion(state, sourceEntityId, target.entityId);
-      if ((targetDialogue !== undefined || isCompanion) && !isHostile(state, target.entityId, sourceEntityId)) {
+      const canProceduralTalk = canActorEnterProceduralDialogue(state, sourceEntityId, target.entityId);
+      if (
+        (targetDialogue !== undefined || isCompanion || canProceduralTalk) &&
+        !isHostile(state, target.entityId, sourceEntityId)
+      ) {
         validVerbs.add('talk');
       }
       const targetFighter = getComponent(state, target.entityId, ComponentType.Fighter) as FighterComponent | undefined;

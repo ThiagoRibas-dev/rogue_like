@@ -838,6 +838,49 @@ export interface RulesetContract {
    * so the active Cartridge can sanitize ruleset-specific lethal conditions or transient death state.
    */
   onActorResurrected?(state: GameState, entityId: EntityId): GameState;
+
+  /**
+   * Optional hook evaluating biological, ontological, or ruleset eligibility for a social interaction category
+   * (`'general' | 'romance' | 'intimacy' | 'reproduction' | 'taming'`, `§Q.1`).
+   */
+  evaluateInterpersonalEligibility?(
+    state: Readonly<GameState>,
+    initiatorId: EntityId,
+    targetId: EntityId,
+    category: 'general' | 'romance' | 'intimacy' | 'reproduction' | 'taming'
+  ): InterpersonalEligibilityResult;
+
+  /**
+   * Optional hook evaluating whether an interaction along an exclusivity dimension (`'emotional' | 'physical'`)
+   * between `initiatorId` and `targetId` breaches any existing bond held by either participant (`§Q.2`).
+   */
+  evaluateBondExclusivityBreach?(
+    state: Readonly<GameState>,
+    initiatorId: EntityId,
+    targetId: EntityId,
+    dimension: 'emotional' | 'physical'
+  ): ReadonlyArray<BondExclusivityBreach>;
+}
+
+/** Result of evaluating Cartridge interpersonal eligibility (`RulesetContract.evaluateInterpersonalEligibility`). */
+export interface InterpersonalEligibilityResult {
+  readonly allowed: boolean;
+  readonly reason?: string | undefined;
+}
+
+/** Detected bond exclusivity breach returned by `RulesetContract.evaluateBondExclusivityBreach` (`§Q.2`). */
+export interface BondExclusivityBreach {
+  readonly aggrievedPartnerId: EntityId;
+  readonly actorWhoBreachedId: EntityId;
+  readonly thirdPartyId: EntityId;
+  readonly bondKind: string;
+  readonly dimension: 'emotional' | 'physical';
+  readonly allowedScope: string;
+  readonly breachModifierId: string;
+  readonly breachModifierLabel: string;
+  readonly breachOpinionValue: number;
+  readonly breachAxisDeltas: Readonly<Record<string, number>>;
+  readonly witnessAddsPersonalGrudge: boolean;
 }
 
 /** Optional Cartridge overrides molding personal grudge penalties, forgiveness thresholds, and attitude step-downs. */

@@ -253,9 +253,6 @@ function handleDialogueKey(event: KeyboardEvent, state: GameState, playerEntityI
     tree?.languageId,
     treeId
   );
-  if (!comprehension.understood || !comprehension.canSpeakBack) {
-    return;
-  }
 
   const visibleOptions = node.options.filter((option) => {
     if (!option.conditions || option.conditions.length === 0) return true;
@@ -271,6 +268,9 @@ function handleDialogueKey(event: KeyboardEvent, state: GameState, playerEntityI
 
   const selectedOption = visibleOptions[numericSelection - 1];
   if (!selectedOption) return;
+  if (selectedOption.nonVerbal !== true && (!comprehension.understood || !comprehension.canSpeakBack)) {
+    return;
+  }
 
   event.preventDefault();
   queuePlayerIntent({

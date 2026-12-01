@@ -80,6 +80,18 @@ export interface SocialBondInput {
   readonly bondKind: string;
   readonly strength: number;
   readonly roleTags?: ReadonlyArray<string> | undefined;
+  readonly exclusivityScope?: string | undefined;
+}
+
+/** Patch payload for updating URR-style conversation patience, action cooldowns, and encounter momentum on a directed edge. */
+export interface DirectedSocialEdgeConversationPatch {
+  readonly currentPatience?: number | undefined;
+  readonly lastPatienceUpdatedHour?: number | undefined;
+  readonly patienceExhaustedUntilHour?: number | undefined;
+  readonly clearPatienceExhaustedUntilHour?: boolean | undefined;
+  readonly actionCooldownsUntilHour?: Readonly<Record<string, number>> | undefined;
+  readonly encounterPositiveMomentum?: number | undefined;
+  readonly interactionKind?: string | undefined;
 }
 
 /** Context stamped onto `DirectedSocialEdge.targetMemorial` when a target actor dies. */
@@ -393,11 +405,13 @@ export function addOrUpdateSocialBond(
   if (existingIdx >= 0) {
     const existing = edge.bonds[existingIdx]!;
     const mergedTags = bond.roleTags !== undefined ? [...bond.roleTags] : existing.roleTags;
+    const mergedScope = bond.exclusivityScope !== undefined ? bond.exclusivityScope : existing.exclusivityScope;
     const updated: BondSlotRecord = {
       bondKind: bond.bondKind,
       strength: clampedStrength,
       establishedTurn: existing.establishedTurn,
-      ...(mergedTags !== undefined ? { roleTags: mergedTags } : {})
+      ...(mergedTags !== undefined ? { roleTags: mergedTags } : {}),
+      ...(mergedScope !== undefined ? { exclusivityScope: mergedScope } : {})
     };
     nextBonds = edge.bonds.map((b, idx) => (idx === existingIdx ? updated : b));
   } else {
@@ -405,7 +419,8 @@ export function addOrUpdateSocialBond(
       bondKind: bond.bondKind,
       strength: clampedStrength,
       establishedTurn: currentTurn,
-      ...(bond.roleTags !== undefined ? { roleTags: [...bond.roleTags] } : {})
+      ...(bond.roleTags !== undefined ? { roleTags: [...bond.roleTags] } : {}),
+      ...(bond.exclusivityScope !== undefined ? { exclusivityScope: bond.exclusivityScope } : {})
     };
     nextBonds = [...edge.bonds, created];
   }
@@ -415,6 +430,74 @@ export function addOrUpdateSocialBond(
     bonds: nextBonds,
     lastInteractionTurn: currentTurn
   });
+}
+
+/**
+ * Purely updates URR-style conversation patience, per-action cooldowns, and AwSW-style encounter momentum
+ * on the directed edge `observerId -> targetId`.
+ *
+ * @param state Current immutable GameState.
+ * @param observerId Actor owning the directed edge (typically the NPC being spoken to).
+ * @param targetId Target actor EntityId (typically the initiator).
+ * @param patch Conversation patience, cooldown, and momentum fields to update.
+ * @returns Updated GameState.
+ */
+export function updateDirectedSocialEdgeConversationState(
+  state: GameState,
+  observerId: EntityId,
+  targetId: EntityId,
+  patch: Readonly<DirectedSocialEdgeConversationPatch>
+): GameState {
+  if (observerId === targetId) return state;
+
+  const currentTurn = state.globalTurn ?? 0;
+  const graph =
+    (getComponent(state, observerId, ComponentType.SocialGraph) as SocialGraphComponent | undefined) ??
+    createDefaultSocialGraphComponent();
+  const edge = getOrCreateSocialEdge(graph, targetId, currentTurn);
+
+  const nextInteractionCounts: Readonly<Record<string, number>> | undefined =
+    patch.interactionKind !== undefined
+      ? {
+          ...(edge.interactionCounts ?? {}),
+          [patch.interactionKind]: (edge.interactionCounts?.[patch.interactionKind] ?? 0) + 1
+        }
+      : edge.interactionCounts;
+
+  const nextPatience = patch.currentPatience !== undefined ? patch.currentPatience : edge.currentPatience;
+  const nextPatienceHour =
+    patch.lastPatienceUpdatedHour !== undefined ? patch.lastPatienceUpdatedHour : edge.lastPatienceUpdatedHour;
+  const nextExhaustedUntil = patch.clearPatienceExhaustedUntilHour
+    ? undefined
+    : patch.patienceExhaustedUntilHour !== undefined
+      ? patch.patienceExhaustedUntilHour
+      : edge.patienceExhaustedUntilHour;
+  const nextCooldowns =
+    patch.actionCooldownsUntilHour !== undefined ? patch.actionCooldownsUntilHour : edge.actionCooldownsUntilHour;
+  const nextMomentum =
+    patch.encounterPositiveMomentum !== undefined ? patch.encounterPositiveMomentum : edge.encounterPositiveMomentum;
+
+  const {
+    patienceExhaustedUntilHour: _oldExhausted,
+    currentPatience: _oldPatience,
+    lastPatienceUpdatedHour: _oldPatienceHour,
+    actionCooldownsUntilHour: _oldCooldowns,
+    encounterPositiveMomentum: _oldMomentum,
+    ...restEdge
+  } = edge;
+
+  const updatedEdge: DirectedSocialEdge = {
+    ...restEdge,
+    lastInteractionTurn: currentTurn,
+    ...(nextInteractionCounts !== undefined ? { interactionCounts: nextInteractionCounts } : {}),
+    ...(nextPatience !== undefined ? { currentPatience: nextPatience } : {}),
+    ...(nextPatienceHour !== undefined ? { lastPatienceUpdatedHour: nextPatienceHour } : {}),
+    ...(nextExhaustedUntil !== undefined ? { patienceExhaustedUntilHour: nextExhaustedUntil } : {}),
+    ...(nextCooldowns !== undefined ? { actionCooldownsUntilHour: nextCooldowns } : {}),
+    ...(nextMomentum !== undefined ? { encounterPositiveMomentum: nextMomentum } : {})
+  };
+
+  return writeSocialEdge(state, observerId, graph, updatedEdge);
 }
 
 /**

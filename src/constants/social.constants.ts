@@ -277,3 +277,144 @@ export const STAT_TARGET_GRUDGE_FORGIVENESS_THRESHOLD = 'grudge_forgiveness_thre
 
 /** Default HP restoration ratio (`1.0` = full HP) when `restoreDeceasedActorToWorld` omits explicit HP options. */
 export const DEFAULT_RESURRECTION_HP_RATIO = 1;
+
+/** Canonical dialogue tree ID synthesized for the Stage 1 Dynamic Dialogue Hub (`§P.1`). */
+export const PROCEDURAL_HUB_DIALOGUE_ID = '__procedural_hub__' as const;
+
+/** Root node ID within the synthesized Stage 1 Dynamic Dialogue Hub. */
+export const PROCEDURAL_HUB_ROOT_NODE_ID = 'hub_root' as const;
+
+/** Social & personal branch node ID within the synthesized Stage 1 Dynamic Dialogue Hub. */
+export const PROCEDURAL_HUB_SOCIAL_BRANCH_NODE_ID = 'hub_social_branch' as const;
+
+/** Gift selection branch node ID within the synthesized Stage 1 Dynamic Dialogue Hub. */
+export const PROCEDURAL_HUB_GIFT_BRANCH_NODE_ID = 'hub_gift_branch' as const;
+
+/** Baseline URR-style conversation patience capacity when an edge has no `currentPatience` initialized (`100`). */
+export const DEFAULT_CONVERSATION_PATIENCE_MAX = 100;
+
+/** Minimum conversation patience floor (`0`) below which an NPC refuses further social actions until recovery. */
+export const CONVERSATION_PATIENCE_FLOOR = 0;
+
+/** Default recovery lockout window in world hours when an NPC's conversation patience reaches 0 (`4` hours). */
+export const DEFAULT_PATIENCE_EXHAUSTION_LOCKOUT_HOURS = 4;
+
+/** Patience restored per elapsed world hour when not locked out (`25` points/hour). */
+export const PATIENCE_RECOVERY_PER_WORLD_HOUR = 25;
+
+/** Default maximum 3D LoS witness check distance (in tiles) for spatial privacy evaluation (`8` tiles). */
+export const DEFAULT_PRIVACY_MAX_WITNESS_DISTANCE_TILES = 8;
+
+/** Fallback witness proximity radius (in tiles) under `'relaxed_room'` privacy mode when no room bounds exist (`2` tiles). */
+export const RELAXED_PRIVACY_UNBOUNDED_WITNESS_RADIUS_TILES = 2;
+
+/** Default maximum tactical bond synergy range (in tiles) when not overridden by `BondTypeDefinition` (`3` tiles). */
+export const DEFAULT_BOND_SYNERGY_MAX_RANGE_TILES = 3;
+
+/** Default maximum tactical rivalry synergy range (in tiles) (`5` tiles). */
+export const DEFAULT_RIVAL_BOND_SYNERGY_MAX_RANGE_TILES = 5;
+
+/** Minimum Intelligent creature INT score threshold in D&D 3.5e for sentient romance/intimacy consent (`3`). */
+export const DND35E_SENTIENT_CONSENT_MIN_INT = 3;
+
+/** Default bond strength assigned when a social action establishes a new relationship bond (`75`). */
+export const DEFAULT_GRANTED_BOND_STRENGTH = 75;
+
+/** Default timed opinion modifier duration (in turns) for social action impressions (`400` turns). */
+export const DEFAULT_SOCIAL_ACTION_MODIFIER_DURATION_TURNS = 400;
+
+/** Default daily decay rate for timed opinion modifiers created by social actions (`5` points/day). */
+export const DEFAULT_SOCIAL_ACTION_MODIFIER_DECAY_PER_DAY = 5;
+
+/** Default maximum stack count for timed opinion modifiers created by social actions (`3`). */
+export const DEFAULT_SOCIAL_ACTION_MODIFIER_MAX_STACKS = 3;
+
+/** Default timed opinion modifier duration (in turns) for exclusivity breach / betrayal impressions (`1200` turns). */
+export const DEFAULT_EXCLUSIVITY_BREACH_MODIFIER_DURATION_TURNS = 1200;
+
+/** Default opinion penalty applied to an aggrieved partner when a bond exclusivity clause is breached (`-45`). */
+export const DEFAULT_EXCLUSIVITY_BREACH_OPINION_PENALTY = -45;
+
+/** Default resentment axis gain on an aggrieved partner when a bond exclusivity clause is breached (`45`). */
+export const DEFAULT_EXCLUSIVITY_BREACH_RESENTMENT_DELTA = 45;
+
+/** Default affection axis loss on an aggrieved partner when a bond exclusivity clause is breached (`-35`). */
+export const DEFAULT_EXCLUSIVITY_BREACH_AFFECTION_DELTA = -35;
+
+/** Default loyalty axis loss on an aggrieved partner when a bond exclusivity clause is breached (`-40`). */
+export const DEFAULT_EXCLUSIVITY_BREACH_LOYALTY_DELTA = -40;
+
+/** Minimum affinity weight in `PreferencesComponent.tagAffinities` qualifying a gifted item as `'loved'` (`40`). */
+export const GIFT_PREFERENCE_LOVED_MIN_AFFINITY = 40;
+
+/** Minimum affinity weight in `PreferencesComponent.tagAffinities` qualifying a gifted item as `'liked'` (`10`). */
+export const GIFT_PREFERENCE_LIKED_MIN_AFFINITY = 10;
+
+/** Maximum affinity weight in `PreferencesComponent.tagAffinities` qualifying a gifted item as `'disliked'` (`-10`). */
+export const GIFT_PREFERENCE_DISLIKED_MAX_AFFINITY = -10;
+
+/** Specificity score multiplier per `priority` unit on a `DialogueSnippetRule` (`10`). */
+export const DIALOGUE_RULE_PRIORITY_WEIGHT = 10;
+
+/** Specificity score bonus per matched mandatory `allOf` predicate on a `DialogueSnippetRule` (`15`). */
+export const DIALOGUE_RULE_ALL_OF_PREDICATE_WEIGHT = 15;
+
+/** Alias for {@link PROCEDURAL_HUB_SOCIAL_BRANCH_NODE_ID}. */
+export const PROCEDURAL_HUB_SOCIAL_NODE_ID = PROCEDURAL_HUB_SOCIAL_BRANCH_NODE_ID;
+
+/** Alias for {@link PROCEDURAL_HUB_GIFT_BRANCH_NODE_ID}. */
+export const PROCEDURAL_HUB_GIFT_NODE_ID = PROCEDURAL_HUB_GIFT_BRANCH_NODE_ID;
+
+/** Alias for {@link DEFAULT_CONVERSATION_PATIENCE_MAX}. */
+export const DEFAULT_MAX_SOCIAL_PATIENCE = DEFAULT_CONVERSATION_PATIENCE_MAX;
+
+/** Alias for {@link DEFAULT_PATIENCE_EXHAUSTION_LOCKOUT_HOURS}. */
+export const DEFAULT_PATIENCE_LOCKOUT_HOURS = DEFAULT_PATIENCE_EXHAUSTION_LOCKOUT_HOURS;
+
+/** Alias for {@link PATIENCE_RECOVERY_PER_WORLD_HOUR}. */
+export const DEFAULT_PATIENCE_RECOVERY_PER_HOUR = PATIENCE_RECOVERY_PER_WORLD_HOUR;
+
+/** Alias for {@link DEFAULT_EXCLUSIVITY_BREACH_OPINION_PENALTY}. */
+export const EXCLUSIVITY_BREACH_OPINION_DELTA = DEFAULT_EXCLUSIVITY_BREACH_OPINION_PENALTY;
+
+/** Alias for {@link DEFAULT_EXCLUSIVITY_BREACH_RESENTMENT_DELTA}. */
+export const EXCLUSIVITY_BREACH_RESENTMENT_DELTA = DEFAULT_EXCLUSIVITY_BREACH_RESENTMENT_DELTA;
+
+/** Alias for {@link DEFAULT_EXCLUSIVITY_BREACH_LOYALTY_DELTA}. */
+export const EXCLUSIVITY_BREACH_LOYALTY_DELTA = DEFAULT_EXCLUSIVITY_BREACH_LOYALTY_DELTA;
+
+/** Alias for {@link GIFT_PREFERENCE_LOVED_MIN_AFFINITY}. */
+export const GIFT_LOVED_AFFINITY_THRESHOLD = GIFT_PREFERENCE_LOVED_MIN_AFFINITY;
+
+/** Alias for {@link GIFT_PREFERENCE_LIKED_MIN_AFFINITY}. */
+export const GIFT_LIKED_AFFINITY_THRESHOLD = GIFT_PREFERENCE_LIKED_MIN_AFFINITY;
+
+/** Alias for {@link GIFT_PREFERENCE_DISLIKED_MAX_AFFINITY}. */
+export const GIFT_DISLIKED_AFFINITY_THRESHOLD = GIFT_PREFERENCE_DISLIKED_MAX_AFFINITY;
+
+/** Affection axis gain when an actor receives a gift matching a `'loved'` preference tag (`+18`). */
+export const GIFT_LOVED_AFFECTION_DELTA = 18;
+
+/** Timed opinion modifier value when an actor receives a `'loved'` gift (`+25`). */
+export const GIFT_LOVED_OPINION_DELTA = 25;
+
+/** Affection axis gain when an actor receives a `'liked'` or neutral gift (`+8`). */
+export const GIFT_LIKED_AFFECTION_DELTA = 8;
+
+/** Timed opinion modifier value when an actor receives a `'liked'` or neutral gift (`+12`). */
+export const GIFT_LIKED_OPINION_DELTA = 12;
+
+/** Affection axis loss when an actor receives a `'disliked'` or taboo gift (`-12`). */
+export const GIFT_DISLIKED_AFFECTION_DELTA = -12;
+
+/** Resentment axis gain when an actor receives a `'disliked'` or taboo gift (`+15`). */
+export const GIFT_DISLIKED_RESENTMENT_DELTA = 15;
+
+/** Timed opinion modifier penalty when an actor receives a `'disliked'` or taboo gift (`-20`). */
+export const GIFT_DISLIKED_OPINION_DELTA = -20;
+
+/** Alias for {@link DIALOGUE_RULE_PRIORITY_WEIGHT}. */
+export const RUSKIN_PRIORITY_SCORE_WEIGHT = DIALOGUE_RULE_PRIORITY_WEIGHT;
+
+/** Alias for {@link DIALOGUE_RULE_ALL_OF_PREDICATE_WEIGHT}. */
+export const RUSKIN_PREDICATE_SPECIFICITY_WEIGHT = DIALOGUE_RULE_ALL_OF_PREDICATE_WEIGHT;

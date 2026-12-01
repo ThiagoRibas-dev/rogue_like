@@ -69,6 +69,8 @@ import {
 } from './skills/trade_social_checks.ts';
 import { evaluateDnD35eLanguageComprehension } from './skills/language_comprehension.ts';
 import {
+  evaluateDnD35eBondExclusivityBreach,
+  evaluateDnD35eInterpersonalEligibility,
   evaluateDnD35eSocialInsightAccess,
   projectDnD35eAttitudeFromOpinion,
   resolveDnD35eActorDeathDisposition,
@@ -778,5 +780,7 @@ export const dnd35eRulesetContract: RulesetContract = {
   evaluateSocialInsightAccess: evaluateDnD35eSocialInsightAccess,
   resolveActorDeathDisposition: resolveDnD35eActorDeathDisposition,
   resolveGrudgePolicy: resolveDnD35eGrudgePolicy,
-  onActorResurrected: sanitizeDnD35eResurrectedActor
+  onActorResurrected: sanitizeDnD35eResurrectedActor,
+  evaluateInterpersonalEligibility: evaluateDnD35eInterpersonalEligibility,
+  evaluateBondExclusivityBreach: evaluateDnD35eBondExclusivityBreach
 };

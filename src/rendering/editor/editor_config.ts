@@ -87,10 +87,13 @@ export const CAMPAIGN_CATEGORY_META: Readonly<Record<keyof CampaignData, Campaig
   occupations: { groupId: 'actors', label: 'Occupations' },
   schedules: { groupId: 'actors', label: 'Schedules' },
   preferencePools: { groupId: 'actors', label: 'Preference Pools' },
+  bondTypes: { groupId: 'actors', label: 'Bond Types' },
+  socialActions: { groupId: 'actors', label: 'Social Actions' },
   relationshipThresholds: { groupId: 'actors', label: 'Relation Thresholds' },
   factions: { groupId: 'actors', label: 'Faction Matrix', customPanel: true },
 
   dialogues: { groupId: 'narrative', label: 'Dialogues' },
+  dialoguePools: { groupId: 'narrative', label: 'Dialogue Pools' },
   quests: { groupId: 'narrative', label: 'Quests' },
   questTemplates: { groupId: 'narrative', label: 'Quest Templates' },
   knowledgePropagation: { groupId: 'narrative', label: 'Knowledge Rules' },

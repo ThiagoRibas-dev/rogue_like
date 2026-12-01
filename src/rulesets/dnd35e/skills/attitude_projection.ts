@@ -4,6 +4,7 @@ import {
   DEFAULT_ATTITUDE_INDIFFERENT_MAX_OPINION,
   DEFAULT_ATTITUDE_UNFRIENDLY_MAX_OPINION,
   DEFAULT_DIPLOMACY_OPINION_STEP_BONUS,
+  DND35E_SENTIENT_CONSENT_MIN_INT,
   GRUDGE_FORGIVENESS_OPINION_THRESHOLD,
   GRUDGE_OPINION_PENALTY,
   OPINION_MOD_DIPLOMACY_DECAY_PER_DAY,
@@ -22,8 +23,14 @@ import {
   TAG_PREFIX_ATTITUDE_FLOOR
 } from '../../../constants/social.constants.ts';
 import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import {
+  evaluateBaselineBondExclusivityBreaches,
+  evaluateBaselineInterpersonalEligibility,
+  isBeastOrNonVerbalCreature
+} from '../../../systems/social/exclusivity.ts';
 import { reconcileGrudgeIfForgiven } from '../../../systems/social/opinion_calculator.ts';
 import { addOpinionModifier, getDiscoveredSocialInsight } from '../../../systems/social/social_graph.system.ts';
+import type { ExclusivityDimension, InterpersonalEligibilityCategory } from '../../../types/campaign/social.ts';
 import {
   type AttitudeTier,
   ComponentType,
@@ -35,7 +42,9 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type {
   ActorDeathDispositionResult,
   AttitudeProjectionResult,
+  BondExclusivityBreach,
   GrudgePolicyResult,
+  InterpersonalEligibilityResult,
   SocialInsightAccessResult
 } from '../../../types/ruleset.types.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers.ts';
@@ -473,4 +482,126 @@ export function applyDnD35eDiplomacyAttitudeShift(
   }
 
   return nextState;
+}
+
+const DND35E_NON_REPRODUCTIVE_CREATURE_TYPES: ReadonlySet<string> = new Set<string>([
+  'undead',
+  'construct',
+  'ooze',
+  'elemental'
+]);
+
+const DND35E_TAMEABLE_CREATURE_TYPES: ReadonlySet<string> = new Set<string>([
+  'animal',
+  'magical_beast',
+  'vermin',
+  'plant'
+]);
+
+/**
+ * Evaluates D&D 3.5e Cartridge interpersonal eligibility for `initiatorId -> targetId` across
+ * `'general' | 'romance' | 'intimacy' | 'reproduction' | 'taming'`:
+ * - Mindless creatures (`INT === null`) or non-sentient creatures (`INT < 3`) cannot enter `'romance'`
+ *   or `'intimacy'` (sentient consent invariant).
+ * - `'taming'` is restricted to beasts / non-speaking fauna (`animal`, `magical_beast`, `vermin`, `plant`,
+ *   or Console beast tags).
+ * - `'reproduction'` excludes non-biological creature types (`undead`, `construct`, `ooze`, `elemental`)
+ *   unless `rules.lifeSim.fertilityMode === 'narrative_blessing'`.
+ *
+ * @param state Current readonly GameState.
+ * @param initiatorId Initiating actor EntityId.
+ * @param targetId Target actor EntityId.
+ * @param category Eligibility category being evaluated.
+ * @returns Structured `InterpersonalEligibilityResult`.
+ */
+export function evaluateDnD35eInterpersonalEligibility(
+  state: Readonly<GameState>,
+  initiatorId: EntityId,
+  targetId: EntityId,
+  category: InterpersonalEligibilityCategory
+): InterpersonalEligibilityResult {
+  const targetDnd = getDnD35EntityData(state as GameState, targetId);
+  const initiatorDnd = getDnD35EntityData(state as GameState, initiatorId);
+  const targetType = targetDnd.creatureType;
+  const targetInt = targetDnd.abilityScores?.int?.base;
+  const initiatorInt = initiatorDnd.abilityScores?.int?.base;
+  const targetName = resolveEntityDisplayName(state, targetId, 'Target');
+
+  if (category === 'taming') {
+    const generalCheck = evaluateBaselineInterpersonalEligibility(state, initiatorId, targetId, 'general');
+    if (
+      !generalCheck.allowed &&
+      generalCheck.reason !== 'Mindless creatures cannot engage in interpersonal relationships.'
+    ) {
+      return generalCheck;
+    }
+    const isTameableType =
+      (targetType !== undefined && DND35E_TAMEABLE_CREATURE_TYPES.has(targetType)) ||
+      isBeastOrNonVerbalCreature(state, targetId);
+    if (!isTameableType) {
+      return {
+        allowed: false,
+        reason: `${targetName} is not a beast or wild creature that can be soothed or tamed.`
+      };
+    }
+    return { allowed: true };
+  }
+
+  if (category === 'romance' || category === 'intimacy') {
+    const targetNonSentient =
+      targetInt === null ||
+      (targetInt !== undefined && targetInt < DND35E_SENTIENT_CONSENT_MIN_INT) ||
+      targetType === 'animal' ||
+      targetType === 'vermin' ||
+      targetType === 'ooze';
+    if (targetNonSentient) {
+      return {
+        allowed: false,
+        reason: `${targetName} lacks sentient sapience (INT >= ${DND35E_SENTIENT_CONSENT_MIN_INT}) for romantic or intimate consent.`
+      };
+    }
+    const initiatorNonSentient =
+      initiatorInt === null || (initiatorInt !== undefined && initiatorInt < DND35E_SENTIENT_CONSENT_MIN_INT);
+    if (initiatorNonSentient) {
+      return {
+        allowed: false,
+        reason: `Initiator lacks sentient sapience (INT >= ${DND35E_SENTIENT_CONSENT_MIN_INT}) for romantic or intimate consent.`
+      };
+    }
+  }
+
+  if (category === 'reproduction') {
+    const fertilityMode = state.campaign?.rules?.lifeSim?.fertilityMode ?? 'biological_simulation';
+    if (
+      fertilityMode !== 'narrative_only' &&
+      targetType !== undefined &&
+      DND35E_NON_REPRODUCTIVE_CREATURE_TYPES.has(targetType)
+    ) {
+      return {
+        allowed: false,
+        reason: `${targetName} (${targetType}) cannot reproduce biologically.`
+      };
+    }
+  }
+
+  return evaluateBaselineInterpersonalEligibility(state, initiatorId, targetId, category);
+}
+
+/**
+ * Evaluates D&D 3.5e Cartridge bond exclusivity breaches by delegating to the declarative
+ * multi-dimensional exclusivity evaluator (`evaluateBaselineBondExclusivityBreaches`).
+ *
+ * @param state Current readonly GameState.
+ * @param actorId Actor initiating or accepting the romantic/intimate action.
+ * @param candidatePartnerId New partner EntityId.
+ * @param dimension Exclusivity dimension (`'emotional' | 'physical'`).
+ * @returns Readonly array of detected `BondExclusivityBreach` entries.
+ */
+export function evaluateDnD35eBondExclusivityBreach(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  candidatePartnerId: EntityId,
+  dimension: ExclusivityDimension
+): ReadonlyArray<BondExclusivityBreach> {
+  return evaluateBaselineBondExclusivityBreaches(state, actorId, candidatePartnerId, dimension);
 }

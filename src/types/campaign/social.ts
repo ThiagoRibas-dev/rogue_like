@@ -227,3 +227,220 @@ export const PreferencePoolDefinitionSchema = z.object({
 });
 /** Inferred type for a preference pool definition. */
 export type PreferencePoolDefinition = z.infer<typeof PreferencePoolDefinitionSchema>;
+
+/** Zod enum for multi-dimensional relationship exclusivity dimensions (`§Q.2`). */
+export const ExclusivityDimensionSchema = z.enum(['emotional', 'physical']);
+/** Inferred type for an exclusivity dimension. */
+export type ExclusivityDimension = z.infer<typeof ExclusivityDimensionSchema>;
+
+/**
+ * Zod enum for declarative relationship exclusivity scopes (`§Q.2`).
+ * Monogamy (`'strict_dyad'`) is never assumed by default unless declared by the bond or culture.
+ */
+export const ExclusivityAllowedScopeSchema = z.enum([
+  'none',
+  'strict_dyad',
+  'within_household',
+  'within_clan_or_faction',
+  'within_culture',
+  'rank_asymmetric'
+]);
+/** Inferred type for an allowed exclusivity scope. */
+export type ExclusivityAllowedScope = z.infer<typeof ExclusivityAllowedScopeSchema>;
+
+/** Zod schema for a single declarative exclusivity clause on a `BondTypeDefinition`. */
+export const ExclusivityClauseSchema = z
+  .object({
+    dimension: ExclusivityDimensionSchema,
+    allowedScope: ExclusivityAllowedScopeSchema.default('none'),
+    maxPartners: z.number().int().positive().optional(),
+    requiredPartnerSocialRankMaxOffset: z.number().int().optional(),
+    breachModifierId: z.string().min(1).default('exclusivity_betrayal'),
+    breachModifierLabel: z.string().min(1).default('Betrayed relationship exclusivity'),
+    breachOpinionValue: z.number().int().max(0).default(-45),
+    breachAxisDeltas: z.record(z.string(), z.number().int()).default({
+      affection: -35,
+      loyalty: -40,
+      resentment: 45
+    }),
+    witnessAddsPersonalGrudge: z.boolean().default(true)
+  })
+  .strict();
+/** Inferred type for a bond exclusivity clause. */
+export type ExclusivityClause = z.infer<typeof ExclusivityClauseSchema>;
+
+/** Zod schema for a D&D 3.5e typed `StatModifier` entry granted by a nearby bonded partner (`Rule #19`). */
+export const BondTacticalStatModifierSpecSchema = z
+  .object({
+    target: z.string().min(1),
+    value: z.number(),
+    type: z.string().min(1).default('morale')
+  })
+  .strict();
+/** Inferred type for a bond tactical stat modifier specification. */
+export type BondTacticalStatModifierSpec = z.infer<typeof BondTacticalStatModifierSpecSchema>;
+
+/** Zod schema for a Wildermyth-style tactical combat synergy granted when fighting near a bonded actor (`§R`). */
+export const BondTacticalSynergyDefinitionSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    maxRangeTiles: z.number().int().positive().default(3),
+    requirePartnerInjured: z.boolean().optional(),
+    dnd35eModifiers: z.array(BondTacticalStatModifierSpecSchema).default([]),
+    classicAttackBonus: z.number().int().default(0),
+    classicDefenseBonus: z.number().int().default(0)
+  })
+  .strict();
+/** Inferred type for a bond tactical synergy definition. */
+export type BondTacticalSynergyDefinition = z.infer<typeof BondTacticalSynergyDefinitionSchema>;
+
+/** Zod schema for a declarative relationship bond type in `bond_types.json` (`bondTypes`). */
+export const BondTypeDefinitionSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    category: z.enum(['platonic', 'romantic', 'familial', 'feudal', 'adversarial']).default('platonic'),
+    polarity: z.enum(['positive', 'negative', 'neutral']).default('positive'),
+    reciprocalByDefault: z.boolean().default(true),
+    defaultStrength: z.number().int().min(0).max(100).default(75),
+    roleTags: z.array(z.string()).default([]),
+    exclusivityClauses: z.array(ExclusivityClauseSchema).default([]),
+    tacticalSynergies: z.array(BondTacticalSynergyDefinitionSchema).default([])
+  })
+  .strict();
+/** Inferred type for a bond type definition. */
+export type BondTypeDefinition = z.infer<typeof BondTypeDefinitionSchema>;
+
+/** Zod enum for Cartridge interpersonal eligibility categories (`RulesetContract.evaluateInterpersonalEligibility`). */
+export const InterpersonalEligibilityCategorySchema = z.enum([
+  'general',
+  'romance',
+  'intimacy',
+  'reproduction',
+  'taming'
+]);
+/** Inferred type for an interpersonal eligibility category. */
+export type InterpersonalEligibilityCategory = z.infer<typeof InterpersonalEligibilityCategorySchema>;
+
+/** Zod enum for high-level social action categories. */
+export const SocialActionCategorySchema = z.enum([
+  'conversational',
+  'friendly',
+  'empathetic',
+  'romantic',
+  'intimate',
+  'coercive',
+  'hostile',
+  'tactical',
+  'gift',
+  'beast'
+]);
+/** Inferred type for a social action category. */
+export type SocialActionCategory = z.infer<typeof SocialActionCategorySchema>;
+
+/** Zod schema for a timed opinion modifier emitted by a social action outcome. */
+export const SocialActionTimedModifierSpecSchema = z
+  .object({
+    modifierId: z.string().min(1),
+    label: z.string().min(1),
+    value: z.number().int(),
+    decayPerDay: z.number().nonnegative().default(2),
+    maxStacks: z.number().int().positive().optional()
+  })
+  .strict();
+
+/** Zod schema for a bond grant emitted by a social action outcome. */
+export const SocialActionBondGrantSpecSchema = z
+  .object({
+    bondKind: z.string().min(1),
+    strength: z.number().int().min(0).max(100).default(75),
+    reciprocal: z.boolean().default(true)
+  })
+  .strict();
+
+/** Zod schema for a directed axis, bond, and timed opinion modifier outcome produced by a social action. */
+export const SocialActionOpinionOutcomeSchema = z
+  .object({
+    axisDeltas: z.record(z.string(), z.number().int()).optional(),
+    opinionModifier: SocialActionTimedModifierSpecSchema.optional(),
+    addBond: SocialActionBondGrantSpecSchema.optional(),
+    removeBondKind: z.string().min(1).optional()
+  })
+  .strict();
+/** Inferred type for a social action opinion outcome. */
+export type SocialActionOpinionOutcome = z.infer<typeof SocialActionOpinionOutcomeSchema>;
+
+/** Zod schema for a declarative social action in `social_actions.json` (`socialActions`). */
+export const SocialActionDefinitionSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    description: z.string().min(1).optional(),
+    category: SocialActionCategorySchema,
+    eligibilityCategory: InterpersonalEligibilityCategorySchema.default('general'),
+    exclusivityDimension: ExclusivityDimensionSchema.optional(),
+    skillId: z.string().min(1).optional(),
+    resistanceFacetKey: z.string().min(1).optional(),
+    baseDc: z.number().int().optional(),
+    patienceCost: z.number().int().min(0).default(15),
+    cooldownHours: z.number().min(0).default(0),
+    requiresPrivacy: z.boolean().default(false),
+    minEncounterMomentum: z.number().int().min(0).optional(),
+    minOpinion: z.number().int().min(-100).max(100).optional(),
+    requiredAxesMin: z.record(z.string(), z.number().int()).optional(),
+    requiredAxesMax: z.record(z.string(), z.number().int()).optional(),
+    requiredBondsAny: z.array(z.string().min(1)).optional(),
+    forbiddenBondsAny: z.array(z.string().min(1)).optional(),
+    consumesItemFromInventory: z.boolean().default(false),
+    nonVerbal: z.boolean().default(false),
+    onSuccess: SocialActionOpinionOutcomeSchema.optional(),
+    onFailure: SocialActionOpinionOutcomeSchema.optional()
+  })
+  .strict();
+/** Inferred type for a declarative social action definition. */
+export type SocialActionDefinition = z.infer<typeof SocialActionDefinitionSchema>;
+
+/** Comparison operators supported by Stage 2 Ruskin `DialogueFactPredicateSchema`. */
+export const DialogueFactOperatorSchema = z.enum(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'includes', 'not_includes']);
+/** Inferred type for a dialogue fact predicate operator. */
+export type DialogueFactOperator = z.infer<typeof DialogueFactOperatorSchema>;
+
+/** Single predicate matching a key in the 11-building-block `DialogueContextFactBag`. */
+export const DialogueFactPredicateSchema = z
+  .object({
+    factKey: z.string().min(1),
+    op: DialogueFactOperatorSchema,
+    value: z.union([z.string(), z.number(), z.boolean()])
+  })
+  .strict();
+/** Inferred type for a dialogue fact predicate. */
+export type DialogueFactPredicate = z.infer<typeof DialogueFactPredicateSchema>;
+
+/** Weighted fuzzy boost predicate for Stage 2 Ruskin dialogue rule scoring (`§P.2`). */
+export const WeightedDialogueFactPredicateSchema = z
+  .object({
+    predicate: DialogueFactPredicateSchema,
+    weight: z.number()
+  })
+  .strict();
+/** Inferred type for a weighted dialogue fact predicate. */
+export type WeightedDialogueFactPredicate = z.infer<typeof WeightedDialogueFactPredicateSchema>;
+
+/** Zod schema for a Stage 2 Ruskin contextual dialogue rule in `dialogue_pools.json` (`dialoguePools`). */
+export const DialogueSnippetRuleSchema = z
+  .object({
+    id: z.string().min(1),
+    category: z.string().min(1),
+    priority: z.number().int().default(0),
+    cooldownTurns: z.number().int().min(0).optional(),
+    allOf: z.array(DialogueFactPredicateSchema).default([]),
+    anyOf: z.array(DialogueFactPredicateSchema).optional(),
+    noneOf: z.array(DialogueFactPredicateSchema).optional(),
+    scoreBoostIf: z.array(WeightedDialogueFactPredicateSchema).optional(),
+    templates: z.array(z.string().min(1)).min(1),
+    slotPools: z.record(z.string().min(1), z.array(z.string().min(1))).optional()
+  })
+  .strict();
+/** Inferred type for a Stage 2 procedural dialogue snippet rule. */
+export type DialogueSnippetRule = z.infer<typeof DialogueSnippetRuleSchema>;

@@ -3709,7 +3709,7 @@
   "src/systems/dialogue.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Initializes and transitions the game state into an active dialogue tree session with an NPC.",
+    "responsibility": "Initializes and transitions the game state into an active dialogue tree session with an NPC, synthesizing the Stage 1 Universal Dynamic Dialogue Hub (__procedural_hub__) and injecting [Social & Personal...] branches into static trees.",
     "canonicalEntryPoints": [
       "resolveDialogueTree",
       "startDialogue"
@@ -7468,17 +7468,18 @@
   "src/systems/language.system.ts": {
     "domain": "Core Console: Narrative, Quests & Social Systems",
     "tier": "tier1_console",
-    "responsibility": "Console language registry, deterministic phonetic dialogue obfuscation cipher, and RulesetContract language comprehension delegation.",
+    "responsibility": "Console language registry, deterministic phonetic dialogue obfuscation cipher (full and quoted-speech-only preserving body-language cues), and RulesetContract language comprehension delegation.",
     "canonicalEntryPoints": [
       "DEFAULT_SHARED_LANGUAGE_ID",
       "LANGUAGE_DISPLAY_NAMES",
       "getLanguageDisplayName",
       "getActorKnownLanguages",
       "obfuscateDialogueText",
+      "obfuscateQuotedSpeechOnly",
       "evaluateActorDialogueComprehension"
     ],
     "ownershipBoundary": {
-      "includes": "Console language lookups, phonetic ciphering, and generic comprehension delegation.",
+      "includes": "Console language lookups, phonetic ciphering, quoted-speech selective ciphering, and generic comprehension delegation.",
       "excludes": "Ruleset-specific creature-type or spell comprehension math."
     },
     "antiPatterns": [
@@ -7747,7 +7748,7 @@
   "src/constants/social.constants.ts": {
     "domain": "Core Console: Constants & Dictionaries",
     "tier": "tier1_console",
-    "responsibility": "Clamping bounds, 4-quadrant interpersonal matrix thresholds, default axis/preference/bond opinion weights, grudge penalties/forgiveness thresholds, save pruning caps, death disposition/afterlife tags, and friendly-fire opinion modifier constants.",
+    "responsibility": "Clamping bounds, 4-quadrant interpersonal matrix thresholds, default axis/preference/bond opinion weights, grudge penalties/forgiveness thresholds, save pruning caps, death disposition/afterlife tags, friendly-fire opinion modifier constants, and Milestone 205 social action/patience/privacy/Ruskin dialogue constants.",
     "canonicalEntryPoints": [
       "SOCIAL_AXIS_MIN",
       "SOCIAL_AXIS_MAX",
@@ -7767,10 +7768,15 @@
       "TAG_DEATH_BANISH_NATIVE_PLANE",
       "TAG_DEATH_SOUL_DESTROYED",
       "TAG_DEATH_PHYLACTERY",
-      "OPINION_MOD_FRIENDLY_FIRE_ID"
+      "OPINION_MOD_FRIENDLY_FIRE_ID",
+      "PROCEDURAL_HUB_ROOT_NODE_ID",
+      "DEFAULT_MAX_SOCIAL_PATIENCE",
+      "DEFAULT_PATIENCE_LOCKOUT_HOURS",
+      "GIFT_LOVED_AFFINITY_THRESHOLD",
+      "GIFT_DISLIKED_AFFINITY_THRESHOLD"
     ],
     "ownershipBoundary": {
-      "includes": "Named constants and enums governing pairwise social graphs, opinion weighting, grudge interoperability, deceased archival, and diegetic tooltips.",
+      "includes": "Named constants and enums governing pairwise social graphs, opinion weighting, grudge interoperability, deceased archival, diegetic tooltips, procedural dialogue nodes, patience, privacy, and gift affinity.",
       "excludes": "Social graph mutation or ruleset-specific skill DCs."
     },
     "antiPatterns": [
@@ -7780,7 +7786,7 @@
   "src/systems/social/social_graph.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Single-Point-of-Contact (SPOC) for sparse pairwise SocialGraphComponent CRUD, stacking and linear daily-decay OpinionModifierEntry evaluation, typed BondSlotRecord management, deceased target memorial stamping/clearing, persisted SocialInsight discovery, and save-time pruning & EntityId collection.",
+    "responsibility": "Single-Point-of-Contact (SPOC) for sparse pairwise SocialGraphComponent CRUD, stacking and linear daily-decay OpinionModifierEntry evaluation, typed BondSlotRecord management, URR conversation patience & action cooldown state, deceased target memorial stamping/clearing, persisted SocialInsight discovery, and save-time pruning & EntityId collection.",
     "canonicalEntryPoints": [
       "createDefaultSocialGraphComponent",
       "getDirectedSocialEdge",
@@ -7792,6 +7798,7 @@
       "addOrUpdateSocialBond",
       "removeSocialBond",
       "getSocialBonds",
+      "updateDirectedSocialEdgeConversationState",
       "recordSocialTargetDeath",
       "clearSocialTargetMemorial",
       "hasAnySocialGraphReferenceTo",
@@ -7802,7 +7809,7 @@
       "collectSocialGraphEntityIds"
     ],
     "ownershipBoundary": {
-      "includes": "Pure sparse pairwise SocialGraphComponent mutations, modifier decay math, memorial lifecycle, insight discovery persistence, and save pruning.",
+      "includes": "Pure sparse pairwise SocialGraphComponent mutations, modifier decay math, conversation patience/cooldown state updates, memorial lifecycle, insight discovery persistence, and save pruning.",
       "excludes": "Derived total opinion scoring or Attitude projection (owned by opinion_calculator.ts)."
     },
     "antiPatterns": [
@@ -7855,6 +7862,93 @@
     },
     "antiPatterns": [
       "Never embed full heavy ECS snapshots inside DirectedSocialEdge; always archive once in GameState.deceasedActors via archiveDeceasedActor."
+    ]
+  },
+  "src/systems/social/privacy.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Single-Point-of-Contact (SPOC) evaluating spatial location privacy via 3D Line-of-Sight witness detection (has3DLineOfSight) and enclosing room/home anchor bounds.",
+    "canonicalEntryPoints": [
+      "evaluateLocationPrivacy",
+      "isPrivateLocation"
+    ],
+    "ownershipBoundary": {
+      "includes": "3D LoS witness scanning across conscious non-participant actors and enclosing room/place-anchor verification.",
+      "excludes": "Social action outcome execution or exclusivity breach evaluation."
+    },
+    "antiPatterns": [
+      "Never use raw 2D Chebyshev distance without 3D Line-of-Sight when determining whether a social act is witnessed."
+    ]
+  },
+  "src/systems/social/exclusivity.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Single-Point-of-Contact (SPOC) for declarative BondTypeDefinition lookup, creature-type & orientation interpersonal eligibility evaluation, and multi-dimensional (emotional vs physical) bond exclusivity breach resolution across 6 scope modes without assuming monogamy by default.",
+    "canonicalEntryPoints": [
+      "DEFAULT_BOND_TYPES",
+      "resolveBondTypes",
+      "isBeastOrNonVerbalCreature",
+      "evaluateBaselineInterpersonalEligibility",
+      "evaluateActorInterpersonalEligibility",
+      "evaluateBaselineBondExclusivityBreaches",
+      "evaluateActorBondExclusivityBreaches"
+    ],
+    "ownershipBoundary": {
+      "includes": "Declarative bond_types.json resolution, 6-scope emotional/physical exclusivity clause evaluation, and RulesetContract eligibility/exclusivity delegation.",
+      "excludes": "Direct SocialGraphComponent mutation or dialogue text synthesis."
+    },
+    "antiPatterns": [
+      "Never assume monogamy by default when bondDef.exclusivityClauses is empty, and never collapse emotional and physical exclusivity dimensions."
+    ]
+  },
+  "src/systems/social/procedural_dialogue.ts": {
+    "domain": "Core Console: Narrative, Quests & Social Systems",
+    "tier": "tier1_console",
+    "responsibility": "Single-Point-of-Contact (SPOC) for Stage 2 Ruskin fuzzy pattern matching and recursive slot-grammar expansion over the 11-building-block DialogueContextFactBag, consolidating dialogue lines, ambient barks, and topic deflection.",
+    "canonicalEntryPoints": [
+      "resolveDialoguePools",
+      "buildDialogueContextFactBag",
+      "evaluateFactPredicate",
+      "composeProceduralDialogueLine"
+    ],
+    "ownershipBoundary": {
+      "includes": "11-building-block DialogueContextFactBag assembly, Ruskin specificity + weighted soft-predicate scoring, recursive {{slot:category}} / {{fact:key}} expansion, and quoted-speech selective language ciphering.",
+      "excludes": "Stage 1 dialogue tree navigation or social action state mutation."
+    },
+    "antiPatterns": [
+      "Do not maintain parallel hardcoded bark or deflection tables outside composeProceduralDialogueLine and dialogue_pools.json."
+    ]
+  },
+  "src/systems/social/social_action_executor.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Single-Point-of-Contact (SPOC) executing declarative SocialActionDefinitions across dialogue options, world ApplyIntent verbs, and trigger consequences with URR patience, cooldowns, gift tag affinity matching, AwSW encounter momentum, witnessed exclusivity breach penalties, and Stage 2 procedural replies.",
+    "canonicalEntryPoints": [
+      "DEFAULT_SOCIAL_ACTIONS",
+      "resolveSocialActions",
+      "executeSocialAction"
+    ],
+    "ownershipBoundary": {
+      "includes": "Declarative social_actions.json resolution, prerequisite/privacy/patience/cooldown validation, skill check delegation, gift consumption & tag-affinity opinion deltas, exclusivity breach dispatch, and Stage 2 reply composition.",
+      "excludes": "Low-level SocialGraphComponent storage primitives (owned by social_graph.system.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode 'intimidate' | 'persuade' | 'feint' switches in social.system.ts or dialogue handlers; route all interpersonal actions through executeSocialAction."
+    ]
+  },
+  "src/systems/social/bond_synergies.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Single-Point-of-Contact (SPOC) projecting active social bonds into Layer B tactical StatModifiers with hierarchical sourcePath ('bond:<bondKind>/<targetId>/<synergyId>') when bonded targets satisfy spatial range, conscious, or downed conditions.",
+    "canonicalEntryPoints": [
+      "collectActiveBondTacticalSynergies"
+    ],
+    "ownershipBoundary": {
+      "includes": "Evaluating BondTypeDefinition.tacticalSynergies against active area positions and vitality states to emit provenance-tagged StatModifiers for D&D 3.5e and Classic stat pipelines.",
+      "excludes": "Ruleset-specific bonus stacking arithmetic (owned by resolveTypedModifiersWithBreakdown)."
+    },
+    "antiPatterns": [
+      "Never emit bond stat modifiers without hierarchical 'bond:<bondKind>/<targetId>/<synergyId>' sourcePath provenance."
     ]
   }
 }

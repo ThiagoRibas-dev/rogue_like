@@ -1,15 +1,459 @@
-import { addComponent, getComponent } from '../core/ecs.ts';
-import type { DialogueTree } from '../types/dialogue.types.ts';
-import { ComponentType, type MemoryComponent, type TemplateComponent } from '../types/components.types.ts';
+import {
+  PROCEDURAL_HUB_DIALOGUE_ID,
+  PROCEDURAL_HUB_GIFT_NODE_ID,
+  PROCEDURAL_HUB_ROOT_NODE_ID,
+  PROCEDURAL_HUB_SOCIAL_NODE_ID
+} from '../constants/social.constants.ts';
+import { addComponent, getComponent, queryEntities } from '../core/ecs.ts';
+import {
+  ComponentType,
+  type FighterComponent,
+  type MemoryComponent,
+  type TemplateComponent
+} from '../types/components.types.ts';
+import type { DialogueNode, DialogueOption, DialogueTree } from '../types/dialogue.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { UIMode } from '../types/game-state.types.ts';
-import { buildCompanionOrdersDialogueTree, COMPANION_ORDERS_DIALOGUE_ID } from './companion_commands.system.ts';
+import { isHostile } from '../utils/faction.ts';
+import {
+  buildCompanionOrdersDialogueTree,
+  COMPANION_ORDERS_DIALOGUE_ID,
+  isPlayerControlledCompanion
+} from './companion_commands.system.ts';
+import { evaluateActorDialogueComprehension } from './language.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { processQuestEvent } from './quest.system.ts';
+import { isBeastOrNonVerbalCreature } from './social/exclusivity.ts';
+import { composeProceduralDialogueLine } from './social/procedural_dialogue.ts';
+import {
+  evaluateSocialActionAvailability,
+  getGiftableInventoryItems,
+  resolveSocialActions
+} from './social/social_action_executor.ts';
+import { shouldSkipTurn } from './status-effect.system.ts';
+
+const HUB_TRADE_NODE_ID = '__hub_trade__';
+const HUB_ASK_ABOUT_NODE_ID = '__hub_ask_about__';
+const HUB_ASK_KNOWN_NODE_ID = '__hub_ask_known__';
+const HUB_ASK_UNKNOWN_NODE_ID = '__hub_ask_unknown__';
+const HUB_GOSSIP_NODE_ID = '__hub_gossip__';
+const HUB_COMPANION_ORDERS_NODE_ID = '__hub_companion_orders__';
+
+function findPlayerEntityId(state: Readonly<GameState>): EntityId | undefined {
+  return queryEntities(state as GameState, [ComponentType.Player])[0];
+}
+
+/**
+ * Checks whether `targetId` is a living, conscious, non-hostile actor eligible for Stage 1 Universal
+ * Dynamic Dialogue Hub interaction even when no static `DialogueComponent` is attached.
+ *
+ * @param state Current readonly GameState.
+ * @param initiatorId Initiating actor EntityId (typically the player).
+ * @param targetId Target entity ID.
+ * @returns True if `targetId` can enter procedural dialogue with `initiatorId`.
+ */
+export function canActorEnterProceduralDialogue(
+  state: Readonly<GameState>,
+  initiatorId: EntityId,
+  targetId: EntityId
+): boolean {
+  if (targetId === initiatorId) return false;
+  if (getComponent(state, targetId, ComponentType.Death) !== undefined) return false;
+  if (isHostile(state as GameState, targetId, initiatorId)) return false;
+
+  const fighter = getComponent(state, targetId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (fighter !== undefined && fighter.hp <= 0) return false;
+  if (shouldSkipTurn(state as GameState, targetId)) return false;
+
+  const hasActor = getComponent(state, targetId, ComponentType.Actor) !== undefined;
+  const hasDialogue = getComponent(state, targetId, ComponentType.Dialogue) !== undefined;
+  const hasMemory = getComponent(state, targetId, ComponentType.Memory) !== undefined;
+  return hasActor || hasDialogue || hasMemory || fighter !== undefined;
+}
+
+function buildProceduralGiftNode(state: Readonly<GameState>, listenerId: EntityId, returnNodeId: string): DialogueNode {
+  const giftable = getGiftableInventoryItems(state, listenerId);
+  const options: DialogueOption[] = giftable.map((item) => ({
+    id: `hub_gift_item_${item.itemEntityId}`,
+    text: `[Give ${item.displayName}]`,
+    nextNodeId: returnNodeId,
+    socialActionId: 'gift',
+    giftItemId: Number(item.itemEntityId),
+    nonVerbal: true,
+    consequences: [
+      {
+        type: 'execute_social_action' as const,
+        actionId: 'gift',
+        giftItemId: Number(item.itemEntityId)
+      }
+    ]
+  }));
+
+  options.push({
+    id: 'hub_gift_back',
+    text: '[Back]',
+    nextNodeId: returnNodeId,
+    nonVerbal: true
+  });
+
+  return {
+    id: PROCEDURAL_HUB_GIFT_NODE_ID,
+    text:
+      giftable.length > 0
+        ? 'Choose an item from your pack to offer:'
+        : 'You have no unequipped items in your pack to offer.',
+    options
+  };
+}
+
+function buildProceduralSocialBranchNode(
+  state: Readonly<GameState>,
+  listenerId: EntityId,
+  npcEntityId: EntityId,
+  greetingText: string,
+  returnNodeId: string
+): DialogueNode {
+  const allActions = resolveSocialActions(state.campaign);
+  const options: DialogueOption[] = [];
+
+  for (const actionDef of allActions) {
+    if (actionDef.id === 'gift') {
+      const avail = evaluateSocialActionAvailability(state, listenerId, npcEntityId, actionDef);
+      if (!avail.visibleInHub) continue;
+      options.push({
+        id: 'hub_action_open_gift_branch',
+        text: `[${actionDef.name}...]`,
+        nextNodeId: PROCEDURAL_HUB_GIFT_NODE_ID,
+        socialActionId: 'gift',
+        nonVerbal: actionDef.nonVerbal
+      });
+      continue;
+    }
+
+    const avail = evaluateSocialActionAvailability(state, listenerId, npcEntityId, actionDef);
+    if (!avail.visibleInHub) continue;
+
+    const skillHint =
+      actionDef.skillId !== undefined && actionDef.baseDc !== undefined
+        ? ` (${actionDef.skillId.replace(/_/g, ' ')} DC ${actionDef.baseDc})`
+        : '';
+    const privacyHint = actionDef.requiresPrivacy ? ' [Private]' : '';
+
+    options.push({
+      id: `hub_action_${actionDef.id}`,
+      text: `[${actionDef.name}${skillHint}${privacyHint}]`,
+      nextNodeId: PROCEDURAL_HUB_SOCIAL_NODE_ID,
+      socialActionId: actionDef.id,
+      nonVerbal: actionDef.nonVerbal,
+      consequences: [
+        {
+          type: 'execute_social_action' as const,
+          actionId: actionDef.id
+        }
+      ]
+    });
+  }
+
+  options.push({
+    id: 'hub_social_back',
+    text: '[Back]',
+    nextNodeId: returnNodeId,
+    nonVerbal: true
+  });
+
+  options.push({
+    id: 'hub_social_leave',
+    text: '[Leave]',
+    nonVerbal: true
+  });
+
+  return {
+    id: PROCEDURAL_HUB_SOCIAL_NODE_ID,
+    text: greetingText,
+    options
+  };
+}
+
+/**
+ * Synthesizes the Stage 1 Universal Dynamic Dialogue Hub (`__procedural_hub__`) for any living,
+ * non-hostile actor (`npcEntityId`), supporting full makeup-driven social interactions, intrigue
+ * (`Ask About`, `Gossip`), companion orders, and non-verbal beast interactions (`soothe_beast`, `gift`, `intimidate`).
+ *
+ * @param state Current readonly GameState.
+ * @param npcEntityId Target NPC or creature EntityId.
+ * @returns Synthesized `DialogueTree`.
+ */
+export function buildProceduralHubDialogueTree(state: Readonly<GameState>, npcEntityId: EntityId): DialogueTree {
+  const listenerId = findPlayerEntityId(state) ?? npcEntityId;
+  const comprehension = evaluateActorDialogueComprehension(state, listenerId, npcEntityId);
+  const isBeast = isBeastOrNonVerbalCreature(state, npcEntityId);
+  const nonVerbalBeastMode = isBeast && !comprehension.understood;
+  const isCompanion = isPlayerControlledCompanion(state as GameState, listenerId, npcEntityId);
+
+  const greeting = composeProceduralDialogueLine(state, npcEntityId, listenerId, 'greeting');
+  const giftNode = buildProceduralGiftNode(state, listenerId, PROCEDURAL_HUB_ROOT_NODE_ID);
+  const socialNode = buildProceduralSocialBranchNode(
+    state,
+    listenerId,
+    npcEntityId,
+    greeting.text,
+    PROCEDURAL_HUB_ROOT_NODE_ID
+  );
+
+  const rootOptions: DialogueOption[] = [];
+
+  if (isCompanion) {
+    rootOptions.push({
+      id: 'hub_root_companion_orders',
+      text: '[Companion Orders...]',
+      nextNodeId: HUB_COMPANION_ORDERS_NODE_ID,
+      nonVerbal: true
+    });
+  }
+
+  if (nonVerbalBeastMode) {
+    rootOptions.push(
+      {
+        id: 'hub_beast_soothe',
+        text: '[Soothe Wild Creature (Handle Animal)]',
+        nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+        socialActionId: 'soothe_beast',
+        nonVerbal: true,
+        consequences: [{ type: 'execute_social_action', actionId: 'soothe_beast' }]
+      },
+      {
+        id: 'hub_beast_gift',
+        text: '[Offer Food / Gift...]',
+        nextNodeId: PROCEDURAL_HUB_GIFT_NODE_ID,
+        socialActionId: 'gift',
+        nonVerbal: true
+      },
+      {
+        id: 'hub_beast_intimidate',
+        text: '[Intimidate]',
+        nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+        socialActionId: 'intimidate',
+        nonVerbal: true,
+        consequences: [{ type: 'execute_social_action', actionId: 'intimidate' }]
+      },
+      {
+        id: 'hub_beast_leave',
+        text: '[Leave]',
+        nonVerbal: true
+      }
+    );
+  } else {
+    if (getComponent(state, npcEntityId, ComponentType.Shop) !== undefined) {
+      rootOptions.push({
+        id: 'hub_root_trade',
+        text: '[Trade]',
+        nextNodeId: HUB_TRADE_NODE_ID
+      });
+    }
+
+    const playerMemory = getComponent(state, listenerId, ComponentType.Memory) as MemoryComponent | undefined;
+    const npcMemory = getComponent(state, npcEntityId, ComponentType.Memory) as MemoryComponent | undefined;
+    if (Object.keys(playerMemory?.knowledge ?? {}).length > 0) {
+      rootOptions.push({
+        id: 'hub_root_ask_about',
+        text: '[Ask About...]',
+        nextNodeId: HUB_ASK_ABOUT_NODE_ID
+      });
+    }
+    if ((npcMemory?.rumorPool?.length ?? 0) > 0) {
+      rootOptions.push({
+        id: 'hub_root_gossip',
+        text: '[Ask for Rumors]',
+        nextNodeId: HUB_GOSSIP_NODE_ID
+      });
+    }
+
+    rootOptions.push(
+      {
+        id: 'hub_root_chat',
+        text: '[Make Small Talk]',
+        nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+        socialActionId: 'chat',
+        consequences: [{ type: 'execute_social_action', actionId: 'chat' }]
+      },
+      {
+        id: 'hub_root_gift',
+        text: '[Offer a Gift...]',
+        nextNodeId: PROCEDURAL_HUB_GIFT_NODE_ID,
+        socialActionId: 'gift',
+        nonVerbal: true
+      },
+      {
+        id: 'hub_root_social_branch',
+        text: '[Social & Personal...]',
+        nextNodeId: PROCEDURAL_HUB_SOCIAL_NODE_ID
+      },
+      {
+        id: 'hub_root_leave',
+        text: '[Leave]',
+        nonVerbal: true
+      }
+    );
+  }
+
+  const companionRootNode = isCompanion
+    ? buildCompanionOrdersDialogueTree(state as GameState, npcEntityId).nodes['root']
+    : undefined;
+
+  const nodes: Record<string, DialogueNode> = {
+    [PROCEDURAL_HUB_ROOT_NODE_ID]: {
+      id: PROCEDURAL_HUB_ROOT_NODE_ID,
+      text: greeting.text,
+      options: rootOptions
+    },
+    [PROCEDURAL_HUB_SOCIAL_NODE_ID]: socialNode,
+    [PROCEDURAL_HUB_GIFT_NODE_ID]: giftNode,
+    [HUB_TRADE_NODE_ID]: {
+      id: HUB_TRADE_NODE_ID,
+      text: 'Opening trade...',
+      dynamicType: 'trade',
+      options: []
+    },
+    [HUB_ASK_ABOUT_NODE_ID]: {
+      id: HUB_ASK_ABOUT_NODE_ID,
+      text: 'What would you like to ask about?',
+      dynamicType: 'ask_about',
+      onKnownNodeId: HUB_ASK_KNOWN_NODE_ID,
+      onUnknownNodeId: HUB_ASK_UNKNOWN_NODE_ID,
+      options: [
+        {
+          id: 'hub_ask_about_back',
+          text: '[Back]',
+          nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+          nonVerbal: true
+        }
+      ]
+    },
+    [HUB_ASK_KNOWN_NODE_ID]: {
+      id: HUB_ASK_KNOWN_NODE_ID,
+      text: '"{description}"',
+      options: [
+        {
+          id: 'hub_ask_known_back',
+          text: '[Back]',
+          nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+          nonVerbal: true
+        }
+      ]
+    },
+    [HUB_ASK_UNKNOWN_NODE_ID]: {
+      id: HUB_ASK_UNKNOWN_NODE_ID,
+      text: '{deflection}',
+      options: [
+        {
+          id: 'hub_ask_unknown_back',
+          text: '[Back]',
+          nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+          nonVerbal: true
+        }
+      ]
+    },
+    [HUB_GOSSIP_NODE_ID]: {
+      id: HUB_GOSSIP_NODE_ID,
+      text: 'They glance around before sharing local word.',
+      dynamicType: 'gossip',
+      onKnownNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+      options: [
+        {
+          id: 'hub_gossip_back',
+          text: '[Back]',
+          nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+          nonVerbal: true
+        }
+      ]
+    },
+    ...(companionRootNode
+      ? {
+          [HUB_COMPANION_ORDERS_NODE_ID]: {
+            ...companionRootNode,
+            id: HUB_COMPANION_ORDERS_NODE_ID,
+            options: [
+              ...companionRootNode.options.map((opt) => ({
+                ...opt,
+                nonVerbal: true
+              })),
+              {
+                id: 'hub_companion_orders_back',
+                text: '[Back]',
+                nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+                nonVerbal: true
+              }
+            ]
+          }
+        }
+      : {})
+  };
+
+  return {
+    id: PROCEDURAL_HUB_DIALOGUE_ID,
+    startNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+    nodes
+  };
+}
+
+function injectProceduralSocialBranchIntoStaticTree(
+  state: Readonly<GameState>,
+  authoredTree: DialogueTree,
+  npcEntityId: EntityId
+): DialogueTree {
+  const startNode = authoredTree.nodes[authoredTree.startNodeId];
+  if (!startNode || startNode.suppressProceduralHub === true) {
+    return authoredTree;
+  }
+
+  const alreadyInjected = startNode.options.some(
+    (opt) => opt.nextNodeId === PROCEDURAL_HUB_SOCIAL_NODE_ID || opt.id === 'injected_procedural_social_branch'
+  );
+  if (alreadyInjected) {
+    return authoredTree;
+  }
+
+  const listenerId = findPlayerEntityId(state) ?? npcEntityId;
+  const greeting = composeProceduralDialogueLine(state, npcEntityId, listenerId, 'greeting');
+  const socialNode = buildProceduralSocialBranchNode(
+    state,
+    listenerId,
+    npcEntityId,
+    greeting.text,
+    authoredTree.startNodeId
+  );
+  const giftNode = buildProceduralGiftNode(state, listenerId, PROCEDURAL_HUB_SOCIAL_NODE_ID);
+
+  const injectedOption: DialogueOption = {
+    id: 'injected_procedural_social_branch',
+    text: '[Social & Personal...]',
+    nextNodeId: PROCEDURAL_HUB_SOCIAL_NODE_ID
+  };
+
+  const leaveIndex = startNode.options.findIndex((o) => !o.nextNodeId);
+  const nextStartOptions =
+    leaveIndex >= 0
+      ? [...startNode.options.slice(0, leaveIndex), injectedOption, ...startNode.options.slice(leaveIndex)]
+      : [...startNode.options, injectedOption];
+
+  return {
+    ...authoredTree,
+    nodes: {
+      ...authoredTree.nodes,
+      [authoredTree.startNodeId]: {
+        ...startNode,
+        options: nextStartOptions
+      },
+      [PROCEDURAL_HUB_SOCIAL_NODE_ID]: socialNode,
+      [PROCEDURAL_HUB_GIFT_NODE_ID]: giftNode
+    }
+  };
+}
 
 /**
  * Resolves a dialogue tree by ID, synthesizing dynamic Console dialogue trees
- * (such as `__companion_orders__`) when requested.
+ * (`__companion_orders__`, `__procedural_hub__`) and seamlessly injecting the Stage 1
+ * `[Social & Personal...]` branch into authored static dialogue trees unless `suppressProceduralHub: true`.
  *
  * @param state Current GameState.
  * @param treeId Dialogue tree identifier.
@@ -20,7 +464,18 @@ export function resolveDialogueTree(state: GameState, treeId: string, npcEntityI
   if (treeId === COMPANION_ORDERS_DIALOGUE_ID) {
     return buildCompanionOrdersDialogueTree(state, npcEntityId);
   }
-  return state.campaign.dialogues[treeId];
+  if (treeId === PROCEDURAL_HUB_DIALOGUE_ID) {
+    return buildProceduralHubDialogueTree(state, npcEntityId);
+  }
+  const authored = state.campaign.dialogues[treeId];
+  if (!authored) {
+    const playerId = findPlayerEntityId(state) ?? npcEntityId;
+    if (canActorEnterProceduralDialogue(state, playerId, npcEntityId)) {
+      return buildProceduralHubDialogueTree(state, npcEntityId);
+    }
+    return undefined;
+  }
+  return injectProceduralSocialBranchIntoStaticTree(state, authored, npcEntityId);
 }
 
 /**
@@ -29,13 +484,13 @@ export function resolveDialogueTree(state: GameState, treeId: string, npcEntityI
  *
  * @param state The current GameState.
  * @param targetId The entity ID of the NPC being addressed.
- * @param dialogueId The ID of the dialogue tree to open.
+ * @param dialogueId The ID of the dialogue tree to open (defaults to `__procedural_hub__` if omitted).
  * @returns Updated GameState and a success flag.
  */
 export function startDialogue(
   state: GameState,
   targetId: EntityId,
-  dialogueId: string
+  dialogueId: string = PROCEDURAL_HUB_DIALOGUE_ID
 ): { state: GameState; success: boolean } {
   const tree = resolveDialogueTree(state, dialogueId, targetId);
 
@@ -63,6 +518,8 @@ export function startDialogue(
       timesTalked: (memory.timesTalked ?? 0) + 1
     };
     stateWithTimesTalked = addComponent(nextState, targetId, nextMemory);
+  } else if (isPlayerControlledCompanion(nextState, findPlayerEntityId(nextState) ?? targetId, targetId)) {
+    // Keep companion dialogue pure if no memory component is present
   }
 
   return {
@@ -70,7 +527,7 @@ export function startDialogue(
       ...stateWithTimesTalked,
       uiMode: UIMode.Dialogue,
       activeDialogue: {
-        treeId: dialogueId,
+        treeId: tree.id,
         currentNodeId: tree.startNodeId,
         npcEntityId: targetId
       }

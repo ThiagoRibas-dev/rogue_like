@@ -1,5 +1,10 @@
 import type { JSX, TargetedKeyboardEvent } from 'preact';
 import { useRef } from 'preact/hooks';
+import {
+  PROCEDURAL_HUB_GIFT_NODE_ID,
+  PROCEDURAL_HUB_ROOT_NODE_ID,
+  PROCEDURAL_HUB_SOCIAL_NODE_ID
+} from '../../../constants/social.constants.ts';
 import { getComponent } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
@@ -7,8 +12,10 @@ import { resolveDialogueTree } from '../../../systems/dialogue.system.ts';
 import {
   evaluateActorDialogueComprehension,
   getLanguageDisplayName,
-  obfuscateDialogueText
+  obfuscateDialogueText,
+  obfuscateQuotedSpeechOnly
 } from '../../../systems/language.system.ts';
+import { isBeastOrNonVerbalCreature } from '../../../systems/social/exclusivity.ts';
 import { evaluateCondition } from '../../../systems/trigger.system.ts';
 import { ComponentType, type MemoryComponent } from '../../../types/components.types.ts';
 import { type DialogueSelectedEvent, GameEventType } from '../../../types/events.types.ts';
@@ -30,6 +37,7 @@ interface DialogueActionRow {
   readonly key: string;
   readonly text: string;
   readonly isWiki: boolean;
+  readonly nonVerbal?: boolean | undefined;
   readonly onSelect: () => void;
 }
 
@@ -71,17 +79,29 @@ export function DialogueModal(): JSX.Element | null {
     treeId
   );
 
-  let textToRender = state.activeDialogue.textOverride ?? node.text;
+  const activeLanguageId = comprehension.activeLanguageId || 'common';
+  const isBeastNonVerbal = isBeastOrNonVerbalCreature(state, npcEntityId) && !comprehension.understood;
+  const isProceduralPreCiphered =
+    node.id === PROCEDURAL_HUB_ROOT_NODE_ID ||
+    node.id === PROCEDURAL_HUB_SOCIAL_NODE_ID ||
+    node.id === PROCEDURAL_HUB_GIFT_NODE_ID;
+
+  const rawBaseText = state.activeDialogue.textOverride ?? node.text;
+  let renderedSpeech =
+    comprehension.understood || isBeastNonVerbal || isProceduralPreCiphered
+      ? rawBaseText
+      : obfuscateQuotedSpeechOnly(rawBaseText, activeLanguageId);
+
   if (!state.activeDialogue.textOverride && npcMemory?.rumorPool && npcMemory.rumorPool.length > 0) {
     const rumor = npcMemory.rumorPool[0];
     if (rumor) {
-      textToRender = `"${rumor.text}"\n\n${textToRender}`;
+      const rumorLine =
+        comprehension.understood || isBeastNonVerbal
+          ? `"${rumor.text}"`
+          : obfuscateQuotedSpeechOnly(`"${rumor.text}"`, activeLanguageId);
+      renderedSpeech = `${rumorLine}\n\n${renderedSpeech}`;
     }
   }
-  const activeLanguageId = comprehension.activeLanguageId || 'common';
-  const renderedSpeech = comprehension.understood
-    ? textToRender
-    : obfuscateDialogueText(textToRender, activeLanguageId);
 
   const rows: DialogueActionRow[] = [];
 
@@ -143,6 +163,7 @@ export function DialogueModal(): JSX.Element | null {
       key: option.id,
       text: option.text,
       isWiki: true,
+      ...(option.nonVerbal !== undefined ? { nonVerbal: option.nonVerbal } : {}),
       onSelect: (): void => {
         const intent: SelectDialogueOptionIntent = {
           type: IntentType.SelectDialogueOption,
@@ -156,7 +177,7 @@ export function DialogueModal(): JSX.Element | null {
   }
 
   const displayedRows: ReadonlyArray<DialogueActionRow> = rows.map((row, idx) =>
-    comprehension.understood
+    comprehension.understood || row.nonVerbal === true
       ? row
       : {
           ...row,
@@ -181,13 +202,11 @@ export function DialogueModal(): JSX.Element | null {
     if (!buttons || buttons.length === 0) return;
 
     if (event.key >= '1' && event.key <= String(MAX_QUICK_PICK_DIGITS)) {
-      if (!canRespond) return;
       const idx = Number(event.key) - 1;
       const target = displayedRows[idx];
-      if (target) {
-        event.preventDefault();
-        target.onSelect();
-      }
+      if (!target || (!canRespond && target.nonVerbal !== true)) return;
+      event.preventDefault();
+      target.onSelect();
       return;
     }
 
@@ -245,23 +264,26 @@ export function DialogueModal(): JSX.Element | null {
         </p>
 
         <div ref={listRef} className="ui-dialogue-options" role="group" aria-label="Dialogue responses">
-          {displayedRows.map((row, idx) => (
-            <button
-              key={row.key}
-              type="button"
-              className="ui-dialogue-option"
-              data-dialogue-option="true"
-              disabled={!canRespond}
-              aria-disabled={!canRespond}
-              onClick={(): void => {
-                if (!canRespond) return;
-                row.onSelect();
-              }}
-            >
-              <span className="ui-dialogue-option__index">{idx < MAX_QUICK_PICK_DIGITS ? `[${idx + 1}]` : '›'}</span>
-              <span>{row.isWiki ? <WikiText text={row.text} /> : row.text}</span>
-            </button>
-          ))}
+          {displayedRows.map((row, idx) => {
+            const rowAllowed = canRespond || row.nonVerbal === true;
+            return (
+              <button
+                key={row.key}
+                type="button"
+                className="ui-dialogue-option"
+                data-dialogue-option="true"
+                disabled={!rowAllowed}
+                aria-disabled={!rowAllowed}
+                onClick={(): void => {
+                  if (!rowAllowed) return;
+                  row.onSelect();
+                }}
+              >
+                <span className="ui-dialogue-option__index">{idx < MAX_QUICK_PICK_DIGITS ? `[${idx + 1}]` : '›'}</span>
+                <span>{row.isWiki ? <WikiText text={row.text} /> : row.text}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </ModalShell>

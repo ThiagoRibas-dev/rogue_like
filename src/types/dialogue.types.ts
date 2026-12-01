@@ -18,7 +18,13 @@ export const DialogueOptionSchema = z.object({
   text: z.string(),
   nextNodeId: z.string().optional(), // If undefined, selecting this ends the conversation
   conditions: z.array(DialogueConditionSchema).optional(),
-  consequences: z.array(DialogueEffectSchema).optional()
+  consequences: z.array(DialogueEffectSchema).optional(),
+  /** Optional declarative social action ID executed when this dialogue option is selected (`§P.1`). */
+  socialActionId: z.string().min(1).optional(),
+  /** Optional inventory item entity ID offered as a gift when `socialActionId` consumes a gift item. */
+  giftItemId: z.number().int().optional(),
+  /** When true, this option is non-verbal (e.g. Soothe Beast, Offer Food) and remains selectable across a language barrier. */
+  nonVerbal: z.boolean().optional()
 });
 
 /** Inferred type representing a choice/option in a dialogue node. */
@@ -33,6 +39,8 @@ export const DialogueNodeSchema = z.object({
   injectRumorId: z.string().optional(),
   onKnownNodeId: z.string().optional(),
   onUnknownNodeId: z.string().optional(),
+  /** When true, suppresses automatic injection of the `[Social & Personal...]` procedural hub option (`§P.1`). */
+  suppressProceduralHub: z.boolean().optional(),
   options: z.array(DialogueOptionSchema)
 });
 

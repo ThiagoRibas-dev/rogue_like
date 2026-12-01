@@ -19,6 +19,7 @@ import {
   setCompanionStance
 } from '../companion_commands.system.ts';
 import { reconcileGrudgeIfForgiven } from '../social/opinion_calculator.ts';
+import { executeSocialAction } from '../social/social_action_executor.ts';
 import { adjustDirectedSocialAxis, getDirectedSocialAxes } from '../social/social_graph.system.ts';
 
 const D20_MIN_ROLL = 1;
@@ -397,6 +398,30 @@ export const socialConsequences = {
     }
 
     return nextState;
+  },
+
+  execute_social_action: (
+    state: GameState,
+    event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'execute_social_action' }>
+  ): GameState => {
+    const initiatorId =
+      consequence._playerEntityId ??
+      consequence.entityId ??
+      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    const targetId =
+      consequence._npcEntityId ??
+      resolveConsequenceTargetEntityId(event, consequence.targetId) ??
+      state.activeDialogue?.npcEntityId;
+    if (initiatorId === undefined || targetId === undefined || Number.isNaN(targetId)) {
+      return state;
+    }
+    const res = executeSocialAction(state, initiatorId, targetId, consequence.actionId, {
+      ...(consequence.giftItemId !== undefined
+        ? { giftItemEntityId: consequence.giftItemId as EntityId, giftItemId: consequence.giftItemId }
+        : {})
+    });
+    return res.state;
   }
 } satisfies Partial<
   Record<

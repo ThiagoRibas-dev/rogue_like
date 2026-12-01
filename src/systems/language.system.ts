@@ -240,6 +240,29 @@ export function obfuscateDialogueText(text: string, languageId: string, seedOffs
 }
 
 /**
+ * Obfuscates only double-quoted spoken segments (`"..."`) into a language-flavored phonetic cipher
+ * while leaving third-person body-language and environmental narration outside quotes in readable English.
+ * Falls back to full-line `obfuscateDialogueText` when no double quotes are present in the text.
+ *
+ * @param text Original dialogue text (may contain both narration and `"..."` spoken quotes).
+ * @param languageId Canonical language identifier driving the phonetic profile.
+ * @param seedOffset Optional per-sentence/option seed offset.
+ * @returns Text with quoted speech deterministically ciphered and unquoted narration preserved.
+ */
+export function obfuscateQuotedSpeechOnly(text: string, languageId: string, seedOffset = 0): string {
+  const plain = stripWikiMarkupForCipher(text);
+  if (!plain.includes('"')) {
+    return obfuscateDialogueText(plain, languageId, seedOffset);
+  }
+  let segmentIndex = 0;
+  return plain.replace(/"([^"]+)"/g, (_full, inner: string) => {
+    segmentIndex += 1;
+    const ciphered = obfuscateDialogueText(inner, languageId, seedOffset + segmentIndex * 31);
+    return `"${ciphered}"`;
+  });
+}
+
+/**
  * Evaluates whether `listenerId` understands `speakerId`'s current dialogue line,
  * delegating to `activeRuleset.evaluateLanguageComprehension` when implemented or using
  * Console language matching (`ActorComponent.languages` / `primaryLanguage`) otherwise.

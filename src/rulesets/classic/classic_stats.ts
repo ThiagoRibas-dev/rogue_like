@@ -3,6 +3,7 @@ import { ComponentType } from '../../types/components.types.ts';
 import type { EffectiveStats, HudVitalsDTO } from '../../types/ruleset.types.ts';
 import { addComponent, getComponent } from '../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
+import { collectActiveBondTacticalSynergies } from '../../systems/social/bond_synergies.ts';
 
 /** Default actor speed when ActorComponent is absent. */
 const DEFAULT_CLASSIC_ACTOR_SPEED = 100;
@@ -21,7 +22,7 @@ const PERCENT_MULTIPLIER = 100;
 
 /**
  * Computes effective combat and movement stats for an entity under the `classic` ruleset
- * by summing base FighterComponent values with equipped item and active status modifiers.
+ * by summing base FighterComponent values with equipped item, active status, and bond tactical synergy modifiers.
  *
  * @param state The current GameState.
  * @param entityId The entity whose stats to compute.
@@ -78,6 +79,18 @@ export function computeClassicEffectiveStats(state: GameState, entityId: EntityI
         maxHpBonus += def.statModifiers.maxHp ?? 0;
         speedBonus += def.statModifiers.speed ?? 0;
       }
+    }
+  }
+
+  for (const synergy of collectActiveBondTacticalSynergies(state, entityId)) {
+    if (synergy.targetStat === 'attack') {
+      attackBonus += synergy.value;
+    } else if (synergy.targetStat === 'ac' || synergy.targetStat === 'defense') {
+      defenseBonus += synergy.value;
+    } else if (synergy.targetStat === 'maxHp') {
+      maxHpBonus += synergy.value;
+    } else if (synergy.targetStat === 'speed') {
+      speedBonus += synergy.value;
     }
   }
 

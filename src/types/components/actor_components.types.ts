@@ -376,6 +376,8 @@ export interface BondSlotRecord {
   readonly strength: number;
   readonly establishedTurn: number;
   readonly roleTags?: ReadonlyArray<string> | undefined;
+  /** Optional per-bond exclusivity scope override (`'none' | 'strict_dyad' | 'within_household' | 'within_clan_or_faction' | 'within_culture' | 'rank_asymmetric'`). */
+  readonly exclusivityScope?: string | undefined;
 }
 
 /** Lean memorial snapshot stamped onto a `DirectedSocialEdge` when its target actor dies (`§N.3 #1`). */
@@ -412,6 +414,16 @@ export interface DirectedSocialEdge {
   readonly lastInteractionTurn: number;
   readonly interactionCounts?: Readonly<Record<string, number>> | undefined;
   readonly targetMemorial?: DeceasedSocialTargetRecord | undefined;
+  /** Remaining URR-style conversation patience `[0, 100]` (`§O.4`). Defaults to `100` when omitted. */
+  readonly currentPatience?: number | undefined;
+  /** World hour watermark at which `currentPatience` was last updated (for passive hourly recovery). */
+  readonly lastPatienceUpdatedHour?: number | undefined;
+  /** World hour until which this actor refuses further social actions due to exhausted patience (`0`). */
+  readonly patienceExhaustedUntilHour?: number | undefined;
+  /** Map of `socialActionId -> worldHour` until which that specific social action is on cooldown for this dyad. */
+  readonly actionCooldownsUntilHour?: Readonly<Record<string, number>> | undefined;
+  /** AwSW-style encounter momentum counter for gating high-stakes actions within an active conversation. */
+  readonly encounterPositiveMomentum?: number | undefined;
 }
 
 /**

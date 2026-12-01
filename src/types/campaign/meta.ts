@@ -452,6 +452,39 @@ export const SocialRulesConfigSchema = z
 /** Inferred type for campaign social graph & opinion rules configuration. */
 export type SocialRulesConfig = z.infer<typeof SocialRulesConfigSchema>;
 
+/** Zod schema for campaign-wide intimacy presentation & simulation mode (`§Q.2`). */
+export const LifeSimIntimacyModeSchema = z.enum(['off', 'romantic_fade', 'systemic_intimacy']);
+/** Inferred type for intimacy presentation & simulation mode. */
+export type LifeSimIntimacyMode = z.infer<typeof LifeSimIntimacyModeSchema>;
+
+/** Zod schema for campaign-wide fertility & reproduction mode. */
+export const LifeSimFertilityModeSchema = z.enum(['off', 'narrative_only', 'biological_simulation']);
+/** Inferred type for fertility & reproduction mode. */
+export type LifeSimFertilityMode = z.infer<typeof LifeSimFertilityModeSchema>;
+
+/** Zod schema for campaign-wide spatial privacy enforcement mode. */
+export const LifeSimPrivacyModeSchema = z.enum(['strict_spatial_los', 'relaxed_room', 'unrestricted']);
+/** Inferred type for spatial privacy enforcement mode. */
+export type LifeSimPrivacyMode = z.infer<typeof LifeSimPrivacyModeSchema>;
+
+/** Zod schema for campaign-wide autonomous NPC courtship & social action mode. */
+export const LifeSimAutonomyModeSchema = z.enum(['off', 'background_autonomous']);
+/** Inferred type for autonomous NPC social mode. */
+export type LifeSimAutonomyMode = z.infer<typeof LifeSimAutonomyModeSchema>;
+
+/** Zod schema configuring campaign-wide Phase 54 life-simulation intimacy, fertility, privacy, and autonomy tone rules. */
+export const LifeSimRulesConfigSchema = z
+  .object({
+    intimacyMode: LifeSimIntimacyModeSchema.default('romantic_fade'),
+    fertilityMode: LifeSimFertilityModeSchema.default('biological_simulation'),
+    privacyMode: LifeSimPrivacyModeSchema.default('strict_spatial_los'),
+    autonomyMode: LifeSimAutonomyModeSchema.default('background_autonomous')
+  })
+  .strict()
+  .describe('Life-Sim Intimacy, Privacy & Autonomy Rules');
+/** Inferred type for campaign life-simulation tone and privacy rules. */
+export type LifeSimRulesConfig = z.infer<typeof LifeSimRulesConfigSchema>;
+
 /** Zod schema for campaign engine configuration rules. */
 export const RulesConfigSchema = z.object({
   map: z.object({
@@ -490,6 +523,7 @@ export const RulesConfigSchema = z.object({
   craftingRecipes: z.record(z.string(), CraftingRecipeSchema).optional(),
   psychology: PsychologyRulesConfigSchema.optional(),
   social: SocialRulesConfigSchema.optional(),
+  lifeSim: LifeSimRulesConfigSchema.optional(),
   workRate: WorkRateConfigSchema.optional(),
   reputation: ReputationConfigSchema.optional(),
   macroWorld: MacroWorldConfigSchema.optional(),
