@@ -114,6 +114,18 @@ export function getEffectiveWorldClockConfig(state: GameState): WorldClockConfig
 }
 
 /**
+ * Computes the exact number of global turns per in-world day from the active `WorldClockConfig`.
+ *
+ * @param state Current readonly GameState.
+ * @returns Positive number of global turns per day (`>= 1`).
+ */
+export function getTurnsPerDay(state: Readonly<GameState>): number {
+  const config = getEffectiveWorldClockConfig(state as GameState);
+  const secondsPerDay = config.hoursPerDay * MINUTES_PER_HOUR * SECONDS_PER_MINUTE;
+  return Math.max(1, secondsPerDay / Math.max(1, config.secondsPerGlobalTurn));
+}
+
+/**
  * Resolves the effective `RestPressureConfig` ("Doom Clock") for `areaIdOverride ?? state.currentAreaId`,
  * layering area overrides on top of campaign `rules.restPressure` and safe-zone defaults.
  *

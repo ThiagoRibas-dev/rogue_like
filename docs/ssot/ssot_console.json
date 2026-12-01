@@ -7743,6 +7743,120 @@
     "antiPatterns": [
       "Do not bypass computeHpaStepForActor() or hardcode actor template IDs inside routine.behavior.ts."
     ]
+  },
+  "src/constants/social.constants.ts": {
+    "domain": "Core Console: Constants & Dictionaries",
+    "tier": "tier1_console",
+    "responsibility": "Clamping bounds, 4-quadrant interpersonal matrix thresholds, default axis/preference/bond opinion weights, grudge penalties/forgiveness thresholds, save pruning caps, death disposition/afterlife tags, and friendly-fire opinion modifier constants.",
+    "canonicalEntryPoints": [
+      "SOCIAL_AXIS_MIN",
+      "SOCIAL_AXIS_MAX",
+      "SOCIAL_OPINION_MIN",
+      "SOCIAL_OPINION_MAX",
+      "MAX_TRACKED_RELATIONS_PER_ACTOR",
+      "MAX_ARCHIVED_DECEASED_ACTORS",
+      "GRUDGE_OPINION_PENALTY",
+      "GRUDGE_FORGIVENESS_OPINION_THRESHOLD",
+      "InterpersonalQuadrant",
+      "DEFAULT_AXIS_OPINION_WEIGHTS",
+      "BOND_ROLE_TAG_SECRET",
+      "BOND_ROLE_TAG_KIN",
+      "BOND_ROLE_TAG_MEMORIAL",
+      "TAG_PREFIX_ATTITUDE_FLOOR",
+      "TAG_PREFIX_AFTERLIFE_PLANE",
+      "TAG_DEATH_BANISH_NATIVE_PLANE",
+      "TAG_DEATH_SOUL_DESTROYED",
+      "TAG_DEATH_PHYLACTERY",
+      "OPINION_MOD_FRIENDLY_FIRE_ID"
+    ],
+    "ownershipBoundary": {
+      "includes": "Named constants and enums governing pairwise social graphs, opinion weighting, grudge interoperability, deceased archival, and diegetic tooltips.",
+      "excludes": "Social graph mutation or ruleset-specific skill DCs."
+    },
+    "antiPatterns": [
+      "Do not duplicate social axis bounds, grudge opinion penalties, or bond/death-disposition tag literals outside src/constants/social.constants.ts."
+    ]
+  },
+  "src/systems/social/social_graph.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Single-Point-of-Contact (SPOC) for sparse pairwise SocialGraphComponent CRUD, stacking and linear daily-decay OpinionModifierEntry evaluation, typed BondSlotRecord management, deceased target memorial stamping/clearing, persisted SocialInsight discovery, and save-time pruning & EntityId collection.",
+    "canonicalEntryPoints": [
+      "createDefaultSocialGraphComponent",
+      "getDirectedSocialEdge",
+      "getDirectedSocialAxes",
+      "evaluateOpinionModifierValue",
+      "adjustDirectedSocialAxis",
+      "addOpinionModifier",
+      "removeOpinionModifier",
+      "addOrUpdateSocialBond",
+      "removeSocialBond",
+      "getSocialBonds",
+      "recordSocialTargetDeath",
+      "clearSocialTargetMemorial",
+      "hasAnySocialGraphReferenceTo",
+      "recordDiscoveredSocialInsight",
+      "getDiscoveredSocialInsight",
+      "pruneSocialGraphFromComponents",
+      "pruneSocialGraphOnSave",
+      "collectSocialGraphEntityIds"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure sparse pairwise SocialGraphComponent mutations, modifier decay math, memorial lifecycle, insight discovery persistence, and save pruning.",
+      "excludes": "Derived total opinion scoring or Attitude projection (owned by opinion_calculator.ts)."
+    },
+    "antiPatterns": [
+      "Never store or read directed relationship axes on MemoryComponent; always route through social_graph.system.ts."
+    ]
+  },
+  "src/systems/social/opinion_calculator.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Single-Point-of-Contact (SPOC) deriving itemized pairwise opinion scores, 4-quadrant interpersonal classifications, diegetic impressions, grudge <-> attitude two-way interoperability, read-time Attitude projection with Cartridge magic floors, and Cartridge-gated social insight access.",
+    "canonicalEntryPoints": [
+      "resolveSocialRulesConfig",
+      "collectActorSocialTags",
+      "resolveInterpersonalQuadrant",
+      "formatDiegeticImpression",
+      "hasPersonalGrudge",
+      "clearPersonalGrudge",
+      "computeDirectedOpinion",
+      "projectDefaultConsoleAttitude",
+      "applyGrudgeAttitudeStep",
+      "resolveEffectiveActorAttitude",
+      "reconcileGrudgeIfForgiven",
+      "evaluateActorSocialInsight"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure directed opinion calculation, 4-quadrant resolution, grudge forgiveness reconciliation, and read-time Attitude/insight delegation to RulesetContract hooks.",
+      "excludes": "Ruleset-specific skill checks or spell/condition catalog lookups (owned by Cartridge hooks)."
+    },
+    "antiPatterns": [
+      "Never hardcode Attitude-from-opinion ladders or bypass resolveEffectiveActorAttitude when evaluating NPC disposition."
+    ]
+  },
+  "src/systems/deceased_archive.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Single-Point-of-Contact (SPOC) for Cartridge-driven death disposition/afterlife routing, normalized stripped ECS snapshots in GameState.deceasedActors, exact-EntityId resurrection (restoreDeceasedActorToWorld), and save-time deceased archive pruning & ID reservation.",
+    "canonicalEntryPoints": [
+      "resolveActorDeathDisposition",
+      "shouldArchiveDeceasedActor",
+      "buildStrippedDeceasedSnapshot",
+      "archiveDeceasedActor",
+      "getDeceasedActorRecord",
+      "restoreDeceasedActorToWorld",
+      "pruneDeceasedArchiveOnSave",
+      "collectDeceasedArchiveEntityIds"
+    ],
+    "ownershipBoundary": {
+      "includes": "Death disposition delegation, stripped actor snapshot archival, exact-ID world restoration + memorial cleanup, and archive pruning.",
+      "excludes": "Physical corpse item creation (owned by corpse.system.ts) or Cartridge afterlife metaphysics (owned by RulesetContract.resolveActorDeathDisposition)."
+    },
+    "antiPatterns": [
+      "Never embed full heavy ECS snapshots inside DirectedSocialEdge; always archive once in GameState.deceasedActors via archiveDeceasedActor."
+    ]
   }
 }
+
 

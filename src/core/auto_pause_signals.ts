@@ -10,6 +10,7 @@ import {
 } from '../types/components.types.ts';
 import { GameEventType, type EntitySpottedEvent, type GameEvent } from '../types/events.types.ts';
 import { PERCENT_SCALE, type AutoPauseReason, type AutoPauseSettings } from '../constants/autopause.constants.ts';
+import { isHostile } from '../utils/faction.ts';
 
 /**
  * Event types considered narrative/drama developments for auto-pause purposes.
@@ -130,10 +131,15 @@ function buildSpottedEvent(state: GameState, entityId: EntityId): EntitySpottedE
   const position = getComponent(state, entityId, ComponentType.Position);
   if (position === undefined) return undefined;
 
+  const playerId = getPlayerEntityId(state);
   const attitude = getComponent(state, entityId, ComponentType.Attitude) as AttitudeComponent | undefined;
   const isNemesis = getComponent(state, entityId, ComponentType.Nemesis) !== undefined;
   const tagsComponent = getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined;
-  const disposition = attitude !== undefined && attitude.attitude === 'hostile' ? 'Hostile' : 'Entity';
+  const spottedIsHostile =
+    playerId !== undefined && playerId !== entityId
+      ? isHostile(state, entityId, playerId)
+      : attitude !== undefined && attitude.attitude === 'hostile';
+  const disposition = spottedIsHostile ? 'Hostile' : 'Entity';
 
   return {
     type: GameEventType.EntitySpotted,

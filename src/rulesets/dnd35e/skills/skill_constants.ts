@@ -93,6 +93,22 @@ export const FEINT_NON_HUMANOID_PENALTY = -4;
 /** Bluff Feint penalty (`-8`) against a creature of animal intelligence (Int 1 or 2) (PHB p. 68). */
 export const FEINT_ANIMAL_INTELLIGENCE_PENALTY = -8;
 
+/** Passive Take-10 Sense Motive DC (`15`) to read a subject's interpersonal quadrant impression. */
+export const SENSE_MOTIVE_QUADRANT_IMPRESSION_DC = 15;
+
+/** Passive Take-10 Sense Motive DC (`20`) to get a PHB "Hunch" about a subject's key motives (PHB p. 81). */
+export const SENSE_MOTIVE_HUNCH_MOTIVES_DC = 20;
+
+/** Passive Take-10 Knowledge DC (`15`) to recognize publicly known third-party kinship/social bonds. */
+export const KNOWLEDGE_PUBLIC_BONDS_DC = 15;
+
+/** Knowledge skills evaluated (best passive Take-10) for recognizing public third-party social bonds. */
+export const SOCIAL_BONDS_KNOWLEDGE_SKILLS: ReadonlyArray<string> = [
+  'knowledge_local',
+  'knowledge_nobility',
+  'knowledge_history'
+];
+
 /** Declarative definition of a D&D 3.5e skill for check resolution. */
 export interface SkillCheckDefinition {
   readonly skillId: string;

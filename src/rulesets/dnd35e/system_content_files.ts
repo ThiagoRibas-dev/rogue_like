@@ -322,6 +322,7 @@ const CONDITION_IDS: ReadonlyArray<string> = [
   'dominated',
   'entangled',
   'exhausted',
+  'fascinated',
   'fatigued',
   'flat_footed',
   'frightened',

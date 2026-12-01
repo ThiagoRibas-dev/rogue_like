@@ -1,11 +1,8 @@
 import { addComponent, getComponent } from '../../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import {
-  type AttitudeComponent,
-  type AttitudeTier,
-  ComponentType,
-  type MemoryComponent
-} from '../../../types/components.types.ts';
+import { resolveEffectiveActorAttitude } from '../../../systems/social/opinion_calculator.ts';
+import { type AttitudeTier, ComponentType, type MemoryComponent } from '../../../types/components.types.ts';
+import { applyDnD35eDiplomacyAttitudeShift } from './attitude_projection.ts';
 import { type ApplyResolvedEvent, type GameEvent, GameEventType } from '../../../types/events.types.ts';
 import type { GameState } from '../../../types/game-state.types.ts';
 import type { ApplyIntent } from '../../../types/intents/interaction.intents.ts';
@@ -53,19 +50,24 @@ export function resolveSocialCombatSkillVerb(
         'diplomacy',
         DIPLOMACY_INDIFFERENT_TO_FRIENDLY_DC
       );
-      const currentAttitude: AttitudeTier =
-        (getComponent(afterSkillState, npcId, ComponentType.Attitude) as AttitudeComponent | undefined)?.attitude ??
-        'indifferent';
+      const currentAttitude: AttitudeTier = resolveEffectiveActorAttitude(
+        afterSkillState,
+        npcId,
+        intent.entityId
+      ).attitude;
       const diplomacyResult = resolveDiplomacyCheck(currentAttitude, check.totalRoll);
       const isFavorable =
         diplomacyResult.changed ||
         diplomacyResult.newAttitude === 'friendly' ||
         diplomacyResult.newAttitude === 'helpful';
 
-      let nextState = addComponent(afterSkillState, npcId, {
-        type: ComponentType.Attitude,
-        attitude: diplomacyResult.newAttitude
-      });
+      let nextState = applyDnD35eDiplomacyAttitudeShift(
+        afterSkillState,
+        npcId,
+        intent.entityId,
+        currentAttitude,
+        diplomacyResult.newAttitude
+      );
 
       const npcMemory = getComponent(nextState, npcId, ComponentType.Memory) as MemoryComponent | undefined;
       if (npcMemory) {

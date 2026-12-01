@@ -419,6 +419,39 @@ export const CombatRulesConfigSchema = z
 /** Inferred type for campaign combat rules configuration. */
 export type CombatRulesConfig = z.infer<typeof CombatRulesConfigSchema>;
 
+const SocialAttitudeTierSchema = z.enum(['hostile', 'unfriendly', 'indifferent', 'neutral', 'friendly', 'helpful']);
+
+/** Zod schema configuring campaign-wide directed opinion weights, bond weights, dominance axes, grudge policy, and deceased archival. */
+export const SocialRulesConfigSchema = z
+  .object({
+    axisOpinionWeights: z.record(z.string(), z.number()).optional().describe('Axis-to-Opinion Weights'),
+    bondOpinionWeights: z.record(z.string(), z.number()).optional().describe('Bond Kind Opinion Weights'),
+    dominanceAxisKeys: z.array(z.string().min(1)).optional().describe('Coercive Dominance Axis Keys'),
+    factionStandingWeight: z.number().optional().describe('Faction Standing Weight'),
+    grudgeOpinionPenalty: z.number().max(0).optional().describe('Personal Grudge Opinion Penalty'),
+    grudgeForgivenessThreshold: z
+      .number()
+      .min(0)
+      .max(100)
+      .optional()
+      .describe('Permanent Forgiveness Opinion Threshold'),
+    grudgeAttitudeStepMap: z
+      .record(SocialAttitudeTierSchema, SocialAttitudeTierSchema)
+      .optional()
+      .describe('Grudge Attitude Step-Down Overrides'),
+    authoredAttitudeOpinionAnchors: z
+      .record(SocialAttitudeTierSchema, z.number().min(-100).max(100))
+      .optional()
+      .describe('Authored Attitude Opinion Anchors'),
+    diplomacyOpinionStepBonus: z.number().min(0).max(100).optional().describe('Diplomacy Opinion Bonus Per Step'),
+    witnessedCrimeOpinionPenalty: z.number().max(0).optional().describe('Witnessed Crime Opinion Penalty'),
+    maxTrackedRelations: z.number().int().min(4).max(256).optional().describe('Max Tracked Relations Per Actor'),
+    archiveAllDeceasedActors: z.boolean().optional().describe('Archive All Deceased Actors')
+  })
+  .describe('Social Graph & Opinion Rules');
+/** Inferred type for campaign social graph & opinion rules configuration. */
+export type SocialRulesConfig = z.infer<typeof SocialRulesConfigSchema>;
+
 /** Zod schema for campaign engine configuration rules. */
 export const RulesConfigSchema = z.object({
   map: z.object({
@@ -456,6 +489,7 @@ export const RulesConfigSchema = z.object({
   blueprints: z.record(z.string(), ConstructionBlueprintSchema).optional(),
   craftingRecipes: z.record(z.string(), CraftingRecipeSchema).optional(),
   psychology: PsychologyRulesConfigSchema.optional(),
+  social: SocialRulesConfigSchema.optional(),
   workRate: WorkRateConfigSchema.optional(),
   reputation: ReputationConfigSchema.optional(),
   macroWorld: MacroWorldConfigSchema.optional(),

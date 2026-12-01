@@ -1,0 +1,476 @@
+import {
+  DEFAULT_ATTITUDE_FRIENDLY_MAX_OPINION,
+  DEFAULT_ATTITUDE_HOSTILE_MAX_OPINION,
+  DEFAULT_ATTITUDE_INDIFFERENT_MAX_OPINION,
+  DEFAULT_ATTITUDE_UNFRIENDLY_MAX_OPINION,
+  DEFAULT_DIPLOMACY_OPINION_STEP_BONUS,
+  GRUDGE_FORGIVENESS_OPINION_THRESHOLD,
+  GRUDGE_OPINION_PENALTY,
+  OPINION_MOD_DIPLOMACY_DECAY_PER_DAY,
+  OPINION_MOD_DIPLOMACY_DURATION_TURNS,
+  OPINION_MOD_DIPLOMACY_ID,
+  OPINION_MOD_DIPLOMACY_LABEL,
+  OPINION_MOD_DIPLOMACY_MAX_STACKS,
+  SOCIAL_OPINION_MAX,
+  SOCIAL_OPINION_MIN,
+  STAT_TARGET_GRUDGE_FORGIVENESS_THRESHOLD,
+  STAT_TARGET_GRUDGE_OPINION_PENALTY,
+  TAG_DEATH_BANISH_NATIVE_PLANE,
+  TAG_DEATH_PHYLACTERY,
+  TAG_DEATH_SOUL_DESTROYED,
+  TAG_PREFIX_AFTERLIFE_PLANE,
+  TAG_PREFIX_ATTITUDE_FLOOR
+} from '../../../constants/social.constants.ts';
+import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { reconcileGrudgeIfForgiven } from '../../../systems/social/opinion_calculator.ts';
+import { addOpinionModifier, getDiscoveredSocialInsight } from '../../../systems/social/social_graph.system.ts';
+import {
+  type AttitudeTier,
+  ComponentType,
+  type ReligionComponent,
+  type StatusEffectsComponent,
+  type TagsComponent
+} from '../../../types/components.types.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import type {
+  ActorDeathDispositionResult,
+  AttitudeProjectionResult,
+  GrudgePolicyResult,
+  SocialInsightAccessResult
+} from '../../../types/ruleset.types.ts';
+import { resolveTypedModifiersWithBreakdown } from '../modifiers.ts';
+import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import type { DnD35Alignment, DnD35ConditionId } from '../types/dnd35e.types.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import {
+  KNOWLEDGE_PUBLIC_BONDS_DC,
+  SENSE_MOTIVE_HUNCH_MOTIVES_DC,
+  SENSE_MOTIVE_QUADRANT_IMPRESSION_DC,
+  SOCIAL_BONDS_KNOWLEDGE_SKILLS
+} from './skill_constants.ts';
+import { evaluateActorSkillCheck } from './skill_verb_helpers.ts';
+
+const ATTITUDE_RANK: Readonly<Record<AttitudeTier, number>> = {
+  hostile: 0,
+  unfriendly: 1,
+  indifferent: 2,
+  neutral: 2,
+  friendly: 3,
+  helpful: 4
+};
+
+const VALID_FLOOR_TIERS: Readonly<Record<string, AttitudeTier>> = {
+  hostile: 'hostile',
+  unfriendly: 'unfriendly',
+  indifferent: 'indifferent',
+  friendly: 'friendly',
+  helpful: 'helpful'
+};
+
+/** Canonical D&D 3.5e Great Wheel Outer Plane destinations keyed by 9-point alignment. */
+const ALIGNMENT_AFTERLIFE_PLANES: Readonly<Record<DnD35Alignment, string>> = {
+  LG: 'outer_plane:mount_celestia',
+  NG: 'outer_plane:elysium',
+  CG: 'outer_plane:arborea',
+  LN: 'outer_plane:mechanus',
+  N: 'outer_plane:outlands',
+  CN: 'outer_plane:limbo',
+  LE: 'outer_plane:nine_hells',
+  NE: 'outer_plane:hades',
+  CE: 'outer_plane:abyss'
+};
+
+const DEFAULT_MORTAL_AFTERLIFE_PLANE = 'outer_plane:fugue_plane';
+const DEFAULT_OUTSIDER_NATIVE_PLANE = 'outer_plane:native';
+const PHYLACTERY_REFORMING_DESTINATION = 'phylactery:reforming';
+
+function projectBaseOpinionLadder(opinionScore: number): AttitudeTier {
+  if (opinionScore <= DEFAULT_ATTITUDE_HOSTILE_MAX_OPINION) return 'hostile';
+  if (opinionScore <= DEFAULT_ATTITUDE_UNFRIENDLY_MAX_OPINION) return 'unfriendly';
+  if (opinionScore <= DEFAULT_ATTITUDE_INDIFFERENT_MAX_OPINION) return 'indifferent';
+  if (opinionScore <= DEFAULT_ATTITUDE_FRIENDLY_MAX_OPINION) return 'friendly';
+  return 'helpful';
+}
+
+function extractAttitudeFloorFromTags(tags: ReadonlyArray<string> | undefined): AttitudeTier | undefined {
+  if (!tags || tags.length === 0) return undefined;
+  let best: AttitudeTier | undefined;
+  for (const tag of tags) {
+    if (!tag.startsWith(TAG_PREFIX_ATTITUDE_FLOOR)) continue;
+    const candidate = VALID_FLOOR_TIERS[tag.slice(TAG_PREFIX_ATTITUDE_FLOOR.length)];
+    if (!candidate) continue;
+    if (best === undefined || ATTITUDE_RANK[candidate] > ATTITUDE_RANK[best]) {
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+/**
+ * Projects a D&D 3.5e 5-step Attitude tier from a numeric directed opinion score and evaluates
+ * non-destructive magical/status attitude floors (`attitudeFloor` on declarative condition JSONs
+ * or `attitude_floor:<tier>` granted tags on active status effects).
+ *
+ * @param state Current readonly GameState.
+ * @param observerId Actor whose attitude is being projected.
+ * @param targetId Subject actor being evaluated.
+ * @param opinionScore Clamped directed opinion score (`-100..+100`).
+ * @returns Effective Attitude, unlifted base Attitude, and optional active magic floor metadata.
+ */
+export function projectDnD35eAttitudeFromOpinion(
+  state: Readonly<GameState>,
+  observerId: EntityId,
+  targetId: EntityId,
+  opinionScore: number
+): AttitudeProjectionResult {
+  const baseAttitude = projectBaseOpinionLadder(opinionScore);
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const conditionCatalog = sysContent?.conditionEffects;
+
+  let bestFloor: AttitudeTier | undefined;
+  let bestFloorLabel: string | undefined;
+
+  const considerFloor = (floor: AttitudeTier | undefined, label: string): void => {
+    if (!floor) return;
+    if (bestFloor === undefined || ATTITUDE_RANK[floor] > ATTITUDE_RANK[bestFloor]) {
+      bestFloor = floor;
+      bestFloorLabel = label;
+    }
+  };
+
+  const statusComp = getComponent(state, observerId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (statusComp) {
+    for (const effect of statusComp.activeEffects) {
+      const lookupId = effect.linkedConditionId ?? effect.effectId;
+      const condDef = conditionCatalog?.[lookupId];
+      const sourceOnly = condDef?.attitudeAppliesToSourceOnly === true;
+      if (sourceOnly && effect.sourceEntityId !== targetId) {
+        continue;
+      }
+
+      const label = effect.displayName ?? condDef?.name ?? effect.effectId;
+      if (condDef?.attitudeFloor) {
+        considerFloor(condDef.attitudeFloor, label);
+      }
+      considerFloor(extractAttitudeFloorFromTags(condDef?.grantedTags), label);
+      considerFloor(extractAttitudeFloorFromTags(effect.grantedTags), label);
+    }
+  }
+
+  // Also check bare conditions stored in DnD35EntityData.conditions (only universal non-source-only floors).
+  if (conditionCatalog) {
+    const dndData = getDnD35EntityData(state as GameState, observerId);
+    for (const condId of dndData.conditions) {
+      const condDef = conditionCatalog[condId];
+      if (!condDef || condDef.attitudeAppliesToSourceOnly === true) continue;
+      if (condDef.attitudeFloor) {
+        considerFloor(condDef.attitudeFloor, condDef.name);
+      }
+      considerFloor(extractAttitudeFloorFromTags(condDef.grantedTags), condDef.name);
+    }
+  }
+
+  if (bestFloor !== undefined && ATTITUDE_RANK[bestFloor] > ATTITUDE_RANK[baseAttitude]) {
+    return {
+      effectiveAttitude: bestFloor,
+      baseAttitude,
+      magicFloorApplied: bestFloor,
+      ...(bestFloorLabel !== undefined ? { magicFloorLabel: bestFloorLabel } : {})
+    };
+  }
+
+  return {
+    effectiveAttitude: baseAttitude,
+    baseAttitude
+  };
+}
+
+/**
+ * Evaluates Cartridge-specific social insight access for `observerId` inspecting `subjectId`:
+ * - Persisted discoveries (`SocialGraphComponent.discoveredInsights`) always remain unlocked.
+ * - Passive Take-10 `sense_motive` unlocks quadrant impression at DC 15 and PHB "Hunch" key motives at DC 20.
+ * - Passive Take-10 trained `knowledge_local` / `knowledge_nobility` / `knowledge_history` unlocks
+ *   public third-party bonds at DC 15 (never revealing `'secret'` bonds).
+ *
+ * @param state Current readonly GameState.
+ * @param observerId Inspecting actor EntityId (typically the player).
+ * @param subjectId Inspected subject EntityId.
+ * @returns Structured `SocialInsightAccessResult`.
+ */
+export function evaluateDnD35eSocialInsightAccess(
+  state: Readonly<GameState>,
+  observerId: EntityId,
+  subjectId: EntityId
+): SocialInsightAccessResult {
+  const persisted = getDiscoveredSocialInsight(state, observerId, subjectId);
+
+  const { check: senseCheck } = evaluateActorSkillCheck(
+    state as GameState,
+    observerId,
+    'sense_motive',
+    SENSE_MOTIVE_QUADRANT_IMPRESSION_DC,
+    'take10'
+  );
+
+  const canSeeQuadrantImpression =
+    persisted?.knownImpression === true ||
+    (senseCheck.allowed && senseCheck.totalRoll >= SENSE_MOTIVE_QUADRANT_IMPRESSION_DC);
+  const canSeeKeyMotives =
+    persisted?.knownMotives === true || (senseCheck.allowed && senseCheck.totalRoll >= SENSE_MOTIVE_HUNCH_MOTIVES_DC);
+
+  let canSeePublicThirdPartyBonds = false;
+  for (const skillId of SOCIAL_BONDS_KNOWLEDGE_SKILLS) {
+    const { check: knowledgeCheck } = evaluateActorSkillCheck(
+      state as GameState,
+      observerId,
+      skillId,
+      KNOWLEDGE_PUBLIC_BONDS_DC,
+      'take10'
+    );
+    if (knowledgeCheck.allowed && knowledgeCheck.totalRoll >= KNOWLEDGE_PUBLIC_BONDS_DC) {
+      canSeePublicThirdPartyBonds = true;
+      break;
+    }
+  }
+
+  return {
+    canSeeDisposition: true,
+    canSeeQuadrantImpression,
+    canSeeKeyMotives,
+    canSeePublicThirdPartyBonds,
+    discoveredThirdPartyTargetIds: persisted?.discoveredThirdPartyTargetIds ?? []
+  };
+}
+
+/**
+ * Resolves a dying actor's metaphysical death disposition, afterlife destination, corpse-spawning,
+ * and standard resurrection eligibility under D&D 3.5e rules using purely declarative tags,
+ * `ReligionComponent.deityId`, and `DnD35EntityData` (`creatureType`, `subtypes`, `alignment`).
+ *
+ * @param state Current readonly GameState.
+ * @param victimId Dying actor EntityId.
+ * @returns Structured `ActorDeathDispositionResult`.
+ */
+export function resolveDnD35eActorDeathDisposition(
+  state: Readonly<GameState>,
+  victimId: EntityId
+): ActorDeathDispositionResult {
+  const tagsComp = getComponent(state, victimId, ComponentType.Tags) as TagsComponent | undefined;
+  const tags = tagsComp?.tags ?? [];
+  const name = resolveEntityDisplayName(state, victimId, 'The creature');
+
+  if (tags.includes('summoned') || tags.includes(TAG_DEATH_BANISH_NATIVE_PLANE)) {
+    return {
+      disposition: 'banished_native_plane',
+      resurrectable: false,
+      spawnsCorpse: false,
+      shouldArchive: false,
+      deathMessage: `${name} dissolves and is banished back to its native plane.`
+    };
+  }
+
+  if (tags.includes(TAG_DEATH_SOUL_DESTROYED)) {
+    return {
+      disposition: 'soul_destroyed',
+      resurrectable: false,
+      spawnsCorpse: false,
+      shouldArchive: true,
+      deathMessage: `${name}'s soul is annihilated beyond mortal reach.`
+    };
+  }
+
+  if (tags.includes(TAG_DEATH_PHYLACTERY)) {
+    return {
+      disposition: 'phylactery_reforming',
+      afterlifeDestinationId: PHYLACTERY_REFORMING_DESTINATION,
+      resurrectable: false,
+      spawnsCorpse: true,
+      shouldArchive: true,
+      deathMessage: `${name}'s essence flees toward a hidden phylactery!`
+    };
+  }
+
+  const explicitPlaneTag = tags.find((t) => t.startsWith(TAG_PREFIX_AFTERLIFE_PLANE));
+  const explicitPlane =
+    explicitPlaneTag !== undefined ? explicitPlaneTag.slice(TAG_PREFIX_AFTERLIFE_PLANE.length) : undefined;
+  const explicitlyResurrectable = tags.includes('resurrectable');
+
+  const dndData = getDnD35EntityData(state as GameState, victimId);
+  const creatureType = dndData.creatureType;
+  const subtypes = dndData.subtypes ?? [];
+
+  if ((creatureType === 'construct' || creatureType === 'undead') && !explicitlyResurrectable) {
+    return {
+      disposition: 'mortal_death',
+      resurrectable: false,
+      spawnsCorpse: true
+    };
+  }
+
+  if (creatureType === 'outsider' && !subtypes.includes('native') && !explicitlyResurrectable) {
+    return {
+      disposition: 'afterlife',
+      afterlifeDestinationId: explicitPlane ?? DEFAULT_OUTSIDER_NATIVE_PLANE,
+      resurrectable: false,
+      spawnsCorpse: true
+    };
+  }
+
+  const religion = getComponent(state, victimId, ComponentType.Religion) as ReligionComponent | undefined;
+  const alignmentPlane =
+    dndData.alignment !== undefined
+      ? (ALIGNMENT_AFTERLIFE_PLANES[dndData.alignment] ?? DEFAULT_MORTAL_AFTERLIFE_PLANE)
+      : DEFAULT_MORTAL_AFTERLIFE_PLANE;
+  const afterlifeDestinationId =
+    explicitPlane ?? (religion?.deityOrPatronId ? `deity:${religion.deityOrPatronId}` : alignmentPlane);
+
+  return {
+    disposition: 'afterlife',
+    afterlifeDestinationId,
+    resurrectable: true,
+    spawnsCorpse: true
+  };
+}
+
+/** Transient/lethal D&D 3.5e conditions cleared when an archived deceased actor is restored to life. */
+const RESURRECTION_CLEARED_DND35_CONDITIONS: ReadonlySet<DnD35ConditionId> = new Set<DnD35ConditionId>([
+  'asleep',
+  'calmed',
+  'charmed',
+  'confused',
+  'dazed',
+  'dominated',
+  'fascinated',
+  'grappled',
+  'helpless',
+  'nauseated',
+  'panicked',
+  'paralyzed',
+  'pinned',
+  'prone',
+  'staggered',
+  'stunned',
+  'unconscious'
+]);
+
+/**
+ * Resolves D&D 3.5e Cartridge grudge policy overrides for `observerId -> targetId` by evaluating
+ * declarative `StatModifier`s targeting `'grudge_opinion_penalty'` and `'grudge_forgiveness_threshold'`
+ * on top of the campaign's `rules.social` defaults (zero hardcoded content-ID branching per Rule #21).
+ *
+ * @param state Current readonly GameState.
+ * @param observerId Observer actor EntityId.
+ * @param _targetId Target actor EntityId.
+ * @returns Optional `GrudgePolicyResult` overrides.
+ */
+export function resolveDnD35eGrudgePolicy(
+  state: Readonly<GameState>,
+  observerId: EntityId,
+  _targetId: EntityId
+): GrudgePolicyResult {
+  const dndData = getDnD35EntityData(state as GameState, observerId);
+  const modifiers = dndData.statModifiers;
+  if (!modifiers || modifiers.length === 0) {
+    return {};
+  }
+
+  const penaltyMods = modifiers.filter((m) => m.targetStat === STAT_TARGET_GRUDGE_OPINION_PENALTY);
+  const forgivenessMods = modifiers.filter((m) => m.targetStat === STAT_TARGET_GRUDGE_FORGIVENESS_THRESHOLD);
+  if (penaltyMods.length === 0 && forgivenessMods.length === 0) {
+    return {};
+  }
+
+  const selfTags = (getComponent(state, observerId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const rules = state.campaign?.rules?.social;
+
+  let opinionPenalty: number | undefined;
+  if (penaltyMods.length > 0) {
+    const basePenalty = rules?.grudgeOpinionPenalty ?? GRUDGE_OPINION_PENALTY;
+    const penaltyDelta = resolveTypedModifiersWithBreakdown(penaltyMods, { selfTags }).total;
+    opinionPenalty = Math.max(SOCIAL_OPINION_MIN, Math.min(0, Math.round(basePenalty + penaltyDelta)));
+  }
+
+  let forgivenessThreshold: number | undefined;
+  if (forgivenessMods.length > 0) {
+    const baseThreshold = rules?.grudgeForgivenessThreshold ?? GRUDGE_FORGIVENESS_OPINION_THRESHOLD;
+    const thresholdDelta = resolveTypedModifiersWithBreakdown(forgivenessMods, { selfTags }).total;
+    forgivenessThreshold = Math.max(0, Math.min(SOCIAL_OPINION_MAX, Math.round(baseThreshold + thresholdDelta)));
+  }
+
+  return {
+    ...(opinionPenalty !== undefined ? { opinionPenalty } : {}),
+    ...(forgivenessThreshold !== undefined ? { forgivenessThreshold } : {})
+  };
+}
+
+/**
+ * Sanitizes D&D 3.5e ruleset state (`conditions`, `nonlethalDamage`) when an archived actor is restored to life
+ * via `restoreDeceasedActorToWorld`, preventing resurrected creatures from waking up paralyzed, unconscious, or dying.
+ *
+ * @param state Current immutable GameState with `entityId` newly re-hydrated.
+ * @param entityId Resurrected actor EntityId.
+ * @returns Sanitized GameState.
+ */
+export function sanitizeDnD35eResurrectedActor(state: GameState, entityId: EntityId): GameState {
+  const dndData = getDnD35EntityData(state, entityId);
+  const cleanedConditions = dndData.conditions.filter((cond) => !RESURRECTION_CLEARED_DND35_CONDITIONS.has(cond));
+  const needsConditionUpdate = cleanedConditions.length !== dndData.conditions.length;
+  const needsNonlethalReset = (dndData.nonlethalDamage ?? 0) !== 0;
+
+  if (!needsConditionUpdate && !needsNonlethalReset) return state;
+
+  return setDnD35EntityData(state, entityId, {
+    ...dndData,
+    conditions: cleanedConditions,
+    nonlethalDamage: 0
+  });
+}
+
+/**
+ * SPOC helper applying a D&D 3.5e Diplomacy attitude shift from `speakerId` onto `npcId`:
+ * records a decaying `'diplomacy_persuasion'` `OpinionModifierEntry` in `SocialGraphComponent`,
+ * runs `reconcileGrudgeIfForgiven` so genuine diplomatic goodwill can clear personal grudges,
+ * and syncs `AttitudeComponent` when `speakerId` is the player.
+ *
+ * @param state Current immutable GameState.
+ * @param npcId Persuaded NPC EntityId.
+ * @param speakerId Persuading actor EntityId.
+ * @param previousAttitude Attitude tier before the Diplomacy check.
+ * @param newAttitude Resulting attitude tier after `resolveDiplomacyCheck`.
+ * @returns Updated GameState.
+ */
+export function applyDnD35eDiplomacyAttitudeShift(
+  state: GameState,
+  npcId: EntityId,
+  speakerId: EntityId,
+  previousAttitude: AttitudeTier,
+  newAttitude: AttitudeTier
+): GameState {
+  const stepDelta = ATTITUDE_RANK[newAttitude] - ATTITUDE_RANK[previousAttitude];
+  const isSpeakerPlayer = getComponent(state, speakerId, ComponentType.Player) !== undefined;
+  let nextState = state;
+
+  if (stepDelta > 0) {
+    const stepBonus =
+      nextState.campaign.rules.social?.diplomacyOpinionStepBonus ?? DEFAULT_DIPLOMACY_OPINION_STEP_BONUS;
+    nextState = addOpinionModifier(nextState, npcId, speakerId, {
+      modifierId: OPINION_MOD_DIPLOMACY_ID,
+      label: OPINION_MOD_DIPLOMACY_LABEL,
+      value: stepDelta * stepBonus,
+      decayPerDay: OPINION_MOD_DIPLOMACY_DECAY_PER_DAY,
+      durationTurns: OPINION_MOD_DIPLOMACY_DURATION_TURNS,
+      maxStacks: OPINION_MOD_DIPLOMACY_MAX_STACKS,
+      ...(isSpeakerPlayer ? { sourceTags: ['attitude_synced'] } : {})
+    });
+    nextState = reconcileGrudgeIfForgiven(nextState, npcId, speakerId);
+  }
+
+  if (isSpeakerPlayer) {
+    nextState = addComponent(nextState, npcId, {
+      type: ComponentType.Attitude,
+      attitude: newAttitude
+    });
+  }
+
+  return nextState;
+}

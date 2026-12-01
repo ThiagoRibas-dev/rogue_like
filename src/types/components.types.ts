@@ -20,6 +20,7 @@ import type {
   PreferencesComponent,
   ResourcePoolComponent,
   ScheduleComponent,
+  SocialGraphComponent,
   StatusEffectsComponent,
   TacticalDeckComponent,
   TacticalDoctrineComponent,
@@ -102,6 +103,14 @@ export type {
   KnowledgeItem,
   RumorItem,
   MemoryComponent,
+  ActorDeathDisposition,
+  OpinionModifierEntry,
+  BondSlotRecord,
+  DeceasedSocialTargetRecord,
+  SocialInsightDiscoverySource,
+  DiscoveredSocialInsightRecord,
+  DirectedSocialEdge,
+  SocialGraphComponent,
   ChronicleEvent,
   ChronicleComponent,
   NemesisComponent,
@@ -259,7 +268,8 @@ export const enum ComponentType {
   PointAllocation = 'PointAllocation',
   InvariantTrack = 'InvariantTrack',
   Preferences = 'Preferences',
-  Schedule = 'Schedule'
+  Schedule = 'Schedule',
+  SocialGraph = 'SocialGraph'
 }
 
 /**
@@ -325,4 +335,5 @@ export type Component =
   | PointAllocationComponent
   | InvariantTrackComponent
   | PreferencesComponent
-  | ScheduleComponent;
+  | ScheduleComponent
+  | SocialGraphComponent;

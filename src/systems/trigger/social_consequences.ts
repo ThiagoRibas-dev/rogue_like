@@ -18,6 +18,8 @@ import {
   isPlayerControlledCompanion,
   setCompanionStance
 } from '../companion_commands.system.ts';
+import { reconcileGrudgeIfForgiven } from '../social/opinion_calculator.ts';
+import { adjustDirectedSocialAxis, getDirectedSocialAxes } from '../social/social_graph.system.ts';
 
 const D20_MIN_ROLL = 1;
 const D20_MAX_ROLL = 20;
@@ -189,15 +191,18 @@ export const socialConsequences = {
   ): GameState => {
     const eId = consequence._npcEntityId ?? resolveConsequenceTargetEntityId(event, consequence.targetId);
     if (eId === undefined || Number.isNaN(eId)) return state;
-    const memory = getComponent(state, eId, ComponentType.Memory) as MemoryComponent | undefined;
-    if (!memory) return state;
+    const subjectId =
+      consequence._playerEntityId ??
+      consequence.entityId ??
+      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    if (subjectId === undefined) return state;
 
-    const currentAxes = memory.relationshipAxes ?? {};
-    const newValue = Math.max(-100, Math.min(100, (currentAxes[consequence.axis] ?? 0) + consequence.amount));
-    let nextState = addComponent(state, eId, {
-      ...memory,
-      relationshipAxes: { ...currentAxes, [consequence.axis]: newValue }
-    });
+    let nextState = adjustDirectedSocialAxis(state, eId, subjectId, consequence.axis, consequence.amount);
+    if (consequence.amount > 0) {
+      nextState = reconcileGrudgeIfForgiven(nextState, eId, subjectId);
+    }
+
+    const newValue = getDirectedSocialAxes(nextState, eId, subjectId)[consequence.axis] ?? 0;
 
     for (const threshold of nextState.campaign.relationshipThresholds ?? []) {
       if (threshold.axis !== consequence.axis) continue;
@@ -209,6 +214,7 @@ export const socialConsequences = {
         nextState = apply(nextState, event, {
           ...threshold.consequence,
           _npcEntityId: eId,
+          _playerEntityId: subjectId,
           targetId: eId.toString()
         } as ConsequenceAction);
       }

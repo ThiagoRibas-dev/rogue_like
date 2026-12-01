@@ -34,7 +34,13 @@ import { rng } from '../core/rng.ts';
 import { getEntityBarks } from './nemesis.system.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { spawnCorpseForSlainEntity } from './corpse.system.ts';
+import {
+  archiveDeceasedActor,
+  resolveActorDeathDisposition,
+  shouldArchiveDeceasedActor
+} from './deceased_archive.system.ts';
 import { releaseAllWorkerReservations } from './labor/job_blackboard.ts';
+import { recordSocialTargetDeath } from './social/social_graph.system.ts';
 
 /**
  * Removes non-positioned inventory orphans and unpositioned merchant stock entities when an entity dies.
@@ -146,6 +152,16 @@ export function processDeathSystem(state: GameState): GameState {
         continue; // Entity moves to limbo; do not remove completely or drop loot yet
       }
 
+      const deathDisposition = resolveActorDeathDisposition(
+        nextState,
+        entityId,
+        resolvedKillerId,
+        deathComp.causeOfDeath
+      );
+      if (deathDisposition.deathMessage) {
+        nextState = addMessage(nextState, deathDisposition.deathMessage, MessageLogCategory.CombatDeath);
+      }
+
       if (resolvedKillerId !== undefined) {
         nextState = processReputationOnKill(nextState, entityId, resolvedKillerId);
       }
@@ -197,6 +213,7 @@ export function processDeathSystem(state: GameState): GameState {
       const deadTemplateComp = getComponent(nextState, entityId, ComponentType.Template) as
         TemplateComponent | undefined;
       const deadTemplate = deadTemplateComp ? nextState.campaign.entities[deadTemplateComp.templateId] : undefined;
+      let corpseEntityId: EntityId | undefined;
 
       if (pos) {
         const isShopkeeper = getComponent(nextState, entityId, ComponentType.Shop) as ShopComponent | undefined;
@@ -336,7 +353,11 @@ export function processDeathSystem(state: GameState): GameState {
         if (activeRuleset.onEntityDied) {
           nextState = activeRuleset.onEntityDied(nextState, entityId, pos.x, pos.y, deathComp.killerId);
         }
-        nextState = spawnCorpseForSlainEntity(nextState, entityId, pos.x, pos.y).state;
+        if (deathDisposition.spawnsCorpse) {
+          const corpseResult = spawnCorpseForSlainEntity(nextState, entityId, pos.x, pos.y);
+          nextState = corpseResult.state;
+          corpseEntityId = corpseResult.corpseEntityId;
+        }
       }
 
       // Emit SchemeNodeDisrupted if the dead entity was a minion
@@ -380,6 +401,25 @@ export function processDeathSystem(state: GameState): GameState {
           `[DEBUG] Mastermind ${mastermindName} died! Transferring scheme ${schemeComp.recipeId} to minion ${newLeaderName} (leaderless state).`,
           MessageLogCategory.System
         );
+      }
+
+      // Record lightweight death memorial on surviving relatives/contacts and archive reconstructable soul snapshot
+      nextState = recordSocialTargetDeath(nextState, entityId, {
+        ...(resolvedKillerId !== undefined ? { killerId: resolvedKillerId } : {}),
+        ...(deathComp.causeOfDeath !== undefined ? { causeOfDeath: deathComp.causeOfDeath } : {}),
+        disposition: deathDisposition.disposition,
+        ...(deathDisposition.afterlifeDestinationId !== undefined
+          ? { afterlifeDestinationId: deathDisposition.afterlifeDestinationId }
+          : {})
+      });
+      if (shouldArchiveDeceasedActor(nextState, entityId, deathDisposition)) {
+        nextState = archiveDeceasedActor(nextState, entityId, deathDisposition, {
+          deathAreaId: nextState.currentAreaId,
+          ...(pos ? { deathPos: { x: pos.x, y: pos.y, ...(pos.z !== undefined ? { z: pos.z } : {}) } } : {}),
+          ...(resolvedKillerId !== undefined ? { killerEntityId: resolvedKillerId } : {}),
+          ...(deathComp.causeOfDeath !== undefined ? { causeOfDeath: deathComp.causeOfDeath } : {}),
+          ...(corpseEntityId !== undefined ? { corpseEntityId } : {})
+        });
       }
 
       // Clean up orphaned non-dropped items and dead shopkeeper stock entities before stripping entity

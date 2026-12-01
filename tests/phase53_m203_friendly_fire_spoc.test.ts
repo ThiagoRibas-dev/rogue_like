@@ -15,6 +15,7 @@ import {
   FriendlyFirePolicy
 } from '../src/constants/friendly_fire.constants.ts';
 import { CanonicalMentalBreakKind, CanonicalMoodTier, ThoughtSlot } from '../src/constants/personality.constants.ts';
+import { OPINION_MOD_FRIENDLY_FIRE_ID } from '../src/constants/social.constants.ts';
 import { addComponent, createEntity, getComponent, removeEntity, spawnEntity, spawnItem } from '../src/core/ecs.ts';
 import { applyIntentWithCost } from '../src/core/loop/intent_cost_resolver.ts';
 import { initRNG } from '../src/core/rng.ts';
@@ -51,6 +52,7 @@ import {
 import { resolveDamageAreaEffect } from '../src/systems/effects/spatial_effects.ts';
 import { buildAnatomyEquipmentSlots } from '../src/systems/inventory/equipment_slots.ts';
 import { runActorTurnStart } from '../src/systems/lifecycle.system.ts';
+import { getDirectedSocialAxes, getDirectedSocialEdge } from '../src/systems/social/social_graph.system.ts';
 import { CombatRulesConfigSchema } from '../src/types/campaign/meta.ts';
 import {
   ComponentType,
@@ -896,8 +898,14 @@ describe('Milestone 203 — Unified Friendly-Fire Policy SPOC, AI Dispositions &
     expect(mem1.friendlyFireHitsReceived).toBe(1);
     expect(mem1.facts).toContain(DEED_TAG_FRIENDLY_FIRE);
     expect(mem1.thoughts?.some((t) => t.thoughtId === ThoughtSlot.HitByFriendlyFire)).toBe(true);
-    expect(mem1.relationshipAxes?.[FF_RELATIONSHIP_AXIS_RESENTMENT]).toBeGreaterThan(0);
-    expect(mem1.relationshipAxes?.[FF_RELATIONSHIP_AXIS_LOYALTY]).toBeLessThan(0);
+    const axes1 = getDirectedSocialAxes(state, compId, wizId);
+    expect(axes1[FF_RELATIONSHIP_AXIS_RESENTMENT]).toBeGreaterThan(0);
+    expect(axes1[FF_RELATIONSHIP_AXIS_LOYALTY]).toBeLessThan(0);
+    expect(
+      getDirectedSocialEdge(state, compId, wizId)?.opinionModifiers.some(
+        (m) => m.modifierId === OPINION_MOD_FRIENDLY_FIRE_ID
+      )
+    ).toBe(true);
     expect(link1?.stance).toBe('aggressive');
     expect(isHostile(state, compId, wizId)).toBe(false);
     expect(state.visualEffects.some((fx) => fx.content === FF_BARK_STRIKE_1)).toBe(true);

@@ -345,13 +345,83 @@ export interface MemoryComponent {
   readonly sessionMarkupModifier?: number | undefined;
   readonly rumorPool?: ReadonlyArray<RumorItem> | undefined;
   readonly compromiseScore?: number | undefined;
-  readonly relationshipAxes?: Readonly<Record<string, number>> | undefined;
   readonly mood?: number | undefined;
   readonly moodTier?: MoodTier | undefined;
   readonly activeInspiration?: ActiveInspirationState | undefined;
   readonly activeMentalBreak?: ActiveMentalBreakState | undefined;
   /** Cumulative count of friendly-fire hits received from an allied actor or controller. */
   readonly friendlyFireHitsReceived?: number | undefined;
+}
+
+/** Canonical death/afterlife fate assigned to a slain actor by `RulesetContract.resolveActorDeathDisposition?`. */
+export type ActorDeathDisposition =
+  'mortal_death' | 'afterlife' | 'banished_native_plane' | 'soul_destroyed' | 'phylactery_reforming';
+
+/** Timed, stackable, linearly decaying directed opinion modifier stored on a `DirectedSocialEdge` (`§K.1`). */
+export interface OpinionModifierEntry {
+  readonly modifierId: string;
+  readonly label: string;
+  readonly value: number;
+  readonly appliedTurn: number;
+  readonly expiresAtTurn?: number | undefined;
+  readonly decayPerDay?: number | undefined;
+  readonly stackCount: number;
+  readonly maxStacks: number;
+  readonly sourceTags?: ReadonlyArray<string> | undefined;
+}
+
+/** Named relationship bond slot on a directed edge (`friend`, `rival`, `spouse`, `kin`, etc.). */
+export interface BondSlotRecord {
+  readonly bondKind: string;
+  readonly strength: number;
+  readonly establishedTurn: number;
+  readonly roleTags?: ReadonlyArray<string> | undefined;
+}
+
+/** Lean memorial snapshot stamped onto a `DirectedSocialEdge` when its target actor dies (`§N.3 #1`). */
+export interface DeceasedSocialTargetRecord {
+  readonly displayName: string;
+  readonly templateId?: string | undefined;
+  readonly factionId?: string | undefined;
+  readonly diedAtTurn: number;
+  readonly killerEntityId?: EntityId | undefined;
+  readonly causeOfDeath?: string | undefined;
+  readonly disposition?: ActorDeathDisposition | undefined;
+  readonly afterlifeDestinationId?: string | undefined;
+}
+
+/** Provenance channel by which an observer discovered hidden social insight about a subject. */
+export type SocialInsightDiscoverySource = 'skill_check' | 'dialogue' | 'rumor';
+
+/** Persisted social insight discovered by an observer about a subject actor (`§S.1 #11`). */
+export interface DiscoveredSocialInsightRecord {
+  readonly subjectEntityId: EntityId;
+  readonly knownImpression: boolean;
+  readonly knownMotives: boolean;
+  readonly discoveredThirdPartyTargetIds: ReadonlyArray<EntityId>;
+  readonly discoveredAtTurn: number;
+  readonly source: SocialInsightDiscoverySource;
+}
+
+/** Sparse directed social edge from the owning actor (`observer`) toward `targetEntityId`. */
+export interface DirectedSocialEdge {
+  readonly targetEntityId: EntityId;
+  readonly axes: Readonly<Record<string, number>>;
+  readonly opinionModifiers: ReadonlyArray<OpinionModifierEntry>;
+  readonly bonds: ReadonlyArray<BondSlotRecord>;
+  readonly lastInteractionTurn: number;
+  readonly interactionCounts?: Readonly<Record<string, number>> | undefined;
+  readonly targetMemorial?: DeceasedSocialTargetRecord | undefined;
+}
+
+/**
+ * Sparse pairwise directed social graph (`observer -> target`) and persisted social insight ledger.
+ * Strictly orthogonal to `NeedsComponent`, `MemoryComponent` (unary mood/facets/values), and `PreferencesComponent`.
+ */
+export interface SocialGraphComponent {
+  readonly type: ComponentType.SocialGraph;
+  readonly edges: Readonly<Record<string, DirectedSocialEdge>>;
+  readonly discoveredInsights?: Readonly<Record<string, DiscoveredSocialInsightRecord>> | undefined;
 }
 
 /**

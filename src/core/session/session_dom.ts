@@ -18,7 +18,7 @@ import { getGameState, queuePlayerIntent, setGameState } from '../game-loop.ts';
 import { loadCampaignRegistry } from '../loader.ts';
 import { markAllDomainsDirty } from '../presentation_queue.ts';
 import { initRNG } from '../rng.ts';
-import { CampaignNotFoundError, getSaveData, hasSaveGame } from '../save.ts';
+import { CampaignNotFoundError, getSaveData, hasSaveGame, IncompatibleSaveVersionError } from '../save.ts';
 import { clearScheduler } from '../scheduler.ts';
 
 export let selectedRulesetId: RulesetId = 'classic';
@@ -224,7 +224,12 @@ export function continueSavedGame(): void {
     invalidateViewportSnapshot();
     markAllDomainsDirty();
   }).catch((err) => {
-    if (err instanceof CampaignNotFoundError) {
+    if (err instanceof IncompatibleSaveVersionError) {
+      void dialogService.alert({
+        title: 'Incompatible Save Version',
+        message: `${err.message}\n\nPlease start a new game to create a fresh save.`
+      });
+    } else if (err instanceof CampaignNotFoundError) {
       void dialogService.alert({
         title: 'Load Save Failed',
         message: `Failed to load save game: ${err.message}\n\nPlease reinstall the missing campaign or start a new game.`

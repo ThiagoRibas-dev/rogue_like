@@ -6,6 +6,8 @@ import type { AttitudeComponent, MemoryComponent } from '../../types/components.
 import { getComponent } from '../../core/ecs.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { assertNever } from '../../utils/assert.ts';
+import { resolveEffectiveActorAttitude } from '../social/opinion_calculator.ts';
+import { getDirectedSocialAxes } from '../social/social_graph.system.ts';
 import { socialConsequences } from './social_consequences.ts';
 
 export { socialConsequences };
@@ -233,8 +235,10 @@ export const socialConditions = {
       }
     }
     if (eId === undefined) return false;
-    const memory = getComponent(state, eId, ComponentType.Memory) as MemoryComponent | undefined;
-    const axisVal = memory?.relationshipAxes?.[condition.axis] ?? 0;
+    const subjectId =
+      condition._playerEntityId ??
+      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    const axisVal = subjectId !== undefined ? (getDirectedSocialAxes(state, eId, subjectId)[condition.axis] ?? 0) : 0;
     if (condition.operator === '>=') return axisVal >= condition.value;
     if (condition.operator === '<=') return axisVal <= condition.value;
     return axisVal === condition.value;
@@ -247,8 +251,15 @@ export const socialConditions = {
   ): boolean => {
     const npcId = condition._npcEntityId ?? condition.entityId;
     if (npcId === undefined) return false;
+    const subjectId =
+      condition._playerEntityId ??
+      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
     const attComp = getComponent(state, npcId, ComponentType.Attitude) as AttitudeComponent | undefined;
-    const currentRank = ATTITUDE_RANK[attComp?.attitude ?? 'indifferent'] ?? 2;
+    const resolvedAttitude =
+      subjectId !== undefined
+        ? resolveEffectiveActorAttitude(state, npcId, subjectId).attitude
+        : (attComp?.attitude ?? 'indifferent');
+    const currentRank = ATTITUDE_RANK[resolvedAttitude] ?? 2;
     const targetRank = ATTITUDE_RANK[condition.attitude] ?? 2;
     if (condition.operator === '>=') return currentRank >= targetRank;
     if (condition.operator === '<=') return currentRank <= targetRank;

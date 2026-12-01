@@ -177,7 +177,9 @@ export const DnD35ConditionDefinitionSchema = z.object({
   grantedTags: z.array(z.string()).default([]),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
-  abilityPenalties: DnD35ConditionAbilityPenaltiesSchema.optional()
+  abilityPenalties: DnD35ConditionAbilityPenaltiesSchema.optional(),
+  attitudeFloor: z.enum(['hostile', 'unfriendly', 'indifferent', 'friendly', 'helpful']).optional(),
+  attitudeAppliesToSourceOnly: z.boolean().optional()
 });
 export type DnD35ConditionDefinition = z.infer<typeof DnD35ConditionDefinitionSchema>;
 

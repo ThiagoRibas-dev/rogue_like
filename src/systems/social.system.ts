@@ -9,7 +9,7 @@ import {
   SOCIAL_WILLINGNESS_FEAR_WEIGHT,
   SOCIAL_WILLINGNESS_LOYALTY_WEIGHT
 } from '../constants/personality.constants.ts';
-import type { GameState } from '../types/game-state.types.ts';
+import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ApplyIntent } from '../types/intents/interaction.intents.ts';
 import { getComponent, addComponent } from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
@@ -22,6 +22,7 @@ import { GameEventType, type ApplyResolvedEvent, type GameEvent } from '../types
 import { rng } from '../core/rng.ts';
 import { clampSessionMarkup } from '../utils/trade.ts';
 import { resolveBoundFacetValue, resolveSocialTraitBonus } from '../utils/psychology_facets.ts';
+import { getDirectedSocialAxes } from './social/social_graph.system.ts';
 
 const SOCIAL_RNG_ROLL_RANGE = 20;
 const SOCIAL_FAVORABLE_MARKUP_DELTA = -0.2;
@@ -68,8 +69,8 @@ export function processSocialIntent(
   playerPower += getEffectiveStandingBetween(state, npcId, playerId);
   playerPower += resolveSocialTraitBonus(playerTraits?.traits, state.campaign.rules.psychology, intent.verb);
 
-  // Apply relationship axes
-  const axes = npcMemory.relationshipAxes ?? {};
+  // Apply directed pairwise relationship axes from SocialGraphComponent
+  const axes = getDirectedSocialAxes(state, npcId, playerId);
   if (intent.verb === PsychologyVerb.Intimidate) {
     const fear = axes[RelationshipAxisKey.Fear] ?? 0;
     if (fear > 0) playerPower += fear * SOCIAL_AXIS_POWER_WEIGHT;
@@ -142,20 +143,26 @@ export function processSocialIntent(
 }
 
 /**
- * Calculates the willingness of an NPC to share rumors/secrets.
+ * Calculates the willingness of an NPC to share rumors/secrets with a specific target actor.
  * Under pressure/intimidation or out of loyalty, they share more. Resentment stops them.
  *
- * @param npcMemory The NPC's MemoryComponent.
+ * @param state Current readonly GameState.
+ * @param npcId NPC actor EntityId.
+ * @param targetId Optional target actor EntityId (defaults to the active player).
  * @returns A score representing the willingness to share.
  */
-export function getWillingnessToShare(npcMemory: MemoryComponent | undefined): number {
+export function getWillingnessToShare(state: Readonly<GameState>, npcId: EntityId, targetId?: EntityId): number {
+  const npcMemory = getComponent(state, npcId, ComponentType.Memory) as MemoryComponent | undefined;
   if (!npcMemory) return 0;
   let score = SOCIAL_WILLINGNESS_BASELINE;
 
-  if (npcMemory.relationshipAxes) {
-    const loyalty = npcMemory.relationshipAxes[RelationshipAxisKey.Loyalty] ?? 0;
-    const fear = npcMemory.relationshipAxes[RelationshipAxisKey.Fear] ?? 0;
-    const resentment = npcMemory.relationshipAxes[RelationshipAxisKey.Resentment] ?? 0;
+  const resolvedTargetId =
+    targetId ?? state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  if (resolvedTargetId !== undefined) {
+    const axes = getDirectedSocialAxes(state, npcId, resolvedTargetId);
+    const loyalty = axes[RelationshipAxisKey.Loyalty] ?? 0;
+    const fear = axes[RelationshipAxisKey.Fear] ?? 0;
+    const resentment = axes[RelationshipAxisKey.Resentment] ?? 0;
 
     score += loyalty * SOCIAL_WILLINGNESS_LOYALTY_WEIGHT;
     score += fear * SOCIAL_WILLINGNESS_FEAR_WEIGHT;

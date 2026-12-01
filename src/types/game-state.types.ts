@@ -1,4 +1,9 @@
-import type { Component, ImmediateReactionTrigger, InteractionChain } from './components.types.ts';
+import type {
+  ActorDeathDisposition,
+  Component,
+  ImmediateReactionTrigger,
+  InteractionChain
+} from './components.types.ts';
 import type { CampaignData } from './campaign.types.ts';
 import type { Quest } from './quests.types.ts';
 import type { Intent } from './intents/intent.union.ts';
@@ -152,6 +157,28 @@ export interface AreaData {
 export interface PersistentEntityRecord {
   readonly areaId: string;
   readonly components: Readonly<Record<string, Component>>;
+}
+
+/**
+ * Normalized stripped ECS archive for a deceased or afterlife-bound actor enabling exact-EntityId resurrection
+ * (*Raise Dead*, *Resurrection*, *True Resurrection*, *Wish*) and afterlife tracking without duplicating snapshots
+ * across every survivor's `SocialGraphComponent` edge.
+ */
+export interface DeceasedActorArchiveRecord {
+  readonly entityId: EntityId;
+  readonly displayName: string;
+  readonly templateId?: string | undefined;
+  readonly factionId?: string | undefined;
+  readonly diedAtTurn: number;
+  readonly deathAreaId: string;
+  readonly deathPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
+  readonly killerEntityId?: EntityId | undefined;
+  readonly causeOfDeath?: string | undefined;
+  readonly disposition: ActorDeathDisposition;
+  readonly afterlifeDestinationId?: string | undefined;
+  readonly resurrectable: boolean;
+  readonly corpseEntityId?: EntityId | undefined;
+  readonly archivedComponents: Readonly<Record<string, Component>>;
 }
 
 /** Represents adjustments to an area's budget and tags applied by schemes or mastermind actions. */
@@ -457,6 +484,8 @@ export interface GameState {
   readonly macroWorld?: MacroWorldState | undefined;
   /** Player-pinned 3D automap notes stored across areas and Z-levels. */
   readonly automapNotes?: ReadonlyArray<AutomapNote> | undefined;
+  /** Normalized archive of notable/bonded/resurrectable deceased and afterlife-bound actors keyed by `String(entityId)`. */
+  readonly deceasedActors?: Readonly<Record<string, DeceasedActorArchiveRecord>> | undefined;
 }
 
 /**
@@ -549,4 +578,5 @@ export interface SerializedGameState {
   readonly colonyState?: ColonySimulationState | undefined;
   readonly macroWorld?: MacroWorldState | undefined;
   readonly automapNotes?: ReadonlyArray<AutomapNote> | undefined;
+  readonly deceasedActors?: Readonly<Record<string, DeceasedActorArchiveRecord>> | undefined;
 }

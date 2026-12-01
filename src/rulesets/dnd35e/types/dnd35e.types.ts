@@ -165,6 +165,7 @@ export type DnD35ConditionId =
   | 'dominated'
   | 'entangled'
   | 'exhausted'
+  | 'fascinated'
   | 'fatigued'
   | 'flat_footed'
   | 'frightened'

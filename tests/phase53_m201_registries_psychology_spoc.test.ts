@@ -5,10 +5,12 @@ import { addComponent, getComponent, spawnEntity, spawnItem } from '../src/core/
 import { loadCampaign, normalizeInstalledCampaignData } from '../src/core/loader.ts';
 import {
   deserializeGameState,
+  IncompatibleSaveVersionError,
   measureSaveSizeBytes,
   migrateSerializedGameState,
   pruneExpiredThoughtsFromState,
-  serializeGameState
+  serializeGameState,
+  validateSaveSchemaVersion
 } from '../src/core/save.ts';
 import { CURRENT_SAVE_SCHEMA_VERSION } from '../src/constants/save.constants.ts';
 import {
@@ -53,7 +55,7 @@ import type { DormantChunkEntityRecord } from '../src/types/world-chunk.types.ts
 import { buildGameState, loadCampaignFromDisk } from './helpers.ts';
 
 describe('Phase 53 / Milestone 201: Registry Foundations, Save Versioning & Psychology SPOCs', () => {
-  it('emits saveSchemaVersion v1, migrates v0 untimed thoughts (active & evicted chunks) & missing colonyState, and prunes expired thoughts across all scopes', () => {
+  it('emits saveSchemaVersion v2, strictly rejects incompatible v0/v1/future saves, preserves v2 round-trip state, and prunes expired thoughts across all scopes', () => {
     const baseCampaign = loadCampaignFromDisk('default');
     const campaign: CampaignData = {
       ...baseCampaign,
@@ -74,70 +76,36 @@ describe('Phase 53 / Milestone 201: Registry Foundations, Save Versioning & Psyc
     expect(masonPrefs).toBeDefined();
     expect((masonPrefs?.tagAffinities['job:crafting'] ?? 0) > 0).toBe(true);
 
-    const v1Payload = serializeGameState(state);
-    expect(v1Payload.saveSchemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
-    expect(measureSaveSizeBytes(v1Payload)).toBeGreaterThan(100);
+    const v2Payload = serializeGameState(state);
+    expect(v2Payload.saveSchemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
+    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(2);
+    expect(measureSaveSizeBytes(v2Payload)).toBeGreaterThan(100);
 
-    // Construct a legacy v0 save snapshot missing saveSchemaVersion, colonyState, and timed Thought fields
-    // including an evicted chunk entity record.
-    const v0Payload = structuredClone(v1Payload) as unknown as Record<string, unknown>;
+    // Strict save schema version gate: v0 (missing), v1, and future v999 payloads MUST be rejected cleanly.
+    const v0Payload = structuredClone(v2Payload) as unknown as Record<string, unknown>;
     delete v0Payload['saveSchemaVersion'];
-    delete v0Payload['colonyState'];
-    const compEntries = v0Payload['components'] as Array<[number, Record<string, unknown>]>;
-    for (const [id, comps] of compEntries) {
-      if (id === masonId && comps[ComponentType.Memory]) {
-        const mem = comps[ComponentType.Memory] as Record<string, unknown>;
-        mem['thoughts'] = [{ eventSummary: 'Survived legacy goblin raid', stressDelta: 10, turn: 5 }];
-      }
-    }
+    const v1Payload = { ...structuredClone(v2Payload), saveSchemaVersion: 1 };
+    const v999Payload = { ...structuredClone(v2Payload), saveSchemaVersion: 999 };
 
-    const evictedEntityId = 9001 as EntityId;
-    v0Payload['streamingState'] = {
-      areaId: 'safe_hub',
-      worldSeed: 1,
-      chunkSize: 16,
-      activeRadiusChunks: 1,
-      prefetchRadiusChunks: 2,
-      evictRadiusChunks: 3,
-      originChunkX: 0,
-      originChunkY: 0,
-      dirtyChunkKeys: [],
-      evictedChunkEntities: {
-        '5,5,0': [
-          {
-            entityId: evictedEntityId,
-            components: {
-              [ComponentType.Memory]: {
-                type: ComponentType.Memory,
-                factionStandings: {},
-                grudges: [],
-                facts: [],
-                knowledge: {},
-                thoughts: [{ eventSummary: 'Legacy evicted ambush', stressDelta: 8, turn: 3 }]
-              }
-            },
-            ownedEntities: []
-          }
-        ]
-      }
-    };
+    expect(() => validateSaveSchemaVersion(v0Payload as unknown as typeof v2Payload)).toThrow(
+      IncompatibleSaveVersionError
+    );
+    expect(() => migrateSerializedGameState(v1Payload)).toThrow(IncompatibleSaveVersionError);
+    expect(() => deserializeGameState(v1Payload, campaign, 'default')).toThrow(IncompatibleSaveVersionError);
+    expect(() => deserializeGameState(v999Payload, campaign, 'default')).toThrow(IncompatibleSaveVersionError);
 
-    const migratedDto = migrateSerializedGameState(v0Payload as unknown as typeof v1Payload);
-    const migratedEvicted = migratedDto.streamingState?.evictedChunkEntities['5,5,0']?.[0];
-    const migratedEvictedMem = migratedEvicted?.components[ComponentType.Memory] as MemoryComponent | undefined;
-    expect(migratedEvictedMem?.thoughts?.[0]?.thoughtId).toBe('legacy_0');
-    expect(migratedEvictedMem?.thoughts?.[0]?.moodDelta).toBe(-8);
-    expect(migratedEvictedMem?.thoughts?.[0]?.expiresAtTurn).toBeGreaterThan(3);
-
-    const migrated = deserializeGameState(v0Payload as unknown as typeof v1Payload, campaign, 'default');
-    expect(migrated.colonyState).toBeDefined();
-    const migratedMem = getComponent(migrated, masonId, ComponentType.Memory) as MemoryComponent | undefined;
-    expect(migratedMem?.thoughts?.[0]?.thoughtId).toBe('legacy_0');
-    expect(migratedMem?.thoughts?.[0]?.moodDelta).toBe(-10);
-    expect((migratedMem?.thoughts?.[0]?.expiresAtTurn ?? 0) > migrated.globalTurn).toBe(true);
-
-    const roundTripLabor = getComponent(migrated, masonId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
-    const roundTripPrefs = getComponent(migrated, masonId, ComponentType.Preferences) as PreferencesComponent | undefined;
+    // Valid v2 save round-trip preserves LaborProfile, Preferences, and colonyState cleanly.
+    const desig = addTileDesignation(state, { kind: 'mine', x: 0, y: 0, z: 0, priority: 1 });
+    expect(desig.added).toBe(true);
+    const roundTripped = deserializeGameState(serializeGameState(desig.state), campaign, 'default');
+    expect(roundTripped.colonyState).toBeDefined();
+    expect(Object.keys(roundTripped.colonyState?.designations ?? {}).length).toBe(1);
+    const roundTripLabor = getComponent(roundTripped, masonId, ComponentType.LaborProfile) as
+      | LaborProfileComponent
+      | undefined;
+    const roundTripPrefs = getComponent(roundTripped, masonId, ComponentType.Preferences) as
+      | PreferencesComponent
+      | undefined;
     expect(roundTripLabor?.occupationId).toBe('mason');
     expect(roundTripPrefs?.tagAffinities).toEqual(masonPrefs?.tagAffinities ?? {});
 
@@ -156,6 +124,7 @@ describe('Phase 53 / Milestone 201: Registry Foundations, Save Versioning & Psyc
     });
     const masonComps = state.components.get(masonId)!;
     const persistentId = 8001 as EntityId;
+    const evictedEntityId = 9001 as EntityId;
     const dormantAreaId = 'dormant_test_area';
     const evictedRec: DormantChunkEntityRecord = {
       entityId: evictedEntityId,

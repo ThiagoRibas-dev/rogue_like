@@ -4,6 +4,8 @@
     "name": "Calmed",
     "description": "Strong emotions are suppressed; the creature cannot initiate violent actions, rage effects are suppressed, and fear or confusion effects are held in abeyance.",
     "grantedTags": ["condition:calmed"],
+    "attitudeFloor": "indifferent",
+    "attitudeAppliesToSourceOnly": false,
     "modifiers": [],
     "ruleOverrides": [
       { "id": "calmed_suppress_violent", "ruleKey": "can_attack", "value": false, "priority": 10 }

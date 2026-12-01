@@ -68,6 +68,13 @@ import {
   resolveDnD35eTradeSocialSkill
 } from './skills/trade_social_checks.ts';
 import { evaluateDnD35eLanguageComprehension } from './skills/language_comprehension.ts';
+import {
+  evaluateDnD35eSocialInsightAccess,
+  projectDnD35eAttitudeFromOpinion,
+  resolveDnD35eActorDeathDisposition,
+  resolveDnD35eGrudgePolicy,
+  sanitizeDnD35eResurrectedActor
+} from './skills/attitude_projection.ts';
 import { getDnD35EntityData, setDnD35EntityData } from './srd_registry.ts';
 import { executeAbruptJauntTeleport } from './combat/immediate_reactions.ts';
 import { executeHarrierHarryCommand, HARRIER_COMMAND_RANGE_FT } from './combat/harrier_orders.ts';
@@ -766,5 +773,10 @@ export const dnd35eRulesetContract: RulesetContract = {
     return state.campaign.rules.combat?.friendlyFirePolicy ?? DND35E_DEFAULT_FRIENDLY_FIRE_POLICY;
   },
   evaluateNpcFriendlyFireInfightingChance: evaluateDnD35eNpcFriendlyFireInfightingChance,
-  computeTargetingPreviewTiles: computeDnD35eTargetingPreviewTiles
+  computeTargetingPreviewTiles: computeDnD35eTargetingPreviewTiles,
+  projectAttitudeFromOpinion: projectDnD35eAttitudeFromOpinion,
+  evaluateSocialInsightAccess: evaluateDnD35eSocialInsightAccess,
+  resolveActorDeathDisposition: resolveDnD35eActorDeathDisposition,
+  resolveGrudgePolicy: resolveDnD35eGrudgePolicy,
+  onActorResurrected: sanitizeDnD35eResurrectedActor
 };

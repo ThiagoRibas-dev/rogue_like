@@ -52,7 +52,6 @@ export const EntityTemplateSchema = z.object({
       grudges: z.array(z.string()).optional(),
       facets: z.record(z.string(), z.number().int().min(0).max(100)).optional(),
       values: z.record(z.string(), z.number().int().min(-50).max(50)).optional(),
-      relationshipAxes: z.record(z.string(), z.number().int().min(-100).max(100)).optional(),
       stress: z.number().int().min(0).max(100).optional(),
       thoughts: z
         .array(

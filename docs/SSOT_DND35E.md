@@ -17,6 +17,7 @@
 - [D&D 3.5e: Races, Templates, Bestiary & Companions (11 files)](#d-d-3-5e-races-templates-bestiary-companions)
 - [D&D 3.5e: Ruleset Definitions & Math (1 files)](#d-d-3-5e-ruleset-definitions-math)
 - [D&D 3.5e: Ruleset Types & Schemas (9 files)](#d-d-3-5e-ruleset-types-schemas)
+- [D&D 3.5e: Skills, Social Insight & Afterlife (1 files)](#d-d-3-5e-skills-social-insight-afterlife)
 - [D&D 3.5e: Tactical UI & Character Sheet (35 files)](#d-d-3-5e-tactical-ui-character-sheet)
 - [D&D 3.5e: Tome of Battle — Initiators & Maneuvers (4 files)](#d-d-3-5e-tome-of-battle-initiators-maneuvers)
 - [D&D 3.5e: XPH Psionics & Magic Resistance Transparency (1 files)](#d-d-3-5e-xph-psionics-magic-resistance-transparency)
@@ -277,6 +278,14 @@
 | `src/rulesets/dnd35e/types/system/item_system.types.ts` | `tier2_types` | Structured schemas and types for D&D 3.5e weapons, armors, shields, special materials, magical properties, and item definitions. | `DnD35SpecialMaterialSchema`, `DnD35SpecialMaterial`, `DnD35WeaponStatsSchema`, `DnD35WeaponStats`, `DnD35ArmorStatsSchema`, `DnD35ArmorStats`, `DnD35MagicalPropertiesSchema`, `DnD35MagicalProperties`, `DnD35ItemDefinitionSchema`, `DnD35ItemDefinition` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/types/system/item_system.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/types/system/item_system.types.ts. |
 | `src/rulesets/dnd35e/types/system/prerequisite_schema.types.ts` | `tier2_types` | Recursive Zod schema for declarative D&D 3.5e PrerequisiteNode ASTs. | `PrerequisiteNodeSchema` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/types/system/prerequisite_schema.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/types/system/prerequisite_schema.types.ts. |
 | `src/rulesets/dnd35e/types/system/spell_system.types.ts` | `tier2_types` | Tag-driven modular schemas and types for D&D 3.5e spells, CL scaling rules, caster costs, multi-role targeting, and effect units. | `DnD35SpellScalingRuleSchema`, `DnD35SpellScalingRule`, `DnD35SpellCasterCostSchema`, `DnD35SpellCasterCost`, `DnD35SpellComponentsSchema`, `DnD35SpellComponents`, `DnD35SpellSavingThrowSchema`, `DnD35SpellSavingThrow`, `DnD35SpellTargetingSchema`, `DnD35SpellTargeting`, `DnD35SpellEffectUnitSchema`, `DnD35SpellEffectUnit`, `DnD35SpellDefinitionSchema`, `DnD35SpellDefinition` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/types/system/spell_system.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/types/system/spell_system.types.ts. |
+
+## D&D 3.5e: Skills, Social Insight & Afterlife
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/rulesets/dnd35e/skills/attitude_projection.ts` | `tier2_cartridge` | D&D 3.5e Cartridge implementation of 5-step Attitude projection with declarative condition/status magic floors (charmed/dominated/fascinated/calmed), passive Take-10 Sense Motive & Knowledge social insight gating, and Great Wheel afterlife/banishment/soul-destruction death disposition resolution. | `projectDnD35eAttitudeFromOpinion`, `evaluateDnD35eSocialInsightAccess`, `resolveDnD35eActorDeathDisposition` | **Includes:** Pure acyclic D&D 3.5e Attitude ladder + condition floor lookup, passive Sense Motive/Knowledge Take-10 insight checks, and alignment/deity/creature-type death disposition routing.<br>**Excludes:** Pairwise SocialGraphComponent mutations or Console opinion score aggregation (owned by social_graph.system.ts and opinion_calculator.ts). | • Never import opinion_calculator.ts here (keep acyclic) and never branch on specific spell or monster content IDs; read declarative condition JSON fields and tags. |
 
 ## D&D 3.5e: Tactical UI & Character Sheet
 

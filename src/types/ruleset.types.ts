@@ -2,7 +2,13 @@ import { z } from 'zod';
 import type { FriendlyFirePolicy } from '../constants/friendly_fire.constants.ts';
 import type { Verb } from '../constants/verbs.constants.ts';
 import type { CampaignData, CurrencyConfig, StatusEffectDefinition, WorldClockConfig } from './campaign.types.ts';
-import type { ActiveStatusEffect, MovementModes, StatusEffectPolarity } from './components.types.ts';
+import type {
+  ActiveStatusEffect,
+  ActorDeathDisposition,
+  AttitudeTier,
+  MovementModes,
+  StatusEffectPolarity
+} from './components.types.ts';
 import type { CardinalFacing } from './components/world_components.types.ts';
 import type { GameEvent } from './events.types.ts';
 import type { EntityId, GameState, SubTargetCandidateDTO, TargetingContext } from './game-state.types.ts';
@@ -788,6 +794,57 @@ export interface RulesetContract {
    * `targetStat` key (such as `'work_rate_multiplier'`) without leaking ruleset schemas to Tier 1.
    */
   evaluateStatModifierTotal?(state: Readonly<GameState>, entityId: EntityId, targetStat: string): number;
+
+  /**
+   * Optional hook projecting a Console directed opinion score (`-100..100`) and any active non-destructive
+   * status-effect attitude floors onto the ruleset's 5-step Attitude ladder (`§K.3`).
+   */
+  projectAttitudeFromOpinion?(
+    state: Readonly<GameState>,
+    observerId: EntityId,
+    targetId: EntityId,
+    opinionScore: number
+  ): AttitudeProjectionResult;
+
+  /**
+   * Optional hook gating which diegetic social cues `observerId` can discern about `subjectId`
+   * (e.g., passive Take-10 Sense Motive / Knowledge checks combined with persisted investigation discoveries).
+   */
+  evaluateSocialInsightAccess?(
+    state: Readonly<GameState>,
+    observerId: EntityId,
+    subjectId: EntityId
+  ): SocialInsightAccessResult;
+
+  /**
+   * Optional hook determining whether a dying actor suffers mortal death, departs to an afterlife plane,
+   * is banished to its native plane, reforms via phylactery, or suffers soul destruction.
+   */
+  resolveActorDeathDisposition?(
+    state: Readonly<GameState>,
+    victimId: EntityId,
+    killerId?: EntityId,
+    causeOfDeath?: string
+  ): ActorDeathDispositionResult;
+
+  /**
+   * Optional hook allowing a Cartridge to mold grudge opinion penalties, permanent forgiveness thresholds,
+   * and grudge-to-attitude step-down rules per actor/context (e.g., via ruleset modifiers, feats, or ethos).
+   */
+  resolveGrudgePolicy?(state: Readonly<GameState>, observerId: EntityId, targetId: EntityId): GrudgePolicyResult;
+
+  /**
+   * Optional hook invoked immediately after `restoreDeceasedActorToWorld` re-hydrates an archived actor
+   * so the active Cartridge can sanitize ruleset-specific lethal conditions or transient death state.
+   */
+  onActorResurrected?(state: GameState, entityId: EntityId): GameState;
+}
+
+/** Optional Cartridge overrides molding personal grudge penalties, forgiveness thresholds, and attitude step-downs. */
+export interface GrudgePolicyResult {
+  readonly opinionPenalty?: number | undefined;
+  readonly forgivenessThreshold?: number | undefined;
+  readonly attitudeStepMap?: Readonly<Partial<Record<AttitudeTier, AttitudeTier>>> | undefined;
 }
 
 /** Result of evaluating language comprehension between a listener and speaker/text source. */
@@ -868,4 +925,31 @@ export interface NpcFriendlyFireInfightingContext {
   readonly damageAmount: number;
   readonly damageRatio: number;
   readonly priorHitsFromAttacker: number;
+}
+
+/** Result of projecting a directed opinion score onto the 5-step Attitude ladder with optional magic floor. */
+export interface AttitudeProjectionResult {
+  readonly baseAttitude: AttitudeTier;
+  readonly effectiveAttitude: AttitudeTier;
+  readonly magicFloorApplied?: AttitudeTier | undefined;
+  readonly magicFloorLabel?: string | undefined;
+}
+
+/** Cartridge-gated insight access flags controlling diegetic social visibility in tooltips (`§S.1 #11`). */
+export interface SocialInsightAccessResult {
+  readonly canSeeDisposition: boolean;
+  readonly canSeeQuadrantImpression: boolean;
+  readonly canSeeKeyMotives: boolean;
+  readonly canSeePublicThirdPartyBonds: boolean;
+  readonly discoveredThirdPartyTargetIds: ReadonlyArray<EntityId>;
+}
+
+/** Result of `RulesetContract.resolveActorDeathDisposition?` governing afterlife routing, corpse spawning, and archival. */
+export interface ActorDeathDispositionResult {
+  readonly disposition: ActorDeathDisposition;
+  readonly afterlifeDestinationId?: string | undefined;
+  readonly resurrectable: boolean;
+  readonly spawnsCorpse: boolean;
+  readonly shouldArchive?: boolean | undefined;
+  readonly deathMessage?: string | undefined;
 }

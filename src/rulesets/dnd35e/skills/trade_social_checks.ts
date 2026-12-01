@@ -1,12 +1,9 @@
 import { addComponent, getComponent } from '../../../core/ecs.ts';
 import { rng } from '../../../core/rng.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import {
-  type AttitudeComponent,
-  type AttitudeTier,
-  ComponentType,
-  type MemoryComponent
-} from '../../../types/components.types.ts';
+import { resolveEffectiveActorAttitude } from '../../../systems/social/opinion_calculator.ts';
+import { type AttitudeTier, ComponentType, type MemoryComponent } from '../../../types/components.types.ts';
+import { applyDnD35eDiplomacyAttitudeShift } from './attitude_projection.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type {
   DialogueSkillCheckResult,
@@ -81,9 +78,8 @@ export function evaluateDnD35eTradePriceModifier(
   state: GameState,
   context: TradePriceModifierContext
 ): TradePriceModifierResult {
-  const attitudeComp = getComponent(state, context.shopEntityId, ComponentType.Attitude) as
-    AttitudeComponent | undefined;
-  const attitude: AttitudeTier = attitudeComp?.attitude ?? 'indifferent';
+  const effectiveAttitude = resolveEffectiveActorAttitude(state, context.shopEntityId, context.buyerEntityId);
+  const attitude: AttitudeTier = effectiveAttitude.attitude;
   const attitudeDelta = ATTITUDE_PRICE_DELTAS[attitude];
 
   const { check: dipCheck } = evaluateActorSkillCheck(state, context.buyerEntityId, 'diplomacy', 0, 'take10');
@@ -183,8 +179,7 @@ export function resolveDnD35eTradeSocialSkill(
     }
 
     case 'diplomacy': {
-      const attitudeComp = getComponent(state, npcId, ComponentType.Attitude) as AttitudeComponent | undefined;
-      const currentAttitude: AttitudeTier = attitudeComp?.attitude ?? 'indifferent';
+      const currentAttitude: AttitudeTier = resolveEffectiveActorAttitude(state, npcId, actorId).attitude;
       const dc =
         currentAttitude === 'friendly' || currentAttitude === 'helpful'
           ? DIPLOMACY_HAGGLE_DC_HIGH
@@ -194,16 +189,15 @@ export function resolveDnD35eTradeSocialSkill(
       const success = result.changed || result.newAttitude === 'friendly' || result.newAttitude === 'helpful';
       const becameAnnoyed = !success && rng.getUniform() < DIPLOMACY_FAIL_ANNOYED_CHANCE;
 
-      let nextState = addComponent(state, npcId, {
-        type: ComponentType.Attitude,
-        attitude: result.newAttitude
-      });
+      let nextState = applyDnD35eDiplomacyAttitudeShift(state, npcId, actorId, currentAttitude, result.newAttitude);
+      const updatedNpcMemory: MemoryComponent =
+        (getComponent(nextState, npcId, ComponentType.Memory) as MemoryComponent | undefined) ?? npcMemory;
       nextState = addComponent(nextState, npcId, {
-        ...npcMemory,
+        ...updatedNpcMemory,
         sessionMarkupModifier: clampSessionMarkup(
           currentSessionMod + (success ? DIPLOMACY_HAGGLE_DISCOUNT : DIPLOMACY_HAGGLE_PENALTY)
         ),
-        facts: recordTradeHaggleOutcomeFacts(npcMemory.facts, 'diplomacy', success),
+        facts: recordTradeHaggleOutcomeFacts(updatedNpcMemory.facts, 'diplomacy', success),
         ...(becameAnnoyed ? { annoyedDuration: HAGGLE_ANNOYED_DURATION } : {})
       });
       const message = success

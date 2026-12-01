@@ -4,6 +4,7 @@ import { getActiveRuleset } from '../rulesets/registry.ts';
 import { getEffectiveWorldClockConfig } from '../systems/world_clock.system.ts';
 import {
   ComponentType,
+  type AttitudeTier,
   type ChronicleComponent,
   type CompanionStance,
   type ControllerLinkComponent,
@@ -17,6 +18,7 @@ import {
   type NemesisComponent,
   type PortalComponent,
   type ShopComponent,
+  type SocialGraphComponent,
   type StatusEffectsComponent,
   type StatusEffectPolarity
 } from '../types/components.types.ts';
@@ -28,10 +30,21 @@ import { unpackFluidCell } from '../systems/physics/fluid_codec.ts';
 import { formatDesignationKey } from '../systems/labor/designation.system.ts';
 import { findStockpileAtCoord } from '../systems/labor/stockpile.system.ts';
 import { DEFAULT_AMBIENT_TEMP_C } from '../constants/world_chunk.constants.ts';
-import { NEED_LOW_THRESHOLD } from '../constants/personality.constants.ts';
+import {
+  FACET_DOMINANT_HIGH_THRESHOLD,
+  FACET_DOMINANT_LOW_THRESHOLD,
+  NEED_LOW_THRESHOLD
+} from '../constants/personality.constants.ts';
+import {
+  BOND_ROLE_TAG_SECRET,
+  InterpersonalQuadrant,
+  MAX_TOOLTIP_KEY_MOTIVES,
+  MAX_TOOLTIP_THIRD_PARTY_BONDS
+} from '../constants/social.constants.ts';
+import { evaluateActorSocialInsight, resolveEffectiveActorAttitude } from '../systems/social/opinion_calculator.ts';
+import { getDirectedSocialEdge } from '../systems/social/social_graph.system.ts';
 import { getEffectiveStats } from '../utils/stats.ts';
 import { resolveActiveViewZ, resolveRenderedCellZAt } from './camera.ts';
-import { FACET_DOMINANT_HIGH_THRESHOLD, FACET_DOMINANT_LOW_THRESHOLD } from '../constants/personality.constants.ts';
 import type { InspectSectionDTO, InspectTooltipDTO } from './viewport_snapshot.types.ts';
 
 export { resolveEntityDisplayName };
@@ -73,6 +86,119 @@ const STANCE_TOOLTIP_LABELS: Readonly<Record<CompanionStance, string>> = {
   passive: 'Passive',
   hold: 'Hold Position'
 };
+
+const ATTITUDE_TOOLTIP_COLORS: Readonly<Record<AttitudeTier, string>> = {
+  hostile: '#ff4757',
+  unfriendly: '#fb923c',
+  indifferent: '#cbd5e1',
+  neutral: '#cbd5e1',
+  friendly: '#2ed573',
+  helpful: '#38bdf8'
+};
+
+function formatSocialTitleLabel(raw: string): string {
+  return raw
+    .split('_')
+    .filter((seg) => seg.length > 0)
+    .map((seg) => seg.charAt(0).toUpperCase() + seg.slice(1))
+    .join(' ');
+}
+
+/**
+ * Appends strictly diegetic, Cartridge-gated social inspection rows for a non-player actor:
+ * Disposition (effective Attitude), optional Quadrant Impression (Sense Motive / discovered),
+ * direct Bonds, optional Key Motives (labels only, zero numbers), and visible third-party Kin / Ties.
+ */
+function appendActorSocialInspectSections(state: GameState, entityId: EntityId, sections: InspectSectionDTO[]): void {
+  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  if (playerId === undefined || playerId === entityId) return;
+
+  const isSocialActor =
+    getComponent(state, entityId, ComponentType.Actor) !== undefined ||
+    getComponent(state, entityId, ComponentType.Fighter) !== undefined ||
+    getComponent(state, entityId, ComponentType.Attitude) !== undefined ||
+    getComponent(state, entityId, ComponentType.SocialGraph) !== undefined;
+  if (!isSocialActor) return;
+
+  const effective = resolveEffectiveActorAttitude(state, entityId, playerId);
+  const insight = evaluateActorSocialInsight(state, playerId, entityId);
+
+  if (insight.canSeeDisposition) {
+    const attitudeTitle = formatSocialTitleLabel(effective.attitude === 'neutral' ? 'indifferent' : effective.attitude);
+    const floorSuffix =
+      effective.magicFloorApplied !== undefined && effective.magicFloorLabel ? ` (${effective.magicFloorLabel})` : '';
+    sections.push({
+      type: 'stat',
+      label: 'Disposition',
+      value: `${attitudeTitle}${floorSuffix}`,
+      color: ATTITUDE_TOOLTIP_COLORS[effective.attitude]
+    });
+  }
+
+  if (insight.canSeeQuadrantImpression && effective.opinion.quadrant !== InterpersonalQuadrant.Neutral) {
+    sections.push({
+      type: 'stat',
+      label: 'Impression',
+      value: effective.opinion.diegeticImpression,
+      color: '#a78bfa'
+    });
+  }
+
+  const directEdge = getDirectedSocialEdge(state, entityId, playerId);
+  if (directEdge && directEdge.bonds.length > 0) {
+    const bondNames = directEdge.bonds.map((b) => formatSocialTitleLabel(b.bondKind)).join(', ');
+    sections.push({
+      type: 'stat',
+      label: 'Bonds',
+      value: bondNames,
+      color: '#38bdf8'
+    });
+  }
+
+  if (insight.canSeeKeyMotives && effective.opinion.breakdown.length > 0) {
+    const topMotiveLabels = [...effective.opinion.breakdown]
+      .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+      .slice(0, MAX_TOOLTIP_KEY_MOTIVES)
+      .map((item) => item.label);
+    if (topMotiveLabels.length > 0) {
+      sections.push({
+        type: 'desc',
+        value: `Key Motives: ${topMotiveLabels.join(', ')}`,
+        color: '#93c5fd'
+      });
+    }
+  }
+
+  const socialGraph = getComponent(state, entityId, ComponentType.SocialGraph) as SocialGraphComponent | undefined;
+  if (socialGraph) {
+    const visibleTies: string[] = [];
+    for (const edge of Object.values(socialGraph.edges)) {
+      if (edge.targetEntityId === playerId || edge.bonds.length === 0) continue;
+      const isDiscoveredTarget = insight.discoveredThirdPartyTargetIds.includes(edge.targetEntityId);
+      const visibleBonds = edge.bonds.filter((bond) => {
+        const isSecret = (bond.roleTags ?? []).includes(BOND_ROLE_TAG_SECRET);
+        if (isSecret) return isDiscoveredTarget;
+        return insight.canSeePublicThirdPartyBonds || isDiscoveredTarget;
+      });
+      if (visibleBonds.length === 0) continue;
+
+      const targetLabel = edge.targetMemorial
+        ? `${edge.targetMemorial.displayName} (Deceased)`
+        : resolveEntityDisplayName(state, edge.targetEntityId);
+      const bondLabel = visibleBonds.map((b) => formatSocialTitleLabel(b.bondKind)).join('/');
+      visibleTies.push(`${bondLabel}: ${targetLabel}`);
+      if (visibleTies.length >= MAX_TOOLTIP_THIRD_PARTY_BONDS) break;
+    }
+
+    if (visibleTies.length > 0) {
+      sections.push({
+        type: 'desc',
+        value: `Kin / Ties: ${visibleTies.join('; ')}`,
+        color: '#94a3b8'
+      });
+    }
+  }
+}
 
 /**
  * Appends component-reactive inspection sections for a single entity onto `sections`.
@@ -179,20 +305,6 @@ function appendEntityComponentSections(state: GameState, entityId: EntityId, sec
       sections.push({ type: 'desc', value: `Grateful (${memory.gratefulDuration} turns remaining)`, color: '#00ffaa' });
     }
 
-    if (memory.relationshipAxes) {
-      for (const [axis, value] of Object.entries(memory.relationshipAxes)) {
-        if (value !== 0) {
-          const formattedAxis = axis.charAt(0).toUpperCase() + axis.slice(1);
-          sections.push({
-            type: 'stat',
-            label: formattedAxis,
-            value: `${value > 0 ? '+' : ''}${value}`,
-            color: value > 0 ? '#00ffaa' : '#ff4444'
-          });
-        }
-      }
-    }
-
     const knowledgeKeys = Object.keys(memory.knowledge ?? {});
     if (knowledgeKeys.length > 0) {
       sections.push({ type: 'desc', value: 'Knowledge: ' + knowledgeKeys.join(', '), color: '#55ff55' });
@@ -288,6 +400,8 @@ function appendEntityComponentSections(state: GameState, entityId: EntityId, sec
       });
     }
   }
+
+  appendActorSocialInspectSections(state, entityId, sections);
 
   const controllerLink = getComponent(state, entityId, ComponentType.ControllerLink) as
     ControllerLinkComponent | undefined;

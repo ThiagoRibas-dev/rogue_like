@@ -3830,5 +3830,23 @@
     "antiPatterns": [
       "Never mutate GameState.pendingReactionPrompt in UI components outside RulesetContract.resolvePendingReactionPrompt."
     ]
+  },
+  "src/rulesets/dnd35e/skills/attitude_projection.ts": {
+    "domain": "D&D 3.5e: Skills, Social Insight & Afterlife",
+    "tier": "tier2_cartridge",
+    "responsibility": "D&D 3.5e Cartridge implementation of 5-step Attitude projection with declarative condition/status magic floors (charmed/dominated/fascinated/calmed), passive Take-10 Sense Motive & Knowledge social insight gating, and Great Wheel afterlife/banishment/soul-destruction death disposition resolution.",
+    "canonicalEntryPoints": [
+      "projectDnD35eAttitudeFromOpinion",
+      "evaluateDnD35eSocialInsightAccess",
+      "resolveDnD35eActorDeathDisposition"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure acyclic D&D 3.5e Attitude ladder + condition floor lookup, passive Sense Motive/Knowledge Take-10 insight checks, and alignment/deity/creature-type death disposition routing.",
+      "excludes": "Pairwise SocialGraphComponent mutations or Console opinion score aggregation (owned by social_graph.system.ts and opinion_calculator.ts)."
+    },
+    "antiPatterns": [
+      "Never import opinion_calculator.ts here (keep acyclic) and never branch on specific spell or monster content IDs; read declarative condition JSON fields and tags."
+    ]
   }
 }
+

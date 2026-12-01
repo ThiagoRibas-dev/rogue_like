@@ -133,6 +133,7 @@ export function spawnCorpseForSlainEntity(
 
   const corpseComp: CorpseComponent = {
     type: ComponentType.Corpse,
+    sourceEntityId: victimId,
     sourceTemplateId,
     creatureName,
     ...(creatureType !== undefined ? { creatureType } : {}),

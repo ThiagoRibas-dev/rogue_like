@@ -35,20 +35,43 @@ import {
   type LaborProfileComponent,
   type MemoryComponent,
   type ScheduleComponent,
-  type ShopComponent,
-  type Thought
+  type ShopComponent
 } from '../types/components.types.ts';
 import type { ColonySimulationState } from '../types/colony.types.ts';
 import { CHUNK_DIRTY_PERSIST } from '../constants/world_chunk.constants.ts';
 import { DEFAULT_ZOOM_LEVEL } from '../constants/display.constants.ts';
 import { DEFAULT_GLOBAL_DRAMA_BUDGET } from '../constants/pacing.constants.ts';
-import { MAX_TRANSIENT_THOUGHTS, THOUGHT_DURATION_MEDIUM } from '../constants/personality.constants.ts';
-import { CURRENT_SAVE_SCHEMA_VERSION, MAX_SAVE_SIZE_BYTES, SAVE_SIZE_WARN_RATIO } from '../constants/save.constants.ts';
+import {
+  CURRENT_SAVE_SCHEMA_VERSION,
+  MAX_SAVE_SIZE_BYTES,
+  MIN_SUPPORTED_SAVE_SCHEMA_VERSION,
+  SAVE_SIZE_WARN_RATIO
+} from '../constants/save.constants.ts';
+import { collectDeceasedArchiveEntityIds, pruneDeceasedArchiveOnSave } from '../systems/deceased_archive.system.ts';
+import { collectSocialGraphEntityIds, pruneSocialGraphOnSave } from '../systems/social/social_graph.system.ts';
 
 export class CampaignNotFoundError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'CampaignNotFoundError';
+  }
+}
+
+/**
+ * Thrown when attempting to deserialize or load a save file whose `saveSchemaVersion`
+ * is outside the supported `[MIN_SUPPORTED_SAVE_SCHEMA_VERSION, CURRENT_SAVE_SCHEMA_VERSION]` range.
+ */
+export class IncompatibleSaveVersionError extends Error {
+  public readonly foundVersion: number;
+  public readonly expectedVersion: number;
+
+  constructor(foundVersion: number, expectedVersion: number = CURRENT_SAVE_SCHEMA_VERSION) {
+    super(
+      `Incompatible save schema version v${foundVersion}; expected v${expectedVersion} (minimum supported: v${MIN_SUPPORTED_SAVE_SCHEMA_VERSION}).`
+    );
+    this.name = 'IncompatibleSaveVersionError';
+    this.foundVersion = foundVersion;
+    this.expectedVersion = expectedVersion;
   }
 }
 
@@ -346,7 +369,10 @@ export function pruneOrphanEntities(state: GameState): GameState {
     }
   }
 
-  return modified ? updateSpatialIndex({ ...state, components: nextComponents }) : state;
+  let prunedState = modified ? updateSpatialIndex({ ...state, components: nextComponents }) : state;
+  prunedState = pruneSocialGraphOnSave(prunedState, reachable);
+  prunedState = pruneDeceasedArchiveOnSave(prunedState);
+  return prunedState;
 }
 
 /**
@@ -443,7 +469,10 @@ export function serializeGameState(state: GameState): SerializedGameState {
     telemetry: getTelemetryStore(),
     ...(sanitized.colonyState !== undefined ? { colonyState: sanitized.colonyState } : {}),
     ...(sanitized.macroWorld !== undefined ? { macroWorld: sanitized.macroWorld } : {}),
-    ...(sanitized.automapNotes && sanitized.automapNotes.length > 0 ? { automapNotes: sanitized.automapNotes } : {})
+    ...(sanitized.automapNotes && sanitized.automapNotes.length > 0 ? { automapNotes: sanitized.automapNotes } : {}),
+    ...(sanitized.deceasedActors && Object.keys(sanitized.deceasedActors).length > 0
+      ? { deceasedActors: sanitized.deceasedActors }
+      : {})
   };
 }
 
@@ -471,9 +500,11 @@ function computeSafeNextEntityId(
       for (const rec of list) {
         recordId(rec.entityId);
         collectLaborJobRefsFromComponents(rec.components, recordOptionalId);
+        collectSocialGraphEntityIds(rec.components, recordOptionalId);
         for (const child of rec.ownedEntities) {
           recordId(child.entityId);
           collectLaborJobRefsFromComponents(child.components, recordOptionalId);
+          collectSocialGraphEntityIds(child.components, recordOptionalId);
         }
       }
     }
@@ -494,13 +525,21 @@ function computeSafeNextEntityId(
   for (const id of Object.values(sState.areaEntityIds ?? {})) recordId(id);
   collectColonyStateRefs(sState.colonyState, recordOptionalId);
 
-  for (const [, comps] of sState.components) collectLaborJobRefsFromComponents(comps, recordOptionalId);
+  for (const [, comps] of sState.components) {
+    collectLaborJobRefsFromComponents(comps, recordOptionalId);
+    collectSocialGraphEntityIds(comps, recordOptionalId);
+  }
   for (const area of rehydratedAreas.values()) {
-    for (const comps of area.components.values()) collectLaborJobRefsFromComponents(comps, recordOptionalId);
+    for (const comps of area.components.values()) {
+      collectLaborJobRefsFromComponents(comps, recordOptionalId);
+      collectSocialGraphEntityIds(comps, recordOptionalId);
+    }
   }
   for (const rec of rehydratedPersistentEntities.values()) {
     collectLaborJobRefsFromComponents(rec.components, recordOptionalId);
+    collectSocialGraphEntityIds(rec.components, recordOptionalId);
   }
+  collectDeceasedArchiveEntityIds(sState.deceasedActors, recordOptionalId);
 
   return Math.max(sState.nextEntityId, maxId + 1);
 }
@@ -552,116 +591,31 @@ function computeSafeNextItemInstanceId(
   return Math.max(sState.nextItemInstanceId, maxSeq + 1);
 }
 
-function normalizeThoughtsForV1(thoughts: ReadonlyArray<Thought> | undefined): Thought[] | undefined {
-  if (!thoughts) return undefined;
-  const bounded = thoughts.slice(-MAX_TRANSIENT_THOUGHTS);
-  return bounded.map((t, idx) => ({
-    ...t,
-    thoughtId: t.thoughtId ?? `legacy_${idx}`,
-    moodDelta: t.moodDelta !== undefined ? t.moodDelta : -t.stressDelta,
-    expiresAtTurn: t.expiresAtTurn ?? t.turn + THOUGHT_DURATION_MEDIUM
-  }));
-}
-
-function normalizeComponentRecordForV1(
-  comps: Readonly<Record<string, Component>>
-): Readonly<Record<string, Component>> {
-  const memory = comps[ComponentType.Memory] as MemoryComponent | undefined;
-  if (!memory || !memory.thoughts) return comps;
-  const normalizedThoughts = normalizeThoughtsForV1(memory.thoughts);
-  const updatedMemory: MemoryComponent = {
-    ...memory,
-    ...(normalizedThoughts !== undefined ? { thoughts: normalizedThoughts } : {})
-  };
-  return {
-    ...comps,
-    [ComponentType.Memory]: updatedMemory
-  };
-}
-
-function normalizeColonyStateForV1(colony: ColonySimulationState | undefined): ColonySimulationState {
-  return {
-    designations: colony?.designations ?? {},
-    stockpiles: colony?.stockpiles ?? {},
-    reservations: colony?.reservations ?? {},
-    workshops: colony?.workshops ?? {},
-    timedTerrainReverts: colony?.timedTerrainReverts ?? [],
-    placeAnchors: colony?.placeAnchors ?? {}
-  };
-}
-
-function normalizeEvictedChunkEntitiesForV1(
-  evicted: Readonly<Record<string, ReadonlyArray<DormantChunkEntityRecord>>>
-): Readonly<Record<string, ReadonlyArray<DormantChunkEntityRecord>>> {
-  const next: Record<string, ReadonlyArray<DormantChunkEntityRecord>> = {};
-  for (const [chunkKey, list] of Object.entries(evicted)) {
-    next[chunkKey] = list.map((rec) => ({
-      ...rec,
-      components: normalizeComponentRecordForV1(rec.components),
-      ownedEntities: rec.ownedEntities.map((child) => ({
-        ...child,
-        components: normalizeComponentRecordForV1(child.components)
-      }))
-    }));
+/**
+ * Strictly validates that a serialized save payload matches the supported schema version window
+ * (`[MIN_SUPPORTED_SAVE_SCHEMA_VERSION, CURRENT_SAVE_SCHEMA_VERSION]`), throwing `IncompatibleSaveVersionError`
+ * rather than attempting legacy shims across breaking schema boundaries.
+ *
+ * @param raw Parsed save payload.
+ * @throws {IncompatibleSaveVersionError} When `saveSchemaVersion` is missing, outdated, or newer than supported.
+ */
+export function validateSaveSchemaVersion(raw: Readonly<SerializedGameState>): void {
+  const version = typeof raw.saveSchemaVersion === 'number' ? raw.saveSchemaVersion : 0;
+  if (version < MIN_SUPPORTED_SAVE_SCHEMA_VERSION || version > CURRENT_SAVE_SCHEMA_VERSION) {
+    throw new IncompatibleSaveVersionError(version, CURRENT_SAVE_SCHEMA_VERSION);
   }
-  return next;
-}
-
-function normalizeStreamingStateForV1(
-  streaming: SerializedStreamingWorldState | undefined
-): SerializedStreamingWorldState | undefined {
-  if (!streaming) return undefined;
-  return {
-    ...streaming,
-    evictedChunkEntities: normalizeEvictedChunkEntitiesForV1(streaming.evictedChunkEntities)
-  };
 }
 
 /**
- * Purely migrates an older `SerializedGameState` DTO forward to `CURRENT_SAVE_SCHEMA_VERSION`.
- * Idempotent when already at the current schema version.
+ * Validates and prepares a `SerializedGameState` DTO at `CURRENT_SAVE_SCHEMA_VERSION`.
+ * Rejects breaking-version saves cleanly via `IncompatibleSaveVersionError`.
  *
- * @param raw Parsed save payload (possibly missing `saveSchemaVersion` for pre-M201 v0 saves).
- * @returns Migrated `SerializedGameState` at `CURRENT_SAVE_SCHEMA_VERSION`.
+ * @param raw Parsed save payload.
+ * @returns Validated `SerializedGameState` at `CURRENT_SAVE_SCHEMA_VERSION`.
  */
 export function migrateSerializedGameState(raw: SerializedGameState): SerializedGameState {
-  const version = raw.saveSchemaVersion ?? 0;
-  if (version >= CURRENT_SAVE_SCHEMA_VERSION) {
-    return raw;
-  }
-
-  let next: SerializedGameState = raw;
-  if (version < 1) {
-    const normalizedColony = normalizeColonyStateForV1(next.colonyState);
-    const normalizedRootStreaming = normalizeStreamingStateForV1(next.streamingState);
-    next = {
-      ...next,
-      saveSchemaVersion: 1,
-      components: next.components.map(([id, comps]) => [id, normalizeComponentRecordForV1(comps)]),
-      ...(normalizedRootStreaming !== undefined ? { streamingState: normalizedRootStreaming } : {}),
-      areas: next.areas.map(([areaId, sArea]) => {
-        const normalizedAreaStreaming = normalizeStreamingStateForV1(sArea.streamingState);
-        return [
-          areaId,
-          {
-            ...sArea,
-            components: sArea.components.map(([id, comps]) => [id, normalizeComponentRecordForV1(comps)]),
-            ...(normalizedAreaStreaming !== undefined ? { streamingState: normalizedAreaStreaming } : {})
-          }
-        ];
-      }),
-      persistentEntities: next.persistentEntities.map(([id, rec]) => [
-        id,
-        {
-          ...rec,
-          components: normalizeComponentRecordForV1(rec.components)
-        }
-      ]),
-      colonyState: normalizedColony
-    };
-  }
-
-  return next;
+  validateSaveSchemaVersion(raw);
+  return raw;
 }
 
 /**
@@ -921,7 +875,10 @@ export function deserializeGameState(
           }
         }
       : {}),
-    ...(sState.automapNotes && sState.automapNotes.length > 0 ? { automapNotes: sState.automapNotes } : {})
+    ...(sState.automapNotes && sState.automapNotes.length > 0 ? { automapNotes: sState.automapNotes } : {}),
+    ...(sState.deceasedActors && Object.keys(sState.deceasedActors).length > 0
+      ? { deceasedActors: sState.deceasedActors }
+      : {})
   };
 
   setTelemetryStore(stateWithoutIndex.telemetry);
@@ -986,6 +943,7 @@ export async function loadGame(): Promise<GameState | null> {
 
   try {
     const sState: SerializedGameState = JSON.parse(data);
+    validateSaveSchemaVersion(sState);
 
     const campaignId = sState.campaignId || 'default';
     let campaign;
@@ -1000,6 +958,13 @@ export async function loadGame(): Promise<GameState | null> {
     const syncState = deserializeGameState(sState, campaign, campaignId);
     return await rehydrateStreamingWorldAsync(syncState, resolveDefaultChunkScopeKey(campaignId));
   } catch (err) {
+    if (err instanceof IncompatibleSaveVersionError) {
+      console.warn(`[Save] Refusing to load incompatible save: ${err.message}`);
+      throw err;
+    }
+    if (err instanceof CampaignNotFoundError) {
+      throw err;
+    }
     console.error('Failed to load game from localStorage', err);
     return null;
   }

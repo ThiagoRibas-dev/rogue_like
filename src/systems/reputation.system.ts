@@ -11,8 +11,6 @@ import {
   FF_COMPANION_STANCE_DROP_STRIKES,
   FF_NON_COMPANION_RESENTMENT_DELTA,
   FF_RELATIONSHIP_AXIS_LOYALTY,
-  FF_RELATIONSHIP_AXIS_MAX,
-  FF_RELATIONSHIP_AXIS_MIN,
   FF_RELATIONSHIP_AXIS_RESENTMENT,
   FF_STRIKE1_LOYALTY_DELTA,
   FF_STRIKE1_RESENTMENT_DELTA,
@@ -21,6 +19,20 @@ import {
   FF_WARNING_COLOR_AMBER,
   FF_WARNING_COLOR_CRIMSON
 } from '../constants/friendly_fire.constants.ts';
+import {
+  OPINION_MOD_FRIENDLY_FIRE_DECAY_PER_DAY,
+  OPINION_MOD_FRIENDLY_FIRE_DURATION_TURNS,
+  OPINION_MOD_FRIENDLY_FIRE_ID,
+  OPINION_MOD_FRIENDLY_FIRE_LABEL,
+  OPINION_MOD_FRIENDLY_FIRE_MAX_STACKS,
+  OPINION_MOD_FRIENDLY_FIRE_VALUE,
+  OPINION_MOD_WITNESSED_CRIME_DECAY_PER_DAY,
+  OPINION_MOD_WITNESSED_CRIME_DURATION_TURNS,
+  OPINION_MOD_WITNESSED_CRIME_ID,
+  OPINION_MOD_WITNESSED_CRIME_LABEL,
+  OPINION_MOD_WITNESSED_CRIME_MAX_STACKS,
+  OPINION_MOD_WITNESSED_CRIME_VALUE
+} from '../constants/social.constants.ts';
 import { ThoughtSlot } from '../constants/personality.constants.ts';
 import {
   DEFAULT_ALLIED_FACTION_RIPPLE_RATIO,
@@ -59,6 +71,7 @@ import { isHostile, provokeActorHostility } from '../utils/faction.ts';
 import { addAboveActorFloatingText } from './feedback.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { addTimedThought, resolveConfiguredThought } from './psychology/thoughts.system.ts';
+import { addOpinionModifier, adjustDirectedSocialAxis } from './social/social_graph.system.ts';
 import { shouldSkipTurn } from './status-effect.system.ts';
 
 /** Fully resolved reputation rule parameters combining campaign overrides with Console defaults. */
@@ -336,6 +349,8 @@ export function applyReputationCrime(
   if (cfg.applyWitnessGrudge && witnesses.length > 0) {
     const attackerKey = String(attackerId);
     const attackerName = resolveEntityDisplayName(nextState, attackerId, 'the attacker');
+    const witnessedCrimePenalty =
+      nextState.campaign.rules.social?.witnessedCrimeOpinionPenalty ?? OPINION_MOD_WITNESSED_CRIME_VALUE;
     for (const witnessId of witnesses) {
       if (isKill && witnessId === victimId) continue;
       if (getComponent(nextState, witnessId, ComponentType.Death) !== undefined) continue;
@@ -343,6 +358,14 @@ export function applyReputationCrime(
         (getComponent(nextState, witnessId, ComponentType.Memory) as MemoryComponent | undefined)?.grudges ?? [];
       const hadGrudge = beforeGrudges.includes(attackerKey);
       nextState = appendGrudgeToEntity(nextState, witnessId, attackerKey);
+      nextState = addOpinionModifier(nextState, witnessId, attackerId, {
+        modifierId: OPINION_MOD_WITNESSED_CRIME_ID,
+        label: OPINION_MOD_WITNESSED_CRIME_LABEL,
+        value: witnessedCrimePenalty,
+        decayPerDay: OPINION_MOD_WITNESSED_CRIME_DECAY_PER_DAY,
+        durationTurns: OPINION_MOD_WITNESSED_CRIME_DURATION_TURNS,
+        maxStacks: OPINION_MOD_WITNESSED_CRIME_MAX_STACKS
+      });
       if (!hadGrudge && isAttackerPlayer && witnessId !== victimId) {
         const witnessName = resolveEntityDisplayName(nextState, witnessId, 'A witness');
         nextState = addMessage(
@@ -357,13 +380,10 @@ export function applyReputationCrime(
   return nextState;
 }
 
-function clampRelationshipAxis(val: number): number {
-  return Math.max(FF_RELATIONSHIP_AXIS_MIN, Math.min(FF_RELATIONSHIP_AXIS_MAX, Math.round(val)));
-}
-
 /**
  * Records a friendly-fire memory imprint (`friendlyFireHitsReceived`, `'act:friendly_fire'` deed tag,
- * `relationshipAxes` adjustments, optional `timesBetrayed` increment, and `ThoughtSlot.HitByFriendlyFire`).
+ * pairwise `SocialGraphComponent` axis shifts, decaying `'hit_by_friendly_fire'` opinion modifier,
+ * optional `timesBetrayed` increment, and `ThoughtSlot.HitByFriendlyFire`).
  */
 function recordFriendlyFireMemory(
   state: GameState,
@@ -377,20 +397,6 @@ function recordFriendlyFireMemory(
     (getComponent(state, victimId, ComponentType.Memory) as MemoryComponent | undefined) ??
     createDefaultMemoryComponent();
   const hitCount = (existing.friendlyFireHitsReceived ?? 0) + 1;
-  const prevAxes = existing.relationshipAxes ?? {};
-  const nextAxes: Record<string, number> = {
-    ...prevAxes,
-    [FF_RELATIONSHIP_AXIS_RESENTMENT]: clampRelationshipAxis(
-      (prevAxes[FF_RELATIONSHIP_AXIS_RESENTMENT] ?? 0) + resentmentDelta
-    ),
-    ...(loyaltyDelta !== 0
-      ? {
-          [FF_RELATIONSHIP_AXIS_LOYALTY]: clampRelationshipAxis(
-            (prevAxes[FF_RELATIONSHIP_AXIS_LOYALTY] ?? 0) + loyaltyDelta
-          )
-        }
-      : {})
-  };
   const nextFacts = existing.facts.includes(DEED_TAG_FRIENDLY_FIRE)
     ? existing.facts
     : [...existing.facts, DEED_TAG_FRIENDLY_FIRE];
@@ -398,9 +404,30 @@ function recordFriendlyFireMemory(
   let nextState = addComponent(state, victimId, {
     ...existing,
     facts: nextFacts,
-    relationshipAxes: nextAxes,
     friendlyFireHitsReceived: hitCount,
     ...(incrementBetrayed ? { timesBetrayed: (existing.timesBetrayed ?? 0) + 1 } : {})
+  });
+
+  if (resentmentDelta !== 0) {
+    nextState = adjustDirectedSocialAxis(
+      nextState,
+      victimId,
+      attackerId,
+      FF_RELATIONSHIP_AXIS_RESENTMENT,
+      resentmentDelta
+    );
+  }
+  if (loyaltyDelta !== 0) {
+    nextState = adjustDirectedSocialAxis(nextState, victimId, attackerId, FF_RELATIONSHIP_AXIS_LOYALTY, loyaltyDelta);
+  }
+  nextState = addOpinionModifier(nextState, victimId, attackerId, {
+    modifierId: OPINION_MOD_FRIENDLY_FIRE_ID,
+    label: OPINION_MOD_FRIENDLY_FIRE_LABEL,
+    value: OPINION_MOD_FRIENDLY_FIRE_VALUE,
+    durationTurns: OPINION_MOD_FRIENDLY_FIRE_DURATION_TURNS,
+    decayPerDay: OPINION_MOD_FRIENDLY_FIRE_DECAY_PER_DAY,
+    maxStacks: OPINION_MOD_FRIENDLY_FIRE_MAX_STACKS,
+    sourceTags: ['friendly_fire']
   });
 
   const attackerName = resolveEntityDisplayName(nextState, attackerId, 'an ally');

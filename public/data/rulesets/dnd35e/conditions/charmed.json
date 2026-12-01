@@ -4,6 +4,8 @@
     "name": "Charmed",
     "description": "The creature views the charmer as a trusted friend and ally, refraining from hostile action against the charmer and granting a +5 bonus on Charisma-based influence checks.",
     "grantedTags": ["condition:charmed"],
+    "attitudeFloor": "friendly",
+    "attitudeAppliesToSourceOnly": true,
     "modifiers": [],
     "ruleOverrides": []
   }

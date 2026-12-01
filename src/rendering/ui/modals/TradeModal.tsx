@@ -4,9 +4,9 @@ import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { getActiveRuleset } from '../../../rulesets/registry.ts';
 import { formatCurrency, getEntityCurrencyBalance, resolveCurrencyConfig } from '../../../systems/currency.system.ts';
+import { resolveEffectiveActorAttitude } from '../../../systems/social/opinion_calculator.ts';
 import {
   ComponentType,
-  type AttitudeComponent,
   type EquipmentComponent,
   type InventoryComponent,
   type ItemComponent,
@@ -59,7 +59,7 @@ export function TradeModal(): JSX.Element | null {
 
   const playerInventory = getComponent(state, playerId, ComponentType.Inventory) as InventoryComponent | undefined;
   const playerEquipment = getComponent(state, playerId, ComponentType.Equipment) as EquipmentComponent | undefined;
-  const attitudeComp = getComponent(state, npcId, ComponentType.Attitude) as AttitudeComponent | undefined;
+  const effectiveAttitude = resolveEffectiveActorAttitude(state, npcId, playerId);
   const npcMemory = getComponent(state, npcId, ComponentType.Memory) as MemoryComponent | undefined;
   const currencyConfig = resolveCurrencyConfig(state);
   const playerBalance = getEntityCurrencyBalance(state, playerId);
@@ -67,7 +67,12 @@ export function TradeModal(): JSX.Element | null {
   const buyBreakdown = getTradePriceBreakdown(state, npcId, playerId, false);
   const socialActions = getActiveRuleset(state).getTradeSocialActions?.() ?? CONSOLE_DEFAULT_TRADE_SOCIAL_ACTIONS;
 
-  const attitudeText = attitudeComp?.attitude ? `Attitude: ${attitudeComp.attitude}` : 'Attitude: indifferent';
+  const displayAttitude = effectiveAttitude.attitude === 'neutral' ? 'indifferent' : effectiveAttitude.attitude;
+  const magicSuffix =
+    effectiveAttitude.magicFloorApplied !== undefined && effectiveAttitude.magicFloorLabel
+      ? ` (${effectiveAttitude.magicFloorLabel})`
+      : '';
+  const attitudeText = `Attitude: ${displayAttitude}${magicSuffix}`;
   const rateText = `Buy Rate: ${Math.round(buyBreakdown.finalBuyMultiplier * PERCENT_MULTIPLIER)}%`;
   const notesText = buyBreakdown.annotations.length > 0 ? ` · ${buyBreakdown.annotations.join(' · ')}` : '';
 

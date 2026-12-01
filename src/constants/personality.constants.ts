@@ -319,7 +319,9 @@ export enum RelationshipAxisKey {
   Fear = 'fear',
   Respect = 'respect',
   Debt = 'debt',
-  Resentment = 'resentment'
+  Resentment = 'resentment',
+  Affection = 'affection',
+  Attraction = 'attraction'
 }
 
 /** Default fallback maximum satiation when `rules.hunger.maxSatiation` is unset or zero. */

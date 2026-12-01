@@ -366,6 +366,7 @@ export interface StructuralComponent {
  */
 export interface CorpseComponent {
   readonly type: ComponentType.Corpse;
+  readonly sourceEntityId?: EntityId | undefined;
   readonly sourceTemplateId: string;
   readonly creatureName: string;
   readonly creatureType?: string | undefined;

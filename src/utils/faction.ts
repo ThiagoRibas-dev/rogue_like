@@ -5,14 +5,24 @@ import {
 } from '../constants/reputation.constants.ts';
 import {
   ComponentType,
+  type AttitudeTier,
   type FactionComponent,
   type AttitudeComponent,
   type IdentityMaskComponent,
-  type MemoryComponent,
-  type TemplateComponent
+  type MemoryComponent
 } from '../types/components.types.ts';
 import { addComponent, createDefaultMemoryComponent, getComponent, resolveEntityDisplayName } from '../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../systems/message.system.ts';
+import { resolveEffectiveActorAttitude } from '../systems/social/opinion_calculator.ts';
+import { getDirectedSocialEdge, getEffectiveStandingBetween } from '../systems/social/social_graph.system.ts';
+
+export { getEffectiveStandingBetween };
+
+function attitudeToFactionRelation(attitude: AttitudeTier): 'hostile' | 'neutral' | 'friendly' {
+  if (attitude === 'hostile') return 'hostile';
+  if (attitude === 'friendly' || attitude === 'helpful') return 'friendly';
+  return 'neutral';
+}
 
 function resolveActualBaselineRelation(
   state: Readonly<GameState>,
@@ -27,16 +37,12 @@ function resolveActualBaselineRelation(
   if (isSubjectPlayer && !isTargetPlayer) {
     const attitudeCmp = getComponent(state, target, ComponentType.Attitude) as AttitudeComponent | undefined;
     if (attitudeCmp) {
-      if (attitudeCmp.attitude === 'hostile') return 'hostile';
-      if (attitudeCmp.attitude === 'friendly' || attitudeCmp.attitude === 'helpful') return 'friendly';
-      return 'neutral';
+      return attitudeToFactionRelation(attitudeCmp.attitude);
     }
   } else if (isTargetPlayer && !isSubjectPlayer) {
     const attitudeCmp = getComponent(state, subject, ComponentType.Attitude) as AttitudeComponent | undefined;
     if (attitudeCmp) {
-      if (attitudeCmp.attitude === 'hostile') return 'hostile';
-      if (attitudeCmp.attitude === 'friendly' || attitudeCmp.attitude === 'helpful') return 'friendly';
-      return 'neutral';
+      return attitudeToFactionRelation(attitudeCmp.attitude);
     }
   }
 
@@ -50,36 +56,6 @@ function resolveActualBaselineRelation(
   }
 
   return relations[actualTargetFaction] ?? 'neutral';
-}
-
-/**
- * Computes the effective bilateral standing between an observer entity (e.g., merchant or NPC)
- * and a target actor, combining Layer 2 actor-to-faction reputation (`actorMemory.factionStandings[observerFaction]`)
- * with any Layer 3 personal standing override (`observerMemory.factionStandings[actorFaction]`).
- *
- * @param state The current readonly GameState.
- * @param observerId Observer EntityId (merchant, speaker, or faction representative).
- * @param actorId Target actor EntityId whose reputation is evaluated.
- * @returns Combined integer standing score.
- */
-export function getEffectiveStandingBetween(
-  state: Readonly<GameState>,
-  observerId: EntityId,
-  actorId: EntityId
-): number {
-  const observerFaction = (getComponent(state, observerId, ComponentType.Faction) as FactionComponent | undefined)
-    ?.factionId;
-  const actorFaction = (getComponent(state, actorId, ComponentType.Faction) as FactionComponent | undefined)?.factionId;
-
-  const actorMemory = getComponent(state, actorId, ComponentType.Memory) as MemoryComponent | undefined;
-  const observerMemory = getComponent(state, observerId, ComponentType.Memory) as MemoryComponent | undefined;
-
-  const actorReputationWithObserverFaction = observerFaction
-    ? (actorMemory?.factionStandings[observerFaction] ?? 0)
-    : 0;
-  const observerPersonalStanding = actorFaction ? (observerMemory?.factionStandings[actorFaction] ?? 0) : 0;
-
-  return actorReputationWithObserverFaction + observerPersonalStanding;
 }
 
 function resolveStandingAdjustedRelation(
@@ -120,12 +96,16 @@ function resolveStandingAdjustedRelation(
 /**
  * Gets the faction relation between two entities.
  * Precedence:
- * 1. The subject's own faction/attitude remains its actual state (never overwritten by subject's own mask).
- * 2. Personal grudges (`MemoryComponent.grudges`) on `subject` toward `target` override any disguise and return `'hostile'`.
- * 3. Actual `'friendly'` allies (via baseline diplomacy or high `factionStandings`) remain `'friendly'` even when `target` is wearing a disguise.
+ * 1. Active non-destructive magical/status attitude floors (`Charm`, `Dominate`, `Calm`, `Fascinate`)
+ *    lift hostility without mutating underlying grudges or opinions.
+ * 2. Personal grudges (`MemoryComponent.grudges`) on `subject` toward `target` override any disguise
+ *    and evaluate through the two-way Grudge ↔ Attitude step-down (`resolveEffectiveActorAttitude`):
+ *    `indifferent`/`unfriendly`/`hostile` -> `'hostile'`; genuinely `friendly`/`helpful` -> `'neutral'`.
+ * 3. Actual `'friendly'` allies (via baseline diplomacy, high `factionStandings`, or directed `SocialGraph`
+ *    affection) remain `'friendly'` even when `target` is wearing a disguise.
  * 4. A valid, unblown `IdentityMaskComponent` on `target` (`suspicion < maxSuspicion`) resolves `target`'s perceived
  *    faction from `targetMask.disguisedAsFactionId` and suppresses baseline or standing-derived hostility.
- * 5. Otherwise falls back to standing-adjusted baseline faction/attitude relation.
+ * 5. Otherwise falls back to standing-adjusted baseline faction/attitude & directed `SocialGraph` relation.
  *
  * @param state The current GameState.
  * @param subject The EntityId checking relation.
@@ -137,26 +117,34 @@ export function getFactionRelation(
   subject: EntityId,
   target: EntityId
 ): 'hostile' | 'neutral' | 'friendly' {
+  if (subject === target) return 'friendly';
+
+  const effective = resolveEffectiveActorAttitude(state, subject, target);
+  if (effective.magicFloorApplied !== undefined) {
+    return attitudeToFactionRelation(effective.attitude);
+  }
+
+  if (effective.hasGrudge) {
+    return attitudeToFactionRelation(effective.attitude);
+  }
+
+  const isSubjectPlayer = getComponent(state, subject, ComponentType.Player) !== undefined;
+  const isTargetPlayer = getComponent(state, target, ComponentType.Player) !== undefined;
+  if (isSubjectPlayer && !isTargetPlayer) {
+    const targetEffective = resolveEffectiveActorAttitude(state, target, subject);
+    if (targetEffective.magicFloorApplied !== undefined) {
+      return attitudeToFactionRelation(targetEffective.attitude);
+    }
+  }
+
   const subjectFactionCmp = getComponent(state, subject, ComponentType.Faction) as FactionComponent | undefined;
   const targetFactionCmp = getComponent(state, target, ComponentType.Faction) as FactionComponent | undefined;
   const subjectFaction = subjectFactionCmp?.factionId ?? 'neutral';
   const actualTargetFaction = targetFactionCmp?.factionId ?? 'neutral';
-
   const subjectMemory = getComponent(state, subject, ComponentType.Memory) as MemoryComponent | undefined;
-  if (subjectMemory?.grudges && subjectMemory.grudges.length > 0) {
-    const targetTemplateId = (getComponent(state, target, ComponentType.Template) as TemplateComponent | undefined)
-      ?.templateId;
-    if (
-      subjectMemory.grudges.includes(String(target)) ||
-      subjectMemory.grudges.includes(actualTargetFaction) ||
-      (targetTemplateId !== undefined && subjectMemory.grudges.includes(targetTemplateId))
-    ) {
-      return 'hostile';
-    }
-  }
 
   const baselineRelation = resolveActualBaselineRelation(state, subject, target, subjectFaction, actualTargetFaction);
-  const actualRelation = resolveStandingAdjustedRelation(
+  let actualRelation = resolveStandingAdjustedRelation(
     state,
     subject,
     target,
@@ -165,6 +153,14 @@ export function getFactionRelation(
     subjectMemory,
     baselineRelation
   );
+
+  if (getDirectedSocialEdge(state, subject, target) !== undefined) {
+    const socialRelation = attitudeToFactionRelation(effective.attitude);
+    if (socialRelation === 'hostile' || socialRelation === 'friendly') {
+      actualRelation = socialRelation;
+    }
+  }
+
   if (actualRelation === 'friendly') {
     return 'friendly';
   }

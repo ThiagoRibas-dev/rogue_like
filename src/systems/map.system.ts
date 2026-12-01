@@ -30,6 +30,7 @@ import { processQuestEvent } from './quest.system.ts';
 import { applyAnalyticalActiveGridCatchUp, applyAnalyticalActorCatchUp } from './physics/chunk_catchup.ts';
 import { tickTimedTerrainReverts } from './construction.system.ts';
 import { bindActorSchedulePlaces, syncAreaPlaceAnchors } from './schedule.system.ts';
+import { isHostile } from '../utils/faction.ts';
 
 /**
  * Evaluates the player's line of sight and marks newly visible tiles as explored.
@@ -67,18 +68,25 @@ export function updateExploredTiles(state: GameState): GameState {
  */
 export function getVisibleHostileEntityIds(state: GameState): ReadonlyArray<EntityId> {
   const visible: EntityId[] = [];
+  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
 
   for (const entityId of state.entities) {
+    if (entityId === playerId) continue;
     const position = getComponent(state, entityId, ComponentType.Position);
     if (position === undefined) continue;
 
     if (!isTileKeyInFov(state, position.x, position.y, position.z ?? 0)) continue;
 
-    const attitude = getComponent(state, entityId, ComponentType.Attitude) as AttitudeComponent | undefined;
     const isNemesis = getComponent(state, entityId, ComponentType.Nemesis) !== undefined;
-    const isHostile = attitude !== undefined && attitude.attitude === 'hostile';
+    let entityIsHostile = false;
+    if (playerId !== undefined) {
+      entityIsHostile = isHostile(state, entityId, playerId);
+    } else {
+      const attitude = getComponent(state, entityId, ComponentType.Attitude) as AttitudeComponent | undefined;
+      entityIsHostile = attitude !== undefined && attitude.attitude === 'hostile';
+    }
 
-    if (isHostile || isNemesis) visible.push(entityId);
+    if (entityIsHostile || isNemesis) visible.push(entityId);
   }
 
   return visible;

@@ -8,6 +8,7 @@ import { ComponentType } from '../types/components.types.ts';
 import type { ShopComponent, MemoryComponent } from '../types/components.types.ts';
 import { getEffectiveStandingBetween } from './faction.ts';
 import { FacetBindingKey, RelationshipAxisKey } from '../constants/personality.constants.ts';
+import { getDirectedSocialAxes } from '../systems/social/social_graph.system.ts';
 import { resolveBoundFacetValue } from './psychology_facets.ts';
 
 /**
@@ -247,24 +248,23 @@ export function getTradePriceBreakdown(
         annotations.push(`Personality (${pct >= 0 ? `+${pct}%` : `${pct}%`})`);
       }
     }
+  }
 
-    if (memory.relationshipAxes) {
-      const loyalty = memory.relationshipAxes[RelationshipAxisKey.Loyalty] ?? 0;
-      const fear = memory.relationshipAxes[RelationshipAxisKey.Fear] ?? 0;
-      const debt = memory.relationshipAxes[RelationshipAxisKey.Debt] ?? 0;
-      const resentment = memory.relationshipAxes[RelationshipAxisKey.Resentment] ?? 0;
+  const socialAxes = getDirectedSocialAxes(state, shopEntityId, buyerEntityId);
+  const loyalty = socialAxes[RelationshipAxisKey.Loyalty] ?? 0;
+  const fear = socialAxes[RelationshipAxisKey.Fear] ?? 0;
+  const debt = socialAxes[RelationshipAxisKey.Debt] ?? 0;
+  const resentment = socialAxes[RelationshipAxisKey.Resentment] ?? 0;
 
-      let relationshipDelta = 0;
-      if (loyalty > 0) relationshipDelta -= loyalty / RELATIONSHIP_AXIS_PRICE_DIVISOR;
-      if (fear > 0) relationshipDelta -= fear / RELATIONSHIP_AXIS_PRICE_DIVISOR;
-      if (debt > 0) relationshipDelta -= debt / RELATIONSHIP_AXIS_PRICE_DIVISOR;
-      if (resentment > 0) relationshipDelta += resentment / RELATIONSHIP_AXIS_PRICE_DIVISOR;
-      if (relationshipDelta !== 0) {
-        multiplier += relationshipDelta;
-        const pct = Math.round(relationshipDelta * PERCENT_MULTIPLIER);
-        annotations.push(`Relationship (${pct >= 0 ? `+${pct}%` : `${pct}%`})`);
-      }
-    }
+  let relationshipDelta = 0;
+  if (loyalty > 0) relationshipDelta -= loyalty / RELATIONSHIP_AXIS_PRICE_DIVISOR;
+  if (fear > 0) relationshipDelta -= fear / RELATIONSHIP_AXIS_PRICE_DIVISOR;
+  if (debt > 0) relationshipDelta -= debt / RELATIONSHIP_AXIS_PRICE_DIVISOR;
+  if (resentment > 0) relationshipDelta += resentment / RELATIONSHIP_AXIS_PRICE_DIVISOR;
+  if (relationshipDelta !== 0) {
+    multiplier += relationshipDelta;
+    const pct = Math.round(relationshipDelta * PERCENT_MULTIPLIER);
+    annotations.push(`Relationship (${pct >= 0 ? `+${pct}%` : `${pct}%`})`);
   }
 
   let sellMultiplierBonus = 0;

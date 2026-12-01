@@ -64,6 +64,7 @@ import {
   resolveActiveScheduleBlock,
   resolveScheduleTargetAnchor
 } from './schedule.system.ts';
+import { getDirectedSocialEdge } from './social/social_graph.system.ts';
 
 const COHESION_SATURATION_ALLIES = 3;
 const RELATIONSHIP_AXIS_SATURATION = 100;
@@ -229,9 +230,14 @@ function evaluateConsiderationInput(
           return 1;
         }
 
-        const axes = ctx.memory?.relationshipAxes;
-        if (axes && getComponent(state, otherId, ComponentType.Player) !== undefined) {
+        const edge = getDirectedSocialEdge(state, entityId, otherId);
+        if (edge) {
+          for (const bond of edge.bonds) {
+            maxBond = Math.max(maxBond, clamp01(bond.strength / RELATIONSHIP_AXIS_SATURATION));
+          }
+          const axes = edge.axes;
           const bondPeak = Math.max(
+            axes[RelationshipAxisKey.Affection] ?? 0,
             axes[RelationshipAxisKey.Loyalty] ?? 0,
             axes[RelationshipAxisKey.Respect] ?? 0,
             axes[RelationshipAxisKey.Debt] ?? 0

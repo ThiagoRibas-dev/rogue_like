@@ -4,11 +4,16 @@ import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '.
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { computeRenderRollingStats, computeTurnRollingStats, perfTracker } from '../../../core/performance.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
+import { BOND_ROLE_TAG_SECRET, SOCIAL_AXIS_EPSILON } from '../../../constants/social.constants.ts';
+import { resolveEffectiveActorAttitude } from '../../../systems/social/opinion_calculator.ts';
+import { evaluateOpinionModifierValue } from '../../../systems/social/social_graph.system.ts';
+import { getTurnsPerDay } from '../../../systems/world_clock.system.ts';
 import {
   type AIComponent,
   ComponentType,
   type FieldComponent,
-  type ScheduleComponent
+  type ScheduleComponent,
+  type SocialGraphComponent
 } from '../../../types/components.types.ts';
 import {
   type DebugTriggerTraceEvent,
@@ -16,12 +21,13 @@ import {
   GameEventType,
   type ReactionResolvedEvent
 } from '../../../types/events.types.ts';
-import { UIMode } from '../../../types/game-state.types.ts';
+import { type EntityId, UIMode } from '../../../types/game-state.types.ts';
 import { useUiSelector } from '../core/ui_store.ts';
 import { Button } from '../primitives/Button.tsx';
 import { ModalShell } from '../primitives/ModalShell.tsx';
 
 const MAX_DEBUG_EVENTS = 100;
+const MAX_DEBUG_DECEASED_ARCHIVE_ROWS = 12;
 
 function formatStandardEvent(event: GameEvent): string {
   switch (event.type) {
@@ -92,10 +98,12 @@ export function DebugOverlay(): JSX.Element | null {
 
   const fieldsAtCursor: FieldComponent[] = [];
   const actorsAtCursor: Array<{
-    readonly id: number;
+    readonly id: EntityId;
     readonly name: string;
     readonly ai?: AIComponent | undefined;
     readonly schedule?: ScheduleComponent | undefined;
+    readonly socialGraph?: SocialGraphComponent | undefined;
+    readonly hasSocialContext: boolean;
   }> = [];
   if (cursorX !== undefined && cursorY !== undefined) {
     const entitiesAt = getEntitiesAtPosition(state, cursorX, cursorY, cursorZ);
@@ -104,16 +112,27 @@ export function DebugOverlay(): JSX.Element | null {
       if (field) fieldsAtCursor.push(field);
       const ai = getComponent(state, eId, ComponentType.AI) as AIComponent | undefined;
       const schedule = getComponent(state, eId, ComponentType.Schedule) as ScheduleComponent | undefined;
-      if (ai || schedule) {
+      const socialGraph = getComponent(state, eId, ComponentType.SocialGraph) as SocialGraphComponent | undefined;
+      const hasSocialContext =
+        socialGraph !== undefined ||
+        getComponent(state, eId, ComponentType.Memory) !== undefined ||
+        getComponent(state, eId, ComponentType.Attitude) !== undefined;
+      if (ai || schedule || hasSocialContext) {
         actorsAtCursor.push({
           id: eId,
           name: resolveEntityDisplayName(state, eId, `Entity #${eId}`),
           ...(ai !== undefined ? { ai } : {}),
-          ...(schedule !== undefined ? { schedule } : {})
+          ...(schedule !== undefined ? { schedule } : {}),
+          ...(socialGraph !== undefined ? { socialGraph } : {}),
+          hasSocialContext
         });
       }
     }
   }
+
+  const turnsPerDay = getTurnsPerDay(state);
+  const currentTurn = state.globalTurn ?? 0;
+  const deceasedArchiveEntries = Object.values(state.deceasedActors ?? {}).sort((a, b) => b.diedAtTurn - a.diedAtTurn);
 
   const handleClose = (): void => {
     queuePlayerIntent(createToggleDebugAction(playerId));
@@ -239,9 +258,71 @@ export function DebugOverlay(): JSX.Element | null {
                       })}
                     </div>
                   ) : null}
+                  {entry.hasSocialContext && entry.id !== playerId
+                    ? (() => {
+                        const effective = resolveEffectiveActorAttitude(state, entry.id, playerId);
+                        const breakdownSummary = effective.opinion.breakdown
+                          .map((b) => `${b.label}: ${b.value >= 0 ? '+' : ''}${b.value}`)
+                          .join(', ');
+                        const edges = Object.values(entry.socialGraph?.edges ?? {});
+                        return (
+                          <div className="ui-debug-inspector-detail">
+                            <div>
+                              {`↳ Social vs Player: Attitude=${effective.attitude} (base=${effective.baseAttitude})${effective.magicFloorApplied ? ` [FLOOR:${effective.magicFloorLabel ?? effective.magicFloorApplied}]` : ''}${effective.hasGrudge ? ' [GRUDGE]' : ''} | Opinion=${effective.opinion.total} (ungrudged=${effective.opinion.ungrudgedTotal}) | Quadrant=${effective.opinion.quadrant}`}
+                            </div>
+                            {breakdownSummary ? (
+                              <div className="ui-debug-inspector-candidate">{`• Breakdown: ${breakdownSummary}`}</div>
+                            ) : null}
+                            {edges.map((edge) => {
+                              const targetLabel = edge.targetMemorial
+                                ? `${edge.targetMemorial.displayName} [DECEASED T${edge.targetMemorial.diedAtTurn}, ${edge.targetMemorial.disposition ?? 'mortal_death'}${edge.targetMemorial.afterlifeDestinationId ? ` -> ${edge.targetMemorial.afterlifeDestinationId}` : ''}${edge.targetMemorial.killerEntityId !== undefined ? `, killer #${edge.targetMemorial.killerEntityId}` : ''}]`
+                                : `${resolveEntityDisplayName(state, edge.targetEntityId)} (#${edge.targetEntityId})`;
+                              const axisSummary = Object.entries(edge.axes)
+                                .filter(([, v]) => Math.abs(v) > SOCIAL_AXIS_EPSILON)
+                                .map(([k, v]) => `${k}=${v >= 0 ? '+' : ''}${v}`)
+                                .join(', ');
+                              const modSummary = edge.opinionModifiers
+                                .map((m) => {
+                                  const eff =
+                                    Math.round(evaluateOpinionModifierValue(m, currentTurn, turnsPerDay) * 10) / 10;
+                                  return `${m.label}(${eff >= 0 ? '+' : ''}${eff}, x${m.stackCount})`;
+                                })
+                                .join(', ');
+                              const bondSummary = edge.bonds
+                                .map((b) => {
+                                  const secretFlag = (b.roleTags ?? []).includes(BOND_ROLE_TAG_SECRET)
+                                    ? '[SECRET]'
+                                    : '';
+                                  return `${b.bondKind}${secretFlag}(${b.strength})`;
+                                })
+                                .join(', ');
+                              return (
+                                <div
+                                  key={`soc_edge_${entry.id}_${edge.targetEntityId}`}
+                                  className="ui-debug-inspector-candidate"
+                                >
+                                  {`• Edge -> ${targetLabel}${axisSummary ? ` | Axes: ${axisSummary}` : ''}${bondSummary ? ` | Bonds: ${bondSummary}` : ''}${modSummary ? ` | Mods: ${modSummary}` : ''}`}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()
+                    : null}
                 </div>
               );
             })}
+          </div>
+        ) : null}
+
+        {deceasedArchiveEntries.length > 0 ? (
+          <div className="ui-debug-perf">
+            <strong>{`Deceased / Afterlife Soul Archive (${deceasedArchiveEntries.length}):`}</strong>
+            {deceasedArchiveEntries.slice(0, MAX_DEBUG_DECEASED_ARCHIVE_ROWS).map((rec) => (
+              <div key={`dec_${rec.entityId}`} className="ui-debug-inspector-candidate">
+                {`• ${rec.displayName} (#${rec.entityId}) — ${rec.disposition}${rec.afterlifeDestinationId ? ` @ ${rec.afterlifeDestinationId}` : ''} | ${rec.resurrectable ? 'resurrectable' : 'non-resurrectable'} | T${rec.diedAtTurn}${rec.corpseEntityId !== undefined ? ` | corpse #${rec.corpseEntityId}` : ''}`}
+              </div>
+            ))}
           </div>
         ) : null}
       </div>

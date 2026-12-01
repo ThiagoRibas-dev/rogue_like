@@ -1,0 +1,25 @@
+{
+  "fascinated": {
+    "id": "fascinated",
+    "name": "Fascinated",
+    "description": "The creature stands entranced, taking a -4 penalty on Spot and Listen checks and refraining from hostile action while the fascination holds.",
+    "grantedTags": ["condition:fascinated"],
+    "attitudeFloor": "indifferent",
+    "attitudeAppliesToSourceOnly": true,
+    "modifiers": [
+      {
+        "id": "fascinated_spot_penalty",
+        "target": "skill_spot",
+        "value": -4,
+        "type": "untyped"
+      },
+      {
+        "id": "fascinated_listen_penalty",
+        "target": "skill_listen",
+        "value": -4,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": []
+  }
+}
