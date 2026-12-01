@@ -192,6 +192,117 @@ export const CraftingRecipeSchema = z.object({
 /** Inferred type for a crafting recipe. */
 export type CraftingRecipe = z.infer<typeof CraftingRecipeSchema>;
 
+/** Zod schema for declarative threshold-based thought emission triggered by a need value. */
+export const NeedThoughtTriggerSchema = z.object({
+  comparison: z.enum(['lte', 'gte']),
+  threshold: z.number(),
+  thoughtSlot: z.string().min(1),
+  fallbackSummary: z.string().min(1)
+});
+/** Inferred type for a need threshold thought trigger. */
+export type NeedThoughtTrigger = z.infer<typeof NeedThoughtTriggerSchema>;
+
+/** Zod schema for driver-specific parameters evaluated by `processActorNeedsTick`. */
+export const NeedDriverParamsSchema = z.object({
+  requiredTag: z.string().optional(),
+  proximityRadius: z.number().int().nonnegative().optional(),
+  recoveryRate: z.number().optional(),
+  decayRate: z.number().optional(),
+  idealTempMinC: z.number().optional(),
+  idealTempMaxC: z.number().optional(),
+  extremeTempLowC: z.number().optional(),
+  extremeTempHighC: z.number().optional(),
+  extremeTempDrain: z.number().optional(),
+  idealRecoveryRate: z.number().optional(),
+  injuredHpRatio: z.number().min(0).max(1).optional()
+});
+/** Inferred type for need driver parameters. */
+export type NeedDriverParams = z.infer<typeof NeedDriverParamsSchema>;
+
+/** Zod schema for an open, data-driven actor need definition. */
+export const NeedDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  defaultInitialValue: z.number().min(0).max(100).default(80),
+  defaultDecayPerInterval: z.number().nonnegative().default(1),
+  enabledByDefault: z.boolean().default(true),
+  exemptTagsAny: z.array(z.string()).default([]),
+  optInTagsAny: z.array(z.string()).default([]),
+  recoveryDriver: z
+    .enum([
+      'hunger_sync',
+      'nearby_tag_recovery',
+      'overhead_shelter',
+      'temperature_band_furniture',
+      'nearby_ally',
+      'safety_threat_or_hp',
+      'flat_decay'
+    ])
+    .default('flat_decay'),
+  driverParams: NeedDriverParamsSchema.optional(),
+  thoughtTriggers: z.array(NeedThoughtTriggerSchema).default([])
+});
+/** Inferred type for an open need definition. */
+export type NeedDefinition = z.infer<typeof NeedDefinitionSchema>;
+
+/** Zod schema configuring per-campaign focus work-rate multipliers and crafting step rounding. */
+export const WorkRateConfigSchema = z.object({
+  moodTierMultipliers: z.record(z.string(), z.number().positive()).optional(),
+  inspirationMultipliers: z.record(z.string(), z.number().positive()).optional(),
+  jobAffinityWeight: z.number().nonnegative().optional(),
+  criticalNeedPenalty: z.number().nonnegative().optional(),
+  minMultiplier: z.number().positive().optional(),
+  maxMultiplier: z.number().positive().optional(),
+  baseWorkStep: z.number().positive().optional(),
+  minStepGain: z.number().positive().optional(),
+  stepRoundingMode: z.enum(['fractional_2dp', 'floor', 'round', 'ceil']).optional(),
+  jobTypeStepOverrides: z.record(z.string(), z.number().positive()).optional(),
+  recipeStepOverrides: z.record(z.string(), z.number().positive()).optional()
+});
+/** Inferred type for per-campaign work-rate and crafting step configuration. */
+export type WorkRateConfig = z.infer<typeof WorkRateConfigSchema>;
+
+/** Zod schema describing tile/entity validation behavior for a spatial designation job type. */
+export const DesignationValidationRuleSchema = z.object({
+  mode: z.enum(['mineable_tile', 'blueprint_non_solid', 'tile_tags_any', 'entity_component', 'always_true']),
+  requiredTileTags: z.array(z.string()).optional(),
+  requiredComponent: z.string().optional()
+});
+/** Inferred type for a designation validation rule. */
+export type DesignationValidationRule = z.infer<typeof DesignationValidationRuleSchema>;
+
+/** Zod schema for an open, data-driven colony/settlement labor job type. */
+export const JobTypeDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  behaviorMode: z.enum(['designation', 'haul', 'craft', 'leisure']).default('designation'),
+  designationKinds: z.array(z.string().min(1)).default([]),
+  applyVerb: z.string().min(1).optional(),
+  targetMode: z.enum(['tile', 'entity', 'workshop']).default('tile'),
+  validationRule: DesignationValidationRuleSchema.optional(),
+  skillId: z.string().optional(),
+  requiredToolTag: z.string().optional(),
+  defaultPriority: z.number().int().min(0).max(4).default(2),
+  enabledByDefault: z.boolean().default(true),
+  tags: z.array(z.string()).default([])
+});
+/** Inferred type for a job type definition. */
+export type JobTypeDefinition = z.infer<typeof JobTypeDefinitionSchema>;
+
+/** Zod schema for an open actor occupation archetype bundling job priorities, hobbies, and tastes. */
+export const OccupationDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  primaryJobTypeId: z.string().min(1),
+  secondaryJobPriorities: z.record(z.string(), z.number().int().min(0).max(4)).default({}),
+  defaultHobbyIds: z.array(z.string().min(1)).default([]),
+  defaultScheduleTemplateId: z.string().optional(),
+  placeTag: z.string().optional(),
+  preferenceTags: z.array(z.string()).default([])
+});
+/** Inferred type for an occupation definition. */
+export type OccupationDefinition = z.infer<typeof OccupationDefinitionSchema>;
+
 /** Zod schema for a declarative situational thought definition in `rules.psychology.thoughtDefinitions`. */
 export const ThoughtRuleDefinitionSchema = z.object({
   thoughtId: z.string().min(1),
@@ -209,7 +320,11 @@ export const PsychologyRulesConfigSchema = z.object({
   needDecayMultipliers: z.record(z.string(), z.number().nonnegative()).optional(),
   moodBreakingThreshold: z.number().int().min(0).max(100).optional(),
   moodInspirationThreshold: z.number().int().min(0).max(100).optional(),
-  thoughtDefinitions: z.record(z.string(), ThoughtRuleDefinitionSchema).optional()
+  thoughtDefinitions: z.record(z.string(), ThoughtRuleDefinitionSchema).optional(),
+  needDefinitions: z.record(z.string(), NeedDefinitionSchema).optional(),
+  facetBindings: z.record(z.string(), z.array(z.string().min(1))).optional(),
+  valueTagBindings: z.record(z.string(), z.array(z.string().min(1))).optional(),
+  socialTraitModifiers: z.record(z.string(), z.record(z.string(), z.number())).optional()
 });
 /** Inferred type for psychology configuration. */
 export type PsychologyRulesConfig = z.infer<typeof PsychologyRulesConfigSchema>;
@@ -284,6 +399,7 @@ export const RulesConfigSchema = z.object({
   blueprints: z.record(z.string(), ConstructionBlueprintSchema).optional(),
   craftingRecipes: z.record(z.string(), CraftingRecipeSchema).optional(),
   psychology: PsychologyRulesConfigSchema.optional(),
+  workRate: WorkRateConfigSchema.optional(),
   reputation: ReputationConfigSchema.optional(),
   macroWorld: MacroWorldConfigSchema.optional(),
   rulesetOptions: z.record(z.string(), z.unknown()).optional(),

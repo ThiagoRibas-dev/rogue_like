@@ -1,0 +1,37 @@
+{
+  "mason": {
+    "id": "mason",
+    "label": "Mason",
+    "primaryJobTypeId": "crafting",
+    "secondaryJobPriorities": {
+      "mining": 1,
+      "building": 2,
+      "hauling": 2
+    },
+    "defaultHobbyIds": ["carving"],
+    "placeTag": "workshop:masonry",
+    "preferenceTags": ["job:crafting", "hobby:carving", "material:stone"]
+  },
+  "quarryman": {
+    "id": "quarryman",
+    "label": "Quarryman",
+    "primaryJobTypeId": "mining",
+    "secondaryJobPriorities": {
+      "hauling": 2,
+      "building": 2
+    },
+    "defaultHobbyIds": ["prospecting"],
+    "preferenceTags": ["job:mining", "material:stone"]
+  },
+  "builder": {
+    "id": "builder",
+    "label": "Builder",
+    "primaryJobTypeId": "building",
+    "secondaryJobPriorities": {
+      "hauling": 2,
+      "chopping": 2
+    },
+    "defaultHobbyIds": ["carpentry"],
+    "preferenceTags": ["job:building"]
+  }
+}

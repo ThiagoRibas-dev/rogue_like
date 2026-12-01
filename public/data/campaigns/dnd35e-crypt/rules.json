@@ -44,6 +44,40 @@
     "respawnRateMultiplier": 1,
     "alarmDecayTurns": 50
   },
+  "psychology": {
+    "facetBindings": {
+      "break_berserk": ["cruelty", "aggression"],
+      "break_hide": ["cowardice"],
+      "break_tantrum": ["cruelty", "aggression"],
+      "inspiration_valor": ["ambition", "loyalty", "bravery"],
+      "inspiration_craft": ["greed", "diligence"],
+      "resilience": ["loyalty", "resilience"],
+      "trade_greed": ["greed"],
+      "trade_generosity": ["generosity"],
+      "intimidation_resist": ["loyalty", "ambition", "bravery"],
+      "persuasion_resist": ["loyalty", "ambition"],
+      "talk_patience": ["generosity", "loyalty", "patience"]
+    },
+    "valueTagBindings": {
+      "peace": ["harm", "violence", "kill", "assault"],
+      "wealth": ["theft", "property_loss"],
+      "survival": ["near_death", "starvation"],
+      "power": ["humiliation", "defeat"]
+    }
+  },
+  "workRate": {
+    "moodTierMultipliers": {
+      "ecstatic": 1.25,
+      "happy": 1.1,
+      "content": 1.0,
+      "stressed": 0.9,
+      "breaking": 0.75,
+      "catatonic": 0.5
+    },
+    "baseWorkStep": 1,
+    "minStepGain": 0.25,
+    "stepRoundingMode": "fractional_2dp"
+  },
   "spawning": {
     "maxMonstersPerRoom": 2,
     "maxItemsPerRoom": 2,

@@ -1,4 +1,13 @@
-import { NEED_CRITICAL_THRESHOLD } from '../constants/personality.constants.ts';
+import {
+  DEFAULT_DESIGNATION_PRIORITY,
+  DesignationValidationMode,
+  JobBehaviorMode,
+  JobTargetMode,
+  MAX_NEED_VALUE,
+  NEED_CRITICAL_THRESHOLD,
+  NeedRecoveryDriver,
+  PsychologyVerb
+} from '../constants/personality.constants.ts';
 import { addComponent, getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
 import {
   canTraverseVerticalTiles,
@@ -11,6 +20,7 @@ import { canTraverseTile } from '../systems/movement.system.ts';
 import { getEntityMovementModes } from '../systems/movement_displacement.ts';
 import { resolveConstructionBlueprint } from '../systems/construction.system.ts';
 import { formatDesignationKey, getActiveDesignationsForArea } from '../systems/labor/designation.system.ts';
+import { resolveJobType, resolveJobTypeForDesignation, resolveJobTypes } from '../systems/labor/job_registry.ts';
 import {
   entityResourceKey,
   isResourceReservedByOther,
@@ -21,6 +31,7 @@ import {
 } from '../systems/labor/job_blackboard.ts';
 import { findUnstockedHaulItems } from '../systems/labor/stockpile.system.ts';
 import { collectShopStockItemIds, resolveNextRunnableBill } from '../systems/labor/workshop.system.ts';
+import { resolveNeedDefinitions } from '../systems/psychology/needs.system.ts';
 import type { LaborIngredient } from '../types/campaign/meta.ts';
 import {
   ComponentType,
@@ -40,7 +51,7 @@ import { computeHierarchicalNextStep } from './pathfinding_hpa.ts';
 
 const PRIORITY_SCORE_BASE = 5;
 const PRIORITY_SCORE_MULTIPLIER = 100;
-const DEFAULT_LABOR_PRIORITY = 2;
+const DEFAULT_LABOR_PRIORITY = DEFAULT_DESIGNATION_PRIORITY;
 const DESIGNATION_PRIORITY_WEIGHT = 5;
 const WORKSHOP_INPUT_HAUL_BONUS = 15;
 const BUILD_INPUT_HAUL_BONUS = 10;
@@ -191,25 +202,27 @@ interface CandidateLaborJob {
   readonly resourceKeys: ReadonlyArray<string>;
 }
 
-function mapDesignationToLaborKind(kind: string): LaborKind {
-  switch (kind) {
-    case 'mine':
-    case 'channel':
-      return 'mining';
-    case 'chop':
-      return 'chopping';
-    case 'build':
-      return 'building';
-    case 'harvest':
-      return 'harvesting';
-    default:
-      return 'hauling';
-  }
-}
-
 function getWorkerPriority(profile: LaborProfileComponent | undefined, kind: LaborKind): number {
   if (!profile) return DEFAULT_LABOR_PRIORITY;
   return profile.priorities[kind] ?? 0;
+}
+
+function resolveHighestPriorityJobByMode(
+  state: Readonly<GameState>,
+  profile: LaborProfileComponent | undefined,
+  mode: JobBehaviorMode
+): { readonly jobId: LaborKind | undefined; readonly priority: number } {
+  const allJobs = Object.values(resolveJobTypes(state.campaign)).filter((j) => j.behaviorMode === mode);
+  let bestJobId: LaborKind | undefined;
+  let bestPrio = 0;
+  for (const job of allJobs) {
+    const prio = getWorkerPriority(profile, job.id);
+    if (prio > bestPrio || (bestJobId === undefined && prio > 0)) {
+      bestPrio = prio;
+      bestJobId = job.id;
+    }
+  }
+  return { jobId: bestJobId ?? allJobs[0]?.id, priority: bestPrio };
 }
 
 function buildCandidateJobs(
@@ -222,18 +235,25 @@ function buildCandidateJobs(
   const areaId = state.currentAreaId;
   const candidates: CandidateLaborJob[] = [];
 
-  // 1. Spatial tile designations (mine, chop, build + input haul, harvest, channel)
+  const haulJob = resolveHighestPriorityJobByMode(state, profile, JobBehaviorMode.Haul);
+  const haulJobKind: LaborKind = haulJob.jobId ?? JobBehaviorMode.Haul;
+  const haulPrio = haulJob.priority;
+  const bestCraftJob = resolveHighestPriorityJobByMode(state, profile, JobBehaviorMode.Craft);
+
+  // 1. Spatial tile designations routed through declarative JobTypeDefinition registry
   for (const d of getActiveDesignationsForArea(state, areaId)) {
-    const laborKind = mapDesignationToLaborKind(d.kind);
+    const jobDef = resolveJobTypeForDesignation(state.campaign, d.kind);
+    const laborKind: LaborKind = jobDef?.id ?? haulJobKind;
     const prio = getWorkerPriority(profile, laborKind);
-    const haulPrio = getWorkerPriority(profile, 'hauling');
-    if (prio <= 0 && !(d.kind === 'build' && haulPrio > 0)) continue;
+    const isBuildCheck =
+      jobDef?.validationRule?.mode === DesignationValidationMode.BlueprintNonSolid || d.blueprintId !== undefined;
+    if (prio <= 0 && !(isBuildCheck && haulPrio > 0)) continue;
 
     const targetCoord: VoxelCoord = { x: d.x, y: d.y, z: d.z };
     const tileKey = tileResourceKey(areaId, d.x, d.y, d.z);
     if (isResourceReservedByOther(state, tileKey, entityId)) continue;
 
-    if (d.kind === 'build') {
+    if (isBuildCheck) {
       const matCheck = findMissingBuildMaterialRemote(state, entityId, targetCoord, d.blueprintId);
       if (matCheck.status === 'haul') {
         if (haulPrio > 0) {
@@ -250,7 +270,7 @@ function buildCandidateJobs(
                 resourceKeys: [itemKey],
                 job: {
                   jobId: `haul_build:${d.id}:${matCheck.itemEntityId}`,
-                  kind: 'hauling',
+                  kind: haulJobKind,
                   phase: 'fetch_item',
                   targetCoord: matCheck.sourceCoord,
                   carriedItemEntityId: matCheck.itemEntityId,
@@ -285,10 +305,8 @@ function buildCandidateJobs(
     });
   }
 
-  // 2. Workshop crafting DAG bills & input hauling
-  const craftPrio = getWorkerPriority(profile, 'crafting');
-  const haulPrio = getWorkerPriority(profile, 'hauling');
-  if (state.colonyState && (craftPrio > 0 || haulPrio > 0)) {
+  // 2. Workshop crafting DAG bills & input hauling (open across all JobBehaviorMode.Craft job types)
+  if (state.colonyState && (bestCraftJob.priority > 0 || haulPrio > 0)) {
     for (const ws of Object.values(state.colonyState.workshops)) {
       if (ws.areaId !== areaId) continue;
       const wsKey = workshopResourceKey(ws.workshopEntityId);
@@ -296,15 +314,27 @@ function buildCandidateJobs(
       const resolution = resolveNextRunnableBill(state, ws.workshopEntityId, entityId);
       if (!resolution) continue;
 
-      if (resolution.mode === 'craft' && craftPrio > 0) {
+      const skillCraftDef = resolution.recipe.skillId
+        ? resolveJobType(state.campaign, resolution.recipe.skillId)
+        : undefined;
+      const craftJobKind: LaborKind =
+        skillCraftDef?.behaviorMode === JobBehaviorMode.Craft
+          ? skillCraftDef.id
+          : (bestCraftJob.jobId ?? JobBehaviorMode.Craft);
+      const effectiveCraftPrio =
+        skillCraftDef?.behaviorMode === JobBehaviorMode.Craft
+          ? Math.max(getWorkerPriority(profile, skillCraftDef.id), bestCraftJob.priority)
+          : bestCraftJob.priority;
+
+      if (resolution.mode === 'craft' && effectiveCraftPrio > 0) {
         const dist = computeDist3D(from, resolution.workshopCoord);
         if (dist <= searchRadius) {
           candidates.push({
-            score: (PRIORITY_SCORE_BASE - craftPrio) * PRIORITY_SCORE_MULTIPLIER - dist,
+            score: (PRIORITY_SCORE_BASE - effectiveCraftPrio) * PRIORITY_SCORE_MULTIPLIER - dist,
             resourceKeys: [wsKey],
             job: {
               jobId: `craft:${ws.workshopEntityId}:${resolution.bill.billId}`,
-              kind: 'crafting',
+              kind: craftJobKind,
               phase: 'move_to_target',
               targetCoord: resolution.workshopCoord,
               targetEntityId: ws.workshopEntityId,
@@ -324,7 +354,7 @@ function buildCandidateJobs(
               resourceKeys: [itemKey],
               job: {
                 jobId: `haul_in:${resolution.sourceItemEntityId}`,
-                kind: 'hauling',
+                kind: haulJobKind,
                 phase: 'fetch_item',
                 targetCoord: resolution.sourceCoord,
                 carriedItemEntityId: resolution.sourceItemEntityId,
@@ -353,7 +383,7 @@ function buildCandidateJobs(
         resourceKeys: [itemKey, cellKey],
         job: {
           jobId: `haul:${h.itemEntityId}`,
-          kind: 'hauling',
+          kind: haulJobKind,
           phase: 'fetch_item',
           targetCoord: h.sourceCoord,
           carriedItemEntityId: h.itemEntityId,
@@ -374,7 +404,20 @@ function produceIntentForJob(
   from: VoxelCoord,
   job: ActiveLaborJobState
 ): { readonly state: GameState; readonly intent: Intent | null; readonly clearJob: boolean } {
-  if (job.kind === 'hauling' && job.carriedItemEntityId !== undefined && job.destinationCoord !== undefined) {
+  const jobDef = resolveJobType(state.campaign, job.kind);
+  const behaviorMode =
+    jobDef?.behaviorMode ??
+    (job.carriedItemEntityId !== undefined
+      ? JobBehaviorMode.Haul
+      : job.workshopEntityId !== undefined
+        ? JobBehaviorMode.Craft
+        : JobBehaviorMode.Designation);
+
+  if (
+    behaviorMode === JobBehaviorMode.Haul &&
+    job.carriedItemEntityId !== undefined &&
+    job.destinationCoord !== undefined
+  ) {
     const carriedIdx = findCarriedItemIndex(state, entityId, job.carriedItemEntityId);
     if (carriedIdx >= 0) {
       const dropAdjacent = job.jobId.startsWith('haul_build:') || job.jobId.startsWith('haul_in:');
@@ -410,7 +453,7 @@ function produceIntentForJob(
     return { state, intent: move, clearJob: move === null };
   }
 
-  if (job.kind === 'crafting' && job.workshopEntityId !== undefined) {
+  if (behaviorMode === JobBehaviorMode.Craft && job.workshopEntityId !== undefined) {
     const dist = Math.max(Math.abs(from.x - job.targetCoord.x), Math.abs(from.y - job.targetCoord.y));
     if (dist <= 1 && from.z === job.targetCoord.z) {
       return {
@@ -418,7 +461,7 @@ function produceIntentForJob(
         intent: {
           type: IntentType.Apply,
           entityId,
-          verb: 'craft',
+          verb: jobDef?.applyVerb ?? PsychologyVerb.Craft,
           target: { type: 'entity', entityId: job.workshopEntityId }
         },
         clearJob: false
@@ -430,21 +473,33 @@ function produceIntentForJob(
 
   const dist = Math.max(Math.abs(from.x - job.targetCoord.x), Math.abs(from.y - job.targetCoord.y));
   if (dist <= 1 && from.z === job.targetCoord.z) {
-    const verb =
-      job.kind === 'mining' ? 'mine' : job.kind === 'chopping' ? 'chop' : job.kind === 'building' ? 'build' : 'harvest';
-    const target =
-      verb === 'harvest' && job.targetEntityId !== undefined
-        ? ({ type: 'entity', entityId: job.targetEntityId } as const)
-        : ({ type: 'tile', x: job.targetCoord.x, y: job.targetCoord.y, z: job.targetCoord.z } as const);
+    const verb = jobDef?.applyVerb ?? job.kind;
+    const isEntityTarget = jobDef?.targetMode === JobTargetMode.Entity && job.targetEntityId !== undefined;
+    const target = isEntityTarget
+      ? ({ type: 'entity', entityId: job.targetEntityId! } as const)
+      : ({ type: 'tile', x: job.targetCoord.x, y: job.targetCoord.y, z: job.targetCoord.z } as const);
     return {
       state,
       intent: { type: IntentType.Apply, entityId, verb, target },
-      clearJob: verb !== 'harvest'
+      clearJob: !isEntityTarget
     };
   }
 
   const move = resolveMoveStepToward(state, entityId, from, job.targetCoord, true);
   return { state, intent: move, clearJob: move === null };
+}
+
+function hasCriticalHungerNeed(state: Readonly<GameState>, needs: NeedsComponent | undefined): boolean {
+  if (!needs) return false;
+  const needDefs = resolveNeedDefinitions(state.campaign);
+  for (const [needId, meter] of Object.entries(needs.needs)) {
+    if (needDefs[needId]?.recoveryDriver === NeedRecoveryDriver.HungerSync) {
+      if ((meter.current ?? MAX_NEED_VALUE) <= NEED_CRITICAL_THRESHOLD) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -460,14 +515,19 @@ export function selectAndReserveLaborAction(
   if (!pos) return { state, intent: null };
   const from: VoxelCoord = { x: pos.x, y: pos.y, z: pos.z ?? 0 };
 
-  // Emergency self-care if actor needs nourishment critically and carries food
+  // Emergency self-care if any HungerSync need meter is critically low and actor carries food
   const needs = getComponent(state, entityId, ComponentType.Needs) as NeedsComponent | undefined;
-  if ((needs?.needs['nourishment']?.current ?? 100) <= NEED_CRITICAL_THRESHOLD) {
+  if (hasCriticalHungerNeed(state, needs)) {
     const foodId = findEdibleInventoryItemId(state, entityId);
     if (foodId !== undefined) {
       return {
         state,
-        intent: { type: IntentType.Apply, entityId, verb: 'eat', target: { type: 'item', itemEntityId: foodId } }
+        intent: {
+          type: IntentType.Apply,
+          entityId,
+          verb: PsychologyVerb.Eat,
+          target: { type: 'item', itemEntityId: foodId }
+        }
       };
     }
   }
@@ -477,7 +537,8 @@ export function selectAndReserveLaborAction(
   let activeJob = profile?.activeJob;
 
   if (activeJob) {
-    if (activeJob.kind === 'crafting' && activeJob.workshopEntityId !== undefined) {
+    const activeJobMode = resolveJobType(nextState.campaign, activeJob.kind)?.behaviorMode;
+    if (activeJob.workshopEntityId !== undefined && activeJobMode === JobBehaviorMode.Craft) {
       const billReady = resolveNextRunnableBill(nextState, activeJob.workshopEntityId, entityId);
       if (!billReady || billReady.mode !== 'craft') {
         nextState = releaseReservation(nextState, activeJob.reservedResourceKeys, entityId);
@@ -562,6 +623,7 @@ export function laborBehavior(
   entityId: EntityId,
   params: Readonly<Record<string, unknown>>
 ): Intent | null {
-  const searchRadius = typeof params['searchRadius'] === 'number' ? params['searchRadius'] : 24;
+  const searchRadius =
+    typeof params['searchRadius'] === 'number' ? params['searchRadius'] : DEFAULT_LABOR_SEARCH_RADIUS;
   return selectAndReserveLaborAction(state, entityId, searchRadius).intent;
 }

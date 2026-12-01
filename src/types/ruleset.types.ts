@@ -752,6 +752,12 @@ export interface RulesetContract {
    * Optional hook resolving an active `GameState.pendingReactionPrompt` decision (`optionId` or `'decline'`).
    */
   resolvePendingReactionPrompt?(state: GameState, chosenOptionId: string): GameState;
+
+  /**
+   * Optional hook evaluating the stacked ruleset `StatModifier` total for an arbitrary
+   * `targetStat` key (such as `'work_rate_multiplier'`) without leaking ruleset schemas to Tier 1.
+   */
+  evaluateStatModifierTotal?(state: Readonly<GameState>, entityId: EntityId, targetStat: string): number;
 }
 
 /** Result of evaluating language comprehension between a listener and speaker/text source. */

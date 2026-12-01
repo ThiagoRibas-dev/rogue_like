@@ -1,10 +1,8 @@
-import { getComponent } from '../../core/ecs.ts';
-import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
-import { resolveConstructionBlueprint } from '../construction.system.ts';
+import { DEFAULT_DESIGNATION_PRIORITY } from '../../constants/personality.constants.ts';
 import type { DesignationKind, TileDesignation } from '../../types/colony.types.ts';
-import { ComponentType } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { ensureColonyState } from './job_blackboard.ts';
+import { validateDesignationWithJobType } from './job_registry.ts';
 
 /** Canonical lookup key for a spatial tile designation within `areaId`. */
 export function formatDesignationKey(areaId: string, x: number, y: number, z = 0): string {
@@ -20,25 +18,7 @@ function isDesignationValidAt(
   blueprintId?: string,
   targetEntityId?: EntityId
 ): boolean {
-  if (!isInMapBounds(state.map, x, y, z)) return false;
-  const tileDef = getTileDefAt(state, x, y, z);
-  if (!tileDef) return false;
-
-  switch (kind) {
-    case 'mine':
-    case 'channel':
-      return tileDef.mineable === true || (tileDef.tags?.includes('mineable') ?? false);
-    case 'build': {
-      const hasBlueprint = blueprintId !== undefined && resolveConstructionBlueprint(state, blueprintId) !== undefined;
-      return hasBlueprint && !tileDef.isSolidObstacle;
-    }
-    case 'chop':
-      return tileDef.tags?.includes('tree') === true || tileDef.tags?.includes('chop') === true;
-    case 'harvest':
-      return targetEntityId !== undefined && getComponent(state, targetEntityId, ComponentType.Corpse) !== undefined;
-    case 'haul':
-      return targetEntityId !== undefined && getComponent(state, targetEntityId, ComponentType.Item) !== undefined;
-  }
+  return validateDesignationWithJobType(state, kind, x, y, z, blueprintId, targetEntityId);
 }
 
 /** Registers a single validated tile designation on the active area's colony overlay. */
@@ -68,7 +48,7 @@ export function addTileDesignation(
     x: input.x,
     y: input.y,
     z,
-    priority: input.priority ?? 2,
+    priority: input.priority ?? DEFAULT_DESIGNATION_PRIORITY,
     ...(input.blueprintId !== undefined ? { blueprintId: input.blueprintId } : {}),
     ...(input.targetEntityId !== undefined ? { targetEntityId: input.targetEntityId } : {}),
     createdTurn: state.globalTurn ?? 0

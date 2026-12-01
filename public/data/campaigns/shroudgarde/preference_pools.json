@@ -1,0 +1,33 @@
+{
+  "shroudgarde_humanoid": {
+    "id": "shroudgarde_humanoid",
+    "layer": "species",
+    "matchTagsAny": ["actor"],
+    "baseAffinities": {},
+    "baseTabooTags": [],
+    "baseAttractionTags": [],
+    "baseExcludedAttractionTags": [],
+    "rollCountRange": [1, 2],
+    "rollCandidates": [
+      { "tag": "hobby:gardening", "kind": "affinity", "weightRange": [10, 40] },
+      { "tag": "hobby:brewing", "kind": "affinity", "weightRange": [10, 40] },
+      { "tag": "job:hauling", "kind": "affinity", "weightRange": [-15, 25] }
+    ]
+  },
+  "shroudgarde_citizens": {
+    "id": "shroudgarde_citizens",
+    "layer": "culture",
+    "matchTagsAny": [],
+    "matchFactionIds": ["citizens"],
+    "baseAffinities": {
+      "divine": 10
+    },
+    "baseTabooTags": ["toxic_mead"],
+    "baseAttractionTags": [],
+    "baseExcludedAttractionTags": [],
+    "rollCountRange": [0, 1],
+    "rollCandidates": [
+      { "tag": "job:crafting", "kind": "affinity", "weightRange": [10, 35] }
+    ]
+  }
+}

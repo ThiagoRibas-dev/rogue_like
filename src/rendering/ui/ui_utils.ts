@@ -1,5 +1,8 @@
 import { AUTHORING_LEVELS } from '../../constants/campaign.constants.ts';
+import { DEFAULT_THOUGHT_DEFINITIONS } from '../../constants/personality.constants.ts';
 import { type ReferenceTargetKind, resolveFieldReferenceKind } from '../../editor/reference_index.ts';
+import { resolveJobTypes } from '../../systems/labor/job_registry.ts';
+import { resolveNeedDefinitions } from '../../systems/psychology/needs.system.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import { GameEventType } from '../../types/events.types.ts';
 import { resolveThemeSpriteSheets } from '../../utils/sprite_pack.ts';
@@ -88,7 +91,10 @@ function resolveOptionsByKind(
       return mapRecordOptions(materials, (k, obj) => `Material: ${String(obj?.name ?? k)} [ST]`);
     }
     case 'thought': {
-      const thoughts = (doc.rules as { readonly thoughtDefinitions?: Record<string, unknown> }).thoughtDefinitions;
+      const thoughts = {
+        ...DEFAULT_THOUGHT_DEFINITIONS,
+        ...(doc.rules.psychology?.thoughtDefinitions ?? {})
+      };
       return mapRecordOptions(thoughts, (k) => `Thought: ${k} [BP]`);
     }
     case 'currency': {
@@ -97,6 +103,14 @@ function resolveOptionsByKind(
       ).currency?.units;
       return (units ?? []).map((u) => ({ value: u.id, label: `Currency: ${u.name ?? u.id} [ST]` }));
     }
+    case 'need':
+      return mapRecordOptions(resolveNeedDefinitions(doc), (k, obj) => `Need: ${String(obj?.label ?? k)} [ST]`);
+    case 'jobType':
+      return mapRecordOptions(resolveJobTypes(doc), (k, obj) => `Job: ${String(obj?.label ?? k)} [ST]`);
+    case 'occupation':
+      return mapRecordOptions(doc.occupations, (k, obj) => `Occupation: ${String(obj?.label ?? k)} [BP]`);
+    case 'preferencePool':
+      return mapRecordOptions(doc.preferencePools, (k) => `Preference Pool: ${k} [BP]`);
     case 'entity_or_item': {
       const ents = mapRecordOptions(doc.entities, (k, obj) => `Entity: ${String(obj?.name ?? k)} [ST]`);
       const itms = mapRecordOptions(doc.items, (k, obj) => `Item: ${String(obj?.name ?? k)} [ST]`);

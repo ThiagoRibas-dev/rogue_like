@@ -40,7 +40,7 @@ import { DND35E_DEFAULT_CURRENCY_CONFIG } from './currency.ts';
 import { DND35E_DEFAULT_WORLD_CLOCK_CONFIG } from './world_clock.ts';
 import { checkDnD35eRuleset } from './dnd35e_validator.ts';
 import { resolveDnD35eItemHandRequirement } from './equipment_physics.ts';
-import { DND35E_BASE_AC, resolveTypedModifiers } from './modifiers.ts';
+import { DND35E_BASE_AC, resolveTypedModifiers, resolveTypedModifiersWithBreakdown } from './modifiers.ts';
 import type { Verb } from '../../constants/verbs.constants.ts';
 import {
   aggregateProgressionChassis,
@@ -748,5 +748,12 @@ export const dnd35eRulesetContract: RulesetContract = {
       success: res.success,
       pushedSquares: res.pushedSquares
     };
+  },
+  evaluateStatModifierTotal(state, entityId, targetStat) {
+    const evaluated = evaluateDnD35eEntityDAG(state, entityId);
+    if (!evaluated) return 0;
+    const matching = (evaluated.statModifiers ?? []).filter((m) => m.targetStat === targetStat);
+    if (matching.length === 0) return 0;
+    return resolveTypedModifiersWithBreakdown(matching, { selfTags: evaluated.selfTags }).total;
   }
 };

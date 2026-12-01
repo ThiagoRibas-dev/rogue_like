@@ -14,15 +14,23 @@ import {
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { addComponent, getComponent, patchSpatialIndexInPlace, removeComponent, removeEntity } from './ecs_core.ts';
 
+/** Extensible callback returning additional owned/referenced entity IDs from `currentId` (e.g. labor jobs, households). */
+export type ExtraEntityRefCollector = (state: Readonly<GameState>, entityId: EntityId) => ReadonlyArray<EntityId>;
+
 /**
  * Recursively collects a root entity ID and all owned child entity IDs
- * referenced in Inventory, Equipment, and Shop components.
+ * referenced in Inventory, Equipment, Shop, Sockets, ControllerLinks, and any optional `extraCollectors`.
  *
  * @param state The current game state.
  * @param rootEntityId The ID of the root entity to inspect.
+ * @param extraCollectors Optional extensible collectors for subsystem-specific entity references.
  * @returns An array containing the root entity ID and all recursively owned entity IDs.
  */
-export function collectOwnedEntityIds(state: GameState, rootEntityId: EntityId): ReadonlyArray<EntityId> {
+export function collectOwnedEntityIds(
+  state: GameState,
+  rootEntityId: EntityId,
+  extraCollectors?: ReadonlyArray<ExtraEntityRefCollector>
+): ReadonlyArray<EntityId> {
   const visited = new Set<EntityId>();
   const queue: EntityId[] = [rootEntityId];
 
@@ -68,6 +76,14 @@ export function collectOwnedEntityIds(state: GameState, rootEntityId: EntityId):
         ControllerLinkComponent | undefined;
       if (link && link.controllerEntityId === currentId) {
         queue.push(candidateId);
+      }
+    }
+
+    if (extraCollectors) {
+      for (const collector of extraCollectors) {
+        for (const extraId of collector(state, currentId)) {
+          if (!visited.has(extraId)) queue.push(extraId);
+        }
       }
     }
   }

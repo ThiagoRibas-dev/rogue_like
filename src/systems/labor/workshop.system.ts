@@ -5,34 +5,20 @@ import {
   ComponentType,
   type InventoryComponent,
   type ItemComponent,
-  type MemoryComponent,
   type PositionComponent,
   type ShopComponent,
   type TagsComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { ensureColonyState, isResourceReservedByOther, entityResourceKey } from './job_blackboard.ts';
+import { computeCampaignCraftingStepGain } from '../psychology/preferences.system.ts';
 import { addTimedThought, resolveConfiguredThought } from '../psychology/thoughts.system.ts';
 import { THOUGHT_SLOT_CRAFTED_ITEM } from '../../constants/personality.constants.ts';
 
-const INSPIRED_CRAFT_WORK_STEP = 2;
-const NORMAL_CRAFT_WORK_STEP = 1;
 const WORKSHOP_PROXIMITY_RADIUS = 1;
 
-/** Fallback crafting recipes active when a campaign does not specify custom recipes in `rules.json`. */
-export const DEFAULT_CRAFTING_RECIPES: Readonly<Record<string, CraftingRecipe>> = {
-  cut_stone_blocks: {
-    id: 'cut_stone_blocks',
-    name: 'Cut Stone Blocks',
-    workshopTag: 'workshop:masonry',
-    requiredInputs: [{ tag: 'material:stone', count: 1 }],
-    workUnits: 2,
-    outputs: [{ itemId: 'cut_stone_block', count: 1 }]
-  }
-};
-
 function getRecipe(state: Readonly<GameState>, recipeId: string): CraftingRecipe | undefined {
-  return state.campaign.rules.craftingRecipes?.[recipeId] ?? DEFAULT_CRAFTING_RECIPES[recipeId];
+  return state.campaign.rules.craftingRecipes?.[recipeId];
 }
 
 function itemMatchesIngredient(state: Readonly<GameState>, itemEntityId: EntityId, req: LaborIngredient): boolean {
@@ -360,12 +346,8 @@ export function advanceWorkshopBillWork(
     return { state, progressed: false, completed: false };
   }
 
-  const memory = getComponent(state, actorId, ComponentType.Memory) as MemoryComponent | undefined;
-  const hasInsp =
-    memory?.activeInspiration !== undefined &&
-    memory.activeInspiration.expiresAtTurn > (state.globalTurn ?? 0) &&
-    (memory.activeInspiration.kind === 'inspired_craft' || memory.activeInspiration.kind === 'work_frenzy');
-  const stepGain = hasInsp ? INSPIRED_CRAFT_WORK_STEP : NORMAL_CRAFT_WORK_STEP;
+  const stepGain = computeCampaignCraftingStepGain(state, actorId, recipe.id, recipe.skillId ?? 'crafting');
+  const hasMemory = getComponent(state, actorId, ComponentType.Memory) !== undefined;
 
   const nextProgress = targetBill.workProgress + stepGain;
   let nextState = state;
@@ -388,7 +370,7 @@ export function advanceWorkshopBillWork(
       completedCount: targetBill.completedCount + 1,
       workProgress: 0
     };
-    if (memory) {
+    if (hasMemory) {
       nextState = addTimedThought(
         nextState,
         actorId,

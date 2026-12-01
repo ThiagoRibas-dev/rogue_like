@@ -16,6 +16,74 @@ import { compileTrigger } from '../systems/trigger-composer.system.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import { getRuleset } from '../rulesets/registry.ts';
 import { normalizeSpritePackRef } from '../utils/sprite_pack.ts';
+import { DEFAULT_THOUGHT_DEFINITIONS, DesignationValidationMode } from '../constants/personality.constants.ts';
+import { ComponentType } from '../types/components.types.ts';
+import { resolveJobTypes } from '../systems/labor/job_registry.ts';
+import { resolveNeedDefinitions } from '../systems/psychology/needs.system.ts';
+
+const KNOWN_COMPONENT_TYPE_MAP: Readonly<Record<ComponentType, true>> = {
+  [ComponentType.Position]: true,
+  [ComponentType.Renderable]: true,
+  [ComponentType.Coating]: true,
+  [ComponentType.Player]: true,
+  [ComponentType.Actor]: true,
+  [ComponentType.Interactable]: true,
+  [ComponentType.GodMode]: true,
+  [ComponentType.Fighter]: true,
+  [ComponentType.AI]: true,
+  [ComponentType.Item]: true,
+  [ComponentType.Inventory]: true,
+  [ComponentType.Equipment]: true,
+  [ComponentType.StatusEffects]: true,
+  [ComponentType.Faction]: true,
+  [ComponentType.Hunger]: true,
+  [ComponentType.Trap]: true,
+  [ComponentType.Tags]: true,
+  [ComponentType.Traits]: true,
+  [ComponentType.Portal]: true,
+  [ComponentType.EdgeTransition]: true,
+  [ComponentType.Persistent]: true,
+  [ComponentType.Memory]: true,
+  [ComponentType.QuestLog]: true,
+  [ComponentType.Template]: true,
+  [ComponentType.Damage]: true,
+  [ComponentType.Death]: true,
+  [ComponentType.Scheme]: true,
+  [ComponentType.Agreement]: true,
+  [ComponentType.Clue]: true,
+  [ComponentType.Lock]: true,
+  [ComponentType.Field]: true,
+  [ComponentType.Dialogue]: true,
+  [ComponentType.Attitude]: true,
+  [ComponentType.Identity]: true,
+  [ComponentType.Chronicle]: true,
+  [ComponentType.Shop]: true,
+  [ComponentType.Services]: true,
+  [ComponentType.Nemesis]: true,
+  [ComponentType.InteractionScore]: true,
+  [ComponentType.DirectorBudget]: true,
+  [ComponentType.RulesetData]: true,
+  [ComponentType.PropertyOverlay]: true,
+  [ComponentType.ControllerLink]: true,
+  [ComponentType.ResourcePool]: true,
+  [ComponentType.TacticalDoctrine]: true,
+  [ComponentType.Crossing]: true,
+  [ComponentType.Breath]: true,
+  [ComponentType.LightEmitter]: true,
+  [ComponentType.Structural]: true,
+  [ComponentType.Corpse]: true,
+  [ComponentType.Religion]: true,
+  [ComponentType.IdentityMask]: true,
+  [ComponentType.Needs]: true,
+  [ComponentType.LaborProfile]: true,
+  [ComponentType.TacticalDeck]: true,
+  [ComponentType.DelayedDamageBuffer]: true,
+  [ComponentType.PointAllocation]: true,
+  [ComponentType.InvariantTrack]: true,
+  [ComponentType.Preferences]: true
+};
+
+const KNOWN_COMPONENT_TYPES: ReadonlySet<string> = new Set(Object.keys(KNOWN_COMPONENT_TYPE_MAP));
 
 /**
  * Headless state-diffing runner to validate that a campaign's triggers
@@ -206,7 +274,125 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
   const aiPersonalityErrs = validateAIPersonalityModifiers(campaign);
   const triggerTemplateErrs = validateTriggerTemplates(campaign);
   const themeSpritePackErrs = validateThemeSpritePacks(campaign);
+  const lifeSimRegistryErrs = validateLifeSimRegistries(campaign);
   const rulesetErrs = getRuleset(campaign.manifest?.rulesetId).validateCampaignRuleset?.(campaign) ?? [];
+
+  function validateLifeSimRegistries(target: Readonly<CampaignData>): ValidationError[] {
+    const errs: ValidationError[] = [];
+    const jobTypes = resolveJobTypes(target);
+    const thoughtOverrides = target.rules.psychology?.thoughtDefinitions ?? {};
+    const needDefs = resolveNeedDefinitions(target);
+    const knownComponentTypes = KNOWN_COMPONENT_TYPES;
+
+    const seenDesignationKinds = new Map<string, string>();
+    for (const [jobId, jobDef] of Object.entries(jobTypes)) {
+      for (const kind of jobDef.designationKinds) {
+        const previousJobId = seenDesignationKinds.get(kind);
+        if (previousJobId !== undefined && previousJobId !== jobId) {
+          errs.push({
+            path: `jobTypes.${jobId}.designationKinds`,
+            message: `Job type "${jobId}" duplicates designationKind "${kind}" already claimed by "${previousJobId}".`,
+            severity: 'error'
+          });
+        } else {
+          seenDesignationKinds.set(kind, jobId);
+        }
+      }
+
+      const rule = jobDef.validationRule;
+      if (rule) {
+        if (
+          rule.mode === DesignationValidationMode.TileTagsAny &&
+          (!rule.requiredTileTags || rule.requiredTileTags.length === 0)
+        ) {
+          errs.push({
+            path: `jobTypes.${jobId}.validationRule.requiredTileTags`,
+            message: `Job type "${jobId}" uses validation mode "${DesignationValidationMode.TileTagsAny}" without any requiredTileTags.`,
+            severity: 'error'
+          });
+        }
+        if (rule.mode === DesignationValidationMode.EntityComponent) {
+          if (!rule.requiredComponent || !knownComponentTypes.has(rule.requiredComponent)) {
+            errs.push({
+              path: `jobTypes.${jobId}.validationRule.requiredComponent`,
+              message: `Job type "${jobId}" uses validation mode "${DesignationValidationMode.EntityComponent}" with missing or unknown requiredComponent "${rule.requiredComponent ?? ''}".`,
+              severity: 'error'
+            });
+          }
+        }
+      }
+    }
+
+    for (const [occId, occ] of Object.entries(target.occupations ?? {})) {
+      if (!jobTypes[occ.primaryJobTypeId]) {
+        errs.push({
+          path: `occupations.${occId}.primaryJobTypeId`,
+          message: `Occupation "${occId}" references unknown primaryJobTypeId "${occ.primaryJobTypeId}".`,
+          severity: 'error'
+        });
+      }
+      for (const secJobId of Object.keys(occ.secondaryJobPriorities ?? {})) {
+        if (!jobTypes[secJobId]) {
+          errs.push({
+            path: `occupations.${occId}.secondaryJobPriorities.${secJobId}`,
+            message: `Occupation "${occId}" references unknown secondary job type "${secJobId}".`,
+            severity: 'error'
+          });
+        }
+      }
+    }
+
+    for (const [needId, needDef] of Object.entries(needDefs)) {
+      const pathPrefix = target.rules.psychology?.needDefinitions?.[needId]
+        ? `rules.psychology.needDefinitions.${needId}`
+        : `needDefinitions.${needId}`;
+      for (let i = 0; i < needDef.thoughtTriggers.length; i++) {
+        const trigger = needDef.thoughtTriggers[i]!;
+        if (!DEFAULT_THOUGHT_DEFINITIONS[trigger.thoughtSlot] && !thoughtOverrides[trigger.thoughtSlot]) {
+          errs.push({
+            path: `${pathPrefix}.thoughtTriggers[${i}].thoughtSlot`,
+            message: `Need "${needId}" references unknown thoughtSlot "${trigger.thoughtSlot}".`,
+            severity: 'warning'
+          });
+        }
+      }
+    }
+
+    for (const [poolId, pool] of Object.entries(target.preferencePools ?? {})) {
+      if (pool.rollCountRange[0] > pool.rollCountRange[1]) {
+        errs.push({
+          path: `preferencePools.${poolId}.rollCountRange`,
+          message: `Preference pool "${poolId}" has inverted rollCountRange [${pool.rollCountRange[0]}, ${pool.rollCountRange[1]}].`,
+          severity: 'error'
+        });
+      }
+      for (let i = 0; i < pool.rollCandidates.length; i++) {
+        const candidate = pool.rollCandidates[i]!;
+        if (candidate.weightRange && candidate.weightRange[0] > candidate.weightRange[1]) {
+          errs.push({
+            path: `preferencePools.${poolId}.rollCandidates[${i}].weightRange`,
+            message: `Preference pool "${poolId}" candidate "${candidate.tag}" has inverted weightRange [${candidate.weightRange[0]}, ${candidate.weightRange[1]}].`,
+            severity: 'error'
+          });
+        }
+      }
+    }
+
+    const workRate = target.rules.workRate;
+    if (
+      workRate?.minMultiplier !== undefined &&
+      workRate.maxMultiplier !== undefined &&
+      workRate.minMultiplier > workRate.maxMultiplier
+    ) {
+      errs.push({
+        path: 'rules.workRate',
+        message: `rules.workRate.minMultiplier (${workRate.minMultiplier}) cannot exceed maxMultiplier (${workRate.maxMultiplier}).`,
+        severity: 'error'
+      });
+    }
+
+    return errs;
+  }
 
   function validateThemeSpritePacks(target: Readonly<CampaignData>): ValidationError[] {
     const packErrors: ValidationError[] = [];
@@ -283,6 +469,7 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
     ...aiPersonalityErrs,
     ...triggerTemplateErrs,
     ...themeSpritePackErrs,
+    ...lifeSimRegistryErrs,
     ...rulesetErrs,
     ...fuzzerErrs
   ];

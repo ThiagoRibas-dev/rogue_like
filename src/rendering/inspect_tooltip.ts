@@ -234,13 +234,25 @@ function appendEntityComponentSections(state: GameState, entityId: EntityId, sec
   }
 
   const laborProfile = getComponent(state, entityId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
-  if (laborProfile?.activeJob) {
-    sections.push({
-      type: 'stat',
-      label: 'Task',
-      value: `${laborProfile.activeJob.kind} (${laborProfile.activeJob.targetCoord.x},${laborProfile.activeJob.targetCoord.y})`,
-      color: '#a3e635'
-    });
+  if (laborProfile) {
+    if (laborProfile.occupationId) {
+      const occLabel = state.campaign.occupations[laborProfile.occupationId]?.label ?? laborProfile.occupationId;
+      const hobbyPart = laborProfile.hobbyId ? ` (${laborProfile.hobbyId})` : '';
+      sections.push({
+        type: 'stat',
+        label: 'Role',
+        value: `${occLabel}${hobbyPart}`,
+        color: '#93c5fd'
+      });
+    }
+    if (laborProfile.activeJob) {
+      sections.push({
+        type: 'stat',
+        label: 'Task',
+        value: `${laborProfile.activeJob.kind} (${laborProfile.activeJob.targetCoord.x},${laborProfile.activeJob.targetCoord.y})`,
+        color: '#a3e635'
+      });
+    }
   }
 
   const nemesis = getComponent(state, entityId, ComponentType.Nemesis) as NemesisComponent | undefined;

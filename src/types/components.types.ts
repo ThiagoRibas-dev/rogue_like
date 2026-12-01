@@ -17,6 +17,7 @@ import type {
   NemesisComponent,
   PlayerComponent,
   PointAllocationComponent,
+  PreferencesComponent,
   ResourcePoolComponent,
   StatusEffectsComponent,
   TacticalDeckComponent,
@@ -126,6 +127,7 @@ export type {
   PointAllocationComponent,
   DelayedDamageHealPriority,
   DelayedDamageBufferComponent,
+  PreferencesComponent,
   InvariantConditionRule,
   InvariantTrackEntry,
   InvariantTrackComponent
@@ -248,7 +250,8 @@ export const enum ComponentType {
   TacticalDeck = 'TacticalDeck',
   DelayedDamageBuffer = 'DelayedDamageBuffer',
   PointAllocation = 'PointAllocation',
-  InvariantTrack = 'InvariantTrack'
+  InvariantTrack = 'InvariantTrack',
+  Preferences = 'Preferences'
 }
 
 /**
@@ -312,4 +315,5 @@ export type Component =
   | TacticalDeckComponent
   | DelayedDamageBufferComponent
   | PointAllocationComponent
-  | InvariantTrackComponent;
+  | InvariantTrackComponent
+  | PreferencesComponent;

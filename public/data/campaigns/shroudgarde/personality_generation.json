@@ -1,0 +1,27 @@
+{
+  "default_personality": {
+    "facets": [
+      "bravery",
+      "greed",
+      "cooperation",
+      "cruelty",
+      "cowardice",
+      "loyalty",
+      "ambition",
+      "generosity"
+    ],
+    "values": [
+      "benevolence",
+      "tradition",
+      "spirituality",
+      "independence",
+      "subversion"
+    ],
+    "leverageMappings": {
+      "money": ["greed"],
+      "ideology": ["loyalty", "ambition", "cooperation"],
+      "coercion": ["cowardice"],
+      "ego": ["cruelty", "bravery"]
+    }
+  }
+}

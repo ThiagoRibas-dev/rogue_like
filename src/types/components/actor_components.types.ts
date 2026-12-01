@@ -519,8 +519,20 @@ export interface ActiveLaborJobState {
 /** Priority-driven autonomous labor assignment profile component. */
 export interface LaborProfileComponent {
   readonly type: ComponentType.LaborProfile;
-  readonly priorities: Readonly<Record<LaborKind, number>>;
+  readonly priorities: Readonly<Record<string, number>>;
+  readonly occupationId?: string | undefined;
+  readonly primaryJobTypeId?: string | undefined;
+  readonly hobbyId?: string | undefined;
   readonly activeJob?: ActiveLaborJobState | undefined;
+}
+
+/** Intrinsic deterministic actor tastes, aversions, taboos, and romance/social attraction vectors. */
+export interface PreferencesComponent {
+  readonly type: ComponentType.Preferences;
+  readonly tagAffinities: Readonly<Record<string, number>>;
+  readonly tabooTags: ReadonlyArray<string>;
+  readonly attractionTags?: ReadonlyArray<string> | undefined;
+  readonly excludedAttractionTags?: ReadonlyArray<string> | undefined;
 }
 
 /** Canonical refresh policy governing a ruleset-agnostic Tier 1 Tactical Deck. */

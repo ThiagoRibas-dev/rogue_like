@@ -1,0 +1,953 @@
+Here's a conversation we were having in another session : 
+
+```
+Here's the latest changes :
+  
+  
+  ```
+  root@openmediavault:/export/DownloadsSSD/Projects/Game Dev/rogue-like# git pull
+  remote: Enumerating objects: 498, done.
+  remote: Counting objects: 100% (498/498), done.
+  remote: Compressing objects: 100% (61/61), done.
+  remote: Total 290 (delta 253), reused 262 (delta 225), pack-reused 0 (from 0)
+  Receiving objects: 100% (290/290), 147.45 KiB | 154.00 KiB/s, done.
+  Resolving deltas: 100% (253/253), completed with 194 local objects.
+  From https://github.com/ThiagoRibas-dev/rogue_like
+     deadcdb26..e36698d76  main       -> origin/main
+  Updating deaebaf19..e36698d76
+  Updating files: 100% (180/180), done.
+  Fast-forward
+   .eslintrc.cjs                                                    |   18 +
+   README.md                                                        |   12 +-
+   docs/ARCHITECTURE.md                                             |   12 +-
+   docs/DECISIONS.md                                                |   15 +-
+   docs/MILESTONES.md                                               |   43 +-
+   docs/SSOT_CONSOLE.md                                             |    7 +-
+   docs/SSOT_DND35E.md                                              |    8 +-
+   docs/implementation_plan.md                                      |  807 +++++++++-------
+   docs/research_notes.md                                           |  369 +++----
+   docs/ssot/ssot_console.json                                      |   20 +
+   docs/ssot/ssot_dnd35e.json                                       |   13 +-
+   public/assets/aistudio/Paste_November_28__2026_-_9_10PM_65ed6d95 |  981 -------------------
+   public/data/rulesets/dnd35e/item_enhancements.json               |    2 +-
+   public/data/rulesets/dnd35e/races/aasimar.json                   |    1 -
+   public/data/rulesets/dnd35e/races/balor.json                     |    1 -
+   public/data/rulesets/dnd35e/races/basilisk.json                  |    1 -
+   public/data/rulesets/dnd35e/races/beholder.json                  |    1 -
+   public/data/rulesets/dnd35e/races/black_bear.json                |    1 -
+   public/data/rulesets/dnd35e/races/bugbear.json                   |    1 -
+   public/data/rulesets/dnd35e/races/chimera.json                   |    1 -
+   public/data/rulesets/dnd35e/races/clay_golem.json                |    1 -
+   public/data/rulesets/dnd35e/races/dire_bear.json                 |    1 -
+   public/data/rulesets/dnd35e/races/dire_rat.json                  |    1 -
+   public/data/rulesets/dnd35e/races/dire_wolf.json                 |    1 -
+   public/data/rulesets/dnd35e/races/displacer_beast.json           |    1 -
+   public/data/rulesets/dnd35e/races/dragon_black.json              |    1 -
+   public/data/rulesets/dnd35e/races/dragon_blue.json               |    1 -
+   public/data/rulesets/dnd35e/races/dragon_brass.json              |    1 -
+   public/data/rulesets/dnd35e/races/dragon_bronze.json             |    1 -
+   public/data/rulesets/dnd35e/races/dragon_copper.json             |    1 -
+   public/data/rulesets/dnd35e/races/dragon_gold.json               |    1 -
+   public/data/rulesets/dnd35e/races/dragon_green.json              |    1 -
+   public/data/rulesets/dnd35e/races/dragon_red.json                |    1 -
+   public/data/rulesets/dnd35e/races/dragon_silver.json             |    1 -
+   public/data/rulesets/dnd35e/races/dragon_white.json              |    1 -
+   public/data/rulesets/dnd35e/races/drow.json                      |    1 -
+   public/data/rulesets/dnd35e/races/duergar.json                   |    1 -
+   public/data/rulesets/dnd35e/races/dwarf.json                     |    1 -
+   public/data/rulesets/dnd35e/races/elemental_air.json             |    1 -
+   public/data/rulesets/dnd35e/races/elemental_earth.json           |    1 -
+   public/data/rulesets/dnd35e/races/elemental_fire.json            |    1 -
+   public/data/rulesets/dnd35e/races/elemental_water.json           |    1 -
+   public/data/rulesets/dnd35e/races/elf.json                       |    1 -
+   public/data/rulesets/dnd35e/races/ettin.json                     |    1 -
+   public/data/rulesets/dnd35e/races/fire_giant.json                |    1 -
+   public/data/rulesets/dnd35e/races/flesh_golem.json               |    1 -
+   public/data/rulesets/dnd35e/races/frost_giant.json               |    1 -
+   public/data/rulesets/dnd35e/races/gargoyle.json                  |    1 -
+   public/data/rulesets/dnd35e/races/gelatinous_cube.json           |    1 -
+   public/data/rulesets/dnd35e/races/ghast.json                     |    1 -
+   public/data/rulesets/dnd35e/races/ghoul.json                     |    1 -
+   public/data/rulesets/dnd35e/races/giant_centipede.json           |    1 -
+   public/data/rulesets/dnd35e/races/giant_fire_beetle.json         |    1 -
+   public/data/rulesets/dnd35e/races/giant_spider.json              |    1 -
+   public/data/rulesets/dnd35e/races/gnoll.json                     |    1 -
+   public/data/rulesets/dnd35e/races/gnome.json                     |    1 -
+   public/data/rulesets/dnd35e/races/goblin.json                    |    1 -
+   public/data/rulesets/dnd35e/races/half_elf.json                  |    1 -
+   public/data/rulesets/dnd35e/races/half_orc.json                  |    1 -
+   public/data/rulesets/dnd35e/races/halfling.json                  |    1 -
+   public/data/rulesets/dnd35e/races/hill_giant.json                |    1 -
+   public/data/rulesets/dnd35e/races/hobgoblin.json                 |    1 -
+   public/data/rulesets/dnd35e/races/human.json                     |    1 -
+   public/data/rulesets/dnd35e/races/iron_golem.json                |    1 -
+   public/data/rulesets/dnd35e/races/kobold.json                    |    1 -
+   public/data/rulesets/dnd35e/races/manticore.json                 |    1 -
+   public/data/rulesets/dnd35e/races/marilith.json                  |    1 -
+   public/data/rulesets/dnd35e/races/medusa.json                    |    1 -
+   public/data/rulesets/dnd35e/races/mind_flayer.json               |    1 -
+   public/data/rulesets/dnd35e/races/minotaur.json                  |    1 -
+   public/data/rulesets/dnd35e/races/mummy.json                     |    1 -
+   public/data/rulesets/dnd35e/races/ogre.json                      |   24 +-
+   public/data/rulesets/dnd35e/races/orc.json                       |    1 -
+   public/data/rulesets/dnd35e/races/owlbear.json                   |   26 +-
+   public/data/rulesets/dnd35e/races/pit_fiend.json                 |    1 -
+   public/data/rulesets/dnd35e/races/rust_monster.json              |    1 -
+   public/data/rulesets/dnd35e/races/shadow.json                    |    1 -
+   public/data/rulesets/dnd35e/races/skeleton.json                  |    1 -
+   public/data/rulesets/dnd35e/races/stirge.json                    |    1 -
+   public/data/rulesets/dnd35e/races/stone_giant.json               |    1 -
+   public/data/rulesets/dnd35e/races/stone_golem.json               |    1 -
+   public/data/rulesets/dnd35e/races/svirfneblin.json               |    1 -
+   public/data/rulesets/dnd35e/races/tiefling.json                  |    1 -
+   public/data/rulesets/dnd35e/races/troll.json                     |    1 -
+   public/data/rulesets/dnd35e/races/wight.json                     |    1 -
+   public/data/rulesets/dnd35e/races/wolf.json                      |   20 +-
+   public/data/rulesets/dnd35e/races/wraith.json                    |    1 -
+   public/data/rulesets/dnd35e/races/zombie.json                    |    1 -
+   public/data/rulesets/dnd35e/spells/delay_disease.json            |    3 +-
+   public/data/rulesets/dnd35e/spells/delay_poison.json             |    3 +-
+   public/data/rulesets/dnd35e/spells/hand_of_the_faithful.json     |    2 +-
+   public/data/rulesets/dnd35e/templates/celestial.json             |   77 +-
+   public/data/rulesets/dnd35e/templates/fiendish.json              |   62 +-
+   scripts/run-validator.ts                                         |   94 +-
+   src/constants/protocol_keys.constants.ts                         |   24 +
+   src/core/loop/intent_cost_resolver.ts                            |   20 +-
+   src/rendering/ui/cartridges/dnd35e/DnD35eLevelUpClassStep.tsx    |    3 +-
+   src/rendering/ui/vfx_overlay.ui.ts                               |    7 +-
+   src/rendering/viewport_snapshot.ts                               |    3 +-
+   src/rendering/viewport_snapshot.types.ts                         |    1 +
+   src/rulesets/dnd35e/action_economy.ts                            |   55 +-
+   src/rulesets/dnd35e/archetype/race_hydrator.ts                   |    2 +-
+   src/rulesets/dnd35e/archetype_resolver.ts                        |    4 +-
+   src/rulesets/dnd35e/builder/builder_draft_prereq_context.ts      |    3 +-
+   src/rulesets/dnd35e/builder/builder_hydrator_levelup.ts          |    2 +-
+   src/rulesets/dnd35e/builder/builder_levelup_validation.ts        |    2 +-
+   src/rulesets/dnd35e/builder/builder_prereq_proficiencies.ts      |    3 +-
+   src/rulesets/dnd35e/cartridge/dnd35e_active_effects.ts           |   24 +-
+   src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts           |   92 +-
+   src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts              |   10 +-
+   src/rulesets/dnd35e/cartridge/dnd35e_lifecycle_adapter.ts        |   65 +-
+   src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts              |  280 ++++--
+   src/rulesets/dnd35e/combat/attack_routine.ts                     |    7 +-
+   src/rulesets/dnd35e/combat/breath_weapon_resolver.ts             |    9 +-
+   src/rulesets/dnd35e/combat/bull_rush_resolver.ts                 |    9 +-
+   src/rulesets/dnd35e/combat/charge_resolver.ts                    |   56 +-
+   src/rulesets/dnd35e/combat/combat_acf_riders.ts                  |   44 +-
+   src/rulesets/dnd35e/combat/combat_exchange_phases.ts             |    9 +-
+   src/rulesets/dnd35e/combat/combat_exchange_pipeline.ts           |   14 +-
+   src/rulesets/dnd35e/combat/floor_hazard_resolver.ts              |   11 +-
+   src/rulesets/dnd35e/combat/harrier_orders.ts                     |   29 +-
+   src/rulesets/dnd35e/combat/immediate_reactions.ts                |  273 +++++-
+   src/rulesets/dnd35e/combat/invariant_enforcement.ts              |   10 +-
+   src/rulesets/dnd35e/combat/lethal_interception.ts                |   20 +-
+   src/rulesets/dnd35e/combat/maneuver_resolver.ts                  |   74 +-
+   src/rulesets/dnd35e/combat/pool_ability_resolver.ts              |   70 +-
+   src/rulesets/dnd35e/combat/saving_throw_resolver.ts              |   71 +-
+   src/rulesets/dnd35e/companions.ts                                |    9 +-
+   src/rulesets/dnd35e/constants/protocol_keys.constants.ts         |  120 ++-
+   src/rulesets/dnd35e/creature_advancement.ts                      |   28 +-
+   src/rulesets/dnd35e/dnd35e_ruleset.ts                            |   67 +-
+   src/rulesets/dnd35e/equipment/item_activation.ts                 |   78 +-
+   src/rulesets/dnd35e/families/dragon_synthesizer.ts               |    2 +-
+   src/rulesets/dnd35e/families/dragon_tier_effects.ts              |   13 +-
+   src/rulesets/dnd35e/families/elemental_synthesizer.ts            |    2 +-
+   src/rulesets/dnd35e/magic/channel_spell.ts                       |   61 +-
+   src/rulesets/dnd35e/magic/counterspell_interrupt.ts              |   12 +-
+   src/rulesets/dnd35e/magic/incarnum.ts                            |   82 +-
+   src/rulesets/dnd35e/magic/pending_reaction_resolver.ts           |  158 ++-
+   src/rulesets/dnd35e/magic/psionics_resolver.ts                   |   41 +-
+   src/rulesets/dnd35e/magic/spell_cast_effects.ts                  |  169 +++-
+   src/rulesets/dnd35e/magic/spell_cast_helpers.ts                  |   53 +-
+   src/rulesets/dnd35e/magic/spell_cast_resolver.ts                 |   65 +-
+   src/rulesets/dnd35e/magic/spell_cast_units.ts                    |    9 +-
+   src/rulesets/dnd35e/magic/spell_subtarget.ts                     |    4 +-
+   src/rulesets/dnd35e/modifiers/dag_resolver.ts                    |    8 +-
+   src/rulesets/dnd35e/modifiers/stacking_engine.ts                 |    3 +-
+   src/rulesets/dnd35e/progression/ledger_features_spells.ts        |    3 +-
+   src/rulesets/dnd35e/races.ts                                     |   11 +-
+   src/rulesets/dnd35e/semantic_tags.ts                             |   25 +-
+   src/rulesets/dnd35e/semantic_tags_context.ts                     |    7 +-
+   src/rulesets/dnd35e/skills/skill_verb_helpers.ts                 |   44 +-
+   src/rulesets/dnd35e/spatial/flanking_graph.ts                    |    6 +-
+   src/rulesets/dnd35e/spatial/light_exposure.ts                    |    3 +-
+   src/rulesets/dnd35e/templates.ts                                 |  120 ++-
+   src/rulesets/dnd35e/types/dnd35e_system.types.ts                 |    3 +-
+   src/rulesets/dnd35e/types/system/base_system.types.ts            |   12 +-
+   src/rulesets/dnd35e/types/system/creature_system.types.ts        |   22 +-
+   src/rulesets/dnd35e/ui/dnd35e_quickcast_model.ts                 |    3 +-
+   src/rulesets/dnd35e/ui/dnd35e_ui_hotbar.ts                       |   11 +-
+   src/styles/layout.css                                            |   37 +
+   src/systems/apply.system.ts                                      |   42 +-
+   src/systems/corpse.system.ts                                     |    4 +-
+   src/systems/feedback.system.ts                                   |  119 +++
+   src/systems/lifecycle.system.ts                                  |   34 +-
+
+────────────────────────────────────────────────────────────
+> Here's the latest changes :
+  
+  
+  ```
+  root@openmediavault:/export/DownloadsSSD/Projects/Game Dev/rogue-like# git pull
+  remote: Enumerating objects: 498, done.
+  remote: Counting objects: 100% (498/498), done.
+  remote: Compressing objects: 100% (61/61), done.
+  remote: Total 290 (delta 253), reused 262 (delta 225), pack-reused 0 (from 0)
+  Receiving objects: 100% (290/290), 147.45 KiB | 154.00 KiB/s, done.
+  Resolving deltas: 100% (253/253), completed with 194 local objects.
+  From https://github.com/ThiagoRibas-dev/rogue_like
+     deadcdb26..e36698d76  main       -> origin/main
+  Updating deaebaf19..e36698d76
+  Updating files: 100% (180/180), done.
+  Fast-forward
+   .eslintrc.cjs                                                    |   18 +
+   README.md                                                        |   12 +-
+   docs/ARCHITECTURE.md                                             |   12 +-
+   docs/DECISIONS.md                                                |   15 +-
+   docs/MILESTONES.md                                               |   43 +-
+   docs/SSOT_CONSOLE.md                                             |    7 +-
+   docs/SSOT_DND35E.md                                              |    8 +-
+   docs/implementation_plan.md                                      |  807 +++++++++-------
+   docs/research_notes.md                                           |  369 +++----
+   docs/ssot/ssot_console.json                                      |   20 +
+   docs/ssot/ssot_dnd35e.json                                       |   13 +-
+   public/assets/aistudio/Paste_November_28__2026_-_9_10PM_65ed6d95 |  981 -------------------
+   public/data/rulesets/dnd35e/item_enhancements.json               |    2 +-
+   public/data/rulesets/dnd35e/races/aasimar.json                   |    1 -
+   public/data/rulesets/dnd35e/races/balor.json                     |    1 -
+   public/data/rulesets/dnd35e/races/basilisk.json                  |    1 -
+   public/data/rulesets/dnd35e/races/beholder.json                  |    1 -
+   public/data/rulesets/dnd35e/races/black_bear.json                |    1 -
+   public/data/rulesets/dnd35e/races/bugbear.json                   |    1 -
+   public/data/rulesets/dnd35e/races/chimera.json                   |    1 -
+   public/data/rulesets/dnd35e/races/clay_golem.json                |    1 -
+   public/data/rulesets/dnd35e/races/dire_bear.json                 |    1 -
+   public/data/rulesets/dnd35e/races/dire_rat.json                  |    1 -
+   public/data/rulesets/dnd35e/races/dire_wolf.json                 |    1 -
+   public/data/rulesets/dnd35e/races/displacer_beast.json           |    1 -
+   public/data/rulesets/dnd35e/races/dragon_black.json              |    1 -
+   public/data/rulesets/dnd35e/races/dragon_blue.json               |    1 -
+   public/data/rulesets/dnd35e/races/dragon_brass.json              |    1 -
+   public/data/rulesets/dnd35e/races/dragon_bronze.json             |    1 -
+   public/data/rulesets/dnd35e/races/dragon_copper.json             |    1 -
+   public/data/rulesets/dnd35e/races/dragon_gold.json               |    1 -
+   public/data/rulesets/dnd35e/races/dragon_green.json              |    1 -
+   public/data/rulesets/dnd35e/races/dragon_red.json                |    1 -
+   public/data/rulesets/dnd35e/races/dragon_silver.json             |    1 -
+   public/data/rulesets/dnd35e/races/dragon_white.json              |    1 -
+   public/data/rulesets/dnd35e/races/drow.json                      |    1 -
+   public/data/rulesets/dnd35e/races/duergar.json                   |    1 -
+   public/data/rulesets/dnd35e/races/dwarf.json                     |    1 -
+   public/data/rulesets/dnd35e/races/elemental_air.json             |    1 -
+   public/data/rulesets/dnd35e/races/elemental_earth.json           |    1 -
+   public/data/rulesets/dnd35e/races/elemental_fire.json            |    1 -
+   public/data/rulesets/dnd35e/races/elemental_water.json           |    1 -
+   public/data/rulesets/dnd35e/races/elf.json                       |    1 -
+   public/data/rulesets/dnd35e/races/ettin.json                     |    1 -
+   public/data/rulesets/dnd35e/races/fire_giant.json                |    1 -
+   public/data/rulesets/dnd35e/races/flesh_golem.json               |    1 -
+   public/data/rulesets/dnd35e/races/frost_giant.json               |    1 -
+   public/data/rulesets/dnd35e/races/gargoyle.json                  |    1 -
+   public/data/rulesets/dnd35e/races/gelatinous_cube.json           |    1 -
+   public/data/rulesets/dnd35e/races/ghast.json                     |    1 -
+   public/data/rulesets/dnd35e/races/ghoul.json                     |    1 -
+   public/data/rulesets/dnd35e/races/giant_centipede.json           |    1 -
+   public/data/rulesets/dnd35e/races/giant_fire_beetle.json         |    1 -
+   public/data/rulesets/dnd35e/races/giant_spider.json              |    1 -
+   public/data/rulesets/dnd35e/races/gnoll.json                     |    1 -
+   public/data/rulesets/dnd35e/races/gnome.json                     |    1 -
+   public/data/rulesets/dnd35e/races/goblin.json                    |    1 -
+   public/data/rulesets/dnd35e/races/half_elf.json                  |    1 -
+   public/data/rulesets/dnd35e/races/half_orc.json                  |    1 -
+   public/data/rulesets/dnd35e/races/halfling.json                  |    1 -
+   public/data/rulesets/dnd35e/races/hill_giant.json                |    1 -
+   public/data/rulesets/dnd35e/races/hobgoblin.json                 |    1 -
+   public/data/rulesets/dnd35e/races/human.json                     |    1 -
+   public/data/rulesets/dnd35e/races/iron_golem.json                |    1 -
+   public/data/rulesets/dnd35e/races/kobold.json                    |    1 -
+   public/data/rulesets/dnd35e/races/manticore.json                 |    1 -
+   public/data/rulesets/dnd35e/races/marilith.json                  |    1 -
+   public/data/rulesets/dnd35e/races/medusa.json                    |    1 -
+   public/data/rulesets/dnd35e/races/mind_flayer.json               |    1 -
+   public/data/rulesets/dnd35e/races/minotaur.json                  |    1 -
+   public/data/rulesets/dnd35e/races/mummy.json                     |    1 -
+   public/data/rulesets/dnd35e/races/ogre.json                      |   24 +-
+   public/data/rulesets/dnd35e/races/orc.json                       |    1 -
+   public/data/rulesets/dnd35e/races/owlbear.json                   |   26 +-
+   public/data/rulesets/dnd35e/races/pit_fiend.json                 |    1 -
+   public/data/rulesets/dnd35e/races/rust_monster.json              |    1 -
+   public/data/rulesets/dnd35e/races/shadow.json                    |    1 -
+   public/data/rulesets/dnd35e/races/skeleton.json                  |    1 -
+   public/data/rulesets/dnd35e/races/stirge.json                    |    1 -
+   public/data/rulesets/dnd35e/races/stone_giant.json               |    1 -
+   public/data/rulesets/dnd35e/races/stone_golem.json               |    1 -
+   public/data/rulesets/dnd35e/races/svirfneblin.json               |    1 -
+   public/data/rulesets/dnd35e/races/tiefling.json                  |    1 -
+   public/data/rulesets/dnd35e/races/troll.json                     |    1 -
+   public/data/rulesets/dnd35e/races/wight.json                     |    1 -
+   public/data/rulesets/dnd35e/races/wolf.json                      |   20 +-
+   public/data/rulesets/dnd35e/races/wraith.json                    |    1 -
+   public/data/rulesets/dnd35e/races/zombie.json                    |    1 -
+   public/data/rulesets/dnd35e/spells/delay_disease.json            |    3 +-
+   public/data/rulesets/dnd35e/spells/delay_poison.json             |    3 +-
+   public/data/rulesets/dnd35e/spells/hand_of_the_faithful.json     |    2 +-
+   public/data/rulesets/dnd35e/templates/celestial.json             |   77 +-
+   public/data/rulesets/dnd35e/templates/fiendish.json              |   62 +-
+   scripts/run-validator.ts                                         |   94 +-
+   src/constants/protocol_keys.constants.ts                         |   24 +
+   src/core/loop/intent_cost_resolver.ts                            |   20 +-
+   src/rendering/ui/cartridges/dnd35e/DnD35eLevelUpClassStep.tsx    |    3 +-
+   src/rendering/ui/vfx_overlay.ui.ts                               |    7 +-
+   src/rendering/viewport_snapshot.ts                               |    3 +-
+   src/rendering/viewport_snapshot.types.ts                         |    1 +
+   src/rulesets/dnd35e/action_economy.ts                            |   55 +-
+   src/rulesets/dnd35e/archetype/race_hydrator.ts                   |    2 +-
+   src/rulesets/dnd35e/archetype_resolver.ts                        |    4 +-
+   src/rulesets/dnd35e/builder/builder_draft_prereq_context.ts      |    3 +-
+   src/rulesets/dnd35e/builder/builder_hydrator_levelup.ts          |    2 +-
+   src/rulesets/dnd35e/builder/builder_levelup_validation.ts        |    2 +-
+   src/rulesets/dnd35e/builder/builder_prereq_proficiencies.ts      |    3 +-
+   src/rulesets/dnd35e/cartridge/dnd35e_active_effects.ts           |   24 +-
+   src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts           |   92 +-
+   src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts              |   10 +-
+   src/rulesets/dnd35e/cartridge/dnd35e_lifecycle_adapter.ts        |   65 +-
+   src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts              |  280 ++++--
+   src/rulesets/dnd35e/combat/attack_routine.ts                     |    7 +-
+   src/rulesets/dnd35e/combat/breath_weapon_resolver.ts             |    9 +-
+   src/rulesets/dnd35e/combat/bull_rush_resolver.ts                 |    9 +-
+   src/rulesets/dnd35e/combat/charge_resolver.ts                    |   56 +-
+   src/rulesets/dnd35e/combat/combat_acf_riders.ts                  |   44 +-
+   src/rulesets/dnd35e/combat/combat_exchange_phases.ts             |    9 +-
+   src/rulesets/dnd35e/combat/combat_exchange_pipeline.ts           |   14 +-
+   src/rulesets/dnd35e/combat/floor_hazard_resolver.ts              |   11 +-
+   src/rulesets/dnd35e/combat/harrier_orders.ts                     |   29 +-
+   src/rulesets/dnd35e/combat/immediate_reactions.ts                |  273 +++++-
+   src/rulesets/dnd35e/combat/invariant_enforcement.ts              |   10 +-
+   src/rulesets/dnd35e/combat/lethal_interception.ts                |   20 +-
+   src/rulesets/dnd35e/combat/maneuver_resolver.ts                  |   74 +-
+   src/rulesets/dnd35e/combat/pool_ability_resolver.ts              |   70 +-
+   src/rulesets/dnd35e/combat/saving_throw_resolver.ts              |   71 +-
+   src/rulesets/dnd35e/companions.ts                                |    9 +-
+   src/rulesets/dnd35e/constants/protocol_keys.constants.ts         |  120 ++-
+   src/rulesets/dnd35e/creature_advancement.ts                      |   28 +-
+   src/rulesets/dnd35e/dnd35e_ruleset.ts                            |   67 +-
+   src/rulesets/dnd35e/equipment/item_activation.ts                 |   78 +-
+   src/rulesets/dnd35e/families/dragon_synthesizer.ts               |    2 +-
+   src/rulesets/dnd35e/families/dragon_tier_effects.ts              |   13 +-
+   src/rulesets/dnd35e/families/elemental_synthesizer.ts            |    2 +-
+   src/rulesets/dnd35e/magic/channel_spell.ts                       |   61 +-
+   src/rulesets/dnd35e/magic/counterspell_interrupt.ts              |   12 +-
+   src/rulesets/dnd35e/magic/incarnum.ts                            |   82 +-
+   src/rulesets/dnd35e/magic/pending_reaction_resolver.ts           |  158 ++-
+   src/rulesets/dnd35e/magic/psionics_resolver.ts                   |   41 +-
+   src/rulesets/dnd35e/magic/spell_cast_effects.ts                  |  169 +++-
+   src/rulesets/dnd35e/magic/spell_cast_helpers.ts                  |   53 +-
+   src/rulesets/dnd35e/magic/spell_cast_resolver.ts                 |   65 +-
+   src/rulesets/dnd35e/magic/spell_cast_units.ts                    |    9 +-
+   src/rulesets/dnd35e/magic/spell_subtarget.ts                     |    4 +-
+   src/rulesets/dnd35e/modifiers/dag_resolver.ts                    |    8 +-
+   src/rulesets/dnd35e/modifiers/stacking_engine.ts                 |    3 +-
+   src/rulesets/dnd35e/progression/ledger_features_spells.ts        |    3 +-
+   src/rulesets/dnd35e/races.ts                                     |   11 +-
+   src/rulesets/dnd35e/semantic_tags.ts                             |   25 +-
+   src/rulesets/dnd35e/semantic_tags_context.ts                     |    7 +-
+   src/rulesets/dnd35e/skills/skill_verb_helpers.ts                 |   44 +-
+   src/rulesets/dnd35e/spatial/flanking_graph.ts                    |    6 +-
+   src/rulesets/dnd35e/spatial/light_exposure.ts                    |    3 +-
+   src/rulesets/dnd35e/templates.ts                                 |  120 ++-
+   src/rulesets/dnd35e/types/dnd35e_system.types.ts                 |    3 +-
+   src/rulesets/dnd35e/types/system/base_system.types.ts            |   12 +-
+   src/rulesets/dnd35e/types/system/creature_system.types.ts        |   22 +-
+   src/rulesets/dnd35e/ui/dnd35e_quickcast_model.ts                 |    3 +-
+   src/rulesets/dnd35e/ui/dnd35e_ui_hotbar.ts                       |   11 +-
+   src/styles/layout.css                                            |   37 +
+   src/systems/apply.system.ts                                      |   42 +-
+   src/systems/corpse.system.ts                                     |    4 +-
+   src/systems/feedback.system.ts                                   |  119 +++
+   src/systems/lifecycle.system.ts                                  |   34 +-
+   src/systems/movement.system.ts                                   |   16 +-
+   src/systems/status-effect.system.ts                              |  144 ++-
+   src/systems/zap.system.ts                                        |   13 +-
+   src/types/components.types.ts                                    |    1 +
+   src/types/components/actor_components.types.ts                   |   12 +-
+   src/types/game-state.types.ts                                    |   42 +-
+   src/types/ruleset.types.ts                                       |   19 +
+   tests/currency_trade_and_campaign.test.ts                        |    4 +-
+   tests/dnd35e_phase21_primitives.test.ts                          |    2 +-
+   tests/phase51_phaseF1_reactive_interception.test.tsx             |   34 +-
+   tests/phase51_phaseF3_track6_3_6_4_spells.test.ts                |   23 +-
+   tests/phase51_phaseF4_l20_benchmark.test.tsx                     | 1372 +++++++++++++++++++++++++++
+   tests/phase51_phaseF5_audit_remediation.test.ts                  |  911 ++++++++++++++++++
+   tests/phase52_m199_protocol_hygiene.test.ts                      |  280 ++++++
+   tests/phase52_m200_action_feedback.test.ts                       |  521 ++++++++++
+   180 files changed, 6406 insertions(+), 2474 deletions(-)
+   delete mode 100644 public/assets/aistudio/Paste_November_28__2026_-_9_10PM_65ed6d95
+   create mode 100644 src/systems/feedback.system.ts
+   create mode 100644 tests/phase51_phaseF4_l20_benchmark.test.tsx
+   create mode 100644 tests/phase51_phaseF5_audit_remediation.test.ts
+   create mode 100644 tests/phase52_m199_protocol_hygiene.test.ts
+   create mode 100644 tests/phase52_m200_action_feedback.test.ts
+  root@openmediavault:/export/DownloadsSSD/Projects/Game Dev/rogue-like# git log -1
+  commit e36698d76bd36c90951e210ca8c06314c9702706 (HEAD -> main, origin/main, origin/HEAD)
+  Author: ThiagoRibas-dev <blackthiago91@gmail.com>
+  Date:   Sun Nov 29 23:32:59 2026 +0000
+  
+      docs(readme): polish user-facing terminology from cartridge/console engine to rules system/core game engine
+  ```
+  
+  Basically, we are done with all 200 milestones so far.
+  There's a coule of things I can think about working on right now:
+  1. There are life-sim like systems we could incorporate from games like Elin, Arnimal Crossing, Devil Spire Falls, etc. Things like expanding interpersonal systems to include romance and
+  sex, reproduction rules, population simulation (both urban and wild/creatures), etc. Currently, we can model games where the player gets put in the world, gets a bunch of quests, finishes
+  those quests, kill things, level up, and that's it. We can't properly model an end state with satisfying successes and failures, and we can't model an experience where the user simply
+  exists in a world where things keep happening, where there's a lot to do, etc. For example, in Elin, I can take care of my homestead, capture a bunch of monsters, go dungeon delving, work
+  on my farm, talk to NPCs and work on our relantionships, get romantic with said NPCs (and even captured creatures if you work right), work on my standing with different factions npcs and
+  gods including my "morality", etc etc.
+  2. Better AI and more composable. NPC schedules, friendly fire, wants and needs thar affect behavior, etc.
+  3. Better controls for both mouse+keyboard and keyboard only as well as feedback.
+  4. Consolidate both 3.5e campaigns into a single one and turn it into a true, large scale, all emcompassig campaign. A proper gaming experience with everyghing the system has to offer,
+  including several large, expansive outdoor zones creating a vast open world that leverages both hand crafted content (wholly original and hommages) as well as partially or fully
+  prodecurally generated connective overworld areas, dungeons, etc.
+  5. Convert and implement more D&D 3.5e content as well as fix existing rules and implementations.
+  
+  
+  
+  For now, let's organize these into individual desires and ideas, then do some research to expand and add more specific detail so that we can create phases and milestones in the
+  milestones.md file.
+▾ Thought for 8s
+  The user wants these ideas sorted into separate desires and expanded with research, so milestones can be planned later in MILESTONES.md. Per AGENTS.md, I'll do the research first, write
+  it to docs/research_notes.md, and stop there for review without writing milestones yet. Since the user already objected when I went beyond the request, I'll keep to just that.
+  
+  I'm checking the git state first, since my earlier uncommitted changes may conflict with the pull. Then I'll search the codebase for existing relationship, faction, AI, schedule, and
+  needs systems.
+
+  I'll start by checking the repo state and surveying what already exists for each of the five areas. This is research only, with no code changes.                                         
+
+● Bash(git status -s | head -20; git log -1 --format=%h; ls docs docs/dnd35e public/data/campaigns 2>/dev/null; tail -60 docs/MILESTONES.md | cut -c1-220)
+  ⎿  <output +75 lines>
+
+     ## ✅ Milestone 200: Player Resource-Exhaustion & Blocked-Action Sprite Feedback + Pre-Action Affordability SPOC (Completed)
+
+     Ensure that when a player attempts an action they lack resources for (e.g., bump-attacking with 0 Standard actions remaining, casting without slots, moving with 0 ft remaining) or
+     attempts a blocked action (e.g., *Total
+
+     - [x] **SPOC #1 — Tier 1 Deterministic Feedback & Above-Actor VFX Primitive (`src/systems/feedback.system.ts`, `game-state.types.ts`, `viewport_snapshot.types.ts`,
+     `viewport_snapshot.ts`, `vfx_overlay.ui.ts`, `layout.c
+     - [x] **SPOC #2 & #3 — Structured Pre-Action Affordability Gate & Action-Cost Reason Unification (`ruleset.types.ts`, `lifecycle.system.ts`, `intent_cost_resolver.ts`,
+     `action_economy.ts`, `dnd35e_turn_budget.ts`, `dnd
+     - [x] **SPOC #4 — Fix Bump-Attack Budget, Reaction Ordering & Structural Strike Check (`dnd35e_combat_adapter.ts`, `movement.system.ts`, `apply.system.ts`, `zap.system.ts`)**:
+     Enforced `canAttack` and `actionBudget.sta
+     - [x] **Unify Tier 2 D&D 3.5e Resource-Exhaustion & Blocked-Action Callers (`maneuver_resolver.ts`, `pool_ability_resolver.ts`, `spell_cast_resolver.ts`, `spell_cast_helpers.ts`,
+     `charge_resolver.ts`, `channel_spell.ts`,
+     - [x] **Authentic Live-Pipeline Verification (`Rule #22`) & SSOT Parity**: Added `tests/phase52_m200_action_feedback.test.ts` proving unaffordable actions leave `ROT.RNG` untouched,
+     do not fire `before_melee_attack` imme
+● Bash(ls src/systems src/ai src/core 2>/dev/null | head -250; echo ---; grep -rliE "schedule|need|hunger|romance|relationship|reputation|affinity|pregnan|breed|population|homestead|farm"
+src --include=*.ts -i | head -60) (ctrl+o to collapse)
+  ⎿  <output +178 lines>
+     src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts
+     src/rulesets/dnd35e/combat/saving_throw_resolver.ts
+     src/rulesets/dnd35e/constants/protocol_keys.constants.ts
+     src/rulesets/dnd35e/equipment/item_crafting.ts
+     src/rulesets/dnd35e/magic/spell_cast_helpers.ts
+     src/rulesets/dnd35e/magic/spell_cast_units.ts
+     src/rulesets/dnd35e/modifiers/dag_helpers.ts
+     src/rulesets/dnd35e/modifiers/dynamic_formulas.ts
+     src/rulesets/dnd35e/spatial/flanking_graph.ts
+     src/rulesets/dnd35e/spatial/terrain_traversal_resolver.ts (ctrl+o to collapse)
+
+▾ Thought for 8s
+  I'm noting that the codebase already has a lot of infrastructure covering hunger, labor, reputation, rivalry, and world simulation. Next I'll read the roguelike systems report and the
+  emergent systems interaction doc.
+  
+  I'm going to check the campaign topology docs and skim the systems quickly. A few file reads should be enough, so I'll first grep the headings and file sizes.
+  
+  The codebase already has many life-sim systems (hunger, labor, psychology, reputation, and more); I'm checking how deep each one goes next.
+
+● Bash(cd src; wc -l
+systems/{hunger,social,personality,reputation,religion,rivalry,gossip,rest,construction,world_clock,world_events,world_time_skip,pacing,scheme,nemesis,ai,dialogue}.system.ts ai/*.ts
+systems/psychology/* systems/macro/* systems/labor/* systems/scheme/* systems/rivalry/* systems/nemesis/* map/worldgen_continent.ts core/chunk_store.ts core/scheduler.ts 2>/dev/null | sort 
+-n | tail -70; echo ---; head -40 constants/personality.constants.ts; echo ---; ls ../public/data/campaigns/*; )
+  ⎿  <output +154 lines>
+     ai.json              knowledge_propagation.json    status.json
+     areas.json          manifest.json            tag_registry.json
+     campaign.md          nemesis_hierarchies.json    theme.json
+     dialogues.json          phase_blocks.json        tiles.json
+     effects.json          quest_templates.json        trait_registry.json
+     encounter_profiles.json   quests.json            trigger_templates.json
+     entities.json          reactions.json        triggers.json
+     factions.json          relationship_thresholds.json    villains.json
+     fields.json          rules.json
+     identity_generation.json  rumor_propagation.json
+● Bash(cd docs; for f in ROGUELIKE_RPG_SYSTEMS_REPORT EMERGENT_SYSTEMS_INTERACTION CAMPAIGN_TOPOLOGIES QUEST_AND_NARRATIVE_ARCHITECTURE; do echo "=== $f"; wc -l $f.md; grep -nE "^#{1,3} "
+$f.md | head -45; done; grep -nE "^#{1,2} " MILESTONES.md | cut -c1-140 | tail -40; ls dnd35e/catalogue | head) (ctrl+o to collapse)
+  ⎿  <output +105 lines>
+     2695:## ✅ Milestone 200: Player Resource-Exhaustion & Blocked-Action Sprite Feedback + Pre-Action Affordability SPOC (Completed)
+     CLASSES.md
+     GAME_CONTENT.md
+     MONSTERS.md
+     README.md
+     RULES_AND_PRIMITIVES.md
+     SPELLS.md
+     game
+     monsters
+     spells (ctrl+o to collapse)
+
+▾ Thought for 7s
+  I'm going to check several parts of the existing infrastructure for accuracy: the emergent systems doc gaps in section 5, the needs system, personality, social and reputation,
+  relationship thresholds, the world clock and its schedules, and the ai.system. I'll read the full emergent doc and grep for the key sections. The untracked catalogue directory is already
+  there, so I'll leave it alone.
+
+● Read(/export/DownloadsSSD/Projects/Game Dev/rogue-like/docs/EMERGENT_SYSTEMS_INTERACTION.md)
+  ⎿  Read 169 lines
+● Bash(cd src; grep -nE "^export (function|interface|const|type)" systems/psychology/needs.system.ts systems/social.system.ts systems/reputation.system.ts systems/personality.system.ts
+systems/religion.system.ts systems/hunger.system.ts systems/world_clock.system.ts systems/ai.system.ts systems/rest.system.ts | cut -c1-200; echo ---; cat
+../public/data/campaigns/default/relationship_thresholds.json | head -50; grep -n "schedule\|Schedule" -r systems core ai types | head -20) (ctrl+o to collapse)
+  ⎿  <output +85 lines>
+     systems/death.system.ts:28:import { removeActor, addActor } from '../core/scheduler.ts';
+     systems/rivalry/rivalry_scheduler.ts:74:        type: GameEventType.RivalryScheduled,
+     systems/rivalry/rivalry_scheduler.ts:93:    `[SIM-RECEIPT] A background rivalry (${type}) has been scheduled between ${sourceName} and ${targetName} resolving on turn
+     ${resolutionTurn}.`,
+     systems/rivalry/rivalry_scheduler.ts:101: * @param event The event context triggering dynamic schedules.
+     systems/rivalry/rivalry_scheduler.ts:133:              type: GameEventType.RivalryScheduled,
+     systems/rivalry/rivalry_scheduler.ts:152:          `[SIM-RECEIPT] Revenge rivalry scheduled: ${victimName} plots vengeance against ${killerName} (resolving on turn
+     ${resolutionTurn}).`,
+     systems/rivalry/rivalry_scheduler.ts:191:            type: GameEventType.RivalryScheduled,
+     systems/rivalry/rivalry_scheduler.ts:211:        `[SIM-RECEIPT] Succession rivalry scheduled: ${jealousName} challenges the newly promoted ${promotedName} (resolving on turn
+     ${resolutionTurn}).`,
+     systems/rivalry.system.ts:20:import { processRivalryGeneration, generateEventDrivenRivalry } from './rivalry/rivalry_scheduler.ts';
+     systems/trigger/systemic_entity.ts:20:import { addActor } from '../../core/scheduler.ts'; (ctrl+o to collapse)
+
+▾ Thought for 8s
+  Next I'm turning to the AI profiles in ai.json, friendly fire, how many areas each campaign has, and the keybinding and mouse input handling. I also want to check the ai.json structure,
+  the input directory, the area counts, worldgen_continent, and the macro world sites, then look for the victory and ending conditions, taming and capture, aging and lifespan, farming, and
+  the economy.
+
+● Bash(cd /export/DownloadsSSD/Projects/Game\ Dev/rogue-like; for k in "tame|taming|capture" "victory|ending|epilogue|gameOver|game_over"
+"pregnan|offspring|birth|lifespan|aging|ageCategory|descendant|heir" "farm|crop|harvest|plant|livestock" "romance|courtship|marriage|spouse|lover|flirt" "friendly.?fire|allyHit|splash"; do
+echo "== $k"; grep -rliE "$k" src public/data/campaigns/default public/data/rulesets/dnd35e/*.json 2>/dev/null | head -8; done; echo; ls src/core/input; wc -l src/core/input/*.ts | tail -1;
+for c in default dnd35e-crypt megacampaign realms-of-shroudgarde shroudgarde; do echo -n "$c areas: "; python3 -c "import
+json;d=json.load(open('public/data/campaigns/$c/areas.json'));print(len(d) if isinstance(d,(list,dict)) else '?')" 2>/dev/null; echo -n " entities: "; python3 -c "import
+json;d=json.load(open('public/data/campaigns/$c/entities.json'));print(len(d))" 2>/dev/null; echo -n " quests: ";python3 -c "import
+json;d=json.load(open('public/data/campaigns/$c/quests.json'));print(len(d))" 2>/dev/null; grep -o '"rulesetId"[^,]*' public/data/campaigns/$c/manifest.json; done; python3 - <<'E'
+import json
+d=json.load(open('public/data/campaigns/default/ai.json'))
+print(json.dumps(d,indent=1)[:1800])
+E)
+  ⎿  <output +165 lines>
+	{
+         "behaviorId": "labor",
+	 "searchRadius": 24
+        },
+        {
+         "behaviorId": "wander"
+	}
+       ]
+      }
+     }
+● ManageTask(status task-12565) (ctrl+o to collapse)
+
+▾ Thought for 4s
+  The grep results are noisy, with false matches like "capture" inside "event capture" and "heir" inside "their," so I'll lean on structural facts rather than those hits. For now I'm
+  waiting for the search to finish.
+
+● ManageTask(status task-12565) (ctrl+o to collapse)
+
+▾ Thought for 6s
+  The checks are slow and noisy, so I'll switch to a few precise targeted checks with a short script. The things I need to confirm are the end states, the companion and tame logic, whether
+  area spells hit allies, the AI profile structure, and mouse input. I'll hold off until the task arrives and then run two precise greps.
+
+● ManageTask(status task-12565) (ctrl+o to collapse)
+
+▾ Thought for 7s
+  I'm concluding that there are no romance, reproduction, farming, or aging systems in the gameplay code, since the regex hits were just noise. Next I'll run targeted checks on the AI
+  profile structure and the victim logic.
+  
+  I'm going to look at victory conditions and endings, such as the game-over logic in the game loop, and also check how taming works.
+● Bash(cd /export/DownloadsSSD/Projects/Game\ Dev/rogue-like; grep -rnwE "tame|tamed|taming|domesticate|recruit" src --include=*.ts -i | cut -c1-140 | head -8; echo ---END; grep -rnE
+"UIMode\.(GameOver|Victory)|GameOutcome|victoryCondition|endingId" src --include=*.ts* | cut -c1-140 | head -8; echo ---AI; python3 -c "
+import json
+d=json.load(open('public/data/campaigns/default/ai.json'))
+print(type(d).__name__, list(d)[:12] if isinstance(d,dict) else d[:1])
+print(json.dumps(d,indent=1)[:1500])"; echo ---AREAS; for c in default dnd35e-crypt megacampaign realms-of-shroudgarde shroudgarde; do python3 -c "
+import json
+a=json.load(open('public/data/campaigns/$c/areas.json'));e=json.load(open('public/data/campaigns/$c/entities.json'));q=json.load(open('public/data/campaigns/$c/quests.json'))
+n=lambda x:len(x)
+print('$c','areas',n(a),'entities',n(e),'quests',n(q))"; done; grep -n "rulesetId" public/data/campaigns/*/manifest.json)
+(ctrl+o to collapse)
+  ⎿  <output +107 lines>
+     default areas 8 entities 32 quests 5
+     dnd35e-crypt areas 6 entities 30 quests 4
+     megacampaign areas 32 entities 689 quests 0
+     realms-of-shroudgarde areas 75 entities 65 quests 16
+     shroudgarde areas 33 entities 42 quests 9
+     public/data/campaigns/default/manifest.json:9:  "rulesetId": "classic"
+     public/data/campaigns/dnd35e-crypt/manifest.json:9:  "rulesetId": "dnd35e"
+     public/data/campaigns/megacampaign/manifest.json:14:  "rulesetId": "classic"
+     public/data/campaigns/realms-of-shroudgarde/manifest.json:5:  "rulesetId": "dnd35e",
+     public/data/campaigns/shroudgarde/manifest.json:14:  "rulesetId": "classic" (ctrl+o to collapse)
+
+▾ Thought for 1m 7s
+  I've confirmed the four remaining campaigns match what the user described, with the two 3.5e ones being the crypt and shroudgarde. Next I need to write the research artifact, which
+  AGENTS.md says goes to ./docs/research_notes.md along with the session artifact. That file already has content from an earlier milestone, so I'll be replacing it.
+  
+  I'm weighing whether to overwrite docs/research_notes.md, since it holds 369 lines of earlier milestone work. Git keeps that history, so replacing it with the new research doc is
+  recoverable, and I'll mention the overwrite when I report back. The doc will cover five pillars, each with its desire, current baseline, gaps, design ideas, tier placement, proposed
+  milestones, and open questions, plus a cross-cutting cascading matrix.
+  
+  Now I'm pulling together the research doc's supporting facts: the AI behaviors are a priority chain with no schedules, the needs system covers temperature, beds, threats and shelters, and
+  there's labor, macro-world, and reputation/religion coverage to account for. I also want to confirm the two campaign sizes and flag that the mature-content pillar needs a question about
+  explicitness.
+  
+  Next I'm checking the ruleset catalogue, which holds about 981 files across classes, monsters, and spells, though I haven't audited its coverage yet. Then I'll sketch the milestone
+  grouping, putting the AI and needs work first since the life-sim and campaign pillars depend on it, with controls able to run in parallel.
+  
+  I'm sketching the proposed phases next: controls and feedback first, then a composable AI substrate, then the life-sim core built on top of it.
+  
+  Now I'm writing out the rest of the research doc: the final phases for the open-world campaign and the rules-content track, each marked as audit-first or continuous. I'm also listing
+  around ten open questions to bring back, including content explicitness, permadeath and heirs, population simulation scale, and whether the classic ruleset participates. The doc stays
+  research-only, so no MILESTONES.md changes yet.
+
+● Edit(~/.gemini/antigravity-cli/brain/d68e7e53-2777-4b52-b4d7-5624c7faac26/research_notes.md) (ctrl+o to collapse)
+  ⎿  Wrote 186 lines (ctrl+o to collapse)
+
+  I've written the research into ~/.gemini/antigravity-cli/brain/d68e7e53-2777-4b52-b4d7-5624c7faac26/research_notes.md. It's research only: I haven't touched MILESTONES.md or any repo   
+  files, and I haven't copied it to docs/research_notes.md (that file holds the finished Milestone 198 research). I did the survey with greps and file reads. I haven't played the game, so
+  the controls and farming items are marked "verify".
+  
+  Main finding: most of the substrate for a living world already exists, but the layer that ties it together doesn't.
+                                                                                                                                                                                           
+  • Exists: needs and mood, personality, reputation, religion/favor, gossip, nemesis/rivalry, the Ring-2 macro world, a world clock with seasons, labor/colony AI, and companions.         
+  • Missing:
+      • NPC schedules and goal-driven AI. AI profiles are ordered lists, hunt/wander/follow/labor, and nothing handles time of day.
+      • Romance and household bonds, and any life cycle (age, birth, heirs).                                                                                                               
+      • Taming and breeding.                                                                                                                                                               
+      • Any ending other than player death.                                                                                                                                                
+  • Order that follows: AI agency (pillar 2) comes before the life-sim (pillar 1), which comes before the large campaign (pillar 4). Controls (pillar 3) and the rules-content audit       
+  (pillar 5) are independent and can run alongside.                                                                                                                                        
+                                                                                                                                                                                           
+  Each pillar in the notes has what exists, the gaps, where it belongs (core engine, D&D rules layer, or JSON content), and candidate milestones (about 25, numbered 201 onward).          
+                                                                                                                                                                                           
+  Campaign sizes I measured, since pillar 4 depends on them:                                                                                                                               
+                                                                                                                                                                                           
+   Campaign                                     │ Ruleset                                      │ Areas                                       │ Quests
+  ──────────────────────────────────────────────┼──────────────────────────────────────────────┼─────────────────────────────────────────────┼─────────────────────────────────────────────
+   realms-of-shroudgarde                        │ dnd35e                                       │ 75                                          │ 16
+   dnd35e-crypt                                 │ dnd35e                                       │ 6                                           │ 4
+                                                                                                                                                                                           
+  I assumed realms-of-shroudgarde as the host, with the crypt nested as a dungeon region.                                                                                                  
+                                                                                                                                                                                           
+  Questions I need you to answer (the full list of 8 is in the notes):                                                                                                                     
+                                                                                                                                                                                           
+  1. Adult content: simulate romance and sex as outcomes (bond change, conception, time passing) with fade-to-black or text-only scenes, behind a content-level setting? Or do you want    
+  something more explicit?                                                                                                                                                                 
+  2. Death: when a household exists, should player death continue as an heir, or stay game-over?                                                                                           
+  3. Population simulation: aggregate counts that create named NPCs on demand (my recommendation, for performance), or individually simulated agents everywhere?                           
+  4. Scope: should the life-sim systems also apply to the classic-ruleset campaigns, or only per campaign by opt-in?                                                                       
+  5. Controls: do you already have a list of control pain points, or should I do a hands-on audit first?                                                                                   
+                                                                                                                                                                                           
+  Once you answer, I'll write the phases and milestones into MILESTONES.md as unchecked items and stop.                                                                                    
+
+────────────────────────────────────────────────────────────
+> Copy the research to the docs/dnd35e/ please
+
+● Bash(cp "/root/.gemini/antigravity-cli/brain/d68e7e53-2777-4b52-b4d7-5624c7faac26/research_notes.md" "/export/DownloadsSSD/Projects/Game Dev/rogue-
+like/docs/dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md" && ls -l "/export/DownloadsSSD/Projects/Game Dev/rogue-like/docs/dnd35e/") (ctrl+o to collapse)
+  ⎿  <output +3 lines>
+
+     Command output:
+     total 252
+     -rwxrwxrwx 1 root root  41860 Nov  3 16:56 DND_35E_PYRAMID_ARCHITECTURE.md
+     -rwxrwxrwx 1 root root 176095 Nov 28 12:30 L20_BENCHMARK_PRELIMINARY_RESEARCH.md
+     -rwxrwxrwx 1 root root  16149 Nov 30 11:44 POST_M200_FIVE_PILLARS_RESEARCH.md
+     -rwxrwxrwx 1 root root   6081 Nov 16 12:50 SPECIAL_ATTACKS_AND_TAGS.md
+     drwxrwxrwx 1 root root   4096 Nov 29 04:19 catalogue
+     drwxrwxrwx 1 root root   4096 Nov 30 11:36 compendium
+     drwxrwxrwx 1 root root   4096 Nov 30 11:32 rules (ctrl+o to collapse)
+
+  I copied the research to docs/dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md. I picked that filename myself, so rename it if you'd like something else.
+  
+  I haven't touched anything else. I'm still waiting on your answers to the open questions at the end of the notes before I write the milestones into MILESTONES.md.
+────────────────────────────────────────────────────────────
+> To be clear, while I'm focusing on the D&D 3.5e campaign and content, the systems I described are mostly Engine/Console level. It seems that the doc reflects that well, but I still did a
+  couple tweaks to POST_M200_FIVE_PILLARS_RESEARCH.md.
+  
+  
+  ## Open Questions (need your decisions)
+  
+  1. **Adult content scope**: do you want romance/sex *simulated* (bond, consent, conception outcomes) with scenes rendered as fade-to-black or text-only, or something more explicit? I
+  recommend a content-level setting that defaults to non-explicit and keeps explicit presentation out of the engine.
+  Purely simulated and text only.
+  
+  2. **Species and consent**: should taming/captured creatures be eligible for romance only when their data opts in (e.g. sapient types)? I recommend opt-in by tag.
+  Configurable by the Cartridge, so opt it by different criteria.
+  
+  3. **Permadeath vs heirs**: when a household exists, should death continue play as an heir, or stay game-over unless the player opts in?
+  We could have that as a future system, but for now, we don't need to implement that.
+  
+  4. **Population sim fidelity**: abstract aggregate counts that materialize named NPCs on demand (recommended for performance), or individually simulated agents everywhere?
+  Abstract (for the cascading effects and ineraction with other systems) that gets individualized when a player, says, visits a village or interacts with a certain wandering NPC.
+  
+  5. **Ruleset scope**: should life-sim systems apply to `classic` campaigns too (they are Tier 1, so they could), or be enabled per-campaign?
+  Enabled per campaign. We update the classic campaign to showcase aspects of the life sim systems.
+  
+  6. **Campaign merge target**: confirm `realms-of-shroudgarde` as the host and `dnd35e-crypt` as a nested region. Should the `classic`-ruleset Shroudgarde campaigns eventually fold in or
+  stay separate?
+  dnd35e-crypt into realms-of-shroudgarde. We keep the Classic campaings individualized.
+  
+  7. **Milestone granularity**: the candidate lists above are about 25 milestones. Should I group them into phases as proposed (53 Controls, 54 AI, 55 Life-Sim, 56 World, 57 Content), or
+  reorder?
+  Let's iterate on the ideas further (and update the POST_M200_FIVE_PILLARS_RESEARCH.md doc) more before organizing the phases and milestones.
+  
+  8. **Pillar 3 baseline**: would you rather I do a short hands-on UI audit first (milestone 201), or do you already have a list of the control pain points?
+  We do an audit. This is the last thing we'll do as a hygiene pass after dealing with everything else.
+  
+  For now, let's document and discuss these, then we go do some more research on how to expand these actual systems. For example, the interpersonal systems and jobs and such beyond just
+  what we wrote down.
+
+▾ Thought for 9s
+  I'm going to document and discuss the answers first, then read the doc's current state so I can see what's already recorded. After that I'll dig into the interpersonal systems and jobs,
+  checking the codebase and comparing against games like Dwarf Fortress, RimWorld, CK3, and Stardew.
+  
+  Next I'll update the doc, leaving MILESTONES alone, and keep it brief. I'll start by reading the doc to see what the user has already changed and recorded, then look more closely at the
+  existing labor, needs, social, and dialogue code and search for reference designs.
+
+● Bash(cd "/export/DownloadsSSD/Projects/Game Dev/rogue-like"; git status -s | head; diff <(cat /root/.gemini/antigravity-cli/brain/d68e7e53-2777-4b52-b4d7-5624c7faac26/research_notes.md)
+docs/dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md | head -80)
+  ⎿  <output +9 lines>
+     ?? docs/dnd35e/compendium/classes/prestige/
+     ?? docs/dnd35e/compendium/deities/
+     ?? docs/dnd35e/compendium/feats/
+     ?? docs/dnd35e/compendium/items/
+     ?? docs/dnd35e/compendium/psionics/
+     ?? docs/dnd35e/compendium/races/
+     7c7
+     < The engine already has most of the *substrate* for a living world: needs/mood, personality, reputation, religion, gossip, nemesis/rivalry, schemes, a Ring-2 macro-world with
+     legends, chunk streaming, labor/colony AI, a world clock with seasons, and companions. What is missing is the **agency layer that ties them together**, and the **end-state and
+     life-cycle layer**:
+     ---
+     > The engine already has most of the *substrate* for a living world: needs/mood, personality, reputation, religion, likes/dislikes/taboos, gossip, nemesis/rivalry, schemes, a Ring-2
+     macro-world with legends, chunk streaming, labor/colony AI, a world clock with seasons, and companions. What is missing is the **agency layer that ties them together**, and the
+     **end-state and life-cycle layer**:
+● Bash(cd "/export/DownloadsSSD/Projects/Game Dev/rogue-like/src"; sed -n 1,80p systems/labor/job_blackboard.ts | cut -c1-170; echo ----; grep -nE "^export (function|interface|const|type)"
+systems/labor/*.ts | cut -c1-170; echo ----; grep -rn "JobType\|jobKind\|JOB_KIND" types constants | head -15) (ctrl+o to collapse)
+  ⎿  <output +106 lines>
+     systems/labor/stockpile.system.ts:164:export function findUnstockedHaulItems(
+     systems/labor/workshop.system.ts:23:export const DEFAULT_CRAFTING_RECIPES: Readonly<Record<string, CraftingRecipe>> = {
+     systems/labor/workshop.system.ts:49:export function registerWorkshop(state: GameState, workshopEntityId: EntityId, workshopTag: string): GameState {
+     systems/labor/workshop.system.ts:69:export function enqueueCraftingBill(
+     systems/labor/workshop.system.ts:107:export function collectShopStockItemIds(state: Readonly<GameState>): ReadonlySet<EntityId> {
+     systems/labor/workshop.system.ts:235:export function isItemNeededAtAdjacentWorkshop(
+     systems/labor/workshop.system.ts:266:export type RunnableWorkshopResolution =
+     systems/labor/workshop.system.ts:285:export function resolveNextRunnableBill(
+     systems/labor/workshop.system.ts:330:export function advanceWorkshopBillWork(
+     ---- (ctrl+o to collapse)
+
+▾ Thought for 9s
+  I'm going to check whether the code already has likes, dislikes, or taboos. I'll search the personality types and the related catalogs for those fields.
+  
+  I'll also look into outside sources after checking the codebase.
+
+● Bash(cd "/export/DownloadsSSD/Projects/Game Dev/rogue-like"; grep -rniE "likes|dislikes|taboo" src/types src/constants --include=*.ts | cut -c1-150 | head -20; echo ---PERS; python3 -
+<<'E'
+import json
+for f in ['personality_generation','trait_registry','identity_generation']:
+    d=json.load(open(f'public/data/campaigns/dnd35e-crypt/{f}.json'))
+    print('==',f,type(d).__name__, list(d)[:15] if isinstance(d,dict) else len(d))
+    print(json.dumps(d,indent=1)[:900])
+E
+echo ---LABOR; grep -nE "kind:|jobKind|case '|behaviorId|type:" src/ai/labor.behavior.ts | cut -c1-150 | head -40)
+  ⎿  <output +138 lines>
+     327:                kind: 'hauling',
+     356:          kind: 'hauling',
+     388:          intent: { type: IntentType.Drop, entityId, itemIndex: carriedIdx },
+     405:        intent: { type: IntentType.PickUp, entityId, itemEntityId: job.carriedItemEntityId },
+     419:          type: IntentType.Apply,
+     422:          target: { type: 'entity', entityId: job.workshopEntityId }
+     437:        ? ({ type: 'entity', entityId: job.targetEntityId } as const)
+     438:        : ({ type: 'tile', x: job.targetCoord.x, y: job.targetCoord.y, z: job.targetCoord.z } as const);
+     441:      intent: { type: IntentType.Apply, entityId, verb, target },
+     470:        intent: { type: IntentType.Apply, entityId, verb: 'eat', target: { type: 'item', itemEntityId: foodId } }
+● Read(/export/DownloadsSSD/Projects/Game Dev/rogue-like/src/systems/social.system.ts) (ctrl+o to collapse)
+  ⎿  Read 140 lines (ctrl+o to collapse)
+
+▾ Thought for 7s
+  I'm checking whether likes and dislikes actually exist in the code, since the user's edit mentions them alongside taboos. So far the only match I've found is taboosViolated on deity, and
+  the social interactions seem limited to intimidate, persuade, and feint with markup effects. I'm going to flag that likes and dislikes may not be implemented yet, and note that taboos
+  exist for
+  
+  I'm checking whether likes and dislikes exist elsewhere in src, not just the types and constants I searched. I also want to look at the needs config, the thoughts catalog, and the labor
+  profile types, then run a few web searches alongside.
+
+● Bash(cd "/export/DownloadsSSD/Projects/Game Dev/rogue-like/src"; grep -rniwE "likes|dislikes|favoriteFood|preferences" . --include=*.ts --include=*.tsx | cut -c1-140 | head; echo ---
+LABORKIND; grep -n "LaborKind\|LaborProfile" -r types | head -6; grep -n -B2 -A18 "type LaborKind" types/*.ts types/components/*.ts | head -50; echo ---NEEDS; sed -n 1,56p
+systems/psychology/needs.system.ts | cut -c1-160; echo ---THOUGHTS; grep -nE "id:|thoughtId" systems/psychology/thoughts.system.ts | head -20; grep -n "NEED_"
+constants/personality.constants.ts | head -30)
+  ⎿  <output +112 lines>
+     47:export const NEED_HIGH_THRESHOLD = 90;
+     77:export const NEED_REST_BED_RECOVERY = 10;
+     80:export const NEED_SHELTER_INDOOR_RECOVERY = 4;
+     83:export const NEED_COMFORT_EXTREME_TEMP_DRAIN = 8;
+     86:export const NEED_COMFORT_IDEAL_FURNITURE_RECOVERY = 5;
+     89:export const NEED_COMFORT_FURNITURE_RECOVERY = 2;
+     92:export const NEED_SOCIAL_ALLY_RECOVERY = 4;
+     95:export const NEED_SAFETY_THREAT_DRAIN = 6;
+     98:export const NEED_SAFETY_SAFE_RECOVERY = 3;
+     101:export const NEED_INJURED_HP_RATIO = 0.5;
+● WebSearch(Dwarf Fortress personality facets values preferences likes dislikes needs relationships design)
+● WebSearch(Elin game romance marriage children breeding pets farming homestead mechanics)
+● WebSearch(Crusader Kings 3 relationships opinion modifiers lovers friends rivals traits design; Sims 4 relationship bars needs wants fears) (ctrl+o to collapse)
+
+▾ Thought for 7s
+  I'm looking at how RimWorld and Stardew handle NPC job priorities and daily schedules, and noting that Dwarf Fortress uses personality facets with a similar scale to the facets and values
+  already in this design. I'll run two more searches on NPC schedule design and ecological population dynamics.
+  
+  I'm thinking about whether the aging and reproduction rules from 3.5e's core books are worth pulling in. The D&D side is probably optional, so I'll only look at it if it's useful.
+
+● WebSearch(NPC daily schedules level-of-detail simulation off-screen abstraction Stardew Valley Kenshi Skyrim Radiant AI design)
+● WebSearch(RimWorld work priorities schedules passions skills traits mood breaks; colony job assignment design)
+● WebSearch(D&D 3.5 aging categories PHB table middle age old venerable ability adjustments; Handle Animal domesticate wild empathy rules) (ctrl+o to collapse)
+
+▾ Thought for 34s
+  I've got enough to go on now. I need to check the existing Memory types for facets and values, and confirm how the "social" need gets satisfied. The doc's baseline now mentions likes,
+  dislikes, and taboos, but taboos only exist for deities and likes and dislikes aren't in the code yet, so I'll treat those as new. Once I've confirmed the memory component already has
+  facets and values, I'll move on to updating the doc and applying the decisions.
+  
+  Next I'm laying out the interpersonal systems section of the design doc, covering layers like disposition, bonds, attraction, preferences, opinion modifiers, social actions, family
+  structure, and orientation as a configurable profile.
+  
+  Next I'm going through the jobs and labor side: the six existing labor kinds, the priority profiles, designations, stockpiles, and workshop bills. I also want to flag that the crafting
+  recipes are hardcoded in TypeScript and may belong in JSON, and that the labor kind union is closed.
+  
+  Now I'm mapping out the jobs side: the closed labor-kind union should become a data-driven registry, and I'm noting what RimWorld (priority grid, passions, schedule blocks), Dwarf
+  Fortress (skill-driven labor), Elin (pasture and breeding), and Stardew/Skyrim (schedule packages) each contribute, plus the job families I'd add, like farming and husbandry.
+  
+  I'm now listing the remaining job families I'd add (hunting, fishing, cleaning, child care, and the rest), and for each one I'm noting what it would need: a ruleset-mapped skill, tool
+  tags, a workplace tag, and an output. I'm also separating occupations, which are place-bound roles with a schedule and income, from jobs, which are atomic tasks, with occupations driving
+  schedules and job priorities.
+  
+  Now I'm looking at the settlement side of things: wages, supply and demand, and how the player might act as a homestead lord by either delegating work or doing it personally, with
+  residents either on contract or loyal to them. Next I'm sketching out the schedule details, including activity slots, location tags, per-NPC overrides, interrupts, a festival and market
+  calendar tied to religion, and level-of-detail tiers that line up with chunk streaming.
+  
+  Now I'm mapping out the next piece of the design: how growth and aging play into inheritance, with traits and lighter feats passing from parents to offspring, and mutation rules governed
+  by data. Breeding gets an abstract gestation timer and litter or egg tables, with pregnancy effects applied as a stat overlay, and opt-in criteria set by the cartridge. I also note that
+  rearing animals from infancy ties into domestication, and that wild empathy as a Diplomacy-driven attitude shift can feed into taming.
+  
+  Next I'm sketching how wild creatures get captured and bonded, with roles like companion, mount, livestock, guard, and worker, each with its own stance, food and care needs, and
+  happiness. For the population side, I'm planning a demographic ledger of settlement cohorts and wild species counts, with named individuals materialized from a seed once the player
+  interacts with them and folded back into aggregates when they leave.
+  
+  I'm now thinking about the end states: heirs are deferred, but I still want a framework for success and failure, such as a homestead prosperity score, faction victories, and quests. I'm
+  also considering per-actor goals or aspirations, in the style of Sims aspirations or Dwarf Fortress dreams, that could feed a player-facing "Ambitions" selection.
+  
+  Now I'm thinking about morality and standing: I want a conduct ledger where tagged deeds, like theft or kindness, get judged against the values of whoever witnesses them and the relevant
+  deity's taboos, which would generalize the current crime-based reputation system. I'm also sketching a preferences component that holds likes and dislikes as weighted tag sets covering
+  food, materials, creatures, activities, and possibly deities.
+  
+  I'm laying out the preferences component next: likes and dislikes as weighted tag sets, plus cultural taboos at the species or culture level, since only deity taboos exist right now. I'm
+  tying those into gifts, environmental mood, social compatibility, romantic attraction, labor passion, and animal food.
+  
+  Next I'm settling the open questions for a second round and logging the decisions made so far. I also need to pick which classic campaign gets updated to showcase the changes, and move
+  the Pillar 3 audit to the end as a final cleanup pass. Last, I'm noting that the labor kind union and the default crafting recipes are hardcoded in TypeScript, which the rules flag.
+  
+  I'm noticing the social system reads facets named 'courage' and 'valor', which don't appear in the personality facet list (cowardice, cruelty, generosity, greed, loyalty, ambition). If
+  the default personality doesn't define them, those lookups would always fall back to 50. I want to check whether other campaigns define them before calling it a bug, so I'm grepping the
+  Shroudgarde campaign's personality generation.
+● Bash(cd "/export/DownloadsSSD/Projects/Game Dev/rogue-like"; grep -l '"courage"\|"valor"' public/data/campaigns/*/personality_generation.json public/data/campaigns/*/*.json 2>/dev/null |
+head; grep -n "DEFAULT_CRAFTING_RECIPES" -A12 src/systems/labor/workshop.system.ts | head -24; grep -n "facets" src/types/components/*.ts | head -5; sed -n 1,60p
+src/systems/personality.system.ts | grep -n "facet" | head) (ctrl+o to collapse)
+  ⎿  <output +20 lines>
+     38-function itemMatchesIngredient(state: Readonly<GameState>, itemEntityId: EntityId, req: LaborIngredient): boolean {
+     39-  const item = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+     40-  if (!item) return false;
+     41-  if (req.itemId && item.itemId === req.itemId) return true;
+     42-  if (!req.tag) return false;
+     43-  const tags = (getComponent(state, itemEntityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+     44-  if (tags.includes(req.tag)) return true;
+     45-  return state.campaign.items[item.itemId]?.tags?.includes(req.tag) === true;
+     46-}
+     src/types/components/actor_components.types.ts:298:  readonly facets?: Readonly<Record<string, number>> | undefined; (ctrl+o to collapse)
+
+▾ Thought for 1m 19s
+  I've confirmed that nothing in the campaign defines "courage" or "valor" facets, even though the social system reads them, so those always come out as 50. Recipes can already be
+  overridden through the campaign rules, which is a good fit, since there's still a single default. Next I'm going to update the doc in pieces, starting with the Open Questions section.
+  
+  I'm going to replace the Open Questions tail of the doc by slicing the file in Python, rather than matching a long exact string, and then patch a few other spots with targeted
+  replacements. After that I'll add the new decisions and round-two questions.
+
+● Create(~/.gemini/antigravity-cli/brain/d68e7e53-2777-4b52-b4d7-5624c7faac26/scratch/part2.md) (ctrl+o to collapse)
+  ⎿  Wrote 262 lines (ctrl+o to collapse)
+
+▾ Thought for 10s
+  I'm merging the pieces now: cutting the doc at "## Open Questions", patching the Pillar 1 and 3 details and the ordering, then appending part two, working on a copy through Python.
+
+● Bash(cd "/export/DownloadsSSD/Projects/Game Dev/rogue-like/docs/dnd35e"; python3 - <<'E'
+p='POST_M200_FIVE_PILLARS_RESEARCH.md'
+s=open(p).read()
+i=s.index('## Open Questions (need your decisions)')
+s=s[:i]
+part2=open('/root/.gemini/antigravity-cli/brain/d68e7e53-2777-4b52-b4d7-5624c7faac26/scratch/part2.md').read()
+rep=[
+("- 212 Ending framework + legacy/heir continuation","- 212 Ending framework + legacy summary (heir continuation **deferred**, see Decisions)"),
+("## Pillar 3 — Controls and Feedback\n","## Pillar 3 — Controls and Feedback\n\n> **Decision 8:** the hands-on audit happens **last**, as a hygiene pass after the other pillars. Milestone
+numbers below are provisional and will be re-sorted.\n"),
+("1. Pillar 3 (independent, quick wins, improves play-testing of everything after).\n2. Pillar 2 (foundation for 1 and 4).","1. ~~Pillar 3 first~~ **Superseded:** Pillar 3 audit now goes
+last (Decision 8). See *Revised ordering* in Part 2.\n2. Pillar 2 (foundation for 1 and 4)."),
+]
+for a,b in rep:
+    if a in s: s=s.replace(a,b)
+    else: print('MISSING',a[:40])
+s=s.replace('# Post-M200 Research — Five Pillars (Draft for Review)','# Post-M200 Research — Five Pillars (Working Draft, rev. 2)',1)
+open(p,'w').write(s.rstrip()+'\n\n---\n\n'+part2)
+E
+wc -l POST_M200_FIVE_PILLARS_RESEARCH.md; grep -n "^## \|^# " POST_M200_FIVE_PILLARS_RESEARCH.md | head -50; cp POST_M200_FIVE_PILLARS_RESEARCH.md /root/.gemini/antigravity-
+cli/brain/d68e7e53-2777-4b52-b4d7-5624c7faac26/research_notes.md)                                            (ctrl+o to collapse)
+  ⎿  <output +19 lines>
+     326:## C. Schedules and Level-of-Detail (LOD) Simulation
+     342:## D. Life Cycle, Households and Reproduction
+     355:## E. Taming, Capture, Bonding and Companions
+     365:## F. Population Simulation (Abstract → Individual)
+     377:## G. Goals, Success and Failure States
+     386:## H. Deeds, Morality and Standing
+     394:## I. Cross-Cutting Architecture Notes
+     410:## Revised ordering (draft, not milestones)
+     425:## Round-2 Open Questions
+     438:## Next step (ctrl+o to collapse)
+
+  I've updated docs/dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md with your answers and a new expanded-systems section. MILESTONES.md is untouched, as you asked.
+  
+  Your answers. The doc now has a "Decisions Recorded" table, so the old open-questions list is gone. Three of the answers change the design:
+  
+  • Eligibility for romance and breeding becomes a hook that each rules system supplies.
+  • Population is abstract counts that turn into named NPCs when the player visits or interacts. That needs a promote/demote step, and legends_simulator and site_materializer already do  
+  something similar.
+  • Heirs are dropped for now, but the household and family data stays so they can be added later. The controls audit moves to the very end.
+  
+  Research. I surveyed the existing code and looked at Dwarf Fortress, RimWorld, Elin, Crusader Kings 3, The Sims, Stardew/Skyrim/Kenshi and the 3.5e aging and Handle Animal rules. I used
+  those to expand these sections:
+  
+  • Interpersonal: layered relationships (axes, an explainable opinion ledger, typed bonds, preferences), social actions as a data registry, and the 3.5e attitude ladder as a view over   
+  the engine's opinion score.
+  • Jobs: a data-driven job registry, jobs versus standing occupations, worker priorities and passions, and a player-facing homestead.
+  • Other new sections: schedules with level-of-detail catch-up, life cycle and households, taming and bonding, the population ledger, aspirations and end states, a deed-based morality   
+  system, and a revised build order.
+  
+  Two things you should know:
+                                                                                                
+  • Likes/dislikes: the only taboo tracking in the code is on the deity piety ledger. I found no general likes or dislikes anywhere in src/, so I treated them as new work. Tell me if you 
+  meant something I missed.                                                                                  
+  • Probable bug (not yet verified): social.system.ts reads facets['courage'] and facets['valor']. No campaign defines either facet, so NPC resistance is probably always 50. Fixing it    
+  fits naturally into making social actions data-driven.
+  
+  I added ten new open questions at the end of the doc. The ones I most need answered:
+  
+  1. Which classic campaign should showcase the life-sim: default, shroudgarde, or megacampaign?
+  2. Should romance use separate friendship and romance numbers (Sims-style) or a single affinity track?
+  3. Should the player control residents directly (RimWorld) or delegate through priorities and zones (Elin)?
+  4. Should reproduction run in real world-days or on a compressed time scale?
+  
+  Say which section you want to go deeper on next. The social action schema, schedule data model, and population ledger are the ones I'd suggest.
+
+```
+
+Read the docs/dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md file and do the research we were about to perform.

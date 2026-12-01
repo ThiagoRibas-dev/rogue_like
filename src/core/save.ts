@@ -7,7 +7,7 @@ import {
   EngineMode,
   UIMode
 } from '../types/game-state.types.ts';
-import { updateSpatialIndex, collectOwnedEntityIds } from './ecs.ts';
+import { updateSpatialIndex, collectOwnedEntityIds, type ExtraEntityRefCollector } from './ecs.ts';
 import {
   clearChunkStoreScope,
   flushDirtyChunksToStore,
@@ -20,17 +20,28 @@ import { createInitialStreamingGrid } from '../map/chunk_generator.ts';
 import { loadCampaign } from './loader.ts';
 import { getTelemetryStore, setTelemetryStore } from './telemetry.ts';
 import type { GameMap, SerializedPersistentEntityRecord, PersistentEntityRecord } from '../types/game-state.types.ts';
-import type { ChunkedWorldGrid, SerializedStreamingWorldState } from '../types/world-chunk.types.ts';
+import type {
+  ChunkedWorldGrid,
+  DormantChunkEntityRecord,
+  SerializedStreamingWorldState
+} from '../types/world-chunk.types.ts';
 import {
+  type Component,
   ComponentType,
   type EquipmentComponent,
   type InventoryComponent,
   type ItemComponent,
-  type ShopComponent
+  type LaborProfileComponent,
+  type MemoryComponent,
+  type ShopComponent,
+  type Thought
 } from '../types/components.types.ts';
+import type { ColonySimulationState } from '../types/colony.types.ts';
 import { CHUNK_DIRTY_PERSIST } from '../constants/world_chunk.constants.ts';
 import { DEFAULT_ZOOM_LEVEL } from '../constants/display.constants.ts';
 import { DEFAULT_GLOBAL_DRAMA_BUDGET } from '../constants/pacing.constants.ts';
+import { MAX_TRANSIENT_THOUGHTS, THOUGHT_DURATION_MEDIUM } from '../constants/personality.constants.ts';
+import { CURRENT_SAVE_SCHEMA_VERSION, MAX_SAVE_SIZE_BYTES, SAVE_SIZE_WARN_RATIO } from '../constants/save.constants.ts';
 
 export class CampaignNotFoundError extends Error {
   constructor(message: string) {
@@ -179,6 +190,62 @@ function markEvictedEntitiesReachable(
   }
 }
 
+function collectLaborJobRefsFromComponents(
+  comps: Readonly<Record<string, unknown>> | undefined,
+  pushRef: (id: EntityId | undefined) => void
+): void {
+  if (!comps) return;
+  const lp = comps[ComponentType.LaborProfile] as LaborProfileComponent | undefined;
+  if (!lp?.activeJob) return;
+  pushRef(lp.activeJob.carriedItemEntityId);
+  pushRef(lp.activeJob.targetEntityId);
+  pushRef(lp.activeJob.workshopEntityId);
+}
+
+function collectColonyStateRefs(
+  colonyState: Readonly<ColonySimulationState> | undefined,
+  pushRef: (id: EntityId | undefined) => void
+): void {
+  if (!colonyState) return;
+  for (const workshop of Object.values(colonyState.workshops ?? {})) {
+    pushRef(workshop.workshopEntityId);
+  }
+  for (const designation of Object.values(colonyState.designations ?? {})) {
+    pushRef(designation.targetEntityId);
+  }
+  for (const reservation of Object.values(colonyState.reservations ?? {})) {
+    pushRef(reservation.workerEntityId);
+  }
+}
+
+const laborJobEntityRefCollector: ExtraEntityRefCollector = (state, entityId): ReadonlyArray<EntityId> => {
+  const refs: EntityId[] = [];
+  collectLaborJobRefsFromComponents(state.components.get(entityId), (id) => {
+    if (id !== undefined) refs.push(id);
+  });
+  return refs;
+};
+
+function collectExtraReferencedEntityIds(state: Readonly<GameState>): ReadonlyArray<EntityId> {
+  const refs: EntityId[] = [];
+  const pushRef = (id: EntityId | undefined): void => {
+    if (id !== undefined) refs.push(id);
+  };
+
+  collectColonyStateRefs(state.colonyState, pushRef);
+
+  for (const area of state.areas.values()) {
+    for (const comps of area.components.values()) {
+      collectLaborJobRefsFromComponents(comps, pushRef);
+    }
+  }
+  for (const record of state.persistentEntities.values()) {
+    collectLaborJobRefsFromComponents(record.components, pushRef);
+  }
+
+  return refs;
+}
+
 /**
  * Prunes unreferenced entity components from state.components that are no longer
  * reachable by the active floor, sleeping areas, dormant streaming chunks, factions, or persistent entities.
@@ -188,8 +255,9 @@ function markEvictedEntitiesReachable(
  */
 export function pruneOrphanEntities(state: GameState): GameState {
   const reachable = new Set<EntityId>();
+  const extraCollectors: ReadonlyArray<ExtraEntityRefCollector> = [laborJobEntityRefCollector];
   const mark = (id: EntityId): void => {
-    for (const ownedId of collectOwnedEntityIds(state, id)) reachable.add(ownedId);
+    for (const ownedId of collectOwnedEntityIds(state, id, extraCollectors)) reachable.add(ownedId);
   };
 
   for (const id of state.entities) mark(id);
@@ -200,6 +268,7 @@ export function pruneOrphanEntities(state: GameState): GameState {
   markEvictedEntitiesReachable(state.map.chunkGrid, mark, reachable);
   for (const id of Object.values(state.factionEntityIds || {})) mark(id);
   for (const id of Object.values(state.areaEntityIds || {})) mark(id);
+  for (const id of collectExtraReferencedEntityIds(state)) mark(id);
 
   for (const [id, record] of state.persistentEntities.entries()) {
     mark(id);
@@ -257,6 +326,7 @@ export function serializeGameState(state: GameState): SerializedGameState {
   ).map(([id, record]) => [id, { areaId: record.areaId, components: record.components }]);
 
   return {
+    saveSchemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
     campaignId: sanitized.campaignId,
     entities: sanitized.entities,
     components: Array.from(sanitized.components.entries()),
@@ -327,13 +397,19 @@ function computeSafeNextEntityId(
     if (Number.isFinite(id) && id > maxId) maxId = id;
   };
 
+  const recordOptionalId = (id: EntityId | undefined): void => {
+    if (id !== undefined) recordId(id);
+  };
+
   const inspectDormantStreaming = (streaming: SerializedStreamingWorldState | undefined): void => {
     if (!streaming) return;
     for (const list of Object.values(streaming.evictedChunkEntities)) {
       for (const rec of list) {
         recordId(rec.entityId);
+        collectLaborJobRefsFromComponents(rec.components, recordOptionalId);
         for (const child of rec.ownedEntities) {
           recordId(child.entityId);
+          collectLaborJobRefsFromComponents(child.components, recordOptionalId);
         }
       }
     }
@@ -352,6 +428,15 @@ function computeSafeNextEntityId(
   }
   for (const id of Object.values(sState.factionEntityIds ?? {})) recordId(id);
   for (const id of Object.values(sState.areaEntityIds ?? {})) recordId(id);
+  collectColonyStateRefs(sState.colonyState, recordOptionalId);
+
+  for (const [, comps] of sState.components) collectLaborJobRefsFromComponents(comps, recordOptionalId);
+  for (const area of rehydratedAreas.values()) {
+    for (const comps of area.components.values()) collectLaborJobRefsFromComponents(comps, recordOptionalId);
+  }
+  for (const rec of rehydratedPersistentEntities.values()) {
+    collectLaborJobRefsFromComponents(rec.components, recordOptionalId);
+  }
 
   return Math.max(sState.nextEntityId, maxId + 1);
 }
@@ -403,19 +488,261 @@ function computeSafeNextItemInstanceId(
   return Math.max(sState.nextItemInstanceId, maxSeq + 1);
 }
 
+function normalizeThoughtsForV1(thoughts: ReadonlyArray<Thought> | undefined): Thought[] | undefined {
+  if (!thoughts) return undefined;
+  const bounded = thoughts.slice(-MAX_TRANSIENT_THOUGHTS);
+  return bounded.map((t, idx) => ({
+    ...t,
+    thoughtId: t.thoughtId ?? `legacy_${idx}`,
+    moodDelta: t.moodDelta !== undefined ? t.moodDelta : -t.stressDelta,
+    expiresAtTurn: t.expiresAtTurn ?? t.turn + THOUGHT_DURATION_MEDIUM
+  }));
+}
+
+function normalizeComponentRecordForV1(
+  comps: Readonly<Record<string, Component>>
+): Readonly<Record<string, Component>> {
+  const memory = comps[ComponentType.Memory] as MemoryComponent | undefined;
+  if (!memory || !memory.thoughts) return comps;
+  const normalizedThoughts = normalizeThoughtsForV1(memory.thoughts);
+  const updatedMemory: MemoryComponent = {
+    ...memory,
+    ...(normalizedThoughts !== undefined ? { thoughts: normalizedThoughts } : {})
+  };
+  return {
+    ...comps,
+    [ComponentType.Memory]: updatedMemory
+  };
+}
+
+function normalizeColonyStateForV1(colony: ColonySimulationState | undefined): ColonySimulationState {
+  return {
+    designations: colony?.designations ?? {},
+    stockpiles: colony?.stockpiles ?? {},
+    reservations: colony?.reservations ?? {},
+    workshops: colony?.workshops ?? {},
+    timedTerrainReverts: colony?.timedTerrainReverts ?? []
+  };
+}
+
+function normalizeEvictedChunkEntitiesForV1(
+  evicted: Readonly<Record<string, ReadonlyArray<DormantChunkEntityRecord>>>
+): Readonly<Record<string, ReadonlyArray<DormantChunkEntityRecord>>> {
+  const next: Record<string, ReadonlyArray<DormantChunkEntityRecord>> = {};
+  for (const [chunkKey, list] of Object.entries(evicted)) {
+    next[chunkKey] = list.map((rec) => ({
+      ...rec,
+      components: normalizeComponentRecordForV1(rec.components),
+      ownedEntities: rec.ownedEntities.map((child) => ({
+        ...child,
+        components: normalizeComponentRecordForV1(child.components)
+      }))
+    }));
+  }
+  return next;
+}
+
+function normalizeStreamingStateForV1(
+  streaming: SerializedStreamingWorldState | undefined
+): SerializedStreamingWorldState | undefined {
+  if (!streaming) return undefined;
+  return {
+    ...streaming,
+    evictedChunkEntities: normalizeEvictedChunkEntitiesForV1(streaming.evictedChunkEntities)
+  };
+}
+
+/**
+ * Purely migrates an older `SerializedGameState` DTO forward to `CURRENT_SAVE_SCHEMA_VERSION`.
+ * Idempotent when already at the current schema version.
+ *
+ * @param raw Parsed save payload (possibly missing `saveSchemaVersion` for pre-M201 v0 saves).
+ * @returns Migrated `SerializedGameState` at `CURRENT_SAVE_SCHEMA_VERSION`.
+ */
+export function migrateSerializedGameState(raw: SerializedGameState): SerializedGameState {
+  const version = raw.saveSchemaVersion ?? 0;
+  if (version >= CURRENT_SAVE_SCHEMA_VERSION) {
+    return raw;
+  }
+
+  let next: SerializedGameState = raw;
+  if (version < 1) {
+    const normalizedColony = normalizeColonyStateForV1(next.colonyState);
+    const normalizedRootStreaming = normalizeStreamingStateForV1(next.streamingState);
+    next = {
+      ...next,
+      saveSchemaVersion: 1,
+      components: next.components.map(([id, comps]) => [id, normalizeComponentRecordForV1(comps)]),
+      ...(normalizedRootStreaming !== undefined ? { streamingState: normalizedRootStreaming } : {}),
+      areas: next.areas.map(([areaId, sArea]) => {
+        const normalizedAreaStreaming = normalizeStreamingStateForV1(sArea.streamingState);
+        return [
+          areaId,
+          {
+            ...sArea,
+            components: sArea.components.map(([id, comps]) => [id, normalizeComponentRecordForV1(comps)]),
+            ...(normalizedAreaStreaming !== undefined ? { streamingState: normalizedAreaStreaming } : {})
+          }
+        ];
+      }),
+      persistentEntities: next.persistentEntities.map(([id, rec]) => [
+        id,
+        {
+          ...rec,
+          components: normalizeComponentRecordForV1(rec.components)
+        }
+      ]),
+      colonyState: normalizedColony
+    };
+  }
+
+  return next;
+}
+
+/**
+ * Measures the serialized UTF-8 byte length of a `SerializedGameState` payload for localStorage budget checks.
+ *
+ * @param serialized Serialized game state DTO.
+ * @returns Exact UTF-8 byte size.
+ */
+export function measureSaveSizeBytes(serialized: SerializedGameState): number {
+  return new TextEncoder().encode(JSON.stringify(serialized)).length;
+}
+
+function pruneExpiredThoughtsFromComponentRecord(
+  comps: Readonly<Record<string, Component>>,
+  currentTurn: number
+): { readonly next: Readonly<Record<string, Component>>; readonly changed: boolean } {
+  const mem = comps[ComponentType.Memory] as MemoryComponent | undefined;
+  if (!mem?.thoughts || mem.thoughts.length === 0) {
+    return { next: comps, changed: false };
+  }
+  const filtered = mem.thoughts.filter((t) => t.expiresAtTurn === undefined || t.expiresAtTurn > currentTurn);
+  if (filtered.length === mem.thoughts.length) {
+    return { next: comps, changed: false };
+  }
+  return {
+    next: {
+      ...comps,
+      [ComponentType.Memory]: { ...mem, thoughts: filtered }
+    },
+    changed: true
+  };
+}
+
+function pruneExpiredThoughtsFromComponentMap(
+  components: ReadonlyMap<EntityId, Readonly<Record<string, Component>>>,
+  currentTurn: number
+): { readonly next: Map<EntityId, Readonly<Record<string, Component>>>; readonly changed: boolean } {
+  let changed = false;
+  const next = new Map(components);
+  for (const [entityId, comps] of next.entries()) {
+    const res = pruneExpiredThoughtsFromComponentRecord(comps, currentTurn);
+    if (res.changed) {
+      changed = true;
+      next.set(entityId, res.next);
+    }
+  }
+  return { next, changed };
+}
+
+function pruneExpiredThoughtsFromChunkGrid(
+  grid: ChunkedWorldGrid | undefined,
+  currentTurn: number
+): { readonly next: ChunkedWorldGrid | undefined; readonly changed: boolean } {
+  if (!grid) return { next: undefined, changed: false };
+  let changed = false;
+  const nextEvicted: Record<string, ReadonlyArray<DormantChunkEntityRecord>> = {};
+  for (const [chunkKey, list] of Object.entries(grid.evictedChunkEntities)) {
+    nextEvicted[chunkKey] = list.map((rec) => {
+      const rootRes = pruneExpiredThoughtsFromComponentRecord(rec.components, currentTurn);
+      let childChanged = false;
+      const nextOwned = rec.ownedEntities.map((child) => {
+        const cRes = pruneExpiredThoughtsFromComponentRecord(child.components, currentTurn);
+        if (cRes.changed) childChanged = true;
+        return cRes.changed ? { ...child, components: cRes.next } : child;
+      });
+      if (rootRes.changed || childChanged) {
+        changed = true;
+        return { ...rec, components: rootRes.next, ownedEntities: nextOwned };
+      }
+      return rec;
+    });
+  }
+  return changed
+    ? { next: { ...grid, evictedChunkEntities: nextEvicted }, changed: true }
+    : { next: grid, changed: false };
+}
+
+/**
+ * Purely prunes expired timed thoughts from all active, dormant area, persistent, and evicted streaming
+ * chunk entities when a save snapshot exceeds the configured byte budget.
+ *
+ * @param state The current live GameState.
+ * @returns A pruned GameState if any expired thoughts were removed, otherwise the original state reference.
+ */
+export function pruneExpiredThoughtsFromState(state: GameState): GameState {
+  const currentTurn = state.globalTurn ?? 0;
+  let modified = false;
+
+  const activeRes = pruneExpiredThoughtsFromComponentMap(state.components, currentTurn);
+  if (activeRes.changed) modified = true;
+
+  const rootGridRes = pruneExpiredThoughtsFromChunkGrid(state.map.chunkGrid, currentTurn);
+  if (rootGridRes.changed) modified = true;
+
+  let areasChanged = false;
+  const nextAreas = new Map<string, AreaData>(state.areas);
+  for (const [areaId, area] of state.areas.entries()) {
+    const areaCompsRes = pruneExpiredThoughtsFromComponentMap(area.components, currentTurn);
+    const areaGridRes = pruneExpiredThoughtsFromChunkGrid(area.map.chunkGrid, currentTurn);
+    if (areaCompsRes.changed || areaGridRes.changed) {
+      areasChanged = true;
+      modified = true;
+      nextAreas.set(areaId, {
+        ...area,
+        components: areaCompsRes.changed ? areaCompsRes.next : area.components,
+        map: areaGridRes.changed && areaGridRes.next ? { ...area.map, chunkGrid: areaGridRes.next } : area.map
+      });
+    }
+  }
+
+  let persistentChanged = false;
+  const nextPersistent = new Map<EntityId, PersistentEntityRecord>(state.persistentEntities);
+  for (const [entityId, record] of state.persistentEntities.entries()) {
+    const recRes = pruneExpiredThoughtsFromComponentRecord(record.components, currentTurn);
+    if (recRes.changed) {
+      persistentChanged = true;
+      modified = true;
+      nextPersistent.set(entityId, { ...record, components: recRes.next });
+    }
+  }
+
+  if (!modified) return state;
+
+  return {
+    ...state,
+    components: activeRes.changed ? activeRes.next : state.components,
+    map: rootGridRes.changed && rootGridRes.next ? { ...state.map, chunkGrid: rootGridRes.next } : state.map,
+    areas: areasChanged ? nextAreas : state.areas,
+    persistentEntities: persistentChanged ? nextPersistent : state.persistentEntities
+  };
+}
+
 /**
  * Purely deserializes a SerializedGameState DTO and its loaded CampaignData back into a live GameState.
  *
- * @param sState The parsed SerializedGameState DTO.
+ * @param rawState The parsed SerializedGameState DTO.
  * @param campaign The loaded CampaignData.
  * @param campaignIdOverride Optional campaignId fallback.
  * @returns The rehydrated GameState with rebuilt spatialIndex.
  */
 export function deserializeGameState(
-  sState: SerializedGameState,
+  rawState: SerializedGameState,
   campaign: GameState['campaign'],
   campaignIdOverride?: string
 ): GameState {
+  const sState = migrateSerializedGameState(rawState);
   const campaignId = campaignIdOverride ?? (sState.campaignId || 'default');
 
   const rehydratedAreas = new Map<string, AreaData>();
@@ -552,7 +879,23 @@ export function saveGame(state: GameState): void {
   putSync(state.map.chunkGrid);
   for (const area of state.areas.values()) putSync(area.map.chunkGrid);
 
-  const serializedState = serializeGameState(state);
+  let serializedState = serializeGameState(state);
+  let sizeBytes = measureSaveSizeBytes(serializedState);
+
+  if (sizeBytes > MAX_SAVE_SIZE_BYTES) {
+    serializedState = serializeGameState(pruneExpiredThoughtsFromState(state));
+    sizeBytes = measureSaveSizeBytes(serializedState);
+  }
+
+  if (sizeBytes > MAX_SAVE_SIZE_BYTES) {
+    console.warn(
+      `[Save] Serialized save size (${sizeBytes} bytes) exceeds recommended budget (${MAX_SAVE_SIZE_BYTES} bytes).`
+    );
+  } else if (sizeBytes > MAX_SAVE_SIZE_BYTES * SAVE_SIZE_WARN_RATIO) {
+    console.warn(
+      `[Save] Serialized save size (${sizeBytes} bytes) is approaching budget (${MAX_SAVE_SIZE_BYTES} bytes).`
+    );
+  }
 
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(serializedState));

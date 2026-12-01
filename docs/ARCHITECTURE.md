@@ -1160,6 +1160,21 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.44 Save Versioning, Psychology SPOC Consolidation & Open Life-Sim Registries (Phase 53, Milestone 201)
+
+1. **Save Schema Versioning & Payload Budget Guardrails (`src/constants/save.constants.ts`, `src/core/save.ts`, `src/core/ecs/ecs_lifecycle.ts`)**:
+   - `serializeGameState` stamps `saveSchemaVersion = CURRENT_SAVE_SCHEMA_VERSION` (`1`), while `deserializeGameState` invokes pure `migrateSerializedGameState` (`v0 -> v1` normalization for legacy untimed thoughts with `THOUGHT_DURATION_MEDIUM` expiry backfill and normalized `colonyState`).
+   - `saveGame` enforces `MAX_SAVE_SIZE_BYTES` (`5 MB`) via `measureSaveSizeBytes` and proactive expired-thought pruning (`pruneExpiredThoughtsFromState`), while `collectOwnedEntityIds` accepts an extensible `extraCollectors` registry for future social-graph/household references.
+2. **Unified Thought SPOC & Campaign-Bound Psychology Facets (`src/core/loader.ts`, `src/systems/psychology/thoughts.system.ts`, `src/systems/personality.system.ts`, `src/utils/psychology_facets.ts`)**:
+   - `loader.ts` hydrates `personality_generation.json`; duplicate `personality.system.ts:recordThought` is retired so every thought (including combat harm & kick indignity) routes through `addTimedThought` + `recalculateActorMood` with `deedTags`.
+   - `psychology_facets.ts` resolves `rules.psychology.facetBindings`, `valueTagBindings`, and `socialTraitModifiers` declaratively across `thoughts.system.ts`, `personality.system.ts`, `social.system.ts`, and `utils/trade.ts` without hardcoded facet/trait literals (`Rule #21`).
+3. **Open `NeedDefinition`, `JobType`, `Occupation` & `PreferencesComponent` Registries (`needs.system.ts`, `job_registry.ts`, `preferences.system.ts`, `workshop.system.ts`, `dnd35e_ruleset.ts`)**:
+   - `createNeedsComponentForActor` and `processActorNeedsTick` evaluate `resolveNeedDefinitions(campaign)` (`need_definitions.json` + `rules.psychology.needDefinitions`) supporting `exemptTagsAny` (`type:undead`, `type:construct`), `optInTagsAny`, declarative `recoveryDriver`s, and threshold `thoughtTriggers[]`.
+   - Open `JobType` (`job_types.json`) and `Occupation` (`occupations.json`) registries replace closed `LaborKind` / `DesignationKind` / `Verb` constraints and `.ts`-embedded `DEFAULT_CRAFTING_RECIPES`, populating `LaborProfileComponent.occupationId` / `primaryJobTypeId` / `hobbyId`.
+   - `PreferencesComponent` is deterministically seeded in `ecs_spawner.ts` via 3-layer `preference_pools.json` (`species -> culture -> individual -> template.preferences`) and feeds `computeFocusWorkRateMultiplier` / `computeCampaignCraftingStepGain` alongside per-campaign `rules.workRate` (`WorkRateConfigSchema`) and `RulesetContract.evaluateStatModifierTotal('work_rate_multiplier')`.
+
+---
+
 ## 10. Key Design Decisions
 
 > **📋 Key design decisions and their detailed rationale are documented in [DECISIONS.md](./DECISIONS.md).**

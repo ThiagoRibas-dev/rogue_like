@@ -10,7 +10,9 @@ import {
   type QuestLogComponent,
   type LockComponent,
   type InteractableComponent,
-  type ShopComponent
+  type ShopComponent,
+  type RulesetDataComponent,
+  type TagsComponent
 } from '../../types/components.types.ts';
 import { type EntityId, type GameState, toEntityId } from '../../types/game-state.types.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
@@ -18,9 +20,16 @@ import { IntentType } from '../../types/intents/intent.enum.ts';
 import type { StartDialogueIntent } from '../../types/intents/ui.intents.ts';
 import type { Intent } from '../../types/intents/intent.union.ts';
 import { rollFacetValue, rollPersonalityValue } from '../rng.ts';
-import { createDefaultNeedsComponent } from '../../systems/psychology/needs.system.ts';
+import { createNeedsComponentForActor } from '../../systems/psychology/needs.system.ts';
+import { generateActorPreferences } from '../../systems/psychology/preferences.system.ts';
+import { buildInitialLaborProfile } from '../../systems/labor/job_registry.ts';
 import { registerWorkshop } from '../../systems/labor/workshop.system.ts';
-import type { LaborKind } from '../../types/colony.types.ts';
+import {
+  FacetBindingKey,
+  PATIENCE_FACET_DIVISOR,
+  PATIENCE_THRESHOLD_BASE
+} from '../../constants/personality.constants.ts';
+import { resolveBoundFacetValue } from '../../utils/psychology_facets.ts';
 import { withEcsBatch } from './ecs_batch.ts';
 import { addComponent, createDefaultMemoryComponent, getComponent, removeComponent } from './ecs_core.ts';
 import { spawnItem, promoteEntity } from './ecs_item_promoter.ts';
@@ -156,8 +165,12 @@ export function spawnEntity(
         }
       }
 
-      const patienceFacet = facets ? (facets['patience'] ?? 50) : 50;
-      const derivedThreshold = Math.floor(patienceFacet / 20) + 2;
+      const patienceFacet = resolveBoundFacetValue(
+        facets,
+        state.campaign.rules.psychology,
+        FacetBindingKey.TalkPatience
+      );
+      const derivedThreshold = Math.floor(patienceFacet / PATIENCE_FACET_DIVISOR) + PATIENCE_THRESHOLD_BASE;
 
       batch.addComponent(entityId, {
         type: ComponentType.Memory,
@@ -347,26 +360,9 @@ export function spawnEntity(
       batch.addComponent(entityId, createDefaultMemoryComponent());
     }
 
-    if (template.needs !== undefined || template.enablePsychology === true || templateId === 'player') {
-      batch.addComponent(
-        entityId,
-        createDefaultNeedsComponent(template.needs, state.campaign.rules.psychology?.needDecayMultipliers)
-      );
-    }
-
-    if (template.laborPriorities !== undefined) {
-      const defaults: Record<LaborKind, number> = {
-        mining: template.laborPriorities.mining ?? 2,
-        chopping: template.laborPriorities.chopping ?? 2,
-        hauling: template.laborPriorities.hauling ?? 2,
-        building: template.laborPriorities.building ?? 2,
-        harvesting: template.laborPriorities.harvesting ?? 2,
-        crafting: template.laborPriorities.crafting ?? 2
-      };
-      batch.addComponent(entityId, {
-        type: ComponentType.LaborProfile,
-        priorities: defaults
-      });
+    const initialLaborProfile = buildInitialLaborProfile(state.campaign, template);
+    if (initialLaborProfile !== undefined) {
+      batch.addComponent(entityId, initialLaborProfile);
     }
 
     return entityId;
@@ -426,6 +422,45 @@ export function spawnEntity(
   nextState = equipActorDefaultArmaments(nextState, entityId, templateId, x, y);
   nextState = getActiveRuleset(nextState).onEntitySpawned?.(nextState, entityId) ?? nextState;
   nextState = getActiveRuleset(nextState).syncActorSpatialFootprint?.(nextState, entityId) ?? nextState;
+
+  const actorTagSet = new Set<string>(template.tags ?? []);
+  const liveTags = (getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags;
+  if (liveTags) {
+    for (const tag of liveTags) actorTagSet.add(tag);
+  }
+  const rulesetComp = getComponent(nextState, entityId, ComponentType.RulesetData) as RulesetDataComponent | undefined;
+  const rulesetCreatureType = rulesetComp?.payload['creatureType'] ?? template.rulesetData?.['creatureType'];
+  if (typeof rulesetCreatureType === 'string' && rulesetCreatureType.length > 0) {
+    actorTagSet.add(`type:${rulesetCreatureType.toLowerCase()}`);
+  }
+  const actorTags = Array.from(actorTagSet);
+
+  if (template.needs !== undefined || template.enablePsychology === true || templateId === 'player') {
+    nextState = addComponent(
+      nextState,
+      entityId,
+      createNeedsComponentForActor(nextState.campaign, actorTags, template.needs)
+    );
+  }
+
+  if (
+    template.preferences !== undefined ||
+    template.preferencePoolId !== undefined ||
+    template.enablePsychology === true ||
+    template.occupationId !== undefined ||
+    templateId === 'player'
+  ) {
+    const prefs = generateActorPreferences(nextState.campaign, {
+      templateId,
+      tags: actorTags,
+      ...(template.faction !== undefined ? { factionId: template.faction } : {}),
+      ...(template.occupationId !== undefined ? { occupationId: template.occupationId } : {}),
+      ...(template.preferencePoolId !== undefined ? { preferencePoolId: template.preferencePoolId } : {}),
+      seed: `${templateId}:${entityId}:${x}:${y}:${nextState.globalTurn ?? 0}`,
+      ...(template.preferences !== undefined ? { explicitPreferences: template.preferences } : {})
+    });
+    nextState = addComponent(nextState, entityId, prefs);
+  }
 
   const workshopTag = template.tags?.find((t) => t.startsWith('workshop:'));
   if (workshopTag) {

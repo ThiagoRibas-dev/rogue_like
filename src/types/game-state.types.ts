@@ -482,6 +482,7 @@ export interface SerializedPersistentEntityRecord {
  * Shape of GameState when serialized to JSON.
  */
 export interface SerializedGameState {
+  readonly saveSchemaVersion?: number | undefined;
   readonly campaignId: string;
   readonly dynamicQuests: Readonly<Record<string, Quest>>;
   readonly entities: ReadonlyArray<EntityId>;

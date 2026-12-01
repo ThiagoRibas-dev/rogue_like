@@ -1,0 +1,115 @@
+{
+  "rest": {
+    "id": "rest",
+    "label": "Rest",
+    "defaultInitialValue": 80,
+    "defaultDecayPerInterval": 2,
+    "enabledByDefault": true,
+    "exemptTagsAny": ["type:undead", "type:construct"],
+    "optInTagsAny": [],
+    "recoveryDriver": "nearby_tag_recovery",
+    "driverParams": {
+      "requiredTag": "furniture:bed",
+      "proximityRadius": 1,
+      "recoveryRate": 10
+    },
+    "thoughtTriggers": [
+      {
+        "comparison": "lte",
+        "threshold": 20,
+        "thoughtSlot": "exhausted",
+        "fallbackSummary": "Desperately exhausted"
+      },
+      {
+        "comparison": "gte",
+        "threshold": 90,
+        "thoughtSlot": "well_rested",
+        "fallbackSummary": "Feeling well rested"
+      }
+    ]
+  },
+  "nourishment": {
+    "id": "nourishment",
+    "label": "Nourishment",
+    "defaultInitialValue": 80,
+    "defaultDecayPerInterval": 2,
+    "enabledByDefault": true,
+    "exemptTagsAny": ["type:undead", "type:construct"],
+    "optInTagsAny": [],
+    "recoveryDriver": "hunger_sync",
+    "thoughtTriggers": []
+  },
+  "shelter": {
+    "id": "shelter",
+    "label": "Shelter",
+    "defaultInitialValue": 80,
+    "defaultDecayPerInterval": 1,
+    "enabledByDefault": true,
+    "exemptTagsAny": [],
+    "optInTagsAny": [],
+    "recoveryDriver": "overhead_shelter",
+    "driverParams": {
+      "recoveryRate": 4
+    },
+    "thoughtTriggers": []
+  },
+  "comfort": {
+    "id": "comfort",
+    "label": "Comfort",
+    "defaultInitialValue": 80,
+    "defaultDecayPerInterval": 1,
+    "enabledByDefault": true,
+    "exemptTagsAny": ["type:undead", "type:construct"],
+    "optInTagsAny": [],
+    "recoveryDriver": "temperature_band_furniture",
+    "driverParams": {
+      "requiredTag": "furniture:",
+      "proximityRadius": 4,
+      "idealTempMinC": 12,
+      "idealTempMaxC": 28,
+      "extremeTempLowC": 0,
+      "extremeTempHighC": 40,
+      "extremeTempDrain": 8,
+      "idealRecoveryRate": 5,
+      "recoveryRate": 2
+    },
+    "thoughtTriggers": [
+      {
+        "comparison": "lte",
+        "threshold": 40,
+        "thoughtSlot": "uncomfortable",
+        "fallbackSummary": "Uncomfortable surroundings"
+      }
+    ]
+  },
+  "social": {
+    "id": "social",
+    "label": "Social",
+    "defaultInitialValue": 80,
+    "defaultDecayPerInterval": 1,
+    "enabledByDefault": true,
+    "exemptTagsAny": ["type:construct"],
+    "optInTagsAny": [],
+    "recoveryDriver": "nearby_ally",
+    "driverParams": {
+      "recoveryRate": 4
+    },
+    "thoughtTriggers": []
+  },
+  "safety": {
+    "id": "safety",
+    "label": "Safety",
+    "defaultInitialValue": 80,
+    "defaultDecayPerInterval": 1,
+    "enabledByDefault": true,
+    "exemptTagsAny": [],
+    "optInTagsAny": [],
+    "recoveryDriver": "safety_threat_or_hp",
+    "driverParams": {
+      "decayRate": 6,
+      "recoveryRate": 3,
+      "injuredHpRatio": 0.5
+    },
+    "thoughtTriggers": []
+  }
+}

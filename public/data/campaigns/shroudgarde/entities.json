@@ -302,6 +302,10 @@
     "speed": 100,
     "faction": "citizens",
     "persistent": true,
+    "enablePsychology": true,
+    "tags": [
+      "actor"
+    ],
     "dialogueId": "mayor_dialogue",
     "memory": {
       "stress": 10,
@@ -672,6 +676,10 @@
     "speed": 100,
     "faction": "citizens",
     "persistent": true,
+    "tags": [
+      "actor"
+    ],
+    "occupationId": "town_watch",
     "dialogueId": "constable_dialogue",
     "memory": {
       "stress": 40,
@@ -695,6 +703,10 @@
     "speed": 100,
     "faction": "citizens",
     "persistent": true,
+    "tags": [
+      "actor"
+    ],
+    "occupationId": "tavern_keeper",
     "dialogueId": "barkeep_dialogue",
     "memory": {
       "stress": 20,
@@ -737,6 +749,9 @@
     "speed": 95,
     "faction": "citizens",
     "persistent": true,
+    "tags": [
+      "actor"
+    ],
     "dialogueId": "scared_villager_dialogue",
     "roleTags": [
       "side"
@@ -753,6 +768,10 @@
     "speed": 85,
     "faction": "citizens",
     "persistent": true,
+    "tags": [
+      "actor"
+    ],
+    "occupationId": "farmer",
     "dialogueId": "subverted_villager_dialogue",
     "roleTags": [
       "side"

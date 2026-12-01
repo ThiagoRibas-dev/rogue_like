@@ -173,16 +173,19 @@ export const EntityTemplateSchema = z.object({
     .optional(),
   needs: z.record(z.string(), z.number().min(0).max(100)).optional(),
   enablePsychology: z.boolean().optional(),
-  laborPriorities: z
+  laborPriorities: z.record(z.string(), z.number().int().min(0).max(4)).optional(),
+  occupationId: z.string().min(1).optional(),
+  primaryJobTypeId: z.string().min(1).optional(),
+  hobbyId: z.string().min(1).optional(),
+  preferences: z
     .object({
-      mining: z.number().int().min(0).max(4).optional(),
-      chopping: z.number().int().min(0).max(4).optional(),
-      hauling: z.number().int().min(0).max(4).optional(),
-      building: z.number().int().min(0).max(4).optional(),
-      harvesting: z.number().int().min(0).max(4).optional(),
-      crafting: z.number().int().min(0).max(4).optional()
+      tagAffinities: z.record(z.string(), z.number().int().min(-100).max(100)).default({}),
+      tabooTags: z.array(z.string()).default([]),
+      attractionTags: z.array(z.string()).optional(),
+      excludedAttractionTags: z.array(z.string()).optional()
     })
-    .optional()
+    .optional(),
+  preferencePoolId: z.string().min(1).optional()
 });
 /** Inferred type for an entity template definition. */
 export type EntityTemplate = z.infer<typeof EntityTemplateSchema>;

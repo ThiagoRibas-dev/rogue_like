@@ -1,3 +1,4 @@
+import { resolveJobTypes } from '../../systems/labor/job_registry.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import type { ValidationError } from './validator.types.ts';
 
@@ -7,6 +8,7 @@ import type { ValidationError } from './validator.types.ts';
  */
 export async function validateEntities(campaign: Readonly<CampaignData>): Promise<ValidationError[]> {
   const errors: ValidationError[] = [];
+  const validJobTypes = resolveJobTypes(campaign);
 
   for (const [entityId, entity] of Object.entries(campaign.entities)) {
     if (entity.shop) {
@@ -85,6 +87,46 @@ export async function validateEntities(campaign: Readonly<CampaignData>): Promis
           path: `entities.${entityId}.currencyDrop.denominationId`,
           fixSuggestion: 'Use one of the denominations declared in campaign rules.currency.denominations.'
         });
+      }
+    }
+
+    if (entity.occupationId && !campaign.occupations[entity.occupationId]) {
+      errors.push({
+        severity: 'error',
+        message: `Entity template "${entityId}" references unknown occupationId: "${entity.occupationId}"`,
+        path: `entities.${entityId}.occupationId`,
+        fixSuggestion: `Define "${entity.occupationId}" in occupations.json.`
+      });
+    }
+
+    if (entity.preferencePoolId && !campaign.preferencePools[entity.preferencePoolId]) {
+      errors.push({
+        severity: 'error',
+        message: `Entity template "${entityId}" references unknown preferencePoolId: "${entity.preferencePoolId}"`,
+        path: `entities.${entityId}.preferencePoolId`,
+        fixSuggestion: `Define "${entity.preferencePoolId}" in preference_pools.json.`
+      });
+    }
+
+    if (entity.primaryJobTypeId && !validJobTypes[entity.primaryJobTypeId]) {
+      errors.push({
+        severity: 'error',
+        message: `Entity template "${entityId}" references unknown primaryJobTypeId: "${entity.primaryJobTypeId}"`,
+        path: `entities.${entityId}.primaryJobTypeId`,
+        fixSuggestion: `Define "${entity.primaryJobTypeId}" in job_types.json or use a built-in job type.`
+      });
+    }
+
+    if (entity.laborPriorities) {
+      for (const jobId of Object.keys(entity.laborPriorities)) {
+        if (!validJobTypes[jobId]) {
+          errors.push({
+            severity: 'error',
+            message: `Entity template "${entityId}" laborPriorities references unknown jobType: "${jobId}"`,
+            path: `entities.${entityId}.laborPriorities.${jobId}`,
+            fixSuggestion: `Define "${jobId}" in job_types.json or use a valid job type ID.`
+          });
+        }
       }
     }
   }

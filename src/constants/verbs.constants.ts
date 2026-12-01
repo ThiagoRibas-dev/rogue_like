@@ -1,7 +1,7 @@
 /**
- * Canonical interaction verbs supported by the engine's ApplyIntent pipeline.
+ * Built-in canonical interaction verb literals supported by the Console ApplyIntent pipeline.
  */
-export type Verb =
+export type KnownVerb =
   | 'apply'
   | 'attack'
   | 'throw'
@@ -54,9 +54,14 @@ export type Verb =
   | 'craft';
 
 /**
- * Read-only array of all valid interaction verbs in the game engine.
+ * Canonical interaction verb type supporting both built-in verbs and open data-driven campaign verbs.
  */
-export const VERBS: ReadonlyArray<Verb> = [
+export type Verb = KnownVerb | (string & NonNullable<unknown>);
+
+/**
+ * Read-only array of all built-in interaction verbs in the game engine.
+ */
+export const VERBS: ReadonlyArray<KnownVerb> = [
   'apply',
   'attack',
   'throw',

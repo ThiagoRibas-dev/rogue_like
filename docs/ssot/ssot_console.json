@@ -576,6 +576,7 @@
     "tier": "tier1_console",
     "responsibility": "Canonical interaction verbs supported by the engine's ApplyIntent pipeline.",
     "canonicalEntryPoints": [
+      "KnownVerb",
       "Verb",
       "VERBS"
     ],
@@ -1261,6 +1262,8 @@
       "deleteSave",
       "getSaveData",
       "setSaveData",
+      "measureSaveSizeBytes",
+      "migrateSerializedGameState",
       "pruneOrphanEntities",
       "serializeGameState",
       "deserializeGameState"
@@ -1567,7 +1570,6 @@
     "tier": "tier1_console",
     "responsibility": "Custom error class for infinite or runaway trigger loops in simulation.",
     "canonicalEntryPoints": [
-      "MAX_SAVE_SIZE_BYTES",
       "SOFTLOCK_TURN_THRESHOLD",
       "BLOAT_CHECK_INTERVAL",
       "TriggerRunawayError",
@@ -4249,8 +4251,7 @@
     "tier": "tier1_console",
     "responsibility": "Processes personality shifts, stress accumulation, and core memory promotion.",
     "canonicalEntryPoints": [
-      "processPersonalitySystem",
-      "recordThought"
+      "processPersonalitySystem"
     ],
     "ownershipBoundary": {
       "includes": "Pure implementation and exports for src/systems/personality.system.ts.",
@@ -6794,6 +6795,10 @@
     "tier": "tier1_console",
     "responsibility": "Universal actor needs (rest, nourishment, shelter, comfort, social, safety) and environmental satisfaction ticks.",
     "canonicalEntryPoints": [
+      "DEFAULT_NEED_DEFINITIONS",
+      "resolveNeedDefinitions",
+      "isNeedEnabledForActor",
+      "createNeedsComponentForActor",
       "createDefaultNeedsComponent",
       "satisfyActorNeed",
       "processActorNeedsTick",
@@ -6896,7 +6901,6 @@
     "tier": "tier1_console",
     "responsibility": "Multi-step Crafting DAG bill queues, ingredient-haul resolution, progress ticking, and item spawning.",
     "canonicalEntryPoints": [
-      "DEFAULT_CRAFTING_RECIPES",
       "registerWorkshop",
       "enqueueCraftingBill",
       "RunnableWorkshopResolution",
@@ -6908,7 +6912,7 @@
       "excludes": "Worker movement routing."
     },
     "antiPatterns": [
-      "Do not hardcode crafting recipes outside campaign.rules.craftingRecipes and DEFAULT_CRAFTING_RECIPES."
+      "Do not hardcode crafting recipes outside campaign.rules.craftingRecipes."
     ]
   },
   "src/types/colony.types.ts": {
@@ -7499,6 +7503,82 @@
     },
     "antiPatterns": [
       "Do not hardcode D&D 3.5e spell or reaction IDs inside PendingReactionPromptModal.tsx."
+    ]
+  },
+  "src/constants/save.constants.ts": {
+    "domain": "Core Console: Constants & Dictionaries",
+    "tier": "tier1_console",
+    "responsibility": "Canonical save persistence schema version, max save payload budget (5 MB), and warning ratio.",
+    "canonicalEntryPoints": [
+      "CURRENT_SAVE_SCHEMA_VERSION",
+      "MAX_SAVE_SIZE_BYTES",
+      "SAVE_SIZE_WARN_RATIO"
+    ],
+    "ownershipBoundary": {
+      "includes": "Save persistence version and size-budget constants shared by save.ts and fuzzer_invariants.ts.",
+      "excludes": "Save serialization functions or campaign manifest schema versioning."
+    },
+    "antiPatterns": [
+      "Never duplicate MAX_SAVE_SIZE_BYTES or save schema version literals outside save.constants.ts."
+    ]
+  },
+  "src/utils/psychology_facets.ts": {
+    "domain": "Core Console: Engine Foundations & Utilities",
+    "tier": "tier1_console",
+    "responsibility": "Declarative personality facet binding resolution, deed-tag value violation evaluation, and social trait modifier resolution.",
+    "canonicalEntryPoints": [
+      "resolveBoundFacetValue",
+      "evaluateValueViolationsFromDeedTags",
+      "resolveSocialTraitBonus"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure resolution helpers reading rules.psychology.facetBindings, valueTagBindings, and socialTraitModifiers.",
+      "excludes": "Mutable state updates or campaign-specific facet hardcoding."
+    },
+    "antiPatterns": [
+      "Never hardcode facet spelling fallbacks or trait ID checks directly in combat/social/trade systems."
+    ]
+  },
+  "src/systems/labor/job_registry.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Open data-driven JobType & Occupation registry resolution, declarative designation validation, and layered actor LaborProfile initialization.",
+    "canonicalEntryPoints": [
+      "DEFAULT_JOB_TYPE_DEFINITIONS",
+      "resolveJobTypes",
+      "resolveJobType",
+      "resolveJobTypeForDesignation",
+      "resolveOccupation",
+      "validateDesignationWithJobType",
+      "buildInitialLaborProfile"
+    ],
+    "ownershipBoundary": {
+      "includes": "Open job_types.json / occupations.json resolution, designation validation dispatch, and labor priority layering.",
+      "excludes": "Work progress math or AI pathfinding."
+    },
+    "antiPatterns": [
+      "Do not add closed string-literal switches on designation kinds or job names outside declarative JobTypeDefinition rules."
+    ]
+  },
+  "src/systems/psychology/preferences.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "3-layer seeded intrinsic PreferencesComponent generation (species/culture/individual), per-campaign rules.workRate resolution, focus multipliers, and crafting step calculation.",
+    "canonicalEntryPoints": [
+      "ResolvedWorkRateConfig",
+      "DEFAULT_WORK_RATE_CONFIG",
+      "PreferenceGenerationContext",
+      "generateActorPreferences",
+      "resolveWorkRateConfig",
+      "computeFocusWorkRateMultiplier",
+      "computeCampaignCraftingStepGain"
+    ],
+    "ownershipBoundary": {
+      "includes": "Deterministic seeded preference pooling, campaign work-rate configuration merging, and RulesetContract work_rate_multiplier aggregation.",
+      "excludes": "Direct workshop bill storage or D&D-specific modifier definitions."
+    },
+    "antiPatterns": [
+      "Do not hardcode mood multipliers, rounding steps, or tag weights outside rules.workRate and preference_pools.json."
     ]
   }
 }

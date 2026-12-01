@@ -6,8 +6,9 @@ import { IntentType } from '../../types/intents/intent.enum.ts';
 import type { Intent } from '../../types/intents/intent.union.ts';
 import { getComponent } from '../../core/ecs.ts';
 import { getTileIdAt, isInMapBounds } from '../../map/map_accessor.ts';
+import { MAX_SAVE_SIZE_BYTES } from '../../constants/save.constants.ts';
 
-export const MAX_SAVE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
+export { MAX_SAVE_SIZE_BYTES };
 export const SOFTLOCK_TURN_THRESHOLD = 50;
 export const BLOAT_CHECK_INTERVAL = 50;
 

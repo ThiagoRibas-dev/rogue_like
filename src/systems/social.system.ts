@@ -1,3 +1,14 @@
+import {
+  DEFAULT_FACET_NEUTRAL,
+  FacetBindingKey,
+  PsychologyVerb,
+  RelationshipAxisKey,
+  SOCIAL_AXIS_POWER_WEIGHT,
+  SOCIAL_CONTEST_BASE_POWER,
+  SOCIAL_WILLINGNESS_BASELINE,
+  SOCIAL_WILLINGNESS_FEAR_WEIGHT,
+  SOCIAL_WILLINGNESS_LOYALTY_WEIGHT
+} from '../constants/personality.constants.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import type { ApplyIntent } from '../types/intents/interaction.intents.ts';
 import { getComponent, addComponent } from '../core/ecs.ts';
@@ -10,6 +21,7 @@ import { applyConsequence } from './trigger.system.ts';
 import { GameEventType, type ApplyResolvedEvent, type GameEvent } from '../types/events.types.ts';
 import { rng } from '../core/rng.ts';
 import { clampSessionMarkup } from '../utils/trade.ts';
+import { resolveBoundFacetValue, resolveSocialTraitBonus } from '../utils/psychology_facets.ts';
 
 const SOCIAL_RNG_ROLL_RANGE = 20;
 const SOCIAL_FAVORABLE_MARKUP_DELTA = -0.2;
@@ -52,30 +64,27 @@ export function processSocialIntent(
   const playerTraits = getComponent(state, playerId, ComponentType.Traits) as TraitsComponent | undefined;
 
   // Calculate player "power" in the contest
-  let playerPower = 50; // Base score
+  let playerPower = SOCIAL_CONTEST_BASE_POWER;
   playerPower += getEffectiveStandingBetween(state, npcId, playerId);
-  if (playerTraits) {
-    if (intent.verb === 'intimidate' && playerTraits.traits.includes('fearsome')) playerPower += 20;
-    if (intent.verb === 'persuade' && playerTraits.traits.includes('charismatic')) playerPower += 20;
-  }
+  playerPower += resolveSocialTraitBonus(playerTraits?.traits, state.campaign.rules.psychology, intent.verb);
 
   // Apply relationship axes
   const axes = npcMemory.relationshipAxes ?? {};
-  if (intent.verb === 'intimidate') {
-    const fear = axes['fear'] ?? 0;
-    if (fear > 0) playerPower += fear * 0.5; // High fear boosts intimidation
-  } else if (intent.verb === 'persuade') {
-    const respect = axes['respect'] ?? 0;
-    if (respect > 0) playerPower += respect * 0.5; // High respect boosts persuasion
+  if (intent.verb === PsychologyVerb.Intimidate) {
+    const fear = axes[RelationshipAxisKey.Fear] ?? 0;
+    if (fear > 0) playerPower += fear * SOCIAL_AXIS_POWER_WEIGHT;
+  } else if (intent.verb === PsychologyVerb.Persuade) {
+    const respect = axes[RelationshipAxisKey.Respect] ?? 0;
+    if (respect > 0) playerPower += respect * SOCIAL_AXIS_POWER_WEIGHT;
   }
 
-  // Calculate NPC resistance
-  const facets = npcMemory.facets ?? {};
-  let npcResistance = 50; // Base neutral facet
-  if (intent.verb === 'intimidate') {
-    npcResistance = facets['courage'] ?? 50;
-  } else if (intent.verb === 'persuade') {
-    npcResistance = facets['valor'] ?? 50;
+  // Calculate NPC resistance via canonical SPOC facet bindings
+  const facets = npcMemory.facets;
+  let npcResistance = DEFAULT_FACET_NEUTRAL;
+  if (intent.verb === PsychologyVerb.Intimidate) {
+    npcResistance = resolveBoundFacetValue(facets, state.campaign.rules.psychology, FacetBindingKey.IntimidationResist);
+  } else if (intent.verb === PsychologyVerb.Persuade) {
+    npcResistance = resolveBoundFacetValue(facets, state.campaign.rules.psychology, FacetBindingKey.PersuasionResist);
   }
 
   // Add RNG variance (0-20)
@@ -91,7 +100,7 @@ export function processSocialIntent(
 
   if (success) {
     message =
-      intent.verb === 'intimidate'
+      intent.verb === PsychologyVerb.Intimidate
         ? 'You successfully intimidate them. Prices drop for now.'
         : 'You successfully persuade them. Prices drop for now.';
 
@@ -100,7 +109,7 @@ export function processSocialIntent(
     );
   } else {
     message =
-      intent.verb === 'intimidate'
+      intent.verb === PsychologyVerb.Intimidate
         ? 'They are not intimidated by you. Prices rise!'
         : 'They are not persuaded by you. Prices rise!';
 
@@ -123,7 +132,7 @@ export function processSocialIntent(
 
   nextState = applyConsequence(nextState, dummyEvent as unknown as GameEvent, {
     type: 'record_interaction',
-    interactionType: intent.verb as 'intimidate' | 'persuade',
+    interactionType: intent.verb as PsychologyVerb.Intimidate | PsychologyVerb.Persuade,
     _npcEntityId: npcId,
     _playerEntityId: playerId,
     entityId: playerId
@@ -141,16 +150,16 @@ export function processSocialIntent(
  */
 export function getWillingnessToShare(npcMemory: MemoryComponent | undefined): number {
   if (!npcMemory) return 0;
-  let score = 50; // Neutral baseline
+  let score = SOCIAL_WILLINGNESS_BASELINE;
 
   if (npcMemory.relationshipAxes) {
-    const loyalty = npcMemory.relationshipAxes['loyalty'] ?? 0;
-    const fear = npcMemory.relationshipAxes['fear'] ?? 0;
-    const resentment = npcMemory.relationshipAxes['resentment'] ?? 0;
+    const loyalty = npcMemory.relationshipAxes[RelationshipAxisKey.Loyalty] ?? 0;
+    const fear = npcMemory.relationshipAxes[RelationshipAxisKey.Fear] ?? 0;
+    const resentment = npcMemory.relationshipAxes[RelationshipAxisKey.Resentment] ?? 0;
 
-    score += loyalty * 0.5;
-    score += fear * 0.25; // Fear slightly encourages spilling secrets under pressure
-    score -= resentment; // Resentment heavily penalizes willingness to talk
+    score += loyalty * SOCIAL_WILLINGNESS_LOYALTY_WEIGHT;
+    score += fear * SOCIAL_WILLINGNESS_FEAR_WEIGHT;
+    score -= resentment;
   }
   return score;
 }

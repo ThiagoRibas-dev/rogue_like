@@ -20,6 +20,10 @@ export type ReferenceTargetKind =
   | 'material'
   | 'thought'
   | 'currency'
+  | 'need'
+  | 'jobType'
+  | 'occupation'
+  | 'preferencePool'
   | 'faction'
   | 'ai'
   | 'dialogue'
@@ -135,7 +139,11 @@ export function resolveFieldReferenceKind(fieldKey: string, jsonPath: string): R
     return 'field';
   }
   if (fieldKey === 'materialId') return 'material';
-  if (fieldKey === 'thoughtOverride' || fieldKey === 'thoughtId') return 'thought';
+  if (fieldKey === 'thoughtOverride' || fieldKey === 'thoughtId' || fieldKey === 'thoughtSlot') return 'thought';
+  if (fieldKey === 'needId') return 'need';
+  if (fieldKey === 'jobTypeId' || fieldKey === 'primaryJobTypeId') return 'jobType';
+  if (fieldKey === 'occupationId') return 'occupation';
+  if (fieldKey === 'preferencePoolId') return 'preferencePool';
   if (fieldKey === 'baseUnitId' || fieldKey === 'defaultValueDenominationId' || fieldKey === 'currencyUnitId') {
     return 'currency';
   }

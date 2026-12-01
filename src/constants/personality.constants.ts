@@ -148,29 +148,160 @@ export const MOOD_ECSTATIC_MORALE_BONUS = 1;
 /** Morale penalty applied across attack, saves, and skills while breaking or catatonic. */
 export const MOOD_BREAKING_MORALE_PENALTY = -2;
 
+/** Canonical semantic role keys resolved through `rules.psychology.facetBindings`. */
+export enum FacetBindingKey {
+  BreakBerserk = 'break_berserk',
+  BreakHide = 'break_hide',
+  BreakTantrum = 'break_tantrum',
+  InspirationValor = 'inspiration_valor',
+  InspirationCraft = 'inspiration_craft',
+  Resilience = 'resilience',
+  TradeGreed = 'trade_greed',
+  TradeGenerosity = 'trade_generosity',
+  IntimidationResist = 'intimidation_resist',
+  PersuasionResist = 'persuasion_resist',
+  TalkPatience = 'talk_patience'
+}
+
+/** Canonical semantic deed tags emitted by gameplay events for `CoreValueViolated` evaluation. */
+export enum DeedTag {
+  Harm = 'harm',
+  Violence = 'violence',
+  Kill = 'kill',
+  Conflict = 'conflict',
+  Assault = 'assault',
+  Humiliation = 'humiliation',
+  Theft = 'theft',
+  PropertyLoss = 'property_loss',
+  NearDeath = 'near_death',
+  Starvation = 'starvation',
+  Betrayal = 'betrayal',
+  Sacrilege = 'sacrilege',
+  Coercion = 'coercion',
+  Authority = 'authority'
+}
+
+/** Canonical built-in situational thought slot keys resolved through `rules.psychology.thoughtDefinitions`. */
+export enum ThoughtSlot {
+  FreezingCold = 'freezing_cold',
+  SwelteringHeat = 'sweltering_heat',
+  Exhausted = 'exhausted',
+  WellRested = 'well_rested',
+  Uncomfortable = 'uncomfortable',
+  CraftedItem = 'crafted_item',
+  SiteRaided = 'site_raided',
+  SiteBurned = 'site_burned',
+  Harmed = 'harmed_in_combat',
+  DefeatedFoe = 'defeated_foe',
+  Kicked = 'kicked_indignity'
+}
+
+/** Canonical recovery driver identifiers evaluated by `processActorNeedsTick`. */
+export enum NeedRecoveryDriver {
+  HungerSync = 'hunger_sync',
+  NearbyTagRecovery = 'nearby_tag_recovery',
+  OverheadShelter = 'overhead_shelter',
+  TemperatureBandFurniture = 'temperature_band_furniture',
+  NearbyAlly = 'nearby_ally',
+  SafetyThreatOrHp = 'safety_threat_or_hp',
+  FlatDecay = 'flat_decay'
+}
+
+/** Threshold comparison operators for declarative need thought triggers. */
+export enum NeedTriggerComparison {
+  Lte = 'lte',
+  Gte = 'gte'
+}
+
+/** Canonical behavioral execution modes for open `JobTypeDefinition` entries. */
+export enum JobBehaviorMode {
+  Designation = 'designation',
+  Haul = 'haul',
+  Craft = 'craft',
+  Leisure = 'leisure'
+}
+
+/** Canonical spatial target modes for open `JobTypeDefinition` entries. */
+export enum JobTargetMode {
+  Tile = 'tile',
+  Entity = 'entity',
+  Workshop = 'workshop'
+}
+
+/** Canonical validation rule modes for spatial designations. */
+export enum DesignationValidationMode {
+  MineableTile = 'mineable_tile',
+  BlueprintNonSolid = 'blueprint_non_solid',
+  TileTagsAny = 'tile_tags_any',
+  EntityComponent = 'entity_component',
+  AlwaysTrue = 'always_true'
+}
+
+/** Layered precedence tiers for deterministic `PreferencePoolDefinition` evaluation. */
+export enum PreferencePoolLayer {
+  Species = 'species',
+  Culture = 'culture',
+  Individual = 'individual',
+  Composite = 'composite'
+}
+
+/** Candidate roll kinds inside a `PreferencePoolDefinition`. */
+export enum PreferenceCandidateKind {
+  Affinity = 'affinity',
+  Taboo = 'taboo',
+  Attraction = 'attraction',
+  ExcludedAttraction = 'excluded_attraction'
+}
+
+/** Per-campaign crafting work-step rounding modes (`rules.workRate.stepRoundingMode`). */
+export enum WorkRateRoundingMode {
+  Fractional2dp = 'fractional_2dp',
+  Floor = 'floor',
+  Round = 'round',
+  Ceil = 'ceil'
+}
+
+/** Built-in verbs referenced by psychology, social contest, and labor orchestration. */
+export enum PsychologyVerb {
+  Kick = 'kick',
+  Eat = 'eat',
+  Craft = 'craft',
+  Intimidate = 'intimidate',
+  Persuade = 'persuade'
+}
+
+/** Canonical directed relationship axis keys read by social and trade systems. */
+export enum RelationshipAxisKey {
+  Loyalty = 'loyalty',
+  Fear = 'fear',
+  Respect = 'respect',
+  Debt = 'debt',
+  Resentment = 'resentment'
+}
+
 /** Canonical declarative thought slot key for freezing temperature discomfort. */
-export const THOUGHT_SLOT_FREEZING_COLD = 'freezing_cold';
+export const THOUGHT_SLOT_FREEZING_COLD = ThoughtSlot.FreezingCold;
 
 /** Canonical declarative thought slot key for scorching heat discomfort. */
-export const THOUGHT_SLOT_SWELTERING_HEAT = 'sweltering_heat';
+export const THOUGHT_SLOT_SWELTERING_HEAT = ThoughtSlot.SwelteringHeat;
 
 /** Canonical declarative thought slot key for critical exhaustion. */
-export const THOUGHT_SLOT_EXHAUSTED = 'exhausted';
+export const THOUGHT_SLOT_EXHAUSTED = ThoughtSlot.Exhausted;
 
 /** Canonical declarative thought slot key for high rest satisfaction. */
-export const THOUGHT_SLOT_WELL_RESTED = 'well_rested';
+export const THOUGHT_SLOT_WELL_RESTED = ThoughtSlot.WellRested;
 
 /** Canonical declarative thought slot key for low comfort surroundings. */
-export const THOUGHT_SLOT_UNCOMFORTABLE = 'uncomfortable';
+export const THOUGHT_SLOT_UNCOMFORTABLE = ThoughtSlot.Uncomfortable;
 
 /** Canonical declarative thought slot key for workshop item crafting satisfaction. */
-export const THOUGHT_SLOT_CRAFTED_ITEM = 'crafted_item';
+export const THOUGHT_SLOT_CRAFTED_ITEM = ThoughtSlot.CraftedItem;
 
 /** Canonical declarative thought slot key for survivors of raided macro sites. */
-export const THOUGHT_SLOT_SITE_RAIDED = 'site_raided';
+export const THOUGHT_SLOT_SITE_RAIDED = ThoughtSlot.SiteRaided;
 
 /** Canonical declarative thought slot key for survivors of burned macro sites. */
-export const THOUGHT_SLOT_SITE_BURNED = 'site_burned';
+export const THOUGHT_SLOT_SITE_BURNED = ThoughtSlot.SiteBurned;
 
 /** Default duration in turns for medium-lived need-driven thoughts. */
 export const THOUGHT_DURATION_MEDIUM = 60;
@@ -196,6 +327,93 @@ export const THOUGHT_DURATION_SITE_TRAUMA = 120;
 /** Default maximum stacks allowed for macro-world site raid/burn trauma thoughts. */
 export const THOUGHT_MAX_STACKS_SITE_TRAUMA = 2;
 
+/** Canonical declarative thought slot key for taking significant combat harm. */
+export const THOUGHT_SLOT_HARMED = ThoughtSlot.Harmed;
+
+/** Canonical declarative thought slot key for defeating a hostile foe. */
+export const THOUGHT_SLOT_DEFEATED_FOE = ThoughtSlot.DefeatedFoe;
+
+/** Canonical declarative thought slot key for suffering a humiliating kick/assault. */
+export const THOUGHT_SLOT_KICKED = ThoughtSlot.Kicked;
+
+/** Default mood delta when harmed significantly in combat. */
+export const THOUGHT_MOOD_HARMED = -10;
+
+/** Default mood boost when defeating a foe in combat. */
+export const THOUGHT_MOOD_DEFEATED_FOE = 6;
+
+/** Default mood delta when kicked in an indignity assault. */
+export const THOUGHT_MOOD_KICKED = -12;
+
+/** Default duration in turns for combat/indignity personality event thoughts. */
+export const THOUGHT_DURATION_EVENT = 40;
+
+/** Default duration in turns for defeating a foe. */
+export const THOUGHT_DURATION_VICTORY = 30;
+
+/** Default maximum stacks allowed for combat/event personality thoughts. */
+export const THOUGHT_MAX_STACKS_EVENT = 2;
+
+/** Minimum combat damage amount required to trigger a combat-harm personality deed thought. */
+export const PERSONALITY_DAMAGE_MIN_THRESHOLD = 5;
+
+/** Stress relief delta applied when an actor defeats a hostile foe. */
+export const PERSONALITY_DEFEAT_FOE_STRESS_DELTA = -5;
+
+/** Stress gain applied when an actor suffers a humiliating kick assault. */
+export const PERSONALITY_KICK_STRESS_DELTA = 15;
+
+/** Divisor converting an actor's talk-patience facet into bonus conversation turns. */
+export const PATIENCE_FACET_DIVISOR = 20;
+
+/** Baseline minimum conversation patience turns before facet scaling. */
+export const PATIENCE_THRESHOLD_BASE = 2;
+
+/** Baseline player score in personality-weighted social contests. */
+export const SOCIAL_CONTEST_BASE_POWER = 50;
+
+/** Multiplier converting a positive relationship axis (fear/respect) into social contest power. */
+export const SOCIAL_AXIS_POWER_WEIGHT = 0.5;
+
+/** Neutral baseline score for NPC rumor/secret sharing willingness. */
+export const SOCIAL_WILLINGNESS_BASELINE = 50;
+
+/** Multiplier applied to loyalty when computing NPC rumor sharing willingness. */
+export const SOCIAL_WILLINGNESS_LOYALTY_WEIGHT = 0.5;
+
+/** Multiplier applied to fear when computing NPC rumor sharing willingness. */
+export const SOCIAL_WILLINGNESS_FEAR_WEIGHT = 0.25;
+
+/** Default fast need decay rate per evaluation interval (rest, nourishment). */
+export const NEED_FAST_DECAY_PER_INTERVAL = 2;
+
+/** Default standard need decay rate per evaluation interval (shelter, comfort, social, safety). */
+export const NEED_STANDARD_DECAY_PER_INTERVAL = 1;
+
+/** Default Chebyshev radius for adjacent furniture recovery (e.g. beds). */
+export const NEED_ADJACENT_PROXIMITY_RADIUS = 1;
+
+/** Default numeric priority assigned to new spatial tile designations. */
+export const DEFAULT_DESIGNATION_PRIORITY = 2;
+
+/** Minimum clamped intrinsic tag affinity weight in `PreferencesComponent`. */
+export const PREFERENCE_MIN_AFFINITY = -100;
+
+/** Maximum clamped intrinsic tag affinity weight in `PreferencesComponent`. */
+export const PREFERENCE_MAX_AFFINITY = 100;
+
+/** Default inclusive minimum rolled affinity weight when a candidate omits `weightRange`. */
+export const PREFERENCE_DEFAULT_ROLL_MIN = 20;
+
+/** Default inclusive maximum rolled affinity weight when a candidate omits `weightRange`. */
+export const PREFERENCE_DEFAULT_ROLL_MAX = 60;
+
+/** Weight scaling factor for matching hobby affinity in focus work-rate calculations. */
+export const HOBBY_AFFINITY_WEIGHT_FACTOR = 0.5;
+
+/** Decimal precision places retained on returned focus work-rate multipliers. */
+export const WORK_RATE_MULTIPLIER_DECIMALS = 4;
+
 /** Default situational thought descriptor used when `rules.psychology.thoughtDefinitions` omits a slot. */
 export interface DefaultThoughtDescriptor {
   readonly thoughtId: string;
@@ -206,47 +424,100 @@ export interface DefaultThoughtDescriptor {
 
 /** Fallback declarative thought definitions used when a campaign omits `rules.psychology.thoughtDefinitions` overrides. */
 export const DEFAULT_THOUGHT_DEFINITIONS: Readonly<Record<string, DefaultThoughtDescriptor>> = {
-  [THOUGHT_SLOT_FREEZING_COLD]: {
-    thoughtId: 'freezing_cold',
+  [ThoughtSlot.FreezingCold]: {
+    thoughtId: ThoughtSlot.FreezingCold,
     moodDelta: THOUGHT_MOOD_EXTREME_TEMP,
     durationTurns: THOUGHT_DURATION_MEDIUM
   },
-  [THOUGHT_SLOT_SWELTERING_HEAT]: {
-    thoughtId: 'sweltering_heat',
+  [ThoughtSlot.SwelteringHeat]: {
+    thoughtId: ThoughtSlot.SwelteringHeat,
     moodDelta: THOUGHT_MOOD_EXTREME_TEMP,
     durationTurns: THOUGHT_DURATION_MEDIUM
   },
-  [THOUGHT_SLOT_EXHAUSTED]: {
-    thoughtId: 'exhausted',
+  [ThoughtSlot.Exhausted]: {
+    thoughtId: ThoughtSlot.Exhausted,
     moodDelta: THOUGHT_MOOD_EXHAUSTED,
     durationTurns: THOUGHT_DURATION_MEDIUM
   },
-  [THOUGHT_SLOT_WELL_RESTED]: {
-    thoughtId: 'well_rested',
+  [ThoughtSlot.WellRested]: {
+    thoughtId: ThoughtSlot.WellRested,
     moodDelta: THOUGHT_MOOD_WELL_RESTED,
     durationTurns: THOUGHT_DURATION_MEDIUM
   },
-  [THOUGHT_SLOT_UNCOMFORTABLE]: {
-    thoughtId: 'uncomfortable',
+  [ThoughtSlot.Uncomfortable]: {
+    thoughtId: ThoughtSlot.Uncomfortable,
     moodDelta: THOUGHT_MOOD_UNCOMFORTABLE,
     durationTurns: THOUGHT_DURATION_MEDIUM
   },
-  [THOUGHT_SLOT_CRAFTED_ITEM]: {
-    thoughtId: 'crafted_item',
+  [ThoughtSlot.CraftedItem]: {
+    thoughtId: ThoughtSlot.CraftedItem,
     moodDelta: THOUGHT_MOOD_CRAFTED_ITEM,
     durationTurns: THOUGHT_DURATION_CRAFTED_ITEM,
     maxStacks: THOUGHT_MAX_STACKS_CRAFTED_ITEM
   },
-  [THOUGHT_SLOT_SITE_RAIDED]: {
+  [ThoughtSlot.SiteRaided]: {
     thoughtId: 'site_raid_trauma',
     moodDelta: THOUGHT_MOOD_SITE_RAIDED,
     durationTurns: THOUGHT_DURATION_SITE_TRAUMA,
     maxStacks: THOUGHT_MAX_STACKS_SITE_TRAUMA
   },
-  [THOUGHT_SLOT_SITE_BURNED]: {
+  [ThoughtSlot.SiteBurned]: {
     thoughtId: 'site_raid_trauma',
     moodDelta: THOUGHT_MOOD_SITE_BURNED,
     durationTurns: THOUGHT_DURATION_SITE_TRAUMA,
     maxStacks: THOUGHT_MAX_STACKS_SITE_TRAUMA
+  },
+  [ThoughtSlot.Harmed]: {
+    thoughtId: ThoughtSlot.Harmed,
+    moodDelta: THOUGHT_MOOD_HARMED,
+    durationTurns: THOUGHT_DURATION_EVENT,
+    maxStacks: THOUGHT_MAX_STACKS_EVENT
+  },
+  [ThoughtSlot.DefeatedFoe]: {
+    thoughtId: ThoughtSlot.DefeatedFoe,
+    moodDelta: THOUGHT_MOOD_DEFEATED_FOE,
+    durationTurns: THOUGHT_DURATION_VICTORY,
+    maxStacks: THOUGHT_MAX_STACKS_EVENT
+  },
+  [ThoughtSlot.Kicked]: {
+    thoughtId: ThoughtSlot.Kicked,
+    moodDelta: THOUGHT_MOOD_KICKED,
+    durationTurns: THOUGHT_DURATION_EVENT,
+    maxStacks: THOUGHT_MAX_STACKS_EVENT
   }
 };
+
+/** Ordered fallback facet key resolution bindings used when `rules.psychology.facetBindings` omits a semantic role. */
+export const DEFAULT_FACET_BINDINGS: Readonly<Record<FacetBindingKey, ReadonlyArray<string>>> = {
+  [FacetBindingKey.BreakBerserk]: ['aggression', 'cruelty'],
+  [FacetBindingKey.BreakHide]: ['cowardice'],
+  [FacetBindingKey.BreakTantrum]: ['aggression', 'cruelty'],
+  [FacetBindingKey.InspirationValor]: ['bravery', 'courage', 'ambition'],
+  [FacetBindingKey.InspirationCraft]: ['diligence', 'patience', 'greed'],
+  [FacetBindingKey.Resilience]: ['resilience', 'loyalty'],
+  [FacetBindingKey.TradeGreed]: ['greed', 'greedy'],
+  [FacetBindingKey.TradeGenerosity]: ['generosity', 'generous'],
+  [FacetBindingKey.IntimidationResist]: ['bravery', 'courage'],
+  [FacetBindingKey.PersuasionResist]: ['loyalty', 'valor', 'cooperation'],
+  [FacetBindingKey.TalkPatience]: ['patience', 'generosity', 'cooperation', 'loyalty']
+};
+
+/** Ordered fallback core value to semantic deed tag bindings used when `rules.psychology.valueTagBindings` is omitted. */
+export const DEFAULT_VALUE_TAG_BINDINGS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  peace: [DeedTag.Harm, DeedTag.Violence, DeedTag.Kill, DeedTag.Assault],
+  benevolence: [DeedTag.Harm, 'cruelty', DeedTag.Assault, DeedTag.Humiliation],
+  wealth: [DeedTag.Theft, DeedTag.PropertyLoss],
+  survival: [DeedTag.NearDeath, DeedTag.Starvation],
+  honor: [DeedTag.Humiliation, DeedTag.Betrayal],
+  tradition: [DeedTag.Sacrilege, DeedTag.Humiliation],
+  spirituality: [DeedTag.Sacrilege]
+};
+
+/** Fallback social contest trait bonuses keyed by apply verb when `rules.psychology.socialTraitModifiers` is omitted. */
+export const DEFAULT_SOCIAL_TRAIT_MODIFIERS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  [PsychologyVerb.Intimidate]: { fearsome: 20 },
+  [PsychologyVerb.Persuade]: { charismatic: 20 }
+};
+
+/** Minimum absolute stress impact required for a deed to evaluate `CoreValueViolated` warnings. */
+export const CORE_VALUE_VIOLATION_MIN_STRESS = 6;

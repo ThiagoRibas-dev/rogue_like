@@ -1,0 +1,72 @@
+{
+  "mining": {
+    "id": "mining",
+    "label": "Mining",
+    "behaviorMode": "designation",
+    "designationKinds": ["mine", "channel"],
+    "applyVerb": "mine",
+    "targetMode": "tile",
+    "validationRule": { "mode": "mineable_tile" },
+    "defaultPriority": 2,
+    "enabledByDefault": true,
+    "tags": ["job:mining"]
+  },
+  "chopping": {
+    "id": "chopping",
+    "label": "Woodcutting",
+    "behaviorMode": "designation",
+    "designationKinds": ["chop"],
+    "applyVerb": "chop",
+    "targetMode": "tile",
+    "validationRule": { "mode": "tile_tags_any", "requiredTileTags": ["tree", "chop"] },
+    "defaultPriority": 2,
+    "enabledByDefault": true,
+    "tags": ["job:chopping"]
+  },
+  "hauling": {
+    "id": "hauling",
+    "label": "Hauling",
+    "behaviorMode": "haul",
+    "designationKinds": ["haul"],
+    "targetMode": "entity",
+    "validationRule": { "mode": "entity_component", "requiredComponent": "Item" },
+    "defaultPriority": 2,
+    "enabledByDefault": true,
+    "tags": ["job:hauling"]
+  },
+  "building": {
+    "id": "building",
+    "label": "Construction",
+    "behaviorMode": "designation",
+    "designationKinds": ["build"],
+    "applyVerb": "build",
+    "targetMode": "tile",
+    "validationRule": { "mode": "blueprint_non_solid" },
+    "defaultPriority": 2,
+    "enabledByDefault": true,
+    "tags": ["job:building"]
+  },
+  "harvesting": {
+    "id": "harvesting",
+    "label": "Harvesting",
+    "behaviorMode": "designation",
+    "designationKinds": ["harvest"],
+    "applyVerb": "harvest",
+    "targetMode": "entity",
+    "validationRule": { "mode": "entity_component", "requiredComponent": "Corpse" },
+    "defaultPriority": 2,
+    "enabledByDefault": true,
+    "tags": ["job:harvesting"]
+  },
+  "crafting": {
+    "id": "crafting",
+    "label": "Crafting",
+    "behaviorMode": "craft",
+    "designationKinds": [],
+    "applyVerb": "craft",
+    "targetMode": "workshop",
+    "defaultPriority": 2,
+    "enabledByDefault": true,
+    "tags": ["job:crafting"]
+  }
+}

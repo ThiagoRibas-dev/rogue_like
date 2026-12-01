@@ -1,0 +1,33 @@
+{
+  "farmer": {
+    "id": "farmer",
+    "label": "Farmer",
+    "primaryJobTypeId": "harvesting",
+    "secondaryJobPriorities": {
+      "hauling": 2,
+      "building": 3
+    },
+    "defaultHobbyIds": ["gardening"],
+    "preferenceTags": ["hobby:gardening", "job:harvesting"]
+  },
+  "tavern_keeper": {
+    "id": "tavern_keeper",
+    "label": "Tavern Keeper",
+    "primaryJobTypeId": "crafting",
+    "secondaryJobPriorities": {
+      "hauling": 2
+    },
+    "defaultHobbyIds": ["brewing"],
+    "preferenceTags": ["job:crafting", "hobby:brewing"]
+  },
+  "town_watch": {
+    "id": "town_watch",
+    "label": "Constable Watch",
+    "primaryJobTypeId": "building",
+    "secondaryJobPriorities": {
+      "hauling": 2
+    },
+    "defaultHobbyIds": ["sparring"],
+    "preferenceTags": ["job:building", "hobby:sparring"]
+  }
+}

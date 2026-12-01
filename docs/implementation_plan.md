@@ -1,484 +1,561 @@
-# Implementation Plan — Milestone 200: Player Resource-Exhaustion & Blocked-Action Sprite Feedback + Pre-Action Affordability SPOC (Phase 52)
+# Milestone 202 Implementation Plan — Utility AI Response Curves, ScheduleComponent, Place Tags & Analytical LOD Catch-Up
 
-## 1. Architectural Compliance & Mandatory Tables
+**Phase:** 53 (Autonomous World, Deep Psychology, Social Dynamics & Procedural History)
+**Milestone:** 202
+**Prerequisite Reading Verified:** `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/MILESTONES.md`, `docs/SSOT_CONSOLE.md`, `docs/dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md` (`§L.1–L.4`, `§O.5–O.8`, `§P–§S.2`), `docs/research_notes.md`.
 
-### A. Single-Point-of-Contact (SPOC) & Reuse Table (`AGENTS.md` Rule #23)
+---
 
-| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
-| :--- | :--- | :--- | :--- |
-| **SPOC #1: Deterministic Above-Actor Floating Feedback & Chronicle Log** | **Create** `addAboveActorFloatingText` & `reportActorActionBlocked` in `src/systems/feedback.system.ts`; **Extend** `VisualEffect` (`game-state.types.ts`), `VisualEffectDTO` (`viewport_snapshot.types.ts`, `viewport_snapshot.ts`), `renderVisualEffectsOverlay` (`vfx_overlay.ui.ts`), and `.visual-effect--above-actor` (`layout.css`). | `intent_cost_resolver.ts`, `movement.system.ts`, `apply.system.ts`, `zap.system.ts`, `dnd35e_combat_adapter.ts`, `item_activation.ts`, `maneuver_resolver.ts`, `pool_ability_resolver.ts`, `spell_cast_resolver.ts`, `charge_resolver.ts`, `channel_spell.ts`, `harrier_orders.ts`, `psionics_resolver.ts`, `incarnum.ts`. | Prevents calling `addFloatingText` (`damage.system.ts`) on failed/blocked actions (which consumes `3` `ROT.RNG` rolls per call and corrupts seed determinism), prevents multi-tile off-center head labels, and prevents DOM node spam on held keys via `dedupeKey`. |
-| **SPOC #2: 5-Tier Action Cost Consumption with Short Head-Text Labels** | **Extend** `consumeActionCostFromBudget` (and tier helpers `consumeStandardActionFromBudget`, `consumeMoveActionFromBudget`, `consumeSwiftActionFromBudget`, `consumeImmediateActionFromBudget`) in `src/rulesets/dnd35e/action_economy.ts` and `consumeSpellActionBudget` in `src/rulesets/dnd35e/magic/spell_cast_helpers.ts` with `shortLabel?: string`. | `dnd35e_turn_budget.ts`, `item_activation.ts`, `maneuver_resolver.ts`, `pool_ability_resolver.ts`, `channel_spell.ts`, `harrier_orders.ts`, `psionics_resolver.ts`, `incarnum.ts`. | **Evicts** private duplicate `consumeAbilityActionFromBudget` in `src/rulesets/dnd35e/equipment/item_activation.ts` and eliminates ad-hoc `if (cost === 'swift') ...` chains in `dnd35e_turn_budget.ts`. |
-| **SPOC #3: Pre-Dispatch Intent Affordability Gate** | **Create** `evaluateActorIntentAffordability` in `src/systems/lifecycle.system.ts` + `RulesetContract.evaluateActorIntentAffordability` (`src/types/ruleset.types.ts`) + `evaluateDnD35eActorIntentAffordability` (`src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts`); **Gate** `applyIntentWithCost` (`src/core/loop/intent_cost_resolver.ts`). | `applyIntentWithCost` (`intent_cost_resolver.ts`), `canActorPerformIntent` (`lifecycle.system.ts`), `canDnD35eActorPerformIntent` (`dnd35e_turn_budget.ts`). | Prevents `dispatchAction` from mutating world/inventory state when the actor has `0` actions/movement for `PickUp`, `EquipItem`, `UnequipItem`, `Interact`, `Apply`, or `Move`, and prevents `resolveDnD35eActionEnergyCost` from prematurely ending the player's turn via `clearBudgetAndEndRound` while other action tiers remain. |
-| **SPOC #4: Pre-Reaction Melee Attack Budget, Stance & Structural Object Gate** | **Extend** `resolveDnD35eMeleeAttack` in `src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts`. | All melee attacks (`processMeleeAttackIntent`, bump-to-attack in `movement.system.ts`, `executeDnD35eChargeAction`, `executeDnD35eManeuverInitiation`). | Prevents `evaluateOffTurnImmediateReactions` (`before_melee_attack`, e.g., *Abrupt Jaunt*) from firing on an attack the attacker cannot afford (`standardRemaining < 1`) or cannot execute (*Total Defense*), and prevents free `0`-Standard-action structural object attacks. |
+## 0. Architectural Answers & Design Confirmations
 
-### B. Cascading Effects Matrix (`AGENTS.md` Rule #15)
+### A. Routine Execution & Work Verbs (Clarification #2)
+> *User asked: "Is that approach better than having specific activities or verbs for specific work or work steps?"*
 
-| Change | Upstream | Downstream | Lateral |
-| :--- | :--- | :--- | :--- |
-| **`VisualEffect` / `VisualEffectDTO` (`anchor`, `dedupeKey`)** | `addAboveActorFloatingText`, `reportActorActionBlocked` (`feedback.system.ts`), `addFloatingText` (`damage.system.ts`) | `buildViewportSnapshot` (`viewport_snapshot.ts`), `renderVisualEffectsOverlay` (`vfx_overlay.ui.ts`), `.visual-effect--above-actor` (`layout.css`) | `docs/ssot/ssot_console.json`, `docs/SSOT_CONSOLE.md` |
-| **`consumeActionCostFromBudget` (`shortLabel` field)** | `action_economy.ts`, `spell_cast_helpers.ts` | `evaluateDnD35eActorIntentAffordability`, `item_activation.ts`, `maneuver_resolver.ts`, `pool_ability_resolver.ts`, `channel_spell.ts`, `harrier_orders.ts`, `psionics_resolver.ts`, `incarnum.ts` | `tests/dnd35e_action_economy.test.ts` |
-| **`evaluateActorIntentAffordability` & `applyIntentWithCost` gate** | `turn.system.ts`, `rtwp.system.ts`, tests calling `applyIntentWithCost` | `reportActorActionBlocked` on unaffordable intents; `energyCost: 0` returned so turn remains open | `canActorPerformIntent` & `canDnD35eActorPerformIntent` remain boolean wrappers for AI behaviors (`ai.system.ts`, `hunt.behavior.ts`, `wander.behavior.ts`) |
-| **`resolveDnD35eMeleeAttack` pre-reaction & structural budget gate** | `combat.system.ts`, `movement.system.ts`, `charge_resolver.ts`, `maneuver_resolver.ts` | `evaluateOffTurnImmediateReactions`, `applySrdObjectAttackDamage`, `reportActorActionBlocked` | `docs/ssot/ssot_dnd35e.json`, `docs/SSOT_DND35E.md` |
+**Architectural Comparison & Recommendation (Hybrid Approach):**
+1. **Keep `ScheduleBlock.activityId` at the coarse role/activity level** (`sleep`, `eat`, `work`, `socialize`, `worship`, `leisure`, `patrol`) rather than scheduling granular micro-steps (*"09:00 haul stone -> 10:00 chisel"*). Dynamic colony production (`workshops`, `designations`, `stockpiles`) changes turn-by-turn; RimWorld/Elin-style priority blackboards dynamically order `haul -> craft -> store` far better than static hourly blocks.
+2. **Execute every coarse activity through real domain verbs (`ApplyIntent` / `JobTypeDefinition`) and real 3D HPA* movement**, never passive teleportation or empty stalls:
+   - **`work`**: Delegates first to the live colony job blackboard (`selectAndReserveLaborAction` -> `PickUp`, `Drop`, `Apply(craft|mine|chop|build|harvest)`), scoring/preferring stations near the actor's `place:workplace` (`occupation.placeTag`). When no open colony bill/designation exists (e.g., Shroudgarde's peaceful town NPCs), navigates via 3D HPA* to the bound `place:workplace` anchor.
+   - **Optional Declarative Overrides (`ScheduleBlock.jobTypeId` & `ScheduleBlock.applyVerb`)**: Campaigns that *do* want a specific shift block (e.g., *"18:00 Evening Prayer"*, *"06:00 Forge Work"*) to trigger a specific `JobTypeDefinition` or `ApplyIntent` verb can declare `jobTypeId` or `applyVerb` directly in Tier 3 JSON with zero `.ts` changes (`Rule #21`).
+   - **`eat`**: Uses carried food via `{ type: IntentType.Apply, verb: 'eat', target: { type: 'item', itemEntityId } }` (`apply.system.ts` handles both data-driven reactions and `consumable` food items), or navigates to `place:tavern` / `place:home` to recover nourishment.
+   - **`worship`**: Navigates to `place:shrine` / altar and issues `{ type: IntentType.Apply, verb: 'pray', target: { type: 'entity', entityId } }` via `prayAtAltarOrShrine`.
+   - **`sleep` / `socialize` / `leisure` / `patrol`**: Navigates via unified 3D HPA* to `place:home` (`furniture:bed` recovery), `place:tavern` (`NearbyAlly` social recovery), or cycling `place:patrol_route` anchors.
 
-### C. Declarative Purity & Anti-Hardcoding Audit Table (`AGENTS.md` Rule #21)
+### B. Zero-Guard Needs & Catch-Up Ownership (Clarification #4)
+> *User pushed back: "We should do our best to architect things so that we don't have to manually add conditions or put specific guards against that kind of thing if at all possible."*
+
+**Eliminating Skip Flags & Duplicate Ticks via Monotonic Single-Owner Sync:**
+Previously, `processActorPsychologyTick` bundled two fundamentally different things:
+- **Discrete narrative cadence** (`evaluateEntityPsychologyMood`: thought expiration + mood/break checks).
+- **Elapsed-time metering** (`processActorNeedsTick`: spatial neighbor scans + linear `decayPerInterval * elapsedIntervals`).
+And both `simulation_cadence.ts` (`processTier2LocalCadence`) and `world_time_skip.ts` (`stepBulkMacroCadence`) invoked `processActorPsychologyTick(..., 1)`.
+
+**Clean Replacement Architecture (Zero Boolean Guards):**
+1. Add `lastSyncTurn?: number` directly onto `NeedsComponent` (same pattern as `WorldChunk.lastSimulatedTurn` and `AreaData.lastVisitedTurn`).
+2. `stepBulkMacroCadence` in `world_time_skip.ts` evaluates **mood & thought decay** (`evaluateAllActorsPsychologyMood`), NOT repeated linear per-10-turn spatial needs scans.
+3. One canonical SPOC function `syncActorNeedsToTurn(state, entityId, targetTurn, scheduleOverride?)` in `src/systems/psychology/needs.system.ts` owns **all** runtime Needs time progression:
+   - Computes `elapsedTurns = targetTurn - (needs.lastSyncTurn ?? targetTurn)` and stamps `lastSyncTurn = targetTurn`.
+   - If `elapsedTurns <= 0`, it is mathematically a no-op — **impossible to double-tick**, with **zero exclusion booleans or manual skip guards**.
+   - Called automatically at the end of turn cadence (`simulation_cadence.ts`), bulk rest/time-skip (`world_time_skip.ts`), chunk wake (`chunk_streaming.ts`), and area entry (`map.system.ts`) after `processHungerTick` (so player `nourishment` always stays synced to `HungerComponent`).
+
+---
+
+## 1. Core Rules & Compliance Audit
+
+- **No `any` (`Rule #11`), No magic literals (`Rule #12`), Strict `exactOptionalPropertyTypes: true`:** All optionals omitted when `undefined`, all enums declared as standard TypeScript `enum`s (`UtilityConsiderationKind`, `ResponseCurveKind`, `ScheduleActivityKind`, `WeekdayKind`, `ComponentType.Schedule`), all switches exhaustive via `assertNever`, explicit return types on every function.
+- **Single-Point-of-Contact (SPOC) & Reuse Table (`Rule #23`):**
+
+| Operation / Concern | Canonical SPOC Unit (`Reuse / Extend / Create`) | Call Sites Routed Through It | Bypass / Duplication Prevented |
+|---|---|---|---|
+| **3D HPA* Actor Step** | `computeHpaStepForActor` in `src/ai/pathfinding_hpa.ts` (**Extend**) | `labor.behavior.ts`, `follow.behavior.ts`, `routine.behavior.ts`, `ai.system.ts` acoustic investigation | Unifies duplicated `labor.behavior.ts:resolveMoveStepToward` and `follow.behavior.ts:computeNextStepToward` |
+| **Needs Time Advancement** | `syncActorNeedsToTurn` / `syncAllActorsNeedsToTurn` in `src/systems/psychology/needs.system.ts` (**Extend**) | `simulation_cadence.ts`, `world_time_skip.ts`, `chunk_catchup.ts` | Eliminates duplicated turn-loop vs catch-up Needs decay and avoids any skip-guard booleans |
+| **Schedule Resolution & Place Binding** | `src/systems/schedule.system.ts` (`resolveActiveScheduleBlock`, `bindActorSchedulePlaces`, `syncAreaPlaceAnchors`) (**Create**) | `ecs_spawner.ts`, `map.system.ts`, `ai.system.ts`, `routine.behavior.ts`, `chunk_catchup.ts` | Prevents scattered clock modulo math and ad-hoc `place:*` entity scans |
+| **Analytical Actor Catch-Up** | `applyAnalyticalActorCatchUp` in `src/systems/physics/chunk_catchup.ts` (**Extend**) | `chunk_streaming.ts` (chunk wake), `map.system.ts` (area entry), `world_time_skip.ts` (bulk skip) | Prevents 3 separate catch-up implementations across wake boundaries |
+| **Place Anchor Index** | `colonyState.placeAnchors` helpers in `src/systems/labor/job_blackboard.ts` (**Extend**) | `map_generation_spawner.ts`, `map.system.ts`, `schedule.system.ts`, `labor.behavior.ts` | Avoids scanning all map tiles/entities on every AI turn |
+| **Save Normalization** | `stripTransientFieldsForSave` / `serializeGameState` in `src/core/save.ts` (**Extend**) | `save.ts` | Single choke point stripping `lastUtilitySnapshot` across active, dormant, and persistent entities |
+
+- **Declarative Purity & Anti-Hardcoding Audit Table (`Rule #21`):**
 
 | Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
-| :--- | :--- | :--- | :--- |
-| **Action-Cost Exhaustion Head Labels** | Branching on specific feat/spell/ability IDs (`if (effectId === 'harrier_harry') return 'No Swift'`). | Derived generically from the 5-tier `actionCost` parameter in `consumeActionCostFromBudget` (`"No Standard Action"`, `"No Move Action"`, `"No Swift Action"`, `"No Immediate Action"`, `"No Full-Round Action"`). | **Yes** — any new JSON ability, feat, item, spell, or maneuver declaring `actionCost` automatically emits the matching head-text label. |
-| **Pool & Item Charge Exhaustion Head Labels** | Hardcoding pool names or capacities (`if (poolId === 'turn_undead')`). | Reads live `ResourcePoolComponent.pools[poolId]` (`current` / `max`), `DnD35ResourcePoolDescriptor.maxBase`, and `ItemComponent.charges` dynamically (`"0/${maxUses} Uses"`, `"0 Charges"`). | **Yes** — any new JSON class/domain/feat/item resource pool or wand automatically displays its exact charge ratio. |
+|---|---|---|---|
+| Utility considerations | `if (ai.profileId === 'town_guard') ...` | `UtilityConsiderationSchema` (`kind` enum + `needId`/`tag`/`facet`/curve params) in `ai.json` | Yes |
+| Weekday & Festival triggers | Hardcoded holiday dates or calendar names | `WeekdayKind` cyclic index + `RulesConfig.calendarFestivals` array (`dayOfSeason` / `intervalDays`) | Yes |
+| Routine place targets | `if (occupationId === 'blacksmith') ...` | `OccupationSchema.placeTag`, `ScheduleBlock.placeTag`, `EntityTemplate.tags` (`place:*`) | Yes |
+| Shift-specific work actions | `if (block.activityId === 'pray') ...` only hardcoded | Canonical `ScheduleActivityKind` behaviors + optional `ScheduleBlock.jobTypeId` / `applyVerb` | Yes |
+| Creature schedule opt-out | `if (templateId === 'goblin') skip` | Only actors with `scheduleId`, `scheduleOverrides`, or occupation `defaultScheduleTemplateId` get `ScheduleComponent` | Yes |
 
 ---
 
-## 2. Step-by-Step Implementation Specification & Code Snippets
+## 2. Cascading Effects Matrix (`Rule #15`)
 
-### Step 1: SPOC #1 — Tier 1 Deterministic Feedback & Above-Actor VFX Primitive
+| Change | Upstream | Downstream | Lateral |
+|---|---|---|---|
+| Add `ComponentType.Schedule` + `ScheduleComponent` + `AIComponent.lastUtilitySnapshot` | `ecs_spawner.ts`, `schedule.system.ts`, `ai.system.ts` | `save.ts` (strips `lastUtilitySnapshot`, preserves `Schedule`), `campaign_validator.ts` (`KNOWN_COMPONENT_TYPE_MAP`), `DebugOverlay.tsx` | All entity factories & serialization roundtrip tests |
+| Add optional `CampaignData.schedules` (`schedules.json`) + `RulesConfig.calendarFestivals` + `Occupation.placeTag` / `defaultScheduleTemplateId` + `EntityTemplate.scheduleId` / `scheduleOverrides` | `loader.ts`, `campaign.types.ts`, `campaign/{entity,meta,world}.ts` | `campaign_validator.ts`, `entity.validator.ts`, `reference_index.ts`, `ui_utils.ts`, `run-validator.ts`, `generate-ai-prompt-kit.ts`, `ssot_console.json` | `editor_config.ts`, `campaign.constants.ts`, `workspace_file_service.ts`, `blank_slate_campaign.ts` |
+| Extend `AIBehaviorEntrySchema` with `utilityWeight`, `hysteresisBonus`, `considerations`, `behaviorId: 'routine'` | Campaign `ai.json` authoring | `ai.system.ts` (score + hysteresis + `lastUtilitySnapshot`), `routine.behavior.ts` | Legacy `ai.json` files (default cleanly via priority weights when `considerations` absent) |
+| Split `NeedsComponent.lastSyncTurn` & extract `syncActorNeedsToTurn` | `createNeedsComponentForActor` (`lastSyncTurn`), `simulation_cadence.ts`, `world_time_skip.ts` | `chunk_catchup.ts`, `tests/psychology_engine.test.ts` (`processActorPsychologyTick` preserved) | `rest.system.ts`, `hunger.system.ts` |
+| Extend `ColonySimulationState.placeAnchors` | `normalizeColonyStateForV1` (`save.ts`), `createInitialColonyState`, `syncAreaPlaceAnchors` | `schedule.system.ts`, `routine.behavior.ts`, `labor.behavior.ts` | Save migration `CURRENT_SAVE_SCHEMA_VERSION` backward compat (defaults `placeAnchors: {}`) |
+| Unify 3D HPA* step into `pathfinding_hpa.ts` | `follow.behavior.ts`, `labor.behavior.ts`, `routine.behavior.ts`, `ai.system.ts` | `processMoveIntent` | All movement callers share consistent passability & multi-Z rules |
+| Extend `apply.system.ts` (`'eat'` verb on consumable items) | `routine.behavior.ts`, `labor.behavior.ts` | `applyItemEffect` -> `HungerComponent` / `NeedsComponent` | Consumable reactions already matching `'eat'` still run first via `processReactions` |
+| Author Town NPC schedules & utility profiles in `shroudgarde` + minimal fixtures in `default` | `ecs_spawner.ts`, `shroudgarde/{areas,entities,occupations,ai,schedules}.json`, `default/*` | `scripts/run-validator.ts`, `tests/phase53_m202_utility_ai_schedules.test.ts` | Parallel test suites loading `default` and `shroudgarde` campaigns |
 
-#### 1.1 `src/types/game-state.types.ts` & `src/rendering/viewport_snapshot.types.ts`
-Extend `VisualEffect` and `VisualEffectDTO` with optional `anchor` and `dedupeKey`:
+---
+
+## 3. Step-by-Step Implementation Plan & Code Integration
+
+### Step 1: Enums, Constants, Component & Campaign Zod Schemas
+**Files:**
+- `src/constants/schedule.constants.ts` (**Create**)
+- `src/constants/personality.constants.ts` (**Update** if shared defaults belong cleanly; keep schedule/utility constants cleanly modularized in `schedule.constants.ts`)
+- `src/types/components.types.ts` & `src/types/components/actor_components.types.ts` (**Update**)
+- `src/types/colony.types.ts` (**Update**)
+- `src/types/campaign/meta.ts`, `src/types/campaign/world.ts`, `src/types/campaign/entity.ts`, `src/types/campaign.types.ts` (**Update**)
+
+**Key Shapes & Snippets:**
+
+`src/constants/schedule.constants.ts`:
 ```ts
-// In src/types/game-state.types.ts:
-export interface VisualEffect {
-  readonly id: string;
-  readonly type: 'floating_text' | 'particle_burst';
+/** Canonical diurnal response curve shapes used by Utility AI considerations. */
+export enum ResponseCurveKind {
+  Linear = 'linear',
+  Logistic = 'logistic',
+  Quadratic = 'quadratic',
+  Threshold = 'threshold'
+}
+
+/** Closed set of rule-driven Utility AI consideration inputs evaluated on actors. */
+export enum UtilityConsiderationKind {
+  NeedDeficit = 'need_deficit',
+  ScheduleMatch = 'schedule_match',
+  ThreatProximity = 'threat_proximity',
+  HpRatio = 'hp_ratio',
+  AllyHpLow = 'ally_hp_low',
+  BondPresent = 'bond_present',
+  TraitTag = 'trait_tag',
+  FacetValue = 'facet_value',
+  PlaceTagMatch = 'place_tag_match',
+  Cohesion = 'cohesion'
+}
+
+/** Canonical routine schedule activity identifiers handled natively by `routine.behavior.ts`. */
+export enum ScheduleActivityKind {
+  Sleep = 'sleep',
+  Eat = 'eat',
+  Work = 'work',
+  Socialize = 'socialize',
+  Worship = 'worship',
+  Leisure = 'leisure',
+  Patrol = 'patrol'
+}
+
+/** Cyclic calendar weekday keys ordered sequentially starting on Monday. */
+export enum WeekdayKind {
+  Monday = 'mon',
+  Tuesday = 'tue',
+  Wednesday = 'wed',
+  Thursday = 'thu',
+  Friday = 'fri',
+  Saturday = 'sat',
+  Sunday = 'sun'
+}
+
+export const WEEKDAY_ORDER: ReadonlyArray<WeekdayKind> = [
+  WeekdayKind.Monday,
+  WeekdayKind.Tuesday,
+  WeekdayKind.Wednesday,
+  WeekdayKind.Thursday,
+  WeekdayKind.Friday,
+  WeekdayKind.Saturday,
+  WeekdayKind.Sunday
+];
+
+export const PlaceTagPrefix = 'place:' as const;
+export const PlaceTagHome = 'place:home' as const;
+export const PlaceTagWorkplace = 'place:workplace' as const;
+export const PlaceTagTavern = 'place:tavern' as const;
+export const PlaceTagShrine = 'place:shrine' as const;
+export const PlaceTagPatrolRoute = 'place:patrol_route' as const;
+
+export const UTILITY_LEGACY_PRIORITY_STEP = 1000;
+export const UTILITY_SCORE_BASE = 100;
+export const DEFAULT_UTILITY_HYSTERESIS_BONUS = 15;
+export const DEFAULT_THREAT_PROXIMITY_RADIUS = 10;
+export const ROUTINE_PATROL_STEP_RADIUS = 6;
+export const ROUTINE_LEISURE_WANDER_RADIUS = 3;
+export const ROUTINE_WORK_SEARCH_RADIUS = 24;
+export const ROUTINE_MEAL_NOURISHMENT_GAIN = 45;
+export const ROUTINE_MEAL_SATIATION_GAIN = 400;
+export const ROUTINE_SLEEP_REST_BONUS = 5;
+export const SCHEDULE_OFFSCREEN_SLEEP_REST_RATE = 8;
+export const SCHEDULE_OFFSCREEN_WORK_REST_DRAIN = 2;
+export const SCHEDULE_OFFSCREEN_EAT_NOURISHMENT_GAIN = 25;
+export const SCHEDULE_OFFSCREEN_SOCIAL_GAIN = 10;
+```
+
+`src/types/components/actor_components.types.ts`:
+```ts
+export interface UtilityConsiderationTrace {
+  readonly kind: UtilityConsiderationKind;
+  readonly rawInput: number;
+  readonly curvedScore: number;
+  readonly weight: number;
+}
+
+export interface UtilityBehaviorTrace {
+  readonly behaviorId: string;
+  readonly finalScore: number;
+  readonly baseScore: number;
+  readonly hysteresisApplied: number;
+  readonly considerations: ReadonlyArray<UtilityConsiderationTrace>;
+}
+
+export interface UtilityDecisionSnapshot {
+  readonly turn: number;
+  readonly chosenBehaviorId: string;
+  readonly activeActivityId?: string | undefined;
+  readonly candidates: ReadonlyArray<UtilityBehaviorTrace>;
+}
+
+// On AIComponent:
+export interface AIComponent {
+  // ...existing fields...
+  readonly lastBehaviorId?: string | undefined;
+  readonly lastUtilitySnapshot?: UtilityDecisionSnapshot | undefined;
+}
+
+/** Bound anchor target in a specific area for one `place:*` semantic tag. */
+export interface BoundPlaceAnchor {
+  readonly areaId: string;
   readonly x: number;
   readonly y: number;
-  readonly content: string;
-  readonly color: string;
-  readonly createdAt: number;
-  readonly durationMs: number;
-  /** Optional vertical anchor relative to `(x, y)` tile coordinates (`'center'` default, `'above_actor'` for head feedback). */
-  readonly anchor?: 'center' | 'above_actor' | undefined;
-  /** Optional deduplication key; when set, replaces any existing active VisualEffect sharing the same key. */
-  readonly dedupeKey?: string | undefined;
+  readonly z: number;
+  readonly entityId?: EntityId | undefined;
 }
 
-// In src/rendering/viewport_snapshot.types.ts:
-export interface VisualEffectDTO {
-  readonly id: string;
-  readonly type: 'floating_text' | 'particle_burst';
-  readonly screenX: number;
-  readonly screenY: number;
-  readonly content: string;
-  readonly color: string;
-  readonly createdAt: number;
-  readonly durationMs: number;
-  readonly anchor?: 'center' | 'above_actor' | undefined;
+/** Component defining an actor's daily/seasonal schedule template, overrides, and bound spatial places. */
+export interface ScheduleComponent {
+  readonly type: ComponentType.Schedule;
+  readonly templateId?: string | undefined;
+  readonly customBlocks?: ReadonlyArray<ScheduleBlock> | undefined;
+  readonly boundPlaces: Readonly<Record<string, BoundPlaceAnchor>>;
+  readonly currentActivityId?: string | undefined;
+  readonly currentBlockLabel?: string | undefined;
+  readonly lastScheduleSyncTurn?: number | undefined;
+  readonly patrolWaypointIndex?: number | undefined;
 }
 ```
-
-#### 1.2 `src/rendering/viewport_snapshot.ts` & `src/rendering/ui/vfx_overlay.ui.ts` & `src/styles/layout.css`
-Pass `anchor` through in `buildViewportSnapshot` (`src/rendering/viewport_snapshot.ts:338`), apply `.visual-effect--above-actor` in `renderVisualEffectsOverlay` (`src/rendering/ui/vfx_overlay.ui.ts`), and add unstyled crisp typography in `src/styles/layout.css`:
+And on `NeedsComponent`:
 ```ts
-// In src/rendering/viewport_snapshot.ts:
-  const visualEffects: VisualEffectDTO[] = state.visualEffects.map((effect) => {
-    const screenPos = worldToScreen(
-      Math.floor(effect.x),
-      Math.floor(effect.y),
-      cameraX,
-      cameraY,
-      viewportW,
-      viewportH,
-      state.isRotated
-    );
-    const fracX = effect.x - Math.floor(effect.x);
-    const fracY = effect.y - Math.floor(effect.y);
-    return {
-      id: effect.id,
-      type: effect.type,
-      screenX: screenPos.x + fracX,
-      screenY: screenPos.y + fracY,
-      content: effect.content,
-      color: effect.color,
-      createdAt: effect.createdAt,
-      durationMs: effect.durationMs,
-      ...(effect.anchor !== undefined ? { anchor: effect.anchor } : {})
-    };
-  });
+export interface NeedsComponent {
+  readonly type: ComponentType.Needs;
+  readonly needs: Readonly<Record<string, NeedMeterState>>;
+  /** Global turn watermark recording up to which turn needs have already been evaluated. */
+  readonly lastSyncTurn?: number | undefined;
+}
 ```
+
+`src/types/colony.types.ts`:
 ```ts
-// In src/rendering/ui/vfx_overlay.ui.ts:
-    if (!el) {
-      el = document.createElement('div');
-      el.className = `visual-effect visual-effect--${effect.type}${
-        effect.anchor === 'above_actor' ? ' visual-effect--above-actor' : ''
-      }`;
-      el.style.setProperty('--vfx-color', effect.color);
-      el.style.setProperty('--vfx-duration', `${effect.durationMs}ms`);
-      el.textContent = effect.content;
-      overlayContainer.appendChild(el);
-      activeVfxElements.set(effect.id, el);
-    }
-```
-```css
-/* In src/styles/layout.css: */
-.visual-effect--above-actor {
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-  background: none;
-  border: none;
-  padding: 0;
-  text-shadow:
-    -1px -1px 0 #000,
-     1px -1px 0 #000,
-    -1px  1px 0 #000,
-     1px  1px 0 #000,
-     0    2px 4px rgba(0, 0, 0, 0.85);
-  transform: translate(-50%, -100%);
-  animation: float-up-above-actor var(--vfx-duration, 950ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+export interface PlaceAnchorEntry {
+  readonly entityId?: EntityId | undefined;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly tags: ReadonlyArray<string>;
 }
 
-@keyframes float-up-above-actor {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -85%) scale(0.92);
-  }
-  15% {
-    opacity: 1;
-    transform: translate(-50%, -105%) scale(1);
-  }
-  80% {
-    opacity: 1;
-    transform: translate(-50%, -135%) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -150%) scale(0.96);
-  }
+export interface ColonySimulationState {
+  // ...existing fields...
+  /** Area-scoped registry of discoverable `place:*` anchors (`areaId -> placeTag -> anchors[]`). */
+  readonly placeAnchors?: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<PlaceAnchorEntry>>>>> | undefined;
 }
 ```
 
-#### 1.3 Create `src/systems/feedback.system.ts`
-Create `src/systems/feedback.system.ts` with deterministic monotonic counter IDs (zero `ROT.RNG` calls), `Footprint` top-center anchoring, and `dedupeKey` replacement:
+`src/types/campaign/entity.ts` & `src/types/campaign/world.ts` & `src/types/campaign/meta.ts`:
+- `UtilityConsiderationSchema`: `kind: z.nativeEnum(UtilityConsiderationKind)`, `curve: z.nativeEnum(ResponseCurveKind).default(ResponseCurveKind.Linear)`, `slope`, `exponent`, `midpoint`, `threshold`, `invert`, `weight`, optional parameters (`needId`, `activityId`, `tag`, `facet`, `placeTag`, `radius`).
+- `ScheduleBlockSchema`: `startHour: z.number().int().min(0)`, `endHour: z.number().int().min(0)`, `dayPhases?: string[]`, `seasons?: ('spring'|'summer'|'autumn'|'winter')[]`, `weekdays?: WeekdayKind[]`, `festivalOnly?: boolean`, `festivalIds?: string[]`, `activityId: z.string().min(1)`, `placeTag?: string`, `jobTypeId?: string`, `applyVerb?: string`, `priority?: number`, `label?: string`.
+- `ScheduleTemplateSchema`: `id`, `name`, `blocks: z.array(ScheduleBlockSchema)`.
+- Extend `AIBehaviorEntrySchema` variants with optional `utilityWeight?: number`, `hysteresisBonus?: number`, `considerations?: UtilityConsideration[]`, plus add `{ behaviorId: z.literal('routine'), utilityWeight?, hysteresisBonus?, considerations?, weightModifiers? }`.
+- Extend `OccupationSchema` with `defaultScheduleTemplateId?: z.string().min(1)`, `placeTag?: z.string().min(1)`.
+- Extend `EntityTemplateSchema` with `scheduleId?: z.string().min(1)`, `scheduleOverrides?: z.array(ScheduleBlockSchema)`.
+- Extend `RulesConfigSchema` with `calendarFestivals?: z.array(FestivalDefinitionSchema)` where `FestivalDefinitionSchema` declares `{ id, name, season?, dayOfSeason?, intervalDays? }`.
+- Extend `CampaignDataSchema` with `schedules: z.record(z.string(), ScheduleTemplateSchema).default({})`.
+
+---
+
+### Step 2: Shared Engine SPOCs (3D HPA*, Place Anchors, Calendar & Needs Catch-Up)
+**Files:**
+- `src/ai/pathfinding_hpa.ts` (**Extend** — export `computeHpaStepForActor`)
+- `src/ai/follow.behavior.ts` & `src/ai/labor.behavior.ts` (**Update** — delegate to `computeHpaStepForActor`)
+- `src/systems/labor/job_blackboard.ts` (**Extend** — `createInitialColonyState` initializes `placeAnchors: {}`; export `registerPlaceAnchorInColony` / `getAreaPlaceAnchors`)
+- `src/systems/world_clock.system.ts` (**Extend** — `getWeekdayForClockReading`, `getActiveFestivalIds`, `readCalendarContext`)
+- `src/systems/psychology/needs.system.ts` (**Extend** — `syncActorNeedsToTurn`, `syncAllActorsNeedsToTurn`, `applyRoutineMealRecovery`, schedule-weighted offscreen closed-form delta)
+- `src/systems/apply.system.ts` (**Update** — allow `'eat'` alongside `'apply' | 'drink'` for consumable food items if no reaction intercepts)
+
+**Key Snippets:**
+
+`src/ai/pathfinding_hpa.ts`:
 ```ts
-/**
- * @file Tier 1 Deterministic Actor Feedback & Above-Head Floating Text SPOC (`feedback.system.ts`).
- * Provides zero-PRNG above-actor floating text (`addAboveActorFloatingText`) and unified
- * blocked-action / resource-exhaustion reporting (`reportActorActionBlocked`) with multi-tile
- * Footprint horizontal centering and held-key `dedupeKey` replacement.
- */
-
-import { getComponent } from '../core/ecs.ts';
-import { isTileKeyInFov } from '../map/map_accessor.ts';
-import {
-  ComponentType,
-  type ControllerLinkComponent,
-  type FootprintComponent,
-  type PositionComponent
-} from '../types/components.types.ts';
-import type { EntityId, GameState, VisualEffect } from '../types/game-state.types.ts';
-import { addMessage, MessageLogCategory } from './message.system.ts';
-
-/** Default amber-gold warning color for blocked action or exhausted resource floating labels. */
-export const BLOCKED_ACTION_TEXT_COLOR = '#ffcc66';
-
-/** Default duration in milliseconds (`950`) for above-actor floating text feedback. */
-export const ABOVE_ACTOR_TEXT_DURATION_MS = 950;
-
-let monotonicFeedbackCounter = 0;
-
-/** Options for `reportActorActionBlocked`. */
-export interface BlockedActionFeedbackOptions {
-  readonly headText: string;
-  readonly logMessage: string;
-  readonly logCategory?: MessageLogCategory | undefined;
-  readonly color?: string | undefined;
-  readonly dedupeKey?: string | undefined;
+export interface ActorHpaStepOptions {
+  readonly stopAdjacent?: boolean | undefined;
+  readonly isTileExtraBlocked?: ((x: number, y: number, z: number) => boolean) | undefined;
 }
 
-function shouldEmitAboveActorVfx(state: Readonly<GameState>, actorId: EntityId, pos: PositionComponent): boolean {
-  const isPlayer = getComponent(state, actorId, ComponentType.Player) !== undefined;
-  if (isPlayer) return true;
-  const link = getComponent(state, actorId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
-  const isPlayerCompanion =
-    link !== undefined && getComponent(state, link.controllerEntityId, ComponentType.Player) !== undefined;
-  if (!isPlayerCompanion && state.activeTurnEntityId !== actorId) {
-    return false;
-  }
-  return state.cachedFov.size === 0 || isTileKeyInFov(state, pos.x, pos.y);
+export function computeHpaStepForActor(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  from: VoxelCoord,
+  goal: VoxelCoord,
+  options?: ActorHpaStepOptions
+): { readonly dx: number; readonly dy: number; readonly dz?: number | undefined } | null {
+  const stopAdjacent = options?.stopAdjacent ?? false;
+  const cheb = Math.max(Math.abs(from.x - goal.x), Math.abs(from.y - goal.y));
+  if (stopAdjacent && cheb <= 1 && from.z === goal.z) return null;
+  if (!stopAdjacent && from.x === goal.x && from.y === goal.y && from.z === goal.z) return null;
+  // Reuses getEntityMovementModes, getMapZBounds, canTraverseVerticalTiles, canTraverseTile,
+  // hard-corner diagonal guard, and computeHierarchicalNextStep.
 }
+```
+Wait: `follow.behavior.ts:computeNextStepToward` additionally enforces `isTileBlockedByActor` + footprint squeezing (`isStepPassable`). `computeHpaStepForActor` can accept an optional `checkActorOccupancy?: boolean` (default `true` for actor behaviors, preserving exact `follow` and `labor` behavior without duplicating pathfinding loops!).
 
-/**
- * Spawns or replaces an unstyled, single-line floating text label anchored directly above
- * the horizontal center of `entityId`'s top edge (`Footprint` / `PositionComponent`),
- * using a deterministic monotonic ID without touching `ROT.RNG`.
- */
-export function addAboveActorFloatingText(
+`src/systems/psychology/needs.system.ts` (Monotonic Needs Sync):
+```ts
+export function syncActorNeedsToTurn(
   state: GameState,
   entityId: EntityId,
-  content: string,
-  color: string = BLOCKED_ACTION_TEXT_COLOR,
-  dedupeKey: string = `blocked:${entityId}`
+  targetTurn: number,
+  options?: {
+    readonly offscreenSchedule?: ScheduleComponent | undefined;
+  }
 ): GameState {
-  const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
-  if (!pos || !shouldEmitAboveActorVfx(state, entityId, pos)) {
-    return state;
+  const needsComp = getComponent(state, entityId, ComponentType.Needs) as NeedsComponent | undefined;
+  if (!needsComp) return state;
+  const prevTurn = needsComp.lastSyncTurn ?? 0;
+  const elapsedTurns = Math.max(0, Math.floor(targetTurn - prevTurn));
+  if (elapsedTurns <= 0) return state;
+
+  const intervals = elapsedTurns / NEEDS_TURN_INTERVAL;
+  if (options?.offscreenSchedule) {
+    // Closed-form schedule-weighted estimate using elapsed hours across blocks
+    return applyClosedFormScheduleNeedsDelta(state, entityId, needsComp, prevTurn, targetTurn, options.offscreenSchedule);
   }
 
-  const footprint = getComponent(state, entityId, ComponentType.Footprint) as FootprintComponent | undefined;
-  const width = Math.max(1, pos.footprintWidth ?? footprint?.width ?? 1);
-  const centerX = pos.x + (width - 1) / 2;
-  const topY = pos.y;
-
-  monotonicFeedbackCounter += 1;
-  const newEffect: VisualEffect = {
-    id: `vfx_above_${state.globalTurn}_${monotonicFeedbackCounter}`,
-    type: 'floating_text',
-    x: centerX,
-    y: topY,
-    content,
-    color,
-    createdAt: Date.now(),
-    durationMs: ABOVE_ACTOR_TEXT_DURATION_MS,
-    anchor: 'above_actor',
-    dedupeKey
-  };
-
-  const filtered = state.visualEffects.filter((e) => e.dedupeKey !== dedupeKey);
-  return {
-    ...state,
-    visualEffects: [...filtered, newEffect]
-  };
-}
-
-/**
- * Canonical SPOC for reporting a blocked action or exhausted resource on `actorId`:
- * 1. Appends `options.logMessage` to the Chronicle message log (deduplicated via `addMessage`).
- * 2. Emits above-actor floating text (`options.headText`) centered above `actorId`'s sprite
- *    (replacing any in-flight label with the same `dedupeKey`), consuming zero `ROT.RNG` calls.
- */
-export function reportActorActionBlocked(
-  state: GameState,
-  actorId: EntityId,
-  options: BlockedActionFeedbackOptions
-): GameState {
-  const withLog = addMessage(
-    state,
-    options.logMessage,
-    options.logCategory ?? MessageLogCategory.System
-  );
-  return addAboveActorFloatingText(
-    withLog,
-    actorId,
-    options.headText,
-    options.color ?? BLOCKED_ACTION_TEXT_COLOR,
-    options.dedupeKey ?? `blocked:${actorId}`
-  );
+  // Whole-interval discrete tick + fractional preservation via aligned watermark
+  const wholeIntervals = Math.floor(elapsedTurns / NEEDS_TURN_INTERVAL);
+  if (wholeIntervals <= 0) return state;
+  const syncedTurn = prevTurn + wholeIntervals * NEEDS_TURN_INTERVAL;
+  let nextState = processActorNeedsTick(state, entityId, wholeIntervals);
+  const latest = getComponent(nextState, entityId, ComponentType.Needs) as NeedsComponent | undefined;
+  if (latest) {
+    nextState = addComponent(nextState, entityId, { ...latest, lastSyncTurn: syncedTurn });
+  }
+  return nextState;
 }
 ```
+Notice how mathematically clean that watermark (`prevTurn + wholeIntervals * NEEDS_TURN_INTERVAL`) is:
+- At turn 10: `0 -> 10` (`wholeIntervals = 1`, `lastSyncTurn = 10`).
+- At turn 11..19: `elapsedTurns = 1..9 < 10`, returns immediately.
+- At bulk jump `10 -> 115` (`targetTurn = 115`):
+  - Offscreen `!FOV` actors take exact fractional closed-form schedule-weighted catch-up and stamp `lastSyncTurn = 115`.
+  - In-FOV actors run `syncActorNeedsToTurn` with `targetTurn = 115`, applying `Math.floor((115 - 10) / 10) = 10` intervals once (`lastSyncTurn = 110`), leaving `5` turns seamlessly carried into turn `120`!
+- **Zero skip flags, zero `isBulk` conditionals, zero double-ticks!**
 
 ---
 
-### Step 2: SPOC #2 & #3 — Structured Pre-Action Affordability Gate & Action-Cost Reason Unification
+### Step 3: `ScheduleComponent` Resolution & Place Anchor System
+**File:** `src/systems/schedule.system.ts` (**Create**)
 
-#### 2.1 `src/rulesets/dnd35e/action_economy.ts` & `src/rulesets/dnd35e/magic/spell_cast_helpers.ts`
-Extend `ActionBudgetConsumptionResult` with `shortLabel?: string | undefined`:
-- `consumeStandardActionFromBudget`: when `budget.standardRemaining < 1`, return `{ allowed: false, budget, shortLabel: 'No Standard Action', reason: 'No Standard action remaining this round.' }`.
-- `consumeMoveActionFromBudget`: when `budget.moveRemaining < 1 && budget.standardRemaining < 1`, return `{ allowed: false, budget, shortLabel: 'No Move Action', reason: 'No Move (or Standard) action remaining this round.' }`.
-- `consumeSwiftActionFromBudget`: when `budget.swiftRemaining < 1`, return `{ allowed: false, budget, shortLabel: 'No Swift Action', reason: 'No Swift action remaining this round.' }`.
-- `consumeImmediateActionFromBudget`: when disallowed, return `shortLabel: 'No Immediate Action'` (or `'No Swift Action'` when on-turn).
-- `consumeActionCostFromBudget`:
-  - `'full_round'`: when `budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 5`, return `{ allowed: false, budget, shortLabel: 'No Full-Round Action', reason: 'Requires a Full-Round Action (Standard + Move, max 5-ft step).' }`.
-  - Delegates `'standard'`, `'move'`, `'swift'`, `'immediate'` so `shortLabel` and `reason` are always populated on failure.
-- `consumeSpellActionBudget` (`src/rulesets/dnd35e/magic/spell_cast_helpers.ts`): add `readonly shortLabel?: string | undefined` to return type (`'No Swift Action'`, `'No Full-Round Action'`, `'No Standard Action'`).
-- In `src/rulesets/dnd35e/equipment/item_activation.ts`, delete `consumeAbilityActionFromBudget` and call `consumeActionCostFromBudget(activeBudget, ability.actionCost)`.
+**Exports & Logic:**
+- `resolveActorScheduleBlocks(state, schedule)`: merges `campaign.schedules[schedule.templateId]?.blocks` with `schedule.customBlocks` (`customBlocks` override by `[startHour, endHour]` or replace when templateId omitted; custom-first priority on tie).
+- `matchesScheduleHourWindow(hour, startHour, endHour, hoursPerDay)`: handles both normal (`[8, 17)`) and wrap-around midnight (`[22, 6)` -> `hour >= 22 || hour < 6`) cleanly using modulo `hoursPerDay`.
+- `resolveActiveScheduleBlock(state, schedule, turnOffset?)`:
+  - Reads `WorldClockReading`, `SeasonalCalendarReading`, `WeekdayKind`, and active `festivalIds`.
+  - Evaluates all blocks matching `(hour window)` AND optional `(dayPhases)` AND `(seasons)` AND `(weekdays)` AND `(festivalOnly / festivalIds)`.
+  - Returns highest `priority` (then `customBlocks` precedence, then specificity count `festivalIds + weekdays + seasons + dayPhases`).
+- `syncAreaPlaceAnchors(state, areaId?)`:
+  - Scans active entities in `state.entities` (workshops, shops, shrines/altars, furniture with `place:*` tags, `furniture:bed`, `portal`, `roleTags`) and tiles/area tags, updating `state.colonyState.placeAnchors[areaId]` so town & colony anchors are indexed cleanly without hardcoding coordinates.
+- `bindActorSchedulePlaces(state, entityId, originHint?)`:
+  - Ensures `ScheduleComponent.boundPlaces` maps key tags (`place:home`, `place:workplace`, `place:tavern`, `place:shrine`, `occupation.placeTag`, plus any `place:*` referenced by the actor's schedule blocks) to deterministic nearest/matching `PlaceAnchorEntry` coordinates in the area (falling back to spawn home / origin coordinate for `place:home`).
+- `resolveScheduleTargetCoord(state, entityId, block)`:
+  - Resolves target `BoundPlaceAnchor` for `block.placeTag ?? defaultPlaceTagForActivity(block.activityId)` across `schedule.boundPlaces` first, then `colonyState.placeAnchors[currentAreaId]`.
 
-#### 2.2 `src/types/ruleset.types.ts` & `src/systems/lifecycle.system.ts`
-Add `IntentAffordabilityEvaluation` and `evaluateActorIntentAffordability`:
+---
+
+### Step 4: Utility AI Scorer, Hysteresis & `routine.behavior.ts`
+**Files:**
+- `src/ai/routine.behavior.ts` (**Create**)
+- `src/systems/ai.system.ts` (**Update**)
+
+**Utility Scoring & Hysteresis (`src/systems/ai.system.ts`):**
+- Preserve 100% backward compatibility:
+  - Base score per entry = `entry.utilityWeight ?? (profile.behaviors.length - index) * UTILITY_LEGACY_PRIORITY_STEP`.
+  - When `entry.considerations` is present and non-empty, evaluate each `UtilityConsideration`:
+    - Read normalized `[0..1]` `rawInput` via exhaustive `switch (consideration.kind)` (`assertNever`):
+      - `NeedDeficit`: `(max - current) / max` for `needId` (1.0 when starving/exhausted, 0 when full).
+      - `ScheduleMatch`: `1` if actor's active `ScheduleBlock.activityId` (or `activeBlock.activityId === consideration.activityId`) matches, else `0`.
+      - `ThreatProximity`: distance to closest hostile within `radius ?? DEFAULT_THREAT_PROXIMITY_RADIUS` -> `1 - dist / radius` (`0` if none).
+      - `HpRatio`: `fighter.hp / fighter.maxHp`.
+      - `AllyHpLow`: `1 - minAllyHpRatio` within `radius ?? 8`.
+      - `BondPresent`: inspects `ControllerLinkComponent` allies + `MemoryComponent.relationshipAxes` (`> 0` affinity with nearby allies within radius -> clamped `[0..1]`, cleanly `0` if none exist; ready for M204 deepening).
+      - `TraitTag`: `1` if actor `Tags` or `Traits` contains `consideration.tag`, else `0`.
+      - `FacetValue`: `(facets[facet] ?? 50) / 100`.
+      - `PlaceTagMatch`: `1` if active schedule block or actor is near `placeTag`, else `0`.
+      - `Cohesion`: fraction of nearby living squad/faction allies within radius.
+    - Evaluate response curve (`evaluateResponseCurve(rawInput, consideration)`):
+      - `Linear`: `clamp01(slope * x + (1 - slope) * 0)` -> standard linear scaled with `invert`.
+      - `Quadratic`: `clamp01(Math.pow(x, exponent))`.
+      - `Logistic`: `clamp01(1 / (1 + Math.exp(-slope * (x - midpoint))))`.
+      - `Threshold`: `x >= threshold ? 1 : 0`.
+      - Combine multiplicative/geometric mean or weighted sum cleanly (`entryScore += curvedScore * weight * UTILITY_SCORE_BASE`).
+  - **Hysteresis (`anti-thrashing`)**: if `ai.lastBehaviorId === entry.behaviorId`, add `entry.hysteresisBonus ?? DEFAULT_UTILITY_HYSTERESIS_BONUS` (only when `considerations` are active or `hysteresisBonus` is configured so legacy static-priority profiles never pin an exhausted fallback).
+  - Stamp `AIComponent.lastBehaviorId` & `AIComponent.lastUtilitySnapshot` cleanly on return!
+  - Register `routine: routineBehavior` in `BEHAVIOR_REGISTRY` and support `routineBehaviorWithState(nextState, entityId, params)` (just like `selectAndReserveLaborAction` for `labor`) so reserving labor jobs during scheduled `work` or updating `ScheduleComponent.patrolWaypointIndex` commits cleanly to returned `GameState`.
+
+**`src/systems/ai.system.ts` Utility AI Integration Snippet:**
 ```ts
-// In src/types/ruleset.types.ts:
-export interface IntentAffordabilityEvaluation {
-  readonly allowed: boolean;
-  readonly headText?: string | undefined;
-  readonly reason?: string | undefined;
-}
-// On RulesetContract:
-  evaluateActorIntentAffordability?(state: GameState, intent: Intent): IntentAffordabilityEvaluation;
-  canActorPerformIntent?(state: GameState, intent: Intent): boolean;
+const scoreConsideration = (state: GameState, entityId: EntityId, c: UtilityConsideration, ctx: UtilityEvalContext): UtilityConsiderationTrace => {
+  const rawInput = clamp01(evaluateConsiderationInput(state, entityId, c, ctx));
+  const curvedScore = clamp01(evaluateResponseCurve(rawInput, c));
+  return { kind: c.kind, rawInput, curvedScore, weight: c.weight };
+};
+
+// Per entry:
+const hasUtility = (entry.considerations?.length ?? 0) > 0 || entry.utilityWeight !== undefined;
+const baseScore = entry.utilityWeight ?? (profile.behaviors.length - index) * UTILITY_LEGACY_PRIORITY_STEP;
+const considerationTraces = (entry.considerations ?? []).map((c) => scoreConsideration(nextState, entityId, c, ctx));
+const considerationsSum = considerationTraces.reduce((sum, t) => sum + t.curvedScore * t.weight * UTILITY_SCORE_BASE, 0);
+const hysteresisApplied = hasUtility && ai.lastBehaviorId === entry.behaviorId
+  ? (entry.hysteresisBonus ?? DEFAULT_UTILITY_HYSTERESIS_BONUS)
+  : 0;
+const finalScore = baseScore + considerationsSum + facetScore + hysteresisApplied;
 ```
-```ts
-// In src/systems/lifecycle.system.ts:
-export function evaluateActorIntentAffordability(
-  state: GameState,
-  intent: Intent
-): IntentAffordabilityEvaluation {
-  const ruleset = getActiveRuleset(state);
-  if (ruleset.evaluateActorIntentAffordability) {
-    return ruleset.evaluateActorIntentAffordability(state, intent);
-  }
-  if (ruleset.canActorPerformIntent) {
-    return { allowed: ruleset.canActorPerformIntent(state, intent) };
-  }
-  return { allowed: true };
-}
+And register `routine: routineBehavior` in `BEHAVIOR_REGISTRY`, routing `entry.behaviorId === 'routine'` through `selectRoutineActionWithState(nextState, entityId, params)` (analogous to `selectAndReserveLaborAction`) so reservation/patrol state updates commit cleanly alongside `AIComponent.lastBehaviorId` & `lastUtilitySnapshot`.
 
-export function canActorPerformIntent(state: GameState, intent: Intent): boolean {
-  return evaluateActorIntentAffordability(state, intent).allowed;
-}
-```
-
-#### 2.3 `src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts` & `src/core/loop/intent_cost_resolver.ts`
-Implement `evaluateDnD35eActorIntentAffordability(state: GameState, intent: Intent): IntentAffordabilityEvaluation` in `dnd35e_turn_budget.ts`:
-- For `IntentType.Move`:
-  - Check if walking movement is still available:
-    `const canWalk = budget.canMoveFurtherThisRound && (budget.movementRemainingFt >= FEET_PER_GRID_SQUARE || budget.moveRemaining > 0 || budget.standardRemaining > 0);`
-  - If `canWalk` is `true`, return `{ allowed: true }`.
-  - If `canWalk` is `false`, check if the target step `(pos.x + intent.dx, pos.y + intent.dy)` is an in-place bump interaction against an adjacent occupant (`evaluateFootprintOccupancy`):
-    - If `occupancy.meleeTargetId !== undefined` (or blocked by a non-openable `Structural` object), delegate affordability to `consumeStandardActionFromBudget(budget)` (`'No Standard Action'`).
-    - If blocked by an entity with `ComponentType.Dialogue`, return `{ allowed: true }`.
-    - If blocked by an openable door or `ComponentType.Interactable`, delegate to `consumeActionCostFromBudget(budget, 'standard')` / `'move'`.
-    - Otherwise (actual walking movement or bumping a wall with 0 movement), return:
-      - If `budget.fiveFootStepTakenThisRound`: `{ allowed: false, headText: '5-ft Step Taken', reason: 'Cannot move further this round after taking a 5-foot step.' }`
-      - Else: `{ allowed: false, headText: '0 ft Movement', reason: 'No movement remaining this round.' }`.
-- For `IntentType.PickUp`, `IntentType.UnequipItem`, `IntentType.Interact`, and non-free `IntentType.EquipItem`:
-  - Delegate to `consumeMoveActionFromBudget(budget)` -> `{ allowed: false, headText: 'No Move Action', reason: 'No Move (or Standard) action remaining this round.' }`.
-- For `IntentType.MeleeAttack`, `IntentType.Apply`, `IntentType.UseAbility`, `IntentType.FireAimed`:
-  - Delegate every action-cost check to `consumeActionCostFromBudget(budget, cost)` so every rejection carries `headText: res.shortLabel` and `reason: res.reason`.
-  - Note: For `IntentType.UseAbility` with `CONSOLE_EFFECT_ID_PREFIX.Pool`, check `consumeActionCostFromBudget(budget, actionCost)` only when `poolAction?.kind !== 'immediate_self_status' && poolAction?.kind !== 'immediate_evade_teleport'` (or let `consumeActionCostFromBudget` check `'immediate'` / `'swift'`).
-- Make `canDnD35eActorPerformIntent(state, intent)` return `evaluateDnD35eActorIntentAffordability(state, intent).allowed`.
-- Wire `evaluateDnD35eActorIntentAffordability` onto `dnd35eRulesetContract` (`src/rulesets/dnd35e/dnd35e_ruleset.ts` and `dnd35e_lifecycle_adapter.ts`).
-- Gate `applyIntentWithCost` in `src/core/loop/intent_cost_resolver.ts`:
+**`src/ai/routine.behavior.ts` Activity Dispatch Snippet:**
 ```ts
-export function applyIntentWithCost(state: GameState, intent: Intent): ActionResult {
-  const turnTime0 = performance.now();
-  const isImmediate = 'isImmediate' in intent && intent.isImmediate;
-  if (!isImmediate) {
-    const afford = evaluateActorIntentAffordability(state, intent);
-    if (!afford.allowed) {
-      const blockedState = reportActorActionBlocked(state, intent.entityId, {
-        headText: afford.headText ?? 'No Action',
-        logMessage: afford.reason ?? 'Not enough actions remaining this round.'
-      });
-      return {
-        state: blockedState,
-        success: false,
-        energyCost: 0,
-        events: []
-      };
+switch (activityKind) {
+  case ScheduleActivityKind.Work: {
+    const preferredCoord = resolveScheduleTargetCoord(state, entityId, block);
+    const laborRes = selectAndReserveLaborAction(state, entityId, ROUTINE_WORK_SEARCH_RADIUS, {
+      ...(preferredCoord ? { preferredTargetCoord: preferredCoord } : {}),
+      ...(block.jobTypeId ?? laborProfile?.primaryJobTypeId ? { preferredJobTypeId: block.jobTypeId ?? laborProfile?.primaryJobTypeId } : {})
+    });
+    if (laborRes.intent !== null) return laborRes;
+    return moveTowardTargetOrFallback(laborRes.state, entityId, preferredCoord, true);
+  }
+  case ScheduleActivityKind.Eat: {
+    const edibleId = findEdibleInventoryItemId(state, entityId);
+    if (edibleId !== undefined) {
+      return { state, intent: { type: IntentType.Apply, entityId, verb: PsychologyVerb.Eat, target: { type: 'item', itemEntityId: edibleId } } };
     }
+    const mealCoord = resolveScheduleTargetCoord(state, entityId, block, [PlaceTagTavern, PlaceTagHome]);
+    return arriveAndApplyMeal(state, entityId, mealCoord);
   }
-
-  const posBefore = getComponent(state, intent.entityId, ComponentType.Position);
-  const result = dispatchAction(state, intent);
+  case ScheduleActivityKind.Worship:
+    return navigateAndInteractWithTagOrAltar(state, entityId, resolveScheduleTargetCoord(state, entityId, block, [PlaceTagShrine]), PsychologyVerb.Pray);
+  case ScheduleActivityKind.Sleep:
+    return navigateAndRestAtAnchor(state, entityId, resolveScheduleTargetCoord(state, entityId, block, [PlaceTagHome]));
+  case ScheduleActivityKind.Patrol:
+    return advancePatrolWaypointStep(state, entityId, schedule);
+  case ScheduleActivityKind.Socialize:
+  case ScheduleActivityKind.Leisure:
+    return navigateAndMingleAtAnchor(state, entityId, resolveScheduleTargetCoord(state, entityId, block, [PlaceTagTavern]), pos);
+}
 ```
-Look at that `isRejectedAttempt` check in `applyIntentWithCost`:
-Previously, when an action failed inside `dispatchAction` (e.g., `processMoveIntent` bumping into a wall and calling `addMessage`, or `processApplyIntent` saying `"That is out of reach."`, or `executeDnD35eSpellCast` failing with `"Out of range"`), `nextState !== state` was **true** because `state.messages` changed! And then `applyIntentWithCost` called `resolveActionEnergyCost(nextState, intent, baseCost, state)` which **consumed the player's Move or Standard action on a failed wall bump or out-of-reach click!**
-Wait — let's verify how `processMoveIntent` and `action.registry.ts` work today!
-Let's check `src/actions/action.registry.ts` before finalizing that detail.
 
 ---
 
-### Step 3: SPOC #4 — Fix Bump-Attack Budget, Reaction Ordering & Structural Strike Check
+### Step 5: Analytical LOD Catch-Up SPOC & 3 Wake Boundary Integrations
+**Files:**
+- `src/systems/physics/chunk_catchup.ts` (**Extend** — export `applyAnalyticalActorCatchUp(state, candidateEntityIds?)`)
+- `src/systems/map/chunk_streaming.ts` (**Update** — after `wakeEntitiesForChunks`, call `applyAnalyticalActorCatchUp(nextState, wokenEntityIds)` when waking evicted chunk actors)
+- `src/systems/map.system.ts` (**Update** — call `syncAreaPlaceAnchors` + `bindActorSchedulePlaces` after waking area entities; call `applyAnalyticalActorCatchUp(nextState)` **after** `updateExploredTiles(nextState)` so `state.cachedFov` accurately reflects player's landing FOV!)
+- `src/core/simulation_cadence.ts` (**Update** — replace `processActorPsychologyTick(nextState, 1)` with `syncAllActorsNeedsToTurn(nextState, globalTurn)` + `evaluateAllActorsPsychologyMood(nextState)`)
+- `src/systems/world_time_skip.ts` (**Update** — `stepBulkMacroCadence` calls `evaluateAllActorsPsychologyMood(stepped)` instead of `processActorPsychologyTick`; `advanceWorldTimeBulk` & `advanceWorldTimeBulkAsync` call `processHungerTick` then `applyAnalyticalActorCatchUp(nextState)` at completion)
 
-In `src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts` (`resolveDnD35eMeleeAttack`):
-1. Immediately after `if (!attackerFighter) return { state, success: false };`:
-   - If `options?.enforceReach === true`: check `isTargetWithinMeleeReach(state, attackerId, defenderId)`. If `!reachCheck.inReach`, return:
-     ```ts
-     return {
-       state: reportActorActionBlocked(state, attackerId, {
-         headText: 'Out of Reach',
-         logMessage: `Target is out of melee reach (${reachCheck.distanceFt} ft; reach ${reachCheck.band.maxReachFt} ft).`
-       }),
-       success: false
-     };
-     ```
-2. Evaluate attacker pre-reaction eligibility (`preAttackerData`, `preAttackerEval`, `preActionBudget`) **before** both `!targetFighter && targetStructural` and `evaluateOffTurnImmediateReactions`:
-   ```ts
-   const preAttackerData = resolveEffectiveEntityDataWithOverlays(
-     getDnD35EntityData(state, attackerId),
-     getComponent(state, attackerId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined
-   );
-   const preAttackerEval = evaluateDnD35eEntityDAG(state, attackerId);
-   if (preAttackerEval && !preAttackerEval.canAttack) {
-     return {
-       state: reportActorActionBlocked(state, attackerId, {
-         headText: 'Total Defense',
-         logMessage: 'Cannot attack while in Total Defense stance!',
-         logCategory: MessageLogCategory.CombatMiss
-       }),
-       success: false
-     };
-   }
-   const preActionBudget =
-     preAttackerData.actionBudget ??
-     (state.engineMode === EngineMode.RTwP ? hydrateEntityRoundActionBudget(state, attackerId) : undefined);
-   if (options?.skipActionBudgetCheck !== true && preActionBudget && preActionBudget.standardRemaining < 1) {
-     return {
-       state: reportActorActionBlocked(state, attackerId, {
-         headText: 'No Standard Action',
-         logMessage: 'No Standard action remaining this round.'
-       }),
-       success: false
-     };
-   }
-   ```
-3. In the `!targetFighter && targetStructural` block:
-   - If `options?.allowStructuralTarget === false`, return `reportActorActionBlocked` with `headText: 'Invalid Target'`.
-   - When `options?.skipActionBudgetCheck !== true && preActionBudget`, consume the Standard action from `preActionBudget` via `consumeStandardActionFromBudget(preActionBudget)` and persist `actionBudget` on `attackerId` so structural strikes properly spend the attacker's Standard Action.
+**Integration Snippets (`simulation_cadence.ts`, `world_time_skip.ts`, `map.system.ts`, `chunk_catchup.ts`):**
+```ts
+// simulation_cadence.ts (processTier2LocalCadence):
+if (didGlobalTurnAdvance && globalTurn % LOCAL_NARRATIVE_TICK_INTERVAL === 0) {
+  nextState = tickPendingKnowledge(nextState);
+  nextState = tickPendingRumors(nextState);
+  nextState = cullStaleAndConfirmedRumors(nextState);
+  nextState = processPersonalitySystem(nextState);
+  nextState = syncAllActorsNeedsToTurn(nextState, globalTurn);
+  nextState = evaluateAllActorsPsychologyMood(nextState);
+}
 
----
+// world_time_skip.ts (stepBulkMacroCadence):
+if (t % LOCAL_NARRATIVE_TICK_INTERVAL === 0) {
+  stepped = tickPendingKnowledge(stepped);
+  stepped = tickPendingRumors(stepped);
+  stepped = cullStaleAndConfirmedRumors(stepped);
+  stepped = processPersonalitySystem(stepped);
+  stepped = evaluateAllActorsPsychologyMood(stepped);
+}
+// End of advanceWorldTimeBulk / advanceWorldTimeBulkAsync:
+if (playerId !== undefined && advanced > 0) {
+  nextState = processHungerTick(nextState, playerId, advanced * STANDARD_ENERGY_PER_TURN);
+}
+if (advanced > 0) {
+  nextState = applyAnalyticalActiveGridCatchUp(nextState, advanced);
+  nextState = applyAnalyticalActorCatchUp(nextState);
+  nextState = flushMacroWorldSyncForBulkTurns(nextState);
+}
 
-### Step 4: Unify Tier 1 & Tier 2 Resource-Exhaustion & Blocked-Action Callers
+// map.system.ts (tail of processChangeAreaIntent):
+nextState = syncAreaPlaceAnchors(nextState);
+for (const wakeId of nextState.entities) {
+  if (getComponent(nextState, wakeId, ComponentType.Schedule) !== undefined) {
+    nextState = bindActorSchedulePlaces(nextState, wakeId);
+  }
+}
+const exploredState = updateExploredTiles(nextState);
+const caughtUpState = applyAnalyticalActorCatchUp(exploredState);
+return { state: caughtUpState, success: true };
+```
 
-Route all blocked-action and resource-exhaustion branches through `reportActorActionBlocked`:
-1. **`src/systems/movement.system.ts`**:
-   - Wall / chasm / deep water collision (lines 316–319): `headText: 'Blocked'`, `logMessage: 'Ouch! You bumped into ${obstacleName}.'`, `logCategory: MessageLogCategory.CombatHit`.
-   - Solid non-swappable blocker entity (lines 467–469): `headText: 'Blocked'`, `logMessage: 'Something is in the way.'`, `logCategory: MessageLogCategory.CombatHit`.
-2. **`src/systems/apply.system.ts`**:
-   - Out of interaction reach (line 221): `headText: 'Out of Reach'`, `logMessage: 'That is out of reach.'`.
-   - `command` non-companion (line 280): `headText: 'Invalid Target'`.
-   - `talk` no target (line 299): `headText: 'No Target'`.
-   - `attack` no target (line 326): `headText: 'No Target'`.
-   - `shove` no target (line 365) / immovable (line 373) / no leverage (line 404): `headText: 'No Target'` / `'Immovable'` / `'Cannot Shove'`.
-   - Unmatched fallback (line 711): `headText: 'Cannot Use'`, `logMessage: 'Nothing interesting happens.'`.
-3. **`src/systems/zap.system.ts`**:
-   - `!wandGate.allowed` (lines 94–106): `reportActorActionBlocked` with `headText: 'Activation Failed'`.
-   - `currentCharges <= 0` (lines 113–122): `reportActorActionBlocked` with `headText: '0 Charges'`, `logMessage: 'The ${itemDef.name} is out of charges!'`.
-4. **`src/rulesets/dnd35e/equipment/item_activation.ts`**:
-   - Action cost unavailable: `headText: actRes.shortLabel ?? 'No Action'`.
-   - Insufficient item charges: `headText: '${currentCharges}/${maxCharges} Charges'`.
-5. **`src/rulesets/dnd35e/combat/maneuver_resolver.ts`**:
-   - Initiation condition not met: `headText: 'Condition Unmet'`.
-   - Action cost unavailable: `headText: costRes.shortLabel ?? 'No Action'`.
-   - Not a known stance: `headText: 'Unknown Stance'`.
-   - Maneuver not granted: `headText: 'Not Granted'`.
-   - Total Defense: `headText: 'Total Defense'`.
-   - Out of reach: `headText: 'Out of Reach'`.
-6. **`src/rulesets/dnd35e/combat/pool_ability_resolver.ts`**:
-   - Breath weapon recharging: `headText: 'Recharging'`.
-   - No spell slot to sacrifice: `headText: 'No Spell Slots'`.
-   - Action cost unavailable: `headText: actionRes.shortLabel ?? 'No Action'`.
-   - Insufficient alternate pool fuel: `headText: '${totalAvailable}/${alternatePoolCost} Uses'`.
-   - Pool uses exhausted: `headText: '0/${maxUses} Uses'`.
-7. **`src/rulesets/dnd35e/magic/spell_cast_resolver.ts` & `src/rulesets/dnd35e/magic/spell_cast_helpers.ts`**:
-   - `planMetamagicSubstitutions`: include `shortLabel?: string` (`'0 Charges'` for depleted metamagic rod, `'No Uses'` for insufficient DMM pool uses) and route `!subPlan.ok` through `reportActorActionBlocked`.
-   - `!metaValidation.valid`: `headText: 'Invalid Metamagic'`.
-   - Out of range (`distTiles > maxRangeTiles`): `headText: 'Out of Range'`.
-   - `!actionRes.allowed`: `headText: actionRes.shortLabel ?? 'No Action'`.
-   - Ability sacrifice unaffordable: `headText: 'Low Ability Score'`.
-   - `!slotRes.ok`: `headText: 'No Spell Slots'`.
-8. **`src/rulesets/dnd35e/combat/charge_resolver.ts`**:
-   - `validateChargeLine`: include `shortLabel?: string` on `ChargeValidationResult` (`'No Full-Round Action'`, `'Total Defense'`, `'Cannot Charge'`, `'Too Close'`, `'Out of Range'`, `'Path Blocked'`) and route both `initiateDnD35eChargeTargeting` and `executeDnD35eChargeAction` failures through `reportActorActionBlocked`.
-9. **`src/rulesets/dnd35e/magic/channel_spell.ts` & `src/rulesets/dnd35e/combat/harrier_orders.ts` & `src/rulesets/dnd35e/magic/psionics_resolver.ts` & `src/rulesets/dnd35e/magic/incarnum.ts`**:
-   - Route missing action budget (`shortLabel`), missing spell slots (`'No Spell Slots'`), missing melee weapon (`'No Melee Weapon'`), out of range (`'Out of Range'`), and insufficient Power Points (`'No Power Points'`) through `reportActorActionBlocked`.
+**Critical Visibility Invariant:**
+In `applyAnalyticalActorCatchUp(state, candidateEntityIds?)`:
+- For each candidate actor with `ScheduleComponent` or `NeedsComponent`:
+  - `isVisibleToPlayer = pos !== undefined && isTileKeyInFov(state, pos.x, pos.y, pos.z ?? 0)` (note: `state.cachedFov` is populated whenever player FOV has run).
+  - If **offscreen** (`!isVisibleToPlayer`) and actor is non-player, alive, has `ScheduleComponent`, and is not actively hostile/in-combat:
+    - Resolve active block at `state.globalTurn` via `resolveActiveScheduleBlock`.
+    - Relocate actor deterministically onto `resolveScheduleTargetCoord` (or nearest free walkable adjacent tile) and update `spatialIndex`!
+    - Sync `NeedsComponent` via `syncActorNeedsToTurn(state, entityId, state.globalTurn, { offscreenSchedule: schedule })` (closed-form schedule-weighted estimate).
+  - If **onscreen** (`isVisibleToPlayer`) or player actor:
+    - Never teleport!
+    - Sync `NeedsComponent` monotonically via `syncActorNeedsToTurn(state, entityId, state.globalTurn)`.
 
 ---
 
-### Step 5: Authentic Live-Pipeline Verification (`Rule #22`), SSOT Sync & 8-Stage Pipeline
+### Step 6: Spawner, Loader & Save/Hydration Plumbing
+**Files:**
+- `src/core/ecs/ecs_spawner.ts` (**Update** — resolve `scheduleId` precedence: `template.scheduleId` -> `occupation?.defaultScheduleTemplateId` -> if `template.scheduleOverrides` alone, still create `ScheduleComponent`; bind initial `boundPlaces` if `placeAnchors` exist; stamp initial `NeedsComponent.lastSyncTurn = state.globalTurn ?? 0`).
+- `src/core/loader.ts` (**Update** — fetch optional `schedules.json`, fallback `{}`).
+- `src/core/save.ts` (**Update** — strip transient `AIComponent.lastUtilitySnapshot` in `serializeGameState` across active, dormant area, persistent, and evicted chunk entities; normalize `placeAnchors: colony?.placeAnchors ?? {}` in `normalizeColonyStateForV1`).
 
-1. Create `tests/phase52_m200_action_feedback.test.ts` testing through live Console & Cartridge pipelines (`applyCharacterCreationToPlayer`, `onDnD35eActorTurnStart`, `applyIntentWithCost`):
-   - **Test 1 — Bump-Attack with 0 Standard Actions (`SPOC #1, #3, #4`):**
-     - Player spends Standard action, still has Move + Swift actions remaining, and bump-attacks an adjacent enemy with *Abrupt Jaunt* (`immediate_evade_teleport`) armed.
-     - Asserts `ROT.RNG.getState()` is 100% identical before and after the blocked bump-attack.
-     - Asserts the defender's `before_melee_attack` immediate reaction does **not** fire (defender stays at original position with full pool charges).
-     - Asserts player's turn remains open (`energyCost === 0`, Move and Swift actions preserved).
-     - Asserts `state.visualEffects` contains an `above_actor` effect with `content: 'No Standard Action'` and `dedupeKey: "blocked:${playerId}"`, and repeating the blocked bump replaces the effect in-place (`visualEffects.length === 1`) and increments the Chronicle message count (`count === 2`).
-   - **Test 2 — Pre-Action Affordability Gate for Console Actions (`PickUp`, `EquipItem`, `Apply`, `Move`):**
-     - Player with `0` Move and `0` Standard actions (1 Swift action remaining) attempts `PickUp`, `EquipItem`, `Apply` (open door), and `Move`.
-     - Asserts inventory, equipment, door state, and position are **not** mutated, the player's turn does **not** prematurely end (`energyCost === 0`, Swift action remains usable), and `"No Move Action"` / `"No Standard Action"` / `"0 ft Movement"` `above_actor` feedback is emitted.
-   - **Test 3 — Multi-Tile Footprint Centering & Held-Key Deduplication:**
-     - Large (`2x2`) actor emits blocked feedback (`"Blocked"` on wall collision); asserts `visualEffects[0].x === pos.x + 0.5`, `visualEffects[0].y === pos.y`, and `anchor === 'above_actor'`.
-   - **Test 4 — Resource Exhaustion & Blocked Actions Across Spell, Pool, Maneuver, Charge, Item & Wand Zap:**
-     - Live checks for `"No Spell Slots"`, `"Out of Range"`, `"0/1 Uses"` (exhausted pool), `"Not Granted"` (ungranted maneuver), `"Total Defense"`, `"Path Blocked"` / `"Too Close"` (Charge), `"0 Charges"` (0-charge wand zap), and `"Out of Reach"` (`Apply`).
-2. Register `src/systems/feedback.system.ts` in `docs/ssot/ssot_console.json`, update `docs/ssot/ssot_console.json` / `docs/ssot/ssot_dnd35e.json` entry points (`evaluateActorIntentAffordability`, `evaluateDnD35eActorIntentAffordability`), regenerate `docs/SSOT_CONSOLE.md` and `docs/SSOT_DND35E.md` via `bun scripts/map-codebase.ts`, update `docs/MILESTONES.md`, and run all 8 stages of `./verify.sh`.
+---
+
+### Step 7: Editor, Validators, Prompt-Kit & SSOT Registries
+**Files:**
+- `src/constants/campaign.constants.ts` (`AUTHORING_LEVELS.schedules = 'Blueprint'`)
+- `src/rendering/editor/editor_config.ts` (`CAMPAIGN_CATEGORY_META.schedules = { groupId: 'actors', label: 'Schedules' }`)
+- `src/editor/reference_index.ts` (add `'schedule'` reference kind; map `EntityTemplate.scheduleId`, `Occupation.defaultScheduleTemplateId`, etc.)
+- `src/rendering/ui/ui_utils.ts` (handle `'schedule'` in `resolveOptionsByKind`)
+- `src/editor/campaign_validator.ts` & `src/editor/validator/entity.validator.ts` (`KNOWN_COMPONENT_TYPE_MAP[ComponentType.Schedule] = true`, validate schedule template refs, hour ranges, utility consideration facet/need refs)
+- `src/editor/workspace_file_service.ts` & `src/editor/blank_slate_campaign.ts` (`schedules.json` persistence + empty `{}` slate)
+- `scripts/run-validator.ts` & `scripts/generate-ai-prompt-kit.ts` & `docs/ssot/ssot_console.json`
+
+---
+
+### Step 8: Developer Debug Inspector (`DebugOverlay.tsx`)
+**File:** `src/rendering/ui/modals/DebugOverlay.tsx` (**Update**)
+- Under cursor inspection (`cursorX`, `cursorY`, `cursorZ`), inspect actors with `AIComponent` / `ScheduleComponent` and render their `lastUtilitySnapshot` (chosen behavior, final score, consideration breakdown: `kind: raw -> curved × weight`) and active `ScheduleComponent` block (`activityId`, `currentBlockLabel`, bound place coords). Zero HUD/live canvas clutter (`UIMode.Debug` only).
+
+---
+
+### Step 9: Tier 3 Campaign Content (`shroudgarde` Showcase + `default` Minimal Test Fixtures)
+**Files:**
+- `public/data/campaigns/default/schedules.json` (**Create** — minimal `villager_daily` fixture), `ai.json`, `occupations.json`, `entities.json` (ensure `quarry_mason` or test villager cleanly carries minimal utility/schedule fixture without altering existing combat mob profiles).
+- `public/data/campaigns/shroudgarde/schedules.json` (**Create** — `town_guard_shift`, `innkeeper_daily`, `smith_daily`, `villager_daily`, including seasonal/weekday/festival blocks), `rules.json` (`calendarFestivals`), `ai.json` (utility-scored `village_guard_utility`, `town_resident_utility`), `occupations.json` (`defaultScheduleTemplateId` + `placeTag`), `entities.json` (attach `place:*` tags to village shrines/beds/hearths/forges/tavern tables and town schedules to `constable_derek`, `barkeep_bertram`, `villager_subverted`), `areas.json` (ensure starting town hub spawns tagged place anchors / furniture cleanly).
+
+---
+
+### Step 10: Live-Pipeline Test Suite (`tests/phase53_m202_utility_ai_schedules.test.ts`)
+Per `Rule #22`, tests exercise live `loadCampaignFromDisk`, `buildGameState`, `spawnEntity`, `processAITurn`, `applyAction`, `advanceWorldTimeBulk`, `processChangeAreaIntent`, `updateStreamingWorldWindow`, `serializeGameState`, and `deserializeGameState`:
+1. **Response Curves & Backward Compatibility:** All 4 `ResponseCurveKind` curves (`Linear`, `Quadratic`, `Logistic`, `Threshold`) + hysteresis anti-thrashing + legacy `behaviors` ordering invariance without `considerations`.
+2. **Schedule Matching:** Modulo-24h windows (including wrap-around midnight `[22, 6)`), `dayPhases`, `seasons`, `WeekdayKind` cycles, and `RulesConfig.calendarFestivals` precedence + `EntityTemplate.scheduleOverrides` > `scheduleId` > `occupation.defaultScheduleTemplateId`.
+3. **3D HPA* Routine Navigation & Real Verbs:** Multi-step movement & real `IntentType.Apply` (`eat`, `pray`, `work` blackboard job / workplace tending, `sleep` bed recovery, `patrol` multi-waypoint loop).
+4. **Zero-Guard Needs & 3-Boundary Analytical Catch-Up:**
+   - Needs monotonicity (`lastSyncTurn`) across active turns + `advanceWorldTimeBulk` -> zero double-ticking.
+   - Offscreen (`!FOV`) NPC teleports analytically onto bound scheduled `place:*` anchor + closed-form schedule-weighted needs on bulk time skip, area re-entry (`processChangeAreaIntent`), and chunk wake (`updateStreamingWorldWindow`).
+   - Onscreen (`in FOV`) NPC never teleports during bulk skip and updates closed-form needs cleanly.
+5. **Save Normalization & Debug Telemetry:** `lastUtilitySnapshot` is populated by `processAITurn`, stripped in `serializeGameState`, and preserved cleanly across `ScheduleComponent` save/load roundtrips.
+
+---
+
+## 4. Verification Checklist (Post-Implementation `AGENTS.md` §1 Steps 8–12)
+1. Audit generated code against `./docs/implementation_plan.md` & `AGENTS.md` Rules #10–23.
+2. Execute full 8-stage pipeline: `verify.sh` / individual checks (`tsc --noEmit`, `format`, `lint`, `lint:arch`, `lint:deadcode`, `bun test`, `build`, `scripts/run-validator.ts`).
+3. Re-verify Cascading Effects Matrix & inspect `docs/ssot/ssot_console.json` -> regenerate `docs/SSOT_CONSOLE.md` via `bun scripts/map-codebase.ts`.
+4. Update `docs/ARCHITECTURE.md`, `docs/MILESTONES.md`, and suggest a concrete manual play-test scenario in `shroudgarde`.

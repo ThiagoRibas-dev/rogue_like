@@ -851,6 +851,35 @@ function main() {
   xrefMd += '## 28. World Events (`world_events.json`)\n\n';
   xrefMd += 'Standalone string pools for area and faction narrative chronicles.\n\n';
 
+  // 29. Need Definitions
+  xrefMd += '## 29. Need Definitions (`need_definitions.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `exemptTagsAny[]`, `optInTagsAny[]` | Tag keys (e.g., `type:undead`, `type:construct`) |\n';
+  xrefMd += '| `driverParams.requiredTag` | Entity/tile tag key in `tag_registry.json` |\n';
+  xrefMd += '| `thoughtTriggers[].thoughtSlot` | Key in `rules.psychology.thoughtDefinitions` or built-in slots |\n\n';
+
+  // 30. Job Types
+  xrefMd += '## 30. Job Types (`job_types.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `validationRule.requiredTileTags[]` | Tile tags in `tiles.json` / `tag_registry.json` |\n';
+  xrefMd += '| `requiredToolTag`, `tags[]` | Registered in `tag_registry.json` |\n\n';
+
+  // 31. Occupations
+  xrefMd += '## 31. Occupations (`occupations.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `primaryJobTypeId`, `secondaryJobPriorities` | Must be keys in `job_types.json` or built-in jobs |\n';
+  xrefMd += '| `preferenceTags[]` | Tag keys (e.g., `job:*`, `hobby:*`, `material:*`) |\n\n';
+
+  // 32. Preference Pools
+  xrefMd += '## 32. Preference Pools (`preference_pools.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `matchTagsAny[]` | Entity tags |\n';
+  xrefMd += '| `matchFactionIds[]` | Keys in `factions.json` |\n\n';
+
   // --- Heuristic Synchronization Check ---
   const expectedXrefFiles = categoryKeys
     .filter((k) => k !== 'triggerBuckets' && k !== 'systemContent') // Runtime / ruleset-level generated
@@ -882,13 +911,15 @@ function main() {
   rulesMd += 'Phase 0 (no dependencies):\n';
   rulesMd += '  manifest.json, theme.json, advancement.json\n';
   rulesMd += '  tiles.json, factions.json, status.json\n';
-  rulesMd += '  tag_registry.json, fields.json\n';
+  rulesMd += '  tag_registry.json, fields.json, need_definitions.json, job_types.json\n';
   rulesMd += '  trait_registry.json, encounter_profiles.json\n';
   rulesMd += '  rules.json (depends on tiles for palette indirectly)\n\n';
   rulesMd += 'Phase 1 (depends on Phase 0):\n';
   rulesMd += '  effects.json (depends on status.json)\n';
   rulesMd += '  ai.json\n';
-  rulesMd += '  entities.json (depends on factions, ai, tag_registry, trait_registry, dialogues)\n\n';
+  rulesMd += '  occupations.json (depends on job_types.json)\n';
+  rulesMd += '  preference_pools.json (depends on factions.json, tag_registry.json)\n';
+  rulesMd += '  entities.json (depends on factions, ai, occupations, preference_pools, tag_registry, trait_registry, dialogues)\n\n';
   rulesMd += 'Phase 2 (depends on Phase 0+1):\n';
   rulesMd += '  items.json (depends on effects, status, tag_registry)\n';
   rulesMd += '  areas.json (depends on tiles, entities, encounter_profiles, tag_registry)\n';

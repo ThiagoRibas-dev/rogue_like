@@ -40,6 +40,34 @@ async function parseOptionalResponse<T>(res: Response, filename: string, fallbac
 }
 
 /**
+ * Normalizes a legacy or installed `CampaignData` record by backfilling optional M201 registries
+ * and rebuilding `triggerBuckets`, then validates it through `CampaignDataSchema`.
+ *
+ * @param installedCampaign Raw campaign record retrieved from IndexedDB storage.
+ * @returns Schema-validated (or defensively normalized) `CampaignData`.
+ */
+export function normalizeInstalledCampaignData(installedCampaign: CampaignData): CampaignData {
+  const normalizedInput = {
+    ...installedCampaign,
+    personalityGeneration: installedCampaign.personalityGeneration ?? {},
+    needDefinitions: installedCampaign.needDefinitions ?? {},
+    jobTypes: installedCampaign.jobTypes ?? {},
+    occupations: installedCampaign.occupations ?? {},
+    preferencePools: installedCampaign.preferencePools ?? {},
+    triggerBuckets: buildTriggerBuckets(installedCampaign.triggers)
+  };
+  const parsedInstalled = CampaignDataSchema.safeParse(normalizedInput);
+  if (parsedInstalled.success) {
+    return parsedInstalled.data;
+  }
+  console.warn(
+    `Installed campaign "${installedCampaign.manifest.name}" failed strict schema validation; using normalized fallback.`,
+    parsedInstalled.error
+  );
+  return normalizedInput;
+}
+
+/**
  * Loads and validates all JSON files for a given campaign ID.
  * @param campaignId The ID of the campaign to load (e.g., 'default')
  * @returns A promise that resolves to the fully populated and validated CampaignData
@@ -67,8 +95,7 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
           `but the engine expects v${CURRENT_SCHEMA_VERSION}. It loaded successfully, but some features may not work.`
       );
     }
-    installedCampaign.triggerBuckets = buildTriggerBuckets(installedCampaign.triggers);
-    return hydrateCampaignSpritePacks(installedCampaign);
+    return hydrateCampaignSpritePacks(normalizeInstalledCampaignData(installedCampaign));
   }
 
   const basePath = `${import.meta.env.BASE_URL}data/campaigns/${campaignId}`;
@@ -107,7 +134,12 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
     'rumor_propagation.json',
     'nemesis_hierarchies.json',
     'relationship_thresholds.json',
-    'trigger_templates.json'
+    'trigger_templates.json',
+    'personality_generation.json',
+    'need_definitions.json',
+    'job_types.json',
+    'occupations.json',
+    'preference_pools.json'
   ] as const;
 
   try {
@@ -152,14 +184,29 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       identityGeneration
     ] = await Promise.all(requiredResponses.map((res) => res.json()));
 
-    const [knowledgePropagation, rumorPropagation, nemesisHierarchies, relationshipThresholds, triggerTemplates] =
-      await Promise.all([
-        parseOptionalResponse(optionalResponses[0]!, 'knowledge_propagation.json', []),
-        parseOptionalResponse(optionalResponses[1]!, 'rumor_propagation.json', []),
-        parseOptionalResponse(optionalResponses[2]!, 'nemesis_hierarchies.json', {}),
-        parseOptionalResponse(optionalResponses[3]!, 'relationship_thresholds.json', []),
-        parseOptionalResponse(optionalResponses[4]!, 'trigger_templates.json', {})
-      ]);
+    const [
+      knowledgePropagation,
+      rumorPropagation,
+      nemesisHierarchies,
+      relationshipThresholds,
+      triggerTemplates,
+      personalityGeneration,
+      needDefinitions,
+      jobTypes,
+      occupations,
+      preferencePools
+    ] = await Promise.all([
+      parseOptionalResponse(optionalResponses[0]!, 'knowledge_propagation.json', []),
+      parseOptionalResponse(optionalResponses[1]!, 'rumor_propagation.json', []),
+      parseOptionalResponse(optionalResponses[2]!, 'nemesis_hierarchies.json', {}),
+      parseOptionalResponse(optionalResponses[3]!, 'relationship_thresholds.json', []),
+      parseOptionalResponse(optionalResponses[4]!, 'trigger_templates.json', {}),
+      parseOptionalResponse(optionalResponses[5]!, 'personality_generation.json', {}),
+      parseOptionalResponse(optionalResponses[6]!, 'need_definitions.json', {}),
+      parseOptionalResponse(optionalResponses[7]!, 'job_types.json', {}),
+      parseOptionalResponse(optionalResponses[8]!, 'occupations.json', {}),
+      parseOptionalResponse(optionalResponses[9]!, 'preference_pools.json', {})
+    ]);
 
     const rulesetId =
       typeof (manifest as Record<string, unknown>)['rulesetId'] === 'string'
@@ -202,6 +249,11 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       encounterProfiles,
       traitRegistry,
       identityGeneration,
+      personalityGeneration,
+      needDefinitions,
+      jobTypes,
+      occupations,
+      preferencePools,
       knowledgePropagation,
       rumorPropagation,
       nemesisHierarchies,

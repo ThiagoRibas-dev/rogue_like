@@ -7,6 +7,8 @@ import { resolveCurrencyConfig, resolveItemBaseValueInBaseUnits } from '../syste
 import { ComponentType } from '../types/components.types.ts';
 import type { ShopComponent, MemoryComponent } from '../types/components.types.ts';
 import { getEffectiveStandingBetween } from './faction.ts';
+import { FacetBindingKey, RelationshipAxisKey } from '../constants/personality.constants.ts';
+import { resolveBoundFacetValue } from './psychology_facets.ts';
 
 /**
  * Economic penalty markup applied when a merchant's supplier hierarchy has a top-tier vacancy.
@@ -224,8 +226,18 @@ export function getTradePriceBreakdown(
     }
 
     if (memory.facets) {
-      const greedy = memory.facets['greedy'] ?? PERSONALITY_FACET_NEUTRAL_VAL;
-      const generous = memory.facets['generous'] ?? PERSONALITY_FACET_NEUTRAL_VAL;
+      const greedy = resolveBoundFacetValue(
+        memory.facets,
+        state.campaign.rules.psychology,
+        FacetBindingKey.TradeGreed,
+        PERSONALITY_FACET_NEUTRAL_VAL
+      );
+      const generous = resolveBoundFacetValue(
+        memory.facets,
+        state.campaign.rules.psychology,
+        FacetBindingKey.TradeGenerosity,
+        PERSONALITY_FACET_NEUTRAL_VAL
+      );
       const greedyModifier = (greedy - PERSONALITY_FACET_NEUTRAL_VAL) / PERSONALITY_FACET_PRICE_DIVISOR;
       const generousModifier = -(generous - PERSONALITY_FACET_NEUTRAL_VAL) / PERSONALITY_FACET_PRICE_DIVISOR;
       const personalityDelta = greedyModifier + generousModifier;
@@ -237,10 +249,10 @@ export function getTradePriceBreakdown(
     }
 
     if (memory.relationshipAxes) {
-      const loyalty = memory.relationshipAxes['loyalty'] ?? 0;
-      const fear = memory.relationshipAxes['fear'] ?? 0;
-      const debt = memory.relationshipAxes['debt'] ?? 0;
-      const resentment = memory.relationshipAxes['resentment'] ?? 0;
+      const loyalty = memory.relationshipAxes[RelationshipAxisKey.Loyalty] ?? 0;
+      const fear = memory.relationshipAxes[RelationshipAxisKey.Fear] ?? 0;
+      const debt = memory.relationshipAxes[RelationshipAxisKey.Debt] ?? 0;
+      const resentment = memory.relationshipAxes[RelationshipAxisKey.Resentment] ?? 0;
 
       let relationshipDelta = 0;
       if (loyalty > 0) relationshipDelta -= loyalty / RELATIONSHIP_AXIS_PRICE_DIVISOR;

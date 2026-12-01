@@ -1,10 +1,10 @@
 import type { EntityId } from './game-state.types.ts';
 
-/** Canonical terrain/object designation kinds tracked on the spatial colony overlay. */
-export type DesignationKind = 'mine' | 'chop' | 'haul' | 'build' | 'harvest' | 'channel';
+/** Open spatial terrain/object designation identifier (seeded canonical defaults + Tier 3 `job_types.json`). */
+export type DesignationKind = string;
 
-/** Canonical labor skill categories scored by autonomous laborer AI. */
-export type LaborKind = 'mining' | 'chopping' | 'hauling' | 'building' | 'harvesting' | 'crafting';
+/** Open labor job type identifier (seeded canonical defaults + Tier 3 `job_types.json`). */
+export type LaborKind = string;
 
 /** Supported workshop crafting bill repeat policies. */
 export type BillRepeatMode = 'do_x_times' | 'maintain_stock' | 'forever';

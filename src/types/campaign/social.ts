@@ -202,3 +202,28 @@ export const RelationshipThresholdSchema = z.object({
 });
 /** Inferred type for a relationship threshold definition. */
 export type RelationshipThreshold = z.infer<typeof RelationshipThresholdSchema>;
+
+/** Zod schema for one candidate entry rolled by a seeded preference pool. */
+export const PreferenceRollCandidateSchema = z.object({
+  tag: z.string().min(1),
+  kind: z.enum(['affinity', 'taboo', 'attraction', 'excluded_attraction']).default('affinity'),
+  weightRange: z.tuple([z.number().int().min(-100).max(100), z.number().int().min(-100).max(100)]).optional()
+});
+/** Inferred type for a preference roll candidate. */
+export type PreferenceRollCandidate = z.infer<typeof PreferenceRollCandidateSchema>;
+
+/** Zod schema defining a layered species/culture/individual preference generation pool. */
+export const PreferencePoolDefinitionSchema = z.object({
+  id: z.string().min(1),
+  layer: z.enum(['species', 'culture', 'individual', 'composite']).default('individual'),
+  matchTagsAny: z.array(z.string()).default([]),
+  matchFactionIds: z.array(z.string()).default([]),
+  baseAffinities: z.record(z.string(), z.number().int().min(-100).max(100)).default({}),
+  baseTabooTags: z.array(z.string()).default([]),
+  baseAttractionTags: z.array(z.string()).default([]),
+  baseExcludedAttractionTags: z.array(z.string()).default([]),
+  rollCountRange: z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]).default([0, 0]),
+  rollCandidates: z.array(PreferenceRollCandidateSchema).default([])
+});
+/** Inferred type for a preference pool definition. */
+export type PreferencePoolDefinition = z.infer<typeof PreferencePoolDefinitionSchema>;

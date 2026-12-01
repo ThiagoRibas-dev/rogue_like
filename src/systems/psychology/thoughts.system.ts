@@ -7,6 +7,7 @@ import {
   DEFAULT_INSPIRATION_DURATION_TURNS,
   DEFAULT_MENTAL_BREAK_DURATION_TURNS,
   DEFAULT_THOUGHT_DEFINITIONS,
+  FacetBindingKey,
   INSPIRATION_FACET_CRAFT_THRESHOLD,
   INSPIRATION_FACET_VALOR_THRESHOLD,
   MAX_NEED_VALUE,
@@ -24,7 +25,7 @@ import {
   THOUGHT_DURATION_MEDIUM
 } from '../../constants/personality.constants.ts';
 import { addComponent, getComponent } from '../../core/ecs.ts';
-import type { CampaignData } from '../../types/campaign.types.ts';
+import type { CampaignData, PsychologyRulesConfig } from '../../types/campaign.types.ts';
 import {
   ComponentType,
   type ActiveInspirationState,
@@ -36,6 +37,7 @@ import {
   type Thought
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { resolveBoundFacetValue } from '../../utils/psychology_facets.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 
 /** Input payload for adding or stacking a decaying situational thought on an actor. */
@@ -172,24 +174,32 @@ export function addTimedThought(state: GameState, entityId: EntityId, input: Add
     },
     currentTurn,
     state.campaign.rules.psychology?.moodBreakingThreshold,
-    state.campaign.rules.psychology?.moodInspirationThreshold
+    state.campaign.rules.psychology?.moodInspirationThreshold,
+    state.campaign.rules.psychology
   );
 
   return addComponent(state, entityId, evaluated.memory);
 }
 
-function selectMentalBreakKind(facets: Readonly<Record<string, number>> | undefined): MentalBreakKind {
-  const aggression = facets?.['aggression'] ?? facets?.['cruelty'] ?? DEFAULT_FACET_NEUTRAL;
-  const cowardice = facets?.['cowardice'] ?? DEFAULT_FACET_NEUTRAL;
-  if (aggression >= BREAK_FACET_BERSERK_THRESHOLD) return 'berserk';
+function selectMentalBreakKind(
+  facets: Readonly<Record<string, number>> | undefined,
+  rulesPsychology?: PsychologyRulesConfig
+): MentalBreakKind {
+  const aggressionBerserk = resolveBoundFacetValue(facets, rulesPsychology, FacetBindingKey.BreakBerserk);
+  const cowardice = resolveBoundFacetValue(facets, rulesPsychology, FacetBindingKey.BreakHide);
+  const aggressionTantrum = resolveBoundFacetValue(facets, rulesPsychology, FacetBindingKey.BreakTantrum);
+  if (aggressionBerserk >= BREAK_FACET_BERSERK_THRESHOLD) return 'berserk';
   if (cowardice >= BREAK_FACET_HIDE_THRESHOLD) return 'hide_in_room';
-  if (aggression >= BREAK_FACET_TANTRUM_THRESHOLD) return 'tantrum';
+  if (aggressionTantrum >= BREAK_FACET_TANTRUM_THRESHOLD) return 'tantrum';
   return 'daze_wander';
 }
 
-function selectInspirationKind(facets: Readonly<Record<string, number>> | undefined): InspirationKind {
-  const diligence = facets?.['diligence'] ?? facets?.['patience'] ?? DEFAULT_FACET_NEUTRAL;
-  const bravery = facets?.['bravery'] ?? DEFAULT_FACET_NEUTRAL;
+function selectInspirationKind(
+  facets: Readonly<Record<string, number>> | undefined,
+  rulesPsychology?: PsychologyRulesConfig
+): InspirationKind {
+  const diligence = resolveBoundFacetValue(facets, rulesPsychology, FacetBindingKey.InspirationCraft);
+  const bravery = resolveBoundFacetValue(facets, rulesPsychology, FacetBindingKey.InspirationValor);
   if (bravery >= INSPIRATION_FACET_VALOR_THRESHOLD) return 'inspired_valor';
   if (diligence >= INSPIRATION_FACET_CRAFT_THRESHOLD) return 'inspired_craft';
   return 'work_frenzy';
@@ -203,7 +213,8 @@ export function recalculateActorMood(
   memory: MemoryComponent,
   currentTurn: number,
   breakingThresholdOverride?: number,
-  inspirationThresholdOverride?: number
+  inspirationThresholdOverride?: number,
+  rulesPsychology?: PsychologyRulesConfig
 ): {
   readonly memory: MemoryComponent;
   readonly triggeredBreak?: MentalBreakKind | undefined;
@@ -221,7 +232,12 @@ export function recalculateActorMood(
   }
 
   // Temperament resilience slightly dampens negative mood swings
-  const resilience = memory.facets?.['resilience'] ?? DEFAULT_FACET_NEUTRAL;
+  const resilience = resolveBoundFacetValue(
+    memory.facets,
+    rulesPsychology,
+    FacetBindingKey.Resilience,
+    DEFAULT_FACET_NEUTRAL
+  );
   if (netMoodDelta < 0) {
     const dampener = Math.max(
       RESILIENCE_DAMPENER_MIN,
@@ -249,12 +265,12 @@ export function recalculateActorMood(
   const inspirationThreshold = inspirationThresholdOverride ?? MOOD_ECSTATIC_THRESHOLD;
 
   if (mood <= breakThreshold && !activeMentalBreak) {
-    const kind = selectMentalBreakKind(memory.facets);
+    const kind = selectMentalBreakKind(memory.facets, rulesPsychology);
     activeMentalBreak = { kind, expiresAtTurn: currentTurn + DEFAULT_MENTAL_BREAK_DURATION_TURNS };
     activeInspiration = undefined;
     triggeredBreak = kind;
   } else if (mood >= inspirationThreshold && !activeInspiration && !activeMentalBreak) {
-    const kind = selectInspirationKind(memory.facets);
+    const kind = selectInspirationKind(memory.facets, rulesPsychology);
     activeInspiration = { kind, expiresAtTurn: currentTurn + DEFAULT_INSPIRATION_DURATION_TURNS };
     triggeredInspiration = kind;
   }
@@ -288,7 +304,8 @@ export function evaluateEntityPsychologyMood(state: GameState, entityId: EntityI
     memory,
     state.globalTurn ?? 0,
     state.campaign.rules.psychology?.moodBreakingThreshold,
-    state.campaign.rules.psychology?.moodInspirationThreshold
+    state.campaign.rules.psychology?.moodInspirationThreshold,
+    state.campaign.rules.psychology
   );
 
   let nextState = addComponent(state, entityId, res.memory);

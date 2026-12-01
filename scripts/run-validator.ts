@@ -315,13 +315,21 @@ function loadAndValidateZod(dir: string): { data?: CampaignData; errors: number;
   const campaignData: Record<string, unknown> = {};
   let missingCount = 0;
 
+  const noDefaultFallbackKeys: ReadonlySet<keyof CampaignData> = new Set([
+    'needDefinitions',
+    'jobTypes',
+    'occupations',
+    'preferencePools',
+    'personalityGeneration'
+  ]);
+
   const keys = Object.keys(CampaignCategorySchemas) as (keyof CampaignData)[];
   for (const key of keys) {
     if (key === 'triggerBuckets' || key === 'systemContent') continue;
 
     const filename = resolveCategoryFilename(key);
     let filePath = join(dir, filename);
-    if (!existsSync(filePath) && basename(dir) !== 'default') {
+    if (!existsSync(filePath) && basename(dir) !== 'default' && !noDefaultFallbackKeys.has(key)) {
       const defaultPath = join(CAMPAIGNS_ROOT, 'default', filename);
       if (existsSync(defaultPath)) {
         filePath = defaultPath;

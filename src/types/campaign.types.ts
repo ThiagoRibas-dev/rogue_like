@@ -11,7 +11,10 @@ import {
   CampaignManifestSchema,
   AdvancementLevelSchema,
   RulesConfigSchema,
-  ThemeConfigSchema
+  ThemeConfigSchema,
+  NeedDefinitionSchema,
+  JobTypeDefinitionSchema,
+  OccupationDefinitionSchema
 } from './campaign/meta.ts';
 
 import {
@@ -34,7 +37,8 @@ import {
   TagDefinitionSchema,
   ReactionDefinitionSchema,
   ProceduralQuestTemplateSchema,
-  RelationshipThresholdSchema
+  RelationshipThresholdSchema,
+  PreferencePoolDefinitionSchema
 } from './campaign/social.ts';
 
 import {
@@ -90,6 +94,10 @@ export const CampaignDataSchema = z.object({
   traitRegistry: z.record(z.string(), TraitDefinitionSchema).default({}),
   identityGeneration: z.record(z.string(), IdentityGenerationTableSchema).default({}),
   personalityGeneration: z.record(z.string(), PersonalityGenerationTableSchema).default({}),
+  needDefinitions: z.record(z.string(), NeedDefinitionSchema).default({}),
+  jobTypes: z.record(z.string(), JobTypeDefinitionSchema).default({}),
+  occupations: z.record(z.string(), OccupationDefinitionSchema).default({}),
+  preferencePools: z.record(z.string(), PreferencePoolDefinitionSchema).default({}),
   nemesisHierarchies: z.record(z.string(), NemesisHierarchySchema).default({}),
   knowledgePropagation: z.array(KnowledgePropagationRuleSchema).default([]),
   rumorPropagation: z.array(RumorPropagationRuleSchema).default([]),
