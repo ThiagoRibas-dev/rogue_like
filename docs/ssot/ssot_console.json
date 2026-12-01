@@ -7950,6 +7950,33 @@
     "antiPatterns": [
       "Never emit bond stat modifiers without hierarchical 'bond:<bondKind>/<targetId>/<synergyId>' sourcePath provenance."
     ]
+  },
+  "src/systems/social/secrets_hooks.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Leaf Single-Point-of-Contact (SPOC) managing normalized GameState.socialSecrets (SecretRecord) and GameState.socialHooks (HookRecord) with CK3-style weak single-use expiring hooks, strong reusable cooldown hooks, exposure invalidation, passive relational axis pressure (fear/resentment/debt), and save-v3 orphan pruning.",
+    "canonicalEntryPoints": [
+      "recordSecret",
+      "addSecretKnower",
+      "getKnownUnexposedSecretsAbout",
+      "markSecretExposed",
+      "grantHook",
+      "getStrongestUsableHook",
+      "getUsableHooksBetween",
+      "consumeHook",
+      "isHookUsable",
+      "getHookSocialCheckBonuses",
+      "collectSecretsAndHooksEntityIds",
+      "pruneSecretsAndHooksOnSave"
+    ],
+    "ownershipBoundary": {
+      "includes": "Normalized SecretRecord and HookRecord creation, deduplication, knower tracking, exposure/invalidation, configurable expiry/cooldown windows, passive relational axis propagation, and save pruning/ID collection.",
+      "excludes": "3D LoS witness sweeps (owned by reputation.system.ts), trade price math (owned by utils/trade.ts), and dialogue/action execution (owned by social_action_executor.ts)."
+    },
+    "antiPatterns": [
+      "Never import reputation.system.ts, social_action_executor.ts, or utils/trade.ts here (must remain strictly leaf-oriented and acyclic).",
+      "Never mutate GameState.socialSecrets or GameState.socialHooks outside secrets_hooks.system.ts."
+    ]
   }
 }
 

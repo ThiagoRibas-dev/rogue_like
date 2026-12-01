@@ -216,3 +216,35 @@ export interface SiteMaterializedEvent extends BaseGameEvent {
   readonly areaId: string;
   readonly materializedCount: number;
 }
+
+/** Fired by `evaluateWitnessedDeed` when a moral, criminal, taboo, or virtuous deed occurs. */
+export interface DeedWitnessedEvent extends BaseGameEvent {
+  readonly type: GameEventType.DeedWitnessed;
+  readonly actorId: EntityId;
+  readonly targetEntityId?: EntityId | undefined;
+  readonly deedTags: ReadonlyArray<string>;
+  readonly severity: number;
+  readonly polarity: 'negative' | 'positive' | 'neutral';
+  readonly areaId: string;
+  readonly witnessIds: ReadonlyArray<EntityId>;
+  readonly secretId?: string | undefined;
+}
+
+/** Fired when a previously hidden `SecretRecord` is publicly exposed. */
+export interface SecretExposedEvent extends BaseGameEvent {
+  readonly type: GameEventType.SecretExposed;
+  readonly secretId: string;
+  readonly subjectEntityId: EntityId;
+  readonly exposerEntityId: EntityId;
+  readonly deedTags: ReadonlyArray<string>;
+}
+
+/** Fired when an actor acquires a weak or strong `HookRecord` over another actor. */
+export interface HookAcquiredEvent extends BaseGameEvent {
+  readonly type: GameEventType.HookAcquired;
+  readonly hookId: string;
+  readonly holderEntityId: EntityId;
+  readonly targetEntityId: EntityId;
+  readonly strength: 'weak' | 'strong';
+  readonly origin: string;
+}

@@ -318,6 +318,8 @@ export interface RumorItem {
   readonly sourceEventId?: string | undefined;
   readonly turnCreated: number;
   readonly persistent?: boolean | undefined;
+  readonly secretId?: string | undefined;
+  readonly deedTags?: ReadonlyArray<string> | undefined;
 }
 
 /**
@@ -736,6 +738,7 @@ export interface InvariantTrackEntry {
   readonly label: string;
   readonly sourcePathPrefix: string;
   readonly watchedRules: ReadonlyArray<InvariantConditionRule>;
+  readonly watchedDeedTags?: ReadonlyArray<string> | undefined;
   readonly status: 'active' | 'violated';
   readonly acquiredAtCharacterLevel: number;
   readonly atoneable: boolean;

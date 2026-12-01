@@ -30,7 +30,9 @@ export const RumorItemSchema = z.object({
   text: z.string(),
   sourceEventId: z.string().optional(),
   turnCreated: z.number().int().nonnegative(),
-  persistent: z.boolean().optional()
+  persistent: z.boolean().optional(),
+  secretId: z.string().optional(),
+  deedTags: z.array(z.string()).optional()
 });
 /** Inferred type for a rumor item template. */
 export type RumorItemData = z.infer<typeof RumorItemSchema>;
@@ -394,6 +396,8 @@ export const SocialActionDefinitionSchema = z
     forbiddenBondsAny: z.array(z.string().min(1)).optional(),
     consumesItemFromInventory: z.boolean().default(false),
     nonVerbal: z.boolean().default(false),
+    requiresKnownSecret: z.boolean().optional(),
+    requiresUsableHook: z.boolean().optional(),
     onSuccess: SocialActionOpinionOutcomeSchema.optional(),
     onFailure: SocialActionOpinionOutcomeSchema.optional()
   })

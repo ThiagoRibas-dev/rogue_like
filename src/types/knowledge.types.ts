@@ -26,6 +26,8 @@ export interface PendingRumorPropagation {
     readonly text: string;
     readonly persistent?: boolean | undefined;
     readonly sourceEventId?: string | undefined;
+    readonly secretId?: string | undefined;
+    readonly deedTags?: ReadonlyArray<string> | undefined;
   };
   readonly sourceAreaId: string;
   readonly remainingDelay: number;

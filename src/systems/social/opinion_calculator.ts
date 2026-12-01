@@ -39,6 +39,10 @@ import {
   QUADRANT_ROMANTIC_MAX_RESENTMENT,
   QUADRANT_ROMANTIC_MIN_AFFECTION,
   QUADRANT_ROMANTIC_MIN_ATTRACTION,
+  SHARED_DEITY_ANATHEMA_OPINION_PENALTY,
+  SHARED_DEITY_CHOSEN_OPINION_BONUS,
+  SHARED_DEITY_FAVORED_OPINION_BONUS,
+  SHARED_DEITY_PENANCE_OPINION_PENALTY,
   SOCIAL_AXIS_EPSILON,
   SOCIAL_FACETS_ALIGNMENT_SCALE,
   SOCIAL_OPINION_MAX,
@@ -65,6 +69,7 @@ import {
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { SocialInsightAccessResult } from '../../types/ruleset.types.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
+import { classifyDeityFavorTier } from '../religion.system.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
 import {
   evaluateOpinionModifierValue,
@@ -78,7 +83,8 @@ export interface OpinionBreakdownItem {
   readonly sourceId: string;
   readonly label: string;
   readonly value: number;
-  readonly category: 'faction' | 'axis' | 'modifier' | 'values' | 'facets' | 'preference' | 'bond' | 'grudge';
+  readonly category:
+    'faction' | 'axis' | 'modifier' | 'values' | 'facets' | 'preference' | 'bond' | 'religion' | 'grudge';
 }
 
 /** Complete directed opinion calculation result for `observerId -> targetId`. */
@@ -598,6 +604,48 @@ export function computeDirectedOpinion(
     rawSum += bondDelta;
   }
 
+  // 7. Shared-deity piety standing (decoupled opinion channel -> attitude -> pricing & dialogue)
+  const observerRel = getComponent(state, observerId, ComponentType.Religion) as ReligionComponent | undefined;
+  const targetRel = getComponent(state, targetId, ComponentType.Religion) as ReligionComponent | undefined;
+  if (observerRel && targetRel && observerRel.deityOrPatronId === targetRel.deityOrPatronId) {
+    const favorTier = classifyDeityFavorTier(targetRel);
+    let pietyDelta = 0;
+    let pietyLabel = '';
+    switch (favorTier) {
+      case 'chosen':
+        pietyDelta = SHARED_DEITY_CHOSEN_OPINION_BONUS;
+        pietyLabel = 'Chosen of shared faith';
+        break;
+      case 'favored':
+        pietyDelta = SHARED_DEITY_FAVORED_OPINION_BONUS;
+        pietyLabel = 'Devout co-religionist';
+        break;
+      case 'disfavored':
+        pietyDelta = SHARED_DEITY_PENANCE_OPINION_PENALTY;
+        pietyLabel = targetRel.penanceDebt > 0 ? 'Bears sacred penance' : 'Disfavored by shared faith';
+        break;
+      case 'anathema':
+        pietyDelta = SHARED_DEITY_ANATHEMA_OPINION_PENALTY;
+        pietyLabel = 'Anathema to shared faith';
+        break;
+      case 'neutral':
+        break;
+      default: {
+        const _exhaustive: never = favorTier;
+        return _exhaustive;
+      }
+    }
+    if (Math.abs(pietyDelta) >= SOCIAL_AXIS_EPSILON) {
+      breakdown.push({
+        sourceId: `shared_deity:${favorTier}`,
+        label: pietyLabel,
+        value: pietyDelta,
+        category: 'religion'
+      });
+      rawSum += pietyDelta;
+    }
+  }
+
   const ungrudgedTotal = clampOpinion(rawSum);
   const grudgeActive = hasPersonalGrudge(state, observerId, targetId);
   let unclampedTotal = rawSum;
@@ -696,7 +744,9 @@ export function resolveEffectiveActorAttitude(
     authoredAttitude !== undefined && authoredAttitude !== 'indifferent' && authoredAttitude !== 'neutral';
 
   const effectiveStanding = getEffectiveStandingBetween(state, observerId, targetId);
-  const hasDirectedPersonalSignal = edge !== undefined || Math.abs(effectiveStanding) >= SOCIAL_AXIS_EPSILON;
+  const hasSharedDeityPietySignal = opinion.breakdown.some((item) => item.category === 'religion');
+  const hasDirectedPersonalSignal =
+    edge !== undefined || Math.abs(effectiveStanding) >= SOCIAL_AXIS_EPSILON || hasSharedDeityPietySignal;
   const hasAnyNonGrudgeSignal = edge !== undefined || opinion.breakdown.some((item) => item.category !== 'grudge');
 
   let projectionScore = opinion.ungrudgedTotal;

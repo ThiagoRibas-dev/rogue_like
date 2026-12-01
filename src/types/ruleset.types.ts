@@ -860,6 +860,45 @@ export interface RulesetContract {
     targetId: EntityId,
     dimension: 'emotional' | 'physical'
   ): ReadonlyArray<BondExclusivityBreach>;
+
+  /**
+   * Optional hook evaluating a committed/witnessed deed against the actor's religious alignment/deity ethos (`M206`).
+   */
+  evaluateDeedAgainstReligion?(
+    state: Readonly<GameState>,
+    deed: DeedEvaluationPayload
+  ): RulesetReligionDeedOutcome | null;
+
+  /**
+   * Optional hook evaluating a committed/witnessed deed against active ruleset vow/oath invariant rules (`M206`).
+   */
+  evaluateDeedAgainstInvariants?(
+    state: Readonly<GameState>,
+    deed: DeedEvaluationPayload
+  ): ReadonlyArray<RulesetInvariantDeedBreach>;
+}
+
+/** Normalized deed payload passed from Tier 1 `evaluateWitnessedDeed` to Tier 2 Cartridge religion/invariant hooks. */
+export interface DeedEvaluationPayload {
+  readonly actorId: EntityId;
+  readonly targetEntityId?: EntityId | undefined;
+  readonly deedTags: ReadonlyArray<string>;
+  readonly severity: number;
+  readonly polarity: 'negative' | 'positive' | 'neutral';
+  readonly isKill?: boolean | undefined;
+}
+
+/** Religious favor/taboo consequence returned by `RulesetContract.evaluateDeedAgainstReligion?`. */
+export interface RulesetReligionDeedOutcome {
+  readonly favorDelta: number;
+  readonly violatedTabooId?: string | undefined;
+  readonly penanceAdded?: number | undefined;
+}
+
+/** Vow/oath invariant breach returned by `RulesetContract.evaluateDeedAgainstInvariants?`. */
+export interface RulesetInvariantDeedBreach {
+  readonly trackId: string;
+  readonly reason: string;
 }
 
 /** Result of evaluating Cartridge interpersonal eligibility (`RulesetContract.evaluateInterpersonalEligibility`). */

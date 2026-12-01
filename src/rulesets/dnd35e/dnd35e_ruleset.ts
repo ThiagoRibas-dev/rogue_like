@@ -70,6 +70,8 @@ import {
 import { evaluateDnD35eLanguageComprehension } from './skills/language_comprehension.ts';
 import {
   evaluateDnD35eBondExclusivityBreach,
+  evaluateDnD35eDeedAgainstInvariants,
+  evaluateDnD35eDeedAgainstReligion,
   evaluateDnD35eInterpersonalEligibility,
   evaluateDnD35eSocialInsightAccess,
   projectDnD35eAttitudeFromOpinion,
@@ -782,5 +784,7 @@ export const dnd35eRulesetContract: RulesetContract = {
   resolveGrudgePolicy: resolveDnD35eGrudgePolicy,
   onActorResurrected: sanitizeDnD35eResurrectedActor,
   evaluateInterpersonalEligibility: evaluateDnD35eInterpersonalEligibility,
-  evaluateBondExclusivityBreach: evaluateDnD35eBondExclusivityBreach
+  evaluateBondExclusivityBreach: evaluateDnD35eBondExclusivityBreach,
+  evaluateDeedAgainstReligion: evaluateDnD35eDeedAgainstReligion,
+  evaluateDeedAgainstInvariants: evaluateDnD35eDeedAgainstInvariants
 };

@@ -10,7 +10,11 @@ import {
   GIFT_DISLIKED_AFFINITY_THRESHOLD,
   GIFT_LOVED_AFFINITY_THRESHOLD,
   RUSKIN_PREDICATE_SPECIFICITY_WEIGHT,
-  RUSKIN_PRIORITY_SCORE_WEIGHT
+  RUSKIN_PRIORITY_SCORE_WEIGHT,
+  STANDING_TIER_DISTRUSTED_THRESHOLD,
+  STANDING_TIER_RESPECTED_THRESHOLD,
+  STANDING_TIER_REVERED_THRESHOLD,
+  STANDING_TIER_REVILED_THRESHOLD
 } from '../../constants/social.constants.ts';
 import { getComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
@@ -38,12 +42,61 @@ import { resolveOccupation } from '../labor/job_registry.ts';
 import { evaluateActorDialogueComprehension, obfuscateQuotedSpeechOnly } from '../language.system.ts';
 import { getActiveOutdoorWeatherAt } from '../macro/macro_world.system.ts';
 import { classifyMoodTier } from '../psychology/thoughts.system.ts';
+import { classifyDeityFavorTier } from '../religion.system.ts';
 import { resolveActiveScheduleBlock } from '../schedule.system.ts';
 import { readCalendarContext } from '../world_clock.system.ts';
 import { isBeastOrNonVerbalCreature } from './exclusivity.ts';
 import { collectActorSocialTags, computeDirectedOpinion, resolveEffectiveActorAttitude } from './opinion_calculator.ts';
 import { evaluateLocationPrivacy } from './privacy.ts';
-import { getDirectedSocialEdge } from './social_graph.system.ts';
+import { getKnownUnexposedSecretsAbout, getStrongestUsableHook } from './secrets_hooks.system.ts';
+import { getDirectedSocialEdge, getEffectiveStandingBetween } from './social_graph.system.ts';
+
+/** Qualitative diegetic standing tier projected for Ruskin procedural dialogue rules. */
+export type StandingTier = 'revered' | 'respected' | 'neutral' | 'distrusted' | 'reviled';
+
+const CLERGY_ROLE_TAGS: ReadonlySet<string> = new Set(['clergy', 'priest', 'acolyte', 'temple', 'temple_service']);
+const GUARD_ROLE_TAGS: ReadonlySet<string> = new Set(['guard', 'watch', 'militia', 'constable', 'law']);
+const CLERGY_OCCUPATION_IDS: ReadonlySet<string> = new Set(['clergy', 'priest', 'cleric', 'acolyte']);
+const GUARD_OCCUPATION_IDS: ReadonlySet<string> = new Set(['guard', 'watch', 'constable', 'militia']);
+
+/** Classifies a numeric faction standing score into a strictly diegetic `StandingTier`. */
+export function classifyStandingTier(standing: number): StandingTier {
+  if (standing >= STANDING_TIER_REVERED_THRESHOLD) return 'revered';
+  if (standing >= STANDING_TIER_RESPECTED_THRESHOLD) return 'respected';
+  if (standing <= STANDING_TIER_REVILED_THRESHOLD) return 'reviled';
+  if (standing <= STANDING_TIER_DISTRUSTED_THRESHOLD) return 'distrusted';
+  return 'neutral';
+}
+
+/** Returns `true` when `entityId` carries declarative clergy/temple role tags or a clergy occupation (`Rule #21`). */
+export function isActorClergy(state: Readonly<GameState>, entityId: EntityId): boolean {
+  const tags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const templateComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
+  const templateTags = templateComp ? (state.campaign.entities[templateComp.templateId]?.tags ?? []) : [];
+  if (tags.some((t) => CLERGY_ROLE_TAGS.has(t)) || templateTags.some((t) => CLERGY_ROLE_TAGS.has(t))) {
+    return true;
+  }
+  const labor = getComponent(state, entityId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
+  if (labor?.occupationId && CLERGY_OCCUPATION_IDS.has(labor.occupationId)) {
+    return true;
+  }
+  return false;
+}
+
+/** Returns `true` when `entityId` carries declarative guard/watch role tags or a guard occupation (`Rule #21`). */
+export function isActorGuard(state: Readonly<GameState>, entityId: EntityId): boolean {
+  const tags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const templateComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
+  const templateTags = templateComp ? (state.campaign.entities[templateComp.templateId]?.tags ?? []) : [];
+  if (tags.some((t) => GUARD_ROLE_TAGS.has(t)) || templateTags.some((t) => GUARD_ROLE_TAGS.has(t))) {
+    return true;
+  }
+  const labor = getComponent(state, entityId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
+  if (labor?.occupationId && GUARD_OCCUPATION_IDS.has(labor.occupationId)) {
+    return true;
+  }
+  return false;
+}
 
 /** Supported primitive or array value stored in a `DialogueContextFactBag`. */
 export type DialogueFactValue = string | number | boolean | ReadonlyArray<string>;
@@ -84,6 +137,106 @@ export function resetProceduralDialogueCooldownCache(): void {
  * covering all 11 building blocks and `{slot:*}` recursive expansions.
  */
 export const DEFAULT_DIALOGUE_POOLS: ReadonlyArray<DialogueSnippetRule> = [
+  // --- Diegetic Morality, Piety, Standing & Leverage Openers (M206) ---
+  {
+    id: 'slot_opener_blackmailed_by_listener',
+    category: 'slot:greeting_opener',
+    priority: 48,
+    allOf: [
+      { factKey: 'rel.listenerHasHookOnSpeaker', op: 'eq', value: true },
+      { factKey: 'rel.fear', op: 'gte', value: 15 }
+    ],
+    templates: [
+      'Their eyes dart nervously toward you, voice dropping to a strained hush. "Keep it quiet, {listenerName}. What do you want?"',
+      'They stiffen at your approach, glancing over their shoulder. "Lower your voice, {listenerName}. Tell me what you require."'
+    ]
+  },
+  {
+    id: 'slot_opener_clergy_anathema',
+    category: 'slot:greeting_opener',
+    priority: 46,
+    allOf: [
+      { factKey: 'speaker.isClergy', op: 'eq', value: true },
+      { factKey: 'rel.sameDeity', op: 'eq', value: true },
+      { factKey: 'listener.deityFavorTier', op: 'eq', value: 'anathema' }
+    ],
+    templates: [
+      'They recoil and raise the sacred emblem of {deityName} between you. "You stand anathema before {deityName}, {listenerName}. Seek true atonement before ruin overtakes you."'
+    ]
+  },
+  {
+    id: 'slot_opener_clergy_penance',
+    category: 'slot:greeting_opener',
+    priority: 44,
+    allOf: [
+      { factKey: 'speaker.isClergy', op: 'eq', value: true },
+      { factKey: 'rel.sameDeity', op: 'eq', value: true },
+      { factKey: 'listener.hasPenanceDebt', op: 'eq', value: true }
+    ],
+    templates: [
+      'They regard you with grave sorrow. "A shadow of unatoned penance weighs upon your soul, {listenerName}. Kneel at a consecrated altar of {deityName} and make amends."'
+    ]
+  },
+  {
+    id: 'slot_opener_guard_reviled',
+    category: 'slot:greeting_opener',
+    priority: 43,
+    allOf: [
+      { factKey: 'speaker.isGuard', op: 'eq', value: true },
+      { factKey: 'listener.standingTier', op: 'eq', value: 'reviled' }
+    ],
+    templates: [
+      'Their hand drops immediately to the pommel of their weapon. "Your infamous name precedes you, {listenerName}. One wrong move and you answer to the watch."'
+    ]
+  },
+  {
+    id: 'slot_opener_clergy_chosen',
+    category: 'slot:greeting_opener',
+    priority: 42,
+    allOf: [
+      { factKey: 'speaker.isClergy', op: 'eq', value: true },
+      { factKey: 'rel.sameDeity', op: 'eq', value: true },
+      { factKey: 'listener.deityFavorTier', op: 'eq', value: 'chosen' }
+    ],
+    templates: [
+      'They bow deeply with unmistakable reverence. "Walk in the radiant favor of {deityName}, blessed {listenerName}. Our sanctuary honors your devotion."'
+    ]
+  },
+  {
+    id: 'slot_opener_clergy_favored',
+    category: 'slot:greeting_opener',
+    priority: 38,
+    allOf: [
+      { factKey: 'speaker.isClergy', op: 'eq', value: true },
+      { factKey: 'rel.sameDeity', op: 'eq', value: true },
+      { factKey: 'listener.deityFavorTier', op: 'eq', value: 'favored' }
+    ],
+    templates: [
+      'They trace a quiet sign of blessing in the air. "May {deityName}\'s grace keep your path clear, faithful {listenerName}."'
+    ]
+  },
+  {
+    id: 'slot_opener_guard_distrusted',
+    category: 'slot:greeting_opener',
+    priority: 36,
+    allOf: [
+      { factKey: 'speaker.isGuard', op: 'eq', value: true },
+      { factKey: 'listener.standingTier', op: 'eq', value: 'distrusted' }
+    ],
+    templates: ['They study your face with sharp suspicion. "Keep your hands where I can see them, {listenerName}."']
+  },
+  {
+    id: 'slot_opener_guard_revered',
+    category: 'slot:greeting_opener',
+    priority: 36,
+    allOf: [
+      { factKey: 'speaker.isGuard', op: 'eq', value: true },
+      { factKey: 'listener.standingTier', op: 'eq', value: 'revered' }
+    ],
+    templates: [
+      'They snap a crisp salute as you approach. "An honor to have you walking our district, {listenerName}."'
+    ]
+  },
   // --- Slot Grammar Pools ---
   {
     id: 'slot_opener_hostile_grudge',
@@ -601,6 +754,53 @@ export const DEFAULT_DIALOGUE_POOLS: ReadonlyArray<DialogueSnippetRule> = [
     ]
   },
 
+  // --- Secrets, Hooks & Atonement Replies (M206) ---
+  {
+    id: 'secret_confront_success_default',
+    category: 'secret_confront_success',
+    priority: 35,
+    allOf: [],
+    templates: [
+      'Color drains from {speakerName}\'s face as they hiss under their breath. "Lower your voice, {listenerName}! Keep what you know buried, and you have my compliance."'
+    ]
+  },
+  {
+    id: 'secret_confront_fail_default',
+    category: 'secret_confront_fail',
+    priority: 35,
+    allOf: [],
+    templates: [
+      '{speakerName} meets your gaze with icy defiance. "Spread whatever whispers you please, {listenerName}. I will not dance on your strings."'
+    ]
+  },
+  {
+    id: 'secret_exposed_default',
+    category: 'secret_exposed',
+    priority: 40,
+    allOf: [],
+    templates: [
+      'Sharp murmurs ripple outward as {speakerName}\'s secret is laid bare! {speakerName} glares at you with pale fury. "You have ruined me, {listenerName}!"'
+    ]
+  },
+  {
+    id: 'hook_called_in_default',
+    category: 'hook_called_in',
+    priority: 35,
+    allOf: [],
+    templates: [
+      '{speakerName}\'s jaw tightens as you press your leverage. "Fine, {listenerName}. You hold the upper hand—take what you came for and leave me be."'
+    ]
+  },
+  {
+    id: 'clergy_atonement_counsel_default',
+    category: 'clergy_atonement_counsel',
+    priority: 35,
+    allOf: [],
+    templates: [
+      '{speakerName} speaks in a solemn, steady voice. "A transgression against {deityName} cannot be brushed aside with hollow words, {listenerName}. Seek a consecrated altar or shrine, kneel in contrition, and clear the burden of penance."'
+    ]
+  },
+
   // --- Combat & Idle Barks + Deflection ---
   {
     id: 'bark_combat_grudge',
@@ -774,7 +974,12 @@ export function buildDialogueContextFactBag(
 
   facts['speaker.alignment'] = speakerDnd.alignment ?? 'N';
   facts['speaker.deityId'] = speakerDeity;
+  facts['speaker.isClergy'] = isActorClergy(state, speakerId);
+  facts['speaker.isGuard'] = isActorGuard(state, speakerId);
   facts['rel.sameDeity'] = Boolean(speakerDeity && speakerDeity === listenerDeity);
+  facts['listener.deityFavorTier'] = classifyDeityFavorTier(listenerReligion);
+  facts['listener.hasPenanceDebt'] = (listenerReligion?.penanceDebt ?? 0) > 0;
+  facts['listener.standingTier'] = classifyStandingTier(getEffectiveStandingBetween(state, speakerId, listenerId));
   facts['speaker.vows'] = activeVows;
   facts['speaker.hasActiveVows'] = activeVows.length > 0;
   if (memory?.values) {
@@ -882,6 +1087,16 @@ export function buildDialogueContextFactBag(
   facts['rel.resentment'] = axes[RelationshipAxisKey.Resentment] ?? 0;
   facts['rel.patience'] = edge?.currentPatience ?? DEFAULT_MAX_SOCIAL_PATIENCE;
   facts['rel.encounterMomentum'] = edge?.encounterPositiveMomentum ?? 0;
+
+  const listenerSecretsOnSpeaker = getKnownUnexposedSecretsAbout(state, listenerId, speakerId);
+  const speakerSecretsOnListener = getKnownUnexposedSecretsAbout(state, speakerId, listenerId);
+  const listenerHookOnSpeaker = getStrongestUsableHook(state, listenerId, speakerId);
+  const speakerHookOnListener = getStrongestUsableHook(state, speakerId, listenerId);
+  facts['rel.listenerHasSecretOnSpeaker'] = listenerSecretsOnSpeaker.length > 0;
+  facts['rel.speakerHasSecretOnListener'] = speakerSecretsOnListener.length > 0;
+  facts['rel.listenerHasHookOnSpeaker'] = listenerHookOnSpeaker !== undefined;
+  facts['rel.listenerHookStrength'] = listenerHookOnSpeaker?.strength ?? '';
+  facts['rel.speakerHasHookOnListener'] = speakerHookOnListener !== undefined;
 
   // 9. Nemesis & Personal History
   const nemesis = getComponent(state, speakerId, ComponentType.Nemesis) as NemesisComponent | undefined;

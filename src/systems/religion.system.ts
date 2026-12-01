@@ -1,5 +1,13 @@
 import { CONSOLE_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
+import {
+  DEED_TAG,
+  DEITY_FAVOR_ANATHEMA_THRESHOLD,
+  DEITY_FAVOR_CHOSEN_THRESHOLD,
+  DEITY_FAVOR_DISFAVORED_THRESHOLD,
+  DEITY_FAVOR_FAVORED_THRESHOLD
+} from '../constants/social.constants.ts';
 import { addComponent, getComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,
   type ReligionComponent,
@@ -7,7 +15,32 @@ import {
   type TemplateComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import type { DeedEvaluationPayload } from '../types/ruleset.types.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+
+/** Qualitative diegetic tier describing an actor's standing with their patron deity. */
+export type DeityFavorTier = 'anathema' | 'disfavored' | 'neutral' | 'favored' | 'chosen';
+
+const FALLBACK_DEFAULT_TABOO_DEED_TAGS: ReadonlyArray<string> = [DEED_TAG.Desecration, DEED_TAG.OathBreach];
+const FALLBACK_DEFAULT_VIRTUE_DEED_TAGS: ReadonlyArray<string> = [
+  DEED_TAG.Charity,
+  DEED_TAG.Atonement,
+  DEED_TAG.ProtectInnocent
+];
+const DEFAULT_VIRTUE_FAVOR_BONUS = 10;
+
+/**
+ * Classifies an actor's `ReligionComponent` into a qualitative diegetic favor tier (`anathema`..`chosen`)
+ * without exposing raw favor or penance integers to player-facing UI.
+ */
+export function classifyDeityFavorTier(religion: ReligionComponent | undefined): DeityFavorTier {
+  if (!religion) return 'neutral';
+  if (religion.favorScore <= DEITY_FAVOR_ANATHEMA_THRESHOLD) return 'anathema';
+  if (religion.penanceDebt > 0 || religion.favorScore <= DEITY_FAVOR_DISFAVORED_THRESHOLD) return 'disfavored';
+  if (religion.favorScore >= DEITY_FAVOR_CHOSEN_THRESHOLD) return 'chosen';
+  if (religion.favorScore >= DEITY_FAVOR_FAVORED_THRESHOLD) return 'favored';
+  return 'neutral';
+}
 
 /** Default penance debt added when an actor violates one of their deity/patron's taboos (`10`). */
 export const DEFAULT_TABOO_PENANCE_DEBT = 10;
@@ -93,7 +126,7 @@ export function recordTabooViolation(
   const actorName = resolveEntityDisplayName(nextState, actorId, 'The devotee');
   nextState = addMessage(
     nextState,
-    `${actorName} violates a sacred taboo of ${deityId} (${tabooId})! Penance debt is now ${nextPenance}.`,
+    `${actorName} feels the stern displeasure of ${deityId} for violating a sacred tenet.`,
     MessageLogCategory.System
   );
   return nextState;
@@ -135,11 +168,11 @@ export function atonePenanceAtAltar(
   });
 
   const actorName = resolveEntityDisplayName(nextState, actorId, 'The devotee');
-  nextState = addMessage(
-    nextState,
-    `${actorName} atones at the altar of ${existing.deityOrPatronId} (Favor: ${nextFavor}, Penance Debt: ${remainingPenanceDebt}).`,
-    MessageLogCategory.System
-  );
+  const atoneLine =
+    remainingPenanceDebt === 0
+      ? `${actorName} kneels at the altar of ${existing.deityOrPatronId}; the heavy burden of penance lifts.`
+      : `${actorName} offers contrite prayer at the altar of ${existing.deityOrPatronId}, easing part of their penance.`;
+  nextState = addMessage(nextState, atoneLine, MessageLogCategory.System);
 
   return {
     state: nextState,
@@ -222,8 +255,79 @@ export function prayAtAltarOrShrine(
   const actorName = resolveEntityDisplayName(nextState, actorId, 'The devotee');
   nextState = addMessage(
     nextState,
-    `${actorName} prays at the sacred shrine of ${deityId} (Favor: ${favorRes.favorScore}).`,
+    `${actorName} offers a quiet prayer at the sacred shrine of ${deityId}.`,
     MessageLogCategory.System
   );
   return { state: nextState, success: true };
+}
+
+/**
+ * Evaluates a committed deed against the acting character's `ReligionComponent` by combining
+ * active Cartridge ethos (`RulesetContract.evaluateDeedAgainstReligion?`) and declarative campaign
+ * deity tenets (`campaign.rules.religion`), recording taboo violations or favor gains accordingly.
+ *
+ * @param state Current immutable GameState.
+ * @param deed Normalized deed evaluation payload.
+ * @returns Updated GameState.
+ */
+export function evaluateDeedAgainstActorReligion(state: GameState, deed: DeedEvaluationPayload): GameState {
+  const religion = getComponent(state, deed.actorId, ComponentType.Religion) as ReligionComponent | undefined;
+  if (!religion || deed.deedTags.length === 0) {
+    return state;
+  }
+
+  let nextState = state;
+  const recordedTaboos = new Set<string>();
+
+  const rulesetOutcome = getActiveRuleset(nextState)?.evaluateDeedAgainstReligion?.(nextState, deed) ?? null;
+  if (rulesetOutcome) {
+    if (rulesetOutcome.violatedTabooId) {
+      recordedTaboos.add(rulesetOutcome.violatedTabooId);
+      nextState = recordTabooViolation(
+        nextState,
+        deed.actorId,
+        rulesetOutcome.violatedTabooId,
+        rulesetOutcome.penanceAdded ?? DEFAULT_TABOO_PENANCE_DEBT,
+        religion.deityOrPatronId
+      );
+    } else if (rulesetOutcome.favorDelta !== 0) {
+      nextState = recordDeityFavorDelta(
+        nextState,
+        deed.actorId,
+        rulesetOutcome.favorDelta,
+        religion.deityOrPatronId
+      ).state;
+    }
+  }
+
+  const religionRules = nextState.campaign?.rules?.religion;
+  const deityProfile = religionRules?.deityTenets?.[religion.deityOrPatronId];
+  const tabooTags = new Set<string>([
+    ...(religionRules?.defaultTabooDeedTags ?? FALLBACK_DEFAULT_TABOO_DEED_TAGS),
+    ...(deityProfile?.tabooDeedTags ?? [])
+  ]);
+  const virtueTags = new Set<string>([
+    ...(religionRules?.defaultVirtueDeedTags ?? FALLBACK_DEFAULT_VIRTUE_DEED_TAGS),
+    ...(deityProfile?.virtueDeedTags ?? [])
+  ]);
+  const penancePerTaboo = deityProfile?.penancePerTaboo ?? DEFAULT_TABOO_PENANCE_DEBT;
+  const favorPerVirtue = deityProfile?.favorPerVirtue ?? DEFAULT_VIRTUE_FAVOR_BONUS;
+
+  let appliedDeclarativeVirtue = false;
+  for (const tag of deed.deedTags) {
+    if (tabooTags.has(tag) && !recordedTaboos.has(tag)) {
+      recordedTaboos.add(tag);
+      nextState = recordTabooViolation(nextState, deed.actorId, tag, penancePerTaboo, religion.deityOrPatronId);
+    } else if (
+      virtueTags.has(tag) &&
+      !appliedDeclarativeVirtue &&
+      deed.polarity !== 'negative' &&
+      rulesetOutcome === null
+    ) {
+      appliedDeclarativeVirtue = true;
+      nextState = recordDeityFavorDelta(nextState, deed.actorId, favorPerVirtue, religion.deityOrPatronId).state;
+    }
+  }
+
+  return nextState;
 }

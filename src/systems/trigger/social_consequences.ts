@@ -21,6 +21,7 @@ import {
 import { reconcileGrudgeIfForgiven } from '../social/opinion_calculator.ts';
 import { executeSocialAction } from '../social/social_action_executor.ts';
 import { adjustDirectedSocialAxis, getDirectedSocialAxes } from '../social/social_graph.system.ts';
+import { evaluateWitnessedDeed } from '../reputation.system.ts';
 
 const D20_MIN_ROLL = 1;
 const D20_MAX_ROLL = 20;
@@ -419,9 +420,41 @@ export const socialConsequences = {
     const res = executeSocialAction(state, initiatorId, targetId, consequence.actionId, {
       ...(consequence.giftItemId !== undefined
         ? { giftItemEntityId: consequence.giftItemId as EntityId, giftItemId: consequence.giftItemId }
-        : {})
+        : {}),
+      ...(consequence.secretId !== undefined ? { secretId: consequence.secretId } : {}),
+      ...(consequence.useHookId !== undefined ? { useHookId: consequence.useHookId } : {})
     });
     return res.state;
+  },
+
+  evaluate_deed: (
+    state: GameState,
+    event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'evaluate_deed' }>
+  ): GameState => {
+    const actorId =
+      consequence._playerEntityId ??
+      consequence.entityId ??
+      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    if (actorId === undefined) return state;
+
+    const targetEntityId =
+      consequence.targetId !== undefined
+        ? resolveConsequenceTargetEntityId(event, consequence.targetId)
+        : consequence._npcEntityId;
+
+    return evaluateWitnessedDeed(state, {
+      actorId,
+      ...(targetEntityId !== undefined && !Number.isNaN(targetEntityId) ? { targetEntityId } : {}),
+      deedTags: consequence.deedTags,
+      severity: consequence.severity,
+      polarity: consequence.polarity ?? 'negative',
+      requireLoSWitnesses: consequence.requireLoSWitnesses,
+      ...(consequence.createSecretIfUnexposed !== undefined
+        ? { createSecretIfUnexposed: consequence.createSecretIfUnexposed }
+        : {}),
+      ...(consequence.summary !== undefined ? { secretSummary: consequence.summary } : {})
+    }).state;
   }
 } satisfies Partial<
   Record<

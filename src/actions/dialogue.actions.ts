@@ -12,11 +12,14 @@ import type {
 } from '../types/intents/ui.intents.ts';
 import { rng } from '../core/rng.ts';
 import { DEFAULT_DEFLECTION_LINES } from '../constants/knowledge.constants.ts';
+import { SECRET_GOSSIP_MIN_WILLINGNESS_TO_SHARE } from '../constants/social.constants.ts';
 import { addMessage, MessageLogCategory } from '../systems/message.system.ts';
 import { applyConsequence } from '../systems/trigger.system.ts';
 import { resolveDialogueTree, startDialogue } from '../systems/dialogue.system.ts';
 import { transferKnowledge } from '../systems/knowledge.system.ts';
+import { getWillingnessToShare } from '../systems/social.system.ts';
 import { composeProceduralDialogueLine } from '../systems/social/procedural_dialogue.ts';
+import { addSecretKnower, getStrongestUsableHook } from '../systems/social/secrets_hooks.system.ts';
 export { transferKnowledge };
 
 /**
@@ -287,8 +290,36 @@ export function processGossipIntent(state: GameState, intent: GossipIntent): { s
     return { state, success: false };
   }
 
-  const index = rng.getUniformInt(0, npcMemory.rumorPool.length - 1);
-  const rumor = npcMemory.rumorPool[index]!;
+  const willingness = getWillingnessToShare(state, npcEntityId, intent.entityId);
+  const hasLeverageHook = getStrongestUsableHook(state, intent.entityId, npcEntityId) !== undefined;
+  const canShareSecrets = willingness >= SECRET_GOSSIP_MIN_WILLINGNESS_TO_SHARE || hasLeverageHook;
+
+  const eligibleRumors = npcMemory.rumorPool.filter((r) => {
+    if (r.secretId === undefined) return true;
+    const sec = state.socialSecrets?.[r.secretId];
+    if (sec?.exposed === true) return false;
+    const isOwnSecret =
+      sec !== undefined && (sec.subjectEntityId === npcEntityId || sec.accompliceEntityId === npcEntityId);
+    if (isOwnSecret && !hasLeverageHook) return false;
+    return canShareSecrets;
+  });
+  if (eligibleRumors.length === 0) {
+    return {
+      state: {
+        ...state,
+        activeDialogue: {
+          treeId,
+          npcEntityId,
+          currentNodeId: currentNode.onUnknownNodeId ?? currentNodeId,
+          textOverride: 'They glance around nervously and keep their tongue still.'
+        }
+      },
+      success: false
+    };
+  }
+
+  const index = rng.getUniformInt(0, eligibleRumors.length - 1);
+  const rumor = eligibleRumors[index]!;
 
   const playerMemory = getComponent(state, intent.entityId, ComponentType.Memory) as MemoryComponent | undefined;
   let nextState = state;
@@ -300,13 +331,17 @@ export function processGossipIntent(state: GameState, intent: GossipIntent): { s
         id: rumor.id,
         type: 'rumor' as const,
         description: rumor.text,
-        tags: []
+        tags: [...(rumor.deedTags ?? [])]
       }
     };
     nextState = addComponent(nextState, intent.entityId, {
       ...playerMemory,
       knowledge: nextKnowledge
     });
+  }
+
+  if (rumor.secretId !== undefined) {
+    nextState = addSecretKnower(nextState, rumor.secretId, intent.entityId).state;
   }
 
   nextState = addMessage(nextState, `You heard a rumor.`, MessageLogCategory.System);

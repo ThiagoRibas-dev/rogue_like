@@ -1,5 +1,6 @@
 import { DEFAULT_KNOWLEDGE_PROPAGATION_DELAY, MAX_PENDING_KNOWLEDGE_QUEUE } from '../constants/knowledge.constants.ts';
 import { MACRO_WORLD_RUMOR_RULE_ID } from '../constants/macro_world.constants.ts';
+import { DEED_GOSSIP_RUMOR_RULE_ID } from '../constants/social.constants.ts';
 import { addComponent, getComponent } from '../core/ecs.ts';
 import type { RumorPropagationRule } from '../types/campaign.types.ts';
 import {
@@ -14,6 +15,7 @@ import {
 import {
   GameEventType,
   type GameEvent,
+  type DeedWitnessedEvent,
   type EntityDiedEvent,
   type SchemeAdvancedEvent,
   type RivalryScheduledEvent,
@@ -22,6 +24,7 @@ import {
 } from '../types/events.types.ts';
 import { type GameState } from '../types/game-state.types.ts';
 import type { PendingRumorPropagation } from '../types/knowledge.types.ts';
+import { addSecretKnower } from './social/secrets_hooks.system.ts';
 
 function areAreasConnected(state: GameState, areaA: string, areaB: string): boolean {
   if (areaA === areaB) return true;
@@ -67,6 +70,10 @@ function getEventIdPlaceholder(event: GameEvent, state: GameState): string {
       const respawnEvent = event as AreaRespawnedEvent;
       return respawnEvent.areaId;
     }
+    case GameEventType.DeedWitnessed: {
+      const deedEvent = event as DeedWitnessedEvent;
+      return deedEvent.secretId ?? `${deedEvent.actorId}_${deedEvent.deedTags[0] ?? 'deed'}`;
+    }
     default:
       return 'generic_event';
   }
@@ -83,6 +90,10 @@ function getEventSourceArea(event: GameEvent, state: GameState): string {
     case GameEventType.AreaRespawned: {
       const respawnEvent = event as AreaRespawnedEvent;
       return respawnEvent.areaId;
+    }
+    case GameEventType.DeedWitnessed: {
+      const deedEvent = event as DeedWitnessedEvent;
+      return deedEvent.areaId;
     }
     default:
       return state.currentAreaId;
@@ -217,11 +228,27 @@ export function deliverPendingRumorsToArea(state: GameState, areaId: string): Ga
     if (item.deliveredAreas.includes(areaId)) continue;
 
     const rule = rules.find((r) => r.id === item.ruleId);
-    const isMacroWorldRumor = item.ruleId === MACRO_WORLD_RUMOR_RULE_ID;
-    if (!rule && !isMacroWorldRumor) continue;
+    const isSystemRumor = item.ruleId === MACRO_WORLD_RUMOR_RULE_ID || item.ruleId === DEED_GOSSIP_RUMOR_RULE_ID;
+    if (!rule && !isSystemRumor) continue;
+
+    const secretRecord = item.rumorItem.secretId ? nextState.socialSecrets?.[item.rumorItem.secretId] : undefined;
+    if (secretRecord?.exposed === true) {
+      nextPending[i] = {
+        ...item,
+        deliveredAreas: [...item.deliveredAreas, areaId]
+      };
+      modified = true;
+      continue;
+    }
 
     if (areaId === nextState.currentAreaId) {
       for (const entityId of nextState.entities) {
+        if (
+          secretRecord !== undefined &&
+          (entityId === secretRecord.subjectEntityId || entityId === secretRecord.accompliceEntityId)
+        ) {
+          continue;
+        }
         const comps = nextState.components.get(entityId);
         if (!comps) continue;
 
@@ -241,6 +268,9 @@ export function deliverPendingRumorsToArea(state: GameState, areaId: string): Ga
                 ...memory,
                 rumorPool: [...currentPool, newRumor]
               });
+              if (item.rumorItem.secretId) {
+                nextState = addSecretKnower(nextState, item.rumorItem.secretId, entityId).state;
+              }
               modified = true;
             }
           }
@@ -316,6 +346,11 @@ export function cullStaleAndConfirmedRumors(state: GameState): GameState {
         const isConfirmed = knownItem && knownItem.type !== 'rumor';
 
         if (isConfirmed) {
+          changed = true;
+          return false;
+        }
+
+        if (rumor.secretId !== undefined && nextState.socialSecrets?.[rumor.secretId]?.exposed === true) {
           changed = true;
           return false;
         }

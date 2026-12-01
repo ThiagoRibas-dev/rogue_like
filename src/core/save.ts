@@ -48,6 +48,7 @@ import {
   SAVE_SIZE_WARN_RATIO
 } from '../constants/save.constants.ts';
 import { collectDeceasedArchiveEntityIds, pruneDeceasedArchiveOnSave } from '../systems/deceased_archive.system.ts';
+import { collectSecretsAndHooksEntityIds, pruneSecretsAndHooksOnSave } from '../systems/social/secrets_hooks.system.ts';
 import { collectSocialGraphEntityIds, pruneSocialGraphOnSave } from '../systems/social/social_graph.system.ts';
 
 export class CampaignNotFoundError extends Error {
@@ -372,6 +373,7 @@ export function pruneOrphanEntities(state: GameState): GameState {
   let prunedState = modified ? updateSpatialIndex({ ...state, components: nextComponents }) : state;
   prunedState = pruneSocialGraphOnSave(prunedState, reachable);
   prunedState = pruneDeceasedArchiveOnSave(prunedState);
+  prunedState = pruneSecretsAndHooksOnSave(prunedState, reachable);
   return prunedState;
 }
 
@@ -472,6 +474,12 @@ export function serializeGameState(state: GameState): SerializedGameState {
     ...(sanitized.automapNotes && sanitized.automapNotes.length > 0 ? { automapNotes: sanitized.automapNotes } : {}),
     ...(sanitized.deceasedActors && Object.keys(sanitized.deceasedActors).length > 0
       ? { deceasedActors: sanitized.deceasedActors }
+      : {}),
+    ...(sanitized.socialSecrets && Object.keys(sanitized.socialSecrets).length > 0
+      ? { socialSecrets: sanitized.socialSecrets }
+      : {}),
+    ...(sanitized.socialHooks && Object.keys(sanitized.socialHooks).length > 0
+      ? { socialHooks: sanitized.socialHooks }
       : {})
   };
 }
@@ -540,6 +548,7 @@ function computeSafeNextEntityId(
     collectSocialGraphEntityIds(rec.components, recordOptionalId);
   }
   collectDeceasedArchiveEntityIds(sState.deceasedActors, recordOptionalId);
+  collectSecretsAndHooksEntityIds(sState.socialSecrets, sState.socialHooks, recordOptionalId);
 
   return Math.max(sState.nextEntityId, maxId + 1);
 }
@@ -878,7 +887,11 @@ export function deserializeGameState(
     ...(sState.automapNotes && sState.automapNotes.length > 0 ? { automapNotes: sState.automapNotes } : {}),
     ...(sState.deceasedActors && Object.keys(sState.deceasedActors).length > 0
       ? { deceasedActors: sState.deceasedActors }
-      : {})
+      : {}),
+    ...(sState.socialSecrets && Object.keys(sState.socialSecrets).length > 0
+      ? { socialSecrets: sState.socialSecrets }
+      : {}),
+    ...(sState.socialHooks && Object.keys(sState.socialHooks).length > 0 ? { socialHooks: sState.socialHooks } : {})
   };
 
   setTelemetryStore(stateWithoutIndex.telemetry);

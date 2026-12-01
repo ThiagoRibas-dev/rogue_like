@@ -196,7 +196,12 @@ export enum ThoughtSlot {
   Harmed = 'harmed_in_combat',
   DefeatedFoe = 'defeated_foe',
   Kicked = 'kicked_indignity',
-  HitByFriendlyFire = 'hit_by_friendly_fire'
+  HitByFriendlyFire = 'hit_by_friendly_fire',
+  WitnessedKinHarmed = 'witnessed_kin_harmed',
+  WitnessedTabooDeed = 'witnessed_taboo_deed',
+  WitnessedVirtuousDeed = 'witnessed_virtuous_deed',
+  Blackmailed = 'blackmailed',
+  SecretExposed = 'secret_exposed'
 }
 
 /** Canonical recovery driver identifiers evaluated by `processActorNeedsTick`. */
@@ -512,6 +517,17 @@ export interface DefaultThoughtDescriptor {
   readonly maxStacks?: number | undefined;
 }
 
+const THOUGHT_MOOD_WITNESSED_KIN_HARMED = -25;
+const THOUGHT_DURATION_WITNESSED_KIN_HARMED = 600;
+const THOUGHT_MOOD_WITNESSED_TABOO = -12;
+const THOUGHT_DURATION_WITNESSED_TABOO = 300;
+const THOUGHT_MOOD_WITNESSED_VIRTUE = 10;
+const THOUGHT_DURATION_WITNESSED_VIRTUE = 250;
+const THOUGHT_MOOD_BLACKMAILED = -18;
+const THOUGHT_DURATION_BLACKMAILED = 600;
+const THOUGHT_MOOD_SECRET_EXPOSED = -22;
+const THOUGHT_DURATION_SECRET_EXPOSED = 800;
+
 /** Fallback declarative thought definitions used when a campaign omits `rules.psychology.thoughtDefinitions` overrides. */
 export const DEFAULT_THOUGHT_DEFINITIONS: Readonly<Record<string, DefaultThoughtDescriptor>> = {
   [ThoughtSlot.FreezingCold]: {
@@ -580,6 +596,36 @@ export const DEFAULT_THOUGHT_DEFINITIONS: Readonly<Record<string, DefaultThought
     moodDelta: FF_THOUGHT_MOOD_DELTA,
     durationTurns: FF_THOUGHT_DURATION_TURNS,
     maxStacks: FF_THOUGHT_MAX_STACKS
+  },
+  [ThoughtSlot.WitnessedKinHarmed]: {
+    thoughtId: ThoughtSlot.WitnessedKinHarmed,
+    moodDelta: THOUGHT_MOOD_WITNESSED_KIN_HARMED,
+    durationTurns: THOUGHT_DURATION_WITNESSED_KIN_HARMED,
+    maxStacks: THOUGHT_MAX_STACKS_EVENT
+  },
+  [ThoughtSlot.WitnessedTabooDeed]: {
+    thoughtId: ThoughtSlot.WitnessedTabooDeed,
+    moodDelta: THOUGHT_MOOD_WITNESSED_TABOO,
+    durationTurns: THOUGHT_DURATION_WITNESSED_TABOO,
+    maxStacks: THOUGHT_MAX_STACKS_EVENT
+  },
+  [ThoughtSlot.WitnessedVirtuousDeed]: {
+    thoughtId: ThoughtSlot.WitnessedVirtuousDeed,
+    moodDelta: THOUGHT_MOOD_WITNESSED_VIRTUE,
+    durationTurns: THOUGHT_DURATION_WITNESSED_VIRTUE,
+    maxStacks: THOUGHT_MAX_STACKS_EVENT
+  },
+  [ThoughtSlot.Blackmailed]: {
+    thoughtId: ThoughtSlot.Blackmailed,
+    moodDelta: THOUGHT_MOOD_BLACKMAILED,
+    durationTurns: THOUGHT_DURATION_BLACKMAILED,
+    maxStacks: THOUGHT_MAX_STACKS_EVENT
+  },
+  [ThoughtSlot.SecretExposed]: {
+    thoughtId: ThoughtSlot.SecretExposed,
+    moodDelta: THOUGHT_MOOD_SECRET_EXPOSED,
+    durationTurns: THOUGHT_DURATION_SECRET_EXPOSED,
+    maxStacks: THOUGHT_MAX_STACKS_EVENT
   }
 };
 
@@ -600,13 +646,38 @@ export const DEFAULT_FACET_BINDINGS: Readonly<Record<FacetBindingKey, ReadonlyAr
 
 /** Ordered fallback core value to semantic deed tag bindings used when `rules.psychology.valueTagBindings` is omitted. */
 export const DEFAULT_VALUE_TAG_BINDINGS: Readonly<Record<string, ReadonlyArray<string>>> = {
-  peace: [DeedTag.Harm, DeedTag.Violence, DeedTag.Kill, DeedTag.Assault],
-  benevolence: [DeedTag.Harm, 'cruelty', DeedTag.Assault, DeedTag.Humiliation],
-  wealth: [DeedTag.Theft, DeedTag.PropertyLoss],
+  peace: [
+    DeedTag.Harm,
+    DeedTag.Violence,
+    DeedTag.Kill,
+    DeedTag.Assault,
+    'act:assault',
+    'act:murder',
+    'act:attack_nonhostile',
+    'act:kill_nonhostile',
+    'act:harm_innocent'
+  ],
+  benevolence: [
+    DeedTag.Harm,
+    'cruelty',
+    DeedTag.Assault,
+    DeedTag.Humiliation,
+    'act:murder',
+    'act:harm_innocent',
+    'act:blackmail'
+  ],
+  wealth: [DeedTag.Theft, DeedTag.PropertyLoss, 'act:theft'],
   survival: [DeedTag.NearDeath, DeedTag.Starvation],
-  honor: [DeedTag.Humiliation, DeedTag.Betrayal],
-  tradition: [DeedTag.Sacrilege, DeedTag.Humiliation],
-  spirituality: [DeedTag.Sacrilege]
+  honor: [
+    DeedTag.Humiliation,
+    DeedTag.Betrayal,
+    'act:oath_breach',
+    'act:exclusivity_breach',
+    'act:infidelity',
+    'act:blackmail'
+  ],
+  tradition: [DeedTag.Sacrilege, DeedTag.Humiliation, 'act:desecration', 'act:oath_breach'],
+  spirituality: [DeedTag.Sacrilege, 'act:desecration']
 };
 
 /** Fallback social contest trait bonuses keyed by apply verb when `rules.psychology.socialTraitModifiers` is omitted. */

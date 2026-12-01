@@ -9,10 +9,11 @@ import {
   ComponentType,
   type FighterComponent,
   type MemoryComponent,
+  type ReligionComponent,
   type TemplateComponent
 } from '../types/components.types.ts';
 import type { DialogueNode, DialogueOption, DialogueTree } from '../types/dialogue.types.ts';
-import type { EntityId, GameState } from '../types/game-state.types.ts';
+import type { EntityId, GameState, HookOrigin } from '../types/game-state.types.ts';
 import { UIMode } from '../types/game-state.types.ts';
 import { isHostile } from '../utils/faction.ts';
 import {
@@ -24,7 +25,8 @@ import { evaluateActorDialogueComprehension } from './language.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { processQuestEvent } from './quest.system.ts';
 import { isBeastOrNonVerbalCreature } from './social/exclusivity.ts';
-import { composeProceduralDialogueLine } from './social/procedural_dialogue.ts';
+import { composeProceduralDialogueLine, isActorClergy } from './social/procedural_dialogue.ts';
+import { getKnownUnexposedSecretsAbout, getStrongestUsableHook } from './social/secrets_hooks.system.ts';
 import {
   evaluateSocialActionAvailability,
   getGiftableInventoryItems,
@@ -38,6 +40,7 @@ const HUB_ASK_KNOWN_NODE_ID = '__hub_ask_known__';
 const HUB_ASK_UNKNOWN_NODE_ID = '__hub_ask_unknown__';
 const HUB_GOSSIP_NODE_ID = '__hub_gossip__';
 const HUB_COMPANION_ORDERS_NODE_ID = '__hub_companion_orders__';
+const HUB_ATONEMENT_COUNSEL_NODE_ID = '__hub_atonement_counsel__';
 
 function findPlayerEntityId(state: Readonly<GameState>): EntityId | undefined {
   return queryEntities(state as GameState, [ComponentType.Player])[0];
@@ -106,6 +109,41 @@ function buildProceduralGiftNode(state: Readonly<GameState>, listenerId: EntityI
   };
 }
 
+function formatDiegeticLeverageOptionLabel(origin: HookOrigin, baseActionName?: string): string {
+  switch (origin) {
+    case 'blackmail':
+      return baseActionName ? `${baseActionName} — Hint at Their Secret` : 'Hold Their Secret Over Them';
+    case 'favor':
+      return baseActionName ? `${baseActionName} — Remind Them of Your Favor` : 'Call In Your Favor';
+    case 'oath':
+      return baseActionName ? `${baseActionName} — Invoke Their Oath` : 'Invoke Their Sworn Oath';
+    case 'debt':
+      return baseActionName ? `${baseActionName} — Remind Them of Their Debt` : 'Call In Their Debt';
+    case 'scheme_leverage':
+      return baseActionName ? `${baseActionName} — Press Your Advantage` : 'Press Your Advantage';
+    default: {
+      const _exhaustive: never = origin;
+      return _exhaustive;
+    }
+  }
+}
+
+function canOfferClergyAtonementCounsel(
+  state: Readonly<GameState>,
+  listenerId: EntityId,
+  npcEntityId: EntityId
+): boolean {
+  if (!isActorClergy(state, npcEntityId)) return false;
+  const listenerReligion = getComponent(state, listenerId, ComponentType.Religion) as ReligionComponent | undefined;
+  const npcReligion = getComponent(state, npcEntityId, ComponentType.Religion) as ReligionComponent | undefined;
+  return (
+    listenerReligion !== undefined &&
+    npcReligion !== undefined &&
+    listenerReligion.deityOrPatronId === npcReligion.deityOrPatronId &&
+    listenerReligion.penanceDebt > 0
+  );
+}
+
 function buildProceduralSocialBranchNode(
   state: Readonly<GameState>,
   listenerId: EntityId,
@@ -114,6 +152,7 @@ function buildProceduralSocialBranchNode(
   returnNodeId: string
 ): DialogueNode {
   const allActions = resolveSocialActions(state.campaign);
+  const strongestHook = getStrongestUsableHook(state, listenerId, npcEntityId);
   const options: DialogueOption[] = [];
 
   for (const actionDef of allActions) {
@@ -133,25 +172,62 @@ function buildProceduralSocialBranchNode(
     const avail = evaluateSocialActionAvailability(state, listenerId, npcEntityId, actionDef);
     if (!avail.visibleInHub) continue;
 
+    const topSecret = actionDef.requiresKnownSecret
+      ? getKnownUnexposedSecretsAbout(state, listenerId, npcEntityId)[0]
+      : undefined;
+    const topHook = actionDef.requiresUsableHook ? strongestHook : undefined;
+
     const skillHint =
       actionDef.skillId !== undefined && actionDef.baseDc !== undefined
         ? ` (${actionDef.skillId.replace(/_/g, ' ')} DC ${actionDef.baseDc})`
         : '';
     const privacyHint = actionDef.requiresPrivacy ? ' [Private]' : '';
+    const displayLabel =
+      actionDef.id === 'call_in_hook' && topHook !== undefined
+        ? formatDiegeticLeverageOptionLabel(topHook.origin)
+        : actionDef.name;
 
     options.push({
       id: `hub_action_${actionDef.id}`,
-      text: `[${actionDef.name}${skillHint}${privacyHint}]`,
+      text: `[${displayLabel}${skillHint}${privacyHint}]`,
       nextNodeId: PROCEDURAL_HUB_SOCIAL_NODE_ID,
       socialActionId: actionDef.id,
+      ...(topSecret !== undefined ? { secretId: topSecret.secretId } : {}),
+      ...(topHook !== undefined ? { useHookId: topHook.hookId } : {}),
       nonVerbal: actionDef.nonVerbal,
       consequences: [
         {
           type: 'execute_social_action' as const,
-          actionId: actionDef.id
+          actionId: actionDef.id,
+          ...(topSecret !== undefined ? { secretId: topSecret.secretId } : {}),
+          ...(topHook !== undefined ? { useHookId: topHook.hookId } : {})
         }
       ]
     });
+
+    if (
+      avail.available &&
+      strongestHook !== undefined &&
+      actionDef.resistanceFacetKey !== undefined &&
+      !actionDef.requiresKnownSecret &&
+      !actionDef.requiresUsableHook
+    ) {
+      options.push({
+        id: `hub_action_${actionDef.id}_leverage`,
+        text: `[${formatDiegeticLeverageOptionLabel(strongestHook.origin, actionDef.name)}${privacyHint}]`,
+        nextNodeId: PROCEDURAL_HUB_SOCIAL_NODE_ID,
+        socialActionId: actionDef.id,
+        useHookId: strongestHook.hookId,
+        nonVerbal: actionDef.nonVerbal,
+        consequences: [
+          {
+            type: 'execute_social_action' as const,
+            actionId: actionDef.id,
+            useHookId: strongestHook.hookId
+          }
+        ]
+      });
+    }
   }
 
   options.push({
@@ -268,6 +344,14 @@ export function buildProceduralHubDialogueTree(state: Readonly<GameState>, npcEn
       });
     }
 
+    if (canOfferClergyAtonementCounsel(state, listenerId, npcEntityId)) {
+      rootOptions.push({
+        id: 'hub_root_atonement_counsel',
+        text: '[Seek Counsel on Atonement]',
+        nextNodeId: HUB_ATONEMENT_COUNSEL_NODE_ID
+      });
+    }
+
     rootOptions.push(
       {
         id: 'hub_root_chat',
@@ -367,6 +451,18 @@ export function buildProceduralHubDialogueTree(state: Readonly<GameState>, npcEn
         }
       ]
     },
+    [HUB_ATONEMENT_COUNSEL_NODE_ID]: {
+      id: HUB_ATONEMENT_COUNSEL_NODE_ID,
+      text: composeProceduralDialogueLine(state, npcEntityId, listenerId, 'clergy_atonement_counsel').text,
+      options: [
+        {
+          id: 'hub_atonement_counsel_back',
+          text: '[Back]',
+          nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+          nonVerbal: true
+        }
+      ]
+    },
     ...(companionRootNode
       ? {
           [HUB_COMPANION_ORDERS_NODE_ID]: {
@@ -424,17 +520,28 @@ function injectProceduralSocialBranchIntoStaticTree(
   );
   const giftNode = buildProceduralGiftNode(state, listenerId, PROCEDURAL_HUB_SOCIAL_NODE_ID);
 
-  const injectedOption: DialogueOption = {
+  const injectedOptions: DialogueOption[] = [];
+  if (
+    canOfferClergyAtonementCounsel(state, listenerId, npcEntityId) &&
+    !startNode.options.some((opt) => opt.id === 'hub_root_atonement_counsel')
+  ) {
+    injectedOptions.push({
+      id: 'hub_root_atonement_counsel',
+      text: '[Seek Counsel on Atonement]',
+      nextNodeId: HUB_ATONEMENT_COUNSEL_NODE_ID
+    });
+  }
+  injectedOptions.push({
     id: 'injected_procedural_social_branch',
     text: '[Social & Personal...]',
     nextNodeId: PROCEDURAL_HUB_SOCIAL_NODE_ID
-  };
+  });
 
   const leaveIndex = startNode.options.findIndex((o) => !o.nextNodeId);
   const nextStartOptions =
     leaveIndex >= 0
-      ? [...startNode.options.slice(0, leaveIndex), injectedOption, ...startNode.options.slice(leaveIndex)]
-      : [...startNode.options, injectedOption];
+      ? [...startNode.options.slice(0, leaveIndex), ...injectedOptions, ...startNode.options.slice(leaveIndex)]
+      : [...startNode.options, ...injectedOptions];
 
   return {
     ...authoredTree,
@@ -445,7 +552,24 @@ function injectProceduralSocialBranchIntoStaticTree(
         options: nextStartOptions
       },
       [PROCEDURAL_HUB_SOCIAL_NODE_ID]: socialNode,
-      [PROCEDURAL_HUB_GIFT_NODE_ID]: giftNode
+      [PROCEDURAL_HUB_GIFT_NODE_ID]: giftNode,
+      ...(canOfferClergyAtonementCounsel(state, listenerId, npcEntityId) &&
+      !authoredTree.nodes[HUB_ATONEMENT_COUNSEL_NODE_ID]
+        ? {
+            [HUB_ATONEMENT_COUNSEL_NODE_ID]: {
+              id: HUB_ATONEMENT_COUNSEL_NODE_ID,
+              text: composeProceduralDialogueLine(state, npcEntityId, listenerId, 'clergy_atonement_counsel').text,
+              options: [
+                {
+                  id: 'hub_atonement_counsel_back',
+                  text: '[Back]',
+                  nextNodeId: authoredTree.startNodeId,
+                  nonVerbal: true
+                }
+              ]
+            }
+          }
+        : {})
     }
   };
 }

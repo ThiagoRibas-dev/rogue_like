@@ -3,9 +3,13 @@ import {
   FacetBindingKey,
   RelationshipAxisKey,
   SOCIAL_AXIS_POWER_WEIGHT,
-  SOCIAL_CONTEST_BASE_POWER
+  SOCIAL_CONTEST_BASE_POWER,
+  ThoughtSlot
 } from '../../constants/personality.constants.ts';
 import {
+  DEED_OPINION_DECAY_PER_DAY,
+  DEED_OPINION_DURATION_TURNS,
+  DEED_TAG,
   DEFAULT_MAX_SOCIAL_PATIENCE,
   DEFAULT_PATIENCE_LOCKOUT_HOURS,
   DEFAULT_PATIENCE_RECOVERY_PER_HOUR,
@@ -18,18 +22,28 @@ import {
   GIFT_LIKED_OPINION_DELTA,
   GIFT_LOVED_AFFINITY_THRESHOLD,
   GIFT_LOVED_AFFECTION_DELTA,
-  GIFT_LOVED_OPINION_DELTA
+  GIFT_LOVED_OPINION_DELTA,
+  HOOK_STRONG_CALL_IN_MARKUP_DELTA,
+  HOOK_WEAK_CALL_IN_MARKUP_DELTA,
+  OPINION_MOD_SECRET_EXPOSED_ID,
+  OPINION_MOD_SECRET_EXPOSED_VALUE
 } from '../../constants/social.constants.ts';
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../constants/world_clock.constants.ts';
-import { addComponent, getComponent, removeEntity, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent, removeEntity, resolveEntityDisplayName } from '../../core/ecs.ts';
 import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
-import type { SocialActionDefinition, SocialActionOpinionOutcome } from '../../types/campaign/social.ts';
+import type {
+  ExclusivityDimension,
+  SocialActionDefinition,
+  SocialActionOpinionOutcome
+} from '../../types/campaign/social.ts';
 import {
+  type AgreementComponent,
   ComponentType,
   type DirectedSocialEdge,
   type EquipmentComponent,
+  type FactionComponent,
   type InventoryComponent,
   type ItemComponent,
   type MemoryComponent,
@@ -38,16 +52,35 @@ import {
   type TagsComponent,
   type TraitsComponent
 } from '../../types/components.types.ts';
-import { GameEventType, type ApplyResolvedEvent, type GameEvent } from '../../types/events.types.ts';
-import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import {
+  GameEventType,
+  type ApplyResolvedEvent,
+  type ClueDiscoveredEvent,
+  type GameEvent
+} from '../../types/events.types.ts';
+import type { EntityId, GameState, HookRecord, SecretRecord } from '../../types/game-state.types.ts';
 import { resolveBoundFacetValue, resolveSocialTraitBonus } from '../../utils/psychology_facets.ts';
 import { clampSessionMarkup } from '../../utils/trade.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
+import { addTimedThought, resolveConfiguredThought } from '../psychology/thoughts.system.ts';
+import { evaluateWitnessedDeed } from '../reputation.system.ts';
 import { getEffectiveWorldClockConfig } from '../world_clock.system.ts';
 import { evaluateActorBondExclusivityBreaches, evaluateActorInterpersonalEligibility } from './exclusivity.ts';
 import { computeDirectedOpinion, reconcileGrudgeIfForgiven } from './opinion_calculator.ts';
 import { evaluateLocationPrivacy } from './privacy.ts';
 import { composeProceduralDialogueLine } from './procedural_dialogue.ts';
+import {
+  addSecretKnower,
+  consumeHook,
+  getHookSocialCheckBonuses,
+  getKnownUnexposedSecretsAbout,
+  getStrongestUsableHook,
+  getUsableHooksBetween,
+  grantHook,
+  markSecretExposed,
+  recordSecret,
+  resolveHookStrengthForSecret
+} from './secrets_hooks.system.ts';
 import {
   addOpinionModifier,
   addOrUpdateSocialBond,
@@ -63,12 +96,17 @@ const SOCIAL_RNG_ROLL_RANGE = 20;
 const SOCIAL_FAVORABLE_MARKUP_DELTA = -0.2;
 const SOCIAL_UNFAVORABLE_MARKUP_DELTA = 0.2;
 const DEFAULT_GIFT_OPINION_DECAY_PER_DAY = 2;
+const EXCLUSIVITY_BREACH_SECRET_SEVERITY = 65;
+const SCHEME_CONFESSION_SECRET_SEVERITY = 80;
+const MIN_EFFECTIVE_SOCIAL_DC = 5;
 
 /** Options accepted by `executeSocialAction`. */
 export interface ExecuteSocialActionOptions {
   readonly giftItemEntityId?: EntityId | undefined;
   readonly giftItemId?: string | number | undefined;
   readonly toolEntityId?: EntityId | undefined;
+  readonly secretId?: string | undefined;
+  readonly useHookId?: string | undefined;
 }
 
 /** Structured result returned by `executeSocialAction`. */
@@ -527,6 +565,48 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     onFailure: {
       axisDeltas: { fear: 10, resentment: 8 }
     }
+  },
+  {
+    id: 'confront_secret',
+    name: 'Confront Over Secret',
+    category: 'coercive',
+    eligibilityCategory: 'general',
+    skillId: 'intimidate',
+    resistanceFacetKey: FacetBindingKey.IntimidationResist,
+    baseDc: 12,
+    patienceCost: 25,
+    cooldownHours: 2,
+    requiresPrivacy: false,
+    requiresKnownSecret: true,
+    consumesItemFromInventory: false,
+    nonVerbal: false,
+    onFailure: {
+      axisDeltas: { resentment: 18, affection: -10 }
+    }
+  },
+  {
+    id: 'expose_secret',
+    name: 'Expose Secret Publicly',
+    category: 'coercive',
+    eligibilityCategory: 'general',
+    patienceCost: 30,
+    cooldownHours: 0,
+    requiresPrivacy: false,
+    requiresKnownSecret: true,
+    consumesItemFromInventory: false,
+    nonVerbal: false
+  },
+  {
+    id: 'call_in_hook',
+    name: 'Call In What Is Owed',
+    category: 'coercive',
+    eligibilityCategory: 'general',
+    patienceCost: 15,
+    cooldownHours: 0,
+    requiresPrivacy: false,
+    requiresUsableHook: true,
+    consumesItemFromInventory: false,
+    nonVerbal: false
   }
 ];
 
@@ -735,6 +815,22 @@ export function evaluateSocialActionAvailability(
         };
       }
     }
+  }
+
+  if (actionDef.requiresKnownSecret && getKnownUnexposedSecretsAbout(state, initiatorId, targetId).length === 0) {
+    return {
+      available: false,
+      visibleInHub: false,
+      blockedReason: 'You know no unexposed secret about them.'
+    };
+  }
+
+  if (actionDef.requiresUsableHook && getStrongestUsableHook(state, initiatorId, targetId) === undefined) {
+    return {
+      available: false,
+      visibleInHub: false,
+      blockedReason: 'You hold no usable leverage over them.'
+    };
   }
 
   return {
@@ -1154,6 +1250,49 @@ export function executeSocialAction(
   let giftAffinity: 'loved' | 'liked' | 'neutral' | 'disliked' | undefined;
   let giftItemName: string | undefined;
 
+  // 5b. Check Secret / Hook Action Prerequisites
+  let chosenSecret: SecretRecord | undefined;
+  if (actionDef.requiresKnownSecret) {
+    const knownSecrets = getKnownUnexposedSecretsAbout(nextState, initiatorId, targetId);
+    chosenSecret =
+      (options.secretId !== undefined ? knownSecrets.find((s) => s.secretId === options.secretId) : undefined) ??
+      knownSecrets[0];
+    if (!chosenSecret) {
+      const reason = 'You know no unexposed secret about them.';
+      nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, reason);
+      nextState = addMessage(nextState, reason, MessageLogCategory.System);
+      return {
+        state: nextState,
+        success: false,
+        outcome: 'blocked',
+        replyText: reason,
+        blockedReason: reason,
+        events: []
+      };
+    }
+  }
+
+  let chosenHook: HookRecord | undefined;
+  if (actionDef.requiresUsableHook) {
+    const usableHooks = getUsableHooksBetween(nextState, initiatorId, targetId);
+    chosenHook =
+      (options.useHookId !== undefined ? usableHooks.find((h) => h.hookId === options.useHookId) : undefined) ??
+      getStrongestUsableHook(nextState, initiatorId, targetId);
+    if (!chosenHook) {
+      const reason = 'You hold no usable leverage over them.';
+      nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, reason);
+      nextState = addMessage(nextState, reason, MessageLogCategory.System);
+      return {
+        state: nextState,
+        success: false,
+        outcome: 'blocked',
+        replyText: reason,
+        blockedReason: reason,
+        events: []
+      };
+    }
+  }
+
   // 6. Handle Gift Item Consumption & Tag Affinity Matching
   if (actionDef.consumesItemFromInventory) {
     const giftable = getGiftableInventoryItems(nextState, initiatorId);
@@ -1187,9 +1326,26 @@ export function executeSocialAction(
     nextState = consumeOneGiftItemFromInventory(nextState, initiatorId, chosenGift.itemEntityId);
   }
 
-  // 7. Resolve Skill Check or Facet-Weighted Contest
+  // 7. Resolve Skill Check or Facet-Weighted Contest (with optional inline hook leverage bonus)
   let actionSucceeded = true;
   let skillBreakdownPrefix = '';
+  let inlineHookDcReduction = 0;
+  let inlineHookPowerBonus = 0;
+
+  if (options.useHookId !== undefined && actionId !== 'call_in_hook') {
+    const usableHook = getUsableHooksBetween(nextState, initiatorId, targetId).find(
+      (h) => h.hookId === options.useHookId
+    );
+    if (usableHook) {
+      const consumed = consumeHook(nextState, usableHook.hookId);
+      if (consumed.consumed) {
+        nextState = consumed.state;
+        const bonuses = getHookSocialCheckBonuses(usableHook);
+        inlineHookDcReduction = bonuses.dcReduction;
+        inlineHookPowerBonus = bonuses.contestPowerBonus;
+      }
+    }
+  }
 
   if (actionDef.consumesItemFromInventory && giftAffinity !== undefined) {
     actionSucceeded = giftAffinity !== 'disliked';
@@ -1212,7 +1368,7 @@ export function executeSocialAction(
     const activeRuleset = getActiveRuleset(nextState);
     if (actionDef.skillId !== undefined && activeRuleset.evaluateDialogueSkillCheck) {
       const facetDcOffset = Math.round((npcResistance - DEFAULT_FACET_NEUTRAL - traitBonus) / 5);
-      const effectiveDc = Math.max(5, baseDc + facetDcOffset);
+      const effectiveDc = Math.max(MIN_EFFECTIVE_SOCIAL_DC, baseDc + facetDcOffset - inlineHookDcReduction);
       const checkRes = activeRuleset.evaluateDialogueSkillCheck(
         nextState,
         initiatorId,
@@ -1224,7 +1380,7 @@ export function executeSocialAction(
       actionSucceeded = checkRes.success;
       skillBreakdownPrefix = checkRes.breakdown;
     } else {
-      let initiatorPower = SOCIAL_CONTEST_BASE_POWER;
+      let initiatorPower = SOCIAL_CONTEST_BASE_POWER + inlineHookPowerBonus;
       initiatorPower += getEffectiveStandingBetween(nextState, targetId, initiatorId);
       initiatorPower += traitBonus;
 
@@ -1316,6 +1472,205 @@ export function executeSocialAction(
     );
   }
 
+  // 9b. Secret & Hook Specialized Action Outcomes (M206)
+  const extraEvents: GameEvent[] = [];
+  let specialReplyNote = '';
+
+  if (actionId === 'confront_secret' && actionSucceeded && chosenSecret) {
+    const strength = resolveHookStrengthForSecret(chosenSecret.severity);
+    const granted = grantHook(nextState, {
+      holderEntityId: initiatorId,
+      targetEntityId: targetId,
+      strength,
+      origin: 'blackmail',
+      sourceSecretId: chosenSecret.secretId,
+      label: `Blackmail: ${chosenSecret.summary}`,
+      applyRelationalAxes: true
+    });
+    nextState = granted.state;
+  } else if (actionId === 'expose_secret' && chosenSecret) {
+    const exposedRes = markSecretExposed(nextState, chosenSecret.secretId, initiatorId);
+    nextState = exposedRes.state;
+    const initiatorName = resolveEntityDisplayName(nextState, initiatorId, 'someone');
+    nextState = addOpinionModifier(nextState, targetId, initiatorId, {
+      modifierId: OPINION_MOD_SECRET_EXPOSED_ID,
+      label: 'Exposed my secret',
+      value: OPINION_MOD_SECRET_EXPOSED_VALUE,
+      decayPerDay: DEED_OPINION_DECAY_PER_DAY,
+      durationTurns: DEED_OPINION_DURATION_TURNS,
+      maxStacks: 2,
+      sourceTags: ['secret_exposed']
+    });
+    const exposedThought = resolveConfiguredThought(
+      nextState.campaign,
+      ThoughtSlot.SecretExposed,
+      `${initiatorName} publicly exposed my secret`,
+      { relatedEntityId: initiatorId }
+    );
+    nextState = addTimedThought(nextState, targetId, exposedThought);
+
+    const accompliceFaction =
+      chosenSecret.accompliceEntityId !== undefined
+        ? (
+            getComponent(nextState, chosenSecret.accompliceEntityId, ComponentType.Faction) as
+              FactionComponent | undefined
+          )?.factionId
+        : undefined;
+    const subjectFaction = (getComponent(nextState, targetId, ComponentType.Faction) as FactionComponent | undefined)
+      ?.factionId;
+    const scandalTargetFaction =
+      chosenSecret.category === 'crime' ? (accompliceFaction ?? subjectFaction) : subjectFaction;
+
+    nextState = evaluateWitnessedDeed(nextState, {
+      actorId: targetId,
+      ...(chosenSecret.accompliceEntityId !== undefined ? { targetEntityId: chosenSecret.accompliceEntityId } : {}),
+      ...(scandalTargetFaction !== undefined ? { targetFactionId: scandalTargetFaction } : {}),
+      deedTags: chosenSecret.deedTags,
+      severity: chosenSecret.severity,
+      polarity: 'negative',
+      requireLoSWitnesses: true,
+      excludeTargetFromWitnesses: chosenSecret.category === 'exclusivity_breach',
+      skipInternalDeedChecks: true,
+      skipStandingPenalty: false,
+      skipWitnessCrimeGrudge: true,
+      createSecretIfUnexposed: false
+    }).state;
+
+    if (chosenSecret.category === 'exclusivity_breach' && chosenSecret.accompliceEntityId !== undefined) {
+      const dims: ExclusivityDimension[] = [];
+      if (chosenSecret.deedTags.includes('exclusivity:emotional')) dims.push('emotional');
+      if (chosenSecret.deedTags.includes('exclusivity:physical')) dims.push('physical');
+      const evalDims: ReadonlyArray<ExclusivityDimension> = dims.length > 0 ? dims : ['emotional', 'physical'];
+      const notifiedPartners = new Set<EntityId>();
+      for (const dim of evalDims) {
+        const breaches = evaluateActorBondExclusivityBreaches(
+          nextState,
+          targetId,
+          chosenSecret.accompliceEntityId,
+          dim
+        );
+        for (const breach of breaches) {
+          if (breach.actorWhoBreachedId !== targetId) continue;
+          const partnerId = breach.aggrievedPartnerId;
+          if (notifiedPartners.has(partnerId)) continue;
+          notifiedPartners.add(partnerId);
+
+          for (const [axisKey, delta] of Object.entries(breach.breachAxisDeltas)) {
+            if (delta === 0) continue;
+            nextState = adjustDirectedSocialAxis(nextState, partnerId, targetId, axisKey, delta);
+          }
+          nextState = addOpinionModifier(nextState, partnerId, targetId, {
+            modifierId: breach.breachModifierId,
+            label: breach.breachModifierLabel,
+            value: breach.breachOpinionValue,
+            decayPerDay: 1,
+            maxStacks: 2
+          });
+          if (breach.witnessAddsPersonalGrudge) {
+            const partnerMem = getComponent(nextState, partnerId, ComponentType.Memory) as MemoryComponent | undefined;
+            if (partnerMem && !partnerMem.grudges.includes(String(targetId))) {
+              nextState = addComponent(nextState, partnerId, {
+                ...partnerMem,
+                grudges: [...partnerMem.grudges, String(targetId)],
+                timesBetrayed: (partnerMem.timesBetrayed ?? 0) + 1
+              });
+            }
+          }
+        }
+      }
+    }
+  } else if (actionId === 'call_in_hook' && chosenHook) {
+    const consumed = consumeHook(nextState, chosenHook.hookId);
+    nextState = consumed.state;
+
+    // Consumer A: Scheme Minion Confession (`AgreementComponent`)
+    const agreement = getComponent(nextState, targetId, ComponentType.Agreement) as AgreementComponent | undefined;
+    if (agreement) {
+      nextState = removeComponent(nextState, targetId, ComponentType.Agreement);
+      const alreadyExposed = nextState.investigation.exposedAgreements.some(
+        (entry) => entry.minionId === targetId && entry.mastermindId === agreement.mastermindId
+      );
+      const nextKnownActors = nextState.investigation.knownActors.includes(agreement.mastermindId)
+        ? nextState.investigation.knownActors
+        : [...nextState.investigation.knownActors, agreement.mastermindId];
+      nextState = {
+        ...nextState,
+        investigation: {
+          ...nextState.investigation,
+          knownActors: nextKnownActors,
+          exposedAgreements: alreadyExposed
+            ? nextState.investigation.exposedAgreements
+            : [
+                ...nextState.investigation.exposedAgreements,
+                { minionId: targetId, mastermindId: agreement.mastermindId }
+              ]
+        }
+      };
+      const mastermindName = resolveEntityDisplayName(nextState, agreement.mastermindId, 'their mastermind');
+      const minionName = resolveEntityDisplayName(nextState, targetId, 'They');
+      nextState = recordSecret(nextState, {
+        subjectEntityId: agreement.mastermindId,
+        accompliceEntityId: targetId,
+        category: 'scheme',
+        deedTags: [DEED_TAG.Conspiracy],
+        severity: SCHEME_CONFESSION_SECRET_SEVERITY,
+        summary: `${minionName} confessed to conspiring with ${mastermindName}.`,
+        areaId: nextState.currentAreaId,
+        knowerEntityIds: [initiatorId, targetId, agreement.mastermindId]
+      }).state;
+      const clueEvent: ClueDiscoveredEvent = {
+        type: GameEventType.ClueDiscovered,
+        clueId: `confession_${agreement.agreementId}`,
+        sourceEntityId: targetId,
+        implicatesEntityId: agreement.mastermindId
+      };
+      extraEvents.push(clueEvent);
+      nextState = {
+        ...nextState,
+        events: [...nextState.events, clueEvent]
+      };
+      specialReplyNote = `${minionName} breaks under your leverage and confesses their secret pact with ${mastermindName}!`;
+      nextState = addMessage(nextState, specialReplyNote, MessageLogCategory.System);
+    }
+
+    // Consumer B: Merchant Discount, Annoyance Reset & Secret Rumor Extraction
+    const npcMemory = getComponent(nextState, targetId, ComponentType.Memory) as MemoryComponent | undefined;
+    if (npcMemory) {
+      const markupDelta =
+        chosenHook.strength === 'strong' ? HOOK_STRONG_CALL_IN_MARKUP_DELTA : HOOK_WEAK_CALL_IN_MARKUP_DELTA;
+      const currentMod = npcMemory.sessionMarkupModifier ?? 0;
+      nextState = addComponent(nextState, targetId, {
+        ...npcMemory,
+        sessionMarkupModifier: clampSessionMarkup(Math.min(currentMod, currentMod + markupDelta)),
+        annoyedDuration: 0
+      });
+
+      const secretRumor = (npcMemory.rumorPool ?? []).find((r) => {
+        if (!r.secretId) return false;
+        const sec = nextState.socialSecrets?.[r.secretId];
+        return sec !== undefined && !sec.exposed && !sec.knowerEntityIds.includes(initiatorId);
+      });
+      if (secretRumor && secretRumor.secretId) {
+        nextState = addSecretKnower(nextState, secretRumor.secretId, initiatorId).state;
+        const initMem = getComponent(nextState, initiatorId, ComponentType.Memory) as MemoryComponent | undefined;
+        if (initMem && !initMem.knowledge[secretRumor.id]) {
+          nextState = addComponent(nextState, initiatorId, {
+            ...initMem,
+            knowledge: {
+              ...initMem.knowledge,
+              [secretRumor.id]: {
+                id: secretRumor.id,
+                type: 'rumor',
+                description: secretRumor.text,
+                tags: [...(secretRumor.deedTags ?? [])]
+              }
+            }
+          });
+        }
+      }
+    }
+  }
+
   // Update merchant sessionMarkupModifier on intimidate / persuade for trade parity
   if (actionId === 'intimidate' || actionId === 'persuade') {
     const npcMemory = getComponent(nextState, targetId, ComponentType.Memory) as MemoryComponent | undefined;
@@ -1349,8 +1704,7 @@ export function executeSocialAction(
         }
       : existingCooldowns;
   const prevMomentum = patienceState.edge?.encounterPositiveMomentum ?? 0;
-  const isPositiveAction =
-    actionSucceeded && actionId !== 'insult' && actionId !== 'break_up' && actionId !== 'intimidate';
+  const isPositiveAction = actionSucceeded && actionDef.category !== 'coercive' && actionId !== 'break_up';
   const nextMomentum = isPositiveAction ? prevMomentum + 1 : Math.max(0, prevMomentum - 1);
 
   nextState = updateDirectedSocialEdgeConversationState(nextState, targetId, initiatorId, {
@@ -1370,6 +1724,12 @@ export function executeSocialAction(
       giftAffinity === 'loved' ? 'gift_loved' : giftAffinity === 'disliked' ? 'gift_disliked' : 'gift_liked';
   } else if (actionId === 'soothe_beast') {
     replyCategory = actionSucceeded ? 'beast_soothed' : 'beast_wary';
+  } else if (actionId === 'confront_secret') {
+    replyCategory = actionSucceeded ? 'secret_confront_success' : 'secret_confront_fail';
+  } else if (actionId === 'expose_secret') {
+    replyCategory = 'secret_exposed';
+  } else if (actionId === 'call_in_hook') {
+    replyCategory = 'hook_called_in';
   }
 
   const composed = composeProceduralDialogueLine(nextState, targetId, initiatorId, replyCategory, {
@@ -1380,8 +1740,11 @@ export function executeSocialAction(
   });
 
   let finalReplyText = skillBreakdownPrefix ? `${skillBreakdownPrefix}\n\n${composed.text}` : composed.text;
+  if (specialReplyNote.length > 0) {
+    finalReplyText = `${finalReplyText}\n\n${specialReplyNote}`;
+  }
 
-  // 12. Apply Multi-Dimensional Bond Exclusivity Breach Consequences when witnessed in 3D LoS
+  // 12. Apply Multi-Dimensional Bond Exclusivity Breach Consequences & Third-Party Secret Witnessing
   if (detectedBreaches.length > 0) {
     const losWitnesses = new Set<EntityId>(
       evaluateLocationPrivacy(nextState, nextState.currentAreaId, initiatorPos, [initiatorId, targetId], {
@@ -1393,6 +1756,27 @@ export function executeSocialAction(
       const partnerId = breach.aggrievedPartnerId;
       const unfaithfulActorId = breach.actorWhoBreachedId;
       const otherActorId = breach.thirdPartyId;
+      const unfaithfulName = resolveEntityDisplayName(nextState, unfaithfulActorId, 'Someone');
+      const otherName = resolveEntityDisplayName(nextState, otherActorId, 'another');
+
+      // Route every exclusivity breach through evaluateWitnessedDeed so third-party LoS witnesses
+      // record a SecretRecord and seed gossip even when the aggrieved partner is absent.
+      nextState = evaluateWitnessedDeed(nextState, {
+        actorId: unfaithfulActorId,
+        targetEntityId: otherActorId,
+        deedTags: [DEED_TAG.ExclusivityBreach, DEED_TAG.Infidelity, `exclusivity:${breach.dimension}`],
+        severity: EXCLUSIVITY_BREACH_SECRET_SEVERITY,
+        polarity: 'negative',
+        requireLoSWitnesses: true,
+        excludeTargetFromWitnesses: true,
+        skipStandingPenalty: true,
+        skipWitnessCrimeGrudge: true,
+        createSecretIfUnexposed: true,
+        secretCategory: 'exclusivity_breach',
+        secretSummary: `${unfaithfulName} broke romantic exclusivity with ${otherName}.`,
+        rumorText: `Word whispers that ${unfaithfulName} had a secret liaison with ${otherName}.`
+      }).state;
+
       const witnessedInLoS = losWitnesses.has(partnerId);
       if (!witnessedInLoS) continue;
 
@@ -1457,6 +1841,6 @@ export function executeSocialAction(
     success: actionSucceeded,
     outcome: actionSucceeded ? 'success' : 'failure',
     replyText: finalReplyText,
-    events: [event as unknown as GameEvent]
+    events: [event as unknown as GameEvent, ...extraEvents]
   };
 }

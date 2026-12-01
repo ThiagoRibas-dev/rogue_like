@@ -9,6 +9,7 @@ import { addComponent, getComponent, removeComponent, resolveEntityDisplayName }
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { ComponentType, type InvariantTrackComponent, type InvariantTrackEntry } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import type { DeedEvaluationPayload } from '../types/ruleset.types.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { applyStatusEffect } from './status-effect.system.ts';
 
@@ -173,4 +174,42 @@ export function atoneInvariantTrack(
     nextState = hook(nextState, entityId, trackId, 'active');
   }
   return { state: nextState, restored: true };
+}
+
+/**
+ * Evaluates a committed deed against all active `InvariantTrackEntry` watches on `deed.actorId`,
+ * checking both declarative `watchedDeedTags` and active Cartridge `RulesetContract.evaluateDeedAgainstInvariants?`.
+ *
+ * @param state Current immutable GameState.
+ * @param deed Normalized deed evaluation payload.
+ * @returns Updated GameState with any newly breached invariant tracks marked `'violated'`.
+ */
+export function evaluateDeedAgainstInvariantTracks(state: GameState, deed: DeedEvaluationPayload): GameState {
+  const activeTracks = getActorInvariantTracks(state, deed.actorId).filter((t) => t.status === 'active');
+  if (activeTracks.length === 0) {
+    return state;
+  }
+
+  let nextState = state;
+  const deedTagSet = new Set(deed.deedTags);
+
+  for (const track of activeTracks) {
+    if (!track.watchedDeedTags || track.watchedDeedTags.length === 0) continue;
+    const matchedTag = track.watchedDeedTags.find((tag) => deedTagSet.has(tag));
+    if (matchedTag) {
+      nextState = markInvariantTrackViolated(
+        nextState,
+        deed.actorId,
+        track.trackId,
+        `Committed forbidden act (${matchedTag})`
+      ).state;
+    }
+  }
+
+  const rulesetBreaches = getActiveRuleset(nextState)?.evaluateDeedAgainstInvariants?.(nextState, deed) ?? [];
+  for (const breach of rulesetBreaches) {
+    nextState = markInvariantTrackViolated(nextState, deed.actorId, breach.trackId, breach.reason).state;
+  }
+
+  return nextState;
 }

@@ -181,6 +181,53 @@ export interface DeceasedActorArchiveRecord {
   readonly archivedComponents: Readonly<Record<string, Component>>;
 }
 
+/** Category classifying a hidden or exposed `SecretRecord` (`§Q #4`). */
+export type SecretCategory = 'crime' | 'taboo' | 'exclusivity_breach' | 'scheme' | 'oath_breach' | 'custom';
+
+/** Strength tier for an interpersonal leverage `HookRecord` (CK3 weak single-use vs. strong reusable cooldown). */
+export type HookStrength = 'weak' | 'strong';
+
+/** Provenance channel describing how a `HookRecord` was acquired. */
+export type HookOrigin = 'blackmail' | 'favor' | 'oath' | 'debt' | 'scheme_leverage';
+
+/**
+ * Normalized secret record stored in `GameState.socialSecrets` (`§O.3`, `§O.7`, `§Q #4`).
+ * Tracks who committed the act, who knows about it, and whether it has been publicly exposed.
+ */
+export interface SecretRecord {
+  readonly secretId: string;
+  readonly subjectEntityId: EntityId;
+  readonly accompliceEntityId?: EntityId | undefined;
+  readonly category: SecretCategory;
+  readonly deedTags: ReadonlyArray<string>;
+  readonly severity: number;
+  readonly summary: string;
+  readonly createdTurn: number;
+  readonly areaId: string;
+  readonly knowerEntityIds: ReadonlyArray<EntityId>;
+  readonly exposed: boolean;
+  readonly exposedAtTurn?: number | undefined;
+  readonly rumorId?: string | undefined;
+}
+
+/**
+ * Normalized interpersonal leverage hook stored in `GameState.socialHooks` (`§O.7`, `§Q #4`).
+ * Weak hooks are single-use and expire; strong hooks enter cooldown on use and break only if their underlying secret is exposed.
+ */
+export interface HookRecord {
+  readonly hookId: string;
+  readonly holderEntityId: EntityId;
+  readonly targetEntityId: EntityId;
+  readonly strength: HookStrength;
+  readonly origin: HookOrigin;
+  readonly sourceSecretId?: string | undefined;
+  readonly label: string;
+  readonly acquiredTurn: number;
+  readonly expiresAtTurn?: number | undefined;
+  readonly cooldownUntilTurn?: number | undefined;
+  readonly consumed: boolean;
+}
+
 /** Represents adjustments to an area's budget and tags applied by schemes or mastermind actions. */
 export interface AreaMutation {
   readonly addedTags: ReadonlyArray<string>;
@@ -486,6 +533,10 @@ export interface GameState {
   readonly automapNotes?: ReadonlyArray<AutomapNote> | undefined;
   /** Normalized archive of notable/bonded/resurrectable deceased and afterlife-bound actors keyed by `String(entityId)`. */
   readonly deceasedActors?: Readonly<Record<string, DeceasedActorArchiveRecord>> | undefined;
+  /** Normalized registry of hidden and exposed actor secrets keyed by `secretId` (`M206`). */
+  readonly socialSecrets?: Readonly<Record<string, SecretRecord>> | undefined;
+  /** Normalized registry of active, cooling-down, and consumed weak/strong social hooks keyed by `hookId` (`M206`). */
+  readonly socialHooks?: Readonly<Record<string, HookRecord>> | undefined;
 }
 
 /**
@@ -579,4 +630,6 @@ export interface SerializedGameState {
   readonly macroWorld?: MacroWorldState | undefined;
   readonly automapNotes?: ReadonlyArray<AutomapNote> | undefined;
   readonly deceasedActors?: Readonly<Record<string, DeceasedActorArchiveRecord>> | undefined;
+  readonly socialSecrets?: Readonly<Record<string, SecretRecord>> | undefined;
+  readonly socialHooks?: Readonly<Record<string, HookRecord>> | undefined;
 }

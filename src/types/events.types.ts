@@ -41,7 +41,10 @@ import type {
   TileEnteredEvent,
   WorldEventFiredEvent,
   MacroWorldTickSyncedEvent,
-  SiteMaterializedEvent
+  SiteMaterializedEvent,
+  DeedWitnessedEvent,
+  SecretExposedEvent,
+  HookAcquiredEvent
 } from './events/interaction_events.types.ts';
 import type { InteractionChain, InteractionFrame, InteractionFrameKind } from './interaction_provenance.types.ts';
 
@@ -93,7 +96,10 @@ export type {
   InvestigationStalledEvent,
   WorldEventFiredEvent,
   MacroWorldTickSyncedEvent,
-  SiteMaterializedEvent
+  SiteMaterializedEvent,
+  DeedWitnessedEvent,
+  SecretExposedEvent,
+  HookAcquiredEvent
 } from './events/interaction_events.types.ts';
 
 /**
@@ -140,7 +146,10 @@ export enum GameEventType {
   InvestigationStalled = 'InvestigationStalled',
   WorldEventFired = 'WorldEventFired',
   MacroWorldTickSynced = 'MacroWorldTickSynced',
-  SiteMaterialized = 'SiteMaterialized'
+  SiteMaterialized = 'SiteMaterialized',
+  DeedWitnessed = 'DeedWitnessed',
+  SecretExposed = 'SecretExposed',
+  HookAcquired = 'HookAcquired'
 }
 
 /** Base interface for all ledger events. */
@@ -196,4 +205,7 @@ export type GameEvent =
   | InvestigationStalledEvent
   | WorldEventFiredEvent
   | MacroWorldTickSyncedEvent
-  | SiteMaterializedEvent;
+  | SiteMaterializedEvent
+  | DeedWitnessedEvent
+  | SecretExposedEvent
+  | HookAcquiredEvent;

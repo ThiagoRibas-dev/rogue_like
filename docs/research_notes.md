@@ -1,195 +1,133 @@
-# Milestone 205 Research Notes: Declarative `SocialAction` Registry, Composable Procedural Dialogue Engine (`§T`), Multi-Dimensional Exclusivity, Spatial Privacy & `rules.lifeSim` Tone Layering
+# Milestone 206 Research Notes — Unified `WitnessedDeed` Evaluator SPOC, Diegetic Morality, Secrets & Hooks
 
-## 1. Rules & Architectural Standards Reiteration (`AGENTS.md` & `docs/ARCHITECTURE.md`)
+> **Phase:** Phase 54 (Post-M200 Five Pillars — Pillar 1A)  
+> **Milestone:** Milestone 206 (`docs/MILESTONES.md` lines 2763–2767)  
+> **Primary Design References:** `docs/dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md` (`§K.4`, `§O.3`, `§O.7`, `§P`, `§Q #4`, `§R.2 #3`, `§S.1 #11`), `docs/ARCHITECTURE.md` (`§9.44–§9.48`), `docs/SSOT_CONSOLE.md`, `docs/SSOT_DND35E.md`, `AGENTS.md` (Golden Rules #1–#23).
 
-1. **Strict TypeScript & Zero `any` / Zero Magic Literals (`Rules #11, #12`):**
-   - Zero `any` types (`unknown` + type narrowing or Zod inference only).
-   - `exactOptionalPropertyTypes: true` enforced across all new schemas, interfaces, and return types.
-   - All numeric thresholds, default patience/cooldowns, specificity weights, privacy radii, bond synergy distances/bonuses, and default seed actions/pools must live in named constants (`src/constants/social.constants.ts` or domain constants).
-2. **Three-Tier Placement Heuristic (`Rule #16`):**
-   - **Tier 1 — Core Console Engine (`src/systems/social/`, `src/systems/dialogue.system.ts`, `src/actions/dialogue.actions.ts`, `src/types/campaign/`, `src/types/ruleset.types.ts`):**
-     - `executeSocialAction` SPOC (`src/systems/social/social_action_executor.ts`) & `social.system.ts` integration.
-     - Stage 1 Universal Dynamic Dialogue Hub Synthesizer (`__procedural_hub__` & static dialogue hub injection in `src/systems/dialogue.system.ts`).
-     - Stage 2 Ruskin Context-Query + Slot-Grammar Line Composer (`src/systems/social/procedural_dialogue.ts`, unifying `getEntityBarks` and `DEFAULT_DEFLECTION_LINES`).
-     - Spatial Privacy Evaluator (`isPrivateLocation` in `src/systems/social/privacy.ts`).
-     - Multi-Dimensional Exclusivity & Bond Types Evaluator (`evaluateActorBondExclusivityBreaches` in `src/systems/social/exclusivity.ts`).
-     - Wildermyth-style Bond Tactical Synergies (`evaluateActorBondTacticalSynergies` in `src/systems/social/bond_synergies.ts`).
-     - `rules.lifeSim` Content & Tone Profile (`LifeSimRulesConfigSchema` in `src/types/campaign/meta.ts`).
-   - **Tier 2 — Ruleset Cartridge (`src/rulesets/dnd35e/`, `src/rulesets/classic/`):**
-     - `RulesetContract.evaluateInterpersonalEligibility?(state, actorId, targetId, kind: 'romance' | 'intimacy' | 'reproduction' | 'taming')`: D&D 3.5e checks living/conscious status, sapience (`INT >= 3` for `'romance' | 'intimacy'`; `'taming'` targets non-sapient or animal/magical beast creatures via *Wild Empathy* / *Handle Animal*), mindless/undead/construct exemptions (unless overridden by declarative tags), and attitude/grudge state.
-     - `RulesetContract.evaluateBondExclusivityBreach?(state, actorId, partnerId, actionCategory, clauses)`: Evaluates declarative `ExclusivityClause[]` (`dimension: 'emotional' | 'physical'`, `allowedScope`, `exceptionTags`) with zero default monogamy unless a bond/culture/vow defines a clause.
-     - D&D 3.5e `dnd35e_dag_adapter.ts` & Classic `classic_stats.ts` consume nearby active bond tactical synergy `StatModifier`s (`sourcePath: "bond:<bondKind>/<targetId>/<modId>"`, `Rule #19`).
-   - **Tier 3 — Declarative Campaign & Seed Content (`social_actions.json`, `dialogue_pools.json`, `bond_types.json`):**
-     - Optional top-level `CampaignData` registries (`socialActions`, `dialoguePools`, `bondTypes`) overlaid over rich built-in Console seed registries (`DEFAULT_SOCIAL_ACTIONS`, `DEFAULT_DIALOGUE_POOLS`, `DEFAULT_BOND_TYPES`), identical to the Milestone 201 `needDefinitions` / `jobTypes` pattern.
-3. **Zero Content-ID Branching (`Rule #21` — "New Content Mod" Litmus Test):**
-   - `executeSocialAction`, `resolveDialogueTree`, `composeProceduralDialogueLine`, `isPrivateLocation`, `evaluateBondExclusivityBreach`, and `evaluateActorBondTacticalSynergies` must **never** hardcode branches on specific action IDs (`if (actionId === 'flirt')`), specific bond names (`if (bondKind === 'spouse')`), or specific item/race IDs.
-   - Instead, all behavior is driven by declarative fields on `SocialActionDefinition` (`category`, `toneGate`, `patienceCost`, `cooldownTurns`, `requires`, `skillCheck`, `preferenceMatchMode`, `onSuccess`, `onFailure`, `dialogueCategorySuccess`, `dialogueCategoryFailure`), `BondTypeDefinition` (`exclusivityClauses`, `tacticalSynergies`, `polarity`, `roleTags`), and `DialogueSnippetRule` (`allOf`, `scoreBoostIf`, `templates`).
-4. **Single-Point-of-Contact (SPOC) Primitives & Zero Parallel Pipelines (`Rule #23`):**
-   - Every recurring operation touched by Milestone 205 must route through a single canonical SPOC unit (audited in Section 2 below).
+---
+
+## 1. Governing Architectural Standards & Constraints
+
+All design and implementation work for Milestone 206 must adhere strictly to:
+1. **ECS Data Purity & Immutability (`AGENTS.md §2–3`):** Pure functions transforming immutable `GameState`; strict TypeScript (`exactOptionalPropertyTypes: true`, zero `any`, explicit return types, exhaustive switches, zero magic literals — Rules #11, #12).
+2. **Three-Tier Placement (`Rule #16`):**
+   - **Tier 1 Console (`src/systems/`, `src/types/`, `src/constants/`, `src/utils/`, `src/core/`, `src/rendering/`):** Generic `WitnessedDeed` witness & consequence SPOC, normalized `SecretRecord` & `HookRecord` registries, gossip/investigation secret propagation, declarative `SocialAction` confrontation/exposure/leverage execution, diegetic dialogue/trade hooks, and Developer Debug Overlay inspector.
+   - **Tier 2 Ruleset Cartridge (`src/rulesets/dnd35e/`):** Pure ruleset-specific hooks via `RulesetContract` (`evaluateDeedAgainstReligion?`, `evaluateDeedAgainstInvariants?`) evaluating alignment-descriptor deity tenets and vow/oath `watchedRules` without leaking 3.5e concepts into Tier 1.
+   - **Tier 3 Content (`public/data/campaigns/*.json`, `rules.religion`, `social_actions.json`, `dialogue_pools.json`):** Declarative deed-tag tenets, virtue/taboo rules, social action entries, and procedural dialogue snippet rules.
+3. **Zero Content-ID Branching (`Rule #21`):** Never branch on hardcoded deity IDs (`'pelor'`), template IDs (`'town_guard'`), faction IDs, or feat IDs (`'vow_of_poverty'`). Use semantic tags (`role:guard`, `role:clergy`, `act:*`), `rules.religion` tenet tables, `MemoryComponent.values` (`rules.psychology.valueTagBindings`), `PreferencesComponent.tabooTags`, `BondSlotRecord.roleTags` (`kin`), and `InvariantTrackEntry.watchedRules`.
+4. **Acyclic Architecture (`lint:arch` / `.dependency-cruiser.cjs`):** `src/utils/trade.ts` lives under `src/utils/` (forbidden from participating in runtime cycles). Therefore `src/systems/social/secrets_hooks.system.ts` MUST remain strictly leaf-oriented and **never** import `src/utils/trade.ts` or `src/systems/reputation.system.ts`.
+5. **Diegetic Player Presentation (`§S.1 #11`):** Morality, deity favor, penance debt, secrets, and hooks must NEVER leak as raw numerical meters in normal player UI/tooltips/dialogue. They are communicated strictly through diegetic cues (greetings, clergy/guard tone, atonement counsel, shop price annotations, gossip, and confrontation options), while full numerical breakdowns live exclusively in `DebugOverlay.tsx` gated behind `debugModeEnabled`.
+6. **Authentic Live-Pipeline Testing (`Rule #22`) & SPOC Reuse (`Rule #23`):** Zero synthetic shortcut fixtures where live actors/systems can run; consolidate fragmented witness/consequence paths into one SPOC before adding new features.
 
 ---
 
 ## 2. Existing Primitives & Fragmentation Audit (`Rule #23`)
 
-| Operation / Concern | Existing Call Sites & Fragmentation Discovered | Canonical SPOC Strategy for Milestone 205 |
-|---|---|---|
-| **1. Social Action Execution (`intimidate`, `persuade`, `feint`, `gift`, courtship, etc.)** | - `src/systems/social.system.ts:35` (`processSocialIntent`) hardcodes `'intimidate'` and `'persuade'` branches (`PsychologyVerb.Intimidate`, `PsychologyVerb.Persuade`), ignores `'feint'` in Classic, and hardcodes markup delta `-0.2` / `+0.2`.<br>- `src/rulesets/dnd35e/skills/social_combat_skill_verbs.ts:34` (`resolveSocialCombatSkillVerb`) resolves D&D 3.5e combat/world `persuade`, `intimidate`, `feint`.<br>- `src/systems/apply.system.ts:273` only forwards `intimidate \| persuade \| feint` to `processSocialIntent`.<br>- `src/systems/trigger/social_consequences.ts:332` (`skill_check`) resolves dialogue skill checks via `activeRuleset.evaluateDialogueSkillCheck`. | **Unify in `executeSocialAction(state, actorId, targetId, actionId, options?)` (`src/systems/social/social_action_executor.ts`):**<br>- Evaluates `SocialActionDefinition` from merged `resolveSocialActions(state.campaign)`.<br>- Preserves D&D 3.5e combat maneuver verbs (`feint` -> `flat_footed`, combat `intimidate` -> `shaken` demoralize) when invoked as tactical combat verbs, while routing social/dialogue interactions (`compliment, insult, gift, share_meal, joke, flirt, confess, propose, break_up, console, boast, intimidate, persuade, feint, spend_the_night`) through `executeSocialAction`.<br>- Adds a `{ type: 'execute_social_action', actionId, giftItemEntityId? }` trigger/dialogue consequence so Stage 1 dialogue hub options invoke the exact same SPOC as direct `ApplyIntent` verbs and autonomous Utility AI. |
-| **2. Dynamic & Static Dialogue Tree Resolution (`Talk` verb / `InteractIntent`)** | - `src/systems/intent.system.ts:27` (`processInteractIntent`) rejects any NPC lacking `DialogueComponent` (unless `isPlayerControlledCompanion`) with `"They have nothing to say."`<br>- `src/systems/apply.system.ts:298` (`talk` verb on tile) only matches entities with `DialogueComponent` or `isPlayerControlledCompanion`.<br>- `src/systems/dialogue.system.ts:19` (`resolveDialogueTree`) only synthesizes `COMPANION_ORDERS_DIALOGUE_ID` (`__companion_orders__`) and otherwise looks up `state.campaign.dialogues[treeId]`. | **Unify in `resolveDialogueTree(state, treeId, npcEntityId)` (`src/systems/dialogue.system.ts`):**<br>- Update `processInteractIntent` and `apply.system.ts` (`talk`) so **any** living, conscious non-hostile actor (`ComponentType.Actor` or `ComponentType.Dialogue`) opens dialogue (defaulting to `PROCEDURAL_HUB_DIALOGUE_ID = '__procedural_hub__'`).<br>- When `treeId === '__procedural_hub__'`, synthesize the full context-sensitive universal hub.<br>- When `treeId` is an authored quest/static tree in `state.campaign.dialogues`, merge a `[Social & Personal...]` (and `[Companion Directives...]` if subordinate) branch into the root node unless `node.suppressProceduralHub === true` or `tree.suppressProceduralHub === true`. |
-| **3. Procedural Line, Bark & Deflection Composition** | - `src/systems/nemesis/nemesis_presentation.ts:13` (`getEntityBarks`) pools flat tag/trait strings from `tagRegistry` & `traitRegistry` (called by `classic_combat.ts:80`, `nemesis_adaptation.ts:155`, `death.system.ts:134`).<br>- `src/actions/dialogue.actions.ts:230` (`processAskAboutIntent`) picks a random line from `npcMemory?.deflectionLines ?? DEFAULT_DEFLECTION_LINES`.<br>- Neither uses actor makeup (race, class, job/hobby, alignment, deity, facets, preferences, vocal register, mood/needs, schedule/place/weather, 4-quadrant social graph) or language ciphering. | **Unify behind `composeProceduralDialogueLine(state, request)` (`src/systems/social/procedural_dialogue.ts`):**<br>- Implements Stage 2 Ruskin fuzzy specificity scoring + recursive `{slot:*}` grammar expansion.<br>- `getEntityBarks(state, entityId, barkType, listenerId?)` and `processAskAboutIntent` deflection lines route through `composeProceduralDialogueLine`, while still honoring any explicit `tagRegistry`/`traitRegistry` barks and `npcMemory.deflectionLines` as high-specificity candidate rules so 100% of existing campaign barks/tests keep working! |
-| **4. Language Comprehension & Quoted-Speech Ciphering** | - `src/systems/language.system.ts:234` (`obfuscateDialogueText`) ciphers every word in the string.<br>- `src/rendering/ui/modals/DialogueModal.tsx:82` passes the entire `textToRender` to `obfuscateDialogueText`, which also ciphers third-person stage directions / body-language cues if mixed with speech. | **Extend `src/systems/language.system.ts` with `obfuscateQuotedSpeechOnly(text, languageId, seedOffset)`:**<br>- If `text` contains quoted segments (`"..."`), ciphers **only** the text inside double quotes while leaving third-person narrative/body-language cues outside quotes in readable English (`§T.3`). If `text` has no quotes (legacy raw speech string), ciphers the whole string as before for backward compatibility.<br>- For `animal_speech` / `plant_speech` when uncomprehended, allows non-verbal hub options (`Offer Food`, `Soothe / Wild Empathy`, `Intimidate`, `Leave`) to remain selectable even when `canSpeakBack === false`! |
-| **5. Spatial Line-of-Sight Witness Sweep & Privacy Checks** | - `src/systems/reputation.system.ts:123-206` (`canObserverSeeTarget`, `findCrimeWitnesses`) already performs 3D Chebyshev distance + `has3DLineOfSight` witness scans across living, conscious non-skipping actors. | **Create `isPrivateLocation(state, areaId, coord, participants, options?)` in `src/systems/social/privacy.ts` reusing `has3DLineOfSight` + room/door enclosure checks:**<br>- Reuses the same 3D LoS + conscious-observer predicates (excluding `participants`) so `executeSocialAction` (`requires.requirePrivacy`) and M206's `evaluateWitnessedDeed` share one spatial witness/privacy primitive. |
-| **6. Multi-Dimensional Bond Exclusivity & Jealousy Detection** | - Currently no exclusivity evaluator exists; `BondSlotRecord` in `SocialGraphComponent` has `{ bondKind, strength, establishedTurn, roleTags }`. | **Create `evaluateActorBondExclusivityBreaches` (`src/systems/social/exclusivity.ts`) + `RulesetContract.evaluateBondExclusivityBreach?`:**<br>- Resolves `BondTypeDefinition` from `resolveBondTypes(state.campaign)` (`bond_types.json`), checking `exclusivityClauses` (`dimension: 'emotional' \| 'physical'`, `allowedScope: 'none' \| 'strict_dyad' \| 'within_household' \| 'within_clan_or_faction' \| 'within_culture' \| 'rank_asymmetric'`, `breachSeverity`, `exceptionTags`). Monogamy is **never** assumed unless a clause declares it. |
-| **7. Tactical Combat Stat Projection (D&D 3.5e DAG & Classic Stats)** | - `src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts:514-570` scans nearby entities for `passiveAura` modifiers.<br>- `src/rulesets/classic/classic_stats.ts` computes Classic effective attack/defense. | **Create `collectActiveBondTacticalSynergies(state, entityId)` (`src/systems/social/bond_synergies.ts`):**<br>- Evaluates active `SocialGraphComponent` bonds against `BondTypeDefinition.tacticalSynergies` when the bonded target is alive on the same floor within `radiusTiles`.<br>- Emits declarative modifiers carrying `sourcePath: "bond:<bondKind>/<targetEntityId>/<modifierId>"` (`Rule #19`), consumed by `dnd35e_dag_adapter.ts` and `classic_stats.ts`. |
+A direct audit of `src/` uncovered five major fragmentation points that Milestone 206 must consolidate rather than fork:
+
+### 2.1 Fragmented 3D LoS Witness Scans (3 Separate Loops)
+| File & Symbol | Current Behavior | Limitation / Fragmentation |
+| :--- | :--- | :--- |
+| `src/systems/reputation.system.ts:155` (`findCrimeWitnesses`) | Scans living, conscious, non-player actors within `radiusTiles` with 3D LoS (`has3DLineOfSight`) to victim or attacker. | Hard-filters to actors allied with `victimFactionId`. Completely misses neutral witnesses, third-party witnesses who care via personal values/taboos, same-deity observers, or kin/spouses belonging to a different faction! |
+| `src/systems/social/privacy.ts:85` (`evaluateLocationPrivacy`) | Scans living, conscious non-participant actors within `maxWitnessDistanceTiles` with 3D LoS to `coord` (or same room). | Returns raw `witnessIds` without evaluating disguise suspicion (`IdentityMaskComponent`), values, taboos, or downstream reputation/gossip consequences. |
+| `src/systems/social/social_action_executor.ts:1386` | Calls `evaluateLocationPrivacy(..., { privacyModeOverride: 'strict_spatial_los' })` inline during Step 12 to check if an aggrieved romantic partner witnessed an exclusivity breach. | Ignores all non-partner third-party LoS witnesses! If a townsperson catches a married NPC having an affair, no `SecretRecord` is created and no gossip can ever reach the betrayed spouse. |
+
+### 2.2 Disconnected Moral, Religious, Vow & Gossip Pipelines
+| Subsystem | Current State in Codebase | Gap Addressed by `evaluateWitnessedDeed` |
+| :--- | :--- | :--- |
+| **Crime Reputation (`reputation.system.ts`)** | `applyReputationCrime(state, attackerId, victimId, isKill)` updates `IdentityMaskComponent`, `MemoryComponent.factionStandings` + allied ripple, witness `grudges`, and `witnessed_crime` `OpinionModifier`. | Only accepts `(attackerId, victimId, isKill)` combat crimes. Ignores `SocialGraph` kin/spouse/lover bonds to `victimId`, witness `MemoryComponent.values` & `PreferencesComponent.tabooTags`, non-combat deeds (`act:theft`, `act:charity`, `act:desecration`, `act:exclusivity_breach`), secrets, and gossip. |
+| **Religion & Piety (`religion.system.ts`)** | Exports `recordDeityFavorDelta`, `recordTabooViolation`, `atonePenanceAtAltar`, `prayAtAltarOrShrine`. | **Zero live callers** of `recordTabooViolation` exist anywhere in `src/`! No declarative bridge evaluates deeds against an actor's `ReligionComponent` or `rules.religion` deity tenets. |
+| **Vows & Invariants (`invariant_track.system.ts` & `invariant_enforcement.ts`)** | `InvariantTrackComponent` stores `watchedRules` and calls `RulesetContract.onActorInvariantStateChanged` on breach. | Only checked by D&D 3.5e gear/alignment/combat hooks; general witnessed/committed deeds (`act:harm_innocent`, `act:murder`, `act:desecration`, `act:theft`) do not trigger invariant track evaluation. |
+| **Gossip & Rumors (`gossip.system.ts` & `actions/dialogue.actions.ts`)** | `processRumorPropagationEvents` listens to `EntityDied`, `SchemeAdvanced`, `RivalryScheduled`, `RivalryResolved`, `AreaRespawned` (plus `MACRO_WORLD_RUMOR_RULE_ID` bypass in `deliverPendingRumorsToArea`). `processGossipIntent` copies a rumor string into `playerMemory.knowledge` with `tags: []`. | No `DeedWitnessed` event in `GameEventType`; no `DEED_GOSSIP_RUMOR_RULE_ID` allowing witness-sourced scandals/heroics to enter `pendingRumors` automatically; gossiping a secret rumor does not add the listener to a `SecretRecord`'s `knowerEntityIds` and does not gate sensitive secrets via `getWillingnessToShare`. |
+| **Investigation & Schemes (`investigation.system.ts` & `scheme_recruitment.ts`)** | `ClueDiscovered` adds a `'secret'` knowledge entry and suspect `implicatesEntityId`; `scheme_recruitment.ts` evaluates `compromiseScore > 50` for random confessions. | No bridge turning `ClueDiscovered` into a leverageable `SecretRecord`, and no way for a player holding a `HookRecord` on a scheme minion (`AgreementComponent`) to compel confession/compliance cleanly via `executeSocialAction`. |
+
+### 2.3 Missing Diegetic Feedback Consumers
+- **`src/systems/social/procedural_dialogue.ts`**: `buildDialogueContextFactBag` currently projects 11 blocks including `speaker.deityId`, `rel.sameDeity`, and `speaker.hasActiveVows`, **but** does not yet project:
+  - listener faction standing tier (`reviled | distrusted | neutral | respected | revered`),
+  - listener deity piety tier (`anathema | disfavored | neutral | favored | chosen`) & `listener.hasPenanceDebt`,
+  - speaker clergy/guard role flags (derived declaratively from tags/occupation/ReligionComponent),
+  - secret/hook awareness (`rel.listenerHasSecretOnSpeaker`, `rel.speakerHasSecretOnListener`, `rel.listenerHasHookOnSpeaker`, `rel.listenerHookStrength`, `rel.speakerHasHookOnListener`).
+- **`src/systems/dialogue.system.ts`**: `buildProceduralSocialBranchNode` exposes `resolveSocialActions` but has no dynamic secret-confrontation / secret-exposure / hook-leverage options or clergy atonement counsel branch.
+- **`src/utils/trade.ts`**: `getTradePriceBreakdown` computes standing, haggling, annoyed/grateful, facets, social axes, and ruleset modifier — **but** does not yet factor in active `HookRecord` leverage discounts or shared-deity piety favor/penance modifiers.
+- **`src/rendering/ui/modals/DebugOverlay.tsx`**: Already displays AI/Schedule, Social vs Player breakdown, edges, and Deceased Soul Archive — needs a **Standing, Piety, Secrets & Hooks** developer section.
 
 ---
 
-## 3. Deep-Dive Architectural Mapping by Task
+## 3. Data-Model & Save Persistence Analysis
 
-### 3.1 Task 1: Unified `executeSocialAction` SPOC & `social_actions.json` (`§K.3`, `§O.3`, `§O.5`, `§R.2 #5`)
-- **Schema (`src/types/campaign/social.ts`):**
-  - `SocialActionCategorySchema = z.enum(['friendly', 'romantic', 'intimacy', 'hostile', 'commerce', 'mentorship', 'ritual', 'command'])`
-  - `SocialActionToneGateSchema = z.enum(['always', 'romantic_fade_or_higher', 'systemic_intimacy_only'])`
-  - `SocialActionEffectSchema` (discriminated union on `type`):
-    - `axis_delta`: `{ type: 'axis_delta', target: 'actor_to_target' | 'target_to_actor' | 'mutual', axis: string, amount: number }`
-    - `opinion_modifier`: `{ type: 'opinion_modifier', target: 'actor_to_target' | 'target_to_actor' | 'mutual', modifierId: string, label: string, value: number, durationTurns?: number, decayPerDay?: number, maxStacks?: number }`
-    - `bond_transition`: `{ type: 'bond_transition', target: 'actor_to_target' | 'target_to_actor' | 'mutual', bondKind: string, strengthDelta: number, initialStrength?: number, removeBondKinds?: string[], roleTags?: string[] }`
-    - `need_satisfy`: `{ type: 'need_satisfy', target: 'actor' | 'target' | 'both', needId: string, delta: number }`
-    - `thought_slot`: `{ type: 'thought_slot', target: 'actor' | 'target' | 'both', thoughtSlot: string, fallbackSummary?: string }`
-    - `markup_delta`: `{ type: 'markup_delta', delta: number }`
-    - `momentum_shift`: `{ type: 'momentum_shift', delta: number }`
-  - `SocialActionDefinitionSchema`:
-    - `id`, `label`, `category`, `toneGate` (default `'always'`), `patienceCost` (default `1`), `cooldownTurns` (default `10`), `nonVerbalAllowed` (optional boolean for beast/animal interactions like `offer_food`, `soothe`).
-    - `requires`: `{ minOpinion?, maxOpinion?, axisBounds?: Record<string, { min?, max? }>, requiredBonds?, forbiddenBonds?, requirePrivacy?: boolean, requireEligibilityKind?: 'romance' | 'intimacy' | 'reproduction' | 'taming', requiredPlaceTags?, minMomentum?, requiredItemTag? }`.
-    - `skillCheck`: `{ cartridgeSkillRef: string, resistanceFacetKey?: string, baseDc: number, scalingAxisKey?: string, scalingAxisWeight?: number }`.
-    - `preferenceMatchMode`: `'none' | 'gift_item' | 'conversation_topic' | 'actor_tags'`.
-    - `exclusivityDimension`: `'emotional' | 'physical' | undefined` (triggers `evaluateActorBondExclusivityBreaches` when present!).
-    - `dialogueCategorySuccess`, `dialogueCategoryFailure`, `onSuccess: SocialActionEffect[]`, `onFailure?: SocialActionEffect[]`, `deedTags?: string[]`.
-- **15 Canonical Seed Actions in `DEFAULT_SOCIAL_ACTIONS`:**
-  1. `chat` / `small_talk` (`friendly`)
-  2. `compliment` (`friendly`)
-  3. `insult` (`hostile`)
-  4. `gift` (`friendly`, `preferenceMatchMode: 'gift_item'` matching inventory item tags against `PreferencesComponent.tagAffinities` & `tabooTags` -> `gift_react_loved`, `gift_react_liked`, `gift_react_disliked`, consuming 1 gifted item!)
-  5. `share_meal` (`friendly`, satisfies `nourishment` & `social`)
-  6. `joke` (`friendly`)
-  7. `flirt` (`romantic`, `requireEligibilityKind: 'romance'`, `exclusivityDimension: 'emotional'`, branches between `flirt_react_devoted` and `flirt_react_antagonistic` when quadrant is `AntagonisticIntimacy`!)
-  8. `confess` (`romantic`, `requireEligibilityKind: 'romance'`, `exclusivityDimension: 'emotional'`, establishes `dating` / `paramour` bond)
-  9. `propose` (`romantic`, `requireEligibilityKind: 'romance'`, `exclusivityDimension: 'emotional'`, requires existing `dating`/`lover` or high opinion/affection, establishes `spouse` bond)
-  10. `break_up` (`hostile`, removes `dating`/`lover`/`paramour` bond, adds negative opinion modifier)
-  11. `console` (`friendly`, reduces target stress / boosts mood & affection)
-  12. `boast` (`friendly`, shifts `respect`)
-  13. `intimidate` (`hostile`, shifts `fear`, `resentment`, `sessionMarkupModifier`)
-  14. `persuade` (`commerce` / `friendly`, shifts opinion/loyalty & `sessionMarkupModifier`, delegates attitude shift in D&D 3.5e)
-  15. `feint` (`hostile`, Bluff vs Sense Motive social/tactical trick)
-  16. `spend_the_night` (`intimacy`, `toneGate: 'romantic_fade_or_higher'`, `requireEligibilityKind: 'intimacy'`, `requires.requirePrivacy: true`, `exclusivityDimension: 'physical'`, satisfies `intimacy`/`rest`/`comfort`, supports both Romantic Devotion and Antagonistic Intimacy quadrants!).
-  17. `soothe_beast` (`mentorship`, `nonVerbalAllowed: true`, `requireEligibilityKind: 'taming'`, *Wild Empathy* / *Handle Animal* calming/bonding with non-speaking animals).
-- **Patience, Cooldown & Encounter Momentum Tracking (`DirectedSocialEdge`):**
-  - Extend `DirectedSocialEdge` (`src/types/components/actor_components.types.ts`) with optional sparse fields:
-    - `actionCooldowns?: Readonly<Record<string, number>> | undefined` (maps `actionId -> availableAtTurn`)
-    - `conversationPatience?: { readonly remaining: number; readonly resetAtTurn: number } | undefined` (initializes from `resolveBoundFacetValue(facets, ..., FacetBindingKey.TalkPatience)` scaled around `DEFAULT_PATIENCE_THRESHOLD = 5`; resets after `PATIENCE_RECOVERY_TURNS`)
-    - `encounterMomentum?: number | undefined` (`-3..+3`, AwSW-style warming/cooling modifier adding `+2 * momentum` to social skill checks and preventing single-turn gift/flirt spam!).
+### 3.1 Normalized `SecretRecord` & `HookRecord` Registries on `GameState`
+Following the exact M204 `GameState.deceasedActors` precedent (`§N.3 #1`, 5 MB save budget), secrets and hooks are stored in normalized top-level `GameState` records rather than duplicated across every actor's component:
+- `GameState.socialSecrets?: Readonly<Record<string, SecretRecord>>`
+- `GameState.socialHooks?: Readonly<Record<string, HookRecord>>`
+- **Save Compatibility:** Because both fields are optional on `GameState` and `SerializedGameState` (hydrating cleanly to `undefined` / `{}` when omitted), **`CURRENT_SAVE_SCHEMA_VERSION = 2` remains 100% backward-compatible with M204/M205 v2 saves** without breaking existing save tests.
+- **Entity ID Safety & Save Pruning (`src/core/save.ts`):**
+  - `collectSecretsAndHooksEntityIds` registers all `subjectEntityId`, `accompliceEntityId`, `knowerEntityIds`, `holderEntityId`, and `targetEntityId` references into `computeSafeNextEntityId` so preserved IDs are never recycled.
+  - `pruneSecretsAndHooksOnSave` trims expired/consumed hooks, prunes dead/unreachable entity references (preserving archived deceased IDs), and enforces soft caps (`MAX_STORED_SECRETS = 128`, `MAX_STORED_HOOKS = 128`).
 
-### 3.2 Task 2: Universal Dynamic Dialogue Hub Synthesizer (`src/systems/dialogue.system.ts`, `src/actions/dialogue.actions.ts`, `src/systems/intent.system.ts`)
-- **`PROCEDURAL_HUB_DIALOGUE_ID = '__procedural_hub__'`:**
-  - Talking to any living, conscious non-hostile actor without a `DialogueComponent` opens `__procedural_hub__`.
-  - Talking to an actor *with* a `DialogueComponent` opens their authored `dialogueComp.dialogueId`, and `resolveDialogueTree` non-destructively injects a `[Social & Personal...]` option on the start node (leading to `__procedural_hub_root__` inside the resolved tree, with a `[Back to Main Topic]` option returning to `tree.startNodeId`) unless `suppressProceduralHub: true` is set on the tree or start node.
-  - Inside the Procedural Hub:
-    - Root greeting text is synthesized dynamically via `composeProceduralDialogueLine(state, { category: 'greeting', speakerId: npcEntityId, listenerId: playerId })`.
-    - Category sub-menus or direct quick options keep the option list clean and readable (`<= 9` options per screen for `1–9` keyboard quick-pick!):
-      1. ** Friendly & Small Talk** (`Chat`, `Compliment`, `Joke`, `Console`, `Boast`, `Share Meal`, `Give Gift...`)
-      2. ** Courtship & Personal** (`Flirt`, `Confess Feelings`, `Propose`, `Spend the Night`, `Break Up` — dynamically filtered by `rules.lifeSim.intimacyMode`, eligibility, and axis/bond prerequisites!)
-      3. ** Pressure & Manipulation** (`Persuade`, `Intimidate`, `Bluff / Feint`, `Insult`)
-      4. ** Information & Rumors** (`Ask About...`, `Hear Rumors` if `rumorPool` non-empty)
-      5. ** Trade / Services** (`Trade` if `ShopComponent` or high affinity/helpful attitude)
-      6. ** Companion Directives** (routes to `__companion_orders__` nodes if `isPlayerControlledCompanion`).
-    - For **Non-Speaking Creatures (`animal_speech` / `plant_speech`)** when `!comprehension.understood`:
-      - Instead of locking all buttons (`disabled={!canRespond}`), `DialogueModal.tsx` and `modal_input.ts` allow options marked `nonVerbal: true` (or inside `__procedural_hub__` when interacting non-verbally: `Offer Food / Gift`, `Soothe Beast (Wild Empathy / Handle Animal)`, `Intimidate`, `Walk Away`)!
-      - The header displays the phonetic animal vocalization in quotes plus an English diegetic body-language cue outside quotes (which `obfuscateQuotedSpeechOnly` preserves in English!).
+### 3.2 `WitnessedDeed` SPOC Contract (`§K.4`)
+```ts
+export interface WitnessedDeed {
+  readonly actorId: EntityId;
+  readonly targetEntityId?: EntityId | undefined;
+  readonly deedTags: ReadonlyArray<string>; // e.g., ['act:harm_innocent', 'act:murder', 'act:theft', 'act:charity', 'act:desecration', 'act:exclusivity_breach']
+  readonly severity: number;                // 1..100
+  readonly polarity?: 'negative' | 'positive' | 'neutral' | undefined;
+  readonly areaId: string;
+  readonly coord: { readonly x: number; readonly y: number; readonly z?: number | undefined };
+  readonly requireLoSWitnesses: boolean;
+  readonly witnessRadiusTiles?: number | undefined;
+  readonly targetFactionId?: string | undefined;
+  readonly isKill?: boolean | undefined;
+  readonly summary?: string | undefined;
+  readonly secretCategory?: SecretCategory | undefined;
+  readonly createSecretIfUnexposed?: boolean | undefined;
+  readonly skipStandingPenalty?: boolean | undefined;
+}
+```
 
-### 3.3 Task 3: Ruskin Fuzzy Pattern Matching & Slot-Grammar Line Composer (`src/systems/social/procedural_dialogue.ts`, `dialogue_pools.json`)
-- **`buildDialogueContextFactBag(state, speakerId, listenerId, extraFacts?)`:**
-  - Projects all 11 character building-block dimensions (`§T.3`):
-    1. Ancestry / Creature Type / Subtypes (`speaker:race:*`, `speaker:type:*`, `speaker:subtype:*`, `listener:race:*`, etc.)
-    2. Class / Vows (`speaker:class:*`, `speaker:vow:*`)
-    3. Occupation & Hobby (`speaker:job:*`, `speaker:hobby:*`)
-    4. Alignment & Deity (`speaker:alignment:*`, `speaker:deity:*`, `relation:same_deity`)
-    5. Personality Facets & Core Values (`speaker:facet:<key>` numeric + `speaker:facet_high:<key>` `>= 70` / `speaker:facet_low:<key>` `<= 30`, `speaker:value:<key>`)
-    6. Likes, Dislikes & Taboos (`speaker:likes:*`, `speaker:dislikes:*`, `listener:violates_taboo`)
-    7. Vocal Register (`speaker:register:formal | slang | scholarly | gruff | devout | playful`, derived deterministically from explicit `register:*` tag, occupation, or dominant facets)
-    8. Physiological Needs & Mood Tier (`speaker:mood:<tier>`, `speaker:need_low:<id>`, numeric `speaker:need:<id>`)
-    9. Active Schedule, Place & Weather (`world:activity:<id>`, `world:place:<tag>`, `world:phase:<phase>`, `world:season:<season>`, `world:weather:<kind>`)
-    10. 4-Quadrant Relationship & Bonds (`relation:attitude:<tier>`, `relation:quadrant:<quadrant>`, `relation:bond:<kind>`, numeric `relation:opinion`, `relation:axis.<key>`)
-    11. Conversational Patience & Momentum (`speaker:patience_low`, numeric `relation:patience`, `relation:momentum`).
-- **Ruskin Specificity Scorer & Recursive `{slot:*}` Expander:**
-  - Evaluates all `DialogueSnippetRule`s matching `category` from `resolveDialoguePools(state.campaign)` (+ dynamic rules adapted from `tagRegistry[tag].barks`, `traitRegistry[trait].barks`, and `npcMemory.deflectionLines`).
-  - Filters out rules on cooldown (`ruleId` in recent dialogue memory) or failing any criterion in `allOf`.
-  - Computes score = `sum(allOf.specificityWeight ?? 10) + sum(matching scoreBoostIf.specificityWeight ?? 5)`.
-  - Selects deterministically from the top-scoring rules using seeded hash `(worldSeed, globalTurn, speakerId, listenerId, category, depth)`.
-  - Recursively expands `{slot:<slotCategory>}` (up to `MAX_GRAMMAR_RECURSION_DEPTH = 4`) and variable tokens (`{speaker.name}`, `{listener.name}`, `{speaker.title}`, `{speaker.deity}`, `{speaker.job}`, `{world.area}`).
-  - Passes the resulting line through `renderDialogueLineWithLanguage(state, listenerId, speakerId, expandedText)` which applies `obfuscateQuotedSpeechOnly` when `!comprehension.understood`.
-
-### 3.4 Task 4: Cartridge Eligibility & Multi-Dimensional Exclusivity (`src/types/ruleset.types.ts`, `src/systems/social/exclusivity.ts`, `src/rulesets/dnd35e/skills/attitude_projection.ts`, `bond_types.json`)
-- **`RulesetContract.evaluateInterpersonalEligibility?(state, actorId, targetId, kind)`:**
-  - D&D 3.5e implementation:
-    - Rejects dead/destroyed targets.
-    - For `'romance' | 'intimacy'`: requires both actors to be sapient (`INT >= 3`, not mindless `int.base === null`), not constructs/undead unless tagged `trait:sapient_romance_eligible`, and for `'intimacy'` checks that target attitude is not `'hostile'` (unless quadrant is `AntagonisticIntimacy` and target opinion/attraction meets antagonistic threshold).
-    - For `'reproduction'`: checks sapience/life-form compatibility (living corporeal creatures; undead/constructs ineligible unless tagged).
-    - For `'taming'`: requires target to be `'animal' | 'magical_beast' | 'vermin' | 'plant'` (or tagged `tameable`).
-- **`RulesetContract.evaluateBondExclusivityBreach?(state, actorId, partnerId, dimension, thirdPartyActorId?)` & `evaluateActorBondExclusivityBreaches`:**
-  - Checks all existing bonds on `actorId` (and `partnerId`) against `BondTypeDefinition.exclusivityClauses` (plus any cultural/religious/vow clauses on the actor).
-  - For each clause matching `dimension` (`'emotional' | 'physical'`):
-    - `'none'`: no breach (default — monogamy is **never** enforced unless a clause specifies otherwise).
-    - `'strict_dyad'`: breaches if `actorId` holds this bond with any living `otherTargetId !== partnerId` (unless `exceptionTags` match active festival/deity/actor tags).
-    - `'within_household'`: permitted if `otherTargetId` and `partnerId` share a `household:*` tag or controller/household group; otherwise breaches.
-    - `'within_clan_or_faction'`: permitted if `otherTargetId` and `partnerId` share the same `FactionComponent.factionId` or `clan:*` tag.
-    - `'within_culture'`: permitted if they share a `culture:*` tag.
-    - `'rank_asymmetric'`: permitted if `actorId` outranks `otherTargetId` in `NemesisComponent.tier` or fighter level.
-  - When a breach is detected and witnessed (or occurs with a bonded partner present), applies a timed jealousy/betrayal `OpinionModifier` (`exclusivity_breach_jealousy`) and `resentment` axis delta on the aggrieved partner(s), and returns structured `BondExclusivityBreachResult[]` ready for M206's `SecretRecord` / `evaluateWitnessedDeed`.
-
-### 3.5 Task 5: Spatial Privacy Check & `rules.lifeSim` Content/Tone Profile (`src/systems/social/privacy.ts`, `src/types/campaign/meta.ts`)
-- **`LifeSimRulesConfigSchema` (`rules.lifeSim` in `src/types/campaign/meta.ts`):**
-  - `intimacyMode: z.enum(['off', 'romantic_fade', 'systemic_intimacy']).default('romantic_fade')`
-  - `fertilityMode: z.enum(['off', 'simple_percent', 'cyclical']).default('simple_percent')`
-  - `privacyMode: z.enum(['off', 'standard', 'strict']).default('standard')`
-  - `autonomyMode: z.enum(['player_only', 'ambient_romance', 'full_social_sim']).default('ambient_romance')`
-- **`isPrivateLocation(state, areaId, coord, participants, options?)` (`src/systems/social/privacy.ts`):**
-  - If `rules.lifeSim?.privacyMode === 'off'`, returns `{ isPrivate: true, witnessEntityIds: [], enclosedIndoors: true }`.
-  - Scans all living, conscious non-skipping actors in the active area not in `participants`:
-    - Checks 3D Chebyshev radius (`DEFAULT_PRIVACY_WITNESS_RADIUS_TILES = 8`) and `has3DLineOfSight` from candidate witness to `coord` (or any participant's position).
-  - In `'strict'` privacy mode, also requires the tile to be indoors/sheltered (not flagged `CHUNK_FLAG_OUTDOOR` or having an indoor/private place tag like `place:home`, `place:guest_room`, `furniture:bed` nearby).
-  - Returns `{ isPrivate: boolean, witnessEntityIds: ReadonlyArray<EntityId>, enclosedIndoors: boolean, reason?: string }`.
-
-### 3.6 Task 6: Wildermyth-Style Bond Tactical Synergies (`src/systems/social/bond_synergies.ts`, `dnd35e_dag_adapter.ts`, `classic_stats.ts`)
-- **`BondTacticalSynergySpec` on `BondTypeDefinition` (`bond_types.json`):**
-  - Each `BondTypeDefinition` (`friend`, `sworn_friend`, `lover`, `spouse`, `rival`, `oath_kin`, `nemesis_blood_feud`) can declare `tacticalSynergies`:
-    - `{ id: string, radiusTiles: number, targetStat: 'attack' | 'ac' | 'saves' | 'damage' | 'skills', value: number, bonusType: 'morale' | 'competence' | 'circumstance' | 'untyped', requireTargetConscious?: boolean }`.
-  - Built-in defaults in `DEFAULT_BOND_TYPES`:
-    - `lover` / `spouse`: `+1 morale` to `attack` and `saves` within `4` tiles (`sourcePath: "bond:spouse/<targetId>/devoted_ward"`).
-    - `sworn_friend` / `oath_kin`: `+1 morale` to `ac` and `saves` within `3` tiles (`sourcePath: "bond:sworn_friend/<targetId>/shield_kin"`).
-    - `rival`: `+1 competence` to `attack` and `damage` within `5` tiles (`sourcePath: "bond:rival/<targetId>/fierce_rivalry"`).
-- **Live Integration:**
-  - `dnd35e_dag_adapter.ts` calls `collectActiveBondTacticalSynergies(state, entityId)` and appends the resulting `StatModifier`s (with `sourcePath: "bond:<bondKind>/<targetId>/<synergyId>"`), letting D&D 3.5e's 18-type stacking engine resolve morale/competence stacking automatically!
-  - `classic_stats.ts` adds the resolved `attack` / `ac` (defense) bond synergy bonuses into `computeClassicEffectiveStats`.
+### 3.3 Single-Pass Consequence Flow in `evaluateWitnessedDeed(state, deed)`
+1. **3D LoS Witness Sweep + `IdentityMaskComponent` Escalation:**
+   - Scans all living, conscious non-actor entities within `radiusTiles` with 3D LoS (`has3DLineOfSight`) to `deed.coord`, `actorPos`, or `targetPos` (excluding slain victim on `isKill`).
+   - If `actorId` wears an unblown `IdentityMaskComponent` and the deed is negative/suspicious with witnesses present, escalates `suspicion` (scaled by `severity` / `isKill`); if suspicion stays below `maxSuspicion`, logs suspicion warning and shields public faction standing & personal witness grudges (while still evaluating actor's own internal religion/vows!).
+2. **Witness Personal Reactions (`SocialGraphComponent`, `MemoryComponent`, `PreferencesComponent`):**
+   - For every witness, evaluates:
+     - **Kin / Positive Bond Amplification:** Checks `SocialGraphComponent` edges from `witness -> targetEntityId` for kin (`BOND_ROLE_TAG_KIN`), romantic (`spouse`, `lover`, `courting`), or positive (`friend`, `sworn_friend`, `oath_kin`) bonds! Harming or killing a witness's kin/lover amplifies opinion penalty (`×2.0` kin/spouse, `×1.5` lover/friend), adds `resentment` axis, appends a personal grudge, and emits `ThoughtSlot.WitnessedKinHarmed` (even across different factions!).
+     - **Taboo & Value Evaluation:** Checks `deed.deedTags` against witness `PreferencesComponent.tabooTags` (triggers strong disapproval + `ThoughtSlot.WitnessedTabooDeed`), `PreferencesComponent.tagAffinities` (positive/negative reaction), and `MemoryComponent.values` via `rules.psychology.valueTagBindings` (M201 declarative map — e.g. `peace`, `compassion`, `honor`, `piety`!).
+     - **Faction Ally Crime Reaction:** Preserves M204 behavior (`witnessed_crime` `OpinionModifier` + grudge when `witness` is allied to `victimFactionId` on negative combat/crime deeds).
+     - **Positive Deed Appreciation:** For `polarity: 'positive'` deeds (`act:charity`, `act:mercy`, `act:heroism`, `act:atonement`), witnesses whose values/affinities/factions align grant positive `witnessed_virtue` `OpinionModifier`s and `respect`/`affection` axis bumps!
+3. **Faction Standing & Allied Ripple (`MemoryComponent.factionStandings`):**
+   - Applies standing delta (negative for crimes/hostile deeds, positive for pro-faction virtuous deeds) plus `alliedFactionRippleRatio` using existing `resolveReputationConfig`.
+4. **Religion & Deity Piety (`religion.system.ts`):**
+   - Invokes `evaluateDeedAgainstActorReligion(state, deed)`: checks `rules.religion` declarative tenets/taboos AND optional `RulesetContract.evaluateDeedAgainstReligion?(state, deed)` (D&D 3.5e checks deity/actor alignment ethos against deed tags without hardcoding deity IDs). Calls `recordTabooViolation` or `recordDeityFavorDelta`!
+5. **Vows & Invariant Tracks (`invariant_track.system.ts`):**
+   - Invokes `evaluateDeedAgainstInvariantTracks(state, deed)`: checks active `InvariantTrackEntry.watchedRules` / `watchedDeedTags` AND optional `RulesetContract.evaluateDeedAgainstInvariants?(state, deed)`. Calls `markInvariantTrackViolated` when a deed breaks an active vow/oath!
+6. **Secrets & Gossip Propagation (`secrets_hooks.system.ts` & `gossip.system.ts`):**
+   - Emits `GameEventType.DeedWitnessed` onto `state.events`.
+   - When a deed qualifies as a secret (`createSecretIfUnexposed` or negative severity `>= DEFAULT_SECRET_MIN_SEVERITY` for taboos/exclusivity breaches/covert crimes), records/updates a `SecretRecord` via `recordSecret(...)` with witnesses + participants as initial knowers and enqueues a `DEED_GOSSIP_RUMOR_RULE_ID` pending rumor linked to `secretId` (or public deed rumor) into `state.pendingRumors` so `gossip.system.ts` propagates it across areas!
 
 ---
 
 ## 4. Cascading Effects Matrix (`Rule #15`)
 
-| Change | Upstream (Callers / Producers / Authors) | Downstream (Consumers / Renderers / Saves) | Lateral (Mirrors / Validators / Editor / Docs) |
-|---|---|---|---|
-| **1. `executeSocialAction` SPOC & `SocialActionDefinition` (`social_actions.json`)** | `apply.system.ts`, `social.system.ts` (`processSocialIntent`), `dialogue.actions.ts`, `trigger/social_consequences.ts` (`execute_social_action`) | `SocialGraphComponent` (`axes`, `opinionModifiers`, `bonds`, `actionCooldowns`, `conversationPatience`, `encounterMomentum`), `NeedsComponent`, `MemoryComponent` (`thoughts`, `sessionMarkupModifier`), `InventoryComponent` (gifting) | `CampaignDataSchema` (`socialActions`), `loader.ts`, `workspace_file_service.ts`, `blank_slate_campaign.ts`, `run-validator.ts`, `generate-ai-prompt-kit.ts` |
-| **2. Stage 1 Dynamic Dialogue Hub (`__procedural_hub__`)** | `intent.system.ts` (`processInteractIntent`), `apply.system.ts` (`talk`), `dialogue.system.ts` (`resolveDialogueTree`, `startDialogue`) | `DialogueModal.tsx` (rendering options, `nonVerbal` option enablement for beast speech), `modal_input.ts` (`1–9` shortcut filtering), `dialogue.actions.ts` | `DialogueNodeSchema` / `DialogueTreeSchema` (`suppressProceduralHub?: boolean`, `nonVerbal?: boolean` on `DialogueOptionSchema`), existing dialogue tests |
-| **3. Stage 2 Ruskin + Slot-Grammar Composer (`dialogue_pools.json`)** | `dialogue.system.ts`, `social_action_executor.ts`, `nemesis_presentation.ts` (`getEntityBarks`), `dialogue.actions.ts` (`processAskAboutIntent` deflection) | `language.system.ts` (`obfuscateQuotedSpeechOnly`), `DialogueModal.tsx`, message log barks | `CampaignDataSchema` (`dialoguePools`), `tagRegistry`/`traitRegistry` barks compatibility, `SSOT_CONSOLE.md` |
-| **4. Multi-Dimensional Exclusivity & `bond_types.json`** | `executeSocialAction` (`flirt`, `confess`, `propose`, `spend_the_night`), `RulesetContract.evaluateInterpersonalEligibility` & `evaluateBondExclusivityBreach` | `SocialGraphComponent` (partner jealousy opinion modifiers & resentment), `attitude_projection.ts` | `CampaignDataSchema` (`bondTypes`), `RulesetContract` (`src/types/ruleset.types.ts`), `SSOT_DND35E.md` |
-| **5. Spatial Privacy (`isPrivateLocation`) & `rules.lifeSim`** | `executeSocialAction` (`requires.requirePrivacy`, `toneGate`), `RulesConfigSchema` (`lifeSim`) | Blocks or penalizes non-private intimate actions, identifies witness `EntityId[]` | `src/types/campaign/meta.ts` (`LifeSimRulesConfigSchema`), Campaign Editor rules form |
-| **6. Bond Tactical Synergies (`bond_synergies.ts`)** | `dnd35e_dag_adapter.ts`, `classic_stats.ts` | `DnD35ResolvedActorStats` (`attack`, `ac`, `saves`, `damage` breakdowns with `sourcePath: "bond:..."`), Classic ATK/DEF | `CachedEntityDAGEntry` cache key / invalidation in `dnd35e_dag_adapter.ts`, `SSOT_CONSOLE.md` |
+| Change | Upstream (Callers, Emitters, Authors, Tests) | Downstream (Consumers, Renderers, Validators, Saves) | Lateral (Sibling Systems, Registries, Docs) |
+| :--- | :--- | :--- | :--- |
+| **1. Generalized `evaluateWitnessedDeed` SPOC (`reputation.system.ts`)** | `applyReputationCrime`, `processReputationOnDamageEvents`, `processReputationOnKill`, `social_action_executor.ts` (exclusivity breach & `expose_secret`), future M207–214 theft/homestead/quest deeds, trigger consequences (`evaluate_deed`). | `SocialGraphComponent` edges/modifiers, `MemoryComponent` standings/grudges/thoughts, `ReligionComponent` favor/penance, `InvariantTrackComponent` status, `GameState.socialSecrets`, `GameState.events` (`DeedWitnessed`), `gossip.system.ts` (`pendingRumors`). | `reputation.constants.ts`, `personality.constants.ts` (`ThoughtSlot`), `src/types/events/interaction_events.types.ts`, `src/types/events.types.ts`, `DebugOverlay.tsx` event formatter, `docs/EMERGENT_SYSTEMS_INTERACTION.md`. |
+| **2. Normalized `GameState.socialSecrets` & `GameState.socialHooks` (`secrets_hooks.system.ts`)** | `evaluateWitnessedDeed`, `social_action_executor.ts` (`confront_secret`, `expose_secret`, `call_in_hook`, exclusivity breach), `investigation.system.ts` (`ClueDiscovered`), `dialogue.actions.ts` (`processGossipIntent`), `knowledge.system.ts` (`transferKnowledge`). | `save.ts` (`serializeGameState`, `deserializeGameState`, `computeSafeNextEntityId`, `pruneSecretsAndHooksOnSave`), `utils/trade.ts` (`getTradePriceBreakdown`), `dialogue.system.ts` (`buildProceduralSocialBranchNode`), `procedural_dialogue.ts` (`DialogueContextFactBag`), `DebugOverlay.tsx`. | `src/types/game-state.types.ts`, `src/constants/social.constants.ts`, `src/core/bootstrap.ts` / `tests/helpers.ts` (optional fields default cleanly to `undefined`), `docs/ssot/ssot_console.json`. |
+| **3. Declarative `rules.religion` & Cartridge Deed Hooks (`religion.system.ts`, `invariant_track.system.ts`, `ruleset.types.ts`, `dnd35e_ruleset.ts`)** | `evaluateWitnessedDeed`, `CampaignRulesSchema` (`src/types/campaign/meta.ts`), `dnd35e_ruleset.ts`. | `ReligionComponent` (`favorScore`, `penanceDebt`, `taboosViolated`), `InvariantTrackComponent` (`status: 'violated'`), `onActorInvariantStateChanged` (D&D 3.5e BoED vow suppression), `procedural_dialogue.ts` (clergy reactions), `utils/trade.ts` (clergy/piety pricing). | `src/types/campaign/meta.ts`, `src/editor/blank_slate_campaign.ts` (optional), `scripts/run-validator.ts`, `docs/ssot/ssot_dnd35e.json`. |
+| **4. New Social Actions (`confront_secret`, `expose_secret`, `call_in_hook`) & Consequence Fields** | `DEFAULT_SOCIAL_ACTIONS` (`social_action_executor.ts`), `dialogue.system.ts` hub synthesis, `social_consequences.ts` (`execute_social_action` forwarding `secretId` & `useHookId`). | `SocialGraphComponent` (resentment/fear/opinion penalties on blackmail), `GameState.socialHooks` (hook grant/consume/cooldown), `GameState.socialSecrets` (`exposed = true`), `AgreementComponent` (scheme minion confession on hook leverage), `procedural_dialogue.ts` reply rules. | `src/types/trigger.types.ts`, `src/types/dialogue.types.ts`, `src/types/campaign/social.ts`, `DialogueModal.tsx` (automatically renders hub options without needing bespoke modal hacks!). |
+| **5. Gossip Secret Propagation (`gossip.system.ts`, `dialogue.actions.ts`, `knowledge.system.ts`)** | `evaluateWitnessedDeed` queuing `DEED_GOSSIP_RUMOR_RULE_ID` rumors, `RumorItem.secretId` / `RumorItem.deedTags` optional fields, `processGossipIntent` checking URR `getWillingnessToShare` before divulging secret rumors. | `MemoryComponent.rumorPool` & `MemoryComponent.knowledge`, `SecretRecord.knowerEntityIds` updated when player/NPC learns a secret rumor via gossip or `transferKnowledge`, `deliverPendingRumorsToArea` handling `DEED_GOSSIP_RUMOR_RULE_ID`. | `src/types/components/actor_components.types.ts` (`RumorItem`), `src/types/campaign/social.ts` (`RumorItemSchema`), `src/types/knowledge.types.ts`. |
+| **6. Diegetic Feedback & Debug Inspector (`procedural_dialogue.ts`, `dialogue.system.ts`, `trade.ts`, `DebugOverlay.tsx`)** | `buildDialogueContextFactBag`, `DEFAULT_DIALOGUE_POOLS`, `buildProceduralHubDialogueTree`, `getTradePriceBreakdown`, `DebugOverlay.tsx`. | Player dialogue text, clergy atonement counsel, guard/clergy/blackmailed greetings, trade buy/sell multipliers & annotations, Developer Debug Overlay (`debugModeEnabled` only). | `src/rendering/inspect_tooltip.ts` (verify NO raw morality/secret/hook numbers leak into non-debug Look tooltip — preserves `§S.1 #11`!), `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/MILESTONES.md`. |
 
 ---
 
-## 5. Architectural Checks & Design Confirmations
+## 5. Architecture & Edge-Case Risk Review (`Rule #9`)
 
-Everything in Milestone 205 is tightly specified by `docs/MILESTONES.md` (lines 2754–2761) and `docs/dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md` (`§K.3`, `§O.3–§O.7`, `§Q #3/#5`, `§S.1 #3/#4`, `§S.2 #1`, `§T.1–§T.5`). Two quick design details worth highlighting in our research summary before moving to the Implementation Plan:
-
-1. **DAG Cache Invalidation for Bond Tactical Synergies (`dnd35e_dag_adapter.ts`):**
-   - `dnd35e_dag_adapter.ts` caches `CachedEntityDAGEntry` per `state.components`. Because `collectActiveBondTacticalSynergies(state, entityId)` depends on `SocialGraphComponent` and nearby bonded allies' positions, we will include a compact `bondSynergySignature` (or `socialGraphRef`) in `CachedEntityDAGEntry` so bond formation or moving adjacent to a bonded spouse/friend/rival immediately updates the actor's live DAG stats without stale cache hits.
-2. **Legacy Test & Bark Invariance:**
-   - All existing `DialogueComponent` quest trees keep their exact node IDs and options (with the injected `[Social & Personal...]` option appended at the end of root options, or suppressed when `suppressProceduralHub: true`), and `getEntityBarks` continues returning array matches from `tagRegistry`/`traitRegistry` alongside procedural rules so existing Nemesis and Dialogue tests pass with zero regressions.
+1. **No Raw Number Leaks (`§S.1 #11`):** `inspect_tooltip.ts` must NOT display raw faction standing numbers, deity favor numbers, or secret/hook internals. All player-facing cues stay strictly qualitative/diegetic (greetings, clergy warnings, trade annotations like `"Leverage (-10%)"` / `"Sacred Disfavor (+15%)"`, and dialogue options).
+2. **Preventing Double-Penalties on Combat Crimes:** Because `applyReputationCrime` will delegate to `evaluateWitnessedDeed`, existing M203/M204 tests that assert exact standing penalties (`-5` attack, `-25` kill), witness grudges, disguise suspicion, and `witnessed_crime` opinion modifiers (`-30`) must remain 100% deterministic and non-duplicated! We achieve this by keeping `applyReputationCrime` as the combat-crime adapter building a `WitnessedDeed` (`deedTags: isKill ? ['act:kill_nonhostile', 'act:murder'] : ['act:attack_nonhostile', 'act:assault']`, `severity: isKill ? 80 : 35`, `polarity: 'negative'`) and letting `evaluateWitnessedDeed` apply standing/grudge/opinion once cleanly.
+3. **Preventing Infinite Recursion Between `expose_secret` and `evaluateWitnessedDeed`:** When `expose_secret` calls `evaluateWitnessedDeed` to broadcast public scandal fallout, pass `createSecretIfUnexposed: false` so exposing a secret never spawns a recursive duplicate secret!
+4. **Preventing Circular Dependencies (`lint:arch`):**
+   - `secrets_hooks.system.ts` imports ONLY `types/*`, `constants/*`, `core/ecs.ts`, `systems/message.system.ts`, `systems/world_clock.system.ts`, `systems/social/social_graph.system.ts`, and `systems/social/opinion_calculator.ts`.
+   - `reputation.system.ts` imports `secrets_hooks.system.ts`, `religion.system.ts`, `invariant_track.system.ts`.
+   - `social_action_executor.ts` imports `secrets_hooks.system.ts` and `reputation.system.ts`.
+   - `utils/trade.ts` imports read-only `getStrongestUsableHook` from `secrets_hooks.system.ts` (acyclic!).
+5. **Scheme Minion Compliance Cleanliness:** Rather than importing `scheme_recruitment.ts` into `social_action_executor.ts`, `call_in_hook` checks `ComponentType.Agreement` directly on `targetId` (pure ECS component read), sets `compromiseScore = 100`, removes `AgreementComponent`, emits `ClueDiscovered` implicating `agreement.mastermindId`, and records a scheme secret—reusing the exact Tier 1 Event Ledger & ECS components with zero tight coupling!

@@ -1,4 +1,5 @@
 import {
+  DEED_TAG,
   DEFAULT_ATTITUDE_FRIENDLY_MAX_OPINION,
   DEFAULT_ATTITUDE_HOSTILE_MAX_OPINION,
   DEFAULT_ATTITUDE_INDIFFERENT_MAX_OPINION,
@@ -34,6 +35,7 @@ import type { ExclusivityDimension, InterpersonalEligibilityCategory } from '../
 import {
   type AttitudeTier,
   ComponentType,
+  type InvariantTrackComponent,
   type ReligionComponent,
   type StatusEffectsComponent,
   type TagsComponent
@@ -43,8 +45,11 @@ import type {
   ActorDeathDispositionResult,
   AttitudeProjectionResult,
   BondExclusivityBreach,
+  DeedEvaluationPayload,
   GrudgePolicyResult,
   InterpersonalEligibilityResult,
+  RulesetInvariantDeedBreach,
+  RulesetReligionDeedOutcome,
   SocialInsightAccessResult
 } from '../../../types/ruleset.types.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers.ts';
@@ -604,4 +609,181 @@ export function evaluateDnD35eBondExclusivityBreach(
   dimension: ExclusivityDimension
 ): ReadonlyArray<BondExclusivityBreach> {
   return evaluateBaselineBondExclusivityBreaches(state, actorId, candidatePartnerId, dimension);
+}
+
+const DND35E_EVIL_DEED_TAGS: ReadonlyArray<string> = [
+  DEED_TAG.EvilAct,
+  DEED_TAG.Murder,
+  DEED_TAG.HarmInnocent,
+  DEED_TAG.KillNonHostile
+];
+const DND35E_LAWFUL_TABOO_DEED_TAGS: ReadonlyArray<string> = [DEED_TAG.OathBreach, DEED_TAG.Theft];
+const DND35E_GOOD_VIRTUE_DEED_TAGS: ReadonlyArray<string> = [
+  DEED_TAG.Charity,
+  DEED_TAG.Mercy,
+  DEED_TAG.ProtectInnocent,
+  DEED_TAG.Heroism
+];
+const DND35E_SACRED_OATH_BREACH_TAGS: ReadonlyArray<string> = [
+  DEED_TAG.EvilAct,
+  DEED_TAG.Murder,
+  DEED_TAG.HarmInnocent,
+  DEED_TAG.Desecration,
+  DEED_TAG.OathBreach
+];
+const DND35E_LETHAL_VOW_DEED_TAGS: ReadonlyArray<string> = [
+  DEED_TAG.Murder,
+  DEED_TAG.KillNonHostile,
+  DEED_TAG.HarmInnocent
+];
+
+const DND35E_DESECRATION_PENANCE = 15;
+const DND35E_ALIGNMENT_TABOO_FAVOR_PENALTY = -15;
+const DND35E_LAWFUL_TABOO_PENANCE = 10;
+const DND35E_LAWFUL_TABOO_FAVOR_PENALTY = -10;
+const DND35E_EVIL_MERCY_FAVOR_PENALTY = -8;
+const DND35E_DEED_SEVERITY_TO_FAVOR_DIVISOR = 5;
+const DND35E_MIN_GOOD_FAVOR_GAIN = 5;
+const DND35E_ATONEMENT_FAVOR_GAIN = 10;
+const DND35E_MIN_EVIL_TABOO_PENANCE = 10;
+
+/**
+ * Evaluates a committed deed against D&D 3.5e alignment-axis religious ethos (Good/Evil/Lawful/Chaotic)
+ * without hardcoding specific deity IDs (`Rule #21`).
+ *
+ * @param state Current readonly GameState.
+ * @param deed Normalized deed evaluation payload.
+ * @returns Religious outcome or `null` if the actor's faith is unaffected.
+ */
+export function evaluateDnD35eDeedAgainstReligion(
+  state: Readonly<GameState>,
+  deed: DeedEvaluationPayload
+): RulesetReligionDeedOutcome | null {
+  const religion = getComponent(state, deed.actorId, ComponentType.Religion) as ReligionComponent | undefined;
+  if (!religion || deed.deedTags.length === 0) return null;
+
+  const deedTagSet = new Set(deed.deedTags);
+  if (deedTagSet.has(DEED_TAG.Desecration)) {
+    return {
+      favorDelta: DND35E_ALIGNMENT_TABOO_FAVOR_PENALTY,
+      violatedTabooId: DEED_TAG.Desecration,
+      penanceAdded: DND35E_DESECRATION_PENANCE
+    };
+  }
+
+  const dndData = getDnD35EntityData(state as GameState, deed.actorId);
+  const alignment = dndData.alignment ?? 'N';
+  const isGood = alignment.endsWith('G');
+  const isEvil = alignment.endsWith('E');
+  const isLawful = alignment.startsWith('L');
+
+  if (isGood) {
+    const matchedEvil = DND35E_EVIL_DEED_TAGS.find((tag) => deedTagSet.has(tag));
+    if (matchedEvil) {
+      return {
+        favorDelta: DND35E_ALIGNMENT_TABOO_FAVOR_PENALTY,
+        violatedTabooId: matchedEvil,
+        penanceAdded: Math.max(
+          DND35E_MIN_EVIL_TABOO_PENANCE,
+          Math.round(deed.severity / DND35E_DEED_SEVERITY_TO_FAVOR_DIVISOR)
+        )
+      };
+    }
+  }
+
+  if (isLawful) {
+    const matchedUnlawful = DND35E_LAWFUL_TABOO_DEED_TAGS.find((tag) => deedTagSet.has(tag));
+    if (matchedUnlawful) {
+      return {
+        favorDelta: DND35E_LAWFUL_TABOO_FAVOR_PENALTY,
+        violatedTabooId: matchedUnlawful,
+        penanceAdded: DND35E_LAWFUL_TABOO_PENANCE
+      };
+    }
+  }
+
+  if (isEvil && (deedTagSet.has(DEED_TAG.Charity) || deedTagSet.has(DEED_TAG.Mercy))) {
+    return { favorDelta: DND35E_EVIL_MERCY_FAVOR_PENALTY };
+  }
+
+  if (deedTagSet.has(DEED_TAG.Atonement)) {
+    return { favorDelta: DND35E_ATONEMENT_FAVOR_GAIN };
+  }
+
+  if (isGood && deed.polarity === 'positive' && DND35E_GOOD_VIRTUE_DEED_TAGS.some((tag) => deedTagSet.has(tag))) {
+    return {
+      favorDelta: Math.max(
+        DND35E_MIN_GOOD_FAVOR_GAIN,
+        Math.round(deed.severity / DND35E_DEED_SEVERITY_TO_FAVOR_DIVISOR)
+      )
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Evaluates a committed deed against active D&D 3.5e `InvariantTrackComponent` watches
+ * (`watchedRules` such as `'no_lethal_harm_on_living'` / `'no_lethal_harm_on_humanoids_or_helpless'`
+ * and Good-only `allowedAlignments`) using purely declarative metadata (`Rule #21`).
+ *
+ * @param state Current readonly GameState.
+ * @param deed Normalized deed evaluation payload.
+ * @returns List of newly detected invariant breaches.
+ */
+export function evaluateDnD35eDeedAgainstInvariants(
+  state: Readonly<GameState>,
+  deed: DeedEvaluationPayload
+): ReadonlyArray<RulesetInvariantDeedBreach> {
+  const invComp = getComponent(state, deed.actorId, ComponentType.InvariantTrack) as
+    InvariantTrackComponent | undefined;
+  if (!invComp || invComp.tracks.length === 0) return [];
+
+  const deedTagSet = new Set(deed.deedTags);
+  const isLethalDeed = deed.isKill === true || DND35E_LETHAL_VOW_DEED_TAGS.some((tag) => deedTagSet.has(tag));
+  const isSacredBreachDeed = DND35E_SACRED_OATH_BREACH_TAGS.some((tag) => deedTagSet.has(tag));
+
+  const targetDnd =
+    deed.targetEntityId !== undefined ? getDnD35EntityData(state as GameState, deed.targetEntityId) : undefined;
+  const targetIsNonLiving = targetDnd?.creatureType === 'undead' || targetDnd?.creatureType === 'construct';
+  const targetIsHumanoidOrHelpless =
+    targetDnd === undefined ||
+    targetDnd.creatureType === 'humanoid' ||
+    targetDnd.creatureType === 'monstrous_humanoid' ||
+    targetDnd.conditions.includes('helpless') ||
+    deedTagSet.has(DEED_TAG.HarmInnocent) ||
+    deedTagSet.has(DEED_TAG.Murder);
+
+  const breaches: RulesetInvariantDeedBreach[] = [];
+  for (const track of invComp.tracks) {
+    if (track.status !== 'active') continue;
+    const rules = track.watchedRules ?? [];
+
+    if (isLethalDeed && rules.includes('no_lethal_harm_on_living') && !targetIsNonLiving) {
+      breaches.push({
+        trackId: track.trackId,
+        reason: 'Committed lethal violence against a living creature forbidden by vow'
+      });
+      continue;
+    }
+
+    if (isLethalDeed && rules.includes('no_lethal_harm_on_humanoids_or_helpless') && targetIsHumanoidOrHelpless) {
+      breaches.push({
+        trackId: track.trackId,
+        reason: 'Committed lethal violence against a humanoid or helpless creature forbidden by vow'
+      });
+      continue;
+    }
+
+    const allowedAlignments = track.allowedAlignments ?? [];
+    const requiresGoodConduct = allowedAlignments.length > 0 && allowedAlignments.every((a) => a.endsWith('G'));
+    if (requiresGoodConduct && isSacredBreachDeed) {
+      breaches.push({
+        trackId: track.trackId,
+        reason: 'Committed a grievous evil or oath-breaking deed incompatible with sacred code'
+      });
+    }
+  }
+
+  return breaches;
 }

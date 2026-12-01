@@ -5,21 +5,30 @@ import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { computeRenderRollingStats, computeTurnRollingStats, perfTracker } from '../../../core/performance.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { BOND_ROLE_TAG_SECRET, SOCIAL_AXIS_EPSILON } from '../../../constants/social.constants.ts';
+import { getActorInvariantTracks } from '../../../systems/invariant_track.system.ts';
+import { classifyDeityFavorTier } from '../../../systems/religion.system.ts';
 import { resolveEffectiveActorAttitude } from '../../../systems/social/opinion_calculator.ts';
+import { isHookUsable } from '../../../systems/social/secrets_hooks.system.ts';
 import { evaluateOpinionModifierValue } from '../../../systems/social/social_graph.system.ts';
 import { getTurnsPerDay } from '../../../systems/world_clock.system.ts';
 import {
   type AIComponent,
   ComponentType,
   type FieldComponent,
+  type InvariantTrackEntry,
+  type MemoryComponent,
+  type ReligionComponent,
   type ScheduleComponent,
   type SocialGraphComponent
 } from '../../../types/components.types.ts';
 import {
   type DebugTriggerTraceEvent,
+  type DeedWitnessedEvent,
   type GameEvent,
   GameEventType,
-  type ReactionResolvedEvent
+  type HookAcquiredEvent,
+  type ReactionResolvedEvent,
+  type SecretExposedEvent
 } from '../../../types/events.types.ts';
 import { type EntityId, UIMode } from '../../../types/game-state.types.ts';
 import { useUiSelector } from '../core/ui_store.ts';
@@ -28,6 +37,8 @@ import { ModalShell } from '../primitives/ModalShell.tsx';
 
 const MAX_DEBUG_EVENTS = 100;
 const MAX_DEBUG_DECEASED_ARCHIVE_ROWS = 12;
+const MAX_DEBUG_SECRETS_ROWS = 20;
+const MAX_DEBUG_HOOKS_ROWS = 20;
 
 function formatStandardEvent(event: GameEvent): string {
   switch (event.type) {
@@ -45,6 +56,18 @@ function formatStandardEvent(event: GameEvent): string {
       return `[${event.type}] Entity ${event.entityId} triggered ${event.triggerId}`;
     case GameEventType.TileEntered:
       return `[${event.type}] Entity ${event.entityId} entered tile ${event.tileTag} at ${event.x},${event.y}`;
+    case GameEventType.DeedWitnessed: {
+      const deed = event as DeedWitnessedEvent;
+      return `[${event.type}] Actor #${deed.actorId} (${deed.polarity}, sev=${deed.severity}) tags=[${deed.deedTags.join(',')}] witnesses=[${deed.witnessIds.join(',')}]${deed.secretId ? ` secret=${deed.secretId}` : ''}`;
+    }
+    case GameEventType.SecretExposed: {
+      const exposed = event as SecretExposedEvent;
+      return `[${event.type}] Secret ${exposed.secretId} on #${exposed.subjectEntityId} exposed by #${exposed.exposerEntityId}`;
+    }
+    case GameEventType.HookAcquired: {
+      const hook = event as HookAcquiredEvent;
+      return `[${event.type}] #${hook.holderEntityId} gained ${hook.strength} (${hook.origin}) hook ${hook.hookId} on #${hook.targetEntityId}`;
+    }
     default: {
       const { type, ...rest } = event as unknown as Record<string, unknown>;
       return `[${String(type)}] ${JSON.stringify(rest)}`;
@@ -103,6 +126,8 @@ export function DebugOverlay(): JSX.Element | null {
     readonly ai?: AIComponent | undefined;
     readonly schedule?: ScheduleComponent | undefined;
     readonly socialGraph?: SocialGraphComponent | undefined;
+    readonly religion?: ReligionComponent | undefined;
+    readonly invariants: ReadonlyArray<InvariantTrackEntry>;
     readonly hasSocialContext: boolean;
   }> = [];
   if (cursorX !== undefined && cursorY !== undefined) {
@@ -113,17 +138,21 @@ export function DebugOverlay(): JSX.Element | null {
       const ai = getComponent(state, eId, ComponentType.AI) as AIComponent | undefined;
       const schedule = getComponent(state, eId, ComponentType.Schedule) as ScheduleComponent | undefined;
       const socialGraph = getComponent(state, eId, ComponentType.SocialGraph) as SocialGraphComponent | undefined;
+      const religion = getComponent(state, eId, ComponentType.Religion) as ReligionComponent | undefined;
+      const invariants = getActorInvariantTracks(state, eId);
       const hasSocialContext =
         socialGraph !== undefined ||
         getComponent(state, eId, ComponentType.Memory) !== undefined ||
         getComponent(state, eId, ComponentType.Attitude) !== undefined;
-      if (ai || schedule || hasSocialContext) {
+      if (ai || schedule || hasSocialContext || religion || invariants.length > 0) {
         actorsAtCursor.push({
           id: eId,
           name: resolveEntityDisplayName(state, eId, `Entity #${eId}`),
           ...(ai !== undefined ? { ai } : {}),
           ...(schedule !== undefined ? { schedule } : {}),
           ...(socialGraph !== undefined ? { socialGraph } : {}),
+          ...(religion !== undefined ? { religion } : {}),
+          invariants,
           hasSocialContext
         });
       }
@@ -133,6 +162,12 @@ export function DebugOverlay(): JSX.Element | null {
   const turnsPerDay = getTurnsPerDay(state);
   const currentTurn = state.globalTurn ?? 0;
   const deceasedArchiveEntries = Object.values(state.deceasedActors ?? {}).sort((a, b) => b.diedAtTurn - a.diedAtTurn);
+  const playerMemory = getComponent(state, playerId, ComponentType.Memory) as MemoryComponent | undefined;
+  const playerReligion = getComponent(state, playerId, ComponentType.Religion) as ReligionComponent | undefined;
+  const playerInvariants = getActorInvariantTracks(state, playerId);
+  const playerStandingEntries = Object.entries(playerMemory?.factionStandings ?? {});
+  const secretEntries = Object.values(state.socialSecrets ?? {}).sort((a, b) => b.createdTurn - a.createdTurn);
+  const hookEntries = Object.values(state.socialHooks ?? {}).sort((a, b) => b.acquiredTurn - a.acquiredTurn);
 
   const handleClose = (): void => {
     queuePlayerIntent(createToggleDebugAction(playerId));
@@ -241,6 +276,16 @@ export function DebugOverlay(): JSX.Element | null {
                       {`↳ Schedule[${sch.templateId ?? 'custom'}]: ${sch.currentActivityId ?? 'none'}${sch.currentBlockLabel ? ` (${sch.currentBlockLabel})` : ''}${boundSummary ? ` | Places: ${boundSummary}` : ''}`}
                     </div>
                   ) : null}
+                  {entry.religion ? (
+                    <div className="ui-debug-inspector-detail">
+                      {`↳ Religion: ${entry.religion.deityOrPatronId} | Favor=${entry.religion.favorScore} (${classifyDeityFavorTier(entry.religion)}) | Penance=${entry.religion.penanceDebt}${entry.religion.taboosViolated.length > 0 ? ` | Taboos=[${entry.religion.taboosViolated.join(', ')}]` : ''}`}
+                    </div>
+                  ) : null}
+                  {entry.invariants.map((track) => (
+                    <div key={`npc_inv_${entry.id}_${track.trackId}`} className="ui-debug-inspector-detail">
+                      {`↳ Invariant [${track.trackId}] (${track.label}): ${track.status.toUpperCase()}${track.violationReason ? ` — ${track.violationReason}` : ''}`}
+                    </div>
+                  ))}
                   {snap ? (
                     <div className="ui-debug-inspector-detail">
                       <div>
@@ -323,6 +368,61 @@ export function DebugOverlay(): JSX.Element | null {
                 {`• ${rec.displayName} (#${rec.entityId}) — ${rec.disposition}${rec.afterlifeDestinationId ? ` @ ${rec.afterlifeDestinationId}` : ''} | ${rec.resurrectable ? 'resurrectable' : 'non-resurrectable'} | T${rec.diedAtTurn}${rec.corpseEntityId !== undefined ? ` | corpse #${rec.corpseEntityId}` : ''}`}
               </div>
             ))}
+          </div>
+        ) : null}
+
+        {playerStandingEntries.length > 0 || playerReligion !== undefined || playerInvariants.length > 0 ? (
+          <div className="ui-debug-perf">
+            <strong>{`Player Morality, Piety, Standing & Vows (#${playerId}):`}</strong>
+            {playerStandingEntries.length > 0 ? (
+              <div className="ui-debug-inspector-candidate">
+                {`• Faction Standings: ${playerStandingEntries.map(([fid, val]) => `${fid}=${val >= 0 ? '+' : ''}${val}`).join(', ')}`}
+              </div>
+            ) : null}
+            {playerReligion ? (
+              <div className="ui-debug-inspector-candidate">
+                {`• Religion: ${playerReligion.deityOrPatronId} | Favor=${playerReligion.favorScore} (${classifyDeityFavorTier(playerReligion)}) | Penance=${playerReligion.penanceDebt}${playerReligion.taboosViolated.length > 0 ? ` | Taboos=[${playerReligion.taboosViolated.join(', ')}]` : ''}`}
+              </div>
+            ) : null}
+            {playerInvariants.map((track) => (
+              <div key={`inv_${track.trackId}`} className="ui-debug-inspector-candidate">
+                {`• Invariant [${track.trackId}] (${track.label}): ${track.status.toUpperCase()}${track.violationReason ? ` — ${track.violationReason}` : ''}`}
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {secretEntries.length > 0 ? (
+          <div className="ui-debug-perf">
+            <strong>{`Secrets Registry (${secretEntries.length}):`}</strong>
+            {secretEntries.slice(0, MAX_DEBUG_SECRETS_ROWS).map((sec) => {
+              const subjectName = resolveEntityDisplayName(state, sec.subjectEntityId, `#${sec.subjectEntityId}`);
+              return (
+                <div key={`sec_${sec.secretId}`} className="ui-debug-inspector-candidate">
+                  {`• [${sec.secretId}] ${sec.category} | subject=${subjectName} (#${sec.subjectEntityId}) | sev=${sec.severity} | ${sec.exposed ? 'EXPOSED' : 'HIDDEN'} | knowers=[${sec.knowerEntityIds.join(',')}] — ${sec.summary}`}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {hookEntries.length > 0 ? (
+          <div className="ui-debug-perf">
+            <strong>{`Hooks Registry (${hookEntries.length}):`}</strong>
+            {hookEntries.slice(0, MAX_DEBUG_HOOKS_ROWS).map((hook) => {
+              const holderName = resolveEntityDisplayName(state, hook.holderEntityId, `#${hook.holderEntityId}`);
+              const targetName = resolveEntityDisplayName(state, hook.targetEntityId, `#${hook.targetEntityId}`);
+              const usableLabel = hook.consumed
+                ? 'CONSUMED'
+                : isHookUsable(hook, currentTurn)
+                  ? 'USABLE'
+                  : 'COOLDOWN/EXPIRED';
+              return (
+                <div key={`hook_${hook.hookId}`} className="ui-debug-inspector-candidate">
+                  {`• [${hook.hookId}] ${hook.strength.toUpperCase()} (${hook.origin}) ${holderName} -> ${targetName} | ${usableLabel}${hook.expiresAtTurn !== undefined ? ` | exp=T${hook.expiresAtTurn}` : ''}${hook.cooldownUntilTurn !== undefined ? ` | cd=T${hook.cooldownUntilTurn}` : ''} — ${hook.label}`}
+                </div>
+              );
+            })}
           </div>
         ) : null}
       </div>

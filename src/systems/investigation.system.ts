@@ -2,8 +2,12 @@ import { type GameState, type EntityId } from '../types/game-state.types.ts';
 import { GameEventType, type ClueDiscoveredEvent, type SchemeMutatedAreaEvent } from '../types/events.types.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { INVESTIGATION_STALL_THRESHOLD } from '../constants/investigation.constants.ts';
+import { DEED_TAG } from '../constants/social.constants.ts';
 import { ComponentType, type MemoryComponent } from '../types/components.types.ts';
-import { getComponent, addComponent } from '../core/ecs.ts';
+import { getComponent, addComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import { recordSecret } from './social/secrets_hooks.system.ts';
+
+const SCHEME_CLUE_SECRET_SEVERITY = 70;
 
 /**
  * Processes investigation-related events.
@@ -61,9 +65,19 @@ export function processInvestigationEvents(state: GameState): GameState {
         );
       }
 
-      // If we have both the minion and the mastermind, link them
       if (clueEvent.implicatesEntityId) {
-        // ...
+        const suspectName = resolveEntityDisplayName(nextState, clueEvent.implicatesEntityId, 'the conspirator');
+        const knowers: EntityId[] = [clueEvent.implicatesEntityId];
+        if (playerId !== undefined) knowers.push(playerId);
+        nextState = recordSecret(nextState, {
+          subjectEntityId: clueEvent.implicatesEntityId,
+          category: 'scheme',
+          deedTags: [DEED_TAG.Conspiracy],
+          severity: SCHEME_CLUE_SECRET_SEVERITY,
+          summary: `${suspectName} is implicated in a covert conspiracy (${clueEvent.clueId}).`,
+          areaId: nextState.currentAreaId,
+          knowerEntityIds: knowers
+        }).state;
       }
     } else if (event.type === GameEventType.SchemeMutatedArea) {
       const mutateEvent = event as SchemeMutatedAreaEvent;

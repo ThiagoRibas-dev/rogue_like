@@ -446,7 +446,9 @@ export const SocialRulesConfigSchema = z
     diplomacyOpinionStepBonus: z.number().min(0).max(100).optional().describe('Diplomacy Opinion Bonus Per Step'),
     witnessedCrimeOpinionPenalty: z.number().max(0).optional().describe('Witnessed Crime Opinion Penalty'),
     maxTrackedRelations: z.number().int().min(4).max(256).optional().describe('Max Tracked Relations Per Actor'),
-    archiveAllDeceasedActors: z.boolean().optional().describe('Archive All Deceased Actors')
+    archiveAllDeceasedActors: z.boolean().optional().describe('Archive All Deceased Actors'),
+    weakHookDurationDays: z.number().positive().optional().describe('Weak Hook Expiry Duration (Days)'),
+    strongHookCooldownDays: z.number().nonnegative().optional().describe('Strong Hook Reuse Cooldown (Days)')
   })
   .describe('Social Graph & Opinion Rules');
 /** Inferred type for campaign social graph & opinion rules configuration. */
@@ -471,6 +473,29 @@ export type LifeSimPrivacyMode = z.infer<typeof LifeSimPrivacyModeSchema>;
 export const LifeSimAutonomyModeSchema = z.enum(['off', 'background_autonomous']);
 /** Inferred type for autonomous NPC social mode. */
 export type LifeSimAutonomyMode = z.infer<typeof LifeSimAutonomyModeSchema>;
+
+/** Zod schema declaring per-deity virtuous and taboo deed tags evaluated by `evaluateWitnessedDeed`. */
+export const DeityTenetProfileSchema = z
+  .object({
+    tabooDeedTags: z.array(z.string().min(1)).default([]),
+    virtueDeedTags: z.array(z.string().min(1)).default([]),
+    penancePerTaboo: z.number().int().positive().default(10),
+    favorPerVirtue: z.number().int().positive().default(10)
+  })
+  .describe('Deity Tenet Profile');
+/** Inferred type for a per-deity tenet profile. */
+export type DeityTenetProfile = z.infer<typeof DeityTenetProfileSchema>;
+
+/** Zod schema configuring campaign-wide deity tenets, virtue tags, and taboo deed tags (`rules.religion`). */
+export const ReligionRulesConfigSchema = z
+  .object({
+    defaultTabooDeedTags: z.array(z.string().min(1)).default(['act:desecration', 'act:oath_breach']),
+    defaultVirtueDeedTags: z.array(z.string().min(1)).default(['act:charity', 'act:atonement', 'act:protect_innocent']),
+    deityTenets: z.record(z.string(), DeityTenetProfileSchema).default({})
+  })
+  .describe('Religion & Deity Tenet Rules');
+/** Inferred type for campaign religion rules configuration. */
+export type ReligionRulesConfig = z.infer<typeof ReligionRulesConfigSchema>;
 
 /** Zod schema configuring campaign-wide Phase 54 life-simulation intimacy, fertility, privacy, and autonomy tone rules. */
 export const LifeSimRulesConfigSchema = z
@@ -526,6 +551,7 @@ export const RulesConfigSchema = z.object({
   lifeSim: LifeSimRulesConfigSchema.optional(),
   workRate: WorkRateConfigSchema.optional(),
   reputation: ReputationConfigSchema.optional(),
+  religion: ReligionRulesConfigSchema.optional(),
   macroWorld: MacroWorldConfigSchema.optional(),
   calendarFestivals: z.array(FestivalDefinitionSchema).optional(),
   rulesetOptions: z.record(z.string(), z.unknown()).optional(),

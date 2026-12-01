@@ -300,7 +300,19 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     type: z.literal('execute_social_action'),
     actionId: z.string().min(1),
     targetId: z.string().optional(),
-    giftItemId: z.number().int().optional()
+    giftItemId: z.number().int().optional(),
+    secretId: z.string().min(1).optional(),
+    useHookId: z.string().min(1).optional()
+  }),
+  z.object({
+    type: z.literal('evaluate_deed'),
+    deedTags: z.array(z.string().min(1)).min(1),
+    severity: z.number().int().min(1).max(100),
+    polarity: z.enum(['negative', 'positive', 'neutral']).optional(),
+    targetId: z.string().optional(),
+    summary: z.string().optional(),
+    requireLoSWitnesses: z.boolean().optional(),
+    createSecretIfUnexposed: z.boolean().optional()
   })
 ]);
 

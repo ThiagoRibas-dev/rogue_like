@@ -498,6 +498,9 @@ describe('Phase 54 / Milestone 204: Sparse Pairwise SocialGraph, Opinion Ledger,
     expect(() =>
       deserializeGameState({ ...serialized, saveSchemaVersion: 1 }, base.campaign, 'dnd35e-crypt')
     ).toThrow(IncompatibleSaveVersionError);
+    expect(() =>
+      deserializeGameState({ ...serialized, saveSchemaVersion: 2 }, base.campaign, 'dnd35e-crypt')
+    ).toThrow(IncompatibleSaveVersionError);
 
     let loaded = deserializeGameState(serialized, base.campaign, 'dnd35e-crypt');
     expect(getDirectedSocialEdge(loaded, sister.entityId, brother.entityId)?.targetMemorial).toBeDefined();

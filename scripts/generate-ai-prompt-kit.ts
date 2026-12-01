@@ -890,6 +890,27 @@ function main() {
   xrefMd += '| `blocks[].placeTag` | Registered `place:*` tag in `tag_registry.json` |\n';
   xrefMd += '| `blocks[].festivalIds[]` | Keys in `rules.calendarFestivals` |\n\n';
 
+  // 34. Bond Types
+  xrefMd += '## 34. Bond Types (`bond_types.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `exclusivityClauses[].dimension` | `"emotional"` or `"physical"` |\n';
+  xrefMd += '| `tacticalSynergies[].modifiers[]` | Declarative Layer B stat modifiers |\n\n';
+
+  // 35. Social Actions
+  xrefMd += '## 35. Social Actions (`social_actions.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `requiredBondsAny[]`, `forbiddenBondsAny[]`, `onSuccess.addBond.bondKind` | Keys in `bond_types.json` |\n';
+  xrefMd += '| `requiresKnownSecret`, `requiresUsableHook` | Gates secret/hook leverage actions (`confront_secret`, `expose_secret`, `call_in_hook`) |\n\n';
+
+  // 36. Dialogue Pools
+  xrefMd += '## 36. Dialogue Pools (`dialogue_pools.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `allOf[]`, `anyOf[]`, `noneOf[]`, `scoreBoostIf[]` | `DialogueContextFactBag` keys (`speaker.*`, `listener.*`, `rel.*`, `env.*`, `lang.*`) |\n';
+  xrefMd += '| `templates[]` | Supports `{slot:*}` recursive expansion and actor/context tokens |\n\n';
+
   // --- Heuristic Synchronization Check ---
   const expectedXrefFiles = categoryKeys
     .filter((k) => k !== 'triggerBuckets' && k !== 'systemContent') // Runtime / ruleset-level generated

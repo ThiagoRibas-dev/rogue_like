@@ -418,3 +418,123 @@ export const RUSKIN_PRIORITY_SCORE_WEIGHT = DIALOGUE_RULE_PRIORITY_WEIGHT;
 
 /** Alias for {@link DIALOGUE_RULE_ALL_OF_PREDICATE_WEIGHT}. */
 export const RUSKIN_PREDICATE_SPECIFICITY_WEIGHT = DIALOGUE_RULE_ALL_OF_PREDICATE_WEIGHT;
+
+/** Special rumor propagation rule ID for witnessed deeds and scandal secrets (`M206`). */
+export const DEED_GOSSIP_RUMOR_RULE_ID = '__deed_witnessed_gossip__' as const;
+
+/** Soft global cap on normalized `SecretRecord` entries retained in `GameState.socialSecrets` (`§N.3 #1`). */
+export const MAX_STORED_SECRETS = 128;
+
+/** Soft global cap on normalized `HookRecord` entries retained in `GameState.socialHooks` (`§N.3 #1`). */
+export const MAX_STORED_HOOKS = 128;
+
+/** Default minimum deed severity (`35`) for a covert/taboo/exclusivity act to create a `SecretRecord`. */
+export const DEFAULT_SECRET_MIN_SEVERITY = 35;
+
+/** Minimum secret severity (`65`) that yields a `'strong'` blackmail hook rather than a `'weak'` hook. */
+export const HOOK_STRONG_SEVERITY_THRESHOLD = 65;
+
+/** Default expiration window (in world days) for single-use weak hooks (`4` days; overridable in `rules.social`). */
+export const DEFAULT_WEAK_HOOK_DURATION_DAYS = 4;
+
+/** Default reuse cooldown (in world days) after pressing a strong hook (`2` days; overridable in `rules.social`). */
+export const DEFAULT_STRONG_HOOK_COOLDOWN_DAYS = 2;
+
+/** Skill DC reduction applied when spending a weak hook on a social check (`5`). */
+export const HOOK_WEAK_SOCIAL_DC_BONUS = 5;
+
+/** Skill DC reduction applied when spending a strong hook on a social check (`10`). */
+export const HOOK_STRONG_SOCIAL_DC_BONUS = 10;
+
+/** Classic social contest power bonus when spending a weak hook (`25`). */
+export const HOOK_WEAK_CONTEST_POWER_BONUS = 25;
+
+/** Classic social contest power bonus when spending a strong hook (`50`). */
+export const HOOK_STRONG_CONTEST_POWER_BONUS = 50;
+
+/** Session markup discount applied when explicitly calling in a weak hook against a merchant (`-0.2`). */
+export const HOOK_WEAK_CALL_IN_MARKUP_DELTA = -0.2;
+
+/** Session markup discount applied when explicitly calling in a strong hook against a merchant (`-0.35`). */
+export const HOOK_STRONG_CALL_IN_MARKUP_DELTA = -0.35;
+
+/** Passive `fear` axis bump when a blackmail hook is established (`20` weak / `35` strong). */
+export const HOOK_BLACKMAIL_WEAK_FEAR_DELTA = 20;
+export const HOOK_BLACKMAIL_STRONG_FEAR_DELTA = 35;
+
+/** Passive `resentment` axis bump when a blackmail hook is established (`20` weak / `30` strong). */
+export const HOOK_BLACKMAIL_WEAK_RESENTMENT_DELTA = 20;
+export const HOOK_BLACKMAIL_STRONG_RESENTMENT_DELTA = 30;
+
+/** Passive `debt` axis bump when a non-coercive favor/oath/debt hook is established (`25` weak / `45` strong). */
+export const HOOK_FAVOR_WEAK_DEBT_DELTA = 25;
+export const HOOK_FAVOR_STRONG_DEBT_DELTA = 45;
+
+/** Minimum URR `getWillingnessToShare` score (`10`) required for an NPC to divulge a secret rumor via gossip without leverage. */
+export const SECRET_GOSSIP_MIN_WILLINGNESS_TO_SHARE = 10;
+
+/** Deity favor thresholds classifying qualitative diegetic piety tiers (`anathema`..`chosen`). */
+export const DEITY_FAVOR_CHOSEN_THRESHOLD = 60;
+export const DEITY_FAVOR_FAVORED_THRESHOLD = 25;
+export const DEITY_FAVOR_DISFAVORED_THRESHOLD = -15;
+export const DEITY_FAVOR_ANATHEMA_THRESHOLD = -45;
+
+/** Shared-deity opinion contributions inside `computeDirectedOpinion` (`§K.4`, Option 2). */
+export const SHARED_DEITY_CHOSEN_OPINION_BONUS = 25;
+export const SHARED_DEITY_FAVORED_OPINION_BONUS = 15;
+export const SHARED_DEITY_PENANCE_OPINION_PENALTY = -20;
+export const SHARED_DEITY_ANATHEMA_OPINION_PENALTY = -35;
+
+/** Severity amplification multipliers when a negative deed targets a witness's kin/spouse (`2.0`) or positive bond (`1.5`). */
+export const DEED_KIN_BOND_SEVERITY_MULTIPLIER = 2.0;
+export const DEED_POSITIVE_BOND_SEVERITY_MULTIPLIER = 1.5;
+
+/** Base witness opinion penalties/bonuses emitted by `evaluateWitnessedDeed`. */
+export const DEED_KIN_HARMED_OPINION_BASE = -30;
+export const DEED_KIN_HARMED_RESENTMENT_BASE = 30;
+export const DEED_TABOO_OPINION_PENALTY = -25;
+export const DEED_VALUE_CLASH_OPINION_PENALTY = -15;
+export const DEED_VIRTUE_OPINION_BONUS = 15;
+export const DEED_VIRTUE_RESPECT_DELTA = 10;
+export const DEED_OPINION_DECAY_PER_DAY = 3;
+export const DEED_OPINION_DURATION_TURNS = 800;
+
+/** Canonical timed opinion modifier IDs emitted by `evaluateWitnessedDeed` and `secrets_hooks.system.ts`. */
+export const OPINION_MOD_KIN_HARMED_ID = 'kin_harmed' as const;
+export const OPINION_MOD_WITNESSED_TABOO_ID = 'witnessed_taboo' as const;
+export const OPINION_MOD_WITNESSED_VALUE_CLASH_ID = 'witnessed_value_clash' as const;
+export const OPINION_MOD_WITNESSED_VIRTUE_ID = 'witnessed_virtue' as const;
+export const OPINION_MOD_BLACKMAILED_ID = 'blackmailed' as const;
+export const OPINION_MOD_BLACKMAILED_VALUE = -25;
+export const OPINION_MOD_SECRET_EXPOSED_ID = 'exposed_my_secret' as const;
+export const OPINION_MOD_SECRET_EXPOSED_VALUE = -40;
+export const OPINION_MOD_SCANDAL_WITNESSED_ID = 'public_scandal' as const;
+export const OPINION_MOD_SCANDAL_WITNESSED_VALUE = -20;
+
+/** Canonical deed semantic tag constants used across `evaluateWitnessedDeed`, religion, invariants, and secrets. */
+export const DEED_TAG = {
+  AttackNonHostile: 'act:attack_nonhostile',
+  KillNonHostile: 'act:kill_nonhostile',
+  Assault: 'act:assault',
+  Murder: 'act:murder',
+  HarmInnocent: 'act:harm_innocent',
+  Theft: 'act:theft',
+  Desecration: 'act:desecration',
+  OathBreach: 'act:oath_breach',
+  ExclusivityBreach: 'act:exclusivity_breach',
+  Infidelity: 'act:infidelity',
+  Blackmail: 'act:blackmail',
+  Conspiracy: 'act:conspiracy',
+  EvilAct: 'act:evil_act',
+  Charity: 'act:charity',
+  Mercy: 'act:mercy',
+  ProtectInnocent: 'act:protect_innocent',
+  Atonement: 'act:atonement',
+  Heroism: 'act:heroism'
+} as const;
+
+/** Standing thresholds classifying qualitative diegetic standing tiers for `DialogueContextFactBag`. */
+export const STANDING_TIER_REVERED_THRESHOLD = 100;
+export const STANDING_TIER_RESPECTED_THRESHOLD = 35;
+export const STANDING_TIER_DISTRUSTED_THRESHOLD = -20;
+export const STANDING_TIER_REVILED_THRESHOLD = -50;

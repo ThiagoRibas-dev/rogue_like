@@ -23,6 +23,10 @@ export const DialogueOptionSchema = z.object({
   socialActionId: z.string().min(1).optional(),
   /** Optional inventory item entity ID offered as a gift when `socialActionId` consumes a gift item. */
   giftItemId: z.number().int().optional(),
+  /** Optional `SecretRecord.secretId` targeted by `confront_secret` / `expose_secret`. */
+  secretId: z.string().min(1).optional(),
+  /** Optional `HookRecord.hookId` pressed via `call_in_hook` or spent for leverage. */
+  useHookId: z.string().min(1).optional(),
   /** When true, this option is non-verbal (e.g. Soothe Beast, Offer Food) and remains selectable across a language barrier. */
   nonVerbal: z.boolean().optional()
 });
