@@ -22,6 +22,19 @@ import {
   NeedTriggerComparison,
   ThoughtSlot
 } from '../../constants/personality.constants.ts';
+import { LOCAL_NARRATIVE_TICK_INTERVAL } from '../../constants/scheduler.constants.ts';
+import {
+  ROUTINE_MEAL_NOURISHMENT_GAIN,
+  ROUTINE_MEAL_SATIATION_GAIN,
+  ROUTINE_SLEEP_REST_BONUS,
+  SCHEDULE_OFFSCREEN_DEFAULT_REST_DRAIN,
+  SCHEDULE_OFFSCREEN_EAT_NOURISHMENT_GAIN,
+  SCHEDULE_OFFSCREEN_SLEEP_REST_RATE,
+  SCHEDULE_OFFSCREEN_SOCIAL_GAIN,
+  SCHEDULE_OFFSCREEN_WORK_REST_DRAIN,
+  ScheduleActivityKind
+} from '../../constants/schedule.constants.ts';
+import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../constants/world_clock.constants.ts';
 import { CHUNK_FLAG_OUTDOOR, DEFAULT_AMBIENT_TEMP_C } from '../../constants/world_chunk.constants.ts';
 import { addComponent, getComponent, getEntitiesAtPosition } from '../../core/ecs.ts';
 import { getMapZBounds, getTemperatureAt, getTileDefAt, isInMapBounds, isMultiZMap } from '../../map/map_accessor.ts';
@@ -36,9 +49,12 @@ import {
   type NeedMeterState,
   type NeedsComponent,
   type PositionComponent,
+  type ScheduleComponent,
   type TagsComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { resolveActiveScheduleBlock } from '../schedule.system.ts';
+import { getEffectiveWorldClockConfig } from '../world_clock.system.ts';
 import { addTimedThought, evaluateEntityPsychologyMood, resolveConfiguredThought } from './thoughts.system.ts';
 
 const COMFORTABLE_TEMP_MIN_C = 12;
@@ -209,7 +225,8 @@ export function isNeedEnabledForActor(def: Readonly<NeedDefinition>, actorTags: 
 export function createNeedsComponentForActor(
   campaign: Readonly<CampaignData>,
   actorTags: ReadonlyArray<string>,
-  initialOverrides?: Readonly<Record<string, number>>
+  initialOverrides?: Readonly<Record<string, number>>,
+  initialSyncTurn?: number
 ): NeedsComponent {
   const defs = resolveNeedDefinitions(campaign);
   const decayMultipliers = campaign.rules.psychology?.needDecayMultipliers;
@@ -239,7 +256,8 @@ export function createNeedsComponentForActor(
 
   return {
     type: ComponentType.Needs,
-    needs
+    needs,
+    ...(initialSyncTurn !== undefined ? { lastSyncTurn: initialSyncTurn } : {})
   };
 }
 
@@ -530,6 +548,216 @@ export function processActorNeedsTick(state: GameState, entityId: EntityId, elap
     }
   }
 
+  return nextState;
+}
+
+/**
+ * Restores nourishment (and `HungerComponent.satiation` if present) when an actor takes a meal during a routine.
+ */
+export function applyRoutineMealRecovery(
+  state: GameState,
+  entityId: EntityId,
+  nourishmentGain: number = ROUTINE_MEAL_NOURISHMENT_GAIN,
+  satiationGain: number = ROUTINE_MEAL_SATIATION_GAIN
+): GameState {
+  let nextState = satisfyActorNeed(state, entityId, 'nourishment', nourishmentGain);
+  const hunger = getComponent(nextState, entityId, ComponentType.Hunger) as HungerComponent | undefined;
+  if (hunger) {
+    const maxSat = Math.max(1, nextState.campaign.rules.hunger.maxSatiation || 1000);
+    const nextSat = Math.min(maxSat, hunger.satiation + satiationGain);
+    if (nextSat !== hunger.satiation) {
+      nextState = addComponent(nextState, entityId, {
+        ...hunger,
+        satiation: nextSat
+      });
+    }
+  }
+  return nextState;
+}
+
+/**
+ * Restores rest meter when an actor rests at their bound sleep anchor during a scheduled sleep block.
+ */
+export function applyRoutineSleepRecovery(
+  state: GameState,
+  entityId: EntityId,
+  restGain: number = ROUTINE_SLEEP_REST_BONUS
+): GameState {
+  return satisfyActorNeed(state, entityId, 'rest', restGain);
+}
+
+/**
+ * Evaluates mood aggregation, thought expiration, and inspiration/break checks for all actors
+ * carrying a `MemoryComponent` (leaving `NeedsComponent` progression to `syncActorNeedsToTurn`).
+ */
+export function evaluateAllActorsPsychologyMood(state: GameState): GameState {
+  let nextState = state;
+  for (const entityId of [...state.entities]) {
+    if (getComponent(nextState, entityId, ComponentType.Memory) !== undefined) {
+      nextState = evaluateEntityPsychologyMood(nextState, entityId);
+    }
+  }
+  return nextState;
+}
+
+const MAX_OFFSCREEN_NEEDS_SAMPLE_BUCKETS = 24;
+const SCHEDULE_OFFSCREEN_INDOOR_SAFETY_GAIN = 2;
+const SCHEDULE_OFFSCREEN_COMFORT_GAIN = 1;
+const SCHEDULE_OFFSCREEN_CUSTOM_DECAY_HOURS_CAP = 24;
+
+function applyClosedFormScheduleNeedsDelta(
+  state: GameState,
+  entityId: EntityId,
+  needsComp: NeedsComponent,
+  prevTurn: number,
+  targetTurn: number,
+  schedule: ScheduleComponent
+): GameState {
+  const elapsedTurns = Math.max(0, targetTurn - prevTurn);
+  if (elapsedTurns <= 0) return state;
+
+  const clockConfig = getEffectiveWorldClockConfig(state);
+  const turnsPerHour = Math.max(1, (MINUTES_PER_HOUR * SECONDS_PER_MINUTE) / clockConfig.secondsPerGlobalTurn);
+  const elapsedHours = elapsedTurns / turnsPerHour;
+  const sampleCount = Math.min(MAX_OFFSCREEN_NEEDS_SAMPLE_BUCKETS, Math.max(1, Math.ceil(elapsedHours)));
+  const hoursPerSample = elapsedHours / sampleCount;
+  const currentTurn = state.globalTurn ?? 0;
+
+  let restDelta = 0;
+  let nourishmentDelta = 0;
+  let socialDelta = 0;
+  let shelterDelta = 0;
+  let comfortDelta = 0;
+  let safetyDelta = 0;
+
+  for (let i = 0; i < sampleCount; i++) {
+    const sampleTurn = prevTurn + ((i + 0.5) / sampleCount) * elapsedTurns;
+    const turnOffset = sampleTurn - currentTurn;
+    const block = resolveActiveScheduleBlock(state, schedule, turnOffset);
+    const activity = block?.activityId;
+
+    if (activity === ScheduleActivityKind.Sleep) {
+      restDelta += SCHEDULE_OFFSCREEN_SLEEP_REST_RATE * hoursPerSample;
+      shelterDelta += SCHEDULE_OFFSCREEN_INDOOR_SAFETY_GAIN * hoursPerSample;
+      comfortDelta += SCHEDULE_OFFSCREEN_COMFORT_GAIN * hoursPerSample;
+    } else if (activity === ScheduleActivityKind.Work || activity === ScheduleActivityKind.Patrol) {
+      restDelta -= SCHEDULE_OFFSCREEN_WORK_REST_DRAIN * hoursPerSample;
+    } else {
+      restDelta -= SCHEDULE_OFFSCREEN_DEFAULT_REST_DRAIN * hoursPerSample;
+    }
+
+    if (activity === ScheduleActivityKind.Eat) {
+      nourishmentDelta += SCHEDULE_OFFSCREEN_EAT_NOURISHMENT_GAIN * hoursPerSample;
+    } else {
+      nourishmentDelta -= SCHEDULE_OFFSCREEN_WORK_REST_DRAIN * hoursPerSample;
+    }
+
+    if (activity === ScheduleActivityKind.Socialize || activity === ScheduleActivityKind.Leisure) {
+      socialDelta += SCHEDULE_OFFSCREEN_SOCIAL_GAIN * hoursPerSample;
+    } else if (activity === ScheduleActivityKind.Work || activity === ScheduleActivityKind.Worship) {
+      socialDelta += SCHEDULE_OFFSCREEN_COMFORT_GAIN * hoursPerSample;
+    } else {
+      socialDelta -= SCHEDULE_OFFSCREEN_DEFAULT_REST_DRAIN * hoursPerSample;
+    }
+
+    if (activity !== undefined) {
+      shelterDelta += SCHEDULE_OFFSCREEN_COMFORT_GAIN * hoursPerSample;
+      safetyDelta += SCHEDULE_OFFSCREEN_INDOOR_SAFETY_GAIN * hoursPerSample;
+    }
+  }
+
+  const nextNeeds: Record<string, NeedMeterState> = {};
+  for (const [needId, meter] of Object.entries(needsComp.needs)) {
+    let delta: number;
+    switch (needId) {
+      case 'rest':
+        delta = restDelta;
+        break;
+      case 'nourishment':
+        delta = nourishmentDelta;
+        break;
+      case 'social':
+        delta = socialDelta;
+        break;
+      case 'shelter':
+        delta = shelterDelta;
+        break;
+      case 'comfort':
+        delta = comfortDelta;
+        break;
+      case 'safety':
+        delta = safetyDelta;
+        break;
+      default:
+        delta = -meter.decayPerInterval * Math.min(SCHEDULE_OFFSCREEN_CUSTOM_DECAY_HOURS_CAP, elapsedHours);
+        break;
+    }
+    const nextCurrent = Math.max(MIN_NEED_VALUE, Math.min(meter.max, Math.round(meter.current + delta)));
+    nextNeeds[needId] = { ...meter, current: nextCurrent };
+  }
+
+  return addComponent(state, entityId, {
+    ...needsComp,
+    needs: nextNeeds,
+    lastSyncTurn: targetTurn
+  });
+}
+
+/**
+ * Monotonically advances an actor's `NeedsComponent` up to `targetTurn` using `NeedsComponent.lastSyncTurn`
+ * so overlapping cadence/time-skip/wake boundaries never double-tick needs.
+ * Offscreen scheduled actors evaluate a closed-form schedule-weighted estimate.
+ */
+export function syncActorNeedsToTurn(
+  state: GameState,
+  entityId: EntityId,
+  targetTurn: number,
+  options?: {
+    readonly offscreenSchedule?: ScheduleComponent | undefined;
+  }
+): GameState {
+  const needsComp = getComponent(state, entityId, ComponentType.Needs) as NeedsComponent | undefined;
+  if (!needsComp) return state;
+
+  const prevTurn = needsComp.lastSyncTurn ?? 0;
+  const elapsedTurns = Math.max(0, Math.floor(targetTurn - prevTurn));
+  if (elapsedTurns <= 0) return state;
+
+  if (options?.offscreenSchedule) {
+    return applyClosedFormScheduleNeedsDelta(
+      state,
+      entityId,
+      needsComp,
+      prevTurn,
+      targetTurn,
+      options.offscreenSchedule
+    );
+  }
+
+  const wholeIntervals = Math.floor(elapsedTurns / LOCAL_NARRATIVE_TICK_INTERVAL);
+  if (wholeIntervals <= 0) return state;
+
+  const syncedTurn = prevTurn + wholeIntervals * LOCAL_NARRATIVE_TICK_INTERVAL;
+  const nextState = processActorNeedsTick(state, entityId, wholeIntervals);
+  const latestNeeds = getComponent(nextState, entityId, ComponentType.Needs) as NeedsComponent | undefined;
+  if (!latestNeeds) return nextState;
+
+  return addComponent(nextState, entityId, {
+    ...latestNeeds,
+    lastSyncTurn: syncedTurn
+  });
+}
+
+/**
+ * Monotonically advances `NeedsComponent` for every active actor carrying needs up to `targetTurn`.
+ */
+export function syncAllActorsNeedsToTurn(state: GameState, targetTurn: number = state.globalTurn ?? 0): GameState {
+  let nextState = state;
+  for (const entityId of [...state.entities]) {
+    if (getComponent(nextState, entityId, ComponentType.Needs) !== undefined) {
+      nextState = syncActorNeedsToTurn(nextState, entityId, targetTurn);
+    }
+  }
   return nextState;
 }
 

@@ -27,8 +27,9 @@ import { updateStreamingWorldWindow } from './map/chunk_streaming.ts';
 import { materializeMacroSitesForArea } from './map/site_materializer.ts';
 import { flushDirtyChunksToStore } from '../core/chunk_store.ts';
 import { processQuestEvent } from './quest.system.ts';
-import { applyAnalyticalActiveGridCatchUp } from './physics/chunk_catchup.ts';
+import { applyAnalyticalActiveGridCatchUp, applyAnalyticalActorCatchUp } from './physics/chunk_catchup.ts';
 import { tickTimedTerrainReverts } from './construction.system.ts';
+import { bindActorSchedulePlaces, syncAreaPlaceAnchors } from './schedule.system.ts';
 
 /**
  * Evaluates the player's line of sight and marks newly visible tiles as explored.
@@ -388,5 +389,14 @@ export function processChangeAreaIntent(
     nextState = processQuestEvent(nextState, 'explore', targetAreaId, 1);
   }
 
-  return { state: updateExploredTiles(nextState), success: true };
+  nextState = syncAreaPlaceAnchors(nextState);
+  for (const wakeId of nextState.entities) {
+    if (getComponent(nextState, wakeId, ComponentType.Schedule) !== undefined) {
+      nextState = bindActorSchedulePlaces(nextState, wakeId);
+    }
+  }
+
+  const exploredState = updateExploredTiles(nextState);
+  const caughtUpState = applyAnalyticalActorCatchUp(exploredState);
+  return { state: caughtUpState, success: true };
 }

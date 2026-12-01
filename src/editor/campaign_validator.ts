@@ -17,6 +17,7 @@ import type { GameState } from '../types/game-state.types.ts';
 import { getRuleset } from '../rulesets/registry.ts';
 import { normalizeSpritePackRef } from '../utils/sprite_pack.ts';
 import { DEFAULT_THOUGHT_DEFINITIONS, DesignationValidationMode } from '../constants/personality.constants.ts';
+import { DEFAULT_HOURS_PER_DAY } from '../constants/world_clock.constants.ts';
 import { ComponentType } from '../types/components.types.ts';
 import { resolveJobTypes } from '../systems/labor/job_registry.ts';
 import { resolveNeedDefinitions } from '../systems/psychology/needs.system.ts';
@@ -80,7 +81,8 @@ const KNOWN_COMPONENT_TYPE_MAP: Readonly<Record<ComponentType, true>> = {
   [ComponentType.DelayedDamageBuffer]: true,
   [ComponentType.PointAllocation]: true,
   [ComponentType.InvariantTrack]: true,
-  [ComponentType.Preferences]: true
+  [ComponentType.Preferences]: true,
+  [ComponentType.Schedule]: true
 };
 
 const KNOWN_COMPONENT_TYPES: ReadonlySet<string> = new Set(Object.keys(KNOWN_COMPONENT_TYPE_MAP));
@@ -120,21 +122,40 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
   function validateAIPersonalityModifiers(campaign: Readonly<CampaignData>): ValidationError[] {
     const errors: ValidationError[] = [];
 
-    // If personality generation is missing or has no facets, we can't strictly validate.
+    // If personality generation is missing or has no facets, we can't strictly validate facet names.
     const definedFacets = Object.values(campaign.personalityGeneration || {}).flatMap((t) => t.facets || []);
     const validFacets = new Set(definedFacets);
-
-    if (validFacets.size === 0) return errors;
+    const needDefs = resolveNeedDefinitions(campaign);
 
     for (const [profileId, profile] of Object.entries(campaign.ai)) {
       for (let i = 0; i < profile.behaviors.length; i++) {
         const behavior = profile.behaviors[i];
-        if (behavior && behavior.weightModifiers) {
+        if (!behavior) continue;
+        if (validFacets.size > 0 && behavior.weightModifiers) {
           for (const facet of Object.keys(behavior.weightModifiers)) {
             if (!validFacets.has(facet)) {
               errors.push({
                 path: `ai.${profileId}.behaviors[${i}].weightModifiers`,
                 message: `AI profile references unknown personality facet: ${facet}`,
+                severity: 'warning'
+              });
+            }
+          }
+        }
+        if (behavior.considerations) {
+          for (let j = 0; j < behavior.considerations.length; j++) {
+            const c = behavior.considerations[j]!;
+            if (c.needId && !needDefs[c.needId]) {
+              errors.push({
+                path: `ai.${profileId}.behaviors[${i}].considerations[${j}].needId`,
+                message: `AI consideration references unknown needId "${c.needId}".`,
+                severity: 'error'
+              });
+            }
+            if (validFacets.size > 0 && c.facet && !validFacets.has(c.facet)) {
+              errors.push({
+                path: `ai.${profileId}.behaviors[${i}].considerations[${j}].facet`,
+                message: `AI consideration references unknown personality facet "${c.facet}".`,
                 severity: 'warning'
               });
             }
@@ -340,6 +361,45 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
           });
         }
       }
+      if (occ.defaultScheduleTemplateId && !target.schedules?.[occ.defaultScheduleTemplateId]) {
+        errs.push({
+          path: `occupations.${occId}.defaultScheduleTemplateId`,
+          message: `Occupation "${occId}" references unknown defaultScheduleTemplateId "${occ.defaultScheduleTemplateId}".`,
+          severity: 'error'
+        });
+      }
+    }
+
+    const hoursPerDay = target.rules.worldClock?.hoursPerDay ?? DEFAULT_HOURS_PER_DAY;
+    const festivalIds = new Set((target.rules.calendarFestivals ?? []).map((f) => f.id));
+    for (const [scheduleId, scheduleTemplate] of Object.entries(target.schedules ?? {})) {
+      scheduleTemplate.blocks.forEach((block, idx) => {
+        if (block.startHour >= hoursPerDay || block.endHour > hoursPerDay) {
+          errs.push({
+            path: `schedules.${scheduleId}.blocks[${idx}]`,
+            message: `Schedule "${scheduleId}" block[${idx}] hours [${block.startHour}, ${block.endHour}] exceed hoursPerDay (${hoursPerDay}).`,
+            severity: 'error'
+          });
+        }
+        if (block.jobTypeId && !jobTypes[block.jobTypeId]) {
+          errs.push({
+            path: `schedules.${scheduleId}.blocks[${idx}].jobTypeId`,
+            message: `Schedule "${scheduleId}" block[${idx}] references unknown jobTypeId "${block.jobTypeId}".`,
+            severity: 'error'
+          });
+        }
+        if (block.festivalIds) {
+          for (const festId of block.festivalIds) {
+            if (!festivalIds.has(festId)) {
+              errs.push({
+                path: `schedules.${scheduleId}.blocks[${idx}].festivalIds`,
+                message: `Schedule "${scheduleId}" block[${idx}] references unknown festivalId "${festId}" not declared in rules.calendarFestivals.`,
+                severity: 'warning'
+              });
+            }
+          }
+        }
+      });
     }
 
     for (const [needId, needDef] of Object.entries(needDefs)) {

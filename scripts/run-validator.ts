@@ -319,6 +319,7 @@ function loadAndValidateZod(dir: string): { data?: CampaignData; errors: number;
     'needDefinitions',
     'jobTypes',
     'occupations',
+    'schedules',
     'preferencePools',
     'personalityGeneration'
   ]);

@@ -1,3 +1,4 @@
+import { DEFAULT_HOURS_PER_DAY } from '../../constants/world_clock.constants.ts';
 import { resolveJobTypes } from '../../systems/labor/job_registry.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import type { ValidationError } from './validator.types.ts';
@@ -128,6 +129,49 @@ export async function validateEntities(campaign: Readonly<CampaignData>): Promis
           });
         }
       }
+    }
+
+    if (entity.scheduleId && !campaign.schedules[entity.scheduleId]) {
+      errors.push({
+        severity: 'error',
+        message: `Entity template "${entityId}" references unknown scheduleId: "${entity.scheduleId}"`,
+        path: `entities.${entityId}.scheduleId`,
+        fixSuggestion: `Define "${entity.scheduleId}" in schedules.json.`
+      });
+    }
+
+    if (entity.scheduleOverrides) {
+      const hoursPerDay = campaign.rules.worldClock?.hoursPerDay ?? DEFAULT_HOURS_PER_DAY;
+      const festivalIds = new Set((campaign.rules.calendarFestivals ?? []).map((f) => f.id));
+      entity.scheduleOverrides.forEach((block, idx) => {
+        if (block.startHour >= hoursPerDay || block.endHour > hoursPerDay) {
+          errors.push({
+            severity: 'error',
+            message: `Entity template "${entityId}" scheduleOverrides[${idx}] hours [${block.startHour}, ${block.endHour}] exceed hoursPerDay (${hoursPerDay}).`,
+            path: `entities.${entityId}.scheduleOverrides[${idx}]`,
+            fixSuggestion: `Keep startHour < ${hoursPerDay} and endHour <= ${hoursPerDay}.`
+          });
+        }
+        if (block.jobTypeId && !validJobTypes[block.jobTypeId]) {
+          errors.push({
+            severity: 'error',
+            message: `Entity template "${entityId}" scheduleOverrides[${idx}] references unknown jobTypeId: "${block.jobTypeId}"`,
+            path: `entities.${entityId}.scheduleOverrides[${idx}].jobTypeId`,
+            fixSuggestion: `Define "${block.jobTypeId}" in job_types.json or omit jobTypeId.`
+          });
+        }
+        if (block.festivalIds) {
+          for (const festId of block.festivalIds) {
+            if (!festivalIds.has(festId)) {
+              errors.push({
+                severity: 'warning',
+                message: `Entity template "${entityId}" scheduleOverrides[${idx}] references unknown festivalId "${festId}" not in rules.calendarFestivals.`,
+                path: `entities.${entityId}.scheduleOverrides[${idx}].festivalIds`
+              });
+            }
+          }
+        }
+      });
     }
   }
 

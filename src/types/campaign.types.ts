@@ -14,7 +14,8 @@ import {
   ThemeConfigSchema,
   NeedDefinitionSchema,
   JobTypeDefinitionSchema,
-  OccupationDefinitionSchema
+  OccupationDefinitionSchema,
+  ScheduleTemplateSchema
 } from './campaign/meta.ts';
 
 import {
@@ -97,6 +98,7 @@ export const CampaignDataSchema = z.object({
   needDefinitions: z.record(z.string(), NeedDefinitionSchema).default({}),
   jobTypes: z.record(z.string(), JobTypeDefinitionSchema).default({}),
   occupations: z.record(z.string(), OccupationDefinitionSchema).default({}),
+  schedules: z.record(z.string(), ScheduleTemplateSchema).default({}),
   preferencePools: z.record(z.string(), PreferencePoolDefinitionSchema).default({}),
   nemesisHierarchies: z.record(z.string(), NemesisHierarchySchema).default({}),
   knowledgePropagation: z.array(KnowledgePropagationRuleSchema).default([]),

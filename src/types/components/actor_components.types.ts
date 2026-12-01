@@ -2,6 +2,7 @@ import type { ComponentType } from '../components.types.ts';
 import type { EntityId } from '../game-state.types.ts';
 import type { InteractionChain } from '../interaction_provenance.types.ts';
 import type { LaborKind, VoxelCoord } from '../colony.types.ts';
+import type { UtilityConsiderationKind, WeekdayKind } from '../../constants/schedule.constants.ts';
 
 /**
  * Tag component indicating that the entity is the player.
@@ -66,6 +67,31 @@ export interface FighterComponent {
 /** Canonical Tier 1 acoustic alertness states for AI actors. */
 export type AIAlertnessState = 'unaware' | 'suspicious' | 'alerted';
 
+/** Trace entry capturing one evaluated consideration inside a Utility AI decision snapshot. */
+export interface UtilityConsiderationTrace {
+  readonly kind: UtilityConsiderationKind;
+  readonly rawInput: number;
+  readonly curvedScore: number;
+  readonly weight: number;
+}
+
+/** Trace entry capturing one candidate behavior score during a Utility AI tick. */
+export interface UtilityBehaviorTrace {
+  readonly behaviorId: string;
+  readonly finalScore: number;
+  readonly baseScore: number;
+  readonly hysteresisApplied: number;
+  readonly considerations: ReadonlyArray<UtilityConsiderationTrace>;
+}
+
+/** Transient per-turn AI telemetry snapshot exposed in Debug Overlay and stripped on save. */
+export interface UtilityDecisionSnapshot {
+  readonly turn: number;
+  readonly chosenBehaviorId: string;
+  readonly activeActivityId?: string | undefined;
+  readonly candidates: ReadonlyArray<UtilityBehaviorTrace>;
+}
+
 /**
  * Component representing the AI behavior profile of an entity.
  */
@@ -82,6 +108,10 @@ export interface AIComponent {
   readonly lastHeardPos?: { readonly x: number; readonly y: number } | undefined;
   /** Turns remaining before alertness steps down toward unaware. */
   readonly alertnessDecayTurns?: number | undefined;
+  /** Previously executed AI behavior ID used for Utility AI hysteresis smoothing. */
+  readonly lastBehaviorId?: string | undefined;
+  /** Transient last Utility AI evaluation breakdown for Debug Inspector (omitted on save). */
+  readonly lastUtilitySnapshot?: UtilityDecisionSnapshot | undefined;
 }
 
 /**
@@ -499,6 +529,8 @@ export interface NeedMeterState {
 export interface NeedsComponent {
   readonly type: ComponentType.Needs;
   readonly needs: Readonly<Record<string, NeedMeterState>>;
+  /** Monotonic global-turn watermark up to which this actor's needs have already been simulated. */
+  readonly lastSyncTurn?: number | undefined;
 }
 
 /** Multi-step active colony labor task state tracked on `LaborProfileComponent`. */
@@ -633,4 +665,45 @@ export interface InvariantTrackEntry {
 export interface InvariantTrackComponent {
   readonly type: ComponentType.InvariantTrack;
   readonly tracks: ReadonlyArray<InvariantTrackEntry>;
+}
+
+/** Bound spatial coordinate anchor in a specific area for a semantic `place:*` tag. */
+export interface BoundPlaceAnchor {
+  readonly areaId: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly entityId?: EntityId | undefined;
+}
+
+/** Declarative daily/seasonal/weekday/festival schedule time block descriptor. */
+export interface ScheduleBlockSpec {
+  readonly startHour: number;
+  readonly endHour: number;
+  readonly dayPhases?: ReadonlyArray<string> | undefined;
+  readonly seasons?: ReadonlyArray<'spring' | 'summer' | 'autumn' | 'winter'> | undefined;
+  readonly weekdays?: ReadonlyArray<WeekdayKind> | undefined;
+  readonly festivalOnly?: boolean | undefined;
+  readonly festivalIds?: ReadonlyArray<string> | undefined;
+  readonly activityId: string;
+  readonly placeTag?: string | undefined;
+  readonly jobTypeId?: string | undefined;
+  readonly applyVerb?: string | undefined;
+  readonly priority?: number | undefined;
+  readonly label?: string | undefined;
+}
+
+/**
+ * Component binding an actor to a campaign `ScheduleTemplate` and optional template-level overrides
+ * plus resolved `place:*` anchor coordinates.
+ */
+export interface ScheduleComponent {
+  readonly type: ComponentType.Schedule;
+  readonly templateId?: string | undefined;
+  readonly customBlocks?: ReadonlyArray<ScheduleBlockSpec> | undefined;
+  readonly boundPlaces: Readonly<Record<string, BoundPlaceAnchor>>;
+  readonly currentActivityId?: string | undefined;
+  readonly currentBlockLabel?: string | undefined;
+  readonly lastScheduleSyncTurn?: number | undefined;
+  readonly patrolWaypointIndex?: number | undefined;
 }

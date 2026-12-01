@@ -45,6 +45,7 @@ const CAMPAIGN_FILES: ReadonlyArray<{
   { key: 'needDefinitions', filename: 'need_definitions.json', optional: true },
   { key: 'jobTypes', filename: 'job_types.json', optional: true },
   { key: 'occupations', filename: 'occupations.json', optional: true },
+  { key: 'schedules', filename: 'schedules.json', optional: true },
   { key: 'preferencePools', filename: 'preference_pools.json', optional: true },
   { key: 'knowledgePropagation', filename: 'knowledge_propagation.json', optional: true },
   { key: 'rumorPropagation', filename: 'rumor_propagation.json', optional: true },

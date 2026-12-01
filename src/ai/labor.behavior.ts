@@ -9,15 +9,6 @@ import {
   PsychologyVerb
 } from '../constants/personality.constants.ts';
 import { addComponent, getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
-import {
-  canTraverseVerticalTiles,
-  getMapZBounds,
-  getTileDefAt,
-  isInMapBounds,
-  isMultiZMap
-} from '../map/map_accessor.ts';
-import { canTraverseTile } from '../systems/movement.system.ts';
-import { getEntityMovementModes } from '../systems/movement_displacement.ts';
 import { resolveConstructionBlueprint } from '../systems/construction.system.ts';
 import { formatDesignationKey, getActiveDesignationsForArea } from '../systems/labor/designation.system.ts';
 import { resolveJobType, resolveJobTypeForDesignation, resolveJobTypes } from '../systems/labor/job_registry.ts';
@@ -47,7 +38,7 @@ import type { LaborKind, VoxelCoord } from '../types/colony.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
-import { computeHierarchicalNextStep } from './pathfinding_hpa.ts';
+import { computeHpaStepForActor } from './pathfinding_hpa.ts';
 
 const PRIORITY_SCORE_BASE = 5;
 const PRIORITY_SCORE_MULTIPLIER = 100;
@@ -55,9 +46,18 @@ const DEFAULT_LABOR_PRIORITY = DEFAULT_DESIGNATION_PRIORITY;
 const DESIGNATION_PRIORITY_WEIGHT = 5;
 const WORKSHOP_INPUT_HAUL_BONUS = 15;
 const BUILD_INPUT_HAUL_BONUS = 10;
+const PREFERRED_WORKPLACE_BONUS = 40;
+const PREFERRED_JOB_TYPE_BONUS = 60;
+const PREFERRED_PLACE_MATCH_RADIUS = 3;
 const DEFAULT_LABOR_SEARCH_RADIUS = 24;
 const VERTICAL_Z_DISTANCE_WEIGHT = 2;
 const MAX_BUILD_LOCAL_RADIUS = 1;
+
+/** Optional scoping preferences when scheduled `routine` delegates to colony labor. */
+export interface LaborSelectionOptions {
+  readonly preferredTargetCoord?: VoxelCoord | undefined;
+  readonly preferredJobTypeId?: string | undefined;
+}
 
 function computeDist3D(a: VoxelCoord, b: VoxelCoord): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) * VERTICAL_Z_DISTANCE_WEIGHT;
@@ -70,35 +70,19 @@ function resolveMoveStepToward(
   goal: VoxelCoord,
   stopAdjacent: boolean
 ): Intent | null {
-  const distCheb = Math.max(Math.abs(from.x - goal.x), Math.abs(from.y - goal.y));
-  if (stopAdjacent && distCheb <= 1 && from.z === goal.z) return null;
-  if (!stopAdjacent && from.x === goal.x && from.y === goal.y && from.z === goal.z) return null;
-
-  const modes = getEntityMovementModes(state as GameState, entityId);
-  const { minZ, maxZ } = getMapZBounds(state.map);
-  const multiZ = isMultiZMap(state.map);
-
-  const isPassable = (nx: number, ny: number, nz: number, px: number, py: number, pz: number): boolean => {
-    if (!isInMapBounds(state.map, nx, ny, nz)) return false;
-    if (multiZ && (nz < minZ || nz > maxZ)) return false;
-    const toDef = getTileDefAt(state, nx, ny, nz);
-    if (nz !== pz) {
-      const fromDef = getTileDefAt(state, px, py, pz);
-      return canTraverseVerticalTiles(fromDef, toDef, nz - pz);
-    }
-    if (stopAdjacent && nx === goal.x && ny === goal.y && nz === goal.z) return true;
-    return canTraverseTile(toDef, modes, state, nx, ny, nz);
-  };
-
-  const step = computeHierarchicalNextStep(state, from.x, from.y, from.z, goal.x, goal.y, goal.z, isPassable);
-  if (!step || (step.dx === 0 && step.dy === 0 && step.dz === 0)) return null;
+  const step = computeHpaStepForActor(state, entityId, from, goal, {
+    stopAdjacent,
+    avoidSteppingOnGoal: false,
+    checkActorOccupancy: true
+  });
+  if (!step) return null;
 
   return {
     type: IntentType.Move,
     entityId,
     dx: step.dx,
     dy: step.dy,
-    ...(step.dz !== 0 ? { dz: step.dz } : {})
+    ...(step.dz !== undefined && step.dz !== 0 ? { dz: step.dz } : {})
   };
 }
 
@@ -108,7 +92,10 @@ function findCarriedItemIndex(state: Readonly<GameState>, entityId: EntityId, ta
   return inv.items.indexOf(targetItemEntityId);
 }
 
-function findEdibleInventoryItemId(state: Readonly<GameState>, entityId: EntityId): EntityId | undefined {
+/**
+ * Finds the first edible or satiate-effect item entity ID currently carried in `entityId`'s inventory.
+ */
+export function findEdibleInventoryItemId(state: Readonly<GameState>, entityId: EntityId): EntityId | undefined {
   const inv = getComponent(state, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
   if (!inv) return undefined;
   for (const itemId of inv.items) {
@@ -229,7 +216,8 @@ function buildCandidateJobs(
   state: Readonly<GameState>,
   entityId: EntityId,
   from: VoxelCoord,
-  searchRadius: number
+  searchRadius: number,
+  options?: LaborSelectionOptions
 ): ReadonlyArray<CandidateLaborJob> {
   const profile = getComponent(state, entityId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
   const areaId = state.currentAreaId;
@@ -394,6 +382,25 @@ function buildCandidateJobs(
     }
   }
 
+  if (options?.preferredTargetCoord || options?.preferredJobTypeId) {
+    for (let i = 0; i < candidates.length; i++) {
+      const cand = candidates[i]!;
+      let bonus = 0;
+      if (options.preferredJobTypeId && cand.job.kind === options.preferredJobTypeId) {
+        bonus += PREFERRED_JOB_TYPE_BONUS;
+      }
+      if (
+        options.preferredTargetCoord &&
+        computeDist3D(cand.job.targetCoord, options.preferredTargetCoord) <= PREFERRED_PLACE_MATCH_RADIUS
+      ) {
+        bonus += PREFERRED_WORKPLACE_BONUS;
+      }
+      if (bonus > 0) {
+        candidates[i] = { ...cand, score: cand.score + bonus };
+      }
+    }
+  }
+
   candidates.sort((a, b) => b.score - a.score);
   return candidates;
 }
@@ -509,7 +516,8 @@ function hasCriticalHungerNeed(state: Readonly<GameState>, needs: NeedsComponent
 export function selectAndReserveLaborAction(
   state: GameState,
   entityId: EntityId,
-  searchRadius: number = DEFAULT_LABOR_SEARCH_RADIUS
+  searchRadius: number = DEFAULT_LABOR_SEARCH_RADIUS,
+  options?: LaborSelectionOptions
 ): { readonly state: GameState; readonly intent: Intent | null } {
   const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
   if (!pos) return { state, intent: null };
@@ -580,7 +588,7 @@ export function selectAndReserveLaborAction(
     activeJob = undefined;
   }
 
-  const candidates = buildCandidateJobs(nextState, entityId, from, searchRadius);
+  const candidates = buildCandidateJobs(nextState, entityId, from, searchRadius, options);
   for (const chosen of candidates) {
     const acq = tryAcquireReservation(nextState, chosen.resourceKeys, chosen.job.jobId, entityId);
     if (!acq.acquired) continue;

@@ -1,10 +1,15 @@
 import type { JSX } from 'preact';
 import { createToggleDebugAction } from '../../../actions/core.actions.ts';
-import { getComponent, getEntitiesAtPosition } from '../../../core/ecs.ts';
+import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { computeRenderRollingStats, computeTurnRollingStats, perfTracker } from '../../../core/performance.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
-import { ComponentType, type FieldComponent } from '../../../types/components.types.ts';
+import {
+  type AIComponent,
+  ComponentType,
+  type FieldComponent,
+  type ScheduleComponent
+} from '../../../types/components.types.ts';
 import {
   type DebugTriggerTraceEvent,
   type GameEvent,
@@ -86,11 +91,27 @@ export function DebugOverlay(): JSX.Element | null {
       : 0;
 
   const fieldsAtCursor: FieldComponent[] = [];
+  const actorsAtCursor: Array<{
+    readonly id: number;
+    readonly name: string;
+    readonly ai?: AIComponent | undefined;
+    readonly schedule?: ScheduleComponent | undefined;
+  }> = [];
   if (cursorX !== undefined && cursorY !== undefined) {
     const entitiesAt = getEntitiesAtPosition(state, cursorX, cursorY, cursorZ);
     for (const eId of entitiesAt) {
       const field = getComponent(state, eId, ComponentType.Field) as FieldComponent | undefined;
       if (field) fieldsAtCursor.push(field);
+      const ai = getComponent(state, eId, ComponentType.AI) as AIComponent | undefined;
+      const schedule = getComponent(state, eId, ComponentType.Schedule) as ScheduleComponent | undefined;
+      if (ai || schedule) {
+        actorsAtCursor.push({
+          id: eId,
+          name: resolveEntityDisplayName(state, eId, `Entity #${eId}`),
+          ...(ai !== undefined ? { ai } : {}),
+          ...(schedule !== undefined ? { schedule } : {})
+        });
+      }
     }
   }
 
@@ -179,6 +200,48 @@ export function DebugOverlay(): JSX.Element | null {
             {fieldsAtCursor.map((f, idx) => (
               <div key={`fld_${idx}`}>{`[${f.fieldType}] Intensity: ${f.intensity}, Duration: ${f.duration}`}</div>
             ))}
+          </div>
+        ) : null}
+
+        {cursorX !== undefined && cursorY !== undefined && actorsAtCursor.length > 0 ? (
+          <div className="ui-debug-perf">
+            <strong>{`AI / Schedule Inspector at ${cursorX},${cursorY},${cursorZ}:`}</strong>
+            {actorsAtCursor.map((entry) => {
+              const snap = entry.ai?.lastUtilitySnapshot;
+              const sch = entry.schedule;
+              const boundSummary = sch
+                ? Object.entries(sch.boundPlaces)
+                    .map(([tag, p]) => `${tag}@(${p.x},${p.y},${p.z})`)
+                    .join(', ')
+                : '';
+              return (
+                <div key={`ai_dbg_${entry.id}`} style={{ marginTop: '4px' }}>
+                  <div>{`${entry.name} (#${entry.id})`}</div>
+                  {sch ? (
+                    <div style={{ marginLeft: '8px', color: 'var(--ui-text-secondary)' }}>
+                      {`↳ Schedule[${sch.templateId ?? 'custom'}]: ${sch.currentActivityId ?? 'none'}${sch.currentBlockLabel ? ` (${sch.currentBlockLabel})` : ''}${boundSummary ? ` | Places: ${boundSummary}` : ''}`}
+                    </div>
+                  ) : null}
+                  {snap ? (
+                    <div style={{ marginLeft: '8px', color: 'var(--ui-text-secondary)' }}>
+                      <div>
+                        {`↳ Utility@T${snap.turn}: chose "${snap.chosenBehaviorId}"${snap.activeActivityId ? ` [activity: ${snap.activeActivityId}]` : ''}`}
+                      </div>
+                      {snap.candidates.map((cand, cIdx) => {
+                        const cTrace = cand.considerations
+                          .map((c) => `${c.kind}:${c.rawInput.toFixed(2)}->${c.curvedScore.toFixed(2)}*${c.weight}`)
+                          .join(', ');
+                        return (
+                          <div key={`cand_${cIdx}`} style={{ marginLeft: '10px' }}>
+                            {`• ${cand.behaviorId}: ${cand.finalScore.toFixed(1)} (base ${cand.baseScore.toFixed(1)}, hyst +${cand.hysteresisApplied.toFixed(1)})${cTrace ? ` [${cTrace}]` : ''}`}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         ) : null}
       </div>

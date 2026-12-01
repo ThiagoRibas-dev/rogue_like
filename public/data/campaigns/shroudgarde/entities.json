@@ -674,12 +674,24 @@
     "bg": "transparent",
     "isActor": true,
     "speed": 100,
+    "ai": {
+      "profileId": "village_guard_utility",
+      "aggroRadius": 6,
+      "wanders": false
+    },
     "faction": "citizens",
     "persistent": true,
     "tags": [
       "actor"
     ],
     "occupationId": "town_watch",
+    "scheduleId": "town_guard_shift",
+    "enablePsychology": true,
+    "needs": {
+      "rest": 85,
+      "nourishment": 80,
+      "social": 70
+    },
     "dialogueId": "constable_dialogue",
     "memory": {
       "stress": 40,
@@ -701,12 +713,24 @@
     "bg": "transparent",
     "isActor": true,
     "speed": 100,
+    "ai": {
+      "profileId": "town_resident_utility",
+      "aggroRadius": 5,
+      "wanders": false
+    },
     "faction": "citizens",
     "persistent": true,
     "tags": [
       "actor"
     ],
     "occupationId": "tavern_keeper",
+    "scheduleId": "innkeeper_daily",
+    "enablePsychology": true,
+    "needs": {
+      "rest": 85,
+      "nourishment": 85,
+      "social": 85
+    },
     "dialogueId": "barkeep_dialogue",
     "memory": {
       "stress": 20,
@@ -766,12 +790,19 @@
     "bg": "transparent",
     "isActor": true,
     "speed": 85,
+    "ai": {
+      "profileId": "town_resident_utility",
+      "aggroRadius": 5,
+      "wanders": true
+    },
     "faction": "citizens",
     "persistent": true,
     "tags": [
       "actor"
     ],
     "occupationId": "farmer",
+    "scheduleId": "villager_daily",
+    "enablePsychology": true,
     "dialogueId": "subverted_villager_dialogue",
     "roleTags": [
       "side"
@@ -1042,5 +1073,73 @@
       "fungus",
       "demon"
     ]
+  },
+  "village_bed": {
+    "id": "village_bed",
+    "name": "Straw Cot",
+    "glyph": "=",
+    "fg": "#d97706",
+    "bg": "transparent",
+    "isActor": false,
+    "tags": [
+      "furniture:bed",
+      "place:home"
+    ],
+    "renderable": true
+  },
+  "village_hearth": {
+    "id": "village_hearth",
+    "name": "Tavern Hearth",
+    "glyph": "&",
+    "fg": "#e67e22",
+    "bg": "transparent",
+    "isActor": false,
+    "tags": [
+      "terrain",
+      "place:tavern"
+    ],
+    "renderable": true
+  },
+  "village_workbench": {
+    "id": "village_workbench",
+    "name": "Village Workbench",
+    "glyph": "%",
+    "fg": "#cbd5e1",
+    "bg": "transparent",
+    "isActor": false,
+    "tags": [
+      "terrain",
+      "place:workplace"
+    ],
+    "renderable": true
+  },
+  "patrol_post": {
+    "id": "patrol_post",
+    "name": "Watch Lantern Post",
+    "glyph": "!",
+    "fg": "#f1c40f",
+    "bg": "transparent",
+    "isActor": false,
+    "tags": [
+      "terrain",
+      "place:patrol_route"
+    ],
+    "renderable": true
+  },
+  "village_shrine": {
+    "id": "village_shrine",
+    "name": "Shrine of Light",
+    "glyph": "_",
+    "fg": "#f1c40f",
+    "bg": "transparent",
+    "isActor": false,
+    "tags": [
+      "altar",
+      "divine",
+      "terrain",
+      "place:shrine",
+      "deity:pelor"
+    ],
+    "renderable": true
   }
 }

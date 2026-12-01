@@ -58,6 +58,20 @@
     "minStepGain": 0.25,
     "stepRoundingMode": "fractional_2dp"
   },
+  "calendarFestivals": [
+    {
+      "id": "solstice_market",
+      "name": "Solstice Market Fair",
+      "season": "summer",
+      "dayOfSeason": 15
+    },
+    {
+      "id": "harvest_vigil",
+      "name": "Harvest Vigil",
+      "season": "autumn",
+      "dayOfSeason": 20
+    }
+  ],
   "spawning": {
     "maxMonstersPerRoom": 2,
     "maxItemsPerRoom": 2,

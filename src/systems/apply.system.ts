@@ -675,7 +675,7 @@ export function processApplyIntent(
     }
   }
 
-  if (intent.verb === 'apply' || intent.verb === 'drink') {
+  if (intent.verb === 'apply' || intent.verb === 'drink' || intent.verb === 'eat') {
     const consumableEntityId = intent.target.type === 'item' ? intent.target.itemEntityId : intent.toolEntityId;
     if (consumableEntityId !== undefined) {
       const itemComp = getComponent(state, consumableEntityId, ComponentType.Item) as ItemComponent | undefined;

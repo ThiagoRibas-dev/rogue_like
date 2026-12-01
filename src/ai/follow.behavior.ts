@@ -1,131 +1,18 @@
-import { getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
-import { computeHierarchicalNextStep } from './pathfinding_hpa.ts';
+import { getComponent } from '../core/ecs.ts';
+import { computeHpaStepForActor } from './pathfinding_hpa.ts';
 import { processMoveIntent } from '../systems/movement.system.ts';
-import { evaluateTileTraversal, getEntityMovementModes } from '../systems/movement_displacement.ts';
-import {
-  computeRectDistanceTiles,
-  getEntitySpatialProfile,
-  isFootprintDiagonalBlockedByHardCorner,
-  SIZE_DIFF_PASS_THROUGH_THRESHOLD
-} from '../systems/movement_footprint.ts';
+import { computeRectDistanceTiles } from '../systems/movement_footprint.ts';
 import { shouldSkipTurn } from '../systems/status-effect.system.ts';
-import { ComponentType, type MovementModes } from '../types/components.types.ts';
+import { ComponentType } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
-import type { ActorSpatialProfile } from '../types/ruleset.types.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
 import { isHostile } from '../utils/faction.ts';
-import { getTileDefAt, isInMapBounds } from '../map/map_accessor.ts';
 import { DEFAULT_COMPANION_FOLLOW_DISTANCE } from './companion_targeting.ts';
-
-const CARDINAL_AND_DIAGONAL_OFFSETS: ReadonlyArray<{ readonly dx: number; readonly dy: number }> = [
-  { dx: 0, dy: -1 },
-  { dx: 0, dy: 1 },
-  { dx: -1, dy: 0 },
-  { dx: 1, dy: 0 },
-  { dx: -1, dy: -1 },
-  { dx: 1, dy: -1 },
-  { dx: -1, dy: 1 },
-  { dx: 1, dy: 1 }
-];
-
-/**
- * Checks whether a tile is unoccupied by another Fighter or Actor entity.
- */
-function getCachedSpatialProfile(
-  state: GameState,
-  entityId: EntityId,
-  profileCache: Map<EntityId, ActorSpatialProfile>
-): ActorSpatialProfile {
-  const existing = profileCache.get(entityId);
-  if (existing) return existing;
-  const resolved = getEntitySpatialProfile(state, entityId);
-  profileCache.set(entityId, resolved);
-  return resolved;
-}
-
-/**
- * Checks whether a tile is unoccupied by another Fighter or Actor entity.
- */
-function isTileBlockedByActor(
-  state: GameState,
-  x: number,
-  y: number,
-  selfId: EntityId,
-  selfProfile: ActorSpatialProfile,
-  profileCache: Map<EntityId, ActorSpatialProfile>,
-  z = 0
-): boolean {
-  const entitiesAtTile = getEntitiesAtPosition(state, x, y, z);
-  if (entitiesAtTile.length === 0) return false;
-
-  for (const id of entitiesAtTile) {
-    if (id === selfId) continue;
-    const hasFighter = getComponent(state, id, ComponentType.Fighter) !== undefined;
-    const hasActor = getComponent(state, id, ComponentType.Actor) !== undefined;
-    if (!hasFighter && !hasActor) continue;
-    const otherProfile = getCachedSpatialProfile(state, id, profileCache);
-    if (otherProfile.isCompletelyFillingSpace) return true;
-    const sizeDiff = Math.abs(selfProfile.sizeRankIndex - otherProfile.sizeRankIndex);
-    const canMovePast =
-      otherProfile.isHelpless || selfProfile.canShareTile || sizeDiff >= SIZE_DIFF_PASS_THROUGH_THRESHOLD;
-    if (!canMovePast) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Checks whether a companion can step onto `(x, y)` respecting footprint squeezing and hard-corner diagonals.
- */
-function isStepPassable(
-  state: GameState,
-  x: number,
-  y: number,
-  entityId: EntityId,
-  movementModes: MovementModes | undefined,
-  profile: ActorSpatialProfile,
-  profileCache: Map<EntityId, ActorSpatialProfile>,
-  prevX?: number,
-  prevY?: number,
-  z = 0,
-  prevZ = z
-): boolean {
-  const baseW = profile.baseWidth;
-  const baseH = profile.baseHeight;
-
-  if (
-    prevX !== undefined &&
-    prevY !== undefined &&
-    z === prevZ &&
-    !profile.isIncorporeal &&
-    isFootprintDiagonalBlockedByHardCorner(state, prevX, prevY, baseW, baseH, x - prevX, y - prevY, z)
-  ) {
-    return false;
-  }
-
-  const minW = baseW >= 2 ? Math.ceil(baseW / 2) : baseW;
-  const minH = baseH >= 2 ? Math.ceil(baseH / 2) : baseH;
-  for (let dy = 0; dy < minH; dy++) {
-    for (let dx = 0; dx < minW; dx++) {
-      const tx = x + dx;
-      const ty = y + dy;
-      if (!isInMapBounds(state.map, tx, ty, z)) return false;
-      const tileDef = getTileDefAt(state, tx, ty, z);
-      if (!tileDef) return false;
-      const traversal = evaluateTileTraversal(tileDef, movementModes, state, tx, ty, z);
-      if (traversal.passability !== 'unimpeded' && traversal.passability !== 'difficult') return false;
-      if (isTileBlockedByActor(state, tx, ty, entityId, profile, profileCache, z)) return false;
-    }
-  }
-  return true;
-}
 
 /**
  * Computes the next passable 1-tile step from `(fromX, fromY, fromZ)` toward `(goalX, goalY, goalZ)` using
- * shared 3D Dijkstra Flow Fields, HPA* Region Pathfinding across sectors/Z-strata, local A* refinement,
- * and a squared-distance greedy fallback. Never returns a step directly onto `(goalX, goalY, goalZ)`.
+ * the unified 3D HPA* actor navigation SPOC (`computeHpaStepForActor`). Never returns a step directly onto `(goalX, goalY, goalZ)`.
  *
  * @param state The current GameState.
  * @param entityId The moving entity taking its turn.
@@ -147,61 +34,13 @@ export function computeNextStepToward(
   fromZ = 0,
   goalZ = 0
 ): { readonly dx: number; readonly dy: number; readonly dz?: number | undefined } | null {
-  const movementModes = getEntityMovementModes(state, entityId);
-  const profileCache = new Map<EntityId, ActorSpatialProfile>();
-  const selfProfile = getCachedSpatialProfile(state, entityId, profileCache);
-
-  const hierarchicalStep = computeHierarchicalNextStep(
+  return computeHpaStepForActor(
     state,
-    fromX,
-    fromY,
-    fromZ,
-    goalX,
-    goalY,
-    goalZ,
-    (nx, ny, nz, px, py, pz) =>
-      isStepPassable(state, nx, ny, entityId, movementModes, selfProfile, profileCache, px, py, nz, pz)
+    entityId,
+    { x: fromX, y: fromY, z: fromZ },
+    { x: goalX, y: goalY, z: goalZ },
+    { stopAdjacent: true, avoidSteppingOnGoal: true, checkActorOccupancy: true }
   );
-  if (hierarchicalStep) {
-    return {
-      dx: hierarchicalStep.dx,
-      dy: hierarchicalStep.dy,
-      ...(hierarchicalStep.dz !== 0 ? { dz: hierarchicalStep.dz } : {})
-    };
-  }
-
-  const rankedCandidates = CARDINAL_AND_DIAGONAL_OFFSETS.map((offset) => {
-    const nx = fromX + offset.dx;
-    const ny = fromY + offset.dy;
-    const distSq = (goalX - nx) ** 2 + (goalY - ny) ** 2;
-    return { dx: offset.dx, dy: offset.dy, nx, ny, distSq };
-  }).sort((a, b) => a.distSq - b.distSq);
-
-  const currentDistSq = (goalX - fromX) ** 2 + (goalY - fromY) ** 2;
-
-  for (const candidate of rankedCandidates) {
-    if (candidate.distSq >= currentDistSq) continue;
-    if (candidate.nx === goalX && candidate.ny === goalY && fromZ === goalZ) continue;
-    if (
-      isStepPassable(
-        state,
-        candidate.nx,
-        candidate.ny,
-        entityId,
-        movementModes,
-        selfProfile,
-        profileCache,
-        fromX,
-        fromY,
-        fromZ,
-        fromZ
-      )
-    ) {
-      return { dx: candidate.dx, dy: candidate.dy };
-    }
-  }
-
-  return null;
 }
 
 /**

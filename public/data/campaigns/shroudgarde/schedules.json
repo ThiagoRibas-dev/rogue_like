@@ -1,0 +1,276 @@
+{
+  "town_guard_shift": {
+    "id": "town_guard_shift",
+    "name": "Town Guard Duty Roster",
+    "blocks": [
+      {
+        "startHour": 0,
+        "endHour": 6,
+        "activityId": "sleep",
+        "placeTag": "place:home",
+        "priority": 1,
+        "label": "Off-Duty Quarters"
+      },
+      {
+        "startHour": 6,
+        "endHour": 8,
+        "activityId": "eat",
+        "placeTag": "place:tavern",
+        "priority": 2,
+        "label": "Watch Mess"
+      },
+      {
+        "startHour": 8,
+        "endHour": 12,
+        "activityId": "patrol",
+        "placeTag": "place:patrol_route",
+        "priority": 2,
+        "label": "Morning Gate Patrol"
+      },
+      {
+        "startHour": 12,
+        "endHour": 13,
+        "activityId": "eat",
+        "placeTag": "place:tavern",
+        "priority": 2,
+        "label": "Midday Ration"
+      },
+      {
+        "startHour": 13,
+        "endHour": 18,
+        "activityId": "patrol",
+        "placeTag": "place:patrol_route",
+        "priority": 2,
+        "label": "Afternoon Watch"
+      },
+      {
+        "startHour": 18,
+        "endHour": 20,
+        "activityId": "worship",
+        "placeTag": "place:shrine",
+        "applyVerb": "pray",
+        "priority": 2,
+        "label": "Evening Shrine Vigil"
+      },
+      {
+        "startHour": 20,
+        "endHour": 22,
+        "activityId": "socialize",
+        "placeTag": "place:tavern",
+        "priority": 1,
+        "label": "Off-Duty Tavern Hour"
+      },
+      {
+        "startHour": 22,
+        "endHour": 24,
+        "activityId": "sleep",
+        "placeTag": "place:home",
+        "priority": 1,
+        "label": "Night Watch Rest"
+      },
+      {
+        "startHour": 18,
+        "endHour": 22,
+        "festivalOnly": true,
+        "festivalIds": ["harvest_vigil"],
+        "activityId": "worship",
+        "placeTag": "place:shrine",
+        "applyVerb": "pray",
+        "priority": 20,
+        "label": "Harvest Vigil Watch"
+      }
+    ]
+  },
+  "innkeeper_daily": {
+    "id": "innkeeper_daily",
+    "name": "Innkeeper Hearth Routine",
+    "blocks": [
+      {
+        "startHour": 0,
+        "endHour": 5,
+        "activityId": "sleep",
+        "placeTag": "place:home",
+        "priority": 1,
+        "label": "Innkeeper Loft"
+      },
+      {
+        "startHour": 5,
+        "endHour": 11,
+        "activityId": "work",
+        "placeTag": "place:tavern",
+        "priority": 2,
+        "label": "Open the Hearth"
+      },
+      {
+        "startHour": 11,
+        "endHour": 12,
+        "activityId": "eat",
+        "placeTag": "place:tavern",
+        "priority": 2,
+        "label": "Midday Stew"
+      },
+      {
+        "startHour": 12,
+        "endHour": 21,
+        "activityId": "work",
+        "placeTag": "place:tavern",
+        "priority": 2,
+        "label": "Tend the Taproom"
+      },
+      {
+        "startHour": 21,
+        "endHour": 23,
+        "activityId": "socialize",
+        "placeTag": "place:tavern",
+        "priority": 1,
+        "label": "Last Call Mingle"
+      },
+      {
+        "startHour": 23,
+        "endHour": 24,
+        "activityId": "sleep",
+        "placeTag": "place:home",
+        "priority": 1,
+        "label": "Lockup & Sleep"
+      },
+      {
+        "startHour": 8,
+        "endHour": 23,
+        "festivalOnly": true,
+        "festivalIds": ["solstice_market"],
+        "activityId": "work",
+        "placeTag": "place:tavern",
+        "priority": 20,
+        "label": "Solstice Market Feast"
+      }
+    ]
+  },
+  "smith_daily": {
+    "id": "smith_daily",
+    "name": "Artisan & Smith Daily Routine",
+    "blocks": [
+      {
+        "startHour": 0,
+        "endHour": 6,
+        "activityId": "sleep",
+        "placeTag": "place:home",
+        "priority": 1,
+        "label": "Night Rest"
+      },
+      {
+        "startHour": 6,
+        "endHour": 7,
+        "activityId": "eat",
+        "placeTag": "place:tavern",
+        "priority": 2,
+        "label": "Breakfast"
+      },
+      {
+        "startHour": 7,
+        "endHour": 17,
+        "activityId": "work",
+        "placeTag": "place:workplace",
+        "priority": 2,
+        "label": "Workshop Craft"
+      },
+      {
+        "startHour": 17,
+        "endHour": 19,
+        "activityId": "worship",
+        "placeTag": "place:shrine",
+        "applyVerb": "pray",
+        "priority": 1,
+        "label": "Dusk Blessing"
+      },
+      {
+        "startHour": 19,
+        "endHour": 22,
+        "activityId": "socialize",
+        "placeTag": "place:tavern",
+        "priority": 1,
+        "label": "Ale by the Hearth"
+      },
+      {
+        "startHour": 22,
+        "endHour": 24,
+        "activityId": "sleep",
+        "placeTag": "place:home",
+        "priority": 1,
+        "label": "Bedtime"
+      }
+    ]
+  },
+  "villager_daily": {
+    "id": "villager_daily",
+    "name": "Villager Daily Rhythm",
+    "blocks": [
+      {
+        "startHour": 0,
+        "endHour": 6,
+        "activityId": "sleep",
+        "placeTag": "place:home",
+        "priority": 1,
+        "label": "Night Rest"
+      },
+      {
+        "startHour": 6,
+        "endHour": 8,
+        "activityId": "eat",
+        "placeTag": "place:tavern",
+        "priority": 2,
+        "label": "Morning Meal"
+      },
+      {
+        "startHour": 8,
+        "endHour": 16,
+        "activityId": "work",
+        "placeTag": "place:workplace",
+        "priority": 1,
+        "label": "Village Chores"
+      },
+      {
+        "startHour": 16,
+        "endHour": 18,
+        "activityId": "leisure",
+        "placeTag": "place:shrine",
+        "priority": 1,
+        "label": "Courtyard Stroll"
+      },
+      {
+        "startHour": 18,
+        "endHour": 21,
+        "activityId": "socialize",
+        "placeTag": "place:tavern",
+        "priority": 1,
+        "label": "Evening Fellowship"
+      },
+      {
+        "startHour": 21,
+        "endHour": 24,
+        "activityId": "sleep",
+        "placeTag": "place:home",
+        "priority": 1,
+        "label": "Sleep"
+      },
+      {
+        "startHour": 8,
+        "endHour": 12,
+        "weekdays": ["sun"],
+        "activityId": "worship",
+        "placeTag": "place:shrine",
+        "applyVerb": "pray",
+        "priority": 10,
+        "label": "Sunday Devotion"
+      },
+      {
+        "startHour": 16,
+        "endHour": 19,
+        "seasons": ["winter"],
+        "activityId": "socialize",
+        "placeTag": "place:tavern",
+        "priority": 5,
+        "label": "Winter Hearth"
+      }
+    ]
+  }
+}

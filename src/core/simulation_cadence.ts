@@ -6,7 +6,7 @@ import {
   cullStaleAndConfirmedRumors
 } from '../systems/gossip.system.ts';
 import { processPersonalitySystem } from '../systems/personality.system.ts';
-import { processActorPsychologyTick } from '../systems/psychology/needs.system.ts';
+import { evaluateAllActorsPsychologyMood, syncAllActorsNeedsToTurn } from '../systems/psychology/needs.system.ts';
 import { processNemesisSystem } from '../systems/nemesis.system.ts';
 import { processRivalries } from '../systems/rivalry.system.ts';
 import { processWorldEvents } from '../systems/world_events.system.ts';
@@ -56,14 +56,15 @@ export function processTier2LocalCadence(state: GameState, didGlobalTurnAdvance:
   nextState = processKnowledgePropagationEvents(nextState);
   nextState = processRumorPropagationEvents(nextState);
 
-  // Periodic delay decay, rumor culling, and personality reflection
+  // Periodic delay decay, rumor culling, monotonic needs sync, and personality reflection
   const globalTurn = nextState.globalTurn || 0;
   if (didGlobalTurnAdvance && globalTurn % LOCAL_NARRATIVE_TICK_INTERVAL === 0) {
     nextState = tickPendingKnowledge(nextState);
     nextState = tickPendingRumors(nextState);
     nextState = cullStaleAndConfirmedRumors(nextState);
     nextState = processPersonalitySystem(nextState);
-    nextState = processActorPsychologyTick(nextState, 1);
+    nextState = syncAllActorsNeedsToTurn(nextState, globalTurn);
+    nextState = evaluateAllActorsPsychologyMood(nextState);
   }
 
   return nextState;

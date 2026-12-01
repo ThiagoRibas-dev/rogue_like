@@ -83,6 +83,15 @@ export interface TimedTerrainRevert {
   readonly sourceId: string;
 }
 
+/** Discoverable `place:*` anchor coordinate registered in `ColonySimulationState.placeAnchors`. */
+export interface PlaceAnchorEntry {
+  readonly entityId?: EntityId | undefined;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly tags: ReadonlyArray<string>;
+}
+
 /** Full JSON-serializable colony labor, stockpile, blackboard, and temporary sculpting container. */
 export interface ColonySimulationState {
   readonly designations: Readonly<Record<string, TileDesignation>>;
@@ -90,4 +99,6 @@ export interface ColonySimulationState {
   readonly reservations: Readonly<Record<string, JobReservationToken>>;
   readonly workshops: Readonly<Record<string, WorkshopState>>;
   readonly timedTerrainReverts: ReadonlyArray<TimedTerrainRevert>;
+  readonly placeAnchors?:
+    Readonly<Record<string, Readonly<Record<string, ReadonlyArray<PlaceAnchorEntry>>>>> | undefined;
 }

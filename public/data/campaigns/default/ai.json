@@ -88,5 +88,62 @@
         "behaviorId": "wander"
       }
     ]
+  },
+  "town_resident_utility": {
+    "id": "town_resident_utility",
+    "behaviors": [
+      {
+        "behaviorId": "flee",
+        "hpThreshold": 0.4,
+        "utilityWeight": 25,
+        "hysteresisBonus": 18,
+        "considerations": [
+          {
+            "kind": "threat_proximity",
+            "curve": "logistic",
+            "slope": 8,
+            "midpoint": 0.35,
+            "weight": 1.6,
+            "radius": 8
+          },
+          {
+            "kind": "hp_ratio",
+            "curve": "linear",
+            "invert": true,
+            "weight": 0.8
+          }
+        ]
+      },
+      {
+        "behaviorId": "routine",
+        "utilityWeight": 80,
+        "hysteresisBonus": 15,
+        "considerations": [
+          {
+            "kind": "schedule_match",
+            "curve": "linear",
+            "weight": 1.0
+          },
+          {
+            "kind": "need_deficit",
+            "needId": "rest",
+            "curve": "quadratic",
+            "exponent": 2,
+            "weight": 0.7
+          },
+          {
+            "kind": "need_deficit",
+            "needId": "nourishment",
+            "curve": "quadratic",
+            "exponent": 2,
+            "weight": 0.7
+          }
+        ]
+      },
+      {
+        "behaviorId": "wander",
+        "utilityWeight": 10
+      }
+    ]
   }
 }

@@ -871,6 +871,8 @@ function main() {
   xrefMd += '| Field | Cross-References |\n';
   xrefMd += '|-------|-----------------|\n';
   xrefMd += '| `primaryJobTypeId`, `secondaryJobPriorities` | Must be keys in `job_types.json` or built-in jobs |\n';
+  xrefMd += '| `defaultScheduleTemplateId` | Optional key in `schedules.json` |\n';
+  xrefMd += '| `placeTag` | Registered `place:*` tag in `tag_registry.json` |\n';
   xrefMd += '| `preferenceTags[]` | Tag keys (e.g., `job:*`, `hobby:*`, `material:*`) |\n\n';
 
   // 32. Preference Pools
@@ -879,6 +881,14 @@ function main() {
   xrefMd += '|-------|-----------------|\n';
   xrefMd += '| `matchTagsAny[]` | Entity tags |\n';
   xrefMd += '| `matchFactionIds[]` | Keys in `factions.json` |\n\n';
+
+  // 33. Schedules
+  xrefMd += '## 33. Schedules (`schedules.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `blocks[].jobTypeId` | Optional key in `job_types.json` or built-in jobs |\n';
+  xrefMd += '| `blocks[].placeTag` | Registered `place:*` tag in `tag_registry.json` |\n';
+  xrefMd += '| `blocks[].festivalIds[]` | Keys in `rules.calendarFestivals` |\n\n';
 
   // --- Heuristic Synchronization Check ---
   const expectedXrefFiles = categoryKeys

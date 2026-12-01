@@ -8,6 +8,8 @@
       "building": 3
     },
     "defaultHobbyIds": ["gardening"],
+    "defaultScheduleTemplateId": "villager_daily",
+    "placeTag": "place:workplace",
     "preferenceTags": ["hobby:gardening", "job:harvesting"]
   },
   "tavern_keeper": {
@@ -18,6 +20,8 @@
       "hauling": 2
     },
     "defaultHobbyIds": ["brewing"],
+    "defaultScheduleTemplateId": "innkeeper_daily",
+    "placeTag": "place:tavern",
     "preferenceTags": ["job:crafting", "hobby:brewing"]
   },
   "town_watch": {
@@ -28,6 +32,8 @@
       "hauling": 2
     },
     "defaultHobbyIds": ["sparring"],
+    "defaultScheduleTemplateId": "town_guard_shift",
+    "placeTag": "place:patrol_route",
     "preferenceTags": ["job:building", "hobby:sparring"]
   }
 }

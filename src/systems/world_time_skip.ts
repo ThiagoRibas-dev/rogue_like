@@ -31,8 +31,8 @@ import { processKnowledgePropagationEvents, tickPendingKnowledge } from './knowl
 import { advanceActorLightEmittersByTurns } from './light_emitter.system.ts';
 import { processNemesisSystem } from './nemesis.system.ts';
 import { processPersonalitySystem } from './personality.system.ts';
-import { processActorPsychologyTick } from './psychology/needs.system.ts';
-import { applyAnalyticalActiveGridCatchUp } from './physics/chunk_catchup.ts';
+import { evaluateAllActorsPsychologyMood } from './psychology/needs.system.ts';
+import { applyAnalyticalActiveGridCatchUp, applyAnalyticalActorCatchUp } from './physics/chunk_catchup.ts';
 import { tickTimedTerrainReverts } from './construction.system.ts';
 import { processRivalries } from './rivalry.system.ts';
 import { processSchemeTurn } from './scheme.system.ts';
@@ -187,7 +187,7 @@ function stepBulkMacroCadence(
       stepped = tickPendingRumors(stepped);
       stepped = cullStaleAndConfirmedRumors(stepped);
       stepped = processPersonalitySystem(stepped);
-      stepped = processActorPsychologyTick(stepped, 1);
+      stepped = evaluateAllActorsPsychologyMood(stepped);
     }
     if (t % NEMESIS_EVALUATION_INTERVAL === 0) {
       stepped = processNemesisSystem(stepped);
@@ -270,12 +270,13 @@ export function advanceWorldTimeBulk(
     }
   }
 
-  if (advanced > 0) {
-    nextState = applyAnalyticalActiveGridCatchUp(nextState, advanced);
-    nextState = flushMacroWorldSyncForBulkTurns(nextState);
-  }
   if (playerId !== undefined && advanced > 0) {
     nextState = processHungerTick(nextState, playerId, advanced * STANDARD_ENERGY_PER_TURN);
+  }
+  if (advanced > 0) {
+    nextState = applyAnalyticalActiveGridCatchUp(nextState, advanced);
+    nextState = applyAnalyticalActorCatchUp(nextState);
+    nextState = flushMacroWorldSyncForBulkTurns(nextState);
   }
 
   return {
@@ -337,12 +338,13 @@ export async function advanceWorldTimeBulkAsync(
     }
   }
 
-  if (completed > 0) {
-    nextState = applyAnalyticalActiveGridCatchUp(nextState, completed);
-    nextState = flushMacroWorldSyncForBulkTurns(nextState);
-  }
   if (playerId !== undefined && completed > 0) {
     nextState = processHungerTick(nextState, playerId, completed * STANDARD_ENERGY_PER_TURN);
+  }
+  if (completed > 0) {
+    nextState = applyAnalyticalActiveGridCatchUp(nextState, completed);
+    nextState = applyAnalyticalActorCatchUp(nextState);
+    nextState = flushMacroWorldSyncForBulkTurns(nextState);
   }
 
   return {

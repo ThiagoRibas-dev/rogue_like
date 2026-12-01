@@ -1,4 +1,4 @@
-import type { ColonySimulationState, JobReservationToken } from '../../types/colony.types.ts';
+import type { ColonySimulationState, JobReservationToken, PlaceAnchorEntry } from '../../types/colony.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 
 /** Default lease duration (turns) for an atomic blackboard reservation before automatic expiry. */
@@ -12,9 +12,42 @@ export function ensureColonyState(state: GameState): ColonySimulationState {
       stockpiles: {},
       reservations: {},
       workshops: {},
-      timedTerrainReverts: []
+      timedTerrainReverts: [],
+      placeAnchors: {}
     }
   );
+}
+
+/**
+ * Returns all indexed `place:*` anchor coordinates for `(areaId, placeTag)` inside `colonyState.placeAnchors`.
+ */
+export function getAreaPlaceAnchors(
+  state: Readonly<GameState>,
+  areaId: string,
+  placeTag: string
+): ReadonlyArray<PlaceAnchorEntry> {
+  return state.colonyState?.placeAnchors?.[areaId]?.[placeTag] ?? [];
+}
+
+/**
+ * Replaces the indexed `place:*` anchor map for `areaId` inside `state.colonyState.placeAnchors`.
+ */
+export function setAreaPlaceAnchorsInColony(
+  state: GameState,
+  areaId: string,
+  byPlaceTag: Readonly<Record<string, ReadonlyArray<PlaceAnchorEntry>>>
+): GameState {
+  const colony = ensureColonyState(state);
+  return {
+    ...state,
+    colonyState: {
+      ...colony,
+      placeAnchors: {
+        ...(colony.placeAnchors ?? {}),
+        [areaId]: byPlaceTag
+      }
+    }
+  };
 }
 
 /** Builds a canonical resource lock key for a 3D map voxel inside `areaId`. */

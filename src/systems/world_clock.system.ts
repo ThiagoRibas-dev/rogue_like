@@ -1,4 +1,5 @@
 import { DAYS_PER_SEASON, MACRO_SEASONS, SEASONS_PER_YEAR } from '../constants/macro_world.constants.ts';
+import { WEEKDAY_ORDER, WeekdayKind } from '../constants/schedule.constants.ts';
 import {
   CLOCK_PHASE_ICONS,
   DEFAULT_CLOCK_START_HOUR,
@@ -364,4 +365,53 @@ export function readSeasonalCalendar(state: GameState, turnOffset = 0): Seasonal
     dayOfSeason,
     dayOfYear
   };
+}
+
+/**
+ * Projects a deterministic cyclic {@link WeekdayKind} from a 1-based world clock day.
+ */
+export function getWeekdayForDay(day: number): WeekdayKind {
+  const zeroBased = Math.max(0, Math.floor(day) - 1);
+  return WEEKDAY_ORDER[zeroBased % WEEKDAY_ORDER.length] ?? WeekdayKind.Monday;
+}
+
+/**
+ * Evaluates all declarative `rules.calendarFestivals` entries matching the current clock day & season.
+ */
+export function getActiveFestivalIds(
+  state: Readonly<GameState>,
+  clockDay: number,
+  seasonal: SeasonalCalendarReading
+): ReadonlyArray<string> {
+  const festivals = state.campaign.rules.calendarFestivals;
+  if (!festivals || festivals.length === 0) return [];
+  const active: string[] = [];
+  for (const fest of festivals) {
+    if (fest.season !== undefined && fest.season !== seasonal.season) continue;
+    if (fest.dayOfSeason !== undefined && fest.dayOfSeason !== seasonal.dayOfSeason) continue;
+    if (fest.intervalDays !== undefined && (Math.max(1, clockDay) - 1) % fest.intervalDays !== 0) continue;
+    if (fest.season !== undefined || fest.dayOfSeason !== undefined || fest.intervalDays !== undefined) {
+      active.push(fest.id);
+    }
+  }
+  return active;
+}
+
+/** Combined diurnal clock, seasonal calendar, weekday, and active festival reading. */
+export interface WorldCalendarContext {
+  readonly clock: WorldClockReading;
+  readonly seasonal: SeasonalCalendarReading;
+  readonly weekday: WeekdayKind;
+  readonly activeFestivalIds: ReadonlyArray<string>;
+}
+
+/**
+ * Reads the full diurnal + seasonal + weekday + festival calendar snapshot at `state.globalTurn + turnOffset`.
+ */
+export function readCalendarContext(state: GameState, turnOffset = 0): WorldCalendarContext {
+  const clock = readWorldClock(state, turnOffset);
+  const seasonal = readSeasonalCalendar(state, turnOffset);
+  const weekday = getWeekdayForDay(clock.day);
+  const activeFestivalIds = getActiveFestivalIds(state, clock.day, seasonal);
+  return { clock, seasonal, weekday, activeFestivalIds };
 }

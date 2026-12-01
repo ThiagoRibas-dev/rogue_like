@@ -23,6 +23,7 @@ export type ReferenceTargetKind =
   | 'need'
   | 'jobType'
   | 'occupation'
+  | 'schedule'
   | 'preferencePool'
   | 'faction'
   | 'ai'
@@ -143,6 +144,7 @@ export function resolveFieldReferenceKind(fieldKey: string, jsonPath: string): R
   if (fieldKey === 'needId') return 'need';
   if (fieldKey === 'jobTypeId' || fieldKey === 'primaryJobTypeId') return 'jobType';
   if (fieldKey === 'occupationId') return 'occupation';
+  if (fieldKey === 'scheduleId' || fieldKey === 'defaultScheduleTemplateId') return 'schedule';
   if (fieldKey === 'preferencePoolId') return 'preferencePool';
   if (fieldKey === 'baseUnitId' || fieldKey === 'defaultValueDenominationId' || fieldKey === 'currencyUnitId') {
     return 'currency';

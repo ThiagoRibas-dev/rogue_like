@@ -12,7 +12,8 @@ import {
   type InteractableComponent,
   type ShopComponent,
   type RulesetDataComponent,
-  type TagsComponent
+  type TagsComponent,
+  type ScheduleComponent
 } from '../../types/components.types.ts';
 import { type EntityId, type GameState, toEntityId } from '../../types/game-state.types.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
@@ -24,6 +25,7 @@ import { createNeedsComponentForActor } from '../../systems/psychology/needs.sys
 import { generateActorPreferences } from '../../systems/psychology/preferences.system.ts';
 import { buildInitialLaborProfile } from '../../systems/labor/job_registry.ts';
 import { registerWorkshop } from '../../systems/labor/workshop.system.ts';
+import { bindActorSchedulePlaces } from '../../systems/schedule.system.ts';
 import {
   FacetBindingKey,
   PATIENCE_FACET_DIVISOR,
@@ -439,8 +441,23 @@ export function spawnEntity(
     nextState = addComponent(
       nextState,
       entityId,
-      createNeedsComponentForActor(nextState.campaign, actorTags, template.needs)
+      createNeedsComponentForActor(nextState.campaign, actorTags, template.needs, nextState.globalTurn ?? 0)
     );
+  }
+
+  const occupationDef =
+    template.occupationId !== undefined ? nextState.campaign.occupations[template.occupationId] : undefined;
+  const resolvedScheduleId = template.scheduleId ?? occupationDef?.defaultScheduleTemplateId;
+  const hasScheduleOverrides = template.scheduleOverrides !== undefined && template.scheduleOverrides.length > 0;
+  if (templateId !== 'player' && (resolvedScheduleId !== undefined || hasScheduleOverrides)) {
+    const scheduleComp: ScheduleComponent = {
+      type: ComponentType.Schedule,
+      ...(resolvedScheduleId !== undefined ? { templateId: resolvedScheduleId } : {}),
+      ...(hasScheduleOverrides ? { customBlocks: template.scheduleOverrides } : {}),
+      boundPlaces: {}
+    };
+    nextState = addComponent(nextState, entityId, scheduleComp);
+    nextState = bindActorSchedulePlaces(nextState, entityId, { x, y, z });
   }
 
   if (

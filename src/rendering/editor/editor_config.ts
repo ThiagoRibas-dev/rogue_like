@@ -85,6 +85,7 @@ export const CAMPAIGN_CATEGORY_META: Readonly<Record<keyof CampaignData, Campaig
   needDefinitions: { groupId: 'actors', label: 'Need Definitions' },
   jobTypes: { groupId: 'actors', label: 'Job Types' },
   occupations: { groupId: 'actors', label: 'Occupations' },
+  schedules: { groupId: 'actors', label: 'Schedules' },
   preferencePools: { groupId: 'actors', label: 'Preference Pools' },
   relationshipThresholds: { groupId: 'actors', label: 'Relation Thresholds' },
   factions: { groupId: 'actors', label: 'Faction Matrix', customPanel: true },

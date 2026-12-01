@@ -19,6 +19,7 @@ import type {
   PointAllocationComponent,
   PreferencesComponent,
   ResourcePoolComponent,
+  ScheduleComponent,
   StatusEffectsComponent,
   TacticalDeckComponent,
   TacticalDoctrineComponent,
@@ -74,9 +75,15 @@ export type {
   GodModeComponent,
   FighterComponent,
   AIAlertnessState,
+  UtilityConsiderationTrace,
+  UtilityBehaviorTrace,
+  UtilityDecisionSnapshot,
   AIComponent,
   HungerComponent,
-  FactionComponent
+  FactionComponent,
+  BoundPlaceAnchor,
+  ScheduleBlockSpec,
+  ScheduleComponent
 } from './components/actor_components.types.ts';
 export type {
   StatusEffectPolarity,
@@ -251,7 +258,8 @@ export const enum ComponentType {
   DelayedDamageBuffer = 'DelayedDamageBuffer',
   PointAllocation = 'PointAllocation',
   InvariantTrack = 'InvariantTrack',
-  Preferences = 'Preferences'
+  Preferences = 'Preferences',
+  Schedule = 'Schedule'
 }
 
 /**
@@ -316,4 +324,5 @@ export type Component =
   | DelayedDamageBufferComponent
   | PointAllocationComponent
   | InvariantTrackComponent
-  | PreferencesComponent;
+  | PreferencesComponent
+  | ScheduleComponent;

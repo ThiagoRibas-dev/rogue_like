@@ -19,6 +19,7 @@ import { deleteSave } from './save.ts';
 import { clearStreamingPrefetchCache, updateStreamingWorldWindow } from '../systems/map/chunk_streaming.ts';
 import { materializeMacroSitesForArea } from '../systems/map/site_materializer.ts';
 import { buildLegendsInputFromCampaign, seedGameStateFromLegends } from '../systems/macro/legends_simulator.ts';
+import { bindActorSchedulePlaces, syncAreaPlaceAnchors } from '../systems/schedule.system.ts';
 import { resetMacroWorldWorker, runLegendsWorldgenOffload } from '../worker/worker_bridge.ts';
 import type { WorkerProgressPayload } from '../worker/worker.types.ts';
 import { setTelemetryStore } from './telemetry.ts';
@@ -223,6 +224,13 @@ export async function startNewGame(
       } else {
         console.warn(`Placed entity template ${ent.templateId} not found in registries.`);
       }
+    }
+  }
+
+  state = syncAreaPlaceAnchors(state, initialAreaId);
+  for (const entId of state.entities) {
+    if (getComponent(state, entId, ComponentType.Schedule) !== undefined) {
+      state = bindActorSchedulePlaces(state, entId);
     }
   }
 

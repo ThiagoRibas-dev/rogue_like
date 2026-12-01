@@ -313,5 +313,40 @@
     "category": "terrain",
     "color": "#dfe6e9",
     "description": "Consecrated or religiously significant object or area."
+  },
+  "deity:pelor": {
+    "category": "magic",
+    "color": "#f1c40f",
+    "description": "Consecrated to Pelor, deity of light and the sun."
+  },
+  "furniture:bed": {
+    "category": "terrain",
+    "color": "#a0522d",
+    "description": "Comfortable bedding that restores rest need nearby."
+  },
+  "place:home": {
+    "category": "terrain",
+    "color": "#d97706",
+    "description": "Residential sleeping anchor for scheduled rest."
+  },
+  "place:workplace": {
+    "category": "terrain",
+    "color": "#94a3b8",
+    "description": "Artisan bench or work station anchor."
+  },
+  "place:tavern": {
+    "category": "terrain",
+    "color": "#e67e22",
+    "description": "Tavern hearth or dining hall anchor."
+  },
+  "place:shrine": {
+    "category": "terrain",
+    "color": "#f1c40f",
+    "description": "Consecrated shrine or temple anchor."
+  },
+  "place:patrol_route": {
+    "category": "terrain",
+    "color": "#38bdf8",
+    "description": "Guard patrol route waypoint anchor."
   }
 }

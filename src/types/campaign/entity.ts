@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { ResponseCurveKind, UtilityConsiderationKind } from '../../constants/schedule.constants.ts';
 import { EquipmentSlotEnum } from './item.ts';
-import { ContentSourceOriginSchema } from './meta.ts';
+import { ContentSourceOriginSchema, ScheduleBlockSchema } from './meta.ts';
 import { KnowledgeItemSchema, RumorItemSchema, LeverageTypeEnum } from './social.ts';
 
 /** Zod schema describing entity template configs. */
@@ -177,6 +178,8 @@ export const EntityTemplateSchema = z.object({
   occupationId: z.string().min(1).optional(),
   primaryJobTypeId: z.string().min(1).optional(),
   hobbyId: z.string().min(1).optional(),
+  scheduleId: z.string().min(1).optional(),
+  scheduleOverrides: z.array(ScheduleBlockSchema).optional(),
   preferences: z
     .object({
       tagAffinities: z.record(z.string(), z.number().int().min(-100).max(100)).default({}),
@@ -238,35 +241,70 @@ export const StatusEffectDefinitionSchema = z.object({
 /** Inferred type for a status effect definition. */
 export type StatusEffectDefinition = z.infer<typeof StatusEffectDefinitionSchema>;
 
+/** Zod schema for one declarative Utility AI consideration response curve input. */
+export const UtilityConsiderationSchema = z.object({
+  kind: z.nativeEnum(UtilityConsiderationKind),
+  curve: z.nativeEnum(ResponseCurveKind).default(ResponseCurveKind.Linear),
+  slope: z.number().optional(),
+  exponent: z.number().positive().optional(),
+  midpoint: z.number().min(0).max(1).optional(),
+  threshold: z.number().min(0).max(1).optional(),
+  invert: z.boolean().optional(),
+  weight: z.number(),
+  needId: z.string().min(1).optional(),
+  activityId: z.string().min(1).optional(),
+  tag: z.string().min(1).optional(),
+  facet: z.string().min(1).optional(),
+  placeTag: z.string().min(1).optional(),
+  radius: z.number().int().positive().optional()
+});
+/** Inferred type for a declarative Utility AI consideration rule. */
+export type UtilityConsideration = z.infer<typeof UtilityConsiderationSchema>;
+
+const SharedUtilityBehaviorFields = {
+  utilityWeight: z.number().optional(),
+  hysteresisBonus: z.number().nonnegative().optional(),
+  considerations: z.array(UtilityConsiderationSchema).optional(),
+  weightModifiers: z.record(z.string(), z.number()).optional()
+};
+
 /** Zod schema defining individual behavior entries for entities. */
 export const AIBehaviorEntrySchema = z.discriminatedUnion('behaviorId', [
   z.object({
     behaviorId: z.literal('hunt'),
     aggroRadius: z.number().int().positive().optional(),
     allowCharge: z.boolean().optional(),
-    weightModifiers: z.record(z.string(), z.number()).optional()
+    ...SharedUtilityBehaviorFields
   }),
   z.object({
     behaviorId: z.literal('flee'),
     hpThreshold: z.number().optional(),
-    weightModifiers: z.record(z.string(), z.number()).optional()
+    ...SharedUtilityBehaviorFields
   }),
   z.object({
     behaviorId: z.literal('ranged'),
     spellId: z.string(),
-    weightModifiers: z.record(z.string(), z.number()).optional()
+    ...SharedUtilityBehaviorFields
   }),
   z.object({
     behaviorId: z.literal('follow'),
     followDistance: z.number().int().positive().optional(),
     leashRadius: z.number().int().positive().optional(),
-    weightModifiers: z.record(z.string(), z.number()).optional()
+    ...SharedUtilityBehaviorFields
   }),
-  z.object({ behaviorId: z.literal('wander'), weightModifiers: z.record(z.string(), z.number()).optional() }),
+  z.object({
+    behaviorId: z.literal('wander'),
+    ...SharedUtilityBehaviorFields
+  }),
   z.object({
     behaviorId: z.literal('labor'),
     searchRadius: z.number().int().positive().optional(),
-    weightModifiers: z.record(z.string(), z.number()).optional()
+    ...SharedUtilityBehaviorFields
+  }),
+  z.object({
+    behaviorId: z.literal('routine'),
+    searchRadius: z.number().int().positive().optional(),
+    ...SharedUtilityBehaviorFields
   })
 ]);
 /** Inferred type for an AI behavior entry. */

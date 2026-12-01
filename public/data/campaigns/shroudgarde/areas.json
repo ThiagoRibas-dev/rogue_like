@@ -131,6 +131,41 @@
         "templateId": "fountain",
         "x": 10,
         "y": 6
+      },
+      {
+        "templateId": "village_workbench",
+        "x": 6,
+        "y": 3
+      },
+      {
+        "templateId": "village_shrine",
+        "x": 14,
+        "y": 3
+      },
+      {
+        "templateId": "village_bed",
+        "x": 4,
+        "y": 7
+      },
+      {
+        "templateId": "village_hearth",
+        "x": 6,
+        "y": 7
+      },
+      {
+        "templateId": "patrol_post",
+        "x": 10,
+        "y": 4
+      },
+      {
+        "templateId": "patrol_post",
+        "x": 10,
+        "y": 8
+      },
+      {
+        "templateId": "constable_derek",
+        "x": 8,
+        "y": 4
       }
     ],
     "environmentType": "outdoors"
@@ -517,6 +552,16 @@
         "templateId": "wooden_door",
         "x": 10,
         "y": 5
+      },
+      {
+        "templateId": "village_hearth",
+        "x": 8,
+        "y": 2
+      },
+      {
+        "templateId": "village_bed",
+        "x": 12,
+        "y": 2
       }
     ],
     "environmentType": "indoors"

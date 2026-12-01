@@ -211,10 +211,11 @@
   "src/ai/follow.behavior.ts": {
     "domain": "Core Console: AI Behavior Trees & Tactics",
     "tier": "tier1_console",
-    "responsibility": "Follow behavior: routes controlled companions toward their controller while respecting hold stance and obstacles.",
+    "responsibility": "Follow behavior: routes controlled companions toward their controller via unified 3D HPA* pathfinding while respecting hold stance and obstacles.",
     "canonicalEntryPoints": [
       "computeNextStepToward",
-      "followBehavior"
+      "followBehavior",
+      "syncShareInitiativeCompanionsOnMove"
     ],
     "ownershipBoundary": {
       "includes": "Pure implementation and exports for src/ai/follow.behavior.ts.",
@@ -3456,8 +3457,9 @@
   "src/systems/ai.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Evaluates an AI entity's state and returns its chosen Intent.",
+    "responsibility": "Evaluates an AI entity's Utility AI response curves, hysteresis smoothing, and legacy priorities, returning its chosen Intent and updated state.",
     "canonicalEntryPoints": [
+      "evaluateResponseCurve",
       "processAITurn"
     ],
     "ownershipBoundary": {
@@ -4723,17 +4725,27 @@
   "src/systems/world_clock.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Diurnal World Clock phase reading, area environment profile resolution, time-to-phase calculation, visible-hostile rest gating, and hourly ruleset hook dispatch.",
+    "responsibility": "Diurnal World Clock phase reading, seasonal/weekday/festival calendar context, area environment resolution, and hourly ruleset hook dispatch.",
     "canonicalEntryPoints": [
+      "DEFAULT_REST_PRESSURE_CONFIG",
       "DEFAULT_WORLD_CLOCK_CONFIG",
+      "WorldClockReading",
+      "AreaEnvironmentProfile",
       "getEffectiveWorldClockConfig",
+      "resolveAreaRestPressure",
       "getClockPhaseLabel",
       "readWorldClock",
       "formatWorldClockShort",
       "resolveAreaEnvironmentProfile",
       "computeTurnsUntilPhase",
       "isActorThreatenedByVisibleHostiles",
-      "applyElapsedWorldHours"
+      "applyElapsedWorldHours",
+      "SeasonalCalendarReading",
+      "readSeasonalCalendar",
+      "getWeekdayForDay",
+      "getActiveFestivalIds",
+      "WorldCalendarContext",
+      "readCalendarContext"
     ],
     "ownershipBoundary": {
       "includes": "Pure implementation and exports for src/systems/world_clock.system.ts.",
@@ -6641,17 +6653,19 @@
   "src/ai/pathfinding_hpa.ts": {
     "domain": "Core Console: AI Behavior Trees & Tactics",
     "tier": "tier1_console",
-    "responsibility": "Combines shared 3D Dijkstra flow fields, HPA* portal routing, and bounded 3D local A* step refinement.",
+    "responsibility": "Combines shared 3D Dijkstra flow fields, HPA* portal routing, bounded 3D local A* refinement, and unified single-step actor routing.",
     "canonicalEntryPoints": [
       "computeBoundedAStar3DStep",
-      "computeHierarchicalNextStep"
+      "computeHierarchicalNextStep",
+      "ActorHpaStepOptions",
+      "computeHpaStepForActor"
     ],
     "ownershipBoundary": {
-      "includes": "Unified hierarchical 3D next-step routing for follow, hunt, flee, and companion AI.",
+      "includes": "Unified hierarchical 3D next-step routing for follow, hunt, flee, labor, routine, acoustic investigation, and companion AI.",
       "excludes": "Turn scheduling or low-level ECS displacement mutation."
     },
     "antiPatterns": [
-      "Do not call raw unbounded ROT.Path.AStar across huge/multi-Z maps; route through computeHierarchicalNextStep()."
+      "Do not call raw unbounded ROT.Path.AStar across huge/multi-Z maps; route through computeHpaStepForActor() or computeHierarchicalNextStep()."
     ]
   },
   "src/ai/labor.behavior.ts": {
@@ -6777,23 +6791,24 @@
   "src/systems/physics/chunk_catchup.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Closed-form O(N) analytical sleep catch-up on dormant chunk wake, area wake, and bulk time skips.",
+    "responsibility": "Closed-form O(N) analytical sleep catch-up for chunks and offscreen scheduled actors on chunk wake, area wake, and bulk time skips.",
     "canonicalEntryPoints": [
       "applyAnalyticalChunkCatchUp",
-      "applyAnalyticalActiveGridCatchUp"
+      "applyAnalyticalActiveGridCatchUp",
+      "applyAnalyticalActorCatchUp"
     ],
     "ownershipBoundary": {
-      "includes": "Closed-form exponential temperature relaxation and shallow fluid evaporation on wake.",
+      "includes": "Closed-form exponential temperature relaxation, shallow fluid evaporation, and !FOV actor schedule relocation + needs catch-up on wake.",
       "excludes": "Per-turn iterative simulation across dormant elapsed turns."
     },
     "antiPatterns": [
-      "Do not tick cellular automata in a loop over deltaTurns during chunk wake."
+      "Do not tick cellular automata or teleport player-visible (in-FOV) actors during wake catch-up."
     ]
   },
   "src/systems/psychology/needs.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Universal actor needs (rest, nourishment, shelter, comfort, social, safety) and environmental satisfaction ticks.",
+    "responsibility": "Universal actor needs (rest, nourishment, shelter, comfort, social, safety), monotonic turn-watermark sync, routine recovery helpers, and environmental satisfaction ticks.",
     "canonicalEntryPoints": [
       "DEFAULT_NEED_DEFINITIONS",
       "resolveNeedDefinitions",
@@ -6802,14 +6817,19 @@
       "createDefaultNeedsComponent",
       "satisfyActorNeed",
       "processActorNeedsTick",
+      "applyRoutineMealRecovery",
+      "applyRoutineSleepRecovery",
+      "evaluateAllActorsPsychologyMood",
+      "syncActorNeedsToTurn",
+      "syncAllActorsNeedsToTurn",
       "processActorPsychologyTick"
     ],
     "ownershipBoundary": {
-      "includes": "Need meter evaluation, HungerComponent sync, and need-driven thoughts.",
+      "includes": "Need meter evaluation, monotonic lastSyncTurn synchronization, HungerComponent sync, and need-driven thoughts.",
       "excludes": "D&D morale math or dialogue trees."
     },
     "antiPatterns": [
-      "Do not duplicate hunger satiety outside HungerComponent synchronization."
+      "Do not duplicate hunger satiety outside HungerComponent synchronization or bypass syncActorNeedsToTurn()."
     ]
   },
   "src/systems/psychology/thoughts.system.ts": {
@@ -6836,10 +6856,12 @@
   "src/systems/labor/job_blackboard.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Conflict-free atomic reservation leases for voxels, items, and workshops with death/eviction cleanup.",
+    "responsibility": "Conflict-free atomic reservation leases for voxels, items, and workshops plus area-scoped place anchor indexing with death/eviction cleanup.",
     "canonicalEntryPoints": [
       "DEFAULT_RESERVATION_TTL_TURNS",
       "ensureColonyState",
+      "getAreaPlaceAnchors",
+      "setAreaPlaceAnchorsInColony",
       "tileResourceKey",
       "entityResourceKey",
       "workshopResourceKey",
@@ -6850,7 +6872,7 @@
       "pruneExpiredReservations"
     ],
     "ownershipBoundary": {
-      "includes": "Atomic resource locking, TTL expiry pruning, and worker cleanup.",
+      "includes": "Atomic resource locking, TTL expiry pruning, area place anchor accessors, and worker cleanup.",
       "excludes": "Job scoring or pathfinding."
     },
     "antiPatterns": [
@@ -7579,6 +7601,92 @@
     },
     "antiPatterns": [
       "Do not hardcode mood multipliers, rounding steps, or tag weights outside rules.workRate and preference_pools.json."
+    ]
+  },
+  "src/constants/schedule.constants.ts": {
+    "domain": "Core Console: Constants & Dictionaries",
+    "tier": "tier1_console",
+    "responsibility": "Enums and tuning constants for Utility AI response curves, considerations, daily schedules, weekdays, and place anchor tags.",
+    "canonicalEntryPoints": [
+      "ResponseCurveKind",
+      "UtilityConsiderationKind",
+      "ScheduleActivityKind",
+      "WeekdayKind",
+      "WEEKDAY_ORDER",
+      "PLACE_TAG_PREFIX",
+      "PLACE_TAG_HOME",
+      "PLACE_TAG_WORKPLACE",
+      "PLACE_TAG_TAVERN",
+      "PLACE_TAG_SHRINE",
+      "PLACE_TAG_PATROL_ROUTE",
+      "UTILITY_LEGACY_PRIORITY_STEP",
+      "UTILITY_SCORE_BASE",
+      "DEFAULT_UTILITY_HYSTERESIS_BONUS",
+      "DEFAULT_THREAT_PROXIMITY_RADIUS",
+      "DEFAULT_ALLY_UTILITY_RADIUS",
+      "ROUTINE_PATROL_STEP_RADIUS",
+      "ROUTINE_LEISURE_WANDER_RADIUS",
+      "ROUTINE_WORK_SEARCH_RADIUS",
+      "ROUTINE_ANCHOR_PROXIMITY_TILES",
+      "ROUTINE_MEAL_NOURISHMENT_GAIN",
+      "ROUTINE_MEAL_SATIATION_GAIN",
+      "ROUTINE_SLEEP_REST_BONUS",
+      "UTILITY_FACET_MAX",
+      "UTILITY_FACET_NEUTRAL",
+      "SCHEDULE_OFFSCREEN_SLEEP_REST_RATE",
+      "SCHEDULE_OFFSCREEN_WORK_REST_DRAIN",
+      "SCHEDULE_OFFSCREEN_EAT_NOURISHMENT_GAIN",
+      "SCHEDULE_OFFSCREEN_SOCIAL_GAIN",
+      "SCHEDULE_OFFSCREEN_DEFAULT_REST_DRAIN",
+      "DEFAULT_RESPONSE_CURVE_SLOPE",
+      "DEFAULT_RESPONSE_CURVE_EXPONENT",
+      "DEFAULT_RESPONSE_CURVE_MIDPOINT",
+      "DEFAULT_RESPONSE_CURVE_THRESHOLD"
+    ],
+    "ownershipBoundary": {
+      "includes": "Schedule, Weekday, ResponseCurve, UtilityConsideration enums and numeric constants.",
+      "excludes": "Schedule resolution logic or ECS state mutation."
+    },
+    "antiPatterns": [
+      "Do not duplicate schedule activity or response curve string literals outside schedule.constants.ts."
+    ]
+  },
+  "src/systems/schedule.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Schedule template/override resolution across diurnal hours, seasons, weekdays, and calendar festivals plus area place:* anchor indexing and actor place binding.",
+    "canonicalEntryPoints": [
+      "defaultPlaceTagForActivity",
+      "matchesScheduleHourWindow",
+      "resolveActorScheduleBlocks",
+      "resolveActiveScheduleBlock",
+      "syncAreaPlaceAnchors",
+      "bindActorSchedulePlaces",
+      "resolveScheduleTargetAnchor",
+      "relocateActorToCoord"
+    ],
+    "ownershipBoundary": {
+      "includes": "Schedule block resolution, area place:* anchor indexing, actor anchor binding, and deterministic walkable relocation.",
+      "excludes": "Needs delta math or AI utility scoring."
+    },
+    "antiPatterns": [
+      "Do not reimplement diurnal/midnight wrap-around schedule matching or ad-hoc place:* scans outside schedule.system.ts."
+    ]
+  },
+  "src/ai/routine.behavior.ts": {
+    "domain": "Core Console: AI Behavior Trees & Tactics",
+    "tier": "tier1_console",
+    "responsibility": "Schedule-driven autonomous actor routine execution routing Work, Eat, Worship, Sleep, Patrol, Socialize, Leisure, and declarative block verbs over 3D HPA* and ApplyIntents.",
+    "canonicalEntryPoints": [
+      "selectRoutineActionWithState",
+      "routineBehavior"
+    ],
+    "ownershipBoundary": {
+      "includes": "Scheduled routine dispatch and waypoint cycling backed by labor blackboard and ApplyIntent actions.",
+      "excludes": "Direct tile/inventory mutation outside ActionIntent execution."
+    },
+    "antiPatterns": [
+      "Do not bypass computeHpaStepForActor() or hardcode actor template IDs inside routine.behavior.ts."
     ]
   }
 }

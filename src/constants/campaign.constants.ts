@@ -50,6 +50,7 @@ export const AUTHORING_LEVELS: Readonly<Record<keyof CampaignData, 'Static' | 'B
   needDefinitions: 'Static',
   jobTypes: 'Static',
   occupations: 'Blueprint',
+  schedules: 'Blueprint',
   preferencePools: 'Blueprint',
   nemesisHierarchies: 'Blueprint',
   knowledgePropagation: 'Blueprint',

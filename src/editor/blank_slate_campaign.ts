@@ -271,6 +271,7 @@ export function createBlankSlateCampaign(
     needDefinitions: {},
     jobTypes: {},
     occupations: {},
+    schedules: {},
     preferencePools: {},
     nemesisHierarchies: {},
     knowledgePropagation: [],

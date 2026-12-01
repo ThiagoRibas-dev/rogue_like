@@ -1,20 +1,66 @@
-import type { GameState, EntityId } from '../types/game-state.types.ts';
-import type { Intent } from '../types/intents/intent.union.ts';
-import { executeSay } from './message.system.ts';
-import { ComponentType } from '../types/components.types.ts';
-import { addComponent, getComponent } from '../core/ecs.ts';
-import { IntentType } from '../types/intents/intent.enum.ts';
-import { rng } from '../core/rng.ts';
-import { type AIBehaviorFn } from '../types/ai.types.ts';
-import { huntBehavior } from '../ai/hunt.behavior.ts';
-import { wanderBehavior } from '../ai/wander.behavior.ts';
 import { fleeBehavior } from '../ai/flee.behavior.ts';
-import { rangedBehavior } from '../ai/ranged.behavior.ts';
-import { spellBehavior } from '../ai/spell.behavior.ts';
-import { computeNextStepToward, followBehavior } from '../ai/follow.behavior.ts';
+import { followBehavior } from '../ai/follow.behavior.ts';
+import { huntBehavior } from '../ai/hunt.behavior.ts';
 import { laborBehavior, selectAndReserveLaborAction } from '../ai/labor.behavior.ts';
+import { computeHpaStepForActor } from '../ai/pathfinding_hpa.ts';
+import { rangedBehavior } from '../ai/ranged.behavior.ts';
+import { routineBehavior, selectRoutineActionWithState } from '../ai/routine.behavior.ts';
+import { spellBehavior } from '../ai/spell.behavior.ts';
+import { wanderBehavior } from '../ai/wander.behavior.ts';
 import { sanitizeCompanionControllerLink } from '../ai/companion_targeting.ts';
+import { RelationshipAxisKey } from '../constants/personality.constants.ts';
+import {
+  DEFAULT_ALLY_UTILITY_RADIUS,
+  DEFAULT_RESPONSE_CURVE_EXPONENT,
+  DEFAULT_RESPONSE_CURVE_MIDPOINT,
+  DEFAULT_RESPONSE_CURVE_SLOPE,
+  DEFAULT_RESPONSE_CURVE_THRESHOLD,
+  DEFAULT_THREAT_PROXIMITY_RADIUS,
+  DEFAULT_UTILITY_HYSTERESIS_BONUS,
+  ResponseCurveKind,
+  UTILITY_FACET_MAX,
+  UTILITY_FACET_NEUTRAL,
+  UTILITY_LEGACY_PRIORITY_STEP,
+  UTILITY_SCORE_BASE,
+  UtilityConsiderationKind
+} from '../constants/schedule.constants.ts';
+import { addComponent, getComponent } from '../core/ecs.ts';
+import { rng } from '../core/rng.ts';
+import type { AIBehaviorFn } from '../types/ai.types.ts';
+import type { AIBehaviorEntry, UtilityConsideration } from '../types/campaign.types.ts';
+import {
+  type AIComponent,
+  ComponentType,
+  type ControllerLinkComponent,
+  type FactionComponent,
+  type FighterComponent,
+  type MemoryComponent,
+  type NeedsComponent,
+  type PositionComponent,
+  type ScheduleBlockSpec,
+  type ScheduleComponent,
+  type TagsComponent,
+  type TraitsComponent,
+  type UtilityBehaviorTrace,
+  type UtilityConsiderationTrace,
+  type UtilityDecisionSnapshot
+} from '../types/components.types.ts';
+import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { IntentType } from '../types/intents/intent.enum.ts';
+import type { Intent } from '../types/intents/intent.union.ts';
+import { assertNever } from '../utils/assert.ts';
+import { isHostile } from '../utils/faction.ts';
 import { canActorPerformIntent, hasActorActedThisTurn } from './lifecycle.system.ts';
+import { executeSay } from './message.system.ts';
+import {
+  defaultPlaceTagForActivity,
+  resolveActiveScheduleBlock,
+  resolveScheduleTargetAnchor
+} from './schedule.system.ts';
+
+const COHESION_SATURATION_ALLIES = 3;
+const RELATIONSHIP_AXIS_SATURATION = 100;
+const BARK_PROBABILITY = 0.25;
 
 const BEHAVIOR_REGISTRY: Record<string, AIBehaviorFn> = {
   hunt: huntBehavior,
@@ -23,20 +69,331 @@ const BEHAVIOR_REGISTRY: Record<string, AIBehaviorFn> = {
   ranged: rangedBehavior,
   spell: spellBehavior,
   follow: followBehavior,
-  labor: laborBehavior
+  labor: laborBehavior,
+  routine: routineBehavior
 };
 
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(1, value));
+}
+
 /**
- * Evaluates an AI entity's state and returns its chosen Intent.
+ * Evaluates a canonical Utility AI response curve (`Linear`, `Quadratic`, `Logistic`, `Threshold`)
+ * with optional inversion on a normalized `[0, 1]` input.
+ */
+export function evaluateResponseCurve(
+  rawInput: number,
+  consideration: Readonly<
+    Pick<UtilityConsideration, 'curve' | 'slope' | 'exponent' | 'midpoint' | 'threshold' | 'invert'>
+  >
+): number {
+  const x = clamp01(rawInput);
+  const curveLiteral: `${ResponseCurveKind}` = consideration.curve ?? ResponseCurveKind.Linear;
+  const curve: ResponseCurveKind = curveLiteral as ResponseCurveKind;
+  let y: number;
+
+  switch (curve) {
+    case ResponseCurveKind.Linear: {
+      const slope = consideration.slope ?? DEFAULT_RESPONSE_CURVE_SLOPE;
+      y = clamp01(slope * x);
+      break;
+    }
+    case ResponseCurveKind.Quadratic: {
+      const exponent = consideration.exponent ?? DEFAULT_RESPONSE_CURVE_EXPONENT;
+      y = clamp01(Math.pow(x, exponent));
+      break;
+    }
+    case ResponseCurveKind.Logistic: {
+      const slope = consideration.slope ?? DEFAULT_RESPONSE_CURVE_SLOPE;
+      const midpoint = consideration.midpoint ?? DEFAULT_RESPONSE_CURVE_MIDPOINT;
+      y = clamp01(1 / (1 + Math.exp(-slope * (x - midpoint))));
+      break;
+    }
+    case ResponseCurveKind.Threshold: {
+      const threshold = consideration.threshold ?? DEFAULT_RESPONSE_CURVE_THRESHOLD;
+      y = x >= threshold ? 1 : 0;
+      break;
+    }
+    default:
+      return assertNever(curve);
+  }
+
+  return consideration.invert === true ? clamp01(1 - y) : y;
+}
+
+interface UtilityEvaluationContext {
+  readonly pos: PositionComponent;
+  readonly fighter: FighterComponent | undefined;
+  readonly memory: MemoryComponent | undefined;
+  readonly facets: Readonly<Record<string, number>>;
+  readonly needs: NeedsComponent | undefined;
+  readonly schedule: ScheduleComponent | undefined;
+  readonly activeBlock: ScheduleBlockSpec | undefined;
+  readonly tags: ReadonlyArray<string>;
+  readonly traits: ReadonlyArray<string>;
+  readonly factionId: string | undefined;
+  readonly controllerLink: ControllerLinkComponent | undefined;
+}
+
+function evaluateConsiderationInput(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  consideration: Readonly<UtilityConsideration>,
+  ctx: UtilityEvaluationContext
+): number {
+  const kindLiteral: `${UtilityConsiderationKind}` = consideration.kind;
+  const kind: UtilityConsiderationKind = kindLiteral as UtilityConsiderationKind;
+
+  switch (kind) {
+    case UtilityConsiderationKind.NeedDeficit: {
+      const needId = consideration.needId ?? 'nourishment';
+      const meter = ctx.needs?.needs[needId];
+      if (!meter || meter.max <= 0) return 0;
+      return clamp01((meter.max - meter.current) / meter.max);
+    }
+
+    case UtilityConsiderationKind.ScheduleMatch: {
+      if (!ctx.activeBlock) return 0;
+      if (consideration.activityId !== undefined) {
+        return ctx.activeBlock.activityId === consideration.activityId ? 1 : 0;
+      }
+      return 1;
+    }
+
+    case UtilityConsiderationKind.ThreatProximity: {
+      const radius = Math.max(1, consideration.radius ?? DEFAULT_THREAT_PROXIMITY_RADIUS);
+      const selfZ = ctx.pos.z ?? 0;
+      let minDist = Infinity;
+      for (const otherId of state.entities) {
+        if (otherId === entityId) continue;
+        const otherFighter = getComponent(state, otherId, ComponentType.Fighter) as FighterComponent | undefined;
+        const otherPos = getComponent(state, otherId, ComponentType.Position) as PositionComponent | undefined;
+        if (!otherFighter || otherFighter.hp <= 0 || !otherPos) continue;
+        if ((otherPos.z ?? 0) !== selfZ) continue;
+        if (!isHostile(state, entityId, otherId)) continue;
+        const dist = Math.max(Math.abs(otherPos.x - ctx.pos.x), Math.abs(otherPos.y - ctx.pos.y));
+        if (dist <= radius && dist < minDist) {
+          minDist = dist;
+        }
+      }
+      if (!Number.isFinite(minDist)) return 0;
+      return clamp01(1 - minDist / radius);
+    }
+
+    case UtilityConsiderationKind.HpRatio: {
+      if (!ctx.fighter || ctx.fighter.maxHp <= 0) return 1;
+      return clamp01(ctx.fighter.hp / ctx.fighter.maxHp);
+    }
+
+    case UtilityConsiderationKind.AllyHpLow: {
+      const radius = Math.max(1, consideration.radius ?? DEFAULT_ALLY_UTILITY_RADIUS);
+      const selfZ = ctx.pos.z ?? 0;
+      let minRatio = 1;
+      for (const otherId of state.entities) {
+        if (otherId === entityId) continue;
+        const otherFighter = getComponent(state, otherId, ComponentType.Fighter) as FighterComponent | undefined;
+        const otherPos = getComponent(state, otherId, ComponentType.Position) as PositionComponent | undefined;
+        if (!otherFighter || otherFighter.hp <= 0 || otherFighter.maxHp <= 0 || !otherPos) continue;
+        if ((otherPos.z ?? 0) !== selfZ) continue;
+        if (isHostile(state, entityId, otherId)) continue;
+        const dist = Math.max(Math.abs(otherPos.x - ctx.pos.x), Math.abs(otherPos.y - ctx.pos.y));
+        if (dist <= radius) {
+          minRatio = Math.min(minRatio, otherFighter.hp / otherFighter.maxHp);
+        }
+      }
+      return clamp01(1 - minRatio);
+    }
+
+    case UtilityConsiderationKind.BondPresent: {
+      const radius = Math.max(1, consideration.radius ?? DEFAULT_ALLY_UTILITY_RADIUS);
+      const selfZ = ctx.pos.z ?? 0;
+      let maxBond = 0;
+      for (const otherId of state.entities) {
+        if (otherId === entityId) continue;
+        const otherPos = getComponent(state, otherId, ComponentType.Position) as PositionComponent | undefined;
+        if (!otherPos || (otherPos.z ?? 0) !== selfZ) continue;
+        const dist = Math.max(Math.abs(otherPos.x - ctx.pos.x), Math.abs(otherPos.y - ctx.pos.y));
+        if (dist > radius) continue;
+
+        const otherLink = getComponent(state, otherId, ComponentType.ControllerLink) as
+          ControllerLinkComponent | undefined;
+        if (ctx.controllerLink?.controllerEntityId === otherId || otherLink?.controllerEntityId === entityId) {
+          return 1;
+        }
+
+        const axes = ctx.memory?.relationshipAxes;
+        if (axes && getComponent(state, otherId, ComponentType.Player) !== undefined) {
+          const bondPeak = Math.max(
+            axes[RelationshipAxisKey.Loyalty] ?? 0,
+            axes[RelationshipAxisKey.Respect] ?? 0,
+            axes[RelationshipAxisKey.Debt] ?? 0
+          );
+          maxBond = Math.max(maxBond, clamp01(bondPeak / RELATIONSHIP_AXIS_SATURATION));
+        }
+      }
+      return maxBond;
+    }
+
+    case UtilityConsiderationKind.TraitTag: {
+      const tag = consideration.tag;
+      if (!tag) return 0;
+      return ctx.tags.includes(tag) || ctx.traits.includes(tag) ? 1 : 0;
+    }
+
+    case UtilityConsiderationKind.FacetValue: {
+      const facetName = consideration.facet;
+      if (!facetName) return clamp01(UTILITY_FACET_NEUTRAL / UTILITY_FACET_MAX);
+      const val = ctx.facets[facetName] ?? UTILITY_FACET_NEUTRAL;
+      return clamp01(val / UTILITY_FACET_MAX);
+    }
+
+    case UtilityConsiderationKind.PlaceTagMatch: {
+      const targetTag =
+        consideration.placeTag ??
+        ctx.activeBlock?.placeTag ??
+        (ctx.activeBlock ? defaultPlaceTagForActivity(ctx.activeBlock.activityId) : undefined);
+      if (!targetTag) return 0;
+
+      if (
+        ctx.activeBlock?.placeTag === targetTag ||
+        (ctx.activeBlock && defaultPlaceTagForActivity(ctx.activeBlock.activityId) === targetTag)
+      ) {
+        return 1;
+      }
+
+      const radius = Math.max(1, consideration.radius ?? DEFAULT_ALLY_UTILITY_RADIUS);
+      const anchor = resolveScheduleTargetAnchor(state, entityId, ctx.activeBlock, [targetTag]);
+      if (!anchor || anchor.z !== (ctx.pos.z ?? 0)) return 0;
+      const dist = Math.max(Math.abs(anchor.x - ctx.pos.x), Math.abs(anchor.y - ctx.pos.y));
+      return dist <= radius ? 1 : 0;
+    }
+
+    case UtilityConsiderationKind.Cohesion: {
+      const radius = Math.max(1, consideration.radius ?? DEFAULT_ALLY_UTILITY_RADIUS);
+      const selfZ = ctx.pos.z ?? 0;
+      let allyCount = 0;
+      for (const otherId of state.entities) {
+        if (otherId === entityId) continue;
+        const otherPos = getComponent(state, otherId, ComponentType.Position) as PositionComponent | undefined;
+        const otherFighter = getComponent(state, otherId, ComponentType.Fighter) as FighterComponent | undefined;
+        if (!otherPos || !otherFighter || otherFighter.hp <= 0) continue;
+        if ((otherPos.z ?? 0) !== selfZ) continue;
+        if (isHostile(state, entityId, otherId)) continue;
+        const otherFaction = (getComponent(state, otherId, ComponentType.Faction) as FactionComponent | undefined)
+          ?.factionId;
+        if (ctx.factionId !== undefined && otherFaction !== undefined && otherFaction !== ctx.factionId) continue;
+        const dist = Math.max(Math.abs(otherPos.x - ctx.pos.x), Math.abs(otherPos.y - ctx.pos.y));
+        if (dist <= radius) allyCount += 1;
+      }
+      return clamp01(allyCount / COHESION_SATURATION_ALLIES);
+    }
+
+    default:
+      return assertNever(kind);
+  }
+}
+
+interface EvaluatedBehaviorCandidate {
+  readonly entry: AIBehaviorEntry;
+  readonly score: number;
+  readonly trace: UtilityBehaviorTrace;
+}
+
+function scoreBehaviorEntry(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  entry: AIBehaviorEntry,
+  index: number,
+  totalBehaviors: number,
+  ai: AIComponent,
+  ctx: UtilityEvaluationContext
+): EvaluatedBehaviorCandidate {
+  const considerations = entry.considerations ?? [];
+  const hasUtility =
+    considerations.length > 0 || entry.utilityWeight !== undefined || entry.hysteresisBonus !== undefined;
+  const baseScore = entry.utilityWeight ?? (totalBehaviors - index) * UTILITY_LEGACY_PRIORITY_STEP;
+
+  const traces: UtilityConsiderationTrace[] = [];
+  let considerationsScore = 0;
+  for (const c of considerations) {
+    const rawInput = clamp01(evaluateConsiderationInput(state, entityId, c, ctx));
+    const curvedScore = evaluateResponseCurve(rawInput, c);
+    considerationsScore += curvedScore * c.weight * UTILITY_SCORE_BASE;
+    traces.push({
+      kind: c.kind,
+      rawInput,
+      curvedScore,
+      weight: c.weight
+    });
+  }
+
+  let facetScore = 0;
+  if (entry.weightModifiers) {
+    for (const [facetName, multiplier] of Object.entries(entry.weightModifiers)) {
+      const facetVal = ctx.facets[facetName];
+      if (facetVal !== undefined) {
+        facetScore += facetVal * multiplier;
+      }
+    }
+  }
+
+  const hysteresisApplied =
+    hasUtility && ai.lastBehaviorId === entry.behaviorId
+      ? (entry.hysteresisBonus ?? DEFAULT_UTILITY_HYSTERESIS_BONUS)
+      : 0;
+
+  const finalScore = baseScore + considerationsScore + facetScore + hysteresisApplied;
+
+  return {
+    entry,
+    score: finalScore,
+    trace: {
+      behaviorId: entry.behaviorId,
+      finalScore,
+      baseScore,
+      hysteresisApplied,
+      considerations: traces
+    }
+  };
+}
+
+function recordUtilityDecision(
+  state: GameState,
+  entityId: EntityId,
+  chosenBehaviorId: string,
+  activeActivityId: string | undefined,
+  candidates: ReadonlyArray<UtilityBehaviorTrace>,
+  updateLastBehavior: boolean
+): GameState {
+  const latestAi = getComponent(state, entityId, ComponentType.AI) as AIComponent | undefined;
+  if (!latestAi) return state;
+
+  const snapshot: UtilityDecisionSnapshot = {
+    turn: state.globalTurn ?? 0,
+    chosenBehaviorId,
+    ...(activeActivityId !== undefined ? { activeActivityId } : {}),
+    candidates
+  };
+
+  return addComponent(state, entityId, {
+    ...latestAi,
+    ...(updateLastBehavior ? { lastBehaviorId: chosenBehaviorId } : {}),
+    lastUtilitySnapshot: snapshot
+  });
+}
+
+/**
+ * Evaluates an AI entity's state using Utility AI response curves, hysteresis smoothing,
+ * facet weights, and backward-compatible legacy priority tiers, returning its chosen Intent.
+ *
  * @param state The current GameState.
  * @param entityId The AI entity taking its turn.
- * @returns The Intent the AI wants to execute, or null if waiting.
+ * @returns The Intent the AI wants to execute (or `null` if waiting) and updated GameState.
  */
 export function processAITurn(state: GameState, entityId: EntityId): { intent: Intent | null; state: GameState } {
-  const ai = getComponent(state, entityId, ComponentType.AI);
-  const pos = getComponent(state, entityId, ComponentType.Position);
-
-  // If dead or missing components, do nothing
+  const ai = getComponent(state, entityId, ComponentType.AI) as AIComponent | undefined;
+  const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
   if (!ai || !pos) return { intent: null, state };
 
   const statuses = getComponent(state, entityId, ComponentType.StatusEffects);
@@ -75,7 +432,7 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
   const profile = state.campaign.ai[profileId];
   if (!profile) return { intent: null, state };
 
-  const memory = getComponent(state, entityId, ComponentType.Memory);
+  const memory = getComponent(state, entityId, ComponentType.Memory) as MemoryComponent | undefined;
   if (memory?.activeMentalBreak && memory.activeMentalBreak.expiresAtTurn > (state.globalTurn ?? 0)) {
     const breakKind = memory.activeMentalBreak.kind;
     const breakIntent =
@@ -90,32 +447,40 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
     return { intent: null, state };
   }
 
-  const facets = memory?.facets || {};
-
-  // Map behaviors to evaluated scores
-  const evaluatedBehaviors = profile.behaviors.map((entry, index) => {
-    // Base priority: preserve array order (higher index = lower priority)
-    let score = (profile.behaviors.length - index) * 1000;
-
-    // Apply facet weight modifiers
-    if (entry.weightModifiers) {
-      for (const [facetName, multiplier] of Object.entries(entry.weightModifiers)) {
-        if (facets[facetName] !== undefined) {
-          score += facets[facetName]! * multiplier;
-        }
-      }
-    }
-    return { entry, score };
-  });
-
-  // Sort descending by score
-  evaluatedBehaviors.sort((a, b) => b.score - a.score);
-
   let nextState = sanitizeCompanionControllerLink(state, entityId);
+  const schedule = getComponent(nextState, entityId, ComponentType.Schedule) as ScheduleComponent | undefined;
+  const activeBlock = schedule ? resolveActiveScheduleBlock(nextState, schedule) : undefined;
+  const needs = getComponent(nextState, entityId, ComponentType.Needs) as NeedsComponent | undefined;
+  const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  const tags = (getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const traits = (getComponent(nextState, entityId, ComponentType.Traits) as TraitsComponent | undefined)?.traits ?? [];
+  const factionId = (getComponent(nextState, entityId, ComponentType.Faction) as FactionComponent | undefined)
+    ?.factionId;
+  const controllerLink = getComponent(nextState, entityId, ComponentType.ControllerLink) as
+    ControllerLinkComponent | undefined;
 
-  // Run behavior pipeline in prioritized order (acoustic investigation preempts idle wander)
+  const evalCtx: UtilityEvaluationContext = {
+    pos,
+    fighter,
+    memory,
+    facets: memory?.facets ?? {},
+    needs,
+    schedule,
+    activeBlock,
+    tags,
+    traits,
+    factionId,
+    controllerLink
+  };
+
+  const evaluatedBehaviors = profile.behaviors.map((entry, index) =>
+    scoreBehaviorEntry(nextState, entityId, entry, index, profile.behaviors.length, ai, evalCtx)
+  );
+  evaluatedBehaviors.sort((a, b) => b.score - a.score);
+  const candidateTraces = evaluatedBehaviors.map((b) => b.trace);
+
   const tryAcousticInvestigation = (): { readonly intent: Intent | null; readonly state: GameState } | null => {
-    const latestAi = getComponent(nextState, entityId, ComponentType.AI);
+    const latestAi = getComponent(nextState, entityId, ComponentType.AI) as AIComponent | undefined;
     if (
       !latestAi ||
       (latestAi.alertnessState !== 'suspicious' && latestAi.alertnessState !== 'alerted') ||
@@ -128,20 +493,20 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
       nextState = addComponent(nextState, entityId, restAi);
       return { intent: null, state: nextState };
     }
-    const step = computeNextStepToward(
+    const step = computeHpaStepForActor(
       nextState,
       entityId,
-      pos.x,
-      pos.y,
-      latestAi.lastHeardPos.x,
-      latestAi.lastHeardPos.y
+      { x: pos.x, y: pos.y, z: pos.z ?? 0 },
+      { x: latestAi.lastHeardPos.x, y: latestAi.lastHeardPos.y, z: pos.z ?? 0 },
+      { stopAdjacent: true, avoidSteppingOnGoal: true, checkActorOccupancy: true }
     );
     if (!step) return null;
     const investigateMove: Intent = {
       type: IntentType.Move,
       entityId,
       dx: step.dx,
-      dy: step.dy
+      dy: step.dy,
+      ...(step.dz !== undefined ? { dz: step.dz } : {})
     };
     if (canActorPerformIntent(nextState, investigateMove)) {
       return { intent: investigateMove, state: nextState };
@@ -153,58 +518,85 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
     if (entry.behaviorId === 'wander') {
       const investigation = tryAcousticInvestigation();
       if (investigation !== null) {
-        return investigation;
+        const finalizedState = recordUtilityDecision(
+          investigation.state,
+          entityId,
+          'investigate',
+          activeBlock?.activityId,
+          candidateTraces,
+          false
+        );
+        return { intent: investigation.intent, state: finalizedState };
       }
     }
+
     const behaviorFn = BEHAVIOR_REGISTRY[entry.behaviorId];
-    if (behaviorFn) {
-      // Merge component overrides with profile params
-      const params = {
-        ...entry,
-        ...(ai.aggroRadius !== undefined ? { aggroRadius: ai.aggroRadius } : {}),
-        ...(ai.wanders !== undefined ? { wanders: ai.wanders } : {})
-      };
+    if (!behaviorFn) continue;
 
-      let intent: Intent | null;
-      if (entry.behaviorId === 'labor') {
-        const searchRadius = typeof entry.searchRadius === 'number' ? entry.searchRadius : undefined;
-        const laborRes = selectAndReserveLaborAction(nextState, entityId, searchRadius);
-        nextState = laborRes.state;
-        intent = laborRes.intent;
-      } else {
-        intent = behaviorFn(nextState, entityId, params);
+    const params = {
+      ...entry,
+      ...(ai.aggroRadius !== undefined ? { aggroRadius: ai.aggroRadius } : {}),
+      ...(ai.wanders !== undefined ? { wanders: ai.wanders } : {})
+    };
+
+    let intent: Intent | null;
+    if (entry.behaviorId === 'labor') {
+      const searchRadius = typeof entry.searchRadius === 'number' ? entry.searchRadius : undefined;
+      const laborRes = selectAndReserveLaborAction(nextState, entityId, searchRadius);
+      nextState = laborRes.state;
+      intent = laborRes.intent;
+    } else if (entry.behaviorId === 'routine') {
+      const routineRes = selectRoutineActionWithState(nextState, entityId, params);
+      nextState = routineRes.state;
+      intent = routineRes.intent;
+    } else {
+      intent = behaviorFn(nextState, entityId, params);
+    }
+
+    if (intent !== null) {
+      if (!canActorPerformIntent(nextState, intent)) {
+        continue;
       }
-      if (intent !== null) {
-        if (!canActorPerformIntent(nextState, intent)) {
-          continue;
-        }
 
-        // AI decided to do this. Check if they should bark (only on first action of the round).
-        if (!hasActorActedThisTurn(nextState, entityId) && profile.barks && profile.barks[entry.behaviorId]) {
-          const barkList = profile.barks[entry.behaviorId]!;
-          // 25% chance to bark if they have barks for this behavior
-          if (barkList.length > 0 && rng.getUniform() < 0.25) {
-            const barkMsg = rng.getItem(barkList);
-            if (barkMsg) {
-              const sayResult = executeSay(nextState, entityId, barkMsg);
-              nextState = {
-                ...sayResult.state,
-                events: [...sayResult.state.events, sayResult.event]
-              };
-            }
+      if (!hasActorActedThisTurn(nextState, entityId) && profile.barks && profile.barks[entry.behaviorId]) {
+        const barkList = profile.barks[entry.behaviorId]!;
+        if (barkList.length > 0 && rng.getUniform() < BARK_PROBABILITY) {
+          const barkMsg = rng.getItem(barkList);
+          if (barkMsg) {
+            const sayResult = executeSay(nextState, entityId, barkMsg);
+            nextState = {
+              ...sayResult.state,
+              events: [...sayResult.state.events, sayResult.event]
+            };
           }
         }
-
-        return { intent, state: nextState };
       }
+
+      nextState = recordUtilityDecision(
+        nextState,
+        entityId,
+        entry.behaviorId,
+        activeBlock?.activityId,
+        candidateTraces,
+        true
+      );
+      return { intent, state: nextState };
     }
   }
 
   const fallbackInvestigation = tryAcousticInvestigation();
   if (fallbackInvestigation !== null) {
-    return fallbackInvestigation;
+    const finalizedState = recordUtilityDecision(
+      fallbackInvestigation.state,
+      entityId,
+      'investigate',
+      activeBlock?.activityId,
+      candidateTraces,
+      false
+    );
+    return { intent: fallbackInvestigation.intent, state: finalizedState };
   }
 
-  // Otherwise, wait
+  nextState = recordUtilityDecision(nextState, entityId, 'wait', activeBlock?.activityId, candidateTraces, false);
   return { intent: null, state: nextState };
 }

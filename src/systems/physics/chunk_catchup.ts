@@ -11,9 +11,28 @@ import {
   TEMP_AMBIENT_RELAXATION_LAMBDA,
   TEMP_CONVERGENCE_EPSILON_C
 } from '../../constants/world_chunk.constants.ts';
+import { addComponent, getComponent } from '../../core/ecs.ts';
+import { isTileKeyInFov } from '../../map/map_accessor.ts';
 import { cloneWorldChunk } from '../../map/world_chunk.ts';
-import type { FinitePhysicsSlice, GameState } from '../../types/game-state.types.ts';
+import {
+  type AIComponent,
+  ComponentType,
+  type ControllerLinkComponent,
+  type FighterComponent,
+  type NeedsComponent,
+  type PositionComponent,
+  type ScheduleComponent
+} from '../../types/components.types.ts';
+import type { EntityId, FinitePhysicsSlice, GameState } from '../../types/game-state.types.ts';
 import type { WorldChunk } from '../../types/world-chunk.types.ts';
+import { isHostile } from '../../utils/faction.ts';
+import { syncActorNeedsToTurn } from '../psychology/needs.system.ts';
+import {
+  bindActorSchedulePlaces,
+  relocateActorToCoord,
+  resolveActiveScheduleBlock,
+  resolveScheduleTargetAnchor
+} from '../schedule.system.ts';
 
 function settleTemperatureValue(
   tempC: number,
@@ -237,4 +256,85 @@ export function applyAnalyticalActiveGridCatchUp(
       physicsOverlay: { slices: nextSlices }
     }
   };
+}
+
+/**
+ * Analytical LOD catch-up SPOC shared across chunk streaming wakes, area re-entries, and bulk time skips.
+ *
+ * Visibility invariant (`!isTileKeyInFov`):
+ * - Offscreen (`!inFov`), living, non-player, non-combat actors with `ScheduleComponent` deterministically
+ *   relocate onto their scheduled `place:*` anchor (updating `spatialIndex`) and receive closed-form
+ *   schedule-weighted needs catch-up via `syncActorNeedsToTurn`.
+ * - Actors visible in player FOV (or the player / active hostiles / followers) are never teleported and
+ *   receive monotonic discrete `syncActorNeedsToTurn`.
+ */
+export function applyAnalyticalActorCatchUp(state: GameState, candidateEntityIds?: ReadonlyArray<EntityId>): GameState {
+  const candidates = candidateEntityIds ? [...candidateEntityIds] : [...state.entities];
+  if (candidates.length === 0) return state;
+
+  let nextState = state;
+  const targetTurn = nextState.globalTurn ?? 0;
+  const playerId = nextState.entities.find((id) => getComponent(nextState, id, ComponentType.Player) !== undefined);
+
+  for (const entityId of candidates) {
+    if (!nextState.entities.includes(entityId)) continue;
+    const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (fighter && fighter.hp <= 0) continue;
+
+    const isPlayer = entityId === playerId || getComponent(nextState, entityId, ComponentType.Player) !== undefined;
+    const pos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
+    const schedule = getComponent(nextState, entityId, ComponentType.Schedule) as ScheduleComponent | undefined;
+    const needs = getComponent(nextState, entityId, ComponentType.Needs) as NeedsComponent | undefined;
+    if (!schedule && !needs) continue;
+
+    const isVisibleToPlayer = pos !== undefined && isTileKeyInFov(nextState, pos.x, pos.y, pos.z ?? 0);
+    const ai = getComponent(nextState, entityId, ComponentType.AI) as AIComponent | undefined;
+    const controllerLink = getComponent(nextState, entityId, ComponentType.ControllerLink) as
+      ControllerLinkComponent | undefined;
+    const isAlertCombatant = ai?.alertnessState === 'alerted';
+    const isActiveHostile = playerId !== undefined && isHostile(nextState, entityId, playerId);
+    const isLinkedCompanion = controllerLink !== undefined && controllerLink.controllerEntityId === playerId;
+
+    if (!isPlayer && !isVisibleToPlayer && schedule && !isAlertCombatant && !isActiveHostile && !isLinkedCompanion) {
+      nextState = bindActorSchedulePlaces(nextState, entityId);
+      const boundSchedule = getComponent(nextState, entityId, ComponentType.Schedule) as ScheduleComponent | undefined;
+      const activeBlock = boundSchedule ? resolveActiveScheduleBlock(nextState, boundSchedule) : undefined;
+      if (boundSchedule && activeBlock) {
+        const targetAnchor = resolveScheduleTargetAnchor(nextState, entityId, activeBlock);
+        if (targetAnchor && targetAnchor.areaId === nextState.currentAreaId) {
+          nextState = relocateActorToCoord(nextState, entityId, targetAnchor);
+        }
+        const latestSchedule = getComponent(nextState, entityId, ComponentType.Schedule) as
+          ScheduleComponent | undefined;
+        if (latestSchedule) {
+          nextState = addComponent(nextState, entityId, {
+            ...latestSchedule,
+            currentActivityId: activeBlock.activityId,
+            currentBlockLabel: activeBlock.label ?? activeBlock.activityId,
+            lastScheduleSyncTurn: targetTurn
+          });
+        }
+      }
+      if (needs) {
+        nextState = syncActorNeedsToTurn(
+          nextState,
+          entityId,
+          targetTurn,
+          boundSchedule ? { offscreenSchedule: boundSchedule } : undefined
+        );
+      }
+      continue;
+    }
+
+    if (needs) {
+      nextState = syncActorNeedsToTurn(
+        nextState,
+        entityId,
+        targetTurn,
+        !isPlayer && !isVisibleToPlayer && schedule ? { offscreenSchedule: schedule } : undefined
+      );
+    }
+  }
+
+  return nextState;
 }

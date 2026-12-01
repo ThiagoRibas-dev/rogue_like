@@ -18,7 +18,8 @@ import {
 } from '../../map/chunk_generator.ts';
 import { releaseAllWorkerReservations } from '../labor/job_blackboard.ts';
 import { getActiveOutdoorWeatherAt } from '../macro/macro_world.system.ts';
-import { applyAnalyticalChunkCatchUp } from '../physics/chunk_catchup.ts';
+import { applyAnalyticalActorCatchUp, applyAnalyticalChunkCatchUp } from '../physics/chunk_catchup.ts';
+import { syncAreaPlaceAnchors } from '../schedule.system.ts';
 import { hasUnmaterializedMacroActivityForGrid, materializeMacroSitesForChunk } from './site_materializer.ts';
 import { ComponentType, type ControllerLinkComponent, type PositionComponent } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
@@ -191,6 +192,7 @@ function wakeEntitiesForChunks(
 ): {
   readonly state: GameState;
   readonly evictedChunkEntities: Readonly<Record<string, ReadonlyArray<DormantChunkEntityRecord>>>;
+  readonly wokenRootEntityIds: ReadonlyArray<EntityId>;
 } {
   let hasAnyToWake = false;
   for (const key of wokenChunkKeys) {
@@ -200,7 +202,7 @@ function wakeEntitiesForChunks(
     }
   }
   if (!hasAnyToWake) {
-    return { state, evictedChunkEntities: existingEvicted };
+    return { state, evictedChunkEntities: existingEvicted, wokenRootEntityIds: [] };
   }
 
   const nextEvicted: Record<string, ReadonlyArray<DormantChunkEntityRecord>> = { ...existingEvicted };
@@ -218,8 +220,10 @@ function wakeEntitiesForChunks(
   const nextComponents = new Map(state.components);
   const nextSpatial = new Map(state.spatialIndex);
   const copiedKeys = new Set<string>();
+  const wokenRootEntityIds: EntityId[] = [];
 
   for (const record of recordsToWake) {
+    wokenRootEntityIds.push(record.entityId);
     if (!existingIds.has(record.entityId)) {
       nextEntities.push(record.entityId);
       existingIds.add(record.entityId);
@@ -249,7 +253,8 @@ function wakeEntitiesForChunks(
       components: nextComponents,
       spatialIndex: nextSpatial
     },
-    evictedChunkEntities: nextEvicted
+    evictedChunkEntities: nextEvicted,
+    wokenRootEntityIds
   };
 }
 
@@ -472,6 +477,11 @@ export function updateStreamingWorldWindow(
       const matRes = materializeMacroSitesForChunk(workingState, currentChunk, grid.areaId);
       workingState = matRes.state;
     }
+  }
+
+  if (wakeRes.wokenRootEntityIds.length > 0) {
+    workingState = syncAreaPlaceAnchors(workingState, grid.areaId);
+    workingState = applyAnalyticalActorCatchUp(workingState, wakeRes.wokenRootEntityIds);
   }
 
   const finalChunks = workingState.map.chunkGrid?.chunks ?? nextChunks;

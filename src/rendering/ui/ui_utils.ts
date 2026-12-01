@@ -109,6 +109,8 @@ function resolveOptionsByKind(
       return mapRecordOptions(resolveJobTypes(doc), (k, obj) => `Job: ${String(obj?.label ?? k)} [ST]`);
     case 'occupation':
       return mapRecordOptions(doc.occupations, (k, obj) => `Occupation: ${String(obj?.label ?? k)} [BP]`);
+    case 'schedule':
+      return mapRecordOptions(doc.schedules, (k, obj) => `Schedule: ${String(obj?.name ?? k)} [BP]`);
     case 'preferencePool':
       return mapRecordOptions(doc.preferencePools, (k) => `Preference Pool: ${k} [BP]`);
     case 'entity_or_item': {

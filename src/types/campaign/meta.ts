@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { WeekdayKind } from '../../constants/schedule.constants.ts';
+import type { ScheduleBlockSpec } from '../components/actor_components.types.ts';
 import { RulesetIdSchema } from '../ruleset.types.ts';
 import { AreaIlluminationEnum, FieldInteractionRuleSchema, RestPressureConfigSchema } from './world.ts';
 
@@ -289,6 +291,45 @@ export const JobTypeDefinitionSchema = z.object({
 /** Inferred type for a job type definition. */
 export type JobTypeDefinition = z.infer<typeof JobTypeDefinitionSchema>;
 
+/** Zod schema defining one daily/seasonal/weekday/festival schedule block. */
+export const ScheduleBlockSchema: z.ZodType<ScheduleBlockSpec> = z.object({
+  startHour: z.number().int().min(0),
+  endHour: z.number().int().min(0),
+  dayPhases: z.array(z.string().min(1)).optional(),
+  seasons: z.array(z.enum(['spring', 'summer', 'autumn', 'winter'])).optional(),
+  weekdays: z.array(z.nativeEnum(WeekdayKind)).optional(),
+  festivalOnly: z.boolean().optional(),
+  festivalIds: z.array(z.string().min(1)).optional(),
+  activityId: z.string().min(1),
+  placeTag: z.string().min(1).optional(),
+  jobTypeId: z.string().min(1).optional(),
+  applyVerb: z.string().min(1).optional(),
+  priority: z.number().int().optional(),
+  label: z.string().min(1).optional()
+});
+/** Inferred type for a schedule block entry. */
+export type ScheduleBlock = z.infer<typeof ScheduleBlockSchema>;
+
+/** Zod schema for a reusable daily/seasonal actor schedule template in `schedules.json`. */
+export const ScheduleTemplateSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  blocks: z.array(ScheduleBlockSchema).min(1)
+});
+/** Inferred type for a campaign schedule template definition. */
+export type ScheduleTemplate = z.infer<typeof ScheduleTemplateSchema>;
+
+/** Zod schema for a declarative calendar festival evaluated by `world_clock.system.ts` & `schedule.system.ts`. */
+export const FestivalDefinitionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  season: z.enum(['spring', 'summer', 'autumn', 'winter']).optional(),
+  dayOfSeason: z.number().int().positive().optional(),
+  intervalDays: z.number().int().positive().optional()
+});
+/** Inferred type for a declarative calendar festival definition. */
+export type FestivalDefinition = z.infer<typeof FestivalDefinitionSchema>;
+
 /** Zod schema for an open actor occupation archetype bundling job priorities, hobbies, and tastes. */
 export const OccupationDefinitionSchema = z.object({
   id: z.string().min(1),
@@ -296,8 +337,8 @@ export const OccupationDefinitionSchema = z.object({
   primaryJobTypeId: z.string().min(1),
   secondaryJobPriorities: z.record(z.string(), z.number().int().min(0).max(4)).default({}),
   defaultHobbyIds: z.array(z.string().min(1)).default([]),
-  defaultScheduleTemplateId: z.string().optional(),
-  placeTag: z.string().optional(),
+  defaultScheduleTemplateId: z.string().min(1).optional(),
+  placeTag: z.string().min(1).optional(),
   preferenceTags: z.array(z.string()).default([])
 });
 /** Inferred type for an occupation definition. */
@@ -402,6 +443,7 @@ export const RulesConfigSchema = z.object({
   workRate: WorkRateConfigSchema.optional(),
   reputation: ReputationConfigSchema.optional(),
   macroWorld: MacroWorldConfigSchema.optional(),
+  calendarFestivals: z.array(FestivalDefinitionSchema).optional(),
   rulesetOptions: z.record(z.string(), z.unknown()).optional(),
   spawning: z.object({
     maxMonstersPerRoom: z.number().int().nonnegative(),

@@ -54,6 +54,7 @@ export function normalizeInstalledCampaignData(installedCampaign: CampaignData):
     jobTypes: installedCampaign.jobTypes ?? {},
     occupations: installedCampaign.occupations ?? {},
     preferencePools: installedCampaign.preferencePools ?? {},
+    schedules: installedCampaign.schedules ?? {},
     triggerBuckets: buildTriggerBuckets(installedCampaign.triggers)
   };
   const parsedInstalled = CampaignDataSchema.safeParse(normalizedInput);
@@ -139,7 +140,8 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
     'need_definitions.json',
     'job_types.json',
     'occupations.json',
-    'preference_pools.json'
+    'preference_pools.json',
+    'schedules.json'
   ] as const;
 
   try {
@@ -194,7 +196,8 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       needDefinitions,
       jobTypes,
       occupations,
-      preferencePools
+      preferencePools,
+      schedules
     ] = await Promise.all([
       parseOptionalResponse(optionalResponses[0]!, 'knowledge_propagation.json', []),
       parseOptionalResponse(optionalResponses[1]!, 'rumor_propagation.json', []),
@@ -205,7 +208,8 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       parseOptionalResponse(optionalResponses[6]!, 'need_definitions.json', {}),
       parseOptionalResponse(optionalResponses[7]!, 'job_types.json', {}),
       parseOptionalResponse(optionalResponses[8]!, 'occupations.json', {}),
-      parseOptionalResponse(optionalResponses[9]!, 'preference_pools.json', {})
+      parseOptionalResponse(optionalResponses[9]!, 'preference_pools.json', {}),
+      parseOptionalResponse(optionalResponses[10]!, 'schedules.json', {})
     ]);
 
     const rulesetId =
@@ -254,6 +258,7 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       jobTypes,
       occupations,
       preferencePools,
+      schedules,
       knowledgePropagation,
       rumorPropagation,
       nemesisHierarchies,
