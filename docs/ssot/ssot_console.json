@@ -6674,6 +6674,7 @@
     "responsibility": "Priority-scored autonomous colonist/NPC labor & hauling AI emitting standard ActionIntents over 3D HPA* pathfinding.",
     "canonicalEntryPoints": [
       "selectAndReserveLaborAction",
+      "hasAvailableLaborJobForActor",
       "laborBehavior"
     ],
     "ownershipBoundary": {
@@ -7612,6 +7613,8 @@
       "UtilityConsiderationKind",
       "ScheduleActivityKind",
       "WeekdayKind",
+      "AIAlertnessLevel",
+      "AIBehaviorKey",
       "WEEKDAY_ORDER",
       "PLACE_TAG_PREFIX",
       "PLACE_TAG_HOME",
@@ -7619,6 +7622,7 @@
       "PLACE_TAG_TAVERN",
       "PLACE_TAG_SHRINE",
       "PLACE_TAG_PATROL_ROUTE",
+      "PLACE_TAG_SHOP",
       "UTILITY_LEGACY_PRIORITY_STEP",
       "UTILITY_SCORE_BASE",
       "DEFAULT_UTILITY_HYSTERESIS_BONUS",
@@ -7630,6 +7634,7 @@
       "ROUTINE_ANCHOR_PROXIMITY_TILES",
       "ROUTINE_MEAL_NOURISHMENT_GAIN",
       "ROUTINE_MEAL_SATIATION_GAIN",
+      "ROUTINE_MEAL_SATIATED_MARGIN",
       "ROUTINE_SLEEP_REST_BONUS",
       "UTILITY_FACET_MAX",
       "UTILITY_FACET_NEUTRAL",
@@ -7639,6 +7644,7 @@
       "SCHEDULE_OFFSCREEN_SOCIAL_GAIN",
       "SCHEDULE_OFFSCREEN_DEFAULT_REST_DRAIN",
       "DEFAULT_RESPONSE_CURVE_SLOPE",
+      "DEFAULT_LOGISTIC_CURVE_SLOPE",
       "DEFAULT_RESPONSE_CURVE_EXPONENT",
       "DEFAULT_RESPONSE_CURVE_MIDPOINT",
       "DEFAULT_RESPONSE_CURVE_THRESHOLD"

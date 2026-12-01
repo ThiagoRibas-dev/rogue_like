@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WorkRateRoundingMode } from '../../constants/personality.constants.ts';
 import { WeekdayKind } from '../../constants/schedule.constants.ts';
 import type { ScheduleBlockSpec } from '../components/actor_components.types.ts';
 import { RulesetIdSchema } from '../ruleset.types.ts';
@@ -257,7 +258,7 @@ export const WorkRateConfigSchema = z.object({
   maxMultiplier: z.number().positive().optional(),
   baseWorkStep: z.number().positive().optional(),
   minStepGain: z.number().positive().optional(),
-  stepRoundingMode: z.enum(['fractional_2dp', 'floor', 'round', 'ceil']).optional(),
+  stepRoundingMode: z.nativeEnum(WorkRateRoundingMode).optional(),
   jobTypeStepOverrides: z.record(z.string(), z.number().positive()).optional(),
   recipeStepOverrides: z.record(z.string(), z.number().positive()).optional()
 });
@@ -295,6 +296,7 @@ export type JobTypeDefinition = z.infer<typeof JobTypeDefinitionSchema>;
 export const ScheduleBlockSchema: z.ZodType<ScheduleBlockSpec> = z.object({
   startHour: z.number().int().min(0),
   endHour: z.number().int().min(0),
+  everyHours: z.number().int().positive().optional(),
   dayPhases: z.array(z.string().min(1)).optional(),
   seasons: z.array(z.enum(['spring', 'summer', 'autumn', 'winter'])).optional(),
   weekdays: z.array(z.nativeEnum(WeekdayKind)).optional(),

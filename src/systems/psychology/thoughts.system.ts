@@ -3,6 +3,9 @@ import {
   BREAK_FACET_BERSERK_THRESHOLD,
   BREAK_FACET_HIDE_THRESHOLD,
   BREAK_FACET_TANTRUM_THRESHOLD,
+  CanonicalInspirationKind,
+  CanonicalMentalBreakKind,
+  CanonicalMoodTier,
   DEFAULT_FACET_NEUTRAL,
   DEFAULT_INSPIRATION_DURATION_TURNS,
   DEFAULT_MENTAL_BREAK_DURATION_TURNS,
@@ -22,7 +25,10 @@ import {
   RESILIENCE_DAMPENER_MIN,
   RESILIENCE_DAMPENER_SLOPE,
   STRESS_MOOD_PENALTY_FACTOR,
-  THOUGHT_DURATION_MEDIUM
+  THOUGHT_DEFAULT_STRESS_MAX,
+  THOUGHT_DEFAULT_STRESS_MIN,
+  THOUGHT_DURATION_MEDIUM,
+  THOUGHT_MOOD_TO_STRESS_DIVISOR
 } from '../../constants/personality.constants.ts';
 import { addComponent, getComponent } from '../../core/ecs.ts';
 import type { CampaignData, PsychologyRulesConfig } from '../../types/campaign.types.ts';
@@ -102,12 +108,12 @@ export function resolveConfiguredThought(
 
 /** Classifies a numeric mood score (`0..100`) into a discrete canonical `MoodTier`. */
 export function classifyMoodTier(moodScore: number): MoodTier {
-  if (moodScore >= MOOD_ECSTATIC_THRESHOLD) return 'ecstatic';
-  if (moodScore >= MOOD_HAPPY_THRESHOLD) return 'happy';
-  if (moodScore > MOOD_STRESSED_THRESHOLD) return 'content';
-  if (moodScore > MOOD_BREAKING_THRESHOLD) return 'stressed';
-  if (moodScore > MOOD_CATATONIC_THRESHOLD) return 'breaking';
-  return 'catatonic';
+  if (moodScore >= MOOD_ECSTATIC_THRESHOLD) return CanonicalMoodTier.Ecstatic;
+  if (moodScore >= MOOD_HAPPY_THRESHOLD) return CanonicalMoodTier.Happy;
+  if (moodScore > MOOD_STRESSED_THRESHOLD) return CanonicalMoodTier.Content;
+  if (moodScore > MOOD_BREAKING_THRESHOLD) return CanonicalMoodTier.Stressed;
+  if (moodScore > MOOD_CATATONIC_THRESHOLD) return CanonicalMoodTier.Breaking;
+  return CanonicalMoodTier.Catatonic;
 }
 
 function createEmptyMemoryFallback(): MemoryComponent {
@@ -158,7 +164,12 @@ export function addTimedThought(state: GameState, entityId: EntityId, input: Add
       turn: currentTurn,
       thoughtId: input.thoughtId,
       eventSummary: input.eventSummary,
-      stressDelta: input.stressDelta ?? Math.max(-25, Math.min(25, -Math.round(input.moodDelta / 2))),
+      stressDelta:
+        input.stressDelta ??
+        Math.max(
+          THOUGHT_DEFAULT_STRESS_MIN,
+          Math.min(THOUGHT_DEFAULT_STRESS_MAX, -Math.round(input.moodDelta / THOUGHT_MOOD_TO_STRESS_DIVISOR))
+        ),
       moodDelta: input.moodDelta,
       stackCount: 1,
       ...(input.maxStacks !== undefined && input.maxStacks > 1 ? { maxStacks: input.maxStacks } : {}),
@@ -188,10 +199,10 @@ function selectMentalBreakKind(
   const aggressionBerserk = resolveBoundFacetValue(facets, rulesPsychology, FacetBindingKey.BreakBerserk);
   const cowardice = resolveBoundFacetValue(facets, rulesPsychology, FacetBindingKey.BreakHide);
   const aggressionTantrum = resolveBoundFacetValue(facets, rulesPsychology, FacetBindingKey.BreakTantrum);
-  if (aggressionBerserk >= BREAK_FACET_BERSERK_THRESHOLD) return 'berserk';
-  if (cowardice >= BREAK_FACET_HIDE_THRESHOLD) return 'hide_in_room';
-  if (aggressionTantrum >= BREAK_FACET_TANTRUM_THRESHOLD) return 'tantrum';
-  return 'daze_wander';
+  if (aggressionBerserk >= BREAK_FACET_BERSERK_THRESHOLD) return CanonicalMentalBreakKind.Berserk;
+  if (cowardice >= BREAK_FACET_HIDE_THRESHOLD) return CanonicalMentalBreakKind.HideInRoom;
+  if (aggressionTantrum >= BREAK_FACET_TANTRUM_THRESHOLD) return CanonicalMentalBreakKind.Tantrum;
+  return CanonicalMentalBreakKind.DazeWander;
 }
 
 function selectInspirationKind(
@@ -200,9 +211,9 @@ function selectInspirationKind(
 ): InspirationKind {
   const diligence = resolveBoundFacetValue(facets, rulesPsychology, FacetBindingKey.InspirationCraft);
   const bravery = resolveBoundFacetValue(facets, rulesPsychology, FacetBindingKey.InspirationValor);
-  if (bravery >= INSPIRATION_FACET_VALOR_THRESHOLD) return 'inspired_valor';
-  if (diligence >= INSPIRATION_FACET_CRAFT_THRESHOLD) return 'inspired_craft';
-  return 'work_frenzy';
+  if (bravery >= INSPIRATION_FACET_VALOR_THRESHOLD) return CanonicalInspirationKind.InspiredValor;
+  if (diligence >= INSPIRATION_FACET_CRAFT_THRESHOLD) return CanonicalInspirationKind.InspiredCraft;
+  return CanonicalInspirationKind.WorkFrenzy;
 }
 
 /**

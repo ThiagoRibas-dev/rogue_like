@@ -1,4 +1,6 @@
 import {
+  CanonicalInspirationKind,
+  CanonicalMoodTier,
   HOBBY_AFFINITY_WEIGHT_FACTOR,
   JobBehaviorMode,
   NEED_CRITICAL_THRESHOLD,
@@ -8,6 +10,8 @@ import {
   PREFERENCE_MIN_AFFINITY,
   PreferenceCandidateKind,
   PreferencePoolLayer,
+  TAG_PREFIX_HOBBY,
+  TAG_PREFIX_JOB,
   WORK_RATE_MULTIPLIER_DECIMALS,
   WorkRateRoundingMode
 } from '../../constants/personality.constants.ts';
@@ -48,7 +52,7 @@ export interface ResolvedWorkRateConfig {
   readonly maxMultiplier: number;
   readonly baseWorkStep: number;
   readonly minStepGain: number;
-  readonly stepRoundingMode: 'fractional_2dp' | 'floor' | 'round' | 'ceil';
+  readonly stepRoundingMode: WorkRateRoundingMode;
   readonly jobTypeStepOverrides: Readonly<Record<string, number>>;
   readonly recipeStepOverrides: Readonly<Record<string, number>>;
 }
@@ -56,16 +60,16 @@ export interface ResolvedWorkRateConfig {
 /** Canonical neutral work-rate and crafting-step defaults preserving 1.0x content baseline & 2.0x craft inspiration. */
 export const DEFAULT_WORK_RATE_CONFIG: ResolvedWorkRateConfig = {
   moodTierMultipliers: {
-    ecstatic: 1.25,
-    happy: 1.1,
-    content: 1.0,
-    stressed: 0.9,
-    breaking: 0.75,
-    catatonic: 0.5
+    [CanonicalMoodTier.Ecstatic]: 1.25,
+    [CanonicalMoodTier.Happy]: 1.1,
+    [CanonicalMoodTier.Content]: 1.0,
+    [CanonicalMoodTier.Stressed]: 0.9,
+    [CanonicalMoodTier.Breaking]: 0.75,
+    [CanonicalMoodTier.Catatonic]: 0.5
   },
   inspirationMultipliers: {
-    inspired_craft: 2.0,
-    work_frenzy: 1.5
+    [CanonicalInspirationKind.InspiredCraft]: 2.0,
+    [CanonicalInspirationKind.WorkFrenzy]: 1.5
   },
   jobAffinityWeight: 0.0025,
   criticalNeedPenalty: 0.15,
@@ -185,7 +189,7 @@ export function generateActorPreferences(
   const attractions = new Set<string>();
   const excludedAttractions = new Set<string>();
 
-  const pools = Object.values(campaign.preferencePools);
+  const pools = Object.values(campaign.preferencePools).sort((a, b) => a.id.localeCompare(b.id));
 
   // Layer 1: Species pools matched by actor tags
   for (const pool of pools) {
@@ -298,7 +302,7 @@ export function computeFocusWorkRateMultiplier(
   const annotations: string[] = [];
 
   const memory = getComponent(state, entityId, ComponentType.Memory) as MemoryComponent | undefined;
-  const moodTier = memory?.moodTier ?? 'content';
+  const moodTier = memory?.moodTier ?? CanonicalMoodTier.Content;
   let mult = cfg.moodTierMultipliers[moodTier] ?? 1.0;
   if (mult !== 1.0) {
     annotations.push(`Mood (${moodTier} x${mult.toFixed(2)})`);
@@ -316,15 +320,15 @@ export function computeFocusWorkRateMultiplier(
   const prefs = getComponent(state, entityId, ComponentType.Preferences) as PreferencesComponent | undefined;
   const laborProfile = getComponent(state, entityId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
   if (prefs && cfg.jobAffinityWeight > 0) {
-    const jobAffinity = jobTypeId ? (prefs.tagAffinities[`job:${jobTypeId}`] ?? 0) : 0;
+    const jobAffinity = jobTypeId ? (prefs.tagAffinities[`${TAG_PREFIX_JOB}${jobTypeId}`] ?? 0) : 0;
     const jobDef = jobTypeId ? resolveJobType(state.campaign, jobTypeId) : undefined;
     const hobbyId = laborProfile?.hobbyId;
     const hobbyApplies =
       hobbyId !== undefined &&
       (jobTypeId === hobbyId ||
         jobDef?.behaviorMode === JobBehaviorMode.Leisure ||
-        jobDef?.tags.includes(`hobby:${hobbyId}`) === true);
-    const hobbyAffinity = hobbyApplies ? (prefs.tagAffinities[`hobby:${hobbyId}`] ?? 0) : 0;
+        jobDef?.tags.includes(`${TAG_PREFIX_HOBBY}${hobbyId}`) === true);
+    const hobbyAffinity = hobbyApplies ? (prefs.tagAffinities[`${TAG_PREFIX_HOBBY}${hobbyId}`] ?? 0) : 0;
     const passionDelta = (jobAffinity + hobbyAffinity * HOBBY_AFFINITY_WEIGHT_FACTOR) * cfg.jobAffinityWeight;
     if (passionDelta !== 0) {
       mult += passionDelta;
@@ -379,8 +383,7 @@ export function computeCampaignCraftingStepGain(
   const { multiplier } = computeFocusWorkRateMultiplier(state, actorId, jobTypeId);
   const raw = baseStep * multiplier;
 
-  const roundingLiteral: `${WorkRateRoundingMode}` = cfg.stepRoundingMode;
-  const roundingMode: WorkRateRoundingMode = roundingLiteral as WorkRateRoundingMode;
+  const roundingMode: WorkRateRoundingMode = cfg.stepRoundingMode;
   switch (roundingMode) {
     case WorkRateRoundingMode.Fractional2dp:
       return Math.max(cfg.minStepGain, Math.round(raw * WORK_RATE_DECIMAL_PRECISION) / WORK_RATE_DECIMAL_PRECISION);

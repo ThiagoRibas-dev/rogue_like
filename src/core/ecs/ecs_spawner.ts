@@ -27,9 +27,13 @@ import { buildInitialLaborProfile } from '../../systems/labor/job_registry.ts';
 import { registerWorkshop } from '../../systems/labor/workshop.system.ts';
 import { bindActorSchedulePlaces } from '../../systems/schedule.system.ts';
 import {
+  DEFAULT_MAX_SATIATION,
   FacetBindingKey,
   PATIENCE_FACET_DIVISOR,
-  PATIENCE_THRESHOLD_BASE
+  PATIENCE_THRESHOLD_BASE,
+  PLAYER_TEMPLATE_ID,
+  TAG_PREFIX_CREATURE_TYPE,
+  TAG_PREFIX_WORKSHOP
 } from '../../constants/personality.constants.ts';
 import { resolveBoundFacetValue } from '../../utils/psychology_facets.ts';
 import { withEcsBatch } from './ecs_batch.ts';
@@ -337,12 +341,12 @@ export function spawnEntity(
       });
     }
 
-    if (templateId === 'player') {
+    if (templateId === PLAYER_TEMPLATE_ID) {
       const player: PlayerComponent = { type: ComponentType.Player };
       batch.addComponent(entityId, player);
       batch.addComponent(entityId, {
         type: ComponentType.Hunger,
-        satiation: 1000
+        satiation: state.campaign.rules.hunger.maxSatiation || DEFAULT_MAX_SATIATION
       });
 
       const questLog: QuestLogComponent = {
@@ -354,7 +358,7 @@ export function spawnEntity(
 
     if (
       !batch.getComponent(entityId, ComponentType.Memory) &&
-      (templateId === 'player' ||
+      (templateId === PLAYER_TEMPLATE_ID ||
         template.shop !== undefined ||
         template.dialogueId !== undefined ||
         template.enablePsychology === true)
@@ -433,11 +437,11 @@ export function spawnEntity(
   const rulesetComp = getComponent(nextState, entityId, ComponentType.RulesetData) as RulesetDataComponent | undefined;
   const rulesetCreatureType = rulesetComp?.payload['creatureType'] ?? template.rulesetData?.['creatureType'];
   if (typeof rulesetCreatureType === 'string' && rulesetCreatureType.length > 0) {
-    actorTagSet.add(`type:${rulesetCreatureType.toLowerCase()}`);
+    actorTagSet.add(`${TAG_PREFIX_CREATURE_TYPE}${rulesetCreatureType.toLowerCase()}`);
   }
   const actorTags = Array.from(actorTagSet);
 
-  if (template.needs !== undefined || template.enablePsychology === true || templateId === 'player') {
+  if (template.needs !== undefined || template.enablePsychology === true || templateId === PLAYER_TEMPLATE_ID) {
     nextState = addComponent(
       nextState,
       entityId,
@@ -449,7 +453,7 @@ export function spawnEntity(
     template.occupationId !== undefined ? nextState.campaign.occupations[template.occupationId] : undefined;
   const resolvedScheduleId = template.scheduleId ?? occupationDef?.defaultScheduleTemplateId;
   const hasScheduleOverrides = template.scheduleOverrides !== undefined && template.scheduleOverrides.length > 0;
-  if (templateId !== 'player' && (resolvedScheduleId !== undefined || hasScheduleOverrides)) {
+  if (templateId !== PLAYER_TEMPLATE_ID && (resolvedScheduleId !== undefined || hasScheduleOverrides)) {
     const scheduleComp: ScheduleComponent = {
       type: ComponentType.Schedule,
       ...(resolvedScheduleId !== undefined ? { templateId: resolvedScheduleId } : {}),
@@ -465,7 +469,7 @@ export function spawnEntity(
     template.preferencePoolId !== undefined ||
     template.enablePsychology === true ||
     template.occupationId !== undefined ||
-    templateId === 'player'
+    templateId === PLAYER_TEMPLATE_ID
   ) {
     const prefs = generateActorPreferences(nextState.campaign, {
       templateId,
@@ -479,7 +483,7 @@ export function spawnEntity(
     nextState = addComponent(nextState, entityId, prefs);
   }
 
-  const workshopTag = template.tags?.find((t) => t.startsWith('workshop:'));
+  const workshopTag = template.tags?.find((t) => t.startsWith(TAG_PREFIX_WORKSHOP));
   if (workshopTag) {
     nextState = registerWorkshop(nextState, entityId, workshopTag);
   }

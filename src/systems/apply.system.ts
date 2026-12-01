@@ -29,6 +29,7 @@ import {
   removeEntity,
   resolveEntityDisplayName
 } from '../core/ecs.ts';
+import { isTileKeyInFov } from '../map/map_accessor.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { REACH_PROBE_ITEM_TAG, REACH_PROBE_MAX_RANGE_TILES } from './durability.system.ts';
 import { applyItemEffect } from './effects.system.ts';
@@ -683,11 +684,22 @@ export function processApplyIntent(
       if (itemComp && itemDef?.consumable) {
         const targetActorId = intent.target.type === 'entity' ? intent.target.entityId : intent.entityId;
         const itemName = resolveEntityDisplayName(state, consumableEntityId, itemDef.name);
-        let nextState = addMessage(state, `You use the ${itemName}.`, MessageLogCategory.System);
-        if (!nextState.identifiedItems.has(itemComp.itemId)) {
-          const nextIdentified = new Set(nextState.identifiedItems);
-          nextIdentified.add(itemComp.itemId);
-          nextState = { ...nextState, identifiedItems: nextIdentified };
+        const isPlayer = getComponent(state, intent.entityId, ComponentType.Player) !== undefined;
+        let nextState = state;
+        if (isPlayer) {
+          nextState = addMessage(nextState, `You use the ${itemName}.`, MessageLogCategory.System);
+          if (!nextState.identifiedItems.has(itemComp.itemId)) {
+            const nextIdentified = new Set(nextState.identifiedItems);
+            nextIdentified.add(itemComp.itemId);
+            nextState = { ...nextState, identifiedItems: nextIdentified };
+          }
+        } else {
+          const actorPos = getComponent(nextState, intent.entityId, ComponentType.Position) as
+            PositionComponent | undefined;
+          if (actorPos && isTileKeyInFov(nextState, actorPos.x, actorPos.y, actorPos.z ?? 0)) {
+            const actorName = resolveEntityDisplayName(nextState, intent.entityId, 'Someone');
+            nextState = addMessage(nextState, `${actorName} uses ${itemName}.`, MessageLogCategory.System);
+          }
         }
         nextState = applyItemEffect(nextState, targetActorId, itemDef.consumable.effectId, itemName, targetActorId);
 

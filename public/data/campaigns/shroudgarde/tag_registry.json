@@ -334,6 +334,11 @@
     "color": "#94a3b8",
     "description": "Artisan bench or work station anchor."
   },
+  "place:shop": {
+    "category": "terrain",
+    "color": "#f59e0b",
+    "description": "Merchant shop counter or market stall anchor."
+  },
   "place:tavern": {
     "category": "terrain",
     "color": "#e67e22",

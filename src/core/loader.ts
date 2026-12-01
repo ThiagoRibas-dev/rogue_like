@@ -40,10 +40,10 @@ async function parseOptionalResponse<T>(res: Response, filename: string, fallbac
 }
 
 /**
- * Normalizes a legacy or installed `CampaignData` record by backfilling optional M201 registries
+ * Normalizes a legacy or installed `CampaignData` record by backfilling optional M201/M202 registries
  * and rebuilding `triggerBuckets`, then validates it through `CampaignDataSchema`.
  *
- * @param installedCampaign Raw campaign record retrieved from IndexedDB storage.
+ * @param installedCampaign Raw campaign record retrieved from IndexedDB or sessionStorage.
  * @returns Schema-validated (or defensively normalized) `CampaignData`.
  */
 export function normalizeInstalledCampaignData(installedCampaign: CampaignData): CampaignData {
@@ -77,8 +77,9 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
   const editorDoc = sessionStorage.getItem('editor_active_document');
   if (editorDoc) {
     try {
-      const parsed = JSON.parse(editorDoc);
-      const result = CampaignDataSchema.safeParse(parsed);
+      const parsed = JSON.parse(editorDoc) as CampaignData;
+      const normalizedEditor = normalizeInstalledCampaignData(parsed);
+      const result = CampaignDataSchema.safeParse(normalizedEditor);
       if (result.success) {
         return hydrateCampaignSpritePacks(result.data);
       }

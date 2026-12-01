@@ -680,6 +680,7 @@ export interface BoundPlaceAnchor {
 export interface ScheduleBlockSpec {
   readonly startHour: number;
   readonly endHour: number;
+  readonly everyHours?: number | undefined;
   readonly dayPhases?: ReadonlyArray<string> | undefined;
   readonly seasons?: ReadonlyArray<'spring' | 'summer' | 'autumn' | 'winter'> | undefined;
   readonly weekdays?: ReadonlyArray<WeekdayKind> | undefined;

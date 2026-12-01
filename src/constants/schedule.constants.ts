@@ -17,7 +17,29 @@ export enum UtilityConsiderationKind {
   TraitTag = 'trait_tag',
   FacetValue = 'facet_value',
   PlaceTagMatch = 'place_tag_match',
-  Cohesion = 'cohesion'
+  Cohesion = 'cohesion',
+  HasAvailableJob = 'has_available_job'
+}
+
+/** Canonical acoustic/stealth alertness states tracked on `AIComponent.alertnessState`. */
+export enum AIAlertnessLevel {
+  Unaware = 'unaware',
+  Suspicious = 'suspicious',
+  Alerted = 'alerted'
+}
+
+/** Canonical built-in behavior identifiers resolved by `ai.system.ts`. */
+export enum AIBehaviorKey {
+  Hunt = 'hunt',
+  Wander = 'wander',
+  Flee = 'flee',
+  Ranged = 'ranged',
+  Spell = 'spell',
+  Follow = 'follow',
+  Labor = 'labor',
+  Routine = 'routine',
+  Investigate = 'investigate',
+  Wait = 'wait'
 }
 
 /** Canonical routine schedule activity identifiers handled natively by `routine.behavior.ts`. */
@@ -62,6 +84,9 @@ export const PLACE_TAG_HOME = 'place:home' as const;
 /** Canonical semantic place tag for town workshops, smithies, shops, and duty posts. */
 export const PLACE_TAG_WORKPLACE = 'place:workplace' as const;
 
+/** Canonical semantic place tag for merchant shops and market stalls. */
+export const PLACE_TAG_SHOP = 'place:shop' as const;
+
 /** Canonical semantic place tag for taverns, inns, mess halls, and social gathering spots. */
 export const PLACE_TAG_TAVERN = 'place:tavern' as const;
 
@@ -101,6 +126,9 @@ export const ROUTINE_ANCHOR_PROXIMITY_TILES = 2 as const;
 /** Instant nourishment recovery granted when eating a routine meal at a bound tavern/home anchor. */
 export const ROUTINE_MEAL_NOURISHMENT_GAIN = 45 as const;
 
+/** Margin below `MAX_NEED_VALUE` above which an actor skips taking a routine meal. */
+export const ROUTINE_MEAL_SATIATED_MARGIN = 5 as const;
+
 /** Satiation points restored to `HungerComponent` when taking a routine meal. */
 export const ROUTINE_MEAL_SATIATION_GAIN = 400 as const;
 
@@ -122,14 +150,50 @@ export const SCHEDULE_OFFSCREEN_WORK_REST_DRAIN = 2 as const;
 /** Closed-form offscreen hourly nourishment gain during scheduled `eat`. */
 export const SCHEDULE_OFFSCREEN_EAT_NOURISHMENT_GAIN = 25 as const;
 
+/** Closed-form offscreen hourly nourishment drain outside scheduled `eat`. */
+export const SCHEDULE_OFFSCREEN_NOURISHMENT_DRAIN = 2 as const;
+
 /** Closed-form offscreen hourly social gain during scheduled `socialize` or `leisure`. */
 export const SCHEDULE_OFFSCREEN_SOCIAL_GAIN = 10 as const;
+
+/** Closed-form offscreen hourly mild social gain during scheduled `work` or `worship`. */
+export const SCHEDULE_OFFSCREEN_WORK_SOCIAL_GAIN = 1 as const;
+
+/** Closed-form offscreen hourly social drain during solitary activities. */
+export const SCHEDULE_OFFSCREEN_DEFAULT_SOCIAL_DRAIN = 1 as const;
 
 /** Closed-form offscreen hourly rest drain during non-sleep, non-work daytime activities. */
 export const SCHEDULE_OFFSCREEN_DEFAULT_REST_DRAIN = 1 as const;
 
-/** Default logistic/linear curve slope when omitted in Utility AI JSON. */
+/** Closed-form offscreen hourly indoor safety/shelter gain during scheduled sleep or active settlement duties. */
+export const SCHEDULE_OFFSCREEN_INDOOR_SAFETY_GAIN = 2 as const;
+
+/** Closed-form offscreen hourly comfort gain during scheduled sleep. */
+export const SCHEDULE_OFFSCREEN_COMFORT_GAIN = 1 as const;
+
+/** Closed-form offscreen hourly shelter gain during any active scheduled settlement block. */
+export const SCHEDULE_OFFSCREEN_ACTIVE_SHELTER_GAIN = 1 as const;
+
+/** Vertical Z-level distance penalty when selecting nearest `place:*` anchors across floors. */
+export const SCHEDULE_ANCHOR_Z_WEIGHT = 20 as const;
+
+/** Base specificity score awarded per matching calendar filter on a schedule block. */
+export const SCHEDULE_SPECIFICITY_BASE = 1 as const;
+
+/** Specificity score awarded when a schedule block targets explicit `festivalIds`. */
+export const SCHEDULE_SPECIFICITY_FESTIVAL_ID = 2 as const;
+
+/** Aggro radius used by `ai.system.ts` during an active `berserk` mental break. */
+export const MENTAL_BREAK_BERSERK_AGGRO_RADIUS = 8 as const;
+
+/** HP flee threshold override used by `ai.system.ts` during an active `hide_in_room` mental break. */
+export const MENTAL_BREAK_HIDE_HP_THRESHOLD = 2.0 as const;
+
+/** Default linear curve slope when omitted in Utility AI JSON. */
 export const DEFAULT_RESPONSE_CURVE_SLOPE = 1 as const;
+
+/** Default logistic S-curve slope when omitted in Utility AI JSON (produces sharp sigmoid transition). */
+export const DEFAULT_LOGISTIC_CURVE_SLOPE = 10 as const;
 
 /** Default quadratic curve exponent when omitted in Utility AI JSON. */
 export const DEFAULT_RESPONSE_CURVE_EXPONENT = 2 as const;

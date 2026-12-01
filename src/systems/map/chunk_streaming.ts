@@ -19,7 +19,7 @@ import {
 import { releaseAllWorkerReservations } from '../labor/job_blackboard.ts';
 import { getActiveOutdoorWeatherAt } from '../macro/macro_world.system.ts';
 import { applyAnalyticalActorCatchUp, applyAnalyticalChunkCatchUp } from '../physics/chunk_catchup.ts';
-import { syncAreaPlaceAnchors } from '../schedule.system.ts';
+import { bindActorSchedulePlaces, syncAreaPlaceAnchors } from '../schedule.system.ts';
 import { hasUnmaterializedMacroActivityForGrid, materializeMacroSitesForChunk } from './site_materializer.ts';
 import { ComponentType, type ControllerLinkComponent, type PositionComponent } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
@@ -481,6 +481,11 @@ export function updateStreamingWorldWindow(
 
   if (wakeRes.wokenRootEntityIds.length > 0) {
     workingState = syncAreaPlaceAnchors(workingState, grid.areaId);
+    for (const wokenId of wakeRes.wokenRootEntityIds) {
+      if (getComponent(workingState, wokenId, ComponentType.Schedule) !== undefined) {
+        workingState = bindActorSchedulePlaces(workingState, wokenId);
+      }
+    }
     workingState = applyAnalyticalActorCatchUp(workingState, wakeRes.wokenRootEntityIds);
   }
 

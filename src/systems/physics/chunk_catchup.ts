@@ -1,3 +1,4 @@
+import { AIAlertnessLevel } from '../../constants/schedule.constants.ts';
 import {
   CHUNK_DIRTY_FLUID,
   CHUNK_DIRTY_PERSIST,
@@ -291,7 +292,7 @@ export function applyAnalyticalActorCatchUp(state: GameState, candidateEntityIds
     const ai = getComponent(nextState, entityId, ComponentType.AI) as AIComponent | undefined;
     const controllerLink = getComponent(nextState, entityId, ComponentType.ControllerLink) as
       ControllerLinkComponent | undefined;
-    const isAlertCombatant = ai?.alertnessState === 'alerted';
+    const isAlertCombatant = ai?.alertnessState === AIAlertnessLevel.Alerted;
     const isActiveHostile = playerId !== undefined && isHostile(nextState, entityId, playerId);
     const isLinkedCompanion = controllerLink !== undefined && controllerLink.controllerEntityId === playerId;
 
@@ -302,7 +303,7 @@ export function applyAnalyticalActorCatchUp(state: GameState, candidateEntityIds
       if (boundSchedule && activeBlock) {
         const targetAnchor = resolveScheduleTargetAnchor(nextState, entityId, activeBlock);
         if (targetAnchor && targetAnchor.areaId === nextState.currentAreaId) {
-          nextState = relocateActorToCoord(nextState, entityId, targetAnchor);
+          nextState = relocateActorToCoord(nextState, entityId, targetAnchor, { avoidPlayerFov: true });
         }
         const latestSchedule = getComponent(nextState, entityId, ComponentType.Schedule) as
           ScheduleComponent | undefined;

@@ -2,11 +2,12 @@ import { describe, expect, it } from 'bun:test';
 import { dispatchAction } from '../src/actions/action.registry.ts';
 import { computeHpaStepForActor } from '../src/ai/pathfinding_hpa.ts';
 import { selectRoutineActionWithState } from '../src/ai/routine.behavior.ts';
-import { PsychologyVerb } from '../src/constants/personality.constants.ts';
+import { PsychologyVerb, ThoughtSlot } from '../src/constants/personality.constants.ts';
 import {
   DEFAULT_UTILITY_HYSTERESIS_BONUS,
   PLACE_TAG_HOME,
   PLACE_TAG_PATROL_ROUTE,
+  PLACE_TAG_SHOP,
   PLACE_TAG_SHRINE,
   PLACE_TAG_TAVERN,
   PLACE_TAG_WORKPLACE,
@@ -17,7 +18,8 @@ import {
 } from '../src/constants/schedule.constants.ts';
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../src/constants/world_clock.constants.ts';
 import { addComponent, getComponent, spawnEntity } from '../src/core/ecs.ts';
-import { deserializeGameState, serializeGameState } from '../src/core/save.ts';
+import { normalizeInstalledCampaignData } from '../src/core/loader.ts';
+import { deserializeGameState, pruneOrphanEntities, serializeGameState } from '../src/core/save.ts';
 import { processTier2LocalCadence } from '../src/core/simulation_cadence.ts';
 import { validateCampaign } from '../src/editor/campaign_validator.ts';
 import { isTileKeyInFov, setTileIdAt } from '../src/map/map_accessor.ts';
@@ -31,6 +33,7 @@ import { syncAllActorsNeedsToTurn } from '../src/systems/psychology/needs.system
 import {
   bindActorSchedulePlaces,
   matchesScheduleHourWindow,
+  relocateActorToCoord,
   resolveActiveScheduleBlock,
   syncAreaPlaceAnchors
 } from '../src/systems/schedule.system.ts';
@@ -41,6 +44,7 @@ import {
   type AIComponent,
   ComponentType,
   type HungerComponent,
+  type MemoryComponent,
   type NeedsComponent,
   type PositionComponent,
   type ScheduleComponent
@@ -377,7 +381,9 @@ describe('Phase 53 / Milestone 202: Utility AI Response Curves, Schedules, Place
     const nourishmentAfterEat = (
       getComponent(eatDispatched.state, npcId, ComponentType.Needs) as NeedsComponent | undefined
     )?.needs['nourishment']?.current;
-    expect(nourishmentAfterEat ?? hungerBeforeEat).toBeGreaterThanOrEqual(hungerBeforeEat);
+    expect(nourishmentAfterEat ?? hungerBeforeEat).toBeGreaterThan(hungerBeforeEat);
+    expect(eatDispatched.state.identifiedItems.has('food_ration')).toBe(false);
+    expect(eatDispatched.state.messages.some((m) => m.text.startsWith('You use'))).toBe(false);
 
     // 2. Work delegating to colony labor blackboard designation ('mine') at Hour 10
     let workState = { ...state, globalTurn: turnsForClockHour(state, 1, 10) };
@@ -723,5 +729,266 @@ describe('Phase 53 / Milestone 202: Utility AI Response Curves, Schedules, Place
     expect(Object.keys(restoredSched?.boundPlaces ?? {}).length).toBeGreaterThan(0);
     expect(restoredAi?.lastUtilitySnapshot).toBeUndefined();
     expect(restored.colonyState?.placeAnchors['shroudgarde_courtyard']).toBeDefined();
+  });
+
+  it('covers M201/M202 audit remediations: anchor upgrade, safe footprint/FOV relocation, PlaceTagMatch, custom override, default Logistic slope, offscreen thoughts, save pruning, everyHours, place:shop, and HasAvailableJob', () => {
+    // B6: Default Logistic curve slope produces a sharp S-curve when slope is omitted
+    expect(evaluateResponseCurve(0.8, { curve: ResponseCurveKind.Logistic })).toBeGreaterThan(0.9);
+    expect(evaluateResponseCurve(0.2, { curve: ResponseCurveKind.Logistic })).toBeLessThan(0.1);
+
+    const shroudgarde = loadCampaignFromDisk('shroudgarde');
+
+    // B1: Entering golden_grain_inn via live area transition spawns barkeep_bertram before village_bed;
+    // post-spawn place anchor sync + rebind upgrades fallback place:home to the concrete village_bed entity
+    const baseShroudgarde = buildGameState(shroudgarde);
+    const basePlayerId = baseShroudgarde.entities.find((id) => getComponent(baseShroudgarde, id, ComponentType.Player) !== undefined)!;
+    const innEnterRes = processChangeAreaIntent(baseShroudgarde, {
+      type: IntentType.ChangeArea,
+      entityId: basePlayerId,
+      targetAreaId: 'golden_grain_inn',
+      targetX: 10,
+      targetY: 4
+    });
+    expect(innEnterRes.success).toBe(true);
+    const tavernState = innEnterRes.state;
+    const bertramId = tavernState.entities.find(
+      (id) => getComponent(tavernState, id, ComponentType.Template)?.templateId === 'barkeep_bertram'
+    );
+    const bedEntityId = tavernState.entities.find(
+      (id) => getComponent(tavernState, id, ComponentType.Template)?.templateId === 'village_bed'
+    );
+    expect(bertramId).toBeDefined();
+    expect(bedEntityId).toBeDefined();
+    const bertramSched = getComponent(tavernState, bertramId!, ComponentType.Schedule) as ScheduleComponent;
+    expect(bertramSched.boundPlaces[PLACE_TAG_HOME]?.entityId).toBe(bedEntityId);
+
+    // B9 (PLACE_TAG_SHOP): Shop entity (wood_elf_luc) auto-indexes under place:shop
+    const [withShopState, shopEntityId] = spawnEntity(tavernState, 'wood_elf_luc', 6, 3);
+    const syncedShopState = syncAreaPlaceAnchors(withShopState);
+    const shopAnchors = getAreaPlaceAnchors(syncedShopState, 'golden_grain_inn', PLACE_TAG_SHOP);
+    expect(shopAnchors.some((a) => a.entityId === shopEntityId)).toBe(true);
+
+    // B5 & B9 (everyHours): customBlock overrides higher-priority template block with same signature,
+    // and everyHours matches modulo hour intervals cleanly
+    const customScheduleCampaign: CampaignData = {
+      ...shroudgarde,
+      schedules: {
+        ...shroudgarde.schedules,
+        every_hours_test: {
+          id: 'every_hours_test',
+          name: 'Every Hours Test',
+          blocks: [
+            {
+              startHour: 8,
+              endHour: 12,
+              activityId: ScheduleActivityKind.Work,
+              placeTag: PLACE_TAG_WORKPLACE,
+              priority: 50
+            },
+            {
+              startHour: 0,
+              endHour: 24,
+              everyHours: 4,
+              activityId: ScheduleActivityKind.Worship,
+              placeTag: PLACE_TAG_SHRINE,
+              priority: 10
+            }
+          ]
+        }
+      }
+    };
+    let modState = buildGameState({
+      ...customScheduleCampaign,
+      rules: {
+        ...customScheduleCampaign.rules,
+        map: { ...customScheduleCampaign.rules.map, startingAreaId: 'shroudgarde_courtyard' }
+      }
+    });
+    const customSched: ScheduleComponent = {
+      type: ComponentType.Schedule,
+      templateId: 'every_hours_test',
+      customBlocks: [
+        {
+          startHour: 8,
+          endHour: 12,
+          activityId: ScheduleActivityKind.Socialize,
+          placeTag: PLACE_TAG_TAVERN,
+          priority: 1
+        }
+      ],
+      boundPlaces: {}
+    };
+    // B5: At Hour 9, lower-priority custom block [8,12) overrides priority-50 template block [8,12)
+    const hour9State = { ...modState, globalTurn: turnsForClockHour(modState, 1, 9) };
+    expect(resolveActiveScheduleBlock(hour9State, customSched)?.activityId).toBe(ScheduleActivityKind.Socialize);
+    // B9 (everyHours): At Hour 16 (offset 16 % 4 === 0), everyHours: 4 fires; at Hour 17 it does not
+    const hour16State = { ...modState, globalTurn: turnsForClockHour(modState, 1, 16) };
+    const hour17State = { ...modState, globalTurn: turnsForClockHour(modState, 1, 17) };
+    expect(resolveActiveScheduleBlock(hour16State, customSched)?.activityId).toBe(ScheduleActivityKind.Worship);
+    expect(resolveActiveScheduleBlock(hour17State, customSched)).toBeUndefined();
+
+    // B3: Large 2x2 actor preserves footprintWidth/footprintHeight/facing and avoids player FOV on relocation
+    let relocState = buildGameState({
+      ...shroudgarde,
+      rules: {
+        ...shroudgarde.rules,
+        map: { ...shroudgarde.rules.map, startingAreaId: 'shroudgarde_courtyard' }
+      }
+    });
+    relocState = updateExploredTiles(relocState);
+    let largeActorId: EntityId;
+    [relocState, largeActorId] = spawnEntity(relocState, 'villager_subverted', 3, 3);
+    relocState = addComponent(relocState, largeActorId, {
+      type: ComponentType.Position,
+      x: 3,
+      y: 3,
+      footprintWidth: 2,
+      footprintHeight: 2,
+      facing: 'north'
+    });
+    relocState = relocateActorToCoord(relocState, largeActorId, { x: 10, y: 5, z: 0 }, { avoidPlayerFov: false });
+    const relocatedPos = getComponent(relocState, largeActorId, ComponentType.Position) as PositionComponent;
+    expect(relocatedPos.footprintWidth).toBe(2);
+    expect(relocatedPos.footprintHeight).toBe(2);
+    expect(relocatedPos.facing).toBe('north');
+    // Relocating directly onto player's visible tile with avoidPlayerFov: true must not place actor into player FOV
+    const playerId = relocState.entities.find((id) => getComponent(relocState, id, ComponentType.Player) !== undefined)!;
+    const playerPos = getComponent(relocState, playerId, ComponentType.Position) as PositionComponent;
+    const fovCheckedState = relocateActorToCoord(
+      relocState,
+      largeActorId,
+      { x: playerPos.x, y: playerPos.y, z: playerPos.z ?? 0 },
+      { avoidPlayerFov: true }
+    );
+    const fovActorPos = getComponent(fovCheckedState, largeActorId, ComponentType.Position) as PositionComponent;
+    expect(isTileKeyInFov(fovCheckedState, fovActorPos.x, fovActorPos.y, fovActorPos.z ?? 0)).toBe(false);
+
+    // B4 & B9 (HasAvailableJob): PlaceTagMatch evaluates actual spatial proximity (not activeBlock shortcut),
+    // and HasAvailableJob flips from 0 to 1 when a matching designation is placed
+    const utilityCampaign: CampaignData = {
+      ...shroudgarde,
+      tiles: {
+        ...shroudgarde.tiles,
+        stone_wall: {
+          ...shroudgarde.tiles['stone_wall']!,
+          mineable: true,
+          minedTileId: 'stone_floor'
+        }
+      },
+      ai: {
+        ...shroudgarde.ai,
+        audit_utility_probe: {
+          id: 'audit_utility_probe',
+          behaviors: [
+            {
+              behaviorId: 'labor',
+              utilityWeight: 50,
+              considerations: [
+                { kind: UtilityConsiderationKind.HasAvailableJob, weight: 2.0 },
+                { kind: UtilityConsiderationKind.PlaceTagMatch, placeTag: PLACE_TAG_WORKPLACE, radius: 2, weight: 1.0 }
+              ]
+            },
+            { behaviorId: 'wander', utilityWeight: 20 }
+          ]
+        }
+      },
+      entities: {
+        ...shroudgarde.entities,
+        audit_worker: {
+          ...shroudgarde.entities['villager_subverted']!,
+          id: 'audit_worker',
+          name: 'Audit Worker',
+          persistent: false,
+          scheduleId: 'artisan_day_shift',
+          laborProfile: {
+            priorities: { mining: 1, hauling: 2 },
+            maxCarryItems: 1
+          },
+          ai: { profileId: 'audit_utility_probe', aggroRadius: 5, wanders: false }
+        }
+      }
+    };
+    let probeState = buildGameState({
+      ...utilityCampaign,
+      rules: {
+        ...utilityCampaign.rules,
+        map: { ...utilityCampaign.rules.map, startingAreaId: 'shroudgarde_courtyard' }
+      }
+    });
+    let benchId: EntityId;
+    [probeState, benchId] = spawnEntity(probeState, 'village_workbench', 14, 5);
+    void benchId;
+    probeState = syncAreaPlaceAnchors(probeState);
+    let workerId: EntityId;
+    [probeState, workerId] = spawnEntity(probeState, 'audit_worker', 3, 5);
+    probeState = bindActorSchedulePlaces(probeState, workerId);
+    probeState = { ...probeState, globalTurn: turnsForClockHour(probeState, 1, 10) };
+
+    const farTurn = processAITurn(probeState, workerId);
+    const farAi = getComponent(farTurn.state, workerId, ComponentType.AI) as AIComponent;
+    const farLaborTrace = farAi.lastUtilitySnapshot?.candidates.find((c) => c.behaviorId === 'labor');
+    const farPlaceCons = farLaborTrace?.considerations.find((c) => c.kind === UtilityConsiderationKind.PlaceTagMatch);
+    const farJobCons = farLaborTrace?.considerations.find((c) => c.kind === UtilityConsiderationKind.HasAvailableJob);
+    expect(farPlaceCons?.rawInput).toBe(0);
+    expect(farJobCons?.rawInput).toBe(0);
+
+    // Move worker beside workbench and place a mineable designation
+    let nearState = addComponent(probeState, workerId, {
+      ...(getComponent(probeState, workerId, ComponentType.Position) as PositionComponent),
+      x: 13,
+      y: 5
+    });
+    nearState = { ...nearState, map: setTileIdAt(nearState.map, 12, 5, 'stone_wall', 0) };
+    const desigRes = addTileDesignation(nearState, { kind: 'mine', x: 12, y: 5, z: 0, priority: 1 });
+    expect(desigRes.added).toBe(true);
+    const nearTurn = processAITurn(desigRes.state, workerId);
+    const nearAi = getComponent(nearTurn.state, workerId, ComponentType.AI) as AIComponent;
+    const nearLaborTrace = nearAi.lastUtilitySnapshot?.candidates.find((c) => c.behaviorId === 'labor');
+    expect(nearLaborTrace?.considerations.find((c) => c.kind === UtilityConsiderationKind.PlaceTagMatch)?.rawInput).toBe(1);
+    expect(nearLaborTrace?.considerations.find((c) => c.kind === UtilityConsiderationKind.HasAvailableJob)?.rawInput).toBe(1);
+
+    // B7: Offscreen closed-form catch-up evaluates declarative thoughtTriggers (e.g. WellRested after sleep)
+    let thoughtState = buildGameState({
+      ...shroudgarde,
+      rules: {
+        ...shroudgarde.rules,
+        map: { ...shroudgarde.rules.map, startingAreaId: 'shroudgarde_courtyard' }
+      }
+    });
+    thoughtState = { ...thoughtState, globalTurn: turnsForClockHour(thoughtState, 2, 0) };
+    const thoughtPlayerId = thoughtState.entities.find((id) => getComponent(thoughtState, id, ComponentType.Player) !== undefined)!;
+    thoughtState = addComponent(thoughtState, thoughtPlayerId, {
+      ...(getComponent(thoughtState, thoughtPlayerId, ComponentType.Position) as PositionComponent),
+      x: 2,
+      y: 5
+    });
+    thoughtState = updateExploredTiles({ ...thoughtState, fovNeedsUpdate: true });
+    let sleeperId: EntityId;
+    [thoughtState, sleeperId] = spawnEntity(thoughtState, 'constable_derek', 18, 2);
+    expect(isTileKeyInFov(thoughtState, 18, 2, 0)).toBe(false);
+    // Start outside player FOV with rest=60 at midnight, then jump 6 hours of scheduled sleep
+    const sleeperNeeds = getComponent(thoughtState, sleeperId, ComponentType.Needs) as NeedsComponent;
+    thoughtState = addComponent(thoughtState, sleeperId, {
+      ...sleeperNeeds,
+      needs: { ...sleeperNeeds.needs, rest: { ...sleeperNeeds.needs['rest']!, current: 60 } },
+      lastSyncTurn: thoughtState.globalTurn
+    });
+    thoughtState = addComponent(thoughtState, sleeperId, {
+      type: ComponentType.Schedule,
+      templateId: 'villager_daily',
+      boundPlaces: {}
+    });
+    const sixHoursTurns = turnsForClockHour(thoughtState, 2, 6) - thoughtState.globalTurn;
+    const afterSleepSkip = advanceWorldTimeBulk(thoughtState, sixHoursTurns, thoughtPlayerId).state;
+    const sleeperMem = getComponent(afterSleepSkip, sleeperId, ComponentType.Memory) as MemoryComponent | undefined;
+    expect(sleeperMem?.thoughts?.some((t) => t.thoughtId === ThoughtSlot.WellRested)).toBe(true);
+
+    // B8: pruneOrphanEntities preserves placeAnchors/boundPlaces entity refs & loader normalizes missing registries
+    const prunedTavern = pruneOrphanEntities(tavernState);
+    expect(prunedTavern.components.has(bedEntityId!)).toBe(true);
+    const legacyStub = { ...shroudgarde } as Record<string, unknown>;
+    delete legacyStub['schedules'];
+    const normalizedLegacy = normalizeInstalledCampaignData(legacyStub as unknown as CampaignData);
+    expect(normalizedLegacy.schedules).toEqual({});
   });
 });

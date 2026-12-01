@@ -926,10 +926,12 @@ function main() {
   rulesMd += '  rules.json (depends on tiles for palette indirectly)\n\n';
   rulesMd += 'Phase 1 (depends on Phase 0):\n';
   rulesMd += '  effects.json (depends on status.json)\n';
-  rulesMd += '  ai.json\n';
-  rulesMd += '  occupations.json (depends on job_types.json)\n';
+  rulesMd += '  ai.json (depends on need_definitions.json, tag_registry.json)\n';
+  rulesMd += '  schedules.json (depends on job_types.json, tag_registry.json, rules.json calendarFestivals)\n';
+  rulesMd += '  occupations.json (depends on job_types.json, schedules.json)\n';
   rulesMd += '  preference_pools.json (depends on factions.json, tag_registry.json)\n';
-  rulesMd += '  entities.json (depends on factions, ai, occupations, preference_pools, tag_registry, trait_registry, dialogues)\n\n';
+  rulesMd +=
+    '  entities.json (depends on factions, ai, schedules, occupations, preference_pools, tag_registry, trait_registry, dialogues)\n\n';
   rulesMd += 'Phase 2 (depends on Phase 0+1):\n';
   rulesMd += '  items.json (depends on effects, status, tag_registry)\n';
   rulesMd += '  areas.json (depends on tiles, entities, encounter_profiles, tag_registry)\n';

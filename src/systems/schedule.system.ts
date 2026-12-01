@@ -1,15 +1,20 @@
+import { TAG_FURNITURE_BED, TAG_SOLID } from '../constants/personality.constants.ts';
 import {
   PLACE_TAG_HOME,
   PLACE_TAG_PATROL_ROUTE,
   PLACE_TAG_PREFIX,
+  PLACE_TAG_SHOP,
   PLACE_TAG_SHRINE,
   PLACE_TAG_TAVERN,
   PLACE_TAG_WORKPLACE,
+  SCHEDULE_ANCHOR_Z_WEIGHT,
+  SCHEDULE_SPECIFICITY_BASE,
+  SCHEDULE_SPECIFICITY_FESTIVAL_ID,
   ScheduleActivityKind
 } from '../constants/schedule.constants.ts';
 import { DEFAULT_HOURS_PER_DAY } from '../constants/world_clock.constants.ts';
 import { addComponent, getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
-import { getTileIdAt, isInMapBounds } from '../map/map_accessor.ts';
+import { getTileIdAt, isInMapBounds, isTileKeyInFov } from '../map/map_accessor.ts';
 import type { PlaceAnchorEntry, VoxelCoord } from '../types/colony.types.ts';
 import {
   type BoundPlaceAnchor,
@@ -29,17 +34,11 @@ import { getEffectiveWorldClockConfig, readCalendarContext } from './world_clock
 
 const RELOCATE_BFS_RADIUS_CAP = 5;
 
-const CARDINAL_AND_DIAGONAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
-  [0, 0],
-  [0, -1],
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-  [1, -1],
-  [1, 1],
-  [-1, 1],
-  [-1, -1]
-];
+/** Optional guards governing offscreen actor relocation via {@link relocateActorToCoord}. */
+export interface RelocateActorOptions {
+  /** When `true`, rejects any destination footprint tile currently visible inside player FOV. */
+  readonly avoidPlayerFov?: boolean | undefined;
+}
 
 interface ResolvedBlockCandidate {
   readonly block: ScheduleBlockSpec;
@@ -98,11 +97,12 @@ export function matchesScheduleHourWindow(
 
 function computeBlockSpecificity(block: Readonly<ScheduleBlockSpec>): number {
   let score = 0;
-  if (block.festivalOnly === true) score += 1;
-  if (block.festivalIds && block.festivalIds.length > 0) score += 2;
-  if (block.weekdays && block.weekdays.length > 0) score += 1;
-  if (block.seasons && block.seasons.length > 0) score += 1;
-  if (block.dayPhases && block.dayPhases.length > 0) score += 1;
+  if (block.everyHours !== undefined) score += SCHEDULE_SPECIFICITY_BASE;
+  if (block.festivalOnly === true) score += SCHEDULE_SPECIFICITY_BASE;
+  if (block.festivalIds && block.festivalIds.length > 0) score += SCHEDULE_SPECIFICITY_FESTIVAL_ID;
+  if (block.weekdays && block.weekdays.length > 0) score += SCHEDULE_SPECIFICITY_BASE;
+  if (block.seasons && block.seasons.length > 0) score += SCHEDULE_SPECIFICITY_BASE;
+  if (block.dayPhases && block.dayPhases.length > 0) score += SCHEDULE_SPECIFICITY_BASE;
   return score;
 }
 
@@ -110,6 +110,7 @@ function blockConditionSignature(block: Readonly<ScheduleBlockSpec>): string {
   return [
     block.startHour,
     block.endHour,
+    block.everyHours ?? '',
     (block.weekdays ?? []).join(','),
     (block.seasons ?? []).join(','),
     (block.dayPhases ?? []).join(','),
@@ -138,7 +139,8 @@ export function resolveActorScheduleBlocks(
 
 /**
  * Evaluates the highest-precedence active {@link ScheduleBlockSpec} for `schedule` at `state.globalTurn + turnOffset`,
- * matching diurnal hour windows, day phases, seasons, cyclic weekdays, and declared `rules.calendarFestivals`.
+ * matching diurnal hour windows, optional `everyHours` modulo intervals, day phases, seasons, cyclic weekdays,
+ * and declared `rules.calendarFestivals`.
  */
 export function resolveActiveScheduleBlock(
   state: GameState,
@@ -149,13 +151,25 @@ export function resolveActiveScheduleBlock(
   const customBlocks = schedule.customBlocks ?? [];
   if (templateBlocks.length === 0 && customBlocks.length === 0) return undefined;
 
+  const customSignatures = customBlocks.length > 0 ? new Set(customBlocks.map(blockConditionSignature)) : undefined;
+  const effectiveTemplateBlocks = customSignatures
+    ? templateBlocks.filter((b) => !customSignatures.has(blockConditionSignature(b)))
+    : templateBlocks;
+
   const clockConfig = getEffectiveWorldClockConfig(state);
   const calendar = readCalendarContext(state, turnOffset);
+  const safeDayHours = Math.max(1, Math.floor(clockConfig.hoursPerDay));
   const candidates: ResolvedBlockCandidate[] = [];
 
   const pushIfMatches = (block: ScheduleBlockSpec, isCustom: boolean, orderIndex: number): void => {
-    if (!matchesScheduleHourWindow(calendar.clock.hour, block.startHour, block.endHour, clockConfig.hoursPerDay)) {
+    if (!matchesScheduleHourWindow(calendar.clock.hour, block.startHour, block.endHour, safeDayHours)) {
       return;
+    }
+    if (block.everyHours !== undefined && block.everyHours > 0) {
+      const hourOffset = (((calendar.clock.hour - block.startHour) % safeDayHours) + safeDayHours) % safeDayHours;
+      if (hourOffset % block.everyHours !== 0) {
+        return;
+      }
     }
     if (block.dayPhases && block.dayPhases.length > 0 && !block.dayPhases.includes(calendar.clock.phaseId)) {
       return;
@@ -181,8 +195,8 @@ export function resolveActiveScheduleBlock(
     });
   };
 
-  templateBlocks.forEach((block, i) => pushIfMatches(block, false, i));
-  customBlocks.forEach((block, i) => pushIfMatches(block, true, templateBlocks.length + i));
+  effectiveTemplateBlocks.forEach((block, i) => pushIfMatches(block, false, i));
+  customBlocks.forEach((block, i) => pushIfMatches(block, true, effectiveTemplateBlocks.length + i));
 
   if (candidates.length === 0) return undefined;
   candidates.sort((a, b) => {
@@ -226,12 +240,6 @@ export function syncAreaPlaceAnchors(state: GameState, areaIdOverride?: string):
   };
 
   for (const entityId of state.entities) {
-    if (
-      getComponent(state, entityId, ComponentType.Inventory) !== undefined &&
-      getComponent(state, entityId, ComponentType.Position) === undefined
-    ) {
-      continue;
-    }
     const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
     if (!pos) continue;
     const tags = collectEntityEffectiveTags(state, entityId);
@@ -252,14 +260,17 @@ export function syncAreaPlaceAnchors(state: GameState, areaIdOverride?: string):
     if (isAltarOrShrineEntity(state, entityId) && !explicitPlaceTags.includes(PLACE_TAG_SHRINE)) {
       pushEntry(PLACE_TAG_SHRINE, baseEntry, false);
     }
+    const isShop = getComponent(state, entityId, ComponentType.Shop) !== undefined;
+    if (isShop && !explicitPlaceTags.includes(PLACE_TAG_SHOP)) {
+      pushEntry(PLACE_TAG_SHOP, baseEntry, false);
+    }
     if (
-      (getComponent(state, entityId, ComponentType.Shop) !== undefined ||
-        state.colonyState?.workshops[String(entityId)] !== undefined) &&
+      (isShop || state.colonyState?.workshops[String(entityId)] !== undefined) &&
       !explicitPlaceTags.includes(PLACE_TAG_WORKPLACE)
     ) {
       pushEntry(PLACE_TAG_WORKPLACE, baseEntry, false);
     }
-    if (tags.includes('furniture:bed') && !explicitPlaceTags.includes(PLACE_TAG_HOME)) {
+    if (tags.includes(TAG_FURNITURE_BED) && !explicitPlaceTags.includes(PLACE_TAG_HOME)) {
       pushEntry(PLACE_TAG_HOME, baseEntry, false);
     }
   }
@@ -273,7 +284,9 @@ export function syncAreaPlaceAnchors(state: GameState, areaIdOverride?: string):
 }
 
 function manhattanOrChebDistance3D(a: VoxelCoord, b: VoxelCoord): number {
-  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) + Math.abs((a.z ?? 0) - (b.z ?? 0)) * 20;
+  return (
+    Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) + Math.abs((a.z ?? 0) - (b.z ?? 0)) * SCHEDULE_ANCHOR_Z_WEIGHT
+  );
 }
 
 function findNearestPlaceAnchor(
@@ -339,13 +352,23 @@ export function bindActorSchedulePlaces(state: GameState, entityId: EntityId, or
 
   for (const tag of desiredTags) {
     const existing = nextBound[tag];
-    if (existing && existing.areaId === areaId) continue;
+    if (existing && existing.areaId === areaId && existing.entityId !== undefined) continue;
 
     const candidates = getAreaPlaceAnchors(state, areaId, tag);
     const chosen = findNearestPlaceAnchor(candidates, refCoord);
     if (chosen) {
-      nextBound[tag] = toBoundPlaceAnchor(areaId, chosen);
-      changed = true;
+      const bound = toBoundPlaceAnchor(areaId, chosen);
+      if (
+        !existing ||
+        existing.areaId !== bound.areaId ||
+        existing.x !== bound.x ||
+        existing.y !== bound.y ||
+        existing.z !== bound.z ||
+        existing.entityId !== bound.entityId
+      ) {
+        nextBound[tag] = bound;
+        changed = true;
+      }
     } else if (tag === PLACE_TAG_HOME && existing === undefined && (pos !== undefined || originHint !== undefined)) {
       nextBound[tag] = {
         areaId,
@@ -429,9 +452,12 @@ function isWalkableFreePlacementTile(
   entityId: EntityId,
   x: number,
   y: number,
-  z: number
+  z: number,
+  avoidPlayerFov: boolean
 ): boolean {
   if (!isInMapBounds(state.map, x, y, z)) return false;
+  if (avoidPlayerFov && isTileKeyInFov(state, x, y, z)) return false;
+
   const tileId = getTileIdAt(state.map, x, y, z);
   const tileDef = tileId ? state.campaign.tiles[tileId] : undefined;
   if (!tileDef || tileDef.walkable === false) return false;
@@ -441,7 +467,7 @@ function isWalkableFreePlacementTile(
     if (otherId === entityId) continue;
     if (getComponent(state, otherId, ComponentType.Actor) !== undefined) return false;
     const tags = getComponent(state, otherId, ComponentType.Tags) as TagsComponent | undefined;
-    if (tags?.tags.includes('solid')) return false;
+    if (tags?.tags.includes(TAG_SOLID)) return false;
     const structural = getComponent(state, otherId, ComponentType.Structural) as StructuralComponent | undefined;
     if (structural && structural.isDoor === true && structural.isOpen !== true && structural.ruined !== true) {
       return false;
@@ -450,11 +476,37 @@ function isWalkableFreePlacementTile(
   return true;
 }
 
+function isFootprintFreeAt(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  originX: number,
+  originY: number,
+  z: number,
+  footprintWidth: number,
+  footprintHeight: number,
+  avoidPlayerFov: boolean
+): boolean {
+  for (let fy = 0; fy < footprintHeight; fy++) {
+    for (let fx = 0; fx < footprintWidth; fx++) {
+      if (!isWalkableFreePlacementTile(state, entityId, originX + fx, originY + fy, z, avoidPlayerFov)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 /**
- * Relocates `entityId` cleanly onto `targetCoord` (or the nearest free walkable neighbor tile)
- * while atomically keeping `GameState.spatialIndex` synchronized via `addComponent`.
+ * Relocates `entityId` cleanly onto `targetCoord` (or the nearest safe unoccupied walkable neighbor tile
+ * that fits the actor's full spatial footprint and optional FOV guard) while preserving `PositionComponent`
+ * metadata (`footprintWidth`, `footprintHeight`, `facing`) and keeping `GameState.spatialIndex` synchronized.
  */
-export function relocateActorToCoord(state: GameState, entityId: EntityId, targetCoord: VoxelCoord): GameState {
+export function relocateActorToCoord(
+  state: GameState,
+  entityId: EntityId,
+  targetCoord: VoxelCoord,
+  options?: RelocateActorOptions
+): GameState {
   const currentPos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
   if (!currentPos) return state;
 
@@ -463,10 +515,25 @@ export function relocateActorToCoord(state: GameState, entityId: EntityId, targe
     return state;
   }
 
+  const footprintWidth = Math.max(1, currentPos.footprintWidth ?? 1);
+  const footprintHeight = Math.max(1, currentPos.footprintHeight ?? 1);
+  const avoidPlayerFov = options?.avoidPlayerFov === true;
+
   let chosen: VoxelCoord | undefined;
   for (let radius = 0; radius <= RELOCATE_BFS_RADIUS_CAP && !chosen; radius++) {
     if (radius === 0) {
-      if (isWalkableFreePlacementTile(state, entityId, targetCoord.x, targetCoord.y, tz)) {
+      if (
+        isFootprintFreeAt(
+          state,
+          entityId,
+          targetCoord.x,
+          targetCoord.y,
+          tz,
+          footprintWidth,
+          footprintHeight,
+          avoidPlayerFov
+        )
+      ) {
         chosen = { x: targetCoord.x, y: targetCoord.y, z: tz };
       }
       continue;
@@ -476,22 +543,8 @@ export function relocateActorToCoord(state: GameState, entityId: EntityId, targe
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
         const cx = targetCoord.x + dx;
         const cy = targetCoord.y + dy;
-        if (isWalkableFreePlacementTile(state, entityId, cx, cy, tz)) {
+        if (isFootprintFreeAt(state, entityId, cx, cy, tz, footprintWidth, footprintHeight, avoidPlayerFov)) {
           chosen = { x: cx, y: cy, z: tz };
-        }
-      }
-    }
-  }
-
-  if (!chosen) {
-    for (const [dx, dy] of CARDINAL_AND_DIAGONAL_OFFSETS) {
-      const cx = targetCoord.x + dx;
-      const cy = targetCoord.y + dy;
-      if (isInMapBounds(state.map, cx, cy, tz)) {
-        const tileId = getTileIdAt(state.map, cx, cy, tz);
-        if (tileId && state.campaign.tiles[tileId]?.walkable !== false) {
-          chosen = { x: cx, y: cy, z: tz };
-          break;
         }
       }
     }
@@ -499,8 +552,9 @@ export function relocateActorToCoord(state: GameState, entityId: EntityId, targe
 
   if (!chosen) return state;
 
+  const { z: _oldZ, ...restPos } = currentPos;
   const nextPos: PositionComponent = {
-    type: ComponentType.Position,
+    ...restPos,
     x: chosen.x,
     y: chosen.y,
     ...((chosen.z ?? 0) !== 0 ? { z: chosen.z } : {})

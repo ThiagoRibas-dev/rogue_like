@@ -372,6 +372,7 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
 
     const hoursPerDay = target.rules.worldClock?.hoursPerDay ?? DEFAULT_HOURS_PER_DAY;
     const festivalIds = new Set((target.rules.calendarFestivals ?? []).map((f) => f.id));
+    const hasTagRegistry = Object.keys(target.tagRegistry ?? {}).length > 0;
     for (const [scheduleId, scheduleTemplate] of Object.entries(target.schedules ?? {})) {
       scheduleTemplate.blocks.forEach((block, idx) => {
         if (block.startHour >= hoursPerDay || block.endHour > hoursPerDay) {
@@ -379,6 +380,20 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
             path: `schedules.${scheduleId}.blocks[${idx}]`,
             message: `Schedule "${scheduleId}" block[${idx}] hours [${block.startHour}, ${block.endHour}] exceed hoursPerDay (${hoursPerDay}).`,
             severity: 'error'
+          });
+        }
+        if (block.everyHours !== undefined && block.everyHours > hoursPerDay) {
+          errs.push({
+            path: `schedules.${scheduleId}.blocks[${idx}].everyHours`,
+            message: `Schedule "${scheduleId}" block[${idx}] everyHours (${block.everyHours}) exceeds hoursPerDay (${hoursPerDay}).`,
+            severity: 'error'
+          });
+        }
+        if (block.placeTag && hasTagRegistry && !target.tagRegistry[block.placeTag]) {
+          errs.push({
+            path: `schedules.${scheduleId}.blocks[${idx}].placeTag`,
+            message: `Schedule "${scheduleId}" block[${idx}] references unregistered placeTag "${block.placeTag}".`,
+            severity: 'warning'
           });
         }
         if (block.jobTypeId && !jobTypes[block.jobTypeId]) {
@@ -399,6 +414,27 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
             }
           }
         }
+      });
+    }
+
+    for (const [profileId, profile] of Object.entries(target.ai ?? {})) {
+      profile.behaviors.forEach((behavior, bIdx) => {
+        (behavior.considerations ?? []).forEach((cons, cIdx) => {
+          if (cons.needId && !needDefs[cons.needId]) {
+            errs.push({
+              path: `ai.${profileId}.behaviors[${bIdx}].considerations[${cIdx}].needId`,
+              message: `AI profile "${profileId}" consideration references unknown needId "${cons.needId}".`,
+              severity: 'error'
+            });
+          }
+          if (cons.placeTag && hasTagRegistry && !target.tagRegistry[cons.placeTag]) {
+            errs.push({
+              path: `ai.${profileId}.behaviors[${bIdx}].considerations[${cIdx}].placeTag`,
+              message: `AI profile "${profileId}" consideration references unregistered placeTag "${cons.placeTag}".`,
+              severity: 'warning'
+            });
+          }
+        });
       });
     }
 

@@ -1,4 +1,6 @@
 import {
+  CanonicalNeedKey,
+  DEFAULT_MAX_SATIATION,
   DEFAULT_NEED_VALUE,
   MAX_NEED_VALUE,
   MIN_NEED_VALUE,
@@ -27,11 +29,17 @@ import {
   ROUTINE_MEAL_NOURISHMENT_GAIN,
   ROUTINE_MEAL_SATIATION_GAIN,
   ROUTINE_SLEEP_REST_BONUS,
+  SCHEDULE_OFFSCREEN_ACTIVE_SHELTER_GAIN,
+  SCHEDULE_OFFSCREEN_COMFORT_GAIN,
   SCHEDULE_OFFSCREEN_DEFAULT_REST_DRAIN,
+  SCHEDULE_OFFSCREEN_DEFAULT_SOCIAL_DRAIN,
   SCHEDULE_OFFSCREEN_EAT_NOURISHMENT_GAIN,
+  SCHEDULE_OFFSCREEN_INDOOR_SAFETY_GAIN,
+  SCHEDULE_OFFSCREEN_NOURISHMENT_DRAIN,
   SCHEDULE_OFFSCREEN_SLEEP_REST_RATE,
   SCHEDULE_OFFSCREEN_SOCIAL_GAIN,
   SCHEDULE_OFFSCREEN_WORK_REST_DRAIN,
+  SCHEDULE_OFFSCREEN_WORK_SOCIAL_GAIN,
   ScheduleActivityKind
 } from '../../constants/schedule.constants.ts';
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../constants/world_clock.constants.ts';
@@ -383,7 +391,7 @@ function computeNeedDelta(
   switch (driver) {
     case NeedRecoveryDriver.HungerSync: {
       if (ctx.hunger) {
-        const maxSat = Math.max(1, ctx.state.campaign.rules.hunger.maxSatiation || 1000);
+        const maxSat = Math.max(1, ctx.state.campaign.rules.hunger.maxSatiation || DEFAULT_MAX_SATIATION);
         const synced = Math.max(
           MIN_NEED_VALUE,
           Math.min(meter.max, Math.round((ctx.hunger.satiation / maxSat) * meter.max))
@@ -530,7 +538,17 @@ export function processActorNeedsTick(state: GameState, entityId: EntityId, elap
   }
 
   // Evaluate declarative threshold-based thought triggers across all active needs
-  for (const [needId, meter] of Object.entries(nextNeeds)) {
+  return evaluateNeedThoughtTriggers(nextState, entityId, nextNeeds, defs);
+}
+
+function evaluateNeedThoughtTriggers(
+  state: GameState,
+  entityId: EntityId,
+  needs: Readonly<Record<string, NeedMeterState>>,
+  defs: Readonly<Record<string, NeedDefinition>>
+): GameState {
+  let nextState = state;
+  for (const [needId, meter] of Object.entries(needs)) {
     const def = defs[needId];
     if (!def || def.thoughtTriggers.length === 0) continue;
     for (const trig of def.thoughtTriggers) {
@@ -547,7 +565,6 @@ export function processActorNeedsTick(state: GameState, entityId: EntityId, elap
       }
     }
   }
-
   return nextState;
 }
 
@@ -560,10 +577,10 @@ export function applyRoutineMealRecovery(
   nourishmentGain: number = ROUTINE_MEAL_NOURISHMENT_GAIN,
   satiationGain: number = ROUTINE_MEAL_SATIATION_GAIN
 ): GameState {
-  let nextState = satisfyActorNeed(state, entityId, 'nourishment', nourishmentGain);
+  let nextState = satisfyActorNeed(state, entityId, CanonicalNeedKey.Nourishment, nourishmentGain);
   const hunger = getComponent(nextState, entityId, ComponentType.Hunger) as HungerComponent | undefined;
   if (hunger) {
-    const maxSat = Math.max(1, nextState.campaign.rules.hunger.maxSatiation || 1000);
+    const maxSat = Math.max(1, nextState.campaign.rules.hunger.maxSatiation || DEFAULT_MAX_SATIATION);
     const nextSat = Math.min(maxSat, hunger.satiation + satiationGain);
     if (nextSat !== hunger.satiation) {
       nextState = addComponent(nextState, entityId, {
@@ -583,7 +600,7 @@ export function applyRoutineSleepRecovery(
   entityId: EntityId,
   restGain: number = ROUTINE_SLEEP_REST_BONUS
 ): GameState {
-  return satisfyActorNeed(state, entityId, 'rest', restGain);
+  return satisfyActorNeed(state, entityId, CanonicalNeedKey.Rest, restGain);
 }
 
 /**
@@ -601,8 +618,6 @@ export function evaluateAllActorsPsychologyMood(state: GameState): GameState {
 }
 
 const MAX_OFFSCREEN_NEEDS_SAMPLE_BUCKETS = 24;
-const SCHEDULE_OFFSCREEN_INDOOR_SAFETY_GAIN = 2;
-const SCHEDULE_OFFSCREEN_COMFORT_GAIN = 1;
 const SCHEDULE_OFFSCREEN_CUSTOM_DECAY_HOURS_CAP = 24;
 
 function applyClosedFormScheduleNeedsDelta(
@@ -649,19 +664,19 @@ function applyClosedFormScheduleNeedsDelta(
     if (activity === ScheduleActivityKind.Eat) {
       nourishmentDelta += SCHEDULE_OFFSCREEN_EAT_NOURISHMENT_GAIN * hoursPerSample;
     } else {
-      nourishmentDelta -= SCHEDULE_OFFSCREEN_WORK_REST_DRAIN * hoursPerSample;
+      nourishmentDelta -= SCHEDULE_OFFSCREEN_NOURISHMENT_DRAIN * hoursPerSample;
     }
 
     if (activity === ScheduleActivityKind.Socialize || activity === ScheduleActivityKind.Leisure) {
       socialDelta += SCHEDULE_OFFSCREEN_SOCIAL_GAIN * hoursPerSample;
     } else if (activity === ScheduleActivityKind.Work || activity === ScheduleActivityKind.Worship) {
-      socialDelta += SCHEDULE_OFFSCREEN_COMFORT_GAIN * hoursPerSample;
+      socialDelta += SCHEDULE_OFFSCREEN_WORK_SOCIAL_GAIN * hoursPerSample;
     } else {
-      socialDelta -= SCHEDULE_OFFSCREEN_DEFAULT_REST_DRAIN * hoursPerSample;
+      socialDelta -= SCHEDULE_OFFSCREEN_DEFAULT_SOCIAL_DRAIN * hoursPerSample;
     }
 
     if (activity !== undefined) {
-      shelterDelta += SCHEDULE_OFFSCREEN_COMFORT_GAIN * hoursPerSample;
+      shelterDelta += SCHEDULE_OFFSCREEN_ACTIVE_SHELTER_GAIN * hoursPerSample;
       safetyDelta += SCHEDULE_OFFSCREEN_INDOOR_SAFETY_GAIN * hoursPerSample;
     }
   }
@@ -670,22 +685,22 @@ function applyClosedFormScheduleNeedsDelta(
   for (const [needId, meter] of Object.entries(needsComp.needs)) {
     let delta: number;
     switch (needId) {
-      case 'rest':
+      case CanonicalNeedKey.Rest:
         delta = restDelta;
         break;
-      case 'nourishment':
+      case CanonicalNeedKey.Nourishment:
         delta = nourishmentDelta;
         break;
-      case 'social':
+      case CanonicalNeedKey.Social:
         delta = socialDelta;
         break;
-      case 'shelter':
+      case CanonicalNeedKey.Shelter:
         delta = shelterDelta;
         break;
-      case 'comfort':
+      case CanonicalNeedKey.Comfort:
         delta = comfortDelta;
         break;
-      case 'safety':
+      case CanonicalNeedKey.Safety:
         delta = safetyDelta;
         break;
       default:
@@ -696,11 +711,17 @@ function applyClosedFormScheduleNeedsDelta(
     nextNeeds[needId] = { ...meter, current: nextCurrent };
   }
 
-  return addComponent(state, entityId, {
+  let nextState = addComponent(state, entityId, {
     ...needsComp,
     needs: nextNeeds,
     lastSyncTurn: targetTurn
   });
+  const defs = resolveNeedDefinitions(nextState.campaign);
+  nextState = evaluateNeedThoughtTriggers(nextState, entityId, nextNeeds, defs);
+  if (getComponent(nextState, entityId, ComponentType.Memory) !== undefined) {
+    nextState = evaluateEntityPsychologyMood(nextState, entityId);
+  }
+  return nextState;
 }
 
 /**
@@ -767,9 +788,17 @@ export function syncAllActorsNeedsToTurn(state: GameState, targetTurn: number = 
  */
 export function processActorPsychologyTick(state: GameState, elapsedIntervals = 1): GameState {
   let nextState = state;
+  const currentTurn = nextState.globalTurn ?? 0;
   for (const entityId of [...state.entities]) {
     if (getComponent(nextState, entityId, ComponentType.Needs) !== undefined) {
       nextState = processActorNeedsTick(nextState, entityId, elapsedIntervals);
+      const updatedNeeds = getComponent(nextState, entityId, ComponentType.Needs) as NeedsComponent | undefined;
+      if (updatedNeeds) {
+        nextState = addComponent(nextState, entityId, {
+          ...updatedNeeds,
+          lastSyncTurn: currentTurn
+        });
+      }
     }
     if (getComponent(nextState, entityId, ComponentType.Memory) !== undefined) {
       nextState = evaluateEntityPsychologyMood(nextState, entityId);

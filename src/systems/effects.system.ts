@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_SATIATION, MIN_NEED_VALUE, NeedRecoveryDriver } from '../constants/personality.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../constants/protocol_keys.constants.ts';
 import { getComponent, removeEntity, addComponent, resolveEntityDisplayName } from '../core/ecs.ts';
 import {
@@ -5,7 +6,9 @@ import {
   type InventoryComponent,
   type ItemComponent,
   type DamageComponent,
-  type DamageInstance
+  type DamageInstance,
+  type NeedMeterState,
+  type NeedsComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { assertNever } from '../utils/assert.ts';
@@ -20,6 +23,7 @@ import {
   resolveDamageAreaEffect,
   resolveApplyStatusEffect
 } from './effects/spatial_effects.ts';
+import { resolveNeedDefinitions } from './psychology/needs.system.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 
 /**
@@ -138,15 +142,55 @@ export function applyItemEffect(
     }
 
     case 'satiate': {
-      const hunger = getComponent(state, userId, ComponentType.Hunger);
-      if (!hunger) return state;
+      const targetId = explicitTargetId ?? userId;
+      const hunger = getComponent(state, targetId, ComponentType.Hunger);
+      const needsComp = getComponent(state, targetId, ComponentType.Needs) as NeedsComponent | undefined;
+      if (!hunger && !needsComp) return state;
 
-      const newSatiation = Math.min(state.campaign.rules.hunger.maxSatiation, hunger.satiation + effectDef.value);
-      const nextHunger = { ...hunger, satiation: newSatiation };
-      const nextState = addComponent(state, userId, nextHunger);
+      const maxSat = Math.max(1, state.campaign.rules.hunger.maxSatiation || DEFAULT_MAX_SATIATION);
+      let nextState = state;
+      let syncedSatiation: number | undefined;
 
-      const msg = effectDef.message.replace('{item}', itemName);
-      return addMessage(nextState, msg, MessageLogCategory.System);
+      if (hunger) {
+        const newSatiation = Math.min(maxSat, hunger.satiation + effectDef.value);
+        syncedSatiation = newSatiation;
+        nextState = addComponent(nextState, targetId, { ...hunger, satiation: newSatiation });
+      }
+
+      if (needsComp) {
+        const needDefs = resolveNeedDefinitions(nextState.campaign);
+        const nextNeeds: Record<string, NeedMeterState> = { ...needsComp.needs };
+        let needsChanged = false;
+        for (const [needId, meter] of Object.entries(needsComp.needs)) {
+          if (needDefs[needId]?.recoveryDriver !== NeedRecoveryDriver.HungerSync) continue;
+          const nextCurrent =
+            syncedSatiation !== undefined
+              ? Math.max(MIN_NEED_VALUE, Math.min(meter.max, Math.round((syncedSatiation / maxSat) * meter.max)))
+              : Math.max(
+                  MIN_NEED_VALUE,
+                  Math.min(
+                    meter.max,
+                    meter.current +
+                      (effectDef.value > 0
+                        ? Math.max(1, Math.round((effectDef.value / maxSat) * meter.max))
+                        : Math.round((effectDef.value / maxSat) * meter.max))
+                  )
+                );
+          if (nextCurrent !== meter.current) {
+            nextNeeds[needId] = { ...meter, current: nextCurrent };
+            needsChanged = true;
+          }
+        }
+        if (needsChanged) {
+          nextState = addComponent(nextState, targetId, { ...needsComp, needs: nextNeeds });
+        }
+      }
+
+      if (getComponent(nextState, userId, ComponentType.Player) !== undefined) {
+        const msg = effectDef.message.replace('{item}', itemName);
+        nextState = addMessage(nextState, msg, MessageLogCategory.System);
+      }
+      return nextState;
     }
 
     default:

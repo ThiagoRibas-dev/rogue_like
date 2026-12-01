@@ -1,9 +1,12 @@
 import {
+  CANONICAL_CRAFTING_JOB_ID,
   DEFAULT_DESIGNATION_PRIORITY,
   DesignationValidationMode,
   JobBehaviorMode,
   JobTargetMode,
-  PsychologyVerb
+  PsychologyVerb,
+  TAG_MINEABLE,
+  TAG_PREFIX_JOB
 } from '../../constants/personality.constants.ts';
 import { getComponent } from '../../core/ecs.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
@@ -28,25 +31,25 @@ export const DEFAULT_JOB_TYPE_DEFINITIONS: Readonly<Record<string, JobTypeDefini
     id: 'mining',
     label: 'Mining',
     behaviorMode: JobBehaviorMode.Designation,
-    designationKinds: ['mine', 'channel'],
-    applyVerb: 'mine',
+    designationKinds: [PsychologyVerb.Mine, 'channel'],
+    applyVerb: PsychologyVerb.Mine,
     targetMode: JobTargetMode.Tile,
     validationRule: { mode: DesignationValidationMode.MineableTile },
     defaultPriority: DEFAULT_DESIGNATION_PRIORITY,
     enabledByDefault: true,
-    tags: ['job:mining']
+    tags: [`${TAG_PREFIX_JOB}mining`]
   },
   chopping: {
     id: 'chopping',
     label: 'Woodcutting',
     behaviorMode: JobBehaviorMode.Designation,
-    designationKinds: ['chop'],
-    applyVerb: 'chop',
+    designationKinds: [PsychologyVerb.Chop],
+    applyVerb: PsychologyVerb.Chop,
     targetMode: JobTargetMode.Tile,
-    validationRule: { mode: DesignationValidationMode.TileTagsAny, requiredTileTags: ['tree', 'chop'] },
+    validationRule: { mode: DesignationValidationMode.TileTagsAny, requiredTileTags: ['tree', PsychologyVerb.Chop] },
     defaultPriority: DEFAULT_DESIGNATION_PRIORITY,
     enabledByDefault: true,
-    tags: ['job:chopping']
+    tags: [`${TAG_PREFIX_JOB}chopping`]
   },
   hauling: {
     id: 'hauling',
@@ -57,34 +60,34 @@ export const DEFAULT_JOB_TYPE_DEFINITIONS: Readonly<Record<string, JobTypeDefini
     validationRule: { mode: DesignationValidationMode.EntityComponent, requiredComponent: ComponentType.Item },
     defaultPriority: DEFAULT_DESIGNATION_PRIORITY,
     enabledByDefault: true,
-    tags: ['job:hauling']
+    tags: [`${TAG_PREFIX_JOB}hauling`]
   },
   building: {
     id: 'building',
     label: 'Construction',
     behaviorMode: JobBehaviorMode.Designation,
-    designationKinds: ['build'],
-    applyVerb: 'build',
+    designationKinds: [PsychologyVerb.Build],
+    applyVerb: PsychologyVerb.Build,
     targetMode: JobTargetMode.Tile,
     validationRule: { mode: DesignationValidationMode.BlueprintNonSolid },
     defaultPriority: DEFAULT_DESIGNATION_PRIORITY,
     enabledByDefault: true,
-    tags: ['job:building']
+    tags: [`${TAG_PREFIX_JOB}building`]
   },
   harvesting: {
     id: 'harvesting',
     label: 'Harvesting',
     behaviorMode: JobBehaviorMode.Designation,
-    designationKinds: ['harvest'],
-    applyVerb: 'harvest',
+    designationKinds: [PsychologyVerb.Harvest],
+    applyVerb: PsychologyVerb.Harvest,
     targetMode: JobTargetMode.Entity,
     validationRule: { mode: DesignationValidationMode.EntityComponent, requiredComponent: ComponentType.Corpse },
     defaultPriority: DEFAULT_DESIGNATION_PRIORITY,
     enabledByDefault: true,
-    tags: ['job:harvesting']
+    tags: [`${TAG_PREFIX_JOB}harvesting`]
   },
-  crafting: {
-    id: 'crafting',
+  [CANONICAL_CRAFTING_JOB_ID]: {
+    id: CANONICAL_CRAFTING_JOB_ID,
     label: 'Crafting',
     behaviorMode: JobBehaviorMode.Craft,
     designationKinds: [],
@@ -92,7 +95,7 @@ export const DEFAULT_JOB_TYPE_DEFINITIONS: Readonly<Record<string, JobTypeDefini
     targetMode: JobTargetMode.Workshop,
     defaultPriority: DEFAULT_DESIGNATION_PRIORITY,
     enabledByDefault: true,
-    tags: ['job:crafting']
+    tags: [`${TAG_PREFIX_JOB}${CANONICAL_CRAFTING_JOB_ID}`]
   }
 };
 
@@ -176,7 +179,7 @@ function evaluateValidationRule(
   const mode: DesignationValidationMode = modeLiteral as DesignationValidationMode;
   switch (mode) {
     case DesignationValidationMode.MineableTile:
-      return tileDef.mineable === true || (tileDef.tags?.includes('mineable') ?? false);
+      return tileDef.mineable === true || (tileDef.tags?.includes(TAG_MINEABLE) ?? false);
     case DesignationValidationMode.BlueprintNonSolid: {
       const hasBlueprint = blueprintId !== undefined && resolveConstructionBlueprint(state, blueprintId) !== undefined;
       return hasBlueprint && !tileDef.isSolidObstacle;

@@ -1,22 +1,28 @@
 import { fleeBehavior } from '../ai/flee.behavior.ts';
 import { followBehavior } from '../ai/follow.behavior.ts';
 import { huntBehavior } from '../ai/hunt.behavior.ts';
-import { laborBehavior, selectAndReserveLaborAction } from '../ai/labor.behavior.ts';
+import { hasAvailableLaborJobForActor, laborBehavior, selectAndReserveLaborAction } from '../ai/labor.behavior.ts';
 import { computeHpaStepForActor } from '../ai/pathfinding_hpa.ts';
 import { rangedBehavior } from '../ai/ranged.behavior.ts';
 import { routineBehavior, selectRoutineActionWithState } from '../ai/routine.behavior.ts';
 import { spellBehavior } from '../ai/spell.behavior.ts';
 import { wanderBehavior } from '../ai/wander.behavior.ts';
 import { sanitizeCompanionControllerLink } from '../ai/companion_targeting.ts';
-import { RelationshipAxisKey } from '../constants/personality.constants.ts';
+import { CanonicalMentalBreakKind, CanonicalNeedKey, RelationshipAxisKey } from '../constants/personality.constants.ts';
 import {
+  AIAlertnessLevel,
+  AIBehaviorKey,
   DEFAULT_ALLY_UTILITY_RADIUS,
+  DEFAULT_LOGISTIC_CURVE_SLOPE,
   DEFAULT_RESPONSE_CURVE_EXPONENT,
   DEFAULT_RESPONSE_CURVE_MIDPOINT,
   DEFAULT_RESPONSE_CURVE_SLOPE,
   DEFAULT_RESPONSE_CURVE_THRESHOLD,
   DEFAULT_THREAT_PROXIMITY_RADIUS,
   DEFAULT_UTILITY_HYSTERESIS_BONUS,
+  MENTAL_BREAK_BERSERK_AGGRO_RADIUS,
+  MENTAL_BREAK_HIDE_HP_THRESHOLD,
+  ROUTINE_WORK_SEARCH_RADIUS,
   ResponseCurveKind,
   UTILITY_FACET_MAX,
   UTILITY_FACET_NEUTRAL,
@@ -63,14 +69,14 @@ const RELATIONSHIP_AXIS_SATURATION = 100;
 const BARK_PROBABILITY = 0.25;
 
 const BEHAVIOR_REGISTRY: Record<string, AIBehaviorFn> = {
-  hunt: huntBehavior,
-  wander: wanderBehavior,
-  flee: fleeBehavior,
-  ranged: rangedBehavior,
-  spell: spellBehavior,
-  follow: followBehavior,
-  labor: laborBehavior,
-  routine: routineBehavior
+  [AIBehaviorKey.Hunt]: huntBehavior,
+  [AIBehaviorKey.Wander]: wanderBehavior,
+  [AIBehaviorKey.Flee]: fleeBehavior,
+  [AIBehaviorKey.Ranged]: rangedBehavior,
+  [AIBehaviorKey.Spell]: spellBehavior,
+  [AIBehaviorKey.Follow]: followBehavior,
+  [AIBehaviorKey.Labor]: laborBehavior,
+  [AIBehaviorKey.Routine]: routineBehavior
 };
 
 function clamp01(value: number): number {
@@ -105,7 +111,7 @@ export function evaluateResponseCurve(
       break;
     }
     case ResponseCurveKind.Logistic: {
-      const slope = consideration.slope ?? DEFAULT_RESPONSE_CURVE_SLOPE;
+      const slope = consideration.slope ?? DEFAULT_LOGISTIC_CURVE_SLOPE;
       const midpoint = consideration.midpoint ?? DEFAULT_RESPONSE_CURVE_MIDPOINT;
       y = clamp01(1 / (1 + Math.exp(-slope * (x - midpoint))));
       break;
@@ -147,7 +153,7 @@ function evaluateConsiderationInput(
 
   switch (kind) {
     case UtilityConsiderationKind.NeedDeficit: {
-      const needId = consideration.needId ?? 'nourishment';
+      const needId = consideration.needId ?? CanonicalNeedKey.Nourishment;
       const meter = ctx.needs?.needs[needId];
       if (!meter || meter.max <= 0) return 0;
       return clamp01((meter.max - meter.current) / meter.max);
@@ -255,16 +261,9 @@ function evaluateConsiderationInput(
         (ctx.activeBlock ? defaultPlaceTagForActivity(ctx.activeBlock.activityId) : undefined);
       if (!targetTag) return 0;
 
-      if (
-        ctx.activeBlock?.placeTag === targetTag ||
-        (ctx.activeBlock && defaultPlaceTagForActivity(ctx.activeBlock.activityId) === targetTag)
-      ) {
-        return 1;
-      }
-
       const radius = Math.max(1, consideration.radius ?? DEFAULT_ALLY_UTILITY_RADIUS);
-      const anchor = resolveScheduleTargetAnchor(state, entityId, ctx.activeBlock, [targetTag]);
-      if (!anchor || anchor.z !== (ctx.pos.z ?? 0)) return 0;
+      const anchor = resolveScheduleTargetAnchor(state, entityId, undefined, [targetTag]);
+      if (!anchor || anchor.areaId !== state.currentAreaId || anchor.z !== (ctx.pos.z ?? 0)) return 0;
       const dist = Math.max(Math.abs(anchor.x - ctx.pos.x), Math.abs(anchor.y - ctx.pos.y));
       return dist <= radius ? 1 : 0;
     }
@@ -287,6 +286,11 @@ function evaluateConsiderationInput(
         if (dist <= radius) allyCount += 1;
       }
       return clamp01(allyCount / COHESION_SATURATION_ALLIES);
+    }
+
+    case UtilityConsiderationKind.HasAvailableJob: {
+      const radius = Math.max(1, consideration.radius ?? ROUTINE_WORK_SEARCH_RADIUS);
+      return hasAvailableLaborJobForActor(state, entityId, radius) ? 1 : 0;
     }
 
     default:
@@ -436,10 +440,10 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
   if (memory?.activeMentalBreak && memory.activeMentalBreak.expiresAtTurn > (state.globalTurn ?? 0)) {
     const breakKind = memory.activeMentalBreak.kind;
     const breakIntent =
-      breakKind === 'berserk'
-        ? huntBehavior(state, entityId, { aggroRadius: 8 })
-        : breakKind === 'hide_in_room'
-          ? fleeBehavior(state, entityId, { threshold: 2.0 })
+      breakKind === CanonicalMentalBreakKind.Berserk
+        ? huntBehavior(state, entityId, { aggroRadius: MENTAL_BREAK_BERSERK_AGGRO_RADIUS })
+        : breakKind === CanonicalMentalBreakKind.HideInRoom
+          ? fleeBehavior(state, entityId, { threshold: MENTAL_BREAK_HIDE_HP_THRESHOLD })
           : wanderBehavior(state, entityId, {});
     if (breakIntent && canActorPerformIntent(state, breakIntent)) {
       return { intent: breakIntent, state };
@@ -483,7 +487,8 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
     const latestAi = getComponent(nextState, entityId, ComponentType.AI) as AIComponent | undefined;
     if (
       !latestAi ||
-      (latestAi.alertnessState !== 'suspicious' && latestAi.alertnessState !== 'alerted') ||
+      (latestAi.alertnessState !== AIAlertnessLevel.Suspicious &&
+        latestAi.alertnessState !== AIAlertnessLevel.Alerted) ||
       latestAi.lastHeardPos === undefined
     ) {
       return null;
@@ -515,13 +520,13 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
   };
 
   for (const { entry } of evaluatedBehaviors) {
-    if (entry.behaviorId === 'wander') {
+    if (entry.behaviorId === AIBehaviorKey.Wander) {
       const investigation = tryAcousticInvestigation();
       if (investigation !== null) {
         const finalizedState = recordUtilityDecision(
           investigation.state,
           entityId,
-          'investigate',
+          AIBehaviorKey.Investigate,
           activeBlock?.activityId,
           candidateTraces,
           false
@@ -540,12 +545,12 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
     };
 
     let intent: Intent | null;
-    if (entry.behaviorId === 'labor') {
+    if (entry.behaviorId === AIBehaviorKey.Labor) {
       const searchRadius = typeof entry.searchRadius === 'number' ? entry.searchRadius : undefined;
       const laborRes = selectAndReserveLaborAction(nextState, entityId, searchRadius);
       nextState = laborRes.state;
       intent = laborRes.intent;
-    } else if (entry.behaviorId === 'routine') {
+    } else if (entry.behaviorId === AIBehaviorKey.Routine) {
       const routineRes = selectRoutineActionWithState(nextState, entityId, params);
       nextState = routineRes.state;
       intent = routineRes.intent;
@@ -589,7 +594,7 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
     const finalizedState = recordUtilityDecision(
       fallbackInvestigation.state,
       entityId,
-      'investigate',
+      AIBehaviorKey.Investigate,
       activeBlock?.activityId,
       candidateTraces,
       false
@@ -597,6 +602,13 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
     return { intent: fallbackInvestigation.intent, state: finalizedState };
   }
 
-  nextState = recordUtilityDecision(nextState, entityId, 'wait', activeBlock?.activityId, candidateTraces, false);
+  nextState = recordUtilityDecision(
+    nextState,
+    entityId,
+    AIBehaviorKey.Wait,
+    activeBlock?.activityId,
+    candidateTraces,
+    false
+  );
   return { intent: null, state: nextState };
 }

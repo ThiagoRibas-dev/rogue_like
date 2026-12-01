@@ -267,7 +267,47 @@ export enum PsychologyVerb {
   Eat = 'eat',
   Craft = 'craft',
   Intimidate = 'intimidate',
-  Persuade = 'persuade'
+  Persuade = 'persuade',
+  Pray = 'pray',
+  Mine = 'mine',
+  Chop = 'chop',
+  Build = 'build',
+  Harvest = 'harvest'
+}
+
+/** Canonical built-in physiological and psychological need identifiers. */
+export enum CanonicalNeedKey {
+  Rest = 'rest',
+  Nourishment = 'nourishment',
+  Shelter = 'shelter',
+  Comfort = 'comfort',
+  Social = 'social',
+  Safety = 'safety'
+}
+
+/** Canonical mood tier classifications derived from aggregated actor mood (`0..100`). */
+export enum CanonicalMoodTier {
+  Ecstatic = 'ecstatic',
+  Happy = 'happy',
+  Content = 'content',
+  Stressed = 'stressed',
+  Breaking = 'breaking',
+  Catatonic = 'catatonic'
+}
+
+/** Canonical positive inspiration states triggered at high mood. */
+export enum CanonicalInspirationKind {
+  WorkFrenzy = 'work_frenzy',
+  InspiredCraft = 'inspired_craft',
+  InspiredValor = 'inspired_valor'
+}
+
+/** Canonical emergent mental break states triggered when mood collapses. */
+export enum CanonicalMentalBreakKind {
+  DazeWander = 'daze_wander',
+  HideInRoom = 'hide_in_room',
+  Tantrum = 'tantrum',
+  Berserk = 'berserk'
 }
 
 /** Canonical directed relationship axis keys read by social and trade systems. */
@@ -278,6 +318,51 @@ export enum RelationshipAxisKey {
   Debt = 'debt',
   Resentment = 'resentment'
 }
+
+/** Default fallback maximum satiation when `rules.hunger.maxSatiation` is unset or zero. */
+export const DEFAULT_MAX_SATIATION = 1000;
+
+/** Canonical tag prefix for labor job passion affinities (`job:<id>`). */
+export const TAG_PREFIX_JOB = 'job:' as const;
+
+/** Canonical tag prefix for actor leisure hobbies (`hobby:<id>`). */
+export const TAG_PREFIX_HOBBY = 'hobby:' as const;
+
+/** Canonical tag prefix for creature type semantic tags (`type:<creatureType>`). */
+export const TAG_PREFIX_CREATURE_TYPE = 'type:' as const;
+
+/** Canonical tag prefix for workshop station tags (`workshop:<id>`). */
+export const TAG_PREFIX_WORKSHOP = 'workshop:' as const;
+
+/** Canonical semantic tag identifying sleepable bed furniture. */
+export const TAG_FURNITURE_BED = 'furniture:bed' as const;
+
+/** Canonical semantic tag identifying solid impassable entities. */
+export const TAG_SOLID = 'solid' as const;
+
+/** Canonical semantic tag identifying mineable terrain tiles. */
+export const TAG_MINEABLE = 'mineable' as const;
+
+/** Canonical semantic tag identifying edible consumable items. */
+export const TAG_EDIBLE = 'edible' as const;
+
+/** Canonical consumable effect type identifier that restores hunger/nourishment. */
+export const EFFECT_TYPE_SATIATE = 'satiate' as const;
+
+/** Canonical template ID representing the player actor. */
+export const PLAYER_TEMPLATE_ID = 'player' as const;
+
+/** Canonical fallback job type ID for workshop crafting. */
+export const CANONICAL_CRAFTING_JOB_ID = 'crafting' as const;
+
+/** Minimum clamped default stress delta derived from a thought's mood delta. */
+export const THOUGHT_DEFAULT_STRESS_MIN = -25;
+
+/** Maximum clamped default stress delta derived from a thought's mood delta. */
+export const THOUGHT_DEFAULT_STRESS_MAX = 25;
+
+/** Divisor converting a thought's mood delta into its default stress delta when omitted. */
+export const THOUGHT_MOOD_TO_STRESS_DIVISOR = 2;
 
 /** Canonical declarative thought slot key for freezing temperature discomfort. */
 export const THOUGHT_SLOT_FREEZING_COLD = ThoughtSlot.FreezingCold;

@@ -1,12 +1,14 @@
 import {
   DEFAULT_DESIGNATION_PRIORITY,
   DesignationValidationMode,
+  EFFECT_TYPE_SATIATE,
   JobBehaviorMode,
   JobTargetMode,
   MAX_NEED_VALUE,
   NEED_CRITICAL_THRESHOLD,
   NeedRecoveryDriver,
-  PsychologyVerb
+  PsychologyVerb,
+  TAG_EDIBLE
 } from '../constants/personality.constants.ts';
 import { addComponent, getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
 import { resolveConstructionBlueprint } from '../systems/construction.system.ts';
@@ -103,7 +105,7 @@ export function findEdibleInventoryItemId(state: Readonly<GameState>, entityId: 
     const def = item ? state.campaign.items[item.itemId] : undefined;
     const tags = (getComponent(state, itemId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
     const effectType = def?.consumable?.effectId ? state.campaign.effects[def.consumable.effectId]?.type : undefined;
-    if (def?.tags?.includes('edible') || tags.includes('edible') || effectType === 'satiate') {
+    if (def?.tags?.includes(TAG_EDIBLE) || tags.includes(TAG_EDIBLE) || effectType === EFFECT_TYPE_SATIATE) {
       return itemId;
     }
   }
@@ -199,7 +201,9 @@ function resolveHighestPriorityJobByMode(
   profile: LaborProfileComponent | undefined,
   mode: JobBehaviorMode
 ): { readonly jobId: LaborKind | undefined; readonly priority: number } {
-  const allJobs = Object.values(resolveJobTypes(state.campaign)).filter((j) => j.behaviorMode === mode);
+  const allJobs = Object.values(resolveJobTypes(state.campaign))
+    .filter((j) => j.behaviorMode === mode)
+    .sort((a, b) => a.id.localeCompare(b.id));
   let bestJobId: LaborKind | undefined;
   let bestPrio = 0;
   for (const job of allJobs) {
@@ -481,9 +485,10 @@ function produceIntentForJob(
   const dist = Math.max(Math.abs(from.x - job.targetCoord.x), Math.abs(from.y - job.targetCoord.y));
   if (dist <= 1 && from.z === job.targetCoord.z) {
     const verb = jobDef?.applyVerb ?? job.kind;
-    const isEntityTarget = jobDef?.targetMode === JobTargetMode.Entity && job.targetEntityId !== undefined;
+    const targetEntityId = job.targetEntityId;
+    const isEntityTarget = jobDef?.targetMode === JobTargetMode.Entity && targetEntityId !== undefined;
     const target = isEntityTarget
-      ? ({ type: 'entity', entityId: job.targetEntityId! } as const)
+      ? ({ type: 'entity', entityId: targetEntityId } as const)
       : ({ type: 'tile', x: job.targetCoord.x, y: job.targetCoord.y, z: job.targetCoord.z } as const);
     return {
       state,
@@ -620,6 +625,43 @@ export function selectAndReserveLaborAction(
   }
 
   return { state: nextState, intent: null };
+}
+
+/**
+ * Pure, zero-mutation SPOC query checking whether `entityId` currently has either an active labor job
+ * or at least one claimable colony job (designation, runnable workshop bill, or haul task) within `searchRadius`.
+ * Consumed by `UtilityConsiderationKind.HasAvailableJob` in `ai.system.ts`.
+ */
+export function hasAvailableLaborJobForActor(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  searchRadius: number = DEFAULT_LABOR_SEARCH_RADIUS
+): boolean {
+  const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
+  if (!pos) return false;
+
+  const profile = getComponent(state, entityId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
+  if (profile?.activeJob) {
+    const activeJob = profile.activeJob;
+    const activeJobMode = resolveJobType(state.campaign, activeJob.kind)?.behaviorMode;
+    if (activeJob.workshopEntityId !== undefined && activeJobMode === JobBehaviorMode.Craft) {
+      const billReady = resolveNextRunnableBill(state, activeJob.workshopEntityId, entityId);
+      if (billReady && billReady.mode === 'craft') return true;
+    } else if (activeJob.jobId.startsWith('desig:')) {
+      const dKey = formatDesignationKey(
+        state.currentAreaId,
+        activeJob.targetCoord.x,
+        activeJob.targetCoord.y,
+        activeJob.targetCoord.z
+      );
+      if (state.colonyState?.designations[dKey]) return true;
+    } else {
+      return true;
+    }
+  }
+
+  const from: VoxelCoord = { x: pos.x, y: pos.y, z: pos.z ?? 0 };
+  return buildCandidateJobs(state, entityId, from, searchRadius).length > 0;
 }
 
 /**

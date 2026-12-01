@@ -143,6 +143,7 @@ export async function validateEntities(campaign: Readonly<CampaignData>): Promis
     if (entity.scheduleOverrides) {
       const hoursPerDay = campaign.rules.worldClock?.hoursPerDay ?? DEFAULT_HOURS_PER_DAY;
       const festivalIds = new Set((campaign.rules.calendarFestivals ?? []).map((f) => f.id));
+      const hasTagRegistry = Object.keys(campaign.tagRegistry ?? {}).length > 0;
       entity.scheduleOverrides.forEach((block, idx) => {
         if (block.startHour >= hoursPerDay || block.endHour > hoursPerDay) {
           errors.push({
@@ -150,6 +151,21 @@ export async function validateEntities(campaign: Readonly<CampaignData>): Promis
             message: `Entity template "${entityId}" scheduleOverrides[${idx}] hours [${block.startHour}, ${block.endHour}] exceed hoursPerDay (${hoursPerDay}).`,
             path: `entities.${entityId}.scheduleOverrides[${idx}]`,
             fixSuggestion: `Keep startHour < ${hoursPerDay} and endHour <= ${hoursPerDay}.`
+          });
+        }
+        if (block.everyHours !== undefined && block.everyHours > hoursPerDay) {
+          errors.push({
+            severity: 'error',
+            message: `Entity template "${entityId}" scheduleOverrides[${idx}] everyHours (${block.everyHours}) exceeds hoursPerDay (${hoursPerDay}).`,
+            path: `entities.${entityId}.scheduleOverrides[${idx}].everyHours`,
+            fixSuggestion: `Keep everyHours <= ${hoursPerDay}.`
+          });
+        }
+        if (block.placeTag && hasTagRegistry && !campaign.tagRegistry[block.placeTag]) {
+          errors.push({
+            severity: 'warning',
+            message: `Entity template "${entityId}" scheduleOverrides[${idx}] references unregistered placeTag "${block.placeTag}".`,
+            path: `entities.${entityId}.scheduleOverrides[${idx}].placeTag`
           });
         }
         if (block.jobTypeId && !validJobTypes[block.jobTypeId]) {

@@ -13,7 +13,7 @@ import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { ensureColonyState, isResourceReservedByOther, entityResourceKey } from './job_blackboard.ts';
 import { computeCampaignCraftingStepGain } from '../psychology/preferences.system.ts';
 import { addTimedThought, resolveConfiguredThought } from '../psychology/thoughts.system.ts';
-import { THOUGHT_SLOT_CRAFTED_ITEM } from '../../constants/personality.constants.ts';
+import { CANONICAL_CRAFTING_JOB_ID, THOUGHT_SLOT_CRAFTED_ITEM } from '../../constants/personality.constants.ts';
 
 const WORKSHOP_PROXIMITY_RADIUS = 1;
 
@@ -346,7 +346,12 @@ export function advanceWorkshopBillWork(
     return { state, progressed: false, completed: false };
   }
 
-  const stepGain = computeCampaignCraftingStepGain(state, actorId, recipe.id, recipe.skillId ?? 'crafting');
+  const stepGain = computeCampaignCraftingStepGain(
+    state,
+    actorId,
+    recipe.id,
+    recipe.skillId ?? CANONICAL_CRAFTING_JOB_ID
+  );
   const hasMemory = getComponent(state, actorId, ComponentType.Memory) !== undefined;
 
   const nextProgress = targetBill.workProgress + stepGain;

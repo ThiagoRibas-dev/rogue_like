@@ -34,6 +34,7 @@ import {
   type ItemComponent,
   type LaborProfileComponent,
   type MemoryComponent,
+  type ScheduleComponent,
   type ShopComponent,
   type Thought
 } from '../types/components.types.ts';
@@ -232,6 +233,18 @@ function collectLaborJobRefsFromComponents(
   pushRef(lp.activeJob.workshopEntityId);
 }
 
+function collectSchedulePlaceRefsFromComponents(
+  comps: Readonly<Record<string, unknown>> | undefined,
+  pushRef: (id: EntityId | undefined) => void
+): void {
+  if (!comps) return;
+  const schedule = comps[ComponentType.Schedule] as ScheduleComponent | undefined;
+  if (!schedule?.boundPlaces) return;
+  for (const anchor of Object.values(schedule.boundPlaces)) {
+    pushRef(anchor.entityId);
+  }
+}
+
 function collectColonyStateRefs(
   colonyState: Readonly<ColonySimulationState> | undefined,
   pushRef: (id: EntityId | undefined) => void
@@ -246,13 +259,23 @@ function collectColonyStateRefs(
   for (const reservation of Object.values(colonyState.reservations ?? {})) {
     pushRef(reservation.workerEntityId);
   }
+  for (const byTag of Object.values(colonyState.placeAnchors ?? {})) {
+    for (const entries of Object.values(byTag)) {
+      for (const entry of entries) {
+        pushRef(entry.entityId);
+      }
+    }
+  }
 }
 
 const laborJobEntityRefCollector: ExtraEntityRefCollector = (state, entityId): ReadonlyArray<EntityId> => {
   const refs: EntityId[] = [];
-  collectLaborJobRefsFromComponents(state.components.get(entityId), (id) => {
+  const pushRef = (id: EntityId | undefined): void => {
     if (id !== undefined) refs.push(id);
-  });
+  };
+  const comps = state.components.get(entityId);
+  collectLaborJobRefsFromComponents(comps, pushRef);
+  collectSchedulePlaceRefsFromComponents(comps, pushRef);
   return refs;
 };
 
@@ -267,10 +290,12 @@ function collectExtraReferencedEntityIds(state: Readonly<GameState>): ReadonlyAr
   for (const area of state.areas.values()) {
     for (const comps of area.components.values()) {
       collectLaborJobRefsFromComponents(comps, pushRef);
+      collectSchedulePlaceRefsFromComponents(comps, pushRef);
     }
   }
   for (const record of state.persistentEntities.values()) {
     collectLaborJobRefsFromComponents(record.components, pushRef);
+    collectSchedulePlaceRefsFromComponents(record.components, pushRef);
   }
 
   return refs;
@@ -645,8 +670,12 @@ export function migrateSerializedGameState(raw: SerializedGameState): Serialized
  * @param serialized Serialized game state DTO.
  * @returns Exact UTF-8 byte size.
  */
+function measureUtf8ByteLength(json: string): number {
+  return new TextEncoder().encode(json).length;
+}
+
 export function measureSaveSizeBytes(serialized: SerializedGameState): number {
-  return new TextEncoder().encode(JSON.stringify(serialized)).length;
+  return measureUtf8ByteLength(JSON.stringify(serialized));
 }
 
 function pruneExpiredThoughtsFromComponentRecord(
@@ -919,12 +948,12 @@ export function saveGame(state: GameState): void {
   putSync(state.map.chunkGrid);
   for (const area of state.areas.values()) putSync(area.map.chunkGrid);
 
-  let serializedState = serializeGameState(state);
-  let sizeBytes = measureSaveSizeBytes(serializedState);
+  let serializedJson = JSON.stringify(serializeGameState(state));
+  let sizeBytes = measureUtf8ByteLength(serializedJson);
 
   if (sizeBytes > MAX_SAVE_SIZE_BYTES) {
-    serializedState = serializeGameState(pruneExpiredThoughtsFromState(state));
-    sizeBytes = measureSaveSizeBytes(serializedState);
+    serializedJson = JSON.stringify(serializeGameState(pruneExpiredThoughtsFromState(state)));
+    sizeBytes = measureUtf8ByteLength(serializedJson);
   }
 
   if (sizeBytes > MAX_SAVE_SIZE_BYTES) {
@@ -938,7 +967,7 @@ export function saveGame(state: GameState): void {
   }
 
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(serializedState));
+    localStorage.setItem(SAVE_KEY, serializedJson);
     void flushDirtyChunksToStore(state, scopeKey);
   } catch (err) {
     console.error('Failed to save game to localStorage', err);

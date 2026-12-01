@@ -215,15 +215,15 @@ export function DebugOverlay(): JSX.Element | null {
                     .join(', ')
                 : '';
               return (
-                <div key={`ai_dbg_${entry.id}`} style={{ marginTop: '4px' }}>
+                <div key={`ai_dbg_${entry.id}`} className="ui-debug-inspector-entry">
                   <div>{`${entry.name} (#${entry.id})`}</div>
                   {sch ? (
-                    <div style={{ marginLeft: '8px', color: 'var(--ui-text-secondary)' }}>
+                    <div className="ui-debug-inspector-detail">
                       {`↳ Schedule[${sch.templateId ?? 'custom'}]: ${sch.currentActivityId ?? 'none'}${sch.currentBlockLabel ? ` (${sch.currentBlockLabel})` : ''}${boundSummary ? ` | Places: ${boundSummary}` : ''}`}
                     </div>
                   ) : null}
                   {snap ? (
-                    <div style={{ marginLeft: '8px', color: 'var(--ui-text-secondary)' }}>
+                    <div className="ui-debug-inspector-detail">
                       <div>
                         {`↳ Utility@T${snap.turn}: chose "${snap.chosenBehaviorId}"${snap.activeActivityId ? ` [activity: ${snap.activeActivityId}]` : ''}`}
                       </div>
@@ -232,7 +232,7 @@ export function DebugOverlay(): JSX.Element | null {
                           .map((c) => `${c.kind}:${c.rawInput.toFixed(2)}->${c.curvedScore.toFixed(2)}*${c.weight}`)
                           .join(', ');
                         return (
-                          <div key={`cand_${cIdx}`} style={{ marginLeft: '10px' }}>
+                          <div key={`cand_${cIdx}`} className="ui-debug-inspector-candidate">
                             {`• ${cand.behaviorId}: ${cand.finalScore.toFixed(1)} (base ${cand.baseScore.toFixed(1)}, hyst +${cand.hysteresisApplied.toFixed(1)})${cTrace ? ` [${cTrace}]` : ''}`}
                           </div>
                         );

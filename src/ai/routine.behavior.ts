@@ -1,4 +1,4 @@
-import { MAX_NEED_VALUE, PsychologyVerb } from '../constants/personality.constants.ts';
+import { CanonicalNeedKey, MAX_NEED_VALUE, PsychologyVerb } from '../constants/personality.constants.ts';
 import {
   PLACE_TAG_HOME,
   PLACE_TAG_PATROL_ROUTE,
@@ -6,6 +6,7 @@ import {
   PLACE_TAG_TAVERN,
   ROUTINE_ANCHOR_PROXIMITY_TILES,
   ROUTINE_LEISURE_WANDER_RADIUS,
+  ROUTINE_MEAL_SATIATED_MARGIN,
   ROUTINE_PATROL_STEP_RADIUS,
   ROUTINE_WORK_SEARCH_RADIUS,
   ScheduleActivityKind
@@ -37,7 +38,7 @@ import { findEdibleInventoryItemId, selectAndReserveLaborAction } from './labor.
 import { computeHpaStepForActor } from './pathfinding_hpa.ts';
 import { wanderBehavior } from './wander.behavior.ts';
 
-function chebDist3D(a: Readonly<{ x: number; y: number }>, b: Readonly<{ x: number; y: number }>): number {
+function chebDist2D(a: Readonly<{ x: number; y: number }>, b: Readonly<{ x: number; y: number }>): number {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 }
 
@@ -108,7 +109,7 @@ function navigateTowardAnchor(
   const fromZ = pos.z ?? 0;
   const targetZ = anchor.z ?? 0;
   const arrivedDist = stopAdjacent ? 1 : ROUTINE_ANCHOR_PROXIMITY_TILES;
-  if (fromZ === targetZ && chebDist3D(pos, anchor) <= arrivedDist) {
+  if (fromZ === targetZ && chebDist2D(pos, anchor) <= arrivedDist) {
     return { state, intent: null };
   }
   const intent = buildMoveTowardAnchorIntent(state, entityId, pos, anchor, stopAdjacent);
@@ -149,7 +150,7 @@ export function selectRoutineActionWithState(
     const anchor = resolveScheduleTargetAnchor(nextState, entityId, block);
     if (anchor) {
       const fromZ = pos.z ?? 0;
-      const dist = chebDist3D(pos, anchor);
+      const dist = chebDist2D(pos, anchor);
       if (fromZ !== anchor.z || dist > 1) {
         const moveIntent = buildMoveTowardAnchorIntent(nextState, entityId, pos, anchor, true);
         if (moveIntent !== null) {
@@ -210,8 +211,8 @@ export function selectRoutineActionWithState(
         if (nav.intent !== null) return nav;
 
         const needsComp = getComponent(nextState, entityId, ComponentType.Needs) as NeedsComponent | undefined;
-        const currentNourishment = needsComp?.needs.nourishment?.current ?? MAX_NEED_VALUE;
-        if (currentNourishment < MAX_NEED_VALUE - 5) {
+        const currentNourishment = needsComp?.needs[CanonicalNeedKey.Nourishment]?.current ?? MAX_NEED_VALUE;
+        if (currentNourishment < MAX_NEED_VALUE - ROUTINE_MEAL_SATIATED_MARGIN) {
           nextState = applyRoutineMealRecovery(nextState, entityId);
         }
         return { state: nextState, intent: { type: IntentType.Wait, entityId } };
@@ -234,7 +235,7 @@ export function selectRoutineActionWithState(
         const prayIntent: Intent = {
           type: IntentType.Apply,
           entityId,
-          verb: 'pray',
+          verb: PsychologyVerb.Pray,
           target: { type: 'entity', entityId: shrineAnchor.entityId }
         };
         if (canActorPerformIntent(nextState, prayIntent)) {
@@ -259,7 +260,7 @@ export function selectRoutineActionWithState(
       if (waypoints.length > 0) {
         let wpIndex = Math.abs(schedule.patrolWaypointIndex ?? 0) % waypoints.length;
         let target = waypoints[wpIndex]!;
-        if ((pos.z ?? 0) === target.z && chebDist3D(pos, target) <= ROUTINE_ANCHOR_PROXIMITY_TILES) {
+        if ((pos.z ?? 0) === target.z && chebDist2D(pos, target) <= ROUTINE_ANCHOR_PROXIMITY_TILES) {
           wpIndex = (wpIndex + 1) % waypoints.length;
           target = waypoints[wpIndex]!;
           nextState = updateScheduleActivityMetadata(
@@ -280,7 +281,7 @@ export function selectRoutineActionWithState(
       const fallbackAnchor = resolveScheduleTargetAnchor(nextState, entityId, block, [PLACE_TAG_PATROL_ROUTE]);
       if (
         fallbackAnchor &&
-        ((pos.z ?? 0) !== fallbackAnchor.z || chebDist3D(pos, fallbackAnchor) > ROUTINE_PATROL_STEP_RADIUS)
+        ((pos.z ?? 0) !== fallbackAnchor.z || chebDist2D(pos, fallbackAnchor) > ROUTINE_PATROL_STEP_RADIUS)
       ) {
         const moveIntent = buildMoveTowardAnchorIntent(nextState, entityId, pos, fallbackAnchor, false);
         if (moveIntent !== null) {
@@ -295,7 +296,7 @@ export function selectRoutineActionWithState(
       const socialAnchor = resolveScheduleTargetAnchor(nextState, entityId, block, [PLACE_TAG_TAVERN]);
       if (socialAnchor) {
         const fromZ = pos.z ?? 0;
-        if (fromZ !== socialAnchor.z || chebDist3D(pos, socialAnchor) > ROUTINE_LEISURE_WANDER_RADIUS) {
+        if (fromZ !== socialAnchor.z || chebDist2D(pos, socialAnchor) > ROUTINE_LEISURE_WANDER_RADIUS) {
           const moveIntent = buildMoveTowardAnchorIntent(nextState, entityId, pos, socialAnchor, false);
           if (moveIntent !== null) {
             return { state: nextState, intent: moveIntent };
@@ -329,7 +330,9 @@ export function selectRoutineActionWithState(
 }
 
 /**
- * Standard {@link AIBehaviorFn} wrapper around {@link selectRoutineActionWithState}.
+ * Stateless {@link AIBehaviorFn} adapter around {@link selectRoutineActionWithState} for preview/pure callers.
+ * Stateful turn orchestrators (such as `ai.system.ts`) MUST invoke {@link selectRoutineActionWithState}
+ * directly so place bindings, patrol waypoint indices, and routine sleep/meal recovery mutations persist.
  */
 export const routineBehavior: AIBehaviorFn = (
   state: GameState,
