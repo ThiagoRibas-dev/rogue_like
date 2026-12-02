@@ -1,317 +1,331 @@
-# Implementation Plan — Milestone 208 (Phase 56): Unified `DeedReactionRule` Approval Engine, Fame/Infamy & Jurisdictional Crime/Bounty SPOC
+# Implementation Plan — Milestone 209 (Phase 56): *Elona/Elin* Worship Loop, `DeityDefinition` Registry, Edicts/Anathemas & D&D 3.5e Cleric/Paladin/Druid Enforcement
 
-> **Reference:** [docs/research_notes.md](file:///export/DownloadsSSD/Projects/Game%20Dev/rogue-like/docs/research_notes.md) & [docs/MILESTONES.md](file:///export/DownloadsSSD/Projects/Game%20Dev/rogue-like/docs/MILESTONES.md#L2783-L2792)  
-> **Status:** Drafted & Enhanced — Pending User Authorization Before Code Edits (`AGENTS.md` Golden Rule #5)
+> **Scope Reference:** `docs/MILESTONES.md` (Milestone 209) & `docs/research_notes.md`.
+> **Status:** Revised to maximize generic shared Console primitives and indirect system hooks — **NO codebase files modified prior to explicit approval (`AGENTS.md` Golden Rule #5).**
 
 ---
 
-## 1. Single-Point-of-Contact (SPOC) & Reuse Table (`Rule #23`)
+## 1. Single-Point-of-Contact (SPOC) & Reuse Table (Rule #23)
 
-| Operation / Concern | Canonical SPOC Unit | Call Sites Routed Through It | Bypass / Duplication Prevented |
+| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | :--- | :--- | :--- | :--- |
-| **Tag-conditional approval / disapproval** | **Create** `src/systems/social/deed_reaction.ts` (`matchesDeedReactionRule`, `evaluateDeedReactionRules`, `projectDeedTargetTags`) | `reputation.system.ts`, `crime.system.ts`, future M209 `religion.system.ts` | Prevents per-system `if (tag === ...)` switch chains for NPCs, Factions, Law Profiles, and Deities. |
-| **Orthogonal Fame & Infamy renown** | **Create** helpers in `src/systems/reputation.system.ts` (`recordActorRenownDelta`, `getEffectiveFame`, `getEffectiveInfamy`, `classifyFameTier`, `classifyInfamyTier`) | `evaluateWitnessedDeed`, `crime.system.ts`, `procedural_dialogue.ts`, `dnd35e_dag_adapter.ts`, `classic_ruleset.ts` | Prevents Fame/Infamy cancellation (`Rule #18`) and centralizes qualitative tier thresholds. |
-| **Deed & Universal Kill evaluation** | **Extend** `evaluateWitnessedDeed` & `processReputationOnKill` (`src/systems/reputation.system.ts`) | `death.system.ts`, `processReputationOnDamageEvents`, `social_consequences.ts` (`evaluate_deed`) | Ensures hostile kills (`act:kill_hostile` + `targetTags`) reach internal Deity/Faction edicts and Fame rules without corrupting neutral crime penalties. |
-| **Disguise Alias ID & Bounty Linking** | **Extend** `applyIdentityMask` (`disguise.system.ts`) + **Create** `linkAliasBountiesToTrueActor` (`crime.system.ts`) | `evaluateWitnessedDeed` (blown disguise), `evaluateDisguiseSuspicion`, `executeSocialAction('expose_secret')` | Eliminates split alias-to-actor bounty merge logic across stealth and social paths. |
-| **Jurisdictional Crime, Bounty & Guard Settlement** | **Create** `src/systems/crime.system.ts` (`resolveJurisdictionLawProfile`, `recordCrimeBounty`, `resolveGuardBountySettlement`, `classifyActorWantedTier`) | `evaluateWitnessedDeed`, `social_consequences.ts`, `dialogue.system.ts`, `save.ts` | Single warrant ledger (`GameState.bounties`) using canonical `currency.system.ts` & `world_time_skip.ts`. |
-| **Cartridge Renown & Target Tag Hooks** | **Extend** `RulesetContract` (`projectActorSemanticTags?`), `dnd35e_dag_adapter.ts`, `classic_ruleset.ts` | `projectDeedTargetTags`, `evaluateActorSkillCheck`, D&D 3.5e Sheet/Dialogue, Classic checks | Pure Layer B `StatModifier`s with `renownSignature` cache invalidation; zero UI/dialogue duplication. |
+| **Deity / Patron Definition Lookup** | **Create** `resolveDeityDefinition(state, deityId)` in `src/systems/religion.system.ts` (+ optional `RulesetContract.resolveDeityDefinition?`) | `religion.system.ts`, `opinion_calculator.ts`, `dnd35e_dag_adapter.ts`, `classic_stats.ts`, `invariant_enforcement.ts`, `builder_validation.ts`, `procedural_dialogue.ts` | Eliminates split lookups between `campaign.deities` (Tier 1) and `sysContent.deities` (Tier 2). |
+| **Item & Tag Affinity Scoring (Gifts + Offerings + Allies/Rivals)** | **Extract & Share** `evaluateItemTagAffinity(tagAffinities, tabooTags, itemTags)` + `evaluateDeityRelationPolarity(deity, targetTags)` in `src/systems/social/tag_affinity.ts` (reusing `PreferencesComponent` `-100..+100` scale!) | `social_action_executor.ts` (NPC gifts), `religion.system.ts` (altar offerings, allied/rival shrines, clergy compatibility), `opinion_calculator.ts` (indirect clergy/worshiper opinion!) | Eliminates bespoke `DeityOfferingRuleSchema` and separate `alliedRaces/enemyRaces/alliedFactions/enemyFactions/alliedDeities/rivalDeities` silos. |
+| **Edict & Anathema Deed Evaluation** | **Reuse** `evaluateDeedReactionRules` (`src/systems/social/deed_reaction.ts`) on `deity.deedReactionRules` | `evaluateDeedAgainstActorReligion` (`src/systems/religion.system.ts`) | Identical `DeedReactionRule[]` schema and evaluator across NPCs, LawProfiles, and Deities. |
+| **Prayer Aid, Rebuke & Apostasy Effects** | **Reuse** `executeConsequences` (`src/systems/trigger.system.ts`) + **Extend** `ConsequenceActionSchema` with generic `heal` and `perform_atonement` | `prayAtAltarOrShrine`, `adoptOrSwitchPatronDeity`, `convertRivalAltarOrShrine`, `social_consequences.ts` | Eliminates bespoke `DeityPrayerInterventionEffectSchema`; deities reuse the full Console consequence engine (`apply_status`, `heal`, `damage`, `give_item`, `spawn_entity`, `emit_event`). |
+| **Diegetic God Whispers** | **Reuse** Ruskin `DialogueSnippetRule[]` (`procedural_dialogue.ts`) + `DeedReactionRule.whisperText` | `emitDeityWhisper` helper in `religion.system.ts` | Full template interpolation, cooldowns, fact-bag predicates, and global fallbacks in `dialogue_pools.json`. |
+| **Altar Offering Item Picker** | **Reuse** `SubTargetPickerModal` (`GameState.pendingSubTargetSelection`) | `apply.system.ts` (when `offer` invoked without `toolEntityId`) -> `targeting.system.ts` | Zero bespoke altar-offering UI modal. |
+| **Shrine Desecration Fallout** | **Reuse** `evaluateWitnessedDeed` (`src/systems/reputation.system.ts`) | `convertRivalAltarOrShrine` (emits `DEED_TAG.Desecration` with `['altar', 'deity:<oldDeityId>']`) | Guarantees witnesses, law profiles, bounties, and gossip fire automatically. |
+| **Favor-Tier Layer B Boons** | **Generalize** `BondTacticalStatModifierSpecSchema` -> `Tier1StatModifierSpecSchema` (`social.ts`) + **Create** `collectActiveDeityFavorBoons` (`religion.system.ts`) | `dnd35e_dag_adapter.ts` (`religionSignature` cache key), `classic_stats.ts` | Exact same Layer B projection pattern as M207 Bond Tactical Synergies. |
+| **1-Step Alignment & Opposed Descriptor Math** | **Create** `isAlignmentWithinOneStep` & `getOpposedAlignmentDescriptors` (`src/rulesets/dnd35e/combat/invariant_scaling.ts`) | `builder_validation.ts`, `invariant_enforcement.ts`, `spell_cast_resolver.ts` | Single mathematical source of truth for the 3×3 alignment step grid (PHB p. 32–33). |
+| **Class Casting & Feature Suppression** | **Create** `isClassCastingSuppressed` & `isClassFeatureSuppressed` (`invariant_scaling.ts`), driven by `suppressedBundleIds` tokens synced by `onActorInvariantStateChangedHandler` | `spell_cast_resolver.ts`, `pool_ability_resolver.ts`, `wild_shape.ts`, `ledger_modifiers.ts`, `ledger_resource_pools.ts`, `dnd35e_ui_hotbar.ts` | Single declarative suppression gate for Ex-Cleric, Ex-Paladin, and Ex-Druid power loss. |
+| **Clergy Atonement Ritual** | **Create** `performClergyAtonementRite` (`religion.system.ts`, reusing `atoneInvariantTrack`) | `social_consequences.ts` (`perform_atonement`), `dialogue.system.ts` (`HUB_ATONEMENT_COUNSEL_NODE_ID`) | Unifies `penanceDebt` clearing, `InvariantTrackComponent` restoration, and `DEED_TAG.Atonement` emission. |
 
 ---
 
-## 2. Declarative Purity & Anti-Hardcoding Audit (`Rule #21`)
+## 2. Declarative Purity & Anti-Hardcoding Audit Table (Rule #21)
 
-| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes Litmus Test? |
+| Behavior | Rejected Imperative Shortcut | Chosen Generic / Shared Declarative Mechanism | Passes "New Content Mod" Litmus Test? |
 | :--- | :--- | :--- | :--- |
-| **Rival deity / faction kill favors** | `if (killerDeity === 'heironeous' && victimDeity === 'hextor')` in `.ts` | `DeedReactionRuleSchema` (`deedTagsAny: ['act:kill']`, `targetTagsAny: ['deity:hextor']`) + `projectDeedTargetTags` (`deity:<id>`, `faction:<id>`, `type:<id>`, `alignment:<id>`) | **Yes** |
-| **Faction crimes, fines & contraband confiscations** | Hardcoded switch on `'act:theft'` / `'act:murder'` fine amounts in `.ts` | `LawProfileDefinitionSchema` + `CrimeOffenseRuleSchema` in campaign `law_profiles.json` | **Yes** |
-| **Guard bribes & jail duration scaling** | Fixed constants ignoring settlement severity | Declarative `LawProfileDefinition` fields (`bribeMultiplier` default `0.65`, `jailTurnsPerFineUnit`, `confiscateStolenOnArrest`, `allowBribe`, `allowFineSettlement`) + contextual disposition failure reaction + Fallback Console defaults | **Yes** |
-| **Fame/Infamy/Wanted skill modifiers** | `if (skillId === 'intimidate') bonus += infamyTier * 2` inside dialogue | Campaign-configurable `rules.reputation.renownSkillModifiers` table (`RenownSkillModifierTableSchema`, with Console `DEFAULT_RENOWN_SKILL_MODIFIERS` fallback) mapped into pure Layer B `StatModifier`s (`type: 'circumstance'`, `sourcePath: 'reputation:...'`) in Cartridge | **Yes** |
-| **Guard & Renown dialogue lines** | Inline string building inside `dialogue.system.ts` | `DialogueContextFactBag` (`listener.fameTier`, `listener.infamyTier`, `listener.wantedTier`) + Stage 2 `DIALOGUE_SNIPPET_RULES` | **Yes** |
+| **Allies, Rivals, Favored Peoples & Sworn Enemies** | Separate `alliedDeities`, `rivalDeities`, `enemyRaces`, `enemyFactions` arrays & hardcoded opinion switches | Shared `tagAffinities: Record<string, number>` (`-100..+100`) + `tabooTags: string[]` (same primitive as `PreferencesComponent`), projected indirectly into `opinion_calculator.ts` & checked via `evaluateDeityRelationPolarity`! | **Yes** — handles deities, factions, races, creature types, alignments, or custom mod tags uniformly. |
+| **Weighted *Elona/Elin* Altar Offerings** | Hardcoded item-ID checks or bespoke `DeityOfferingRuleSchema` duplicating preference weights | Same `tagAffinities` (`-100..+100`) + `tabooTags` scored via shared `evaluateItemTagAffinity` SPOC (shared with NPC gifting!), plus `acceptUnmatchedOfferings` (`boolean`) and `offeringValueWeight` (`number`). | **Yes** — graduated `sacred`/`loved`/`liked`/`disliked`/`abhorred` tastes & strict altar diets authored purely via tags. |
+| **Edicts & Anathemas** | Separate edict/anathema schemas or `if (deityId === 'pelor')` | Shared `deedReactionRules: DeedReactionRule[]` (same field & schema as `LawProfileDefinition` & `MemoryComponent`) evaluated by `evaluateDeedReactionRules`. | **Yes** — any deity, concept, or philosophy authors arbitrary tag-conditional edicts/anathemas. |
+| **Prayer Aid, Rebuke & Apostasy Wrath** | Bespoke `DeityPrayerInterventionEffectSchema` (`healRatio`, `smiteDamage`, `cureDebuffIds`, ...) | Standard `ConsequenceAction[]` (`apply_status`, `heal`, `damage`, `give_item`, `spawn_entity`, `emit_event`, etc.) executed through `executeConsequences`! | **Yes** — gods can heal, bless, smite, gift relics, summon heralds, or trigger events using existing Console consequences. |
+| **Diegetic God Whispers** | Bespoke 9-key whisper string map with custom string formatting | Standard Ruskin `DialogueSnippetRule[]` (`whisperSnippets`) scored through `procedural_dialogue.ts` + optional `DeedReactionRule.whisperText`. | **Yes** — supports fact-bag conditions, cooldowns, template tokens, and campaign-wide fallbacks. |
+| **Druid Metal Armor / Shield Prohibition** | `if (itemId === 'chainmail' \|\| itemId.includes('steel'))` | `watchedRules: ['no_metal_armor_or_shield']` + `gearViolationCooldownHours: 24` in `druid.json`, reading existing `itemDef.armorStats?.isMetal === true` / `'metal'` tag. | **Yes** — darkwood/dragonhide (`isMetal: false`) automatically pass; custom metal gear triggers 24h lockout. |
+| **Cleric / Paladin / Druid Power Loss** | `if (classId === 'paladin' && fallen) blockSmite()` | `invariantProfile` on class `featureDetails` declares `suppressCastingClassId`, `suppressFeatureClassId`, `suppressFeatureCategories`, `suppressDomains`, `forbiddenDeedTags`, `forbiddenEffectTags`. | **Yes** — any custom divine/oath class gets identical revocation & atonement purely via JSON. |
 
 ---
 
-## 3. Cascading Effects Matrix (`Rule #15`)
+## 3. Cascading Effects Matrix (Rule #15)
 
 | Change | Upstream | Downstream | Lateral |
 | :--- | :--- | :--- | :--- |
-| `DeedReactionRuleSchema`, `LawProfileDefinitionSchema` (`social.ts`) | `law_profiles.json`, `entities/*.json`, M209 `deities.json` | `deed_reaction.ts`, `crime.system.ts`, `campaign_validator.ts`, `ZodFormRenderer` | `campaign.constants.ts`, `loader.ts`, `editor_config.ts`, `blank_slate_campaign.ts`, `workspace_file_service.ts`, `generate-ai-prompt-kit.ts`, `tests/_helpers/fixtures.ts` |
-| `MemoryComponent` renown fields + `IdentityMaskComponent.aliasId` + `SecretRecord.linkedAliasId` | `createDefaultMemoryComponent`, `applyIdentityMask`, `recordSecret` | `reputation.system.ts`, `crime.system.ts`, `dnd35e_dag_adapter.ts`, `classic_ruleset.ts`, `DebugOverlay.tsx`, `save.ts` | Inspect tooltip stays diegetic (zero numbers); existing `IdentityMask` tests without `aliasId` degrade safely to fallback `alias:actor_<id>` |
-| `GameState.bounties` + `CURRENT_SAVE_SCHEMA_VERSION = 4` | `crime.system.ts` (`recordCrimeBounty`, `resolveGuardBountySettlement`) | `save.ts` (`serializeGameState`, `deserializeGameState`, `computeSafeNextEntityId`, `pruneBountiesOnSave`), `DebugOverlay.tsx` | Update `deeds_secrets_hooks.test.tsx:766` & `psychology_needs_registries.test.ts:171` to expect `CURRENT_SAVE_SCHEMA_VERSION === 4` |
-| `processReputationOnKill` + `DeedEvaluationPayload` enrichment | `death.system.ts` (`processDeathSystem`) | `reputation.system.ts`, `religion.system.ts`, `dnd35e/skills/attitude_projection.ts` | Preserves non-penalizing dungeon combat when `!cfg.penalizeHostileFactions` |
-| `resolve_bounty` Consequence + Guard Dialogue Injection | `dialogue.system.ts` (`buildProceduralHubDialogueTree`, static injection) | `social_consequences.ts` -> `resolveGuardBountySettlement` -> `currency.system.ts` / `world_time_skip.ts` | `procedural_dialogue.ts` `DialogueContextFactBag` & Ruskin snippets |
-| `public/data/campaigns/{default,dnd35e-crypt,shroudgarde}/law_profiles.json` | Campaign authors & M208 fixtures | `scripts/run-validator.ts` (`ai-prompt-kit` mirror check!) | Sync `public/data/ai-prompt-kit/law_profiles.json` or `scripts/generate-ai-prompt-kit.ts` |
+| **1. `DeityDefinitionSchema` + `campaign.deities` (`deities.json`) + `DnD35DeityDefinitionSchema` (`public/data/rulesets/dnd35e/deities/*.json`)** | `loader.ts`, `system_content_loader.ts`, `DND35E_SYSTEM_CONTENT_FILES`, `workspace_file_service.ts` | `resolveDeityDefinition`, `religion.system.ts`, `opinion_calculator.ts`, `dnd35e_dag_adapter.ts`, `classic_stats.ts`, `builder_validation.ts`, `CharBuilderClassOptions.tsx`, `campaign_validator.ts`, `run-validator.ts` | `blank_slate_campaign.ts`, `tests/_helpers/fixtures.ts`, `editor_config.ts`, `scripts/generate-ai-prompt-kit.ts`, `docs/SSOT_*.md` |
+| **2. Extract `tag_affinity.ts` SPOC + merge `projectActorSemanticTags` into `collectActorSocialTags` + indirect deity affinity projection in `opinion_calculator.ts`** | `social_action_executor.ts`, `religion.system.ts`, `opinion_calculator.ts` | Clergy & devout followers automatically warm toward allied faiths/favored peoples and distrust rival faiths/sworn enemies; NPC gifts & altar offerings share identical affinity tiers | Existing opinion & gifting tests (`tests/social/`) |
+| **3. Add generic `heal` & `perform_atonement` to `ConsequenceActionSchema`** | `religion.system.ts` (interventions/wrath), `dialogue.system.ts`, campaign triggers | `trigger.system.ts`, `social_consequences.ts`, `atoneInvariantTrack`, `onActorInvariantStateChanged` | `trigger.types.ts`, `procedural_dialogue.ts`, `DebugOverlay.tsx` |
+| **4. Optional v4-compatible fields on `ReligionComponent` & `InvariantTrackEntry`** | `religion.system.ts`, `invariant_enforcement.ts`, `builder_hydrator_creation.ts` | `save.ts` (v4 backward-compatible), `DebugOverlay.tsx`, `procedural_dialogue.ts` | `world_components.types.ts`, `actor_components.types.ts`, existing save/social tests |
+| **5. `'offer'` verb (`VERBS.Offer`) + `SubTargetPickerModal` altar offering flow** | `verbs.constants.ts`, `apply.system.ts`, `targeting.system.ts` | `offerAtAltarOrShrine`, `convertRivalAltarOrShrine`, `evaluateWitnessedDeed(DEED_TAG.Desecration)` | Context menu / `getValidVerbsForTarget` |
+| **6. Favor-tier Layer B Boons (`sourcePath: "religion:<deityId>/tier:<tier>"`) + DAG `religionSignature`** | `ReligionComponent` mutations, `adoptOrSwitchPatronDeity` | `dnd35e_dag_adapter.ts` (`CachedEntityDAGEntry`), `classic_stats.ts`, HUD / Character Sheet | Mirrors M207 `bondSynergySignature` & M208 `renownSignature` |
+| **7. Declarative `DnD35InvariantProfileSchema` extensions + `suppressedBundleIds` tokens + Cleric/Paladin/Druid JSONs** | `cleric.json`, `paladin.json`, `druid.json`, `invariant_enforcement.ts`, `onDnD35eWorldHourElapsed` | `spell_cast_resolver.ts`, `pool_ability_resolver.ts`, `wild_shape.ts`, `ledger_modifiers.ts`, `ledger_resource_pools.ts`, `dnd35e_ui_hotbar.ts` | Existing Exalted/Vow tests (`tests/dnd35e/morality_vows/`) |
+| **8. Builder `ReligionComponent` hydration & Cleric 1-step deity/domain validation** | `builder_hydrator_creation.ts`, `builder_validation.ts`, `CharBuilderClassOptions.tsx` | Newly created actors with `deityId` start with live `ReligionComponent` + class `InvariantTrackComponent` | Preserves "Cleric of an Ideal" (`deityId === undefined`) per PHB p. 32 |
 
 ---
 
-## 4. Detailed Implementation Steps & Code Snippets
+## 4. Detailed Step-by-Step Implementation Plan
 
-### Step 1: Constants, Zod Schemas, Components & Save v4 Contracts
-**Files:**
-- `src/constants/reputation.constants.ts` (add renown tiers, `DEFAULT_RENOWN_SKILL_MODIFIERS`, default offense fine/jail/bribe rates, bounty cap, timed `OPINION_MOD_BRIBE_ATTEMPT_ID`)
-- `src/constants/social.constants.ts` (add `DEED_TAG.Kill`, `DEED_TAG.KillHostile`, `DEED_TAG.Necromancy`, `DEED_TAG.Bribery`, `BARK`/opinion constants)
-- `src/types/campaign/meta.ts` (add optional `RenownSkillModifierTableSchema` on `ReputationConfigSchema` so Fame/Infamy/Wanted skill modifiers are declarative & campaign-tunable)
-- `src/constants/save.constants.ts` (bump `CURRENT_SAVE_SCHEMA_VERSION = 4`, `MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 4`)
-- `src/types/campaign/social.ts` (add `DeedReactionRuleSchema`, `CrimeOffenseRuleSchema`, `LawProfileDefinitionSchema`)
-- `src/types/campaign/entity.ts` (add optional `deedReactionRules: z.array(DeedReactionRuleSchema).optional()` on `EntityTemplateSchema`)
-- `src/types/campaign.types.ts` (add `lawProfiles: z.record(z.string(), LawProfileDefinitionSchema).default({})` to `CampaignDataSchema`)
-- `src/types/components/actor_components.types.ts` (extend `MemoryComponent` with `fame?`, `infamy?`, `factionFame?`, `factionInfamy?`, `deedReactionRules?`)
-- `src/types/components/world_components.types.ts` (extend `IdentityMaskComponent` with `aliasId?`, `aliasDisplayName?`)
-- `src/types/game-state.types.ts` (add `SecretRecord.linkedAliasId?`, `BountyOffenseEntry`, `BountyRecord`, `GameState.bounties?`, `SerializedGameState.bounties?`)
-- `src/types/ruleset.types.ts` (extend `DeedEvaluationPayload` with `targetTags?`, `effectTags?`; extend `RulesetReligionDeedOutcome` with `whisperText?`; add `RulesetContract.projectActorSemanticTags?`)
-- `src/types/trigger.types.ts` (add `resolve_bounty` to `ConsequenceActionSchema`)
-- `src/types/events/interaction_events.types.ts` & `src/types/events.types.ts` (optional `BountyRecordedEvent` / `BountyResolvedEvent` if emitted cleanly)
+### Step 1: Shared Console Primitives (`tag_affinity.ts`, `social.ts`, `trigger.types.ts`, `social.constants.ts`, `campaign.deities` Registry)
 
-```ts
-// src/types/campaign/social.ts
-export const DeedReactionPolaritySchema = z.enum(['approve', 'disapprove', 'edict', 'anathema']);
-export type DeedReactionPolarity = z.infer<typeof DeedReactionPolaritySchema>;
+1. **Shared Tag Affinity SPOC (`src/systems/social/tag_affinity.ts`):**
+   - Extract and generalize `evaluateGiftTagAffinity` from `social_action_executor.ts` into a pure, shared Tier 1 SPOC usable by BOTH NPC gift-giving and altar offerings:
+     ```ts
+     export type ItemTagAffinityTier = 'sacred' | 'loved' | 'liked' | 'neutral' | 'disliked' | 'abhorred';
 
-export const DeedReactionSeveritySchema = z.enum(['minor', 'moderate', 'major', 'mortal']);
-export type DeedReactionSeverity = z.infer<typeof DeedReactionSeveritySchema>;
+     export interface ItemTagAffinityResult {
+       readonly tier: ItemTagAffinityTier;
+       readonly peakScore: number;
+       readonly matchedTabooTag?: string | undefined;
+       readonly strongestTag?: string | undefined;
+     }
 
-export const DeedReactionRuleSchema = z
-  .object({
-    id: z.string().min(1),
-    label: z.string().min(1).optional(),
-    polarity: DeedReactionPolaritySchema,
-    severity: DeedReactionSeveritySchema.default('moderate'),
-    deedTagsAny: z.array(z.string().min(1)).default([]),
-    deedTagsAll: z.array(z.string().min(1)).default([]),
-    effectTagsAny: z.array(z.string().min(1)).default([]),
-    targetTagsAny: z.array(z.string().min(1)).default([]),
-    targetTagsAll: z.array(z.string().min(1)).default([]),
-    targetTagsNone: z.array(z.string().min(1)).default([]),
-    opinionDelta: z.number().int().default(0),
-    standingDelta: z.number().int().default(0),
-    fameDelta: z.number().int().default(0),
-    infamyDelta: z.number().int().default(0),
-    favorDelta: z.number().int().default(0),
-    penanceAdded: z.number().int().nonnegative().default(0),
-    axisDeltas: z.record(z.string(), z.number().int()).optional(),
-    addsPersonalGrudge: z.boolean().default(false),
-    whisperText: z.string().min(1).optional(),
-    barkText: z.string().min(1).optional()
-  })
-  .strict();
-export type DeedReactionRule = z.infer<typeof DeedReactionRuleSchema>;
+     export function evaluateItemTagAffinity(
+       tagAffinities: Readonly<Record<string, number>>,
+       tabooTags: ReadonlyArray<string>,
+       itemTags: ReadonlyArray<string>
+     ): ItemTagAffinityResult;
 
-export const CrimeOffenseRuleSchema = z
-  .object({
-    id: z.string().min(1),
-    label: z.string().min(1),
-    deedTagsAny: z.array(z.string().min(1)).min(1),
-    targetTagsNone: z.array(z.string().min(1)).default([]),
-    baseFineUnits: z.number().int().nonnegative().default(50),
-    infamyDelta: z.number().int().nonnegative().default(10),
-    arrestable: z.boolean().default(true),
-    confiscateStolen: z.boolean().default(true),
-    allowFineSettlement: z.boolean().default(true),
-    allowBribe: z.boolean().default(true),
-    jailTurnsOverride: z.number().int().positive().optional()
-  })
-  .strict();
-export type CrimeOffenseRule = z.infer<typeof CrimeOffenseRuleSchema>;
+     export type RelationPolarity = 'allied' | 'neutral' | 'rival';
 
-export const RenownTierSkillBonusSchema = z
-  .object({
-    diplomacy: z.number().int().default(0),
-    gatherInformation: z.number().int().default(0),
-    intimidate: z.number().int().default(0)
-  })
-  .strict();
+     export function evaluateDeityRelationPolarity(
+       deity: Pick<DeityDefinition, 'tagAffinities' | 'tabooTags'>,
+       targetTags: ReadonlyArray<string>
+     ): { readonly polarity: RelationPolarity; readonly score: number };
+     ```
+   - Named threshold constants in `src/constants/social.constants.ts` (Rule #12):
+     - `TAG_AFFINITY_SACRED_MIN = 70` (triggers `'sacred'` offering & rival altar takeover eligibility!)
+     - `TAG_AFFINITY_ABHORRED_MAX = -40` (triggers `'abhorred'` sacrilege alongside `tabooTags`)
+     - `DEITY_RELATION_ALLIED_MIN = 25` (`tagAffinities['deity:<otherId>'] >= 25` -> allied faith!)
+     - `DEITY_RELATION_RIVAL_MAX = -25` (`<= -25` or in `tabooTags` -> rival faith!)
+     - `DEITY_OFFERING_BASE_FAVOR = 6`, `DEITY_OFFERING_FAVOR_SCALE_DIVISOR = 4`, `DEITY_OFFERING_VALUE_DIVISOR = 25`, `DEITY_OFFERING_MAX_VALUE_BONUS = 10`, `DEITY_OFFERING_ABHORRED_PENANCE = 15`, `DEITY_OFFERING_DISLIKED_FAVOR_PENALTY = -6`
+     - `DEITY_PRAYER_INTERVENTION_DEFAULT_COOLDOWN_TURNS = 200`
+     - `DEITY_ALTAR_TAKEOVER_DESECRATION_SEVERITY = 70`
+     - `DEITY_CLERGY_OPINION_AFFINITY_WEIGHT = 0.2` / `DEITY_DEVOUT_OPINION_AFFINITY_WEIGHT = 0.1`
+     - `DEED_TAG`: add `DesecrateNature: 'act:desecrate_nature'`, `PoisonUse: 'act:poison_use'`, `Betrayal: 'act:betrayal'`, `Apostasy: 'act:apostasy'`.
+2. **Unified `DeityDefinitionSchema` (`src/types/campaign/social.ts`):**
+   - Generalize `BondTacticalStatModifierSpecSchema` -> `Tier1StatModifierSpecSchema` (exporting `BondTacticalStatModifierSpecSchema = Tier1StatModifierSpecSchema` as a backward-compatible alias!).
+   - Author lean, ultra-reusable `DeityDefinitionSchema` composing ONLY shared Console primitives:
+     ```ts
+     export const PatronKindSchema = z.enum(['deity', 'pantheon', 'philosophy', 'spirit', 'patron']);
 
-export const RenownSkillModifierTableSchema = z
-  .object({
-    fame: z.record(z.string().min(1), RenownTierSkillBonusSchema).optional(),
-    infamy: z.record(z.string().min(1), RenownTierSkillBonusSchema).optional(),
-    wanted: z.record(z.string().min(1), RenownTierSkillBonusSchema).optional()
-  })
-  .strict();
+     export const DeityFavorTierKeySchema = z.enum(['favored', 'chosen']);
 
-// Attached to `ReputationConfigSchema` (`src/types/campaign/meta.ts`):
-// `renownSkillModifiers: RenownSkillModifierTableSchema.optional()`
-// Cartridge falls back to `DEFAULT_RENOWN_SKILL_MODIFIERS` (`+1/+2/+3` across known/renowned/legendary Diplomacy+Gather Info and shady/feared/notorious Intimidate, with `-1/-2` Diplomacy drag at feared/notorious).
+     export const DeityFavorTierBoonSchema = z
+       .object({
+         label: z.string().min(1),
+         dnd35eModifiers: z.array(Tier1StatModifierSpecSchema).default([]),
+         classicAttackBonus: z.number().int().default(0),
+         classicDefenseBonus: z.number().int().default(0),
+         grantedTags: z.array(z.string().min(1)).default([])
+       })
+       .strict();
 
-export const LawProfileDefinitionSchema = z
-  .object({
-    id: z.string().min(1),
-    name: z.string().min(1),
-    factionId: z.string().min(1),
-    areaIds: z.array(z.string().min(1)).default([]),
-    guardTagsAny: z.array(z.string().min(1)).default(['role:guard', 'guard']),
-    bribeMultiplier: z.number().positive().default(0.65),
-    bribeBaseDc: z.number().int().positive().default(15),
-    jailTurnsPerFineUnit: z.number().nonnegative().default(4),
-    minJailTurns: z.number().int().positive().default(120),
-    offenses: z.array(CrimeOffenseRuleSchema).default([]),
-    deedReactionRules: z.array(DeedReactionRuleSchema).default([])
-  })
-  .strict();
-export type LawProfileDefinition = z.infer<typeof LawProfileDefinitionSchema>;
-```
-
-```ts
-// src/types/game-state.types.ts
-export interface BountyOffenseEntry {
-  readonly offenseId: string;
-  readonly label: string;
-  readonly deedTags: ReadonlyArray<string>;
-  readonly fineUnits: number;
-  readonly recordedTurn: number;
-  readonly areaId?: string | undefined;
-}
-
-export type WantedTier = 'none' | 'petty' | 'wanted' | 'notorious' | 'marked_for_capture';
-
-export interface BountyRecord {
-  readonly bountyId: string;
-  readonly jurisdictionId: string;
-  readonly factionId: string;
-  /** True `EntityId` when unmasked or exposed; omitted while isolated to an unblown `IdentityMaskComponent` alias. */
-  readonly offenderEntityId?: EntityId | undefined;
-  /** Persistent mask alias ID when committed disguised (`IdentityMaskComponent.aliasId`). */
-  readonly aliasId?: string | undefined;
-  readonly aliasDisplayName?: string | undefined;
-  readonly totalFineUnits: number;
-  readonly arrestable: boolean;
-  readonly confiscateStolen: boolean;
-  readonly allowFineSettlement: boolean;
-  readonly allowBribe: boolean;
-  readonly offenses: ReadonlyArray<BountyOffenseEntry>;
-  readonly lastUpdatedTurn: number;
-  readonly status: 'active' | 'cleared_fine' | 'cleared_bribe' | 'cleared_jail';
-}
-```
-
-### Step 2: Create Tier 1 `DeedReactionRule` SPOC (`src/systems/social/deed_reaction.ts`)
-Pure evaluation & Layer A target semantic tag projection reusable across NPCs, Factions/Laws, and M209 Deities:
-
-```ts
-// src/systems/social/deed_reaction.ts
-export function projectDeedTargetTags(
-  state: Readonly<GameState>,
-  targetEntityId?: EntityId,
-  targetFactionId?: string
-): ReadonlyArray<string> {
-  const tags = new Set<string>();
-  if (targetFactionId) {
-    tags.add(`faction:${targetFactionId}`);
-  }
-  if (targetEntityId === undefined) return Array.from(tags);
-
-  const entityFaction = (getComponent(state, targetEntityId, ComponentType.Faction) as FactionComponent | undefined)
-    ?.factionId;
-  if (entityFaction) tags.add(`faction:${entityFaction}`);
-
-  const religion = getComponent(state, targetEntityId, ComponentType.Religion) as ReligionComponent | undefined;
-  if (religion?.deityOrPatronId) {
-    tags.add(`deity:${religion.deityOrPatronId}`);
-  }
-
-  const tagsComp = getComponent(state, targetEntityId, ComponentType.Tags) as TagsComponent | undefined;
-  for (const t of tagsComp?.tags ?? []) {
-    tags.add(t);
-  }
-
-  const cartridgeTags = getActiveRuleset(state as GameState).projectActorSemanticTags?.(state, targetEntityId) ?? [];
-  for (const ct of cartridgeTags) {
-    tags.add(ct);
-  }
-  return Array.from(tags);
-}
-
-export function evaluateDeedReactionRules(
-  rules: ReadonlyArray<DeedReactionRule>,
-  deedTags: ReadonlyArray<string>,
-  effectTags: ReadonlyArray<string> = [],
-  targetTags: ReadonlyArray<string> = []
-): DeedReactionAggregate {
-  const deedSet = new Set(deedTags);
-  const effectSet = new Set(effectTags);
-  const targetSet = new Set(targetTags);
-  // Filter each rule by deedTagsAny/All, effectTagsAny, targetTagsAny/All/None, and sum signed deltas + messages.
-}
-```
-
-### Step 3: Extend `reputation.system.ts`, `disguise.system.ts` & `death.system.ts`
-1. **Non-canceling Fame & Infamy helpers (`src/systems/reputation.system.ts`):**
-   - `recordActorRenownDelta(state, actorId, { fameDelta, infamyDelta, factionId? })`: updates `fame` (positive renown) and `infamy` (negative notoriety) monotonically via `Math.max(0, ...)` without ever letting Fame subtract from Infamy or vice-versa. Also updates `factionFame[factionId]` / `factionInfamy[factionId]`.
-   - `getEffectiveFame(state, actorId, factionId?)` / `getEffectiveInfamy(...)` + `classifyFameTier` / `classifyInfamyTier` (`obscure | known | renowned | legendary` & `clean | shady | feared | notorious`).
-2. **Disguise Alias Isolation (`src/systems/disguise.system.ts`):**
-   - `applyIdentityMask` populates `aliasId` (`mask_${actorId}_${disguisedAsFactionId}_${state.globalTurn ?? 0}`) & optional `aliasDisplayName`.
-3. **Wire Unified `DeedReactionRule`, Renown, Alias-Aware Bounty & Universal Kill Routing (`src/systems/reputation.system.ts` & `src/systems/death.system.ts`):**
-   - In `evaluateWitnessedDeed`:
-     - Compute `targetTags = projectDeedTargetTags(nextState, deed.targetEntityId, deed.targetFactionId)` and include `{ targetTags, effectTags }` inside `deedPayload`.
-     - If `deed.targetFactionId` has a matching `LawProfileDefinition`, evaluate `lawProfile.deedReactionRules` via `evaluateDeedReactionRules`; for each living witness carrying `deedReactionRules` (on `MemoryComponent` or `EntityTemplate`), evaluate witness rules via `evaluateDeedReactionRules` and apply `opinionDelta`, `axisDeltas`, `addsPersonalGrudge`, `fameDelta`/`infamyDelta`, and `barkText`.
-     - Apply base Fame / Infamy deltas (`positive` deed -> `fameDelta`, `negative` crime -> `infamyDelta` only when unmasked / blown or non-public witness rules match, keeping masked crimes out of public Fame/Infamy until blown/exposed).
-     - **Important Fix for Witnessed Disguised Crime (M208):** When `witnessIds.length > 0 && deed.polarity === 'negative'` AND the actor wears an unblown `IdentityMaskComponent` whose suspicion stays `< maxSuspicion`:
-       - Still file any matching jurisdictional `BountyRecord` strictly under `aliasId` (isolated from true `actorId`), and attach `linkedAliasId: mask.aliasId` if a crime Secret is recorded!
-       - If `nextSuspicion >= maxSuspicion` (disguise blown!), call `linkAliasBountiesToTrueActor(nextState, mask.aliasId, deed.actorId)`.
-   - In `processReputationOnKill(state, victimId, killerId)`:
-     - Resolve whether `victimId` was hostile (`matrixRel === 'hostile' || victimAttitude === 'hostile'`).
-     - If **non-hostile** (or `cfg.penalizeHostileFactions`): route through `applyReputationCrime` (`act:kill`, `act:kill_nonhostile`, `act:murder`).
-     - If **hostile** and `!cfg.penalizeHostileFactions`: still invoke `evaluateWitnessedDeed(state, { actorId: killerId, targetEntityId: victimId, targetFactionId: victimFaction, deedTags: [DEED_TAG.Kill, DEED_TAG.KillHostile], severity: DEED_KILL_SEVERITY, polarity: 'positive', isKill: true, skipStandingPenalty: true, skipWitnessCrimeGrudge: true, createSecretIfUnexposed: false })` so M208 faction vendettas / heroic Fame and M209 rival-religion edicts (*Heironeous vs. Hextor*) fire on dungeon kills!
-
-### Step 4: Create `src/systems/crime.system.ts` & Wire `expose_secret`
-**File:** `src/systems/crime.system.ts`
-- `resolveJurisdictionLawProfile(state, factionId?, areaId?)`
-- `recordCrimeBounty(state, input)` -> creates or merges into active `BountyRecord` keyed by `${jurisdictionId}::${aliasId ?? offenderEntityId}`; handles alias-isolation automatically.
-- `linkAliasBountiesToTrueActor(state, aliasId, trueEntityId)` -> merges any active alias `BountyRecord`s onto `trueEntityId` (updating `offenderEntityId` and deduplicating into existing true-actor jurisdiction warrant if one already exists!).
-- Hook `linkAliasBountiesToTrueActor` into:
-  1. Disguise blown branch in `reputation.system.ts` & `evaluateDisguiseSuspicion` in `disguise.system.ts`.
-  2. `expose_secret` branch in `src/systems/social/social_action_executor.ts` when `chosenSecret.linkedAliasId` is defined!
-- `getActiveBountiesForActor(state, actorId)` (checks true `offenderEntityId` **or**, when actor currently wears an unblown mask, its `aliasId` for visible warrant checks!).
-- `getEffectiveActorBountiesForGuard(state, actorId)`: resolves active bounty in the guard's jurisdiction matching either the actor's visible unblown `aliasId` (if masked) or `actorId` (if unmasked).
-- `classifyActorWantedTier(totalFineUnits)`: returns `'none' | 'petty' | 'wanted' | 'notorious' | 'marked_for_capture'`.
-- `resolveGuardBountySettlement(state, actorId, guardId, jurisdictionId, mode: 'pay_fine' | 'bribe' | 'serve_jail', options?: { forcedRoll?: number })`:
-  - `'pay_fine'`: checks `getEntityCurrencyBalance >= totalFineUnits`, debits via `addEntityCurrency(state, actorId, -totalFineUnits)`, optional stolen-tagged item confiscation, marks `BountyRecord.status = 'cleared_fine'`. **Does NOT erase `MemoryComponent.infamy` or witness `grudges`.**
-  - **Three-Way Settlement Tradeoff:**
-    - `'pay_fine'`: `100%` fine gold cost, safe settlement, confiscates tagged stolen goods, blocked when active warrant includes non-finable capital offenses.
-    - `'bribe'`: `bribeCost = Math.round(totalFineUnits * lawProfile.bribeMultiplier)` (`0.65` default — cheaper than paying full fine), avoids stolen-item confiscation, and can settle arrest-only warrants with corruptible guards. Runs Diplomacy/Bluff or Console skill contest against `lawProfile.bribeBaseDc` (scaled by guard honesty/values). On success, marks `status = 'cleared_bribe'`; leaves `infamy` & grudges intact. On failure, **never** hardcodes instant hostility: applies a timed `OPINION_MOD_BRIBE_ATTEMPT_ID` opinion penalty (heavier on fail-by-5+ or high-honesty/lawful guards via `MemoryComponent.values`) + `Resentment` axis delta + optional `act:bribery` deed, letting `resolveEffectiveActorAttitude` flip to `'hostile'` contextually only if guard disposition crosses the hostile threshold (otherwise the bribe is rejected and `[Pay Fine]` / `[Submit to Arrest]` remain available).
-    - `'serve_jail'`: `0` gold, computes `jailTurns = offenseOverride ?? Math.max(lawProfile.minJailTurns, totalFineUnits * lawProfile.jailTurnsPerFineUnit)`, calls `advanceWorldTimeBulk(state, jailTurns, actorId)` + confiscates flagged stolen items + marks `status = 'cleared_jail'`. Leaves `infamy` & grudges intact.
-- `collectBountyEntityIds` & `pruneBountiesOnSave` for `src/core/save.ts`.
-
-### Step 5: Guard Dialogue Options, `DialogueContextFactBag` & `DebugOverlay`
-1. `src/types/trigger.types.ts` & `src/systems/trigger/social_consequences.ts`:
-   - Add `{ type: 'resolve_bounty', mode: 'pay_fine' | 'bribe' | 'serve_jail', jurisdictionId?: string }` consequence handler calling `resolveGuardBountySettlement`.
-2. `src/systems/dialogue.system.ts`:
-   - Add `canOfferGuardWarrantOptions(state, listenerId, npcEntityId)` checking `isActorGuard(state, npcEntityId)` and `getEffectiveActorBountiesForGuard(state, listenerId, npcEntityId)`.
-   - Inject `[Address Active Warrant...]` node (`__hub_guard_warrant__`) with `[Pay Fine (...)]`, `[Attempt Bribe (...)]`, `[Submit to Arrest (... days/hours)]`, `[Back]` into BOTH `buildProceduralHubDialogueTree` and `injectProceduralSocialBranchIntoStaticTree`.
-3. `src/systems/social/procedural_dialogue.ts`:
-   - Populate `listener.fame`, `listener.infamy`, `listener.fameTier`, `listener.infamyTier`, `listener.wantedTier`, `listener.activeBountyFine` inside `buildDialogueContextFactBag`.
-   - Add Ruskin contextual guard & renown snippets (`slot_opener_guard_wanted`, `slot_opener_renowned_hero`, `slot_opener_infamous_villian`, `guard_bounty_settled_*`).
-4. `src/rendering/ui/modals/DebugOverlay.tsx`:
-   - Add `Fame`, `Infamy`, per-faction renown, and active/cleared `GameState.bounties` sections strictly inside `DebugOverlay.tsx` (keep `inspect_tooltip.ts` 100% free of raw numbers).
-
-### Step 6: Cartridge Modifier Channels & `projectActorSemanticTags`
-1. `src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts`:
-   - Extract helper `collectRenownAndWantedModifiers(state, entityId)` reading `state.campaign.rules.reputation?.renownSkillModifiers ?? DEFAULT_RENOWN_SKILL_MODIFIERS` and emitting `StatModifier`s with `type: 'circumstance'` and `sourcePath: 'reputation:renown/<tier>' | 'crime:wanted/<tier>'`:
-     - Default table grants `fameTier === 'known' | 'renowned' | 'legendary'` -> `+1 / +2 / +3` `circumstance` to `skill:diplomacy` and `skill:gather_information`, and `infamyTier === 'shady' | 'feared' | 'notorious'` -> `+1 / +2 / +3` `circumstance` to `skill:intimidate` (with `-1 / -2` `skill:diplomacy` drag at `feared` / `notorious`), while any campaign can override tiers/values declaratively via `rules.reputation.renownSkillModifiers`.
-     - Note on D&D 3.5e stacking: same-type `'circumstance'` modifiers **stack** unless sharing identical `sourceId` (and we'll use distinct `'reputation_fame'`, `'reputation_infamy'`, `'crime_wanted'` sourceIds!).
-   - Add `renownSignature: string` (`${fame}:${infamy}:${wantedTier}`) to `CachedEntityDAGEntry` so `evaluateDnD35eEntityDAG` invalidates immediately when Fame, Infamy, or Bounty state changes.
-   - Implement `projectDnD35eActorSemanticTags(state, entityId)` returning `type:<creatureType>`, `subtype:<s >`, `alignment:<code>` and wire into `dnd35eRulesetContract.projectActorSemanticTags`.
-2. `src/rulesets/classic/classic_ruleset.ts`:
-   - Wire `getActorSkillModifier` (Classic renown charisma/intimidation channel for bribe/persuade/intimidate) and optional renown annotation inside `evaluateClassicTradePriceModifier` when Fame/Infamy reaches notable tiers.
-
-### Step 7: Loader, Editor, Validator, Save v4 & Campaign `law_profiles.json`
-1. Wire `lawProfiles` (`law_profiles.json`) cleanly across `campaign.constants.ts`, `loader.ts`, `blank_slate_campaign.ts`, `workspace_file_service.ts`, `editor_config.ts`, `scripts/run-validator.ts`, `scripts/generate-ai-prompt-kit.ts`, and `tests/_helpers/fixtures.ts`.
-2. Wire `GameState.bounties` serialization/deserialization, `collectBountyEntityIds` into `computeSafeNextEntityId`, and `pruneBountiesOnSave` in `src/core/save.ts` at Save Schema `v4`.
-3. Add starter `law_profiles.json` in `public/data/campaigns/default/law_profiles.json` (mirrored to `public/data/ai-prompt-kit/law_profiles.json`), `public/data/campaigns/dnd35e-crypt/law_profiles.json`, and `public/data/campaigns/shroudgarde/law_profiles.json` covering standard `town` offenses (`act:theft`, `act:murder`, `act:assault`, `act:necromancy`, `act:desecration`) + heroic `act:kill_hostile` renown reward rule.
-
-### Step 8: Live Tests, SSOT Sync & Verification
-1. Create `tests/social/deed_reactions_fame_crime.test.tsx` (`Rule #22` live pipeline):
-   - Evaluates `DeedReactionRule` matching `deedTagsAny`, `effectTagsAny`, and `targetTagsAny` (including hostile kill with `deity:hextor` + `type:undead` projecting via `projectDeedTargetTags`).
-   - Verifies orthogonal non-canceling **Fame** and **Infamy**.
-   - Verifies disguised crime isolates `BountyRecord` under `IdentityMaskComponent.aliasId`, then `executeSocialAction('expose_secret')` & blown disguise link alias bounties to the true `EntityId`.
-   - Verifies Guard `[Address Active Warrant...]` fine, bribe, and jail settlement (`advanceWorldTimeBulk`) clear active bounties while preserving `infamy` and witness `grudges`.
-   - Verifies `DialogueContextFactBag` tiers, Ruskin openers, D&D 3.5e DAG skill modifiers + cache invalidation, `DebugOverlay` SSR, and Save `v4` round-trip (`v3` throws `IncompatibleSaveVersionError`).
-2. Update the two existing `CURRENT_SAVE_SCHEMA_VERSION` tests (`tests/social/deeds_secrets_hooks.test.tsx:766`, `tests/social/psychology_needs_registries.test.ts:171`) to assert `4`.
-3. Register `src/systems/social/deed_reaction.ts` and `src/systems/crime.system.ts` in `docs/ssot/ssot_console.json`, run `bun scripts/map-codebase.ts`, and pass all 8 stages of `./verify.sh`.
+     export const DeityDefinitionSchema = z
+       .object({
+         id: z.string().min(1),
+         name: z.string().min(1),
+         title: z.string().min(1).optional(),
+         patronKind: PatronKindSchema.default('deity'),
+         description: z.string().min(1).optional(),
+         symbol: z.string().min(1).optional(),
+         portfolio: z.string().min(1).optional(),
+         allowedAlignments: z.array(z.string().min(1)).optional(),
+         /**
+          * Unified `-100..+100` affinity map (same primitive as `PreferencesComponent.tagAffinities`)
+          * encoding allied/rival deities (`deity:*`), favored/enemy factions/races/types (`faction:*`,
+          * `race:*`, `type:*`, `alignment:*`), AND weighted altar offering tastes (`healing`, `sun`,
+          * `food`, `scroll`, `metal`, `category:weapon`, etc.).
+          */
+         tagAffinities: z.record(z.string(), z.number().int().min(-100).max(100)).default({}),
+         /** Hard taboos & abhorrences (same primitive as `PreferencesComponent.tabooTags`). */
+         tabooTags: z.array(z.string().min(1)).default([]),
+         /** Optional strict Elona-style diet: if false, unmatched offerings are politely refused without consumption. */
+         acceptUnmatchedOfferings: z.boolean().default(true),
+         /** Multiplier scaling item base value into offering favor (0 disables value scaling). */
+         offeringValueWeight: z.number().nonnegative().default(1),
+         /** Unified edicts & anathemas (same `DeedReactionRule[]` schema as `LawProfileDefinition` & `MemoryComponent`). */
+         deedReactionRules: z.array(DeedReactionRuleSchema).default([]),
+         /** Layer B passive favor-tier boons (`sourcePath: "religion:<deityId>/tier:<tier>"`). */
+         favorTierBoons: z.partialRecord(DeityFavorTierKeySchema, DeityFavorTierBoonSchema).default({}),
+         /** Rival shrine conversion rules. */
+         altarTakeover: z
+           .object({
+             allowed: z.boolean().default(true),
+             minFavorTier: z.enum(['neutral', 'favored', 'chosen']).default('favored'),
+             favorBonusOnSuccess: z.number().int().nonnegative().default(15),
+             desecrationSeverity: z.number().int().positive().default(70)
+           })
+           .strict()
+           .optional(),
+         /** Cooldown-gated prayer interventions executing standard Console `ConsequenceAction[]`! */
+         prayerInterventions: z
+           .object({
+             cooldownTurns: z.number().int().positive().default(200),
+             favoredAid: z.array(ConsequenceActionSchema).default([]),
+             chosenAid: z.array(ConsequenceActionSchema).default([]),
+             anathemaRebuke: z.array(ConsequenceActionSchema).default([])
+           })
+           .strict()
+           .optional(),
+         /** Apostasy & shrine-desecration wrath executing standard Console `ConsequenceAction[]`! */
+         apostasyWrath: z
+           .object({
+             durationTurns: z.number().int().positive().default(100),
+             consequences: z.array(ConsequenceActionSchema).default([])
+           })
+           .strict()
+           .optional(),
+         /** Diegetic god whispers reusing standard Ruskin `DialogueSnippetRule[]`! */
+         whisperSnippets: z.array(DialogueSnippetRuleSchema).default([])
+       })
+       .strict();
+     ```
+   - Wire `deities: z.record(z.string(), DeityDefinitionSchema).default({})` across `campaign.types.ts`, `campaign.constants.ts`, `loader.ts`, `blank_slate_campaign.ts`, `workspace_file_service.ts`, `editor_config.ts`, `campaign_validator.ts`, `run-validator.ts`, and `tests/_helpers/fixtures.ts`.
+3. **Generic Console Consequences (`src/types/trigger.types.ts` + `src/systems/trigger.system.ts` / `social_consequences.ts`):**
+   - Add two general-purpose, non-deity-specific `ConsequenceAction` variants:
+     ```ts
+     z.object({
+       type: z.literal('heal'),
+       targetId: z.string().optional(),
+       amount: z.number().int().nonnegative().optional(),
+       ratio: z.number().min(0).max(1).optional(),
+       cureStatusIds: z.array(z.string().min(1)).optional()
+     }),
+     z.object({
+       type: z.literal('perform_atonement')
+     })
+     ```
+   - `heal` restores HP (capped at `maxHp`, routing via `FighterComponent` / `applyDnD35eHealingToActor` when applicable) and removes listed `cureStatusIds` from `StatusEffectsComponent` — reusable across shrines, dialogue healers, potions, and deity aid!
+4. **Backward-Compatible Component & Contract Extensions:**
+   - `ReligionComponent` (`world_components.types.ts`): add optional `lastPrayerInterventionTurn?`, `lastAltarTakeoverTurn?`, `formerDeityIds?`, `wrathUntilTurnByDeity?`.
+   - `InvariantTrackEntry` (`actor_components.types.ts`): add optional `lockedUntilTurn?`, `requiresAtonement?`.
+   - `RulesetContract` (`ruleset.types.ts`): add optional `resolveDeityDefinition?(state: Readonly<GameState>, deityId: string): DeityDefinition | undefined`.
 
 ---
 
-## 5. Confirmed Design Decisions
+### Step 2: Indirect Social Opinion Hooks (`opinion_calculator.ts` & `social_action_executor.ts`)
 
-1. **Declarative Fame / Infamy Circumstance Bonus Table:** Approved `+1 / +2 / +3` defaults across `known / renowned / legendary` (`Diplomacy` & `Gather Information`) and `shady / feared / notorious` (`Intimidate`, with `-1 / -2` `Diplomacy` drag at `feared` / `notorious`), backed by `ReputationConfigSchema.renownSkillModifiers` (`RenownSkillModifierTableSchema` in `src/types/campaign/meta.ts`) with `DEFAULT_RENOWN_SKILL_MODIFIERS` fallback so every campaign can tune modifiers declaratively.
-2. **Bribe Tradeoff & Contextual Failure Hostility:** Approved `bribeMultiplier` default of `0.65` (cheaper than `pay_fine`, avoids stolen-item confiscation, settles arrest-only warrants on corruptible guards) and contextual failure handling: failed bribes apply a timed `OPINION_MOD_BRIBE_ATTEMPT_ID` opinion penalty (heavier on fail-by-5+ or high-honesty/lawful guards via `MemoryComponent.values`) + `Resentment` axis delta + optional `act:bribery` deed, letting `resolveEffectiveActorAttitude` flip to `'hostile'` naturally only when contextual disposition drops below the hostile threshold.
-3. **Starter `law_profiles.json` Defaults:** Approved shipping baseline `town` crime offenses (`act:theft`, `act:murder`, `act:assault`, `act:necromancy`, `act:desecration`) and a baseline heroic `act:kill_hostile` Fame reward rule in `default`, `dnd35e-crypt`, and `shroudgarde`.
+1. **`collectActorSocialTags` (`opinion_calculator.ts:200`):**
+   - Merge Cartridge semantic tags from `getActiveRuleset(state as GameState)?.projectActorSemanticTags?.(state as GameState, entityId)` so `race:*`, `type:*`, `subtype:*`, and `alignment:*` automatically participate in **all** `PreferencesComponent` and `DeityDefinition` affinity checks!
+2. **Indirect Read-Time Deity Affinity Projection (`opinion_calculator.ts:608`):**
+   - Alongside existing same-deity piety standing (`SHARED_DEITY_*`), when `observerRel` resolves to a `DeityDefinition` (and observer is clergy — `tags` contains `'role:clergy'` / `'clergy'` — or devout at `'favored'` / `'chosen'` tier):
+     - Evaluate `observerDeity.tagAffinities` and `observerDeity.tabooTags` against `targetTags` (scaled by `DEITY_CLERGY_OPINION_AFFINITY_WEIGHT` or `DEITY_DEVOUT_OPINION_AFFINITY_WEIGHT`, skipping `deity:<sameId>` which is already scored by the shared-deity block).
+     - Result: Clerics of Corellon automatically warm to elves & Ehlonna worshipers and distrust orcs & Gruumsh worshipers; Clerics of Pelor automatically despise undead & Nerull worshipers — **zero hardcoded inter-faith tables, zero stale state on apostasy!**
+3. **Reuse Shared `evaluateItemTagAffinity` in `social_action_executor.ts`:**
+   - Refactor `evaluateGiftTagAffinity` (`social_action_executor.ts:892`) to delegate directly to the shared `evaluateItemTagAffinity` SPOC (mapping `'sacred' | 'loved' -> 'loved'`, `'abhorred' | 'disliked' -> 'disliked'`, `'liked' | 'neutral' -> 'liked'`), preserving 100% existing NPC gifting behavior while eliminating duplicate code.
+
+---
+
+### Step 3: Core Religion Engine (`src/systems/religion.system.ts`)
+
+Upgrade `src/systems/religion.system.ts` with canonical SPOCs built purely on the shared primitives:
+1. **`resolveDeityDefinition(state, deityId)`:** Checks `state.campaign.deities[deityId] ?? getActiveRuleset(state)?.resolveDeityDefinition?.(state, deityId)`.
+2. **`emitDeityWhisper(state, actorId, deity, category, fallbackText)`:**
+   - Scores `deity.whisperSnippets` + campaign `dialoguePools` matching `category` (e.g., `'deity_whisper_edict'`, `'deity_whisper_anathema'`, `'deity_whisper_offering_sacred'`, `'deity_whisper_offering_loved'`, `'deity_whisper_offering_rejected'`, `'deity_whisper_offering_abhorred'`, `'deity_whisper_prayer_aid'`, `'deity_whisper_prayer_rebuke'`, `'deity_whisper_apostasy'`, `'deity_whisper_takeover'`) via Ruskin's existing snippet engine (falling back cleanly to `fallbackText`), logging as `MessageLogCategory.Flavor`.
+3. **`collectActiveDeityFavorBoons(state, actorId)`:**
+   - Returns active `DeityFavorTierBoon`s for `favored` / `chosen` tiers (when `penanceDebt === 0`) tagged with `sourcePath: "religion:<deityId>/tier:<tier>"`.
+4. **`evaluateDeedAgainstActorReligion(state, deed)` (Upgrade):**
+   - Runs optional Cartridge `evaluateDeedAgainstReligion?`.
+   - Evaluates `deity.deedReactionRules` via M208's **`evaluateDeedReactionRules`** SPOC!
+   - Also supports automatic `tagAffinities` / `tabooTags` resonance when no explicit rule matched (e.g., slaying a target matching `tabooTags` or `tagAffinities <= DEITY_RELATION_RIVAL_MAX` grants modest edict favor; harming a non-hostile target matching `tagAffinities >= DEITY_RELATION_ALLIED_MIN` incurs anathema penalty — purely opt-in via tags!).
+   - Falls back to legacy `campaign.rules.religion.deityTenets` only if no `DeityDefinition` exists.
+5. **`adoptOrSwitchPatronDeity(state, actorId, newDeityId)`:**
+   - Adopts cleanly if unaffiliated.
+   - If switching away from `oldDeityId`:
+     - Records `oldDeityId` in `formerDeityIds`.
+     - If `oldDeity` is **not** allied with `newDeityId` (`evaluateDeityRelationPolarity(oldDeity, ['deity:' + newDeityId]).polarity !== 'allied'`), executes `oldDeity.apostasyWrath.consequences` via **`executeConsequences`**, records `wrathUntilTurnByDeity[oldDeityId]`, emits `'deity_whisper_apostasy'`, and emits `DEED_TAG.Apostasy` via `evaluateWitnessedDeed(..., { skipInternalDeedChecks: true })`.
+     - Switches `deityOrPatronId = newDeityId`, resets `favorScore = 0`, `penanceDebt = 0` (old favor boons automatically disappear via `religionSignature` DAG change).
+6. **`offerAtAltarOrShrine(state, actorId, altarEntityId, itemEntityId, options?)`:**
+   - Builds combined `itemTags` (`itemDef.tags`, `category:<cat>`, `item:<id>`, `material:<mat>`, plus `metal` if `armorStats?.isMetal`).
+   - Evaluates `evaluateItemTagAffinity(targetDeity.tagAffinities, targetDeity.tabooTags, itemTags)`:
+     - **Own / Unclaimed Altar:**
+       - If `'neutral'` and `deity.acceptUnmatchedOfferings === false`: refuses politely without consuming item (`'deity_whisper_offering_rejected'`).
+       - If `'disliked'`: minor penalty (`DEITY_OFFERING_DISLIKED_FAVOR_PENALTY`), refuses item without consuming (`'deity_whisper_offering_rejected'`).
+       - If `'abhorred'`: consumes/destroys profaning item, applies strong negative favor + `DEITY_OFFERING_ABHORRED_PENANCE`, records taboo, emits `'deity_whisper_offering_abhorred'`.
+       - If `'liked' | 'loved' | 'sacred' | 'neutral' (accepted)`: consumes 1 item/charge via shared inventory helper, computes favor delta from `peakScore` + scaled `itemDef.baseValue * offeringValueWeight`, updates `favorScore`, emits matching whisper!
+     - **Rival / Other Altar (`altarDeityId !== actorDeityId`):**
+       - Checks `evaluateDeityRelationPolarity(actorDeity, ['deity:' + altarDeityId])`:
+         - If `'allied'`: accepts respectfully without desecration (small goodwill).
+         - Otherwise: if actor's patron allows `altarTakeover`, actor meets `minFavorTier`, AND offering scores `'sacred'` or `'loved'` for the actor's patron (or `options?.attemptConversion === true`), delegates to `convertRivalAltarOrShrine`! Else rejects with rival deity rebuke.
+7. **`convertRivalAltarOrShrine(state, actorId, altarEntityId)`:**
+   - Replaces `deity:<oldDeityId>` with `deity:<newDeityId>` on altar's `TagsComponent`.
+   - Grants `altarTakeover.favorBonusOnSuccess` + `'deity_whisper_takeover'`.
+   - Runs `oldDeity.apostasyWrath.consequences` via **`executeConsequences`**.
+   - Calls **`evaluateWitnessedDeed`** emitting `DEED_TAG.Desecration` with `targetTags: ['altar', 'deity:<oldDeityId>']`.
+8. **`prayAtAltarOrShrine(state, actorId, altarEntityId, options?)`:**
+   - Unaffiliated actor -> adopts altar deity cleanly.
+   - Allied deity altar -> safe respectful prayer (no rival rebuke!).
+   - Rival deity altar -> if `options?.switchPatron === true`, calls `adoptOrSwitchPatronDeity`; otherwise warns & executes rival `anathemaRebuke` if rival.
+   - Own deity altar:
+     - `anathema` -> cooldown-gated `anathemaRebuke` via **`executeConsequences`** + `'deity_whisper_prayer_rebuke'`.
+     - `penanceDebt > 0` (non-anathema) -> altar penance relief.
+     - `favored` / `chosen` -> if off cooldown (`globalTurn - (lastPrayerInterventionTurn ?? -Infinity) >= cooldownTurns`), executes `chosenAid` (or `favoredAid`) via **`executeConsequences`**, stamps `lastPrayerInterventionTurn = globalTurn`, emits `'deity_whisper_prayer_aid'`.
+9. **`performClergyAtonementRite(state, clergyEntityId, penitentEntityId)`:**
+   - Verifies clergy compatibility: same deity OR allied deity (`evaluateDeityRelationPolarity === 'allied'`) OR neutral/compatible clergy with no rival conflict (`!== 'rival'`).
+   - Restores eligible `atoneable` violated `InvariantTrackEntry` records via `atoneInvariantTrack` (reporting diegetically if alignment/gear prerequisites must be fixed first).
+   - Clears `ReligionComponent.penanceDebt` and lifts `favorScore` from `anathema` to `DEITY_FAVOR_DISFAVORED_THRESHOLD`.
+   - Emits `DEED_TAG.Atonement` via `evaluateWitnessedDeed(..., { skipInternalDeedChecks: true })`.
+
+---
+
+### Step 4: Altar `'offer'` Verb, `SubTargetPickerModal` & Actionable Clergy Atonement Dialogue
+
+1. **`src/constants/verbs.constants.ts`:** Add `'offer'` to `KnownVerb` and `Offer: 'offer'` to `VERBS`.
+2. **`src/systems/apply.system.ts` & `src/systems/targeting.system.ts`:**
+   - Expose `'offer'` in `getValidVerbsForTarget` whenever `isAltarOrShrineEntity` is true.
+   - Direct `ApplyIntent { verb: 'offer', toolEntityId }` calls `offerAtAltarOrShrine`; missing `toolEntityId` populates `pendingSubTargetSelection` with backpack items annotated with diegetic qualitative tags (`"Sacred offering"`, `"Favored offering"`, `"Disfavored"`, `"Abhorred"` — zero raw numbers!) and resolves via `targeting.system.ts`!
+3. **`src/systems/dialogue.system.ts` & `src/systems/trigger/social_consequences.ts`:**
+   - Expand `canOfferClergyAtonementCounsel` to check `penanceDebt > 0 || favorTier === 'anathema' || hasViolatedAtoneableInvariantTrack` AND allow allied clergy (`evaluateDeityRelationPolarity === 'allied'`)!
+   - Add actionable `[Undergo Rite of Atonement]` option in `HUB_ATONEMENT_COUNSEL_NODE_ID` dispatching `{ type: 'perform_atonement' }`.
+
+---
+
+### Step 5: Layer B Favor Boons in D&D 3.5e DAG & Classic Stats
+
+1. **`src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts`:**
+   - Add `religionSignature` to `CachedEntityDAGEntry` (`${deityOrPatronId}:${tier}:${penanceDebt > 0 ? 1 : 0}`).
+   - Project `collectActiveDeityFavorBoons` as Layer B `StatModifier`s with `sourcePath: "religion:<deityId>/tier:<tier>"` and merge `grantedTags` into `selfTags`.
+2. **`src/rulesets/classic/classic_stats.ts`:**
+   - Apply `classicAttackBonus` and `classicDefenseBonus` from `collectActiveDeityFavorBoons`.
+
+---
+
+### Step 6: D&D 3.5e `DnD35DeityDefinitionSchema` & 19 Core PHB/SRD Deities (`public/data/rulesets/dnd35e/deities/`)
+
+1. **`src/rulesets/dnd35e/types/system/effect_system.types.ts` & `dnd35e_system.types.ts`:**
+   - `DnD35DeityDefinitionSchema = DeityDefinitionSchema.extend({ deityAlignment, oneStepAlignmentRule, domains, favoredWeaponId, homePlane? }).strict()`.
+   - Add `deities` to `DnD35SystemContentSchema` and `DEITY_IDS` (19 PHB/SRD Core Deities) to `DND35E_SYSTEM_CONTENT_FILES`.
+   - Wire `resolveDeityDefinition` on `dnd35eRulesetContract`.
+2. **Author 19 Core PHB/SRD Deities (`public/data/rulesets/dnd35e/deities/*.json`) & `status.json`:**
+   - `boccob`, `corellon_larethian`, `ehlonna`, `erythnul`, `fharlanghn`, `garl_glittergold`, `gruumsh`, `heironeous`, `hextor`, `kord`, `moradin`, `nerull`, `obad_hai`, `olidammara`, `pelor`, `st_cuthbert`, `vecna`, `wee_jas`, `yondalla`.
+   - Each uses the shared `tagAffinities` (encoding allied/rival gods, favored/enemy races & creature types, AND offering tastes!), `tabooTags`, `deedReactionRules`, `favorTierBoons`, `ConsequenceAction[]` prayer interventions & apostasy wrath, `whisperSnippets`, plus accurate PHB alignment, SRD Core domains, and canonical `favoredWeaponId`.
+   - Add `divine_wrath` & `divine_blessing` status effects to `public/data/rulesets/dnd35e/status.json`.
+
+---
+
+### Step 7: D&D 3.5e Cleric, Paladin & Druid Patron Enforcement (`invariant_scaling.ts`, `invariant_enforcement.ts`, `spell_cast_resolver.ts`, `pool_ability_resolver.ts`, `wild_shape.ts`)
+
+1. **Alignment & Suppression SPOCs (`invariant_scaling.ts`):**
+   - `isAlignmentWithinOneStep(actorAlignment, deityAlignment, explicitAllowedAlignments?)` (PHB p. 32 3×3 grid + no True Neutral cleric of non-neutral deity + St. Cuthbert override).
+   - `getOpposedAlignmentDescriptors(actorAlignment, deityAlignment?)` (PHB p. 33 opposed spell descriptor prohibition).
+   - `isClassCastingSuppressed(dndData, classId)` & `isClassFeatureSuppressed(dndData, classId, featureId, category)` backed by canonical tokens in `suppressedBundleIds` (`class_casting:<id>`, `class_features:<id>:<cat>`, `class_domains:<id>`).
+2. **Extend `DnD35InvariantProfileSchema` (`effect_system.types.ts`):**
+   - Add declarative `watchedRules`: `'no_metal_armor_or_shield'`, `'deity_alignment_within_one_step'`, `'deity_not_anathema'`, `'no_evil_association'`, `'no_dishonorable_or_evil_acts'`, `'no_nature_desecration'`.
+   - Add declarative revocation fields: `suppressCastingClassId?`, `suppressFeatureClassId?`, `suppressFeatureCategories?`, `suppressDomains?`, `forbiddenDeedTags?`, `forbiddenEffectTags?`, `gearViolationCooldownHours?`.
+3. **Author Class Invariants in Tier 3 JSON:**
+   - `cleric.json` (`cleric_patron_grace`), `paladin.json` (`paladin_code_of_conduct`), `druid.json` (`druid_oath` with `gearViolationCooldownHours: 24`).
+4. **Enforce Across Live Entry Points:**
+   - `onActorInvariantStateChangedHandler` syncs suppression tokens into `suppressedBundleIds` + refreshes `ResourcePoolComponent`.
+   - `evaluateActorGearInvariants` enforces `no_metal_armor_or_shield` via existing `armorStats.isMetal === true` / `'metal'` tag; removing metal gear starts 24h `lockedUntilTurn` cooldown auto-restored by `onDnD35eWorldHourElapsed` (unless `requiresAtonement === true` from nature desecration/alignment shift).
+   - `evaluateActorAlignmentInvariants` & `evaluateDeedAgainstInvariants` enforce 1-step deity alignment, `deity_not_anathema`, `no_evil_association` (checking party/companion allies for evil alignment/tag), and declarative `forbiddenDeedTags`/`forbiddenEffectTags`.
+   - Gate `executeDnD35eSpellCast` (class casting suppression + PHB p. 33 opposed alignment descriptors), `pool_ability_resolver.ts`, `wild_shape.ts`, `ledger_modifiers.ts`, and `ledger_resource_pools.ts`.
+
+---
+
+### Step 8: Character Builder Hydration/Validation & Debug Telemetry
+
+1. **`builder_validation.ts`:** Validate Cleric 1-step alignment & deity-offered domains when `draft.deityId` is set (keeping `deityId === undefined` valid for "Cleric of an Ideal" per PHB p. 32).
+2. **`builder_hydrator_creation.ts`:** Attach `ComponentType.Religion` when `draft.deityId` is set and auto-populate `deityFavoredWeaponId` from resolved deity.
+3. **`CharBuilderClassOptions.tsx`:** Add Patron Deity picker (including "None / Ideal") sourced from `sys.deities` with domain filtering & favored weapon auto-sync.
+4. **`DebugOverlay.tsx`:** Display raw `lastPrayerInterventionTurn`, `wrathUntilTurnByDeity`, `formerDeityIds`, and `InvariantTrackEntry.lockedUntilTurn` (debug-only; player UI stays 100% diegetic).
+
+---
+
+### Step 9: Authentic Live-Pipeline Tests (`Rule #22`) & Full 8-Stage Verification (`./verify.sh`)
+
+1. **`tests/social/m209_religion_worship.test.ts`:**
+   - `resolveDeityDefinition`, shared `evaluateItemTagAffinity` (both NPC gift & altar offering), strict vs. open altar diet, `tagAffinities` indirect clergy opinion (allies/rivals/favored races/sworn enemies like undead!), `DeedReactionRule` edicts/anathemas, rival altar conversion (`act:desecration` + wrath), cooldown-gated `ConsequenceAction[]` prayer aid & rebuke, apostasy wrath & boon revocation, Classic stats projection, and v4 save/load round-trip.
+2. **`tests/dnd35e/morality_vows/m209_divine_patron_enforcement.test.ts`:**
+   - Real **Cleric of Pelor** via `applyCharacterCreationToPlayer`: `ReligionComponent` hydration, 1-step alignment/domain validation, Layer B favor boons in DAG (`sourcePath: "religion:pelor/tier:favored"`), opposed `[Evil]` spell block, falling -> casting & Turn Undead suppressed -> `[Undergo Rite of Atonement]` restores grace.
+   - Real **Paladin of Heironeous**: `paladin_code_of_conduct` violated by evil/dishonorable deed OR evil companion association -> Smite Evil, Lay on Hands, Divine Grace, and spells suppressed -> clergy atonement restores powers.
+   - Real **Druid of Obad-Hai**: `hide_armor` (`isMetal: false`) passes; `chainmail` (`isMetal: true`) violates `druid_oath` -> spells & Wild Shape suppressed -> unequip starts 24h cooldown -> advancing 24 world hours auto-restores without atonement; `act:desecrate_nature` requires full clergy atonement.
+3. **Run `./verify.sh` (all 8 stages)** and sync `docs/ssot/ssot_console.json`, `docs/ssot/ssot_dnd35e.json`, `docs/SSOT_*.md`, `docs/ARCHITECTURE.md`, and `docs/MILESTONES.md`.
