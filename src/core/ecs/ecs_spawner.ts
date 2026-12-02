@@ -204,7 +204,13 @@ export function spawnEntity(
         patienceThreshold: template.memory.patienceThreshold ?? derivedThreshold,
         annoyedDuration: template.memory.annoyedDuration ?? 0,
         gratefulDuration: template.memory.gratefulDuration ?? 0,
-        deflectionLines: template.memory.deflectionLines
+        deflectionLines: template.memory.deflectionLines,
+        ...(template.deedReactionRules ? { deedReactionRules: template.deedReactionRules } : {})
+      });
+    } else if (template.deedReactionRules && template.deedReactionRules.length > 0) {
+      batch.addComponent(entityId, {
+        ...createDefaultMemoryComponent(),
+        deedReactionRules: template.deedReactionRules
       });
     }
 

@@ -7982,6 +7982,52 @@
       "Never import reputation.system.ts, social_action_executor.ts, or utils/trade.ts here (must remain strictly leaf-oriented and acyclic).",
       "Never mutate GameState.socialSecrets or GameState.socialHooks outside secrets_hooks.system.ts."
     ]
+  },
+  "src/systems/social/deed_reaction.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Pure Tier 1 Single-Point-of-Contact (SPOC) evaluating unified tag-conditional DeedReactionRules and projecting Layer A semantic target tags (faction, deity, Console tags, and ruleset projectActorSemanticTags) across witnesses, jurisdictions, and deities.",
+    "canonicalEntryPoints": [
+      "projectDeedTargetTags",
+      "matchesDeedReactionRule",
+      "evaluateDeedReactionRules"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure tag projection for deed targets and aggregate evaluation of DeedReactionRule arrays without mutating state.",
+      "excludes": "LoS witness discovery, state mutation, or ruleset-specific deity lists."
+    },
+    "antiPatterns": [
+      "Never hardcode content-specific deed-target branching in TypeScript; author rules declaratively via DeedReactionRule."
+    ]
+  },
+  "src/systems/crime.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 SPOC for jurisdictional LawProfile resolution, alias-isolated BountyRecord warrants, disguise/secret bounty linking, Guard identification, and three-way Guard warrant settlement (pay fine, contextual bribery, scaled jail time skip).",
+    "canonicalEntryPoints": [
+      "computeBountyRecordKey",
+      "computeBribeCostUnits",
+      "computeJailDurationTurns",
+      "classifyActorWantedTier",
+      "resolveJurisdictionLawProfile",
+      "isActorGuard",
+      "recordCrimeBounty",
+      "linkAliasBountiesToTrueActor",
+      "getActiveBountiesForActor",
+      "getEffectiveActorBountiesForGuard",
+      "computeActorWantedSummary",
+      "resolveGuardBountySettlement",
+      "collectBountyEntityIds",
+      "pruneBountiesOnSave"
+    ],
+    "ownershipBoundary": {
+      "includes": "Warrant creation/merging in GameState.bounties, alias isolation/linking, currency fine/bribe settlement, stolen item confiscation, and advanceWorldTimeBulk jail custody.",
+      "excludes": "3D LoS witness sweeps (owned by reputation.system.ts) or static dialogue tree ownership."
+    },
+    "antiPatterns": [
+      "Never hardcode instant Guard hostility on failed bribes; emit opinion/axis/deed shifts and let resolveEffectiveActorAttitude evaluate contextually.",
+      "Never mutate GameState.bounties outside crime.system.ts."
+    ]
   }
 }
 

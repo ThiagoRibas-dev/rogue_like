@@ -62,8 +62,16 @@ import {
   DEFAULT_KILL_STANDING_PENALTY,
   DEFAULT_STANDING_HOSTILE_THRESHOLD,
   DEFAULT_WITNESS_RADIUS_TILES,
+  FAME_TIER_KNOWN_THRESHOLD,
+  FAME_TIER_LEGENDARY_THRESHOLD,
+  FAME_TIER_RENOWNED_THRESHOLD,
+  INFAMY_TIER_FEARED_THRESHOLD,
+  INFAMY_TIER_NOTORIOUS_THRESHOLD,
+  INFAMY_TIER_SHADY_THRESHOLD,
   MAX_FACTION_STANDING,
-  MIN_FACTION_STANDING
+  MAX_RENOWN_SCORE,
+  MIN_FACTION_STANDING,
+  MIN_RENOWN_SCORE
 } from '../constants/reputation.constants.ts';
 import {
   addComponent,
@@ -85,17 +93,20 @@ import {
   type IdentityMaskComponent,
   type MemoryComponent,
   type PositionComponent,
-  type PreferencesComponent
+  type PreferencesComponent,
+  type TemplateComponent
 } from '../types/components.types.ts';
 import { GameEventType, type DeedWitnessedEvent, type EntityDamagedEvent } from '../types/events.types.ts';
 import type { EntityId, GameState, SecretCategory } from '../types/game-state.types.ts';
 import type { DeedEvaluationPayload } from '../types/ruleset.types.ts';
 import { isHostile, provokeActorHostility } from '../utils/faction.ts';
+import { linkAliasBountiesToTrueActor, recordCrimeBounty, resolveJurisdictionLawProfile } from './crime.system.ts';
 import { addAboveActorFloatingText } from './feedback.system.ts';
 import { evaluateDeedAgainstInvariantTracks } from './invariant_track.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { addTimedThought, resolveConfiguredThought } from './psychology/thoughts.system.ts';
 import { evaluateDeedAgainstActorReligion } from './religion.system.ts';
+import { evaluateDeedReactionRules, projectDeedTargetTags } from './social/deed_reaction.ts';
 import { resolveBondTypes } from './social/exclusivity.ts';
 import { recordSecret } from './social/secrets_hooks.system.ts';
 import { addOpinionModifier, adjustDirectedSocialAxis, getDirectedSocialEdge } from './social/social_graph.system.ts';
@@ -104,9 +115,18 @@ import { shouldSkipTurn } from './status-effect.system.ts';
 const DEED_VALUE_CLASH_MIN_VALUE_SCORE = 20;
 const DEED_VIRTUE_MIN_SEVERITY = 20;
 const DEED_STANDING_SEVERITY_DIVISOR = 4;
+const DEED_RENOWN_SEVERITY_DIVISOR = 5;
 const DEED_ATTACK_SEVERITY = 40;
 const DEED_KILL_SEVERITY = 75;
 const DEED_MODIFIER_MAX_STACKS = 2;
+const DEED_REACTION_MODIFIER_PREFIX = 'deed_reaction_';
+const DEED_REACTION_BARK_COLOR = '#e2c06d';
+
+/** Qualitative positive renown tier classifying `MemoryComponent.fame`. */
+export type FameTier = 'obscure' | 'known' | 'renowned' | 'legendary';
+
+/** Qualitative negative notoriety tier classifying `MemoryComponent.infamy`. */
+export type InfamyTier = 'clean' | 'shady' | 'feared' | 'notorious';
 
 /** Unified Tier 1 input payload describing a moral, criminal, taboo, or virtuous deed (`M206`). */
 export interface WitnessedDeed {
@@ -114,6 +134,8 @@ export interface WitnessedDeed {
   readonly targetEntityId?: EntityId | undefined;
   readonly targetFactionId?: string | undefined;
   readonly deedTags: ReadonlyArray<string>;
+  readonly effectTags?: ReadonlyArray<string> | undefined;
+  readonly targetTags?: ReadonlyArray<string> | undefined;
   readonly severity: number;
   readonly polarity: 'negative' | 'positive' | 'neutral';
   readonly isKill?: boolean | undefined;
@@ -301,6 +323,98 @@ export function findCrimeWitnesses(
   );
 }
 
+function clampRenown(val: number): number {
+  return Math.max(MIN_RENOWN_SCORE, Math.min(MAX_RENOWN_SCORE, Math.round(val)));
+}
+
+/**
+ * Classifies orthogonal positive `fame` into qualitative renown tiers.
+ */
+export function classifyFameTier(fame: number): FameTier {
+  if (fame >= FAME_TIER_LEGENDARY_THRESHOLD) return 'legendary';
+  if (fame >= FAME_TIER_RENOWNED_THRESHOLD) return 'renowned';
+  if (fame >= FAME_TIER_KNOWN_THRESHOLD) return 'known';
+  return 'obscure';
+}
+
+/**
+ * Classifies orthogonal negative `infamy` into qualitative notoriety tiers.
+ */
+export function classifyInfamyTier(infamy: number): InfamyTier {
+  if (infamy >= INFAMY_TIER_NOTORIOUS_THRESHOLD) return 'notorious';
+  if (infamy >= INFAMY_TIER_FEARED_THRESHOLD) return 'feared';
+  if (infamy >= INFAMY_TIER_SHADY_THRESHOLD) return 'shady';
+  return 'clean';
+}
+
+/**
+ * Reads an actor's orthogonal positive Fame (overall or per-faction).
+ */
+export function getEffectiveFame(state: Readonly<GameState>, actorId: EntityId, factionId?: string): number {
+  const mem = getComponent(state, actorId, ComponentType.Memory) as MemoryComponent | undefined;
+  if (!mem) return 0;
+  if (factionId) return Math.max(0, mem.factionFame?.[factionId] ?? 0);
+  return Math.max(0, mem.fame ?? 0);
+}
+
+/**
+ * Reads an actor's orthogonal negative Infamy (overall or per-faction).
+ */
+export function getEffectiveInfamy(state: Readonly<GameState>, actorId: EntityId, factionId?: string): number {
+  const mem = getComponent(state, actorId, ComponentType.Memory) as MemoryComponent | undefined;
+  if (!mem) return 0;
+  if (factionId) return Math.max(0, mem.factionInfamy?.[factionId] ?? 0);
+  return Math.max(0, mem.infamy ?? 0);
+}
+
+/**
+ * Records orthogonal, non-canceling Fame and Infamy deltas onto `MemoryComponent` (`Rule #18`).
+ * Fame never subtracts from Infamy and Infamy never erases Fame.
+ */
+export function recordActorRenownDelta(
+  state: GameState,
+  actorId: EntityId,
+  delta: {
+    readonly fameDelta?: number | undefined;
+    readonly infamyDelta?: number | undefined;
+    readonly factionId?: string | undefined;
+  }
+): GameState {
+  const rawFameGain = Math.max(0, Math.round(delta.fameDelta ?? 0));
+  const rawInfamyGain = Math.max(0, Math.round(delta.infamyDelta ?? 0));
+  if (rawFameGain === 0 && rawInfamyGain === 0) return state;
+
+  const existing =
+    (getComponent(state, actorId, ComponentType.Memory) as MemoryComponent | undefined) ??
+    createDefaultMemoryComponent();
+  const nextFame = rawFameGain > 0 ? clampRenown((existing.fame ?? 0) + rawFameGain) : existing.fame;
+  const nextInfamy = rawInfamyGain > 0 ? clampRenown((existing.infamy ?? 0) + rawInfamyGain) : existing.infamy;
+
+  let nextFactionFame = existing.factionFame;
+  if (rawFameGain > 0 && delta.factionId) {
+    nextFactionFame = {
+      ...(existing.factionFame ?? {}),
+      [delta.factionId]: clampRenown((existing.factionFame?.[delta.factionId] ?? 0) + rawFameGain)
+    };
+  }
+
+  let nextFactionInfamy = existing.factionInfamy;
+  if (rawInfamyGain > 0 && delta.factionId) {
+    nextFactionInfamy = {
+      ...(existing.factionInfamy ?? {}),
+      [delta.factionId]: clampRenown((existing.factionInfamy?.[delta.factionId] ?? 0) + rawInfamyGain)
+    };
+  }
+
+  return addComponent(state, actorId, {
+    ...existing,
+    ...(nextFame !== undefined ? { fame: nextFame } : {}),
+    ...(nextInfamy !== undefined ? { infamy: nextInfamy } : {}),
+    ...(nextFactionFame !== undefined ? { factionFame: nextFactionFame } : {}),
+    ...(nextFactionInfamy !== undefined ? { factionInfamy: nextFactionInfamy } : {})
+  });
+}
+
 function adjustActorFactionStanding(
   state: GameState,
   actorId: EntityId,
@@ -421,19 +535,93 @@ function seedRumorOnWitnesses(
  * @param deed Normalized `WitnessedDeed` payload.
  * @returns Updated GameState, witness list, disguise block flag, and optional created secret ID.
  */
+function recordDeedSecretAndRumor(
+  state: GameState,
+  deed: WitnessedDeed,
+  actorName: string,
+  witnessIds: ReadonlyArray<EntityId>,
+  linkedAliasId?: string
+): { readonly state: GameState; readonly createdSecretId: string } {
+  const isKill = deed.isKill === true;
+  const targetName =
+    deed.targetEntityId !== undefined ? resolveEntityDisplayName(state, deed.targetEntityId, 'another') : '';
+  const defaultSummary =
+    targetName.length > 0
+      ? `${actorName} committed a secret transgression involving ${targetName}.`
+      : `${actorName} committed a secret transgression (${deed.deedTags[0] ?? 'taboo'}).`;
+  const knowerIds: EntityId[] = [
+    deed.actorId,
+    ...(deed.targetEntityId !== undefined && !isKill ? [deed.targetEntityId] : []),
+    ...witnessIds
+  ];
+  const recorded = recordSecret(state, {
+    subjectEntityId: deed.actorId,
+    ...(deed.targetEntityId !== undefined ? { accompliceEntityId: deed.targetEntityId } : {}),
+    category: deed.secretCategory ?? 'taboo',
+    deedTags: deed.deedTags,
+    severity: deed.severity,
+    summary: deed.secretSummary ?? defaultSummary,
+    areaId: state.currentAreaId,
+    knowerEntityIds: knowerIds,
+    ...(linkedAliasId !== undefined ? { linkedAliasId } : {})
+  });
+  let nextState = recorded.state;
+  const createdSecretId = recorded.secret.secretId;
+
+  if (witnessIds.length > 0) {
+    const rumorId = `deed_rumor_${createdSecretId}`;
+    const rumorText = deed.rumorText ?? recorded.secret.summary;
+    const rumorItem = {
+      id: rumorId,
+      text: rumorText,
+      turnCreated: nextState.globalTurn ?? 0,
+      persistent: false,
+      secretId: createdSecretId,
+      deedTags: [...deed.deedTags]
+    };
+    nextState = seedRumorOnWitnesses(nextState, witnessIds, rumorItem);
+
+    if (
+      nextState.pendingRumors.length < MAX_PENDING_KNOWLEDGE_QUEUE &&
+      !nextState.pendingRumors.some((p) => p.rumorItem.id === rumorId)
+    ) {
+      nextState = {
+        ...nextState,
+        pendingRumors: [
+          ...nextState.pendingRumors,
+          {
+            ruleId: DEED_GOSSIP_RUMOR_RULE_ID,
+            rumorItem,
+            sourceAreaId: nextState.currentAreaId,
+            remainingDelay: DEFAULT_KNOWLEDGE_PROPAGATION_DELAY,
+            deliveredAreas: []
+          }
+        ]
+      };
+    }
+  }
+
+  return { state: nextState, createdSecretId };
+}
+
 export function evaluateWitnessedDeed(state: GameState, deed: WitnessedDeed): EvaluateWitnessedDeedResult {
   const cfg = resolveReputationConfig(state);
+  let nextState = state;
+  const projectedTargetTags =
+    deed.targetTags ?? projectDeedTargetTags(nextState, deed.targetEntityId, deed.targetFactionId);
   const deedPayload: DeedEvaluationPayload = {
     actorId: deed.actorId,
     ...(deed.targetEntityId !== undefined ? { targetEntityId: deed.targetEntityId } : {}),
+    ...(deed.targetFactionId !== undefined ? { targetFactionId: deed.targetFactionId } : {}),
     deedTags: deed.deedTags,
+    ...(deed.effectTags !== undefined ? { effectTags: deed.effectTags } : {}),
+    targetTags: projectedTargetTags,
     severity: deed.severity,
     polarity: deed.polarity,
     ...(deed.isKill !== undefined ? { isKill: deed.isKill } : {})
   };
 
   // 1. Internal divinity & sworn vow checks (run even when unwitnessed or disguised).
-  let nextState = state;
   if (!deed.skipInternalDeedChecks) {
     nextState = evaluateDeedAgainstActorReligion(nextState, deedPayload);
     nextState = evaluateDeedAgainstInvariantTracks(nextState, deedPayload);
@@ -458,20 +646,44 @@ export function evaluateWitnessedDeed(state: GameState, deed: WitnessedDeed): Ev
 
   const isActorPlayer = isPlayerEntity(nextState, deed.actorId);
   const actorName = resolveEntityDisplayName(nextState, deed.actorId, 'Someone');
+  const shouldRecordSecret =
+    deed.createSecretIfUnexposed === true ||
+    (deed.createSecretIfUnexposed !== false &&
+      deed.polarity === 'negative' &&
+      deed.secretCategory !== undefined &&
+      deed.severity >= DEFAULT_SECRET_MIN_SEVERITY);
 
-  // 3. IdentityMask disguise suspicion absorption on negative witnessed deeds.
+  // 3. IdentityMask disguise suspicion absorption & alias bounty isolation on negative witnessed deeds.
   if (witnessIds.length > 0 && deed.polarity === 'negative') {
     const actorMask = getComponent(nextState, deed.actorId, ComponentType.IdentityMask) as
       IdentityMaskComponent | undefined;
     if (actorMask && actorMask.suspicion < actorMask.maxSuspicion) {
       const suspicionGain = isKill ? cfg.disguiseKillSuspicionGain : cfg.disguiseAttackSuspicionGain;
       const nextSuspicion = Math.min(actorMask.maxSuspicion, actorMask.suspicion + suspicionGain);
+      const maskAliasId =
+        actorMask.aliasId ?? `mask_${deed.actorId}_${actorMask.disguisedAsFactionId}_${nextState.globalTurn ?? 0}`;
       nextState = addComponent(nextState, deed.actorId, {
         ...actorMask,
+        aliasId: maskAliasId,
         suspicion: nextSuspicion
       });
 
       if (nextSuspicion < actorMask.maxSuspicion) {
+        if (deed.targetFactionId) {
+          nextState = recordCrimeBounty(nextState, {
+            factionId: deed.targetFactionId,
+            aliasId: maskAliasId,
+            aliasDisplayName: actorMask.aliasDisplayName ?? `Masked (${actorMask.disguisedAsFactionId})`,
+            deedTags: deed.deedTags,
+            targetTags: projectedTargetTags
+          }).state;
+        }
+        let createdSecretId: string | undefined;
+        if (shouldRecordSecret) {
+          const secretRes = recordDeedSecretAndRumor(nextState, deed, actorName, witnessIds, maskAliasId);
+          nextState = secretRes.state;
+          createdSecretId = secretRes.createdSecretId;
+        }
         if (isActorPlayer) {
           nextState = addMessage(
             nextState,
@@ -482,10 +694,12 @@ export function evaluateWitnessedDeed(state: GameState, deed: WitnessedDeed): Ev
         return {
           state: nextState,
           witnessIds,
-          disguiseBlockedPublicFallout: true
+          disguiseBlockedPublicFallout: true,
+          ...(createdSecretId !== undefined ? { createdSecretId } : {})
         };
       }
 
+      nextState = linkAliasBountiesToTrueActor(nextState, maskAliasId, deed.actorId);
       if (isActorPlayer) {
         nextState = addMessage(nextState, 'Your disguise is blown!', MessageLogCategory.System);
       }
@@ -502,10 +716,57 @@ export function evaluateWitnessedDeed(state: GameState, deed: WitnessedDeed): Ev
       )
     : [];
 
-  // 4. Per-witness personal reactions (kin/bond harm, taboos, core value clashes, faction crime grudge, virtue).
+  let witnessRuleFameDelta = 0;
+  let witnessRuleInfamyDelta = 0;
+
+  // 4. Per-witness personal reactions (kin/bond harm, taboos, core value clashes, faction crime grudge, virtue, & DeedReactionRule).
   for (const witnessId of witnessIds) {
     if (isKill && witnessId === deed.targetEntityId) continue;
     if (getComponent(nextState, witnessId, ComponentType.Death) !== undefined) continue;
+
+    // 4e. Declarative individualized witness DeedReactionRules (personal likes/dislikes & vendettas).
+    const witnessMem = getComponent(nextState, witnessId, ComponentType.Memory) as MemoryComponent | undefined;
+    const witnessTplId = (getComponent(nextState, witnessId, ComponentType.Template) as TemplateComponent | undefined)
+      ?.templateId;
+    const witnessRules =
+      witnessMem?.deedReactionRules ??
+      (witnessTplId ? nextState.campaign.entities[witnessTplId]?.deedReactionRules : undefined);
+    if (witnessRules && witnessRules.length > 0) {
+      const wAgg = evaluateDeedReactionRules(witnessRules, deed.deedTags, deed.effectTags ?? [], projectedTargetTags);
+      if (wAgg.matchedRules.length > 0) {
+        witnessRuleFameDelta += Math.max(0, wAgg.fameDelta);
+        witnessRuleInfamyDelta += Math.max(0, wAgg.infamyDelta);
+        if (wAgg.opinionDelta !== 0) {
+          nextState = addOpinionModifier(nextState, witnessId, deed.actorId, {
+            modifierId: `${DEED_REACTION_MODIFIER_PREFIX}${wAgg.matchedRules[0]!.id}`,
+            label: wAgg.matchedRules[0]!.label ?? 'Witnessed significant deed',
+            value: wAgg.opinionDelta,
+            decayPerDay: DEED_OPINION_DECAY_PER_DAY,
+            durationTurns: DEED_OPINION_DURATION_TURNS,
+            maxStacks: DEED_MODIFIER_MAX_STACKS,
+            sourceTags: ['deed_reaction']
+          });
+        }
+        for (const [axis, delta] of Object.entries(wAgg.axisDeltas)) {
+          if (delta !== 0) {
+            nextState = adjustDirectedSocialAxis(nextState, witnessId, deed.actorId, axis, delta);
+          }
+        }
+        if (wAgg.addsPersonalGrudge) {
+          nextState = appendGrudgeToEntity(nextState, witnessId, actorKey);
+        }
+        for (const bark of wAgg.barkTexts) {
+          nextState = addAboveActorFloatingText(
+            nextState,
+            witnessId,
+            bark,
+            DEED_REACTION_BARK_COLOR,
+            `deed_bark:${witnessId}`,
+            true
+          );
+        }
+      }
+    }
 
     if (deed.polarity === 'negative') {
       // 4a. Cross-faction Kin & Positive-Bond harm amplification.
@@ -631,6 +892,80 @@ export function evaluateWitnessedDeed(state: GameState, deed: WitnessedDeed): Ev
     }
   }
 
+  // 4f. Jurisdictional LawProfile DeedReactionRules (evaluates matching area/target LawProfile rules).
+  const isPubliclyKnown = witnessIds.length > 0 || !requireLoS;
+  const targetLawProfile = resolveJurisdictionLawProfile(nextState, deed.targetFactionId, nextState.currentAreaId);
+  const areaLawProfile = resolveJurisdictionLawProfile(nextState, undefined, nextState.currentAreaId);
+  const checkedLawProfiles = new Set<string>();
+  const lawProfilesToEvaluate = [targetLawProfile, areaLawProfile].filter((lp): lp is NonNullable<typeof lp> => {
+    if (!lp || checkedLawProfiles.has(lp.id)) return false;
+    checkedLawProfiles.add(lp.id);
+    return true;
+  });
+
+  let lawRuleFameDelta = 0;
+  let lawRuleInfamyDelta = 0;
+  let firstPositiveLawFactionId: string | undefined;
+  for (const lp of lawProfilesToEvaluate) {
+    if (!isPubliclyKnown || lp.deedReactionRules.length === 0) continue;
+    const agg = evaluateDeedReactionRules(
+      lp.deedReactionRules,
+      deed.deedTags,
+      deed.effectTags ?? [],
+      projectedTargetTags
+    );
+    if (agg.matchedRules.length === 0) continue;
+    lawRuleFameDelta += Math.max(0, agg.fameDelta);
+    lawRuleInfamyDelta += Math.max(0, agg.infamyDelta);
+    if (agg.standingDelta !== 0) {
+      firstPositiveLawFactionId ??= lp.factionId;
+      nextState = adjustActorFactionStanding(nextState, deed.actorId, lp.factionId, agg.standingDelta).state;
+    }
+    for (const bark of agg.barkTexts) {
+      nextState = addMessage(nextState, bark, MessageLogCategory.System);
+    }
+  }
+
+  // 4g. Jurisdictional Crime Bounty & orthogonal non-canceling Fame/Infamy tracking.
+  let bountyInfamyGain = 0;
+  const crimeLawProfile = targetLawProfile ?? areaLawProfile;
+  if (deed.polarity === 'negative' && !deed.skipWitnessCrimeGrudge && (witnessIds.length > 0 || !cfg.requireWitness)) {
+    const crimeLawFaction = crimeLawProfile?.factionId ?? deed.targetFactionId;
+    if (crimeLawFaction) {
+      const bountyRes = recordCrimeBounty(nextState, {
+        ...(crimeLawProfile ? { jurisdictionId: crimeLawProfile.id } : {}),
+        factionId: crimeLawFaction,
+        offenderEntityId: deed.actorId,
+        deedTags: deed.deedTags,
+        targetTags: projectedTargetTags
+      });
+      nextState = bountyRes.state;
+      bountyInfamyGain = bountyRes.infamyGain;
+    }
+  }
+
+  const baseFameGain =
+    lawRuleFameDelta > 0 || witnessRuleFameDelta > 0
+      ? lawRuleFameDelta + witnessRuleFameDelta
+      : isPubliclyKnown && deed.polarity === 'positive' && !deed.skipWitnessCrimeGrudge
+        ? Math.max(1, Math.round(deed.severity / DEED_RENOWN_SEVERITY_DIVISOR))
+        : 0;
+  const baseInfamyGain =
+    lawRuleInfamyDelta > 0 || witnessRuleInfamyDelta > 0 || bountyInfamyGain > 0
+      ? Math.max(bountyInfamyGain, lawRuleInfamyDelta + witnessRuleInfamyDelta)
+      : isPubliclyKnown && deed.polarity === 'negative'
+        ? Math.max(1, Math.round(deed.severity / DEED_RENOWN_SEVERITY_DIVISOR))
+        : 0;
+
+  if (baseFameGain > 0 || baseInfamyGain > 0) {
+    nextState = recordActorRenownDelta(nextState, deed.actorId, {
+      fameDelta: baseFameGain,
+      infamyDelta: baseInfamyGain,
+      factionId:
+        deed.polarity === 'positive' ? (firstPositiveLawFactionId ?? deed.targetFactionId) : deed.targetFactionId
+    });
+  }
+
   // 5. Faction standing delta & allied ripple.
   const canApplyFactionStanding =
     !deed.skipStandingPenalty &&
@@ -682,70 +1017,10 @@ export function evaluateWitnessedDeed(state: GameState, deed: WitnessedDeed): Ev
 
   // 6. Secret creation & gossip propagation queue for covert/scandalous deeds.
   let createdSecretId: string | undefined;
-  const shouldRecordSecret =
-    deed.createSecretIfUnexposed === true ||
-    (deed.createSecretIfUnexposed !== false &&
-      deed.polarity === 'negative' &&
-      deed.secretCategory !== undefined &&
-      deed.severity >= DEFAULT_SECRET_MIN_SEVERITY);
-
   if (shouldRecordSecret) {
-    const targetName =
-      deed.targetEntityId !== undefined ? resolveEntityDisplayName(nextState, deed.targetEntityId, 'another') : '';
-    const defaultSummary =
-      targetName.length > 0
-        ? `${actorName} committed a secret transgression involving ${targetName}.`
-        : `${actorName} committed a secret transgression (${deed.deedTags[0] ?? 'taboo'}).`;
-    const knowerIds: EntityId[] = [
-      deed.actorId,
-      ...(deed.targetEntityId !== undefined && !isKill ? [deed.targetEntityId] : []),
-      ...witnessIds
-    ];
-    const recorded = recordSecret(nextState, {
-      subjectEntityId: deed.actorId,
-      ...(deed.targetEntityId !== undefined ? { accompliceEntityId: deed.targetEntityId } : {}),
-      category: deed.secretCategory ?? 'taboo',
-      deedTags: deed.deedTags,
-      severity: deed.severity,
-      summary: deed.secretSummary ?? defaultSummary,
-      areaId: nextState.currentAreaId,
-      knowerEntityIds: knowerIds
-    });
-    nextState = recorded.state;
-    createdSecretId = recorded.secret.secretId;
-
-    if (witnessIds.length > 0) {
-      const rumorId = `deed_rumor_${recorded.secret.secretId}`;
-      const rumorText = deed.rumorText ?? recorded.secret.summary;
-      const rumorItem = {
-        id: rumorId,
-        text: rumorText,
-        turnCreated: nextState.globalTurn ?? 0,
-        persistent: false,
-        secretId: recorded.secret.secretId,
-        deedTags: [...deed.deedTags]
-      };
-      nextState = seedRumorOnWitnesses(nextState, witnessIds, rumorItem);
-
-      if (
-        nextState.pendingRumors.length < MAX_PENDING_KNOWLEDGE_QUEUE &&
-        !nextState.pendingRumors.some((p) => p.rumorItem.id === rumorId)
-      ) {
-        nextState = {
-          ...nextState,
-          pendingRumors: [
-            ...nextState.pendingRumors,
-            {
-              ruleId: DEED_GOSSIP_RUMOR_RULE_ID,
-              rumorItem,
-              sourceAreaId: nextState.currentAreaId,
-              remainingDelay: DEFAULT_KNOWLEDGE_PROPAGATION_DELAY,
-              deliveredAreas: []
-            }
-          ]
-        };
-      }
-    }
+    const secretRes = recordDeedSecretAndRumor(nextState, deed, actorName, witnessIds);
+    nextState = secretRes.state;
+    createdSecretId = secretRes.createdSecretId;
   }
 
   // 7. Emit unified DeedWitnessed event.
@@ -1129,6 +1404,39 @@ export function processReputationOnKill(
   victimId: EntityId,
   killerId: EntityId | undefined
 ): GameState {
-  if (killerId === undefined) return state;
+  if (killerId === undefined || killerId === victimId) return state;
+
+  const cfg = resolveReputationConfig(state);
+  const victimFaction = (getComponent(state, victimId, ComponentType.Faction) as FactionComponent | undefined)
+    ?.factionId;
+  const killerFaction =
+    (getComponent(state, killerId, ComponentType.Faction) as FactionComponent | undefined)?.factionId ?? 'neutral';
+  const matrixRel = victimFaction ? (state.campaign.factions[victimFaction]?.[killerFaction] ?? 'neutral') : 'neutral';
+  const victimAttitude = (getComponent(state, victimId, ComponentType.Attitude) as AttitudeComponent | undefined)
+    ?.attitude;
+  const isTargetHostile = matrixRel === 'hostile' || victimAttitude === 'hostile';
+
+  if (isTargetHostile && !cfg.penalizeHostileFactions) {
+    if (!cfg.enabled) return state;
+    const isKillerPlayer = isPlayerEntity(state, killerId);
+    const killerActor = getComponent(state, killerId, ComponentType.Actor);
+    if (!isKillerPlayer && !killerActor) return state;
+
+    return evaluateWitnessedDeed(state, {
+      actorId: killerId,
+      targetEntityId: victimId,
+      ...(victimFaction !== undefined ? { targetFactionId: victimFaction } : {}),
+      deedTags: [DEED_TAG.Kill, DEED_TAG.KillHostile],
+      severity: DEED_KILL_SEVERITY,
+      polarity: 'positive',
+      isKill: true,
+      requireLoSWitnesses: true,
+      witnessRadiusTiles: cfg.witnessRadiusTiles,
+      skipStandingPenalty: true,
+      skipWitnessCrimeGrudge: true,
+      createSecretIfUnexposed: false
+    }).state;
+  }
+
   return applyReputationCrime(state, killerId, victimId, true);
 }

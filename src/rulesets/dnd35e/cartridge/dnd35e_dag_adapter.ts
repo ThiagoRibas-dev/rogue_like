@@ -1,6 +1,14 @@
+import { DEFAULT_RENOWN_SKILL_MODIFIERS, type RenownTierSkillBonus } from '../../../constants/reputation.constants.ts';
 import { MOOD_BREAKING_MORALE_PENALTY, MOOD_ECSTATIC_MORALE_BONUS } from '../../../constants/personality.constants.ts';
 import { getComponent, isPlayerEntity } from '../../../core/ecs.ts';
+import { computeActorWantedSummary } from '../../../systems/crime.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import {
+  classifyFameTier,
+  classifyInfamyTier,
+  getEffectiveFame,
+  getEffectiveInfamy
+} from '../../../systems/reputation.system.ts';
 import {
   collectActiveBondTacticalSynergies,
   computeBondSynergyCacheSignature
@@ -149,6 +157,7 @@ interface CachedEntityDAGEntry {
   readonly envDay: number;
   readonly moodTier: MemoryComponent['moodTier'];
   readonly bondSynergySignature: string;
+  readonly renownSignature: string;
   readonly fieldEntries: ReadonlyArray<ActiveFieldSnapshotEntry>;
   readonly result: DnD35EntityDAGResult | undefined;
 }
@@ -294,6 +303,85 @@ function minDefined(a: number | undefined, b: number | undefined): number | unde
   return Math.min(a, b);
 }
 
+function computeRenownCacheSignature(state: Readonly<GameState>, entityId: EntityId): string {
+  const fameTier = classifyFameTier(getEffectiveFame(state, entityId));
+  const infamyTier = classifyInfamyTier(getEffectiveInfamy(state, entityId));
+  const wantedTier = computeActorWantedSummary(state, entityId).wantedTier;
+  return `${fameTier}:${infamyTier}:${wantedTier}`;
+}
+
+function appendRenownTierSkillModifiers(
+  out: StatModifier[],
+  bonus: RenownTierSkillBonus | undefined,
+  sourceId: string,
+  sourcePath: string
+): void {
+  if (!bonus) return;
+  const entries: ReadonlyArray<readonly [string, number]> = [
+    ['skill:diplomacy', bonus.diplomacy],
+    ['skill:gather_information', bonus.gatherInformation],
+    ['skill:intimidate', bonus.intimidate]
+  ];
+  for (const [targetStat, value] of entries) {
+    if (value === 0) continue;
+    out.push({
+      targetStat,
+      value,
+      bonusType: 'circumstance',
+      sourceId,
+      sourcePath,
+      origin: 'ex'
+    });
+  }
+}
+
+/**
+ * Collects declarative Layer B `StatModifier`s projecting Fame, Infamy, and Wanted tiers
+ * (`state.campaign.rules.reputation?.renownSkillModifiers ?? DEFAULT_RENOWN_SKILL_MODIFIERS`).
+ */
+export function collectRenownAndWantedModifiers(
+  state: Readonly<GameState>,
+  entityId: EntityId
+): ReadonlyArray<StatModifier> {
+  const table = state.campaign.rules.reputation?.renownSkillModifiers ?? DEFAULT_RENOWN_SKILL_MODIFIERS;
+  const fameTier = classifyFameTier(getEffectiveFame(state, entityId));
+  const infamyTier = classifyInfamyTier(getEffectiveInfamy(state, entityId));
+  const wantedTier = computeActorWantedSummary(state, entityId).wantedTier;
+
+  const mods: StatModifier[] = [];
+  appendRenownTierSkillModifiers(mods, table.fame?.[fameTier], 'reputation_fame', `reputation:renown/${fameTier}`);
+  appendRenownTierSkillModifiers(
+    mods,
+    table.infamy?.[infamyTier],
+    'reputation_infamy',
+    `reputation:infamy/${infamyTier}`
+  );
+  appendRenownTierSkillModifiers(mods, table.wanted?.[wantedTier], 'crime_wanted', `crime:wanted/${wantedTier}`);
+  return mods;
+}
+
+/**
+ * Projects D&D 3.5e Layer A semantic tags (`type:<creatureType>`, `subtype:<s>`, `alignment:<code>`, `race:<id>`)
+ * for Tier 1 `projectDeedTargetTags` (`DeedReactionRule` matching).
+ */
+export function projectDnD35eActorSemanticTags(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string> {
+  const dndData = getDnD35EntityData(state as GameState, entityId);
+  const tags: string[] = [];
+  if (dndData.creatureType) {
+    tags.push(`type:${dndData.creatureType}`);
+  }
+  for (const sub of dndData.subtypes ?? []) {
+    tags.push(`subtype:${sub}`);
+  }
+  if (dndData.alignment) {
+    tags.push(`alignment:${dndData.alignment.toLowerCase()}`);
+  }
+  if (dndData.raceId) {
+    tags.push(`race:${dndData.raceId}`);
+  }
+  return tags;
+}
+
 function mergeTransientDndData(base: DnD35EntityData, fresh: DnD35EntityData | undefined): DnD35EntityData {
   if (!fresh || fresh === base) return base;
   const next: Record<string, unknown> = { ...base };
@@ -357,6 +445,7 @@ export function evaluateDnD35eEntityDAG(
   const posRef = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
   const moodTier = (getComponent(state, entityId, ComponentType.Memory) as MemoryComponent | undefined)?.moodTier;
   const bondSynergySignature = computeBondSynergyCacheSignature(state, entityId);
+  const renownSignature = computeRenownCacheSignature(state, entityId);
   const isSqueezing = posRef?.isSqueezing === true;
   const envProfile = resolveAreaEnvironmentProfile(state);
   const fieldEntries = getActiveFieldsForComponents(state);
@@ -394,6 +483,7 @@ export function evaluateDnD35eEntityDAG(
     cached.envDay === envProfile.clock.day &&
     cached.moodTier === moodTier &&
     cached.bondSynergySignature === bondSynergySignature &&
+    cached.renownSignature === renownSignature &&
     (!hasAnyFields || (cached.factionRef === factionRef && cached.posX === posX && cached.posY === posY)) &&
     areFieldSnapshotsEqual(cached.fieldEntries, fieldEntries) &&
     areEquippedItemsEqual(cached.equippedItemRefs, equippedItemRefs) &&
@@ -448,6 +538,7 @@ export function evaluateDnD35eEntityDAG(
     envDay: envProfile.clock.day,
     moodTier,
     bondSynergySignature,
+    renownSignature,
     fieldEntries,
     result
   });
@@ -592,12 +683,14 @@ function evaluateDnD35eEntityDAGInternal(
     }
     return true;
   });
+  const renownModifiers = collectRenownAndWantedModifiers(state, entityId);
   const extraModifiers: StatModifier[] = [
     ...baseStatMods,
     ...itemContrib.modifiers,
     ...incarnumContrib.modifiers,
     ...auraContrib.modifiers,
-    ...passiveAuraModifiers
+    ...passiveAuraModifiers,
+    ...renownModifiers
   ];
 
   const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;

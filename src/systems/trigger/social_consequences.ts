@@ -1,4 +1,5 @@
 import type { GameState, EntityId } from '../../types/game-state.types.ts';
+import { UIMode } from '../../types/game-state.types.ts';
 import type { GameEvent } from '../../types/events.types.ts';
 import { GameEventType } from '../../types/events.types.ts';
 import type { ConsequenceAction } from '../../types/trigger.types.ts';
@@ -9,6 +10,11 @@ import { getComponent, addComponent, getPlayerEntityId } from '../../core/ecs.ts
 import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { resolveDialogueTree } from '../dialogue.system.ts';
+import {
+  getActiveBountiesForActor,
+  getEffectiveActorBountiesForGuard,
+  resolveGuardBountySettlement
+} from '../crime.system.ts';
 import { addEntityCurrency, formatCurrency, resolveCurrencyConfig, toBaseUnits } from '../currency.system.ts';
 import { addMessage, executeSay, MessageLogCategory } from '../message.system.ts';
 import { transferKnowledge } from '../knowledge.system.ts';
@@ -19,6 +25,7 @@ import {
   setCompanionStance
 } from '../companion_commands.system.ts';
 import { reconcileGrudgeIfForgiven } from '../social/opinion_calculator.ts';
+import { composeProceduralDialogueLine } from '../social/procedural_dialogue.ts';
 import { executeSocialAction } from '../social/social_action_executor.ts';
 import { adjustDirectedSocialAxis, getDirectedSocialAxes } from '../social/social_graph.system.ts';
 import { evaluateWitnessedDeed } from '../reputation.system.ts';
@@ -440,6 +447,73 @@ export const socialConsequences = {
         : {}),
       ...(consequence.summary !== undefined ? { secretSummary: consequence.summary } : {})
     }).state;
+  },
+
+  resolve_bounty: (
+    state: GameState,
+    _event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'resolve_bounty' }>
+  ): GameState => {
+    const actorId = consequence._playerEntityId ?? consequence.entityId ?? getPlayerEntityId(state);
+    const guardId = consequence._npcEntityId ?? state.activeDialogue?.npcEntityId;
+    if (actorId === undefined || guardId === undefined) return state;
+
+    const jurisdictionId =
+      consequence.jurisdictionId ??
+      getEffectiveActorBountiesForGuard(state, actorId, guardId)[0]?.jurisdictionId ??
+      getActiveBountiesForActor(state, actorId)[0]?.jurisdictionId;
+    if (!jurisdictionId) return state;
+
+    const res = resolveGuardBountySettlement(state, actorId, guardId, jurisdictionId, consequence.mode);
+    const nextState = res.state;
+    if (!nextState.activeDialogue) return nextState;
+
+    if (res.turnedHostile) {
+      return {
+        ...nextState,
+        uiMode: UIMode.Game,
+        activeDialogue: undefined
+      };
+    }
+
+    if (res.success) {
+      const category =
+        consequence.mode === 'pay_fine'
+          ? 'guard_bounty_settled_fine'
+          : consequence.mode === 'bribe'
+            ? 'guard_bounty_settled_bribe'
+            : 'guard_bounty_settled_jail';
+      const reply = composeProceduralDialogueLine(nextState, guardId, actorId, category);
+      const tree = resolveDialogueTree(nextState, nextState.activeDialogue.treeId, guardId);
+      const returnNodeId = tree?.startNodeId ?? nextState.activeDialogue.currentNodeId;
+      return {
+        ...nextState,
+        activeDialogue: {
+          ...nextState.activeDialogue,
+          currentNodeId: returnNodeId,
+          textOverride: reply.text
+        }
+      };
+    }
+
+    if (consequence.mode === 'bribe' && res.reason !== 'Insufficient funds to offer a bribe.') {
+      const reply = composeProceduralDialogueLine(nextState, guardId, actorId, 'guard_bounty_bribe_rejected');
+      return {
+        ...nextState,
+        activeDialogue: {
+          ...nextState.activeDialogue,
+          textOverride: reply.text
+        }
+      };
+    }
+
+    return {
+      ...nextState,
+      activeDialogue: {
+        ...nextState.activeDialogue,
+        ...(res.reason ? { textOverride: res.reason } : {})
+      }
+    };
   }
 } satisfies Partial<
   Record<

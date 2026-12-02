@@ -313,6 +313,11 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     summary: z.string().optional(),
     requireLoSWitnesses: z.boolean().optional(),
     createSecretIfUnexposed: z.boolean().optional()
+  }),
+  z.object({
+    type: z.literal('resolve_bounty'),
+    mode: z.enum(['pay_fine', 'bribe', 'serve_jail']),
+    jurisdictionId: z.string().optional()
   })
 ]);
 

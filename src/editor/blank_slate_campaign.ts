@@ -283,6 +283,7 @@ export function createBlankSlateCampaign(
     socialActions: {},
     dialoguePools: {},
     bondTypes: {},
+    lawProfiles: {},
     nemesisHierarchies: {},
     knowledgePropagation: [],
     rumorPropagation: [],

@@ -12,6 +12,7 @@ import {
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ApplyIntentTarget } from '../types/intents/interaction.intents.ts';
+import { linkAliasBountiesToTrueActor } from './crime.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
 /** Declarative tag identifying disguise kit / costume tools (`disguise_kit`). */
@@ -144,15 +145,20 @@ export function applyIdentityMask(
   options?: {
     readonly disguisedAsRaceId?: string | undefined;
     readonly maxSuspicion?: number | undefined;
+    readonly aliasId?: string | undefined;
+    readonly aliasDisplayName?: string | undefined;
   }
 ): GameState {
+  const aliasId = options?.aliasId ?? `mask_${actorId}_${disguisedAsFactionId}_${state.globalTurn ?? 0}`;
   const mask: IdentityMaskComponent = {
     type: ComponentType.IdentityMask,
     disguisedAsFactionId,
     ...(options?.disguisedAsRaceId !== undefined ? { disguisedAsRaceId: options.disguisedAsRaceId } : {}),
     disguiseCheckTotal,
     suspicion: 0,
-    maxSuspicion: Math.max(1, options?.maxSuspicion ?? DEFAULT_MAX_DISGUISE_SUSPICION)
+    maxSuspicion: Math.max(1, options?.maxSuspicion ?? DEFAULT_MAX_DISGUISE_SUSPICION),
+    aliasId,
+    ...(options?.aliasDisplayName !== undefined ? { aliasDisplayName: options.aliasDisplayName } : {})
   };
   let nextState = addComponent(state, actorId, mask);
   const actorName = resolveEntityDisplayName(nextState, actorId, 'Someone');
@@ -255,6 +261,9 @@ export function evaluateDisguiseSuspicion(
   const nextSuspicion = Math.min(mask.maxSuspicion, mask.suspicion + addedSuspicion);
   if (nextSuspicion >= mask.maxSuspicion) {
     let nextState = removeComponent(state, actorId, ComponentType.IdentityMask);
+    if (mask.aliasId) {
+      nextState = linkAliasBountiesToTrueActor(nextState, mask.aliasId, actorId);
+    }
     const actorName = resolveEntityDisplayName(nextState, actorId, 'The infiltrator');
     nextState = addMessage(
       nextState,

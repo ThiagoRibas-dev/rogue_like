@@ -523,6 +523,30 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
     return packErrors;
   }
 
+  function validateLawProfiles(target: Readonly<CampaignData>): ValidationError[] {
+    const lawErrs: ValidationError[] = [];
+    for (const [profileId, profile] of Object.entries(target.lawProfiles ?? {})) {
+      if (!(profile.factionId in target.factions)) {
+        lawErrs.push({
+          path: `lawProfiles.${profileId}.factionId`,
+          message: `Law profile "${profileId}" references unknown factionId "${profile.factionId}".`,
+          severity: 'error'
+        });
+      }
+      for (let i = 0; i < profile.areaIds.length; i++) {
+        const areaId = profile.areaIds[i]!;
+        if (!(areaId in target.areas)) {
+          lawErrs.push({
+            path: `lawProfiles.${profileId}.areaIds[${i}]`,
+            message: `Law profile "${profileId}" references unknown areaId "${areaId}".`,
+            severity: 'error'
+          });
+        }
+      }
+    }
+    return lawErrs;
+  }
+
   function validateWithFuzzer(campaign: Readonly<CampaignData>): ValidationError[] {
     const fuzzerErrors: ValidationError[] = [];
     try {
@@ -550,6 +574,7 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
     return fuzzerErrors;
   }
 
+  const lawProfileErrs = validateLawProfiles(campaign);
   const fuzzerErrs = validateWithFuzzer(campaign);
 
   const allErrs = [
@@ -567,6 +592,7 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
     ...triggerTemplateErrs,
     ...themeSpritePackErrs,
     ...lifeSimRegistryErrs,
+    ...lawProfileErrs,
     ...rulesetErrs,
     ...fuzzerErrs
   ];

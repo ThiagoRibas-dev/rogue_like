@@ -911,6 +911,14 @@ function main() {
   xrefMd += '| `allOf[]`, `anyOf[]`, `noneOf[]`, `scoreBoostIf[]` | `DialogueContextFactBag` keys (`speaker.*`, `listener.*`, `rel.*`, `env.*`, `lang.*`) |\n';
   xrefMd += '| `templates[]` | Supports `{slot:*}` recursive expansion and actor/context tokens |\n\n';
 
+  // 37. Law Profiles
+  xrefMd += '## 37. Law Profiles (`law_profiles.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `factionId` | Keys in `factions.json` |\n';
+  xrefMd += '| `areaIds[]` | Keys in `areas.json` |\n';
+  xrefMd += '| `offenses[].deedTagsAny`, `deedReactionRules[]` | `DEED_TAG` act tags & projected semantic target tags |\n\n';
+
   // --- Heuristic Synchronization Check ---
   const expectedXrefFiles = categoryKeys
     .filter((k) => k !== 'triggerBuckets' && k !== 'systemContent') // Runtime / ruleset-level generated

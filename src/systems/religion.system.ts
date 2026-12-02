@@ -281,6 +281,9 @@ export function evaluateDeedAgainstActorReligion(state: GameState, deed: DeedEva
 
   const rulesetOutcome = getActiveRuleset(nextState)?.evaluateDeedAgainstReligion?.(nextState, deed) ?? null;
   if (rulesetOutcome) {
+    if (rulesetOutcome.whisperText) {
+      nextState = addMessage(nextState, rulesetOutcome.whisperText, MessageLogCategory.System);
+    }
     if (rulesetOutcome.violatedTabooId) {
       recordedTaboos.add(rulesetOutcome.violatedTabooId);
       nextState = recordTabooViolation(

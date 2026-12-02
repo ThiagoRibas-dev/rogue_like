@@ -5,8 +5,10 @@ import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { computeRenderRollingStats, computeTurnRollingStats, perfTracker } from '../../../core/performance.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { BOND_ROLE_TAG_SECRET, SOCIAL_AXIS_EPSILON } from '../../../constants/social.constants.ts';
+import { classifyActorWantedTier } from '../../../systems/crime.system.ts';
 import { getActorInvariantTracks } from '../../../systems/invariant_track.system.ts';
 import { classifyDeityFavorTier } from '../../../systems/religion.system.ts';
+import { classifyFameTier, classifyInfamyTier } from '../../../systems/reputation.system.ts';
 import { resolveEffectiveActorAttitude } from '../../../systems/social/opinion_calculator.ts';
 import { isHookUsable } from '../../../systems/social/secrets_hooks.system.ts';
 import { evaluateOpinionModifierValue } from '../../../systems/social/social_graph.system.ts';
@@ -39,6 +41,7 @@ const MAX_DEBUG_EVENTS = 100;
 const MAX_DEBUG_DECEASED_ARCHIVE_ROWS = 12;
 const MAX_DEBUG_SECRETS_ROWS = 20;
 const MAX_DEBUG_HOOKS_ROWS = 20;
+const MAX_DEBUG_BOUNTY_ROWS = 20;
 
 function formatStandardEvent(event: GameEvent): string {
   switch (event.type) {
@@ -166,6 +169,11 @@ export function DebugOverlay(): JSX.Element | null {
   const playerReligion = getComponent(state, playerId, ComponentType.Religion) as ReligionComponent | undefined;
   const playerInvariants = getActorInvariantTracks(state, playerId);
   const playerStandingEntries = Object.entries(playerMemory?.factionStandings ?? {});
+  const playerFame = Math.max(0, playerMemory?.fame ?? 0);
+  const playerInfamy = Math.max(0, playerMemory?.infamy ?? 0);
+  const playerFactionFameEntries = Object.entries(playerMemory?.factionFame ?? {});
+  const playerFactionInfamyEntries = Object.entries(playerMemory?.factionInfamy ?? {});
+  const bountyEntries = Object.values(state.bounties ?? {}).sort((a, b) => b.lastUpdatedTurn - a.lastUpdatedTurn);
   const secretEntries = Object.values(state.socialSecrets ?? {}).sort((a, b) => b.createdTurn - a.createdTurn);
   const hookEntries = Object.values(state.socialHooks ?? {}).sort((a, b) => b.acquiredTurn - a.acquiredTurn);
 
@@ -371,9 +379,23 @@ export function DebugOverlay(): JSX.Element | null {
           </div>
         ) : null}
 
-        {playerStandingEntries.length > 0 || playerReligion !== undefined || playerInvariants.length > 0 ? (
+        {playerStandingEntries.length > 0 ||
+        playerReligion !== undefined ||
+        playerInvariants.length > 0 ||
+        playerFame > 0 ||
+        playerInfamy > 0 ? (
           <div className="ui-debug-perf">
             <strong>{`Player Morality, Piety, Standing & Vows (#${playerId}):`}</strong>
+            {playerFame > 0 || playerInfamy > 0 ? (
+              <div className="ui-debug-inspector-candidate">
+                {`• Renown: Fame=${playerFame} (${classifyFameTier(playerFame)}) | Infamy=${playerInfamy} (${classifyInfamyTier(playerInfamy)})`}
+              </div>
+            ) : null}
+            {playerFactionFameEntries.length > 0 || playerFactionInfamyEntries.length > 0 ? (
+              <div className="ui-debug-inspector-candidate">
+                {`• Faction Renown:${playerFactionFameEntries.length > 0 ? ` Fame[${playerFactionFameEntries.map(([fid, v]) => `${fid}=${v}`).join(', ')}]` : ''}${playerFactionInfamyEntries.length > 0 ? ` Infamy[${playerFactionInfamyEntries.map(([fid, v]) => `${fid}=${v}`).join(', ')}]` : ''}`}
+              </div>
+            ) : null}
             {playerStandingEntries.length > 0 ? (
               <div className="ui-debug-inspector-candidate">
                 {`• Faction Standings: ${playerStandingEntries.map(([fid, val]) => `${fid}=${val >= 0 ? '+' : ''}${val}`).join(', ')}`}
@@ -389,6 +411,23 @@ export function DebugOverlay(): JSX.Element | null {
                 {`• Invariant [${track.trackId}] (${track.label}): ${track.status.toUpperCase()}${track.violationReason ? ` — ${track.violationReason}` : ''}`}
               </div>
             ))}
+          </div>
+        ) : null}
+
+        {bountyEntries.length > 0 ? (
+          <div className="ui-debug-perf">
+            <strong>{`Bounties & Warrants (${bountyEntries.length}):`}</strong>
+            {bountyEntries.slice(0, MAX_DEBUG_BOUNTY_ROWS).map((bounty) => {
+              const subjectLabel =
+                bounty.offenderEntityId !== undefined
+                  ? `${resolveEntityDisplayName(state, bounty.offenderEntityId, `#${bounty.offenderEntityId}`)} (#${bounty.offenderEntityId})`
+                  : `${bounty.aliasDisplayName ?? 'Masked Alias'} [${bounty.aliasId ?? 'alias'}]`;
+              return (
+                <div key={`bnt_${bounty.bountyId}`} className="ui-debug-inspector-candidate">
+                  {`• [${bounty.jurisdictionId}] ${subjectLabel} | fine=${bounty.totalFineUnits} (${classifyActorWantedTier(bounty.totalFineUnits)}) | ${bounty.status.toUpperCase()} | offenses=[${bounty.offenses.map((o) => o.offenseId).join(', ')}]`}
+                </div>
+              );
+            })}
           </div>
         ) : null}
 

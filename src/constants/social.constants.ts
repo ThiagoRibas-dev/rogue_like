@@ -514,12 +514,16 @@ export const OPINION_MOD_SCANDAL_WITNESSED_VALUE = -20;
 /** Canonical deed semantic tag constants used across `evaluateWitnessedDeed`, religion, invariants, and secrets. */
 export const DEED_TAG = {
   AttackNonHostile: 'act:attack_nonhostile',
+  Kill: 'act:kill',
   KillNonHostile: 'act:kill_nonhostile',
+  KillHostile: 'act:kill_hostile',
   Assault: 'act:assault',
   Murder: 'act:murder',
   HarmInnocent: 'act:harm_innocent',
   Theft: 'act:theft',
   Desecration: 'act:desecration',
+  Necromancy: 'act:necromancy',
+  Bribery: 'act:bribery',
   OathBreach: 'act:oath_breach',
   ExclusivityBreach: 'act:exclusivity_breach',
   Infidelity: 'act:infidelity',

@@ -22,7 +22,11 @@ import type {
 import { isHostile } from '../../utils/faction.ts';
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from './cartridge/dnd35e_combat_adapter.ts';
 import { onDnD35eStatusEffectExpired, projectDnD35eActiveEffects } from './cartridge/dnd35e_active_effects.ts';
-import { computeDnD35eEffectiveStats, evaluateDnD35eEntityDAG } from './cartridge/dnd35e_dag_adapter.ts';
+import {
+  computeDnD35eEffectiveStats,
+  evaluateDnD35eEntityDAG,
+  projectDnD35eActorSemanticTags
+} from './cartridge/dnd35e_dag_adapter.ts';
 import { evaluateActorGearInvariants, onActorInvariantStateChangedHandler } from './combat/invariant_enforcement.ts';
 import { onDnD35eEntitySpawned } from './cartridge/dnd35e_spawn_hydrator.ts';
 import {
@@ -655,6 +659,7 @@ export const dnd35eRulesetContract: RulesetContract = {
   resolveTradeSocialSkill: resolveDnD35eTradeSocialSkill,
   evaluateDialogueSkillCheck: evaluateDnD35eDialogueSkillCheck,
   getActorSkillModifier: getDnD35eActorSkillModifier,
+  projectActorSemanticTags: projectDnD35eActorSemanticTags,
   onEntitySpawned: onDnD35eEntitySpawned,
   resolveKillXpReward: resolveDnD35eKillXpReward,
   onAmbushSurprise(state, surprisedEntityIds) {

@@ -38,11 +38,13 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { getActorInvariantTracks } from '../invariant_track.system.ts';
+import { computeActorWantedSummary, getEffectiveActorBountiesForGuard, isActorGuard } from '../crime.system.ts';
 import { resolveOccupation } from '../labor/job_registry.ts';
 import { evaluateActorDialogueComprehension, obfuscateQuotedSpeechOnly } from '../language.system.ts';
 import { getActiveOutdoorWeatherAt } from '../macro/macro_world.system.ts';
 import { classifyMoodTier } from '../psychology/thoughts.system.ts';
 import { classifyDeityFavorTier } from '../religion.system.ts';
+import { classifyFameTier, classifyInfamyTier, getEffectiveFame, getEffectiveInfamy } from '../reputation.system.ts';
 import { resolveActiveScheduleBlock } from '../schedule.system.ts';
 import { readCalendarContext } from '../world_clock.system.ts';
 import { isBeastOrNonVerbalCreature } from './exclusivity.ts';
@@ -55,9 +57,7 @@ import { getDirectedSocialEdge, getEffectiveStandingBetween } from './social_gra
 export type StandingTier = 'revered' | 'respected' | 'neutral' | 'distrusted' | 'reviled';
 
 const CLERGY_ROLE_TAGS: ReadonlySet<string> = new Set(['clergy', 'priest', 'acolyte', 'temple', 'temple_service']);
-const GUARD_ROLE_TAGS: ReadonlySet<string> = new Set(['guard', 'watch', 'militia', 'constable', 'law']);
 const CLERGY_OCCUPATION_IDS: ReadonlySet<string> = new Set(['clergy', 'priest', 'cleric', 'acolyte']);
-const GUARD_OCCUPATION_IDS: ReadonlySet<string> = new Set(['guard', 'watch', 'constable', 'militia']);
 
 /** Classifies a numeric faction standing score into a strictly diegetic `StandingTier`. */
 export function classifyStandingTier(standing: number): StandingTier {
@@ -83,20 +83,7 @@ export function isActorClergy(state: Readonly<GameState>, entityId: EntityId): b
   return false;
 }
 
-/** Returns `true` when `entityId` carries declarative guard/watch role tags or a guard occupation (`Rule #21`). */
-export function isActorGuard(state: Readonly<GameState>, entityId: EntityId): boolean {
-  const tags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
-  const templateComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
-  const templateTags = templateComp ? (state.campaign.entities[templateComp.templateId]?.tags ?? []) : [];
-  if (tags.some((t) => GUARD_ROLE_TAGS.has(t)) || templateTags.some((t) => GUARD_ROLE_TAGS.has(t))) {
-    return true;
-  }
-  const labor = getComponent(state, entityId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
-  if (labor?.occupationId && GUARD_OCCUPATION_IDS.has(labor.occupationId)) {
-    return true;
-  }
-  return false;
-}
+export { isActorGuard };
 
 /** Supported primitive or array value stored in a `DialogueContextFactBag`. */
 export type DialogueFactValue = string | number | boolean | ReadonlyArray<string>;
@@ -246,6 +233,44 @@ export const DEFAULT_DIALOGUE_POOLS: ReadonlyArray<DialogueSnippetRule> = [
     templates: [
       'Their eyes narrow at the sight of you. "You have some nerve showing your face here, {listenerName}."',
       'They stiffen, hand drifting toward their side. "I have not forgotten what you did."'
+    ]
+  },
+  {
+    id: 'slot_opener_guard_wanted',
+    category: 'slot:greeting_opener',
+    priority: 45,
+    allOf: [
+      { factKey: 'speaker.isGuard', op: 'eq', value: true },
+      { factKey: 'listener.activeBountyFine', op: 'gt', value: 0 }
+    ],
+    templates: [
+      'Their hand rests firmly on their weapon hilt as their eyes lock onto you. "Hold it right there, {listenerName}. You have an active warrant to answer for."'
+    ]
+  },
+  {
+    id: 'slot_opener_renowned_hero',
+    category: 'slot:greeting_opener',
+    priority: 22,
+    allOf: [],
+    anyOf: [
+      { factKey: 'listener.fameTier', op: 'eq', value: 'renowned' },
+      { factKey: 'listener.fameTier', op: 'eq', value: 'legendary' }
+    ],
+    templates: [
+      'Their eyes widen with instant recognition. "By the gods—it is truly {listenerName}! Word of your deeds reached us before you did."'
+    ]
+  },
+  {
+    id: 'slot_opener_infamous_villain',
+    category: 'slot:greeting_opener',
+    priority: 22,
+    allOf: [],
+    anyOf: [
+      { factKey: 'listener.infamyTier', op: 'eq', value: 'feared' },
+      { factKey: 'listener.infamyTier', op: 'eq', value: 'notorious' }
+    ],
+    templates: [
+      'Their breath catches as they recognize your notorious reputation. "Stay back, {listenerName}... I want no trouble with the likes of you."'
     ]
   },
   {
@@ -801,6 +826,44 @@ export const DEFAULT_DIALOGUE_POOLS: ReadonlyArray<DialogueSnippetRule> = [
     ]
   },
 
+  // --- Guard Warrant Settlement Replies (M208) ---
+  {
+    id: 'guard_bounty_settled_fine',
+    category: 'guard_bounty_settled_fine',
+    priority: 35,
+    allOf: [],
+    templates: [
+      '{speakerName} counts the coin and crosses your name off the watch ledger. "Your fine is settled, {listenerName}. Keep your nose clean from here on."'
+    ]
+  },
+  {
+    id: 'guard_bounty_settled_bribe',
+    category: 'guard_bounty_settled_bribe',
+    priority: 35,
+    allOf: [],
+    templates: [
+      '{speakerName} glances down the alley, pockets the purse smoothly, and tears the parchment in half. "What warrant? Move along, {listenerName}."'
+    ]
+  },
+  {
+    id: 'guard_bounty_settled_jail',
+    category: 'guard_bounty_settled_jail',
+    priority: 35,
+    allOf: [],
+    templates: [
+      '{speakerName} stamps the release writ as the cell door creaks open. "You served your sentence in full, {listenerName}. Do not make me lock it behind you again."'
+    ]
+  },
+  {
+    id: 'guard_bounty_bribe_rejected',
+    category: 'guard_bounty_bribe_rejected',
+    priority: 35,
+    allOf: [],
+    templates: [
+      '{speakerName} shoves your purse back with a sharp glare. "Save your coin for the magistrate, {listenerName}. Settle your fine properly or come quietly."'
+    ]
+  },
+
   // --- Combat & Idle Barks + Deflection ---
   {
     id: 'bark_combat_grudge',
@@ -980,6 +1043,21 @@ export function buildDialogueContextFactBag(
   facts['listener.deityFavorTier'] = classifyDeityFavorTier(listenerReligion);
   facts['listener.hasPenanceDebt'] = (listenerReligion?.penanceDebt ?? 0) > 0;
   facts['listener.standingTier'] = classifyStandingTier(getEffectiveStandingBetween(state, speakerId, listenerId));
+  const listenerFame = getEffectiveFame(state, listenerId);
+  const listenerInfamy = getEffectiveInfamy(state, listenerId);
+  const guardVisibleBounties = isActorGuard(state, speakerId)
+    ? getEffectiveActorBountiesForGuard(state, listenerId, speakerId)
+    : [];
+  const wantedSummary = computeActorWantedSummary(state, listenerId);
+  const activeGuardFine = guardVisibleBounties.reduce((acc, b) => acc + b.totalFineUnits, 0);
+  facts['listener.fame'] = listenerFame;
+  facts['listener.infamy'] = listenerInfamy;
+  facts['listener.fameTier'] = classifyFameTier(listenerFame);
+  facts['listener.infamyTier'] = classifyInfamyTier(listenerInfamy);
+  facts['listener.wantedTier'] = wantedSummary.wantedTier;
+  facts['listener.activeBountyFine'] = isActorGuard(state, speakerId)
+    ? activeGuardFine
+    : wantedSummary.totalActiveFineUnits;
   facts['speaker.vows'] = activeVows;
   facts['speaker.hasActiveVows'] = activeVows.length > 0;
   if (memory?.values) {

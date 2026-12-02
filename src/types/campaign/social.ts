@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import {
+  DEFAULT_BRIBE_BASE_DC,
+  DEFAULT_BRIBE_MULTIPLIER,
+  DEFAULT_JAIL_TURNS_PER_FINE_UNIT,
+  DEFAULT_MIN_JAIL_TURNS,
+  DEFAULT_OFFENSE_FINE_UNITS,
+  DEFAULT_OFFENSE_INFAMY_GAIN
+} from '../../constants/reputation.constants.ts';
 import { ConsequenceActionSchema } from '../trigger.types.ts';
 
 /** Zod schema for static knowledge templates. */
@@ -448,3 +456,79 @@ export const DialogueSnippetRuleSchema = z
   .strict();
 /** Inferred type for a Stage 2 procedural dialogue snippet rule. */
 export type DialogueSnippetRule = z.infer<typeof DialogueSnippetRuleSchema>;
+
+/** Polarity of a unified `DeedReactionRule` evaluation outcome. */
+export const DeedReactionPolaritySchema = z.enum(['approve', 'disapprove', 'edict', 'anathema']);
+/** Inferred type for `DeedReactionRule.polarity`. */
+export type DeedReactionPolarity = z.infer<typeof DeedReactionPolaritySchema>;
+
+/** Severity weight of a unified `DeedReactionRule`. */
+export const DeedReactionSeveritySchema = z.enum(['minor', 'moderate', 'major', 'mortal']);
+/** Inferred type for `DeedReactionRule.severity`. */
+export type DeedReactionSeverity = z.infer<typeof DeedReactionSeveritySchema>;
+
+/** Unified tag-conditional approval/disapproval rule reusable across NPCs, Factions/Laws, and Deities (`M208`). */
+export const DeedReactionRuleSchema = z
+  .object({
+    id: z.string().min(1),
+    label: z.string().min(1).optional(),
+    polarity: DeedReactionPolaritySchema,
+    severity: DeedReactionSeveritySchema.default('moderate'),
+    deedTagsAny: z.array(z.string().min(1)).default([]),
+    deedTagsAll: z.array(z.string().min(1)).default([]),
+    effectTagsAny: z.array(z.string().min(1)).default([]),
+    targetTagsAny: z.array(z.string().min(1)).default([]),
+    targetTagsAll: z.array(z.string().min(1)).default([]),
+    targetTagsNone: z.array(z.string().min(1)).default([]),
+    opinionDelta: z.number().int().default(0),
+    standingDelta: z.number().int().default(0),
+    fameDelta: z.number().int().default(0),
+    infamyDelta: z.number().int().default(0),
+    favorDelta: z.number().int().default(0),
+    penanceAdded: z.number().int().nonnegative().default(0),
+    axisDeltas: z.record(z.string(), z.number().int()).optional(),
+    addsPersonalGrudge: z.boolean().default(false),
+    whisperText: z.string().min(1).optional(),
+    barkText: z.string().min(1).optional()
+  })
+  .strict();
+/** Inferred type for a unified `DeedReactionRule`. */
+export type DeedReactionRule = z.infer<typeof DeedReactionRuleSchema>;
+
+/** Criminal offense pricing and settlement policy entry inside a `LawProfileDefinition`. */
+export const CrimeOffenseRuleSchema = z
+  .object({
+    id: z.string().min(1),
+    label: z.string().min(1),
+    deedTagsAny: z.array(z.string().min(1)).min(1),
+    targetTagsNone: z.array(z.string().min(1)).default([]),
+    baseFineUnits: z.number().int().nonnegative().default(DEFAULT_OFFENSE_FINE_UNITS),
+    infamyDelta: z.number().int().nonnegative().default(DEFAULT_OFFENSE_INFAMY_GAIN),
+    arrestable: z.boolean().default(true),
+    confiscateStolen: z.boolean().default(true),
+    allowFineSettlement: z.boolean().default(true),
+    allowBribe: z.boolean().default(true),
+    jailTurnsOverride: z.number().int().positive().optional()
+  })
+  .strict();
+/** Inferred type for a jurisdictional criminal offense rule. */
+export type CrimeOffenseRule = z.infer<typeof CrimeOffenseRuleSchema>;
+
+/** Declarative regional jurisdiction law, crime tariff, guard settlement, and deed-reaction profile (`law_profiles.json`). */
+export const LawProfileDefinitionSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    factionId: z.string().min(1),
+    areaIds: z.array(z.string().min(1)).default([]),
+    guardTagsAny: z.array(z.string().min(1)).default(['role:guard', 'guard']),
+    bribeMultiplier: z.number().positive().default(DEFAULT_BRIBE_MULTIPLIER),
+    bribeBaseDc: z.number().int().positive().default(DEFAULT_BRIBE_BASE_DC),
+    jailTurnsPerFineUnit: z.number().nonnegative().default(DEFAULT_JAIL_TURNS_PER_FINE_UNIT),
+    minJailTurns: z.number().int().positive().default(DEFAULT_MIN_JAIL_TURNS),
+    offenses: z.array(CrimeOffenseRuleSchema).default([]),
+    deedReactionRules: z.array(DeedReactionRuleSchema).default([])
+  })
+  .strict();
+/** Inferred type for a declarative regional law profile definition. */
+export type LawProfileDefinition = z.infer<typeof LawProfileDefinitionSchema>;

@@ -4,6 +4,7 @@ import type { EntityId } from '../game-state.types.ts';
 import type { InteractionChain } from '../interaction_provenance.types.ts';
 import type { LaborKind, VoxelCoord } from '../colony.types.ts';
 import type { UtilityConsiderationKind, WeekdayKind } from '../../constants/schedule.constants.ts';
+import type { DeedReactionRule } from '../campaign/social.ts';
 
 /**
  * Tag component indicating that the entity is the player.
@@ -353,6 +354,16 @@ export interface MemoryComponent {
   readonly activeMentalBreak?: ActiveMentalBreakState | undefined;
   /** Cumulative count of friendly-fire hits received from an allied actor or controller. */
   readonly friendlyFireHitsReceived?: number | undefined;
+  /** Orthogonal positive renown accrued from heroic, honorable, or lauded deeds (`M208`). */
+  readonly fame?: number | undefined;
+  /** Orthogonal negative notoriety accrued from criminal, cruel, or dreaded deeds (`M208`). */
+  readonly infamy?: number | undefined;
+  /** Per-faction orthogonal Fame breakdown (`M208`). */
+  readonly factionFame?: Readonly<Record<string, number>> | undefined;
+  /** Per-faction orthogonal Infamy breakdown (`M208`). */
+  readonly factionInfamy?: Readonly<Record<string, number>> | undefined;
+  /** Individualized witness deed approval/disapproval rules (`M208`). */
+  readonly deedReactionRules?: ReadonlyArray<DeedReactionRule> | undefined;
 }
 
 /** Canonical death/afterlife fate assigned to a slain actor by `RulesetContract.resolveActorDeathDisposition?`. */

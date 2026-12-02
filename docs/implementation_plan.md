@@ -1,33 +1,32 @@
-# Implementation Plan — Milestone 207: Live SPOC Promotion, Test Suite Domain Consolidation & Cross-Concern Integration Suites
+# Implementation Plan — Milestone 208 (Phase 56): Unified `DeedReactionRule` Approval Engine, Fame/Infamy & Jurisdictional Crime/Bounty SPOC
 
-**Milestone:** Milestone 207 (Phase 55)  
-**Research Reference:** [research_notes.md](file:///export/DownloadsSSD/Projects/Game%20Dev/rogue-like/docs/research_notes.md)  
-**Target Outcome:** Promote 4 recurring live-engine/cartridge SPOCs into `src/`, consolidate `101` flat test files into **9 domain folders** (`88` consolidated suites via **12** clean merges + **4** new `tests/integration/` suites = **92** suites + `3` `tests/_helpers/` modules), eliminate exact-duplicate test helpers, preserve **100%** of existing tests (**643** baseline tests / **11,165** assertions), and pass all **8** stages of `./verify.sh`.
-
----
-
-## 1. Non-Negotiable Constraints & Architectural Guardrails
-
-- **Strict TypeScript:** Zero `any`, explicit return types on every function, `exactOptionalPropertyTypes` respected (omit optional fields instead of setting `undefined`), zero magic gameplay numbers (`Rule #12`), clean early returns (`Rule #14`).
-- **Module Boundaries (`.dependency-cruiser.cjs`):**
-  - `src/map/map_accessor.ts` must NOT import from `src/core/` or `src/systems/` (zero circular dependencies).
-  - `src/core/` and `src/systems/` remain 100% Ruleset-agnostic (no imports from `src/rulesets/{classic,dnd35e}/`).
-- **Zero Dropped Tests or Weakened Assertions:** Every `describe`/`test`/`it` case and assertion across all `101` legacy suites stays intact.
-- **Authentic Live Pipelines (`Rule #22`):** `tests/_helpers/dnd35e_live.ts` and `tests/integration/` must construct D&D 3.5e actors through `applyCharacterCreationToPlayer` and `applyLevelUpToActor` and exercise live Console/Cartridge entry points.
-- **Concurrent Agent Boundary:** Never touch or modify any file under `docs/dnd35e/` or `.dsh-tmp/`.
+> **Reference:** [docs/research_notes.md](file:///export/DownloadsSSD/Projects/Game%20Dev/rogue-like/docs/research_notes.md) & [docs/MILESTONES.md](file:///export/DownloadsSSD/Projects/Game%20Dev/rogue-like/docs/MILESTONES.md#L2783-L2792)  
+> **Status:** Drafted & Enhanced — Pending User Authorization Before Code Edits (`AGENTS.md` Golden Rule #5)
 
 ---
 
-## 2. Single-Point-of-Contact (SPOC) & Reuse Table (`Rule #23`)
+## 1. Single-Point-of-Contact (SPOC) & Reuse Table (`Rule #23`)
 
-| Operation / Concern | Canonical SPOC Unit (Action) | Call Sites Routed Through It | Bypass / Duplication Prevented |
+| Operation / Concern | Canonical SPOC Unit | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | :--- | :--- | :--- | :--- |
-| **Player Entity Lookup & Guard** | `getPlayerEntityId(state)` & `isPlayerEntity(state, id)` (`Create` in `src/core/ecs/ecs_core.ts`, re-export in `src/core/ecs.ts`) | `mouse_input.ts`, `input_scope_manager.ts`, `auto_pause_signals.ts`, `auto_pause.ts`, `game-loop.ts`, `inventory.system.ts`, + 8 test suites | 96 scattered `ComponentType.Player !== undefined` checks in `src/` + 8 duplicated `getPlayerId`/`findPlayerId` test helpers |
-| **3D Adjacent Open Tile Lookup** | `findOpenAdjacentTile(state, origin, opts?)` (`Create` in `src/map/map_accessor.ts`) | Summon/drop/placement callers & `tests/dnd35e/` suites (`classes_smites_companions`, `tome_of_battle_maneuvers`), `tests/integration/` | Stale broken `findOpenNeighborTile` (`map.tiles[cy][cx]` + `campaign.terrain` bug) |
-| **3D Tile Mutation** | `setTileIdAt(map, x, y, tileId, z)` (`Reuse` existing `src/map/map_accessor.ts:212`) | `tests/combat/{terrain_fields_hazards,acoustics_light_stealth}.test.ts` | Duplicated 2D `setMapTileAt` bypassing `zSlices` and `chunkGrid` |
-| **Grant & Auto-Equip Item** | `grantAndEquipItemToActor(state, actorId, itemId)` (`Create` in `src/systems/inventory.system.ts`) | 5 D&D 3.5e test suites (`phaseC`, `phaseD`, `phaseE1`, `phaseF2`, `phaseF3`), future M211/M215 NPC loadouts | Duplicated 5-line `grantItemToActorInventory` + `processEquipItemIntent` dance |
-| **Programmatic Slot Hydration** | `hydratePreparedSpellSlot(state, actorId, classId, spellId, opts?)` (`Create` in `src/rulesets/dnd35e/magic/spellbook_actions.ts`) | 3 Phase 51 test suites (`F1`, `F2`, `F3`), future NPC caster hydration (while keeping `prepareSpellIntoSlot` rest-safety gated) | Direct `dnd.spellbooksByClass[classId].preparedSlots` array mutation bypassing `reconcilePreparedSlots` / `preparedSpellIds` sync |
-| **Shared Test Harness** | `tests/_helpers/{fixtures,dnd35e_live,ui_dom}.ts` (`Create` & evict `tests/helpers.ts`) | All 88 reorganized domain suites + 4 new `tests/integration/` suites | Root `tests/helpers.ts` `__dirname` depth breakage + duplicated `makeKeyEvent`, `buildOpenArenaState`, `createRealPlayerEntity`, `levelUpActorTo` |
+| **Tag-conditional approval / disapproval** | **Create** `src/systems/social/deed_reaction.ts` (`matchesDeedReactionRule`, `evaluateDeedReactionRules`, `projectDeedTargetTags`) | `reputation.system.ts`, `crime.system.ts`, future M209 `religion.system.ts` | Prevents per-system `if (tag === ...)` switch chains for NPCs, Factions, Law Profiles, and Deities. |
+| **Orthogonal Fame & Infamy renown** | **Create** helpers in `src/systems/reputation.system.ts` (`recordActorRenownDelta`, `getEffectiveFame`, `getEffectiveInfamy`, `classifyFameTier`, `classifyInfamyTier`) | `evaluateWitnessedDeed`, `crime.system.ts`, `procedural_dialogue.ts`, `dnd35e_dag_adapter.ts`, `classic_ruleset.ts` | Prevents Fame/Infamy cancellation (`Rule #18`) and centralizes qualitative tier thresholds. |
+| **Deed & Universal Kill evaluation** | **Extend** `evaluateWitnessedDeed` & `processReputationOnKill` (`src/systems/reputation.system.ts`) | `death.system.ts`, `processReputationOnDamageEvents`, `social_consequences.ts` (`evaluate_deed`) | Ensures hostile kills (`act:kill_hostile` + `targetTags`) reach internal Deity/Faction edicts and Fame rules without corrupting neutral crime penalties. |
+| **Disguise Alias ID & Bounty Linking** | **Extend** `applyIdentityMask` (`disguise.system.ts`) + **Create** `linkAliasBountiesToTrueActor` (`crime.system.ts`) | `evaluateWitnessedDeed` (blown disguise), `evaluateDisguiseSuspicion`, `executeSocialAction('expose_secret')` | Eliminates split alias-to-actor bounty merge logic across stealth and social paths. |
+| **Jurisdictional Crime, Bounty & Guard Settlement** | **Create** `src/systems/crime.system.ts` (`resolveJurisdictionLawProfile`, `recordCrimeBounty`, `resolveGuardBountySettlement`, `classifyActorWantedTier`) | `evaluateWitnessedDeed`, `social_consequences.ts`, `dialogue.system.ts`, `save.ts` | Single warrant ledger (`GameState.bounties`) using canonical `currency.system.ts` & `world_time_skip.ts`. |
+| **Cartridge Renown & Target Tag Hooks** | **Extend** `RulesetContract` (`projectActorSemanticTags?`), `dnd35e_dag_adapter.ts`, `classic_ruleset.ts` | `projectDeedTargetTags`, `evaluateActorSkillCheck`, D&D 3.5e Sheet/Dialogue, Classic checks | Pure Layer B `StatModifier`s with `renownSignature` cache invalidation; zero UI/dialogue duplication. |
+
+---
+
+## 2. Declarative Purity & Anti-Hardcoding Audit (`Rule #21`)
+
+| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes Litmus Test? |
+| :--- | :--- | :--- | :--- |
+| **Rival deity / faction kill favors** | `if (killerDeity === 'heironeous' && victimDeity === 'hextor')` in `.ts` | `DeedReactionRuleSchema` (`deedTagsAny: ['act:kill']`, `targetTagsAny: ['deity:hextor']`) + `projectDeedTargetTags` (`deity:<id>`, `faction:<id>`, `type:<id>`, `alignment:<id>`) | **Yes** |
+| **Faction crimes, fines & contraband confiscations** | Hardcoded switch on `'act:theft'` / `'act:murder'` fine amounts in `.ts` | `LawProfileDefinitionSchema` + `CrimeOffenseRuleSchema` in campaign `law_profiles.json` | **Yes** |
+| **Guard bribes & jail duration scaling** | Fixed constants ignoring settlement severity | Declarative `LawProfileDefinition` fields (`bribeMultiplier` default `0.65`, `jailTurnsPerFineUnit`, `confiscateStolenOnArrest`, `allowBribe`, `allowFineSettlement`) + contextual disposition failure reaction + Fallback Console defaults | **Yes** |
+| **Fame/Infamy/Wanted skill modifiers** | `if (skillId === 'intimidate') bonus += infamyTier * 2` inside dialogue | Campaign-configurable `rules.reputation.renownSkillModifiers` table (`RenownSkillModifierTableSchema`, with Console `DEFAULT_RENOWN_SKILL_MODIFIERS` fallback) mapped into pure Layer B `StatModifier`s (`type: 'circumstance'`, `sourcePath: 'reputation:...'`) in Cartridge | **Yes** |
+| **Guard & Renown dialogue lines** | Inline string building inside `dialogue.system.ts` | `DialogueContextFactBag` (`listener.fameTier`, `listener.infamyTier`, `listener.wantedTier`) + Stage 2 `DIALOGUE_SNIPPET_RULES` | **Yes** |
 
 ---
 
@@ -35,306 +34,284 @@
 
 | Change | Upstream | Downstream | Lateral |
 | :--- | :--- | :--- | :--- |
-| Add `getPlayerEntityId` & `isPlayerEntity` (`ecs_core.ts`, `ecs.ts`) + migrate core callers | `mouse_input.ts`, `input_scope_manager.ts`, `auto_pause.ts`, `auto_pause_signals.ts`, `game-loop.ts`, `inventory.system.ts`, 8 test files | Zero behavior delta (`state.entities.find(...)` / `getComponent !== undefined`); zero `depcruise` or serialization change | Remaining `ComponentType.Player` lookups outside touched core modules remain valid and can adopt cleanly later |
-| Add `findOpenAdjacentTile` (`map_accessor.ts`) | 2 D&D 3.5e suites + new integration suites | Deterministic 3D ring search checking `isInMapBounds`, `getTileDefAt?.walkable`, and `spatialIndex` (`Actor` / closed `Structural`) | Fixes broken `map.tiles[cy][cx]` / `campaign.terrain` logic in legacy `findOpenNeighborTile` |
-| Add `grantAndEquipItemToActor` (`inventory.system.ts`) | 5 D&D 3.5e suites (`classes_smites_companions`, `tome_of_battle_maneuvers`, `incarnum_engine_and_ui`, `spells_track_6_1_6_2`, `spells_track_6_3_6_4`) | Delegates directly to `grantItemToActorInventory` + `processEquipItemIntent`, updating inventory, equipment, and `onActorGearChanged` | Existing `grantItemToActorInventory` callers (`quest.system.ts`, `trigger/player.ts`) stay unchanged |
-| Add `hydratePreparedSpellSlot` (`spellbook_actions.ts`) | 3 Phase 51 suites (`reactive_interception`, `spells_track_6_1_6_2`, `spells_track_6_3_6_4`) | Keeps `preparedSlots` and `preparedSpellIds` synchronized via `persistUpdatedSpellbookSlots` | Interactive `prepareSpellIntoSpecificSlot` / `prepareSpellIntoSlot` preserve 15-min clock + rest safety |
-| Split `tests/helpers.ts` → `tests/_helpers/{fixtures,dnd35e_live,ui_dom}.ts` | All `tests/**/*.test.{ts,tsx}` files | `REPO_ROOT = join(__dirname, '..', '..')`; verified via `knip` (`tests/**/*.ts` project glob) | `makeRecordingDisplay`, `deepFreezeGameState`, `loadCampaignFromDisk`, `buildGameState` remain drop-in exports |
-| Move 101 test files & execute 12 merges (`101 → 88`) | Relative paths updated (`../src/` → `../../src/` or `../../../src/`; `../scripts/` → `../../scripts/`) | `bun test` recursive suite discovery; 643 baseline tests & >= 11,165 assertions intact | Top-level `beforeEach` isolation verified per merged `describe` block so sibling suites never leak state |
-| Add 4 `tests/integration/` suites + sync SSOT docs | Exercises live SPOCs & `tests/_helpers/` | Final suite count = `92` test files (`647+` tests); `ssot_console.json`, `ssot_dnd35e.json`, `SSOT_*.md`, `MILESTONES.md` updated | Sets pattern for Phases 56–62 suites (`tests/social/`, `tests/world/`, `tests/integration/`) |
+| `DeedReactionRuleSchema`, `LawProfileDefinitionSchema` (`social.ts`) | `law_profiles.json`, `entities/*.json`, M209 `deities.json` | `deed_reaction.ts`, `crime.system.ts`, `campaign_validator.ts`, `ZodFormRenderer` | `campaign.constants.ts`, `loader.ts`, `editor_config.ts`, `blank_slate_campaign.ts`, `workspace_file_service.ts`, `generate-ai-prompt-kit.ts`, `tests/_helpers/fixtures.ts` |
+| `MemoryComponent` renown fields + `IdentityMaskComponent.aliasId` + `SecretRecord.linkedAliasId` | `createDefaultMemoryComponent`, `applyIdentityMask`, `recordSecret` | `reputation.system.ts`, `crime.system.ts`, `dnd35e_dag_adapter.ts`, `classic_ruleset.ts`, `DebugOverlay.tsx`, `save.ts` | Inspect tooltip stays diegetic (zero numbers); existing `IdentityMask` tests without `aliasId` degrade safely to fallback `alias:actor_<id>` |
+| `GameState.bounties` + `CURRENT_SAVE_SCHEMA_VERSION = 4` | `crime.system.ts` (`recordCrimeBounty`, `resolveGuardBountySettlement`) | `save.ts` (`serializeGameState`, `deserializeGameState`, `computeSafeNextEntityId`, `pruneBountiesOnSave`), `DebugOverlay.tsx` | Update `deeds_secrets_hooks.test.tsx:766` & `psychology_needs_registries.test.ts:171` to expect `CURRENT_SAVE_SCHEMA_VERSION === 4` |
+| `processReputationOnKill` + `DeedEvaluationPayload` enrichment | `death.system.ts` (`processDeathSystem`) | `reputation.system.ts`, `religion.system.ts`, `dnd35e/skills/attitude_projection.ts` | Preserves non-penalizing dungeon combat when `!cfg.penalizeHostileFactions` |
+| `resolve_bounty` Consequence + Guard Dialogue Injection | `dialogue.system.ts` (`buildProceduralHubDialogueTree`, static injection) | `social_consequences.ts` -> `resolveGuardBountySettlement` -> `currency.system.ts` / `world_time_skip.ts` | `procedural_dialogue.ts` `DialogueContextFactBag` & Ruskin snippets |
+| `public/data/campaigns/{default,dnd35e-crypt,shroudgarde}/law_profiles.json` | Campaign authors & M208 fixtures | `scripts/run-validator.ts` (`ai-prompt-kit` mirror check!) | Sync `public/data/ai-prompt-kit/law_profiles.json` or `scripts/generate-ai-prompt-kit.ts` |
 
 ---
 
-## 4. Declarative Purity & Anti-Hardcoding Audit Table (`Rule #21`)
+## 4. Detailed Implementation Steps & Code Snippets
 
-| Behavior | Rejected Imperative Shortcut | Chosen Declarative / Parameterized Mechanism | Passes "New Content Mod" Litmus Test? |
-| :--- | :--- | :--- | :--- |
-| Finding an open adjacent tile | Checking hardcoded `'stone_floor'` ID or legacy `campaign.terrain` | Inspects `getTileDefAt(state, cx, cy, z)?.walkable === true` and `Structural.isOpen` / `Actor` occupancy on `spatialIndex` | **Yes** — works with any campaign tile ID & door/actor template |
-| Granting & equipping items | Mutating `EquipmentComponent.slots['main_hand']` directly by item ID | Routes through `grantItemToActorInventory` + `processEquipItemIntent` reading item `slot`/`weaponStats` schemas | **Yes** — honors anatomy slots, two-handed rules, and `onActorGearChanged` |
-| Hydrating prepared spell slots | Hardcoding class slot arrays or bypassing `spellbooksByClass` | Uses `ensureHydratedClassSlots`, `prepareOpenDnD35Slot`, `persistUpdatedSpellbookSlots` from `classes/*.json` & `spells/*.json` | **Yes** — works for any custom Vancian caster class or domain spell |
-| `createLiveDnD35eActor` & `levelUpActorTo` | Constructing manual `DnD35EntityData` JSON blobs or hardcoding feat IDs in helper logic | Parameterizes `{ raceId, classId, abilityScores, featIds, skillRanks, domainIds }` cleanly through `applyCharacterCreationToPlayer` & `applyLevelUpToActor` | **Yes** — works with any Ruleset class, race, feat, or domain |
-
----
-
-## 5. Step-by-Step Execution Plan with Concrete Code Snippets
-
-### Step 1: Promote Live `src/` SPOC Primitives & Migrate Core Call Sites
-
-#### 1A. `getPlayerEntityId` & `isPlayerEntity` (`src/core/ecs/ecs_core.ts` & `src/core/ecs.ts`)
-Add at the bottom of `src/core/ecs/ecs_core.ts` and re-export from `src/core/ecs.ts`:
+### Step 1: Constants, Zod Schemas, Components & Save v4 Contracts
+**Files:**
+- `src/constants/reputation.constants.ts` (add renown tiers, `DEFAULT_RENOWN_SKILL_MODIFIERS`, default offense fine/jail/bribe rates, bounty cap, timed `OPINION_MOD_BRIBE_ATTEMPT_ID`)
+- `src/constants/social.constants.ts` (add `DEED_TAG.Kill`, `DEED_TAG.KillHostile`, `DEED_TAG.Necromancy`, `DEED_TAG.Bribery`, `BARK`/opinion constants)
+- `src/types/campaign/meta.ts` (add optional `RenownSkillModifierTableSchema` on `ReputationConfigSchema` so Fame/Infamy/Wanted skill modifiers are declarative & campaign-tunable)
+- `src/constants/save.constants.ts` (bump `CURRENT_SAVE_SCHEMA_VERSION = 4`, `MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 4`)
+- `src/types/campaign/social.ts` (add `DeedReactionRuleSchema`, `CrimeOffenseRuleSchema`, `LawProfileDefinitionSchema`)
+- `src/types/campaign/entity.ts` (add optional `deedReactionRules: z.array(DeedReactionRuleSchema).optional()` on `EntityTemplateSchema`)
+- `src/types/campaign.types.ts` (add `lawProfiles: z.record(z.string(), LawProfileDefinitionSchema).default({})` to `CampaignDataSchema`)
+- `src/types/components/actor_components.types.ts` (extend `MemoryComponent` with `fame?`, `infamy?`, `factionFame?`, `factionInfamy?`, `deedReactionRules?`)
+- `src/types/components/world_components.types.ts` (extend `IdentityMaskComponent` with `aliasId?`, `aliasDisplayName?`)
+- `src/types/game-state.types.ts` (add `SecretRecord.linkedAliasId?`, `BountyOffenseEntry`, `BountyRecord`, `GameState.bounties?`, `SerializedGameState.bounties?`)
+- `src/types/ruleset.types.ts` (extend `DeedEvaluationPayload` with `targetTags?`, `effectTags?`; extend `RulesetReligionDeedOutcome` with `whisperText?`; add `RulesetContract.projectActorSemanticTags?`)
+- `src/types/trigger.types.ts` (add `resolve_bounty` to `ConsequenceActionSchema`)
+- `src/types/events/interaction_events.types.ts` & `src/types/events.types.ts` (optional `BountyRecordedEvent` / `BountyResolvedEvent` if emitted cleanly)
 
 ```ts
-/**
- * Returns `true` when `entityId` currently carries a `PlayerComponent`.
- */
-export function isPlayerEntity(state: Readonly<GameState>, entityId: EntityId): boolean {
-  return state.components.get(entityId)?.[ComponentType.Player] !== undefined;
+// src/types/campaign/social.ts
+export const DeedReactionPolaritySchema = z.enum(['approve', 'disapprove', 'edict', 'anathema']);
+export type DeedReactionPolarity = z.infer<typeof DeedReactionPolaritySchema>;
+
+export const DeedReactionSeveritySchema = z.enum(['minor', 'moderate', 'major', 'mortal']);
+export type DeedReactionSeverity = z.infer<typeof DeedReactionSeveritySchema>;
+
+export const DeedReactionRuleSchema = z
+  .object({
+    id: z.string().min(1),
+    label: z.string().min(1).optional(),
+    polarity: DeedReactionPolaritySchema,
+    severity: DeedReactionSeveritySchema.default('moderate'),
+    deedTagsAny: z.array(z.string().min(1)).default([]),
+    deedTagsAll: z.array(z.string().min(1)).default([]),
+    effectTagsAny: z.array(z.string().min(1)).default([]),
+    targetTagsAny: z.array(z.string().min(1)).default([]),
+    targetTagsAll: z.array(z.string().min(1)).default([]),
+    targetTagsNone: z.array(z.string().min(1)).default([]),
+    opinionDelta: z.number().int().default(0),
+    standingDelta: z.number().int().default(0),
+    fameDelta: z.number().int().default(0),
+    infamyDelta: z.number().int().default(0),
+    favorDelta: z.number().int().default(0),
+    penanceAdded: z.number().int().nonnegative().default(0),
+    axisDeltas: z.record(z.string(), z.number().int()).optional(),
+    addsPersonalGrudge: z.boolean().default(false),
+    whisperText: z.string().min(1).optional(),
+    barkText: z.string().min(1).optional()
+  })
+  .strict();
+export type DeedReactionRule = z.infer<typeof DeedReactionRuleSchema>;
+
+export const CrimeOffenseRuleSchema = z
+  .object({
+    id: z.string().min(1),
+    label: z.string().min(1),
+    deedTagsAny: z.array(z.string().min(1)).min(1),
+    targetTagsNone: z.array(z.string().min(1)).default([]),
+    baseFineUnits: z.number().int().nonnegative().default(50),
+    infamyDelta: z.number().int().nonnegative().default(10),
+    arrestable: z.boolean().default(true),
+    confiscateStolen: z.boolean().default(true),
+    allowFineSettlement: z.boolean().default(true),
+    allowBribe: z.boolean().default(true),
+    jailTurnsOverride: z.number().int().positive().optional()
+  })
+  .strict();
+export type CrimeOffenseRule = z.infer<typeof CrimeOffenseRuleSchema>;
+
+export const RenownTierSkillBonusSchema = z
+  .object({
+    diplomacy: z.number().int().default(0),
+    gatherInformation: z.number().int().default(0),
+    intimidate: z.number().int().default(0)
+  })
+  .strict();
+
+export const RenownSkillModifierTableSchema = z
+  .object({
+    fame: z.record(z.string().min(1), RenownTierSkillBonusSchema).optional(),
+    infamy: z.record(z.string().min(1), RenownTierSkillBonusSchema).optional(),
+    wanted: z.record(z.string().min(1), RenownTierSkillBonusSchema).optional()
+  })
+  .strict();
+
+// Attached to `ReputationConfigSchema` (`src/types/campaign/meta.ts`):
+// `renownSkillModifiers: RenownSkillModifierTableSchema.optional()`
+// Cartridge falls back to `DEFAULT_RENOWN_SKILL_MODIFIERS` (`+1/+2/+3` across known/renowned/legendary Diplomacy+Gather Info and shady/feared/notorious Intimidate, with `-1/-2` Diplomacy drag at feared/notorious).
+
+export const LawProfileDefinitionSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    factionId: z.string().min(1),
+    areaIds: z.array(z.string().min(1)).default([]),
+    guardTagsAny: z.array(z.string().min(1)).default(['role:guard', 'guard']),
+    bribeMultiplier: z.number().positive().default(0.65),
+    bribeBaseDc: z.number().int().positive().default(15),
+    jailTurnsPerFineUnit: z.number().nonnegative().default(4),
+    minJailTurns: z.number().int().positive().default(120),
+    offenses: z.array(CrimeOffenseRuleSchema).default([]),
+    deedReactionRules: z.array(DeedReactionRuleSchema).default([])
+  })
+  .strict();
+export type LawProfileDefinition = z.infer<typeof LawProfileDefinitionSchema>;
+```
+
+```ts
+// src/types/game-state.types.ts
+export interface BountyOffenseEntry {
+  readonly offenseId: string;
+  readonly label: string;
+  readonly deedTags: ReadonlyArray<string>;
+  readonly fineUnits: number;
+  readonly recordedTurn: number;
+  readonly areaId?: string | undefined;
 }
 
-/**
- * Resolves the active player's `EntityId` from `GameState`, or `undefined` if none exists.
- */
-export function getPlayerEntityId(state: Readonly<GameState>): EntityId | undefined {
-  return state.entities.find((id) => state.components.get(id)?.[ComponentType.Player] !== undefined);
+export type WantedTier = 'none' | 'petty' | 'wanted' | 'notorious' | 'marked_for_capture';
+
+export interface BountyRecord {
+  readonly bountyId: string;
+  readonly jurisdictionId: string;
+  readonly factionId: string;
+  /** True `EntityId` when unmasked or exposed; omitted while isolated to an unblown `IdentityMaskComponent` alias. */
+  readonly offenderEntityId?: EntityId | undefined;
+  /** Persistent mask alias ID when committed disguised (`IdentityMaskComponent.aliasId`). */
+  readonly aliasId?: string | undefined;
+  readonly aliasDisplayName?: string | undefined;
+  readonly totalFineUnits: number;
+  readonly arrestable: boolean;
+  readonly confiscateStolen: boolean;
+  readonly allowFineSettlement: boolean;
+  readonly allowBribe: boolean;
+  readonly offenses: ReadonlyArray<BountyOffenseEntry>;
+  readonly lastUpdatedTurn: number;
+  readonly status: 'active' | 'cleared_fine' | 'cleared_bribe' | 'cleared_jail';
 }
 ```
 
-Re-export both in `src/core/ecs.ts` (`export { ..., isPlayerEntity, getPlayerEntityId } from './ecs/ecs_core.ts';`).  
-Migrate duplicated core call sites onto `getPlayerEntityId` / `isPlayerEntity`:
-- `src/core/input/mouse_input.ts` (3× `getPlayerEntityId(state)` at L238, L263, L278)
-- `src/core/input/input_scope_manager.ts` (`getPlayerEntityId(state)` at L186)
-- `src/core/auto_pause_signals.ts` (`getPlayerEntityId(state)` at L235)
-- `src/core/auto_pause.ts` (`isPlayerEntity(after, actorEntityId)` at L28)
-- `src/core/game-loop.ts` (`isPlayerEntity(...)` at L233, L241)
-- `src/systems/inventory.system.ts` (`isPlayerEntity(state, recipientId)` at L249)
-
-#### 1B. 3D-Aware `findOpenAdjacentTile` (`src/map/map_accessor.ts`)
-Import `ComponentType`, `type StructuralComponent` (type-only) from `../types/components.types.ts` and `toSpatialKey` from `../utils/grid.ts` (zero `src/core/` imports → zero circular dependency). Append:
+### Step 2: Create Tier 1 `DeedReactionRule` SPOC (`src/systems/social/deed_reaction.ts`)
+Pure evaluation & Layer A target semantic tag projection reusable across NPCs, Factions/Laws, and M209 Deities:
 
 ```ts
-const ADJACENT_TILE_DEFAULT_MAX_RADIUS = 2;
-
-const CARDINAL_THEN_DIAGONAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-  [1, 1],
-  [1, -1],
-  [-1, 1],
-  [-1, -1]
-];
-
-function isTileBlockedByEntity(
+// src/systems/social/deed_reaction.ts
+export function projectDeedTargetTags(
   state: Readonly<GameState>,
-  x: number,
-  y: number,
-  z: number,
-  ignoreEntityId?: EntityId
-): boolean {
-  const occupyingIds = state.spatialIndex.get(toSpatialKey(x, y, z)) ?? [];
-  for (const occId of occupyingIds) {
-    if (ignoreEntityId !== undefined && occId === ignoreEntityId) continue;
-    const comps = state.components.get(occId);
-    if (!comps) continue;
-    if (comps[ComponentType.Actor] !== undefined) return true;
-    const structural = comps[ComponentType.Structural] as StructuralComponent | undefined;
-    if (structural && structural.isOpen !== true && structural.ruined !== true) return true;
+  targetEntityId?: EntityId,
+  targetFactionId?: string
+): ReadonlyArray<string> {
+  const tags = new Set<string>();
+  if (targetFactionId) {
+    tags.add(`faction:${targetFactionId}`);
   }
-  return false;
+  if (targetEntityId === undefined) return Array.from(tags);
+
+  const entityFaction = (getComponent(state, targetEntityId, ComponentType.Faction) as FactionComponent | undefined)
+    ?.factionId;
+  if (entityFaction) tags.add(`faction:${entityFaction}`);
+
+  const religion = getComponent(state, targetEntityId, ComponentType.Religion) as ReligionComponent | undefined;
+  if (religion?.deityOrPatronId) {
+    tags.add(`deity:${religion.deityOrPatronId}`);
+  }
+
+  const tagsComp = getComponent(state, targetEntityId, ComponentType.Tags) as TagsComponent | undefined;
+  for (const t of tagsComp?.tags ?? []) {
+    tags.add(t);
+  }
+
+  const cartridgeTags = getActiveRuleset(state as GameState).projectActorSemanticTags?.(state, targetEntityId) ?? [];
+  for (const ct of cartridgeTags) {
+    tags.add(ct);
+  }
+  return Array.from(tags);
 }
 
-/** Options controlling adjacent open-tile search around an origin coordinate. */
-export interface FindOpenAdjacentTileOptions {
-  readonly maxRadius?: number | undefined;
-  readonly requireUnoccupied?: boolean | undefined;
-  readonly ignoreEntityId?: EntityId | undefined;
-}
-
-/**
- * Finds the nearest walkable (and optionally unoccupied) tile adjacent to `origin` in 3D map space.
- * Searches Chebyshev rings `1..maxRadius` (cardinals before diagonals), returning `null` if none qualify.
- */
-export function findOpenAdjacentTile(
-  state: Readonly<GameState>,
-  origin: { readonly x: number; readonly y: number; readonly z?: number | undefined },
-  options?: FindOpenAdjacentTileOptions
-): { readonly x: number; readonly y: number; readonly z: number } | null {
-  const z = origin.z ?? 0;
-  const maxRadius = Math.max(1, Math.trunc(options?.maxRadius ?? ADJACENT_TILE_DEFAULT_MAX_RADIUS));
-  const requireUnoccupied = options?.requireUnoccupied ?? true;
-
-  for (let radius = 1; radius <= maxRadius; radius++) {
-    const offsets: Array<readonly [number, number]> = [];
-    if (radius === 1) {
-      offsets.push(...CARDINAL_THEN_DIAGONAL_OFFSETS);
-    } else {
-      for (let dy = -radius; dy <= radius; dy++) {
-        for (let dx = -radius; dx <= radius; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
-          offsets.push([dx, dy]);
-        }
-      }
-    }
-
-    for (const [dx, dy] of offsets) {
-      const cx = origin.x + dx;
-      const cy = origin.y + dy;
-      if (!isInMapBounds(state.map, cx, cy, z)) continue;
-      if (getTileDefAt(state, cx, cy, z)?.walkable !== true) continue;
-      if (requireUnoccupied && isTileBlockedByEntity(state, cx, cy, z, options?.ignoreEntityId)) continue;
-      return { x: cx, y: cy, z };
-    }
-  }
-  return null;
+export function evaluateDeedReactionRules(
+  rules: ReadonlyArray<DeedReactionRule>,
+  deedTags: ReadonlyArray<string>,
+  effectTags: ReadonlyArray<string> = [],
+  targetTags: ReadonlyArray<string> = []
+): DeedReactionAggregate {
+  const deedSet = new Set(deedTags);
+  const effectSet = new Set(effectTags);
+  const targetSet = new Set(targetTags);
+  // Filter each rule by deedTagsAny/All, effectTagsAny, targetTagsAny/All/None, and sum signed deltas + messages.
 }
 ```
 
-#### 1C. `grantAndEquipItemToActor` (`src/systems/inventory.system.ts`)
-Append to `src/systems/inventory.system.ts` (uses existing `grantItemToActorInventory` and `processEquipItemIntent`):
+### Step 3: Extend `reputation.system.ts`, `disguise.system.ts` & `death.system.ts`
+1. **Non-canceling Fame & Infamy helpers (`src/systems/reputation.system.ts`):**
+   - `recordActorRenownDelta(state, actorId, { fameDelta, infamyDelta, factionId? })`: updates `fame` (positive renown) and `infamy` (negative notoriety) monotonically via `Math.max(0, ...)` without ever letting Fame subtract from Infamy or vice-versa. Also updates `factionFame[factionId]` / `factionInfamy[factionId]`.
+   - `getEffectiveFame(state, actorId, factionId?)` / `getEffectiveInfamy(...)` + `classifyFameTier` / `classifyInfamyTier` (`obscure | known | renowned | legendary` & `clean | shady | feared | notorious`).
+2. **Disguise Alias Isolation (`src/systems/disguise.system.ts`):**
+   - `applyIdentityMask` populates `aliasId` (`mask_${actorId}_${disguisedAsFactionId}_${state.globalTurn ?? 0}`) & optional `aliasDisplayName`.
+3. **Wire Unified `DeedReactionRule`, Renown, Alias-Aware Bounty & Universal Kill Routing (`src/systems/reputation.system.ts` & `src/systems/death.system.ts`):**
+   - In `evaluateWitnessedDeed`:
+     - Compute `targetTags = projectDeedTargetTags(nextState, deed.targetEntityId, deed.targetFactionId)` and include `{ targetTags, effectTags }` inside `deedPayload`.
+     - If `deed.targetFactionId` has a matching `LawProfileDefinition`, evaluate `lawProfile.deedReactionRules` via `evaluateDeedReactionRules`; for each living witness carrying `deedReactionRules` (on `MemoryComponent` or `EntityTemplate`), evaluate witness rules via `evaluateDeedReactionRules` and apply `opinionDelta`, `axisDeltas`, `addsPersonalGrudge`, `fameDelta`/`infamyDelta`, and `barkText`.
+     - Apply base Fame / Infamy deltas (`positive` deed -> `fameDelta`, `negative` crime -> `infamyDelta` only when unmasked / blown or non-public witness rules match, keeping masked crimes out of public Fame/Infamy until blown/exposed).
+     - **Important Fix for Witnessed Disguised Crime (M208):** When `witnessIds.length > 0 && deed.polarity === 'negative'` AND the actor wears an unblown `IdentityMaskComponent` whose suspicion stays `< maxSuspicion`:
+       - Still file any matching jurisdictional `BountyRecord` strictly under `aliasId` (isolated from true `actorId`), and attach `linkedAliasId: mask.aliasId` if a crime Secret is recorded!
+       - If `nextSuspicion >= maxSuspicion` (disguise blown!), call `linkAliasBountiesToTrueActor(nextState, mask.aliasId, deed.actorId)`.
+   - In `processReputationOnKill(state, victimId, killerId)`:
+     - Resolve whether `victimId` was hostile (`matrixRel === 'hostile' || victimAttitude === 'hostile'`).
+     - If **non-hostile** (or `cfg.penalizeHostileFactions`): route through `applyReputationCrime` (`act:kill`, `act:kill_nonhostile`, `act:murder`).
+     - If **hostile** and `!cfg.penalizeHostileFactions`: still invoke `evaluateWitnessedDeed(state, { actorId: killerId, targetEntityId: victimId, targetFactionId: victimFaction, deedTags: [DEED_TAG.Kill, DEED_TAG.KillHostile], severity: DEED_KILL_SEVERITY, polarity: 'positive', isKill: true, skipStandingPenalty: true, skipWitnessCrimeGrudge: true, createSecretIfUnexposed: false })` so M208 faction vendettas / heroic Fame and M209 rival-religion edicts (*Heironeous vs. Hextor*) fire on dungeon kills!
 
-```ts
-/**
- * Grants a single instance of `itemId` to `recipientId` and attempts to equip it immediately
- * through the canonical `processEquipItemIntent` anatomical slot pipeline.
- */
-export function grantAndEquipItemToActor(
-  state: GameState,
-  recipientId: EntityId,
-  itemId: string
-): {
-  readonly state: GameState;
-  readonly itemEntityId: EntityId | undefined;
-  readonly equipped: boolean;
-  readonly droppedOnGround: boolean;
-} {
-  const preInv = getComponent(state, recipientId, ComponentType.Inventory) as InventoryComponent | undefined;
-  const preCount = preInv?.items.length ?? 0;
-  const granted = grantItemToActorInventory(state, recipientId, itemId, 1);
-  if (granted.droppedOnGround) {
-    return { state: granted.state, itemEntityId: undefined, equipped: false, droppedOnGround: true };
-  }
-  const postInv = getComponent(granted.state, recipientId, ComponentType.Inventory) as InventoryComponent | undefined;
-  if (!postInv || postInv.items.length <= preCount) {
-    return { state: granted.state, itemEntityId: undefined, equipped: false, droppedOnGround: false };
-  }
-  const itemIdx = postInv.items.length - 1;
-  const itemEntityId = postInv.items[itemIdx];
-  if (itemEntityId === undefined) {
-    return { state: granted.state, itemEntityId: undefined, equipped: false, droppedOnGround: false };
-  }
-  const equipRes = processEquipItemIntent(granted.state, recipientId, itemIdx);
-  return {
-    state: equipRes.state,
-    itemEntityId,
-    equipped: equipRes.success,
-    droppedOnGround: false
-  };
-}
-```
+### Step 4: Create `src/systems/crime.system.ts` & Wire `expose_secret`
+**File:** `src/systems/crime.system.ts`
+- `resolveJurisdictionLawProfile(state, factionId?, areaId?)`
+- `recordCrimeBounty(state, input)` -> creates or merges into active `BountyRecord` keyed by `${jurisdictionId}::${aliasId ?? offenderEntityId}`; handles alias-isolation automatically.
+- `linkAliasBountiesToTrueActor(state, aliasId, trueEntityId)` -> merges any active alias `BountyRecord`s onto `trueEntityId` (updating `offenderEntityId` and deduplicating into existing true-actor jurisdiction warrant if one already exists!).
+- Hook `linkAliasBountiesToTrueActor` into:
+  1. Disguise blown branch in `reputation.system.ts` & `evaluateDisguiseSuspicion` in `disguise.system.ts`.
+  2. `expose_secret` branch in `src/systems/social/social_action_executor.ts` when `chosenSecret.linkedAliasId` is defined!
+- `getActiveBountiesForActor(state, actorId)` (checks true `offenderEntityId` **or**, when actor currently wears an unblown mask, its `aliasId` for visible warrant checks!).
+- `getEffectiveActorBountiesForGuard(state, actorId)`: resolves active bounty in the guard's jurisdiction matching either the actor's visible unblown `aliasId` (if masked) or `actorId` (if unmasked).
+- `classifyActorWantedTier(totalFineUnits)`: returns `'none' | 'petty' | 'wanted' | 'notorious' | 'marked_for_capture'`.
+- `resolveGuardBountySettlement(state, actorId, guardId, jurisdictionId, mode: 'pay_fine' | 'bribe' | 'serve_jail', options?: { forcedRoll?: number })`:
+  - `'pay_fine'`: checks `getEntityCurrencyBalance >= totalFineUnits`, debits via `addEntityCurrency(state, actorId, -totalFineUnits)`, optional stolen-tagged item confiscation, marks `BountyRecord.status = 'cleared_fine'`. **Does NOT erase `MemoryComponent.infamy` or witness `grudges`.**
+  - **Three-Way Settlement Tradeoff:**
+    - `'pay_fine'`: `100%` fine gold cost, safe settlement, confiscates tagged stolen goods, blocked when active warrant includes non-finable capital offenses.
+    - `'bribe'`: `bribeCost = Math.round(totalFineUnits * lawProfile.bribeMultiplier)` (`0.65` default — cheaper than paying full fine), avoids stolen-item confiscation, and can settle arrest-only warrants with corruptible guards. Runs Diplomacy/Bluff or Console skill contest against `lawProfile.bribeBaseDc` (scaled by guard honesty/values). On success, marks `status = 'cleared_bribe'`; leaves `infamy` & grudges intact. On failure, **never** hardcodes instant hostility: applies a timed `OPINION_MOD_BRIBE_ATTEMPT_ID` opinion penalty (heavier on fail-by-5+ or high-honesty/lawful guards via `MemoryComponent.values`) + `Resentment` axis delta + optional `act:bribery` deed, letting `resolveEffectiveActorAttitude` flip to `'hostile'` contextually only if guard disposition crosses the hostile threshold (otherwise the bribe is rejected and `[Pay Fine]` / `[Submit to Arrest]` remain available).
+    - `'serve_jail'`: `0` gold, computes `jailTurns = offenseOverride ?? Math.max(lawProfile.minJailTurns, totalFineUnits * lawProfile.jailTurnsPerFineUnit)`, calls `advanceWorldTimeBulk(state, jailTurns, actorId)` + confiscates flagged stolen items + marks `status = 'cleared_jail'`. Leaves `infamy` & grudges intact.
+- `collectBountyEntityIds` & `pruneBountiesOnSave` for `src/core/save.ts`.
 
-#### 1D. `hydratePreparedSpellSlot` (`src/rulesets/dnd35e/magic/spellbook_actions.ts`)
-Add programmatic slot-seeding SPOC in `spellbook_actions.ts` (preserving `prepareSpellIntoSpecificSlot` / `prepareSpellIntoSlot` rest safety + 15-min world clock for gameplay commands):
+### Step 5: Guard Dialogue Options, `DialogueContextFactBag` & `DebugOverlay`
+1. `src/types/trigger.types.ts` & `src/systems/trigger/social_consequences.ts`:
+   - Add `{ type: 'resolve_bounty', mode: 'pay_fine' | 'bribe' | 'serve_jail', jurisdictionId?: string }` consequence handler calling `resolveGuardBountySettlement`.
+2. `src/systems/dialogue.system.ts`:
+   - Add `canOfferGuardWarrantOptions(state, listenerId, npcEntityId)` checking `isActorGuard(state, npcEntityId)` and `getEffectiveActorBountiesForGuard(state, listenerId, npcEntityId)`.
+   - Inject `[Address Active Warrant...]` node (`__hub_guard_warrant__`) with `[Pay Fine (...)]`, `[Attempt Bribe (...)]`, `[Submit to Arrest (... days/hours)]`, `[Back]` into BOTH `buildProceduralHubDialogueTree` and `injectProceduralSocialBranchIntoStaticTree`.
+3. `src/systems/social/procedural_dialogue.ts`:
+   - Populate `listener.fame`, `listener.infamy`, `listener.fameTier`, `listener.infamyTier`, `listener.wantedTier`, `listener.activeBountyFine` inside `buildDialogueContextFactBag`.
+   - Add Ruskin contextual guard & renown snippets (`slot_opener_guard_wanted`, `slot_opener_renowned_hero`, `slot_opener_infamous_villian`, `guard_bounty_settled_*`).
+4. `src/rendering/ui/modals/DebugOverlay.tsx`:
+   - Add `Fame`, `Infamy`, per-faction renown, and active/cleared `GameState.bounties` sections strictly inside `DebugOverlay.tsx` (keep `inspect_tooltip.ts` 100% free of raw numbers).
 
-```ts
-/**
- * Programmatically seeds an available spell slot (for NPC caster hydration or live test setup)
- * without requiring out-of-combat rest checks or advancing the world clock, while keeping
- * `preparedSlots` and `preparedSpellIds` synchronized via `persistUpdatedSpellbookSlots`.
- */
-export function hydratePreparedSpellSlot(
-  state: GameState,
-  actorId: EntityId,
-  classId: string,
-  spellId: string,
-  spellLevel: number,
-  options?: { readonly isDomainSlot?: boolean | undefined }
-): GameState {
-  const dndData = getDnD35EntityData(state, actorId);
-  const book = (dndData.spellbooksByClass ?? {})[classId];
-  if (!book) {
-    throw new Error(`Missing spellbook "${classId}" on actor #${actorId}`);
-  }
+### Step 6: Cartridge Modifier Channels & `projectActorSemanticTags`
+1. `src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts`:
+   - Extract helper `collectRenownAndWantedModifiers(state, entityId)` reading `state.campaign.rules.reputation?.renownSkillModifiers ?? DEFAULT_RENOWN_SKILL_MODIFIERS` and emitting `StatModifier`s with `type: 'circumstance'` and `sourcePath: 'reputation:renown/<tier>' | 'crime:wanted/<tier>'`:
+     - Default table grants `fameTier === 'known' | 'renowned' | 'legendary'` -> `+1 / +2 / +3` `circumstance` to `skill:diplomacy` and `skill:gather_information`, and `infamyTier === 'shady' | 'feared' | 'notorious'` -> `+1 / +2 / +3` `circumstance` to `skill:intimidate` (with `-1 / -2` `skill:diplomacy` drag at `feared` / `notorious`), while any campaign can override tiers/values declaratively via `rules.reputation.renownSkillModifiers`.
+     - Note on D&D 3.5e stacking: same-type `'circumstance'` modifiers **stack** unless sharing identical `sourceId` (and we'll use distinct `'reputation_fame'`, `'reputation_infamy'`, `'crime_wanted'` sourceIds!).
+   - Add `renownSignature: string` (`${fame}:${infamy}:${wantedTier}`) to `CachedEntityDAGEntry` so `evaluateDnD35eEntityDAG` invalidates immediately when Fame, Infamy, or Bounty state changes.
+   - Implement `projectDnD35eActorSemanticTags(state, entityId)` returning `type:<creatureType>`, `subtype:<s >`, `alignment:<code>` and wire into `dnd35eRulesetContract.projectActorSemanticTags`.
+2. `src/rulesets/classic/classic_ruleset.ts`:
+   - Wire `getActorSkillModifier` (Classic renown charisma/intimidation channel for bribe/persuade/intimidate) and optional renown annotation inside `evaluateClassicTradePriceModifier` when Fame/Infamy reaches notable tiers.
 
-  const hydrated = [...ensureHydratedClassSlots(state, actorId, book)];
-  const wantsDomain = options?.isDomainSlot === true;
-  const openIdx = hydrated.findIndex(
-    (s) =>
-      s.spellLevel === spellLevel &&
-      !s.expended &&
-      !s.preparedSpellId &&
-      (wantsDomain ? s.slotKind === 'domain' : s.slotKind !== 'domain')
-  );
-  if (openIdx >= 0) {
-    const target = hydrated[openIdx]!;
-    const prep = prepareOpenDnD35Slot(target, spellId, spellLevel, false);
-    if (prep.success) {
-      hydrated[openIdx] = prep.entry;
-      return persistUpdatedSpellbookSlots(state, actorId, dndData, classId, book, hydrated);
-    }
-  }
+### Step 7: Loader, Editor, Validator, Save v4 & Campaign `law_profiles.json`
+1. Wire `lawProfiles` (`law_profiles.json`) cleanly across `campaign.constants.ts`, `loader.ts`, `blank_slate_campaign.ts`, `workspace_file_service.ts`, `editor_config.ts`, `scripts/run-validator.ts`, `scripts/generate-ai-prompt-kit.ts`, and `tests/_helpers/fixtures.ts`.
+2. Wire `GameState.bounties` serialization/deserialization, `collectBountyEntityIds` into `computeSafeNextEntityId`, and `pruneBountiesOnSave` in `src/core/save.ts` at Save Schema `v4`.
+3. Add starter `law_profiles.json` in `public/data/campaigns/default/law_profiles.json` (mirrored to `public/data/ai-prompt-kit/law_profiles.json`), `public/data/campaigns/dnd35e-crypt/law_profiles.json`, and `public/data/campaigns/shroudgarde/law_profiles.json` covering standard `town` offenses (`act:theft`, `act:murder`, `act:assault`, `act:necromancy`, `act:desecration`) + heroic `act:kill_hostile` renown reward rule.
 
-  const fallbackIdx = hydrated.length;
-  const fallbackSlot: DnD35PreparedSlotEntry = {
-    slotId: `${classId}_L${spellLevel}_${wantsDomain ? 'D' : 'G'}_hydrated_${fallbackIdx}`,
-    slotIndex: fallbackIdx,
-    spellLevel,
-    slotKind: wantsDomain ? 'domain' : 'general',
-    preparedSpellId: spellId,
-    expended: false
-  };
-  return persistUpdatedSpellbookSlots(state, actorId, dndData, classId, book, [...hydrated, fallbackSlot]);
-}
-```
+### Step 8: Live Tests, SSOT Sync & Verification
+1. Create `tests/social/deed_reactions_fame_crime.test.tsx` (`Rule #22` live pipeline):
+   - Evaluates `DeedReactionRule` matching `deedTagsAny`, `effectTagsAny`, and `targetTagsAny` (including hostile kill with `deity:hextor` + `type:undead` projecting via `projectDeedTargetTags`).
+   - Verifies orthogonal non-canceling **Fame** and **Infamy**.
+   - Verifies disguised crime isolates `BountyRecord` under `IdentityMaskComponent.aliasId`, then `executeSocialAction('expose_secret')` & blown disguise link alias bounties to the true `EntityId`.
+   - Verifies Guard `[Address Active Warrant...]` fine, bribe, and jail settlement (`advanceWorldTimeBulk`) clear active bounties while preserving `infamy` and witness `grudges`.
+   - Verifies `DialogueContextFactBag` tiers, Ruskin openers, D&D 3.5e DAG skill modifiers + cache invalidation, `DebugOverlay` SSR, and Save `v4` round-trip (`v3` throws `IncompatibleSaveVersionError`).
+2. Update the two existing `CURRENT_SAVE_SCHEMA_VERSION` tests (`tests/social/deeds_secrets_hooks.test.tsx:766`, `tests/social/psychology_needs_registries.test.ts:171`) to assert `4`.
+3. Register `src/systems/social/deed_reaction.ts` and `src/systems/crime.system.ts` in `docs/ssot/ssot_console.json`, run `bun scripts/map-codebase.ts`, and pass all 8 stages of `./verify.sh`.
 
 ---
 
-### Step 2: Create `tests/_helpers/` SPOC Harness (3 Modules)
+## 5. Confirmed Design Decisions
 
-1. **`tests/_helpers/fixtures.ts`** *(replaces `tests/helpers.ts`)*:
-   - Fix `export const REPO_ROOT = join(__dirname, '..', '..');` (2 levels up from `tests/_helpers/`).
-   - Export `DEFAULT_TEST_RNG_SEED`, `loadCampaignFromDisk`, `buildGameState`, `makeRecordingDisplay`, `RecordedDraw`, `deepFreezeGameState`.
-   - Add `buildOpenArenaState(rulesetCampaign = 'dnd35e-crypt', options?: { width?: number; height?: number; tileId?: string }): { readonly state: GameState; readonly playerId: EntityId }`.
-2. **`tests/_helpers/dnd35e_live.ts`**:
-   - Authentic `Rule #22` wrappers delegating directly to `applyCharacterCreationToPlayer` & `applyLevelUpToActor`:
-     - `createLiveDnD35eActor(state, opts)` (creates/replaces player or NPC entity cleanly on open tile via `applyCharacterCreationToPlayer`).
-     - `levelUpActorTo(state, actorId, classId, targetHd, opts?)` (chronologically calls `applyLevelUpToActor` up to `targetHd`).
-     - `buildClericDraft(...)` (clean reusable draft helper).
-3. **`tests/_helpers/ui_dom.ts`**:
-   - Export `makeKeyEvent(key, opts?: Partial<KeyboardEventInit>): KeyboardEvent` with consistent typing across UI/input tests.
-
----
-
-### Step 3: Domain Directory Reorganization, Helper Migration & 12 Merges (`101 → 88` files)
-
-Execute in **3 verified batches** so any import or isolation issue is caught immediately:
-
-1. **Batch 3A — `tests/core/` (`14 → 11`), `tests/world/` (`12 → 11`), `tests/combat/` (`7 → 7`):**
-   - Move/rename files into `tests/core/`, `tests/world/`, `tests/combat/` per Section 4 of `research_notes.md`.
-   - Execute the **4 merges**:
-     - `ruleset_registry` + `ruleset_invariants` → `tests/core/ruleset_contract.test.ts`
-     - `area_transition_integrity` + `floor_transition_entity_id_and_loader` → `tests/core/area_transitions_and_loader.test.ts`
-     - `protocol_keys_and_dr_bypass` + `phase52_m199_protocol_hygiene` → `tests/core/protocol_keys_and_hygiene.test.ts`
-     - `legends_worldgen` + `macro_world_worker` → `tests/world/macro_world_and_legends.test.ts`
-   - Update imports (`../../src/`, `../../scripts/`, `../_helpers/fixtures.ts`), replace `setMapTileAt` with `setTileIdAt(state.map, ...)`, replace local `getPlayerId` with `getPlayerEntityId`.
-   - Run `bun test` — verify **643** pass, 0 fail.
-
-2. **Batch 3B — `tests/social/` (`7 → 6`), `tests/ai/` (`3 → 3`), `tests/economy/` (`1 → 1`), `tests/ui/` (`15 → 12`):**
-   - Move/rename files into `tests/social/`, `tests/ai/`, `tests/economy/`, `tests/ui/`.
-   - Execute the **3 merges** (4 file reductions):
-     - `psychology_engine` + `phase53_m201_registries_psychology_spoc` → `tests/social/psychology_needs_registries.test.ts`
-     - `canvas_mount` + `renderer` + `viewport_resize` → `tests/ui/canvas_renderer_viewport.test.ts`
-     - `ui_runtime_mount` + `ui_primitives_focus` → `tests/ui/ui_runtime_primitives.test.tsx`
-   - Update imports (`../../src/`, `../../scripts/`, `../_helpers/{fixtures,ui_dom}.ts`), replace local `getPlayerId`/`findPlayerId` with `getPlayerEntityId`, local `makeKeyEvent` with `tests/_helpers/ui_dom.ts`, local `buildOpenArenaState` with `tests/_helpers/fixtures.ts`.
-   - Run `bun test` — verify **643** pass, 0 fail.
-
-3. **Batch 3C — `tests/dnd35e/{character_builder,combat,magic,morality_vows,bestiary_benchmarks}/` (`42 → 37`) + Evict `tests/helpers.ts`:**
-   - Move/rename files into the 5 `tests/dnd35e/*/` subdomains.
-   - Execute the **5 merges**:
-     - `dnd35e_feats_m114` + `dnd35e_feat_mechanics_fixes` → `tests/dnd35e/character_builder/feats_registry_and_mechanics.test.ts`
-     - `dnd35e_equipment_m115` + `dnd35e_m115_1` → `tests/dnd35e/combat/equipment_and_strike_modifiers.test.ts`
-     - `dnd35e_m116_spells` + `dnd35e_m117_spells` → `tests/dnd35e/magic/srd_grimoire_and_domains.test.ts`
-     - `phase51_phaseE1_incarnum` + `phase51_phaseE2_incarnum_ui` → `tests/dnd35e/magic/incarnum_engine_and_ui.test.tsx`
-     - `phase51_phaseE3_psionics` + `phase51_phaseE4_psionics_ui` → `tests/dnd35e/magic/psionics_engine_and_ui.test.tsx`
-   - Update 2-level relative imports (`../../../src/`, `../../_helpers/{fixtures,dnd35e_live}.ts`).
-   - Replace exact-duplicate local helpers: `giveAndEquipItem` → `grantAndEquipItemToActor`, `findOpenNeighborTile` → `findOpenAdjacentTile`, `setPreparedSpellOnActor` → `hydratePreparedSpellSlot`, `getPlayerId` → `getPlayerEntityId`, `buildOpenArenaState` → `tests/_helpers/fixtures.ts`, and matching `createRealPlayerEntity` / `levelUpActorTo` → `tests/_helpers/dnd35e_live.ts`.
-   - Remove legacy `tests/helpers.ts` once zero callers remain.
-   - Run `bun test` — verify **643** pass across **88** files, `>= 11,165` assertions, 0 fail.
-
----
-
-### Step 4: Author 4 Cross-Concern Integration Suites (`tests/integration/`)
-
-Using `tests/_helpers/` and `src/` SPOCs exclusively (`Rule #22`):
-1. **`tests/integration/social_stealth_deeds_save.test.ts`** — Masked actor commits witnessed crime under `IdentityMaskComponent` → Secret + URR-gated gossip → `expose_secret` links identity, deducts standing, records Religion taboo/penance → `[Seek Counsel on Atonement]` + `prayAtAltarOrShrine` → Shared-deity merchant pricing → Save `v3` round-trip.
-2. **`tests/integration/combat_3d_friendly_fire_social.test.ts`** — Multi-Z 3D LoS & elevation AoE blast → Friendly-Fire SPOC + 3-strike companion betrayal → `SocialGraphComponent` grudge + `ThoughtSlot.HitByFriendlyFire` → `resolveEffectiveActorAttitude` hostility → Procedural Ruskin Dialogue Hub shift.
-3. **`tests/integration/dnd35e_vow_revocation_resurrection_social.test.ts`** — Live D&D 3.5e Exalted Vow actor (`applyCharacterCreationToPlayer` / `applyLevelUpToActor`) + bonded companion → Witnessed lethal violation → `InvariantTrackComponent` `'violated'` + live DAG AC/save bonus revocation → Companion death → `GameState.deceasedActors` → Vow atonement + `restoreDeceasedActorToWorld` exact-ID resurrection continuity.
-4. **`tests/integration/world_schedule_catchup_determinism.test.ts`** — Dual-seed identical execution across multi-hour `advanceWorldTimeBulk`, offscreen `ScheduleComponent` place-anchor catch-up vs in-FOV non-teleportation, `NeedsComponent` monotonic sync, `processChangeAreaIntent` round-trip, and byte-identical `serializeGameState` determinism.
-
----
-
-### Step 5: Full Verification, SSOT Registry Sync & Documentation
-
-1. Update `docs/ssot/ssot_console.json` & `docs/ssot/ssot_dnd35e.json` descriptions where new SPOC exports were added (`ecs_core.ts`, `ecs.ts`, `map_accessor.ts`, `inventory.system.ts`, `spellbook_actions.ts`), then regenerate `docs/SSOT_CONSOLE.md` and `docs/SSOT_DND35E.md` via `bun scripts/map-codebase.ts`.
-2. Run full `./verify.sh` (all **8/8 stages** must pass: `tsc --noEmit`, `format`, `lint`, `lint:arch`, `lint:filelength`, `lint:deadcode`, `bun test` across **92** suites / `>= 647` tests, `build`, `run-validator.ts`).
-3. Mark **Milestone 207** `[x]` / `✅` in `docs/MILESTONES.md`, update `docs/ARCHITECTURE.md` briefly if noting `getPlayerEntityId` / `findOpenAdjacentTile` / `grantAndEquipItemToActor` SPOCs, and confirm `git status` shows zero changes under `docs/dnd35e/` or `.dsh-tmp/`.
+1. **Declarative Fame / Infamy Circumstance Bonus Table:** Approved `+1 / +2 / +3` defaults across `known / renowned / legendary` (`Diplomacy` & `Gather Information`) and `shady / feared / notorious` (`Intimidate`, with `-1 / -2` `Diplomacy` drag at `feared` / `notorious`), backed by `ReputationConfigSchema.renownSkillModifiers` (`RenownSkillModifierTableSchema` in `src/types/campaign/meta.ts`) with `DEFAULT_RENOWN_SKILL_MODIFIERS` fallback so every campaign can tune modifiers declaratively.
+2. **Bribe Tradeoff & Contextual Failure Hostility:** Approved `bribeMultiplier` default of `0.65` (cheaper than `pay_fine`, avoids stolen-item confiscation, settles arrest-only warrants on corruptible guards) and contextual failure handling: failed bribes apply a timed `OPINION_MOD_BRIBE_ATTEMPT_ID` opinion penalty (heavier on fail-by-5+ or high-honesty/lawful guards via `MemoryComponent.values`) + `Resentment` axis delta + optional `act:bribery` deed, letting `resolveEffectiveActorAttitude` flip to `'hostile'` naturally only when contextual disposition drops below the hostile threshold.
+3. **Starter `law_profiles.json` Defaults:** Approved shipping baseline `town` crime offenses (`act:theft`, `act:murder`, `act:assault`, `act:necromancy`, `act:desecration`) and a baseline heroic `act:kill_hostile` Fame reward rule in `default`, `dnd35e-crypt`, and `shroudgarde`.

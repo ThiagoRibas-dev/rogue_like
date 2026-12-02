@@ -208,6 +208,41 @@ export interface SecretRecord {
   readonly exposed: boolean;
   readonly exposedAtTurn?: number | undefined;
   readonly rumorId?: string | undefined;
+  /** Mask alias under which this secret crime was committed, enabling `expose_secret` bounty linking (`M208`). */
+  readonly linkedAliasId?: string | undefined;
+}
+
+/** Recorded criminal offense entry bundled inside a jurisdictional `BountyRecord` (`M208`). */
+export interface BountyOffenseEntry {
+  readonly offenseId: string;
+  readonly label: string;
+  readonly deedTags: ReadonlyArray<string>;
+  readonly fineUnits: number;
+  readonly recordedTurn: number;
+  readonly areaId?: string | undefined;
+}
+
+/** Qualitative wanted severity tier derived from total active fine units in a jurisdiction. */
+export type WantedTier = 'none' | 'petty' | 'wanted' | 'notorious' | 'marked_for_capture';
+
+/** Persistent jurisdictional bounty warrant keyed by `${jurisdictionId}::${aliasId ?? offenderEntityId}` (`M208`). */
+export interface BountyRecord {
+  readonly bountyId: string;
+  readonly jurisdictionId: string;
+  readonly factionId: string;
+  /** True `EntityId` when unmasked or exposed; omitted while isolated to an unblown `IdentityMaskComponent` alias. */
+  readonly offenderEntityId?: EntityId | undefined;
+  /** Persistent mask alias ID when committed disguised (`IdentityMaskComponent.aliasId`). */
+  readonly aliasId?: string | undefined;
+  readonly aliasDisplayName?: string | undefined;
+  readonly totalFineUnits: number;
+  readonly arrestable: boolean;
+  readonly confiscateStolen: boolean;
+  readonly allowFineSettlement: boolean;
+  readonly allowBribe: boolean;
+  readonly offenses: ReadonlyArray<BountyOffenseEntry>;
+  readonly lastUpdatedTurn: number;
+  readonly status: 'active' | 'cleared_fine' | 'cleared_bribe' | 'cleared_jail';
 }
 
 /**
@@ -537,6 +572,8 @@ export interface GameState {
   readonly socialSecrets?: Readonly<Record<string, SecretRecord>> | undefined;
   /** Normalized registry of active, cooling-down, and consumed weak/strong social hooks keyed by `hookId` (`M206`). */
   readonly socialHooks?: Readonly<Record<string, HookRecord>> | undefined;
+  /** Jurisdictional bounty warrants keyed by `bountyId` (`M208`). */
+  readonly bounties?: Readonly<Record<string, BountyRecord>> | undefined;
 }
 
 /**
@@ -632,4 +669,5 @@ export interface SerializedGameState {
   readonly deceasedActors?: Readonly<Record<string, DeceasedActorArchiveRecord>> | undefined;
   readonly socialSecrets?: Readonly<Record<string, SecretRecord>> | undefined;
   readonly socialHooks?: Readonly<Record<string, HookRecord>> | undefined;
+  readonly bounties?: Readonly<Record<string, BountyRecord>> | undefined;
 }

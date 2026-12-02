@@ -3,7 +3,7 @@ import { FriendlyFireDisposition } from '../../constants/friendly_fire.constants
 import { ResponseCurveKind, UtilityConsiderationKind } from '../../constants/schedule.constants.ts';
 import { EquipmentSlotEnum } from './item.ts';
 import { ContentSourceOriginSchema, ScheduleBlockSchema } from './meta.ts';
-import { KnowledgeItemSchema, RumorItemSchema, LeverageTypeEnum } from './social.ts';
+import { KnowledgeItemSchema, RumorItemSchema, LeverageTypeEnum, DeedReactionRuleSchema } from './social.ts';
 
 /** Zod schema describing entity template configs. */
 export const EntityTemplateSchema = z.object({
@@ -43,6 +43,7 @@ export const EntityTemplateSchema = z.object({
   equipmentSlots: z.array(EquipmentSlotEnum).optional(),
   faction: z.string().optional(),
   tags: z.array(z.string()).optional(),
+  deedReactionRules: z.array(DeedReactionRuleSchema).optional(),
   traits: z.array(z.string()).optional(),
   persistent: z.boolean().optional(),
   memory: z

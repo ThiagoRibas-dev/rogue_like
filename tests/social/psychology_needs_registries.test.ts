@@ -145,7 +145,7 @@ describe('Milestone 182: Universal Needs, Thoughts, Mood & Stress Engine', () =>
 
 
 describe('Phase 53 / Milestone 201: Registry Foundations, Save Versioning & Psychology SPOCs', () => {
-  it('emits saveSchemaVersion v3, strictly rejects incompatible v0/v1/v2/future saves, preserves v3 round-trip state, and prunes expired thoughts across all scopes', () => {
+  it('emits saveSchemaVersion v4, strictly rejects incompatible v0/v1/v2/v3/future saves, preserves v4 round-trip state, and prunes expired thoughts across all scopes', () => {
     const baseCampaign = loadCampaignFromDisk('default');
     const campaign: CampaignData = {
       ...baseCampaign,
@@ -166,24 +166,26 @@ describe('Phase 53 / Milestone 201: Registry Foundations, Save Versioning & Psyc
     expect(masonPrefs).toBeDefined();
     expect((masonPrefs?.tagAffinities['job:crafting'] ?? 0) > 0).toBe(true);
 
-    const v3Payload = serializeGameState(state);
-    expect(v3Payload.saveSchemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
-    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(3);
-    expect(measureSaveSizeBytes(v3Payload)).toBeGreaterThan(100);
+    const v4Payload = serializeGameState(state);
+    expect(v4Payload.saveSchemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
+    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(4);
+    expect(measureSaveSizeBytes(v4Payload)).toBeGreaterThan(100);
 
-    // Strict save schema version gate: v0 (missing), v1, v2, and future v999 payloads MUST be rejected cleanly.
-    const v0Payload = structuredClone(v3Payload) as unknown as Record<string, unknown>;
+    // Strict save schema version gate: v0 (missing), v1, v2, v3, and future v999 payloads MUST be rejected cleanly.
+    const v0Payload = structuredClone(v4Payload) as unknown as Record<string, unknown>;
     delete v0Payload['saveSchemaVersion'];
-    const v1Payload = { ...structuredClone(v3Payload), saveSchemaVersion: 1 };
-    const v2Payload = { ...structuredClone(v3Payload), saveSchemaVersion: 2 };
-    const v999Payload = { ...structuredClone(v3Payload), saveSchemaVersion: 999 };
+    const v1Payload = { ...structuredClone(v4Payload), saveSchemaVersion: 1 };
+    const v2Payload = { ...structuredClone(v4Payload), saveSchemaVersion: 2 };
+    const v3Payload = { ...structuredClone(v4Payload), saveSchemaVersion: 3 };
+    const v999Payload = { ...structuredClone(v4Payload), saveSchemaVersion: 999 };
 
-    expect(() => validateSaveSchemaVersion(v0Payload as unknown as typeof v3Payload)).toThrow(
+    expect(() => validateSaveSchemaVersion(v0Payload as unknown as typeof v4Payload)).toThrow(
       IncompatibleSaveVersionError
     );
     expect(() => migrateSerializedGameState(v1Payload)).toThrow(IncompatibleSaveVersionError);
     expect(() => deserializeGameState(v1Payload, campaign, 'default')).toThrow(IncompatibleSaveVersionError);
     expect(() => deserializeGameState(v2Payload, campaign, 'default')).toThrow(IncompatibleSaveVersionError);
+    expect(() => deserializeGameState(v3Payload, campaign, 'default')).toThrow(IncompatibleSaveVersionError);
     expect(() => deserializeGameState(v999Payload, campaign, 'default')).toThrow(IncompatibleSaveVersionError);
 
     // Valid v2 save round-trip preserves LaborProfile, Preferences, and colonyState cleanly.

@@ -49,6 +49,7 @@ export interface RecordSecretInput {
   readonly areaId?: string | undefined;
   readonly knowerEntityIds: ReadonlyArray<EntityId>;
   readonly rumorId?: string | undefined;
+  readonly linkedAliasId?: string | undefined;
 }
 
 /** Input payload for granting or upgrading a weak/strong `HookRecord` in `GameState.socialHooks`. */
@@ -168,7 +169,10 @@ export function recordSecret(
       severity: Math.max(match.severity, clampedSeverity),
       deedTags: mergedTags,
       knowerEntityIds: mergedKnowers,
-      ...(input.rumorId !== undefined && match.rumorId === undefined ? { rumorId: input.rumorId } : {})
+      ...(input.rumorId !== undefined && match.rumorId === undefined ? { rumorId: input.rumorId } : {}),
+      ...(input.linkedAliasId !== undefined && match.linkedAliasId === undefined
+        ? { linkedAliasId: input.linkedAliasId }
+        : {})
     };
     return {
       state: {
@@ -196,7 +200,8 @@ export function recordSecret(
     areaId: input.areaId ?? state.currentAreaId,
     knowerEntityIds: uniqueKnowers,
     exposed: false,
-    ...(input.rumorId !== undefined ? { rumorId: input.rumorId } : {})
+    ...(input.rumorId !== undefined ? { rumorId: input.rumorId } : {}),
+    ...(input.linkedAliasId !== undefined ? { linkedAliasId: input.linkedAliasId } : {})
   };
 
   return {

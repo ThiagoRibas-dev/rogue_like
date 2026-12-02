@@ -48,6 +48,7 @@ import {
   SAVE_SIZE_WARN_RATIO
 } from '../constants/save.constants.ts';
 import { collectDeceasedArchiveEntityIds, pruneDeceasedArchiveOnSave } from '../systems/deceased_archive.system.ts';
+import { collectBountyEntityIds, pruneBountiesOnSave } from '../systems/crime.system.ts';
 import { collectSecretsAndHooksEntityIds, pruneSecretsAndHooksOnSave } from '../systems/social/secrets_hooks.system.ts';
 import { collectSocialGraphEntityIds, pruneSocialGraphOnSave } from '../systems/social/social_graph.system.ts';
 
@@ -374,6 +375,11 @@ export function pruneOrphanEntities(state: GameState): GameState {
   prunedState = pruneSocialGraphOnSave(prunedState, reachable);
   prunedState = pruneDeceasedArchiveOnSave(prunedState);
   prunedState = pruneSecretsAndHooksOnSave(prunedState, reachable);
+  const prunedBounties = pruneBountiesOnSave(prunedState.bounties);
+  if (prunedBounties !== prunedState.bounties) {
+    const { bounties: _oldBounties, ...restPruned } = prunedState;
+    prunedState = prunedBounties ? { ...restPruned, bounties: prunedBounties } : restPruned;
+  }
   return prunedState;
 }
 
@@ -480,7 +486,8 @@ export function serializeGameState(state: GameState): SerializedGameState {
       : {}),
     ...(sanitized.socialHooks && Object.keys(sanitized.socialHooks).length > 0
       ? { socialHooks: sanitized.socialHooks }
-      : {})
+      : {}),
+    ...(sanitized.bounties && Object.keys(sanitized.bounties).length > 0 ? { bounties: sanitized.bounties } : {})
   };
 }
 
@@ -549,6 +556,9 @@ function computeSafeNextEntityId(
   }
   collectDeceasedArchiveEntityIds(sState.deceasedActors, recordOptionalId);
   collectSecretsAndHooksEntityIds(sState.socialSecrets, sState.socialHooks, recordOptionalId);
+  for (const id of collectBountyEntityIds(sState.bounties)) {
+    recordId(id);
+  }
 
   return Math.max(sState.nextEntityId, maxId + 1);
 }
@@ -891,7 +901,8 @@ export function deserializeGameState(
     ...(sState.socialSecrets && Object.keys(sState.socialSecrets).length > 0
       ? { socialSecrets: sState.socialSecrets }
       : {}),
-    ...(sState.socialHooks && Object.keys(sState.socialHooks).length > 0 ? { socialHooks: sState.socialHooks } : {})
+    ...(sState.socialHooks && Object.keys(sState.socialHooks).length > 0 ? { socialHooks: sState.socialHooks } : {}),
+    ...(sState.bounties && Object.keys(sState.bounties).length > 0 ? { bounties: sState.bounties } : {})
   };
 
   setTelemetryStore(stateWithoutIndex.telemetry);

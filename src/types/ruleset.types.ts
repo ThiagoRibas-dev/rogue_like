@@ -876,13 +876,22 @@ export interface RulesetContract {
     state: Readonly<GameState>,
     deed: DeedEvaluationPayload
   ): ReadonlyArray<RulesetInvariantDeedBreach>;
+
+  /**
+   * Optional hook projecting ruleset-specific Layer A semantic tags (e.g. `type:undead`, `subtype:evil`, `alignment:le`)
+   * for an actor without leaking Cartridge schemas into Tier 1 (`M208`).
+   */
+  projectActorSemanticTags?(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string>;
 }
 
 /** Normalized deed payload passed from Tier 1 `evaluateWitnessedDeed` to Tier 2 Cartridge religion/invariant hooks. */
 export interface DeedEvaluationPayload {
   readonly actorId: EntityId;
   readonly targetEntityId?: EntityId | undefined;
+  readonly targetFactionId?: string | undefined;
   readonly deedTags: ReadonlyArray<string>;
+  readonly effectTags?: ReadonlyArray<string> | undefined;
+  readonly targetTags?: ReadonlyArray<string> | undefined;
   readonly severity: number;
   readonly polarity: 'negative' | 'positive' | 'neutral';
   readonly isKill?: boolean | undefined;
@@ -893,6 +902,7 @@ export interface RulesetReligionDeedOutcome {
   readonly favorDelta: number;
   readonly violatedTabooId?: string | undefined;
   readonly penanceAdded?: number | undefined;
+  readonly whisperText?: string | undefined;
 }
 
 /** Vow/oath invariant breach returned by `RulesetContract.evaluateDeedAgainstInvariants?`. */

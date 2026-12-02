@@ -1,0 +1,109 @@
+{
+  "safe_hub_town_law": {
+    "id": "safe_hub_town_law",
+    "name": "Watch Charter",
+    "factionId": "town",
+    "areaIds": ["safe_hub", "outer_crossroads", "watchtower_overlook"],
+    "guardTagsAny": ["role:guard", "guard", "watch", "constable"],
+    "bribeMultiplier": 0.65,
+    "bribeBaseDc": 15,
+    "jailTurnsPerFineUnit": 4,
+    "minJailTurns": 120,
+    "offenses": [
+      {
+        "id": "theft",
+        "label": "Petty & Grand Theft",
+        "deedTagsAny": ["act:theft"],
+        "targetTagsNone": [],
+        "baseFineUnits": 50,
+        "infamyDelta": 10,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "assault",
+        "label": "Assault & Battery",
+        "deedTagsAny": ["act:assault", "act:attack_nonhostile"],
+        "targetTagsNone": [],
+        "baseFineUnits": 100,
+        "infamyDelta": 15,
+        "arrestable": true,
+        "confiscateStolen": false,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "murder",
+        "label": "Murder",
+        "deedTagsAny": ["act:murder", "act:kill_nonhostile"],
+        "targetTagsNone": [],
+        "baseFineUnits": 500,
+        "infamyDelta": 40,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": false,
+        "allowBribe": true
+      },
+      {
+        "id": "necromancy",
+        "label": "Unlawful Necromancy",
+        "deedTagsAny": ["act:necromancy"],
+        "targetTagsNone": [],
+        "baseFineUnits": 250,
+        "infamyDelta": 25,
+        "arrestable": true,
+        "confiscateStolen": false,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "desecration",
+        "label": "Desecration of Shrines",
+        "deedTagsAny": ["act:desecration"],
+        "targetTagsNone": [],
+        "baseFineUnits": 200,
+        "infamyDelta": 20,
+        "arrestable": true,
+        "confiscateStolen": false,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "bribery",
+        "label": "Attempted Bribery",
+        "deedTagsAny": ["act:bribery"],
+        "targetTagsNone": [],
+        "baseFineUnits": 50,
+        "infamyDelta": 5,
+        "arrestable": true,
+        "confiscateStolen": false,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      }
+    ],
+    "deedReactionRules": [
+      {
+        "id": "kill_hostile_defenders",
+        "label": "Defend Settlement Against Threats",
+        "polarity": "approve",
+        "severity": "moderate",
+        "deedTagsAny": ["act:kill_hostile"],
+        "deedTagsAll": [],
+        "effectTagsAny": [],
+        "targetTagsAny": ["faction:bandits", "faction:monster"],
+        "targetTagsAll": [],
+        "targetTagsNone": [],
+        "opinionDelta": 0,
+        "standingDelta": 3,
+        "fameDelta": 10,
+        "infamyDelta": 0,
+        "favorDelta": 0,
+        "penanceAdded": 0,
+        "addsPersonalGrudge": false,
+        "barkText": "Word spreads of your victory over settlement foes."
+      }
+    ]
+  }
+}

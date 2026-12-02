@@ -1250,6 +1250,18 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.50 Unified `DeedReactionRule` Engine, Orthogonal Fame/Infamy, Jurisdictional `crime.system.ts` & Save Schema v4 (Phase 56, Milestone 208)
+
+1. **Pure `DeedReactionRule` & Target Tag SPOC (`src/systems/social/deed_reaction.ts`, `src/systems/reputation.system.ts`)**:
+   - Introduces `projectDeedTargetTags` (`faction:<id>`, `deity:<id>`, Console `TagsComponent`, and `RulesetContract.projectActorSemanticTags?`) and `evaluateDeedReactionRules` (`deedTagsAny/All`, `effectTagsAny`, `targetTagsAny/All/None`), evaluated inside `evaluateWitnessedDeed` across individualized witness rules, `LawProfileDefinition.deedReactionRules`, and M209 deity edicts.
+   - Routes hostile kills through `processReputationOnKill` -> `evaluateWitnessedDeed` (`act:kill`, `act:kill_hostile`, `skipStandingPenalty: true`) so heroic renown and faction/deity rivalries fire on combat kills without triggering neutral crime penalties.
+   - Stores orthogonal non-canceling `fame` (`obscure..legendary`) and `infamy` (`clean..notorious`) totals and per-faction breakdowns on `MemoryComponent`, wired into campaign-configurable `rules.reputation.renownSkillModifiers` (`DEFAULT_RENOWN_SKILL_MODIFIERS` fallback) for D&D 3.5e Layer B `StatModifier`s (with `renownSignature` DAG cache invalidation) and Classic skill/trade channels.
+2. **Jurisdictional `crime.system.ts` SPOC, Alias Isolation & Guard Warrant Settlement (`law_profiles.json`, `src/systems/crime.system.ts`, `src/systems/disguise.system.ts`, `src/systems/dialogue.system.ts`, `src/systems/trigger/social_consequences.ts`, `src/core/save.ts`)**:
+   - Adds `LawProfileDefinition` (`law_profiles.json`, validated in `campaign_validator.ts` and `run-validator.ts`) and persistent `GameState.bounties` (`BountyRecord`), isolating disguised crimes to `IdentityMaskComponent.aliasId` and linking alias bounties onto `trueEntityId` (`linkAliasBountiesToTrueActor`) when disguises blow or `expose_secret` fires on a `SecretRecord.linkedAliasId`.
+   - Implements `[Address Active Warrant...]` (`__hub_guard_warrant__`) and `resolve_bounty` calling `resolveGuardBountySettlement`: `pay_fine` (confiscates `'stolen'` items via `processUnequipItemIntent`), contextual `bribe` (`0.65` default multiplier; failed bribes shift opinion & `Resentment` rather than hardcoding instant hostility), and `serve_jail` (`advanceWorldTimeBulk` + interruption guard + confiscation), always preserving `infamy` and witness grudges; bumps `CURRENT_SAVE_SCHEMA_VERSION = 4` (`MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 4`).
+
+---
+
 ## 10. Key Design Decisions
 
 > **📋 Key design decisions and their detailed rationale are documented in [DECISIONS.md](./DECISIONS.md).**

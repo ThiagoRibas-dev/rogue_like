@@ -397,4 +397,7 @@ export interface IdentityMaskComponent {
   readonly disguiseCheckTotal: number;
   readonly suspicion: number;
   readonly maxSuspicion: number;
+  /** Persistent alias identifier isolating disguised crimes/bounties until exposed or blown (`M208`). */
+  readonly aliasId?: string | undefined;
+  readonly aliasDisplayName?: string | undefined;
 }

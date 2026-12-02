@@ -88,6 +88,7 @@ export const CAMPAIGN_CATEGORY_META: Readonly<Record<keyof CampaignData, Campaig
   schedules: { groupId: 'actors', label: 'Schedules' },
   preferencePools: { groupId: 'actors', label: 'Preference Pools' },
   bondTypes: { groupId: 'actors', label: 'Bond Types' },
+  lawProfiles: { groupId: 'actors', label: 'Law Profiles' },
   socialActions: { groupId: 'actors', label: 'Social Actions' },
   relationshipThresholds: { groupId: 'actors', label: 'Relation Thresholds' },
   factions: { groupId: 'actors', label: 'Faction Matrix', customPanel: true },

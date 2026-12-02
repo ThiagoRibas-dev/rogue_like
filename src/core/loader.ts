@@ -58,6 +58,7 @@ export function normalizeInstalledCampaignData(installedCampaign: CampaignData):
     socialActions: installedCampaign.socialActions ?? {},
     dialoguePools: installedCampaign.dialoguePools ?? {},
     bondTypes: installedCampaign.bondTypes ?? {},
+    lawProfiles: installedCampaign.lawProfiles ?? {},
     triggerBuckets: buildTriggerBuckets(installedCampaign.triggers)
   };
   const parsedInstalled = CampaignDataSchema.safeParse(normalizedInput);
@@ -148,7 +149,8 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
     'schedules.json',
     'social_actions.json',
     'dialogue_pools.json',
-    'bond_types.json'
+    'bond_types.json',
+    'law_profiles.json'
   ] as const;
 
   try {
@@ -207,7 +209,8 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       schedules,
       socialActions,
       dialoguePools,
-      bondTypes
+      bondTypes,
+      lawProfiles
     ] = await Promise.all([
       parseOptionalResponse(optionalResponses[0]!, 'knowledge_propagation.json', []),
       parseOptionalResponse(optionalResponses[1]!, 'rumor_propagation.json', []),
@@ -222,7 +225,8 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       parseOptionalResponse(optionalResponses[10]!, 'schedules.json', {}),
       parseOptionalResponse(optionalResponses[11]!, 'social_actions.json', {}),
       parseOptionalResponse(optionalResponses[12]!, 'dialogue_pools.json', {}),
-      parseOptionalResponse(optionalResponses[13]!, 'bond_types.json', {})
+      parseOptionalResponse(optionalResponses[13]!, 'bond_types.json', {}),
+      parseOptionalResponse(optionalResponses[14]!, 'law_profiles.json', {})
     ]);
 
     const rulesetId =
@@ -275,6 +279,7 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       socialActions,
       dialoguePools,
       bondTypes,
+      lawProfiles,
       knowledgePropagation,
       rumorPropagation,
       nemesisHierarchies,

@@ -62,6 +62,7 @@ import type { EntityId, GameState, HookRecord, SecretRecord } from '../../types/
 import { resolveBoundFacetValue, resolveSocialTraitBonus } from '../../utils/psychology_facets.ts';
 import { clampSessionMarkup } from '../../utils/trade.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
+import { linkAliasBountiesToTrueActor } from '../crime.system.ts';
 import { addTimedThought, resolveConfiguredThought } from '../psychology/thoughts.system.ts';
 import { evaluateWitnessedDeed } from '../reputation.system.ts';
 import { getEffectiveWorldClockConfig } from '../world_clock.system.ts';
@@ -1491,6 +1492,9 @@ export function executeSocialAction(
   } else if (actionId === 'expose_secret' && chosenSecret) {
     const exposedRes = markSecretExposed(nextState, chosenSecret.secretId, initiatorId);
     nextState = exposedRes.state;
+    if (chosenSecret.linkedAliasId) {
+      nextState = linkAliasBountiesToTrueActor(nextState, chosenSecret.linkedAliasId, targetId);
+    }
     const initiatorName = resolveEntityDisplayName(nextState, initiatorId, 'someone');
     nextState = addOpinionModifier(nextState, targetId, initiatorId, {
       modifierId: OPINION_MOD_SECRET_EXPOSED_ID,

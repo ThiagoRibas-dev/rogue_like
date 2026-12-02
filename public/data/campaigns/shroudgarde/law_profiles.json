@@ -1,0 +1,121 @@
+{
+  "shroudgarde_watch_law": {
+    "id": "shroudgarde_watch_law",
+    "name": "Shroudgarde Garrison Law",
+    "factionId": "citizens",
+    "areaIds": [
+      "shroudgarde_gate",
+      "shroudgarde_courtyard",
+      "shroudgarde_inner_keep",
+      "golden_grain_inn",
+      "orlane_east"
+    ],
+    "guardTagsAny": ["role:guard", "guard", "watch", "constable"],
+    "bribeMultiplier": 0.65,
+    "bribeBaseDc": 15,
+    "jailTurnsPerFineUnit": 4,
+    "minJailTurns": 120,
+    "offenses": [
+      {
+        "id": "theft",
+        "label": "Theft & Poaching",
+        "deedTagsAny": ["act:theft"],
+        "targetTagsNone": [],
+        "baseFineUnits": 50,
+        "infamyDelta": 10,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "assault",
+        "label": "Assault Upon Citizens",
+        "deedTagsAny": ["act:assault", "act:attack_nonhostile"],
+        "targetTagsNone": [],
+        "baseFineUnits": 100,
+        "infamyDelta": 15,
+        "arrestable": true,
+        "confiscateStolen": false,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "murder",
+        "label": "Murder",
+        "deedTagsAny": ["act:murder", "act:kill_nonhostile"],
+        "targetTagsNone": [],
+        "baseFineUnits": 500,
+        "infamyDelta": 40,
+        "arrestable": true,
+        "confiscateStolen": true,
+        "allowFineSettlement": false,
+        "allowBribe": true
+      },
+      {
+        "id": "necromancy",
+        "label": "Unlawful Necromancy",
+        "deedTagsAny": ["act:necromancy"],
+        "targetTagsNone": [],
+        "baseFineUnits": 250,
+        "infamyDelta": 25,
+        "arrestable": true,
+        "confiscateStolen": false,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "desecration",
+        "label": "Desecration of Sanctuaries",
+        "deedTagsAny": ["act:desecration"],
+        "targetTagsNone": [],
+        "baseFineUnits": 200,
+        "infamyDelta": 20,
+        "arrestable": true,
+        "confiscateStolen": false,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      },
+      {
+        "id": "bribery",
+        "label": "Attempted Bribery",
+        "deedTagsAny": ["act:bribery"],
+        "targetTagsNone": [],
+        "baseFineUnits": 50,
+        "infamyDelta": 5,
+        "arrestable": true,
+        "confiscateStolen": false,
+        "allowFineSettlement": true,
+        "allowBribe": true
+      }
+    ],
+    "deedReactionRules": [
+      {
+        "id": "kill_hostile_defenders",
+        "label": "Clear Borderlands & Cult Threats",
+        "polarity": "approve",
+        "severity": "moderate",
+        "deedTagsAny": ["act:kill_hostile"],
+        "deedTagsAll": [],
+        "effectTagsAny": [],
+        "targetTagsAny": [
+          "faction:beasts",
+          "faction:goblins",
+          "faction:orcs",
+          "faction:cultists",
+          "faction:bugbears"
+        ],
+        "targetTagsAll": [],
+        "targetTagsNone": [],
+        "opinionDelta": 0,
+        "standingDelta": 3,
+        "fameDelta": 10,
+        "infamyDelta": 0,
+        "favorDelta": 0,
+        "penanceAdded": 0,
+        "addsPersonalGrudge": false,
+        "barkText": "Word of your victory reaches the Shroudgarde garrison!"
+      }
+    ]
+  }
+}

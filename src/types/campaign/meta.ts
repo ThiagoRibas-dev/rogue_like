@@ -373,6 +373,24 @@ export const PsychologyRulesConfigSchema = z.object({
 /** Inferred type for psychology configuration. */
 export type PsychologyRulesConfig = z.infer<typeof PsychologyRulesConfigSchema>;
 
+/** Zod schema configuring skill circumstance bonuses per qualitative Fame, Infamy, or Wanted tier. */
+export const RenownTierSkillBonusSchema = z
+  .object({
+    diplomacy: z.number().int().default(0),
+    gatherInformation: z.number().int().default(0),
+    intimidate: z.number().int().default(0)
+  })
+  .strict();
+
+/** Zod schema configuring campaign-overridable skill modifier tables for Fame, Infamy, and Wanted tiers. */
+export const RenownSkillModifierTableSchema = z
+  .object({
+    fame: z.record(z.string().min(1), RenownTierSkillBonusSchema).optional(),
+    infamy: z.record(z.string().min(1), RenownTierSkillBonusSchema).optional(),
+    wanted: z.record(z.string().min(1), RenownTierSkillBonusSchema).optional()
+  })
+  .strict();
+
 /** Zod schema configuring automatic combat/kill faction reputation feedback and hostility thresholds. */
 export const ReputationConfigSchema = z.object({
   enabled: z.boolean().default(true),
@@ -386,7 +404,8 @@ export const ReputationConfigSchema = z.object({
   applyWitnessGrudge: z.boolean().default(true),
   alliedFactionRippleRatio: z.number().min(0).max(1).default(0),
   disguiseAttackSuspicionGain: z.number().int().nonnegative().default(50),
-  disguiseKillSuspicionGain: z.number().int().nonnegative().default(100)
+  disguiseKillSuspicionGain: z.number().int().nonnegative().default(100),
+  renownSkillModifiers: RenownSkillModifierTableSchema.optional()
 });
 /** Inferred type for campaign reputation configuration. */
 export type ReputationConfig = z.infer<typeof ReputationConfigSchema>;

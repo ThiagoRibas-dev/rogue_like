@@ -21,6 +21,14 @@ import {
   COMPANION_ORDERS_DIALOGUE_ID,
   isPlayerControlledCompanion
 } from './companion_commands.system.ts';
+import {
+  computeBribeCostUnits,
+  computeJailDurationTurns,
+  getEffectiveActorBountiesForGuard,
+  isActorGuard,
+  resolveJurisdictionLawProfile
+} from './crime.system.ts';
+import { formatCurrency, resolveCurrencyConfig } from './currency.system.ts';
 import { evaluateActorDialogueComprehension } from './language.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { processQuestEvent } from './quest.system.ts';
@@ -33,6 +41,7 @@ import {
   resolveSocialActions
 } from './social/social_action_executor.ts';
 import { shouldSkipTurn } from './status-effect.system.ts';
+import { getEffectiveWorldClockConfig, getTurnsPerDay } from './world_clock.system.ts';
 
 const HUB_TRADE_NODE_ID = '__hub_trade__';
 const HUB_ASK_ABOUT_NODE_ID = '__hub_ask_about__';
@@ -41,6 +50,7 @@ const HUB_ASK_UNKNOWN_NODE_ID = '__hub_ask_unknown__';
 const HUB_GOSSIP_NODE_ID = '__hub_gossip__';
 const HUB_COMPANION_ORDERS_NODE_ID = '__hub_companion_orders__';
 const HUB_ATONEMENT_COUNSEL_NODE_ID = '__hub_atonement_counsel__';
+const HUB_GUARD_WARRANT_NODE_ID = '__hub_guard_warrant__';
 
 /**
  * Checks whether `targetId` is a living, conscious, non-hostile actor eligible for Stage 1 Universal
@@ -138,6 +148,105 @@ function canOfferClergyAtonementCounsel(
     listenerReligion.deityOrPatronId === npcReligion.deityOrPatronId &&
     listenerReligion.penanceDebt > 0
   );
+}
+
+/**
+ * Returns `true` when `npcEntityId` is a Guard with an active visible bounty against `listenerId` in this jurisdiction.
+ */
+export function canOfferGuardWarrantOptions(
+  state: Readonly<GameState>,
+  listenerId: EntityId,
+  npcEntityId: EntityId
+): boolean {
+  if (!isActorGuard(state, npcEntityId)) return false;
+  return getEffectiveActorBountiesForGuard(state, listenerId, npcEntityId).length > 0;
+}
+
+function formatJailSentenceDuration(state: Readonly<GameState>, turns: number): string {
+  const turnsPerDay = Math.max(1, getTurnsPerDay(state as GameState));
+  const hoursPerDay = Math.max(1, getEffectiveWorldClockConfig(state).hoursPerDay);
+  if (turns >= turnsPerDay) {
+    const days = Math.max(1, Math.round(turns / turnsPerDay));
+    return `${days} ${days === 1 ? 'day' : 'days'}`;
+  }
+  const turnsPerHour = Math.max(1, turnsPerDay / hoursPerDay);
+  const hours = Math.max(1, Math.round(turns / turnsPerHour));
+  return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+}
+
+function buildGuardWarrantNode(
+  state: Readonly<GameState>,
+  listenerId: EntityId,
+  npcEntityId: EntityId,
+  returnNodeId: string
+): DialogueNode {
+  const warrant = getEffectiveActorBountiesForGuard(state, listenerId, npcEntityId)[0];
+  if (!warrant) {
+    return {
+      id: HUB_GUARD_WARRANT_NODE_ID,
+      text: 'The watch ledger shows no active warrants for you.',
+      options: [
+        {
+          id: 'hub_guard_warrant_back',
+          text: '[Back]',
+          nextNodeId: returnNodeId,
+          nonVerbal: true
+        }
+      ]
+    };
+  }
+
+  const lawProfile =
+    state.campaign.lawProfiles[warrant.jurisdictionId] ??
+    resolveJurisdictionLawProfile(state, warrant.factionId, state.currentAreaId);
+  const currencyCfg = resolveCurrencyConfig(state);
+  const fineLabel = formatCurrency(warrant.totalFineUnits, currencyCfg, true);
+  const bribeCost = computeBribeCostUnits(warrant, lawProfile);
+  const bribeLabel = formatCurrency(bribeCost, currencyCfg, true);
+  const jailTurns = computeJailDurationTurns(warrant, lawProfile);
+  const jailLabel = formatJailSentenceDuration(state, jailTurns);
+  const offenseNames = warrant.offenses
+    .map((o) => o.label)
+    .slice(0, 3)
+    .join(', ');
+
+  const options: DialogueOption[] = [];
+  if (warrant.allowFineSettlement) {
+    options.push({
+      id: 'hub_guard_warrant_pay_fine',
+      text: `[Pay Fine (${fineLabel})]`,
+      nextNodeId: returnNodeId,
+      consequences: [{ type: 'resolve_bounty', mode: 'pay_fine', jurisdictionId: warrant.jurisdictionId }]
+    });
+  }
+  if (warrant.allowBribe) {
+    options.push({
+      id: 'hub_guard_warrant_bribe',
+      text: `[Attempt Bribe (${bribeLabel})]`,
+      nextNodeId: HUB_GUARD_WARRANT_NODE_ID,
+      consequences: [{ type: 'resolve_bounty', mode: 'bribe', jurisdictionId: warrant.jurisdictionId }]
+    });
+  }
+  options.push(
+    {
+      id: 'hub_guard_warrant_jail',
+      text: `[Submit to Arrest (~${jailLabel})]`,
+      nextNodeId: returnNodeId,
+      consequences: [{ type: 'resolve_bounty', mode: 'serve_jail', jurisdictionId: warrant.jurisdictionId }]
+    },
+    {
+      id: 'hub_guard_warrant_back',
+      text: '[Back]',
+      nextNodeId: returnNodeId,
+      nonVerbal: true
+    }
+  );
+
+  return {
+    id: HUB_GUARD_WARRANT_NODE_ID,
+    text: `Active warrant in ${lawProfile?.name ?? warrant.jurisdictionId} (${offenseNames || 'criminal offense'}, fine: ${fineLabel}).`,
+    options
+  };
 }
 
 function buildProceduralSocialBranchNode(
@@ -348,6 +457,14 @@ export function buildProceduralHubDialogueTree(state: Readonly<GameState>, npcEn
       });
     }
 
+    if (canOfferGuardWarrantOptions(state, listenerId, npcEntityId)) {
+      rootOptions.push({
+        id: 'hub_root_guard_warrant',
+        text: '[Address Active Warrant...]',
+        nextNodeId: HUB_GUARD_WARRANT_NODE_ID
+      });
+    }
+
     rootOptions.push(
       {
         id: 'hub_root_chat',
@@ -459,6 +576,16 @@ export function buildProceduralHubDialogueTree(state: Readonly<GameState>, npcEn
         }
       ]
     },
+    ...(canOfferGuardWarrantOptions(state, listenerId, npcEntityId)
+      ? {
+          [HUB_GUARD_WARRANT_NODE_ID]: buildGuardWarrantNode(
+            state,
+            listenerId,
+            npcEntityId,
+            PROCEDURAL_HUB_ROOT_NODE_ID
+          )
+        }
+      : {}),
     ...(companionRootNode
       ? {
           [HUB_COMPANION_ORDERS_NODE_ID]: {
@@ -527,6 +654,14 @@ function injectProceduralSocialBranchIntoStaticTree(
       nextNodeId: HUB_ATONEMENT_COUNSEL_NODE_ID
     });
   }
+  const hasGuardWarrantOption = canOfferGuardWarrantOptions(state, listenerId, npcEntityId);
+  if (hasGuardWarrantOption && !startNode.options.some((opt) => opt.id === 'hub_root_guard_warrant')) {
+    injectedOptions.push({
+      id: 'hub_root_guard_warrant',
+      text: '[Address Active Warrant...]',
+      nextNodeId: HUB_GUARD_WARRANT_NODE_ID
+    });
+  }
   injectedOptions.push({
     id: 'injected_procedural_social_branch',
     text: '[Social & Personal...]',
@@ -549,6 +684,11 @@ function injectProceduralSocialBranchIntoStaticTree(
       },
       [PROCEDURAL_HUB_SOCIAL_NODE_ID]: socialNode,
       [PROCEDURAL_HUB_GIFT_NODE_ID]: giftNode,
+      ...(hasGuardWarrantOption && !authoredTree.nodes[HUB_GUARD_WARRANT_NODE_ID]
+        ? {
+            [HUB_GUARD_WARRANT_NODE_ID]: buildGuardWarrantNode(state, listenerId, npcEntityId, authoredTree.startNodeId)
+          }
+        : {}),
       ...(canOfferClergyAtonementCounsel(state, listenerId, npcEntityId) &&
       !authoredTree.nodes[HUB_ATONEMENT_COUNSEL_NODE_ID]
         ? {
