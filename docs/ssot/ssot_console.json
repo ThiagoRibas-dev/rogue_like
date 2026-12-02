@@ -864,6 +864,8 @@
     "tier": "tier1_console",
     "responsibility": "Sets/updates the global GameState and triggers state change listeners.",
     "canonicalEntryPoints": [
+      "getGameStateEpoch",
+      "advanceGameStateEpoch",
       "setGameState",
       "getGameState",
       "onStateChange",

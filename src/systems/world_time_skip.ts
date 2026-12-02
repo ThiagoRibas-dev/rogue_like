@@ -356,6 +356,11 @@ export async function advanceWorldTimeBulkAsync(
   let interruptedReason: string | undefined;
 
   while (completed < turns && interruptedReason === undefined) {
+    const preChunkInterrupt = shouldInterrupt?.(nextState);
+    if (preChunkInterrupt) {
+      interruptedReason = preChunkInterrupt;
+      break;
+    }
     const chunk = Math.min(BULK_REST_CHUNK_TURNS, turns - completed);
     let chunkRemaining = chunk;
     while (chunkRemaining > 0) {

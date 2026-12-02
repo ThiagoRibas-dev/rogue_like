@@ -1,6 +1,6 @@
 import * as ROT from 'rot-js';
 import { type EntityId, UIMode, EngineMode } from '../types/game-state.types.ts';
-import { processTurn, getGameState } from './game-loop.ts';
+import { advanceGameStateEpoch, processTurn, getGameState } from './game-loop.ts';
 import { hasPendingIntents } from './input_queue.ts';
 import { saveCheckpoint } from './persistence_service.ts';
 import {
@@ -37,6 +37,7 @@ let sliceYieldTimerId: ReturnType<typeof setTimeout> | null = null;
  * Initializes the ROT.js scheduler and resets engine run states.
  */
 export function initEngine(): void {
+  advanceGameStateEpoch();
   scheduler.clear();
   actors.clear();
   isEngineLocked = true;
@@ -322,6 +323,7 @@ export function resetSchedulerActors(): void {
  * Destroys all scheduling states and cancels animation timers.
  */
 export function clearScheduler(): void {
+  advanceGameStateEpoch();
   scheduler.clear();
   actors.clear();
   currentScheduleActor = null;

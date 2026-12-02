@@ -28,9 +28,11 @@ import { DnD35eSharedFeatsStep } from '../../src/rendering/ui/cartridges/dnd35e/
 import { DnD35eSharedSkillsStep } from '../../src/rendering/ui/cartridges/dnd35e/DnD35eSharedSkillsStep.tsx';
 import { registerDnD35eUIAdapter } from '../../src/rendering/ui/cartridges/dnd35e/dnd35e_ui_registration.tsx';
 import { uiStore } from '../../src/rendering/ui/core/ui_store.ts';
+import { applyRestActionAsync } from '../../src/rendering/ui/dnd35e_rest_actions.ts';
 import { ChronosStrip } from '../../src/rendering/ui/hud/ChronosStrip.tsx';
 import { CommandDockCard } from '../../src/rendering/ui/hud/CommandDockCard.tsx';
 import { DOCK_COMMANDS } from '../../src/rendering/ui/hud_dock.ui.ts';
+import { hideLoadingOverlay } from '../../src/rendering/ui/loading_overlay.ui.ts';
 import { SettingsModal } from '../../src/rendering/ui/menus/SettingsModal.tsx';
 import { Automap3DModal } from '../../src/rendering/ui/modals/Automap3DModal.tsx';
 import { DialogueModal } from '../../src/rendering/ui/modals/DialogueModal.tsx';
@@ -54,7 +56,6 @@ import {
   type TagsComponent
 } from '../../src/types/components.types.ts';
 import { type EntityId, type GameState, UIMode } from '../../src/types/game-state.types.ts';
-import { IntentType } from '../../src/types/intents/intent.enum.ts';
 import { isHostile } from '../../src/utils/faction.ts';
 import { scoreFuzzyTextMatch } from '../../src/utils/fuzzy_match.ts';
 import { buildGameState, loadCampaignFromDisk } from '../_helpers/fixtures.ts';
@@ -83,6 +84,7 @@ describe('Phase 50 (Milestones 190–192): UX Polish, Provenance, Languages, Soc
     clearModals();
     cancelPendingSave();
     resetMoveThrottle();
+    hideLoadingOverlay();
     uiStore.setHelpOpen(false);
   });
 
@@ -474,11 +476,17 @@ describe('Phase 50 (Milestones 190–192): UX Polish, Provenance, Languages, Soc
     expect(manager.dispatchKeyEvent(blockedDebug, state)).toBe(false);
     expect(dequeueIntent()).toBeUndefined();
 
-    // Plain 'r' in D&D 3.5e executes Rest 8h instead of Reveal All
+    // Plain 'r' in D&D 3.5e triggers async Rest 8h overlay instead of Reveal All
     const restKey = makeKeyEvent('r', { code: 'KeyR' });
     expect(manager.dispatchKeyEvent(restKey, state)).toBe(true);
-    const restIntent = dequeueIntent();
-    expect(restIntent?.type).toBe(IntentType.CartridgeAction);
+    expect(dequeueIntent()).toBeUndefined();
+    expect(getGameState().map.isFullyExplored).toBeFalsy();
+    expect(uiStore.getSnapshot().loadingOverlay.visible).toBe(true);
+    expect(uiStore.getSnapshot().loadingOverlay.title).toContain('Resting for 8 Hours');
+
+    // Resetting GameState advances the session epoch so the background rest aborts cleanly without leaking
+    setGameState(state);
+    hideLoadingOverlay();
 
     // CommandDockCard, HelpModal, and Automap3DModal hide Debug controls when Debug Mode is off
     uiStore.syncFromPresenter({ ...state, uiMode: UIMode.Automap }, false, new Set([PresentationDomain.Modals]));
@@ -738,5 +746,27 @@ describe('Phase 50 (Milestones 190–192): UX Polish, Provenance, Languages, Soc
     const shroudgardeCampaign = loadCampaignFromDisk('realms-of-shroudgarde');
     expect(shroudgardeCampaign.entities['constable_derek']?.immovable).toBe(true);
     expect(shroudgardeCampaign.entities['dwarf_laurent']?.languages).toContain('dwarven');
+  });
+
+  test('applyRestActionAsync aborts cleanly without overwriting newer GameState when session epoch advances mid-rest', async () => {
+    const campaign = loadCampaignFromDisk('dnd35e-crypt');
+    const restingState = buildGameState(campaign, 5006);
+    const playerId = getPlayerEntityId(restingState)!;
+    setGameState(restingState);
+
+    let completedCallbackCalled = false;
+    const restPromise = applyRestActionAsync(restingState, playerId, () => {
+      completedCallbackCalled = true;
+    });
+
+    // Immediately replace global GameState as if starting a new session / next test
+    const replacementState: GameState = { ...restingState, campaignId: 'replacement_session' };
+    setGameState(replacementState);
+
+    await restPromise;
+
+    expect(completedCallbackCalled).toBe(false);
+    expect(getGameState().campaignId).toBe('replacement_session');
+    expect(getGameState().globalTurn).toBe(replacementState.globalTurn);
   });
 });

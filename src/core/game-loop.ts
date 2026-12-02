@@ -31,11 +31,31 @@ let currentState: GameState | null = null;
 let stateChangeCallback: ((state: GameState) => void) | null = null;
 let turnStartProcessedForActor: EntityId | null = null;
 let intraTurnActionCount = 0;
+let gameStateEpoch = 0;
+
+/**
+ * Returns the monotonically increasing session epoch for the global GameState.
+ * Increments on every `setGameState` replacement or explicit invalidation (such as engine resets),
+ * allowing long-running async UI operations to detect stale sessions and abort without overwriting newer state.
+ *
+ * @returns Current monotonic GameState epoch counter.
+ */
+export function getGameStateEpoch(): number {
+  return gameStateEpoch;
+}
+
+/**
+ * Advances the global GameState epoch so any in-flight async operations targeting an older state abort cleanly.
+ */
+export function advanceGameStateEpoch(): void {
+  gameStateEpoch += 1;
+}
 
 /**
  * Sets/updates the global GameState and triggers state change listeners.
  */
 export function setGameState(state: GameState): void {
+  gameStateEpoch += 1;
   turnStartProcessedForActor = null;
   intraTurnActionCount = 0;
   updateState(state);
