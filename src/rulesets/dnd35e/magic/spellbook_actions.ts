@@ -56,6 +56,66 @@ function persistUpdatedSpellbookSlots(
 }
 
 /**
+ * Programmatically seeds an available spell slot (seeder-only helper for NPC casters or live test setup)
+ * without requiring out-of-combat rest checks or advancing the world clock, while keeping
+ * `preparedSlots` and `preparedSpellIds` synchronized via {@link persistUpdatedSpellbookSlots}.
+ *
+ * WARNING: By default (`allowOverflowSlot !== false`), if no open legal slot exists at `spellLevel`,
+ * an overflow hydrated slot beyond daily limits is appended for deterministic test/NPC seeding.
+ * Live gameplay memorization MUST use {@link prepareSpellIntoSlot} or {@link prepareSpellIntoSpecificSlot},
+ * or pass `{ allowOverflowSlot: false }` to skip preparation when legal slots are exhausted.
+ */
+export function hydratePreparedSpellSlot(
+  state: GameState,
+  actorId: EntityId,
+  classId: string,
+  spellId: string,
+  spellLevel: number,
+  options?: {
+    readonly isDomainSlot?: boolean | undefined;
+    readonly allowOverflowSlot?: boolean | undefined;
+  }
+): GameState {
+  const dndData = getDnD35EntityData(state, actorId);
+  const book = (dndData.spellbooksByClass ?? {})[classId];
+  if (!book) {
+    throw new Error(`Missing spellbook "${classId}" on actor #${actorId}`);
+  }
+
+  const hydrated = [...ensureHydratedClassSlots(state, actorId, book)];
+  const wantsDomain = options?.isDomainSlot === true;
+  const openIdx = hydrated.findIndex(
+    (s) =>
+      s.spellLevel === spellLevel &&
+      !s.expended &&
+      !s.preparedSpellId &&
+      (wantsDomain ? s.slotKind === 'domain' : s.slotKind !== 'domain')
+  );
+  if (openIdx >= 0) {
+    const target = hydrated[openIdx]!;
+    const prep = prepareOpenDnD35Slot(target, spellId, spellLevel, false);
+    if (prep.success) {
+      hydrated[openIdx] = prep.entry;
+      return persistUpdatedSpellbookSlots(state, actorId, dndData, classId, book, hydrated);
+    }
+  }
+
+  if (options?.allowOverflowSlot === false) {
+    return state;
+  }
+
+  const fallbackIdx = hydrated.length;
+  const fallbackSlot: DnD35PreparedSlotEntry = {
+    slotId: `${classId}_L${spellLevel}_${wantsDomain ? 'D' : 'G'}_hydrated_${fallbackIdx}`,
+    spellLevel,
+    slotKind: wantsDomain ? 'domain' : 'general',
+    preparedSpellId: spellId,
+    expended: false
+  };
+  return persistUpdatedSpellbookSlots(state, actorId, dndData, classId, book, [...hydrated, fallbackSlot]);
+}
+
+/**
  * Prepares a spell into a specific slot ID. Memorizing into an open slot requires safe surroundings
  * and advances world time by 15 minutes (`OPEN_SLOT_PREPARATION_ROUNDS = 150` rounds).
  */

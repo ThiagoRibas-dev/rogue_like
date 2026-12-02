@@ -1,4 +1,10 @@
-import { addComponent, getComponent, removeComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
+import {
+  addComponent,
+  getComponent,
+  removeComponent,
+  resolveEntityDisplayName,
+  isPlayerEntity
+} from '../../core/ecs.ts';
 import { rng } from '../../core/rng.ts';
 import { getSettings } from '../../core/settings.ts';
 import { NEMESIS_ENCOUNTER_COOLDOWN_TURNS } from '../../constants/nemesis.constants.ts';
@@ -74,7 +80,7 @@ export function resolveClassicMeleeAttack(
   let nextState = state;
 
   const attackerNemesis = getComponent(state, entityId, ComponentType.Nemesis) as NemesisComponent | undefined;
-  if (attackerNemesis && getComponent(state, defenderId, ComponentType.Player)) {
+  if (attackerNemesis && isPlayerEntity(state, defenderId)) {
     const lastTurn = attackerNemesis.lastEncounterTurn ?? 0;
     if ((state.globalTurn ?? 0) - lastTurn > NEMESIS_ENCOUNTER_COOLDOWN_TURNS) {
       const barks = getEntityBarks(state, entityId, 'encounter_nemesis');
@@ -318,7 +324,7 @@ export function processClassicDamage(state: GameState): GameState {
           }
         }
       } else if (newHp / fighter.maxHp < ORGANIC_PROMOTION_HP_THRESHOLD && lastKillerId !== undefined) {
-        const isPlayerSource = getComponent(nextState, lastKillerId, ComponentType.Player) !== undefined;
+        const isPlayerSource = isPlayerEntity(nextState, lastKillerId);
         if (isPlayerSource) {
           nextState = promoteEntity(nextState, entityId);
         }

@@ -2,11 +2,10 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { createToggleLegendsAction } from '../../../actions/core.actions.ts';
 import { MACRO_BIOME_GLYPHS, MACRO_SITE_STATUS_GLYPHS } from '../../../constants/macro_world.constants.ts';
-import { getComponent } from '../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { readSeasonalCalendar } from '../../../systems/world_clock.system.ts';
-import { ComponentType } from '../../../types/components.types.ts';
 import { UIMode } from '../../../types/game-state.types.ts';
 import type {
   HistoricalArtifactRecord,
@@ -70,7 +69,7 @@ export function LegendsModal(): JSX.Element | null {
     return null;
   }
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
 
   const handleClose = (): void => {

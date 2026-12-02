@@ -1,10 +1,9 @@
 import { createToggleSettingsAction } from '../../actions/core.actions.ts';
 import { createToggleInspectAction } from '../../actions/inspect.actions.ts';
 import { createToggleTargetingAction } from '../../actions/targeting.actions.ts';
-import { ComponentType } from '../../types/components.types.ts';
 import { type GameState, UIMode } from '../../types/game-state.types.ts';
 import type { InputScopeId, KeyChord } from '../../types/input.types.ts';
-import { getComponent } from '../ecs.ts';
+import { getPlayerEntityId } from '../ecs.ts';
 import { queuePlayerIntent } from '../game-loop.ts';
 import { getIsPlayingReplay } from '../replay.ts';
 import { getCommandBindings } from '../settings.ts';
@@ -183,7 +182,7 @@ export class InputScopeManager {
       return this.handleEditorScope(event, isTextInput, overrides, activeRulesetId);
     }
 
-    const playerEntityId = state.entities.find((id) => getComponent(state, id, ComponentType.Player));
+    const playerEntityId = getPlayerEntityId(state);
     if (playerEntityId === undefined) return false;
 
     // Priority 4: Active Modal overlay

@@ -1,4 +1,10 @@
-import { addComponent, getComponent, removeComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import {
+  addComponent,
+  getComponent,
+  removeComponent,
+  resolveEntityDisplayName,
+  isPlayerEntity
+} from '../../../core/ecs.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { absorbDamageIntoDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
@@ -526,7 +532,7 @@ export function processDnD35eDamage(state: GameState): GameState {
       nextState = addFloatingText(nextState, entityId, `-${totalDamage}`, '#ff4757');
     }
 
-    const isPlayer = getComponent(nextState, entityId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(nextState, entityId);
     const conIsNull = defenderData.abilityScores.con.base === null;
     const postDag = evaluateDnD35eEntityDAG(nextState, entityId) ?? defenderDag;
     const suppressDeathThreshold =

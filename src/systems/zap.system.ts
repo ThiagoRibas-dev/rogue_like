@@ -2,7 +2,13 @@ import { AttackDeliveryKind } from '../constants/friendly_fire.constants.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import type { ApplyIntent } from '../types/intents/interaction.intents.ts';
 import { ComponentType, type ItemComponent, type PositionComponent } from '../types/components.types.ts';
-import { addComponent, getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../core/ecs.ts';
+import {
+  addComponent,
+  getComponent,
+  getEntitiesAtPosition,
+  resolveEntityDisplayName,
+  isPlayerEntity
+} from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { canAttackHarmTarget, isOffensiveItemEffect } from './combat/friendly_fire.ts';
 import { reportActorActionBlocked } from './feedback.system.ts';
@@ -61,7 +67,7 @@ export function processWandZap(state: GameState, intent: ApplyIntent): { state: 
     return { state, success: false };
   }
 
-  const isPlayer = getComponent(state, intent.entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, intent.entityId);
   const userName = isPlayer ? 'You' : resolveEntityDisplayName(state, intent.entityId, 'Something');
   const verb = isPlayer ? 'zap' : 'zaps';
   const itemName = state.identifiedItems.has(itemComp.itemId)

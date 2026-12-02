@@ -4,7 +4,7 @@ import { type EntityId, type GameState } from '../../types/game-state.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
 import { IntentType } from '../../types/intents/intent.enum.ts';
 import type { Intent } from '../../types/intents/intent.union.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../../core/ecs.ts';
 import { getTileIdAt, isInMapBounds } from '../../map/map_accessor.ts';
 import { MAX_SAVE_SIZE_BYTES } from '../../constants/save.constants.ts';
 
@@ -119,7 +119,7 @@ export function generatePlayerFuzzerIntent(state: GameState, playerEnt: EntityId
   for (const entId of state.entities) {
     const fighter = getComponent(state, entId, ComponentType.Fighter);
     const pos = getComponent(state, entId, ComponentType.Position);
-    const isPlayer = getComponent(state, entId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(state, entId);
     if (fighter && pos && !isPlayer && Math.abs(pos.x - playerPos.x) <= 1 && Math.abs(pos.y - playerPos.y) <= 1) {
       return {
         type: IntentType.MeleeAttack,

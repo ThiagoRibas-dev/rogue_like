@@ -1,9 +1,8 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import { getComponent } from '../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../core/ecs.ts';
 import { inputScopeManager } from '../../../core/input/input_scope_manager.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
-import { ComponentType } from '../../../types/components.types.ts';
 import { UIMode } from '../../../types/game-state.types.ts';
 import { HUD_FOCUS_ZONE_COUNT, uiStore, useUiSelector } from '../core/ui_store.ts';
 import { queryFocusableElements } from '../primitives/focus_hooks.ts';
@@ -92,7 +91,7 @@ export function HudRoot(): JSX.Element | null {
     return null;
   }
 
-  const playerId = gameState.entities.find((id) => getComponent(gameState, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(gameState);
   if (playerId === undefined) {
     return null;
   }

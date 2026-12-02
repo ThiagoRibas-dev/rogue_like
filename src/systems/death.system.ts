@@ -15,7 +15,15 @@ import {
   type SchemeComponent,
   type AgreementComponent
 } from '../types/components.types.ts';
-import { getComponent, removeEntity, addComponent, spawnItem, resolveEntityDisplayName } from '../core/ecs.ts';
+import {
+  getComponent,
+  removeEntity,
+  addComponent,
+  spawnItem,
+  resolveEntityDisplayName,
+  getPlayerEntityId,
+  isPlayerEntity
+} from '../core/ecs.ts';
 import {
   decomposeToCoins,
   formatCurrency,
@@ -95,7 +103,7 @@ export function processDeathSystem(state: GameState): GameState {
     const deathComp = getComponent(nextState, entityId, ComponentType.Death) as DeathComponent | undefined;
     if (!deathComp) continue;
 
-    const isPlayer = getComponent(nextState, entityId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(nextState, entityId);
     const fighter = getComponent(nextState, entityId, ComponentType.Fighter);
 
     const name = resolveEntityDisplayName(nextState, entityId, 'Someone');
@@ -200,7 +208,7 @@ export function processDeathSystem(state: GameState): GameState {
         }
 
         // Notify quest system if player killed it
-        if (resolvedKillerId === state.entities.find((e) => getComponent(state, e, ComponentType.Player))) {
+        if (resolvedKillerId === getPlayerEntityId(state)) {
           const templateComp = getComponent(nextState, entityId, ComponentType.Template) as
             TemplateComponent | undefined;
           if (templateComp) {

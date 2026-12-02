@@ -7,7 +7,7 @@
 import type { JSX } from 'preact';
 import { useCallback, useState } from 'preact/hooks';
 import { CLOCK_PHASE_ICONS } from '../../../../constants/world_clock.constants.ts';
-import { getComponent } from '../../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../../core/ecs.ts';
 import { getGameState, setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import {
@@ -17,7 +17,6 @@ import {
 import { getDnD35EntityData } from '../../../../rulesets/dnd35e/srd_registry.ts';
 import { getDnD35SystemContent } from '../../../../rulesets/dnd35e/types/dnd35e_system.types.ts';
 import { getClockPhaseLabel, getEffectiveWorldClockConfig } from '../../../../systems/world_clock.system.ts';
-import { ComponentType } from '../../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../../types/game-state.types.ts';
 import { closeCartridgeModal } from '../../cartridge_ui_registry.ts';
 import { applyRestActionAsync, applyWaitUntilPhaseAsync } from '../../dnd35e_rest_actions.ts';
@@ -93,7 +92,7 @@ export function DnD35eSpellbookModal({ state }: DnD35eSpellbookModalProps): JSX.
     markAllDomainsDirty();
   }, [state]);
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) {
     return (
       <ModalShell title="Spellbook & Grimoire" size="xl" showHelpHint onClose={handleClose}>

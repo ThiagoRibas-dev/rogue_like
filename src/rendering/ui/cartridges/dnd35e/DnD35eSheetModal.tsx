@@ -12,12 +12,11 @@ import {
   createEquipItemAction,
   createUnequipItemAction
 } from '../../../../actions/inventory.actions.ts';
-import { getComponent } from '../../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../../core/ecs.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { evaluateDnD35eEntityDAG } from '../../../../rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
 import { DnD35UIAdapter } from '../../../../rulesets/dnd35e/ui/dnd35e_ui_adapter.ts';
-import { ComponentType } from '../../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../../types/game-state.types.ts';
 import type { UIInventoryItem } from '../../../../types/ui_adapter.types.ts';
 import { closeCartridgeModal } from '../../cartridge_ui_registry.ts';
@@ -54,7 +53,7 @@ export function DnD35eSheetModal({ state }: DnD35eSheetModalProps): JSX.Element 
   const [activeWeaponSet, setActiveWeaponSet] = useState<number>(1);
   const [inspectAnchor, setInspectAnchor] = useState<ItemInspectAnchor | null>(null);
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
 
   const handleClose = useCallback((): void => {
     setInspectAnchor(null);

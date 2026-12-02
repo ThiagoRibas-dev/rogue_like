@@ -10,7 +10,7 @@ import type {
 import type { CampaignData } from '../../types/campaign.types.ts';
 import { type EntityId, type GameState } from '../../types/game-state.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
-import { getComponent, queryEntities } from '../../core/ecs.ts';
+import { getComponent, queryEntities, isPlayerEntity } from '../../core/ecs.ts';
 import { applyIntentWithCost } from '../../core/game-loop.ts';
 import { runActorTurnStart } from '../../systems/lifecycle.system.ts';
 import { shouldSkipTurn } from '../../systems/status-effect.system.ts';
@@ -54,7 +54,7 @@ export function tickHeadlessTurn(state: GameState, entityId: EntityId): GameStat
     return tempState;
   }
 
-  const isPlayer = getComponent(tempState, entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(tempState, entityId);
   const isScheme = getComponent(tempState, entityId, ComponentType.Scheme) !== undefined;
 
   if (isPlayer) {

@@ -10,7 +10,7 @@ import {
   FLUID_KIND_SHIFT,
   FluidKindCode
 } from '../../constants/world_chunk.constants.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../../core/ecs.ts';
 import { getMapZBounds, getTileAt, getFluidByteAt, isTileKeyInFov } from '../../map/map_accessor.ts';
 import type {
   AutomapAreaCluster3D,
@@ -595,7 +595,7 @@ export function buildLiveGameAutomapScene3D(state: Readonly<GameState>, revealUn
     const z = pos.z ?? 0;
     const key = toSpatialKey(pos.x, pos.y, z);
 
-    const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(state, entityId);
     if (isPlayer) {
       playerPos = { x: pos.x, y: pos.y, z };
     }

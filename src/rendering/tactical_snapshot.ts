@@ -4,7 +4,7 @@
  */
 
 import { AttackDeliveryKind, FF_WARNING_CRITICAL_ALLY_COUNT } from '../constants/friendly_fire.constants.ts';
-import { getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
+import { getComponent, getEntitiesAtPosition, getPlayerEntityId } from '../core/ecs.ts';
 import { getHoverState } from '../core/hover_state.ts';
 import { MAX_UNIT_STATUS_PIPS } from '../constants/ui.constants.ts';
 import { evaluateTargetingModeFriendlyFire } from '../systems/combat/friendly_fire.ts';
@@ -74,7 +74,7 @@ export function buildTacticalViewportData(
   viewportH: number,
   visibleIndices: ReadonlySet<number>
 ): TacticalViewportDTO {
-  const playerEntityId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerEntityId = getPlayerEntityId(state);
   const playerPos =
     playerEntityId !== undefined
       ? (getComponent(state, playerEntityId, ComponentType.Position) as PositionComponent | undefined)

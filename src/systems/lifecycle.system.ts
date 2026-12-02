@@ -1,4 +1,4 @@
-import { addComponent, getComponent, tickControllerLinksAndOverlays } from '../core/ecs.ts';
+import { addComponent, getComponent, tickControllerLinksAndOverlays, isPlayerEntity } from '../core/ecs.ts';
 import { processTier2LocalCadence, processTier3GlobalCadence } from '../core/simulation_cadence.ts';
 import { resolveStateStabilization } from '../core/state_stabilizer.ts';
 import { getRuleset } from '../rulesets/registry.ts';
@@ -68,7 +68,7 @@ export function runActorTurnStart(state: GameState, entityId: EntityId): GameSta
   }
 
   // 3. If this is the Player's turn start, advance the world clock & macro cadences by 1 world turn (TB + RTwP)
-  if (getComponent(nextState, entityId, ComponentType.Player) !== undefined) {
+  if (isPlayerEntity(nextState, entityId)) {
     nextState = tickControllerLinksAndOverlays(nextState);
     nextState = processCrossingsTick(nextState);
     nextState = tickCorpseDecay(nextState);

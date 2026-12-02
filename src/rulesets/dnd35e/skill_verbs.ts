@@ -1,5 +1,5 @@
 import type { Verb } from '../../constants/verbs.constants.ts';
-import { getComponent, getEntitiesAtPosition, queryEntities } from '../../core/ecs.ts';
+import { getComponent, getEntitiesAtPosition, getPlayerEntityId } from '../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { ComponentType, type FighterComponent, type ItemComponent } from '../../types/components.types.ts';
 import type { GameEvent } from '../../types/events.types.ts';
@@ -314,7 +314,7 @@ export function projectDnD35eInspectLoreLines(
 
   const extraTraits = collectCreatureLoreTraitDescriptors(state, targetEntityId);
 
-  const playerEntityId = queryEntities(state, [ComponentType.Player])[0];
+  const playerEntityId = getPlayerEntityId(state);
   if (state.uiMode === UIMode.Debug || playerEntityId === undefined) {
     return [{ value: `Type: ${typeStr}`, color: '#3498db' }, ...extraTraits];
   }

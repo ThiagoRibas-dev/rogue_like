@@ -27,7 +27,8 @@ import {
   getComponent,
   getEntitiesAtPosition,
   removeEntity,
-  resolveEntityDisplayName
+  resolveEntityDisplayName,
+  isPlayerEntity
 } from '../core/ecs.ts';
 import { isTileKeyInFov } from '../map/map_accessor.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
@@ -189,7 +190,7 @@ export function isTargetWithinInteractionReach(
  * Emits an 'interact' quest event when the player successfully interacts with an entity target.
  */
 function emitInteractQuestEventIfApplicable(state: GameState, intent: ApplyIntent): GameState {
-  if (!getComponent(state, intent.entityId, ComponentType.Player)) return state;
+  if (!isPlayerEntity(state, intent.entityId)) return state;
   const targetEntityId = intent.target.type === 'entity' ? intent.target.entityId : undefined;
   if (targetEntityId === undefined) return state;
 
@@ -691,7 +692,7 @@ export function processApplyIntent(
       if (itemComp && itemDef?.consumable) {
         const targetActorId = intent.target.type === 'entity' ? intent.target.entityId : intent.entityId;
         const itemName = resolveEntityDisplayName(state, consumableEntityId, itemDef.name);
-        const isPlayer = getComponent(state, intent.entityId, ComponentType.Player) !== undefined;
+        const isPlayer = isPlayerEntity(state, intent.entityId);
         let nextState = state;
         if (isPlayer) {
           nextState = addMessage(nextState, `You use the ${itemName}.`, MessageLogCategory.System);

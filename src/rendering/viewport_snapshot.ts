@@ -8,7 +8,7 @@ import {
   FF_WARNING_MARKER_GLYPH
 } from '../constants/friendly_fire.constants.ts';
 import { MAX_RENDER_DEPTH_LAYERS } from '../constants/world_chunk.constants.ts';
-import { getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
+import { getComponent, getEntitiesAtPosition, getPlayerEntityId, isPlayerEntity } from '../core/ecs.ts';
 import { evaluateTargetingModeFriendlyFire } from '../systems/combat/friendly_fire.ts';
 import {
   ComponentType,
@@ -128,7 +128,7 @@ export function buildViewportSnapshot(state: GameState, viewportW: number, viewp
         addEntityFootprintKeys(id);
       }
       if (exposure.hitsSelf) {
-        const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+        const playerId = getPlayerEntityId(state);
         if (playerId !== undefined) {
           addEntityFootprintKeys(playerId);
         }
@@ -259,8 +259,8 @@ export function buildViewportSnapshot(state: GameState, viewportW: number, viewp
           const entitiesAtTileIds = getEntitiesAtPosition(state, mapX, mapY, renderZ);
           if (entitiesAtTileIds.length > 0) {
             const sortedEntitiesAtTile = [...entitiesAtTileIds].sort((a, b) => {
-              const aPlayer = getComponent(state, a, ComponentType.Player) ? 1 : 0;
-              const bPlayer = getComponent(state, b, ComponentType.Player) ? 1 : 0;
+              const aPlayer = isPlayerEntity(state, a) ? 1 : 0;
+              const bPlayer = isPlayerEntity(state, b) ? 1 : 0;
               if (aPlayer !== bPlayer) return aPlayer - bPlayer;
 
               const aActor = getComponent(state, a, ComponentType.Actor) ? 1 : 0;

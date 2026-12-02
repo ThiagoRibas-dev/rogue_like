@@ -2,7 +2,7 @@ import {
   DEFAULT_PRIVACY_MAX_WITNESS_DISTANCE_TILES,
   RELAXED_PRIVACY_UNBOUNDED_WITNESS_RADIUS_TILES
 } from '../../constants/social.constants.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../../core/ecs.ts';
 import { has3DLineOfSight } from '../../map/fov_3d.ts';
 import type { LifeSimPrivacyMode } from '../../types/campaign/meta.ts';
 import { ComponentType, type PositionComponent } from '../../types/components.types.ts';
@@ -120,8 +120,7 @@ export function evaluateLocationPrivacy(
   for (const candidateId of areaState.entities) {
     if (participantSet.has(candidateId)) continue;
     const isActor =
-      getComponent(areaState, candidateId, ComponentType.Actor) !== undefined ||
-      getComponent(areaState, candidateId, ComponentType.Player) !== undefined;
+      getComponent(areaState, candidateId, ComponentType.Actor) !== undefined || isPlayerEntity(areaState, candidateId);
     if (!isActor) continue;
     if (getComponent(areaState, candidateId, ComponentType.Death) !== undefined) continue;
     if (shouldSkipTurn(areaState as GameState, candidateId)) continue;

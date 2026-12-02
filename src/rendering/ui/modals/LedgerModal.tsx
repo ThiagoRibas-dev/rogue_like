@@ -1,10 +1,9 @@
 import type { JSX } from 'preact';
 import { createToggleLedgerAction, createToggleLegendsAction } from '../../../actions/core.actions.ts';
-import { getComponent } from '../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { formatLedgerEventLabel, getHighImportanceEvents } from '../../../systems/ledger_queries.ts';
-import { ComponentType } from '../../../types/components.types.ts';
 import { UIMode } from '../../../types/game-state.types.ts';
 import { useUiSelector } from '../core/ui_store.ts';
 import { Button } from '../primitives/Button.tsx';
@@ -24,7 +23,7 @@ export function LedgerModal(): JSX.Element | null {
     return null;
   }
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
 
   const sortedEvents = [...getHighImportanceEvents(state)].reverse();

@@ -1,5 +1,12 @@
 import type { GameState, EntityId } from '../types/game-state.types.ts';
-import { getComponent, addComponent, spawnItem, removeComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import {
+  getComponent,
+  addComponent,
+  spawnItem,
+  removeComponent,
+  resolveEntityDisplayName,
+  isPlayerEntity
+} from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { ComponentType } from '../types/components.types.ts';
 import type {
@@ -122,7 +129,7 @@ export function executeBuyItem(
     });
   }
 
-  if (getComponent(nextState, buyerId, ComponentType.Player)) {
+  if (isPlayerEntity(nextState, buyerId)) {
     nextState = processQuestEvent(nextState, 'gather', itemComp.itemId, 1);
   }
 
@@ -384,7 +391,7 @@ export function restockShop(state: GameState, shopEntityId: EntityId): GameState
       }
     };
 
-    const playerEntities = nextState.entities.filter((e) => getComponent(nextState, e, ComponentType.Player));
+    const playerEntities = nextState.entities.filter((e) => isPlayerEntity(nextState, e));
     const playerId = playerEntities[0];
     if (playerId !== undefined) {
       nextState = grantQuest(nextState, playerId, questId);

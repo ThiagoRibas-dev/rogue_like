@@ -5,7 +5,7 @@ import type { ConsequenceAction } from '../../types/trigger.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
 import type { MemoryComponent, FactionComponent } from '../../types/components.types.ts';
 import type { ApplyIntentTarget } from '../../types/intents/interaction.intents.ts';
-import { getComponent, addComponent } from '../../core/ecs.ts';
+import { getComponent, addComponent, getPlayerEntityId } from '../../core/ecs.ts';
 import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { resolveDialogueTree } from '../dialogue.system.ts';
@@ -193,10 +193,7 @@ export const socialConsequences = {
   ): GameState => {
     const eId = consequence._npcEntityId ?? resolveConsequenceTargetEntityId(event, consequence.targetId);
     if (eId === undefined || Number.isNaN(eId)) return state;
-    const subjectId =
-      consequence._playerEntityId ??
-      consequence.entityId ??
-      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    const subjectId = consequence._playerEntityId ?? consequence.entityId ?? getPlayerEntityId(state);
     if (subjectId === undefined) return state;
 
     let nextState = adjustDirectedSocialAxis(state, eId, subjectId, consequence.axis, consequence.amount);
@@ -254,9 +251,7 @@ export const socialConsequences = {
     _event: GameEvent,
     consequence: Extract<ConsequenceAction, { type: 'order_companion_target' }>
   ): GameState => {
-    const controllerId =
-      consequence._playerEntityId ??
-      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    const controllerId = consequence._playerEntityId ?? getPlayerEntityId(state);
     if (controllerId === undefined) return state;
 
     const parsedId = consequence.targetId !== undefined ? (parseInt(consequence.targetId, 10) as EntityId) : undefined;
@@ -281,8 +276,7 @@ export const socialConsequences = {
     const resolvedTarget =
       consequence.targetId !== undefined
         ? resolveConsequenceTargetEntityId(event, consequence.targetId)
-        : (consequence._playerEntityId ??
-          state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined));
+        : (consequence._playerEntityId ?? getPlayerEntityId(state));
     if (resolvedTarget === undefined || Number.isNaN(resolvedTarget)) return state;
 
     const cfg = resolveCurrencyConfig(state);
@@ -337,10 +331,7 @@ export const socialConsequences = {
     consequence: Extract<ConsequenceAction, { type: 'skill_check' }>,
     apply: (state: GameState, event: GameEvent, consequence: ConsequenceAction) => GameState
   ): GameState => {
-    const actorId =
-      consequence._playerEntityId ??
-      consequence.entityId ??
-      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    const actorId = consequence._playerEntityId ?? consequence.entityId ?? getPlayerEntityId(state);
     if (actorId === undefined) return state;
 
     const rulesetResult = getActiveRuleset(state).evaluateDialogueSkillCheck?.(
@@ -406,10 +397,7 @@ export const socialConsequences = {
     event: GameEvent,
     consequence: Extract<ConsequenceAction, { type: 'execute_social_action' }>
   ): GameState => {
-    const initiatorId =
-      consequence._playerEntityId ??
-      consequence.entityId ??
-      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    const initiatorId = consequence._playerEntityId ?? consequence.entityId ?? getPlayerEntityId(state);
     const targetId =
       consequence._npcEntityId ??
       resolveConsequenceTargetEntityId(event, consequence.targetId) ??
@@ -432,10 +420,7 @@ export const socialConsequences = {
     event: GameEvent,
     consequence: Extract<ConsequenceAction, { type: 'evaluate_deed' }>
   ): GameState => {
-    const actorId =
-      consequence._playerEntityId ??
-      consequence.entityId ??
-      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    const actorId = consequence._playerEntityId ?? consequence.entityId ?? getPlayerEntityId(state);
     if (actorId === undefined) return state;
 
     const targetEntityId =

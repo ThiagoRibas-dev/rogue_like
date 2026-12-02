@@ -1,5 +1,5 @@
 import { MOOD_BREAKING_MORALE_PENALTY, MOOD_ECSTATIC_MORALE_BONUS } from '../../../constants/personality.constants.ts';
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../../../core/ecs.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   collectActiveBondTacticalSynergies,
@@ -335,7 +335,7 @@ export function evaluateDnD35eEntityDAG(
     rulesetComp && rulesetComp.rulesetId === 'dnd35e' && rulesetComp.payload['archetypeId'] !== undefined
       ? (rulesetComp.payload as unknown as DnD35EntityData)
       : undefined;
-  const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, entityId);
   const overlayRef = getComponent(state, entityId, ComponentType.PropertyOverlay) as
     PropertyOverlayComponent | undefined;
   const tagsRef = getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined;

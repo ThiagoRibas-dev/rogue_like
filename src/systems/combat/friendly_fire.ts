@@ -9,7 +9,7 @@ import {
   RECKLESS_OVERRIDE_STATUS_IDS
 } from '../../constants/friendly_fire.constants.ts';
 import { CanonicalMentalBreakKind } from '../../constants/personality.constants.ts';
-import { getComponent, getEntitiesAtPosition } from '../../core/ecs.ts';
+import { getComponent, getEntitiesAtPosition, getPlayerEntityId } from '../../core/ecs.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { ItemEffectDefinition } from '../../types/campaign.types.ts';
@@ -604,7 +604,7 @@ export function evaluateTargetingModeFriendlyFire(state: GameState): FriendlyFir
   const targeting = state.targetingMode;
   if (!targeting?.active) return undefined;
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return undefined;
 
   const playerPos = getComponent(state, playerId, ComponentType.Position) as PositionComponent | undefined;

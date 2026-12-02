@@ -1,4 +1,4 @@
-import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../core/ecs.ts';
+import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName, getPlayerEntityId } from '../core/ecs.ts';
 import { getHoverState } from '../core/hover_state.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { getEffectiveWorldClockConfig } from '../systems/world_clock.system.ts';
@@ -110,7 +110,7 @@ function formatSocialTitleLabel(raw: string): string {
  * direct Bonds, optional Key Motives (labels only, zero numbers), and visible third-party Kin / Ties.
  */
 function appendActorSocialInspectSections(state: GameState, entityId: EntityId, sections: InspectSectionDTO[]): void {
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined || playerId === entityId) return;
 
   const isSocialActor =

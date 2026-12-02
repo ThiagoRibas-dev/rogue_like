@@ -1,6 +1,6 @@
 import { ComponentType, type TagsComponent, type TraitsComponent } from '../../types/components.types.ts';
 import { type EntityId, type GameState } from '../../types/game-state.types.ts';
-import { getComponent, queryEntities } from '../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../core/ecs.ts';
 import { composeProceduralDialogueLine } from '../social/procedural_dialogue.ts';
 
 /**
@@ -36,7 +36,7 @@ export function getEntityBarks(state: GameState, entityId: EntityId, barkType: s
   }
 
   if (barks.length === 0) {
-    const listenerId = queryEntities(state, [ComponentType.Player])[0] ?? entityId;
+    const listenerId = getPlayerEntityId(state) ?? entityId;
     const poolCategory = barkType.startsWith('bark_') ? barkType : 'bark_combat';
     const composed = composeProceduralDialogueLine(state, entityId, listenerId, poolCategory);
     if (composed.ruleId !== 'fallback_empty') {

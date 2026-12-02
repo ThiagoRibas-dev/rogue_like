@@ -49,7 +49,7 @@ import {
   SOCIAL_OPINION_MIN,
   SOCIAL_VALUES_ALIGNMENT_SCALE
 } from '../../constants/social.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { addComponent, getComponent, resolveEntityDisplayName, isPlayerEntity } from '../../core/ecs.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { SocialRulesConfig } from '../../types/campaign/meta.ts';
 import {
@@ -736,7 +736,7 @@ export function resolveEffectiveActorAttitude(
   const edge = getDirectedSocialEdge(state, observerId, targetId);
   const rules = resolveSocialRulesConfig(state);
 
-  const isTargetPlayer = getComponent(state, targetId, ComponentType.Player) !== undefined;
+  const isTargetPlayer = isPlayerEntity(state, targetId);
   const authoredAttitude = isTargetPlayer
     ? (getComponent(state, observerId, ComponentType.Attitude) as AttitudeComponent | undefined)?.attitude
     : undefined;
@@ -830,7 +830,7 @@ export function reconcileGrudgeIfForgiven(state: GameState, observerId: EntityId
 
   let nextState = clearPersonalGrudge(state, observerId, targetId);
 
-  const isTargetPlayer = getComponent(nextState, targetId, ComponentType.Player) !== undefined;
+  const isTargetPlayer = isPlayerEntity(nextState, targetId);
   const existingAttitude = getComponent(nextState, observerId, ComponentType.Attitude) as AttitudeComponent | undefined;
   if (isTargetPlayer && existingAttitude?.attitude === 'hostile') {
     const ruleset = getActiveRuleset(nextState);

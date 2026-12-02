@@ -1,4 +1,4 @@
-import { getComponent, resolveEntityDisplayName, withEcsBatchState } from '../core/ecs.ts';
+import { getComponent, resolveEntityDisplayName, withEcsBatchState, isPlayerEntity } from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { ComponentType, type MovementModes, type PositionComponent } from '../types/components.types.ts';
 import type { TileDefinition } from '../types/campaign/world.ts';
@@ -98,7 +98,7 @@ export function processMoveIntent(
   const movementModes = getEntityMovementModes(state, entityId);
 
   if (dz !== 0) {
-    const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(state, entityId);
     if (!isMultiZMap(state.map)) {
       return {
         state: isPlayer
@@ -266,7 +266,7 @@ export function processMoveIntent(
   });
 
   if (!placement.valid) {
-    const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(state, entityId);
     const directTileDef = state.campaign.tiles[targetTile.tileId];
     const bumpTileDef = directTileDef?.bumpTransition ? directTileDef : placement.blockedByObstacleDef;
     if (bumpTileDef?.bumpTransition) {
@@ -413,7 +413,7 @@ export function processMoveIntent(
           { mode: 'swap', isForced: false, provokesAoO: false }
         );
 
-        const isPlayerMover = getComponent(nextState, entityId, ComponentType.Player) !== undefined;
+        const isPlayerMover = isPlayerEntity(nextState, entityId);
         if (isPlayerMover) {
           nextState = { ...nextState, fovNeedsUpdate: true };
           const companionName = resolveEntityDisplayName(nextState, blockedByEntityId, 'your ally');
@@ -468,7 +468,7 @@ export function processMoveIntent(
       }
     }
 
-    const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(state, entityId);
     if (isPlayer) {
       return {
         state: reportActorActionBlocked(state, entityId, {
@@ -495,7 +495,7 @@ export function processMoveIntent(
   });
 
   let nextState = dispRes.state;
-  const isPlayer = getComponent(nextState, entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(nextState, entityId);
   if (isPlayer && placement.isSqueezing && position.isSqueezing !== true) {
     nextState = addMessage(
       nextState,

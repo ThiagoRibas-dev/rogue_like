@@ -4,7 +4,7 @@ import {
   PROCEDURAL_HUB_ROOT_NODE_ID,
   PROCEDURAL_HUB_SOCIAL_NODE_ID
 } from '../constants/social.constants.ts';
-import { addComponent, getComponent, queryEntities } from '../core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../core/ecs.ts';
 import {
   ComponentType,
   type FighterComponent,
@@ -41,10 +41,6 @@ const HUB_ASK_UNKNOWN_NODE_ID = '__hub_ask_unknown__';
 const HUB_GOSSIP_NODE_ID = '__hub_gossip__';
 const HUB_COMPANION_ORDERS_NODE_ID = '__hub_companion_orders__';
 const HUB_ATONEMENT_COUNSEL_NODE_ID = '__hub_atonement_counsel__';
-
-function findPlayerEntityId(state: Readonly<GameState>): EntityId | undefined {
-  return queryEntities(state as GameState, [ComponentType.Player])[0];
-}
 
 /**
  * Checks whether `targetId` is a living, conscious, non-hostile actor eligible for Stage 1 Universal
@@ -260,7 +256,7 @@ function buildProceduralSocialBranchNode(
  * @returns Synthesized `DialogueTree`.
  */
 export function buildProceduralHubDialogueTree(state: Readonly<GameState>, npcEntityId: EntityId): DialogueTree {
-  const listenerId = findPlayerEntityId(state) ?? npcEntityId;
+  const listenerId = getPlayerEntityId(state) ?? npcEntityId;
   const comprehension = evaluateActorDialogueComprehension(state, listenerId, npcEntityId);
   const isBeast = isBeastOrNonVerbalCreature(state, npcEntityId);
   const nonVerbalBeastMode = isBeast && !comprehension.understood;
@@ -509,7 +505,7 @@ function injectProceduralSocialBranchIntoStaticTree(
     return authoredTree;
   }
 
-  const listenerId = findPlayerEntityId(state) ?? npcEntityId;
+  const listenerId = getPlayerEntityId(state) ?? npcEntityId;
   const greeting = composeProceduralDialogueLine(state, npcEntityId, listenerId, 'greeting');
   const socialNode = buildProceduralSocialBranchNode(
     state,
@@ -593,7 +589,7 @@ export function resolveDialogueTree(state: GameState, treeId: string, npcEntityI
   }
   const authored = state.campaign.dialogues[treeId];
   if (!authored) {
-    const playerId = findPlayerEntityId(state) ?? npcEntityId;
+    const playerId = getPlayerEntityId(state) ?? npcEntityId;
     if (canActorEnterProceduralDialogue(state, playerId, npcEntityId)) {
       return buildProceduralHubDialogueTree(state, npcEntityId);
     }
@@ -642,7 +638,7 @@ export function startDialogue(
       timesTalked: (memory.timesTalked ?? 0) + 1
     };
     stateWithTimesTalked = addComponent(nextState, targetId, nextMemory);
-  } else if (isPlayerControlledCompanion(nextState, findPlayerEntityId(nextState) ?? targetId, targetId)) {
+  } else if (isPlayerControlledCompanion(nextState, getPlayerEntityId(nextState) ?? targetId, targetId)) {
     // Keep companion dialogue pure if no memory component is present
   }
 

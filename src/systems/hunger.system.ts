@@ -1,6 +1,6 @@
 import type { GameState, EntityId } from '../types/game-state.types.ts';
 import { ComponentType, type HungerComponent, type FighterComponent } from '../types/components.types.ts';
-import { getComponent, addComponent } from '../core/ecs.ts';
+import { getComponent, addComponent, isPlayerEntity } from '../core/ecs.ts';
 import {
   DEFAULT_SATIATION_LOSS_PER_STANDARD_TURN,
   STANDARD_ENERGY_PER_TURN
@@ -53,7 +53,7 @@ export function processHungerTick(state: GameState, entityId: EntityId, energyCo
   const nextHunger: HungerComponent = { ...hunger, satiation: newSatiation };
   nextState = addComponent(nextState, entityId, nextHunger);
 
-  const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, entityId);
 
   // Log message on state change
   if (isPlayer && oldState !== newState) {

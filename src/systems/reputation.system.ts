@@ -70,7 +70,8 @@ import {
   createDefaultMemoryComponent,
   getComponent,
   removeComponent,
-  resolveEntityDisplayName
+  resolveEntityDisplayName,
+  isPlayerEntity
 } from '../core/ecs.ts';
 import { rng } from '../core/rng.ts';
 import { has3DLineOfSight } from '../map/fov_3d.ts';
@@ -234,7 +235,7 @@ export function findDeedWitnesses(
   for (const candidateId of state.entities) {
     if (candidateId === deed.actorId) continue;
     if (getComponent(state, candidateId, ComponentType.Actor) === undefined) continue;
-    if (getComponent(state, candidateId, ComponentType.Player) !== undefined) continue;
+    if (isPlayerEntity(state, candidateId)) continue;
 
     const isVictim = deed.targetEntityId !== undefined && candidateId === deed.targetEntityId;
     if (isVictim && (isKill || excludeTarget)) continue;
@@ -455,7 +456,7 @@ export function evaluateWitnessedDeed(state: GameState, deed: WitnessedDeed): Ev
     witnessIds = [];
   }
 
-  const isActorPlayer = getComponent(nextState, deed.actorId, ComponentType.Player) !== undefined;
+  const isActorPlayer = isPlayerEntity(nextState, deed.actorId);
   const actorName = resolveEntityDisplayName(nextState, deed.actorId, 'Someone');
 
   // 3. IdentityMask disguise suspicion absorption on negative witnessed deeds.
@@ -792,7 +793,7 @@ export function applyReputationCrime(
   const cfg = resolveReputationConfig(state);
   if (!cfg.enabled || attackerId === victimId) return state;
 
-  const isAttackerPlayer = getComponent(state, attackerId, ComponentType.Player) !== undefined;
+  const isAttackerPlayer = isPlayerEntity(state, attackerId);
   const attackerActor = getComponent(state, attackerId, ComponentType.Actor);
   if (!isAttackerPlayer && !attackerActor) return state;
 
@@ -1041,7 +1042,7 @@ export function processReputationOnDamageEvents(state: GameState, startIndex: nu
     nextState = applyReputationCrime(nextState, attackerId, damageEvt.entityId, false);
 
     if (wasNonHostile) {
-      const isPlayerAttacker = getComponent(nextState, attackerId, ComponentType.Player) !== undefined;
+      const isPlayerAttacker = isPlayerEntity(nextState, attackerId);
       if (isPlayerAttacker) {
         const attackerMask = getComponent(nextState, attackerId, ComponentType.IdentityMask) as
           IdentityMaskComponent | undefined;

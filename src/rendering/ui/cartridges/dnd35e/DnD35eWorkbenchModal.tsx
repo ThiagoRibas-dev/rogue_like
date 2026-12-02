@@ -6,7 +6,7 @@
 
 import type { JSX } from 'preact';
 import { useCallback, useMemo, useState } from 'preact/hooks';
-import { getComponent, resolveEntityDisplayName } from '../../../../core/ecs.ts';
+import { getComponent, resolveEntityDisplayName, getPlayerEntityId } from '../../../../core/ecs.ts';
 import { getGameState, setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { DND35E_CP_PER_GP } from '../../../../rulesets/dnd35e/currency.ts';
@@ -53,7 +53,7 @@ export interface DnD35eWorkbenchModalProps {
 }
 
 export function DnD35eWorkbenchModal({ state }: DnD35eWorkbenchModalProps): JSX.Element {
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   const sys = getDnD35SystemContent(state.campaign);
   const craftingRules = resolveCraftingRules(sys);
 

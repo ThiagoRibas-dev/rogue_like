@@ -4,7 +4,8 @@ import {
   consumeResourcePool,
   getComponent,
   removeComponent,
-  resolveEntityDisplayName
+  resolveEntityDisplayName,
+  isPlayerEntity
 } from '../../../core/ecs.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
@@ -70,9 +71,9 @@ export const INVISIBLE_FIST_COOLDOWN_STATUS_ID = 'invisible_fist_cooldown';
 export const STATUS_REACTION_POLICY_PREFIX = 'status:';
 
 function isPlayerOrCompanionReactor(state: Readonly<GameState>, actorId: EntityId): boolean {
-  if (getComponent(state, actorId, ComponentType.Player) !== undefined) return true;
+  if (isPlayerEntity(state, actorId)) return true;
   const ctrl = getComponent(state, actorId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
-  return ctrl !== undefined && getComponent(state, ctrl.controllerEntityId, ComponentType.Player) !== undefined;
+  return ctrl !== undefined && isPlayerEntity(state, ctrl.controllerEntityId);
 }
 
 function clearPolicyPreArmed(state: GameState, actorId: EntityId, policyKey: string): GameState {

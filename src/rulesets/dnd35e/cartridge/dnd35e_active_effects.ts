@@ -1,4 +1,4 @@
-import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addComponent, getComponent, resolveEntityDisplayName, isPlayerEntity } from '../../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,
@@ -134,7 +134,7 @@ export function onDnD35eStatusEffectExpired(
     const hasDiehard =
       postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ActWhileNegativeHp && r.value === true) ??
       false;
-    const isPlayer = getComponent(nextState, entityId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(nextState, entityId);
     const vitality = evaluateVitalityStatus(
       fighter.hp,
       postDnd.nonlethalDamage,

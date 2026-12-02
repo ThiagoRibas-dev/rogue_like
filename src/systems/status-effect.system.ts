@@ -6,7 +6,7 @@ import {
   type ActiveStatusEffect,
   type StatusEffectPolarity
 } from '../types/components.types.ts';
-import { getComponent, addComponent, removeComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import { getComponent, addComponent, removeComponent, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
 
 import { getRuleset } from '../rulesets/registry.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
@@ -154,7 +154,7 @@ function tickActorStatusEffectsSingleTurn(state: GameState, entityId: EntityId):
   let damageTaken = 0;
   let healthGained = 0;
 
-  const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, entityId);
   const name = resolveEntityDisplayName(state, entityId, 'Someone');
 
   let xpToGrant: { source: EntityId; amount: number } | null = null;
@@ -354,7 +354,7 @@ export function advanceActorStatusEffectsByTurns(
       }
     }
 
-    const isPlayer = getComponent(nextState, entityId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(nextState, entityId);
     const nextActiveEffects: ActiveStatusEffect[] = [];
     const expiredEffects: ActiveStatusEffect[] = [];
 
@@ -538,7 +538,7 @@ export function applyStatusEffect(
     nextState = addComponent(nextState, entityId, nextStatuses);
   }
 
-  const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, entityId);
 
   if (isPlayer && def) {
     nextState = addMessage(nextState, `You are now ${def.name}.`, MessageLogCategory.System);

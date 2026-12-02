@@ -1,6 +1,6 @@
 import { ComponentType } from '../types/components.types.ts';
 import type { MemoryComponent } from '../types/components.types.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../core/ecs.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import type { TriggerDefinition } from '../types/trigger.types.ts';
 import { UIMode } from '../types/game-state.types.ts';
@@ -21,7 +21,7 @@ export interface PacingEvaluation {
  * @returns True if all required tags are present, false otherwise.
  */
 export function evaluateForeshadowing(state: Readonly<GameState>, requiredTags: ReadonlyArray<string>): boolean {
-  const playerEntityId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerEntityId = getPlayerEntityId(state);
   if (!playerEntityId) return false;
 
   const playerMemory = getComponent(state, playerEntityId, ComponentType.Memory) as MemoryComponent | undefined;

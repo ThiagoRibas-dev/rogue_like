@@ -1,4 +1,4 @@
-import { addComponent, getComponent } from '../../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -105,7 +105,7 @@ export function getDnD35EntityData(state: GameState, entityId: EntityId): DnD35E
   }
 
   const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
-  const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, entityId);
 
   const templateComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
   const entityTemplate = templateComp ? state.campaign.entities[templateComp.templateId] : undefined;

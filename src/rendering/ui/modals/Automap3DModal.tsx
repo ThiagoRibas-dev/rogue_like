@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { createSetAutomapNoteAction, createToggleAutomapAction } from '../../../actions/core.actions.ts';
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { getDebugModeEnabled } from '../../../core/settings.ts';
@@ -37,7 +37,7 @@ export function Automap3DModal(): JSX.Element | null {
 
   const playerId = useMemo(() => {
     if (!state) return undefined;
-    return state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    return getPlayerEntityId(state);
   }, [state]);
 
   const debugModeEnabled = getDebugModeEnabled();

@@ -6,7 +6,7 @@
 
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { getComponent } from '../../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../../core/ecs.ts';
 import { setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { computeAbilityModifier } from '../../../../rulesets/dnd35e/abilities.ts';
@@ -25,7 +25,6 @@ import {
 } from '../../../../rulesets/dnd35e/types/dnd35e_system.types.ts';
 import { resolveCurrencyConfig } from '../../../../systems/currency.system.ts';
 import { updateExploredTiles } from '../../../../systems/map.system.ts';
-import { ComponentType } from '../../../../types/components.types.ts';
 import type { GameState } from '../../../../types/game-state.types.ts';
 import { collectCatalogSpriteEntries, suggestCharacterSprites } from '../../../../utils/sprite_pack.ts';
 import { invalidateViewportSnapshot } from '../../../presenter.ts';
@@ -145,7 +144,7 @@ function DnD35eCharBuilderWizardInner({ state }: DnD35eCharBuilderModalProps): J
   const [draft, setDraft] = useState<CharacterCreationDraft>(() => createDefaultDraft());
 
   const sys = getDnD35SystemContent(state.campaign);
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
 
   if (!sys || playerId === undefined) {
     return (

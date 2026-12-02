@@ -9,7 +9,14 @@ import type {
   PositionComponent,
   CoatingComponent
 } from '../../types/components.types.ts';
-import { getComponent, addComponent, removeEntity, resolveEntityDisplayName } from '../../core/ecs.ts';
+import {
+  getComponent,
+  addComponent,
+  removeEntity,
+  resolveEntityDisplayName,
+  getPlayerEntityId,
+  isPlayerEntity
+} from '../../core/ecs.ts';
 import { getEntityCurrencyBalance, resolveCurrencyConfig, toBaseUnits } from '../currency.system.ts';
 import { applyItemEffect } from '../effects.system.ts';
 import { grantItemToActorInventory } from '../inventory.system.ts';
@@ -26,10 +33,7 @@ export const playerConditions = {
     event: GameEvent,
     _condition: Extract<ConditionPredicate, { type: 'is_player' }>
   ): boolean => {
-    return (
-      'entityId' in event &&
-      getComponent(state, (event as unknown as { entityId: EntityId }).entityId, ComponentType.Player) !== undefined
-    );
+    return 'entityId' in event && isPlayerEntity(state, (event as unknown as { entityId: EntityId }).entityId);
   },
   has_item: (
     state: Readonly<GameState>,
@@ -57,10 +61,7 @@ export const playerConditions = {
     _event: GameEvent,
     condition: Extract<ConditionPredicate, { type: 'has_currency' }>
   ): boolean => {
-    const entityId =
-      condition._playerEntityId ??
-      condition.entityId ??
-      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    const entityId = condition._playerEntityId ?? condition.entityId ?? getPlayerEntityId(state);
     if (entityId === undefined) return false;
 
     const cfg = resolveCurrencyConfig(state);
@@ -239,9 +240,7 @@ export const playerConsequences = {
         ? eventActorId
         : consequence.targetId && consequence.targetId !== 'player'
           ? (parseInt(consequence.targetId, 10) as EntityId)
-          : (consequence._playerEntityId ??
-            eventActorId ??
-            state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined));
+          : (consequence._playerEntityId ?? eventActorId ?? getPlayerEntityId(state));
 
     if (recipientId === undefined || Number.isNaN(recipientId)) {
       return state;

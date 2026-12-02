@@ -6,7 +6,7 @@ import {
 } from '../constants/personality.constants.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ApplyIntent } from '../types/intents/interaction.intents.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { ComponentType } from '../types/components.types.ts';
 import type { MemoryComponent } from '../types/components.types.ts';
@@ -75,8 +75,7 @@ export function getWillingnessToShare(state: Readonly<GameState>, npcId: EntityI
   if (!npcMemory) return 0;
   let score = SOCIAL_WILLINGNESS_BASELINE;
 
-  const resolvedTargetId =
-    targetId ?? state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const resolvedTargetId = targetId ?? getPlayerEntityId(state);
   if (resolvedTargetId !== undefined) {
     const axes = getDirectedSocialAxes(state, npcId, resolvedTargetId);
     const loyalty = axes[RelationshipAxisKey.Loyalty] ?? 0;

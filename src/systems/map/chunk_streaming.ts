@@ -10,7 +10,7 @@ import {
   resolveDefaultChunkScopeKey,
   saveWorldChunkDelta
 } from '../../core/chunk_store.ts';
-import { collectOwnedEntityIds, getComponent, patchSpatialIndexInPlace } from '../../core/ecs.ts';
+import { collectOwnedEntityIds, getComponent, patchSpatialIndexInPlace, isPlayerEntity } from '../../core/ecs.ts';
 import {
   buildChunkSynthesisParams,
   type ChunkSynthesisParams,
@@ -93,10 +93,7 @@ function packOutOfWindowEntities(
   // Player, Persistent entities, and everything they own/command (companions, inventory, gear) stay active.
   const protectedIds = new Set<EntityId>();
   for (const entityId of state.entities) {
-    if (
-      getComponent(state, entityId, ComponentType.Player) !== undefined ||
-      getComponent(state, entityId, ComponentType.Persistent) !== undefined
-    ) {
+    if (isPlayerEntity(state, entityId) || getComponent(state, entityId, ComponentType.Persistent) !== undefined) {
       for (const ownedId of collectOwnedEntityIds(state, entityId)) {
         protectedIds.add(ownedId);
       }

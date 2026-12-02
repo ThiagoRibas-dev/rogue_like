@@ -770,7 +770,7 @@
   "src/core/ecs/ecs_core.ts": {
     "domain": "Core Console: ECS, Loop, RNG & Loader",
     "tier": "tier1_console",
-    "responsibility": "Core entity lifecycle, component store, spatial index, query operations, and canonical Name->ID->Icon entity display name resolution.",
+    "responsibility": "Core entity lifecycle, component store, spatial index, query operations, player lookup SPOCs, and canonical Name->ID->Icon entity display name resolution.",
     "canonicalEntryPoints": [
       "createEntity",
       "updateSpatialIndex",
@@ -779,6 +779,8 @@
       "getComponent",
       "queryEntities",
       "removeEntity",
+      "isPlayerEntity",
+      "getPlayerEntityId",
       "resolveEntityDisplayName"
     ],
     "ownershipBoundary": {
@@ -3938,9 +3940,11 @@
   "src/systems/inventory.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
-    "responsibility": "Computes the effective inventory capacity for an entity by summing",
+    "responsibility": "Computes inventory capacity, handles pick-up/drop/grant intents, and provides single-call item spawn-and-equip SPOC grantAndEquipItemToActor.",
     "canonicalEntryPoints": [
       "getEffectiveCapacity",
+      "grantItemToActorInventory",
+      "grantAndEquipItemToActor",
       "processPickUpIntent",
       "processDropIntent"
     ],
@@ -6555,6 +6559,7 @@
       "setTileIdAt",
       "markTilesExplored",
       "findRandomWalkableCoord",
+      "findOpenAdjacentTile",
       "canTraverseVerticalTiles",
       "getMapCenterFallbackCoord"
     ],

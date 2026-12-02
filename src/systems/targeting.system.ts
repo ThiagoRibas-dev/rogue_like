@@ -1,4 +1,4 @@
-import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../core/ecs.ts';
+import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
 import { getRuleset } from '../rulesets/registry.ts';
 import { ComponentType, type FighterComponent } from '../types/components.types.ts';
 import { type GameState } from '../types/game-state.types.ts';
@@ -153,7 +153,7 @@ export function processFireAimedIntent(
             success: false
           };
         }
-        const isPlayer = getComponent(cleanState, intent.entityId, ComponentType.Player) !== undefined;
+        const isPlayer = isPlayerEntity(cleanState, intent.entityId);
         if (!isPlayer || context.autoSelectSubTarget === true || subRes.candidates.length === 1) {
           const chosenRef = subRes.candidates[0]!.ref;
           const nextContext = {

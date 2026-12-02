@@ -5,7 +5,7 @@ import {
   PROCEDURAL_HUB_ROOT_NODE_ID,
   PROCEDURAL_HUB_SOCIAL_NODE_ID
 } from '../../../constants/social.constants.ts';
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { resolveDialogueTree } from '../../../systems/dialogue.system.ts';
@@ -64,7 +64,7 @@ export function DialogueModal(): JSX.Element | null {
   const node = tree.nodes[currentNodeId];
   if (!node) return null;
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
 
   const npcName = resolveEntityDisplayName(state, npcEntityId);

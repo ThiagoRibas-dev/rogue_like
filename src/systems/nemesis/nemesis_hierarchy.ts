@@ -1,4 +1,4 @@
-import { addComponent, getComponent, spawnEntity } from '../../core/ecs.ts';
+import { addComponent, getComponent, spawnEntity, isPlayerEntity } from '../../core/ecs.ts';
 import { rng } from '../../core/rng.ts';
 import { addActor } from '../../core/scheduler.ts';
 import {
@@ -182,7 +182,7 @@ export function fillVacancy(state: GameState, hierarchyId: string, rankId: strin
     let maxPis = -1;
 
     for (const id of state.entities) {
-      if (getComponent(state, id, ComponentType.Player)) continue;
+      if (isPlayerEntity(state, id)) continue;
       const template = getComponent(state, id, ComponentType.Template) as TemplateComponent | undefined;
       if (template && promotionSources.includes(template.templateId)) {
         const nemesis = getComponent(state, id, ComponentType.Nemesis);

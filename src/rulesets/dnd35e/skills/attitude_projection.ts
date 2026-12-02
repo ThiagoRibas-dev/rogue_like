@@ -23,7 +23,7 @@ import {
   TAG_PREFIX_AFTERLIFE_PLANE,
   TAG_PREFIX_ATTITUDE_FLOOR
 } from '../../../constants/social.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addComponent, getComponent, resolveEntityDisplayName, isPlayerEntity } from '../../../core/ecs.ts';
 import {
   evaluateBaselineBondExclusivityBreaches,
   evaluateBaselineInterpersonalEligibility,
@@ -461,7 +461,7 @@ export function applyDnD35eDiplomacyAttitudeShift(
   newAttitude: AttitudeTier
 ): GameState {
   const stepDelta = ATTITUDE_RANK[newAttitude] - ATTITUDE_RANK[previousAttitude];
-  const isSpeakerPlayer = getComponent(state, speakerId, ComponentType.Player) !== undefined;
+  const isSpeakerPlayer = isPlayerEntity(state, speakerId);
   let nextState = state;
 
   if (stepDelta > 0) {

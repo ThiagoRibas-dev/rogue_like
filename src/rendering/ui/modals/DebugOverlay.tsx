@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { createToggleDebugAction } from '../../../actions/core.actions.ts';
-import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName, getPlayerEntityId } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { computeRenderRollingStats, computeTurnRollingStats, perfTracker } from '../../../core/performance.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
@@ -88,7 +88,7 @@ export function DebugOverlay(): JSX.Element | null {
     return null;
   }
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
 
   const activeFields = state.entities.filter((id) => {

@@ -1,6 +1,6 @@
 import { DEFAULT_MAX_SATIATION, MIN_NEED_VALUE, NeedRecoveryDriver } from '../constants/personality.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../constants/protocol_keys.constants.ts';
-import { getComponent, removeEntity, addComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import { getComponent, removeEntity, addComponent, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
 import {
   ComponentType,
   type InventoryComponent,
@@ -74,10 +74,9 @@ export function applyItemEffect(
         );
       }
 
-      const targetName =
-        getComponent(healRes.state, userId, ComponentType.Player) !== undefined
-          ? 'You'
-          : resolveEntityDisplayName(healRes.state, userId, 'Something');
+      const targetName = isPlayerEntity(healRes.state, userId)
+        ? 'You'
+        : resolveEntityDisplayName(healRes.state, userId, 'Something');
       const msg = effectDef.message
         .replace('{item}', itemName)
         .replace('{value}', String(totalRestored))
@@ -186,7 +185,7 @@ export function applyItemEffect(
         }
       }
 
-      if (getComponent(nextState, userId, ComponentType.Player) !== undefined) {
+      if (isPlayerEntity(nextState, userId)) {
         const msg = effectDef.message.replace('{item}', itemName);
         nextState = addMessage(nextState, msg, MessageLogCategory.System);
       }
@@ -247,7 +246,7 @@ export function processUseItemIntent(
     def.unidentifiedName ??
     def.name;
 
-  const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, entityId);
   const userName = isPlayer ? 'You' : resolveEntityDisplayName(state, entityId, 'Something');
   const verb = isPlayer ? 'use' : 'uses';
   nextState = addMessage(nextState, `${userName} ${verb} the ${itemNameFinal}.`, MessageLogCategory.System);
@@ -291,7 +290,7 @@ export function processUseAbilityIntent(
     }
   }
 
-  const isPlayer = getComponent(state, intent.entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, intent.entityId);
   const userName = isPlayer ? 'You' : resolveEntityDisplayName(state, intent.entityId, 'Something');
   const verb = isPlayer ? 'cast' : 'casts';
   let nextState = addMessage(state, `${userName} ${verb} ${intent.abilityName}.`, MessageLogCategory.System);

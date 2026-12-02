@@ -12,7 +12,7 @@ import {
   TEMP_AMBIENT_RELAXATION_LAMBDA,
   TEMP_CONVERGENCE_EPSILON_C
 } from '../../constants/world_chunk.constants.ts';
-import { addComponent, getComponent } from '../../core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId, isPlayerEntity } from '../../core/ecs.ts';
 import { isTileKeyInFov } from '../../map/map_accessor.ts';
 import { cloneWorldChunk } from '../../map/world_chunk.ts';
 import {
@@ -275,14 +275,14 @@ export function applyAnalyticalActorCatchUp(state: GameState, candidateEntityIds
 
   let nextState = state;
   const targetTurn = nextState.globalTurn ?? 0;
-  const playerId = nextState.entities.find((id) => getComponent(nextState, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(nextState);
 
   for (const entityId of candidates) {
     if (!nextState.entities.includes(entityId)) continue;
     const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
     if (fighter && fighter.hp <= 0) continue;
 
-    const isPlayer = entityId === playerId || getComponent(nextState, entityId, ComponentType.Player) !== undefined;
+    const isPlayer = entityId === playerId || isPlayerEntity(nextState, entityId);
     const pos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
     const schedule = getComponent(nextState, entityId, ComponentType.Schedule) as ScheduleComponent | undefined;
     const needs = getComponent(nextState, entityId, ComponentType.Needs) as NeedsComponent | undefined;

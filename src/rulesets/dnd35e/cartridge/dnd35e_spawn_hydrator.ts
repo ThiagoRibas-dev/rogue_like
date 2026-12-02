@@ -1,4 +1,4 @@
-import { addComponent, getComponent } from '../../../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../../core/ecs.ts';
 import { ComponentType, type FighterComponent, type RulesetDataComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import {
@@ -58,7 +58,7 @@ function normalizeTemplateRulesetOverrides(raw: Record<string, unknown>): Partia
  */
 export function onDnD35eEntitySpawned(state: GameState, entityId: EntityId): GameState {
   // Player creation is hydrated via builder_hydrator_creation.ts
-  if (getComponent(state, entityId, ComponentType.Player) !== undefined) {
+  if (isPlayerEntity(state, entityId)) {
     return state;
   }
 

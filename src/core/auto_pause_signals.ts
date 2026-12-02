@@ -1,4 +1,4 @@
-import { getComponent } from './ecs.ts';
+import { getComponent, getPlayerEntityId } from './ecs.ts';
 import { getVisibleHostileEntityIds } from '../systems/map.system.ts';
 import { type EntityId, type GameState } from '../types/game-state.types.ts';
 import {
@@ -221,19 +221,6 @@ function detectNarrative(state: GameState, settings: AutoPauseSettings): AutoPau
     if (NARRATIVE_AUTOPAUSE_EVENTS.has(event.type)) return 'narrative';
   }
 
-  return undefined;
-}
-
-/**
- * Finds the player entity in the current state.
- *
- * @param state The current GameState.
- * @returns The player's EntityId, or undefined when no player exists.
- */
-function getPlayerEntityId(state: GameState): EntityId | undefined {
-  for (const entityId of state.entities) {
-    if (getComponent(state, entityId, ComponentType.Player) !== undefined) return entityId;
-  }
   return undefined;
 }
 

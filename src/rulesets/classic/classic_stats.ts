@@ -1,7 +1,7 @@
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
 import type { EffectiveStats, HudVitalsDTO } from '../../types/ruleset.types.ts';
-import { addComponent, getComponent } from '../../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { collectActiveBondTacticalSynergies } from '../../systems/social/bond_synergies.ts';
 
@@ -179,7 +179,7 @@ export function grantClassicXp(state: GameState, entityId: EntityId, amount: num
   const fighter = getComponent(state, entityId, ComponentType.Fighter);
   if (!fighter) return state;
 
-  const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, entityId);
   let nextState = state;
   let nextFighter = { ...fighter, xp: fighter.xp + amount };
 

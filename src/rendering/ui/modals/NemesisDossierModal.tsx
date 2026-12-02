@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { createToggleDossierAction, createToggleLegendsAction } from '../../../actions/core.actions.ts';
-import { getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { getComponent, resolveEntityDisplayName, getPlayerEntityId, isPlayerEntity } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { formatLedgerEventLabel } from '../../../systems/ledger_queries.ts';
@@ -44,7 +44,7 @@ export function NemesisDossierModal(): JSX.Element | null {
     return null;
   }
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
 
   const hierarchies = Object.entries(state.campaign.nemesisHierarchies ?? {});
@@ -52,7 +52,7 @@ export function NemesisDossierModal(): JSX.Element | null {
 
   const notableEntries: NotableChronicleEntry[] = [];
   for (const entityId of state.entities) {
-    if (getComponent(state, entityId, ComponentType.Player) !== undefined) continue;
+    if (isPlayerEntity(state, entityId)) continue;
     const chronicle = getComponent(state, entityId, ComponentType.Chronicle) as ChronicleComponent | undefined;
     if (!chronicle) continue;
     const identity = getComponent(state, entityId, ComponentType.Identity) as IdentityComponent | undefined;

@@ -5,7 +5,7 @@
 
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { getComponent } from '../../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../../core/ecs.ts';
 import { computeAbilityModifier } from '../../../../rulesets/dnd35e/abilities.ts';
 import {
   applyCharacterCreationToPlayer,
@@ -22,7 +22,6 @@ import {
   type DnD35SystemContent,
   getDnD35SystemContent
 } from '../../../../rulesets/dnd35e/types/dnd35e_system.types.ts';
-import { ComponentType } from '../../../../types/components.types.ts';
 import type { GameState } from '../../../../types/game-state.types.ts';
 import { scoreFuzzyTextMatch } from '../../../../utils/fuzzy_match.ts';
 import { Button } from '../../primitives/Button.tsx';
@@ -300,7 +299,7 @@ export interface CharBuilderSkillsStepProps {
  */
 export function CharBuilderSkillsStep({ state, draft, onUpdateDraft }: CharBuilderSkillsStepProps): JSX.Element | null {
   const sys = getDnD35SystemContent(state.campaign);
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (!sys || playerId === undefined) return null;
   const cls = sys.classes[draft.classId];
   const race = sys.races[draft.raceId];

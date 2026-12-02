@@ -11,11 +11,10 @@ import {
   createEquipItemAction,
   createUnequipItemAction
 } from '../../../../actions/inventory.actions.ts';
-import { getComponent } from '../../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../../core/ecs.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { DefaultSciFiUIAdapter } from '../../../../rulesets/classic/ui/classic_ui_adapter.ts';
-import { ComponentType } from '../../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../../types/game-state.types.ts';
 import type { UIInventoryItem } from '../../../../types/ui_adapter.types.ts';
 import { type CartridgeUIDefinition, closeCartridgeModal, registerCartridgeUI } from '../../cartridge_ui_registry.ts';
@@ -30,7 +29,7 @@ interface ClassicSheetModalProps {
 }
 
 function ClassicSheetModal({ state }: ClassicSheetModalProps): JSX.Element {
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   const ctx = playerId !== undefined ? { state, entityId: playerId } : {};
   const sheetData = sciFiAdapter.getCharacterSheetData(ctx);
   const invData = sciFiAdapter.getInventoryData(ctx);

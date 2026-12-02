@@ -1,11 +1,10 @@
 import type { JSX } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createApplyAction } from '../../../actions/interaction.actions.ts';
-import { getComponent } from '../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../core/ecs.ts';
 import { queuePlayerIntent, setGameState } from '../../../core/game-loop.ts';
 import { getHoverState, setContextMenuAnchor } from '../../../core/hover_state.ts';
 import { markAllDomainsDirty } from '../../../core/presentation_queue.ts';
-import { ComponentType } from '../../../types/components.types.ts';
 import { UIMode } from '../../../types/game-state.types.ts';
 import type { VerbOption } from '../../../types/intents/interaction.intents.ts';
 import { scoreFuzzyTextMatch } from '../../../utils/fuzzy_match.ts';
@@ -102,9 +101,7 @@ export function VerbMenuPopover(): JSX.Element | null {
 
   const executeOption = (option: VerbOption | undefined): void => {
     if (!gameState?.verbMenu || !option?.valid) return;
-    const playerEntityId = gameState.entities.find(
-      (id) => getComponent(gameState, id, ComponentType.Player) !== undefined
-    );
+    const playerEntityId = getPlayerEntityId(gameState);
     if (playerEntityId === undefined) return;
     const { target, toolEntityId } = gameState.verbMenu;
     setContextMenuAnchor(null);

@@ -1,4 +1,4 @@
-import { addComponent, getComponent, removeEntity, resolveEntityDisplayName } from '../core/ecs.ts';
+import { addComponent, getComponent, removeEntity, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
 import {
   ComponentType,
   type CardinalFacing,
@@ -506,7 +506,7 @@ export function advanceActorLightEmittersByTurns(
 ): GameState {
   if (turnsElapsed <= 0) return state;
   let nextState = state;
-  const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, entityId);
   const tickedIds = new Set<EntityId>();
 
   const equip = getComponent(nextState, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;

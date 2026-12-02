@@ -11,7 +11,13 @@ import {
   type IdentityMaskComponent,
   type MemoryComponent
 } from '../types/components.types.ts';
-import { addComponent, createDefaultMemoryComponent, getComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import {
+  addComponent,
+  createDefaultMemoryComponent,
+  getComponent,
+  resolveEntityDisplayName,
+  isPlayerEntity
+} from '../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../systems/message.system.ts';
 import { resolveEffectiveActorAttitude } from '../systems/social/opinion_calculator.ts';
 import { getDirectedSocialEdge, getEffectiveStandingBetween } from '../systems/social/social_graph.system.ts';
@@ -31,8 +37,8 @@ function resolveActualBaselineRelation(
   subjectFaction: string,
   actualTargetFaction: string
 ): 'hostile' | 'neutral' | 'friendly' {
-  const isSubjectPlayer = getComponent(state, subject, ComponentType.Player) !== undefined;
-  const isTargetPlayer = getComponent(state, target, ComponentType.Player) !== undefined;
+  const isSubjectPlayer = isPlayerEntity(state, subject);
+  const isTargetPlayer = isPlayerEntity(state, target);
 
   if (isSubjectPlayer && !isTargetPlayer) {
     const attitudeCmp = getComponent(state, target, ComponentType.Attitude) as AttitudeComponent | undefined;
@@ -128,8 +134,8 @@ export function getFactionRelation(
     return attitudeToFactionRelation(effective.attitude);
   }
 
-  const isSubjectPlayer = getComponent(state, subject, ComponentType.Player) !== undefined;
-  const isTargetPlayer = getComponent(state, target, ComponentType.Player) !== undefined;
+  const isSubjectPlayer = isPlayerEntity(state, subject);
+  const isTargetPlayer = isPlayerEntity(state, target);
   if (isSubjectPlayer && !isTargetPlayer) {
     const targetEffective = resolveEffectiveActorAttitude(state, target, subject);
     if (targetEffective.magicFloorApplied !== undefined) {
@@ -217,7 +223,7 @@ export function provokeActorHostility(state: GameState, targetId: EntityId, atta
     });
   }
 
-  const isAttackerPlayer = getComponent(nextState, attackerId, ComponentType.Player) !== undefined;
+  const isAttackerPlayer = isPlayerEntity(nextState, attackerId);
   if (isAttackerPlayer) {
     const existingAttitude = getComponent(nextState, targetId, ComponentType.Attitude) as AttitudeComponent | undefined;
     if (existingAttitude?.attitude !== 'hostile') {

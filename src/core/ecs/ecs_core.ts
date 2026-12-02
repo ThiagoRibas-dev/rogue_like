@@ -425,3 +425,17 @@ export function createDefaultMemoryComponent(): MemoryComponent {
     knowledge: {}
   };
 }
+
+/**
+ * Returns `true` when `entityId` currently carries a `PlayerComponent`.
+ */
+export function isPlayerEntity(state: Readonly<GameState>, entityId: EntityId): boolean {
+  return state.components.get(entityId)?.[ComponentType.Player] !== undefined;
+}
+
+/**
+ * Resolves the active player's `EntityId` from `GameState`, or `undefined` if none exists.
+ */
+export function getPlayerEntityId(state: Readonly<GameState>): EntityId | undefined {
+  return state.entities.find((id) => state.components.get(id)?.[ComponentType.Player] !== undefined);
+}

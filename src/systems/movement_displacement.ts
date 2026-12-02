@@ -1,4 +1,4 @@
-import { addComponent, getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
+import { addComponent, getComponent, getEntitiesAtPosition, isPlayerEntity } from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { TileDefinition } from '../types/campaign/world.ts';
 import {
@@ -668,7 +668,7 @@ export function displaceEntityStep(params: {
     isSqueezing !== prevSqueezing;
 
   let nextState = addComponent(state, entityId, nextPos);
-  if (getComponent(nextState, entityId, ComponentType.Player) !== undefined) {
+  if (isPlayerEntity(nextState, entityId)) {
     nextState = { ...nextState, fovNeedsUpdate: true };
   }
   nextState = runActorMovementStep(

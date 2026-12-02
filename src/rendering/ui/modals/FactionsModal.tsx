@@ -4,7 +4,7 @@ import {
   DEFAULT_STANDING_FRIENDLY_THRESHOLD,
   DEFAULT_STANDING_HOSTILE_THRESHOLD
 } from '../../../constants/reputation.constants.ts';
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { ComponentType, type MemoryComponent } from '../../../types/components.types.ts';
@@ -26,7 +26,7 @@ export function FactionsModal(): JSX.Element | null {
     return null;
   }
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
 
   const memory = getComponent(state, playerId, ComponentType.Memory) as MemoryComponent | undefined;

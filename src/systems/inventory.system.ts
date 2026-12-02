@@ -12,7 +12,8 @@ import {
   removeComponent,
   removeEntity,
   spawnItem,
-  resolveEntityDisplayName
+  resolveEntityDisplayName,
+  isPlayerEntity
 } from '../core/ecs.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
@@ -116,7 +117,7 @@ export function processPickUpIntent(state: GameState, entityId: EntityId, target
     const credit = absorbCurrencyItemGrant(state, entityId, def, stackCount);
     let nextState = removeComponent(credit.state, itemEntityId, ComponentType.Position);
     nextState = removeEntity(nextState, itemEntityId);
-    if (getComponent(nextState, entityId, ComponentType.Player)) {
+    if (isPlayerEntity(nextState, entityId)) {
       nextState = processQuestEvent(nextState, 'gather', itemComp.itemId, totalCount);
     }
     const formattedAmount = formatCurrency(credit.amountBaseUnits, credit.currencyCfg);
@@ -146,7 +147,7 @@ export function processPickUpIntent(state: GameState, entityId: EntityId, target
   nextState = addComponent(nextState, entityId, nextInventory);
   nextState = getActiveRuleset(nextState)?.onActorGearChanged?.(nextState, entityId) ?? nextState;
 
-  if (getComponent(nextState, entityId, ComponentType.Player)) {
+  if (isPlayerEntity(nextState, entityId)) {
     nextState = processQuestEvent(nextState, 'gather', itemComp.itemId, 1);
   }
 
@@ -238,15 +239,16 @@ export function grantItemToActorInventory(
   readonly droppedOnGround: boolean;
   readonly absorbedCurrencyFormatted?: string | undefined;
   readonly itemName: string;
+  readonly grantedItemEntityIds: ReadonlyArray<EntityId>;
 } {
   const safeCount = Math.max(0, Math.floor(count));
   const itemDef = state.campaign.items[itemId];
   const itemName = itemDef?.name ?? itemId;
   if (!itemDef || safeCount <= 0) {
-    return { state, droppedOnGround: false, itemName };
+    return { state, droppedOnGround: false, itemName, grantedItemEntityIds: [] };
   }
 
-  const isPlayer = getComponent(state, recipientId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, recipientId);
   if (itemDef.currencyGrant) {
     const credit = absorbCurrencyItemGrant(state, recipientId, itemDef, safeCount);
     let nextState = credit.state;
@@ -258,7 +260,8 @@ export function grantItemToActorInventory(
       state: nextState,
       droppedOnGround: false,
       absorbedCurrencyFormatted: formatted,
-      itemName
+      itemName,
+      grantedItemEntityIds: []
     };
   }
 
@@ -269,12 +272,14 @@ export function grantItemToActorInventory(
   const py = pos?.y ?? 0;
 
   const currentInventoryItems = inventory ? [...inventory.items] : [];
+  const grantedItemEntityIds: EntityId[] = [];
   const capacity = getEffectiveCapacity(nextState, recipientId);
   let droppedOnGround = false;
 
   for (let i = 0; i < safeCount; i++) {
     let itemEntityId: EntityId;
     [nextState, itemEntityId] = spawnItem(nextState, itemId, px, py);
+    grantedItemEntityIds.push(itemEntityId);
     if (inventory && currentInventoryItems.length < capacity) {
       nextState = removeComponent(nextState, itemEntityId, ComponentType.Position);
       currentInventoryItems.push(itemEntityId);
@@ -291,5 +296,38 @@ export function grantItemToActorInventory(
     nextState = processQuestEvent(nextState, 'gather', itemId, safeCount);
   }
 
-  return { state: nextState, droppedOnGround, itemName };
+  return { state: nextState, droppedOnGround, itemName, grantedItemEntityIds };
+}
+
+/**
+ * Grants a single instance of `itemId` to `recipientId` and attempts to equip it immediately
+ * through the canonical `processEquipItemIntent` anatomical slot pipeline.
+ */
+export function grantAndEquipItemToActor(
+  state: GameState,
+  recipientId: EntityId,
+  itemId: string
+): {
+  readonly state: GameState;
+  readonly itemEntityId: EntityId | undefined;
+  readonly equipped: boolean;
+  readonly droppedOnGround: boolean;
+} {
+  const granted = grantItemToActorInventory(state, recipientId, itemId, 1);
+  const itemEntityId = granted.grantedItemEntityIds[0];
+  if (granted.droppedOnGround || itemEntityId === undefined) {
+    return { state: granted.state, itemEntityId, equipped: false, droppedOnGround: granted.droppedOnGround };
+  }
+  const postInv = getComponent(granted.state, recipientId, ComponentType.Inventory) as InventoryComponent | undefined;
+  const itemIdx = postInv ? postInv.items.indexOf(itemEntityId) : -1;
+  if (itemIdx < 0) {
+    return { state: granted.state, itemEntityId, equipped: false, droppedOnGround: false };
+  }
+  const equipRes = processEquipItemIntent(granted.state, recipientId, itemIdx);
+  return {
+    state: equipRes.state,
+    itemEntityId,
+    equipped: equipRes.success,
+    droppedOnGround: false
+  };
 }

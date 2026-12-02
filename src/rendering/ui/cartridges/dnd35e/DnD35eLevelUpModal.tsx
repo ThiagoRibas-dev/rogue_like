@@ -4,7 +4,7 @@
 
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { getComponent } from '../../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../../core/ecs.ts';
 import { setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { computeAbilityModifier } from '../../../../rulesets/dnd35e/abilities.ts';
@@ -82,7 +82,7 @@ export interface DnD35eLevelUpModalProps {
  */
 export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Element | null {
   const sys = getDnD35SystemContent(state.campaign);
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (!sys || playerId === undefined) return null;
 
   const dndData = getDnD35EntityData(state, playerId);

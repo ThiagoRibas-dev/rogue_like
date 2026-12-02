@@ -5,7 +5,7 @@ import type { DebugFastForwardSchemesIntent } from '../types/intents/debug.inten
 import { IntentType } from '../types/intents/intent.enum.ts';
 import { MAX_ZOOM_LEVEL, MIN_ZOOM_LEVEL } from '../constants/display.constants.ts';
 import { ComponentType } from '../types/components.types.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../core/ecs.ts';
 import { assertNever } from '../utils/assert.ts';
 import { getMapZBounds } from '../map/map_accessor.ts';
 import { closeTopModal, getCurrentModal, openModal, toggleModal } from '../core/modal_manager.ts';
@@ -67,7 +67,7 @@ export function dispatchAction(
     case IntentType.Move:
       return processMoveIntent(state, intent);
     case IntentType.Wait: {
-      const isPlayer = getComponent(state, intent.entityId, ComponentType.Player) !== undefined;
+      const isPlayer = isPlayerEntity(state, intent.entityId);
       return {
         state: isPlayer ? addMessage(state, 'You wait a moment.', MessageLogCategory.System) : state,
         success: true

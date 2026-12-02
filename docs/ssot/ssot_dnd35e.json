@@ -2109,10 +2109,11 @@
   "src/rulesets/dnd35e/magic/spellbook_actions.ts": {
     "domain": "D&D 3.5e: Layer 6 — Vancian Magic & Fields",
     "tier": "tier2_cartridge",
-    "responsibility": "Pure GameState reducers for Vancian slot preparation, 15-minute open-slot memorization, and spell unpreparation.",
+    "responsibility": "Pure GameState reducers for Vancian slot preparation, 15-minute open-slot memorization, deterministic slot hydration (hydratePreparedSpellSlot), and spell unpreparation.",
     "canonicalEntryPoints": [
       "prepareSpellIntoSpecificSlot",
       "prepareSpellIntoSlot",
+      "hydratePreparedSpellSlot",
       "unprepareSpecificSlot",
       "unprepareSpellSlot"
     ],

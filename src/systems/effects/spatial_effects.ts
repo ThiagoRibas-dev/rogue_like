@@ -1,6 +1,6 @@
 import { AttackDeliveryKind } from '../../constants/friendly_fire.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../../constants/protocol_keys.constants.ts';
-import { getComponent, addComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { getComponent, addComponent, resolveEntityDisplayName, isPlayerEntity } from '../../core/ecs.ts';
 import { canAttackHarmTarget } from '../combat/friendly_fire.ts';
 import {
   ComponentType,
@@ -195,7 +195,7 @@ export function resolveApplyStatusEffect(
   if (explicitTargetId !== undefined) {
     if (!matchesTargetFilters(state, userId, explicitTargetId, effectDef)) return state;
 
-    const isPlayer = getComponent(state, explicitTargetId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(state, explicitTargetId);
     const targetName = isPlayer ? 'You' : resolveEntityDisplayName(state, explicitTargetId, 'target');
     const msg = effectDef.message.replace('{target}', targetName);
 
@@ -230,7 +230,7 @@ export function resolveApplyStatusEffect(
       return addMessage(state, 'The magic crackles... but finds no target.', MessageLogCategory.System);
     }
 
-    const isPlayer = getComponent(state, nearestId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(state, nearestId);
     const targetName = isPlayer ? 'You' : resolveEntityDisplayName(state, nearestId, 'target');
     const msg = effectDef.message.replace('{target}', targetName);
 
@@ -242,7 +242,7 @@ export function resolveApplyStatusEffect(
   if (!matchesTargetFilters(state, userId, userId, effectDef)) {
     return addMessage(state, `The magic fizzles, having no effect on you.`, MessageLogCategory.System);
   }
-  const isPlayer = getComponent(state, userId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, userId);
   const targetName = isPlayer ? 'You' : resolveEntityDisplayName(state, userId, 'Something');
   const msg = effectDef.message.replace('{item}', itemName).replace('{target}', targetName);
   let nextState = addMessage(state, msg, MessageLogCategory.System);

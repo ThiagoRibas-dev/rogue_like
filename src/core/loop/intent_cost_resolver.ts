@@ -4,7 +4,7 @@ import { ComponentType } from '../../types/components.types.ts';
 import { EngineMode, type GameState } from '../../types/game-state.types.ts';
 import { IntentType } from '../../types/intents/intent.enum.ts';
 import type { ActionResult, Intent } from '../../types/intents/intent.union.ts';
-import { getComponent } from '../ecs.ts';
+import { getComponent, getPlayerEntityId, isPlayerEntity } from '../ecs.ts';
 import { pushTelemetryEvents } from '../telemetry.ts';
 import { recordTurnSample } from '../performance.ts';
 import { getEffectiveStats } from '../../utils/stats.ts';
@@ -95,7 +95,7 @@ export function applyIntentWithCost(state: GameState, intent: Intent): ActionRes
     didDisplaceTile &&
     energyCost === 0 &&
     nextState.engineMode === EngineMode.TurnBased &&
-    getComponent(nextState, intent.entityId, ComponentType.Player) !== undefined;
+    isPlayerEntity(nextState, intent.entityId);
   if (isPlayerMove) {
     nextState = syncShareInitiativeCompanionsOnMove(nextState, intent.entityId);
   }
@@ -128,11 +128,9 @@ export function applyIntentWithCost(state: GameState, intent: Intent): ActionRes
   nextState = processInvestigationEvents(nextState);
   const tAfterFields = performance.now();
 
-  const isPlayerAction = getComponent(state, intent.entityId, ComponentType.Player) !== undefined;
+  const isPlayerAction = isPlayerEntity(state, intent.entityId);
   if (nextState.map.chunkGrid !== undefined) {
-    const playerId = isPlayerAction
-      ? intent.entityId
-      : nextState.entities.find((id) => getComponent(nextState, id, ComponentType.Player) !== undefined);
+    const playerId = isPlayerAction ? intent.entityId : getPlayerEntityId(nextState);
     const playerPos = playerId !== undefined ? getComponent(nextState, playerId, ComponentType.Position) : undefined;
     if (playerPos !== undefined) {
       nextState = updateStreamingWorldWindow(nextState, playerPos.x, playerPos.y, {

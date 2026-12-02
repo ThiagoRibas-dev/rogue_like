@@ -5,7 +5,7 @@
  * Footprint horizontal centering and held-key `dedupeKey` replacement.
  */
 
-import { getComponent } from '../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../core/ecs.ts';
 import { isTileKeyInFov } from '../map/map_accessor.ts';
 import { ComponentType, type ControllerLinkComponent, type PositionComponent } from '../types/components.types.ts';
 import type { EntityId, GameState, VisualEffect } from '../types/game-state.types.ts';
@@ -35,12 +35,11 @@ function shouldEmitAboveActorVfx(
   pos: PositionComponent,
   allowOffTurnVisibleActor = false
 ): boolean {
-  const isPlayer = getComponent(state, actorId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, actorId);
   if (isPlayer) return true;
   if (!allowOffTurnVisibleActor) {
     const link = getComponent(state, actorId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
-    const isPlayerCompanion =
-      link !== undefined && getComponent(state, link.controllerEntityId, ComponentType.Player) !== undefined;
+    const isPlayerCompanion = link !== undefined && isPlayerEntity(state, link.controllerEntityId);
     if (!isPlayerCompanion && state.activeTurnEntityId !== actorId) {
       return false;
     }

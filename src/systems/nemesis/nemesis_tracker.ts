@@ -1,5 +1,5 @@
 import { VACANCY_FILL_DELAY } from '../../constants/nemesis.constants.ts';
-import { addComponent, getComponent } from '../../core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../../core/ecs.ts';
 import { rng } from '../../core/rng.ts';
 import { addActor } from '../../core/scheduler.ts';
 import {
@@ -34,7 +34,7 @@ export function processNemesisSystem(state: GameState): GameState {
   const globalTurn = nextState.globalTurn || 0;
 
   // 1. PIS Tracking
-  const playerEntityId = nextState.entities.find((e) => getComponent(nextState, e, ComponentType.Player) !== undefined);
+  const playerEntityId = getPlayerEntityId(nextState);
 
   if (playerEntityId !== undefined) {
     const affectedEntities = new Map<EntityId, number>();

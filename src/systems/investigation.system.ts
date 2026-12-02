@@ -4,7 +4,7 @@ import { addMessage, MessageLogCategory } from './message.system.ts';
 import { INVESTIGATION_STALL_THRESHOLD } from '../constants/investigation.constants.ts';
 import { DEED_TAG } from '../constants/social.constants.ts';
 import { ComponentType, type MemoryComponent } from '../types/components.types.ts';
-import { getComponent, addComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import { getComponent, addComponent, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
 import { recordSecret } from './social/secrets_hooks.system.ts';
 
 const SCHEME_CLUE_SECRET_SEVERITY = 70;
@@ -27,7 +27,7 @@ export function processInvestigationEvents(state: GameState): GameState {
   let playerId: EntityId | undefined;
   let playerMemory: MemoryComponent | undefined;
   for (const entityId of state.entities) {
-    if (getComponent(state, entityId, ComponentType.Player)) {
+    if (isPlayerEntity(state, entityId)) {
       playerId = entityId;
       playerMemory = getComponent(state, entityId, ComponentType.Memory) as MemoryComponent | undefined;
       break;

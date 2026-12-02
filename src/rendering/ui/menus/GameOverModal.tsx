@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs.ts';
 import { returnToMainMenu } from '../../../core/session/session_dom.ts';
 import { triggerReplayDownload } from '../../../core/session/session_settings.ts';
 import { ComponentType } from '../../../types/components.types.ts';
@@ -19,7 +19,7 @@ export function GameOverModal(): JSX.Element | null {
     return null;
   }
 
-  const player = gameState.entities.find((id) => getComponent(gameState, id, ComponentType.Player));
+  const player = getPlayerEntityId(gameState);
   const level = player ? (getComponent(gameState, player, ComponentType.Fighter)?.level ?? 1) : 1;
   const areaName = gameState.campaign.areas[gameState.currentAreaId]?.name ?? gameState.currentAreaId;
   const lastMessages = gameState.messages.slice(-5);

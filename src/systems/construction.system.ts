@@ -1,4 +1,11 @@
-import { addComponent, getComponent, getEntitiesAtPosition, removeEntity, spawnItem } from '../core/ecs.ts';
+import {
+  addComponent,
+  getComponent,
+  getEntitiesAtPosition,
+  removeEntity,
+  spawnItem,
+  isPlayerEntity
+} from '../core/ecs.ts';
 import {
   getMaterialIdFromPaletteIndex,
   getPaletteIndexForMaterialId,
@@ -78,7 +85,7 @@ export function ejectEntitiesFromBlockedVoxel(state: GameState, x: number, y: nu
       y: safeCoord.y,
       ...(z !== 0 ? { z } : {})
     });
-    if (getComponent(nextState, eid, ComponentType.Player) !== undefined) {
+    if (isPlayerEntity(nextState, eid)) {
       nextState = { ...nextState, fovNeedsUpdate: true };
     }
     if (getComponent(nextState, eid, ComponentType.Actor) !== undefined) {

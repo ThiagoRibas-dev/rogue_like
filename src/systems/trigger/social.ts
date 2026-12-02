@@ -3,7 +3,7 @@ import type { GameEvent } from '../../types/events.types.ts';
 import type { ConditionPredicate } from '../../types/trigger.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
 import type { AttitudeComponent, MemoryComponent } from '../../types/components.types.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../core/ecs.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { assertNever } from '../../utils/assert.ts';
 import { resolveEffectiveActorAttitude } from '../social/opinion_calculator.ts';
@@ -235,9 +235,7 @@ export const socialConditions = {
       }
     }
     if (eId === undefined) return false;
-    const subjectId =
-      condition._playerEntityId ??
-      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    const subjectId = condition._playerEntityId ?? getPlayerEntityId(state);
     const axisVal = subjectId !== undefined ? (getDirectedSocialAxes(state, eId, subjectId)[condition.axis] ?? 0) : 0;
     if (condition.operator === '>=') return axisVal >= condition.value;
     if (condition.operator === '<=') return axisVal <= condition.value;
@@ -251,9 +249,7 @@ export const socialConditions = {
   ): boolean => {
     const npcId = condition._npcEntityId ?? condition.entityId;
     if (npcId === undefined) return false;
-    const subjectId =
-      condition._playerEntityId ??
-      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    const subjectId = condition._playerEntityId ?? getPlayerEntityId(state);
     const attComp = getComponent(state, npcId, ComponentType.Attitude) as AttitudeComponent | undefined;
     const resolvedAttitude =
       subjectId !== undefined
@@ -271,10 +267,7 @@ export const socialConditions = {
     _event: GameEvent,
     condition: Extract<ConditionPredicate, { type: 'skill_modifier' }>
   ): boolean => {
-    const actorId =
-      condition._playerEntityId ??
-      condition.entityId ??
-      state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+    const actorId = condition._playerEntityId ?? condition.entityId ?? getPlayerEntityId(state);
     if (actorId === undefined) return false;
     const mod = getActiveRuleset(state as GameState).getActorSkillModifier?.(state, actorId, condition.skillId) ?? 0;
     if (condition.operator === '>=') return mod >= condition.value;

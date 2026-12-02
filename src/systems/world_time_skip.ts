@@ -14,7 +14,7 @@ import {
   RIVALRY_EVALUATION_INTERVAL,
   SCHEME_CADENCE_INTERVAL
 } from '../constants/scheduler.constants.ts';
-import { addComponent, getComponent, queryEntities, removeComponent } from '../core/ecs.ts';
+import { addComponent, getComponent, queryEntities, removeComponent, isPlayerEntity } from '../core/ecs.ts';
 import { tickControllerLinksAndOverlays } from '../core/ecs/ecs_lifecycle.ts';
 import { ComponentType, type CoatingComponent, type FighterComponent } from '../types/components.types.ts';
 import { type GameEvent, GameEventType } from '../types/events.types.ts';
@@ -100,7 +100,7 @@ export function advanceLocalElapsedTimeByTurns(
       nextState = advanceActorBreathByTurns(nextState, entityId, turnsElapsed);
     }
     if (
-      getComponent(nextState, entityId, ComponentType.Player) !== undefined ||
+      isPlayerEntity(nextState, entityId) ||
       getComponent(nextState, entityId, ComponentType.Equipment) !== undefined ||
       getComponent(nextState, entityId, ComponentType.Inventory) !== undefined
     ) {

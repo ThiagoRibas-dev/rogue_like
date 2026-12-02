@@ -6,7 +6,7 @@
  */
 
 import { AUTOPAUSE_REASON_LABELS } from '../../../constants/autopause.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addComponent, getComponent, resolveEntityDisplayName, isPlayerEntity } from '../../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,
@@ -50,9 +50,9 @@ interface SelectedCounterSlot {
 }
 
 function isPlayerOrCompanionReactor(state: Readonly<GameState>, actorId: EntityId): boolean {
-  if (getComponent(state, actorId, ComponentType.Player) !== undefined) return true;
+  if (isPlayerEntity(state, actorId)) return true;
   const ctrl = getComponent(state, actorId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
-  return ctrl !== undefined && getComponent(state, ctrl.controllerEntityId, ComponentType.Player) !== undefined;
+  return ctrl !== undefined && isPlayerEntity(state, ctrl.controllerEntityId);
 }
 
 function findBestCounterspellSlot(

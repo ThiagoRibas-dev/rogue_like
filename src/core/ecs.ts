@@ -11,7 +11,9 @@ export {
   queryEntities,
   removeEntity,
   resolveEntityDisplayName,
-  createDefaultMemoryComponent
+  createDefaultMemoryComponent,
+  isPlayerEntity,
+  getPlayerEntityId
 } from './ecs/ecs_core.ts';
 
 // Re-export batched ECS transaction helpers

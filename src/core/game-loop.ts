@@ -2,7 +2,7 @@ import { type ActorComponent, ComponentType } from '../types/components.types.ts
 import { EngineMode, type EntityId, type GameState, UIMode } from '../types/game-state.types.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
-import { addComponent, getComponent } from './ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from './ecs.ts';
 import { recordIntent } from './replay.ts';
 import { recordAISample } from './performance.ts';
 import { addActor, lockEngine, removeActor, setTurnDuration, unlockEngine } from './scheduler.ts';
@@ -229,16 +229,13 @@ export function processTurn(entityId: EntityId): void {
       updateState(settledState);
     }
     setTurnDuration(DEFAULT_ACTOR_TURN_DURATION);
-    if (
-      getComponent(settledState, entityId, ComponentType.Player) !== undefined &&
-      settledState.engineMode === EngineMode.TurnBased
-    ) {
+    if (isPlayerEntity(settledState, entityId) && settledState.engineMode === EngineMode.TurnBased) {
       unlockEngine();
     }
     return;
   }
 
-  const isPlayer = getComponent(state, entityId, ComponentType.Player) !== undefined;
+  const isPlayer = isPlayerEntity(state, entityId);
 
   if (shouldSkipTurn(state, entityId)) {
     turnStartProcessedForActor = null;

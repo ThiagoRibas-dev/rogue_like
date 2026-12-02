@@ -1,4 +1,4 @@
-import { addComponent, getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
+import { addComponent, getComponent, getEntitiesAtPosition, isPlayerEntity } from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,
@@ -273,7 +273,7 @@ export function emitSoundEvent(
     }
     heardByEntityIds.push(listenerId);
 
-    const isPlayer = getComponent(nextState, listenerId, ComponentType.Player) !== undefined;
+    const isPlayer = isPlayerEntity(nextState, listenerId);
     if (isPlayer) {
       if (!isOriginVisibleToPlayer) {
         const direction = describeSoundDirection(originX - pos.x, originY - pos.y);

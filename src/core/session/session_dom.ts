@@ -7,13 +7,12 @@ import { applyCartridgeNewGameHook } from '../../rendering/ui/cartridge_ui_regis
 import { applySettingsToDOM } from '../../rendering/ui/core/apply_settings.ts';
 import { uiStore } from '../../rendering/ui/core/ui_store.ts';
 import { dialogService } from '../../rendering/ui/primitives/dialog_service.ts';
-import { ComponentType } from '../../types/components.types.ts';
 import { type EntityId, UIMode } from '../../types/game-state.types.ts';
 import type { RulesetId } from '../../types/ruleset.types.ts';
 import { continueGame, startNewGame } from '../bootstrap.ts';
 import { startSandboxEncounter } from '../bootstrap_sandbox.ts';
 import { getInstalledCampaign, installCampaign, uninstallCampaign } from '../campaign_store.ts';
-import { getComponent } from '../ecs.ts';
+import { getPlayerEntityId } from '../ecs.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../game-loop.ts';
 import { loadCampaignRegistry } from '../loader.ts';
 import { markAllDomainsDirty } from '../presentation_queue.ts';
@@ -39,7 +38,7 @@ export function setSelectedCampaignId(id: string | null): void {
 
 /** Finds the active player entity ID in the current game state. */
 export function getPlayerId(): EntityId | undefined {
-  return getGameState().entities.find((id) => getComponent(getGameState(), id, ComponentType.Player));
+  return getPlayerEntityId(getGameState());
 }
 
 /** Synchronizes the selected ruleset state into `uiStore` for `<RulesetSelectModal />`. */

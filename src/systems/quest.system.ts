@@ -1,5 +1,5 @@
 import type { GameState } from '../types/game-state.types.ts';
-import { getComponent, addComponent } from '../core/ecs.ts';
+import { getComponent, addComponent, isPlayerEntity } from '../core/ecs.ts';
 import {
   ComponentType,
   type InventoryComponent,
@@ -283,7 +283,7 @@ export function processQuestEvent(
   targetId: string,
   amount: number = 1
 ): GameState {
-  const playerEntities = state.entities.filter((e) => getComponent(state, e, ComponentType.Player));
+  const playerEntities = state.entities.filter((e) => isPlayerEntity(state, e));
   if (playerEntities.length === 0) return state;
   const playerId = playerEntities[0];
   if (playerId === undefined) return state;

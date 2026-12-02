@@ -25,7 +25,7 @@ import type { ApplyIntentTarget } from '../../types/intents/interaction.intents.
 import { isHostile } from '../../utils/faction.ts';
 import { getBresenhamLine } from '../../utils/grid.ts';
 import { getTileAt, isInMapBounds } from '../../map/map_accessor.ts';
-import { getComponent, getEntitiesAtPosition } from '../ecs.ts';
+import { getComponent, getEntitiesAtPosition, getPlayerEntityId } from '../ecs.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../game-loop.ts';
 import { setContextMenuAnchor, setHoveredTile } from '../hover_state.ts';
 import { recordHoverTileChange } from '../performance.ts';
@@ -235,7 +235,7 @@ export function bindCanvasMouseControls(display: ROT.Display): void {
         coords &&
         (state.targetingMode.x !== coords.mapX || state.targetingMode.y !== coords.mapY)
       ) {
-        const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+        const playerId = getPlayerEntityId(state);
         if (playerId !== undefined) {
           queuePlayerIntent(
             createMoveTargetAction(playerId, coords.mapX - state.targetingMode.x, coords.mapY - state.targetingMode.y)
@@ -260,7 +260,7 @@ export function bindCanvasMouseControls(display: ROT.Display): void {
     wrapper.addEventListener('click', (event: MouseEvent) => {
       if (getIsPlayingReplay()) return;
       const state = getGameState();
-      const playerEntityId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+      const playerEntityId = getPlayerEntityId(state);
       if (playerEntityId === undefined) return;
 
       const coords = resolveEventWorldCoords(event, display, state);
@@ -275,7 +275,7 @@ export function bindCanvasMouseControls(display: ROT.Display): void {
       const state = getGameState();
       if (state.uiMode !== UIMode.Game && state.uiMode !== UIMode.VerbMenu) return;
 
-      const playerEntityId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+      const playerEntityId = getPlayerEntityId(state);
       if (playerEntityId === undefined) return;
 
       const coords = resolveEventWorldCoords(event, display, state);

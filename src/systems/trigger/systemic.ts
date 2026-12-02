@@ -11,7 +11,8 @@ import {
   getEntitiesAtPosition,
   addComponent,
   removeEntity,
-  resolveEntityDisplayName
+  resolveEntityDisplayName,
+  isPlayerEntity
 } from '../../core/ecs.ts';
 import { processChangeAreaIntent } from '../map.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
@@ -60,7 +61,7 @@ export function processTraps(state: GameState, entityId: EntityId): GameState {
         });
       }
 
-      const isPlayer = getComponent(nextState, entityId, ComponentType.Player) !== undefined;
+      const isPlayer = isPlayerEntity(nextState, entityId);
       const targetName = isPlayer ? 'You' : resolveEntityDisplayName(nextState, entityId, 'Something');
       nextState = addMessage(nextState, `${targetName} triggered a trap!`, MessageLogCategory.System);
 

@@ -1,6 +1,5 @@
 import { GameEventType, type GameEvent } from '../types/events.types.ts';
-import { ComponentType } from '../types/components.types.ts';
-import { getComponent } from './ecs.ts';
+import { isPlayerEntity } from './ecs.ts';
 import { getGameState } from './game-loop.ts';
 import type { TelemetryMetrics } from '../types/game-state.types.ts';
 
@@ -75,21 +74,21 @@ function processTelemetryQueue(deadline?: IdleDeadline): void {
 
     switch (event.type) {
       case GameEventType.EntityDamaged: {
-        const isPlayer = getComponent(state, event.entityId, ComponentType.Player) !== undefined;
+        const isPlayer = isPlayerEntity(state, event.entityId);
         if (isPlayer) {
           telemetryStore.damageTaken += event.amount;
         }
         break;
       }
       case GameEventType.EntityDied: {
-        const isPlayer = getComponent(state, event.victimId, ComponentType.Player) !== undefined;
+        const isPlayer = isPlayerEntity(state, event.victimId);
         if (isPlayer) {
           telemetryStore.playerDeaths += 1;
         }
         break;
       }
       case GameEventType.ItemUsed: {
-        const isPlayer = getComponent(state, event.entityId, ComponentType.Player) !== undefined;
+        const isPlayer = isPlayerEntity(state, event.entityId);
         if (isPlayer) {
           telemetryStore.resourcesConsumed += 1;
         }

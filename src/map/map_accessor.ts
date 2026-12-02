@@ -10,12 +10,14 @@ import {
   MIN_CELL_TEMP_C
 } from '../constants/world_chunk.constants.ts';
 import type { TileDefinition } from '../types/campaign/world.ts';
-import type { FinitePhysicsSlice, GameMap, GameState, Tile } from '../types/game-state.types.ts';
+import { ComponentType, type StructuralComponent } from '../types/components.types.ts';
+import type { EntityId, FinitePhysicsSlice, GameMap, GameState, Tile } from '../types/game-state.types.ts';
 import type { TileSnapshot, WorldChunk } from '../types/world-chunk.types.ts';
 import {
   coordToIndex,
   isInBounds,
   packWorldCoord3D,
+  toSpatialKey,
   unpackWorldCoord3D,
   worldToChunkCoord,
   worldToLocalIndex
@@ -931,4 +933,82 @@ export function updatePhysicsRegionStatus(
       }
     }
   };
+}
+
+const ADJACENT_TILE_DEFAULT_MAX_RADIUS = 2;
+
+const CARDINAL_THEN_DIAGONAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1]
+];
+
+function isTileBlockedByEntity(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+  z: number,
+  ignoreEntityId?: EntityId
+): boolean {
+  const occupyingIds = state.spatialIndex.get(toSpatialKey(x, y, z)) ?? [];
+  for (const occId of occupyingIds) {
+    if (ignoreEntityId !== undefined && occId === ignoreEntityId) continue;
+    const comps = state.components.get(occId);
+    if (!comps) continue;
+    if (comps[ComponentType.Actor] !== undefined) return true;
+    const structural = comps[ComponentType.Structural] as StructuralComponent | undefined;
+    if (structural && structural.isOpen !== true && structural.ruined !== true) return true;
+  }
+  return false;
+}
+
+/** Options controlling adjacent open-tile search around an origin coordinate. */
+export interface FindOpenAdjacentTileOptions {
+  readonly maxRadius?: number | undefined;
+  readonly requireUnoccupied?: boolean | undefined;
+  readonly ignoreEntityId?: EntityId | undefined;
+}
+
+/**
+ * Finds the nearest walkable (and optionally unoccupied) single tile adjacent to `origin` in 3D map space.
+ * Searches Chebyshev rings `1..maxRadius` (cardinals before diagonals on ring 1; row-major on rings `>= 2`),
+ * checking single-tile occupancy only (not multi-tile actor footprints), and returning `null` if none qualify.
+ */
+export function findOpenAdjacentTile(
+  state: Readonly<GameState>,
+  origin: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  options?: FindOpenAdjacentTileOptions
+): { readonly x: number; readonly y: number; readonly z: number } | null {
+  const z = origin.z ?? 0;
+  const maxRadius = Math.max(1, Math.trunc(options?.maxRadius ?? ADJACENT_TILE_DEFAULT_MAX_RADIUS));
+  const requireUnoccupied = options?.requireUnoccupied ?? true;
+
+  for (let radius = 1; radius <= maxRadius; radius++) {
+    const offsets: Array<readonly [number, number]> = [];
+    if (radius === 1) {
+      offsets.push(...CARDINAL_THEN_DIAGONAL_OFFSETS);
+    } else {
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+          offsets.push([dx, dy]);
+        }
+      }
+    }
+
+    for (const [dx, dy] of offsets) {
+      const cx = origin.x + dx;
+      const cy = origin.y + dy;
+      if (!isInMapBounds(state.map, cx, cy, z)) continue;
+      if (getTileDefAt(state, cx, cy, z)?.walkable !== true) continue;
+      if (requireUnoccupied && isTileBlockedByEntity(state, cx, cy, z, options?.ignoreEntityId)) continue;
+      return { x: cx, y: cy, z };
+    }
+  }
+  return null;
 }

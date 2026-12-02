@@ -14,7 +14,8 @@ import {
   addComponent,
   removeComponent,
   removeEntity,
-  resolveEntityDisplayName
+  resolveEntityDisplayName,
+  isPlayerEntity
 } from '../core/ecs.ts';
 import { getTileDefAt } from '../map/map_accessor.ts';
 import { getBresenhamLine3D } from '../utils/grid.ts';
@@ -176,7 +177,7 @@ export function processProjectileThrow(state: GameState, intent: ApplyIntent): {
     ? itemDef.name
     : (state.itemUnidentifiedNames.get(itemComp.itemId) ?? itemDef.unidentifiedName ?? itemComp.itemId);
 
-  const isPlayerThrowing = getComponent(state, intent.entityId, ComponentType.Player) !== undefined;
+  const isPlayerThrowing = isPlayerEntity(state, intent.entityId);
   const throwerName = isPlayerThrowing ? 'You' : resolveEntityDisplayName(state, intent.entityId, 'Something');
   const verb = isPlayerThrowing ? 'throw' : 'throws';
 

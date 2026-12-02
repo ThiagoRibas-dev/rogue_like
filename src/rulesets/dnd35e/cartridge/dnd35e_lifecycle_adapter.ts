@@ -1,4 +1,10 @@
-import { addComponent, getComponent, removeComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import {
+  addComponent,
+  getComponent,
+  removeComponent,
+  resolveEntityDisplayName,
+  isPlayerEntity
+} from '../../../core/ecs.ts';
 import { resetPointAllocationTurnFlags } from '../../../systems/point_allocation.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { drainDelayedDamageBufferAtTurnEnd } from '../../../systems/delayed_damage.system.ts';
@@ -376,7 +382,7 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
     nextState = evaluateStealthDetection(nextState, entityId, 'round_cadence').state;
   }
 
-  if (getComponent(nextState, entityId, ComponentType.Player) !== undefined && nextState.cachedFov.size > 0) {
+  if (isPlayerEntity(nextState, entityId) && nextState.cachedFov.size > 0) {
     for (const otherId of nextState.entities) {
       if (otherId === entityId) continue;
       const otherFighter = getComponent(nextState, otherId, ComponentType.Fighter) as FighterComponent | undefined;

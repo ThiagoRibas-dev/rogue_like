@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { createToggleQuestsAction } from '../../../actions/core.actions.ts';
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { getQuestDef } from '../../../systems/quest.system.ts';
@@ -38,7 +38,7 @@ export function QuestsModal(): JSX.Element | null {
     return null;
   }
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
 
   const questLog = getComponent(state, playerId, ComponentType.QuestLog) as QuestLogComponent | undefined;

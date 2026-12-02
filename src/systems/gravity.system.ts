@@ -3,7 +3,7 @@ import {
   DEFAULT_FEET_PER_Z_LEVEL,
   MAX_FALL_DISTANCE_Z
 } from '../constants/world_chunk.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import { addComponent, getComponent, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
 import { getMapZBounds, getTileDefAt, isInMapBounds, isMultiZMap } from '../map/map_accessor.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
@@ -136,7 +136,7 @@ export function resolveGravityForEntity(
     ...(targetZ !== 0 ? { z: targetZ } : {})
   };
   let nextState = addComponent(state, entityId, updatedPos);
-  if (getComponent(nextState, entityId, ComponentType.Player) !== undefined) {
+  if (isPlayerEntity(nextState, entityId)) {
     nextState = { ...nextState, fovNeedsUpdate: true };
   }
 

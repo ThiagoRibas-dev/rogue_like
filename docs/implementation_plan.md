@@ -1,380 +1,340 @@
-# Milestone 206 Implementation Plan — Unified `WitnessedDeed` Evaluator SPOC, Diegetic Morality, Secrets & Hooks
+# Implementation Plan — Milestone 207: Live SPOC Promotion, Test Suite Domain Consolidation & Cross-Concern Integration Suites
 
-> **Phase:** Phase 54 (Post-M200 Five Pillars — Pillar 1A)  
-> **Milestone:** Milestone 206 (`docs/MILESTONES.md`)  
-> **Research Basis:** [docs/research_notes.md](./research_notes.md) & [docs/dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md](./dnd35e/POST_M200_FIVE_PILLARS_RESEARCH.md) (`§K.4`, `§O.3`, `§O.7`, `§P`, `§Q #4`, `§R.2 #3`, `§S.1 #11`)  
-> **Status:** Approved & In Progress (Decisions Locked: Strict Save Schema `v3`, Configurable Hook Expiry/Cooldown Days, Option 1+2 Decoupled Relational Pricing)
+**Milestone:** Milestone 207 (Phase 55)  
+**Research Reference:** [research_notes.md](file:///export/DownloadsSSD/Projects/Game%20Dev/rogue-like/docs/research_notes.md)  
+**Target Outcome:** Promote 4 recurring live-engine/cartridge SPOCs into `src/`, consolidate `101` flat test files into **9 domain folders** (`88` consolidated suites via **12** clean merges + **4** new `tests/integration/` suites = **92** suites + `3` `tests/_helpers/` modules), eliminate exact-duplicate test helpers, preserve **100%** of existing tests (**643** baseline tests / **11,165** assertions), and pass all **8** stages of `./verify.sh`.
 
 ---
 
-## 1. Single-Point-of-Contact (SPOC) & Reuse Table (`Rule #23`)
+## 1. Non-Negotiable Constraints & Architectural Guardrails
 
-All foundational SPOC primitives are scheduled in **Steps 1–3** before feature callers in **Steps 4–6**.
+- **Strict TypeScript:** Zero `any`, explicit return types on every function, `exactOptionalPropertyTypes` respected (omit optional fields instead of setting `undefined`), zero magic gameplay numbers (`Rule #12`), clean early returns (`Rule #14`).
+- **Module Boundaries (`.dependency-cruiser.cjs`):**
+  - `src/map/map_accessor.ts` must NOT import from `src/core/` or `src/systems/` (zero circular dependencies).
+  - `src/core/` and `src/systems/` remain 100% Ruleset-agnostic (no imports from `src/rulesets/{classic,dnd35e}/`).
+- **Zero Dropped Tests or Weakened Assertions:** Every `describe`/`test`/`it` case and assertion across all `101` legacy suites stays intact.
+- **Authentic Live Pipelines (`Rule #22`):** `tests/_helpers/dnd35e_live.ts` and `tests/integration/` must construct D&D 3.5e actors through `applyCharacterCreationToPlayer` and `applyLevelUpToActor` and exercise live Console/Cartridge entry points.
+- **Concurrent Agent Boundary:** Never touch or modify any file under `docs/dnd35e/` or `.dsh-tmp/`.
 
-| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
+---
+
+## 2. Single-Point-of-Contact (SPOC) & Reuse Table (`Rule #23`)
+
+| Operation / Concern | Canonical SPOC Unit (Action) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | :--- | :--- | :--- | :--- |
-| **3D LoS Witness Sweep & Moral/Social/Religious/Vow Deed Fallout** | **Extend** `src/systems/reputation.system.ts`: `findDeedWitnesses` + `evaluateWitnessedDeed` (`applyReputationCrime` & `findCrimeWitnesses` become thin adapters) | `processReputationOnDamageEvents`, `processReputationOnKill`, `social_action_executor.ts` (exclusivity breach & `expose_secret`), trigger consequence `evaluate_deed` | Prevents parallel witness loops and stops combat crimes, taboos, charity, and exclusivity breaches from bypassing kin-harm vengeance, values/taboos, religion, vows, or gossip. |
-| **Normalized Secrets & Weak/Strong Hooks Lifecycle** | **Create (Leaf SPOC)** `src/systems/social/secrets_hooks.system.ts`: `recordSecret`, `addSecretKnower`, `getKnownUnexposedSecretsAbout`, `exposeSecret`, `grantHook`, `getUsableHooksBetween`, `getStrongestUsableHook`, `consumeHook`, `collectSecretsAndHooksEntityIds`, `pruneSecretsAndHooksOnSave` | `reputation.system.ts`, `social_action_executor.ts`, `gossip.system.ts`, `dialogue.actions.ts`, `investigation.system.ts`, `dialogue.system.ts`, `procedural_dialogue.ts`, `utils/trade.ts`, `save.ts`, `DebugOverlay.tsx` | Prevents duplicated secret/hook state inside `MemoryComponent.knowledge` or `SocialGraphComponent` edges; keeps `utils/trade.ts` acyclic (`lint:arch`). |
-| **Deed $\rightarrow$ Deity Favor & Taboo Evaluation** | **Extend** `src/systems/religion.system.ts`: `evaluateDeedAgainstActorReligion` (delegates to `rules.religion` + `RulesetContract.evaluateDeedAgainstReligion?`) | `evaluateWitnessedDeed` (`reputation.system.ts`) | Wires previously dead `recordTabooViolation` into live gameplay without duplicating religion logic or hardcoding deity IDs. |
-| **Deed $\rightarrow$ Oath / Vow Invariant Watch** | **Extend** `src/systems/invariant_track.system.ts`: `evaluateDeedAgainstInvariantTracks` (delegates to `watchedDeedTags`/`watchedRules` + `RulesetContract.evaluateDeedAgainstInvariants?`) | `evaluateWitnessedDeed` (`reputation.system.ts`) | Unifies deed-triggered vow breaches with existing `markInvariantTrackViolated` and `onActorInvariantStateChanged`. |
-| **Secret Confrontation, Exposure & Hook Leverage Execution** | **Extend** `src/systems/social/social_action_executor.ts`: `executeSocialAction` (`confront_secret`, `expose_secret`, `call_in_hook`, `options.useHookId`, `options.secretId`) | `dialogue.system.ts`, `social_consequences.ts`, direct tests/intents | Prevents bespoke modal/intent handlers for blackmail or hooks; reuses URR patience, skill checks, privacy, and Stage 2 procedural replies. |
-| **Diegetic Dialogue & Trade Surfaces** | **Extend** `procedural_dialogue.ts`, `dialogue.system.ts`, `utils/trade.ts` (and `DebugOverlay.tsx` for developer telemetry) | All NPC dialogue hubs, greetings, clergy counsel, shops, Debug Overlay | Prevents raw numerical morality/secret leaks (`§S.1 #11`) while sharing one Ruskin fact bag and trade price breakdown. |
-
-**Old-Brain Eviction:**
-- Inline partner-only breach penalty logic in `social_action_executor.ts` Step 12 is upgraded to route through `evaluateWitnessedDeed` + `recordSecret` so both aggrieved partners (in LoS) and third-party witnesses (via secrets + gossip) are handled uniformly.
-- Standalone `applyReputationCrime` internals are unified into `evaluateWitnessedDeed` while keeping `applyReputationCrime` and `findCrimeWitnesses` exported with identical signatures for 100% caller compatibility.
+| **Player Entity Lookup & Guard** | `getPlayerEntityId(state)` & `isPlayerEntity(state, id)` (`Create` in `src/core/ecs/ecs_core.ts`, re-export in `src/core/ecs.ts`) | `mouse_input.ts`, `input_scope_manager.ts`, `auto_pause_signals.ts`, `auto_pause.ts`, `game-loop.ts`, `inventory.system.ts`, + 8 test suites | 96 scattered `ComponentType.Player !== undefined` checks in `src/` + 8 duplicated `getPlayerId`/`findPlayerId` test helpers |
+| **3D Adjacent Open Tile Lookup** | `findOpenAdjacentTile(state, origin, opts?)` (`Create` in `src/map/map_accessor.ts`) | Summon/drop/placement callers & `tests/dnd35e/` suites (`classes_smites_companions`, `tome_of_battle_maneuvers`), `tests/integration/` | Stale broken `findOpenNeighborTile` (`map.tiles[cy][cx]` + `campaign.terrain` bug) |
+| **3D Tile Mutation** | `setTileIdAt(map, x, y, tileId, z)` (`Reuse` existing `src/map/map_accessor.ts:212`) | `tests/combat/{terrain_fields_hazards,acoustics_light_stealth}.test.ts` | Duplicated 2D `setMapTileAt` bypassing `zSlices` and `chunkGrid` |
+| **Grant & Auto-Equip Item** | `grantAndEquipItemToActor(state, actorId, itemId)` (`Create` in `src/systems/inventory.system.ts`) | 5 D&D 3.5e test suites (`phaseC`, `phaseD`, `phaseE1`, `phaseF2`, `phaseF3`), future M211/M215 NPC loadouts | Duplicated 5-line `grantItemToActorInventory` + `processEquipItemIntent` dance |
+| **Programmatic Slot Hydration** | `hydratePreparedSpellSlot(state, actorId, classId, spellId, opts?)` (`Create` in `src/rulesets/dnd35e/magic/spellbook_actions.ts`) | 3 Phase 51 test suites (`F1`, `F2`, `F3`), future NPC caster hydration (while keeping `prepareSpellIntoSlot` rest-safety gated) | Direct `dnd.spellbooksByClass[classId].preparedSlots` array mutation bypassing `reconcilePreparedSlots` / `preparedSpellIds` sync |
+| **Shared Test Harness** | `tests/_helpers/{fixtures,dnd35e_live,ui_dom}.ts` (`Create` & evict `tests/helpers.ts`) | All 88 reorganized domain suites + 4 new `tests/integration/` suites | Root `tests/helpers.ts` `__dirname` depth breakage + duplicated `makeKeyEvent`, `buildOpenArenaState`, `createRealPlayerEntity`, `levelUpActorTo` |
 
 ---
 
-## 2. Cascading Effects Matrix (`Rule #15`)
+## 3. Cascading Effects Matrix (`Rule #15`)
 
 | Change | Upstream | Downstream | Lateral |
 | :--- | :--- | :--- | :--- |
-| **Step 1: Types, Constants, Events & `rules.religion` Schema** | `social.constants.ts`, `reputation.constants.ts`, `personality.constants.ts` (`ThoughtSlot`), `events/interaction_events.types.ts`, `events.types.ts`, `game-state.types.ts`, `campaign/meta.ts`, `campaign/social.ts`, `trigger.types.ts`, `ruleset.types.ts`. | `DebugOverlay.tsx` (`formatStandardEvent`), `gossip.system.ts`, `save.ts`, `social_consequences.ts`, `dnd35e_ruleset.ts`. | `src/types/components/actor_components.types.ts` (`RumorItem.secretId`), `src/types/dialogue.types.ts` (`DialogueOption.secretId`/`useHookId`), `scripts/run-validator.ts`. |
-| **Step 2: `secrets_hooks.system.ts` & `save.ts` Persistence** | `reputation.system.ts`, `social_action_executor.ts`, `gossip.system.ts`, `dialogue.actions.ts`, `investigation.system.ts`, `knowledge.system.ts`. | `save.ts` (`serializeGameState`, `deserializeGameState`, `computeSafeNextEntityId`, `pruneSecretsAndHooksOnSave`), `utils/trade.ts`, `dialogue.system.ts`, `procedural_dialogue.ts`, `DebugOverlay.tsx`. | Save Schema stays at `v2` (optional `socialSecrets`/`socialHooks` fields); `docs/ssot/ssot_console.json` adds `secrets_hooks.system.ts`. |
-| **Step 3: Religion & Invariant Deed Hooks + D&D 3.5e Cartridge** | `evaluateWitnessedDeed` (`reputation.system.ts`). | `ReligionComponent`, `InvariantTrackComponent`, D&D 3.5e BoED vow suppression (`onActorInvariantStateChanged`). | `src/rulesets/dnd35e/combat/invariant_enforcement.ts`, `src/rulesets/dnd35e/skills/attitude_projection.ts`, `src/rulesets/dnd35e/dnd35e_ruleset.ts`, `docs/ssot/ssot_dnd35e.json`. |
-| **Step 4: Unified `evaluateWitnessedDeed` + Gossip & Investigation Bridge** | `applyReputationCrime`, `processReputationOnDamageEvents`, `processReputationOnKill`, `social_action_executor.ts`, `social_consequences.ts` (`evaluate_deed`), `investigation.system.ts` (`ClueDiscovered`), `dialogue.actions.ts` (`processGossipIntent`). | `SocialGraphComponent`, `MemoryComponent`, `ReligionComponent`, `InvariantTrackComponent`, `GameState.socialSecrets`, `GameState.events` (`DeedWitnessed`), `GameState.pendingRumors`. | `gossip.system.ts` (`DEED_GOSSIP_RUMOR_RULE_ID`, `DeedWitnessed` handling), `tests/phase53_m203_friendly_fire_spoc.test.ts` & `tests/phase54_m204_social_graph_opinion.test.tsx` (regression parity!). |
-| **Step 5: `confront_secret`, `expose_secret`, `call_in_hook`, Diegetic Dialogue & Trade** | `DEFAULT_SOCIAL_ACTIONS`, `dialogue.system.ts`, `social_consequences.ts`. | `SocialGraphComponent`, `GameState.socialSecrets`, `GameState.socialHooks`, `AgreementComponent` (scheme compliance), `procedural_dialogue.ts` (greetings/replies), `utils/trade.ts` (leverage + piety pricing). | `DialogueModal.tsx` (renders hub options transparently), `inspect_tooltip.ts` (verified zero raw number leaks). |
-| **Step 6: Developer Debug Overlay Standing / Piety / Secrets / Hooks Panel** | `DebugOverlay.tsx` reading `MemoryComponent.factionStandings`, `ReligionComponent`, `InvariantTrackComponent`, `GameState.socialSecrets`, `GameState.socialHooks`. | Rendered strictly when `debugModeEnabled === true`. | Zero impact on normal player HUD/tooltips. |
+| Add `getPlayerEntityId` & `isPlayerEntity` (`ecs_core.ts`, `ecs.ts`) + migrate core callers | `mouse_input.ts`, `input_scope_manager.ts`, `auto_pause.ts`, `auto_pause_signals.ts`, `game-loop.ts`, `inventory.system.ts`, 8 test files | Zero behavior delta (`state.entities.find(...)` / `getComponent !== undefined`); zero `depcruise` or serialization change | Remaining `ComponentType.Player` lookups outside touched core modules remain valid and can adopt cleanly later |
+| Add `findOpenAdjacentTile` (`map_accessor.ts`) | 2 D&D 3.5e suites + new integration suites | Deterministic 3D ring search checking `isInMapBounds`, `getTileDefAt?.walkable`, and `spatialIndex` (`Actor` / closed `Structural`) | Fixes broken `map.tiles[cy][cx]` / `campaign.terrain` logic in legacy `findOpenNeighborTile` |
+| Add `grantAndEquipItemToActor` (`inventory.system.ts`) | 5 D&D 3.5e suites (`classes_smites_companions`, `tome_of_battle_maneuvers`, `incarnum_engine_and_ui`, `spells_track_6_1_6_2`, `spells_track_6_3_6_4`) | Delegates directly to `grantItemToActorInventory` + `processEquipItemIntent`, updating inventory, equipment, and `onActorGearChanged` | Existing `grantItemToActorInventory` callers (`quest.system.ts`, `trigger/player.ts`) stay unchanged |
+| Add `hydratePreparedSpellSlot` (`spellbook_actions.ts`) | 3 Phase 51 suites (`reactive_interception`, `spells_track_6_1_6_2`, `spells_track_6_3_6_4`) | Keeps `preparedSlots` and `preparedSpellIds` synchronized via `persistUpdatedSpellbookSlots` | Interactive `prepareSpellIntoSpecificSlot` / `prepareSpellIntoSlot` preserve 15-min clock + rest safety |
+| Split `tests/helpers.ts` → `tests/_helpers/{fixtures,dnd35e_live,ui_dom}.ts` | All `tests/**/*.test.{ts,tsx}` files | `REPO_ROOT = join(__dirname, '..', '..')`; verified via `knip` (`tests/**/*.ts` project glob) | `makeRecordingDisplay`, `deepFreezeGameState`, `loadCampaignFromDisk`, `buildGameState` remain drop-in exports |
+| Move 101 test files & execute 12 merges (`101 → 88`) | Relative paths updated (`../src/` → `../../src/` or `../../../src/`; `../scripts/` → `../../scripts/`) | `bun test` recursive suite discovery; 643 baseline tests & >= 11,165 assertions intact | Top-level `beforeEach` isolation verified per merged `describe` block so sibling suites never leak state |
+| Add 4 `tests/integration/` suites + sync SSOT docs | Exercises live SPOCs & `tests/_helpers/` | Final suite count = `92` test files (`647+` tests); `ssot_console.json`, `ssot_dnd35e.json`, `SSOT_*.md`, `MILESTONES.md` updated | Sets pattern for Phases 56–62 suites (`tests/social/`, `tests/world/`, `tests/integration/`) |
 
 ---
 
-## 3. Declarative Purity & Anti-Hardcoding Audit Table (`Rule #21`)
+## 4. Declarative Purity & Anti-Hardcoding Audit Table (`Rule #21`)
 
-| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
+| Behavior | Rejected Imperative Shortcut | Chosen Declarative / Parameterized Mechanism | Passes "New Content Mod" Litmus Test? |
 | :--- | :--- | :--- | :--- |
-| **Deity Taboos & Virtues** | `if (deityId === 'pelor' && tags.includes('act:murder')) ...` | `rules.religion.deityTenets[deityId]` (`tabooDeedTags`, `virtueDeedTags`, `penancePerTaboo`, `favorPerVirtue`) + D&D 3.5e Cartridge alignment-descriptor evaluation (`good`/`evil`/`lawful`/`chaotic` vs. deed tags) | **Yes** — new deities or custom tenets work purely via JSON/alignment. |
-| **Vow / Oath Deed Watching** | `if (trackId === 'vow_of_peace' && tags.includes('act:murder')) ...` | `InvariantTrackEntry.watchedDeedTags` + `watchedRules` (`no_lethal_harm_on_living`, `no_lethal_harm_on_humanoids_or_helpless`, `no_evil_acts`) evaluated declaratively | **Yes** — any new vow/oath feat declares `watchedRules` or `watchedDeedTags` in JSON. |
-| **Witness Value & Taboo Scoring** | `if (templateId === 'paladin_guard') opinion -= 40;` | Witness `PreferencesComponent.tabooTags`, `PreferencesComponent.tagAffinities`, `MemoryComponent.values` mapped via `rules.psychology.valueTagBindings`, and `SocialGraphComponent` `BOND_ROLE_TAG_KIN` / positive bonds | **Yes** — any new NPC with values, taboos, or kin reacts organically. |
-| **Clergy & Guard Diegetic Dialogue** | `if (templateId.includes('guard') || templateId.includes('priest')) ...` | `speaker.isClergy` derived from `ReligionComponent` + declarative tags (`role:clergy`, `occupation:priest`, `class:cleric`, `class:paladin`); `speaker.isGuard` from tags (`role:guard`, `occupation:guard`, `law_enforcement`) | **Yes** — campaign authors tag any NPC `role:clergy` or `role:guard`. |
-| **Secret Confrontation / Exposure / Hook Actions** | Bespoke `BlackmailIntent` or hardcoded modal button | Declarative `SocialActionDefinition` entries (`confront_secret`, `expose_secret`, `call_in_hook`) in `DEFAULT_SOCIAL_ACTIONS` (overridable in `social_actions.json`) | **Yes** — campaigns can tune DCs, patience costs, cooldowns, and opinion deltas in JSON. |
+| Finding an open adjacent tile | Checking hardcoded `'stone_floor'` ID or legacy `campaign.terrain` | Inspects `getTileDefAt(state, cx, cy, z)?.walkable === true` and `Structural.isOpen` / `Actor` occupancy on `spatialIndex` | **Yes** — works with any campaign tile ID & door/actor template |
+| Granting & equipping items | Mutating `EquipmentComponent.slots['main_hand']` directly by item ID | Routes through `grantItemToActorInventory` + `processEquipItemIntent` reading item `slot`/`weaponStats` schemas | **Yes** — honors anatomy slots, two-handed rules, and `onActorGearChanged` |
+| Hydrating prepared spell slots | Hardcoding class slot arrays or bypassing `spellbooksByClass` | Uses `ensureHydratedClassSlots`, `prepareOpenDnD35Slot`, `persistUpdatedSpellbookSlots` from `classes/*.json` & `spells/*.json` | **Yes** — works for any custom Vancian caster class or domain spell |
+| `createLiveDnD35eActor` & `levelUpActorTo` | Constructing manual `DnD35EntityData` JSON blobs or hardcoding feat IDs in helper logic | Parameterizes `{ raceId, classId, abilityScores, featIds, skillRanks, domainIds }` cleanly through `applyCharacterCreationToPlayer` & `applyLevelUpToActor` | **Yes** — works with any Ruleset class, race, feat, or domain |
 
 ---
 
-## 4. Detailed Step-by-Step Implementation Blueprint
+## 5. Step-by-Step Execution Plan with Concrete Code Snippets
 
-### Step 1 — Foundational Constants, Types, Events & Schemas
+### Step 1: Promote Live `src/` SPOC Primitives & Migrate Core Call Sites
 
-#### 1.1 Constants (`src/constants/social.constants.ts`, `src/constants/reputation.constants.ts`, `src/constants/personality.constants.ts`)
-- In `src/constants/social.constants.ts`, add named constants (zero magic literals — Rule #12):
-  - `DEED_GOSSIP_RUMOR_RULE_ID = '__deed_witnessed_gossip__'`
-  - `MAX_STORED_SECRETS = 128`, `MAX_STORED_HOOKS = 128`
-  - `DEFAULT_SECRET_MIN_SEVERITY = 35`
-  - `HOOK_STRONG_SEVERITY_THRESHOLD = 65`
-  - `HOOK_WEAK_DURATION_TURNS = 2400` (~4 days), `HOOK_STRONG_COOLDOWN_TURNS = 1200` (~2 days)
-  - `HOOK_WEAK_SOCIAL_DC_BONUS = 5`, `HOOK_STRONG_SOCIAL_DC_BONUS = 10`
-  - `HOOK_WEAK_CONTEST_POWER_BONUS = 25`, `HOOK_STRONG_CONTEST_POWER_BONUS = 50`
-  - `HOOK_WEAK_TRADE_DISCOUNT = 0.1`, `HOOK_STRONG_TRADE_DISCOUNT = 0.2`
-  - `DEITY_FAVOR_HIGH_THRESHOLD = 25`, `DEITY_FAVOR_CHOSEN_THRESHOLD = 60`, `DEITY_FAVOR_DISFAVORED_THRESHOLD = -15`, `DEITY_FAVOR_ANATHEMA_THRESHOLD = -45`
-  - `DEITY_FAVOR_TRADE_DISCOUNT = 0.1`, `DEITY_PENANCE_TRADE_MARKUP = 0.15`
-  - `DEED_KIN_BOND_SEVERITY_MULTIPLIER = 2.0`, `DEED_POSITIVE_BOND_SEVERITY_MULTIPLIER = 1.5`
-  - `DEED_TABOO_OPINION_PENALTY = -25`, `DEED_VALUE_CLASH_OPINION_PENALTY = -15`, `DEED_VIRTUE_OPINION_BONUS = 15`
-  - `OPINION_MOD_KIN_HARMED_ID = 'kin_harmed'`, `OPINION_MOD_WITNESSED_TABOO_ID = 'witnessed_taboo'`, `OPINION_MOD_WITNESSED_VIRTUE_ID = 'witnessed_virtue'`, `OPINION_MOD_BLACKMAILED_ID = 'blackmailed'`, `OPINION_MOD_SECRET_EXPOSED_ID = 'exposed_my_secret'`
-  - `SECRET_GOSSIP_MIN_WILLINGNESS_TO_SHARE = 10` (URR privacy threshold for divulging secret rumors)
-- In `src/constants/personality.constants.ts`:
-  - Extend `ThoughtSlot` enum + `DEFAULT_THOUGHT_RULES`:
-    - `WitnessedKinHarmed = 'witnessed_kin_harmed'` (`moodDelta: -25`, `stressDelta: 30`, `durationTurns: 600`, `maxStacks: 2`)
-    - `WitnessedTabooDeed = 'witnessed_taboo_deed'` (`moodDelta: -12`, `stressDelta: 12`, `durationTurns: 300`, `maxStacks: 2`)
-    - `WitnessedVirtuousDeed = 'witnessed_virtuous_deed'` (`moodDelta: 10`, `durationTurns: 250`, `maxStacks: 2`)
-    - `Blackmailed = 'blackmailed'` (`moodDelta: -18`, `stressDelta: 20`, `durationTurns: 600`, `maxStacks: 2`)
-    - `SecretExposed = 'secret_exposed'` (`moodDelta: -22`, `stressDelta: 25`, `durationTurns: 800`, `maxStacks: 2`)
+#### 1A. `getPlayerEntityId` & `isPlayerEntity` (`src/core/ecs/ecs_core.ts` & `src/core/ecs.ts`)
+Add at the bottom of `src/core/ecs/ecs_core.ts` and re-export from `src/core/ecs.ts`:
 
-#### 1.2 Events (`src/types/events/interaction_events.types.ts`, `src/types/events.types.ts`)
-Add `DeedWitnessed`, `SecretExposed`, and `HookAcquired` to `GameEventType` and `GameEvent`:
 ```ts
-/** Fired by `evaluateWitnessedDeed` when a moral, criminal, taboo, or virtuous deed occurs. */
-export interface DeedWitnessedEvent extends BaseGameEvent {
-  readonly type: GameEventType.DeedWitnessed;
-  readonly actorId: EntityId;
-  readonly targetEntityId?: EntityId | undefined;
-  readonly deedTags: ReadonlyArray<string>;
-  readonly severity: number;
-  readonly polarity: 'negative' | 'positive' | 'neutral';
-  readonly areaId: string;
-  readonly witnessIds: ReadonlyArray<EntityId>;
-  readonly secretId?: string | undefined;
+/**
+ * Returns `true` when `entityId` currently carries a `PlayerComponent`.
+ */
+export function isPlayerEntity(state: Readonly<GameState>, entityId: EntityId): boolean {
+  return state.components.get(entityId)?.[ComponentType.Player] !== undefined;
 }
 
-/** Fired when a previously hidden `SecretRecord` is publicly exposed. */
-export interface SecretExposedEvent extends BaseGameEvent {
-  readonly type: GameEventType.SecretExposed;
-  readonly secretId: string;
-  readonly subjectEntityId: EntityId;
-  readonly exposerEntityId: EntityId;
-  readonly deedTags: ReadonlyArray<string>;
-}
-
-/** Fired when an actor acquires a weak or strong `HookRecord` over another actor. */
-export interface HookAcquiredEvent extends BaseGameEvent {
-  readonly type: GameEventType.HookAcquired;
-  readonly hookId: string;
-  readonly holderEntityId: EntityId;
-  readonly targetEntityId: EntityId;
-  readonly strength: 'weak' | 'strong';
-  readonly origin: string;
+/**
+ * Resolves the active player's `EntityId` from `GameState`, or `undefined` if none exists.
+ */
+export function getPlayerEntityId(state: Readonly<GameState>): EntityId | undefined {
+  return state.entities.find((id) => state.components.get(id)?.[ComponentType.Player] !== undefined);
 }
 ```
-Update `DebugOverlay.tsx:formatStandardEvent` so these events print clean trace lines in the event log.
 
-#### 1.3 Normalized Secret & Hook Types (`src/types/game-state.types.ts`, `src/types/components/actor_components.types.ts`, `src/types/campaign/social.ts`)
+Re-export both in `src/core/ecs.ts` (`export { ..., isPlayerEntity, getPlayerEntityId } from './ecs/ecs_core.ts';`).  
+Migrate duplicated core call sites onto `getPlayerEntityId` / `isPlayerEntity`:
+- `src/core/input/mouse_input.ts` (3× `getPlayerEntityId(state)` at L238, L263, L278)
+- `src/core/input/input_scope_manager.ts` (`getPlayerEntityId(state)` at L186)
+- `src/core/auto_pause_signals.ts` (`getPlayerEntityId(state)` at L235)
+- `src/core/auto_pause.ts` (`isPlayerEntity(after, actorEntityId)` at L28)
+- `src/core/game-loop.ts` (`isPlayerEntity(...)` at L233, L241)
+- `src/systems/inventory.system.ts` (`isPlayerEntity(state, recipientId)` at L249)
+
+#### 1B. 3D-Aware `findOpenAdjacentTile` (`src/map/map_accessor.ts`)
+Import `ComponentType`, `type StructuralComponent` (type-only) from `../types/components.types.ts` and `toSpatialKey` from `../utils/grid.ts` (zero `src/core/` imports → zero circular dependency). Append:
+
 ```ts
-export type SecretCategory = 'crime' | 'taboo' | 'exclusivity_breach' | 'scheme' | 'oath_breach' | 'custom';
-export type HookStrength = 'weak' | 'strong';
-export type HookOrigin = 'blackmail' | 'favor' | 'oath' | 'debt' | 'scheme_leverage';
+const ADJACENT_TILE_DEFAULT_MAX_RADIUS = 2;
 
-export interface SecretRecord {
-  readonly secretId: string;
-  readonly subjectEntityId: EntityId;
-  readonly accompliceEntityId?: EntityId | undefined;
-  readonly category: SecretCategory;
-  readonly deedTags: ReadonlyArray<string>;
-  readonly severity: number;
-  readonly summary: string;
-  readonly createdTurn: number;
-  readonly areaId: string;
-  readonly knowerEntityIds: ReadonlyArray<EntityId>;
-  readonly exposed: boolean;
-  readonly exposedAtTurn?: number | undefined;
-  readonly rumorId?: string | undefined;
+const CARDINAL_THEN_DIAGONAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1]
+];
+
+function isTileBlockedByEntity(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+  z: number,
+  ignoreEntityId?: EntityId
+): boolean {
+  const occupyingIds = state.spatialIndex.get(toSpatialKey(x, y, z)) ?? [];
+  for (const occId of occupyingIds) {
+    if (ignoreEntityId !== undefined && occId === ignoreEntityId) continue;
+    const comps = state.components.get(occId);
+    if (!comps) continue;
+    if (comps[ComponentType.Actor] !== undefined) return true;
+    const structural = comps[ComponentType.Structural] as StructuralComponent | undefined;
+    if (structural && structural.isOpen !== true && structural.ruined !== true) return true;
+  }
+  return false;
 }
 
-export interface HookRecord {
-  readonly hookId: string;
-  readonly holderEntityId: EntityId;
-  readonly targetEntityId: EntityId;
-  readonly strength: HookStrength;
-  readonly origin: HookOrigin;
-  readonly sourceSecretId?: string | undefined;
-  readonly label: string;
-  readonly acquiredTurn: number;
-  readonly expiresAtTurn?: number | undefined;
-  readonly cooldownUntilTurn?: number | undefined;
-  readonly consumed: boolean;
+/** Options controlling adjacent open-tile search around an origin coordinate. */
+export interface FindOpenAdjacentTileOptions {
+  readonly maxRadius?: number | undefined;
+  readonly requireUnoccupied?: boolean | undefined;
+  readonly ignoreEntityId?: EntityId | undefined;
+}
+
+/**
+ * Finds the nearest walkable (and optionally unoccupied) tile adjacent to `origin` in 3D map space.
+ * Searches Chebyshev rings `1..maxRadius` (cardinals before diagonals), returning `null` if none qualify.
+ */
+export function findOpenAdjacentTile(
+  state: Readonly<GameState>,
+  origin: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  options?: FindOpenAdjacentTileOptions
+): { readonly x: number; readonly y: number; readonly z: number } | null {
+  const z = origin.z ?? 0;
+  const maxRadius = Math.max(1, Math.trunc(options?.maxRadius ?? ADJACENT_TILE_DEFAULT_MAX_RADIUS));
+  const requireUnoccupied = options?.requireUnoccupied ?? true;
+
+  for (let radius = 1; radius <= maxRadius; radius++) {
+    const offsets: Array<readonly [number, number]> = [];
+    if (radius === 1) {
+      offsets.push(...CARDINAL_THEN_DIAGONAL_OFFSETS);
+    } else {
+      for (let dy = -radius; dy <= radius; dy++) {
+        for (let dx = -radius; dx <= radius; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+          offsets.push([dx, dy]);
+        }
+      }
+    }
+
+    for (const [dx, dy] of offsets) {
+      const cx = origin.x + dx;
+      const cy = origin.y + dy;
+      if (!isInMapBounds(state.map, cx, cy, z)) continue;
+      if (getTileDefAt(state, cx, cy, z)?.walkable !== true) continue;
+      if (requireUnoccupied && isTileBlockedByEntity(state, cx, cy, z, options?.ignoreEntityId)) continue;
+      return { x: cx, y: cy, z };
+    }
+  }
+  return null;
 }
 ```
-- Add optional `readonly socialSecrets?: Readonly<Record<string, SecretRecord>> | undefined;` and `readonly socialHooks?: Readonly<Record<string, HookRecord>> | undefined;` to both `GameState` and `SerializedGameState`.
-- Add optional `readonly secretId?: string | undefined;` and `readonly deedTags?: ReadonlyArray<string> | undefined;` to `RumorItem` (`actor_components.types.ts`) and `RumorItemSchema` (`campaign/social.ts`).
-- Add optional `readonly watchedDeedTags?: ReadonlyArray<string> | undefined;` to `InvariantTrackEntry` (`actor_components.types.ts`).
-- Add optional `secretId?: string`, `useHookId?: string` to `execute_social_action` in `src/types/trigger.types.ts`, plus a new `evaluate_deed` consequence (`type: 'evaluate_deed'`, `deedTags`, `severity`, `polarity?`, `summary?`, `requireLoSWitnesses?`) so campaign quests/triggers can invoke `evaluateWitnessedDeed` declaratively!
 
-#### 1.4 Campaign Religion Rules & Cartridge Contract Hooks (`src/types/campaign/meta.ts`, `src/types/ruleset.types.ts`)
-- In `src/types/campaign/meta.ts`, add `DeityTenetProfileSchema` & `ReligionRulesConfigSchema` (`rules.religion?`):
+#### 1C. `grantAndEquipItemToActor` (`src/systems/inventory.system.ts`)
+Append to `src/systems/inventory.system.ts` (uses existing `grantItemToActorInventory` and `processEquipItemIntent`):
+
 ```ts
-export const DeityTenetProfileSchema = z.object({
-  tabooDeedTags: z.array(z.string().min(1)).default([]),
-  virtueDeedTags: z.array(z.string().min(1)).default([]),
-  penancePerTaboo: z.number().int().positive().default(10),
-  favorPerVirtue: z.number().int().positive().default(10)
-});
-
-export const ReligionRulesConfigSchema = z.object({
-  defaultTabooDeedTags: z.array(z.string().min(1)).default(['act:desecration', 'act:oath_breach']),
-  defaultVirtueDeedTags: z.array(z.string().min(1)).default(['act:charity', 'act:atonement', 'act:protect_innocent']),
-  deityTenets: z.record(z.string(), DeityTenetProfileSchema).default({})
-});
-```
-- In `src/types/ruleset.types.ts`, add two optional hooks on `RulesetContract`:
-```ts
-export interface DeedEvaluationPayload {
-  readonly actorId: EntityId;
-  readonly targetEntityId?: EntityId | undefined;
-  readonly deedTags: ReadonlyArray<string>;
-  readonly severity: number;
-  readonly polarity: 'negative' | 'positive' | 'neutral';
-  readonly isKill?: boolean | undefined;
+/**
+ * Grants a single instance of `itemId` to `recipientId` and attempts to equip it immediately
+ * through the canonical `processEquipItemIntent` anatomical slot pipeline.
+ */
+export function grantAndEquipItemToActor(
+  state: GameState,
+  recipientId: EntityId,
+  itemId: string
+): {
+  readonly state: GameState;
+  readonly itemEntityId: EntityId | undefined;
+  readonly equipped: boolean;
+  readonly droppedOnGround: boolean;
+} {
+  const preInv = getComponent(state, recipientId, ComponentType.Inventory) as InventoryComponent | undefined;
+  const preCount = preInv?.items.length ?? 0;
+  const granted = grantItemToActorInventory(state, recipientId, itemId, 1);
+  if (granted.droppedOnGround) {
+    return { state: granted.state, itemEntityId: undefined, equipped: false, droppedOnGround: true };
+  }
+  const postInv = getComponent(granted.state, recipientId, ComponentType.Inventory) as InventoryComponent | undefined;
+  if (!postInv || postInv.items.length <= preCount) {
+    return { state: granted.state, itemEntityId: undefined, equipped: false, droppedOnGround: false };
+  }
+  const itemIdx = postInv.items.length - 1;
+  const itemEntityId = postInv.items[itemIdx];
+  if (itemEntityId === undefined) {
+    return { state: granted.state, itemEntityId: undefined, equipped: false, droppedOnGround: false };
+  }
+  const equipRes = processEquipItemIntent(granted.state, recipientId, itemIdx);
+  return {
+    state: equipRes.state,
+    itemEntityId,
+    equipped: equipRes.success,
+    droppedOnGround: false
+  };
 }
-
-export interface RulesetReligionDeedOutcome {
-  readonly favorDelta: number;
-  readonly violatedTabooId?: string | undefined;
-  readonly penanceAdded?: number | undefined;
-}
-
-export interface RulesetInvariantDeedBreach {
-  readonly trackId: string;
-  readonly reason: string;
-}
-
-// On RulesetContract:
-evaluateDeedAgainstReligion?(state: Readonly<GameState>, deed: DeedEvaluationPayload): RulesetReligionDeedOutcome | null;
-evaluateDeedAgainstInvariants?(state: Readonly<GameState>, deed: DeedEvaluationPayload): ReadonlyArray<RulesetInvariantDeedBreach>;
 ```
 
----
+#### 1D. `hydratePreparedSpellSlot` (`src/rulesets/dnd35e/magic/spellbook_actions.ts`)
+Add programmatic slot-seeding SPOC in `spellbook_actions.ts` (preserving `prepareSpellIntoSpecificSlot` / `prepareSpellIntoSlot` rest safety + 15-min world clock for gameplay commands):
 
-### Step 2 — Leaf SPOC `src/systems/social/secrets_hooks.system.ts` & `save.ts` Wiring
+```ts
+/**
+ * Programmatically seeds an available spell slot (for NPC caster hydration or live test setup)
+ * without requiring out-of-combat rest checks or advancing the world clock, while keeping
+ * `preparedSlots` and `preparedSpellIds` synchronized via `persistUpdatedSpellbookSlots`.
+ */
+export function hydratePreparedSpellSlot(
+  state: GameState,
+  actorId: EntityId,
+  classId: string,
+  spellId: string,
+  spellLevel: number,
+  options?: { readonly isDomainSlot?: boolean | undefined }
+): GameState {
+  const dndData = getDnD35EntityData(state, actorId);
+  const book = (dndData.spellbooksByClass ?? {})[classId];
+  if (!book) {
+    throw new Error(`Missing spellbook "${classId}" on actor #${actorId}`);
+  }
 
-Create **`src/systems/social/secrets_hooks.system.ts`** (strictly leaf-oriented, zero circular imports with `trade.ts` or `reputation.system.ts`):
-- `recordSecret(state, input): { state: GameState; secret: SecretRecord; newlyCreated: boolean }`
-  - Deterministically deduplicates unexposed secrets sharing `(subjectEntityId, accompliceEntityId, category)` within the same recent window, merging `knowerEntityIds` and bumping `severity` to `Math.max`.
-- `addSecretKnower(state, secretId, knowerId): { state: GameState; newlyLearned: boolean }`
-- `getKnownUnexposedSecretsAbout(state, knowerId, subjectId): ReadonlyArray<SecretRecord>`
-- `getAllSecretsInvolvingActor(state, actorId): ReadonlyArray<SecretRecord>`
-- `markSecretExposed(state, secretId, exposerId): { state: GameState; secret?: SecretRecord; newlyExposed: boolean }`
-  - Marks `secret.exposed = true`, `exposedAtTurn = state.globalTurn`, invalidates (`consumed: true`) any active `'blackmail'` hooks linked to `sourceSecretId === secretId`, and emits `GameEventType.SecretExposed`.
-- `grantHook(state, input): { state: GameState; hook: HookRecord; upgraded: boolean }`
-  - If holder already has an unconsumed hook against target from the same `sourceSecretId` or `origin`, upgrades `'weak' -> 'strong'` when applicable instead of duplicating; emits `GameEventType.HookAcquired`.
-- `isHookUsable(hook, currentTurn): boolean`
-  - Returns `!hook.consumed && (hook.expiresAtTurn === undefined || currentTurn < hook.expiresAtTurn) && (hook.cooldownUntilTurn === undefined || currentTurn >= hook.cooldownUntilTurn)`.
-- `getUsableHooksBetween(state, holderId, targetId): ReadonlyArray<HookRecord>`
-- `getStrongestUsableHook(state, holderId, targetId): HookRecord | undefined`
-  - Returns the strongest usable hook (`'strong'` preferred over `'weak'`). Used by `utils/trade.ts`, `procedural_dialogue.ts`, `dialogue.system.ts`, and `social_action_executor.ts`!
-- `consumeHook(state, hookId): { state: GameState; consumed: boolean; hook?: HookRecord }`
-  - For `'weak'` hooks: marks `consumed: true`.
-  - For `'strong'` hooks: keeps `consumed: false` and sets `cooldownUntilTurn = currentTurn + HOOK_STRONG_COOLDOWN_TURNS` (authentic CK3 strong-hook cadence!).
-- `collectSecretsAndHooksEntityIds(state, pushRef): void` & `pruneSecretsAndHooksOnSave(state, reachableEntityIds): GameState`
-  - Wired into `src/core/save.ts` alongside `collectDeceasedArchiveEntityIds` / `pruneDeceasedArchiveOnSave`, preserving archived deceased IDs and capping stored entries at `MAX_STORED_SECRETS` / `MAX_STORED_HOOKS`.
+  const hydrated = [...ensureHydratedClassSlots(state, actorId, book)];
+  const wantsDomain = options?.isDomainSlot === true;
+  const openIdx = hydrated.findIndex(
+    (s) =>
+      s.spellLevel === spellLevel &&
+      !s.expended &&
+      !s.preparedSpellId &&
+      (wantsDomain ? s.slotKind === 'domain' : s.slotKind !== 'domain')
+  );
+  if (openIdx >= 0) {
+    const target = hydrated[openIdx]!;
+    const prep = prepareOpenDnD35Slot(target, spellId, spellLevel, false);
+    if (prep.success) {
+      hydrated[openIdx] = prep.entry;
+      return persistUpdatedSpellbookSlots(state, actorId, dndData, classId, book, hydrated);
+    }
+  }
 
----
-
-### Step 3 — Religion & Invariant Deed Hooks + D&D 3.5e Cartridge Integration
-
-1. **`src/systems/religion.system.ts`:**
-   - Add `evaluateDeedAgainstActorReligion(state, deed)`:
-     - Only applies if `actorId` has a `ReligionComponent`.
-     - Consults `getActiveRuleset(state).evaluateDeedAgainstReligion?.(state, deed)` first; then overlays declarative `state.campaign.rules.religion` (`deityTenets[deityId]` + `defaultTabooDeedTags` / `defaultVirtueDeedTags`).
-     - Calls `recordTabooViolation` when a taboo tag matches (or `outcome.violatedTabooId` is returned), and `recordDeityFavorDelta` when a virtue tag matches or `favorDelta !== 0`.
-   - Add `classifyDeityFavorTier(religion: ReligionComponent | undefined): 'anathema' | 'disfavored' | 'neutral' | 'favored' | 'chosen'` helper shared by `procedural_dialogue.ts` and `utils/trade.ts`.
-
-2. **`src/systems/invariant_track.system.ts`:**
-   - Add `evaluateDeedAgainstInvariantTracks(state, deed)`:
-     - Reads active tracks via `getActorInvariantTracks(state, deed.actorId)`.
-     - Checks generic declarative `track.watchedDeedTags` against `deed.deedTags`.
-     - Invokes `getActiveRuleset(state).evaluateDeedAgainstInvariants?.(state, deed)` for ruleset-specific rules (`no_lethal_harm_on_living`, `no_lethal_harm_on_humanoids_or_helpless`, `no_evil_acts`).
-     - Calls `markInvariantTrackViolated(nextState, deed.actorId, trackId, reason)` for each newly breached track.
-
-3. **D&D 3.5e Cartridge (`src/rulesets/dnd35e/skills/attitude_projection.ts`, `src/rulesets/dnd35e/combat/invariant_enforcement.ts`, `src/rulesets/dnd35e/dnd35e_ruleset.ts`):**
-   - `evaluateDnD35eDeedAgainstReligion(state, deed)`: inspects actor's `DnD35EntityData.alignment` (e.g. Good actors committing `act:murder` / `act:harm_innocent` / `act:desecration` suffer taboo/favor loss; Lawful actors committing `act:theft` / `act:oath_breach` suffer favor loss; Good actors committing `act:charity` / `act:mercy` / `act:protect_innocent` gain favor; Evil actors inverting appropriately — zero hardcoded deity IDs!).
-   - `evaluateDnD35eDeedAgainstInvariants(state, deed)`: maps `act:murder` / `act:harm_innocent` / `act:desecration` / `act:evil_act` against active tracks carrying `no_lethal_harm_on_living`, `no_lethal_harm_on_humanoids_or_helpless`, or `allowedAlignments` containing only Good alignments (BoED Exalted vows).
-
----
-
-### Step 4 — Unified `evaluateWitnessedDeed` SPOC (`reputation.system.ts`) + Gossip & Investigation Bridge
-
-1. **`src/systems/reputation.system.ts`:**
-   - Implement **`findDeedWitnesses(state, deed)`**:
-     - Scans living, conscious non-actor entities within `radius = deed.witnessRadiusTiles ?? cfg.witnessRadiusTiles` (excluding `deed.actorId`, player actors for NPC-reaction witnesses, and slain `deed.targetEntityId` when `deed.isKill`).
-     - Uses `has3DLineOfSight` against `deed.coord`, `actorPos`, or `targetPos`.
-     - Returns all LoS observers (so `evaluateWitnessedDeed` can check each observer's faction, kin/social bonds, personal taboos, values, and secret-recording independently!).
-   - Implement **`evaluateWitnessedDeed(state, deed): EvaluateWitnessedDeedResult`**:
-     ```ts
-     export interface EvaluateWitnessedDeedResult {
-       readonly state: GameState;
-       readonly witnessIds: ReadonlyArray<EntityId>;
-       readonly disguiseBlockedPublicFallout: boolean;
-       readonly secretId?: string | undefined;
-     }
-     ```
-     - **Step A (Internal Actor Checks — run regardless of witnesses/disguise):**
-       - `evaluateDeedAgainstActorReligion(nextState, payload)` (deities see all!).
-       - `evaluateDeedAgainstInvariantTracks(nextState, payload)` (vows/oaths bind the actor internally!).
-     - **Step B (3D LoS Witness Sweep & `IdentityMaskComponent`):**
-       - Finds `witnessIds = deed.requireLoSWitnesses ? findDeedWitnesses(nextState, deed) : []`.
-       - If `deed.polarity === 'negative'` and witnesses exist and `actorMask` is intact, escalates suspicion; if still below `maxSuspicion`, logs suspicion warning, skips public standing & witness personal reactions, and returns `{ state, witnessIds, disguiseBlockedPublicFallout: true }`.
-     - **Step C (Per-Witness Personal Reactions — Kin/Bonds, Taboos, Values, Faction Allies, Virtues):**
-       - For each `witnessId`:
-         - **Kin / Positive Bond Amplification**: Queries `getSocialBonds(nextState, witnessId, deed.targetEntityId)` when `deed.targetEntityId !== undefined && deed.polarity === 'negative'`. If witness has a `BOND_ROLE_TAG_KIN` or `'spouse'` bond (`×2.0`) or positive bond (`lover`/`friend`/`sworn_friend`, `×1.5`) with the victim, applies amplified negative `OPINION_MOD_KIN_HARMED_ID`, increases `resentment`, appends personal grudge, and emits `ThoughtSlot.WitnessedKinHarmed` (even if witness belongs to a different faction!).
-         - **Personal Taboo & Value Evaluation**: Checks `PreferencesComponent.tabooTags` matching `deed.deedTags` (`OPINION_MOD_WITNESSED_TABOO_ID` + `ThoughtSlot.WitnessedTabooDeed`), and `MemoryComponent.values` mapped via `rules.psychology.valueTagBindings` (M201).
-         - **Faction-Allied Crime Reaction**: When `deed.targetFactionId` is present and witness is allied to `deed.targetFactionId` (or is the surviving victim) on a negative deed, applies `OPINION_MOD_WITNESSED_CRIME_ID` and grudge (preserving exact M204 parity!).
-         - **Positive / Virtuous Deed Reaction**: When `deed.polarity === 'positive'`, witnesses sharing faction or approving via `tagAffinities` / `values` receive `OPINION_MOD_WITNESSED_VIRTUE_ID`, `+respect`, and `ThoughtSlot.WitnessedVirtuousDeed`.
-     - **Step D (Faction Standing & Allied Ripple):**
-       - When `!deed.skipStandingPenalty` and `deed.targetFactionId` is set (and `!deed.requireLoSWitnesses || witnessIds.length > 0`), applies standing delta + `alliedFactionRippleRatio` cleanly via existing `adjustActorFactionStanding`.
-     - **Step E (Secrets & Gossip Queue):**
-       - If `deed.createSecretIfUnexposed === true` (or `deed.polarity === 'negative' && deed.severity >= DEFAULT_SECRET_MIN_SEVERITY && deed.secretCategory !== undefined`), records a `SecretRecord` via `recordSecret` with `[deed.actorId, ...(deed.targetEntityId ? [deed.targetEntityId] : []), ...witnessIds]` as knowers, and queues a `DEED_GOSSIP_RUMOR_RULE_ID` pending rumor linked to `secretId` (with `remainingDelay: 1`) into `nextState.pendingRumors` when witnesses exist!
-       - Emits `GameEventType.DeedWitnessed` onto `nextState.events`.
-   - Refactor **`applyReputationCrime(state, attackerId, victimId, isKill)`** to delegate directly to `evaluateWitnessedDeed(...)` while preserving every existing guard (`cfg.enabled`, `cfg.penalizeHostileFactions`, `cfg.attackStandingPenalty` / `cfg.killStandingPenalty`, `cfg.disguiseAttackSuspicionGain` / `cfg.disguiseKillSuspicionGain`).
-
-2. **`src/systems/gossip.system.ts`, `src/actions/dialogue.actions.ts`, `src/systems/investigation.system.ts`:**
-   - In `gossip.system.ts`:
-     - Handle `GameEventType.DeedWitnessed` in `getEventIdPlaceholder` / `getEventSourceArea`.
-     - Allow `item.ruleId === DEED_GOSSIP_RUMOR_RULE_ID` in `deliverPendingRumorsToArea` (just like `MACRO_WORLD_RUMOR_RULE_ID` at line 220!) so deed/secret rumors deliver automatically to eligible NPCs' `rumorPool` even in campaigns without bespoke `rumor_propagation.json` rules!
-     - When a rumor carrying `secretId` is delivered to an NPC's `rumorPool`, also call `addSecretKnower(nextState, rumor.secretId, entityId)`.
-   - In `dialogue.actions.ts` (`processGossipIntent`):
-     - When selecting a rumor from `npcMemory.rumorPool`: if a rumor has `secretId`, gate sharing behind URR `getWillingnessToShare(npcMemory) >= SECRET_GOSSIP_MIN_WILLINGNESS_TO_SHARE` (or active hook held by player against the NPC — hooks bypass reluctance!), and upon sharing, call `addSecretKnower(nextState, rumor.secretId, intent.entityId)` so the player now formally knows the secret and can confront or expose the subject!
-   - In `investigation.system.ts`:
-     - When `ClueDiscovered` has `implicatesEntityId`, call `recordSecret` (`category: 'scheme'`, `deedTags: ['act:conspiracy', 'act:scheme']`, `severity: 70`, `knowerEntityIds: [playerId, clueEvent.implicatesEntityId]`) so clues discovered on the Investigation Board become actionable blackmail/exposure leverage!
+  const fallbackIdx = hydrated.length;
+  const fallbackSlot: DnD35PreparedSlotEntry = {
+    slotId: `${classId}_L${spellLevel}_${wantsDomain ? 'D' : 'G'}_hydrated_${fallbackIdx}`,
+    slotIndex: fallbackIdx,
+    spellLevel,
+    slotKind: wantsDomain ? 'domain' : 'general',
+    preparedSpellId: spellId,
+    expended: false
+  };
+  return persistUpdatedSpellbookSlots(state, actorId, dndData, classId, book, [...hydrated, fallbackSlot]);
+}
+```
 
 ---
 
-### Step 5 — Social Actions (`confront_secret`, `expose_secret`, `call_in_hook`), Exclusivity Bridge, Diegetic Dialogue & Trade
+### Step 2: Create `tests/_helpers/` SPOC Harness (3 Modules)
 
-1. **`src/systems/social/social_action_executor.ts`:**
-   - Extend `ExecuteSocialActionOptions` with `readonly secretId?: string | undefined;` and `readonly useHookId?: string | undefined;`.
-   - Add 3 new declarative actions to `DEFAULT_SOCIAL_ACTIONS`:
-     - `confront_secret` (`Confront About Secret`, `skillId: 'intimidate'`, `baseDc: 14`, `patienceCost: 25`, `cooldownHours: 12`):
-       - Available in hub ONLY when `getKnownUnexposedSecretsAbout(state, initiatorId, targetId).length > 0`.
-       - On success: grants `HookRecord` (`origin: 'blackmail'`, `strength: secret.severity >= HOOK_STRONG_SEVERITY_THRESHOLD ? 'strong' : 'weak'`, `sourceSecretId: secret.secretId`), adds `OPINION_MOD_BLACKMAILED_ID` (`-25`), `+fear` (`+20`), `+resentment` (`+20`), and `ThoughtSlot.Blackmailed` on target!
-       - On failure: target defies the threat (`+resentment`, `-patience`).
-     - `expose_secret` (`Expose Secret Publicly`, `patienceCost: 0`, `cooldownHours: 0`):
-       - Available when `getKnownUnexposedSecretsAbout(state, initiatorId, targetId).length > 0`.
-       - Calls `markSecretExposed(nextState, secret.secretId, initiatorId)` and fires `evaluateWitnessedDeed` with `requireLoSWitnesses: false`, `createSecretIfUnexposed: false` so local NPCs & any aggrieved partner immediately react to the public scandal (plus `ThoughtSlot.SecretExposed` & `OPINION_MOD_SECRET_EXPOSED_ID` on target)!
-     - `call_in_hook` (`Press Leverage`, `patienceCost: 10`, `cooldownHours: 4`):
-       - Available when `getStrongestUsableHook(state, initiatorId, targetId) !== undefined`.
-       - Calls `consumeHook(nextState, hook.hookId)`:
-         - If target has `ComponentType.Agreement` (scheme minion!), compels full confession: removes `AgreementComponent`, sets `compromiseScore = 100`, emits `ClueDiscovered` implicating `agreement.mastermindId`, and records a scheme secret on the mastermind!
-         - Otherwise, compels compliance: shifts `sessionMarkupModifier` favorably (`-0.2` / `-0.35`), extracts any unshared secret rumor from `rumorPool`, and clears annoyance / boosts immediate cooperation!
-   - **Inline Hook Leverage in Social Checks (Step 7 of `executeSocialAction`):**
-     - If `options.useHookId` is supplied (and usable between `initiatorId` and `targetId`), consume the hook (`consumeHook`) and apply `HOOK_WEAK_SOCIAL_DC_BONUS` (`-5` DC / `+25` power) or `HOOK_STRONG_SOCIAL_DC_BONUS` (`-10` DC / `+50` power) to the social check!
-   - **Upgrade Step 12 (Exclusivity Breaches):**
-     - Route detected exclusivity breaches through `evaluateWitnessedDeed` (`deedTags: ['act:exclusivity_breach', 'act:infidelity', 'exclusivity:' + breach.dimension]`, `secretCategory: 'exclusivity_breach'`, `createSecretIfUnexposed: true`, `skipStandingPenalty: true`) so:
-       - Any 3D LoS third-party witness learns the `SecretRecord` and queues a gossip rumor (which can later leak to the player or betrayed partner!).
-       - If the aggrieved partner themselves is in LoS, their immediate betrayal/confrontation fires cleanly (preserving 100% M205 behavior!).
-
-2. **`src/systems/social/procedural_dialogue.ts` & `src/systems/dialogue.system.ts`:**
-   - Extend `buildDialogueContextFactBag` with:
-     - `listener.standingTier` (`'reviled' | 'distrusted' | 'neutral' | 'respected' | 'revered'`)
-     - `listener.deityFavorTier` (`'anathema' | 'disfavored' | 'neutral' | 'favored' | 'chosen'`) & `listener.hasPenanceDebt` (`boolean`)
-     - `speaker.isClergy` (`boolean`), `speaker.isGuard` (`boolean`) — purely tag/component-driven (`Rule #21`!)
-     - `rel.listenerHasSecretOnSpeaker` (`boolean`), `rel.speakerHasSecretOnListener` (`boolean`)
-     - `rel.listenerHasHookOnSpeaker` (`boolean`), `rel.listenerHookStrength` (`'' | 'weak' | 'strong'`), `rel.speakerHasHookOnListener` (`boolean`)
-   - Add diegetic Ruskin rules to `DEFAULT_DIALOGUE_POOLS`:
-     - Clergy same-deity greetings (`hasPenanceDebt: true` warning, `favored`/`chosen` blessing, `anathema` condemnation).
-     - Guard reactions (`standingTier === 'reviled'` stern warning, `'revered'` respectful salute).
-     - Hooked/blackmailed NPC nervous greeting (`rel.listenerHasHookOnSpeaker === true`) and smug blackmailer greeting (`rel.speakerHasHookOnListener === true`).
-     - Dedicated reply rules for `secret_confront_success`, `secret_confront_fail`, `secret_exposed`, `hook_called_in`, and `clergy_atonement_counsel`.
-   - In `dialogue.system.ts`:
-     - Surface `confront_secret`, `expose_secret`, and `call_in_hook` cleanly inside `[Social & Personal...]` (only when eligible!) with diegetic labels (e.g., `[Confront about secret: Caught in a secret liaison...]`, `[Expose secret publicly]`, `[Press Leverage (Weak/Strong)]`).
-     - When `npcEntityId` is same-deity clergy and listener has `penanceDebt > 0`, add a diegetic `[Seek Counsel on Atonement]` option in the hub root!
-   - In `social_consequences.ts`:
-     - Forward optional `secretId` and `useHookId` in `execute_social_action`, and add `evaluate_deed` consequence handler calling `evaluateWitnessedDeed`.
-
-3. **`src/utils/trade.ts` (`getTradePriceBreakdown`):**
-   - Check `getStrongestUsableHook(state, buyerEntityId, shopEntityId)`:
-     - `'strong'` $\rightarrow$ `multiplier -= HOOK_STRONG_TRADE_DISCOUNT` (`-20%`, annotation `'Strong Leverage (-20%)'`).
-     - `'weak'` $\rightarrow$ `multiplier -= HOOK_WEAK_TRADE_DISCOUNT` (`-10%`, annotation `'Leverage (-10%)'`).
-   - Check shared-deity piety when both `shopEntityId` and `buyerEntityId` carry `ReligionComponent` with identical `deityOrPatronId`:
-     - `buyerReligion.penanceDebt > 0 || favorTier === 'disfavored' || favorTier === 'anathema'` $\rightarrow$ `multiplier += DEITY_PENANCE_TRADE_MARKUP` (`+15%`, annotation `'Sacred Disfavor (+15%)'`).
-     - `favorTier === 'favored' || favorTier === 'chosen'` $\rightarrow$ `multiplier -= DEITY_FAVOR_TRADE_DISCOUNT` (`-10%`, annotation `'Divine Favor (-10%)'`).
+1. **`tests/_helpers/fixtures.ts`** *(replaces `tests/helpers.ts`)*:
+   - Fix `export const REPO_ROOT = join(__dirname, '..', '..');` (2 levels up from `tests/_helpers/`).
+   - Export `DEFAULT_TEST_RNG_SEED`, `loadCampaignFromDisk`, `buildGameState`, `makeRecordingDisplay`, `RecordedDraw`, `deepFreezeGameState`.
+   - Add `buildOpenArenaState(rulesetCampaign = 'dnd35e-crypt', options?: { width?: number; height?: number; tileId?: string }): { readonly state: GameState; readonly playerId: EntityId }`.
+2. **`tests/_helpers/dnd35e_live.ts`**:
+   - Authentic `Rule #22` wrappers delegating directly to `applyCharacterCreationToPlayer` & `applyLevelUpToActor`:
+     - `createLiveDnD35eActor(state, opts)` (creates/replaces player or NPC entity cleanly on open tile via `applyCharacterCreationToPlayer`).
+     - `levelUpActorTo(state, actorId, classId, targetHd, opts?)` (chronologically calls `applyLevelUpToActor` up to `targetHd`).
+     - `buildClericDraft(...)` (clean reusable draft helper).
+3. **`tests/_helpers/ui_dom.ts`**:
+   - Export `makeKeyEvent(key, opts?: Partial<KeyboardEventInit>): KeyboardEvent` with consistent typing across UI/input tests.
 
 ---
 
-### Step 6 — Developer Debug Overlay (`src/rendering/ui/modals/DebugOverlay.tsx`)
+### Step 3: Domain Directory Reorganization, Helper Migration & 12 Merges (`101 → 88` files)
 
-- Add a dedicated **Standing, Piety, Invariants, Secrets & Hooks** section inside `DebugOverlay.tsx` (strictly rendered only when `debugModeEnabled === true`):
-  - Per-cursor actor (and Player summary): `factionStandings` key/values, `ReligionComponent` (`deityOrPatronId`, `favorScore`, `penanceDebt`, `taboosViolated`), and `InvariantTrackComponent` (`trackId`, `status`, `violationReason`).
-  - Global `Secrets Registry (${count})`: lists every `SecretRecord` (`secretId`, subject, category, severity, `EXPOSED`/`HIDDEN`, knower IDs, summary).
-  - Global `Hooks Registry (${count})`: lists every `HookRecord` (`hookId`, holder $\rightarrow$ target, `WEAK`/`STRONG`, origin, active/consumed/cooldown status, label).
-- Verify `src/rendering/inspect_tooltip.ts` exposes **ZERO** raw standing, piety, secret, or hook numbers to normal players.
+Execute in **3 verified batches** so any import or isolation issue is caught immediately:
+
+1. **Batch 3A — `tests/core/` (`14 → 11`), `tests/world/` (`12 → 11`), `tests/combat/` (`7 → 7`):**
+   - Move/rename files into `tests/core/`, `tests/world/`, `tests/combat/` per Section 4 of `research_notes.md`.
+   - Execute the **4 merges**:
+     - `ruleset_registry` + `ruleset_invariants` → `tests/core/ruleset_contract.test.ts`
+     - `area_transition_integrity` + `floor_transition_entity_id_and_loader` → `tests/core/area_transitions_and_loader.test.ts`
+     - `protocol_keys_and_dr_bypass` + `phase52_m199_protocol_hygiene` → `tests/core/protocol_keys_and_hygiene.test.ts`
+     - `legends_worldgen` + `macro_world_worker` → `tests/world/macro_world_and_legends.test.ts`
+   - Update imports (`../../src/`, `../../scripts/`, `../_helpers/fixtures.ts`), replace `setMapTileAt` with `setTileIdAt(state.map, ...)`, replace local `getPlayerId` with `getPlayerEntityId`.
+   - Run `bun test` — verify **643** pass, 0 fail.
+
+2. **Batch 3B — `tests/social/` (`7 → 6`), `tests/ai/` (`3 → 3`), `tests/economy/` (`1 → 1`), `tests/ui/` (`15 → 12`):**
+   - Move/rename files into `tests/social/`, `tests/ai/`, `tests/economy/`, `tests/ui/`.
+   - Execute the **3 merges** (4 file reductions):
+     - `psychology_engine` + `phase53_m201_registries_psychology_spoc` → `tests/social/psychology_needs_registries.test.ts`
+     - `canvas_mount` + `renderer` + `viewport_resize` → `tests/ui/canvas_renderer_viewport.test.ts`
+     - `ui_runtime_mount` + `ui_primitives_focus` → `tests/ui/ui_runtime_primitives.test.tsx`
+   - Update imports (`../../src/`, `../../scripts/`, `../_helpers/{fixtures,ui_dom}.ts`), replace local `getPlayerId`/`findPlayerId` with `getPlayerEntityId`, local `makeKeyEvent` with `tests/_helpers/ui_dom.ts`, local `buildOpenArenaState` with `tests/_helpers/fixtures.ts`.
+   - Run `bun test` — verify **643** pass, 0 fail.
+
+3. **Batch 3C — `tests/dnd35e/{character_builder,combat,magic,morality_vows,bestiary_benchmarks}/` (`42 → 37`) + Evict `tests/helpers.ts`:**
+   - Move/rename files into the 5 `tests/dnd35e/*/` subdomains.
+   - Execute the **5 merges**:
+     - `dnd35e_feats_m114` + `dnd35e_feat_mechanics_fixes` → `tests/dnd35e/character_builder/feats_registry_and_mechanics.test.ts`
+     - `dnd35e_equipment_m115` + `dnd35e_m115_1` → `tests/dnd35e/combat/equipment_and_strike_modifiers.test.ts`
+     - `dnd35e_m116_spells` + `dnd35e_m117_spells` → `tests/dnd35e/magic/srd_grimoire_and_domains.test.ts`
+     - `phase51_phaseE1_incarnum` + `phase51_phaseE2_incarnum_ui` → `tests/dnd35e/magic/incarnum_engine_and_ui.test.tsx`
+     - `phase51_phaseE3_psionics` + `phase51_phaseE4_psionics_ui` → `tests/dnd35e/magic/psionics_engine_and_ui.test.tsx`
+   - Update 2-level relative imports (`../../../src/`, `../../_helpers/{fixtures,dnd35e_live}.ts`).
+   - Replace exact-duplicate local helpers: `giveAndEquipItem` → `grantAndEquipItemToActor`, `findOpenNeighborTile` → `findOpenAdjacentTile`, `setPreparedSpellOnActor` → `hydratePreparedSpellSlot`, `getPlayerId` → `getPlayerEntityId`, `buildOpenArenaState` → `tests/_helpers/fixtures.ts`, and matching `createRealPlayerEntity` / `levelUpActorTo` → `tests/_helpers/dnd35e_live.ts`.
+   - Remove legacy `tests/helpers.ts` once zero callers remain.
+   - Run `bun test` — verify **643** pass across **88** files, `>= 11,165` assertions, 0 fail.
 
 ---
 
-### Step 7 — Live-Pipeline Verification (`Rule #22`), SSOT Sync & Docs
+### Step 4: Author 4 Cross-Concern Integration Suites (`tests/integration/`)
 
-1. **Author `tests/phase54_m206_deeds_secrets_hooks.test.ts` (`Rule #22` live-pipeline):**
-   - Test 1 — **Unified `evaluateWitnessedDeed` SPOC & Kin-Harm Vengeance:** Living actors in a real `dnd35e-crypt` / `default` state; attacking/killing a victim witnessed by a cross-faction spouse/kin amplifies opinion penalty, adds `ThoughtSlot.WitnessedKinHarmed`, appends grudge, and emits `DeedWitnessed`; disguise mask shields public standing until blown while still updating actor's own religion & vows.
-   - Test 2 — **Deity Piety, Taboo Violations & Vow Invariant Breaches:** Witnessed & unwitnessed `act:desecration` / `act:murder` triggers `recordTabooViolation` (`penanceDebt > 0`, `favorScore < 0`) and breaks an active `InvariantTrackEntry` (calling `onActorInvariantStateChanged`); praying at a sacred shrine atones penance; `act:charity` grants favor & witness `witnessed_virtue`.
-   - Test 3 — **Exclusivity Breach $\rightarrow$ Third-Party Secret $\rightarrow$ Gossip $\rightarrow$ Blackmail Hook:** Married NPC caught in an affair by a third-party LoS witness generates a `SecretRecord`, propagates via `gossip.system.ts` + `processGossipIntent` (respecting URR willingness to share), enables `[Confront about secret]` via `executeSocialAction` to mint a `HookRecord`, and `[Expose Secret]` broadcasts scandal & invalidates blackmail hooks.
-   - Test 4 — **Hook Leverage Consumers (Social DC, Shop Discount & Scheme Compliance):** Weak hook consumed for DC bonus (`useHookId`) vs. Strong hook entering cooldown; active hook applying `-10%` / `-20%` discount in `getTradePriceBreakdown`; `call_in_hook` compelling a scheme minion (`AgreementComponent`) to confess and emit `ClueDiscovered`; `ClueDiscovered` in `investigation.system.ts` creating a scheme `SecretRecord`.
-   - Test 5 — **Diegetic Feedback, Debug Overlay & Save v2 Round-Trip:** Clergy/guard/blackmailed greetings reflect piety/standing/hooks diegetically with zero raw numbers in `inspect_tooltip.ts`; `DebugOverlay.tsx` (SSR render) displays full Standing/Piety/Secrets/Hooks breakdown; `serializeGameState` / `deserializeGameState` round-trips `socialSecrets` & `socialHooks` cleanly with ID-collision safety and save pruning.
-2. **Documentation & SSOT Parity:**
-   - Register `src/systems/social/secrets_hooks.system.ts` in `docs/ssot/ssot_console.json`, update modified module descriptions in `docs/ssot/ssot_console.json` & `docs/ssot/ssot_dnd35e.json`, run `bun scripts/map-codebase.ts`.
-   - Update `docs/ARCHITECTURE.md` (§9.49), `docs/DECISIONS.md`, and mark Milestone 206 `[x]` in `docs/MILESTONES.md`.
-   - Run full 8-stage `./verify.sh` pipeline (0 errors across typecheck, format, lint, arch, deadcode, tests, build, validator).
+Using `tests/_helpers/` and `src/` SPOCs exclusively (`Rule #22`):
+1. **`tests/integration/social_stealth_deeds_save.test.ts`** — Masked actor commits witnessed crime under `IdentityMaskComponent` → Secret + URR-gated gossip → `expose_secret` links identity, deducts standing, records Religion taboo/penance → `[Seek Counsel on Atonement]` + `prayAtAltarOrShrine` → Shared-deity merchant pricing → Save `v3` round-trip.
+2. **`tests/integration/combat_3d_friendly_fire_social.test.ts`** — Multi-Z 3D LoS & elevation AoE blast → Friendly-Fire SPOC + 3-strike companion betrayal → `SocialGraphComponent` grudge + `ThoughtSlot.HitByFriendlyFire` → `resolveEffectiveActorAttitude` hostility → Procedural Ruskin Dialogue Hub shift.
+3. **`tests/integration/dnd35e_vow_revocation_resurrection_social.test.ts`** — Live D&D 3.5e Exalted Vow actor (`applyCharacterCreationToPlayer` / `applyLevelUpToActor`) + bonded companion → Witnessed lethal violation → `InvariantTrackComponent` `'violated'` + live DAG AC/save bonus revocation → Companion death → `GameState.deceasedActors` → Vow atonement + `restoreDeceasedActorToWorld` exact-ID resurrection continuity.
+4. **`tests/integration/world_schedule_catchup_determinism.test.ts`** — Dual-seed identical execution across multi-hour `advanceWorldTimeBulk`, offscreen `ScheduleComponent` place-anchor catch-up vs in-FOV non-teleportation, `NeedsComponent` monotonic sync, `processChangeAreaIntent` round-trip, and byte-identical `serializeGameState` determinism.
 
 ---
 
-## 5. Locked Decisions (Confirmed by User)
+### Step 5: Full Verification, SSOT Registry Sync & Documentation
 
-1. **Save Schema `v3` (Zero Retrocompatibility):** Bump `CURRENT_SAVE_SCHEMA_VERSION = 3` and `MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 3` in `src/constants/save.constants.ts`; reject `< 3` saves cleanly via `IncompatibleSaveVersionError`.
-2. **Configurable Hook Timers (`rules.social`):** Add `weakHookDurationDays` (default `4` days) and `strongHookCooldownDays` (default `2` days) to `SocialRulesConfigSchema` (converted via `getTurnsPerDay`). Weak hooks are single-use; Strong hooks are reusable after cooldown and break only if their underlying secret is exposed.
-3. **Decoupled Relational Pricing (Option 1 + 2):** Keep `src/utils/trade.ts` strictly decoupled from `secrets_hooks.system.ts` and `religion.system.ts`. Passive hook pressure flows organically through existing `SocialGraphComponent` axes (`fear` for blackmail, `debt` for favors/oaths/debts), active hook spend routes through `call_in_hook` (`sessionMarkupModifier`) and Trade Haggle / `executeSocialAction` DC bonuses, and shared-deity piety flows once through `computeDirectedOpinion` (`opinion_calculator.ts`) $\rightarrow$ `resolveEffectiveActorAttitude` $\rightarrow$ D&D 3.5e & Classic attitude-based trade pricing!
+1. Update `docs/ssot/ssot_console.json` & `docs/ssot/ssot_dnd35e.json` descriptions where new SPOC exports were added (`ecs_core.ts`, `ecs.ts`, `map_accessor.ts`, `inventory.system.ts`, `spellbook_actions.ts`), then regenerate `docs/SSOT_CONSOLE.md` and `docs/SSOT_DND35E.md` via `bun scripts/map-codebase.ts`.
+2. Run full `./verify.sh` (all **8/8 stages** must pass: `tsc --noEmit`, `format`, `lint`, `lint:arch`, `lint:filelength`, `lint:deadcode`, `bun test` across **92** suites / `>= 647` tests, `build`, `run-validator.ts`).
+3. Mark **Milestone 207** `[x]` / `✅` in `docs/MILESTONES.md`, update `docs/ARCHITECTURE.md` briefly if noting `getPlayerEntityId` / `findOpenAdjacentTile` / `grantAndEquipItemToActor` SPOCs, and confirm `git status` shows zero changes under `docs/dnd35e/` or `.dsh-tmp/`.

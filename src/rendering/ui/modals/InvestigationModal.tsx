@@ -11,7 +11,7 @@ import {
   type InvestigationFilterDefinition,
   type InvestigationFilterId
 } from '../../../constants/investigation_filter.constants.ts';
-import { getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { getComponent, resolveEntityDisplayName, getPlayerEntityId } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import {
@@ -60,7 +60,7 @@ export function InvestigationModal(): JSX.Element | null {
     return null;
   }
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
 
   const filter = getInvestigationFilter(filterId);

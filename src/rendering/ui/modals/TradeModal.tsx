@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { getComponent, resolveEntityDisplayName, getPlayerEntityId } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { getActiveRuleset } from '../../../rulesets/registry.ts';
@@ -51,7 +51,7 @@ export function TradeModal(): JSX.Element | null {
   }
 
   const npcId = state.activeTrade.npcEntityId;
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) return null;
 
   const shop = getComponent(state, npcId, ComponentType.Shop) as ShopComponent | undefined;

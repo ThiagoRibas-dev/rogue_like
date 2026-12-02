@@ -1,3 +1,4 @@
+import { isPlayerEntity } from './ecs.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -85,7 +86,7 @@ function classifyPresentationComponentDiff(prev: GameState, next: GameState): Co
 
   let playerId: EntityId | undefined;
   for (const id of next.entities) {
-    if (next.components.get(id)?.[ComponentType.Player] !== undefined) {
+    if (isPlayerEntity(next, id)) {
       playerId = id;
       break;
     }

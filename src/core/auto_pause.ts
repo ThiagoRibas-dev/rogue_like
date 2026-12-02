@@ -1,8 +1,7 @@
-import { getComponent } from './ecs.ts';
+import { isPlayerEntity } from './ecs.ts';
 import { getSettings } from './settings.ts';
 import { addMessage, MessageLogCategory } from '../systems/message.system.ts';
 import { type EntityId, type GameState, EngineMode } from '../types/game-state.types.ts';
-import { ComponentType } from '../types/components.types.ts';
 import { AUTOPAUSE_REASON_LABELS, type AutoPauseReason } from '../constants/autopause.constants.ts';
 import { detectAutoPauseSignals } from './auto_pause_signals.ts';
 
@@ -25,7 +24,7 @@ export { resetAutoPauseTracking } from './auto_pause_signals.ts';
  * @returns The resulting state, paused and with sighting events appended when applicable.
  */
 export function evaluateAutoPause(before: GameState, after: GameState, actorEntityId: EntityId): GameState {
-  const isPlayerAction = getComponent(after, actorEntityId, ComponentType.Player) !== undefined;
+  const isPlayerAction = isPlayerEntity(after, actorEntityId);
   if (!isPlayerAction) return after;
   if (after.engineMode !== EngineMode.RTwP) return after;
   if (after.rtwpState.paused) return after;

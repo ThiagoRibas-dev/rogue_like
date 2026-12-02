@@ -1,4 +1,11 @@
-import { collectOwnedEntityIds, getComponent, queryEntities, updateSpatialIndex } from '../core/ecs.ts';
+import {
+  collectOwnedEntityIds,
+  getComponent,
+  queryEntities,
+  updateSpatialIndex,
+  getPlayerEntityId,
+  isPlayerEntity
+} from '../core/ecs.ts';
 import { computeFOV } from '../map/fov.ts';
 import {
   getMapCenterFallbackCoord,
@@ -68,7 +75,7 @@ export function updateExploredTiles(state: GameState): GameState {
  */
 export function getVisibleHostileEntityIds(state: GameState): ReadonlyArray<EntityId> {
   const visible: EntityId[] = [];
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
 
   for (const entityId of state.entities) {
     if (entityId === playerId) continue;
@@ -393,7 +400,7 @@ export function processChangeAreaIntent(
   const msg = `You travel to ${targetAreaId}.`;
   nextState = addMessage(nextState, msg, MessageLogCategory.System);
 
-  if (getComponent(nextState, entityId, ComponentType.Player)) {
+  if (isPlayerEntity(nextState, entityId)) {
     nextState = processQuestEvent(nextState, 'explore', targetAreaId, 1);
   }
 

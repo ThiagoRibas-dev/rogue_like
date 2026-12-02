@@ -2,8 +2,8 @@ import {
   addComponent,
   consumeResourcePool,
   getComponent,
-  queryEntities,
-  resolveEntityDisplayName
+  resolveEntityDisplayName,
+  getPlayerEntityId
 } from '../../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
@@ -206,7 +206,7 @@ export function getPersistedMonsterLoreTraits(
   state: Readonly<GameState>,
   targetEntityId: EntityId
 ): ReadonlyArray<string> | null {
-  const playerEntityId = queryEntities(state as GameState, [ComponentType.Player])[0];
+  const playerEntityId = getPlayerEntityId(state);
   if (playerEntityId === undefined) return null;
 
   const targetDnd = resolveEntityDnD35Data(state as GameState, targetEntityId);

@@ -7,7 +7,7 @@
 import type { JSX } from 'preact';
 import { useCallback, useState } from 'preact/hooks';
 import { buildPoolEffectId, CONSOLE_EFFECT_ID_PREFIX } from '../../../../constants/protocol_keys.constants.ts';
-import { getComponent } from '../../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../../core/ecs.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { DND35E_INCARNUM_KEY } from '../../../../rulesets/dnd35e/constants/protocol_keys.constants.ts';
@@ -19,7 +19,6 @@ import {
   type QuickcastPsionicTile,
   type QuickcastSpellTile
 } from '../../../../rulesets/dnd35e/ui/dnd35e_quickcast_model.ts';
-import { ComponentType } from '../../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../../types/game-state.types.ts';
 import { IntentType } from '../../../../types/intents/intent.enum.ts';
 import { closeCartridgeModal } from '../../cartridge_ui_registry.ts';
@@ -83,7 +82,7 @@ export function DnD35eQuickcastOverlay({ state }: DnD35eQuickcastOverlayProps): 
     markAllDomainsDirty();
   }, [state]);
 
-  const playerId = state.entities.find((id) => getComponent(state, id, ComponentType.Player) !== undefined);
+  const playerId = getPlayerEntityId(state);
   if (playerId === undefined) {
     return (
       <ModalShell title="Quickcast Spells" size="lg" showHelpHint onClose={handleClose}>
