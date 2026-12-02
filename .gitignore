@@ -64,3 +64,6 @@ ai-prompt-kit/
 
 # AI Studio IDE runtime metadata
 .aistudio/
+
+# Reversible documentation cleanup quarantine
+.trash/

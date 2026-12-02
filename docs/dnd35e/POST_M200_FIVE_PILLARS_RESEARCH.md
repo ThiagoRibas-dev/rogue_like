@@ -141,7 +141,7 @@ Supporting tech: chunk streaming and IndexedDB deltas (M174–175), `worldgen_co
 
 ### Baseline
 - **Verified counts:** **1,013** ruleset JSON files under `public/data/rulesets/dnd35e/` (31 classes, 33 conditions, 15 creature types, 22 domains, 150 feats, 255 items, 10 maneuvers, 16 psionic powers, 91 races/monsters, 51 skills, 1 skill trick, 4 soulmelds, 294 spells, 20 subtypes, 16 templates), plus the L20 benchmark suite (F.4/F.5), protocol-key registry, and validator parity.
-- **Verified intake reference:** `docs/dnd35e/catalogue/` does **not** exist in this repo; the authoritative intake corpus is `docs/dnd35e/compendium/` (**11** core classes, **975** monsters across `under_1`/`cr_1`..`cr_57`/`template`, **4,617** spells) alongside ~120 SRD mechanics specs in `docs/dnd35e/rules/` (see §J.5).
+- **Verified intake reference:** `docs/dnd35e/corpus/catalogue/` does **not** exist in this repo; the authoritative intake corpus is `docs/dnd35e/corpus/compendium/` (**11** core classes, **975** monsters across `under_1`/`cr_1`..`cr_57`/`template`, **4,617** spells) alongside ~120 SRD mechanics specs in `docs/dnd35e/corpus/rules/` (see §J.5).
 
 ### Approach
 1. **Audit first**: diff the catalogue against implemented JSON, and produce a *prioritized gap list* (classes, prestige classes, spells, monsters, items, feats) plus a *known-bug list* from tests/play-testing.
@@ -460,13 +460,13 @@ Design drawn from Stardew (map-scoped schedules + teleport when unobserved), Sky
   2. `src/systems/map.system.ts:360` (`applyAnalyticalActiveGridCatchUp` on area re-entry using `savedTargetArea.lastVisitedTurn`)
   3. `src/systems/world_time_skip.ts:129, 274, 341` (`applyAnalyticalActiveGridCatchUp` during rest/wait/camp time skips)
 
-### J.5 Pillar 5 Content Baseline (`docs/dnd35e/compendium/` vs `public/data/rulesets/dnd35e/`)
-| Domain | Implemented JSON (`public/data/rulesets/dnd35e/`) | Reference Corpus (`docs/dnd35e/compendium/`) | Notes |
+### J.5 Pillar 5 Content Baseline (`docs/dnd35e/corpus/compendium/` vs `public/data/rulesets/dnd35e/`)
+| Domain | Implemented JSON (`public/data/rulesets/dnd35e/`) | Reference Corpus (`docs/dnd35e/corpus/compendium/`) | Notes |
 |---|---|---|---|
 | **Classes** | **31** | 11 core PHB `.md` | Already ahead of core PHB (includes prestige/splat classes). |
 | **Races / Monsters** | **91** | **975** `.md` (`under_1`, `cr_1`..`cr_57`, `template`) | Largest content gap; prioritize by unified-campaign regional CR bands. |
 | **Spells** | **294** | **4,617** `.md` | Prioritize core PHB levels 0–9 + region-signature monster/caster spells. |
-| **Other Implemented** | 150 feats, 255 items, 51 skills, 33 conditions, 22 domains, 20 subtypes, 16 templates, 16 psionic powers, 15 creature types, 10 maneuvers, 4 soulmelds, 1 skill trick | ~120 SRD rule specs in `docs/dnd35e/rules/` | Total: **1,013** ruleset JSON files. |
+| **Other Implemented** | 150 feats, 255 items, 51 skills, 33 conditions, 22 domains, 20 subtypes, 16 templates, 16 psionic powers, 15 creature types, 10 maneuvers, 4 soulmelds, 1 skill trick | ~120 SRD rule specs in `docs/dnd35e/corpus/rules/` | Total: **1,013** ruleset JSON files. |
 
 ---
 

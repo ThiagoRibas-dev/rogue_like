@@ -1,0 +1,59 @@
+# Strand of Prayer Beads
+*(Source: Wondrous Items)*
+
+This item appears to be a
+normal string of prayer beads until the owner casts a divine
+spell. Once that occurs, the owner instantly knows the powers of
+the prayer beads and how to activate them.
+
+Each strand includes two or more special beads, each with a
+different magic power.
+
+| Special Bead Type    | Special Bead Ability                                                                                                                                                                                     |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bead of blessing     | Wearer can cast bless.                                                                                                                                                                                   |
+| Bead of healing      | Wearer can cast his choice of cure serious wounds, remove blindness/deafness, or remove disease.                                                                                                         |
+| Bead of karma        | Wearer casts his spells at +4 caster level. Effect lasts 10 minutes.                                                                                                                                     |
+| Bead of smiting      | Wearer can cast chaos hammer, holy smite, order’s wrath, or unholy blight (Will DC 17 partial).                                                                                                          |
+| Bead of summons      | Summons a powerful creature of appropriate alignment from the Outer Planes (an angel, devil, etc.) to aid the wearer for one day. (If the wearer uses the bead of summons to summon a deity’s emissary frivolously, the deity takes that character’s items and places a geas upon him as punishment in the very least.) |
+| Bead of wind walking | Wearer can cast wind walk.                                                                                                                                                                               |
+
+A lesser strand of prayer beads has a bead of blessing and a
+bead of healing. A strand of prayer beads has a bead of healing,
+a bead of karma, and a bead of smiting. A greater strand of
+prayer beads has a bead of healing, a bead of karma, a bead of
+summons, and a bead of wind walking.
+
+Each special bead can be used once per day, except for the
+bead of summons, which works only once and then becomes
+nonmagical. The beads of blessing, smiting, and wind walking
+function as spell trigger items; the beads of karma and summons
+can be activated by any character capable of casting divine
+spells. The owner need not hold or wear the strand of prayer
+beads in any specific location, as long as he carries it
+somewhere on his person.
+
+The power of a special bead is lost if it is removed from the
+strand. Reduce the price of a strand of prayer beads that is
+missing one or more beads by the following amounts: bead of
+blessing –600 gp, bead of healing –9,000 gp, bead of
+karma –20,000 gp, bead of smiting –16,800 gp, bead of
+summons –20,000 gp, bead of wind walking –46,800
+gp.
+
+Faint, moderate or strong (many schools); CL 1st (blessing),
+5th (healing), 7th (smiting), 9th (karma), 11th (wind walking),
+17th (summons); Craft Wondrous Items and one of the following
+spells per bead, as appropriate: bless (blessing); cure serious
+wounds, remove blindness/ deafness, or remove disease (healing);
+righteous might (karma); gate (summons); chaos hammer, holy
+smite, order’s wrath, or unholy blight (smiting), wind walk
+(wind walking); Price 9,600 gp (lesser), 25,800 gp (standard),
+95,800 gp (greater).
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 magic-items-wi.md
+- Original source: SRD Website

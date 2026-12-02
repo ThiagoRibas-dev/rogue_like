@@ -1,0 +1,21 @@
+# Creature Types — Implemented Registry
+
+Reverse catalogue partition of [Implemented Game Content](../GAME_CONTENT.md). Artifacts: **15**. All rows already exist in the game, so primitive readiness is **N/A**; mechanical evidence is not a full-parity certification.
+
+| Artifact | Mechanical evidence | Compendium coverage | Data notes |
+| :--- | :--- | :--- | :--- |
+| Aberration (`aberration`)(<../../../../../public/data/rulesets/dnd35e/creature_types/aberration.json>) | hitDie:d8; BAB:three_quarters; saves:poor/poor/good; skillPoints:2; traitBundles[1]; defaultTraits[1]; physiology[3 fields] | N/A — no compendium tree | — |
+| Animal (`animal`)(<../../../../../public/data/rulesets/dnd35e/creature_types/animal.json>) | hitDie:d8; BAB:three_quarters; saves:good/good/poor; skillPoints:2; traitBundles[1]; defaultTraits[2]; physiology[3 fields] | N/A — no compendium tree | — |
+| Construct (`construct`)(<../../../../../public/data/rulesets/dnd35e/creature_types/construct.json>) | hitDie:d10; BAB:three_quarters; saves:poor/poor/poor; skillPoints:2; traitBundles[1]; immunities[9]; defaultTraits[2]; physiology[3 fields] | N/A — no compendium tree | — |
+| Dragon (`dragon`)(<../../../../../public/data/rulesets/dnd35e/creature_types/dragon.json>) | hitDie:d12; BAB:full; saves:good/good/good; skillPoints:6; traitBundles[1]; immunities[2]; defaultTraits[2]; physiology[3 fields] | N/A — no compendium tree | — |
+| Elemental (`elemental`)(<../../../../../public/data/rulesets/dnd35e/creature_types/elemental.json>) | hitDie:d8; BAB:three_quarters; saves:good/good/poor; skillPoints:2; traitBundles[1]; immunities[6]; defaultTraits[1]; physiology[3 fields] | N/A — no compendium tree | — |
+| Fey (`fey`)(<../../../../../public/data/rulesets/dnd35e/creature_types/fey.json>) | hitDie:d6; BAB:half; saves:poor/good/good; skillPoints:6; traitBundles[1]; defaultTraits[1]; physiology[3 fields] | N/A — no compendium tree | — |
+| Giant (`giant`)(<../../../../../public/data/rulesets/dnd35e/creature_types/giant.json>) | hitDie:d8; BAB:three_quarters; saves:good/poor/poor; skillPoints:2; traitBundles[1]; defaultTraits[1]; physiology[3 fields] | N/A — no compendium tree | — |
+| Humanoid (`humanoid`)(<../../../../../public/data/rulesets/dnd35e/creature_types/humanoid.json>) | hitDie:d8; BAB:three_quarters; saves:good/poor/poor; skillPoints:2; physiology[3 fields] | N/A — no compendium tree | — |
+| Magical Beast (`magical_beast`)(<../../../../../public/data/rulesets/dnd35e/creature_types/magical_beast.json>) | hitDie:d10; BAB:full; saves:good/good/poor; skillPoints:2; traitBundles[1]; defaultTraits[2]; physiology[3 fields] | N/A — no compendium tree | — |
+| Monstrous Humanoid (`monstrous_humanoid`)(<../../../../../public/data/rulesets/dnd35e/creature_types/monstrous_humanoid.json>) | hitDie:d8; BAB:full; saves:poor/good/good; skillPoints:2; traitBundles[1]; defaultTraits[1]; physiology[3 fields] | N/A — no compendium tree | — |
+| Ooze (`ooze`)(<../../../../../public/data/rulesets/dnd35e/creature_types/ooze.json>) | hitDie:d10; BAB:three_quarters; saves:poor/poor/poor; skillPoints:2; traitBundles[1]; immunities[8]; defaultTraits[2]; physiology[3 fields] | N/A — no compendium tree | — |
+| Outsider (`outsider`)(<../../../../../public/data/rulesets/dnd35e/creature_types/outsider.json>) | hitDie:d8; BAB:full; saves:good/good/good; skillPoints:8; traitBundles[1]; defaultTraits[1]; physiology[3 fields] | N/A — no compendium tree | — |
+| Plant (`plant`)(<../../../../../public/data/rulesets/dnd35e/creature_types/plant.json>) | hitDie:d8; BAB:three_quarters; saves:good/poor/poor; skillPoints:2; traitBundles[1]; immunities[6]; defaultTraits[1]; physiology[3 fields] | N/A — no compendium tree | — |
+| Undead (`undead`)(<../../../../../public/data/rulesets/dnd35e/creature_types/undead.json>) | hitDie:d12; BAB:half; saves:poor/poor/good; skillPoints:4; traitBundles[1]; immunities[10]; defaultTraits[1]; physiology[3 fields] | N/A — no compendium tree | — |
+| Vermin (`vermin`)(<../../../../../public/data/rulesets/dnd35e/creature_types/vermin.json>) | hitDie:d8; BAB:three_quarters; saves:good/poor/poor; skillPoints:2; traitBundles[1]; immunities[1]; defaultTraits[1]; physiology[3 fields] | N/A — no compendium tree | — |

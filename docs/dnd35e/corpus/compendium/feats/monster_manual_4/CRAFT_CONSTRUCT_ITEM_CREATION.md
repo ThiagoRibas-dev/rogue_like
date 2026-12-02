@@ -1,0 +1,18 @@
+# CRAFT CONSTRUCT [ITEM CREATION]
+*(Source: monster_manual_4)*
+
+A creature with this feat can create golems and other magic automatons that obey its orders.
+
+**Prerequisites:** Craft Magic Arms and Armor, Craft Wondrous Item.
+
+**Benefit:** The creature can create any construct whose prerequisites it meets. Enchanting a construct takes one day for each 1,000 gp in its
+market price. To enchant a construct, a spcllcaster must spend 1/25 the item’s price in XP and use up raw materials costing half of this price.
+The creature can repair constructs that have taken damage. In one day of work, the creature can repair up to 20 points of damage by expending 50 gp
+per point of damage repaired. A newly created construct has average hit points for its Hit Dice.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 noncore-featsmm4.md
+- Original source: SRD Website

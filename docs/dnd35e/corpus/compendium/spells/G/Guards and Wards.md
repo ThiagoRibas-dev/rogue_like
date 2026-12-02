@@ -1,0 +1,56 @@
+# Guards and Wards
+
+*(Abjuration — Player’s Handbook 3.0 211; Player’s Handbook 3.5 237)*
+
+- **Level:** Anagakok 6, Beholder Mage 6, Chameleon 6, Court Herald 6, Deathwalker 6, Fleshcrafter 6, Greed 6, Sha’ir 6, Sorcerer/Wizard 6, Soul Reaper 6, Spelldancer 6, Sublime Chord 6, Urban Druid 6
+- **School:** Abjuration
+- **Components:** V, S, M, F
+- **Casting Time:** 30 minutes
+- **Range:** Anywhere within the area to be warded
+- **Area:** Up to 200 sq. ft./level (S)
+- **Duration:** 2 hours/level (D)
+- **Saving Throw:** See text
+- **Spell Resistance:** See text
+
+## Description
+
+This powerful spell is primarily used to defend your stronghold. The ward protects 200 square feet per caster level. The warded area can be as much as 20 feet high, and shaped as you desire. You can ward several stories of a stronghold by dividing the area among them; you must be somewhere within the area to be warded to cast the spell. The spell creates the following magical effects within the warded area.
+
+*Fog*: Fog fills all corridors, obscuring all sight, including darkvision, beyond 5 feet. A creature within 5 feet has concealment (attacks have a 20% miss chance). Creatures farther away have total concealment (50% miss chance, and the attacker cannot use sight to locate the target). Saving Throw: None. Spell Resistance: No.
+
+*Arcane Locks*: All doors in the warded area are arcane locked. Saving Throw: None. Spell Resistance: No.
+
+*Webs*: Webs fill all stairs from top to bottom. These strands are identical with those created by the web spell, except that they regrow in 10 minutes if they are burned or torn away while the guards and wards spell lasts. Saving Throw: Reflex negates; see text for web. Spell Resistance: No.
+
+*Confusion*: Where there are choices in direction—such as a corridor intersection or side passage—a minor confusion-type effect functions so as to make it 50% probable that intruders believe they are going in the opposite direction from the one they actually chose. This is an enchantment, mind-affecting effect. Saving Throw: None. Spell Resistance: Yes.
+
+*Lost Doors*: One door per caster level is covered by a silent image to appear as if it were a plain wall. Saving Throw: Will disbelief (if interacted with). Spell Resistance: No.
+
+In addition, you can place your choice of one of the following five magical effects.
+
+1. Dancing lights in four corridors. You can designate a simple program that causes the lights to repeat as long as the guards and wards spell lasts. Saving Throw: None. Spell Resistance: No.
+
+2. A magic mouth in two places. Saving Throw: None. Spell Resistance: No.
+
+3. A stinking cloud in two places. The vapors appear in the places you designate; they return within 10 minutes if dispersed by wind while the guards and wards spell lasts. Saving Throw: Fortitude negates; see text for stinking cloud. Spell Resistance: No.
+
+4. A gust of wind in one corridor or room. Saving Throw: Fortitude negates. Spell Resistance: Yes.
+
+5. A suggestion in one place. You select an area of up to 5 feet square, and any creature who enters or passes through the area receives the suggestion mentally. Saving Throw: Will negates. Spell Resistance: Yes.
+
+The whole warded area radiates strong magic of the abjuration school. A dispel magic cast on a specific effect, if successful, removes only that effect. A successful Mage’s disjunction destroys the entire guards and wards effect.
+
+*Material Component*: Burning incense, a small measure of brimstone and oil, a knotted string, and a small amount of blood.
+
+*Focus*: A small silver rod.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Player’s Handbook 3.0 211; Player’s Handbook 3.5 237
+- Added source label: (Source: Core Spells (PHB))
+- Added extraction: 📄 spellsAllCore.md
+- Added original source: SRD Website
+- Consolidated duplicate: `compendium/spells/G/Guards_and_Wards.md` (S0553; Replace body → existing path).

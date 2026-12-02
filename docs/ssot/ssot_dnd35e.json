@@ -2208,7 +2208,7 @@
   "src/rulesets/dnd35e/math/multipliers.ts": {
     "domain": "D&D 3.5e: Layer 1 — Math, Bonus Stacking & Stat DAG",
     "tier": "tier2_cartridge",
-    "responsibility": "D&D 3.5e rounding and abstract vs. real-world multiplier combinators (`/docs/dnd35e/rules/combat/multiplying.md`).",
+    "responsibility": "D&D 3.5e rounding and abstract vs. real-world multiplier combinators (`/docs/dnd35e/corpus/rules/combat/multiplying.md`).",
     "canonicalEntryPoints": [
       "dndFloor",
       "combineAbstractMultipliers",

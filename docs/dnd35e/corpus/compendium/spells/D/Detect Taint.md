@@ -1,0 +1,36 @@
+# Detect Taint
+
+*(Divination — Heroes of Horror 128; Oriental Adventures 101)*
+
+- **Level:** Ancestral Speaker 1, Arcane Disciple 1, Archivist 1, Aspirant 1, Benevolent 1, Chameleon 1, Cleric 1, Corrupt Avenger 1, Crusader (base) 1, Evangelist 1, Favored Soul 1, Knight of the Chase 1, Mystic 1, Ur-Priest 1
+- **School:** Divination
+- **Components:** V, S **Casting Time**: 1 standard action
+- **Casting Time:** 1 standard action
+- **Range:** 60 ft.
+- **Target/Effect/Area:** Cone-shaped emanation
+- **Duration:** Concentration, up to 10 min./level (D)
+- **Saving Throw:** None
+- **Spell Resistance:** No.The caster can sense the presence of taint in nearby objects and creatures.
+
+## Description
+
+You can sense the presence of taint in nearby objects and creatures. The amount of information revealed depends on how long you study a particular area or subject: 1st Round: Presence or absence of taint within the area.
+
+*2nd Round*: Number of tainted creatures in the area and the strength of the strongest tainted aura present. If you are free of taint, if the strongest tainted aura is overwhelming (see below), and if the strength of the tainted aura is at least twice your character level, you are nauseated for 1 round and the spell ends.
+
+*3rd Round*: The strength and location of each tainted aura. If a tainted aura is outside your line of sight, you discern its direction but not its exact location.
+
+*Aura Strength*: The strength of a tainted aura depends on the corruption or depravity score (whichever is higher) of the creature you are detecting, or the amount of taint bestowed by an object, location, or creature without a taint score. If an aura falls into more than one strength category, you learn about the stronger of the two.
+
+Each round, you can turn to detect things in a new area. The spell can penetrate barriers, but 1 foot of stone, 1 inch of common metal, a thin sheet of lead, or 3 feet of wood or dirt blocks it.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 Spells v6.0 File
+- Original source: Heroes of Horror 128; Oriental Adventures 101
+- Added source label: (Source: Heroes of Horror)
+- Added extraction: 📄 spellshoh.md
+- Added original source: SRD Website
+- Consolidated duplicate: `compendium/spells/D/DETECT_TAINT.md` (S0348; Merge → existing path).

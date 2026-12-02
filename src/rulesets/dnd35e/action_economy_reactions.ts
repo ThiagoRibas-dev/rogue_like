@@ -4,7 +4,7 @@ import type { DnD35ActionBudget } from './types/dnd35e.types.ts';
 export const MAX_AOO_CHAIN_DEPTH = 4;
 
 /**
- * Uses a `Swift` or `Immediate` action per `/docs/dnd35e/rules/actions/action-types.md`:
+ * Uses a `Swift` or `Immediate` action per `/docs/dnd35e/corpus/rules/actions/action-types.md`:
  * - Cannot use an `Immediate` action while `isFlatFooted === true`.
  * - Using an `Immediate` action on-turn consumes `swiftRemaining`.
  * - Using an `Immediate` action off-turn sets `immediateUsedOffTurn = true`, which will

@@ -1,0 +1,26 @@
+# Strength of My Enemy
+*(Source: Core Powers (EPH))*
+
+Psychometabolism  
+**Level:** Psychic warrior 2  
+**Display:** Visual; see text  
+**Manifesting Time:** 1 standard action  
+**Range:** Personal  
+**Target:** You  
+**Duration:** 1 round/level (D)  
+**Power Points:** 3  
+
+You gain the ability to siphon away your enemy’s strength for your own use. One of your natural or manufactured weapons becomes the instrument of your desire, and deals 1 point of Strength damage on each successful hit. You gain that point of Strength as an enhancement bonus to your Strength score. Strength you siphon from different foes is tracked separately - the total siphoned from each individual foe is considered a separate enhancement bonus to your Strength (maximum +8), and you gain only the highest total.
+
+**Augment:** You can augment this power in one or both of the following ways.
+
+1\. For every 3 additional power points you spend, the maximum enhancement bonus you can add to your Strength increases by 2.
+
+2\. If you spend 6 additional power points, you can manifest this power as a swift action.
+
+---
+
+## Source Reference
+
+- Extracted from: 📄 powersAllCore.md
+- Original source: SRD Website
