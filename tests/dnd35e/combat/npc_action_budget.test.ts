@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { addComponent, createEntity, getComponent } from '../../../src/core/ecs.ts';
 import { getGameState, processTurn, queuePlayerIntent, setGameState } from '../../../src/core/game-loop.ts';
 import { clearInputQueue } from '../../../src/core/input_queue.ts';
 import { applyIntentWithCost } from '../../../src/core/loop/intent_cost_resolver.ts';
 import { cancelPendingSave } from '../../../src/core/persistence_service.ts';
-import { clearScheduler, initEngine } from '../../../src/core/scheduler.ts';
+import { clearScheduler, initEngine, isTurnProcessingActive } from '../../../src/core/scheduler.ts';
 import {
   canDnD35eActorPerformIntent,
   hasDnD35eActorActedThisTurn,
@@ -20,6 +20,7 @@ import { ComponentType } from '../../../src/types/components.types.ts';
 import { EngineMode, type EntityId, type GameState } from '../../../src/types/game-state.types.ts';
 import { IntentType } from '../../../src/types/intents/intent.enum.ts';
 import { buildOpenArenaState } from '../../_helpers/fixtures.ts';
+import { waitForCondition } from '../../_helpers/ui_dom.ts';
 
 function spawnHostileNpc(
   state: GameState,
@@ -101,6 +102,12 @@ const MULTI_CLAW_WEAPONS: ReadonlyArray<NaturalWeaponDescriptor> = [
     critMultiplier: 2
   }
 ];
+
+beforeEach(() => {
+  cancelPendingSave();
+  clearInputQueue();
+  clearScheduler();
+});
 
 afterEach(() => {
   cancelPendingSave();
@@ -185,10 +192,9 @@ describe('D&D 3.5e NPC Symmetric Action Budget & AI Integration', () => {
 
     // Player waits cleanly, letting ROT.Scheduler advance through NPC's entire round (allow frame-budget yields to settle)
     queuePlayerIntent({ type: IntentType.Wait, entityId: state.entities[0]! });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    for (let attempt = 0; attempt < 25 && getDnD35EntityData(getGameState(), npcId).actionBudget !== undefined; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
+    await waitForCondition(
+      () => !isTurnProcessingActive() && getDnD35EntityData(getGameState(), npcId).actionBudget === undefined
+    );
 
     const finalState = getGameState();
     const npcPos = getComponent(finalState, npcId, ComponentType.Position)!;

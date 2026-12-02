@@ -46,11 +46,34 @@ const CATEGORY_FILE_OVERRIDES: Partial<Record<keyof CampaignData, string>> = {
 
 const CAMPAIGN_CACHE = new Map<string, CampaignData>();
 
+/**
+ * Returns a fresh CampaignData shell whose top-level category dictionaries/arrays are shallow-copied
+ * so tests can safely assign `campaign.areas[id] = ...` or `campaign.items[id] = ...` without
+ * poisoning the shared cache, while heavy read-only subgraphs (`systemContent`, `theme`, and all
+ * nested definitions) remain deep-frozen so accidental in-place mutation throws immediately.
+ */
+function cloneCampaignTopLevel(cached: CampaignData): CampaignData {
+  const shallow: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(cached)) {
+    if (key === 'systemContent' || key === 'theme' || value === null || typeof value !== 'object') {
+      shallow[key] = value;
+    } else if (Array.isArray(value)) {
+      shallow[key] = [...value];
+    } else {
+      shallow[key] = { ...(value as Record<string, unknown>) };
+    }
+  }
+  return shallow as unknown as CampaignData;
+}
+
 /** Loads a campaign from disk the same way the runtime loader maps files, including parent ruleset System Content. */
-export function loadCampaignFromDisk(id: string): CampaignData {
+export function loadCampaignFromDisk(
+  id: string,
+  options?: { readonly deepClone?: boolean | undefined }
+): CampaignData {
   const cached = CAMPAIGN_CACHE.get(id);
   if (cached) {
-    return structuredClone(cached);
+    return options?.deepClone === true ? structuredClone(cached) : cloneCampaignTopLevel(cached);
   }
   const dir = join(CAMPAIGNS_ROOT, id);
   const defaultDir = join(CAMPAIGNS_ROOT, 'default');
@@ -126,20 +149,26 @@ export function loadCampaignFromDisk(id: string): CampaignData {
       theme: attachLoadedSpritePacks(parsed.theme, packsById)
     };
   }
-  CAMPAIGN_CACHE.set(id, finalCampaign);
-  return structuredClone(finalCampaign);
+  const frozenCampaign = deepFreezeGameState(finalCampaign);
+  CAMPAIGN_CACHE.set(id, frozenCampaign);
+  return options?.deepClone === true ? structuredClone(frozenCampaign) : cloneCampaignTopLevel(frozenCampaign);
 }
 
 /**
- * Builds a complete GameState the way `startNewGame` does: generate the starting
- * area and spawn the literal `player` template (no FOV yet).
+ * Shared internal factory creating a fresh GameState skeleton for a provided map & room list
+ * and spawning the `player` template at `startPos`.
  */
-export function buildGameState(campaign: CampaignData, rngSeed: number | null = DEFAULT_TEST_RNG_SEED): GameState {
+function createInitialGameState(
+  campaign: CampaignData,
+  startingAreaId: string,
+  map: GameState['map'],
+  rooms: GameState['activeRooms'],
+  startPos: { readonly x: number; readonly y: number },
+  rngSeed: number | null = DEFAULT_TEST_RNG_SEED
+): GameState {
   if (rngSeed !== null) {
     initRNG(rngSeed);
   }
-  const startingAreaId = campaign.rules.map.startingAreaId;
-  const { map, startPos, rooms } = generateArea(campaign, startingAreaId);
 
   let state: GameState = {
     campaignId: 'test',
@@ -202,6 +231,19 @@ export function buildGameState(campaign: CampaignData, rngSeed: number | null = 
 }
 
 /**
+ * Builds a complete GameState the way `startNewGame` does: generate the starting
+ * area and spawn the literal `player` template (no FOV yet).
+ */
+export function buildGameState(campaign: CampaignData, rngSeed: number | null = DEFAULT_TEST_RNG_SEED): GameState {
+  if (rngSeed !== null) {
+    initRNG(rngSeed);
+  }
+  const startingAreaId = campaign.rules.map.startingAreaId;
+  const { map, startPos, rooms } = generateArea(campaign, startingAreaId);
+  return createInitialGameState(campaign, startingAreaId, map, rooms, startPos, null);
+}
+
+/**
  * Builds a clean, explored open-floor arena containing only the player entity at `(playerX, playerY)`
  * so tactical AI/movement/combat tests never collide with stray procedural dungeon obstacles.
  */
@@ -218,9 +260,10 @@ export function buildOpenArenaState(
   }
 ): { readonly state: GameState; readonly playerId: EntityId } {
   const campaign = typeof rulesetCampaign === 'string' ? loadCampaignFromDisk(rulesetCampaign) : rulesetCampaign;
-  let state = buildGameState(campaign);
   const width = options?.width ?? 20;
   const height = options?.height ?? 20;
+  const playerX = options?.playerX ?? 5;
+  const playerY = options?.playerY ?? 5;
   const tileId =
     options?.tileId ??
     Object.values(campaign.tiles).find((t) => t.walkable && (t.movementCost ?? 100) <= 100)?.id ??
@@ -233,31 +276,29 @@ export function buildOpenArenaState(
     }
   }
 
+  const startingAreaId = campaign.rules.map.startingAreaId;
+  let state = createInitialGameState(
+    campaign,
+    startingAreaId,
+    { width, height, tiles, isFullyExplored: true },
+    [],
+    { x: playerX, y: playerY },
+    DEFAULT_TEST_RNG_SEED
+  );
+
   const playerId = getPlayerEntityId(state);
   if (playerId === undefined) {
     throw new Error('Player entity missing');
   }
 
-  const playerComponents = state.components.get(playerId);
-  const cleanComponents = new Map();
-  if (playerComponents) {
-    cleanComponents.set(playerId, playerComponents);
+  if (options?.isSandbox) {
+    state = { ...state, isSandbox: true };
   }
-
-  state = {
-    ...state,
-    engineMode: EngineMode.TurnBased,
-    entities: [playerId],
-    components: cleanComponents,
-    spatialIndex: new Map(),
-    ...(options?.isSandbox ? { isSandbox: true } : {}),
-    map: { width, height, tiles, isFullyExplored: true }
-  };
 
   state = addComponent(state, playerId, {
     type: ComponentType.Position,
-    x: options?.playerX ?? 5,
-    y: options?.playerY ?? 5,
+    x: playerX,
+    y: playerY,
     z: 0
   });
   if (options?.playerHp !== undefined) {

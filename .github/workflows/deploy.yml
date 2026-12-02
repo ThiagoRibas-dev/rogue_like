@@ -53,7 +53,7 @@ jobs:
         run: bun run lint:deadcode
 
       - name: Run Regression & Invariant Tests
-        run: bun test
+        run: bun test --parallel --no-isolate
 
       - name: Validate Campaigns
         run: bun run scripts/run-validator.ts

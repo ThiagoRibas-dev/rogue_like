@@ -69,7 +69,7 @@ powershell -NoProfile -Command "Write-Host ('=> Dead-code check completed in {0:
 echo.
 echo [6/8] Running regression tests...
 for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T1=%%a
-call bun test
+call bun test --parallel --no-isolate
 if %errorlevel% neq 0 (
     echo.
     echo [ERROR] Regression tests failed!

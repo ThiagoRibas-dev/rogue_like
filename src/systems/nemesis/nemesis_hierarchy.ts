@@ -1,4 +1,11 @@
-import { addComponent, getComponent, spawnEntity, isPlayerEntity } from '../../core/ecs.ts';
+import {
+  addComponent,
+  getComponent,
+  isPlayerEntity,
+  moveToLimbo,
+  removeComponent,
+  spawnEntity
+} from '../../core/ecs.ts';
 import { rng } from '../../core/rng.ts';
 import { addActor } from '../../core/scheduler.ts';
 import {
@@ -270,25 +277,8 @@ export function fillVacancy(state: GameState, hierarchyId: string, rankId: strin
       );
       const targetAreaId = unsafeAreas.length > 0 ? (rng.getItem(unsafeAreas) ?? 'dungeon_1') : 'dungeon_1';
 
-      const finalComps = { ...nextState.components.get(newEntityId)! };
-      delete finalComps[ComponentType.Position];
-
-      const finalActiveEntities = nextState.entities.filter((id) => id !== newEntityId);
-      const finalActiveComponents = new Map(nextState.components);
-      finalActiveComponents.delete(newEntityId);
-
-      const finalPersistentEntities = new Map(nextState.persistentEntities);
-      finalPersistentEntities.set(newEntityId, {
-        areaId: targetAreaId,
-        components: finalComps
-      });
-
-      return {
-        ...nextState,
-        entities: finalActiveEntities,
-        components: finalActiveComponents,
-        persistentEntities: finalPersistentEntities
-      };
+      const withoutTempPos = removeComponent(nextState, newEntityId, ComponentType.Position);
+      return moveToLimbo(withoutTempPos, newEntityId, targetAreaId);
     } else {
       let spawnX = 0;
       let spawnY = 0;

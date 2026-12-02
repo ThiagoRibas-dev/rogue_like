@@ -29,6 +29,7 @@ import { getRuleset } from '../../src/rulesets/registry.ts';
 import { CampaignCategorySchemas, CampaignDataSchema } from '../../src/types/campaign.types.ts';
 import { UIMode } from '../../src/types/game-state.types.ts';
 import { buildGameState, loadCampaignFromDisk } from '../_helpers/fixtures.ts';
+import { waitForCondition } from '../_helpers/ui_dom.ts';
 
 interface DomGlobalsBackup {
   readonly window: unknown;
@@ -338,13 +339,13 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
           />,
           container
         );
-        await new Promise<void>((resolve) => setTimeout(resolve, 40));
+        await waitForCondition(() => genCalls >= 1);
         expect(genCalls).toBe(1);
 
         const zPlusBtn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Z+');
         expect(zPlusBtn).toBeDefined();
         zPlusBtn!.click();
-        await new Promise<void>((resolve) => setTimeout(resolve, 20));
+        await waitForCondition(() => Boolean(container.textContent?.includes('Z=1')));
         expect(container.textContent).toContain('Z=1');
         expect(genCalls).toBe(1);
       }
@@ -410,7 +411,7 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
       uiStore.syncFromPresenter(gameState, false, new Set([PresentationDomain.Editor]));
 
       render(<AppUiRoot />, container);
-      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+      await waitForCondition(() => container.querySelector('.ui-editor-shell') !== null);
       const shell = container.querySelector('.ui-editor-shell');
       expect(shell).not.toBeNull();
       expect(shell!.getAttribute('data-ui-density')).toBe('compact');
@@ -424,22 +425,22 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
 
       // Switch to Factions custom panel via Activity Bar / Tab
       editorStore.selectTab('factions');
-      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+      await waitForCondition(() => container.querySelector('.ui-editor-factions__table') !== null);
       expect(container.querySelector('.ui-editor-factions__table')).not.toBeNull();
 
       // Switch to Simulation Lab and exercise tabs
       editorStore.selectTab('simulation');
-      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+      await waitForCondition(() => container.querySelector('.ui-editor-simulation-lab') !== null);
       expect(container.querySelector('.ui-editor-simulation-lab')).not.toBeNull();
 
       // Switch to Validation Dock & WhereUsedDrawer interactively inside EditorShell
       editorStore.setValidationDockOpen(true);
-      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+      await waitForCondition(() => container.querySelector('.ui-editor-validation-dock') !== null);
       expect(container.querySelector('.ui-editor-validation-dock')).not.toBeNull();
 
       const startAreaId = campaign.rules.map.startingAreaId;
       editorStore.setWhereUsedTarget({ kind: 'area', id: startAreaId });
-      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+      await waitForCondition(() => container.querySelector('.ui-editor-where-used') !== null);
       const whereUsedDrawer = container.querySelector('.ui-editor-where-used');
       expect(whereUsedDrawer).not.toBeNull();
       expect(whereUsedDrawer!.textContent).toContain('startingAreaId');
@@ -476,7 +477,7 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
       ) as HTMLElement | undefined;
       expect(directorTab).toBeDefined();
       directorTab!.dispatchEvent(new domWindow.MouseEvent('click', { bubbles: true }));
-      await new Promise<void>((resolve) => setTimeout(resolve, 60));
+      await waitForCondition(() => Boolean(container.textContent?.includes('Director')));
       expect(container.textContent).toContain('Director');
 
       // Navigate to a specific field via editorStore

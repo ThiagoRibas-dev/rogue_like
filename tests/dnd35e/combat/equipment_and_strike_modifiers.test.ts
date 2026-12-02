@@ -5,7 +5,10 @@ import { addComponent, createEntity, getComponent, queryEntities, removeComponen
 import { getGameState, setGameState } from '../../../src/core/game-loop.ts';
 import { handleModalKey } from '../../../src/core/input/modal_input.ts';
 import { clearInputQueue } from '../../../src/core/input_queue.ts';
-import { initEngine } from '../../../src/core/scheduler.ts';
+import { clearModals } from '../../../src/core/modal_manager.ts';
+import { cancelPendingSave } from '../../../src/core/persistence_service.ts';
+import { clearScheduler, initEngine, isTurnProcessingActive } from '../../../src/core/scheduler.ts';
+import { resetSettings } from '../../../src/core/settings.ts';
 import { applyCharacterCreationToPlayer } from '../../../src/rulesets/dnd35e/character_builder.ts';
 import { evaluateDnD35eEntityDAG } from '../../../src/rulesets/dnd35e/dnd35e_ruleset.ts';
 import { checkDnD35eRuleset } from '../../../src/rulesets/dnd35e/dnd35e_validator.ts';
@@ -23,6 +26,7 @@ import { buildAnatomyEquipmentSlots, processEquipItemIntent, processUnequipItemI
 import { ComponentType, type EquipmentComponent, type InventoryComponent, type ItemComponent, toItemInstanceId } from '../../../src/types/components.types.ts';
 import { type EntityId, type GameState, UIMode } from '../../../src/types/game-state.types.ts';
 import { buildGameState, loadCampaignFromDisk } from '../../_helpers/fixtures.ts';
+import { waitForCondition } from '../../_helpers/ui_dom.ts';
 import { extractActorTacticalDials } from '../../../src/rulesets/dnd35e/combat/tactical_doctrine.ts';
 import { resolveSkillCheck } from '../../../src/rulesets/dnd35e/skills.ts';
 import { getSpellLevelForClass } from '../../../src/rulesets/dnd35e/builder/builder_spells.ts';
@@ -992,7 +996,7 @@ describe('Two-Handed Hand-Count Enforcement, 2H Grip Toggle Visibility & Backpac
   });
 
   test('backpack [a-z] keyboard shortcuts work in character_sheet & inventory modals even on dockCommand letters (b, c)', async () => {
-    const flushTurnSlice = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+    const flushTurnSlice = (): Promise<void> => waitForCondition(() => !isTurnProcessingActive());
     let state = buildGameState(campaign);
     const playerId = queryEntities(state, [ComponentType.Player])[0]!;
     for (const actorId of queryEntities(state, [ComponentType.Actor])) {
@@ -1020,56 +1024,64 @@ describe('Two-Handed Hand-Count Enforcement, 2H Grip Toggle Visibility & Backpac
 
     const modalState: GameState = {
       ...state,
+      isSandbox: true,
       uiMode: UIMode.CartridgeModal,
       activeCartridgeModalId: 'character_sheet'
     };
 
     initEngine();
     clearInputQueue();
+    clearModals();
+    resetSettings();
+    cancelPendingSave();
     registerDnD35eUIAdapter();
     setGameState(modalState);
 
-    // Press 'b' (collides with Bestiary dockCommand) -> equips index 1 (longsword) and stays in character_sheet
-    handleModalKey(makeModalKeyEvent('b'), getGameState(), playerId);
-    await flushTurnSlice();
-    const afterB = getGameState();
-    expect(afterB.activeCartridgeModalId).toBe('character_sheet');
-    expect(
-      (getComponent(afterB, playerId, ComponentType.Equipment) as EquipmentComponent).slots.some(
-        (s) => s.equippedItem === longswordId
-      )
-    ).toBe(true);
+    try {
+      // Press 'b' (collides with Bestiary dockCommand) -> equips index 1 (longsword) and stays in character_sheet
+      handleModalKey(makeModalKeyEvent('b'), getGameState(), playerId);
+      await flushTurnSlice();
+      const afterB = getGameState();
+      expect(afterB.activeCartridgeModalId).toBe('character_sheet');
+      expect(
+        (getComponent(afterB, playerId, ComponentType.Equipment) as EquipmentComponent).slots.some(
+          (s) => s.equippedItem === longswordId
+        )
+      ).toBe(true);
 
-    // Press 'c' (collides with Character Sheet dockCommand) -> equips index 2 (shield) instead of closing modal
-    handleModalKey(makeModalKeyEvent('c'), getGameState(), playerId);
-    await flushTurnSlice();
-    const afterC = getGameState();
-    expect(afterC.uiMode).toBe(UIMode.CartridgeModal);
-    expect(
-      (getComponent(afterC, playerId, ComponentType.Equipment) as EquipmentComponent).slots.some(
-        (s) => s.equippedItem === shieldId
-      )
-    ).toBe(true);
+      // Press 'c' (collides with Character Sheet dockCommand) -> equips index 2 (shield) instead of closing modal
+      handleModalKey(makeModalKeyEvent('c'), getGameState(), playerId);
+      await flushTurnSlice();
+      const afterC = getGameState();
+      expect(afterC.uiMode).toBe(UIMode.CartridgeModal);
+      expect(
+        (getComponent(afterC, playerId, ComponentType.Equipment) as EquipmentComponent).slots.some(
+          (s) => s.equippedItem === shieldId
+        )
+      ).toBe(true);
 
-    // Press 'b' again -> unequips longsword
-    handleModalKey(makeModalKeyEvent('b'), getGameState(), playerId);
-    await flushTurnSlice();
-    expect(
-      (getComponent(getGameState(), playerId, ComponentType.Equipment) as EquipmentComponent).slots.some(
-        (s) => s.equippedItem === longswordId
-      )
-    ).toBe(false);
+      // Press 'b' again -> unequips longsword
+      handleModalKey(makeModalKeyEvent('b'), getGameState(), playerId);
+      await flushTurnSlice();
+      expect(
+        (getComponent(getGameState(), playerId, ComponentType.Equipment) as EquipmentComponent).slots.some(
+          (s) => s.equippedItem === longswordId
+        )
+      ).toBe(false);
 
-    // Press 'a' -> applies/consumes potion index 0 (or queues Use Potion) without triggering dock commands
-    const msgsBeforeA = getGameState().messages.length;
-    handleModalKey(makeModalKeyEvent('a'), getGameState(), playerId);
-    await flushTurnSlice();
-    const afterA = getGameState();
-    const invAfterA = getComponent(afterA, playerId, ComponentType.Inventory) as InventoryComponent;
-    expect(invAfterA.items.includes(potionId) && afterA.messages.length === msgsBeforeA).toBe(false);
-
-    initEngine();
-    clearInputQueue();
+      // Press 'a' -> applies/consumes potion index 0 (or queues Use Potion) without triggering dock commands
+      const msgsBeforeA = getGameState().messages.length;
+      handleModalKey(makeModalKeyEvent('a'), getGameState(), playerId);
+      await flushTurnSlice();
+      const afterA = getGameState();
+      const invAfterA = getComponent(afterA, playerId, ComponentType.Inventory) as InventoryComponent;
+      expect(invAfterA.items.includes(potionId) && afterA.messages.length === msgsBeforeA).toBe(false);
+    } finally {
+      clearScheduler();
+      clearInputQueue();
+      clearModals();
+      cancelPendingSave();
+    }
   });
 });
 

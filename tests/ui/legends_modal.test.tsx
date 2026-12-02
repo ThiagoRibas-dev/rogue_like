@@ -8,7 +8,9 @@ import { commandRegistry } from '../../src/core/input/command_registry.ts';
 import { InputScopeManager } from '../../src/core/input/input_scope_manager.ts';
 import { resetSettings } from '../../src/core/settings.ts';
 import { getGameState, setGameState } from '../../src/core/game-loop.ts';
+import { cancelPendingSave } from '../../src/core/persistence_service.ts';
 import { PresentationDomain } from '../../src/core/presentation_queue.ts';
+import { clearScheduler } from '../../src/core/scheduler.ts';
 import { uiStore } from '../../src/rendering/ui/core/ui_store.ts';
 import { LedgerModal } from '../../src/rendering/ui/modals/LedgerModal.tsx';
 import { LegendsModal } from '../../src/rendering/ui/modals/LegendsModal.tsx';
@@ -48,6 +50,8 @@ describe('Phase 48 M186: LegendsModal UI & Keybind Wiring', () => {
   afterEach(() => {
     clearModals();
     clearInputQueue();
+    clearScheduler();
+    cancelPendingSave();
     uiStore.reset();
   });
 

@@ -2,10 +2,14 @@ import type { GameState, EntityId } from '../../types/game-state.types.ts';
 import {
   ComponentType,
   type Component,
+  type EquipmentComponent,
+  type InventoryComponent,
+  type ItemComponent,
   type NemesisComponent,
-  type PositionComponent
+  type PositionComponent,
+  type ShopComponent
 } from '../../types/components.types.ts';
-import { getComponent, updateSpatialIndex } from '../../core/ecs.ts';
+import { collectOwnedEntityIds, getComponent, updateSpatialIndex } from '../../core/ecs.ts';
 import type { NemesisInfo } from '../../types/rivalry.types.ts';
 
 /**
@@ -106,8 +110,59 @@ export function updateNemesisComponents(
   return state;
 }
 
+function collectOwnedFromComponentMap(
+  rootId: EntityId,
+  lookup: (id: EntityId) => Record<string, Component> | undefined
+): Set<EntityId> {
+  const owned = new Set<EntityId>([rootId]);
+  const queue: EntityId[] = [rootId];
+  while (queue.length > 0) {
+    const currentId = queue.pop()!;
+    const comps = lookup(currentId);
+    if (!comps) continue;
+    const inv = comps[ComponentType.Inventory] as InventoryComponent | undefined;
+    if (inv) {
+      for (const itemId of inv.items) {
+        if (!owned.has(itemId)) {
+          owned.add(itemId);
+          queue.push(itemId);
+        }
+      }
+    }
+    const eq = comps[ComponentType.Equipment] as EquipmentComponent | undefined;
+    if (eq) {
+      for (const slot of eq.slots) {
+        if (slot.equippedItem !== null && !owned.has(slot.equippedItem)) {
+          owned.add(slot.equippedItem);
+          queue.push(slot.equippedItem);
+        }
+      }
+    }
+    const shop = comps[ComponentType.Shop] as ShopComponent | undefined;
+    if (shop) {
+      for (const itemId of shop.inventory) {
+        if (!owned.has(itemId)) {
+          owned.add(itemId);
+          queue.push(itemId);
+        }
+      }
+    }
+    const item = comps[ComponentType.Item] as ItemComponent | undefined;
+    if (item?.attachedSockets) {
+      for (const sockId of item.attachedSockets) {
+        if (!owned.has(sockId)) {
+          owned.add(sockId);
+          queue.push(sockId);
+        }
+      }
+    }
+  }
+  return owned;
+}
+
 /**
- * Removes an entity completely from the game state (active entities, persistent registry, or inactive floors).
+ * Removes an entity and its owned item entities completely from the game state
+ * (active entities, persistent registry, or inactive floors).
  * @param state The current global game state.
  * @param entityId The ID of the entity to delete.
  * @returns The updated global game state.
@@ -115,39 +170,45 @@ export function updateNemesisComponents(
 export function removeNemesisEntity(state: GameState, entityId: EntityId): GameState {
   let nextState = state;
 
-  // 1. Remove from active entities
+  // 1. Remove from active entities (including owned items)
   if (nextState.entities.includes(entityId)) {
-    nextState = {
-      ...nextState,
-      entities: nextState.entities.filter((id) => id !== entityId)
-    };
+    const toRemove = new Set<EntityId>(collectOwnedEntityIds(nextState, entityId));
     const nextComponents = new Map(nextState.components);
-    nextComponents.delete(entityId);
+    for (const id of toRemove) {
+      nextComponents.delete(id);
+    }
     nextState = {
       ...nextState,
+      entities: nextState.entities.filter((id) => !toRemove.has(id)),
       components: nextComponents
     };
     nextState = updateSpatialIndex(nextState);
   }
 
-  // 2. Remove from persistent entities
+  // 2. Remove from persistent entities (including owned items in limbo)
   if (nextState.persistentEntities.has(entityId)) {
+    const toRemove = collectOwnedFromComponentMap(entityId, (id) => nextState.persistentEntities.get(id)?.components);
     const nextPersistent = new Map(nextState.persistentEntities);
-    nextPersistent.delete(entityId);
+    for (const id of toRemove) {
+      nextPersistent.delete(id);
+    }
     nextState = {
       ...nextState,
       persistentEntities: nextPersistent
     };
   }
 
-  // 3. Remove from other areas
+  // 3. Remove from other areas (including owned items)
   let modifiedArea = false;
   const nextAreas = new Map(nextState.areas);
   for (const [areaId, areaData] of nextState.areas.entries()) {
     if (areaData.entities.includes(entityId)) {
-      const nextAreaEntities = areaData.entities.filter((id) => id !== entityId);
+      const toRemove = collectOwnedFromComponentMap(entityId, (id) => areaData.components.get(id));
+      const nextAreaEntities = areaData.entities.filter((id) => !toRemove.has(id));
       const nextAreaComponents = new Map(areaData.components);
-      nextAreaComponents.delete(entityId);
+      for (const id of toRemove) {
+        nextAreaComponents.delete(id);
+      }
 
       const nextSpatialIndex = new Map<string, EntityId[]>();
       for (const id of nextAreaEntities) {

@@ -17,8 +17,10 @@ import { InputScopeManager } from '../../src/core/input/input_scope_manager.ts';
 import { migrateV1KeybindsToV2 } from '../../src/core/input/keybind_migration.ts';
 import { clearInputQueue } from '../../src/core/input_queue.ts';
 import { clearModals } from '../../src/core/modal_manager.ts';
+import { cancelPendingSave } from '../../src/core/persistence_service.ts';
 import { PresentationDomain } from '../../src/core/presentation_queue.ts';
 import { deserializeGameState, serializeGameState } from '../../src/core/save.ts';
+import { clearScheduler } from '../../src/core/scheduler.ts';
 import { applyKeybindPreset, getBindingsForCommand, resetSettings } from '../../src/core/settings.ts';
 import { generateArea } from '../../src/map/generator.ts';
 import { buildTilePaletteRegistry } from '../../src/map/tile_palette.ts';
@@ -46,7 +48,7 @@ import { type GameMap, type GameState, toEntityId, UIMode } from '../../src/type
 import type { ChunkedWorldGrid } from '../../src/types/world-chunk.types.ts';
 import { packWorldCoord3D } from '../../src/utils/grid.ts';
 import { buildGameState, loadCampaignFromDisk } from '../_helpers/fixtures.ts';
-import { makeKeyEvent } from '../_helpers/ui_dom.ts';
+import { makeKeyEvent, waitForCondition } from '../_helpers/ui_dom.ts';
 
 function createMockCanvasContext(): {
   readonly ctx: CanvasRenderingContext2D;
@@ -98,8 +100,11 @@ describe('Phase 49: Daggerfall-Style 3D Multi-Z Dungeon Automap & Holistic Campa
   });
 
   afterEach(() => {
+    resetSettings();
     clearModals();
     clearInputQueue();
+    clearScheduler();
+    cancelPendingSave();
     uiStore.reset();
     editorStore.reset();
   });
@@ -419,7 +424,7 @@ describe('Phase 49: Daggerfall-Style 3D Multi-Z Dungeon Automap & Holistic Campa
       ) as HTMLButtonElement | undefined;
       expect(btn3D).toBeDefined();
       btn3D!.click();
-      await new Promise((r) => setTimeout(r, 15));
+      await waitForCondition(() => areaRoot.querySelector('[data-testid="editor-area-local-3d"]') !== null);
       expect(areaRoot.querySelector('[data-testid="editor-area-local-3d"]')).not.toBeNull();
       render(null, areaRoot as unknown as Element);
 
@@ -435,7 +440,7 @@ describe('Phase 49: Daggerfall-Style 3D Multi-Z Dungeon Automap & Holistic Campa
       ) as HTMLButtonElement | undefined;
       expect(atlasBtn).toBeDefined();
       atlasBtn!.click();
-      await new Promise((r) => setTimeout(r, 15));
+      await waitForCondition(() => graphRoot.querySelector('[data-testid="editor-world-atlas-3d"]') !== null);
       expect(graphRoot.querySelector('[data-testid="editor-world-atlas-3d"]')).not.toBeNull();
       render(null, graphRoot as unknown as Element);
     } finally {

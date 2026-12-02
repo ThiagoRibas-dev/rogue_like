@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import {
   DEFAULT_ACTOR_TURN_DURATION,
   DND_ROUND_DURATION_MS,
@@ -9,6 +9,7 @@ import {
 import { addComponent, getComponent, spawnEntity } from '../../src/core/ecs.ts';
 import { applyIntentWithCost, getGameState, processTurn, setGameState } from '../../src/core/game-loop.ts';
 import { clearInputQueue, enqueueIntent } from '../../src/core/input_queue.ts';
+import { cancelPendingSave } from '../../src/core/persistence_service.ts';
 import { initRNG } from '../../src/core/rng.ts';
 import { clearScheduler, getActorRemainingScheduleTime, addActor } from '../../src/core/scheduler.ts';
 import { buildTurnStatusRibbon } from '../../src/rendering/ui/hud_alerts.ui.ts';
@@ -60,6 +61,12 @@ function buildRtwpArena(): { state: GameState; playerId: EntityId } {
 }
 
 describe('Milestone 151: Unified 6-Second Round Clock across TB & RTwP', () => {
+  afterEach(() => {
+    clearScheduler();
+    clearInputQueue();
+    cancelPendingSave();
+  });
+
   test('uses 6000ms = 100 duration baseline and formats RTwP recovery seconds on 6-second round scale', () => {
     expect(DND_ROUND_DURATION_MS).toBe(6000);
     expect(RTWP_MS_PER_100_DURATION).toBe(6000);

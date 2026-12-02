@@ -10,6 +10,7 @@ import {
 } from '../../src/core/chunk_store.ts';
 import { addComponent, getComponent, spawnEntity } from '../../src/core/ecs.ts';
 import { applyIntentWithCost, setGameState } from '../../src/core/game-loop.ts';
+import { cancelPendingSave } from '../../src/core/persistence_service.ts';
 import { deleteSave, deserializeGameState, saveGame, serializeGameState } from '../../src/core/save.ts';
 import { addActor, getActorRemainingScheduleTime, initEngine } from '../../src/core/scheduler.ts';
 import { generateArea } from '../../src/map/generator.ts';
@@ -137,6 +138,7 @@ describe('Milestone 175: Streaming Overworld, Worker Prefetch & Delta Persistenc
   afterEach(() => {
     resetInMemoryChunkStore();
     clearStreamingPrefetchCache();
+    cancelPendingSave();
     initEngine();
   });
 

@@ -10,6 +10,7 @@ import { resetMoveThrottle } from '../../src/core/input/gameplay_input.ts';
 import { handleModalKey } from '../../src/core/input/modal_input.ts';
 import { clearInputQueue, dequeueIntent } from '../../src/core/input_queue.ts';
 import { clearModals } from '../../src/core/modal_manager.ts';
+import { cancelPendingSave } from '../../src/core/persistence_service.ts';
 import { PresentationDomain } from '../../src/core/presentation_queue.ts';
 import { initEngine } from '../../src/core/scheduler.ts';
 import {
@@ -77,8 +78,10 @@ describe('Phase 50 (Milestones 190–192): UX Polish, Provenance, Languages, Soc
 
   afterEach(() => {
     initEngine();
+    resetSettings();
     clearInputQueue();
     clearModals();
+    cancelPendingSave();
     resetMoveThrottle();
     uiStore.setHelpOpen(false);
   });

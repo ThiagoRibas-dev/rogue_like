@@ -1,6 +1,8 @@
 import {
   BULK_CADENCE_STEP_SIZE,
   BULK_REST_CHUNK_TURNS,
+  MINUTES_PER_HOUR,
+  SECONDS_PER_MINUTE,
   STANDARD_ENERGY_PER_TURN
 } from '../constants/world_clock.constants.ts';
 import {
@@ -38,7 +40,7 @@ import { processRivalries } from './rivalry.system.ts';
 import { processSchemeTurn } from './scheme.system.ts';
 import { advanceAIAlertnessDecayByTurns } from './sound.system.ts';
 import { advanceActorStatusEffectsByTurns, hasPerTurnStatusActivity } from './status-effect.system.ts';
-import { applyElapsedWorldHours, resolveAreaRestPressure } from './world_clock.system.ts';
+import { applyElapsedWorldHours, getEffectiveWorldClockConfig, resolveAreaRestPressure } from './world_clock.system.ts';
 import { processWorldEvents } from './world_events.system.ts';
 import { flushMacroWorldSyncForBulkTurns } from './macro/macro_world_sync.ts';
 
@@ -152,6 +154,23 @@ function formatBulkEventSummary(evt: GameEvent): string | undefined {
   return undefined;
 }
 
+interface BulkCadenceContext {
+  readonly effectiveSchemeInterval: number;
+  readonly secondsPerGlobalTurn: number;
+  readonly secondsPerHour: number;
+}
+
+function buildBulkCadenceContext(state: GameState): BulkCadenceContext {
+  const schemeMult = resolveAreaRestPressure(state).schemeTickMultiplier;
+  const effectiveSchemeInterval = schemeMult > 0 ? Math.max(1, Math.round(SCHEME_CADENCE_INTERVAL / schemeMult)) : 0;
+  const clock = getEffectiveWorldClockConfig(state);
+  return {
+    effectiveSchemeInterval,
+    secondsPerGlobalTurn: clock.secondsPerGlobalTurn,
+    secondsPerHour: MINUTES_PER_HOUR * SECONDS_PER_MINUTE
+  };
+}
+
 /**
  * Executes a single GCD-aligned macro-cadence step of up to `BULK_CADENCE_STEP_SIZE` turns,
  * evaluating Narrative, Nemesis, Rivalry, Scheme, and World Events on their interval multiples
@@ -161,46 +180,66 @@ function stepBulkMacroCadence(
   state: GameState,
   stepTurns: number,
   collectedSummaries: string[],
-  seenEventIds: Set<string>
+  seenEventIds: Set<string>,
+  ctx: BulkCadenceContext
 ): GameState {
   const prevTurn = state.globalTurn || 0;
   const targetTurn = prevTurn + stepTurns;
   const prevBudget = state.dramaTracker.globalBudget;
   const nextBudget = Math.min(MAX_GLOBAL_DRAMA_BUDGET, prevBudget + stepTurns * DRAMA_BUDGET_REGEN_PER_TURN);
-  const schemeMult = resolveAreaRestPressure(state).schemeTickMultiplier;
-  const effectiveSchemeInterval = schemeMult > 0 ? Math.max(1, Math.round(SCHEME_CADENCE_INTERVAL / schemeMult)) : 0;
+  const { effectiveSchemeInterval, secondsPerGlobalTurn, secondsPerHour } = ctx;
 
   let nextState: GameState = {
     ...state,
     globalTurn: targetTurn,
-    dramaTracker: {
-      ...state.dramaTracker,
-      globalBudget: nextBudget
-    }
+    dramaTracker:
+      nextBudget === prevBudget
+        ? state.dramaTracker
+        : {
+            ...state.dramaTracker,
+            globalBudget: nextBudget
+          }
   };
 
   for (let t = prevTurn + 1; t <= targetTurn; t++) {
+    const firesNarrative = t % LOCAL_NARRATIVE_TICK_INTERVAL === 0;
+    const firesNemesis = t % NEMESIS_EVALUATION_INTERVAL === 0;
+    const firesRivalry = t % RIVALRY_EVALUATION_INTERVAL === 0;
+    const firesScheme = effectiveSchemeInterval > 0 && t % effectiveSchemeInterval === 0;
+    const firesWorldEvent = t % WORLD_EVENT_TICK_INTERVAL === 0;
+
+    if (
+      !firesNarrative &&
+      !firesNemesis &&
+      !firesRivalry &&
+      !firesScheme &&
+      !firesWorldEvent &&
+      nextState.events.length === 0
+    ) {
+      continue;
+    }
+
     let stepped = nextState.globalTurn === t ? nextState : { ...nextState, globalTurn: t };
 
-    if (t % LOCAL_NARRATIVE_TICK_INTERVAL === 0) {
+    if (firesNarrative) {
       stepped = tickPendingKnowledge(stepped);
       stepped = tickPendingRumors(stepped);
       stepped = cullStaleAndConfirmedRumors(stepped);
       stepped = processPersonalitySystem(stepped);
       stepped = evaluateAllActorsPsychologyMood(stepped);
     }
-    if (t % NEMESIS_EVALUATION_INTERVAL === 0) {
+    if (firesNemesis) {
       stepped = processNemesisSystem(stepped);
     }
-    if (t % RIVALRY_EVALUATION_INTERVAL === 0) {
+    if (firesRivalry) {
       stepped = processRivalries(stepped);
     }
-    if (effectiveSchemeInterval > 0 && t % effectiveSchemeInterval === 0) {
+    if (firesScheme) {
       for (const mastermindId of queryEntities(stepped, [ComponentType.Scheme])) {
         stepped = processSchemeTurn(stepped, mastermindId);
       }
     }
-    if (t % WORLD_EVENT_TICK_INTERVAL === 0) {
+    if (firesWorldEvent) {
       stepped = processWorldEvents(stepped);
     }
 
@@ -222,6 +261,11 @@ function stepBulkMacroCadence(
   }
 
   const finalizedTurnState = nextState.globalTurn === targetTurn ? nextState : { ...nextState, globalTurn: targetTurn };
+  const prevHours = Math.floor((Math.max(0, prevTurn) * secondsPerGlobalTurn) / secondsPerHour);
+  const nextHours = Math.floor((Math.max(0, targetTurn) * secondsPerGlobalTurn) / secondsPerHour);
+  if (nextHours <= prevHours) {
+    return finalizedTurnState;
+  }
   return applyElapsedWorldHours(finalizedTurnState, prevTurn, targetTurn);
 }
 
@@ -244,6 +288,7 @@ export function advanceWorldTimeBulk(
 
   const summaryEvents: string[] = [];
   const seenEventIds = new Set<string>();
+  const cadenceCtx = buildBulkCadenceContext(state);
   let nextState = state;
   let remaining = turns;
   let advanced = 0;
@@ -252,7 +297,7 @@ export function advanceWorldTimeBulk(
   while (remaining > 0) {
     const stepCap = hasActivePerTurnLocalHazard(nextState) ? 1 : BULK_CADENCE_STEP_SIZE;
     const step = Math.min(stepCap, remaining);
-    nextState = stepBulkMacroCadence(nextState, step, summaryEvents, seenEventIds);
+    nextState = stepBulkMacroCadence(nextState, step, summaryEvents, seenEventIds, cadenceCtx);
     nextState = advanceLocalElapsedTimeByTurns(nextState, step, { skipAnalyticalGridCatchUp: true });
     remaining -= step;
     advanced += step;
@@ -305,6 +350,7 @@ export async function advanceWorldTimeBulkAsync(
 
   const summaryEvents: string[] = [];
   const seenEventIds = new Set<string>();
+  const cadenceCtx = buildBulkCadenceContext(state);
   let nextState = state;
   let completed = 0;
   let interruptedReason: string | undefined;
@@ -315,7 +361,7 @@ export async function advanceWorldTimeBulkAsync(
     while (chunkRemaining > 0) {
       const stepCap = hasActivePerTurnLocalHazard(nextState) ? 1 : BULK_CADENCE_STEP_SIZE;
       const step = Math.min(stepCap, chunkRemaining);
-      nextState = stepBulkMacroCadence(nextState, step, summaryEvents, seenEventIds);
+      nextState = stepBulkMacroCadence(nextState, step, summaryEvents, seenEventIds, cadenceCtx);
       nextState = advanceLocalElapsedTimeByTurns(nextState, step, { skipAnalyticalGridCatchUp: true });
       chunkRemaining -= step;
       completed += step;

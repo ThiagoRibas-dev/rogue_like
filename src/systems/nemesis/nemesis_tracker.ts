@@ -210,8 +210,16 @@ export function processNemesisSystem(state: GameState): GameState {
   }
 
   // 3. Vacancy Filling
-  const nextVacancyTurns: Record<string, number> = { ...(nextState.vacancyTurns || {}) };
+  const prevVacancyTurns = nextState.vacancyTurns || {};
+  let nextVacancyTurns: Record<string, number> | undefined;
   let stateAfterVacancy = nextState;
+
+  const ensureMutableVacancyTurns = (): Record<string, number> => {
+    if (!nextVacancyTurns) {
+      nextVacancyTurns = { ...prevVacancyTurns };
+    }
+    return nextVacancyTurns;
+  };
 
   for (const [hierarchyId, hierarchy] of Object.entries(stateAfterVacancy.campaign.nemesisHierarchies)) {
     for (const rank of hierarchy.ranks) {
@@ -222,23 +230,30 @@ export function processNemesisSystem(state: GameState): GameState {
       if (vacanciesCount > 0) {
         for (let slotIndex = 0; slotIndex < vacanciesCount; slotIndex++) {
           const slotKey = `${hierarchyId}:${rank.rankId}:${slotIndex}`;
-          if (nextVacancyTurns[slotKey] === undefined) {
-            nextVacancyTurns[slotKey] = globalTurn;
+          const recordedTurn = (nextVacancyTurns ?? prevVacancyTurns)[slotKey];
+          if (recordedTurn === undefined) {
+            ensureMutableVacancyTurns()[slotKey] = globalTurn;
           } else {
-            const turnsVacant = globalTurn - nextVacancyTurns[slotKey]!;
+            const turnsVacant = globalTurn - recordedTurn;
             if (turnsVacant >= VACANCY_FILL_DELAY) {
               stateAfterVacancy = fillVacancy(stateAfterVacancy, hierarchyId, rank.rankId);
-              delete nextVacancyTurns[slotKey];
+              delete ensureMutableVacancyTurns()[slotKey];
             }
           }
         }
       } else {
         for (let slotIndex = 0; slotIndex < rank.maxSlots; slotIndex++) {
           const slotKey = `${hierarchyId}:${rank.rankId}:${slotIndex}`;
-          delete nextVacancyTurns[slotKey];
+          if ((nextVacancyTurns ?? prevVacancyTurns)[slotKey] !== undefined) {
+            delete ensureMutableVacancyTurns()[slotKey];
+          }
         }
       }
     }
+  }
+
+  if (!nextVacancyTurns) {
+    return stateAfterVacancy;
   }
 
   return {
