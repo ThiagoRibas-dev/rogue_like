@@ -34,7 +34,11 @@ import { updateStreamingWorldWindow } from './map/chunk_streaming.ts';
 import { materializeMacroSitesForArea } from './map/site_materializer.ts';
 import { flushDirtyChunksToStore } from '../core/chunk_store.ts';
 import { processQuestEvent } from './quest.system.ts';
-import { applyAnalyticalActiveGridCatchUp, applyAnalyticalActorCatchUp } from './physics/chunk_catchup.ts';
+import {
+  applyAnalyticalActiveGridCatchUp,
+  applyAnalyticalActorCatchUp,
+  applyColonyAreaCatchUp
+} from './physics/chunk_catchup.ts';
 import { tickTimedTerrainReverts } from './construction.system.ts';
 import { bindActorSchedulePlaces, syncAreaPlaceAnchors } from './schedule.system.ts';
 import { isHostile } from '../utils/faction.ts';
@@ -412,6 +416,6 @@ export function processChangeAreaIntent(
   }
 
   const exploredState = updateExploredTiles(nextState);
-  const caughtUpState = applyAnalyticalActorCatchUp(exploredState);
+  const caughtUpState = applyColonyAreaCatchUp(applyAnalyticalActorCatchUp(exploredState), targetAreaId);
   return { state: caughtUpState, success: true };
 }

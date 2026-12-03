@@ -4,6 +4,7 @@ import { ResponseCurveKind, UtilityConsiderationKind } from '../../constants/sch
 import { EquipmentSlotEnum } from './item.ts';
 import { ContentSourceOriginSchema, ScheduleBlockSchema } from './meta.ts';
 import { KnowledgeItemSchema, RumorItemSchema, LeverageTypeEnum, DeedReactionRuleSchema } from './social.ts';
+import { HusbandryProfileSchema } from './settlement.ts';
 
 /** Zod schema describing entity template configs. */
 export const EntityTemplateSchema = z.object({
@@ -19,6 +20,8 @@ export const EntityTemplateSchema = z.object({
   languages: z.array(z.string()).optional(),
   primaryLanguage: z.string().optional(),
   immovable: z.boolean().optional(),
+  furnitureQuality: z.number().positive().optional(),
+  husbandryProfile: HusbandryProfileSchema.optional(),
   fighter: z
     .object({
       maxHp: z.number().int().positive(),

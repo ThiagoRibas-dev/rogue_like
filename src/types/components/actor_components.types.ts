@@ -502,14 +502,19 @@ export interface InteractionScoreComponent {
  */
 export type CompanionStance = 'aggressive' | 'defensive' | 'passive' | 'hold';
 
+/** Canonical controlled-actor relationship role (`'companion' | 'livestock' | 'resident' | 'retainer'`). */
+export type ControllerLinkRole = 'companion' | 'livestock' | 'resident' | 'retainer';
+
 /**
- * Component linking an entity to its controller/master (minions, companions, familiars, eidolons, summons, party members).
+ * Component linking an entity to its controller/master (minions, companions, familiars, eidolons, summons, party members, livestock).
  */
 export interface ControllerLinkComponent {
   readonly type: ComponentType.ControllerLink;
   readonly controllerEntityId: EntityId;
   /** Open relationship tags (e.g. ['animal_companion', 'mount', 'familiar'], ['party_member', 'hireling'], ['summon', 'temporary_ally']). */
   readonly tags: ReadonlyArray<string>;
+  readonly role?: ControllerLinkRole | undefined;
+  readonly assignedZoneId?: string | undefined;
   readonly shareInitiative?: boolean | undefined;
   readonly expirationTurn?: number | undefined;
   readonly stance?: CompanionStance | undefined;
@@ -832,4 +837,22 @@ export interface ScheduleComponent {
   readonly currentBlockLabel?: string | undefined;
   readonly lastScheduleSyncTurn?: number | undefined;
   readonly patrolWaypointIndex?: number | undefined;
+}
+
+/**
+ * Opt-in component hydrated on livestock Actors (`Rule #18`) tracking feeding state,
+ * per-product yield readiness watermarks, strain quality, and pasture assignment.
+ */
+export interface HusbandryComponent {
+  readonly type: ComponentType.Husbandry;
+  readonly speciesTag: string;
+  readonly pastureId?: string | undefined;
+  readonly lastFedTurn: number;
+  readonly isFed: boolean;
+  readonly quality: number;
+  /** Monotonic turn watermark when each yield verb (`milk`, `shear`, `collect_egg`) was last harvested/caught up. */
+  readonly lastYieldTurnByVerb: Readonly<Record<string, number>>;
+  /** Ready flag per yield verb indicating an active physical harvest is currently available on the actor. */
+  readonly readyYieldByVerb: Readonly<Record<string, boolean>>;
+  readonly lastUpdatedTurn: number;
 }

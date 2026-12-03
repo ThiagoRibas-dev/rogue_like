@@ -1275,6 +1275,21 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.52 Unified Homestead & Settlement Spine, Hearthstone Policies, Farming, Livestock, Civic Economy & Save Schema v5 (Phase 57, Milestone 210)
+
+1. **Unified `SettlementSiteState` + `MacroSiteRecord` Spine & Source-Agnostic Hubs (`policies.json`, `src/systems/labor/settlement_policy.system.ts`, `src/systems/labor/settlement.system.ts`, `src/systems/labor/settlement_hubs.ts`, `src/core/save.ts`)**:
+   - Binds player homesteads and NPC settlements onto the same `ColonySimulationState.settlementsByArea` + `MacroWorldState.sites` spine (`foundOrBindAreaSettlement`, `syncSettlementWithMacroSite`) with declarative `policies.json` modifiers (`resolveEffectiveSettlementPolicyProfile`), role rosters (`farmer`, `rancher`, `shopkeeper`, `innkeeper`), treasury balances, and shared `resolveActorBedQualityMultiplier` scaling both resident labor output (`computeFocusWorkRateMultiplier`) and innkeeper lodging revenue.
+   - Routes synthetic management hubs (`__hearthstone__`, `__notice_board__`) purely via `DialogueComponent.dialogueId` or the generic `{ type: 'open_dialogue', dialogueId, targetId? }` `ConsequenceAction` without source-entity tag sniffing; bumps `CURRENT_SAVE_SCHEMA_VERSION = 5` and `MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 5`.
+2. **Territory Fertility Cap, Farming Verbs & Analytical Catch-Up (`crops.json`, `src/systems/labor/farming.system.ts`, `src/systems/physics/chunk_catchup.ts`, `src/systems/apply.system.ts`)**:
+   - Implements *Elin*-style scalar `computeAreaFertilitySummary` (`fertilityCap` scaled by rank, Farmer residents, bed quality, and policies; soft-capped growth slowdown when over budget rather than hard-locking planting), `CropPlotState` verbs (`till`, `sow`, `water`, `tend`, `harvest_crop`, `clear_weed`), adjacent seed-strain quality propagation (`CROP_STRAIN_MUTATION_STEP`), seasonal/weather moisture updates, and $O(1)$ `applyCropPlotCatchUp` liquidating multi-cycle background surpluses directly into settlement treasury via `resolveItemBaseValueInBaseUnits`.
+3. **Universal Actor Livestock Husbandry & Pastures (`src/systems/labor/pasture.system.ts`, `src/systems/companion_commands.system.ts`)**:
+   - Models farm animals as standard ECS Actors (`Rule #18`) with opt-in `HusbandryComponent` (`EntityTemplate.husbandryProfile`), non-combat `ControllerLinkComponent` (`role: 'livestock'`, excluded from tactical combat companion targeting), `PastureZone` carrying capacity and daily forage regeneration, `feed_trough` stockpile consumption, and `feed`/`milk`/`shear`/`collect_egg` verbs + analytical `applyPastureHusbandryCatchUp`.
+4. **Delegated Commerce, Frontier-Exempt Property Tax & Repeatable Notice-Board Jobs (`src/systems/labor/settlement_economy.system.ts`, `src/systems/procedural-quest.system.ts`, `src/systems/quest.system.ts`)**:
+   - Executes shipping chest liquidation (`role: 'shipping'`), delegated Shopkeeper/Innkeeper revenue scaled by ruleset-agnostic `IRuleset.getActorSkillModifier` (`diplomacy`/`appraise`/`perform`) and guest bed quality, and frontier-exempt jurisdictional property taxes (delinquency triggers faction standing loss and M208 `recordCrimeBounty`).
+   - Expands procedural quests with repeatable civic jobs (`delivery`, `farmhand`, `harvest`, `tavern_shift`, `escort`, `street_performance`) and `currency`/`fame` quest rewards, surfaced on the `__notice_board__` hub.
+
+---
+
 ## 10. Key Design Decisions
 
 > **📋 Key design decisions and their detailed rationale are documented in [DECISIONS.md](./DECISIONS.md).**

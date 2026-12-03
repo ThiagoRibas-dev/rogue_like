@@ -9,6 +9,7 @@ import type {
   FighterComponent,
   GodModeComponent,
   HungerComponent,
+  HusbandryComponent,
   IdentityComponent,
   InteractionScoreComponent,
   LaborProfileComponent,
@@ -116,7 +117,9 @@ export type {
   NemesisComponent,
   InteractionScoreComponent,
   CompanionStance,
+  ControllerLinkRole,
   ControllerLinkComponent,
+  HusbandryComponent,
   ResourceRefreshCycle,
   ResourcePoolEntry,
   ResourcePoolComponent,
@@ -269,7 +272,8 @@ export const enum ComponentType {
   InvariantTrack = 'InvariantTrack',
   Preferences = 'Preferences',
   Schedule = 'Schedule',
-  SocialGraph = 'SocialGraph'
+  SocialGraph = 'SocialGraph',
+  Husbandry = 'Husbandry'
 }
 
 /**
@@ -336,4 +340,5 @@ export type Component =
   | InvariantTrackComponent
   | PreferencesComponent
   | ScheduleComponent
-  | SocialGraphComponent;
+  | SocialGraphComponent
+  | HusbandryComponent;

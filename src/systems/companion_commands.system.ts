@@ -63,6 +63,7 @@ export function isPlayerControlledCompanion(state: GameState, controllerId: Enti
   if (targetId === controllerId) return false;
   const link = getComponent(state, targetId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
   if (!link || link.controllerEntityId !== controllerId) return false;
+  if (link.role === 'livestock') return false;
   if (isHostile(state, targetId, controllerId)) return false;
   const fighter = getComponent(state, targetId, ComponentType.Fighter);
   if (fighter && fighter.hp <= 0) return false;

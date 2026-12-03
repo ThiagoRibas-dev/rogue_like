@@ -52,6 +52,8 @@ const CAMPAIGN_FILES: ReadonlyArray<{
   { key: 'bondTypes', filename: 'bond_types.json', optional: true },
   { key: 'lawProfiles', filename: 'law_profiles.json', optional: true },
   { key: 'deities', filename: 'deities.json', optional: true },
+  { key: 'policies', filename: 'policies.json', optional: true },
+  { key: 'crops', filename: 'crops.json', optional: true },
   { key: 'knowledgePropagation', filename: 'knowledge_propagation.json', optional: true },
   { key: 'rumorPropagation', filename: 'rumor_propagation.json', optional: true },
   { key: 'nemesisHierarchies', filename: 'nemesis_hierarchies.json', optional: true },

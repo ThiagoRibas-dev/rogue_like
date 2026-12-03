@@ -68,5 +68,28 @@
     "defaultPriority": 2,
     "enabledByDefault": true,
     "tags": ["job:crafting"]
+  },
+  "farming": {
+    "id": "farming",
+    "label": "Farming",
+    "behaviorMode": "designation",
+    "designationKinds": ["till", "sow", "water", "tend", "harvest_crop", "clear_weed"],
+    "applyVerb": "tend",
+    "targetMode": "tile",
+    "defaultPriority": 2,
+    "enabledByDefault": true,
+    "tags": ["job:farming"]
+  },
+  "ranching": {
+    "id": "ranching",
+    "label": "Ranching",
+    "behaviorMode": "designation",
+    "designationKinds": ["feed", "milk", "shear", "collect_egg"],
+    "applyVerb": "feed",
+    "targetMode": "entity",
+    "validationRule": { "mode": "entity_component", "requiredComponent": "Husbandry" },
+    "defaultPriority": 2,
+    "enabledByDefault": true,
+    "tags": ["job:ranching"]
   }
 }

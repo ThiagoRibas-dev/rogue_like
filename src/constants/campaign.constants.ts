@@ -57,6 +57,8 @@ export const AUTHORING_LEVELS: Readonly<Record<keyof CampaignData, 'Static' | 'B
   bondTypes: 'Static',
   lawProfiles: 'Blueprint',
   deities: 'Blueprint',
+  policies: 'Blueprint',
+  crops: 'Static',
   nemesisHierarchies: 'Blueprint',
   knowledgePropagation: 'Blueprint',
   rumorPropagation: 'Blueprint',

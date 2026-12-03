@@ -337,6 +337,31 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('perform_atonement'),
     targetId: z.string().optional()
+  }),
+  z.object({
+    type: z.literal('open_dialogue'),
+    dialogueId: z.string().min(1),
+    targetId: z.string().optional()
+  }),
+  z.object({
+    type: z.literal('toggle_settlement_policy'),
+    policyId: z.string().min(1),
+    areaId: z.string().optional()
+  }),
+  z.object({
+    type: z.literal('assign_settlement_role'),
+    role: z.enum(['shopkeeper', 'innkeeper']),
+    actorEntityId: z.number().int(),
+    assign: z.boolean().default(true),
+    areaId: z.string().optional()
+  }),
+  z.object({
+    type: z.literal('claim_settlement_treasury'),
+    areaId: z.string().optional()
+  }),
+  z.object({
+    type: z.literal('complete_civic_shift'),
+    questId: z.string().min(1)
   })
 ]);
 

@@ -497,5 +497,25 @@ export function spawnEntity(
     nextState = registerWorkshop(nextState, entityId, workshopTag);
   }
 
+  if (template.husbandryProfile) {
+    const spawnTurn = nextState.globalTurn ?? 0;
+    const lastYieldTurnByVerb: Record<string, number> = {};
+    const readyYieldByVerb: Record<string, boolean> = {};
+    for (const y of template.husbandryProfile.yields) {
+      lastYieldTurnByVerb[y.verb] = spawnTurn;
+      readyYieldByVerb[y.verb] = false;
+    }
+    nextState = addComponent(nextState, entityId, {
+      type: ComponentType.Husbandry,
+      speciesTag: template.husbandryProfile.speciesTag,
+      lastFedTurn: spawnTurn,
+      isFed: true,
+      quality: 1.0,
+      lastYieldTurnByVerb,
+      readyYieldByVerb,
+      lastUpdatedTurn: spawnTurn
+    });
+  }
+
   return [nextState, entityId];
 }

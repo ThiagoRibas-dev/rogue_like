@@ -291,6 +291,21 @@ function collectColonyStateRefs(
       }
     }
   }
+  for (const settlement of Object.values(colonyState.settlements ?? {})) {
+    pushRef(settlement.ownerEntityId);
+    pushRef(settlement.hearthstoneEntityId);
+    for (const shopkeeperId of settlement.assignedShopkeeperIds) {
+      pushRef(shopkeeperId);
+    }
+    for (const innkeeperId of settlement.assignedInnkeeperIds) {
+      pushRef(innkeeperId);
+    }
+  }
+  for (const pasture of Object.values(colonyState.pastures ?? {})) {
+    for (const animalId of pasture.assignedEntityIds) {
+      pushRef(animalId);
+    }
+  }
 }
 
 const laborJobEntityRefCollector: ExtraEntityRefCollector = (state, entityId): ReadonlyArray<EntityId> => {

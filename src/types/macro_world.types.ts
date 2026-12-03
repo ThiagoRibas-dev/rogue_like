@@ -8,7 +8,7 @@ export type MacroBiomeKind =
   'ocean' | 'coast' | 'plains' | 'forest' | 'hills' | 'mountain' | 'desert' | 'tundra' | 'swamp';
 
 /** Site architectural/functional categories on the macro map. */
-export type MacroSiteArchetype = 'capital' | 'town' | 'hamlet' | 'fortress' | 'shrine' | 'ruin';
+export type MacroSiteArchetype = 'capital' | 'town' | 'hamlet' | 'homestead' | 'fortress' | 'shrine' | 'ruin';
 
 /** Macro-world lifecycle state of a settlement or landmark site. */
 export type MacroSiteStatus = 'intact' | 'besieged' | 'raided' | 'burned' | 'ruined' | 'abandoned';
@@ -89,6 +89,9 @@ export interface MacroSiteRecord {
   readonly residentFigureIds: ReadonlyArray<string>;
   readonly artifactIds: ReadonlyArray<string>;
   readonly boundAreaId?: string | undefined;
+  readonly ownerEntityId?: EntityId | undefined;
+  readonly rank?: number | undefined;
+  readonly activePolicies?: ReadonlyArray<string> | undefined;
 }
 
 /** Active merchant caravan traveling between connected macro sites. */

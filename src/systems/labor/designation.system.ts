@@ -31,6 +31,7 @@ export function addTileDesignation(
     readonly z?: number | undefined;
     readonly priority?: number | undefined;
     readonly blueprintId?: string | undefined;
+    readonly cropId?: string | undefined;
     readonly targetEntityId?: EntityId | undefined;
   }
 ): { readonly state: GameState; readonly added: boolean } {
@@ -50,6 +51,7 @@ export function addTileDesignation(
     z,
     priority: input.priority ?? DEFAULT_DESIGNATION_PRIORITY,
     ...(input.blueprintId !== undefined ? { blueprintId: input.blueprintId } : {}),
+    ...(input.cropId !== undefined ? { cropId: input.cropId } : {}),
     ...(input.targetEntityId !== undefined ? { targetEntityId: input.targetEntityId } : {}),
     createdTurn: state.globalTurn ?? 0
   };
@@ -81,6 +83,7 @@ export function addRectDesignation(
     readonly z?: number | undefined;
     readonly priority?: number | undefined;
     readonly blueprintId?: string | undefined;
+    readonly cropId?: string | undefined;
   }
 ): { readonly state: GameState; readonly count: number } {
   const minX = Math.min(input.x1, input.x2);
@@ -98,7 +101,8 @@ export function addRectDesignation(
         y,
         z: input.z,
         priority: input.priority,
-        blueprintId: input.blueprintId
+        blueprintId: input.blueprintId,
+        cropId: input.cropId
       });
       if (res.added) {
         nextState = res.state;

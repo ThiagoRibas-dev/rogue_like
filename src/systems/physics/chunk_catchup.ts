@@ -27,6 +27,9 @@ import {
 import type { EntityId, FinitePhysicsSlice, GameState } from '../../types/game-state.types.ts';
 import type { WorldChunk } from '../../types/world-chunk.types.ts';
 import { isHostile } from '../../utils/faction.ts';
+import { applyCropPlotCatchUp, emitDelegatedFarmingDesignations } from '../labor/farming.system.ts';
+import { applyPastureHusbandryCatchUp, emitPastureCareDesignations } from '../labor/pasture.system.ts';
+import { applySettlementEconomyCatchUp } from '../labor/settlement_economy.system.ts';
 import { syncActorNeedsToTurn } from '../psychology/needs.system.ts';
 import {
   bindActorSchedulePlaces,
@@ -337,5 +340,21 @@ export function applyAnalyticalActorCatchUp(state: GameState, candidateEntityIds
     }
   }
 
+  return nextState;
+}
+
+/**
+ * Unified monotonic $O(1)$ colony catch-up SPOC advancing crop plots, pasture forage/livestock yields,
+ * and delegated shopkeeper/innkeeper/shipping/tax economy for `areaId`.
+ * Strictly idempotent on repeated invocations at the same `globalTurn`.
+ */
+export function applyColonyAreaCatchUp(state: GameState, areaId: string = state.currentAreaId): GameState {
+  if (!state.colonyState) return state;
+  let nextState = state;
+  nextState = applyCropPlotCatchUp(nextState, areaId).state;
+  nextState = applyPastureHusbandryCatchUp(nextState, areaId).state;
+  nextState = applySettlementEconomyCatchUp(nextState, areaId).state;
+  nextState = emitDelegatedFarmingDesignations(nextState, areaId);
+  nextState = emitPastureCareDesignations(nextState, areaId);
   return nextState;
 }

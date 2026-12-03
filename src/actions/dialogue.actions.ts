@@ -94,6 +94,12 @@ export function processSelectDialogueOptionIntent(
     return { state: nextState, success: false };
   }
 
+  // If a consequence (such as `open_dialogue`) switched to a different dialogue tree or target entity,
+  // honor the newly opened session immediately without clobbering treeId/currentNodeId.
+  if (nextState.activeDialogue.treeId !== treeId || nextState.activeDialogue.npcEntityId !== npcEntityId) {
+    return { state: nextState, success: false };
+  }
+
   // If a consequence (such as skill_check) routed dialogue to another node or set a textOverride,
   // preserve that transition and evaluate dynamic node behaviors on the destination node.
   const activeDialogue = nextState.activeDialogue;

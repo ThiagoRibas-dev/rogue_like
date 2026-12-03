@@ -33,5 +33,47 @@
     },
     "defaultHobbyIds": ["carpentry"],
     "preferenceTags": ["job:building"]
+  },
+  "farmer": {
+    "id": "farmer",
+    "label": "Farmer",
+    "primaryJobTypeId": "farming",
+    "secondaryJobPriorities": {
+      "ranching": 2,
+      "hauling": 2
+    },
+    "defaultHobbyIds": ["botany"],
+    "preferenceTags": ["job:farming"]
+  },
+  "rancher": {
+    "id": "rancher",
+    "label": "Rancher",
+    "primaryJobTypeId": "ranching",
+    "secondaryJobPriorities": {
+      "farming": 2,
+      "hauling": 2
+    },
+    "defaultHobbyIds": ["animal_handling"],
+    "preferenceTags": ["job:ranching"]
+  },
+  "shopkeeper": {
+    "id": "shopkeeper",
+    "label": "Shopkeeper",
+    "primaryJobTypeId": "hauling",
+    "secondaryJobPriorities": {
+      "crafting": 2
+    },
+    "defaultHobbyIds": ["appraising"],
+    "preferenceTags": ["job:hauling"]
+  },
+  "innkeeper": {
+    "id": "innkeeper",
+    "label": "Innkeeper",
+    "primaryJobTypeId": "hauling",
+    "secondaryJobPriorities": {
+      "farming": 3
+    },
+    "defaultHobbyIds": ["hospitality"],
+    "preferenceTags": ["job:hauling"]
   }
 }

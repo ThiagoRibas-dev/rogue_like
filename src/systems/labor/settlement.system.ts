@@ -1,0 +1,464 @@
+import {
+  BED_QUALITY_BONUS_SLOPE,
+  MAX_BED_QUALITY_MULTIPLIER,
+  MIN_BED_QUALITY_MULTIPLIER,
+  TAG_FURNITURE_BED,
+  TAG_FURNITURE_GUEST_BED,
+  TAG_FURNITURE_QUALITY_PREFIX,
+  TAG_PLACE_GUEST_ROOM
+} from '../../constants/settlement.constants.ts';
+import { PLACE_TAG_HOME } from '../../constants/schedule.constants.ts';
+import { getComponent, getPlayerEntityId } from '../../core/ecs.ts';
+import type { PastureZone, SettlementSiteState } from '../../types/colony.types.ts';
+import {
+  ComponentType,
+  type ItemComponent,
+  type PositionComponent,
+  type ScheduleComponent,
+  type TagsComponent,
+  type TemplateComponent
+} from '../../types/components.types.ts';
+import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import type { MacroSiteRecord } from '../../types/macro_world.types.ts';
+import { addEntityCurrency } from '../currency.system.ts';
+import { addMessage, MessageLogCategory } from '../message.system.ts';
+import { getTurnsPerDay } from '../world_clock.system.ts';
+import { ensureColonyState } from './job_blackboard.ts';
+import { resolveSettlementPolicies } from './settlement_policy.system.ts';
+
+/**
+ * Returns the active `SettlementSiteState` for `areaId`, if founded or bound.
+ */
+export function resolveAreaSettlement(
+  state: Readonly<GameState>,
+  areaId: string = state.currentAreaId
+): SettlementSiteState | undefined {
+  return state.colonyState?.settlements[areaId];
+}
+
+/**
+ * Mirrors lightweight Ring-2 governance metadata (`ownerEntityId`, `rank`, `activePolicies`, `name`)
+ * bidirectionally between `SettlementSiteState` and `state.macroWorld.sites` when `macroWorld` is enabled.
+ * Keeps Ring-2 payloads lean by omitting micro plot/pasture/stockpile arrays.
+ */
+export function syncSettlementWithMacroSite(state: GameState, areaId: string = state.currentAreaId): GameState {
+  const settlement = state.colonyState?.settlements[areaId];
+  if (!settlement || !state.macroWorld) return state;
+
+  let siteId = settlement.siteId;
+  let existingSite = siteId !== undefined ? state.macroWorld.sites[siteId] : undefined;
+  if (!existingSite) {
+    existingSite = Object.values(state.macroWorld.sites).find((s) => s.boundAreaId === areaId);
+    siteId = existingSite?.id;
+  }
+
+  const nextSiteId = siteId ?? `homestead_${areaId}`;
+  const currentSite: MacroSiteRecord = existingSite
+    ? {
+        ...existingSite,
+        name: settlement.name,
+        boundAreaId: areaId,
+        ...(settlement.ownerEntityId !== undefined ? { ownerEntityId: settlement.ownerEntityId } : {}),
+        rank: settlement.rank,
+        activePolicies: [...settlement.activePolicies]
+      }
+    : {
+        id: nextSiteId,
+        name: settlement.name,
+        archetype: 'homestead',
+        status: 'intact',
+        x: Math.floor(state.macroWorld.continent.width / 2),
+        y: Math.floor(state.macroWorld.continent.height / 2),
+        chunkX: 0,
+        chunkY: 0,
+        factionId: settlement.ownerFactionId ?? 'player',
+        population: Math.max(1, settlement.assignedShopkeeperIds.length + settlement.assignedInnkeeperIds.length + 1),
+        prosperity: Math.max(10, settlement.rank * 20),
+        foodStock: 50,
+        garrison: 0,
+        isCapital: false,
+        foundedYear: Math.max(1, state.macroWorld.legends.simulatedYears),
+        connectedSiteIds: [],
+        residentFigureIds: [],
+        artifactIds: [],
+        boundAreaId: areaId,
+        ...(settlement.ownerEntityId !== undefined ? { ownerEntityId: settlement.ownerEntityId } : {}),
+        rank: settlement.rank,
+        activePolicies: [...settlement.activePolicies]
+      };
+
+  const colony = ensureColonyState(state);
+  const nextSettlement: SettlementSiteState =
+    settlement.siteId === nextSiteId ? settlement : { ...settlement, siteId: nextSiteId };
+
+  return {
+    ...state,
+    colonyState: {
+      ...colony,
+      settlements: {
+        ...colony.settlements,
+        [areaId]: nextSettlement
+      }
+    },
+    macroWorld: {
+      ...state.macroWorld,
+      sites: {
+        ...state.macroWorld.sites,
+        [nextSiteId]: currentSite
+      }
+    }
+  };
+}
+
+/**
+ * Founds a new player homestead or binds an existing area settlement to `ColonySimulationState.settlements[areaId]`,
+ * automatically bridging with `MacroSiteRecord` if `state.macroWorld` is active.
+ */
+export function foundOrBindAreaSettlement(
+  state: GameState,
+  input: {
+    readonly areaId?: string | undefined;
+    readonly name?: string | undefined;
+    readonly ownerEntityId?: EntityId | undefined;
+    readonly ownerFactionId?: string | undefined;
+    readonly taxJurisdictionId?: string | undefined;
+    readonly hearthstoneEntityId?: EntityId | undefined;
+    readonly initialRank?: number | undefined;
+    readonly initialPolicies?: ReadonlyArray<string> | undefined;
+  } = {}
+): { readonly state: GameState; readonly settlement: SettlementSiteState } {
+  const areaId = input.areaId ?? state.currentAreaId;
+  const colony = ensureColonyState(state);
+  const existing = colony.settlements[areaId];
+  const areaDef = state.campaign.areas[areaId];
+  const currentTurn = state.globalTurn ?? 0;
+  const turnsPerDay = getTurnsPerDay(state);
+  const currentDay = Math.floor(currentTurn / turnsPerDay);
+
+  const macroBoundSite = state.macroWorld
+    ? Object.values(state.macroWorld.sites).find((s) => s.boundAreaId === areaId)
+    : undefined;
+
+  const areaLawProfileId = Object.values(state.campaign.lawProfiles).find((lp) => lp.areaIds.includes(areaId))?.id;
+  const ownerEntityId = input.ownerEntityId ?? existing?.ownerEntityId ?? getPlayerEntityId(state);
+  const ownerFactionId = input.ownerFactionId ?? existing?.ownerFactionId ?? macroBoundSite?.factionId;
+  const taxJurisdictionId = input.taxJurisdictionId ?? existing?.taxJurisdictionId ?? areaLawProfileId;
+  const hearthstoneEntityId = input.hearthstoneEntityId ?? existing?.hearthstoneEntityId;
+  const siteId = existing?.siteId ?? macroBoundSite?.id;
+  const name = input.name ?? existing?.name ?? macroBoundSite?.name ?? areaDef?.name ?? `Homestead (${areaId})`;
+
+  const settlement: SettlementSiteState = {
+    areaId,
+    ...(siteId !== undefined ? { siteId } : {}),
+    name,
+    ...(ownerEntityId !== undefined ? { ownerEntityId } : {}),
+    ...(ownerFactionId !== undefined ? { ownerFactionId } : {}),
+    ...(taxJurisdictionId !== undefined ? { taxJurisdictionId } : {}),
+    ...(hearthstoneEntityId !== undefined ? { hearthstoneEntityId } : {}),
+    rank: Math.max(1, input.initialRank ?? existing?.rank ?? macroBoundSite?.rank ?? 1),
+    rankProgress: existing?.rankProgress ?? 0,
+    activePolicies: input.initialPolicies ?? existing?.activePolicies ?? macroBoundSite?.activePolicies ?? [],
+    ...(existing?.shippingStockpileId !== undefined ? { shippingStockpileId: existing.shippingStockpileId } : {}),
+    assignedShopkeeperIds: existing?.assignedShopkeeperIds ?? [],
+    assignedInnkeeperIds: existing?.assignedInnkeeperIds ?? [],
+    treasuryBaseUnits: existing?.treasuryBaseUnits ?? 0,
+    unpaidTaxBaseUnits: existing?.unpaidTaxBaseUnits ?? 0,
+    missedTaxCycles: existing?.missedTaxCycles ?? 0,
+    lastEconomyCatchUpTurn: existing?.lastEconomyCatchUpTurn ?? currentTurn,
+    lastTaxCycleDay: existing?.lastTaxCycleDay ?? currentDay
+  };
+
+  let nextState: GameState = {
+    ...state,
+    colonyState: {
+      ...colony,
+      settlements: {
+        ...colony.settlements,
+        [areaId]: settlement
+      }
+    }
+  };
+  nextState = syncSettlementWithMacroSite(nextState, areaId);
+  return {
+    state: nextState,
+    settlement: nextState.colonyState!.settlements[areaId]!
+  };
+}
+
+/**
+ * Updates a settlement's state via a pure transform and mirrors governance changes to `MacroSiteRecord`.
+ */
+export function updateAreaSettlement(
+  state: GameState,
+  areaId: string,
+  updater: (settlement: SettlementSiteState) => SettlementSiteState
+): GameState {
+  const bound = foundOrBindAreaSettlement(state, { areaId });
+  const updated = updater(bound.settlement);
+  const colony = ensureColonyState(bound.state);
+  const nextState: GameState = {
+    ...bound.state,
+    colonyState: {
+      ...colony,
+      settlements: {
+        ...colony.settlements,
+        [areaId]: updated
+      }
+    }
+  };
+  return syncSettlementWithMacroSite(nextState, areaId);
+}
+
+/**
+ * Toggles a declarative Hearthstone policy (`policies.json`) on or off for `areaId`.
+ */
+export function toggleSettlementPolicy(
+  state: GameState,
+  policyId: string,
+  areaId: string = state.currentAreaId
+): { readonly state: GameState; readonly enabled: boolean } {
+  const policies = resolveSettlementPolicies(state.campaign);
+  const policyDef = policies[policyId];
+  if (!policyDef) {
+    return {
+      state: addMessage(state, `Unknown settlement policy "${policyId}".`, MessageLogCategory.System),
+      enabled: false
+    };
+  }
+
+  const bound = foundOrBindAreaSettlement(state, { areaId });
+  const currentlyActive = bound.settlement.activePolicies.includes(policyId);
+  if (!currentlyActive && bound.settlement.rank < policyDef.minSettlementRank) {
+    return {
+      state: addMessage(
+        bound.state,
+        `${policyDef.name} requires Settlement Rank ${policyDef.minSettlementRank}.`,
+        MessageLogCategory.System
+      ),
+      enabled: false
+    };
+  }
+
+  const nextPolicies = currentlyActive
+    ? bound.settlement.activePolicies.filter((id) => id !== policyId)
+    : [...bound.settlement.activePolicies, policyId];
+
+  let nextState = updateAreaSettlement(bound.state, areaId, (s) => ({
+    ...s,
+    activePolicies: nextPolicies
+  }));
+  nextState = addMessage(
+    nextState,
+    `${policyDef.name} ${currentlyActive ? 'disabled' : 'enacted'} for ${bound.settlement.name}.`,
+    MessageLogCategory.System
+  );
+  return { state: nextState, enabled: !currentlyActive };
+}
+
+/**
+ * Assigns or unassigns an actor as a delegated Shopkeeper or Innkeeper for `areaId`.
+ */
+export function assignSettlementRole(
+  state: GameState,
+  role: 'shopkeeper' | 'innkeeper',
+  actorEntityId: EntityId,
+  assign: boolean = true,
+  areaId: string = state.currentAreaId
+): GameState {
+  const nextState = updateAreaSettlement(state, areaId, (s) => {
+    const field = role === 'shopkeeper' ? 'assignedShopkeeperIds' : 'assignedInnkeeperIds';
+    const current = s[field];
+    const nextList = assign
+      ? current.includes(actorEntityId)
+        ? current
+        : [...current, actorEntityId]
+      : current.filter((id) => id !== actorEntityId);
+    return {
+      ...s,
+      [field]: nextList
+    };
+  });
+  return addMessage(
+    nextState,
+    `${assign ? 'Assigned' : 'Unassigned'} resident #${actorEntityId} as ${role}.`,
+    MessageLogCategory.System
+  );
+}
+
+/**
+ * Advances a settlement's Hearthstone rank by `delta` (clamped >= 1) and syncs with `MacroSiteRecord`.
+ */
+export function setSettlementRank(state: GameState, rank: number, areaId: string = state.currentAreaId): GameState {
+  const safeRank = Math.max(1, Math.floor(rank));
+  return updateAreaSettlement(state, areaId, (s) => ({
+    ...s,
+    rank: safeRank
+  }));
+}
+
+/**
+ * Transfers all accumulated `treasuryBaseUnits` from `areaId` into `recipientEntityId`'s currency pouch.
+ */
+export function claimSettlementTreasury(
+  state: GameState,
+  recipientEntityId: EntityId,
+  areaId: string = state.currentAreaId
+): { readonly state: GameState; readonly claimedUnits: number } {
+  const settlement = resolveAreaSettlement(state, areaId);
+  if (!settlement || settlement.treasuryBaseUnits <= 0) {
+    return { state, claimedUnits: 0 };
+  }
+  const claimedUnits = settlement.treasuryBaseUnits;
+  let nextState = updateAreaSettlement(state, areaId, (s) => ({
+    ...s,
+    treasuryBaseUnits: 0
+  }));
+  nextState = addEntityCurrency(nextState, recipientEntityId, claimedUnits).state;
+  nextState = addMessage(
+    nextState,
+    `Claimed ${claimedUnits} base currency units from ${settlement.name}'s treasury.`,
+    MessageLogCategory.System
+  );
+  return { state: nextState, claimedUnits };
+}
+
+/**
+ * Resolves the declarative numeric furniture quality of an entity (bed, workstation, or decor) from
+ * `EntityTemplate.furnitureQuality`, `ItemDefinition.furnitureQuality`, or a `furniture:quality_<n>` tag.
+ * Defaults to `1.0` when unspecified.
+ */
+export function resolveBedQualityAtEntity(state: Readonly<GameState>, entityId: EntityId): number {
+  const templateComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
+  if (templateComp) {
+    const tpl = state.campaign.entities[templateComp.templateId];
+    if (tpl?.furnitureQuality !== undefined && tpl.furnitureQuality > 0) {
+      return tpl.furnitureQuality;
+    }
+  }
+
+  const itemComp = getComponent(state, entityId, ComponentType.Item) as ItemComponent | undefined;
+  if (itemComp) {
+    const itemDef = state.campaign.items[itemComp.itemId];
+    if (itemDef?.furnitureQuality !== undefined && itemDef.furnitureQuality > 0) {
+      return itemDef.furnitureQuality;
+    }
+  }
+
+  const tagsComp = getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined;
+  for (const tag of tagsComp?.tags ?? []) {
+    if (tag.startsWith(TAG_FURNITURE_QUALITY_PREFIX)) {
+      const parsed = Number.parseFloat(tag.slice(TAG_FURNITURE_QUALITY_PREFIX.length));
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+  }
+
+  return 1.0;
+}
+
+/**
+ * Canonical bed-quality output multiplier SPOC for a resident actor.
+ * Returns a neutral `1.0` when the actor has no bound bed or a standard `1.0`-quality bed
+ * (preserving 0-regression parity for existing M203/M204 labor tests), scaling smoothly via
+ * `1 + (quality - 1) * BED_QUALITY_BONUS_SLOPE` clamped to `[MIN_BED_QUALITY_MULTIPLIER, MAX_BED_QUALITY_MULTIPLIER]`.
+ */
+export function resolveActorBedQualityMultiplier(state: Readonly<GameState>, actorId: EntityId): number {
+  const schedule = getComponent(state, actorId, ComponentType.Schedule) as ScheduleComponent | undefined;
+  const homeAnchor = schedule?.boundPlaces[PLACE_TAG_HOME];
+  let bedEntityId = homeAnchor?.entityId;
+
+  if (bedEntityId === undefined && homeAnchor !== undefined && homeAnchor.areaId === state.currentAreaId) {
+    for (const candidateId of state.entities) {
+      const pos = getComponent(state, candidateId, ComponentType.Position) as PositionComponent | undefined;
+      if (!pos || pos.x !== homeAnchor.x || pos.y !== homeAnchor.y || (pos.z ?? 0) !== homeAnchor.z) continue;
+      const tags = (getComponent(state, candidateId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+      if (tags.includes(TAG_FURNITURE_BED)) {
+        bedEntityId = candidateId;
+        break;
+      }
+    }
+  }
+
+  if (bedEntityId === undefined) return 1.0;
+  const quality = resolveBedQualityAtEntity(state, bedEntityId);
+  if (quality === 1.0) return 1.0;
+
+  const raw = 1.0 + (quality - 1.0) * BED_QUALITY_BONUS_SLOPE;
+  return Math.max(MIN_BED_QUALITY_MULTIPLIER, Math.min(MAX_BED_QUALITY_MULTIPLIER, raw));
+}
+
+/**
+ * Enumerates all guest/available bed entities in the active area for Innkeeper lodging revenue.
+ * Counts entities tagged `furniture:bed` that are NOT claimed as an assigned resident's `place:home` bed
+ * (or tagged `place:guest_room`).
+ */
+export function collectAreaGuestBeds(
+  state: Readonly<GameState>
+): ReadonlyArray<{ readonly entityId: EntityId; readonly quality: number }> {
+  const claimedHomeBedIds = new Set<EntityId>();
+  for (const eid of state.entities) {
+    const schedule = getComponent(state, eid, ComponentType.Schedule) as ScheduleComponent | undefined;
+    const homeBed = schedule?.boundPlaces[PLACE_TAG_HOME]?.entityId;
+    if (homeBed !== undefined) claimedHomeBedIds.add(homeBed);
+  }
+
+  const guestBeds: Array<{ readonly entityId: EntityId; readonly quality: number }> = [];
+  for (const eid of state.entities) {
+    const tags = (getComponent(state, eid, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+    if (!tags.includes(TAG_FURNITURE_BED)) continue;
+    const isExplicitGuest = tags.includes(TAG_PLACE_GUEST_ROOM) || tags.includes(TAG_FURNITURE_GUEST_BED);
+    if (isExplicitGuest || !claimedHomeBedIds.has(eid)) {
+      guestBeds.push({ entityId: eid, quality: resolveBedQualityAtEntity(state, eid) });
+    }
+  }
+  return guestBeds;
+}
+
+/**
+ * Removes a deceased or destroyed actor from all settlement delegated staff rosters
+ * (`assignedShopkeeperIds`, `assignedInnkeeperIds`) and pasture livestock rosters (`assignedEntityIds`).
+ * Invoked from `death.system.ts` so dead entities never accrue passive income or graze pastures.
+ */
+export function pruneDeadActorFromColonyRoles(state: GameState, deadEntityId: EntityId): GameState {
+  const colony = state.colonyState;
+  if (!colony) return state;
+
+  let changed = false;
+  let nextSettlements: Record<string, SettlementSiteState> | undefined;
+  for (const [areaId, settlement] of Object.entries(colony.settlements)) {
+    const hasShopkeeper = settlement.assignedShopkeeperIds.includes(deadEntityId);
+    const hasInnkeeper = settlement.assignedInnkeeperIds.includes(deadEntityId);
+    if (!hasShopkeeper && !hasInnkeeper) continue;
+    changed = true;
+    if (!nextSettlements) nextSettlements = { ...colony.settlements };
+    nextSettlements[areaId] = {
+      ...settlement,
+      assignedShopkeeperIds: hasShopkeeper
+        ? settlement.assignedShopkeeperIds.filter((id) => id !== deadEntityId)
+        : settlement.assignedShopkeeperIds,
+      assignedInnkeeperIds: hasInnkeeper
+        ? settlement.assignedInnkeeperIds.filter((id) => id !== deadEntityId)
+        : settlement.assignedInnkeeperIds
+    };
+  }
+
+  let nextPastures: Record<string, PastureZone> | undefined;
+  for (const [pastureId, pasture] of Object.entries(colony.pastures)) {
+    if (!pasture.assignedEntityIds.includes(deadEntityId)) continue;
+    changed = true;
+    if (!nextPastures) nextPastures = { ...colony.pastures };
+    nextPastures[pastureId] = {
+      ...pasture,
+      assignedEntityIds: pasture.assignedEntityIds.filter((id) => id !== deadEntityId)
+    };
+  }
+
+  if (!changed) return state;
+  return {
+    ...state,
+    colonyState: {
+      ...colony,
+      ...(nextSettlements !== undefined ? { settlements: nextSettlements } : {}),
+      ...(nextPastures !== undefined ? { pastures: nextPastures } : {})
+    }
+  };
+}

@@ -64,6 +64,18 @@ import {
 import { applyDisguiseFromTool, isDisguiseToolItem } from './disguise.system.ts';
 import { constructTerrainTile, mineTerrainTile } from './construction.system.ts';
 import { formatDesignationKey } from './labor/designation.system.ts';
+import {
+  executeFarmingVerb,
+  FARMING_VERBS,
+  getValidFarmingVerbsForTile,
+  type FarmingVerb
+} from './labor/farming.system.ts';
+import {
+  executeHusbandryVerb,
+  getValidHusbandryVerbsForEntity,
+  HUSBANDRY_VERBS,
+  type HusbandryVerb
+} from './labor/pasture.system.ts';
 import { advanceWorkshopBillWork } from './labor/workshop.system.ts';
 import { getTileDefAt } from '../map/map_accessor.ts';
 import type { LaborProfileComponent } from '../types/components.types.ts';
@@ -90,6 +102,16 @@ export const TOUCH_INTERACTION_VERBS: ReadonlySet<Verb> = new Set<Verb>([
   'chop',
   'build',
   'craft',
+  'till',
+  'sow',
+  'water',
+  'tend',
+  'harvest_crop',
+  'clear_weed',
+  'feed',
+  'milk',
+  'shear',
+  'collect_egg',
   'talk',
   'attack',
   'shove'
@@ -680,6 +702,53 @@ export function processApplyIntent(
     return { state: craftRes.state, success: false };
   }
 
+  if (FARMING_VERBS.has(intent.verb) && intent.target.type === 'tile') {
+    const targetZ = intent.target.z ?? 0;
+    const farmRes = executeFarmingVerb(
+      state,
+      intent.entityId,
+      intent.verb as FarmingVerb,
+      {
+        x: intent.target.x,
+        y: intent.target.y,
+        z: targetZ
+      },
+      { ...(intent.toolEntityId !== undefined ? { toolEntityId: intent.toolEntityId } : {}) }
+    );
+    if (farmRes.success) {
+      const resolvedEvent: ApplyResolvedEvent = {
+        type: GameEventType.ApplyResolved,
+        entityId: intent.entityId,
+        verb: intent.verb,
+        target: intent.target,
+        toolEntityId: intent.toolEntityId
+      };
+      return { state: farmRes.state, success: true, events: [resolvedEvent] };
+    }
+    return { state: farmRes.state, success: false };
+  }
+
+  if (HUSBANDRY_VERBS.has(intent.verb) && intent.target.type === 'entity') {
+    const husbRes = executeHusbandryVerb(
+      state,
+      intent.entityId,
+      intent.verb as HusbandryVerb,
+      intent.target.entityId,
+      intent.toolEntityId
+    );
+    if (husbRes.success) {
+      const resolvedEvent: ApplyResolvedEvent = {
+        type: GameEventType.ApplyResolved,
+        entityId: intent.entityId,
+        verb: intent.verb,
+        target: intent.target,
+        toolEntityId: intent.toolEntityId
+      };
+      return { state: husbRes.state, success: true, events: [resolvedEvent] };
+    }
+    return { state: husbRes.state, success: false };
+  }
+
   if (intent.verb === 'apply') {
     const candidateToolId =
       intent.toolEntityId !== undefined
@@ -921,6 +990,9 @@ function collectRawValidVerbsForTarget(
     if (state.colonyState?.workshops[String(target.entityId)] !== undefined) {
       validVerbs.add('craft');
     }
+    for (const verb of getValidHusbandryVerbsForEntity(state, sourceEntityId, target.entityId, toolEntityId)) {
+      validVerbs.add(verb);
+    }
     if (target.entityId !== sourceEntityId) {
       const targetDialogue = getComponent(state, target.entityId, ComponentType.Dialogue);
       const isCompanion = isPlayerControlledCompanion(state, sourceEntityId, target.entityId);
@@ -952,6 +1024,14 @@ function collectRawValidVerbsForTarget(
     }
     if (tileDef && (tileDef.tags?.includes('tree') || tileDef.tags?.includes('chop'))) {
       validVerbs.add('chop');
+    }
+    for (const verb of getValidFarmingVerbsForTile(
+      state,
+      sourceEntityId,
+      { x: target.x, y: target.y, z: target.z ?? 0 },
+      toolEntityId
+    )) {
+      validVerbs.add(verb);
     }
   }
 

@@ -1,11 +1,34 @@
 import { z } from 'zod';
 
+/** Canonical civic notice-board job category identifiers. */
+export const CivicJobCategoryEnum = z.enum([
+  'delivery',
+  'farmhand',
+  'harvest',
+  'tavern_shift',
+  'escort',
+  'street_performance'
+]);
+
+/** Inferred civic notice-board job category type. */
+export type CivicJobCategory = z.infer<typeof CivicJobCategoryEnum>;
+
 /** Zod schema for quest objective parameters. */
 export const QuestObjectiveSchema = z.object({
   id: z.string(),
   description: z.string(),
-  type: z.enum(['kill', 'gather', 'explore', 'interact', 'talk']),
-  targetId: z.string(), // ID of the monster, item, area, or interactable
+  type: z.enum([
+    'kill',
+    'gather',
+    'explore',
+    'interact',
+    'talk',
+    'deliver',
+    'work_shift',
+    'escort',
+    'skill_performance'
+  ]),
+  targetId: z.string(), // ID of the monster, item, area, shift kind, or interactable
   requiredAmount: z.number().int().default(1)
 });
 
@@ -17,6 +40,8 @@ export const QuestRewardSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('item'), itemId: z.string(), amount: z.number().int().optional() }),
   z.object({ type: z.literal('xp'), amount: z.number().int().optional() }),
   z.object({ type: z.literal('standing'), factionId: z.string(), amount: z.number().int().optional() }),
+  z.object({ type: z.literal('currency'), amount: z.number().int().nonnegative() }),
+  z.object({ type: z.literal('fame'), amount: z.number().int() }),
   z.object({ type: z.literal('event'), eventType: z.string() })
 ]);
 
@@ -33,7 +58,13 @@ export const QuestSchema = z.object({
   rewards: z.array(QuestRewardSchema).optional(),
   isHidden: z.boolean().optional(), // If true, doesn't show in the main journal initially
   autoComplete: z.boolean().optional(), // If true, finishes instantly when objectives are met
-  nextQuestId: z.string().optional() // Optional follow-up quest to grant upon completion
+  nextQuestId: z.string().optional(), // Optional follow-up quest to grant upon completion
+  repeatable: z.boolean().optional(),
+  boardCategory: CivicJobCategoryEnum.optional(),
+  boardAreaId: z.string().optional(),
+  skillId: z.string().optional(),
+  skillDc: z.number().int().optional(),
+  workShiftTurns: z.number().int().positive().optional()
 });
 
 /** Inferred type for a quest definition. */

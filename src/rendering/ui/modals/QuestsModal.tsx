@@ -4,6 +4,7 @@ import { createToggleQuestsAction } from '../../../actions/core.actions.ts';
 import { getComponent, getPlayerEntityId } from '../../../core/ecs.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
+import { formatCurrency, resolveCurrencyConfig } from '../../../systems/currency.system.ts';
 import { getQuestDef } from '../../../systems/quest.system.ts';
 import { ComponentType, type QuestLogComponent } from '../../../types/components.types.ts';
 import { UIMode } from '../../../types/game-state.types.ts';
@@ -116,6 +117,12 @@ export function QuestsModal(): JSX.Element | null {
                     rewardLabels.push(
                       `${rew.amount && rew.amount >= 0 ? '+' : ''}${rew.amount ?? 0} ${rew.factionId} Rep`
                     );
+                    break;
+                  case 'currency':
+                    rewardLabels.push(formatCurrency(rew.amount, resolveCurrencyConfig(state), true));
+                    break;
+                  case 'fame':
+                    rewardLabels.push(`${rew.amount >= 0 ? '+' : ''}${rew.amount} Fame`);
                     break;
                   case 'event':
                     break;

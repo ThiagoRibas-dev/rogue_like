@@ -1,3 +1,4 @@
+import { HEARTHSTONE_HUB_DIALOGUE_ID, NOTICE_BOARD_HUB_DIALOGUE_ID } from '../constants/settlement.constants.ts';
 import {
   PROCEDURAL_HUB_DIALOGUE_ID,
   PROCEDURAL_HUB_GIFT_NODE_ID,
@@ -31,7 +32,10 @@ import {
 import { formatCurrency, resolveCurrencyConfig } from './currency.system.ts';
 import { evaluateActorDialogueComprehension } from './language.system.ts';
 import { getActorInvariantTracks } from './invariant_track.system.ts';
+import { foundOrBindAreaSettlement } from './labor/settlement.system.ts';
+import { buildHearthstoneHubDialogueTree, buildNoticeBoardHubDialogueTree } from './labor/settlement_hubs.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+import { resolveNoticeBoardJobsForArea } from './procedural-quest.system.ts';
 import { processQuestEvent } from './quest.system.ts';
 import { classifyDeityFavorTier, resolveDeityDefinition } from './religion.system.ts';
 import { isBeastOrNonVerbalCreature } from './social/exclusivity.ts';
@@ -754,6 +758,12 @@ export function resolveDialogueTree(state: GameState, treeId: string, npcEntityI
   if (treeId === COMPANION_ORDERS_DIALOGUE_ID) {
     return buildCompanionOrdersDialogueTree(state, npcEntityId);
   }
+  if (treeId === HEARTHSTONE_HUB_DIALOGUE_ID) {
+    return buildHearthstoneHubDialogueTree(state, npcEntityId);
+  }
+  if (treeId === NOTICE_BOARD_HUB_DIALOGUE_ID) {
+    return buildNoticeBoardHubDialogueTree(state, npcEntityId);
+  }
   if (treeId === PROCEDURAL_HUB_DIALOGUE_ID) {
     return buildProceduralHubDialogueTree(state, npcEntityId);
   }
@@ -782,23 +792,31 @@ export function startDialogue(
   targetId: EntityId,
   dialogueId: string = PROCEDURAL_HUB_DIALOGUE_ID
 ): { state: GameState; success: boolean } {
-  const tree = resolveDialogueTree(state, dialogueId, targetId);
+  let preparedState = state;
+  if (dialogueId === HEARTHSTONE_HUB_DIALOGUE_ID) {
+    preparedState = foundOrBindAreaSettlement(preparedState, { areaId: preparedState.currentAreaId }).state;
+  } else if (dialogueId === NOTICE_BOARD_HUB_DIALOGUE_ID) {
+    preparedState = resolveNoticeBoardJobsForArea(preparedState, preparedState.currentAreaId).state;
+  }
+
+  const tree = resolveDialogueTree(preparedState, dialogueId, targetId);
 
   if (!tree) {
     return {
-      state: addMessage(state, 'They have nothing to say.', MessageLogCategory.System),
+      state: addMessage(preparedState, 'They have nothing to say.', MessageLogCategory.System),
       success: false
     };
   }
 
   let targetTemplateId = targetId.toString();
-  const templateComp = getComponent(state, targetId, ComponentType.Template) as TemplateComponent | undefined;
+  const templateComp = getComponent(preparedState, targetId, ComponentType.Template) as TemplateComponent | undefined;
   if (templateComp) {
     targetTemplateId = templateComp.templateId;
   }
 
-  // Trigger any "talk" quest objectives
-  const nextState = processQuestEvent(state, 'talk', targetTemplateId, 1);
+  // Trigger any "talk" and "escort" check-in quest objectives
+  let nextState = processQuestEvent(preparedState, 'talk', targetTemplateId, 1);
+  nextState = processQuestEvent(nextState, 'escort', targetTemplateId, 1);
 
   let stateWithTimesTalked = nextState;
   const memory = getComponent(nextState, targetId, ComponentType.Memory) as MemoryComponent | undefined;

@@ -52,7 +52,14 @@ function getClassicActorSkillModifier(state: Readonly<GameState>, actorId: Entit
   let total = 0;
   for (const bonus of tiers) {
     if (!bonus) continue;
-    if (skillId === 'diplomacy' || skillId === 'persuade' || skillId === 'bluff') {
+    if (
+      skillId === 'diplomacy' ||
+      skillId === 'persuade' ||
+      skillId === 'bluff' ||
+      skillId === 'appraise' ||
+      skillId === 'negotiation' ||
+      skillId === 'perform'
+    ) {
       total += bonus.diplomacy;
     } else if (skillId === 'gather_information') {
       total += bonus.gatherInformation;

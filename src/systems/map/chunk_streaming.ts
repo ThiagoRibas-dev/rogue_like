@@ -18,7 +18,11 @@ import {
 } from '../../map/chunk_generator.ts';
 import { releaseAllWorkerReservations } from '../labor/job_blackboard.ts';
 import { getActiveOutdoorWeatherAt } from '../macro/macro_world.system.ts';
-import { applyAnalyticalActorCatchUp, applyAnalyticalChunkCatchUp } from '../physics/chunk_catchup.ts';
+import {
+  applyAnalyticalActorCatchUp,
+  applyAnalyticalChunkCatchUp,
+  applyColonyAreaCatchUp
+} from '../physics/chunk_catchup.ts';
 import { bindActorSchedulePlaces, syncAreaPlaceAnchors } from '../schedule.system.ts';
 import { hasUnmaterializedMacroActivityForGrid, materializeMacroSitesForChunk } from './site_materializer.ts';
 import { ComponentType, type ControllerLinkComponent, type PositionComponent } from '../../types/components.types.ts';
@@ -484,6 +488,9 @@ export function updateStreamingWorldWindow(
       }
     }
     workingState = applyAnalyticalActorCatchUp(workingState, wakeRes.wokenRootEntityIds);
+  }
+  if (wokenChunkKeys.length > 0) {
+    workingState = applyColonyAreaCatchUp(workingState, grid.areaId);
   }
 
   const finalChunks = workingState.map.chunkGrid?.chunks ?? nextChunks;

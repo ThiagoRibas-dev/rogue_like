@@ -176,8 +176,11 @@ function walkCampaignReferences(node: unknown, currentPath: string, leafKey: str
       typeof rec.targetId === 'string'
     ) {
       const objType = rec.type;
-      const targetKind = objType === 'gather' ? 'item' : objType === 'explore' ? 'area' : 'entity';
-      recordUsage(usages, targetKind, rec.targetId, `${currentPath}/targetId`);
+      if (objType !== 'work_shift' && objType !== 'skill_performance') {
+        const targetKind =
+          objType === 'gather' || objType === 'deliver' ? 'item' : objType === 'explore' ? 'area' : 'entity';
+        recordUsage(usages, targetKind, rec.targetId, `${currentPath}/targetId`);
+      }
     }
 
     // Quest reward: itemId when type === 'item'

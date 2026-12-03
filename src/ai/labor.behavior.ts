@@ -484,7 +484,10 @@ function produceIntentForJob(
 
   const dist = Math.max(Math.abs(from.x - job.targetCoord.x), Math.abs(from.y - job.targetCoord.y));
   if (dist <= 1 && from.z === job.targetCoord.z) {
-    const verb = jobDef?.applyVerb ?? job.kind;
+    const desigKey = formatDesignationKey(state.currentAreaId, job.targetCoord.x, job.targetCoord.y, job.targetCoord.z);
+    const desig = state.colonyState?.designations[desigKey];
+    const isMultiVerbDesignation = (jobDef?.designationKinds.length ?? 0) > 1 && desig !== undefined;
+    const verb = isMultiVerbDesignation ? desig.kind : (jobDef?.applyVerb ?? job.kind);
     const targetEntityId = job.targetEntityId;
     const isEntityTarget = jobDef?.targetMode === JobTargetMode.Entity && targetEntityId !== undefined;
     const target = isEntityTarget
@@ -493,7 +496,7 @@ function produceIntentForJob(
     return {
       state,
       intent: { type: IntentType.Apply, entityId, verb, target },
-      clearJob: !isEntityTarget
+      clearJob: true
     };
   }
 

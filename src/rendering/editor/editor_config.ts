@@ -109,6 +109,8 @@ export const CAMPAIGN_CATEGORY_META: Readonly<Record<keyof CampaignData, Campaig
   reactions: { groupId: 'world', label: 'Field Reactions' },
   spawnPools: { groupId: 'world', label: 'Spawn Pools' },
   encounterProfiles: { groupId: 'world', label: 'Encounter Profiles' },
+  policies: { groupId: 'world', label: 'Settlement Policies' },
+  crops: { groupId: 'world', label: 'Crops' },
   areas: { groupId: 'world', label: 'Areas (Maps)' },
 
   villains: { groupId: 'adversary', label: 'Villains' },

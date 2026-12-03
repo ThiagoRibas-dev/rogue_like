@@ -26,15 +26,20 @@ export interface TileDesignation {
   readonly z: number;
   readonly priority: number;
   readonly blueprintId?: string | undefined;
+  readonly cropId?: string | undefined;
   readonly targetEntityId?: EntityId | undefined;
   readonly createdTurn: number;
 }
+
+/** Functional role of a spatial stockpile zone (general storage, shipping liquidation, shop stock, or pasture feed). */
+export type StockpileRole = 'general' | 'shipping' | 'shop_stock' | 'feed_trough';
 
 /** Typed item-filter stockpile zone holding destination coordinates and priority rules. */
 export interface StockpileZone {
   readonly id: string;
   readonly name: string;
   readonly areaId: string;
+  readonly role?: StockpileRole | undefined;
   readonly cells: ReadonlyArray<VoxelCoord>;
   readonly allowedTags: ReadonlyArray<string>;
   readonly deniedTags: ReadonlyArray<string>;
@@ -92,7 +97,66 @@ export interface PlaceAnchorEntry {
   readonly tags: ReadonlyArray<string>;
 }
 
-/** Full JSON-serializable colony labor, stockpile, blackboard, and temporary sculpting container. */
+/** Unified micro-level governance & economic ledger for player homesteads and NPC settlements (`§R.1`, `§R.2 #1`). */
+export interface SettlementSiteState {
+  readonly areaId: string;
+  readonly siteId?: string | undefined;
+  readonly name: string;
+  readonly ownerEntityId?: EntityId | undefined;
+  readonly ownerFactionId?: string | undefined;
+  readonly taxJurisdictionId?: string | undefined;
+  readonly hearthstoneEntityId?: EntityId | undefined;
+  readonly rank: number;
+  readonly rankProgress: number;
+  readonly activePolicies: ReadonlyArray<string>;
+  readonly shippingStockpileId?: string | undefined;
+  readonly assignedShopkeeperIds: ReadonlyArray<EntityId>;
+  readonly assignedInnkeeperIds: ReadonlyArray<EntityId>;
+  readonly treasuryBaseUnits: number;
+  readonly unpaidTaxBaseUnits: number;
+  readonly missedTaxCycles: number;
+  readonly lastEconomyCatchUpTurn: number;
+  readonly lastTaxCycleDay: number;
+}
+
+/** Persistent tilled soil & planted crop state keyed by spatial coordinate key (`areaId:x,y,z`). */
+export interface CropPlotState {
+  readonly plotKey: string;
+  readonly areaId: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly tilled: boolean;
+  readonly cropId?: string | undefined;
+  readonly growthProgress: number;
+  readonly moisture: number;
+  readonly strainQuality: number;
+  readonly weedLevel: number;
+  readonly isMature: boolean;
+  readonly lastUpdatedTurn: number;
+}
+
+/** Spatial pasture zone managing livestock carrying capacity, species filtering, and forage regeneration. */
+export interface PastureZone {
+  readonly id: string;
+  readonly areaId: string;
+  readonly name: string;
+  readonly cells: ReadonlyArray<VoxelCoord>;
+  readonly carryingCapacity: number;
+  readonly speciesTags: ReadonlyArray<string>;
+  readonly forageLevel: number;
+  readonly assignedEntityIds: ReadonlyArray<EntityId>;
+  readonly lastUpdatedTurn: number;
+}
+
+/** Per-area civic Notice-Board rotation ledger tracking deterministic repeatable quest slots. */
+export interface NoticeBoardState {
+  readonly areaId: string;
+  readonly lastRefreshCycle: number;
+  readonly activeQuestIds: ReadonlyArray<string>;
+}
+
+/** Full JSON-serializable colony labor, stockpile, governance, farming, pasture, and sculpting container (v5). */
 export interface ColonySimulationState {
   readonly designations: Readonly<Record<string, TileDesignation>>;
   readonly stockpiles: Readonly<Record<string, StockpileZone>>;
@@ -101,4 +165,8 @@ export interface ColonySimulationState {
   readonly timedTerrainReverts: ReadonlyArray<TimedTerrainRevert>;
   readonly placeAnchors?:
     Readonly<Record<string, Readonly<Record<string, ReadonlyArray<PlaceAnchorEntry>>>>> | undefined;
+  readonly settlements: Readonly<Record<string, SettlementSiteState>>;
+  readonly cropPlots: Readonly<Record<string, CropPlotState>>;
+  readonly pastures: Readonly<Record<string, PastureZone>>;
+  readonly noticeBoards: Readonly<Record<string, NoticeBoardState>>;
 }

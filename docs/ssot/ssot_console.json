@@ -8047,6 +8047,238 @@
     "antiPatterns": [
       "Never duplicate item tag affinity scoring between social_action_executor.ts and religion.system.ts; always call evaluateItemTagAffinity."
     ]
+  },
+  "src/constants/settlement.constants.ts": {
+    "domain": "Core Console: Constants & Protocols",
+    "tier": "tier1_console",
+    "responsibility": "Named gameplay constants, synthetic hub dialogue IDs (`__hearthstone__`, `__notice_board__`), default settlement policies, bed quality scaling bounds, tax cycle intervals, and farming/pasture tuning constants.",
+    "canonicalEntryPoints": [
+      "HEARTHSTONE_HUB_DIALOGUE_ID",
+      "NOTICE_BOARD_HUB_DIALOGUE_ID",
+      "BASE_TERRITORY_FERTILITY_CAP",
+      "FERTILITY_CAP_PER_RANK",
+      "FARMER_BASE_FERTILITY_BONUS",
+      "MAX_WEED_FERTILITY_DRAIN",
+      "TAG_FURNITURE_BED",
+      "TAG_FURNITURE_QUALITY_PREFIX",
+      "TAG_PLACE_GUEST_ROOM",
+      "TAG_FURNITURE_GUEST_BED",
+      "OPTIMAL_CROP_MOISTURE_THRESHOLD",
+      "DELEGATED_WATER_TARGET_OFFSET",
+      "OFF_SEASON_CROP_GROWTH_MULTIPLIER",
+      "WATER_ACTION_MOISTURE_RESTORE",
+      "INITIAL_TILLED_MOISTURE",
+      "INITIAL_SOWN_MOISTURE",
+      "TILL_WEED_REDUCTION",
+      "TEND_GROWTH_BOOST",
+      "REGROW_RESET_PROGRESS",
+      "HARVEST_MOISTURE_DRAIN",
+      "MIN_POST_HARVEST_MOISTURE",
+      "DELEGATED_WEED_CLEAR_THRESHOLD",
+      "DEFAULT_BASE_WEED_RATE",
+      "DAILY_WEED_GROWTH_SCALE",
+      "MIN_MOISTURE_GROWTH_MULTIPLIER",
+      "MIN_WEED_GROWTH_MULTIPLIER",
+      "WEED_GROWTH_PENALTY_WEIGHT",
+      "FERTILITY_PENALTY_EXPONENT",
+      "MIN_FERTILITY_GROWTH_MULTIPLIER",
+      "DAILY_MOISTURE_DECAY",
+      "DAILY_RAIN_MOISTURE_GAIN",
+      "DAILY_DROUGHT_MOISTURE_DECAY",
+      "MAX_CROP_STRAIN_QUALITY",
+      "CROP_STRAIN_MUTATION_STEP",
+      "FALLBACK_PRODUCE_UNIT_PRICE",
+      "MIN_BED_QUALITY_MULTIPLIER",
+      "MAX_BED_QUALITY_MULTIPLIER",
+      "BED_QUALITY_BONUS_SLOPE",
+      "COMMERCE_DIPLOMACY_WEIGHT",
+      "COMMERCE_APPRAISE_WEIGHT",
+      "COMMERCE_SKILL_BONUS_PER_POINT",
+      "MIN_COMMERCE_SKILL_FACTOR",
+      "SHOP_STOCK_DAILY_SALES_PER_KEEPER",
+      "SHOP_STOCK_RETAIL_MARKUP",
+      "SETTLEMENT_RANK_REVENUE_SLOPE",
+      "ECONOMY_CATCHUP_QUANTUM_HOURS",
+      "SHOPKEEPER_BASE_DAILY_REVENUE_UNITS",
+      "INNKEEPER_BASE_BED_REVENUE_UNITS",
+      "PROPERTY_TAX_BASE_UNITS_PER_RANK",
+      "PROPERTY_TAX_CYCLE_DAYS",
+      "TAX_DELINQUENCY_CYCLE_THRESHOLD",
+      "TAX_DELINQUENCY_STANDING_PENALTY",
+      "NOTICE_BOARD_REFRESH_DAYS",
+      "NOTICE_BOARD_MAX_POSTINGS",
+      "DEFAULT_PASTURE_FORAGE_LEVEL",
+      "MIN_GRAZING_FORAGE_LEVEL",
+      "PASTURE_DAILY_FORAGE_REGEN",
+      "FALLBACK_LIVESTOCK_UNIT_PRICE",
+      "DEFAULT_SETTLEMENT_POLICIES"
+    ],
+    "ownershipBoundary": {
+      "includes": "Ruleset-agnostic settlement, farming, husbandry, and notice-board tuning literals and fallback policy defaults.",
+      "excludes": "Mutable state or campaign-specific content IDs."
+    },
+    "antiPatterns": [
+      "Never inline magic fertility, tax, moisture, or bed-quality literals inside system files; reference settlement.constants.ts."
+    ]
+  },
+  "src/types/campaign/settlement.ts": {
+    "domain": "Core Console: Type Definitions & Schemas",
+    "tier": "tier1_console",
+    "responsibility": "Zod schemas and inferred types for declarative settlement policies (`SettlementPolicyDefinition`), agricultural cultivars (`CropDefinition`), and actor livestock husbandry profiles (`HusbandryProfile`).",
+    "canonicalEntryPoints": [
+      "CropSeasonEnum",
+      "CropSeason",
+      "SettlementPolicyDefinitionSchema",
+      "SettlementPolicyDefinition",
+      "CropDefinitionSchema",
+      "CropDefinition",
+      "HusbandryYieldVerbEnum",
+      "HusbandryYieldVerb",
+      "HusbandryYieldSchema",
+      "HusbandryYieldDefinition",
+      "HusbandryProfileSchema",
+      "HusbandryProfile"
+    ],
+    "ownershipBoundary": {
+      "includes": "Load-time Zod validation schemas for policies.json, crops.json, and EntityTemplate.husbandryProfile.",
+      "excludes": "Runtime GameState mutation or ruleset-specific math."
+    },
+    "antiPatterns": [
+      "Never parse these Zod schemas uncached inside turn, DAG, or render hot loops."
+    ]
+  },
+  "src/systems/labor/settlement_policy.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Pure Tier 1 SPOC resolving effective multiplicative and flag settlement policy profiles from active area Hearthstone policies (`policies.json` + fallback defaults).",
+    "canonicalEntryPoints": [
+      "EffectiveSettlementPolicyProfile",
+      "resolveSettlementPolicies",
+      "resolveEffectiveSettlementPolicyProfile"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure policy lookup and multiplicative/flag aggregation for an area.",
+      "excludes": "Direct state mutation or UI formatting."
+    },
+    "antiPatterns": [
+      "Never branch on raw policy IDs inline across systems; always read typed fields from resolveEffectiveSettlementPolicyProfile."
+    ]
+  },
+  "src/systems/labor/settlement.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Unified settlement/homestead spine binding `ColonyState.settlementsByArea` with `MacroWorldState.sites`, managing policy toggles, delegated role rosters, treasury claims, and shared bed-quality rest/lodging scaling.",
+    "canonicalEntryPoints": [
+      "resolveAreaSettlement",
+      "syncSettlementWithMacroSite",
+      "foundOrBindAreaSettlement",
+      "updateAreaSettlement",
+      "toggleSettlementPolicy",
+      "assignSettlementRole",
+      "setSettlementRank",
+      "claimSettlementTreasury",
+      "pruneDeadActorFromColonyRoles",
+      "resolveBedQualityAtEntity",
+      "resolveActorBedQualityMultiplier",
+      "collectAreaGuestBeds"
+    ],
+    "ownershipBoundary": {
+      "includes": "Settlement CRUD, macro-site synchronization, role roster management, treasury withdrawal, and bed-quality resolution.",
+      "excludes": "Crop growth math (farming.system.ts), husbandry care (pasture.system.ts), and commerce/tax catch-up (settlement_economy.system.ts)."
+    },
+    "antiPatterns": [
+      "Never create a parallel HomesteadState separate from ColonyState.settlementsByArea and MacroWorldState.sites.",
+      "Never duplicate bed quality lookup between needs recovery and innkeeper lodging revenue."
+    ]
+  },
+  "src/systems/labor/farming.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Tile-level agricultural crop plots (`till`, `sow`, `water`, `tend`, `harvest_crop`, `clear_weed`), soft territory fertility cap enforcement, strain quality propagation, delegated farmhand designations, and analytical background crop catch-up with treasury surplus liquidation.",
+    "canonicalEntryPoints": [
+      "FarmingVerb",
+      "FARMING_VERBS",
+      "AreaFertilitySummary",
+      "FarmingVerbResult",
+      "CropCatchUpResult",
+      "resolveCropDefinitions",
+      "findCropBySeedItemId",
+      "formatCropPlotKey",
+      "computeAreaFertilitySummary",
+      "getValidFarmingVerbsForTile",
+      "executeFarmingVerb",
+      "applyCropPlotCatchUp",
+      "emitDelegatedFarmingDesignations",
+      "destroyItemEntity"
+    ],
+    "ownershipBoundary": {
+      "includes": "CropPlotState lifecycle, fertility budget accounting, seasonal/weather catch-up, and farming job designation emission.",
+      "excludes": "Direct DOM rendering or hardcoded crop ID branches."
+    },
+    "antiPatterns": [
+      "Never branch on specific crop or seed IDs in TypeScript; resolve all cultivars via CropDefinition registries and tags."
+    ]
+  },
+  "src/systems/labor/pasture.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Universal Actor livestock husbandry (`feed`, `milk`, `shear`, `collect_egg`), pasture zone carrying capacity and forage regeneration, feed-trough consumption, non-combat livestock `ControllerLink` binding, and analytical background pasture catch-up.",
+    "canonicalEntryPoints": [
+      "HusbandryVerb",
+      "HUSBANDRY_VERBS",
+      "HusbandryVerbResult",
+      "PastureCatchUpResult",
+      "resolveActorHusbandryProfile",
+      "createPastureZone",
+      "assignLivestockToPasture",
+      "getValidHusbandryVerbsForEntity",
+      "executeHusbandryVerb",
+      "applyPastureHusbandryCatchUp",
+      "emitPastureCareDesignations"
+    ],
+    "ownershipBoundary": {
+      "includes": "PastureZone CRUD, livestock assignment (`role: 'livestock'`), husbandry verbs, forage/yield catch-up, and pasture care designations.",
+      "excludes": "Combat companion targeting (companion_targeting.ts) or separate non-Actor animal schemas."
+    },
+    "antiPatterns": [
+      "Never split livestock into a non-Actor entity schema; every farm animal is a standard Actor with opt-in HusbandryComponent."
+    ]
+  },
+  "src/systems/labor/settlement_economy.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Analytical settlement commerce catch-up: shipping chest liquidation, delegated shopkeeper and innkeeper revenue scaled by ruleset-agnostic skill checks and bed quality, and frontier-exempt jurisdictional property taxes with M208 crime/bounty delinquency.",
+    "canonicalEntryPoints": [
+      "ShippingLiquidationResult",
+      "SettlementEconomyCatchUpResult",
+      "computeDelegatedCommerceMultiplier",
+      "processShippingChestLiquidation",
+      "applySettlementEconomyCatchUp"
+    ],
+    "ownershipBoundary": {
+      "includes": "Shipping chest liquidation, delegated commerce revenue formulas, and jurisdictional property tax billing/delinquency.",
+      "excludes": "Item pricing definitions (currency.system.ts) or bounty warrant storage (crime.system.ts)."
+    },
+    "antiPatterns": [
+      "Never charge property tax in unruled frontier zones without an active jurisdiction LawProfile.",
+      "Never hardcode D&D 3.5e stats; query skills through IRuleset.getActorSkillModifier."
+    ]
+  },
+  "src/systems/labor/settlement_hubs.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Source-agnostic dynamic DialogueTree builders for the Hearthstone management hub (`__hearthstone__`) and Civic Notice-Board hub (`__notice_board__`), projecting live settlement policies, roles, treasury, fertility, and repeatable jobs.",
+    "canonicalEntryPoints": [
+      "buildHearthstoneHubDialogueTree",
+      "buildNoticeBoardHubDialogueTree"
+    ],
+    "ownershipBoundary": {
+      "includes": "Read-only DialogueTree synthesis for synthetic settlement management hubs.",
+      "excludes": "Source entity tag sniffing or direct state mutations (mutations execute via ConsequenceAction handlers)."
+    },
+    "antiPatterns": [
+      "Never branch on source entity tags to decide whether to open a hub; trigger hubs solely by DialogueComponent.dialogueId or open_dialogue consequences."
+    ]
   }
 }
 

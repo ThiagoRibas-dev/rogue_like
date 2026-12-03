@@ -433,5 +433,211 @@
     "category": "tool",
     "weight": 4,
     "tags": ["tool:mining", "weapon", "haulable"]
+  },
+  "iron_hoe": {
+    "spriteId": "item_short_sword",
+    "id": "iron_hoe",
+    "name": "Iron Farming Hoe",
+    "unidentifiedName": "Hoe",
+    "description": "A sturdy iron hoe used to till fertile soil and clear stubborn weeds.",
+    "glyph": "(",
+    "fg": "#a8a29e",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 3,
+    "baseValue": 25,
+    "tags": ["tool:farming", "haulable"]
+  },
+  "wheat_seed": {
+    "spriteId": "item_bread",
+    "id": "wheat_seed",
+    "name": "Wheat Seeds",
+    "unidentifiedName": "Seeds",
+    "description": "A pouch of golden wheat seed suitable for sowing in tilled earth.",
+    "glyph": ".",
+    "fg": "#facc15",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.2,
+    "baseValue": 6,
+    "tags": ["seed", "crop:wheat", "haulable"]
+  },
+  "wheat_grain": {
+    "spriteId": "item_bread",
+    "id": "wheat_grain",
+    "name": "Sheaf of Golden Wheat",
+    "unidentifiedName": "Wheat",
+    "description": "Freshly harvested wheat grain prized by bakers and merchants.",
+    "glyph": "%",
+    "fg": "#eab308",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 18,
+    "tags": ["produce", "food", "grain", "haulable"],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "turnip_seed": {
+    "spriteId": "item_apple",
+    "id": "turnip_seed",
+    "name": "Turnip Seeds",
+    "unidentifiedName": "Seeds",
+    "description": "Fast-growing hardy turnip seeds.",
+    "glyph": ".",
+    "fg": "#a3e635",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.2,
+    "baseValue": 4,
+    "tags": ["seed", "crop:turnip", "haulable"]
+  },
+  "turnip_root": {
+    "spriteId": "item_apple",
+    "id": "turnip_root",
+    "name": "Hearth Turnip",
+    "unidentifiedName": "Turnip",
+    "description": "A crisp, hearty root vegetable.",
+    "glyph": "%",
+    "fg": "#bef264",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 12,
+    "tags": ["produce", "food", "vegetable", "haulable"],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "hearth_berry_seed": {
+    "spriteId": "item_apple",
+    "id": "hearth_berry_seed",
+    "name": "Hearth Berry Cuttings",
+    "unidentifiedName": "Cuttings",
+    "description": "Perennial berry cuttings that regrow fruit after each harvest.",
+    "glyph": ".",
+    "fg": "#fb7185",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.2,
+    "baseValue": 14,
+    "tags": ["seed", "crop:hearth_berry", "haulable"]
+  },
+  "hearth_berry": {
+    "spriteId": "item_apple",
+    "id": "hearth_berry",
+    "name": "Hearth Berries",
+    "unidentifiedName": "Berries",
+    "description": "Sweet crimson berries that command a fine price in town.",
+    "glyph": "%",
+    "fg": "#f43f5e",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 0.5,
+    "baseValue": 26,
+    "tags": ["produce", "food", "fruit", "haulable"],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "winter_root_seed": {
+    "spriteId": "item_apple",
+    "id": "winter_root_seed",
+    "name": "Frostcap Spores",
+    "unidentifiedName": "Spores",
+    "description": "Cold-hardy root spores that thrive through autumn and winter.",
+    "glyph": ".",
+    "fg": "#67e8f9",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.2,
+    "baseValue": 10,
+    "tags": ["seed", "crop:winter_root", "haulable"]
+  },
+  "winter_root_harvest": {
+    "spriteId": "item_apple",
+    "id": "winter_root_harvest",
+    "name": "Frostcap Root",
+    "unidentifiedName": "Root",
+    "description": "An icy-sweet root prized by winter caravans.",
+    "glyph": "%",
+    "fg": "#22d3ee",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 22,
+    "tags": ["produce", "food", "vegetable", "haulable"],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "hay_bale": {
+    "spriteId": "item_bread",
+    "id": "hay_bale",
+    "name": "Hay Bale",
+    "unidentifiedName": "Hay",
+    "description": "Sun-cured meadow hay used to feed pasture livestock.",
+    "glyph": "\"",
+    "fg": "#eab308",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 3,
+    "baseValue": 8,
+    "tags": ["feed:livestock", "haulable"]
+  },
+  "fresh_milk": {
+    "spriteId": "item_red_potion",
+    "id": "fresh_milk",
+    "name": "Pail of Fresh Milk",
+    "unidentifiedName": "Milk",
+    "description": "Rich dairy milk collected from a well-fed homestead cow.",
+    "glyph": "!",
+    "fg": "#f8fafc",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 24,
+    "tags": ["produce", "food", "dairy", "haulable"],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "raw_wool": {
+    "spriteId": "tile_large_rock_1",
+    "id": "raw_wool",
+    "name": "Fleece of Raw Wool",
+    "unidentifiedName": "Wool",
+    "description": "Thick, clean fleece shorn from a pasture sheep.",
+    "glyph": "*",
+    "fg": "#f1f5f9",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 2,
+    "baseValue": 32,
+    "tags": ["produce", "textile", "haulable"]
+  },
+  "barn_egg": {
+    "spriteId": "item_apple",
+    "id": "barn_egg",
+    "name": "Fresh Barn Egg",
+    "unidentifiedName": "Egg",
+    "description": "A speckled farm egg gathered from the coop.",
+    "glyph": "o",
+    "fg": "#fef3c7",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 0.3,
+    "baseValue": 14,
+    "tags": ["produce", "food", "haulable"],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
   }
 }

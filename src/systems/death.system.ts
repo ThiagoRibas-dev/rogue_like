@@ -48,6 +48,7 @@ import {
   shouldArchiveDeceasedActor
 } from './deceased_archive.system.ts';
 import { releaseAllWorkerReservations } from './labor/job_blackboard.ts';
+import { pruneDeadActorFromColonyRoles } from './labor/settlement.system.ts';
 import { recordSocialTargetDeath } from './social/social_graph.system.ts';
 
 /**
@@ -430,8 +431,9 @@ export function processDeathSystem(state: GameState): GameState {
         });
       }
 
-      // Clean up orphaned non-dropped items and dead shopkeeper stock entities before stripping entity
+      // Clean up orphaned non-dropped items, worker reservations, and settlement/pasture roles before stripping entity
       nextState = releaseAllWorkerReservations(nextState, entityId);
+      nextState = pruneDeadActorFromColonyRoles(nextState, entityId);
       nextState = cleanupDeadEntityOrphans(nextState, entityId);
 
       // Strip the dead entity from the world

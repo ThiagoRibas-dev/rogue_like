@@ -83,7 +83,8 @@ const KNOWN_COMPONENT_TYPE_MAP: Readonly<Record<ComponentType, true>> = {
   [ComponentType.InvariantTrack]: true,
   [ComponentType.Preferences]: true,
   [ComponentType.Schedule]: true,
-  [ComponentType.SocialGraph]: true
+  [ComponentType.SocialGraph]: true,
+  [ComponentType.Husbandry]: true
 };
 
 const KNOWN_COMPONENT_TYPES: ReadonlySet<string> = new Set(Object.keys(KNOWN_COMPONENT_TYPE_MAP));
@@ -574,7 +575,43 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
     return fuzzerErrors;
   }
 
+  function validateSettlementAndFarmingRegistries(campaign: Readonly<CampaignData>): ValidationError[] {
+    const farmErrs: ValidationError[] = [];
+    for (const [cropId, cropDef] of Object.entries(campaign.crops ?? {})) {
+      if (!campaign.items[cropDef.seedItemId]) {
+        farmErrs.push({
+          path: `crops.${cropId}.seedItemId`,
+          message: `Crop "${cropId}" references unknown seedItemId "${cropDef.seedItemId}".`,
+          severity: 'error'
+        });
+      }
+      if (!campaign.items[cropDef.harvestItemId]) {
+        farmErrs.push({
+          path: `crops.${cropId}.harvestItemId`,
+          message: `Crop "${cropId}" references unknown harvestItemId "${cropDef.harvestItemId}".`,
+          severity: 'error'
+        });
+      }
+    }
+    for (const [entityId, entityDef] of Object.entries(campaign.entities ?? {})) {
+      const profile = entityDef.husbandryProfile;
+      if (!profile) continue;
+      for (let i = 0; i < profile.yields.length; i++) {
+        const y = profile.yields[i];
+        if (y && !campaign.items[y.itemId]) {
+          farmErrs.push({
+            path: `entities.${entityId}.husbandryProfile.yields[${i}].itemId`,
+            message: `Entity "${entityId}" husbandry yield references unknown itemId "${y.itemId}".`,
+            severity: 'error'
+          });
+        }
+      }
+    }
+    return farmErrs;
+  }
+
   const lawProfileErrs = validateLawProfiles(campaign);
+  const settlementFarmingErrs = validateSettlementAndFarmingRegistries(campaign);
   const fuzzerErrs = validateWithFuzzer(campaign);
 
   const allErrs = [
@@ -593,6 +630,7 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
     ...themeSpritePackErrs,
     ...lifeSimRegistryErrs,
     ...lawProfileErrs,
+    ...settlementFarmingErrs,
     ...rulesetErrs,
     ...fuzzerErrs
   ];

@@ -1,331 +1,347 @@
-# Implementation Plan — Milestone 209 (Phase 56): *Elona/Elin* Worship Loop, `DeityDefinition` Registry, Edicts/Anathemas & D&D 3.5e Cleric/Paladin/Druid Enforcement
+# Milestone 210 Implementation Plan — Unified Homestead & Settlement Spine, Hearthstone Policies, Territory Fertility Cap, Farming & Livestock
 
-> **Scope Reference:** `docs/MILESTONES.md` (Milestone 209) & `docs/research_notes.md`.
-> **Status:** Revised to maximize generic shared Console primitives and indirect system hooks — **NO codebase files modified prior to explicit approval (`AGENTS.md` Golden Rule #5).**
+> **Phase 2 — Implementation Plan Pass (Concrete Solution Design, Schemas, SPOCs & Integration Snippets)**
+> Status: **Awaiting Explicit User Approval** (No application source files will be modified until this plan is approved).
+> Grounded in confirmed Phase 1 Research (`./docs/research_notes.md`) and user decisions:
+> 1. **Save Schema v5 Bump** (`CURRENT_SAVE_SCHEMA_VERSION = 5`, `MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 5`) — strict clean fields on `ColonySimulationState`, zero legacy v4 shim sprawl.
+> 2. **Background Catch-Up Surplus -> Treasury Abstraction** — analytical catch-up advances plots/animals to ready states and liquidates background surplus cycles directly into `SettlementSiteState.treasuryBaseUnits` via `calculateItemPrice`, preventing `ItemComponent` entity-spam.
+> 3. **Source-Agnostic Interaction Triggering** — synthetic hubs (`'__hearthstone__'`, `'__notice_board__'`) are triggered purely via `DialogueComponent.dialogueId` or a generic `{ type: 'open_dialogue', dialogueId }` consequence, with zero source-entity tag sniffing.
 
 ---
 
-## 1. Single-Point-of-Contact (SPOC) & Reuse Table (Rule #23)
+## 0. Phase 2 Checklist
+
+- [x] **Re-Evaluate Generalizations Against Concrete Design** (Section 1)
+- [x] **SPOC & Reuse Table** (Section 2)
+- [x] **Declarative Purity & Canonical Schema Audit** (Section 3)
+- [x] **Cascading Effects & Dependency Check (`lint:arch`, v5 Save, Editor/Validator, Showcase)** (Section 4)
+- [x] **Authentic Live-Pipeline Test Strategy (`Rule #22`)** (Section 5)
+- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (Section 6)
+- [x] **Ordered Implementation Steps & Concrete Code Snippets** (Section 7)
+
+---
+
+## 1. Re-Evaluating Generalizations Against Concrete Design
+
+With concrete TypeScript interfaces, Zod schemas, and module boundaries drafted, every Phase 1 Console generalization was stress-tested for code-level cleanliness, reuse contracts, and explicit non-goals:
+
+| Primitive | Still Right at Code Level? | Concrete Reuse Contract | Explicit Non-Goals (Where We Stop) |
+| --- | --- | --- | --- |
+| **`SettlementSiteState` in `ColonySimulationState.settlements` + Bidirectional `MacroSiteRecord` Bridge** | **Yes.** Keeping `settlements: Record<string, SettlementSiteState>` keyed by `areaId` in `ColonySimulationState` makes all local farming/economy/tax loops O(1) and completely independent of `rules.macroWorld.enabled`, while `syncSettlementWithMacroSite` mirrors only `{ ownerEntityId?, rank?, activePolicies?, linkedAreaId? }` onto `MacroSiteRecord` (`archetype: 'homestead'`). | Any system (farming, pasture, economy, dialogue hub, M211 UI panel, M213 caravans) reads/mutates settlement governance via `settlement.system.ts` SPOCs; Ring-2 worldgen/macro ticks see homestead sites identically to towns/hamlets. | Do NOT store `cropPlots`, `pastures`, `stockpiles`, or entity lists inside `MacroSiteRecord` (preserves Ring-2 Web Worker serialization budget). |
+| **`StockpileZone.role?: 'general' \| 'shipping' \| 'shop_stock' \| 'feed_trough'`** | **Yes.** One optional literal union on `StockpileZone` (`src/types/colony.types.ts`) immediately unlocks Shipping Chests, delegated Shop inventory shelves, and Pasture feed troughs using existing `stockpile.system.ts` + `labor.behavior.ts` haulers. | `findStockpilesByRole(state, areaId, role)` lets economy catch-up liquidate items sitting in `'shipping'` stockpiles, sell items from `'shop_stock'` stockpiles, and feed livestock from `'feed_trough'` stockpiles. | Do NOT embed currency balances or pricing logic onto `StockpileZone`. |
+| **`furnitureQuality?: number` on `EntityTemplate` & `ItemDefinition` + `resolveActorBedQualityMultiplier`** | **Yes.** One pure numeric field (`> 0`, default `1.0`) avoids magic tags while remaining trivially overridable by M212 craftsmanship/material tiers later. | Consumed uniformly by `preferences.system.ts` (work-rate focus multiplier), `farming.system.ts` (Farmer fertility bonus), and `settlement_economy.system.ts` (Innkeeper guest-bed lodging income). | Do NOT add RimWorld-style BFS room-beauty/impressiveness flood-filling in M210. |
+| **`CropPlotState` in `ColonySimulationState.cropPlots` + Extended `TileDesignation` & `apply.system.ts` Verbs** | **Yes.** Separating transient `TileDesignation` work orders (`till, sow, water, tend, harvest_crop, clear_weed` + `cropId?`) from persistent `CropPlotState` avoids losing growth progress when designations clear, while letting players and autonomous workers execute the exact same `apply` verbs (`§B.5`). | `farming.system.ts` owns all plot math (`computeAreaFertilitySummary`, `applyCropPlotCatchUp`, `executeFarmingVerb`); `apply.system.ts` and `labor.behavior.ts` both route directly into it. | Do NOT create a separate `FarmTileComponent` ECS entity per planted tile (would explode entity counts on 100-tile farms; `cropPlots` record is O(1) spatial-keyed data). |
+| **`ControllerLinkComponent.role` + Opt-In `HusbandryComponent` + `PastureZone`** | **Yes.** Standard Actors (`Rule #18`) stay 100% unified; `HusbandryComponent` is hydrated by `ecs_spawner.ts` ONLY when `template.husbandryProfile` exists (zero overhead on monsters/NPCs). | Livestock migrate cleanly through `moveToLimbo`, chunk sleep/wake, and v5 save/load; `ControllerLinkComponent.role` (`'companion' \| 'livestock' \| 'resident' \| 'retainer'`) cleanly supports M211 residents and M214 expeditions. | Do NOT implement full Mendelian genetics or multi-generation livestock lineage trees in M210. |
+| **Source-Agnostic Synthetic Dialogue Hubs (`'__hearthstone__'`, `'__notice_board__'`) + `open_dialogue` Consequence** | **Yes — refined from User Pushback #3!** Dropping entity-tag sniffing makes hubs completely decoupled from their physical carrier. Any entity with `dialogueId: '__hearthstone__'` or `'__notice_board__'`, or any authored dialogue/trigger emitting `{ type: 'open_dialogue', dialogueId }`, works identically. | Zero bespoke M210 modal UI; M211's dedicated Homestead Management UI panel will read the exact same `SettlementSiteState` & SPOCs later while keeping these diegetic hubs functional. | Do NOT hardcode `if (tags.includes('furniture:hearthstone'))` anywhere in `intent.system.ts` or `dialogue.system.ts`. |
+
+---
+
+## 2. SPOC & Reuse Table
+
+All new/extended SPOC units are scheduled in **Step 1–Step 3** BEFORE any caller, AI behavior, dialogue hub, or catch-up hook consumes them.
 
 | Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
-| :--- | :--- | :--- | :--- |
-| **Deity / Patron Definition Lookup** | **Create** `resolveDeityDefinition(state, deityId)` in `src/systems/religion.system.ts` (+ optional `RulesetContract.resolveDeityDefinition?`) | `religion.system.ts`, `opinion_calculator.ts`, `dnd35e_dag_adapter.ts`, `classic_stats.ts`, `invariant_enforcement.ts`, `builder_validation.ts`, `procedural_dialogue.ts` | Eliminates split lookups between `campaign.deities` (Tier 1) and `sysContent.deities` (Tier 2). |
-| **Item & Tag Affinity Scoring (Gifts + Offerings + Allies/Rivals)** | **Extract & Share** `evaluateItemTagAffinity(tagAffinities, tabooTags, itemTags)` + `evaluateDeityRelationPolarity(deity, targetTags)` in `src/systems/social/tag_affinity.ts` (reusing `PreferencesComponent` `-100..+100` scale!) | `social_action_executor.ts` (NPC gifts), `religion.system.ts` (altar offerings, allied/rival shrines, clergy compatibility), `opinion_calculator.ts` (indirect clergy/worshiper opinion!) | Eliminates bespoke `DeityOfferingRuleSchema` and separate `alliedRaces/enemyRaces/alliedFactions/enemyFactions/alliedDeities/rivalDeities` silos. |
-| **Edict & Anathema Deed Evaluation** | **Reuse** `evaluateDeedReactionRules` (`src/systems/social/deed_reaction.ts`) on `deity.deedReactionRules` | `evaluateDeedAgainstActorReligion` (`src/systems/religion.system.ts`) | Identical `DeedReactionRule[]` schema and evaluator across NPCs, LawProfiles, and Deities. |
-| **Prayer Aid, Rebuke & Apostasy Effects** | **Reuse** `executeConsequences` (`src/systems/trigger.system.ts`) + **Extend** `ConsequenceActionSchema` with generic `heal` and `perform_atonement` | `prayAtAltarOrShrine`, `adoptOrSwitchPatronDeity`, `convertRivalAltarOrShrine`, `social_consequences.ts` | Eliminates bespoke `DeityPrayerInterventionEffectSchema`; deities reuse the full Console consequence engine (`apply_status`, `heal`, `damage`, `give_item`, `spawn_entity`, `emit_event`). |
-| **Diegetic God Whispers** | **Reuse** Ruskin `DialogueSnippetRule[]` (`procedural_dialogue.ts`) + `DeedReactionRule.whisperText` | `emitDeityWhisper` helper in `religion.system.ts` | Full template interpolation, cooldowns, fact-bag predicates, and global fallbacks in `dialogue_pools.json`. |
-| **Altar Offering Item Picker** | **Reuse** `SubTargetPickerModal` (`GameState.pendingSubTargetSelection`) | `apply.system.ts` (when `offer` invoked without `toolEntityId`) -> `targeting.system.ts` | Zero bespoke altar-offering UI modal. |
-| **Shrine Desecration Fallout** | **Reuse** `evaluateWitnessedDeed` (`src/systems/reputation.system.ts`) | `convertRivalAltarOrShrine` (emits `DEED_TAG.Desecration` with `['altar', 'deity:<oldDeityId>']`) | Guarantees witnesses, law profiles, bounties, and gossip fire automatically. |
-| **Favor-Tier Layer B Boons** | **Generalize** `BondTacticalStatModifierSpecSchema` -> `Tier1StatModifierSpecSchema` (`social.ts`) + **Create** `collectActiveDeityFavorBoons` (`religion.system.ts`) | `dnd35e_dag_adapter.ts` (`religionSignature` cache key), `classic_stats.ts` | Exact same Layer B projection pattern as M207 Bond Tactical Synergies. |
-| **1-Step Alignment & Opposed Descriptor Math** | **Create** `isAlignmentWithinOneStep` & `getOpposedAlignmentDescriptors` (`src/rulesets/dnd35e/combat/invariant_scaling.ts`) | `builder_validation.ts`, `invariant_enforcement.ts`, `spell_cast_resolver.ts` | Single mathematical source of truth for the 3×3 alignment step grid (PHB p. 32–33). |
-| **Class Casting & Feature Suppression** | **Create** `isClassCastingSuppressed` & `isClassFeatureSuppressed` (`invariant_scaling.ts`), driven by `suppressedBundleIds` tokens synced by `onActorInvariantStateChangedHandler` | `spell_cast_resolver.ts`, `pool_ability_resolver.ts`, `wild_shape.ts`, `ledger_modifiers.ts`, `ledger_resource_pools.ts`, `dnd35e_ui_hotbar.ts` | Single declarative suppression gate for Ex-Cleric, Ex-Paladin, and Ex-Druid power loss. |
-| **Clergy Atonement Ritual** | **Create** `performClergyAtonementRite` (`religion.system.ts`, reusing `atoneInvariantTrack`) | `social_consequences.ts` (`perform_atonement`), `dialogue.system.ts` (`HUB_ATONEMENT_COUNSEL_NODE_ID`) | Unifies `penanceDebt` clearing, `InvariantTrackComponent` restoration, and `DEED_TAG.Atonement` emission. |
+| --- | --- | --- | --- |
+| **Settlement CRUD, Rank & Macro Sync** | **Create (Step 2):** `src/systems/labor/settlement.system.ts` (`resolveAreaSettlement`, `foundOrBindAreaSettlement`, `toggleSettlementPolicy`, `assignSettlementRole`, `claimSettlementTreasury`, `syncSettlementWithMacroSite`, `resolveBedQualityAtEntity`, `resolveActorBedQualityMultiplier`) | `farming.system.ts`, `pasture.system.ts`, `settlement_economy.system.ts`, `preferences.system.ts`, `dialogue.system.ts`, `social_consequences.ts`, `chunk_catchup.ts` | Prevents parallel `playerHomestead` vs `npcSettlement` code paths and ad-hoc bed-quality lookups. |
+| **Policy Aggregation (`policies.json`)** | **Create (Step 2):** `src/systems/labor/settlement_policy.system.ts` (`resolveSettlementPolicies`, `resolveEffectiveSettlementPolicyProfile`) | `farming.system.ts`, `pasture.system.ts`, `settlement_economy.system.ts`, `job_blackboard.ts`, `hearthstone_hub.ts` | Eliminates all `if (activePolicies.includes('soil_enhancement'))` content-ID branches (`Rule #21`). |
+| **Stockpile Role Queries** | **Extend (Step 2):** `src/systems/labor/stockpile.system.ts` (`findStockpilesByRole`, `collectStockpileItemEntities`) | `settlement_economy.system.ts` (shipping & shop stock), `pasture.system.ts` (feed troughs), `labor.behavior.ts` | Reuses single spatial stockpile index instead of inventing a separate Shipping Chest container system. |
+| **Fertility Cap, Crop Plots & Analytical Crop Catch-Up** | **Create (Step 3):** `src/systems/labor/farming.system.ts` (`resolveCropDefinitions`, `computeAreaFertilitySummary`, `executeFarmingVerb`, `applyCropPlotCatchUp`, `emitDelegatedFarmingDesignations`) | `apply.system.ts`, `job_blackboard.ts`, `labor.behavior.ts`, `chunk_catchup.ts`, `hearthstone_hub.ts` | Single math owner for *Elin*-style `fertilityCap`, season/weather growth rates (`readSeasonalCalendar`, `getActiveOutdoorWeatherAt`), seed-strain propagation, and $O(1)$ catch-up. |
+| **Pastures & Livestock Actor Husbandry** | **Create (Step 3):** `src/systems/labor/pasture.system.ts` (`createPastureZone`, `assignLivestockToPasture`, `executeHusbandryVerb`, `applyPastureHusbandryCatchUp`, `buildPastureCareJobs`) | `apply.system.ts`, `job_blackboard.ts`, `labor.behavior.ts`, `chunk_catchup.ts` | Keeps livestock as universal Actors (`Rule #18`) with one unified feed/milk/shear/collect_egg pipeline for player, AI ranchers, and catch-up. |
+| **Delegated Shopkeeper, Innkeeper, Shipping & Tax Catch-Up** | **Create (Step 4):** `src/systems/labor/settlement_economy.system.ts` (`applySettlementEconomyCatchUp`, `processShippingChestLiquidation`, `computeDelegatedCommerceBonus`) | `chunk_catchup.ts`, `hearthstone_hub.ts`, `simulation_cadence.ts` | Reuses `RulesetContract.getActorSkillModifier`, `calculateItemPrice`, `addEntityCurrency`, and M208 `crime.system.ts` (jurisdiction-guarded) with zero ruleset branching. |
+| **Unified Colony Area Catch-Up** | **Extend (Step 5):** `src/systems/physics/chunk_catchup.ts` (`applyColonyAreaCatchUp` calling monotonic `applyCropPlotCatchUp`, `applyPastureHusbandryCatchUp`, `applySettlementEconomyCatchUp`) | `chunk_streaming.ts`, `map.system.ts`, `world_time_skip.ts`, `simulation_cadence.ts` | Single idempotent watermark-checked catch-up entry point across all 4 simulation horizons; prevents double-ticking. |
+| **Civic Notice-Board Jobs & Currency/Fame Quest Rewards** | **Extend (Step 6):** `src/systems/quest.system.ts` (`QUEST_REWARD_APPLIERS.currency`, `.fame`, new objective events) + `src/systems/procedural-quest.system.ts` (`resolveNoticeBoardJobsForArea`, `pruneExpiredNoticeBoardQuests`) | `dialogue.system.ts` (`__notice_board__` hub), `apply.system.ts`, `social_consequences.ts`, `quest.validator.ts` | Reuses existing `QuestLogComponent`, `QUEST_REWARD_APPLIERS`, and `dynamicQuests` without creating a siloed errand system. |
+| **Source-Agnostic Synthetic Hubs & Settlement Consequences** | **Create/Extend (Step 6):** `src/systems/labor/settlement_hubs.ts` (`buildHearthstoneHubDialogueTree`, `buildNoticeBoardHubDialogueTree`) wired into `dialogue.system.ts` (`resolveDialogueTree`) + `social_consequences.ts` (`open_dialogue`, `toggle_settlement_policy`, `assign_settlement_role`, `claim_settlement_treasury`, `complete_civic_shift`) | `intent.system.ts` (already calls `startDialogue(state, targetId, dialogueComp.dialogueId)`!), any authored dialogue or trigger | Zero source-entity tag checks; keeps `dialogue.system.ts` under bloat limits by isolating hub builders into a dedicated module. |
+
+**Old-Brain Eviction Check:** No legacy homestead/farming systems exist to evict; all v4 save compatibility shims are intentionally avoided via the approved **v5 save bump**.
 
 ---
 
-## 2. Declarative Purity & Anti-Hardcoding Audit Table (Rule #21)
+## 3. Declarative Purity & Canonical Schema Audit
 
-| Behavior | Rejected Imperative Shortcut | Chosen Generic / Shared Declarative Mechanism | Passes "New Content Mod" Litmus Test? |
-| :--- | :--- | :--- | :--- |
-| **Allies, Rivals, Favored Peoples & Sworn Enemies** | Separate `alliedDeities`, `rivalDeities`, `enemyRaces`, `enemyFactions` arrays & hardcoded opinion switches | Shared `tagAffinities: Record<string, number>` (`-100..+100`) + `tabooTags: string[]` (same primitive as `PreferencesComponent`), projected indirectly into `opinion_calculator.ts` & checked via `evaluateDeityRelationPolarity`! | **Yes** — handles deities, factions, races, creature types, alignments, or custom mod tags uniformly. |
-| **Weighted *Elona/Elin* Altar Offerings** | Hardcoded item-ID checks or bespoke `DeityOfferingRuleSchema` duplicating preference weights | Same `tagAffinities` (`-100..+100`) + `tabooTags` scored via shared `evaluateItemTagAffinity` SPOC (shared with NPC gifting!), plus `acceptUnmatchedOfferings` (`boolean`) and `offeringValueWeight` (`number`). | **Yes** — graduated `sacred`/`loved`/`liked`/`disliked`/`abhorred` tastes & strict altar diets authored purely via tags. |
-| **Edicts & Anathemas** | Separate edict/anathema schemas or `if (deityId === 'pelor')` | Shared `deedReactionRules: DeedReactionRule[]` (same field & schema as `LawProfileDefinition` & `MemoryComponent`) evaluated by `evaluateDeedReactionRules`. | **Yes** — any deity, concept, or philosophy authors arbitrary tag-conditional edicts/anathemas. |
-| **Prayer Aid, Rebuke & Apostasy Wrath** | Bespoke `DeityPrayerInterventionEffectSchema` (`healRatio`, `smiteDamage`, `cureDebuffIds`, ...) | Standard `ConsequenceAction[]` (`apply_status`, `heal`, `damage`, `give_item`, `spawn_entity`, `emit_event`, etc.) executed through `executeConsequences`! | **Yes** — gods can heal, bless, smite, gift relics, summon heralds, or trigger events using existing Console consequences. |
-| **Diegetic God Whispers** | Bespoke 9-key whisper string map with custom string formatting | Standard Ruskin `DialogueSnippetRule[]` (`whisperSnippets`) scored through `procedural_dialogue.ts` + optional `DeedReactionRule.whisperText`. | **Yes** — supports fact-bag conditions, cooldowns, template tokens, and campaign-wide fallbacks. |
-| **Druid Metal Armor / Shield Prohibition** | `if (itemId === 'chainmail' \|\| itemId.includes('steel'))` | `watchedRules: ['no_metal_armor_or_shield']` + `gearViolationCooldownHours: 24` in `druid.json`, reading existing `itemDef.armorStats?.isMetal === true` / `'metal'` tag. | **Yes** — darkwood/dragonhide (`isMetal: false`) automatically pass; custom metal gear triggers 24h lockout. |
-| **Cleric / Paladin / Druid Power Loss** | `if (classId === 'paladin' && fallen) blockSmite()` | `invariantProfile` on class `featureDetails` declares `suppressCastingClassId`, `suppressFeatureClassId`, `suppressFeatureCategories`, `suppressDomains`, `forbiddenDeedTags`, `forbiddenEffectTags`. | **Yes** — any custom divine/oath class gets identical revocation & atonement purely via JSON. |
+| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
+| --- | --- | --- | --- |
+| **Hearthstone Policies** (*Delegated Farming, Weed Control, Soil Enhancement, Open for Business, Auto-Shipping, Auto-Tax*) | `if (policyId === 'soil_enhancement') cap += 15;` | `SettlementPolicyDefinitionSchema` (`policies.json`) with canonical numeric/boolean fields: `fertilityCapBonus`, `cropGrowthMultiplier`, `weedGrowthMultiplier`, `livestockYieldMultiplier`, `workRateBonus`, `tourismAppealBonus`, `taxRateMultiplier`, `upkeepBaseUnitsPerDay`, `delegateFarming`, `openForBusiness`, `autoShipping`, `autoTaxPayment`, `ignoreSeasonPenalty`, `minSettlementRank`. | **YES** |
+| **Crops & Seed-Strain Quality** | Hardcoded `switch (cropId)` growth curves or season lists | `CropDefinitionSchema` (`crops.json`) with `id`, `name`, `seedItemId`, `harvestItemId`, `fertilityCost`, `growthTurns`, `preferredSeasons`, `waterNeed`, `regrows`, `regrowTurns`, `baseYield`, `weedChance`, `strainMutationChance`, `requiresSunlight`, `tags`. | **YES** |
+| **Livestock Species & Products** | `if (templateId === 'cow') yieldMilk()` | `HusbandryProfileSchema` on `EntityTemplateSchema`: `speciesTag`, `feedTags`, `feedIntervalTurns`, `forageConsumptionPerDay`, `yields: [{ verb, itemId, intervalTurns, baseCount, requiresFed, minQuality }]`. | **YES** |
+| **Bed Quality Scaling** | `if (itemId === 'royal_bed') mult = 1.5` | Optional `furnitureQuality: z.number().positive().optional()` on `EntityTemplateSchema` & `ItemDefinitionSchema` (canonical single field; no alias sprawl). | **YES** |
+| **Shipping Chest / Shop Stock / Feed Trough** | Hardcoded `entityId === shippingChestId` or `templateId === 'shipping_chest'` | `StockpileZone.role: 'general' \| 'shipping' \| 'shop_stock' \| 'feed_trough'` + standard `StockpileZone` tag filters. | **YES** |
+| **Civic Notice-Board Jobs** | Hardcoded town errand switch statements | Extended `ProceduralQuestTemplateSchema` (`quest_templates.json`) with `boardCategory` (`'delivery' \| 'farmhand' \| 'harvest' \| 'tavern_shift' \| 'escort' \| 'street_performance'`), `repeatable`, `skillId`, `skillDc`, `workShiftTurns`, `currencyReward`, `fameReward`, `standingFactionId`, `standingReward`, `targetAreaTags`. | **YES** |
+| **Triggering Hearthstone / Notice-Board Hubs** | `if (targetTags.includes('furniture:hearthstone')) openHearthstone()` | `EntityTemplate.dialogueId: '__hearthstone__' \| '__notice_board__'` and generic `ConsequenceAction` `{ type: 'open_dialogue', dialogueId: string, targetId?: string }`. | **YES** |
 
----
-
-## 3. Cascading Effects Matrix (Rule #15)
-
-| Change | Upstream | Downstream | Lateral |
-| :--- | :--- | :--- | :--- |
-| **1. `DeityDefinitionSchema` + `campaign.deities` (`deities.json`) + `DnD35DeityDefinitionSchema` (`public/data/rulesets/dnd35e/deities/*.json`)** | `loader.ts`, `system_content_loader.ts`, `DND35E_SYSTEM_CONTENT_FILES`, `workspace_file_service.ts` | `resolveDeityDefinition`, `religion.system.ts`, `opinion_calculator.ts`, `dnd35e_dag_adapter.ts`, `classic_stats.ts`, `builder_validation.ts`, `CharBuilderClassOptions.tsx`, `campaign_validator.ts`, `run-validator.ts` | `blank_slate_campaign.ts`, `tests/_helpers/fixtures.ts`, `editor_config.ts`, `scripts/generate-ai-prompt-kit.ts`, `docs/SSOT_*.md` |
-| **2. Extract `tag_affinity.ts` SPOC + merge `projectActorSemanticTags` into `collectActorSocialTags` + indirect deity affinity projection in `opinion_calculator.ts`** | `social_action_executor.ts`, `religion.system.ts`, `opinion_calculator.ts` | Clergy & devout followers automatically warm toward allied faiths/favored peoples and distrust rival faiths/sworn enemies; NPC gifts & altar offerings share identical affinity tiers | Existing opinion & gifting tests (`tests/social/`) |
-| **3. Add generic `heal` & `perform_atonement` to `ConsequenceActionSchema`** | `religion.system.ts` (interventions/wrath), `dialogue.system.ts`, campaign triggers | `trigger.system.ts`, `social_consequences.ts`, `atoneInvariantTrack`, `onActorInvariantStateChanged` | `trigger.types.ts`, `procedural_dialogue.ts`, `DebugOverlay.tsx` |
-| **4. Optional v4-compatible fields on `ReligionComponent` & `InvariantTrackEntry`** | `religion.system.ts`, `invariant_enforcement.ts`, `builder_hydrator_creation.ts` | `save.ts` (v4 backward-compatible), `DebugOverlay.tsx`, `procedural_dialogue.ts` | `world_components.types.ts`, `actor_components.types.ts`, existing save/social tests |
-| **5. `'offer'` verb (`VERBS.Offer`) + `SubTargetPickerModal` altar offering flow** | `verbs.constants.ts`, `apply.system.ts`, `targeting.system.ts` | `offerAtAltarOrShrine`, `convertRivalAltarOrShrine`, `evaluateWitnessedDeed(DEED_TAG.Desecration)` | Context menu / `getValidVerbsForTarget` |
-| **6. Favor-tier Layer B Boons (`sourcePath: "religion:<deityId>/tier:<tier>"`) + DAG `religionSignature`** | `ReligionComponent` mutations, `adoptOrSwitchPatronDeity` | `dnd35e_dag_adapter.ts` (`CachedEntityDAGEntry`), `classic_stats.ts`, HUD / Character Sheet | Mirrors M207 `bondSynergySignature` & M208 `renownSignature` |
-| **7. Declarative `DnD35InvariantProfileSchema` extensions + `suppressedBundleIds` tokens + Cleric/Paladin/Druid JSONs** | `cleric.json`, `paladin.json`, `druid.json`, `invariant_enforcement.ts`, `onDnD35eWorldHourElapsed` | `spell_cast_resolver.ts`, `pool_ability_resolver.ts`, `wild_shape.ts`, `ledger_modifiers.ts`, `ledger_resource_pools.ts`, `dnd35e_ui_hotbar.ts` | Existing Exalted/Vow tests (`tests/dnd35e/morality_vows/`) |
-| **8. Builder `ReligionComponent` hydration & Cleric 1-step deity/domain validation** | `builder_hydrator_creation.ts`, `builder_validation.ts`, `CharBuilderClassOptions.tsx` | Newly created actors with `deityId` start with live `ReligionComponent` + class `InvariantTrackComponent` | Preserves "Cleric of an Ideal" (`deityId === undefined`) per PHB p. 32 |
+**Hot-Loop Zod Discipline:** `policies.json` and `crops.json` are validated ONCE at load/import/editor boundaries inside `CampaignDataSchema` (`src/core/loader.ts` / `workspace_file_service.ts`). Zero `.parse()` / `.safeParse()` calls in turn loops, AI behaviors, catch-up, or rendering.
 
 ---
 
-## 4. Detailed Step-by-Step Implementation Plan
+## 4. Cascading Effects & Dependency Check
 
-### Step 1: Shared Console Primitives (`tag_affinity.ts`, `social.ts`, `trigger.types.ts`, `social.constants.ts`, `campaign.deities` Registry)
+### Downward Dependency Graph Verification (`lint:arch`)
+Verified against `AGENTS.md` Section 8 (`main -> core -> systems -> map/rendering -> types/constants/utils`, zero cycles):
+- **Types & Constants Layer (`src/types/`, `src/constants/`):**
+  - `src/constants/settlement.constants.ts` (new): canonical constants (`HEARTHSTONE_HUB_DIALOGUE_ID = '__hearthstone__'`, `NOTICE_BOARD_HUB_DIALOGUE_ID = '__notice_board__'`, default policies, fertility/tax/catch-up constants).
+  - `src/constants/save.constants.ts`: bump `CURRENT_SAVE_SCHEMA_VERSION = 5`, `MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 5`.
+  - `src/constants/verbs.constants.ts`: add farming & husbandry verbs (`till`, `sow`, `water`, `tend`, `harvest_crop`, `clear_weed`, `feed`, `milk`, `shear`, `collect_egg`).
+  - `src/types/campaign/settlement.ts` (new): `SettlementPolicyDefinitionSchema`, `CropDefinitionSchema`, `HusbandryProfileSchema`.
+  - `src/types/colony.types.ts`, `src/types/macro_world.types.ts`, `src/types/components/actor_components.types.ts`, `src/types/components.types.ts`, `src/types/quests.types.ts`, `src/types/campaign/social.ts`, `src/types/campaign/entity.ts`, `src/types/campaign/item.ts`, `src/types/campaign.types.ts`, `src/types/trigger.types.ts`.
+- **Systems Layer (`src/systems/`):**
+  - `settlement_policy.system.ts` -> imports only `types/`, `constants/`.
+  - `settlement.system.ts` -> imports `core/ecs.ts`, `settlement_policy.system.ts`, `types/`, `constants/`. *(Note: `preferences.system.ts` imports ONLY the pure `resolveActorBedQualityMultiplier` helper from `settlement.system.ts`, and `settlement.system.ts` NEVER imports `preferences.system.ts` -> strictly acyclic!)*
+  - `farming.system.ts` -> imports `settlement.system.ts`, `settlement_policy.system.ts`, `world_clock.system.ts`, `macro/macro_world.system.ts`, `designation.system.ts`, `utils/trade.ts`, `core/ecs.ts`, `core/rng.ts`.
+  - `pasture.system.ts` -> imports `settlement.system.ts`, `settlement_policy.system.ts`, `stockpile.system.ts`, `utils/trade.ts`, `core/ecs.ts`, `core/rng.ts`.
+  - `settlement_economy.system.ts` -> imports `settlement.system.ts`, `settlement_policy.system.ts`, `stockpile.system.ts`, `crime.system.ts`, `currency.system.ts`, `utils/trade.ts`, `rulesets/registry.ts`, `world_clock.system.ts`.
+  - `chunk_catchup.ts` -> imports `farming.system.ts`, `pasture.system.ts`, `settlement_economy.system.ts`. *(None of those 3 import `chunk_catchup.ts` -> strictly acyclic!)*
+  - `settlement_hubs.ts` -> imports `settlement.system.ts`, `settlement_policy.system.ts`, `farming.system.ts`, `procedural-quest.system.ts`, `quest.system.ts`, `currency.system.ts`.
+  - `dialogue.system.ts` -> imports `settlement_hubs.ts` inside `resolveDialogueTree`. *(And `settlement_hubs.ts` NEVER imports `dialogue.system.ts` -> strictly acyclic!)*
+  - `trigger/social_consequences.ts` -> imports `settlement.system.ts`, `settlement_economy.system.ts`, `procedural-quest.system.ts`, `quest.system.ts`, `dialogue.system.ts` (`startDialogue`, `resolveDialogueTree` — already imported at line 12!).
 
-1. **Shared Tag Affinity SPOC (`src/systems/social/tag_affinity.ts`):**
-   - Extract and generalize `evaluateGiftTagAffinity` from `social_action_executor.ts` into a pure, shared Tier 1 SPOC usable by BOTH NPC gift-giving and altar offerings:
-     ```ts
-     export type ItemTagAffinityTier = 'sacred' | 'loved' | 'liked' | 'neutral' | 'disliked' | 'abhorred';
-
-     export interface ItemTagAffinityResult {
-       readonly tier: ItemTagAffinityTier;
-       readonly peakScore: number;
-       readonly matchedTabooTag?: string | undefined;
-       readonly strongestTag?: string | undefined;
-     }
-
-     export function evaluateItemTagAffinity(
-       tagAffinities: Readonly<Record<string, number>>,
-       tabooTags: ReadonlyArray<string>,
-       itemTags: ReadonlyArray<string>
-     ): ItemTagAffinityResult;
-
-     export type RelationPolarity = 'allied' | 'neutral' | 'rival';
-
-     export function evaluateDeityRelationPolarity(
-       deity: Pick<DeityDefinition, 'tagAffinities' | 'tabooTags'>,
-       targetTags: ReadonlyArray<string>
-     ): { readonly polarity: RelationPolarity; readonly score: number };
-     ```
-   - Named threshold constants in `src/constants/social.constants.ts` (Rule #12):
-     - `TAG_AFFINITY_SACRED_MIN = 70` (triggers `'sacred'` offering & rival altar takeover eligibility!)
-     - `TAG_AFFINITY_ABHORRED_MAX = -40` (triggers `'abhorred'` sacrilege alongside `tabooTags`)
-     - `DEITY_RELATION_ALLIED_MIN = 25` (`tagAffinities['deity:<otherId>'] >= 25` -> allied faith!)
-     - `DEITY_RELATION_RIVAL_MAX = -25` (`<= -25` or in `tabooTags` -> rival faith!)
-     - `DEITY_OFFERING_BASE_FAVOR = 6`, `DEITY_OFFERING_FAVOR_SCALE_DIVISOR = 4`, `DEITY_OFFERING_VALUE_DIVISOR = 25`, `DEITY_OFFERING_MAX_VALUE_BONUS = 10`, `DEITY_OFFERING_ABHORRED_PENANCE = 15`, `DEITY_OFFERING_DISLIKED_FAVOR_PENALTY = -6`
-     - `DEITY_PRAYER_INTERVENTION_DEFAULT_COOLDOWN_TURNS = 200`
-     - `DEITY_ALTAR_TAKEOVER_DESECRATION_SEVERITY = 70`
-     - `DEITY_CLERGY_OPINION_AFFINITY_WEIGHT = 0.2` / `DEITY_DEVOUT_OPINION_AFFINITY_WEIGHT = 0.1`
-     - `DEED_TAG`: add `DesecrateNature: 'act:desecrate_nature'`, `PoisonUse: 'act:poison_use'`, `Betrayal: 'act:betrayal'`, `Apostasy: 'act:apostasy'`.
-2. **Unified `DeityDefinitionSchema` (`src/types/campaign/social.ts`):**
-   - Generalize `BondTacticalStatModifierSpecSchema` -> `Tier1StatModifierSpecSchema` (exporting `BondTacticalStatModifierSpecSchema = Tier1StatModifierSpecSchema` as a backward-compatible alias!).
-   - Author lean, ultra-reusable `DeityDefinitionSchema` composing ONLY shared Console primitives:
-     ```ts
-     export const PatronKindSchema = z.enum(['deity', 'pantheon', 'philosophy', 'spirit', 'patron']);
-
-     export const DeityFavorTierKeySchema = z.enum(['favored', 'chosen']);
-
-     export const DeityFavorTierBoonSchema = z
-       .object({
-         label: z.string().min(1),
-         dnd35eModifiers: z.array(Tier1StatModifierSpecSchema).default([]),
-         classicAttackBonus: z.number().int().default(0),
-         classicDefenseBonus: z.number().int().default(0),
-         grantedTags: z.array(z.string().min(1)).default([])
-       })
-       .strict();
-
-     export const DeityDefinitionSchema = z
-       .object({
-         id: z.string().min(1),
-         name: z.string().min(1),
-         title: z.string().min(1).optional(),
-         patronKind: PatronKindSchema.default('deity'),
-         description: z.string().min(1).optional(),
-         symbol: z.string().min(1).optional(),
-         portfolio: z.string().min(1).optional(),
-         allowedAlignments: z.array(z.string().min(1)).optional(),
-         /**
-          * Unified `-100..+100` affinity map (same primitive as `PreferencesComponent.tagAffinities`)
-          * encoding allied/rival deities (`deity:*`), favored/enemy factions/races/types (`faction:*`,
-          * `race:*`, `type:*`, `alignment:*`), AND weighted altar offering tastes (`healing`, `sun`,
-          * `food`, `scroll`, `metal`, `category:weapon`, etc.).
-          */
-         tagAffinities: z.record(z.string(), z.number().int().min(-100).max(100)).default({}),
-         /** Hard taboos & abhorrences (same primitive as `PreferencesComponent.tabooTags`). */
-         tabooTags: z.array(z.string().min(1)).default([]),
-         /** Optional strict Elona-style diet: if false, unmatched offerings are politely refused without consumption. */
-         acceptUnmatchedOfferings: z.boolean().default(true),
-         /** Multiplier scaling item base value into offering favor (0 disables value scaling). */
-         offeringValueWeight: z.number().nonnegative().default(1),
-         /** Unified edicts & anathemas (same `DeedReactionRule[]` schema as `LawProfileDefinition` & `MemoryComponent`). */
-         deedReactionRules: z.array(DeedReactionRuleSchema).default([]),
-         /** Layer B passive favor-tier boons (`sourcePath: "religion:<deityId>/tier:<tier>"`). */
-         favorTierBoons: z.partialRecord(DeityFavorTierKeySchema, DeityFavorTierBoonSchema).default({}),
-         /** Rival shrine conversion rules. */
-         altarTakeover: z
-           .object({
-             allowed: z.boolean().default(true),
-             minFavorTier: z.enum(['neutral', 'favored', 'chosen']).default('favored'),
-             favorBonusOnSuccess: z.number().int().nonnegative().default(15),
-             desecrationSeverity: z.number().int().positive().default(70)
-           })
-           .strict()
-           .optional(),
-         /** Cooldown-gated prayer interventions executing standard Console `ConsequenceAction[]`! */
-         prayerInterventions: z
-           .object({
-             cooldownTurns: z.number().int().positive().default(200),
-             favoredAid: z.array(ConsequenceActionSchema).default([]),
-             chosenAid: z.array(ConsequenceActionSchema).default([]),
-             anathemaRebuke: z.array(ConsequenceActionSchema).default([])
-           })
-           .strict()
-           .optional(),
-         /** Apostasy & shrine-desecration wrath executing standard Console `ConsequenceAction[]`! */
-         apostasyWrath: z
-           .object({
-             durationTurns: z.number().int().positive().default(100),
-             consequences: z.array(ConsequenceActionSchema).default([])
-           })
-           .strict()
-           .optional(),
-         /** Diegetic god whispers reusing standard Ruskin `DialogueSnippetRule[]`! */
-         whisperSnippets: z.array(DialogueSnippetRuleSchema).default([])
-       })
-       .strict();
-     ```
-   - Wire `deities: z.record(z.string(), DeityDefinitionSchema).default({})` across `campaign.types.ts`, `campaign.constants.ts`, `loader.ts`, `blank_slate_campaign.ts`, `workspace_file_service.ts`, `editor_config.ts`, `campaign_validator.ts`, `run-validator.ts`, and `tests/_helpers/fixtures.ts`.
-3. **Generic Console Consequences (`src/types/trigger.types.ts` + `src/systems/trigger.system.ts` / `social_consequences.ts`):**
-   - Add two general-purpose, non-deity-specific `ConsequenceAction` variants:
-     ```ts
-     z.object({
-       type: z.literal('heal'),
-       targetId: z.string().optional(),
-       amount: z.number().int().nonnegative().optional(),
-       ratio: z.number().min(0).max(1).optional(),
-       cureStatusIds: z.array(z.string().min(1)).optional()
-     }),
-     z.object({
-       type: z.literal('perform_atonement')
-     })
-     ```
-   - `heal` restores HP (capped at `maxHp`, routing via `FighterComponent` / `applyDnD35eHealingToActor` when applicable) and removes listed `cureStatusIds` from `StatusEffectsComponent` — reusable across shrines, dialogue healers, potions, and deity aid!
-4. **Backward-Compatible Component & Contract Extensions:**
-   - `ReligionComponent` (`world_components.types.ts`): add optional `lastPrayerInterventionTurn?`, `lastAltarTakeoverTurn?`, `formerDeityIds?`, `wrathUntilTurnByDeity?`.
-   - `InvariantTrackEntry` (`actor_components.types.ts`): add optional `lockedUntilTurn?`, `requiresAtonement?`.
-   - `RulesetContract` (`ruleset.types.ts`): add optional `resolveDeityDefinition?(state: Readonly<GameState>, deityId: string): DeityDefinition | undefined`.
+### Verified Cascading Effects & Downstream Parity Checklist
+1. **`MacroSiteArchetype` Exhaustiveness:** Update `suffixesByArchetype` in `src/map/worldgen_continent.ts:97` with `homestead: ['stead', 'croft', 'grange', 'hearth']`.
+2. **Save v5 & Reference Tracing:**
+   - Bump `src/constants/save.constants.ts` to `5`.
+   - Update `collectColonyStateRefs` in `src/core/save.ts:273` to trace `settlement.ownerEntityId`, `settlement.hearthstoneEntityId`, `settlement.assignedShopkeeperIds`, `settlement.assignedInnkeeperIds`, and `pasture.assignedEntityIds`.
+   - Update `createEmptyColonySimulationState()` in `src/types/colony.types.ts` to initialize `settlements: {}`, `cropPlots: {}`, `pastures: {}`, `noticeBoards: {}`.
+   - Update existing v4 save-version assertions in:
+     - `tests/social/psychology_needs_registries.test.ts` (lines 148–180)
+     - `tests/social/deed_reactions_fame_crime.test.tsx` (lines 601–603)
+     - `tests/social/deeds_secrets_hooks.test.tsx` (lines 765–768)
+3. **Campaign Loader, Editor, Validator & Prompt Kit Parity:**
+   - `src/core/loader.ts` (`optionalFilenames`: `'policies.json'`, `'crops.json'`, plus `normalizeInstalledCampaignData` backfill).
+   - `src/editor/workspace_file_service.ts` (`CAMPAIGN_FILES`: `policies`, `crops`).
+   - `src/editor/blank_slate_campaign.ts` (`policies: {}`, `crops: {}`).
+   - `src/rendering/editor/editor_config.ts` (`CAMPAIGN_CATEGORY_META`: `policies`, `crops` under `'world'` group).
+   - `src/editor/campaign_validator.ts`: add `[ComponentType.Husbandry]: true` to `KNOWN_COMPONENT_TYPE_MAP` and cross-reference validate `crops` (`seedItemId`/`harvestItemId` in `items`) and `entities.*.husbandryProfile.yields[].itemId` in `items`.
+   - `src/editor/validator/quest.validator.ts:83`: handle `'currency'` and `'fame'` in `switch (reward.type)` and new objective types in `src/editor/reference_index.ts:172`.
+   - `scripts/run-validator.ts` & `scripts/generate-ai-prompt-kit.ts` & `tests/_helpers/fixtures.ts`: include `policies` and `crops`.
+4. **Viewport Rendering:** Update `src/rendering/viewport_snapshot.ts` to tint shipping/pasture zones cleanly and display tilled/growing/mature crop plot glyphs (`~`, `,`, `"`, `*` or crop glyph) and farming designation markers.
+5. **Default Campaign Showcase (`public/data/campaigns/default/`):**
+   - Add `policies.json` (6 policies: `delegated_farming`, `weed_control`, `soil_enhancement`, `open_for_business`, `auto_shipping`, `auto_tax`).
+   - Add `crops.json` (4 crops: `wheat`, `turnip`, `hearth_berry`, `winter_root`).
+   - Update `items.json` (seeds, harvested produce, milk, wool, egg, animal_feed, fine_bed_kit), `entities.json` (homestead hearthstone prop with `dialogueId: '__hearthstone__'`, town notice board prop with `dialogueId: '__notice_board__'`, fine bed furniture with `furnitureQuality: 1.5`, livestock templates `dairy_cow`, `wool_sheep`, `barn_chicken` with `husbandryProfile`, and resident templates), `job_types.json`, `occupations.json`, `quest_templates.json` (6 repeatable civic notice-board job templates: delivery, farmhand, harvest, tavern shift, escort, street performance), and `areas.json` (ensure `default` campaign showcase includes a playable hearthstone, notice board, and farmable plots/livestock).
 
 ---
 
-### Step 2: Indirect Social Opinion Hooks (`opinion_calculator.ts` & `social_action_executor.ts`)
+## 5. Authentic Live-Pipeline Test Strategy (`Rule #22`)
 
-1. **`collectActorSocialTags` (`opinion_calculator.ts:200`):**
-   - Merge Cartridge semantic tags from `getActiveRuleset(state as GameState)?.projectActorSemanticTags?.(state as GameState, entityId)` so `race:*`, `type:*`, `subtype:*`, and `alignment:*` automatically participate in **all** `PreferencesComponent` and `DeityDefinition` affinity checks!
-2. **Indirect Read-Time Deity Affinity Projection (`opinion_calculator.ts:608`):**
-   - Alongside existing same-deity piety standing (`SHARED_DEITY_*`), when `observerRel` resolves to a `DeityDefinition` (and observer is clergy — `tags` contains `'role:clergy'` / `'clergy'` — or devout at `'favored'` / `'chosen'` tier):
-     - Evaluate `observerDeity.tagAffinities` and `observerDeity.tabooTags` against `targetTags` (scaled by `DEITY_CLERGY_OPINION_AFFINITY_WEIGHT` or `DEITY_DEVOUT_OPINION_AFFINITY_WEIGHT`, skipping `deity:<sameId>` which is already scored by the shared-deity block).
-     - Result: Clerics of Corellon automatically warm to elves & Ehlonna worshipers and distrust orcs & Gruumsh worshipers; Clerics of Pelor automatically despise undead & Nerull worshipers — **zero hardcoded inter-faith tables, zero stale state on apostasy!**
-3. **Reuse Shared `evaluateItemTagAffinity` in `social_action_executor.ts`:**
-   - Refactor `evaluateGiftTagAffinity` (`social_action_executor.ts:892`) to delegate directly to the shared `evaluateItemTagAffinity` SPOC (mapping `'sacred' | 'loved' -> 'loved'`, `'abhorred' | 'disliked' -> 'disliked'`, `'liked' | 'neutral' -> 'liked'`), preserving 100% existing NPC gifting behavior while eliminating duplicate code.
+Create `tests/economy/homestead_farming_livestock.test.ts` testing all 4 M210 deliverables end-to-end through real game initialization, entity spawning, real intents, dialogue hub interactions, real time skips/area transitions, and save/load round-trips (zero synthetic shortcut blobs):
 
----
-
-### Step 3: Core Religion Engine (`src/systems/religion.system.ts`)
-
-Upgrade `src/systems/religion.system.ts` with canonical SPOCs built purely on the shared primitives:
-1. **`resolveDeityDefinition(state, deityId)`:** Checks `state.campaign.deities[deityId] ?? getActiveRuleset(state)?.resolveDeityDefinition?.(state, deityId)`.
-2. **`emitDeityWhisper(state, actorId, deity, category, fallbackText)`:**
-   - Scores `deity.whisperSnippets` + campaign `dialoguePools` matching `category` (e.g., `'deity_whisper_edict'`, `'deity_whisper_anathema'`, `'deity_whisper_offering_sacred'`, `'deity_whisper_offering_loved'`, `'deity_whisper_offering_rejected'`, `'deity_whisper_offering_abhorred'`, `'deity_whisper_prayer_aid'`, `'deity_whisper_prayer_rebuke'`, `'deity_whisper_apostasy'`, `'deity_whisper_takeover'`) via Ruskin's existing snippet engine (falling back cleanly to `fallbackText`), logging as `MessageLogCategory.Flavor`.
-3. **`collectActiveDeityFavorBoons(state, actorId)`:**
-   - Returns active `DeityFavorTierBoon`s for `favored` / `chosen` tiers (when `penanceDebt === 0`) tagged with `sourcePath: "religion:<deityId>/tier:<tier>"`.
-4. **`evaluateDeedAgainstActorReligion(state, deed)` (Upgrade):**
-   - Runs optional Cartridge `evaluateDeedAgainstReligion?`.
-   - Evaluates `deity.deedReactionRules` via M208's **`evaluateDeedReactionRules`** SPOC!
-   - Also supports automatic `tagAffinities` / `tabooTags` resonance when no explicit rule matched (e.g., slaying a target matching `tabooTags` or `tagAffinities <= DEITY_RELATION_RIVAL_MAX` grants modest edict favor; harming a non-hostile target matching `tagAffinities >= DEITY_RELATION_ALLIED_MIN` incurs anathema penalty — purely opt-in via tags!).
-   - Falls back to legacy `campaign.rules.religion.deityTenets` only if no `DeityDefinition` exists.
-5. **`adoptOrSwitchPatronDeity(state, actorId, newDeityId)`:**
-   - Adopts cleanly if unaffiliated.
-   - If switching away from `oldDeityId`:
-     - Records `oldDeityId` in `formerDeityIds`.
-     - If `oldDeity` is **not** allied with `newDeityId` (`evaluateDeityRelationPolarity(oldDeity, ['deity:' + newDeityId]).polarity !== 'allied'`), executes `oldDeity.apostasyWrath.consequences` via **`executeConsequences`**, records `wrathUntilTurnByDeity[oldDeityId]`, emits `'deity_whisper_apostasy'`, and emits `DEED_TAG.Apostasy` via `evaluateWitnessedDeed(..., { skipInternalDeedChecks: true })`.
-     - Switches `deityOrPatronId = newDeityId`, resets `favorScore = 0`, `penanceDebt = 0` (old favor boons automatically disappear via `religionSignature` DAG change).
-6. **`offerAtAltarOrShrine(state, actorId, altarEntityId, itemEntityId, options?)`:**
-   - Builds combined `itemTags` (`itemDef.tags`, `category:<cat>`, `item:<id>`, `material:<mat>`, plus `metal` if `armorStats?.isMetal`).
-   - Evaluates `evaluateItemTagAffinity(targetDeity.tagAffinities, targetDeity.tabooTags, itemTags)`:
-     - **Own / Unclaimed Altar:**
-       - If `'neutral'` and `deity.acceptUnmatchedOfferings === false`: refuses politely without consuming item (`'deity_whisper_offering_rejected'`).
-       - If `'disliked'`: minor penalty (`DEITY_OFFERING_DISLIKED_FAVOR_PENALTY`), refuses item without consuming (`'deity_whisper_offering_rejected'`).
-       - If `'abhorred'`: consumes/destroys profaning item, applies strong negative favor + `DEITY_OFFERING_ABHORRED_PENANCE`, records taboo, emits `'deity_whisper_offering_abhorred'`.
-       - If `'liked' | 'loved' | 'sacred' | 'neutral' (accepted)`: consumes 1 item/charge via shared inventory helper, computes favor delta from `peakScore` + scaled `itemDef.baseValue * offeringValueWeight`, updates `favorScore`, emits matching whisper!
-     - **Rival / Other Altar (`altarDeityId !== actorDeityId`):**
-       - Checks `evaluateDeityRelationPolarity(actorDeity, ['deity:' + altarDeityId])`:
-         - If `'allied'`: accepts respectfully without desecration (small goodwill).
-         - Otherwise: if actor's patron allows `altarTakeover`, actor meets `minFavorTier`, AND offering scores `'sacred'` or `'loved'` for the actor's patron (or `options?.attemptConversion === true`), delegates to `convertRivalAltarOrShrine`! Else rejects with rival deity rebuke.
-7. **`convertRivalAltarOrShrine(state, actorId, altarEntityId)`:**
-   - Replaces `deity:<oldDeityId>` with `deity:<newDeityId>` on altar's `TagsComponent`.
-   - Grants `altarTakeover.favorBonusOnSuccess` + `'deity_whisper_takeover'`.
-   - Runs `oldDeity.apostasyWrath.consequences` via **`executeConsequences`**.
-   - Calls **`evaluateWitnessedDeed`** emitting `DEED_TAG.Desecration` with `targetTags: ['altar', 'deity:<oldDeityId>']`.
-8. **`prayAtAltarOrShrine(state, actorId, altarEntityId, options?)`:**
-   - Unaffiliated actor -> adopts altar deity cleanly.
-   - Allied deity altar -> safe respectful prayer (no rival rebuke!).
-   - Rival deity altar -> if `options?.switchPatron === true`, calls `adoptOrSwitchPatronDeity`; otherwise warns & executes rival `anathemaRebuke` if rival.
-   - Own deity altar:
-     - `anathema` -> cooldown-gated `anathemaRebuke` via **`executeConsequences`** + `'deity_whisper_prayer_rebuke'`.
-     - `penanceDebt > 0` (non-anathema) -> altar penance relief.
-     - `favored` / `chosen` -> if off cooldown (`globalTurn - (lastPrayerInterventionTurn ?? -Infinity) >= cooldownTurns`), executes `chosenAid` (or `favoredAid`) via **`executeConsequences`**, stamps `lastPrayerInterventionTurn = globalTurn`, emits `'deity_whisper_prayer_aid'`.
-9. **`performClergyAtonementRite(state, clergyEntityId, penitentEntityId)`:**
-   - Verifies clergy compatibility: same deity OR allied deity (`evaluateDeityRelationPolarity === 'allied'`) OR neutral/compatible clergy with no rival conflict (`!== 'rival'`).
-   - Restores eligible `atoneable` violated `InvariantTrackEntry` records via `atoneInvariantTrack` (reporting diegetically if alignment/gear prerequisites must be fixed first).
-   - Clears `ReligionComponent.penanceDebt` and lifts `favorScore` from `anathema` to `DEITY_FAVOR_DISFAVORED_THRESHOLD`.
-   - Emits `DEED_TAG.Atonement` via `evaluateWitnessedDeed(..., { skipInternalDeedChecks: true })`.
+1. **Unified Homestead Spine, Macro Sync & Policies (`__hearthstone__` Source-Agnostic Hub):**
+   - Boot live `GameState` from the `default` campaign (both with and without `macroWorld` enabled).
+   - Found/bind a homestead in the current area, verify `MacroSiteRecord` (`archetype: 'homestead'`) mirrors rank & policies when `macroWorld` is active and works cleanly when `macroWorld` is absent.
+   - Interact via `processInteractIntent` with an entity carrying `dialogueId: '__hearthstone__'` (and verify triggering `'__hearthstone__'` via `{ type: 'open_dialogue', dialogueId: '__hearthstone__' }` from an unrelated NPC works identically!), toggle declarative policies (`soil_enhancement`, `delegated_farming`, `weed_control`, `open_for_business`, `auto_shipping`, `auto_tax`), and verify `resolveEffectiveSettlementPolicyProfile` updates dynamically.
+2. **Bed Quality & Territory Fertility Cap + Farming + $O(1)$ Analytical Catch-Up:**
+   - Spawn a Farmer resident and a high-quality bed (`furnitureQuality: 1.6`), bind home via `syncAreaPlaceAnchors` + `bindActorSchedulePlaces`, and verify `resolveActorBedQualityMultiplier` boosts BOTH `computeFocusWorkRateMultiplier` AND the territory's `fertilityCap`.
+   - Execute real `apply` verbs (`till`, `sow`, `water`, `tend`) and `designateTile` jobs (`job_blackboard.ts` + `labor.behavior.ts`), plant adjacent higher-strain crops, advance time via `advanceWorldTime` / `applyColonyAreaCatchUp`, and verify:
+     - Season (`readSeasonalCalendar`) and outdoor weather (`getActiveOutdoorWeatherAt`) modulate growth rate.
+     - Over-cap planting (exceeding `fertilityCap`) slows growth and suppresses surplus yields.
+     - Adjacent mature crop strain propagates upward quality on harvest.
+     - Re-running catch-up on the same `globalTurn` is 100% idempotent (zero double-ticking), and multi-day background catch-up with `delegated_farming + auto_shipping` abstracts surplus yields directly into `settlement.treasuryBaseUnits` with **zero entity-spam**.
+3. **Pastures & Universal-Actor Livestock Husbandry:**
+   - Spawn `dairy_cow`, `wool_sheep`, and `barn_chicken` via `spawnEntity` (verifying `ComponentType.Husbandry` auto-hydrates from `template.husbandryProfile`), link them with `ControllerLinkComponent` (`role: 'livestock'`), and register a `PastureZone`.
+   - Verify `job_blackboard.ts` emits `feed`, `milk`, `shear`, `collect_egg` jobs; execute manual `apply` verbs to produce physical items; then run a 14-day time skip (`advanceWorldTime`) and verify `applyPastureHusbandryCatchUp` advances animals cleanly and abstracts background surplus yields directly into `settlement.treasuryBaseUnits` without spawning hundreds of floor entities.
+4. **Delegated Shopkeeper, Innkeeper Lodging, Property Tax & Notice-Board Civic Jobs:**
+   - Assign a companion/resident (using both Classic and D&D 3.5e rulesets via `getRulesetContract(state).getActorSkillModifier`) as Shopkeeper and Innkeeper; stock a `'shipping'` and `'shop_stock'` `StockpileZone` and guest beds.
+   - Advance several days via `advanceWorldTime`: verify higher `Charisma + Diplomacy/Appraise` scales passive shop sales & lodging payouts into `treasuryBaseUnits`, verify `auto_shipping` liquidates shipping stockpile items, verify `auto_tax` pays property tax cleanly, and verify tax delinquency in a ruled jurisdiction (vs. tax-exempt frontier) triggers standing loss & M208 bounty guardrail.
+   - Interact with a `'__notice_board__'` entity via `processInteractIntent` + `selectDialogueOption` to accept and complete repeatable civic jobs (*delivery, farmhand, harvest, tavern shift, escort, street performance*), verifying `currency` & `fame` rewards via `QUEST_REWARD_APPLIERS`, deterministic board refresh, and pruning of unaccepted `dynamicQuests`.
+5. **Save v5 Round-Trip & Orphan Pruning Integrity:**
+   - Serialize (`serializeGameState`) and deserialize (`deserializeGameState`) a live homestead with active crops, pastures, livestock, shipping stockpiles, policies, treasury, and notice-board quests; verify `saveSchemaVersion === 5`, v4 saves are cleanly rejected with `IncompatibleSaveVersionError`, and `pruneOrphanEntities` preserves all settlement/pasture/livestock entity references.
 
 ---
 
-### Step 4: Altar `'offer'` Verb, `SubTargetPickerModal` & Actionable Clergy Atonement Dialogue
+## 6. Task-Specific Planning Considerations *(Self-Extending)*
 
-1. **`src/constants/verbs.constants.ts`:** Add `'offer'` to `KnownVerb` and `Offer: 'offer'` to `VERBS`.
-2. **`src/systems/apply.system.ts` & `src/systems/targeting.system.ts`:**
-   - Expose `'offer'` in `getValidVerbsForTarget` whenever `isAltarOrShrineEntity` is true.
-   - Direct `ApplyIntent { verb: 'offer', toolEntityId }` calls `offerAtAltarOrShrine`; missing `toolEntityId` populates `pendingSubTargetSelection` with backpack items annotated with diegetic qualitative tags (`"Sacred offering"`, `"Favored offering"`, `"Disfavored"`, `"Abhorred"` — zero raw numbers!) and resolves via `targeting.system.ts`!
-3. **`src/systems/dialogue.system.ts` & `src/systems/trigger/social_consequences.ts`:**
-   - Expand `canOfferClergyAtonementCounsel` to check `penanceDebt > 0 || favorTier === 'anathema' || hasViolatedAtoneableInvariantTrack` AND allow allied clergy (`evaluateDeityRelationPolarity === 'allied'`)!
-   - Add actionable `[Undergo Rite of Atonement]` option in `HUB_ATONEMENT_COUNSEL_NODE_ID` dispatching `{ type: 'perform_atonement' }`.
+Five concrete implementation traps identified and resolved in advance:
 
----
-
-### Step 5: Layer B Favor Boons in D&D 3.5e DAG & Classic Stats
-
-1. **`src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts`:**
-   - Add `religionSignature` to `CachedEntityDAGEntry` (`${deityOrPatronId}:${tier}:${penanceDebt > 0 ? 1 : 0}`).
-   - Project `collectActiveDeityFavorBoons` as Layer B `StatModifier`s with `sourcePath: "religion:<deityId>/tier:<tier>"` and merge `grantedTags` into `selfTags`.
-2. **`src/rulesets/classic/classic_stats.ts`:**
-   - Apply `classicAttackBonus` and `classicDefenseBonus` from `collectActiveDeityFavorBoons`.
+1. **Save v5 Bump & Existing Test Suite Alignment:**
+   - Bumping `CURRENT_SAVE_SCHEMA_VERSION` and `MIN_SUPPORTED_SAVE_SCHEMA_VERSION` to `5` in `src/constants/save.constants.ts` will immediately cause 3 existing social tests (`psychology_needs_registries.test.ts`, `deed_reactions_fame_crime.test.tsx`, `deeds_secrets_hooks.test.tsx`) to fail if their literal `expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(4)` assertions aren't updated. Step 1 updates those exact assertions to `5` (and verifies `saveSchemaVersion: 4` is rejected).
+2. **Zero-Regression Guarantee for Existing M203/M204 Labor Tests (`computeFocusWorkRateMultiplier`):**
+   - Existing colony labor tests spawn residents without beds or with default beds (`furnitureQuality === undefined`). Therefore `resolveActorBedQualityMultiplier(state, actorId)` MUST return `1.0` when an actor has no bed or `furnitureQuality === 1.0`, scaling smoothly above `1.0` for quality beds (e.g., `1 + (quality - 1) * 0.35`, clamped `[0.75, 1.75]`). This ensures 0 regressions in existing labor/need cadence tests while making quality beds meaningfully rewarding.
+3. **Classic Ruleset Skill Modifier Parity (`classic_ruleset.ts`):**
+   - Currently `getClassicActorSkillModifier` (`src/rulesets/classic/classic_ruleset.ts:45`) only returns non-zero values for `'diplomacy' | 'persuade' | 'bluff' | 'gather_information' | 'intimidate'`. Adding `'appraise' | 'negotiation' | 'perform'` to the diplomacy/renown branch ensures Classic campaigns also get authentic scaling for delegated Shopkeepers, Innkeepers, and street-performance notice-board jobs without breaking any Classic tests.
+4. **Livestock vs. Companion Command Separation (`companion_commands.system.ts` & `intent.system.ts`):**
+   - `isPlayerControlledCompanion` currently checks for `ControllerLinkComponent` where `controllerEntityId === playerId`. Since livestock now ALSO have `ControllerLinkComponent` (`role: 'livestock'`), `isPlayerControlledCompanion` MUST guard `link.role !== 'livestock'` so talking to a cow doesn't open tactical squad combat orders (`__companion_orders__`) and squad-wide combat commands don't send chickens to charge dragons!
+5. **`exactOptionalPropertyTypes: true` & Deterministic RNG Discipline:**
+   - Every new interface (`SettlementSiteState`, `CropPlotState`, `PastureZone`, `HusbandryComponent`, `NoticeBoardState`) will declare optional fields as `field?: T | undefined` and construct objects via conditional spreads `...(x !== undefined ? { x } : {})`.
+   - All strain mutations, weed spawns, and notice-board job rolls will use `rng` (`src/core/rng.ts`) or deterministic hash seeds (`areaId + cycleDay`) — zero `Math.random()`, zero `Date.now()`.
 
 ---
 
-### Step 6: D&D 3.5e `DnD35DeityDefinitionSchema` & 19 Core PHB/SRD Deities (`public/data/rulesets/dnd35e/deities/`)
+## 7. Ordered Implementation Steps & Concrete Code Snippets
 
-1. **`src/rulesets/dnd35e/types/system/effect_system.types.ts` & `dnd35e_system.types.ts`:**
-   - `DnD35DeityDefinitionSchema = DeityDefinitionSchema.extend({ deityAlignment, oneStepAlignmentRule, domains, favoredWeaponId, homePlane? }).strict()`.
-   - Add `deities` to `DnD35SystemContentSchema` and `DEITY_IDS` (19 PHB/SRD Core Deities) to `DND35E_SYSTEM_CONTENT_FILES`.
-   - Wire `resolveDeityDefinition` on `dnd35eRulesetContract`.
-2. **Author 19 Core PHB/SRD Deities (`public/data/rulesets/dnd35e/deities/*.json`) & `status.json`:**
-   - `boccob`, `corellon_larethian`, `ehlonna`, `erythnul`, `fharlanghn`, `garl_glittergold`, `gruumsh`, `heironeous`, `hextor`, `kord`, `moradin`, `nerull`, `obad_hai`, `olidammara`, `pelor`, `st_cuthbert`, `vecna`, `wee_jas`, `yondalla`.
-   - Each uses the shared `tagAffinities` (encoding allied/rival gods, favored/enemy races & creature types, AND offering tastes!), `tabooTags`, `deedReactionRules`, `favorTierBoons`, `ConsequenceAction[]` prayer interventions & apostasy wrath, `whisperSnippets`, plus accurate PHB alignment, SRD Core domains, and canonical `favoredWeaponId`.
-   - Add `divine_wrath` & `divine_blessing` status effects to `public/data/rulesets/dnd35e/status.json`.
+### Step 1 — Types, Constants, Zod Schemas & Save v5 Bump
+- **Files:**
+  - `src/constants/save.constants.ts` (bump `CURRENT_SAVE_SCHEMA_VERSION = 5`, `MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 5`)
+  - `src/constants/settlement.constants.ts` *(new)*
+  - `src/constants/verbs.constants.ts` (add farming/husbandry verbs)
+  - `src/types/campaign/settlement.ts` *(new)*
+  - `src/types/colony.types.ts`, `src/types/macro_world.types.ts`, `src/types/components.types.ts`, `src/types/components/actor_components.types.ts`, `src/types/quests.types.ts`, `src/types/campaign/social.ts`, `src/types/campaign/entity.ts`, `src/types/campaign/item.ts`, `src/types/campaign.types.ts`, `src/types/trigger.types.ts`
+  - `src/map/worldgen_continent.ts` (`homestead` suffix list)
+  - `src/core/save.ts` (`collectColonyStateRefs` tracing)
+  - Update v5 assertions in the 3 existing social save-version tests.
 
----
+```ts
+// src/types/campaign/settlement.ts
+export const SettlementPolicyDefinitionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().default(''),
+  minSettlementRank: z.number().int().min(1).default(1),
+  fertilityCapBonus: z.number().default(0),
+  cropGrowthMultiplier: z.number().positive().default(1),
+  weedGrowthMultiplier: z.number().nonnegative().default(1),
+  livestockYieldMultiplier: z.number().positive().default(1),
+  workRateBonus: z.number().default(0),
+  tourismAppealBonus: z.number().default(0),
+  taxRateMultiplier: z.number().nonnegative().default(1),
+  upkeepBaseUnitsPerDay: z.number().int().nonnegative().default(0),
+  delegateFarming: z.boolean().default(false),
+  openForBusiness: z.boolean().default(false),
+  autoShipping: z.boolean().default(false),
+  autoTaxPayment: z.boolean().default(false),
+  ignoreSeasonPenalty: z.boolean().default(false)
+});
 
-### Step 7: D&D 3.5e Cleric, Paladin & Druid Patron Enforcement (`invariant_scaling.ts`, `invariant_enforcement.ts`, `spell_cast_resolver.ts`, `pool_ability_resolver.ts`, `wild_shape.ts`)
+export const CropDefinitionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  seedItemId: z.string().min(1),
+  harvestItemId: z.string().min(1),
+  fertilityCost: z.number().nonnegative().default(1),
+  growthTurns: z.number().int().positive().default(240),
+  preferredSeasons: z.array(z.enum(['spring', 'summer', 'autumn', 'winter'])).default(['spring', 'summer']),
+  waterNeed: z.number().min(0).max(1).default(0.5),
+  regrows: z.boolean().default(false),
+  regrowTurns: z.number().int().positive().optional(),
+  baseYield: z.number().int().positive().default(1),
+  weedChance: z.number().min(0).max(1).default(0.1),
+  strainMutationChance: z.number().min(0).max(1).default(0.15),
+  requiresSunlight: z.boolean().default(true),
+  glyph: z.string().length(1).default('*'),
+  fg: z.string().default('#4ade80'),
+  tags: z.array(z.string()).default([])
+});
 
-1. **Alignment & Suppression SPOCs (`invariant_scaling.ts`):**
-   - `isAlignmentWithinOneStep(actorAlignment, deityAlignment, explicitAllowedAlignments?)` (PHB p. 32 3×3 grid + no True Neutral cleric of non-neutral deity + St. Cuthbert override).
-   - `getOpposedAlignmentDescriptors(actorAlignment, deityAlignment?)` (PHB p. 33 opposed spell descriptor prohibition).
-   - `isClassCastingSuppressed(dndData, classId)` & `isClassFeatureSuppressed(dndData, classId, featureId, category)` backed by canonical tokens in `suppressedBundleIds` (`class_casting:<id>`, `class_features:<id>:<cat>`, `class_domains:<id>`).
-2. **Extend `DnD35InvariantProfileSchema` (`effect_system.types.ts`):**
-   - Add declarative `watchedRules`: `'no_metal_armor_or_shield'`, `'deity_alignment_within_one_step'`, `'deity_not_anathema'`, `'no_evil_association'`, `'no_dishonorable_or_evil_acts'`, `'no_nature_desecration'`.
-   - Add declarative revocation fields: `suppressCastingClassId?`, `suppressFeatureClassId?`, `suppressFeatureCategories?`, `suppressDomains?`, `forbiddenDeedTags?`, `forbiddenEffectTags?`, `gearViolationCooldownHours?`.
-3. **Author Class Invariants in Tier 3 JSON:**
-   - `cleric.json` (`cleric_patron_grace`), `paladin.json` (`paladin_code_of_conduct`), `druid.json` (`druid_oath` with `gearViolationCooldownHours: 24`).
-4. **Enforce Across Live Entry Points:**
-   - `onActorInvariantStateChangedHandler` syncs suppression tokens into `suppressedBundleIds` + refreshes `ResourcePoolComponent`.
-   - `evaluateActorGearInvariants` enforces `no_metal_armor_or_shield` via existing `armorStats.isMetal === true` / `'metal'` tag; removing metal gear starts 24h `lockedUntilTurn` cooldown auto-restored by `onDnD35eWorldHourElapsed` (unless `requiresAtonement === true` from nature desecration/alignment shift).
-   - `evaluateActorAlignmentInvariants` & `evaluateDeedAgainstInvariants` enforce 1-step deity alignment, `deity_not_anathema`, `no_evil_association` (checking party/companion allies for evil alignment/tag), and declarative `forbiddenDeedTags`/`forbiddenEffectTags`.
-   - Gate `executeDnD35eSpellCast` (class casting suppression + PHB p. 33 opposed alignment descriptors), `pool_ability_resolver.ts`, `wild_shape.ts`, `ledger_modifiers.ts`, and `ledger_resource_pools.ts`.
+export const HusbandryYieldSchema = z.object({
+  verb: z.enum(['milk', 'shear', 'collect_egg']),
+  itemId: z.string().min(1),
+  intervalTurns: z.number().int().positive().default(400),
+  baseCount: z.number().int().positive().default(1),
+  requiresFed: z.boolean().default(true)
+});
 
----
+export const HusbandryProfileSchema = z.object({
+  speciesTag: z.string().min(1),
+  feedTags: z.array(z.string().min(1)).default(['food:feed']),
+  feedIntervalTurns: z.number().int().positive().default(300),
+  forageConsumptionPerDay: z.number().nonnegative().default(1),
+  yields: z.array(HusbandryYieldSchema).default([])
+});
+```
 
-### Step 8: Character Builder Hydration/Validation & Debug Telemetry
+```ts
+// src/types/colony.types.ts (key additions)
+export type StockpileRole = 'general' | 'shipping' | 'shop_stock' | 'feed_trough';
 
-1. **`builder_validation.ts`:** Validate Cleric 1-step alignment & deity-offered domains when `draft.deityId` is set (keeping `deityId === undefined` valid for "Cleric of an Ideal" per PHB p. 32).
-2. **`builder_hydrator_creation.ts`:** Attach `ComponentType.Religion` when `draft.deityId` is set and auto-populate `deityFavoredWeaponId` from resolved deity.
-3. **`CharBuilderClassOptions.tsx`:** Add Patron Deity picker (including "None / Ideal") sourced from `sys.deities` with domain filtering & favored weapon auto-sync.
-4. **`DebugOverlay.tsx`:** Display raw `lastPrayerInterventionTurn`, `wrathUntilTurnByDeity`, `formerDeityIds`, and `InvariantTrackEntry.lockedUntilTurn` (debug-only; player UI stays 100% diegetic).
+export interface SettlementSiteState {
+  readonly areaId: string;
+  readonly siteId?: string | undefined;
+  readonly name: string;
+  readonly ownerEntityId?: EntityId | undefined;
+  readonly ownerFactionId?: string | undefined;
+  readonly taxJurisdictionId?: string | undefined;
+  readonly hearthstoneEntityId?: EntityId | undefined;
+  readonly rank: number;
+  readonly rankProgress: number;
+  readonly activePolicies: ReadonlyArray<string>;
+  readonly shippingStockpileId?: string | undefined;
+  readonly assignedShopkeeperIds: ReadonlyArray<EntityId>;
+  readonly assignedInnkeeperIds: ReadonlyArray<EntityId>;
+  readonly treasuryBaseUnits: number;
+  readonly unpaidTaxBaseUnits: number;
+  readonly missedTaxCycles: number;
+  readonly lastEconomyCatchUpTurn: number;
+  readonly lastTaxCycleDay: number;
+}
 
----
+export interface CropPlotState {
+  readonly plotKey: string;
+  readonly areaId: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly tilled: boolean;
+  readonly cropId?: string | undefined;
+  readonly growthProgress: number; // 0..1
+  readonly moisture: number; // 0..1
+  readonly strainQuality: number; // >= 1.0
+  readonly weedLevel: number; // 0..1
+  readonly isMature: boolean;
+  readonly lastUpdatedTurn: number;
+}
 
-### Step 9: Authentic Live-Pipeline Tests (`Rule #22`) & Full 8-Stage Verification (`./verify.sh`)
+export interface PastureZone {
+  readonly id: string;
+  readonly areaId: string;
+  readonly name: string;
+  readonly cells: ReadonlyArray<GridCoord3D>;
+  readonly carryingCapacity: number;
+  readonly speciesTags: ReadonlyArray<string>;
+  readonly forageLevel: number; // 0..100
+  readonly assignedEntityIds: ReadonlyArray<EntityId>;
+  readonly lastUpdatedTurn: number;
+}
 
-1. **`tests/social/m209_religion_worship.test.ts`:**
-   - `resolveDeityDefinition`, shared `evaluateItemTagAffinity` (both NPC gift & altar offering), strict vs. open altar diet, `tagAffinities` indirect clergy opinion (allies/rivals/favored races/sworn enemies like undead!), `DeedReactionRule` edicts/anathemas, rival altar conversion (`act:desecration` + wrath), cooldown-gated `ConsequenceAction[]` prayer aid & rebuke, apostasy wrath & boon revocation, Classic stats projection, and v4 save/load round-trip.
-2. **`tests/dnd35e/morality_vows/m209_divine_patron_enforcement.test.ts`:**
-   - Real **Cleric of Pelor** via `applyCharacterCreationToPlayer`: `ReligionComponent` hydration, 1-step alignment/domain validation, Layer B favor boons in DAG (`sourcePath: "religion:pelor/tier:favored"`), opposed `[Evil]` spell block, falling -> casting & Turn Undead suppressed -> `[Undergo Rite of Atonement]` restores grace.
-   - Real **Paladin of Heironeous**: `paladin_code_of_conduct` violated by evil/dishonorable deed OR evil companion association -> Smite Evil, Lay on Hands, Divine Grace, and spells suppressed -> clergy atonement restores powers.
-   - Real **Druid of Obad-Hai**: `hide_armor` (`isMetal: false`) passes; `chainmail` (`isMetal: true`) violates `druid_oath` -> spells & Wild Shape suppressed -> unequip starts 24h cooldown -> advancing 24 world hours auto-restores without atonement; `act:desecrate_nature` requires full clergy atonement.
-3. **Run `./verify.sh` (all 8 stages)** and sync `docs/ssot/ssot_console.json`, `docs/ssot/ssot_dnd35e.json`, `docs/SSOT_*.md`, `docs/ARCHITECTURE.md`, and `docs/MILESTONES.md`.
+export interface NoticeBoardState {
+  readonly areaId: string;
+  readonly lastRefreshCycle: number;
+  readonly activeQuestIds: ReadonlyArray<string>;
+}
+```
+
+### Step 2 — Unified Settlement Spine, Policies, Bed Quality & Stockpile Roles (SPOCs)
+- **Files:**
+  - `src/systems/labor/settlement_policy.system.ts` *(new)*
+  - `src/systems/labor/settlement.system.ts` *(new)*
+  - `src/systems/labor/stockpile.system.ts` (add `role` parameter & `findStockpilesByRole`, `collectStockpileItemEntities`)
+  - `src/systems/psychology/preferences.system.ts` (wire `resolveActorBedQualityMultiplier` cleanly into `computeFocusWorkRateMultiplier`, neutral `1.0` default)
+  - `src/core/ecs/ecs_spawner.ts` (hydrate `HusbandryComponent` from `template.husbandryProfile`)
+  - `src/systems/companion_commands.system.ts` (guard `isPlayerControlledCompanion` against `role === 'livestock'`)
+
+### Step 3 — Territory Fertility Cap, Farming & Pasture/Livestock Systems
+- **Files:**
+  - `src/systems/labor/farming.system.ts` *(new)*:
+    - `computeAreaFertilitySummary(state, areaId)` -> `{ baseCap, farmerBonus, policyBonus, totalCap, cropDrain, weedDrain, totalUsed, utilizationRatio, growthPenaltyMultiplier }`
+    - `executeFarmingVerb(state, actorId, verb, targetCoord, options?)` -> handles `till`, `sow`, `water`, `tend`, `harvest_crop`, `clear_weed`, adjacent seed-strain quality propagation, and `processQuestEvent` hooks.
+    - `applyCropPlotCatchUp(state, areaId)` -> $O(1)$ monotonic watermark advancement using `readSeasonalCalendar` & `getActiveOutdoorWeatherAt`; abstracts delegated+autoShipping surplus harvests directly into `settlement.treasuryBaseUnits`.
+  - `src/systems/labor/pasture.system.ts` *(new)*:
+    - `createPastureZone`, `assignLivestockToPasture`, `executeHusbandryVerb` (`feed`, `milk`, `shear`, `collect_egg`), `applyPastureHusbandryCatchUp` ($O(1)$ monotonic watermark; refreshes pasture forage, updates fed status from feed troughs/forage, advances livestock yield timers to ready, and abstracts multi-cycle background surplus yields directly into `settlement.treasuryBaseUnits`).
+  - `src/systems/labor/designation.system.ts` (accept optional `cropId` on `designateTile`), `src/systems/labor/job_blackboard.ts` (auto-emit farming & livestock husbandry jobs), `src/ai/labor.behavior.ts` (execute farming/husbandry jobs), `src/systems/apply.system.ts` (dispatch farming & husbandry verbs through `executeFarmingVerb` & `executeHusbandryVerb`).
+
+### Step 4 — Delegated Shopkeeper, Innkeeper Lodging, Shipping Liquidation & Tax Catch-Up
+- **Files:**
+  - `src/systems/labor/settlement_economy.system.ts` *(new)*:
+    - `computeDelegatedCommerceBonus(state, actorId)` -> reads `getRulesetContract(state).getActorSkillModifier(state, actorId, 'diplomacy')` + `'appraise'`.
+    - `processShippingChestLiquidation(state, areaId)` -> values & liquidates items in `'shipping'` stockpiles into `treasuryBaseUnits` using `calculateItemPrice`.
+    - `applySettlementEconomyCatchUp(state, areaId)` -> monotonic watermark per `settlement.lastEconomyCatchUpTurn` & `lastTaxCycleDay`: computes passive Shopkeeper sales (selling `'shop_stock'` items or passive craft/market margin scaled by skill + `openForBusiness` + rank), Innkeeper lodging/tourism income (scaled by guest bed quality + `tourismAppealBonus` + skill), policy daily upkeep, and jurisdiction-guarded property tax + M208 crime/standing delinquency hooks.
+  - `src/rulesets/classic/classic_ruleset.ts` (extend `getClassicActorSkillModifier` to recognize `'appraise' | 'negotiation' | 'perform'`).
+
+### Step 5 — Unified Analytical Catch-Up Wiring & Live Cadence
+- **Files:**
+  - `src/systems/physics/chunk_catchup.ts` (export `applyColonyAreaCatchUp(state, areaId)` chaining `applyCropPlotCatchUp`, `applyPastureHusbandryCatchUp`, `applySettlementEconomyCatchUp`).
+  - `src/systems/map/chunk_streaming.ts`, `src/systems/map.system.ts`, `src/systems/world_time_skip.ts`, `src/core/simulation_cadence.ts` (invoke `applyColonyAreaCatchUp`).
+  - `src/rendering/viewport_snapshot.ts` (render crop plot glyphs, pasture/shipping zone tints, and farming designation markers).
+
+### Step 6 — Repeatable Civic Notice-Board Jobs & Source-Agnostic Synthetic Hubs
+- **Files:**
+  - `src/systems/quest.system.ts` (add `currency` and `fame` to `QUEST_REWARD_APPLIERS`; support `deliver`, `work_shift`, `escort`, `skill_performance` objective progress via `processQuestEvent`).
+  - `src/systems/procedural-quest.system.ts` (add `resolveNoticeBoardJobsForArea`, `pruneExpiredNoticeBoardQuests`, repeatable civic job generation for *delivery, farmhand, harvest, tavern shift, escort, street performance*).
+  - `src/systems/labor/settlement_hubs.ts` *(new)* (`buildHearthstoneHubDialogueTree`, `buildNoticeBoardHubDialogueTree`).
+  - `src/systems/dialogue.system.ts` (register `HEARTHSTONE_HUB_DIALOGUE_ID` and `NOTICE_BOARD_HUB_DIALOGUE_ID` in `resolveDialogueTree`).
+  - `src/systems/trigger/social_consequences.ts` (handle `open_dialogue`, `toggle_settlement_policy`, `assign_settlement_role`, `claim_settlement_treasury`, `complete_civic_shift`).
+
+### Step 7 — Loader, Editor, Validator, Default Campaign Showcase & Live-Pipeline Tests
+- **Files:**
+  - `src/core/loader.ts`, `src/editor/workspace_file_service.ts`, `src/editor/blank_slate_campaign.ts`, `src/rendering/editor/editor_config.ts`, `src/editor/campaign_validator.ts`, `src/editor/validator/quest.validator.ts`, `src/editor/reference_index.ts`, `scripts/run-validator.ts`, `scripts/generate-ai-prompt-kit.ts`, `tests/_helpers/fixtures.ts`.
+  - `public/data/campaigns/default/{policies.json,crops.json,items.json,entities.json,job_types.json,occupations.json,quest_templates.json,areas.json}`.
+  - `tests/economy/homestead_farming_livestock.test.ts` *(new — Rule #22 authentic live-pipeline suite)*.
+- **Verification & SSOT Sync (Phase 4):**
+  - Run `./verify.sh` across all 8 stages (`tsc`, `format`, `lint`, `lint:arch`, `lint:deadcode`, `bun test`, `build`, `scripts/run-validator.ts`).
+  - Update `docs/ssot/ssot_console.json`, regenerate `docs/SSOT_*.md` via `bun scripts/map-codebase.ts`, and update `docs/ARCHITECTURE.md` / `docs/MILESTONES.md`.

@@ -9,14 +9,16 @@ import type { ApplyIntentTarget } from '../../types/intents/interaction.intents.
 import { getComponent, addComponent, getPlayerEntityId } from '../../core/ecs.ts';
 import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
-import { resolveDialogueTree } from '../dialogue.system.ts';
+import { resolveDialogueTree, startDialogue } from '../dialogue.system.ts';
 import {
   getActiveBountiesForActor,
   getEffectiveActorBountiesForGuard,
   resolveGuardBountySettlement
 } from '../crime.system.ts';
 import { addEntityCurrency, formatCurrency, resolveCurrencyConfig, toBaseUnits } from '../currency.system.ts';
+import { assignSettlementRole, claimSettlementTreasury, toggleSettlementPolicy } from '../labor/settlement.system.ts';
 import { addMessage, executeSay, MessageLogCategory } from '../message.system.ts';
+import { executeCivicShiftOrPerformance } from '../procedural-quest.system.ts';
 import { transferKnowledge } from '../knowledge.system.ts';
 import {
   assignCompanionCommandTarget,
@@ -549,6 +551,76 @@ export const socialConsequences = {
       activeDialogue: {
         ...nextState.activeDialogue,
         currentNodeId: returnNodeId,
+        textOverride: res.message
+      }
+    };
+  },
+
+  open_dialogue: (
+    state: GameState,
+    event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'open_dialogue' }>
+  ): GameState => {
+    const targetId =
+      (consequence.targetId !== undefined
+        ? resolveConsequenceTargetEntityId(event, consequence.targetId)
+        : undefined) ??
+      consequence._npcEntityId ??
+      state.activeDialogue?.npcEntityId ??
+      consequence.entityId ??
+      getPlayerEntityId(state);
+    if (targetId === undefined) return state;
+    return startDialogue(state, targetId, consequence.dialogueId).state;
+  },
+
+  toggle_settlement_policy: (
+    state: GameState,
+    _event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'toggle_settlement_policy' }>
+  ): GameState => {
+    const areaId = consequence.areaId ?? state.currentAreaId;
+    return toggleSettlementPolicy(state, consequence.policyId, areaId).state;
+  },
+
+  assign_settlement_role: (
+    state: GameState,
+    _event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'assign_settlement_role' }>
+  ): GameState => {
+    const areaId = consequence.areaId ?? state.currentAreaId;
+    return assignSettlementRole(
+      state,
+      consequence.role,
+      consequence.actorEntityId as EntityId,
+      consequence.assign ?? true,
+      areaId
+    );
+  },
+
+  claim_settlement_treasury: (
+    state: GameState,
+    _event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'claim_settlement_treasury' }>
+  ): GameState => {
+    const recipientId = consequence._playerEntityId ?? consequence.entityId ?? getPlayerEntityId(state);
+    if (recipientId === undefined) return state;
+    const areaId = consequence.areaId ?? state.currentAreaId;
+    return claimSettlementTreasury(state, recipientId, areaId).state;
+  },
+
+  complete_civic_shift: (
+    state: GameState,
+    _event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'complete_civic_shift' }>
+  ): GameState => {
+    const actorId = consequence._playerEntityId ?? consequence.entityId ?? getPlayerEntityId(state);
+    if (actorId === undefined) return state;
+    const res = executeCivicShiftOrPerformance(state, actorId, consequence.questId);
+    if (!res.state.activeDialogue) return res.state;
+    return {
+      ...res.state,
+      activeDialogue: {
+        ...res.state.activeDialogue,
         textOverride: res.message
       }
     };

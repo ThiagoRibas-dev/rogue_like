@@ -91,11 +91,26 @@ export function buildViewportSnapshot(state: GameState, viewportW: number, viewp
   const fogCells: FogOverlayCellDTO[] = [];
   const glyphOverlays: GlyphOverlayDTO[] = [];
   const stockpileCoordKeys = new Set<string>();
+  const shippingCoordKeys = new Set<string>();
   if (state.colonyState?.stockpiles) {
     for (const zone of Object.values(state.colonyState.stockpiles)) {
       if (zone.areaId !== state.currentAreaId) continue;
       for (const cell of zone.cells) {
-        stockpileCoordKeys.add(`${cell.x},${cell.y},${cell.z}`);
+        const ck = `${cell.x},${cell.y},${cell.z}`;
+        if (zone.role === 'shipping') {
+          shippingCoordKeys.add(ck);
+        } else {
+          stockpileCoordKeys.add(ck);
+        }
+      }
+    }
+  }
+  const pastureCoordKeys = new Set<string>();
+  if (state.colonyState?.pastures) {
+    for (const pasture of Object.values(state.colonyState.pastures)) {
+      if (pasture.areaId !== state.currentAreaId) continue;
+      for (const cell of pasture.cells) {
+        pastureCoordKeys.add(`${cell.x},${cell.y},${cell.z}`);
       }
     }
   }
@@ -222,24 +237,50 @@ export function buildViewportSnapshot(state: GameState, viewportW: number, viewp
               glyph = fluidInfo.depth >= 6 ? '≈' : String(fluidInfo.depth);
             }
 
-            // Stockpile zone background tint
-            if (
-              fluidInfo.depth === 0 &&
-              stockpileCoordKeys.has(`${mapX},${mapY},${renderZ}`) &&
-              (bg === '#000000' || bg === 'transparent' || bg === '')
-            ) {
-              bg = '#1e293b';
+            // Stockpile, shipping & pasture zone background tint
+            if (fluidInfo.depth === 0 && (bg === '#000000' || bg === 'transparent' || bg === '')) {
+              const coordKey = `${mapX},${mapY},${renderZ}`;
+              if (shippingCoordKeys.has(coordKey)) {
+                bg = '#3b2f1e';
+              } else if (stockpileCoordKeys.has(coordKey)) {
+                bg = '#1e293b';
+              } else if (pastureCoordKeys.has(coordKey)) {
+                bg = '#143022';
+              }
+            }
+
+            // Persistent crop plot rendering
+            const spatialKey = formatDesignationKey(state.currentAreaId, mapX, mapY, renderZ);
+            const cropPlot = state.colonyState?.cropPlots[spatialKey];
+            if (fluidInfo.depth === 0 && cropPlot) {
+              if (cropPlot.cropId !== undefined) {
+                const cropDef = state.campaign.crops?.[cropPlot.cropId];
+                glyph = cropPlot.isMature ? (cropDef?.glyph ?? '*') : cropPlot.growthProgress >= 0.5 ? '"' : ',';
+                fg = cropPlot.isMature ? (cropDef?.fg ?? '#4ade80') : '#86efac';
+              } else if (cropPlot.tilled) {
+                glyph = '~';
+                fg = '#a16207';
+              }
             }
 
             // Spatial designation marker
-            const desig =
-              state.colonyState?.designations[formatDesignationKey(state.currentAreaId, mapX, mapY, renderZ)];
+            const desig = state.colonyState?.designations[spatialKey];
             if (desig) {
-              glyph = desig.kind === 'mine' || desig.kind === 'channel' ? '%' : desig.kind === 'build' ? '□' : glyph;
+              glyph =
+                desig.kind === 'mine' || desig.kind === 'channel'
+                  ? '%'
+                  : desig.kind === 'build'
+                    ? '□'
+                    : desig.kind === 'till' || desig.kind === 'sow' || desig.kind === 'harvest_crop'
+                      ? '♣'
+                      : glyph;
               fg = '#facc15';
             }
 
-            if (availableSpriteKeys !== undefined && (fluidInfo.depth > 0 || desig !== undefined)) {
+            if (
+              availableSpriteKeys !== undefined &&
+              (fluidInfo.depth > 0 || desig !== undefined || cropPlot !== undefined)
+            ) {
               glyphOverlays.push({ vx, vy, glyph, fg, bg });
             }
 

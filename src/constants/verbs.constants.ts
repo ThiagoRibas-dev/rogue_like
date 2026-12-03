@@ -52,7 +52,17 @@ export type KnownVerb =
   | 'mine'
   | 'chop'
   | 'build'
-  | 'craft';
+  | 'craft'
+  | 'till'
+  | 'sow'
+  | 'water'
+  | 'tend'
+  | 'harvest_crop'
+  | 'clear_weed'
+  | 'feed'
+  | 'milk'
+  | 'shear'
+  | 'collect_egg';
 
 /**
  * Canonical interaction verb type supporting both built-in verbs and open data-driven campaign verbs.
@@ -113,5 +123,15 @@ export const VERBS: ReadonlyArray<KnownVerb> = [
   'mine',
   'chop',
   'build',
-  'craft'
+  'craft',
+  'till',
+  'sow',
+  'water',
+  'tend',
+  'harvest_crop',
+  'clear_weed',
+  'feed',
+  'milk',
+  'shear',
+  'collect_egg'
 ];

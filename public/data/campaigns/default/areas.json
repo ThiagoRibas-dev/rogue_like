@@ -48,6 +48,50 @@
         "templateId": "scholar",
         "x": 15,
         "y": 6
+      },
+      {
+        "templateId": "homestead_hearthstone",
+        "x": 2,
+        "y": 2
+      },
+      {
+        "templateId": "civic_notice_board",
+        "x": 6,
+        "y": 2
+      },
+      {
+        "templateId": "fine_bed",
+        "x": 17,
+        "y": 2
+      },
+      {
+        "templateId": "dairy_cow",
+        "x": 17,
+        "y": 8
+      },
+      {
+        "templateId": "homestead_farmer",
+        "x": 14,
+        "y": 7,
+        "inventory": [
+          "iron_hoe",
+          "wheat_seed",
+          "wheat_seed",
+          "hay_bale"
+        ]
+      },
+      {
+        "templateId": "wooden_chest",
+        "x": 10,
+        "y": 2,
+        "inventory": [
+          "iron_hoe",
+          "wheat_seed",
+          "wheat_seed",
+          "turnip_seed",
+          "hay_bale",
+          "hay_bale"
+        ]
       }
     ],
     "staticMap": {

@@ -1,6 +1,6 @@
 import { getComponent, getEntitiesAtPosition } from '../../core/ecs.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
-import type { StockpileZone, VoxelCoord } from '../../types/colony.types.ts';
+import type { StockpileRole, StockpileZone, VoxelCoord } from '../../types/colony.types.ts';
 import {
   ComponentType,
   type ItemComponent,
@@ -55,6 +55,7 @@ export function createStockpileZone(
   input: {
     readonly id: string;
     readonly name: string;
+    readonly role?: StockpileRole | undefined;
     readonly cells: ReadonlyArray<VoxelCoord>;
     readonly allowedTags?: ReadonlyArray<string>;
     readonly deniedTags?: ReadonlyArray<string>;
@@ -69,6 +70,7 @@ export function createStockpileZone(
     id: input.id,
     name: input.name,
     areaId: state.currentAreaId,
+    ...(input.role !== undefined ? { role: input.role } : {}),
     cells: validCells,
     allowedTags: input.allowedTags ?? [],
     deniedTags: input.deniedTags ?? [],
@@ -212,4 +214,29 @@ export function findUnstockedHaulItems(
   }
 
   return results;
+}
+
+/** Returns all stockpile zones in `areaId` matching the requested functional `role`. */
+export function findStockpilesByRole(
+  state: Readonly<GameState>,
+  role: StockpileRole,
+  areaId: string = state.currentAreaId
+): ReadonlyArray<StockpileZone> {
+  const stockpiles = state.colonyState?.stockpiles;
+  if (!stockpiles) return [];
+  return Object.values(stockpiles).filter((z) => z.areaId === areaId && (z.role ?? 'general') === role);
+}
+
+/** Collects all physical item EntityIds currently resting on any cell of `zone`. */
+export function collectStockpileItemEntities(state: Readonly<GameState>, zone: StockpileZone): ReadonlyArray<EntityId> {
+  const itemIds: EntityId[] = [];
+  if (zone.areaId !== state.currentAreaId) return itemIds;
+  for (const cell of zone.cells) {
+    for (const eid of getEntitiesAtPosition(state, cell.x, cell.y, cell.z)) {
+      if (getComponent(state, eid, ComponentType.Item) !== undefined) {
+        itemIds.push(eid);
+      }
+    }
+  }
+  return itemIds;
 }

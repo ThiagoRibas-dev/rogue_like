@@ -34,7 +34,11 @@ import { advanceActorLightEmittersByTurns } from './light_emitter.system.ts';
 import { processNemesisSystem } from './nemesis.system.ts';
 import { processPersonalitySystem } from './personality.system.ts';
 import { evaluateAllActorsPsychologyMood } from './psychology/needs.system.ts';
-import { applyAnalyticalActiveGridCatchUp, applyAnalyticalActorCatchUp } from './physics/chunk_catchup.ts';
+import {
+  applyAnalyticalActiveGridCatchUp,
+  applyAnalyticalActorCatchUp,
+  applyColonyAreaCatchUp
+} from './physics/chunk_catchup.ts';
 import { tickTimedTerrainReverts } from './construction.system.ts';
 import { processRivalries } from './rivalry.system.ts';
 import { processSchemeTurn } from './scheme.system.ts';
@@ -321,6 +325,7 @@ export function advanceWorldTimeBulk(
   if (advanced > 0) {
     nextState = applyAnalyticalActiveGridCatchUp(nextState, advanced);
     nextState = applyAnalyticalActorCatchUp(nextState);
+    nextState = applyColonyAreaCatchUp(nextState, nextState.currentAreaId);
     nextState = flushMacroWorldSyncForBulkTurns(nextState);
   }
 
@@ -395,6 +400,7 @@ export async function advanceWorldTimeBulkAsync(
   if (completed > 0) {
     nextState = applyAnalyticalActiveGridCatchUp(nextState, completed);
     nextState = applyAnalyticalActorCatchUp(nextState);
+    nextState = applyColonyAreaCatchUp(nextState, nextState.currentAreaId);
     nextState = flushMacroWorldSyncForBulkTurns(nextState);
   }
 

@@ -596,11 +596,11 @@ describe('Milestone 208: Unified DeedReactionRule Engine, Orthogonal Fame/Infamy
     expect(html).toContain('Infamy=');
     expect(html).toContain('Bounties &amp; Warrants');
 
-    // Save v4 round-trip + v3 rejection
+    // Save v5 round-trip + v4 rejection
     const serialized = serializeGameState(state);
     expect(serialized.saveSchemaVersion).toBe(CURRENT_SAVE_SCHEMA_VERSION);
-    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(4);
-    expect(() => deserializeGameState({ ...serialized, saveSchemaVersion: 3 }, state.campaign, 'dnd35e-crypt')).toThrow(
+    expect(CURRENT_SAVE_SCHEMA_VERSION).toBe(5);
+    expect(() => deserializeGameState({ ...serialized, saveSchemaVersion: 4 }, state.campaign, 'dnd35e-crypt')).toThrow(
       IncompatibleSaveVersionError
     );
 

@@ -48,6 +48,7 @@ export const ItemDefinitionSchema = z.object({
   tags: z.array(z.string()).default([]),
   weight: z.number().nonnegative(),
   baseValue: z.number().nonnegative().default(0),
+  furnitureQuality: z.number().positive().optional(),
   currencyUnit: z.string().optional(),
   currencyGrant: z
     .object({

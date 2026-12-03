@@ -1,0 +1,565 @@
+import {
+  DEFAULT_PASTURE_FORAGE_LEVEL,
+  FALLBACK_LIVESTOCK_UNIT_PRICE,
+  MIN_GRAZING_FORAGE_LEVEL,
+  PASTURE_DAILY_FORAGE_REGEN
+} from '../../constants/settlement.constants.ts';
+import { addComponent, getComponent, spawnItem } from '../../core/ecs.ts';
+import { isInMapBounds } from '../../map/map_accessor.ts';
+import type { HusbandryProfile, HusbandryYieldVerb } from '../../types/campaign/settlement.ts';
+import type { PastureZone, VoxelCoord } from '../../types/colony.types.ts';
+import {
+  ComponentType,
+  type ControllerLinkComponent,
+  type HusbandryComponent,
+  type InventoryComponent,
+  type ItemComponent,
+  type PositionComponent,
+  type TagsComponent,
+  type TemplateComponent
+} from '../../types/components.types.ts';
+import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { resolveCurrencyConfig, resolveItemBaseValueInBaseUnits } from '../currency.system.ts';
+import { addMessage, MessageLogCategory } from '../message.system.ts';
+import { processQuestEvent } from '../quest.system.ts';
+import { getTurnsPerDay } from '../world_clock.system.ts';
+import { addTileDesignation, completeDesignationAt } from './designation.system.ts';
+import { destroyItemEntity } from './farming.system.ts';
+import { ensureColonyState } from './job_blackboard.ts';
+import { foundOrBindAreaSettlement, updateAreaSettlement } from './settlement.system.ts';
+import { resolveEffectiveSettlementPolicyProfile } from './settlement_policy.system.ts';
+import { collectStockpileItemEntities, findStockpilesByRole } from './stockpile.system.ts';
+
+/** Canonical livestock husbandry verbs dispatched via `apply.system.ts`. */
+export type HusbandryVerb = 'feed' | HusbandryYieldVerb;
+
+/** Set of all livestock husbandry verbs. */
+export const HUSBANDRY_VERBS: ReadonlySet<string> = new Set<HusbandryVerb>(['feed', 'milk', 'shear', 'collect_egg']);
+
+/** Result of executing a husbandry verb (`feed`, `milk`, `shear`, `collect_egg`) on a livestock Actor. */
+export interface HusbandryVerbResult {
+  readonly state: GameState;
+  readonly success: boolean;
+  readonly producedItemIds: ReadonlyArray<EntityId>;
+}
+
+/** Result of $O(1)$ analytical pasture & livestock catch-up for an area. */
+export interface PastureCatchUpResult {
+  readonly state: GameState;
+  readonly animalsUpdated: number;
+  readonly surplusTreasuryUnits: number;
+}
+
+/** Resolves an actor's declarative `HusbandryProfile` from its `EntityTemplate`. */
+export function resolveActorHusbandryProfile(
+  state: Readonly<GameState>,
+  entityId: EntityId
+): HusbandryProfile | undefined {
+  const tplComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
+  if (!tplComp) return undefined;
+  return state.campaign.entities[tplComp.templateId]?.husbandryProfile;
+}
+
+/** Registers or updates a `PastureZone` inside `ColonySimulationState.pastures`. */
+export function createPastureZone(
+  state: GameState,
+  input: {
+    readonly id: string;
+    readonly name: string;
+    readonly cells: ReadonlyArray<VoxelCoord>;
+    readonly carryingCapacity?: number | undefined;
+    readonly speciesTags?: ReadonlyArray<string> | undefined;
+    readonly initialForageLevel?: number | undefined;
+  }
+): GameState {
+  const colony = ensureColonyState(state);
+  const validCells = input.cells.filter((c) => isInMapBounds(state.map, c.x, c.y, c.z));
+  const capacity = Math.max(1, input.carryingCapacity ?? Math.max(1, Math.floor(validCells.length / 2)));
+  const existing = colony.pastures[input.id];
+  const zone: PastureZone = {
+    id: input.id,
+    areaId: state.currentAreaId,
+    name: input.name,
+    cells: validCells,
+    carryingCapacity: capacity,
+    speciesTags: input.speciesTags ?? [],
+    forageLevel: input.initialForageLevel ?? existing?.forageLevel ?? DEFAULT_PASTURE_FORAGE_LEVEL,
+    assignedEntityIds: existing?.assignedEntityIds ?? [],
+    lastUpdatedTurn: state.globalTurn ?? 0
+  };
+  return {
+    ...state,
+    colonyState: {
+      ...colony,
+      pastures: {
+        ...colony.pastures,
+        [zone.id]: zone
+      }
+    }
+  };
+}
+
+/**
+ * Links a standard Actor (`Rule #18`) as controlled livestock (`ControllerLinkComponent.role = 'livestock'`)
+ * and optionally assigns it to a `PastureZone`.
+ */
+export function assignLivestockToPasture(
+  state: GameState,
+  animalEntityId: EntityId,
+  controllerEntityId: EntityId,
+  pastureId: string
+): { readonly state: GameState; readonly assigned: boolean } {
+  const colony = ensureColonyState(state);
+  const pasture = colony.pastures[pastureId];
+  if (!pasture) return { state, assigned: false };
+
+  const husbandry = getComponent(state, animalEntityId, ComponentType.Husbandry) as HusbandryComponent | undefined;
+  const profile = resolveActorHusbandryProfile(state, animalEntityId);
+  const speciesTag = husbandry?.speciesTag ?? profile?.speciesTag;
+
+  const actorTags = (getComponent(state, animalEntityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const candidateTags = speciesTag !== undefined ? [speciesTag, ...actorTags] : actorTags;
+
+  if (pasture.speciesTags.length > 0 && !pasture.speciesTags.some((t) => candidateTags.includes(t))) {
+    return { state, assigned: false };
+  }
+
+  const alreadyAssigned = pasture.assignedEntityIds.includes(animalEntityId);
+  if (!alreadyAssigned && pasture.assignedEntityIds.length >= pasture.carryingCapacity) {
+    return { state, assigned: false };
+  }
+
+  const existingLink = getComponent(state, animalEntityId, ComponentType.ControllerLink) as
+    ControllerLinkComponent | undefined;
+  const nextLink: ControllerLinkComponent = {
+    type: ComponentType.ControllerLink,
+    controllerEntityId,
+    tags: existingLink?.tags ?? ['livestock'],
+    role: 'livestock',
+    assignedZoneId: pastureId,
+    stance: 'passive'
+  };
+  let nextState = addComponent(state, animalEntityId, nextLink);
+
+  if (husbandry) {
+    nextState = addComponent(nextState, animalEntityId, {
+      ...husbandry,
+      pastureId
+    });
+  }
+
+  if (!alreadyAssigned) {
+    const latestColony = ensureColonyState(nextState);
+    nextState = {
+      ...nextState,
+      colonyState: {
+        ...latestColony,
+        pastures: {
+          ...latestColony.pastures,
+          [pastureId]: {
+            ...pasture,
+            assignedEntityIds: [...pasture.assignedEntityIds, animalEntityId]
+          }
+        }
+      }
+    };
+  }
+
+  return { state: nextState, assigned: true };
+}
+
+function itemMatchesFeedTags(
+  state: Readonly<GameState>,
+  itemEntityId: EntityId,
+  feedTags: ReadonlyArray<string>
+): boolean {
+  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+  const itemDef = itemComp ? state.campaign.items[itemComp.itemId] : undefined;
+  const tagsComp = getComponent(state, itemEntityId, ComponentType.Tags) as TagsComponent | undefined;
+  const allTags = new Set<string>([...(itemDef?.tags ?? []), ...(tagsComp?.tags ?? [])]);
+  return feedTags.length === 0 || feedTags.some((t) => allTags.has(t));
+}
+
+function tryConsumeFeedFromActorInventory(
+  state: GameState,
+  actorId: EntityId,
+  feedTags: ReadonlyArray<string>,
+  preferredToolId?: EntityId
+): { readonly state: GameState; readonly consumed: boolean } {
+  const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+  if (!inv) return { state, consumed: false };
+  let idx = -1;
+  if (preferredToolId !== undefined) {
+    const prefIdx = inv.items.indexOf(preferredToolId);
+    if (prefIdx >= 0 && itemMatchesFeedTags(state, preferredToolId, feedTags)) {
+      idx = prefIdx;
+    }
+  }
+  if (idx < 0) {
+    idx = inv.items.findIndex((itemEntId) => itemMatchesFeedTags(state, itemEntId, feedTags));
+  }
+  if (idx < 0) return { state, consumed: false };
+  const consumedId = inv.items[idx]!;
+  let nextState = addComponent(state, actorId, {
+    ...inv,
+    items: inv.items.filter((_, i) => i !== idx)
+  });
+  nextState = destroyItemEntity(nextState, consumedId);
+  return { state: nextState, consumed: true };
+}
+
+function tryConsumeFeedFromTrough(
+  state: GameState,
+  areaId: string,
+  feedTags: ReadonlyArray<string>
+): { readonly state: GameState; readonly consumed: boolean } {
+  const troughs = findStockpilesByRole(state, 'feed_trough', areaId);
+  for (const trough of troughs) {
+    for (const itemEntityId of collectStockpileItemEntities(state, trough)) {
+      if (itemMatchesFeedTags(state, itemEntityId, feedTags)) {
+        return { state: destroyItemEntity(state, itemEntityId), consumed: true };
+      }
+    }
+  }
+  return { state, consumed: false };
+}
+
+/**
+ * Projects contextually valid husbandry verbs (`feed`, `milk`, `shear`, `collect_egg`) for a living
+ * livestock Actor so the UI action menu (`getValidVerbsForTarget`) exposes care/harvest options cleanly.
+ */
+export function getValidHusbandryVerbsForEntity(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  animalEntityId: EntityId,
+  toolEntityId?: EntityId
+): ReadonlyArray<HusbandryVerb> {
+  if (getComponent(state, animalEntityId, ComponentType.Death) !== undefined) return [];
+  const husbandry = getComponent(state, animalEntityId, ComponentType.Husbandry) as HusbandryComponent | undefined;
+  const profile = resolveActorHusbandryProfile(state, animalEntityId);
+  if (!husbandry || !profile) return [];
+
+  const verbs: HusbandryVerb[] = [];
+  const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+  const hasActorFeed =
+    (toolEntityId !== undefined && itemMatchesFeedTags(state, toolEntityId, profile.feedTags)) ||
+    (inv?.items.some((id) => itemMatchesFeedTags(state, id, profile.feedTags)) ?? false);
+  const hasTroughFeed = findStockpilesByRole(state, 'feed_trough', state.currentAreaId).some((zone) =>
+    collectStockpileItemEntities(state, zone).some((id) => itemMatchesFeedTags(state, id, profile.feedTags))
+  );
+  if (hasActorFeed || hasTroughFeed) {
+    verbs.push('feed');
+  }
+
+  const turn = state.globalTurn ?? 0;
+  for (const yieldDef of profile.yields) {
+    const elapsed = turn - (husbandry.lastYieldTurnByVerb[yieldDef.verb] ?? 0);
+    const isReady = husbandry.readyYieldByVerb[yieldDef.verb] === true || elapsed >= yieldDef.intervalTurns;
+    if (isReady && (!yieldDef.requiresFed || husbandry.isFed)) {
+      verbs.push(yieldDef.verb);
+    }
+  }
+  return verbs;
+}
+
+/**
+ * Executes a manual or autonomous rancher husbandry verb (`feed`, `milk`, `shear`, `collect_egg`)
+ * against a live livestock Actor (`Rule #18`).
+ */
+export function executeHusbandryVerb(
+  state: GameState,
+  actorId: EntityId,
+  verb: HusbandryVerb,
+  animalEntityId: EntityId,
+  toolEntityId?: EntityId
+): HusbandryVerbResult {
+  if (getComponent(state, animalEntityId, ComponentType.Death) !== undefined) {
+    return { state, success: false, producedItemIds: [] };
+  }
+  const husbandry = getComponent(state, animalEntityId, ComponentType.Husbandry) as HusbandryComponent | undefined;
+  const profile = resolveActorHusbandryProfile(state, animalEntityId);
+  if (!husbandry || !profile) {
+    return { state, success: false, producedItemIds: [] };
+  }
+
+  const pos = getComponent(state, animalEntityId, ComponentType.Position) as PositionComponent | undefined;
+  const turn = state.globalTurn ?? 0;
+
+  if (verb === 'feed') {
+    let feedRes = tryConsumeFeedFromActorInventory(state, actorId, profile.feedTags, toolEntityId);
+    if (!feedRes.consumed) {
+      feedRes = tryConsumeFeedFromTrough(state, state.currentAreaId, profile.feedTags);
+    }
+    if (!feedRes.consumed) {
+      return {
+        state: addMessage(
+          state,
+          'No suitable livestock feed available in pack or feed troughs.',
+          MessageLogCategory.System
+        ),
+        success: false,
+        producedItemIds: []
+      };
+    }
+    let nextState = feedRes.state;
+    nextState = addComponent(nextState, animalEntityId, {
+      ...husbandry,
+      isFed: true,
+      lastFedTurn: turn,
+      lastUpdatedTurn: turn
+    });
+    if (pos) {
+      nextState = completeDesignationAt(nextState, state.currentAreaId, pos.x, pos.y, pos.z ?? 0);
+    }
+    nextState = processQuestEvent(nextState, 'work_shift', 'farmhand', 1);
+    return { state: nextState, success: true, producedItemIds: [] };
+  }
+
+  const yieldDef = profile.yields.find((y) => y.verb === verb);
+  if (!yieldDef) return { state, success: false, producedItemIds: [] };
+
+  const elapsed = turn - (husbandry.lastYieldTurnByVerb[verb] ?? 0);
+  const isReady = husbandry.readyYieldByVerb[verb] === true || elapsed >= yieldDef.intervalTurns;
+  if (!isReady) {
+    return { state, success: false, producedItemIds: [] };
+  }
+  if (yieldDef.requiresFed && !husbandry.isFed) {
+    return { state, success: false, producedItemIds: [] };
+  }
+
+  const policy = resolveEffectiveSettlementPolicyProfile(state, state.currentAreaId);
+  const count = Math.max(1, Math.round(yieldDef.baseCount * husbandry.quality * policy.livestockYieldMultiplier));
+  let nextState = state;
+  const producedItemIds: EntityId[] = [];
+  const spawnX = pos?.x ?? 0;
+  const spawnY = pos?.y ?? 0;
+  const spawnZ = pos?.z ?? 0;
+
+  for (let i = 0; i < count; i++) {
+    if (nextState.campaign.items[yieldDef.itemId]) {
+      let itemId: EntityId;
+      [nextState, itemId] = spawnItem(nextState, yieldDef.itemId, spawnX, spawnY, spawnZ);
+      producedItemIds.push(itemId);
+    }
+  }
+
+  nextState = addComponent(nextState, animalEntityId, {
+    ...husbandry,
+    lastYieldTurnByVerb: {
+      ...husbandry.lastYieldTurnByVerb,
+      [verb]: turn
+    },
+    readyYieldByVerb: {
+      ...husbandry.readyYieldByVerb,
+      [verb]: false
+    },
+    lastUpdatedTurn: turn
+  });
+  if (pos) {
+    nextState = completeDesignationAt(nextState, state.currentAreaId, pos.x, pos.y, pos.z ?? 0);
+  }
+  nextState = processQuestEvent(nextState, 'gather', yieldDef.itemId, count);
+  nextState = processQuestEvent(nextState, 'work_shift', 'harvest', count);
+  nextState = addMessage(
+    nextState,
+    `Collected ${count}x ${nextState.campaign.items[yieldDef.itemId]?.name ?? yieldDef.itemId} (${verb}).`,
+    MessageLogCategory.System
+  );
+  return { state: nextState, success: true, producedItemIds };
+}
+
+/**
+ * $O(1)$-per-animal analytical pasture forage and livestock husbandry catch-up using strict monotonic watermarks.
+ * Advances live animals to their active ready-to-yield state and abstracts any background multi-cycle surplus
+ * yields directly into `SettlementSiteState.treasuryBaseUnits` (zero floor entity-spam).
+ */
+export function applyPastureHusbandryCatchUp(
+  state: GameState,
+  areaId: string = state.currentAreaId
+): PastureCatchUpResult {
+  const colony = state.colonyState;
+  if (!colony) return { state, animalsUpdated: 0, surplusTreasuryUnits: 0 };
+
+  const currentTurn = state.globalTurn ?? 0;
+  const turnsPerDay = getTurnsPerDay(state);
+  const policy = resolveEffectiveSettlementPolicyProfile(state, areaId);
+
+  let nextState = state;
+  let nextPastures: Record<string, PastureZone> | undefined;
+  let animalsUpdated = 0;
+  let surplusTreasuryUnits = 0;
+
+  // 1. Update pasture forage regeneration vs grazing load (ignoring dead/missing animals)
+  for (const [pastureId, pasture] of Object.entries(colony.pastures)) {
+    if (pasture.areaId !== areaId) continue;
+    const deltaTurns = currentTurn - pasture.lastUpdatedTurn;
+    if (deltaTurns <= 0) continue;
+    const deltaDays = deltaTurns / turnsPerDay;
+
+    const livingAssigned = pasture.assignedEntityIds.filter(
+      (id) =>
+        getComponent(nextState, id, ComponentType.Death) === undefined &&
+        (areaId !== nextState.currentAreaId || nextState.entities.includes(id))
+    );
+    let dailyConsumption = 0;
+    for (const animalId of livingAssigned) {
+      const profile = resolveActorHusbandryProfile(nextState, animalId);
+      dailyConsumption += profile?.forageConsumptionPerDay ?? 1;
+    }
+    const overCapFactor =
+      livingAssigned.length > pasture.carryingCapacity
+        ? livingAssigned.length / Math.max(1, pasture.carryingCapacity)
+        : 1;
+    const netForageDelta = deltaDays * (PASTURE_DAILY_FORAGE_REGEN - dailyConsumption * overCapFactor);
+    const nextForage = Math.max(
+      0,
+      Math.min(DEFAULT_PASTURE_FORAGE_LEVEL, Number((pasture.forageLevel + netForageDelta).toFixed(2)))
+    );
+
+    if (!nextPastures) nextPastures = { ...colony.pastures };
+    nextPastures[pastureId] = {
+      ...pasture,
+      assignedEntityIds: livingAssigned,
+      forageLevel: nextForage,
+      lastUpdatedTurn: currentTurn
+    };
+  }
+
+  if (nextPastures) {
+    nextState = {
+      ...nextState,
+      colonyState: {
+        ...ensureColonyState(nextState),
+        pastures: nextPastures
+      }
+    };
+  }
+
+  if (areaId !== nextState.currentAreaId) {
+    return { state: nextState, animalsUpdated: 0, surplusTreasuryUnits: 0 };
+  }
+
+  // 2. Catch up every active living livestock actor in the area
+  for (const animalId of nextState.entities) {
+    if (getComponent(nextState, animalId, ComponentType.Death) !== undefined) continue;
+    const husbandry = getComponent(nextState, animalId, ComponentType.Husbandry) as HusbandryComponent | undefined;
+    if (!husbandry) continue;
+    const deltaTurns = currentTurn - husbandry.lastUpdatedTurn;
+    if (deltaTurns <= 0) continue;
+
+    const profile = resolveActorHusbandryProfile(nextState, animalId);
+    if (!profile) continue;
+
+    const pasture = husbandry.pastureId ? nextState.colonyState?.pastures[husbandry.pastureId] : undefined;
+    let isFed = husbandry.isFed;
+    let lastFedTurn = husbandry.lastFedTurn;
+
+    if (currentTurn - lastFedTurn >= profile.feedIntervalTurns) {
+      if (pasture && pasture.forageLevel >= MIN_GRAZING_FORAGE_LEVEL) {
+        isFed = true;
+        lastFedTurn = currentTurn;
+      } else {
+        const troughRes = tryConsumeFeedFromTrough(nextState, areaId, profile.feedTags);
+        nextState = troughRes.state;
+        if (troughRes.consumed) {
+          isFed = true;
+          lastFedTurn = currentTurn;
+        } else {
+          isFed = false;
+        }
+      }
+    }
+
+    const nextLastYield: Record<string, number> = { ...husbandry.lastYieldTurnByVerb };
+    const nextReady: Record<string, boolean> = { ...husbandry.readyYieldByVerb };
+
+    for (const yieldDef of profile.yields) {
+      if (yieldDef.requiresFed && !isFed) continue;
+      const lastYieldTurn = nextLastYield[yieldDef.verb] ?? husbandry.lastUpdatedTurn;
+      const elapsedForYield = currentTurn - lastYieldTurn;
+      if (elapsedForYield < yieldDef.intervalTurns) continue;
+
+      const cyclesEarned = Math.floor(elapsedForYield / yieldDef.intervalTurns);
+      if (cyclesEarned >= 1) {
+        // Leave 1 ready physical yield on the live animal; abstract any background surplus cycles to treasury
+        nextReady[yieldDef.verb] = true;
+        const surplusCycles = policy.autoShipping ? cyclesEarned : Math.max(0, cyclesEarned - 1);
+        if (surplusCycles > 0) {
+          const itemDef = nextState.campaign.items[yieldDef.itemId];
+          const unitPrice = itemDef
+            ? Math.max(1, resolveItemBaseValueInBaseUnits(itemDef, resolveCurrencyConfig(nextState)))
+            : FALLBACK_LIVESTOCK_UNIT_PRICE;
+          const perCycleCount = Math.max(
+            1,
+            Math.round(yieldDef.baseCount * husbandry.quality * policy.livestockYieldMultiplier)
+          );
+          surplusTreasuryUnits += surplusCycles * perCycleCount * unitPrice;
+          if (policy.autoShipping) {
+            nextReady[yieldDef.verb] = false;
+          }
+        }
+        nextLastYield[yieldDef.verb] = currentTurn - (elapsedForYield % yieldDef.intervalTurns);
+      }
+    }
+
+    nextState = addComponent(nextState, animalId, {
+      ...husbandry,
+      isFed,
+      lastFedTurn,
+      lastYieldTurnByVerb: nextLastYield,
+      readyYieldByVerb: nextReady,
+      lastUpdatedTurn: currentTurn
+    });
+    animalsUpdated += 1;
+  }
+
+  if (surplusTreasuryUnits > 0) {
+    const bound = foundOrBindAreaSettlement(nextState, { areaId });
+    nextState = updateAreaSettlement(bound.state, areaId, (s) => ({
+      ...s,
+      treasuryBaseUnits: s.treasuryBaseUnits + surplusTreasuryUnits
+    }));
+  }
+
+  return { state: nextState, animalsUpdated, surplusTreasuryUnits };
+}
+
+/**
+ * Emits colony blackboard designations (`feed`, `milk`, `shear`, `collect_egg`) targeting livestock Actors
+ * needing care or ready for harvest in `areaId`.
+ */
+export function emitPastureCareDesignations(state: GameState, areaId: string = state.currentAreaId): GameState {
+  if (areaId !== state.currentAreaId) return state;
+  let nextState = state;
+  for (const animalId of nextState.entities) {
+    if (getComponent(nextState, animalId, ComponentType.Death) !== undefined) continue;
+    const husbandry = getComponent(nextState, animalId, ComponentType.Husbandry) as HusbandryComponent | undefined;
+    if (!husbandry) continue;
+    const pos = getComponent(nextState, animalId, ComponentType.Position) as PositionComponent | undefined;
+    if (!pos) continue;
+
+    if (!husbandry.isFed) {
+      nextState = addTileDesignation(nextState, {
+        kind: 'feed',
+        x: pos.x,
+        y: pos.y,
+        z: pos.z ?? 0,
+        targetEntityId: animalId
+      }).state;
+      continue;
+    }
+
+    for (const [verb, isReady] of Object.entries(husbandry.readyYieldByVerb)) {
+      if (!isReady) continue;
+      nextState = addTileDesignation(nextState, {
+        kind: verb,
+        x: pos.x,
+        y: pos.y,
+        z: pos.z ?? 0,
+        targetEntityId: animalId
+      }).state;
+      break;
+    }
+  }
+  return nextState;
+}

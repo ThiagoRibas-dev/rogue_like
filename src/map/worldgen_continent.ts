@@ -98,6 +98,7 @@ function buildSiteName(rngFn: () => number, firstPool: ReadonlyArray<string>, ar
     capital: ['hold', 'haven', 'stead', 'gard'],
     town: ['ford', 'bridge', 'burg', 'cross'],
     hamlet: ['wick', 'meadow', 'dale', 'brook'],
+    homestead: ['stead', 'croft', 'grange', 'hearth'],
     fortress: ['keep', 'watch', 'bastion', 'citadel'],
     shrine: ['sanctum', 'spire', 'grove', 'altar'],
     ruin: ['vault', 'crypt', 'barrow', 'hollow']

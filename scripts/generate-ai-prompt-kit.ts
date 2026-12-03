@@ -927,6 +927,22 @@ function main() {
   xrefMd += '| `tagAffinities`, `tabooTags[]` | Semantic tags (`deity:*`, `faction:*`, `race:*`, `type:*`, `alignment:*`, item tags) |\n';
   xrefMd += '| `deedReactionRules[]`, `prayerInterventions`, `apostasyWrath`, `whisperSnippets[]` | `DeedReactionRule`, `ConsequenceAction`, and Ruskin `DialogueSnippetRule` primitives |\n\n';
 
+  // 39. Settlement Policies
+  xrefMd += '## 39. Settlement Policies (`policies.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `id` | Referenced by `SettlementSiteState.activePolicies[]` and `toggle_settlement_policy` consequences |\n';
+  xrefMd += '| `fertilityCapBonus`, `cropGrowthMultiplier`, `weedGrowthMultiplier`, `livestockYieldMultiplier`, `workRateBonus`, `tourismAppealBonus`, `taxRateMultiplier` | Declarative modifiers aggregated by `resolveEffectiveSettlementPolicyProfile` |\n';
+  xrefMd += '| `delegateFarming`, `openForBusiness`, `autoShipping`, `autoTaxPayment`, `ignoreSeasonPenalty` | Declarative governance behavior switches |\n\n';
+
+  // 40. Crops
+  xrefMd += '## 40. Crops (`crops.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `seedItemId`, `harvestItemId` | Keys in `items.json` |\n';
+  xrefMd += '| `preferredSeasons[]` | Calendar seasons (`spring`, `summer`, `autumn`, `winter`) |\n';
+  xrefMd += '| `tags[]` | Keys in `tag_registry.json` |\n\n';
+
   // --- Heuristic Synchronization Check ---
   const expectedXrefFiles = categoryKeys
     .filter((k) => k !== 'triggerBuckets' && k !== 'systemContent') // Runtime / ruleset-level generated

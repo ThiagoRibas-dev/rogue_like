@@ -60,6 +60,8 @@ export function normalizeInstalledCampaignData(installedCampaign: CampaignData):
     bondTypes: installedCampaign.bondTypes ?? {},
     lawProfiles: installedCampaign.lawProfiles ?? {},
     deities: installedCampaign.deities ?? {},
+    policies: installedCampaign.policies ?? {},
+    crops: installedCampaign.crops ?? {},
     triggerBuckets: buildTriggerBuckets(installedCampaign.triggers)
   };
   const parsedInstalled = CampaignDataSchema.safeParse(normalizedInput);
@@ -152,7 +154,9 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
     'dialogue_pools.json',
     'bond_types.json',
     'law_profiles.json',
-    'deities.json'
+    'deities.json',
+    'policies.json',
+    'crops.json'
   ] as const;
 
   try {
@@ -213,7 +217,9 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       dialoguePools,
       bondTypes,
       lawProfiles,
-      deities
+      deities,
+      policies,
+      crops
     ] = await Promise.all([
       parseOptionalResponse(optionalResponses[0]!, 'knowledge_propagation.json', []),
       parseOptionalResponse(optionalResponses[1]!, 'rumor_propagation.json', []),
@@ -230,7 +236,9 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       parseOptionalResponse(optionalResponses[12]!, 'dialogue_pools.json', {}),
       parseOptionalResponse(optionalResponses[13]!, 'bond_types.json', {}),
       parseOptionalResponse(optionalResponses[14]!, 'law_profiles.json', {}),
-      parseOptionalResponse(optionalResponses[15]!, 'deities.json', {})
+      parseOptionalResponse(optionalResponses[15]!, 'deities.json', {}),
+      parseOptionalResponse(optionalResponses[16]!, 'policies.json', {}),
+      parseOptionalResponse(optionalResponses[17]!, 'crops.json', {})
     ]);
 
     const rulesetId =
@@ -285,6 +293,8 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       bondTypes,
       lawProfiles,
       deities,
+      policies,
+      crops,
       knowledgePropagation,
       rumorPropagation,
       nemesisHierarchies,

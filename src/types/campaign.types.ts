@@ -59,6 +59,7 @@ import {
   NemesisHierarchySchema
 } from './campaign/entity.ts';
 import { GenericSystemContentSchema } from './campaign/system_content.ts';
+import { SettlementPolicyDefinitionSchema, CropDefinitionSchema } from './campaign/settlement.ts';
 
 // Re-export all sub-domain schemas and types for public consumption
 export * from './campaign/meta.ts';
@@ -67,6 +68,7 @@ export * from './campaign/item.ts';
 export * from './campaign/social.ts';
 export * from './campaign/entity.ts';
 export * from './campaign/system_content.ts';
+export * from './campaign/settlement.ts';
 
 /** The root Zod schema for a full campaign JSON document. */
 export const CampaignDataSchema = z.object({
@@ -110,6 +112,8 @@ export const CampaignDataSchema = z.object({
   bondTypes: z.record(z.string(), BondTypeDefinitionSchema).default({}),
   lawProfiles: z.record(z.string(), LawProfileDefinitionSchema).default({}),
   deities: z.record(z.string(), DeityDefinitionSchema).default({}),
+  policies: z.record(z.string(), SettlementPolicyDefinitionSchema).default({}),
+  crops: z.record(z.string(), CropDefinitionSchema).default({}),
   nemesisHierarchies: z.record(z.string(), NemesisHierarchySchema).default({}),
   knowledgePropagation: z.array(KnowledgePropagationRuleSchema).default([]),
   rumorPropagation: z.array(RumorPropagationRuleSchema).default([]),

@@ -328,5 +328,125 @@
     "category": "terrain",
     "color": "#38bdf8",
     "description": "Guard patrol route waypoint anchor."
+  },
+  "place:guest_room": {
+    "category": "terrain",
+    "color": "#f59e0b",
+    "description": "Designated guest lodging room or quality inn bed anchor."
+  },
+  "settlement:hearthstone": {
+    "category": "terrain",
+    "color": "#fbbf24",
+    "description": "Settlement Hearthstone anchor controlling policies, roles, and treasury."
+  },
+  "settlement:notice_board": {
+    "category": "terrain",
+    "color": "#d97706",
+    "description": "Civic notice board posting repeatable deliveries, work shifts, and bounties."
+  },
+  "interactable": {
+    "category": "terrain",
+    "color": "#38bdf8",
+    "description": "Interactive prop or civic fixture supporting direct player use."
+  },
+  "farmer": {
+    "category": "entity",
+    "color": "#84cc16",
+    "description": "Homestead agricultural worker tending tilled plots and pastures."
+  },
+  "creature:animal": {
+    "category": "entity",
+    "color": "#a3e635",
+    "description": "Living beast or domesticated animal sharing universal Actor rules."
+  },
+  "livestock": {
+    "category": "entity",
+    "color": "#eab308",
+    "description": "Domesticated pasture animal eligible for husbandry care and produce yields."
+  },
+  "species:bovine": {
+    "category": "entity",
+    "color": "#f8fafc",
+    "description": "Cattle and bovine livestock species."
+  },
+  "species:ovine": {
+    "category": "entity",
+    "color": "#e2e8f0",
+    "description": "Sheep and wool-bearing ovine livestock species."
+  },
+  "species:poultry": {
+    "category": "entity",
+    "color": "#fde047",
+    "description": "Egg-laying barnyard poultry species."
+  },
+  "tool:farming": {
+    "category": "item",
+    "color": "#a16207",
+    "description": "Agricultural implement used to till soil and tend planted crops."
+  },
+  "seed": {
+    "category": "item",
+    "color": "#a3e635",
+    "description": "Viable agricultural seed packet sowable onto tilled farmland."
+  },
+  "crop:wheat": {
+    "category": "item",
+    "color": "#facc15",
+    "description": "Golden wheat cultivar seed lineage."
+  },
+  "crop:turnip": {
+    "category": "item",
+    "color": "#c084fc",
+    "description": "Hardy turnip cultivar seed lineage."
+  },
+  "crop:hearth_berry": {
+    "category": "item",
+    "color": "#fb7185",
+    "description": "Sweet hearth berry cultivar seed lineage."
+  },
+  "crop:winter_root": {
+    "category": "item",
+    "color": "#60a5fa",
+    "description": "Frost-hardy winter root cultivar seed lineage."
+  },
+  "produce": {
+    "category": "item",
+    "color": "#4ade80",
+    "description": "Harvested agricultural or pastoral produce eligible for trade or shipping."
+  },
+  "food": {
+    "category": "item",
+    "color": "#22c55e",
+    "description": "Edible provisions suitable for rations, cooking, or market sale."
+  },
+  "grain": {
+    "category": "item",
+    "color": "#eab308",
+    "description": "Harvested cereal grain usable for milling, cooking, or livestock feed."
+  },
+  "vegetable": {
+    "category": "item",
+    "color": "#16a34a",
+    "description": "Harvested edible root or garden vegetable."
+  },
+  "fruit": {
+    "category": "item",
+    "color": "#f43f5e",
+    "description": "Fresh orchard or berry fruit."
+  },
+  "feed:livestock": {
+    "category": "item",
+    "color": "#ca8a04",
+    "description": "Fodder or hay suitable for feeding pasture livestock and troughs."
+  },
+  "dairy": {
+    "category": "item",
+    "color": "#f8fafc",
+    "description": "Fresh dairy produce harvested from milk-bearing livestock."
+  },
+  "textile": {
+    "category": "item",
+    "color": "#cbd5e1",
+    "description": "Raw fiber or woven cloth usable for tailoring and commerce."
   }
 }

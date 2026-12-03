@@ -96,6 +96,29 @@ export const DEFAULT_JOB_TYPE_DEFINITIONS: Readonly<Record<string, JobTypeDefini
     defaultPriority: DEFAULT_DESIGNATION_PRIORITY,
     enabledByDefault: true,
     tags: [`${TAG_PREFIX_JOB}${CANONICAL_CRAFTING_JOB_ID}`]
+  },
+  farming: {
+    id: 'farming',
+    label: 'Farming',
+    behaviorMode: JobBehaviorMode.Designation,
+    designationKinds: ['till', 'sow', 'water', 'tend', 'harvest_crop', 'clear_weed'],
+    applyVerb: 'tend',
+    targetMode: JobTargetMode.Tile,
+    defaultPriority: DEFAULT_DESIGNATION_PRIORITY,
+    enabledByDefault: true,
+    tags: [`${TAG_PREFIX_JOB}farming`]
+  },
+  ranching: {
+    id: 'ranching',
+    label: 'Animal Husbandry',
+    behaviorMode: JobBehaviorMode.Designation,
+    designationKinds: ['feed', 'milk', 'shear', 'collect_egg'],
+    applyVerb: 'feed',
+    targetMode: JobTargetMode.Entity,
+    validationRule: { mode: DesignationValidationMode.EntityComponent, requiredComponent: ComponentType.Husbandry },
+    defaultPriority: DEFAULT_DESIGNATION_PRIORITY,
+    enabledByDefault: true,
+    tags: [`${TAG_PREFIX_JOB}ranching`]
   }
 };
 

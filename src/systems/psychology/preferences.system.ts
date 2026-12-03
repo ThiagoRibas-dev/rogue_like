@@ -33,6 +33,8 @@ import {
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { assertNever } from '../../utils/assert.ts';
 import { resolveJobType, resolveOccupation } from '../labor/job_registry.ts';
+import { resolveActorBedQualityMultiplier } from '../labor/settlement.system.ts';
+import { resolveEffectiveSettlementPolicyProfile } from '../labor/settlement_policy.system.ts';
 
 const OCCUPATION_TAG_DEFAULT_AFFINITY = 25;
 const WORK_RATE_DECIMAL_PRECISION = 100;
@@ -350,6 +352,18 @@ export function computeFocusWorkRateMultiplier(
   if (rulesetBonus !== 0) {
     mult += rulesetBonus;
     annotations.push(`Ruleset (${rulesetBonus >= 0 ? '+' : ''}${rulesetBonus.toFixed(2)})`);
+  }
+
+  const bedMult = resolveActorBedQualityMultiplier(state, entityId);
+  if (bedMult !== 1.0) {
+    mult *= bedMult;
+    annotations.push(`Bed Quality (x${bedMult.toFixed(2)})`);
+  }
+
+  const policyWorkBonus = resolveEffectiveSettlementPolicyProfile(state, state.currentAreaId).workRateBonus;
+  if (policyWorkBonus !== 0) {
+    mult += policyWorkBonus;
+    annotations.push(`Policy (${policyWorkBonus >= 0 ? '+' : ''}${policyWorkBonus.toFixed(2)})`);
   }
 
   const clamped = Math.max(cfg.minMultiplier, Math.min(cfg.maxMultiplier, mult));

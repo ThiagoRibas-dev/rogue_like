@@ -9,8 +9,10 @@ import {
 } from '../types/components.types.ts';
 import type { Quest, QuestReward } from '../types/quests.types.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+import { addEntityCurrency, formatCurrency, resolveCurrencyConfig } from './currency.system.ts';
 import { grantXp } from './death.system.ts';
 import { grantItemToActorInventory } from './inventory.system.ts';
+import { recordActorRenownDelta } from './reputation.system.ts';
 import {
   GameEventType,
   type QuestCompletedEvent,
@@ -23,7 +25,7 @@ import type { EntityId } from '../types/game-state.types.ts';
 /**
  * Gets a quest definition from either the static campaign registry or dynamic quests.
  */
-export function getQuestDef(state: GameState, questId: string): Quest | undefined {
+export function getQuestDef(state: Readonly<GameState>, questId: string): Quest | undefined {
   return state.campaign.quests[questId] || state.dynamicQuests[questId];
 }
 
@@ -97,6 +99,24 @@ export const QUEST_REWARD_APPLIERS: QuestRewardApplierMap = {
     return addMessage(
       nextState,
       `Faction standing with ${reward.factionId} changed by ${sign} (${newStanding}).`,
+      MessageLogCategory.System
+    );
+  },
+  currency: (state, recipientId, reward) => {
+    if (reward.amount <= 0) return state;
+    const nextState = addEntityCurrency(state, recipientId, reward.amount).state;
+    const formatted = formatCurrency(reward.amount, resolveCurrencyConfig(nextState), true);
+    return addMessage(nextState, `Received payment: ${formatted}.`, MessageLogCategory.System);
+  },
+  fame: (state, recipientId, reward) => {
+    if (reward.amount === 0) return state;
+    const nextState =
+      reward.amount > 0
+        ? recordActorRenownDelta(state, recipientId, { fameDelta: reward.amount })
+        : recordActorRenownDelta(state, recipientId, { infamyDelta: Math.abs(reward.amount) });
+    return addMessage(
+      nextState,
+      reward.amount > 0 ? `Gained +${reward.amount} Fame.` : `Gained +${Math.abs(reward.amount)} Infamy.`,
       MessageLogCategory.System
     );
   },
@@ -226,10 +246,14 @@ export function failQuest(state: GameState, playerId: EntityId, questId: string)
 export function grantQuest(state: GameState, playerId: EntityId, questId: string): GameState {
   const questLog = getComponent(state, playerId, ComponentType.QuestLog) as QuestLogComponent | undefined;
   if (!questLog) return state;
-  if (questLog.quests[questId]) return state; // Already has quest
 
   const questDef = getQuestDef(state, questId);
   if (!questDef) return state;
+
+  const existing = questLog.quests[questId];
+  if (existing && (existing.status === 'active' || questDef.repeatable !== true)) {
+    return state;
+  }
 
   // Calculate retroactive progress for already-owned items or current area
   const objectiveProgress: Record<string, number> = {};

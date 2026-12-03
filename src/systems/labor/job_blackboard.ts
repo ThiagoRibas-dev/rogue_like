@@ -13,7 +13,11 @@ export function ensureColonyState(state: GameState): ColonySimulationState {
       reservations: {},
       workshops: {},
       timedTerrainReverts: [],
-      placeAnchors: {}
+      placeAnchors: {},
+      settlements: {},
+      cropPlots: {},
+      pastures: {},
+      noticeBoards: {}
     }
   );
 }

@@ -189,16 +189,26 @@ export const ReactionDefinitionSchema = z.object({
 /** Inferred type for a reaction definition. */
 export type ReactionDefinition = z.infer<typeof ReactionDefinitionSchema>;
 
-/** Zod schema defining templates for procedural quests. */
+/** Zod schema defining templates for procedural quests and repeatable civic notice-board jobs. */
 export const ProceduralQuestTemplateSchema = z.object({
   id: z.string(),
   titleTemplate: z.string(),
   descriptionTemplate: z.string(),
-  objectiveType: z.enum(['kill', 'gather', 'explore', 'talk']),
+  objectiveType: z.enum(['kill', 'gather', 'explore', 'talk', 'deliver', 'work_shift', 'escort', 'skill_performance']),
+  boardCategory: z.enum(['delivery', 'farmhand', 'harvest', 'tavern_shift', 'escort', 'street_performance']).optional(),
+  repeatable: z.boolean().optional(),
   targetTags: z.array(z.string()).optional(),
   targetFactions: z.array(z.string()).optional(),
+  targetIdFallback: z.string().optional(),
   amountRange: z.tuple([z.number(), z.number()]),
-  rewardXpMultiplier: z.number()
+  rewardXpMultiplier: z.number(),
+  currencyReward: z.number().int().nonnegative().optional(),
+  fameReward: z.number().int().optional(),
+  standingFactionId: z.string().optional(),
+  standingReward: z.number().int().optional(),
+  skillId: z.string().optional(),
+  skillDc: z.number().int().optional(),
+  workShiftTurns: z.number().int().positive().optional()
 });
 /** Inferred type for procedural quest templates. */
 export type ProceduralQuestTemplate = z.infer<typeof ProceduralQuestTemplateSchema>;

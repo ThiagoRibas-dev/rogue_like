@@ -58,8 +58,20 @@ export async function validateQuests(campaign: Readonly<CampaignData>): Promise<
           }
           break;
         }
+        case 'deliver': {
+          const targetId = obj.targetId;
+          if (!campaign.items[targetId]) {
+            errors.push({
+              path: `/quests/${questId}/objectives/${i}/targetId`,
+              message: `Quest requires delivering unknown item '${targetId}'.`,
+              severity: 'error'
+            });
+          }
+          break;
+        }
         case 'interact':
-        case 'talk': {
+        case 'talk':
+        case 'escort': {
           const targetId = obj.targetId;
           if (!campaign.entities[targetId]) {
             errors.push({
@@ -70,6 +82,9 @@ export async function validateQuests(campaign: Readonly<CampaignData>): Promise<
           }
           break;
         }
+        case 'work_shift':
+        case 'skill_performance':
+          break;
         default:
           return assertNever(obj.type);
       }
@@ -102,6 +117,8 @@ export async function validateQuests(campaign: Readonly<CampaignData>): Promise<
             break;
           }
           case 'xp':
+          case 'currency':
+          case 'fame':
           case 'event':
             break;
           default:
