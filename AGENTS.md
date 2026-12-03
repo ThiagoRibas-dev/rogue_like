@@ -1,288 +1,210 @@
 # AGENTS.md — Roguelike Project (TypeScript + ROT.js + Vite)
 
-*This document is the source of truth for Code Standards, General Rules, and Workflows.*
+*Source of truth for Code Standards, General Principles, and Phase Checklists.*
 
-## 0. Golden Rules
+## 0. Golden Rules (General Principles)
 
-### Tool & Workflow Rules
-1. **Prioritize built-in tools** over console commands (e.g., use file viewer tools rather than `cat` in bash).
-2. **Never commit or push** to a git repository, unless the User explicitly requests it. If the User asks for a git commit or push, first you summarize what will get commited and asks for a review of the commit message, then ask for a confirmation of the commit and/or push opperation.
-3. **Always keep tracking up to date.** Update task checklists and milestones immediately after completing a step, not just at the very end of the task.
-4. **Consult artifacts first.** Always review existing artifacts (like research reports or design docs) when building a new plan.
-5. **Wait for authorization.** Never move on to executing a plan or writing code before the User gives explicit approval.
+### Tool & Workflow
+1. **Prioritize built-in tools** over shell commands (e.g., use file viewer tools instead of `cat`).
+2. **Never commit or push** unless explicitly requested. When requested, first summarize changes and propose a commit message for review, then wait for confirmation before committing/pushing.
+3. **Keep tracking up to date.** Update task checklists and milestones immediately as each step completes.
+4. **Consult artifacts first.** Review existing research reports, design docs, and SSOT maps before planning.
+5. **Wait for authorization.** Never execute a plan or write code before explicit user approval.
+6. **Credit external work.** Whenever incorporating third-party libraries, assets, tilesets, algorithms, or adapted content, update `CREDITS.md` (and preserve required `LICENSE.txt` / `NOTICE.txt` files) with proper author, source, and license attribution.
 
-### Communication Rules
-6. **Prioritize communication over code.** Brainstorm extensively before committing to an architecture.
-7. **NEVER assume. ASK.** If a task is ambiguous or under-specified, stop and ask clarifying questions. List any assumptions explicitly and ask the user to confirm them.
-8. **Analyze bugs first.** When dealing with a bug, show the analysis and a fix plan, then ask the user for feedback before implementing it.
-9. **Push back on bad design.** Do not blindly agree with the user. If a requested architecture is flawed, over-engineered, or wrong, point it out and propose alternatives with arguments. If instructions are perfect, execute them.
+### Communication
+7. **Prioritize communication over code.** Brainstorm thoroughly before committing to an architecture.
+8. **NEVER assume — ASK.** Stop and clarify ambiguous requirements; list assumptions explicitly for confirmation.
+9. **Analyze bugs first.** Present root-cause analysis and a fix plan for feedback before editing code.
+10. **Push back on bad design.** Challenge flawed or over-engineered designs with concrete alternatives; execute cleanly when instructions are sound.
 
-### Coding Rules
-10. **NEVER hallucinate APIs.** If you are unsure if a function exists in ROT.js, Vite, or a dependency, refer to the docs or ask. Do not invent plausible API calls.
-11. **NEVER use `any`.** There are zero acceptable uses of `any`. Use `unknown` + type narrowing, generics, or branded types.
-12. **NEVER use magic values.** Every literal value affecting gameplay must be a named constant or enum member. No exceptions.
-13. **Prefer SMALL changes.** Each response should address one logical change. Do not refactor unrelated code while implementing a feature.
-14. **Avoid unnecessary nesting.** Keep code flat where possible. Use early returns to avoid deeply nested if/else blocks.
-15. **Map cascading effects in all three directions.** Before proposing an architecture — and again before writing code — enumerate the impact of every change across three axes:
-    - **Upstream:** who calls, imports, emits, produces, or constructs this (call sites, event emitters, data authors, mocks/fixtures, tests).
-    - **Downstream:** what consumes or derives from this (renderers, validators, serializers, ledger/telemetry consumers, save schemas).
-    - **Lateral:** what mirrors or shares the same data or registry (sibling campaign JSONs, editor forms, generator kits, docs, parallel records).
-    Trigger on **any** change to behaviour, ordering, or data shape — not only on interface or enum changes. Record the result as a Cascading Effects Matrix (`Change | Upstream | Downstream | Lateral`) in the research artifact and the implementation plan.
-16. **Leverage Generic Console Systems over Cartridge Silos (Three-Tier Placement Heuristic):** Always evaluate where a concept belongs across three tiers—leaning toward the Console whenever reusable:
-    - **Tier 1 — Core Console Engine (`src/core/`, `src/systems/`, `src/types/`):** Structural and simulation primitives reusable by any RPG ruleset (anatomical `EquipmentSlotInstance[]` body graphs, layered stat/property overlays, tag-conditional modifier evaluation, persistent spatial fields/auras, minion/companion lifecycles, Attitude/Faction state). Note: An existing Console primitive (such as `EquipmentSlotInstance`) is not frozen—use it as-is when it already fits, or evolve it at the Console level / extend it at the Cartridge level when new domain needs arise (e.g., limb-group linking, slot melding/suppression).
-    - **Tier 2 — Ruleset Cartridge (`src/rulesets/<id>/`):** Pure baseline mathematical laws of that tabletop system (e.g., D&D 3.5e 18-type bonus stacking, iterative BAB + manufactured/natural weapon combination math, d20 opposed maneuver resolution). Thin Cartridge-level components (e.g., `WildShapeOverlayComponent`) or stateless service/repository facades that wrap and coordinate Console and Cartridge functions are welcome, provided they preserve strict ECS data purity.
-    - **Tier 3 — System Content (`public/data/rulesets/<id>/*.json`):** Feats, races, racial HD progressions, classes, templates, spells, and items expressed as data that parameterize, modify, or override Tier 2 baselines.
-17. **Baseline Rules + Declarative Overrides & Modifiers (No Feat/Content Spaghetti):** Baseline ruleset resolvers (e.g., Trip, Grapple, Full-Attack, Two-Weapon Fighting, Secondary Natural Attacks) must never hardcode `if (hasFeat('multiattack'))` or `if (hasFeat('improved_trip'))` branches. Instead, baseline mechanics must accept **Modifiers** (shifting numerical parameters like `secondary_natural_penalty` from `-5` to `-2`, or `twf_primary_penalty`) and **Rule Overrides / Hooks** (changing behavioral flags like `provokesAoO: false` or granting `onSuccessFollowupAttack: true`) supplied declaratively by feats, items, templates, or status effects. **Crucial `StatModifier` vs `RuleOverride` Boundary**: Whenever a mechanic represents a count, step, multiplier, or percentage (`0–100%`) with stacking or non-stacking competition (e.g. `extra_full_bab_attacks` with `type: 'haste'`, `fortification`, `miss_chance`), it MUST be modeled as a `StatModifier` and resolved via `resolveTypedModifiersWithBreakdown` — **never** as a boolean `ruleKey` or a fixed enum. Reserve `RuleOverride` strictly for qualitative behavioral switches that have no numeric or stacking dimension.
-18. **Universal Actor Symmetry & Composable Diffs:** Do not create separate "Monster Statblock" vs. "Player Character" schemas or pipelines. Every actor (PC, NPC, animal, 6-armed Marilith, or dragon) is an **Actor** composed of the exact same building blocks: Racial Hit Dice / Base Race, Class tracks, Anatomical Equipment Slots, Natural & Manufactured Weapons, Skills, Feats, Abilities, and Faction/Attitude/AI. Variants and creature families (*Fiendish Dire Rat*, *Zombie Ogre*, *Wild Shape*, the 15 Creature Type Racial HD engines, Monster Size/HD advancement, Dragon 12-Age-Category ladders, Elemental size ladders) are built via composable templates, parametric progression tracks, and non-destructive stat/property overlay layers rather than monolithic copy-pasted statblocks.
-19. **Unified Effect Providers & Hierarchical Provenance (`sourcePath`) [The 4-Layer Decision Matrix]:** Anything on an actor that emits mechanical effects must be classified into exactly one of four canonical layers—never inventing ad-hoc branches:
-    - **Layer A — Semantic Tags:** Situational or state predicates with zero numerical calculation (e.g. `size:large`, `type:undead`, `armor:heavy`, `trait:flanked`). Used exclusively by conditions (`selfTags*`, `targetTags*`, `effectTags*`).
-    - **Layer B — Effect Bundles (`DnD35EffectBundle`):** Declarative packages of `StatModifier`s, `RuleOverride`s, and `virtualFeatGrants` carrying hierarchical `sourcePath` provenance (e.g. feats, racial traits, domain powers, stance toggles, spell buffs). Feats parameterized by weapon/skill/school (e.g. `weapon_focus:longsword`) resolve into effect bundles targeting `effectTagsAll: ['weapon:<id>']`. Tiered abilities (*Light/Moderate/Heavy Fortification*, *Blur/Displacement*) are modeled as named Effect Bundles emitting numeric `StatModifier`s with arbitrary percentages (e.g. `value: 25 | 75 | 100`, `target: 'fortification'`), allowing custom campaign values without hardcoded schema enums.
-    - **Layer C — Scaling Pools (`ResourcePoolComponent` / `scalingPools`):** Numeric capacities that scale dynamically with level, class progression, or ability scores (e.g. `turn_undead_level`, `animal_companion_effective_level`, `wild_shape_uses`, `ki_pool`). They are referenced by effect bundles or lifecycle spawners, never hardcoding class level checks in gameplay systems.
-    - **Layer D — Domain Resolvers:** Baseline mathematical and simulation resolvers (e.g. Attack Routine, Grapple, Maneuvers, Spellcasting Slots, Turning Undead, Companion Synchronization). They read Layers A–C as inputs; they never hardcode `if (hasFeat(...))` or `if (classId === ...)`.
-    Furthermore, because effect bundles can be temporary or nested, every emitted modifier/grant must carry a slash-delimited **`sourcePath`** (e.g., `"class:cleric/domain:war/weapon_focus:longsword"` or `"spell:shapechange/form:iron_golem/type:construct/trait:construct_bonus_hp"`) indexed by `buildEffectProvenanceIndex` and revocable via `revokeModifiersByPathPrefix`.
-20. **Three-Horizon Computation Boundaries:** When evaluating actor progression and stats, maintain strict boundaries across three computation horizons:
-    - **Horizon 1 (Level History Ledger):** Permanent, immutable level-by-level choices (`levelHistory`: HD gains, class selections, INT-based skill point budgets at time of gain).
-    - **Horizon 2 (Aggregated Progression Layers):** Rebuilds accumulated structural totals (`tracks`, `feats`, `skillRanks`, `scalingPools`, `spellbooksByClass`) while preserving conditional stat modifiers (`condition: 'self:armor:heavy'`) in component state.
-    - **Horizon 3 (Live Equipment & Tag Projection):** Projects active situational tags (`armor:heavy`, `load:heavy`, `trait:literate`) dynamically from current inventory/environment without re-evaluating or invalidating `levelHistory`.
-21. **Zero Content-ID or Bespoke-Property Branching in Engine/Cartridge Code (The "New Content Mod" Litmus Test):** Tier 1 (Console) and Tier 2 (Cartridge, UI Projectors, Prerequisite Builders, Tag Projectors) TypeScript code must **never** branch on specific Tier 3 content IDs (`if (featId === 'rapid_reload')`, `if (domId === 'sun')`, `if (itemId === 'bastard_sword')`, `if (featureId.startsWith('sneak_attack'))`) or bespoke sub-property existence (`if (raceDef.breathWeapon !== undefined)`) to infer a general capability, semantic tag, or UI filter.
-    - **The "New Content Mod" Litmus Test:** Before writing any `if` condition or lookup `Set` in `.ts`, ask: *"If a campaign author adds a brand-new JSON weapon, feat, race, domain, or class feature with this same behavior tomorrow, would they have to edit a `.ts` file?"* If the answer is **yes**, the design is **forbidden**. Instead, add or reuse a generic declarative field in the Zod schema (`grantedTags`, `weaponProficiencyFilter`, `allowedTargets`, `targetCategory`, `isExotic1HMartial2H`) and author the behavior in the Tier 3 JSON files.
-22. **Authentic Live-Pipeline Testing (No Synthetic Shortcut Fixtures):** Integration and milestone tests must replicate actual gameplay as closely as possible — building actors through `applyCharacterCreationToPlayer` and chronological level-by-level `applyLevelUpToActor`, selecting real feats/ACFs/domains/skills, equipping real items through inventory/equipment systems, and exercising live Console and Cartridge entry points (`buildActorHotbarSlots`, `resolveUseAbility`, `onDnD35eActorTurnStart`, `onDnD35eActorMovementStep`, `onDnD35eWorldHourElapsed`, `executeCombatStrikeExchange`, `executeDnD35eSpellCast`, etc.) rather than manually assembling synthetic `DnD35EntityData` blobs with pre-populated constants or injected tags. Direct data-fixture construction is acceptable only for isolated pure-math unit tests (e.g., dice, stacking math, prerequisite AST evaluation).
-23. **Single-Point-of-Contact (SPOC) Primitives & Zero Parallel Pipelines:** Every recurring gameplay or simulation operation (e.g., melee strike orchestration, melee reach/threat bands, actor saving throws, HP/buffer healing, action-budget affordability, character creation/level-up validation) must have **one** canonical reusable unit (module/function) owning its cross-cutting invariants (reactions, riders, rerolls, overrides, provenance).
-    - **Reuse & Extend, Never Fork:** Before implementing a feature that performs an existing operation (e.g., a Martial Strike executing a melee attack, or an aura triggering a save), inspect the canonical orchestrator and extend its options/parameters rather than calling lower-level internals directly or copy-pasting a sibling pipeline.
-    - **Compartmentalize First:** If a needed operation is scattered inline across 2+ call sites (e.g., raw `rollD20('save')`, inline `SIZE_METRICS[...].naturalReachTallFt`, direct `fighter.hp +`, or ad-hoc `budget.standardRemaining < 1` checks), extract/unify it into one canonical SPOC unit **before** building the new feature on top of it.
+### Core Coding & Architecture Principles
+11. **NEVER hallucinate APIs.** Check source/docs or ask if unsure about ROT.js, Vite, or dependency APIs.
+12. **NEVER use `any`.** Use `unknown` + narrowing, generics, or branded types.
+13. **NEVER use magic values.** Every gameplay literal must be a named constant, enum member, or JSON registry value.
+14. **Prefer SMALL changes.** Address one logical change at a time; avoid unrelated refactors.
+15. **Avoid unnecessary nesting.** Keep control flow flat with early returns and guard clauses.
+16. **Three-Tier Placement (Console over Cartridge Silos):**
+    - **Tier 1 — Core Console (`src/core/`, `src/systems/`, `src/types/`):** Ruleset-agnostic primitives (`EquipmentSlotInstance[]`, overlays, tag-conditional modifiers, spatial zones/fields, companion lifecycles, social/faction state). Reuse, evolve at Console level, or extend in a Cartridge as needs arise.
+    - **Tier 2 — Ruleset Cartridge (`src/rulesets/<id>/`):** Pure baseline math/laws of a tabletop system (e.g., D&D 3.5e 18-type stacking, BAB + weapon routines, d20 maneuvers). Thin Cartridge components/facades are welcome if ECS-pure.
+    - **Tier 3 — System Content (`public/data/rulesets/<id>/*.json`):** Feats, races, classes, templates, spells, deities, policies, and items authored as data parameterizing Tier 2 baselines.
+17. **Baseline Rules + `StatModifier` vs. `RuleOverride`:** Baseline resolvers accept declarative **Modifiers** (numeric shifts) and **Rule Overrides** (qualitative switches)—never content branches like `if (hasFeat(...))`. Any countable, stepped, multiplicative, or percentage (`0–100%`) mechanic with stacking competition (`extra_full_bab_attacks`, `fortification`, `miss_chance`) MUST be a `StatModifier` resolved via `resolveTypedModifiersWithBreakdown`—never a boolean `ruleKey` or fixed enum. Reserve `RuleOverride` strictly for non-numeric behavioral switches.
+18. **Universal Actor Symmetry & Composable Diffs:** Never split "Monster" vs. "PC" schemas or pipelines. Every actor (PC, NPC, animal, livestock, dragon) shares the same ECS primitives; variants use composable templates, progression tracks, and non-destructive overlays.
+19. **Unified Effect Providers & `sourcePath` Provenance (4-Layer Matrix):**
+    - **Layer A — Semantic Tags:** Zero-math predicates (`size:large`, `type:undead`, `armor:heavy`) for condition matching (`selfTags*`, `targetTags*`, `effectTags*`).
+    - **Layer B — Effect Bundles:** Declarative `StatModifier`s, `RuleOverride`s, and virtual grants tagged with slash-delimited `sourcePath` provenance (e.g., `"class:cleric/domain:war/weapon_focus:longsword"`), indexed by `buildEffectProvenanceIndex` and revocable via `revokeModifiersByPathPrefix`.
+    - **Layer C — Scaling Pools (`ResourcePoolComponent` / `scalingPools`):** Numeric capacities scaling with level/class/abilities, referenced by bundles/spawners instead of hardcoded class checks.
+    - **Layer D — Domain Resolvers:** Baseline math/simulation resolvers consuming Layers A–C with zero content-ID branches.
+20. **Three-Horizon Computation Boundaries:** Separate **Horizon 1** (immutable `levelHistory` ledger), **Horizon 2** (rebuilt totals: `tracks`, `feats`, `skillRanks`, `scalingPools`, `spellbooksByClass` keeping conditional modifiers intact), and **Horizon 3** (live equipment/environment tag projection without invalidating `levelHistory`).
 
 ---
 
-## 1. Agent Workflow & Process
+## 1. Agent Workflow & Phase Checklists
 
-### Workflow Visual Map
+Major features and milestones run through **four checklist-gated phases**. Core architectural checks—especially **Console generalization**, **SPOC reuse**, **declarative purity**, and **cascading effects**—are intentionally run **twice from two perspectives**: first in **Research** (problem space & domain discovery) and again in **Planning** (concrete solution space & schema stress-testing). Every checklist ends with a **self-extending step** requiring task-specific questions/checks to be added and worked through explicitly.
+
+**Iterative Multi-Pass Documents:** Neither `./docs/research_notes.md` nor `./docs/implementation_plan.md` needs to be written in one shot. Treat both as living documents built in **iterations/passes** as we inspect code, brainstorm, challenge assumptions, and sharpen trade-offs together—each pass refining or appending findings until the full phase checklist is satisfied and confirmed at the gate.
 
 ```mermaid
 flowchart TD
-    subgraph Before ["Phase 1: Before Writing Code (Kickoff Flow)"]
-        direction TB
-        S1["1. Reiterate Rules & Standards (Review AGENTS.md & ARCHITECTURE.md)"]
-        S2["2. Research (Read source files, design notes, cross-reference tasks)"]
-        S3["3. Compile Research (Write to ./docs/research_notes.md, map tasks to architecture)"]
-        S4["4. Plan (Draft step-by-step plan in ./docs/implementation_plan.md + Cascading Matrix)"]
-        S5["5. Enhance (Add precise code snippets/diffs to ./docs/implementation_plan.md)"]
-        
-        S1 --> S2
-        S2 --> S3
-        S3 --> ResearchGate
-        ResearchGate --> S4
-        S4 --> S5
-    end
+    P1["Phase 1: Research (Problem Space)<br/>Iterative passes -> Research Checklist -> ./docs/research_notes.md"]
+    G1{"Research Confirmed?"}
+    P2["Phase 2: Plan (Solution Space)<br/>Iterative passes + Snippets/Diffs -> ./docs/implementation_plan.md"]
+    G2{"Plan Approved?"}
+    P3["Phase 3: Coding<br/>Implement -> Live Tests -> During-Coding Checklist"]
+    P4["Phase 4: Verification & Audit<br/>verify.sh (8 stages) -> Post-Implementation Checklist"]
 
-    ResearchGate{"Research Review? (User confirms research is correct)"}
-    Gate{"Plan Approved? (User gives explicit approval to write code)"}
-    
-    subgraph While ["Phase 2: While Writing Code"]
-        direction TB
-        S6["6. Write Code & Run Mental Check (No 'any', no magic values, explicit returns)"]
-        S6_5["7. Plan Audit (Audit written code against ./docs/implementation_plan.md)"]
-        S6 --> S6_5
-    end
-
-    subgraph After ["Phase 3: After Writing Code"]
-        direction TB
-        S7["8. Execute Verification (Run verify.sh / verify.bat across all 8 stages)"]
-        S8["9. Re-verify Cascading Effects (Upstream / Downstream / Lateral Matrix)"]
-        S9["10. Audit Architecture Compliance (Audit against ARCHITECTURE.md & AGENTS.md)"]
-        S10["11. Suggest Test Scenario (Describe manual play-test action)"]
-        S11["12. Update Documentation & SSOT (Sync SSOT JSONs, maps, ARCHITECTURE.md & MILESTONES.md)"]
-        
-        S7 --> S8
-        S8 --> S9
-        S9 --> S10
-        S10 --> S11
-    end
-
-    S5 --> Gate
-    Gate -- Approved --> S6
-    Gate -- Needs Revision --> S4
-    ResearchGate -- Needs Revision --> S2
-    S6_5 --> S7
+    P1 --> G1
+    G1 -- Revise / Next Pass --> P1
+    G1 -- Confirmed --> P2
+    P2 --> G2
+    G2 -- Revise / Next Pass --> P2
+    G2 -- Approved --> P3
+    P3 --> P4
 ```
 
-### Before Writing Code (The 6-Step Kickoff Flow)
-When starting a new milestone or major feature, you MUST execute the following flow strictly in order:
-1. **Reiterate rules and standards:** Acknowledge the core constraints (e.g., ECS purity, Data-Driven JSON, TypeScript strictness, no deep nesting, etc). Review `AGENTS.md` and `docs/ARCHITECTURE.md` first.
-2. **Research:** Read the relevant source files, reference documents (architecture, past and future milestones, specific spec or ideas docs, etc), and design notes. Cross-reference the milestone tasks with the existing codebase to discover exactly where and how changes must happen. Explicitly map **upstream, downstream, and lateral** effects per Rule 15 — including call-site ordering and data-shape changes, not just type changes. Perform a mandatory **Existing Primitives & Fragmentation Audit (Rule 23)**: grep existing call sites for every recurring operation the milestone touches (attacks, reach, saves, healing, action costs, rest/drain/lifecycle hooks, builder validation, UI pickers) to identify the canonical SPOC owner or flag fragmented inline logic that must be consolidated first.
-3. **Compile Research Document (`./docs/research_notes.md`):** Summarize your findings into `./docs/research_notes.md` (and the session artifact). Explicitly map each task to the specific architectural rules and design documents that govern it, include the **Existing Primitives & Fragmentation Audit** (calling out where existing SPOC units must be reused/extended or extracted before writing feature logic), and include the Cascading Effects Matrix. **STOP HERE and present the research document to the User. Do not proceed to Step 4 until the User explicitly confirms the research is correct and complete.**
-4. **Implementation Plan Draft (`./docs/implementation_plan.md`):** Draft an initial step-by-step implementation plan in `./docs/implementation_plan.md` (and the session artifact) based strictly on the confirmed research. State open questions and request user feedback. Always check for existing utilities in `utils/`, `constants/`, and `types/` before proposing new ones to avoid duplication. Consult `docs/SSOT_CONSOLE.md` (for shared engine systems) and/or `docs/SSOT_DND35E.md` (for D&D 3.5e systems) to verify canonical entry points and ownership boundaries, preventing duplicate implementations or split-brain responsibilities. Every plan MUST contain:
-   - A **Single-Point-of-Contact (SPOC) & Reuse Table** (`Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented`) per Rule 23 — scheduling any new or extended SPOC units as **Step 1** before writing feature-specific callers (and an Old-Brain Eviction mapping if replacing legacy code).
-   - A **Cascading Effects Matrix** (`Change | Upstream | Downstream | Lateral`) covering every task per Rule 15.
-   - A **Declarative Purity & Anti-Hardcoding Audit Table** (`Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test?`) per Rule 21.
-5. **Enhance Implementation Plan (`./docs/implementation_plan.md`):** Once the high-level initial plan is formed, do a second pass to enhance `./docs/implementation_plan.md` with precise code snippets (or diffs) demonstrating exactly how the logic will be integrated, *without* removing any of the underlying rules or justifications.
+### Phase 1 — Research Pass (`./docs/research_notes.md`)
+*Perspective: Problem space, codebase discovery, and long-term architectural leverage.*
+Review `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/SSOT_*.md`, relevant source files, and upcoming milestones in `docs/MILESTONES.md`. Build `./docs/research_notes.md` (and session artifact) iteratively across as many passes as needed as ideas and code discoveries evolve, completing every item below before the gate:
 
-**STOP HERE and wait for the User's explicit approval of the Implementation Plan before writing or modifying any actual codebase files.**
+- [ ] **Console Generalization & Anti-Silo Trade-Off Check:** For each proposed feature, ask: *Can this be modeled as a reusable Tier 1 Console primitive (or an evolution of an existing one) to prevent silos and serve adjacent systems/future milestones?* Include a **Generalization & Anti-Silo Decision Table** (`Feature / Silo | Candidate Console Primitive | Why Generalize (Reuse & Mod Leverage) | Why Not / Boundaries (Risks & Exclusions) | Verdict`) arguing both **why** to generalize and **where to stop** (avoiding over-abstraction, god-objects, or Ring-2/save bloat).
+- [ ] **Existing Primitives & Fragmentation Audit (SPOC):** Grep call sites for every recurring operation touched (attacks, reach, saves, healing, action costs, catch-up, zones, dialogue, builder validation, UI pickers). Identify canonical SPOC owners to reuse/extend or fragmented inline logic (2+ sites) to consolidate first.
+- [ ] **Three-Tier & Declarative Purity Check:** Map Tier 1 Console vs. Tier 2 Cartridge vs. Tier 3 JSON. Apply the **"New Content Mod" Litmus Test**: *"If a campaign author adds a brand-new JSON entry with this same behavior tomorrow, would they have to edit a `.ts` file?"* If yes, replace content-ID/bespoke-property branching with generic schema/tag fields.
+- [ ] **Cascading Effects Map (`Upstream / Downstream / Lateral`):** Trigger on any change to behavior, ordering, or data shape. Record a **Cascading Effects Matrix** (`Change | Upstream | Downstream | Lateral`):
+  - **Upstream:** callers, importers, event emitters, data authors, mocks/fixtures, tests.
+  - **Downstream:** renderers, validators, serializers, ledger/telemetry consumers, save schemas.
+  - **Lateral:** sibling campaign JSONs, editor forms, generator kits, docs, parallel records.
+- [ ] **Task-Specific Research Considerations *(Self-Extending)*:** Generate 2–5 additional questions, risks, or domain nuances unique to *this* task (e.g., Ring-2 worker serialization, catch-up monotonicity, save budgets, ruleset edge cases), append them to the checklist in `docs/research_notes.md`, and investigate/answer each one explicitly.
 
-### While Writing Code
-6. **Run the check script mentally.** Before presenting code, verify:
-   - No `any` types.
-   - No magic literals.
-   - Zero content-ID branches (`featId === '...'`, `itemId === '...'`, `domId === '...'`) or hardcoded content `Set`s in `.ts` logic (Rule 21).
-   - Zero parallel pipelines or raw primitive bypasses — every recurring operation (melee strike, reach, saving throw, healing, action cost, validation) routes through its canonical SPOC unit (Rule 23).
-   - All functions have explicit return types.
-   - All switch statements are exhaustive.
-   - No unused imports or variables.
-7. **Review against Plan:** Explicitly audit the newly written code against the approved `./docs/implementation_plan.md` to ensure no steps were missed or partially implemented before invoking the verification scripts.
+**STOP HERE and present `./docs/research_notes.md` to the User. Iterate until the User explicitly confirms the research before starting Phase 2.**
 
+---
 
-### After Writing Code
-8. **Execute Verification Pipeline (`verify.sh` / `verify.bat`):** Run `./verify.sh` (or `.\verify.bat` on Windows) to execute the complete 8-stage verification pipeline:
-   - `[1/8]` Strict TypeScript check (`bun x tsc --noEmit`)
-   - `[2/8]` Format check (`bun run format`)
-   - `[3/8]` Lint check (`bun run lint --fix`)
-   - `[4/8]` Architectural dependency check (`bun run lint:arch`)
-   - `[5/8]` Dead-code & unused export check (`bun run lint:deadcode`)
-   - `[6/8]` Regression test suite (`bun test`)
-   - `[7/8]` Production build check (`bun run build`)
-   - `[8/8]` Campaign, ruleset, & SSOT parity validation (`bun run scripts/run-validator.ts`)
-   Ensure all 8 stages pass with 0 errors before proceeding.
-9. **Re-verify cascading effects.** Update the plan's Cascading Effects Matrix with anything discovered while implementing. Confirm no upstream caller (call sites, emitters, data authors, mocks), downstream consumer (renderers, validators, serializers, ledger/telemetry, save schemas), or lateral mirror (sibling campaign JSONs, editor forms, kits, docs) was missed, and present those changes too.
-10. **Audit Architecture Compliance.** Audit changes against `ARCHITECTURE.md` and `AGENTS.md` — explicitly checking Rule 21 (zero content-ID branching), Rule 22 (authentic live-pipeline tests), and Rule 23 (no duplicated inline logic or bypassed SPOC orchestrators across modified and adjacent subsystems) — and provide a report on compliance.
-11. **Suggest a test scenario.** Describe a manual play-test action the user can take to verify the change works.
-12. **Update Documentation & SSOT Registries.** If the change added or modified a system, update `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and any other relevant document. If new `.ts` source files were created, moved, or deleted, or if subsystem responsibilities shifted, update `docs/ssot/ssot_console.json` and/or `docs/ssot/ssot_dnd35e.json`, run `bun scripts/map-codebase.ts` to regenerate `docs/SSOT_CONSOLE.md` and `docs/SSOT_DND35E.md`, and ensure `bun run scripts/run-validator.ts` passes with 0 SSOT parity errors. If a milestone was completed, summarize it and update `docs/MILESTONES.md`.
+### Phase 2 — Implementation Plan Pass (`./docs/implementation_plan.md`)
+*Perspective: Concrete solution design, schema ergonomics, and implementation stress-testing.*
+Build `./docs/implementation_plan.md` (and session artifact) iteratively from confirmed research, checking `utils/`, `constants/`, `types/`, and `docs/SSOT_*.md` to prevent duplicate ownership. Start with structure/architecture passes, refine with user feedback, and finish with a detail pass adding precise code snippets or diffs showing exact integration without removing justifications:
+
+- [ ] **Re-Evaluate Generalizations Against Concrete Design:** With real interfaces, Zod schemas, files, and call flows drafted, re-test each Console generalization: *is it still the right decision at the code level — why and why not?* Document each new/extended primitive's **reuse contract** and **explicit non-goals**.
+- [ ] **SPOC & Reuse Table:** Include `Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented`. Schedule new/extended SPOC units as **Step 1** before feature callers and map **Old-Brain Eviction** when replacing legacy paths.
+- [ ] **Declarative Purity & Canonical Schema Audit:** Include `Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test?`. Confirm canonical field names (no alias sprawl) and zero uncached Zod `.parse()` in hot loops.
+- [ ] **Cascading Effects & Dependency Check:** Re-verify the **Cascading Effects Matrix** against exact planned file edits, checking downward dependency rules (`lint:arch`), save-schema migrations, SSOT boundaries, `default` campaign showcase updates, and editor/validator parity.
+- [ ] **Authentic Live-Pipeline Test Strategy:** Plan milestone/integration tests through real gameplay entry points (`applyCharacterCreationToPlayer`, chronological `applyLevelUpToActor`, real equip, live Console/Cartridge hooks) rather than synthetic `DnD35EntityData` shortcut blobs. (Direct fixtures only for isolated pure-math unit tests.)
+- [ ] **Task-Specific Planning Considerations *(Self-Extending)*:** Generate 2–5 implementation-specific edge cases, ordering traps, migration risks, or failure modes unique to *this* plan, append them to the checklist in `docs/implementation_plan.md`, and resolve each one explicitly.
+
+**STOP HERE and wait for explicit User approval of `./docs/implementation_plan.md` before modifying codebase files.**
+
+---
+
+### Phase 3 — During Implementation / Coding
+*Perspective: Code craft, strictness, and plan fidelity while writing code.*
+Implement the approved plan step-by-step and run this checklist before invoking verification scripts:
+
+- [ ] **Strict TypeScript & Hygiene:** Zero `any`, zero magic gameplay literals, explicit return types, `exactOptionalPropertyTypes` honored (omit optional keys instead of assigning `undefined`), exhaustive `switch` with `assertNever`, flat guard clauses, JSDoc on exports, zero unused imports/variables.
+- [ ] **Zero Content-ID Branching & Zero Parallel Pipelines:** Every behavioral branch reads declarative schema/tag metadata, and every recurring operation routes through its canonical SPOC unit.
+- [ ] **ECS Purity, Determinism & Hot-Loop Discipline:** Pure JSON-serializable components (no `Map`/`Set`), shared `rng` only (no `Math.random()`/`Date.now()`), downward dependency direction respected, no uncached Zod `.parse()` in turn/DAG/render loops.
+- [ ] **Authentic Live-Pipeline Tests:** Integration/milestone tests exercise real creation, equipment, and live system hooks.
+- [ ] **Plan Fidelity Audit:** Audit every modified/created file against `./docs/implementation_plan.md` to confirm nothing was skipped, half-wired, or silently deviated from.
+- [ ] **Task-Specific Coding Checks *(Self-Extending)*:** Add and verify 1–4 invariants surfaced while coding (e.g., strict-type findings, interaction ordering, backward-compat defaults, UI projection guards).
+
+---
+
+### Phase 4 — After Implementation / Verification & Audit
+*Perspective: End-to-end verification, architectural honesty, regression safety, and documentation parity.*
+Run `./verify.sh` (or `.\verify.bat` on Windows) across all 8 stages (`tsc`, `format`, `lint`, `lint:arch`, `lint:deadcode`, `bun test`, `build`, `scripts/run-validator.ts`), then complete this checklist:
+
+- [ ] **8-Stage Verification Passed:** 0 errors across all 8 stages of `./verify.sh` / `.\verify.bat`.
+- [ ] **Cascading Effects Re-Verified:** Updated the Cascading Effects Matrix with anything discovered while coding; confirmed zero missed upstream callers, downstream consumers, or lateral mirrors.
+- [ ] **Architecture & Generalization Compliance Audit:** Audited finished code against `ARCHITECTURE.md`, `AGENTS.md`, and confirmed Research/Planning verdicts—explicitly checking for leftover silos, content-ID branches, bypassed SPOCs, schema alias drift, and synthetic test shortcuts.
+- [ ] **Documentation, Attributions & SSOT Sync:** Update `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and `docs/MILESTONES.md` as applicable, and update `CREDITS.md` (plus required `LICENSE.txt` / `NOTICE.txt` files) whenever third-party libraries, assets, algorithms, or adapted content were incorporated. For added/moved/deleted `.ts` files or shifted ownership, update `docs/ssot/ssot_*.json`, regenerate `docs/SSOT_*.md` via `bun scripts/map-codebase.ts`, and confirm 0 SSOT parity errors.
+- [ ] **Manual Play-Test Scenario:** Provided a concrete in-game play-test action sequence for the user.
+- [ ] **Task-Specific Post-Implementation Checks *(Self-Extending)*:** Identify 2–5 subtle failure modes specific to *this* feature in real play or future milestones (e.g., save/load round-trips, chunk sleep/wake catch-up, RTwP vs. Turn-Based parity, edge-case UI states) and verify each one explicitly before concluding.
 
 ---
 
 ## 2. Project Overview
 
-| Key              | Value                                           |
-| ---------------- | ----------------------------------------------- |
-| Genre            | Dual-mode traditional roguelike (Turn-based and RTwP, grid, ASCII)  |
-| Language          | TypeScript (strict mode)                        |
-| Roguelike Toolkit | ROT.js (rot-js on npm)                         |
-| Package Manager  | bun                                             |
-| Bundler          | Vite                                            |
-| Target           | Modern browsers (ES2022+), deployed to itch.io  |
-| Architecture     | Entity-Component-System (ECS-lite, no framework)|
-| State Management | Immutable game state passed through turns        |
+| Key | Value |
+| --- | --- |
+| Genre | Dual-mode traditional roguelike (Turn-based and RTwP, grid, ASCII) |
+| Language / Toolkit | TypeScript (strict), ROT.js (`rot-js`), bun, Vite, ES2022+ (itch.io) |
+| Architecture | ECS-lite (no framework), immutable `GameState` passed through turns |
 
 ---
 
 ## 3. TypeScript Strictness & Style Guide
 
-### Compiler Settings
-The project uses the strictest possible TS config (`tsconfig.json`).
-- `exactOptionalPropertyTypes: true`: You **cannot** explicitly assign `undefined` to an optional property (e.g., `foo: undefined` throws if the type is `foo?: string`). Omit it entirely or update the type.
-
-### Type Discipline
-- **Explicit Returns:** All function signatures must have explicit return types. Do not rely on inference.
-- **Typed Parameters:** All parameters must be typed. No implicit `any`.
-- **Shapes vs Unions:** Prefer `interface` for object shapes. Use `type` for unions/intersections.
-- **Branded IDs:** Use branded types for IDs (e.g. `EntityId = number & { __brand: symbol }`) to prevent passing a MonsterID where an ItemID is expected.
-- **Readonly Default:** Use `readonly` aggressively on properties and `ReadonlyArray<T>` on parameters.
-- **`satisfies` over `as`:** Use `satisfies` to validate shapes without losing strict inference.
-- **Exhaustive Switch:** Every `switch` on a union/enum must include a `default: return assertNever(x)` to force a compile error when adding new variants.
-- **Intents & Discriminated Unions:** Missing a member in a discriminator enum (like `IntentType`) causes TS to fail type narrowing for the entire union. Check your enums if you see massive cascading `Argument of type X is not assignable to type Y` errors.
-- **GameState Refactoring Cascades:** Changing the global `GameState` breaks almost every subsystem. Rely heavily on `.\verify.bat` to hunt down and fix these cascading breaks systematically.
-
-### Style Guide
-- **Add a JSDoc comment** to every exported function, type, and constant (`@param`, `@returns`, and description).
-- **Name things precisely.** `processEntities` is bad. `applyMeleeDamage` is good.
-- **Flat is Better than Nested.** In complex systems (parsing intents, applying consequences), use guard clauses (early returns or `break`s) and flat `switch` statements. Avoid deeply nested `if/else` chains.
+- **`exactOptionalPropertyTypes: true`:** Omit optional properties via conditional spread instead of assigning `undefined`.
+- **Explicit Returns & Typed Params:** Always annotate return types and parameter types.
+- **Shapes vs. Unions:** `interface` for object shapes; `type` for unions/intersections.
+- **Branded IDs & Readonly:** Use branded IDs (`EntityId`, etc.), `readonly` properties, `ReadonlyArray<T>`, and `satisfies` over `as`.
+- **Exhaustive `switch` & Discriminated Unions:** End union/enum switches with `default: return assertNever(x)`. Keep `IntentType` and `GameState` changes verified via `./verify.sh`.
+- **Style:** JSDoc (`@param`, `@returns`, description) on all exports; precise function names (`applyMeleeDamage`); flat guard clauses.
 
 ---
 
 ## 4. ECS & Data Structure Constraints
 
-- **Pure Components:** Components are plain data interfaces with no methods.
-- **No Maps/Sets in ECS:** We must avoid using `Map` or `Set` objects inside ECS Components because the `GameState` (and therefore all components) must be fully serializable to JSON via `JSON.stringify`. Use plain objects (`Record<string, T>`) and arrays (`ReadonlyArray<T>`) inside components instead.
-- **Strict Type Alignment:** JSON templates describe *classes* of things (like `string[]` for grudges), while components represent *instances*. Do not try to enforce `EntityId` inside a template. Match the JSON type (e.g. `string[]`) in the component.
-- **ECS State Boundaries (Sleep/Wake):** When packing components for "cold storage", you must iterate over the components individually. Do not store references to the live `GameState.components` map; copy the component arrays to prevent memory leaks or reference contamination.
-- **Entity Ownership & Foreign Keys:** Entities do not "contain" other entities; they only store `EntityId`s. When moving entities between floors/states, you must traverse and package all foreign keys (like inventory items) or risk leaving them orphaned.
+- **Pure Serializable Components:** Plain data interfaces only—no methods, no `Map`/`Set` (must serialize cleanly via `JSON.stringify`; use `Record<string, T>` and `ReadonlyArray<T>`).
+- **Template vs. Component Alignment:** Templates hold class data (`string[]`); components hold instance data matching JSON types.
+- **Sleep/Wake & Foreign Keys:** Copy component arrays for cold storage (never retain live references). Traverse and package all foreign-key `EntityId`s (inventory, links, companions) across area transitions.
 
 ---
 
 ## 5. Data-Driven & JSON Rules
 
-- **The Default Campaign as the Feature Showcase:** The `default` campaign must represent ALL of the game's engine features. Whenever a new system is added (like Encounter Director, Schemes, Dialogues), the default campaign JSON files MUST be updated to actively use and showcase those features.
-- **No Magic Values:** Every literal value affecting gameplay must be in a JSON registry.
-- **Zod Validation:** All JSON data must conform to Zod schemas defined in `src/types/campaign.types.ts`.
-- **Zod Inferred Types:** You must explicitly export the inferred TypeScript type (e.g., `export type AreaConnection = z.infer<typeof AreaConnectionSchema>;`) if other modules need to reference the shape.
-- **Enums vs. Strings:** Prefer literal string IDs over TypeScript `enum`s for data definitions (e.g., `"stone_wall"`) for seamless JSON moddability.
-- **Internal Constants:** Engine-internal constants that can't be data-driven go in `src/constants/`.
-- **Protocol Key Registries over Raw String Literals:** Fixed engine/ruleset mechanical protocol keys, tag prefixes, and DR/hardness bypass vocabularies must be defined in `src/constants/protocol_keys.constants.ts` (Tier 1 Console) or `src/rulesets/<id>/constants/protocol_keys.constants.ts` (Tier 2 Cartridge) as `as const` objects with derived literal-union types and typed key builders/normalizers—never scattered as ad-hoc string literals across modules. Tier 3 content IDs (`spellId`, `itemId`, `featId`) remain strictly excluded per Rule 21.
-- **Level-by-Level / HD-by-HD Matrices over Range Buckets:** Character class progressions, racial HD / Dragon / Monster advancement progressions, template HD scaling, and level-indexed abilities/vows (e.g., *Vow of Poverty*, *Phrenic* PLAs) must be authored declaratively as explicit **level-by-level or HD-by-HD matrices** (`Record<number, Entry>` or per-level/HD array tables — just like `classes/*.json` `levelTable` or Action Point tables) rather than `minHd`/`maxHd` range buckets. *(Any pre-existing `hdTieredScaling` / `advancementByHd` range buckets are slated for migration in Phase 52 / M199.)*
-- **The Data Pipeline is Explicit:** Creating a new JSON registry requires explicitly updating `src/core/loader.ts` to `fetch()` it.
-- **Zod Schemas Must Mirror Runtime Switches:** If the runtime `switch`es on a `type` string, the Zod schema **must** use `z.discriminatedUnion('type', [...])` with explicit param shapes. Do not use `z.record(z.string(), z.unknown())`.
-- **Validate at Load/Edit Boundaries, Never in Hot Query Loops:** Zod `.parse()` / `.safeParse()` over campaign or ruleset registries (`CampaignData`, `systemContent`) must execute once at load/import/editor boundaries or be memoized via a `WeakMap<object, T>` keyed on the immutable registry object reference. Never run uncached Zod validation inside per-turn combat, stat DAG (`evaluateDnD35eEntityDAG`), or 60Hz HUD/viewport projection functions.
-- **Editor Dropdowns Must Derive from Canonical Sources:** Never hardcode dropdown options. Derive them from Enums, Zod, or CampaignData keys programmatically.
-- **Never Duplicate Reference-Resolution Logic:** If two UIs need to resolve a reference (like populating an entity dropdown), extract it into a single utility.
-- **Tag-Based Interactions:** Operating on `tags` rather than specific `itemId`s scales combinatorially. Always use tags for data-driven rules (reactions, triggers).
+- **Default Campaign Showcase:** Update the `default` campaign to actively showcase every new engine feature.
+- **Zod Schemas & Discriminated Unions:** All JSON conforms to Zod schemas with exported `z.infer` types. Mirror runtime `type` switches with `z.discriminatedUnion('type', [...])`, never `z.record(z.string(), z.unknown())`.
+- **Load/Edit-Time Validation Only:** Validate at load/import/editor boundaries or memoize via `WeakMap<object, T>`—never uncached in turn, DAG, or render loops.
+- **IDs, Constants & Protocol Keys:** Use literal string IDs for moddable data, `src/constants/` for engine constants, and `protocol_keys.constants.ts` (`as const` + typed builders) for mechanical keys/prefixes (never Tier 3 content IDs).
+- **Level/HD Matrices:** Author progressions and level-indexed abilities as explicit per-level/per-HD tables rather than `minHd`/`maxHd` range buckets.
+- **Loader, Editor & Tags:** Register new registries in `src/core/loader.ts`; derive editor dropdowns from canonical Enums/Zod/`CampaignData` keys; share reference resolvers; prefer semantic `tags` over `itemId` checks.
 
 ---
 
 ## 6. ROT.js & Determinism
 
-- **Encapsulate ROT.js:** Do not use `ROT.FOV.*` or `ROT.Map.*` directly outside their project wrappers (`fov.ts`, `generator.ts`).
-- **Strict Seed Determinism:** Never call `Math.random()` or `Date.now()`. You must use the shared `rng` instance exported from `src/core/rng.ts` and deterministic global counters (`nextEntityId`).
-- **ROT.js TS Definitions:** In v2+, certain interfaces (like `DisplayOptions`) are not explicitly exported from `index.d.ts`. Use workarounds where necessary.
+- **Encapsulate ROT.js:** Never call `ROT.FOV.*` or `ROT.Map.*` outside `fov.ts` / `generator.ts`.
+- **Seed Determinism:** Never call `Math.random()` or `Date.now()`; use `src/core/rng.ts` and deterministic counters (`nextEntityId`).
 
 ---
 
 ## 7. UI & View Layer Rules
 
-- **UI Controller vs View Separation:** Split UI into DOM manipulation/state reading (Views) and DOM Event generation/Intents routing (Controllers). `main.ts` is for wiring, `input_handler.ts` for mapping, and `rendering/ui/` for Views.
-- **Tier 1 Console Host vs. Tier 2 Cartridge UI Separation (Inversion of Control):** Tier 1 Console UI (`src/rendering/ui/hud_*.ui.ts`, `console_*.ui.ts`) provides generic, ruleset-agnostic structural primitives (Hotbar, Master Dossier, Paper Doll, Compact Stash, Inspect Card, Modal Host) and must never branch on `rulesetId` or import cartridge rules directly. Tier 2 Cartridges register their data projections (`ICartridgeUIAdapter`) and intent callbacks (`CartridgeUIDefinition`) into the Console UI Registry.
-- **Component & Build-Reactive UI Composition:** Interactive UI surfaces—such as tactical stance toggles, numeric dial steppers, hotbar action slots, dock commands (e.g., Spellbook availability), and anatomical paper doll slots—must never be hardcoded per ruleset. They must be projected dynamically from the actor's live ECS components (`EquipmentComponent`, `InventoryComponent`, `ResourcePoolComponent`, `TacticalDoctrineComponent`, `StatusEffectsComponent`) and build state (`feats`, `spellbooksByClass`, `scalingPools`, `skillRanks`).
-- **Zero Showcase/Mock Fallbacks in Production Adapters & Views:** Production UI Adapters (`ICartridgeUIAdapter`) and Views are pure state projectors, never mock data generators. When an entity has an empty inventory, no equipped gear, or partial state, adapters must return empty collections (`stashItems: []`, `currentWeightLbs: 0`) and baseline unarmed/default state—never hardcoded showcase items, fake attacks, or prototype presets.
-- **Single Source of Truth for UI Projection (No View/Adapter Split-Brain):** `ICartridgeUIAdapter` owns the canonical transformation from live ECS/DAG state into `UICharacterSheetModel`, `UIInventoryModel`, and `UIHotbarModel`. DOM Views must consume these adapter models rather than duplicating item-to-UI mapping or maintaining parallel fallback logic.
-- **DOM Injection & Security:** Avoid using `.innerHTML` for rich text parsing. Parse text into semantic segments and construct DOM nodes natively with `document.createElement()`.
-- **Export Clashes in UI Barrel Files:** Be extremely careful not to double-export or accidentally overwrite exports in UI hubs like `src/rendering/ui.ts`, which can break routing silently.
+- **Controller vs. View:** `main.ts` wires, `input_handler.ts` maps intents, `rendering/ui/` renders views; systems return state and never touch the DOM.
+- **Console Host vs. Cartridge UI (IoC):** Tier 1 Console UI (`src/rendering/ui/`) must never branch on `rulesetId` or import cartridge rules; delegate via `ICartridgeUIAdapter` and `CartridgeUIDefinition`.
+- **Live Component-Reactive Projection:** Project sheets, hotbars, stances, and dials strictly from live ECS/DAG state through `ICartridgeUIAdapter` (single source of truth). Empty state yields empty collections—zero mock/showcase fallbacks.
+- **DOM Safety:** Never use `.innerHTML` for rich text; build nodes via `document.createElement()`. Guard against double-export clashes in UI hubs.
 
 ---
 
 ## 8. Project Structure & Codebase Mapping
 
-### Rules for File Organization
-- **One concern per file.** Split files if they handle multiple responsibilities or exceed ~250 lines.
-- **No circular imports.** The dependency graph flows DOWN: `main → core → systems → map/rendering → types/constants/utils`.
-- **Extract Static Definitions:** Do not colocate static definitions (Enums, Types, Zod Schemas) inside logic files (like systems). Extract them into their own domain files under `src/types/` or `src/constants/` to prevent lateral dependencies and enforce the downward dependency graph.
-- **Barrel files (`index.ts`) are BANNED.** Use direct imports.
-- **No Inline Imports in State Definitions:** Avoid `import('./file.ts').Type` inside core state interfaces. Explicitly import at the top of the file.
-
-### Codebase Map Script
-`scripts/map-codebase.ts` scans `src/` and prints exports. Use it as a reference for existing utilities.
+- **One concern per file:** Split files when responsibilities diverge or exceed ~250 lines.
+- **Downward Dependencies (No Cycles):** `main → core → systems → map/rendering → types/constants/utils`. Extract static types/enums/schemas into `src/types/` or `src/constants/`.
+- **No Barrel Files (`index.ts`) & No Inline `import()` Types:** Use direct top-level imports.
+- **Codebase Map:** Run `bun scripts/map-codebase.ts` to inspect exports and regenerate `docs/SSOT_*.md`.
 
 ---
 
 ## 9. Common Pitfalls — Do NOT
 
-| ❌ Don't                                      | ✅ Do Instead                                     |
-| --------------------------------------------- | ------------------------------------------------ |
-| Use `any`                                     | Use `unknown`, generics, or proper types          |
-| Use raw string keys for components            | Use the `ComponentType` enum                      |
-| Call `Math.random()`                          | Use the shared `rng` instance from `rng.ts`   |
-| Import from ROT.js directly in gameplay code | Use the project's wrapper modules      |
-| Put rendering logic in a system               | Systems return state; renderer reads state        |
-| Store derived state (e.g., visible tile cache)| Recompute in the render pass from FOV             |
-| Mutate arrays/objects you don't own            | Clone or use immutable update patterns            |
-| Skip the plan step for multi-file changes     | Always state the plan and get confirmation first  |
-| Invent boolean `ruleKey` flags or bespoke enums for countable/stacking mechanics (e.g. `haste_extra_attack: true`, `fortificationType: 'moderate'`, `concealment: 20 \| 50`) | Express them as `StatModifier`s (`target: 'extra_full_bab_attacks'` with `type: 'haste'`, `target: 'fortification'`, `target: 'miss_chance'` with arbitrary `0..100` numeric values) so the Stacking Engine handles competition and shadowing automatically |
-| Leak subsystem knowledge into the game loop   | Subsystems expose query helpers (e.g., `shouldSkipTurn()`) |
-| Hardcode editor dropdown values               | Derive dropdown options programmatically           |
-| Inject mock/showcase items in UI adapters     | Project live ECS components (`stashItems: []` when empty) |
-| Branch on `rulesetId` inside Tier 1 Console UI| Delegate projection & actions via `CartridgeUIDefinition` |
-| Hardcode stances/buttons for all characters   | Project stances, dials, and dock buttons from actor components/feats |
-| Run uncached Zod `.parse()` in turn/render loops | Validate at load time or memoize via `WeakMap<object, T>` on the registry reference |
-| Branch on content IDs (`featId === '...'`, `itemId === '...'`, `domId === '...'`) or bespoke properties (`raceDef.breathWeapon !== undefined`) in `.ts` | Add/use generic Zod schema fields (`grantedTags`, `weaponProficiencyFilter`, `allowedTargets`, `targetCategory`, `isExotic1HMartial2H`) and configure behavior in Tier 3 JSONs (Rule 21) |
-| Assemble synthetic `DnD35EntityData` shortcut fixtures or inject fake `effectTags` in integration/milestone tests | Build actors level-by-level via `applyCharacterCreationToPlayer` / `applyLevelUpToActor`, equip real items, and invoke live Console/Cartridge pipelines (Rule 22) |
-| Call low-level internals directly or copy-paste a sibling pipeline (bypassing `resolveDnD35eMeleeAttack`, scattering raw `rollD20('save')`, inline reach math, direct `fighter.hp +`, or inline `actionBudget` checks) | Extend and route through the single canonical SPOC unit (`resolveDnD35eMeleeAttack`, `resolveActorMeleeReachBand`, `resolveActorSavingThrow`, `applyDnD35eHealingToActor`, `consumeActionCostFromBudget`), extracting one first if logic is fragmented (Rule 23) |
+| ❌ Don't | ✅ Do Instead |
+| --- | --- |
+| Use `any` or raw string component keys | Use `unknown`/generics and `ComponentType` enum |
+| Call `Math.random()`, `Date.now()`, or ROT.js directly | Use `src/core/rng.ts`, deterministic counters, `fov.ts`/`generator.ts` |
+| Put rendering in systems or store derived FOV caches | Return immutable state; compute derived views on render |
+| Mutate arrays/objects you don't own | Clone or use immutable updates |
+| Skip phase checklists or code before approval | Complete checklists in `research_notes.md` & `implementation_plan.md` and wait for approval |
+| Model countable/stacking mechanics as booleans/enums | Express them as `StatModifier`s for the stacking engine |
+| Hardcode editor dropdowns or inject mock UI items | Derive options from canonical schemas; project live ECS state |
+| Branch on `rulesetId` in Console UI or content IDs in `.ts` | Delegate via `CartridgeUIDefinition` and generic Zod/tag fields |
+| Run uncached Zod `.parse()` in hot loops | Validate at load/edit boundaries or memoize via `WeakMap<object, T>` |
+| Use synthetic shortcut fixtures in integration tests | Use real creation/level-up/equip and live Console/Cartridge hooks |
+| Copy-paste sibling pipelines or bypass SPOCs | Extend and route through the canonical SPOC unit (extracting first if fragmented) |
 
 ---
 
 ## 10. Reference Docs
 
-### Internal
-- **Architecture:** `docs/ARCHITECTURE.md` — subsystem descriptions and how the engine fits together.
-- **Decision Log:** `docs/DECISIONS.md` — non-obvious architectural tradeoffs and their rationale.
-- **Milestones:** `docs/MILESTONES.md` — roadmap, completed features, and upcoming work.
-
-### External
-- **ROT.js:** https://ondras.github.io/rot.js/hp/ and the GitHub wiki
-- **TypeScript Handbook:** https://www.typescriptlang.org/docs/handbook/
-- **Vite:** https://vitejs.dev/guide/
+- `docs/ARCHITECTURE.md` · `docs/SSOT_CONSOLE.md` · `docs/SSOT_DND35E.md` · `docs/SSOT_CLASSIC.md` · `docs/DECISIONS.md` · `docs/MILESTONES.md`
+- External: [ROT.js](https://ondras.github.io/rot.js/hp/) · [TypeScript Handbook](https://www.typescriptlang.org/docs/handbook/) · [Vite Guide](https://vitejs.dev/guide/)
