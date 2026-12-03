@@ -1,0 +1,181 @@
+{
+  "st_cuthbert": {
+    "id": "st_cuthbert",
+    "name": "St. Cuthbert",
+    "title": "St. Cuthbert of the Cudgel",
+    "description": "Deity of common sense, wisdom, zeal, honesty, truth, and discipline.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "LN",
+    "allowedAlignments": [
+      "LG",
+      "LN"
+    ],
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "destruction",
+      "law",
+      "protection",
+      "strength"
+    ],
+    "favoredWeaponId": "heavy_mace",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "law": 55,
+      "truth": 50,
+      "category:weapon": 35,
+      "alignment:lawful": 45,
+      "deity:heironeous": 25,
+      "deity:olidammara": -65,
+      "deity:erythnul": -80,
+      "deity:vecna": -80,
+      "alignment:chaotic": -75
+    },
+    "tabooTags": [
+      "corpse",
+      "contraband"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "st_cuthbert_law",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "oath_keep",
+          "quest_complete"
+        ],
+        "favorDelta": 20,
+        "whisperText": "A stern nod of approval steadies your conscience."
+      },
+      {
+        "id": "st_cuthbert_crime",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "oath_breach",
+          "theft",
+          "betrayal",
+          "murder"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "The Cudgel's heavy judgment weighs upon your lawless act."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "sense_motive",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:st_cuthbert_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "sense_motive",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:st_cuthbert_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.45,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.85,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 15,
+          "damageType": "bludgeoning",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 40,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 300,
+      "penanceDebtAdded": 80,
+      "consequences": [
+        {
+          "type": "damage",
+          "amount": 12,
+          "damageType": "bludgeoning",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "st_cuthbert_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "A resonant thump like an iron-shod cudgel confirms your offering is accepted."
+        ]
+      },
+      {
+        "id": "st_cuthbert_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Uncompromising discipline Straightens your spine and closes your wounds."
+        ]
+      }
+    ]
+  }
+}

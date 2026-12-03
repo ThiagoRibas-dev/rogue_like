@@ -735,8 +735,14 @@ export interface PointAllocationComponent {
 export type InvariantConditionRule =
   | 'no_magic_or_masterwork_gear'
   | 'no_armor_or_shield'
+  | 'no_metal_armor_or_shield'
   | 'no_weapon_use'
   | 'alignment_must_match_allowed'
+  | 'deity_alignment_within_one_step'
+  | 'deity_not_anathema'
+  | 'no_evil_association'
+  | 'no_dishonorable_or_evil_acts'
+  | 'no_nature_desecration'
   | 'no_lethal_harm_on_humanoids_or_helpless'
   | 'no_lethal_harm_on_living'
   | 'no_abandoning_allies';
@@ -758,6 +764,24 @@ export interface InvariantTrackEntry {
   readonly breakDurationTurns?: number | undefined;
   readonly violatedAtTurn?: number | undefined;
   readonly violationReason?: string | undefined;
+  /** Turn until which a timed violation (e.g., Druid 24-hour metal armor penalty after removal) remains locked (`M209`). */
+  readonly lockedUntilTurn?: number | undefined;
+  /** Whether restoring this violated track requires a formal clergy Atonement rite (`M209`). */
+  readonly requiresAtonement?: boolean | undefined;
+  /** Cooldown duration in hours after a gear violation is removed before the track automatically clears (`M209`). */
+  readonly gearViolationCooldownHours?: number | undefined;
+  /** Deed tags that immediately violate this track when committed (`M209`). */
+  readonly forbiddenDeedTags?: ReadonlyArray<string> | undefined;
+  /** Effect tags that immediately violate this track when used (`M209`). */
+  readonly forbiddenEffectTags?: ReadonlyArray<string> | undefined;
+  /** Class ID whose spellcasting is suppressed while this track is violated (`M209`). */
+  readonly suppressCastingClassId?: string | undefined;
+  /** Class ID whose class features are suppressed while this track is violated (`M209`). */
+  readonly suppressFeatureClassId?: string | undefined;
+  /** Ability categories (`'ex' | 'su' | 'sp'`) of `suppressFeatureClassId` suppressed while violated (`M209`). */
+  readonly suppressFeatureCategories?: ReadonlyArray<'ex' | 'su' | 'sp'> | undefined;
+  /** Whether Cleric granted domain powers and domain spell access are suppressed while violated (`M209`). */
+  readonly suppressDomains?: boolean | undefined;
 }
 
 /**

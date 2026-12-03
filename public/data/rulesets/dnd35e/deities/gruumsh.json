@@ -1,0 +1,171 @@
+{
+  "gruumsh": {
+    "id": "gruumsh",
+    "name": "Gruumsh",
+    "title": "One-Eye, He Who Never Sleeps",
+    "description": "Chief orc deity of strength, conquest, survival, and territory.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "CE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "chaos",
+      "evil",
+      "strength",
+      "war"
+    ],
+    "favoredWeaponId": "spear",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "race:orc": 55,
+      "race:half_orc": 35,
+      "corpse": 50,
+      "category:weapon": 45,
+      "alignment:evil": 30,
+      "deity:erythnul": 20,
+      "deity:corellon_larethian": -95,
+      "deity:moradin": -90,
+      "race:elf": -85,
+      "race:dwarf": -80
+    },
+    "tabooTags": [
+      "peace",
+      "elven"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "gruumsh_conquest",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "murder",
+          "pillage"
+        ],
+        "favorDelta": 20,
+        "whisperText": "The Unsleeping Eye burns with fierce approval of your conquest."
+      },
+      {
+        "id": "gruumsh_cowardice",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "mercy",
+          "charity"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "A thunderous growl condemns your weakness before the weak."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "attack",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:gruumsh_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "attack",
+            "value": 2,
+            "bonusType": "profane"
+          },
+          {
+            "targetStat": "damage",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:gruumsh_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.4,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.8,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 15,
+          "damageType": "piercing",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 35,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 300,
+      "penanceDebtAdded": 80,
+      "consequences": [
+        {
+          "type": "damage",
+          "amount": 12,
+          "damageType": "piercing",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "gruumsh_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "A single bloodshot eye flares in the smoke as Gruumsh claims your trophy."
+        ]
+      },
+      {
+        "id": "gruumsh_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Iron-hard wrath surges through your muscles, driving away pain."
+        ]
+      }
+    ]
+  }
+}

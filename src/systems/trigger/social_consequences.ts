@@ -29,6 +29,7 @@ import { composeProceduralDialogueLine } from '../social/procedural_dialogue.ts'
 import { executeSocialAction } from '../social/social_action_executor.ts';
 import { adjustDirectedSocialAxis, getDirectedSocialAxes } from '../social/social_graph.system.ts';
 import { evaluateWitnessedDeed } from '../reputation.system.ts';
+import { performClergyAtonementRite } from '../religion.system.ts';
 
 const D20_MIN_ROLL = 1;
 const D20_MAX_ROLL = 20;
@@ -512,6 +513,43 @@ export const socialConsequences = {
       activeDialogue: {
         ...nextState.activeDialogue,
         ...(res.reason ? { textOverride: res.reason } : {})
+      }
+    };
+  },
+
+  perform_atonement: (
+    state: GameState,
+    event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'perform_atonement' }>
+  ): GameState => {
+    const penitentId =
+      (consequence.targetId !== undefined
+        ? resolveConsequenceTargetEntityId(event, consequence.targetId)
+        : undefined) ??
+      consequence._playerEntityId ??
+      consequence.entityId ??
+      getPlayerEntityId(state);
+    const clergyId = consequence._npcEntityId ?? state.activeDialogue?.npcEntityId;
+    if (penitentId === undefined || clergyId === undefined) {
+      return state;
+    }
+
+    const res = performClergyAtonementRite(state, clergyId, penitentId);
+    const nextState = res.state;
+    if (!nextState.activeDialogue) {
+      return nextState;
+    }
+
+    const tree = resolveDialogueTree(nextState, nextState.activeDialogue.treeId, clergyId);
+    const returnNodeId = res.success
+      ? (tree?.startNodeId ?? nextState.activeDialogue.currentNodeId)
+      : nextState.activeDialogue.currentNodeId;
+    return {
+      ...nextState,
+      activeDialogue: {
+        ...nextState.activeDialogue,
+        currentNodeId: returnNodeId,
+        textOverride: res.message
       }
     };
   }

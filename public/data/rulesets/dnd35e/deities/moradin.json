@@ -1,0 +1,186 @@
+{
+  "moradin": {
+    "id": "moradin",
+    "name": "Moradin",
+    "title": "The Soul Forger, Dwarf-Father",
+    "description": "Dwarven deity of dwarves, creation, smithing, protection, metalcraft, and stonework.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "LG",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "earth",
+      "good",
+      "law",
+      "protection"
+    ],
+    "favoredWeaponId": "warhammer",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "race:dwarf": 55,
+      "metal": 50,
+      "earth": 45,
+      "gem": 45,
+      "category:armor": 40,
+      "category:weapon": 40,
+      "alignment:lawful": 35,
+      "alignment:good": 35,
+      "deity:heironeous": 35,
+      "deity:garl_glittergold": 25,
+      "deity:yondalla": 25,
+      "deity:gruumsh": -90,
+      "race:orc": -75,
+      "race:goblin": -70,
+      "type:giant": -65
+    },
+    "tabooTags": [
+      "corpse",
+      "shoddy",
+      "betrayal"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "moradin_honor",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "oath_keep",
+          "charity",
+          "quest_complete"
+        ],
+        "favorDelta": 20,
+        "whisperText": "The ringing strike of an unseen hammer echoes with Moradin's blessing."
+      },
+      {
+        "id": "moradin_betrayal",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "oath_breach",
+          "betrayal",
+          "theft",
+          "murder"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "The stone beneath your feet groans as the Soul Forger judges your dishonor."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "ac",
+            "value": 1,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_fortitude",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:moradin_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "ac",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_fortitude",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:moradin_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.45,
+          "cureStatusIds": [
+            "poisoned"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.9,
+          "cureStatusIds": [
+            "poisoned",
+            "fatigued"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 55,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 14,
+          "damageType": "fire",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 35,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 300,
+      "penanceDebtAdded": 75,
+      "consequences": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "moradin_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Forge-fire erupts across the anvil-altar, smelting your offering in sacred flame."
+        ]
+      },
+      {
+        "id": "moradin_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "The warmth of the Soul Forge tempers your flesh like dwarven steel."
+        ]
+      }
+    ]
+  }
+}

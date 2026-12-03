@@ -1,0 +1,164 @@
+{
+  "kord": {
+    "id": "kord",
+    "name": "Kord",
+    "title": "The Brawler",
+    "description": "Deity of athletics, sports, brawling, strength, and courage.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "CG",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "chaos",
+      "good",
+      "luck",
+      "strength"
+    ],
+    "favoredWeaponId": "greatsword",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "strength": 55,
+      "category:weapon": 45,
+      "food": 35,
+      "alignment:chaotic": 30,
+      "alignment:good": 30,
+      "deity:pelor": 25,
+      "deity:hextor": -75,
+      "type:undead": -50
+    },
+    "tabooTags": [
+      "poison",
+      "cowardice"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "kord_courage",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "charity",
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Thunder rumbles like a hearty slap on the back from the Brawler."
+      },
+      {
+        "id": "kord_cowardly_poison",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "poison_use",
+          "slavery",
+          "torture"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "Stormclouds gather overhead as Kord scorns underhanded cowardice."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "damage",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:kord_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "damage",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_fortitude",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:kord_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.45,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.85,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 12,
+          "damageType": "electricity",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 30,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 220,
+      "penanceDebtAdded": 55,
+      "consequences": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 40,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "kord_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "A booming clap of thunder shakes the altar as Kord accepts your offering."
+        ]
+      },
+      {
+        "id": "kord_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Brawny storm-strength surges through your limbs."
+        ]
+      }
+    ]
+  }
+}

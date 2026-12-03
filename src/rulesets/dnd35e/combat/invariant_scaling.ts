@@ -8,7 +8,14 @@ import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { appendSourcePath } from '../modifiers.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
-import type { AbilityId, DnD35EntityData, StatModifier, TemporaryDamageReductionEntry } from '../types/dnd35e.types.ts';
+import { collectClassFeaturesUpToLevel } from '../progression.ts';
+import type {
+  AbilityId,
+  DnD35Alignment,
+  DnD35EntityData,
+  StatModifier,
+  TemporaryDamageReductionEntry
+} from '../types/dnd35e.types.ts';
 import type { DnD35InvariantProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 /** Canonical default ability score enhancement order for VoP-style tiered bonuses. */
@@ -27,6 +34,9 @@ export const ENERGY_RESISTANCE_STAT_PREFIX = 'energy_resistance:';
 /** Default sourcePath prefix marking temporary DR granted by HD-tiered feats. */
 export const FEAT_HD_DR_SOURCE_PREFIX = 'feat:hd_dr:';
 
+/** Prefix placed in `suppressedBundleIds` when a class's spellcasting is suppressed by a broken invariant track. */
+export const SUPPRESSED_CASTING_PREFIX = 'casting:';
+
 /** Collected declarative invariant profile plus its owning content descriptor. */
 export interface CollectedInvariantProfile {
   readonly profile: DnD35InvariantProfile;
@@ -41,6 +51,118 @@ export interface SyncedHdTieredFeatGrants {
   readonly statModifiers: ReadonlyArray<StatModifier>;
   readonly grantedTags: ReadonlyArray<string>;
   readonly temporaryDamageReductions: ReadonlyArray<TemporaryDamageReductionEntry>;
+}
+
+const ALIGNMENT_GRID_COORDS: Readonly<Record<DnD35Alignment, { readonly lc: number; readonly ge: number }>> = {
+  LG: { lc: -1, ge: -1 },
+  NG: { lc: 0, ge: -1 },
+  CG: { lc: 1, ge: -1 },
+  LN: { lc: -1, ge: 0 },
+  N: { lc: 0, ge: 0 },
+  CN: { lc: 1, ge: 0 },
+  LE: { lc: -1, ge: 1 },
+  NE: { lc: 0, ge: 1 },
+  CE: { lc: 1, ge: 1 }
+};
+
+/**
+ * Checks whether `actorAlignment` is within one step of `targetAlignment` on the 9-point D&D 3.5e
+ * Law-Chaos / Good-Evil grid (Manhattan distance <= 1, i.e., identical or orthogonally adjacent).
+ */
+export function isAlignmentWithinOneStep(
+  actorAlignment: DnD35Alignment | undefined,
+  targetAlignment: DnD35Alignment | undefined
+): boolean {
+  if (!actorAlignment || !targetAlignment) return true;
+  const a = ALIGNMENT_GRID_COORDS[actorAlignment];
+  const b = ALIGNMENT_GRID_COORDS[targetAlignment];
+  if (!a || !b) return true;
+  return Math.abs(a.lc - b.lc) + Math.abs(a.ge - b.ge) <= 1;
+}
+
+/**
+ * Returns the canonical spell/effect alignment descriptors (`'chaotic' | 'evil' | 'good' | 'lawful'`)
+ * opposed to a given 9-point alignment per PHB p. 33 ("Chaotic, Evil, Good, and Lawful Spells").
+ */
+export function getOpposedAlignmentDescriptors(alignment: DnD35Alignment | string | undefined): ReadonlyArray<string> {
+  if (!alignment || alignment === 'N') return [];
+  const opposed: string[] = [];
+  if (alignment.startsWith('L')) opposed.push('chaotic', 'chaos');
+  if (alignment.startsWith('C')) opposed.push('lawful', 'law');
+  if (alignment.endsWith('G')) opposed.push('evil');
+  if (alignment.endsWith('E')) opposed.push('good');
+  return opposed;
+}
+
+/**
+ * Computes all bundle, feature, domain, pool, and casting token IDs suppressed when `profile` is violated.
+ */
+export function computeInvariantProfileSuppressionTokens(
+  dndData: DnD35EntityData,
+  sysContent: Readonly<DnD35SystemContent> | undefined,
+  profile: DnD35InvariantProfile | undefined,
+  trackId: string,
+  ownerId?: string,
+  sourcePathPrefix?: string
+): ReadonlyArray<string> {
+  const tokens = new Set<string>([trackId]);
+  if (ownerId) tokens.add(ownerId);
+  if (sourcePathPrefix) {
+    const prefixParts = sourcePathPrefix.split(':');
+    if (prefixParts.length > 1 && prefixParts[1]) {
+      tokens.add(prefixParts[1].split('/')[0]!);
+    }
+  }
+  if (!profile) return Array.from(tokens);
+
+  if (profile.suppressCastingClassId) {
+    tokens.add(`${SUPPRESSED_CASTING_PREFIX}${profile.suppressCastingClassId}`);
+  }
+
+  if (profile.suppressFeatureClassId && sysContent?.classes) {
+    const classDef = sysContent.classes[profile.suppressFeatureClassId];
+    if (classDef) {
+      const allowedCats = profile.suppressFeatureCategories;
+      for (const [fid, detail] of Object.entries(classDef.featureDetails)) {
+        if (
+          !allowedCats ||
+          allowedCats.length === 0 ||
+          (allowedCats as ReadonlyArray<string>).includes(detail.category)
+        ) {
+          tokens.add(fid);
+          if (detail.resourcePool?.poolId) {
+            tokens.add(detail.resourcePool.poolId);
+          }
+        }
+      }
+    }
+  }
+
+  if (profile.suppressDomains === true) {
+    for (const domId of dndData.domains ?? []) {
+      tokens.add(domId);
+      const domDef = sysContent?.domains?.[domId];
+      if (domDef?.grantedPowerBundle?.bundleId) {
+        tokens.add(domDef.grantedPowerBundle.bundleId);
+      }
+      if (domDef?.resourcePool?.poolId) {
+        tokens.add(domDef.resourcePool.poolId);
+      }
+      if (domDef?.grantedPowerBundle?.resourcePool?.poolId) {
+        tokens.add(domDef.grantedPowerBundle.resourcePool.poolId);
+      }
+    }
+  }
+
+  return Array.from(tokens);
+}
+
+/**
+ * Checks whether spellcasting for `classId` is currently suppressed on `dndData`.
+ */
+export function isClassCastingSuppressed(dndData: DnD35EntityData, classId: string): boolean {
+  const suppressed = dndData.suppressedBundleIds ?? [];
+  return suppressed.includes(`${SUPPRESSED_CASTING_PREFIX}${classId}`);
 }
 
 /**
@@ -96,7 +218,13 @@ export function collectActorInvariantProfiles(
     if (track.levels <= 0) continue;
     const classDef = sysContent.classes?.[track.trackId];
     if (!classDef) continue;
-    for (const fid of dndData.activeClassFeatures ?? []) {
+    const featureIds = Array.from(
+      new Set([
+        ...collectClassFeaturesUpToLevel(classDef, track.levels, dndData.selectedAcfs ?? []),
+        ...(dndData.activeClassFeatures ?? [])
+      ])
+    );
+    for (const fid of featureIds) {
       const detail = classDef.featureDetails[fid];
       if (!detail?.invariantProfile || seenTrackIds.has(detail.invariantProfile.trackId)) continue;
       seenTrackIds.add(detail.invariantProfile.trackId);

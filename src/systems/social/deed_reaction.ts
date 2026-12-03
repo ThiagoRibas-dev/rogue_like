@@ -83,7 +83,15 @@ export function matchesDeedReactionRule(
     return false;
   }
 
-  const deedSet = new Set(deedTags);
+  const deedSet = new Set<string>();
+  for (const dt of deedTags) {
+    deedSet.add(dt);
+    if (dt.startsWith('act:')) {
+      deedSet.add(dt.slice(4));
+    } else {
+      deedSet.add(`act:${dt}`);
+    }
+  }
   const effectSet = new Set(effectTags);
   const targetSet = new Set(targetTags);
 

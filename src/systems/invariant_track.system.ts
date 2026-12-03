@@ -83,7 +83,8 @@ export function markInvariantTrackViolated(
   state: GameState,
   entityId: EntityId,
   trackId: string,
-  reason: string
+  reason: string,
+  options?: { readonly requiresAtonement?: boolean | undefined }
 ): { readonly state: GameState; readonly newlyViolated: boolean } {
   const existing = getComponent(state, entityId, ComponentType.InvariantTrack) as InvariantTrackComponent | undefined;
   const target = existing?.tracks.find((t) => t.trackId === trackId);
@@ -91,16 +92,25 @@ export function markInvariantTrackViolated(
     return { state, newlyViolated: false };
   }
 
-  const nextTracks = existing.tracks.map((t) =>
-    t.trackId === trackId
-      ? {
-          ...t,
-          status: 'violated' as const,
-          violatedAtTurn: state.globalTurn,
-          violationReason: reason
-        }
-      : t
-  );
+  const nextTracks = existing.tracks.map((t) => {
+    if (t.trackId !== trackId) return t;
+    if (options?.requiresAtonement === true) {
+      const { lockedUntilTurn: _dropLock, ...rest } = t;
+      return {
+        ...rest,
+        status: 'violated' as const,
+        requiresAtonement: true,
+        violatedAtTurn: state.globalTurn,
+        violationReason: reason
+      };
+    }
+    return {
+      ...t,
+      status: 'violated' as const,
+      violatedAtTurn: state.globalTurn,
+      violationReason: reason
+    };
+  });
   let nextState = addComponent(state, entityId, { type: ComponentType.InvariantTrack, tracks: nextTracks });
   if (target.onBreakApplyStatusId) {
     nextState = applyStatusEffect(
@@ -159,8 +169,12 @@ export function atoneInvariantTrack(
 
   const nextTracks = existing.tracks.map((t) => {
     if (t.trackId !== trackId) return t;
-    const { violatedAtTurn: _vt, violationReason: _vr, ...rest } = t;
-    return { ...rest, status: 'active' as const };
+    const { violatedAtTurn: _vt, violationReason: _vr, lockedUntilTurn: _lu, ...rest } = t;
+    return {
+      ...rest,
+      status: 'active' as const,
+      requiresAtonement: t.gearViolationCooldownHours !== undefined ? false : t.requiresAtonement
+    };
   });
   let nextState = addComponent(state, entityId, { type: ComponentType.InvariantTrack, tracks: nextTracks });
   const actorName = resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`);
@@ -201,14 +215,17 @@ export function evaluateDeedAgainstInvariantTracks(state: GameState, deed: DeedE
         nextState,
         deed.actorId,
         track.trackId,
-        `Committed forbidden act (${matchedTag})`
+        `Committed forbidden act (${matchedTag})`,
+        { requiresAtonement: true }
       ).state;
     }
   }
 
   const rulesetBreaches = getActiveRuleset(nextState)?.evaluateDeedAgainstInvariants?.(nextState, deed) ?? [];
   for (const breach of rulesetBreaches) {
-    nextState = markInvariantTrackViolated(nextState, deed.actorId, breach.trackId, breach.reason).state;
+    nextState = markInvariantTrackViolated(nextState, deed.actorId, breach.trackId, breach.reason, {
+      requiresAtonement: true
+    }).state;
   }
 
   return nextState;

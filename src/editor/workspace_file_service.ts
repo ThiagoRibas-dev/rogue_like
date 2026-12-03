@@ -51,6 +51,7 @@ const CAMPAIGN_FILES: ReadonlyArray<{
   { key: 'dialoguePools', filename: 'dialogue_pools.json', optional: true },
   { key: 'bondTypes', filename: 'bond_types.json', optional: true },
   { key: 'lawProfiles', filename: 'law_profiles.json', optional: true },
+  { key: 'deities', filename: 'deities.json', optional: true },
   { key: 'knowledgePropagation', filename: 'knowledge_propagation.json', optional: true },
   { key: 'rumorPropagation', filename: 'rumor_propagation.json', optional: true },
   { key: 'nemesisHierarchies', filename: 'nemesis_hierarchies.json', optional: true },

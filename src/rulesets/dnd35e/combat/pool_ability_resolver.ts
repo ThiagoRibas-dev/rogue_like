@@ -1033,6 +1033,21 @@ export function executeDnD35eResourcePoolAbility(
   const label = entry?.label ?? resolvedDesc?.label ?? poolId.replace(/_/g, ' ');
   const normalizedId = poolId.toLowerCase();
   const actionCost = resolveResourcePoolActionCost(poolId, entry, sysContent);
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+
+  if (
+    suppressedIds.includes(poolId) ||
+    suppressedIds.includes(normalizedId) ||
+    (resolvedDesc?.owningClassId !== undefined && suppressedIds.includes(`casting:${resolvedDesc.owningClassId}`))
+  ) {
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Suppressed',
+        logMessage: `Cannot use ${label}: ability is currently suppressed by a violated oath or patron code.`
+      }),
+      success: false
+    };
+  }
 
   if (poolAction?.kind === 'immediate_self_status') {
     return executeImmediateSelfStatusReaction(state, actorId, {

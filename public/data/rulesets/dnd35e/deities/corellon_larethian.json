@@ -1,0 +1,178 @@
+{
+  "corellon_larethian": {
+    "id": "corellon_larethian",
+    "name": "Corellon Larethian",
+    "title": "Creator of the Elves, The Protector",
+    "description": "Elven deity of magic, music, arts, crafts, war, and the elven race.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "CG",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "chaos",
+      "good",
+      "protection",
+      "war"
+    ],
+    "favoredWeaponId": "longsword",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "race:elf": 45,
+      "race:half_elf": 25,
+      "magic": 35,
+      "art": 40,
+      "category:weapon": 25,
+      "alignment:good": 30,
+      "deity:ehlonna": 30,
+      "deity:pelor": 20,
+      "deity:gruumsh": -90,
+      "race:orc": -65,
+      "type:undead": -50
+    },
+    "tabooTags": [
+      "corpse",
+      "tainted",
+      "evil"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "corellon_charity",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "charity",
+          "mercy",
+          "protection"
+        ],
+        "favorDelta": 15,
+        "whisperText": "Starlight glimmers warmly in your peripheral vision."
+      },
+      {
+        "id": "corellon_cruelty",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "murder",
+          "torture",
+          "slavery"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "A chill wind carries the sorrowful dissonance of Corellon's displeasure."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "attack",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:corellon_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "attack",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_reflex",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:corellon_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.4,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.85,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 12,
+          "damageType": "force",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 30,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 250,
+      "penanceDebtAdded": 60,
+      "consequences": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 45,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "corellon_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Crescent moonlight sweeps over the altar as your offering dissolves in silver sparks."
+        ]
+      },
+      {
+        "id": "corellon_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Elven starlight courses through your veins, mending your wounds."
+        ]
+      },
+      {
+        "id": "corellon_rebuke",
+        "category": "anathema_rebuke",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Searing starlight flashes from the crescent sigil, driving you back."
+        ]
+      }
+    ]
+  }
+}

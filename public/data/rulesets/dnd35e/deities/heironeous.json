@@ -1,0 +1,203 @@
+{
+  "heironeous": {
+    "id": "heironeous",
+    "name": "Heironeous",
+    "title": "The Invincible",
+    "description": "Deity of chivalry, justice, honor, war, daring, and valor.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "LG",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "good",
+      "law",
+      "war"
+    ],
+    "favoredWeaponId": "longsword",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "honor": 55,
+      "law": 45,
+      "good": 45,
+      "category:weapon": 35,
+      "category:armor": 35,
+      "metal": 25,
+      "alignment:lawful": 35,
+      "alignment:good": 35,
+      "deity:pelor": 35,
+      "deity:moradin": 35,
+      "deity:st_cuthbert": 25,
+      "deity:hextor": -100,
+      "deity:erythnul": -90,
+      "deity:nerull": -85,
+      "type:undead": -75,
+      "alignment:evil": -75
+    },
+    "tabooTags": [
+      "corpse",
+      "poison",
+      "tainted",
+      "evil"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "heironeous_valor",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "charity",
+          "mercy",
+          "oath_keep",
+          "quest_complete"
+        ],
+        "favorDelta": 20,
+        "whisperText": "A distant trumpet of silver resounds with Heironeous's approval."
+      },
+      {
+        "id": "heironeous_dishonor",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "murder",
+          "torture",
+          "betrayal",
+          "poison_use",
+          "oath_breach",
+          "theft"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "A crack of righteous thunder rebukes your dishonor."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "attack",
+            "value": 1,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:heironeous_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "attack",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "ac",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:heironeous_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.5,
+          "cureStatusIds": [
+            "shaken",
+            "frightened"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 30,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.9,
+          "cureStatusIds": [
+            "shaken",
+            "frightened",
+            "poisoned"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 60,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 15,
+          "damageType": "electricity",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 40,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 300,
+      "penanceDebtAdded": 75,
+      "consequences": [
+        {
+          "type": "damage",
+          "amount": 12,
+          "damageType": "electricity",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "heironeous_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "A bolt of clean silver lightning sanctifies and claims your offering."
+        ]
+      },
+      {
+        "id": "heironeous_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Clarion resolve and righteous vigor fill your chest."
+        ]
+      }
+    ]
+  }
+}

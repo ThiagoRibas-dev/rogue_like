@@ -68,7 +68,31 @@
         "id": "nature_sense",
         "name": "Nature Sense",
         "category": "ex",
-        "description": "+2 bonus on Knowledge (nature) and Survival checks."
+        "description": "+2 bonus on Knowledge (nature) and Survival checks.",
+        "invariantProfile": {
+          "trackId": "druid_oath",
+          "atoneable": true,
+          "requiresAtonement": false,
+          "allowedAlignments": [
+            "NG",
+            "LN",
+            "N",
+            "CN",
+            "NE"
+          ],
+          "gearViolationCooldownHours": 24,
+          "watchedRules": [
+            "alignment_must_match_allowed",
+            "no_metal_armor_or_shield",
+            "no_nature_desecration"
+          ],
+          "suppressCastingClassId": "druid",
+          "suppressFeatureClassId": "druid",
+          "suppressFeatureCategories": [
+            "su",
+            "sp"
+          ]
+        }
       },
       "woodland_stride": {
         "id": "woodland_stride",

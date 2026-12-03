@@ -8030,6 +8030,23 @@
       "Never hardcode instant Guard hostility on failed bribes; emit opinion/axis/deed shifts and let resolveEffectiveActorAttitude evaluate contextually.",
       "Never mutate GameState.bounties outside crime.system.ts."
     ]
+  },
+  "src/systems/social/tag_affinity.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Pure Tier 1 Single-Point-of-Contact (SPOC) scoring item and actor tags against shared tagAffinities (-100..+100) and tabooTags profiles for both NPC gift evaluation and Elona/Elin altar offerings, plus inter-deity relation polarity lookup.",
+    "canonicalEntryPoints": [
+      "collectItemAffinityTags",
+      "evaluateItemTagAffinity",
+      "evaluateDeityRelationPolarity"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure item tag collection, tagAffinities/tabooTags scoring, and inter-deity relation polarity evaluation.",
+      "excludes": "Inventory item consumption, piety mutation, or opinion modifier storage."
+    },
+    "antiPatterns": [
+      "Never duplicate item tag affinity scoring between social_action_executor.ts and religion.system.ts; always call evaluateItemTagAffinity."
+    ]
   }
 }
 

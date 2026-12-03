@@ -43,7 +43,8 @@ import {
   SocialActionDefinitionSchema,
   DialogueSnippetRuleSchema,
   BondTypeDefinitionSchema,
-  LawProfileDefinitionSchema
+  LawProfileDefinitionSchema,
+  DeityDefinitionSchema
 } from './campaign/social.ts';
 
 import {
@@ -108,6 +109,7 @@ export const CampaignDataSchema = z.object({
   dialoguePools: z.record(z.string(), DialogueSnippetRuleSchema).default({}),
   bondTypes: z.record(z.string(), BondTypeDefinitionSchema).default({}),
   lawProfiles: z.record(z.string(), LawProfileDefinitionSchema).default({}),
+  deities: z.record(z.string(), DeityDefinitionSchema).default({}),
   nemesisHierarchies: z.record(z.string(), NemesisHierarchySchema).default({}),
   knowledgePropagation: z.array(KnowledgePropagationRuleSchema).default([]),
   rumorPropagation: z.array(RumorPropagationRuleSchema).default([]),

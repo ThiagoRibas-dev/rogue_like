@@ -1,0 +1,167 @@
+{
+  "olidammara": {
+    "id": "olidammara",
+    "name": "Olidammara",
+    "title": "The Laughing Rogue",
+    "description": "Deity of music, revels, wine, rogues, humor, and tricks.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "CN",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "chaos",
+      "luck",
+      "trickery"
+    ],
+    "favoredWeaponId": "rapier",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "food": 45,
+      "drink": 55,
+      "gold": 40,
+      "gem": 40,
+      "alignment:chaotic": 35,
+      "deity:fharlanghn": 20,
+      "deity:st_cuthbert": -65,
+      "deity:hextor": -70
+    },
+    "tabooTags": [
+      "shackles",
+      "corpse"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "olidammara_audacity",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "theft",
+          "mercy",
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "A phantom lute chord strums in amusement at your audacity."
+      },
+      {
+        "id": "olidammara_tyranny",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "slavery",
+          "torture"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "The music dies away as the Laughing Rogue frowns upon joyless cruelty."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "sleight_of_hand",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "bluff",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:olidammara_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "sleight_of_hand",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "bluff",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_reflex",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:olidammara_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.4,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.85,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 30,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 200,
+      "penanceDebtAdded": 50,
+      "consequences": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 40,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "olidammara_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "With the clink of an unseen goblet, your offering disappears in a wink."
+        ]
+      },
+      {
+        "id": "olidammara_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "A heady warmth like vintage wine restores your luck and spirit."
+        ]
+      }
+    ]
+  }
+}

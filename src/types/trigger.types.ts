@@ -132,14 +132,21 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     type: z.literal('apply_status'),
     statusId: z.string(),
     duration: z.number().int().positive().optional(),
-    targetId: z.string().optional()
+    targetId: z.string().optional(),
+    target: z.string().optional()
   }),
   z.object({
     type: z.literal('remove_entity'),
     targetId: z.string().optional()
   }),
   z.object({ type: z.literal('run_script'), scriptCode: z.string() }),
-  z.object({ type: z.literal('damage'), targetId: z.string(), amount: z.number() }),
+  z.object({
+    type: z.literal('damage'),
+    targetId: z.string().optional(),
+    target: z.string().optional(),
+    amount: z.number(),
+    damageType: z.string().optional()
+  }),
   z.object({ type: z.literal('spawn_clue'), message: z.string().optional() }),
   z.object({ type: z.literal('grant_quest'), targetId: z.string().optional(), questId: z.string().optional() }),
   z.object({ type: z.literal('complete_quest'), targetId: z.string().optional(), questId: z.string().optional() }),
@@ -318,6 +325,18 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     type: z.literal('resolve_bounty'),
     mode: z.enum(['pay_fine', 'bribe', 'serve_jail']),
     jurisdictionId: z.string().optional()
+  }),
+  z.object({
+    type: z.literal('heal'),
+    targetId: z.string().optional(),
+    target: z.string().optional(),
+    amount: z.number().int().nonnegative().optional(),
+    ratio: z.number().min(0).max(1).optional(),
+    cureStatusIds: z.array(z.string().min(1)).optional()
+  }),
+  z.object({
+    type: z.literal('perform_atonement'),
+    targetId: z.string().optional()
   })
 ]);
 

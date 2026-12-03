@@ -1,0 +1,159 @@
+{
+  "fharlanghn": {
+    "id": "fharlanghn",
+    "name": "Fharlanghn",
+    "title": "Dweller on the Horizon",
+    "description": "Deity of horizons, distance, travel, and roads.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "N",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "luck",
+      "protection",
+      "travel"
+    ],
+    "favoredWeaponId": "quarterstaff",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "travel": 50,
+      "food": 35,
+      "category:boots": 45,
+      "alignment:neutral": 25,
+      "deity:olidammara": 20
+    },
+    "tabooTags": [
+      "shackles",
+      "corpse"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "fharlanghn_hospitality",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "charity",
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "A fresh breeze from an open road urges your steps onward."
+      },
+      {
+        "id": "fharlanghn_imprisonment",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "slavery"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "Your boots feel leaden as the Dweller on the Horizon frowns upon bondage."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "survival",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:fharlanghn_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "survival",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_reflex",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:fharlanghn_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.4,
+          "cureStatusIds": [
+            "fatigued"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.85,
+          "cureStatusIds": [
+            "fatigued",
+            "exhausted"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 30,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 200,
+      "penanceDebtAdded": 50,
+      "consequences": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 40,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "fharlanghn_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Dust swirls in a miniature whirlwind, carrying your road-offering toward the horizon."
+        ]
+      },
+      {
+        "id": "fharlanghn_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "The weariness of the road lifts from your shoulders."
+        ]
+      }
+    ]
+  }
+}

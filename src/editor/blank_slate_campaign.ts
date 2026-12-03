@@ -284,6 +284,7 @@ export function createBlankSlateCampaign(
     dialoguePools: {},
     bondTypes: {},
     lawProfiles: {},
+    deities: {},
     nemesisHierarchies: {},
     knowledgePropagation: [],
     rumorPropagation: [],

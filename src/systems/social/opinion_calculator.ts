@@ -23,6 +23,8 @@ import {
   DEFAULT_PREFERENCE_EXCLUDED_ATTRACTION_PENALTY,
   DEFAULT_PREFERENCE_TABOO_OPINION_PENALTY,
   DEFAULT_VALUES_COMPATIBILITY_MAX_OPINION,
+  DEITY_CLERGY_OPINION_AFFINITY_WEIGHT,
+  DEITY_DEVOUT_OPINION_AFFINITY_WEIGHT,
   FACET_COMPATIBILITY_BASE_WEIGHT,
   FACET_COMPATIBILITY_PROMINENCE_WEIGHT,
   GRUDGE_FORGIVENESS_OPINION_THRESHOLD,
@@ -69,7 +71,7 @@ import {
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { SocialInsightAccessResult } from '../../types/ruleset.types.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
-import { classifyDeityFavorTier } from '../religion.system.ts';
+import { classifyDeityFavorTier, resolveDeityDefinition } from '../religion.system.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
 import {
   evaluateOpinionModifierValue,
@@ -232,6 +234,11 @@ export function collectActorSocialTags(state: Readonly<GameState>, entityId: Ent
         tagSet.add(`facet:${facetKey}`);
       }
     }
+  }
+
+  const cartridgeSemanticTags = getActiveRuleset(state as GameState)?.projectActorSemanticTags?.(state, entityId) ?? [];
+  for (const tag of cartridgeSemanticTags) {
+    tagSet.add(tag);
   }
 
   return Array.from(tagSet);
@@ -643,6 +650,62 @@ export function computeDirectedOpinion(
         category: 'religion'
       });
       rawSum += pietyDelta;
+    }
+  }
+
+  if (observerRel?.deityOrPatronId) {
+    const observerDeity = resolveDeityDefinition(state, observerRel.deityOrPatronId);
+    if (observerDeity) {
+      const observerTags = collectActorSocialTags(state, observerId);
+      const isClergyObserver =
+        observerTags.includes('clergy') ||
+        observerTags.includes('role:clergy') ||
+        observerTags.includes('priest') ||
+        observerTags.includes('acolyte') ||
+        observerTags.includes('temple') ||
+        observerTags.includes('occupation:clergy') ||
+        observerTags.includes('occupation:priest') ||
+        observerTags.includes('occupation:cleric');
+      const observerFavorTier = classifyDeityFavorTier(observerRel);
+      const isDevoutObserver = observerFavorTier === 'favored' || observerFavorTier === 'chosen';
+
+      if (isClergyObserver || isDevoutObserver) {
+        const affinityWeight = isClergyObserver
+          ? DEITY_CLERGY_OPINION_AFFINITY_WEIGHT
+          : DEITY_DEVOUT_OPINION_AFFINITY_WEIGHT;
+        const targetTags = collectActorSocialTags(state, targetId);
+        const deityTabooSet = new Set(observerDeity.tabooTags);
+        const sameDeityTag = `deity:${observerDeity.id}`;
+
+        for (const tag of targetTags) {
+          if (tag === sameDeityTag) continue;
+          const affinity = observerDeity.tagAffinities[tag];
+          if (affinity !== undefined && Math.abs(affinity) >= SOCIAL_AXIS_EPSILON) {
+            const delta = roundContribution(affinity * affinityWeight);
+            if (Math.abs(delta) >= SOCIAL_AXIS_EPSILON) {
+              breakdown.push({
+                sourceId: `deity_affinity:${tag}`,
+                label:
+                  delta > 0
+                    ? `${observerDeity.name} favors ${formatReadableIdentifier(tag)}`
+                    : `${observerDeity.name} opposes ${formatReadableIdentifier(tag)}`,
+                value: delta,
+                category: 'religion'
+              });
+              rawSum += delta;
+            }
+          }
+          if (deityTabooSet.has(tag)) {
+            breakdown.push({
+              sourceId: `deity_taboo:${tag}`,
+              label: `Anathema to ${observerDeity.name} (${formatReadableIdentifier(tag)})`,
+              value: DEFAULT_PREFERENCE_TABOO_OPINION_PENALTY,
+              category: 'religion'
+            });
+            rawSum += DEFAULT_PREFERENCE_TABOO_OPINION_PENALTY;
+          }
+        }
+      }
     }
   }
 

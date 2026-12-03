@@ -1,0 +1,159 @@
+{
+  "garl_glittergold": {
+    "id": "garl_glittergold",
+    "name": "Garl Glittergold",
+    "title": "The Joker, The Watchful Protector",
+    "description": "Gnome deity of protection, humor, trickery, gemcutting, and gnomes.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "NG",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "good",
+      "protection",
+      "trickery"
+    ],
+    "favoredWeaponId": "battleaxe",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "race:gnome": 50,
+      "gem": 55,
+      "gold": 40,
+      "alignment:good": 30,
+      "deity:moradin": 25,
+      "deity:yondalla": 30,
+      "race:kobold": -70,
+      "race:goblin": -50,
+      "type:undead": -50
+    },
+    "tabooTags": [
+      "corpse",
+      "evil"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "garl_protection",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "charity",
+          "mercy",
+          "protection"
+        ],
+        "favorDelta": 15,
+        "whisperText": "A distant chuckle and the glint of gold reward your clever kindness."
+      },
+      {
+        "id": "garl_cruelty",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "murder",
+          "torture",
+          "slavery"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "The mirth fades from the air as Garl Glittergold condemns your malice."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "ac",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:garl_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "ac",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "hide",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:garl_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.45,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.85,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 30,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 220,
+      "penanceDebtAdded": 55,
+      "consequences": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 40,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "garl_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "With a playful pop of golden sparks, your offering vanishes from the stone."
+        ]
+      },
+      {
+        "id": "garl_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Golden light facets around you like a cut gemstone, shielding and restoring you."
+        ]
+      }
+    ]
+  }
+}

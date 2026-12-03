@@ -7,6 +7,7 @@ import {
   type CharacterCreationDraft,
   validateSpecialistSchoolSelection
 } from '../../../../rulesets/dnd35e/character_builder.ts';
+import { isAlignmentWithinOneStep } from '../../../../rulesets/dnd35e/combat/invariant_scaling.ts';
 import { getCanonicalBaseWeapons } from '../../../../rulesets/dnd35e/equipment_physics.ts';
 import type { DnD35SpellSchool } from '../../../../rulesets/dnd35e/types/dnd35e.types.ts';
 import type {
@@ -47,6 +48,13 @@ export function CharBuilderClassOptions({
   onUpdateDraft
 }: CharBuilderClassOptionsProps): JSX.Element {
   const hasClericDomains = activeFeatures.includes('cleric_domains') || activeFeatures.includes('deity_domains');
+  const checksDeityAlignment =
+    hasClericDomains ||
+    activeFeatures.some(
+      (fId) =>
+        activeCls.featureDetails[fId]?.invariantProfile?.watchedRules.includes('deity_alignment_within_one_step') ===
+        true
+    );
   const hasArcaneSpec = activeFeatures.includes('arcane_school_specialization');
   const grantsFamiliar =
     hasArcaneSpec ||
@@ -67,54 +75,113 @@ export function CharBuilderClassOptions({
   const companions = Object.values(sys.races ?? {}).filter((r) => r.companionTags?.includes('animal_companion'));
   const enemyTypes = Object.keys(sys.creatureTypes ?? {});
   const weapons = getCanonicalBaseWeapons(sys);
-  const curWpn = draft.deityFavoredWeaponId ?? 'longsword';
+  const deities = Object.values(sys.deities ?? {});
+  const selectedDeity = draft.deityId ? sys.deities?.[draft.deityId] : undefined;
+  const curWpn = draft.deityFavoredWeaponId ?? selectedDeity?.favoredWeaponId ?? 'longsword';
   const curFe = draft.favoredEnemyType ?? 'undead';
 
   return (
     <div className="ui-dnd-card-list">
+      {deities.length > 0 ? (
+        <>
+          <div className="ui-dnd-subbanner">
+            <span>Patron Deity / Ideal</span>
+            {selectedDeity ? (
+              <Badge tone="info">{`${selectedDeity.name} (${selectedDeity.deityAlignment})`}</Badge>
+            ) : (
+              <Badge tone="neutral">No Patron / Ideal</Badge>
+            )}
+          </div>
+          <div className="ui-dnd-chip-row">
+            <Chip
+              active={!draft.deityId}
+              onClick={() => {
+                const { deityId: _removedDeity, ...restDraft } = draft;
+                onUpdateDraft(restDraft);
+              }}
+            >
+              None / Ideal
+            </Chip>
+            {deities.map((deity) => {
+              const isSelected = draft.deityId === deity.id;
+              const alignCompatible =
+                !checksDeityAlignment ||
+                (deity.allowedAlignments && deity.allowedAlignments.length > 0
+                  ? deity.allowedAlignments.includes(draft.alignment)
+                  : deity.oneStepAlignmentRule === false ||
+                    isAlignmentWithinOneStep(draft.alignment, deity.deityAlignment));
+              return (
+                <Chip
+                  key={deity.id}
+                  active={isSelected}
+                  onClick={() => {
+                    const filteredDomains = hasClericDomains
+                      ? draft.domains.filter((domId) => deity.domains.includes(domId))
+                      : draft.domains;
+                    onUpdateDraft({
+                      ...draft,
+                      deityId: deity.id,
+                      domains: filteredDomains,
+                      ...(deity.favoredWeaponId !== undefined ? { deityFavoredWeaponId: deity.favoredWeaponId } : {})
+                    });
+                  }}
+                >
+                  {`${deity.name} (${deity.deityAlignment})${!alignCompatible ? ' ⚠' : ''}`}
+                </Chip>
+              );
+            })}
+          </div>
+        </>
+      ) : null}
+
       {hasClericDomains ? (
         <>
           <div className="ui-dnd-subbanner">
             <span>{`Cleric Domains (${draft.domains.length} / 2 selected)`}</span>
           </div>
           <div className="ui-dnd-card-list">
-            {Object.values(sys.domains).map((dom) => {
-              const chosen = draft.domains.includes(dom.id);
-              const alignAllowed = !dom.allowedAlignments || dom.allowedAlignments.includes(draft.alignment);
-              const alignNote = !alignAllowed ? ` [Alignment Mismatch: ${dom.allowedAlignments?.join('/')}]` : '';
-              return (
-                <button
-                  key={dom.id}
-                  type="button"
-                  disabled={!alignAllowed && !chosen}
-                  className={[
-                    'ui-dnd-list-row',
-                    chosen ? 'ui-dnd-list-row--selected' : '',
-                    !alignAllowed && !chosen ? 'ui-dnd-list-row--disabled' : ''
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  title={!alignAllowed ? `Requires alignment in: ${dom.allowedAlignments?.join(', ')}` : undefined}
-                  onClick={() => {
-                    if (!alignAllowed && !chosen) return;
-                    const nextDomains = chosen
-                      ? draft.domains.filter((d) => d !== dom.id)
-                      : draft.domains.length < 2
-                        ? [...draft.domains, dom.id]
-                        : draft.domains;
-                    onUpdateDraft({
-                      ...draft,
-                      domains: nextDomains,
-                      ...(nextDomains.includes('war')
-                        ? { deityFavoredWeaponId: draft.deityFavoredWeaponId ?? 'longsword' }
-                        : { deityFavoredWeaponId: undefined })
-                    });
-                  }}
-                >
-                  <span>{`${chosen ? '☑' : '☐'} ${dom.name} — ${dom.grantedPowerDescription}${alignNote}`}</span>
-                </button>
-              );
-            })}
+            {Object.values(sys.domains)
+              .filter((dom) => !selectedDeity || selectedDeity.domains.includes(dom.id))
+              .map((dom) => {
+                const chosen = draft.domains.includes(dom.id);
+                const alignAllowed = !dom.allowedAlignments || dom.allowedAlignments.includes(draft.alignment);
+                const alignNote = !alignAllowed ? ` [Alignment Mismatch: ${dom.allowedAlignments?.join('/')}]` : '';
+                return (
+                  <button
+                    key={dom.id}
+                    type="button"
+                    disabled={!alignAllowed && !chosen}
+                    className={[
+                      'ui-dnd-list-row',
+                      chosen ? 'ui-dnd-list-row--selected' : '',
+                      !alignAllowed && !chosen ? 'ui-dnd-list-row--disabled' : ''
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    title={!alignAllowed ? `Requires alignment in: ${dom.allowedAlignments?.join(', ')}` : undefined}
+                    onClick={() => {
+                      if (!alignAllowed && !chosen) return;
+                      const nextDomains = chosen
+                        ? draft.domains.filter((d) => d !== dom.id)
+                        : draft.domains.length < 2
+                          ? [...draft.domains, dom.id]
+                          : draft.domains;
+                      onUpdateDraft({
+                        ...draft,
+                        domains: nextDomains,
+                        ...(nextDomains.includes('war')
+                          ? {
+                              deityFavoredWeaponId:
+                                draft.deityFavoredWeaponId ?? selectedDeity?.favoredWeaponId ?? 'longsword'
+                            }
+                          : { deityFavoredWeaponId: undefined })
+                      });
+                    }}
+                  >
+                    <span>{`${chosen ? '☑' : '☐'} ${dom.name} — ${dom.grantedPowerDescription}${alignNote}`}</span>
+                  </button>
+                );
+              })}
           </div>
 
           {draft.domains.includes('war') ? (

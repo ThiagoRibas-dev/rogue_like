@@ -96,8 +96,8 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
         name: 'Shield-Wall Oath',
         maxRangeTiles: DEFAULT_BOND_SYNERGY_MAX_RANGE_TILES,
         dnd35eModifiers: [
-          { target: 'attack', value: 1, type: 'morale' },
-          { target: 'ac', value: 1, type: 'morale' }
+          { targetStat: 'attack', value: 1, bonusType: 'morale' },
+          { targetStat: 'ac', value: 1, bonusType: 'morale' }
         ],
         classicAttackBonus: 1,
         classicDefenseBonus: 1
@@ -119,8 +119,8 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
         name: 'Shield-Wall Oath',
         maxRangeTiles: DEFAULT_BOND_SYNERGY_MAX_RANGE_TILES,
         dnd35eModifiers: [
-          { target: 'attack', value: 1, type: 'morale' },
-          { target: 'ac', value: 1, type: 'morale' }
+          { targetStat: 'attack', value: 1, bonusType: 'morale' },
+          { targetStat: 'ac', value: 1, bonusType: 'morale' }
         ],
         classicAttackBonus: 1,
         classicDefenseBonus: 1
@@ -153,8 +153,8 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
         name: 'Protective Devotion',
         maxRangeTiles: DEFAULT_BOND_SYNERGY_MAX_RANGE_TILES,
         dnd35eModifiers: [
-          { target: 'ac', value: 1, type: 'morale' },
-          { target: 'saves', value: 1, type: 'morale' }
+          { targetStat: 'ac', value: 1, bonusType: 'morale' },
+          { targetStat: 'saves', value: 1, bonusType: 'morale' }
         ],
         classicAttackBonus: 0,
         classicDefenseBonus: 1
@@ -165,8 +165,8 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
         maxRangeTiles: 6,
         requirePartnerInjured: true,
         dnd35eModifiers: [
-          { target: 'attack', value: 2, type: 'morale' },
-          { target: 'damage', value: 2, type: 'morale' }
+          { targetStat: 'attack', value: 2, bonusType: 'morale' },
+          { targetStat: 'damage', value: 2, bonusType: 'morale' }
         ],
         classicAttackBonus: 2,
         classicDefenseBonus: 0
@@ -188,8 +188,8 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
         name: 'Protective Devotion',
         maxRangeTiles: DEFAULT_BOND_SYNERGY_MAX_RANGE_TILES,
         dnd35eModifiers: [
-          { target: 'ac', value: 1, type: 'morale' },
-          { target: 'saves', value: 1, type: 'morale' }
+          { targetStat: 'ac', value: 1, bonusType: 'morale' },
+          { targetStat: 'saves', value: 1, bonusType: 'morale' }
         ],
         classicAttackBonus: 0,
         classicDefenseBonus: 1
@@ -200,8 +200,8 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
         maxRangeTiles: 6,
         requirePartnerInjured: true,
         dnd35eModifiers: [
-          { target: 'attack', value: 2, type: 'morale' },
-          { target: 'damage', value: 2, type: 'morale' }
+          { targetStat: 'attack', value: 2, bonusType: 'morale' },
+          { targetStat: 'damage', value: 2, bonusType: 'morale' }
         ],
         classicAttackBonus: 2,
         classicDefenseBonus: 0
@@ -256,8 +256,8 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
         name: 'Competitive Fury',
         maxRangeTiles: DEFAULT_RIVAL_BOND_SYNERGY_MAX_RANGE_TILES,
         dnd35eModifiers: [
-          { target: 'attack', value: 1, type: 'morale' },
-          { target: 'damage', value: 1, type: 'morale' }
+          { targetStat: 'attack', value: 1, bonusType: 'morale' },
+          { targetStat: 'damage', value: 1, bonusType: 'morale' }
         ],
         classicAttackBonus: 1,
         classicDefenseBonus: 0
@@ -279,8 +279,8 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
         name: 'Competitive Fury',
         maxRangeTiles: DEFAULT_RIVAL_BOND_SYNERGY_MAX_RANGE_TILES,
         dnd35eModifiers: [
-          { target: 'attack', value: 1, type: 'morale' },
-          { target: 'damage', value: 1, type: 'morale' }
+          { targetStat: 'attack', value: 1, bonusType: 'morale' },
+          { targetStat: 'damage', value: 1, bonusType: 'morale' }
         ],
         classicAttackBonus: 1,
         classicDefenseBonus: 0

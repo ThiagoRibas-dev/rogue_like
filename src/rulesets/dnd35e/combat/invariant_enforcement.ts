@@ -12,18 +12,23 @@ import {
   pruneInvariantTracks,
   upsertInvariantTrack
 } from '../../../systems/invariant_track.system.ts';
+import { DEITY_OFFERING_ABHORRED_FAVOR_PENALTY } from '../../../constants/social.constants.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { classifyDeityFavorTier } from '../../../systems/religion.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
   type ActiveStatusEffect,
+  type ControllerLinkComponent,
   type EquipmentComponent,
   type FighterComponent,
   type InvariantTrackEntry,
   type InventoryComponent,
   type ItemComponent,
   type PositionComponent,
-  type StatusEffectsComponent
+  type ReligionComponent,
+  type StatusEffectsComponent,
+  type TagsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
@@ -32,6 +37,7 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_CREATURE_TYPE_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
+import { syncActorResourcePoolsComponent } from '../progression/ledger_resource_pools.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -43,11 +49,16 @@ import { resolveActorSavingThrow } from './saving_throw_resolver.ts';
 import {
   type CollectedInvariantProfile,
   collectActorInvariantProfiles,
+  computeInvariantProfileSuppressionTokens,
   DEFAULT_VOW_ABILITY_ENHANCEMENT_ORDER,
   ENERGY_RESISTANCE_STAT_PREFIX,
   getActorTotalHitDice,
+  getOpposedAlignmentDescriptors,
+  isAlignmentWithinOneStep,
+  isClassCastingSuppressed,
   resolveActorSaveDcBonusFromModifiers,
   resolveEffectiveEnergyResistance,
+  SUPPRESSED_CASTING_PREFIX,
   type SyncedHdTieredFeatGrants,
   syncFeatHdTieredGrantsAndModifiers
 } from './invariant_scaling.ts';
@@ -55,11 +66,16 @@ import {
 export {
   type CollectedInvariantProfile,
   collectActorInvariantProfiles,
+  computeInvariantProfileSuppressionTokens,
   DEFAULT_VOW_ABILITY_ENHANCEMENT_ORDER,
   ENERGY_RESISTANCE_STAT_PREFIX,
   getActorTotalHitDice,
+  getOpposedAlignmentDescriptors,
+  isAlignmentWithinOneStep,
+  isClassCastingSuppressed,
   resolveActorSaveDcBonusFromModifiers,
   resolveEffectiveEnergyResistance,
+  SUPPRESSED_CASTING_PREFIX,
   type SyncedHdTieredFeatGrants,
   syncFeatHdTieredGrantsAndModifiers
 };
@@ -156,12 +172,33 @@ export function syncActorInvariantTracksFromEntityData(state: GameState, actorId
       acquiredAtCharacterLevel: prev?.acquiredAtCharacterLevel ?? totalHd,
       status: prev?.status ?? 'active',
       atoneable: profile.atoneable,
+      requiresAtonement: prev?.requiresAtonement ?? profile.requiresAtonement,
       watchedRules: profile.watchedRules,
       ...(profile.allowedAlignments !== undefined ? { allowedAlignments: profile.allowedAlignments } : {}),
+      ...(profile.gearViolationCooldownHours !== undefined
+        ? { gearViolationCooldownHours: profile.gearViolationCooldownHours }
+        : {}),
+      ...(profile.forbiddenDeedTags !== undefined && profile.forbiddenDeedTags.length > 0
+        ? { forbiddenDeedTags: profile.forbiddenDeedTags }
+        : {}),
+      ...(profile.forbiddenEffectTags !== undefined && profile.forbiddenEffectTags.length > 0
+        ? { forbiddenEffectTags: profile.forbiddenEffectTags }
+        : {}),
+      ...(profile.suppressCastingClassId !== undefined
+        ? { suppressCastingClassId: profile.suppressCastingClassId }
+        : {}),
+      ...(profile.suppressFeatureClassId !== undefined
+        ? { suppressFeatureClassId: profile.suppressFeatureClassId }
+        : {}),
+      ...(profile.suppressFeatureCategories !== undefined && profile.suppressFeatureCategories.length > 0
+        ? { suppressFeatureCategories: profile.suppressFeatureCategories }
+        : {}),
+      ...(profile.suppressDomains !== undefined ? { suppressDomains: profile.suppressDomains } : {}),
       ...(profile.onBreakApplyStatusId !== undefined ? { onBreakApplyStatusId: profile.onBreakApplyStatusId } : {}),
       ...(profile.breakDurationTurns !== undefined ? { breakDurationTurns: profile.breakDurationTurns } : {}),
       ...(prev?.violationReason !== undefined ? { violationReason: prev.violationReason } : {}),
-      ...(prev?.violatedAtTurn !== undefined ? { violatedAtTurn: prev.violatedAtTurn } : {})
+      ...(prev?.violatedAtTurn !== undefined ? { violatedAtTurn: prev.violatedAtTurn } : {}),
+      ...(prev?.lockedUntilTurn !== undefined ? { lockedUntilTurn: prev.lockedUntilTurn } : {})
     });
   }
 
@@ -170,7 +207,7 @@ export function syncActorInvariantTracksFromEntityData(state: GameState, actorId
 
 /**
  * Inspects an item entity against declarative gear invariant rules (`no_magic_or_masterwork_gear`,
- * `no_armor_or_shield`, `no_weapon_use`) and returns the first breach reason if forbidden.
+ * `no_armor_or_shield`, `no_metal_armor_or_shield`, `no_weapon_use`) and returns the first breach reason if forbidden.
  */
 export function evaluateItemAgainstInvariantRule(
   state: Readonly<GameState>,
@@ -184,7 +221,9 @@ export function evaluateItemAgainstInvariantRule(
   if (!itemDef) return undefined;
   const dndItemDef = itemDef as {
     readonly category?: string | undefined;
-    readonly armorStats?: { readonly armorBonus?: number | undefined } | undefined;
+    readonly tags?: ReadonlyArray<string> | undefined;
+    readonly armorStats?:
+      { readonly armorBonus?: number | undefined; readonly isMetal?: boolean | undefined } | undefined;
     readonly weaponStats?: { readonly weaponClass?: string | undefined } | undefined;
     readonly specialMaterial?: string | undefined;
     readonly magicalProperties?:
@@ -203,7 +242,12 @@ export function evaluateItemAgainstInvariantRule(
     readonly enhancements?: ReadonlyArray<string> | undefined;
     readonly effectBundle?: { readonly modifiers?: ReadonlyArray<unknown> | undefined } | undefined;
     readonly equippable?:
-      { readonly armorClassBonus?: number | undefined; readonly attackBonus?: number | undefined } | undefined;
+      | {
+          readonly armorClassBonus?: number | undefined;
+          readonly defenseBonus?: number | undefined;
+          readonly attackBonus?: number | undefined;
+        }
+      | undefined;
   };
 
   const itemName = itemDef.name ?? itemComp.itemId;
@@ -231,13 +275,30 @@ export function evaluateItemAgainstInvariantRule(
     return `Possesses forbidden magic, special-material, or masterwork item (${itemName}).`;
   }
 
-  const isArmorOrShield = dndItemDef.armorStats !== undefined || (dndItemDef.equippable?.armorClassBonus ?? 0) > 0;
+  const isArmorOrShield =
+    dndItemDef.armorStats !== undefined ||
+    (dndItemDef.equippable?.armorClassBonus ?? 0) > 0 ||
+    (dndItemDef.equippable?.defenseBonus ?? 0) > 0;
   if (
     watchedRules.includes('no_armor_or_shield') &&
     isArmorOrShield &&
     (isEquipped || watchedRules.includes('no_magic_or_masterwork_gear'))
   ) {
     return `Carries or wears forbidden armor or shield (${itemName}).`;
+  }
+
+  const effectiveMaterial = itemComp.specialMaterial ?? dndItemDef.specialMaterial;
+  const isNonMetalSpecialMaterial = effectiveMaterial === 'darkwood' || effectiveMaterial === 'dragonhide';
+  const itemTags = dndItemDef.tags ?? itemDef.tags ?? [];
+  const isMetalArmorOrShield =
+    isArmorOrShield &&
+    !isNonMetalSpecialMaterial &&
+    (dndItemDef.armorStats?.isMetal === true ||
+      itemTags.includes('metal') ||
+      itemTags.includes('armor_material:metal'));
+
+  if (watchedRules.includes('no_metal_armor_or_shield') && isEquipped && isMetalArmorOrShield) {
+    return `Wears or carries forbidden metal armor or shield (${itemName}).`;
   }
 
   if (watchedRules.includes('no_weapon_use') && isEquipped && dndItemDef.weaponStats !== undefined) {
@@ -247,11 +308,92 @@ export function evaluateItemAgainstInvariantRule(
   return undefined;
 }
 
+function findActorLiveConditionBreach(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  dndData: DnD35EntityData,
+  sysContent: Readonly<DnD35SystemContent>,
+  profile: CollectedInvariantProfile['profile']
+): string | undefined {
+  const watched = profile.watchedRules;
+  if (
+    watched.includes('alignment_must_match_allowed') &&
+    profile.allowedAlignments &&
+    profile.allowedAlignments.length > 0 &&
+    dndData.alignment &&
+    !profile.allowedAlignments.includes(dndData.alignment)
+  ) {
+    return `Alignment shifted to ${dndData.alignment} outside permitted code (${profile.allowedAlignments.join(', ')}).`;
+  }
+
+  const religion = getComponent(state, actorId, ComponentType.Religion) as ReligionComponent | undefined;
+  const effectiveDeityId = religion?.deityOrPatronId ?? dndData.deityId;
+
+  if (watched.includes('deity_alignment_within_one_step') && effectiveDeityId && dndData.alignment) {
+    const deityDef = sysContent.deities?.[effectiveDeityId];
+    if (deityDef) {
+      if (deityDef.allowedAlignments && deityDef.allowedAlignments.length > 0) {
+        if (!deityDef.allowedAlignments.includes(dndData.alignment)) {
+          return `Alignment ${dndData.alignment} is outside ${deityDef.name}'s permitted cleric alignments (${deityDef.allowedAlignments.join(', ')}).`;
+        }
+      } else if (
+        deityDef.oneStepAlignmentRule !== false &&
+        !isAlignmentWithinOneStep(dndData.alignment, deityDef.deityAlignment)
+      ) {
+        return `Alignment ${dndData.alignment} is more than one step from patron ${deityDef.name} (${deityDef.deityAlignment}).`;
+      }
+    }
+  }
+
+  if (
+    watched.includes('deity_not_anathema') &&
+    religion &&
+    (classifyDeityFavorTier(religion) === 'anathema' ||
+      religion.favorScore <= DEITY_OFFERING_ABHORRED_FAVOR_PENALTY ||
+      religion.penanceDebt > 0)
+  ) {
+    return `Fell into disfavor or anathema with patron ${religion.deityOrPatronId}.`;
+  }
+
+  if (watched.includes('no_evil_association')) {
+    const companionIds = new Set<EntityId>();
+    for (const comp of dndData.companions ?? []) {
+      if (comp.entityId !== undefined) companionIds.add(comp.entityId as EntityId);
+    }
+    for (const entId of state.entities) {
+      if (entId === actorId) continue;
+      const compComp = getComponent(state, entId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+      if (compComp?.controllerEntityId === actorId) companionIds.add(entId);
+    }
+    for (const compId of companionIds) {
+      const compFighter = getComponent(state, compId, ComponentType.Fighter) as FighterComponent | undefined;
+      if (compFighter && compFighter.hp <= 0) continue;
+      const compDnd = getDnD35EntityData(state as GameState, compId);
+      const compTags = (getComponent(state, compId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+      const isEvilComp =
+        compDnd.alignment?.endsWith('E') === true ||
+        (compDnd.subtypes ?? []).includes('evil') ||
+        compTags.includes('alignment:evil');
+      if (isEvilComp) {
+        const compName = resolveEntityDisplayName(state, compId, `Companion #${compId}`);
+        return `Associates with an evil companion or cohort (${compName}).`;
+      }
+    }
+  }
+
+  return undefined;
+}
+
 /**
  * Evaluates all carried inventory and equipped gear on `actorId` against every active
- * invariant track's gear rules, automatically breaking violated tracks and cascading suppression.
+ * invariant track's gear rules, automatically breaking violated tracks, updating timed
+ * post-removal cooldowns (such as the Druid 24-hour metal armor penalty), and cascading suppression.
  */
-export function evaluateActorGearInvariants(state: GameState, actorId: EntityId): GameState {
+export function evaluateActorGearInvariants(
+  state: GameState,
+  actorId: EntityId,
+  options?: { readonly onGearChanged?: boolean | undefined }
+): GameState {
   let nextState = syncActorInvariantTracksFromEntityData(state, actorId);
   const sysContent = getDnD35SystemContent(nextState.campaign);
   if (!sysContent) return nextState;
@@ -276,26 +418,60 @@ export function evaluateActorGearInvariants(state: GameState, actorId: EntityId)
   }
 
   for (const { profile } of profiles) {
-    if (!isInvariantTrackActive(nextState, actorId, profile.trackId)) continue;
+    let breach: string | undefined;
     for (const itemEntityId of inspectedIds) {
-      const breach = evaluateItemAgainstInvariantRule(
+      breach = evaluateItemAgainstInvariantRule(
         nextState,
         itemEntityId,
         profile.watchedRules,
         equippedIds.has(itemEntityId)
       );
-      if (breach) {
-        nextState = markInvariantTrackViolated(nextState, actorId, profile.trackId, breach).state;
-        break;
+      if (breach) break;
+    }
+
+    if (breach) {
+      let newlyViolatedFromGear = false;
+      if (isInvariantTrackActive(nextState, actorId, profile.trackId)) {
+        const violRes = markInvariantTrackViolated(nextState, actorId, profile.trackId, breach);
+        nextState = violRes.state;
+        newlyViolatedFromGear = violRes.newlyViolated;
+      }
+      if (
+        profile.gearViolationCooldownHours !== undefined &&
+        profile.watchedRules.includes('no_metal_armor_or_shield')
+      ) {
+        const currentTrack = getActorInvariantTracks(nextState, actorId).find((t) => t.trackId === profile.trackId);
+        if (currentTrack && (newlyViolatedFromGear || currentTrack.requiresAtonement !== true)) {
+          const lockTurns = Math.round(TURNS_PER_HOUR * profile.gearViolationCooldownHours);
+          nextState = upsertInvariantTrack(nextState, actorId, {
+            ...currentTrack,
+            requiresAtonement: false,
+            lockedUntilTurn: nextState.globalTurn + lockTurns
+          });
+        }
+      }
+    } else if (
+      options?.onGearChanged === true &&
+      profile.gearViolationCooldownHours !== undefined &&
+      profile.watchedRules.includes('no_metal_armor_or_shield')
+    ) {
+      const currentTrack = getActorInvariantTracks(nextState, actorId).find((t) => t.trackId === profile.trackId);
+      if (currentTrack && currentTrack.status === 'violated' && currentTrack.requiresAtonement === false) {
+        const lockTurns = Math.round(TURNS_PER_HOUR * profile.gearViolationCooldownHours);
+        nextState = upsertInvariantTrack(nextState, actorId, {
+          ...currentTrack,
+          lockedUntilTurn: nextState.globalTurn + lockTurns
+        });
       }
     }
   }
 
-  return nextState;
+  return reconcileTimedInvariantTrackRecoveries(nextState, actorId);
 }
 
 /**
- * Evaluates `alignment_must_match_allowed` invariant rules against `actorId`'s current alignment.
+ * Evaluates alignment, patron 1-step alignment, patron anathema, and evil-companion association
+ * invariant rules against `actorId`'s current state.
  */
 export function evaluateActorAlignmentInvariants(state: GameState, actorId: EntityId): GameState {
   let nextState = syncActorInvariantTracksFromEntityData(state, actorId);
@@ -304,25 +480,35 @@ export function evaluateActorAlignmentInvariants(state: GameState, actorId: Enti
 
   const dndData = getDnD35EntityData(nextState, actorId);
   const profiles = collectActorInvariantProfiles(dndData, sysContent);
-  if (profiles.length === 0 || !dndData.alignment) return nextState;
+  if (profiles.length === 0) return nextState;
 
   for (const { profile } of profiles) {
     if (!isInvariantTrackActive(nextState, actorId, profile.trackId)) continue;
-    if (!profile.watchedRules.includes('alignment_must_match_allowed')) continue;
-    if (
-      profile.allowedAlignments &&
-      profile.allowedAlignments.length > 0 &&
-      !profile.allowedAlignments.includes(dndData.alignment)
-    ) {
-      nextState = markInvariantTrackViolated(
-        nextState,
-        actorId,
-        profile.trackId,
-        `Alignment shifted to ${dndData.alignment} outside permitted code (${profile.allowedAlignments.join(', ')}).`
-      ).state;
+    const breach = findActorLiveConditionBreach(nextState, actorId, dndData, sysContent, profile);
+    if (breach) {
+      nextState = markInvariantTrackViolated(nextState, actorId, profile.trackId, breach, {
+        requiresAtonement: true
+      }).state;
     }
   }
 
+  return nextState;
+}
+
+/**
+ * Automatically restores any violated invariant track whose timed gear cooldown (`lockedUntilTurn`
+ * with `requiresAtonement === false`, such as the Druid 24-hour metal armor lockout) has elapsed
+ * once the offending gear has been removed and no alignment breach remains.
+ */
+export function reconcileTimedInvariantTrackRecoveries(state: GameState, actorId: EntityId): GameState {
+  let nextState = state;
+  const tracks = getActorInvariantTracks(nextState, actorId);
+  for (const track of tracks) {
+    if (track.status !== 'violated') continue;
+    if (track.requiresAtonement !== false || track.lockedUntilTurn === undefined) continue;
+    if (nextState.globalTurn < track.lockedUntilTurn) continue;
+    nextState = atoneActorInvariantTrack(nextState, actorId, track.trackId).state;
+  }
   return nextState;
 }
 
@@ -382,8 +568,8 @@ export function evaluateActorCombatActionInvariants(
 /**
  * Applies cascading suppression/restoration effects whenever an actor's `InvariantTrackComponent`
  * transitions between `'active'` and `'violated'`:
- * - Adds/removes matching `trackId` and `ownerId` in `suppressedBundleIds`.
- * - Rebuilds feat/HD-tiered modifiers cleanly so Exalted bonuses immediately vanish or return.
+ * - Adds/removes matching `trackId`, `ownerId`, class features, domains, pools, and casting tokens in `suppressedBundleIds`.
+ * - Rebuilds feat/HD-tiered modifiers and resource pools cleanly so bonuses/pools immediately vanish or return.
  * - Cascades Ex-Righteous Cohort status onto bonded cohorts when an exalted vow breaks.
  */
 export function onActorInvariantStateChangedHandler(
@@ -394,21 +580,56 @@ export function onActorInvariantStateChangedHandler(
 ): GameState {
   const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
   const dndData = getDnD35EntityData(state, actorId);
+  if (trackId === 'religion_switch' || trackId === 'religion_taboo') {
+    const religion = getComponent(state, actorId, ComponentType.Religion) as ReligionComponent | undefined;
+    let nextState = state;
+    if (trackId === 'religion_switch' && religion?.deityOrPatronId && dndData.deityId !== religion.deityOrPatronId) {
+      nextState = setDnD35EntityData(nextState, actorId, {
+        ...dndData,
+        deityId: religion.deityOrPatronId
+      });
+    }
+    return evaluateActorAlignmentInvariants(nextState, actorId);
+  }
   const track = getActorInvariantTracks(state, actorId).find((t) => t.trackId === trackId);
   const matchedProfile = collectActorInvariantProfiles(dndData, sysContent).find((p) => p.profile.trackId === trackId);
 
-  const tokens = new Set<string>([trackId]);
-  const prefixParts = track?.sourcePathPrefix.split(':');
-  if (prefixParts && prefixParts.length > 1 && prefixParts[1]) {
-    tokens.add(prefixParts[1].split('/')[0]!);
+  const tokens = new Set<string>(
+    computeInvariantProfileSuppressionTokens(
+      dndData,
+      sysContent,
+      matchedProfile?.profile,
+      trackId,
+      matchedProfile?.ownerId,
+      track?.sourcePathPrefix
+    )
+  );
+
+  // When restoring a track, preserve tokens that are still suppressed by another violated track on the actor.
+  const tokensStillViolatedElsewhere = new Set<string>();
+  if (newStatus === 'active') {
+    const allProfiles = collectActorInvariantProfiles(dndData, sysContent);
+    for (const otherTrack of getActorInvariantTracks(state, actorId)) {
+      if (otherTrack.trackId === trackId || otherTrack.status !== 'violated') continue;
+      const otherProfile = allProfiles.find((p) => p.profile.trackId === otherTrack.trackId);
+      for (const tok of computeInvariantProfileSuppressionTokens(
+        dndData,
+        sysContent,
+        otherProfile?.profile,
+        otherTrack.trackId,
+        otherProfile?.ownerId,
+        otherTrack.sourcePathPrefix
+      )) {
+        tokensStillViolatedElsewhere.add(tok);
+      }
+    }
   }
-  if (matchedProfile?.ownerId) tokens.add(matchedProfile.ownerId);
 
   const prevSuppressed = dndData.suppressedBundleIds ?? [];
   const nextSuppressed =
     newStatus === 'violated'
       ? Array.from(new Set([...prevSuppressed, ...tokens]))
-      : prevSuppressed.filter((id) => !tokens.has(id));
+      : prevSuppressed.filter((id) => !tokens.has(id) || tokensStillViolatedElsewhere.has(id));
 
   let nextData: DnD35EntityData = {
     ...dndData,
@@ -424,6 +645,9 @@ export function onActorInvariantStateChangedHandler(
   }
 
   let nextState = setDnD35EntityData(state, actorId, nextData);
+  if (sysContent) {
+    nextState = syncActorResourcePoolsComponent(nextState, actorId, nextData, sysContent);
+  }
   const actorName = resolveEntityDisplayName(nextState, actorId, `Actor #${actorId}`);
   const label = track?.label ?? matchedProfile?.displayName ?? trackId;
 
@@ -462,13 +686,17 @@ export function onActorInvariantStateChangedHandler(
         const ownProfiles = collectActorInvariantProfiles(compDnd, sysContent);
         for (const ownTrack of getActorInvariantTracks(nextState, compEntityId)) {
           if (ownTrack.status !== 'violated') continue;
-          ownViolatedTokens.add(ownTrack.trackId);
-          const ownParts = ownTrack.sourcePathPrefix.split(':');
-          if (ownParts.length > 1 && ownParts[1]) {
-            ownViolatedTokens.add(ownParts[1].split('/')[0]!);
-          }
           const matchedOwn = ownProfiles.find((p) => p.profile.trackId === ownTrack.trackId);
-          if (matchedOwn?.ownerId) ownViolatedTokens.add(matchedOwn.ownerId);
+          for (const tok of computeInvariantProfileSuppressionTokens(
+            compDnd,
+            sysContent,
+            matchedOwn?.profile,
+            ownTrack.trackId,
+            matchedOwn?.ownerId,
+            ownTrack.sourcePathPrefix
+          )) {
+            ownViolatedTokens.add(tok);
+          }
         }
         nextState = setDnD35EntityData(nextState, compEntityId, {
           ...compDnd,
@@ -482,14 +710,17 @@ export function onActorInvariantStateChangedHandler(
         });
       }
     }
+    // Re-verify live conditions so raw atoneInvariantTrack calls cannot leave a track active while a live breach persists.
+    nextState = evaluateActorAlignmentInvariants(nextState, actorId);
+    nextState = evaluateActorGearInvariants(nextState, actorId);
   }
 
   return nextState;
 }
 
 /**
- * Attempts atonement for a violated invariant track after verifying all current gear and alignment
- * breaches have been rectified.
+ * Attempts atonement for a violated invariant track after verifying all current gear, alignment,
+ * patron, and companion breaches have been rectified.
  */
 export function atoneActorInvariantTrack(
   state: GameState,
@@ -507,17 +738,13 @@ export function atoneActorInvariantTrack(
   }
 
   const profileEntry = collectActorInvariantProfiles(dndData, sysContent).find((p) => p.profile.trackId === trackId);
-  if (profileEntry) {
-    if (
-      profileEntry.profile.watchedRules.includes('alignment_must_match_allowed') &&
-      profileEntry.profile.allowedAlignments &&
-      dndData.alignment &&
-      !profileEntry.profile.allowedAlignments.includes(dndData.alignment)
-    ) {
+  if (profileEntry && sysContent) {
+    const liveBreach = findActorLiveConditionBreach(state, actorId, dndData, sysContent, profileEntry.profile);
+    if (liveBreach) {
       return {
         state,
         atoned: false,
-        blockerReason: `Must first restore alignment (${profileEntry.profile.allowedAlignments.join(', ')}).`
+        blockerReason: `Must first rectify ongoing violation: ${liveBreach}`
       };
     }
 
@@ -546,7 +773,12 @@ export function atoneActorInvariantTrack(
     }
   }
 
-  const res = atoneInvariantTrack(state, actorId, trackId);
+  let preState = state;
+  if (track.lockedUntilTurn !== undefined) {
+    const { lockedUntilTurn: _clearLock, ...unlockedTrack } = track;
+    preState = upsertInvariantTrack(preState, actorId, unlockedTrack);
+  }
+  const res = atoneInvariantTrack(preState, actorId, trackId);
   return {
     state: res.state,
     atoned: res.restored,

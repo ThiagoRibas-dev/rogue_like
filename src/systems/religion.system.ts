@@ -1,22 +1,61 @@
 import { CONSOLE_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
 import {
   DEED_TAG,
+  DEITY_ALTAR_TAKEOVER_DESECRATION_SEVERITY,
+  DEITY_ALTAR_TAKEOVER_FAVOR_BONUS,
+  DEITY_ALTAR_TAKEOVER_MIN_FAVOR,
+  DEITY_ALLY_HARMED_AUTO_FAVOR_PENALTY,
+  DEITY_ALLY_HARMED_AUTO_PENANCE,
+  DEITY_DEFAULT_PRAYER_INTERVENTION_COOLDOWN_TURNS,
+  DEITY_DEFAULT_WRATH_DURATION_TURNS,
+  DEITY_ENEMY_SLAIN_AUTO_FAVOR_BONUS,
   DEITY_FAVOR_ANATHEMA_THRESHOLD,
   DEITY_FAVOR_CHOSEN_THRESHOLD,
   DEITY_FAVOR_DISFAVORED_THRESHOLD,
-  DEITY_FAVOR_FAVORED_THRESHOLD
+  DEITY_FAVOR_FAVORED_THRESHOLD,
+  DEITY_OFFERING_ABHORRED_FAVOR_PENALTY,
+  DEITY_OFFERING_ABHORRED_PENANCE_DEBT,
+  DEITY_OFFERING_DISLIKED_FAVOR_PENALTY,
+  DEITY_OFFERING_LIKED_FAVOR_BONUS,
+  DEITY_OFFERING_LOVED_FAVOR_BONUS,
+  DEITY_OFFERING_NEUTRAL_FAVOR_BONUS,
+  DEITY_OFFERING_SACRED_FAVOR_BONUS,
+  DEITY_OFFERING_VALUE_DIVISOR,
+  DEITY_OFFERING_VALUE_MAX_BONUS
 } from '../constants/social.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import { addComponent, getComponent, removeEntity, resolveEntityDisplayName } from '../core/ecs.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
+import type { DeityDefinition, DeityFavorTierBoon } from '../types/campaign/social.ts';
 import {
   ComponentType,
+  type FighterComponent,
+  type InteractableComponent,
+  type InventoryComponent,
+  type ItemComponent,
   type ReligionComponent,
   type TagsComponent,
   type TemplateComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { DeedEvaluationPayload } from '../types/ruleset.types.ts';
+import type { ConsequenceAction } from '../types/trigger.types.ts';
+import { atoneInvariantTrack, getActorInvariantTracks } from './invariant_track.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+import { evaluateWitnessedDeed } from './reputation.system.ts';
+import { evaluateDeedReactionRules } from './social/deed_reaction.ts';
+import {
+  buildDialogueContextFactBag,
+  expandDialogueTemplateTokens,
+  resolveDialoguePools,
+  selectBestSnippetRule
+} from './social/procedural_dialogue.ts';
+import {
+  evaluateDeityRelationPolarity,
+  evaluateItemTagAffinity,
+  type ItemAffinityTier
+} from './social/tag_affinity.ts';
+import { applyStatusEffect } from './status-effect.system.ts';
+import { applyHealAndCureConsequence } from './trigger/systemic.ts';
 
 /** Qualitative diegetic tier describing an actor's standing with their patron deity. */
 export type DeityFavorTier = 'anathema' | 'disfavored' | 'neutral' | 'favored' | 'chosen';
@@ -55,6 +94,224 @@ export const DEFAULT_ALTAR_PRAYER_FAVOR_BONUS = 5;
 const DEITY_TAG_PREFIX = CONSOLE_TAG_PREFIX.Deity;
 
 /**
+ * Initializes or updates an actor's `ReligionComponent` with `deityOrPatronId`.
+ */
+export function upsertActorReligion(state: GameState, actorId: EntityId, deityOrPatronId: string): GameState {
+  const existing = getComponent(state, actorId, ComponentType.Religion) as ReligionComponent | undefined;
+  return addComponent(state, actorId, {
+    ...(existing ?? {}),
+    type: ComponentType.Religion,
+    deityOrPatronId,
+    favorScore: existing?.favorScore ?? 0,
+    penanceDebt: existing?.penanceDebt ?? 0,
+    taboosViolated: existing?.taboosViolated ?? []
+  });
+}
+
+/**
+ * Resolves a `DeityDefinition` by ID from `state.campaign.deities` or falls back to
+ * the active Cartridge's `RulesetContract.resolveDeityDefinition?` hook (`Rule #23`).
+ */
+export function resolveDeityDefinition(
+  state: Readonly<GameState>,
+  deityId: string | undefined
+): DeityDefinition | undefined {
+  if (!deityId) return undefined;
+  const campaignDeity = state.campaign?.deities?.[deityId];
+  if (campaignDeity) return campaignDeity;
+  return getActiveRuleset(state as GameState)?.resolveDeityDefinition?.(state, deityId);
+}
+
+/**
+ * Selects and emits a diegetic god whisper message for `deity` using Ruskin `DialogueSnippetRule`s
+ * (`deity.whisperSnippets` + campaign `dialoguePools` via `selectBestSnippetRule` & `expandDialogueTemplateTokens`)
+ * or falls back cleanly to `fallbackText`.
+ */
+export function emitDeityWhisper(
+  state: GameState,
+  actorId: EntityId,
+  deity: DeityDefinition | undefined,
+  category: string,
+  fallbackText: string
+): { readonly state: GameState; readonly whisperText: string } {
+  const campaignPools = resolveDialoguePools(state.campaign);
+  const combinedPools = deity ? [...deity.whisperSnippets, ...campaignPools] : campaignPools;
+  if (combinedPools.length === 0) {
+    return {
+      state: addMessage(state, fallbackText, MessageLogCategory.System),
+      whisperText: fallbackText
+    };
+  }
+
+  const contextOverrides = { ...(deity ? { deityName: deity.name } : {}) };
+  const factBag = buildDialogueContextFactBag(state, actorId, actorId, contextOverrides);
+  const currentTurn = state.globalTurn ?? 0;
+
+  let selected = selectBestSnippetRule(combinedPools, category, factBag, actorId, currentTurn);
+  if (!selected && category === 'offering_loved') {
+    selected = selectBestSnippetRule(combinedPools, 'offering_accepted', factBag, actorId, currentTurn);
+  }
+  if (!selected && category === 'offering_abhorred') {
+    selected = selectBestSnippetRule(combinedPools, 'anathema_rebuke', factBag, actorId, currentTurn);
+  }
+
+  if (!selected || selected.rule.templates.length === 0) {
+    return {
+      state: addMessage(state, fallbackText, MessageLogCategory.System),
+      whisperText: fallbackText
+    };
+  }
+
+  const templateIdx = Math.abs(currentTurn + Number(actorId)) % selected.rule.templates.length;
+  const rawTemplate = selected.rule.templates[templateIdx] ?? selected.rule.templates[0]!;
+  const whisperText = expandDialogueTemplateTokens(
+    rawTemplate,
+    state,
+    actorId,
+    actorId,
+    factBag,
+    combinedPools,
+    contextOverrides
+  );
+
+  return {
+    state: addMessage(state, whisperText, MessageLogCategory.System),
+    whisperText
+  };
+}
+
+function executeReligionConsequences(
+  state: GameState,
+  actorId: EntityId,
+  consequences: ReadonlyArray<ConsequenceAction>
+): GameState {
+  if (consequences.length === 0) return state;
+  let nextState = state;
+
+  for (const cons of consequences) {
+    switch (cons.type) {
+      case 'heal': {
+        nextState = applyHealAndCureConsequence(nextState, actorId, cons);
+        break;
+      }
+      case 'damage': {
+        const fighter = getComponent(nextState, actorId, ComponentType.Fighter) as FighterComponent | undefined;
+        if (fighter) {
+          const dmgAmount = Math.max(0, Math.trunc(cons.amount));
+          nextState = addComponent(nextState, actorId, {
+            ...fighter,
+            hp: Math.max(1, fighter.hp - dmgAmount)
+          });
+        }
+        break;
+      }
+      case 'apply_status': {
+        nextState = applyStatusEffect(nextState, actorId, cons.statusId, cons.duration ?? 20);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return nextState;
+}
+
+/** Normalized modifier inside an `ActiveDeityFavorBoonEntry`. */
+export interface NormalizedDeityBoonStatModifier {
+  readonly targetStat: string;
+  readonly value: number;
+  readonly bonusType: string;
+  readonly sourcePath: string;
+}
+
+/**
+ * Active favor-tier Layer B boon entry projected with hierarchical `sourcePath` (`"religion:<deityId>/tier:<tier>"`).
+ */
+export interface ActiveDeityFavorBoonEntry {
+  readonly deityId: string;
+  readonly deityName: string;
+  readonly tier: 'favored' | 'chosen';
+  readonly sourcePath: string;
+  readonly boon: {
+    readonly label?: string | undefined;
+    readonly statModifiers: ReadonlyArray<NormalizedDeityBoonStatModifier>;
+    readonly classicAttackBonus: number;
+    readonly classicDefenseBonus: number;
+    readonly grantedTags: ReadonlyArray<string>;
+  };
+}
+
+function normalizeBoonStatTarget(rawTarget: string): string {
+  if (rawTarget === 'save_fortitude') return 'fort';
+  if (rawTarget === 'save_reflex') return 'ref';
+  if (rawTarget === 'save_will') return 'will';
+  return rawTarget;
+}
+
+function buildNormalizedBoonEntry(
+  deity: DeityDefinition,
+  tier: 'favored' | 'chosen',
+  rawBoon: DeityFavorTierBoon
+): ActiveDeityFavorBoonEntry {
+  const sourcePath = `religion:${deity.id}/tier:${tier}`;
+  const statModifiers: NormalizedDeityBoonStatModifier[] = rawBoon.dnd35eModifiers
+    .map((m) => ({
+      targetStat: normalizeBoonStatTarget(m.targetStat),
+      value: m.value,
+      bonusType: m.bonusType,
+      sourcePath
+    }))
+    .filter((m) => m.targetStat.length > 0 && m.value !== 0);
+
+  const canonicalTierTag = `deity_boon:${deity.id}:${tier}`;
+  const grantedTags = Array.from(new Set([...rawBoon.grantedTags, canonicalTierTag]));
+
+  return {
+    deityId: deity.id,
+    deityName: deity.name,
+    tier,
+    sourcePath,
+    boon: {
+      ...(rawBoon.label !== undefined ? { label: rawBoon.label } : {}),
+      statModifiers,
+      classicAttackBonus: rawBoon.classicAttackBonus,
+      classicDefenseBonus: rawBoon.classicDefenseBonus,
+      grantedTags
+    }
+  };
+}
+
+/**
+ * Collects active patron deity favor-tier boons (`favored` and/or `chosen`) for `actorId`
+ * when `penanceDebt === 0` (`Rule #19` Layer B).
+ */
+export function collectActiveDeityFavorBoons(
+  state: Readonly<GameState>,
+  actorId: EntityId
+): ReadonlyArray<ActiveDeityFavorBoonEntry> {
+  const religion = getComponent(state, actorId, ComponentType.Religion) as ReligionComponent | undefined;
+  if (!religion || religion.penanceDebt > 0) return [];
+  const tier = classifyDeityFavorTier(religion);
+  if (tier !== 'favored' && tier !== 'chosen') return [];
+
+  const deity = resolveDeityDefinition(state, religion.deityOrPatronId);
+  if (!deity?.favorTierBoons) return [];
+
+  const entries: ActiveDeityFavorBoonEntry[] = [];
+  const favoredBoon = deity.favorTierBoons.favored;
+  if (favoredBoon) {
+    entries.push(buildNormalizedBoonEntry(deity, 'favored', favoredBoon));
+  }
+  if (tier === 'chosen') {
+    const chosenBoon = deity.favorTierBoons.chosen;
+    if (chosenBoon) {
+      entries.push(buildNormalizedBoonEntry(deity, 'chosen', chosenBoon));
+    }
+  }
+  return entries;
+}
+
+/**
  * Adjusts an actor's `ReligionComponent.favorScore` with their patron deity (`deityOrPatronId`),
  * initializing the component only when an explicit `deityOrPatronId` or existing `ReligionComponent` is present.
  *
@@ -77,6 +334,7 @@ export function recordDeityFavorDelta(
   }
   const nextFavor = (existing?.favorScore ?? 0) + Math.trunc(delta);
   const updated: ReligionComponent = {
+    ...(existing ?? {}),
     type: ComponentType.Religion,
     deityOrPatronId: resolvedDeityId,
     favorScore: nextFavor,
@@ -97,6 +355,7 @@ export function recordDeityFavorDelta(
  * @param tabooId Identifier of the violated taboo (e.g. `'desecrate_altar'`, `'cast_evil_descriptor'`).
  * @param penanceAdded Penance debt added (defaults to `DEFAULT_TABOO_PENANCE_DEBT`).
  * @param deityOrPatronId Optional explicit deity ID if the actor does not yet have a `ReligionComponent`.
+ * @param favorPenalty Optional signed favor penalty override (defaults to `DEFAULT_TABOO_FAVOR_PENALTY`).
  * @returns Updated GameState.
  */
 export function recordTabooViolation(
@@ -104,18 +363,21 @@ export function recordTabooViolation(
   actorId: EntityId,
   tabooId: string,
   penanceAdded = DEFAULT_TABOO_PENANCE_DEBT,
-  deityOrPatronId?: string
+  deityOrPatronId?: string,
+  favorPenalty = DEFAULT_TABOO_FAVOR_PENALTY
 ): GameState {
   const existing = getComponent(state, actorId, ComponentType.Religion) as ReligionComponent | undefined;
   const deityId = existing?.deityOrPatronId ?? deityOrPatronId;
   if (!deityId) {
     return state;
   }
-  const nextFavor = (existing?.favorScore ?? 0) + DEFAULT_TABOO_FAVOR_PENALTY;
+  const signedPenalty = favorPenalty <= 0 ? Math.trunc(favorPenalty) : -Math.trunc(favorPenalty);
+  const nextFavor = (existing?.favorScore ?? 0) + signedPenalty;
   const nextPenance = (existing?.penanceDebt ?? 0) + Math.max(1, Math.trunc(penanceAdded));
   const nextTaboos = Array.from(new Set([...(existing?.taboosViolated ?? []), tabooId]));
 
   let nextState = addComponent(state, actorId, {
+    ...(existing ?? {}),
     type: ComponentType.Religion,
     deityOrPatronId: deityId,
     favorScore: nextFavor,
@@ -123,10 +385,12 @@ export function recordTabooViolation(
     taboosViolated: nextTaboos
   });
 
+  const deityDef = resolveDeityDefinition(nextState, deityId);
+  const deityLabel = deityDef?.name ?? deityId;
   const actorName = resolveEntityDisplayName(nextState, actorId, 'The devotee');
   nextState = addMessage(
     nextState,
-    `${actorName} feels the stern displeasure of ${deityId} for violating a sacred tenet.`,
+    `${actorName} feels the stern displeasure of ${deityLabel} for violating a sacred tenet.`,
     MessageLogCategory.System
   );
   return nextState;
@@ -167,12 +431,14 @@ export function atonePenanceAtAltar(
     taboosViolated: remainingPenanceDebt === 0 ? [] : existing.taboosViolated
   });
 
+  const deityDef = resolveDeityDefinition(nextState, existing.deityOrPatronId);
+  const deityLabel = deityDef?.name ?? existing.deityOrPatronId;
   const actorName = resolveEntityDisplayName(nextState, actorId, 'The devotee');
   const atoneLine =
     remainingPenanceDebt === 0
-      ? `${actorName} kneels at the altar of ${existing.deityOrPatronId}; the heavy burden of penance lifts.`
-      : `${actorName} offers contrite prayer at the altar of ${existing.deityOrPatronId}, easing part of their penance.`;
-  nextState = addMessage(nextState, atoneLine, MessageLogCategory.System);
+      ? `${actorName} kneels at the altar of ${deityLabel}; the heavy burden of penance lifts.`
+      : `${actorName} offers contrite prayer at the altar of ${deityLabel}, easing part of their penance.`;
+  nextState = emitDeityWhisper(nextState, actorId, deityDef, 'atonement', atoneLine).state;
 
   return {
     state: nextState,
@@ -183,9 +449,11 @@ export function atonePenanceAtAltar(
 
 function collectAltarTags(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string> {
   const tagsComp = getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined;
+  const interactableComp = getComponent(state, entityId, ComponentType.Interactable) as
+    InteractableComponent | undefined;
   const templateComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
   const templateTags = templateComp ? (state.campaign.entities[templateComp.templateId]?.tags ?? []) : [];
-  return [...(tagsComp?.tags ?? []), ...templateTags];
+  return [...(tagsComp?.tags ?? []), ...(interactableComp?.tags ?? []), ...templateTags];
 }
 
 /**
@@ -200,6 +468,19 @@ export function isAltarOrShrineEntity(state: Readonly<GameState>, entityId: Enti
  * Resolves the patron deity ID (`deity:<id>`) declared on an altar or shrine entity.
  */
 export function resolveAltarDeityId(state: Readonly<GameState>, altarEntityId: EntityId): string | undefined {
+  const tagsComp = getComponent(state, altarEntityId, ComponentType.Tags) as TagsComponent | undefined;
+  const directDeityTag = tagsComp?.tags.find((tag) => tag.startsWith(DEITY_TAG_PREFIX));
+  if (directDeityTag) {
+    const id = directDeityTag.slice(DEITY_TAG_PREFIX.length).trim();
+    if (id.length > 0) return id;
+  }
+  const interactableComp = getComponent(state, altarEntityId, ComponentType.Interactable) as
+    InteractableComponent | undefined;
+  const interactableDeityTag = interactableComp?.tags?.find((tag) => tag.startsWith(DEITY_TAG_PREFIX));
+  if (interactableDeityTag) {
+    const id = interactableDeityTag.slice(DEITY_TAG_PREFIX.length).trim();
+    if (id.length > 0) return id;
+  }
   const tags = collectAltarTags(state, altarEntityId);
   const deityTag = tags.find((tag) => tag.startsWith(DEITY_TAG_PREFIX));
   if (!deityTag) return undefined;
@@ -208,18 +489,638 @@ export function resolveAltarDeityId(state: Readonly<GameState>, altarEntityId: E
 }
 
 /**
- * Executes the `'pray'` interaction verb at an altar or shrine entity, atoning existing penance debt
- * or granting divine favor with the altar's patron deity (or the devotee's existing deity).
+ * Adopts a patron deity or switches from an existing patron deity (apostasy),
+ * triggering `oldDeity.apostasyWrath` consequences when abandoning a patron (`M209`).
+ */
+export function adoptOrSwitchPatronDeity(
+  state: GameState,
+  actorId: EntityId,
+  newDeityId: string
+): {
+  readonly state: GameState;
+  readonly success: boolean;
+  readonly switched: boolean;
+  readonly wasApostasy: boolean;
+  readonly apostasyFromDeityId?: string | undefined;
+} {
+  const existing = getComponent(state, actorId, ComponentType.Religion) as ReligionComponent | undefined;
+  const newDeity = resolveDeityDefinition(state, newDeityId);
+  const newDeityName = newDeity?.name ?? newDeityId;
+  const actorName = resolveEntityDisplayName(state, actorId, 'The devotee');
+
+  if (!existing || !existing.deityOrPatronId) {
+    let nextState = addComponent(state, actorId, {
+      type: ComponentType.Religion,
+      deityOrPatronId: newDeityId,
+      favorScore: 0,
+      penanceDebt: 0,
+      taboosViolated: []
+    });
+    nextState = emitDeityWhisper(
+      nextState,
+      actorId,
+      newDeity,
+      'welcome',
+      `${actorName} pledges devotion to ${newDeityName}.`
+    ).state;
+    return { state: nextState, success: true, switched: true, wasApostasy: false };
+  }
+
+  if (existing.deityOrPatronId === newDeityId) {
+    return { state, success: true, switched: false, wasApostasy: false };
+  }
+
+  const oldDeityId = existing.deityOrPatronId;
+  const oldDeity = resolveDeityDefinition(state, oldDeityId);
+  const oldDeityName = oldDeity?.name ?? oldDeityId;
+  const isAlliedSwitch =
+    oldDeity !== undefined &&
+    evaluateDeityRelationPolarity(oldDeity, [`${DEITY_TAG_PREFIX}${newDeityId}`]).polarity === 'allied';
+
+  const formerDeityIds = Array.from(new Set([...(existing.formerDeityIds ?? []), oldDeityId]));
+  let nextState = state;
+  let wrathUntilTurnByDeity: Readonly<Record<string, number>> | undefined = existing.wrathUntilTurnByDeity;
+
+  if (!isAlliedSwitch) {
+    const wrathDuration = oldDeity?.apostasyWrath?.durationTurns ?? DEITY_DEFAULT_WRATH_DURATION_TURNS;
+    wrathUntilTurnByDeity = {
+      ...(existing.wrathUntilTurnByDeity ?? {}),
+      [oldDeityId]: (state.globalTurn ?? 0) + wrathDuration
+    };
+    nextState = emitDeityWhisper(
+      nextState,
+      actorId,
+      oldDeity,
+      'apostasy_wrath',
+      `${actorName} forsakes ${oldDeityName} for ${newDeityName}! The spurned patron's wrath descends!`
+    ).state;
+    const wrathConsequences = oldDeity?.apostasyWrath?.consequences ?? [];
+    if (wrathConsequences.length > 0) {
+      nextState = executeReligionConsequences(nextState, actorId, wrathConsequences);
+    }
+    nextState = evaluateWitnessedDeed(nextState, {
+      actorId,
+      deedTags: [DEED_TAG.Apostasy, DEED_TAG.OathBreach],
+      severity: 50,
+      polarity: 'negative',
+      requireLoSWitnesses: false
+    }).state;
+  }
+
+  nextState = addComponent(nextState, actorId, {
+    ...existing,
+    type: ComponentType.Religion,
+    deityOrPatronId: newDeityId,
+    favorScore: 0,
+    penanceDebt: 0,
+    taboosViolated: [],
+    formerDeityIds,
+    ...(wrathUntilTurnByDeity !== undefined ? { wrathUntilTurnByDeity } : {})
+  });
+
+  nextState = emitDeityWhisper(
+    nextState,
+    actorId,
+    newDeity,
+    'welcome',
+    isAlliedSwitch
+      ? `${actorName} transfers devotion cleanly from allied ${oldDeityName} to ${newDeityName}.`
+      : `${newDeityName} accepts ${actorName} as a new initiate.`
+  ).state;
+
+  const hook = getActiveRuleset(nextState)?.onActorInvariantStateChanged;
+  if (hook) {
+    nextState = hook(nextState, actorId, 'religion_switch', 'active');
+  }
+
+  return {
+    state: nextState,
+    success: true,
+    switched: true,
+    wasApostasy: !isAlliedSwitch,
+    ...(!isAlliedSwitch ? { apostasyFromDeityId: oldDeityId } : {})
+  };
+}
+
+function meetsAltarTakeoverFavorTier(rel: ReligionComponent, requiredTier: 'neutral' | 'favored' | 'chosen'): boolean {
+  if (rel.penanceDebt > 0) return false;
+  const tier = classifyDeityFavorTier(rel);
+  switch (requiredTier) {
+    case 'neutral':
+      return tier === 'neutral' || tier === 'favored' || tier === 'chosen';
+    case 'favored':
+      return (tier === 'favored' || tier === 'chosen') && rel.favorScore >= DEITY_ALTAR_TAKEOVER_MIN_FAVOR;
+    case 'chosen':
+      return tier === 'chosen';
+    default: {
+      const _exhaustive: never = requiredTier;
+      return _exhaustive;
+    }
+  }
+}
+
+/**
+ * Reconsecrates a rival altar or shrine to `actorId`'s patron deity (`Elona/Elin` altar takeover),
+ * mutating the altar's `deity:<id>` tag, honoring `altarTakeover` parameters, triggering `evaluateWitnessedDeed`
+ * (`act:desecration` with `['altar', 'deity:<oldId>']`), and invoking the displaced deity's wrath (`M209`).
+ */
+export function convertRivalAltarOrShrine(
+  state: GameState,
+  actorId: EntityId,
+  altarEntityId: EntityId
+): { readonly state: GameState; readonly converted: boolean; readonly newDeityId?: string | undefined } {
+  const religion = getComponent(state, actorId, ComponentType.Religion) as ReligionComponent | undefined;
+  const oldAltarDeityId = resolveAltarDeityId(state, altarEntityId);
+  if (!religion?.deityOrPatronId || !oldAltarDeityId || religion.deityOrPatronId === oldAltarDeityId) {
+    return { state, converted: false };
+  }
+
+  const newDeityId = religion.deityOrPatronId;
+  const newDeity = resolveDeityDefinition(state, newDeityId);
+  if (newDeity?.altarTakeover?.allowed === false) {
+    return {
+      state: addMessage(state, `${newDeity.name} forbids usurping another deity's shrine.`, MessageLogCategory.System),
+      converted: false
+    };
+  }
+  const oldDeity = resolveDeityDefinition(state, oldAltarDeityId);
+  const currentTags = collectAltarTags(state, altarEntityId);
+  const updatedTags = Array.from(
+    new Set([...currentTags.filter((tag) => !tag.startsWith(DEITY_TAG_PREFIX)), `${DEITY_TAG_PREFIX}${newDeityId}`])
+  );
+
+  let nextState = addComponent(state, altarEntityId, {
+    type: ComponentType.Tags,
+    tags: updatedTags
+  });
+  const interactable = getComponent(nextState, altarEntityId, ComponentType.Interactable) as
+    InteractableComponent | undefined;
+  if (interactable) {
+    const updatedInteractableTags = Array.from(
+      new Set([
+        ...(interactable.tags ?? []).filter((tag) => !tag.startsWith(DEITY_TAG_PREFIX)),
+        `${DEITY_TAG_PREFIX}${newDeityId}`
+      ])
+    );
+    nextState = addComponent(nextState, altarEntityId, {
+      ...interactable,
+      tags: updatedInteractableTags
+    });
+  }
+
+  const wrathDuration = oldDeity?.apostasyWrath?.durationTurns ?? DEITY_DEFAULT_WRATH_DURATION_TURNS;
+  const favorBonus = newDeity?.altarTakeover?.favorBonusOnSuccess ?? DEITY_ALTAR_TAKEOVER_FAVOR_BONUS;
+  const desecrationSeverity = newDeity?.altarTakeover?.desecrationSeverity ?? DEITY_ALTAR_TAKEOVER_DESECRATION_SEVERITY;
+
+  const wrathUntilTurnByDeity: Record<string, number> = {
+    ...(religion.wrathUntilTurnByDeity ?? {}),
+    [oldAltarDeityId]: (nextState.globalTurn ?? 0) + wrathDuration
+  };
+  nextState = addComponent(nextState, actorId, {
+    ...religion,
+    favorScore: religion.favorScore + favorBonus,
+    lastAltarTakeoverTurn: nextState.globalTurn ?? 0,
+    wrathUntilTurnByDeity
+  });
+
+  const actorName = resolveEntityDisplayName(nextState, actorId, 'The devotee');
+  const oldName = oldDeity?.name ?? oldAltarDeityId;
+  const newName = newDeity?.name ?? newDeityId;
+  nextState = emitDeityWhisper(
+    nextState,
+    actorId,
+    newDeity,
+    'altar_convert',
+    `The altar of ${oldName} shudders and blazes with the sigil of ${newName}! ${actorName} has claimed the shrine for ${newName}!`
+  ).state;
+
+  const displacedWrath =
+    oldDeity?.apostasyWrath?.consequences && oldDeity.apostasyWrath.consequences.length > 0
+      ? oldDeity.apostasyWrath.consequences
+      : oldDeity?.prayerInterventions?.anathemaRebuke;
+  if (displacedWrath && displacedWrath.length > 0) {
+    nextState = executeReligionConsequences(nextState, actorId, displacedWrath);
+  }
+
+  // Record desecration deed so nearby followers/temple guards of the displaced deity react
+  nextState = evaluateWitnessedDeed(nextState, {
+    actorId,
+    targetEntityId: altarEntityId,
+    deedTags: [DEED_TAG.Desecration],
+    targetTags: ['altar', `${DEITY_TAG_PREFIX}${oldAltarDeityId}`],
+    severity: desecrationSeverity,
+    polarity: 'negative',
+    requireLoSWitnesses: true
+  }).state;
+
+  return { state: nextState, converted: true, newDeityId };
+}
+
+function consumeOneOfferedItemFromInventory(state: GameState, actorId: EntityId, itemEntityId: EntityId): GameState {
+  const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+  if (!inv) return state;
+
+  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+  if (itemComp?.charges !== undefined && itemComp.charges > 1) {
+    return addComponent(state, itemEntityId, {
+      ...itemComp,
+      charges: itemComp.charges - 1
+    });
+  }
+
+  let nextState = addComponent(state, actorId, {
+    ...inv,
+    items: inv.items.filter((id) => id !== itemEntityId)
+  });
+  nextState = removeEntity(nextState, itemEntityId);
+  return nextState;
+}
+
+const NON_METAL_SPECIAL_MATERIALS: ReadonlySet<string> = new Set(['darkwood', 'dragonhide']);
+
+function collectOfferedItemTags(
+  state: Readonly<GameState>,
+  itemEntityId: EntityId
+): {
+  readonly itemId: string;
+  readonly itemName: string;
+  readonly itemValue: number;
+  readonly tags: ReadonlyArray<string>;
+} | null {
+  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+  if (!itemComp) return null;
+  const itemDef = state.campaign.items[itemComp.itemId] as
+    | {
+        readonly name?: string | undefined;
+        readonly category?: string | undefined;
+        readonly baseValue?: number | undefined;
+        readonly value?: number | undefined;
+        readonly tags?: ReadonlyArray<string> | undefined;
+        readonly specialMaterial?: string | undefined;
+        readonly armorStats?: { readonly isMetal?: boolean | undefined } | undefined;
+      }
+    | undefined;
+  const entityTags = (getComponent(state, itemEntityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const effectiveMaterial = itemComp.specialMaterial ?? itemDef?.specialMaterial;
+  const isMetalArmor =
+    itemDef?.armorStats?.isMetal === true &&
+    (!effectiveMaterial || !NON_METAL_SPECIAL_MATERIALS.has(effectiveMaterial));
+  const tags = new Set<string>([
+    ...entityTags,
+    ...(itemDef?.tags ?? []),
+    `item:${itemComp.itemId}`,
+    itemComp.itemId,
+    ...(itemDef?.category ? [`category:${itemDef.category}`, itemDef.category] : []),
+    ...(effectiveMaterial ? [`material:${effectiveMaterial}`, effectiveMaterial] : []),
+    ...(isMetalArmor ? ['metal'] : [])
+  ]);
+  return {
+    itemId: itemComp.itemId,
+    itemName: resolveEntityDisplayName(state, itemEntityId, itemDef?.name ?? itemComp.itemId),
+    itemValue: itemDef?.baseValue ?? itemDef?.value ?? 0,
+    tags: Array.from(tags)
+  };
+}
+
+function computeBaseOfferingPietyDelta(tier: ItemAffinityTier): number {
+  switch (tier) {
+    case 'sacred':
+      return DEITY_OFFERING_SACRED_FAVOR_BONUS;
+    case 'loved':
+      return DEITY_OFFERING_LOVED_FAVOR_BONUS;
+    case 'liked':
+      return DEITY_OFFERING_LIKED_FAVOR_BONUS;
+    case 'neutral':
+      return DEITY_OFFERING_NEUTRAL_FAVOR_BONUS;
+    case 'disliked':
+      return DEITY_OFFERING_DISLIKED_FAVOR_PENALTY;
+    case 'abhorred':
+      return DEITY_OFFERING_ABHORRED_FAVOR_PENALTY;
+  }
+}
+
+/**
+ * Evaluates how an altar's deity (or the actor's patron deity) would judge a candidate inventory item
+ * without mutating state (used by `apply.system.ts` to populate `SubTargetCandidateDTO` hints).
+ */
+export function previewAltarOfferingAffinity(
+  state: Readonly<GameState>,
+  deityId: string | undefined,
+  itemEntityId: EntityId
+): { readonly tier: ItemAffinityTier; readonly accepted: boolean; readonly pietyDelta: number } {
+  const itemInfo = collectOfferedItemTags(state, itemEntityId);
+  if (!itemInfo) return { tier: 'neutral', accepted: false, pietyDelta: 0 };
+  const deity = resolveDeityDefinition(state, deityId);
+  if (!deity) return { tier: 'liked', accepted: true, pietyDelta: DEITY_OFFERING_LIKED_FAVOR_BONUS };
+  const res = evaluateItemTagAffinity(deity.tagAffinities, deity.tabooTags, itemInfo.tags);
+  if (res.tier === 'disliked') {
+    return { tier: 'disliked', accepted: false, pietyDelta: DEITY_OFFERING_DISLIKED_FAVOR_PENALTY };
+  }
+  if (res.tier === 'neutral' && !deity.acceptUnmatchedOfferings) {
+    return { tier: 'neutral', accepted: false, pietyDelta: 0 };
+  }
+  const rawValueBonus =
+    res.tier === 'abhorred'
+      ? 0
+      : Math.min(
+          DEITY_OFFERING_VALUE_MAX_BONUS,
+          Math.max(0, Math.floor(itemInfo.itemValue / DEITY_OFFERING_VALUE_DIVISOR))
+        );
+  const valueBonus = Math.round(rawValueBonus * deity.offeringValueWeight);
+  return {
+    tier: res.tier,
+    accepted: true,
+    pietyDelta: computeBaseOfferingPietyDelta(res.tier) + valueBonus
+  };
+}
+
+/**
+ * Executes an *Elona/Elin*-style item offering (`verb: 'offer'`) at a sacred altar or shrine (`M209`).
+ * Supports graduated affinity scoring (`sacred`, `loved`, `liked`, `neutral`, `disliked`, `abhorred`),
+ * strict altar diets (`acceptUnmatchedOfferings: false`), allied-shrine goodwill, penance reduction,
+ * and rival shrine takeover.
+ */
+export function offerAtAltarOrShrine(
+  state: GameState,
+  actorId: EntityId,
+  altarEntityId: EntityId,
+  itemEntityId: EntityId
+): {
+  readonly state: GameState;
+  readonly success: boolean;
+  readonly accepted: boolean;
+  readonly tier: ItemAffinityTier | 'rejected';
+  readonly convertedAltar?: boolean | undefined;
+  readonly affinityTier?: ItemAffinityTier | undefined;
+} {
+  if (!isAltarOrShrineEntity(state, altarEntityId)) {
+    return {
+      state: addMessage(state, 'There is no sacred altar or shrine there.', MessageLogCategory.System),
+      success: false,
+      accepted: false,
+      tier: 'rejected'
+    };
+  }
+
+  const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+  if (!inv || !inv.items.includes(itemEntityId)) {
+    return {
+      state: addMessage(state, 'You do not carry that offering in your pack.', MessageLogCategory.System),
+      success: false,
+      accepted: false,
+      tier: 'rejected'
+    };
+  }
+
+  const itemInfo = collectOfferedItemTags(state, itemEntityId);
+  if (!itemInfo) {
+    return {
+      state: addMessage(state, 'That cannot be offered upon an altar.', MessageLogCategory.System),
+      success: false,
+      accepted: false,
+      tier: 'rejected'
+    };
+  }
+
+  const existingRel = getComponent(state, actorId, ComponentType.Religion) as ReligionComponent | undefined;
+  const altarDeityId = resolveAltarDeityId(state, altarEntityId);
+  const patronDeityId = existingRel?.deityOrPatronId ?? altarDeityId;
+  if (!patronDeityId) {
+    return {
+      state: addMessage(state, 'This shrine bears no recognizable divine patron.', MessageLogCategory.System),
+      success: false,
+      accepted: false,
+      tier: 'rejected'
+    };
+  }
+
+  const patronDeity = resolveDeityDefinition(state, patronDeityId);
+  const altarDeity = resolveDeityDefinition(state, altarDeityId ?? patronDeityId);
+  const hasDifferentAltar = Boolean(
+    existingRel?.deityOrPatronId && altarDeityId && existingRel.deityOrPatronId !== altarDeityId
+  );
+  const altarPolarity =
+    hasDifferentAltar && altarDeity && existingRel?.deityOrPatronId
+      ? evaluateDeityRelationPolarity(altarDeity, [`${DEITY_TAG_PREFIX}${existingRel.deityOrPatronId}`]).polarity
+      : ('neutral' as const);
+  const isAlliedAltar = hasDifferentAltar && altarPolarity === 'allied';
+  const isRivalAltar = hasDifferentAltar && !isAlliedAltar;
+
+  // If the altar's own deity has a strict diet and rejects unmatched items, inspect both patron and altar deity
+  const patronAffinity = patronDeity
+    ? evaluateItemTagAffinity(patronDeity.tagAffinities, patronDeity.tabooTags, itemInfo.tags)
+    : { tier: 'liked' as const, peakScore: 25, matchedTabooTags: [] };
+  const altarAffinity = altarDeity
+    ? evaluateItemTagAffinity(altarDeity.tagAffinities, altarDeity.tabooTags, itemInfo.tags)
+    : patronAffinity;
+
+  // Strict diet check: unmatched neutral items are not consumed when acceptUnmatchedOfferings === false
+  if (
+    (altarDeity &&
+      !altarDeity.acceptUnmatchedOfferings &&
+      altarAffinity.tier === 'neutral' &&
+      patronAffinity.tier === 'neutral') ||
+    (!isRivalAltar && patronDeity && !patronDeity.acceptUnmatchedOfferings && patronAffinity.tier === 'neutral')
+  ) {
+    const strictDeity = !isRivalAltar ? (patronDeity ?? altarDeity) : (altarDeity ?? patronDeity);
+    const strictName = strictDeity?.name ?? altarDeityId ?? patronDeityId;
+    const rejectLine = `The altar of ${strictName} remains cold; ${strictName} takes no interest in ${itemInfo.itemName}.`;
+    return {
+      state: emitDeityWhisper(state, actorId, strictDeity, 'offering_rejected', rejectLine).state,
+      success: false,
+      accepted: false,
+      tier: 'rejected',
+      affinityTier: 'neutral'
+    };
+  }
+
+  const evaluatingDeity = isRivalAltar || isAlliedAltar ? patronDeity : (altarDeity ?? patronDeity);
+  const evaluatingDeityId =
+    evaluatingDeity?.id ?? (isRivalAltar || isAlliedAltar ? patronDeityId : (altarDeityId ?? patronDeityId));
+  const evaluatingDeityName = evaluatingDeity?.name ?? evaluatingDeityId;
+  const affinity = isRivalAltar ? patronAffinity : isAlliedAltar ? altarAffinity : altarAffinity;
+
+  // Non-allied rival altar takeover check: offering a sacred or loved tribute to one's own patron on a rival altar
+  if (isRivalAltar && existingRel) {
+    const takeoverAllowed = patronDeity?.altarTakeover?.allowed !== false;
+    const minFavorTier = patronDeity?.altarTakeover?.minFavorTier ?? 'favored';
+    const canConvert =
+      takeoverAllowed &&
+      (affinity.tier === 'sacred' || affinity.tier === 'loved') &&
+      meetsAltarTakeoverFavorTier(existingRel, minFavorTier);
+    if (!canConvert) {
+      const altarName = altarDeity?.name ?? altarDeityId ?? 'the rival god';
+      const failMsg = !takeoverAllowed
+        ? `${evaluatingDeityName} does not seek to usurp the shrine of ${altarName}.`
+        : !meetsAltarTakeoverFavorTier(existingRel, minFavorTier)
+          ? `Your standing with ${evaluatingDeityName} is not yet strong enough to claim the altar of ${altarName}.`
+          : `${itemInfo.itemName} is not a worthy enough tribute to wrest the altar of ${altarName} for ${evaluatingDeityName}.`;
+      return {
+        state: addMessage(state, failMsg, MessageLogCategory.System),
+        success: false,
+        accepted: false,
+        tier: 'rejected',
+        affinityTier: affinity.tier
+      };
+    }
+
+    const nextState = consumeOneOfferedItemFromInventory(state, actorId, itemEntityId);
+    const convertRes = convertRivalAltarOrShrine(nextState, actorId, altarEntityId);
+    return {
+      state: convertRes.state,
+      success: convertRes.converted,
+      accepted: convertRes.converted,
+      tier: affinity.tier,
+      convertedAltar: convertRes.converted,
+      affinityTier: affinity.tier
+    };
+  }
+
+  let nextState = state;
+  if (!existingRel) {
+    nextState = addComponent(nextState, actorId, {
+      type: ComponentType.Religion,
+      deityOrPatronId: evaluatingDeityId,
+      favorScore: 0,
+      penanceDebt: 0,
+      taboosViolated: []
+    });
+  }
+
+  const rawValueBonus = Math.min(
+    DEITY_OFFERING_VALUE_MAX_BONUS,
+    Math.max(0, Math.floor(itemInfo.itemValue / DEITY_OFFERING_VALUE_DIVISOR))
+  );
+  const valueBonus = Math.round(rawValueBonus * (evaluatingDeity?.offeringValueWeight ?? 1));
+
+  switch (affinity.tier) {
+    case 'abhorred': {
+      nextState = consumeOneOfferedItemFromInventory(nextState, actorId, itemEntityId);
+      nextState = recordTabooViolation(
+        nextState,
+        actorId,
+        affinity.matchedTabooTags[0] ?? `offering:${itemInfo.itemId}`,
+        DEITY_OFFERING_ABHORRED_PENANCE_DEBT,
+        evaluatingDeityId,
+        DEITY_OFFERING_ABHORRED_FAVOR_PENALTY
+      );
+      nextState = emitDeityWhisper(
+        nextState,
+        actorId,
+        evaluatingDeity,
+        'offering_abhorred',
+        `Black smoke coils from the altar! ${evaluatingDeityName} is outraged by the profane offering of ${itemInfo.itemName}!`
+      ).state;
+      if (
+        evaluatingDeity?.prayerInterventions?.anathemaRebuke &&
+        evaluatingDeity.prayerInterventions.anathemaRebuke.length > 0
+      ) {
+        nextState = executeReligionConsequences(nextState, actorId, evaluatingDeity.prayerInterventions.anathemaRebuke);
+      }
+      const tabooHook = getActiveRuleset(nextState)?.onActorInvariantStateChanged;
+      if (tabooHook) {
+        nextState = tabooHook(nextState, actorId, 'religion_taboo', 'violated');
+      }
+      return {
+        state: nextState,
+        success: true,
+        accepted: true,
+        tier: 'abhorred',
+        affinityTier: 'abhorred'
+      };
+    }
+    case 'disliked': {
+      // Disliked offerings are politely/coldly refused WITHOUT consuming the item from pack
+      nextState = recordDeityFavorDelta(
+        nextState,
+        actorId,
+        DEITY_OFFERING_DISLIKED_FAVOR_PENALTY,
+        evaluatingDeityId
+      ).state;
+      nextState = emitDeityWhisper(
+        nextState,
+        actorId,
+        evaluatingDeity,
+        'offering_disliked',
+        `The flames upon the altar sputter and recoil; ${evaluatingDeityName} rejects ${itemInfo.itemName}.`
+      ).state;
+      return {
+        state: nextState,
+        success: false,
+        accepted: false,
+        tier: 'disliked',
+        affinityTier: 'disliked'
+      };
+    }
+    case 'neutral':
+    case 'liked':
+    case 'loved':
+    case 'sacred': {
+      nextState = consumeOneOfferedItemFromInventory(nextState, actorId, itemEntityId);
+      const baseFavor = computeBaseOfferingPietyDelta(affinity.tier);
+      const totalFavor = isAlliedAltar ? Math.max(1, Math.floor((baseFavor + valueBonus) / 2)) : baseFavor + valueBonus;
+      const currentRel = getComponent(nextState, actorId, ComponentType.Religion) as ReligionComponent | undefined;
+      if (currentRel && currentRel.penanceDebt > 0) {
+        nextState = atonePenanceAtAltar(nextState, actorId, totalFavor, Math.ceil(totalFavor / 2)).state;
+      } else {
+        nextState = recordDeityFavorDelta(nextState, actorId, totalFavor, evaluatingDeityId).state;
+      }
+
+      const category = affinity.tier === 'sacred' || affinity.tier === 'loved' ? 'offering_loved' : 'offering_accepted';
+      const fallbackMsg = isAlliedAltar
+        ? `${itemInfo.itemName} dissolves cleanly upon the allied shrine of ${altarDeity?.name ?? altarDeityId}, honoring ${evaluatingDeityName}.`
+        : affinity.tier === 'sacred'
+          ? `Golden radiance consumes ${itemInfo.itemName} upon the altar! ${evaluatingDeityName} is deeply exalted by your sacred tribute.`
+          : affinity.tier === 'loved'
+            ? `A warm resonance fills the shrine as ${itemInfo.itemName} vanishes; ${evaluatingDeityName} delights in your offering.`
+            : `${itemInfo.itemName} dissolves in a quiet shimmer upon the altar of ${evaluatingDeityName}.`;
+      nextState = emitDeityWhisper(
+        nextState,
+        actorId,
+        isAlliedAltar ? (altarDeity ?? evaluatingDeity) : evaluatingDeity,
+        category,
+        fallbackMsg
+      ).state;
+      return {
+        state: nextState,
+        success: true,
+        accepted: true,
+        tier: affinity.tier,
+        affinityTier: affinity.tier
+      };
+    }
+    default: {
+      const _exhaustive: never = affinity.tier;
+      return _exhaustive;
+    }
+  }
+}
+
+/** Optional parameters when invoking `prayAtAltarOrShrine`. */
+export interface PrayAtAltarOptions {
+  readonly switchPatron?: boolean | undefined;
+}
+
+/**
+ * Executes the `'pray'` interaction verb at an altar or shrine entity (`M209`):
+ * - Unaffiliated devotees adopt the altar's patron deity.
+ * - Devotees at a rival altar either convert (`options.switchPatron === true`), pray respectfully at an allied shrine,
+ *   or suffer a rebuke at a hostile rival shrine.
+ * - Devotees in `'anathema'` standing trigger `anathemaRebuke`.
+ * - Devotees with `penanceDebt > 0` atone penance.
+ * - Devotees in `'favored'` or `'chosen'` standing receive cooldown-gated `favoredAid` / `chosenAid` interventions.
  */
 export function prayAtAltarOrShrine(
   state: GameState,
   actorId: EntityId,
-  altarEntityId: EntityId
-): { readonly state: GameState; readonly success: boolean } {
+  altarEntityId: EntityId,
+  options?: PrayAtAltarOptions
+): { readonly state: GameState; readonly success: boolean; readonly intervened: boolean } {
   if (!isAltarOrShrineEntity(state, altarEntityId)) {
     return {
       state: addMessage(state, 'There is no sacred altar or shrine there.', MessageLogCategory.System),
-      success: false
+      success: false,
+      intervened: false
     };
   }
 
@@ -229,42 +1130,157 @@ export function prayAtAltarOrShrine(
   if (!deityId) {
     return {
       state: addMessage(state, 'This shrine bears no recognizable divine patron.', MessageLogCategory.System),
-      success: false
+      success: false,
+      intervened: false
+    };
+  }
+
+  // 1. Unaffiliated actor adopts the altar's deity
+  if (!existing || !existing.deityOrPatronId) {
+    const adoptRes = adoptOrSwitchPatronDeity(state, actorId, deityId);
+    const favorRes = recordDeityFavorDelta(adoptRes.state, actorId, DEFAULT_ALTAR_PRAYER_FAVOR_BONUS, deityId);
+    return { state: favorRes.state, success: true, intervened: false };
+  }
+
+  // 2. Actor praying at a different deity's altar
+  if (altarDeityId && existing.deityOrPatronId !== altarDeityId) {
+    if (options?.switchPatron === true) {
+      const switchRes = adoptOrSwitchPatronDeity(state, actorId, altarDeityId);
+      return { state: switchRes.state, success: switchRes.success, intervened: false };
+    }
+
+    const altarDeity = resolveDeityDefinition(state, altarDeityId);
+    const patronDeity = resolveDeityDefinition(state, existing.deityOrPatronId);
+    const relation = altarDeity
+      ? evaluateDeityRelationPolarity(altarDeity, [`deity:${existing.deityOrPatronId}`]).polarity
+      : ('neutral' as const);
+
+    if (relation === 'rival') {
+      let nextState = emitDeityWhisper(
+        state,
+        actorId,
+        altarDeity,
+        'anathema_rebuke',
+        `The altar of ${altarDeity?.name ?? altarDeityId} recoils from a follower of ${patronDeity?.name ?? existing.deityOrPatronId}!`
+      ).state;
+      if (altarDeity?.prayerInterventions?.anathemaRebuke && altarDeity.prayerInterventions.anathemaRebuke.length > 0) {
+        nextState = executeReligionConsequences(nextState, actorId, altarDeity.prayerInterventions.anathemaRebuke);
+      }
+      return { state: nextState, success: false, intervened: true };
+    }
+
+    if (relation === 'allied') {
+      const favorRes = recordDeityFavorDelta(
+        state,
+        actorId,
+        Math.max(1, Math.floor(DEFAULT_ALTAR_PRAYER_FAVOR_BONUS / 2)),
+        existing.deityOrPatronId
+      );
+      const actorName = resolveEntityDisplayName(favorRes.state, actorId, 'The devotee');
+      const nextState = addMessage(
+        favorRes.state,
+        `${actorName} offers respectful prayer at the allied shrine of ${altarDeity?.name ?? altarDeityId}.`,
+        MessageLogCategory.System
+      );
+      return { state: nextState, success: true, intervened: false };
+    }
+
+    return {
+      state: addMessage(
+        state,
+        `This shrine is dedicated to ${altarDeity?.name ?? altarDeityId}, not your patron ${patronDeity?.name ?? existing.deityOrPatronId}.`,
+        MessageLogCategory.System
+      ),
+      success: false,
+      intervened: false
     };
   }
 
   let nextState = state;
-  if (!existing) {
-    nextState = addComponent(nextState, actorId, {
-      type: ComponentType.Religion,
-      deityOrPatronId: deityId,
-      favorScore: 0,
-      penanceDebt: 0,
-      taboosViolated: []
-    });
-  }
+  const deityDef = resolveDeityDefinition(nextState, deityId);
+  const deityLabel = deityDef?.name ?? deityId;
+  const currentRel = getComponent(nextState, actorId, ComponentType.Religion) as ReligionComponent;
+  const tier = classifyDeityFavorTier(currentRel);
 
-  const currentRel = getComponent(nextState, actorId, ComponentType.Religion) as ReligionComponent | undefined;
-  if (currentRel && currentRel.penanceDebt > 0) {
+  // 3. Penance debt atonement at altar
+  if (currentRel.penanceDebt > 0) {
     const atoneRes = atonePenanceAtAltar(nextState, actorId);
-    return { state: atoneRes.state, success: atoneRes.success };
+    return { state: atoneRes.state, success: atoneRes.success, intervened: false };
   }
 
+  // 4. Anathema standing triggers divine rebuke when not atoning penance
+  if (tier === 'anathema') {
+    nextState = emitDeityWhisper(
+      nextState,
+      actorId,
+      deityDef,
+      'anathema_rebuke',
+      `${deityLabel} rejects your prayer in cold fury! Seek a priest of the faith for formal Atonement.`
+    ).state;
+    if (deityDef?.prayerInterventions?.anathemaRebuke && deityDef.prayerInterventions.anathemaRebuke.length > 0) {
+      nextState = executeReligionConsequences(nextState, actorId, deityDef.prayerInterventions.anathemaRebuke);
+    }
+    return { state: nextState, success: false, intervened: true };
+  }
+
+  // 5. Grant prayer favor & evaluate cooldown-gated divine aid intervention
   const favorRes = recordDeityFavorDelta(nextState, actorId, DEFAULT_ALTAR_PRAYER_FAVOR_BONUS, deityId);
   nextState = favorRes.state;
+  const updatedRel = getComponent(nextState, actorId, ComponentType.Religion) as ReligionComponent;
+  const updatedTier = classifyDeityFavorTier(updatedRel);
+
+  const cooldownTurns =
+    deityDef?.prayerInterventions?.cooldownTurns ?? DEITY_DEFAULT_PRAYER_INTERVENTION_COOLDOWN_TURNS;
+  const currentTurn = nextState.globalTurn ?? 0;
+  const offCooldown =
+    updatedRel.lastPrayerInterventionTurn === undefined ||
+    currentTurn - updatedRel.lastPrayerInterventionTurn >= cooldownTurns;
+
+  const aidConsequences =
+    updatedTier === 'chosen' && (deityDef?.prayerInterventions?.chosenAid?.length ?? 0) > 0
+      ? deityDef?.prayerInterventions?.chosenAid
+      : (updatedTier === 'chosen' || updatedTier === 'favored') &&
+          (deityDef?.prayerInterventions?.favoredAid?.length ?? 0) > 0
+        ? deityDef?.prayerInterventions?.favoredAid
+        : undefined;
+
+  if (offCooldown && aidConsequences && aidConsequences.length > 0) {
+    nextState = executeReligionConsequences(nextState, actorId, aidConsequences);
+    const relAfterAid = getComponent(nextState, actorId, ComponentType.Religion) as ReligionComponent | undefined;
+    if (relAfterAid) {
+      nextState = addComponent(nextState, actorId, {
+        ...relAfterAid,
+        lastPrayerInterventionTurn: currentTurn
+      });
+    }
+    const actorName = resolveEntityDisplayName(nextState, actorId, 'The devotee');
+    nextState = emitDeityWhisper(
+      nextState,
+      actorId,
+      deityDef,
+      'prayer_aid',
+      `${deityLabel} answers ${actorName}'s prayer with a surge of divine grace!`
+    ).state;
+    return { state: nextState, success: true, intervened: true };
+  }
+
   const actorName = resolveEntityDisplayName(nextState, actorId, 'The devotee');
-  nextState = addMessage(
+  nextState = emitDeityWhisper(
     nextState,
-    `${actorName} offers a quiet prayer at the sacred shrine of ${deityId}.`,
-    MessageLogCategory.System
-  );
-  return { state: nextState, success: true };
+    actorId,
+    deityDef,
+    'prayer_quiet',
+    `${actorName} offers a quiet prayer at the sacred shrine of ${deityLabel}.`
+  ).state;
+  return { state: nextState, success: true, intervened: false };
 }
 
 /**
- * Evaluates a committed deed against the acting character's `ReligionComponent` by combining
- * active Cartridge ethos (`RulesetContract.evaluateDeedAgainstReligion?`) and declarative campaign
- * deity tenets (`campaign.rules.religion`), recording taboo violations or favor gains accordingly.
+ * Evaluates a committed deed against the acting character's `ReligionComponent` by combining:
+ * 1. Active Cartridge ethos (`RulesetContract.evaluateDeedAgainstReligion?`),
+ * 2. Declarative `DeityDefinition.deedReactionRules` (`evaluateDeedReactionRules` SPOC) and automatic
+ *    `tagAffinities`/`tabooTags` target resonance (slaying rival enemies / harming allied targets),
+ * 3. Legacy fallback `campaign.rules.religion.deityTenets` when no `DeityDefinition` exists.
  *
  * @param state Current immutable GameState.
  * @param deed Normalized deed evaluation payload.
@@ -279,6 +1295,124 @@ export function evaluateDeedAgainstActorReligion(state: GameState, deed: DeedEva
   let nextState = state;
   const recordedTaboos = new Set<string>();
 
+  const deityDef = resolveDeityDefinition(nextState, religion.deityOrPatronId);
+  if (deityDef) {
+    const reaction = evaluateDeedReactionRules(
+      deityDef.deedReactionRules,
+      deed.deedTags,
+      deed.effectTags ?? [],
+      deed.targetTags ?? []
+    );
+
+    for (const whisper of reaction.whisperTexts) {
+      nextState = addMessage(nextState, whisper, MessageLogCategory.System);
+    }
+
+    const negativeRules = reaction.matchedRules.filter((r) => r.penanceAdded > 0 || r.favorDelta < 0);
+    const positiveRules = reaction.matchedRules.filter((r) => r.penanceAdded === 0 && r.favorDelta > 0);
+
+    if (negativeRules.length > 0) {
+      const primaryNeg = negativeRules.reduce((worst, cur) => (cur.favorDelta < worst.favorDelta ? cur : worst));
+      const peakPenance = Math.max(...negativeRules.map((r) => r.penanceAdded));
+      const peakPenalty = Math.min(...negativeRules.map((r) => r.favorDelta));
+      recordedTaboos.add(primaryNeg.id);
+      if (peakPenance > 0) {
+        nextState = recordTabooViolation(
+          nextState,
+          deed.actorId,
+          primaryNeg.id,
+          peakPenance,
+          religion.deityOrPatronId,
+          peakPenalty < 0 ? peakPenalty : DEFAULT_TABOO_FAVOR_PENALTY
+        );
+      } else {
+        nextState = recordDeityFavorDelta(nextState, deed.actorId, peakPenalty, religion.deityOrPatronId).state;
+      }
+      for (const extraRule of negativeRules) {
+        if (extraRule.id !== primaryNeg.id && !recordedTaboos.has(extraRule.id)) {
+          recordedTaboos.add(extraRule.id);
+          const curRel = getComponent(nextState, deed.actorId, ComponentType.Religion) as ReligionComponent | undefined;
+          if (curRel && !curRel.taboosViolated.includes(extraRule.id)) {
+            nextState = addComponent(nextState, deed.actorId, {
+              ...curRel,
+              taboosViolated: [...curRel.taboosViolated, extraRule.id]
+            });
+          }
+        }
+      }
+    } else if (positiveRules.length > 0) {
+      const peakBonus = Math.max(...positiveRules.map((r) => r.favorDelta));
+      nextState = recordDeityFavorDelta(nextState, deed.actorId, peakBonus, religion.deityOrPatronId).state;
+    }
+
+    // Automatic target tagAffinities/tabooTags resonance when no explicit deedReactionRule matched
+    if (reaction.matchedRules.length === 0 && deed.targetTags && deed.targetTags.length > 0) {
+      const targetPolarity = evaluateDeityRelationPolarity(deityDef, deed.targetTags);
+      if (deed.isKill && targetPolarity.polarity === 'rival') {
+        nextState = recordDeityFavorDelta(
+          nextState,
+          deed.actorId,
+          DEITY_ENEMY_SLAIN_AUTO_FAVOR_BONUS,
+          religion.deityOrPatronId
+        ).state;
+        nextState = emitDeityWhisper(
+          nextState,
+          deed.actorId,
+          deityDef,
+          'edict_fulfilled',
+          `${deityDef.name} approves as a hated foe falls before you.`
+        ).state;
+      } else if (deed.polarity === 'negative' && targetPolarity.polarity === 'allied') {
+        const tabooId = `harm_ally:${targetPolarity.matchedTag ?? 'allied'}`;
+        if (!recordedTaboos.has(tabooId)) {
+          recordedTaboos.add(tabooId);
+          nextState = recordTabooViolation(
+            nextState,
+            deed.actorId,
+            tabooId,
+            DEITY_ALLY_HARMED_AUTO_PENANCE,
+            religion.deityOrPatronId,
+            DEITY_ALLY_HARMED_AUTO_FAVOR_PENALTY
+          );
+        }
+      }
+    }
+
+    // Fall back to Cartridge alignment-ethos evaluation only when no explicit DeityDefinition reaction matched
+    if (reaction.matchedRules.length === 0 && recordedTaboos.size === 0) {
+      const rulesetOutcome = getActiveRuleset(nextState)?.evaluateDeedAgainstReligion?.(nextState, deed) ?? null;
+      if (rulesetOutcome) {
+        if (rulesetOutcome.whisperText) {
+          nextState = addMessage(nextState, rulesetOutcome.whisperText, MessageLogCategory.System);
+        }
+        if (rulesetOutcome.violatedTabooId) {
+          recordedTaboos.add(rulesetOutcome.violatedTabooId);
+          nextState = recordTabooViolation(
+            nextState,
+            deed.actorId,
+            rulesetOutcome.violatedTabooId,
+            rulesetOutcome.penanceAdded ?? DEFAULT_TABOO_PENANCE_DEBT,
+            religion.deityOrPatronId,
+            rulesetOutcome.favorDelta < 0 ? rulesetOutcome.favorDelta : DEFAULT_TABOO_FAVOR_PENALTY
+          );
+        } else if (rulesetOutcome.favorDelta !== 0) {
+          nextState = recordDeityFavorDelta(
+            nextState,
+            deed.actorId,
+            rulesetOutcome.favorDelta,
+            religion.deityOrPatronId
+          ).state;
+        }
+      }
+    }
+
+    const hook = getActiveRuleset(nextState)?.onActorInvariantStateChanged;
+    if (hook && recordedTaboos.size > 0) {
+      nextState = hook(nextState, deed.actorId, 'religion_taboo', 'violated');
+    }
+    return nextState;
+  }
+
   const rulesetOutcome = getActiveRuleset(nextState)?.evaluateDeedAgainstReligion?.(nextState, deed) ?? null;
   if (rulesetOutcome) {
     if (rulesetOutcome.whisperText) {
@@ -291,7 +1425,8 @@ export function evaluateDeedAgainstActorReligion(state: GameState, deed: DeedEva
         deed.actorId,
         rulesetOutcome.violatedTabooId,
         rulesetOutcome.penanceAdded ?? DEFAULT_TABOO_PENANCE_DEBT,
-        religion.deityOrPatronId
+        religion.deityOrPatronId,
+        rulesetOutcome.favorDelta < 0 ? rulesetOutcome.favorDelta : DEFAULT_TABOO_FAVOR_PENALTY
       );
     } else if (rulesetOutcome.favorDelta !== 0) {
       nextState = recordDeityFavorDelta(
@@ -303,6 +1438,7 @@ export function evaluateDeedAgainstActorReligion(state: GameState, deed: DeedEva
     }
   }
 
+  // Fallback to legacy campaign.rules.religion.deityTenets when no DeityDefinition is registered
   const religionRules = nextState.campaign?.rules?.religion;
   const deityProfile = religionRules?.deityTenets?.[religion.deityOrPatronId];
   const tabooTags = new Set<string>([
@@ -333,4 +1469,133 @@ export function evaluateDeedAgainstActorReligion(state: GameState, deed: DeedEva
   }
 
   return nextState;
+}
+
+/**
+ * Executes a formal Clergy Atonement Rite (`perform_atonement` consequence / `[Undergo Rite of Atonement]`)
+ * performed by `clergyEntityId` for `penitentEntityId` (`M209`):
+ * - Verifies that the clergy shares or is allied with the penitent's patron deity (or the penitent has no patron deity).
+ * - Restores all violated `atoneable: true` `InvariantTrackEntry` records (`atoneInvariantTrack`).
+ * - Clears `penanceDebt` and `taboosViolated`, and lifts `anathema` favorScore to `DEITY_FAVOR_DISFAVORED_THRESHOLD`.
+ * - Re-runs Cartridge invariant state synchronization so any continuing alignment/gear mismatch immediately re-evaluates.
+ */
+export function performClergyAtonementRite(
+  state: GameState,
+  clergyEntityId: EntityId,
+  penitentEntityId: EntityId
+): {
+  readonly state: GameState;
+  readonly success: boolean;
+  readonly restoredTrackIds: ReadonlyArray<string>;
+  readonly message: string;
+} {
+  const clergyRel = getComponent(state, clergyEntityId, ComponentType.Religion) as ReligionComponent | undefined;
+  const penitentRel = getComponent(state, penitentEntityId, ComponentType.Religion) as ReligionComponent | undefined;
+  const clergyDeity = resolveDeityDefinition(state, clergyRel?.deityOrPatronId);
+
+  if (
+    clergyRel?.deityOrPatronId &&
+    penitentRel?.deityOrPatronId &&
+    clergyRel.deityOrPatronId !== penitentRel.deityOrPatronId
+  ) {
+    const polarity = clergyDeity
+      ? evaluateDeityRelationPolarity(clergyDeity, [`deity:${penitentRel.deityOrPatronId}`]).polarity
+      : ('neutral' as const);
+    if (polarity !== 'allied') {
+      const msg = `"I cannot absolve an initiate of ${penitentRel.deityOrPatronId}; seek a priest of your own faith or an allied temple."`;
+      return {
+        state: addMessage(state, msg, MessageLogCategory.System),
+        success: false,
+        restoredTrackIds: [],
+        message: msg
+      };
+    }
+  }
+
+  let nextState = state;
+  let clearedPenance = false;
+
+  if (penitentRel) {
+    const liftedFavor =
+      penitentRel.favorScore < 0
+        ? Math.max(penitentRel.favorScore + DEFAULT_ALTAR_PRAYER_FAVOR_BONUS, DEITY_FAVOR_DISFAVORED_THRESHOLD + 5)
+        : penitentRel.favorScore + DEFAULT_ALTAR_PRAYER_FAVOR_BONUS;
+    clearedPenance = penitentRel.penanceDebt > 0 || penitentRel.favorScore <= DEITY_FAVOR_ANATHEMA_THRESHOLD;
+    nextState = addComponent(nextState, penitentEntityId, {
+      ...penitentRel,
+      favorScore: liftedFavor,
+      penanceDebt: 0,
+      taboosViolated: []
+    });
+  }
+
+  const tracks = getActorInvariantTracks(nextState, penitentEntityId);
+  const restoredTrackIds: string[] = [];
+  for (const track of tracks) {
+    if (track.status === 'violated' && track.atoneable) {
+      // Clear any timed lockout before calling atoneInvariantTrack
+      if (track.lockedUntilTurn !== undefined) {
+        const comp = getComponent(nextState, penitentEntityId, ComponentType.InvariantTrack);
+        if (comp) {
+          nextState = addComponent(nextState, penitentEntityId, {
+            ...comp,
+            tracks: comp.tracks.map((t) => {
+              if (t.trackId !== track.trackId) return t;
+              const { lockedUntilTurn: _lu, ...rest } = t;
+              return rest;
+            })
+          });
+        }
+      }
+      const res = atoneInvariantTrack(nextState, penitentEntityId, track.trackId);
+      nextState = res.state;
+      if (res.restored) {
+        // Check if the Cartridge immediately re-violated the track due to an unfixed live alignment/gear condition
+        const currentEntry = getActorInvariantTracks(nextState, penitentEntityId).find(
+          (t) => t.trackId === track.trackId
+        );
+        if (currentEntry?.status === 'active') {
+          restoredTrackIds.push(track.trackId);
+        }
+      }
+    }
+  }
+
+  if (!clearedPenance && restoredTrackIds.length === 0) {
+    const stillViolated = getActorInvariantTracks(nextState, penitentEntityId).find((t) => t.status === 'violated');
+    const msg = stillViolated
+      ? `"The rite cannot restore your ${stillViolated.label} while its condition remains broken (${stillViolated.violationReason ?? 'unresolved breach'})."`
+      : '"Your soul bears no penance or broken vow requiring absolution."';
+    return {
+      state: addMessage(nextState, msg, MessageLogCategory.System),
+      success: false,
+      restoredTrackIds: [],
+      message: msg
+    };
+  }
+
+  nextState = evaluateWitnessedDeed(nextState, {
+    actorId: penitentEntityId,
+    targetEntityId: clergyEntityId,
+    deedTags: [DEED_TAG.Atonement],
+    severity: 25,
+    polarity: 'positive',
+    requireLoSWitnesses: false
+  }).state;
+
+  const clergyName = resolveEntityDisplayName(nextState, clergyEntityId, 'The priest');
+  const deityLabel =
+    resolveDeityDefinition(nextState, penitentRel?.deityOrPatronId ?? clergyRel?.deityOrPatronId)?.name ??
+    penitentRel?.deityOrPatronId ??
+    clergyRel?.deityOrPatronId ??
+    'the divine';
+  const msg = `${clergyName} completes the Rite of Atonement in the name of ${deityLabel}. Your sacred grace is restored.`;
+  nextState = addMessage(nextState, msg, MessageLogCategory.System);
+
+  return {
+    state: nextState,
+    success: true,
+    restoredTrackIds,
+    message: msg
+  };
 }

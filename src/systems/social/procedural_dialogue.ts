@@ -99,6 +99,7 @@ export interface ProceduralDialogueContextOverrides {
   readonly giftItemName?: string | undefined;
   readonly exclusivityBreachDimension?: 'emotional' | 'physical' | undefined;
   readonly betrayedPartnerName?: string | undefined;
+  readonly deityName?: string | undefined;
 }
 
 /** Result returned by `composeProceduralDialogueLine`. */
@@ -1270,7 +1271,17 @@ export function evaluateFactPredicate(
   }
 }
 
-function selectBestSnippetRule(
+/**
+ * Selects the highest-scoring declarative `DialogueSnippetRule` matching `category` and `factBag`.
+ *
+ * @param pools Snippet rule pools to search.
+ * @param category Target snippet category (e.g. `'greeting'`, `'offering_accepted'`).
+ * @param factBag Prebuilt 11-building-block `DialogueContextFactBag`.
+ * @param speakerId Speaking actor EntityId (for rule cooldown lookup).
+ * @param currentTurn Current world turn number.
+ * @returns Best matching rule and score, or `undefined` when no rule qualifies.
+ */
+export function selectBestSnippetRule(
   pools: ReadonlyArray<DialogueSnippetRule>,
   category: string,
   factBag: DialogueContextFactBag,
@@ -1337,7 +1348,21 @@ function selectBestSnippetRule(
   return { rule: bestRule, score: bestScore };
 }
 
-function expandDialogueTemplateTokens(
+/**
+ * Recursively expands `{slot:*}` and actor/context tokens (`{speakerName}`, `{listenerName}`, `{deityName}`, etc.)
+ * inside a Ruskin dialogue or god-whisper template string.
+ *
+ * @param template Raw template string containing placeholder tokens.
+ * @param state Readonly GameState.
+ * @param speakerId Speaking actor EntityId.
+ * @param listenerId Listening actor EntityId.
+ * @param factBag Prebuilt `DialogueContextFactBag`.
+ * @param pools Snippet rule pools used for `{slot:*}` expansion.
+ * @param contextOverrides Optional context token overrides (including `deityName`).
+ * @param depth Current recursion depth.
+ * @returns Expanded single-line text.
+ */
+export function expandDialogueTemplateTokens(
   template: string,
   state: Readonly<GameState>,
   speakerId: EntityId,
@@ -1375,7 +1400,7 @@ function expandDialogueTemplateTokens(
   const occupationId = typeof factBag['speaker.occupationId'] === 'string' ? factBag['speaker.occupationId'] : '';
   const occupationName = formatReadableLabel(occupationId, 'denizen');
   const deityId = typeof factBag['speaker.deityId'] === 'string' ? factBag['speaker.deityId'] : '';
-  const deityName = formatReadableLabel(deityId, 'the gods');
+  const deityName = contextOverrides.deityName ?? formatReadableLabel(deityId, 'the gods');
   const lovedTags = Array.isArray(factBag['speaker.lovedTags']) ? factBag['speaker.lovedTags'] : [];
   const lovedTag = formatReadableLabel(lovedTags[0], 'fine gifts').toLowerCase();
   const giftItemName = contextOverrides.giftItemName ?? 'offering';

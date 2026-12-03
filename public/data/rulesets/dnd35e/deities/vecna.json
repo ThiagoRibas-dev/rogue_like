@@ -1,0 +1,180 @@
+{
+  "vecna": {
+    "id": "vecna",
+    "name": "Vecna",
+    "title": "The Maimed Lord, The Whispered One, Master of All That Is Secret and Hidden",
+    "description": "Deity of destructive and evil secrets, forbidden knowledge, and intrigue.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "NE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "evil",
+      "knowledge",
+      "magic"
+    ],
+    "favoredWeaponId": "dagger",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "secret": 65,
+      "magic": 50,
+      "knowledge": 50,
+      "category:scroll": 45,
+      "type:undead": 45,
+      "alignment:evil": 40,
+      "deity:pelor": -85,
+      "deity:st_cuthbert": -80,
+      "deity:heironeous": -75
+    },
+    "tabooTags": [
+      "truth",
+      "holy"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "vecna_secrets_and_betrayal",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "betrayal",
+          "murder",
+          "necromancy"
+        ],
+        "favorDelta": 20,
+        "whisperText": "A sibilant whisper curls inside your skull with approval."
+      },
+      {
+        "id": "vecna_open_charity",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "charity",
+          "mercy"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "A desiccated voice hisses in contempt at your sentimental display."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "knowledge_arcana",
+            "value": 2,
+            "bonusType": "profane"
+          },
+          {
+            "targetStat": "spellcraft",
+            "value": 2,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:vecna_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "knowledge_arcana",
+            "value": 4,
+            "bonusType": "profane"
+          },
+          {
+            "targetStat": "spellcraft",
+            "value": 4,
+            "bonusType": "profane"
+          },
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:vecna_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.4,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.8,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 15,
+          "damageType": "negative",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 40,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 320,
+      "penanceDebtAdded": 85,
+      "consequences": [
+        {
+          "type": "damage",
+          "amount": 12,
+          "damageType": "negative",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 55,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "vecna_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Shadowy fingers close around your offering, pulling it into an unseen vault."
+        ]
+      },
+      {
+        "id": "vecna_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Forbidden syllables stitch your flesh together with cold necromantic precision."
+        ]
+      }
+    ]
+  }
+}

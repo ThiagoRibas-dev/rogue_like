@@ -354,7 +354,7 @@ export const dnd35eRulesetContract: RulesetContract = {
     const sys = getDnD35SystemContent(state.campaign);
     if (!sys) return state;
     const synced = syncActorResourcePoolsComponent(state, actorId, getDnD35EntityData(state, actorId), sys);
-    return evaluateActorGearInvariants(synced, actorId);
+    return evaluateActorGearInvariants(synced, actorId, { onGearChanged: true });
   },
   onActorInvariantStateChanged: onActorInvariantStateChangedHandler,
   resolveAimedAction(state, actorId, targetPos, context) {
@@ -791,5 +791,8 @@ export const dnd35eRulesetContract: RulesetContract = {
   evaluateInterpersonalEligibility: evaluateDnD35eInterpersonalEligibility,
   evaluateBondExclusivityBreach: evaluateDnD35eBondExclusivityBreach,
   evaluateDeedAgainstReligion: evaluateDnD35eDeedAgainstReligion,
-  evaluateDeedAgainstInvariants: evaluateDnD35eDeedAgainstInvariants
+  evaluateDeedAgainstInvariants: evaluateDnD35eDeedAgainstInvariants,
+  resolveDeityDefinition(state, deityId) {
+    return getDnD35SystemContent(state.campaign)?.deities[deityId];
+  }
 };

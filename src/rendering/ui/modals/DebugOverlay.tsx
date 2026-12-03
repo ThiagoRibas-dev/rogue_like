@@ -286,12 +286,12 @@ export function DebugOverlay(): JSX.Element | null {
                   ) : null}
                   {entry.religion ? (
                     <div className="ui-debug-inspector-detail">
-                      {`↳ Religion: ${entry.religion.deityOrPatronId} | Favor=${entry.religion.favorScore} (${classifyDeityFavorTier(entry.religion)}) | Penance=${entry.religion.penanceDebt}${entry.religion.taboosViolated.length > 0 ? ` | Taboos=[${entry.religion.taboosViolated.join(', ')}]` : ''}`}
+                      {`↳ Religion: ${entry.religion.deityOrPatronId} | Favor=${entry.religion.favorScore} (${classifyDeityFavorTier(entry.religion)}) | Penance=${entry.religion.penanceDebt}${entry.religion.lastPrayerInterventionTurn !== undefined ? ` | LastPrayT=${entry.religion.lastPrayerInterventionTurn}` : ''}${entry.religion.formerDeityIds && entry.religion.formerDeityIds.length > 0 ? ` | Former=[${entry.religion.formerDeityIds.join(', ')}]` : ''}${entry.religion.wrathUntilTurnByDeity && Object.keys(entry.religion.wrathUntilTurnByDeity).length > 0 ? ` | Wrath=${JSON.stringify(entry.religion.wrathUntilTurnByDeity)}` : ''}${entry.religion.taboosViolated.length > 0 ? ` | Taboos=[${entry.religion.taboosViolated.join(', ')}]` : ''}`}
                     </div>
                   ) : null}
                   {entry.invariants.map((track) => (
                     <div key={`npc_inv_${entry.id}_${track.trackId}`} className="ui-debug-inspector-detail">
-                      {`↳ Invariant [${track.trackId}] (${track.label}): ${track.status.toUpperCase()}${track.violationReason ? ` — ${track.violationReason}` : ''}`}
+                      {`↳ Invariant [${track.trackId}] (${track.label}): ${track.status.toUpperCase()}${track.lockedUntilTurn !== undefined ? ` [LOCKED->T${track.lockedUntilTurn}]` : ''}${track.requiresAtonement ? ' [ATONEMENT_REQ]' : ''}${track.violationReason ? ` — ${track.violationReason}` : ''}`}
                     </div>
                   ))}
                   {snap ? (
@@ -403,12 +403,12 @@ export function DebugOverlay(): JSX.Element | null {
             ) : null}
             {playerReligion ? (
               <div className="ui-debug-inspector-candidate">
-                {`• Religion: ${playerReligion.deityOrPatronId} | Favor=${playerReligion.favorScore} (${classifyDeityFavorTier(playerReligion)}) | Penance=${playerReligion.penanceDebt}${playerReligion.taboosViolated.length > 0 ? ` | Taboos=[${playerReligion.taboosViolated.join(', ')}]` : ''}`}
+                {`• Religion: ${playerReligion.deityOrPatronId} | Favor=${playerReligion.favorScore} (${classifyDeityFavorTier(playerReligion)}) | Penance=${playerReligion.penanceDebt}${playerReligion.lastPrayerInterventionTurn !== undefined ? ` | LastPrayT=${playerReligion.lastPrayerInterventionTurn}` : ''}${playerReligion.formerDeityIds && playerReligion.formerDeityIds.length > 0 ? ` | Former=[${playerReligion.formerDeityIds.join(', ')}]` : ''}${playerReligion.wrathUntilTurnByDeity && Object.keys(playerReligion.wrathUntilTurnByDeity).length > 0 ? ` | Wrath=${JSON.stringify(playerReligion.wrathUntilTurnByDeity)}` : ''}${playerReligion.taboosViolated.length > 0 ? ` | Taboos=[${playerReligion.taboosViolated.join(', ')}]` : ''}`}
               </div>
             ) : null}
             {playerInvariants.map((track) => (
               <div key={`inv_${track.trackId}`} className="ui-debug-inspector-candidate">
-                {`• Invariant [${track.trackId}] (${track.label}): ${track.status.toUpperCase()}${track.violationReason ? ` — ${track.violationReason}` : ''}`}
+                {`• Invariant [${track.trackId}] (${track.label}): ${track.status.toUpperCase()}${track.lockedUntilTurn !== undefined ? ` [LOCKED->T${track.lockedUntilTurn}]` : ''}${track.requiresAtonement ? ' [ATONEMENT_REQ]' : ''}${track.violationReason ? ` — ${track.violationReason}` : ''}`}
               </div>
             ))}
           </div>

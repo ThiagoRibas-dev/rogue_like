@@ -1,0 +1,174 @@
+{
+  "nerull": {
+    "id": "nerull",
+    "name": "Nerull",
+    "title": "The Reaper, Foe of All Good",
+    "description": "Deity of death, darkness, murder, and the underworld.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "NE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "death",
+      "evil",
+      "trickery"
+    ],
+    "favoredWeaponId": "scythe",
+    "acceptUnmatchedOfferings": false,
+    "tagAffinities": {
+      "corpse": 80,
+      "bone": 65,
+      "death": 65,
+      "type:undead": 60,
+      "alignment:evil": 45,
+      "deity:pelor": -100,
+      "deity:ehlonna": -85,
+      "deity:heironeous": -85,
+      "deity:wee_jas": -60,
+      "sun": -90,
+      "healing": -80
+    },
+    "tabooTags": [
+      "sun",
+      "holy",
+      "healing"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "nerull_reaping",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "murder",
+          "torture",
+          "necromancy"
+        ],
+        "favorDelta": 25,
+        "whisperText": "Grave-cold mist curls approvingly around your boots."
+      },
+      {
+        "id": "nerull_mercy",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "mercy",
+          "charity",
+          "heal"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "The Reaper's scythe-wind hisses in fury at your denial of death."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_fortitude",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:nerull_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "save_fortitude",
+            "value": 2,
+            "bonusType": "profane"
+          },
+          {
+            "targetStat": "damage",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:nerull_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.4,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.8,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 16,
+          "damageType": "negative",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 40,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 350,
+      "penanceDebtAdded": 90,
+      "consequences": [
+        {
+          "type": "damage",
+          "amount": 14,
+          "damageType": "negative",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 60,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "nerull_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Rust-colored frost consumes the offering, leaving only ash and bone-dust."
+        ]
+      },
+      {
+        "id": "nerull_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Grave-chill numbs your pain and stitches your wounds with dark vigor."
+        ]
+      }
+    ]
+  }
+}

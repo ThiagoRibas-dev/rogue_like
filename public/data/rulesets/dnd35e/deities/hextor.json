@@ -1,0 +1,183 @@
+{
+  "hextor": {
+    "id": "hextor",
+    "name": "Hextor",
+    "title": "Champion of Evil, Herald of Hell, Scourge of Battle",
+    "description": "Deity of war, discord, massacres, conflict, fitness, and tyranny.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "LE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "destruction",
+      "evil",
+      "law",
+      "war"
+    ],
+    "favoredWeaponId": "flail",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "category:weapon": 45,
+      "category:armor": 40,
+      "metal": 35,
+      "corpse": 40,
+      "alignment:lawful": 35,
+      "alignment:evil": 40,
+      "deity:wee_jas": 15,
+      "deity:heironeous": -100,
+      "deity:pelor": -85,
+      "deity:kord": -75,
+      "alignment:good": -75
+    },
+    "tabooTags": [
+      "mercy",
+      "charity"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "hextor_tyranny",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "murder",
+          "slavery",
+          "oath_keep"
+        ],
+        "favorDelta": 20,
+        "whisperText": "Six iron gauntlets seem to clench in approval of your ruthless dominance."
+      },
+      {
+        "id": "hextor_weakness",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "mercy",
+          "charity"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "Chains rattle ominously as Hextor despises your soft-hearted mercy."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "attack",
+            "value": 1,
+            "bonusType": "profane"
+          },
+          {
+            "targetStat": "intimidate",
+            "value": 2,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:hextor_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "attack",
+            "value": 2,
+            "bonusType": "profane"
+          },
+          {
+            "targetStat": "damage",
+            "value": 1,
+            "bonusType": "profane"
+          },
+          {
+            "targetStat": "intimidate",
+            "value": 4,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:hextor_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.45,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.85,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 15,
+          "damageType": "bludgeoning",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 40,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 300,
+      "penanceDebtAdded": 80,
+      "consequences": [
+        {
+          "type": "damage",
+          "amount": 12,
+          "damageType": "bludgeoning",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "hextor_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Blackened iron chains lash out from the altar, dragging your tribute into dark fire."
+        ]
+      },
+      {
+        "id": "hextor_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Cruel martial discipline binds your wounds and hardens your resolve."
+        ]
+      }
+    ]
+  }
+}

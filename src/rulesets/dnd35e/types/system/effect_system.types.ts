@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DeityDefinitionSchema } from '../../../../types/campaign/social.ts';
 import {
   ContentSourceOriginSchema,
   DnD35AlignmentSchema,
@@ -614,15 +615,29 @@ export const DnD35ClassFeatureDetailSchema = z.object({
         z.enum([
           'no_magic_or_masterwork_gear',
           'no_armor_or_shield',
+          'no_metal_armor_or_shield',
           'no_weapon_use',
           'alignment_must_match_allowed',
+          'deity_alignment_within_one_step',
+          'deity_not_anathema',
+          'no_evil_association',
+          'no_dishonorable_or_evil_acts',
+          'no_nature_desecration',
           'no_lethal_harm_on_humanoids_or_helpless',
           'no_lethal_harm_on_living',
           'no_abandoning_allies'
         ])
       ),
       atoneable: z.boolean().default(true),
+      requiresAtonement: z.boolean().optional(),
+      gearViolationCooldownHours: z.number().nonnegative().optional(),
       allowedAlignments: z.array(z.string()).optional(),
+      forbiddenDeedTags: z.array(z.string()).optional(),
+      forbiddenEffectTags: z.array(z.string()).optional(),
+      suppressCastingClassId: z.string().optional(),
+      suppressFeatureClassId: z.string().optional(),
+      suppressFeatureCategories: z.array(z.enum(['ex', 'su', 'sp'])).optional(),
+      suppressDomains: z.boolean().optional(),
       onBreakApplyStatusId: z.string().optional(),
       breakDurationTurns: z.number().int().positive().optional()
     })
@@ -693,6 +708,17 @@ export const DnD35DomainDefinitionSchema = z.object({
   domainSpells: z.record(z.string(), z.string()).default({})
 });
 export type DnD35DomainDefinition = z.infer<typeof DnD35DomainDefinitionSchema>;
+
+/** Zod schema for a D&D 3.5e Deity definition extending Tier 1 `DeityDefinitionSchema` (`deities/<id>.json`, `M209`). */
+export const DnD35DeityDefinitionSchema = DeityDefinitionSchema.extend({
+  sourceOrigin: ContentSourceOriginSchema.default('srd'),
+  deityAlignment: DnD35AlignmentSchema,
+  oneStepAlignmentRule: z.boolean().default(true),
+  domains: z.array(z.string()).default([]),
+  favoredWeaponId: z.string(),
+  homePlane: z.string().optional()
+});
+export type DnD35DeityDefinition = z.infer<typeof DnD35DeityDefinitionSchema>;
 
 /** Zod schema for a racial conditional modifier (e.g. +4 dodge vs giants). */
 export const DnD35RacialConditionalModifierSchema = z.object({

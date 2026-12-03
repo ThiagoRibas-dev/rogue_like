@@ -29,6 +29,7 @@ import {
   type DamageComponent,
   type FighterComponent,
   type PositionComponent,
+  type ReligionComponent,
   type ResourcePoolComponent,
   type StatusEffectsComponent,
   type TacticalDoctrineComponent
@@ -79,7 +80,12 @@ import {
 } from '../constants/protocol_keys.constants.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
-import { resolveActorSaveDcBonusFromModifiers } from '../combat/invariant_scaling.ts';
+import {
+  collectActorInvariantProfiles,
+  getOpposedAlignmentDescriptors,
+  isClassCastingSuppressed,
+  resolveActorSaveDcBonusFromModifiers
+} from '../combat/invariant_scaling.ts';
 import { computeAbilityModifier } from '../abilities.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
@@ -119,6 +125,44 @@ export function executeDnD35eSpellCast(
       state: addMessage(state, 'No matching spellbook class found.', MessageLogCategory.System),
       success: false
     };
+  }
+
+  if (isClassCastingSuppressed(casterDag.dndData, book.classId)) {
+    return {
+      state: reportActorActionBlocked(state, casterId, {
+        headText: 'Casting Lost',
+        logMessage: `Cannot cast ${spell.name}: ${book.classId} spellcasting is suppressed by a violated oath or patron code.`
+      }),
+      success: false
+    };
+  }
+
+  const castingClassDef = sysContent?.classes[book.classId];
+  if (castingClassDef?.castingTradition === 'divine' && spell.descriptors.length > 0) {
+    const classInvariant = collectActorInvariantProfiles(casterDag.dndData, sysContent ?? undefined).find(
+      (p) =>
+        p.profile.suppressCastingClassId === book.classId &&
+        p.profile.watchedRules.includes('deity_alignment_within_one_step')
+    );
+    if (classInvariant || book.classId === 'cleric') {
+      const religion = getComponent(state, casterId, ComponentType.Religion) as ReligionComponent | undefined;
+      const effectiveDeityId = religion?.deityOrPatronId ?? casterDag.dndData.deityId;
+      const deityDef = effectiveDeityId ? sysContent?.deities?.[effectiveDeityId] : undefined;
+      const opposed = new Set<string>([
+        ...getOpposedAlignmentDescriptors(casterDag.dndData.alignment),
+        ...getOpposedAlignmentDescriptors(deityDef?.deityAlignment)
+      ]);
+      const matchedOpposed = spell.descriptors.find((d) => opposed.has(d.toLowerCase()));
+      if (matchedOpposed) {
+        return {
+          state: reportActorActionBlocked(state, casterId, {
+            headText: 'Opposed Ethos',
+            logMessage: `Cannot cast ${spell.name}: [${matchedOpposed}] descriptor is opposed to your or your patron deity's alignment.`
+          }),
+          success: false
+        };
+      }
+    }
   }
 
   const baseSpellLevel = castContext.spellLevel ?? spell.levelByClass[book.classId] ?? spell.level;

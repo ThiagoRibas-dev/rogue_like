@@ -35,7 +35,8 @@ import { evaluateSimpleDurationRounds } from '../combat/item_overlay_triggers.ts
 import {
   evaluateActorAlignmentInvariants,
   evaluateActorGearInvariants,
-  evaluatePeaceAndMenaceAuras
+  evaluatePeaceAndMenaceAuras,
+  reconcileTimedInvariantTrackRecoveries
 } from '../combat/invariant_enforcement.ts';
 import { evaluateAdjacentEnemyReactionsOnMove } from '../combat/immediate_reactions.ts';
 import { processPendingSaveRetryOnTurnStart } from '../combat/saving_throw_resolver.ts';
@@ -544,6 +545,7 @@ export function onDnD35eWorldHourElapsed(state: GameState, hoursElapsed: number)
     if (!fighter || fighter.hp <= 0) continue;
 
     nextState = expireNegativeLevelGraceIfElapsed(nextState, entityId);
+    nextState = reconcileTimedInvariantTrackRecoveries(nextState, entityId);
     const dndData = getDnD35EntityData(nextState, entityId);
     if (dndData.nonlethalDamage <= 0) continue;
     if (dndData.abilityScores?.con?.base === null) continue;

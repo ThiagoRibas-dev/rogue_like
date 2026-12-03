@@ -919,6 +919,14 @@ function main() {
   xrefMd += '| `areaIds[]` | Keys in `areas.json` |\n';
   xrefMd += '| `offenses[].deedTagsAny`, `deedReactionRules[]` | `DEED_TAG` act tags & projected semantic target tags |\n\n';
 
+  // 38. Deities & Patrons
+  xrefMd += '## 38. Deities & Patrons (`deities.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `avatarTemplateId` | Optional entity template key in `entities.json` |\n';
+  xrefMd += '| `tagAffinities`, `tabooTags[]` | Semantic tags (`deity:*`, `faction:*`, `race:*`, `type:*`, `alignment:*`, item tags) |\n';
+  xrefMd += '| `deedReactionRules[]`, `prayerInterventions`, `apostasyWrath`, `whisperSnippets[]` | `DeedReactionRule`, `ConsequenceAction`, and Ruskin `DialogueSnippetRule` primitives |\n\n';
+
   // --- Heuristic Synchronization Check ---
   const expectedXrefFiles = categoryKeys
     .filter((k) => k !== 'triggerBuckets' && k !== 'systemContent') // Runtime / ruleset-level generated

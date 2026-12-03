@@ -42,7 +42,27 @@
         "id": "aura_of_good",
         "name": "Aura of Good",
         "category": "ex",
-        "description": "Power of a paladin's aura of good (see the detect good spell) is equal to paladin level."
+        "description": "Power of a paladin's aura of good (see the detect good spell) is equal to paladin level.",
+        "invariantProfile": {
+          "trackId": "paladin_code_of_conduct",
+          "atoneable": true,
+          "requiresAtonement": true,
+          "allowedAlignments": [
+            "LG"
+          ],
+          "watchedRules": [
+            "alignment_must_match_allowed",
+            "no_evil_association",
+            "no_dishonorable_or_evil_acts"
+          ],
+          "suppressCastingClassId": "paladin",
+          "suppressFeatureClassId": "paladin",
+          "suppressFeatureCategories": [
+            "ex",
+            "su",
+            "sp"
+          ]
+        }
       },
       "detect_evil": {
         "id": "detect_evil",

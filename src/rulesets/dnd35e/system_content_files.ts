@@ -343,6 +343,28 @@ const CONDITION_IDS: ReadonlyArray<string> = [
   'unconscious'
 ];
 
+const DEITY_IDS: ReadonlyArray<string> = [
+  'boccob',
+  'corellon_larethian',
+  'ehlonna',
+  'erythnul',
+  'fharlanghn',
+  'garl_glittergold',
+  'gruumsh',
+  'heironeous',
+  'hextor',
+  'kord',
+  'moradin',
+  'nerull',
+  'obad_hai',
+  'olidammara',
+  'pelor',
+  'st_cuthbert',
+  'vecna',
+  'wee_jas',
+  'yondalla'
+];
+
 /**
  * Canonical list of System Content JSON file descriptors for the `dnd35e` ruleset cartridge.
  * Multiple descriptors sharing the same `key` are shallow-merged by `loader.ts`, `tests/helpers.ts`, and `run-validator.ts`.
@@ -350,6 +372,7 @@ const CONDITION_IDS: ReadonlyArray<string> = [
 export const DND35E_SYSTEM_CONTENT_FILES: ReadonlyArray<RulesetSystemFileDescriptor> = [
   ...CLASS_IDS.map((id) => ({ key: 'classes', filename: `classes/${id}.json` })),
   ...DOMAIN_IDS.map((id) => ({ key: 'domains', filename: `domains/${id}.json` })),
+  ...DEITY_IDS.map((id) => ({ key: 'deities', filename: `deities/${id}.json` })),
   ...SKILL_IDS.map((id) => ({ key: 'skills', filename: `skills/${id}.json` })),
   ...SKILL_TRICK_IDS.map((id) => ({ key: 'skillTricks', filename: `skill_tricks/${id}.json` })),
   ...SOULMELD_IDS.map((id) => ({ key: 'soulmelds', filename: `soulmelds/${id}.json` })),

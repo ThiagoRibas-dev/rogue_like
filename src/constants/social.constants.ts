@@ -534,7 +534,13 @@ export const DEED_TAG = {
   Mercy: 'act:mercy',
   ProtectInnocent: 'act:protect_innocent',
   Atonement: 'act:atonement',
-  Heroism: 'act:heroism'
+  Heroism: 'act:heroism',
+  DesecrateNature: 'act:desecrate_nature',
+  PoisonUse: 'act:poison_use',
+  Torture: 'act:torture',
+  Slavery: 'act:slavery',
+  Betrayal: 'act:betrayal',
+  Apostasy: 'act:apostasy'
 } as const;
 
 /** Standing thresholds classifying qualitative diegetic standing tiers for `DialogueContextFactBag`. */
@@ -542,3 +548,75 @@ export const STANDING_TIER_REVERED_THRESHOLD = 100;
 export const STANDING_TIER_RESPECTED_THRESHOLD = 35;
 export const STANDING_TIER_DISTRUSTED_THRESHOLD = -20;
 export const STANDING_TIER_REVILED_THRESHOLD = -50;
+
+/** Minimum tag affinity (`+70`) qualifying an item offering as `'sacred'` (eligible for rival shrine takeover). */
+export const TAG_AFFINITY_SACRED_MIN = 70;
+
+/** Maximum tag affinity (`-40`) qualifying an item offering as `'abhorred'` sacrilege. */
+export const TAG_AFFINITY_ABHORRED_MAX = -40;
+
+/** Minimum `tagAffinities['deity:<id>']` score (`+25`) marking another patron as `'allied'`. */
+export const DEITY_RELATION_ALLIED_MIN = 25;
+
+/** Maximum `tagAffinities['deity:<id>']` score (`-25`) marking another patron as `'rival'`. */
+export const DEITY_RELATION_RIVAL_MAX = -25;
+
+/** Baseline favor granted by an accepted neutral altar offering (`6`). */
+export const DEITY_OFFERING_BASE_FAVOR = 6;
+export const DEITY_OFFERING_NEUTRAL_FAVOR_BONUS = 6;
+export const DEITY_OFFERING_LIKED_FAVOR_BONUS = 12;
+export const DEITY_OFFERING_LOVED_FAVOR_BONUS = 20;
+export const DEITY_OFFERING_SACRED_FAVOR_BONUS = 30;
+
+/** Divisor scaling positive `tagAffinities` score (`10..100`) into additional altar offering favor (`4`). */
+export const DEITY_OFFERING_FAVOR_SCALE_DIVISOR = 4;
+
+/** Divisor scaling item `baseValue` into additional altar offering favor (`25`). */
+export const DEITY_OFFERING_VALUE_DIVISOR = 25;
+
+/** Maximum bonus favor granted by an offered item's monetary value (`10`). */
+export const DEITY_OFFERING_MAX_VALUE_BONUS = 10;
+export const DEITY_OFFERING_VALUE_MAX_BONUS = 10;
+
+/** Favor penalty applied when an actor offers a `'disliked'` item at an altar (`-6`). */
+export const DEITY_OFFERING_DISLIKED_FAVOR_PENALTY = -6;
+
+/** Favor penalty applied when an actor offers an `'abhorred'` / taboo item at an altar (`-20`). */
+export const DEITY_OFFERING_ABHORRED_FAVOR_PENALTY = -20;
+
+/** Penance debt added when an actor offers an `'abhorred'` / taboo item at an altar (`15`). */
+export const DEITY_OFFERING_ABHORRED_PENANCE = 15;
+export const DEITY_OFFERING_ABHORRED_PENANCE_DEBT = 15;
+
+/** Default cooldown in turns between divine prayer interventions (`200` turns). */
+export const DEITY_PRAYER_INTERVENTION_DEFAULT_COOLDOWN_TURNS = 200;
+export const DEITY_DEFAULT_PRAYER_INTERVENTION_COOLDOWN_TURNS = 200;
+
+/** Minimum patron favor score required to reconsecrate a rival deity's altar (`25` = `'favored'`). */
+export const DEITY_ALTAR_TAKEOVER_MIN_FAVOR = 25;
+
+/** Default severity emitted with `DEED_TAG.Desecration` when converting a rival deity's shrine (`70`). */
+export const DEITY_ALTAR_TAKEOVER_DESECRATION_SEVERITY = 70;
+export const DEITY_ALTAR_TAKEOVER_PENANCE_ON_DESECRATOR = 70;
+
+/** Default favor bonus granted by a patron upon converting a rival shrine (`15`). */
+export const DEITY_ALTAR_TAKEOVER_FAVOR_BONUS = 15;
+
+/** Default duration in turns for apostasy / desecration divine wrath status (`100` turns). */
+export const DEITY_APOSTASY_WRATH_DEFAULT_DURATION_TURNS = 100;
+export const DEITY_DEFAULT_WRATH_DURATION_TURNS = 100;
+
+/** Indirect read-time opinion weight projecting a clergy observer's patron `tagAffinities` onto target social tags (`0.2`). */
+export const DEITY_CLERGY_OPINION_AFFINITY_WEIGHT = 0.2;
+
+/** Indirect read-time opinion weight projecting a devout (`favored`/`chosen`) observer's patron `tagAffinities` (`0.1`). */
+export const DEITY_DEVOUT_OPINION_AFFINITY_WEIGHT = 0.1;
+
+/** Automatic edict favor bonus when a worshiper slays a target matching their patron's sworn enemy / taboo tags (`+6`). */
+export const DEITY_ENEMY_SLAIN_AUTO_FAVOR_BONUS = 6;
+
+/** Automatic anathema favor penalty when a worshiper harms a non-hostile target matching their patron's favored tags (`-12`). */
+export const DEITY_ALLY_HARMED_AUTO_FAVOR_PENALTY = -12;
+
+/** Automatic penance debt added when a worshiper harms a non-hostile target matching their patron's favored tags (`10`). */
+export const DEITY_ALLY_HARMED_AUTO_PENANCE = 10;

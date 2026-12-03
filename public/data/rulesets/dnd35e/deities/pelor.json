@@ -1,0 +1,241 @@
+{
+  "pelor": {
+    "id": "pelor",
+    "name": "Pelor",
+    "title": "The Shining One, The Sun Father",
+    "description": "Deity of the sun, light, strength, and healing, champion of the weak and foe of all undead.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "NG",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "good",
+      "healing",
+      "strength",
+      "sun"
+    ],
+    "favoredWeaponId": "heavy_mace",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "sun": 65,
+      "light": 60,
+      "healing": 60,
+      "good": 55,
+      "food": 35,
+      "alignment:good": 45,
+      "deity:heironeous": 35,
+      "deity:ehlonna": 30,
+      "deity:corellon_larethian": 25,
+      "deity:nerull": -100,
+      "deity:erythnul": -85,
+      "deity:hextor": -85,
+      "deity:vecna": -85,
+      "type:undead": -95,
+      "alignment:evil": -80
+    },
+    "tabooTags": [
+      "corpse",
+      "necromancy",
+      "tainted",
+      "evil"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "pelor_charity_and_mercy",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "charity",
+          "mercy",
+          "heal",
+          "quest_complete"
+        ],
+        "favorDelta": 20,
+        "whisperText": "Golden radiance warms your brow with the Sun Father's blessing."
+      },
+      {
+        "id": "pelor_evil_and_cruelty",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "murder",
+          "torture",
+          "necromancy",
+          "slavery",
+          "betrayal"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "The warmth of the sun vanishes, leaving a searing glare of divine judgment."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "heal",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_fortitude",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:pelor_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "heal",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_fortitude",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:pelor_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.55,
+          "cureStatusIds": [
+            "poisoned",
+            "diseased",
+            "fatigued"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 30,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 1,
+          "cureStatusIds": [
+            "poisoned",
+            "diseased",
+            "fatigued",
+            "exhausted",
+            "shaken"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 60,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 16,
+          "damageType": "fire",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 40,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 300,
+      "penanceDebtAdded": 75,
+      "consequences": [
+        {
+          "type": "damage",
+          "amount": 12,
+          "damageType": "fire",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "pelor_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Noonday brilliance envelopes the altar, lifting your offering in motes of golden light."
+        ]
+      },
+      {
+        "id": "pelor_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "The Sun Father's golden light pours into you, banishing shadow and pain."
+        ]
+      },
+      {
+        "id": "pelor_rebuke",
+        "category": "anathema_rebuke",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Blinding solar fire flares from the altar, scorching your unworthy hands!"
+        ]
+      },
+      {
+        "id": "pelor_convert",
+        "category": "altar_convert",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "A burst of dawn scours the old markings away, etching Pelor's blazing sun into the stone."
+        ]
+      },
+      {
+        "id": "pelor_apostasy",
+        "category": "apostasy_wrath",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "The light of Pelor recedes from your soul, leaving a stark shadow behind."
+        ]
+      },
+      {
+        "id": "pelor_atonement",
+        "category": "atonement",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Dawn breaks anew within your spirit as Pelor forgives your transgressions."
+        ]
+      }
+    ]
+  }
+}

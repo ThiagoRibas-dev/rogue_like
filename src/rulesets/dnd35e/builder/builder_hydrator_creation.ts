@@ -1,6 +1,7 @@
 import { addComponent, getComponent, removeComponent, spawnItem } from '../../../core/ecs.ts';
 import { DEFAULT_ACTOR_INVENTORY_CAPACITY } from '../../../core/ecs/ecs_spawner_equipment.ts';
 import { resolveCurrencyConfig, toBaseUnits } from '../../../systems/currency.system.ts';
+import { upsertActorReligion } from '../../../systems/religion.system.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -206,6 +207,10 @@ export function applyCharacterCreationToPlayer(
   }
   const validReadiedManeuvers = (draft.readiedManeuvers ?? []).filter((id) => validSelectedManeuvers.includes(id));
 
+  const rawDeityId = draft.deityId?.trim();
+  const selectedDeity = rawDeityId && rawDeityId.length > 0 ? sysContent.deities?.[rawDeityId] : undefined;
+  const effectiveFavoredWeaponId = draft.deityFavoredWeaponId ?? selectedDeity?.favoredWeaponId;
+
   const initialHistory: DnD35CharacterLevelRecord[] = [];
   if (isRacialHd) {
     const totalInitRhd = Math.max(1, existingRhdCount);
@@ -252,7 +257,7 @@ export function applyCharacterCreationToPlayer(
       ...(validSelectedManeuvers.length > 0 ? { selectedManeuvers: validSelectedManeuvers } : {}),
       ...(validSelectedStances.length > 0 ? { selectedStances: validSelectedStances } : {}),
       ...(validReadiedManeuvers.length > 0 ? { readiedManeuvers: validReadiedManeuvers } : {}),
-      ...(draft.deityFavoredWeaponId !== undefined ? { deityFavoredWeaponId: draft.deityFavoredWeaponId } : {}),
+      ...(effectiveFavoredWeaponId !== undefined ? { deityFavoredWeaponId: effectiveFavoredWeaponId } : {}),
       ...(draft.combatStyle !== undefined ? { combatStyle: draft.combatStyle } : {}),
       ...(draft.favoredEnemyType !== undefined ? { favoredEnemyAdded: draft.favoredEnemyType } : {}),
       ...(draft.familiarId !== undefined ? { familiarId: draft.familiarId } : {}),
@@ -269,8 +274,8 @@ export function applyCharacterCreationToPlayer(
     selectedAcfs: draft.selectedAcfs,
     baseDomains: draft.domains,
     domains: draft.domains,
-    ...(draft.deityId !== undefined && draft.deityId.trim().length > 0 ? { deityId: draft.deityId } : {}),
-    ...(draft.deityFavoredWeaponId !== undefined ? { deityFavoredWeaponId: draft.deityFavoredWeaponId } : {}),
+    ...(rawDeityId && rawDeityId.length > 0 ? { deityId: rawDeityId } : {}),
+    ...(effectiveFavoredWeaponId !== undefined ? { deityFavoredWeaponId: effectiveFavoredWeaponId } : {}),
     ...(draft.familiarId !== undefined ? { familiarId: draft.familiarId } : {}),
     ...(draft.animalCompanionId !== undefined ? { animalCompanionId: draft.animalCompanionId } : {}),
     companions: [
@@ -354,6 +359,9 @@ export function applyCharacterCreationToPlayer(
       : updatedData;
   if (dataWithSoulmelds !== updatedData) {
     runningState = setDnD35EntityData(runningState, entityId, dataWithSoulmelds);
+  }
+  if (rawDeityId && rawDeityId.length > 0) {
+    runningState = upsertActorReligion(runningState, entityId, rawDeityId);
   }
   runningState = syncActorResourcePoolsComponent(runningState, entityId, dataWithSoulmelds, sysContent);
   runningState = syncActorTacticalDecksAndDelayedBuffer(runningState, entityId, dataWithSoulmelds, sysContent);

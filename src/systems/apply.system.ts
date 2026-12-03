@@ -18,6 +18,7 @@ import {
   type InventoryComponent,
   type ItemComponent,
   type PositionComponent,
+  type ReligionComponent,
   type StructuralComponent,
   type TagsComponent,
   type TemplateComponent
@@ -37,7 +38,7 @@ import { applyItemEffect } from './effects.system.ts';
 import { displaceEntityStep, isEntityImmovable } from './movement_displacement.ts';
 import { computeRectDistanceTiles, getEntitySpatialProfile } from './movement_footprint.ts';
 import { processQuestEvent } from './quest.system.ts';
-import type { EntityId } from '../types/game-state.types.ts';
+import type { EntityId, SubTargetCandidateDTO } from '../types/game-state.types.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import type { ApplyIntentTarget, VerbOption } from '../types/intents/interaction.intents.ts';
 import { isHostile, provokeActorHostility } from '../utils/faction.ts';
@@ -49,10 +50,17 @@ import {
 } from './companion_commands.system.ts';
 import { canActorEnterProceduralDialogue, startDialogue } from './dialogue.system.ts';
 import { processInteractIntent } from './intent.system.ts';
-import { getSocialActionDefinition } from './social/social_action_executor.ts';
+import { getGiftableInventoryItems, getSocialActionDefinition } from './social/social_action_executor.ts';
 import { canIgniteLightEmitterItem, igniteLightEmitter, refuelLightEmitter } from './light_emitter.system.ts';
 import { canHarvestCorpseEntity, harvestCorpseEntity } from './corpse.system.ts';
-import { isAltarOrShrineEntity, prayAtAltarOrShrine } from './religion.system.ts';
+import {
+  isAltarOrShrineEntity,
+  offerAtAltarOrShrine,
+  prayAtAltarOrShrine,
+  previewAltarOfferingAffinity,
+  resolveAltarDeityId,
+  resolveDeityDefinition
+} from './religion.system.ts';
 import { applyDisguiseFromTool, isDisguiseToolItem } from './disguise.system.ts';
 import { constructTerrainTile, mineTerrainTile } from './construction.system.ts';
 import { formatDesignationKey } from './labor/designation.system.ts';
@@ -70,6 +78,7 @@ export const TOUCH_INTERACTION_VERBS: ReadonlySet<Verb> = new Set<Verb>([
   'disarm',
   'harvest',
   'pray',
+  'offer',
   'apply',
   'dip',
   'ignite',
@@ -516,6 +525,92 @@ export function processApplyIntent(
     return { state: prayRes.state, success: false };
   }
 
+  if (intent.verb === 'offer' && intent.target.type === 'entity') {
+    const altarEntityId = intent.target.entityId;
+    if (intent.toolEntityId !== undefined) {
+      const offerRes = offerAtAltarOrShrine(state, intent.entityId, altarEntityId, intent.toolEntityId);
+      if (offerRes.success) {
+        const nextState = emitInteractQuestEventIfApplicable(offerRes.state, intent);
+        const resolvedEvent: ApplyResolvedEvent = {
+          type: GameEventType.ApplyResolved,
+          entityId: intent.entityId,
+          verb: intent.verb,
+          target: intent.target,
+          toolEntityId: intent.toolEntityId
+        };
+        return { state: nextState, success: true, events: [resolvedEvent] };
+      }
+      return { state: offerRes.state, success: false };
+    }
+
+    const offerableItems = getGiftableInventoryItems(state, intent.entityId);
+    if (offerableItems.length === 0) {
+      return {
+        state: addMessage(state, 'You have no unequipped items in your pack to offer.', MessageLogCategory.System),
+        success: false
+      };
+    }
+
+    const actorRel = getComponent(state, intent.entityId, ComponentType.Religion) as ReligionComponent | undefined;
+    const altarDeityId = resolveAltarDeityId(state, altarEntityId);
+    const evaluatingDeityId = actorRel?.deityOrPatronId ?? altarDeityId;
+    const deityName = resolveDeityDefinition(state, evaluatingDeityId)?.name ?? evaluatingDeityId ?? ' the Altar';
+
+    if (!isPlayerEntity(state, intent.entityId)) {
+      const firstId = offerableItems[0]!.itemEntityId;
+      const offerRes = offerAtAltarOrShrine(state, intent.entityId, altarEntityId, firstId);
+      return { state: offerRes.state, success: offerRes.success };
+    }
+
+    const altarPos = (getComponent(state, altarEntityId, ComponentType.Position) as PositionComponent | undefined) ??
+      (getComponent(state, intent.entityId, ComponentType.Position) as PositionComponent | undefined) ?? {
+        type: ComponentType.Position,
+        x: 0,
+        y: 0,
+        z: 0
+      };
+
+    const candidates: SubTargetCandidateDTO[] = offerableItems.map((item) => {
+      const preview = previewAltarOfferingAffinity(state, evaluatingDeityId, item.itemEntityId);
+      const hintLabel =
+        preview.tier === 'disliked'
+          ? 'Displeasing'
+          : preview.tier === 'abhorred'
+            ? 'Abhorred Taboo!'
+            : !preview.accepted
+              ? 'Ignored'
+              : preview.tier === 'sacred'
+                ? 'Sacred Tribute'
+                : preview.tier === 'loved'
+                  ? 'Favored Offering'
+                  : preview.tier === 'liked'
+                    ? 'Pleasing Offering'
+                    : 'Accepted';
+      return {
+        subTargetId: `item:${item.itemEntityId}`,
+        ref: { kind: 'item' as const, itemEntityId: item.itemEntityId },
+        label: item.displayName,
+        categoryLabel: hintLabel,
+        isEquippedOrNatural: false
+      };
+    });
+
+    return {
+      state: {
+        ...state,
+        pendingSubTargetSelection: {
+          actorId: intent.entityId,
+          targetEntityId: altarEntityId,
+          targetPos: { x: altarPos.x, y: altarPos.y, ...(altarPos.z !== undefined ? { z: altarPos.z } : {}) },
+          promptTitle: `Select Offering for ${deityName}`,
+          context: { verb: 'offer' },
+          candidates
+        }
+      },
+      success: false
+    };
+  }
+
   if ((intent.verb === 'mine' || intent.verb === 'chop') && intent.target.type === 'tile') {
     const mineRes = mineTerrainTile(
       state,
@@ -821,6 +916,7 @@ function collectRawValidVerbsForTarget(
     }
     if (isAltarOrShrineEntity(state, target.entityId)) {
       validVerbs.add('pray');
+      validVerbs.add('offer');
     }
     if (state.colonyState?.workshops[String(target.entityId)] !== undefined) {
       validVerbs.add('craft');

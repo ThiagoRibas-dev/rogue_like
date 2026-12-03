@@ -14,6 +14,7 @@ import { computeInteractionTargetDistanceTiles, resolveActorInteractionReachTile
 import { processMeleeAttackIntent } from './combat.system.ts';
 import { assignCompanionCommandTarget } from './companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+import { isAltarOrShrineEntity, offerAtAltarOrShrine } from './religion.system.ts';
 
 /**
  * Toggles targeting mode on or off.
@@ -132,6 +133,21 @@ export function processFireAimedIntent(
 
     const { targetingMode: _targetingMode, ...restState } = assigned.state;
     return { state: restState as GameState, success: false };
+  }
+
+  if (context?.verb === 'offer' && context.targetItemEntityId !== undefined) {
+    const { targetingMode: _targetingMode, pendingSubTargetSelection: _prevPending, ...restState } = state;
+    const cleanState = restState as GameState;
+    const entitiesAtTile = getEntitiesAtPosition(cleanState, targetX, targetY, targetZ);
+    const altarEntityId = entitiesAtTile.find((id) => isAltarOrShrineEntity(cleanState, id));
+    if (altarEntityId === undefined) {
+      return {
+        state: addMessage(cleanState, 'There is no sacred altar or shrine there.', MessageLogCategory.System),
+        success: false
+      };
+    }
+    const offerRes = offerAtAltarOrShrine(cleanState, intent.entityId, altarEntityId, context.targetItemEntityId);
+    return { state: offerRes.state, success: offerRes.success };
   }
 
   const ruleset = getRuleset(state.campaign?.manifest?.rulesetId);

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { FriendlyFirePolicy } from '../constants/friendly_fire.constants.ts';
 import type { Verb } from '../constants/verbs.constants.ts';
 import type { CampaignData, CurrencyConfig, StatusEffectDefinition, WorldClockConfig } from './campaign.types.ts';
+import type { DeityDefinition } from './campaign/social.ts';
 import type {
   ActiveStatusEffect,
   ActorDeathDisposition,
@@ -882,6 +883,11 @@ export interface RulesetContract {
    * for an actor without leaking Cartridge schemas into Tier 1 (`M208`).
    */
   projectActorSemanticTags?(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string>;
+
+  /**
+   * Optional hook resolving a ruleset-authored `DeityDefinition` by ID when not overridden in `state.campaign.deities` (`M209`).
+   */
+  resolveDeityDefinition?(state: Readonly<GameState>, deityId: string): DeityDefinition | undefined;
 }
 
 /** Normalized deed payload passed from Tier 1 `evaluateWitnessedDeed` to Tier 2 Cartridge religion/invariant hooks. */

@@ -13,14 +13,11 @@ import {
   DEFAULT_MAX_SOCIAL_PATIENCE,
   DEFAULT_PATIENCE_LOCKOUT_HOURS,
   DEFAULT_PATIENCE_RECOVERY_PER_HOUR,
-  GIFT_DISLIKED_AFFINITY_THRESHOLD,
   GIFT_DISLIKED_AFFECTION_DELTA,
   GIFT_DISLIKED_OPINION_DELTA,
   GIFT_DISLIKED_RESENTMENT_DELTA,
-  GIFT_LIKED_AFFINITY_THRESHOLD,
   GIFT_LIKED_AFFECTION_DELTA,
   GIFT_LIKED_OPINION_DELTA,
-  GIFT_LOVED_AFFINITY_THRESHOLD,
   GIFT_LOVED_AFFECTION_DELTA,
   GIFT_LOVED_OPINION_DELTA,
   HOOK_STRONG_CALL_IN_MARKUP_DELTA,
@@ -92,6 +89,7 @@ import {
   removeSocialBond,
   updateDirectedSocialEdgeConversationState
 } from './social_graph.system.ts';
+import { evaluateItemTagAffinity } from './tag_affinity.ts';
 
 const SOCIAL_RNG_ROLL_RANGE = 20;
 const SOCIAL_FAVORABLE_MARKUP_DELTA = -0.2;
@@ -897,31 +895,22 @@ function evaluateGiftTagAffinity(
   const prefs = getComponent(state, recipientId, ComponentType.Preferences) as PreferencesComponent | undefined;
   if (!prefs) return 'liked';
 
-  for (const tag of itemTags) {
-    if (prefs.tabooTags.includes(tag)) {
+  const evalRes = evaluateItemTagAffinity(prefs.tagAffinities, prefs.tabooTags, itemTags);
+  switch (evalRes.tier) {
+    case 'sacred':
+    case 'loved':
+      return 'loved';
+    case 'liked':
+    case 'neutral':
+      return 'liked';
+    case 'disliked':
+    case 'abhorred':
       return 'disliked';
+    default: {
+      const _exhaustive: never = evalRes.tier;
+      return _exhaustive;
     }
   }
-
-  let bestAffinity: number | undefined;
-  let worstAffinity: number | undefined;
-  for (const tag of itemTags) {
-    const val = prefs.tagAffinities[tag];
-    if (val === undefined) continue;
-    if (bestAffinity === undefined || val > bestAffinity) bestAffinity = val;
-    if (worstAffinity === undefined || val < worstAffinity) worstAffinity = val;
-  }
-
-  if (worstAffinity !== undefined && worstAffinity <= GIFT_DISLIKED_AFFINITY_THRESHOLD) {
-    return 'disliked';
-  }
-  if (bestAffinity !== undefined && bestAffinity >= GIFT_LOVED_AFFINITY_THRESHOLD) {
-    return 'loved';
-  }
-  if (bestAffinity !== undefined && bestAffinity >= GIFT_LIKED_AFFINITY_THRESHOLD) {
-    return 'liked';
-  }
-  return 'liked';
 }
 
 function consumeOneGiftItemFromInventory(state: GameState, giverId: EntityId, itemEntityId: EntityId): GameState {

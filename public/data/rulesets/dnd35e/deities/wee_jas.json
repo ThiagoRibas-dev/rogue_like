@@ -1,0 +1,167 @@
+{
+  "wee_jas": {
+    "id": "wee_jas",
+    "name": "Wee Jas",
+    "title": "The Witch Goddess, The Ruby Sorceress",
+    "description": "Goddess of magic, death, vanity, and law, guardian of the orderly dead.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "LN",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "death",
+      "law",
+      "magic"
+    ],
+    "favoredWeaponId": "dagger",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "magic": 50,
+      "law": 45,
+      "gem": 45,
+      "category:scroll": 40,
+      "alignment:lawful": 40,
+      "deity:boccob": 15,
+      "deity:hextor": 15,
+      "deity:nerull": -60,
+      "alignment:chaotic": -70
+    },
+    "tabooTags": [
+      "rotten",
+      "chaos"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "wee_jas_order",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "oath_keep",
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "A ruby gleam reflects in your eyes as the Witch Goddess approves of your order."
+      },
+      {
+        "id": "wee_jas_oath_breach",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "oath_breach"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "Cold ruby fire flickers in disapproval of your broken word."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "spellcraft",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:wee_jas_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "spellcraft",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_will",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:wee_jas_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.4,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.85,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 14,
+          "damageType": "fire",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 35,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 280,
+      "penanceDebtAdded": 70,
+      "consequences": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 45,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "wee_jas_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Ruby flame consumes your offering cleanly, leaving not a single speck of ash."
+        ]
+      },
+      {
+        "id": "wee_jas_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Austere crimson radiance restores your poise and vitality."
+        ]
+      }
+    ]
+  }
+}

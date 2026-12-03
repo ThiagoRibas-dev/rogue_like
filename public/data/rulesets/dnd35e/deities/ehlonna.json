@@ -1,0 +1,189 @@
+{
+  "ehlonna": {
+    "id": "ehlonna",
+    "name": "Ehlonna",
+    "title": "Ehlonna of the Forests",
+    "description": "Goddess of forests, woodlands, flora and fauna, and fertility.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "NG",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "animal",
+      "good",
+      "plant",
+      "sun"
+    ],
+    "favoredWeaponId": "longbow",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "nature": 50,
+      "plant": 45,
+      "food": 35,
+      "healing": 35,
+      "type:animal": 40,
+      "race:elf": 25,
+      "deity:corellon_larethian": 30,
+      "deity:obad_hai": 25,
+      "deity:pelor": 30,
+      "type:undead": -75,
+      "type:aberration": -60,
+      "deity:nerull": -80
+    },
+    "tabooTags": [
+      "corpse",
+      "tainted",
+      "poison",
+      "desecration"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "ehlonna_protect_nature",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "charity",
+          "mercy",
+          "heal"
+        ],
+        "favorDelta": 15,
+        "whisperText": "The scent of pine and blooming wildflowers drifts gently past you."
+      },
+      {
+        "id": "ehlonna_desecrate_nature",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "desecrate_nature",
+          "torture"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "The surrounding flora withers momentarily as Ehlonna mourns your cruelty."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "survival",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "knowledge_nature",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:ehlonna_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "survival",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "knowledge_nature",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_fortitude",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:ehlonna_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.45,
+          "cureStatusIds": [
+            "poisoned",
+            "diseased"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.9,
+          "cureStatusIds": [
+            "poisoned",
+            "diseased",
+            "fatigued"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 10,
+          "damageType": "piercing",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 30,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 250,
+      "penanceDebtAdded": 60,
+      "consequences": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 45,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "ehlonna_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Green shoots curl around your offering, drawing it softly into the living stone."
+        ]
+      },
+      {
+        "id": "ehlonna_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Warm woodland sunlight washes over you, renewing your vitality."
+        ]
+      }
+    ]
+  }
+}

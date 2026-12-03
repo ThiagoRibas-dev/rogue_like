@@ -38,7 +38,24 @@
         "id": "aura",
         "name": "Aura",
         "category": "ex",
-        "description": "Projects an aura of Chaos, Evil, Good, or Law corresponding to deity alignment."
+        "description": "Projects an aura of Chaos, Evil, Good, or Law corresponding to deity alignment.",
+        "invariantProfile": {
+          "trackId": "cleric_patron_grace",
+          "atoneable": true,
+          "requiresAtonement": true,
+          "watchedRules": [
+            "deity_alignment_within_one_step",
+            "deity_not_anathema"
+          ],
+          "suppressCastingClassId": "cleric",
+          "suppressFeatureClassId": "cleric",
+          "suppressFeatureCategories": [
+            "ex",
+            "su",
+            "sp"
+          ],
+          "suppressDomains": true
+        }
       },
       "cleric_domains": {
         "id": "cleric_domains",

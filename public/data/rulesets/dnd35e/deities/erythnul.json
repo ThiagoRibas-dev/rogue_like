@@ -1,0 +1,174 @@
+{
+  "erythnul": {
+    "id": "erythnul",
+    "name": "Erythnul",
+    "title": "The Many",
+    "description": "Deity of hate, envy, malice, panic, ugliness, and slaughter.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "CE",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "chaos",
+      "destruction",
+      "evil",
+      "trickery",
+      "war"
+    ],
+    "favoredWeaponId": "morningstar",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "corpse": 60,
+      "blood": 60,
+      "category:weapon": 40,
+      "alignment:evil": 35,
+      "alignment:chaotic": 30,
+      "deity:gruumsh": 20,
+      "deity:heironeous": -90,
+      "deity:pelor": -85,
+      "deity:st_cuthbert": -80,
+      "alignment:good": -70
+    },
+    "tabooTags": [
+      "holy",
+      "peace",
+      "charity"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "erythnul_slaughter",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "murder",
+          "torture",
+          "pillage"
+        ],
+        "favorDelta": 20,
+        "whisperText": "Bestial laughter echoes approvingly through the smell of spilled blood."
+      },
+      {
+        "id": "erythnul_mercy",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "mercy",
+          "charity"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "A chorus of snarling voices mocks your pathetic mercy."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "damage",
+            "value": 1,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:erythnul_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "damage",
+            "value": 2,
+            "bonusType": "profane"
+          },
+          {
+            "targetStat": "intimidate",
+            "value": 3,
+            "bonusType": "profane"
+          }
+        ],
+        "grantedTags": [
+          "boon:erythnul_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.4,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.8,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 14,
+          "damageType": "bludgeoning",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 35,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 300,
+      "penanceDebtAdded": 75,
+      "consequences": [
+        {
+          "type": "damage",
+          "amount": 10,
+          "damageType": "slashing",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "erythnul_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Crimson jaws seem to snap shut across the altar, devouring your bloody tribute."
+        ]
+      },
+      {
+        "id": "erythnul_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Savage fury knits your torn flesh together with feverish heat."
+        ]
+      }
+    ]
+  }
+}

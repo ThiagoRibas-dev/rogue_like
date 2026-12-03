@@ -13,6 +13,7 @@ import {
   collectActiveBondTacticalSynergies,
   computeBondSynergyCacheSignature
 } from '../../../systems/social/bond_synergies.ts';
+import { classifyDeityFavorTier, collectActiveDeityFavorBoons } from '../../../systems/religion.system.ts';
 import { resolveAreaEnvironmentProfile } from '../../../systems/world_clock.system.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import {
@@ -29,6 +30,7 @@ import {
   type PointAllocationComponent,
   type PositionComponent,
   type PropertyOverlayComponent,
+  type ReligionComponent,
   type ResourcePoolComponent,
   type RulesetDataComponent,
   type StatusEffectsComponent,
@@ -158,6 +160,7 @@ interface CachedEntityDAGEntry {
   readonly moodTier: MemoryComponent['moodTier'];
   readonly bondSynergySignature: string;
   readonly renownSignature: string;
+  readonly religionSignature: string;
   readonly fieldEntries: ReadonlyArray<ActiveFieldSnapshotEntry>;
   readonly result: DnD35EntityDAGResult | undefined;
 }
@@ -310,6 +313,12 @@ function computeRenownCacheSignature(state: Readonly<GameState>, entityId: Entit
   return `${fameTier}:${infamyTier}:${wantedTier}`;
 }
 
+function computeReligionCacheSignature(state: Readonly<GameState>, entityId: EntityId): string {
+  const rel = getComponent(state, entityId, ComponentType.Religion) as ReligionComponent | undefined;
+  if (!rel) return '';
+  return `${rel.deityOrPatronId}:${classifyDeityFavorTier(rel)}:${rel.penanceDebt > 0 ? 1 : 0}`;
+}
+
 function appendRenownTierSkillModifiers(
   out: StatModifier[],
   bonus: RenownTierSkillBonus | undefined,
@@ -446,6 +455,7 @@ export function evaluateDnD35eEntityDAG(
   const moodTier = (getComponent(state, entityId, ComponentType.Memory) as MemoryComponent | undefined)?.moodTier;
   const bondSynergySignature = computeBondSynergyCacheSignature(state, entityId);
   const renownSignature = computeRenownCacheSignature(state, entityId);
+  const religionSignature = computeReligionCacheSignature(state, entityId);
   const isSqueezing = posRef?.isSqueezing === true;
   const envProfile = resolveAreaEnvironmentProfile(state);
   const fieldEntries = getActiveFieldsForComponents(state);
@@ -484,6 +494,7 @@ export function evaluateDnD35eEntityDAG(
     cached.moodTier === moodTier &&
     cached.bondSynergySignature === bondSynergySignature &&
     cached.renownSignature === renownSignature &&
+    cached.religionSignature === religionSignature &&
     (!hasAnyFields || (cached.factionRef === factionRef && cached.posX === posX && cached.posY === posY)) &&
     areFieldSnapshotsEqual(cached.fieldEntries, fieldEntries) &&
     areEquippedItemsEqual(cached.equippedItemRefs, equippedItemRefs) &&
@@ -539,6 +550,7 @@ export function evaluateDnD35eEntityDAG(
     moodTier,
     bondSynergySignature,
     renownSignature,
+    religionSignature,
     fieldEntries,
     result
   });
@@ -760,6 +772,13 @@ function evaluateDnD35eEntityDAGInternal(
   if (resolvedWeapons.offHandWeapons.length > 0) {
     stanceTags.push(DND35E_WIELDING_TAG.TwoWeapons);
   }
+  const activeDeityBoons = collectActiveDeityFavorBoons(state, entityId);
+  const deityBoonGrantedTags: string[] = [];
+  for (const boonEntry of activeDeityBoons) {
+    for (const gTag of boonEntry.boon.grantedTags) {
+      if (!deityBoonGrantedTags.includes(gTag)) deityBoonGrantedTags.push(gTag);
+    }
+  }
   let mergedSelfTags = Array.from(
     new Set([
       ...preItemTags,
@@ -767,6 +786,7 @@ function evaluateDnD35eEntityDAGInternal(
       ...incarnumContrib.grantedTags,
       ...auraContrib.grantedTags,
       ...passiveAuraGrantedTags,
+      ...deityBoonGrantedTags,
       ...stanceTags,
       ...(contextOverride?.selfTags ?? [])
     ])
@@ -793,6 +813,19 @@ function evaluateDnD35eEntityDAGInternal(
       bondSynergy.sourcePath,
       'ex'
     );
+  }
+
+  for (const boonEntry of activeDeityBoons) {
+    for (const mod of boonEntry.boon.statModifiers) {
+      pushMod(
+        mod.targetStat as StatModifier['targetStat'],
+        mod.value,
+        mod.bonusType as StatModifier['bonusType'],
+        `religion:${boonEntry.deityId}:${boonEntry.tier}`,
+        boonEntry.sourcePath,
+        'su'
+      );
+    }
   }
 
   const activeStanceId = doctrine?.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial];

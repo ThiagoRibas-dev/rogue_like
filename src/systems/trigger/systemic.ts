@@ -84,6 +84,53 @@ export function processTraps(state: GameState, entityId: EntityId): GameState {
 }
 
 /**
+ * Canonical Tier 1 healing and status-cure consequence SPOC (`Rule #23`) shared by
+ * trigger `heal` consequences (`systemicConsequences.heal`) and divine prayer interventions.
+ *
+ * @param state Current immutable GameState.
+ * @param targetEntityId Entity receiving healing / status cleansing.
+ * @param consequence Consequence parameters (`amount`, `ratio`, `cureStatusIds`).
+ * @returns Updated GameState.
+ */
+export function applyHealAndCureConsequence(
+  state: GameState,
+  targetEntityId: EntityId,
+  consequence: Pick<Extract<ConsequenceAction, { type: 'heal' }>, 'amount' | 'ratio' | 'cureStatusIds'>
+): GameState {
+  let nextState = state;
+  const fighter = getComponent(nextState, targetEntityId, ComponentType.Fighter);
+  if (fighter) {
+    const flatAmount = consequence.amount !== undefined ? Math.max(0, Math.trunc(consequence.amount)) : 0;
+    const ratioAmount =
+      consequence.ratio !== undefined ? Math.max(0, Math.round(fighter.maxHp * consequence.ratio)) : 0;
+    const totalHeal = flatAmount + ratioAmount;
+    if (totalHeal > 0) {
+      const nextHp = Math.min(fighter.maxHp, fighter.hp + totalHeal);
+      nextState = addComponent(nextState, targetEntityId, {
+        ...fighter,
+        hp: nextHp
+      });
+    }
+  }
+
+  if (consequence.cureStatusIds && consequence.cureStatusIds.length > 0) {
+    const cureSet = new Set(consequence.cureStatusIds);
+    const statuses = getComponent(nextState, targetEntityId, ComponentType.StatusEffects);
+    if (statuses && statuses.activeEffects.length > 0) {
+      const remaining = statuses.activeEffects.filter((eff) => !cureSet.has(eff.effectId));
+      if (remaining.length !== statuses.activeEffects.length) {
+        nextState = addComponent(nextState, targetEntityId, {
+          ...statuses,
+          activeEffects: remaining
+        });
+      }
+    }
+  }
+
+  return nextState;
+}
+
+/**
  * Consequence appliers specific to world events, traps, and systemic interactions.
  */
 export const systemicConsequences = {
@@ -174,6 +221,22 @@ export const systemicConsequences = {
       type: ComponentType.Damage,
       instances: [damageInstance]
     });
+  },
+
+  heal: (state: GameState, event: GameEvent, consequence: Extract<ConsequenceAction, { type: 'heal' }>): GameState => {
+    const targetId = consequence.targetId;
+    let eId: EntityId | undefined = consequence._playerEntityId ?? consequence.entityId;
+    if (targetId === 'event.entityId' && 'entityId' in event) {
+      eId = (event as unknown as { entityId: EntityId }).entityId;
+    } else if (targetId && targetId !== 'player') {
+      const parsed = parseInt(targetId, 10);
+      if (!Number.isNaN(parsed)) {
+        eId = parsed as EntityId;
+      }
+    }
+
+    if (eId === undefined) return state;
+    return applyHealAndCureConsequence(state, eId, consequence);
   },
 
   open_barter: (

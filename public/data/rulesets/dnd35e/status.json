@@ -50,5 +50,41 @@
     "description": "Blessed water sears undead and evil outsiders on contact.",
     "color": "#f1c40f",
     "detrimental": true
+  },
+  "divine_wrath": {
+    "id": "divine_wrath",
+    "name": "Divine Wrath",
+    "description": "Struck by the displeasure of a spurned deity (-2 penalty on attack rolls, saving throws, and armor class).",
+    "color": "#c0392b",
+    "detrimental": true,
+    "statModifiers": {
+      "attack": -2,
+      "defense": -2
+    },
+    "saveModifiers": [
+      {
+        "saveType": "all",
+        "value": -2,
+        "bonusType": "untyped"
+      }
+    ]
+  },
+  "divine_blessing": {
+    "id": "divine_blessing",
+    "name": "Divine Blessing",
+    "description": "Radiant grace bestowed at a sacred altar (+1 bonus on attack rolls, saving throws, and armor class).",
+    "color": "#f39c12",
+    "detrimental": false,
+    "statModifiers": {
+      "attack": 1,
+      "defense": 1
+    },
+    "saveModifiers": [
+      {
+        "saveType": "all",
+        "value": 1,
+        "bonusType": "sacred"
+      }
+    ]
   }
 }

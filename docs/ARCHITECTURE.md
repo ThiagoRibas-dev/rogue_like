@@ -1262,6 +1262,19 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.51 Shared-Primitive `DeityDefinition` Registry, *Elona/Elin* Worship Loop & D&D 3.5e Patron Enforcement (Phase 56, Milestone 209)
+
+1. **Shared-Primitive `DeityDefinition` Registry & Indirect System Hooks (`deities.json`, `src/systems/social/tag_affinity.ts`, `src/systems/religion.system.ts`, `src/systems/social/opinion_calculator.ts`)**:
+   - Defines Cartridge-extensible `DeityDefinition` (`patronKind: 'deity' | 'pantheon' | 'philosophy' | 'spirit' | 'patron'`, optional `avatarTemplateId`) resolved via `resolveDeityDefinition(state, deityId)` (campaign `deities.json` overriding `RulesetContract.getBaseDeityDefinitions?`).
+   - Reuses **`tagAffinities: Record<string, number>` + `tabooTags: string[]`** (`evaluateItemTagAffinity`, `evaluateDeityRelationPolarity`), **`DeedReactionRule[]`** (`evaluateDeedReactionRules`), **`Tier1StatModifierSpec[]`** (`collectActiveDeityFavorBoons` with `sourcePath: "religion:<deityId>/tier:<tier>"`), **`ConsequenceAction[]`** (`prayerInterventions`, `apostasyWrath`), and Ruskin **`DialogueSnippetRule[]`** (`whisperSnippets`).
+   - Merges Cartridge `projectActorSemanticTags` into `collectActorSocialTags` and projects clergy/devout observer patron `tagAffinities`/`tabooTags` onto target social tags at read-time inside `computeDirectedOpinion`.
+2. **Altar Offerings, Rival Shrine Conversion, Prayer Intervention & Apostasy (`src/systems/religion.system.ts`, `src/systems/apply.system.ts`, `src/systems/targeting.system.ts`)**:
+   - Adds the `'offer'` verb (`offerAtAltarOrShrine` via direct `toolEntityId` or `SubTargetPickerModal` fallback), rival altar conversion (`convertRivalAltarOrShrine` mutating `deity:<id>` tag, routing `act:desecration` through `evaluateWitnessedDeed`, and applying rival wrath), cooldown-gated prayer aid vs. rebuke (`lastInterventionTurn`), and apostasy switching (`adoptOrSwitchPatronDeity`).
+3. **D&D 3.5e 19-Deity Pantheon, Cleric/Paladin/Druid Invariant Enforcement & Clergy Atonement (`public/data/rulesets/dnd35e/deities/*.json`, `src/rulesets/dnd35e/combat/invariant_enforcement.ts`, `src/systems/dialogue.system.ts`)**:
+   - Authors all 19 core PHB/SRD Greyhawk deities; wires `cleric_patron_grace` (1-step alignment, non-anathema, opposed-descriptor divine spell block), `paladin_code_of_conduct` (`LG`, evil-association & dishonorable-act checks), and `druid_oath` (`isMetal: true` armor/shield with 24h post-removal lock & hourly auto-recovery + nature desecration) onto `InvariantTrackComponent` and `suppressedBundleIds`; adds actionable `[Undergo Rite of Atonement]` (`perform_atonement` consequence calling `performClergyAtonementRite`).
+
+---
+
 ## 10. Key Design Decisions
 
 > **📋 Key design decisions and their detailed rationale are documented in [DECISIONS.md](./DECISIONS.md).**

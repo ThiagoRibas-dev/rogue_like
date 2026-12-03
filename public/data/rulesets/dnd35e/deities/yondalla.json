@@ -1,0 +1,178 @@
+{
+  "yondalla": {
+    "id": "yondalla",
+    "name": "Yondalla",
+    "title": "The Protector and Provider",
+    "description": "Halfling goddess of halflings, protection, fertility, hearth, and family.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "LG",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "good",
+      "law",
+      "protection"
+    ],
+    "favoredWeaponId": "short_sword",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "race:halfling": 55,
+      "food": 55,
+      "healing": 45,
+      "alignment:good": 35,
+      "alignment:lawful": 30,
+      "deity:garl_glittergold": 30,
+      "deity:moradin": 25,
+      "deity:pelor": 30,
+      "type:undead": -70,
+      "alignment:evil": -70
+    },
+    "tabooTags": [
+      "corpse",
+      "poison",
+      "tainted"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "yondalla_hearth_charity",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "charity",
+          "mercy",
+          "oath_keep",
+          "heal"
+        ],
+        "favorDelta": 20,
+        "whisperText": "The comforting scent of fresh-baked bread and hearthfire warms your heart."
+      },
+      {
+        "id": "yondalla_cruelty",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "murder",
+          "torture",
+          "slavery",
+          "betrayal"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "The warmth of the hearth turns cold as Yondalla turns her shield from you."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "ac",
+            "value": 1,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_reflex",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:yondalla_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "ac",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_reflex",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:yondalla_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.5,
+          "cureStatusIds": [
+            "shaken",
+            "fatigued"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.9,
+          "cureStatusIds": [
+            "shaken",
+            "frightened",
+            "fatigued",
+            "poisoned"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 55,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 35,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 260,
+      "penanceDebtAdded": 65,
+      "consequences": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 45,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "yondalla_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Golden wheat-light cradles your offering as the Provider accepts your gift."
+        ]
+      },
+      {
+        "id": "yondalla_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Hearth-warmth shelters you and mends your hurts."
+        ]
+      }
+    ]
+  }
+}

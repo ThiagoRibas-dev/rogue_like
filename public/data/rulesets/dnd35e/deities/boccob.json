@@ -1,0 +1,196 @@
+{
+  "boccob": {
+    "id": "boccob",
+    "name": "Boccob",
+    "title": "The Uncaring, Lord of All Magic",
+    "description": "Deity of magic, arcane knowledge, foresight, and balance.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "N",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "knowledge",
+      "magic",
+      "trickery"
+    ],
+    "favoredWeaponId": "quarterstaff",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "magic": 45,
+      "knowledge": 45,
+      "arcane": 40,
+      "category:scroll": 40,
+      "category:wand": 40,
+      "alignment:neutral": 20,
+      "deity:wee_jas": 15
+    },
+    "tabooTags": [
+      "corpse",
+      "rotten"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "boccob_preserve_knowledge",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "quest_complete",
+          "mercy"
+        ],
+        "favorDelta": 15,
+        "whisperText": "An echo of arcane resonance approves of your pursuit of knowledge."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "spellcraft",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "knowledge_arcana",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:boccob_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "spellcraft",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "knowledge_arcana",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_will",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:boccob_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.35,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 20,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.75,
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 10,
+          "damageType": "force",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 30,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 200,
+      "penanceDebtAdded": 50,
+      "consequences": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 40,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "boccob_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Silvery runes flare briefly across the altar as Boccob catalogs your offering."
+        ]
+      },
+      {
+        "id": "boccob_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "A dispassionate pulse of pure arcane symmetry steadies your mind and body."
+        ]
+      },
+      {
+        "id": "boccob_rebuke",
+        "category": "anathema_rebuke",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Unfeeling force lashes from the altar, dismissing your petition."
+        ]
+      },
+      {
+        "id": "boccob_convert",
+        "category": "altar_convert",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "The altar's sigils realign into the watching eye of Boccob."
+        ]
+      },
+      {
+        "id": "boccob_apostasy",
+        "category": "apostasy_wrath",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "The weave around you grows cold and distant as Boccob withdraws his gaze."
+        ]
+      },
+      {
+        "id": "boccob_atonement",
+        "category": "atonement",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Equilibrium is restored between your mind and the Uncaring Lord of Magic."
+        ]
+      }
+    ]
+  }
+}

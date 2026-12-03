@@ -279,16 +279,21 @@ export const ExclusivityClauseSchema = z
 /** Inferred type for a bond exclusivity clause. */
 export type ExclusivityClause = z.infer<typeof ExclusivityClauseSchema>;
 
-/** Zod schema for a D&D 3.5e typed `StatModifier` entry granted by a nearby bonded partner (`Rule #19`). */
-export const BondTacticalStatModifierSpecSchema = z
+/** Zod schema for a Tier 1 typed `StatModifier` specification reusable by bonds and deity favor boons (`Rule #19`). */
+export const Tier1StatModifierSpecSchema = z
   .object({
-    target: z.string().min(1),
+    targetStat: z.string().min(1),
     value: z.number(),
-    type: z.string().min(1).default('morale')
+    bonusType: z.string().min(1).default('untyped')
   })
   .strict();
-/** Inferred type for a bond tactical stat modifier specification. */
-export type BondTacticalStatModifierSpec = z.infer<typeof BondTacticalStatModifierSpecSchema>;
+/** Inferred type for a Tier 1 stat modifier specification. */
+export type Tier1StatModifierSpec = z.infer<typeof Tier1StatModifierSpecSchema>;
+
+/** Backward-compatible alias for {@link Tier1StatModifierSpecSchema}. */
+export const BondTacticalStatModifierSpecSchema = Tier1StatModifierSpecSchema;
+/** Backward-compatible alias for {@link Tier1StatModifierSpec}. */
+export type BondTacticalStatModifierSpec = Tier1StatModifierSpec;
 
 /** Zod schema for a Wildermyth-style tactical combat synergy granted when fighting near a bonded actor (`§R`). */
 export const BondTacticalSynergyDefinitionSchema = z
@@ -439,7 +444,7 @@ export const WeightedDialogueFactPredicateSchema = z
 /** Inferred type for a weighted dialogue fact predicate. */
 export type WeightedDialogueFactPredicate = z.infer<typeof WeightedDialogueFactPredicateSchema>;
 
-/** Zod schema for a Stage 2 Ruskin contextual dialogue rule in `dialogue_pools.json` (`dialoguePools`). */
+/** Zod schema for a Stage 2 Ruskin contextual dialogue rule in `dialogue_pools.json` (`dialoguePools`) and deity whispers (`M209`). */
 export const DialogueSnippetRuleSchema = z
   .object({
     id: z.string().min(1),
@@ -450,7 +455,7 @@ export const DialogueSnippetRuleSchema = z
     anyOf: z.array(DialogueFactPredicateSchema).optional(),
     noneOf: z.array(DialogueFactPredicateSchema).optional(),
     scoreBoostIf: z.array(WeightedDialogueFactPredicateSchema).optional(),
-    templates: z.array(z.string().min(1)).min(1),
+    templates: z.array(z.string().min(1)).default([]),
     slotPools: z.record(z.string().min(1), z.array(z.string().min(1))).optional()
   })
   .strict();
@@ -467,12 +472,12 @@ export const DeedReactionSeveritySchema = z.enum(['minor', 'moderate', 'major', 
 /** Inferred type for `DeedReactionRule.severity`. */
 export type DeedReactionSeverity = z.infer<typeof DeedReactionSeveritySchema>;
 
-/** Unified tag-conditional approval/disapproval rule reusable across NPCs, Factions/Laws, and Deities (`M208`). */
+/** Unified tag-conditional approval/disapproval rule reusable across NPCs, Factions/Laws, and Deities (`M208`/`M209`). */
 export const DeedReactionRuleSchema = z
   .object({
     id: z.string().min(1),
     label: z.string().min(1).optional(),
-    polarity: DeedReactionPolaritySchema,
+    polarity: DeedReactionPolaritySchema.default('approve'),
     severity: DeedReactionSeveritySchema.default('moderate'),
     deedTagsAny: z.array(z.string().min(1)).default([]),
     deedTagsAll: z.array(z.string().min(1)).default([]),
@@ -532,3 +537,107 @@ export const LawProfileDefinitionSchema = z
   .strict();
 /** Inferred type for a declarative regional law profile definition. */
 export type LawProfileDefinition = z.infer<typeof LawProfileDefinitionSchema>;
+
+/** Kind of worshiped or revered power modeled by a `DeityDefinition` (`M209`). */
+export const PatronKindSchema = z.enum(['deity', 'pantheon', 'philosophy', 'spirit', 'patron']);
+/** Inferred type for `DeityDefinition.patronKind`. */
+export type PatronKind = z.infer<typeof PatronKindSchema>;
+
+/** Positive piety tier keys granting passive Layer B favor boons (`M209`). */
+export const DeityFavorTierKeySchema = z.enum(['favored', 'chosen']);
+/** Inferred type for a favor-tier boon key. */
+export type DeityFavorTierKey = z.infer<typeof DeityFavorTierKeySchema>;
+
+/** Layer B passive boon package granted at `'favored'` or `'chosen'` piety tier (`sourcePath: "religion:<deityId>/tier:<tier>"`). */
+export const DeityFavorTierBoonSchema = z
+  .object({
+    label: z.string().min(1).optional(),
+    dnd35eModifiers: z.array(Tier1StatModifierSpecSchema).default([]),
+    classicAttackBonus: z.number().int().default(0),
+    classicDefenseBonus: z.number().int().default(0),
+    grantedTags: z.array(z.string().min(1)).default([])
+  })
+  .strict();
+/** Inferred type for a favor-tier passive boon package. */
+export type DeityFavorTierBoon = z.infer<typeof DeityFavorTierBoonSchema>;
+
+/**
+ * Declarative Tier 1 Console Deity, Pantheon, Spirit, Patron, or Philosophy definition (`deities.json`, `M209`).
+ * Composes shared Console primitives (`tagAffinities`, `tabooTags`, `DeedReactionRule`, `ConsequenceAction`,
+ * `DialogueSnippetRule`, and `Tier1StatModifierSpec`) rather than bespoke religion-only mini-languages.
+ */
+export const DeityDefinitionSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    title: z.string().min(1).optional(),
+    patronKind: PatronKindSchema.default('deity'),
+    description: z.string().min(1).optional(),
+    symbol: z.string().min(1).optional(),
+    portfolio: z.string().min(1).optional(),
+    /** Optional entity template ID (`entities.json`) used when this patron manifests an incarnate Avatar/Herald in the world. */
+    avatarTemplateId: z.string().min(1).optional(),
+    domains: z.array(z.string().min(1)).default([]),
+    favoredWeaponId: z.string().min(1).optional(),
+    deityAlignment: z.string().min(1).optional(),
+    oneStepAlignmentRule: z.boolean().optional(),
+    homePlane: z.string().min(1).optional(),
+    allowedAlignments: z.array(z.string().min(1)).optional(),
+    /**
+     * Unified `-100..+100` affinity map (same primitive as `PreferencesComponent.tagAffinities`) encoding:
+     * - Allied/rival faiths (`deity:<id>`)
+     * - Favored/enemy factions, races, creature types & alignments (`faction:*`, `race:*`, `type:*`, `alignment:*`)
+     * - Graduated *Elona/Elin* altar offering preferences (`sun`, `healing`, `food`, `scroll`, `metal`, `category:weapon`, etc.).
+     */
+    tagAffinities: z.record(z.string(), z.number().int().min(-100).max(100)).default({}),
+    /** Hard taboos & abhorrences (same primitive as `PreferencesComponent.tabooTags`). */
+    tabooTags: z.array(z.string().min(1)).default([]),
+    /** If false, enforces a strict *Elona*-style altar diet where unmatched neutral offerings are refused without consumption. */
+    acceptUnmatchedOfferings: z.boolean().default(true),
+    /** Multiplier scaling item base value into offering favor (0 disables value scaling). */
+    offeringValueWeight: z.number().nonnegative().default(1),
+    /** Unified edicts & anathemas evaluated via `evaluateDeedReactionRules` (`M208`). */
+    deedReactionRules: z.array(DeedReactionRuleSchema).default([]),
+    /** Passive Layer B boons active while at `'favored'` or `'chosen'` tier with 0 penance debt. */
+    favorTierBoons: z
+      .object({
+        favored: DeityFavorTierBoonSchema.optional(),
+        chosen: DeityFavorTierBoonSchema.optional()
+      })
+      .strict()
+      .default({}),
+    /** Rival shrine conversion policy. */
+    altarTakeover: z
+      .object({
+        allowed: z.boolean().default(true),
+        minFavorTier: z.enum(['neutral', 'favored', 'chosen']).default('favored'),
+        favorBonusOnSuccess: z.number().int().nonnegative().default(15),
+        desecrationSeverity: z.number().int().positive().default(70)
+      })
+      .strict()
+      .optional(),
+    /** Cooldown-gated prayer interventions executing standard Console `ConsequenceAction[]`. */
+    prayerInterventions: z
+      .object({
+        cooldownTurns: z.number().int().positive().default(200),
+        favoredAid: z.array(ConsequenceActionSchema).default([]),
+        chosenAid: z.array(ConsequenceActionSchema).default([]),
+        anathemaRebuke: z.array(ConsequenceActionSchema).default([])
+      })
+      .strict()
+      .optional(),
+    /** Apostasy & shrine-desecration wrath executing standard Console `ConsequenceAction[]`. */
+    apostasyWrath: z
+      .object({
+        durationTurns: z.number().int().positive().default(100),
+        penanceDebtAdded: z.number().int().nonnegative().optional(),
+        consequences: z.array(ConsequenceActionSchema).default([])
+      })
+      .strict()
+      .optional(),
+    /** Diegetic god whispers reusing standard Ruskin `DialogueSnippetRule[]`. */
+    whisperSnippets: z.array(DialogueSnippetRuleSchema).default([])
+  })
+  .strict();
+/** Inferred type for a Tier 1 Console deity/patron/philosophy definition. */
+export type DeityDefinition = z.infer<typeof DeityDefinitionSchema>;

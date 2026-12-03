@@ -47,7 +47,7 @@ export function collectActiveGrantedAndVirtualFeats(
   }
 
   for (const domainId of domains) {
-    if (tradedDomainPowers.includes(domainId)) continue;
+    if (tradedDomainPowers.includes(domainId) || suppressedBundleIds.includes(domainId)) continue;
     const domainDef = domainRegistry[domainId];
     if (!domainDef) continue;
     if (domainDef.grantedPowerBundle) {
@@ -151,7 +151,7 @@ export function buildClassAndDomainEffectModifiers(
   }
 
   for (const domainId of domains) {
-    if (tradedDomainPowers.includes(domainId)) continue;
+    if (tradedDomainPowers.includes(domainId) || suppressedBundleIds.includes(domainId)) continue;
     const domainDef = domainRegistry[domainId];
     if (!domainDef) continue;
     const domainRoot = appendSourcePath('class:cleric', `domain:${domainDef.id}`);
@@ -292,6 +292,7 @@ export function collectActiveClassAndDomainRuleOverrides(
       if (!classDef) continue;
       const activeFeatures = collectClassFeaturesUpToLevel(classDef, track.levels, selectedAcfs);
       for (const featureId of activeFeatures) {
+        if (suppressedBundleIds.includes(featureId)) continue;
         const detail = classDef.featureDetails[featureId];
         if (!detail || detail.ruleOverrides.length === 0) continue;
         if (!isActivationConditionMet(detail.activationCondition, activeSelfTags)) continue;
@@ -302,7 +303,7 @@ export function collectActiveClassAndDomainRuleOverrides(
 
   if (domainRegistry) {
     for (const domId of domains) {
-      if (tradedDomainPowers.includes(domId)) continue;
+      if (tradedDomainPowers.includes(domId) || suppressedBundleIds.includes(domId)) continue;
       const domainDef = domainRegistry[domId];
       if (!domainDef?.grantedPowerBundle) continue;
       const evalRes = evaluateEffectBundle(

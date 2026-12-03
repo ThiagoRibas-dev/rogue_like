@@ -5,6 +5,7 @@ import {
   validateActorManeuverAndStanceSelections,
   validateManeuverGrantingFeats
 } from '../combat/initiator.ts';
+import { isAlignmentWithinOneStep } from '../combat/invariant_scaling.ts';
 import { DND35E_CP_PER_GP, DND35E_DEFAULT_CURRENCY_CONFIG } from '../currency.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../prerequisites.ts';
@@ -105,11 +106,47 @@ export function validateCharacterCreationStep(
     }
     const activeFeatures = collectClassFeaturesUpToLevel(classDef, 1, draft.selectedAcfs);
     const hasDomainsFeature = activeFeatures.includes('cleric_domains') || activeFeatures.includes('deity_domains');
+    const rawDeityId = draft.deityId?.trim();
+    const deityDef = rawDeityId && rawDeityId.length > 0 ? sysContent.deities?.[rawDeityId] : undefined;
+    if (rawDeityId && rawDeityId.length > 0 && !deityDef) {
+      return { valid: false, reason: `Unknown patron deity "${rawDeityId}".` };
+    }
+    const checksDeityAlignment =
+      hasDomainsFeature ||
+      activeFeatures.some(
+        (fId) =>
+          classDef.featureDetails[fId]?.invariantProfile?.watchedRules.includes('deity_alignment_within_one_step') ===
+          true
+      );
+    if (deityDef && checksDeityAlignment) {
+      if (deityDef.allowedAlignments && deityDef.allowedAlignments.length > 0) {
+        if (!deityDef.allowedAlignments.includes(draft.alignment)) {
+          return {
+            valid: false,
+            reason: `Patron ${deityDef.name} requires alignment in: ${deityDef.allowedAlignments.join(', ')}.`
+          };
+        }
+      } else if (
+        deityDef.oneStepAlignmentRule !== false &&
+        !isAlignmentWithinOneStep(draft.alignment, deityDef.deityAlignment)
+      ) {
+        return {
+          valid: false,
+          reason: `Alignment ${draft.alignment} must be within one step of ${deityDef.name} (${deityDef.deityAlignment}).`
+        };
+      }
+    }
     if (hasDomainsFeature) {
       if (draft.domains.length !== 2) {
         return { valid: false, reason: 'Clerics must select exactly 2 deity domains.' };
       }
       for (const domainId of draft.domains) {
+        if (deityDef && !deityDef.domains.includes(domainId)) {
+          return {
+            valid: false,
+            reason: `Domain ${sysContent.domains[domainId]?.name ?? domainId} is not offered by ${deityDef.name}.`
+          };
+        }
         const dom = sysContent.domains[domainId];
         if (dom?.allowedAlignments && !dom.allowedAlignments.includes(draft.alignment)) {
           return {
@@ -118,7 +155,8 @@ export function validateCharacterCreationStep(
           };
         }
       }
-      if (draft.domains.includes('war') && !draft.deityFavoredWeaponId) {
+      const effectiveFavoredWeaponId = draft.deityFavoredWeaponId ?? deityDef?.favoredWeaponId;
+      if (draft.domains.includes('war') && !effectiveFavoredWeaponId) {
         return { valid: false, reason: "Clerics with the War domain must select their deity's favored weapon." };
       }
     }

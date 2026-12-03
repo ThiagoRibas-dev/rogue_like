@@ -31,6 +31,8 @@ import {
 } from '../../../systems/social/exclusivity.ts';
 import { reconcileGrudgeIfForgiven } from '../../../systems/social/opinion_calculator.ts';
 import { addOpinionModifier, getDiscoveredSocialInsight } from '../../../systems/social/social_graph.system.ts';
+import { evaluateDeityRelationPolarity } from '../../../systems/social/tag_affinity.ts';
+import { classifyDeityFavorTier, resolveDeityDefinition } from '../../../systems/religion.system.ts';
 import type { ExclusivityDimension, InterpersonalEligibilityCategory } from '../../../types/campaign/social.ts';
 import {
   type AttitudeTier,
@@ -664,11 +666,19 @@ export function evaluateDnD35eDeedAgainstReligion(
 
   const deedTagSet = new Set(deed.deedTags);
   if (deedTagSet.has(DEED_TAG.Desecration)) {
-    return {
-      favorDelta: DND35E_ALIGNMENT_TABOO_FAVOR_PENALTY,
-      violatedTabooId: DEED_TAG.Desecration,
-      penanceAdded: DND35E_DESECRATION_PENANCE
-    };
+    const actorDeity = resolveDeityDefinition(state, religion.deityOrPatronId);
+    const isRivalShrineReconsecration =
+      actorDeity !== undefined &&
+      deed.targetTags !== undefined &&
+      deed.targetTags.some((t) => t.startsWith('deity:')) &&
+      evaluateDeityRelationPolarity(actorDeity, deed.targetTags).polarity === 'rival';
+    if (!isRivalShrineReconsecration) {
+      return {
+        favorDelta: DND35E_ALIGNMENT_TABOO_FAVOR_PENALTY,
+        violatedTabooId: DEED_TAG.Desecration,
+        penanceAdded: DND35E_DESECRATION_PENANCE
+      };
+    }
   }
 
   const dndData = getDnD35EntityData(state as GameState, deed.actorId);
@@ -722,10 +732,36 @@ export function evaluateDnD35eDeedAgainstReligion(
   return null;
 }
 
+const DND35E_DISHONORABLE_OR_EVIL_DEED_TAGS: ReadonlyArray<string> = [
+  DEED_TAG.EvilAct,
+  DEED_TAG.Murder,
+  DEED_TAG.HarmInnocent,
+  DEED_TAG.KillNonHostile,
+  DEED_TAG.Torture,
+  DEED_TAG.Slavery,
+  DEED_TAG.Betrayal,
+  DEED_TAG.PoisonUse,
+  DEED_TAG.OathBreach,
+  DEED_TAG.Theft,
+  DEED_TAG.Desecration
+];
+
+function collectOpposedAlignmentDescriptorsForTagSet(alignment: string | undefined): ReadonlyArray<string> {
+  if (!alignment || alignment === 'N') return [];
+  const opposed: string[] = [];
+  if (alignment.startsWith('L')) opposed.push('chaotic', 'chaos', 'descriptor:chaotic', 'descriptor:chaos');
+  if (alignment.startsWith('C')) opposed.push('lawful', 'law', 'descriptor:lawful', 'descriptor:law');
+  if (alignment.endsWith('G')) opposed.push('evil', 'descriptor:evil');
+  if (alignment.endsWith('E')) opposed.push('good', 'descriptor:good');
+  return opposed;
+}
+
 /**
  * Evaluates a committed deed against active D&D 3.5e `InvariantTrackComponent` watches
- * (`watchedRules` such as `'no_lethal_harm_on_living'` / `'no_lethal_harm_on_humanoids_or_helpless'`
- * and Good-only `allowedAlignments`) using purely declarative metadata (`Rule #21`).
+ * (`watchedRules` such as `'no_lethal_harm_on_living'`, `'no_lethal_harm_on_humanoids_or_helpless'`,
+ * `'no_dishonorable_or_evil_acts'`, `'no_nature_desecration'`, `'deity_not_anathema'`,
+ * declarative `forbiddenDeedTags`/`forbiddenEffectTags`, and Good-only `allowedAlignments`)
+ * using purely declarative metadata (`Rule #21`).
  *
  * @param state Current readonly GameState.
  * @param deed Normalized deed evaluation payload.
@@ -740,8 +776,29 @@ export function evaluateDnD35eDeedAgainstInvariants(
   if (!invComp || invComp.tracks.length === 0) return [];
 
   const deedTagSet = new Set(deed.deedTags);
-  const isLethalDeed = deed.isKill === true || DND35E_LETHAL_VOW_DEED_TAGS.some((tag) => deedTagSet.has(tag));
-  const isSacredBreachDeed = DND35E_SACRED_OATH_BREACH_TAGS.some((tag) => deedTagSet.has(tag));
+  const effectTagSet = new Set(deed.effectTags ?? []);
+  const actorDnd = getDnD35EntityData(state as GameState, deed.actorId);
+  const religion = getComponent(state, deed.actorId, ComponentType.Religion) as ReligionComponent | undefined;
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const effectiveDeityId = religion?.deityOrPatronId ?? actorDnd.deityId;
+  const deityDef = effectiveDeityId ? sysContent?.deities?.[effectiveDeityId] : undefined;
+
+  const isRivalShrineReconsecration =
+    deedTagSet.has(DEED_TAG.Desecration) &&
+    deityDef !== undefined &&
+    deed.targetTags !== undefined &&
+    deed.targetTags.some((t) => t.startsWith('deity:')) &&
+    evaluateDeityRelationPolarity(deityDef, deed.targetTags).polarity === 'rival';
+  const effectiveBreachCheckTags = isRivalShrineReconsecration
+    ? deed.deedTags.filter((t) => t !== DEED_TAG.Desecration)
+    : deed.deedTags;
+  const isLethalDeed =
+    deed.isKill === true || DND35E_LETHAL_VOW_DEED_TAGS.some((tag) => effectiveBreachCheckTags.includes(tag));
+  const isSacredBreachDeed = DND35E_SACRED_OATH_BREACH_TAGS.some((tag) => effectiveBreachCheckTags.includes(tag));
+  const isDishonorableOrEvilDeed =
+    effectTagSet.has('evil') ||
+    effectTagSet.has('descriptor:evil') ||
+    DND35E_DISHONORABLE_OR_EVIL_DEED_TAGS.some((tag) => effectiveBreachCheckTags.includes(tag));
 
   const targetDnd =
     deed.targetEntityId !== undefined ? getDnD35EntityData(state as GameState, deed.targetEntityId) : undefined;
@@ -759,6 +816,24 @@ export function evaluateDnD35eDeedAgainstInvariants(
     if (track.status !== 'active') continue;
     const rules = track.watchedRules ?? [];
 
+    const matchedForbiddenDeed = (track.forbiddenDeedTags ?? []).find((t) => deedTagSet.has(t));
+    if (matchedForbiddenDeed) {
+      breaches.push({
+        trackId: track.trackId,
+        reason: `Committed forbidden deed (${matchedForbiddenDeed}) violating ${track.label}`
+      });
+      continue;
+    }
+
+    const matchedForbiddenEffect = (track.forbiddenEffectTags ?? []).find((t) => effectTagSet.has(t));
+    if (matchedForbiddenEffect) {
+      breaches.push({
+        trackId: track.trackId,
+        reason: `Used forbidden effect (${matchedForbiddenEffect}) violating ${track.label}`
+      });
+      continue;
+    }
+
     if (isLethalDeed && rules.includes('no_lethal_harm_on_living') && !targetIsNonLiving) {
       breaches.push({
         trackId: track.trackId,
@@ -773,6 +848,49 @@ export function evaluateDnD35eDeedAgainstInvariants(
         reason: 'Committed lethal violence against a humanoid or helpless creature forbidden by vow'
       });
       continue;
+    }
+
+    if (rules.includes('no_dishonorable_or_evil_acts') && isDishonorableOrEvilDeed) {
+      breaches.push({
+        trackId: track.trackId,
+        reason: 'Committed a dishonorable or evil act violating the Paladin Code of Conduct'
+      });
+      continue;
+    }
+
+    if (rules.includes('no_nature_desecration') && deedTagSet.has(DEED_TAG.DesecrateNature)) {
+      breaches.push({
+        trackId: track.trackId,
+        reason: 'Committed a gross desecration of nature violating the Druidic Oath'
+      });
+      continue;
+    }
+
+    if (
+      rules.includes('deity_not_anathema') &&
+      religion !== undefined &&
+      (classifyDeityFavorTier(religion) === 'anathema' || religion.favorScore <= -20 || religion.penanceDebt > 0)
+    ) {
+      breaches.push({
+        trackId: track.trackId,
+        reason: `Violated tenets of patron ${deityDef?.name ?? religion.deityOrPatronId}`
+      });
+      continue;
+    }
+
+    if (rules.includes('deity_alignment_within_one_step') && effectTagSet.size > 0) {
+      const opposedTags = new Set<string>([
+        ...collectOpposedAlignmentDescriptorsForTagSet(actorDnd.alignment),
+        ...collectOpposedAlignmentDescriptorsForTagSet(deityDef?.deityAlignment)
+      ]);
+      const matchedOpposed = Array.from(opposedTags).find((t) => effectTagSet.has(t));
+      if (matchedOpposed) {
+        breaches.push({
+          trackId: track.trackId,
+          reason: `Invoked effect with opposed alignment descriptor (${matchedOpposed})`
+        });
+        continue;
+      }
     }
 
     const allowedAlignments = track.allowedAlignments ?? [];

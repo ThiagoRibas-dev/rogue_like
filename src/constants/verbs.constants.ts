@@ -48,6 +48,7 @@ export type KnownVerb =
   | 'charge'
   | 'harvest'
   | 'pray'
+  | 'offer'
   | 'mine'
   | 'chop'
   | 'build'
@@ -108,6 +109,7 @@ export const VERBS: ReadonlyArray<KnownVerb> = [
   'charge',
   'harvest',
   'pray',
+  'offer',
   'mine',
   'chop',
   'build',

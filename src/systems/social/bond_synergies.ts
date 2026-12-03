@@ -96,11 +96,11 @@ export function collectActiveBondTacticalSynergies(
 
         if (synergy.dnd35eModifiers.length > 0) {
           for (const mod of synergy.dnd35eModifiers) {
-            if (mod.value === 0) continue;
+            if (!mod.targetStat || mod.value === 0) continue;
             contributions.push({
-              targetStat: normalizeBondSynergyTargetStat(mod.target),
+              targetStat: normalizeBondSynergyTargetStat(mod.targetStat),
               value: mod.value,
-              bonusType: mod.type,
+              bonusType: mod.bonusType,
               sourceId: `bond:${bond.bondKind}:${synergy.id}`,
               sourcePath: `bond:${bond.bondKind}/${partnerKey}/${synergy.id}`,
               bondKind: bond.bondKind,

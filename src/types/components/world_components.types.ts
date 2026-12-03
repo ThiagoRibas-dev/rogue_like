@@ -41,6 +41,11 @@ export interface RenderableComponent {
 export interface InteractableComponent {
   readonly type: ComponentType.Interactable;
   readonly intents: ReadonlyArray<Intent>;
+  readonly verbs?: ReadonlyArray<string> | undefined;
+  readonly defaultVerb?: string | undefined;
+  readonly effectId?: string | undefined;
+  readonly tags?: ReadonlyArray<string> | undefined;
+  readonly used?: boolean | undefined;
 }
 
 /**
@@ -384,6 +389,14 @@ export interface ReligionComponent {
   readonly favorScore: number;
   readonly penanceDebt: number;
   readonly taboosViolated: ReadonlyArray<string>;
+  /** Turn timestamp of the actor's most recent prayer divine aid intervention (`M209`). */
+  readonly lastPrayerInterventionTurn?: number | undefined;
+  /** Turn timestamp of the actor's most recent rival altar takeover/conversion (`M209`). */
+  readonly lastAltarTakeoverTurn?: number | undefined;
+  /** Historical patron deity/philosophy IDs abandoned via apostasy (`M209`). */
+  readonly formerDeityIds?: ReadonlyArray<string> | undefined;
+  /** Active divine wrath expiration turn keyed by offended deity ID (`M209`). */
+  readonly wrathUntilTurnByDeity?: Readonly<Record<string, number>> | undefined;
 }
 
 /**

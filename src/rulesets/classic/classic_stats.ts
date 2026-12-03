@@ -3,6 +3,7 @@ import { ComponentType } from '../../types/components.types.ts';
 import type { EffectiveStats, HudVitalsDTO } from '../../types/ruleset.types.ts';
 import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
+import { collectActiveDeityFavorBoons } from '../../systems/religion.system.ts';
 import { collectActiveBondTacticalSynergies } from '../../systems/social/bond_synergies.ts';
 
 /** Default actor speed when ActorComponent is absent. */
@@ -91,6 +92,22 @@ export function computeClassicEffectiveStats(state: GameState, entityId: EntityI
       maxHpBonus += synergy.value;
     } else if (synergy.targetStat === 'speed') {
       speedBonus += synergy.value;
+    }
+  }
+
+  for (const boonEntry of collectActiveDeityFavorBoons(state, entityId)) {
+    attackBonus += boonEntry.boon.classicAttackBonus;
+    defenseBonus += boonEntry.boon.classicDefenseBonus;
+    for (const mod of boonEntry.boon.statModifiers) {
+      if (mod.targetStat === 'attack') {
+        attackBonus += mod.value;
+      } else if (mod.targetStat === 'ac' || mod.targetStat === 'defense') {
+        defenseBonus += mod.value;
+      } else if (mod.targetStat === 'maxHp') {
+        maxHpBonus += mod.value;
+      } else if (mod.targetStat === 'speed') {
+        speedBonus += mod.value;
+      }
     }
   }
 

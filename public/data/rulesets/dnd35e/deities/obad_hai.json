@@ -1,0 +1,185 @@
+{
+  "obad_hai": {
+    "id": "obad_hai",
+    "name": "Obad-Hai",
+    "title": "The Shalm",
+    "description": "Deity of nature, freedom, hunting, beasts, and the wilds.",
+    "patronKind": "deity",
+    "sourceOrigin": "srd",
+    "deityAlignment": "N",
+    "oneStepAlignmentRule": true,
+    "domains": [
+      "air",
+      "animal",
+      "earth",
+      "fire",
+      "plant",
+      "water"
+    ],
+    "favoredWeaponId": "quarterstaff",
+    "acceptUnmatchedOfferings": true,
+    "tagAffinities": {
+      "nature": 55,
+      "plant": 45,
+      "food": 40,
+      "earth": 35,
+      "water": 35,
+      "air": 35,
+      "fire": 35,
+      "type:animal": 40,
+      "deity:ehlonna": 25,
+      "type:aberration": -75,
+      "type:undead": -70
+    },
+    "tabooTags": [
+      "tainted",
+      "desecration"
+    ],
+    "deedReactionRules": [
+      {
+        "id": "obad_hai_balance",
+        "polarity": "edict",
+        "deedTagsAny": [
+          "quest_complete"
+        ],
+        "favorDelta": 15,
+        "whisperText": "The rustling leaves and wind acknowledge your harmony with the wilds."
+      },
+      {
+        "id": "obad_hai_desecration",
+        "polarity": "anathema",
+        "deedTagsAny": [
+          "desecrate_nature"
+        ],
+        "favorDelta": -30,
+        "penanceAdded": 25,
+        "whisperText": "Thorns and roots writhe in anger as Obad-Hai condemns your desecration of nature."
+      }
+    ],
+    "favorTierBoons": {
+      "favored": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "survival",
+            "value": 2,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "knowledge_nature",
+            "value": 2,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:obad_hai_favored"
+        ]
+      },
+      "chosen": {
+        "dnd35eModifiers": [
+          {
+            "targetStat": "survival",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "knowledge_nature",
+            "value": 4,
+            "bonusType": "sacred"
+          },
+          {
+            "targetStat": "save_fortitude",
+            "value": 1,
+            "bonusType": "sacred"
+          }
+        ],
+        "grantedTags": [
+          "boon:obad_hai_chosen"
+        ]
+      }
+    },
+    "prayerInterventions": {
+      "cooldownTurns": 100,
+      "favoredAid": [
+        {
+          "type": "heal",
+          "ratio": 0.45,
+          "cureStatusIds": [
+            "poisoned",
+            "fatigued"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 25,
+          "targetId": "player"
+        }
+      ],
+      "chosenAid": [
+        {
+          "type": "heal",
+          "ratio": 0.85,
+          "cureStatusIds": [
+            "poisoned",
+            "fatigued",
+            "exhausted"
+          ],
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_blessing",
+          "duration": 50,
+          "targetId": "player"
+        }
+      ],
+      "anathemaRebuke": [
+        {
+          "type": "damage",
+          "amount": 12,
+          "damageType": "fire",
+          "targetId": "player"
+        },
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 35,
+          "targetId": "player"
+        }
+      ]
+    },
+    "apostasyWrath": {
+      "durationTurns": 250,
+      "penanceDebtAdded": 60,
+      "consequences": [
+        {
+          "type": "apply_status",
+          "statusId": "divine_wrath",
+          "duration": 45,
+          "targetId": "player"
+        }
+      ]
+    },
+    "whisperSnippets": [
+      {
+        "id": "obad_hai_offer_accept",
+        "category": "offering_accepted",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Moss and seasonal winds reclaim your offering into the cycle of the wilds."
+        ]
+      },
+      {
+        "id": "obad_hai_pray_aid",
+        "category": "prayer_aid",
+        "priority": 10,
+        "allOf": [],
+        "templates": [
+          "Primal endurance flows from the earth through your limbs."
+        ]
+      }
+    ]
+  }
+}

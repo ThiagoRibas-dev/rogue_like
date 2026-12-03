@@ -613,10 +613,11 @@ export function buildActorResourcePoolsComponent(
   }
 
   for (const domId of dndData.domains ?? []) {
-    if (tradedPowers.includes(domId)) continue;
+    if (tradedPowers.includes(domId) || suppressedIds.includes(domId)) continue;
     const domDef = sysContent.domains[domId];
+    if (domDef?.grantedPowerBundle && suppressedIds.includes(domDef.grantedPowerBundle.bundleId)) continue;
     const rp = domDef?.resourcePool ?? domDef?.grantedPowerBundle?.resourcePool;
-    if (!rp) continue;
+    if (!rp || suppressedIds.includes(rp.poolId)) continue;
 
     const abilContrib = rp.abilityModStat !== undefined ? Math.max(0, getAbilityMod(rp.abilityModStat)) : 0;
     const max = Math.max(0, rp.maxBase + abilContrib);
