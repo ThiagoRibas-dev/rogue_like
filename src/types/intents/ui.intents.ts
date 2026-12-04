@@ -114,6 +114,12 @@ export interface SetAutomapNoteIntent extends BaseIntent {
   readonly isImmediate: true;
 }
 
+/** Intent to toggle the Homestead Resident & Policy Board modal overlay. */
+export interface ToggleHomesteadIntent extends BaseIntent {
+  readonly type: IntentType.ToggleHomestead;
+  readonly isImmediate: true;
+}
+
 /** Intent to toggle a cartridge-contributed modal overlay by modal ID. */
 export interface ToggleCartridgeModalIntent extends BaseIntent {
   readonly type: IntentType.ToggleCartridgeModal;

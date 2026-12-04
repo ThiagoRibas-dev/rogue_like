@@ -1,37 +1,18 @@
 import { HEARTHSTONE_HUB_DIALOGUE_ID, NOTICE_BOARD_HUB_DIALOGUE_ID } from '../../constants/settlement.constants.ts';
 import { getComponent, getPlayerEntityId, resolveEntityDisplayName } from '../../core/ecs.ts';
-import { ComponentType, type ControllerLinkComponent, type QuestLogComponent } from '../../types/components.types.ts';
+import { ComponentType, type QuestLogComponent } from '../../types/components.types.ts';
 import type { DialogueNode, DialogueOption, DialogueTree } from '../../types/dialogue.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { formatCurrency, resolveCurrencyConfig } from '../currency.system.ts';
 import { getQuestDef } from '../quest.system.ts';
 import { computeAreaFertilitySummary } from './farming.system.ts';
-import { resolveAreaSettlement } from './settlement.system.ts';
+import { collectAreaSettlementResidents, resolveAreaSettlement } from './settlement.system.ts';
 import { resolveSettlementPolicies } from './settlement_policy.system.ts';
 
 const HEARTHSTONE_ROOT_NODE_ID = 'hearthstone_root';
 const HEARTHSTONE_POLICIES_NODE_ID = 'hearthstone_policies';
 const HEARTHSTONE_ROLES_NODE_ID = 'hearthstone_roles';
 const NOTICE_BOARD_ROOT_NODE_ID = 'notice_board_root';
-
-function collectAssignableResidentIds(
-  state: Readonly<GameState>,
-  playerId: EntityId | undefined
-): ReadonlyArray<EntityId> {
-  const residents: EntityId[] = [];
-  for (const eid of state.entities) {
-    if (eid === playerId) continue;
-    if (getComponent(state, eid, ComponentType.Death) !== undefined) continue;
-    if (getComponent(state, eid, ComponentType.Actor) === undefined) continue;
-    const link = getComponent(state, eid, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
-    if (link?.role === 'livestock') continue;
-    const isResident = link !== undefined || getComponent(state, eid, ComponentType.LaborProfile) !== undefined;
-    if (isResident) {
-      residents.push(eid);
-    }
-  }
-  return residents;
-}
 
 /**
  * Synthesizes the source-agnostic Hearthstone governance hub (`__hearthstone__`) displaying territory
@@ -47,7 +28,6 @@ export function buildHearthstoneHubDialogueTree(state: Readonly<GameState>, _tar
   const fertility = computeAreaFertilitySummary(state, areaId);
   const policies = resolveSettlementPolicies(state.campaign);
   const currencyCfg = resolveCurrencyConfig(state);
-  const playerId = getPlayerEntityId(state);
 
   const settlementName = settlement?.name ?? state.campaign.areas[areaId]?.name ?? areaId;
   const rank = settlement?.rank ?? 1;
@@ -66,6 +46,12 @@ export function buildHearthstoneHubDialogueTree(state: Readonly<GameState>, _tar
   ].join('\n');
 
   const rootOptions: DialogueOption[] = [
+    {
+      id: 'hearthstone_open_homestead_board',
+      text: '[Open Homestead Resident & Policy Board]',
+      nonVerbal: true,
+      consequences: [{ type: 'open_ui_modal', modalMode: 'homestead' }]
+    },
     {
       id: 'hearthstone_open_policies',
       text: '[Manage Settlement Policies...]',
@@ -118,7 +104,7 @@ export function buildHearthstoneHubDialogueTree(state: Readonly<GameState>, _tar
     nonVerbal: true
   });
 
-  const residentIds = collectAssignableResidentIds(state, playerId);
+  const residentIds = collectAreaSettlementResidents(state, areaId);
   const roleOptions: DialogueOption[] = [];
   for (const resId of residentIds) {
     const name = resolveEntityDisplayName(state, resId);

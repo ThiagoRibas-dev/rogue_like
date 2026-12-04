@@ -22,6 +22,7 @@ import { PendingReactionPromptModal } from '../modals/PendingReactionPromptModal
 import { QuestsModal } from '../modals/QuestsModal.tsx';
 import { SubTargetPickerModal } from '../modals/SubTargetPickerModal.tsx';
 import { Automap3DModal } from '../modals/Automap3DModal.tsx';
+import { HomesteadModal } from '../modals/HomesteadModal.tsx';
 import { TradeModal } from '../modals/TradeModal.tsx';
 import { DialogHost } from '../primitives/DialogHost.tsx';
 import { ToastHost } from '../primitives/ToastHost.tsx';
@@ -56,6 +57,7 @@ export function AppUiRoot(): JSX.Element {
       <LedgerModal />
       <LegendsModal />
       <Automap3DModal />
+      <HomesteadModal />
       <DebugOverlay />
       <ConsoleModalHost />
       <SubTargetPickerModal />

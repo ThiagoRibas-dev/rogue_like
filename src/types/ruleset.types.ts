@@ -3,6 +3,7 @@ import type { FriendlyFirePolicy } from '../constants/friendly_fire.constants.ts
 import type { Verb } from '../constants/verbs.constants.ts';
 import type { CampaignData, CurrencyConfig, StatusEffectDefinition, WorldClockConfig } from './campaign.types.ts';
 import type { DeityDefinition } from './campaign/social.ts';
+import type { CommandAuthorityProfile, CommandGranularityTier } from './command_authority.types.ts';
 import type {
   ActiveStatusEffect,
   ActorDeathDisposition,
@@ -888,6 +889,22 @@ export interface RulesetContract {
    * Optional hook resolving a ruleset-authored `DeityDefinition` by ID when not overridden in `state.campaign.deities` (`M209`).
    */
   resolveDeityDefinition?(state: Readonly<GameState>, deityId: string): DeityDefinition | undefined;
+
+  /**
+   * Optional hook resolving the 5-tier command authority level (`'none' | 'broad_delegation' | 'schedule_and_policy' | 'tactical_directive' | 'direct_control'`)
+   * that `leaderId` currently exercises over `targetId` (`§S.1 #5`, `§S.2 #2`, `M211`).
+   */
+  resolveCommandAuthority?(state: Readonly<GameState>, leaderId: EntityId, targetId: EntityId): CommandGranularityTier;
+
+  /**
+   * Optional hook resolving the full multi-domain (`battle`, `work`, `schedule`, `mount`) command authority
+   * and capability profile that `leaderId` exercises over `targetId` (`M211`).
+   */
+  resolveCommandAuthorityProfile?(
+    state: Readonly<GameState>,
+    leaderId: EntityId,
+    targetId: EntityId
+  ): CommandAuthorityProfile;
 }
 
 /** Normalized deed payload passed from Tier 1 `evaluateWitnessedDeed` to Tier 2 Cartridge religion/invariant hooks. */

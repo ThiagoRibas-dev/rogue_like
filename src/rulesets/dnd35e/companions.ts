@@ -1,9 +1,11 @@
 import { addComponent, createEntity, getComponent, getEntitiesAtPosition } from '../../core/ecs.ts';
+import { updateControllerLink } from '../../systems/companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { evaluateTileTraversal } from '../../systems/movement_displacement.ts';
 import { buildAnatomyEquipmentSlots } from '../../systems/inventory.system.ts';
 import type { AnatomyBodyPlan } from '../../systems/inventory/equipment_slots.ts';
 import { getEffectiveWorldClockConfig, readWorldClock } from '../../systems/world_clock.system.ts';
+import type { AnimalGeneralPurposeId, CommandTrickId, MountSaddleKind } from '../../types/command_authority.types.ts';
 import {
   ComponentType,
   type ControllerLinkComponent,
@@ -14,6 +16,8 @@ import {
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
 import { hydrateArchetypeData } from './archetype_resolver.ts';
+import { resolveLeadershipCohortAndFollowers } from './command_authority.ts';
+import { DND35E_COMMAND_AUTHORITY_MATRIX, STARTER_CLASS_COMPANION_TRICKS } from './constants/leadership.constants.ts';
 import { evaluateDnD35ActorStatDAG } from './modifiers/dag_resolver.ts';
 import { aggregateProgressionChassis } from './progression.ts';
 import { getDnD35EntityData, getDnD35Race, resolveDnD35eRulesetOptions, setDnD35EntityData } from './srd_registry.ts';
@@ -85,9 +89,9 @@ export function bindCohortEntityToMaster(
     return { state, eligible: false, effectiveCohortEcl: evalRes.effectiveCohortEcl };
   }
 
-  let nextState = addComponent(state, cohortEntityId, {
-    type: ComponentType.ControllerLink,
+  let nextState = updateControllerLink(state, cohortEntityId, {
     controllerEntityId: masterEntityId,
+    role: 'companion',
     tags: ['cohort'],
     shareInitiative: true,
     stance: 'defensive'
@@ -117,6 +121,122 @@ export function bindCohortEntityToMaster(
     companions: updatedCompanions
   });
   return { state: nextState, eligible: true, effectiveCohortEcl: evalRes.effectiveCohortEcl };
+}
+
+/**
+ * Links a Level 1–6 Follower actor entity (`followerEntityId`) onto `masterEntityId`
+ * after verifying the leader has the `Leadership` feat and available DMG p. 106 Follower capacity
+ * at the follower's character level (`1..6`).
+ */
+export function bindFollowerEntityToMaster(
+  state: GameState,
+  masterEntityId: EntityId,
+  followerEntityId: EntityId,
+  options?: { readonly role?: 'resident' | 'companion' | 'retainer' | undefined }
+): {
+  readonly state: GameState;
+  readonly eligible: boolean;
+  readonly followerLevel: number;
+  readonly remainingSlotsAtLevel: number;
+} {
+  const leadership = resolveLeadershipCohortAndFollowers(state, masterEntityId);
+  const followerData = getDnD35EntityData(state, followerEntityId);
+  const followerFighter = getComponent(state, followerEntityId, ComponentType.Fighter) as FighterComponent | undefined;
+  const rawLevel = Math.max(
+    1,
+    aggregateProgressionChassis(followerData.tracks, 0, followerData.levelAdjustment ?? 0).totalHD ||
+      (followerFighter?.level ?? 1)
+  );
+  if (!leadership.breakdown.hasLeadershipFeat || rawLevel < 1 || rawLevel > 6) {
+    return {
+      state,
+      eligible: false,
+      followerLevel: rawLevel,
+      remainingSlotsAtLevel: 0
+    };
+  }
+  const slotCap = leadership.followerCapsByLevel.find((f) => f.level === rawLevel);
+  const maxCount = slotCap?.maxCount ?? 0;
+  const activeCount = slotCap?.activeCount ?? 0;
+  if (activeCount >= maxCount) {
+    return {
+      state,
+      eligible: false,
+      followerLevel: rawLevel,
+      remainingSlotsAtLevel: 0
+    };
+  }
+
+  let nextState = updateControllerLink(state, followerEntityId, {
+    controllerEntityId: masterEntityId,
+    role: options?.role ?? 'resident',
+    tags: ['follower', 'leadership:follower'],
+    shareInitiative: false,
+    stance: 'defensive'
+  });
+  if (!getComponent(nextState, followerEntityId, ComponentType.AI)) {
+    nextState = addComponent(nextState, followerEntityId, {
+      type: ComponentType.AI,
+      profileId: COMPANION_DEFAULT_AI_PROFILE_ID
+    });
+  }
+  return {
+    state: nextState,
+    eligible: true,
+    followerLevel: rawLevel,
+    remainingSlotsAtLevel: Math.max(0, maxCount - (activeCount + 1))
+  };
+}
+
+/**
+ * Links a tamed wild beast or purchased domestic animal/mount onto `masterEntityId`
+ * (distinct from Druid/Ranger class-feature `animal_companion` entities: 0 bonus tricks,
+ * no `+4` Link bonus, Move-action Handle / Full-Round Push, and only knows its explicitly trained tricks/purpose).
+ */
+export function bindTamedOrPurchasedBeastToMaster(
+  state: GameState,
+  masterEntityId: EntityId,
+  beastEntityId: EntityId,
+  options?: {
+    readonly isPurchasedDomestic?: boolean | undefined;
+    readonly generalPurpose?: AnimalGeneralPurposeId | undefined;
+    readonly initialTricks?: ReadonlyArray<CommandTrickId> | undefined;
+    readonly isMount?: boolean | undefined;
+    readonly saddleKind?: MountSaddleKind | undefined;
+  }
+): GameState {
+  const pkg =
+    options?.generalPurpose !== undefined
+      ? DND35E_COMMAND_AUTHORITY_MATRIX.generalPurposes[options.generalPurpose]
+      : undefined;
+  const trainedTricks = Array.from(new Set([...(pkg?.trickIds ?? []), ...(options?.initialTricks ?? [])]));
+  const baseTags: string[] = options?.isPurchasedDomestic
+    ? ['purchased_beast', 'domestic_beast']
+    : ['tamed_beast', 'domestic_beast'];
+  if (options?.isMount === true || pkg?.grantsWarTrainedMount === true || options?.generalPurpose === 'riding') {
+    baseTags.push('mount');
+  }
+  if (pkg?.grantsWarTrainedMount === true) {
+    baseTags.push('war_trained');
+  }
+
+  let nextState = updateControllerLink(state, beastEntityId, {
+    controllerEntityId: masterEntityId,
+    role: 'companion',
+    tags: Array.from(new Set(baseTags)),
+    shareInitiative: true,
+    stance: 'defensive',
+    trainedTricks,
+    ...(options?.generalPurpose !== undefined ? { generalPurpose: options.generalPurpose } : {}),
+    ...(options?.saddleKind !== undefined ? { mountSaddleKind: options.saddleKind } : {})
+  });
+  if (!getComponent(nextState, beastEntityId, ComponentType.AI)) {
+    nextState = addComponent(nextState, beastEntityId, {
+      type: ComponentType.AI,
+      profileId: COMPANION_DEFAULT_AI_PROFILE_ID
+    });
+  }
+  return nextState;
 }
 
 /** Initial and incremental bonus for Ranger Favored Enemy (`+2`). */
@@ -549,19 +669,26 @@ function upsertLinkedServantActor(
     return fighter !== undefined && fighter.hp > 0 && !death;
   });
 
+  const isClassAnimalCompanion =
+    tags.includes('animal_companion') && !tags.includes('tamed_beast') && !tags.includes('purchased_beast');
+  const starterClassCompanionTricks: ReadonlyArray<CommandTrickId> = [
+    ...STARTER_CLASS_COMPANION_TRICKS,
+    'attack_unnatural'
+  ];
+
   if (existingId !== undefined) {
     const prevLink = getComponent(nextState, existingId, ComponentType.ControllerLink) as
       ControllerLinkComponent | undefined;
-    nextState = addComponent(nextState, existingId, {
-      type: ComponentType.ControllerLink,
+    nextState = updateControllerLink(nextState, existingId, {
       controllerEntityId: masterEntityId,
       tags,
       shareInitiative: true,
-      ...(prevLink?.expirationTurn !== undefined ? { expirationTurn: prevLink.expirationTurn } : {}),
-      ...(prevLink?.stance !== undefined ? { stance: prevLink.stance } : {}),
-      ...(prevLink?.commandTargetId !== undefined ? { commandTargetId: prevLink.commandTargetId } : {}),
-      ...(prevLink?.followDistance !== undefined ? { followDistance: prevLink.followDistance } : {}),
-      ...(prevLink?.leashRadius !== undefined ? { leashRadius: prevLink.leashRadius } : {})
+      ...(isClassAnimalCompanion && prevLink?.trainedTricks === undefined
+        ? {
+            generalPurpose: 'combat_riding' as const,
+            trainedTricks: starterClassCompanionTricks
+          }
+        : {})
     });
     if (!getComponent(nextState, existingId, ComponentType.AI)) {
       nextState = addComponent(nextState, existingId, {
@@ -605,9 +732,16 @@ function upsertLinkedServantActor(
     {
       type: ComponentType.ControllerLink,
       controllerEntityId: masterEntityId,
+      role: 'companion' as const,
       tags,
       shareInitiative: true,
-      stance: tags.includes('familiar') ? ('passive' as const) : ('defensive' as const)
+      stance: tags.includes('familiar') ? ('passive' as const) : ('defensive' as const),
+      ...(isClassAnimalCompanion
+        ? {
+            generalPurpose: 'combat_riding' as const,
+            trainedTricks: starterClassCompanionTricks
+          }
+        : {})
     },
     { type: ComponentType.AI, profileId: COMPANION_DEFAULT_AI_PROFILE_ID },
     { type: ComponentType.Faction, factionId: 'player' },

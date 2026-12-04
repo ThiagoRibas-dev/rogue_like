@@ -419,6 +419,17 @@ export const CONSOLE_COMMANDS: ReadonlyArray<CommandDefinition> = [
     source: 'console'
   },
   {
+    id: 'panel.homestead',
+    label: 'Homestead & Command Board',
+    description: 'Open or close the Homestead Resident, Companion Gambit, Handle Animal & Policy Board.',
+    category: 'panels',
+    tier: 'secondary',
+    scopes: ['world_gameplay', 'active_modal'],
+    defaultBindings: [{ key: 'o' }, { key: 'p' }],
+    preventDefault: true,
+    source: 'console'
+  },
+  {
     id: 'panel.debug',
     label: 'Debug Telemetry',
     description: 'Toggle the developer debug telemetry overlay (requires Debug Mode).',

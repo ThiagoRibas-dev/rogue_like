@@ -47,6 +47,7 @@ import {
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
+import { isRiderInFullMountCover } from '../ride_mount_resolver.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, resolveDamageTypeFromTags, setDnD35EntityData } from '../srd_registry.ts';
@@ -90,6 +91,17 @@ export function resolveDnD35eMeleeAttack(
 
   if (!attackerFighter) {
     return { state, success: false };
+  }
+
+  if (isRiderInFullMountCover(state, attackerId)) {
+    return {
+      state: reportActorActionBlocked(state, attackerId, {
+        headText: 'In Mount Cover',
+        logMessage:
+          'You cannot attack while hanging alongside your mount for Cover (Ride DC 15). Emerge from cover or use Epic Attack from Cover (Ride DC 60).'
+      }),
+      success: false
+    };
   }
 
   if (options?.enforceReach === true) {

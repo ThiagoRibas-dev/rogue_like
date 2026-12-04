@@ -1,3 +1,5 @@
+import type { UILeaderAuthoritySummary } from './command_authority.types.ts';
+
 /**
  * Data model for floating item inspection cards (Examine popover).
  */
@@ -250,4 +252,5 @@ export interface ICartridgeUIAdapter {
   getStanceActions(actor: unknown): ReadonlyArray<{ id: string; label: string; isActive: boolean }>;
   getHotbarData?(actor: unknown, activeBank?: number): UIHotbarModel;
   getItemInspectData(item: unknown): UIInspectData;
+  getLeaderAuthoritySummary?(state: unknown, leaderId: number): UILeaderAuthoritySummary | undefined;
 }

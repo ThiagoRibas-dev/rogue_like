@@ -48,5 +48,6 @@ export const enum IntentType {
   ToggleLegends = 'ToggleLegends',
   ToggleAutomap = 'ToggleAutomap',
   SetAutomapNote = 'SetAutomapNote',
+  ToggleHomestead = 'ToggleHomestead',
   ToggleCartridgeModal = 'ToggleCartridgeModal'
 }

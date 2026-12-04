@@ -8,6 +8,7 @@ import {
   createToggleDebugAction,
   createToggleDossierAction,
   createToggleFactionsAction,
+  createToggleHomesteadAction,
   createToggleInvestigationAction,
   createToggleLedgerAction,
   createToggleLegendsAction,
@@ -145,6 +146,15 @@ export const DOCK_COMMANDS: ReadonlyArray<DockCommandSpec> = [
     fallbackBadge: 'M',
     activeMode: UIMode.Automap,
     onTrigger: (_s, pId) => queuePlayerIntent(createToggleAutomapAction(pId))
+  },
+  {
+    id: 'dock-btn-homestead',
+    label: 'Homestead',
+    icon: '🏡',
+    commandId: 'panel.homestead',
+    fallbackBadge: 'O/P',
+    activeMode: UIMode.Homestead,
+    onTrigger: (_s, pId) => queuePlayerIntent(createToggleHomesteadAction(pId))
   },
   {
     id: 'dock-btn-debug',

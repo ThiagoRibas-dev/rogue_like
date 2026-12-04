@@ -51,6 +51,7 @@ export const enum UIMode {
   Ledger = 'ledger',
   Legends = 'legends',
   Automap = 'automap',
+  Homestead = 'homestead',
   CartridgeModal = 'cartridge_modal'
 }
 

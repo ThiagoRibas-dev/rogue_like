@@ -11,6 +11,7 @@
 - [Core Console: Combat & Tactical Action Primitives (4 files)](#core-console-combat-tactical-action-primitives)
 - [Core Console: Constants & Dictionaries (24 files)](#core-console-constants-dictionaries)
 - [Core Console: Constants & Protocols (1 files)](#core-console-constants-protocols)
+- [Core Console: Constants & Registries (1 files)](#core-console-constants-registries)
 - [Core Console: Constants & World Chunk Layout (1 files)](#core-console-constants-world-chunk-layout)
 - [Core Console: ECS & State Management (1 files)](#core-console-ecs-state-management)
 - [Core Console: ECS Systems & Simulation (113 files)](#core-console-ecs-systems-simulation)
@@ -27,7 +28,9 @@
 - [Core Console: Rendering & UI Views (87 files)](#core-console-rendering-ui-views)
 - [Core Console: Ruleset Cartridge Registry (1 files)](#core-console-ruleset-cartridge-registry)
 - [Core Console: Type Definitions & Schemas (1 files)](#core-console-type-definitions-schemas)
+- [Core Console: Types & Contracts (1 files)](#core-console-types-contracts)
 - [Core Console: Types & World Chunk Contracts (1 files)](#core-console-types-world-chunk-contracts)
+- [Core Console: UI & Rendering (1 files)](#core-console-ui-rendering)
 - [Core Console: Utility Helpers (11 files)](#core-console-utility-helpers)
 - [Core Console: Web Workers & Async Simulation (6 files)](#core-console-web-workers-async-simulation)
 
@@ -160,6 +163,14 @@
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/constants/settlement.constants.ts` | `tier1_console` | Named gameplay constants, synthetic hub dialogue IDs (`__hearthstone__`, `__notice_board__`), default settlement policies, bed quality scaling bounds, tax cycle intervals, and farming/pasture tuning constants. | `HEARTHSTONE_HUB_DIALOGUE_ID`, `NOTICE_BOARD_HUB_DIALOGUE_ID`, `BASE_TERRITORY_FERTILITY_CAP`, `FERTILITY_CAP_PER_RANK`, `FARMER_BASE_FERTILITY_BONUS`, `MAX_WEED_FERTILITY_DRAIN`, `TAG_FURNITURE_BED`, `TAG_FURNITURE_QUALITY_PREFIX`, `TAG_PLACE_GUEST_ROOM`, `TAG_FURNITURE_GUEST_BED`, `OPTIMAL_CROP_MOISTURE_THRESHOLD`, `DELEGATED_WATER_TARGET_OFFSET`, `OFF_SEASON_CROP_GROWTH_MULTIPLIER`, `WATER_ACTION_MOISTURE_RESTORE`, `INITIAL_TILLED_MOISTURE`, `INITIAL_SOWN_MOISTURE`, `TILL_WEED_REDUCTION`, `TEND_GROWTH_BOOST`, `REGROW_RESET_PROGRESS`, `HARVEST_MOISTURE_DRAIN`, `MIN_POST_HARVEST_MOISTURE`, `DELEGATED_WEED_CLEAR_THRESHOLD`, `DEFAULT_BASE_WEED_RATE`, `DAILY_WEED_GROWTH_SCALE`, `MIN_MOISTURE_GROWTH_MULTIPLIER`, `MIN_WEED_GROWTH_MULTIPLIER`, `WEED_GROWTH_PENALTY_WEIGHT`, `FERTILITY_PENALTY_EXPONENT`, `MIN_FERTILITY_GROWTH_MULTIPLIER`, `DAILY_MOISTURE_DECAY`, `DAILY_RAIN_MOISTURE_GAIN`, `DAILY_DROUGHT_MOISTURE_DECAY`, `MAX_CROP_STRAIN_QUALITY`, `CROP_STRAIN_MUTATION_STEP`, `FALLBACK_PRODUCE_UNIT_PRICE`, `MIN_BED_QUALITY_MULTIPLIER`, `MAX_BED_QUALITY_MULTIPLIER`, `BED_QUALITY_BONUS_SLOPE`, `COMMERCE_DIPLOMACY_WEIGHT`, `COMMERCE_APPRAISE_WEIGHT`, `COMMERCE_SKILL_BONUS_PER_POINT`, `MIN_COMMERCE_SKILL_FACTOR`, `SHOP_STOCK_DAILY_SALES_PER_KEEPER`, `SHOP_STOCK_RETAIL_MARKUP`, `SETTLEMENT_RANK_REVENUE_SLOPE`, `ECONOMY_CATCHUP_QUANTUM_HOURS`, `SHOPKEEPER_BASE_DAILY_REVENUE_UNITS`, `INNKEEPER_BASE_BED_REVENUE_UNITS`, `PROPERTY_TAX_BASE_UNITS_PER_RANK`, `PROPERTY_TAX_CYCLE_DAYS`, `TAX_DELINQUENCY_CYCLE_THRESHOLD`, `TAX_DELINQUENCY_STANDING_PENALTY`, `NOTICE_BOARD_REFRESH_DAYS`, `NOTICE_BOARD_MAX_POSTINGS`, `DEFAULT_PASTURE_FORAGE_LEVEL`, `MIN_GRAZING_FORAGE_LEVEL`, `PASTURE_DAILY_FORAGE_REGEN`, `FALLBACK_LIVESTOCK_UNIT_PRICE`, `DEFAULT_SETTLEMENT_POLICIES` | **Includes:** Ruleset-agnostic settlement, farming, husbandry, and notice-board tuning literals and fallback policy defaults.<br>**Excludes:** Mutable state or campaign-specific content IDs. | • Never inline magic fertility, tax, moisture, or bed-quality literals inside system files; reference settlement.constants.ts. |
+
+## Core Console: Constants & Registries
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/constants/command_authority.constants.ts` | `tier1_console` | Canonical Tier 1 Console rank tables, labels, default multi-domain command authority matrix, 12 animal tricks, 7 general purposes, 12 mount ride tasks, and gambit condition/action descriptors. | `COMMAND_GRANULARITY_TIER_RANK`, `COMMAND_GRANULARITY_TIER_LABELS`, `COMMAND_AUTHORITY_DOMAIN_LABELS`, `MAX_COMPANION_GAMBIT_SLOTS`, `DEFAULT_COMMAND_TRICKS`, `DEFAULT_ANIMAL_GENERAL_PURPOSES`, `DEFAULT_MOUNT_RIDE_TASKS`, `GAMBIT_CONDITION_LABELS`, `GAMBIT_ACTION_LABELS`, `DEFAULT_CONSOLE_COMMAND_AUTHORITY_MATRIX` | **Includes:** Console-wide default authority matrix rules, rank helpers, and UI metadata catalogs for tricks, general purposes, mount tasks, and gambits.<br>**Excludes:** D&D 3.5e DMG p. 106 Leadership Score tables (owned by src/rulesets/dnd35e/constants/leadership.constants.ts). | • Do not duplicate command tier rank comparisons or gambit metadata outside command_authority.constants.ts. |
 
 ## Core Console: Constants & World Chunk Layout
 
@@ -626,6 +637,14 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/types/campaign/settlement.ts` | `tier1_console` | Zod schemas and inferred types for declarative settlement policies (`SettlementPolicyDefinition`), agricultural cultivars (`CropDefinition`), and actor livestock husbandry profiles (`HusbandryProfile`). | `CropSeasonEnum`, `CropSeason`, `SettlementPolicyDefinitionSchema`, `SettlementPolicyDefinition`, `CropDefinitionSchema`, `CropDefinition`, `HusbandryYieldVerbEnum`, `HusbandryYieldVerb`, `HusbandryYieldSchema`, `HusbandryYieldDefinition`, `HusbandryProfileSchema`, `HusbandryProfile` | **Includes:** Load-time Zod validation schemas for policies.json, crops.json, and EntityTemplate.husbandryProfile.<br>**Excludes:** Runtime GameState mutation or ruleset-specific math. | • Never parse these Zod schemas uncached inside turn, DAG, or render hot loops. |
 
+## Core Console: Types & Contracts
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/types/command_authority.types.ts` | `tier1_console` | Canonical Tier 1 Console type contracts for the 5-tier multi-domain CommandGranularityTier matrix (battle, work, schedule, mount), animal trick and general-purpose descriptors, mount ride tasks, and Custom-GX companion gambits. | `CommandGranularityTier`, `CommandAuthorityDomain`, `CommandTrickId`, `AnimalGeneralPurposeId`, `MountRideTaskId`, `MountSaddleKind`, `GambitConditionId`, `GambitActionId`, `CompanionGambitRule`, `CommandAuthorityMatrixConfig`, `CommandAuthorityFactContext`, `CommandAuthorityProfile`, `UILeaderAuthoritySummary` | **Includes:** Pure static interfaces and union types for multi-domain command authority, gambits, tricks, general purposes, and mount tasks.<br>**Excludes:** Runtime authority evaluation or ruleset-specific D&D 3.5e Leadership math. | • Never hardcode cartridge-specific feat or class identifiers inside Tier 1 Console command authority contracts. |
+
 ## Core Console: Types & World Chunk Contracts
 
 **Modules in this domain:** 1
@@ -633,6 +652,14 @@
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/types/world-chunk.types.ts` | `tier1_console` | Pure interfaces for flyweight TilePaletteRegistry, SoA TypedArray WorldChunk, ChunkedWorldGrid, dormant chunk entity records, and slim SerializedStreamingWorldState. | `TilePaletteRegistry`, `WorldChunk`, `DormantChunkEntityRecord`, `ChunkedWorldGrid`, `SerializedStreamingWorldState`, `TileSnapshot` | **Includes:** Pure TypeScript type contracts shared by utils, map, core save, workers, and systems.<br>**Excludes:** Runtime logic or upward imports into core/systems/map. | • Do not duplicate chunk or palette type shapes; import from src/types/world-chunk.types.ts. |
+
+## Core Console: UI & Rendering
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/rendering/ui/modals/HomesteadModal.tsx` | `tier1_console` | Tier-1 Console Preact modal (UIMode.Homestead) for managing settlement residents, authority-gated occupation/hobby/bed/priority assignments, companion stances/gambits/tricks/mount tasks, policies, roles, farming fertility, and pastures. | `HomesteadModal` | **Includes:** Interactive 4-tab Homestead Resident & Policy Board modal projecting live ECS/colony state and ICartridgeUIAdapter.getLeaderAuthoritySummary.<br>**Excludes:** Direct cartridge imports or bypassed authority checks (routes mutations through settlement.system.ts and companion_commands.system.ts SPOCs). | • Never import D&D 3.5e cartridge modules directly into HomesteadModal.tsx; project cartridge leadership summaries via ICartridgeUIAdapter. |
 
 ## Core Console: Utility Helpers
 

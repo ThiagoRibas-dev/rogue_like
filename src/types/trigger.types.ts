@@ -362,6 +362,10 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('complete_civic_shift'),
     questId: z.string().min(1)
+  }),
+  z.object({
+    type: z.literal('open_ui_modal'),
+    modalMode: z.enum(['homestead', 'factions', 'ledger', 'quests'])
   })
 ]);
 

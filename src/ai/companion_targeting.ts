@@ -1,13 +1,29 @@
-import { addComponent, getComponent } from '../core/ecs.ts';
+import { DEFAULT_GAMBIT_HP_THRESHOLD_PERCENT } from '../constants/command_authority.constants.ts';
+import { getComponent } from '../core/ecs.ts';
+import { toMapTileKey } from '../map/map_accessor.ts';
+import { resolveActorCommandAuthorityProfile, updateControllerLink } from '../systems/companion_commands.system.ts';
 import {
   computeRectDistanceTiles,
   computeRectNearestDelta,
   getEntitySpatialProfile
 } from '../systems/movement_footprint.ts';
-import { ComponentType, type CompanionStance, type ControllerLinkComponent } from '../types/components.types.ts';
+import type { CompanionGambitRule, GambitActionId } from '../types/command_authority.types.ts';
+import {
+  type AIComponent,
+  ComponentType,
+  type CompanionStance,
+  type ControllerLinkComponent,
+  type EquipmentComponent,
+  type FighterComponent,
+  type ItemComponent,
+  type PositionComponent,
+  type TagsComponent
+} from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { IntentType } from '../types/intents/intent.enum.ts';
+import type { Intent } from '../types/intents/intent.union.ts';
 import { isHostile } from '../utils/faction.ts';
-import { toMapTileKey } from '../map/map_accessor.ts';
+import { computeHpaStepForActor } from './pathfinding_hpa.ts';
 
 /** Default tile distance within which a following companion stops approaching its controller. */
 export const DEFAULT_COMPANION_FOLLOW_DISTANCE = 2;
@@ -27,6 +43,8 @@ export const DEFAULT_AI_AGGRO_RADIUS = 5;
 /** Default range for ranged spell attacks when no explicit range is provided. */
 export const DEFAULT_RANGED_SPELL_RANGE = 6;
 
+const HUNDRED_PERCENT = 100;
+
 /**
  * Resolved hostile target metadata returned by AI target selection.
  */
@@ -39,8 +57,20 @@ export interface ResolvedAITarget {
 }
 
 /**
+ * Result of evaluating a companion's ordered Custom-GX / FFXII Gambit rule table.
+ */
+export interface EvaluatedCompanionGambitDirective {
+  readonly matchedRule: CompanionGambitRule;
+  readonly action: GambitActionId;
+  readonly preferredTarget?: ResolvedAITarget | undefined;
+  readonly immediateIntent?: Intent | null | undefined;
+}
+
+/**
  * Clears stale or invalid focus-target directives (`commandTargetId`) from a companion's
  * `ControllerLinkComponent` when the target no longer exists, has fallen (`hp <= 0`), or is no longer hostile.
+ * Routes through `updateControllerLink` so `role`, `assignedZoneId`, `trainedTricks`, and `gambits` are preserved.
+ *
  * @param state The current GameState.
  * @param entityId The AI entity taking its turn.
  * @returns Updated GameState with any invalid `commandTargetId` removed.
@@ -62,18 +92,7 @@ export function sanitizeCompanionControllerLink(state: GameState, entityId: Enti
     return state;
   }
 
-  const nextLink: ControllerLinkComponent = {
-    type: ComponentType.ControllerLink,
-    controllerEntityId: link.controllerEntityId,
-    tags: link.tags,
-    ...(link.shareInitiative !== undefined ? { shareInitiative: link.shareInitiative } : {}),
-    ...(link.expirationTurn !== undefined ? { expirationTurn: link.expirationTurn } : {}),
-    ...(link.stance !== undefined ? { stance: link.stance } : {}),
-    ...(link.followDistance !== undefined ? { followDistance: link.followDistance } : {}),
-    ...(link.leashRadius !== undefined ? { leashRadius: link.leashRadius } : {})
-  };
-
-  return addComponent(state, entityId, nextLink);
+  return updateControllerLink(state, entityId, { commandTargetId: null });
 }
 
 /**
@@ -138,11 +157,303 @@ function isCandidateTargetInRange(
   return { targetId, distance, dx: delta.dx, dy: delta.dy, ...(dz !== 0 ? { dz } : {}) };
 }
 
+function isEntityCasterOrRanged(state: Readonly<GameState>, targetId: EntityId): boolean {
+  const ai = getComponent(state, targetId, ComponentType.AI) as AIComponent | undefined;
+  if (ai) {
+    const profile = state.campaign.ai[ai.profileId];
+    if (profile?.behaviors.some((b) => b.behaviorId === 'spell' || b.behaviorId === 'ranged')) {
+      return true;
+    }
+  }
+  const tags = (getComponent(state, targetId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  if (tags.some((t) => t.includes('caster') || t.includes('archer') || t.includes('ranged') || t.includes('mage'))) {
+    return true;
+  }
+  const equip = getComponent(state, targetId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  for (const slot of equip?.slots ?? []) {
+    if (slot.equippedItem === null) continue;
+    const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+    const itemDef = itemComp ? state.campaign.items[itemComp.itemId] : undefined;
+    if (itemDef?.tags?.includes('ranged')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function collectValidHostileCandidates(
+  state: GameState,
+  entityId: EntityId,
+  pos: PositionComponent,
+  maxRange: number,
+  fov?: ReadonlySet<number>,
+  holdMeleeOnly?: boolean,
+  stance?: CompanionStance
+): ReadonlyArray<ResolvedAITarget> {
+  const results: ResolvedAITarget[] = [];
+  for (const candidateId of state.entities) {
+    const candidate = isCandidateTargetInRange(
+      state,
+      entityId,
+      pos.x,
+      pos.y,
+      candidateId,
+      maxRange,
+      fov,
+      holdMeleeOnly,
+      stance
+    );
+    if (candidate !== null) {
+      results.push(candidate);
+    }
+  }
+  return results;
+}
+
+function selectTargetForGambitAction(
+  state: GameState,
+  action: GambitActionId,
+  candidates: ReadonlyArray<ResolvedAITarget>,
+  leaderPos: PositionComponent | undefined
+): ResolvedAITarget | undefined {
+  if (candidates.length === 0) return undefined;
+
+  switch (action) {
+    case 'focus_leader_attacker': {
+      if (!leaderPos) return candidates[0];
+      let best: ResolvedAITarget | undefined;
+      let bestLeaderDist = Infinity;
+      for (const c of candidates) {
+        const cPos = getComponent(state, c.targetId, ComponentType.Position);
+        if (!cPos) continue;
+        const distToLeader = Math.max(Math.abs(cPos.x - leaderPos.x), Math.abs(cPos.y - leaderPos.y));
+        if (distToLeader < bestLeaderDist) {
+          bestLeaderDist = distToLeader;
+          best = c;
+        }
+      }
+      return best;
+    }
+    case 'focus_weakest_enemy': {
+      let best: ResolvedAITarget | undefined;
+      let minHp = Infinity;
+      for (const c of candidates) {
+        const f = getComponent(state, c.targetId, ComponentType.Fighter) as FighterComponent | undefined;
+        const hp = f?.hp ?? Infinity;
+        if (hp < minHp || (hp === minHp && best && c.distance < best.distance)) {
+          minHp = hp;
+          best = c;
+        }
+      }
+      return best;
+    }
+    case 'focus_caster_or_ranged': {
+      const casterCandidates = candidates.filter((c) => isEntityCasterOrRanged(state, c.targetId));
+      const pool = casterCandidates.length > 0 ? casterCandidates : candidates;
+      let best = pool[0]!;
+      for (const c of pool) {
+        if (c.distance < best.distance) best = c;
+      }
+      return best;
+    }
+    case 'focus_nearest_enemy':
+    case 'use_offensive_ability':
+    default: {
+      let best = candidates[0]!;
+      for (const c of candidates) {
+        if (c.distance < best.distance) best = c;
+      }
+      return best;
+    }
+  }
+}
+
+/**
+ * Evaluates a companion's ordered Custom-GX / FFXII Gambit rules (`ControllerLinkComponent.gambits`)
+ * when its live `CommandAuthorityProfile.canEditGambits` is true (`battle` authority is `tactical_directive` or `direct_control`).
+ * Returns the first matching rule's tactical directive (`preferredTarget` or immediate defensive/retreat intent).
+ *
+ * @param state Current GameState.
+ * @param entityId Companion EntityId.
+ * @param maxRange Maximum engagement radius.
+ * @param fov Optional computed field-of-view set.
+ * @param holdMeleeOnly Whether melee reach constraints apply on hold stance.
+ * @returns Matched Gambit directive, or `null` if no gambit rule matched.
+ */
+export function evaluateCompanionGambits(
+  state: GameState,
+  entityId: EntityId,
+  maxRange: number = DEFAULT_COMPANION_LEASH_RADIUS,
+  fov?: ReadonlySet<number>,
+  holdMeleeOnly: boolean = false
+): EvaluatedCompanionGambitDirective | null {
+  const link = getComponent(state, entityId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+  if (!link || !link.gambits || link.gambits.length === 0) return null;
+
+  const authority = resolveActorCommandAuthorityProfile(state, link.controllerEntityId, entityId);
+  if (!authority.canEditGambits) return null;
+
+  const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
+  if (!pos) return null;
+
+  const selfFighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  const leaderFighter = getComponent(state, link.controllerEntityId, ComponentType.Fighter) as
+    FighterComponent | undefined;
+  const leaderPos = getComponent(state, link.controllerEntityId, ComponentType.Position) as
+    PositionComponent | undefined;
+
+  const selfHpPercent =
+    selfFighter && selfFighter.maxHp > 0 ? (selfFighter.hp / selfFighter.maxHp) * HUNDRED_PERCENT : HUNDRED_PERCENT;
+  const leaderHpPercent =
+    leaderFighter && leaderFighter.maxHp > 0
+      ? (leaderFighter.hp / leaderFighter.maxHp) * HUNDRED_PERCENT
+      : HUNDRED_PERCENT;
+
+  const candidates = collectValidHostileCandidates(
+    state,
+    entityId,
+    pos,
+    maxRange,
+    fov,
+    holdMeleeOnly,
+    link.stance ?? 'defensive'
+  );
+
+  for (const rule of link.gambits) {
+    if (!rule.enabled) continue;
+    const threshold = rule.threshold ?? DEFAULT_GAMBIT_HP_THRESHOLD_PERCENT;
+    let conditionMet = false;
+    let filteredCandidates: ReadonlyArray<ResolvedAITarget> = candidates;
+
+    switch (rule.when) {
+      case 'always':
+        conditionMet = candidates.length > 0 || rule.then === 'retreat_to_leader' || rule.then === 'hold_and_defend';
+        break;
+      case 'self_hp_below':
+        conditionMet = selfHpPercent < threshold;
+        break;
+      case 'leader_hp_below':
+        conditionMet = leaderHpPercent < threshold;
+        break;
+      case 'leader_under_attack': {
+        if (leaderPos) {
+          const threatening = candidates.filter((c) => {
+            const cPos = getComponent(state, c.targetId, ComponentType.Position);
+            if (!cPos) return false;
+            const d = Math.max(Math.abs(cPos.x - leaderPos.x), Math.abs(cPos.y - leaderPos.y));
+            return d <= DEFAULT_COMPANION_DEFEND_RADIUS;
+          });
+          if (threatening.length > 0) {
+            conditionMet = true;
+            filteredCandidates = threatening;
+          }
+        }
+        break;
+      }
+      case 'enemy_is_caster_or_ranged': {
+        const casters = candidates.filter((c) => isEntityCasterOrRanged(state, c.targetId));
+        if (casters.length > 0) {
+          conditionMet = true;
+          filteredCandidates = casters;
+        }
+        break;
+      }
+      case 'enemy_hp_below': {
+        const wounded = candidates.filter((c) => {
+          const f = getComponent(state, c.targetId, ComponentType.Fighter) as FighterComponent | undefined;
+          if (!f || f.maxHp <= 0) return false;
+          return (f.hp / f.maxHp) * HUNDRED_PERCENT < threshold;
+        });
+        if (wounded.length > 0) {
+          conditionMet = true;
+          filteredCandidates = wounded;
+        }
+        break;
+      }
+      case 'enemy_adjacent': {
+        const reach = getEntitySpatialProfile(state, entityId).naturalReachTiles;
+        const adjacent = candidates.filter((c) => c.distance <= reach);
+        if (adjacent.length > 0) {
+          conditionMet = true;
+          filteredCandidates = adjacent;
+        }
+        break;
+      }
+    }
+
+    if (!conditionMet) continue;
+
+    if (rule.then === 'retreat_to_leader' || rule.then === 'use_support_or_heal') {
+      if (leaderPos) {
+        const distToLeader = Math.max(Math.abs(pos.x - leaderPos.x), Math.abs(pos.y - leaderPos.y));
+        if (distToLeader > 1) {
+          const step = computeHpaStepForActor(
+            state,
+            entityId,
+            { x: pos.x, y: pos.y, z: pos.z ?? 0 },
+            { x: leaderPos.x, y: leaderPos.y, z: leaderPos.z ?? 0 },
+            { stopAdjacent: true, avoidSteppingOnGoal: true, checkActorOccupancy: true }
+          );
+          if (step) {
+            return {
+              matchedRule: rule,
+              action: rule.then,
+              immediateIntent: {
+                type: IntentType.Move,
+                entityId,
+                dx: step.dx,
+                dy: step.dy,
+                ...(step.dz !== undefined ? { dz: step.dz } : {})
+              }
+            };
+          }
+        }
+      }
+      return {
+        matchedRule: rule,
+        action: rule.then,
+        immediateIntent: { type: IntentType.Wait, entityId }
+      };
+    }
+
+    if (rule.then === 'hold_and_defend') {
+      const reach = getEntitySpatialProfile(state, entityId).naturalReachTiles;
+      const adjacent = filteredCandidates.filter((c) => c.distance <= reach);
+      const target = selectTargetForGambitAction(state, 'focus_nearest_enemy', adjacent, leaderPos);
+      if (target) {
+        return {
+          matchedRule: rule,
+          action: rule.then,
+          preferredTarget: target
+        };
+      }
+      return {
+        matchedRule: rule,
+        action: rule.then,
+        immediateIntent: { type: IntentType.Wait, entityId }
+      };
+    }
+
+    const chosenTarget = selectTargetForGambitAction(state, rule.then, filteredCandidates, leaderPos);
+    if (chosenTarget) {
+      return {
+        matchedRule: rule,
+        action: rule.then,
+        preferredTarget: chosenTarget
+      };
+    }
+  }
+
+  return null;
+}
+
 /**
  * Resolves the highest-priority valid combat target for an AI entity.
  * When the entity carries a `ControllerLinkComponent`, enforces companion stances
  * (`passive`, `defensive`, `aggressive`, `hold`), focus-target overrides (`commandTargetId`),
+ * Custom-GX / FFXII Gambit target rules (`ControllerLinkComponent.gambits`),
  * and controller leash distance. For unlinked entities, selects the nearest hostile within `maxRange`.
+ *
  * @param state The current GameState.
  * @param entityId The AI entity searching for a target.
  * @param maxRange Maximum Chebyshev engagement range.
@@ -191,6 +502,17 @@ export function resolveAITarget(
     );
     if (commanded !== null) {
       return commanded;
+    }
+  }
+
+  // Evaluate Custom-GX / FFXII Gambit target selection when companion has tactical_directive+ authority
+  if (link && link.gambits && link.gambits.length > 0) {
+    const gambitDirective = evaluateCompanionGambits(state, entityId, maxRange, fov, holdMeleeOnly);
+    if (gambitDirective?.preferredTarget) {
+      return gambitDirective.preferredTarget;
+    }
+    if (gambitDirective?.immediateIntent !== undefined) {
+      return null;
     }
   }
 

@@ -35,6 +35,7 @@ import type {
   ToggleLegendsIntent,
   ToggleAutomapIntent,
   SetAutomapNoteIntent,
+  ToggleHomesteadIntent,
   ToggleCartridgeModalIntent
 } from './ui.intents.ts';
 
@@ -98,6 +99,7 @@ export type Intent =
   | ToggleLegendsIntent
   | ToggleAutomapIntent
   | SetAutomapNoteIntent
+  | ToggleHomesteadIntent
   | ToggleCartridgeModalIntent;
 
 /** Structure representing the result of executing an action handler. */

@@ -314,6 +314,7 @@ export const AIBehaviorEntrySchema = z.discriminatedUnion('behaviorId', [
     behaviorId: z.literal('follow'),
     followDistance: z.number().int().positive().optional(),
     leashRadius: z.number().int().positive().optional(),
+    followsAcrossAreas: z.boolean().optional(),
     ...SharedUtilityBehaviorFields
   }),
   z.object({
@@ -339,6 +340,7 @@ export const AIProfileSchema = z.object({
   id: z.string(),
   behaviors: z.array(AIBehaviorEntrySchema),
   barks: z.record(z.string(), z.array(z.string())).optional(),
+  followsControllerAcrossAreas: z.boolean().optional(),
   friendlyFireDisposition: z.nativeEnum(FriendlyFireDisposition).optional().describe('Friendly Fire Disposition')
 });
 /** Inferred type for an AI profile. */

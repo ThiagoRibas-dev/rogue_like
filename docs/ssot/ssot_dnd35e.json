@@ -3852,6 +3852,98 @@
     "antiPatterns": [
       "Never import opinion_calculator.ts or invariant_track.system.ts here (keep acyclic) and never branch on specific spell, deity, or monster content IDs; read declarative condition JSON fields, alignment axes, and tags."
     ]
+  },
+  "src/rulesets/dnd35e/constants/leadership.constants.ts": {
+    "domain": "D&D 3.5e: Ruleset Definitions & Math",
+    "tier": "tier2_cartridge",
+    "responsibility": "Authentic D&D 3.5e DMG p. 106 Leadership Score constants and 1..25+ Cohort/Follower table, PHB p. 74-75 Handle Animal & p. 80 Ride DCs/modifiers, and DND35E_COMMAND_AUTHORITY_MATRIX.",
+    "canonicalEntryPoints": [
+      "LEADERSHIP_SCORE_MODIFIER_TARGET",
+      "LEADERSHIP_COHORT_RULE_KEY",
+      "LEADERSHIP_FOLLOWERS_RULE_KEY",
+      "MIN_LEADERSHIP_CHARACTER_LEVEL",
+      "COHORT_MAX_LEVEL_BELOW_MASTER",
+      "DMG_LEADERSHIP_TABLE",
+      "DND35E_COMMAND_AUTHORITY_MATRIX"
+    ],
+    "ownershipBoundary": {
+      "includes": "Static DMG p. 106 Leadership tables, Handle Animal / Ride DCs, and D&D 3.5e multi-domain command authority matrix configuration.",
+      "excludes": "Runtime Leadership Score or skill check evaluation (owned by src/rulesets/dnd35e/command_authority.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode magic Leadership, Handle Animal, or Ride DCs outside leadership.constants.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/command_authority.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "D&D 3.5e Cartridge SPOC for multi-domain CommandAuthorityProfile resolution (battle, work, schedule, mount) and facade re-exports for Leadership, Handle Animal, and Ride.",
+    "canonicalEntryPoints": [
+      "resolveDnD35eCommandAuthorityProfile",
+      "resolveDnD35eCommandAuthority"
+    ],
+    "ownershipBoundary": {
+      "includes": "D&D 3.5e multi-domain command authority projection and facade re-exports for leadership_resolver.ts, handle_animal_resolver.ts, and ride_mount_resolver.ts.",
+      "excludes": "Leadership score math (owned by leadership_resolver.ts), Handle Animal checks/training (owned by handle_animal_resolver.ts), Ride checks/cover (owned by ride_mount_resolver.ts), and Console ControllerLink/Gambit state (owned by companion_commands.system.ts)."
+    },
+    "antiPatterns": [
+      "Never bloat command_authority.ts with domain resolver bodies; keep Leadership, Handle Animal, and Ride resolvers in their dedicated sibling modules."
+    ]
+  },
+  "src/rulesets/dnd35e/leadership_resolver.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "D&D 3.5e Cartridge SPOC for DMG p. 106 Leadership Score, Cohort ECL cap, Follower Level 1-6 slots, and HUD/Homestead leadership summary projection.",
+    "canonicalEntryPoints": [
+      "computeLeadershipScoreBreakdown",
+      "resolveLeadershipCohortAndFollowers",
+      "buildDnD35eLeaderAuthoritySummary"
+    ],
+    "ownershipBoundary": {
+      "includes": "DMG p. 106 Leadership Score computation, Cohort ECL cap calculation, Level 1-6 follower counts, and CartridgeLeaderAuthoritySummary projection.",
+      "excludes": "Handle Animal or Ride skill checks (owned by handle_animal_resolver.ts and ride_mount_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never duplicate DMG p. 106 table lookups; read DMG_LEADERSHIP_TABLE from constants/leadership.constants.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/handle_animal_resolver.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "D&D 3.5e Cartridge SPOC for PHB p. 74-75 Handle Animal context, class companion Link vs. tamed beast distinction, 12 tricks, 7 general purposes, handle/push/train/rear resolution.",
+    "canonicalEntryPoints": [
+      "computeHandleAnimalCheckContext",
+      "handleAnimalKnownTrickCheck",
+      "pushAnimalCompanionOrder",
+      "trainAnimalCompanionTrick",
+      "trainAnimalGeneralPurpose",
+      "rearWildCreatureCheck"
+    ],
+    "ownershipBoundary": {
+      "includes": "Handle Animal check context, trick slot caps, Push/Handle/Train/Rear skill resolution, and training mutations on ControllerLinkComponent.",
+      "excludes": "Ride skill mount maneuvers (owned by ride_mount_resolver.ts) or Console stance/gambit mutations (owned by companion_commands.system.ts)."
+    },
+    "antiPatterns": [
+      "Never conflate Druid/Ranger class-feature animal_companion entities (+4 Link, bonus tricks, Free/Move action costs) with tamed or purchased beasts (0 bonus tricks, Move/Full-Round action costs)."
+    ]
+  },
+  "src/rulesets/dnd35e/ride_mount_resolver.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "D&D 3.5e Cartridge SPOC for PHB p. 80 Ride skill checks, war-trained combat mount bypass, Handle Animal synergy, Fast Mount ACP, Spur Mount speed/damage, and Mounted Cover AC & attack/spell blocking.",
+    "canonicalEntryPoints": [
+      "computeRideCheckModifier",
+      "executeRideMountTask",
+      "isRiderInFullMountCover",
+      "clearActorMountedCover"
+    ],
+    "ownershipBoundary": {
+      "includes": "12 D&D 3.5e Ride task checks, Fast Mount Armor Check Penalty, Spur Mount tracking, Mounted Cover ('cover' +4 AC / 'attack_from_cover' +2 AC) StatModifier application/clearing, and full-cover attack/spell guard.",
+      "excludes": "Handle Animal trick training (owned by handle_animal_resolver.ts) or melee/spell damage calculation."
+    },
+    "antiPatterns": [
+      "Never apply Armor Check Penalty to standard Ride checks (SRD footnote applies ACP specifically to Fast Mount/Dismount), and never leak activeMountCoverMode 'cover' across dismounts without revoking the Cover AC StatModifier."
+    ]
   }
 }
 

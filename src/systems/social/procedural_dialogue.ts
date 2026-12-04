@@ -38,6 +38,7 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { getActorInvariantTracks } from '../invariant_track.system.ts';
+import { resolveActorCommandAuthorityProfile } from '../companion_commands.system.ts';
 import { computeActorWantedSummary, getEffectiveActorBountiesForGuard, isActorGuard } from '../crime.system.ts';
 import { resolveOccupation } from '../labor/job_registry.ts';
 import { evaluateActorDialogueComprehension, obfuscateQuotedSpeechOnly } from '../language.system.ts';
@@ -1176,6 +1177,13 @@ export function buildDialogueContextFactBag(
   facts['rel.listenerHasHookOnSpeaker'] = listenerHookOnSpeaker !== undefined;
   facts['rel.listenerHookStrength'] = listenerHookOnSpeaker?.strength ?? '';
   facts['rel.speakerHasHookOnListener'] = speakerHookOnListener !== undefined;
+
+  const commandAuthority = resolveActorCommandAuthorityProfile(state, listenerId, speakerId);
+  facts['rel.commandAuthority'] = commandAuthority.overallTier;
+  facts['rel.commandAuthority.battle'] = commandAuthority.domains.battle;
+  facts['rel.commandAuthority.work'] = commandAuthority.domains.work;
+  facts['rel.commandAuthority.schedule'] = commandAuthority.domains.schedule;
+  facts['rel.commandAuthority.mount'] = commandAuthority.domains.mount;
 
   // 9. Nemesis & Personal History
   const nemesis = getComponent(state, speakerId, ComponentType.Nemesis) as NemesisComponent | undefined;

@@ -1,3 +1,5 @@
+import { BROKEN_LOYALTY_THRESHOLD } from '../../constants/command_authority.constants.ts';
+import { RelationshipAxisKey } from '../../constants/personality.constants.ts';
 import {
   BED_QUALITY_BONUS_SLOPE,
   MAX_BED_QUALITY_MULTIPLIER,
@@ -8,11 +10,13 @@ import {
   TAG_PLACE_GUEST_ROOM
 } from '../../constants/settlement.constants.ts';
 import { PLACE_TAG_HOME } from '../../constants/schedule.constants.ts';
-import { getComponent, getPlayerEntityId } from '../../core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId, resolveEntityDisplayName } from '../../core/ecs.ts';
 import type { PastureZone, SettlementSiteState } from '../../types/colony.types.ts';
 import {
   ComponentType,
+  type ControllerLinkComponent,
   type ItemComponent,
+  type LaborProfileComponent,
   type PositionComponent,
   type ScheduleComponent,
   type TagsComponent,
@@ -20,10 +24,14 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { MacroSiteRecord } from '../../types/macro_world.types.ts';
+import { resolveActorCommandAuthorityProfile } from '../companion_commands.system.ts';
 import { addEntityCurrency } from '../currency.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
+import { getDirectedSocialEdge } from '../social/social_graph.system.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
+import { isHostile } from '../../utils/faction.ts';
 import { ensureColonyState } from './job_blackboard.ts';
+import { resolveJobTypes, resolveOccupation } from './job_registry.ts';
 import { resolveSettlementPolicies } from './settlement_policy.system.ts';
 
 /**
@@ -257,14 +265,50 @@ export function toggleSettlementPolicy(
 
 /**
  * Assigns or unassigns an actor as a delegated Shopkeeper or Innkeeper for `areaId`.
+ * When `assign === true`, enforces `canAssignBroadWorkRole` (`work >= 'broad_delegation'`)
+ * for controlled/resident actors (and rejects hostile, dead, or broken-loyalty actors).
  */
 export function assignSettlementRole(
   state: GameState,
   role: 'shopkeeper' | 'innkeeper',
   actorEntityId: EntityId,
   assign: boolean = true,
-  areaId: string = state.currentAreaId
+  areaId: string = state.currentAreaId,
+  leaderId?: EntityId
 ): GameState {
+  if (assign) {
+    const resolvedLeaderId =
+      leaderId ?? resolveAreaSettlement(state, areaId)?.ownerEntityId ?? getPlayerEntityId(state);
+    if (resolvedLeaderId !== undefined && actorEntityId !== resolvedLeaderId) {
+      const link = getComponent(state, actorEntityId, ComponentType.ControllerLink) as
+        ControllerLinkComponent | undefined;
+      const labor = getComponent(state, actorEntityId, ComponentType.LaborProfile);
+      const actorTags =
+        (getComponent(state, actorEntityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+      const isControlledOrResident =
+        (link !== undefined && link.controllerEntityId === resolvedLeaderId) ||
+        labor !== undefined ||
+        link?.role === 'resident' ||
+        actorTags.some((t) => t === 'role:resident' || t === 'resident');
+      const isDeadOrHostile =
+        getComponent(state, actorEntityId, ComponentType.Death) !== undefined ||
+        isHostile(state, actorEntityId, resolvedLeaderId);
+      const edge = getDirectedSocialEdge(state, actorEntityId, resolvedLeaderId);
+      const hasBrokenLoyalty =
+        edge !== undefined && (edge.axes[RelationshipAxisKey.Loyalty] ?? 0) <= BROKEN_LOYALTY_THRESHOLD;
+      const authority = resolveActorCommandAuthorityProfile(state, resolvedLeaderId, actorEntityId);
+      const actorName = resolveEntityDisplayName(state, actorEntityId, `Resident #${actorEntityId}`);
+
+      if (isDeadOrHostile || hasBrokenLoyalty || (isControlledOrResident && !authority.canAssignBroadWorkRole)) {
+        return addMessage(
+          state,
+          `Cannot assign ${actorName} as ${role} (${isControlledOrResident ? `work authority tier: ${authority.domains.work}` : 'hostile, deceased, or broken loyalty'}).`,
+          MessageLogCategory.System
+        );
+      }
+    }
+  }
+
   const nextState = updateAreaSettlement(state, areaId, (s) => {
     const field = role === 'shopkeeper' ? 'assignedShopkeeperIds' : 'assignedInnkeeperIds';
     const current = s[field];
@@ -461,4 +505,307 @@ export function pruneDeadActorFromColonyRoles(state: GameState, deadEntityId: En
       ...(nextPastures !== undefined ? { pastures: nextPastures } : {})
     }
   };
+}
+
+/** Highest priority assigned to a resident's primary occupation job type (`1`). */
+const PRIMARY_OCCUPATION_JOB_PRIORITY = 1;
+/** Maximum allowed autonomous job priority rank (`9`). */
+const MAX_JOB_PRIORITY_RANK = 9;
+
+/** Summary of a settlement bed entity (`furniture:bed`) available for resident home binding or innkeeper lodging. */
+export interface SettlementBedDescriptor {
+  readonly entityId: EntityId;
+  readonly name: string;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly quality: number;
+  readonly isGuestBed: boolean;
+  readonly claimedByEntityId?: EntityId | undefined;
+}
+
+/**
+ * Enumerates all living non-player settlement residents and companions in the active area
+ * (entities with a `ControllerLinkComponent` excluding `'livestock'`, or a `LaborProfileComponent`).
+ */
+export function collectAreaSettlementResidents(
+  state: Readonly<GameState>,
+  _areaId: string = state.currentAreaId
+): ReadonlyArray<EntityId> {
+  const playerId = getPlayerEntityId(state as GameState);
+  const residents: EntityId[] = [];
+  for (const eid of state.entities) {
+    if (eid === playerId) continue;
+    if (getComponent(state as GameState, eid, ComponentType.Death) !== undefined) continue;
+    if (getComponent(state as GameState, eid, ComponentType.Actor) === undefined) continue;
+    const link = getComponent(state as GameState, eid, ComponentType.ControllerLink) as
+      ControllerLinkComponent | undefined;
+    if (link?.role === 'livestock') continue;
+    const hasLabor = getComponent(state as GameState, eid, ComponentType.LaborProfile) !== undefined;
+    if (link !== undefined || hasLabor) {
+      residents.push(eid);
+    }
+  }
+  return residents;
+}
+
+/**
+ * Lists all bed entities (`furniture:bed`) in the active area with their coordinates, quality,
+ * guest-room status, and which resident currently claims each bed as `place:home`.
+ */
+export function listAreaAvailableBeds(
+  state: Readonly<GameState>,
+  _areaId: string = state.currentAreaId
+): ReadonlyArray<SettlementBedDescriptor> {
+  const claimedByBedId = new Map<EntityId, EntityId>();
+  for (const eid of state.entities) {
+    const schedule = getComponent(state as GameState, eid, ComponentType.Schedule) as ScheduleComponent | undefined;
+    const homeBed = schedule?.boundPlaces[PLACE_TAG_HOME]?.entityId;
+    if (homeBed !== undefined) {
+      claimedByBedId.set(homeBed, eid);
+    }
+  }
+
+  const beds: SettlementBedDescriptor[] = [];
+  for (const eid of state.entities) {
+    const tags = (getComponent(state as GameState, eid, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+    if (!tags.includes(TAG_FURNITURE_BED)) continue;
+    const pos = getComponent(state as GameState, eid, ComponentType.Position) as PositionComponent | undefined;
+    const isGuestBed = tags.includes(TAG_PLACE_GUEST_ROOM) || tags.includes(TAG_FURNITURE_GUEST_BED);
+    const claimedByEntityId = claimedByBedId.get(eid);
+    beds.push({
+      entityId: eid,
+      name: resolveEntityDisplayName(state as GameState, eid, `Bed #${eid}`),
+      x: pos?.x ?? 0,
+      y: pos?.y ?? 0,
+      z: pos?.z ?? 0,
+      quality: resolveBedQualityAtEntity(state, eid),
+      isGuestBed,
+      ...(claimedByEntityId !== undefined ? { claimedByEntityId } : {})
+    });
+  }
+  return beds;
+}
+
+/**
+ * Assigns a campaign `OccupationDefinition` to `residentId` after verifying that `leaderId`
+ * holds at least `canAssignOccupationAndPriorities` (`work >= 'schedule_and_policy'`) authority.
+ */
+export function assignResidentOccupation(
+  state: GameState,
+  leaderId: EntityId,
+  residentId: EntityId,
+  occupationId: string | undefined
+): { readonly state: GameState; readonly success: boolean } {
+  const authority = resolveActorCommandAuthorityProfile(state, leaderId, residentId);
+  const residentName = resolveEntityDisplayName(state, residentId, 'Resident');
+  if (!authority.canAssignOccupationAndPriorities) {
+    return {
+      state: addMessage(
+        state,
+        `Cannot assign an occupation to ${residentName} (work authority tier: ${authority.domains.work}).`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  const prevLabor = getComponent(state, residentId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
+  const jobTypes = resolveJobTypes(state.campaign);
+  const nextPriorities: Record<string, number> = { ...(prevLabor?.priorities ?? {}) };
+  if (Object.keys(nextPriorities).length === 0) {
+    for (const [id, jt] of Object.entries(jobTypes)) {
+      if (jt.enabledByDefault) nextPriorities[id] = jt.defaultPriority;
+    }
+  }
+
+  const occupation = resolveOccupation(state.campaign, occupationId);
+  if (occupation) {
+    nextPriorities[occupation.primaryJobTypeId] = PRIMARY_OCCUPATION_JOB_PRIORITY;
+    for (const [jobId, prio] of Object.entries(occupation.secondaryJobPriorities)) {
+      nextPriorities[jobId] = prio;
+    }
+  }
+
+  const hobbyId = prevLabor?.hobbyId ?? occupation?.defaultHobbyIds[0];
+  const nextLabor: LaborProfileComponent = {
+    type: ComponentType.LaborProfile,
+    priorities: nextPriorities,
+    ...(occupation !== undefined ? { occupationId: occupation.id, primaryJobTypeId: occupation.primaryJobTypeId } : {}),
+    ...(hobbyId !== undefined ? { hobbyId } : {}),
+    ...(prevLabor?.activeJob !== undefined ? { activeJob: prevLabor.activeJob } : {})
+  };
+  let nextState = addComponent(state, residentId, nextLabor);
+  nextState = addMessage(
+    nextState,
+    `Assigned occupation '${occupation?.label ?? 'Unassigned'}' to ${residentName}.`,
+    MessageLogCategory.System
+  );
+  return { state: nextState, success: true };
+}
+
+/**
+ * Assigns a campaign `HobbyDefinition` to `residentId` after verifying that `leaderId`
+ * holds `canAssignHobbyAndBed` (`schedule >= 'schedule_and_policy'`) authority.
+ */
+export function assignResidentHobby(
+  state: GameState,
+  leaderId: EntityId,
+  residentId: EntityId,
+  hobbyId: string | undefined
+): { readonly state: GameState; readonly success: boolean } {
+  const authority = resolveActorCommandAuthorityProfile(state, leaderId, residentId);
+  const residentName = resolveEntityDisplayName(state, residentId, 'Resident');
+  if (!authority.canAssignHobbyAndBed) {
+    return {
+      state: addMessage(
+        state,
+        `Cannot assign a hobby to ${residentName} (schedule authority tier: ${authority.domains.schedule}).`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  const prevLabor = getComponent(state, residentId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
+  const { hobbyId: _oldHobby, ...restLabor } = prevLabor ?? {
+    type: ComponentType.LaborProfile,
+    priorities: {}
+  };
+  const nextLabor: LaborProfileComponent = {
+    ...restLabor,
+    ...(hobbyId !== undefined && hobbyId.length > 0 ? { hobbyId } : {})
+  };
+  let nextState = addComponent(state, residentId, nextLabor);
+  const hobbyName = (hobbyId ? state.campaign.jobTypes[hobbyId]?.label : undefined) ?? hobbyId ?? 'None';
+  nextState = addMessage(nextState, `Assigned hobby '${hobbyName}' to ${residentName}.`, MessageLogCategory.System);
+  return { state: nextState, success: true };
+}
+
+/**
+ * Updates a resident's priority (`0` = disabled, `1..9` = priority rank) for `jobTypeId`
+ * after verifying `canAssignOccupationAndPriorities` (`work >= 'schedule_and_policy'`).
+ */
+export function updateResidentJobPriority(
+  state: GameState,
+  leaderId: EntityId,
+  residentId: EntityId,
+  jobTypeId: string,
+  priority: number
+): { readonly state: GameState; readonly success: boolean } {
+  const authority = resolveActorCommandAuthorityProfile(state, leaderId, residentId);
+  const residentName = resolveEntityDisplayName(state, residentId, 'Resident');
+  if (!authority.canAssignOccupationAndPriorities) {
+    return {
+      state: addMessage(
+        state,
+        `Cannot adjust job priorities for ${residentName} (work authority tier: ${authority.domains.work}).`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  const prevLabor = getComponent(state, residentId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
+  const clamped = Math.max(0, Math.min(MAX_JOB_PRIORITY_RANK, Math.floor(priority)));
+  const nextPriorities: Record<string, number> = { ...(prevLabor?.priorities ?? {}) };
+  if (clamped <= 0) {
+    delete nextPriorities[jobTypeId];
+  } else {
+    nextPriorities[jobTypeId] = clamped;
+  }
+
+  const nextLabor: LaborProfileComponent = {
+    ...(prevLabor ?? { type: ComponentType.LaborProfile, priorities: {} }),
+    priorities: nextPriorities
+  };
+  return {
+    state: addComponent(state, residentId, nextLabor),
+    success: true
+  };
+}
+
+/**
+ * Binds or unbinds a bed entity (`furniture:bed`) as `residentId`'s exclusive `place:home` anchor
+ * in `ScheduleComponent.boundPlaces['place:home']` (automatically unclaiming it from any previous resident),
+ * gated by `canAssignHobbyAndBed` (`schedule >= 'schedule_and_policy'`).
+ */
+export function bindResidentHomeBed(
+  state: GameState,
+  leaderId: EntityId,
+  residentId: EntityId,
+  bedEntityId: EntityId | null,
+  areaId: string = state.currentAreaId
+): { readonly state: GameState; readonly success: boolean } {
+  const authority = resolveActorCommandAuthorityProfile(state, leaderId, residentId);
+  const residentName = resolveEntityDisplayName(state, residentId, 'Resident');
+  if (!authority.canAssignHobbyAndBed) {
+    return {
+      state: addMessage(
+        state,
+        `Cannot assign a home bed to ${residentName} (schedule authority tier: ${authority.domains.schedule}).`,
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
+  let nextState = state;
+  if (bedEntityId !== null) {
+    const tags = (getComponent(nextState, bedEntityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+    if (!tags.includes(TAG_FURNITURE_BED)) {
+      return {
+        state: addMessage(nextState, `Entity #${bedEntityId} is not a valid bed.`, MessageLogCategory.System),
+        success: false
+      };
+    }
+
+    // Exclusively unclaim this bed from any other actor first
+    for (const eid of nextState.entities) {
+      if (eid === residentId) continue;
+      const otherSched = getComponent(nextState, eid, ComponentType.Schedule) as ScheduleComponent | undefined;
+      if (otherSched?.boundPlaces[PLACE_TAG_HOME]?.entityId === bedEntityId) {
+        const { [PLACE_TAG_HOME]: _removed, ...restPlaces } = otherSched.boundPlaces;
+        nextState = addComponent(nextState, eid, {
+          ...otherSched,
+          boundPlaces: restPlaces
+        });
+      }
+    }
+  }
+
+  const prevSchedule = getComponent(nextState, residentId, ComponentType.Schedule) as ScheduleComponent | undefined;
+  if (bedEntityId === null) {
+    if (!prevSchedule) return { state: nextState, success: true };
+    const { [PLACE_TAG_HOME]: _removed, ...restPlaces } = prevSchedule.boundPlaces;
+    nextState = addComponent(nextState, residentId, {
+      ...prevSchedule,
+      boundPlaces: restPlaces
+    });
+    nextState = addMessage(nextState, `Unassigned home bed for ${residentName}.`, MessageLogCategory.System);
+    return { state: nextState, success: true };
+  }
+
+  const bedPos = getComponent(nextState, bedEntityId, ComponentType.Position) as PositionComponent | undefined;
+  const nextSchedule: ScheduleComponent = {
+    ...(prevSchedule ?? { type: ComponentType.Schedule, boundPlaces: {} }),
+    boundPlaces: {
+      ...(prevSchedule?.boundPlaces ?? {}),
+      [PLACE_TAG_HOME]: {
+        areaId,
+        x: bedPos?.x ?? 0,
+        y: bedPos?.y ?? 0,
+        z: bedPos?.z ?? 0,
+        entityId: bedEntityId
+      }
+    }
+  };
+  nextState = addComponent(nextState, residentId, nextSchedule);
+  const bedQuality = resolveBedQualityAtEntity(nextState, bedEntityId);
+  nextState = addMessage(
+    nextState,
+    `Bound Bed #${bedEntityId} (Quality ${bedQuality.toFixed(1)}x) as ${residentName}'s home bed.`,
+    MessageLogCategory.System
+  );
+  return { state: nextState, success: true };
 }

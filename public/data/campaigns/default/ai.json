@@ -79,6 +79,7 @@
   },
   "colony_laborer": {
     "id": "colony_laborer",
+    "followsControllerAcrossAreas": false,
     "behaviors": [
       {
         "behaviorId": "labor",
@@ -91,6 +92,7 @@
   },
   "town_resident_utility": {
     "id": "town_resident_utility",
+    "followsControllerAcrossAreas": false,
     "behaviors": [
       {
         "behaviorId": "flee",

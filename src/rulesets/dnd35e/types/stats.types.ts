@@ -30,6 +30,7 @@ export type BonusType =
   | 'base'
   | 'circumstance'
   | 'competence'
+  | 'cover'
   | 'deflection'
   | 'dodge'
   | 'enhancement'

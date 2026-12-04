@@ -4,6 +4,7 @@ import {
   createToggleDebugAction,
   createToggleDossierAction,
   createToggleFactionsAction,
+  createToggleHomesteadAction,
   createToggleInvestigationAction,
   createToggleLedgerAction,
   createToggleLegendsAction,
@@ -89,6 +90,7 @@ const SHORTCUT_BINDINGS: ReadonlyArray<ShortcutBinding> = [
   { commandId: 'panel.ledger', legacyAction: 'ledger', buildIntent: createToggleLedgerAction },
   { commandId: 'panel.legends', buildIntent: createToggleLegendsAction },
   { commandId: 'panel.automap', legacyAction: 'automap', buildIntent: createToggleAutomapAction },
+  { commandId: 'panel.homestead', buildIntent: createToggleHomesteadAction },
   { commandId: 'panel.debug', buildIntent: createToggleDebugAction }
 ];
 

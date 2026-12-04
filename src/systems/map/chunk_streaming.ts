@@ -10,7 +10,13 @@ import {
   resolveDefaultChunkScopeKey,
   saveWorldChunkDelta
 } from '../../core/chunk_store.ts';
-import { collectOwnedEntityIds, getComponent, patchSpatialIndexInPlace, isPlayerEntity } from '../../core/ecs.ts';
+import {
+  collectOwnedEntityIds,
+  getComponent,
+  isPlayerEntity,
+  patchSpatialIndexInPlace,
+  shouldControlledEntityFollowAcrossAreas
+} from '../../core/ecs.ts';
 import {
   buildChunkSynthesisParams,
   type ChunkSynthesisParams,
@@ -108,8 +114,13 @@ function packOutOfWindowEntities(
   for (const entityId of state.entities) {
     if (protectedIds.has(entityId)) continue;
     const link = getComponent(state, entityId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
-    if (link && state.components.has(link.controllerEntityId)) {
-      // Controlled minions/summons pack with their controller root rather than duplicating as roots.
+    if (
+      link &&
+      !protectedIds.has(link.controllerEntityId) &&
+      state.components.has(link.controllerEntityId) &&
+      shouldControlledEntityFollowAcrossAreas(state, entityId, link)
+    ) {
+      // Controlled minions/summons pack with their non-protected controller root rather than duplicating as roots.
       continue;
     }
     const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;

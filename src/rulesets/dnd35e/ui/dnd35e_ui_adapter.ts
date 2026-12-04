@@ -14,6 +14,8 @@ import {
   type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
+import type { UILeaderAuthoritySummary } from '../../../types/command_authority.types.ts';
+import { type GameState, toEntityId } from '../../../types/game-state.types.ts';
 import type {
   ICartridgeUIAdapter,
   UICharacterSheetModel,
@@ -23,6 +25,7 @@ import type {
   UIInventoryModel
 } from '../../../types/ui_adapter.types.ts';
 import { convertCurrency, formatCurrency, resolveCurrencyConfig } from '../../../systems/currency.system.ts';
+import { buildDnD35eLeaderAuthoritySummary } from '../command_authority.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { computeActorCarriedWeightLbs, computeEncumbranceState } from '../combat/tactical_doctrine.ts';
 import { canToggleTwoHandedGrip } from '../equipment_physics.ts';
@@ -177,6 +180,11 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
   public getItemInspectData(item: unknown): UIInspectData {
     const uiItem = item as UIInventoryItem | undefined;
     return uiItem?.inspectData ?? { title: uiItem?.name ?? 'Unknown Item', baseMetrics: [], specialProperties: [] };
+  }
+
+  public getLeaderAuthoritySummary(state: unknown, leaderId: number): UILeaderAuthoritySummary | undefined {
+    if (!state || typeof state !== 'object') return undefined;
+    return buildDnD35eLeaderAuthoritySummary(state as Readonly<GameState>, toEntityId(leaderId));
   }
 }
 export { type DnD35AdapterContext, type DnD35ExtendedActorData } from './dnd35e_ui_char_sheet.ts';

@@ -7,7 +7,7 @@ import { rangedBehavior } from '../ai/ranged.behavior.ts';
 import { routineBehavior, selectRoutineActionWithState } from '../ai/routine.behavior.ts';
 import { spellBehavior } from '../ai/spell.behavior.ts';
 import { wanderBehavior } from '../ai/wander.behavior.ts';
-import { sanitizeCompanionControllerLink } from '../ai/companion_targeting.ts';
+import { evaluateCompanionGambits, sanitizeCompanionControllerLink } from '../ai/companion_targeting.ts';
 import { CanonicalMentalBreakKind, CanonicalNeedKey, RelationshipAxisKey } from '../constants/personality.constants.ts';
 import {
   AIAlertnessLevel,
@@ -459,6 +459,18 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
   }
 
   let nextState = sanitizeCompanionControllerLink(state, entityId);
+  const controllerLink = getComponent(nextState, entityId, ComponentType.ControllerLink) as
+    ControllerLinkComponent | undefined;
+  if (
+    controllerLink?.gambits &&
+    controllerLink.gambits.length > 0 &&
+    (controllerLink.stance ?? 'defensive') !== 'passive'
+  ) {
+    const gambitDirective = evaluateCompanionGambits(nextState, entityId);
+    if (gambitDirective?.immediateIntent && canActorPerformIntent(nextState, gambitDirective.immediateIntent)) {
+      return { intent: gambitDirective.immediateIntent, state: nextState };
+    }
+  }
   const schedule = getComponent(nextState, entityId, ComponentType.Schedule) as ScheduleComponent | undefined;
   const activeBlock = schedule ? resolveActiveScheduleBlock(nextState, schedule) : undefined;
   const needs = getComponent(nextState, entityId, ComponentType.Needs) as NeedsComponent | undefined;
@@ -467,8 +479,6 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
   const traits = (getComponent(nextState, entityId, ComponentType.Traits) as TraitsComponent | undefined)?.traits ?? [];
   const factionId = (getComponent(nextState, entityId, ComponentType.Faction) as FactionComponent | undefined)
     ?.factionId;
-  const controllerLink = getComponent(nextState, entityId, ComponentType.ControllerLink) as
-    ControllerLinkComponent | undefined;
 
   const evalCtx: UtilityEvaluationContext = {
     pos,

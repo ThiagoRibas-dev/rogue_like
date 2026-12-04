@@ -32,11 +32,92 @@
         "onSuccessRuleOverrides": []
       },
       {
+        "actionId": "fight_with_warhorse",
+        "name": "Fight with Warhorse",
+        "actionCost": "free",
+        "dc": 10,
+        "description": "Direct your war-trained mount to attack in battle as a free action and make your own attacks normally.",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "cover",
+        "name": "Drop Along Mount for Cover",
+        "actionCost": "none",
+        "dc": 15,
+        "description": "React instantly to drop down and hang alongside your mount as cover (cannot attack or cast spells while doing so).",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "soft_fall",
+        "name": "Soft Fall from Mount",
+        "actionCost": "none",
+        "dc": 15,
+        "description": "React instantly to avoid taking 1d6 falling damage when you fall off or your mount is felled.",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "leap",
+        "name": "Get Mount to Leap Obstacle",
+        "actionCost": "none",
+        "dc": 15,
+        "description": "Urge your mount to leap obstacles as part of its movement using the lower of your Ride or the mount's Jump modifier.",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "spur_mount",
+        "name": "Spur Mount (+10 ft Speed)",
+        "actionCost": "move",
+        "dc": 15,
+        "description": "Spur your mount to +10 ft speed for 1 round, dealing 1 point of damage (doubling on consecutive rounds: 2, 4, 8...).",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "control_mount_in_battle",
+        "name": "Control Non-War Mount in Battle",
+        "actionCost": "move",
+        "dc": 20,
+        "description": "Control a mount not trained for combat riding while in battle as a move action (not required for war-trained mounts).",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
         "actionId": "fast_mount_dismount",
         "name": "Fast Mount or Dismount",
         "actionCost": "free",
         "dc": 20,
-        "description": "Vault onto or off your steed as a free action instead of spending a move action.",
+        "description": "Vault onto or off your steed (up to 1 size category larger) as a free action instead of spending a move action.",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "stand_on_mount",
+        "name": "Stand on Mount (Epic)",
+        "actionCost": "free",
+        "dc": 40,
+        "description": "Stand upon your mount's back even during movement or combat with no penalties to actions.",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "unconscious_control",
+        "name": "Unconscious Control in Battle (Epic)",
+        "actionCost": "free",
+        "dc": 50,
+        "description": "Control a non-war-trained mount in combat as a free action instead of a move action.",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "attack_from_cover",
+        "name": "Attack from Mount Cover (Epic)",
+        "actionCost": "none",
+        "dc": 60,
+        "description": "Hang alongside your mount for cover while still attacking and casting spells without penalty.",
         "onSuccessModifiers": [],
         "onSuccessRuleOverrides": []
       }

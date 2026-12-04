@@ -89,6 +89,7 @@ import {
 import { computeAbilityModifier } from '../abilities.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
+import { isRiderInFullMountCover } from '../ride_mount_resolver.ts';
 import { measureFootprintToTileDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -106,6 +107,17 @@ export function executeDnD35eSpellCast(
   targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
   castContext: DnD35SpellCastContext
 ): { readonly state: GameState; readonly success: boolean } {
+  if (isRiderInFullMountCover(state, casterId)) {
+    return {
+      state: addMessage(
+        state,
+        'You cannot cast spells while hanging alongside your mount for Cover (Ride DC 15). Emerge from cover or use Epic Attack from Cover (Ride DC 60).',
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
   const sysContent = getDnD35SystemContent(state.campaign);
   const effectiveSpellId = castContext.convertedSpellId ?? castContext.spellId;
   const spell = sysContent?.spells?.[effectiveSpellId];

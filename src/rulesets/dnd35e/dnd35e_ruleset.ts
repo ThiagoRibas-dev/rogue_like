@@ -144,6 +144,7 @@ import {
   onDnD35eWorldHourElapsed,
   resolveDnD35eActionEnergyCost
 } from './cartridge/dnd35e_lifecycle_adapter.ts';
+import { resolveDnD35eCommandAuthority, resolveDnD35eCommandAuthorityProfile } from './command_authority.ts';
 
 export * from './cartridge/dnd35e_combat_adapter.ts';
 export * from './cartridge/dnd35e_dag_adapter.ts';
@@ -794,5 +795,7 @@ export const dnd35eRulesetContract: RulesetContract = {
   evaluateDeedAgainstInvariants: evaluateDnD35eDeedAgainstInvariants,
   resolveDeityDefinition(state, deityId) {
     return getDnD35SystemContent(state.campaign)?.deities[deityId];
-  }
+  },
+  resolveCommandAuthority: resolveDnD35eCommandAuthority,
+  resolveCommandAuthorityProfile: resolveDnD35eCommandAuthorityProfile
 };

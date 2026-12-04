@@ -154,6 +154,8 @@ export function dispatchAction(
         success: false
       };
     }
+    case IntentType.ToggleHomestead:
+      return { state: toggleModal(state, UIMode.Homestead), success: false };
     case IntentType.ToggleCartridgeModal:
       return { state: toggleModal(state, UIMode.CartridgeModal, intent.modalId), success: false };
 

@@ -5,6 +5,7 @@ import type { InteractionChain } from '../interaction_provenance.types.ts';
 import type { LaborKind, VoxelCoord } from '../colony.types.ts';
 import type { UtilityConsiderationKind, WeekdayKind } from '../../constants/schedule.constants.ts';
 import type { DeedReactionRule } from '../campaign/social.ts';
+import type { CompanionGambitRule, MountCoverMode, MountSaddleKind } from '../command_authority.types.ts';
 
 /**
  * Tag component indicating that the entity is the player.
@@ -521,6 +522,26 @@ export interface ControllerLinkComponent {
   readonly commandTargetId?: EntityId | undefined;
   readonly followDistance?: number | undefined;
   readonly leashRadius?: number | undefined;
+  /** Handle Animal / beast-training trick IDs learned by this creature (`attack`, `defend`, `down`, `heel`, `stay`, etc.). */
+  readonly trainedTricks?: ReadonlyArray<string> | undefined;
+  /** Active Handle Animal General Purpose package ID (`combat_riding`, `fighting`, `guarding`, `heavy_labor`, `hunting`, `performance`, `riding`). */
+  readonly generalPurpose?: string | undefined;
+  /** Ordered Custom-GX / FFXII-style `When -> Then` Gambit rules evaluated when `battle` authority is `tactical_directive` or `direct_control`. */
+  readonly gambits?: ReadonlyArray<CompanionGambitRule> | undefined;
+  /** World turn until which a successful Handle Animal `Push` (`DC 25`) unlocks untrained tricks or unnatural-target orders. */
+  readonly pushedUntilTurn?: number | undefined;
+  /** True when the controller is currently mounted on this steed. */
+  readonly isMountedByController?: boolean | undefined;
+  /** Saddle category fitted on this mount (`none` = bareback `-5` Ride penalty, `military` = `+2` Stay in Saddle). */
+  readonly mountSaddleKind?: MountSaddleKind | undefined;
+  /** Consecutive rounds `Spur Mount` (`Ride DC 15`) has been used (`1, 2, 3...` doubling damage `1, 2, 4, 8...`). */
+  readonly consecutiveSpurRounds?: number | undefined;
+  /** Turn watermark of the most recent `Spur Mount` check. */
+  readonly lastSpurTurn?: number | undefined;
+  /** Active mounted cover mode (`none` | `cover` | `attack_from_cover`). */
+  readonly activeMountCoverMode?: MountCoverMode | undefined;
+  /** Explicit per-entity area-transition follow override (`false` keeps livestock/residents in their assigned area). */
+  readonly followsAcrossAreas?: boolean | undefined;
 }
 
 /**

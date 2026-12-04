@@ -9,6 +9,7 @@ import {
   createToggleDebugAction,
   createToggleDossierAction,
   createToggleFactionsAction,
+  createToggleHomesteadAction,
   createToggleInvestigationAction,
   createToggleLedgerAction,
   createToggleLegendsAction,
@@ -57,6 +58,11 @@ const MODAL_BINDINGS: ReadonlyArray<ModalBinding> = [
     buildToggleIntent: createToggleAutomapAction,
     shortcut: 'automap',
     commandId: 'panel.automap'
+  },
+  {
+    mode: UIMode.Homestead,
+    buildToggleIntent: createToggleHomesteadAction,
+    commandId: 'panel.homestead'
   }
 ];
 

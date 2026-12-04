@@ -1,5 +1,6 @@
 import {
   ComponentType,
+  type AIComponent,
   type InventoryComponent,
   type EquipmentComponent,
   type ItemComponent,
@@ -18,8 +19,48 @@ import { addComponent, getComponent, patchSpatialIndexInPlace, removeComponent, 
 export type ExtraEntityRefCollector = (state: Readonly<GameState>, entityId: EntityId) => ReadonlyArray<EntityId>;
 
 /**
+ * Evaluates declaratively whether a controlled entity (`ControllerLinkComponent`) should migrate
+ * across area transitions and stay pinned in active chunk memory with its controller:
+ * 1. If `link.stance === 'hold'`, the entity is explicitly ordered to hold its position in the current area (`false`).
+ * 2. If `link.followsAcrossAreas` is explicitly boolean on the link, returns `link.followsAcrossAreas`.
+ * 3. If the entity has an `AIComponent` referencing a campaign AI profile:
+ *    - If `profile.followsControllerAcrossAreas` is explicitly boolean, returns `profile.followsControllerAcrossAreas`.
+ *    - If the profile defines a `'follow'` behavior entry with an explicit `followsAcrossAreas` boolean, returns it.
+ * 4. Otherwise defaults to `true` (linked companions, summons, and thralls travel with their controller unless opted out).
+ *
+ * @param state Current immutable GameState.
+ * @param entityId Controlled entity ID.
+ * @param link The controlled entity's `ControllerLinkComponent`.
+ * @returns True when the entity travels with its controller across area/chunk boundaries.
+ */
+export function shouldControlledEntityFollowAcrossAreas(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  link: ControllerLinkComponent
+): boolean {
+  if (link.stance === 'hold') {
+    return false;
+  }
+  if (typeof link.followsAcrossAreas === 'boolean') {
+    return link.followsAcrossAreas;
+  }
+  const aiComp = getComponent(state, entityId, ComponentType.AI) as AIComponent | undefined;
+  const aiProfile = aiComp ? state.campaign?.ai?.[aiComp.profileId] : undefined;
+  if (aiProfile) {
+    if (typeof aiProfile.followsControllerAcrossAreas === 'boolean') {
+      return aiProfile.followsControllerAcrossAreas;
+    }
+    const followBehavior = aiProfile.behaviors.find((behavior) => behavior.behaviorId === 'follow');
+    if (followBehavior && typeof followBehavior.followsAcrossAreas === 'boolean') {
+      return followBehavior.followsAcrossAreas;
+    }
+  }
+  return true;
+}
+
+/**
  * Recursively collects a root entity ID and all owned child entity IDs
- * referenced in Inventory, Equipment, Shop, Sockets, ControllerLinks, and any optional `extraCollectors`.
+ * referenced in Inventory, Equipment, Shop, Sockets, following ControllerLinks, and any optional `extraCollectors`.
  *
  * @param state The current game state.
  * @param rootEntityId The ID of the root entity to inspect.
@@ -69,12 +110,16 @@ export function collectOwnedEntityIds(
       }
     }
 
-    // Traverse companion, minion, and summon links where currentId is the controller
+    // Traverse companion, minion, and summon links where currentId is the controller and the entity follows across areas
     for (const candidateId of state.entities) {
       if (visited.has(candidateId)) continue;
       const link = getComponent(state, candidateId, ComponentType.ControllerLink) as
         ControllerLinkComponent | undefined;
-      if (link && link.controllerEntityId === currentId) {
+      if (
+        link &&
+        link.controllerEntityId === currentId &&
+        shouldControlledEntityFollowAcrossAreas(state, candidateId, link)
+      ) {
         queue.push(candidateId);
       }
     }

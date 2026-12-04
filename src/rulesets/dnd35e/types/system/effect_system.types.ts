@@ -118,6 +118,7 @@ export const DnD35DeclarativeModifierSchema = z.object({
     'base',
     'circumstance',
     'competence',
+    'cover',
     'deflection',
     'dodge',
     'enhancement',

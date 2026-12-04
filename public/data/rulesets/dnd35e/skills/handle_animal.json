@@ -28,6 +28,33 @@
         "description": "Urge an animal to perform a trick it does not know, or to face unnatural perils like fire or undead.",
         "onSuccessModifiers": [],
         "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "teach_animal_trick",
+        "name": "Teach Animal a Specific Trick",
+        "actionCost": "full_round",
+        "dc": 15,
+        "description": "Teach an animal a specific trick (DC 15 or 20; 3 tricks max at INT 1, 6 tricks max at INT 2, plus Druid/Ranger bonus tricks).",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "train_general_purpose",
+        "name": "Train Animal for a General Purpose",
+        "actionCost": "full_round",
+        "dc": 20,
+        "description": "Train an animal for Combat Riding, Fighting, Guarding, Heavy Labor, Hunting, Performance, or Riding.",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "rear_wild_animal",
+        "name": "Rear a Wild Animal",
+        "actionCost": "full_round",
+        "dc": 15,
+        "description": "Raise a wild animal from infancy (DC 15 + HD) so that it becomes domesticated and friendly.",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
       }
     ],
     "rankThresholdModifiers": []

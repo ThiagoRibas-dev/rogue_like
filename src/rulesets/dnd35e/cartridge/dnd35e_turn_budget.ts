@@ -675,6 +675,7 @@ export function resolveDnD35eActionEnergyCost(
     case IntentType.ToggleLegends:
     case IntentType.ToggleAutomap:
     case IntentType.SetAutomapNote:
+    case IntentType.ToggleHomestead:
     case IntentType.ToggleCartridgeModal:
       return hasAnyRoundActionsRemaining(currentBudget)
         ? { state, energyCost: 0 }
@@ -1103,6 +1104,7 @@ export function evaluateDnD35eActorIntentAffordability(
     case IntentType.ToggleLegends:
     case IntentType.ToggleAutomap:
     case IntentType.SetAutomapNote:
+    case IntentType.ToggleHomestead:
     case IntentType.ToggleCartridgeModal:
       return { allowed: true };
     default:

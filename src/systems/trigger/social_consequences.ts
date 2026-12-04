@@ -624,6 +624,24 @@ export const socialConsequences = {
         textOverride: res.message
       }
     };
+  },
+
+  open_ui_modal: (
+    state: GameState,
+    _event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'open_ui_modal' }>
+  ): GameState => {
+    const modeByModal: Readonly<Record<typeof consequence.modalMode, UIMode>> = {
+      homestead: UIMode.Homestead,
+      factions: UIMode.Factions,
+      ledger: UIMode.Ledger,
+      quests: UIMode.Quests
+    };
+    const { activeDialogue: _closed, ...rest } = state;
+    return {
+      ...rest,
+      uiMode: modeByModal[consequence.modalMode]
+    };
   }
 } satisfies Partial<
   Record<

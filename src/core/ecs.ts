@@ -25,6 +25,7 @@ export { spawnEntity, spawnItem, promoteEntity } from './ecs/ecs_spawner.ts';
 // Re-export ownership traversal, limbo packaging, controller links, and resource pools
 export {
   collectOwnedEntityIds,
+  shouldControlledEntityFollowAcrossAreas,
   type ExtraEntityRefCollector,
   tickControllerLinksAndOverlays,
   tickEntityItemOverlays,

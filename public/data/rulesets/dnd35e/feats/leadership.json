@@ -13,6 +13,11 @@
         "id": "leadership_cohort",
         "ruleKey": "leadership_cohort",
         "value": true
+      },
+      {
+        "id": "leadership_followers",
+        "ruleKey": "leadership_followers",
+        "value": true
       }
     ]
   }

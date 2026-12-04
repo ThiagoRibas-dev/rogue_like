@@ -8279,6 +8279,72 @@
     "antiPatterns": [
       "Never branch on source entity tags to decide whether to open a hub; trigger hubs solely by DialogueComponent.dialogueId or open_dialogue consequences."
     ]
+  },
+  "src/types/command_authority.types.ts": {
+    "domain": "Core Console: Types & Contracts",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console type contracts for the 5-tier multi-domain CommandGranularityTier matrix (battle, work, schedule, mount), animal trick and general-purpose descriptors, mount ride tasks, and Custom-GX companion gambits.",
+    "canonicalEntryPoints": [
+      "CommandGranularityTier",
+      "CommandAuthorityDomain",
+      "CommandTrickId",
+      "AnimalGeneralPurposeId",
+      "MountRideTaskId",
+      "MountSaddleKind",
+      "GambitConditionId",
+      "GambitActionId",
+      "CompanionGambitRule",
+      "CommandAuthorityMatrixConfig",
+      "CommandAuthorityFactContext",
+      "CommandAuthorityProfile",
+      "UILeaderAuthoritySummary"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure static interfaces and union types for multi-domain command authority, gambits, tricks, general purposes, and mount tasks.",
+      "excludes": "Runtime authority evaluation or ruleset-specific D&D 3.5e Leadership math."
+    },
+    "antiPatterns": [
+      "Never hardcode cartridge-specific feat or class identifiers inside Tier 1 Console command authority contracts."
+    ]
+  },
+  "src/constants/command_authority.constants.ts": {
+    "domain": "Core Console: Constants & Registries",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console rank tables, labels, default multi-domain command authority matrix, 12 animal tricks, 7 general purposes, 12 mount ride tasks, and gambit condition/action descriptors.",
+    "canonicalEntryPoints": [
+      "COMMAND_GRANULARITY_TIER_RANK",
+      "COMMAND_GRANULARITY_TIER_LABELS",
+      "COMMAND_AUTHORITY_DOMAIN_LABELS",
+      "MAX_COMPANION_GAMBIT_SLOTS",
+      "DEFAULT_COMMAND_TRICKS",
+      "DEFAULT_ANIMAL_GENERAL_PURPOSES",
+      "DEFAULT_MOUNT_RIDE_TASKS",
+      "GAMBIT_CONDITION_LABELS",
+      "GAMBIT_ACTION_LABELS",
+      "DEFAULT_CONSOLE_COMMAND_AUTHORITY_MATRIX"
+    ],
+    "ownershipBoundary": {
+      "includes": "Console-wide default authority matrix rules, rank helpers, and UI metadata catalogs for tricks, general purposes, mount tasks, and gambits.",
+      "excludes": "D&D 3.5e DMG p. 106 Leadership Score tables (owned by src/rulesets/dnd35e/constants/leadership.constants.ts)."
+    },
+    "antiPatterns": [
+      "Do not duplicate command tier rank comparisons or gambit metadata outside command_authority.constants.ts."
+    ]
+  },
+  "src/rendering/ui/modals/HomesteadModal.tsx": {
+    "domain": "Core Console: UI & Rendering",
+    "tier": "tier1_console",
+    "responsibility": "Tier-1 Console Preact modal (UIMode.Homestead) for managing settlement residents, authority-gated occupation/hobby/bed/priority assignments, companion stances/gambits/tricks/mount tasks, policies, roles, farming fertility, and pastures.",
+    "canonicalEntryPoints": [
+      "HomesteadModal"
+    ],
+    "ownershipBoundary": {
+      "includes": "Interactive 4-tab Homestead Resident & Policy Board modal projecting live ECS/colony state and ICartridgeUIAdapter.getLeaderAuthoritySummary.",
+      "excludes": "Direct cartridge imports or bypassed authority checks (routes mutations through settlement.system.ts and companion_commands.system.ts SPOCs)."
+    },
+    "antiPatterns": [
+      "Never import D&D 3.5e cartridge modules directly into HomesteadModal.tsx; project cartridge leadership summaries via ICartridgeUIAdapter."
+    ]
   }
 }
 

@@ -117,6 +117,12 @@ function describeActiveScreen(state: GameState | null): { readonly title: string
         summary:
           'Drag to orbit, Shift+drag or right-drag to pan, scroll to zoom, use [ / ] to step Z-strata, and click any explored voxel to pin custom notes.'
       };
+    case UIMode.Homestead:
+      return {
+        title: 'Homestead Resident & Command Board',
+        summary:
+          'Assign resident Occupations, Hobbies, Home Beds, and Shopkeeper/Innkeeper roles; configure Companion Gambits and Handle Animal tricks; and manage Settlement Policies.'
+      };
     default:
       return {
         title: `Active Screen (${state.uiMode})`,

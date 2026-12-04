@@ -24,6 +24,7 @@ import {
   type ToggleLegendsIntent,
   type ToggleAutomapIntent,
   type SetAutomapNoteIntent,
+  type ToggleHomesteadIntent,
   type ToggleCartridgeModalIntent
 } from '../types/intents/ui.intents.ts';
 
@@ -255,6 +256,17 @@ export function createSetAutomapNoteAction(
     y,
     z,
     label,
+    isImmediate: true
+  };
+}
+
+/**
+ * Creates a toggle Homestead Resident & Policy Board modal intent.
+ */
+export function createToggleHomesteadAction(entityId: EntityId): ToggleHomesteadIntent {
+  return {
+    type: IntentType.ToggleHomestead,
+    entityId,
     isImmediate: true
   };
 }

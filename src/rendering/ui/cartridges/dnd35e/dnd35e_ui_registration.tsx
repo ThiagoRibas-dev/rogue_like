@@ -345,6 +345,9 @@ export const dnd35eUIDefinition: CartridgeUIDefinition = {
     }
   },
 
+  getLeaderAuthoritySummary: (state: GameState, playerId: EntityId) =>
+    dndAdapter.getLeaderAuthoritySummary(state, playerId),
+
   modals: {
     char_creation: {
       modalId: 'char_creation',

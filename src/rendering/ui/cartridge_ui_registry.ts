@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { commandRegistry, parseLegacyKeyString } from '../../core/input/command_registry.ts';
 import { closeTopModal, openModal, toggleModal as toggleModalBase } from '../../core/modal_manager.ts';
+import type { UILeaderAuthoritySummary } from '../../types/command_authority.types.ts';
 import { type EntityId, type GameState, UIMode } from '../../types/game-state.types.ts';
 import type { CommandDefinition, UIHelpSection } from '../../types/input.types.ts';
 import type { RulesetId } from '../../types/ruleset.types.ts';
@@ -59,6 +60,8 @@ export interface CartridgeUIDefinition {
   readonly renderInspectorExtension?:
     ((container: HTMLElement, state: GameState, targetId: EntityId) => boolean) | undefined;
   readonly getHotbarData?: ((state: GameState, playerId: EntityId, activeBank?: number) => UIHotbarModel) | undefined;
+  readonly getLeaderAuthoritySummary?:
+    ((state: GameState, playerId: EntityId) => UILeaderAuthoritySummary | undefined) | undefined;
   readonly onToggleStance?: ((state: GameState, playerId: EntityId, stanceId: string) => void) | undefined;
   readonly onStepStance?: ((state: GameState, playerId: EntityId, stanceId: string, delta: number) => void) | undefined;
   readonly onExecuteHotbarSlot?:
