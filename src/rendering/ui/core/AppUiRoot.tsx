@@ -2,6 +2,7 @@ import { type JSX, render } from 'preact';
 import { HelpReminderChip } from '../hud/HelpReminderChip.tsx';
 import { HudRoot } from '../hud/HudRoot.tsx';
 import { VerbMenuPopover } from '../hud/VerbMenuPopover.tsx';
+import { CampaignEndingModal } from '../menus/CampaignEndingModal.tsx';
 import { CampaignSelectModal } from '../menus/CampaignSelectModal.tsx';
 import { GameOverModal } from '../menus/GameOverModal.tsx';
 import { LoadingOverlay } from '../menus/LoadingOverlay.tsx';
@@ -47,6 +48,7 @@ export function AppUiRoot(): JSX.Element {
       <RulesetSelectModal />
       <CampaignSelectModal />
       <GameOverModal />
+      <CampaignEndingModal />
       <SettingsModal />
       <TradeModal />
       <DialogueModal />

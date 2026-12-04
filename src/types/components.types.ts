@@ -26,14 +26,16 @@ import type {
   StatusEffectsComponent,
   TacticalDeckComponent,
   TacticalDoctrineComponent,
-  InvariantTrackComponent
+  InvariantTrackComponent,
+  AmbitionComponent
 } from './components/actor_components.types.ts';
 import type {
   CoatingComponent,
   EquipmentComponent,
   InventoryComponent,
   ItemComponent,
-  PropertyOverlayComponent
+  PropertyOverlayComponent,
+  ItemLegacyComponent
 } from './components/item_components.types.ts';
 import type {
   AgreementComponent,
@@ -151,7 +153,8 @@ export type {
   PreferencesComponent,
   InvariantConditionRule,
   InvariantTrackEntry,
-  InvariantTrackComponent
+  InvariantTrackComponent,
+  AmbitionComponent
 } from './components/actor_components.types.ts';
 
 // Re-export Item & Equipment Components & Types
@@ -167,7 +170,11 @@ export type {
   EquipmentSlotInstance,
   EquipmentComponent,
   PropertyOverlayLayer,
-  PropertyOverlayComponent
+  PropertyOverlayComponent,
+  ItemLegacyTrackState,
+  ItemLegacyBondRecord,
+  ItemLegacyDurabilityProfile,
+  ItemLegacyComponent
 } from './components/item_components.types.ts';
 
 // Re-export World & Narrative Components & Types
@@ -276,7 +283,9 @@ export const enum ComponentType {
   Schedule = 'Schedule',
   SocialGraph = 'SocialGraph',
   Husbandry = 'Husbandry',
-  LifeCycle = 'LifeCycle'
+  LifeCycle = 'LifeCycle',
+  Ambition = 'Ambition',
+  ItemLegacy = 'ItemLegacy'
 }
 
 /**
@@ -345,4 +354,6 @@ export type Component =
   | ScheduleComponent
   | SocialGraphComponent
   | HusbandryComponent
-  | LifeCycleComponent;
+  | LifeCycleComponent
+  | AmbitionComponent
+  | ItemLegacyComponent;

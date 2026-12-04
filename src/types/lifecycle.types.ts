@@ -240,6 +240,8 @@ export interface HouseholdRecord {
   readonly name: string;
   readonly headEntityId?: EntityId | undefined;
   readonly formerHeadEntityId?: EntityId | undefined;
+  /** Optional player-designated successor EntityId prioritized during heir succession and head promotion (`M213`). */
+  readonly designatedHeirEntityId?: EntityId | undefined;
   readonly memberEntityIds: ReadonlyArray<EntityId>;
   readonly homeAreaId: string;
   readonly homeCoord: HouseholdCoord;

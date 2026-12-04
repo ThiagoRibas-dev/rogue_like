@@ -19,6 +19,19 @@ import {
   upsertCompanionGambitRule
 } from '../../../systems/companion_commands.system.ts';
 import { formatCurrency, resolveCurrencyConfig } from '../../../systems/currency.system.ts';
+import {
+  abandonActorAmbition,
+  getActorAmbitions,
+  listAvailableAmbitionsForActor,
+  selectActorPrimaryAmbition
+} from '../../../systems/ending/ambition_state.ts';
+import { triggerVoluntaryRetirement } from '../../../systems/ending/end_condition.system.ts';
+import {
+  collectActorLegacyItems,
+  consecrateItemLegacy,
+  projectLegacyItemSummary
+} from '../../../systems/ending/item_legacy.system.ts';
+import { listEligibleSuccessors } from '../../../systems/ending/succession.system.ts';
 import { computeAreaFertilitySummary, resolveCropDefinitions } from '../../../systems/labor/farming.system.ts';
 import { resolveJobTypes } from '../../../systems/labor/job_registry.ts';
 import {
@@ -35,11 +48,15 @@ import {
   updateResidentJobPriority
 } from '../../../systems/labor/settlement.system.ts';
 import { resolveSettlementPolicies } from '../../../systems/labor/settlement_policy.system.ts';
+import { getActorHousehold, setHouseholdDesignatedHeir } from '../../../systems/social/household.system.ts';
 import type { CompanionGambitRule, GambitActionId, GambitConditionId } from '../../../types/command_authority.types.ts';
 import {
   type CompanionStance,
   ComponentType,
   type ControllerLinkComponent,
+  type EquipmentComponent,
+  type InventoryComponent,
+  type ItemComponent,
   type LaborProfileComponent,
   type ScheduleComponent
 } from '../../../types/components.types.ts';
@@ -50,7 +67,7 @@ import { Button } from '../primitives/Button.tsx';
 import { Badge } from '../primitives/DataDisplay.tsx';
 import { ModalShell } from '../primitives/ModalShell.tsx';
 
-type HomesteadTabId = 'residents' | 'policies' | 'agriculture' | 'leadership';
+type HomesteadTabId = 'residents' | 'policies' | 'agriculture' | 'leadership' | 'legacy';
 
 const STANCE_OPTIONS: ReadonlyArray<CompanionStance> = ['aggressive', 'defensive', 'passive', 'hold'];
 const GAMBIT_CONDITIONS = Object.keys(GAMBIT_CONDITION_LABELS) as ReadonlyArray<GambitConditionId>;
@@ -410,6 +427,247 @@ function renderResidentsTab(state: GameState, playerId: EntityId): JSX.Element {
   );
 }
 
+function collectConsecratablePlayerItems(
+  state: GameState,
+  playerId: EntityId
+): ReadonlyArray<{ readonly entityId: EntityId; readonly name: string; readonly itemId: string }> {
+  const results: Array<{ readonly entityId: EntityId; readonly name: string; readonly itemId: string }> = [];
+  const seen = new Set<EntityId>();
+  const inspect = (entityId: EntityId | null | undefined): void => {
+    if (entityId === null || entityId === undefined || seen.has(entityId)) return;
+    seen.add(entityId);
+    if (getComponent(state, entityId, ComponentType.ItemLegacy) !== undefined) return;
+    const itemComp = getComponent(state, entityId, ComponentType.Item) as ItemComponent | undefined;
+    if (!itemComp) return;
+    const itemDef = state.campaign.items[itemComp.itemId];
+    if (!itemDef?.equippable) return;
+    results.push({
+      entityId,
+      name: itemDef.name,
+      itemId: itemComp.itemId
+    });
+  };
+
+  const equip = getComponent(state, playerId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (equip) {
+    for (const slot of equip.slots) inspect(slot.equippedItem);
+  }
+  const inv = getComponent(state, playerId, ComponentType.Inventory) as InventoryComponent | undefined;
+  if (inv) {
+    for (const itemId of inv.items) inspect(itemId);
+  }
+  return results;
+}
+
+function renderLegacyAndAmbitionsTab(state: GameState, playerId: EntityId): JSX.Element {
+  const actorAmb = getActorAmbitions(state, playerId);
+  const availableAmbitions = listAvailableAmbitionsForActor(state, playerId);
+  const activeAmbitions = actorAmb.activeAmbitionIds
+    .map((id) => state.campaign.ambitions?.[id])
+    .filter((a) => a !== undefined);
+  const completedAmbitions = actorAmb.completedAmbitionIds
+    .map((id) => state.campaign.ambitions?.[id])
+    .filter((a) => a !== undefined);
+  const legacyItems = collectActorLegacyItems(state, playerId)
+    .map((id) => projectLegacyItemSummary(state, id))
+    .filter((entry) => entry !== undefined);
+  const consecratableItems = collectConsecratablePlayerItems(state, playerId);
+  const household = getActorHousehold(state, playerId);
+  const eligibleHeirs = listEligibleSuccessors(state, playerId);
+
+  return (
+    <div className="ui-card-stack">
+      <div className="ui-ledger-entry">
+        <strong>Personal Ambitions &amp; Life Objectives</strong>
+        <div className="ui-dnd-card__sub">
+          Adopt a guiding ambition or track objectives unlocked through your deeds and experiences:
+        </div>
+        {activeAmbitions.length === 0 && availableAmbitions.length === 0 && completedAmbitions.length === 0 ? (
+          <div className="ui-dnd-card__sub" style={{ marginTop: '4px' }}>
+            No personal ambitions registered in this campaign yet.
+          </div>
+        ) : null}
+
+        {activeAmbitions.map((amb) => {
+          const isPrimary = actorAmb.primaryAmbitionId === amb.id;
+          return (
+            <div
+              key={`active_${amb.id}`}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginTop: '6px',
+                gap: '8px',
+                flexWrap: 'wrap'
+              }}
+            >
+              <div>
+                <strong>{isPrimary ? `★ ${amb.name}` : amb.name}</strong> <Badge tone="info">{amb.category}</Badge>
+                <div className="ui-dnd-card__sub">{amb.description}</div>
+              </div>
+              <div style={{ display: 'flex', gap: '4px' }}>
+                {!isPrimary ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={(): void => commitHomesteadState(selectActorPrimaryAmbition(state, playerId, amb.id))}
+                  >
+                    Make Primary
+                  </Button>
+                ) : null}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={(): void => commitHomesteadState(abandonActorAmbition(state, playerId, amb.id))}
+                >
+                  Abandon
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+
+        {availableAmbitions
+          .filter((amb) => !actorAmb.activeAmbitionIds.includes(amb.id))
+          .map((amb) => (
+            <div
+              key={`avail_${amb.id}`}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginTop: '6px',
+                gap: '8px',
+                flexWrap: 'wrap'
+              }}
+            >
+              <div>
+                <strong>{amb.name}</strong> <Badge tone="neutral">{amb.category}</Badge>
+                <div className="ui-dnd-card__sub">{amb.description}</div>
+              </div>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={(): void => commitHomesteadState(selectActorPrimaryAmbition(state, playerId, amb.id))}
+              >
+                Adopt Ambition
+              </Button>
+            </div>
+          ))}
+
+        {completedAmbitions.map((amb) => (
+          <div key={`done_${amb.id}`} style={{ marginTop: '6px' }}>
+            <strong>{`✓ ${amb.name}`}</strong> <Badge tone="success">Completed</Badge>
+            <div className="ui-dnd-card__sub">{amb.epilogueText ?? amb.description}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="ui-ledger-entry">
+        <strong>Family Heirlooms &amp; Items of Legacy</strong>
+        <div className="ui-dnd-card__sub">
+          Consecrated heirlooms are passed down to your dynasty heir across generations, gaining fame, deeds, and
+          enduring power:
+        </div>
+        {legacyItems.map((item) => (
+          <div key={item.itemEntityId} style={{ marginTop: '6px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+              <strong>{item.itemName}</strong>
+              <div style={{ display: 'flex', gap: '4px' }}>
+                <Badge tone="info">{`Gen ${item.generationCount}`}</Badge>
+                <Badge tone="neutral">{`Fame ${item.fameScore}`}</Badge>
+                <Badge tone="success">{item.activeTierLabel}</Badge>
+              </div>
+            </div>
+            <div className="ui-dnd-card__sub">
+              {`Founded by ${item.founderName}`}
+              {item.notableDeeds.length > 0 ? ` • Deeds: ${item.notableDeeds.join(' · ')}` : ''}
+            </div>
+          </div>
+        ))}
+        {consecratableItems.length > 0 ? (
+          <div style={{ marginTop: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>Consecrate Equipped/Carried Gear as Heirloom:</span>
+            {consecratableItems.slice(0, 6).map((cand) => (
+              <Button
+                key={cand.entityId}
+                size="sm"
+                variant="secondary"
+                onClick={(): void =>
+                  commitHomesteadState(consecrateItemLegacy(state, playerId, cand.entityId, { isHeirloom: true }).state)
+                }
+              >
+                {`+ ${cand.name}`}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="ui-ledger-entry">
+        <strong>Dynasty Succession &amp; Voluntary Retirement</strong>
+        <div className="ui-dnd-card__sub">
+          Designate your preferred dynasty heir or retire with honor to view your campaign chronicle and pass leadership
+          to the next generation:
+        </div>
+        {eligibleHeirs.length === 0 ? (
+          <div className="ui-dnd-card__sub" style={{ marginTop: '4px' }}>
+            No eligible adult successors in your household or kin yet.
+          </div>
+        ) : (
+          eligibleHeirs.map((cand) => {
+            const isDesignated = household?.designatedHeirEntityId === cand.entityId;
+            return (
+              <div
+                key={cand.entityId}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginTop: '6px',
+                  gap: '8px',
+                  flexWrap: 'wrap'
+                }}
+              >
+                <div>
+                  <strong>{cand.displayName}</strong>
+                  <div className="ui-dnd-card__sub">
+                    {`${cand.relationshipLabel} • Stage: ${cand.stageId} (${cand.ageYears} yrs)`}
+                  </div>
+                </div>
+                {household ? (
+                  <Button
+                    size="sm"
+                    variant={isDesignated ? 'primary' : 'secondary'}
+                    onClick={(): void =>
+                      commitHomesteadState(
+                        setHouseholdDesignatedHeir(state, household.id, isDesignated ? undefined : cand.entityId)
+                      )
+                    }
+                  >
+                    {isDesignated ? '★ Designated Heir' : 'Designate Heir'}
+                  </Button>
+                ) : null}
+              </div>
+            );
+          })
+        )}
+
+        <div style={{ marginTop: '10px' }}>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={(): void => commitHomesteadState(triggerVoluntaryRetirement(state))}
+          >
+            Retire &amp; View Dynasty Legacy Chronicle
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Tier 1 Console Homestead Resident, Policy, Agriculture & Command Authority Board modal (`O` / `P`).
  */
@@ -475,6 +733,13 @@ export function HomesteadModal(): JSX.Element | null {
           onClick={(): void => setActiveTab('leadership')}
         >
           Leadership &amp; Authority
+        </Button>
+        <Button
+          size="sm"
+          variant={activeTab === 'legacy' ? 'primary' : 'secondary'}
+          onClick={(): void => setActiveTab('legacy')}
+        >
+          Legacy &amp; Ambitions
         </Button>
       </div>
 
@@ -556,6 +821,8 @@ export function HomesteadModal(): JSX.Element | null {
           ) : null}
         </div>
       ) : null}
+
+      {activeTab === 'legacy' ? renderLegacyAndAmbitionsTab(state, playerId) : null}
     </ModalShell>
   );
 }

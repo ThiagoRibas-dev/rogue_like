@@ -103,5 +103,9 @@
       "backpack": 5
     },
     "lootDropChance": 0.30
+  },
+  "lifeSim": {
+    "allowHeirContinuation": true,
+    "retireMinAgeYears": 45
   }
 }

@@ -1,0 +1,118 @@
+{
+  "prosperous_homestead": {
+    "id": "prosperous_homestead",
+    "name": "Build a Prosperous Homestead",
+    "description": "Grow your territory settlement to Rank 2 and establish a thriving frontier home.",
+    "category": "homestead",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "homestead_rank",
+        "operator": ">=",
+        "value": 2
+      }
+    ],
+    "rewardMoodDelta": 20,
+    "epilogueText": "Through patient toil and stewardship, your frontier outpost blossomed into a beacon of civilization."
+  },
+  "found_a_dynasty": {
+    "id": "found_a_dynasty",
+    "name": "Found a Lasting Dynasty",
+    "description": "Build a household with at least 2 members and form a spouse bond to carry on your bloodline.",
+    "category": "family",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "household_members_count",
+        "operator": ">=",
+        "value": 2
+      },
+      {
+        "type": "has_social_bond",
+        "bondKind": "spouse",
+        "minCount": 1
+      }
+    ],
+    "rewardMoodDelta": 25,
+    "epilogueText": "Your name did not fade with a single life; a closely bonded household rose to carry your banner forward."
+  },
+  "forge_living_legend": {
+    "id": "forge_living_legend",
+    "name": "Forge an Ancestral Heirloom",
+    "description": "Consecrate a weapon or piece of armor into a storied family heirloom of at least 15 Fame.",
+    "category": "heirloom",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "has_legacy_item",
+        "minFame": 15
+      }
+    ],
+    "rewardMoodDelta": 20,
+    "epilogueText": "The ancestral relic you consecrated became the heart of songs sung across the frontier taverns."
+  },
+  "champion_of_the_realm": {
+    "id": "champion_of_the_realm",
+    "name": "Champion of the Frontier",
+    "description": "Achieve Fame 35 or higher through heroic deeds across the borderlands.",
+    "category": "renown",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "renown_threshold",
+        "axis": "fame",
+        "operator": ">=",
+        "value": 35
+      }
+    ],
+    "rewardMoodDelta": 20,
+    "epilogueText": "Chroniclers inscribed your deeds alongside the great wardens of the realm."
+  },
+  "warlord_slayer_destiny": {
+    "id": "warlord_slayer_destiny",
+    "name": "Bane of the Bandit Warlord",
+    "description": "Discovered after proving your mettle against the goblin threat: crush the Bandit King once and for all.",
+    "category": "mastery",
+    "availableAtCreation": false,
+    "unlockConditions": [
+      {
+        "type": "quest_status",
+        "target": "tutorial_quest",
+        "operator": "==",
+        "value": 1
+      }
+    ],
+    "completionConditions": [
+      {
+        "type": "quest_status",
+        "target": "main_quest_bandit_king",
+        "operator": "==",
+        "value": 1
+      }
+    ],
+    "rewardMoodDelta": 30,
+    "epilogueText": "Having answered the call beyond a simple skirmish, you shattered the Bandit King's reign of terror."
+  },
+  "bearer_of_ancestral_relic": {
+    "id": "bearer_of_ancestral_relic",
+    "name": "Bearer of the Ancestral Relic",
+    "description": "Discovered upon bearing a consecrated family heirloom: carry the relic across generations and elevate its legend.",
+    "category": "heirloom",
+    "availableAtCreation": false,
+    "unlockConditions": [
+      {
+        "type": "has_legacy_item",
+        "isHeirloom": true
+      }
+    ],
+    "completionConditions": [
+      {
+        "type": "has_legacy_item",
+        "isHeirloom": true,
+        "minGeneration": 2
+      }
+    ],
+    "rewardMoodDelta": 25,
+    "epilogueText": "Wielding the heirloom of your forebears, you carried its awakened spirit into a new age."
+  }
+}

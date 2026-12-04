@@ -8,6 +8,8 @@ import type {
   ActiveStatusEffect,
   ActorDeathDisposition,
   AttitudeTier,
+  ItemLegacyComponent,
+  ItemOverlayEntry,
   MovementModes,
   StatusEffectPolarity
 } from './components.types.ts';
@@ -953,6 +955,23 @@ export interface RulesetContract {
    * for Tier 1 tag-gated systems like capture snares and capability checks (`M212`).
    */
   resolveActorEffectiveTags?(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string>;
+
+  /**
+   * Optional hook projecting ruleset-specific legacy summary lines (e.g. D&D 3.5e class/level tracks, ECL, alignment,
+   * patron deity) for `LegacySummaryDTO` without Console UI branching on `rulesetId` (`M213`).
+   */
+  resolveLegacySummaryLines?(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string>;
+
+  /**
+   * Optional hook resolving custom `ItemOverlayEntry` records for a storied or bonded `ItemLegacyComponent`
+   * (e.g. future D&D 3.5e Weapons of Legacy level-gated progression tables and personal costs) (`M213`).
+   */
+  resolveItemLegacyOverlay?(
+    state: Readonly<GameState>,
+    itemEntityId: EntityId,
+    legacy: ItemLegacyComponent,
+    wielderEntityId?: EntityId
+  ): ReadonlyArray<ItemOverlayEntry> | undefined;
 }
 
 /** Cartridge-resolved biological reproduction parameters (`RulesetContract.resolveReproductionParams`). */

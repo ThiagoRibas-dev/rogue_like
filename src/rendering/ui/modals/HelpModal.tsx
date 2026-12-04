@@ -123,6 +123,12 @@ function describeActiveScreen(state: GameState | null): { readonly title: string
         summary:
           'Assign resident Occupations, Hobbies, Home Beds, and Shopkeeper/Innkeeper roles; configure Companion Gambits and Handle Animal tricks; and manage Settlement Policies.'
       };
+    case UIMode.CampaignEnding:
+      return {
+        title: 'Dynasty Chronicle & Campaign Epilogue',
+        summary:
+          'Review your dynasty legacy, completed ambitions, storied heirlooms, and conditional epilogues, or choose an eligible heir to continue your lineage.'
+      };
     default:
       return {
         title: `Active Screen (${state.uiMode})`,

@@ -11,6 +11,7 @@ import { playerConditions, playerConsequences } from './trigger/player.ts';
 import { socialConditions, socialConsequences } from './trigger/social.ts';
 import { questConditions, questConsequences } from './trigger/quest.ts';
 import { systemicConsequences, processTraps } from './trigger/systemic.ts';
+import { endingConditions, endingConsequences } from './trigger/ending_predicates.ts';
 
 // Re-export processTraps to preserve public API contract
 export { processTraps };
@@ -36,7 +37,8 @@ type ConsequenceApplierMap = {
 const conditionEvaluators: ConditionEvaluatorMap = {
   ...playerConditions,
   ...socialConditions,
-  ...questConditions
+  ...questConditions,
+  ...endingConditions
 };
 
 // Combine and type-check appliers for full exhaustiveness
@@ -44,7 +46,8 @@ const consequenceAppliers: ConsequenceApplierMap = {
   ...playerConsequences,
   ...socialConsequences,
   ...questConsequences,
-  ...systemicConsequences
+  ...systemicConsequences,
+  ...endingConsequences
 };
 
 /**

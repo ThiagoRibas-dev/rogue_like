@@ -100,6 +100,61 @@ export const ConditionPredicateSchema = z.discriminatedUnion('type', [
     skillId: z.string().min(1),
     operator: z.enum(['>=', '<=', '==']),
     value: z.number().int()
+  }),
+  z.object({
+    type: z.literal('homestead_rank'),
+    areaId: z.string().min(1).optional(),
+    operator: z.enum(['>=', '<=', '==']),
+    value: z.number().int().nonnegative()
+  }),
+  z.object({
+    type: z.literal('household_members_count'),
+    operator: z.enum(['>=', '<=', '==']),
+    value: z.number().int().nonnegative()
+  }),
+  z.object({
+    type: z.literal('has_social_bond'),
+    bondKind: z.string().min(1),
+    minCount: z.number().int().positive().default(1)
+  }),
+  z.object({
+    type: z.literal('renown_threshold'),
+    axis: z.enum(['fame', 'infamy', 'wanted']).default('fame'),
+    operator: z.enum(['>=', '<=', '==']),
+    value: z.number().int().nonnegative()
+  }),
+  z.object({
+    type: z.literal('deity_favor_threshold'),
+    deityId: z.string().min(1).optional(),
+    operator: z.enum(['>=', '<=', '==']),
+    value: z.number().int()
+  }),
+  z.object({
+    type: z.literal('world_years_elapsed'),
+    operator: z.enum(['>=', '<=', '==']),
+    value: z.number().nonnegative()
+  }),
+  z.object({
+    type: z.literal('ambition_completed'),
+    ambitionId: z.string().min(1)
+  }),
+  z.object({
+    type: z.literal('actor_level'),
+    operator: z.enum(['>=', '<=', '==']),
+    value: z.number().int().positive()
+  }),
+  z.object({
+    type: z.literal('has_legacy_item'),
+    isHeirloom: z.boolean().optional(),
+    minGeneration: z.number().int().positive().optional(),
+    minFame: z.number().int().nonnegative().optional(),
+    tierId: z.string().min(1).optional(),
+    trackId: z.string().min(1).optional()
+  }),
+  z.object({
+    type: z.literal('lineage_generation'),
+    operator: z.enum(['>=', '<=', '==']),
+    value: z.number().int().positive()
   })
 ]);
 
@@ -366,6 +421,19 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('open_ui_modal'),
     modalMode: z.enum(['homestead', 'factions', 'ledger', 'quests'])
+  }),
+  z.object({
+    type: z.literal('unlock_ambition'),
+    ambitionId: z.string().min(1),
+    targetId: z.string().optional(),
+    autoActivate: z.boolean().default(false)
+  }),
+  z.object({
+    type: z.literal('consecrate_legacy_item'),
+    itemId: z.string().min(1).optional(),
+    isHeirloom: z.boolean().default(true),
+    deedSummary: z.string().min(1).optional(),
+    omenText: z.string().min(1).optional()
   })
 ]);
 

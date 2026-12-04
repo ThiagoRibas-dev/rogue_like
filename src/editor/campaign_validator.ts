@@ -85,7 +85,9 @@ const KNOWN_COMPONENT_TYPE_MAP: Readonly<Record<ComponentType, true>> = {
   [ComponentType.Schedule]: true,
   [ComponentType.SocialGraph]: true,
   [ComponentType.Husbandry]: true,
-  [ComponentType.LifeCycle]: true
+  [ComponentType.LifeCycle]: true,
+  [ComponentType.Ambition]: true,
+  [ComponentType.ItemLegacy]: true
 };
 
 const KNOWN_COMPONENT_TYPES: ReadonlySet<string> = new Set(Object.keys(KNOWN_COMPONENT_TYPE_MAP));

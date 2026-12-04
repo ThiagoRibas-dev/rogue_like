@@ -335,6 +335,43 @@ export function removeEntity(state: GameState, entityId: EntityId): GameState {
   };
 }
 
+function findEntityComponentMapInDormantChunks(
+  evicted: Readonly<Record<string, ReadonlyArray<DormantChunkEntityRecord>>> | undefined,
+  id: EntityId
+): Readonly<Record<string, Component>> | undefined {
+  if (!evicted) return undefined;
+  for (const list of Object.values(evicted)) {
+    for (const rec of list) {
+      if (rec.entityId === id) return rec.components;
+      for (const owned of rec.ownedEntities) {
+        if (owned.entityId === id) return owned.components;
+      }
+    }
+  }
+  return undefined;
+}
+
+function findEntityComponentMapAcrossWorld(
+  state: Readonly<GameState>,
+  entityId: EntityId
+): Readonly<Record<string, Component>> | undefined {
+  const active = state.components.get(entityId);
+  if (active !== undefined) return active;
+  const persistent = state.persistentEntities?.get(entityId)?.components;
+  if (persistent !== undefined) return persistent;
+  const activeEvicted = findEntityComponentMapInDormantChunks(state.map?.chunkGrid?.evictedChunkEntities, entityId);
+  if (activeEvicted !== undefined) return activeEvicted;
+  if (state.areas) {
+    for (const area of state.areas.values()) {
+      const areaComp = area.components.get(entityId);
+      if (areaComp !== undefined) return areaComp;
+      const areaEvicted = findEntityComponentMapInDormantChunks(area.map?.chunkGrid?.evictedChunkEntities, entityId);
+      if (areaEvicted !== undefined) return areaEvicted;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Resolves the human-readable display name for any entity or item reactively from its ECS components
  * using the strict fallback hierarchy: Name -> ID -> Icon (glyph) -> fallback.
@@ -344,8 +381,8 @@ export function removeEntity(state: GameState, entityId: EntityId): GameState {
  * @param fallback Optional fallback label if the entity has no name, ID, or glyph.
  * @returns The resolved display name string.
  */
-export function resolveEntityDisplayName(state: GameState, entityId: EntityId, fallback?: string): string {
-  const compMap = state.components.get(entityId) ?? state.persistentEntities?.get(entityId)?.components;
+export function resolveEntityDisplayName(state: Readonly<GameState>, entityId: EntityId, fallback?: string): string {
+  const compMap = findEntityComponentMapAcrossWorld(state, entityId);
   const readComp = <T extends ComponentType>(type: T): Extract<Component, { readonly type: T }> | undefined =>
     compMap?.[type] as Extract<Component, { readonly type: T }> | undefined;
 

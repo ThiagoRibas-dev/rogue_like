@@ -8,7 +8,13 @@ import {
   SOCIAL_MEMORIAL_SIGNIFICANT_AXIS_THRESHOLD,
   SOCIAL_MEMORIAL_SIGNIFICANT_MODIFIER_THRESHOLD
 } from '../../constants/social.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
+import {
+  addComponent,
+  getComponent,
+  mapAllWorldEntityComponents,
+  resolveEntityDisplayName,
+  someWorldEntityComponents
+} from '../../core/ecs.ts';
 import {
   type ActorDeathDisposition,
   type BondSlotRecord,
@@ -575,121 +581,36 @@ function updateSocialEdgesTargetingEntityInRecord(
   };
 }
 
-function updateSocialEdgesInChunkGrid(
-  grid: ChunkedWorldGrid | undefined,
-  targetKey: string,
-  updater: (edge: DirectedSocialEdge) => DirectedSocialEdge | undefined
-): { readonly next: ChunkedWorldGrid | undefined; readonly changed: boolean } {
-  if (!grid) return { next: undefined, changed: false };
-  let changed = false;
-  const nextEvicted: Record<string, ReadonlyArray<DormantChunkEntityRecord>> = {};
-  for (const [chunkKey, list] of Object.entries(grid.evictedChunkEntities)) {
-    nextEvicted[chunkKey] = list.map((rec) => {
-      const rootRes = updateSocialEdgesTargetingEntityInRecord(rec.components, targetKey, updater);
-      let childChanged = false;
-      const nextOwned = rec.ownedEntities.map((child) => {
-        const cRes = updateSocialEdgesTargetingEntityInRecord(child.components, targetKey, updater);
-        if (cRes.changed) childChanged = true;
-        return cRes.changed ? { ...child, components: cRes.next } : child;
-      });
-      if (rootRes.changed || childChanged) {
-        changed = true;
-        return { ...rec, components: rootRes.next, ownedEntities: nextOwned };
-      }
-      return rec;
-    });
-  }
-  return changed
-    ? { next: { ...grid, evictedChunkEntities: nextEvicted }, changed: true }
-    : { next: grid, changed: false };
-}
-
 function updateSocialEdgesAcrossWorld(
   state: GameState,
   targetId: EntityId,
   updater: (edge: DirectedSocialEdge) => DirectedSocialEdge | undefined
 ): GameState {
   const targetKey = String(targetId);
-  let modified = false;
-
-  let activeChanged = false;
-  const nextComponents = new Map(state.components);
-  for (const [eId, comps] of state.components.entries()) {
+  let nextState = mapAllWorldEntityComponents(state, (_entityId, comps) => {
     const res = updateSocialEdgesTargetingEntityInRecord(comps, targetKey, updater);
-    if (res.changed) {
-      activeChanged = true;
-      modified = true;
-      nextComponents.set(eId, res.next);
-    }
-  }
+    return res.changed ? res.next : undefined;
+  });
 
-  const rootGridRes = updateSocialEdgesInChunkGrid(state.map.chunkGrid, targetKey, updater);
-  if (rootGridRes.changed) modified = true;
-
-  let areasChanged = false;
-  const nextAreas = new Map<string, AreaData>(state.areas);
-  for (const [areaId, area] of state.areas.entries()) {
-    let areaCompChanged = false;
-    const nextAreaComps = new Map(area.components);
-    for (const [eId, comps] of area.components.entries()) {
-      const res = updateSocialEdgesTargetingEntityInRecord(comps, targetKey, updater);
-      if (res.changed) {
-        areaCompChanged = true;
-        areasChanged = true;
-        modified = true;
-        nextAreaComps.set(eId, res.next);
-      }
-    }
-    const areaGridRes = updateSocialEdgesInChunkGrid(area.map.chunkGrid, targetKey, updater);
-    if (areaCompChanged || areaGridRes.changed) {
-      areasChanged = true;
-      modified = true;
-      nextAreas.set(areaId, {
-        ...area,
-        components: areaCompChanged ? nextAreaComps : area.components,
-        map: areaGridRes.changed && areaGridRes.next ? { ...area.map, chunkGrid: areaGridRes.next } : area.map
-      });
-    }
-  }
-
-  let persistentChanged = false;
-  const nextPersistent = new Map<EntityId, PersistentEntityRecord>(state.persistentEntities);
-  for (const [eId, record] of state.persistentEntities.entries()) {
-    const res = updateSocialEdgesTargetingEntityInRecord(record.components, targetKey, updater);
-    if (res.changed) {
-      persistentChanged = true;
-      modified = true;
-      nextPersistent.set(eId, { ...record, components: res.next });
-    }
-  }
-
-  let deceasedChanged = false;
-  let nextDeceased: Record<string, DeceasedActorArchiveRecord> | undefined;
-  if (state.deceasedActors) {
-    const updatedDeceased: Record<string, DeceasedActorArchiveRecord> = { ...state.deceasedActors };
-    for (const [archKey, archRec] of Object.entries(state.deceasedActors)) {
+  if (nextState.deceasedActors) {
+    let deceasedChanged = false;
+    const updatedDeceased: Record<string, DeceasedActorArchiveRecord> = { ...nextState.deceasedActors };
+    for (const [archKey, archRec] of Object.entries(nextState.deceasedActors)) {
       const res = updateSocialEdgesTargetingEntityInRecord(archRec.archivedComponents, targetKey, updater);
       if (res.changed) {
         deceasedChanged = true;
-        modified = true;
         updatedDeceased[archKey] = { ...archRec, archivedComponents: res.next };
       }
     }
     if (deceasedChanged) {
-      nextDeceased = updatedDeceased;
+      nextState = {
+        ...nextState,
+        deceasedActors: updatedDeceased
+      };
     }
   }
 
-  if (!modified) return state;
-
-  return {
-    ...state,
-    components: activeChanged ? nextComponents : state.components,
-    map: rootGridRes.changed && rootGridRes.next ? { ...state.map, chunkGrid: rootGridRes.next } : state.map,
-    areas: areasChanged ? nextAreas : state.areas,
-    persistentEntities: persistentChanged ? nextPersistent : state.persistentEntities,
-    ...(deceasedChanged && nextDeceased !== undefined ? { deceasedActors: nextDeceased } : {})
-  };
+  return nextState;
 }
 
 /**
@@ -749,19 +670,6 @@ function componentsReferenceSocialTarget(comps: Readonly<Record<string, Componen
   return graph?.edges[targetKey] !== undefined;
 }
 
-function chunkGridReferencesSocialTarget(grid: ChunkedWorldGrid | undefined, targetKey: string): boolean {
-  if (!grid) return false;
-  for (const list of Object.values(grid.evictedChunkEntities)) {
-    for (const rec of list) {
-      if (componentsReferenceSocialTarget(rec.components, targetKey)) return true;
-      for (const child of rec.ownedEntities) {
-        if (componentsReferenceSocialTarget(child.components, targetKey)) return true;
-      }
-    }
-  }
-  return false;
-}
-
 /**
  * Checks whether any actor across active, dormant area, persistent, evicted streaming chunk,
  * or archived deceased entities holds a `SocialGraphComponent` edge pointing to `targetId`.
@@ -772,18 +680,8 @@ function chunkGridReferencesSocialTarget(grid: ChunkedWorldGrid | undefined, tar
  */
 export function hasAnySocialGraphReferenceTo(state: Readonly<GameState>, targetId: EntityId): boolean {
   const targetKey = String(targetId);
-  for (const comps of state.components.values()) {
-    if (componentsReferenceSocialTarget(comps, targetKey)) return true;
-  }
-  if (chunkGridReferencesSocialTarget(state.map.chunkGrid, targetKey)) return true;
-  for (const area of state.areas.values()) {
-    for (const comps of area.components.values()) {
-      if (componentsReferenceSocialTarget(comps, targetKey)) return true;
-    }
-    if (chunkGridReferencesSocialTarget(area.map.chunkGrid, targetKey)) return true;
-  }
-  for (const record of state.persistentEntities.values()) {
-    if (componentsReferenceSocialTarget(record.components, targetKey)) return true;
+  if (someWorldEntityComponents(state, (_eid, comps) => componentsReferenceSocialTarget(comps, targetKey))) {
+    return true;
   }
   if (state.deceasedActors) {
     for (const archRec of Object.values(state.deceasedActors)) {

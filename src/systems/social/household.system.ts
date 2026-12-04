@@ -145,14 +145,28 @@ export function removeHouseholdMember(state: GameState, householdId: string, ent
   if (!wasHead && !wasMember) return state;
 
   const nextMembers = existing.memberEntityIds.filter((id) => id !== entityId);
-  const nextHead = wasHead ? nextMembers[0] : existing.headEntityId;
+  const preferredHeir =
+    existing.designatedHeirEntityId !== undefined &&
+    existing.designatedHeirEntityId !== entityId &&
+    nextMembers.includes(existing.designatedHeirEntityId)
+      ? existing.designatedHeirEntityId
+      : undefined;
+  const nextHead = wasHead ? (preferredHeir ?? nextMembers[0]) : existing.headEntityId;
   const nextFormerHead = wasHead ? entityId : existing.formerHeadEntityId;
+  const nextDesignatedHeir =
+    existing.designatedHeirEntityId !== undefined &&
+    existing.designatedHeirEntityId !== entityId &&
+    existing.designatedHeirEntityId !== nextHead &&
+    nextMembers.includes(existing.designatedHeirEntityId)
+      ? existing.designatedHeirEntityId
+      : undefined;
 
   const updated: HouseholdRecord = {
     id: existing.id,
     name: existing.name,
     ...(nextHead !== undefined ? { headEntityId: nextHead } : {}),
     ...(nextFormerHead !== undefined ? { formerHeadEntityId: nextFormerHead } : {}),
+    ...(nextDesignatedHeir !== undefined ? { designatedHeirEntityId: nextDesignatedHeir } : {}),
     memberEntityIds: nextMembers,
     homeAreaId: existing.homeAreaId,
     homeCoord: existing.homeCoord,
@@ -220,6 +234,29 @@ export function adjustHouseholdTreasury(state: GameState, householdId: string, d
 }
 
 /**
+ * Sets or clears a household's `designatedHeirEntityId` (`M213`).
+ *
+ * @param state Current immutable GameState.
+ * @param householdId Target household ID.
+ * @param heirEntityId Optional designated heir EntityId (`undefined` clears designation).
+ * @returns Updated GameState.
+ */
+export function setHouseholdDesignatedHeir(
+  state: GameState,
+  householdId: string,
+  heirEntityId: EntityId | undefined
+): GameState {
+  const existing = state.households?.[householdId];
+  if (!existing) return state;
+  if (existing.designatedHeirEntityId === heirEntityId) return state;
+  const { designatedHeirEntityId: _prev, ...rest } = existing;
+  return withUpdatedHousehold(state, {
+    ...rest,
+    ...(heirEntityId !== undefined ? { designatedHeirEntityId: heirEntityId } : {})
+  });
+}
+
+/**
  * Transfers household leadership to `newHeadEntityId`, automatically enrolling them as a member
  * and recording the previous head in `formerHeadEntityId`.
  *
@@ -237,12 +274,17 @@ export function transferHouseholdHead(state: GameState, householdId: string, new
     : [newHeadEntityId, ...existing.memberEntityIds];
   const nextFormerHead =
     prevHead !== undefined && prevHead !== newHeadEntityId ? prevHead : existing.formerHeadEntityId;
+  const nextDesignatedHeir =
+    existing.designatedHeirEntityId !== undefined && existing.designatedHeirEntityId !== newHeadEntityId
+      ? existing.designatedHeirEntityId
+      : undefined;
 
   const updated: HouseholdRecord = {
     id: existing.id,
     name: existing.name,
     headEntityId: newHeadEntityId,
     ...(nextFormerHead !== undefined ? { formerHeadEntityId: nextFormerHead } : {}),
+    ...(nextDesignatedHeir !== undefined ? { designatedHeirEntityId: nextDesignatedHeir } : {}),
     memberEntityIds: nextMembers,
     homeAreaId: existing.homeAreaId,
     homeCoord: existing.homeCoord,
@@ -287,21 +329,40 @@ export function pruneDeadActorFromHouseholds(state: GameState, deceasedEntityId:
     let nextFormerHead = household.formerHeadEntityId;
     if (isHead) {
       nextFormerHead = deceasedEntityId;
-      const livingSuccessor = nextMembers.find(
-        (candidateId) =>
-          (getComponent(state, candidateId, ComponentType.Death) as DeathComponent | undefined) === undefined
-      );
+      const designatedLiving =
+        household.designatedHeirEntityId !== undefined &&
+        household.designatedHeirEntityId !== deceasedEntityId &&
+        nextMembers.includes(household.designatedHeirEntityId) &&
+        (getComponent(state, household.designatedHeirEntityId, ComponentType.Death) as DeathComponent | undefined) ===
+          undefined
+          ? household.designatedHeirEntityId
+          : undefined;
+      const livingSuccessor =
+        designatedLiving ??
+        nextMembers.find(
+          (candidateId) =>
+            (getComponent(state, candidateId, ComponentType.Death) as DeathComponent | undefined) === undefined
+        );
       nextHead = livingSuccessor ?? nextMembers[0];
     }
+
+    const nextDesignatedHeir =
+      household.designatedHeirEntityId !== undefined &&
+      household.designatedHeirEntityId !== deceasedEntityId &&
+      household.designatedHeirEntityId !== nextHead &&
+      nextMembers.includes(household.designatedHeirEntityId)
+        ? household.designatedHeirEntityId
+        : undefined;
 
     nextHouseholds[id] = {
       id: household.id,
       name: household.name,
       ...(nextHead !== undefined ? { headEntityId: nextHead } : {}),
       ...(nextFormerHead !== undefined ? { formerHeadEntityId: nextFormerHead } : {}),
+      ...(nextDesignatedHeir !== undefined ? { designatedHeirEntityId: nextDesignatedHeir } : {}),
       memberEntityIds: nextMembers,
       homeAreaId: household.homeAreaId,
-      homeCoord: household.homeCoord,
+      homeCoord: existingOrHouseholdCoord(household),
       ...(household.sharedStockpileId !== undefined ? { sharedStockpileId: household.sharedStockpileId } : {}),
       treasuryCopper: household.treasuryCopper,
       livestockEntityIds: nextLivestock
@@ -309,6 +370,10 @@ export function pruneDeadActorFromHouseholds(state: GameState, deceasedEntityId:
   }
 
   return changed ? { ...state, households: nextHouseholds } : state;
+}
+
+function existingOrHouseholdCoord(household: HouseholdRecord): HouseholdCoord {
+  return household.homeCoord;
 }
 
 /**
@@ -341,12 +406,17 @@ export function pruneHouseholdsOnSave(
         : household.formerHeadEntityId !== undefined && validHead === undefined
           ? household.formerHeadEntityId
           : undefined;
+    const nextDesignatedHeir =
+      household.designatedHeirEntityId !== undefined && validEntityIds.has(household.designatedHeirEntityId)
+        ? household.designatedHeirEntityId
+        : undefined;
 
     cleaned[id] = {
       id: household.id,
       name: household.name,
       ...(validHead !== undefined ? { headEntityId: validHead } : {}),
       ...(nextFormerHead !== undefined ? { formerHeadEntityId: nextFormerHead } : {}),
+      ...(nextDesignatedHeir !== undefined ? { designatedHeirEntityId: nextDesignatedHeir } : {}),
       memberEntityIds: nextMembers,
       homeAreaId: household.homeAreaId,
       homeCoord: household.homeCoord,

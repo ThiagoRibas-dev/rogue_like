@@ -813,5 +813,29 @@ export const dnd35eRulesetContract: RulesetContract = {
   onOffspringSynthesized: onDnD35eOffspringSynthesized,
   resolveTamingCheck: resolveDnD35eTamingCheck,
   hasActiveRuleOverride: hasDnD35eActiveRuleOverride,
-  resolveActorEffectiveTags: resolveDnD35eActorEffectiveTags
+  resolveActorEffectiveTags: resolveDnD35eActorEffectiveTags,
+  resolveLegacySummaryLines(state, entityId) {
+    const dndData = getDnD35EntityData(state, entityId);
+    const sys = getDnD35SystemContent(state.campaign);
+    const lines: string[] = [];
+    const raceName = (dndData.raceId && sys?.races[dndData.raceId]?.name) ?? dndData.raceId ?? 'Adventurer';
+    const trackSummary =
+      dndData.tracks.length > 0
+        ? dndData.tracks.map((t) => `${sys?.classes[t.trackId]?.name ?? t.trackId} ${t.levels}`).join(' / ')
+        : 'Level 1';
+    const chassis = aggregateProgressionChassis(dndData.tracks, 0, dndData.levelAdjustment);
+    lines.push(
+      `Build: ${raceName} — ${trackSummary} (ECL ${chassis.ecl}, ${chassis.totalHD} HD, BAB ${formatSignedBonus(chassis.totalBab)})`
+    );
+    if (dndData.alignment) {
+      const deityLabel =
+        dndData.deityId !== undefined ? ` • Patron: ${sys?.deities?.[dndData.deityId]?.name ?? dndData.deityId}` : '';
+      lines.push(`Alignment: ${dndData.alignment}${deityLabel}`);
+    }
+    if (dndData.feats.length > 0) {
+      const featNames = dndData.feats.map((id) => sys?.feats[id]?.name ?? id);
+      lines.push(`Feats (${featNames.length}): ${featNames.slice(0, 6).join(', ')}${featNames.length > 6 ? '…' : ''}`);
+    }
+    return lines;
+  }
 };

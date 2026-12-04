@@ -1394,6 +1394,7 @@
       "ObjectDamageEvaluationInput",
       "ObjectDamageEvaluationResult",
       "computeSrdObjectArmorClass",
+      "resolveLegacyItemSaveBonus",
       "resolveEffectiveStructuralStats",
       "evaluateSrdObjectDamage",
       "applySrdObjectAttackDamage",

@@ -61,6 +61,7 @@ import {
 import { GenericSystemContentSchema } from './campaign/system_content.ts';
 import { SettlementPolicyDefinitionSchema, CropDefinitionSchema } from './campaign/settlement.ts';
 import { GenderDefinitionSchema, LifeStageTableSchema, SpeciesCompatibilityRuleSchema } from './lifecycle.types.ts';
+import { AmbitionDefinitionSchema, EndConditionDefinitionSchema } from './ending.types.ts';
 
 // Re-export all sub-domain schemas and types for public consumption
 export * from './campaign/meta.ts';
@@ -71,6 +72,7 @@ export * from './campaign/entity.ts';
 export * from './campaign/system_content.ts';
 export * from './campaign/settlement.ts';
 export * from './lifecycle.types.ts';
+export * from './ending.types.ts';
 
 /** The root Zod schema for a full campaign JSON document. */
 export const CampaignDataSchema = z.object({
@@ -119,6 +121,8 @@ export const CampaignDataSchema = z.object({
   stageTables: z.record(z.string(), LifeStageTableSchema).default({}),
   speciesCompatibility: z.record(z.string(), SpeciesCompatibilityRuleSchema).default({}),
   genders: z.record(z.string(), GenderDefinitionSchema).default({}),
+  ambitions: z.record(z.string(), AmbitionDefinitionSchema).default({}),
+  endConditions: z.record(z.string(), EndConditionDefinitionSchema).default({}),
   nemesisHierarchies: z.record(z.string(), NemesisHierarchySchema).default({}),
   knowledgePropagation: z.array(KnowledgePropagationRuleSchema).default([]),
   rumorPropagation: z.array(RumorPropagationRuleSchema).default([]),

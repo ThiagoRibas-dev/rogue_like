@@ -66,6 +66,29 @@ export function computeClassicEffectiveStats(state: GameState, entityId: EntityI
             defenseBonus += def.equippable.defenseBonus;
             maxHpBonus += def.equippable.maxHpBonus;
           }
+          for (const overlay of item.itemOverlays ?? []) {
+            if (!overlay.isPermanent && overlay.remainingTurns <= 0) continue;
+            const mods = (overlay.statModifiers ?? []) as ReadonlyArray<{
+              readonly targetStat?: string;
+              readonly value?: number;
+            }>;
+            if (mods.length > 0) {
+              for (const mod of mods) {
+                const val = mod.value ?? 0;
+                if (mod.targetStat === 'attack' || mod.targetStat === 'attack_bonus') {
+                  attackBonus += val;
+                } else if (mod.targetStat === 'ac' || mod.targetStat === 'defense') {
+                  defenseBonus += val;
+                } else if (mod.targetStat === 'maxHp' || mod.targetStat === 'max_hp') {
+                  maxHpBonus += val;
+                } else if (mod.targetStat === 'speed') {
+                  speedBonus += val;
+                }
+              }
+            } else if (overlay.bonusMagnitude !== undefined && overlay.bonusMagnitude > 0) {
+              attackBonus += overlay.bonusMagnitude;
+            }
+          }
         }
       }
     }

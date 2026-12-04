@@ -83,7 +83,9 @@ export function loadCampaignFromDisk(
     'crops',
     'stageTables',
     'speciesCompatibility',
-    'genders'
+    'genders',
+    'ambitions',
+    'endConditions'
   ]);
   for (const key of Object.keys(CampaignCategorySchemas) as (keyof CampaignData)[]) {
     if (key === 'triggerBuckets' || key === 'systemContent') continue;

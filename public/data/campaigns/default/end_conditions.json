@@ -1,0 +1,89 @@
+{
+  "victory_bandit_warlord": {
+    "id": "victory_bandit_warlord",
+    "title": "Triumph Over the Bandit King",
+    "subtitle": "The Frontier Breathes Free",
+    "kind": "victory",
+    "priority": 100,
+    "allowContinueAfter": true,
+    "allowHeirSuccession": true,
+    "bannerTone": "good",
+    "summaryText": "With the Bandit King defeated and the stolen Camp Sigil recovered, the shadow over the frontier has been broken.",
+    "conditions": [
+      {
+        "type": "quest_status",
+        "target": "main_quest_bandit_king",
+        "operator": "==",
+        "value": 1
+      }
+    ],
+    "epilogueFragments": [
+      {
+        "id": "epilogue_homestead_rank2",
+        "heading": "The Flourishing Bastion",
+        "body": "Settlers and merchants flocked to your fortified homestead, turning an isolated camp into a bustling frontier township.",
+        "priority": 90,
+        "conditions": [
+          {
+            "type": "homestead_rank",
+            "operator": ">=",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "id": "epilogue_dynasty_heirs",
+        "heading": "Bloodline of the Founders",
+        "body": "Around the hearth of your household, your kin and heirs stood ready to guard the peace you fought to win.",
+        "priority": 80,
+        "conditions": [
+          {
+            "type": "household_members_count",
+            "operator": ">=",
+            "value": 2
+          }
+        ]
+      },
+      {
+        "id": "epilogue_ancestral_relic",
+        "heading": "The Relic in the Hall",
+        "body": "Hung above the mantle, your consecrated heirloom gleamed with the memory of every battle that forged the dynasty.",
+        "priority": 70,
+        "conditions": [
+          {
+            "type": "has_legacy_item",
+            "minGeneration": 1
+          }
+        ]
+      }
+    ]
+  },
+  "retirement_golden_years": {
+    "id": "retirement_golden_years",
+    "title": "A Well-Earned Retirement",
+    "subtitle": "Passing the Torch to the Next Generation",
+    "kind": "retire",
+    "priority": 50,
+    "manualOnly": true,
+    "allowContinueAfter": true,
+    "allowHeirSuccession": true,
+    "bannerTone": "good",
+    "summaryText": "Choosing wisdom and hearth over endless bloodshed, you lay down the burden of command and reflect upon the legacy left to your successors.",
+    "conditions": [],
+    "epilogueFragments": [
+      {
+        "id": "retire_epilogue_lineage",
+        "heading": "The Unbroken Chain",
+        "body": "A new generation steps forward to inherit your banner, your homestead, and the storied heirlooms of your house.",
+        "priority": 80,
+        "conditions": [
+          {
+            "type": "household_members_count",
+            "operator": ">=",
+            "value": 2
+          }
+        ]
+      }
+    ]
+  }
+}

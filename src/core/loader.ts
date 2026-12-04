@@ -65,6 +65,8 @@ export function normalizeInstalledCampaignData(installedCampaign: CampaignData):
     stageTables: installedCampaign.stageTables ?? {},
     speciesCompatibility: installedCampaign.speciesCompatibility ?? {},
     genders: installedCampaign.genders ?? {},
+    ambitions: installedCampaign.ambitions ?? {},
+    endConditions: installedCampaign.endConditions ?? {},
     triggerBuckets: buildTriggerBuckets(installedCampaign.triggers)
   };
   const parsedInstalled = CampaignDataSchema.safeParse(normalizedInput);
@@ -162,7 +164,9 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
     'crops.json',
     'stage_tables.json',
     'species_compatibility.json',
-    'genders.json'
+    'genders.json',
+    'ambitions.json',
+    'end_conditions.json'
   ] as const;
 
   try {
@@ -228,7 +232,9 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       crops,
       stageTables,
       speciesCompatibility,
-      genders
+      genders,
+      ambitions,
+      endConditions
     ] = await Promise.all([
       parseOptionalResponse(optionalResponses[0]!, 'knowledge_propagation.json', []),
       parseOptionalResponse(optionalResponses[1]!, 'rumor_propagation.json', []),
@@ -250,7 +256,9 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       parseOptionalResponse(optionalResponses[17]!, 'crops.json', {}),
       parseOptionalResponse(optionalResponses[18]!, 'stage_tables.json', {}),
       parseOptionalResponse(optionalResponses[19]!, 'species_compatibility.json', {}),
-      parseOptionalResponse(optionalResponses[20]!, 'genders.json', {})
+      parseOptionalResponse(optionalResponses[20]!, 'genders.json', {}),
+      parseOptionalResponse(optionalResponses[21]!, 'ambitions.json', {}),
+      parseOptionalResponse(optionalResponses[22]!, 'end_conditions.json', {})
     ]);
 
     const rulesetId =
@@ -310,6 +318,8 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       stageTables,
       speciesCompatibility,
       genders,
+      ambitions,
+      endConditions,
       knowledgePropagation,
       rumorPropagation,
       nemesisHierarchies,

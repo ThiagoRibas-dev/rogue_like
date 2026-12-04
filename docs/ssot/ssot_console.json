@@ -3781,6 +3781,7 @@
       "REACH_PROBE_MAX_RANGE_TILES",
       "SOUND_DOOR_SPIKE_DB",
       "DEFAULT_DURABILITY_CONFIG",
+      "resolveItemLegacyDurabilityProfile",
       "resolveDurabilityConfig",
       "applyStructuralDamage",
       "repairRuinedItem",
@@ -8434,6 +8435,7 @@
       "addHouseholdLivestock",
       "removeHouseholdLivestock",
       "adjustHouseholdTreasury",
+      "setHouseholdDesignatedHeir",
       "transferHouseholdHead",
       "pruneDeadActorFromHouseholds",
       "pruneHouseholdsOnSave"
@@ -8512,6 +8514,228 @@
     },
     "antiPatterns": [
       "Never clear LifeCycleComponent.gestation before confirming the target egg item or offspring entity template exists in the active campaign."
+    ]
+  },
+  "src/constants/ending.constants.ts": {
+    "domain": "Core Console: Constants & Dictionaries",
+    "tier": "tier1_console",
+    "responsibility": "Named constants and default parameters for Personal Ambitions, Universal Item Legacy / Heirloom scaling, Dynasty Heir Succession, and Declarative Campaign End Conditions.",
+    "canonicalEntryPoints": [
+      "ITEM_LEGACY_RUMOR_RULE_ID",
+      "ITEM_LEGACY_OVERLAY_PREFIX",
+      "DEFAULT_HEIRLOOM_TRACK_ID",
+      "LEGACY_ITEM_TAG",
+      "HEIRLOOM_TAG",
+      "QUEST_ITEM_TAG",
+      "DEFAULT_MAX_HEIRLOOMS_PER_HOUSEHOLD",
+      "DEFAULT_HEIRLOOM_FAME_PER_GENERATION",
+      "DEFAULT_HEIRLOOM_FAME_PER_DEED",
+      "DEFAULT_ITEM_LEGACY_RUMOR_DELAY",
+      "DEFAULT_AMBITION_FULFILLED_MOOD_DELTA",
+      "DEFAULT_AMBITION_FULFILLED_STRESS_DELTA",
+      "DEFAULT_AMBITION_FAILED_MOOD_DELTA",
+      "DEFAULT_AMBITION_FAILED_STRESS_DELTA",
+      "DEFAULT_AMBITION_THOUGHT_DURATION_TURNS",
+      "AMBITION_FULFILLED_THOUGHT_SLOT",
+      "AMBITION_FAILED_THOUGHT_SLOT",
+      "MAX_LEGACY_CHRONICLE_HIGHLIGHTS",
+      "DEFAULT_SUCCESSION_ELIGIBLE_STAGE_IDS",
+      "JUVENILE_STAGE_TAGS",
+      "SUCCESSION_KIN_BOND_KINDS",
+      "DEFAULT_HEIRLOOM_TIER_RULES",
+      "DEFAULT_VOLUNTARY_RETIREMENT_ENDING_ID",
+      "DEFAULT_DEFEAT_ENDING_ID",
+      "DEFAULT_LEGACY_ITEM_HARDNESS_BONUS",
+      "DEFAULT_LEGACY_ITEM_MIN_MAX_HP",
+      "DEFAULT_LEGACY_ITEM_FLAT_SAVE_BONUS",
+      "DEFAULT_LEGACY_ITEM_DURABILITY_PROFILE"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure constants governing ambitions, item legacy/heirloom scaling, succession eligibility, and campaign endings.",
+      "excludes": "Runtime evaluation logic or cartridge-specific rules."
+    },
+    "antiPatterns": [
+      "Never hardcode heirloom tag literals, rumor rule IDs, or ambition thought prefixes outside ending.constants.ts."
+    ]
+  },
+  "src/core/ecs/ecs_world_storage.ts": {
+    "domain": "Core Console: ECS, Loop, RNG & Loader",
+    "tier": "tier1_console",
+    "responsibility": "Centralized Tier 1 ECS World-Storage SPOC providing 5-bucket entity lookup, component inspection, copy-on-write mutation, world-wide traversal, and dormant-to-active wake-up across active, persistent, dormant area, and evicted streaming chunks.",
+    "canonicalEntryPoints": [
+      "WorldStorageBucket",
+      "WorldEntityLocation",
+      "locateEntityInWorld",
+      "getWorldEntityComponent",
+      "updateEntityComponentsInWorld",
+      "mapAllWorldEntityComponents",
+      "someWorldEntityComponents",
+      "wakeEntityIntoActiveArea"
+    ],
+    "ownershipBoundary": {
+      "includes": "All 5-bucket cross-world entity location, component reading/mutation, and evicted chunk / persistent entity wake-up.",
+      "excludes": "Per-turn active-area query hot loops (owned by ecs_core.ts)."
+    },
+    "antiPatterns": [
+      "Never implement ad-hoc 3-bucket entity lookup loops in feature systems; always delegate to ecs_world_storage.ts."
+    ]
+  },
+  "src/types/ending.types.ts": {
+    "domain": "Core Console: Type Contracts & Schemas",
+    "tier": "tier1_console",
+    "responsibility": "Zod schemas and TypeScript interfaces for AmbitionDefinition (ambitions.json), EndConditionDefinition & EpilogueFragment (end_conditions.json), ActiveCampaignEndingState, LegacyLineageEntry, SuccessorCandidateDTO, and LegacySummaryDTO.",
+    "canonicalEntryPoints": [
+      "AmbitionCategorySchema",
+      "AmbitionCategory",
+      "AmbitionDefinitionSchema",
+      "AmbitionDefinition",
+      "EndConditionKindSchema",
+      "EndConditionKind",
+      "EpilogueFragmentSchema",
+      "EpilogueFragment",
+      "EndConditionDefinitionSchema",
+      "EndConditionDefinition",
+      "ActiveCampaignEndingState",
+      "LegacyLineageEntry",
+      "SuccessorCandidateDTO",
+      "LegacyItemSummaryEntry",
+      "LegacySummaryDTO"
+    ],
+    "ownershipBoundary": {
+      "includes": "All declarative JSON schemas and DTO contracts for personal ambitions, campaign end conditions, epilogue fragments, and dynasty succession.",
+      "excludes": "Runtime evaluation or UI rendering logic."
+    },
+    "antiPatterns": [
+      "Never define parallel ambition, ending, or succession DTO types outside ending.types.ts."
+    ]
+  },
+  "src/systems/ending/ambition_state.ts": {
+    "domain": "Core Console: Gameplay Systems",
+    "tier": "tier1_console",
+    "responsibility": "Leaf state helpers for reading and mutating AmbitionComponent on any actor (PC or NPC) without circular dependencies.",
+    "canonicalEntryPoints": [
+      "getActorAmbitions",
+      "listCreationAmbitions",
+      "listAvailableAmbitionsForActor",
+      "hasCompletedAmbition",
+      "unlockActorAmbition",
+      "selectActorPrimaryAmbition",
+      "abandonActorAmbition"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure AmbitionComponent state queries and mutations for starter and experientially unlocked ambitions.",
+      "excludes": "ConditionPredicate evaluation (owned by ambition.system.ts and trigger.system.ts)."
+    },
+    "antiPatterns": [
+      "Never import trigger.system.ts inside ambition_state.ts; keep ambition_state.ts a pure leaf module."
+    ]
+  },
+  "src/systems/ending/ambition.system.ts": {
+    "domain": "Core Console: Gameplay Systems",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console SPOC evaluating experiential ambition unlockConditions and active ambition completion conditions for both player and NPCs.",
+    "canonicalEntryPoints": [
+      "evaluateActorAmbitions",
+      "evaluateAllActorsAmbitions"
+    ],
+    "ownershipBoundary": {
+      "includes": "Experiential ambition discovery and completion evaluation, mood thought rewards, and onCompleteFacts recording.",
+      "excludes": "Campaign end-state transitions (owned by end_condition.system.ts)."
+    },
+    "antiPatterns": [
+      "Never restrict ambition evaluation to the player entity; always support Universal Actor Symmetry."
+    ]
+  },
+  "src/systems/ending/item_legacy.system.ts": {
+    "domain": "Core Console: Gameplay Systems",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console SPOC for universal ItemLegacyComponent consecration, multi-track legacy tier unlocking, lore discovery, wielder bond management, deed recording, generational scaling, permanent ItemOverlayEntry projection, and legend rumor emission.",
+    "canonicalEntryPoints": [
+      "consecrateItemLegacy",
+      "recordItemLegacyDeed",
+      "unlockItemLegacyTier",
+      "completeItemLegacyRitual",
+      "unlockItemLegacyLore",
+      "bondActorToItemLegacy",
+      "renounceItemLegacyBond",
+      "suppressItemLegacyTrack",
+      "advanceItemLegacyGeneration",
+      "syncItemLegacyOverlays",
+      "collectActorLegacyItems",
+      "projectLegacyItemSummary"
+    ],
+    "ownershipBoundary": {
+      "includes": "All mutations and projections for ItemLegacyComponent, permanent heirloom/legacy ItemOverlayEntry sync, and pending rumor queuing.",
+      "excludes": "Cartridge-specific Weapons of Legacy menu content or DAG evaluation."
+    },
+    "antiPatterns": [
+      "Never mutate base item definitions in CampaignData; always project legacy/heirloom scaling via ItemLegacyComponent and permanent ItemOverlayEntry."
+    ]
+  },
+  "src/systems/ending/succession.system.ts": {
+    "domain": "Core Console: Gameplay Systems",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console SPOC for eligible adult heir discovery across active/persistent/dormant areas and atomic multi-generational player succession on death or retirement.",
+    "canonicalEntryPoints": [
+      "listEligibleSuccessors",
+      "succeedToHeir"
+    ],
+    "ownershipBoundary": {
+      "includes": "Heir eligibility ranking, cross-area dormant floor wake-up, heirloom/quest-item inheritance, corpse-run non-heirloom drop on death, retired NPC conversion on retirement, and household/settlement/companion transfer.",
+      "excludes": "Modal rendering or end-condition evaluation."
+    },
+    "antiPatterns": [
+      "Never allow dead or juvenile actors to be listed as eligible successors in listEligibleSuccessors."
+    ]
+  },
+  "src/systems/ending/end_condition.system.ts": {
+    "domain": "Core Console: Gameplay Systems",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console SPOC for declarative end_conditions.json evaluation, AwSW-style conditional epilogue fragment resolution, voluntary retirement triggering, and LegacySummaryDTO compilation.",
+    "canonicalEntryPoints": [
+      "resolveMatchingEpilogueFragments",
+      "buildLegacySummaryDTO",
+      "evaluateCampaignEndConditions",
+      "triggerVoluntaryRetirement",
+      "continueAfterCampaignEnding"
+    ],
+    "ownershipBoundary": {
+      "includes": "Priority-sorted end-condition matching across turn_end/defeat/manual_retire hooks, conditional epilogue assembly, and LegacySummaryDTO projection.",
+      "excludes": "Direct DOM manipulation (owned by CampaignEndingModal.tsx)."
+    },
+    "antiPatterns": [
+      "Never hardcode campaign victory or epilogue prose in TypeScript when end_conditions.json is authored."
+    ]
+  },
+  "src/systems/trigger/ending_predicates.ts": {
+    "domain": "Core Console: Narrative, Triggers & Quests",
+    "tier": "tier1_console",
+    "responsibility": "ConditionPredicate evaluators and ConsequenceDefinition handlers for homestead rank, household size, social bonds, renown, deity favor, elapsed years, ambition completion, actor level, legacy items, and lineage generation.",
+    "canonicalEntryPoints": [
+      "endingConditions",
+      "endingConsequences"
+    ],
+    "ownershipBoundary": {
+      "includes": "Declarative trigger predicates and consequences supporting ambitions, item legacy consecration, and campaign end conditions.",
+      "excludes": "Core trigger registry dispatch (owned by trigger.system.ts)."
+    },
+    "antiPatterns": [
+      "Never create a parallel condition evaluator for ambitions or end conditions; always register predicates in trigger.system.ts."
+    ]
+  },
+  "src/rendering/ui/menus/CampaignEndingModal.tsx": {
+    "domain": "Core Console: Preact UI Views & Primitives",
+    "tier": "tier1_console",
+    "responsibility": "Declarative Preact modal for UIMode.CampaignEnding rendering LegacySummaryDTO, conditional epilogue chronicle cards, completed/active ambitions, family heirlooms, lineage chronicle, and interactive heir succession.",
+    "canonicalEntryPoints": [
+      "CampaignEndingModal"
+    ],
+    "ownershipBoundary": {
+      "includes": "Preact view projection of buildLegacySummaryDTO and user action dispatch for heir succession, post-ending continuation, replay download, and main-menu return.",
+      "excludes": "Underlying succession or end-condition state math (owned by succession.system.ts and end_condition.system.ts)."
+    },
+    "antiPatterns": [
+      "Never branch on rulesetId inside CampaignEndingModal.tsx; consume rulesetSummaryLines from LegacySummaryDTO."
     ]
   }
 }

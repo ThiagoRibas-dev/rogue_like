@@ -1,0 +1,49 @@
+{
+  "victory_bandit_warlord": {
+    "id": "victory_bandit_warlord",
+    "title": "Triumph Over the Bandit King",
+    "subtitle": "The Crypt & Borderlands Cleansed",
+    "kind": "victory",
+    "priority": 100,
+    "allowContinueAfter": true,
+    "allowHeirSuccession": true,
+    "bannerTone": "good",
+    "summaryText": "With the Bandit King defeated and the stolen Camp Sigil recovered, peace returns to the borderlands.",
+    "conditions": [
+      {
+        "type": "quest_status",
+        "target": "main_quest_bandit_king",
+        "operator": "==",
+        "value": 1
+      }
+    ],
+    "epilogueFragments": [
+      {
+        "id": "epilogue_ancestral_relic",
+        "heading": "Chronicle of the Legacy Blade",
+        "body": "Wielders and bards alike spoke in hushed awe of the legacy weapon forged in the crucible of your campaign.",
+        "priority": 80,
+        "conditions": [
+          {
+            "type": "has_legacy_item",
+            "minGeneration": 1
+          }
+        ]
+      }
+    ]
+  },
+  "retirement_golden_years": {
+    "id": "retirement_golden_years",
+    "title": "A Well-Earned Retirement",
+    "subtitle": "Passing the Torch to the Next Generation",
+    "kind": "retire",
+    "priority": 50,
+    "manualOnly": true,
+    "allowContinueAfter": true,
+    "allowHeirSuccession": true,
+    "bannerTone": "good",
+    "summaryText": "Choosing hearth and legacy over endless dungeon delves, you pass your banner and heirlooms to the next generation.",
+    "conditions": [],
+    "epilogueFragments": []
+  }
+}

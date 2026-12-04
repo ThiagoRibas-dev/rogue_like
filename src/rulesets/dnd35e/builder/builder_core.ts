@@ -126,6 +126,7 @@ export interface CharacterCreationDraft {
   readonly selectedStances?: ReadonlyArray<string> | undefined;
   readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
   readonly selectedSoulmelds?: ReadonlyArray<string> | undefined;
+  readonly primaryAmbitionId?: string | undefined;
 }
 
 /** Input payload for advancing an actor by 1 class level in the Level-Up Modal. */

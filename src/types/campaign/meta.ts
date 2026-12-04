@@ -3,6 +3,7 @@ import { FriendlyFirePolicy } from '../../constants/friendly_fire.constants.ts';
 import { WorkRateRoundingMode } from '../../constants/personality.constants.ts';
 import { WeekdayKind } from '../../constants/schedule.constants.ts';
 import type { ScheduleBlockSpec } from '../components/actor_components.types.ts';
+import { HeirloomScalingConfigSchema } from '../ending.types.ts';
 import { RulesetIdSchema } from '../ruleset.types.ts';
 import { AreaIlluminationEnum, FieldInteractionRuleSchema, RestPressureConfigSchema } from './world.ts';
 
@@ -516,14 +517,18 @@ export const ReligionRulesConfigSchema = z
 /** Inferred type for campaign religion rules configuration. */
 export type ReligionRulesConfig = z.infer<typeof ReligionRulesConfigSchema>;
 
-/** Zod schema configuring campaign-wide Phase 54 life-simulation intimacy, fertility, privacy, and autonomy tone rules. */
+/** Zod schema configuring campaign-wide Phase 54/58 life-simulation intimacy, fertility, privacy, autonomy, heir succession, and heirloom scaling rules. */
 export const LifeSimRulesConfigSchema = z
   .object({
     intimacyMode: LifeSimIntimacyModeSchema.default('romantic_fade'),
     fertilityMode: LifeSimFertilityModeSchema.default('biological_simulation'),
     privacyMode: LifeSimPrivacyModeSchema.default('strict_spatial_los'),
     autonomyMode: LifeSimAutonomyModeSchema.default('background_autonomous'),
-    daysPerYear: z.number().int().positive().optional()
+    daysPerYear: z.number().int().positive().optional(),
+    allowHeirContinuation: z.boolean().default(false),
+    retireMinAgeYears: z.number().int().nonnegative().optional(),
+    successionEligibleStages: z.array(z.string().min(1)).optional(),
+    heirloomScaling: HeirloomScalingConfigSchema.optional()
   })
   .strict()
   .describe('Life-Sim Intimacy, Privacy & Autonomy Rules');

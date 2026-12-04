@@ -16,6 +16,8 @@ import {
   ComponentType,
   type InventoryComponent,
   type ItemComponent,
+  type ItemLegacyComponent,
+  type ItemLegacyDurabilityProfile,
   type LockComponent,
   type PositionComponent,
   type RenderableComponent,
@@ -59,9 +61,28 @@ export const DEFAULT_DURABILITY_CONFIG: DurabilityConfig = {
   ruinedIsRepairable: true
 };
 
-function computeEffectiveStructuralMaxHp(structural: StructuralComponent): number {
+/**
+ * Resolves the optional `ItemLegacyDurabilityProfile` on `targetEntityId` when it bears an `ItemLegacyComponent`.
+ *
+ * @param state Current readonly GameState.
+ * @param targetEntityId EntityId to inspect.
+ * @returns `ItemLegacyDurabilityProfile` or `undefined`.
+ */
+export function resolveItemLegacyDurabilityProfile(
+  state: Readonly<GameState>,
+  targetEntityId: EntityId
+): ItemLegacyDurabilityProfile | undefined {
+  const legacy = getComponent(state, targetEntityId, ComponentType.ItemLegacy) as ItemLegacyComponent | undefined;
+  return legacy?.durabilityProfile;
+}
+
+function computeEffectiveStructuralMaxHp(
+  structural: StructuralComponent,
+  legacyDurability?: ItemLegacyDurabilityProfile
+): number {
   const plus = Math.max(0, structural.enhancementBonus ?? 0);
-  return structural.maxHp + plus * MAGIC_ENHANCEMENT_HP_PER_PLUS;
+  const baseMaxHp = structural.maxHp + plus * MAGIC_ENHANCEMENT_HP_PER_PLUS;
+  return legacyDurability?.minHitPoints !== undefined ? Math.max(baseMaxHp, legacyDurability.minHitPoints) : baseMaxHp;
 }
 
 /**
@@ -245,7 +266,8 @@ export function repairRuinedItem(
     };
   }
 
-  const effectiveMaxHp = computeEffectiveStructuralMaxHp(structural);
+  const legacyDurability = resolveItemLegacyDurabilityProfile(state, targetEntityId);
+  const effectiveMaxHp = computeEffectiveStructuralMaxHp(structural, legacyDurability);
   const healAmount = restoredHp !== undefined ? Math.max(1, Math.floor(restoredHp)) : effectiveMaxHp;
   const nextHp = Math.min(effectiveMaxHp, structural.hp + healAmount);
   const { ruined: _clearedRuined, ...restStructural } = structural;

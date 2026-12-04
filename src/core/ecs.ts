@@ -33,3 +33,15 @@ export {
   refreshResourcePools,
   moveToLimbo
 } from './ecs/ecs_lifecycle.ts';
+
+// Re-export 5-bucket World-Storage ECS SPOC primitives
+export {
+  type WorldStorageBucket,
+  type WorldEntityLocation,
+  locateEntityInWorld,
+  getWorldEntityComponent,
+  updateEntityComponentsInWorld,
+  mapAllWorldEntityComponents,
+  someWorldEntityComponents,
+  wakeEntityIntoActiveArea
+} from './ecs/ecs_world_storage.ts';

@@ -216,3 +216,61 @@ export interface PropertyOverlayComponent {
   readonly suppressedSlots?: ReadonlyArray<string> | undefined;
   readonly layers?: ReadonlyArray<PropertyOverlayLayer> | undefined;
 }
+
+/**
+ * Progression state for one legacy track on an item (supports single-path family heirlooms,
+ * D&D 3.5e Weapons of Legacy Least/Lesser/Greater/Epic tiers, and Dual Legacy items).
+ */
+export interface ItemLegacyTrackState {
+  readonly trackId: string;
+  readonly legacyDefinitionId?: string | undefined;
+  readonly unlockedTierIds: ReadonlyArray<string>;
+  readonly completedRitualIds: ReadonlyArray<string>;
+  readonly unlockedLoreIds: ReadonlyArray<string>;
+  readonly customAbilitySelections?: Readonly<Record<string, string>> | undefined;
+  readonly suppressedUntilTurn?: number | undefined;
+}
+
+/**
+ * Active or renounced wielder bond record on a legacy item (supports shared/dual bonds
+ * and personal-cost modifier provenance revocation via `revokeModifiersByPathPrefix`).
+ */
+export interface ItemLegacyBondRecord {
+  readonly wielderEntityId: EntityId;
+  readonly trackId: string;
+  readonly bondedTurn: number;
+  readonly activeTierIds: ReadonlyArray<string>;
+  readonly personalCostSourcePath?: string | undefined;
+  readonly renounced?: boolean | undefined;
+}
+
+/**
+ * Optional legacy durability hardening metadata (e.g., Weapons of Legacy +10 hardness,
+ * minimum 50 HP, +20 flat saving throw bonus, and legacy-vs-legacy hardness bypass).
+ */
+export interface ItemLegacyDurabilityProfile {
+  readonly bonusHardness?: number | undefined;
+  readonly minHitPoints?: number | undefined;
+  readonly saveBonus?: number | undefined;
+  readonly bypassLegacyHardness?: boolean | undefined;
+}
+
+/**
+ * Universal Tier 1 Console component for storied, bonded, generational, or tiered-progression items
+ * (serves both M213 family heirlooms and future D&D 3.5e Weapons of Legacy cartridges).
+ */
+export interface ItemLegacyComponent {
+  readonly type: ComponentType.ItemLegacy;
+  readonly founderEntityId?: EntityId | undefined;
+  readonly founderName: string;
+  readonly consecratedTurn: number;
+  readonly generationCount: number;
+  readonly lineageOwnerNames: ReadonlyArray<string>;
+  readonly notableDeeds: ReadonlyArray<string>;
+  readonly fameScore: number;
+  readonly isDesignatedHeirloom: boolean;
+  readonly omenText?: string | undefined;
+  readonly tracks: ReadonlyArray<ItemLegacyTrackState>;
+  readonly bonds: ReadonlyArray<ItemLegacyBondRecord>;
+  readonly durabilityProfile?: ItemLegacyDurabilityProfile | undefined;
+}

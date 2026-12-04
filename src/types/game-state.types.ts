@@ -17,6 +17,7 @@ import type { MacroWorldState } from './macro_world.types.ts';
 import type { ChunkedWorldGrid, SerializedStreamingWorldState } from './world-chunk.types.ts';
 import type { AutomapNote } from './automap3d.types.ts';
 import type { HouseholdRecord } from './lifecycle.types.ts';
+import type { ActiveCampaignEndingState, LegacyLineageEntry } from './ending.types.ts';
 
 /**
  * Enum defining the engine mode.
@@ -53,7 +54,8 @@ export const enum UIMode {
   Legends = 'legends',
   Automap = 'automap',
   Homestead = 'homestead',
-  CartridgeModal = 'cartridge_modal'
+  CartridgeModal = 'cartridge_modal',
+  CampaignEnding = 'campaign_ending'
 }
 
 /**
@@ -578,6 +580,12 @@ export interface GameState {
   readonly bounties?: Readonly<Record<string, BountyRecord>> | undefined;
   /** Top-level domestic/kinship household estate records keyed by `householdId` (`M212`). */
   readonly households?: Readonly<Record<string, HouseholdRecord>> | undefined;
+  /** Active campaign ending modal trigger snapshot when `uiMode === UIMode.CampaignEnding` (`M213`). */
+  readonly activeCampaignEnding?: ActiveCampaignEndingState | undefined;
+  /** End condition IDs that have already triggered in this run (prevents re-triggering after `allowContinueAfter`) (`M213`). */
+  readonly completedEndConditionIds?: ReadonlyArray<string> | undefined;
+  /** Chronological snapshots of previous protagonist generations across heir successions (`M213`). */
+  readonly lineageHistory?: ReadonlyArray<LegacyLineageEntry> | undefined;
 }
 
 /**
@@ -675,4 +683,7 @@ export interface SerializedGameState {
   readonly socialHooks?: Readonly<Record<string, HookRecord>> | undefined;
   readonly bounties?: Readonly<Record<string, BountyRecord>> | undefined;
   readonly households?: Readonly<Record<string, HouseholdRecord>> | undefined;
+  readonly activeCampaignEnding?: ActiveCampaignEndingState | undefined;
+  readonly completedEndConditionIds?: ReadonlyArray<string> | undefined;
+  readonly lineageHistory?: ReadonlyArray<LegacyLineageEntry> | undefined;
 }

@@ -32,6 +32,7 @@ import {
   type EquipmentComponent,
   type InventoryComponent,
   type ItemComponent,
+  type ItemLegacyComponent,
   type LaborProfileComponent,
   type LifeCycleComponent,
   type MemoryComponent,
@@ -328,6 +329,19 @@ function collectLifeCycleRefsFromComponents(
   }
 }
 
+function collectItemLegacyRefsFromComponents(
+  comps: Readonly<Record<string, unknown>> | undefined,
+  pushRef: (id: EntityId | undefined) => void
+): void {
+  if (!comps) return;
+  const legacy = comps[ComponentType.ItemLegacy] as ItemLegacyComponent | undefined;
+  if (!legacy) return;
+  pushRef(legacy.founderEntityId);
+  for (const bond of legacy.bonds) {
+    pushRef(bond.wielderEntityId);
+  }
+}
+
 function collectHouseholdRefs(
   households: Readonly<Record<string, HouseholdRecord>> | undefined,
   pushRef: (id: EntityId | undefined) => void
@@ -336,6 +350,7 @@ function collectHouseholdRefs(
   for (const hh of Object.values(households)) {
     pushRef(hh.headEntityId);
     pushRef(hh.formerHeadEntityId);
+    pushRef(hh.designatedHeirEntityId);
     for (const memberId of hh.memberEntityIds) pushRef(memberId);
     for (const animalId of hh.livestockEntityIds) pushRef(animalId);
   }
@@ -350,6 +365,7 @@ const laborJobEntityRefCollector: ExtraEntityRefCollector = (state, entityId): R
   collectLaborJobRefsFromComponents(comps, pushRef);
   collectSchedulePlaceRefsFromComponents(comps, pushRef);
   collectLifeCycleRefsFromComponents(comps, pushRef);
+  collectItemLegacyRefsFromComponents(comps, pushRef);
   return refs;
 };
 
@@ -360,18 +376,21 @@ function collectExtraReferencedEntityIds(state: Readonly<GameState>): ReadonlyAr
   };
 
   collectColonyStateRefs(state.colonyState, pushRef);
+  pushRef(state.activeCampaignEnding?.protagonistEntityId);
 
   for (const area of state.areas.values()) {
     for (const comps of area.components.values()) {
       collectLaborJobRefsFromComponents(comps, pushRef);
       collectSchedulePlaceRefsFromComponents(comps, pushRef);
       collectLifeCycleRefsFromComponents(comps, pushRef);
+      collectItemLegacyRefsFromComponents(comps, pushRef);
     }
   }
   for (const record of state.persistentEntities.values()) {
     collectLaborJobRefsFromComponents(record.components, pushRef);
     collectSchedulePlaceRefsFromComponents(record.components, pushRef);
     collectLifeCycleRefsFromComponents(record.components, pushRef);
+    collectItemLegacyRefsFromComponents(record.components, pushRef);
   }
 
   return refs;
@@ -546,6 +565,13 @@ export function serializeGameState(state: GameState): SerializedGameState {
     ...(sanitized.bounties && Object.keys(sanitized.bounties).length > 0 ? { bounties: sanitized.bounties } : {}),
     ...(sanitized.households && Object.keys(sanitized.households).length > 0
       ? { households: sanitized.households }
+      : {}),
+    ...(sanitized.activeCampaignEnding !== undefined ? { activeCampaignEnding: sanitized.activeCampaignEnding } : {}),
+    ...(sanitized.completedEndConditionIds && sanitized.completedEndConditionIds.length > 0
+      ? { completedEndConditionIds: sanitized.completedEndConditionIds }
+      : {}),
+    ...(sanitized.lineageHistory && sanitized.lineageHistory.length > 0
+      ? { lineageHistory: sanitized.lineageHistory }
       : {})
   };
 }
@@ -575,10 +601,12 @@ function computeSafeNextEntityId(
         recordId(rec.entityId);
         collectLaborJobRefsFromComponents(rec.components, recordOptionalId);
         collectSocialGraphEntityIds(rec.components, recordOptionalId);
+        collectItemLegacyRefsFromComponents(rec.components, recordOptionalId);
         for (const child of rec.ownedEntities) {
           recordId(child.entityId);
           collectLaborJobRefsFromComponents(child.components, recordOptionalId);
           collectSocialGraphEntityIds(child.components, recordOptionalId);
+          collectItemLegacyRefsFromComponents(child.components, recordOptionalId);
         }
       }
     }
@@ -603,24 +631,31 @@ function computeSafeNextEntityId(
     collectLaborJobRefsFromComponents(comps, recordOptionalId);
     collectSocialGraphEntityIds(comps, recordOptionalId);
     collectLifeCycleRefsFromComponents(comps, recordOptionalId);
+    collectItemLegacyRefsFromComponents(comps, recordOptionalId);
   }
   for (const area of rehydratedAreas.values()) {
     for (const comps of area.components.values()) {
       collectLaborJobRefsFromComponents(comps, recordOptionalId);
       collectSocialGraphEntityIds(comps, recordOptionalId);
       collectLifeCycleRefsFromComponents(comps, recordOptionalId);
+      collectItemLegacyRefsFromComponents(comps, recordOptionalId);
     }
   }
   for (const rec of rehydratedPersistentEntities.values()) {
     collectLaborJobRefsFromComponents(rec.components, recordOptionalId);
     collectSocialGraphEntityIds(rec.components, recordOptionalId);
     collectLifeCycleRefsFromComponents(rec.components, recordOptionalId);
+    collectItemLegacyRefsFromComponents(rec.components, recordOptionalId);
   }
   collectHouseholdRefs(sState.households, recordOptionalId);
   collectDeceasedArchiveEntityIds(sState.deceasedActors, recordOptionalId);
   collectSecretsAndHooksEntityIds(sState.socialSecrets, sState.socialHooks, recordOptionalId);
   for (const id of collectBountyEntityIds(sState.bounties)) {
     recordId(id);
+  }
+  recordOptionalId(sState.activeCampaignEnding?.protagonistEntityId);
+  for (const entry of sState.lineageHistory ?? []) {
+    recordId(entry.entityId);
   }
 
   return Math.max(sState.nextEntityId, maxId + 1);
@@ -966,7 +1001,12 @@ export function deserializeGameState(
       : {}),
     ...(sState.socialHooks && Object.keys(sState.socialHooks).length > 0 ? { socialHooks: sState.socialHooks } : {}),
     ...(sState.bounties && Object.keys(sState.bounties).length > 0 ? { bounties: sState.bounties } : {}),
-    ...(sState.households && Object.keys(sState.households).length > 0 ? { households: sState.households } : {})
+    ...(sState.households && Object.keys(sState.households).length > 0 ? { households: sState.households } : {}),
+    ...(sState.activeCampaignEnding !== undefined ? { activeCampaignEnding: sState.activeCampaignEnding } : {}),
+    ...(sState.completedEndConditionIds && sState.completedEndConditionIds.length > 0
+      ? { completedEndConditionIds: sState.completedEndConditionIds }
+      : {}),
+    ...(sState.lineageHistory && sState.lineageHistory.length > 0 ? { lineageHistory: sState.lineageHistory } : {})
   };
 
   setTelemetryStore(stateWithoutIndex.telemetry);

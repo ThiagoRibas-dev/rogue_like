@@ -9,11 +9,18 @@ import {
   type PositionComponent,
   type ShopComponent
 } from '../../types/components.types.ts';
-import { collectOwnedEntityIds, getComponent, updateSpatialIndex } from '../../core/ecs.ts';
+import {
+  collectOwnedEntityIds,
+  locateEntityInWorld,
+  someWorldEntityComponents,
+  updateEntityComponentsInWorld,
+  updateSpatialIndex
+} from '../../core/ecs.ts';
 import type { NemesisInfo } from '../../types/rivalry.types.ts';
 
 /**
- * Searches active entities, persistent limbo, and inactive area data to locate the components of a given entity.
+ * Searches all 5 world storage buckets (active entities, persistent limbo, inactive area data,
+ * and evicted streaming chunks) to locate the components of a given entity.
  * @param state The current global game state.
  * @param entityId The ID of the target entity.
  * @returns The location and components map if found, undefined otherwise.
@@ -28,31 +35,23 @@ export function findNemesisComponents(
       readonly components: Record<string, Component>;
     }
   | undefined {
-  // 1. Check active entities
-  const activeComps = state.components.get(entityId);
-  if (activeComps) {
-    return { location: 'active', components: activeComps };
+  const located = locateEntityInWorld(state, entityId);
+  if (!located) return undefined;
+  if (located.bucket === 'active' || located.bucket === 'active_evicted') {
+    return { location: 'active', components: { ...located.components } };
   }
-
-  // 2. Check persistent entities
-  const persistentRecord = state.persistentEntities.get(entityId);
-  if (persistentRecord) {
-    return { location: 'persistent', components: persistentRecord.components };
+  if (located.bucket === 'persistent') {
+    return { location: 'persistent', components: { ...located.components } };
   }
-
-  // 3. Check areas
-  for (const [areaId, areaData] of state.areas.entries()) {
-    const areaComps = areaData.components.get(entityId);
-    if (areaComps) {
-      return { location: 'area', areaId, components: areaComps };
-    }
-  }
-
-  return undefined;
+  return {
+    location: 'area',
+    areaId: located.areaId,
+    components: { ...located.components }
+  };
 }
 
 /**
- * Updates the components of an entity wherever it resides in the game state.
+ * Updates the components of an entity wherever it resides across all 5 world storage buckets.
  * @param state The current global game state.
  * @param entityId The ID of the entity to update.
  * @param updater The function that mutates/replaces component mappings.
@@ -63,51 +62,7 @@ export function updateNemesisComponents(
   entityId: EntityId,
   updater: (components: Record<string, Component>) => Record<string, Component>
 ): GameState {
-  // 1. Check active entities
-  if (state.components.has(entityId)) {
-    const activeComps = state.components.get(entityId) ?? {};
-    const nextComps = new Map(state.components);
-    nextComps.set(entityId, updater(activeComps));
-    return {
-      ...state,
-      components: nextComps
-    };
-  }
-
-  // 2. Check persistent entities
-  if (state.persistentEntities.has(entityId)) {
-    const record = state.persistentEntities.get(entityId)!;
-    const nextPersistent = new Map(state.persistentEntities);
-    nextPersistent.set(entityId, {
-      ...record,
-      components: updater(record.components)
-    });
-    return {
-      ...state,
-      persistentEntities: nextPersistent
-    };
-  }
-
-  // 3. Check areas
-  for (const [areaId, areaData] of state.areas.entries()) {
-    if (areaData.components.has(entityId)) {
-      const areaComps = areaData.components.get(entityId) ?? {};
-      const nextAreaComponents = new Map(areaData.components);
-      nextAreaComponents.set(entityId, updater(areaComps));
-
-      const nextAreas = new Map(state.areas);
-      nextAreas.set(areaId, {
-        ...areaData,
-        components: nextAreaComponents
-      });
-      return {
-        ...state,
-        areas: nextAreas
-      };
-    }
-  }
-
-  return state;
+  return updateEntityComponentsInWorld(state, entityId, (comps) => updater({ ...comps }));
 }
 
 function collectOwnedFromComponentMap(
@@ -245,16 +200,15 @@ export function removeNemesisEntity(state: GameState, entityId: EntityId): GameS
 }
 
 /**
- * Finds all nemeses registered in the global game state across active, persistent, and inactive areas.
+ * Finds all nemeses registered in the global game state across all 5 world storage buckets
+ * (active, persistent, inactive areas, and evicted streaming chunks).
  * @param state The current global game state.
  * @returns A list of brief nemesis information descriptors.
  */
 export function findAllNemeses(state: GameState): ReadonlyArray<NemesisInfo> {
   const result: NemesisInfo[] = [];
-
-  // 1. Check active entities
-  for (const entityId of state.entities) {
-    const nemesis = getComponent(state, entityId, ComponentType.Nemesis) as NemesisComponent | undefined;
+  someWorldEntityComponents(state, (entityId, comps) => {
+    const nemesis = comps[ComponentType.Nemesis] as NemesisComponent | undefined;
     if (nemesis) {
       result.push({
         entityId,
@@ -263,36 +217,7 @@ export function findAllNemeses(state: GameState): ReadonlyArray<NemesisInfo> {
         tier: nemesis.tier
       });
     }
-  }
-
-  // 2. Check persistent entities
-  for (const [entityId, record] of state.persistentEntities.entries()) {
-    const nemesis = record.components[ComponentType.Nemesis] as NemesisComponent | undefined;
-    if (nemesis) {
-      result.push({
-        entityId,
-        hierarchyId: nemesis.hierarchyId,
-        rankId: nemesis.rankId,
-        tier: nemesis.tier
-      });
-    }
-  }
-
-  // 3. Check saved areas
-  for (const areaData of state.areas.values()) {
-    for (const entityId of areaData.entities) {
-      const comps = areaData.components.get(entityId);
-      const nemesis = comps?.[ComponentType.Nemesis] as NemesisComponent | undefined;
-      if (nemesis) {
-        result.push({
-          entityId,
-          hierarchyId: nemesis.hierarchyId,
-          rankId: nemesis.rankId,
-          tier: nemesis.tier
-        });
-      }
-    }
-  }
-
+    return false;
+  });
   return result;
 }

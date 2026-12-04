@@ -20,6 +20,7 @@ import { getDnD35SystemContent } from '../../../../rulesets/dnd35e/types/dnd35e_
 import { DnD35UIAdapter } from '../../../../rulesets/dnd35e/ui/dnd35e_ui_adapter.ts';
 import { projectCharacterSheetData } from '../../../../rulesets/dnd35e/ui/dnd35e_ui_char_sheet.ts';
 import type { EntityId, GameState } from '../../../../types/game-state.types.ts';
+import { listCreationAmbitions } from '../../../../systems/ending/ambition_state.ts';
 import { renderSpriteToDataUrl } from '../../../sprite_atlas.ts';
 import { Button } from '../../primitives/Button.tsx';
 import { Chip } from '../../primitives/DataDisplay.tsx';
@@ -84,6 +85,7 @@ function buildMechanicalDraftFingerprint(draft: CharacterCreationDraft): string 
     spriteManuallySelected: _sm,
     glyphColor: _gc,
     mannerisms: _m,
+    primaryAmbitionId: _pa,
     ...mechanical
   } = draft;
   return JSON.stringify(mechanical);
@@ -98,8 +100,8 @@ export interface CharBuilderSummaryStepProps {
 }
 
 /**
- * Final Review & Identity step: hero portrait, name/title/traits/color, sprite picker,
- * and memoized authoritative Character Sheet summary.
+ * Final Review & Identity step: hero portrait, name/title/traits/color, life ambition picker,
+ * sprite picker, and memoized authoritative Character Sheet summary.
  */
 export function CharBuilderSummaryStep({
   state,
@@ -131,6 +133,9 @@ export function CharBuilderSummaryStep({
   const spriteUrl = draft.spriteId ? renderSpriteToDataUrl(draft.spriteId, HERO_PORTRAIT_PX) : undefined;
   const activeTraits = draft.mannerisms ?? [];
   const allChipTraits = Array.from(new Set([...QUICK_TRAITS, ...activeTraits]));
+  const creationAmbitions = listCreationAmbitions(state.campaign);
+  const selectedAmbition =
+    draft.primaryAmbitionId !== undefined ? state.campaign.ambitions?.[draft.primaryAmbitionId] : undefined;
 
   const savesText = sheet.savingThrows.map((s) => `${s.name} ${formatSigned(s.total)}`).join(' · ');
   const attacks = sheet.attackGroups ?? [];
@@ -260,6 +265,43 @@ export function CharBuilderSummaryStep({
           />
         </div>
 
+        {creationAmbitions.length > 0 ? (
+          <>
+            <div className="ui-dnd-subbanner">Life Ambition / Objective</div>
+            <div className="ui-dnd-chip-row">
+              {creationAmbitions.map((amb) => {
+                const isSelected = draft.primaryAmbitionId === amb.id;
+                return (
+                  <Chip
+                    key={amb.id}
+                    active={isSelected}
+                    onClick={() => {
+                      if (isSelected) {
+                        const { primaryAmbitionId: _omitted, ...rest } = draft;
+                        onUpdateDraft(rest);
+                      } else {
+                        onUpdateDraft({ ...draft, primaryAmbitionId: amb.id });
+                      }
+                    }}
+                  >
+                    {isSelected ? `★ ${amb.name}` : amb.name}
+                  </Chip>
+                );
+              })}
+            </div>
+            {selectedAmbition ? (
+              <div className="ui-dnd-card__sub" style={{ marginBottom: '6px' }}>
+                <strong>{`${selectedAmbition.name} (${selectedAmbition.category}):`}</strong>{' '}
+                {selectedAmbition.description}
+              </div>
+            ) : (
+              <div className="ui-dnd-card__sub" style={{ marginBottom: '6px' }}>
+                Optional: Select a starting life ambition, or discover new ambitions through deeds in the world.
+              </div>
+            )}
+          </>
+        ) : null}
+
         <div className="ui-dnd-subbanner">{`Mannerisms (${activeTraits.length}/${MAX_CHARACTER_MANNERISMS})`}</div>
         <div className="ui-dnd-chip-row">
           {allChipTraits.map((trait) => {
@@ -322,6 +364,14 @@ export function CharBuilderSummaryStep({
               );
             })()
           : null}
+
+        {selectedAmbition ? (
+          <div className="ui-dnd-card">
+            <div className="ui-dnd-card__sub">
+              <strong>Life Ambition:</strong> {`${selectedAmbition.name} — ${selectedAmbition.description}`}
+            </div>
+          </div>
+        ) : null}
 
         <div className="ui-dnd-stat-grid">
           <div className="ui-dnd-stat-box">

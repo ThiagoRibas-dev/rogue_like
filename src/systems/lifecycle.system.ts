@@ -10,6 +10,8 @@ import { processActorBreathTick } from './breath.system.ts';
 import { tickCorpseDecay } from './corpse.system.ts';
 import { processCrossingsTick } from './crossing.system.ts';
 import { markDelayedBufferTurnStart } from './delayed_damage.system.ts';
+import { evaluateActorAmbitions } from './ending/ambition.system.ts';
+import { evaluateCampaignEndConditions } from './ending/end_condition.system.ts';
 import { syncAnchoredFieldsForEntity } from './field.system.ts';
 import { processLedgerSystem } from './ledger.system.ts';
 import { processActorLightEmittersTick } from './light_emitter.system.ts';
@@ -92,6 +94,7 @@ export function runActorTurnStart(state: GameState, entityId: EntityId): GameSta
  * Universal Tier 1 Console Actor Turn-End lifecycle window:
  * 1. Advances `random_draw_auto_refresh` Tactical Decks (`advanceTacticalDecksAtTurnEnd`).
  * 2. Invokes ruleset-specific turn-end lifecycle hook (`onActorTurnEnd`, e.g., Steely Resolve drain).
+ * 3. Evaluates player personal ambitions and declarative campaign end conditions (`M213`).
  *
  * @param state Current immutable GameState.
  * @param entityId The actor whose turn is ending.
@@ -102,6 +105,10 @@ export function runActorTurnEnd(state: GameState, entityId: EntityId): GameState
   const ruleset = getRuleset(nextState.campaign?.manifest?.rulesetId);
   if (ruleset.onActorTurnEnd) {
     nextState = ruleset.onActorTurnEnd(nextState, entityId);
+  }
+  if (isPlayerEntity(nextState, entityId)) {
+    nextState = evaluateActorAmbitions(nextState, entityId);
+    nextState = evaluateCampaignEndConditions(nextState);
   }
   if (nextState.activeTurnEntityId === entityId) {
     const { activeTurnEntityId: _cleared, ...rest } = nextState;

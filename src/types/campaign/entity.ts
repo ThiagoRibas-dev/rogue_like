@@ -202,7 +202,8 @@ export const EntityTemplateSchema = z.object({
     .optional(),
   preferencePoolId: z.string().min(1).optional(),
   lifeCycle: EntityTemplateLifeCycleSchema.optional(),
-  tamingProfile: EntityTemplateTamingProfileSchema.optional()
+  tamingProfile: EntityTemplateTamingProfileSchema.optional(),
+  ambitionIds: z.array(z.string().min(1)).optional()
 });
 /** Inferred type for an entity template definition. */
 export type EntityTemplate = z.infer<typeof EntityTemplateSchema>;

@@ -3,6 +3,7 @@ import {
   applyStructuralDamage,
   DEFAULT_DURABILITY_CONFIG,
   resolveDurabilityConfig,
+  resolveItemLegacyDurabilityProfile,
   syncStructuralDoorState
 } from '../../../systems/durability.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
@@ -11,6 +12,7 @@ import {
   ComponentType,
   type InventoryComponent,
   type ItemComponent,
+  type ItemLegacyDurabilityProfile,
   type LockComponent,
   type PositionComponent,
   type StructuralComponent,
@@ -112,6 +114,8 @@ export interface ObjectDamageEvaluationInput {
   readonly bypassAllHardness?: boolean | undefined;
   readonly isIneffectiveWeaponType?: boolean | undefined;
   readonly isMaterialVulnerableToAttack?: boolean | undefined;
+  readonly attackerWeaponEntityId?: EntityId | undefined;
+  readonly attackerIgnoreLegacyExtraHardness?: boolean | undefined;
 }
 
 /** Result of evaluating SRD *Smashing an Object* damage against a `StructuralComponent`. */
@@ -144,43 +148,77 @@ export function computeSrdObjectArmorClass(
 }
 
 /**
+ * Resolves the flat saving throw bonus (`+20` per *Weapons of Legacy*) granted by an item's
+ * `ItemLegacyDurabilityProfile`, or `0` for non-legacy items.
+ *
+ * @param state Current readonly GameState.
+ * @param itemEntityId Target item EntityId.
+ * @returns Flat saving throw bonus (`>= 0`).
+ */
+export function resolveLegacyItemSaveBonus(state: Readonly<GameState>, itemEntityId: EntityId): number {
+  const profile = resolveItemLegacyDurabilityProfile(state, itemEntityId);
+  return Math.max(0, profile?.saveBonus ?? 0);
+}
+
+/**
  * Computes an object's effective Hardness and Max HP after applying its magical `+1..+5` enhancement bonus
- * (`+2` hardness and `+10` HP per `+1` enhancement bonus per SRD *Magic Armor, Shields, and Weapons*).
+ * (`+2` hardness and `+10` HP per `+1` enhancement bonus per SRD *Magic Armor, Shields, and Weapons*)
+ * and optional `ItemLegacyDurabilityProfile` (`+10` hardness, minimum `50` max HP, and *Legacy against Legacy*
+ * ignoring the defender's extra legacy hardness when `ignoreLegacyExtraHardness` is active).
  *
  * @param structural StructuralComponent on the object or item.
+ * @param legacyDurability Optional `ItemLegacyDurabilityProfile` on the target item.
+ * @param options Optional `{ ignoreLegacyExtraHardness?: boolean }`.
  * @returns `{ effectiveHardness, effectiveMaxHp }`.
  */
-export function resolveEffectiveStructuralStats(structural: StructuralComponent): {
+export function resolveEffectiveStructuralStats(
+  structural: StructuralComponent,
+  legacyDurability?: ItemLegacyDurabilityProfile,
+  options?: { readonly ignoreLegacyExtraHardness?: boolean | undefined }
+): {
   readonly effectiveHardness: number;
   readonly effectiveMaxHp: number;
 } {
   const plus = Math.max(0, structural.enhancementBonus ?? 0);
   const baseHardness =
     structural.hardness >= 0 ? structural.hardness : (SRD_MATERIAL_HARDNESS_TABLE[structural.materialTag] ?? 5);
+  const legacyHardnessBonus =
+    options?.ignoreLegacyExtraHardness === true ? 0 : Math.max(0, legacyDurability?.bonusHardness ?? 0);
+  const computedMaxHp = structural.maxHp + plus * SRD_MAGIC_ENHANCEMENT_HP_PER_PLUS;
+  const effectiveMaxHp =
+    legacyDurability?.minHitPoints !== undefined
+      ? Math.max(computedMaxHp, legacyDurability.minHitPoints)
+      : computedMaxHp;
   return {
-    effectiveHardness: baseHardness + plus * SRD_MAGIC_ENHANCEMENT_HARDNESS_PER_PLUS,
-    effectiveMaxHp: structural.maxHp + plus * SRD_MAGIC_ENHANCEMENT_HP_PER_PLUS
+    effectiveHardness: baseHardness + plus * SRD_MAGIC_ENHANCEMENT_HARDNESS_PER_PLUS + legacyHardnessBonus,
+    effectiveMaxHp
   };
 }
 
 /**
- * Evaluates raw incoming damage against a structural object using pure SRD 3.5e *Smashing an Object* laws:
+ * Evaluates raw incoming damage against a structural object using pure SRD 3.5e *Smashing an Object* laws
+ * and *Weapons of Legacy* durability rules:
  * - Objects are immune to nonlethal damage and critical hit extra damage.
  * - Ineffective weapons returns `0` damage.
  * - Vulnerability (`isMaterialVulnerableToAttack`, e.g., sonic vs crystalline/glass or fire vs dry paper/web) deals `2×` damage and ignores hardness.
  * - Energy attacks before hardness: Acid & Sonic deal full (`1×`) damage; Fire & Electricity are divided by `2`; Cold is divided by `4`.
  * - Ranged weapon attacks (non-energy) are divided by `2` before hardness.
  * - `adamantine` weapons ignore hardness completely if `effectiveHardness < 20`.
+ * - *Legacy against Legacy*: When `input.attackerIgnoreLegacyExtraHardness === true`, the target's extra legacy `bonusHardness` (`+10`) is ignored.
  *
  * @param structural Target `StructuralComponent`.
  * @param input Attack damage parameters.
+ * @param targetLegacyDurability Optional `ItemLegacyDurabilityProfile` on the target item.
  * @returns `ObjectDamageEvaluationResult` containing `preHardnessDamage` and `netDamage`.
  */
 export function evaluateSrdObjectDamage(
   structural: StructuralComponent,
-  input: ObjectDamageEvaluationInput
+  input: ObjectDamageEvaluationInput,
+  targetLegacyDurability?: ItemLegacyDurabilityProfile
 ): ObjectDamageEvaluationResult {
-  const { effectiveHardness, effectiveMaxHp } = resolveEffectiveStructuralStats(structural);
+  const { effectiveHardness, effectiveMaxHp } = resolveEffectiveStructuralStats(structural, targetLegacyDurability, {
+    ignoreLegacyExtraHardness: input.attackerIgnoreLegacyExtraHardness
+  });
 
   if (
     input.rawDamage <= 0 ||
@@ -243,7 +281,8 @@ export function evaluateSrdObjectDamage(
 
 /**
  * Applies an SRD *Smashing an Object* / Sunder damage hit against `targetEntityId`, updating its
- * `StructuralComponent` (`ruined: true` at `0 HP`).
+ * `StructuralComponent` (`ruined: true` at `0 HP`) and automatically consulting `ItemLegacyDurabilityProfile`
+ * on both `targetEntityId` and `input.attackerWeaponEntityId` (*Legacy against Legacy*).
  *
  * @param state Current immutable GameState.
  * @param targetEntityId Object, door, or item EntityId.
@@ -275,7 +314,22 @@ export function applySrdObjectAttackDamage(
     };
   }
 
-  const evaluation = evaluateSrdObjectDamage(structural, input);
+  const targetLegacyProfile = resolveItemLegacyDurabilityProfile(state, targetEntityId);
+  const attackerLegacyProfile =
+    input.attackerWeaponEntityId !== undefined
+      ? resolveItemLegacyDurabilityProfile(state, input.attackerWeaponEntityId)
+      : undefined;
+  const ignoreLegacyExtraHardness =
+    input.attackerIgnoreLegacyExtraHardness === true || attackerLegacyProfile?.bypassLegacyHardness === true;
+
+  const evaluation = evaluateSrdObjectDamage(
+    structural,
+    {
+      ...input,
+      ...(ignoreLegacyExtraHardness ? { attackerIgnoreLegacyExtraHardness: true } : {})
+    },
+    targetLegacyProfile
+  );
   const applied = applyStructuralDamage(state, targetEntityId, evaluation.netDamage);
   return {
     state: applied.state,

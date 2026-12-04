@@ -905,3 +905,16 @@ export interface LifeCycleComponent {
   readonly eggIncubation?: EggIncubationRecord | undefined;
   readonly lastSyncedTurn?: number | undefined;
 }
+
+/**
+ * Tier 1 Console component tracking an actor's discovered, active, completed, and failed
+ * personal ambitions (`ambitions.json`, `M213`, Universal Actor Symmetry).
+ */
+export interface AmbitionComponent {
+  readonly type: ComponentType.Ambition;
+  readonly primaryAmbitionId?: string | undefined;
+  readonly discoveredAmbitionIds: ReadonlyArray<string>;
+  readonly activeAmbitionIds: ReadonlyArray<string>;
+  readonly completedAmbitionIds: ReadonlyArray<string>;
+  readonly failedAmbitionIds: ReadonlyArray<string>;
+}

@@ -1,4 +1,5 @@
 import { CAUSE_OF_DEATH_OLD_AGE } from '../constants/lifecycle.constants.ts';
+import { DEFAULT_DEFEAT_ENDING_ID } from '../constants/ending.constants.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { UIMode } from '../types/game-state.types.ts';
 import { GameEventType, type GameEvent } from '../types/events.types.ts';
@@ -48,6 +49,8 @@ import {
   resolveActorDeathDisposition,
   shouldArchiveDeceasedActor
 } from './deceased_archive.system.ts';
+import { evaluateCampaignEndConditions } from './ending/end_condition.system.ts';
+import { listEligibleSuccessors } from './ending/succession.system.ts';
 import { releaseAllWorkerReservations } from './labor/job_blackboard.ts';
 import { pruneDeadActorFromColonyRoles } from './labor/settlement.system.ts';
 import { pruneDeadActorFromHouseholds } from './social/household.system.ts';
@@ -155,9 +158,36 @@ export function processDeathSystem(state: GameState): GameState {
         }
       }
 
-      nextState = pruneDeadActorFromHouseholds(nextState, entityId);
-      nextState = { ...nextState, isGameOver: true, uiMode: UIMode.GameOver };
-      deleteSave(); // Enforce permadeath
+      const allowHeirContinuation = nextState.campaign.rules.lifeSim?.allowHeirContinuation === true;
+      const evaluatedDefeat = evaluateCampaignEndConditions(nextState, 'defeat');
+      const matchedDefeatEnding = evaluatedDefeat.activeCampaignEnding !== undefined;
+
+      if (allowHeirContinuation || matchedDefeatEnding) {
+        const successors = allowHeirContinuation ? listEligibleSuccessors(nextState, entityId) : [];
+        if (matchedDefeatEnding) {
+          nextState = evaluatedDefeat;
+        } else {
+          nextState = {
+            ...nextState,
+            activeCampaignEnding: {
+              endConditionId: DEFAULT_DEFEAT_ENDING_ID,
+              kind: 'defeat',
+              triggeredTurn: nextState.globalTurn || 0,
+              protagonistEntityId: entityId
+            },
+            isGameOver: true,
+            uiMode: UIMode.CampaignEnding
+          };
+        }
+        nextState = pruneDeadActorFromHouseholds(nextState, entityId);
+        if (successors.length === 0) {
+          deleteSave();
+        }
+      } else {
+        nextState = pruneDeadActorFromHouseholds(nextState, entityId);
+        nextState = { ...nextState, isGameOver: true, uiMode: UIMode.GameOver };
+        deleteSave(); // Enforce permadeath
+      }
     } else {
       // Check for cheat death before removing entity
       const cheatResult = evaluateCheatDeath(nextState, entityId, resolvedKillerId);

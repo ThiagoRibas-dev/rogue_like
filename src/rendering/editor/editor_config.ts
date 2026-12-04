@@ -106,6 +106,8 @@ export const CAMPAIGN_CATEGORY_META: Readonly<Record<keyof CampaignData, Campaig
   triggers: { groupId: 'narrative', label: 'Triggers' },
   triggerTemplates: { groupId: 'narrative', label: 'Trigger Templates' },
   triggerBuckets: { groupId: 'narrative', label: 'Trigger Buckets' },
+  ambitions: { groupId: 'narrative', label: 'Personal Ambitions' },
+  endConditions: { groupId: 'narrative', label: 'End Conditions & Epilogues' },
 
   tiles: { groupId: 'world', label: 'Tiles' },
   fields: { groupId: 'world', label: 'Fields' },

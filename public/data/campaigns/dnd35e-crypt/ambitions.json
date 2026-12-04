@@ -1,0 +1,117 @@
+{
+  "prosperous_homestead": {
+    "id": "prosperous_homestead",
+    "name": "Build a Prosperous Homestead",
+    "description": "Grow your territory settlement to Rank 2 and establish a thriving frontier home.",
+    "category": "homestead",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "homestead_rank",
+        "operator": ">=",
+        "value": 2
+      }
+    ],
+    "rewardMoodDelta": 20,
+    "epilogueText": "Through patient toil and stewardship, your frontier outpost blossomed into a beacon of civilization."
+  },
+  "found_a_dynasty": {
+    "id": "found_a_dynasty",
+    "name": "Found a Lasting Dynasty",
+    "description": "Build a household with at least 2 members and form a spouse bond to carry on your bloodline.",
+    "category": "family",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "household_members_count",
+        "operator": ">=",
+        "value": 2
+      },
+      {
+        "type": "has_social_bond",
+        "bondKind": "spouse",
+        "minCount": 1
+      }
+    ],
+    "rewardMoodDelta": 25,
+    "epilogueText": "Your name did not fade with a single life; a closely bonded household rose to carry your banner forward."
+  },
+  "forge_living_legend": {
+    "id": "forge_living_legend",
+    "name": "Awaken a Weapon of Legacy",
+    "description": "Consecrate an ancestral weapon or armor piece into an item of legacy with at least 15 Fame.",
+    "category": "heirloom",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "has_legacy_item",
+        "minFame": 15
+      }
+    ],
+    "rewardMoodDelta": 20,
+    "epilogueText": "Your bonded item of legacy hummed with awakened history, ready to serve future generations of wielders."
+  },
+  "master_adventurer": {
+    "id": "master_adventurer",
+    "name": "Hero of the Third Circle",
+    "description": "Advance to Effective Character Level 3 or higher through perilous dungeon expeditions.",
+    "category": "mastery",
+    "availableAtCreation": true,
+    "completionConditions": [
+      {
+        "type": "actor_level",
+        "operator": ">=",
+        "value": 3
+      }
+    ],
+    "rewardMoodDelta": 20,
+    "epilogueText": "Honed by steel and sorcery, your mastery of the adventuring arts inspired apprentices across the realm."
+  },
+  "warlord_slayer_destiny": {
+    "id": "warlord_slayer_destiny",
+    "name": "Bane of the Bandit Warlord",
+    "description": "Discovered after proving your mettle against the goblin threat: crush the Bandit King once and for all.",
+    "category": "renown",
+    "availableAtCreation": false,
+    "unlockConditions": [
+      {
+        "type": "quest_status",
+        "target": "tutorial_quest",
+        "operator": "==",
+        "value": 1
+      }
+    ],
+    "completionConditions": [
+      {
+        "type": "quest_status",
+        "target": "main_quest_bandit_king",
+        "operator": "==",
+        "value": 1
+      }
+    ],
+    "rewardMoodDelta": 30,
+    "epilogueText": "Having answered the call beyond a simple skirmish, you shattered the Bandit King's reign of terror."
+  },
+  "bearer_of_ancestral_relic": {
+    "id": "bearer_of_ancestral_relic",
+    "name": "Bearer of the Ancestral Relic",
+    "description": "Discovered upon bearing a consecrated Weapon of Legacy heirloom: carry the relic across generations and elevate its legend.",
+    "category": "heirloom",
+    "availableAtCreation": false,
+    "unlockConditions": [
+      {
+        "type": "has_legacy_item",
+        "isHeirloom": true
+      }
+    ],
+    "completionConditions": [
+      {
+        "type": "has_legacy_item",
+        "isHeirloom": true,
+        "minGeneration": 2
+      }
+    ],
+    "rewardMoodDelta": 25,
+    "epilogueText": "Wielding the ancestral Weapon of Legacy, you carried its awakened spirit into a new age."
+  }
+}

@@ -546,5 +546,22 @@ export function spawnEntity(
     }
   }
 
+  if (
+    template.ambitionIds !== undefined &&
+    template.ambitionIds.length > 0 &&
+    getComponent(nextState, entityId, ComponentType.Ambition) === undefined
+  ) {
+    const validIds = template.ambitionIds.filter((id) => nextState.campaign.ambitions?.[id] !== undefined);
+    const seedIds = validIds.length > 0 ? validIds : template.ambitionIds;
+    nextState = addComponent(nextState, entityId, {
+      type: ComponentType.Ambition,
+      ...(seedIds[0] !== undefined ? { primaryAmbitionId: seedIds[0] } : {}),
+      discoveredAmbitionIds: [...seedIds],
+      activeAmbitionIds: [...seedIds],
+      completedAmbitionIds: [],
+      failedAmbitionIds: []
+    });
+  }
+
   return [nextState, entityId];
 }

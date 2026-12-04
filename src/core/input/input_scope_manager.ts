@@ -167,11 +167,12 @@ export class InputScopeManager {
       return this.handleHelpOverlay(event, this.helpOverlayHook, isTextInput, overrides, activeRulesetId);
     }
 
-    // Main Menu / Selection / GameOver overlays manage their own component-local Escape & navigation
+    // Main Menu / Selection / GameOver / CampaignEnding overlays manage their own component-local Escape & navigation
     if (
       state.uiMode === UIMode.MainMenu ||
       state.uiMode === UIMode.RulesetSelect ||
       state.uiMode === UIMode.GameOver ||
+      state.uiMode === UIMode.CampaignEnding ||
       state.uiMode === UIMode.CampaignSelect
     ) {
       return false;

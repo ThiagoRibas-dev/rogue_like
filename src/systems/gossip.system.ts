@@ -1,3 +1,4 @@
+import { ITEM_LEGACY_RUMOR_RULE_ID } from '../constants/ending.constants.ts';
 import { DEFAULT_KNOWLEDGE_PROPAGATION_DELAY, MAX_PENDING_KNOWLEDGE_QUEUE } from '../constants/knowledge.constants.ts';
 import { MACRO_WORLD_RUMOR_RULE_ID } from '../constants/macro_world.constants.ts';
 import { DEED_GOSSIP_RUMOR_RULE_ID } from '../constants/social.constants.ts';
@@ -228,7 +229,10 @@ export function deliverPendingRumorsToArea(state: GameState, areaId: string): Ga
     if (item.deliveredAreas.includes(areaId)) continue;
 
     const rule = rules.find((r) => r.id === item.ruleId);
-    const isSystemRumor = item.ruleId === MACRO_WORLD_RUMOR_RULE_ID || item.ruleId === DEED_GOSSIP_RUMOR_RULE_ID;
+    const isSystemRumor =
+      item.ruleId === MACRO_WORLD_RUMOR_RULE_ID ||
+      item.ruleId === DEED_GOSSIP_RUMOR_RULE_ID ||
+      item.ruleId === ITEM_LEGACY_RUMOR_RULE_ID;
     if (!rule && !isSystemRumor) continue;
 
     const secretRecord = item.rumorItem.secretId ? nextState.socialSecrets?.[item.rumorItem.secretId] : undefined;
