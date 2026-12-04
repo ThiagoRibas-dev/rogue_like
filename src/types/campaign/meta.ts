@@ -522,7 +522,8 @@ export const LifeSimRulesConfigSchema = z
     intimacyMode: LifeSimIntimacyModeSchema.default('romantic_fade'),
     fertilityMode: LifeSimFertilityModeSchema.default('biological_simulation'),
     privacyMode: LifeSimPrivacyModeSchema.default('strict_spatial_los'),
-    autonomyMode: LifeSimAutonomyModeSchema.default('background_autonomous')
+    autonomyMode: LifeSimAutonomyModeSchema.default('background_autonomous'),
+    daysPerYear: z.number().int().positive().optional()
   })
   .strict()
   .describe('Life-Sim Intimacy, Privacy & Autonomy Rules');

@@ -953,5 +953,95 @@
     "category": "item",
     "color": "#eab308",
     "description": "Requires a DC 16 Wisdom check to shape or maintain."
+  },
+  "colonist": {
+    "category": "entity",
+    "color": "#f1c40f",
+    "description": "A settlement laborer executing designated work orders."
+  },
+  "farmer": {
+    "category": "entity",
+    "color": "#84cc16",
+    "description": "Homestead agricultural worker."
+  },
+  "species:human": {
+    "category": "entity",
+    "color": "#e2e8f0",
+    "description": "Human biological species lineage."
+  },
+  "trap": {
+    "category": "terrain",
+    "color": "#f59e0b",
+    "description": "Mechanical snare or hazard triggered by stepping onto its tile."
+  },
+  "snare": {
+    "category": "terrain",
+    "color": "#f59e0b",
+    "description": "Restraining snare loop designed to hold creatures without lethal force."
+  },
+  "nonlethal": {
+    "category": "physical",
+    "color": "#38bdf8",
+    "description": "Subdues or restrains targets without inflicting lethal wounds."
+  },
+  "creature:animal": {
+    "category": "entity",
+    "color": "#a3e635",
+    "description": "Living beast or domesticated animal sharing universal Actor rules."
+  },
+  "type:animal": {
+    "category": "entity",
+    "color": "#a3e635",
+    "description": "Natural animal creature type eligible for wild empathy and animal handling."
+  },
+  "species:wolf": {
+    "category": "entity",
+    "color": "#94a3b8",
+    "description": "Canine wolf species lineage."
+  },
+  "wild": {
+    "category": "entity",
+    "color": "#84cc16",
+    "description": "Undomesticated wild creature requiring taming or rearing."
+  },
+  "meat": {
+    "category": "item",
+    "color": "#ef4444",
+    "description": "Dried or fresh meat provisions."
+  },
+  "fruit": {
+    "category": "item",
+    "color": "#f43f5e",
+    "description": "Fresh orchard or berry fruit."
+  },
+  "edible": {
+    "category": "item",
+    "color": "#22c55e",
+    "description": "Safe to consume as food or beast feed."
+  },
+  "contraceptive": {
+    "category": "item",
+    "color": "#10b981",
+    "description": "Prevents biological conception while active."
+  },
+  "egg": {
+    "category": "item",
+    "color": "#fde68a",
+    "description": "Fertilized biological egg capable of hatching into a living creature."
+  },
+  "incubating": {
+    "category": "item",
+    "color": "#f59e0b",
+    "description": "Actively incubating toward hatching over in-world days."
+  },
+  "draconic": {
+    "category": "item",
+    "color": "#ef4444",
+    "description": "Infused with draconic heritage or dragonfire."
+  },
+  "haulable": {
+    "category": "item",
+    "color": "#95a5a6",
+    "description": "Loose item eligible for autonomous stockpile hauling."
   }
 }

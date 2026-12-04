@@ -448,5 +448,65 @@
     "category": "item",
     "color": "#cbd5e1",
     "description": "Raw fiber or woven cloth usable for tailoring and commerce."
+  },
+  "trap": {
+    "category": "terrain",
+    "color": "#f59e0b",
+    "description": "Mechanical snare or hazard triggered by stepping onto its tile."
+  },
+  "snare": {
+    "category": "terrain",
+    "color": "#f59e0b",
+    "description": "Restraining snare loop designed to hold creatures without lethal force."
+  },
+  "nonlethal": {
+    "category": "physical",
+    "color": "#38bdf8",
+    "description": "Subdues or restrains targets without inflicting lethal wounds."
+  },
+  "type:animal": {
+    "category": "entity",
+    "color": "#a3e635",
+    "description": "Natural animal creature type eligible for wild empathy and animal handling."
+  },
+  "species:wolf": {
+    "category": "entity",
+    "color": "#94a3b8",
+    "description": "Canine wolf species lineage."
+  },
+  "wild": {
+    "category": "entity",
+    "color": "#84cc16",
+    "description": "Undomesticated wild creature requiring taming or rearing."
+  },
+  "alchemical": {
+    "category": "item",
+    "color": "#2ecc71",
+    "description": "Alchemical or herbal preparation."
+  },
+  "potion": {
+    "category": "item",
+    "color": "#3498db",
+    "description": "Drinkable elixir, tonic, or potion."
+  },
+  "contraceptive": {
+    "category": "item",
+    "color": "#10b981",
+    "description": "Prevents biological conception while active."
+  },
+  "egg": {
+    "category": "item",
+    "color": "#fde68a",
+    "description": "Fertilized biological egg capable of hatching into a living creature."
+  },
+  "incubating": {
+    "category": "item",
+    "color": "#f59e0b",
+    "description": "Actively incubating toward hatching over in-world days."
+  },
+  "draconic": {
+    "category": "item",
+    "color": "#ef4444",
+    "description": "Infused with draconic heritage or dragonfire."
   }
 }

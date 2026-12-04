@@ -4,6 +4,7 @@ import type { EffectiveStats, HudVitalsDTO } from '../../types/ruleset.types.ts'
 import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { collectActiveDeityFavorBoons } from '../../systems/religion.system.ts';
+import { collectActiveLifeStageEffects } from '../../systems/lifecycle/age_stage.system.ts';
 import { collectActiveBondTacticalSynergies } from '../../systems/social/bond_synergies.ts';
 
 /** Default actor speed when ActorComponent is absent. */
@@ -99,6 +100,21 @@ export function computeClassicEffectiveStats(state: GameState, entityId: EntityI
     attackBonus += boonEntry.boon.classicAttackBonus;
     defenseBonus += boonEntry.boon.classicDefenseBonus;
     for (const mod of boonEntry.boon.statModifiers) {
+      if (mod.targetStat === 'attack') {
+        attackBonus += mod.value;
+      } else if (mod.targetStat === 'ac' || mod.targetStat === 'defense') {
+        defenseBonus += mod.value;
+      } else if (mod.targetStat === 'maxHp') {
+        maxHpBonus += mod.value;
+      } else if (mod.targetStat === 'speed') {
+        speedBonus += mod.value;
+      }
+    }
+  }
+
+  const lifeStageEffects = collectActiveLifeStageEffects(state, entityId);
+  if (lifeStageEffects) {
+    for (const mod of lifeStageEffects.statModifiers) {
       if (mod.targetStat === 'attack') {
         attackBonus += mod.value;
       } else if (mod.targetStat === 'ac' || mod.targetStat === 'defense') {

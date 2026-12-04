@@ -11,7 +11,7 @@ import { processNemesisSystem } from '../systems/nemesis.system.ts';
 import { processRivalries } from '../systems/rivalry.system.ts';
 import { processWorldEvents } from '../systems/world_events.system.ts';
 import { syncMacroWorldAtTurnBoundary } from '../systems/macro/macro_world_sync.ts';
-import { applyColonyAreaCatchUp } from '../systems/physics/chunk_catchup.ts';
+import { applyColonyAreaCatchUp, syncActiveActorsLifeCycleToTurn } from '../systems/physics/chunk_catchup.ts';
 import {
   LOCAL_NARRATIVE_TICK_INTERVAL,
   NEMESIS_EVALUATION_INTERVAL,
@@ -66,6 +66,7 @@ export function processTier2LocalCadence(state: GameState, didGlobalTurnAdvance:
     nextState = processPersonalitySystem(nextState);
     nextState = syncAllActorsNeedsToTurn(nextState, globalTurn);
     nextState = evaluateAllActorsPsychologyMood(nextState);
+    nextState = syncActiveActorsLifeCycleToTurn(nextState, globalTurn);
     nextState = applyColonyAreaCatchUp(nextState, nextState.currentAreaId);
   }
 

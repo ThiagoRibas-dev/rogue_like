@@ -328,7 +328,10 @@ function loadAndValidateZod(dir: string): { data?: CampaignData; errors: number;
     'lawProfiles',
     'deities',
     'policies',
-    'crops'
+    'crops',
+    'stageTables',
+    'speciesCompatibility',
+    'genders'
   ]);
 
   const keys = Object.keys(CampaignCategorySchemas) as (keyof CampaignData)[];

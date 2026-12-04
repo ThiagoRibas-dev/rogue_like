@@ -1,3 +1,4 @@
+import { MIN_BOND_STRENGTH, TAG_LIFECYCLE_CAPTURED } from '../../constants/lifecycle.constants.ts';
 import { rng } from '../../core/rng.ts';
 import type { GameState, EntityId } from '../../types/game-state.types.ts';
 import { UIMode } from '../../types/game-state.types.ts';
@@ -5,7 +6,16 @@ import type { GameEvent } from '../../types/events.types.ts';
 import { GameEventType } from '../../types/events.types.ts';
 import type { ConsequenceAction, RunScriptConsequenceFn } from '../../types/trigger.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
-import type { TrapComponent, DamageComponent, DamageInstance, PortalComponent } from '../../types/components.types.ts';
+import { getActiveRuleset } from '../../rulesets/registry.ts';
+import type {
+  ControllerLinkComponent,
+  TrapComponent,
+  DamageComponent,
+  DamageInstance,
+  PortalComponent,
+  StatusEffectsComponent,
+  TagsComponent
+} from '../../types/components.types.ts';
 import {
   getComponent,
   getEntitiesAtPosition,
@@ -14,8 +24,10 @@ import {
   resolveEntityDisplayName,
   isPlayerEntity
 } from '../../core/ecs.ts';
+import { updateControllerLink } from '../companion_commands.system.ts';
 import { processChangeAreaIntent } from '../map.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
+import { applyStatusEffect } from '../status-effect.system.ts';
 import { IntentType } from '../../types/intents/intent.enum.ts';
 import { isHostile } from '../../utils/faction.ts';
 import { systemicEntityConsequences } from './systemic_entity.ts';
@@ -63,7 +75,59 @@ export function processTraps(state: GameState, entityId: EntityId): GameState {
 
       const isPlayer = isPlayerEntity(nextState, entityId);
       const targetName = isPlayer ? 'You' : resolveEntityDisplayName(nextState, entityId, 'Something');
-      nextState = addMessage(nextState, `${targetName} triggered a trap!`, MessageLogCategory.System);
+
+      if (trap.captureProfile !== undefined) {
+        const profile = trap.captureProfile;
+        const rawTags =
+          (getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+        const activeStatuses =
+          (getComponent(nextState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)
+            ?.activeEffects ?? [];
+        const rulesetTags = getActiveRuleset(nextState).resolveActorEffectiveTags?.(nextState, entityId) ?? [];
+        const effectiveTagSet = new Set<string>([...rawTags, ...rulesetTags]);
+        for (const eff of activeStatuses) {
+          if (eff.grantedTags) {
+            for (const gt of eff.grantedTags) effectiveTagSet.add(gt);
+          }
+        }
+        const allowedOk =
+          !profile.allowedTargetTagsAny ||
+          profile.allowedTargetTagsAny.length === 0 ||
+          profile.allowedTargetTagsAny.some((t) => effectiveTagSet.has(t));
+        const excludedHit =
+          profile.excludedTargetTagsAny !== undefined &&
+          profile.excludedTargetTagsAny.some((t) => effectiveTagSet.has(t));
+
+        if (!allowedOk || excludedHit) {
+          continue;
+        }
+
+        nextState = applyStatusEffect(
+          nextState,
+          entityId,
+          profile.restraintStatusId,
+          profile.durationTurns,
+          trap.resetByEntityId,
+          undefined,
+          { grantedTags: [TAG_LIFECYCLE_CAPTURED] }
+        );
+        if (profile.bondPenaltyOnCapture !== undefined && profile.bondPenaltyOnCapture > 0) {
+          const link = getComponent(nextState, entityId, ComponentType.ControllerLink) as
+            ControllerLinkComponent | undefined;
+          if (link !== undefined) {
+            nextState = updateControllerLink(nextState, entityId, {
+              bondStrength: Math.max(MIN_BOND_STRENGTH, (link.bondStrength ?? 0) - profile.bondPenaltyOnCapture)
+            });
+          }
+        }
+        nextState = addMessage(
+          nextState,
+          `${targetName} is caught alive in a capture snare!`,
+          MessageLogCategory.System
+        );
+      } else {
+        nextState = addMessage(nextState, `${targetName} triggered a trap!`, MessageLogCategory.System);
+      }
 
       nextState = {
         ...nextState,

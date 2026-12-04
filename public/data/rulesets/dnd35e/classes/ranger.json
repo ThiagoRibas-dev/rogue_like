@@ -158,7 +158,16 @@
         "id": "wild_empathy",
         "name": "Wild Empathy",
         "category": "ex",
-        "description": "Use body language and vocalizations to improve the attitude of an animal."
+        "description": "Use body language and vocalizations to improve the attitude of an animal.",
+        "grantedTags": [
+          "capability:wild_empathy"
+        ],
+        "scalingPoolContribution": {
+          "poolId": "wild_empathy_effective_level",
+          "multiplier": 1,
+          "offset": 0,
+          "minClassLevel": 1
+        }
       },
       "favored_enemy_2": {
         "id": "favored_enemy_2",

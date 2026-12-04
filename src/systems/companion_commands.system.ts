@@ -102,6 +102,9 @@ export interface ControllerLinkUpdatePatch {
   readonly lastSpurTurn?: number | null | undefined;
   readonly activeMountCoverMode?: MountCoverMode | undefined;
   readonly followsAcrossAreas?: boolean | null | undefined;
+  readonly bondStrength?: number | undefined;
+  readonly domesticated?: boolean | undefined;
+  readonly careNeedIds?: ReadonlyArray<string> | undefined;
 }
 
 /**
@@ -180,6 +183,9 @@ export function updateControllerLink(
       : patch.followsAcrossAreas !== undefined
         ? patch.followsAcrossAreas
         : existing?.followsAcrossAreas;
+  const bondStrength = patch.bondStrength !== undefined ? patch.bondStrength : existing?.bondStrength;
+  const domesticated = patch.domesticated !== undefined ? patch.domesticated : existing?.domesticated;
+  const careNeedIds = patch.careNeedIds !== undefined ? patch.careNeedIds : existing?.careNeedIds;
 
   const nextLink: ControllerLinkComponent = {
     type: ComponentType.ControllerLink,
@@ -202,7 +208,10 @@ export function updateControllerLink(
     ...(consecutiveSpurRounds !== undefined ? { consecutiveSpurRounds } : {}),
     ...(lastSpurTurn !== undefined ? { lastSpurTurn } : {}),
     ...(activeMountCoverMode !== undefined ? { activeMountCoverMode } : {}),
-    ...(followsAcrossAreas !== undefined ? { followsAcrossAreas } : {})
+    ...(followsAcrossAreas !== undefined ? { followsAcrossAreas } : {}),
+    ...(bondStrength !== undefined ? { bondStrength } : {}),
+    ...(domesticated !== undefined ? { domesticated } : {}),
+    ...(careNeedIds !== undefined ? { careNeedIds } : {})
   };
 
   return addComponent(state, entityId, nextLink);

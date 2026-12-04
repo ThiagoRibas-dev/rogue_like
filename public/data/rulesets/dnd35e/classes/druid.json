@@ -428,7 +428,16 @@
         "id": "wild_empathy",
         "name": "Wild Empathy",
         "category": "ex",
-        "description": "Use body language and vocalizations to improve the attitude of an animal."
+        "description": "Use body language and vocalizations to improve the attitude of an animal.",
+        "grantedTags": [
+          "capability:wild_empathy"
+        ],
+        "scalingPoolContribution": {
+          "poolId": "wild_empathy_effective_level",
+          "multiplier": 1,
+          "offset": 0,
+          "minClassLevel": 1
+        }
       },
       "wild_shape_large": {
         "id": "wild_shape_large",
@@ -458,7 +467,19 @@
         "id": "timeless_body",
         "name": "Timeless Body",
         "category": "ex",
-        "description": "No longer take ability score penalties for aging and cannot be magically aged."
+        "description": "No longer take ability score penalties for aging and cannot be magically aged.",
+        "ruleOverrides": [
+          {
+            "id": "timeless_body_freeze_aging",
+            "ruleKey": "freeze_aging_penalties",
+            "value": true
+          },
+          {
+            "id": "timeless_body_immune_magical_aging",
+            "ruleKey": "immune_magical_aging",
+            "value": true
+          }
+        ]
       },
       "wild_shape_huge": {
         "id": "wild_shape_huge",

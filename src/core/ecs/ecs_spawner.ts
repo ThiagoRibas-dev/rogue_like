@@ -25,7 +25,9 @@ import { createNeedsComponentForActor } from '../../systems/psychology/needs.sys
 import { generateActorPreferences } from '../../systems/psychology/preferences.system.ts';
 import { buildInitialLaborProfile } from '../../systems/labor/job_registry.ts';
 import { registerWorkshop } from '../../systems/labor/workshop.system.ts';
+import { createLifeCycleComponentForActor } from '../../systems/lifecycle/age_stage.system.ts';
 import { bindActorSchedulePlaces } from '../../systems/schedule.system.ts';
+import { TAG_PREFIX_SPECIES } from '../../constants/lifecycle.constants.ts';
 import {
   DEFAULT_MAX_SATIATION,
   FacetBindingKey,
@@ -88,7 +90,8 @@ export function spawnEntity(
         type: ComponentType.Trap,
         triggerId: template.trap.triggerId,
         triggered: false,
-        canReset: template.trap.canReset ?? true
+        canReset: template.trap.canReset ?? true,
+        ...(template.trap.captureProfile !== undefined ? { captureProfile: template.trap.captureProfile } : {})
       });
     }
 
@@ -515,6 +518,32 @@ export function spawnEntity(
       readyYieldByVerb,
       lastUpdatedTurn: spawnTurn
     });
+  }
+
+  if (template.lifeCycle !== undefined && getComponent(nextState, entityId, ComponentType.LifeCycle) === undefined) {
+    const lcSpec = template.lifeCycle;
+    const lifeCycleComp = createLifeCycleComponentForActor(nextState, lcSpec.stageTableId, {
+      ...(lcSpec.initialStageId !== undefined ? { initialStageId: lcSpec.initialStageId } : {}),
+      ...(lcSpec.initialAgeDays !== undefined ? { initialAgeDays: lcSpec.initialAgeDays } : {}),
+      ...(lcSpec.initialAgeYears !== undefined ? { initialAgeYears: lcSpec.initialAgeYears } : {}),
+      ...(lcSpec.lifespanDaysOverride !== undefined ? { lifespanDaysOverride: lcSpec.lifespanDaysOverride } : {}),
+      ...(lcSpec.genderId !== undefined ? { genderId: lcSpec.genderId } : {})
+    });
+    nextState = addComponent(nextState, entityId, lifeCycleComp);
+
+    if (lcSpec.speciesTag !== undefined) {
+      const spTag = lcSpec.speciesTag.startsWith(TAG_PREFIX_SPECIES)
+        ? lcSpec.speciesTag
+        : `${TAG_PREFIX_SPECIES}${lcSpec.speciesTag}`;
+      const existingTags =
+        (getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+      if (!existingTags.includes(spTag)) {
+        nextState = addComponent(nextState, entityId, {
+          type: ComponentType.Tags,
+          tags: [...existingTags, spTag]
+        });
+      }
+    }
   }
 
   return [nextState, entityId];

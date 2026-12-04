@@ -9,6 +9,10 @@ import {
   PUSH_ANIMAL_DURATION_TURNS,
   TRICK_SLOTS_PER_INT_POINT
 } from '../../constants/command_authority.constants.ts';
+import {
+  DEFAULT_BEAST_CARE_NEED_IDS,
+  REARED_BEAST_INITIAL_BOND_STRENGTH
+} from '../../constants/lifecycle.constants.ts';
 import { getComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
 import { rng } from '../../core/rng.ts';
 import { updateControllerLink } from '../../systems/companion_commands.system.ts';
@@ -649,7 +653,10 @@ export function rearWildCreatureCheck(
       controllerEntityId: leaderId,
       role: 'companion',
       tags: [...new Set([...(existingLink?.tags ?? []), 'tamed_beast', 'domestic_beast'])],
-      stance: existingLink?.stance ?? 'defensive'
+      stance: existingLink?.stance ?? 'defensive',
+      domesticated: true,
+      bondStrength: Math.max(existingLink?.bondStrength ?? 0, REARED_BEAST_INITIAL_BOND_STRENGTH),
+      careNeedIds: existingLink?.careNeedIds ?? DEFAULT_BEAST_CARE_NEED_IDS
     });
   }
   const msg = `Rear Wild Creature (${targetName}, ${hd} HD): d20(${roll}) + ${ctx.effectiveTrainModifier} = ${total} vs DC ${dc} — ${success ? 'SUCCESS (Domesticated!)' : 'FAILURE (Cannot try again)'}.`;

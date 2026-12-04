@@ -3944,6 +3944,27 @@
     "antiPatterns": [
       "Never apply Armor Check Penalty to standard Ride checks (SRD footnote applies ACP specifically to Fast Mount/Dismount), and never leak activeMountCoverMode 'cover' across dismounts without revoking the Cover AC StatModifier."
     ]
+  },
+  "src/rulesets/dnd35e/lifecycle_resolver.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "D&D 3.5e Cartridge SPOC implementing RulesetContract life-cycle, PHB aging stage lookup, Timeless Body override inspection, weighted crossbreeding template synthesis, and declarative Wild Empathy / Handle Animal taming resolution.",
+    "canonicalEntryPoints": [
+      "resolveDnD35eLifeStageTable",
+      "resolveDnD35eSpeciesCompatibilityRules",
+      "hasDnD35eActiveRuleOverride",
+      "resolveDnD35eActorEffectiveTags",
+      "resolveDnD35eReproductionParams",
+      "onDnD35eOffspringSynthesized",
+      "resolveDnD35eTamingCheck"
+    ],
+    "ownershipBoundary": {
+      "includes": "D&D 3.5e RulesetContract hooks for stage_tables.json, species_compatibility.json, Timeless Body live override queries, DAG effective-tag projection, non-destructive hybrid template application on offspring, and Wild Empathy / Handle Animal rearing delegation.",
+      "excludes": "Generic ECS aging/gestation/egg incubation math (owned by Tier 1 age_stage.system.ts, reproduction.system.ts, and gestation_egg.system.ts) or Handle Animal core math (owned by handle_animal_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never branch on Druid/Ranger/Totemist class IDs for Wild Empathy; read declarative scalingPoolContribution ('wild_empathy_effective_level') and capability:wild_empathy tags."
+    ]
   }
 }
 

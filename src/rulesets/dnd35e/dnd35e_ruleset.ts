@@ -118,6 +118,15 @@ import {
 } from './magic/incarnum.ts';
 import { collectDnD35eSpellSubTargetCandidates } from './magic/spell_subtarget.ts';
 import { syncActorResourcePoolsComponent } from './level_ledger.ts';
+import {
+  hasDnD35eActiveRuleOverride,
+  onDnD35eOffspringSynthesized,
+  resolveDnD35eActorEffectiveTags,
+  resolveDnD35eLifeStageTable,
+  resolveDnD35eReproductionParams,
+  resolveDnD35eSpeciesCompatibilityRules,
+  resolveDnD35eTamingCheck
+} from './lifecycle_resolver.ts';
 import { spawnArcaneCasterSpellbookLoot } from './magic/spellbook_loot.ts';
 import { DND35E_SYSTEM_CONTENT_FILES } from './system_content_files.ts';
 import { getDnD35SystemContent, parseDnD35SystemContent } from './types/dnd35e_system.types.ts';
@@ -797,5 +806,12 @@ export const dnd35eRulesetContract: RulesetContract = {
     return getDnD35SystemContent(state.campaign)?.deities[deityId];
   },
   resolveCommandAuthority: resolveDnD35eCommandAuthority,
-  resolveCommandAuthorityProfile: resolveDnD35eCommandAuthorityProfile
+  resolveCommandAuthorityProfile: resolveDnD35eCommandAuthorityProfile,
+  resolveLifeStageTable: resolveDnD35eLifeStageTable,
+  resolveSpeciesCompatibilityRules: resolveDnD35eSpeciesCompatibilityRules,
+  resolveReproductionParams: resolveDnD35eReproductionParams,
+  onOffspringSynthesized: onDnD35eOffspringSynthesized,
+  resolveTamingCheck: resolveDnD35eTamingCheck,
+  hasActiveRuleOverride: hasDnD35eActiveRuleOverride,
+  resolveActorEffectiveTags: resolveDnD35eActorEffectiveTags
 };

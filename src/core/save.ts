@@ -33,11 +33,13 @@ import {
   type InventoryComponent,
   type ItemComponent,
   type LaborProfileComponent,
+  type LifeCycleComponent,
   type MemoryComponent,
   type ScheduleComponent,
   type ShopComponent
 } from '../types/components.types.ts';
 import type { ColonySimulationState } from '../types/colony.types.ts';
+import type { HouseholdRecord } from '../types/lifecycle.types.ts';
 import { CHUNK_DIRTY_PERSIST } from '../constants/world_chunk.constants.ts';
 import { DEFAULT_ZOOM_LEVEL } from '../constants/display.constants.ts';
 import { DEFAULT_GLOBAL_DRAMA_BUDGET } from '../constants/pacing.constants.ts';
@@ -49,6 +51,7 @@ import {
 } from '../constants/save.constants.ts';
 import { collectDeceasedArchiveEntityIds, pruneDeceasedArchiveOnSave } from '../systems/deceased_archive.system.ts';
 import { collectBountyEntityIds, pruneBountiesOnSave } from '../systems/crime.system.ts';
+import { pruneHouseholdsOnSave } from '../systems/social/household.system.ts';
 import { collectSecretsAndHooksEntityIds, pruneSecretsAndHooksOnSave } from '../systems/social/secrets_hooks.system.ts';
 import { collectSocialGraphEntityIds, pruneSocialGraphOnSave } from '../systems/social/social_graph.system.ts';
 
@@ -308,6 +311,36 @@ function collectColonyStateRefs(
   }
 }
 
+function collectLifeCycleRefsFromComponents(
+  comps: Readonly<Record<string, unknown>> | undefined,
+  pushRef: (id: EntityId | undefined) => void
+): void {
+  if (!comps) return;
+  const lc = comps[ComponentType.LifeCycle] as LifeCycleComponent | undefined;
+  if (!lc) return;
+  if (lc.gestation?.partnerEntityId !== undefined) {
+    pushRef(lc.gestation.partnerEntityId);
+  }
+  if (lc.eggIncubation) {
+    for (const parentId of lc.eggIncubation.parentEntityIds) {
+      pushRef(parentId);
+    }
+  }
+}
+
+function collectHouseholdRefs(
+  households: Readonly<Record<string, HouseholdRecord>> | undefined,
+  pushRef: (id: EntityId | undefined) => void
+): void {
+  if (!households) return;
+  for (const hh of Object.values(households)) {
+    pushRef(hh.headEntityId);
+    pushRef(hh.formerHeadEntityId);
+    for (const memberId of hh.memberEntityIds) pushRef(memberId);
+    for (const animalId of hh.livestockEntityIds) pushRef(animalId);
+  }
+}
+
 const laborJobEntityRefCollector: ExtraEntityRefCollector = (state, entityId): ReadonlyArray<EntityId> => {
   const refs: EntityId[] = [];
   const pushRef = (id: EntityId | undefined): void => {
@@ -316,6 +349,7 @@ const laborJobEntityRefCollector: ExtraEntityRefCollector = (state, entityId): R
   const comps = state.components.get(entityId);
   collectLaborJobRefsFromComponents(comps, pushRef);
   collectSchedulePlaceRefsFromComponents(comps, pushRef);
+  collectLifeCycleRefsFromComponents(comps, pushRef);
   return refs;
 };
 
@@ -331,11 +365,13 @@ function collectExtraReferencedEntityIds(state: Readonly<GameState>): ReadonlyAr
     for (const comps of area.components.values()) {
       collectLaborJobRefsFromComponents(comps, pushRef);
       collectSchedulePlaceRefsFromComponents(comps, pushRef);
+      collectLifeCycleRefsFromComponents(comps, pushRef);
     }
   }
   for (const record of state.persistentEntities.values()) {
     collectLaborJobRefsFromComponents(record.components, pushRef);
     collectSchedulePlaceRefsFromComponents(record.components, pushRef);
+    collectLifeCycleRefsFromComponents(record.components, pushRef);
   }
 
   return refs;
@@ -394,6 +430,11 @@ export function pruneOrphanEntities(state: GameState): GameState {
   if (prunedBounties !== prunedState.bounties) {
     const { bounties: _oldBounties, ...restPruned } = prunedState;
     prunedState = prunedBounties ? { ...restPruned, bounties: prunedBounties } : restPruned;
+  }
+  const prunedHouseholds = pruneHouseholdsOnSave(prunedState.households, reachable);
+  if (prunedHouseholds !== prunedState.households) {
+    const { households: _oldHouseholds, ...restPrunedHh } = prunedState;
+    prunedState = prunedHouseholds ? { ...restPrunedHh, households: prunedHouseholds } : restPrunedHh;
   }
   return prunedState;
 }
@@ -502,7 +543,10 @@ export function serializeGameState(state: GameState): SerializedGameState {
     ...(sanitized.socialHooks && Object.keys(sanitized.socialHooks).length > 0
       ? { socialHooks: sanitized.socialHooks }
       : {}),
-    ...(sanitized.bounties && Object.keys(sanitized.bounties).length > 0 ? { bounties: sanitized.bounties } : {})
+    ...(sanitized.bounties && Object.keys(sanitized.bounties).length > 0 ? { bounties: sanitized.bounties } : {}),
+    ...(sanitized.households && Object.keys(sanitized.households).length > 0
+      ? { households: sanitized.households }
+      : {})
   };
 }
 
@@ -558,17 +602,21 @@ function computeSafeNextEntityId(
   for (const [, comps] of sState.components) {
     collectLaborJobRefsFromComponents(comps, recordOptionalId);
     collectSocialGraphEntityIds(comps, recordOptionalId);
+    collectLifeCycleRefsFromComponents(comps, recordOptionalId);
   }
   for (const area of rehydratedAreas.values()) {
     for (const comps of area.components.values()) {
       collectLaborJobRefsFromComponents(comps, recordOptionalId);
       collectSocialGraphEntityIds(comps, recordOptionalId);
+      collectLifeCycleRefsFromComponents(comps, recordOptionalId);
     }
   }
   for (const rec of rehydratedPersistentEntities.values()) {
     collectLaborJobRefsFromComponents(rec.components, recordOptionalId);
     collectSocialGraphEntityIds(rec.components, recordOptionalId);
+    collectLifeCycleRefsFromComponents(rec.components, recordOptionalId);
   }
+  collectHouseholdRefs(sState.households, recordOptionalId);
   collectDeceasedArchiveEntityIds(sState.deceasedActors, recordOptionalId);
   collectSecretsAndHooksEntityIds(sState.socialSecrets, sState.socialHooks, recordOptionalId);
   for (const id of collectBountyEntityIds(sState.bounties)) {
@@ -917,7 +965,8 @@ export function deserializeGameState(
       ? { socialSecrets: sState.socialSecrets }
       : {}),
     ...(sState.socialHooks && Object.keys(sState.socialHooks).length > 0 ? { socialHooks: sState.socialHooks } : {}),
-    ...(sState.bounties && Object.keys(sState.bounties).length > 0 ? { bounties: sState.bounties } : {})
+    ...(sState.bounties && Object.keys(sState.bounties).length > 0 ? { bounties: sState.bounties } : {}),
+    ...(sState.households && Object.keys(sState.households).length > 0 ? { households: sState.households } : {})
   };
 
   setTelemetryStore(stateWithoutIndex.telemetry);

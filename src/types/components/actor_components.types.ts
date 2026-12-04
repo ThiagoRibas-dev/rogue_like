@@ -6,6 +6,7 @@ import type { LaborKind, VoxelCoord } from '../colony.types.ts';
 import type { UtilityConsiderationKind, WeekdayKind } from '../../constants/schedule.constants.ts';
 import type { DeedReactionRule } from '../campaign/social.ts';
 import type { CompanionGambitRule, MountCoverMode, MountSaddleKind } from '../command_authority.types.ts';
+import type { EggIncubationRecord, GestationRecord } from '../lifecycle.types.ts';
 
 /**
  * Tag component indicating that the entity is the player.
@@ -503,8 +504,9 @@ export interface InteractionScoreComponent {
  */
 export type CompanionStance = 'aggressive' | 'defensive' | 'passive' | 'hold';
 
-/** Canonical controlled-actor relationship role (`'companion' | 'livestock' | 'resident' | 'retainer'`). */
-export type ControllerLinkRole = 'companion' | 'livestock' | 'resident' | 'retainer';
+/** Canonical controlled-actor relationship role (`'companion' | 'livestock' | 'resident' | 'retainer' | 'mount' | 'guard' | 'laborer' | 'pet'`). */
+export type ControllerLinkRole =
+  'companion' | 'livestock' | 'resident' | 'retainer' | 'mount' | 'guard' | 'laborer' | 'pet';
 
 /**
  * Component linking an entity to its controller/master (minions, companions, familiars, eidolons, summons, party members, livestock).
@@ -542,6 +544,12 @@ export interface ControllerLinkComponent {
   readonly activeMountCoverMode?: MountCoverMode | undefined;
   /** Explicit per-entity area-transition follow override (`false` keeps livestock/residents in their assigned area). */
   readonly followsAcrossAreas?: boolean | undefined;
+  /** Domestication / handler trust gauge (`0..100`) raised by feeding, soothing, Wild Empathy, and rearing (`M212`). */
+  readonly bondStrength?: number | undefined;
+  /** True once a wild or juvenile beast has been fully domesticated (`M212`). */
+  readonly domesticated?: boolean | undefined;
+  /** Care need IDs (`satiation`, `shelter`, etc.) monitored during juvenile domestication and husbandry (`M212`). */
+  readonly careNeedIds?: ReadonlyArray<string> | undefined;
 }
 
 /**
@@ -876,4 +884,24 @@ export interface HusbandryComponent {
   /** Ready flag per yield verb indicating an active physical harvest is currently available on the actor. */
   readonly readyYieldByVerb: Readonly<Record<string, boolean>>;
   readonly lastUpdatedTurn: number;
+}
+
+/**
+ * Tier 1 Console biological lifecycle component tracking birth turn, species stage table,
+ * configurable gender ID, non-destructive life stage, *Timeless Body* penalty lock, live gestation,
+ * or incubating egg payload (`M212`).
+ */
+export interface LifeCycleComponent {
+  readonly type: ComponentType.LifeCycle;
+  readonly birthTurn: number;
+  readonly stageTableId: string;
+  readonly currentStageId: string;
+  /** Optional configured gender ID from `campaign.genders` (projected as `gender:<id>` semantic tag). */
+  readonly genderId?: string | undefined;
+  readonly lifespanDays?: number | undefined;
+  /** Stage ID at which physical aging penalties were frozen by a `freeze_aging_penalties` rule override (SRD *Timeless Body*). */
+  readonly agingPenaltiesLockedAtStageId?: string | undefined;
+  readonly gestation?: GestationRecord | undefined;
+  readonly eggIncubation?: EggIncubationRecord | undefined;
+  readonly lastSyncedTurn?: number | undefined;
 }

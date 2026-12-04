@@ -405,7 +405,19 @@
         "id": "timeless_body",
         "name": "Timeless Body",
         "category": "ex",
-        "description": "No longer take ability score penalties for aging and cannot be magically aged."
+        "description": "No longer take ability score penalties for aging and cannot be magically aged.",
+        "ruleOverrides": [
+          {
+            "id": "timeless_body_freeze_aging",
+            "ruleKey": "freeze_aging_penalties",
+            "value": true
+          },
+          {
+            "id": "timeless_body_immune_magical_aging",
+            "ruleKey": "immune_magical_aging",
+            "value": true
+          }
+        ]
       },
       "tongue_of_the_sun_and_moon": {
         "id": "tongue_of_the_sun_and_moon",

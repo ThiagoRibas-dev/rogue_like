@@ -62,6 +62,9 @@ export function normalizeInstalledCampaignData(installedCampaign: CampaignData):
     deities: installedCampaign.deities ?? {},
     policies: installedCampaign.policies ?? {},
     crops: installedCampaign.crops ?? {},
+    stageTables: installedCampaign.stageTables ?? {},
+    speciesCompatibility: installedCampaign.speciesCompatibility ?? {},
+    genders: installedCampaign.genders ?? {},
     triggerBuckets: buildTriggerBuckets(installedCampaign.triggers)
   };
   const parsedInstalled = CampaignDataSchema.safeParse(normalizedInput);
@@ -156,7 +159,10 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
     'law_profiles.json',
     'deities.json',
     'policies.json',
-    'crops.json'
+    'crops.json',
+    'stage_tables.json',
+    'species_compatibility.json',
+    'genders.json'
   ] as const;
 
   try {
@@ -219,7 +225,10 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       lawProfiles,
       deities,
       policies,
-      crops
+      crops,
+      stageTables,
+      speciesCompatibility,
+      genders
     ] = await Promise.all([
       parseOptionalResponse(optionalResponses[0]!, 'knowledge_propagation.json', []),
       parseOptionalResponse(optionalResponses[1]!, 'rumor_propagation.json', []),
@@ -238,7 +247,10 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       parseOptionalResponse(optionalResponses[14]!, 'law_profiles.json', {}),
       parseOptionalResponse(optionalResponses[15]!, 'deities.json', {}),
       parseOptionalResponse(optionalResponses[16]!, 'policies.json', {}),
-      parseOptionalResponse(optionalResponses[17]!, 'crops.json', {})
+      parseOptionalResponse(optionalResponses[17]!, 'crops.json', {}),
+      parseOptionalResponse(optionalResponses[18]!, 'stage_tables.json', {}),
+      parseOptionalResponse(optionalResponses[19]!, 'species_compatibility.json', {}),
+      parseOptionalResponse(optionalResponses[20]!, 'genders.json', {})
     ]);
 
     const rulesetId =
@@ -295,6 +307,9 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       deities,
       policies,
       crops,
+      stageTables,
+      speciesCompatibility,
+      genders,
       knowledgePropagation,
       rumorPropagation,
       nemesisHierarchies,

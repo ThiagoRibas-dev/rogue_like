@@ -106,6 +106,7 @@
     "bg": "transparent",
     "category": "consumable",
     "weight": 1,
+    "tags": ["food", "meat", "edible"],
     "consumable": {
       "effectId": "food_ration",
       "charges": 1
@@ -122,6 +123,7 @@
     "bg": "transparent",
     "category": "consumable",
     "weight": 1,
+    "tags": ["food", "fruit", "edible"],
     "consumable": {
       "effectId": "apple",
       "charges": 1
@@ -706,5 +708,51 @@
       "maxHpBonus": 0,
       "carryBonus": 0
     }
+  },
+  "contraceptive_tonic": {
+    "spriteId": "item_red_potion",
+    "id": "contraceptive_tonic",
+    "name": "Herbal Contraceptive Tonic",
+    "unidentifiedName": "Herbal Draught",
+    "description": "A bitter herbal draught that prevents biological conception while active.",
+    "glyph": "!",
+    "fg": "#10b981",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 0.5,
+    "baseValue": 30,
+    "tags": ["alchemical", "potion", "contraceptive"],
+    "consumable": {
+      "effectId": "contraceptive_dose",
+      "charges": 1
+    }
+  },
+  "fertilized_egg": {
+    "spriteId": "item_apple",
+    "id": "fertilized_egg",
+    "name": "Fertilized Egg",
+    "unidentifiedName": "Warm Egg",
+    "description": "A warm fertilized egg incubating toward hatching.",
+    "glyph": "o",
+    "fg": "#fde68a",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.5,
+    "baseValue": 25,
+    "tags": ["egg", "incubating", "haulable"]
+  },
+  "dragon_egg": {
+    "spriteId": "item_apple",
+    "id": "dragon_egg",
+    "name": "Draconic Egg",
+    "unidentifiedName": "Scaled Egg",
+    "description": "A heavy, warm, leathery scaled egg radiating latent draconic heat.",
+    "glyph": "0",
+    "fg": "#ef4444",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 10,
+    "baseValue": 500,
+    "tags": ["egg", "incubating", "draconic", "haulable"]
   }
 }

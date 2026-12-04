@@ -1,3 +1,4 @@
+import { CAUSE_OF_DEATH_OLD_AGE } from '../constants/lifecycle.constants.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { UIMode } from '../types/game-state.types.ts';
 import { GameEventType, type GameEvent } from '../types/events.types.ts';
@@ -49,6 +50,7 @@ import {
 } from './deceased_archive.system.ts';
 import { releaseAllWorkerReservations } from './labor/job_blackboard.ts';
 import { pruneDeadActorFromColonyRoles } from './labor/settlement.system.ts';
+import { pruneDeadActorFromHouseholds } from './social/household.system.ts';
 import { recordSocialTargetDeath } from './social/social_graph.system.ts';
 
 /**
@@ -130,11 +132,13 @@ export function processDeathSystem(state: GameState): GameState {
     };
 
     if (isPlayer) {
-      let causeText = 'slain';
-      if (deathComp.causeOfDeath) {
-        causeText = `killed by a ${deathComp.causeOfDeath}`;
-      }
-      nextState = addMessage(nextState, `Game Over! You have been ${causeText}.`, MessageLogCategory.CombatDeath);
+      const gameOverMsg =
+        deathComp.causeOfDeath === CAUSE_OF_DEATH_OLD_AGE
+          ? 'Game Over! You have passed away of old age.'
+          : deathComp.causeOfDeath
+            ? `Game Over! You have been killed by a ${deathComp.causeOfDeath}.`
+            : 'Game Over! You have been slain.';
+      nextState = addMessage(nextState, gameOverMsg, MessageLogCategory.CombatDeath);
 
       if (resolvedKillerId !== undefined) {
         const killerNemesis = getComponent(nextState, resolvedKillerId, ComponentType.Nemesis) as
@@ -151,6 +155,7 @@ export function processDeathSystem(state: GameState): GameState {
         }
       }
 
+      nextState = pruneDeadActorFromHouseholds(nextState, entityId);
       nextState = { ...nextState, isGameOver: true, uiMode: UIMode.GameOver };
       deleteSave(); // Enforce permadeath
     } else {
@@ -431,9 +436,10 @@ export function processDeathSystem(state: GameState): GameState {
         });
       }
 
-      // Clean up orphaned non-dropped items, worker reservations, and settlement/pasture roles before stripping entity
+      // Clean up orphaned non-dropped items, worker reservations, and settlement/pasture/household roles before stripping entity
       nextState = releaseAllWorkerReservations(nextState, entityId);
       nextState = pruneDeadActorFromColonyRoles(nextState, entityId);
+      nextState = pruneDeadActorFromHouseholds(nextState, entityId);
       nextState = cleanupDeadEntityOrphans(nextState, entityId);
 
       // Strip the dead entity from the world

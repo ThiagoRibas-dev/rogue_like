@@ -1,6 +1,10 @@
 import { addComponent, getComponent, removeComponent, spawnItem } from '../../../core/ecs.ts';
 import { DEFAULT_ACTOR_INVENTORY_CAPACITY } from '../../../core/ecs/ecs_spawner_equipment.ts';
 import { resolveCurrencyConfig, toBaseUnits } from '../../../systems/currency.system.ts';
+import {
+  createLifeCycleComponentForActor,
+  resolveLifeStageTable
+} from '../../../systems/lifecycle/age_stage.system.ts';
 import { upsertActorReligion } from '../../../systems/religion.system.ts';
 import {
   ComponentType,
@@ -454,6 +458,18 @@ export function applyCharacterCreationToPlayer(
   runningState = syncActorCompanionsAndFamiliars(runningState, entityId);
   runningState = evaluateActorAlignmentInvariants(runningState, entityId);
   runningState = evaluateActorGearInvariants(runningState, entityId);
+
+  if (getComponent(runningState, entityId, ComponentType.LifeCycle) === undefined) {
+    const isExternalRhdTier = raceDef.rhdProgression?.tiers !== undefined && raceDef.rhdProgression.tiers.length > 0;
+    const candidateStageTableId = isExternalRhdTier ? 'dragon_external' : draft.raceId;
+    if (resolveLifeStageTable(runningState, candidateStageTableId) !== undefined) {
+      runningState = addComponent(
+        runningState,
+        entityId,
+        createLifeCycleComponentForActor(runningState, candidateStageTableId)
+      );
+    }
+  }
 
   const fighter = getComponent(runningState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
   if (!fighter) return runningState;

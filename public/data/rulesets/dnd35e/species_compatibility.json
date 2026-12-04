@@ -1,0 +1,424 @@
+{
+  "human_same": {
+    "id": "human_same",
+    "speciesA": "human",
+    "speciesB": "human",
+    "compatible": true,
+    "baseConceptionChance": 0.25,
+    "birthMode": "live",
+    "gestationDays": 90,
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "human_child",
+        "weight": 100,
+        "templateId": "homestead_farmer",
+        "raceId": "human",
+        "speciesTag": "human",
+        "stageTableId": "human",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "human_elf_hybrid": {
+    "id": "human_elf_hybrid",
+    "speciesA": "human",
+    "speciesB": "elf",
+    "compatible": true,
+    "baseConceptionChance": 0.22,
+    "birthMode": "live",
+    "gestationDays": 95,
+    "genderMatrix": [
+      {
+        "id": "female_human_male_elf",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      },
+      {
+        "id": "male_human_female_elf",
+        "gendersA": ["male"],
+        "gendersB": ["female"],
+        "carrierSlot": "B"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "half_elf_child",
+        "weight": 80,
+        "templateId": "homestead_farmer",
+        "raceId": "half_elf",
+        "speciesTag": "half_elf",
+        "stageTableId": "half_elf",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      },
+      {
+        "id": "human_heritage_child",
+        "weight": 10,
+        "templateId": "homestead_farmer",
+        "raceId": "human",
+        "speciesTag": "human",
+        "stageTableId": "human",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      },
+      {
+        "id": "elf_heritage_child",
+        "weight": 10,
+        "templateId": "homestead_farmer",
+        "raceId": "elf",
+        "speciesTag": "elf",
+        "stageTableId": "elf",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "human_orc_hybrid": {
+    "id": "human_orc_hybrid",
+    "speciesA": "human",
+    "speciesB": "orc",
+    "compatible": true,
+    "baseConceptionChance": 0.25,
+    "birthMode": "live",
+    "gestationDays": 85,
+    "genderMatrix": [
+      {
+        "id": "female_human_male_orc",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      },
+      {
+        "id": "male_human_female_orc",
+        "gendersA": ["male"],
+        "gendersB": ["female"],
+        "carrierSlot": "B"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "half_orc_child",
+        "weight": 85,
+        "templateId": "homestead_farmer",
+        "raceId": "half_orc",
+        "speciesTag": "half_orc",
+        "stageTableId": "half_orc",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      },
+      {
+        "id": "human_child",
+        "weight": 15,
+        "templateId": "homestead_farmer",
+        "raceId": "human",
+        "speciesTag": "human",
+        "stageTableId": "human",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "red_dragon_humanoid_hybrid": {
+    "id": "red_dragon_humanoid_hybrid",
+    "speciesA": "dragon_red",
+    "speciesB": "type:humanoid",
+    "compatible": true,
+    "baseConceptionChance": 0.2,
+    "birthMode": "egg",
+    "gestationDays": 2,
+    "layingDays": 2,
+    "incubationDays": 30,
+    "eggItemId": "dragon_egg",
+    "genderMatrix": [
+      {
+        "id": "female_dragon_male_humanoid",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A",
+        "birthMode": "egg"
+      },
+      {
+        "id": "male_dragon_female_humanoid",
+        "gendersA": ["male"],
+        "gendersB": ["female"],
+        "carrierSlot": "B",
+        "birthMode": "egg"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "half_dragon_red_hatchling",
+        "weight": 100,
+        "templateId": "homestead_farmer",
+        "raceId": "human",
+        "speciesTag": "human",
+        "stageTableId": "human",
+        "appliedTemplateIds": ["half_dragon_red"],
+        "grantedTags": ["heritage:draconic"]
+      }
+    ]
+  },
+  "gold_dragon_humanoid_hybrid": {
+    "id": "gold_dragon_humanoid_hybrid",
+    "speciesA": "dragon_gold",
+    "speciesB": "type:humanoid",
+    "compatible": true,
+    "baseConceptionChance": 0.2,
+    "birthMode": "egg",
+    "gestationDays": 2,
+    "layingDays": 2,
+    "incubationDays": 30,
+    "eggItemId": "dragon_egg",
+    "genderMatrix": [
+      {
+        "id": "female_dragon_male_humanoid",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A",
+        "birthMode": "egg"
+      },
+      {
+        "id": "male_dragon_female_humanoid",
+        "gendersA": ["male"],
+        "gendersB": ["female"],
+        "carrierSlot": "B",
+        "birthMode": "egg"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "half_dragon_gold_hatchling",
+        "weight": 100,
+        "templateId": "homestead_farmer",
+        "raceId": "human",
+        "speciesTag": "human",
+        "stageTableId": "human",
+        "appliedTemplateIds": ["half_dragon_gold"],
+        "grantedTags": ["heritage:draconic"]
+      }
+    ]
+  },
+  "black_dragon_humanoid_hybrid": {
+    "id": "black_dragon_humanoid_hybrid",
+    "speciesA": "dragon_black",
+    "speciesB": "type:humanoid",
+    "compatible": true,
+    "baseConceptionChance": 0.2,
+    "birthMode": "egg",
+    "gestationDays": 2,
+    "layingDays": 2,
+    "incubationDays": 30,
+    "eggItemId": "dragon_egg",
+    "genderMatrix": [
+      {
+        "id": "female_dragon_male_humanoid",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A",
+        "birthMode": "egg"
+      },
+      {
+        "id": "male_dragon_female_humanoid",
+        "gendersA": ["male"],
+        "gendersB": ["female"],
+        "carrierSlot": "B",
+        "birthMode": "egg"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "half_dragon_black_hatchling",
+        "weight": 100,
+        "templateId": "homestead_farmer",
+        "raceId": "human",
+        "speciesTag": "human",
+        "stageTableId": "human",
+        "appliedTemplateIds": ["half_dragon_black"],
+        "grantedTags": ["heritage:draconic"]
+      }
+    ]
+  },
+  "silver_dragon_humanoid_hybrid": {
+    "id": "silver_dragon_humanoid_hybrid",
+    "speciesA": "dragon_silver",
+    "speciesB": "type:humanoid",
+    "compatible": true,
+    "baseConceptionChance": 0.2,
+    "birthMode": "egg",
+    "gestationDays": 2,
+    "layingDays": 2,
+    "incubationDays": 30,
+    "eggItemId": "dragon_egg",
+    "genderMatrix": [
+      {
+        "id": "female_dragon_male_humanoid",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A",
+        "birthMode": "egg"
+      },
+      {
+        "id": "male_dragon_female_humanoid",
+        "gendersA": ["male"],
+        "gendersB": ["female"],
+        "carrierSlot": "B",
+        "birthMode": "egg"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "half_dragon_silver_hatchling",
+        "weight": 100,
+        "templateId": "homestead_farmer",
+        "raceId": "human",
+        "speciesTag": "human",
+        "stageTableId": "human",
+        "appliedTemplateIds": ["half_dragon_silver"],
+        "grantedTags": ["heritage:draconic"]
+      }
+    ]
+  },
+  "celestial_humanoid_hybrid": {
+    "id": "celestial_humanoid_hybrid",
+    "speciesA": "type:outsider",
+    "speciesB": "human",
+    "compatible": true,
+    "baseConceptionChance": 0.2,
+    "birthMode": "live",
+    "gestationDays": 90,
+    "genderMatrix": [
+      {
+        "id": "female_outsider_male_human",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      },
+      {
+        "id": "male_outsider_female_human",
+        "gendersA": ["male"],
+        "gendersB": ["female"],
+        "carrierSlot": "B"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "half_celestial_child",
+        "weight": 70,
+        "templateId": "homestead_farmer",
+        "raceId": "human",
+        "speciesTag": "human",
+        "stageTableId": "human",
+        "appliedTemplateIds": ["half_celestial"],
+        "grantedTags": ["heritage:celestial"]
+      },
+      {
+        "id": "aasimar_child",
+        "weight": 30,
+        "templateId": "homestead_farmer",
+        "raceId": "aasimar",
+        "speciesTag": "aasimar",
+        "stageTableId": "human",
+        "appliedTemplateIds": [],
+        "grantedTags": ["heritage:celestial"]
+      }
+    ]
+  },
+  "wolf_litter": {
+    "id": "wolf_litter",
+    "speciesA": "wolf",
+    "speciesB": "wolf",
+    "compatible": true,
+    "baseConceptionChance": 0.35,
+    "birthMode": "live",
+    "gestationDays": 60,
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "wolf_pup_offspring",
+        "weight": 100,
+        "templateId": "wolf_pup",
+        "raceId": "wolf",
+        "speciesTag": "wolf",
+        "stageTableId": "wolf",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "chicken_clutch": {
+    "id": "chicken_clutch",
+    "speciesA": "poultry",
+    "speciesB": "poultry",
+    "compatible": true,
+    "baseConceptionChance": 0.5,
+    "birthMode": "egg",
+    "gestationDays": 1,
+    "layingDays": 1,
+    "incubationDays": 14,
+    "eggItemId": "fertilized_egg",
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "barn_chick",
+        "weight": 100,
+        "templateId": "barn_chicken",
+        "speciesTag": "poultry",
+        "stageTableId": "poultry",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "bovine_calf": {
+    "id": "bovine_calf",
+    "speciesA": "bovine",
+    "speciesB": "bovine",
+    "compatible": true,
+    "baseConceptionChance": 0.35,
+    "birthMode": "live",
+    "gestationDays": 90,
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "dairy_calf",
+        "weight": 100,
+        "templateId": "dairy_cow",
+        "speciesTag": "bovine",
+        "stageTableId": "bovine",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  }
+}

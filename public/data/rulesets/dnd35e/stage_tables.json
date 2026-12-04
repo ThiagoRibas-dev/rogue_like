@@ -1,0 +1,668 @@
+{
+  "human": {
+    "id": "human",
+    "label": "Human (PHB Table 6-5)",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseYears": 70,
+    "maxAgeDice": "2d20",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 90,
+    "stages": [
+      {
+        "stageId": "juvenile",
+        "label": "Youth",
+        "minAgeYears": 0,
+        "isJuvenile": true,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "juvenile_str", "targetStat": "str", "value": -2, "bonusType": "untyped", "category": "general" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "adult",
+        "label": "Adult",
+        "minAgeYears": 15,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [],
+        "grantedTags": []
+      },
+      {
+        "stageId": "middle",
+        "label": "Middle-Aged",
+        "minAgeYears": 35,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "middle_str", "targetStat": "str", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_dex", "targetStat": "dex", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_con", "targetStat": "con", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_int", "targetStat": "int", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_wis", "targetStat": "wis", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_cha", "targetStat": "cha", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "old",
+        "label": "Old",
+        "minAgeYears": 53,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "old_str", "targetStat": "str", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_dex", "targetStat": "dex", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_con", "targetStat": "con", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_int", "targetStat": "int", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_wis", "targetStat": "wis", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_cha", "targetStat": "cha", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_fertility", "targetStat": "fertility", "value": -50, "bonusType": "untyped", "category": "general" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "venerable",
+        "label": "Venerable",
+        "minAgeYears": 70,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "venerable_str", "targetStat": "str", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_dex", "targetStat": "dex", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_con", "targetStat": "con", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_int", "targetStat": "int", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_wis", "targetStat": "wis", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_cha", "targetStat": "cha", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "dwarf": {
+    "id": "dwarf",
+    "label": "Dwarf (PHB Table 6-5)",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseYears": 250,
+    "maxAgeDice": "2d100",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 120,
+    "stages": [
+      { "stageId": "juvenile", "label": "Youth", "minAgeYears": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeYears": 40, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      {
+        "stageId": "middle",
+        "label": "Middle-Aged",
+        "minAgeYears": 125,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "middle_str", "targetStat": "str", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_dex", "targetStat": "dex", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_con", "targetStat": "con", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_int", "targetStat": "int", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_wis", "targetStat": "wis", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_cha", "targetStat": "cha", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "old",
+        "label": "Old",
+        "minAgeYears": 188,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "old_str", "targetStat": "str", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_dex", "targetStat": "dex", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_con", "targetStat": "con", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_int", "targetStat": "int", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_wis", "targetStat": "wis", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_cha", "targetStat": "cha", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "venerable",
+        "label": "Venerable",
+        "minAgeYears": 250,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "venerable_str", "targetStat": "str", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_dex", "targetStat": "dex", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_con", "targetStat": "con", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_int", "targetStat": "int", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_wis", "targetStat": "wis", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_cha", "targetStat": "cha", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "elf": {
+    "id": "elf",
+    "label": "Elf (PHB Table 6-5)",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseYears": 350,
+    "maxAgeDice": "4d100",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 120,
+    "stages": [
+      { "stageId": "juvenile", "label": "Youth", "minAgeYears": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeYears": 110, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      {
+        "stageId": "middle",
+        "label": "Middle-Aged",
+        "minAgeYears": 175,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "middle_str", "targetStat": "str", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_dex", "targetStat": "dex", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_con", "targetStat": "con", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_int", "targetStat": "int", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_wis", "targetStat": "wis", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_cha", "targetStat": "cha", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "old",
+        "label": "Old",
+        "minAgeYears": 263,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "old_str", "targetStat": "str", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_dex", "targetStat": "dex", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_con", "targetStat": "con", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_int", "targetStat": "int", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_wis", "targetStat": "wis", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_cha", "targetStat": "cha", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "venerable",
+        "label": "Venerable",
+        "minAgeYears": 350,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "venerable_str", "targetStat": "str", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_dex", "targetStat": "dex", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_con", "targetStat": "con", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_int", "targetStat": "int", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_wis", "targetStat": "wis", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_cha", "targetStat": "cha", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "gnome": {
+    "id": "gnome",
+    "label": "Gnome (PHB Table 6-5)",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseYears": 200,
+    "maxAgeDice": "3d100",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 100,
+    "stages": [
+      { "stageId": "juvenile", "label": "Youth", "minAgeYears": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeYears": 40, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      {
+        "stageId": "middle",
+        "label": "Middle-Aged",
+        "minAgeYears": 100,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "middle_str", "targetStat": "str", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_dex", "targetStat": "dex", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_con", "targetStat": "con", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_int", "targetStat": "int", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_wis", "targetStat": "wis", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_cha", "targetStat": "cha", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "old",
+        "label": "Old",
+        "minAgeYears": 150,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "old_str", "targetStat": "str", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_dex", "targetStat": "dex", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_con", "targetStat": "con", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_int", "targetStat": "int", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_wis", "targetStat": "wis", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_cha", "targetStat": "cha", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "venerable",
+        "label": "Venerable",
+        "minAgeYears": 200,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "venerable_str", "targetStat": "str", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_dex", "targetStat": "dex", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_con", "targetStat": "con", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_int", "targetStat": "int", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_wis", "targetStat": "wis", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_cha", "targetStat": "cha", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "half_elf": {
+    "id": "half_elf",
+    "label": "Half-Elf (PHB Table 6-5)",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseYears": 125,
+    "maxAgeDice": "3d20",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 90,
+    "stages": [
+      { "stageId": "juvenile", "label": "Youth", "minAgeYears": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeYears": 20, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      {
+        "stageId": "middle",
+        "label": "Middle-Aged",
+        "minAgeYears": 62,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "middle_str", "targetStat": "str", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_dex", "targetStat": "dex", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_con", "targetStat": "con", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_int", "targetStat": "int", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_wis", "targetStat": "wis", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_cha", "targetStat": "cha", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "old",
+        "label": "Old",
+        "minAgeYears": 93,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "old_str", "targetStat": "str", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_dex", "targetStat": "dex", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_con", "targetStat": "con", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_int", "targetStat": "int", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_wis", "targetStat": "wis", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_cha", "targetStat": "cha", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "venerable",
+        "label": "Venerable",
+        "minAgeYears": 125,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "venerable_str", "targetStat": "str", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_dex", "targetStat": "dex", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_con", "targetStat": "con", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_int", "targetStat": "int", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_wis", "targetStat": "wis", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_cha", "targetStat": "cha", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "half_orc": {
+    "id": "half_orc",
+    "label": "Half-Orc (PHB Table 6-5)",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseYears": 60,
+    "maxAgeDice": "2d10",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 85,
+    "stages": [
+      { "stageId": "juvenile", "label": "Youth", "minAgeYears": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeYears": 14, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      {
+        "stageId": "middle",
+        "label": "Middle-Aged",
+        "minAgeYears": 30,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "middle_str", "targetStat": "str", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_dex", "targetStat": "dex", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_con", "targetStat": "con", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_int", "targetStat": "int", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_wis", "targetStat": "wis", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_cha", "targetStat": "cha", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "old",
+        "label": "Old",
+        "minAgeYears": 45,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "old_str", "targetStat": "str", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_dex", "targetStat": "dex", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_con", "targetStat": "con", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_int", "targetStat": "int", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_wis", "targetStat": "wis", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_cha", "targetStat": "cha", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "venerable",
+        "label": "Venerable",
+        "minAgeYears": 60,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "venerable_str", "targetStat": "str", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_dex", "targetStat": "dex", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_con", "targetStat": "con", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_int", "targetStat": "int", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_wis", "targetStat": "wis", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_cha", "targetStat": "cha", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "halfling": {
+    "id": "halfling",
+    "label": "Halfling (PHB Table 6-5)",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseYears": 100,
+    "maxAgeDice": "5d20",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 90,
+    "stages": [
+      { "stageId": "juvenile", "label": "Youth", "minAgeYears": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeYears": 20, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      {
+        "stageId": "middle",
+        "label": "Middle-Aged",
+        "minAgeYears": 50,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "middle_str", "targetStat": "str", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_dex", "targetStat": "dex", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_con", "targetStat": "con", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_int", "targetStat": "int", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_wis", "targetStat": "wis", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_cha", "targetStat": "cha", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "old",
+        "label": "Old",
+        "minAgeYears": 75,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "old_str", "targetStat": "str", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_dex", "targetStat": "dex", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_con", "targetStat": "con", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_int", "targetStat": "int", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_wis", "targetStat": "wis", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_cha", "targetStat": "cha", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "venerable",
+        "label": "Venerable",
+        "minAgeYears": 100,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "venerable_str", "targetStat": "str", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_dex", "targetStat": "dex", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_con", "targetStat": "con", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_int", "targetStat": "int", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_wis", "targetStat": "wis", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_cha", "targetStat": "cha", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "orc": {
+    "id": "orc",
+    "label": "Orc",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseYears": 50,
+    "maxAgeDice": "2d10",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 80,
+    "stages": [
+      { "stageId": "juvenile", "label": "Youth", "minAgeYears": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeYears": 12, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      {
+        "stageId": "middle",
+        "label": "Middle-Aged",
+        "minAgeYears": 25,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "middle_str", "targetStat": "str", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_dex", "targetStat": "dex", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_con", "targetStat": "con", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_int", "targetStat": "int", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_wis", "targetStat": "wis", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "middle_cha", "targetStat": "cha", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "old",
+        "label": "Old",
+        "minAgeYears": 38,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "old_str", "targetStat": "str", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_dex", "targetStat": "dex", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_con", "targetStat": "con", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_int", "targetStat": "int", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_wis", "targetStat": "wis", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_cha", "targetStat": "cha", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "venerable",
+        "label": "Venerable",
+        "minAgeYears": 50,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "venerable_str", "targetStat": "str", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_dex", "targetStat": "dex", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_con", "targetStat": "con", "value": -6, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_int", "targetStat": "int", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_wis", "targetStat": "wis", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "venerable_cha", "targetStat": "cha", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "wolf": {
+    "id": "wolf",
+    "label": "Wolf",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 1440,
+    "maxAgeDice": "1d120",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 60,
+    "stages": [
+      {
+        "stageId": "pup",
+        "label": "Pup",
+        "minAgeDays": 0,
+        "isJuvenile": true,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "pup_str", "targetStat": "str", "value": -4, "bonusType": "untyped", "category": "general" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "adult",
+        "label": "Adult",
+        "minAgeDays": 180,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [],
+        "grantedTags": []
+      },
+      {
+        "stageId": "elder",
+        "label": "Elder",
+        "minAgeDays": 1080,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "elder_str", "targetStat": "str", "value": -2, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "elder_dex", "targetStat": "dex", "value": -2, "bonusType": "untyped", "category": "physical_aging_penalty" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "riding_dog": {
+    "id": "riding_dog",
+    "label": "Riding Dog",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 1440,
+    "maxAgeDice": "1d120",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 60,
+    "stages": [
+      { "stageId": "pup", "label": "Pup", "minAgeDays": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeDays": 180, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      {
+        "stageId": "elder",
+        "label": "Elder",
+        "minAgeDays": 1080,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "elder_str", "targetStat": "str", "value": -2, "bonusType": "untyped", "category": "physical_aging_penalty" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "horse": {
+    "id": "horse",
+    "label": "Horse",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 2400,
+    "maxAgeDice": "2d120",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 110,
+    "stages": [
+      { "stageId": "foal", "label": "Foal", "minAgeDays": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeDays": 240, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      {
+        "stageId": "elder",
+        "label": "Elder",
+        "minAgeDays": 1800,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "elder_str", "targetStat": "str", "value": -2, "bonusType": "untyped", "category": "physical_aging_penalty" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "poultry": {
+    "id": "poultry",
+    "label": "Poultry",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 600,
+    "maxAgeDice": "1d60",
+    "defaultBirthMode": "egg",
+    "defaultGestationDays": 1,
+    "defaultIncubationDays": 14,
+    "defaultEggItemId": "fertilized_egg",
+    "stages": [
+      { "stageId": "chick", "label": "Chick", "minAgeDays": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeDays": 45, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "elder", "label": "Elder", "minAgeDays": 480, "isJuvenile": false, "canReproduce": false, "modifiers": [], "grantedTags": [] }
+    ]
+  },
+  "bovine": {
+    "id": "bovine",
+    "label": "Cattle",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 1800,
+    "maxAgeDice": "1d120",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 90,
+    "stages": [
+      { "stageId": "calf", "label": "Calf", "minAgeDays": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeDays": 180, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "elder", "label": "Elder", "minAgeDays": 1200, "isJuvenile": false, "canReproduce": false, "modifiers": [], "grantedTags": [] }
+    ]
+  },
+  "dragon_external": {
+    "id": "dragon_external",
+    "label": "True Dragon (External RHD Age Tiers)",
+    "progressionMode": "rhd_tier_external",
+    "mortalityEnabled": false,
+    "defaultBirthMode": "egg",
+    "defaultGestationDays": 2,
+    "defaultIncubationDays": 30,
+    "defaultEggItemId": "dragon_egg",
+    "stages": [
+      { "stageId": "wyrmling", "label": "Wyrmling", "minAgeYears": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "young_adult", "label": "Young Adult", "minAgeYears": 51, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeYears": 101, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] }
+    ]
+  },
+  "ageless": {
+    "id": "ageless",
+    "label": "Ageless Immortal",
+    "progressionMode": "standard",
+    "mortalityEnabled": false,
+    "defaultBirthMode": "live",
+    "stages": [
+      { "stageId": "adult", "label": "Timeless", "minAgeYears": 0, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] }
+    ]
+  }
+}

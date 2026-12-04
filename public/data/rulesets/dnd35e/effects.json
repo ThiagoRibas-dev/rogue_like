@@ -7,5 +7,14 @@
     "duration": 600,
     "message": "{target} gains +5 alchemical resistance against poison for 1 hour!",
     "tags": ["alchemical"]
+  },
+  "contraceptive_dose": {
+    "id": "contraceptive_dose",
+    "type": "apply_status",
+    "value": 0,
+    "statusId": "contraception_active",
+    "duration": 3000,
+    "message": "{target} drinks the herbal contraceptive tonic.",
+    "tags": ["alchemical"]
   }
 }

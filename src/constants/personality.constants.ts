@@ -18,6 +18,12 @@ export const FACET_DOMINANT_HIGH_THRESHOLD = 80;
 /** A facet value <= this is considered dominant (visible in UI). */
 export const FACET_DOMINANT_LOW_THRESHOLD = 20;
 
+/** Minimum clamped score for a bipolar core value in `MemoryComponent.values` (`-50..50`). */
+export const PERSONALITY_VALUE_MIN = -50;
+
+/** Maximum clamped score for a bipolar core value in `MemoryComponent.values` (`-50..50`). */
+export const PERSONALITY_VALUE_MAX = 50;
+
 /** Base facet mutation applied during a core memory event. */
 export const CORE_MEMORY_MUTATION_AMOUNT = 20;
 

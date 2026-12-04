@@ -16,6 +16,7 @@ import type { ColonySimulationState } from './colony.types.ts';
 import type { MacroWorldState } from './macro_world.types.ts';
 import type { ChunkedWorldGrid, SerializedStreamingWorldState } from './world-chunk.types.ts';
 import type { AutomapNote } from './automap3d.types.ts';
+import type { HouseholdRecord } from './lifecycle.types.ts';
 
 /**
  * Enum defining the engine mode.
@@ -575,6 +576,8 @@ export interface GameState {
   readonly socialHooks?: Readonly<Record<string, HookRecord>> | undefined;
   /** Jurisdictional bounty warrants keyed by `bountyId` (`M208`). */
   readonly bounties?: Readonly<Record<string, BountyRecord>> | undefined;
+  /** Top-level domestic/kinship household estate records keyed by `householdId` (`M212`). */
+  readonly households?: Readonly<Record<string, HouseholdRecord>> | undefined;
 }
 
 /**
@@ -671,4 +674,5 @@ export interface SerializedGameState {
   readonly socialSecrets?: Readonly<Record<string, SecretRecord>> | undefined;
   readonly socialHooks?: Readonly<Record<string, HookRecord>> | undefined;
   readonly bounties?: Readonly<Record<string, BountyRecord>> | undefined;
+  readonly households?: Readonly<Record<string, HouseholdRecord>> | undefined;
 }

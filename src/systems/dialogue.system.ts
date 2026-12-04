@@ -1,3 +1,4 @@
+import { TAG_CAPABILITY_WILD_EMPATHY, TAG_LIFECYCLE_CAPTURED } from '../constants/lifecycle.constants.ts';
 import { HEARTHSTONE_HUB_DIALOGUE_ID, NOTICE_BOARD_HUB_DIALOGUE_ID } from '../constants/settlement.constants.ts';
 import {
   PROCEDURAL_HUB_DIALOGUE_ID,
@@ -6,11 +7,14 @@ import {
   PROCEDURAL_HUB_SOCIAL_NODE_ID
 } from '../constants/social.constants.ts';
 import { addComponent, getComponent, getPlayerEntityId } from '../core/ecs.ts';
+import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,
   type FighterComponent,
   type MemoryComponent,
   type ReligionComponent,
+  type StatusEffectsComponent,
+  type TagsComponent,
   type TemplateComponent
 } from '../types/components.types.ts';
 import type { DialogueNode, DialogueOption, DialogueTree } from '../types/dialogue.types.ts';
@@ -34,6 +38,7 @@ import { evaluateActorDialogueComprehension } from './language.system.ts';
 import { getActorInvariantTracks } from './invariant_track.system.ts';
 import { foundOrBindAreaSettlement } from './labor/settlement.system.ts';
 import { buildHearthstoneHubDialogueTree, buildNoticeBoardHubDialogueTree } from './labor/settlement_hubs.ts';
+import { isActorJuvenileByLifeCycle } from './lifecycle/age_stage.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { resolveNoticeBoardJobsForArea } from './procedural-quest.system.ts';
 import { processQuestEvent } from './quest.system.ts';
@@ -415,15 +420,78 @@ export function buildProceduralHubDialogueTree(state: Readonly<GameState>, npcEn
   }
 
   if (nonVerbalBeastMode) {
-    rootOptions.push(
-      {
-        id: 'hub_beast_soothe',
-        text: '[Soothe Wild Creature (Handle Animal)]',
+    const targetTplId = (getComponent(state, npcEntityId, ComponentType.Template) as TemplateComponent | undefined)
+      ?.templateId;
+    const feedTags = targetTplId
+      ? (state.campaign.entities[targetTplId]?.tamingProfile?.feedTags ?? ['food', 'edible'])
+      : ['food', 'edible'];
+    const hasSuitableFeed = getGiftableInventoryItems(state, listenerId).some((item) =>
+      item.tags.some((t) => feedTags.includes(t))
+    );
+
+    const listenerRawTags =
+      (getComponent(state, listenerId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+    const listenerStatusTags = (
+      (getComponent(state, listenerId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)
+        ?.activeEffects ?? []
+    ).flatMap((eff) => eff.grantedTags ?? []);
+    const listenerRulesetTags =
+      getActiveRuleset(state as GameState).resolveActorEffectiveTags?.(state, listenerId) ?? [];
+    const hasWildEmpathy =
+      listenerRawTags.includes(TAG_CAPABILITY_WILD_EMPATHY) ||
+      listenerStatusTags.includes(TAG_CAPABILITY_WILD_EMPATHY) ||
+      listenerRulesetTags.includes(TAG_CAPABILITY_WILD_EMPATHY);
+
+    const targetRawTags =
+      (getComponent(state, npcEntityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+    const targetStatusTags = (
+      (getComponent(state, npcEntityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)
+        ?.activeEffects ?? []
+    ).flatMap((eff) => eff.grantedTags ?? []);
+    const isTargetJuvenileOrCaptured =
+      isActorJuvenileByLifeCycle(state, npcEntityId) ||
+      targetRawTags.includes(TAG_LIFECYCLE_CAPTURED) ||
+      targetStatusTags.includes(TAG_LIFECYCLE_CAPTURED);
+
+    rootOptions.push({
+      id: 'hub_beast_soothe',
+      text: '[Soothe Wild Creature (Handle Animal)]',
+      nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+      socialActionId: 'soothe_beast',
+      nonVerbal: true,
+      consequences: [{ type: 'execute_social_action', actionId: 'soothe_beast' }]
+    });
+    if (hasSuitableFeed) {
+      rootOptions.push({
+        id: 'hub_beast_feed',
+        text: '[Feed Wild Creature]',
         nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
-        socialActionId: 'soothe_beast',
+        socialActionId: 'feed_wild_beast',
         nonVerbal: true,
-        consequences: [{ type: 'execute_social_action', actionId: 'soothe_beast' }]
-      },
+        consequences: [{ type: 'execute_social_action', actionId: 'feed_wild_beast' }]
+      });
+    }
+    if (hasWildEmpathy) {
+      rootOptions.push({
+        id: 'hub_beast_wild_empathy',
+        text: '[Wild Empathy]',
+        nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+        socialActionId: 'wild_empathy',
+        nonVerbal: true,
+        consequences: [{ type: 'execute_social_action', actionId: 'wild_empathy' }]
+      });
+    }
+    if (isTargetJuvenileOrCaptured) {
+      rootOptions.push({
+        id: 'hub_beast_rear',
+        text: '[Rear Wild Creature (Handle Animal)]',
+        nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+        socialActionId: 'rear_wild_beast',
+        nonVerbal: true,
+        consequences: [{ type: 'execute_social_action', actionId: 'rear_wild_beast' }]
+      });
+    }
+    rootOptions.push(
       {
         id: 'hub_beast_gift',
         text: '[Offer Food / Gift...]',

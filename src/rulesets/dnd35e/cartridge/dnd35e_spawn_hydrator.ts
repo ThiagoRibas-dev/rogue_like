@@ -1,4 +1,8 @@
 import { addComponent, getComponent, isPlayerEntity } from '../../../core/ecs.ts';
+import {
+  createLifeCycleComponentForActor,
+  resolveLifeStageTable
+} from '../../../systems/lifecycle/age_stage.system.ts';
 import { ComponentType, type FighterComponent, type RulesetDataComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import {
@@ -134,6 +138,16 @@ export function onDnD35eEntitySpawned(state: GameState, entityId: EntityId): Gam
   }
 
   let nextState = setDnD35EntityData(state, entityId, dndData);
+
+  if (getComponent(nextState, entityId, ComponentType.LifeCycle) === undefined) {
+    const resolvedRace = dndData.raceId ? getDnD35Race(sysContent, dndData.raceId) : raceDef;
+    const isExternalRhdTier =
+      resolvedRace?.rhdProgression?.tiers !== undefined && resolvedRace.rhdProgression.tiers.length > 0;
+    const candidateStageTableId = isExternalRhdTier ? 'dragon_external' : dndData.raceId;
+    if (candidateStageTableId !== undefined && resolveLifeStageTable(nextState, candidateStageTableId) !== undefined) {
+      nextState = addComponent(nextState, entityId, createLifeCycleComponentForActor(nextState, candidateStageTableId));
+    }
+  }
 
   const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
   if (fighter) {

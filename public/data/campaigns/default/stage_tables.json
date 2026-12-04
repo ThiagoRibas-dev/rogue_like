@@ -1,0 +1,159 @@
+{
+  "human": {
+    "id": "human",
+    "label": "Human",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseYears": 70,
+    "maxAgeDice": "2d20",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 90,
+    "stages": [
+      {
+        "stageId": "juvenile",
+        "label": "Youth",
+        "minAgeYears": 0,
+        "isJuvenile": true,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "juvenile_attack", "targetStat": "attack", "value": -1, "bonusType": "untyped", "category": "general" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "adult",
+        "label": "Adult",
+        "minAgeYears": 15,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [],
+        "grantedTags": []
+      },
+      {
+        "stageId": "middle",
+        "label": "Middle-Aged",
+        "minAgeYears": 35,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "middle_attack", "targetStat": "attack", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "middle_defense", "targetStat": "defense", "value": 1, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "old",
+        "label": "Old",
+        "minAgeYears": 53,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [
+          { "id": "old_attack", "targetStat": "attack", "value": -2, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_speed", "targetStat": "speed", "value": -10, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "old_defense", "targetStat": "defense", "value": 2, "bonusType": "untyped", "category": "mental_aging_bonus" },
+          { "id": "old_fertility", "targetStat": "fertility", "value": -50, "bonusType": "untyped", "category": "general" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "venerable",
+        "label": "Venerable",
+        "minAgeYears": 70,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "venerable_attack", "targetStat": "attack", "value": -3, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_speed", "targetStat": "speed", "value": -20, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "venerable_defense", "targetStat": "defense", "value": 3, "bonusType": "untyped", "category": "mental_aging_bonus" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "wolf": {
+    "id": "wolf",
+    "label": "Wolf",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 1440,
+    "maxAgeDice": "1d120",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 60,
+    "stages": [
+      {
+        "stageId": "pup",
+        "label": "Pup",
+        "minAgeDays": 0,
+        "isJuvenile": true,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "pup_attack", "targetStat": "attack", "value": -2, "bonusType": "untyped", "category": "general" }
+        ],
+        "grantedTags": []
+      },
+      {
+        "stageId": "adult",
+        "label": "Adult",
+        "minAgeDays": 180,
+        "isJuvenile": false,
+        "canReproduce": true,
+        "modifiers": [],
+        "grantedTags": []
+      },
+      {
+        "stageId": "elder",
+        "label": "Elder",
+        "minAgeDays": 1080,
+        "isJuvenile": false,
+        "canReproduce": false,
+        "modifiers": [
+          { "id": "elder_attack", "targetStat": "attack", "value": -1, "bonusType": "untyped", "category": "physical_aging_penalty" },
+          { "id": "elder_speed", "targetStat": "speed", "value": -10, "bonusType": "untyped", "category": "physical_aging_penalty" }
+        ],
+        "grantedTags": []
+      }
+    ]
+  },
+  "poultry": {
+    "id": "poultry",
+    "label": "Poultry",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 600,
+    "maxAgeDice": "1d60",
+    "defaultBirthMode": "egg",
+    "defaultGestationDays": 1,
+    "defaultIncubationDays": 14,
+    "defaultEggItemId": "fertilized_egg",
+    "stages": [
+      { "stageId": "chick", "label": "Chick", "minAgeDays": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeDays": 45, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "elder", "label": "Elder", "minAgeDays": 480, "isJuvenile": false, "canReproduce": false, "modifiers": [], "grantedTags": [] }
+    ]
+  },
+  "bovine": {
+    "id": "bovine",
+    "label": "Cattle",
+    "progressionMode": "standard",
+    "mortalityEnabled": true,
+    "maxAgeBaseDays": 1800,
+    "maxAgeDice": "1d120",
+    "defaultBirthMode": "live",
+    "defaultGestationDays": 90,
+    "stages": [
+      { "stageId": "calf", "label": "Calf", "minAgeDays": 0, "isJuvenile": true, "canReproduce": false, "modifiers": [], "grantedTags": [] },
+      { "stageId": "adult", "label": "Adult", "minAgeDays": 180, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] },
+      { "stageId": "elder", "label": "Elder", "minAgeDays": 1200, "isJuvenile": false, "canReproduce": false, "modifiers": [], "grantedTags": [] }
+    ]
+  },
+  "ageless": {
+    "id": "ageless",
+    "label": "Ageless",
+    "progressionMode": "standard",
+    "mortalityEnabled": false,
+    "defaultBirthMode": "live",
+    "stages": [
+      { "stageId": "adult", "label": "Timeless", "minAgeYears": 0, "isJuvenile": false, "canReproduce": true, "modifiers": [], "grantedTags": [] }
+    ]
+  }
+}

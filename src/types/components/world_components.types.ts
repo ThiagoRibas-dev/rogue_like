@@ -3,6 +3,7 @@ import type { EntityId } from '../game-state.types.ts';
 import type { InteractionChain } from '../interaction_provenance.types.ts';
 import type { Intent } from '../intents/intent.union.ts';
 import type { PhaseBlock } from '../campaign/social.ts';
+import type { TrapCaptureProfile } from '../lifecycle.types.ts';
 
 export type CardinalFacing = 'north' | 'south' | 'east' | 'west';
 
@@ -57,6 +58,7 @@ export interface TrapComponent {
   readonly triggered: boolean;
   readonly canReset?: boolean | undefined;
   readonly resetByEntityId?: EntityId | undefined;
+  readonly captureProfile?: TrapCaptureProfile | undefined;
 }
 
 /**

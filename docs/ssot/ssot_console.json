@@ -6852,7 +6852,8 @@
     "canonicalEntryPoints": [
       "applyAnalyticalChunkCatchUp",
       "applyAnalyticalActiveGridCatchUp",
-      "applyAnalyticalActorCatchUp"
+      "applyAnalyticalActorCatchUp",
+      "syncActiveActorsLifeCycleToTurn"
     ],
     "ownershipBoundary": {
       "includes": "Closed-form exponential temperature relaxation, shallow fluid evaporation, and !FOV actor schedule relocation + needs catch-up on wake.",
@@ -8344,6 +8345,173 @@
     },
     "antiPatterns": [
       "Never import D&D 3.5e cartridge modules directly into HomesteadModal.tsx; project cartridge leadership summaries via ICartridgeUIAdapter."
+    ]
+  },
+  "src/constants/lifecycle.constants.ts": {
+    "domain": "Core Console: Constants & Registries",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console life-cycle aging, fertility/virility StatModifier targets, Timeless Body RuleOverride keys, semantic lifecycle tags, and taming bond threshold constants.",
+    "canonicalEntryPoints": [
+      "DEFAULT_AGING_DAYS_PER_YEAR",
+      "DEFAULT_BASELINE_FERTILITY",
+      "DEFAULT_BASELINE_VIRILITY",
+      "MIN_VIABLE_REPRODUCTION_SCORE",
+      "DEFAULT_CONCEPTION_CHANCE",
+      "DEFAULT_GESTATION_DAYS",
+      "DEFAULT_EGG_LAYING_DAYS",
+      "DEFAULT_EGG_INCUBATION_DAYS",
+      "DEFAULT_JUVENILE_DOMESTICATION_BOND_THRESHOLD",
+      "DEFAULT_ADULT_TAMING_BOND_THRESHOLD",
+      "LIFECYCLE_SOURCE_PATH_PREFIX",
+      "TAG_PREFIX_LIFECYCLE_STAGE",
+      "TAG_LIFECYCLE_JUVENILE",
+      "TAG_LIFECYCLE_ADULT",
+      "TAG_LIFECYCLE_ELDER",
+      "TAG_LIFECYCLE_CAPTURED",
+      "TAG_PREFIX_SPECIES",
+      "TAG_PREFIX_GENDER",
+      "TAG_PREFIX_SEX_LEGACY",
+      "GENDER_WILDCARD",
+      "EXEMPT_DOMESTICATION_LINK_TAGS",
+      "DEFAULT_GENDER_CATALOG",
+      "TAG_CAPABILITY_WILD_EMPATHY",
+      "STAT_TARGET_FERTILITY",
+      "STAT_TARGET_VIRILITY",
+      "RULE_KEY_FREEZE_AGING_PENALTIES",
+      "RULE_KEY_IMMUNE_MAGICAL_AGING",
+      "CAUSE_OF_DEATH_OLD_AGE"
+    ],
+    "ownershipBoundary": {
+      "includes": "Ruleset-agnostic aging, configurable gender catalog defaults, reproduction, bond threshold, semantic lifecycle tag, and protocol key constants.",
+      "excludes": "D&D 3.5e-specific PHB aging tables or Wild Empathy skill formulas (owned by public/data/rulesets/dnd35e/stage_tables.json and src/rulesets/dnd35e/lifecycle_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode magic fertility thresholds, gender strings, aging stage tags, or bond numbers outside lifecycle.constants.ts."
+    ]
+  },
+  "src/types/lifecycle.types.ts": {
+    "domain": "Core Console: Types & Schemas",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Zod schemas and pure serializable TypeScript interfaces for GenderDefinition, LifeStageTable, orientation-aware SpeciesCompatibilityRule/GenderPairingMatrixEntry, TrapCaptureProfile, HouseholdRecord, GestationRecord, EggIncubationRecord, and ActiveLifeStageEffectsProjection.",
+    "canonicalEntryPoints": [
+      "GenderReproductiveRoleSchema",
+      "GenderPronounsSchema",
+      "GenderDefinitionSchema",
+      "WeightedGenderEntrySchema",
+      "CarrierSlotModeSchema",
+      "SlotFertilityStatSchema",
+      "SlotFertilityStatConfigSchema",
+      "GenderPairingMatrixEntrySchema",
+      "LifeStageModifierCategorySchema",
+      "LifeStageStatModifierSchema",
+      "LifeStageRuleOverrideSchema",
+      "LifeStageEntrySchema",
+      "LifeStageTableSchema",
+      "OffspringOutcomeEntrySchema",
+      "SpeciesCompatibilityRuleSchema",
+      "TrapCaptureProfileSchema",
+      "EntityTemplateLifeCycleSchema",
+      "EntityTemplateTamingProfileSchema"
+    ],
+    "ownershipBoundary": {
+      "includes": "All declarative JSON schemas and ECS/GameState runtime interfaces for configurable genders, aging stages, households, strict gender-matrix crossbreeding, gestation/egg incubation, capture snares, and taming profiles.",
+      "excludes": "Runtime mutation logic (owned by age_stage.system.ts, household.system.ts, reproduction.system.ts, and gestation_egg.system.ts)."
+    },
+    "antiPatterns": [
+      "Never define parallel aging, gender, household, or crossbreeding record types outside lifecycle.types.ts."
+    ]
+  },
+  "src/systems/social/household.system.ts": {
+    "domain": "Core Console: Social, Factions & Diplomacy",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console SPOC for top-level GameState.households CRUD, member/livestock roster management, treasury updates, head-death succession, and save-boundary orphan pruning.",
+    "canonicalEntryPoints": [
+      "createHousehold",
+      "getHouseholdById",
+      "getActorHousehold",
+      "addHouseholdMember",
+      "removeHouseholdMember",
+      "addHouseholdLivestock",
+      "removeHouseholdLivestock",
+      "adjustHouseholdTreasury",
+      "transferHouseholdHead",
+      "pruneDeadActorFromHouseholds",
+      "pruneHouseholdsOnSave"
+    ],
+    "ownershipBoundary": {
+      "includes": "All mutations, lookups, head succession, and save-schema v5 sanitization of GameState.households.",
+      "excludes": "Political Faction membership (owned by faction/diplomacy systems) or marital exclusivity validation (owned by exclusivity.ts)."
+    },
+    "antiPatterns": [
+      "Never infer household identity from FactionComponent; always resolve through getActorHousehold and household.system.ts SPOC."
+    ]
+  },
+  "src/systems/lifecycle/age_stage.system.ts": {
+    "domain": "Core Console: Gameplay Systems",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console SPOC for LifeCycleComponent initialization, configurable gender resolution/rolling, stage-table resolution, Horizon-3 non-destructive modifier/override/tag projection with Timeless Body floor-locking, juvenile-to-adult domestication transitions, and natural old-age mortality.",
+    "canonicalEntryPoints": [
+      "getAgingDaysPerYear",
+      "resolveGenderDefinition",
+      "resolveActorGenderId",
+      "rollGenderFromDistribution",
+      "rollDeterministicDice",
+      "resolveLifeStageTable",
+      "computeStageMinAgeDays",
+      "resolveStageForAgeDays",
+      "computeActorAgeDays",
+      "rollLifespanDaysForTable",
+      "createLifeCycleComponentForActor",
+      "isActorJuvenileByLifeCycle",
+      "collectActiveLifeStageEffects",
+      "computeLifeStageCacheSignature",
+      "syncActorLifeCycleToTurn"
+    ],
+    "ownershipBoundary": {
+      "includes": "Configurable gender resolution/rolling, monotonic age-stage progression, Horizon-3 life-stage StatModifier/RuleOverride/gender-tag projection, Timeless Body penalty floor-locking, juvenile domestication/feral graduation, and max-age mortality.",
+      "excludes": "Conception/matching (owned by reproduction.system.ts), gestation delivery/egg hatching (owned by gestation_egg.system.ts), or cartridge-specific DAG evaluation."
+    },
+    "antiPatterns": [
+      "Never mutate base AbilityScoreComponent values during aging; always project non-destructive Horizon-3 StatModifiers tagged with sourcePath lifecycle:stage/<stageId>/<id>."
+    ]
+  },
+  "src/systems/lifecycle/reproduction.system.ts": {
+    "domain": "Core Console: Gameplay Systems",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console SPOC for additive fertility/virility evaluation, strict orientation-aware multi-gender species compatibility matrix matching, carrier-slot assignment, and biological/narrative conception initiation.",
+    "canonicalEntryPoints": [
+      "resolveActorSpeciesKey",
+      "resolveEffectiveFertilityAndVirility",
+      "matchSpeciesCompatibilityRule",
+      "matchReproductionMatrixEntry",
+      "resolveReproductionAttempt"
+    ],
+    "ownershipBoundary": {
+      "includes": "Biological and narrative conception gates, additive contraception enforcement (<= 0 fertility/virility), strict orientation-aware genderMatrix matching, configurable carrier-slot assignment ('A'|'B'|'either'|'both'|'external'|'by_gender_role'), and weighted OffspringOutcomeEntry selection.",
+      "excludes": "Gestation delivery, offspring psychology blending, and egg incubation/hatching (owned by gestation_egg.system.ts), cartridge-specific hybrid template attachment (delegated to RulesetContract hooks), or aging stage math (owned by age_stage.system.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode binary gender strings, species pairings, hybrid templates, or contraception booleans in TypeScript; always match declarative genderMatrix entries and additive fertility/virility StatModifiers."
+    ]
+  },
+  "src/systems/lifecycle/gestation_egg.system.ts": {
+    "domain": "Core Console: Gameplay Systems",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Console SPOC for parental psychology/preference blending, live gestation delivery, incubating egg item creation, and world/carried egg hatching with newborn gender rolling and household/surname inheritance.",
+    "canonicalEntryPoints": [
+      "blendOffspringPsychology",
+      "spawnIncubatingEggItem",
+      "deliverDueGestation",
+      "hatchIncubatingEgg",
+      "hatchCarriedIncubatingEggs",
+      "advanceAreaIncubatingEggs"
+    ],
+    "ownershipBoundary": {
+      "includes": "Offspring facet/value/preference blending, pre-cleared gestation validation, live newborn spawning, incubating egg item creation, newborn gender/surname/household/kin-bond finalization, and world/carried egg hatching.",
+      "excludes": "Conception and parent compatibility matching (owned by reproduction.system.ts), aging progression (owned by age_stage.system.ts), or cartridge-specific template application (delegated to RulesetContract.onOffspringSynthesized)."
+    },
+    "antiPatterns": [
+      "Never clear LifeCycleComponent.gestation before confirming the target egg item or offspring entity template exists in the active campaign."
     ]
   }
 }

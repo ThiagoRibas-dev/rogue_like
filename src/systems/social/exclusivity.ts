@@ -33,7 +33,9 @@ import {
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { BondExclusivityBreach, InterpersonalEligibilityResult } from '../../types/ruleset.types.ts';
 import { getActorKnownLanguages } from '../language.system.ts';
+import { isActorJuvenileByLifeCycle } from '../lifecycle/age_stage.system.ts';
 import { shouldSkipTurn } from '../status-effect.system.ts';
+import { getActorHousehold } from './household.system.ts';
 
 const DEFAULT_BREACH_AXIS_DELTAS: Readonly<Record<string, number>> = {
   affection: DEFAULT_EXCLUSIVITY_BREACH_AFFECTION_DELTA,
@@ -241,6 +243,28 @@ export const DEFAULT_BOND_TYPES: Readonly<Record<string, BondTypeDefinition>> = 
     exclusivityClauses: [],
     tacticalSynergies: []
   },
+  parent: {
+    id: 'parent',
+    name: 'Parent',
+    category: 'familial',
+    polarity: 'positive',
+    reciprocalByDefault: false,
+    defaultStrength: 85,
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN],
+    exclusivityClauses: [],
+    tacticalSynergies: []
+  },
+  child: {
+    id: 'child',
+    name: 'Child',
+    category: 'familial',
+    polarity: 'positive',
+    reciprocalByDefault: false,
+    defaultStrength: 85,
+    roleTags: [BOND_ROLE_TAG_POLARITY_POSITIVE, BOND_ROLE_TAG_KIN],
+    exclusivityClauses: [],
+    tacticalSynergies: []
+  },
   rival: {
     id: 'rival',
     name: 'Rival',
@@ -384,6 +408,7 @@ export function evaluateBaselineInterpersonalEligibility(
     return { allowed: false, reason: 'Reproduction interactions are disabled in campaign rules.' };
   }
 
+  const initiatorIsBeast = isBeastOrNonVerbalCreature(state, initiatorId);
   const targetIsBeast = isBeastOrNonVerbalCreature(state, targetId);
   if (category === 'taming') {
     if (!targetIsBeast) {
@@ -392,17 +417,37 @@ export function evaluateBaselineInterpersonalEligibility(
     return { allowed: true };
   }
 
+  const initiatorTags = (getComponent(state, initiatorId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
   const targetTags = (getComponent(state, targetId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
-  if (targetTags.includes('trait:mindless') || targetTags.includes('mindless')) {
+  if (
+    targetTags.includes('trait:mindless') ||
+    targetTags.includes('mindless') ||
+    initiatorTags.includes('trait:mindless') ||
+    initiatorTags.includes('mindless')
+  ) {
     return { allowed: false, reason: 'Mindless creatures cannot engage in interpersonal relationships.' };
   }
 
   if (category === 'romance' || category === 'intimacy' || category === 'reproduction') {
-    if (targetIsBeast) {
-      return { allowed: false, reason: 'Non-sentient beasts are not eligible for romance or intimacy.' };
+    if (isActorJuvenileByLifeCycle(state, initiatorId) || isActorJuvenileByLifeCycle(state, targetId)) {
+      return { allowed: false, reason: 'Juvenile actors are not eligible for romance, intimacy, or reproduction.' };
     }
-    if (category === 'reproduction' && targetTags.some((t) => NON_REPRODUCTIVE_TAGS.has(t.toLowerCase()))) {
-      return { allowed: false, reason: 'Creature ontology does not support biological reproduction.' };
+    if (category === 'reproduction') {
+      if (initiatorIsBeast !== targetIsBeast) {
+        return {
+          allowed: false,
+          reason: 'Sentient actors and non-sentient beasts cannot biologically reproduce together.'
+        };
+      }
+      if (
+        lifeSim?.fertilityMode !== 'narrative_only' &&
+        (targetTags.some((t) => NON_REPRODUCTIVE_TAGS.has(t.toLowerCase())) ||
+          initiatorTags.some((t) => NON_REPRODUCTIVE_TAGS.has(t.toLowerCase())))
+      ) {
+        return { allowed: false, reason: 'Creature ontology does not support biological reproduction.' };
+      }
+    } else if (initiatorIsBeast || targetIsBeast) {
+      return { allowed: false, reason: 'Non-sentient beasts are not eligible for romance or intimacy.' };
     }
   }
 
@@ -456,6 +501,11 @@ function resolveEffectiveBondExclusivityScope(
 }
 
 function getActorHouseholdIdentifier(state: Readonly<GameState>, entityId: EntityId): string | undefined {
+  const canonicalHousehold = getActorHousehold(state, entityId);
+  if (canonicalHousehold !== undefined) {
+    return canonicalHousehold.id;
+  }
+
   const tags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
   const householdTag = tags.find((t) => t.startsWith('household:'));
   if (householdTag) return householdTag;

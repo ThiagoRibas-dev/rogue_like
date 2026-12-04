@@ -1,0 +1,317 @@
+import { z } from 'zod';
+import type { EntityId } from './game-state.types.ts';
+
+/** Reproductive role hint attached to a configurable `GenderDefinition`. */
+export const GenderReproductiveRoleSchema = z.enum(['carrier', 'fertilizer', 'catalyst', 'self_fertile']);
+/** Inferred type for a gender's default reproductive role. */
+export type GenderReproductiveRole = z.infer<typeof GenderReproductiveRoleSchema>;
+
+/** Narrative pronoun set attached to a configurable `GenderDefinition`. */
+export const GenderPronounsSchema = z.object({
+  subject: z.string().min(1),
+  object: z.string().min(1),
+  possessive: z.string().min(1)
+});
+/** Inferred type for gender pronouns. */
+export type GenderPronouns = z.infer<typeof GenderPronounsSchema>;
+
+/**
+ * Campaign/species-configurable gender definition (`genders.json`).
+ * Supports arbitrary fantasy multi-gender configurations (2, 3, 5+ genders) without hardcoded male/female assumptions.
+ */
+export const GenderDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  /** Optional projected semantic tag (defaults to `gender:<id>`). */
+  tag: z.string().min(1).optional(),
+  pronouns: GenderPronounsSchema.optional(),
+  /** Default reproductive roles used when a matrix row specifies `carrierSlot: 'by_gender_role'`. */
+  reproductiveRoles: z.array(GenderReproductiveRoleSchema).default([])
+});
+/** Inferred type for a configurable gender definition. */
+export type GenderDefinition = z.infer<typeof GenderDefinitionSchema>;
+
+/** Weighted gender distribution entry used for deterministic actor spawn / newborn gender assignment. */
+export const WeightedGenderEntrySchema = z.object({
+  genderId: z.string().min(1),
+  weight: z.number().positive()
+});
+/** Inferred type for a weighted gender distribution entry. */
+export type WeightedGenderEntry = z.infer<typeof WeightedGenderEntrySchema>;
+
+/** Which parent slot carries gestation/lays eggs (or whether both carry, or an external egg/pod spawns immediately). */
+export const CarrierSlotModeSchema = z.enum(['A', 'B', 'either', 'both', 'external', 'by_gender_role']);
+/** Inferred type for carrier slot selection mode. */
+export type CarrierSlotMode = z.infer<typeof CarrierSlotModeSchema>;
+
+/** Which additive reproduction stat (`fertility`, `virility`, or `none`) governs a parent slot's conception contribution. */
+export const SlotFertilityStatSchema = z.enum(['fertility', 'virility', 'none']);
+/** Inferred type for a slot fertility stat selection. */
+export type SlotFertilityStat = z.infer<typeof SlotFertilityStatSchema>;
+
+/** Explicit per-slot fertility/virility stat binding overriding the default carrier=`fertility` / partner=`virility` mapping. */
+export const SlotFertilityStatConfigSchema = z.object({
+  slotA: SlotFertilityStatSchema.optional(),
+  slotB: SlotFertilityStatSchema.optional()
+});
+/** Inferred type for per-slot fertility stat configuration. */
+export type SlotFertilityStatConfig = z.infer<typeof SlotFertilityStatConfigSchema>;
+
+/** Classification of a life-stage stat modifier used by *Timeless Body* (`freeze_aging_penalties`). */
+export const LifeStageModifierCategorySchema = z.enum(['physical_aging_penalty', 'mental_aging_bonus', 'general']);
+/** Inferred type for life-stage modifier category. */
+export type LifeStageModifierCategory = z.infer<typeof LifeStageModifierCategorySchema>;
+
+/** Declarative numeric stat modifier emitted by a life stage (`sourcePath: "lifecycle:stage/<stageId>/<id>"`). */
+export const LifeStageStatModifierSchema = z.object({
+  id: z.string().min(1),
+  targetStat: z.string().min(1),
+  value: z.number(),
+  bonusType: z.string().min(1).default('untyped'),
+  category: LifeStageModifierCategorySchema.default('general')
+});
+/** Inferred type for a declarative life-stage stat modifier. */
+export type LifeStageStatModifier = z.infer<typeof LifeStageStatModifierSchema>;
+
+/** Declarative behavioral rule override emitted by a life stage. */
+export const LifeStageRuleOverrideSchema = z.object({
+  id: z.string().min(1),
+  ruleKey: z.string().min(1),
+  value: z.union([z.boolean(), z.number(), z.string()]),
+  priority: z.number().int().default(10)
+});
+/** Inferred type for a declarative life-stage rule override. */
+export type LifeStageRuleOverride = z.infer<typeof LifeStageRuleOverrideSchema>;
+
+/** Declarative single threshold stage inside a species `LifeStageTable`. */
+export const LifeStageEntrySchema = z.object({
+  stageId: z.string().min(1),
+  label: z.string().min(1),
+  minAgeDays: z.number().nonnegative().optional(),
+  minAgeYears: z.number().nonnegative().optional(),
+  isJuvenile: z.boolean().default(false),
+  canReproduce: z.boolean().default(true),
+  modifiers: z.array(LifeStageStatModifierSchema).default([]),
+  ruleOverrides: z.array(LifeStageRuleOverrideSchema).default([]),
+  grantedTags: z.array(z.string().min(1)).default([])
+});
+/** Inferred type for a single life-stage entry. */
+export type LifeStageEntry = z.infer<typeof LifeStageEntrySchema>;
+
+/** Declarative species aging & maturation stage table (`stage_tables.json`). */
+export const LifeStageTableSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  /** `'rhd_tier_external'` exempts true dragons / elemental tiers from humanoid aging frailty while keeping birthTurn & reproduction readiness. */
+  progressionMode: z.enum(['standard', 'rhd_tier_external']).default('standard'),
+  mortalityEnabled: z.boolean().default(true),
+  maxAgeBaseYears: z.number().nonnegative().optional(),
+  maxAgeBaseDays: z.number().nonnegative().optional(),
+  /** Dice expression added to maxAgeBase (e.g. `'2d20'`, `'4d100'`, in years when `maxAgeBaseYears` is set, else days). */
+  maxAgeDice: z.string().min(1).optional(),
+  defaultBirthMode: z.enum(['live', 'egg']).default('live'),
+  defaultGestationDays: z.number().positive().optional(),
+  defaultIncubationDays: z.number().positive().optional(),
+  defaultEggItemId: z.string().min(1).optional(),
+  /** Optional weighted distribution of configured gender IDs rolled for newly spawned or born actors of this species. */
+  genderDistribution: z.array(WeightedGenderEntrySchema).optional(),
+  stages: z.array(LifeStageEntrySchema).min(1)
+});
+/** Inferred type for a species life-stage table. */
+export type LifeStageTable = z.infer<typeof LifeStageTableSchema>;
+
+/** Single weighted offspring template/race/hybrid outcome inside `SpeciesCompatibilityRule` or `GenderPairingMatrixEntry`. */
+export const OffspringOutcomeEntrySchema = z.object({
+  id: z.string().min(1),
+  weight: z.number().positive(),
+  templateId: z.string().min(1),
+  raceId: z.string().min(1).optional(),
+  speciesTag: z.string().min(1).optional(),
+  stageTableId: z.string().min(1).optional(),
+  appliedTemplateIds: z.array(z.string().min(1)).default([]),
+  grantedTags: z.array(z.string().min(1)).default([]),
+  /** Optional gender weight distribution overriding the offspring species' default `LifeStageTable.genderDistribution`. */
+  offspringGenderDistribution: z.array(WeightedGenderEntrySchema).optional()
+});
+/** Inferred type for a weighted offspring outcome entry. */
+export type OffspringOutcomeEntry = z.infer<typeof OffspringOutcomeEntrySchema>;
+
+/**
+ * Single gender-conditional pairing row inside `SpeciesCompatibilityRule.genderMatrix`.
+ * Supports asymmetric species/gender pairings (e.g. male elf + female human vs female elf + male human)
+ * and arbitrary N-gender fantasy matrices. Pairings absent from the matrix produce no offspring.
+ */
+export const GenderPairingMatrixEntrySchema = z.object({
+  id: z.string().min(1),
+  /** Allowed gender IDs for the parent matched to `speciesA` (use `['*']` to explicitly match any gender). */
+  gendersA: z.array(z.string().min(1)).min(1),
+  /** Allowed gender IDs for the parent matched to `speciesB` (use `['*']` to explicitly match any gender). */
+  gendersB: z.array(z.string().min(1)).min(1),
+  /** Set `false` to explicitly mark this gender combination infertile even if a broader wildcard row exists. */
+  compatible: z.boolean().default(true),
+  baseConceptionChance: z.number().min(0).max(1).optional(),
+  carrierSlot: CarrierSlotModeSchema.optional(),
+  slotFertilityStats: SlotFertilityStatConfigSchema.optional(),
+  birthMode: z.enum(['live', 'egg']).optional(),
+  gestationDays: z.number().positive().optional(),
+  layingDays: z.number().positive().optional(),
+  incubationDays: z.number().positive().optional(),
+  eggItemId: z.string().min(1).optional(),
+  outcomes: z.array(OffspringOutcomeEntrySchema).min(1).optional()
+});
+/** Inferred type for a gender-conditional pairing matrix row. */
+export type GenderPairingMatrixEntry = z.infer<typeof GenderPairingMatrixEntrySchema>;
+
+/** Declarative species-pair compatibility, gender matrix, gestation/egg, and weighted crossbreeding rule (`species_compatibility.json`). */
+export const SpeciesCompatibilityRuleSchema = z.object({
+  id: z.string().min(1),
+  speciesA: z.string().min(1),
+  speciesB: z.string().min(1),
+  compatible: z.boolean().default(true),
+  baseConceptionChance: z.number().min(0).max(1).default(0.25),
+  carrierSlot: CarrierSlotModeSchema.default('by_gender_role'),
+  slotFertilityStats: SlotFertilityStatConfigSchema.optional(),
+  birthMode: z.enum(['live', 'egg']).default('live'),
+  gestationDays: z.number().positive().default(90),
+  layingDays: z.number().positive().optional(),
+  incubationDays: z.number().positive().optional(),
+  eggItemId: z.string().min(1).optional(),
+  gestationDaysMultiplier: z.number().positive().default(1),
+  /** Strict gender-pairing matrix: a parent pair must match a `compatible !== false` entry here to conceive. */
+  genderMatrix: z.array(GenderPairingMatrixEntrySchema).default([]),
+  /** Default weighted offspring outcomes inherited by `genderMatrix` rows that omit row-specific `outcomes`. */
+  outcomes: z.array(OffspringOutcomeEntrySchema).default([])
+});
+/** Inferred type for a species compatibility & crossbreeding rule. */
+export type SpeciesCompatibilityRule = z.infer<typeof SpeciesCompatibilityRuleSchema>;
+
+/** Declarative non-lethal capture profile attached to a snare/net `TrapComponent`. */
+export const TrapCaptureProfileSchema = z.object({
+  restraintStatusId: z.string().min(1),
+  durationTurns: z.number().int().positive(),
+  allowedTargetTagsAny: z.array(z.string().min(1)).optional(),
+  excludedTargetTagsAny: z.array(z.string().min(1)).optional(),
+  bondPenaltyOnCapture: z.number().int().nonnegative().optional()
+});
+/** Inferred type for a declarative non-lethal trap capture profile. */
+export type TrapCaptureProfile = z.infer<typeof TrapCaptureProfileSchema>;
+
+/** Declarative initial life-cycle seed attached to an `EntityTemplate`. */
+export const EntityTemplateLifeCycleSchema = z.object({
+  stageTableId: z.string().min(1),
+  initialStageId: z.string().min(1).optional(),
+  initialAgeDays: z.number().nonnegative().optional(),
+  initialAgeYears: z.number().nonnegative().optional(),
+  lifespanDaysOverride: z.number().positive().optional(),
+  speciesTag: z.string().min(1).optional(),
+  /** Optional pinned gender ID from the campaign gender catalog (if omitted, rolled from `stageTable.genderDistribution`). */
+  genderId: z.string().min(1).optional()
+});
+/** Inferred type for template-authored life-cycle initialization metadata. */
+export type EntityTemplateLifeCycle = z.infer<typeof EntityTemplateLifeCycleSchema>;
+
+/** Declarative taming profile attached to an `EntityTemplate` (wild animals/beasts). */
+export const EntityTemplateTamingProfileSchema = z.object({
+  tameable: z.boolean().default(true),
+  feedTags: z.array(z.string().min(1)).default(['food', 'edible']),
+  domesticationThreshold: z.number().int().min(1).max(100).default(75),
+  juvenileDomesticationThreshold: z.number().int().min(1).max(100).default(50),
+  careNeedIds: z.array(z.string().min(1)).default(['satiation', 'shelter']),
+  defaultRoleOnTame: z
+    .enum(['companion', 'livestock', 'resident', 'retainer', 'mount', 'guard', 'laborer', 'pet'])
+    .default('companion')
+});
+/** Inferred type for template-authored taming metadata. */
+export type EntityTemplateTamingProfile = z.infer<typeof EntityTemplateTamingProfileSchema>;
+
+/** Spatial coordinate anchored to a `HouseholdRecord`'s home hearth. */
+export interface HouseholdCoord {
+  readonly x: number;
+  readonly y: number;
+  readonly z?: number | undefined;
+}
+
+/**
+ * Top-level domestic/family estate record stored in `GameState.households`, orthogonal to political `Faction`s
+ * and area-bound `SettlementSiteState` (`§M.3`, M212–M213).
+ */
+export interface HouseholdRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly headEntityId?: EntityId | undefined;
+  readonly formerHeadEntityId?: EntityId | undefined;
+  readonly memberEntityIds: ReadonlyArray<EntityId>;
+  readonly homeAreaId: string;
+  readonly homeCoord: HouseholdCoord;
+  readonly sharedStockpileId?: string | undefined;
+  readonly treasuryCopper: number;
+  readonly livestockEntityIds: ReadonlyArray<EntityId>;
+}
+
+/** Serializable snapshot of the resolved offspring outcome stored during gestation or egg incubation. */
+export interface GestationOutcomeSnapshot {
+  readonly outcomeId: string;
+  readonly templateId: string;
+  readonly raceId?: string | undefined;
+  readonly speciesTag?: string | undefined;
+  readonly stageTableId?: string | undefined;
+  readonly appliedTemplateIds: ReadonlyArray<string>;
+  readonly grantedTags: ReadonlyArray<string>;
+  readonly offspringGenderDistribution?: ReadonlyArray<WeightedGenderEntry> | undefined;
+}
+
+/** Active pregnancy / egg-laying gestation record stored on a carrying parent's `LifeCycleComponent`. */
+export interface GestationRecord {
+  readonly partnerEntityId?: EntityId | undefined;
+  readonly conceivedTurn: number;
+  readonly dueTurn: number;
+  readonly birthMode: 'live' | 'egg';
+  readonly incubationDays?: number | undefined;
+  readonly eggItemId?: string | undefined;
+  readonly outcome: GestationOutcomeSnapshot;
+  readonly householdId?: string | undefined;
+}
+
+/** Active incubation record stored on a fertilized carryable egg `ItemComponent` entity's `LifeCycleComponent`. */
+export interface EggIncubationRecord {
+  readonly laidTurn: number;
+  readonly hatchTurn: number;
+  readonly parentEntityIds: ReadonlyArray<EntityId>;
+  readonly outcome: GestationOutcomeSnapshot;
+  readonly inheritedFacets?: Readonly<Record<string, number>> | undefined;
+  readonly inheritedValues?: Readonly<Record<string, number>> | undefined;
+  readonly inheritedTagAffinities?: Readonly<Record<string, number>> | undefined;
+  readonly householdId?: string | undefined;
+}
+
+/** Evaluated active life-stage stat modifier contribution with `sourcePath` provenance (`Rule #19`). */
+export interface LifeStageModifierContribution {
+  readonly id: string;
+  readonly targetStat: string;
+  readonly value: number;
+  readonly bonusType: string;
+  readonly category: LifeStageModifierCategory;
+  readonly sourceId: string;
+  readonly sourcePath: string;
+}
+
+/** Evaluated active life-stage rule override contribution. */
+export interface LifeStageRuleOverrideContribution {
+  readonly id: string;
+  readonly ruleKey: string;
+  readonly value: boolean | number | string;
+  readonly priority: number;
+  readonly sourcePath: string;
+}
+
+/** Full Horizon-3 live projection of an actor's active life stage (modifiers, rule overrides, tags). */
+export interface ActiveLifeStageEffectsProjection {
+  readonly stageTableId: string;
+  readonly stageId: string;
+  readonly stageLabel: string;
+  readonly isJuvenile: boolean;
+  readonly canReproduce: boolean;
+  readonly statModifiers: ReadonlyArray<LifeStageModifierContribution>;
+  readonly ruleOverrides: ReadonlyArray<LifeStageRuleOverrideContribution>;
+  readonly grantedTags: ReadonlyArray<string>;
+}

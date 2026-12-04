@@ -18,6 +18,7 @@ import type { MeleeAttackIntent, UseAbilityIntent } from './intents/combat.inten
 import type { ApplyIntent, ApplyIntentTarget } from './intents/interaction.intents.ts';
 import type { Intent } from './intents/intent.union.ts';
 import type { InteractionChain, InteractionFrame } from './interaction_provenance.types.ts';
+import type { GestationOutcomeSnapshot, LifeStageTable, SpeciesCompatibilityRule } from './lifecycle.types.ts';
 
 /**
  * Describes a campaign verification warning or error containing pathway keys and details.
@@ -905,6 +906,88 @@ export interface RulesetContract {
     leaderId: EntityId,
     targetId: EntityId
   ): CommandAuthorityProfile;
+
+  /**
+   * Optional hook resolving a ruleset-authored `LifeStageTable` by ID when not overridden in `state.campaign.stageTables` (`M212`).
+   */
+  resolveLifeStageTable?(state: Readonly<GameState>, stageTableId: string): LifeStageTable | undefined;
+
+  /**
+   * Optional hook returning ruleset-authored `SpeciesCompatibilityRule`s merged beneath campaign overrides (`M212`).
+   */
+  resolveSpeciesCompatibilityRules?(state: Readonly<GameState>): ReadonlyArray<SpeciesCompatibilityRule>;
+
+  /**
+   * Optional hook resolving ruleset-specific biological reproduction parameters (additive `fertility`/`virility`,
+   * species keys, gestation multiplier, or ontological block reason) for `resolveReproductionAttempt` (`M212`).
+   */
+  resolveReproductionParams?(
+    state: Readonly<GameState>,
+    parentAId: EntityId,
+    parentBId: EntityId
+  ): RulesetReproductionParams;
+
+  /**
+   * Optional hook invoked after Tier 1 spawns a newborn actor so the Cartridge can hydrate `raceId`
+   * and apply inherited SRD templates (e.g. `half_dragon_red`, `half_celestial`) (`M212`).
+   */
+  onOffspringSynthesized?(state: GameState, offspringId: EntityId, context: OffspringSynthesisContext): GameState;
+
+  /**
+   * Optional hook resolving ruleset-specific beast taming checks (`'wild_empathy' | 'rear_wild'`) routed from `executeSocialAction` (`M212`).
+   */
+  resolveTamingCheck?(
+    state: GameState,
+    handlerId: EntityId,
+    targetId: EntityId,
+    mode: 'wild_empathy' | 'rear_wild'
+  ): RulesetTamingCheckOutcome;
+
+  /**
+   * Optional hook querying whether an actor currently possesses an active declarative `RuleOverride` matching `ruleKey` (`M212`).
+   */
+  hasActiveRuleOverride?(state: Readonly<GameState>, entityId: EntityId, ruleKey: string): boolean;
+
+  /**
+   * Optional hook projecting an actor's effective ruleset-level semantic tags (e.g. D&D 3.5e DAG `selfTags`)
+   * for Tier 1 tag-gated systems like capture snares and capability checks (`M212`).
+   */
+  resolveActorEffectiveTags?(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string>;
+}
+
+/** Cartridge-resolved biological reproduction parameters (`RulesetContract.resolveReproductionParams`). */
+export interface RulesetReproductionParams {
+  readonly fertilityA: number;
+  readonly virilityA: number;
+  readonly fertilityB: number;
+  readonly virilityB: number;
+  readonly speciesKeyA: string;
+  readonly speciesKeyB: string;
+  readonly tagsA?: ReadonlyArray<string> | undefined;
+  readonly tagsB?: ReadonlyArray<string> | undefined;
+  readonly gestationDaysMultiplier?: number | undefined;
+  readonly blockedReason?: string | undefined;
+}
+
+/** Context passed to `RulesetContract.onOffspringSynthesized` when a live birth or egg hatch spawns a newborn actor. */
+export interface OffspringSynthesisContext {
+  readonly parentEntityIds: ReadonlyArray<EntityId>;
+  readonly outcome: GestationOutcomeSnapshot;
+}
+
+/** Outcome returned by `RulesetContract.resolveTamingCheck` (`'wild_empathy' | 'rear_wild'`). */
+export interface RulesetTamingCheckOutcome {
+  readonly state: GameState;
+  readonly allowed?: boolean | undefined;
+  readonly blockedReason?: string | undefined;
+  readonly success: boolean;
+  readonly roll: number;
+  readonly modifier: number;
+  readonly total: number;
+  readonly dc: number;
+  readonly bondDelta: number;
+  readonly domesticated?: boolean | undefined;
+  readonly message: string;
 }
 
 /** Normalized deed payload passed from Tier 1 `evaluateWitnessedDeed` to Tier 2 Cartridge religion/invariant hooks. */

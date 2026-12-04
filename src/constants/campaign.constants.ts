@@ -64,5 +64,8 @@ export const AUTHORING_LEVELS: Readonly<Record<keyof CampaignData, 'Static' | 'B
   rumorPropagation: 'Blueprint',
   relationshipThresholds: 'Dynamic',
   worldEvents: 'Blueprint',
+  stageTables: 'Static',
+  speciesCompatibility: 'Static',
+  genders: 'Static',
   systemContent: 'Static'
 };

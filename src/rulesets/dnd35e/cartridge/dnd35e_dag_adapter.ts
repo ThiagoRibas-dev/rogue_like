@@ -14,6 +14,10 @@ import {
   computeBondSynergyCacheSignature
 } from '../../../systems/social/bond_synergies.ts';
 import { classifyDeityFavorTier, collectActiveDeityFavorBoons } from '../../../systems/religion.system.ts';
+import {
+  collectActiveLifeStageEffects,
+  computeLifeStageCacheSignature
+} from '../../../systems/lifecycle/age_stage.system.ts';
 import { resolveAreaEnvironmentProfile } from '../../../systems/world_clock.system.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import {
@@ -161,6 +165,7 @@ interface CachedEntityDAGEntry {
   readonly bondSynergySignature: string;
   readonly renownSignature: string;
   readonly religionSignature: string;
+  readonly lifeStageSignature: string;
   readonly fieldEntries: ReadonlyArray<ActiveFieldSnapshotEntry>;
   readonly result: DnD35EntityDAGResult | undefined;
 }
@@ -456,6 +461,7 @@ export function evaluateDnD35eEntityDAG(
   const bondSynergySignature = computeBondSynergyCacheSignature(state, entityId);
   const renownSignature = computeRenownCacheSignature(state, entityId);
   const religionSignature = computeReligionCacheSignature(state, entityId);
+  const lifeStageSignature = computeLifeStageCacheSignature(state, entityId);
   const isSqueezing = posRef?.isSqueezing === true;
   const envProfile = resolveAreaEnvironmentProfile(state);
   const fieldEntries = getActiveFieldsForComponents(state);
@@ -495,6 +501,7 @@ export function evaluateDnD35eEntityDAG(
     cached.bondSynergySignature === bondSynergySignature &&
     cached.renownSignature === renownSignature &&
     cached.religionSignature === religionSignature &&
+    cached.lifeStageSignature === lifeStageSignature &&
     (!hasAnyFields || (cached.factionRef === factionRef && cached.posX === posX && cached.posY === posY)) &&
     areFieldSnapshotsEqual(cached.fieldEntries, fieldEntries) &&
     areEquippedItemsEqual(cached.equippedItemRefs, equippedItemRefs) &&
@@ -551,6 +558,7 @@ export function evaluateDnD35eEntityDAG(
     bondSynergySignature,
     renownSignature,
     religionSignature,
+    lifeStageSignature,
     fieldEntries,
     result
   });
@@ -708,20 +716,34 @@ function evaluateDnD35eEntityDAGInternal(
   const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   for (const activeEffect of statusComp?.activeEffects ?? []) {
     const statusDef = state.campaign.status[activeEffect.effectId];
-    if (!statusDef?.saveModifiers) continue;
-    for (const saveMod of statusDef.saveModifiers) {
-      const targetStat: StatModifier['targetStat'] = saveMod.saveType === 'all' ? 'saves' : saveMod.saveType;
-      extraModifiers.push({
-        targetStat,
-        value: saveMod.value,
-        bonusType: saveMod.bonusType as StatModifier['bonusType'],
-        sourceId: `status:${activeEffect.effectId}`,
-        sourcePath: `status:${activeEffect.effectId}/save:${saveMod.saveType}`,
-        origin: 'mundane',
-        ...(saveMod.effectTagsAll !== undefined && saveMod.effectTagsAll.length > 0
-          ? { condition: { effectTagsAny: saveMod.effectTagsAll } }
-          : {})
-      });
+    if (!statusDef) continue;
+    if (statusDef.saveModifiers) {
+      for (const saveMod of statusDef.saveModifiers) {
+        const targetStat: StatModifier['targetStat'] = saveMod.saveType === 'all' ? 'saves' : saveMod.saveType;
+        extraModifiers.push({
+          targetStat,
+          value: saveMod.value,
+          bonusType: saveMod.bonusType as StatModifier['bonusType'],
+          sourceId: `status:${activeEffect.effectId}`,
+          sourcePath: `status:${activeEffect.effectId}/save:${saveMod.saveType}`,
+          origin: 'mundane',
+          ...(saveMod.effectTagsAll !== undefined && saveMod.effectTagsAll.length > 0
+            ? { condition: { effectTagsAny: saveMod.effectTagsAll } }
+            : {})
+        });
+      }
+    }
+    if (statusDef.customStatModifiers) {
+      for (const customMod of statusDef.customStatModifiers) {
+        extraModifiers.push({
+          targetStat: customMod.targetStat,
+          value: customMod.value,
+          bonusType: customMod.bonusType as StatModifier['bonusType'],
+          sourceId: `status:${activeEffect.effectId}:${customMod.id}`,
+          sourcePath: `status:${activeEffect.effectId}/${customMod.id}`,
+          origin: 'mundane'
+        });
+      }
     }
   }
 
@@ -969,7 +991,7 @@ function evaluateDnD35eEntityDAGInternal(
       }
     }
   }
-  const combinedRuleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> = [
+  const preLifeStageRuleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> = [
     ...featRuleOverrides,
     ...classDomainRuleOverrides,
     ...raceAndTemplateRuleOverrides,
@@ -978,6 +1000,39 @@ function evaluateDnD35eEntityDAGInternal(
     ...statusSpellRuleOverrides,
     ...(activeStanceDef?.stanceProfile?.ruleOverrides ?? [])
   ];
+  const hasLiveFreezeAgingOverride = preLifeStageRuleOverrides.some(
+    (r) => r.ruleKey === DND35E_RULE_KEY.FreezeAgingPenalties && r.value === true
+  );
+  const lifeStageProjection = collectActiveLifeStageEffects(state, entityId, {
+    hasLiveFreezeAgingOverride
+  });
+  if (lifeStageProjection) {
+    for (const stageMod of lifeStageProjection.statModifiers) {
+      resolvedExtraModifiers.push({
+        targetStat: stageMod.targetStat,
+        value: stageMod.value,
+        bonusType: stageMod.bonusType as StatModifier['bonusType'],
+        sourceId: stageMod.sourceId,
+        sourcePath: stageMod.sourcePath,
+        origin: 'ex'
+      });
+    }
+    if (lifeStageProjection.grantedTags.length > 0) {
+      mergedSelfTags = Array.from(new Set([...mergedSelfTags, ...lifeStageProjection.grantedTags]));
+    }
+  }
+  const combinedRuleOverrides: ReadonlyArray<DnD35RuleOverrideEntry> =
+    lifeStageProjection && lifeStageProjection.ruleOverrides.length > 0
+      ? [
+          ...preLifeStageRuleOverrides,
+          ...lifeStageProjection.ruleOverrides.map((ov): DnD35RuleOverrideEntry => ({
+            id: ov.id,
+            ruleKey: ov.ruleKey,
+            value: ov.value,
+            priority: ov.priority
+          }))
+        ]
+      : preLifeStageRuleOverrides;
   const includeShieldInTouchAc = combinedRuleOverrides.some(
     (r) =>
       r.ruleKey === DND35E_RULE_KEY.AddShieldBonusToTouchAc &&

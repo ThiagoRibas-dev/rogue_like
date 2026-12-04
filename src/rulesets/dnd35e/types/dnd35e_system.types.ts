@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { CampaignData } from '../../../types/campaign.types.ts';
+import { LifeStageTableSchema, SpeciesCompatibilityRuleSchema } from '../../../types/lifecycle.types.ts';
 import { DND35E_ALIGNMENT_TAG } from '../constants/protocol_keys.constants.ts';
 import { ContentSourceOriginSchema, DnD35AlignmentSchema } from './system/base_system.types.ts';
 import {
@@ -389,7 +390,9 @@ export const DnD35SystemContentSchema = z.object({
   races: z.record(z.string(), DnD35RaceDefinitionSchema).default({}),
   creatureTypes: z.record(z.string(), DnD35CreatureTypeEngineSchema).default({}),
   subtypes: z.record(z.string(), DnD35SubtypeDefinitionSchema).default({}),
-  conditionEffects: z.record(z.string(), DnD35ConditionDefinitionSchema).default({})
+  conditionEffects: z.record(z.string(), DnD35ConditionDefinitionSchema).default({}),
+  stageTables: z.record(z.string(), LifeStageTableSchema).default({}),
+  speciesCompatibility: z.record(z.string(), SpeciesCompatibilityRuleSchema).default({})
 });
 /** Inferred type for D&D 3.5e System Content registries. */
 export type DnD35SystemContent = z.infer<typeof DnD35SystemContentSchema>;

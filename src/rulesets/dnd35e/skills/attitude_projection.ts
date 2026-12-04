@@ -513,7 +513,7 @@ const DND35E_TAMEABLE_CREATURE_TYPES: ReadonlySet<string> = new Set<string>([
  * - `'taming'` is restricted to beasts / non-speaking fauna (`animal`, `magical_beast`, `vermin`, `plant`,
  *   or Console beast tags).
  * - `'reproduction'` excludes non-biological creature types (`undead`, `construct`, `ooze`, `elemental`)
- *   unless `rules.lifeSim.fertilityMode === 'narrative_blessing'`.
+ *   unless `rules.lifeSim.fertilityMode === 'narrative_only'`.
  *
  * @param state Current readonly GameState.
  * @param initiatorId Initiating actor EntityId.
@@ -579,15 +579,21 @@ export function evaluateDnD35eInterpersonalEligibility(
 
   if (category === 'reproduction') {
     const fertilityMode = state.campaign?.rules?.lifeSim?.fertilityMode ?? 'biological_simulation';
-    if (
-      fertilityMode !== 'narrative_only' &&
-      targetType !== undefined &&
-      DND35E_NON_REPRODUCTIVE_CREATURE_TYPES.has(targetType)
-    ) {
-      return {
-        allowed: false,
-        reason: `${targetName} (${targetType}) cannot reproduce biologically.`
-      };
+    const initiatorType = initiatorDnd.creatureType;
+    if (fertilityMode !== 'narrative_only') {
+      if (targetType !== undefined && DND35E_NON_REPRODUCTIVE_CREATURE_TYPES.has(targetType)) {
+        return {
+          allowed: false,
+          reason: `${targetName} (${targetType}) cannot reproduce biologically.`
+        };
+      }
+      if (initiatorType !== undefined && DND35E_NON_REPRODUCTIVE_CREATURE_TYPES.has(initiatorType)) {
+        const initiatorName = resolveEntityDisplayName(state, initiatorId, 'Parent');
+        return {
+          allowed: false,
+          reason: `${initiatorName} (${initiatorType}) cannot reproduce biologically.`
+        };
+      }
     }
   }
 

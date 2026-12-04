@@ -20,6 +20,8 @@ import {
   ComponentType,
   type ControllerLinkComponent,
   type FighterComponent,
+  type InventoryComponent,
+  type LifeCycleComponent,
   type NeedsComponent,
   type PositionComponent,
   type ScheduleComponent
@@ -27,9 +29,16 @@ import {
 import type { EntityId, FinitePhysicsSlice, GameState } from '../../types/game-state.types.ts';
 import type { WorldChunk } from '../../types/world-chunk.types.ts';
 import { isHostile } from '../../utils/faction.ts';
+import { processDeathSystem } from '../death.system.ts';
 import { applyCropPlotCatchUp, emitDelegatedFarmingDesignations } from '../labor/farming.system.ts';
 import { applyPastureHusbandryCatchUp, emitPastureCareDesignations } from '../labor/pasture.system.ts';
 import { applySettlementEconomyCatchUp } from '../labor/settlement_economy.system.ts';
+import { syncActorLifeCycleToTurn } from '../lifecycle/age_stage.system.ts';
+import {
+  advanceAreaIncubatingEggs,
+  deliverDueGestation,
+  hatchCarriedIncubatingEggs
+} from '../lifecycle/gestation_egg.system.ts';
 import { syncActorNeedsToTurn } from '../psychology/needs.system.ts';
 import {
   bindActorSchedulePlaces,
@@ -279,6 +288,7 @@ export function applyAnalyticalActorCatchUp(state: GameState, candidateEntityIds
   let nextState = state;
   const targetTurn = nextState.globalTurn ?? 0;
   const playerId = getPlayerEntityId(nextState);
+  let anyNaturalDeathTriggered = false;
 
   for (const entityId of candidates) {
     if (!nextState.entities.includes(entityId)) continue;
@@ -289,6 +299,29 @@ export function applyAnalyticalActorCatchUp(state: GameState, candidateEntityIds
     const pos = getComponent(nextState, entityId, ComponentType.Position) as PositionComponent | undefined;
     const schedule = getComponent(nextState, entityId, ComponentType.Schedule) as ScheduleComponent | undefined;
     const needs = getComponent(nextState, entityId, ComponentType.Needs) as NeedsComponent | undefined;
+    const lifeCycle = getComponent(nextState, entityId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
+    const inventory = getComponent(nextState, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
+    const hasCarriedEggs =
+      inventory !== undefined &&
+      inventory.items.some((itemId) => {
+        const eggLc = getComponent(nextState, itemId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
+        return eggLc?.eggIncubation !== undefined;
+      });
+
+    if (lifeCycle !== undefined && lifeCycle.eggIncubation === undefined) {
+      const wasAlreadyDead = getComponent(nextState, entityId, ComponentType.Death) !== undefined;
+      nextState = syncActorLifeCycleToTurn(nextState, entityId, targetTurn);
+      if (getComponent(nextState, entityId, ComponentType.Death) === undefined) {
+        nextState = deliverDueGestation(nextState, entityId, targetTurn).state;
+      } else if (!wasAlreadyDead) {
+        anyNaturalDeathTriggered = true;
+      }
+    }
+    if (hasCarriedEggs && getComponent(nextState, entityId, ComponentType.Death) === undefined) {
+      nextState = hatchCarriedIncubatingEggs(nextState, entityId, targetTurn);
+    }
+
+    if (getComponent(nextState, entityId, ComponentType.Death) !== undefined) continue;
     if (!schedule && !needs) continue;
 
     const isVisibleToPlayer = pos !== undefined && isTileKeyInFov(nextState, pos.x, pos.y, pos.z ?? 0);
@@ -340,17 +373,71 @@ export function applyAnalyticalActorCatchUp(state: GameState, candidateEntityIds
     }
   }
 
+  if (anyNaturalDeathTriggered) {
+    nextState = processDeathSystem(nextState);
+  }
+
   return nextState;
 }
 
 /**
- * Unified monotonic $O(1)$ colony catch-up SPOC advancing crop plots, pasture forage/livestock yields,
- * and delegated shopkeeper/innkeeper/shipping/tax economy for `areaId`.
+ * Lightweight periodic life-cycle synchronization SPOC invoked during normal turn-by-turn cadence
+ * (`simulation_cadence.ts`) so active actors age, deliver due gestations, hatch carried eggs, and
+ * trigger natural old-age mortality without requiring rest or area transitions.
+ *
+ * @param state Current immutable GameState.
+ * @param targetTurn Current global turn watermark.
+ * @returns Updated GameState.
+ */
+export function syncActiveActorsLifeCycleToTurn(state: GameState, targetTurn: number): GameState {
+  let nextState = state;
+  let anyNaturalDeathTriggered = false;
+  const candidates = [...nextState.entities];
+
+  for (const entityId of candidates) {
+    if (!nextState.entities.includes(entityId)) continue;
+    const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (fighter && fighter.hp <= 0) continue;
+
+    const lifeCycle = getComponent(nextState, entityId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
+    if (lifeCycle !== undefined && lifeCycle.eggIncubation === undefined) {
+      const wasAlreadyDead = getComponent(nextState, entityId, ComponentType.Death) !== undefined;
+      nextState = syncActorLifeCycleToTurn(nextState, entityId, targetTurn);
+      if (getComponent(nextState, entityId, ComponentType.Death) === undefined) {
+        nextState = deliverDueGestation(nextState, entityId, targetTurn).state;
+      } else if (!wasAlreadyDead) {
+        anyNaturalDeathTriggered = true;
+      }
+    }
+
+    if (getComponent(nextState, entityId, ComponentType.Death) !== undefined) continue;
+    const inventory = getComponent(nextState, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
+    if (
+      inventory !== undefined &&
+      inventory.items.some((itemId) => {
+        const eggLc = getComponent(nextState, itemId, ComponentType.LifeCycle) as LifeCycleComponent | undefined;
+        return eggLc?.eggIncubation !== undefined;
+      })
+    ) {
+      nextState = hatchCarriedIncubatingEggs(nextState, entityId, targetTurn);
+    }
+  }
+
+  if (anyNaturalDeathTriggered) {
+    nextState = processDeathSystem(nextState);
+  }
+
+  return nextState;
+}
+
+/**
+ * Unified monotonic $O(1)$ colony & area lifecycle catch-up SPOC advancing incubating floor eggs,
+ * crop plots, pasture forage/livestock yields, and delegated shopkeeper/innkeeper/shipping/tax economy for `areaId`.
  * Strictly idempotent on repeated invocations at the same `globalTurn`.
  */
 export function applyColonyAreaCatchUp(state: GameState, areaId: string = state.currentAreaId): GameState {
-  if (!state.colonyState) return state;
-  let nextState = state;
+  let nextState = advanceAreaIncubatingEggs(state, state.globalTurn ?? 0);
+  if (!nextState.colonyState) return nextState;
   nextState = applyCropPlotCatchUp(nextState, areaId).state;
   nextState = applyPastureHusbandryCatchUp(nextState, areaId).state;
   nextState = applySettlementEconomyCatchUp(nextState, areaId).state;

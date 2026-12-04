@@ -1,0 +1,117 @@
+{
+  "human_same": {
+    "id": "human_same",
+    "speciesA": "human",
+    "speciesB": "human",
+    "compatible": true,
+    "baseConceptionChance": 0.25,
+    "birthMode": "live",
+    "gestationDays": 90,
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "human_child",
+        "weight": 100,
+        "templateId": "homestead_farmer",
+        "speciesTag": "human",
+        "stageTableId": "human",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "wolf_litter": {
+    "id": "wolf_litter",
+    "speciesA": "wolf",
+    "speciesB": "wolf",
+    "compatible": true,
+    "baseConceptionChance": 0.35,
+    "birthMode": "live",
+    "gestationDays": 60,
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "wolf_pup_offspring",
+        "weight": 100,
+        "templateId": "wolf_pup",
+        "speciesTag": "wolf",
+        "stageTableId": "wolf",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "chicken_clutch": {
+    "id": "chicken_clutch",
+    "speciesA": "poultry",
+    "speciesB": "poultry",
+    "compatible": true,
+    "baseConceptionChance": 0.5,
+    "birthMode": "egg",
+    "gestationDays": 1,
+    "layingDays": 1,
+    "incubationDays": 14,
+    "eggItemId": "fertilized_egg",
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "barn_chick",
+        "weight": 100,
+        "templateId": "barn_chicken",
+        "speciesTag": "poultry",
+        "stageTableId": "poultry",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  },
+  "bovine_calf": {
+    "id": "bovine_calf",
+    "speciesA": "bovine",
+    "speciesB": "bovine",
+    "compatible": true,
+    "baseConceptionChance": 0.35,
+    "birthMode": "live",
+    "gestationDays": 90,
+    "genderMatrix": [
+      {
+        "id": "female_male",
+        "gendersA": ["female"],
+        "gendersB": ["male"],
+        "carrierSlot": "A"
+      }
+    ],
+    "outcomes": [
+      {
+        "id": "dairy_calf",
+        "weight": 100,
+        "templateId": "dairy_cow",
+        "speciesTag": "bovine",
+        "stageTableId": "bovine",
+        "appliedTemplateIds": [],
+        "grantedTags": []
+      }
+    ]
+  }
+}

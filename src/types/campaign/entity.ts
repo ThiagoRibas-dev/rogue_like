@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  EntityTemplateLifeCycleSchema,
+  EntityTemplateTamingProfileSchema,
+  LifeStageStatModifierSchema,
+  TrapCaptureProfileSchema
+} from '../lifecycle.types.ts';
 import { FriendlyFireDisposition } from '../../constants/friendly_fire.constants.ts';
 import { ResponseCurveKind, UtilityConsiderationKind } from '../../constants/schedule.constants.ts';
 import { EquipmentSlotEnum } from './item.ts';
@@ -95,7 +101,8 @@ export const EntityTemplateSchema = z.object({
   trap: z
     .object({
       triggerId: z.string(),
-      canReset: z.boolean().optional()
+      canReset: z.boolean().optional(),
+      captureProfile: TrapCaptureProfileSchema.optional()
     })
     .optional(),
   lock: z
@@ -193,7 +200,9 @@ export const EntityTemplateSchema = z.object({
       excludedAttractionTags: z.array(z.string()).optional()
     })
     .optional(),
-  preferencePoolId: z.string().min(1).optional()
+  preferencePoolId: z.string().min(1).optional(),
+  lifeCycle: EntityTemplateLifeCycleSchema.optional(),
+  tamingProfile: EntityTemplateTamingProfileSchema.optional()
 });
 /** Inferred type for an entity template definition. */
 export type EntityTemplate = z.infer<typeof EntityTemplateSchema>;
@@ -230,6 +239,7 @@ export const StatusEffectDefinitionSchema = z.object({
       speed: z.number().int().optional()
     })
     .optional(),
+  customStatModifiers: z.array(LifeStageStatModifierSchema).optional(),
   perTurnDamage: z.number().int().nonnegative().optional(),
   perTurnHeal: z.number().int().nonnegative().optional(),
   secondaryTriggerAfterTurns: z.number().int().positive().optional(),

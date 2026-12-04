@@ -387,5 +387,7 @@ export const DND35E_SYSTEM_CONTENT_FILES: ReadonlyArray<RulesetSystemFileDescrip
   ...ITEM_IDS.map((id) => ({ key: 'items', filename: `items/${id}.json` })),
   { key: 'itemEnhancements', filename: 'item_enhancements.json' },
   { key: 'craftingRules', filename: 'crafting_rules.json' },
+  { key: 'stageTables', filename: 'stage_tables.json' },
+  { key: 'speciesCompatibility', filename: 'species_compatibility.json' },
   ...CONDITION_IDS.map((id) => ({ key: 'conditionEffects', filename: `conditions/${id}.json` }))
 ];

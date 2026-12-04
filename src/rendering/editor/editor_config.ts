@@ -92,6 +92,9 @@ export const CAMPAIGN_CATEGORY_META: Readonly<Record<keyof CampaignData, Campaig
   deities: { groupId: 'actors', label: 'Deities & Patrons' },
   socialActions: { groupId: 'actors', label: 'Social Actions' },
   relationshipThresholds: { groupId: 'actors', label: 'Relation Thresholds' },
+  stageTables: { groupId: 'actors', label: 'Life Stage Tables' },
+  speciesCompatibility: { groupId: 'actors', label: 'Species Crossbreeding' },
+  genders: { groupId: 'actors', label: 'Gender Definitions' },
   factions: { groupId: 'actors', label: 'Faction Matrix', customPanel: true },
 
   dialogues: { groupId: 'narrative', label: 'Dialogues' },

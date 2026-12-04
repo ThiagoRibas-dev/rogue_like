@@ -78,7 +78,13 @@ export function loadCampaignFromDisk(
   const dir = join(CAMPAIGNS_ROOT, id);
   const defaultDir = join(CAMPAIGNS_ROOT, 'default');
   const assembled: Record<string, unknown> = {};
-  const noDefaultFallbackKeys: ReadonlySet<keyof CampaignData> = new Set(['policies', 'crops']);
+  const noDefaultFallbackKeys: ReadonlySet<keyof CampaignData> = new Set([
+    'policies',
+    'crops',
+    'stageTables',
+    'speciesCompatibility',
+    'genders'
+  ]);
   for (const key of Object.keys(CampaignCategorySchemas) as (keyof CampaignData)[]) {
     if (key === 'triggerBuckets' || key === 'systemContent') continue;
     const filename = CATEGORY_FILE_OVERRIDES[key] ?? `${toSnakeCase(key)}.json`;

@@ -291,7 +291,10 @@ export function createBlankSlateCampaign(
     knowledgePropagation: [],
     rumorPropagation: [],
     relationshipThresholds: [],
-    worldEvents: { areaEvents: [], factionEvents: [] }
+    worldEvents: { areaEvents: [], factionEvents: [] },
+    stageTables: {},
+    speciesCompatibility: {},
+    genders: {}
   };
 }
 

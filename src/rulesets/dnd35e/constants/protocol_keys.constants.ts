@@ -323,7 +323,8 @@ export const DND35E_SCALING_POOL_KEY = {
   WildShapeLevel: 'wild_shape_level',
   AnimalCompanionEffectiveLevel: 'animal_companion_effective_level',
   FamiliarMasterEffectiveLevel: 'familiar_master_effective_level',
-  HarrierEffectiveLevel: 'harrier_effective_level'
+  HarrierEffectiveLevel: 'harrier_effective_level',
+  WildEmpathyEffectiveLevel: 'wild_empathy_effective_level'
 } as const;
 
 /** Union of canonical D&D 3.5e scaling pool keys. */
@@ -364,7 +365,9 @@ export const DND35E_RULE_KEY = {
   AutoStabilizeNegativeHp: 'auto_stabilize_negative_hp',
   HalvesWeaponDamage: 'halves_weapon_damage',
   ReflectsTargetedSpells: 'reflects_targeted_spells',
-  IgnoreSnowIceDifficultTerrain: 'ignore_difficult_terrain:snow_ice'
+  IgnoreSnowIceDifficultTerrain: 'ignore_difficult_terrain:snow_ice',
+  FreezeAgingPenalties: 'freeze_aging_penalties',
+  ImmuneMagicalAging: 'immune_magical_aging'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */

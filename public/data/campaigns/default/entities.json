@@ -927,5 +927,56 @@
         }
       ]
     }
+  },
+  "capture_snare": {
+    "spriteId": "tile_pressure_plate_up",
+    "id": "capture_snare",
+    "name": "Beast Capture Snare",
+    "glyph": "^",
+    "fg": "#f59e0b",
+    "bg": "transparent",
+    "isActor": false,
+    "tags": ["trap", "snare", "nonlethal"],
+    "trap": {
+      "triggerId": "",
+      "canReset": true,
+      "captureProfile": {
+        "restraintStatusId": "snared",
+        "durationTurns": 120,
+        "allowedTargetTagsAny": ["creature:animal", "type:animal", "type:magical_beast"],
+        "bondPenaltyOnCapture": 5
+      }
+    }
+  },
+  "wolf_pup": {
+    "spriteId": "monster_warg_dire_wolf",
+    "id": "wolf_pup",
+    "name": "Wild Wolf Pup",
+    "glyph": "w",
+    "fg": "#94a3b8",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 105,
+    "fighter": {
+      "maxHp": 10,
+      "attack": 3,
+      "defense": 2
+    },
+    "faction": "neutral",
+    "attitude": "neutral",
+    "tags": ["actor", "creature:animal", "type:animal", "species:wolf", "wild"],
+    "lifeCycle": {
+      "stageTableId": "wolf",
+      "initialStageId": "pup",
+      "speciesTag": "wolf"
+    },
+    "tamingProfile": {
+      "tameable": true,
+      "feedTags": ["food", "meat", "edible"],
+      "domesticationThreshold": 75,
+      "juvenileDomesticationThreshold": 50,
+      "careNeedIds": ["satiation", "shelter"],
+      "defaultRoleOnTame": "companion"
+    }
   }
 }

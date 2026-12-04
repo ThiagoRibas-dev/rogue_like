@@ -13,6 +13,7 @@ import type {
   IdentityComponent,
   InteractionScoreComponent,
   LaborProfileComponent,
+  LifeCycleComponent,
   MemoryComponent,
   NeedsComponent,
   NemesisComponent,
@@ -120,6 +121,7 @@ export type {
   ControllerLinkRole,
   ControllerLinkComponent,
   HusbandryComponent,
+  LifeCycleComponent,
   ResourceRefreshCycle,
   ResourcePoolEntry,
   ResourcePoolComponent,
@@ -273,7 +275,8 @@ export const enum ComponentType {
   Preferences = 'Preferences',
   Schedule = 'Schedule',
   SocialGraph = 'SocialGraph',
-  Husbandry = 'Husbandry'
+  Husbandry = 'Husbandry',
+  LifeCycle = 'LifeCycle'
 }
 
 /**
@@ -341,4 +344,5 @@ export type Component =
   | PreferencesComponent
   | ScheduleComponent
   | SocialGraphComponent
-  | HusbandryComponent;
+  | HusbandryComponent
+  | LifeCycleComponent;

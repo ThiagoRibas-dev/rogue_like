@@ -1,4 +1,14 @@
 import {
+  DEFAULT_ADULT_TAMING_BOND_THRESHOLD,
+  DEFAULT_BEAST_CARE_NEED_IDS,
+  FOOD_TAMING_BASE_BOND_GAIN,
+  FOOD_TAMING_LOVED_BONUS_GAIN,
+  MAX_BOND_STRENGTH,
+  MIN_BOND_STRENGTH,
+  SOOTHE_BEAST_BOND_GAIN,
+  WILD_EMPATHY_BOND_GAIN
+} from '../../constants/lifecycle.constants.ts';
+import {
   DEFAULT_FACET_NEUTRAL,
   FacetBindingKey,
   RelationshipAxisKey,
@@ -38,6 +48,7 @@ import type {
 import {
   type AgreementComponent,
   ComponentType,
+  type ControllerLinkComponent,
   type DirectedSocialEdge,
   type EquipmentComponent,
   type FactionComponent,
@@ -47,6 +58,7 @@ import {
   type PositionComponent,
   type PreferencesComponent,
   type TagsComponent,
+  type TemplateComponent,
   type TraitsComponent
 } from '../../types/components.types.ts';
 import {
@@ -58,6 +70,9 @@ import {
 import type { EntityId, GameState, HookRecord, SecretRecord } from '../../types/game-state.types.ts';
 import { resolveBoundFacetValue, resolveSocialTraitBonus } from '../../utils/psychology_facets.ts';
 import { clampSessionMarkup } from '../../utils/trade.ts';
+import { updateControllerLink } from '../companion_commands.system.ts';
+import { isActorJuvenileByLifeCycle } from '../lifecycle/age_stage.system.ts';
+import { resolveReproductionAttempt } from '../lifecycle/reproduction.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { linkAliasBountiesToTrueActor } from '../crime.system.ts';
 import { addTimedThought, resolveConfiguredThought } from '../psychology/thoughts.system.ts';
@@ -563,6 +578,75 @@ export const DEFAULT_SOCIAL_ACTIONS: ReadonlyArray<SocialActionDefinition> = [
     },
     onFailure: {
       axisDeltas: { fear: 10, resentment: 8 }
+    }
+  },
+  {
+    id: 'feed_wild_beast',
+    name: 'Offer Food to Wild Creature',
+    category: 'beast',
+    eligibilityCategory: 'taming',
+    patienceCost: 10,
+    cooldownHours: 0,
+    requiresPrivacy: false,
+    consumesItemFromInventory: true,
+    nonVerbal: true,
+    onSuccess: {
+      axisDeltas: { loyalty: 18, affection: 18, fear: -12 },
+      opinionModifier: {
+        modifierId: 'beast_fed',
+        label: 'Fed tasty food by hand',
+        value: 20,
+        decayPerDay: 1,
+        maxStacks: 3
+      }
+    }
+  },
+  {
+    id: 'wild_empathy',
+    name: 'Use Wild Empathy',
+    category: 'beast',
+    eligibilityCategory: 'taming',
+    patienceCost: 15,
+    cooldownHours: 0,
+    requiresPrivacy: false,
+    consumesItemFromInventory: false,
+    nonVerbal: true,
+    onSuccess: {
+      axisDeltas: { loyalty: 20, affection: 20, fear: -20, resentment: -15 },
+      opinionModifier: {
+        modifierId: 'wild_empathy_calm',
+        label: 'Calmed through primal empathy',
+        value: 30,
+        decayPerDay: 1,
+        maxStacks: 2
+      }
+    },
+    onFailure: {
+      axisDeltas: { fear: 5, resentment: 5 }
+    }
+  },
+  {
+    id: 'rear_wild_beast',
+    name: 'Rear Wild Creature',
+    category: 'beast',
+    eligibilityCategory: 'taming',
+    patienceCost: 20,
+    cooldownHours: 0,
+    requiresPrivacy: false,
+    consumesItemFromInventory: false,
+    nonVerbal: true,
+    onSuccess: {
+      axisDeltas: { loyalty: 35, affection: 25, fear: -25 },
+      opinionModifier: {
+        modifierId: 'beast_reared',
+        label: 'Reared from the wild',
+        value: 40,
+        decayPerDay: 0,
+        maxStacks: 1
+      }
+    },
+    onFailure: {
+      axisDeltas: { resentment: 8 }
     }
   },
   {
@@ -1283,9 +1367,18 @@ export function executeSocialAction(
     }
   }
 
-  // 6. Handle Gift Item Consumption & Tag Affinity Matching
+  // 6. Handle Gift / Feed Item Consumption & Tag Affinity Matching
   if (actionDef.consumesItemFromInventory) {
-    const giftable = getGiftableInventoryItems(nextState, initiatorId);
+    const rawGiftable = getGiftableInventoryItems(nextState, initiatorId);
+    let giftable = rawGiftable;
+    if (actionId === 'feed_wild_beast') {
+      const targetTplId = (getComponent(nextState, targetId, ComponentType.Template) as TemplateComponent | undefined)
+        ?.templateId;
+      const feedTags = targetTplId
+        ? (nextState.campaign.entities[targetTplId]?.tamingProfile?.feedTags ?? ['food', 'edible'])
+        : ['food', 'edible'];
+      giftable = rawGiftable.filter((item) => item.tags.some((t) => feedTags.includes(t)));
+    }
     const chosenGift =
       (options.giftItemEntityId !== undefined
         ? giftable.find((g) => g.itemEntityId === options.giftItemEntityId)
@@ -1298,7 +1391,10 @@ export function executeSocialAction(
       giftable[0];
 
     if (!chosenGift) {
-      const reason = 'You have no suitable gift item in your inventory.';
+      const reason =
+        actionId === 'feed_wild_beast'
+          ? 'You have no suitable food item to feed this creature.'
+          : 'You have no suitable gift item in your inventory.';
       nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, reason);
       nextState = addMessage(nextState, reason, MessageLogCategory.System);
       return {
@@ -1316,11 +1412,13 @@ export function executeSocialAction(
     nextState = consumeOneGiftItemFromInventory(nextState, initiatorId, chosenGift.itemEntityId);
   }
 
-  // 7. Resolve Skill Check or Facet-Weighted Contest (with optional inline hook leverage bonus)
+  // 7. Resolve Skill Check, Ruleset Taming Check, or Facet-Weighted Contest (with optional inline hook leverage bonus)
   let actionSucceeded = true;
   let skillBreakdownPrefix = '';
   let inlineHookDcReduction = 0;
   let inlineHookPowerBonus = 0;
+  let rulesetTamingBondDelta: number | undefined;
+  let rulesetTamingDomesticated: boolean | undefined;
 
   if (options.useHookId !== undefined && actionId !== 'call_in_hook') {
     const usableHook = getUsableHooksBetween(nextState, initiatorId, targetId).find(
@@ -1337,8 +1435,48 @@ export function executeSocialAction(
     }
   }
 
-  if (actionDef.consumesItemFromInventory && giftAffinity !== undefined) {
-    actionSucceeded = giftAffinity !== 'disliked';
+  if (actionId === 'wild_empathy' || actionId === 'rear_wild_beast') {
+    const activeRuleset = getActiveRuleset(nextState);
+    const mode = actionId === 'wild_empathy' ? 'wild_empathy' : 'rear_wild';
+    if (activeRuleset.resolveTamingCheck) {
+      const tamingRes = activeRuleset.resolveTamingCheck(nextState, initiatorId, targetId, mode);
+      nextState = tamingRes.state;
+      if (tamingRes.allowed === false) {
+        const reason = tamingRes.blockedReason ?? tamingRes.message ?? 'Cannot perform this taming action.';
+        nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, reason);
+        nextState = addMessage(nextState, reason, MessageLogCategory.System);
+        return {
+          state: nextState,
+          success: false,
+          outcome: 'blocked',
+          replyText: reason,
+          blockedReason: reason,
+          events: []
+        };
+      }
+      actionSucceeded = tamingRes.success;
+      skillBreakdownPrefix = tamingRes.message;
+      rulesetTamingBondDelta = tamingRes.bondDelta;
+      rulesetTamingDomesticated = tamingRes.domesticated;
+    } else if (actionId === 'wild_empathy') {
+      const reason = 'This ruleset does not support Wild Empathy.';
+      nextState = updateActiveDialogueReplyIfPresent(nextState, targetId, reason);
+      nextState = addMessage(nextState, reason, MessageLogCategory.System);
+      return {
+        state: nextState,
+        success: false,
+        outcome: 'blocked',
+        replyText: reason,
+        blockedReason: reason,
+        events: []
+      };
+    } else {
+      const roll = Math.floor(rng.getUniform() * SOCIAL_RNG_ROLL_RANGE) + 1;
+      actionSucceeded = roll >= 10;
+      rulesetTamingDomesticated = actionSucceeded;
+    }
+  } else if (actionDef.consumesItemFromInventory && giftAffinity !== undefined) {
+    actionSucceeded = actionId === 'feed_wild_beast' ? true : giftAffinity !== 'disliked';
   } else if (actionDef.skillId !== undefined || actionDef.resistanceFacetKey !== undefined) {
     const npcMemory = getComponent(nextState, targetId, ComponentType.Memory) as MemoryComponent | undefined;
     const initiatorTraits = getComponent(nextState, initiatorId, ComponentType.Traits) as TraitsComponent | undefined;
@@ -1662,6 +1800,61 @@ export function executeSocialAction(
         }
       }
     }
+  }
+
+  // 9c. M212 Biological Reproduction Hook on spend_the_night & Unified Beast Taming Progression
+  if (actionId === 'spend_the_night' && actionSucceeded) {
+    const fertilityMode = nextState.campaign?.rules?.lifeSim?.fertilityMode ?? 'biological_simulation';
+    if (fertilityMode === 'biological_simulation') {
+      const reproResult = resolveReproductionAttempt(nextState, initiatorId, targetId, {
+        sourceActionId: 'spend_the_night'
+      });
+      nextState = reproResult.state;
+    }
+  } else if (
+    actionSucceeded &&
+    (actionId === 'soothe_beast' ||
+      actionId === 'feed_wild_beast' ||
+      actionId === 'wild_empathy' ||
+      actionId === 'rear_wild_beast')
+  ) {
+    const existingLink = getComponent(nextState, targetId, ComponentType.ControllerLink) as
+      ControllerLinkComponent | undefined;
+    const targetTplId = (getComponent(nextState, targetId, ComponentType.Template) as TemplateComponent | undefined)
+      ?.templateId;
+    const tamingProfile = targetTplId ? nextState.campaign.entities[targetTplId]?.tamingProfile : undefined;
+    const bondGain =
+      rulesetTamingBondDelta !== undefined
+        ? rulesetTamingBondDelta
+        : actionId === 'feed_wild_beast'
+          ? FOOD_TAMING_BASE_BOND_GAIN + (giftAffinity === 'loved' ? FOOD_TAMING_LOVED_BONUS_GAIN : 0)
+          : actionId === 'wild_empathy'
+            ? WILD_EMPATHY_BOND_GAIN
+            : actionId === 'soothe_beast'
+              ? SOOTHE_BEAST_BOND_GAIN
+              : 0;
+    const nextBond = Math.max(
+      MIN_BOND_STRENGTH,
+      Math.min(MAX_BOND_STRENGTH, (existingLink?.bondStrength ?? 0) + bondGain)
+    );
+    const adultThreshold = tamingProfile?.domesticationThreshold ?? DEFAULT_ADULT_TAMING_BOND_THRESHOLD;
+    const targetIsJuvenile = isActorJuvenileByLifeCycle(nextState, targetId);
+    const becomesDomesticated =
+      existingLink?.domesticated === true ||
+      rulesetTamingDomesticated === true ||
+      (!targetIsJuvenile && nextBond >= adultThreshold);
+    const careNeedIds = existingLink?.careNeedIds ?? tamingProfile?.careNeedIds ?? DEFAULT_BEAST_CARE_NEED_IDS;
+    const nextRole =
+      existingLink?.role ?? (becomesDomesticated ? (tamingProfile?.defaultRoleOnTame ?? 'companion') : undefined);
+
+    nextState = updateControllerLink(nextState, targetId, {
+      controllerEntityId: existingLink?.controllerEntityId ?? initiatorId,
+      tags: existingLink?.tags ?? ['tamed_beast'],
+      bondStrength: nextBond,
+      domesticated: becomesDomesticated,
+      careNeedIds,
+      ...(nextRole !== undefined ? { role: nextRole } : {})
+    });
   }
 
   // Update merchant sessionMarkupModifier on intimidate / persuade for trade parity

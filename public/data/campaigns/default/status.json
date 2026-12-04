@@ -90,5 +90,38 @@
     "flags": {
       "confused": true
     }
+  },
+  "contraception_active": {
+    "id": "contraception_active",
+    "name": "Herbal Contraception",
+    "description": "Alchemical herbal tonic that prevents biological conception while active.",
+    "color": "#10b981",
+    "detrimental": false,
+    "customStatModifiers": [
+      {
+        "id": "contraceptive_fertility",
+        "targetStat": "fertility",
+        "value": -200,
+        "bonusType": "alchemical",
+        "category": "general"
+      },
+      {
+        "id": "contraceptive_virility",
+        "targetStat": "virility",
+        "value": -200,
+        "bonusType": "alchemical",
+        "category": "general"
+      }
+    ]
+  },
+  "snared": {
+    "id": "snared",
+    "name": "Snared",
+    "description": "Non-lethally restrained by a beast-capture snare without injury.",
+    "color": "#f59e0b",
+    "detrimental": true,
+    "statModifiers": {
+      "speed": -50
+    }
   }
 }

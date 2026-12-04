@@ -66,7 +66,16 @@
         "id": "wild_empathy",
         "name": "Wild Empathy",
         "category": "ex",
-        "description": "Improve the attitude of an animal or magical beast (Magic of Incarnum p. 30)."
+        "description": "Improve the attitude of an animal or magical beast (Magic of Incarnum p. 30).",
+        "grantedTags": [
+          "capability:wild_empathy"
+        ],
+        "scalingPoolContribution": {
+          "poolId": "wild_empathy_effective_level",
+          "multiplier": 1,
+          "offset": 0,
+          "minClassLevel": 1
+        }
       },
       "totemist_illiteracy": {
         "id": "totemist_illiteracy",
