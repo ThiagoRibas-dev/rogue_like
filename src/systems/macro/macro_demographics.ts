@@ -1,22 +1,47 @@
 import {
-  COHORT_DEFAULT_ADULT_OCCUPATION_ID,
-  COHORT_DEPENDENT_OCCUPATION_ID,
+  COHORT_ADULT_STAGE_DECAY_RATIO,
   COHORT_ANNUAL_BIRTH_RATE,
+  COHORT_DEFAULT_ADULT_OCCUPATION_ID,
+  COHORT_DEFAULT_SPECIES_ID,
+  COHORT_DEPENDENT_OCCUPATION_ID,
+  COHORT_FALLBACK_ADULT_DURATION_MULT,
+  COHORT_FOOD_BASELINE_STOCK,
+  COHORT_FOOD_FACTOR_MAX,
+  COHORT_FOOD_FACTOR_MIN,
+  COHORT_MIN_ADULT_BASELINE,
+  COHORT_MIN_ELAPSED_DAYS,
   COHORT_TERMINAL_MORTALITY_PER_YEAR,
   COHORT_WINTER_BIRTH_MULT,
   DAYS_PER_SEASON,
   DEFAULT_COHORT_STAGE_DURATION_DAYS,
   DEFAULT_MACRO_HOURS_PER_DAY,
   DEFAULT_MACRO_SECONDS_PER_TURN,
+  DEFAULT_NON_ADULT_MULTIPLIER,
   DEFAULT_READY_CASH_FORMULA_DIVISOR,
+  FallbackCohortStageId,
+  MacroBiomeId,
+  MacroSeasonKind,
+  MacroSiteStatusKind,
+  PERCENT_SCALE,
   SEASONS_PER_YEAR,
   SITE_RAID_MIN_POP,
   SITE_RAID_POP_RATIO,
   TABLE_5_3_MAX_NPC_LEVEL,
-  WILD_PREDATOR_GROWTH_SCALE,
+  WILD_DEFAULT_NATURAL_GROWTH_RATE,
+  WILD_DEFAULT_SETTLEMENT_PRESSURE_WEIGHT,
+  WILD_MAX_SETTLEMENT_PRESSURE_PENALTY,
+  WILD_NORMAL_GROWTH_MULT,
+  WILD_PREDATOR_PREY_SUFFICIENCY_RATIO,
   WILD_PREDATOR_STARVATION_RATE,
   WILD_RECOVERY_IMMIGRATION_CHANCE,
-  WILD_REGION_SECTOR_SIZE_CELLS
+  WILD_REGION_ID_PREFIX,
+  WILD_REGION_SECTOR_SIZE_CELLS,
+  WILD_SCAVENGER_SETTLEMENT_CARRY_BONUS,
+  WILD_SCAVENGER_STARVATION_SCALE,
+  WILD_SETTLEMENT_PRESSURE_POP_SCALE,
+  WILD_SPRING_GROWTH_MULT,
+  WILD_WINTER_GROWTH_MULT,
+  WildTrophicRoleKind
 } from '../../constants/macro_world.constants.ts';
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../constants/world_clock.constants.ts';
 import type {
@@ -36,9 +61,8 @@ import type {
   UrbanPopulationCohort,
   WildPopulationBucket
 } from '../../types/macro_world.types.ts';
+import { assertNever } from '../../utils/assert.ts';
 import { rollDeterministicDice } from '../../utils/dice.ts';
-
-const PERCENT_SCALE = 100;
 
 /** Computes `floor((gpLimitInBaseUnits * adultPopulation) / readyCashFormulaDivisor)`. */
 export function computeSettlementReadyCashCapBaseUnits(
@@ -50,7 +74,7 @@ export function computeSettlementReadyCashCapBaseUnits(
   return Math.max(0, Math.floor((category.gpLimitInBaseUnits * safeAdults) / divisor));
 }
 
-/** Probabilistic integer rounding preserving unbiased stochastic expectation under `rngFn`. */
+/** Probabilistic integer rounding preserving unbiased stochastic expectation for non-negative inputs. */
 function probabilisticRound(value: number, rngFn: () => number): number {
   if (value <= 0) return 0;
   const floorVal = Math.floor(value);
@@ -58,21 +82,41 @@ function probabilisticRound(value: number, rngFn: () => number): number {
   return floorVal + (frac > 0 && rngFn() < frac ? 1 : 0);
 }
 
-/** Resolves compact stage progression table for a species, with a safe 1-stage adult fallback. */
+/** Signed probabilistic integer rounding handling both positive growth and negative contraction. */
+function probabilisticRoundSigned(value: number, rngFn: () => number): number {
+  if (value >= 0) return probabilisticRound(value, rngFn);
+  return -probabilisticRound(-value, rngFn);
+}
+
+/** Resolves compact stage progression table for a species, with a safe synthetic fallback. */
 export function resolveStageSummary(
   context: Readonly<MacroSimCampaignContext>,
   speciesId: string
 ): MacroStageTableSummary {
   const exact = context.stageSummaries?.[speciesId];
   if (exact && exact.stages.length > 0) return exact;
-  const fallback = context.stageSummaries?.['human'];
-  if (fallback && fallback.stages.length > 0) return fallback;
+  const defaultSpecies = context.stageSummaries?.[COHORT_DEFAULT_SPECIES_ID];
+  if (defaultSpecies && defaultSpecies.stages.length > 0) return defaultSpecies;
+  const firstAvailable = context.stageSummaries
+    ? Object.values(context.stageSummaries).find((entry) => entry.stages.length > 0)
+    : undefined;
+  if (firstAvailable) return firstAvailable;
   return {
     id: speciesId,
     mortalityEnabled: true,
     stages: [
-      { stageId: 'juvenile', isJuvenile: true, canReproduce: false, durationDays: DEFAULT_COHORT_STAGE_DURATION_DAYS },
-      { stageId: 'adult', isJuvenile: false, canReproduce: true, durationDays: DEFAULT_COHORT_STAGE_DURATION_DAYS * 3 }
+      {
+        stageId: FallbackCohortStageId.Juvenile,
+        isJuvenile: true,
+        canReproduce: false,
+        durationDays: DEFAULT_COHORT_STAGE_DURATION_DAYS
+      },
+      {
+        stageId: FallbackCohortStageId.Adult,
+        isJuvenile: false,
+        canReproduce: true,
+        durationDays: DEFAULT_COHORT_STAGE_DURATION_DAYS * COHORT_FALLBACK_ADULT_DURATION_MULT
+      }
     ]
   };
 }
@@ -106,7 +150,7 @@ export function selectSettlementCategoryForPopulation(
   return sorted[0];
 }
 
-/** Selects a cultural `DemographicProfileDefinition` for a site using explicit profile, biome, or determinism. */
+/** Selects a cultural `DemographicProfileDefinition` for a site using explicit profile, `eligibleSiteArchetypes`, or determinism. */
 export function selectDemographicProfileForSite(
   profiles: Readonly<Record<string, DemographicProfileDefinition>> | undefined,
   rngFn: () => number,
@@ -119,9 +163,11 @@ export function selectDemographicProfileForSite(
   }
   const entries = Object.values(profiles);
   if (entries.length === 0) return undefined;
-  if (archetype === 'fortress') {
-    const stone = entries.find((p) => p.id.includes('dwarv') || p.id.includes('mason') || p.id.includes('orc'));
-    if (stone) return stone;
+  if (archetype) {
+    const archetypeMatches = entries.filter((p) => p.eligibleSiteArchetypes?.includes(archetype));
+    if (archetypeMatches.length > 0) {
+      return archetypeMatches[Math.floor(rngFn() * archetypeMatches.length) % archetypeMatches.length];
+    }
   }
   return entries[Math.floor(rngFn() * entries.length) % entries.length];
 }
@@ -206,11 +252,11 @@ export function seedSiteCohorts(
   context: Readonly<MacroSimCampaignContext>
 ): ReadonlyArray<UrbanPopulationCohort> {
   const safeAdults = Math.max(1, Math.floor(targetAdultPopulation));
-  const nonAdultMult = category?.nonAdultMultiplier ?? 1.3;
+  const nonAdultMult = category?.nonAdultMultiplier ?? DEFAULT_NON_ADULT_MULTIPLIER;
   const juvenileTarget = Math.max(0, Math.round(safeAdults * (nonAdultMult - 1)));
 
-  const speciesDist = profile ? normalizeWeights(profile.speciesWeights) : ([['human', 1]] as const);
-  const effectiveSpecies = speciesDist.length > 0 ? speciesDist : ([['human', 1]] as const);
+  const speciesDist = profile ? normalizeWeights(profile.speciesWeights) : ([[COHORT_DEFAULT_SPECIES_ID, 1]] as const);
+  const effectiveSpecies = speciesDist.length > 0 ? speciesDist : ([[COHORT_DEFAULT_SPECIES_ID, 1]] as const);
   const occDist = profile
     ? normalizeWeights(profile.occupationWeights)
     : ([[COHORT_DEFAULT_ADULT_OCCUPATION_ID, 1]] as const);
@@ -288,7 +334,7 @@ function buildDefaultAdultStageShares(
     if (total > 0) return raw.map((v) => v / total);
   }
   if (adultStages.length === 1) return [1];
-  const rawWeights = adultStages.map((_, idx) => Math.pow(0.55, idx));
+  const rawWeights = adultStages.map((_, idx) => Math.pow(COHORT_ADULT_STAGE_DECAY_RATIO, idx));
   const total = rawWeights.reduce((a, b) => a + b, 0);
   return rawWeights.map((w) => w / total);
 }
@@ -303,7 +349,7 @@ export function hydrateSiteDemographics(
   rngFn: () => number,
   options?: { readonly forceRecomputeLocals?: boolean | undefined }
 ): MacroSiteRecord {
-  const baselineAdults = site.adultPopulation ?? Math.max(20, site.population);
+  const baselineAdults = site.adultPopulation ?? Math.max(COHORT_MIN_ADULT_BASELINE, site.population);
   const category =
     (site.settlementCategoryId !== undefined ? context.settlementCategories?.[site.settlementCategoryId] : undefined) ??
     selectSettlementCategoryForPopulation(
@@ -321,7 +367,7 @@ export function hydrateSiteDemographics(
 
   const cohorts =
     site.cohorts && site.cohorts.length > 0
-      ? rescaleCohortsToTarget(site.cohorts, Math.max(1, site.population), context)
+      ? rescaleCohortsToTarget(site.cohorts, Math.max(1, site.population))
       : seedSiteCohorts(baselineAdults, category, profile, context);
 
   const { totalPopulation, adultPopulation } =
@@ -352,8 +398,7 @@ export function hydrateSiteDemographics(
 
 function rescaleCohortsToTarget(
   cohorts: ReadonlyArray<UrbanPopulationCohort>,
-  targetTotal: number,
-  context: Readonly<MacroSimCampaignContext>
+  targetTotal: number
 ): ReadonlyArray<UrbanPopulationCohort> {
   const currentTotal = cohorts.reduce((sum, c) => sum + c.count + c.promotedIndices.length, 0);
   if (currentTotal === targetTotal || currentTotal <= 0) return cohorts;
@@ -372,8 +417,32 @@ function rescaleCohortsToTarget(
     diff -= 1;
     idx += 1;
   }
-  void context;
   return scaled.filter((c) => c.count > 0 || c.promotedIndices.length > 0);
+}
+
+/** Allocates an integer headcount proportionally across normalized weights with unbiased remainder draws. */
+function distributeCountByWeights(
+  count: number,
+  weightedItems: ReadonlyArray<readonly [string, number]>,
+  rngFn: () => number
+): ReadonlyArray<readonly [string, number]> {
+  if (count <= 0 || weightedItems.length === 0) return [];
+  const entries = weightedItems.map(([id, weight]) => ({ id, weight, allocated: Math.floor(count * weight) }));
+  let remainder = count - entries.reduce((sum, entry) => sum + entry.allocated, 0);
+  while (remainder > 0) {
+    let roll = rngFn();
+    let chosen = entries[entries.length - 1]!;
+    for (const entry of entries) {
+      if (roll < entry.weight) {
+        chosen = entry;
+        break;
+      }
+      roll -= entry.weight;
+    }
+    chosen.allocated += 1;
+    remainder -= 1;
+  }
+  return entries.filter((entry) => entry.allocated > 0).map((entry) => [entry.id, entry.allocated] as const);
 }
 
 /** Applies Ring-2 demographic births, fractional stage aging, and terminal mortality for one tick. */
@@ -385,13 +454,13 @@ export function advanceSiteCohortsForTick(
   rngFn: () => number
 ): MacroSiteRecord {
   if (!site.cohorts || site.cohorts.length === 0) return site;
-  if (site.status === 'ruined' || site.status === 'abandoned') return site;
+  if (site.status === MacroSiteStatusKind.Ruined || site.status === MacroSiteStatusKind.Abandoned) return site;
 
   const secondsPerTurn = Math.max(1, context.secondsPerGlobalTurn ?? DEFAULT_MACRO_SECONDS_PER_TURN);
   const hoursPerDay = Math.max(1, context.hoursPerDay ?? DEFAULT_MACRO_HOURS_PER_DAY);
   const turnsPerDay = Math.max(1, Math.floor((hoursPerDay * MINUTES_PER_HOUR * SECONDS_PER_MINUTE) / secondsPerTurn));
-  const elapsedDays = Math.max(0.01, Math.max(1, tickIntervalTurns) / turnsPerDay);
-  const daysPerYear = DAYS_PER_SEASON * SEASONS_PER_YEAR;
+  const elapsedDays = Math.max(COHORT_MIN_ELAPSED_DAYS, Math.max(1, tickIntervalTurns) / turnsPerDay);
+  const daysPerYear = Math.max(1, context.daysPerYear ?? DAYS_PER_SEASON * SEASONS_PER_YEAR);
   const yearFraction = elapsedDays / daysPerYear;
 
   const buckets = new Map<string, UrbanPopulationCohort>();
@@ -419,13 +488,15 @@ export function advanceSiteCohortsForTick(
 
   const profile =
     site.demographicProfileId !== undefined ? context.demographicProfiles?.[site.demographicProfileId] : undefined;
-  const primaryOcc = profile
-    ? (Object.entries(profile.occupationWeights).sort((a, b) => b[1] - a[1])[0]?.[0] ??
-      COHORT_DEFAULT_ADULT_OCCUPATION_ID)
-    : COHORT_DEFAULT_ADULT_OCCUPATION_ID;
+  const normalizedOccs = profile ? normalizeWeights(profile.occupationWeights) : [];
+  const effectiveOccs: ReadonlyArray<readonly [string, number]> =
+    normalizedOccs.length > 0 ? normalizedOccs : [[COHORT_DEFAULT_ADULT_OCCUPATION_ID, 1]];
 
-  const foodFactor = Math.max(0.25, Math.min(1.5, site.foodStock / 60));
-  const seasonFactor = season === 'winter' ? COHORT_WINTER_BIRTH_MULT : 1.0;
+  const foodFactor = Math.max(
+    COHORT_FOOD_FACTOR_MIN,
+    Math.min(COHORT_FOOD_FACTOR_MAX, site.foodStock / COHORT_FOOD_BASELINE_STOCK)
+  );
+  const seasonFactor = season === MacroSeasonKind.Winter ? COHORT_WINTER_BIRTH_MULT : 1.0;
 
   // Snapshot iteration over existing cohorts so births/aging within same tick don't chain-double
   for (const cohort of site.cohorts) {
@@ -440,8 +511,13 @@ export function advanceSiteCohortsForTick(
       const births = probabilisticRound(expectedBirths, rngFn);
       if (births > 0) {
         const newbornStage = summary.stages[0]!;
-        const newbornOcc = newbornStage.isJuvenile ? COHORT_DEPENDENT_OCCUPATION_ID : primaryOcc;
-        adjustBucket(cohort.speciesId, newbornStage.stageId, newbornOcc, births);
+        if (newbornStage.isJuvenile) {
+          adjustBucket(cohort.speciesId, newbornStage.stageId, COHORT_DEPENDENT_OCCUPATION_ID, births);
+        } else {
+          for (const [occId, occShare] of distributeCountByWeights(births, effectiveOccs, rngFn)) {
+            adjustBucket(cohort.speciesId, newbornStage.stageId, occId, occShare);
+          }
+        }
       }
     }
 
@@ -452,11 +528,13 @@ export function advanceSiteCohortsForTick(
       const aged = Math.min(cohort.count, probabilisticRound((cohort.count * elapsedDays) / durationDays, rngFn));
       if (aged > 0) {
         adjustBucket(cohort.speciesId, cohort.stageId, cohort.occupationId, -aged);
-        const targetOcc =
-          !nextStage.isJuvenile && cohort.occupationId === COHORT_DEPENDENT_OCCUPATION_ID
-            ? primaryOcc
-            : cohort.occupationId;
-        adjustBucket(cohort.speciesId, nextStage.stageId, targetOcc, aged);
+        if (!nextStage.isJuvenile && cohort.occupationId === COHORT_DEPENDENT_OCCUPATION_ID) {
+          for (const [occId, occShare] of distributeCountByWeights(aged, effectiveOccs, rngFn)) {
+            adjustBucket(cohort.speciesId, nextStage.stageId, occId, occShare);
+          }
+        } else {
+          adjustBucket(cohort.speciesId, nextStage.stageId, cohort.occupationId, aged);
+        }
       }
     } else if (summary.mortalityEnabled) {
       const deaths = Math.min(
@@ -487,25 +565,39 @@ export function advanceSiteCohortsForTick(
   };
 }
 
-/** Applies raid casualties proportionally across a site's cohorts and synchronizes scalar `population`. */
+/** Applies raid casualties proportionally across a site's cohorts, re-evaluates category tier, and synchronizes scalar `population`. */
 export function applyRaidCasualtiesToSite(
   site: MacroSiteRecord,
   context: Readonly<MacroSimCampaignContext>
 ): MacroSiteRecord {
   const nextPopTarget = Math.max(SITE_RAID_MIN_POP, Math.floor(site.population * SITE_RAID_POP_RATIO));
   if (!site.cohorts || site.cohorts.length === 0) {
+    const fallbackCategory = selectSettlementCategoryForPopulation(
+      context.settlementCategories,
+      nextPopTarget,
+      site.archetype,
+      site.settlementCategoryId ?? context.defaultSettlementCategoryId
+    );
     return {
       ...site,
-      population: nextPopTarget
+      population: nextPopTarget,
+      ...(fallbackCategory !== undefined ? { settlementCategoryId: fallbackCategory.id } : {})
     };
   }
-  const nextCohorts = rescaleCohortsToTarget(site.cohorts, nextPopTarget, context);
+  const nextCohorts = rescaleCohortsToTarget(site.cohorts, nextPopTarget);
   const { totalPopulation, adultPopulation } = summarizeCohortsPopulation(nextCohorts, context);
+  const nextCategory = selectSettlementCategoryForPopulation(
+    context.settlementCategories,
+    adultPopulation,
+    site.archetype,
+    site.settlementCategoryId ?? context.defaultSettlementCategoryId
+  );
   return {
     ...site,
     cohorts: nextCohorts,
     population: totalPopulation,
-    adultPopulation
+    adultPopulation,
+    ...(nextCategory !== undefined ? { settlementCategoryId: nextCategory.id } : {})
   };
 }
 
@@ -518,10 +610,10 @@ export function seedRegionalWildPopulations(
 
   const sectorBiomeCounts = new Map<string, Map<MacroBiomeKind, number>>();
   for (const cell of continent.cells) {
-    if (cell.biome === 'ocean') continue;
+    if (cell.biome === MacroBiomeId.Ocean) continue;
     const rx = Math.floor(cell.x / WILD_REGION_SECTOR_SIZE_CELLS);
     const ry = Math.floor(cell.y / WILD_REGION_SECTOR_SIZE_CELLS);
-    const regionId = `reg_${rx}_${ry}`;
+    const regionId = `${WILD_REGION_ID_PREFIX}${rx}_${ry}`;
     let counts = sectorBiomeCounts.get(regionId);
     if (!counts) {
       counts = new Map<MacroBiomeKind, number>();
@@ -532,7 +624,7 @@ export function seedRegionalWildPopulations(
 
   const buckets: WildPopulationBucket[] = [];
   for (const [regionId, counts] of sectorBiomeCounts.entries()) {
-    let dominantBiome: MacroBiomeKind = 'plains';
+    let dominantBiome: MacroBiomeKind = MacroBiomeId.Plains;
     let bestCount = -1;
     for (const [biome, c] of counts.entries()) {
       if (c > bestCount) {
@@ -555,12 +647,79 @@ export function seedRegionalWildPopulations(
         naturalGrowthRate: rule.naturalGrowthRate,
         predationRate: rule.predationRate,
         preySpeciesIds: rule.preySpeciesIds,
-        minRecoveryFloor: rule.minRecoveryFloor
+        minRecoveryFloor: rule.minRecoveryFloor,
+        settlementPressureWeight: rule.settlementPressureWeight
       });
     }
   }
 
   return buckets;
+}
+
+/** Computes one wildlife tick delta for a single regional bucket according to its trophic role. */
+function stepWildBucketCount(
+  bucket: Readonly<WildPopulationBucket>,
+  regionList: ReadonlyArray<WildPopulationBucket>,
+  cap: number,
+  settlementPop: number,
+  seasonGrowthMult: number,
+  rngFn: () => number
+): number {
+  const role = bucket.trophicRole as WildTrophicRoleKind;
+  switch (role) {
+    case WildTrophicRoleKind.Prey: {
+      const predationPressure = regionList
+        .filter(
+          (other) =>
+            other.trophicRole === WildTrophicRoleKind.Predator && other.preySpeciesIds.includes(bucket.speciesId)
+        )
+        .reduce((s, p) => s + p.count * p.predationRate, 0);
+      const logisticDelta = bucket.naturalGrowthRate * seasonGrowthMult * bucket.count * (1 - bucket.count / cap);
+      const predationLoss = predationPressure * (bucket.count / Math.max(1, cap));
+      return bucket.count + probabilisticRoundSigned(logisticDelta, rngFn) - probabilisticRound(predationLoss, rngFn);
+    }
+    case WildTrophicRoleKind.Predator: {
+      if (bucket.preySpeciesIds.length === 0) {
+        const growthRate = Math.max(0, bucket.naturalGrowthRate ?? WILD_DEFAULT_NATURAL_GROWTH_RATE);
+        const delta = growthRate * seasonGrowthMult * bucket.count * (1 - bucket.count / cap);
+        return bucket.count + probabilisticRoundSigned(delta, rngFn);
+      }
+      const preyList = regionList.filter((other) => bucket.preySpeciesIds.includes(other.speciesId));
+      const preyCountSum = preyList.reduce((s, p) => s + p.count, 0);
+      const preyCapSum = Math.max(
+        1,
+        preyList.reduce((s, p) => s + p.carryingCapacity, 0)
+      );
+      const preyRatio = preyCountSum / preyCapSum;
+      const growthRate = Math.max(0, bucket.naturalGrowthRate ?? WILD_DEFAULT_NATURAL_GROWTH_RATE);
+      const deltaFloat =
+        preyRatio >= WILD_PREDATOR_PREY_SUFFICIENCY_RATIO
+          ? bucket.count * growthRate * seasonGrowthMult * preyRatio * (1 - bucket.count / cap)
+          : -bucket.count * WILD_PREDATOR_STARVATION_RATE;
+      return bucket.count + probabilisticRoundSigned(deltaFloat, rngFn);
+    }
+    case WildTrophicRoleKind.Scavenger: {
+      const hostList =
+        bucket.preySpeciesIds.length > 0
+          ? regionList.filter((other) => bucket.preySpeciesIds.includes(other.speciesId))
+          : regionList.filter((other) => other.trophicRole !== WildTrophicRoleKind.Scavenger);
+      const hostCountSum = hostList.reduce((s, h) => s + h.count, 0);
+      const hostCapSum = Math.max(
+        1,
+        hostList.reduce((s, h) => s + h.carryingCapacity, 0)
+      );
+      const settlementRefuseBonus = settlementPop > 0 ? WILD_SCAVENGER_SETTLEMENT_CARRY_BONUS : 0;
+      const carrionFactor = Math.min(1, hostCountSum / hostCapSum + settlementRefuseBonus);
+      const growthRate = Math.max(0, bucket.naturalGrowthRate ?? WILD_DEFAULT_NATURAL_GROWTH_RATE);
+      const deltaFloat =
+        carrionFactor >= WILD_PREDATOR_PREY_SUFFICIENCY_RATIO
+          ? bucket.count * growthRate * seasonGrowthMult * carrionFactor * (1 - bucket.count / cap)
+          : -bucket.count * WILD_PREDATOR_STARVATION_RATE * WILD_SCAVENGER_STARVATION_SCALE;
+      return bucket.count + probabilisticRoundSigned(deltaFloat, rngFn);
+    }
+    default:
+      return assertNever(role);
+  }
 }
 
 /** Advances regional wildlife predator-prey dynamics safely within `[0, carryingCapacity]` bounds. */
@@ -575,10 +734,10 @@ export function advanceWildPopulationsForTick(
   // Compute intact settlement population pressure per region sector
   const sectorPop = new Map<string, number>();
   for (const site of Object.values(sites)) {
-    if (site.status === 'ruined' || site.status === 'abandoned') continue;
+    if (site.status === MacroSiteStatusKind.Ruined || site.status === MacroSiteStatusKind.Abandoned) continue;
     const rx = Math.floor(site.x / WILD_REGION_SECTOR_SIZE_CELLS);
     const ry = Math.floor(site.y / WILD_REGION_SECTOR_SIZE_CELLS);
-    const regionId = `reg_${rx}_${ry}`;
+    const regionId = `${WILD_REGION_ID_PREFIX}${rx}_${ry}`;
     sectorPop.set(regionId, (sectorPop.get(regionId) ?? 0) + site.population);
   }
 
@@ -589,42 +748,28 @@ export function advanceWildPopulationsForTick(
     byRegion.set(b.regionId, arr);
   }
 
-  const seasonGrowthMult = season === 'winter' ? 0.55 : season === 'spring' ? 1.2 : 1.0;
+  const seasonGrowthMult =
+    season === MacroSeasonKind.Winter
+      ? WILD_WINTER_GROWTH_MULT
+      : season === MacroSeasonKind.Spring
+        ? WILD_SPRING_GROWTH_MULT
+        : WILD_NORMAL_GROWTH_MULT;
   const nextBuckets: WildPopulationBucket[] = [];
 
   for (const [regionId, regionList] of byRegion.entries()) {
     const settlementPop = sectorPop.get(regionId) ?? 0;
-    const settlementPenalty = Math.min(0.45, settlementPop / 10000);
 
     for (const b of regionList) {
+      const pressureWeight = b.settlementPressureWeight ?? WILD_DEFAULT_SETTLEMENT_PRESSURE_WEIGHT;
+      const settlementPenalty = Math.min(
+        WILD_MAX_SETTLEMENT_PRESSURE_PENALTY,
+        (settlementPop / WILD_SETTLEMENT_PRESSURE_POP_SCALE) * pressureWeight
+      );
       const cap = Math.max(1, Math.floor(b.carryingCapacity * (1 - settlementPenalty)));
-      let nextCount = b.count;
-
-      if (b.trophicRole === 'prey' || b.preySpeciesIds.length === 0) {
-        const predatorSum = regionList
-          .filter((other) => other.trophicRole === 'predator' && other.preySpeciesIds.includes(b.speciesId))
-          .reduce((s, p) => s + p.count, 0);
-        const logisticDelta = b.naturalGrowthRate * seasonGrowthMult * b.count * (1 - b.count / cap);
-        const predationLoss = predatorSum * b.predationRate * (b.count / Math.max(1, cap));
-        nextCount = b.count + probabilisticRound(logisticDelta, rngFn) - probabilisticRound(predationLoss, rngFn);
-      } else {
-        const preyList = regionList.filter((other) => b.preySpeciesIds.includes(other.speciesId));
-        const preyCountSum = preyList.reduce((s, p) => s + p.count, 0);
-        const preyCapSum = Math.max(
-          1,
-          preyList.reduce((s, p) => s + p.carryingCapacity, 0)
-        );
-        const preyRatio = preyCountSum / preyCapSum;
-        const deltaFloat =
-          preyRatio >= 0.25
-            ? b.count * WILD_PREDATOR_GROWTH_SCALE * preyRatio * (1 - b.count / cap)
-            : -b.count * WILD_PREDATOR_STARVATION_RATE;
-        const step = deltaFloat >= 0 ? probabilisticRound(deltaFloat, rngFn) : -probabilisticRound(-deltaFloat, rngFn);
-        nextCount = b.count + step;
-      }
+      let nextCount = stepWildBucketCount(b, regionList, cap, settlementPop, seasonGrowthMult, rngFn);
 
       if (nextCount <= 0 && b.minRecoveryFloor > 0 && rngFn() < WILD_RECOVERY_IMMIGRATION_CHANCE) {
-        nextCount = Math.min(b.minRecoveryFloor, 1);
+        nextCount = Math.min(cap, b.minRecoveryFloor);
       }
 
       nextBuckets.push({

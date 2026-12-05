@@ -59,6 +59,7 @@
       "artisan": "1d6"
     },
     "defaultExclusivityClauses": [],
-    "culturalTabooTags": ["taboo:oathbreaking"]
+    "culturalTabooTags": ["taboo:oathbreaking"],
+    "eligibleSiteArchetypes": ["fortress", "town"]
   }
 }

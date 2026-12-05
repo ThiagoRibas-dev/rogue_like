@@ -14,6 +14,7 @@ import { ComponentType } from '../types/components.types.ts';
 import type { ShopComponent, MemoryComponent } from '../types/components.types.ts';
 import { getEffectiveStandingBetween } from './faction.ts';
 import { FacetBindingKey, RelationshipAxisKey } from '../constants/personality.constants.ts';
+import { MerchantBuybackRejectionReason } from '../constants/macro_world.constants.ts';
 import { getDirectedSocialAxes } from '../systems/social/social_graph.system.ts';
 import { resolveBoundFacetValue } from './psychology_facets.ts';
 
@@ -162,6 +163,7 @@ export interface TradePriceBreakdown {
 /** Result of evaluating whether a merchant accepts selling an item based on GP limit and ready cash. */
 export interface MerchantBuybackEligibility {
   readonly allowed: boolean;
+  readonly rejectionCode?: MerchantBuybackRejectionReason | undefined;
   readonly reason?: string | undefined;
   readonly economyProfile?: ShopEconomyProfile | undefined;
 }
@@ -210,6 +212,7 @@ export function evaluateMerchantBuybackEligibility(
     const formattedLimit = formatCurrency(gpLimit, currencyConfig);
     return {
       allowed: false,
+      rejectionCode: MerchantBuybackRejectionReason.ExceedsGpLimit,
       reason: `Exceeds ${economyProfile.category.label} GP limit (${formattedLimit}).`,
       economyProfile
     };
@@ -219,6 +222,7 @@ export function evaluateMerchantBuybackEligibility(
     const formattedCash = formatCurrency(economyProfile.currentReadyCashRemainingBaseUnits, currencyConfig);
     return {
       allowed: false,
+      rejectionCode: MerchantBuybackRejectionReason.InsufficientReadyCash,
       reason: `Merchant lacks ready cash (has ${formattedCash}).`,
       economyProfile
     };

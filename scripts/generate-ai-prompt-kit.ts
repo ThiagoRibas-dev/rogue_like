@@ -943,6 +943,57 @@ function main() {
   xrefMd += '| `preferredSeasons[]` | Calendar seasons (`spring`, `summer`, `autumn`, `winter`) |\n';
   xrefMd += '| `tags[]` | Keys in `tag_registry.json` |\n\n';
 
+  // 41. Settlement Categories
+  xrefMd += '## 41. Settlement Categories (`settlement_categories.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `id` | Referenced by `areas.json` (`settlementCategoryId`) and `rules.macroWorld.defaultSettlementCategoryId` |\n';
+  xrefMd += '| `minAdultPopulation`, `maxAdultPopulation` | Adult headcount bounds used by Ring-2 category scaling |\n';
+  xrefMd += '| `gpLimitInBaseUnits`, `readyCashFormulaDivisor` | Governs merchant GP limits and shop ready cash in active currency base units |\n';
+  xrefMd += '| `garrisonRatio`, `militiaRatio`, `communityModifier`, `highestLevelRollCount`, `bonusRollRules[]`, `eligibleSiteArchetypes[]` | Ring-2 garrison scaling, Table 5–3 local rolls, and site archetype matching |\n\n';
+
+  // 42. Demographic Profiles
+  xrefMd += '## 42. Demographic Profiles (`demographic_profiles.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `id` | Referenced by `areas.json` (`demographicProfileId`) and `rules.macroWorld.defaultDemographicProfileId` |\n';
+  xrefMd += '| `occupationWeights` | Keys should align with `occupations.json` when authored |\n';
+  xrefMd += '| `speciesWeights`, `stageWeights`, `highestLevelNpcTable` | Controls cohort species/stage mix and Table 5–3 class-level dice expressions |\n';
+  xrefMd += '| `defaultExclusivityClauses[]`, `culturalTabooTags[]`, `eligibleSiteArchetypes[]` | Cultural social defaults, registered taboo tags, and declarative archetype filters |\n\n';
+
+  // 43. Life Stage Tables
+  xrefMd += '## 43. Life Stage Tables (`stage_tables.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `id` | Species/race stage table identifier consumed by `LifeCycleComponent` and Ring-2 cohorts |\n';
+  xrefMd += '| `stages[].stageId`, `minAgeYears`/`minAgeDays`, `isJuvenile`, `canReproduce`, `modifiers[]` | Chronological aging stages and non-destructive Horizon-3 stat/tag projections |\n\n';
+
+  // 44. Species Compatibility
+  xrefMd += '## 44. Species Compatibility (`species_compatibility.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `parentSpeciesA`, `parentSpeciesB`, `offspringSpeciesId` | Biological species IDs aligned with `stage_tables.json` / ruleset species |\n';
+  xrefMd += '| `gestationDays` | Egg incubation or pregnancy duration scaled against active world clock |\n\n';
+
+  // 45. Genders
+  xrefMd += '## 45. Genders (`genders.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `id`, `label`, `pronouns` | Cultural/biological gender descriptors bound onto `LifeCycleComponent` |\n';
+  xrefMd += '| `defaultDistributionWeight`, `canBearOffspring`, `canSireOffspring` | Spawn rolling weights and biological reproduction role capabilities |\n\n';
+
+  // 46. Ambitions
+  xrefMd += '## 46. Ambitions (`ambitions.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `id`, `category`, `prerequisites`, `completionConditions`, `rewards` | Personal character ambition goals, progression criteria, and completion consequences |\n\n';
+
+  // 47. End Conditions
+  xrefMd += '## 47. End Conditions (`end_conditions.json`)\n\n';
+  xrefMd += '| Field | Cross-References |\n';
+  xrefMd += '|-------|-----------------|\n';
+  xrefMd += '| `id`, `priority`, `conditions`, `epilogueFragments[]` | Declarative campaign victory/loss evaluators and conditional AwSW-style epilogue blocks |\n\n';
+
   // --- Heuristic Synchronization Check ---
   const expectedXrefFiles = categoryKeys
     .filter((k) => k !== 'triggerBuckets' && k !== 'systemContent') // Runtime / ruleset-level generated

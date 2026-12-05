@@ -102,6 +102,7 @@ export interface WildPopulationBucket {
   readonly predationRate: number;
   readonly preySpeciesIds: ReadonlyArray<string>;
   readonly minRecoveryFloor: number;
+  readonly settlementPressureWeight?: number | undefined;
 }
 
 /** Pure serializable life-stage transition summary packed for Ring-2 worker cohort aging (`M214`). */
@@ -320,6 +321,7 @@ export interface MacroSimCampaignContext {
   readonly enableWeatherFronts: boolean;
   readonly secondsPerGlobalTurn?: number | undefined;
   readonly hoursPerDay?: number | undefined;
+  readonly daysPerYear?: number | undefined;
   readonly cargoTagPools: ReadonlyArray<ReadonlyArray<string>>;
   readonly scarPool: ReadonlyArray<string>;
   readonly nameFirstPool: ReadonlyArray<string>;

@@ -1,5 +1,70 @@
 import type { MacroBiomeKind, MacroSeason, MacroSiteStatus, MacroWeatherKind } from '../types/macro_world.types.ts';
 
+/** Canonical trophic role identifiers for regional Ring-2 wildlife ecology rules. */
+export enum WildTrophicRoleKind {
+  Prey = 'prey',
+  Predator = 'predator',
+  Scavenger = 'scavenger'
+}
+
+/** Canonical machine-readable rejection codes when a merchant declines player item buyback. */
+export enum MerchantBuybackRejectionReason {
+  ExceedsGpLimit = 'exceeds_gp_limit',
+  InsufficientReadyCash = 'insufficient_ready_cash'
+}
+
+/** Canonical fallback biological cohort stage identifiers when no explicit species table is loaded. */
+export enum FallbackCohortStageId {
+  Juvenile = 'juvenile',
+  Adult = 'adult'
+}
+
+/** Canonical seasonal phase identifiers for the Ring-2 macro calendar. */
+export enum MacroSeasonKind {
+  Spring = 'spring',
+  Summer = 'summer',
+  Autumn = 'autumn',
+  Winter = 'winter'
+}
+
+/** Canonical macro-world settlement status identifiers. */
+export enum MacroSiteStatusKind {
+  Intact = 'intact',
+  Besieged = 'besieged',
+  Raided = 'raided',
+  Burned = 'burned',
+  Ruined = 'ruined',
+  Abandoned = 'abandoned'
+}
+
+/** Canonical continental biome identifiers used in Ring-2 worldgen and regional ecology. */
+export enum MacroBiomeId {
+  Ocean = 'ocean',
+  Coast = 'coast',
+  Plains = 'plains',
+  Forest = 'forest',
+  Hills = 'hills',
+  Mountain = 'mountain',
+  Desert = 'desert',
+  Tundra = 'tundra',
+  Swamp = 'swamp'
+}
+
+/** Canonical item tags sensitive to settlement food scarcity multipliers. */
+export enum SettlementFoodScarcityTag {
+  Food = 'food',
+  Consumable = 'consumable',
+  Ration = 'ration'
+}
+
+/** Canonical default item/template tags used when materializing traveling caravan merchants. */
+export enum CaravanDefaultTag {
+  Valuable = 'valuable',
+  Weapon = 'weapon',
+  Consumable = 'consumable',
+  Merchant = 'merchant'
+}
+
 /** Default coarse continental map width in macro regions. */
 export const DEFAULT_MACRO_WORLD_WIDTH = 32;
 
@@ -37,7 +102,12 @@ export const DAYS_PER_SEASON = 30;
 export const SEASONS_PER_YEAR = 4;
 
 /** Ordered seasonal calendar cycle. */
-export const MACRO_SEASONS: ReadonlyArray<MacroSeason> = ['spring', 'summer', 'autumn', 'winter'];
+export const MACRO_SEASONS: ReadonlyArray<MacroSeason> = [
+  MacroSeasonKind.Spring,
+  MacroSeasonKind.Summer,
+  MacroSeasonKind.Autumn,
+  MacroSeasonKind.Winter
+];
 
 /** Maximum simultaneous active trade caravans on the continent. */
 export const MAX_MACRO_CARAVANS = 12;
@@ -326,7 +396,11 @@ export const SETTLEMENT_FOOD_PRICE_WEIGHT = 0.18;
 export const SETTLEMENT_PROSPERITY_PRICE_WEIGHT = 0.07;
 
 /** Item tags treated as staple food/supplies sensitive to `foodStock` scarcity. */
-export const SETTLEMENT_FOOD_SCARCITY_TAGS: ReadonlyArray<string> = ['food', 'consumable', 'ration'];
+export const SETTLEMENT_FOOD_SCARCITY_TAGS: ReadonlyArray<string> = [
+  SettlementFoodScarcityTag.Food,
+  SettlementFoodScarcityTag.Consumable,
+  SettlementFoodScarcityTag.Ration
+];
 
 /** Fraction of a shop's `readyCashCapBaseUnits` replenished when an overland caravan arrives. */
 export const CARAVAN_SHOP_CASH_REFILL_RATIO = 0.5;
@@ -342,6 +416,87 @@ export const DEFAULT_READY_CASH_FORMULA_DIVISOR = 20;
 
 /** Continental region grid sector size in continent cells for `WildPopulationBucket` grouping. */
 export const WILD_REGION_SECTOR_SIZE_CELLS = 8;
+
+/** Region ID prefix for continental sector keys (`reg_<rx>_<ry>`). */
+export const WILD_REGION_ID_PREFIX = 'reg_';
+
+/** Percentage scale divisor (`0..100` -> `0..1`). */
+export const PERCENT_SCALE = 100;
+
+/** Default settlement category non-adult multiplier (`1.3`x adult headcount). */
+export const DEFAULT_NON_ADULT_MULTIPLIER = 1.3;
+
+/** Default settlement category garrison ratio (`1%` of adult population). */
+export const DEFAULT_GARRISON_RATIO = 0.01;
+
+/** Default settlement category militia ratio (`5%` of adult population). */
+export const DEFAULT_MILITIA_RATIO = 0.05;
+
+/** Default DMG Table 5–3 highest-level NPC roll count per class. */
+export const DEFAULT_HIGHEST_LEVEL_ROLL_COUNT = 1;
+
+/** Geometric decay ratio across ordered adult life stages when no explicit `stageWeights` are configured. */
+export const COHORT_ADULT_STAGE_DECAY_RATIO = 0.55;
+
+/** Minimum baseline adult population used when hydrating undersized or newly initialized settlement sites. */
+export const COHORT_MIN_ADULT_BASELINE = 20;
+
+/** Fallback adult stage duration multiplier relative to `DEFAULT_COHORT_STAGE_DURATION_DAYS`. */
+export const COHORT_FALLBACK_ADULT_DURATION_MULT = 3;
+
+/** Minimum food modifier multiplier throttling Ring-2 cohort births during famine. */
+export const COHORT_FOOD_FACTOR_MIN = 0.25;
+
+/** Maximum food modifier multiplier boosting Ring-2 cohort births during surplus. */
+export const COHORT_FOOD_FACTOR_MAX = 1.5;
+
+/** Settlement food stock reference point producing a `1.0x` cohort birth modifier. */
+export const COHORT_FOOD_BASELINE_STOCK = 60;
+
+/** Minimum elapsed days floor per Ring-2 cohort simulation step. */
+export const COHORT_MIN_ELAPSED_DAYS = 0.01;
+
+/** Non-food price weight sensitivity applied to general goods from `foodStock` deviation. */
+export const SETTLEMENT_NON_FOOD_SCARCITY_WEIGHT = 0.04;
+
+/** Default initial carrying capacity fill ratio for seeded regional wildlife buckets. */
+export const WILD_DEFAULT_INITIAL_FILL_RATIO = 0.6;
+
+/** Default logistic natural growth rate per macro tick for regional wildlife rules. */
+export const WILD_DEFAULT_NATURAL_GROWTH_RATE = 0.08;
+
+/** Default predation rate per macro tick for regional wildlife rules. */
+export const WILD_DEFAULT_PREDATION_RATE = 0.04;
+
+/** Default minimum migrant recovery floor when regional wildlife collapses. */
+export const WILD_DEFAULT_MIN_RECOVERY_FLOOR = 2;
+
+/** Default weighting of human settlement population pressure on regional wildlife carrying capacity. */
+export const WILD_DEFAULT_SETTLEMENT_PRESSURE_WEIGHT = 0.15;
+
+/** Regional settlement population divisor scaling human encroachment against wildlife carrying capacity. */
+export const WILD_SETTLEMENT_PRESSURE_POP_SCALE = 10000;
+
+/** Maximum carrying capacity penalty fraction caused by nearby urban populations. */
+export const WILD_MAX_SETTLEMENT_PRESSURE_PENALTY = 0.45;
+
+/** Winter seasonal multiplier applied to regional wildlife growth rates. */
+export const WILD_WINTER_GROWTH_MULT = 0.55;
+
+/** Spring seasonal multiplier applied to regional wildlife growth rates. */
+export const WILD_SPRING_GROWTH_MULT = 1.2;
+
+/** Neutral seasonal multiplier outside winter and spring for regional wildlife growth. */
+export const WILD_NORMAL_GROWTH_MULT = 1.0;
+
+/** Minimum prey carrying-capacity ratio sustaining predator and scavenger growth instead of starvation. */
+export const WILD_PREDATOR_PREY_SUFFICIENCY_RATIO = 0.25;
+
+/** Carrying-capacity carrion bonus contributed to scavengers by active nearby human settlements. */
+export const WILD_SCAVENGER_SETTLEMENT_CARRY_BONUS = 0.25;
+
+/** Starvation attrition scaler for scavengers relative to obligate predators. */
+export const WILD_SCAVENGER_STARVATION_SCALE = 0.5;
 
 /** Fallback biological stage duration in days when a stage table omits explicit `minAgeYears`. */
 export const DEFAULT_COHORT_STAGE_DURATION_DAYS = 1800;
@@ -363,9 +518,6 @@ export const COHORT_DEFAULT_ADULT_OCCUPATION_ID = 'farmer';
 
 /** Default fallback species ID when settlement profiles or archetypes specify no species. */
 export const COHORT_DEFAULT_SPECIES_ID = 'human';
-
-/** Maximum predator growth step factor per Ring-2 macro tick before carrying-capacity clamping. */
-export const WILD_PREDATOR_GROWTH_SCALE = 0.14;
 
 /** Baseline predator starvation attrition rate per Ring-2 tick when local prey ratio falls low. */
 export const WILD_PREDATOR_STARVATION_RATE = 0.06;

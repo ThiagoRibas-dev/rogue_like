@@ -231,6 +231,7 @@ export function buildMacroSimContext(
     enableWeatherFronts: macroCfg?.enableWeatherFronts ?? true,
     secondsPerGlobalTurn: campaign.rules.worldClock?.secondsPerGlobalTurn ?? DEFAULT_MACRO_SECONDS_PER_TURN,
     hoursPerDay: campaign.rules.worldClock?.hoursPerDay ?? DEFAULT_MACRO_HOURS_PER_DAY,
+    daysPerYear,
     cargoTagPools: [['valuable', 'haulable'], ['material:stone', 'haulable'], ['consumable'], ['weapon']],
     scarPool: Array.from(scarSet),
     nameFirstPool: Array.from(firstNames),

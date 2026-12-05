@@ -2012,7 +2012,11 @@
     "domain": "Core Console: Campaign Editor Subsystem",
     "tier": "tier1_console",
     "responsibility": "Parses and extracts a campaign from a flat ZIP container.",
-    "canonicalEntryPoints": [],
+    "canonicalEntryPoints": [
+      "CAMPAIGN_FILES",
+      "readCampaignFromZip",
+      "writeCampaignToZip"
+    ],
     "ownershipBoundary": {
       "includes": "Coordinating facade and primary orchestration exports declared directly in src/editor/workspace_file_service.ts.",
       "excludes": "Underlying primitive symbols re-exported from leaf modules (e.g. src/editor/blank_slate_campaign.ts)."
@@ -7150,8 +7154,16 @@
   "src/constants/macro_world.constants.ts": {
     "domain": "Core Console: Engine Types & Schemas",
     "tier": "tier1_console",
-    "responsibility": "Named constants for continental worldgen, seasonal calendar, Ring 2 simulation limits, weather thermal deltas, and map glyphs.",
+    "responsibility": "Named constants and enums for continental worldgen, seasonal calendar, Ring 2 simulation limits, trade economy rules, cohort demography, wild ecology, and map glyphs.",
     "canonicalEntryPoints": [
+      "WildTrophicRoleKind",
+      "MerchantBuybackRejectionReason",
+      "FallbackCohortStageId",
+      "MacroSeasonKind",
+      "MacroSiteStatusKind",
+      "MacroBiomeId",
+      "SettlementFoodScarcityTag",
+      "CaravanDefaultTag",
       "DEFAULT_MACRO_WORLD_WIDTH",
       "DEFAULT_MACRO_WORLD_HEIGHT",
       "DEFAULT_LEGENDS_HISTORY_YEARS",
@@ -8937,6 +8949,8 @@
       "resolveAllSettlementCategories",
       "resolveDemographicProfile",
       "resolveAllDemographicProfiles",
+      "resolveMergedSettlementCategoriesForCampaign",
+      "resolveMergedDemographicProfilesForCampaign",
       "buildMacroSimContextWithRuleset",
       "buildLegendsInputWithRuleset",
       "resolveMacroSiteForArea",

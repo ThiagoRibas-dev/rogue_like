@@ -5,6 +5,7 @@ import {
   BURNT_SITE_SMOKE_RADIUS,
   CARAVAN_DEFAULT_MARKUP,
   CARAVAN_MAX_SHOP_ITEMS,
+  CaravanDefaultTag,
   MAX_MATERIALIZED_DELTA_IDS
 } from '../../constants/macro_world.constants.ts';
 import { THOUGHT_SLOT_SITE_BURNED, THOUGHT_SLOT_SITE_RAIDED } from '../../constants/personality.constants.ts';
@@ -200,7 +201,7 @@ function spawnCaravanEntities(state: GameState, caravan: MacroCaravanRecord, wx:
   let nextState = state;
   const merchantTplId = findTemplateIdByCriteria(
     nextState.campaign,
-    (t) => t.shop !== undefined || Boolean(t.tags?.includes('merchant'))
+    (t) => t.shop !== undefined || Boolean(t.tags?.includes(CaravanDefaultTag.Merchant))
   );
   if (merchantTplId) {
     let merchId: EntityId;
@@ -220,8 +221,15 @@ function spawnCaravanEntities(state: GameState, caravan: MacroCaravanRecord, wx:
         type: ComponentType.Shop,
         inventory: [...(existingShop?.inventory ?? []), ...spawnedItemIds],
         markupMultiplier: existingShop?.markupMultiplier ?? CARAVAN_DEFAULT_MARKUP,
-        buyTags: existingShop?.buyTags ?? ['valuable', 'weapon'],
-        sellTags: existingShop?.sellTags ?? ['valuable', 'weapon', 'consumable']
+        buyTags: existingShop?.buyTags ?? [CaravanDefaultTag.Valuable, CaravanDefaultTag.Weapon],
+        sellTags: existingShop?.sellTags ?? [
+          CaravanDefaultTag.Valuable,
+          CaravanDefaultTag.Weapon,
+          CaravanDefaultTag.Consumable
+        ],
+        ...(existingShop?.supplierHierarchyId !== undefined
+          ? { supplierHierarchyId: existingShop.supplierHierarchyId }
+          : {})
       });
       nextState = addComponent(nextState, merchId, caravanShop);
     }
@@ -340,7 +348,7 @@ function spawnSiteDeltaEffects(
 
     const merchantTplId = findTemplateIdByCriteria(
       nextState.campaign,
-      (t) => t.shop !== undefined || Boolean(t.tags?.includes('merchant'))
+      (t) => t.shop !== undefined || Boolean(t.tags?.includes(CaravanDefaultTag.Merchant))
     );
     if (merchantTplId) {
       let merchId: EntityId;
@@ -367,8 +375,15 @@ function spawnSiteDeltaEffects(
             type: ComponentType.Shop,
             inventory: [...(existingShop?.inventory ?? []), ...spawnedItemIds],
             markupMultiplier: existingShop?.markupMultiplier ?? CARAVAN_DEFAULT_MARKUP,
-            buyTags: existingShop?.buyTags ?? ['valuable', 'weapon'],
-            sellTags: existingShop?.sellTags ?? ['valuable', 'weapon', 'consumable']
+            buyTags: existingShop?.buyTags ?? [CaravanDefaultTag.Valuable, CaravanDefaultTag.Weapon],
+            sellTags: existingShop?.sellTags ?? [
+              CaravanDefaultTag.Valuable,
+              CaravanDefaultTag.Weapon,
+              CaravanDefaultTag.Consumable
+            ],
+            ...(existingShop?.supplierHierarchyId !== undefined
+              ? { supplierHierarchyId: existingShop.supplierHierarchyId }
+              : {})
           },
           targetAreaId
         );

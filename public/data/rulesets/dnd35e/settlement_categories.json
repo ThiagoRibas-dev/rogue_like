@@ -33,14 +33,6 @@
     "militiaRatio": 0.05,
     "communityModifier": -2,
     "highestLevelRollCount": 1,
-    "bonusRollRules": [
-      {
-        "id": "wilderness_hermit_bonus",
-        "chancePercent": 5,
-        "bonusModifier": 10,
-        "eligibleClassIds": ["druid", "ranger"]
-      }
-    ],
     "eligibleSiteArchetypes": ["hamlet", "homestead", "fortress", "shrine"]
   },
   "village": {

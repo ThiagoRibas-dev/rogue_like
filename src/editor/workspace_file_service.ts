@@ -8,7 +8,7 @@ import type { RulesetId } from '../types/ruleset.types.ts';
 export * from './blank_slate_campaign.ts';
 
 // List of the JSON files making up the campaign data package
-const CAMPAIGN_FILES: ReadonlyArray<{
+export const CAMPAIGN_FILES: ReadonlyArray<{
   readonly key: keyof CampaignData;
   readonly filename: string;
   readonly optional?: boolean;
@@ -58,7 +58,14 @@ const CAMPAIGN_FILES: ReadonlyArray<{
   { key: 'rumorPropagation', filename: 'rumor_propagation.json', optional: true },
   { key: 'nemesisHierarchies', filename: 'nemesis_hierarchies.json', optional: true },
   { key: 'relationshipThresholds', filename: 'relationship_thresholds.json', optional: true },
-  { key: 'worldEvents', filename: 'world_events.json', optional: true }
+  { key: 'worldEvents', filename: 'world_events.json', optional: true },
+  { key: 'stageTables', filename: 'stage_tables.json', optional: true },
+  { key: 'speciesCompatibility', filename: 'species_compatibility.json', optional: true },
+  { key: 'genders', filename: 'genders.json', optional: true },
+  { key: 'ambitions', filename: 'ambitions.json', optional: true },
+  { key: 'endConditions', filename: 'end_conditions.json', optional: true },
+  { key: 'settlementCategories', filename: 'settlement_categories.json', optional: true },
+  { key: 'demographicProfiles', filename: 'demographic_profiles.json', optional: true }
 ];
 
 /**
@@ -84,7 +91,8 @@ export async function readCampaignFromZip(file: File | Blob): Promise<CampaignDa
         if (
           fileItem.key === 'knowledgePropagation' ||
           fileItem.key === 'rumorPropagation' ||
-          fileItem.key === 'reactions'
+          fileItem.key === 'reactions' ||
+          fileItem.key === 'relationshipThresholds'
         ) {
           data[fileItem.key] = [] as never;
         } else if (fileItem.key === 'worldEvents') {

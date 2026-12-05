@@ -1,4 +1,5 @@
 import type { JSX } from 'preact';
+import { MerchantBuybackRejectionReason } from '../../../constants/macro_world.constants.ts';
 import { getComponent, getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
@@ -25,6 +26,7 @@ import {
   getTradePriceBreakdown,
   getTradeSkillHaggleStatus
 } from '../../../utils/trade.ts';
+import { assertNever } from '../../../utils/assert.ts';
 import { useUiSelector } from '../core/ui_store.ts';
 import { Button } from '../primitives/Button.tsx';
 import { Badge } from '../primitives/DataDisplay.tsx';
@@ -36,6 +38,18 @@ const CONSOLE_DEFAULT_TRADE_SOCIAL_ACTIONS: ReadonlyArray<TradeSocialActionDescr
 ];
 
 const PERCENT_MULTIPLIER = 100;
+
+function formatBuybackRejectionLabel(code: MerchantBuybackRejectionReason | undefined): string {
+  if (code === undefined) return 'Unavailable';
+  switch (code) {
+    case MerchantBuybackRejectionReason.ExceedsGpLimit:
+      return 'Exceeds Limit';
+    case MerchantBuybackRejectionReason.InsufficientReadyCash:
+      return 'No Cash';
+    default:
+      return assertNever(code);
+  }
+}
 
 /**
  * Dual-pane Trade & Barter modal supporting multi-denomination currency, merchant
@@ -222,9 +236,7 @@ export function TradeModal(): JSX.Element | null {
                 const sellButtonLabel = isEquipped
                   ? 'Equipped'
                   : !buybackEligibility.allowed
-                    ? buybackEligibility.reason?.toLowerCase().includes('limit')
-                      ? 'Exceeds Limit'
-                      : 'No Cash'
+                    ? formatBuybackRejectionLabel(buybackEligibility.rejectionCode)
                     : 'Sell';
                 const displayName = resolveEntityDisplayName(state, itemEntityId, def.name ?? itemComp.itemId);
 

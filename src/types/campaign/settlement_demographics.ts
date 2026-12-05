@@ -1,4 +1,18 @@
 import { z } from 'zod';
+import {
+  DEFAULT_GARRISON_RATIO,
+  DEFAULT_HIGHEST_LEVEL_ROLL_COUNT,
+  DEFAULT_MILITIA_RATIO,
+  DEFAULT_NON_ADULT_MULTIPLIER,
+  DEFAULT_READY_CASH_FORMULA_DIVISOR,
+  PERCENT_SCALE,
+  WILD_DEFAULT_INITIAL_FILL_RATIO,
+  WILD_DEFAULT_MIN_RECOVERY_FLOOR,
+  WILD_DEFAULT_NATURAL_GROWTH_RATE,
+  WILD_DEFAULT_PREDATION_RATE,
+  WILD_DEFAULT_SETTLEMENT_PRESSURE_WEIGHT,
+  WildTrophicRoleKind
+} from '../../constants/macro_world.constants.ts';
 import { ExclusivityClauseSchema } from './social.ts';
 
 /**
@@ -7,7 +21,7 @@ import { ExclusivityClauseSchema } from './social.ts';
  */
 export const BonusClassRollRuleSchema = z.object({
   id: z.string().min(1),
-  chancePercent: z.number().min(0).max(100),
+  chancePercent: z.number().min(0).max(PERCENT_SCALE),
   bonusModifier: z.number().int(),
   eligibleClassIds: z.array(z.string().min(1)).min(1)
 });
@@ -23,13 +37,13 @@ export const SettlementCategoryDefinitionSchema = z.object({
   label: z.string().min(1),
   minAdultPopulation: z.number().int().nonnegative(),
   maxAdultPopulation: z.number().int().positive(),
-  nonAdultMultiplier: z.number().min(1).max(3).default(1.3),
+  nonAdultMultiplier: z.number().min(1).max(3).default(DEFAULT_NON_ADULT_MULTIPLIER),
   gpLimitInBaseUnits: z.number().int().nonnegative(),
-  readyCashFormulaDivisor: z.number().positive().default(20),
-  garrisonRatio: z.number().min(0).max(1).default(0.01),
-  militiaRatio: z.number().min(0).max(1).default(0.05),
+  readyCashFormulaDivisor: z.number().positive().default(DEFAULT_READY_CASH_FORMULA_DIVISOR),
+  garrisonRatio: z.number().min(0).max(1).default(DEFAULT_GARRISON_RATIO),
+  militiaRatio: z.number().min(0).max(1).default(DEFAULT_MILITIA_RATIO),
   communityModifier: z.number().int(),
-  highestLevelRollCount: z.number().int().positive().default(1),
+  highestLevelRollCount: z.number().int().positive().default(DEFAULT_HIGHEST_LEVEL_ROLL_COUNT),
   bonusRollRules: z.array(BonusClassRollRuleSchema).optional(),
   eligibleSiteArchetypes: z.array(z.string().min(1)).optional()
 });
@@ -48,13 +62,18 @@ export const DemographicProfileDefinitionSchema = z.object({
   occupationWeights: z.record(z.string().min(1), z.number().nonnegative()),
   highestLevelNpcTable: z.record(z.string().min(1), z.string().min(1)),
   defaultExclusivityClauses: z.array(ExclusivityClauseSchema).default([]),
-  culturalTabooTags: z.array(z.string().min(1)).default([])
+  culturalTabooTags: z.array(z.string().min(1)).default([]),
+  eligibleSiteArchetypes: z.array(z.string().min(1)).optional()
 });
 /** Inferred type for a declarative cultural demographic profile. */
 export type DemographicProfileDefinition = z.infer<typeof DemographicProfileDefinitionSchema>;
 
 /** Trophic role of a wild species within clamped regional Ring-2 ecology buckets. */
-export const WildTrophicRoleSchema = z.enum(['prey', 'predator', 'scavenger']);
+export const WildTrophicRoleSchema = z.enum([
+  WildTrophicRoleKind.Prey,
+  WildTrophicRoleKind.Predator,
+  WildTrophicRoleKind.Scavenger
+]);
 /** Inferred type for a wild trophic role. */
 export type WildTrophicRole = z.infer<typeof WildTrophicRoleSchema>;
 
@@ -68,12 +87,12 @@ export const WildEcologyRuleSchema = z.object({
   trophicRole: WildTrophicRoleSchema,
   biomes: z.array(z.string().min(1)).min(1),
   baseCarryingCapacity: z.number().int().positive(),
-  initialFillRatio: z.number().min(0).max(1).default(0.6),
-  naturalGrowthRate: z.number().min(0).max(1).default(0.08),
-  predationRate: z.number().min(0).max(1).default(0.04),
+  initialFillRatio: z.number().min(0).max(1).default(WILD_DEFAULT_INITIAL_FILL_RATIO),
+  naturalGrowthRate: z.number().min(0).max(1).default(WILD_DEFAULT_NATURAL_GROWTH_RATE),
+  predationRate: z.number().min(0).max(1).default(WILD_DEFAULT_PREDATION_RATE),
   preySpeciesIds: z.array(z.string().min(1)).default([]),
-  minRecoveryFloor: z.number().int().nonnegative().default(2),
-  settlementPressureWeight: z.number().min(0).max(1).default(0.15)
+  minRecoveryFloor: z.number().int().nonnegative().default(WILD_DEFAULT_MIN_RECOVERY_FLOOR),
+  settlementPressureWeight: z.number().min(0).max(1).default(WILD_DEFAULT_SETTLEMENT_PRESSURE_WEIGHT)
 });
 /** Inferred type for a declarative regional wild ecology rule. */
 export type WildEcologyRule = z.infer<typeof WildEcologyRuleSchema>;

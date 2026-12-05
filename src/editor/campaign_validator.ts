@@ -20,6 +20,10 @@ import { DEFAULT_THOUGHT_DEFINITIONS, DesignationValidationMode } from '../const
 import { DEFAULT_HOURS_PER_DAY } from '../constants/world_clock.constants.ts';
 import { ComponentType } from '../types/components.types.ts';
 import { resolveJobTypes } from '../systems/labor/job_registry.ts';
+import {
+  resolveMergedDemographicProfilesForCampaign,
+  resolveMergedSettlementCategoriesForCampaign
+} from '../systems/macro/settlement_registry.ts';
 import { resolveNeedDefinitions } from '../systems/psychology/needs.system.ts';
 
 const KNOWN_COMPONENT_TYPE_MAP: Readonly<Record<ComponentType, true>> = {
@@ -611,16 +615,8 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
       }
     }
 
-    const contract = getRuleset(campaign.manifest?.rulesetId);
-    const pseudoState = { campaign } as Readonly<GameState>;
-    const mergedCategories = {
-      ...(contract.resolveAllSettlementCategories?.(pseudoState) ?? {}),
-      ...(campaign.settlementCategories ?? {})
-    };
-    const mergedProfiles = {
-      ...(contract.resolveAllDemographicProfiles?.(pseudoState) ?? {}),
-      ...(campaign.demographicProfiles ?? {})
-    };
+    const mergedCategories = resolveMergedSettlementCategoriesForCampaign(campaign);
+    const mergedProfiles = resolveMergedDemographicProfilesForCampaign(campaign);
     const diceExprRegex = /^\s*(?:\d+|\d+d\d+(?:\s*[+-]\s*\d+)?)\s*$/i;
 
     for (const [catId, cat] of Object.entries(campaign.settlementCategories ?? {})) {

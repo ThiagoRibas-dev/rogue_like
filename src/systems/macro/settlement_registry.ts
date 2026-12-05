@@ -1,8 +1,10 @@
 import {
   CARAVAN_SHOP_CASH_REFILL_RATIO,
+  COHORT_DEFAULT_SPECIES_ID,
   SETTLEMENT_FOOD_PRICE_WEIGHT,
   SETTLEMENT_FOOD_SCARCITY_TAGS,
   SETTLEMENT_NEUTRAL_RATING,
+  SETTLEMENT_NON_FOOD_SCARCITY_WEIGHT,
   SETTLEMENT_PROSPERITY_PRICE_WEIGHT,
   SETTLEMENT_SCARCITY_MAX_MULT,
   SETTLEMENT_SCARCITY_MIN_MULT,
@@ -90,6 +92,34 @@ export function resolveAllDemographicProfiles(
 }
 
 /**
+ * Canonical SPOC merging ruleset-authored `SettlementCategoryDefinition` entries with campaign overrides.
+ */
+export function resolveMergedSettlementCategoriesForCampaign(
+  campaign: Readonly<CampaignData>
+): Readonly<Record<string, SettlementCategoryDefinition>> {
+  const contract = getRuleset(campaign.manifest?.rulesetId);
+  const pseudoState = { campaign } as Readonly<GameState>;
+  return {
+    ...(contract.resolveAllSettlementCategories?.(pseudoState) ?? {}),
+    ...(campaign.settlementCategories ?? {})
+  };
+}
+
+/**
+ * Canonical SPOC merging ruleset-authored `DemographicProfileDefinition` entries with campaign overrides.
+ */
+export function resolveMergedDemographicProfilesForCampaign(
+  campaign: Readonly<CampaignData>
+): Readonly<Record<string, DemographicProfileDefinition>> {
+  const contract = getRuleset(campaign.manifest?.rulesetId);
+  const pseudoState = { campaign } as Readonly<GameState>;
+  return {
+    ...(contract.resolveAllDemographicProfiles?.(pseudoState) ?? {}),
+    ...(campaign.demographicProfiles ?? {})
+  };
+}
+
+/**
  * Main-thread coordinator assembling `MacroSimCampaignContext` with both campaign registries
  * and active `RulesetContract` settlement categories, demographic profiles, and species stage tables.
  */
@@ -99,7 +129,7 @@ export function buildMacroSimContextWithRuleset(campaign: Readonly<CampaignData>
   const settlementCategories = contract.resolveAllSettlementCategories?.(pseudoState);
   const demographicProfiles = contract.resolveAllDemographicProfiles?.(pseudoState);
 
-  const candidateSpecies = new Set<string>(['human']);
+  const candidateSpecies = new Set<string>([COHORT_DEFAULT_SPECIES_ID]);
   for (const prof of Object.values(demographicProfiles ?? {})) {
     for (const sp of Object.keys(prof.speciesWeights)) candidateSpecies.add(sp);
   }
@@ -241,11 +271,13 @@ export function replenishShopReadyCash(
   fullReset: boolean
 ): ShopComponent {
   if (!eco) return shop;
-  const cap = eco.defaultReadyCashCapBaseUnits;
+  const cap = shop.readyCashCapBaseUnits ?? eco.defaultReadyCashCapBaseUnits;
   const current = shop.readyCashRemainingBaseUnits ?? cap;
   const nextRemaining = fullReset
     ? Math.max(current, cap)
-    : Math.min(cap, current + Math.floor(cap * CARAVAN_SHOP_CASH_REFILL_RATIO));
+    : current >= cap
+      ? current
+      : Math.min(cap, current + Math.floor(cap * CARAVAN_SHOP_CASH_REFILL_RATIO));
   return {
     ...shop,
     readyCashCapBaseUnits: cap,
@@ -269,7 +301,9 @@ export function computeSettlementScarcityMultiplier(
   const foodNorm = Math.max(-1, Math.min(1, (site.foodStock - SETTLEMENT_NEUTRAL_RATING) / SETTLEMENT_NEUTRAL_RATING));
   const prosNorm = Math.max(-1, Math.min(1, (site.prosperity - SETTLEMENT_NEUTRAL_RATING) / SETTLEMENT_NEUTRAL_RATING));
 
-  const foodDelta = isFoodSupply ? -foodNorm * SETTLEMENT_FOOD_PRICE_WEIGHT : -foodNorm * 0.04;
+  const foodDelta = isFoodSupply
+    ? -foodNorm * SETTLEMENT_FOOD_PRICE_WEIGHT
+    : -foodNorm * SETTLEMENT_NON_FOOD_SCARCITY_WEIGHT;
   const prosperityDelta = -prosNorm * SETTLEMENT_PROSPERITY_PRICE_WEIGHT;
   const raw = 1.0 + foodDelta + prosperityDelta;
   return Math.max(SETTLEMENT_SCARCITY_MIN_MULT, Math.min(SETTLEMENT_SCARCITY_MAX_MULT, Number(raw.toFixed(4))));

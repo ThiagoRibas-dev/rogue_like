@@ -117,7 +117,8 @@
         "witnessAddsPersonalGrudge": true
       }
     ],
-    "culturalTabooTags": ["taboo:oathbreaking", "taboo:ancestor_desecration"]
+    "culturalTabooTags": ["taboo:oathbreaking", "taboo:ancestor_desecration"],
+    "eligibleSiteArchetypes": ["fortress", "town", "capital"]
   },
   "elven_enclave": {
     "id": "elven_enclave",
@@ -278,6 +279,7 @@
       "wizard": "1d4"
     },
     "defaultExclusivityClauses": [],
-    "culturalTabooTags": ["taboo:cowardice_in_duel"]
+    "culturalTabooTags": ["taboo:cowardice_in_duel"],
+    "eligibleSiteArchetypes": ["fortress", "hamlet"]
   }
 }
