@@ -20,6 +20,7 @@ import {
 } from '../../map/chunk_generator.ts';
 import { releaseAllWorkerReservations } from '../labor/job_blackboard.ts';
 import { getActiveOutdoorWeatherAt } from '../macro/macro_world.system.ts';
+import { demoteEligibleCohortEntities } from '../macro/population_bridge.ts';
 import {
   applyAnalyticalActorCatchUp,
   applyAnalyticalChunkCatchUp,
@@ -415,6 +416,26 @@ export function updateStreamingWorldWindow(
 
   let workingState = state;
   let nextEvictedEntities = grid.evictedChunkEntities;
+
+  if (evictedKeys.size > 0) {
+    const cohortCandidateIds: EntityId[] = [];
+    for (const entityId of workingState.entities) {
+      if (getComponent(workingState, entityId, ComponentType.CohortOrigin) === undefined) continue;
+      const pos = getComponent(workingState, entityId, ComponentType.Position) as PositionComponent | undefined;
+      if (!pos) continue;
+      const chunkKey = formatChunkKey(
+        worldToChunkCoord(pos.x, grid.chunkSize),
+        worldToChunkCoord(pos.y, grid.chunkSize),
+        pos.z ?? 0
+      );
+      if (evictedKeys.has(chunkKey)) {
+        cohortCandidateIds.push(entityId);
+      }
+    }
+    if (cohortCandidateIds.length > 0) {
+      workingState = demoteEligibleCohortEntities(workingState, cohortCandidateIds).state;
+    }
+  }
 
   const sleepRes = packOutOfWindowEntities(workingState, evictedKeys, grid.chunkSize, nextEvictedEntities);
   workingState = sleepRes.state;

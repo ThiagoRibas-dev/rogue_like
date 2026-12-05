@@ -52,6 +52,7 @@ import {
 } from '../constants/save.constants.ts';
 import { collectDeceasedArchiveEntityIds, pruneDeceasedArchiveOnSave } from '../systems/deceased_archive.system.ts';
 import { collectBountyEntityIds, pruneBountiesOnSave } from '../systems/crime.system.ts';
+import { collectDemotedDeltaEntityIds, pruneDemotedDeltasOnSave } from '../systems/macro/population_bridge.ts';
 import { pruneHouseholdsOnSave } from '../systems/social/household.system.ts';
 import { collectSecretsAndHooksEntityIds, pruneSecretsAndHooksOnSave } from '../systems/social/secrets_hooks.system.ts';
 import { collectSocialGraphEntityIds, pruneSocialGraphOnSave } from '../systems/social/social_graph.system.ts';
@@ -424,6 +425,7 @@ export function pruneOrphanEntities(state: GameState): GameState {
   prunedState = pruneSocialGraphOnSave(prunedState, reachable);
   prunedState = pruneDeceasedArchiveOnSave(prunedState);
   prunedState = pruneSecretsAndHooksOnSave(prunedState, reachable);
+  prunedState = pruneDemotedDeltasOnSave(prunedState, reachable);
   const prunedBounties = pruneBountiesOnSave(prunedState.bounties);
   if (prunedBounties !== prunedState.bounties) {
     const { bounties: _oldBounties, ...restPruned } = prunedState;
@@ -611,6 +613,7 @@ function computeSafeNextEntityId(
   collectHouseholdRefs(sState.households, recordOptionalId);
   collectDeceasedArchiveEntityIds(sState.deceasedActors, recordOptionalId);
   collectSecretsAndHooksEntityIds(sState.socialSecrets, sState.socialHooks, recordOptionalId);
+  collectDemotedDeltaEntityIds(sState.macroWorld, recordId);
   for (const id of collectBountyEntityIds(sState.bounties)) {
     recordId(id);
   }

@@ -1304,6 +1304,21 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.54 Deterministic Cohort Promote/Demote Bridge & Classic Life-Sim Showcase (Phase 59, Milestone 215)
+
+1. **Canonical Tier 1 Population Bridge (`src/systems/macro/population_bridge.ts`, `ComponentType.CohortOrigin`, `MacroSiteRecord.demotedDeltas`)**:
+   - Bridges Ring-2 `UrbanPopulationCohort` statistical buckets and Ring-1 active ECS actors without unbounded entity bloat: `promoteCohortMemberToEntity` deterministically synthesizes `Identity`, 3-layer `Preferences`, `Memory` facets/values, Turn-0-anchored `LifeCycle` (`birthTurn = Math.round(-initialAgeDays * turnsPerDay)`), `Schedule`, and `LaborProfile` from `hashCohortSeed(cohortId, memberIndex)` while saving/restoring global `ROT.RNG` state around `spawnEntity`.
+   - Resolves cohort actor templates declaratively via `DemographicProfileDefinition.cohortTemplateByOccupation` / `fallbackTemplateId` (zero hardcoded content IDs) and overlays stored `DemotedIndividualDelta` records (custom name/title, scars, and up to 4 notable social edges).
+   - `evaluateDemotionEligibility` enforces the 6-gate Significance Gate (`Player`, `Persistent`, `ControlledCompanion`, `Nemesis`, `PlayerHousehold`, `QuestParticipant`, `PlayerBonded`) so player-linked or narrative-critical NPCs keep permanent `EntityId`s across chunk eviction and area departure; eligible low-significance residents demote via `demoteEntityToCohort`, capping `site.demotedDeltas` at `MAX_DEMOTED_DELTAS_PER_SITE` (`32`) ranked by `(significanceScore, lastDemotedTurn)` and cleaning up worker reservations, colony roles, and unpositioned owned items cleanly.
+2. **Lifecycle Hook Parity (`site_materializer.ts`, `chunk_streaming.ts`, `map.system.ts`, `death.system.ts`, `save.ts`)**:
+   - `materializeMacroSitesForChunk` and `materializeMacroSitesForArea` invoke `materializeSiteCohortResidents` idempotently on waking intact sites (prioritizing stored `demotedDeltas` before fresh adult cohort residents).
+   - `chunk_streaming.ts` (pre-eviction) and `map.system.ts` (`processChangeAreaIntent` pre-pack) invoke `demoteEligibleCohortEntities`; `death.system.ts` invokes `recordCohortMemberDeath` to permanently remove `memberIndex` without recycling `cohort.count` and purge stale deltas; `save.ts` prunes invalid target references via `pruneDemotedDeltasOnSave` and guards ID allocation via `collectDemotedDeltaEntityIds`.
+3. **Campaign Capability Flags & Classic Showcase (`CampaignManifestFeaturesSchema`, `CampaignSelectModal.tsx`, `public/data/campaigns/shroudgarde/`)**:
+   - Adds optional `manifest.features` (`lifeSim`, `schedules`, `ecology`) projected declaratively via `CAMPAIGN_FEATURE_ORDER` / `CAMPAIGN_FEATURE_LABELS` in `<CampaignSelectModal />`.
+   - Enables the full Classic life-sim showcase in `shroudgarde` (settlement categories, `shroudgarde_borderfolk` profile with non-persistent `border_farmer` / `border_watch` cohort templates, `worldClock` at 60 s/turn, `macroWorld` + `wildEcologyRules`, `lifeSim` rules, crops, civic policies, social bond types & actions, hearthstone, notice board, and pasture livestock) plus cohort template mappings in `default`.
+
+---
+
 ## 10. Key Design Decisions
 
 > **📋 Key design decisions and their detailed rationale are documented in [DECISIONS.md](./DECISIONS.md).**

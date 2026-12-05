@@ -14,6 +14,12 @@
       "shopkeeper": 0.08,
       "innkeeper": 0.06
     },
+    "cohortTemplateByOccupation": {
+      "farmer": "homestead_farmer",
+      "mason": "quarry_mason",
+      "shopkeeper": "merchant"
+    },
+    "fallbackTemplateId": "homestead_farmer",
     "highestLevelNpcTable": {
       "warrior": "2d4",
       "expert": "3d4",
@@ -52,6 +58,12 @@
       "farmer": 0.1,
       "shopkeeper": 0.1
     },
+    "cohortTemplateByOccupation": {
+      "mason": "quarry_mason",
+      "farmer": "homestead_farmer",
+      "shopkeeper": "merchant"
+    },
+    "fallbackTemplateId": "quarry_mason",
     "highestLevelNpcTable": {
       "warrior": "2d4",
       "expert": "3d4",

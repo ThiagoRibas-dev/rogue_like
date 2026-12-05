@@ -27,6 +27,7 @@ import { deliverPendingKnowledgeToArea } from './knowledge.system.ts';
 import { wakeSavedAreaFloor } from './map/map_wake_respawn.ts';
 import { generateAndPopulateAreaFloor } from './map/map_generation_spawner.ts';
 import { updateStreamingWorldWindow } from './map/chunk_streaming.ts';
+import { demoteEligibleCohortEntities } from './macro/population_bridge.ts';
 import { materializeMacroSitesForArea } from './map/site_materializer.ts';
 import { flushDirtyChunksToStore } from '../core/chunk_store.ts';
 import { processQuestEvent } from './quest.system.ts';
@@ -110,6 +111,14 @@ export function processChangeAreaIntent(
 
   // 1. Determine which entities migrate with the player (inventory, equipment, shop)
   const migratingEntities = new Set<EntityId>(collectOwnedEntityIds(state, entityId));
+
+  // Demote eligible low-significance cohort residents back to Ring 2 before packing inactive AreaData
+  const cohortCandidates = state.entities.filter(
+    (id) => !migratingEntities.has(id) && getComponent(state, id, ComponentType.CohortOrigin) !== undefined
+  );
+  if (cohortCandidates.length > 0) {
+    state = demoteEligibleCohortEntities(state, cohortCandidates).state;
+  }
 
   // Pack and save the current floor (excluding migrating entities and persistent entities)
   const savedEntityIds = state.entities.filter((id) => !migratingEntities.has(id));

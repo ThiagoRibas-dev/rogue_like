@@ -121,7 +121,8 @@ export async function listInstalledCampaigns(): Promise<CampaignRegistryEntry[]>
           startingAreaId: c.rules.map.startingAreaId,
           source: 'installed',
           author: c.manifest.author ?? 'Unknown',
-          rulesetId: c.manifest.rulesetId ?? 'classic'
+          rulesetId: c.manifest.rulesetId ?? 'classic',
+          ...(c.manifest.features !== undefined ? { features: c.manifest.features } : {})
         }));
         resolve(entries);
       };

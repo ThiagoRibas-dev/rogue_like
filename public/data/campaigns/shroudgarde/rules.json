@@ -23,6 +23,69 @@
     },
     "satiationLossPerStandardTurn": 0.035
   },
+  "worldClock": {
+    "secondsPerGlobalTurn": 60,
+    "startHour": 8,
+    "hoursPerDay": 24,
+    "waitTargets": ["dawn", "night"],
+    "phases": [
+      { "id": "night", "label": "Night", "startHour": 0, "skyIllumination": "shadowy", "isNaturalSunlight": false },
+      { "id": "dawn", "label": "Dawn", "startHour": 5, "skyIllumination": "shadowy", "isNaturalSunlight": false },
+      { "id": "day", "label": "Day", "startHour": 7, "skyIllumination": "bright", "isNaturalSunlight": true },
+      { "id": "dusk", "label": "Dusk", "startHour": 18, "skyIllumination": "shadowy", "isNaturalSunlight": false },
+      { "id": "night", "label": "Night", "startHour": 20, "skyIllumination": "shadowy", "isNaturalSunlight": false }
+    ]
+  },
+  "macroWorld": {
+    "enabled": true,
+    "worldWidth": 24,
+    "worldHeight": 24,
+    "historyYears": 80,
+    "siteCount": 8,
+    "macroTickIntervalTurns": 100,
+    "enableWeatherFronts": true,
+    "areaSiteBindings": {
+      "shroudgarde_courtyard": "site_1",
+      "orlane_east": "site_2"
+    },
+    "defaultDemographicProfileId": "shroudgarde_borderfolk",
+    "wildEcologyRules": [
+      {
+        "id": "borderland_deer_herd",
+        "speciesId": "deer",
+        "trophicRole": "prey",
+        "biomes": ["plains", "forest", "hills"],
+        "baseCarryingCapacity": 160,
+        "initialFillRatio": 0.65,
+        "naturalGrowthRate": 0.1,
+        "predationRate": 0.03,
+        "preySpeciesIds": [],
+        "minRecoveryFloor": 4,
+        "settlementPressureWeight": 0.15
+      },
+      {
+        "id": "borderland_wolf_pack",
+        "speciesId": "wolf",
+        "trophicRole": "predator",
+        "biomes": ["forest", "hills", "tundra", "plains"],
+        "baseCarryingCapacity": 40,
+        "initialFillRatio": 0.55,
+        "naturalGrowthRate": 0.06,
+        "predationRate": 0.08,
+        "preySpeciesIds": ["deer"],
+        "minRecoveryFloor": 2,
+        "settlementPressureWeight": 0.2
+      }
+    ]
+  },
+  "lifeSim": {
+    "intimacyMode": "romantic_fade",
+    "fertilityMode": "biological_simulation",
+    "privacyMode": "strict_spatial_los",
+    "autonomyMode": "background_autonomous",
+    "allowHeirContinuation": true,
+    "retireMinAgeYears": 45
+  },
   "psychology": {
     "facetBindings": {
       "break_berserk": ["cruelty", "aggression"],

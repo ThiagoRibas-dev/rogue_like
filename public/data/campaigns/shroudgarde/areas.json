@@ -64,6 +64,8 @@
       "hub",
       "safe"
     ],
+    "settlementCategoryId": "small_town",
+    "demographicProfileId": "shroudgarde_borderfolk",
     "connections": [
       {
         "targetAreaId": "shroudgarde_gate",
@@ -166,6 +168,26 @@
         "templateId": "constable_derek",
         "x": 8,
         "y": 4
+      },
+      {
+        "templateId": "homestead_hearthstone",
+        "x": 8,
+        "y": 6
+      },
+      {
+        "templateId": "civic_notice_board",
+        "x": 12,
+        "y": 6
+      },
+      {
+        "templateId": "pasture_sheep",
+        "x": 3,
+        "y": 8
+      },
+      {
+        "templateId": "dairy_cow",
+        "x": 5,
+        "y": 8
       }
     ],
     "environmentType": "outdoors"
@@ -744,6 +766,8 @@
       "farms",
       "safe"
     ],
+    "settlementCategoryId": "hamlet",
+    "demographicProfileId": "shroudgarde_borderfolk",
     "proceduralPalette": {
       "floor": "grass_floor",
       "wall": "dense_trees",

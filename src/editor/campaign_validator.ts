@@ -659,21 +659,37 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
       }
       if (prof.cohortTemplateByOccupation) {
         for (const [occId, templateId] of Object.entries(prof.cohortTemplateByOccupation)) {
-          if (!campaign.entities[templateId]) {
+          const tpl = campaign.entities[templateId];
+          if (!tpl) {
             farmErrs.push({
               path: `${pathRoot}.cohortTemplateByOccupation.${occId}`,
               message: `Demographic profile "${profId}" maps occupation "${occId}" to unknown entity template "${templateId}".`,
               severity: 'error'
             });
+          } else if (tpl.isActor !== true || templateId === 'player') {
+            farmErrs.push({
+              path: `${pathRoot}.cohortTemplateByOccupation.${occId}`,
+              message: `Demographic profile "${profId}" maps occupation "${occId}" to non-NPC actor template "${templateId}".`,
+              severity: 'error'
+            });
           }
         }
       }
-      if (prof.fallbackTemplateId && !campaign.entities[prof.fallbackTemplateId]) {
-        farmErrs.push({
-          path: `${pathRoot}.fallbackTemplateId`,
-          message: `Demographic profile "${profId}" references unknown fallbackTemplateId "${prof.fallbackTemplateId}".`,
-          severity: 'error'
-        });
+      if (prof.fallbackTemplateId) {
+        const fallbackTpl = campaign.entities[prof.fallbackTemplateId];
+        if (!fallbackTpl) {
+          farmErrs.push({
+            path: `${pathRoot}.fallbackTemplateId`,
+            message: `Demographic profile "${profId}" references unknown fallbackTemplateId "${prof.fallbackTemplateId}".`,
+            severity: 'error'
+          });
+        } else if (fallbackTpl.isActor !== true || prof.fallbackTemplateId === 'player') {
+          farmErrs.push({
+            path: `${pathRoot}.fallbackTemplateId`,
+            message: `Demographic profile "${profId}" fallbackTemplateId "${prof.fallbackTemplateId}" must be a non-player actor template.`,
+            severity: 'error'
+          });
+        }
       }
     }
 

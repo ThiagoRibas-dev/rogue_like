@@ -72,6 +72,7 @@ export function resolveFieldReferenceKind(fieldKey: string, jsonPath: string): R
   // Path-specific compound rules
   if (jsonPath.includes('/staticMap/legend/')) return 'tile';
   if (jsonPath.includes('/staticMap/entityLegend/')) return 'entity';
+  if (jsonPath.includes('/cohortTemplateByOccupation/')) return 'entity';
   if (jsonPath.includes('/proceduralPalette/')) {
     if (PROCEDURAL_TILE_KEYS.has(fieldKey) || lower.includes('tile')) return 'tile';
     if (PROCEDURAL_ENTITY_KEYS.has(fieldKey) || lower.includes('entity')) return 'entity';
@@ -117,6 +118,7 @@ export function resolveFieldReferenceKind(fieldKey: string, jsonPath: string): R
   if (
     fieldKey === 'portalTemplateId' ||
     fieldKey === 'entityTemplateId' ||
+    fieldKey === 'fallbackTemplateId' ||
     fieldKey === 'promotionSources' ||
     fieldKey === 'promotionSource' ||
     fieldKey === 'bossTemplateId' ||

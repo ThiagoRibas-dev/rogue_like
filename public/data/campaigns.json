@@ -9,7 +9,12 @@
       "startingAreaId": "dungeon_1",
       "source": "builtin",
       "author": "Core Team",
-      "rulesetId": "classic"
+      "rulesetId": "classic",
+      "features": {
+        "lifeSim": true,
+        "schedules": true,
+        "ecology": true
+      }
     },
     {
       "id": "shroudgarde",
@@ -20,7 +25,12 @@
       "startingAreaId": "shroudgarde_courtyard",
       "source": "builtin",
       "author": "Heroic AI Designer",
-      "rulesetId": "classic"
+      "rulesetId": "classic",
+      "features": {
+        "lifeSim": true,
+        "schedules": true,
+        "ecology": true
+      }
     },
     {
       "id": "megacampaign",

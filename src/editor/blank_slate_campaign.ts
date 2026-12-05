@@ -4,7 +4,11 @@ import {
   DND35E_DEFAULT_FRIENDLY_FIRE_POLICY
 } from '../constants/friendly_fire.constants.ts';
 import { loadCampaign, loadRulesetSystemContent } from '../core/loader.ts';
-import { type CampaignData, type GenericSystemContent } from '../types/campaign.types.ts';
+import {
+  type CampaignData,
+  type CampaignManifestFeatures,
+  type GenericSystemContent
+} from '../types/campaign.types.ts';
 import type { RulesetId } from '../types/ruleset.types.ts';
 
 /**
@@ -19,11 +23,13 @@ export async function fetchDefaultCampaignData(): Promise<CampaignData> {
  * Instantiates a blank slate campaign with minimal bootstrappable content for the specified ruleset.
  * @param rulesetId The target ruleset ID (defaults to 'classic').
  * @param systemContent Optional pre-hydrated Tier 2 system content.
+ * @param features Optional coarse capability flags declared on `manifest.features`.
  * @returns A template CampaignData structure.
  */
 export function createBlankSlateCampaign(
   rulesetId: RulesetId = 'classic',
-  systemContent?: GenericSystemContent
+  systemContent?: GenericSystemContent,
+  features?: CampaignManifestFeatures
 ): CampaignData {
   const isDnD = rulesetId === 'dnd35e';
 
@@ -36,7 +42,8 @@ export function createBlankSlateCampaign(
       author: 'Unknown',
       tags: [],
       schemaVersion: CURRENT_SCHEMA_VERSION,
-      rulesetId
+      rulesetId,
+      ...(features !== undefined ? { features } : {})
     },
     ...(systemContent ? { systemContent } : {}),
     rules: {

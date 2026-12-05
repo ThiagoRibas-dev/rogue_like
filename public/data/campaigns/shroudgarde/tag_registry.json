@@ -353,5 +353,155 @@
     "category": "terrain",
     "color": "#38bdf8",
     "description": "Guard patrol route waypoint anchor."
+  },
+  "settlement:hearthstone": {
+    "category": "terrain",
+    "color": "#f59e0b",
+    "description": "Civic hearthstone anchor for claiming and managing a settlement."
+  },
+  "settlement:notice_board": {
+    "category": "terrain",
+    "color": "#fbbf24",
+    "description": "Settlement bulletin board posting local policies and charters."
+  },
+  "interactable": {
+    "category": "terrain",
+    "color": "#fde68a",
+    "description": "An object or fixture that actors can interact with directly."
+  },
+  "creature:animal": {
+    "category": "entity",
+    "color": "#a3e635",
+    "description": "A non-sapient animal creature."
+  },
+  "livestock": {
+    "category": "entity",
+    "color": "#fbbf24",
+    "description": "Domesticated farm animal producing renewable yields."
+  },
+  "species:bovine": {
+    "category": "entity",
+    "color": "#f8fafc",
+    "description": "Bovine herd animal such as cattle."
+  },
+  "species:ovine": {
+    "category": "entity",
+    "color": "#e2e8f0",
+    "description": "Ovine herd animal such as sheep."
+  },
+  "town": {
+    "category": "entity",
+    "color": "#78e08f",
+    "description": "A resident or citizen of a frontier settlement."
+  },
+  "farmer": {
+    "category": "entity",
+    "color": "#86efac",
+    "description": "An agricultural worker tending crops and pastures."
+  },
+  "seed": {
+    "category": "item",
+    "color": "#facc15",
+    "description": "Plantable crop seed."
+  },
+  "crop:wheat": {
+    "category": "item",
+    "color": "#eab308",
+    "description": "Related to borderland wheat cultivation."
+  },
+  "crop:turnip": {
+    "category": "item",
+    "color": "#a3e635",
+    "description": "Related to hearth turnip cultivation."
+  },
+  "crop:grain": {
+    "category": "item",
+    "color": "#f1c40f",
+    "description": "Staple cereal grain crop."
+  },
+  "crop:staple": {
+    "category": "item",
+    "color": "#eab308",
+    "description": "Foundational settlement food crop."
+  },
+  "crop:root": {
+    "category": "item",
+    "color": "#84cc16",
+    "description": "Hardier root vegetable crop."
+  },
+  "crop:vegetable": {
+    "category": "item",
+    "color": "#a3e635",
+    "description": "Edible vegetable produce crop."
+  },
+  "produce": {
+    "category": "item",
+    "color": "#86efac",
+    "description": "Harvested agricultural or pastoral goods."
+  },
+  "food": {
+    "category": "item",
+    "color": "#f59e0b",
+    "description": "Edible nourishment item."
+  },
+  "grain": {
+    "category": "item",
+    "color": "#eab308",
+    "description": "Harvested cereal grain usable as food or feed."
+  },
+  "vegetable": {
+    "category": "item",
+    "color": "#bef264",
+    "description": "Edible root or garden vegetable."
+  },
+  "dairy": {
+    "category": "item",
+    "color": "#f8fafc",
+    "description": "Fresh dairy produce."
+  },
+  "textile": {
+    "category": "item",
+    "color": "#cbd5e1",
+    "description": "Raw fiber or cloth material."
+  },
+  "feed:livestock": {
+    "category": "item",
+    "color": "#eab308",
+    "description": "Fodder suitable for feeding domesticated livestock."
+  },
+  "tool:farming": {
+    "category": "item",
+    "color": "#a8a29e",
+    "description": "Agricultural implement for tilling and clearing plots."
+  },
+  "haulable": {
+    "category": "item",
+    "color": "#94a3b8",
+    "description": "Item eligible for settlement hauling jobs."
+  },
+  "bond:ally": {
+    "category": "trait",
+    "color": "#2ecc71",
+    "description": "Platonic friendship or trusted alliance bond."
+  },
+  "bond:romantic": {
+    "category": "trait",
+    "color": "#fb7185",
+    "description": "Romantic courtship or partnership bond."
+  },
+  "bond:household": {
+    "category": "trait",
+    "color": "#f59e0b",
+    "description": "Shared domestic household bond."
+  },
+  "bond:rival": {
+    "category": "trait",
+    "color": "#e74c3c",
+    "description": "Adversarial rivalry bond."
+  },
+  "bond:family": {
+    "category": "trait",
+    "color": "#38bdf8",
+    "description": "Familial kinship bond."
   }
 }

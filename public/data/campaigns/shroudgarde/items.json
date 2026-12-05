@@ -373,5 +373,154 @@
       "destroyOnImpact": true
     },
     "baseValue": 45
+  },
+  "iron_hoe": {
+    "id": "iron_hoe",
+    "name": "Iron Farming Hoe",
+    "unidentifiedName": "Hoe",
+    "description": "A sturdy iron hoe used to till fertile soil and clear stubborn weeds.",
+    "glyph": "(",
+    "fg": "#a8a29e",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 3,
+    "baseValue": 25,
+    "tags": [
+      "tool:farming",
+      "haulable"
+    ]
+  },
+  "wheat_seed": {
+    "id": "wheat_seed",
+    "name": "Wheat Seeds",
+    "unidentifiedName": "Seeds",
+    "description": "A pouch of golden wheat seed suitable for sowing in tilled borderland soil.",
+    "glyph": ".",
+    "fg": "#facc15",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.2,
+    "baseValue": 6,
+    "tags": [
+      "seed",
+      "crop:wheat",
+      "haulable"
+    ]
+  },
+  "wheat_grain": {
+    "id": "wheat_grain",
+    "name": "Sheaf of Borderland Wheat",
+    "unidentifiedName": "Wheat",
+    "description": "Freshly harvested wheat grain prized by town bakers and caravans.",
+    "glyph": "%",
+    "fg": "#eab308",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 18,
+    "tags": [
+      "produce",
+      "food",
+      "grain",
+      "haulable"
+    ],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "turnip_seed": {
+    "id": "turnip_seed",
+    "name": "Turnip Seeds",
+    "unidentifiedName": "Seeds",
+    "description": "Fast-growing hardy turnip seeds suited to cool frontier seasons.",
+    "glyph": ".",
+    "fg": "#a3e635",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.2,
+    "baseValue": 4,
+    "tags": [
+      "seed",
+      "crop:turnip",
+      "haulable"
+    ]
+  },
+  "turnip_root": {
+    "id": "turnip_root",
+    "name": "Hearth Turnip",
+    "unidentifiedName": "Turnip",
+    "description": "A crisp, hearty root vegetable grown in Shroudgarde plots.",
+    "glyph": "%",
+    "fg": "#bef264",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 12,
+    "tags": [
+      "produce",
+      "food",
+      "vegetable",
+      "haulable"
+    ],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "hay_bale": {
+    "id": "hay_bale",
+    "name": "Hay Bale",
+    "unidentifiedName": "Hay",
+    "description": "Sun-cured meadow hay used to feed pasture livestock.",
+    "glyph": "\"",
+    "fg": "#eab308",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 3,
+    "baseValue": 8,
+    "tags": [
+      "feed:livestock",
+      "haulable"
+    ]
+  },
+  "fresh_milk": {
+    "id": "fresh_milk",
+    "name": "Pail of Fresh Milk",
+    "unidentifiedName": "Milk",
+    "description": "Rich dairy milk collected from a well-fed Shroudgarde cow.",
+    "glyph": "!",
+    "fg": "#f8fafc",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 1,
+    "baseValue": 24,
+    "tags": [
+      "produce",
+      "food",
+      "dairy",
+      "haulable"
+    ],
+    "consumable": {
+      "effectId": "food_ration",
+      "charges": 1
+    }
+  },
+  "raw_wool": {
+    "id": "raw_wool",
+    "name": "Fleece of Raw Wool",
+    "unidentifiedName": "Wool",
+    "description": "Thick, clean fleece shorn from a Shroudgarde pasture sheep.",
+    "glyph": "*",
+    "fg": "#f1f5f9",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 2,
+    "baseValue": 32,
+    "tags": [
+      "produce",
+      "textile",
+      "haulable"
+    ]
   }
 }

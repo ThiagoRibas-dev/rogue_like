@@ -382,7 +382,11 @@
         "iron_shield",
         "iron_key",
         "torch",
-        "wand_of_lightning"
+        "wand_of_lightning",
+        "iron_hoe",
+        "wheat_seed",
+        "turnip_seed",
+        "hay_bale"
       ],
       "buyTags": [],
       "sellTags": []
@@ -1141,5 +1145,178 @@
       "deity:pelor"
     ],
     "renderable": true
+  },
+  "homestead_hearthstone": {
+    "id": "homestead_hearthstone",
+    "name": "Homestead Hearthstone",
+    "glyph": "H",
+    "fg": "#f59e0b",
+    "bg": "transparent",
+    "isActor": false,
+    "dialogueId": "__hearthstone__",
+    "tags": [
+      "settlement:hearthstone",
+      "interactable"
+    ],
+    "renderable": true
+  },
+  "civic_notice_board": {
+    "id": "civic_notice_board",
+    "name": "Civic Notice Board",
+    "glyph": "B",
+    "fg": "#fbbf24",
+    "bg": "transparent",
+    "isActor": false,
+    "dialogueId": "__notice_board__",
+    "tags": [
+      "settlement:notice_board",
+      "interactable"
+    ],
+    "renderable": true
+  },
+  "pasture_sheep": {
+    "id": "pasture_sheep",
+    "name": "Borderland Sheep",
+    "glyph": "s",
+    "fg": "#e2e8f0",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 85,
+    "fighter": {
+      "maxHp": 12,
+      "attack": 1,
+      "defense": 1
+    },
+    "faction": "citizens",
+    "attitude": "friendly",
+    "tags": [
+      "actor",
+      "creature:animal",
+      "livestock",
+      "species:ovine"
+    ],
+    "husbandryProfile": {
+      "speciesTag": "species:ovine",
+      "feedTags": [
+        "feed:livestock",
+        "grain"
+      ],
+      "feedIntervalTurns": 300,
+      "forageConsumptionPerDay": 5,
+      "yields": [
+        {
+          "verb": "shear",
+          "itemId": "raw_wool",
+          "intervalTurns": 720,
+          "baseCount": 2,
+          "requiresFed": true
+        }
+      ]
+    }
+  },
+  "dairy_cow": {
+    "id": "dairy_cow",
+    "name": "Borderland Dairy Cow",
+    "glyph": "C",
+    "fg": "#f8fafc",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 80,
+    "fighter": {
+      "maxHp": 18,
+      "attack": 2,
+      "defense": 1
+    },
+    "faction": "citizens",
+    "attitude": "friendly",
+    "tags": [
+      "actor",
+      "creature:animal",
+      "livestock",
+      "species:bovine"
+    ],
+    "husbandryProfile": {
+      "speciesTag": "species:bovine",
+      "feedTags": [
+        "feed:livestock",
+        "grain"
+      ],
+      "feedIntervalTurns": 300,
+      "forageConsumptionPerDay": 8,
+      "yields": [
+        {
+          "verb": "milk",
+          "itemId": "fresh_milk",
+          "intervalTurns": 240,
+          "baseCount": 2,
+          "requiresFed": true
+        }
+      ]
+    }
+  },
+  "border_farmer": {
+    "id": "border_farmer",
+    "name": "Borderland Farmer",
+    "glyph": "v",
+    "fg": "#86efac",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 95,
+    "inventoryConfig": {
+      "baseCapacity": 6
+    },
+    "ai": {
+      "profileId": "town_resident_utility",
+      "aggroRadius": 5,
+      "wanders": true
+    },
+    "faction": "citizens",
+    "attitude": "friendly",
+    "tags": [
+      "actor",
+      "town",
+      "farmer"
+    ],
+    "occupationId": "farmer",
+    "scheduleId": "villager_daily",
+    "enablePsychology": true,
+    "needs": {
+      "rest": 85,
+      "nourishment": 85,
+      "social": 80
+    }
+  },
+  "border_watch": {
+    "id": "border_watch",
+    "name": "Borderland Watchman",
+    "glyph": "g",
+    "fg": "#f5cd79",
+    "bg": "transparent",
+    "isActor": true,
+    "speed": 100,
+    "fighter": {
+      "maxHp": 14,
+      "attack": 3,
+      "defense": 1
+    },
+    "ai": {
+      "profileId": "village_guard_utility",
+      "aggroRadius": 6,
+      "wanders": true
+    },
+    "faction": "citizens",
+    "attitude": "friendly",
+    "tags": [
+      "actor",
+      "town"
+    ],
+    "occupationId": "town_watch",
+    "scheduleId": "town_guard_shift",
+    "enablePsychology": true,
+    "needs": {
+      "rest": 85,
+      "nourishment": 80,
+      "social": 70
+    }
   }
 }

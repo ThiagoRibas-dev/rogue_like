@@ -3,6 +3,7 @@ import type {
   AIComponent,
   AttitudeComponent,
   ChronicleComponent,
+  CohortOriginComponent,
   ControllerLinkComponent,
   DelayedDamageBufferComponent,
   FactionComponent,

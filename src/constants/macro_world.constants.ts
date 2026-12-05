@@ -633,3 +633,54 @@ export const COHORT_NAME_SUFFIXES: ReadonlyArray<string> = [
 
 /** Neutral fallback gender pool used when no campaign gender registry entry is available. */
 export const COHORT_DEFAULT_GENDER_IDS: ReadonlyArray<string> = ['female', 'male', 'nonbinary'];
+
+/** FNV-1a 32-bit offset basis used by `hashCohortSeed` (`M215`). */
+export const COHORT_SEED_FNV_OFFSET = 2166136261;
+
+/** FNV-1a 32-bit prime multiplier used by `hashCohortSeed` (`M215`). */
+export const COHORT_SEED_FNV_PRIME = 16777619;
+
+/** Golden-ratio 32-bit index salt mixing `memberIndex` into `hashCohortSeed` (`M215`). */
+export const COHORT_SEED_INDEX_SALT = 0x9e3779b1;
+
+/** Canonical opinion modifier ID restored onto re-promoted cohort residents (`M215`). */
+export const COHORT_RESTORED_OPINION_MODIFIER_ID = 'cohort_demoted_memory';
+
+/** Human-readable label for opinion modifiers restored from `DemotedIndividualDelta` (`M215`). */
+export const COHORT_RESTORED_OPINION_LABEL = 'Prior acquaintance';
+
+/** Default bond strength restored when re-hydrating `DemotedNotableEdge.bonds` (`M215`). */
+export const COHORT_RESTORED_BOND_STRENGTH = 50;
+
+/** Inclusive span (`-30..+30`) used when synthesizing deterministic value alignments (`M215`). */
+export const COHORT_VALUE_SPAN = 61;
+
+/** Signed minimum offset (`-30`) used when synthesizing deterministic value alignments (`M215`). */
+export const COHORT_VALUE_OFFSET = -30;
+
+/** Probability (`0..1`) of rolling an optional honorific/title during deterministic identity synthesis (`M215`). */
+export const COHORT_TITLE_ROLL_CHANCE = 0.25;
+
+/** Extra years added above a terminal life stage's minimum age when bounding initial age rolls (`M215`). */
+export const COHORT_TERMINAL_STAGE_EXTRA_YEARS = 5;
+
+/** Loop safety multiplier relative to requested residents during proportional cohort materialization (`M215`). */
+export const COHORT_MATERIALIZE_SAFETY_MULTIPLIER = 4;
+
+/** Fallback first-name prefix syllable when `COHORT_NAME_PREFIXES` is empty (`M215`). */
+export const COHORT_FALLBACK_FIRST_PREFIX = 'Al';
+
+/** Fallback first-name suffix syllable when `COHORT_NAME_SUFFIXES` is empty (`M215`). */
+export const COHORT_FALLBACK_FIRST_SUFFIX = 'en';
+
+/** Fallback surname prefix syllable when `COHORT_NAME_PREFIXES` is empty (`M215`). */
+export const COHORT_FALLBACK_LAST_PREFIX = 'Mar';
+
+/** Fallback surname suffix syllable when `COHORT_NAME_SUFFIXES` is empty (`M215`). */
+export const COHORT_FALLBACK_LAST_SUFFIX = 'ton';
+
+/** Default personality facet keys used when a campaign omits `personalityGeneration` tables (`M215`). */
+export const COHORT_DEFAULT_FACET_KEYS: ReadonlyArray<string> = ['bravery', 'sociability', 'diligence', 'caution'];
+
+/** Default cultural value keys used when a campaign omits `personalityGeneration` tables (`M215`). */
+export const COHORT_DEFAULT_VALUE_KEYS: ReadonlyArray<string> = ['community', 'tradition', 'commerce'];

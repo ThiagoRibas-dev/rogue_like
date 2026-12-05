@@ -7,7 +7,13 @@ import {
   startSelectedCampaign,
   uninstallSelectedCampaign
 } from '../../../core/session/session_dom.ts';
+import {
+  CAMPAIGN_FEATURE_LABELS,
+  CAMPAIGN_FEATURE_ORDER,
+  type CampaignFeatureFlag
+} from '../../../constants/macro_world.constants.ts';
 import { getRuleset } from '../../../rulesets/registry.ts';
+import type { CampaignManifestFeatures } from '../../../types/campaign.types.ts';
 import { UIMode } from '../../../types/game-state.types.ts';
 import { useUiSelector } from '../core/ui_store.ts';
 import { Button } from '../primitives/Button.tsx';
@@ -35,15 +41,31 @@ export function CampaignSelectModal(): JSX.Element | null {
   const activeRuleset = getRuleset(selectedRulesetId);
   const selectedCampaign = campaigns.find((c) => c.id === selectedCampaignId) ?? campaigns[0] ?? null;
 
+  const getEnabledFeatureFlags = (
+    features: CampaignManifestFeatures | undefined
+  ): ReadonlyArray<CampaignFeatureFlag> =>
+    features ? CAMPAIGN_FEATURE_ORDER.filter((flag) => features[flag] === true) : [];
+
   const items: ReadonlyArray<ListBoxItem> = campaigns.map((c) => {
     const icon = c.source === 'installed' ? '📦' : c.source === 'editor' ? '🛠️' : '🏛️';
+    const enabledFlags = getEnabledFeatureFlags(c.features);
     return {
       id: c.id,
       label: `${icon} ${c.name}`,
       subtitle: `By ${c.author}`,
-      meta: <Badge tone="neutral">{c.version}</Badge>
+      meta: (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+          {enabledFlags.map((flag) => (
+            <Badge key={flag} tone="accent">
+              {CAMPAIGN_FEATURE_LABELS[flag]}
+            </Badge>
+          ))}
+          <Badge tone="neutral">{c.version}</Badge>
+        </div>
+      )
     };
   });
+  const selectedFeatures = getEnabledFeatureFlags(selectedCampaign?.features);
 
   return (
     <ModalShell
@@ -140,6 +162,24 @@ export function CampaignSelectModal(): JSX.Element | null {
             >
               <div className="ui-selection-detail">
                 <p className="ui-selection-detail-desc">{selectedCampaign.description}</p>
+                {selectedFeatures.length > 0 ? (
+                  <div
+                    className="ui-campaign-feature-badges"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      flexWrap: 'wrap',
+                      marginBottom: '12px'
+                    }}
+                  >
+                    {selectedFeatures.map((flag) => (
+                      <Badge key={flag} tone="accent">
+                        {CAMPAIGN_FEATURE_LABELS[flag]}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : null}
                 <div className="ui-selection-meta-grid">
                   <StatChip label="Author" value={selectedCampaign.author} />
                   <StatChip label="Version" value={selectedCampaign.version} />

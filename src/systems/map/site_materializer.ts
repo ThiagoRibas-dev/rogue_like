@@ -6,6 +6,7 @@ import {
   CARAVAN_DEFAULT_MARKUP,
   CARAVAN_MAX_SHOP_ITEMS,
   CaravanDefaultTag,
+  MacroSiteStatusKind,
   MAX_MATERIALIZED_DELTA_IDS
 } from '../../constants/macro_world.constants.ts';
 import { THOUGHT_SLOT_SITE_BURNED, THOUGHT_SLOT_SITE_RAIDED } from '../../constants/personality.constants.ts';
@@ -45,6 +46,7 @@ import { packWorldCoord3D } from '../../utils/grid.ts';
 import { filterItemsBySettlementGpLimit } from '../../utils/trade.ts';
 import { resolveCurrencyConfig } from '../currency.system.ts';
 import { spawnField } from '../field.system.ts';
+import { materializeSiteCohortResidents } from '../macro/population_bridge.ts';
 import {
   replenishShopReadyCash,
   resolveMacroSiteForArea,
@@ -496,6 +498,10 @@ export function hasUnmaterializedMacroActivityForGrid(
   return false;
 }
 
+function canSiteMaterializeCohortResidents(status: MacroSiteRecord['status']): boolean {
+  return status !== MacroSiteStatusKind.Ruined && status !== MacroSiteStatusKind.Abandoned;
+}
+
 /**
  * Idempotently materializes Ring 2 sites, pending site mutation deltas, artifacts, and passing caravans
  * onto a waking `WorldChunk` (`cz === 0`) without duplicating actors or items on subsequent reloads.
@@ -641,6 +647,15 @@ export function materializeMacroSitesForChunk(
       newlyMaterializedKeys.push(delta.id);
       materializedCount += 1;
     }
+
+    const latestSiteStatus = nextState.macroWorld?.sites[site.id]?.status ?? site.status;
+    if (canSiteMaterializeCohortResidents(latestSiteStatus)) {
+      const residentRes = materializeSiteCohortResidents(nextState, site.id, { x: baseWx, y: baseWy, z: 0 });
+      nextState = residentRes.state;
+      if (residentRes.promotedEntityIds.length > 0) {
+        materializedCount += residentRes.promotedEntityIds.length;
+      }
+    }
   }
 
   for (const caravan of matchingCaravans) {
@@ -649,8 +664,8 @@ export function materializeMacroSitesForChunk(
     materializedCount += 1;
   }
 
-  if (newlyMaterializedKeys.length === 0) {
-    return { state: nextState, chunk: workingChunk, materializedCount: 0 };
+  if (newlyMaterializedKeys.length === 0 && materializedCount === 0) {
+    return { state: nextState, chunk: workingChunk, materializedCount };
   }
 
   const latestMacro = nextState.macroWorld!;
@@ -670,19 +685,27 @@ export function materializeMacroSitesForChunk(
         dirtyChunkKeys: updatedDirtyKeys
       }
     },
-    macroWorld: {
-      ...latestMacro,
-      materializedDeltaIds: appendMaterializedIds(latestMacro.materializedDeltaIds, newlyMaterializedKeys)
-    },
-    events: [
-      ...nextState.events,
-      {
-        type: GameEventType.SiteMaterialized,
-        siteId: matchingSites[0]?.id ?? matchingCaravans[0]?.targetSiteId ?? 'caravan',
-        areaId,
-        materializedCount
-      }
-    ]
+    ...(newlyMaterializedKeys.length > 0
+      ? {
+          macroWorld: {
+            ...latestMacro,
+            materializedDeltaIds: appendMaterializedIds(latestMacro.materializedDeltaIds, newlyMaterializedKeys)
+          }
+        }
+      : {}),
+    ...(materializedCount > 0
+      ? {
+          events: [
+            ...nextState.events,
+            {
+              type: GameEventType.SiteMaterialized,
+              siteId: matchingSites[0]?.id ?? matchingCaravans[0]?.targetSiteId ?? 'caravan',
+              areaId,
+              materializedCount
+            }
+          ]
+        }
+      : {})
   };
 
   return { state: nextState, chunk: workingChunk, materializedCount };
@@ -707,7 +730,8 @@ export function materializeMacroSitesForArea(state: GameState, areaId: string): 
   const pending = macro.pendingSiteDeltas.filter((d) => d.siteId === siteId && !realized.has(d.id));
   const pendingRaidOrBurn = pending.filter((d) => d.kind === 'site_burned' || d.kind === 'site_raided');
   const needsInitialStamp = !realized.has(stampKey);
-  if (!needsInitialStamp && pending.length === 0) return state;
+  const canMaterializeResidents = canSiteMaterializeCohortResidents(site.status) && (site.cohorts?.length ?? 0) > 0;
+  if (!needsInitialStamp && pending.length === 0 && !canMaterializeResidents) return state;
 
   let nextState = state;
   const rngFn = createMacroRng(macro.worldSeed, site.x * 131 + site.y * 17);
@@ -794,12 +818,29 @@ export function materializeMacroSitesForArea(state: GameState, areaId: string): 
     materializedCount += 1;
   }
 
+  const latestSiteStatus = nextState.macroWorld?.sites[site.id]?.status ?? site.status;
+  if (canSiteMaterializeCohortResidents(latestSiteStatus)) {
+    const residentRes = materializeSiteCohortResidents(nextState, site.id, { x: cx, y: cy, z: 0 });
+    nextState = residentRes.state;
+    if (residentRes.promotedEntityIds.length > 0) {
+      materializedCount += residentRes.promotedEntityIds.length;
+    }
+  }
+
+  if (appliedIds.length === 0 && materializedCount === 0) {
+    return nextState;
+  }
+
   return {
     ...nextState,
-    macroWorld: {
-      ...nextState.macroWorld!,
-      materializedDeltaIds: appendMaterializedIds(nextState.macroWorld!.materializedDeltaIds, appliedIds)
-    },
+    ...(appliedIds.length > 0
+      ? {
+          macroWorld: {
+            ...nextState.macroWorld!,
+            materializedDeltaIds: appendMaterializedIds(nextState.macroWorld!.materializedDeltaIds, appliedIds)
+          }
+        }
+      : {}),
     ...(materializedCount > 0
       ? {
           events: [

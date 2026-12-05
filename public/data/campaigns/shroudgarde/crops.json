@@ -1,0 +1,38 @@
+{
+  "wheat": {
+    "id": "wheat",
+    "name": "Borderland Wheat",
+    "seedItemId": "wheat_seed",
+    "harvestItemId": "wheat_grain",
+    "fertilityCost": 2,
+    "growthTurns": 480,
+    "preferredSeasons": ["spring", "summer", "autumn"],
+    "waterNeed": 0.4,
+    "regrows": false,
+    "baseYield": 3,
+    "weedChance": 0.1,
+    "strainMutationChance": 0.2,
+    "requiresSunlight": false,
+    "glyph": "w",
+    "fg": "#f1c40f",
+    "tags": ["crop:grain", "crop:staple"]
+  },
+  "turnip": {
+    "id": "turnip",
+    "name": "Hearth Turnip",
+    "seedItemId": "turnip_seed",
+    "harvestItemId": "turnip_root",
+    "fertilityCost": 1,
+    "growthTurns": 320,
+    "preferredSeasons": ["spring", "autumn"],
+    "waterNeed": 0.35,
+    "regrows": false,
+    "baseYield": 2,
+    "weedChance": 0.08,
+    "strainMutationChance": 0.15,
+    "requiresSunlight": false,
+    "glyph": "t",
+    "fg": "#a3e635",
+    "tags": ["crop:root", "crop:vegetable"]
+  }
+}

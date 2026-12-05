@@ -86,7 +86,8 @@ import type {
 import {
   advanceSiteCohortsForTick,
   advanceWildPopulationsForTick,
-  applyRaidCasualtiesToSite
+  applyRaidCasualtiesToSite,
+  summarizeCohortsPopulation
 } from './macro_demographics.ts';
 
 export { createMacroRng };
@@ -802,6 +803,100 @@ function markOutdoorRegionsTempDirtyForWeather(
   return state;
 }
 
+function reconcileBatchSitesWithMainThread(
+  state: Readonly<GameState>,
+  localSites: Readonly<Record<string, MacroSiteRecord>>,
+  batchSites: Readonly<Record<string, MacroSiteRecord>>
+): Readonly<Record<string, MacroSiteRecord>> {
+  const simContext = buildMacroSimContext(state.campaign);
+  const reconciled: Record<string, MacroSiteRecord> = {};
+
+  for (const [siteId, batchSite] of Object.entries(batchSites)) {
+    const localSite = localSites[siteId];
+    if (!localSite) {
+      reconciled[siteId] = batchSite;
+      continue;
+    }
+
+    const localCohortsById = new Map((localSite.cohorts ?? []).map((c) => [c.id, c]));
+    const localDeltas = localSite.demotedDeltas ?? [];
+    const localDeltaKeySet = new Set(localDeltas.map((d) => `${d.cohortId}:${d.memberIndex}`));
+
+    let cohortsAdjusted = false;
+    const mergedCohorts = (batchSite.cohorts ?? []).map((batchCohort) => {
+      const localCohort = localCohortsById.get(batchCohort.id);
+      if (!localCohort) return batchCohort;
+
+      const batchPromotedSet = new Set(batchCohort.promotedIndices);
+      const localPromotedSet = new Set(localCohort.promotedIndices);
+      let countDelta = 0;
+
+      // Residents promoted on the main thread since worker snapshot was taken
+      for (const idx of localCohort.promotedIndices) {
+        if (!batchPromotedSet.has(idx)) {
+          countDelta -= 1;
+        }
+      }
+      // Residents demoted (returned to cohort) vs. killed (permanently removed) on the main thread
+      for (const idx of batchCohort.promotedIndices) {
+        if (!localPromotedSet.has(idx) && localDeltaKeySet.has(`${batchCohort.id}:${idx}`)) {
+          countDelta += 1;
+        }
+      }
+
+      const samePromoted =
+        batchCohort.promotedIndices.length === localCohort.promotedIndices.length &&
+        batchCohort.promotedIndices.every((v, i) => v === localCohort.promotedIndices[i]);
+      if (countDelta === 0 && samePromoted) {
+        return batchCohort;
+      }
+
+      cohortsAdjusted = true;
+      return {
+        ...batchCohort,
+        count: Math.max(0, batchCohort.count + countDelta),
+        promotedIndices: [...localCohort.promotedIndices]
+      };
+    });
+
+    // Preserve any cohort that still has active promoted residents on the main thread even if batch aged out count
+    const mergedIds = new Set(mergedCohorts.map((c) => c.id));
+    for (const localCohort of localSite.cohorts ?? []) {
+      if (!mergedIds.has(localCohort.id) && localCohort.promotedIndices.length > 0) {
+        cohortsAdjusted = true;
+        mergedCohorts.push({
+          ...localCohort,
+          count: 0,
+          promotedIndices: [...localCohort.promotedIndices]
+        });
+      }
+    }
+
+    const activeCohortsById = new Map(mergedCohorts.map((c) => [c.id, c]));
+    const validDeltas = localDeltas.filter((delta) => {
+      const c = activeCohortsById.get(delta.cohortId);
+      if (!c) return false;
+      if (c.promotedIndices.includes(delta.memberIndex)) return false;
+      return c.count > 0;
+    });
+
+    const popSummary = cohortsAdjusted
+      ? summarizeCohortsPopulation(mergedCohorts, simContext)
+      : { totalPopulation: batchSite.population, adultPopulation: batchSite.adultPopulation ?? batchSite.population };
+
+    const { demotedDeltas: _batchDeltas, ...batchSiteRest } = batchSite;
+    reconciled[siteId] = {
+      ...batchSiteRest,
+      ...(mergedCohorts.length > 0 ? { cohorts: mergedCohorts } : {}),
+      population: popSummary.totalPopulation,
+      adultPopulation: popSummary.adultPopulation,
+      ...(validDeltas.length > 0 ? { demotedDeltas: validDeltas } : {})
+    };
+  }
+
+  return reconciled;
+}
+
 /**
  * Deterministically merges an ordered Ring 2 {@link MacroTickDeltaBatch} onto `GameState`,
  * ignoring stale or duplicate batches (`batch.toTick <= state.macroWorld.currentTick`).
@@ -815,10 +910,12 @@ export function applyMacroTickBatchToGameState(state: GameState, batch: MacroTic
   if (batch.toTick <= state.macroWorld.currentTick) return state;
 
   const prevFronts = state.macroWorld.weatherFronts;
+  const reconciledSites = reconcileBatchSitesWithMainThread(state, state.macroWorld.sites, batch.nextMacroWorld.sites);
   let nextState: GameState = {
     ...state,
     macroWorld: {
       ...batch.nextMacroWorld,
+      sites: reconciledSites,
       // Preserve local consumption receipts accumulated since worker dispatch
       materializedDeltaIds: state.macroWorld.materializedDeltaIds
     }

@@ -47,6 +47,7 @@ import { evaluateCampaignEndConditions } from './ending/end_condition.system.ts'
 import { listEligibleSuccessors } from './ending/succession.system.ts';
 import { releaseAllWorkerReservations } from './labor/job_blackboard.ts';
 import { pruneDeadActorFromColonyRoles } from './labor/settlement.system.ts';
+import { recordCohortMemberDeath } from './macro/population_bridge.ts';
 import { pruneDeadActorFromHouseholds } from './social/household.system.ts';
 import { recordSocialTargetDeath } from './social/social_graph.system.ts';
 
@@ -464,6 +465,7 @@ export function processDeathSystem(state: GameState): GameState {
       nextState = releaseAllWorkerReservations(nextState, entityId);
       nextState = pruneDeadActorFromColonyRoles(nextState, entityId);
       nextState = pruneDeadActorFromHouseholds(nextState, entityId);
+      nextState = recordCohortMemberDeath(nextState, entityId);
       nextState = cleanupDeadEntityOrphans(nextState, entityId);
 
       // Strip the dead entity from the world

@@ -1,0 +1,28 @@
+{
+  "shroudgarde_borderfolk": {
+    "id": "shroudgarde_borderfolk",
+    "label": "Shroudgarde Borderfolk",
+    "speciesWeights": {
+      "human": 1.0
+    },
+    "occupationWeights": {
+      "farmer": 0.6,
+      "tavern_keeper": 0.15,
+      "town_watch": 0.25
+    },
+    "cohortTemplateByOccupation": {
+      "farmer": "border_farmer",
+      "tavern_keeper": "border_farmer",
+      "town_watch": "border_watch"
+    },
+    "fallbackTemplateId": "border_farmer",
+    "highestLevelNpcTable": {
+      "warrior": "2d4",
+      "expert": "3d4",
+      "commoner": "4d4",
+      "scholar": "1d4"
+    },
+    "defaultExclusivityClauses": [],
+    "culturalTabooTags": []
+  }
+}

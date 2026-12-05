@@ -1,0 +1,57 @@
+{
+  "friend": {
+    "id": "friend",
+    "name": "Friend",
+    "category": "platonic",
+    "polarity": "positive",
+    "reciprocalByDefault": true,
+    "defaultStrength": 65,
+    "roleTags": ["bond:ally"],
+    "exclusivityClauses": [],
+    "tacticalSynergies": []
+  },
+  "romance": {
+    "id": "romance",
+    "name": "Courting Partner",
+    "category": "romantic",
+    "polarity": "positive",
+    "reciprocalByDefault": true,
+    "defaultStrength": 75,
+    "roleTags": ["bond:romantic"],
+    "exclusivityClauses": [],
+    "tacticalSynergies": []
+  },
+  "spouse": {
+    "id": "spouse",
+    "name": "Spouse",
+    "category": "romantic",
+    "polarity": "positive",
+    "reciprocalByDefault": true,
+    "defaultStrength": 90,
+    "roleTags": ["bond:romantic", "bond:household"],
+    "exclusivityClauses": [],
+    "tacticalSynergies": []
+  },
+  "rival": {
+    "id": "rival",
+    "name": "Rival",
+    "category": "adversarial",
+    "polarity": "negative",
+    "reciprocalByDefault": true,
+    "defaultStrength": 60,
+    "roleTags": ["bond:rival"],
+    "exclusivityClauses": [],
+    "tacticalSynergies": []
+  },
+  "kin": {
+    "id": "kin",
+    "name": "Kin",
+    "category": "familial",
+    "polarity": "positive",
+    "reciprocalByDefault": true,
+    "defaultStrength": 85,
+    "roleTags": ["bond:family"],
+    "exclusivityClauses": [],
+    "tacticalSynergies": []
+  }
+}

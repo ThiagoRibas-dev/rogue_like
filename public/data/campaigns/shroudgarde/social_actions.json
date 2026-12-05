@@ -1,0 +1,158 @@
+{
+  "friendly_chat": {
+    "id": "friendly_chat",
+    "name": "Friendly Chat",
+    "description": "Share a warm word about frontier news and daily life in Shroudgarde.",
+    "category": "friendly",
+    "eligibilityCategory": "general",
+    "patienceCost": 15,
+    "cooldownHours": 2,
+    "requiresPrivacy": false,
+    "consumesItemFromInventory": false,
+    "nonVerbal": false,
+    "onSuccess": {
+      "axisDeltas": {
+        "affection": 6,
+        "loyalty": 4
+      },
+      "opinionModifier": {
+        "modifierId": "pleasant_chat",
+        "label": "Pleasant conversation",
+        "value": 8,
+        "decayPerDay": 2,
+        "maxStacks": 3
+      }
+    }
+  },
+  "give_gift": {
+    "id": "give_gift",
+    "name": "Offer Gift",
+    "description": "Present a thoughtful gift from your pack to build lasting goodwill.",
+    "category": "gift",
+    "eligibilityCategory": "general",
+    "patienceCost": 10,
+    "cooldownHours": 6,
+    "requiresPrivacy": false,
+    "consumesItemFromInventory": true,
+    "nonVerbal": false,
+    "onSuccess": {
+      "axisDeltas": {
+        "affection": 12,
+        "loyalty": 8
+      },
+      "opinionModifier": {
+        "modifierId": "generous_gift",
+        "label": "Received a generous gift",
+        "value": 15,
+        "decayPerDay": 1,
+        "maxStacks": 2
+      },
+      "addBond": {
+        "bondKind": "friend",
+        "strength": 60,
+        "reciprocal": true
+      }
+    }
+  },
+  "court_compliment": {
+    "id": "court_compliment",
+    "name": "Heartfelt Compliment",
+    "description": "Express sincere romantic admiration and warmth.",
+    "category": "romantic",
+    "eligibilityCategory": "romance",
+    "patienceCost": 20,
+    "cooldownHours": 4,
+    "requiresPrivacy": false,
+    "minOpinion": 10,
+    "consumesItemFromInventory": false,
+    "nonVerbal": false,
+    "onSuccess": {
+      "axisDeltas": {
+        "affection": 10,
+        "attraction": 12
+      },
+      "opinionModifier": {
+        "modifierId": "flattered_compliment",
+        "label": "Flattered by heartfelt compliment",
+        "value": 12,
+        "decayPerDay": 1,
+        "maxStacks": 2
+      },
+      "addBond": {
+        "bondKind": "romance",
+        "strength": 65,
+        "reciprocal": true
+      }
+    },
+    "onFailure": {
+      "axisDeltas": {
+        "affection": -4
+      },
+      "opinionModifier": {
+        "modifierId": "awkward_flirtation",
+        "label": "Awkward romantic advance",
+        "value": -6,
+        "decayPerDay": 3,
+        "maxStacks": 1
+      }
+    }
+  },
+  "propose_partnership": {
+    "id": "propose_partnership",
+    "name": "Propose Partnership",
+    "description": "Ask to share a hearth, household, and life together in Shroudgarde.",
+    "category": "romantic",
+    "eligibilityCategory": "romance",
+    "patienceCost": 25,
+    "cooldownHours": 24,
+    "requiresPrivacy": false,
+    "minOpinion": 40,
+    "requiredBondsAny": ["romance"],
+    "forbiddenBondsAny": ["spouse"],
+    "consumesItemFromInventory": false,
+    "nonVerbal": false,
+    "onSuccess": {
+      "axisDeltas": {
+        "affection": 20,
+        "loyalty": 20
+      },
+      "opinionModifier": {
+        "modifierId": "vowed_partnership",
+        "label": "Joined in vowed partnership",
+        "value": 25,
+        "decayPerDay": 0,
+        "maxStacks": 1
+      },
+      "addBond": {
+        "bondKind": "spouse",
+        "strength": 90,
+        "reciprocal": true
+      }
+    }
+  },
+  "trade_gossip": {
+    "id": "trade_gossip",
+    "name": "Trade Frontier Gossip",
+    "description": "Swap rumors of caravans, raids, and town happenings.",
+    "category": "conversational",
+    "eligibilityCategory": "general",
+    "patienceCost": 15,
+    "cooldownHours": 3,
+    "requiresPrivacy": false,
+    "consumesItemFromInventory": false,
+    "nonVerbal": false,
+    "onSuccess": {
+      "axisDeltas": {
+        "respect": 5,
+        "affection": 4
+      },
+      "opinionModifier": {
+        "modifierId": "shared_frontier_rumor",
+        "label": "Shared useful frontier rumors",
+        "value": 6,
+        "decayPerDay": 2,
+        "maxStacks": 2
+      }
+    }
+  }
+}

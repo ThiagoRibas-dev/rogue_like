@@ -8967,7 +8967,83 @@
     "antiPatterns": [
       "Never duplicate area-to-site binding or ready-cash cap math across trade, shop, spawner, or modal layers."
     ]
+  },
+  "src/systems/macro/cohort_identity_synth.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Deterministic cohort member identity, personality memory, biological gender, Turn-0-anchored initial age synthesis, declarative cohort template resolution, and cross-area social target reachability helpers.",
+    "canonicalEntryPoints": [
+      "isUsableCohortActorTemplate",
+      "computeCohortSeedHash",
+      "resolveCohortTemplateId",
+      "synthesizeDeterministicIdentity",
+      "synthesizeDeterministicMemory",
+      "pickDeterministicGenderId",
+      "computeAnchoredInitialAgeDays",
+      "selectNextMemberIndex",
+      "isReachableSocialTargetEntity"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure deterministic procedural synthesis and template lookup for promoted Ring-2 cohort members.",
+      "excludes": "ECS entity spawning, demotion mutations, or global ROT.RNG consumption."
+    },
+    "antiPatterns": [
+      "Never call global ROT.RNG inside cohort identity synthesis or hardcode campaign template IDs."
+    ]
+  },
+  "src/systems/macro/cohort_demotion_helpers.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Significance Gate 6-category protection evaluation, actor significance scoring, compact DemotedIndividualDelta construction, 32-entry LRU delta merging, and unpositioned owned-item collection for cohort demotion.",
+    "canonicalEntryPoints": [
+      "collectActorEffectiveTags",
+      "computeEdgeOpinionSnapshot",
+      "computeActorSignificanceScore",
+      "evaluateCohortDemotionEligibility",
+      "buildDemotedDeltaForActor",
+      "mergeDemotedDeltasWithLruCap",
+      "collectUnpositionedOwnedItemIds",
+      "parseCohortKeyParts",
+      "withCleanDemotedDeltas",
+      "updateSiteRecordInState"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure demotion eligibility evaluation, delta ranking/merging, and site record update helpers.",
+      "excludes": "ECS entity removal or scheduler mutations (owned by population_bridge.ts)."
+    },
+    "antiPatterns": [
+      "Do not bypass evaluateCohortDemotionEligibility or retain empty demotedDeltas arrays under exactOptionalPropertyTypes."
+    ]
+  },
+  "src/systems/macro/population_bridge.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 Ring-2 <-> Ring-1 population bridge SPOC: deterministic cohort resident promotion with isolated ROT.RNG and Turn-0-anchored LifeCycle, 6-gate Significance Gate evaluation, LRU-capped demotion back into MacroSiteRecord.demotedDeltas, permanent death reconciliation, idempotent site resident materialization, and save-time delta pruning/ID collection.",
+    "canonicalEntryPoints": [
+      "DemotionEligibilityResult",
+      "PromoteCohortResult",
+      "DemoteCohortResult",
+      "MaterializeCohortResidentsResult",
+      "hashCohortSeed",
+      "evaluateDemotionEligibility",
+      "resolveTemplateForCohort",
+      "promoteCohortMemberToEntity",
+      "demoteEntityToCohort",
+      "demoteEligibleCohortEntities",
+      "recordCohortMemberDeath",
+      "materializeSiteCohortResidents",
+      "pruneDemotedDeltasOnSave",
+      "collectDemotedDeltaEntityIds"
+    ],
+    "ownershipBoundary": {
+      "includes": "Deterministic cohort-to-ECS promotion, Significance Gate checks, LRU-capped demoted delta persistence, permanent death cohort reconciliation, and save-time orphan edge pruning.",
+      "excludes": "Ring-2 Web Worker tick math (owned by macro_demographics.ts), chunk packing/eviction transport (owned by chunk_streaming.ts), or hardcoded campaign template IDs."
+    },
+    "antiPatterns": [
+      "Never import chunk_catchup.ts into population_bridge.ts (creates cycle through death.system.ts) or hardcode campaign template/content IDs."
+    ]
   }
 }
+
 
 

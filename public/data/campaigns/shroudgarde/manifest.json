@@ -11,5 +11,10 @@
     "multidungeon"
   ],
   "schemaVersion": 1,
-  "rulesetId": "classic"
+  "rulesetId": "classic",
+  "features": {
+    "lifeSim": true,
+    "schedules": true,
+    "ecology": true
+  }
 }
