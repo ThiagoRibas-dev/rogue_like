@@ -4,7 +4,7 @@
  * `ambition.system.ts`, and character-creation hydrators can share one canonical SPOC.
  */
 
-import { addComponent, getComponent } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import { type AmbitionComponent, ComponentType } from '../../types/components.types.ts';
 import type { AmbitionDefinition } from '../../types/ending.types.ts';

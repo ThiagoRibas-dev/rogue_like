@@ -1,10 +1,5 @@
-import {
-  addComponent,
-  getComponent,
-  removeComponent,
-  resolveEntityDisplayName,
-  isPlayerEntity
-} from '../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { rng } from '../../core/rng.ts';
 import { getSettings } from '../../core/settings.ts';
 import { NEMESIS_ENCOUNTER_COOLDOWN_TURNS } from '../../constants/nemesis.constants.ts';

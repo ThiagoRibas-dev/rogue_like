@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { dispatchAction } from '../../src/actions/action.registry.ts';
-import { addComponent, getComponent, spawnEntity, spawnItem, updateSpatialIndex } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { updateSpatialIndex } from '../../src/core/ecs/ecs_spatial.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { setHoveredTile } from '../../src/core/hover_state.ts';
 import { computeFOV } from '../../src/map/fov.ts';
 import { has3DLineOfSight } from '../../src/map/fov_3d.ts';

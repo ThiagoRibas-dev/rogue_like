@@ -8,13 +8,8 @@
  */
 
 import { AUTOPAUSE_REASON_LABELS } from '../../../constants/autopause.constants.ts';
-import {
-  addComponent,
-  getComponent,
-  removeComponent,
-  resolveEntityDisplayName,
-  isPlayerEntity
-} from '../../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {

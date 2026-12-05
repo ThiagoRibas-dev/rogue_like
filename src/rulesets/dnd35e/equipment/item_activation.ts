@@ -1,5 +1,7 @@
 import { CONSOLE_EFFECT_ID_PREFIX } from '../../../constants/protocol_keys.constants.ts';
-import { addComponent, consumeResourcePool, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {

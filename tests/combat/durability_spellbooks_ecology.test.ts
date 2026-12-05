@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, createEntity, getComponent, removeComponent, spawnEntity, spawnItem } from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import {
   applySrdObjectAttackDamage,
   computeSrdObjectArmorClass,

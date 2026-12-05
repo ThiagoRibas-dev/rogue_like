@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
 import { loadCampaignFromDisk, buildGameState } from '../_helpers/fixtures.ts';
-import { addComponent, createEntity, getComponent } from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent } from '../../src/core/ecs/ecs_core.ts';
 import { updateExploredTiles } from '../../src/systems/map.system.ts';
 import { consumeDirtyDomains, markDirtyFromStateDiff, PresentationDomain } from '../../src/core/presentation_queue.ts';
 import {

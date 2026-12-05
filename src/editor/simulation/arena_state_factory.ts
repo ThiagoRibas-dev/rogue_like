@@ -1,4 +1,5 @@
-import { addComponent, getComponent, spawnEntity } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
 import { EngineMode, UIMode, type EntityId, type GameState } from '../../types/game-state.types.ts';

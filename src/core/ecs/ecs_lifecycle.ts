@@ -1,140 +1,15 @@
 import {
   ComponentType,
-  type AIComponent,
-  type InventoryComponent,
+  type ControllerLinkComponent,
   type EquipmentComponent,
   type ItemComponent,
-  type ShopComponent,
-  type ControllerLinkComponent,
-  type PositionComponent,
   type PropertyOverlayComponent,
   type ResourcePoolComponent,
   type ResourcePoolEntry,
   type ResourceRefreshCycle
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
-import { addComponent, getComponent, patchSpatialIndexInPlace, removeComponent, removeEntity } from './ecs_core.ts';
-
-/** Extensible callback returning additional owned/referenced entity IDs from `currentId` (e.g. labor jobs, households). */
-export type ExtraEntityRefCollector = (state: Readonly<GameState>, entityId: EntityId) => ReadonlyArray<EntityId>;
-
-/**
- * Evaluates declaratively whether a controlled entity (`ControllerLinkComponent`) should migrate
- * across area transitions and stay pinned in active chunk memory with its controller:
- * 1. If `link.stance === 'hold'`, the entity is explicitly ordered to hold its position in the current area (`false`).
- * 2. If `link.followsAcrossAreas` is explicitly boolean on the link, returns `link.followsAcrossAreas`.
- * 3. If the entity has an `AIComponent` referencing a campaign AI profile:
- *    - If `profile.followsControllerAcrossAreas` is explicitly boolean, returns `profile.followsControllerAcrossAreas`.
- *    - If the profile defines a `'follow'` behavior entry with an explicit `followsAcrossAreas` boolean, returns it.
- * 4. Otherwise defaults to `true` (linked companions, summons, and thralls travel with their controller unless opted out).
- *
- * @param state Current immutable GameState.
- * @param entityId Controlled entity ID.
- * @param link The controlled entity's `ControllerLinkComponent`.
- * @returns True when the entity travels with its controller across area/chunk boundaries.
- */
-export function shouldControlledEntityFollowAcrossAreas(
-  state: Readonly<GameState>,
-  entityId: EntityId,
-  link: ControllerLinkComponent
-): boolean {
-  if (link.stance === 'hold') {
-    return false;
-  }
-  if (typeof link.followsAcrossAreas === 'boolean') {
-    return link.followsAcrossAreas;
-  }
-  const aiComp = getComponent(state, entityId, ComponentType.AI) as AIComponent | undefined;
-  const aiProfile = aiComp ? state.campaign?.ai?.[aiComp.profileId] : undefined;
-  if (aiProfile) {
-    if (typeof aiProfile.followsControllerAcrossAreas === 'boolean') {
-      return aiProfile.followsControllerAcrossAreas;
-    }
-    const followBehavior = aiProfile.behaviors.find((behavior) => behavior.behaviorId === 'follow');
-    if (followBehavior && typeof followBehavior.followsAcrossAreas === 'boolean') {
-      return followBehavior.followsAcrossAreas;
-    }
-  }
-  return true;
-}
-
-/**
- * Recursively collects a root entity ID and all owned child entity IDs
- * referenced in Inventory, Equipment, Shop, Sockets, following ControllerLinks, and any optional `extraCollectors`.
- *
- * @param state The current game state.
- * @param rootEntityId The ID of the root entity to inspect.
- * @param extraCollectors Optional extensible collectors for subsystem-specific entity references.
- * @returns An array containing the root entity ID and all recursively owned entity IDs.
- */
-export function collectOwnedEntityIds(
-  state: GameState,
-  rootEntityId: EntityId,
-  extraCollectors?: ReadonlyArray<ExtraEntityRefCollector>
-): ReadonlyArray<EntityId> {
-  const visited = new Set<EntityId>();
-  const queue: EntityId[] = [rootEntityId];
-
-  while (queue.length > 0) {
-    const currentId = queue.shift();
-    if (currentId === undefined || visited.has(currentId)) continue;
-    visited.add(currentId);
-
-    const inv = getComponent(state, currentId, ComponentType.Inventory) as InventoryComponent | undefined;
-    if (inv) {
-      for (const itemId of inv.items) {
-        if (!visited.has(itemId)) queue.push(itemId);
-      }
-    }
-
-    const equip = getComponent(state, currentId, ComponentType.Equipment) as EquipmentComponent | undefined;
-    if (equip) {
-      for (const slot of equip.slots) {
-        if (slot.equippedItem !== null && !visited.has(slot.equippedItem)) {
-          queue.push(slot.equippedItem);
-        }
-      }
-    }
-
-    const shop = getComponent(state, currentId, ComponentType.Shop) as ShopComponent | undefined;
-    if (shop) {
-      for (const itemId of shop.inventory) {
-        if (!visited.has(itemId)) queue.push(itemId);
-      }
-    }
-
-    const itemComp = getComponent(state, currentId, ComponentType.Item) as ItemComponent | undefined;
-    if (itemComp?.attachedSockets) {
-      for (const socketId of itemComp.attachedSockets) {
-        if (!visited.has(socketId)) queue.push(socketId);
-      }
-    }
-
-    // Traverse companion, minion, and summon links where currentId is the controller and the entity follows across areas
-    for (const candidateId of state.entities) {
-      if (visited.has(candidateId)) continue;
-      const link = getComponent(state, candidateId, ComponentType.ControllerLink) as
-        ControllerLinkComponent | undefined;
-      if (
-        link &&
-        link.controllerEntityId === currentId &&
-        shouldControlledEntityFollowAcrossAreas(state, candidateId, link)
-      ) {
-        queue.push(candidateId);
-      }
-    }
-
-    if (extraCollectors) {
-      for (const collector of extraCollectors) {
-        for (const extraId of collector(state, currentId)) {
-          if (!visited.has(extraId)) queue.push(extraId);
-        }
-      }
-    }
-  }
-
-  return Array.from(visited);
-}
+import { addComponent, getComponent, removeComponent, removeEntity } from './ecs_core.ts';
 
 /**
  * Restores any equipment slots marked `suppressed: true` on `entityId` (for example after an
@@ -218,7 +93,6 @@ export function tickControllerLinksAndOverlays(state: GameState, elapsedTurns = 
   for (const entityId of nextState.entities) {
     nextState = tickEntityItemOverlays(nextState, entityId, elapsedTurns);
 
-    // Tick property overlay
     const overlay = getComponent(nextState, entityId, ComponentType.PropertyOverlay) as
       PropertyOverlayComponent | undefined;
     if (overlay && overlay.durationTurns !== undefined) {
@@ -234,7 +108,6 @@ export function tickControllerLinksAndOverlays(state: GameState, elapsedTurns = 
       }
     }
 
-    // Check controller link expiration
     const link = getComponent(nextState, entityId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
     if (link) {
       const controllerExists = nextState.entities.includes(link.controllerEntityId);
@@ -285,12 +158,11 @@ export function consumeResourcePool(
 }
 
 /**
- * Refreshes all resource pools on an entity matching the specified refresh cycle
- * (or where `resetOnRest === true` when cycle is `'rest_8h'`).
+ * Refreshes all resource pools on an entity matching the specified refresh cycle.
  *
  * @param state Current GameState.
  * @param entityId Target entity ID.
- * @param cycle Refresh cycle trigger ('round' | 'encounter' | 'short_rest' | 'rest_8h').
+ * @param cycle Refresh cycle trigger ('round' | 'encounter' | 'short_rest' | 'rest_8h' | 'on_level_up').
  * @returns Updated GameState.
  */
 export function refreshResourcePools(state: GameState, entityId: EntityId, cycle: ResourceRefreshCycle): GameState {
@@ -321,42 +193,4 @@ export function refreshResourcePools(state: GameState, entityId: EntityId, cycle
     ...poolComp,
     pools: nextPools
   });
-}
-
-/**
- * Recursively moves an entity and all entities it owns (inventory, equipment, shop) into persistent storage (Limbo).
- * @param state The current game state.
- * @param rootEntityId The ID of the root entity to move.
- * @param targetAreaId The area ID to associate with the persistent records.
- * @returns The updated game state.
- */
-export function moveToLimbo(state: GameState, rootEntityId: EntityId, targetAreaId: string): GameState {
-  const nextState = state;
-  const toMove = new Set<EntityId>(collectOwnedEntityIds(state, rootEntityId));
-
-  const nextActiveEntities = nextState.entities.filter((id) => !toMove.has(id));
-  const nextActiveComponents = new Map(nextState.components);
-  const nextPersistent = new Map(nextState.persistentEntities);
-  const nextSpatialIndex = new Map(nextState.spatialIndex);
-  const copiedKeys = new Set<string>();
-
-  for (const id of toMove) {
-    const comps = nextActiveComponents.get(id);
-    if (comps) {
-      const prevPos = comps[ComponentType.Position] as PositionComponent | undefined;
-      if (prevPos !== undefined) {
-        patchSpatialIndexInPlace(nextSpatialIndex, copiedKeys, id, prevPos, undefined);
-      }
-      nextPersistent.set(id, { areaId: targetAreaId, components: comps });
-      nextActiveComponents.delete(id);
-    }
-  }
-
-  return {
-    ...nextState,
-    entities: nextActiveEntities,
-    components: nextActiveComponents,
-    spatialIndex: nextSpatialIndex,
-    persistentEntities: nextPersistent
-  };
 }

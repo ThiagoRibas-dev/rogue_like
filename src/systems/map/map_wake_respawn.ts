@@ -1,4 +1,6 @@
-import { getComponent, queryEntities, spawnEntity, spawnItem } from '../../core/ecs.ts';
+import { getComponent, queryEntities } from '../../core/ecs/ecs_core.ts';
+import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
 import { rng } from '../../core/rng.ts';
 import { runEncounterDirector } from '../../map/encounter_director.ts';
 import { resolveAreaEnvironmentProfile, resolveAreaRestPressure } from '../world_clock.system.ts';

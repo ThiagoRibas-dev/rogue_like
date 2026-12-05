@@ -9,7 +9,8 @@ import {
   STAT_TARGET_VIRILITY,
   TAG_PREFIX_SPECIES
 } from '../../constants/lifecycle.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import {

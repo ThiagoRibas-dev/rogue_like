@@ -5,7 +5,7 @@ import {
   type InventoryComponent,
   type ItemComponent
 } from '../../types/components.types.ts';
-import { getComponent } from '../ecs.ts';
+import { getComponent } from '../ecs/ecs_core.ts';
 import { queuePlayerIntent, setGameState } from '../game-loop.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import {

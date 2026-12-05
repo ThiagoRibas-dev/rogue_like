@@ -1,6 +1,7 @@
 import { type Component, ComponentType, type PositionComponent } from '../../types/components.types.ts';
 import { type EntityId, type GameState, toEntityId } from '../../types/game-state.types.ts';
-import { isEntityIdInUse, patchSpatialIndexInPlace } from './ecs_core.ts';
+import { patchSpatialIndexInPlace } from './ecs_spatial.ts';
+import { isEntityIdInUse } from './ecs_world_storage.ts';
 
 /**
  * Transaction interface for batching multiple ECS entity/component mutations inside a single

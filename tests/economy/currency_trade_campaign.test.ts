@@ -12,7 +12,9 @@
 import { describe, it, expect } from 'bun:test';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { addComponent, getComponent, removeComponent, spawnEntity, spawnItem, getPlayerEntityId } from '../../src/core/ecs.ts';
+import { addComponent, getComponent, removeComponent, getPlayerEntityId } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import type { GameState, EntityId } from '../../src/types/game-state.types.ts';
 import { UIMode } from '../../src/types/game-state.types.ts';
 

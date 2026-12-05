@@ -1,11 +1,7 @@
-import {
-  collectOwnedEntityIds,
-  getComponent,
-  queryEntities,
-  updateSpatialIndex,
-  getPlayerEntityId,
-  isPlayerEntity
-} from '../core/ecs.ts';
+import { forEachDormantChunkEntity } from '../core/ecs/ecs_chunk_storage.ts';
+import { getComponent, queryEntities, getPlayerEntityId, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { collectOwnedEntityIds } from '../core/ecs/ecs_ownership.ts';
+import { updateSpatialIndex } from '../core/ecs/ecs_spatial.ts';
 import { computeFOV } from '../map/fov.ts';
 import {
   getMapCenterFallbackCoord,
@@ -214,24 +210,23 @@ export function processChangeAreaIntent(
     }
 
     if (!foundStairs && spawnX === -1 && targetMap.chunkGrid !== undefined) {
-      for (const records of Object.values(targetMap.chunkGrid.evictedChunkEntities)) {
-        for (const rec of records) {
-          const portal = rec.components[ComponentType.Portal] as PortalComponent | undefined;
-          if (portal && portal.targetAreaId === state.currentAreaId) {
-            const pos = rec.components[ComponentType.Position] as PositionComponent | undefined;
-            if (pos) {
-              spawnX = pos.x;
-              spawnY = pos.y;
-              if (targetZ === undefined) {
-                spawnZ = pos.z ?? 0;
-              }
-              foundStairs = true;
-              break;
+      forEachDormantChunkEntity(targetMap.chunkGrid.evictedChunkEntities, (_id, comps, _key, isOwnedChild) => {
+        if (isOwnedChild) return true;
+        const portal = comps[ComponentType.Portal] as PortalComponent | undefined;
+        if (portal && portal.targetAreaId === state.currentAreaId) {
+          const pos = comps[ComponentType.Position] as PositionComponent | undefined;
+          if (pos) {
+            spawnX = pos.x;
+            spawnY = pos.y;
+            if (targetZ === undefined) {
+              spawnZ = pos.z ?? 0;
             }
+            foundStairs = true;
+            return false;
           }
         }
-        if (foundStairs) break;
-      }
+        return true;
+      });
     }
 
     if (!foundStairs && spawnX === -1) {

@@ -36,7 +36,8 @@ import {
   OPINION_MOD_SECRET_EXPOSED_VALUE
 } from '../../constants/social.constants.ts';
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../constants/world_clock.constants.ts';
-import { addComponent, getComponent, removeComponent, removeEntity, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent, removeEntity } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';

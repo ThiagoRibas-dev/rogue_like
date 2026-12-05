@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, getComponent, spawnEntity, getPlayerEntityId } from '../../src/core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { applyIntentWithCost } from '../../src/core/loop/intent_cost_resolver.ts';
 import { resolveStateStabilization } from '../../src/core/state_stabilizer.ts';
 import { applyIdentityMask } from '../../src/systems/disguise.system.ts';

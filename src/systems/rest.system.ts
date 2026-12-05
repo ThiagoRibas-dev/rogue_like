@@ -5,7 +5,9 @@
  */
 
 import { getTurnsPerHour } from '../utils/duration.ts';
-import { addComponent, getComponent, getEntitiesAtPosition, spawnEntity } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
+import { spawnEntity } from '../core/ecs/ecs_spawner.ts';
 import { rng } from '../core/rng.ts';
 import { getRuleset } from '../rulesets/registry.ts';
 import {

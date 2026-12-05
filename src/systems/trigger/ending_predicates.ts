@@ -1,4 +1,4 @@
-import { getComponent, getPlayerEntityId } from '../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
 import {
   ComponentType,
   type EquipmentComponent,

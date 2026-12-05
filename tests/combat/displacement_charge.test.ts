@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { dispatchAction } from '../../src/actions/action.registry.ts';
 import { huntBehavior } from '../../src/ai/hunt.behavior.ts';
-import { addComponent, createEntity, getComponent, queryEntities } from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, queryEntities } from '../../src/core/ecs/ecs_core.ts';
 import { evaluateDnD35eEntityDAG } from '../../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
 import { resolveBullRushImpact } from '../../src/rulesets/dnd35e/combat/bull_rush_resolver.ts';
 import { executeDnD35eChargeAction, validateChargeLine } from '../../src/rulesets/dnd35e/combat/charge_resolver.ts';

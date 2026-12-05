@@ -4,7 +4,8 @@ import { addMessage, MessageLogCategory } from './message.system.ts';
 import { INVESTIGATION_STALL_THRESHOLD } from '../constants/investigation.constants.ts';
 import { DEED_TAG } from '../constants/social.constants.ts';
 import { ComponentType, type MemoryComponent } from '../types/components.types.ts';
-import { getComponent, addComponent, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
+import { getComponent, addComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { recordSecret } from './social/secrets_hooks.system.ts';
 
 const SCHEME_CLUE_SECRET_SEVERITY = 70;

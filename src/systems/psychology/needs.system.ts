@@ -44,7 +44,8 @@ import {
 } from '../../constants/schedule.constants.ts';
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../constants/world_clock.constants.ts';
 import { CHUNK_FLAG_OUTDOOR, DEFAULT_AMBIENT_TEMP_C } from '../../constants/world_chunk.constants.ts';
-import { addComponent, getComponent, getEntitiesAtPosition } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import { getMapZBounds, getTemperatureAt, getTileDefAt, isInMapBounds, isMultiZMap } from '../../map/map_accessor.ts';
 import { assertNever } from '../../utils/assert.ts';
 import { isHostile } from '../../utils/faction.ts';

@@ -8,15 +8,10 @@ import {
   type ClueComponent,
   toItemInstanceId
 } from '../../types/components.types.ts';
-import {
-  getComponent,
-  addComponent,
-  createEntity,
-  removeComponent,
-  moveToLimbo,
-  spawnEntity,
-  resolveEntityDisplayName
-} from '../../core/ecs.ts';
+import { getComponent, addComponent, createEntity, removeComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
+import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
+import { moveToLimbo } from '../../core/ecs/ecs_world_limbo.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { rng } from '../../core/rng.ts';
 import type { VillainArchetype } from '../../types/campaign.types.ts';

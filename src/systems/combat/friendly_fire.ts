@@ -9,7 +9,8 @@ import {
   RECKLESS_OVERRIDE_STATUS_IDS
 } from '../../constants/friendly_fire.constants.ts';
 import { CanonicalMentalBreakKind } from '../../constants/personality.constants.ts';
-import { getComponent, getEntitiesAtPosition, getPlayerEntityId } from '../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { ItemEffectDefinition } from '../../types/campaign.types.ts';

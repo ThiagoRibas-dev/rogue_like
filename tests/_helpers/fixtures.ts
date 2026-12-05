@@ -19,7 +19,8 @@ import {
   getReferencedSpritePackIds
 } from '../../src/utils/sprite_pack.ts';
 import { generateArea } from '../../src/map/generator.ts';
-import { addComponent, getComponent, getPlayerEntityId, spawnEntity } from '../../src/core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { initRNG } from '../../src/core/rng.ts';
 import { ComponentType, type FighterComponent } from '../../src/types/components.types.ts';
 import { type EntityId, type GameState, UIMode, EngineMode } from '../../src/types/game-state.types.ts';

@@ -1,4 +1,5 @@
-import { getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { TileDefinition } from '../types/campaign/world.ts';
 import { ComponentType, type PositionComponent, type TagsComponent } from '../types/components.types.ts';

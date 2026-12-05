@@ -1,6 +1,6 @@
 import { type GameState } from '../types/game-state.types.ts';
 import { ComponentType, type ChronicleComponent, type IdentityComponent } from '../types/components.types.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { rng } from '../core/rng.ts';
 import { recordChronicleEvent } from './chronicle.system.ts';
 import { GameEventType } from '../types/events.types.ts';

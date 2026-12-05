@@ -1,13 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { processSelectDialogueOptionIntent } from '../../../src/actions/dialogue.actions.ts';
 import { DEED_TAG, PROCEDURAL_HUB_DIALOGUE_ID } from '../../../src/constants/social.constants.ts';
-import {
-  addComponent,
-  createEntity,
-  getComponent,
-  removeEntity,
-  spawnItem
-} from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../../src/core/ecs/ecs_item_promoter.ts';
 import { onDnD35eWorldHourElapsed } from '../../../src/rulesets/dnd35e/cartridge/dnd35e_lifecycle_adapter.ts';
 import {
   applyCharacterCreationToPlayer,

@@ -4,7 +4,8 @@ import {
   MIN_GRAZING_FORAGE_LEVEL,
   PASTURE_DAILY_FORAGE_REGEN
 } from '../../constants/settlement.constants.ts';
-import { addComponent, getComponent, spawnItem } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
 import { isInMapBounds } from '../../map/map_accessor.ts';
 import type { HusbandryProfile, HusbandryYieldVerb } from '../../types/campaign/settlement.ts';
 import type { PastureZone, VoxelCoord } from '../../types/colony.types.ts';

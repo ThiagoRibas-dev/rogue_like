@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { h } from 'preact';
 import renderToString from 'preact-render-to-string';
-import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs/ecs_core.ts';
 import { CharBuilderClassStep } from '../../../src/rendering/ui/cartridges/dnd35e/CharBuilderClassStep.tsx';
 import { CharBuilderRaceStep } from '../../../src/rendering/ui/cartridges/dnd35e/CharBuilderRaceAbilitiesStep.tsx';
 import { DnD35eLevelUpModal } from '../../../src/rendering/ui/cartridges/dnd35e/DnD35eLevelUpModal.tsx';

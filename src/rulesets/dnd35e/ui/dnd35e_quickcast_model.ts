@@ -4,7 +4,7 @@
  * collapsible class sections, and level-0..9 compact spell tile rows.
  */
 
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { getUnallocatedPoints } from '../../../systems/point_allocation.system.ts';
 import {
   ComponentType,

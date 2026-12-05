@@ -25,7 +25,8 @@ import type { ApplyIntentTarget } from '../../types/intents/interaction.intents.
 import { isHostile } from '../../utils/faction.ts';
 import { getBresenhamLine } from '../../utils/grid.ts';
 import { getTileAt, isInMapBounds } from '../../map/map_accessor.ts';
-import { getComponent, getEntitiesAtPosition, getPlayerEntityId } from '../ecs.ts';
+import { getComponent, getPlayerEntityId } from '../ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../ecs/ecs_spatial.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../game-loop.ts';
 import { setContextMenuAnchor, setHoveredTile } from '../hover_state.ts';
 import { recordHoverTileChange } from '../performance.ts';

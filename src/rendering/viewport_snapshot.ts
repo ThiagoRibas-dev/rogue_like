@@ -8,7 +8,8 @@ import {
   FF_WARNING_MARKER_GLYPH
 } from '../constants/friendly_fire.constants.ts';
 import { MAX_RENDER_DEPTH_LAYERS } from '../constants/world_chunk.constants.ts';
-import { getComponent, getEntitiesAtPosition, getPlayerEntityId, isPlayerEntity } from '../core/ecs.ts';
+import { getComponent, getPlayerEntityId, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { evaluateTargetingModeFriendlyFire } from '../systems/combat/friendly_fire.ts';
 import {
   ComponentType,

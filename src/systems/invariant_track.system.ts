@@ -5,7 +5,8 @@
  * atonement restoration when `atoneable === true`.
  */
 
-import { addComponent, getComponent, removeComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { ComponentType, type InvariantTrackComponent, type InvariantTrackEntry } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';

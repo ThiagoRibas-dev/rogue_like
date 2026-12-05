@@ -8,7 +8,7 @@ import type {
   PropertyOverlayComponent,
   PropertyOverlayLayer
 } from '../../types/components.types.ts';
-import { addComponent, getComponent, removeComponent } from '../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../../core/ecs/ecs_core.ts';
 import type {
   CreatureSizeCategory,
   DnD35EntityData,

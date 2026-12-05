@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, createEntity, getComponent, removeEntity, spawnItem } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../../src/core/ecs/ecs_item_promoter.ts';
 import { computeLevelUpFeatSlots, isFeatAllowedInSlot } from '../../../src/rulesets/dnd35e/builder/builder_feats.ts';
 import { buildPostLevelUpPrerequisiteContext } from '../../../src/rulesets/dnd35e/builder/builder_validation.ts';
 import {

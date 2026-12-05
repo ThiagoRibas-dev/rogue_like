@@ -2,7 +2,7 @@ import { ITEM_LEGACY_RUMOR_RULE_ID } from '../constants/ending.constants.ts';
 import { DEFAULT_KNOWLEDGE_PROPAGATION_DELAY, MAX_PENDING_KNOWLEDGE_QUEUE } from '../constants/knowledge.constants.ts';
 import { MACRO_WORLD_RUMOR_RULE_ID } from '../constants/macro_world.constants.ts';
 import { DEED_GOSSIP_RUMOR_RULE_ID } from '../constants/social.constants.ts';
-import { addComponent, getComponent } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import type { RumorPropagationRule } from '../types/campaign.types.ts';
 import {
   ComponentType,

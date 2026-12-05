@@ -7,7 +7,7 @@
 import type { JSX } from 'preact';
 import { useCallback, useState } from 'preact/hooks';
 import { CLOCK_PHASE_ICONS } from '../../../../constants/world_clock.constants.ts';
-import { getPlayerEntityId } from '../../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../../core/ecs/ecs_core.ts';
 import { getGameState, setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import {

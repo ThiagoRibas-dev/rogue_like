@@ -7,7 +7,8 @@
  * Tier 1 Console watch-chunked rest primitives.
  */
 
-import { addComponent, getComponent, refreshResourcePools } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { refreshResourcePools } from '../../../core/ecs/ecs_lifecycle.ts';
 import { getPlayerCompanions } from '../../../systems/companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {

@@ -11,12 +11,13 @@ import {
   type InvestigationFilterDefinition,
   type InvestigationFilterId
 } from '../../../constants/investigation_filter.constants.ts';
-import { getComponent, resolveEntityDisplayName, getPlayerEntityId } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { getWorldEntityComponent, locateEntityInWorld } from '../../../core/ecs/ecs_world_storage.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import {
   ComponentType,
-  type Component,
   type FighterComponent,
   type KnowledgeItem,
   type MemoryComponent
@@ -27,16 +28,9 @@ import { Button } from '../primitives/Button.tsx';
 import { Badge, Chip } from '../primitives/DataDisplay.tsx';
 import { ModalShell } from '../primitives/ModalShell.tsx';
 
-function getSuspectComponents(state: GameState, actorId: EntityId): Readonly<Record<string, Component>> | undefined {
-  const active = state.components.get(actorId);
-  if (active !== undefined) return active;
-  return state.persistentEntities.get(actorId)?.components;
-}
-
 function matchesSuspectFilter(state: GameState, actorId: EntityId, filter: InvestigationFilterDefinition): boolean {
   if (!filter.filtersSuspects || filter.suspectComponent === undefined) return true;
-  const comps = getSuspectComponents(state, actorId);
-  return comps !== undefined && comps[filter.suspectComponent] !== undefined;
+  return getWorldEntityComponent(state, actorId, filter.suspectComponent) !== undefined;
 }
 
 function matchesKnowledgeFilter(item: KnowledgeItem | undefined, filter: InvestigationFilterDefinition): boolean {
@@ -119,7 +113,7 @@ export function InvestigationModal(): JSX.Element | null {
                 </div>
               ) : (
                 visibleSuspects.map((actorId) => {
-                  const comps = getSuspectComponents(state, actorId);
+                  const comps = locateEntityInWorld(state, actorId)?.components;
                   const fighter = comps?.[ComponentType.Fighter] as FighterComponent | undefined;
                   const isAlive = fighter !== undefined && fighter.hp > 0;
                   const name = comps

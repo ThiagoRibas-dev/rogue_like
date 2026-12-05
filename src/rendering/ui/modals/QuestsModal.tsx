@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { createToggleQuestsAction } from '../../../actions/core.actions.ts';
-import { getComponent, getPlayerEntityId } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { formatCurrency, resolveCurrencyConfig } from '../../../systems/currency.system.ts';

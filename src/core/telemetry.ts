@@ -1,5 +1,5 @@
 import { GameEventType, type GameEvent } from '../types/events.types.ts';
-import { isPlayerEntity } from './ecs.ts';
+import { isPlayerEntity } from './ecs/ecs_core.ts';
 import { getGameState } from './game-loop.ts';
 import type { TelemetryMetrics } from '../types/game-state.types.ts';
 

@@ -2,7 +2,7 @@ import { type GameState, type EntityId } from '../types/game-state.types.ts';
 import { type Intent } from '../types/intents/intent.union.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import { ComponentType } from '../types/components.types.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { DEFAULT_AI_AGGRO_RADIUS, resolveAITarget } from './companion_targeting.ts';
 import { computeNextStepToward } from './follow.behavior.ts';

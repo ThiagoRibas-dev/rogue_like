@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { buildGameState, loadCampaignFromDisk } from '../_helpers/fixtures.ts';
 import { initRNG } from '../../src/core/rng.ts';
 import { applyIntentWithCost } from '../../src/core/game-loop.ts';
-import { getComponent, queryEntities } from '../../src/core/ecs.ts';
+import { getComponent, queryEntities } from '../../src/core/ecs/ecs_core.ts';
 import { ComponentType } from '../../src/types/components.types.ts';
 import { IntentType } from '../../src/types/intents/intent.enum.ts';
 import type { GameState } from '../../src/types/game-state.types.ts';

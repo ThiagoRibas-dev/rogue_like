@@ -4,7 +4,7 @@ import { type EntityId, type GameState } from '../../types/game-state.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
 import { IntentType } from '../../types/intents/intent.enum.ts';
 import type { Intent } from '../../types/intents/intent.union.ts';
-import { getComponent, isPlayerEntity } from '../../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { getTileIdAt, isInMapBounds } from '../../map/map_accessor.ts';
 import { MAX_SAVE_SIZE_BYTES } from '../../constants/save.constants.ts';
 

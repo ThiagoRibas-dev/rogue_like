@@ -1,4 +1,4 @@
-import { getComponent, getPlayerEntityId } from './ecs.ts';
+import { getComponent, getPlayerEntityId } from './ecs/ecs_core.ts';
 import { getVisibleHostileEntityIds } from '../systems/map.system.ts';
 import { type EntityId, type GameState } from '../types/game-state.types.ts';
 import {

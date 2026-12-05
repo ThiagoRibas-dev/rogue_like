@@ -1,6 +1,7 @@
 import { ComponentType, type ChronicleComponent } from '../types/components.types.ts';
 import type { GameState, EntityId } from '../types/game-state.types.ts';
-import { addComponent, getComponent, promoteEntity } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { promoteEntity } from '../core/ecs/ecs_item_promoter.ts';
 
 export { promoteEntity };
 

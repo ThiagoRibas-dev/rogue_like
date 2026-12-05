@@ -9,13 +9,9 @@ import {
 } from '../../src/constants/friendly_fire.constants.ts';
 import { ThoughtSlot } from '../../src/constants/personality.constants.ts';
 import { OPINION_MOD_FRIENDLY_FIRE_ID } from '../../src/constants/social.constants.ts';
-import {
-  addComponent,
-  createDefaultMemoryComponent,
-  createEntity,
-  getComponent,
-  updateSpatialIndex
-} from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { createDefaultMemoryComponent } from '../../src/core/ecs/ecs_display.ts';
+import { updateSpatialIndex } from '../../src/core/ecs/ecs_spatial.ts';
 import { clearInputQueue } from '../../src/core/input_queue.ts';
 import { applyIntentWithCost } from '../../src/core/loop/intent_cost_resolver.ts';
 import { has3DLineOfSight } from '../../src/map/fov_3d.ts';

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { addComponent, createEntity, getComponent } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent } from '../../../src/core/ecs/ecs_core.ts';
 import { getGameState, processTurn, queuePlayerIntent, setGameState } from '../../../src/core/game-loop.ts';
 import { clearInputQueue } from '../../../src/core/input_queue.ts';
 import { applyIntentWithCost } from '../../../src/core/loop/intent_cost_resolver.ts';

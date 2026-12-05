@@ -1,4 +1,4 @@
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getTileDefAt } from '../../map/map_accessor.ts';
 import { resolveAreaEnvironmentProfile } from '../../systems/world_clock.system.ts';
 import type { AreaEnvironmentType } from '../../types/campaign.types.ts';

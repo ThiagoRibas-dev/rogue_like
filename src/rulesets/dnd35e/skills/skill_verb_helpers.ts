@@ -1,4 +1,5 @@
-import { addComponent, getComponent, getEntitiesAtPosition } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { ComponentType, type PositionComponent, type RulesetDataComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { ApplyIntentTarget } from '../../../types/intents/interaction.intents.ts';

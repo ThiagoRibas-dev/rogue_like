@@ -1,4 +1,4 @@
-import { addComponent, getComponent } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { DND35E_TAG_PREFIX, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type {
   ActorComponent,

@@ -6,7 +6,8 @@ import {
   RTWP_IDLE_WAIT_DURATION,
   RTWP_MS_PER_100_DURATION
 } from '../../src/constants/scheduler.constants.ts';
-import { addComponent, getComponent, spawnEntity } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { applyIntentWithCost, getGameState, processTurn, setGameState } from '../../src/core/game-loop.ts';
 import { clearInputQueue, enqueueIntent } from '../../src/core/input_queue.ts';
 import { cancelPendingSave } from '../../src/core/persistence_service.ts';

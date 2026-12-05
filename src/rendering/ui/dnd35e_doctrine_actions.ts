@@ -3,7 +3,7 @@
  * Delegates component updates to `src/systems/stance.system.ts`.
  */
 
-import { addComponent, getComponent } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent, setGameState } from '../../core/game-loop.ts';
 import { markAllDomainsDirty, markDomainDirty, PresentationDomain } from '../../core/presentation_queue.ts';
 import { DND35E_MANEUVER_KEY } from '../../rulesets/dnd35e/constants/protocol_keys.constants.ts';

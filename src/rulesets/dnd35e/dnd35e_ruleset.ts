@@ -7,7 +7,9 @@ import {
   CONSOLE_EFFECT_ID_PREFIX,
   parseItemAbilityEffectId
 } from '../../constants/protocol_keys.constants.ts';
-import { addComponent, getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import { reportActorActionBlocked } from '../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { ComponentType, type FighterComponent } from '../../types/components.types.ts';

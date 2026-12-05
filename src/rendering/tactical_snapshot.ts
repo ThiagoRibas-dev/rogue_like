@@ -4,7 +4,8 @@
  */
 
 import { AttackDeliveryKind, FF_WARNING_CRITICAL_ALLY_COUNT } from '../constants/friendly_fire.constants.ts';
-import { getComponent, getEntitiesAtPosition, getPlayerEntityId } from '../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getHoverState } from '../core/hover_state.ts';
 import { MAX_UNIT_STATUS_PIPS } from '../constants/ui.constants.ts';
 import { evaluateTargetingModeFriendlyFire } from '../systems/combat/friendly_fire.ts';

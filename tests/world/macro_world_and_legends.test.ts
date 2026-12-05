@@ -9,7 +9,8 @@ import { ComponentType, type ChronicleComponent, type IdentityComponent, type Me
 import { runLegendsWorldgenOffload, awaitPendingMacroTickJob, resetMacroWorldWorker } from '../../src/worker/worker_bridge.ts';
 import { buildGameState, loadCampaignFromDisk } from '../_helpers/fixtures.ts';
 import { CHUNK_FLAG_OUTDOOR, DEFAULT_AMBIENT_TEMP_C } from '../../src/constants/world_chunk.constants.ts';
-import { getComponent, spawnEntity } from '../../src/core/ecs.ts';
+import { getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { deserializeGameState, serializeGameState } from '../../src/core/save.ts';
 import { processTier3GlobalCadence } from '../../src/core/simulation_cadence.ts';
 import { createInitialStreamingGrid } from '../../src/map/chunk_generator.ts';

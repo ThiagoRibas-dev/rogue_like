@@ -3,7 +3,8 @@
  * Delayed Damage Buffer priority (`hp_first` vs `buffer_first`) and active Martial Stance on-hit heals.
  */
 
-import { getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { applyHealingWithDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
 import {

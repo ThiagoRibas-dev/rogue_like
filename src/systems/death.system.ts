@@ -17,15 +17,9 @@ import {
   type SchemeComponent,
   type AgreementComponent
 } from '../types/components.types.ts';
-import {
-  getComponent,
-  removeEntity,
-  addComponent,
-  spawnItem,
-  resolveEntityDisplayName,
-  getPlayerEntityId,
-  isPlayerEntity
-} from '../core/ecs.ts';
+import { getComponent, removeEntity, addComponent, getPlayerEntityId, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { spawnItem } from '../core/ecs/ecs_item_promoter.ts';
 import {
   decomposeToCoins,
   formatCurrency,

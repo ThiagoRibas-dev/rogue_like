@@ -23,14 +23,9 @@ import {
   type TagsComponent,
   type TemplateComponent
 } from '../types/components.types.ts';
-import {
-  addComponent,
-  getComponent,
-  getEntitiesAtPosition,
-  removeEntity,
-  resolveEntityDisplayName,
-  isPlayerEntity
-} from '../core/ecs.ts';
+import { addComponent, getComponent, removeEntity, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { isTileKeyInFov } from '../map/map_accessor.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { REACH_PROBE_ITEM_TAG, REACH_PROBE_MAX_RANGE_TILES } from './durability.system.ts';

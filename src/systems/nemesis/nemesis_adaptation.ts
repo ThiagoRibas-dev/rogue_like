@@ -8,7 +8,9 @@ import {
   PIS_CHEAT_DEATH_THRESHOLD,
   DRAMATIC_PAUSE_DURATION_MS
 } from '../../constants/nemesis.constants.ts';
-import { addComponent, getComponent, moveToLimbo, updateSpatialIndex } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { updateSpatialIndex } from '../../core/ecs/ecs_spatial.ts';
+import { moveToLimbo } from '../../core/ecs/ecs_world_limbo.ts';
 import { rng } from '../../core/rng.ts';
 import { removeActor, setTurnDuration } from '../../core/scheduler.ts';
 import { getSettings } from '../../core/settings.ts';

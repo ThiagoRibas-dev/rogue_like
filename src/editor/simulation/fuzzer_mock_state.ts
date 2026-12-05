@@ -17,7 +17,9 @@ import {
   type SchemeComponent,
   type ActorComponent
 } from '../../types/components.types.ts';
-import { addComponent, createEntity, spawnEntity, spawnItem } from '../../core/ecs.ts';
+import { addComponent, createEntity } from '../../core/ecs/ecs_core.ts';
+import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
 import { generateArea } from '../../map/generator.ts';
 import { compilePhases } from '../../systems/scheme_compiler.ts';
 import { DEFAULT_GLOBAL_DRAMA_BUDGET } from '../../constants/pacing.constants.ts';

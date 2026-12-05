@@ -9,7 +9,9 @@ import {
 } from '../../constants/macro_world.constants.ts';
 import { THOUGHT_SLOT_SITE_BURNED, THOUGHT_SLOT_SITE_RAIDED } from '../../constants/personality.constants.ts';
 import { CHUNK_DIRTY_PERSIST, CHUNK_DIRTY_REGION, CHUNK_DIRTY_TEMP } from '../../constants/world_chunk.constants.ts';
-import { addComponent, getComponent, removeComponent, spawnEntity, spawnItem } from '../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../../core/ecs/ecs_core.ts';
+import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
 import {
   findRandomWalkableCoord,
   getTileDefAt,

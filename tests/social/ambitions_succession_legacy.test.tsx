@@ -18,15 +18,10 @@ import {
   ITEM_LEGACY_RUMOR_RULE_ID
 } from '../../src/constants/ending.constants.ts';
 import { CURRENT_SAVE_SCHEMA_VERSION } from '../../src/constants/save.constants.ts';
-import {
-  addComponent,
-  getComponent,
-  getPlayerEntityId,
-  locateEntityInWorld,
-  removeComponent,
-  spawnEntity,
-  spawnItem
-} from '../../src/core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId, removeComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
+import { locateEntityInWorld } from '../../src/core/ecs/ecs_world_storage.ts';
 import { deserializeGameState, serializeGameState } from '../../src/core/save.ts';
 import { computeClassicEffectiveStats } from '../../src/rulesets/classic/classic_stats.ts';
 import { evaluateDnD35eEntityDAG } from '../../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';

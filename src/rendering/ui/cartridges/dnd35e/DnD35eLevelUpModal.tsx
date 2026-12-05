@@ -4,7 +4,7 @@
 
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { getComponent, getPlayerEntityId } from '../../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../../core/ecs/ecs_core.ts';
 import { setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { computeAbilityModifier } from '../../../../rulesets/dnd35e/abilities.ts';

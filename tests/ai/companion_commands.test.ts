@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, createEntity, getComponent, getPlayerEntityId } from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, getPlayerEntityId } from '../../src/core/ecs/ecs_core.ts';
 import { getGameState, setGameState } from '../../src/core/game-loop.ts';
 import { handleModalKey, isModalUIMode } from '../../src/core/input/modal_input.ts';
 import { clearInputQueue } from '../../src/core/input_queue.ts';

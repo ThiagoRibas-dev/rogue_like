@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { addComponent, getComponent } from '../../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../../src/core/ecs/ecs_core.ts';
 import { applyIntentWithCost } from '../../../src/core/loop/intent_cost_resolver.ts';
 import { executeEightHourRest } from '../../../src/rulesets/dnd35e/magic/rest_recovery.ts';
 import { applyCharacterCreationToPlayer } from '../../../src/rulesets/dnd35e/builder/builder_hydrator_creation.ts';

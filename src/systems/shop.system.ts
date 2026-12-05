@@ -1,12 +1,7 @@
 import type { GameState, EntityId } from '../types/game-state.types.ts';
-import {
-  getComponent,
-  addComponent,
-  spawnItem,
-  removeComponent,
-  resolveEntityDisplayName,
-  isPlayerEntity
-} from '../core/ecs.ts';
+import { getComponent, addComponent, removeComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { spawnItem } from '../core/ecs/ecs_item_promoter.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { ComponentType } from '../types/components.types.ts';
 import type {

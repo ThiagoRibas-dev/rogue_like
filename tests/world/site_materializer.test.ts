@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { MAX_MATERIALIZED_DELTA_IDS } from '../../src/constants/macro_world.constants.ts';
 import { DEFAULT_CHUNK_SIZE } from '../../src/constants/world_chunk.constants.ts';
-import { addComponent, getComponent, spawnEntity } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { createInitialStreamingGrid } from '../../src/map/chunk_generator.ts';
 import { getTemperatureAt, setTemperatureAt } from '../../src/map/map_accessor.ts';
 import { processActorNeedsTick } from '../../src/systems/psychology/needs.system.ts';

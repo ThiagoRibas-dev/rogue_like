@@ -3,7 +3,8 @@
  */
 
 import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
-import { getComponent, getEntitiesAtPosition } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import type { StatusEffectDefinition } from '../../../types/campaign.types.ts';
 import {

@@ -1,6 +1,7 @@
 import { DEFAULT_MAX_SATIATION, MIN_NEED_VALUE, NeedRecoveryDriver } from '../constants/personality.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../constants/protocol_keys.constants.ts';
-import { getComponent, removeEntity, addComponent, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
+import { getComponent, removeEntity, addComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import {
   ComponentType,
   type InventoryComponent,

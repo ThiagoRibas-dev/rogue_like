@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { dispatchAction } from '../../../src/actions/action.registry.ts';
-import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs/ecs_core.ts';
 import { deserializeGameState, serializeGameState } from '../../../src/core/save.ts';
 import { applyCharacterCreationToPlayer, applyLevelUpToActor, validateCharacterCreationStep, validateLevelUpStep, type CharacterCreationDraft } from '../../../src/rulesets/dnd35e/character_builder.ts';
 import { evaluateDnD35eEntityDAG } from '../../../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';

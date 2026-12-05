@@ -7,7 +7,8 @@ import {
   type EntityDiedEvent,
   type ApplyResolvedEvent
 } from '../types/events.types.ts';
-import { addComponent, getComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { promoteEntity } from './chronicle.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { addTimedThought, resolveConfiguredThought } from './psychology/thoughts.system.ts';

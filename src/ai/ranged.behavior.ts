@@ -3,7 +3,7 @@ import {
   FF_DEFAULT_AOE_RADIUS_TILES,
   type FriendlyFireDisposition
 } from '../constants/friendly_fire.constants.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { computeFOV } from '../map/fov.ts';
 import {
   evaluateDispositionAllowsAttack,

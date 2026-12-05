@@ -1,4 +1,4 @@
-import { addComponent, getComponent, removeComponent } from '../../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import { DND35E_FEATURE_TAG, DND35E_STATUS_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import {

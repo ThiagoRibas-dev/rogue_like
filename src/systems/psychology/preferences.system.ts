@@ -15,7 +15,7 @@ import {
   WORK_RATE_MULTIPLIER_DECIMALS,
   WorkRateRoundingMode
 } from '../../constants/personality.constants.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type {
   CampaignData,

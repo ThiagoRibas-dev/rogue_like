@@ -5,7 +5,7 @@
  */
 
 import { createFireAimedAction, createToggleTargetingAction } from '../../actions/targeting.actions.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../core/presentation_queue.ts';
 import { computeSpellRangeTiles, summarizeMetamagic } from '../../rulesets/dnd35e/magic/spell_cast_helpers.ts';

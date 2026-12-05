@@ -1,5 +1,6 @@
 import { CONSOLE_CREATURE_TYPE_TAG, CONSOLE_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
-import { addComponent, getComponent, removeComponent, resolveEntityDisplayName } from '../core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,

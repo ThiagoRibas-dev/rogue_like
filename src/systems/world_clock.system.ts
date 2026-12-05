@@ -12,7 +12,7 @@ import {
   SECONDS_PER_MINUTE
 } from '../constants/world_clock.constants.ts';
 import type { MacroSeason } from '../types/macro_world.types.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { getRuleset } from '../rulesets/registry.ts';
 import type {
   AreaEnvironmentType,

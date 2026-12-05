@@ -1,4 +1,4 @@
-import { addComponent, getComponent } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { resolveEffectiveActorAttitude } from '../../../systems/social/opinion_calculator.ts';
 import { type AttitudeTier, ComponentType, type MemoryComponent } from '../../../types/components.types.ts';

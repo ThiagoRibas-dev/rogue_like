@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { addComponent, getComponent, spawnEntity, spawnItem, updateSpatialIndex } from '../../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../../src/core/ecs/ecs_item_promoter.ts';
+import { updateSpatialIndex } from '../../../src/core/ecs/ecs_spatial.ts';
+import { spawnEntity } from '../../../src/core/ecs/ecs_spawner.ts';
 import { validateChargeLine } from '../../../src/rulesets/dnd35e/combat/charge_resolver.ts';
 import { resolveOnDropCleaveFollowup } from '../../../src/rulesets/dnd35e/combat/combat_exchange_phases.ts';
 import { evaluateDnD35eEntityDAG } from '../../../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';

@@ -16,7 +16,8 @@ import {
   STANDING_TIER_REVERED_THRESHOLD,
   STANDING_TIER_REVILED_THRESHOLD
 } from '../../constants/social.constants.ts';
-import { getComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import type { DialogueFactPredicate, DialogueSnippetRule } from '../../types/campaign/social.ts';
 import {

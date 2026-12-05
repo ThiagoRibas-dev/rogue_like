@@ -1,4 +1,6 @@
-import { addComponent, getComponent, removeEntity, resolveEntityDisplayName, spawnItem } from '../../../core/ecs.ts';
+import { addComponent, getComponent, removeEntity } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { spawnItem } from '../../../core/ecs/ecs_item_promoter.ts';
 import { rng } from '../../../core/rng.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { advanceWorldTimeBulk } from '../../../systems/world_time_skip.ts';

@@ -3,7 +3,7 @@ import { matchesEntityTagCondition } from '../../../src/systems/reaction.system.
 import { resolveStatModifiers } from '../../../src/rulesets/dnd35e/modifiers.ts';
 import type { StatModifier } from '../../../src/rulesets/dnd35e/types/dnd35e.types.ts';
 import { queryActiveFieldsAtPosition } from '../../../src/systems/field.system.ts';
-import { collectOwnedEntityIds } from '../../../src/core/ecs.ts';
+import { collectOwnedEntityIds } from '../../../src/core/ecs/ecs_ownership.ts';
 import { ComponentType } from '../../../src/types/components.types.ts';
 import type { GameState, EntityId } from '../../../src/types/game-state.types.ts';
 import {

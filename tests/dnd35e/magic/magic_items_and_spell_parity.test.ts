@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { addComponent, getComponent, getPlayerEntityId, spawnEntity, spawnItem } from '../../../src/core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../../src/core/ecs/ecs_spawner.ts';
 import { validateItems } from '../../../src/editor/validator/item.validator.ts';
 import { applyNegativeLevelsToActor } from '../../../src/rulesets/dnd35e/progression/ledger_level_drain.ts';
 import { executeDnD35eSpellCast, resolveDnD35eSpellItemEffect } from '../../../src/rulesets/dnd35e/magic/spell_cast_resolver.ts';

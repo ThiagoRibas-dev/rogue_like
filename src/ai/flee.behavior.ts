@@ -2,7 +2,7 @@ import { type GameState, type EntityId } from '../types/game-state.types.ts';
 import { type Intent } from '../types/intents/intent.union.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import { ComponentType } from '../types/components.types.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { getTileDefAt, isInMapBounds } from '../map/map_accessor.ts';
 import { isHostile } from '../utils/faction.ts';
 import { computeOrGetFlowField } from './flow_field.ts';

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { dispatchAction } from '../../../src/actions/action.registry.ts';
-import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs/ecs_core.ts';
 import { applyCharacterCreationToPlayer, applyLevelUpToActor, type CharacterCreationDraft } from '../../../src/rulesets/dnd35e/character_builder.ts';
 import { computeLevelUpFeatSlots, isFeatAllowedInSlot } from '../../../src/rulesets/dnd35e/builder/builder_feats.ts';
 import { buildPostLevelUpPrerequisiteContext } from '../../../src/rulesets/dnd35e/builder/builder_validation.ts';

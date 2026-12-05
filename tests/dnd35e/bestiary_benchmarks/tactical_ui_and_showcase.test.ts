@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { createToggleCartridgeModalAction } from '../../../src/actions/core.actions.ts';
 import { dispatchAction } from '../../../src/actions/action.registry.ts';
-import { addComponent, getComponent } from '../../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../../src/core/ecs/ecs_core.ts';
 import { initRNG } from '../../../src/core/rng.ts';
 import {
   applyCartridgeNewGameHook,

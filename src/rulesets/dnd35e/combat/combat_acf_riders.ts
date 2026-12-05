@@ -1,4 +1,4 @@
-import { addComponent, getComponent } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';

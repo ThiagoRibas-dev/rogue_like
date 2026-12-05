@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs/ecs_core.ts';
 import {
   applyCharacterCreationToPlayer,
   applyLevelUpToActor,

@@ -2,7 +2,7 @@ import type { CampaignData } from '../types/campaign.types.ts';
 import { initRNG } from '../core/rng.ts';
 import { ComponentType } from '../types/components.types.ts';
 import type { FighterComponent, SchemeComponent } from '../types/components.types.ts';
-import { spawnEntity } from '../core/ecs.ts';
+import { spawnEntity } from '../core/ecs/ecs_spawner.ts';
 import { applyIntentWithCost } from '../core/game-loop.ts';
 import { createMoveAction } from '../actions/core.actions.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';

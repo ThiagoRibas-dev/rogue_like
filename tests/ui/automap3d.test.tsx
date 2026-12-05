@@ -10,7 +10,7 @@ import { dispatchAction } from '../../src/actions/action.registry.ts';
 import { createSetAutomapNoteAction, createToggleAutomapAction } from '../../src/actions/core.actions.ts';
 import { DEFAULT_ATLAS_PREVIEW_SEED, createDefaultAutomapCamera } from '../../src/constants/automap3d.constants.ts';
 import { FLUID_KIND_SHIFT, FluidKindCode } from '../../src/constants/world_chunk.constants.ts';
-import { addComponent } from '../../src/core/ecs.ts';
+import { addComponent } from '../../src/core/ecs/ecs_core.ts';
 import { getGameState, setGameState } from '../../src/core/game-loop.ts';
 import { commandRegistry } from '../../src/core/input/command_registry.ts';
 import { InputScopeManager } from '../../src/core/input/input_scope_manager.ts';

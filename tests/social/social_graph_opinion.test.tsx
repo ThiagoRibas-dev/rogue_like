@@ -12,7 +12,8 @@ import {
   TAG_DEATH_SOUL_DESTROYED
 } from '../../src/constants/social.constants.ts';
 import { ResponseCurveKind, UtilityConsiderationKind } from '../../src/constants/schedule.constants.ts';
-import { addComponent, getComponent, spawnEntity } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { clearInputQueue } from '../../src/core/input_queue.ts';
 import { PresentationDomain } from '../../src/core/presentation_queue.ts';
 import {

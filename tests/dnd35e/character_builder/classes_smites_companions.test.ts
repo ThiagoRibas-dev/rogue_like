@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, createEntity, getComponent, refreshResourcePools, removeEntity } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs/ecs_core.ts';
+import { refreshResourcePools } from '../../../src/core/ecs/ecs_lifecycle.ts';
 import { confirmPendingSubTargetSelection } from '../../../src/rendering/ui/modals/SubTargetPickerModal.tsx';
 import { createRoundActionBudget } from '../../../src/rulesets/dnd35e/action_economy.ts';
 import { evaluateDnD35eEntityDAG } from '../../../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';

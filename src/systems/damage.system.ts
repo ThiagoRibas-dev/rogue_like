@@ -1,4 +1,4 @@
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { rng } from '../core/rng.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { ComponentType } from '../types/components.types.ts';

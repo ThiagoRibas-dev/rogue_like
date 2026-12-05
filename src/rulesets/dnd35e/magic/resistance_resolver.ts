@@ -4,7 +4,7 @@
  * `psionicsMagicTransparency` (`true`: `Math.max(SR, PR)`; `false`: domain-separated).
  */
 
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { ComponentType, type StatusEffectsComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';

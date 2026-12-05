@@ -10,7 +10,7 @@ import {
   createToggleSettingsAction
 } from '../../../actions/core.actions.ts';
 import { ZOOM_STEP_DELTA } from '../../../constants/display.constants.ts';
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { getMapZBounds, isMultiZMap } from '../../../map/map_accessor.ts';
 import { formatWorldClockShort, resolveAreaEnvironmentProfile } from '../../../systems/world_clock.system.ts';

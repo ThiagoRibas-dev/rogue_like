@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { addComponent, getComponent } from '../../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../../src/core/ecs/ecs_core.ts';
 import { initRNG } from '../../../src/core/rng.ts';
 import {
   applyCharacterCreationToPlayer,

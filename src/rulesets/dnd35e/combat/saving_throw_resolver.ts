@@ -6,13 +6,9 @@
  * modules can call it without circular dependencies.
  */
 
-import {
-  addComponent,
-  consumeResourcePool,
-  getComponent,
-  removeComponent,
-  resolveEntityDisplayName
-} from '../../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,

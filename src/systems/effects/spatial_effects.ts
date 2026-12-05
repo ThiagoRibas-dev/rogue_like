@@ -1,6 +1,7 @@
 import { AttackDeliveryKind } from '../../constants/friendly_fire.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../../constants/protocol_keys.constants.ts';
-import { getComponent, addComponent, resolveEntityDisplayName, isPlayerEntity } from '../../core/ecs.ts';
+import { getComponent, addComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { canAttackHarmTarget } from '../combat/friendly_fire.ts';
 import {
   ComponentType,

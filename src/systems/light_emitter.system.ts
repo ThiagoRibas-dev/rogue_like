@@ -1,4 +1,5 @@
-import { addComponent, getComponent, removeEntity, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
+import { addComponent, getComponent, removeEntity, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import {
   ComponentType,
   type CardinalFacing,

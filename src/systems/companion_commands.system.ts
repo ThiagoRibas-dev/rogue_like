@@ -10,7 +10,7 @@ import {
 } from '../constants/command_authority.constants.ts';
 import { CanonicalMoodTier, RelationshipAxisKey } from '../constants/personality.constants.ts';
 import type { Verb } from '../constants/verbs.constants.ts';
-import { addComponent, getComponent } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type {
   CommandAuthorityDomain,

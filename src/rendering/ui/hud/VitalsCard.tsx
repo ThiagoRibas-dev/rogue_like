@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../../../rulesets/registry.ts';
 import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
 import {

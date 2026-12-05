@@ -1,7 +1,7 @@
 import type { JSX } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createApplyAction } from '../../../actions/interaction.actions.ts';
-import { getPlayerEntityId } from '../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent, setGameState } from '../../../core/game-loop.ts';
 import { getHoverState, setContextMenuAnchor } from '../../../core/hover_state.ts';
 import { markAllDomainsDirty } from '../../../core/presentation_queue.ts';

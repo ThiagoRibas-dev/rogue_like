@@ -1,5 +1,6 @@
 import * as ROT from 'rot-js';
-import { getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import {
   canTraverseVerticalTiles,
   getMapZBounds,

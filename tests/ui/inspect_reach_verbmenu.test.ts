@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { addComponent, createEntity, getComponent, spawnEntity, spawnItem, getPlayerEntityId } from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, getPlayerEntityId } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { getGameState, setGameState } from '../../src/core/game-loop.ts';
 import { handleGameplayOrTargetingKey, resetMoveThrottle } from '../../src/core/input/gameplay_input.ts';
 import { ACTION_TO_COMMAND_ID, migrateV1KeybindsToV2 } from '../../src/core/input/keybind_migration.ts';

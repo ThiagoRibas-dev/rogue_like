@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { getComponent, getPlayerEntityId } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { returnToMainMenu } from '../../../core/session/session_dom.ts';
 import { triggerReplayDownload } from '../../../core/session/session_settings.ts';
 import { ComponentType } from '../../../types/components.types.ts';

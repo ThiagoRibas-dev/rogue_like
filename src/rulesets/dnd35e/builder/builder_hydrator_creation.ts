@@ -1,4 +1,5 @@
-import { addComponent, getComponent, removeComponent, spawnItem } from '../../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
+import { spawnItem } from '../../../core/ecs/ecs_item_promoter.ts';
 import { DEFAULT_ACTOR_INVENTORY_CAPACITY } from '../../../core/ecs/ecs_spawner_equipment.ts';
 import { resolveCurrencyConfig, toBaseUnits } from '../../../systems/currency.system.ts';
 import { selectActorPrimaryAmbition } from '../../../systems/ending/ambition_state.ts';

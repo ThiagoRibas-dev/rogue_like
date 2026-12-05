@@ -30,7 +30,7 @@ import {
   THOUGHT_DURATION_MEDIUM,
   THOUGHT_MOOD_TO_STRESS_DIVISOR
 } from '../../constants/personality.constants.ts';
-import { addComponent, getComponent } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
 import type { CampaignData, PsychologyRulesConfig } from '../../types/campaign.types.ts';
 import {
   ComponentType,

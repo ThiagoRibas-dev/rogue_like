@@ -6,7 +6,8 @@
 
 import type { JSX } from 'preact';
 import { useCallback, useMemo, useState } from 'preact/hooks';
-import { getComponent, resolveEntityDisplayName, getPlayerEntityId } from '../../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../../core/ecs/ecs_display.ts';
 import { getGameState, setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { DND35E_CP_PER_GP } from '../../../../rulesets/dnd35e/currency.ts';

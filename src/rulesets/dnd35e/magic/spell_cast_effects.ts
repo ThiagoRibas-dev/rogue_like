@@ -4,14 +4,9 @@
  */
 
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
-import {
-  addComponent,
-  getComponent,
-  getEntitiesAtPosition,
-  queryEntities,
-  removeComponent,
-  resolveEntityDisplayName
-} from '../../../core/ecs.ts';
+import { addComponent, getComponent, queryEntities, removeComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';

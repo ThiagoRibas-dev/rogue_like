@@ -2,14 +2,10 @@ import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getTurnsPerHour } from '../../src/utils/duration.ts';
-import {
-  addComponent,
-  createEntity,
-  getComponent,
-  resolveEntityDisplayName,
-  spawnEntity,
-  spawnItem
-} from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../src/core/ecs/ecs_display.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { initRNG } from '../../src/core/rng.ts';
 import { executeEightHourRest } from '../../src/rulesets/dnd35e/magic/rest_recovery.ts';
 import { prepareSpellIntoSlot } from '../../src/rulesets/dnd35e/magic/spellbook_actions.ts';

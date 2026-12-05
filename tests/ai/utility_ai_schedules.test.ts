@@ -17,7 +17,8 @@ import {
   WeekdayKind
 } from '../../src/constants/schedule.constants.ts';
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../src/constants/world_clock.constants.ts';
-import { addComponent, getComponent, spawnEntity } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { normalizeInstalledCampaignData } from '../../src/core/loader.ts';
 import { deserializeGameState, pruneOrphanEntities, serializeGameState } from '../../src/core/save.ts';
 import { processTier2LocalCadence } from '../../src/core/simulation_cadence.ts';

@@ -1,5 +1,5 @@
 import { NOTICE_BOARD_MAX_POSTINGS, NOTICE_BOARD_REFRESH_DAYS } from '../constants/settlement.constants.ts';
-import { addComponent, getComponent, getPlayerEntityId } from '../core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../core/ecs/ecs_core.ts';
 import { rng } from '../core/rng.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { ProceduralQuestTemplate } from '../types/campaign/social.ts';

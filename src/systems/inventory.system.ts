@@ -5,16 +5,10 @@ import {
   type ClueComponent,
   type PositionComponent
 } from '../types/components.types.ts';
-import {
-  getComponent,
-  getEntitiesAtPosition,
-  addComponent,
-  removeComponent,
-  removeEntity,
-  spawnItem,
-  resolveEntityDisplayName,
-  isPlayerEntity
-} from '../core/ecs.ts';
+import { getComponent, addComponent, removeComponent, removeEntity, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { spawnItem } from '../core/ecs/ecs_item_promoter.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { GameEventType, type GameEvent } from '../types/events.types.ts';

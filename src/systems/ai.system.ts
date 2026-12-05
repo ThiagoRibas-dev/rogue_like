@@ -30,7 +30,7 @@ import {
   UTILITY_SCORE_BASE,
   UtilityConsiderationKind
 } from '../constants/schedule.constants.ts';
-import { addComponent, getComponent } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import { rng } from '../core/rng.ts';
 import type { AIBehaviorFn } from '../types/ai.types.ts';
 import type { AIBehaviorEntry, UtilityConsideration } from '../types/campaign.types.ts';

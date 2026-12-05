@@ -1,4 +1,5 @@
-import { addComponent, createEntity, getComponent, getEntitiesAtPosition } from '../../core/ecs.ts';
+import { addComponent, createEntity, getComponent } from '../../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import { updateControllerLink } from '../../systems/companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { evaluateTileTraversal } from '../../systems/movement_displacement.ts';

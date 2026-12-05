@@ -1,4 +1,4 @@
-import { addComponent, getComponent } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { rng } from '../../../core/rng.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { resolveEffectiveActorAttitude } from '../../../systems/social/opinion_calculator.ts';

@@ -1,4 +1,4 @@
-import { isPlayerEntity } from './ecs.ts';
+import { isPlayerEntity } from './ecs/ecs_core.ts';
 import { getSettings } from './settings.ts';
 import { addMessage, MessageLogCategory } from '../systems/message.system.ts';
 import { type EntityId, type GameState, EngineMode } from '../types/game-state.types.ts';

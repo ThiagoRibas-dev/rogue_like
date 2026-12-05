@@ -1,4 +1,5 @@
-import { addComponent, createEntity, getComponent, getEntitiesAtPosition, removeEntity } from '../core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { rng } from '../core/rng.ts';
 import type { FieldDefinition, FieldInteractionRule } from '../types/campaign/world.ts';
 import {

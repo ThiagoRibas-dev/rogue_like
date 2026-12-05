@@ -20,7 +20,7 @@ import {
   OPINION_MOD_BLACKMAILED_ID,
   OPINION_MOD_BLACKMAILED_VALUE
 } from '../../constants/social.constants.ts';
-import { resolveEntityDisplayName } from '../../core/ecs.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { GameEventType } from '../../types/events.types.ts';
 import type {
   EntityId,

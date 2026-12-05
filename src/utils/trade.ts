@@ -1,6 +1,7 @@
 import type { GameState, EntityId } from '../types/game-state.types.ts';
 import type { ItemDefinition } from '../types/campaign.types.ts';
-import { createDefaultMemoryComponent, getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
+import { createDefaultMemoryComponent } from '../core/ecs/ecs_display.ts';
 export { createDefaultMemoryComponent };
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { resolveCurrencyConfig, resolveItemBaseValueInBaseUnits } from '../systems/currency.system.ts';

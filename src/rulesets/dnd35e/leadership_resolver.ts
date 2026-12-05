@@ -2,7 +2,7 @@
  * @file D&D 3.5e DMG p. 106 Leadership Score, Cohort Max ECL & Follower Level 1–6 Table Resolver.
  */
 
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getEffectiveFame, getEffectiveInfamy } from '../../systems/reputation.system.ts';
 import type { UILeaderAuthoritySummary } from '../../types/command_authority.types.ts';
 import {

@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  addComponent,
-  createEntity,
-  getComponent,
-  moveToLimbo,
-  removeComponent,
-  removeEntity,
-  spawnEntity,
-  updateSpatialIndex,
-  withEcsBatch,
-  withEcsBatchState
-} from '../../src/core/ecs.ts';
+import { withEcsBatch, withEcsBatchState } from '../../src/core/ecs/ecs_batch.ts';
+import { addComponent, createEntity, getComponent, removeComponent, removeEntity } from '../../src/core/ecs/ecs_core.ts';
+import { updateSpatialIndex } from '../../src/core/ecs/ecs_spatial.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
+import { moveToLimbo } from '../../src/core/ecs/ecs_world_limbo.ts';
 import { ComponentType, type PositionComponent } from '../../src/types/components.types.ts';
 import type { EntityId, GameState } from '../../src/types/game-state.types.ts';
 import { buildGameState, deepFreezeGameState, loadCampaignFromDisk } from '../_helpers/fixtures.ts';

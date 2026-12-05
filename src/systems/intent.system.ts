@@ -1,7 +1,7 @@
 import { PROCEDURAL_HUB_DIALOGUE_ID } from '../constants/social.constants.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import type { InteractIntent } from '../types/intents/interaction.intents.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { ComponentType, type DialogueComponent } from '../types/components.types.ts';
 import { canActorEnterProceduralDialogue, startDialogue } from './dialogue.system.ts';
 import { isHostile } from '../utils/faction.ts';

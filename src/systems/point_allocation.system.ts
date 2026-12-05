@@ -1,4 +1,4 @@
-import { addComponent, getComponent, removeComponent } from '../core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../core/ecs/ecs_core.ts';
 import {
   ComponentType,
   type PointAllocationComponent,

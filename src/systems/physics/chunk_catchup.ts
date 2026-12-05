@@ -12,7 +12,7 @@ import {
   TEMP_AMBIENT_RELAXATION_LAMBDA,
   TEMP_CONVERGENCE_EPSILON_C
 } from '../../constants/world_chunk.constants.ts';
-import { addComponent, getComponent, getPlayerEntityId, isPlayerEntity } from '../../core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { isTileKeyInFov } from '../../map/map_accessor.ts';
 import { cloneWorldChunk } from '../../map/world_chunk.ts';
 import {

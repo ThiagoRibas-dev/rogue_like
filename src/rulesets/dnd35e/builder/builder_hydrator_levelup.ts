@@ -1,4 +1,5 @@
-import { addComponent, getComponent, refreshResourcePools } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { refreshResourcePools } from '../../../core/ecs/ecs_lifecycle.ts';
 import { ComponentType, type FighterComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';

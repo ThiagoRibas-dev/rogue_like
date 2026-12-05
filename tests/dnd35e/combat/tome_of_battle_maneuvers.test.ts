@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
-import { addComponent, createEntity, getComponent, refreshResourcePools, removeEntity } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs/ecs_core.ts';
+import { refreshResourcePools } from '../../../src/core/ecs/ecs_lifecycle.ts';
 import { initRNG, rng } from '../../../src/core/rng.ts';
 import { DnD35eSharedManeuversStep } from '../../../src/rendering/ui/cartridges/dnd35e/DnD35eSharedManeuversStep.tsx';
 import { getFeatTargetOptions } from '../../../src/rendering/ui/cartridges/dnd35e/DnD35eSharedFeatsStep.tsx';

@@ -1,5 +1,6 @@
 import { HEARTHSTONE_HUB_DIALOGUE_ID, NOTICE_BOARD_HUB_DIALOGUE_ID } from '../../constants/settlement.constants.ts';
-import { getComponent, getPlayerEntityId, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { ComponentType, type QuestLogComponent } from '../../types/components.types.ts';
 import type { DialogueNode, DialogueOption, DialogueTree } from '../../types/dialogue.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';

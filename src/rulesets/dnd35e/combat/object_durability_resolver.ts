@@ -1,4 +1,5 @@
-import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import {
   applyStructuralDamage,
   DEFAULT_DURABILITY_CONFIG,

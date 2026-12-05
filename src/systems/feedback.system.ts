@@ -5,7 +5,7 @@
  * Footprint horizontal centering and held-key `dedupeKey` replacement.
  */
 
-import { getComponent, isPlayerEntity } from '../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
 import { isTileKeyInFov } from '../map/map_accessor.ts';
 import { ComponentType, type ControllerLinkComponent, type PositionComponent } from '../types/components.types.ts';
 import type { EntityId, GameState, VisualEffect } from '../types/game-state.types.ts';

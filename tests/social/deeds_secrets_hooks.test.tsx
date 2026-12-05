@@ -13,7 +13,9 @@ import {
   OPINION_MOD_WITNESSED_TABOO_ID,
   OPINION_MOD_WITNESSED_VIRTUE_ID
 } from '../../src/constants/social.constants.ts';
-import { addComponent, createDefaultMemoryComponent, getComponent, spawnEntity } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { createDefaultMemoryComponent } from '../../src/core/ecs/ecs_display.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { clearInputQueue } from '../../src/core/input_queue.ts';
 import { PresentationDomain } from '../../src/core/presentation_queue.ts';
 import {

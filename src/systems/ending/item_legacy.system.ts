@@ -21,7 +21,8 @@ import {
   LEGACY_ITEM_TAG
 } from '../../constants/ending.constants.ts';
 import { MAX_PENDING_KNOWLEDGE_QUEUE } from '../../constants/knowledge.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import {
   ComponentType,

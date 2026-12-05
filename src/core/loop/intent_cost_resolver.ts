@@ -4,7 +4,7 @@ import { ComponentType } from '../../types/components.types.ts';
 import { EngineMode, type GameState } from '../../types/game-state.types.ts';
 import { IntentType } from '../../types/intents/intent.enum.ts';
 import type { ActionResult, Intent } from '../../types/intents/intent.union.ts';
-import { getComponent, getPlayerEntityId, isPlayerEntity } from '../ecs.ts';
+import { getComponent, getPlayerEntityId, isPlayerEntity } from '../ecs/ecs_core.ts';
 import { pushTelemetryEvents } from '../telemetry.ts';
 import { recordTurnSample } from '../performance.ts';
 import { getEffectiveStats } from '../../utils/stats.ts';

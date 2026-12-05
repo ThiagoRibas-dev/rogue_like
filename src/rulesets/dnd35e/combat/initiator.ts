@@ -4,7 +4,7 @@
  * and `TacticalDeck` / `DelayedDamageBuffer` synchronization from class progressions & feats.
  */
 
-import { addComponent, getComponent, removeComponent } from '../../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { initializeEncounterDeck } from '../../../systems/tactical_deck.system.ts';
 import {
   ComponentType,

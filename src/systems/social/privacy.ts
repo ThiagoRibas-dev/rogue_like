@@ -2,7 +2,7 @@ import {
   DEFAULT_PRIVACY_MAX_WITNESS_DISTANCE_TILES,
   RELAXED_PRIVACY_UNBOUNDED_WITNESS_RADIUS_TILES
 } from '../../constants/social.constants.ts';
-import { getComponent, isPlayerEntity } from '../../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { has3DLineOfSight } from '../../map/fov_3d.ts';
 import type { LifeSimPrivacyMode } from '../../types/campaign/meta.ts';
 import { ComponentType, type PositionComponent } from '../../types/components.types.ts';

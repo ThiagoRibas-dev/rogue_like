@@ -1,7 +1,7 @@
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
 import type { EffectiveStats, HudVitalsDTO } from '../../types/ruleset.types.ts';
-import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { collectActiveDeityFavorBoons } from '../../systems/religion.system.ts';
 import { collectActiveLifeStageEffects } from '../../systems/lifecycle/age_stage.system.ts';

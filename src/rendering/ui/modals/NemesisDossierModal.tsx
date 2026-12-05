@@ -1,6 +1,9 @@
 import type { JSX } from 'preact';
 import { createToggleDossierAction, createToggleLegendsAction } from '../../../actions/core.actions.ts';
-import { getComponent, resolveEntityDisplayName, getPlayerEntityId, isPlayerEntity } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { locateEntityInWorld } from '../../../core/ecs/ecs_world_storage.ts';
+import { forEachWorldEntity } from '../../../core/ecs/ecs_world_traversal.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { formatLedgerEventLabel } from '../../../systems/ledger_queries.ts';
@@ -51,29 +54,16 @@ export function NemesisDossierModal(): JSX.Element | null {
   const playerChronicle = getComponent(state, playerId, ComponentType.Chronicle) as ChronicleComponent | undefined;
 
   const notableEntries: NotableChronicleEntry[] = [];
-  for (const entityId of state.entities) {
-    if (isPlayerEntity(state, entityId)) continue;
-    const chronicle = getComponent(state, entityId, ComponentType.Chronicle) as ChronicleComponent | undefined;
-    if (!chronicle) continue;
-    const identity = getComponent(state, entityId, ComponentType.Identity) as IdentityComponent | undefined;
-    const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
-    const memory = getComponent(state, entityId, ComponentType.Memory) as MemoryComponent | undefined;
-    notableEntries.push({
-      id: entityId,
-      identity,
-      chronicle,
-      memory,
-      isAlive: fighter ? fighter.hp > 0 : false
-    });
-  }
-
-  for (const [entityId, record] of state.persistentEntities.entries()) {
-    const chronicle = record.components[ComponentType.Chronicle] as ChronicleComponent | undefined;
-    if (!chronicle) continue;
-    const identity = record.components[ComponentType.Identity] as IdentityComponent | undefined;
-    const fighter = record.components[ComponentType.Fighter] as FighterComponent | undefined;
-    const memory = record.components[ComponentType.Memory] as MemoryComponent | undefined;
-    const tags = record.components[ComponentType.Tags] as TagsComponent | undefined;
+  const seenNotableIds = new Set<EntityId>();
+  forEachWorldEntity(state, (entityId, comps) => {
+    if (isPlayerEntity(state, entityId) || seenNotableIds.has(entityId)) return;
+    const chronicle = comps[ComponentType.Chronicle] as ChronicleComponent | undefined;
+    if (!chronicle) return;
+    seenNotableIds.add(entityId);
+    const identity = comps[ComponentType.Identity] as IdentityComponent | undefined;
+    const fighter = comps[ComponentType.Fighter] as FighterComponent | undefined;
+    const memory = comps[ComponentType.Memory] as MemoryComponent | undefined;
+    const tags = comps[ComponentType.Tags] as TagsComponent | undefined;
     const legendFigure =
       fighter === undefined && tags?.tags.includes('historical_legend') && state.macroWorld
         ? Object.values(state.macroWorld.legends.figures).find((fig) => fig.seededEntityId === entityId)
@@ -86,7 +76,7 @@ export function NemesisDossierModal(): JSX.Element | null {
       memory,
       isAlive
     });
-  }
+  });
 
   const handleClose = (): void => {
     queuePlayerIntent(createToggleDossierAction(playerId));
@@ -147,15 +137,14 @@ export function NemesisDossierModal(): JSX.Element | null {
                               );
                             }
 
-                            const activeComps = state.components.get(occId);
-                            const record = activeComps ? undefined : state.persistentEntities.get(occId);
-                            const comps = activeComps ?? record?.components;
+                            const loc = locateEntityInWorld(state, occId);
+                            const comps = loc?.components;
                             const fighter = comps?.[ComponentType.Fighter] as FighterComponent | undefined;
                             const chronicle = comps?.[ComponentType.Chronicle] as ChronicleComponent | undefined;
                             const nemesis = comps?.[ComponentType.Nemesis] as NemesisComponent | undefined;
                             const isAlive = fighter ? fighter.hp > 0 : false;
                             const inLimbo =
-                              !activeComps && nemesis?.returnDelay !== undefined && nemesis.returnDelay > 0;
+                              loc?.bucket !== 'active' && nemesis?.returnDelay !== undefined && nemesis.returnDelay > 0;
                             const statusText = inLimbo ? 'Missing' : isAlive ? 'Active' : 'Dead';
                             const statusTone: BadgeTone = inLimbo ? 'warning' : isAlive ? 'success' : 'danger';
                             const name = resolveEntityDisplayName(state, occId, `Nemesis #${occId}`);

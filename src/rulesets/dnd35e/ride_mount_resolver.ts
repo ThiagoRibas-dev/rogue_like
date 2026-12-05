@@ -5,7 +5,8 @@
  * and exponential Spur Mount 1, 2, 4, 8... damage).
  */
 
-import { addComponent, getComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { rng } from '../../core/rng.ts';
 import { updateControllerLink } from '../../systems/companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';

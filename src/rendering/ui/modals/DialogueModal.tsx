@@ -5,7 +5,7 @@ import {
   PROCEDURAL_HUB_ROOT_NODE_ID,
   PROCEDURAL_HUB_SOCIAL_NODE_ID
 } from '../../../constants/social.constants.ts';
-import { getComponent, getPlayerEntityId } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { resolveDialogueTree } from '../../../systems/dialogue.system.ts';

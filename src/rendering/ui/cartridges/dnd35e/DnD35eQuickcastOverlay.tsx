@@ -7,7 +7,7 @@
 import type { JSX } from 'preact';
 import { useCallback, useState } from 'preact/hooks';
 import { buildPoolEffectId, CONSOLE_EFFECT_ID_PREFIX } from '../../../../constants/protocol_keys.constants.ts';
-import { getPlayerEntityId } from '../../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../../core/ecs/ecs_core.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { DND35E_INCARNUM_KEY } from '../../../../rulesets/dnd35e/constants/protocol_keys.constants.ts';

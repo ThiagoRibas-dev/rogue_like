@@ -14,7 +14,7 @@ import {
   TEMP_DIFFUSION_RATE
 } from '../../constants/world_chunk.constants.ts';
 import { getActiveOutdoorWeatherAt } from '../macro/macro_world.system.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import {
   collectDirtyPhysicsRegions,
   getFluidByteAt,

@@ -1,4 +1,6 @@
-import { getComponent, resolveEntityDisplayName, withEcsBatchState, isPlayerEntity } from '../core/ecs.ts';
+import { withEcsBatchState } from '../core/ecs/ecs_batch.ts';
+import { getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { ComponentType, type MovementModes, type PositionComponent } from '../types/components.types.ts';
 import type { TileDefinition } from '../types/campaign/world.ts';

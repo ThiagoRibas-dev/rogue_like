@@ -1,4 +1,4 @@
-import { addComponent, getComponent } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import { ComponentType, type TacticalDoctrineComponent, type WeaponGripMode } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 

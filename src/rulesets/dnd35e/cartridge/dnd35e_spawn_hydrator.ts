@@ -1,4 +1,4 @@
-import { addComponent, getComponent, isPlayerEntity } from '../../../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
 import {
   createLifeCycleComponentForActor,
   resolveLifeStageTable

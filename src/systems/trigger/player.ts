@@ -13,10 +13,10 @@ import {
   getComponent,
   addComponent,
   removeEntity,
-  resolveEntityDisplayName,
   getPlayerEntityId,
   isPlayerEntity
-} from '../../core/ecs.ts';
+} from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getEntityCurrencyBalance, resolveCurrencyConfig, toBaseUnits } from '../currency.system.ts';
 import { applyItemEffect } from '../effects.system.ts';
 import { grantItemToActorInventory } from '../inventory.system.ts';

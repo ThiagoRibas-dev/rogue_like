@@ -10,7 +10,7 @@ import {
   FLUID_KIND_SHIFT,
   FluidKindCode
 } from '../../constants/world_chunk.constants.ts';
-import { getComponent, isPlayerEntity } from '../../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { getMapZBounds, getTileAt, getFluidByteAt, isTileKeyInFov } from '../../map/map_accessor.ts';
 import type {
   AutomapAreaCluster3D,

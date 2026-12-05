@@ -5,7 +5,7 @@
 
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { getPlayerEntityId } from '../../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../../core/ecs/ecs_core.ts';
 import { computeAbilityModifier } from '../../../../rulesets/dnd35e/abilities.ts';
 import {
   applyCharacterCreationToPlayer,

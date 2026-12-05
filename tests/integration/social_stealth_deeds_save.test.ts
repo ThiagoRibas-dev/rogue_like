@@ -5,13 +5,9 @@ import {
   DEITY_FAVOR_CHOSEN_THRESHOLD,
   OPINION_MOD_SECRET_EXPOSED_ID
 } from '../../src/constants/social.constants.ts';
-import {
-  addComponent,
-  createDefaultMemoryComponent,
-  createEntity,
-  getComponent,
-  spawnEntity
-} from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { createDefaultMemoryComponent } from '../../src/core/ecs/ecs_display.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { clearInputQueue } from '../../src/core/input_queue.ts';
 import { deserializeGameState, serializeGameState } from '../../src/core/save.ts';
 import { setTileIdAt } from '../../src/map/map_accessor.ts';

@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  addComponent,
-  createEntity,
-  getComponent,
-  removeComponent,
-  spawnItem
-} from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
 import { confirmPendingSubTargetSelection } from '../../src/rendering/ui/modals/SubTargetPickerModal.tsx';
 import { processApplyIntent } from '../../src/systems/apply.system.ts';
 import { isInvariantTrackActive } from '../../src/systems/invariant_track.system.ts';

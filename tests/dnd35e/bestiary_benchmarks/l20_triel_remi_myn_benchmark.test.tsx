@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { h } from 'preact';
 import renderToString from 'preact-render-to-string';
-import { addComponent, createEntity, getComponent, refreshResourcePools, removeEntity } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs/ecs_core.ts';
+import { refreshResourcePools } from '../../../src/core/ecs/ecs_lifecycle.ts';
 import { PresentationDomain } from '../../../src/core/presentation_queue.ts';
 import { DnD35eQuickcastOverlay } from '../../../src/rendering/ui/cartridges/dnd35e/DnD35eQuickcastOverlay.tsx';
 import { DnD35eSheetAttacksCol } from '../../../src/rendering/ui/cartridges/dnd35e/DnD35eSheetAttacksCol.tsx';

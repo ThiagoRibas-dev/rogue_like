@@ -1,4 +1,4 @@
-import { isPlayerEntity } from './ecs.ts';
+import { isPlayerEntity } from './ecs/ecs_core.ts';
 import {
   ComponentType,
   type EquipmentComponent,

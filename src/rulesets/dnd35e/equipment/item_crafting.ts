@@ -1,4 +1,4 @@
-import { addComponent, getComponent } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { addEntityCurrency } from '../../../systems/currency.system.ts';
 import { advanceWorldTimeBulk } from '../../../systems/world_time_skip.ts';
 import {

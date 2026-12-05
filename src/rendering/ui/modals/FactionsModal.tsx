@@ -4,7 +4,7 @@ import {
   DEFAULT_STANDING_FRIENDLY_THRESHOLD,
   DEFAULT_STANDING_HOSTILE_THRESHOLD
 } from '../../../constants/reputation.constants.ts';
-import { getComponent, getPlayerEntityId } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { ComponentType, type MemoryComponent } from '../../../types/components.types.ts';

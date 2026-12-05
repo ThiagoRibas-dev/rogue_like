@@ -1,5 +1,6 @@
 import type { Verb } from '../../constants/verbs.constants.ts';
-import { getComponent, getEntitiesAtPosition, getPlayerEntityId } from '../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { ComponentType, type FighterComponent, type ItemComponent } from '../../types/components.types.ts';
 import type { GameEvent } from '../../types/events.types.ts';

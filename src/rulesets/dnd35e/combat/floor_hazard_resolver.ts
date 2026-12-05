@@ -1,11 +1,6 @@
-import {
-  addComponent,
-  getComponent,
-  getEntitiesAtPosition,
-  removeComponent,
-  removeEntity,
-  resolveEntityDisplayName
-} from '../../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent, removeEntity } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { queryActiveFieldsAtPosition, spawnField } from '../../../systems/field.system.ts';
 import { appendInteractionFrame, createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';

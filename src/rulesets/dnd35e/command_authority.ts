@@ -4,7 +4,7 @@
  */
 
 import { CanonicalMoodTier, RelationshipAxisKey } from '../../constants/personality.constants.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { evaluateCommandAuthorityMatrix } from '../../systems/companion_commands.system.ts';
 import { classifyMoodTier } from '../../systems/psychology/thoughts.system.ts';
 import { getDirectedSocialEdge } from '../../systems/social/social_graph.system.ts';

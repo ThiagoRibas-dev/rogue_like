@@ -1,12 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  addComponent,
-  collectOwnedEntityIds,
-  createEntity,
-  getComponent,
-  moveToLimbo,
-  tickControllerLinksAndOverlays
-} from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent } from '../../../src/core/ecs/ecs_core.ts';
+import { tickControllerLinksAndOverlays } from '../../../src/core/ecs/ecs_lifecycle.ts';
+import { collectOwnedEntityIds } from '../../../src/core/ecs/ecs_ownership.ts';
+import { moveToLimbo } from '../../../src/core/ecs/ecs_world_limbo.ts';
 import { pruneOrphanEntities } from '../../../src/core/save.ts';
 import { buildGameState, loadCampaignFromDisk } from '../../_helpers/fixtures.ts';
 import {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, getComponent, getPlayerEntityId, removeComponent, spawnEntity } from '../../../src/core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId, removeComponent } from '../../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../../src/core/ecs/ecs_spawner.ts';
 import { setTileIdAt } from '../../../src/map/map_accessor.ts';
 import { buildTacticalViewportData } from '../../../src/rendering/tactical_snapshot.ts';
 import { buildViewportSnapshot } from '../../../src/rendering/viewport_snapshot.ts';

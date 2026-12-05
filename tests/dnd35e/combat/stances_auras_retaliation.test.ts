@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { ComponentType } from '../../../src/types/components.types.ts';
 import type { GameState } from '../../../src/types/game-state.types.ts';
-import { createEntity, addComponent } from '../../../src/core/ecs.ts';
+import { createEntity, addComponent } from '../../../src/core/ecs/ecs_core.ts';
 import { buildGameState, loadCampaignFromDisk } from '../../_helpers/fixtures.ts';
 import {
   toggleConsoleStanceGroup,

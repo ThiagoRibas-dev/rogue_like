@@ -1,4 +1,4 @@
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { DeedReactionRule } from '../../types/campaign/social.ts';
 import {

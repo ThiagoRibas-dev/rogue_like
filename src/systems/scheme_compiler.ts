@@ -1,7 +1,7 @@
 import type { GameState, EntityId } from '../types/game-state.types.ts';
 import type { CampaignData, PhaseBlock } from '../types/campaign.types.ts';
 import { ComponentType, type SchemeComponent } from '../types/components.types.ts';
-import { addComponent } from '../core/ecs.ts';
+import { addComponent } from '../core/ecs/ecs_core.ts';
 import { rng } from '../core/rng.ts';
 
 /**

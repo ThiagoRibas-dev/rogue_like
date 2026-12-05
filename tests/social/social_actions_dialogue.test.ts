@@ -10,7 +10,8 @@ import {
   PROCEDURAL_HUB_SOCIAL_NODE_ID
 } from '../../src/constants/social.constants.ts';
 import { processSelectDialogueOptionIntent } from '../../src/actions/dialogue.actions.ts';
-import { addComponent, getComponent, spawnEntity } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { computeClassicEffectiveStats } from '../../src/rulesets/classic/classic_stats.ts';
 import { evaluateDnD35eEntityDAG } from '../../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
 import {

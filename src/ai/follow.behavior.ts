@@ -1,4 +1,4 @@
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { computeHpaStepForActor } from './pathfinding_hpa.ts';
 import { processMoveIntent } from '../systems/movement.system.ts';
 import { computeRectDistanceTiles } from '../systems/movement_footprint.ts';

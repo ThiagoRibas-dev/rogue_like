@@ -1,4 +1,5 @@
-import { addComponent, getComponent, removeComponent, removeEntity, resolveEntityDisplayName } from '../core/ecs.ts';
+import { addComponent, getComponent, removeComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,

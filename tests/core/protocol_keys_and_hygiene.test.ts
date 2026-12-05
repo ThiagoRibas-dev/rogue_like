@@ -5,7 +5,7 @@ import { buildItemAbilityEffectId, buildPoolEffectId, buildSpeakCreatureTypeTag,
 import { doesAttackBypassDR, mitigateIncomingDamage } from '../../src/rulesets/dnd35e/combat/damage_vitality.ts';
 import { buildBypassTag, buildNaturalLimbMagicTag, buildNaturalLimbTag, DR_BYPASS_KEY, hasBypassTag, normalizeBypassTag, DND35E_ALIGNMENT_TAG, DND35E_ARMOR_TAG, DND35E_CREATURE_TYPE_TAG, DND35E_FEATURE_TAG, DND35E_LOAD_TAG, DND35E_STATUS_TAG, DND35E_SUBTYPE_TAG, DND35E_TRAIT_TAG, VALID_DND35E_ALIGNMENT_TAGS, VALID_DND35E_ARMOR_TAGS, VALID_DND35E_LOAD_TAGS, VALID_DND35E_TRAIT_TAGS, VALID_DR_BYPASS_KEYS } from '../../src/rulesets/dnd35e/constants/protocol_keys.constants.ts';
 import { applyMaterialPhysics } from '../../src/rulesets/dnd35e/equipment/special_materials.ts';
-import { addComponent, createEntity, getComponent, removeEntity } from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../src/core/ecs/ecs_core.ts';
 import { hydrateRaceAsArchetype } from '../../src/rulesets/dnd35e/archetype/race_hydrator.ts';
 import { applyCharacterCreationToPlayer, applyLevelUpToActor, type CharacterCreationDraft } from '../../src/rulesets/dnd35e/character_builder.ts';
 import { advanceMonsterByHitDice } from '../../src/rulesets/dnd35e/creature_advancement.ts';
@@ -115,7 +115,7 @@ describe('M194.2 Protocol Key Registries & DR Bypass Normalization', () => {
 
   test('Audit Fixes: Adamantine object smashing bypasses hardness < 20 and physical-damage spells bypass DR X/-', async () => {
     const { buildGameState, loadCampaignFromDisk } = await import('../_helpers/fixtures.ts');
-    const { addComponent, createEntity, getComponent } = await import('../../src/core/ecs.ts');
+    const { addComponent, createEntity, getComponent } = await import('../../src/core/ecs/ecs_core.ts');
     const { processEquipItemIntent } = await import('../../src/systems/inventory/equipment_slots.ts');
     const { processDnD35eDamage, resolveDnD35eMeleeAttack } = await import('../../src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts'
     );

@@ -7,14 +7,10 @@ import {
 } from '../../src/constants/reputation.constants.ts';
 import { CURRENT_SAVE_SCHEMA_VERSION } from '../../src/constants/save.constants.ts';
 import { DEED_TAG } from '../../src/constants/social.constants.ts';
-import {
-  addComponent,
-  createDefaultMemoryComponent,
-  getComponent,
-  removeComponent,
-  spawnEntity,
-  spawnItem
-} from '../../src/core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../../src/core/ecs/ecs_core.ts';
+import { createDefaultMemoryComponent } from '../../src/core/ecs/ecs_display.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { clearInputQueue } from '../../src/core/input_queue.ts';
 import { PresentationDomain } from '../../src/core/presentation_queue.ts';
 import { deserializeGameState, IncompatibleSaveVersionError, serializeGameState } from '../../src/core/save.ts';

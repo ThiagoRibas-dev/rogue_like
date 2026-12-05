@@ -1,5 +1,7 @@
 import { CAVE_IN_CRUSH_DAMAGE, MAX_SUPPORT_SPAN_TILES } from '../constants/world_chunk.constants.ts';
-import { addComponent, getComponent, getEntitiesAtPosition, spawnItem } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { spawnItem } from '../core/ecs/ecs_item_promoter.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getMapZBounds, getTileDefAt, getTileIdAt, isInMapBounds, isMultiZMap, setTileIdAt } from './map_accessor.ts';
 import { resolveGravityForEntity } from '../systems/gravity.system.ts';
 import { addMessage, MessageLogCategory } from '../systems/message.system.ts';

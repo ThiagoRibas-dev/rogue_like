@@ -3,7 +3,10 @@ import {
   EDGE_ARROW_SPRITE_IDS,
   type EdgeTransitionDirection
 } from '../../constants/display.constants.ts';
-import { addComponent, createEntity, spawnEntity, spawnItem, withEcsBatchState } from '../../core/ecs.ts';
+import { withEcsBatchState } from '../../core/ecs/ecs_batch.ts';
+import { addComponent, createEntity } from '../../core/ecs/ecs_core.ts';
+import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
 import { generateArea } from '../../map/generator.ts';
 import { getTileIdAt, isInMapBounds } from '../../map/map_accessor.ts';
 import type { AreaConnection } from '../../types/campaign.types.ts';

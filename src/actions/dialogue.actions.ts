@@ -1,4 +1,4 @@
-import { addComponent, getComponent } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import { ComponentType, type MemoryComponent } from '../types/components.types.ts';
 import { GameEventType, type DialogueSelectedEvent } from '../types/events.types.ts';
 import type { GameState } from '../types/game-state.types.ts';

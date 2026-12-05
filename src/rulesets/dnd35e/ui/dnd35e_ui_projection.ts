@@ -4,7 +4,7 @@
  * into unified Tier 1 Console UI models without hardcoded showcase data.
  */
 
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
 import { formatTurnDurationCompact } from '../../../utils/duration.ts';
 import { DND35E_DEFAULT_WORLD_CLOCK_CONFIG } from '../world_clock.ts';

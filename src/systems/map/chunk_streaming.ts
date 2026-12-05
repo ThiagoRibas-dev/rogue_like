@@ -10,13 +10,9 @@ import {
   resolveDefaultChunkScopeKey,
   saveWorldChunkDelta
 } from '../../core/chunk_store.ts';
-import {
-  collectOwnedEntityIds,
-  getComponent,
-  isPlayerEntity,
-  patchSpatialIndexInPlace,
-  shouldControlledEntityFollowAcrossAreas
-} from '../../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
+import { collectOwnedEntityIds, shouldControlledEntityFollowAcrossAreas } from '../../core/ecs/ecs_ownership.ts';
+import { patchSpatialIndexInPlace } from '../../core/ecs/ecs_spatial.ts';
 import {
   buildChunkSynthesisParams,
   type ChunkSynthesisParams,

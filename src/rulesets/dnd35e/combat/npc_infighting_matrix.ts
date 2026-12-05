@@ -14,7 +14,7 @@ import {
   CanonicalMoodTier,
   FacetBindingKey
 } from '../../../constants/personality.constants.ts';
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { ComponentType, type MemoryComponent } from '../../../types/components.types.ts';
 import type { GameState } from '../../../types/game-state.types.ts';
 import type { NpcFriendlyFireInfightingContext } from '../../../types/ruleset.types.ts';

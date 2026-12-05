@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, createEntity, getComponent } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent } from '../../../src/core/ecs/ecs_core.ts';
 import { spellBehavior } from '../../../src/ai/spell.behavior.ts';
 import { processTraps } from '../../../src/systems/trigger/systemic.ts';
 import {

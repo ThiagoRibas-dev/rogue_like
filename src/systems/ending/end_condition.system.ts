@@ -1,5 +1,6 @@
 import { DEFAULT_DEFEAT_ENDING_ID, DEFAULT_VOLUNTARY_RETIREMENT_ENDING_ID } from '../../constants/ending.constants.ts';
-import { getComponent, getPlayerEntityId, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import {
   ComponentType,

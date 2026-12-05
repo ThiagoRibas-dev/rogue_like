@@ -16,15 +16,9 @@ import {
 } from '../../src/constants/friendly_fire.constants.ts';
 import { CanonicalMentalBreakKind, CanonicalMoodTier, ThoughtSlot } from '../../src/constants/personality.constants.ts';
 import { OPINION_MOD_FRIENDLY_FIRE_ID } from '../../src/constants/social.constants.ts';
-import {
-  addComponent,
-  createEntity,
-  getComponent,
-  getPlayerEntityId,
-  removeEntity,
-  spawnEntity,
-  spawnItem
-} from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, getPlayerEntityId, removeEntity } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { applyIntentWithCost } from '../../src/core/loop/intent_cost_resolver.ts';
 import { initRNG } from '../../src/core/rng.ts';
 import { buildDefaultValueForZodSchema } from '../../src/rendering/ui/editor/forms/zod_form_helpers.ts';

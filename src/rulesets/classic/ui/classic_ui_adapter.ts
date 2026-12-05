@@ -4,7 +4,8 @@
  * `StatusEffects`, `Tags`) into unified Tier 1 Console UI models using the `'retro-crt'` skin.
  */
 
-import { getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { formatCurrency, resolveCurrencyConfig } from '../../../systems/currency.system.ts';
 import {
   ComponentType,

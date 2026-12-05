@@ -8,7 +8,9 @@ import {
   PROPERTY_TAX_CYCLE_DAYS,
   TAX_DELINQUENCY_CYCLE_THRESHOLD
 } from '../../src/constants/settlement.constants.ts';
-import { addComponent, getComponent, getPlayerEntityId, spawnEntity, spawnItem } from '../../src/core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import {
   deserializeGameState,
   IncompatibleSaveVersionError,

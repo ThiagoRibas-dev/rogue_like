@@ -3,7 +3,8 @@ import {
   DEFAULT_FEET_PER_Z_LEVEL,
   MAX_FALL_DISTANCE_Z
 } from '../constants/world_chunk.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getMapZBounds, getTileDefAt, isInMapBounds, isMultiZMap } from '../map/map_accessor.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {

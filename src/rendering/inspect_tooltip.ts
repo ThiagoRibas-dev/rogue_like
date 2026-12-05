@@ -1,4 +1,6 @@
-import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName, getPlayerEntityId } from '../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getHoverState } from '../core/hover_state.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { getEffectiveWorldClockConfig } from '../systems/world_clock.system.ts';

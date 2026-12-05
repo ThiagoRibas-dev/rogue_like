@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { PLACE_TAG_HOME, PLACE_TAG_SHRINE, ScheduleActivityKind } from '../../src/constants/schedule.constants.ts';
-import { addComponent, getComponent, getPlayerEntityId, spawnEntity } from '../../src/core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { serializeGameState, type SerializedSavePayload } from '../../src/core/save.ts';
 import { isTileKeyInFov } from '../../src/map/map_accessor.ts';
 import { getAreaPlaceAnchors } from '../../src/systems/labor/job_blackboard.ts';

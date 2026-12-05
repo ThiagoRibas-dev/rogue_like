@@ -4,7 +4,7 @@
  * with pluggable refresh policies (`random_draw_auto_refresh`, `action_recovery`, `encounter_once`).
  */
 
-import { addComponent, getComponent } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import { rng } from '../core/rng.ts';
 import {
   ComponentType,

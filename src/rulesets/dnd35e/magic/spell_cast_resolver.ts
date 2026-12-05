@@ -5,13 +5,10 @@
  */
 
 import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
-import {
-  addComponent,
-  consumeResourcePool,
-  getComponent,
-  getEntitiesAtPosition,
-  resolveEntityDisplayName
-} from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';

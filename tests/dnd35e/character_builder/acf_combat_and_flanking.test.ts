@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, createEntity, getComponent } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent } from '../../../src/core/ecs/ecs_core.ts';
 import { dispatchAction } from '../../../src/actions/action.registry.ts';
 import { runActorMovementStep, runActorTurnStart } from '../../../src/systems/lifecycle.system.ts';
 import { applyStatusEffect } from '../../../src/systems/status-effect.system.ts';

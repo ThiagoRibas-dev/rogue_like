@@ -1,4 +1,5 @@
-import { getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { createInteractionChain } from '../../../systems/interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';

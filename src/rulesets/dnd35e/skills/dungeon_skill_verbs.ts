@@ -1,10 +1,6 @@
-import {
-  addComponent,
-  getComponent,
-  getEntitiesAtPosition,
-  removeComponent,
-  resolveEntityDisplayName
-} from '../../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { SLEEPING_STATUS_ID } from '../../../systems/rest.system.ts';
 import { neutralizePendingSecondaryStatuses } from '../../../systems/status-effect.system.ts';

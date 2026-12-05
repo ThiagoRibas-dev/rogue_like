@@ -7,7 +7,7 @@ import {
   type FactionComponent,
   type TemplateComponent
 } from '../types/components.types.ts';
-import { getComponent, addComponent } from '../core/ecs.ts';
+import { getComponent, addComponent } from '../core/ecs/ecs_core.ts';
 import {
   GameEventType,
   type GameEvent,

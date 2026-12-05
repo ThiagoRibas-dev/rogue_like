@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
-import { getPlayerEntityId } from '../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { inputScopeManager } from '../../../core/input/input_scope_manager.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { UIMode } from '../../../types/game-state.types.ts';

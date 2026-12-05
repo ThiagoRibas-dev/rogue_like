@@ -1,11 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { BOND_ROLE_TAG_KIN } from '../../src/constants/social.constants.ts';
 import { DEED_TAG } from '../../src/constants/social.constants.ts';
-import {
-  addComponent,
-  createDefaultMemoryComponent,
-  getComponent
-} from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { createDefaultMemoryComponent } from '../../src/core/ecs/ecs_display.ts';
 import { clearInputQueue } from '../../src/core/input_queue.ts';
 import { evaluateDnD35eEntityDAG } from '../../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
 import { resolveTypedModifiersWithBreakdown } from '../../src/rulesets/dnd35e/modifiers/stacking_engine.ts';

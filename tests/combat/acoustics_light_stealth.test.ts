@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { DEFAULT_AUTO_PAUSE_SETTINGS } from '../../src/constants/autopause.constants.ts';
 import { detectAutoPauseSignals, resetAutoPauseTracking } from '../../src/core/auto_pause_signals.ts';
-import { addComponent, getComponent, spawnEntity, spawnItem } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { setTileIdAt } from '../../src/map/map_accessor.ts';
 import { computeActorTacticalLandSpeedFt } from '../../src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts';
 import {

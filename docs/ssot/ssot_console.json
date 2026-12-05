@@ -754,41 +754,65 @@
       "Do not duplicate or bypass exports from src/core/campaign_store.ts."
     ]
   },
-  "src/core/ecs.ts": {
+  "src/core/ecs/ecs_chunk_storage.ts": {
     "domain": "Core Console: ECS, Loop, RNG & Loader",
     "tier": "tier1_console",
-    "responsibility": "Facade re-exporting ECS core primitives, spawning, lifecycle, and query systems.",
-    "canonicalEntryPoints": [],
+    "responsibility": "Low-level COW helpers over evictedChunkEntities dormant streaming chunk cold storage (visit, find, map, update, scrub-on-delete, extract, insert).",
+    "canonicalEntryPoints": [
+      "DormantChunkMatch",
+      "scrubRemovedChildIdsFromComponents",
+      "forEachDormantChunkEntity",
+      "findDormantChunkEntity",
+      "mapDormantChunkEntitiesInGrid",
+      "updateDormantChunkEntityInGrid",
+      "removeDormantChunkEntitiesFromGrid",
+      "extractDormantChunkRecordFromGrid",
+      "insertDormantChunkRecordIntoGrid"
+    ],
     "ownershipBoundary": {
-      "includes": "Coordinating facade and primary orchestration exports declared directly in src/core/ecs.ts.",
-      "excludes": "Underlying primitive symbols re-exported from leaf modules (e.g. src/core/ecs/ecs_core.ts)."
+      "includes": "Pure implementation and exports for src/core/ecs/ecs_chunk_storage.ts.",
+      "excludes": "Multi-bucket GameState traversal, ownership closure resolution, or spatial indexing."
     },
     "antiPatterns": [
-      "Do not duplicate or bypass exports from src/core/ecs.ts."
+      "Never scan raw ChunkedWorldGrid.evictedChunkEntities manually in systems; delegate to ecs_chunk_storage.ts."
     ]
   },
   "src/core/ecs/ecs_core.ts": {
     "domain": "Core Console: ECS, Loop, RNG & Loader",
     "tier": "tier1_console",
-    "responsibility": "Core entity lifecycle, component store, spatial index, query operations, player lookup SPOCs, and canonical Name->ID->Icon entity display name resolution.",
+    "responsibility": "Active-floor entity lifecycle, component store, active entity queries, and player lookup SPOCs.",
     "canonicalEntryPoints": [
       "createEntity",
-      "updateSpatialIndex",
       "addComponent",
       "removeComponent",
       "getComponent",
       "queryEntities",
       "removeEntity",
       "isPlayerEntity",
-      "getPlayerEntityId",
-      "resolveEntityDisplayName"
+      "getPlayerEntityId"
     ],
     "ownershipBoundary": {
       "includes": "Pure implementation and exports for src/core/ecs/ecs_core.ts.",
-      "excludes": "External state mutation or unrelated subsystem logic."
+      "excludes": "Spatial index maintenance (ecs_spatial.ts), display naming (ecs_display.ts), or dormant bucket mutation (ecs_world_storage.ts)."
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/core/ecs/ecs_core.ts."
+    ]
+  },
+  "src/core/ecs/ecs_display.ts": {
+    "domain": "Core Console: ECS, Loop, RNG & Loader",
+    "tier": "tier1_console",
+    "responsibility": "Canonical 5-bucket entity display name resolution (Name -> ID -> Icon -> fallback) and default MemoryComponent factory.",
+    "canonicalEntryPoints": [
+      "resolveEntityDisplayName",
+      "createDefaultMemoryComponent"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/core/ecs/ecs_display.ts.",
+      "excludes": "Component storage mutation or UI rendering."
+    },
+    "antiPatterns": [
+      "Do not duplicate entity name fallback logic outside resolveEntityDisplayName."
     ]
   },
   "src/core/ecs/ecs_item_promoter.ts": {
@@ -810,21 +834,57 @@
   "src/core/ecs/ecs_lifecycle.ts": {
     "domain": "Core Console: ECS, Loop, RNG & Loader",
     "tier": "tier1_console",
-    "responsibility": "Ownership traversal, limbo movement, controller link ticking, and resource pool management.",
+    "responsibility": "Controller link & overlay duration ticking, suppressed equipment restoration, and resource pool consumption/refreshing.",
     "canonicalEntryPoints": [
-      "collectOwnedEntityIds",
+      "restoreSuppressedEquipmentSlots",
       "tickEntityItemOverlays",
       "tickControllerLinksAndOverlays",
       "consumeResourcePool",
-      "refreshResourcePools",
-      "moveToLimbo"
+      "refreshResourcePools"
     ],
     "ownershipBoundary": {
       "includes": "Pure implementation and exports for src/core/ecs/ecs_lifecycle.ts.",
-      "excludes": "External state mutation or unrelated subsystem logic."
+      "excludes": "Ownership closure traversal (ecs_ownership.ts) or limbo migration (ecs_world_limbo.ts)."
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/core/ecs/ecs_lifecycle.ts."
+    ]
+  },
+  "src/core/ecs/ecs_ownership.ts": {
+    "domain": "Core Console: ECS, Loop, RNG & Loader",
+    "tier": "tier1_console",
+    "responsibility": "5-bucket recursive ownership closure traversal, declarative cross-area follower rules, and dormant chunk companion partitioning.",
+    "canonicalEntryPoints": [
+      "ExtraEntityRefCollector",
+      "CollectOwnedOptions",
+      "shouldControlledEntityFollowAcrossAreas",
+      "collectOwnedEntityIds",
+      "partitionDormantChunkOwnedByFollowers"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/core/ecs/ecs_ownership.ts.",
+      "excludes": "Active relocation or deletion mutations across GameState."
+    },
+    "antiPatterns": [
+      "Never write manual Inventory/Equipment/Shop/ControllerLink ownership traversals outside ecs_ownership.ts."
+    ]
+  },
+  "src/core/ecs/ecs_spatial.ts": {
+    "domain": "Core Console: ECS, Loop, RNG & Loader",
+    "tier": "tier1_console",
+    "responsibility": "Ruleset-agnostic 3D multi-tile spatialIndex incremental patching, full rebuild, and position lookup.",
+    "canonicalEntryPoints": [
+      "patchSpatialIndexInPlace",
+      "patchSpatialIndexForEntity",
+      "updateSpatialIndex",
+      "getEntitiesAtPosition"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/core/ecs/ecs_spatial.ts.",
+      "excludes": "Component store writes or cross-area entity migration."
+    },
+    "antiPatterns": [
+      "Do not hand-code 2D spatialIndex array mutations outside ecs_spatial.ts."
     ]
   },
   "src/core/ecs/ecs_spawner_equipment.ts": {
@@ -847,16 +907,82 @@
   "src/core/ecs/ecs_spawner.ts": {
     "domain": "Core Console: ECS, Loop, RNG & Loader",
     "tier": "tier1_console",
-    "responsibility": "Template spawning, item instancing, and entity promotion logic.",
+    "responsibility": "Template-driven actor and world feature spawning orchestration.",
     "canonicalEntryPoints": [
       "spawnEntity"
     ],
     "ownershipBoundary": {
-      "includes": "Coordinating facade and primary orchestration exports declared directly in src/core/ecs/ecs_spawner.ts.",
-      "excludes": "Underlying primitive symbols re-exported from leaf modules (e.g. src/core/ecs/ecs_item_promoter.ts)."
+      "includes": "Pure implementation and exports for src/core/ecs/ecs_spawner.ts.",
+      "excludes": "Item spawning/promotion (ecs_item_promoter.ts) and equipment layout helpers (ecs_spawner_equipment.ts)."
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/core/ecs/ecs_spawner.ts."
+    ]
+  },
+  "src/core/ecs/ecs_world_limbo.ts": {
+    "domain": "Core Console: ECS, Loop, RNG & Loader",
+    "tier": "tier1_console",
+    "responsibility": "Persistent limbo storage transitions (moveToLimbo) and coordinate-preserving wake-up into the active floor (wakeEntityIntoActiveArea).",
+    "canonicalEntryPoints": [
+      "moveToLimbo",
+      "wakeEntityIntoActiveArea"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/core/ecs/ecs_world_limbo.ts.",
+      "excludes": "Arbitrary cross-area relocation policies (delegated to ecs_world_relocation.ts)."
+    },
+    "antiPatterns": [
+      "Do not move entities to or from persistentEntities manually; delegate to ecs_world_limbo.ts or ecs_world_relocation.ts."
+    ]
+  },
+  "src/core/ecs/ecs_world_relocation.ts": {
+    "domain": "Core Console: ECS, Loop, RNG & Loader",
+    "tier": "tier1_console",
+    "responsibility": "Guarded cross-bucket relocation (persistent, active_evicted, area, area_evicted -> active) with explicit position normalization and child guards.",
+    "canonicalEntryPoints": [
+      "RelocatePositionPolicy",
+      "RelocateEntityOptions",
+      "RelocateEntityResult",
+      "relocateEntityToActiveArea"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/core/ecs/ecs_world_relocation.ts.",
+      "excludes": "Limbo archival (ecs_world_limbo.ts) or whole-world entity deletion (ecs_world_removal.ts)."
+    },
+    "antiPatterns": [
+      "Never extract entities manually from persistentEntities, areas, or evictedChunkEntities into active state; use relocateEntityToActiveArea."
+    ]
+  },
+  "src/core/ecs/ecs_world_removal.ts": {
+    "domain": "Core Console: ECS, Loop, RNG & Loader",
+    "tier": "tier1_console",
+    "responsibility": "Atomic copy-on-write batch deletion of entity IDs across all 5 world storage buckets with spatial index and dormant pointer cleanup.",
+    "canonicalEntryPoints": [
+      "removeEntityFromWorld"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/core/ecs/ecs_world_removal.ts.",
+      "excludes": "Ownership closure discovery (handled upstream via ecs_ownership.ts) or single-bucket active removal (ecs_core.ts)."
+    },
+    "antiPatterns": [
+      "Never write multi-bucket delete loops in systems; pass entity IDs to removeEntityFromWorld."
+    ]
+  },
+  "src/core/ecs/ecs_world_traversal.ts": {
+    "domain": "Core Console: ECS, Loop, RNG & Loader",
+    "tier": "tier1_console",
+    "responsibility": "Unified 5-bucket read-only visitation, short-circuit predicate checks, and copy-on-write component mapping across active, persistent, area, and evicted chunk stores.",
+    "canonicalEntryPoints": [
+      "mapAllWorldEntityComponents",
+      "forEachWorldEntity",
+      "someWorldEntityComponents"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/core/ecs/ecs_world_traversal.ts.",
+      "excludes": "Single-entity lookups (ecs_world_storage.ts) or entity removal (ecs_world_removal.ts)."
+    },
+    "antiPatterns": [
+      "Do not write parallel 5-bucket traversal loops in save.ts, rivalry, or social systems; route through ecs_world_traversal.ts."
     ]
   },
   "src/core/game-loop.ts": {
@@ -8561,23 +8687,21 @@
   "src/core/ecs/ecs_world_storage.ts": {
     "domain": "Core Console: ECS, Loop, RNG & Loader",
     "tier": "tier1_console",
-    "responsibility": "Centralized Tier 1 ECS World-Storage SPOC providing 5-bucket entity lookup, component inspection, copy-on-write mutation, world-wide traversal, and dormant-to-active wake-up across active, persistent, dormant area, and evicted streaming chunks.",
+    "responsibility": "Centralized Tier 1 ECS World-Storage SPOC providing 5-bucket entity lookup, ID collision detection, component inspection, and single-entity copy-on-write mutation with dormant spatial index sync.",
     "canonicalEntryPoints": [
       "WorldStorageBucket",
       "WorldEntityLocation",
       "locateEntityInWorld",
+      "isEntityIdInUse",
       "getWorldEntityComponent",
-      "updateEntityComponentsInWorld",
-      "mapAllWorldEntityComponents",
-      "someWorldEntityComponents",
-      "wakeEntityIntoActiveArea"
+      "updateEntityComponentsInWorld"
     ],
     "ownershipBoundary": {
-      "includes": "All 5-bucket cross-world entity location, component reading/mutation, and evicted chunk / persistent entity wake-up.",
-      "excludes": "Per-turn active-area query hot loops (owned by ecs_core.ts)."
+      "includes": "All 5-bucket cross-world entity location, ID occupancy checks, and single-entity component reading/mutation.",
+      "excludes": "Whole-world traversal (ecs_world_traversal.ts), removal (ecs_world_removal.ts), relocation (ecs_world_relocation.ts), and active-floor hot loops (ecs_core.ts)."
     },
     "antiPatterns": [
-      "Never implement ad-hoc 3-bucket entity lookup loops in feature systems; always delegate to ecs_world_storage.ts."
+      "Never implement ad-hoc 3-bucket or 5-bucket entity lookup loops in feature systems; always delegate to ecs_world_storage.ts."
     ]
   },
   "src/types/ending.types.ts": {

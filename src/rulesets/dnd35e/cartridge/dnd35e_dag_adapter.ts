@@ -1,6 +1,6 @@
 import { DEFAULT_RENOWN_SKILL_MODIFIERS, type RenownTierSkillBonus } from '../../../constants/reputation.constants.ts';
 import { MOOD_BREAKING_MORALE_PENALTY, MOOD_ECSTATIC_MORALE_BONUS } from '../../../constants/personality.constants.ts';
-import { getComponent, isPlayerEntity } from '../../../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
 import { computeActorWantedSummary } from '../../../systems/crime.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {

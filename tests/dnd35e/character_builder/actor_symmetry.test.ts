@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { getComponent, spawnEntity } from '../../../src/core/ecs.ts';
+import { getComponent } from '../../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../../src/core/ecs/ecs_spawner.ts';
 import {
   ComponentType,
   type EquipmentComponent,

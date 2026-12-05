@@ -6,7 +6,7 @@ import {
 } from '../constants/personality.constants.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ApplyIntent } from '../types/intents/interaction.intents.ts';
-import { getComponent, getPlayerEntityId } from '../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { ComponentType } from '../types/components.types.ts';
 import type { MemoryComponent } from '../types/components.types.ts';

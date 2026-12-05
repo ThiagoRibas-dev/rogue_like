@@ -3,7 +3,7 @@ import { createToggleInspectAction } from '../../actions/inspect.actions.ts';
 import { createToggleTargetingAction } from '../../actions/targeting.actions.ts';
 import { type GameState, UIMode } from '../../types/game-state.types.ts';
 import type { InputScopeId, KeyChord } from '../../types/input.types.ts';
-import { getPlayerEntityId } from '../ecs.ts';
+import { getPlayerEntityId } from '../ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../game-loop.ts';
 import { getIsPlayingReplay } from '../replay.ts';
 import { getCommandBindings } from '../settings.ts';

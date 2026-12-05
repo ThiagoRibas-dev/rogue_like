@@ -6,13 +6,10 @@
  */
 
 import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
-import {
-  addComponent,
-  consumeResourcePool,
-  getComponent,
-  getEntitiesAtPosition,
-  resolveEntityDisplayName
-} from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';

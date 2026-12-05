@@ -4,7 +4,7 @@
  * atop Tier 1 Console rest safety & bulk time progression primitives.
  */
 
-import { addComponent } from '../../../core/ecs.ts';
+import { addComponent } from '../../../core/ecs/ecs_core.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { evaluateActorRestSafety } from '../../../systems/rest.system.ts';
 import { advanceWorldTimeBulk } from '../../../systems/world_time_skip.ts';

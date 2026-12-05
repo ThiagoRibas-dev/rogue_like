@@ -1,6 +1,7 @@
 import * as ROT from 'rot-js';
 import { MAX_FOV_Z_RANGE } from '../constants/world_chunk.constants.ts';
-import { getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { ComponentType, type FieldComponent, type TagsComponent } from '../types/components.types.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import { getBresenhamLine3D } from '../utils/grid.ts';

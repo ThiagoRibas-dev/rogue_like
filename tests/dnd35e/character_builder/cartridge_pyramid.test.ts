@@ -79,7 +79,8 @@ import {
 } from '../../../src/rulesets/dnd35e/srd_registry.ts';
 import { getDnD35SystemContent } from '../../../src/rulesets/dnd35e/types/dnd35e_system.types.ts';
 import { buildGameState, loadCampaignFromDisk } from '../../_helpers/fixtures.ts';
-import { queryEntities, spawnEntity, getComponent } from '../../../src/core/ecs.ts';
+import { queryEntities, getComponent } from '../../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../../src/core/ecs/ecs_spawner.ts';
 import { ComponentType } from '../../../src/types/components.types.ts';
 import { processMeleeAttackIntent } from '../../../src/systems/combat.system.ts';
 import { processDamageSystem } from '../../../src/systems/damage.system.ts';

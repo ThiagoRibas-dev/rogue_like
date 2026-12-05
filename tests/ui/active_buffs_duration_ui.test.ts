@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { addComponent, getComponent, spawnEntity, spawnItem, getPlayerEntityId } from '../../src/core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { detectAutoPauseSignals } from '../../src/core/auto_pause_signals.ts';
 import { DEFAULT_AUTO_PAUSE_SETTINGS } from '../../src/constants/autopause.constants.ts';
 import { buildInspectTooltip } from '../../src/rendering/inspect_tooltip.ts';

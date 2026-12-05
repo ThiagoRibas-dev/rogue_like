@@ -1,5 +1,5 @@
 import { DEFAULT_GAMBIT_HP_THRESHOLD_PERCENT } from '../constants/command_authority.constants.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { toMapTileKey } from '../map/map_accessor.ts';
 import { resolveActorCommandAuthorityProfile, updateControllerLink } from '../systems/companion_commands.system.ts';
 import {

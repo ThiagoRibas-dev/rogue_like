@@ -9,7 +9,7 @@ import { applyViewportResize } from '../../src/core/session_controller.ts';
 import { consumeDirtyDomains, PresentationDomain } from '../../src/core/presentation_queue.ts';
 import { DEFAULT_VIEWPORT_TILE_HEIGHT_PERCENT } from '../../src/constants/display.constants.ts';
 import { getCameraOffset } from '../../src/rendering/camera.ts';
-import { addComponent, queryEntities } from '../../src/core/ecs.ts';
+import { addComponent, queryEntities } from '../../src/core/ecs/ecs_core.ts';
 import { ComponentType } from '../../src/types/components.types.ts';
 
 describe('Canvas Mount & Fog Overlay Lifecycle', () => {

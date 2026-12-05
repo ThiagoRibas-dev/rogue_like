@@ -5,7 +5,7 @@
  * Tier 1 Console UI models (`UICharacterSheetModel`, `UIInventoryModel`, `UIHotbarModel`).
  */
 
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import {
   ComponentType,
   type EquipmentComponent,

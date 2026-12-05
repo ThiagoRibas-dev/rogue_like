@@ -6,7 +6,8 @@ import {
   type ActiveStatusEffect,
   type StatusEffectPolarity
 } from '../types/components.types.ts';
-import { getComponent, addComponent, removeComponent, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
+import { getComponent, addComponent, removeComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 
 import { getRuleset } from '../rulesets/registry.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';

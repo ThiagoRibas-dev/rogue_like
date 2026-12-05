@@ -10,7 +10,7 @@ import {
   RTWP_MS_PER_100_DURATION
 } from '../../constants/scheduler.constants.ts';
 import { ALERT_CRITICAL_HP_RATIO, ALERT_LOW_HP_RATIO } from '../../constants/ui.constants.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../core/game-loop.ts';
 import { setHoveredTile } from '../../core/hover_state.ts';
 import { hasPendingIntents } from '../../core/input_queue.ts';

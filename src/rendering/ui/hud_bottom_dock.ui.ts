@@ -5,7 +5,7 @@
 
 import { createApplyAction } from '../../actions/interaction.actions.ts';
 import { QUICK_BELT_SLOT_COUNT } from '../../constants/ui.constants.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../core/game-loop.ts';
 import { markDomainDirty, PresentationDomain } from '../../core/presentation_queue.ts';
 import {

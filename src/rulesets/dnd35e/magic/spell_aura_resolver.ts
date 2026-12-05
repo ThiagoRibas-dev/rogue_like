@@ -1,4 +1,4 @@
-import { addComponent, getComponent } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import type { ConsoleStanceGroupOption } from '../../../systems/stance.system.ts';

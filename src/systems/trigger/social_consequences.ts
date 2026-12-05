@@ -6,7 +6,7 @@ import type { ConsequenceAction } from '../../types/trigger.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
 import type { MemoryComponent, FactionComponent } from '../../types/components.types.ts';
 import type { ApplyIntentTarget } from '../../types/intents/interaction.intents.ts';
-import { getComponent, addComponent, getPlayerEntityId } from '../../core/ecs.ts';
+import { getComponent, addComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
 import { rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { resolveDialogueTree, startDialogue } from '../dialogue.system.ts';

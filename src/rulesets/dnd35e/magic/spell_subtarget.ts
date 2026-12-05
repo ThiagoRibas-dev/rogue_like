@@ -4,7 +4,9 @@
  * individual natural weapon limbs (e.g. Bite, Claw #1, Claw #2, Wing, Tail), or class-wide bulk modes.
  */
 
-import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import {
   ComponentType,
   type EquipmentComponent,

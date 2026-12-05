@@ -1,6 +1,8 @@
 import type { JSX } from 'preact';
 import { createToggleDebugAction } from '../../../actions/core.actions.ts';
-import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName, getPlayerEntityId } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { computeRenderRollingStats, computeTurnRollingStats, perfTracker } from '../../../core/performance.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';

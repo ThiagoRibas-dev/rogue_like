@@ -1,4 +1,4 @@
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { isEquipmentSlotBlocked } from '../../systems/inventory/equipment_slots.ts';
 import {
   ComponentType,

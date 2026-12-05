@@ -1,4 +1,4 @@
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { readWorldClock } from '../../../systems/world_clock.system.ts';
 import { ComponentType, type EquipmentComponent, type ItemComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';

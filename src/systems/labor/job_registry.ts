@@ -8,7 +8,7 @@ import {
   TAG_MINEABLE,
   TAG_PREFIX_JOB
 } from '../../constants/personality.constants.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
 import type {
   CampaignData,

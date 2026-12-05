@@ -1,6 +1,9 @@
 import type { GameState, EntityId } from '../types/game-state.types.ts';
 import type { DebugFastForwardSchemesIntent } from '../types/intents/debug.intents.ts';
-import { getComponent, getEntitiesAtPosition, spawnEntity, removeComponent, addComponent } from '../core/ecs.ts';
+import { getComponent, removeComponent, addComponent } from '../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
+import { spawnEntity } from '../core/ecs/ecs_spawner.ts';
+import { forEachWorldEntity } from '../core/ecs/ecs_world_traversal.ts';
 import { addActor } from '../core/scheduler.ts';
 import { addMessage, MessageLogCategory } from '../systems/message.system.ts';
 import { processSchemeTurn } from '../systems/scheme.system.ts';
@@ -100,12 +103,11 @@ export function processDebugFastForwardSchemes(
   let nextState = state;
 
   const masterminds: EntityId[] = [];
-  for (const id of state.entities) {
-    if (getComponent(state, id, ComponentType.Scheme)) masterminds.push(id);
-  }
-  for (const [id, record] of state.persistentEntities.entries()) {
-    if (record.components[ComponentType.Scheme]) masterminds.push(id);
-  }
+  forEachWorldEntity(state, (id, comps, _areaId, bucket) => {
+    if ((bucket === 'active' || bucket === 'persistent') && comps[ComponentType.Scheme] !== undefined) {
+      masterminds.push(id);
+    }
+  });
 
   if (masterminds.length === 0) {
     return {

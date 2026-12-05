@@ -10,7 +10,8 @@ import {
   PsychologyVerb,
   TAG_EDIBLE
 } from '../constants/personality.constants.ts';
-import { addComponent, getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { resolveConstructionBlueprint } from '../systems/construction.system.ts';
 import { formatDesignationKey, getActiveDesignationsForArea } from '../systems/labor/designation.system.ts';
 import { resolveJobType, resolveJobTypeForDesignation, resolveJobTypes } from '../systems/labor/job_registry.ts';

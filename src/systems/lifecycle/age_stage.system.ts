@@ -13,7 +13,8 @@ import {
   TAG_PREFIX_LIFECYCLE_STAGE,
   TAG_PREFIX_SEX_LEGACY
 } from '../../constants/lifecycle.constants.ts';
-import { addComponent, getComponent, removeComponent, resolveEntityDisplayName } from '../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, removeComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getCurrentSeed, rng } from '../../core/rng.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import {

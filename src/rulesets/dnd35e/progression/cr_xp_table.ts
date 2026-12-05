@@ -1,4 +1,4 @@
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import {
   ComponentType,
   type FighterComponent,

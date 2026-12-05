@@ -1,5 +1,5 @@
 import type { GameState, EntityId } from '../types/game-state.types.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { getTileAt } from '../map/map_accessor.ts';
 import { ComponentType } from '../types/components.types.ts';
 import type { ItemComponent, TagsComponent, TraitsComponent, MemoryComponent } from '../types/components.types.ts';

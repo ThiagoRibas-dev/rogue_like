@@ -1,6 +1,7 @@
 import type { EntityId } from '../../../src/types/game-state.types.ts';
 import { describe, expect, test } from 'bun:test';
-import { addComponent, createEntity, getComponent, queryEntities, spawnItem } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, queryEntities } from '../../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../../src/core/ecs/ecs_item_promoter.ts';
 import { applyCharacterCreationToPlayer, applyLevelUpToActor, buildCreationDraftPrerequisiteContext, buildPostLevelUpPrerequisiteContext, buildPrerequisiteContextForActor, type CharacterCreationDraft } from '../../../src/rulesets/dnd35e/character_builder.ts';
 import { evaluateDnD35eEntityDAG } from '../../../src/rulesets/dnd35e/dnd35e_ruleset.ts';
 import { checkDnD35eRuleset } from '../../../src/rulesets/dnd35e/dnd35e_validator.ts';

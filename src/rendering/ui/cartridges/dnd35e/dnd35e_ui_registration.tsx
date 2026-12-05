@@ -12,7 +12,7 @@ import {
   CONSOLE_EFFECT_ID_PREFIX
 } from '../../../../constants/protocol_keys.constants.ts';
 import type { Verb } from '../../../../constants/verbs.constants.ts';
-import { getComponent } from '../../../../core/ecs.ts';
+import { getComponent } from '../../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../../../core/game-loop.ts';
 import { openModal } from '../../../../core/modal_manager.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';

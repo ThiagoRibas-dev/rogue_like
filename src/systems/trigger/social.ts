@@ -3,7 +3,7 @@ import type { GameEvent } from '../../types/events.types.ts';
 import type { ConditionPredicate } from '../../types/trigger.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
 import type { AttitudeComponent, MemoryComponent } from '../../types/components.types.ts';
-import { getComponent, getPlayerEntityId } from '../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { assertNever } from '../../utils/assert.ts';
 import { resolveEffectiveActorAttitude } from '../social/opinion_calculator.ts';

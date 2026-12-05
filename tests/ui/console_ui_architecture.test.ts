@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'bun:test';
-import { getComponent } from '../../src/core/ecs.ts';
+import { getComponent } from '../../src/core/ecs/ecs_core.ts';
 import {
   getConsoleThemeMode,
   getConsoleThemeTokens,

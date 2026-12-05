@@ -1,5 +1,5 @@
 import { dispatchAction } from '../../actions/action.registry.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { processAITurn } from '../../systems/ai.system.ts';
 import { processDamageSystem } from '../../systems/damage.system.ts';
 import { processDeathSystem } from '../../systems/death.system.ts';

@@ -1,7 +1,7 @@
 import type { DnD35SpellDefinition } from '../../../src/rulesets/dnd35e/types/dnd35e_system.types.ts';
 import type { EntityId } from '../../../src/types/game-state.types.ts';
 import { describe, expect, test } from 'bun:test';
-import { addComponent, createEntity, getComponent, queryEntities, removeComponent } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, queryEntities, removeComponent } from '../../../src/core/ecs/ecs_core.ts';
 import { getGameState, setGameState } from '../../../src/core/game-loop.ts';
 import { handleModalKey } from '../../../src/core/input/modal_input.ts';
 import { clearInputQueue } from '../../../src/core/input_queue.ts';

@@ -1,4 +1,6 @@
-import { getComponent, getEntitiesAtPosition, resolveEntityDisplayName, isPlayerEntity } from '../core/ecs.ts';
+import { getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getRuleset } from '../rulesets/registry.ts';
 import { ComponentType, type FighterComponent } from '../types/components.types.ts';
 import { type GameState } from '../types/game-state.types.ts';

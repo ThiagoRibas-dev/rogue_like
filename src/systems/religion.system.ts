@@ -23,7 +23,8 @@ import {
   DEITY_OFFERING_VALUE_DIVISOR,
   DEITY_OFFERING_VALUE_MAX_BONUS
 } from '../constants/social.constants.ts';
-import { addComponent, getComponent, removeEntity, resolveEntityDisplayName } from '../core/ecs.ts';
+import { addComponent, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { DeityDefinition, DeityFavorTierBoon } from '../types/campaign/social.ts';
 import {

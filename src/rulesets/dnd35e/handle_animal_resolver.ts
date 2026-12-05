@@ -13,7 +13,8 @@ import {
   DEFAULT_BEAST_CARE_NEED_IDS,
   REARED_BEAST_INITIAL_BOND_STRENGTH
 } from '../../constants/lifecycle.constants.ts';
-import { getComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { rng } from '../../core/rng.ts';
 import { updateControllerLink } from '../../systems/companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';

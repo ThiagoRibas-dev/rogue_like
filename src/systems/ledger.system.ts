@@ -2,7 +2,7 @@ import type { GameState } from '../types/game-state.types.ts';
 import type { GameEvent } from '../types/events.types.ts';
 import { rng } from '../core/rng.ts';
 import { ComponentType, type InteractionScoreComponent } from '../types/components.types.ts';
-import { getComponent, addComponent } from '../core/ecs.ts';
+import { getComponent, addComponent } from '../core/ecs/ecs_core.ts';
 
 /**
  * Processes transient events generated during a tick, filtering out high/normal importance

@@ -15,7 +15,7 @@ import {
   TAX_DELINQUENCY_CYCLE_THRESHOLD,
   TAX_DELINQUENCY_STANDING_PENALTY
 } from '../../constants/settlement.constants.ts';
-import { addComponent, getComponent, getPlayerEntityId } from '../../core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { ComponentType, type ItemComponent, type MemoryComponent } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';

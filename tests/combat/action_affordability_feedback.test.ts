@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import * as ROT from 'rot-js';
 import { buildItemAbilityEffectId, buildPoolEffectId } from '../../src/constants/protocol_keys.constants.ts';
 import { IntentType } from '../../src/types/intents/intent.enum.ts';
-import { addComponent, createEntity, getComponent, removeEntity } from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../src/core/ecs/ecs_core.ts';
 import { applyIntentWithCost } from '../../src/core/loop/intent_cost_resolver.ts';
 import { getTileIdAt, setTileIdAt } from '../../src/map/map_accessor.ts';
 import { buildViewportSnapshot } from '../../src/rendering/viewport_snapshot.ts';

@@ -29,7 +29,8 @@ import {
   WATER_ACTION_MOISTURE_RESTORE,
   WEED_GROWTH_PENALTY_WEIGHT
 } from '../../constants/settlement.constants.ts';
-import { addComponent, getComponent, isPlayerEntity, removeComponent, spawnItem } from '../../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity, removeComponent } from '../../core/ecs/ecs_core.ts';
+import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
 import { rng } from '../../core/rng.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';

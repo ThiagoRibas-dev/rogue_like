@@ -16,14 +16,9 @@ import type {
   StatusEffectsComponent,
   TagsComponent
 } from '../../types/components.types.ts';
-import {
-  getComponent,
-  getEntitiesAtPosition,
-  addComponent,
-  removeEntity,
-  resolveEntityDisplayName,
-  isPlayerEntity
-} from '../../core/ecs.ts';
+import { getComponent, addComponent, removeEntity, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import { updateControllerLink } from '../companion_commands.system.ts';
 import { processChangeAreaIntent } from '../map.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';

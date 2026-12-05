@@ -4,7 +4,7 @@
  */
 
 import { buildItemAbilityEffectId } from '../../../constants/protocol_keys.constants.ts';
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   type ConsoleStanceGroupOption,

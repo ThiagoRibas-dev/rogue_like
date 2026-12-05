@@ -5,7 +5,7 @@
 
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { getComponent } from '../../../../core/ecs.ts';
+import { getComponent } from '../../../../core/ecs/ecs_core.ts';
 import { projectDnD35eActiveEffects } from '../../../../rulesets/dnd35e/cartridge/dnd35e_active_effects.ts';
 import type { evaluateDnD35eEntityDAG } from '../../../../rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
 import { resolveEffectiveResistanceAgainstEffect } from '../../../../rulesets/dnd35e/magic/resistance_resolver.ts';

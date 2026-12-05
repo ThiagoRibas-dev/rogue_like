@@ -1,12 +1,7 @@
 import { CONSOLE_CREATURE_TYPE_TAG, CONSOLE_SUBTYPE_TAG } from '../constants/protocol_keys.constants.ts';
-import {
-  addComponent,
-  createEntity,
-  getComponent,
-  getEntitiesAtPosition,
-  removeEntity,
-  resolveEntityDisplayName
-} from '../core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import {
   ComponentType,
   type CorpseComponent,

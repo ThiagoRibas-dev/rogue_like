@@ -4,7 +4,7 @@
  */
 
 import type { JSX } from 'preact';
-import { getComponent } from '../../../../core/ecs.ts';
+import { getComponent } from '../../../../core/ecs/ecs_core.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import type { evaluateDnD35eEntityDAG } from '../../../../rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';

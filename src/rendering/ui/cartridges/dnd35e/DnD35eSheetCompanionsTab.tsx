@@ -6,7 +6,8 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { COMMAND_GRANULARITY_TIER_LABELS } from '../../../../constants/command_authority.constants.ts';
-import { getComponent, resolveEntityDisplayName } from '../../../../core/ecs.ts';
+import { getComponent } from '../../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../../core/ecs/ecs_display.ts';
 import { setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty, PresentationDomain } from '../../../../core/presentation_queue.ts';
 import { evaluateDnD35eEntityDAG } from '../../../../rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';

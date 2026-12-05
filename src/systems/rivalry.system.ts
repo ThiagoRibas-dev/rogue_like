@@ -1,5 +1,5 @@
 import type { GameState, PendingRivalry } from '../types/game-state.types.ts';
-import { getComponent, addComponent } from '../core/ecs.ts';
+import { getComponent, addComponent } from '../core/ecs/ecs_core.ts';
 import {
   ComponentType,
   type DirectorBudgetComponent,

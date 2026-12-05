@@ -1,17 +1,17 @@
 import { VACANCY_FILL_DELAY } from '../../constants/nemesis.constants.ts';
-import { addComponent, getComponent, getPlayerEntityId } from '../../core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
+import { relocateEntityToActiveArea } from '../../core/ecs/ecs_world_relocation.ts';
+import { updateEntityComponentsInWorld } from '../../core/ecs/ecs_world_storage.ts';
 import { rng } from '../../core/rng.ts';
 import { addActor } from '../../core/scheduler.ts';
 import {
   ComponentType,
-  type ActorComponent,
   type ChronicleComponent,
-  type Component,
   type FactionComponent,
-  type IdentityComponent,
   type InteractionScoreComponent,
-  type NemesisComponent,
-  type PositionComponent
+  type NemesisComponent
 } from '../../types/components.types.ts';
 import { GameEventType, type EntityDamagedEvent, type EntityDiedEvent } from '../../types/events.types.ts';
 import { type EntityId, type GameState } from '../../types/game-state.types.ts';
@@ -98,115 +98,63 @@ export function processNemesisSystem(state: GameState): GameState {
   }
 
   // 2. Return Timer Ticking (limbo management)
-  const nextPersistentEntities = new Map(nextState.persistentEntities);
-  let modifiedPersistent = false;
+  const persistentIdsToProcess = Array.from(nextState.persistentEntities.keys());
 
-  for (const [entityId, record] of nextState.persistentEntities.entries()) {
+  for (const entityId of persistentIdsToProcess) {
+    const record = nextState.persistentEntities.get(entityId);
+    if (!record) continue;
     const nemesis = record.components[ComponentType.Nemesis] as NemesisComponent | undefined;
-    if (nemesis && nemesis.returnDelay !== undefined && nemesis.returnDelay > 0) {
-      const nextDelay = nemesis.returnDelay - 1;
-      const nextNemesis: NemesisComponent = {
-        ...nemesis,
-        returnDelay: nextDelay <= 0 ? undefined : nextDelay
-      };
+    if (!nemesis || nemesis.returnDelay === undefined || nemesis.returnDelay <= 0) continue;
 
-      const updatedComps: Record<string, Component> = {
-        ...record.components,
-        [ComponentType.Nemesis]: nextNemesis
-      };
+    const nextDelay = nemesis.returnDelay - 1;
+    const { returnDelay: _clearedDelay, ...nemesisRest } = nemesis;
+    const nextNemesis: NemesisComponent = nextDelay <= 0 ? nemesisRest : { ...nemesis, returnDelay: nextDelay };
+    const targetAreaId = nemesis.targetAreaId || nextState.currentAreaId;
 
-      if (nextDelay <= 0) {
-        const targetAreaId = nemesis.targetAreaId || nextState.currentAreaId;
+    nextState = updateEntityComponentsInWorld(nextState, entityId, (comps) => ({
+      ...comps,
+      [ComponentType.Nemesis]: nextNemesis
+    }));
 
-        if (targetAreaId === nextState.currentAreaId) {
-          nextPersistentEntities.delete(entityId);
-
-          let spawned = false;
-          const occupiedCoords = new Set<string>();
-          for (const activeId of nextState.entities) {
-            const pos = getComponent(nextState, activeId, ComponentType.Position) as PositionComponent | undefined;
-            if (pos) {
-              occupiedCoords.add(`${pos.x},${pos.y}`);
-            }
-          }
-
-          for (let attempt = 0; attempt < 100; attempt++) {
-            const sampled = findRandomWalkableCoord(nextState, () => rng.getUniform(), 1);
-            if (sampled && !occupiedCoords.has(`${sampled.x},${sampled.y}`)) {
-              const positionCmp: PositionComponent = {
-                type: ComponentType.Position,
-                x: sampled.x,
-                y: sampled.y
-              };
-              const finalComps: Record<string, Component> = {
-                ...updatedComps,
-                [ComponentType.Position]: positionCmp
-              };
-
-              const actor = finalComps[ComponentType.Actor] as ActorComponent | undefined;
-              if (actor) {
-                addActor(entityId);
-              }
-
-              nextState = {
-                ...nextState,
-                entities: [...nextState.entities, entityId],
-                components: new Map([...nextState.components.entries(), [entityId, finalComps]])
-              };
-
-              const eventId = `evt_${nextState.globalTurn}_return_${Math.floor(rng.getUniform() * 10000)}`;
-              nextState = {
-                ...nextState,
-                events: [
-                  ...nextState.events,
-                  {
-                    id: eventId,
-                    importance: 'high',
-                    summary: `Returned to ${targetAreaId} to seek vengeance.`,
-                    type: GameEventType.NemesisReturned,
-                    entityId,
-                    areaId: targetAreaId
-                  }
-                ]
-              };
-
-              const identity = finalComps[ComponentType.Identity] as IdentityComponent | undefined;
-              const name = identity ? identity.name : 'A nemesis';
-              nextState = addMessage(nextState, `${name} has returned to seek vengeance!`, MessageLogCategory.System);
-              nextState = recordChronicleEvent(nextState, entityId, eventId);
-
-              spawned = true;
-              break;
-            }
-          }
-
-          if (!spawned) {
-            nextPersistentEntities.set(entityId, {
-              areaId: targetAreaId,
-              components: updatedComps
-            });
-          }
-        } else {
-          nextPersistentEntities.set(entityId, {
-            areaId: targetAreaId,
-            components: updatedComps
+    if (nextDelay <= 0 && targetAreaId === nextState.currentAreaId) {
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const sampled = findRandomWalkableCoord(nextState, () => rng.getUniform(), 1);
+        if (sampled && getEntitiesAtPosition(nextState, sampled.x, sampled.y, 0).length === 0) {
+          const relocated = relocateEntityToActiveArea(nextState, entityId, {
+            position: { mode: 'place', x: sampled.x, y: sampled.y, z: 0 },
+            includeOwned: true,
+            includeFollowingCompanions: true
           });
-        }
-      } else {
-        nextPersistentEntities.set(entityId, {
-          areaId: record.areaId,
-          components: updatedComps
-        });
-      }
-      modifiedPersistent = true;
-    }
-  }
+          if (!relocated.relocated) break;
+          nextState = relocated.state;
 
-  if (modifiedPersistent) {
-    nextState = {
-      ...nextState,
-      persistentEntities: nextPersistentEntities
-    };
+          if (nextState.components.get(entityId)?.[ComponentType.Actor] !== undefined) {
+            addActor(entityId);
+          }
+
+          const eventId = `evt_${nextState.globalTurn}_return_${Math.floor(rng.getUniform() * 10000)}`;
+          nextState = {
+            ...nextState,
+            events: [
+              ...nextState.events,
+              {
+                id: eventId,
+                importance: 'high',
+                summary: `Returned to ${targetAreaId} to seek vengeance.`,
+                type: GameEventType.NemesisReturned,
+                entityId,
+                areaId: targetAreaId
+              }
+            ]
+          };
+
+          const name = resolveEntityDisplayName(nextState, entityId, 'A nemesis');
+          nextState = addMessage(nextState, `${name} has returned to seek vengeance!`, MessageLogCategory.System);
+          nextState = recordChronicleEvent(nextState, entityId, eventId);
+          break;
+        }
+      }
+    }
   }
 
   // 3. Vacancy Filling

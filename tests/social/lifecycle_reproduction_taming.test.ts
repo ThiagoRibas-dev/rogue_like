@@ -18,7 +18,9 @@ import {
   TAG_LIFECYCLE_CAPTURED,
   TAG_LIFECYCLE_JUVENILE
 } from '../../src/constants/lifecycle.constants.ts';
-import { addComponent, getComponent, spawnEntity, spawnItem } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { initRNG } from '../../src/core/rng.ts';
 import { deserializeGameState, serializeGameState } from '../../src/core/save.ts';
 import { processTier2LocalCadence } from '../../src/core/simulation_cadence.ts';

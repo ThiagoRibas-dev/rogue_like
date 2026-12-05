@@ -6,7 +6,7 @@ import {
   type TagsComponent,
   type DirectorBudgetComponent
 } from '../types/components.types.ts';
-import { getComponent, addComponent } from '../core/ecs.ts';
+import { getComponent, addComponent } from '../core/ecs/ecs_core.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { GameEventType } from '../types/events.types.ts';
 import { evaluateMinionMoraleAndAwareness, recruitMinion } from './scheme/scheme_recruitment.ts';

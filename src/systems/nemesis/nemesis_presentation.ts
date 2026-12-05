@@ -1,6 +1,6 @@
 import { ComponentType, type TagsComponent, type TraitsComponent } from '../../types/components.types.ts';
 import { type EntityId, type GameState } from '../../types/game-state.types.ts';
-import { getComponent, getPlayerEntityId } from '../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
 import { composeProceduralDialogueLine } from '../social/procedural_dialogue.ts';
 
 /**

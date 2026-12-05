@@ -4,7 +4,7 @@
  * via PropertyOverlayComponent and TacticalDoctrineComponent stance groups.
  */
 
-import { addComponent, getComponent, removeComponent } from '../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent } from '../../core/ecs/ecs_core.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { toggleConsoleStanceGroup } from '../../systems/stance.system.ts';
 import {

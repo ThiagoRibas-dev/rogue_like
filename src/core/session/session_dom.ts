@@ -12,7 +12,7 @@ import type { RulesetId } from '../../types/ruleset.types.ts';
 import { continueGame, startNewGame } from '../bootstrap.ts';
 import { startSandboxEncounter } from '../bootstrap_sandbox.ts';
 import { getInstalledCampaign, installCampaign, uninstallCampaign } from '../campaign_store.ts';
-import { getPlayerEntityId } from '../ecs.ts';
+import { getPlayerEntityId } from '../ecs/ecs_core.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../game-loop.ts';
 import { loadCampaignRegistry } from '../loader.ts';
 import { markAllDomainsDirty } from '../presentation_queue.ts';

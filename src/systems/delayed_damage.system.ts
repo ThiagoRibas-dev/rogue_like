@@ -4,7 +4,7 @@
  * (`hp_first` vs `buffer_first`), and drains buffered damage at the end of the actor's next turn.
  */
 
-import { addComponent, getComponent } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import {
   ComponentType,
   type DelayedDamageBufferComponent,

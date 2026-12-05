@@ -9,7 +9,8 @@ import {
   MAX_COMPANION_GAMBIT_SLOTS
 } from '../../../constants/command_authority.constants.ts';
 import { JobBehaviorMode } from '../../../constants/personality.constants.ts';
-import { getComponent, getPlayerEntityId, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { queuePlayerIntent, setGameState } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import {

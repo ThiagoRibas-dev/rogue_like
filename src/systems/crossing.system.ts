@@ -1,11 +1,6 @@
-import {
-  addComponent,
-  createEntity,
-  getComponent,
-  getEntitiesAtPosition,
-  removeEntity,
-  resolveEntityDisplayName
-} from '../core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,

@@ -7,7 +7,9 @@ import {
 } from '../../src/ai/flow_field.ts';
 import { followBehavior } from '../../src/ai/follow.behavior.ts';
 import { computeHierarchicalNextStep } from '../../src/ai/pathfinding_hpa.ts';
-import { addComponent, getComponent, spawnEntity, updateSpatialIndex } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { updateSpatialIndex } from '../../src/core/ecs/ecs_spatial.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { getTileDefAt, isInMapBounds, setTileIdAt } from '../../src/map/map_accessor.ts';
 import {
   buildOrUpdateRegionGraph,

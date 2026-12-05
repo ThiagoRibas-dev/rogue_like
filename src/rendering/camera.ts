@@ -1,6 +1,6 @@
 import { type GameState } from '../types/game-state.types.ts';
 import { ComponentType, type PositionComponent } from '../types/components.types.ts';
-import { getComponent, queryEntities } from '../core/ecs.ts';
+import { getComponent, queryEntities } from '../core/ecs/ecs_core.ts';
 import { MAX_RENDER_DEPTH_LAYERS } from '../constants/world_chunk.constants.ts';
 import { getMapZBounds, getTileAt, getTileDefAt, isInMapBounds, isMultiZMap } from '../map/map_accessor.ts';
 

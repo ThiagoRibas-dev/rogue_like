@@ -23,7 +23,8 @@ import type { ApplyIntentTarget } from '../../types/intents/interaction.intents.
 import { Direction, getDirectionDelta } from '../../utils/direction.ts';
 import { isHostile } from '../../utils/faction.ts';
 import { isTileKeyInFov } from '../../map/map_accessor.ts';
-import { getComponent, getEntitiesAtPosition } from '../ecs.ts';
+import { getComponent } from '../ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../ecs/ecs_spatial.ts';
 import { queuePlayerIntent, setGameState } from '../game-loop.ts';
 import { getCommandBindings } from '../settings.ts';
 import { commandRegistry, matchesChord } from './command_registry.ts';

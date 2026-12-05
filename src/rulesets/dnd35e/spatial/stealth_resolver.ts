@@ -1,4 +1,6 @@
-import { addComponent, getComponent, getEntitiesAtPosition, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { getEntityMovementModes } from '../../../systems/movement_displacement.ts';

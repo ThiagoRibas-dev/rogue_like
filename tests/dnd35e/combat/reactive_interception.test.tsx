@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
-import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs/ecs_core.ts';
 import { PresentationDomain } from '../../../src/core/presentation_queue.ts';
 import { uiStore } from '../../../src/rendering/ui/core/ui_store.ts';
 import { DnD35eSheetAttacksCol } from '../../../src/rendering/ui/cartridges/dnd35e/DnD35eSheetAttacksCol.tsx';

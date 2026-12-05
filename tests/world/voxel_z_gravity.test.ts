@@ -6,7 +6,9 @@ import {
   rehydrateStreamingWorldAsync,
   resetInMemoryChunkStore
 } from '../../src/core/chunk_store.ts';
-import { addComponent, getComponent, getEntitiesAtPosition, spawnEntity, updateSpatialIndex } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition, updateSpatialIndex } from '../../src/core/ecs/ecs_spatial.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { deserializeGameState, serializeGameState } from '../../src/core/save.ts';
 import { validateAreas } from '../../src/editor/validator/area.validator.ts';
 import { generateArea } from '../../src/map/generator.ts';

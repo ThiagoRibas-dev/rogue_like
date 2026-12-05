@@ -1,4 +1,5 @@
-import { addComponent, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { setActorSubmersionState } from '../../../systems/breath.system.ts';
 import { queryCrossingAtPosition, spawnCrossingEntity } from '../../../systems/crossing.system.ts';
 import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';

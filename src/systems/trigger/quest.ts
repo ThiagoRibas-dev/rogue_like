@@ -11,7 +11,8 @@ import type {
 } from '../../types/components.types.ts';
 import { toItemInstanceId } from '../../types/components.types.ts';
 import type { EntityDiedEvent } from '../../types/events.types.ts';
-import { getComponent, addComponent, createEntity, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { getComponent, addComponent, createEntity } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { completeQuest, failQuest, grantQuest } from '../quest.system.ts';
 import { generateProceduralQuest } from '../procedural-quest.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';

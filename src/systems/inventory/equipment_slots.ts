@@ -5,7 +5,7 @@ import {
   type EquipmentSlotInstance,
   type ItemComponent
 } from '../../types/components.types.ts';
-import { getComponent, addComponent } from '../../core/ecs.ts';
+import { getComponent, addComponent } from '../../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { readWorldClock } from '../world_clock.system.ts';

@@ -6,7 +6,8 @@ import {
   type InventoryComponent,
   type MemoryComponent
 } from '../../src/types/components.types.ts';
-import { getComponent, addComponent, createEntity, spawnItem } from '../../src/core/ecs.ts';
+import { getComponent, addComponent, createEntity } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
 import { grantQuest, failQuest, processQuestEvent } from '../../src/systems/quest.system.ts';
 import type { Quest } from '../../src/types/quests.types.ts';
 import { GameEventType } from '../../src/types/events.types.ts';

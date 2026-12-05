@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, createEntity, getComponent, queryEntities, spawnEntity, spawnItem } from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, queryEntities } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { applyIntentWithCost } from '../../src/core/loop/intent_cost_resolver.ts';
 import { hydrateEntityRoundActionBudget } from '../../src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts';
 import { executeEightHourRest } from '../../src/rulesets/dnd35e/magic/rest_recovery.ts';

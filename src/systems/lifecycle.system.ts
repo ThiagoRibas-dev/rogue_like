@@ -1,4 +1,5 @@
-import { addComponent, getComponent, tickControllerLinksAndOverlays, isPlayerEntity } from '../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { tickControllerLinksAndOverlays } from '../core/ecs/ecs_lifecycle.ts';
 import { processTier2LocalCadence, processTier3GlobalCadence } from '../core/simulation_cadence.ts';
 import { resolveStateStabilization } from '../core/state_stabilizer.ts';
 import { getRuleset } from '../rulesets/registry.ts';

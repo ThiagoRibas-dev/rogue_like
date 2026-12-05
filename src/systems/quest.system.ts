@@ -1,5 +1,5 @@
 import type { GameState } from '../types/game-state.types.ts';
-import { getComponent, addComponent, isPlayerEntity } from '../core/ecs.ts';
+import { getComponent, addComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
 import {
   ComponentType,
   type InventoryComponent,

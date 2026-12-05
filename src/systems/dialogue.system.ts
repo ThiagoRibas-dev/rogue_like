@@ -6,7 +6,7 @@ import {
   PROCEDURAL_HUB_ROOT_NODE_ID,
   PROCEDURAL_HUB_SOCIAL_NODE_ID
 } from '../constants/social.constants.ts';
-import { addComponent, getComponent, getPlayerEntityId } from '../core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,

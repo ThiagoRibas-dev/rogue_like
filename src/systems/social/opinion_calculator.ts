@@ -51,7 +51,8 @@ import {
   SOCIAL_OPINION_MIN,
   SOCIAL_VALUES_ALIGNMENT_SCALE
 } from '../../constants/social.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName, isPlayerEntity } from '../../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { SocialRulesConfig } from '../../types/campaign/meta.ts';
 import {

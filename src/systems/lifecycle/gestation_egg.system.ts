@@ -15,16 +15,11 @@ import {
   PREFERENCE_MIN_AFFINITY
 } from '../../constants/personality.constants.ts';
 import { BOND_ROLE_TAG_KIN, BOND_ROLE_TAG_POLARITY_POSITIVE } from '../../constants/social.constants.ts';
-import {
-  addComponent,
-  createDefaultMemoryComponent,
-  getComponent,
-  getEntitiesAtPosition,
-  removeEntity,
-  resolveEntityDisplayName,
-  spawnEntity,
-  spawnItem
-} from '../../core/ecs.ts';
+import { addComponent, getComponent, removeEntity } from '../../core/ecs/ecs_core.ts';
+import { createDefaultMemoryComponent, resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
+import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
+import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
+import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
 import { rng } from '../../core/rng.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';

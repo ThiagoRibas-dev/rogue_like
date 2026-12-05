@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { dispatchAction } from '../../../src/actions/action.registry.ts';
 import { createFireAimedAction, createToggleTargetingAction } from '../../../src/actions/targeting.actions.ts';
-import { addComponent, getComponent, spawnEntity, spawnItem } from '../../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../../src/core/ecs/ecs_spawner.ts';
 import { initRNG } from '../../../src/core/rng.ts';
 import { prepareSpellIntoSlot } from '../../../src/rulesets/dnd35e/magic/spellbook_actions.ts';
 import { createRoundActionBudget } from '../../../src/rulesets/dnd35e/action_economy.ts';

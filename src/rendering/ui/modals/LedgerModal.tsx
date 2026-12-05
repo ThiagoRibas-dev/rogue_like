@@ -1,6 +1,6 @@
 import type { JSX } from 'preact';
 import { createToggleLedgerAction, createToggleLegendsAction } from '../../../actions/core.actions.ts';
-import { getPlayerEntityId } from '../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { formatLedgerEventLabel, getHighImportanceEvents } from '../../../systems/ledger_queries.ts';

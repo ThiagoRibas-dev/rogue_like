@@ -12,7 +12,8 @@ import {
   WATER_FREEZE_TEMP_C,
   type FluidKind
 } from '../../constants/world_chunk.constants.ts';
-import { addComponent, getComponent, getEntitiesAtPosition } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import {
   collectDirtyPhysicsRegions,
   getFluidByteAt,

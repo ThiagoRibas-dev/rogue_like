@@ -1,11 +1,6 @@
-import {
-  addComponent,
-  getComponent,
-  getEntitiesAtPosition,
-  removeEntity,
-  spawnItem,
-  isPlayerEntity
-} from '../core/ecs.ts';
+import { addComponent, getComponent, removeEntity, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { spawnItem } from '../core/ecs/ecs_item_promoter.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import {
   getMaterialIdFromPaletteIndex,
   getPaletteIndexForMaterialId,

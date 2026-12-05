@@ -16,7 +16,8 @@ import {
   WILD_EMPATHY_MAGICAL_BEAST_MAX_INT,
   WILD_EMPATHY_MAGICAL_BEAST_PENALTY
 } from '../../constants/lifecycle.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { rng } from '../../core/rng.ts';
 import { collectActiveLifeStageEffects } from '../../systems/lifecycle/age_stage.system.ts';
 import {

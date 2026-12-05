@@ -1,11 +1,8 @@
-import {
-  addComponent,
-  getComponent,
-  isPlayerEntity,
-  moveToLimbo,
-  removeComponent,
-  spawnEntity
-} from '../../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity, removeComponent } from '../../core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
+import { moveToLimbo } from '../../core/ecs/ecs_world_limbo.ts';
+import { relocateEntityToActiveArea } from '../../core/ecs/ecs_world_relocation.ts';
+import { locateEntityInWorld } from '../../core/ecs/ecs_world_storage.ts';
 import { rng } from '../../core/rng.ts';
 import { addActor } from '../../core/scheduler.ts';
 import {
@@ -138,6 +135,25 @@ export function promoteNemesis(
   return nextState;
 }
 
+function promoteEntityAcrossBuckets(
+  state: GameState,
+  targetId: EntityId,
+  hierarchyId: string,
+  rankId: string
+): GameState {
+  const loc = locateEntityInWorld(state, targetId);
+  if (!loc || loc.bucket === 'active') return promoteNemesis(state, targetId, hierarchyId, rankId);
+  if (loc.bucket !== 'persistent') return state;
+  const reloc = relocateEntityToActiveArea(state, targetId, {
+    position: { mode: 'strip' },
+    includeOwned: true,
+    includeFollowingCompanions: true
+  });
+  if (!reloc.relocated) return state;
+  const promoted = promoteNemesis(reloc.state, targetId, hierarchyId, rankId);
+  return moveToLimbo(promoted, targetId, loc.areaId);
+}
+
 /**
  * Promotes/spawns an entity to fill a vacancy in a hierarchy rank.
  *
@@ -167,7 +183,9 @@ export function fillVacancy(state: GameState, hierarchyId: string, rankId: strin
         let maxPis = -1;
 
         for (const id of lowerRankOccupants) {
-          const chronicle = getComponent(state, id, ComponentType.Chronicle) as ChronicleComponent | undefined;
+          const loc = locateEntityInWorld(state, id);
+          if (!loc || (loc.bucket !== 'active' && loc.bucket !== 'persistent')) continue;
+          const chronicle = loc.components[ComponentType.Chronicle] as ChronicleComponent | undefined;
           if (chronicle && chronicle.pis > maxPis) {
             maxPis = chronicle.pis;
             bestCandidate = id;
@@ -175,7 +193,7 @@ export function fillVacancy(state: GameState, hierarchyId: string, rankId: strin
         }
 
         if (bestCandidate !== undefined) {
-          return promoteNemesis(state, bestCandidate, hierarchyId, rankId);
+          return promoteEntityAcrossBuckets(state, bestCandidate, hierarchyId, rankId);
         }
       }
     }
@@ -185,7 +203,6 @@ export function fillVacancy(state: GameState, hierarchyId: string, rankId: strin
   const promotionSources = hierarchy.promotionSources;
   if (promotionSources.length > 0) {
     let bestCandidateId: EntityId | undefined;
-    let bestCandidateSource: 'active' | 'persistent' | undefined;
     let maxPis = -1;
 
     for (const id of state.entities) {
@@ -199,7 +216,6 @@ export function fillVacancy(state: GameState, hierarchyId: string, rankId: strin
           if (pis > maxPis || bestCandidateId === undefined) {
             maxPis = pis;
             bestCandidateId = id;
-            bestCandidateSource = 'active';
           }
         }
       }
@@ -215,49 +231,13 @@ export function fillVacancy(state: GameState, hierarchyId: string, rankId: strin
           if (pis > maxPis || bestCandidateId === undefined) {
             maxPis = pis;
             bestCandidateId = id;
-            bestCandidateSource = 'persistent';
           }
         }
       }
     }
 
     if (bestCandidateId !== undefined) {
-      if (bestCandidateSource === 'active') {
-        return promoteNemesis(state, bestCandidateId, hierarchyId, rankId);
-      } else {
-        const record = state.persistentEntities.get(bestCandidateId)!;
-        const nextPersistentEntities = new Map(state.persistentEntities);
-        nextPersistentEntities.delete(bestCandidateId);
-
-        let nextState: GameState = {
-          ...state,
-          entities: [...state.entities, bestCandidateId],
-          components: new Map([...state.components.entries(), [bestCandidateId, record.components]]),
-          persistentEntities: nextPersistentEntities
-        };
-
-        // Temporarily promote in the active state
-        nextState = promoteNemesis(nextState, bestCandidateId, hierarchyId, rankId);
-
-        // Put them back into persistent entities with their original areaId
-        const finalComps = nextState.components.get(bestCandidateId)!;
-        const finalActiveEntities = nextState.entities.filter((id) => id !== bestCandidateId);
-        const finalActiveComponents = new Map(nextState.components);
-        finalActiveComponents.delete(bestCandidateId);
-
-        const finalPersistentEntities = new Map(nextState.persistentEntities);
-        finalPersistentEntities.set(bestCandidateId, {
-          areaId: record.areaId,
-          components: finalComps
-        });
-
-        return {
-          ...nextState,
-          entities: finalActiveEntities,
-          components: finalActiveComponents,
-          persistentEntities: finalPersistentEntities
-        };
-      }
+      return promoteEntityAcrossBuckets(state, bestCandidateId, hierarchyId, rankId);
     }
 
     // Recruits fallback: spawn a new recruit and promote immediately

@@ -4,7 +4,9 @@ import {
   MAX_ARCHIVED_DECEASED_ACTORS,
   SOCIAL_AXIS_EPSILON
 } from '../constants/social.constants.ts';
-import { getComponent, removeEntity, resolveEntityDisplayName, updateSpatialIndex } from '../core/ecs.ts';
+import { getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { updateSpatialIndex } from '../core/ecs/ecs_spatial.ts';
 import { addActor } from '../core/scheduler.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {

@@ -1,6 +1,6 @@
 import { ComponentType } from '../types/components.types.ts';
 import type { MemoryComponent } from '../types/components.types.ts';
-import { getComponent, getPlayerEntityId } from '../core/ecs.ts';
+import { getComponent, getPlayerEntityId } from '../core/ecs/ecs_core.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import type { TriggerDefinition } from '../types/trigger.types.ts';
 import { UIMode } from '../types/game-state.types.ts';

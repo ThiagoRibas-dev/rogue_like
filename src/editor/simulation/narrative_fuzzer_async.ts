@@ -9,7 +9,7 @@ import type {
 } from '../../types/fuzzer.types.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import { ComponentType } from '../../types/components.types.ts';
-import { getComponent, queryEntities } from '../../core/ecs.ts';
+import { getComponent, queryEntities } from '../../core/ecs/ecs_core.ts';
 import { FUZZER_YIELD_TURN_INTERVAL } from '../../constants/scheduler.constants.ts';
 import {
   tickHeadlessTurn,

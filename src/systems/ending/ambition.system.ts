@@ -1,5 +1,5 @@
 import { AMBITION_FAILED_THOUGHT_SLOT, AMBITION_FULFILLED_THOUGHT_SLOT } from '../../constants/ending.constants.ts';
-import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { ComponentType, type AmbitionComponent, type MemoryComponent } from '../../types/components.types.ts';
 import { GameEventType, type GameEvent } from '../../types/events.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';

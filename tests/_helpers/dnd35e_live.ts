@@ -2,7 +2,7 @@
  * @file Authentic live-pipeline D&D 3.5e character builders for tests (`Rule #22` & `Rule #23`).
  */
 
-import { addComponent, createEntity, getPlayerEntityId, removeEntity } from '../../src/core/ecs.ts';
+import { addComponent, createEntity, getPlayerEntityId, removeEntity } from '../../src/core/ecs/ecs_core.ts';
 import {
   applyCharacterCreationToPlayer,
   applyLevelUpToActor,

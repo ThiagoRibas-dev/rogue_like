@@ -10,14 +10,14 @@ import {
   addComponent,
   getComponent,
   getPlayerEntityId,
-  locateEntityInWorld,
-  mapAllWorldEntityComponents,
   removeComponent,
-  removeEntity,
-  resolveEntityDisplayName,
-  updateSpatialIndex,
-  wakeEntityIntoActiveArea
-} from '../../core/ecs.ts';
+  removeEntity
+} from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
+import { updateSpatialIndex } from '../../core/ecs/ecs_spatial.ts';
+import { wakeEntityIntoActiveArea } from '../../core/ecs/ecs_world_limbo.ts';
+import { locateEntityInWorld } from '../../core/ecs/ecs_world_storage.ts';
+import { mapAllWorldEntityComponents } from '../../core/ecs/ecs_world_traversal.ts';
 import { addActor, resetSchedulerActors } from '../../core/scheduler.ts';
 import {
   type AIComponent,

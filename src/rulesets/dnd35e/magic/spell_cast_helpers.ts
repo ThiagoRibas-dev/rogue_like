@@ -4,7 +4,8 @@
  * equipped Arcane Spell Failure lookup, and target/AoE enumeration.
  */
 
-import { consumeResourcePool, getComponent, addComponent } from '../../../core/ecs.ts';
+import { getComponent, addComponent } from '../../../core/ecs/ecs_core.ts';
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import {
   ComponentType,
   type EquipmentComponent,

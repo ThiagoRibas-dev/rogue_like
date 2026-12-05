@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { buildGameState, loadCampaignFromDisk } from '../_helpers/fixtures.ts';
-import { addComponent, getComponent, queryEntities, spawnItem } from '../../src/core/ecs.ts';
+import { addComponent, getComponent, queryEntities } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
 import { deserializeGameState, pruneOrphanEntities, serializeGameState } from '../../src/core/save.ts';
 import { ComponentType, type EquipmentComponent, type InventoryComponent } from '../../src/types/components.types.ts';
 import { toEntityId } from '../../src/types/game-state.types.ts';

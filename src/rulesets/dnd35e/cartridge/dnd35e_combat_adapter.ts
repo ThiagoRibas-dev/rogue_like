@@ -1,10 +1,5 @@
-import {
-  addComponent,
-  getComponent,
-  removeComponent,
-  resolveEntityDisplayName,
-  isPlayerEntity
-} from '../../../core/ecs.ts';
+import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { absorbDamageIntoDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';

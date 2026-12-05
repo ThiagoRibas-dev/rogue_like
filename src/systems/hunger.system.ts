@@ -1,6 +1,6 @@
 import type { GameState, EntityId } from '../types/game-state.types.ts';
 import { ComponentType, type HungerComponent, type FighterComponent } from '../types/components.types.ts';
-import { getComponent, addComponent, isPlayerEntity } from '../core/ecs.ts';
+import { getComponent, addComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
 import {
   DEFAULT_SATIATION_LOSS_PER_STANDARD_TURN,
   STANDARD_ENERGY_PER_TURN

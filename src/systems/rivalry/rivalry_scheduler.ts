@@ -6,6 +6,7 @@ import {
   type NemesisCheatedDeathEvent,
   type NemesisPromotedEvent
 } from '../../types/events.types.ts';
+import { locateEntityInWorld } from '../../core/ecs/ecs_world_storage.ts';
 import { rng } from '../../core/rng.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { findNemesisComponents, findAllNemeses } from './query.ts';
@@ -48,10 +49,7 @@ export function processRivalryGeneration(state: GameState): GameState {
   const delay = Math.floor(rng.getUniform() * 11) + 15;
   const resolutionTurn = state.globalTurn + delay;
 
-  const sourceComps = findNemesisComponents(state, source.entityId);
-  const targetAreaId = sourceComps?.components[ComponentType.Position]
-    ? state.currentAreaId
-    : (state.persistentEntities.get(source.entityId)?.areaId ?? state.currentAreaId);
+  const targetAreaId = locateEntityInWorld(state, source.entityId)?.areaId ?? state.currentAreaId;
 
   const rivalryId = `riv_${state.globalTurn}_${source.entityId}_${target.entityId}`;
 

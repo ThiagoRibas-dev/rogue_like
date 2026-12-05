@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { buildGameState, loadCampaignFromDisk } from '../../_helpers/fixtures.ts';
-import { addComponent, getComponent, queryEntities } from '../../../src/core/ecs.ts';
+import { addComponent, getComponent, queryEntities } from '../../../src/core/ecs/ecs_core.ts';
 import { ComponentType, type AttitudeComponent, type LockComponent, type TrapComponent } from '../../../src/types/components.types.ts';
 import type { EntityId } from '../../../src/types/game-state.types.ts';
 import { UIMode } from '../../../src/types/game-state.types.ts';

@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, getComponent, queryEntities, spawnEntity, spawnItem } from '../../src/core/ecs.ts';
+import { addComponent, getComponent, queryEntities } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { setTileIdAt } from '../../src/map/map_accessor.ts';
 import { evaluateDnD35eEntityDAG } from '../../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
 import {

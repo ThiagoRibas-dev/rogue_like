@@ -8,7 +8,8 @@ import {
   resolveDefaultChunkScopeKey,
   flushDirtyChunksToStore
 } from '../../src/core/chunk_store.ts';
-import { addComponent, getComponent, spawnEntity } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { applyIntentWithCost, setGameState } from '../../src/core/game-loop.ts';
 import { cancelPendingSave } from '../../src/core/persistence_service.ts';
 import { deleteSave, deserializeGameState, saveGame, serializeGameState } from '../../src/core/save.ts';

@@ -9,7 +9,7 @@ import {
   type MemoryComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState, PersistentEntityRecord } from '../../types/game-state.types.ts';
-import { getComponent } from '../ecs.ts';
+import { getComponent } from '../ecs/ecs_core.ts';
 import { rng } from '../rng.ts';
 import { clearModals } from '../modal_manager.ts';
 import { resetAutoPauseTracking } from '../auto_pause.ts';

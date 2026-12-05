@@ -1,6 +1,8 @@
 import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
-import { addComponent, consumeResourcePool, getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';

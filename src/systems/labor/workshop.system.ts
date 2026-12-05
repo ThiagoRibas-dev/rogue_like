@@ -1,4 +1,6 @@
-import { getComponent, getEntitiesAtPosition, removeEntity, spawnItem } from '../../core/ecs.ts';
+import { getComponent, removeEntity } from '../../core/ecs/ecs_core.ts';
+import { spawnItem } from '../../core/ecs/ecs_item_promoter.ts';
+import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import type { CraftingRecipe, LaborIngredient } from '../../types/campaign/meta.ts';
 import type { BillRepeatMode, CraftingBill, VoxelCoord, WorkshopState } from '../../types/colony.types.ts';
 import {

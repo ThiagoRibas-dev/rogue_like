@@ -8,15 +8,9 @@ import {
   type DamageComponent,
   type CoatingComponent
 } from '../types/components.types.ts';
-import {
-  getComponent,
-  getEntitiesAtPosition,
-  addComponent,
-  removeComponent,
-  removeEntity,
-  resolveEntityDisplayName,
-  isPlayerEntity
-} from '../core/ecs.ts';
+import { getComponent, addComponent, removeComponent, removeEntity, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getTileDefAt } from '../map/map_accessor.ts';
 import { getBresenhamLine3D } from '../utils/grid.ts';
 import { canAttackHarmTarget } from './combat/friendly_fire.ts';

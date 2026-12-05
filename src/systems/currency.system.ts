@@ -1,4 +1,4 @@
-import { getComponent, addComponent } from '../core/ecs.ts';
+import { getComponent, addComponent } from '../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { ComponentType, type InventoryComponent } from '../types/components.types.ts';
 import type { CurrencyConfig, CurrencyDenomination, ItemDefinition } from '../types/campaign.types.ts';

@@ -6,7 +6,8 @@
  */
 
 import { AUTOPAUSE_REASON_LABELS } from '../../../constants/autopause.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName, isPlayerEntity } from '../../../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
   ComponentType,

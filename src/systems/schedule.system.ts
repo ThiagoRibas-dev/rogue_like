@@ -13,7 +13,8 @@ import {
   ScheduleActivityKind
 } from '../constants/schedule.constants.ts';
 import { DEFAULT_HOURS_PER_DAY } from '../constants/world_clock.constants.ts';
-import { addComponent, getComponent, getEntitiesAtPosition } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getTileIdAt, isInMapBounds, isTileKeyInFov } from '../map/map_accessor.ts';
 import type { PlaceAnchorEntry, VoxelCoord } from '../types/colony.types.ts';
 import {

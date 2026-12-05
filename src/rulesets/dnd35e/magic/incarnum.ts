@@ -6,7 +6,7 @@
  * reinvestment, and active soulmeld teleportation (*Blink Shirt*).
  */
 
-import { getComponent } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { CONSOLE_EFFECT_ID_PREFIX } from '../../../constants/protocol_keys.constants.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { syncEquipmentSlotOverlayLocks } from '../../../systems/inventory/equipment_slots.ts';

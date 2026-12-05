@@ -39,11 +39,10 @@ import {
 } from '../../constants/personality.constants.ts';
 import { resolveBoundFacetValue } from '../../utils/psychology_facets.ts';
 import { withEcsBatch } from './ecs_batch.ts';
-import { addComponent, createDefaultMemoryComponent, getComponent, removeComponent } from './ecs_core.ts';
-import { spawnItem, promoteEntity } from './ecs_item_promoter.ts';
+import { addComponent, getComponent, removeComponent } from './ecs_core.ts';
+import { createDefaultMemoryComponent } from './ecs_display.ts';
+import { spawnItem } from './ecs_item_promoter.ts';
 import { equipActorDefaultArmaments, initializeActorEquipmentAndInventory } from './ecs_spawner_equipment.ts';
-
-export { spawnItem, promoteEntity };
 
 /**
  * Spawns an entity from a template at the given coordinates.

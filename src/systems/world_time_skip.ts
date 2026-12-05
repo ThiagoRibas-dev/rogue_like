@@ -16,7 +16,7 @@ import {
   RIVALRY_EVALUATION_INTERVAL,
   SCHEME_CADENCE_INTERVAL
 } from '../constants/scheduler.constants.ts';
-import { addComponent, getComponent, queryEntities, removeComponent, isPlayerEntity } from '../core/ecs.ts';
+import { addComponent, getComponent, queryEntities, removeComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
 import { tickControllerLinksAndOverlays } from '../core/ecs/ecs_lifecycle.ts';
 import { ComponentType, type CoatingComponent, type FighterComponent } from '../types/components.types.ts';
 import { type GameEvent, GameEventType } from '../types/events.types.ts';

@@ -6,7 +6,8 @@ import { processDamageSystem } from '../../src/systems/damage.system.ts';
 import { grantXp } from '../../src/systems/death.system.ts';
 import { ComponentType } from '../../src/types/components.types.ts';
 import { IntentType } from '../../src/types/intents/intent.enum.ts';
-import { getComponent, spawnEntity, addComponent, createEntity, queryEntities, removeComponent } from '../../src/core/ecs.ts';
+import { getComponent, addComponent, createEntity, queryEntities, removeComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { loadCampaignFromDisk, buildGameState } from '../_helpers/fixtures.ts';
 import { VIEW_GROUPS } from '../../src/rendering/editor/editor_config.ts';
 

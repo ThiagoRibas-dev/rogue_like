@@ -2,7 +2,7 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { createToggleLegendsAction } from '../../../actions/core.actions.ts';
 import { MACRO_BIOME_GLYPHS, MACRO_SITE_STATUS_GLYPHS } from '../../../constants/macro_world.constants.ts';
-import { getPlayerEntityId } from '../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { readSeasonalCalendar } from '../../../systems/world_clock.system.ts';

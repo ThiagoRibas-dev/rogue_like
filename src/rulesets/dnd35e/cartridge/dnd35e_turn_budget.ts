@@ -4,7 +4,8 @@ import {
   parseItemAbilityEffectId
 } from '../../../constants/protocol_keys.constants.ts';
 import { DEFAULT_ACTOR_TURN_DURATION, HALF_ROUND_ENERGY_COST } from '../../../constants/scheduler.constants.ts';
-import { getComponent, getEntitiesAtPosition } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
 import { isEquipmentSlotBlocked } from '../../../systems/inventory/equipment_slots.ts';
 import {
   DND35E_ARMOR_TAG,

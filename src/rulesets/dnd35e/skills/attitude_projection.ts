@@ -23,7 +23,8 @@ import {
   TAG_PREFIX_AFTERLIFE_PLANE,
   TAG_PREFIX_ATTITUDE_FLOOR
 } from '../../../constants/social.constants.ts';
-import { addComponent, getComponent, resolveEntityDisplayName, isPlayerEntity } from '../../../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import {
   evaluateBaselineBondExclusivityBreaches,
   evaluateBaselineInterpersonalEligibility,

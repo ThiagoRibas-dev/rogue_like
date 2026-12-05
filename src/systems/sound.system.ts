@@ -1,4 +1,5 @@
-import { addComponent, getComponent, getEntitiesAtPosition, isPlayerEntity } from '../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,

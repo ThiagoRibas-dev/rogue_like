@@ -1,10 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  addComponent,
-  createEntity,
-  getComponent,
-  refreshResourcePools
-} from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent } from '../../../src/core/ecs/ecs_core.ts';
+import { refreshResourcePools } from '../../../src/core/ecs/ecs_lifecycle.ts';
 import { buildGameState, loadCampaignFromDisk } from '../../_helpers/fixtures.ts';
 import {
   applyLevelUpToActor,

@@ -1,5 +1,5 @@
 import { type EntityId, type GameState } from '../types/game-state.types.ts';
-import { resolveEntityDisplayName } from '../core/ecs.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { GameEventType, type SayResolvedEvent } from '../types/events.types.ts';
 
 /** The maximum number of messages to keep in the GameState history. */

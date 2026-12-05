@@ -10,7 +10,8 @@ import {
   TAG_PLACE_GUEST_ROOM
 } from '../../constants/settlement.constants.ts';
 import { PLACE_TAG_HOME } from '../../constants/schedule.constants.ts';
-import { addComponent, getComponent, getPlayerEntityId, resolveEntityDisplayName } from '../../core/ecs.ts';
+import { addComponent, getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import type { PastureZone, SettlementSiteState } from '../../types/colony.types.ts';
 import {
   ComponentType,

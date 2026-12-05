@@ -7,7 +7,10 @@ import {
   EngineMode,
   UIMode
 } from '../types/game-state.types.ts';
-import { updateSpatialIndex, collectOwnedEntityIds, type ExtraEntityRefCollector } from './ecs.ts';
+import { forEachDormantChunkEntity } from './ecs/ecs_chunk_storage.ts';
+import { collectOwnedEntityIds, type ExtraEntityRefCollector } from './ecs/ecs_ownership.ts';
+import { updateSpatialIndex } from './ecs/ecs_spatial.ts';
+import { forEachWorldEntity, mapAllWorldEntityComponents } from './ecs/ecs_world_traversal.ts';
 import {
   clearChunkStoreScope,
   flushDirtyChunksToStore,
@@ -29,15 +32,12 @@ import {
   type AIComponent,
   type Component,
   ComponentType,
-  type EquipmentComponent,
-  type InventoryComponent,
   type ItemComponent,
   type ItemLegacyComponent,
   type LaborProfileComponent,
   type LifeCycleComponent,
   type MemoryComponent,
-  type ScheduleComponent,
-  type ShopComponent
+  type ScheduleComponent
 } from '../types/components.types.ts';
 import type { ColonySimulationState } from '../types/colony.types.ts';
 import type { HouseholdRecord } from '../types/lifecycle.types.ts';
@@ -238,16 +238,10 @@ function markEvictedEntitiesReachable(
   mark: (id: EntityId) => void,
   reachable: Set<EntityId>
 ): void {
-  if (!grid) return;
-  for (const list of Object.values(grid.evictedChunkEntities)) {
-    for (const rec of list) {
-      reachable.add(rec.entityId);
-      mark(rec.entityId);
-      for (const child of rec.ownedEntities) {
-        reachable.add(child.entityId);
-      }
-    }
-  }
+  forEachDormantChunkEntity(grid?.evictedChunkEntities, (entityId, _comps, _chunkKey, isOwnedChild) => {
+    reachable.add(entityId);
+    if (!isOwnedChild) mark(entityId);
+  });
 }
 
 function collectLaborJobRefsFromComponents(
@@ -378,20 +372,13 @@ function collectExtraReferencedEntityIds(state: Readonly<GameState>): ReadonlyAr
   collectColonyStateRefs(state.colonyState, pushRef);
   pushRef(state.activeCampaignEnding?.protagonistEntityId);
 
-  for (const area of state.areas.values()) {
-    for (const comps of area.components.values()) {
-      collectLaborJobRefsFromComponents(comps, pushRef);
-      collectSchedulePlaceRefsFromComponents(comps, pushRef);
-      collectLifeCycleRefsFromComponents(comps, pushRef);
-      collectItemLegacyRefsFromComponents(comps, pushRef);
-    }
-  }
-  for (const record of state.persistentEntities.values()) {
-    collectLaborJobRefsFromComponents(record.components, pushRef);
-    collectSchedulePlaceRefsFromComponents(record.components, pushRef);
-    collectLifeCycleRefsFromComponents(record.components, pushRef);
-    collectItemLegacyRefsFromComponents(record.components, pushRef);
-  }
+  forEachWorldEntity(state, (_entityId, comps, _areaId, bucket) => {
+    if (bucket === 'active') return;
+    collectLaborJobRefsFromComponents(comps, pushRef);
+    collectSchedulePlaceRefsFromComponents(comps, pushRef);
+    collectLifeCycleRefsFromComponents(comps, pushRef);
+    collectItemLegacyRefsFromComponents(comps, pushRef);
+  });
 
   return refs;
 }
@@ -420,16 +407,8 @@ export function pruneOrphanEntities(state: GameState): GameState {
   for (const id of Object.values(state.areaEntityIds || {})) mark(id);
   for (const id of collectExtraReferencedEntityIds(state)) mark(id);
 
-  for (const [id, record] of state.persistentEntities.entries()) {
+  for (const id of state.persistentEntities.keys()) {
     mark(id);
-    const inv = record.components[ComponentType.Inventory] as InventoryComponent | undefined;
-    inv?.items.forEach(mark);
-    const equip = record.components[ComponentType.Equipment] as EquipmentComponent | undefined;
-    equip?.slots.forEach((s) => s.equippedItem !== null && mark(s.equippedItem));
-    const shop = record.components[ComponentType.Shop] as ShopComponent | undefined;
-    shop?.inventory.forEach(mark);
-    const itemComp = record.components[ComponentType.Item] as ItemComponent | undefined;
-    itemComp?.attachedSockets?.forEach(mark);
   }
 
   let modified = false;
@@ -594,22 +573,19 @@ function computeSafeNextEntityId(
     if (id !== undefined) recordId(id);
   };
 
+  const collectComponentEntityRefs = (comps: Readonly<Record<string, unknown>> | undefined): void => {
+    collectLaborJobRefsFromComponents(comps, recordOptionalId);
+    collectSchedulePlaceRefsFromComponents(comps, recordOptionalId);
+    collectSocialGraphEntityIds(comps, recordOptionalId);
+    collectLifeCycleRefsFromComponents(comps, recordOptionalId);
+    collectItemLegacyRefsFromComponents(comps, recordOptionalId);
+  };
+
   const inspectDormantStreaming = (streaming: SerializedStreamingWorldState | undefined): void => {
-    if (!streaming) return;
-    for (const list of Object.values(streaming.evictedChunkEntities)) {
-      for (const rec of list) {
-        recordId(rec.entityId);
-        collectLaborJobRefsFromComponents(rec.components, recordOptionalId);
-        collectSocialGraphEntityIds(rec.components, recordOptionalId);
-        collectItemLegacyRefsFromComponents(rec.components, recordOptionalId);
-        for (const child of rec.ownedEntities) {
-          recordId(child.entityId);
-          collectLaborJobRefsFromComponents(child.components, recordOptionalId);
-          collectSocialGraphEntityIds(child.components, recordOptionalId);
-          collectItemLegacyRefsFromComponents(child.components, recordOptionalId);
-        }
-      }
-    }
+    forEachDormantChunkEntity(streaming?.evictedChunkEntities, (entityId, comps) => {
+      recordId(entityId);
+      collectComponentEntityRefs(comps);
+    });
   };
 
   for (const id of sState.entities) recordId(id);
@@ -627,26 +603,11 @@ function computeSafeNextEntityId(
   for (const id of Object.values(sState.areaEntityIds ?? {})) recordId(id);
   collectColonyStateRefs(sState.colonyState, recordOptionalId);
 
-  for (const [, comps] of sState.components) {
-    collectLaborJobRefsFromComponents(comps, recordOptionalId);
-    collectSocialGraphEntityIds(comps, recordOptionalId);
-    collectLifeCycleRefsFromComponents(comps, recordOptionalId);
-    collectItemLegacyRefsFromComponents(comps, recordOptionalId);
-  }
+  for (const [, comps] of sState.components) collectComponentEntityRefs(comps);
   for (const area of rehydratedAreas.values()) {
-    for (const comps of area.components.values()) {
-      collectLaborJobRefsFromComponents(comps, recordOptionalId);
-      collectSocialGraphEntityIds(comps, recordOptionalId);
-      collectLifeCycleRefsFromComponents(comps, recordOptionalId);
-      collectItemLegacyRefsFromComponents(comps, recordOptionalId);
-    }
+    for (const comps of area.components.values()) collectComponentEntityRefs(comps);
   }
-  for (const rec of rehydratedPersistentEntities.values()) {
-    collectLaborJobRefsFromComponents(rec.components, recordOptionalId);
-    collectSocialGraphEntityIds(rec.components, recordOptionalId);
-    collectLifeCycleRefsFromComponents(rec.components, recordOptionalId);
-    collectItemLegacyRefsFromComponents(rec.components, recordOptionalId);
-  }
+  for (const rec of rehydratedPersistentEntities.values()) collectComponentEntityRefs(rec.components);
   collectHouseholdRefs(sState.households, recordOptionalId);
   collectDeceasedArchiveEntityIds(sState.deceasedActors, recordOptionalId);
   collectSecretsAndHooksEntityIds(sState.socialSecrets, sState.socialHooks, recordOptionalId);
@@ -689,15 +650,9 @@ function computeSafeNextItemInstanceId(
   for (const [, comps] of sState.components) inspectCompMap(comps);
   for (const record of rehydratedPersistentEntities.values()) inspectCompMap(record.components);
   const inspectDormantStreamingItems = (streaming: SerializedStreamingWorldState | undefined): void => {
-    if (!streaming) return;
-    for (const list of Object.values(streaming.evictedChunkEntities)) {
-      for (const rec of list) {
-        inspectCompMap(rec.components);
-        for (const child of rec.ownedEntities) {
-          inspectCompMap(child.components);
-        }
-      }
-    }
+    forEachDormantChunkEntity(streaming?.evictedChunkEntities, (_id, comps) => {
+      inspectCompMap(comps);
+    });
   };
   inspectDormantStreamingItems(sState.streamingState);
   for (const [, sArea] of sState.areas) inspectDormantStreamingItems(sArea.streamingState);
@@ -770,50 +725,6 @@ function pruneExpiredThoughtsFromComponentRecord(
   };
 }
 
-function pruneExpiredThoughtsFromComponentMap(
-  components: ReadonlyMap<EntityId, Readonly<Record<string, Component>>>,
-  currentTurn: number
-): { readonly next: Map<EntityId, Readonly<Record<string, Component>>>; readonly changed: boolean } {
-  let changed = false;
-  const next = new Map(components);
-  for (const [entityId, comps] of next.entries()) {
-    const res = pruneExpiredThoughtsFromComponentRecord(comps, currentTurn);
-    if (res.changed) {
-      changed = true;
-      next.set(entityId, res.next);
-    }
-  }
-  return { next, changed };
-}
-
-function pruneExpiredThoughtsFromChunkGrid(
-  grid: ChunkedWorldGrid | undefined,
-  currentTurn: number
-): { readonly next: ChunkedWorldGrid | undefined; readonly changed: boolean } {
-  if (!grid) return { next: undefined, changed: false };
-  let changed = false;
-  const nextEvicted: Record<string, ReadonlyArray<DormantChunkEntityRecord>> = {};
-  for (const [chunkKey, list] of Object.entries(grid.evictedChunkEntities)) {
-    nextEvicted[chunkKey] = list.map((rec) => {
-      const rootRes = pruneExpiredThoughtsFromComponentRecord(rec.components, currentTurn);
-      let childChanged = false;
-      const nextOwned = rec.ownedEntities.map((child) => {
-        const cRes = pruneExpiredThoughtsFromComponentRecord(child.components, currentTurn);
-        if (cRes.changed) childChanged = true;
-        return cRes.changed ? { ...child, components: cRes.next } : child;
-      });
-      if (rootRes.changed || childChanged) {
-        changed = true;
-        return { ...rec, components: rootRes.next, ownedEntities: nextOwned };
-      }
-      return rec;
-    });
-  }
-  return changed
-    ? { next: { ...grid, evictedChunkEntities: nextEvicted }, changed: true }
-    : { next: grid, changed: false };
-}
-
 /**
  * Purely prunes expired timed thoughts from all active, dormant area, persistent, and evicted streaming
  * chunk entities when a save snapshot exceeds the configured byte budget.
@@ -823,50 +734,10 @@ function pruneExpiredThoughtsFromChunkGrid(
  */
 export function pruneExpiredThoughtsFromState(state: GameState): GameState {
   const currentTurn = state.globalTurn ?? 0;
-  let modified = false;
-
-  const activeRes = pruneExpiredThoughtsFromComponentMap(state.components, currentTurn);
-  if (activeRes.changed) modified = true;
-
-  const rootGridRes = pruneExpiredThoughtsFromChunkGrid(state.map.chunkGrid, currentTurn);
-  if (rootGridRes.changed) modified = true;
-
-  let areasChanged = false;
-  const nextAreas = new Map<string, AreaData>(state.areas);
-  for (const [areaId, area] of state.areas.entries()) {
-    const areaCompsRes = pruneExpiredThoughtsFromComponentMap(area.components, currentTurn);
-    const areaGridRes = pruneExpiredThoughtsFromChunkGrid(area.map.chunkGrid, currentTurn);
-    if (areaCompsRes.changed || areaGridRes.changed) {
-      areasChanged = true;
-      modified = true;
-      nextAreas.set(areaId, {
-        ...area,
-        components: areaCompsRes.changed ? areaCompsRes.next : area.components,
-        map: areaGridRes.changed && areaGridRes.next ? { ...area.map, chunkGrid: areaGridRes.next } : area.map
-      });
-    }
-  }
-
-  let persistentChanged = false;
-  const nextPersistent = new Map<EntityId, PersistentEntityRecord>(state.persistentEntities);
-  for (const [entityId, record] of state.persistentEntities.entries()) {
-    const recRes = pruneExpiredThoughtsFromComponentRecord(record.components, currentTurn);
-    if (recRes.changed) {
-      persistentChanged = true;
-      modified = true;
-      nextPersistent.set(entityId, { ...record, components: recRes.next });
-    }
-  }
-
-  if (!modified) return state;
-
-  return {
-    ...state,
-    components: activeRes.changed ? activeRes.next : state.components,
-    map: rootGridRes.changed && rootGridRes.next ? { ...state.map, chunkGrid: rootGridRes.next } : state.map,
-    areas: areasChanged ? nextAreas : state.areas,
-    persistentEntities: persistentChanged ? nextPersistent : state.persistentEntities
-  };
+  return mapAllWorldEntityComponents(state, (_entityId, comps) => {
+    const res = pruneExpiredThoughtsFromComponentRecord(comps, currentTurn);
+    return res.changed ? res.next : undefined;
+  });
 }
 
 /**

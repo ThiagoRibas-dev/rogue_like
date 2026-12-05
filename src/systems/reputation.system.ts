@@ -73,14 +73,8 @@ import {
   MIN_FACTION_STANDING,
   MIN_RENOWN_SCORE
 } from '../constants/reputation.constants.ts';
-import {
-  addComponent,
-  createDefaultMemoryComponent,
-  getComponent,
-  removeComponent,
-  resolveEntityDisplayName,
-  isPlayerEntity
-} from '../core/ecs.ts';
+import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { createDefaultMemoryComponent, resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { rng } from '../core/rng.ts';
 import { has3DLineOfSight } from '../map/fov_3d.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';

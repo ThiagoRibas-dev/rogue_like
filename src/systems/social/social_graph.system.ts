@@ -8,13 +8,9 @@ import {
   SOCIAL_MEMORIAL_SIGNIFICANT_AXIS_THRESHOLD,
   SOCIAL_MEMORIAL_SIGNIFICANT_MODIFIER_THRESHOLD
 } from '../../constants/social.constants.ts';
-import {
-  addComponent,
-  getComponent,
-  mapAllWorldEntityComponents,
-  resolveEntityDisplayName,
-  someWorldEntityComponents
-} from '../../core/ecs.ts';
+import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
+import { mapAllWorldEntityComponents, someWorldEntityComponents } from '../../core/ecs/ecs_world_traversal.ts';
 import {
   type ActorDeathDisposition,
   type BondSlotRecord,
@@ -30,14 +26,7 @@ import {
   type SocialInsightDiscoverySource,
   type TemplateComponent
 } from '../../types/components.types.ts';
-import type {
-  AreaData,
-  DeceasedActorArchiveRecord,
-  EntityId,
-  GameState,
-  PersistentEntityRecord
-} from '../../types/game-state.types.ts';
-import type { ChunkedWorldGrid, DormantChunkEntityRecord } from '../../types/world-chunk.types.ts';
+import type { DeceasedActorArchiveRecord, EntityId, GameState } from '../../types/game-state.types.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
 
 /**
@@ -901,79 +890,6 @@ export function pruneSocialGraphFromComponents(
   };
 }
 
-function pruneSocialGraphInComponentMap(
-  components: ReadonlyMap<EntityId, Readonly<Record<string, Component>>>,
-  reachableEntityIds: ReadonlySet<EntityId>,
-  currentTurn: number,
-  turnsPerDay: number,
-  maxRelations: number,
-  archivedDeceasedIds: ReadonlySet<EntityId>
-): { readonly next: Map<EntityId, Readonly<Record<string, Component>>>; readonly changed: boolean } {
-  let changed = false;
-  const next = new Map(components);
-  for (const [entityId, comps] of next.entries()) {
-    const res = pruneSocialGraphFromComponents(
-      comps,
-      reachableEntityIds,
-      currentTurn,
-      turnsPerDay,
-      maxRelations,
-      archivedDeceasedIds
-    );
-    if (res.changed) {
-      changed = true;
-      next.set(entityId, res.next);
-    }
-  }
-  return { next, changed };
-}
-
-function pruneSocialGraphInChunkGrid(
-  grid: ChunkedWorldGrid | undefined,
-  reachableEntityIds: ReadonlySet<EntityId>,
-  currentTurn: number,
-  turnsPerDay: number,
-  maxRelations: number,
-  archivedDeceasedIds: ReadonlySet<EntityId>
-): { readonly next: ChunkedWorldGrid | undefined; readonly changed: boolean } {
-  if (!grid) return { next: undefined, changed: false };
-  let changed = false;
-  const nextEvicted: Record<string, ReadonlyArray<DormantChunkEntityRecord>> = {};
-  for (const [chunkKey, list] of Object.entries(grid.evictedChunkEntities)) {
-    nextEvicted[chunkKey] = list.map((rec) => {
-      const rootRes = pruneSocialGraphFromComponents(
-        rec.components,
-        reachableEntityIds,
-        currentTurn,
-        turnsPerDay,
-        maxRelations,
-        archivedDeceasedIds
-      );
-      let childChanged = false;
-      const nextOwned = rec.ownedEntities.map((child) => {
-        const cRes = pruneSocialGraphFromComponents(
-          child.components,
-          reachableEntityIds,
-          currentTurn,
-          turnsPerDay,
-          maxRelations,
-          archivedDeceasedIds
-        );
-        if (cRes.changed) childChanged = true;
-        return cRes.changed ? { ...child, components: cRes.next } : child;
-      });
-      if (rootRes.changed || childChanged) {
-        changed = true;
-        return { ...rec, components: rootRes.next, ownedEntities: nextOwned };
-      }
-      return rec;
-    });
-  }
-  return changed
-    ? { next: { ...grid, evictedChunkEntities: nextEvicted }, changed: true }
-    : { next: grid, changed: false };
-}
-
 /**
  * Prunes expired modifiers, neutral edges, stale `discoveredInsights`, and unbonded insignificant dead edges
  * from every `SocialGraphComponent` across active, dormant area, persistent, and evicted streaming chunk entities
@@ -988,85 +904,17 @@ export function pruneSocialGraphOnSave(state: GameState, reachableEntityIds: Rea
   const turnsPerDay = getTurnsPerDay(state);
   const maxRelations = state.campaign.rules.social?.maxTrackedRelations ?? MAX_TRACKED_RELATIONS_PER_ACTOR;
   const archivedDeceasedIds = new Set<EntityId>(Object.values(state.deceasedActors ?? {}).map((rec) => rec.entityId));
-  let modified = false;
-
-  const activeRes = pruneSocialGraphInComponentMap(
-    state.components,
-    reachableEntityIds,
-    currentTurn,
-    turnsPerDay,
-    maxRelations,
-    archivedDeceasedIds
-  );
-  if (activeRes.changed) modified = true;
-
-  const rootGridRes = pruneSocialGraphInChunkGrid(
-    state.map.chunkGrid,
-    reachableEntityIds,
-    currentTurn,
-    turnsPerDay,
-    maxRelations,
-    archivedDeceasedIds
-  );
-  if (rootGridRes.changed) modified = true;
-
-  let areasChanged = false;
-  const nextAreas = new Map<string, AreaData>(state.areas);
-  for (const [areaId, area] of state.areas.entries()) {
-    const areaCompsRes = pruneSocialGraphInComponentMap(
-      area.components,
+  return mapAllWorldEntityComponents(state, (_entityId, comps) => {
+    const res = pruneSocialGraphFromComponents(
+      comps,
       reachableEntityIds,
       currentTurn,
       turnsPerDay,
       maxRelations,
       archivedDeceasedIds
     );
-    const areaGridRes = pruneSocialGraphInChunkGrid(
-      area.map.chunkGrid,
-      reachableEntityIds,
-      currentTurn,
-      turnsPerDay,
-      maxRelations,
-      archivedDeceasedIds
-    );
-    if (areaCompsRes.changed || areaGridRes.changed) {
-      areasChanged = true;
-      modified = true;
-      nextAreas.set(areaId, {
-        ...area,
-        components: areaCompsRes.changed ? areaCompsRes.next : area.components,
-        map: areaGridRes.changed && areaGridRes.next ? { ...area.map, chunkGrid: areaGridRes.next } : area.map
-      });
-    }
-  }
-
-  let persistentChanged = false;
-  const nextPersistent = new Map<EntityId, PersistentEntityRecord>(state.persistentEntities);
-  for (const [entityId, record] of state.persistentEntities.entries()) {
-    const recRes = pruneSocialGraphFromComponents(
-      record.components,
-      reachableEntityIds,
-      currentTurn,
-      turnsPerDay,
-      maxRelations,
-      archivedDeceasedIds
-    );
-    if (recRes.changed) {
-      persistentChanged = true;
-      modified = true;
-      nextPersistent.set(entityId, { ...record, components: recRes.next });
-    }
-  }
-
-  if (!modified) return state;
-
-  return {
-    ...state,
-    components: activeRes.changed ? activeRes.next : state.components,
-    map: rootGridRes.changed && rootGridRes.next ? { ...state.map, chunkGrid: rootGridRes.next } : state.map,
-    areas: areasChanged ? nextAreas : state.areas,
-    persistentEntities: persistentChanged ? nextPersistent : state.persistentEntities
-  };
+    return res.changed ? res.next : undefined;
+  });
 }
 
 /**

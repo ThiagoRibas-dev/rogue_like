@@ -1,4 +1,5 @@
-import { getComponent, getEntitiesAtPosition } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
+import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
 import type { StockpileRole, StockpileZone, VoxelCoord } from '../../types/colony.types.ts';
 import {

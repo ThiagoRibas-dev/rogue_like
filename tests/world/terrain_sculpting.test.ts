@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
-import { addComponent, getComponent, getEntitiesAtPosition, spawnEntity, spawnItem } from '../../src/core/ecs.ts';
+import { addComponent, getComponent } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
+import { getEntitiesAtPosition } from '../../src/core/ecs/ecs_spatial.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { getTileIdAt, setTileIdAt } from '../../src/map/map_accessor.ts';
 import { evaluateStructuralSupport } from '../../src/map/structural_support.ts';
 import { executeDnD35eSpellCast } from '../../src/rulesets/dnd35e/magic/spell_cast_resolver.ts';

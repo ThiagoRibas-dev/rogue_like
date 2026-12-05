@@ -11,7 +11,7 @@ import {
   createEquipItemAction,
   createUnequipItemAction
 } from '../../../../actions/inventory.actions.ts';
-import { getPlayerEntityId } from '../../../../core/ecs.ts';
+import { getPlayerEntityId } from '../../../../core/ecs/ecs_core.ts';
 import { getGameState, queuePlayerIntent, setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { DefaultSciFiUIAdapter } from '../../../../rulesets/classic/ui/classic_ui_adapter.ts';

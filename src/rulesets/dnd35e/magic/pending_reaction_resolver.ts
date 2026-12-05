@@ -4,7 +4,8 @@
  * counterspell interrupts, incoming attack evades, and dischargeable status wards.
  */
 
-import { addComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { addComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { ComponentType } from '../../../types/components.types.ts';
 import type { GameState, PendingReactionDeferredContext } from '../../../types/game-state.types.ts';

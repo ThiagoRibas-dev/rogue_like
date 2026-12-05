@@ -3,7 +3,8 @@
  * Evaluates actor DAG, chassis, skills, attack groups, saving throws, and level matrix.
  */
 
-import { getComponent, resolveEntityDisplayName } from '../../../core/ecs.ts';
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import {
   ComponentType,
   type EquipmentSlotInstance,

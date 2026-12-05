@@ -11,7 +11,7 @@ import {
   ROUTINE_WORK_SEARCH_RADIUS,
   ScheduleActivityKind
 } from '../constants/schedule.constants.ts';
-import { addComponent, getComponent } from '../core/ecs.ts';
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import { canActorPerformIntent, hasActorActedThisTurn } from '../systems/lifecycle.system.ts';
 import { getAreaPlaceAnchors } from '../systems/labor/job_blackboard.ts';
 import { applyRoutineMealRecovery, applyRoutineSleepRecovery } from '../systems/psychology/needs.system.ts';

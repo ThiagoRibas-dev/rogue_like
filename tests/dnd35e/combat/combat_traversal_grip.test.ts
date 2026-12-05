@@ -10,7 +10,8 @@ import {
 import { IntentType } from '../../../src/types/intents/intent.enum.ts';
 import type { EntityId } from '../../../src/types/game-state.types.ts';
 import { buildGameState, loadCampaignFromDisk } from '../../_helpers/fixtures.ts';
-import { addComponent, createEntity, getComponent, queryEntities, spawnEntity } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, queryEntities } from '../../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../../src/core/ecs/ecs_spawner.ts';
 import {
   applyCharacterCreationToPlayer,
   applyLevelUpToActor,

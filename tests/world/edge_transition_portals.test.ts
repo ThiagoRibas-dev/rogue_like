@@ -10,7 +10,7 @@ import {
   CELLULAR_PORTAL_EDGE_BAND_TILES,
   MIN_CELLULAR_PORTAL_SEPARATION
 } from '../../src/constants/spawning.constants.ts';
-import { getComponent } from '../../src/core/ecs.ts';
+import { getComponent } from '../../src/core/ecs/ecs_core.ts';
 import { applyBiomesAndCull, carveBaseGeometry, carveRoomsAndPortals, resolvePalette } from '../../src/map/generator_stages.ts';
 import { selectDiggerPortalCandidate } from '../../src/map/stages/portal_placement.ts';
 import { buildProceduralSpriteAtlas } from '../../src/rendering/procedural_sprites.ts';

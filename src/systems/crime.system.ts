@@ -21,7 +21,8 @@ import {
   WANTED_TIER_WANTED_THRESHOLD
 } from '../constants/reputation.constants.ts';
 import { DEED_TAG } from '../constants/social.constants.ts';
-import { addComponent, getComponent, removeEntity, resolveEntityDisplayName } from '../core/ecs.ts';
+import { addComponent, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { rng } from '../core/rng.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { LawProfileDefinition } from '../types/campaign/social.ts';

@@ -1,6 +1,6 @@
 import type { GameState } from '../types/game-state.types.ts';
 import { ComponentType } from '../types/components.types.ts';
-import { queryEntities } from './ecs.ts';
+import { queryEntities } from './ecs/ecs_core.ts';
 import { processDamageSystem } from '../systems/damage.system.ts';
 import { processDeathSystem } from '../systems/death.system.ts';
 import { processReputationOnDamageEvents } from '../systems/reputation.system.ts';

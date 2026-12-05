@@ -1,5 +1,5 @@
 import { CONSOLE_LANG_TAG, CONSOLE_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import {
   ComponentType,

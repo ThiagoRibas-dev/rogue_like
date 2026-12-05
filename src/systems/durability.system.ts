@@ -1,10 +1,6 @@
-import {
-  addComponent,
-  getComponent,
-  getEntitiesAtPosition,
-  removeEntity,
-  resolveEntityDisplayName
-} from '../core/ecs.ts';
+import { addComponent, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
+import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { CHUNK_DIRTY_REGION } from '../constants/world_chunk.constants.ts';
 import { clearFlowFieldCache } from '../ai/flow_field.ts';
 import { clearRegionGraphCache } from '../map/region_graph.ts';

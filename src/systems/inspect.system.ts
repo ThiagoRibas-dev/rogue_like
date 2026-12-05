@@ -1,7 +1,7 @@
 import type { GameState } from '../types/game-state.types.ts';
 import type { ToggleInspectIntent, MoveInspectIntent } from '../types/intents/inspect.intents.ts';
 import { ComponentType } from '../types/components.types.ts';
-import { getComponent } from '../core/ecs.ts';
+import { getComponent } from '../core/ecs/ecs_core.ts';
 import { getTileAt, isInMapBounds } from '../map/map_accessor.ts';
 
 /**

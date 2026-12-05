@@ -10,7 +10,7 @@ import {
   DEFAULT_GRANTED_BOND_STRENGTH,
   DEFAULT_RIVAL_BOND_SYNERGY_MAX_RANGE_TILES
 } from '../../constants/social.constants.ts';
-import { getComponent } from '../../core/ecs.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import type {

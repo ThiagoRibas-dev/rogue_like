@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { h } from 'preact';
 import { renderToString } from 'preact-render-to-string';
-import { addComponent, createEntity, getComponent, removeEntity, spawnItem } from '../../../src/core/ecs.ts';
+import { addComponent, createEntity, getComponent, removeEntity } from '../../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../../src/core/ecs/ecs_item_promoter.ts';
 import { DnD35eSharedFeatsStep } from '../../../src/rendering/ui/cartridges/dnd35e/DnD35eSharedFeatsStep.tsx';
 import { DnD35eSheetOverviewCol } from '../../../src/rendering/ui/cartridges/dnd35e/DnD35eSheetOverviewCol.tsx';
 import { DnD35eSheetProgressionTab } from '../../../src/rendering/ui/cartridges/dnd35e/DnD35eSheetProgressionTab.tsx';

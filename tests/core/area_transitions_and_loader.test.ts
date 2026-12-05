@@ -1,7 +1,8 @@
 import type { EntityId, GameState } from '../../src/types/game-state.types.ts';
 import { describe, expect, test, afterEach, it } from 'bun:test';
 import { buildGameState, loadCampaignFromDisk } from '../_helpers/fixtures.ts';
-import { addComponent, getComponent, queryEntities, removeComponent, spawnItem, createEntity, removeEntity } from '../../src/core/ecs.ts';
+import { addComponent, getComponent, queryEntities, removeComponent, createEntity, removeEntity } from '../../src/core/ecs/ecs_core.ts';
+import { spawnItem } from '../../src/core/ecs/ecs_item_promoter.ts';
 import { processChangeAreaIntent } from '../../src/systems/map.system.ts';
 import { ComponentType, type ItemComponent, type PortalComponent, type PositionComponent } from '../../src/types/components.types.ts';
 import { IntentType } from '../../src/types/intents/intent.enum.ts';

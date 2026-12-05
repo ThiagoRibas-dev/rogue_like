@@ -2,7 +2,7 @@ import { type ActorComponent, ComponentType } from '../types/components.types.ts
 import { EngineMode, type EntityId, type GameState, UIMode } from '../types/game-state.types.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
-import { addComponent, getComponent, isPlayerEntity } from './ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from './ecs/ecs_core.ts';
 import { recordIntent } from './replay.ts';
 import { recordAISample } from './performance.ts';
 import { addActor, lockEngine, removeActor, setTurnDuration, unlockEngine } from './scheduler.ts';

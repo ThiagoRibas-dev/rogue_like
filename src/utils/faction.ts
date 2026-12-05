@@ -11,13 +11,8 @@ import {
   type IdentityMaskComponent,
   type MemoryComponent
 } from '../types/components.types.ts';
-import {
-  addComponent,
-  createDefaultMemoryComponent,
-  getComponent,
-  resolveEntityDisplayName,
-  isPlayerEntity
-} from '../core/ecs.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
+import { createDefaultMemoryComponent, resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../systems/message.system.ts';
 import { resolveEffectiveActorAttitude } from '../systems/social/opinion_calculator.ts';
 import { getDirectedSocialEdge, getEffectiveStandingBetween } from '../systems/social/social_graph.system.ts';

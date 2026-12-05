@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { buildGameState, deepFreezeGameState, loadCampaignFromDisk } from '../_helpers/fixtures.ts';
-import { addComponent, getComponent, queryEntities, spawnEntity } from '../../src/core/ecs.ts';
+import { addComponent, getComponent, queryEntities } from '../../src/core/ecs/ecs_core.ts';
+import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { applyIntentWithCost } from '../../src/core/game-loop.ts';
 import { processMeleeAttackIntent } from '../../src/systems/combat.system.ts';
 import { processDamageSystem } from '../../src/systems/damage.system.ts';
