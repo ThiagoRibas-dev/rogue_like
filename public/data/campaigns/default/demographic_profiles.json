@@ -1,0 +1,64 @@
+{
+  "human_settlers": {
+    "id": "human_settlers",
+    "label": "Frontier Settlers",
+    "speciesWeights": {
+      "human": 1.0
+    },
+    "occupationWeights": {
+      "farmer": 0.4,
+      "rancher": 0.16,
+      "builder": 0.14,
+      "mason": 0.1,
+      "quarryman": 0.06,
+      "shopkeeper": 0.08,
+      "innkeeper": 0.06
+    },
+    "highestLevelNpcTable": {
+      "warrior": "2d4",
+      "expert": "3d4",
+      "commoner": "4d4",
+      "scholar": "1d4",
+      "warden": "1d3"
+    },
+    "defaultExclusivityClauses": [
+      {
+        "dimension": "emotional",
+        "allowedScope": "strict_dyad",
+        "maxPartners": 1,
+        "breachModifierId": "exclusivity_betrayal",
+        "breachModifierLabel": "Violated settlement marriage oath",
+        "breachOpinionValue": -45,
+        "breachAxisDeltas": {
+          "affection": -35,
+          "loyalty": -40,
+          "resentment": 45
+        },
+        "witnessAddsPersonalGrudge": true
+      }
+    ],
+    "culturalTabooTags": ["taboo:kinslaying"]
+  },
+  "stonewatch_masons": {
+    "id": "stonewatch_masons",
+    "label": "Stonewatch Guildhall",
+    "speciesWeights": {
+      "human": 1.0
+    },
+    "occupationWeights": {
+      "mason": 0.32,
+      "quarryman": 0.28,
+      "builder": 0.2,
+      "farmer": 0.1,
+      "shopkeeper": 0.1
+    },
+    "highestLevelNpcTable": {
+      "warrior": "2d4",
+      "expert": "3d4",
+      "commoner": "4d4",
+      "artisan": "1d6"
+    },
+    "defaultExclusivityClauses": [],
+    "culturalTabooTags": ["taboo:oathbreaking"]
+  }
+}

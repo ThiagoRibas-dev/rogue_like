@@ -8583,7 +8583,6 @@
       "resolveGenderDefinition",
       "resolveActorGenderId",
       "rollGenderFromDistribution",
-      "rollDeterministicDice",
       "resolveLifeStageTable",
       "computeStageMinAgeDays",
       "resolveStageForAgeDays",
@@ -8597,7 +8596,7 @@
     ],
     "ownershipBoundary": {
       "includes": "Configurable gender resolution/rolling, monotonic age-stage progression, Horizon-3 life-stage StatModifier/RuleOverride/gender-tag projection, Timeless Body penalty floor-locking, juvenile domestication/feral graduation, and max-age mortality.",
-      "excludes": "Conception/matching (owned by reproduction.system.ts), gestation delivery/egg hatching (owned by gestation_egg.system.ts), or cartridge-specific DAG evaluation."
+      "excludes": "Dice evaluation (owned by src/utils/dice.ts), conception/matching (owned by reproduction.system.ts), gestation delivery/egg hatching (owned by gestation_egg.system.ts), or cartridge-specific DAG evaluation."
     },
     "antiPatterns": [
       "Never mutate base AbilityScoreComponent values during aging; always project non-destructive Horizon-3 StatModifiers tagged with sourcePath lifecycle:stage/<stageId>/<id>."
@@ -8860,6 +8859,99 @@
     },
     "antiPatterns": [
       "Never branch on rulesetId inside CampaignEndingModal.tsx; consume rulesetSummaryLines from LegacySummaryDTO."
+    ]
+  },
+  "src/types/campaign/settlement_demographics.ts": {
+    "domain": "Core Console: Type Definitions & Schemas",
+    "tier": "tier1_console",
+    "responsibility": "Zod schemas and inferred types for declarative settlement size categories (DMG Table 5-2), cultural demographic profiles (DMG Table 5-3 & exclusivity defaults), and regional wild predator-prey ecology rules.",
+    "canonicalEntryPoints": [
+      "BonusClassRollRuleSchema",
+      "BonusClassRollRule",
+      "SettlementCategoryDefinitionSchema",
+      "SettlementCategoryDefinition",
+      "DemographicProfileDefinitionSchema",
+      "DemographicProfileDefinition",
+      "WildTrophicRoleSchema",
+      "WildTrophicRole",
+      "WildEcologyRuleSchema",
+      "WildEcologyRule"
+    ],
+    "ownershipBoundary": {
+      "includes": "Load-time Zod validation schemas and inferred types for settlement_categories.json, demographic_profiles.json, and rules.macroWorld.wildEcologyRules.",
+      "excludes": "Runtime GameState mutation, shop economy math, or worker simulation loops."
+    },
+    "antiPatterns": [
+      "Never parse these Zod schemas uncached inside turn, DAG, or render loops."
+    ]
+  },
+  "src/utils/dice.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Worker-safe deterministic Mulberry32 hash floats and dice expression evaluator shared across lifecycle aging, Legends worldgen, and Ring-2 demographic rolls.",
+    "canonicalEntryPoints": [
+      "deterministicUnitFloat",
+      "rollDeterministicDice"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure deterministic hash float and NdS+B dice evaluation functions.",
+      "excludes": "Ruleset-specific d20 crit/fumble logic or Math.random() calls."
+    },
+    "antiPatterns": [
+      "Never duplicate NdS+B dice regex parsing or use Math.random() in simulation or worker threads."
+    ]
+  },
+  "src/systems/macro/macro_demographics.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Worker-safe Ring-2 settlement demography & ecology kernel: ready-cash cap formula, category/profile selection, Table 5-3 notable local rolls, integer-exact cohort seeding/hydration, probabilistic stage aging/births/raid casualties, and clamped predator-prey wildlife dynamics.",
+    "canonicalEntryPoints": [
+      "computeSettlementReadyCashCapBaseUnits",
+      "resolveStageSummary",
+      "selectSettlementCategoryForPopulation",
+      "selectDemographicProfileForSite",
+      "rollHighestLevelLocals",
+      "summarizeCohortsPopulation",
+      "seedSiteCohorts",
+      "hydrateSiteDemographics",
+      "advanceSiteCohortsForTick",
+      "applyRaidCasualtiesToSite",
+      "seedRegionalWildPopulations",
+      "advanceWildPopulationsForTick"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure Ring-2 demographic cohort arithmetic, Table 5-3 notable rolling, and wild ecology bucket stepping.",
+      "excludes": "Ruleset registry imports, DOM/UI projection, or ShopComponent ECS mutations."
+    },
+    "antiPatterns": [
+      "Do not import src/rulesets/registry.ts inside macro_demographics.ts so Ring-2 Web Workers stay isolated."
+    ]
+  },
+  "src/systems/macro/settlement_registry.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Canonical Tier 1 SPOC resolving campaign-overlaid settlement categories & demographic profiles, area-to-macro-site bindings, independent per-shop ready cash registers, caravan liquidity refills, and bounded [0.80, 1.25] scarcity pricing multipliers.",
+    "canonicalEntryPoints": [
+      "ShopEconomyProfile",
+      "resolveSettlementCategory",
+      "resolveAllSettlementCategories",
+      "resolveDemographicProfile",
+      "resolveAllDemographicProfiles",
+      "buildMacroSimContextWithRuleset",
+      "buildLegendsInputWithRuleset",
+      "resolveMacroSiteForArea",
+      "resolveShopEconomyProfile",
+      "seedShopReadyCashFields",
+      "applyShopReadyCashDelta",
+      "replenishShopReadyCash",
+      "computeSettlementScarcityMultiplier"
+    ],
+    "ownershipBoundary": {
+      "includes": "Main-thread ruleset+campaign registry precedence, area/site economy lookup, per-shop ready-cash clamping/refills, and scarcity curve computation.",
+      "excludes": "Inventory item transfer execution (owned by shop.system.ts) or worker-thread cohort math."
+    },
+    "antiPatterns": [
+      "Never duplicate area-to-site binding or ready-cash cap math across trade, shop, spawner, or modal layers."
     ]
   }
 }

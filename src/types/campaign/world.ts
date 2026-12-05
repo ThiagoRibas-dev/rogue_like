@@ -274,7 +274,19 @@ export const AreaDefinitionSchema = z.object({
   streamingConfig: StreamingAreaConfigSchema.optional().describe(
     'Declarative chunk streaming geometry, seed, ring radii, and biome palette for streaming_overworld areas.'
   ),
-  macroSiteId: z.string().optional().describe('Optional linked MacroWorld site ID for Ring 2 mutation materialization')
+  macroSiteId: z.string().optional().describe('Optional linked MacroWorld site ID for Ring 2 mutation materialization'),
+  settlementCategoryId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('Optional SettlementCategoryDefinition ID governing GP limit and shop ready cash for this area'),
+  demographicProfileId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      'Optional DemographicProfileDefinition ID governing species, cohorts, and cultural defaults for this area'
+    )
 });
 /** Inferred type for an area definition. */
 export type AreaDefinition = z.infer<typeof AreaDefinitionSchema>;

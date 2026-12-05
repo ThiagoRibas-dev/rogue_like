@@ -10,7 +10,6 @@ import {
   type QuestLogComponent,
   type LockComponent,
   type InteractableComponent,
-  type ShopComponent,
   type RulesetDataComponent,
   type TagsComponent,
   type ScheduleComponent
@@ -26,6 +25,7 @@ import { generateActorPreferences } from '../../systems/psychology/preferences.s
 import { buildInitialLaborProfile } from '../../systems/labor/job_registry.ts';
 import { registerWorkshop } from '../../systems/labor/workshop.system.ts';
 import { createLifeCycleComponentForActor } from '../../systems/lifecycle/age_stage.system.ts';
+import { seedShopReadyCashFields } from '../../systems/macro/settlement_registry.ts';
 import { bindActorSchedulePlaces } from '../../systems/schedule.system.ts';
 import { TAG_PREFIX_SPECIES } from '../../constants/lifecycle.constants.ts';
 import {
@@ -400,14 +400,14 @@ export function spawnEntity(
         }
       }
     }
-    const shopCmp: ShopComponent = {
+    const shopCmp = seedShopReadyCashFields(nextState, {
       type: ComponentType.Shop,
       inventory: shopInventoryIds,
       markupMultiplier: template.shop.markupMultiplier,
       buyTags: template.shop.buyTags,
       sellTags: template.shop.sellTags,
       supplierHierarchyId: template.shop.supplierHierarchyId
-    };
+    });
     nextState = addComponent(nextState, entityId, shopCmp);
   }
 

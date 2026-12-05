@@ -22,8 +22,6 @@ import { addMessage, MessageLogCategory } from '../../systems/message.system.ts'
 import { getEffectiveWorldClockConfig } from '../../systems/world_clock.system.ts';
 import { getTurnsPerHour } from '../../utils/duration.ts';
 
-export * from './shapeshift.ts';
-
 /** Default priority for Wild Shape base form overlay (`100`). */
 const WILD_SHAPE_OVERLAY_PRIORITY = 100;
 

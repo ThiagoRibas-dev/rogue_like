@@ -1,10 +1,12 @@
 import { AUTHORING_LEVELS } from '../../constants/campaign.constants.ts';
 import { DEFAULT_THOUGHT_DEFINITIONS } from '../../constants/personality.constants.ts';
 import { type ReferenceTargetKind, resolveFieldReferenceKind } from '../../editor/reference_index.ts';
+import { getRuleset } from '../../rulesets/registry.ts';
 import { resolveJobTypes } from '../../systems/labor/job_registry.ts';
 import { resolveNeedDefinitions } from '../../systems/psychology/needs.system.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import { GameEventType } from '../../types/events.types.ts';
+import type { GameState } from '../../types/game-state.types.ts';
 import { resolveThemeSpriteSheets } from '../../utils/sprite_pack.ts';
 
 /**
@@ -134,6 +136,24 @@ function resolveOptionsByKind(
       }));
     case 'rumor':
       return (doc.rumorPropagation || []).map((r) => ({ value: r.id, label: `Rumor: ${r.id} [BP]` }));
+    case 'settlementCategory': {
+      const contract = getRuleset(doc.manifest?.rulesetId);
+      const pseudoState = { campaign: doc } as Readonly<GameState>;
+      const merged = {
+        ...(contract.resolveAllSettlementCategories?.(pseudoState) ?? {}),
+        ...(doc.settlementCategories ?? {})
+      };
+      return mapRecordOptions(merged, (k, obj) => `${String(obj?.label ?? k)} [ST]`);
+    }
+    case 'demographicProfile': {
+      const contract = getRuleset(doc.manifest?.rulesetId);
+      const pseudoState = { campaign: doc } as Readonly<GameState>;
+      const merged = {
+        ...(contract.resolveAllDemographicProfiles?.(pseudoState) ?? {}),
+        ...(doc.demographicProfiles ?? {})
+      };
+      return mapRecordOptions(merged, (k, obj) => `${String(obj?.label ?? k)} [BP]`);
+    }
     case 'sprite': {
       const sheets = resolveThemeSpriteSheets(doc.theme);
       const options = [{ value: '', label: 'None [ASCII]' }];

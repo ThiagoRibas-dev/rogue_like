@@ -1,3 +1,9 @@
+import type {
+  DemographicProfileDefinition,
+  SettlementCategoryDefinition,
+  WildEcologyRule,
+  WildTrophicRole
+} from './campaign/settlement_demographics.ts';
 import type { EntityId } from './game-state.types.ts';
 
 /** Canonical seasonal phases of the macro calendar. */
@@ -68,6 +74,51 @@ export interface MacroContinentGrid {
   readonly seaLevel: number;
 }
 
+/** Compact Ring-2 demographic cohort bucket tracked per settlement without full ECS actor overhead (`M214`). */
+export interface UrbanPopulationCohort {
+  readonly id: string;
+  readonly speciesId: string;
+  readonly stageId: string;
+  readonly occupationId: string;
+  readonly count: number;
+  readonly promotedIndices: ReadonlyArray<number>;
+}
+
+/** Deterministic Table 5–3 highest-level notable resident rolled per settlement (`M214`). */
+export interface HighestLevelNpcEntry {
+  readonly classOrTrackId: string;
+  readonly level: number;
+}
+
+/** Compact regional predator-prey wildlife population bucket (`M214`). */
+export interface WildPopulationBucket {
+  readonly regionId: string;
+  readonly biome: MacroBiomeKind;
+  readonly speciesId: string;
+  readonly trophicRole: WildTrophicRole;
+  readonly count: number;
+  readonly carryingCapacity: number;
+  readonly naturalGrowthRate: number;
+  readonly predationRate: number;
+  readonly preySpeciesIds: ReadonlyArray<string>;
+  readonly minRecoveryFloor: number;
+}
+
+/** Pure serializable life-stage transition summary packed for Ring-2 worker cohort aging (`M214`). */
+export interface MacroStageEntrySummary {
+  readonly stageId: string;
+  readonly isJuvenile: boolean;
+  readonly canReproduce: boolean;
+  readonly durationDays: number;
+}
+
+/** Pure serializable species life-stage summary packed into `MacroSimCampaignContext` (`M214`). */
+export interface MacroStageTableSummary {
+  readonly id: string;
+  readonly mortalityEnabled: boolean;
+  readonly stages: ReadonlyArray<MacroStageEntrySummary>;
+}
+
 /** Persistent settlement, fortress, shrine, or ruin tracked in Ring 2. */
 export interface MacroSiteRecord {
   readonly id: string;
@@ -92,6 +143,11 @@ export interface MacroSiteRecord {
   readonly ownerEntityId?: EntityId | undefined;
   readonly rank?: number | undefined;
   readonly activePolicies?: ReadonlyArray<string> | undefined;
+  readonly settlementCategoryId?: string | undefined;
+  readonly demographicProfileId?: string | undefined;
+  readonly adultPopulation?: number | undefined;
+  readonly cohorts?: ReadonlyArray<UrbanPopulationCohort> | undefined;
+  readonly highestLevelLocals?: ReadonlyArray<HighestLevelNpcEntry> | undefined;
 }
 
 /** Active merchant caravan traveling between connected macro sites. */
@@ -252,6 +308,7 @@ export interface MacroWorldState {
   readonly weatherFronts: ReadonlyArray<MacroWeatherFront>;
   readonly pendingSiteDeltas: ReadonlyArray<MacroSiteDelta>;
   readonly materializedDeltaIds: ReadonlyArray<string>;
+  readonly wildPopulations?: ReadonlyArray<WildPopulationBucket> | undefined;
   readonly legends: LegendsArchive;
 }
 
@@ -267,6 +324,23 @@ export interface MacroSimCampaignContext {
   readonly scarPool: ReadonlyArray<string>;
   readonly nameFirstPool: ReadonlyArray<string>;
   readonly nameTitlePool: ReadonlyArray<string>;
+  readonly settlementCategories?: Readonly<Record<string, SettlementCategoryDefinition>> | undefined;
+  readonly demographicProfiles?: Readonly<Record<string, DemographicProfileDefinition>> | undefined;
+  readonly stageSummaries?: Readonly<Record<string, MacroStageTableSummary>> | undefined;
+  readonly wildEcologyRules?: ReadonlyArray<WildEcologyRule> | undefined;
+  readonly defaultSettlementCategoryId?: string | undefined;
+  readonly defaultDemographicProfileId?: string | undefined;
+  readonly sitePresets?:
+    | Readonly<
+        Record<
+          string,
+          {
+            readonly settlementCategoryId?: string | undefined;
+            readonly demographicProfileId?: string | undefined;
+          }
+        >
+      >
+    | undefined;
 }
 
 /** Ordered delta batch emitted by `advanceMacroWorldTicks` and Ring 2 worker threads. */

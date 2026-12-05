@@ -116,6 +116,8 @@ export const CAMPAIGN_CATEGORY_META: Readonly<Record<keyof CampaignData, Campaig
   encounterProfiles: { groupId: 'world', label: 'Encounter Profiles' },
   policies: { groupId: 'world', label: 'Settlement Policies' },
   crops: { groupId: 'world', label: 'Crops' },
+  settlementCategories: { groupId: 'world', label: 'Settlement Categories' },
+  demographicProfiles: { groupId: 'world', label: 'Demographic Profiles' },
   areas: { groupId: 'world', label: 'Areas (Maps)' },
 
   villains: { groupId: 'adversary', label: 'Villains' },

@@ -85,6 +85,8 @@ export function loadCampaignFromDisk(
     'stageTables',
     'speciesCompatibility',
     'genders',
+    'settlementCategories',
+    'demographicProfiles',
     'ambitions',
     'endConditions'
   ]);

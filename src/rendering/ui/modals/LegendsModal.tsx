@@ -5,6 +5,11 @@ import { MACRO_BIOME_GLYPHS, MACRO_SITE_STATUS_GLYPHS } from '../../../constants
 import { getPlayerEntityId } from '../../../core/ecs/ecs_core.ts';
 import { queuePlayerIntent } from '../../../core/game-loop.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
+import { formatCurrency, resolveCurrencyConfig } from '../../../systems/currency.system.ts';
+import {
+  resolveAllDemographicProfiles,
+  resolveAllSettlementCategories
+} from '../../../systems/macro/settlement_registry.ts';
 import { readSeasonalCalendar } from '../../../systems/world_clock.system.ts';
 import { UIMode } from '../../../types/game-state.types.ts';
 import type {
@@ -104,11 +109,22 @@ export function LegendsModal(): JSX.Element | null {
   }
 
   const query = searchQuery.trim().toLowerCase();
+  const currencyConfig = resolveCurrencyConfig(state);
+  const settlementCategories = resolveAllSettlementCategories(state);
+  const demographicProfiles = resolveAllDemographicProfiles(state);
   const siteList: ReadonlyArray<MacroSiteRecord> = Object.values(macro.sites);
   const figureList: ReadonlyArray<HistoricalFigureRecord> = Object.values(macro.legends.figures);
   const artifactList: ReadonlyArray<HistoricalArtifactRecord> = Object.values(macro.legends.artifacts);
   const caravans = Object.values(macro.caravans);
   const armies = Object.values(macro.armies);
+  const wildTotalsBySpecies = new Map<string, { readonly role: string; readonly count: number }>();
+  for (const bucket of macro.wildPopulations ?? []) {
+    const prev = wildTotalsBySpecies.get(bucket.speciesId);
+    wildTotalsBySpecies.set(bucket.speciesId, {
+      role: bucket.trophicRole,
+      count: (prev?.count ?? 0) + bucket.count
+    });
+  }
 
   const filteredFigures = figureList.filter(
     (f) =>
@@ -315,6 +331,11 @@ export function LegendsModal(): JSX.Element | null {
                         {`${wf.kind.toUpperCase()} @ (${wf.x},${wf.y})`}
                       </Badge>
                     ))}
+                    {Array.from(wildTotalsBySpecies.entries()).map(([spId, info]) => (
+                      <Badge key={spId} tone={info.role === 'predator' ? 'danger' : 'success'}>
+                        {`Wild ${spId} (${info.role}): ${info.count}`}
+                      </Badge>
+                    ))}
                   </div>
                 </Panel>
               }
@@ -428,14 +449,92 @@ export function LegendsModal(): JSX.Element | null {
                 effectiveSite ? (
                   <Panel title={`${effectiveSite.name} (${effectiveSite.archetype})`}>
                     <div className="ui-card-stack">
-                      <div style={{ display: 'flex', gap: 'var(--ui-space-2)', flexWrap: 'wrap' }}>
-                        <Badge tone={siteStatusTone(effectiveSite.status)}>{effectiveSite.status.toUpperCase()}</Badge>
-                        <Badge tone="info">{`Faction: ${effectiveSite.factionId}`}</Badge>
-                        <Badge tone="neutral">{`Chunk (${effectiveSite.chunkX}, ${effectiveSite.chunkY})`}</Badge>
-                      </div>
-                      <p className="ui-field__hint">
-                        {`Population: ${effectiveSite.population} · Prosperity: ${effectiveSite.prosperity}/100 · Garrison: ${effectiveSite.garrison} · Food: ${effectiveSite.foodStock}`}
-                      </p>
+                      {(() => {
+                        const siteCategory = effectiveSite.settlementCategoryId
+                          ? settlementCategories[effectiveSite.settlementCategoryId]
+                          : undefined;
+                        const siteProfile = effectiveSite.demographicProfileId
+                          ? demographicProfiles[effectiveSite.demographicProfileId]
+                          : undefined;
+                        const speciesCounts = new Map<string, number>();
+                        const occupationCounts = new Map<string, number>();
+                        for (const c of effectiveSite.cohorts ?? []) {
+                          const total = c.count + c.promotedIndices.length;
+                          if (total <= 0) continue;
+                          speciesCounts.set(c.speciesId, (speciesCounts.get(c.speciesId) ?? 0) + total);
+                          occupationCounts.set(c.occupationId, (occupationCounts.get(c.occupationId) ?? 0) + total);
+                        }
+                        const topSpecies = Array.from(speciesCounts.entries())
+                          .sort((a, b) => b[1] - a[1])
+                          .slice(0, 5);
+                        const topOccupations = Array.from(occupationCounts.entries())
+                          .sort((a, b) => b[1] - a[1])
+                          .slice(0, 6);
+
+                        return (
+                          <>
+                            <div style={{ display: 'flex', gap: 'var(--ui-space-2)', flexWrap: 'wrap' }}>
+                              <Badge tone={siteStatusTone(effectiveSite.status)}>
+                                {effectiveSite.status.toUpperCase()}
+                              </Badge>
+                              <Badge tone="info">{`Faction: ${effectiveSite.factionId}`}</Badge>
+                              {siteCategory ? (
+                                <Badge tone="accent">
+                                  {`${siteCategory.label} · GP Limit ${formatCurrency(siteCategory.gpLimitInBaseUnits, currencyConfig)}`}
+                                </Badge>
+                              ) : null}
+                              {siteProfile ? <Badge tone="info">{siteProfile.label}</Badge> : null}
+                              <Badge tone="neutral">{`Chunk (${effectiveSite.chunkX}, ${effectiveSite.chunkY})`}</Badge>
+                            </div>
+                            <p className="ui-field__hint">
+                              {`Population: ${effectiveSite.population}${effectiveSite.adultPopulation !== undefined ? ` (${effectiveSite.adultPopulation} adults)` : ''} · Prosperity: ${effectiveSite.prosperity}/100 · Garrison: ${effectiveSite.garrison} · Food: ${effectiveSite.foodStock}`}
+                            </p>
+                            {topSpecies.length > 0 ? (
+                              <div>
+                                <strong>Demographics &amp; Workforce Cohorts:</strong>
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    gap: 'var(--ui-space-1)',
+                                    flexWrap: 'wrap',
+                                    marginTop: '4px'
+                                  }}
+                                >
+                                  {topSpecies.map(([sp, count]) => (
+                                    <Badge key={sp} tone="neutral">
+                                      {`${sp}: ${count}`}
+                                    </Badge>
+                                  ))}
+                                  {topOccupations.map(([occ, count]) => (
+                                    <Badge key={occ} tone="info">
+                                      {`${occ}: ${count}`}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : null}
+                            {effectiveSite.highestLevelLocals && effectiveSite.highestLevelLocals.length > 0 ? (
+                              <div>
+                                <strong>Highest-Level Locals (Table 5–3):</strong>
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    gap: 'var(--ui-space-1)',
+                                    flexWrap: 'wrap',
+                                    marginTop: '4px'
+                                  }}
+                                >
+                                  {effectiveSite.highestLevelLocals.slice(0, 10).map((entry) => (
+                                    <Badge key={entry.classOrTrackId} tone="warning">
+                                      {`${entry.classOrTrackId} Lv ${entry.level}`}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : null}
+                          </>
+                        );
+                      })()}
                       {effectiveSite.residentFigureIds.length > 0 ? (
                         <div>
                           <strong>Notable Figures:</strong>

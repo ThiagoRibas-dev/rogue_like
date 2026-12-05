@@ -20,7 +20,8 @@ import { clearChunkStoreScope, resolveDefaultChunkScopeKey } from './chunk_store
 import { deleteSave } from './save.ts';
 import { clearStreamingPrefetchCache, updateStreamingWorldWindow } from '../systems/map/chunk_streaming.ts';
 import { materializeMacroSitesForArea } from '../systems/map/site_materializer.ts';
-import { buildLegendsInputFromCampaign, seedGameStateFromLegends } from '../systems/macro/legends_simulator.ts';
+import { seedGameStateFromLegends } from '../systems/macro/legends_simulator.ts';
+import { buildLegendsInputWithRuleset } from '../systems/macro/settlement_registry.ts';
 import { bindActorSchedulePlaces, syncAreaPlaceAnchors } from '../systems/schedule.system.ts';
 import { resetMacroWorldWorker, runLegendsWorldgenOffload } from '../worker/worker_bridge.ts';
 import type { WorkerProgressPayload } from '../worker/worker.types.ts';
@@ -142,7 +143,7 @@ export async function startNewGame(
   };
 
   if (state.campaign.rules.macroWorld?.enabled === true) {
-    const legendsInput = buildLegendsInputFromCampaign(state.campaign, finalSeed);
+    const legendsInput = buildLegendsInputWithRuleset(state.campaign, finalSeed);
     const macroWorld = await runLegendsWorldgenOffload(legendsInput, onProgress);
     state = seedGameStateFromLegends(state, macroWorld);
   }

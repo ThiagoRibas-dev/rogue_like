@@ -15,6 +15,7 @@ import {
   CARAVAN_GOODS_PROSPERITY_MULT,
   CARAVAN_SPAWN_CHANCE,
   DAYS_PER_SEASON,
+  DEFAULT_COHORT_STAGE_DURATION_DAYS,
   DEFAULT_MACRO_HOURS_PER_DAY,
   DEFAULT_MACRO_SECONDS_PER_TURN,
   MACRO_SEASONS,
@@ -38,8 +39,6 @@ import {
   SITE_RAID_AREA_BUDGET_MODIFIER,
   SITE_RAID_GARRISON_RATIO,
   SITE_RAID_MIN_GARRISON,
-  SITE_RAID_MIN_POP,
-  SITE_RAID_POP_RATIO,
   SITE_RAID_PROSPERITY_LOSS,
   SITE_REBUILD_CHANCE,
   SITE_REBUILD_GARRISON_BONUS,
@@ -53,16 +52,22 @@ import {
   WEATHER_FRONT_SPAWN_CHANCE,
   WEATHER_TEMP_DELTA_BY_KIND
 } from '../../constants/macro_world.constants.ts';
+import { DEFAULT_AGING_DAYS_PER_YEAR } from '../../constants/lifecycle.constants.ts';
 import { CHUNK_DIRTY_TEMP, CHUNK_FLAG_OUTDOOR, DEFAULT_CHUNK_SIZE } from '../../constants/world_chunk.constants.ts';
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../constants/world_clock.constants.ts';
 import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
 import { markMapPhysicsDirtyAt } from '../../map/map_accessor.ts';
 import { createMacroRng, mapWorldCoordToContinentCell } from '../../map/worldgen_continent.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
+import type {
+  DemographicProfileDefinition,
+  SettlementCategoryDefinition
+} from '../../types/campaign/settlement_demographics.ts';
 import { ComponentType, type DirectorBudgetComponent, type TagsComponent } from '../../types/components.types.ts';
 import { GameEventType, type MacroWorldTickSyncedEvent } from '../../types/events.types.ts';
 import type { GameState } from '../../types/game-state.types.ts';
 import type { PendingRumorPropagation } from '../../types/knowledge.types.ts';
+import type { LifeStageTable } from '../../types/lifecycle.types.ts';
 import type {
   LegendsEventRecord,
   MacroArmyRecord,
@@ -72,22 +77,70 @@ import type {
   MacroSimCampaignContext,
   MacroSiteDelta,
   MacroSiteRecord,
+  MacroStageTableSummary,
   MacroTickDeltaBatch,
   MacroWeatherFront,
   MacroWeatherKind,
   MacroWorldState
 } from '../../types/macro_world.types.ts';
+import {
+  advanceSiteCohortsForTick,
+  advanceWildPopulationsForTick,
+  applyRaidCasualtiesToSite
+} from './macro_demographics.ts';
 
 export { createMacroRng };
 
+/** Optional ruleset-supplied registries folded into `MacroSimCampaignContext` on the main thread. */
+export interface MacroSimRulesetContent {
+  readonly settlementCategories?: Readonly<Record<string, SettlementCategoryDefinition>> | undefined;
+  readonly demographicProfiles?: Readonly<Record<string, DemographicProfileDefinition>> | undefined;
+  readonly stageTables?: Readonly<Record<string, LifeStageTable>> | undefined;
+}
+
+function summarizeStageTable(table: Readonly<LifeStageTable>, daysPerYear: number): MacroStageTableSummary {
+  const withStartDays = table.stages
+    .map((stage) => ({
+      stage,
+      startDays: stage.minAgeDays ?? (stage.minAgeYears ?? 0) * daysPerYear
+    }))
+    .sort((a, b) => a.startDays - b.startDays);
+  const fallbackEndDays =
+    table.maxAgeBaseDays ??
+    (table.maxAgeBaseYears !== undefined ? table.maxAgeBaseYears * daysPerYear : 70 * daysPerYear);
+
+  return {
+    id: table.id,
+    mortalityEnabled: table.mortalityEnabled ?? true,
+    stages: withStartDays.map((entry, idx) => {
+      const nextStart =
+        idx + 1 < withStartDays.length
+          ? withStartDays[idx + 1]!.startDays
+          : Math.max(fallbackEndDays, entry.startDays + DEFAULT_COHORT_STAGE_DURATION_DAYS);
+      const durationDays = Math.max(1, Math.round(nextStart - entry.startDays));
+      return {
+        stageId: entry.stage.stageId,
+        isJuvenile: entry.stage.isJuvenile ?? false,
+        canReproduce: entry.stage.canReproduce ?? true,
+        durationDays
+      };
+    })
+  };
+}
+
 /**
  * Extracts a pure JSON-serializable `MacroSimCampaignContext` from `CampaignData`
+ * (optionally enriched by ruleset-cartridge categories, demographic profiles, and stage tables)
  * so Ring 2 workers run with zero direct dependency on campaign ECS loaders or rulesets.
  *
  * @param campaign Loaded campaign data document.
+ * @param rulesetContent Optional ruleset-cartridge settlement/life-stage tables merged beneath campaign definitions.
  * @returns Serializable simulation context for Ring 2 workers and Legends worldgen.
  */
-export function buildMacroSimContext(campaign: Readonly<CampaignData>): MacroSimCampaignContext {
+export function buildMacroSimContext(
+  campaign: Readonly<CampaignData>,
+  rulesetContent?: MacroSimRulesetContent
+): MacroSimCampaignContext {
   const factionIds = Object.keys(campaign.factions);
   const factions = factionIds.length > 0 ? factionIds : ['town'];
   const hostilePairs: Array<readonly [string, string]> = [];
@@ -137,17 +190,62 @@ export function buildMacroSimContext(campaign: Readonly<CampaignData>): MacroSim
     for (const t of table.titles) titles.add(t);
   }
 
+  const mergedCategories: Record<string, SettlementCategoryDefinition> = {
+    ...(rulesetContent?.settlementCategories ?? {}),
+    ...(campaign.settlementCategories ?? {})
+  };
+  const mergedProfiles: Record<string, DemographicProfileDefinition> = {
+    ...(rulesetContent?.demographicProfiles ?? {}),
+    ...(campaign.demographicProfiles ?? {})
+  };
+  const mergedRawStageTables: Record<string, LifeStageTable> = {
+    ...(rulesetContent?.stageTables ?? {}),
+    ...(campaign.stageTables ?? {})
+  };
+  const daysPerYear = campaign.rules.lifeSim?.daysPerYear ?? DEFAULT_AGING_DAYS_PER_YEAR;
+  const stageSummaries: Record<string, MacroStageTableSummary> = {};
+  for (const [id, tbl] of Object.entries(mergedRawStageTables)) {
+    stageSummaries[id] = summarizeStageTable(tbl, daysPerYear);
+  }
+
+  const macroCfg = campaign.rules.macroWorld;
+  const sitePresets: Record<
+    string,
+    { readonly settlementCategoryId?: string | undefined; readonly demographicProfileId?: string | undefined }
+  > = {};
+  for (const [areaId, areaDef] of Object.entries(campaign.areas)) {
+    const mappedSiteId = areaDef.macroSiteId ?? macroCfg?.areaSiteBindings?.[areaId];
+    if (!mappedSiteId) continue;
+    if (areaDef.settlementCategoryId !== undefined || areaDef.demographicProfileId !== undefined) {
+      sitePresets[mappedSiteId] = {
+        ...(areaDef.settlementCategoryId !== undefined ? { settlementCategoryId: areaDef.settlementCategoryId } : {}),
+        ...(areaDef.demographicProfileId !== undefined ? { demographicProfileId: areaDef.demographicProfileId } : {})
+      };
+    }
+  }
+
   return {
     factions,
     hostilePairs,
     raiderFactionIds,
-    enableWeatherFronts: campaign.rules.macroWorld?.enableWeatherFronts ?? true,
+    enableWeatherFronts: macroCfg?.enableWeatherFronts ?? true,
     secondsPerGlobalTurn: campaign.rules.worldClock?.secondsPerGlobalTurn ?? DEFAULT_MACRO_SECONDS_PER_TURN,
     hoursPerDay: campaign.rules.worldClock?.hoursPerDay ?? DEFAULT_MACRO_HOURS_PER_DAY,
     cargoTagPools: [['valuable', 'haulable'], ['material:stone', 'haulable'], ['consumable'], ['weapon']],
     scarPool: Array.from(scarSet),
     nameFirstPool: Array.from(firstNames),
-    nameTitlePool: Array.from(titles)
+    nameTitlePool: Array.from(titles),
+    ...(Object.keys(mergedCategories).length > 0 ? { settlementCategories: mergedCategories } : {}),
+    ...(Object.keys(mergedProfiles).length > 0 ? { demographicProfiles: mergedProfiles } : {}),
+    ...(Object.keys(stageSummaries).length > 0 ? { stageSummaries } : {}),
+    ...(macroCfg?.wildEcologyRules !== undefined ? { wildEcologyRules: macroCfg.wildEcologyRules } : {}),
+    ...(macroCfg?.defaultSettlementCategoryId !== undefined
+      ? { defaultSettlementCategoryId: macroCfg.defaultSettlementCategoryId }
+      : {}),
+    ...(macroCfg?.defaultDemographicProfileId !== undefined
+      ? { defaultDemographicProfileId: macroCfg.defaultDemographicProfileId }
+      : {}),
+    ...(Object.keys(sitePresets).length > 0 ? { sitePresets } : {})
   };
 }
 
@@ -230,6 +328,7 @@ export function advanceMacroWorldTicks(
   const caravans: Record<string, MacroCaravanRecord> = { ...macroWorld.caravans };
   const armies: Record<string, MacroArmyRecord> = { ...macroWorld.armies };
   let weatherFronts: MacroWeatherFront[] = [...macroWorld.weatherFronts];
+  let wildPopulations = macroWorld.wildPopulations;
 
   const newSiteDeltas: MacroSiteDelta[] = [];
   const newLegendsEvents: LegendsEventRecord[] = [];
@@ -256,11 +355,11 @@ export function advanceMacroWorldTicks(
     );
     const siteValues = Object.values(sites);
 
-    // 1. Settlement economy & recovery dynamics
+    // 1. Settlement economy, cohort demographics & recovery dynamics
     for (const site of siteValues) {
       if (site.status === 'intact') {
         const prosDelta = site.foodStock >= SITE_FOOD_GROWTH_THRESHOLD ? 1 : -1;
-        sites[site.id] = {
+        const econSite: MacroSiteRecord = {
           ...site,
           prosperity: Math.max(MIN_SITE_PROSPERITY, Math.min(MAX_SITE_PROSPERITY, site.prosperity + prosDelta)),
           foodStock: Math.max(
@@ -272,6 +371,7 @@ export function advanceMacroWorldTicks(
           ),
           garrison: Math.min(SITE_MAX_GARRISON, site.garrison + (rngFn() < SITE_GARRISON_REGEN_CHANCE ? 1 : 0))
         };
+        sites[site.id] = advanceSiteCohortsForTick(econSite, season, macroWorld.tickIntervalTurns, context, rngFn);
       } else if ((site.status === 'raided' || site.status === 'burned') && rngFn() < SITE_REBUILD_CHANCE) {
         sites[site.id] = {
           ...site,
@@ -474,16 +574,16 @@ export function advanceMacroWorldTicks(
           const scar =
             context.scarPool[Math.floor(rngFn() * context.scarPool.length) % Math.max(1, context.scarPool.length)] ??
             'burned_cheek';
-          sites[target.id] = {
+          const raidedSite: MacroSiteRecord = {
             ...target,
             status: nextStatus,
             prosperity: Math.max(
               MIN_SITE_PROSPERITY,
               target.prosperity - (isSevereBurn ? SITE_BURN_PROSPERITY_LOSS : SITE_RAID_PROSPERITY_LOSS)
             ),
-            garrison: Math.max(SITE_RAID_MIN_GARRISON, Math.floor(target.garrison * SITE_RAID_GARRISON_RATIO)),
-            population: Math.max(SITE_RAID_MIN_POP, Math.floor(target.population * SITE_RAID_POP_RATIO))
+            garrison: Math.max(SITE_RAID_MIN_GARRISON, Math.floor(target.garrison * SITE_RAID_GARRISON_RATIO))
           };
+          sites[target.id] = applyRaidCasualtiesToSite(raidedSite, context);
           const summary = isSevereBurn
             ? `${army.factionId} forces torched ${target.name}, leaving smoldering ruins and scarred survivors!`
             : `${army.factionId} raiders struck ${target.name}, plundering supplies.`;
@@ -582,6 +682,8 @@ export function advanceMacroWorldTicks(
         }
       }
     }
+    // 5. Advance regional predator-prey wild ecology
+    wildPopulations = advanceWildPopulationsForTick(wildPopulations, sites, season, rngFn);
   }
 
   const combinedDeltas = [...macroWorld.pendingSiteDeltas, ...newSiteDeltas].slice(-MAX_PENDING_SITE_DELTAS);
@@ -596,6 +698,7 @@ export function advanceMacroWorldTicks(
     armies,
     weatherFronts,
     pendingSiteDeltas: combinedDeltas,
+    ...(wildPopulations !== undefined ? { wildPopulations } : {}),
     legends: {
       ...macroWorld.legends,
       events: combinedEvents

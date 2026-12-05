@@ -60,6 +60,10 @@ import {
 } from './campaign/entity.ts';
 import { GenericSystemContentSchema } from './campaign/system_content.ts';
 import { SettlementPolicyDefinitionSchema, CropDefinitionSchema } from './campaign/settlement.ts';
+import {
+  SettlementCategoryDefinitionSchema,
+  DemographicProfileDefinitionSchema
+} from './campaign/settlement_demographics.ts';
 import { GenderDefinitionSchema, LifeStageTableSchema, SpeciesCompatibilityRuleSchema } from './lifecycle.types.ts';
 import { AmbitionDefinitionSchema, EndConditionDefinitionSchema } from './ending.types.ts';
 
@@ -71,6 +75,7 @@ export * from './campaign/social.ts';
 export * from './campaign/entity.ts';
 export * from './campaign/system_content.ts';
 export * from './campaign/settlement.ts';
+export * from './campaign/settlement_demographics.ts';
 export * from './lifecycle.types.ts';
 export * from './ending.types.ts';
 
@@ -117,6 +122,8 @@ export const CampaignDataSchema = z.object({
   lawProfiles: z.record(z.string(), LawProfileDefinitionSchema).default({}),
   deities: z.record(z.string(), DeityDefinitionSchema).default({}),
   policies: z.record(z.string(), SettlementPolicyDefinitionSchema).default({}),
+  settlementCategories: z.record(z.string(), SettlementCategoryDefinitionSchema).default({}),
+  demographicProfiles: z.record(z.string(), DemographicProfileDefinitionSchema).default({}),
   crops: z.record(z.string(), CropDefinitionSchema).default({}),
   stageTables: z.record(z.string(), LifeStageTableSchema).default({}),
   speciesCompatibility: z.record(z.string(), SpeciesCompatibilityRuleSchema).default({}),

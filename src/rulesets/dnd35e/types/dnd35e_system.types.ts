@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import type { CampaignData } from '../../../types/campaign.types.ts';
 import { LifeStageTableSchema, SpeciesCompatibilityRuleSchema } from '../../../types/lifecycle.types.ts';
+import {
+  DemographicProfileDefinitionSchema,
+  SettlementCategoryDefinitionSchema
+} from '../../../types/campaign/settlement_demographics.ts';
 import { DND35E_ALIGNMENT_TAG } from '../constants/protocol_keys.constants.ts';
 import { ContentSourceOriginSchema, DnD35AlignmentSchema } from './system/base_system.types.ts';
 import {
@@ -392,7 +396,9 @@ export const DnD35SystemContentSchema = z.object({
   subtypes: z.record(z.string(), DnD35SubtypeDefinitionSchema).default({}),
   conditionEffects: z.record(z.string(), DnD35ConditionDefinitionSchema).default({}),
   stageTables: z.record(z.string(), LifeStageTableSchema).default({}),
-  speciesCompatibility: z.record(z.string(), SpeciesCompatibilityRuleSchema).default({})
+  speciesCompatibility: z.record(z.string(), SpeciesCompatibilityRuleSchema).default({}),
+  settlementCategories: z.record(z.string(), SettlementCategoryDefinitionSchema).default({}),
+  demographicProfiles: z.record(z.string(), DemographicProfileDefinitionSchema).default({})
 });
 /** Inferred type for D&D 3.5e System Content registries. */
 export type DnD35SystemContent = z.infer<typeof DnD35SystemContentSchema>;

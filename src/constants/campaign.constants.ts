@@ -66,6 +66,8 @@ export const AUTHORING_LEVELS: Readonly<Record<keyof CampaignData, 'Static' | 'B
   worldEvents: 'Blueprint',
   stageTables: 'Static',
   speciesCompatibility: 'Static',
+  settlementCategories: 'Static',
+  demographicProfiles: 'Blueprint',
   genders: 'Static',
   ambitions: 'Blueprint',
   endConditions: 'Blueprint',

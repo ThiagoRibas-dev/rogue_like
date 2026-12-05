@@ -41,7 +41,15 @@ import type {
 } from '../../types/macro_world.types.ts';
 import type { ChunkedWorldGrid, TilePaletteRegistry, WorldChunk } from '../../types/world-chunk.types.ts';
 import { packWorldCoord3D } from '../../utils/grid.ts';
+import { filterItemsBySettlementGpLimit } from '../../utils/trade.ts';
+import { resolveCurrencyConfig } from '../currency.system.ts';
 import { spawnField } from '../field.system.ts';
+import {
+  replenishShopReadyCash,
+  resolveMacroSiteForArea,
+  resolveShopEconomyProfile,
+  seedShopReadyCashFields
+} from '../macro/settlement_registry.ts';
 import { addTimedThought, resolveConfiguredThought } from '../psychology/thoughts.system.ts';
 
 interface MaterializationTileSet {
@@ -86,26 +94,25 @@ function findTemplateIdByCriteria(
 }
 
 function findItemIdsByTags(
-  campaign: Readonly<CampaignData>,
+  state: Readonly<GameState>,
   preferredTags: ReadonlyArray<string>,
-  maxCount: number
+  maxCount: number,
+  gpLimitInBaseUnits?: number
 ): ReadonlyArray<string> {
-  const results: string[] = [];
-  for (const [id, def] of Object.entries(campaign.items)) {
-    if (results.length >= maxCount) break;
-    if (preferredTags.length === 0 || preferredTags.some((t) => def.tags?.includes(t))) {
-      results.push(id);
-    }
+  const currencyConfig = resolveCurrencyConfig(state as GameState);
+  const filtered = filterItemsBySettlementGpLimit(
+    state.campaign.items,
+    preferredTags,
+    gpLimitInBaseUnits,
+    currencyConfig
+  );
+  if (filtered.length > 0) {
+    return filtered.slice(0, maxCount).map((def) => def.id);
   }
-  if (results.length === 0) {
-    for (const [id, def] of Object.entries(campaign.items)) {
-      if (results.length >= maxCount) break;
-      if (def.equippable !== undefined || def.category === 'consumable' || def.tags?.includes('valuable')) {
-        results.push(id);
-      }
-    }
-  }
-  return results;
+  const fallback = filterItemsBySettlementGpLimit(state.campaign.items, [], gpLimitInBaseUnits, currencyConfig).filter(
+    (def) => def.equippable !== undefined || def.category === 'consumable' || def.tags?.includes('valuable')
+  );
+  return fallback.slice(0, maxCount).map((def) => def.id);
 }
 
 function findArtifactBaseItemId(campaign: Readonly<CampaignData>, preferredItemId?: string): string | undefined {
@@ -198,9 +205,10 @@ function spawnCaravanEntities(state: GameState, caravan: MacroCaravanRecord, wx:
   if (merchantTplId) {
     let merchId: EntityId;
     [nextState, merchId] = spawnEntity(nextState, merchantTplId, wx, wy, undefined, undefined, 0);
-    const cargoItems = findItemIdsByTags(nextState.campaign, caravan.cargoTags, 4);
+    const existingShop = getComponent(nextState, merchId, ComponentType.Shop) as ShopComponent | undefined;
+    const areaEco = resolveShopEconomyProfile(nextState, existingShop, nextState.currentAreaId);
+    const cargoItems = findItemIdsByTags(nextState, caravan.cargoTags, 4, areaEco?.gpLimitInBaseUnits);
     if (cargoItems.length > 0) {
-      const existingShop = getComponent(nextState, merchId, ComponentType.Shop) as ShopComponent | undefined;
       const spawnedItemIds: EntityId[] = [];
       for (const itemId of cargoItems) {
         let itemEntId: EntityId;
@@ -208,13 +216,14 @@ function spawnCaravanEntities(state: GameState, caravan: MacroCaravanRecord, wx:
         nextState = removeComponent(nextState, itemEntId, ComponentType.Position);
         spawnedItemIds.push(itemEntId);
       }
-      nextState = addComponent(nextState, merchId, {
+      const caravanShop = seedShopReadyCashFields(nextState, {
         type: ComponentType.Shop,
         inventory: [...(existingShop?.inventory ?? []), ...spawnedItemIds],
         markupMultiplier: existingShop?.markupMultiplier ?? CARAVAN_DEFAULT_MARKUP,
         buyTags: existingShop?.buyTags ?? ['valuable', 'weapon'],
         sellTags: existingShop?.sellTags ?? ['valuable', 'weapon', 'consumable']
-      } satisfies ShopComponent);
+      });
+      nextState = addComponent(nextState, merchId, caravanShop);
     }
 
     const mem = getComponent(nextState, merchId, ComponentType.Memory) as MemoryComponent | undefined;
@@ -319,6 +328,16 @@ function spawnSiteDeltaEffects(
       }
     }
   } else if (delta.kind === 'caravan_arrived') {
+    const targetAreaId = site.boundAreaId ?? nextState.currentAreaId;
+    for (const eid of nextState.entities) {
+      const activeShop = getComponent(nextState, eid, ComponentType.Shop) as ShopComponent | undefined;
+      if (!activeShop) continue;
+      const eco = resolveShopEconomyProfile(nextState, activeShop, targetAreaId);
+      if (eco && (!eco.site || eco.site.id === site.id)) {
+        nextState = addComponent(nextState, eid, replenishShopReadyCash(eco, activeShop, false));
+      }
+    }
+
     const merchantTplId = findTemplateIdByCriteria(
       nextState.campaign,
       (t) => t.shop !== undefined || Boolean(t.tags?.includes('merchant'))
@@ -326,9 +345,15 @@ function spawnSiteDeltaEffects(
     if (merchantTplId) {
       let merchId: EntityId;
       [nextState, merchId] = spawnEntity(nextState, merchantTplId, originX, originY + 1, undefined, undefined, originZ);
-      const cargoItems = findItemIdsByTags(nextState.campaign, delta.itemTemplateTags ?? [], CARAVAN_MAX_SHOP_ITEMS);
+      const existingShop = getComponent(nextState, merchId, ComponentType.Shop) as ShopComponent | undefined;
+      const areaEco = resolveShopEconomyProfile(nextState, existingShop, targetAreaId);
+      const cargoItems = findItemIdsByTags(
+        nextState,
+        delta.itemTemplateTags ?? [],
+        CARAVAN_MAX_SHOP_ITEMS,
+        areaEco?.gpLimitInBaseUnits
+      );
       if (cargoItems.length > 0) {
-        const existingShop = getComponent(nextState, merchId, ComponentType.Shop) as ShopComponent | undefined;
         const spawnedItemIds: EntityId[] = [];
         for (const itemId of cargoItems) {
           let itemEntId: EntityId;
@@ -336,13 +361,18 @@ function spawnSiteDeltaEffects(
           nextState = removeComponent(nextState, itemEntId, ComponentType.Position);
           spawnedItemIds.push(itemEntId);
         }
-        nextState = addComponent(nextState, merchId, {
-          type: ComponentType.Shop,
-          inventory: [...(existingShop?.inventory ?? []), ...spawnedItemIds],
-          markupMultiplier: existingShop?.markupMultiplier ?? CARAVAN_DEFAULT_MARKUP,
-          buyTags: existingShop?.buyTags ?? ['valuable', 'weapon'],
-          sellTags: existingShop?.sellTags ?? ['valuable', 'weapon', 'consumable']
-        } satisfies ShopComponent);
+        const caravanShop = seedShopReadyCashFields(
+          nextState,
+          {
+            type: ComponentType.Shop,
+            inventory: [...(existingShop?.inventory ?? []), ...spawnedItemIds],
+            markupMultiplier: existingShop?.markupMultiplier ?? CARAVAN_DEFAULT_MARKUP,
+            buyTags: existingShop?.buyTags ?? ['valuable', 'weapon'],
+            sellTags: existingShop?.sellTags ?? ['valuable', 'weapon', 'consumable']
+          },
+          targetAreaId
+        );
+        nextState = addComponent(nextState, merchId, caravanShop);
       }
       const mem = getComponent(nextState, merchId, ComponentType.Memory) as MemoryComponent | undefined;
       if (mem) {
@@ -652,15 +682,10 @@ export function materializeMacroSitesForChunk(
  * @returns Updated GameState.
  */
 export function materializeMacroSitesForArea(state: GameState, areaId: string): GameState {
+  const site = resolveMacroSiteForArea(state, areaId);
+  if (!site || !state.macroWorld) return state;
   const macro = state.macroWorld;
-  if (!macro) return state;
-
-  const areaDef = state.campaign.areas[areaId];
-  const siteId = areaDef?.macroSiteId ?? state.campaign.rules.macroWorld?.areaSiteBindings?.[areaId];
-  if (!siteId) return state;
-
-  const site = macro.sites[siteId];
-  if (!site) return state;
+  const siteId = site.id;
 
   const realized = new Set(macro.materializedDeltaIds);
   const stampKey = `area_stamp:${areaId}:${site.id}`;

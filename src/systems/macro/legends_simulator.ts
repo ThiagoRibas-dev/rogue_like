@@ -48,10 +48,12 @@ import type {
   LegendsEraRecord,
   LegendsEventRecord,
   LegendsWorldgenInput,
+  MacroSimCampaignContext,
   MacroSiteRecord,
   MacroWorldState
 } from '../../types/macro_world.types.ts';
 import type { WorkerProgressPayload } from '../../worker/worker.types.ts';
+import { hydrateSiteDemographics } from './macro_demographics.ts';
 import { buildMacroSimContext, createMacroRng } from './macro_world.system.ts';
 
 const ARTIFACT_PREFIXES = [
@@ -124,7 +126,8 @@ function resolveEraTitle(
  */
 export function buildLegendsInputFromCampaign(
   campaign: Readonly<CampaignData>,
-  seedFallback: number
+  seedFallback: number,
+  contextOverride?: MacroSimCampaignContext
 ): LegendsWorldgenInput {
   const cfg = campaign.rules.macroWorld;
   const areaSiteBindings: Record<string, string> = { ...(cfg?.areaSiteBindings ?? {}) };
@@ -144,7 +147,7 @@ export function buildLegendsInputFromCampaign(
     tickIntervalTurns: cfg?.macroTickIntervalTurns ?? DEFAULT_MACRO_TICK_INTERVAL_TURNS,
     enableWeatherFronts: cfg?.enableWeatherFronts ?? true,
     areaSiteBindings,
-    context: buildMacroSimContext(campaign)
+    context: contextOverride ?? buildMacroSimContext(campaign)
   };
 }
 
@@ -506,6 +509,13 @@ export function* simulateWorldLegendsAsync(
       };
       sites[ruinSite.id] = { ...ruinSite, artifactIds: [...ruinSite.artifactIds, 'artifact_1'] };
     }
+  }
+
+  // Synchronize cohorts, adultPopulation, DMG garrison, and Table 5-3 notables with surviving population
+  for (const siteId of Object.keys(sites)) {
+    const s = sites[siteId]!;
+    const siteRng = createMacroRng(input.worldSeed, s.x * 97 + s.y * 53 + totalYears);
+    sites[siteId] = hydrateSiteDemographics(s, input.context, siteRng, { forceRecomputeLocals: true });
   }
 
   return {

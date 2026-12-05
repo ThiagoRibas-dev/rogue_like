@@ -36,7 +36,9 @@ export type ReferenceTargetKind =
   | 'tag'
   | 'sprite'
   | 'archetype'
-  | 'eventType';
+  | 'eventType'
+  | 'settlementCategory'
+  | 'demographicProfile';
 
 /** A single usage reference pointing back to a source location. */
 export interface ReferenceUsage {
@@ -150,6 +152,12 @@ export function resolveFieldReferenceKind(fieldKey: string, jsonPath: string): R
     return 'currency';
   }
   if (fieldKey === 'injectRumorId' || fieldKey === 'rumorId') return 'rumor';
+  if (fieldKey === 'settlementCategoryId' || fieldKey === 'defaultSettlementCategoryId') {
+    return 'settlementCategory';
+  }
+  if (fieldKey === 'demographicProfileId' || fieldKey === 'defaultDemographicProfileId') {
+    return 'demographicProfile';
+  }
   if (fieldKey === 'spriteId') return 'sprite';
   if (fieldKey === 'eventType') return 'eventType';
   if (lower.includes('tag') && fieldKey !== 'tagRegistry') return 'tag';

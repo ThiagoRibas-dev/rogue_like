@@ -38,6 +38,9 @@ import type {
 import { updateControllerLink } from '../companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
+import { deterministicUnitFloat, rollDeterministicDice } from '../../utils/dice.ts';
+
+export { rollDeterministicDice };
 
 /** Options controlling initial `LifeCycleComponent` hydration for a newly spawned or newborn actor. */
 export interface CreateLifeCycleOptions {
@@ -77,13 +80,6 @@ function hashDeterministicSeed(baseSeed: number, saltNumber: number, saltText: s
     h = Math.imul(h ^ saltText.charCodeAt(i), 0x01000193) >>> 0;
   }
   return h === 0 ? 1 : h;
-}
-
-function deterministicUnitFloat(seed: number): number {
-  const s = (seed + 0x6d2b79f5) >>> 0;
-  let t = Math.imul(s ^ (s >>> 15), 1 | s);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 /**
@@ -157,41 +153,6 @@ export function rollGenderFromDistribution(
     if (roll <= 0) return entry.genderId;
   }
   return distribution[distribution.length - 1]!.genderId;
-}
-
-/**
- * Deterministically evaluates a compact dice expression (`"2d20"`, `"4d100+10"`, `"30"`)
- * using either an isolated pure deterministic PRNG seeded by `deterministicSeed` (preserving
- * the global `rng` stream during actor hydration) or the project's seeded `rng` (never `Math.random()`).
- *
- * @param expression Dice notation or integer literal.
- * @param deterministicSeed Optional isolated seed preventing global `ROT.RNG` stream drift.
- * @returns Non-negative rolled integer total.
- */
-export function rollDeterministicDice(expression: string, deterministicSeed?: number): number {
-  const trimmed = expression.trim();
-  const match = /^(\d+)d(\d+)(?:\s*([+-])\s*(\d+))?$/i.exec(trimmed);
-  if (!match) {
-    const numeric = Number.parseInt(trimmed, 10);
-    return Number.isNaN(numeric) ? 0 : Math.max(0, numeric);
-  }
-  const count = Number.parseInt(match[1]!, 10);
-  const sides = Math.max(1, Number.parseInt(match[2]!, 10));
-  const sign = match[3] === '-' ? -1 : 1;
-  const bonus = match[4] !== undefined ? Number.parseInt(match[4], 10) : 0;
-
-  let total = 0;
-  let localState = deterministicSeed !== undefined ? deterministicSeed >>> 0 : 0;
-  for (let i = 0; i < count; i++) {
-    if (deterministicSeed !== undefined) {
-      localState = (localState + 0x6d2b79f5) >>> 0;
-      const unit = deterministicUnitFloat(localState);
-      total += Math.floor(unit * sides) + 1;
-    } else {
-      total += Math.floor(rng.getUniform() * sides) + 1;
-    }
-  }
-  return Math.max(0, total + sign * bonus);
 }
 
 /**

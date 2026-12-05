@@ -5,7 +5,8 @@ import {
   dispatchMacroWorldTickOffload,
   hasPendingMacroTickJob
 } from '../../worker/worker_bridge.ts';
-import { advanceMacroWorldTicks, applyMacroTickBatchToGameState, buildMacroSimContext } from './macro_world.system.ts';
+import { advanceMacroWorldTicks, applyMacroTickBatchToGameState } from './macro_world.system.ts';
+import { buildMacroSimContextWithRuleset } from './settlement_registry.ts';
 
 /**
  * Deterministic turn-boundary coordinator for Ring 2 macro-world simulation:
@@ -31,7 +32,7 @@ export function syncMacroWorldAtTurnBoundary(state: GameState): GameState {
   const interval = Math.max(1, macro.tickIntervalTurns || DEFAULT_MACRO_TICK_INTERVAL_TURNS);
   const expectedTick = Math.floor(Math.max(0, nextState.globalTurn) / interval);
   if (expectedTick > macro.currentTick && !hasPendingMacroTickJob()) {
-    const context = buildMacroSimContext(nextState.campaign);
+    const context = buildMacroSimContextWithRuleset(nextState.campaign);
     const dispatched = dispatchMacroWorldTickOffload(macro, expectedTick, context);
     if (dispatched) {
       // Drain immediately if dispatch ran synchronously in headless mode
@@ -78,7 +79,7 @@ export function flushMacroWorldSyncForBulkTurns(state: GameState): GameState {
     return nextState;
   }
 
-  const context = buildMacroSimContext(nextState.campaign);
+  const context = buildMacroSimContextWithRuleset(nextState.campaign);
   const batch = advanceMacroWorldTicks(macro, targetTick, context);
   return applyMacroTickBatchToGameState(nextState, batch);
 }

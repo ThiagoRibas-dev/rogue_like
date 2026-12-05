@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { FriendlyFirePolicy } from '../constants/friendly_fire.constants.ts';
 import type { Verb } from '../constants/verbs.constants.ts';
 import type { CampaignData, CurrencyConfig, StatusEffectDefinition, WorldClockConfig } from './campaign.types.ts';
+import type { DemographicProfileDefinition, SettlementCategoryDefinition } from './campaign/settlement_demographics.ts';
 import type { DeityDefinition } from './campaign/social.ts';
 import type { CommandAuthorityProfile, CommandGranularityTier } from './command_authority.types.ts';
 import type {
@@ -972,6 +973,26 @@ export interface RulesetContract {
     legacy: ItemLegacyComponent,
     wielderEntityId?: EntityId
   ): ReadonlyArray<ItemOverlayEntry> | undefined;
+
+  /**
+   * Optional hook resolving a ruleset-authored `SettlementCategoryDefinition` by ID when not overridden in `state.campaign.settlementCategories` (`M214`).
+   */
+  resolveSettlementCategory?(state: Readonly<GameState>, categoryId: string): SettlementCategoryDefinition | undefined;
+
+  /**
+   * Optional hook returning all ruleset-authored `SettlementCategoryDefinition`s (`M214`).
+   */
+  resolveAllSettlementCategories?(state: Readonly<GameState>): Readonly<Record<string, SettlementCategoryDefinition>>;
+
+  /**
+   * Optional hook resolving a ruleset-authored `DemographicProfileDefinition` by ID when not overridden in `state.campaign.demographicProfiles` (`M214`).
+   */
+  resolveDemographicProfile?(state: Readonly<GameState>, profileId: string): DemographicProfileDefinition | undefined;
+
+  /**
+   * Optional hook returning all ruleset-authored `DemographicProfileDefinition`s (`M214`).
+   */
+  resolveAllDemographicProfiles?(state: Readonly<GameState>): Readonly<Record<string, DemographicProfileDefinition>>;
 }
 
 /** Cartridge-resolved biological reproduction parameters (`RulesetContract.resolveReproductionParams`). */

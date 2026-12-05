@@ -259,6 +259,9 @@ export interface ShopComponent {
   readonly buyTags: ReadonlyArray<string>;
   readonly sellTags: ReadonlyArray<string>;
   readonly supplierHierarchyId?: string | undefined;
+  readonly readyCashRemainingBaseUnits?: number | undefined;
+  readonly readyCashCapBaseUnits?: number | undefined;
+  readonly macroSiteId?: string | undefined;
 }
 
 /**

@@ -1,10 +1,15 @@
 import type { GameState, EntityId } from '../types/game-state.types.ts';
-import type { ItemDefinition } from '../types/campaign.types.ts';
+import type { CurrencyConfig, ItemDefinition } from '../types/campaign.types.ts';
 import { getComponent } from '../core/ecs/ecs_core.ts';
 import { createDefaultMemoryComponent } from '../core/ecs/ecs_display.ts';
 export { createDefaultMemoryComponent };
 import { getActiveRuleset } from '../rulesets/registry.ts';
-import { resolveCurrencyConfig, resolveItemBaseValueInBaseUnits } from '../systems/currency.system.ts';
+import { formatCurrency, resolveCurrencyConfig, resolveItemBaseValueInBaseUnits } from '../systems/currency.system.ts';
+import {
+  computeSettlementScarcityMultiplier,
+  resolveShopEconomyProfile,
+  type ShopEconomyProfile
+} from '../systems/macro/settlement_registry.ts';
 import { ComponentType } from '../types/components.types.ts';
 import type { ShopComponent, MemoryComponent } from '../types/components.types.ts';
 import { getEffectiveStandingBetween } from './faction.ts';
@@ -145,12 +150,81 @@ export function recordTradeHaggleOutcomeFacts(
 }
 
 /**
- * Detailed trade pricing breakdown showing final multiplier and contributor annotations.
+ * Detailed trade pricing breakdown showing final multiplier, contributor annotations, and settlement economy profile.
  */
 export interface TradePriceBreakdown {
   readonly finalBuyMultiplier: number;
   readonly finalSellMultiplier: number;
   readonly annotations: ReadonlyArray<string>;
+  readonly economyProfile?: ShopEconomyProfile | undefined;
+}
+
+/** Result of evaluating whether a merchant accepts selling an item based on GP limit and ready cash. */
+export interface MerchantBuybackEligibility {
+  readonly allowed: boolean;
+  readonly reason?: string | undefined;
+  readonly economyProfile?: ShopEconomyProfile | undefined;
+}
+
+/**
+ * Filters campaign item definitions eligible for merchant stocking or caravan cargo:
+ * excludes monetary tokens, honors optional `requiredTags`, and enforces settlement `gpLimitInBaseUnits`.
+ */
+export function filterItemsBySettlementGpLimit(
+  items: Readonly<Record<string, ItemDefinition>>,
+  requiredTags: ReadonlyArray<string>,
+  gpLimitInBaseUnits: number | undefined,
+  currencyConfig: Readonly<CurrencyConfig>
+): ReadonlyArray<ItemDefinition> {
+  const candidates = Object.values(items).filter(
+    (item) =>
+      !item.currencyGrant &&
+      (requiredTags.length === 0 || Boolean(item.tags?.some((tag) => requiredTags.includes(tag))))
+  );
+  if (gpLimitInBaseUnits === undefined || gpLimitInBaseUnits <= 0) {
+    return candidates;
+  }
+  return candidates.filter((item) => resolveItemBaseValueInBaseUnits(item, currencyConfig) <= gpLimitInBaseUnits);
+}
+
+/**
+ * Evaluates whether a merchant in a settlement can purchase a player's item,
+ * enforcing the settlement category's DMG GP limit and the individual shop's ready cash pool.
+ */
+export function evaluateMerchantBuybackEligibility(
+  state: Readonly<GameState>,
+  shopEntityId: EntityId,
+  itemDef: Pick<ItemDefinition, 'baseValue' | 'currencyUnit' | 'name' | 'id'>,
+  effectiveSellPrice: number
+): MerchantBuybackEligibility {
+  const shop = getComponent(state, shopEntityId, ComponentType.Shop) as ShopComponent | undefined;
+  const economyProfile = resolveShopEconomyProfile(state, shop, state.currentAreaId);
+  if (!economyProfile) {
+    return { allowed: true };
+  }
+
+  const currencyConfig = resolveCurrencyConfig(state as GameState);
+  const baseValueUnits = resolveItemBaseValueInBaseUnits(itemDef, currencyConfig);
+  const gpLimit = economyProfile.gpLimitInBaseUnits;
+  if (gpLimit > 0 && (baseValueUnits > gpLimit || effectiveSellPrice > gpLimit)) {
+    const formattedLimit = formatCurrency(gpLimit, currencyConfig);
+    return {
+      allowed: false,
+      reason: `Exceeds ${economyProfile.category.label} GP limit (${formattedLimit}).`,
+      economyProfile
+    };
+  }
+
+  if (effectiveSellPrice > economyProfile.currentReadyCashRemainingBaseUnits) {
+    const formattedCash = formatCurrency(economyProfile.currentReadyCashRemainingBaseUnits, currencyConfig);
+    return {
+      allowed: false,
+      reason: `Merchant lacks ready cash (has ${formattedCash}).`,
+      economyProfile
+    };
+  }
+
+  return { allowed: true, economyProfile };
 }
 
 /**
@@ -182,7 +256,8 @@ export function getTradePriceBreakdown(
   state: GameState,
   shopEntityId: EntityId,
   buyerEntityId: EntityId,
-  isSellingToShop = false
+  isSellingToShop = false,
+  itemTags?: ReadonlyArray<string>
 ): TradePriceBreakdown {
   const shop = getComponent(state, shopEntityId, ComponentType.Shop) as ShopComponent | undefined;
   if (!shop) {
@@ -195,6 +270,19 @@ export function getTradePriceBreakdown(
 
   let multiplier = shop.markupMultiplier;
   const annotations: string[] = [];
+  const economyProfile = resolveShopEconomyProfile(state, shop, state.currentAreaId);
+  if (economyProfile?.site) {
+    const scarcityMult = computeSettlementScarcityMultiplier(economyProfile.site, itemTags);
+    if (scarcityMult !== 1.0) {
+      multiplier *= scarcityMult;
+      const pct = Math.round((scarcityMult - 1) * PERCENT_MULTIPLIER);
+      if (pct > 0) {
+        annotations.push(`Settlement Economy (+${pct}%)`);
+      } else if (pct < 0) {
+        annotations.push(`Settlement Surplus (${pct}%)`);
+      }
+    }
+  }
 
   if (shop.supplierHierarchyId && hasTopTierVacancy(state, shop.supplierHierarchyId)) {
     multiplier += HIERARCHY_VACANCY_MARKUP_PENALTY;
@@ -290,7 +378,8 @@ export function getTradePriceBreakdown(
   return {
     finalBuyMultiplier,
     finalSellMultiplier,
-    annotations
+    annotations,
+    ...(economyProfile !== undefined ? { economyProfile } : {})
   };
 }
 
@@ -303,11 +392,12 @@ export function getEffectivePrice(
   baseValueInBaseUnits: number,
   shopEntityId: EntityId,
   buyerEntityId: EntityId,
-  isSellingToShop = false
+  isSellingToShop = false,
+  itemTags?: ReadonlyArray<string>
 ): number {
   if (baseValueInBaseUnits <= 0) return 0;
 
-  const breakdown = getTradePriceBreakdown(state, shopEntityId, buyerEntityId, isSellingToShop);
+  const breakdown = getTradePriceBreakdown(state, shopEntityId, buyerEntityId, isSellingToShop, itemTags);
   if (isSellingToShop) {
     return Math.max(1, Math.floor(baseValueInBaseUnits * breakdown.finalSellMultiplier));
   }
@@ -320,12 +410,12 @@ export function getEffectivePrice(
  */
 export function getEffectiveItemPriceInBaseUnits(
   state: GameState,
-  itemDef: Pick<ItemDefinition, 'baseValue' | 'currencyUnit'>,
+  itemDef: Pick<ItemDefinition, 'baseValue' | 'currencyUnit' | 'tags'>,
   shopEntityId: EntityId,
   buyerEntityId: EntityId,
   isSellingToShop = false
 ): number {
   const currencyConfig = resolveCurrencyConfig(state);
   const baseValueUnits = resolveItemBaseValueInBaseUnits(itemDef, currencyConfig);
-  return getEffectivePrice(state, baseValueUnits, shopEntityId, buyerEntityId, isSellingToShop);
+  return getEffectivePrice(state, baseValueUnits, shopEntityId, buyerEntityId, isSellingToShop, itemDef.tags);
 }

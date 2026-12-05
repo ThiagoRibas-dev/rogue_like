@@ -34,6 +34,10 @@ import {
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { LifeStageTable, SpeciesCompatibilityRule } from '../../types/lifecycle.types.ts';
 import type {
+  DemographicProfileDefinition,
+  SettlementCategoryDefinition
+} from '../../types/campaign/settlement_demographics.ts';
+import type {
   OffspringSynthesisContext,
   RulesetReproductionParams,
   RulesetTamingCheckOutcome
@@ -100,6 +104,44 @@ export function resolveDnD35eSpeciesCompatibilityRules(
 ): ReadonlyArray<SpeciesCompatibilityRule> {
   const table = getDnD35SystemContent(state.campaign)?.speciesCompatibility;
   return table ? Object.values(table) : [];
+}
+
+/**
+ * Resolves a D&D 3.5e DMG Table 5–2 `SettlementCategoryDefinition` from `systemContent.settlementCategories`.
+ */
+export function resolveDnD35eSettlementCategory(
+  state: Readonly<GameState>,
+  categoryId: string
+): SettlementCategoryDefinition | undefined {
+  return getDnD35SystemContent(state.campaign)?.settlementCategories?.[categoryId];
+}
+
+/**
+ * Returns all D&D 3.5e DMG Table 5–2 `SettlementCategoryDefinition` entries from `systemContent.settlementCategories`.
+ */
+export function resolveDnD35eAllSettlementCategories(
+  state: Readonly<GameState>
+): Readonly<Record<string, SettlementCategoryDefinition>> {
+  return getDnD35SystemContent(state.campaign)?.settlementCategories ?? {};
+}
+
+/**
+ * Resolves a D&D 3.5e cultural `DemographicProfileDefinition` from `systemContent.demographicProfiles`.
+ */
+export function resolveDnD35eDemographicProfile(
+  state: Readonly<GameState>,
+  profileId: string
+): DemographicProfileDefinition | undefined {
+  return getDnD35SystemContent(state.campaign)?.demographicProfiles?.[profileId];
+}
+
+/**
+ * Returns all D&D 3.5e cultural `DemographicProfileDefinition` entries from `systemContent.demographicProfiles`.
+ */
+export function resolveDnD35eAllDemographicProfiles(
+  state: Readonly<GameState>
+): Readonly<Record<string, DemographicProfileDefinition>> {
+  return getDnD35SystemContent(state.campaign)?.demographicProfiles ?? {};
 }
 
 /**

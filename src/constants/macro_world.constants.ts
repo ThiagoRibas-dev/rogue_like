@@ -309,3 +309,66 @@ export const MACRO_SITE_STATUS_GLYPHS: Readonly<Record<MacroSiteStatus, string>>
   ruined: '×',
   abandoned: '·'
 };
+
+/** Minimum linear settlement scarcity price multiplier (`0.80x` surplus ceiling). */
+export const SETTLEMENT_SCARCITY_MIN_MULT = 0.8;
+
+/** Maximum linear settlement scarcity price multiplier (`1.25x` shortage cap). */
+export const SETTLEMENT_SCARCITY_MAX_MULT = 1.25;
+
+/** Neutral midpoint rating (`50/100`) for `prosperity` and `foodStock` pricing curves. */
+export const SETTLEMENT_NEUTRAL_RATING = 50;
+
+/** Max +/- price weight contributed by food scarcity/surplus on food/consumable goods. */
+export const SETTLEMENT_FOOD_PRICE_WEIGHT = 0.18;
+
+/** Max +/- price weight contributed by prosperity deviation on general settlement goods. */
+export const SETTLEMENT_PROSPERITY_PRICE_WEIGHT = 0.07;
+
+/** Item tags treated as staple food/supplies sensitive to `foodStock` scarcity. */
+export const SETTLEMENT_FOOD_SCARCITY_TAGS: ReadonlyArray<string> = ['food', 'consumable', 'ration'];
+
+/** Fraction of a shop's `readyCashCapBaseUnits` replenished when an overland caravan arrives. */
+export const CARAVAN_SHOP_CASH_REFILL_RATIO = 0.5;
+
+/** Upper multiplier cap on a merchant's cash register when absorbing player buy purchases. */
+export const SHOP_READY_CASH_OVERFLOW_MULT = 2.0;
+
+/** Default DMG Table 5–3 class level hard cap (non-epic baseline). */
+export const TABLE_5_3_MAX_NPC_LEVEL = 20;
+
+/** Default fallback ready-cash formula divisor matching DMG Table 5–2 (`(gpLimit * adultPop) / 20`). */
+export const DEFAULT_READY_CASH_FORMULA_DIVISOR = 20;
+
+/** Continental region grid sector size in continent cells for `WildPopulationBucket` grouping. */
+export const WILD_REGION_SECTOR_SIZE_CELLS = 8;
+
+/** Fallback biological stage duration in days when a stage table omits explicit `minAgeYears`. */
+export const DEFAULT_COHORT_STAGE_DURATION_DAYS = 1800;
+
+/** Baseline annual birth rate per fertile adult resident during healthy food stock. */
+export const COHORT_ANNUAL_BIRTH_RATE = 0.045;
+
+/** Seasonal winter modifier scaling Ring-2 cohort birth rate. */
+export const COHORT_WINTER_BIRTH_MULT = 0.65;
+
+/** Baseline natural mortality probability per macro tick for residents in a species' terminal stage. */
+export const COHORT_TERMINAL_MORTALITY_PER_YEAR = 0.12;
+
+/** Default fallback occupation ID assigned to young dependents in urban cohorts. */
+export const COHORT_DEPENDENT_OCCUPATION_ID = 'dependent';
+
+/** Default fallback occupation ID for adult villagers when a profile defines no explicit weights. */
+export const COHORT_DEFAULT_ADULT_OCCUPATION_ID = 'farmer';
+
+/** Default fallback species ID when settlement profiles or archetypes specify no species. */
+export const COHORT_DEFAULT_SPECIES_ID = 'human';
+
+/** Maximum predator growth step factor per Ring-2 macro tick before carrying-capacity clamping. */
+export const WILD_PREDATOR_GROWTH_SCALE = 0.14;
+
+/** Baseline predator starvation attrition rate per Ring-2 tick when local prey ratio falls low. */
+export const WILD_PREDATOR_STARVATION_RATE = 0.06;
+
+/** Per-tick probability an extinct regional wildlife bucket receives a migrant trickle up to `minRecoveryFloor`. */
+export const WILD_RECOVERY_IMMIGRATION_CHANCE = 0.18;

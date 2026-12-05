@@ -95,7 +95,36 @@
     "enableWeatherFronts": true,
     "areaSiteBindings": {
       "watchtower_overlook": "site_2"
-    }
+    },
+    "defaultDemographicProfileId": "human_settlers",
+    "wildEcologyRules": [
+      {
+        "id": "plains_deer_herd",
+        "speciesId": "deer",
+        "trophicRole": "prey",
+        "biomes": ["plains", "forest", "hills"],
+        "baseCarryingCapacity": 180,
+        "initialFillRatio": 0.65,
+        "naturalGrowthRate": 0.1,
+        "predationRate": 0.03,
+        "preySpeciesIds": [],
+        "minRecoveryFloor": 4,
+        "settlementPressureWeight": 0.15
+      },
+      {
+        "id": "woodland_wolf_pack",
+        "speciesId": "wolf",
+        "trophicRole": "predator",
+        "biomes": ["forest", "hills", "tundra", "plains"],
+        "baseCarryingCapacity": 48,
+        "initialFillRatio": 0.55,
+        "naturalGrowthRate": 0.06,
+        "predationRate": 0.08,
+        "preySpeciesIds": ["deer"],
+        "minRecoveryFloor": 2,
+        "settlementPressureWeight": 0.2
+      }
+    ]
   },
   "reputation": {
     "enabled": true,

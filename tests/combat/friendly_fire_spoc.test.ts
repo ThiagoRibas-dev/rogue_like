@@ -929,6 +929,7 @@ describe('Milestone 203 — Unified Friendly-Fire Policy SPOC, AI Dispositions &
     expect(state.visualEffects.some((fx) => fx.content === FF_BARK_BETRAYAL)).toBe(true);
 
     // --- Severe (>= 50% max HP) single-hit immediate betrayal test (survives with >= 50% max HP lost) ---
+    initRNG(1);
     const fragileComp = spawnActor(base, {
       name: 'FragileAlly',
       x: 5,

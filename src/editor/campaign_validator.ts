@@ -610,6 +610,112 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
         }
       }
     }
+
+    const contract = getRuleset(campaign.manifest?.rulesetId);
+    const pseudoState = { campaign } as Readonly<GameState>;
+    const mergedCategories = {
+      ...(contract.resolveAllSettlementCategories?.(pseudoState) ?? {}),
+      ...(campaign.settlementCategories ?? {})
+    };
+    const mergedProfiles = {
+      ...(contract.resolveAllDemographicProfiles?.(pseudoState) ?? {}),
+      ...(campaign.demographicProfiles ?? {})
+    };
+    const diceExprRegex = /^\s*(?:\d+|\d+d\d+(?:\s*[+-]\s*\d+)?)\s*$/i;
+
+    for (const [catId, cat] of Object.entries(campaign.settlementCategories ?? {})) {
+      if (cat.maxAdultPopulation < cat.minAdultPopulation) {
+        farmErrs.push({
+          path: `settlementCategories.${catId}.maxAdultPopulation`,
+          message: `Settlement category "${catId}" maxAdultPopulation (${cat.maxAdultPopulation}) cannot be less than minAdultPopulation (${cat.minAdultPopulation}).`,
+          severity: 'error'
+        });
+      }
+    }
+
+    const occupations = campaign.occupations ?? {};
+    const hasOccupations = Object.keys(occupations).length > 0;
+    for (const [profId, prof] of Object.entries(mergedProfiles)) {
+      const isCampaignAuthored = campaign.demographicProfiles?.[profId] !== undefined;
+      const pathRoot = isCampaignAuthored
+        ? `demographicProfiles.${profId}`
+        : `systemContent.demographicProfiles.${profId}`;
+      for (const [classId, diceExpr] of Object.entries(prof.highestLevelNpcTable)) {
+        if (!diceExprRegex.test(diceExpr)) {
+          farmErrs.push({
+            path: `${pathRoot}.highestLevelNpcTable.${classId}`,
+            message: `Demographic profile "${profId}" uses invalid dice expression "${diceExpr}" for "${classId}".`,
+            severity: 'error'
+          });
+        }
+      }
+      if (isCampaignAuthored && hasOccupations) {
+        for (const occId of Object.keys(prof.occupationWeights)) {
+          if (!occupations[occId]) {
+            farmErrs.push({
+              path: `${pathRoot}.occupationWeights.${occId}`,
+              message: `Demographic profile "${profId}" references unknown occupation "${occId}".`,
+              severity: 'warning'
+            });
+          }
+        }
+      }
+    }
+
+    for (const [areaId, areaDef] of Object.entries(campaign.areas ?? {})) {
+      if (areaDef.settlementCategoryId && !mergedCategories[areaDef.settlementCategoryId]) {
+        farmErrs.push({
+          path: `areas.${areaId}.settlementCategoryId`,
+          message: `Area "${areaId}" references unknown settlementCategoryId "${areaDef.settlementCategoryId}".`,
+          severity: 'error'
+        });
+      }
+      if (areaDef.demographicProfileId && !mergedProfiles[areaDef.demographicProfileId]) {
+        farmErrs.push({
+          path: `areas.${areaId}.demographicProfileId`,
+          message: `Area "${areaId}" references unknown demographicProfileId "${areaDef.demographicProfileId}".`,
+          severity: 'error'
+        });
+      }
+    }
+
+    const macroCfg = campaign.rules.macroWorld;
+    if (macroCfg?.defaultSettlementCategoryId && !mergedCategories[macroCfg.defaultSettlementCategoryId]) {
+      farmErrs.push({
+        path: 'rules.macroWorld.defaultSettlementCategoryId',
+        message: `macroWorld.defaultSettlementCategoryId "${macroCfg.defaultSettlementCategoryId}" does not resolve to any settlement category.`,
+        severity: 'error'
+      });
+    }
+    if (macroCfg?.defaultDemographicProfileId && !mergedProfiles[macroCfg.defaultDemographicProfileId]) {
+      farmErrs.push({
+        path: 'rules.macroWorld.defaultDemographicProfileId',
+        message: `macroWorld.defaultDemographicProfileId "${macroCfg.defaultDemographicProfileId}" does not resolve to any demographic profile.`,
+        severity: 'error'
+      });
+    }
+    if (macroCfg?.wildEcologyRules && macroCfg.wildEcologyRules.length > 0) {
+      const speciesIds = new Set(macroCfg.wildEcologyRules.map((r) => r.speciesId));
+      macroCfg.wildEcologyRules.forEach((rule, idx) => {
+        if (rule.trophicRole === 'predator' && rule.preySpeciesIds.length === 0) {
+          farmErrs.push({
+            path: `rules.macroWorld.wildEcologyRules[${idx}].preySpeciesIds`,
+            message: `Predator wildEcologyRule "${rule.speciesId}" declares no preySpeciesIds.`,
+            severity: 'warning'
+          });
+        }
+        for (const preyId of rule.preySpeciesIds) {
+          if (!speciesIds.has(preyId)) {
+            farmErrs.push({
+              path: `rules.macroWorld.wildEcologyRules[${idx}].preySpeciesIds`,
+              message: `Wild ecology rule "${rule.speciesId}" references preySpeciesId "${preyId}" not present in wildEcologyRules.`,
+              severity: 'warning'
+            });
+          }
+        }
+      });
+    }
+
     return farmErrs;
   }
 

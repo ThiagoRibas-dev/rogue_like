@@ -27,7 +27,14 @@ import {
   type TemplateComponent
 } from '../../types/components.types.ts';
 import type { DeceasedActorArchiveRecord, EntityId, GameState } from '../../types/game-state.types.ts';
-import { getTurnsPerDay } from '../world_clock.system.ts';
+import { getRuleset } from '../../rulesets/registry.ts';
+import { getTurnsPerDay as computeTurnsPerDayFromScale } from '../../utils/duration.ts';
+
+function getSocialTurnsPerDay(state: Readonly<GameState>): number {
+  const scale =
+    state.campaign?.rules?.worldClock ?? getRuleset(state.campaign?.manifest?.rulesetId).getDefaultWorldClockConfig?.();
+  return Math.max(1, computeTurnsPerDayFromScale(scale));
+}
 
 /**
  * Computes the effective bilateral standing between an observer entity (e.g., merchant or NPC)
@@ -291,7 +298,7 @@ export function addOpinionModifier(
   if (observerId === targetId) return state;
 
   const currentTurn = state.globalTurn ?? 0;
-  const turnsPerDay = getTurnsPerDay(state);
+  const turnsPerDay = getSocialTurnsPerDay(state);
   const graph =
     (getComponent(state, observerId, ComponentType.SocialGraph) as SocialGraphComponent | undefined) ??
     createDefaultSocialGraphComponent();
@@ -901,7 +908,7 @@ export function pruneSocialGraphFromComponents(
  */
 export function pruneSocialGraphOnSave(state: GameState, reachableEntityIds: ReadonlySet<EntityId>): GameState {
   const currentTurn = state.globalTurn ?? 0;
-  const turnsPerDay = getTurnsPerDay(state);
+  const turnsPerDay = getSocialTurnsPerDay(state);
   const maxRelations = state.campaign.rules.social?.maxTrackedRelations ?? MAX_TRACKED_RELATIONS_PER_ACTOR;
   const archivedDeceasedIds = new Set<EntityId>(Object.values(state.deceasedActors ?? {}).map((rec) => rec.entityId));
   return mapAllWorldEntityComponents(state, (_entityId, comps) => {

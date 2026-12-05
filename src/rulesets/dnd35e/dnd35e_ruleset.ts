@@ -124,8 +124,12 @@ import {
   hasDnD35eActiveRuleOverride,
   onDnD35eOffspringSynthesized,
   resolveDnD35eActorEffectiveTags,
+  resolveDnD35eAllDemographicProfiles,
+  resolveDnD35eAllSettlementCategories,
+  resolveDnD35eDemographicProfile,
   resolveDnD35eLifeStageTable,
   resolveDnD35eReproductionParams,
+  resolveDnD35eSettlementCategory,
   resolveDnD35eSpeciesCompatibilityRules,
   resolveDnD35eTamingCheck
 } from './lifecycle_resolver.ts';
@@ -811,6 +815,10 @@ export const dnd35eRulesetContract: RulesetContract = {
   resolveCommandAuthorityProfile: resolveDnD35eCommandAuthorityProfile,
   resolveLifeStageTable: resolveDnD35eLifeStageTable,
   resolveSpeciesCompatibilityRules: resolveDnD35eSpeciesCompatibilityRules,
+  resolveSettlementCategory: resolveDnD35eSettlementCategory,
+  resolveAllSettlementCategories: resolveDnD35eAllSettlementCategories,
+  resolveDemographicProfile: resolveDnD35eDemographicProfile,
+  resolveAllDemographicProfiles: resolveDnD35eAllDemographicProfiles,
   resolveReproductionParams: resolveDnD35eReproductionParams,
   onOffspringSynthesized: onDnD35eOffspringSynthesized,
   resolveTamingCheck: resolveDnD35eTamingCheck,

@@ -6,6 +6,7 @@ import type { ScheduleBlockSpec } from '../components/actor_components.types.ts'
 import { HeirloomScalingConfigSchema } from '../ending.types.ts';
 import { RulesetIdSchema } from '../ruleset.types.ts';
 import { AreaIlluminationEnum, FieldInteractionRuleSchema, RestPressureConfigSchema } from './world.ts';
+import { WildEcologyRuleSchema } from './settlement_demographics.ts';
 
 /**
  * Canonical provenance tag identifying whether content originates from the SRD 3.5e,
@@ -422,7 +423,10 @@ export const MacroWorldConfigSchema = z.object({
   macroTickIntervalTurns: z.number().int().min(10).max(1000).default(100),
   enableWeatherFronts: z.boolean().default(true),
   raiderFactionTags: z.array(z.string()).optional(),
-  areaSiteBindings: z.record(z.string(), z.string()).optional()
+  areaSiteBindings: z.record(z.string(), z.string()).optional(),
+  defaultSettlementCategoryId: z.string().min(1).optional(),
+  defaultDemographicProfileId: z.string().min(1).optional(),
+  wildEcologyRules: z.array(WildEcologyRuleSchema).optional()
 });
 /** Inferred type for Ring 2 macro-world configuration. */
 export type MacroWorldConfig = z.infer<typeof MacroWorldConfigSchema>;

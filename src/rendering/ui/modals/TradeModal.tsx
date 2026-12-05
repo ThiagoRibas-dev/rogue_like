@@ -20,6 +20,7 @@ import type { ApplyIntent } from '../../../types/intents/interaction.intents.ts'
 import type { CloseTradeIntent } from '../../../types/intents/ui.intents.ts';
 import type { TradeSocialActionDescriptor } from '../../../types/ruleset.types.ts';
 import {
+  evaluateMerchantBuybackEligibility,
   getEffectiveItemPriceInBaseUnits,
   getTradePriceBreakdown,
   getTradeSkillHaggleStatus
@@ -68,6 +69,8 @@ export function TradeModal(): JSX.Element | null {
   const buyBreakdown = getTradePriceBreakdown(state, npcId, playerId, false);
   const socialActions = getActiveRuleset(state).getTradeSocialActions?.() ?? CONSOLE_DEFAULT_TRADE_SOCIAL_ACTIONS;
 
+  const economyProfile = buyBreakdown.economyProfile;
+
   const displayAttitude = effectiveAttitude.attitude === 'neutral' ? 'indifferent' : effectiveAttitude.attitude;
   const magicSuffix =
     effectiveAttitude.magicFloorApplied !== undefined && effectiveAttitude.magicFloorLabel
@@ -93,7 +96,21 @@ export function TradeModal(): JSX.Element | null {
       size="xl"
       scrollMode="panes"
       onClose={handleClose}
-      headerActions={<Badge tone="accent">{`Purse: ${formatCurrency(playerBalance, currencyConfig)}`}</Badge>}
+      headerActions={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--ui-space-2)', flexWrap: 'wrap' }}>
+          {economyProfile ? (
+            <>
+              <Badge tone="info">
+                {`${economyProfile.category.label} · Limit ${formatCurrency(economyProfile.gpLimitInBaseUnits, currencyConfig)}`}
+              </Badge>
+              <Badge tone={economyProfile.currentReadyCashRemainingBaseUnits > 0 ? 'success' : 'warning'}>
+                {`Ready Cash: ${formatCurrency(economyProfile.currentReadyCashRemainingBaseUnits, currencyConfig)} / ${formatCurrency(economyProfile.currentReadyCashCapBaseUnits, currencyConfig)}`}
+              </Badge>
+            </>
+          ) : null}
+          <Badge tone="accent">{`Purse: ${formatCurrency(playerBalance, currencyConfig)}`}</Badge>
+        </div>
+      }
       footer={
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--ui-space-2)', flexWrap: 'wrap' }}>
           {socialActions.map((descriptor) => {
@@ -197,19 +214,34 @@ export function TradeModal(): JSX.Element | null {
                   !def.currencyGrant &&
                   (shop.buyTags.length === 0 || (def.tags?.some((t) => shop.buyTags.includes(t)) ?? false));
                 const sellPrice = getEffectiveItemPriceInBaseUnits(state, def, npcId, playerId, true);
+                const buybackEligibility =
+                  isBuyable && sellPrice > 0
+                    ? evaluateMerchantBuybackEligibility(state, npcId, def, sellPrice)
+                    : { allowed: false };
+                const sellDisabled = isEquipped || !buybackEligibility.allowed;
+                const sellButtonLabel = isEquipped
+                  ? 'Equipped'
+                  : !buybackEligibility.allowed
+                    ? buybackEligibility.reason?.toLowerCase().includes('limit')
+                      ? 'Exceeds Limit'
+                      : 'No Cash'
+                    : 'Sell';
                 const displayName = resolveEntityDisplayName(state, itemEntityId, def.name ?? itemComp.itemId);
 
                 return (
                   <div key={itemEntityId} className="ui-trade-row">
                     <span className="ui-trade-row__name">{`${displayName}${isEquipped ? ' [Equipped]' : ''}`}</span>
-                    <span className="ui-trade-row__price">
+                    <span
+                      className="ui-trade-row__price"
+                      title={!isEquipped && !buybackEligibility.allowed ? buybackEligibility.reason : undefined}
+                    >
                       {isBuyable && sellPrice > 0 ? formatCurrency(sellPrice, currencyConfig) : 'Not interested'}
                     </span>
                     {isBuyable && sellPrice > 0 ? (
                       <Button
                         size="sm"
                         variant="secondary"
-                        disabled={isEquipped}
+                        disabled={sellDisabled}
                         onClick={(): void => {
                           const sellIntent: ApplyIntent = {
                             type: IntentType.Apply,
@@ -222,7 +254,7 @@ export function TradeModal(): JSX.Element | null {
                           queuePlayerIntent(sellIntent);
                         }}
                       >
-                        {isEquipped ? 'Equipped' : 'Sell'}
+                        {sellButtonLabel}
                       </Button>
                     ) : null}
                   </div>

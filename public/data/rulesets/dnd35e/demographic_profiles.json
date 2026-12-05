@@ -1,0 +1,283 @@
+{
+  "human_frontier": {
+    "id": "human_frontier",
+    "label": "Human Frontier Settlement",
+    "speciesWeights": {
+      "human": 0.79,
+      "halfling": 0.09,
+      "elf": 0.05,
+      "dwarf": 0.04,
+      "half_elf": 0.03
+    },
+    "occupationWeights": {
+      "farmer": 0.45,
+      "rancher": 0.15,
+      "builder": 0.14,
+      "mason": 0.08,
+      "shopkeeper": 0.1,
+      "innkeeper": 0.08
+    },
+    "highestLevelNpcTable": {
+      "adept": "1d6",
+      "aristocrat": "1d4",
+      "barbarian": "1d4",
+      "bard": "1d6",
+      "cleric": "1d6",
+      "commoner": "4d4",
+      "druid": "1d6",
+      "expert": "3d4",
+      "fighter": "1d8",
+      "monk": "1d4",
+      "paladin": "1d3",
+      "ranger": "1d3",
+      "rogue": "1d8",
+      "sorcerer": "1d4",
+      "warrior": "2d4",
+      "wizard": "1d4"
+    },
+    "defaultExclusivityClauses": [
+      {
+        "dimension": "emotional",
+        "allowedScope": "strict_dyad",
+        "maxPartners": 1,
+        "breachModifierId": "exclusivity_betrayal",
+        "breachModifierLabel": "Violated frontier marriage oath",
+        "breachOpinionValue": -45,
+        "breachAxisDeltas": {
+          "affection": -35,
+          "loyalty": -40,
+          "resentment": 45
+        },
+        "witnessAddsPersonalGrudge": true
+      },
+      {
+        "dimension": "physical",
+        "allowedScope": "strict_dyad",
+        "maxPartners": 1,
+        "breachModifierId": "exclusivity_betrayal",
+        "breachModifierLabel": "Violated frontier marriage vow",
+        "breachOpinionValue": -45,
+        "breachAxisDeltas": {
+          "affection": -35,
+          "loyalty": -40,
+          "resentment": 45
+        },
+        "witnessAddsPersonalGrudge": true
+      }
+    ],
+    "culturalTabooTags": ["taboo:cannibalism", "taboo:kinslaying"]
+  },
+  "dwarven_hold": {
+    "id": "dwarven_hold",
+    "label": "Dwarven Clan Hold",
+    "speciesWeights": {
+      "dwarf": 0.88,
+      "gnome": 0.07,
+      "human": 0.05
+    },
+    "occupationWeights": {
+      "mason": 0.28,
+      "quarryman": 0.28,
+      "builder": 0.16,
+      "farmer": 0.12,
+      "shopkeeper": 0.1,
+      "innkeeper": 0.06
+    },
+    "highestLevelNpcTable": {
+      "adept": "1d4",
+      "aristocrat": "1d4",
+      "barbarian": "1d4",
+      "bard": "1d4",
+      "cleric": "1d6",
+      "commoner": "4d4",
+      "druid": "1d4",
+      "expert": "3d4",
+      "fighter": "1d8",
+      "monk": "1d4",
+      "paladin": "1d3",
+      "ranger": "1d3",
+      "rogue": "1d6",
+      "sorcerer": "1d4",
+      "warrior": "2d4",
+      "wizard": "1d4"
+    },
+    "defaultExclusivityClauses": [
+      {
+        "dimension": "physical",
+        "allowedScope": "within_clan_or_faction",
+        "maxPartners": 1,
+        "breachModifierId": "exclusivity_betrayal",
+        "breachModifierLabel": "Dishonored clanhold hearth-bond",
+        "breachOpinionValue": -55,
+        "breachAxisDeltas": {
+          "affection": -40,
+          "loyalty": -50,
+          "resentment": 55
+        },
+        "witnessAddsPersonalGrudge": true
+      }
+    ],
+    "culturalTabooTags": ["taboo:oathbreaking", "taboo:ancestor_desecration"]
+  },
+  "elven_enclave": {
+    "id": "elven_enclave",
+    "label": "Elven Woodland Enclave",
+    "speciesWeights": {
+      "elf": 0.85,
+      "half_elf": 0.1,
+      "gnome": 0.05
+    },
+    "occupationWeights": {
+      "farmer": 0.24,
+      "rancher": 0.14,
+      "builder": 0.22,
+      "mason": 0.14,
+      "shopkeeper": 0.14,
+      "innkeeper": 0.12
+    },
+    "highestLevelNpcTable": {
+      "adept": "1d6",
+      "aristocrat": "1d4",
+      "barbarian": "1d4",
+      "bard": "1d6",
+      "cleric": "1d6",
+      "commoner": "4d4",
+      "druid": "1d6",
+      "expert": "3d4",
+      "fighter": "1d8",
+      "monk": "1d4",
+      "paladin": "1d3",
+      "ranger": "1d4",
+      "rogue": "1d8",
+      "sorcerer": "1d4",
+      "warrior": "2d4",
+      "wizard": "1d6"
+    },
+    "defaultExclusivityClauses": [],
+    "culturalTabooTags": ["taboo:forest_despoiling"]
+  },
+  "halfling_shire": {
+    "id": "halfling_shire",
+    "label": "Halfling River Shire",
+    "speciesWeights": {
+      "halfling": 0.85,
+      "human": 0.1,
+      "gnome": 0.05
+    },
+    "occupationWeights": {
+      "farmer": 0.45,
+      "rancher": 0.2,
+      "innkeeper": 0.15,
+      "shopkeeper": 0.12,
+      "builder": 0.08
+    },
+    "highestLevelNpcTable": {
+      "adept": "1d6",
+      "aristocrat": "1d4",
+      "barbarian": "1d3",
+      "bard": "1d6",
+      "cleric": "1d6",
+      "commoner": "4d4",
+      "druid": "1d6",
+      "expert": "3d4",
+      "fighter": "1d6",
+      "monk": "1d4",
+      "paladin": "1d3",
+      "ranger": "1d4",
+      "rogue": "1d8",
+      "sorcerer": "1d4",
+      "warrior": "2d4",
+      "wizard": "1d4"
+    },
+    "defaultExclusivityClauses": [
+      {
+        "dimension": "emotional",
+        "allowedScope": "strict_dyad",
+        "maxPartners": 1,
+        "breachModifierId": "exclusivity_betrayal",
+        "breachModifierLabel": "Broke shire hearth-promise",
+        "breachOpinionValue": -40,
+        "breachAxisDeltas": {
+          "affection": -35,
+          "loyalty": -35,
+          "resentment": 40
+        },
+        "witnessAddsPersonalGrudge": true
+      }
+    ],
+    "culturalTabooTags": ["taboo:guest_hospitality_breach"]
+  },
+  "gnomish_warren": {
+    "id": "gnomish_warren",
+    "label": "Gnomish Burrow Warren",
+    "speciesWeights": {
+      "gnome": 0.82,
+      "dwarf": 0.1,
+      "halfling": 0.08
+    },
+    "occupationWeights": {
+      "mason": 0.24,
+      "quarryman": 0.18,
+      "builder": 0.22,
+      "shopkeeper": 0.18,
+      "farmer": 0.12,
+      "innkeeper": 0.06
+    },
+    "highestLevelNpcTable": {
+      "adept": "1d6",
+      "aristocrat": "1d4",
+      "barbarian": "1d3",
+      "bard": "1d6",
+      "cleric": "1d6",
+      "commoner": "4d4",
+      "druid": "1d6",
+      "expert": "3d4",
+      "fighter": "1d6",
+      "monk": "1d4",
+      "paladin": "1d3",
+      "ranger": "1d3",
+      "rogue": "1d8",
+      "sorcerer": "1d4",
+      "warrior": "2d4",
+      "wizard": "1d6"
+    },
+    "defaultExclusivityClauses": [],
+    "culturalTabooTags": ["taboo:humorless_cruelty"]
+  },
+  "orcish_war_camp": {
+    "id": "orcish_war_camp",
+    "label": "Orcish Raiding Stronghold",
+    "speciesWeights": {
+      "orc": 0.72,
+      "half_orc": 0.18,
+      "goblin": 0.1
+    },
+    "occupationWeights": {
+      "quarryman": 0.28,
+      "rancher": 0.24,
+      "builder": 0.22,
+      "mason": 0.14,
+      "shopkeeper": 0.12
+    },
+    "highestLevelNpcTable": {
+      "adept": "1d6",
+      "aristocrat": "1d4",
+      "barbarian": "1d8",
+      "bard": "1d4",
+      "cleric": "1d6",
+      "commoner": "4d4",
+      "druid": "1d4",
+      "expert": "3d4",
+      "fighter": "1d8",
+      "monk": "1d4",
+      "paladin": "1d3",
+      "ranger": "1d4",
+      "rogue": "1d8",
+      "sorcerer": "1d4",
+      "warrior": "2d4",
+      "wizard": "1d4"
+    },
+    "defaultExclusivityClauses": [],
+    "culturalTabooTags": ["taboo:cowardice_in_duel"]
+  }
+}

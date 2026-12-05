@@ -294,6 +294,8 @@ export function createBlankSlateCampaign(
     worldEvents: { areaEvents: [], factionEvents: [] },
     stageTables: {},
     speciesCompatibility: {},
+    settlementCategories: {},
+    demographicProfiles: {},
     genders: {},
     ambitions: {},
     endConditions: {}

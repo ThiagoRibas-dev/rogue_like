@@ -21,6 +21,7 @@ import type {
   MacroWeatherFront,
   MacroWorldState
 } from '../types/macro_world.types.ts';
+import { hydrateSiteDemographics, seedRegionalWildPopulations } from '../systems/macro/macro_demographics.ts';
 import { worldToChunkCoord } from '../utils/grid.ts';
 
 function hash2D(seed: number, x: number, y: number): number {
@@ -338,11 +339,29 @@ export function generateContinentalMacroWorld(input: LegendsWorldgenInput): Macr
 
   const siteCellByIdx = new Map<number, MacroSiteRecord>();
   for (const s of siteList) {
-    siteCellByIdx.set(s.y * width + s.x, s);
-    sitesRecord[s.id] = {
+    const withConnections: MacroSiteRecord = {
       ...s,
       connectedSiteIds: Array.from(linkMap.get(s.id) ?? [])
     };
+    const preset = input.context.sitePresets?.[s.id];
+    const presetCatId = preset?.settlementCategoryId;
+    const presetCat = presetCatId ? input.context.settlementCategories?.[presetCatId] : undefined;
+    const seededAdults =
+      presetCat &&
+      (withConnections.population < presetCat.minAdultPopulation ||
+        withConnections.population > presetCat.maxAdultPopulation)
+        ? Math.floor((presetCat.minAdultPopulation + presetCat.maxAdultPopulation) / 2)
+        : withConnections.population;
+    const preHydrate: MacroSiteRecord = {
+      ...withConnections,
+      population: seededAdults,
+      adultPopulation: seededAdults,
+      ...(presetCatId !== undefined ? { settlementCategoryId: presetCatId } : {}),
+      ...(preset?.demographicProfileId !== undefined ? { demographicProfileId: preset.demographicProfileId } : {})
+    };
+    const hydrated = hydrateSiteDemographics(preHydrate, input.context, rngFn);
+    sitesRecord[s.id] = hydrated;
+    siteCellByIdx.set(s.y * width + s.x, hydrated);
   }
 
   const finalCells: MacroContinentCell[] = cells.map((cell, idx) => {
@@ -354,6 +373,14 @@ export function generateContinentalMacroWorld(input: LegendsWorldgenInput): Macr
       ...(siteAt !== undefined ? { siteId: siteAt.id, ownerFactionId: siteAt.factionId } : {})
     };
   });
+
+  const continent: MacroContinentGrid = {
+    width,
+    height,
+    cells: finalCells,
+    seaLevel: CONTINENT_SEA_LEVEL
+  };
+  const wildPopulations = seedRegionalWildPopulations(continent, input.context.wildEcologyRules);
 
   const initialWeather: MacroWeatherFront[] = input.enableWeatherFronts
     ? [
@@ -375,18 +402,14 @@ export function generateContinentalMacroWorld(input: LegendsWorldgenInput): Macr
     currentTick: 0,
     lastDispatchedTick: 0,
     tickIntervalTurns: input.tickIntervalTurns,
-    continent: {
-      width,
-      height,
-      cells: finalCells,
-      seaLevel: CONTINENT_SEA_LEVEL
-    },
+    continent,
     sites: sitesRecord,
     caravans: {},
     armies: {},
     weatherFronts: initialWeather,
     pendingSiteDeltas: [],
     materializedDeltaIds: [],
+    ...(wildPopulations.length > 0 ? { wildPopulations } : {}),
     legends: {
       worldName: input.worldName,
       simulatedYears: input.historyYears,

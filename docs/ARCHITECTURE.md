@@ -1290,6 +1290,20 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.53 Declarative Settlement Categories (DMG Table 5–2), Cultural Demographic Profiles & Ring-2 Cohort Ledger (Phase 59, Milestone 214)
+
+1. **Three-Tier Settlement & Demographic Schemas (`src/types/campaign/settlement_demographics.ts`, `src/rulesets/dnd35e/`, `public/data/rulesets/dnd35e/{settlement_categories,demographic_profiles}.json`)**:
+   - Defines ruleset-agnostic `SettlementCategoryDefinition` (`minAdultPopulation`, `maxAdultPopulation`, `nonAdultMultiplier`, `gpLimitInBaseUnits`, `readyCashFormulaDivisor`, `garrisonRatio`, `militiaRatio`, `communityModifier`, `highestLevelRollCount`, generic `bonusRollRules`), `DemographicProfileDefinition` (`speciesWeights`, `stageWeights`, `occupationWeights`, `highestLevelNpcTable`, `defaultExclusivityClauses` reusing `ExclusivityClauseSchema`, `culturalTabooTags`), and `WildEcologyRule` (`biomes`, `trophicRole`, `preySpeciesIds`, `baseCarryingCapacity`, `naturalGrowthRate`, `predationRate`, `minRecoveryFloor`).
+   - D&D 3.5e Cartridge exposes `resolveSettlementCategory` / `resolveAllSettlementCategories` / `resolveDemographicProfile` / `resolveAllDemographicProfiles` over DMG Table 5–2 (`thorp`..`metropolis` in `cp` base units `4,000`–`10,000,000`, `readyCashFormulaDivisor: 20`) and 6 cultural profiles (`human_frontier`, `dwarven_hold`, `elven_enclave`, `halfling_shire`, `gnomish_warren`, `orcish_war_camp`), overlaid by campaign JSON registries (`default` in gold units, `dnd35e-crypt` bound to `village` / `human_frontier`) and validated across `campaign_validator.ts`, `reference_index.ts`, and `run-validator.ts`.
+2. **Trade & Shop Economy Wiring (`src/systems/macro/settlement_registry.ts`, `src/utils/trade.ts`, `src/systems/shop.system.ts`, `src/systems/map/site_materializer.ts`, `src/core/ecs/ecs_spawner.ts`, `TradeModal.tsx`)**:
+   - `resolveShopEconomyProfile` and `resolveMacroSiteForArea` serve as the canonical SPOC binding settled areas/sites (`area.macroSiteId` / `areaSiteBindings` / `area.settlementCategoryId`) while leaving unbound dungeon merchants unconstrained.
+   - Enforces settlement `gpLimitInBaseUnits` across `restockShop`, arriving caravans (`site_materializer.ts`), and `executeSellItem`; initializes and tracks independent per-shop `readyCashRemainingBaseUnits` / `readyCashCapBaseUnits` (`floor((gpLimit * adultPop) / divisor)` with `caravan_arrived` + `restockShop` liquidity replenishment); applies a bounded linear scarcity multiplier clamped to `[0.80, 1.25]` (`computeSettlementScarcityMultiplier`) driven by live `MacroSiteRecord.prosperity` and `foodStock`; and projects GP limits, per-shop ready cash, and scarcity notes directly inside `<TradeModal />`.
+3. **Compact Ring-2 `UrbanPopulationCohort` & `WildPopulationBucket` Kernel (`src/utils/dice.ts`, `src/systems/macro/macro_demographics.ts`, `src/systems/macro/macro_world.system.ts`, `src/systems/macro/legends_simulator.ts`, `LegendsModal.tsx`)**:
+   - Extracts worker-safe `rollDeterministicDice` (`src/utils/dice.ts`) and packs compact M212 `MacroStageTableSummary` tables plus settlement/profile definitions into `MacroSimCampaignContext` via `buildMacroSimContextWithRuleset` so Ring-2 Web Workers stay decoupled from `src/rulesets/`.
+   - Seeds integer-exact `UrbanPopulationCohort[]` (`sum(count) === site.population`), rolls DMG Table 5–3 `highestLevelLocals` (`rollHighestLevelLocals`), advances probabilistic stage aging, food/season-modulated births, proportional raid casualties (`applyRaidCasualtiesToSite`), and clamped `[0, carryingCapacity]` regional `WildPopulationBucket` predator-prey dynamics inside `advanceMacroWorldTicks`, and projects cohorts, notable locals, and settlement tiers inside `<LegendsModal />`.
+
+---
+
 ## 10. Key Design Decisions
 
 > **📋 Key design decisions and their detailed rationale are documented in [DECISIONS.md](./DECISIONS.md).**

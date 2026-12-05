@@ -4,6 +4,8 @@
     "name": "Outfitter Sanctuary Hub",
     "generatorType": "static",
     "dangerRating": 0,
+    "settlementCategoryId": "village",
+    "demographicProfileId": "human_frontier",
     "tags": [
       "hub",
       "safe"

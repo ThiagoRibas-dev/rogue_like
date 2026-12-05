@@ -17,11 +17,18 @@ import { rng } from '../core/rng.ts';
 import {
   clampSessionMarkup,
   createDefaultMemoryComponent,
+  evaluateMerchantBuybackEligibility,
+  filterItemsBySettlementGpLimit,
   getEffectiveItemPriceInBaseUnits,
   getTradeSkillHaggleStatus,
   HAGGLE_ANNOYED_DURATION,
   recordTradeHaggleOutcomeFacts
 } from '../utils/trade.ts';
+import {
+  applyShopReadyCashDelta,
+  replenishShopReadyCash,
+  resolveShopEconomyProfile
+} from './macro/settlement_registry.ts';
 import {
   addEntityCurrency,
   formatCurrency,
@@ -105,10 +112,16 @@ export function executeBuyItem(
   }
 
   const latestShop = getComponent(nextState, shopEntityId, ComponentType.Shop) as ShopComponent;
-  nextState = addComponent(nextState, shopEntityId, {
-    ...latestShop,
-    inventory: latestShop.inventory.filter((id) => id !== itemEntityId)
-  });
+  const shopEco = resolveShopEconomyProfile(nextState, latestShop, nextState.currentAreaId);
+  const nextShop = applyShopReadyCashDelta(
+    shopEco,
+    {
+      ...latestShop,
+      inventory: latestShop.inventory.filter((id) => id !== itemEntityId)
+    },
+    price
+  );
+  nextState = addComponent(nextState, shopEntityId, nextShop);
 
   const latestBuyerInv = getComponent(nextState, buyerId, ComponentType.Inventory) as InventoryComponent;
   nextState = addComponent(nextState, buyerId, {
@@ -205,6 +218,18 @@ export function executeSellItem(
     };
   }
 
+  const eligibility = evaluateMerchantBuybackEligibility(state, shopEntityId, itemDef, sellPrice);
+  if (!eligibility.allowed) {
+    return {
+      state: addMessage(
+        state,
+        eligibility.reason ?? 'The merchant cannot afford that item.',
+        MessageLogCategory.System
+      ),
+      success: false
+    };
+  }
+
   let nextState = addEntityCurrency(state, sellerId, sellPrice).state;
 
   const latestSellerInv = getComponent(nextState, sellerId, ComponentType.Inventory) as InventoryComponent;
@@ -214,10 +239,15 @@ export function executeSellItem(
   });
 
   const latestShop = getComponent(nextState, shopEntityId, ComponentType.Shop) as ShopComponent;
-  nextState = addComponent(nextState, shopEntityId, {
-    ...latestShop,
-    inventory: [...latestShop.inventory, itemEntityId]
-  });
+  const updatedShop = applyShopReadyCashDelta(
+    eligibility.economyProfile,
+    {
+      ...latestShop,
+      inventory: [...latestShop.inventory, itemEntityId]
+    },
+    -sellPrice
+  );
+  nextState = addComponent(nextState, shopEntityId, updatedShop);
 
   const npcMemory = getComponent(nextState, shopEntityId, ComponentType.Memory) as MemoryComponent | undefined;
   if (npcMemory) {
@@ -318,9 +348,14 @@ export function restockShop(state: GameState, shopEntityId: EntityId): GameState
 
   if (shop.buyTags.length === 0) return state; // Can't procedurally restock if they don't buy anything
 
-  // Find items that match the buyTags (excluding monetary tokens)
-  const validItems = Object.values(state.campaign.items).filter(
-    (item) => !item.currencyGrant && item.tags && item.tags.some((tag) => shop.buyTags.includes(tag))
+  const currencyCfg = resolveCurrencyConfig(state);
+  const shopEco = resolveShopEconomyProfile(state, shop, state.currentAreaId);
+  // Find items that match buyTags (excluding monetary tokens) and respect settlement GP limit
+  const validItems = filterItemsBySettlementGpLimit(
+    state.campaign.items,
+    shop.buyTags,
+    shopEco?.gpLimitInBaseUnits,
+    currencyCfg
   );
 
   if (validItems.length === 0) return state;
@@ -331,25 +366,31 @@ export function restockShop(state: GameState, shopEntityId: EntityId): GameState
   let nextState = state;
 
   if (!shouldPostQuest) {
-    // Magically restock 1-3 items
+    // Magically restock 1-3 items and replenish settlement ready cash register
     const amount = Math.floor(rng.getUniform() * 3) + 1;
     const newItems: EntityId[] = [...shop.inventory];
 
     for (let i = 0; i < amount; i++) {
-      const itemDef = rng.getItem(validItems)!;
+      const itemDef = rng.getItem([...validItems])!;
       let itemEntityId: EntityId;
       [nextState, itemEntityId] = spawnItem(nextState, itemDef.id, 0, 0);
       nextState = removeComponent(nextState, itemEntityId, ComponentType.Position);
       newItems.push(itemEntityId);
     }
 
-    nextState = addComponent(nextState, shopEntityId, {
-      ...shop,
-      inventory: newItems
-    });
+    const replenished = replenishShopReadyCash(
+      shopEco,
+      {
+        ...shop,
+        inventory: newItems
+      },
+      true
+    );
+    nextState = addComponent(nextState, shopEntityId, replenished);
   } else {
+    nextState = addComponent(nextState, shopEntityId, replenishShopReadyCash(shopEco, shop, true));
     // Post a fetch quest to the dynamic quests
-    const targetItemDef = rng.getItem(validItems)!;
+    const targetItemDef = rng.getItem([...validItems])!;
     const amount = Math.floor(rng.getUniform() * 3) + 1;
 
     const questId = `dyn_restock_${shopEntityId}_${nextState.nextQuestId}`;

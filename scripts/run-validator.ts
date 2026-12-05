@@ -332,6 +332,8 @@ function loadAndValidateZod(dir: string): { data?: CampaignData; errors: number;
     'stageTables',
     'speciesCompatibility',
     'genders',
+    'settlementCategories',
+    'demographicProfiles',
     'ambitions',
     'endConditions'
   ]);

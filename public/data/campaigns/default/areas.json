@@ -4,6 +4,8 @@
     "name": "Camp",
     "generatorType": "static",
     "dangerRating": 0,
+    "settlementCategoryId": "small_town",
+    "demographicProfileId": "human_settlers",
     "tags": [
       "hub",
       "safe"
