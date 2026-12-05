@@ -6,7 +6,7 @@ import type { TabDefinition, ViewGroup, ViewPanelType } from '../../types/rulese
 export type { ViewPanelType, TabDefinition, ViewGroup };
 
 /** Canonical Activity Bar group identifiers for the Campaign Editor. */
-export type EditorGroupId = 'core' | 'actors' | 'narrative' | 'world' | 'adversary' | 'tools';
+export type EditorGroupId = 'workbenches' | 'core' | 'actors' | 'narrative' | 'world' | 'adversary' | 'tools';
 
 /** Compile-time exhaustive metadata descriptor for each top-level `CampaignData` key. */
 export interface CampaignCategoryMeta {
@@ -22,6 +22,12 @@ const EDITOR_GROUP_DEFS: ReadonlyArray<{
   readonly label: string;
   readonly description: string;
 }> = [
+  {
+    id: 'workbenches',
+    icon: '🛠️',
+    label: 'Workbenches',
+    description: 'Task-oriented multi-registry workbenches for authoring NPCs, settlements, deities, and law profiles.'
+  },
   {
     id: 'core',
     icon: '⚙️',
@@ -173,6 +179,25 @@ function buildEditorViewGroups(): ViewGroup[] {
       panelType: resolveCategoryPanelType(key)
     });
   }
+
+  // Populate Compound Task Workbenches in the top Workbenches group
+  tabsByGroup.get('workbenches')?.push(
+    {
+      id: 'workbench_npc',
+      label: 'NPC Workbench',
+      panelType: 'custom'
+    },
+    {
+      id: 'workbench_settlement',
+      label: 'Settlement Workbench',
+      panelType: 'custom'
+    },
+    {
+      id: 'workbench_deity_law',
+      label: 'Deity & Law Workbench',
+      panelType: 'custom'
+    }
+  );
 
   // Append custom tool workspaces cleanly in their canonical groups
   tabsByGroup.get('narrative')?.push({

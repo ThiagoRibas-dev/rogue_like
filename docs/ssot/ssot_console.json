@@ -1667,6 +1667,79 @@
       "Do not duplicate or bypass exports from src/editor/campaign_validator.ts."
     ]
   },
+  "src/editor/command_palette_index.ts": {
+    "domain": "Core Console: Campaign Editor Subsystem",
+    "tier": "tier1_console",
+    "responsibility": "Builds and fuzzy-filters global Ctrl+K Command Palette entries across workbenches, categories, campaign records, tags, and validation issues.",
+    "canonicalEntryPoints": [
+      "CommandPaletteItemKind",
+      "CommandPaletteAction",
+      "CommandPaletteItem",
+      "PaletteTabDescriptor",
+      "buildCommandPaletteItems",
+      "filterCommandPaletteItems"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure Command Palette index construction and fuzzy ranking in src/editor/command_palette_index.ts.",
+      "excludes": "Modal rendering or DOM focus handling."
+    },
+    "antiPatterns": [
+      "Reuse scoreFuzzyTextMatch from src/utils/fuzzy_match.ts instead of writing custom fuzzy scoring."
+    ]
+  },
+  "src/editor/default_record_builder.ts": {
+    "domain": "Core Console: Campaign Editor Subsystem",
+    "tier": "tier1_console",
+    "responsibility": "Single canonical factory constructing schema-valid default values and seeded campaign dictionary records from Zod schemas.",
+    "canonicalEntryPoints": [
+      "formatReadableNameFromId",
+      "buildDefaultValueForZodSchema",
+      "buildDefaultCampaignRecord"
+    ],
+    "ownershipBoundary": {
+      "includes": "Default value synthesis for Zod nodes and CampaignData dictionary entries in src/editor/default_record_builder.ts.",
+      "excludes": "UI prompting or document mutation."
+    },
+    "antiPatterns": [
+      "Never duplicate default dictionary builders in EditorSidebar, InlineReferenceDrawer, validation_quick_fixes, or workbenches."
+    ]
+  },
+  "src/editor/topology_layout.ts": {
+    "domain": "Core Console: Campaign Editor Subsystem",
+    "tier": "tier1_console",
+    "responsibility": "Stateless deterministic BFS-layered topology layout engine for Dialogue, Quest, and Villain Scheme SVG graphs.",
+    "canonicalEntryPoints": [
+      "TopologyNodeInput",
+      "TopologyEdgeInput",
+      "PositionedTopologyNode",
+      "PositionedTopologyEdge",
+      "LayeredTopologyResult",
+      "computeLayeredTopologyLayout"
+    ],
+    "ownershipBoundary": {
+      "includes": "Deterministic graph layering, cycle/unreachability detection, and cubic SVG edge geometry in src/editor/topology_layout.ts.",
+      "excludes": "Persisted node coordinates or DOM/SVG rendering."
+    },
+    "antiPatterns": [
+      "Never persist layout x/y coordinates into campaign JSON."
+    ]
+  },
+  "src/editor/validation_quick_fixes.ts": {
+    "domain": "Core Console: Campaign Editor Subsystem",
+    "tier": "tier1_console",
+    "responsibility": "Pure engine mapping campaign validation diagnostics to deterministic, undoable RFC 6902 Quick Fix patch batches.",
+    "canonicalEntryPoints": [
+      "ValidationQuickFix",
+      "buildValidationQuickFixes"
+    ],
+    "ownershipBoundary": {
+      "includes": "Quick Fix derivation for broken references, unregistered tags, invalid startingAreaId, self-referential baseCampaignId, and stale tombstones.",
+      "excludes": "Applying patches directly (always applied through EditorController.applyOperations)."
+    },
+    "antiPatterns": [
+      "Never mutate CampaignData directly inside Quick Fix builders; always return pure PatchOperation arrays."
+    ]
+  },
   "src/editor/reference_index.ts": {
     "domain": "Core Console: Campaign Editor Subsystem",
     "tier": "tier1_console",
@@ -2912,12 +2985,28 @@
       "Use dialogService/toastService instead of native browser alerts."
     ]
   },
+  "src/rendering/ui/editor/CommandPaletteModal.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Keyboard-first Ctrl+K Command Palette modal providing instant jump across workbenches, categories, records, tags, and validation issues.",
+    "canonicalEntryPoints": [
+      "CommandPaletteModal"
+    ],
+    "ownershipBoundary": {
+      "includes": "Palette modal UI, keyboard navigation, and kind filter tabs in src/rendering/ui/editor/CommandPaletteModal.tsx.",
+      "excludes": "Search indexing and ranking (owned by command_palette_index.ts)."
+    },
+    "antiPatterns": [
+      "Do not rebuild custom campaign walks inside CommandPaletteModal."
+    ]
+  },
   "src/rendering/ui/editor/EditorToolbar.tsx": {
     "domain": "Core Console: Rendering & UI Views",
     "tier": "tier1_console",
-    "responsibility": "Top Campaign Editor action bar with Undo/Redo, Save, ZIP export, Validation toggle, Theme switcher, Playtest, and Exit.",
+    "responsibility": "Top Campaign Editor action bar with Undo/Redo, Save, ZIP & Mod Patch export, Base Campaign selector, Jump Ctrl+K, Validation toggle, Theme switcher, Playtest, and Exit.",
     "canonicalEntryPoints": [
       "exportValidatedCampaignZip",
+      "exportValidatedModPatchZip",
       "launchEditorPlaytest",
       "requestExitEditor",
       "EditorToolbar"
@@ -2927,7 +3016,214 @@
       "excludes": "Simulation loop mutation."
     },
     "antiPatterns": [
-      "Never duplicate exportValidatedCampaignZip or launchEditorPlaytest logic elsewhere."
+      "Never duplicate exportValidatedCampaignZip, exportValidatedModPatchZip, or launchEditorPlaytest logic elsewhere."
+    ]
+  },
+  "src/rendering/ui/editor/InlineReferenceDrawer.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Slide-over reference creation drawer isolating edits in a scratch CampaignEditor and committing record creation + parent link atomically.",
+    "canonicalEntryPoints": [
+      "InlineReferenceDrawer"
+    ],
+    "ownershipBoundary": {
+      "includes": "Scratch-isolated inline record authoring drawer in src/rendering/ui/editor/InlineReferenceDrawer.tsx.",
+      "excludes": "Nested depth > 1 drawer recursion."
+    },
+    "antiPatterns": [
+      "Always commit new target and parent field link in one atomic controller.applyOperations batch."
+    ]
+  },
+  "src/rendering/ui/editor/playtest_bridge.ts": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Session-gated Playtest-to-Editor bridge tracking active playtest runs and jumping inspected entities or areas back into UIMode.Editor.",
+    "canonicalEntryPoints": [
+      "EDITOR_PLAYTEST_ACTIVE_KEY",
+      "EDITOR_ACTIVE_DOCUMENT_KEY",
+      "EDITOR_PLAYTEST_LAUNCH_KEY",
+      "EDITOR_PLAYTEST_SEED_KEY",
+      "EDITOR_PLAYTEST_SPAWN_KEY",
+      "PlaytestLaunchOptions",
+      "PlaytestInspectTarget",
+      "stageEditorPlaytestLaunch",
+      "markEditorPlaytestActive",
+      "clearEditorPlaytestActive",
+      "isEditorPlaytestSession",
+      "returnToEditorFromPlaytest"
+    ],
+    "ownershipBoundary": {
+      "includes": "Playtest session flags and editor handoff transitions in src/rendering/ui/editor/playtest_bridge.ts.",
+      "excludes": "Normal non-playtest gameplay HUD display."
+    },
+    "antiPatterns": [
+      "Never show Playtest-to-Editor controls outside active editor playtest sessions."
+    ]
+  },
+  "src/rendering/ui/editor/widgets/QuestTopologyView.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Click-to-edit SVG topology adapter visualizing Quest objectives, logic gate, rewards, and follow-up quests.",
+    "canonicalEntryPoints": [
+      "QuestTopologyViewProps",
+      "QuestTopologyView"
+    ],
+    "ownershipBoundary": {
+      "includes": "Quest-to-topology mapping in src/rendering/ui/editor/widgets/QuestTopologyView.tsx.",
+      "excludes": "Graph layout computation (owned by topology_layout.ts)."
+    },
+    "antiPatterns": [
+      "Delegate layout and SVG rendering to computeLayeredTopologyLayout and TopologyGraphSvg."
+    ]
+  },
+  "src/rendering/ui/editor/widgets/Schedule24hStripWidget.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Interactive 0-24h horizontal schedule timeline widget handling midnight wrap-around blocks and uncovered gap reporting.",
+    "canonicalEntryPoints": [
+      "Schedule24hStripWidgetProps",
+      "Schedule24hStripWidget"
+    ],
+    "ownershipBoundary": {
+      "includes": "24-hour visual schedule timeline rendering in src/rendering/ui/editor/widgets/Schedule24hStripWidget.tsx.",
+      "excludes": "Runtime schedule block evaluation."
+    },
+    "antiPatterns": [
+      "Never mutate ScheduleBlockSpec entries directly from the strip widget."
+    ]
+  },
+  "src/rendering/ui/editor/widgets/SchemeTopologyView.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Click-to-edit SVG topology adapter visualizing Villain Archetype, sequential Scheme Phases, matching Phase Blocks, and target Area mutations.",
+    "canonicalEntryPoints": [
+      "SchemeTopologyViewProps",
+      "SchemeTopologyView"
+    ],
+    "ownershipBoundary": {
+      "includes": "Scheme-to-topology mapping in src/rendering/ui/editor/widgets/SchemeTopologyView.tsx.",
+      "excludes": "Graph layout computation (owned by topology_layout.ts)."
+    },
+    "antiPatterns": [
+      "Delegate layout and SVG rendering to computeLayeredTopologyLayout and TopologyGraphSvg."
+    ]
+  },
+  "src/rendering/ui/editor/widgets/TagChipsField.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Searchable autocomplete tag chip control merging tagRegistry entries and Tier 1 protocol-key tags via scoreFuzzyTextMatch.",
+    "canonicalEntryPoints": [
+      "TagChipsFieldProps",
+      "TagChipsField"
+    ],
+    "ownershipBoundary": {
+      "includes": "Tag chip display, fuzzy autocomplete, and keyboard add/remove in src/rendering/ui/editor/widgets/TagChipsField.tsx.",
+      "excludes": "Hardcoded Tier 3 campaign tags."
+    },
+    "antiPatterns": [
+      "Always pull protocol tags from src/constants/protocol_keys.constants.ts and campaign tags from doc.tagRegistry."
+    ]
+  },
+  "src/rendering/ui/editor/widgets/TopologyGraphSvg.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Reusable stateless SVG graph renderer for Dialogue, Quest, and Villain Scheme topology layouts.",
+    "canonicalEntryPoints": [
+      "TopologyGraphSvgProps",
+      "TopologyGraphSvg"
+    ],
+    "ownershipBoundary": {
+      "includes": "SVG edge/node presentation and keyboard/click selection in src/rendering/ui/editor/widgets/TopologyGraphSvg.tsx.",
+      "excludes": "Graph layout computation (owned by topology_layout.ts)."
+    },
+    "antiPatterns": [
+      "Keep TopologyGraphSvg purely domain-agnostic."
+    ]
+  },
+  "src/rendering/ui/editor/widgets/UtilityCurveSvgWidget.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Live SVG Utility AI response-curve preview sampling evaluateResponseCurve from ai.system.ts for zero math drift.",
+    "canonicalEntryPoints": [
+      "UtilityCurveSvgWidgetProps",
+      "UtilityCurveSvgWidget"
+    ],
+    "ownershipBoundary": {
+      "includes": "Response-curve SVG preview rendering in src/rendering/ui/editor/widgets/UtilityCurveSvgWidget.tsx.",
+      "excludes": "Re-implementing curve math outside evaluateResponseCurve."
+    },
+    "antiPatterns": [
+      "Never duplicate curve formulas; always call evaluateResponseCurve from src/systems/ai.system.ts."
+    ]
+  },
+  "src/rendering/ui/editor/workbenches/DeityLawWorkbench.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Compound Task Workbench pairing Deities (portfolios, taboos, offerings, edicts) and Law Profiles (offenses, enforcement).",
+    "canonicalEntryPoints": [
+      "DeityLawWorkbenchProps",
+      "DeityLawWorkbench"
+    ],
+    "ownershipBoundary": {
+      "includes": "Deity & Law compound authoring layout in src/rendering/ui/editor/workbenches/DeityLawWorkbench.tsx.",
+      "excludes": "Duplicate form controls (delegates fields to ZodFormRenderer)."
+    },
+    "antiPatterns": [
+      "Always preserve Open Raw Tab jump links and delegate field editing to ZodFormRenderer."
+    ]
+  },
+  "src/rendering/ui/editor/workbenches/NpcWorkbench.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Compound Task Workbench uniting Entity identity, appearance, occupation/24h schedule strip, Utility AI, Dialogue, and Preferences.",
+    "canonicalEntryPoints": [
+      "NpcWorkbenchProps",
+      "NpcWorkbench"
+    ],
+    "ownershipBoundary": {
+      "includes": "NPC compound authoring layout in src/rendering/ui/editor/workbenches/NpcWorkbench.tsx.",
+      "excludes": "Duplicate form controls (delegates fields to ZodFormRenderer)."
+    },
+    "antiPatterns": [
+      "Always synchronize selected NPC with editorStore activeItemId and delegate field editing to ZodFormRenderer."
+    ]
+  },
+  "src/rendering/ui/editor/workbenches/SettlementWorkbench.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Compound Task Workbench pairing Demographic Profiles, Settlement Size Tiers, cohort templates, Crops, and Civic Policies.",
+    "canonicalEntryPoints": [
+      "SettlementWorkbenchProps",
+      "SettlementWorkbench"
+    ],
+    "ownershipBoundary": {
+      "includes": "Settlement & Economy compound authoring layout in src/rendering/ui/editor/workbenches/SettlementWorkbench.tsx.",
+      "excludes": "Duplicate form controls (delegates fields to ZodFormRenderer)."
+    },
+    "antiPatterns": [
+      "Always preserve Open Raw Tab jump links and delegate field editing to ZodFormRenderer."
+    ]
+  },
+  "src/rendering/ui/editor/workbenches/WorkbenchShell.tsx": {
+    "domain": "Core Console: Rendering & UI Views",
+    "tier": "tier1_console",
+    "responsibility": "Reusable two-column Compound Task Workbench shell with fuzzy record search, creation button, Where Used trigger, and Open Raw Tab link.",
+    "canonicalEntryPoints": [
+      "WorkbenchFieldSpec",
+      "WorkbenchFieldGroupProps",
+      "WorkbenchFieldGroup",
+      "WorkbenchLinkCardProps",
+      "WorkbenchLinkCard",
+      "WorkbenchListItem",
+      "WorkbenchShellProps",
+      "WorkbenchShell"
+    ],
+    "ownershipBoundary": {
+      "includes": "Shared workbench chrome and sidebar filtering in src/rendering/ui/editor/workbenches/WorkbenchShell.tsx.",
+      "excludes": "Domain-specific form fields."
+    },
+    "antiPatterns": [
+      "Reuse WorkbenchShell across all compound workbenches rather than duplicating 2-column list/detail chrome."
     ]
   },
   "src/rendering/ui/editor/EditorWorkspace.tsx": {
@@ -3055,7 +3351,6 @@
     "responsibility": "Preact primitive field renderers (string, enum, number, boolean, color, reference Select, multi-tag picker, raw JSON fallback).",
     "canonicalEntryPoints": [
       "ZodPrimitiveFieldProps",
-      "MultiSelectTagsField",
       "ZodPrimitiveField",
       "AddOptionalFieldButton"
     ],
@@ -3118,11 +3413,10 @@
   "src/rendering/ui/editor/forms/zod_form_helpers.ts": {
     "domain": "Core Console: Rendering & UI Views",
     "tier": "tier1_console",
-    "responsibility": "Pure schema unwrapping, ZodDefault-aware default construction, and exact/descendant validation error grouping.",
+    "responsibility": "Pure schema unwrapping and exact/descendant validation error grouping (re-exports buildDefaultValueForZodSchema from default_record_builder.ts).",
     "canonicalEntryPoints": [
       "UnwrappedZodSchema",
       "unwrapZodFieldSchema",
-      "buildDefaultValueForZodSchema",
       "collectFieldErrors"
     ],
     "ownershipBoundary": {

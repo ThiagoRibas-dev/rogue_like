@@ -4,10 +4,18 @@ import { z } from 'zod';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
 import { collapsePath, expandAncestors, isPathExpanded } from '../../../../editor/validation_navigator.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
+import type { UtilityConsideration } from '../../../../types/campaign/entity.ts';
+import type { SchemeRecipe } from '../../../../types/campaign/social.ts';
+import type { ScheduleBlockSpec } from '../../../../types/components/actor_components.types.ts';
 import type { EditorFieldMeta } from '../../../../types/editor_metadata.types.ts';
+import type { Quest } from '../../../../types/quests.types.ts';
 import { Accordion } from '../../primitives/Accordion.tsx';
 import { Button, IconButton } from '../../primitives/Button.tsx';
 import { Badge } from '../../primitives/DataDisplay.tsx';
+import { QuestTopologyView } from '../widgets/QuestTopologyView.tsx';
+import { Schedule24hStripWidget } from '../widgets/Schedule24hStripWidget.tsx';
+import { SchemeTopologyView } from '../widgets/SchemeTopologyView.tsx';
+import { UtilityCurveSvgWidget } from '../widgets/UtilityCurveSvgWidget.tsx';
 import { ZodFormRenderer } from './ZodFormRenderer.tsx';
 import { buildDefaultValueForZodSchema, collectFieldErrors } from './zod_form_helpers.ts';
 
@@ -101,6 +109,22 @@ export function ZodObjectField({
           </div>
         ) : null}
 
+        {editorMeta?.widgetHint === 'utility_curve_svg' ? (
+          <UtilityCurveSvgWidget consideration={safeObj as Partial<UtilityConsideration>} />
+        ) : null}
+
+        {editorMeta?.widgetHint === 'quest_graph' ? (
+          <QuestTopologyView quest={safeObj as Partial<Quest>} basePath={basePath} doc={controller.getDocument()} />
+        ) : null}
+
+        {editorMeta?.widgetHint === 'scheme_graph' ? (
+          <SchemeTopologyView
+            scheme={safeObj as Partial<SchemeRecipe>}
+            basePath={basePath}
+            doc={controller.getDocument()}
+          />
+        ) : null}
+
         <div className="ui-editor-object__fields">
           {Object.entries(shape).map(([key, propSchema]) => {
             if (HIDDEN_TRANSIENT_FORM_KEYS.has(key)) return null;
@@ -189,6 +213,14 @@ export function ZodArrayField({
           </IconButton>
         ) : null}
       </legend>
+
+      {editorMeta?.widgetHint === 'schedule_24h_strip' ? (
+        <Schedule24hStripWidget
+          blocks={safeArr as ReadonlyArray<Partial<ScheduleBlockSpec>>}
+          basePath={basePath}
+          title={`${label} (24h Strip)`}
+        />
+      ) : null}
 
       <div className="ui-editor-array__items">
         {safeArr.map((item, idx) => (

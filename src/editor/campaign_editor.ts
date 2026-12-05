@@ -1,6 +1,7 @@
 import * as ROT from 'rot-js';
 import { CURRENT_SCHEMA_VERSION } from '../constants/campaign.constants.ts';
 import { loadEditorWorkspace, saveEditorWorkspace } from '../core/campaign_store.ts';
+import { loadCampaign } from '../core/loader.ts';
 import { hydrateCampaignSpritePacks } from '../core/loader/sprite_pack_loader.ts';
 import { runEncounterDirector } from '../map/encounter_director.ts';
 import { generateArea, type GeneratedArea } from '../map/generator.ts';
@@ -9,7 +10,7 @@ import { type CampaignData, CampaignDataSchema } from '../types/campaign.types.t
 import { applyPatch, generateInversePatch, type PatchOperation } from '../utils/json-patch.ts';
 import { auditCampaignLinks, getValueAtPath } from './campaign_link_auditor.ts';
 import type { ValidationError } from './validator/validator.types.ts';
-import { readCampaignFromZip, writeCampaignToZip } from './workspace_file_service.ts';
+import { readCampaignFromZip, writeCampaignModPatchToZip, writeCampaignToZip } from './workspace_file_service.ts';
 
 export * from './campaign_link_auditor.ts';
 
@@ -23,6 +24,7 @@ export interface EditorController {
   saveWorkspace(): Promise<void>;
   importZipWorkspace(file: File): Promise<void>;
   exportZipWorkspace(): Promise<void>;
+  exportModPatchZipWorkspace?(): Promise<void>;
   applyOperations(ops: PatchOperation[], coalesce?: boolean): void;
   undo(): void;
   redo(): void;
@@ -251,6 +253,39 @@ export class CampaignEditor implements EditorController {
       await dialogService.alert({
         title: 'Export Failed',
         message: `Failed to export ZIP: ${(err as Error).message}`
+      });
+    }
+  }
+
+  /**
+   * Exports a minimal layered mod override patch ZIP diffed against `manifest.baseCampaignId`.
+   */
+  public async exportModPatchZipWorkspace(): Promise<void> {
+    const baseCampaignId = this.doc.manifest.baseCampaignId?.trim();
+    if (!baseCampaignId) {
+      await dialogService.alert({
+        title: 'Base Campaign Required',
+        message: 'Select a Base Campaign before exporting a layered Mod Patch ZIP.'
+      });
+      return;
+    }
+
+    this.doc.manifest.schemaVersion = CURRENT_SCHEMA_VERSION;
+    try {
+      const baseCampaign = await loadCampaign(baseCampaignId);
+      const blob = await writeCampaignModPatchToZip(baseCampaign, this.doc);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${this.doc.manifest.id || 'campaign'}_mod_patch.zip`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toastService.push(`Mod Patch ZIP exported against "${baseCampaignId}".`, 'success');
+    } catch (err) {
+      console.error('Failed to export Mod Patch ZIP:', err);
+      await dialogService.alert({
+        title: 'Mod Patch Export Failed',
+        message: `Failed to export Mod Patch ZIP: ${(err as Error).message}`
       });
     }
   }

@@ -6,10 +6,11 @@ import type { ValidationError } from '../../../../editor/validator/validator.typ
 import { mergeEditorMeta } from '../../../../types/editor_metadata.types.ts';
 import { getReferenceOptions } from '../../ui_utils.ts';
 import { ZodArrayField, ZodObjectField } from './ZodFormContainers.tsx';
-import { AddOptionalFieldButton, MultiSelectTagsField, ZodPrimitiveField } from './ZodFormPrimitives.tsx';
+import { AddOptionalFieldButton, ZodPrimitiveField } from './ZodFormPrimitives.tsx';
 import { ZodRecordEditor } from './ZodRecordEditor.tsx';
 import { ZodUnionEditor } from './ZodUnionEditor.tsx';
 import { buildDefaultValueForZodSchema, collectFieldErrors, unwrapZodFieldSchema } from './zod_form_helpers.ts';
+import { TagChipsField } from '../widgets/TagChipsField.tsx';
 
 /** Props for recursive `<ZodFormRenderer />`. */
 export interface ZodFormRendererProps {
@@ -108,24 +109,29 @@ export function ZodFormRenderer({
   }
 
   if (inner instanceof z.ZodArray) {
-    if (editorMeta?.widgetHint === 'tag_chips' || key.toLowerCase().includes('tag')) {
-      const options = getReferenceOptions(key, doc, basePath, editorMeta?.referenceLookup ?? 'tag');
-      if (options) {
-        return (
-          <div
-            data-field-path={basePath}
-            data-widget-hint={editorMeta?.widgetHint ?? 'tag_chips'}
-            data-workbench-group={editorMeta?.workbenchGroup}
-          >
-            <MultiSelectTagsField
-              label={label}
-              value={Array.isArray(value) ? (value as string[]) : []}
-              options={options}
-              onChange={(next) => controller.applyOperations([{ op: 'add', path: basePath, value: next }], true)}
-            />
-          </div>
-        );
-      }
+    const elementInner = unwrapZodFieldSchema(inner.element).inner;
+    const isStringArray = elementInner instanceof z.ZodString;
+    if (isStringArray && (editorMeta?.widgetHint === 'tag_chips' || key.toLowerCase().includes('tag'))) {
+      const options = getReferenceOptions(key, doc, basePath, editorMeta?.referenceLookup ?? 'tag') ?? [];
+      const { exact } = collectFieldErrors(errors, basePath);
+      const firstIssue = exact[0];
+      return (
+        <div
+          data-field-path={basePath}
+          data-widget-hint={editorMeta?.widgetHint ?? 'tag_chips'}
+          data-workbench-group={editorMeta?.workbenchGroup}
+        >
+          <TagChipsField
+            label={label}
+            value={Array.isArray(value) ? (value as string[]) : []}
+            doc={doc}
+            extraOptions={options}
+            hint={firstIssue?.fixSuggestion ? `💡 Fix: ${firstIssue.fixSuggestion}` : undefined}
+            error={firstIssue?.message}
+            onChange={(next) => controller.applyOperations([{ op: 'add', path: basePath, value: next }], true)}
+          />
+        </div>
+      );
     }
 
     return (

@@ -14,6 +14,7 @@ import {
   type EditorStoreSnapshot,
   type EditorTabId,
   escapeJsonPointerSegment,
+  type InlineDrawerRequest,
   MAX_SIDEBAR_WIDTH,
   MIN_SIDEBAR_WIDTH,
   resolveCategoryReferenceKind,
@@ -26,6 +27,7 @@ export {
   type EditorStoreSnapshot,
   type EditorTabId,
   escapeJsonPointerSegment,
+  type InlineDrawerRequest,
   MAX_SIDEBAR_WIDTH,
   MIN_SIDEBAR_WIDTH,
   resolveCategoryReferenceKind,
@@ -204,6 +206,26 @@ export class EditorStore {
   /** Opens or closes the New Campaign wizard modal. */
   public setNewCampaignModalOpen(open: boolean): void {
     this.commit({ newCampaignModalOpen: open });
+  }
+
+  /** Opens or closes the global `Ctrl+K` Command Palette modal. */
+  public setCommandPaletteOpen(open: boolean): void {
+    this.commit({ commandPaletteOpen: open });
+  }
+
+  /** Toggles the global `Ctrl+K` Command Palette modal. */
+  public toggleCommandPalette(): void {
+    this.commit({ commandPaletteOpen: !this.snapshot.commandPaletteOpen });
+  }
+
+  /** Opens the slide-over Inline Reference Drawer for creating a linked record without leaving parent context. */
+  public openInlineDrawer(request: InlineDrawerRequest): void {
+    this.commit({ inlineDrawer: request });
+  }
+
+  /** Closes the slide-over Inline Reference Drawer. */
+  public closeInlineDrawer(): void {
+    this.commit({ inlineDrawer: null });
   }
 
   /**

@@ -5,7 +5,12 @@ import { loadRulesetSystemContent } from '../../../../core/loader.ts';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
 import { resolveFieldReferenceKind } from '../../../../editor/reference_index.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
-import type { EditorFieldMeta } from '../../../../types/editor_metadata.types.ts';
+import { CampaignCategorySchemas, type CampaignData } from '../../../../types/campaign.types.ts';
+import {
+  EDITOR_REFERENCE_TO_CATEGORY,
+  type EditorFieldMeta,
+  type EditorReferenceKind
+} from '../../../../types/editor_metadata.types.ts';
 import type { RulesetId } from '../../../../types/ruleset.types.ts';
 import { Button, IconButton } from '../../primitives/Button.tsx';
 import {
@@ -17,7 +22,7 @@ import {
   TextInput
 } from '../../primitives/FormControls.tsx';
 import { getReferenceOptions } from '../../ui_utils.ts';
-import { resolveCategoryReferenceKind } from '../editor_store.ts';
+import { editorStore, escapeJsonPointerSegment, resolveCategoryReferenceKind } from '../editor_store.ts';
 
 /** Props for `<ZodPrimitiveField />`. */
 export interface ZodPrimitiveFieldProps {
@@ -110,43 +115,6 @@ function RawJsonFallbackField({
 }
 
 /**
- * Multi-select checkbox list for string tag arrays (`*tag*` fields).
- */
-export function MultiSelectTagsField({
-  label,
-  value,
-  options,
-  onChange
-}: {
-  readonly label: string;
-  readonly value: ReadonlyArray<string>;
-  readonly options: ReadonlyArray<SelectOption>;
-  readonly onChange: (next: string[]) => void;
-}): JSX.Element {
-  const selectedSet = new Set(value);
-  return (
-    <FormField label={label}>
-      <div className="ui-editor-tag-grid">
-        {options.map((opt) => {
-          const checked = selectedSet.has(opt.value);
-          return (
-            <Checkbox
-              key={opt.value}
-              label={opt.label}
-              checked={checked}
-              onChange={(nextChecked) => {
-                const next = nextChecked ? [...value, opt.value] : value.filter((v) => v !== opt.value);
-                onChange(Array.from(new Set(next)));
-              }}
-            />
-          );
-        })}
-      </div>
-    </FormField>
-  );
-}
-
-/**
  * Preact primitive field renderer for `ZodString`, `ZodNumber`, `ZodBoolean`, `ZodEnum`,
  * `ZodLiteral`, and untyped `ZodUnknown`/`ZodAny` fallback JSON fields, with sidebar drag-drop reference linking.
  */
@@ -203,6 +171,23 @@ export function ZodPrimitiveField({
         const mergedOptions = hasCurrent
           ? refOptions
           : [{ value: strVal, label: strVal ? `${strVal} (Unresolved)` : '— Select —' }, ...refOptions];
+        const inlineCreateKind: EditorReferenceKind | undefined = editorMeta?.inlineCreateTarget;
+        const inlineCategory = inlineCreateKind ? EDITOR_REFERENCE_TO_CATEGORY[inlineCreateKind] : undefined;
+        const canInlineCreate =
+          inlineCreateKind !== undefined &&
+          inlineCategory !== undefined &&
+          inlineCategory in CampaignCategorySchemas &&
+          editorStore.getSnapshot().inlineDrawer === null;
+        const jumpCategory = expectedKind ? EDITOR_REFERENCE_TO_CATEGORY[expectedKind] : undefined;
+        const rawJumpDict = jumpCategory ? (doc as unknown as Record<string, unknown>)[jumpCategory] : undefined;
+        const canJumpTarget =
+          Boolean(strVal) &&
+          jumpCategory !== undefined &&
+          rawJumpDict !== undefined &&
+          rawJumpDict !== null &&
+          typeof rawJumpDict === 'object' &&
+          !Array.isArray(rawJumpDict) &&
+          strVal in (rawJumpDict as Record<string, unknown>);
         control = (
           <div
             className={`ui-editor-drop-target ${isDragOver ? 'is-drag-over' : ''}`}
@@ -230,7 +215,39 @@ export function ZodPrimitiveField({
             }}
           >
             <FormField label={label} hint={combinedHint} error={combinedError}>
-              <Select value={strVal} options={mergedOptions} ariaLabel={label} onChange={(next) => commitValue(next)} />
+              <div className="ui-editor-ref-control">
+                <Select
+                  value={strVal}
+                  options={mergedOptions}
+                  ariaLabel={label}
+                  onChange={(next) => commitValue(next)}
+                />
+                {canJumpTarget && jumpCategory ? (
+                  <IconButton
+                    ariaLabel={`Open ${label} target ${strVal}`}
+                    title={`Open ${strVal} in ${jumpCategory}`}
+                    onClick={() => editorStore.navigateToPath(`/${jumpCategory}/${escapeJsonPointerSegment(strVal)}`)}
+                  >
+                    ↗
+                  </IconButton>
+                ) : null}
+                {canInlineCreate ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      editorStore.openInlineDrawer({
+                        targetKind: inlineCreateKind,
+                        targetCategory: inlineCategory as keyof CampaignData,
+                        parentFieldPath: basePath,
+                        parentLabel: label
+                      })
+                    }
+                  >
+                    + New
+                  </Button>
+                ) : null}
+              </div>
             </FormField>
           </div>
         );

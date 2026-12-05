@@ -8,6 +8,7 @@ import { isEffectiveSpriteMode } from '../../../procedural_sprites.ts';
 import { Button } from '../../primitives/Button.tsx';
 import { dialogService } from '../../primitives/dialog_service.ts';
 import { escapeJsonPointerSegment, useEditorSelector } from '../editor_store.ts';
+import { stageEditorPlaytestLaunch } from '../playtest_bridge.ts';
 import { AreaPlaytestMenu } from './AreaPlaytestMenu.tsx';
 import { type AreaPaintDef, type AreaPaintMode, AreaStaticPainterToolbars } from './AreaStaticPainterToolbars.tsx';
 
@@ -358,14 +359,11 @@ export function AreaStaticPainter({ controller, doc, area, basePath }: AreaStati
           walkable={contextMenu.walkable}
           onClose={() => setContextMenu(null)}
           onSelectPlaytest={(spawnAreaId, spawnX, spawnY, spawnZ) => {
-            sessionStorage.setItem(
-              'editor_playtest_spawn',
-              JSON.stringify({ areaId: spawnAreaId, x: spawnX, y: spawnY, z: spawnZ })
-            );
-            sessionStorage.setItem('editor_active_document', JSON.stringify(controller.getDocument()));
-            sessionStorage.setItem('editor_active_category', activeTabId ?? '');
-            sessionStorage.setItem('editor_active_item', activeItemId ?? '');
-            sessionStorage.setItem('editor_playtest', 'true');
+            stageEditorPlaytestLaunch(controller.getDocument(), {
+              activeTabId,
+              activeItemId,
+              spawnOverride: { areaId: spawnAreaId, x: spawnX, y: spawnY, z: spawnZ }
+            });
             window.location.reload();
           }}
         />

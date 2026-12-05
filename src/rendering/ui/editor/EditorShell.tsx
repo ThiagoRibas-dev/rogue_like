@@ -3,10 +3,12 @@ import { useEffect, useRef } from 'preact/hooks';
 import { inputScopeManager } from '../../../core/input/input_scope_manager.ts';
 import { UIMode } from '../../../types/game-state.types.ts';
 import { useUiSelector } from '../core/ui_store.ts';
+import { CommandPaletteModal } from './CommandPaletteModal.tsx';
 import { EditorActivityBar } from './EditorActivityBar.tsx';
 import { EditorSidebar } from './EditorSidebar.tsx';
 import { EditorToolbar, launchEditorPlaytest, requestExitEditor } from './EditorToolbar.tsx';
 import { EditorWorkspace } from './EditorWorkspace.tsx';
+import { InlineReferenceDrawer } from './InlineReferenceDrawer.tsx';
 import { NewCampaignModal } from './NewCampaignModal.tsx';
 import { ValidationDock } from './ValidationDock.tsx';
 import { WhereUsedDrawer } from './WhereUsedDrawer.tsx';
@@ -39,7 +41,31 @@ export function EditorShell(): JSX.Element | null {
       onPlaytest: () => {
         void launchEditorPlaytest();
       },
+      onCommandPalette: () => {
+        editorStore.toggleCommandPalette();
+      },
+      onToggleProblems: () => {
+        const snap = editorStore.getSnapshot();
+        editorStore.setValidationDockOpen(!snap.validationDockOpen);
+      },
       onEscape: () => {
+        const snap = editorStore.getSnapshot();
+        if (snap.commandPaletteOpen) {
+          editorStore.setCommandPaletteOpen(false);
+          return;
+        }
+        if (snap.inlineDrawer !== null) {
+          editorStore.closeInlineDrawer();
+          return;
+        }
+        if (snap.whereUsedTarget !== null) {
+          editorStore.setWhereUsedTarget(null);
+          return;
+        }
+        if (snap.validationDockOpen) {
+          editorStore.setValidationDockOpen(false);
+          return;
+        }
         void requestExitEditor();
       }
     });
@@ -112,9 +138,11 @@ export function EditorShell(): JSX.Element | null {
           onDblClick={() => editorStore.setSidebarCollapsed(!sidebarCollapsed)}
         />
         <EditorWorkspace />
+        <InlineReferenceDrawer />
         <WhereUsedDrawer />
       </div>
       <ValidationDock />
+      <CommandPaletteModal />
       <NewCampaignModal />
     </div>
   );

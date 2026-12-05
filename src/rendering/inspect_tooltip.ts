@@ -480,9 +480,17 @@ export function buildInspectTooltip(
     return bActor - aActor;
   });
 
+  let primaryEntityTemplateId: string | undefined;
   for (const entityId of sortedEntities) {
     const renderable = getComponent(state, entityId, ComponentType.Renderable);
     if (!renderable) continue;
+
+    if (primaryEntityTemplateId === undefined) {
+      const tplComp = getComponent(state, entityId, ComponentType.Template);
+      if (tplComp && typeof tplComp.templateId === 'string' && state.campaign.entities[tplComp.templateId]) {
+        primaryEntityTemplateId = tplComp.templateId;
+      }
+    }
 
     const displayName = resolveEntityDisplayName(state, entityId);
     sections.push({
@@ -548,6 +556,8 @@ export function buildInspectTooltip(
     showFloatingBox: isKeyboardInspect,
     vx,
     vy,
-    sections
+    sections,
+    ...(primaryEntityTemplateId ? { entityTemplateId: primaryEntityTemplateId } : {}),
+    ...(state.currentAreaId ? { areaId: state.currentAreaId } : {})
   };
 }

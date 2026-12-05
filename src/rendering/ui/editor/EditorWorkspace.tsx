@@ -7,6 +7,7 @@ import { Badge, type BadgeTone } from '../primitives/DataDisplay.tsx';
 import { Tabs } from '../primitives/Tabs.tsx';
 import { EditorSplash } from './EditorSplash.tsx';
 import {
+  type EditorTabId,
   editorStore,
   escapeJsonPointerSegment,
   resolveCategoryReferenceKind,
@@ -19,6 +20,9 @@ import { DialogueEditor } from './views/DialogueEditor.tsx';
 import { FactionMatrixEditor } from './views/FactionMatrixEditor.tsx';
 import { TriggerComposer } from './views/TriggerComposer.tsx';
 import { WorldGraph } from './views/WorldGraph.tsx';
+import { DeityLawWorkbench } from './workbenches/DeityLawWorkbench.tsx';
+import { NpcWorkbench } from './workbenches/NpcWorkbench.tsx';
+import { SettlementWorkbench } from './workbenches/SettlementWorkbench.tsx';
 
 function getAuthoringBadgeMeta(level: 'Static' | 'Blueprint' | 'Dynamic'): {
   readonly code: string;
@@ -93,6 +97,18 @@ export function EditorWorkspace(): JSX.Element | null {
   });
 
   const renderTabContent = (): JSX.Element => {
+    if (resolvedTab.id === 'workbench_npc') {
+      return <NpcWorkbench controller={controller} errors={combinedErrors} />;
+    }
+
+    if (resolvedTab.id === 'workbench_settlement') {
+      return <SettlementWorkbench controller={controller} errors={combinedErrors} />;
+    }
+
+    if (resolvedTab.id === 'workbench_deity_law') {
+      return <DeityLawWorkbench controller={controller} errors={combinedErrors} />;
+    }
+
     if (resolvedTab.id === 'factions') {
       return <FactionMatrixEditor controller={controller} basePath="/factions" />;
     }
@@ -223,7 +239,7 @@ export function EditorWorkspace(): JSX.Element | null {
           ariaLabel={`${group.label} Tabs`}
           activeTabId={resolvedTab.id}
           tabs={tabItems}
-          onSelectTab={(id) => editorStore.selectTab(id as keyof CampaignData | 'simulation' | 'triggerComposer')}
+          onSelectTab={(id) => editorStore.selectTab(id as EditorTabId)}
         />
       </div>
 

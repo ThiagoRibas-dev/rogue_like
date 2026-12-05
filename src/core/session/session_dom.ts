@@ -6,6 +6,13 @@ import { invalidateViewportSnapshot } from '../../rendering/presenter.ts';
 import { applyCartridgeNewGameHook } from '../../rendering/ui/cartridge_ui_registry.ts';
 import { applySettingsToDOM } from '../../rendering/ui/core/apply_settings.ts';
 import { uiStore } from '../../rendering/ui/core/ui_store.ts';
+import {
+  clearEditorPlaytestActive,
+  EDITOR_PLAYTEST_LAUNCH_KEY,
+  EDITOR_PLAYTEST_SEED_KEY,
+  EDITOR_PLAYTEST_SPAWN_KEY,
+  markEditorPlaytestActive
+} from '../../rendering/ui/editor/playtest_bridge.ts';
 import { dialogService } from '../../rendering/ui/primitives/dialog_service.ts';
 import { type EntityId, UIMode } from '../../types/game-state.types.ts';
 import type { RulesetId } from '../../types/ruleset.types.ts';
@@ -136,6 +143,7 @@ export async function openCampaignSelectMenu(rulesetId?: RulesetId): Promise<voi
 
 /** Returns to the Main Menu screen. */
 export function returnToMainMenu(): void {
+  clearEditorPlaytestActive();
   setGameState({ ...getGameState(), uiMode: UIMode.MainMenu });
   applySettingsToDOM();
   markAllDomainsDirty();
@@ -177,6 +185,7 @@ export function closeSettingsModal(): void {
 export function startSelectedCampaign(campaignIdOverride?: string): void {
   const targetId = campaignIdOverride ?? selectedCampaignId;
   if (!targetId || !boundDisplay) return;
+  clearEditorPlaytestActive();
   const display = boundDisplay;
   uiStore.updateMenuSelection({ isStartingCampaign: true });
   uiStore.setLoadingOverlay({
@@ -215,6 +224,7 @@ export function startSelectedCampaign(campaignIdOverride?: string): void {
 /** Continues an existing saved game session. */
 export function continueSavedGame(): void {
   if (!boundDisplay) return;
+  clearEditorPlaytestActive();
   const display = boundDisplay;
   continueGame((newState) => {
     syncDisplayLayout(display, newState);
@@ -243,14 +253,15 @@ export function continueSavedGame(): void {
 export function bindDOMControls(display: ROT.Display): void {
   boundDisplay = display;
 
-  if (sessionStorage.getItem('editor_playtest') === 'true') {
-    sessionStorage.removeItem('editor_playtest');
-    const playtestSeed = sessionStorage.getItem('editor_playtest_seed');
+  if (sessionStorage.getItem(EDITOR_PLAYTEST_LAUNCH_KEY) === 'true') {
+    sessionStorage.removeItem(EDITOR_PLAYTEST_LAUNCH_KEY);
+    markEditorPlaytestActive();
+    const playtestSeed = sessionStorage.getItem(EDITOR_PLAYTEST_SEED_KEY);
     if (playtestSeed) {
-      sessionStorage.removeItem('editor_playtest_seed');
+      sessionStorage.removeItem(EDITOR_PLAYTEST_SEED_KEY);
       initRNG(Number(playtestSeed));
     }
-    const spawnOverrideRaw = sessionStorage.getItem('editor_playtest_spawn');
+    const spawnOverrideRaw = sessionStorage.getItem(EDITOR_PLAYTEST_SPAWN_KEY);
     let spawnOverride: { areaId: string; x: number; y: number; z?: number } | undefined;
     if (spawnOverrideRaw) {
       try {
@@ -271,7 +282,7 @@ export function bindDOMControls(display: ROT.Display): void {
       } catch {
         // Ignore invalid spawn override
       }
-      sessionStorage.removeItem('editor_playtest_spawn');
+      sessionStorage.removeItem(EDITOR_PLAYTEST_SPAWN_KEY);
     }
     setTimeout(() => {
       startNewGame(

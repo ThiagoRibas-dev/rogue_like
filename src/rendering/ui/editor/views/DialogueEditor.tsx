@@ -1,6 +1,11 @@
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
+import {
+  computeLayeredTopologyLayout,
+  type TopologyEdgeInput,
+  type TopologyNodeInput
+} from '../../../../editor/topology_layout.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
 import { DialogueOptionSchema, type DialogueTree } from '../../../../types/dialogue.types.ts';
 import type { PatchOperation } from '../../../../utils/json-patch.ts';
@@ -12,6 +17,7 @@ import { dialogService } from '../../primitives/dialog_service.ts';
 import { getReferenceOptions } from '../../ui_utils.ts';
 import { escapeJsonPointerSegment } from '../editor_store.ts';
 import { ZodFormRenderer } from '../forms/ZodFormRenderer.tsx';
+import { TopologyGraphSvg } from '../widgets/TopologyGraphSvg.tsx';
 import { DialogueSimulatorPanel } from './DialogueSimulatorPanel.tsx';
 
 /** Props for `<DialogueEditor />`. */
@@ -28,10 +34,61 @@ export interface DialogueEditorProps {
  */
 export function DialogueEditor({ controller, tree, basePath, errors }: DialogueEditorProps): JSX.Element {
   const [editingOption, setEditingOption] = useState<{ readonly nodeId: string; readonly optIdx: number } | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(tree.startNodeId ?? null);
+
+  useEffect(() => {
+    setSelectedNodeId(tree.startNodeId ?? null);
+    setEditingOption(null);
+  }, [basePath, tree.startNodeId]);
 
   const doc = controller.getDocument();
   const nodes = tree.nodes || {};
   const rumorOptions = getReferenceOptions('injectRumorId', doc) ?? [];
+
+  const topologyLayout = useMemo(() => {
+    const graphNodes: TopologyNodeInput[] = [];
+    const graphEdges: TopologyEdgeInput[] = [];
+    let hasEndSink = false;
+    const END_SINK_ID = '__dialogue_end__';
+
+    for (const [nodeId, node] of Object.entries(nodes)) {
+      const safeNodeKey = escapeJsonPointerSegment(nodeId);
+      const isStart = nodeId === tree.startNodeId;
+      graphNodes.push({
+        id: nodeId,
+        label: nodeId,
+        subtitle: node.dynamicType
+          ? `${node.dynamicType} · ${node.options.length} opts`
+          : `${node.options.length} options`,
+        tone: isStart ? 'start' : 'default',
+        targetPath: `${basePath}/nodes/${safeNodeKey}`
+      });
+
+      for (const opt of node.options) {
+        if (opt.nextNodeId && opt.nextNodeId in nodes) {
+          graphEdges.push({ from: nodeId, to: opt.nextNodeId, label: opt.text });
+        } else if (!opt.nextNodeId) {
+          hasEndSink = true;
+          graphEdges.push({ from: nodeId, to: END_SINK_ID, label: opt.text, dashed: true });
+        }
+      }
+    }
+
+    if (hasEndSink) {
+      graphNodes.push({
+        id: END_SINK_ID,
+        label: 'END',
+        subtitle: 'exit dialogue',
+        tone: 'muted'
+      });
+    }
+
+    return computeLayeredTopologyLayout({
+      nodes: graphNodes,
+      edges: graphEdges,
+      startNodeId: tree.startNodeId
+    });
+  }, [nodes, tree.startNodeId, basePath]);
 
   const handleAddNode = async (): Promise<void> => {
     const newNodeId = await dialogService.prompt({
@@ -90,6 +147,23 @@ export function DialogueEditor({ controller, tree, basePath, errors }: DialogueE
           </Button>
         </div>
 
+        <TopologyGraphSvg
+          layout={topologyLayout}
+          title="Dialogue Branching Topology"
+          selectedNodeId={selectedNodeId}
+          emptyMessage="Add dialogue nodes to visualize branching paths."
+          onSelectNode={(node) => {
+            if (!node.targetPath) return;
+            setSelectedNodeId(node.id);
+            if (typeof document !== 'undefined') {
+              const el = document.querySelector<HTMLElement>(`[data-field-path="${node.targetPath}"]`);
+              el?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+              const focusable = el?.querySelector<HTMLElement>('textarea, input, select, button');
+              focusable?.focus?.();
+            }
+          }}
+        />
+
         <div className="ui-editor-node-list">
           {Object.entries(nodes).map(([nodeId, node]) => {
             const safeNodeKey = escapeJsonPointerSegment(nodeId);
@@ -97,7 +171,11 @@ export function DialogueEditor({ controller, tree, basePath, errors }: DialogueE
             const dynamicType = node.dynamicType ?? 'none';
 
             return (
-              <div key={nodeId} className="ui-editor-node-card" data-field-path={nodePath}>
+              <div
+                key={nodeId}
+                className={`ui-editor-node-card${selectedNodeId === nodeId ? ' is-selected' : ''}`}
+                data-field-path={nodePath}
+              >
                 <div className="ui-editor-node-card__header">
                   <strong>
                     Node: {nodeId} {nodeId === tree.startNodeId ? <Badge tone="success">START</Badge> : null}

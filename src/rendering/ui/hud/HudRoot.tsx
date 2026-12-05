@@ -5,6 +5,9 @@ import { inputScopeManager } from '../../../core/input/input_scope_manager.ts';
 import { PresentationDomain } from '../../../core/presentation_queue.ts';
 import { UIMode } from '../../../types/game-state.types.ts';
 import { HUD_FOCUS_ZONE_COUNT, uiStore, useUiSelector } from '../core/ui_store.ts';
+import { isEditorPlaytestSession, returnToEditorFromPlaytest } from '../editor/playtest_bridge.ts';
+import { Button } from '../primitives/Button.tsx';
+import { Keycap } from '../primitives/Keycap.tsx';
 import { queryFocusableElements } from '../primitives/focus_hooks.ts';
 import { AlertsStack } from './AlertsStack.tsx';
 import { BottomActionDock } from './BottomActionDock.tsx';
@@ -64,8 +67,21 @@ export function HudRoot(): JSX.Element | null {
       }
     });
 
+    inputScopeManager.setPlaytestReturnHook({
+      isActive: (): boolean => isEditorPlaytestSession(),
+      onReturnToEditor: (): void => {
+        const snap = uiStore.getSnapshot();
+        const inspected = snap.inspectTooltip;
+        returnToEditorFromPlaytest({
+          ...(inspected?.active && inspected.entityTemplateId ? { templateId: inspected.entityTemplateId } : {}),
+          ...(snap.gameState?.currentAreaId ? { areaId: snap.gameState.currentAreaId } : {})
+        });
+      }
+    });
+
     return (): void => {
       inputScopeManager.setHudFocusHook(null);
+      inputScopeManager.setPlaytestReturnHook(null);
     };
   }, []);
 
@@ -96,8 +112,29 @@ export function HudRoot(): JSX.Element | null {
     return null;
   }
 
+  const playtestActive = isEditorPlaytestSession();
+
   return (
     <div ref={rootRef} className="ui-hud-layer" data-hud-focus-active={hudFocusZone !== null ? 'true' : undefined}>
+      {playtestActive ? (
+        <div className="ui-hud-playtest-bar" role="region" aria-label="Editor Playtest Session">
+          <span>Editor Playtest · Area: {gameState.currentAreaId}</span>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              const inspected = uiStore.getSnapshot().inspectTooltip;
+              returnToEditorFromPlaytest({
+                ...(inspected?.active && inspected.entityTemplateId ? { templateId: inspected.entityTemplateId } : {}),
+                areaId: gameState.currentAreaId
+              });
+            }}
+          >
+            Return to Editor <Keycap commandId="playtest.return_to_editor" fallbackLabel="Shift+F2" />
+          </Button>
+        </div>
+      ) : null}
+
       <ChronosStrip state={gameState} playerId={playerId} isHudFocused={hudFocusZone === 0} />
 
       <div className="ui-hud-body">

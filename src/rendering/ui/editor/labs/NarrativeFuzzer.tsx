@@ -8,6 +8,7 @@ import { Button } from '../../primitives/Button.tsx';
 import { Badge } from '../../primitives/DataDisplay.tsx';
 import { Checkbox, FormField, NumberInput, TextInput } from '../../primitives/FormControls.tsx';
 import { dialogService } from '../../primitives/dialog_service.ts';
+import { stageEditorPlaytestLaunch } from '../playtest_bridge.ts';
 
 const DEFAULT_BATCH_RUNS = 10;
 const MIN_BATCH_RUNS = 1;
@@ -68,9 +69,7 @@ export function NarrativeFuzzer({ controller }: NarrativeFuzzerProps): JSX.Eleme
     });
     if (!confirmed) return;
 
-    sessionStorage.setItem('editor_active_document', JSON.stringify(controller.getDocument()));
-    sessionStorage.setItem('editor_playtest', 'true');
-    sessionStorage.setItem('editor_playtest_seed', seed);
+    stageEditorPlaytestLaunch(controller.getDocument(), { seed });
     window.location.reload();
   };
 

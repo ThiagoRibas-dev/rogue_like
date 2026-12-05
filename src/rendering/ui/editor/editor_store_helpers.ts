@@ -11,13 +11,28 @@ export const DEFAULT_SIDEBAR_WIDTH = 260;
 /** Maximum sidebar width in pixels. */
 export const MAX_SIDEBAR_WIDTH = 480;
 
-/** Active editor workspace tab identifier (any `CampaignData` key or custom tool panel). */
-export type EditorTabId = keyof CampaignData | 'simulation' | 'triggerComposer';
+/** Active editor workspace tab identifier (any `CampaignData` key, workbench, or custom tool panel). */
+export type EditorTabId =
+  | keyof CampaignData
+  | 'simulation'
+  | 'triggerComposer'
+  | 'workbench_npc'
+  | 'workbench_settlement'
+  | 'workbench_deity_law';
 
 /** Selected entity/item target for the global `<WhereUsedDrawer />`. */
 export interface WhereUsedTarget {
   readonly kind: string;
   readonly id: string;
+}
+
+/** Active slide-over inline reference creation request opened from an `inlineCreateTarget` field. */
+export interface InlineDrawerRequest {
+  readonly targetKind: string;
+  readonly targetCategory: keyof CampaignData;
+  readonly parentFieldPath: string;
+  readonly parentLabel: string;
+  readonly suggestedId?: string | undefined;
 }
 
 /** Immutable reactive snapshot for the Campaign Editor Preact shell. */
@@ -32,6 +47,8 @@ export interface EditorStoreSnapshot {
   readonly validationDockOpen: boolean;
   readonly whereUsedTarget: WhereUsedTarget | null;
   readonly newCampaignModalOpen: boolean;
+  readonly commandPaletteOpen: boolean;
+  readonly inlineDrawer: InlineDrawerRequest | null;
   readonly documentVersion: number;
   readonly errors: ReadonlyArray<ValidationError>;
   readonly deepReport: ValidationReport | null;
@@ -51,6 +68,8 @@ export function createInitialEditorSnapshot(): EditorStoreSnapshot {
     validationDockOpen: false,
     whereUsedTarget: null,
     newCampaignModalOpen: false,
+    commandPaletteOpen: false,
+    inlineDrawer: null,
     documentVersion: 0,
     errors: [],
     deepReport: null,

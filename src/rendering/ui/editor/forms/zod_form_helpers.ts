@@ -1,10 +1,13 @@
 import { z } from 'zod';
+import { buildDefaultValueForZodSchema } from '../../../../editor/default_record_builder.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
 import {
   type EditorFieldMeta,
   mergeEditorMeta,
   readDirectEditorMeta
 } from '../../../../types/editor_metadata.types.ts';
+
+export { buildDefaultValueForZodSchema };
 
 /** Result of unwrapping `ZodOptional`, `ZodNullable`, `ZodDefault`, and `ZodEffects`. */
 export interface UnwrappedZodSchema {
@@ -49,80 +52,6 @@ export function unwrapZodFieldSchema(schema: z.ZodTypeAny): UnwrappedZodSchema {
   }
 
   return editorMeta ? { inner, isOptional, editorMeta } : { inner, isOptional };
-}
-
-/**
- * Builds a schema-valid default value when instantiating optional fields, array items,
- * dictionary entries, or discriminated-union variants.
- */
-export function buildDefaultValueForZodSchema(schema: z.ZodTypeAny): unknown {
-  let current: z.ZodTypeAny = schema;
-  for (;;) {
-    if (current instanceof z.ZodDefault) {
-      return structuredClone((current as z.ZodDefault<z.ZodTypeAny>)._def.defaultValue());
-    }
-    if (current instanceof z.ZodOptional) {
-      current = (current as z.ZodOptional<z.ZodTypeAny>).unwrap();
-      continue;
-    }
-    if (current instanceof z.ZodNullable) {
-      current = (current as z.ZodNullable<z.ZodTypeAny>).unwrap();
-      continue;
-    }
-    if (current instanceof z.ZodEffects) {
-      current = (current as z.ZodEffects<z.ZodTypeAny>).innerType();
-      continue;
-    }
-    break;
-  }
-
-  const inner = current;
-
-  if (inner instanceof z.ZodLiteral) return inner.value;
-  if (inner instanceof z.ZodString) return '';
-  if (inner instanceof z.ZodNumber) return 0;
-  if (inner instanceof z.ZodBoolean) return false;
-  if (inner instanceof z.ZodArray) return [];
-  if (inner instanceof z.ZodRecord) return {};
-  if (inner instanceof z.ZodEnum) {
-    const opts = inner.options as ReadonlyArray<string | number>;
-    return opts[0] ?? '';
-  }
-  if (inner instanceof z.ZodNativeEnum) {
-    const vals = Object.values(inner._def.values as Record<string, string | number>).filter(
-      (v) => typeof v === 'string' || typeof v === 'number'
-    );
-    return vals[0] ?? '';
-  }
-  if (inner instanceof z.ZodTuple) {
-    const items = inner.items as ReadonlyArray<z.ZodTypeAny>;
-    return items.map((item) => buildDefaultValueForZodSchema(item));
-  }
-  if (inner instanceof z.ZodDiscriminatedUnion) {
-    const options = Array.from(inner.optionsMap.values()) as ReadonlyArray<z.ZodTypeAny>;
-    return options[0] ? buildDefaultValueForZodSchema(options[0]) : {};
-  }
-  if (inner instanceof z.ZodUnion) {
-    const options = inner.options as ReadonlyArray<z.ZodTypeAny>;
-    return options[0] ? buildDefaultValueForZodSchema(options[0]) : {};
-  }
-  if (inner instanceof z.ZodObject) {
-    const out: Record<string, unknown> = {};
-    const shape = inner.shape as Record<string, z.ZodTypeAny>;
-    for (const [k, prop] of Object.entries(shape)) {
-      if (prop instanceof z.ZodDefault) {
-        out[k] = buildDefaultValueForZodSchema(prop);
-        continue;
-      }
-      const unwrapped = unwrapZodFieldSchema(prop);
-      if (!unwrapped.isOptional) {
-        out[k] = buildDefaultValueForZodSchema(prop);
-      }
-    }
-    return out;
-  }
-
-  return {};
 }
 
 /**

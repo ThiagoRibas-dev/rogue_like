@@ -74,6 +74,8 @@ export interface InspectTooltipDTO {
   readonly vx: number;
   readonly vy: number;
   readonly sections: ReadonlyArray<InspectSectionDTO>;
+  readonly entityTemplateId?: string | undefined;
+  readonly areaId?: string | undefined;
 }
 
 /**

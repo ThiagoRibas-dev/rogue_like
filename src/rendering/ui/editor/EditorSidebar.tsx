@@ -1,8 +1,8 @@
 import type { JSX } from 'preact';
 import { useRef } from 'preact/hooks';
-import { z } from 'zod';
+import { buildDefaultCampaignRecord } from '../../../editor/default_record_builder.ts';
 import { getRuleset } from '../../../rulesets/registry.ts';
-import { type CampaignData, CampaignCategorySchemas, unwrapZodSchema } from '../../../types/campaign.types.ts';
+import type { CampaignData } from '../../../types/campaign.types.ts';
 import { VIEW_GROUPS } from '../../editor/editor_config.ts';
 import { Button, IconButton } from '../primitives/Button.tsx';
 import { TextInput } from '../primitives/FormControls.tsx';
@@ -14,25 +14,6 @@ import {
   resolveCategoryReferenceKind,
   useEditorSelector
 } from './editor_store.ts';
-
-function buildDefaultDictionaryEntry(categoryKey: keyof CampaignData, newId: string): unknown {
-  const itemSchema = unwrapZodSchema(CampaignCategorySchemas[categoryKey]);
-  if (itemSchema instanceof z.ZodArray) {
-    return [];
-  }
-  if (itemSchema instanceof z.ZodRecord) {
-    return {};
-  }
-  if (itemSchema instanceof z.ZodObject) {
-    const shape = itemSchema.shape as Record<string, z.ZodTypeAny>;
-    const entry: Record<string, unknown> = {};
-    if ('id' in shape) entry.id = newId;
-    if ('name' in shape) entry.name = 'New Item';
-    if ('title' in shape) entry.title = 'New Item';
-    return entry;
-  }
-  return { id: newId, name: 'New Item' };
-}
 
 function validateNewDictionaryKey(value: string, existingDict: Readonly<Record<string, unknown>>): string | null {
   if (!/^[a-z0-9_-]+$/i.test(value)) {
@@ -115,7 +96,7 @@ export function EditorSidebar(): JSX.Element | null {
     });
     if (!newId) return;
     const cleanId = newId.trim();
-    const entry = buildDefaultDictionaryEntry(categoryKey, cleanId);
+    const entry = buildDefaultCampaignRecord(categoryKey, cleanId);
     if (rawDict === undefined) {
       controller.applyOperations([{ op: 'add', path: `/${categoryKey}`, value: { [cleanId]: entry } }]);
     } else {

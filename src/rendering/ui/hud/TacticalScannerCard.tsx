@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { uiStore, useUiSelector } from '../core/ui_store.ts';
-import { IconButton } from '../primitives/Button.tsx';
+import { isEditorPlaytestSession, returnToEditorFromPlaytest } from '../editor/playtest_bridge.ts';
+import { Button, IconButton } from '../primitives/Button.tsx';
 import { Badge } from '../primitives/DataDisplay.tsx';
 
 /** Props for `<TacticalScannerCard />`. */
@@ -72,6 +73,22 @@ export function TacticalScannerCard({ isHudFocused }: TacticalScannerCardProps):
                 );
               })
             )}
+            {isEditorPlaytestSession() && inspectTooltip?.active && inspectTooltip.entityTemplateId ? (
+              <div className="ui-scanner-playtest-bridge">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    returnToEditorFromPlaytest({
+                      templateId: inspectTooltip.entityTemplateId,
+                      areaId: inspectTooltip.areaId
+                    })
+                  }
+                >
+                  Edit in Editor ({inspectTooltip.entityTemplateId})
+                </Button>
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}

@@ -3,14 +3,15 @@ import { z } from 'zod';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
 import { getCampaignSchemaMetaIndex, resolveSchemaFieldMetaForPath } from '../../../../editor/schema_metadata_index.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
-import type { EditorFieldMeta } from '../../../../types/editor_metadata.types.ts';
+import { CampaignCategorySchemas, type CampaignData } from '../../../../types/campaign.types.ts';
+import { EDITOR_REFERENCE_TO_CATEGORY, type EditorFieldMeta } from '../../../../types/editor_metadata.types.ts';
 import { Accordion } from '../../primitives/Accordion.tsx';
 import { Button, IconButton } from '../../primitives/Button.tsx';
 import { Badge } from '../../primitives/DataDisplay.tsx';
 import { NumberInput, Select, TextInput } from '../../primitives/FormControls.tsx';
 import { dialogService } from '../../primitives/dialog_service.ts';
 import { getReferenceOptions } from '../../ui_utils.ts';
-import { escapeJsonPointerSegment } from '../editor_store.ts';
+import { editorStore, escapeJsonPointerSegment } from '../editor_store.ts';
 import { ZodFormRenderer } from './ZodFormRenderer.tsx';
 import { buildDefaultValueForZodSchema, collectFieldErrors, unwrapZodFieldSchema } from './zod_form_helpers.ts';
 
@@ -163,6 +164,13 @@ export function ZodRecordEditor({
                   refOptions && !refOptions.some((o) => o.value === strVal)
                     ? [{ value: strVal, label: strVal ? `${strVal} (Unresolved)` : '— Select —' }, ...refOptions]
                     : refOptions;
+                const inlineCreateKind = valueMeta?.inlineCreateTarget ?? entryAstMeta?.inlineCreateTarget;
+                const inlineCategory = inlineCreateKind ? EDITOR_REFERENCE_TO_CATEGORY[inlineCreateKind] : undefined;
+                const canInlineCreate =
+                  inlineCreateKind !== undefined &&
+                  inlineCategory !== undefined &&
+                  inlineCategory in CampaignCategorySchemas &&
+                  editorStore.getSnapshot().inlineDrawer === null;
                 return (
                   <div key={key} className="ui-editor-record__row" data-field-path={entryPath}>
                     <span className="ui-editor-record__key" title={key}>
@@ -190,14 +198,32 @@ export function ZodRecordEditor({
                           }
                         />
                       ) : mergedOptions ? (
-                        <Select
-                          value={strVal}
-                          options={mergedOptions}
-                          ariaLabel={`${label} ${key}`}
-                          onChange={(next) =>
-                            controller.applyOperations([{ op: 'add', path: entryPath, value: next }], true)
-                          }
-                        />
+                        <div className="ui-editor-ref-control">
+                          <Select
+                            value={strVal}
+                            options={mergedOptions}
+                            ariaLabel={`${label} ${key}`}
+                            onChange={(next) =>
+                              controller.applyOperations([{ op: 'add', path: entryPath, value: next }], true)
+                            }
+                          />
+                          {canInlineCreate ? (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() =>
+                                editorStore.openInlineDrawer({
+                                  targetKind: inlineCreateKind,
+                                  targetCategory: inlineCategory as keyof CampaignData,
+                                  parentFieldPath: entryPath,
+                                  parentLabel: `${label} [${key}]`
+                                })
+                              }
+                            >
+                              + New
+                            </Button>
+                          ) : null}
+                        </div>
                       ) : (
                         <TextInput
                           value={strVal}

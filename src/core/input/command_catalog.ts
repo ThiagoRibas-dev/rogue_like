@@ -538,6 +538,48 @@ export const EDITOR_COMMANDS: ReadonlyArray<CommandDefinition> = [
     allowInTextInput: true,
     preventDefault: true,
     source: 'editor'
+  },
+  {
+    id: 'editor.command_palette',
+    label: 'Command Palette',
+    description: 'Open fuzzy navigation across workbenches, records, tags, and validation issues.',
+    category: 'editor',
+    tier: 'primary',
+    scopes: ['editor'],
+    defaultBindings: [
+      { key: 'k', ctrl: true },
+      { key: 'k', meta: true }
+    ],
+    allowInTextInput: true,
+    preventDefault: true,
+    source: 'editor'
+  },
+  {
+    id: 'editor.toggle_problems',
+    label: 'Toggle Problems Dock',
+    description: 'Show or hide the Campaign Validation Problems dock.',
+    category: 'editor',
+    tier: 'secondary',
+    scopes: ['editor'],
+    defaultBindings: [
+      { key: '`', ctrl: true },
+      { code: 'Backquote', ctrl: true }
+    ],
+    allowInTextInput: true,
+    preventDefault: true,
+    source: 'editor'
+  },
+  {
+    id: 'playtest.return_to_editor',
+    label: 'Return to Campaign Editor',
+    description: 'Jump from an active editor playtest back into the Campaign Editor.',
+    category: 'editor',
+    tier: 'secondary',
+    scopes: ['world_gameplay', 'targeting_inspect'],
+    defaultBindings: [{ code: 'F2', shift: true }],
+    allowInTextInput: false,
+    preventDefault: true,
+    source: 'editor'
   }
 ];
 

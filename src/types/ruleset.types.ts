@@ -50,7 +50,13 @@ export type ViewPanelType = 'singleton' | 'dictionary' | 'custom';
  * Tab descriptor inside a Campaign Editor ViewGroup.
  */
 export interface TabDefinition {
-  id: keyof CampaignData | 'simulation' | 'triggerComposer';
+  id:
+    | keyof CampaignData
+    | 'simulation'
+    | 'triggerComposer'
+    | 'workbench_npc'
+    | 'workbench_settlement'
+    | 'workbench_deity_law';
   label: string;
   panelType: ViewPanelType;
 }

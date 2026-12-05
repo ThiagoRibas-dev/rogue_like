@@ -42,13 +42,21 @@ export interface HudFocusHook {
   readonly handleKey?: ((event: KeyboardEvent) => boolean) | undefined;
 }
 
-/** Hook contract for Campaign Editor workspace shortcuts (`Ctrl+Z`, `Ctrl+S`, `F2`, `Esc`). */
+/** Hook contract for Campaign Editor workspace shortcuts (`Ctrl+Z`, `Ctrl+S`, `Ctrl+K`, `Ctrl+` `, `F2`, `Esc`). */
 export interface EditorInputHook {
   readonly onUndo: () => void;
   readonly onRedo: () => void;
   readonly onSave?: (() => void) | undefined;
   readonly onPlaytest?: (() => void) | undefined;
+  readonly onCommandPalette?: (() => void) | undefined;
+  readonly onToggleProblems?: (() => void) | undefined;
   readonly onEscape?: (() => void) | undefined;
+}
+
+/** Hook contract for jumping from an active editor playtest session back into the Campaign Editor. */
+export interface PlaytestReturnHook {
+  readonly isActive: () => boolean;
+  readonly onReturnToEditor: () => void;
 }
 
 /**
@@ -60,6 +68,7 @@ export class InputScopeManager {
   private helpOverlayHook: HelpOverlayHook | null = null;
   private hudFocusHook: HudFocusHook | null = null;
   private editorHook: EditorInputHook | null = null;
+  private playtestReturnHook: PlaytestReturnHook | null = null;
   private windowListener: ((event: KeyboardEvent) => void) | null = null;
 
   /** Registers or clears the active key-capture session (Priority 1). */
@@ -85,6 +94,11 @@ export class InputScopeManager {
   /** Registers or clears the Campaign Editor input hook (Priority 8). */
   public setEditorHook(hook: EditorInputHook | null): void {
     this.editorHook = hook;
+  }
+
+  /** Registers or clears the Playtest-to-Editor quick-return hook (`Shift+F2`). */
+  public setPlaytestReturnHook(hook: PlaytestReturnHook | null): void {
+    this.playtestReturnHook = hook;
   }
 
   /** Computes active scopes ordered from highest priority to lowest for Help & diagnostics. */
@@ -234,6 +248,16 @@ export class InputScopeManager {
       return true;
     }
 
+    // Playtest-to-Editor quick return (Shift+F2) when in an active editor playtest session
+    if (
+      this.playtestReturnHook?.isActive() &&
+      this.isCommandBound(event, 'playtest.return_to_editor', overrides, false, activeRulesetId)
+    ) {
+      event.preventDefault();
+      this.playtestReturnHook.onReturnToEditor();
+      return true;
+    }
+
     // Priority 6 & 7: Targeting / Inspect Escape -> World Gameplay Escape (Pause/Settings)
     if (this.isCommandBound(event, 'system.escape_or_pause', overrides, false, activeRulesetId)) {
       event.preventDefault();
@@ -371,6 +395,8 @@ export class InputScopeManager {
       else if (matched.id === 'editor.redo') this.editorHook?.onRedo();
       else if (matched.id === 'editor.save') this.editorHook?.onSave?.();
       else if (matched.id === 'editor.playtest') this.editorHook?.onPlaytest?.();
+      else if (matched.id === 'editor.command_palette') this.editorHook?.onCommandPalette?.();
+      else if (matched.id === 'editor.toggle_problems') this.editorHook?.onToggleProblems?.();
       else if (matched.id === 'system.escape_or_pause') this.editorHook?.onEscape?.();
       return true;
     }

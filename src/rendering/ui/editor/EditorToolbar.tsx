@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { setGameState } from '../../../core/game-loop.ts';
+import { loadCampaignRegistry } from '../../../core/loader.ts';
 import { getSettings, updateSettings } from '../../../core/settings.ts';
 import { validateCampaign } from '../../../editor/campaign_validator.ts';
 import { getRuleset } from '../../../rulesets/registry.ts';
@@ -13,6 +14,7 @@ import { Select, type SelectOption } from '../primitives/FormControls.tsx';
 import { Keycap } from '../primitives/Keycap.tsx';
 import { dialogService } from '../primitives/dialog_service.ts';
 import { dedupeValidationDiagnostics, editorStore, useEditorSelector } from './editor_store.ts';
+import { stageEditorPlaytestLaunch } from './playtest_bridge.ts';
 
 const EDITOR_THEME_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'auto', label: 'Theme: Auto' },
@@ -50,6 +52,42 @@ export async function exportValidatedCampaignZip(): Promise<void> {
 }
 
 /**
+ * Triggers campaign validation and exports a sparse layered Mod Patch ZIP diffed against `manifest.baseCampaignId`.
+ */
+export async function exportValidatedModPatchZip(): Promise<void> {
+  const { controller } = editorStore.getSnapshot();
+  if (!controller || !controller.exportModPatchZipWorkspace) return;
+  const doc = controller.getDocument();
+  if (!doc.manifest.baseCampaignId) {
+    await dialogService.alert({
+      title: 'Base Campaign Required',
+      message: 'Select a Base Campaign before exporting a layered Mod Patch ZIP.'
+    });
+    return;
+  }
+
+  const shallowErrors = controller.validate();
+  if (shallowErrors.some((e) => e.severity === 'error')) {
+    await dialogService.alert({
+      title: 'Validation Errors Present',
+      message: 'Cannot export a Mod Patch with validation errors. Please fix them first.'
+    });
+    return;
+  }
+
+  const deepReport = await validateCampaign(doc);
+  if (deepReport.errors.length > 0) {
+    await dialogService.alert({
+      title: 'Deep Validation Failed',
+      message: deepReport.errors.map((e) => `- [${e.path}] ${e.message}`).join('\n')
+    });
+    return;
+  }
+
+  await controller.exportModPatchZipWorkspace();
+}
+
+/**
  * Validates the workspace and launches Playtest mode into `sessionStorage`.
  */
 export async function launchEditorPlaytest(): Promise<void> {
@@ -75,19 +113,7 @@ export async function launchEditorPlaytest(): Promise<void> {
     return;
   }
 
-  sessionStorage.setItem('editor_active_document', JSON.stringify(doc));
-  if (activeTabId) {
-    sessionStorage.setItem('editor_active_category', activeTabId);
-  } else {
-    sessionStorage.removeItem('editor_active_category');
-  }
-  if (activeItemId) {
-    sessionStorage.setItem('editor_active_item', activeItemId);
-  } else {
-    sessionStorage.removeItem('editor_active_item');
-  }
-
-  sessionStorage.setItem('editor_playtest', 'true');
+  stageEditorPlaytestLaunch(doc, { activeTabId, activeItemId });
   window.location.reload();
 }
 
@@ -125,8 +151,30 @@ export function EditorToolbar(): JSX.Element | null {
   void docVersion;
   void settingsVersion;
 
-  const [busyAction, setBusyAction] = useState<'export' | 'playtest' | null>(null);
+  const [busyAction, setBusyAction] = useState<'export' | 'exportMod' | 'playtest' | null>(null);
+  const [registryCampaigns, setRegistryCampaigns] = useState<
+    ReadonlyArray<{ readonly id: string; readonly name: string }>
+  >([]);
   const importInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    // Skip relative-URL fetch when running inside Bun/Happy-DOM unit tests where `fetch('/...')` lacks a server origin.
+    if (typeof window === 'undefined' || !window.location?.origin || typeof navigator === 'undefined') return;
+    if (navigator.userAgent?.includes('HappyDOM')) return;
+    let cancelled = false;
+    loadCampaignRegistry()
+      .then((reg) => {
+        if (!cancelled) {
+          setRegistryCampaigns(reg.campaigns.map((c) => ({ id: c.id, name: c.name })));
+        }
+      })
+      .catch(() => {
+        // Ignore registry fetch failures in offline harnesses
+      });
+    return (): void => {
+      cancelled = true;
+    };
+  }, []);
 
   if (!controller) return null;
 
@@ -134,6 +182,17 @@ export function EditorToolbar(): JSX.Element | null {
   const activeRuleset = getRuleset(doc.manifest.rulesetId);
   const currentSettings = getSettings();
   const currentThemePref = currentSettings.accessibility.consoleThemePreference ?? 'auto';
+  const currentBaseId = doc.manifest.baseCampaignId ?? '';
+
+  const baseCampaignOptions: SelectOption[] = [
+    { value: '', label: 'Base: Standalone' },
+    ...registryCampaigns
+      .filter((c) => c.id !== doc.manifest.id)
+      .map((c) => ({ value: c.id, label: `Base: ${c.name} (${c.id})` }))
+  ];
+  if (currentBaseId && !baseCampaignOptions.some((o) => o.value === currentBaseId)) {
+    baseCampaignOptions.push({ value: currentBaseId, label: `Base: ${currentBaseId}` });
+  }
 
   const uniqueIssues = dedupeValidationDiagnostics(errors, deepReport);
   const errorCount = uniqueIssues.filter((e) => e.severity === 'error').length;
@@ -164,6 +223,26 @@ export function EditorToolbar(): JSX.Element | null {
     } finally {
       setBusyAction(null);
     }
+  };
+
+  const handleExportModPatch = async (): Promise<void> => {
+    setBusyAction('exportMod');
+    try {
+      await exportValidatedModPatchZip();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleBaseCampaignChange = (nextBaseId: string): void => {
+    const clean = nextBaseId.trim();
+    if (!clean) {
+      if (doc.manifest.baseCampaignId !== undefined) {
+        controller.applyOperations([{ op: 'remove', path: '/manifest/baseCampaignId' }], false);
+      }
+      return;
+    }
+    controller.applyOperations([{ op: 'add', path: '/manifest/baseCampaignId', value: clean }], false);
   };
 
   const handlePlaytest = async (): Promise<void> => {
@@ -220,9 +299,37 @@ export function EditorToolbar(): JSX.Element | null {
         <Button size="sm" disabled={busyAction !== null} onClick={() => void handleExport()}>
           {busyAction === 'export' ? 'Validating...' : 'Export ZIP'}
         </Button>
+        <Select
+          value={currentBaseId}
+          options={baseCampaignOptions}
+          ariaLabel="Base Campaign for Mod Patch"
+          className="ui-editor-toolbar__base-select"
+          onChange={handleBaseCampaignChange}
+        />
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={busyAction !== null || !currentBaseId}
+          title={
+            currentBaseId
+              ? `Export sparse layered Mod Patch ZIP against ${currentBaseId}`
+              : 'Select a Base Campaign to enable Mod Patch export'
+          }
+          onClick={() => void handleExportModPatch()}
+        >
+          {busyAction === 'exportMod' ? 'Diffing...' : 'Export Mod Patch'}
+        </Button>
       </div>
 
       <div className="ui-editor-toolbar__group">
+        <Button
+          size="sm"
+          variant="ghost"
+          title="Jump to any campaign record, tab, or workbench"
+          onClick={() => editorStore.setCommandPaletteOpen(true)}
+        >
+          Jump <Keycap commandId="editor.command_palette" fallbackLabel="Ctrl+K" />
+        </Button>
         <Button size="sm" disabled={!controller.canUndo()} onClick={() => controller.undo()}>
           Undo <Keycap commandId="editor.undo" fallbackLabel="Ctrl+Z" />
         </Button>
