@@ -1,132 +1,104 @@
-# Phase 1 Research Notes — Milestone 216: Comparative Editor & Mod Tools Research, Schema Metadata Conventions & Layered Mod Manifest Architecture
+# Phase 1 — Research Notes: Milestone 217 (Campaign Editor UX Overhaul)
 
-*Status: Phase 1 Research Pass (Synthesized with User Design Decisions for Phase 2 Plan)*  
-*Reference Milestone:* [`docs/MILESTONES.md`](docs/MILESTONES.md#L2873-L2876) — Phase 60, Milestone 216  
-*Downstream Milestone:* [`docs/MILESTONES.md`](docs/MILESTONES.md#L2878-L2882) — Milestone 217 (UI Overhaul)  
-*Design Standards:* [`docs/UI_UX_STANDARDS.md`](docs/UI_UX_STANDARDS.md)
-
----
-
-## 1. Executive Problem Framing
-
-Across Phases 53–59 (Milestones 201–215), `CampaignDataSchema` ([`src/types/campaign.types.ts`](src/types/campaign.types.ts#L83-L139)) grew to **52 top-level configuration & dictionary keys** (`manifest`, `rules`, `theme`, `advancement`, `areas`, `items`, `effects`, `entities`, `status`, `tiles`, `factions`, `ai`, `dialogues`, `quests`, `questTemplates`, `triggers`, `triggerTemplates`, `villains`, `schemeRecipes`, `phaseBlocks`, `agreements`, `tagRegistry`, `reactions`, `fields`, `spawnPools`, `encounterProfiles`, `traitRegistry`, `identityGeneration`, `personalityGeneration`, `needDefinitions`, `jobTypes`, `occupations`, `schedules`, `preferencePools`, `socialActions`, `dialoguePools`, `bondTypes`, `lawProfiles`, `deities`, `policies`, `settlementCategories`, `demographicProfiles`, `crops`, `stageTables`, `speciesCompatibility`, `genders`, `ambitions`, `endConditions`, `nemesisHierarchies`, `knowledgePropagation`, `rumorPropagation`, `relationshipThresholds`, `worldEvents`).
-
-Inspecting our current Preact + `ZodFormRenderer` Campaign Editor ([`editor_config.ts`](src/rendering/editor/editor_config.ts), [`EditorShell.tsx`](src/rendering/ui/editor/EditorShell.tsx), [`EditorWorkspace.tsx`](src/rendering/ui/editor/EditorWorkspace.tsx), [`ZodFormRenderer.tsx`](src/rendering/ui/editor/forms/ZodFormRenderer.tsx), [`ZodFormPrimitives.tsx`](src/rendering/ui/editor/forms/ZodFormPrimitives.tsx), [`reference_index.ts`](src/editor/reference_index.ts), [`ui_utils.ts`](src/rendering/ui/ui_utils.ts), [`workspace_file_service.ts`](src/editor/workspace_file_service.ts)) reveals **five structural bottlenecks** that would cripple Phase 61 flagship campaign authoring and third-party modding unless fixed systematically in M216–M217:
-
-1. **Cross-Tab Authoring Fragmentation (52 Isolated Tables):**
-   - [`VIEW_GROUPS`](src/rendering/editor/editor_config.ts#L161-L199) auto-discovers all 52 `CampaignDataSchema` keys into 6 Activity Bar groups (`core`, `actors`, `narrative`, `world`, `adversary`, `tools`). Creating **one** fully wired living-world town NPC currently requires jumping across up to **8 separate raw tabs** (`entities` $\rightarrow$ `occupations` $\rightarrow$ `schedules` $\rightarrow$ `preferencePools` $\rightarrow$ `deities` $\rightarrow$ `ai` $\rightarrow$ `dialogues` $\rightarrow$ `areas`) with zero inline creation (`+ New`) or contextual preview.
-2. **Scattered String-Name Guessing Instead of Self-Describing Schemas:**
-   - Widget selection and foreign-key lookup currently rely on ad-hoc string heuristics split across 4 files:
-     - [`ZodFormRenderer.tsx`](src/rendering/ui/editor/forms/ZodFormRenderer.tsx#L99): `if (key.toLowerCase().includes('tag'))`
-     - [`ZodFormPrimitives.tsx`](src/rendering/ui/editor/forms/ZodFormPrimitives.tsx#L179): `if (lowerKey.includes('color') || lowerKey.endsWith('fg') || lowerKey.endsWith('bg') || lowerKey === 'background')`
-     - [`reference_index.ts`](src/editor/reference_index.ts#L69-L168): 100-line `if / else` chain matching field names (`if (fieldKey === 'scheduleId') return 'schedule'`)
-     - [`editor_store_helpers.ts`](src/rendering/ui/editor/editor_store_helpers.ts#L60-L78): partial 14-entry `resolveCategoryReferenceKind` table
-   - Worse, **maintaining a separate field-name lookup table drifts automatically** as schemas evolve—any new field name or nested relationship silently degrades to a raw text input without dropdown options or `<WhereUsedDrawer />` coverage.
-3. **21+ Missing `ReferenceTargetKind` Mappings Across Phase 54–59 Registries:**
-   - [`ReferenceTargetKind`](src/editor/reference_index.ts#L11-L41) currently omits Phase 54–59 dictionaries including `deity`, `lawProfile`, `bondType`, `socialAction`, `dialoguePool`, `policy`, `crop`, `stageTable`, `speciesCompatibility`, `gender`, `ambition`, `endCondition`, `trigger`, `triggerTemplate`, `spawnPool`, `villain`, `schemeRecipe`, `phaseBlock`, `agreement`, `nemesisHierarchy`, and `trait`.
-   - Likewise, [`auditCampaignLinks`](src/editor/campaign_link_auditor.ts#L23-L160) only checks basic v1 entity/item/area links while newer registries (`deities`, `policies`, `occupations`, `schedules`, etc.) had to be hand-checked piecemeal in [`campaign_validator.ts`](src/editor/campaign_validator.ts#L535-L751).
-4. **No Domain Micro-Widgets in `ZodFormRenderer`:**
-   - Schemas like `ScheduleTemplateSchema` (`blocks` with `startHour..endHour` / `everyHours`), `ConsiderationSchema` (`curve`, `exponent`, `slope`, `offset`), `DialogueTreeSchema`, and `TagDefinitionSchema` / `tag*` fields render as raw numeric/object accordions rather than scannable domain micro-widgets (*24-hour visual strip, Utility AI SVG curve preview, tag chip autocomplete, visual dialogue/quest trees*).
-5. **No Layered Mod Manifests (`base + patch`) in Loader or ZIP Workspace Service:**
-   - [`loadCampaign`](src/core/loader.ts#L118-L174) and [`readCampaignFromZip`](src/editor/workspace_file_service.ts#L87-L119) require a modder to ship all **27 required JSON files** cleanly duplicated, throwing `Missing required file ... in ZIP package` (`L105`) if any file is omitted. There is no `baseCampaignId` layering, no record-level deep merge, and no `deletedRecords` tombstone mechanism.
+*Target Milestone:* [`docs/MILESTONES.md`](MILESTONES.md#L2878-L2883) — Milestone 217  
+*Preceding Foundation:* Milestone 216 ([`docs/EDITOR_UX_RESEARCH.md`](EDITOR_UX_RESEARCH.md))  
+*Design Constitution:* [`docs/UI_UX_STANDARDS.md`](UI_UX_STANDARDS.md)  
+*Confirmed User Choices:*
+1. **Workbenches Navigation:** Dedicated `🛠️ Workbenches` Activity Bar group at top of Activity Bar (`NPC Workbench`, `Settlement Workbench`, `Deity & Law Workbench`), paired with `"Open Raw Tab →"` jump links.
+2. **Visual Graph/Tree Views (Dialogues, Quests, Schemes):** Deterministic auto-layout SVG topology map with click-to-edit selection (zero persisted x/y coordinates).
+3. **Playtest-to-Editor Inspect Bridge:** `"Edit in Editor"` button inside the Inspect tooltip (`TacticalScannerCard`) plus a Playtest HUD shortcut (`Shift+F2` / banner button).
+4. **Mod Override Export UX:** Explicit `Base Campaign` selector + `"Export Mod Patch"` ZIP button in `EditorToolbar`.
 
 ---
 
-## 2. Comparative Industry Toolset Benchmark (Summary for `docs/EDITOR_UX_RESEARCH.md`)
+## 1. Codebase Discovery & Bottleneck Baseline
 
-A deep comparative study across 7 industry RPG/mod toolsets establishes concrete design benchmarks mapped onto our constraints (`Zod` schemas, Preact UI, `obsidian-brass` / `parchment` / `retro-crt` themes, JSON-serializable `CampaignData`):
+Milestone 216 completed the underlying metadata and mod-layer engine (`_def.editorMeta`, `schema_metadata_index.ts`, 100% `EditorReferenceKind` parity, `campaign_mod_merge.ts`, sparse loader/ZIP). Milestone 217 brings those capabilities into the interactive Preact Campaign Editor UI.
 
-| Toolset | Defining UX Strengths Benchmarked | High-Leverage Pattern Adopted for Our Editor | Anti-Pattern / Pitfall Avoided |
-| :--- | :--- | :--- | :--- |
-| **NWN Aurora Toolset** | Unified Object Inspector + Blueprint Tree + Area Palette + Script/Conversation Wizards | **Dual-Mode Architecture:** Preserve 52 clean individual raw blueprint tabs while adding top-level **Compound Workbenches** that edit multi-registry objects on one screen. | Modal popup nesting 5 levels deep (locked modal chains break context). |
-| **Bethesda Creation Kit** | Object Window + Cross-linked Actor Forms (AI Packages, Factions, Inventory, Scripts inline) + **Use Info (`WhereUsed`)** + Render Window | **NPC / Settlement / Deity Workbenches** grouping Identity, Combat, Schedule, Preferences, Religion & AI into one master view + Playtest-to-Editor "Inspect Selected Entity" bridge. | Multi-window SDI desktop clutter and silent dirty-form overwrites. |
-| **Godot Inspector** | Self-describing exported property annotations (`@export_enum`, `@export_color_no_alpha`, `@export_range`) driving custom inspector widgets automatically + `Ctrl+Shift+O` Quick Open | **Direct Field Metadata on Schema Nodes (`zRef`, `withEditorMeta`)** + **`Ctrl+K` Global Command Palette** across all records, tags, categories, and validation diagnostics. | Custom per-class imperative inspector boilerplate duplicating property schemas. |
-| **LDtk / Tiled** | Layered world grids, auto-rule visual tile painting, instant JSON schema cleanliness, non-blocking inline warnings bar | **Keyboard-first Map Palette**, visual tag/layer toggles, and non-blocking collapsible **VS Code-style Validation Dock** with one-click navigation & Quick Fixes. | Separate binary project files incompatible with direct human/Git diffing. |
-| **RPG Maker MZ** | Single-canvas Database with instant cross-linked dropdowns, event page tabs, and 1-click live Playtest | **Inline `+ New` Slide-Over Reference Drawers**: create a `scheduleId`, `deityId`, or `dialogueId` directly from its dropdown without losing parent form scroll/state. | Hardcoded fixed database column limits (everything stays open Zod schema JSON). |
-| **Wildermyth Storytelling Tools** | Tag/Trait condition builders with live autocomplete + **Interactive Story/Outcome Simulator** | **Semantic Tag Registry Autocomplete Chips** (`tagRegistry` + `protocol_keys`) + live Ruskin Dialogue/Relationship Sandbox preview. | Wall-of-checkbox matrices without search/category grouping. |
-| **Ink / Yarn Spinner** | Visual node-graph dialogue flow alongside live interactive Stepper Simulator & missing-node diagnostics | Node/tree visualization for Dialogues, Quests, and Adversary Schemes integrated with existing `DialogueSimulatorPanel.tsx`. | Competing external DSL compiler disconnected from `CampaignDataSchema` Zod validation. |
+### Current Codebase State Audit
+- **Shell & Routing (`EditorShell.tsx`, `EditorActivityBar.tsx`, `EditorWorkspace.tsx`, `editor_config.ts`):**
+  - 6 Activity Bar groups (`core`, `actors`, `narrative`, `world`, `adversary`, `tools`) hosting 53 auto-discovered `CampaignDataSchema` categories (`actors` alone has 22 horizontal tabs).
+  - `EditorStore` (`editor_store.ts`) manages `activeGroupId`, `activeTabId`, `activeItemId`, `validationDockOpen`, `whereUsedTarget`, `newCampaignModalOpen`, and `navigateToPath`.
+- **Keyboard Dispatcher (`command_catalog.ts`, `input_scope_manager.ts`):**
+  - Already registers `editor.undo`, `editor.redo`, `editor.save`, `editor.playtest` under scope `'editor'`. Missing `editor.command_palette` (`Ctrl+K` / `Cmd+K`), `editor.toggle_problems` (`Ctrl+\``), and `playtest.return_to_editor` (`Shift+F2`).
+- **Validation Dock (`ValidationDock.tsx`):**
+  - Lists deduplicated issues with click-to-jump (`navigateToPath`), but lacks severity filter tabs (`All | Errors | Warnings`), text filter, and executable one-click Quick Fixes (`PatchOperation[]`).
+- **Forms & Widgets (`ZodFormRenderer.tsx`, `ZodFormPrimitives.tsx`, `ZodFormContainers.tsx`):**
+  - Already resolve `editorMeta` (`widgetHint`, `inlineCreateTarget`, `workbenchGroup`, `referenceLookup`) and emit `data-*` attributes, but currently:
+    - `inlineCreateTarget` has no `+ New` slide-over drawer trigger yet.
+    - `schedule_24h_strip`, `utility_curve_svg`, `dialogue_graph`, `quest_graph`, `scheme_graph` have no rendered micro-widget components yet.
+    - `tag_chips` still renders a flat unbounded checkbox grid (`MultiSelectTagsField`) without search or protocol-key suggestions.
+- **Playtest Loop (`EditorToolbar.tsx`, `session_dom.ts`, `inspect_tooltip.ts`, `TacticalScannerCard.tsx`):**
+  - Launching playtest writes `editor_active_document` and `editor_playtest = 'true'` to `sessionStorage`, then `session_dom.ts` removes `editor_playtest` immediately on boot—meaning the live HUD cannot currently tell it is inside an active playtest session, and `InspectTooltipDTO` does not carry `entityTemplateId` or `areaId`.
+- **Mod Layering UI (`EditorToolbar.tsx`, `campaign_editor.ts`):**
+  - `writeCampaignModPatchToZip` exists in `workspace_file_service.ts`, but `EditorController` / `EditorToolbar` only expose full-campaign `Export ZIP` and have no `Base Campaign` picker.
 
 ---
 
-## 3. Console Generalization & Anti-Silo Trade-Off Check
+## 2. Console Generalization & Anti-Silo Trade-Off Decision Table
 
 | Feature / Silo | Candidate Console Primitive | Why Generalize (Reuse & Mod Leverage) | Why Not / Boundaries (Risks & Exclusions) | Verdict |
 | :--- | :--- | :--- | :--- | :--- |
-| **Direct Schema Field Metadata (`withEditorMeta`, `zRef`, `zColor`)** | Tier 1 Foundation Metadata (`src/types/editor_metadata.types.ts`) stored on `ZodType._def.editorMeta` + AST Walker (`src/editor/schema_metadata_index.ts`) | Eliminates parallel lookup tables that go stale whenever schemas change. Works identically for core `CampaignData`, D&D 3.5e overrides, and future fields without maintaining duplicate registries. | Must stay strictly declarative (`widgetHint`, `referenceLookup`, `inlineCreateTarget`, `workbenchGroup`). Never attach Preact components, DOM helpers, or validation callbacks in `src/types/` (keeps `headless-simulation-purity` and `downward-foundation-layer` green). | **Generalize in Tier 1 Foundation + Editor** |
-| **52-Category Reference Resolution** | Complete `ReferenceTargetKind` + AST-backed `resolveFieldReferenceKind` + `resolveCategoryReferenceKind` + `getReferenceOptions` | Ensures every one of the 52 `CampaignData` registries supports dropdown selection, drag-drop linking, `+ New` drawer targeting, and `<WhereUsedDrawer />` reverse lookup from one SPOC. | Five nested sub-record targets (`dialogueNode`, `material`, `thought`, `currency`, `sprite`) do not correspond 1:1 to top-level `CampaignData` keys; keep explicit targeted resolvers for those 5 cases. | **Generalize via AST + Canonical Descriptor** |
-| **Layered Mod Manifests (`base + patch`)** | Tier 1 Merger (`src/editor/mod_manifest_merger.ts` or `src/core/campaign_layering.ts`) shared by `loadCampaign`, `readCampaignFromZip`, and editor delta export | Lets both Classic and D&D 3.5e mods overlay sparse JSON edits over `"default"`, `"shroudgarde"`, or `"realms-of-shroudgarde"` cleanly with explicit `deletedRecords` tombstones. | Merging happens **strictly at load / import / export time** on `CampaignData` (before `CampaignDataSchema.parse()`). Never perform mod merging inside live `GameState` runtime loops. | **Generalize in Tier 1 Core/Editor** |
+| **Dialogue / Quest / Scheme Visual Graphs** | Generic pure `computeLayeredTopologyLayout` (`src/editor/topology_layout.ts`) + `<TopologyGraphSvg />` renderer (`src/rendering/ui/editor/widgets/TopologyGraphSvg.tsx`) | Dialogues, Quests, and Schemes all need deterministic layered DAG/tree layout, unreachable-node flagging, cycle detection, and click-to-focus SVG rendering. One shared pure layout engine + SVG component avoids 3 bespoke graph engines. | Do NOT merge with `WorldGraph.tsx` (which is a 2D force-directed + 3D Three.js atlas over spatial portals with canvas physics). Keep `<TopologyGraphSvg />` strictly stateless auto-layout SVG (zero persisted x/y coordinates, zero canvas drag physics). | **Generalize** as shared pure layout + SVG primitive with 3 thin domain adapters. |
+| **Inline `+ New` Reference Creation** | Generic `<InlineReferenceDrawer />` driven strictly by `editorMeta.inlineCreateTarget` + `EDITOR_REFERENCE_TO_CATEGORY` + `CampaignCategorySchemas` | Works automatically for all 50+ dictionary categories (`schedule`, `dialogue`, `ai`, `lawProfile`, `deity`, `occupation`, `item`, `entity`, `area`, etc.) without per-entity modal boilerplate. Commits new entry + parent field update in 1 atomic undoable patch. | Limit nesting to depth 1 (opening a second drawer inside a drawer replaces or warns rather than stacking infinite modal drawers, avoiding NWN Aurora modal-stack hell). | **Generalize** as a single metadata-driven slide-over drawer. |
+| **Default Record Synthesis** | Canonical `buildDefaultCampaignRecord(categoryKey, newId)` SPOC (`src/editor/default_record_builder.ts`) | Currently `EditorSidebar.tsx` has a private `buildDefaultDictionaryEntry` while `zod_form_helpers.ts` has `buildDefaultValueForZodSchema`. Sidebar `+ Add`, Inline `+ New` Drawer, Validation Quick Fixes, and Workbenches all need valid default entries. | Do NOT bake campaign-specific lore defaults; derive strictly from `CampaignCategorySchemas[categoryKey]` Zod defaults/shapes plus `id`/`name`/`title` hydration. | **Consolidate** into one canonical SPOC. |
+| **Validation Quick Fixes** | Pure `buildValidationQuickFixes(doc, issue)` SPOC (`src/editor/validation_quick_fixes.ts`) returning structured `{ label, ops: PatchOperation[] }` | Keeps quick-fix logic pure, deterministic, undoable through `controller.applyOperations`, and directly unit-testable without DOM mounting. Works identically in `ValidationDock` and `Ctrl+K` Command Palette. | Only emit safe, unambiguous deterministic fixes (create missing stub record, remove stale tag, register missing tag, set fallback `startingAreaId`, clear self-referential `baseCampaignId`, drop invalid `deletedRecords` key). Never guess complex narrative prose or silently delete user records. | **Generalize** as pure patch generator consumed by Dock & Palette. |
+| **Compound Task Workbenches** | Shared `<WorkbenchShell />` layout primitive (`RecordPicker + LinkedSectionCards + OpenRawLink`) hosting 3 focused views (`NpcWorkbench`, `SettlementWorkbench`, `DeityLawWorkbench`) | Eliminates duplicate 2-pane picker + section-header + raw-jump plumbing across all 3 workbenches while keeping each workbench's linked cross-registry projection crisp and focused. | Do NOT try to auto-generate entire multi-registry workbench layouts purely from `workbenchGroup` tags alone—each workbench needs intentional domain grouping (e.g., showing live 24h schedule strip next to occupation on an NPC), while delegating all actual field controls back to `<ZodFormRenderer />`! | **Hybrid:** Shared `<WorkbenchShell />` + 3 thin declarative domain views delegating forms to `<ZodFormRenderer />`. |
+| **Playtest-to-Editor Bridge** | Pure `playtest_bridge.ts` session helper + optional `entityTemplateId` / `areaId` on `InspectTooltipDTO` | Works identically for Classic and D&D 3.5e campaigns (zero ruleset branching) and reuses existing `sessionStorage` playtest flow and `editorStore.navigateToPath`. | Never leak `entityTemplateId` or editor buttons into normal non-playtest gameplay (`isEditorPlaytestSession()` strictly gates UI visibility; diegetic gameplay stays 100% pure). | **Generalize** at Console level, strictly playtest-gated. |
 
 ---
 
-## 4. Existing Primitives & Fragmentation Audit (SPOC)
+## 3. Existing Primitives & Fragmentation Audit (SPOC)
 
-1. **Zod Unwrapping Split (`unwrapZodSchema` vs `unwrapZodFieldSchema`):**
-   - [`unwrapZodSchema`](src/types/campaign.types.ts#L149-L166) and [`unwrapZodFieldSchema`](src/rendering/ui/editor/forms/zod_form_helpers.ts#L14-L41) both loop over `ZodOptional`, `ZodNullable`, `ZodDefault`, and `ZodEffects`.
-   - **Verified Empirical Behavior (`bun -e` test):** In Zod v3, `(s._def as { editorMeta?: EditorFieldMeta }).editorMeta` survives `.describe('...')` (which shallow-clones `_def`), while `.optional()` / `.nullable()` / `.default()` wrap `innerType`. If `unwrapZodFieldSchema` collects and merges `editorMeta` from outer $\rightarrow$ inner wrappers at every iteration of its unwrap loop, then **both** `zRef('deity').optional().describe('...')` and `withEditorMeta(z.string().optional(), ...)` preserve full metadata cleanly!
-2. **Reference Lookup Split (`reference_index.ts` + `ui_utils.ts` + `editor_store_helpers.ts`):**
-   - [`resolveFieldReferenceKind`](src/editor/reference_index.ts#L69-L168) is already the shared lookup called by `walkCampaignReferences` and `getReferenceOptions` ([`ui_utils.ts`](src/rendering/ui/ui_utils.ts#L172-L180)).
-   - However, [`resolveCategoryReferenceKind`](src/rendering/ui/editor/editor_store_helpers.ts#L60-L78) repeats an incomplete 14-item manual map instead of sharing a bidirectional `CATEGORY_TO_REFERENCE_KIND` descriptor.
-   - Routing `resolveFieldReferenceKind(fieldKey, jsonPath)` to **query the memoized `CampaignDataSchema` AST metadata index first** (falling back to path rules for special contexts like `/staticMap/legend/` or untyped legacy paths) makes Zod schema annotations the single source of truth for **both** `<ZodFormRenderer />` and `<WhereUsedDrawer />`.
-3. **ZIP Import/Export & Campaign Loader (`workspace_file_service.ts` + `loader.ts`):**
-   - [`readCampaignFromZip`](src/editor/workspace_file_service.ts#L76-L135) currently mandates all non-optional files in `CAMPAIGN_FILES` (`L105`), preventing sparse mod ZIPs.
-   - [`loadCampaign`](src/core/loader.ts#L90) fetches built-in campaigns directly from `/data/campaigns/${campaignId}/` without checking `manifest.baseCampaignId`.
-   - Placing pure merge/diff logic in a cycle-free Tier 1 module (`src/utils/campaign_mod_merge.ts` or `src/core/` / `src/editor/` respecting `lint:arch`) allows **both** `loader.ts` (runtime loading of layered campaigns/installed mods) and `workspace_file_service.ts` (sparse mod ZIP import/export) to share the exact same merge SPOC!
+| Recurring Operation | Existing Canonical SPOC / Fragmented Sites | Milestone 217 Action |
+| :--- | :--- | :--- |
+| **Fuzzy Search Scoring** | `scoreFuzzyTextMatch` in `src/utils/fuzzy_match.ts` | **Reuse** directly in `command_palette_index.ts` and `TagChipsField.tsx` (zero duplicate fuzzy matchers). |
+| **Utility AI Curve Math** | `evaluateResponseCurve` in `src/systems/ai.system.ts:93` | **Reuse** directly in `<UtilityCurveSvgWidget />` (100% runtime parity, allowed by `lint:arch`). |
+| **Schema Field Metadata & Reference Targets** | `resolveSchemaFieldMetaForPath` (`src/editor/schema_metadata_index.ts`), `EDITOR_REFERENCE_TO_CATEGORY` (`src/types/editor_metadata.types.ts`), `buildReferenceIndex` (`src/editor/reference_index.ts`) | **Reuse** directly across `InlineReferenceDrawer`, `ZodFormRenderer` micro-widgets, `CommandPalette`, `ValidationQuickFixes`, and Workbenches. |
+| **Default Dictionary Entry Creation** | **Fragmented (2 sites):** `buildDefaultDictionaryEntry` in `EditorSidebar.tsx:18` and `buildDefaultValueForZodSchema` in `zod_form_helpers.ts` | **Consolidate** into `src/editor/default_record_builder.ts` (`buildDefaultCampaignRecord`) and route `EditorSidebar`, `InlineReferenceDrawer`, `ValidationQuickFixes`, and Workbenches through it. |
+| **Mod Patch ZIP Export & Base Registry** | `writeCampaignModPatchToZip` (`src/editor/workspace_file_service.ts`), `loadCampaignRegistry` & `loadCampaign` (`src/core/loader.ts`) | **Reuse** via new `exportModPatchZipWorkspace()` method on `EditorController` / `CampaignEditor`. |
+| **Global Keyboard Shortcuts** | `commandRegistry` (`command_catalog.ts`) + `inputScopeManager` (`input_scope_manager.ts`) | **Extend** with `editor.command_palette` (`Ctrl+K`), `editor.toggle_problems` (`Ctrl+\``), and `playtest.return_to_editor` (`Shift+F2`)—zero rogue `window.addEventListener('keydown')` listeners! |
+| **Validation Path Normalization & Dedupe** | `toFormPathString` (`validation_path.ts`), `dedupeValidationDiagnostics` (`editor_store_helpers.ts`) | **Reuse** in `ValidationDock`, `ValidationQuickFixes`, and `CommandPalette`. |
 
 ---
 
-## 5. Three-Tier & Declarative Purity Check
+## 4. Three-Tier & Declarative Purity Check
 
-| Tier | Responsibility in M216 |
-| :--- | :--- |
-| **Tier 1 — Foundation (`src/types/`, `src/constants/`, `src/utils/`)** | `EditorFieldMeta`, `withEditorMeta`, `zRef`, `zColor`, `zTagChips`, `getMergedZodEditorMeta` (`src/types/editor_metadata.types.ts`); `CampaignManifestSchema` optional `baseCampaignId` + `deletedRecords` (`src/types/campaign/meta.ts`); field metadata annotations across `src/types/campaign/*.ts`; pure `applyCampaignModLayer` & `extractCampaignModDelta` (`src/utils/campaign_mod_merge.ts`). |
-| **Tier 1 — Core Loader & Editor (`src/core/`, `src/editor/`, `src/rendering/`)** | AST walker `buildSchemaFieldMetaIndex` (`src/editor/schema_metadata_index.ts`); complete 52-category `ReferenceTargetKind` parity across `reference_index.ts`, `ui_utils.ts`, and `editor_store_helpers.ts`; layered `base + patch` hydration in `loader.ts` & `workspace_file_service.ts`; `ZodFormRenderer` / `ZodFormPrimitives` dispatch via `editorMeta`. |
-| **Tier 1 — Docs (`docs/EDITOR_UX_RESEARCH.md`)** | Comparative toolset benchmark, bottleneck telemetry across all 52 categories, direct Zod metadata convention guide, M217 UI wireframes (*Ctrl+K Palette, Slide-Over Drawers, Micro-Widgets, Dual-Mode Compound Workbenches*), and Layered Mod Manifest guide. |
-| **Tier 2 & 3 — Cartridges & Content** | Zero `.ts` cartridge rules needed; `CampaignManifestFeaturesSchema` / `baseCampaignId` work identically for Classic (`shroudgarde`, `default`) and D&D 3.5e (`dnd35e-crypt`, `realms-of-shroudgarde`). |
-
-**"New Content Mod" / "New Schema Field" Litmus Test:** If an engineer adds a new `patronGuildId: zRef('faction', { workbenchGroup: 'social_psychology' }).optional()` to `EntityTemplateSchema`, zero lookup tables in `reference_index.ts`, `ui_utils.ts`, or `ZodFormPrimitives.tsx` need to be edited—dropdowns, drag-drop linking, `+ New` target attribution, and "Where Used" indexing work automatically from the Zod schema itself.
+- **Tier 1 (Console):** All Milestone 217 components live in `src/editor/`, `src/rendering/editor/`, `src/rendering/ui/editor/`, `src/rendering/ui/hud/`, `src/core/input/`, and `src/styles/views/editor.css`. Zero ruleset-specific (`dnd35e` / `classic`) branches anywhere.
+- **Tier 2 (Cartridge):** No changes needed—`getEditorViewGroups(VIEW_GROUPS)` on `RulesetContract` automatically carries the new `'workbenches'` group cleanly across all rulesets.
+- **Tier 3 (Campaign JSON):** Zero schema-breaking changes; all new features operate on existing Milestone 216 `_def.editorMeta` annotations (`widgetHint`, `inlineCreateTarget`, `workbenchGroup`) and `manifest.baseCampaignId`.
+- **"New Content Mod" Litmus Test:**
+  - *If a campaign author adds a new campaign record, tag, schedule, deity, or mod layer tomorrow, do they edit any `.ts` file?* **No.** Command Palette, Tag Chips, Inline Drawers, Schedule Strip, Utility Curve SVG, Topology Maps, Quick Fixes, and Mod Patch Export all project live from `CampaignData` and `CampaignDataSchema` metadata.
 
 ---
 
-## 6. Cascading Effects Map (`Upstream / Downstream / Lateral`)
+## 5. Cascading Effects Matrix (`Upstream / Downstream / Lateral`)
 
-| Change | Upstream (Callers / Producers / Authors) | Downstream (Consumers / Renderers / Saves) | Lateral (Mirrors / Validators / Docs) |
+| Change | Upstream | Downstream | Lateral |
 | :--- | :--- | :--- | :--- |
-| **Direct `_def.editorMeta` (`zRef`, `withEditorMeta`) on `src/types/campaign/*.ts`** | Zod schemas in `entity.ts`, `social.ts`, `meta.ts`, `world.ts`, `item.ts`, `settlement.ts`, `settlement_demographics.ts`, `quests.types.ts`, `dialogue.types.ts`, `trigger.types.ts`, `ending.types.ts`, `lifecycle.types.ts` | `unwrapZodFieldSchema`, `ZodFormRenderer`, `ZodPrimitiveField`, `buildSchemaFieldMetaIndex`, `reference_index.ts`, `ui_utils.ts` | `.dependency-cruiser.cjs` (`src/types/` has zero upward imports), `SSOT_CONSOLE.md`, `tests/ui/campaign_editor.test.tsx` |
-| **52-Category `ReferenceTargetKind` & `editor_store_helpers.ts` Parity** | `resolveFieldReferenceKind`, `resolveCategoryReferenceKind`, `walkCampaignReferences` | `getReferenceOptions`, `<WhereUsedDrawer />`, `<ZodPrimitiveField />` drag-drop `expectedKind === droppedKind` check | `CAMPAIGN_CATEGORY_META` (`editor_config.ts`), `AUTHORING_LEVELS` (`campaign.constants.ts`) |
-| **Layered Mod Manifest (`baseCampaignId`, `deletedRecords`)** | `CampaignManifestSchema`, `loadCampaign`, `readCampaignFromZip`, `writeCampaignModPatchToZip` | `CampaignSelectModal` (optional `Base: <id>` subtitle/info if present), `campaign_store.ts` | `campaign_validator.ts` (cycle & missing-base check when `baseCampaignId` is set), `docs/EDITOR_UX_RESEARCH.md` |
+| Add `'workbenches'` group & `workbench_*` tabs to `VIEW_GROUPS` and `EditorTabId` | `editor_config.ts`, `editor_store_helpers.ts`, `editor_store.ts` | `EditorActivityBar.tsx`, `EditorSidebar.tsx` (custom panel hides raw sidebar), `EditorWorkspace.tsx`, `RulesetContract.getEditorViewGroups` | `tests/ui/campaign_editor.test.tsx` (verify `auto-discovers 100% of CampaignDataSchema keys` still passes and `activeGroups[0]` behavior in tests that call `bindController`) |
+| Add `editor.command_palette`, `editor.toggle_problems`, `playtest.return_to_editor` commands | `command_catalog.ts`, `input_scope_manager.ts`, `EditorInputHook` | `EditorShell.tsx`, `HudRoot.tsx`, `HelpModal.tsx` (`F1` Help auto-lists new commands), Settings `KeybindMatrix` | Existing keyboard/command tests (`tests/core/input*`, `tests/ui/campaign_editor.test.tsx`—verify 0 keybind collisions across `modern` and `classic_vi`) |
+| Extend `InspectTooltipDTO` with optional `entityTemplateId` / `areaId` | `viewport_snapshot.types.ts`, `inspect_tooltip.ts` | `TacticalScannerCard.tsx`, `playtest_bridge.ts` | Ensure `exactOptionalPropertyTypes` spreads optional keys cleanly and normal gameplay HUD renders identically when not playtesting |
+| Persist `editor_playtest_active` in `sessionStorage` | `EditorToolbar.tsx`, `AreaStaticPainter.tsx`, `NarrativeFuzzer.tsx`, `session_dom.ts` | `HudRoot.tsx`, `TacticalScannerCard.tsx`, `playtest_bridge.ts`, `MainMenu` (clear flag on normal New Game / Load Game) | Returning from playtest into `UIMode.Editor` must re-bind `CampaignEditor` on `editorStore` from `editor_active_document` without losing unsaved edits |
+| Inline `+ New` Slide-Over Drawer (`InlineReferenceDrawer.tsx`) | `ZodFormPrimitives.tsx`, `ZodRecordEditor.tsx`, `editor_store.ts` | `EditorShell.tsx`, `CampaignEditor.applyOperations` (single atomic undo step) | Must honor `Escape` close before triggering Editor Exit prompt! |
+| Domain Micro-Widgets in `ZodFormRenderer` / `ZodFormContainers` / `ZodFormPrimitives` | `editorMeta.widgetHint` (`schedule_24h_strip`, `utility_curve_svg`, `tag_chips`, `quest_graph`, `scheme_graph`, `dialogue_graph`) | `ZodFormRenderer.tsx`, `ZodFormContainers.tsx`, `ZodFormPrimitives.tsx`, `DialogueEditor.tsx`, `NpcWorkbench.tsx` | Keep `data-field-path` and `data-widget-hint` attributes intact so existing Milestone 216 tests & `navigateToPath` continue passing |
+| `exportModPatchZipWorkspace()` + Base Campaign picker in `EditorToolbar` | `campaign_editor.ts`, `EditorToolbar.tsx`, `loadCampaignRegistry`, `loadCampaign` | `writeCampaignModPatchToZip` (`workspace_file_service.ts`) | Handle async base campaign loading errors gracefully via `dialogService.alert` |
 
 ---
 
-## 7. Task-Specific Research Considerations *(Self-Extending)*
+## 6. Task-Specific Research Considerations *(Self-Extending)*
 
-1. **Module Placement vs. `.dependency-cruiser.cjs` (`lint:arch`):**
-   - Rule `downward-foundation-layer` forbids `src/types/` from importing `src/core/`, `src/editor/`, or `src/rendering/`.
-   - Rule `headless-simulation-purity` forbids `src/core/` (actually wait: `core` can import `types`/`constants`/`utils` but `systems/rulesets/map/types/constants/utils` cannot import `editor` or `rendering`; AND `core/loader.ts` already imports `zod` schemas from `types/`). Checking `.dependency-cruiser.cjs` lines 56–76 confirms:
-     - Putting `withEditorMeta` / `zRef` / `EditorFieldMeta` in `src/types/editor_metadata.types.ts` (zero external dependencies beyond `zod` and `import type { CampaignData }`) obeys **all** dependency rules. Wait: `CampaignData` in `src/types/campaign.types.ts` imports sub-schemas—if `editor_metadata.types.ts` uses `string` union for `EditorTargetKind` or `import type`, keep zero runtime cycles inside `src/types/` (`no-circular-in-foundation-and-cartridges` explicitly ignores `dependencyTypesNot: ['type-only']`!).
-     - Putting pure `applyCampaignModLayer` / `extractCampaignModDelta` in `src/utils/campaign_mod_merge.ts` allows **both** `src/core/loader.ts` and `src/editor/workspace_file_service.ts` to import it cleanly without `core` needing to import `editor` or cyclic imports.
-2. **Surviving Zod `.strict()`, `.refine()`, `.transform()`, `.describe()`, `.optional()`, `.default()`:**
-   - Verified empirically with `bun -e`: `withEditorMeta` attaches `_def.editorMeta` directly onto the schema's `_def`. Calling `.describe()` clones `_def` (retaining `editorMeta`). Wrapping with `.optional()`, `.nullable()`, `.default()`, or `.refine()` (`ZodEffects`) creates an outer wrapper whose unwrap path leads back to the inner `_def.editorMeta`. Updating both `unwrapZodSchema` (`src/types/campaign.types.ts`) and `unwrapZodFieldSchema` (`zod_form_helpers.ts`) to accumulate outer-over-inner `editorMeta` guarantees zero metadata loss regardless of chaining order!
-3. **AST Wildcard Indexing Performance & `z.lazy` / Circular Dialogue/Trigger Nodes:**
-   - Does `CampaignDataSchema` contain recursive schemas (e.g. `TriggerConditionSchema` or `DialogueConditionSchema` with nested `not`/`and`/`or`)? If so, an unguarded recursive AST walk could loop infinitely!
-   - *Finding:* Keep a `visitedSchemas: Set<z.ZodTypeAny>` (or bounded recursion depth + cycle guard keyed by `schemaInstance + currentWildcardPathPrefix` or `(schema, seenOnBranch)`) in `buildSchemaFieldMetaIndex` so recursive schema nodes terminate cleanly in < 1 ms and never stack-overflow!
-4. **How `applyCampaignModLayer` Handles Deleted Array Items vs Dictionary Keys & `Manifest.baseCampaignId` Cycles:**
-   - Dictionary registries (`z.record(z.string(), ...)`) have stable string keys and merge cleanly at the record-property level (`deepMergePlainObject`), with `manifest.deletedRecords[category]` removing base keys cleanly before applying overrides.
-   - `applyCampaignModLayer` must never mutate either `baseCampaign` or `modPatch` (always `structuredClone` leaves/merged records), rebuild `triggerBuckets` from the merged `triggers`, and detect circular `baseCampaignId` chains (`visitedBaseIds` max depth `3`) in `loadCampaign` / `readCampaignFromZip`.
+- [x] **1. `Escape` Priority with Overlays Inside `UIMode.Editor`:** Currently `EditorShell`'s `onEscape` calls `requestExitEditor()`, which pops an Exit confirm dialog. When `CommandPalette` or `InlineReferenceDrawer` is open, pressing `Escape` MUST close the topmost editor overlay first (LIFO: `CommandPalette` -> `InlineReferenceDrawer` -> `WhereUsedDrawer` -> `ValidationDock` -> `requestExitEditor`) rather than prompting to exit the editor!
+- [x] **2. `Ctrl+K` & `Ctrl+\`` While Typing in Form Inputs (`TextInputGuard`):** In `command_catalog.ts`, `editor.command_palette` and `editor.toggle_problems` MUST set `allowInTextInput: true` and `preventDefault: true` so authors can hit `Ctrl+K` even while focused inside a `<TextInput>` or `<Select>`, matching VS Code / Godot behavior.
+- [x] **3. Playtest-to-Editor Return Without Reloading or Losing Document State:** In a real browser session, `launchEditorPlaytest()` reloads the page with `editor_active_document` in `sessionStorage`, so when playtest starts `editorStore.getSnapshot().controller` is `null`! Therefore `returnToEditorFromPlaytest()` must read `editor_active_document` from `sessionStorage`, instantiate `new CampaignEditor(parsedDoc)`, bind it to `editorStore`, call `editorStore.navigateToPath(...)` (or open `workbench_npc` with `activeItemId = templateId`), and switch `gameState.uiMode` to `UIMode.Editor` seamlessly—zero reload flicker and zero lost edits!
+- [x] **4. `Schedule24hStripWidget` Wrap-Around & Overlap Rendering:** `ScheduleBlockSchema` allows `startHour > endHour` (e.g., `startHour: 22, endHour: 6` for night sleep/watch). The 24-hour strip MUST split wrap-around blocks cleanly into two visual segments (`[22..24]` and `[0..6]`) and display uncovered gap hours distinctly without crashing on `startHour === endHour` or `endHour > 24`.
+- [x] **5. Default Group Selection Backward Compatibility in Tests:** Adding `'workbenches'` at index 0 of `VIEW_GROUPS` means `editorStore.bindController(ctrl)` with empty `sessionStorage` selects `'workbenches'` / `'workbench_npc'` first! Let's check existing tests in `tests/ui/campaign_editor.test.tsx`: all tab-specific assertions call `editorStore.selectTab(...)` or `editorStore.navigateToPath(...)` explicitly, so index-0 `'workbenches'` is 100% compatible and gives new authors immediate access to the Workbenches hub!
 
 ---
 
-## Phase 1 Checklist & Locked Decisions
-
-- [x] Comparative benchmark of 7 RPG/mod toolsets against our Preact + `ZodFormRenderer` editor completed
-- [x] Direct Zod schema-AST metadata design verified empirically (`_def.editorMeta` + AST cycle-safe walker)
-- [x] Console Generalization & Anti-Silo Decision Table completed
-- [x] Existing Primitives & Fragmentation Audit (SPOC) completed
-- [x] Three-Tier & Declarative Purity ("New Content Mod" / "New Schema Field" Litmus Test) completed
-- [x] Cascading Effects Matrix (`Upstream / Downstream / Lateral`) completed
-- [x] Task-Specific Research Considerations investigated
-
-### Locked User Decisions Carrying Into Phase 2 (`docs/implementation_plan.md`)
-1. **Metadata Encoding:** Encode metadata directly on the Zod fields (`zRef`, `withEditorMeta` storing `_def.editorMeta` + AST traversal of `CampaignDataSchema`)—avoiding separate field-name lookup tables that have to be updated on every schema addition.
-2. **Layered Mod Merge Semantics:** Record-level deep merge over `baseCampaignId` with explicit `manifest.deletedRecords` delete tombstones.
-3. **M216 Deliverable Scope:** Author `docs/EDITOR_UX_RESEARCH.md` **plus** implement live schema metadata primitives, full 52-category reference parity, AST metadata extraction in `ZodFormRenderer`/`reference_index.ts`, layered mod merger + sparse ZIP support, and automated tests.
-4. **Workbenches vs. Raw Tabs Coexistence:** Dual-mode architecture preserving all 52 individual category tabs for isolated record editing while adding Compound Workbenches (implemented in M217) for multi-entity authoring workflows.
+## Research Checklist Status
+- [x] Console Generalization & Anti-Silo Trade-Off Check
+- [x] Existing Primitives & Fragmentation Audit (SPOC)
+- [x] Three-Tier & Declarative Purity Check
+- [x] Cascading Effects Matrix (`Upstream / Downstream / Lateral`)
+- [x] Task-Specific Research Considerations (5 items)
