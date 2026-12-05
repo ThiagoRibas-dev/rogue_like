@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FriendlyFirePolicy } from '../../constants/friendly_fire.constants.ts';
+import { CampaignFeatureFlag } from '../../constants/macro_world.constants.ts';
 import { WorkRateRoundingMode } from '../../constants/personality.constants.ts';
 import { WeekdayKind } from '../../constants/schedule.constants.ts';
 import type { ScheduleBlockSpec } from '../components/actor_components.types.ts';
@@ -35,6 +36,17 @@ export function formatContentSourceOrigin(origin?: ContentSourceOrigin): string 
   return CONTENT_SOURCE_ORIGIN_LABELS[origin ?? 'srd'];
 }
 
+/** Zod schema declaring optional campaign feature capability flags for menu badge projection. */
+export const CampaignManifestFeaturesSchema = z
+  .object({
+    [CampaignFeatureFlag.LifeSim]: z.boolean().optional(),
+    [CampaignFeatureFlag.Schedules]: z.boolean().optional(),
+    [CampaignFeatureFlag.Ecology]: z.boolean().optional()
+  })
+  .strict();
+/** Inferred type for campaign manifest capability flags. */
+export type CampaignManifestFeatures = z.infer<typeof CampaignManifestFeaturesSchema>;
+
 /** Zod schema for the campaign manifest. */
 export const CampaignManifestSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -44,7 +56,8 @@ export const CampaignManifestSchema = z.object({
   author: z.string().default('Unknown'),
   tags: z.array(z.string()).default([]),
   schemaVersion: z.number().int().nonnegative().default(0),
-  rulesetId: RulesetIdSchema.default('classic')
+  rulesetId: RulesetIdSchema.default('classic'),
+  features: CampaignManifestFeaturesSchema.optional()
 });
 /** Inferred type for the campaign manifest. */
 export type CampaignManifest = z.infer<typeof CampaignManifestSchema>;
@@ -59,7 +72,8 @@ export const CampaignRegistryEntrySchema = z.object({
   startingAreaId: z.string(),
   source: z.enum(['builtin', 'installed', 'editor']).default('builtin'),
   author: z.string().default('Unknown'),
-  rulesetId: RulesetIdSchema.default('classic')
+  rulesetId: RulesetIdSchema.default('classic'),
+  features: CampaignManifestFeaturesSchema.optional()
 });
 /** Inferred type for a campaign registry entry. */
 export type CampaignRegistryEntry = z.infer<typeof CampaignRegistryEntrySchema>;

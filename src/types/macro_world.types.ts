@@ -84,6 +84,28 @@ export interface UrbanPopulationCohort {
   readonly promotedIndices: ReadonlyArray<number>;
 }
 
+/** Compact directed social memory snapshot preserved across cohort demotion and re-promotion (`M215`). */
+export interface DemotedNotableEdge {
+  readonly targetEntityId: EntityId;
+  readonly opinionDelta: number;
+  readonly bonds: ReadonlyArray<string>;
+}
+
+/**
+ * Compact persistent individual delta stored on `MacroSiteRecord.demotedDeltas` (`M215`, LRU-capped at 32)
+ * when a promoted cohort resident is demoted back into Ring-2 background simulation.
+ */
+export interface DemotedIndividualDelta {
+  readonly cohortId: string;
+  readonly memberIndex: number;
+  readonly name: string;
+  readonly title?: string | undefined;
+  readonly scars: ReadonlyArray<string>;
+  readonly notableEdges: ReadonlyArray<DemotedNotableEdge>;
+  readonly significanceScore: number;
+  readonly lastDemotedTurn: number;
+}
+
 /** Deterministic Table 5–3 highest-level notable resident rolled per settlement (`M214`). */
 export interface HighestLevelNpcEntry {
   readonly classOrTrackId: string;
@@ -149,6 +171,7 @@ export interface MacroSiteRecord {
   readonly adultPopulation?: number | undefined;
   readonly cohorts?: ReadonlyArray<UrbanPopulationCohort> | undefined;
   readonly highestLevelLocals?: ReadonlyArray<HighestLevelNpcEntry> | undefined;
+  readonly demotedDeltas?: ReadonlyArray<DemotedIndividualDelta> | undefined;
 }
 
 /** Active merchant caravan traveling between connected macro sites. */

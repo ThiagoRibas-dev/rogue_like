@@ -154,7 +154,8 @@ export type {
   InvariantConditionRule,
   InvariantTrackEntry,
   InvariantTrackComponent,
-  AmbitionComponent
+  AmbitionComponent,
+  CohortOriginComponent
 } from './components/actor_components.types.ts';
 
 // Re-export Item & Equipment Components & Types
@@ -285,7 +286,8 @@ export const enum ComponentType {
   Husbandry = 'Husbandry',
   LifeCycle = 'LifeCycle',
   Ambition = 'Ambition',
-  ItemLegacy = 'ItemLegacy'
+  ItemLegacy = 'ItemLegacy',
+  CohortOrigin = 'CohortOrigin'
 }
 
 /**
@@ -356,4 +358,5 @@ export type Component =
   | HusbandryComponent
   | LifeCycleComponent
   | AmbitionComponent
-  | ItemLegacyComponent;
+  | ItemLegacyComponent
+  | CohortOriginComponent;

@@ -63,7 +63,9 @@ export const DemographicProfileDefinitionSchema = z.object({
   highestLevelNpcTable: z.record(z.string().min(1), z.string().min(1)),
   defaultExclusivityClauses: z.array(ExclusivityClauseSchema).default([]),
   culturalTabooTags: z.array(z.string().min(1)).default([]),
-  eligibleSiteArchetypes: z.array(z.string().min(1)).optional()
+  eligibleSiteArchetypes: z.array(z.string().min(1)).optional(),
+  cohortTemplateByOccupation: z.record(z.string().min(1), z.string().min(1)).optional(),
+  fallbackTemplateId: z.string().min(1).optional()
 });
 /** Inferred type for a declarative cultural demographic profile. */
 export type DemographicProfileDefinition = z.infer<typeof DemographicProfileDefinitionSchema>;

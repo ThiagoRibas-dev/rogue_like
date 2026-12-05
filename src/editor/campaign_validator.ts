@@ -91,7 +91,8 @@ const KNOWN_COMPONENT_TYPE_MAP: Readonly<Record<ComponentType, true>> = {
   [ComponentType.Husbandry]: true,
   [ComponentType.LifeCycle]: true,
   [ComponentType.Ambition]: true,
-  [ComponentType.ItemLegacy]: true
+  [ComponentType.ItemLegacy]: true,
+  [ComponentType.CohortOrigin]: true
 };
 
 const KNOWN_COMPONENT_TYPES: ReadonlySet<string> = new Set(Object.keys(KNOWN_COMPONENT_TYPE_MAP));
@@ -655,6 +656,24 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
             });
           }
         }
+      }
+      if (prof.cohortTemplateByOccupation) {
+        for (const [occId, templateId] of Object.entries(prof.cohortTemplateByOccupation)) {
+          if (!campaign.entities[templateId]) {
+            farmErrs.push({
+              path: `${pathRoot}.cohortTemplateByOccupation.${occId}`,
+              message: `Demographic profile "${profId}" maps occupation "${occId}" to unknown entity template "${templateId}".`,
+              severity: 'error'
+            });
+          }
+        }
+      }
+      if (prof.fallbackTemplateId && !campaign.entities[prof.fallbackTemplateId]) {
+        farmErrs.push({
+          path: `${pathRoot}.fallbackTemplateId`,
+          message: `Demographic profile "${profId}" references unknown fallbackTemplateId "${prof.fallbackTemplateId}".`,
+          severity: 'error'
+        });
       }
     }
 

@@ -918,3 +918,15 @@ export interface AmbitionComponent {
   readonly completedAmbitionIds: ReadonlyArray<string>;
   readonly failedAmbitionIds: ReadonlyArray<string>;
 }
+
+/**
+ * Tier 1 Console provenance component linking a promoted ECS resident back to its
+ * Ring-2 `UrbanPopulationCohort` bucket (`M215`) so eviction or departure can safely demote it.
+ */
+export interface CohortOriginComponent {
+  readonly type: ComponentType.CohortOrigin;
+  readonly siteId: string;
+  readonly cohortId: string;
+  readonly memberIndex: number;
+  readonly significanceScore: number;
+}

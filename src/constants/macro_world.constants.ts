@@ -65,6 +65,39 @@ export enum CaravanDefaultTag {
   Merchant = 'merchant'
 }
 
+/** Canonical machine-readable reasons why a promoted cohort NPC cannot be demoted back to Ring 2. */
+export enum DemotionBlockReason {
+  Player = 'player',
+  Persistent = 'persistent',
+  ControlledCompanion = 'controlled_companion',
+  Nemesis = 'nemesis',
+  PlayerHousehold = 'player_household',
+  QuestParticipant = 'quest_participant',
+  PlayerBonded = 'player_bonded',
+  MissingCohortOrigin = 'missing_cohort_origin'
+}
+
+/** Canonical campaign manifest capability feature flags surfaced on the campaign select menu. */
+export enum CampaignFeatureFlag {
+  LifeSim = 'lifeSim',
+  Schedules = 'schedules',
+  Ecology = 'ecology'
+}
+
+/** Human-readable UI badge labels keyed by {@link CampaignFeatureFlag}. */
+export const CAMPAIGN_FEATURE_LABELS: Readonly<Record<CampaignFeatureFlag, string>> = {
+  [CampaignFeatureFlag.LifeSim]: 'Life-Sim',
+  [CampaignFeatureFlag.Schedules]: 'Schedules',
+  [CampaignFeatureFlag.Ecology]: 'Ecology'
+};
+
+/** Ordered list of campaign feature flags rendered as menu badges when enabled. */
+export const CAMPAIGN_FEATURE_ORDER: ReadonlyArray<CampaignFeatureFlag> = [
+  CampaignFeatureFlag.LifeSim,
+  CampaignFeatureFlag.Schedules,
+  CampaignFeatureFlag.Ecology
+];
+
 /** Default coarse continental map width in macro regions. */
 export const DEFAULT_MACRO_WORLD_WIDTH = 32;
 
@@ -524,3 +557,79 @@ export const WILD_PREDATOR_STARVATION_RATE = 0.06;
 
 /** Per-tick probability an extinct regional wildlife bucket receives a migrant trickle up to `minRecoveryFloor`. */
 export const WILD_RECOVERY_IMMIGRATION_CHANCE = 0.18;
+
+/** Maximum LRU-retained demoted individual deltas stored per settlement (`M215`). */
+export const MAX_DEMOTED_DELTAS_PER_SITE = 32;
+
+/** Maximum notable social edges retained inside a single `DemotedIndividualDelta` (`M215`). */
+export const DEMOTED_DELTA_MAX_NOTABLE_EDGES = 8;
+
+/** Maximum simultaneous promoted cohort residents materialized in a single settlement (`M215`). */
+export const COHORT_RESIDENT_DEFAULT_CAP_PER_SITE = 6;
+
+/** Search radius (tiles) around a waking site anchor when placing promoted cohort residents (`M215`). */
+export const COHORT_SPAWN_SEARCH_RADIUS = 6;
+
+/** Significance weight contributed per historical scar when ranking `DemotedIndividualDelta` entries (`M215`). */
+export const COHORT_SIGNIFICANCE_SCAR_WEIGHT = 10;
+
+/** Significance weight contributed per notable social edge when ranking `DemotedIndividualDelta` entries (`M215`). */
+export const COHORT_SIGNIFICANCE_EDGE_WEIGHT = 5;
+
+/** Divisor converting absolute opinion magnitude into significance score points (`M215`). */
+export const COHORT_SIGNIFICANCE_OPINION_DIVISOR = 10;
+
+/** Inclusive minimum baseline personality facet score synthesized for promoted cohort members (`M215`). */
+export const COHORT_FACET_DEFAULT_MIN = 25;
+
+/** Inclusive maximum baseline personality facet score synthesized for promoted cohort members (`M215`). */
+export const COHORT_FACET_DEFAULT_MAX = 75;
+
+/** Fallback initial biological age in days when no stage duration metadata resolves (`20` years). */
+export const COHORT_DEFAULT_INITIAL_AGE_DAYS = 7300;
+
+/** Fallback biological lifespan in days when species/template omit explicit lifespan. */
+export const COHORT_DEFAULT_LIFESPAN_DAYS = 29200;
+
+/** Deterministic procedural first-name syllables for promoted residents without custom names. */
+export const COHORT_NAME_PREFIXES: ReadonlyArray<string> = [
+  'Al',
+  'Bram',
+  'Cor',
+  'Dor',
+  'El',
+  'Fen',
+  'Gar',
+  'Hal',
+  'Ivo',
+  'Jor',
+  'Kel',
+  'Lor',
+  'Mar',
+  'Nor',
+  'Or',
+  'Ren'
+];
+
+/** Deterministic procedural surname/suffix syllables for promoted residents without custom names. */
+export const COHORT_NAME_SUFFIXES: ReadonlyArray<string> = [
+  'an',
+  'en',
+  'in',
+  'on',
+  'is',
+  'eth',
+  'ric',
+  'wen',
+  'ard',
+  'lyn',
+  'mar',
+  'ton',
+  'vyn',
+  'gar',
+  'del',
+  'mir'
+];
+
+/** Neutral fallback gender pool used when no campaign gender registry entry is available. */
+export const COHORT_DEFAULT_GENDER_IDS: ReadonlyArray<string> = ['female', 'male', 'nonbinary'];
