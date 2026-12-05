@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 2,
+  "generatedBy": "scripts/audit-dnd35e-corpus.ts",
+  "sourceRoot": "docs/dnd35e/corpus",
+  "rawSourcePolicy": "Raw sources, class-list indexes, _source aggregates, and overview READMEs are excluded from canonical option rows.",
+  "domains": [
+    {
+      "domain": "classes",
+      "sourceDocuments": 335,
+      "canonicalSourceDocuments": 333,
+      "canonicalEntries": 360,
+      "aggregateExpandedEntries": 27,
+      "aggregateOnlyDocuments": 2,
+      "referenceOnlySourceDocuments": 0,
+      "excludedDocuments": 0,
+      "bytes": 4659648,
+      "subdivisions": {
+        "base": 55,
+        "epic": 27,
+        "prestige/book_of_exalted_deeds": 7,
+        "prestige/cityscape": 3,
+        "prestige/complete_champion": 11,
+        "prestige/complete_mage": 11,
+        "prestige/complete_psionic": 8,
+        "prestige/complete_scoundrel": 13,
+        "prestige/complete_warrior": 36,
+        "prestige/core": 16,
+        "prestige/dragon_compendium": 10,
+        "prestige/dragon_magazine": 73,
+        "prestige/dragon_magic": 7,
+        "prestige/drow_underdark": 7,
+        "prestige/dungeon_magazine": 8,
+        "prestige/dungeonscape": 3,
+        "prestige/epic": 9,
+        "prestige/fiendish_codex_2": 4,
+        "prestige/forgotten_realms_underdark": 12,
+        "prestige/miniatures_handbook": 7,
+        "prestige/psionic": 9,
+        "prestige/sandstorm": 5,
+        "prestige/tome_of_battle": 8,
+        "root": 11
+      },
+      "sourceQuality": {
+        "complete": 331,
+        "partial": 29
+      },
+      "presence": {
+        "exact": 24,
+        "none": 336
+      }
+    },
+    {
+      "domain": "spells",
+      "sourceDocuments": 4654,
+      "canonicalSourceDocuments": 4654,
+      "canonicalEntries": 4654,
+      "aggregateExpandedEntries": 0,
+      "aggregateOnlyDocuments": 0,
+      "referenceOnlySourceDocuments": 0,
+      "excludedDocuments": 24,
+      "bytes": 8111174,
+      "subdivisions": {
+        "A": 237,
+        "B": 318,
+        "C": 442,
+        "D": 373,
+        "E": 231,
+        "F": 258,
+        "G": 132,
+        "H": 156,
+        "I": 201,
+        "J": 15,
+        "K": 37,
+        "L": 112,
+        "M": 233,
+        "N": 50,
+        "O": 59,
+        "P": 236,
+        "Q": 15,
+        "R": 245,
+        "S": 724,
+        "T": 212,
+        "U": 67,
+        "V": 68,
+        "W": 214,
+        "X": 1,
+        "Y": 4,
+        "Z": 13,
+        "homebrew": 1
+      },
+      "sourceQuality": {
+        "complete": 3891,
+        "partial": 763
+      },
+      "presence": {
+        "none": 4379,
+        "exact": 272,
+        "alias": 3
+      }
+    },
+    {
+      "domain": "feats",
+      "sourceDocuments": 2006,
+      "canonicalSourceDocuments": 1966,
+      "canonicalEntries": 1966,
+      "aggregateExpandedEntries": 0,
+      "aggregateOnlyDocuments": 0,
+      "referenceOnlySourceDocuments": 0,
+      "excludedDocuments": 6,
+      "bytes": 3271763,
+      "subdivisions": {
+        "boed": 52,
+        "cityscape": 14,
+        "complete_adventurer": 55,
+        "complete_arcane": 66,
+        "complete_champion": 42,
+        "complete_divine": 40,
+        "complete_mage": 65,
+        "complete_psionic": 118,
+        "complete_scoundrel": 56,
+        "complete_warrior": 82,
+        "core": 110,
+        "divine": 21,
+        "draconomicon": 61,
+        "dragon_magic": 36,
+        "drow_underdark": 64,
+        "dungeonscape": 9,
+        "epic": 164,
+        "fiendish_codex_1": 23,
+        "fiendish_codex_2": 27,
+        "frostburn": 32,
+        "heroes_of_battle": 18,
+        "heroes_of_horror": 30,
+        "libris_mortis": 58,
+        "lords_of_madness": 38,
+        "magic_of_incarnum": 52,
+        "miniatures_handbook": 32,
+        "monster": 13,
+        "monster_manual_3": 19,
+        "monster_manual_4": 13,
+        "monster_manual_5": 19,
+        "planar_handbook": 23,
+        "players_handbook_2": 106,
+        "psionic": 81,
+        "races_of_destiny": 35,
+        "races_of_stone": 69,
+        "races_of_the_dragon": 35,
+        "races_of_the_wild": 31,
+        "sandstorm": 24,
+        "stormwrack": 24,
+        "tome_of_battle": 39,
+        "tome_of_magic": 57,
+        "weapons_of_legacy": 13
+      },
+      "sourceQuality": {
+        "complete": 1410,
+        "partial": 556
+      },
+      "presence": {
+        "none": 1790,
+        "exact": 176
+      }
+    },
+    {
+      "domain": "items",
+      "sourceDocuments": 405,
+      "canonicalSourceDocuments": 405,
+      "canonicalEntries": 405,
+      "aggregateExpandedEntries": 0,
+      "aggregateOnlyDocuments": 0,
+      "referenceOnlySourceDocuments": 4,
+      "excludedDocuments": 20,
+      "bytes": 378958,
+      "subdivisions": {
+        "magic-items": 405
+      },
+      "sourceQuality": {
+        "reference": 4,
+        "complete": 362,
+        "partial": 39
+      },
+      "presence": {
+        "none": 390,
+        "alias": 2,
+        "related": 7,
+        "exact": 6
+      }
+    },
+    {
+      "domain": "psionics",
+      "sourceDocuments": 430,
+      "canonicalSourceDocuments": 430,
+      "canonicalEntries": 430,
+      "aggregateExpandedEntries": 0,
+      "aggregateOnlyDocuments": 0,
+      "referenceOnlySourceDocuments": 0,
+      "excludedDocuments": 0,
+      "bytes": 543941,
+      "subdivisions": {
+        "powers": 430
+      },
+      "sourceQuality": {
+        "partial": 391,
+        "complete": 39
+      },
+      "presence": {
+        "none": 414,
+        "exact": 16
+      }
+    },
+    {
+      "domain": "monsters",
+      "sourceDocuments": 975,
+      "canonicalSourceDocuments": 975,
+      "canonicalEntries": 975,
+      "aggregateExpandedEntries": 0,
+      "aggregateOnlyDocuments": 0,
+      "referenceOnlySourceDocuments": 0,
+      "excludedDocuments": 0,
+      "bytes": 335175,
+      "subdivisions": {
+        "cr_1": 82,
+        "cr_10": 29,
+        "cr_11": 25,
+        "cr_12": 21,
+        "cr_13": 14,
+        "cr_14": 9,
+        "cr_15": 11,
+        "cr_16": 14,
+        "cr_17": 8,
+        "cr_18": 8,
+        "cr_19": 6,
+        "cr_2": 69,
+        "cr_20": 7,
+        "cr_21": 6,
+        "cr_22": 4,
+        "cr_23": 6,
+        "cr_24": 4,
+        "cr_25": 18,
+        "cr_26": 3,
+        "cr_27": 3,
+        "cr_28": 3,
+        "cr_3": 113,
+        "cr_30": 3,
+        "cr_31": 1,
+        "cr_32": 1,
+        "cr_33": 1,
+        "cr_34": 1,
+        "cr_35": 4,
+        "cr_36": 1,
+        "cr_39": 1,
+        "cr_4": 82,
+        "cr_41": 1,
+        "cr_42": 1,
+        "cr_5": 114,
+        "cr_50": 1,
+        "cr_57": 1,
+        "cr_6": 53,
+        "cr_7": 61,
+        "cr_8": 49,
+        "cr_9": 50,
+        "template": 62,
+        "under_1": 24
+      },
+      "sourceQuality": {
+        "stub": 975
+      },
+      "presence": {
+        "none": 911,
+        "exact": 64
+      }
+    },
+    {
+      "domain": "races",
+      "sourceDocuments": 1,
+      "canonicalSourceDocuments": 0,
+      "canonicalEntries": 395,
+      "aggregateExpandedEntries": 395,
+      "aggregateOnlyDocuments": 1,
+      "referenceOnlySourceDocuments": 0,
+      "excludedDocuments": 0,
+      "bytes": 56476,
+      "subdivisions": {
+        "root": 395
+      },
+      "sourceQuality": {
+        "partial": 395
+      },
+      "presence": {
+        "alias": 27,
+        "none": 367,
+        "exact": 1
+      }
+    },
+    {
+      "domain": "deities",
+      "sourceDocuments": 1,
+      "canonicalSourceDocuments": 0,
+      "canonicalEntries": 38,
+      "aggregateExpandedEntries": 38,
+      "aggregateOnlyDocuments": 1,
+      "referenceOnlySourceDocuments": 0,
+      "excludedDocuments": 0,
+      "bytes": 145670,
+      "subdivisions": {
+        "root": 38
+      },
+      "sourceQuality": {
+        "complete": 38
+      },
+      "presence": {
+        "unresolved": 38
+      }
+    },
+    {
+      "domain": "rules",
+      "sourceDocuments": 250,
+      "canonicalSourceDocuments": 250,
+      "canonicalEntries": 250,
+      "aggregateExpandedEntries": 0,
+      "aggregateOnlyDocuments": 0,
+      "referenceOnlySourceDocuments": 0,
+      "excludedDocuments": 0,
+      "bytes": 4453475,
+      "subdivisions": {
+        "actions": 35,
+        "basics": 13,
+        "combat": 19,
+        "conditions": 2,
+        "creatures": 3,
+        "divine": 3,
+        "dm_aids": 10,
+        "environment": 8,
+        "epic": 2,
+        "equipment": 4,
+        "feats": 1,
+        "injury-and-death": 11,
+        "magic": 10,
+        "movement-and-exploration": 10,
+        "root": 5,
+        "skills": 41,
+        "special-abilities": 35,
+        "variant-rules": 38
+      },
+      "sourceQuality": {
+        "complete": 168,
+        "partial": 82
+      },
+      "presence": {
+        "unresolved": 250
+      }
+    }
+  ],
+  "totalCanonicalEntries": 9473,
+  "totalReverseGameOnlyArtifacts": 311,
+  "totalCampaignActorEvidenceRecords": 802,
+  "runtimeFingerprint": "35bcf002067311aea196cea11fe3f8a54f2b3afe1d0170b655e53fe0642baae5"
+}

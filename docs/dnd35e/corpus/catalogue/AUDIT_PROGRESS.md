@@ -1,0 +1,1126 @@
+# D&D 3.5e Corpus Catalogue Audit Progress
+
+> Live execution tracker for the incremental full-entry compendium/rules catalogue audit.
+> Update this file after every completed work unit. `docs/implementation_plan.md` is explicitly out of scope and must not be modified.
+
+## Objective
+
+Audit every canonical compendium and rules entry, determine its current implementation/readiness state, identify missing Console/Cartridge/Tier 3 primitives, and regenerate the catalogue with accurate evidence while making future audits incremental through source and runtime lineage.
+
+## Guardrails
+
+- Inventory every canonical entry, including unchanged entries.
+- Manually review every new, changed, or legacy-unverified entry.
+- Reuse unchanged assessments only when source lineage and relevant runtime/primitive lineage are both valid.
+- Never infer implemented parity from a same-named artifact, schema field, tag, or runtime case alone.
+- Keep canonical source extracts separate from raw `sources/` material.
+- Route recurring mechanics through canonical SPOCs; do not propose parallel pipelines.
+- Do not modify `docs/implementation_plan.md`.
+- Do not commit or push unless explicitly requested.
+
+## Status vocabulary
+
+| Status | Meaning |
+| :--- | :--- |
+| Not started | Workstream has not begun. |
+| In progress | Workstream is actively being researched or generated. |
+| Blocked | Work cannot proceed; blocker and owner are recorded. |
+| Complete | Workstream outputs and validation gates are satisfied. |
+
+## Workstream tracker
+
+| ID | Workstream | Status | Owner | Output | Acceptance gate | Notes |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| W0 | Audit contract, entry schema, stable IDs | Complete | Integrator | Audit ledger schema and contract | Every canonical source has one deterministic disposition | `AUDIT_CONTRACT.md` created; stable IDs, evidence rules, cache invalidation, tier ownership, and parallel boundaries defined |
+| W1 | Canonical inventory and source-quality profile | Complete | Inventory lane | Domain inventories and raw-source exclusions | Counts reconcile with filesystem | Deterministic generator and domain-specific classifiers implemented; race/deity aggregate boundaries corrected; registry matching is domain-scoped |
+| W2 | Git/source lineage bootstrap | Complete | Lineage lane | Source hashes, aliases, changed/new/retired classifications | Every canonical source has auditable lineage | Git blob parser fixed to unquoted NUL output; 9,473 records now carry tracked Git blob lineage; stable IDs use content-derived source qualifiers/provenance, not paths |
+| W3 | Console primitive registry | Complete | Primitive lane | Console primitive families and gaps | Each family names SPOC, state/schema, runtime entry points, evidence, limits | 164 Console primitive families merged and validated; 103 Console primitive gaps merged into `gaps-console.jsonl`; gap backlog consolidation remains W15 |
+| W4 | Cartridge primitive registry | Complete | Primitive lane | Cartridge primitive families and gaps | Each family names SPOC, schema, runtime entry points, evidence, limits | 37 families (12 complete, 25 partial) and 28 cartridge gaps; all cited paths/symbols/test titles/gap references and normalized fingerprints validated; stale psionic live-pipeline blocker removed |
+| W5 | Rules-domain audit | In progress | Rules lane | Per-entry rule assessments and catalogue partitions | Every new/changed/legacy-unverified rule reviewed | `actions`, `magic/divine/creatures/conditions/equipment`, `basics/environment`, `special-abilities`, `combat/movement/injury-and-death/root`, `dm_aids`, and `variant-rules` lanes applied (209 rows); the 41-row `skills` domain is being reviewed in 10-row chunks after repeated large-patch failures |
+| W6 | Feat-domain audit | In progress | Feats lanes A-I | Per-entry feat assessments and catalogue partitions | Every new/changed/legacy-unverified feat reviewed | Feats lanes A-E applied 1165/1966 rows; four further disjoint pending-slice partitions are running |
+| W7 | Item-domain audit | Complete | Items lanes A/B1/B2/B2a | Per-entry item assessments and catalogue partitions | Every new/changed/legacy-unverified item reviewed | All 405 item rows applied; parity claims were not inferred from same-name artifacts |
+| W8 | Psionic-domain audit | Complete | Psionics lane | Per-entry power assessments and catalogue partitions | Every new/changed/legacy-unverified power reviewed | Lanes A and B applied all 430 rows; readiness: composition-required 357, cartridge-primitive-missing 25, authorable-now 26, declared-only 10, verified-implemented 6, console-primitive-missing 5, reference-only 1 |
+| W9 | Spell-domain audit | In progress | Spells lane | Per-entry spell assessments and catalogue partitions | Every new/changed/legacy-unverified spell reviewed | First spell lane launched for indexes 0..232 of 4,654 spells; additional bounded lanes will follow as child slots free |
+| W10 | Class/race/deity-domain audits | In progress | Content lane | Per-entry class/race/deity assessments | Every new/changed/legacy-unverified entry reviewed | Race lanes complete (395/395); deity lane complete (38/38); base-class lane applied 55/360 rows; a pending-class lane is running for the first 233 remaining rows |
+| W11 | Monster/template-domain audit | Complete | Creature lanes A-E | Source-quality and per-entry monster/template assessments | Sparse stubs remain source blocked | All 975 monster/template rows applied as source-blocked; no implementation parity was claimed |
+| W12 | Variant/divine/epic/DM-aid/environment/skills audits | Not started | Rules lane | Remaining domain assessments | Every new/changed/legacy-unverified entry reviewed | |
+| W13 | Reverse game/campaign gaps | Complete | Integrator | Refreshed reverse catalogue | Reverse counts reconcile with live registries | Deterministic `reverse-gaps.jsonl` and `REVERSE_GAPS.md` validate 311 game-only artifacts; campaign-actor evidence records 802 actors with exact ID matching only |
+| W14 | Shared catalogue integration | Not started | Integrator | README, GAME_CONTENT, RULES_CORPUS, RULES_AND_PRIMITIVES, domain indexes | Counts, links, evidence, and readiness all validate | |
+| W15 | Primitive-gap consolidation and implementation batches | In progress | Integrator | Gap register and grouped implementation-ready backlog | Every gap names tier, SPOC, dependents, tests | Cartridge gap register exists and validates; all 20 gaps consolidated in `audit/GAP_BACKLOG.md` into 7 dependency-ordered batches; 103 Console gaps are merged and appended as Batches 8-11; global/domain-linked Console gaps still depend on remaining domain audits |
+| W16 | Final validation | Not started | Integrator | Validation report | Zero broken canonical links; zero unsupported readiness claims | |
+
+## Wave plan
+
+| Wave | Parallel lanes | Entry condition | Exit condition |
+| :--- | :--- | :--- | :--- |
+| 0 | Inventory, lineage, audit contract | Plan approved | Counts and dispositions reconcile |
+| 1 | Console registry, Cartridge registry, rules pilot, feat pilot | W0-W2 stable | Pilot rubric and schemas calibrated |
+| 2 | Feats, items, psionics, spells, core rules | Pilot accepted | Independent domain partitions complete |
+| 3 | Classes/races/deities and remaining rules | Required Wave 2 mappings stable | Dependent domain assessments complete |
+| 4 | Monsters/templates | Source-quality classification complete | Creature assessments complete |
+| 5 | Reverse gaps, shared integration, gap consolidation | Domain lanes complete | Final catalogue validates |
+
+## Readiness rubric
+
+| Readiness | Definition |
+| :--- | :--- |
+| Not reviewed | Workflow-only generated placeholder; must not appear in a published domain catalogue. |
+| Verified implemented | Correct artifact and runtime path exist with relevant live-pipeline test evidence. |
+| Declared only | Artifact or mechanical fields exist, but semantic/runtime parity is unverified. |
+| Authorable now | Existing schemas and resolvers support the mechanic through declarative authoring plus tests. |
+| Composition required | Existing primitives exist, but new orchestration or lifecycle wiring is required. |
+| Cartridge primitive missing | A D&D-specific formula, resolver, progression, or rules hook is absent. |
+| Console primitive missing | A reusable engine capability is absent. |
+| Source blocked | Source is incomplete, contaminated, ambiguous, or insufficiently structured. |
+| Reference only / N/A | Prose, advice, duplicate text, or presentation rather than a separate mechanic. |
+
+## Cache invalidation rules
+
+| Condition | Required action |
+| :--- | :--- |
+| No previous audit record | Full per-entry review |
+| Source blob changed | Full per-entry review |
+| Path changed, blob unchanged | Update aliases; reuse review |
+| Source quality/completeness changed | Full per-entry review |
+| Game artifact changed | Refresh match and mechanical evidence; targeted review when needed |
+| Relevant Console/Cartridge primitive changed | Invalidate affected mechanic family |
+| Source and relevant runtime fingerprints unchanged | Reuse assessment; refresh generated counts, links, and matches |
+
+## Shared-file ownership
+
+| Artifact | Owner during parallel audit |
+| :--- | :--- |
+| `README.md` | Integrator |
+| `GAME_CONTENT.md` | Integrator |
+| `RULES_CORPUS.md` | Integrator |
+| `RULES_AND_PRIMITIVES.md` | Integrator |
+| Domain catalogue partitions | Respective domain lane |
+| Primitive-family records | Respective primitive lane |
+| `AUDIT_PROGRESS.md` | Integrator |
+
+## Progress log
+
+### 2026-12-02 — Execution initialized
+
+- Approved scope: canonical compendium + rules corpus; campaign data is evidence/reverse-gap material, not a separate source corpus.
+- Audit depth: incremental full-entry review with source/runtime invalidation.
+- Execution order: staged parallel waves with a single shared-file integrator.
+- Guardrail: `docs/implementation_plan.md` must remain untouched.
+- W0 complete: created `AUDIT_CONTRACT.md` with domain partitions, stable entry IDs, JSONL record schemas, evidence/readiness rules, primitive/gap records, lineage invalidation, tier ownership, parallel ownership, and domain completion gates.
+- W1 in progress: preliminary deterministic inventory generated (9,084 provisional source-file records). Preliminary counts exposed boundary and classifier corrections required before publication: `_source/` aggregates and overview READMEs must be excluded; Git blob parsing must be fixed; aggregate race/deity files need entry-level expansion; domain-specific quality profiles are required; variant rules belong to the `rules` subdivision.
+- Research record complete: created `AUDIT_RESEARCH.md` with the existing-primitives/fragmentation audit, SPOC reuse table, three-tier placement heuristic, declarative-purity/anti-hardcoding audit, Cascading Effects Matrix, lineage bootstrap conclusion, and validation design. `docs/implementation_plan.md` remains deliberately untouched because another agent owns it.
+- W1/W2 implementation pass: added `scripts/audit-dnd35e-corpus.ts` plus focused source-inventory, registry-index, and schema modules. Corrected Git `ls-files -s` blob parsing, replaced generic source quality with domain-specific profiles, excluded raw/class-list/`_source`/navigation material, expanded aggregate race and deity entries, and retained only canonical individual feat files.
+- First regenerated ledger validation: 9,448 unique entry IDs with no collisions; 9,447 entries have tracked Git blob lineage. Provisional domain entry counts are classes 360, spells 4,654, feats 1,966, items 405, psionics 430, monsters 975, races 395, deities 13 (parser correction pending to 38), rules 250. These remain unpublished review workspaces.
+- Reconciled source boundary: the spell count excludes `spells/README.md`; the old catalogue count of 4,655 included that navigation README. The race aggregate contains 382 names in “By Subraces” and 347 in “By Book,” with a 395-name union. The deity table of contents and rank headers agree on 38 named deity records.
+- Aggregate feat reconciliation: 40 source-book aggregate pages contain 1,833 headings; every heading already has a canonical individual feat file, so no aggregate-only feat option is being counted.
+- Next: correct race/deity aggregate parsing, align generated record fields with `AUDIT_CONTRACT.md`, split the extractor to remain under the project’s file-size convention, regenerate and reconcile the W1/W2 baseline, then build W3/W4 primitive registries.
+
+### 2026-12-02 — W1/W2 baseline corrected and validated
+
+- Canonical inventory now produces **9,473 entries**: classes 360, spells 4,654, feats 1,966, items 405, psionics 430, monsters 975, races 395, deities 38, rules 250.
+- Race extraction now records the 395-name union of `RACES (By Subraces)` and `RACES (By Book)` instead of skipping legacy `.html` bullets; missing linked descriptions are recorded as source-quality limitations, not silently dropped.
+- Deity extraction now produces 38 named records after accepting both source spellings (`Diety` and `Deity`), `Demigod`, and `Demon Lord`.
+- Generated entry records now carry `sourceAliases`, `sourceQualifier`, `sourceProvenance`, and `limitations` as required by `AUDIT_CONTRACT.md`; stale `variant-rules.jsonl` was removed because variant rules are a `rules` subdivision.
+- Artifact lookup is domain-scoped: `psionics` can no longer match a same-named feat, and `rules`/`deities` without a direct live registry are assessed as `unresolved` rather than false `none`/`exact` matches.
+- Duplicate feat variants are qualified from content (`sourceQualifier` plus `sourceProvenance`), for example Monster Manual III and Monster Manual IIII/Craft Construct no longer collapse into one ID; the generator now fails on duplicate IDs and duplicate unqualified titles.
+- Git lineage uses `git ls-files -s -z`, so non-ASCII tracked paths such as `Déjà_Vu.md` receive blob IDs; validation reports 0 blobless records.
+- Invalid item matching was removed: 398 unrelated item rows had falsely resolved to the Amulet of Mighty Fists family. Item matching is now exact or explicit documented alias only.
+- Baseline validation passed: 9,473 rows, 9,473 unique IDs, 0 duplicate IDs, 0 schema gaps, and inventory totals exactly match row counts.
+- Existing `primitives-cartridge.jsonl` contains 37 unique Cartridge primitive-family records and is being retained for W4 review; it is not a domain ledger and is excluded from domain count validation.
+- Current artifact candidate counts are deterministic matching only, not readiness parity claims: spells 272 exact/3 alias, feats 176 exact, psionics 16 exact, races 1 exact/14 alias, classes 24 exact, monsters 64 exact, items 6 exact/2 alias.
+- Next: build W3 Console primitive registry and reconcile W4 Cartridge records against contract evidence before launching readiness lanes.
+
+### 2026-12-02 — W4 Cartridge primitive lane complete and validated
+
+- W4 emitted 37 Cartridge primitive-family records: 18 complete and 19 partial support states, with 20 implementation-ready cartridge gaps.
+- Every cited primitive SPOC, schema path, test title, dependent entry, primitive-to-gap reference, and runtime fingerprint was mechanically validated. Corrections were made during validation:
+  - `getIterativeBABSequence` corrected to the live exported `getIterativeBabSequence`.
+  - `DnD35ImmediateSpellReactionSchema` moved from the cited `effect_system.types.ts` to its actual `spell_system.types.ts` owning file.
+  - One trade-price test title corrected from paraphrase to the exact live test title.
+  - Stale rest recovery reference corrected from nonexistent `resolveRestRecovery` to `applyEightHourRestToActor`.
+- Primitive-family fingerprints were recomputed from the governing SPOC/schema files. The contract now defines the normalized derivation: sorted unique `.ts`/`.json` paths from `spoc` and `schemas`, falling back to `runtimeEntryPoints`, hashed as path + NUL + content + NUL with a `sha256:` prefix.
+- Five highest-priority cartridge gaps: ranged attack/range/ammunition pipeline, D&D action taxonomy orchestrator, psionic live-pipeline verification and PLA augmentation selection, concentration maintenance damage integration, and spell material/focus inventory enforcement.
+- `gaps-cartridge.jsonl` contains 20 gap records with concrete affected families, affected entry IDs, existing SPOCs to extend, schema/state changes, required live tests, save/UI impact, and suggested implementation batches.
+
+### 2026-12-02 — Titles, race/item aliases, and deterministic reverse gaps added
+
+- Domain ledgers now carry the canonical `title`; the contract and generator were updated, then all 9,473 rows revalidated with 0 schema gaps, 0 blobless rows, and 0 duplicate IDs.
+- Added 13 explicit plural-form race aliases such as `Ogres` → `ogre` and `Hill Giants` → `hill_giant`; no fuzzy matching was introduced. This distinction is a deterministic alias, not an inferred same-name match.
+- Added deterministic item related-family matching for enhancement/packaging qualifiers such as `+1 Longsword` and `Acid (Flask)`. This is `related`, never `exact`.
+- Added a deterministic reverse-gap ledger: every live registry artifact with zero exact/alias/related source matches is emitted as `game-only`, and every row keeps registry namespacing so duplicate IDs across registries are not collapsed.
+- Current reverse-gap baseline: 311 game-only artifacts — items 226, races 28, domains 22, spells 19, classes 7, templates 7, feats 2. Campaign-actor evidence and catalogue publication remain separate W13 work.
+- `inventory.json` now reports both `totalCanonicalEntries: 9473` and `totalReverseGameOnlyArtifacts: 311`; reverse-gap rows all validate against existing artifact paths and have no domain-ledger match.
+- Next: complete W3 Console primitive records, then begin per-entry readiness audits with the audited primitive/gap registers as evidence.
+
+### 2026-12-02 — Review lineage and reusable audit validation added
+
+- The generator now preserves completed manual reviews across deterministic regeneration. A row is reused only when its source quality, current source blob, and reviewed runtime lineage are valid.
+- `reviewedRuntimeFingerprint` is interpreted as either the current whole-audit runtime fingerprint or a sorted, comma-separated list of governing primitive-family fingerprints. The contract was updated and the generator loads `primitives-*.jsonl` fingerprints before merging.
+- Pending rows remain strictly placeholder rows: `not-reviewed`, low confidence, no evidence, no gap dependencies, and no review lineage. A source quality or blob change, or a stale/unknown fingerprint, resets the row instead of carrying an unsupported claim forward.
+- Added `scripts/validate-audit-catalogue.ts`. It validates unique IDs, schema, source/artifact paths, presence rules, pending/completed evidence constraints, primitive gap references, reverse-gap isolation, and inventory manifest totals.
+- Current validation passes: 9,473 domain entries, 9,473 unique IDs, 37 known primitive fingerprints, and 311 reverse game-only artifacts.
+
+### 2026-12-02 — Campaign actor reverse-gap evidence added
+
+- Inventory manifest includes `totalCampaignActorEvidenceRecords: 802`.
+- Classification is deterministic and exact-ID-only: `campaign-only` 710, `canonical-and-ruleset` 75, `ruleset-artifact` 17, `canonical-source-backed` 0.
+- Per-campaign actor counts: megacampaign 677, realms-of-shroudgarde 57, shroudgarde 32, default 18, dnd35e-crypt 18.
+- These actors are evidence only; they are not used to prove generic monster or rules parity.
+
+### 2026-12-02 — Cartridge gaps consolidated into implementation batches
+
+- Created `audit/GAP_BACKLOG.md` with 7 dependency-ordered Cartridge batches: live attack-routine completion, spellcasting/concentration completion, creature advancement/template matrices, actor maintenance/condition integration, semantic completeness/live evidence, psionic runtime completion, and declarative purity remediation.
+- The backlog includes all 20 validated gap IDs exactly once, with a coverage check against `gaps-cartridge.jsonl`.
+- Each batch states shared SPOC reuse, dependency order, and completion gates; every gap still retains its implementation-ready register fields (existing SPOC, schema/state changes, save/UI impact, required tests, affected entries).
+
+### 2026-12-02 — Parallel domain-lane patch workflow and regression baseline
+
+- Added a review-patch path to avoid multiple domain lanes writing the same generated ledger concurrently.
+- A lane patch is review-only: `entryId`, `mechanicFamilies`, `readiness`, `reviewedSourceBlob`, `reviewedRuntimeFingerprint`, `primitiveGapIds`, `evidence`, `confidence`, and `reviewStatus`.
+- Added `scripts/apply-audit-lane-patch.ts`; the applier refuses unknown entry IDs and malformed source-blob lineage rather than silently applying invalid claims.
+- The contract now documents domain-lane patch ownership and the generated-field immutability rule.
+- Full regression baseline: `bun test` passes with 663 tests, 0 failures, and 11,527 assertions.
+
+### 2026-12-02 — Reverse gap catalogue completed
+
+- Validated 311 registry-namespaced live artifacts with zero canonical source matches across all domain ledgers.
+- Registry totals: items 226, races 28, domains 22, spells 19, classes 7, templates 7, feats 2, psionic powers 0.
+- Created `audit/REVERSE_GAPS.md` as the human-readable reverse catalogue and linked the exhaustive JSONL ledgers.
+- Race and plural source-name reconciliation was preserved; no fuzzy matching was introduced.
+- Campaign-actor evidence was included as evidence only: 802 actors, with classification counts 710 campaign-only, 75 canonical-and-ruleset, 17 ruleset-artifact, and 0 canonical-source-backed.
+- Added `audit/VALIDATION.md` to record deterministic validation commands and current audit baselines.
+
+### 2026-12-02 — Production build and parity validation pass
+
+- `bun run build` completed successfully. The only build output warning is the Vite advisory about chunks larger than 500 kB after minification; it did not fail the build.
+- `bun run scripts/run-validator.ts` completed successfully: 5 campaigns, 0 errors, 0 warnings; 1,031 ruleset files, 655 SSOT source files, shared sprite packs, ai-prompt-kit mirror, and ruleset disk parity all passed.
+- `bun run lint:deadcode` completed successfully with exit code 0.
+
+### 2026-12-02 — W3 Console workflow completed; persisted-registry re-emission started
+
+- The broad W3 Console workflow completed with 12 partitions, but its final returned JSON exceeded the readable output limit, so it could not be integrated wholesale.
+- Console primitive lanes now write partition JSONL files directly under `docs/dnd35e/corpus/catalogue/audit/console-primitives/`: core, spatial, actor, simulation, and interface/tooling.
+- The audit validator now mechanically validates every `primitives-*.jsonl` and `gaps-*.jsonl` family/gap record: required enum fields, string arrays, referenced source/test paths, duplicate IDs, runtime fingerprint shape, supported complete families requiring test evidence, and gap affected entry IDs existing in domain ledgers.
+- Existing Cartridge validation still passes: 9,473 domain rows, 9,473 unique IDs, 311 reverse game-only artifacts, 802 campaign actor evidence records, 37 known primitive fingerprints.
+
+### 2026-12-02 — Console partitions validating incrementally
+
+- Current Console partition state: 14 JSONL files, 83 unique `console:` primitive families; support states are 26 complete and 57 partial.
+- All current partition rows satisfy the contract field set, tier/review status, complete/missing capability invariants, duplicate-ID checks, and real-path checks for `spoc`, `schemas`, `runtimeEntryPoints`, and `testEvidence`.
+- The primitive-family fingerprint derivation now includes `.tsx` sources, so Console UI primitives can be fingerprinted; Cartridge fingerprints were recomputed and validated with unchanged game source.
+- Final `primitives-console.jsonl` will be produced only after every partition lane finishes, using `scripts/merge-console-primitives.ts`.
+
+### 2026-12-02 — Console primitive ledger merged
+
+- All Console partition lanes finished. Final merge produced `primitives-console.jsonl` with 164 unique `console:` primitive families: 71 complete and 93 partial.
+- The merged Console ledger passed full validation; primitive families are now 201 (37 Cartridge + 164 Console), with 198 live primitive fingerprints validated.
+- Audit-owned scripts were formatted with Prettier; they had fallen outside the package `format:check` glob. Type checking and catalogue validation passed unchanged afterward.
+- Console gap lanes are authoring `gaps-console.jsonl` under the new `audit/console-gaps/` partition contract; `scripts/merge-console-gaps.ts` is in place and type-checked.
+
+### 2026-12-02 — Exact primitive test-reference validation
+
+- `scripts/validate-audit-catalogue/test_references.ts` now mechanically requires every primitive `testEvidence` entry to cite `path::exact test title`, optionally followed by an integrator note.
+- The validator verifies the exact title (and, when present, the note-separated title portion) exists in the cited test file. Existing Cartridge ledger rows pass after allowing the note form.
+- Console simulation partitions completed with 45 families; remaining four actor/spatial title mismatches were routed back to their owning lanes.
+- Strict script typing was audited with `bun run lint:scripts`; all audit-owned modules (`scripts/audit-dnd35e-corpus*`, `scripts/validate-audit-catalogue.ts`, `scripts/apply-audit-lane-patch.ts`) now pass, while remaining unrelated pre-existing data-importer failures are outside this corpus work.
+- After those script fixes, the generator and validator were re-run with unchanged baselines: 9,473 domain rows, 9,473 unique IDs, 311 reverse game-only artifacts, 802 campaign actor evidence records, and 37 known primitive fingerprints.
+- W5 readiness review started with review-only lane patches:
+  - `rules-actions`: 35-row bounded pilot.
+  - `rules-combat-movement`: 45-row scoped lane.
+  - `rules-magic-divine`: 22-row scoped lane.
+  - `rules-basics-environment`: 24-row scoped lane.
+- Lanes must produce only review fields, preserve source-runtime lineage, and omit rows they cannot responsibly review rather than fabricate readiness claims.
+
+### 2026-12-02 — Rules action pilot applied and validated
+
+- The bounded `rules:actions` lane produced a 35-row review-only patch; no shared ledger was edited until the patch validated.
+- Lane evidence was normalized to the contract’s string-array `evidence` field without changing evidence text.
+- Applied with `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Action-row readiness: `composition-required` 19, `cartridge-primitive-missing` 10, `reference-only` 4, `verified-implemented` 2; `reviewStatus` is `complete` for all 35.
+- Verified rows cite exact live test titles; no `verified-implemented` row lacks a concrete exact test title.
+- Remaining rules rows: 215 `not-reviewed`.
+- Full regression still passes after applying the patch: `bun test` — 663 tests, 0 failures, 11,527 assertions.
+- Fingerprint integrity correction: recomputing Cartridge primitive fingerprints exposed 11 stale family fingerprints recorded in W4. The governing game source files were unchanged, so the 11 affected `rules:actions` lineage values were normalized to the recomputed fingerprints and the patch artifact was normalized with them; evidence, readiness, and confidence were preserved. Validation then passed.
+
+### 2026-12-02 — Audit validator split
+
+- `scripts/validate-audit-catalogue.ts` is now orchestration only.
+- Focused modules added under `scripts/validate-audit-catalogue/`: `paths.ts`, `jsonl.ts`, `domain_entries.ts`, `campaign_actor_records.ts`, and `reverse_gap_records.ts`.
+- The refactor preserved validation semantics; `bun x tsc --noEmit`, script type checks, and `bun run scripts/validate-audit-catalogue.ts` all passed with the previous audit totals.
+
+### 2026-12-02 — Rules magic/divine/material lane applied
+
+- The 22-row `rules:magic/divine/creatures/conditions/equipment` lane validated and was applied through `scripts/apply-audit-lane-patch.ts`.
+- Readiness for that lane: `verified-implemented` 5, `composition-required` 8, `declared-only` 5, `reference-only` 2, `source-blocked` 2.
+- The lane explicitly avoided over-claiming `verified-implemented` for trade economics: `src/utils/trade.ts#BASE_SELL_TO_SHOP_MULTIPLIER` is `0.25`, so the SRD half-price sale rule is not satisfied.
+- Domain cumulative totals: 57 of 250 rules rows complete; remaining `not-reviewed` 193; domain readiness now includes 7 verified rows and 2 `source-blocked` rows.
+- Cross-lane blocker recorded: no live concentration maintenance state exists, so `cartridge:concentration-maintenance-damage-pipeline` blocks the broader magic lane.
+
+### 2026-12-02 — Rules basics/environment and special-abilities lanes applied
+
+- `rules-basics-environment` lane: 24 rows validated and applied. Readiness: `verified-implemented` 6, `composition-required` 15, `reference-only` 3. The lane initially used ad-hoc `mechanicFamilies` slugs; it was corrected to real `primitives-cartridge.jsonl` family IDs with exact current fingerprints or the global fingerprint only for rows with no governing cartridge family.
+- `rules-special-abilities` lane: 35 rows validated and applied. Readiness: `verified-implemented` 5, `composition-required` 28, `declared-only` 2. Every row cites a governing cartridge family and exact current fingerprints.
+- Cumulative rules-domain totals after these two lanes: 116 of 250 rows complete; 134 rows pending across `combat/movement`, `skills`, `variant-rules`, and `dm_aids`.
+- Cross-domain correction identified: the special-abilities lane found two Cartridge primitive records whose test-evidence/limits appeared stale versus live code (`magic:psionic-manifestation` and `combat:special-attacks-breath`), because live psionic and dragon breath tests exist. They were then corrected in the following section.
+
+### 2026-12-02 — Stale Cartridge primitive records corrected
+
+- `magic:psionic-manifestation` was `partial` with an empty `testEvidence` and a false “no live test” limitation. It now cites the live `executePsionicPower` tests in `tests/dnd35e/magic/psionics_engine_and_ui.test.tsx`, has no missing capability, and is `complete`.
+- `combat:special-attacks-breath` had a false “no live breath test” limitation. It now cites the live dragon breath SPOC test and retains the real blocker `cartridge:generic-special-attack-effect-units`; support remains `partial`.
+- The exact-title validator caught and forced correction of the breath test title. All Cartridge fingerprints were recomputed, and `bun run scripts/validate-audit-catalogue.ts` passed.
+
+### 2026-12-02 — Rules combat/movement/injury-and-death/root lane applied
+
+- `rules-combat-movement.jsonl` (45 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `verified-implemented` 18, `composition-required` 20, `reference-only` 6, `declared-only` 1.
+- Deterministic negative findings retained by that lane include: no initiative ordering, attacks of opportunity filtered but never executed, massive-damage threshold dead, temporary HP not read by damage, nonlethal damage has no writer, cover bonuses inert, and rest healing bypassing the healing SPOC.
+- Its note that `combat:special-attacks-breath` had empty test evidence was based on a stale snapshot; that primitive record already cites the live dragon breath SPOC test and still retains `cartridge:generic-special-attack-effect-units`.
+
+### 2026-12-02 — Rules DM Aids lane applied
+
+- `rules-dm-aids.jsonl` (10 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `verified-implemented` 1, `reference-only` 8, `source-blocked` 1.
+- `rules:toolspointbuycalc` is verified with explicit medium-confidence limitations; `rules:toolsencountercalc` is source-blocked because its canonical page is front-matter only.
+- Cumulative rules-domain totals after these two lanes: 171 of 250 rows complete; 79 rows pending (`skills` 41, `variant-rules` 38).
+
+### 2026-12-02 — Console gap partitions normalized to canonical enum
+
+- Console gap partition lanes A and B are complete (34 + 34 rows). A third partition lane is authoring the remaining IDs.
+- The lane task spec incorrectly allowed `uiEditorImpact: additive`; the canonical contract allows only `none | optional | required | unknown`.
+- Partition A's 19 `additive` rows and partition B's 5 `additive` rows were normalized to `optional` before merge.
+- The active partition lane was steered to use the canonical `uiEditorImpact` enum.
+- `scripts/merge-console-gaps.ts` was strengthened so each gap record's `affectedFamilies` must equal the exact primitive families that declare that missing capability. A dry-run over partitions A/B validated 68/68 records with 0 errors and confirmed 35 remaining Console gap IDs still unassigned.
+- Partition C completed with the remaining 35 gaps. All 103 Console gap records were merged into `gaps-console.jsonl`; validation initially failed only because the gap validator incorrectly required non-empty `affectedEntryIds` for primitive-level gaps. The contract, validator, and merge semantics now allow empty `affectedEntryIds` when `affectedFamilies` is non-empty and every domain-linkable entry is absent. Validation then passed: 201 primitive families, 122 primitive gaps, 198 validated fingerprints.
+- The 103 Console gaps were relabelled from lane partition names into four semantic implementation batches and appended to `GAP_BACKLOG.md` as Batches 10–13: 19 declarative config/schema gaps, 39 simulation/lifecycle gaps, 2 UI/tooling/persistence gaps, and 43 live test/verification gaps. All 103 Console gap IDs are listed in the backlog.
+
+### 2026-12-03 — Cartridge psionic live-pipeline blocker removed
+
+- The live psionic manifestation tests recorded in `magic:psionic-manifestation` invalidate the old `cartridge:psionic-live-pipeline-verification` gap.
+- `magic:psionic-augmentation` retains only `cartridge:psionic-pla-augmentation-selection`; its stale live-pipeline limitation was removed.
+- `gaps-cartridge.jsonl` now has 19 records; `GAP_BACKLOG.md` Batch 6 now covers explicit PLA augmentation selection plus live evidence for that path.
+- A new mechanical check rejects `complete` primitive families that still declare missing capabilities.
+
+### 2026-12-03 — Cartridge complete-family contract violations corrected
+
+- `skills:skill-checks` and `live:cartridge-hooks` were recorded as `complete` while still naming missing capabilities. They are now `partial`.
+- `live:cartridge-hooks` retains `cartridge:divine-pool-live-turning-verification`; its psionic live-pipeline blocker was removed because psionics now has live evidence.
+- The bug that let these rows pass: validation required complete families to cite evidence and partial families to name missing capabilities, but did not reject complete families with missing capabilities. That check is now implemented and the catalogue still validates.
+- Current totals: 201 primitive families, 122 primitive gaps, 198 validated fingerprints.
+
+### 2026-12-03 — Race domain lanes applied
+
+- `races-a.jsonl` (197 rows) and `races-b.jsonl` (198 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Race readiness: `source-blocked` 374, `declared-only` 12, `reference-only` 9; no `verified-implemented` rows.
+- Both lanes recorded that the canonical corpus has only the aggregate `races.md` index and no linked legacy race description `.html` files, so no race-specific mechanics are available to verify. The 12 declared-only rows are live artifact declarations with parity explicitly unverified.
+
+### 2026-12-03 — Variant-rules lane applied
+
+- `rules-variant-rules.jsonl` (38 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required` 33, `reference-only` 3, `authorable-now` 2; no `verified-implemented` rows.
+- Several pages contain live sub-variants, but none of the full pages could be `verified-implemented`: the action-point pool is live but the UA die ladder and point-spend consumer diverge; `Whirling Frenzy` and `Spontaneous Domain Casting` are live-tested while the other class variants are absent; Fame/Infamy renown is a different numeric model from the UA reputation table.
+- Only one cartridge gap was cited: `cartridge:spell-material-focus-enforcement`.
+- Cumulative rules-domain totals after this lane: 209 of 250 rows complete; 41 `skills` rows remain pending.
+
+### 2026-12-03 — Deity lane applied
+
+- `deities.jsonl` patch (38 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `declared-only` 19, `authorable-now` 19; no `verified-implemented` rows.
+- The declared-only rows all carry DnD deity artifacts whose domain lists diverge from `gods.md`, especially omitted non-PHB source domains and added domains not in the source. The authorable-now rows are missing Tier 3 deity artifacts entirely and need no runtime change.
+- All 38 rows cite `divine:turning-domain-powers` and `progression:resource-pools-class-features` with their exact sorted fingerprint pair and no primitive gaps.
+
+### 2026-12-03 — Psionics lane B failed and was relaunched
+
+- The second psionics child finished with an empty closing message and emitted no `psionics-b.jsonl` patch file.
+- It was immediately relaunched for the same assigned slice (lexicographic indexes 215..429); no psionics rows have been applied yet.
+
+### 2026-12-03 — Action-point spend primitive gap added
+
+- The variant-rules lane found that `action_points` is hydrated and `rollActionPointBonus` exists, but no production caller spends an action point on a d20 roll and no source-aligned one-per-round guard is live.
+- The Cartridge `combat:action-economy` family now records `cartridge:action-point-spend-live-pipeline`; the new gap record captures the missing generic spend pipeline and the `unearthed_arcana` tier-ladder/guards needed by `rules:unearthedcombat`.
+- `rules:unearthedcombat` is now `cartridge-primitive-missing` and cites that new gap; its reproducible review-only patch was saved as `lane-patches/rules-unearthedcombat-action-points.jsonl`.
+- `GAP_BACKLOG.md` Batch 1 now includes the action-point spend pipeline, and validation passes with 123 total primitive gaps.
+
+### 2026-12-03 — Current domain coverage snapshot
+
+| Domain | Rows | Complete | Pending | Current readiness notes |
+| :--- | ---: | ---: | ---: | :--- |
+| Rules | 250 | 209 | 41 | `skills` is the only pending subdomain; action-point correction is applied. |
+| Races | 395 | 395 | 0 | 374 `source-blocked`, 12 `declared-only`, 9 `reference-only`; race-source defect is the blocker. |
+| Deities | 38 | 38 | 0 | 19 `declared-only`, 19 `authorable-now`; domain artifacts diverge from source or are absent. |
+| Items | 405 | 0 | 405 | Two bounded lanes are running. |
+| Psionics | 430 | 430 | 0 | Both lanes applied; verified rows are backed by live psionic-pipeline tests. |
+| Spells | 4,654 | 0 | 4,654 | First bounded lane launched. |
+| Feats | 1,966 | 1,165 | 801 | Lanes A-E applied; four further disjoint feats partitions are running for the next 801 pending rows |
+| Classes | 360 | 55 | 305 | Base-class lane applied; first pending-class lane is running. |
+| Monsters | 975 | 975 | 0 | All lanes applied; every canonical monster page is a sparse extracted stat-block stub |
+
+### 2026-12-03 — Psionics lane A applied and primitive-gap corrections
+
+- `psionics-a.jsonl` (215 rows) applied through `scripts/apply-audit-lane-patch.ts`; initial validation failed because ten `primitive-missing` rows carried no gap IDs.
+- The four Console-gated rows now cite `console:declarative-breath-configuration` or `console:multi-entity-displacement-transaction`; `crisisofbreath` no longer cites an unrelated Cartridge gap.
+- Four Cartridge gaps were added because the lane evidence named missing laws rather than existing action-taxonomy work: `cartridge:psionic-xp-cost-economy`, `cartridge:wish-like-effect-resolution`, `cartridge:psionic-permanence-trigger-release-economy`, and `cartridge:psionic-interplanar-resolution`.
+- `magic:psionic-manifestation` and `magic:spell-targeting` are now `partial` because those psionic systems have no current resolver owner; validation passes.
+- Psionics readiness after lane A: 215/430 rows complete, 215 pending. The reproducible row-level correction patch is saved as `lane-patches/psionics-a-gap-corrections.jsonl`.
+
+### 2026-12-03 — Base-class lane applied and alternate-class gaps added
+
+- `classes-base.jsonl` (55 rows) applied; validation initially failed for `binder`, `shadowcaster`, and `truenamer`.
+- Their deterministic “no vestige / mystery / utterance” findings are now backed by Cartridge gaps: `cartridge:pact-magic-vestige-binding-resolution`, `cartridge:shadow-mystery-binding-resolution`, and `cartridge:truename-utterance-recitation-resolution`.
+- `GAP_BACKLOG.md` now has Cartridge Batch 8 for alternate class magic primitives and Cartridge Batch 9 for psionic XP, plane, permanence, and wish-like resolution. The reproducible row-level correction patch is saved as `lane-patches/classes-alternate-magic-corrections.jsonl`.
+- Console gap batches were renumbered to 10–13 so all Cartridge batches stay ahead of them.
+
+### 2026-12-03 — Gap-register totals update
+
+- Cartridge primitive families: 37 total, `partial 23`, `complete 14`.
+- Cartridge gaps: 27 records; Console gaps: 103 records; total primitive gaps: 130.
+- Catalogue validation still passes with 9,473 domain entries, 9,473 unique IDs, 201 primitive families, 130 gaps, and 198 validated fingerprints.
+
+### 2026-12-03 — Rules/skills lane failed and was resumed
+
+- The rules/skills child failed before finishing; it left 41 rows on disk but lines 16–41 are invalid JSON and some rows are missing required evidence/fingerprint values.
+- The existing invalid patch has not been applied. The same lane was resumed with a stricter rewrite instruction: all 41 rows must parse, carry all 9 required fields, preserve exact source blobs/evidence/fingerprints, and report final readiness counts.
+- Rules-domain completion remains 209/250 until the repaired 41-row skills patch is applied.
+
+### 2026-12-03 — Monsters lane A applied
+
+- `monsters-a.jsonl` (233 rows, indexes 0..232) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `source-blocked` 233, `confidence: high` 233; no `verified-implemented` rows and no primitive-gap citations.
+- The lane confirmed that every canonical monster page in its slice is a sparse statblock stub with no ability scores, AC, HP, attacks, saves, skills, feats, or special qualities.
+- Ten same-name game artifacts in the slice were recorded as context-only evidence, not parity claims, matching the `races:aasimar` precedent and the W11 gate.
+- Monster coverage: 233/975 complete; 742 rows remain.
+
+### 2026-12-03 — Psionic domain lanes completed
+
+- `psionics-a.jsonl` (215 rows) and `psionics-b.jsonl` (215 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required` 357, `cartridge-primitive-missing` 25, `authorable-now` 26, `declared-only` 10, `verified-implemented` 6, `console-primitive-missing` 5, `reference-only` 1.
+- Verified rows all cite the live psionic pipeline tests in `tests/dnd35e/magic/psionics_engine_and_ui.test.tsx`.
+- The addendum confirms 41 rows were kept coherent after late gap creation: their `mechanicFamilies`, RUNTIME evidence, and `reviewedRuntimeFingerprint` were resynchronized to the final gaps.
+- Schema findings recorded for future primitive batching: psionic `areaShape` lacks line/cylinder/point-of-origin forms, PR formulas cannot express `base + manifester level` in the current field shape, `vigor` temporary HP, nonlethal damage flags, and undead-inversion healing are absent, and the manifesting-time enum rejects long preparation times.
+- Generator classification findings are recorded rather than treated as review blockers: replacement-character corruption is cosmetic mojibake, and missing `**Field:**` metadata is a bold-vs-plain Markdown artifact.
+
+### 2026-12-03 — Monsters lane B applied
+
+- `monsters-b.jsonl` (233 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `source-blocked` 233; no primitive families or gaps cited because the canonical pages are sparse statblock stubs with no mechanics to compare.
+- The lane preserved the same-name artifact trap: 21 exact-presence rows recorded artifact declarations as context-only evidence, never as implementation parity.
+- Monster coverage: 466/975 complete; 509 rows remain.
+
+### 2026-12-03 — Rules/skills lane failed again; staged rewrite started
+
+- The rules/skills child failed a second time while writing the full 41-row patch, after completing its research but before emitting a valid file.
+- It was resumed with a staged instruction: write only rows 0..20 first, then append rows 21..40 in a later turn. This reduces the output size per turn and avoids repeating the failed full-file emit.
+- The invalid patch remains unapplied. Rules-domain completion remains 209/250.
+
+### 2026-12-03 — Feats lane failed and was relaunched
+
+- The first feats lane failed before finishing and left no `feats-a.jsonl` patch file.
+- It was immediately relaunched for the same 233-row assignment with the instruction to write in sequential chunks if needed and to report only after all 233 rows pass a final JSON parse check.
+- Feat-domain coverage remains 0/1966.
+
+### 2026-12-03 — Items lane A applied
+
+- `items-a.jsonl` (203 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness after the resistance-gap correction: `composition-required` 120, `cartridge-primitive-missing` 18, `authorable-now` 33, `declared-only` 15, `reference-only` 9, `verified-implemented` 7, `console-primitive-missing` 1.
+- Live-verified rows are backed by exact-titled equipment tests; same-name artifacts and alias artifacts remained `declared-only` because no test compares them to the canonical item page.
+- Recorded findings include the `fortification_moderate = 75` value deviation from the SRD, the `darkvisionFt` schema-key mismatch on `goggles_of_night.json`, and the item-DAG energy-resistance projection hole.
+
+### 2026-12-03 — Equipped-item energy resistance gap added
+
+- Items lane A found that `energyResistances` are read for spell/status bundles but never projected from equipped items, leaving all armor energy-resistance/Cube/Frost Brand rows `composition-required` with no registered gap.
+- `cartridge:equipped-item-energy-resistance-dag-projection` was added; `inventory:equipment` and `state:stat-dag-projection` are now `partial`.
+- The 15 affected item rows are corrected to `cartridge-primitive-missing` in the final ledger; the reproducible patch is saved as `lane-patches/items-energy-resistance-corrections.jsonl`.
+- Gap-register totals: 28 Cartridge gaps, 103 Console gaps, 131 total primitive gaps.
+
+### 2026-12-03 — Monsters lane C applied
+
+- `monsters-c.jsonl` (233 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `source-blocked` 233; no primitive families or gaps cited because all assigned pages remain sparse statblock stubs with no mechanics.
+- The 15 exact-artifact rows in the slice were recorded as context-only evidence; several have no titled test reference at all, which the lane captured explicitly.
+- Monster coverage: 699/975 complete; 276 rows remain.
+
+### 2026-12-03 — Rules/skills lane restarted as small chunks
+
+- The repeated full/stage-1 skills runs kept failing while writing large JSON rows.
+- The old partial `rules-skills.jsonl` is still invalid and remains unapplied.
+- Skills review has been restarted as independent 10-row chunk lanes under `lane-patches/rules-skills-00-09.jsonl`, `rules-skills-10-19.jsonl`, etc. Each chunk uses the same 9-field review-only contract and exact source/blob/fingerprint rules.
+- Rules-domain completion remains 209/250 until all chunks are applied.
+
+### 2026-12-03 — Spells lane A applied
+
+- `spells-a.jsonl` (233 rows) applied through `scripts/apply-audit-lane-patch.ts`.
+- Readiness: `composition-required` 105, `authorable-now` 73, `cartridge-primitive-missing` 22, `source-blocked` 20, `declared-only` 11, `console-primitive-missing` 1, `reference-only` 1; no verified-implemented rows.
+- The lane honestly used `Schema-load test:` and `Effect-unit test:` prefixes rather than claiming live-pipeline parity from schema/effect-only tests.
+- Validation initially rejected all 233 rows because the lane stripped the `sha256:` prefix from cited-family fingerprints. A deterministic correction patch recomputed each row from its cited `mechanicFamilies` in canonical `sha256:` form; validation then passed.
+- Spell coverage: 233/4654 complete.
+
+### 2026-12-03 — Monsters lane D applied
+
+- `monsters-d.jsonl` (233 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `source-blocked` 233; no primitive families or gaps cited because all assigned pages remain sparse statblock stubs with no mechanics.
+- Monster coverage: 932/975 complete; 43 pending rows remain.
+
+### 2026-12-03 — Pending-class lane A applied
+
+- `classes-pending-a.jsonl` (233 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness in the applied slice: `composition-required` 199, `authorable-now` 12, `declared-only` 10, `verified-implemented` 9, `cartridge-primitive-missing` 2, `source-blocked` 1.
+- Verified rows cite live multiclass/builder tests; the 10 exact-artifact classes without live builder coverage stayed `declared-only`.
+- Combined class-domain readiness after application: `composition-required` 235, `authorable-now` 26, `declared-only` 11, `verified-implemented` 10, `cartridge-primitive-missing` 5, `source-blocked` 1; 72 class rows remain pending.
+
+### 2026-12-03 — Monster domain completed
+
+- `monsters-e.jsonl` (43 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `source-blocked` 43; no primitive families or gaps cited because all assigned pages remain sparse statblock stubs with no mechanics to compare.
+- The final exact-presence rows (`wolf`, `wraith`, `zombie`) were recorded as context-only evidence; their generated artifacts do not compare against the canonical stub.
+- Monster coverage: 975/975 complete; all 975 canonical monster/template rows are `source-blocked`.
+
+### 2026-12-03 — Skills chunk 10-19 applied
+
+- `rules-skills-10-19.jsonl` (10 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required` 8, `declared-only` 2.
+- The chunk separated live partial skill paths from missing canonical clauses and cited genuine gaps only where they were the blocker.
+- The stale invalid `rules-skills.jsonl` patch artifact was removed after switching to chunked lanes.
+- Rules-domain coverage: 219/250 complete; 31 skills rows remain.
+
+### 2026-12-03 — Skills chunk 0-9 applied
+
+- `rules-skills-00-09.jsonl` (10 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `verified-implemented` 6, `composition-required` 3, `declared-only` 1.
+- Live skill paths were accepted only when exact-titled live tests exercised the real resolver/verb; absent paths remained composition-required or declared-only.
+- Rules-domain coverage: 229/250 complete; 21 skills rows remain in active or final chunks.
+
+### 2026-12-03 — Items lane B failed and was split
+
+- The original items lane B failed before finishing and left no `items-b.jsonl` patch file.
+- The remaining 202 item rows were relaunched as two smaller partitions:
+  - `items-b-1.jsonl` for pending-only indexes 0..100.
+  - `items-b-2.jsonl` for pending-only indexes 101..201.
+- Item-domain coverage remains 203/405.
+
+### 2026-12-03 — Final standalone skills row applied
+
+- `rules-skills-40.jsonl` (`rules:useskill`) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required`, high confidence.
+- The lane found 83 declared Tier 3 skill action costs, but the live intent affordability pipeline still hardcharges every skill use as a standard action; the row cites `cartridge:action-taxonomy-orchestrator`.
+- Rules-domain coverage: 230/250 complete at the time the row was applied; the later 20-29 chunk subsequently reduced the remaining count to 10.
+
+### 2026-12-03 — Skills chunk 20-29 applied
+
+- `rules-skills-20-29.jsonl` (10 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required` 7, `declared-only` 3; no primitive gaps cited because no assigned row was primitive-missing.
+- Recorded findings include the absent `psicraft` Tier 3 declaration, the Ride artifact's contradictory armor-check-penalty value, and the Sleight of Hand artifact's extra/missing canonical modifiers.
+- Rules-domain coverage: 240/250 complete; 10 skills rows remain in the running final chunk.
+
+### 2026-12-03 — Rules/skills domain completed
+
+- `rules-skills-30-39.jsonl` (10 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required` 6, `verified-implemented` 3, `declared-only` 1.
+- Final skills findings recorded: Speak Language lacks language-knowledge runtime, Use Psionic Device has no declaration/runtime/test, and survival is declared-only with no runtime consumers.
+- The parallel skills chunks completed the domain after replacing the earlier failed single-patch approach.
+- Final rules-domain readiness: `composition-required` 147, `verified-implemented` 46, `reference-only` 26, `declared-only` 15, `cartridge-primitive-missing` 11, `source-blocked` 3, `authorable-now` 2.
+- Rules coverage: 250/250 complete.
+
+### 2026-12-03 — Spells lane B failed and was relaunched
+
+- The first spells lane B run failed near completion and left no `spells-b.jsonl` patch file.
+- It was relaunched for the same pending-only index 0..232 assignment with an explicit sequential-chunk fallback and a stricter live-pipeline evidence rule.
+- Spell-domain coverage remains 233/4654.
+
+### 2026-12-03 — Class domain completed
+
+- `classes-pending-b.jsonl` (72 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required` 293, `authorable-now` 30, `cartridge-primitive-missing` 12, `declared-only` 12, `verified-implemented` 12, `source-blocked` 1.
+- The two final live-verified rows are Sorcerer and Wizard; both cite the same live multiclass spellbook test through the real builder path.
+- The lane preserved several honest corrections: Fraz-Urb'luu alter reality duplicates wish, not miracle; the sorcerer/wizard artifacts omit the canonical `Profession (Wis)` skill; and shadowdancer remains declared-only because its live coverage is registry-load only.
+- Class coverage: 360/360 complete.
+
+### 2026-12-03 — Feats lane A applied
+
+- `feats-a.jsonl` (233 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required` 185, `authorable-now` 16, `source-blocked` 12, `declared-only` 11, `verified-implemented` 5, `cartridge-primitive-missing` 3, `reference-only` 1.
+- The lane corrected several hallucinated path/symbol references before finalizing; all remaining test titles and cited paths were independently resolved.
+- Nineteen source-corruption rows were handled explicitly: twelve are `source-blocked` because a replacement character destroys a load-bearing value; the others disclose the corruption without upgrading on same-name artifact presence.
+- Feat coverage: 233/1966 complete.
+
+### 2026-12-03 — Items partition B2 failed and was split
+
+- The original `items-b-2.jsonl` lane failed before finishing and left no patch file.
+- Its assignment (pending-only indexes 101..201) was split into:
+  - `items-b-2a.jsonl` for pending-only indexes 101..150.
+  - `items-b-2b.jsonl` for pending-only indexes 151..201.
+- Item-domain coverage remains 203/405.
+
+### 2026-12-03 — Items partition B1 applied
+
+- `items-b-1.jsonl` (101 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required` 73, `cartridge-primitive-missing` 7, `authorable-now` 11, `verified-implemented` 4, `declared-only` 2, `console-primitive-missing` 3, `reference-only` 1.
+- Item-domain readiness after application: `composition-required` 193, `authorable-now` 44, `cartridge-primitive-missing` 25, `declared-only` 17, `verified-implemented` 11, `reference-only` 10, `console-primitive-missing` 4.
+- The lane preserved several concrete divergences rather than upgrading on artifact presence, including the mithral-chain-shirt value divergence and the missing equipped-item projection for damage reduction, spell resistance, and senses.
+- Item coverage: 304/405 complete; 101 rows remain in the split B2 partitions.
+
+### 2026-12-03 — Spells lane B applied
+
+- `spells-b.jsonl` (233 rows) was received in bare-hex fingerprint form. A deterministic correction patch recomputed each cited-family fingerprint in canonical `sha256:` form before application.
+- Readiness: `composition-required` 104, `source-blocked` 39, `authorable-now` 39, `cartridge-primitive-missing` 29, `console-primitive-missing` 9, `declared-only` 13; no verified-implemented or reference-only rows.
+- The lane explicitly avoided parity claims from schema-load/effect-unit tests and labeled artifact-backed spell rows as unverified.
+- Spell coverage: 466/4654 complete.
+
+### 2026-12-03 — Items partition B2a failed and was split
+
+- The original `items-b-2a.jsonl` lane failed before finishing and left no patch file.
+- Its 50-row assignment was split; the first retry covers pending-only indexes 101..125 in `items-b-2a-1.jsonl`.
+- The remaining B2/B2a rows are covered by the running `items-b-2b` lane and the upcoming `items-b-2a-2` lane.
+
+### 2026-12-03 — Items B2 pending-index remapping corrected
+
+- Applying `items-b-1` changed the item ledger from 202 pending rows to 101 pending rows, invalidating the original B2 index offsets (101..201).
+- Corrected mapping:
+  - `items-b-2a-1`: current pending-only indexes 0..24.
+  - `items-b-2a-2`: current pending-only indexes 25..49.
+  - `items-b-2b`: current pending-only indexes 50..100.
+- The running `items-b-2b` lane was steered to the corrected 50..100 window so the remaining item lanes do not overlap.
+
+### 2026-12-03 — Items partition B2b corrected and applied
+
+- `items-b-2b.jsonl` was recomputed under the corrected current pending-only index window 50..100 after the B2 index remapping.
+- Readiness: `composition-required` 37, `authorable-now` 5, `reference-only` 3, `cartridge-primitive-missing` 4, `declared-only` 1, `verified-implemented` 1.
+- Integrator correction: two no-family rows had the global fingerprint prefixed as `sha256:95835e6c...`; they were restored to the exact `inventory.json` global fingerprint before application.
+- The lane explicitly avoided parity where `wild` had only mock-equipment coverage and recorded the hunger-path limitation on `items:sustenance`.
+- Item coverage: 355/405 complete; 50 rows remain in the B2a chunks.
+
+### 2026-12-03 — Feats partition D applied
+
+- `feats-d.jsonl` (233 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required` 188, `authorable-now` 20, `declared-only` 15, `cartridge-primitive-missing` 7, `verified-implemented` 3.
+- The three verified rows use exact-titled live-pipeline tests; pact-magic, shadow-mystery, and truename blockers were routed to their matching cartridge gaps.
+- Feat-domain readiness after application: `composition-required` 373, `authorable-now` 36, `declared-only` 26, `source-blocked` 12, `cartridge-primitive-missing` 10, `verified-implemented` 8, `reference-only` 1.
+- Feat coverage: 466/1966 complete.
+
+### 2026-12-03 — Feats partitions B/C/D/E completed the A-E wave
+
+- Feats partitions B, C, D, and E were all applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Feat-domain readiness is now `composition-required` 959, `declared-only` 68, `authorable-now` 62, `cartridge-primitive-missing` 32, `verified-implemented` 25, `source-blocked` 17, `reference-only` 2.
+- The running B2a-2 item lane was steered to anchor to the 50-row pending list before B2a-1 application, avoiding an empty index window.
+- Feat coverage: 1165/1966 complete.
+
+### 2026-12-03 — Items partition B2a-1 applied
+
+- `items-b-2a-1.jsonl` (25 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required` 12, `authorable-now` 8, `cartridge-primitive-missing` 3, `declared-only` 2.
+- The final 25 item rows remain in `items-b-2a-2.jsonl`, anchored to `items:sizealteration` through `items:strandofprayerbeads`.
+- Item coverage: 380/405 complete.
+
+### 2026-12-03 — Item domain completed
+
+- `items-b-2a-2.jsonl` (25 rows) applied through `scripts/apply-audit-lane-patch.ts`; validation passed.
+- Readiness: `composition-required` 13, `cartridge-primitive-missing` 5, `authorable-now` 4, `reference-only` 2, `verified-implemented` 1.
+- The single verified row (`items:speed`) cites the live M123 equipment/DAG/attack-routine test.
+- Final item-domain readiness: `composition-required` 255, `authorable-now` 61, `cartridge-primitive-missing` 37, `declared-only` 20, `reference-only` 15, `verified-implemented` 13, `console-primitive-missing` 4.
+- Item coverage: 405/405 complete.
+
+### 2026-12-03 — Feats partition F failed and was split
+
+- The first `feats-f` lane finished without producing `feats-f.jsonl`.
+- Its 233-row assignment was split into three smaller partitions:
+  - `feats-f-1.jsonl` for current pending-only indexes 0..79.
+  - `feats-f-2.jsonl` for current pending-only indexes 80..156.
+  - `feats-f-3.jsonl` for current pending-only indexes 157..232.
+- Feat-domain coverage remains 1165/1966.
+
+### 2026-12-03 — Spells partition C failed and was split
+
+- The first `spells-c` lane failed before finishing and left no `spells-c.jsonl` patch file.
+- It was relaunched as a smaller first partition, `spells-c-1.jsonl`, covering current pending-only indexes 0..119.
+- The remainder of the original C window will be launched after the smaller partition completes.
+- Spell-domain coverage remains 466/4654.
+
+### 2026-12-04 — Upstream pull 446aa402f..d35425c08 absorbed; religion primitives registered
+
+- The upstream tree moved from `446aa402f` (M209 religion loop) to `d35425c08` (M210 settlement/homestead
+  economy, M211 command authority, Leadership / Handle Animal / Ride, gambits, homestead UI).
+  The pull touched 121 files, 70 of them runtime sources.
+- Verified that the religion runtime was NOT changed by the pull: `src/systems/religion.system.ts`,
+  `src/systems/social/tag_affinity.ts`, `src/systems/invariant_track.system.ts`,
+  `src/rulesets/dnd35e/combat/invariant_enforcement.ts`, `src/rulesets/dnd35e/combat/invariant_scaling.ts`,
+  `src/rulesets/dnd35e/skills/attitude_projection.ts`, `src/rulesets/dnd35e/builder/builder_validation.ts`
+  and `src/rulesets/dnd35e/builder/builder_hydrator_levelup.ts` are byte-identical, so every M209 finding
+  still holds. `src/rulesets/dnd35e/magic/spell_cast_resolver.ts` moved by 12 lines but keeps the divine
+  opposed-descriptor block (now at lines 152-172).
+- New Console family registered: `console:religion-worship-and-patronage` (partial) with four console gaps:
+  `console:religion-consequence-action-coverage`, `console:religion-clergy-rite-eligibility`,
+  `console:religion-material-affinity-rule-declarativization`, `console:religion-deity-tenet-source-unification`.
+  The pull widened the first gap: `ConsequenceAction` now also declares `open_dialogue`,
+  `toggle_settlement_policy`, `assign_settlement_role`, `claim_settlement_treasury`, `complete_civic_shift`
+  and `open_ui_modal`, all of which the religion dispatcher still drops silently.
+- New Cartridge family registered: `divine:religious-class-patron-enforcement` (partial) with eight missing
+  capabilities and seven new cartridge gaps:
+  `cartridge:religious-class-level-progression-gating`,
+  `cartridge:religious-class-opposed-alignment-casting-restriction`,
+  `cartridge:religious-class-neutrality-alignment-clause`,
+  `cartridge:religious-class-violation-suppression-scope`,
+  `cartridge:religious-class-scaling-pool-revocation`,
+  `cartridge:religious-class-cohort-alignment-gate`,
+  `cartridge:unimplemented-invariant-watched-rules`.
+  The shared `cartridge:declarative-content-id-branch-removal` row was widened to the new family and to
+  `classes:druid`.
+- New M210/M211 primitive families registered (the pull's new primitives were otherwise unclaimed):
+  Console `console:command-authority-and-gambit-control`,
+  `console:settlement-and-homestead-governance`, `console:farming-and-livestock-husbandry`,
+  `console:settlement-economy-and-stockpiles`; Cartridge `skills:leadership-and-command-authority`,
+  `skills:handle-animal-training`, `skills:ride-and-mount-handling`.
+  New gaps: `console:command-authority-domain-taxonomy-extensibility`,
+  `console:companion-gambit-vocabulary-extensibility`, `console:settlement-role-vocabulary-extensibility`,
+  `console:farming-verb-vocabulary-extensibility`, `console:husbandry-verb-vocabulary-extensibility`,
+  `console:settlement-economy-policy-authorability`, `cartridge:command-authority-duplicate-content-source`,
+  `cartridge:handle-animal-class-agnostic-bonus`, `cartridge:leadership-cohort-recruitment-lifecycle`,
+  `cartridge:leadership-table-tier3-declarativization`, `cartridge:ride-mount-task-content-branching`.
+- Ledger state after merge: 169 Console primitive families, 41 Cartridge primitive families,
+  113 Console gaps, 40 Cartridge gaps.
+
+### 2026-12-04 — Runtime lineage invalidated by the upstream pull
+
+- The pull changed the governing files of 151 of 203 primitive families, so every dependent reviewed row
+  lost valid runtime lineage under the contract rule "Runtime fingerprint changes invalidate the affected
+  family and its dependent entries".
+- Full test suite re-run on the pulled tree: 676 pass, 0 fail, 11790 assertions across 97 files
+  (`.staging/test-results.xml`).
+- A per-family old-to-new fingerprint map was computed from git history
+  (`.staging/family-fingerprint-map.json`) so lineage can be refreshed only against families that really changed.
+- 3214 completed rows across nine domain ledgers are affected; they were grouped into 16 re-review lanes
+  (`.staging/lanes/`) by domain, each with the exact diff surface of its governing files and a precomputed
+  refreshed fingerprint. Lanes are running under `.staging/lanes/<lane>.patch.jsonl`.
+
+### 2026-12-04 — Re-review lanes 1 (deities, feats A-C, items, psionics A) applied
+
+- Applied lane patches: `deities-L01` (38), `feats-L01` (250), `feats-L02` (250), `feats-L03` (250),
+  `items-L01` (238), `psionics-L01` (250) — 1276 rows refreshed to current runtime lineage.
+- Readiness corrections found by the lanes:
+  - `deities:lendys` `authorable-now` → `source-blocked`: the canonical gods.md Favored Weapon cell is empty
+    while `DnD35DeityDefinitionSchema.favoredWeaponId` is required, so no canonical record can be completed
+    from this corpus. This is a source-data defect, not a primitive gap.
+  - `feats:dragoncohort` `verified-implemented` → `composition-required`: the artifact, the
+    `evaluateCohortEligibilityForMaster` entry point, and the live test prove the feat-specific -3 ECL and
+    the binding of an already supplied cohort, but neither artifact nor runtime selects or recruits the
+    canonical Table 3-14 dragon cohort.
+  - The deities lane also corrected material canonical-evidence errors (Bahamut's missing Protection domain,
+    Erythnul's missing War domain, Obad-Hai's missing Plant and Water domains, Olidammara's noncanonical Mind
+    claim) and recorded the explicit cleric-eligibility clauses for Astilabor, Bahamut, and Tiamat.
+- The deities lane confirmed that no deity row may claim `verified-implemented`: the M209 registry test
+  resolves all 19 artifacts but its visible per-deity assertions cover only Pelor, Nerull, Heironeous, and
+  Hextor, and the favor-tier boons, prayer interventions, apostasy wrath, whisper snippets, and tag affinities
+  in those artifacts are game-authored additions rather than canonical D&D deity mechanics.
+
+### 2026-12-04 — New primitive gaps registered from the re-review findings
+
+Twelve cartridge gaps and two console gaps were added, each declared by the primitive family that owns the
+missing capability, so the catalogue records what the new M210/M211 code still cannot express:
+
+- Cartridge: `cartridge:leadership-score-range-extension`,
+  `cartridge:leadership-follower-capacity-modifiers`,
+  `cartridge:handle-animal-trick-capacity-modifiers`,
+  `cartridge:feat-specific-handle-animal-target-override`,
+  `cartridge:ride-mount-eligibility-predicates`,
+  `cartridge:mounted-combat-reactive-negation`,
+  `cartridge:exalted-companion-effective-level-selection`,
+  `cartridge:mount-companion-acquisition-lifecycle`,
+  `cartridge:familiar-and-psicrystal-acquisition-content`,
+  `cartridge:crew-and-vessel-command-orchestration`,
+  `cartridge:wild-empathy-animal-target-taxonomy`,
+  `cartridge:companion-attack-event-coupling`.
+- Console: `console:item-activation-use-budget-calendar`,
+  `console:item-triggered-actor-composition-path`, both declared by `console:item-effect-application`.
+- Ledger state after the merges: 169 Console primitive families, 41 Cartridge primitive families,
+  115 Console gaps, 52 Cartridge gaps.
+
+---
+
+## 2026-12-05 — Upstream M212 absorbed (commit 4c046194f)
+
+### Runtime absorbed
+
+The upstream pull added milestone M212 (actor life cycle and aging, gestation/egg incubation, a multi-gender
+reproduction matrix with Tier 3 species compatibility, unified taming with Wild Empathy, households/kinship
+estates, and campaign gender definitions) plus the classic-ruleset parity projection for the new stage tables.
+
+- New Console primitives registered: `console:actor-life-stage-and-aging` (`src/systems/lifecycle/age_stage.system.ts`),
+  `console:gestation-and-egg-incubation` (`gestation_egg.system.ts`),
+  `console:reproduction-and-fertility` (`reproduction.system.ts`),
+  `console:household-and-kinship-estate` (`src/systems/social/household.system.ts`).
+- New cartridge primitive registered: `creatures:lifecycle-species-compatibility-and-taming`
+  (`src/rulesets/dnd35e/lifecycle_resolver.ts`, wiring `RulesetContract.resolveLifeStageTable`,
+  `resolveSpeciesCompatibilityRules`, `resolveReproductionParams`, `onOffspringSynthesized`,
+  `resolveTamingCheck`, `hasActiveRuleOverride`, `resolveActorEffectiveTags`).
+- New Tier 3 content: `public/data/rulesets/dnd35e/stage_tables.json` (15 tables) and
+  `species_compatibility.json` (11 rules), plus `public/data/campaigns/default/` showcase copies.
+- New live tests: `tests/social/lifecycle_reproduction_taming.test.ts` (8 tests). Full suite re-run on
+  4c046194f: **684 pass, 0 fail, 11,952 assertions, 98 files** (`.staging/test-results-m212.xml`).
+  Adding that junit exposed and repaired stale test citations in 44 ledger cells across `classes`, `feats`,
+  `items`, `psionics` and `rules`: moved test paths (`friendly_fire_spoc` moved to `tests/combat/`,
+  `psionics_engine_and_ui` renamed `.tsx`, the Lliira Blessing regression moved into
+  `reactive_and_spell_audit_regressions.test.ts`), truncated titles (cartridge pyramid layers, smoke tests,
+  breath SPOC, sensory counters), a mangled `::` inside a poison citation, and straight-vs-curly apostrophes.
+  Every repaired citation now matches a verbatim title that passed in the new suite.
+- New whole-audit runtime fingerprint: `69e46375b6d49a7621f3583518dc2bc6e1251d35be0d0bb6316587237e881a20`
+  (428 `.ts` files under the fingerprint roots; the previous value `95835e6c8df3e14d9cef568d2860577500eb26782e7cbbe56cca73c4d1ef4b62`
+  was pre-M210). `docs/dnd35e/corpus/catalogue/audit/inventory.json` was updated to the new value and every
+  cartridge/console family fingerprint was recomputed (124 of 210 families changed).
+
+### M212 lineage analysis (verified, not assumed)
+
+- 124 primitive families changed fingerprint. 92 changed only through additive `src/types/*` surface
+  (new optional fields and two new registries) — verified by diff inspection: the only removals in those type
+  files are doc-comment rewrites and trailing-comma restructurings, so no existing field changed meaning.
+- 32 families changed through files with real behavioural edits and were re-reviewed row by row
+  (`.staging/m212-family-change-digest.md` records the verified change for each family; 1,927 rows cite at
+  least one of those families and are being re-reviewed in the wave-3 lanes).
+- Verified canonical facts recorded for the re-review:
+  - The seven PHB aging tables are exactly canonical (`docs/dnd35e/corpus/rules/basics/vital-statistics.md`,
+    Table: Aging Effects) for human/dwarf/elf/gnome/half-elf/half-orc/halfling; the campaign `human` copy
+    differs only in its `label` string.
+  - Wild Empathy canonical text (`compendium/classes/druid.md`, `ranger.md`) is a Diplomacy-style *attitude*
+    improvement within 30 feet taking 1 minute, d20 + class level + Charisma modifier, with –4 for a magical
+    beast of Intelligence 1–2. The runtime now supplies the arithmetic and the class-feature tags but grants a
+    bond-strength gain instead of an attitude shift, has no 30-foot/1-minute gate, and adds a +2 Handle Animal
+    synergy the canonical Handle Animal page does not state (the canonical syn bonus is on Ride checks).
+  - Wild Empathy class-feature artifacts for druid, ranger and totemist all grant the feature at level 1 with a
+    `wild_empathy_effective_level` scaling pool, matching the canonical progression tables.
+  - Religion behaviour was NOT changed by the pull: `src/systems/religion.system.ts`, `tag_affinity.ts`,
+    `invariant_track.system.ts`, `invariant_enforcement.ts` and `invariant_scaling.ts` are byte-identical.
+    `attitude_projection.ts` changed only reproduction eligibility (beast-party parity, initiator-side
+    non-reproductive check) and the `narrative_only` literal.
+
+### New primitive gaps registered from the M212 re-review
+
+- Cartridge: `cartridge:wild-empathy-canonical-outcome-and-timing`,
+  `cartridge:ride-canonical-task-and-acp-parity`, `cartridge:mounted-combat-lifecycle`,
+  `cartridge:mounted-cover-reflex-bonus`, `cartridge:rally-check-and-command-range-resolver`,
+  `cartridge:teamwork-benefit-membership-resolver`, `cartridge:mount-movement-mode-declarative-state`,
+  `cartridge:carrying-capacity-and-plane-gravity-modifiers`, `cartridge:feat-to-scaling-pool-contribution`.
+- Ledger state after these merges: 173 Console primitive families, 42 Cartridge primitive families,
+  115 Console gaps, 71 Cartridge gaps (counts as of this writing; the wave-3 lanes may add more).
+- Governance fixes applied while registering these gaps: `cartridge-families` that declare missing
+  capabilities are now `partial`, five `existingSpocToExtend` references pointed at files that do not exist
+  in the current tree (retargeted to the real SPOCs), `rules:wildempathy` was replaced by the four class rows
+  that actually carry the canonical Wild Empathy content, and one inexact test title was corrected.
+
+### Applied patches
+
+`rules-m212` (2 rows) and `feats-L05` (250 rows) were applied. Readiness corrections recorded:
+`rules:skillride` composition-required is retained with the three new mounted/Ride gaps; `feats:mountedcasting`,
+`feats:mountedcombat`, `feats:mountedmobility`, `feats:naturalleader` and `feats:practicedcohort` became
+`cartridge-primitive-missing`; `feats:naturalbond` gained `cartridge:feat-to-scaling-pool-contribution`.
+
+### Still running
+
+Wave-3 lanes (`*-m3-*`) are re-reviewing the 1,927 rows that cite a semantically-changed family; the
+`classes-L01`, `spells-L01/L02`, `psionics-L02` and `feats-L04/L06` lanes from the M210/M211 wave are also in
+flight. The `classes.jsonl` validator complaints (100 rows citing pre-M210 fingerprints from the earlier
+`lane-patches/` batch) will clear when `classes-L01` is applied.
+
+---
+
+## 2026-12-05 — Fabricated canonical evidence found in the feats ledger (integrity finding)
+
+While re-reviewing the alphabetical `W` window of the feats catalogue, lane `feats-L06` found that the recorded
+`evidence` for six rows states mechanics that **do not exist on the canonical source page at all**. Independent
+verification of the same four rows against `docs/dnd35e/corpus/compendium/` confirms the finding:
+
+| entry | ledger claim (invented) | actual canonical mechanic |
+| --- | --- | --- |
+| `feats:wanderersdiplomacy` | "Diplomacy to hitch a ride, get directions or obtain information … failing by 5 or more produces a wrong story" | PHB II p. 77: three abilities — *Canny Merchant* (Diplomacy DC 10 + (item gp cost − community gp limit)/1,000), *Intuitive Communication* (Sense Motive, 1d20 minutes, DC 20/30), *Social Agility* (Bluff as Diplomacy, standard action, 1 minute then one grade more hostile for 10 minutes) |
+| `feats:waterdevotion` | "spend a turn attempt to summon a Small water elemental (as summon monster I) … turn or rebuke elementals at -4" | Complete Champion Water Devotion: once per day, a standard action pours a full waterskin and summons a water elemental sized by character level (Small 1-5, Medium 6-10, Large 11-15, Huge 16-20) that follows your commands for 1 minute; stackable, and each expended turn/rebuke use adds one daily use |
+| `feats:winterschampion` | "wolf animal companion gains cold immunity, +3 Hide in snow, extra 1d8 cold damage" | Frostburn p. 94: adds the 1st-4th level Cold and Winter domain spells to the paladin spell list (no 5th+ spells, no domain granted powers, not available to cleric levels) |
+| `feats:wintersmount` | "special mount gains +6 Con checks, -6 Fortitude, aura of fear immunity" | Frostburn p. 94: special mount gains the cold subtype, immunity to cold, vulnerability to fire (+50%), and a +2 racial Constitution bonus |
+
+All four rows carry `composition-required`/`cartridge-primitive-missing` readiness, so the readiness is
+unaffected — but the recorded evidence misstates the canonical source and must not be published. The
+`feats-L06` lane patch corrects them and two further rows (`feats:zoneofanimation`).
+
+**Scope of the remaining check.** A word-overlap triage of every recorded "source mechanic" claim against its
+`sourcePath` page (`.staging/invented-evidence-triage.json`) flags 76 candidate rows, 75 of them in
+`items.jsonl`. The flag is a triage signal, not proof: items pages contain cross-referenced sibling item
+names, so the heuristic over-fires there, and spot checks of `items:candleoftruth`, `items:robeofthearchmagi`
+and `items:elixiroffirebreath` showed accurate claims with small drifted clauses. The catalogue therefore needs
+a dedicated per-row canonical-evidence integrity pass over the already-applied windows of `feats`, `items`,
+`rules`, `classes` and `psionics` before publication; those lanes are queued behind the wave-3 re-review.
+
+### Lineage sweep completed for the additive families
+
+The M212 fingerprint sweep is now applied mechanically for every row whose governing families changed only
+through the additive `src/types/*` surface (1,795 rows: monsters 975, races 383, feats 262, psionics 142,
+feats/items/rules the rest), each carrying an evidence note that names the verified additive change and states
+that the mechanic, readiness, gaps, confidence and prior evidence are unchanged. The 310 remaining stale
+fingerprint rows all cite a semantically-changed family and are covered by the wave-3 re-review lanes; the
+`feats` cases the validator still reports are exactly those rows, not unrefreshed lineages.
+
+The catalogue validator caps its printed output at 100 errors, so the error count reported by a single run
+understates the true total; the sweep above was computed directly against the live family fingerprints rather
+than from the validator output.
+
+---
+
+## 2026-12-05 — Wave-3 integrity findings: fabricated evidence is systematic, not isolated
+
+The wave-3 re-review confirmed that the fabricated-evidence defect found in the `feats` alphabetical `W` window is
+**not an isolated lane artifact**. Re-reading the canonical page clause-by-clause across the applied windows found
+eleven further incorrect or invented source-mechanic claims in `feats`, including two pure fabrications of the same
+kind as `feats:wanderersdiplomacy`:
+
+| entry | ledger claim (invented or wrong) | actual canonical mechanic |
+| --- | --- | --- |
+| `feats:favoredofthecompanions` | "defending a helpless ally", "roll 1d6 and add it as a luck bonus" | BoED: once per day, a flat +1 luck bonus on any one roll or check while performing an act of good |
+| `feats:elvenspelllore` | "adds its choice of one 0- through 2nd-level arcane spell to its sorcerer spells known" | PHB II: +2 bonus on caster level checks for dispel magic/greater dispel magic, plus the ability to alter the damage type of one chosen spellbook spell each time it is prepared |
+| `feats:enlargeutterance` | "Truespeak DC 10 higher than normal" | DC 5 higher than normal (the DC 10 step belongs to Empower Utterance) |
+| `feats:enhancedpowersigils` | "+2 at 9th level and +3 at 13th level" ladder | "the bonuses granted by each of your power sigils improve by 1" |
+| `feats:expandedsoulmeldcapacity` | "essentia capacity of class and meldshaper level" | the chosen soulmeld's essentia capacity increases by 1 up to a maximum of the character's Constitution bonus |
+| `feats:farshot` | "minimum +50 feet after rounding down" | projectile weapon range increment increases by one-half (x1.5); thrown weapon range increment is doubled |
+| `feats:favoredpowerattack` | "+50% bonus damage with a light or two-handed weapon" | against a favored enemy, subtract N from attack rolls and add twice N to damage attacks, or three times N with a two-handed weapon |
+| `feats:favoredvestige` | effective binder level 2 higher | +1 while using the chosen vestige's granted abilities |
+| `feats:favoredvestigefocus` | "+2 while all other vestiges' save DCs decrease by 2" | the DC of each supernatural ability granted by the favored vestige increases by 1 |
+| `feats:feylegacy` | "requiring sorcerous feats" | nonlawful alignment, Fey Heritage, character level 9th |
+| `feats:enlargespell` | runtime claim of 1.5 range multiplier with no declared slot cost | the artifact declares `rangeMultiplier: 2` and `slotLevelAdjustment: 1`; canonical is +100% range and one slot level higher |
+
+All eleven corrections are now in `feats.jsonl`; no readiness changed, because every row was already
+`composition-required`/`declared-only` and the defect was in the recorded canonical text. `feats:farshot`'s
+confidence was raised to `high` once its clean canonical page confirmed the corrected claim.
+
+Consequence for the remaining lanes: every already-applied window must receive a clause-by-clause canonical
+verification pass before publication. The lanes are now instructed to do this as part of each wave-3 review, and
+the never-reviewed `spells` (3,635 rows) and `feats` (466 rows) windows are first reviews where the same rule
+applies to evidence they write.
+
+---
+
+## 2026-12-05 — Wave-3 integrity findings in `spells` (row-level mixups found)
+
+Wave-3 lane `spells-m3-1` re-read all 200 canonical pages clause by clause and found six rows whose recorded
+source mechanic describes a **different spell entirely**, plus 35 rows whose recorded spell level disagreed with the
+canonical `**Level:**` header, two wrong school/source claims and one stale runtime symbol. All are corrected in
+`spells.jsonl` with canonical citations:
+
+- `spells:ambersarcophagus` — recorded as a 4th-level transmutation that "lets the subject survive without aging,
+  breathing or needing food" and "can be freed only by dispelling". Canonical (`compendium/spells/A/Amber
+  Sarcophagus.md`) is a 7th-level Book of Exalted Deeds **Evocation** creating a hardness 5 / 10 hp-per-caster-level
+  (max 200) shell that holds the subject "in stasis … protected against all attacks, including purely mental ones".
+  The aging/breath/food wording belongs to Sepia Snake Sigil.
+- `spells:awaken` — recorded "1d4 hit dice plus +1 attack per hit die, 5 HD cap"; canonical grants +2 HD, 3d6
+  Intelligence, +1d3 Charisma, a Will save at DC 10 + current or future HD, and 250 XP.
+- `spells:awakenbeast` — recorded as awakening an animal/magical beast with a 5 HD cap and 2d6 Int/1d3 Cha; canonical
+  (Dragon Magazine 304, 9th level) targets one construct with the brain of a humanoid dead under 8 hours, 3d6
+  Int/Wis/Cha, 5,000 XP.
+- `spells:awakenguilt` — recorded 1d6 nonlethal per level (max 10d6) + 1d4 rounds shaken, 2nd level; canonical
+  (Ravenloft) is 3rd level, Mental Shock for 1d6 minutes with a guilt-capability immunity predicate and a
+  weeks-per-caster-level alignment relapse. (The nonlethal damage line belongs to Awaken Sin.)
+- `spells:awakensin` — recorded a 1st-level illusion; canonical is a 3rd-level Enchantment (Compulsion) [fear, good,
+  mind-affecting] from Spell Compendium p. 21.
+- `spells:awakensand` — recorded an 8th-level [earth] spell on a 5-foot cube for 1 hour/level; canonical is druid 6,
+  24 hours, 15-ft. area, DC 18 Will, 500 XP, Huge animated object statistics.
+- `spells:amanuensis` (cantrip, not 2nd level) and `spells:auraofcoldlesser` (3rd-level Frostburn Transmutation, not a
+  0-level Complete Mage Evocation) corrected, and `spells:absorbmind`'s runtime citation corrected from the
+  non-existent `DnD35SpellCostsSchema` to the declaring `DnD35SpellCasterCostSchema`.
+- 35 rows had their spell level corrected to the canonical value; 9 rows whose canonical page lists several class
+  levels were deliberately left unchanged rather than guessing a single number (`adeptspirit`, `airywater`,
+  `allianceundone`, `anesthesia`, `animalform`, `animaltrick`, `auraofevasion`, `avoidplanareffects`,
+  `awakenundead`).
+
+**Orchestration correction.** Applying the wave-3 patch silently dropped `divine:religious-class-patron-enforcement`
+and `cartridge:declarative-content-id-branch-removal` from eight cleric rows (`spells:bane`, `baneofthearchrivel`,
+`banishdragonmark`, `banishundeath`, `bannerofthesaint`, `barrierofdeflection`, `bastionofgood`,
+`battlefieldillumination`), because lane `spells-L02` had added that family *after* the wave-3 lane inputs were
+built, so the input no longer carried it. The families and gaps are restored on those rows with an evidence note
+explaining that M212 did not change religion behaviour, so the M210/M211 finding still stands.
+
+Conclusion: the corruption is not restricted to one alphabetical window or one domain. Before publication, every
+applied window of every domain needs a clause-by-clause canonical verification pass, and the never-reviewed
+`spells` windows must be first-reviewed under the same rule.
+
+---
+
+## 2026-12-05 — Wave-3 findings in `spells`/`classes`/`psionics`, and the gap backlog consolidation
+
+### Integrity: the corruption rate is systemic
+
+Re-reading the canonical pages in the wave-3 lanes found **27 more incorrect evidence records in a single 200-row
+`spells` window**, including fourteen rows whose recorded source mechanic describes an entirely different spell
+than the row's own `sourcePath` page (for example `spells:bonespear` documented as the Ghostwalk wielded spear
+while its own page is the Diablo II auto-attacking spear, and `spells:breathofbattle` documented as a
+maneuver-training buff while its own page is the Rokugan damage-resistance abjuration). In every case the ledger
+row's `sourceBlob` still matches its page, so the *evidence* was wrong, not the page. All are corrected with
+canonical citations in `spells.jsonl`. `classes-m3-1` and `psionics-L02` reported no further fabrications but
+corrected several stale runtime citations (for example `DnD35SpellCostsSchema` to the declaring
+`DnD35SpellCasterCostSchema`, and three dead file paths in the psionics lane).
+
+### Wave-3 verdicts so far
+
+- `spells-m3-1` (200 rows): 0 readiness changes, 0 confidence changes; 27 evidence corrections.
+- `spells-m3-2` (200 rows): 0 readiness changes; 27 evidence corrections (14 full rewrites, 13 clause-level).
+- `classes-m3-1` (200 rows): 0 readiness changes; 1 gap-set addition (`classes:druid` gains
+  `cartridge:wild-empathy-canonical-outcome-and-timing`, whose `affectedEntryIds` now also lists `classes:ranger`
+  and `classes:epicranger`).
+- `feats-m3-1`/`m3-2` (400 rows): 0 readiness changes; 12 evidence corrections and one confidence raise.
+- `psionics-L02` (138 rows): 0 readiness changes; stale mechanics text and one malformed live-test reference
+  corrected (`psionics_engine_and_ui.test.tsx::3. Auto-augmented Phrenic PLAs scale with ML = Total HD and reject
+  manual augmentation above ML`).
+
+### Newly registered cartridge gaps (80 total now)
+
+The lanes reported genuinely missing capabilities rather than inventing gap IDs, and those capabilities are now
+registered with a `suggestedBatch` so they are implementation-ready:
+
+- Settlement vocabulary: `cartridge:settlement-community-size-eligibility`.
+- Spell-side composition: `cartridge:spell-granted-arbitrary-trick-execution`,
+  `cartridge:spell-created-cover-geometry-and-total-cover-thresholds`,
+  `cartridge:spell-specific-summon-control-budget`, `cartridge:spell-xp-cost-and-penance-assignment`.
+- Feat-side composition: `cartridge:feat-granted-class-domain-spell-list-expansion`,
+  `cartridge:feat-level-summon-activation-and-use-pools`,
+  `cartridge:rebuke-driven-corpse-animation-composition`,
+  `cartridge:feat-to-linked-mount-modifier-projection`,
+  `cartridge:feat-granted-social-action-with-settlement-lookup`.
+- Leadership/religious lifecycle: `cartridge:leadership-cohort-binding-enforcement`,
+  `cartridge:feat-benefit-patron-favor-revocation-restoration`.
+- Companion/aging: `cartridge:monster-empathy-and-monstrous-companion-lifecycle`,
+  `cartridge:class-level-age-category-projection`.
+
+Each new gap record carries a `saveCompatibilityImpact` from the closed vocabulary (`none`/`additive`/`breaking`/
+`unknown`), a `uiEditorImpact` from (`none`/`optional`/`required`/`unknown`), and an `existingSpocToExtend` whose
+every path was verified to exist on disk before it was written.
+
+---
+
+## 2026-12-05 — M213 pull absorbed (`4c046194f..1e3df6835`)
+
+The new upstream pull adds world-storage traversal, ambitions, item legacy, heir succession, campaign end
+conditions and legacy-aware object durability. The canonical corpus did not change, so all source blobs remain
+valid. A fresh live suite was run at the new HEAD: **690 pass / 0 fail / 12,095 assertions / 99 files**, recorded
+in `.staging/test-results-m213.xml`.
+
+### Registry and lineage work
+
+- Registered five new Console primitive families in the partition sources (not merely in the generated merge
+  output): `console:ambition-track-and-progress`, `console:campaign-end-conditions-and-epilogue`,
+  `console:heir-succession-and-continuation`, `console:item-legacy-consecration-and-deeds`, and
+  `console:world-storage-eviction-and-heir-traversal`. The registry is now **178 Console + 42 Cartridge families**.
+- Restored the four M212 Console families into `console-primitives/simulation-world-macro.jsonl` after discovering
+  that `merge-console-primitives.ts` regenerates from partition files and had dropped hand-added merge-output rows.
+  This partition-source rule now governs all future registry additions.
+- Recomputed every family fingerprint at HEAD and updated the global runtime fingerprint to
+  `35bcf002067311aea196cea11fe3f8a54f2b3afe1d0170b655e53fe0642baae5` (437 runtime `.ts` files).
+- Classified the pull from the actual diff hunks. Fifteen rows cite families with genuinely relevant behaviour
+  changes and were sent to `semantic-m213-1`; all other complete rows were refreshed with an additive-surface note
+  naming the exact new optional overlay, legacy-summary, save/type and registry surfaces. No readiness was changed
+  by the additive refresh.
+- Fixed four invalid `existingSpocToExtend` paths in the cartridge gap ledger to verified files and symbols
+  (`action_economy_reactions.ts#filterAndOrderAoOReactors`,
+  `cartridge/dnd35e_spawn_hydrator.ts#onDnD35eEntitySpawned`,
+  `types/system/effect_system.types.ts#DnD35DeclarativeModifierSchema`, and
+  `combat/maneuver_healing.ts#applyDnD35eHealingToActor`).
+
+### Correction to the refresh process
+
+The first additive sweep accidentally refreshed never-reviewed rows, giving pending rows evidence and lineage.
+All 4,301 pending rows were immediately restored to the generator's pending state (`readiness: not-reviewed`,
+null review lineage, empty evidence/gaps, low confidence), and the refresh script now skips every non-complete row.
+The subsequent validator run has exactly **15 errors**, all the intentional semantic-lane rows awaiting their
+patch; there are no schema, reverse-link, source-blob or gap-ID errors.
+
+### First-review build-out
+
+Built 23 self-contained first-review inputs for the remaining **4,301 rows** (466 feats + 3,835 spells), refreshed
+all supplied fingerprints to M213, and updated the shared brief to use the M213 digest and 690-test JUnit evidence.
+The first seven lanes are now running in parallel. Still queued for later slots: the uncompleted M212 semantic
+lanes `classes-m3-2` (160), `rules-m3-1` (70), and `psionics-m3-2` (213).
+
+---
+
+## 2026-12-05 — Semantic lane applied and registry contract reconciled
+
+- Applied the 15-row `semantic-m213-1` patch (3 items + 12 spells rows, split per domain for the patch tool).
+  Readiness stands unchanged on every row, with ten evidence corrections recorded against the canonical pages
+  (wrong source attribution on Animate City, withdrawn "collapses when emptied" / "1-inch cube" on Instant
+  Fortress, withdrawn labor clauses on Lyre of Building, withdrawn newborn-statistics on Clone,Brainspider
+  description restored with a U+FFFD source defect noted, HD-gate withdrawals on both barrier spells, completion
+  of Spirit Idol's preservation/Dolurrh/XP clauses, and the Cocoon page-contamination flag).
+- Registered `console:natural-healing-rate-and-bleed-wounds` (Console tier, owned by
+  `console:resource-pool-lifecycle`) after confirming no healing-rate or bleed/wound surface exists in the
+  runtime, and linked it to `items:periaptofwoundclosure`. Console gaps: 116.
+- Reconciled the gap↔family declaration contract across both registries: added 31 missing prose-form
+  declarations to their owning families (cartridge-direct for Tier-2 families, partition files for Console
+  families), moved the misregistered `cartridge:class-level-age-category-projection` declaration off
+  `creatures:lifecycle-species-compatibility-and-taming` onto `console:actor-life-stage-and-aging` +
+  `progression:class-levels`, registered `cartridge:wild-empathy-animal-target-taxonomy` on
+  `skills:skill-checks`, and dropped four dangling family references
+  (`combat:attacks-of-opportunity`, `progression:feats-grants`, `progression:experience-and-xp-costs`,
+  `spatial:cover-concealment-detection`) that pointed at no ledger family. The declaration set now exactly
+  equals every gap's `affectedFamilies` in both registries.
+- Fixed the `console:structural-durability-maintenance` schema reference to its defining module
+  (`src/types/components/world_components.types.ts#StructuralComponent`) and refreshed the two affected item rows.
+- Validator status: **9,473 entries validated clean; 220 families; 200 gaps**.
+- First-review delegation: 200-row and 50-row parallel batches failed without output, while a solo background
+  lane and foreground probes both ran. Remaining lanes are being relaunched one at a time; no patch was lost
+  because failed agents wrote nothing.
+
+---
+
+## 2026-12-05 — First-review wave 1 (feats P–R, 100 rows) and gap backlog expansion
+
+Delegation finding: **parallel background lanes fail silently; foreground lanes complete reliably.** All
+subsequent lanes run one at a time in the foreground.
+
+- Applied `feats-f01-01-probe` (10 rows) and `feats-f01-02` (50 rows) and the 40 non-overlapping rows of
+  `feats-f01-01`. First reviews now cover feats `psicrystalaffinity` → `reflectarrows`.
+- Headline row verdicts: `feats:quickenspell` is the lane's first `verified-implemented` (metamagic descriptor →
+  swift-pip action budget); `quickdraw` and the four Quicken SLA rows are `declared-only` (their ruleOverride
+  keys have zero consumers); 38 psionic/incarnum rows are `cartridge-primitive-missing`.
+- Registered **33 cartridge gaps** covering the lanes' verified blockers (psionic focus economy, metapsionic PP
+  fees, monster SLA activation pipeline, soulknife/mind-blade chassis, taint, luck rerolls, Spring Attack flow,
+  soulmeld reshape, per-weapon extra attacks, Stunning Fist economy, natural-weapon reach, voluntary SR
+  set-aside, charge profiles, wand CL override, signed breath cooldown, and 11 more), each with
+  `affectedFamilies` derived from the affected rows' own families and mirrored declarations on those families.
+- Fixed four unverifiable SPOC anchors to real files/exports (`cover_senses.ts#evaluateConcealmentAndSenses`,
+  `footprint_resolver.ts#measureFootprintToFootprintDistanceFt`, `dnd35e_spatial_3d.ts`,
+  `condition_registry.ts` + `pool_ability_resolver.ts`).
+- Ledger status: feats 1,600/1,966 complete; catalogue validates clean with **220 families / 244 gaps**.
+
+---
+
+## 2026-12-05 — First-review wave 2 (feats R–S, 150 rows) and registry-integrity hardening
+
+- Applied `feats-f01-03` (50) and `feats-f01-04` (50) plus the `feats-f01-01-probe` overlap reconciliation.
+  Two more rows verified: `feats:selfsufficient` and `feats:shapesoulmeld`; three `authorable-now`
+  (scorpionsresolve, shadowbornwarrior, shadowheritage). Feats ledger: **1,700/1,966 complete**.
+- Registered 23 more gaps (15 from f01-04's verified blockers + 8 from f01-03's), including aligned-weapon
+  damage riders, encounter-state on-hit riders, metamagic descriptor extensions, elevation/fall movement
+  riders, ritual/item construction, sense overlays, vessel/terrain context tags, metabreath shape swap,
+  companion-bond mirroring and break-object actions. **267 registered gaps.**
+- Integrity hardening from the lanes' output:
+  - Removed two nonexistent governing-file references (`src/core/ecs.ts`) from `console:ecs-core-store` and
+    `console:entity-spawn-lifecycle`, which had silently blocked the Console merge.
+  - Remapped 63 lane-invented family citations on 50 feat rows to registered families (e.g. `magic:metamagic`
+    → `magic:metamagic-concentration-dispel`, `divine:turning-channel` → `divine:turning-domain-powers`);
+    zero orphan citations remain across all nine ledgers.
+  - Restored 266 pending feat rows that an integrator script had accidentally stamped with lineage, and
+    re-added two console gaps (`console:terrain-surface-layer-tags`, `console:vessel-location-context-tags`)
+    through their partition file after the merge dropped direct-to-merged additions.
+- Validator: **9,473 entries clean; 220 families; 267 gaps**.
+
+---
+
+## 2026-12-05 — Audit checkpoint committed; upstream M214–M217 absorption started
+
+- **Checkpoint commit** captures the audit contract, research notes, progress log, reproducible audit tooling and
+  the current catalogue artifacts. No runtime source file was modified by the audit.
+- Upstream moved past the audited baseline: `1e3df6835..46d35107c` (M214 settlement demographics, M215
+  population/cohort bridge, M216 editor metadata and mod manifests, M217 editor UX) is now HEAD. The canonical
+  D&D 3.5e corpus source files did **not** change in this range, so `reviewedSourceBlob` values stay valid, but
+  runtime lineage is stale until absorption completes.
+- Baseline test run at the new HEAD (`bun test --parallel --no-isolate`): **730 pass / 4 fail / 14,667 assertions
+  / 105 files** in 88.5s. All four failures are timeouts under parallel load (tactical UI adapter registry,
+  cellular border portal placement, unified `executeSocialAction` SPOC, SSOT registry parity), not assertion
+  failures; JUnit evidence written to `.staging/test-results-m217.xml`.
+- Absorption work now in progress: re-anchor SPOCs against the ECS core/world-storage split
+  (`src/core/ecs.ts` deleted; `ecs_spatial`, `ecs_display`, `ecs_ownership`, `ecs_chunk_storage`,
+  `ecs_world_relocation`, `ecs_world_removal`, `ecs_world_traversal`, `ecs_world_limbo` added), evaluate the new
+  macro-demographics/settlement-registry primitives, then recompute family and global fingerprints and refresh
+  complete rows before resuming `feats-f02-01`.
+- The attempted `feats-f02-01` foreground lane failed and produced no patch; those rows remain unreviewed.
+- Open totals at checkpoint: **5,372/9,473 entries complete, 4,101 pending** (feats 266 pending, spells 3,835
+  pending); 220 families, 267 gaps, 311 reverse game-only artifacts, 802 campaign actor evidence records.
