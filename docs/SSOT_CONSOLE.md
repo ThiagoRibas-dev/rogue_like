@@ -7,7 +7,7 @@
 - [Core Console: AI Behavior Trees & Tactics (11 files)](#core-console-ai-behavior-trees-tactics)
 - [Core Console: Action Pipeline & Commands (10 files)](#core-console-action-pipeline-commands)
 - [Core Console: App Entry & Wiring (2 files)](#core-console-app-entry-wiring)
-- [Core Console: Campaign Editor Subsystem (27 files)](#core-console-campaign-editor-subsystem)
+- [Core Console: Campaign Editor Subsystem (28 files)](#core-console-campaign-editor-subsystem)
 - [Core Console: Combat & Tactical Action Primitives (4 files)](#core-console-combat-tactical-action-primitives)
 - [Core Console: Constants & Dictionaries (25 files)](#core-console-constants-dictionaries)
 - [Core Console: Constants & Protocols (1 files)](#core-console-constants-protocols)
@@ -17,7 +17,7 @@
 - [Core Console: ECS Systems & Simulation (118 files)](#core-console-ecs-systems-simulation)
 - [Core Console: ECS, Loop, RNG & Loader (52 files)](#core-console-ecs-loop-rng-loader)
 - [Core Console: Engine Foundations & Utilities (2 files)](#core-console-engine-foundations-utilities)
-- [Core Console: Engine Types & Schemas (42 files)](#core-console-engine-types-schemas)
+- [Core Console: Engine Types & Schemas (43 files)](#core-console-engine-types-schemas)
 - [Core Console: Gameplay Systems (8 files)](#core-console-gameplay-systems)
 - [Core Console: Map & Spatial Simulation (1 files)](#core-console-map-spatial-simulation)
 - [Core Console: Map Generation & Director (12 files)](#core-console-map-generation-director)
@@ -37,7 +37,7 @@
 - [Core Console: Types & Schemas (1 files)](#core-console-types-schemas)
 - [Core Console: Types & World Chunk Contracts (1 files)](#core-console-types-world-chunk-contracts)
 - [Core Console: UI & Rendering (1 files)](#core-console-ui-rendering)
-- [Core Console: Utility Helpers (12 files)](#core-console-utility-helpers)
+- [Core Console: Utility Helpers (13 files)](#core-console-utility-helpers)
 - [Core Console: Web Workers & Async Simulation (6 files)](#core-console-web-workers-async-simulation)
 
 ---
@@ -88,7 +88,7 @@
 
 ## Core Console: Campaign Editor Subsystem
 
-**Modules in this domain:** 27
+**Modules in this domain:** 28
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -98,6 +98,7 @@
 | `src/editor/campaign_link_auditor.ts` | `tier1_console` | Audits broken cross-category references when deleting an item from CampaignData. | `getValueAtPath`, `auditCampaignLinks` | **Includes:** Pure implementation and exports for src/editor/campaign_link_auditor.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/editor/campaign_link_auditor.ts. |
 | `src/editor/campaign_validator.ts` | `tier1_console` | Headless state-diffing runner to validate that a campaign's triggers | `runHeadlessSmokeTest`, `validateCampaign` | **Includes:** Pure implementation and exports for src/editor/campaign_validator.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/editor/campaign_validator.ts. |
 | `src/editor/reference_index.ts` | `tier1_console` | Cached reverse-reference indexer and unified bidirectional field-reference resolver over CampaignData. | `ReferenceTargetKind`, `resolveFieldReferenceKind`, `ReferenceUsage`, `ReferenceIndex`, `buildReferenceIndex`, `queryUsages`, `hasUsage` | **Includes:** Pure implementation and exports for src/editor/reference_index.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate field-to-kind reference tables outside resolveFieldReferenceKind. |
+| `src/editor/schema_metadata_index.ts` | `tier1_console` | Cycle-safe WeakMap-cached AST trie indexer and JSON pointer metadata resolver for declarative Zod _def.editorMeta annotations (including discriminated-union disambiguation and branch-conflict flagging). | `SchemaMetadataIndex`, `buildSchemaFieldMetaIndex`, `getCampaignSchemaMetaIndex`, `resolveSchemaFieldMetaForPath` | **Includes:** Schema AST walking, cycle-safe caching, and JSON-pointer field metadata lookup.<br>**Excludes:** Preact form rendering or campaign cross-reference scanning (owned by reference_index.ts). | • Do not walk CampaignDataSchema uncached in render loops or duplicate trie resolution outside schema_metadata_index.ts. |
 | `src/editor/simulation/ai_arena.ts` | `tier1_console` | Telemetry record tracking HP levels, turns, and damage metrics during a simulation. | `runAIArena` | **Includes:** Coordinating facade and primary orchestration exports declared directly in src/editor/simulation/ai_arena.ts.<br>**Excludes:** Underlying primitive symbols re-exported from leaf modules (e.g. src/editor/simulation/arena_state_factory.ts). | • Do not duplicate or bypass exports from src/editor/simulation/ai_arena.ts. |
 | `src/editor/simulation/arena_state_factory.ts` | `tier1_console` | Constructs isolated GameState arenas and spawns combatant templates for AI Arena simulations. | `ArenaTelemetry`, `ArenaResult`, `ArenaOptions`, `createArenaMockState`, `runEncounterArena` | **Includes:** Pure implementation and exports for src/editor/simulation/arena_state_factory.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/editor/simulation/arena_state_factory.ts. |
 | `src/editor/simulation/fuzzer_invariants.ts` | `tier1_console` | Custom error class for infinite or runaway trigger loops in simulation. | `SOFTLOCK_TURN_THRESHOLD`, `BLOAT_CHECK_INTERVAL`, `TriggerRunawayError`, `checkFuzzerSoftlock`, `checkSaveBloat`, `generatePlayerFuzzerIntent` | **Includes:** Pure implementation and exports for src/editor/simulation/fuzzer_invariants.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/editor/simulation/fuzzer_invariants.ts. |
@@ -118,7 +119,7 @@
 | `src/editor/validator/tag.validator.ts` | `tier1_console` | Module implementation for src/editor/validator/tag.validator.ts | `validateTags` | **Includes:** Pure implementation and exports for src/editor/validator/tag.validator.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/editor/validator/tag.validator.ts. |
 | `src/editor/validator/trigger.validator.ts` | `tier1_console` | Helper to analyze and report a cycle. Only reports errors if the cycle lacks gating conditions. | `validateTriggers` | **Includes:** Pure implementation and exports for src/editor/validator/trigger.validator.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/editor/validator/trigger.validator.ts. |
 | `src/editor/validator/validator.types.ts` | `tier1_console` | Module implementation for src/editor/validator/validator.types.ts | *None (Internal / Leaf / Ambient)* | **Includes:** Coordinating facade and primary orchestration exports declared directly in src/editor/validator/validator.types.ts.<br>**Excludes:** Underlying primitive symbols re-exported from leaf modules (e.g. src/types/ruleset.types.ts). | • Do not duplicate or bypass exports from src/editor/validator/validator.types.ts. |
-| `src/editor/workspace_file_service.ts` | `tier1_console` | Parses and extracts a campaign from a flat ZIP container. | `CAMPAIGN_FILES`, `readCampaignFromZip`, `writeCampaignToZip` | **Includes:** Coordinating facade and primary orchestration exports declared directly in src/editor/workspace_file_service.ts.<br>**Excludes:** Underlying primitive symbols re-exported from leaf modules (e.g. src/editor/blank_slate_campaign.ts). | • Do not duplicate or bypass exports from src/editor/workspace_file_service.ts. |
+| `src/editor/workspace_file_service.ts` | `tier1_console` | Parses, imports, and packages full campaigns and sparse layered-mod ZIP archives. | `CAMPAIGN_FILES`, `readCampaignFromZip`, `writeCampaignToZip`, `writeCampaignModPatchToZip` | **Includes:** Coordinating facade and primary orchestration exports declared directly in src/editor/workspace_file_service.ts.<br>**Excludes:** Underlying primitive symbols re-exported from leaf modules (e.g. src/editor/blank_slate_campaign.ts). | • Do not duplicate or bypass exports from src/editor/workspace_file_service.ts. |
 
 ## Core Console: Combat & Tactical Action Primitives
 
@@ -391,7 +392,7 @@
 
 ## Core Console: Engine Types & Schemas
 
-**Modules in this domain:** 42
+**Modules in this domain:** 43
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -410,6 +411,7 @@
 | `src/types/components/item_components.types.ts` | `tier1_types` | Item, Inventory, Equipment, Coating, and PropertyOverlay components. | `ItemInstanceId`, `toItemInstanceId`, `ItemComponent`, `CoatingComponent`, `InventoryComponent`, `EquipmentSlotInstance`, `EquipmentComponent`, `PropertyOverlayLayer`, `PropertyOverlayComponent` | **Includes:** Pure implementation and exports for src/types/components/item_components.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/types/components/item_components.types.ts. |
 | `src/types/components/world_components.types.ts` | `tier1_types` | World, spatial, narrative, transition, puzzle, and economic components. | `PositionComponent`, `RenderableComponent`, `InteractableComponent`, `TrapComponent`, `TagsComponent`, `TraitsComponent`, `PortalComponent`, `EdgeTransitionComponent`, `PersistentComponent`, `TemplateComponent`, `LockComponent`, `QuestState`, `QuestLogComponent`, `DamageInstance`, `DamageComponent`, `DeathComponent`, `SchemeComponent`, `AgreementComponent`, `ClueComponent`, `FieldComponent`, `DialogueComponent`, `ShopComponent`, `ServiceDefinition`, `ServicesComponent`, `DirectorBudgetComponent`, `RulesetDataComponent` | **Includes:** Pure implementation and exports for src/types/components/world_components.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/types/components/world_components.types.ts. |
 | `src/types/dialogue.types.ts` | `tier1_types` | Zod schema for gating dialogue options/trees based on conditions. | `DialogueConditionSchema`, `DialogueCondition`, `DialogueEffectSchema`, `DialogueEffect`, `DialogueOptionSchema`, `DialogueOption`, `DialogueNodeSchema`, `DialogueNode` | **Includes:** Pure implementation and exports for src/types/dialogue.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/types/dialogue.types.ts. |
+| `src/types/editor_metadata.types.ts` | `tier1_types` | Canonical EditorReferenceKind union, bidirectional category/reference maps, EditorFieldMeta conventions, and immutable Zod wrapper-preserving schema metadata helpers (withEditorMeta, zRef, zRefArray, zTagArray, zColor). | `EditorReferenceKind`, `EditorWidgetHint`, `EditorWorkbenchGroup`, `EditorFieldMeta`, `CATEGORY_TO_EDITOR_REFERENCE`, `EDITOR_REFERENCE_TO_CATEGORY`, `mergeEditorMeta`, `readDirectEditorMeta`, `readMergedZodEditorMeta`, `withEditorMeta`, `zRef`, `zRefArray`, `zTagArray`, `zColor` | **Includes:** Pure TypeScript/Zod editor metadata definitions, category-reference parity maps, and immutable annotation helpers.<br>**Excludes:** Runtime DOM rendering, AST caching, or campaign file I/O. | • Do not mutate Zod _def.editorMeta in place or maintain divergent reference-kind switch tables outside editor_metadata.types.ts. |
 | `src/types/encounter.types.ts` | `tier1_types` | Spend allocation categories used by the Encounter Director. | `BudgetAxis`, `CandidateDisposition`, `CandidateRecord`, `DirectorReceipt`, `DirectorResult`, `RoomBounds`, `DirectorContext` | **Includes:** Pure implementation and exports for src/types/encounter.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/types/encounter.types.ts. |
 | `src/types/events.types.ts` | `tier1_types` | Enum defining the types of events that can be emitted to the global event ledger. | `GameEventType`, `BaseGameEvent`, `GameEvent` | **Includes:** Pure implementation and exports for src/types/events.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/types/events.types.ts. |
 | `src/types/events/combat_events.types.ts` | `tier1_types` | Combat event shapes: damage, death, healing, status effects, and condition updates. | `EntityDamagedEvent`, `EntityDiedEvent`, `EntityHealedEvent`, `ItemKillEvent`, `TrapTriggeredEvent`, `RivalryScheduledEvent`, `RivalryResolvedEvent`, `RivalryFailedEvent`, `NemesisPromotedEvent`, `NemesisVacancyEvent`, `NemesisCheatedDeathEvent`, `NemesisReturnedEvent`, `NemesisScarredEvent` | **Includes:** Pure implementation and exports for src/types/events/combat_events.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/types/events/combat_events.types.ts. |
@@ -740,11 +742,12 @@
 
 ## Core Console: Utility Helpers
 
-**Modules in this domain:** 12
+**Modules in this domain:** 13
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/utils/assert.ts` | `tier1_console` | Asserts that a value is not null or undefined. | `assertDefined`, `assertNever` | **Includes:** Pure implementation and exports for src/utils/assert.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/utils/assert.ts. |
+| `src/utils/campaign_mod_merge.ts` | `tier1_console` | Pure layered-mod deep-merge and sparse delta extraction engine supporting baseCampaignId inheritance, deletedRecords tombstones, theme hydration stripping, and triggerBuckets rebuild. | `MAX_MOD_LAYER_DEPTH`, `isDeletableCampaignCategory`, `isPlainObject`, `deepMergeRecord`, `applyCampaignModLayer`, `extractCampaignModDelta` | **Includes:** Pure JSON record deep-merging, sparse delta diffing, and deletedRecords tombstone application.<br>**Excludes:** Network fetching, IndexedDB storage, or ZIP archive reading/writing. | • Never duplicate mod patch merge or delta extraction logic across loader.ts or workspace_file_service.ts. |
 | `src/utils/dice.ts` | `tier1_console` | Worker-safe deterministic Mulberry32 hash floats and dice expression evaluator shared across lifecycle aging, Legends worldgen, and Ring-2 demographic rolls. | `deterministicUnitFloat`, `rollDeterministicDice` | **Includes:** Pure deterministic hash float and NdS+B dice evaluation functions.<br>**Excludes:** Ruleset-specific d20 crit/fumble logic or Math.random() calls. | • Never duplicate NdS+B dice regex parsing or use Math.random() in simulation or worker threads. |
 | `src/utils/direction.ts` | `tier1_console` | Enum of possible movement directions. | `Direction`, `DirectionDelta`, `getDirectionDelta` | **Includes:** Pure implementation and exports for src/utils/direction.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/utils/direction.ts. |
 | `src/utils/duration.ts` | `tier1_console` | Clock-scale parameterized turn-to-time conversion helpers and monotonic compact/verbose duration UI formatting (Perm, Xd, Xh, Xm, X<turnUnit>). | `TurnDurationScale`, `getTurnsPerMinute`, `getTurnsPerHour`, `getTurnsPerDay`, `formatTurnDurationCompact`, `formatTurnDurationVerbose` | **Includes:** Pure implementation and exports for src/utils/duration.ts.<br>**Excludes:** Ruleset spell duration string parsing or ECS state mutation. | • Do not duplicate or bypass exports from src/utils/duration.ts. |

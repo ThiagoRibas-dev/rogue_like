@@ -1,7 +1,9 @@
 import type { JSX } from 'preact';
 import { z } from 'zod';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
+import { getCampaignSchemaMetaIndex, resolveSchemaFieldMetaForPath } from '../../../../editor/schema_metadata_index.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
+import { mergeEditorMeta } from '../../../../types/editor_metadata.types.ts';
 import { getReferenceOptions } from '../../ui_utils.ts';
 import { ZodArrayField, ZodObjectField } from './ZodFormContainers.tsx';
 import { AddOptionalFieldButton, MultiSelectTagsField, ZodPrimitiveField } from './ZodFormPrimitives.tsx';
@@ -31,14 +33,22 @@ export function ZodFormRenderer({
   errors,
   labelOverride
 }: ZodFormRendererProps): JSX.Element {
-  const { inner, isOptional } = unwrapZodFieldSchema(schema);
+  const { inner, isOptional, editorMeta: schemaMeta } = unwrapZodFieldSchema(schema);
+  const doc = controller.getDocument();
+  const astMeta = resolveSchemaFieldMetaForPath(getCampaignSchemaMetaIndex(), basePath, doc);
+  const editorMeta = mergeEditorMeta(schemaMeta, astMeta);
   const key = basePath.split('/').pop() || 'Field';
   const label = labelOverride ?? (inner.description || schema.description || key);
   const hasValue = value !== undefined && value !== null;
 
   if (isOptional && !hasValue) {
     return (
-      <div data-field-path={basePath}>
+      <div
+        data-field-path={basePath}
+        data-widget-hint={editorMeta?.widgetHint}
+        data-inline-create-target={editorMeta?.inlineCreateTarget}
+        data-workbench-group={editorMeta?.workbenchGroup}
+      >
         <AddOptionalFieldButton
           label={label}
           onClick={() =>
@@ -59,6 +69,7 @@ export function ZodFormRenderer({
         label={label}
         isOptional={isOptional}
         errors={errors}
+        editorMeta={editorMeta}
       />
     );
   }
@@ -73,6 +84,7 @@ export function ZodFormRenderer({
         label={label}
         isOptional={isOptional}
         errors={errors}
+        editorMeta={editorMeta}
       />
     );
   }
@@ -96,11 +108,15 @@ export function ZodFormRenderer({
   }
 
   if (inner instanceof z.ZodArray) {
-    if (key.toLowerCase().includes('tag')) {
-      const options = getReferenceOptions(key, controller.getDocument(), basePath);
+    if (editorMeta?.widgetHint === 'tag_chips' || key.toLowerCase().includes('tag')) {
+      const options = getReferenceOptions(key, doc, basePath, editorMeta?.referenceLookup ?? 'tag');
       if (options) {
         return (
-          <div data-field-path={basePath}>
+          <div
+            data-field-path={basePath}
+            data-widget-hint={editorMeta?.widgetHint ?? 'tag_chips'}
+            data-workbench-group={editorMeta?.workbenchGroup}
+          >
             <MultiSelectTagsField
               label={label}
               value={Array.isArray(value) ? (value as string[]) : []}
@@ -121,6 +137,7 @@ export function ZodFormRenderer({
         label={label}
         isOptional={isOptional}
         errors={errors}
+        editorMeta={editorMeta}
       />
     );
   }
@@ -136,6 +153,7 @@ export function ZodFormRenderer({
       label={label}
       isOptional={isOptional}
       exactErrors={exact}
+      editorMeta={editorMeta}
     />
   );
 }

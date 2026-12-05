@@ -1319,6 +1319,18 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.55 Declarative Zod Editor Metadata, Reference Parity & Layered Mod Merging (Phase 60, Milestone 216)
+
+1. **Direct Schema Metadata & Cycle-Safe AST Trie Indexer (`src/types/editor_metadata.types.ts`, `src/editor/schema_metadata_index.ts`, `docs/EDITOR_UX_RESEARCH.md`)**:
+   - Attaches declarative `EditorFieldMeta` (`referenceLookup`, `inlineCreateTarget`, `widgetHint`, `workbenchGroup`) directly onto Zod schema `_def.editorMeta` via immutable clone helpers (`withEditorMeta`, `zRef`, `zRefArray`, `zTagArray`, `zColor`) that survive `.optional()`, `.nullable()`, `.default()`, `.describe()`, and `.refine()` wrapper chains without mutating underlying schemas.
+   - `buildSchemaFieldMetaIndex(CampaignDataSchema)` builds a cycle-safe, `WeakMap`-cached AST trie resolving concrete JSON pointer paths across `ZodObject`, `ZodRecord`, `ZodArray`, `ZodTuple`, `ZodUnion`, and `ZodDiscriminatedUnion` (using `rootDocument` discriminator disambiguation for polymorphic fields like `ConditionPredicateSchema.target` while flagging unresolved branch conflicts via `ambiguousReferenceLookup`).
+2. **100% Reference Parity & Form Renderer Wiring (`src/editor/reference_index.ts`, `src/rendering/ui/editor/editor_store_helpers.ts`, `src/rendering/ui/ui_utils.ts`, `src/rendering/ui/editor/forms/`)**:
+   - Unifies `ReferenceTargetKind = EditorReferenceKind` with exhaustive `assertNever(kind)` resolution across all 54 campaign/ruleset target kinds (`CATEGORY_TO_EDITOR_REFERENCE` / `EDITOR_REFERENCE_TO_CATEGORY`), fixing legacy `currency` (`denominations`) and `lawProfile` (`name`) option labels and wiring `editorMeta` through `<ZodFormRenderer />`, `<ZodFormContainers />`, `<ZodFormPrimitives />`, and scalar `<ZodRecordEditor />` (`cohortTemplateByOccupation.*`, `staticMap.legend.*`, `staticMap.entityLegend.*`) with `data-widget-hint`, `data-inline-create-target`, and `data-workbench-group` DOM hooks for M217 drawers and workbenches.
+3. **Sparse Layered Mod Manifests (`src/utils/campaign_mod_merge.ts`, `src/core/loader.ts`, `src/editor/workspace_file_service.ts`, `src/editor/{campaign_validator,campaign_link_auditor}.ts`)**:
+   - Adds `manifest.baseCampaignId` inheritance (bounded to `MAX_MOD_LAYER_DEPTH = 3` with cycle detection) and `manifest.deletedRecords` tombstones via `applyCampaignModLayer` and `extractCampaignModDelta`, supporting sparse disk mod directories, sparse IndexedDB packages, minimal mod patch ZIP export (`writeCampaignModPatchToZip`), layered ZIP import (`readCampaignFromZip`), and validator/link-auditor checks across `manifest`, `deities`, and `lawProfiles`.
+
+---
+
 ## 10. Key Design Decisions
 
 > **📋 Key design decisions and their detailed rationale are documented in [DECISIONS.md](./DECISIONS.md).**

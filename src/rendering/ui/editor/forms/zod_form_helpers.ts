@@ -1,43 +1,54 @@
 import { z } from 'zod';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
+import {
+  type EditorFieldMeta,
+  mergeEditorMeta,
+  readDirectEditorMeta
+} from '../../../../types/editor_metadata.types.ts';
 
 /** Result of unwrapping `ZodOptional`, `ZodNullable`, `ZodDefault`, and `ZodEffects`. */
 export interface UnwrappedZodSchema {
   readonly inner: z.ZodTypeAny;
   readonly isOptional: boolean;
+  readonly editorMeta?: EditorFieldMeta | undefined;
 }
 
 /**
  * Unwraps nested wrapper schemas (`ZodOptional`, `ZodNullable`, `ZodDefault`, `ZodEffects`)
- * while tracking whether the field is optional or nullable.
+ * while tracking optionality and accumulating merged `EditorFieldMeta` outer-over-inner.
  */
 export function unwrapZodFieldSchema(schema: z.ZodTypeAny): UnwrappedZodSchema {
   let inner = schema;
   let isOptional = false;
+  let editorMeta = readDirectEditorMeta(inner);
 
   for (;;) {
     if (inner instanceof z.ZodOptional) {
       isOptional = true;
       inner = (inner as z.ZodOptional<z.ZodTypeAny>).unwrap();
+      editorMeta = mergeEditorMeta(editorMeta, readDirectEditorMeta(inner));
       continue;
     }
     if (inner instanceof z.ZodNullable) {
       isOptional = true;
       inner = (inner as z.ZodNullable<z.ZodTypeAny>).unwrap();
+      editorMeta = mergeEditorMeta(editorMeta, readDirectEditorMeta(inner));
       continue;
     }
     if (inner instanceof z.ZodDefault) {
       inner = (inner as z.ZodDefault<z.ZodTypeAny>).removeDefault();
+      editorMeta = mergeEditorMeta(editorMeta, readDirectEditorMeta(inner));
       continue;
     }
     if (inner instanceof z.ZodEffects) {
       inner = (inner as z.ZodEffects<z.ZodTypeAny>).innerType();
+      editorMeta = mergeEditorMeta(editorMeta, readDirectEditorMeta(inner));
       continue;
     }
     break;
   }
 
-  return { inner, isOptional };
+  return editorMeta ? { inner, isOptional, editorMeta } : { inner, isOptional };
 }
 
 /**

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { withEditorMeta, zRef } from './editor_metadata.types.ts';
 import { ConditionPredicateSchema, ConsequenceActionSchema } from './trigger.types.ts';
 
 /** Zod schema for gating dialogue options/trees based on conditions. */
@@ -16,11 +17,11 @@ export type DialogueEffect = z.infer<typeof DialogueEffectSchema>;
 export const DialogueOptionSchema = z.object({
   id: z.string(),
   text: z.string(),
-  nextNodeId: z.string().optional(), // If undefined, selecting this ends the conversation
+  nextNodeId: zRef('dialogueNode').optional(), // If undefined, selecting this ends the conversation
   conditions: z.array(DialogueConditionSchema).optional(),
   consequences: z.array(DialogueEffectSchema).optional(),
   /** Optional declarative social action ID executed when this dialogue option is selected (`§P.1`). */
-  socialActionId: z.string().min(1).optional(),
+  socialActionId: zRef('socialAction', { inlineCreateTarget: 'socialAction' }).min(1).optional(),
   /** Optional inventory item entity ID offered as a gift when `socialActionId` consumes a gift item. */
   giftItemId: z.number().int().optional(),
   /** Optional `SecretRecord.secretId` targeted by `confront_secret` / `expose_secret`. */
@@ -40,9 +41,9 @@ export const DialogueNodeSchema = z.object({
   text: z.string(),
   languageId: z.string().optional(),
   dynamicType: z.enum(['ask_about', 'gossip', 'trade', 'inject_rumor']).optional(),
-  injectRumorId: z.string().optional(),
-  onKnownNodeId: z.string().optional(),
-  onUnknownNodeId: z.string().optional(),
+  injectRumorId: zRef('rumor').optional(),
+  onKnownNodeId: zRef('dialogueNode').optional(),
+  onUnknownNodeId: zRef('dialogueNode').optional(),
   /** When true, suppresses automatic injection of the `[Social & Personal...]` procedural hub option (`§P.1`). */
   suppressProceduralHub: z.boolean().optional(),
   options: z.array(DialogueOptionSchema)
@@ -52,12 +53,15 @@ export const DialogueNodeSchema = z.object({
 export type DialogueNode = z.infer<typeof DialogueNodeSchema>;
 
 /** Zod schema defining complete branching dialogue trees. */
-export const DialogueTreeSchema = z.object({
-  id: z.string(),
-  startNodeId: z.string(),
-  languageId: z.string().optional(),
-  nodes: z.record(z.string(), DialogueNodeSchema)
-});
+export const DialogueTreeSchema = withEditorMeta(
+  z.object({
+    id: z.string(),
+    startNodeId: zRef('dialogueNode'),
+    languageId: z.string().optional(),
+    nodes: z.record(z.string(), DialogueNodeSchema)
+  }),
+  { widgetHint: 'dialogue_graph', workbenchGroup: 'narrative_workbench' }
+);
 
 /** Inferred type for a dialogue tree. */
 export type DialogueTree = z.infer<typeof DialogueTreeSchema>;

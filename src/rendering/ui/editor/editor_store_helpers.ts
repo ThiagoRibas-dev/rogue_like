@@ -1,6 +1,8 @@
 import type { EditorController } from '../../../editor/campaign_editor.ts';
+import { toFormPathString } from '../../../editor/validation_path.ts';
 import type { ValidationError, ValidationReport } from '../../../editor/validator/validator.types.ts';
 import type { CampaignData } from '../../../types/campaign.types.ts';
+import { CATEGORY_TO_EDITOR_REFERENCE } from '../../../types/editor_metadata.types.ts';
 
 /** Minimum sidebar width in pixels. */
 export const MIN_SIDEBAR_WIDTH = 180;
@@ -58,23 +60,7 @@ export function createInitialEditorSnapshot(): EditorStoreSnapshot {
 
 /** Maps a CampaignData dictionary category key to the canonical ReferenceIndex target kind. */
 export function resolveCategoryReferenceKind(categoryKey: string): string {
-  const map: Readonly<Record<string, string>> = {
-    entities: 'entity',
-    items: 'item',
-    tiles: 'tile',
-    areas: 'area',
-    status: 'status',
-    effects: 'effect',
-    fields: 'field',
-    dialogues: 'dialogue',
-    quests: 'quest',
-    questTemplates: 'questTemplate',
-    encounterProfiles: 'encounterProfile',
-    factions: 'faction',
-    ai: 'ai',
-    tagRegistry: 'tag'
-  };
-  return map[categoryKey] ?? categoryKey;
+  return CATEGORY_TO_EDITOR_REFERENCE[categoryKey] ?? categoryKey;
 }
 
 /** Escapes a single RFC 6902 JSON Pointer segment (`~` -> `~0`, `/` -> `~1`). */
@@ -98,7 +84,8 @@ export function dedupeValidationDiagnostics(
   const seen = new Set<string>();
   const result: ValidationError[] = [];
   for (const item of combined) {
-    const key = `${item.severity}|${item.path}|${item.message}`;
+    const normalizedPath = toFormPathString(item.path);
+    const key = `${item.severity}|${normalizedPath}|${item.message}`;
     if (seen.has(key)) continue;
     seen.add(key);
     result.push(item);

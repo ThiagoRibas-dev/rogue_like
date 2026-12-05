@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { zColor, zRef, zTagArray } from '../editor_metadata.types.ts';
 import { ContentSourceOriginSchema } from './meta.ts';
 import { FactionRelationEnum } from './world.ts';
 
@@ -35,24 +36,24 @@ export type EquipmentSlot = z.infer<typeof EquipmentSlotEnum>;
 /** Zod schema defining an item registry template. */
 export const ItemDefinitionSchema = z.object({
   id: z.string(),
-  baseItemId: z.string().optional(),
+  baseItemId: zRef('item').optional(),
   name: z.string(),
   unidentifiedName: z.string().default('Unidentified Item'),
   description: z.string(),
   glyph: z.string().length(1),
-  fg: z.string(),
-  bg: z.string(),
-  spriteId: z.string().optional(),
+  fg: zColor(),
+  bg: zColor(),
+  spriteId: zRef('sprite').optional(),
   sourceOrigin: ContentSourceOriginSchema.optional(),
   category: ItemCategoryEnum,
-  tags: z.array(z.string()).default([]),
+  tags: zTagArray().default([]),
   weight: z.number().nonnegative(),
   baseValue: z.number().nonnegative().default(0),
   furnitureQuality: z.number().positive().optional(),
-  currencyUnit: z.string().optional(),
+  currencyUnit: zRef('currency').optional(),
   currencyGrant: z
     .object({
-      denominationId: z.string().min(1),
+      denominationId: zRef('currency').min(1),
       amount: z.number().int().positive()
     })
     .optional(),
@@ -68,7 +69,7 @@ export const ItemDefinitionSchema = z.object({
   effectBundle: z.unknown().optional(),
   consumable: z
     .object({
-      effectId: z.string(),
+      effectId: zRef('effect', { inlineCreateTarget: 'effect' }),
       charges: z.number().int().positive()
     })
     .optional(),
@@ -81,7 +82,7 @@ export const ItemDefinitionSchema = z.object({
       carryBonus: z.number().int(),
       onHit: z
         .object({
-          statusId: z.string(),
+          statusId: zRef('status', { inlineCreateTarget: 'status' }),
           duration: z.number().int().positive()
         })
         .optional()
@@ -98,7 +99,7 @@ export const ItemDefinitionSchema = z.object({
     .object({
       range: z.number().int().positive(),
       pattern: z.enum(['beam', 'bolt', 'cone']),
-      effectId: z.string(),
+      effectId: zRef('effect', { inlineCreateTarget: 'effect' }),
       charges: z.number().int().positive().optional(),
       maxCharges: z.number().int().positive().optional(),
       currentCharges: z.number().int().nonnegative().optional(),
@@ -117,26 +118,26 @@ export const ItemDefinitionSchema = z.object({
     .optional(),
   coating: z
     .object({
-      statusId: z.string(),
+      statusId: zRef('status', { inlineCreateTarget: 'status' }),
       charges: z.number().int().positive(),
       duration: z.number().int().positive(),
       bonusDamageDice: z.string().optional(),
       bonusDamageType: z.string().optional(),
-      targetConditionTag: z.string().optional(),
+      targetConditionTag: zRef('tag').optional(),
       isPoison: z.boolean().optional()
     })
     .optional(),
   deployment: z
     .object({
-      fieldId: z.string(),
+      fieldId: zRef('field', { inlineCreateTarget: 'field' }),
       duration: z.number().int().positive()
     })
     .optional(),
   crossingRecipe: z
     .object({
       crossingKind: z.enum(['bridge', 'rope_line', 'ladder_span', 'frozen_surface']),
-      requiredPartnerTags: z.array(z.string()).default([]),
-      requiredSkill: z.string().optional(),
+      requiredPartnerTags: zTagArray().default([]),
+      requiredSkill: zRef('skill').optional(),
       skillDc: z.number().int().nonnegative().optional(),
       consumesItems: z.boolean().default(true),
       maxRangeTiles: z.number().int().positive().default(4)
@@ -144,7 +145,7 @@ export const ItemDefinitionSchema = z.object({
     .optional(),
   structural: z
     .object({
-      materialId: z.string(),
+      materialId: zRef('material'),
       thicknessInches: z.number().positive(),
       hp: z.number().int().nonnegative().optional(),
       maxHp: z.number().int().positive().optional(),
@@ -183,14 +184,14 @@ export const ItemEffectDefinitionSchema = z.object({
   value: z.number(),
   range: z.number().int().positive().optional(),
   radius: z.number().int().positive().optional(),
-  statusId: z.string().optional(),
+  statusId: zRef('status', { inlineCreateTarget: 'status' }).optional(),
   duration: z.number().int().positive().optional(),
   message: z.string(),
-  tags: z.array(z.string()).optional(),
+  tags: zTagArray().optional(),
   targetFilters: z
     .object({
-      requireTags: z.array(z.string()).optional(),
-      excludeTags: z.array(z.string()).optional(),
+      requireTags: zTagArray().optional(),
+      excludeTags: zTagArray().optional(),
       factions: z.array(FactionRelationEnum).optional()
     })
     .optional()

@@ -1,12 +1,15 @@
 import type { JSX } from 'preact';
 import { z } from 'zod';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
+import { getCampaignSchemaMetaIndex, resolveSchemaFieldMetaForPath } from '../../../../editor/schema_metadata_index.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
+import type { EditorFieldMeta } from '../../../../types/editor_metadata.types.ts';
 import { Accordion } from '../../primitives/Accordion.tsx';
 import { Button, IconButton } from '../../primitives/Button.tsx';
 import { Badge } from '../../primitives/DataDisplay.tsx';
-import { NumberInput, TextInput } from '../../primitives/FormControls.tsx';
+import { NumberInput, Select, TextInput } from '../../primitives/FormControls.tsx';
 import { dialogService } from '../../primitives/dialog_service.ts';
+import { getReferenceOptions } from '../../ui_utils.ts';
 import { escapeJsonPointerSegment } from '../editor_store.ts';
 import { ZodFormRenderer } from './ZodFormRenderer.tsx';
 import { buildDefaultValueForZodSchema, collectFieldErrors, unwrapZodFieldSchema } from './zod_form_helpers.ts';
@@ -20,6 +23,7 @@ export interface ZodRecordEditorProps {
   readonly label: string;
   readonly isOptional: boolean;
   readonly errors?: ReadonlyArray<ValidationError> | undefined;
+  readonly editorMeta?: EditorFieldMeta | undefined;
 }
 
 /**
@@ -34,12 +38,13 @@ export function ZodRecordEditor({
   basePath,
   label,
   isOptional,
-  errors
+  errors,
+  editorMeta
 }: ZodRecordEditorProps): JSX.Element {
   const recordObj = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const entries = Object.entries(recordObj);
   const valueSchema = schema.valueSchema as z.ZodTypeAny;
-  const unwrappedVal = unwrapZodFieldSchema(valueSchema).inner;
+  const { inner: unwrappedVal, editorMeta: valueMeta } = unwrapZodFieldSchema(valueSchema);
   const isScalarVal =
     unwrappedVal instanceof z.ZodString || unwrappedVal instanceof z.ZodNumber || unwrappedVal instanceof z.ZodBoolean;
 
@@ -106,7 +111,13 @@ export function ZodRecordEditor({
   };
 
   return (
-    <div className="ui-editor-record" data-field-path={basePath}>
+    <div
+      className="ui-editor-record"
+      data-field-path={basePath}
+      data-widget-hint={editorMeta?.widgetHint}
+      data-inline-create-target={editorMeta?.inlineCreateTarget}
+      data-workbench-group={editorMeta?.workbenchGroup}
+    >
       <Accordion
         title={`${label} (${entries.length})`}
         defaultExpanded={entries.length <= 8}
@@ -130,6 +141,28 @@ export function ZodRecordEditor({
             entries.map(([key, entryVal]) => {
               const entryPath = `${basePath}/${escapeJsonPointerSegment(key)}`;
               if (isScalarVal) {
+                const strVal = typeof entryVal === 'string' ? entryVal : String(entryVal ?? '');
+                const doc = controller.getDocument();
+                const entryAstMeta =
+                  unwrappedVal instanceof z.ZodString
+                    ? resolveSchemaFieldMetaForPath(getCampaignSchemaMetaIndex(), entryPath, doc)
+                    : undefined;
+                const recordRefKind =
+                  valueMeta?.referenceLookup ??
+                  entryAstMeta?.referenceLookup ??
+                  (entryPath.includes('/staticMap/legend/')
+                    ? 'tile'
+                    : entryPath.includes('/staticMap/entityLegend/')
+                      ? 'entity'
+                      : undefined);
+                const refOptions =
+                  unwrappedVal instanceof z.ZodString && recordRefKind
+                    ? getReferenceOptions('', doc, entryPath, recordRefKind)
+                    : null;
+                const mergedOptions =
+                  refOptions && !refOptions.some((o) => o.value === strVal)
+                    ? [{ value: strVal, label: strVal ? `${strVal} (Unresolved)` : '— Select —' }, ...refOptions]
+                    : refOptions;
                 return (
                   <div key={key} className="ui-editor-record__row" data-field-path={entryPath}>
                     <span className="ui-editor-record__key" title={key}>
@@ -156,9 +189,18 @@ export function ZodRecordEditor({
                             )
                           }
                         />
+                      ) : mergedOptions ? (
+                        <Select
+                          value={strVal}
+                          options={mergedOptions}
+                          ariaLabel={`${label} ${key}`}
+                          onChange={(next) =>
+                            controller.applyOperations([{ op: 'add', path: entryPath, value: next }], true)
+                          }
+                        />
                       ) : (
                         <TextInput
-                          value={typeof entryVal === 'string' ? entryVal : String(entryVal ?? '')}
+                          value={strVal}
                           ariaLabel={`${label} ${key}`}
                           onInput={(next) =>
                             controller.applyOperations([{ op: 'add', path: entryPath, value: next }], true)

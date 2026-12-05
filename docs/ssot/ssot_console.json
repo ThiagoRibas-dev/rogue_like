@@ -2008,14 +2008,33 @@
       "Do not duplicate or bypass exports from src/editor/validator/validator.types.ts."
     ]
   },
+  "src/editor/schema_metadata_index.ts": {
+    "domain": "Core Console: Campaign Editor Subsystem",
+    "tier": "tier1_console",
+    "responsibility": "Cycle-safe WeakMap-cached AST trie indexer and JSON pointer metadata resolver for declarative Zod _def.editorMeta annotations (including discriminated-union disambiguation and branch-conflict flagging).",
+    "canonicalEntryPoints": [
+      "SchemaMetadataIndex",
+      "buildSchemaFieldMetaIndex",
+      "getCampaignSchemaMetaIndex",
+      "resolveSchemaFieldMetaForPath"
+    ],
+    "ownershipBoundary": {
+      "includes": "Schema AST walking, cycle-safe caching, and JSON-pointer field metadata lookup.",
+      "excludes": "Preact form rendering or campaign cross-reference scanning (owned by reference_index.ts)."
+    },
+    "antiPatterns": [
+      "Do not walk CampaignDataSchema uncached in render loops or duplicate trie resolution outside schema_metadata_index.ts."
+    ]
+  },
   "src/editor/workspace_file_service.ts": {
     "domain": "Core Console: Campaign Editor Subsystem",
     "tier": "tier1_console",
-    "responsibility": "Parses and extracts a campaign from a flat ZIP container.",
+    "responsibility": "Parses, imports, and packages full campaigns and sparse layered-mod ZIP archives.",
     "canonicalEntryPoints": [
       "CAMPAIGN_FILES",
       "readCampaignFromZip",
-      "writeCampaignToZip"
+      "writeCampaignToZip",
+      "writeCampaignModPatchToZip"
     ],
     "ownershipBoundary": {
       "includes": "Coordinating facade and primary orchestration exports declared directly in src/editor/workspace_file_service.ts.",
@@ -9041,6 +9060,54 @@
     },
     "antiPatterns": [
       "Never import chunk_catchup.ts into population_bridge.ts (creates cycle through death.system.ts) or hardcode campaign template/content IDs."
+    ]
+  },
+  "src/types/editor_metadata.types.ts": {
+    "domain": "Core Console: Engine Types & Schemas",
+    "tier": "tier1_types",
+    "responsibility": "Canonical EditorReferenceKind union, bidirectional category/reference maps, EditorFieldMeta conventions, and immutable Zod wrapper-preserving schema metadata helpers (withEditorMeta, zRef, zRefArray, zTagArray, zColor).",
+    "canonicalEntryPoints": [
+      "EditorReferenceKind",
+      "EditorWidgetHint",
+      "EditorWorkbenchGroup",
+      "EditorFieldMeta",
+      "CATEGORY_TO_EDITOR_REFERENCE",
+      "EDITOR_REFERENCE_TO_CATEGORY",
+      "mergeEditorMeta",
+      "readDirectEditorMeta",
+      "readMergedZodEditorMeta",
+      "withEditorMeta",
+      "zRef",
+      "zRefArray",
+      "zTagArray",
+      "zColor"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure TypeScript/Zod editor metadata definitions, category-reference parity maps, and immutable annotation helpers.",
+      "excludes": "Runtime DOM rendering, AST caching, or campaign file I/O."
+    },
+    "antiPatterns": [
+      "Do not mutate Zod _def.editorMeta in place or maintain divergent reference-kind switch tables outside editor_metadata.types.ts."
+    ]
+  },
+  "src/utils/campaign_mod_merge.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Pure layered-mod deep-merge and sparse delta extraction engine supporting baseCampaignId inheritance, deletedRecords tombstones, theme hydration stripping, and triggerBuckets rebuild.",
+    "canonicalEntryPoints": [
+      "MAX_MOD_LAYER_DEPTH",
+      "isDeletableCampaignCategory",
+      "isPlainObject",
+      "deepMergeRecord",
+      "applyCampaignModLayer",
+      "extractCampaignModDelta"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure JSON record deep-merging, sparse delta diffing, and deletedRecords tombstone application.",
+      "excludes": "Network fetching, IndexedDB storage, or ZIP archive reading/writing."
+    },
+    "antiPatterns": [
+      "Never duplicate mod patch merge or delta extraction logic across loader.ts or workspace_file_service.ts."
     ]
   }
 }

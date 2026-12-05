@@ -19,6 +19,7 @@ import {
   MIN_PREFETCH_RADIUS_CHUNKS,
   MIN_SPAWN_CLEARING_RADIUS
 } from '../../constants/world_chunk.constants.ts';
+import { withEditorMeta, zColor, zRef, zRefArray, zTagArray } from '../editor_metadata.types.ts';
 
 /** Zod enum for faction stances. */
 export const FactionRelationEnum = z.enum(['hostile', 'neutral', 'friendly']);
@@ -35,14 +36,14 @@ export const TileDefinitionSchema = z.object({
   walkable: z.boolean(),
   transparent: z.boolean(),
   glyph: z.string().length(1),
-  fg: z.string(),
-  bg: z.string(),
-  spriteId: z.string().optional(),
+  fg: zColor(),
+  bg: zColor(),
+  spriteId: zRef('sprite').optional(),
   movementCost: z.number().int().positive().optional(),
   bumpTransition: z.string().optional(),
   interactTransition: z.string().optional(),
   interactMessage: z.string().optional(),
-  tags: z.array(z.string()).optional(),
+  tags: zTagArray().optional(),
   traversableBy: z.array(z.enum(['fly', 'swim', 'burrow', 'climb'])).optional(),
   isSolidObstacle: z.boolean().optional(),
   hazardKind: z.string().optional(),
@@ -54,16 +55,16 @@ export const TileDefinitionSchema = z.object({
   verticalLink: VerticalLinkKindEnum.optional(),
   isClimbable: z.boolean().optional(),
   mineable: z.boolean().optional(),
-  minedTileId: z.string().optional(),
-  mineYieldItemId: z.string().optional(),
+  minedTileId: zRef('tile', { inlineCreateTarget: 'tile' }).optional(),
+  mineYieldItemId: zRef('item', { inlineCreateTarget: 'item' }).optional(),
   mineYieldCount: z.number().int().positive().optional(),
   mineWorkCost: z.number().int().positive().optional(),
-  requiredToolTag: z.string().optional(),
+  requiredToolTag: zRef('tag').optional(),
   isLoadBearing: z.boolean().optional(),
-  collapseDropItemId: z.string().optional(),
+  collapseDropItemId: zRef('item', { inlineCreateTarget: 'item' }).optional(),
   thermalConductivity: z.number().min(0).max(1).optional(),
   ignitionTempC: z.number().int().optional(),
-  burnedTileId: z.string().optional()
+  burnedTileId: zRef('tile', { inlineCreateTarget: 'tile' }).optional()
 });
 /** Inferred type for a tile definition. */
 export type TileDefinition = z.infer<typeof TileDefinitionSchema>;
@@ -90,15 +91,15 @@ export type AreaGeneratorType = z.infer<typeof AreaGeneratorTypeEnum>;
 
 /** Zod schema defining biome tile mappings for declarative `streaming_overworld` areas. */
 export const StreamingBiomePaletteSchema = z.object({
-  water: z.string().describe('Water/lake Tile ID'),
-  shore: z.string().optional().describe('Shoreline/sand Tile ID (falls back to plains)'),
-  plains: z.string().describe('Primary open ground Tile ID'),
-  forest: z.string().optional().describe('Forest/overgrown ground Tile ID (falls back to plains)'),
-  ridge: z.string().describe('Impassable mountain/cliff ridge Tile ID'),
-  road: z.string().optional().describe('Road/path Tile ID (falls back to plains)'),
-  openAir: z.string().optional().describe('Sky / empty open-air Tile ID for elevated Z-levels'),
-  underground: z.string().optional().describe('Subterranean solid rock/earth Tile ID below surface'),
-  ramp: z.string().optional().describe('Slope/ramp Tile ID linking elevation steps')
+  water: zRef('tile').describe('Water/lake Tile ID'),
+  shore: zRef('tile').optional().describe('Shoreline/sand Tile ID (falls back to plains)'),
+  plains: zRef('tile').describe('Primary open ground Tile ID'),
+  forest: zRef('tile').optional().describe('Forest/overgrown ground Tile ID (falls back to plains)'),
+  ridge: zRef('tile').describe('Impassable mountain/cliff ridge Tile ID'),
+  road: zRef('tile').optional().describe('Road/path Tile ID (falls back to plains)'),
+  openAir: zRef('tile').optional().describe('Sky / empty open-air Tile ID for elevated Z-levels'),
+  underground: zRef('tile').optional().describe('Subterranean solid rock/earth Tile ID below surface'),
+  ramp: zRef('tile').optional().describe('Slope/ramp Tile ID linking elevation steps')
 });
 /** Inferred type for streaming overworld biome tile ID mappings. */
 export type StreamingBiomePaletteConfig = z.infer<typeof StreamingBiomePaletteSchema>;
@@ -150,7 +151,7 @@ export type VoronoiSubBiomeRule = z.infer<typeof VoronoiSubBiomeRuleSchema>;
 
 /** Zod schema representing connections between different area maps. */
 export const AreaConnectionSchema = z.object({
-  targetAreaId: z.string(),
+  targetAreaId: zRef('area', { inlineCreateTarget: 'area' }),
   targetX: z.number().int().optional(),
   targetY: z.number().int().optional(),
   targetZ: z.number().int().optional(),
@@ -159,19 +160,22 @@ export const AreaConnectionSchema = z.object({
   placementZ: z.number().int().optional(),
   preserveCoords: z.boolean().optional(),
   direction: z.enum(['up', 'down', 'edge', 'portal']),
-  portalTemplateId: z.string().optional(),
+  portalTemplateId: zRef('entity', { inlineCreateTarget: 'entity' }).optional(),
   placementSide: z.enum(['top', 'bottom', 'left', 'right', 'any']).optional()
 });
 /** Inferred type for an area connection definition. */
 export type AreaConnection = z.infer<typeof AreaConnectionSchema>;
 
 /** Zod schema outlining the layout, legend, optional multi-Z zLevels, and entities of a static map. */
-export const StaticMapLayoutSchema = z.object({
-  layout: z.array(z.string()),
-  zLevels: z.record(z.string(), z.array(z.string())).optional(),
-  legend: z.record(z.string(), z.string()),
-  entityLegend: z.record(z.string(), z.string()).optional()
-});
+export const StaticMapLayoutSchema = withEditorMeta(
+  z.object({
+    layout: z.array(z.string()),
+    zLevels: z.record(z.string(), z.array(z.string())).optional(),
+    legend: z.record(z.string(), zRef('tile')),
+    entityLegend: z.record(z.string(), zRef('entity')).optional()
+  }),
+  { widgetHint: 'static_map_painter' }
+);
 /** Inferred type for a static map layout. */
 export type StaticMapLayout = z.infer<typeof StaticMapLayoutSchema>;
 
@@ -207,32 +211,32 @@ export const AreaDefinitionSchema = z.object({
   name: z.string(),
   generatorType: AreaGeneratorTypeEnum,
   dangerRating: z.number().int().nonnegative(),
-  tags: z.array(z.string()).optional(),
+  tags: zTagArray().optional(),
   connections: z.array(AreaConnectionSchema).optional(),
   staticMap: StaticMapLayoutSchema.optional(),
   placedEntities: z
     .array(
       z.object({
-        templateId: z.string(),
+        templateId: zRef('entity', { inlineCreateTarget: 'entity' }),
         x: z.number().int(),
         y: z.number().int(),
         z: z.number().int().optional(),
-        inventory: z.array(z.string()).optional()
+        inventory: zRefArray('item', { inlineCreateTarget: 'item' }).optional()
       })
     )
     .optional(),
   proceduralPalette: z
     .object({
-      floor: z.string().describe('Floor Tile ID'),
-      wall: z.string().describe('Wall Tile ID'),
-      door: z.string().describe('Door Entity ID'),
-      water: z.string().describe('Liquid/Water Tile ID')
+      floor: zRef('tile').describe('Floor Tile ID'),
+      wall: zRef('tile').describe('Wall Tile ID'),
+      door: zRef('entity').describe('Door Entity ID'),
+      water: zRef('tile').describe('Liquid/Water Tile ID')
     })
     .optional()
     .describe('Procedural Generator Biome Palette'),
   crBudget: z.number().int().nonnegative().optional(),
-  encounterProfileId: z.string().optional(),
-  directorTags: z.array(z.string()).optional(),
+  encounterProfileId: zRef('encounterProfile', { inlineCreateTarget: 'encounterProfile' }).optional(),
+  directorTags: zTagArray().optional(),
   budgetScaling: z.object({ baseBudget: z.number(), scalingFactor: z.number() }).optional(),
   subBiomes: z
     .record(z.string(), z.number().positive().max(1))
@@ -275,13 +279,17 @@ export const AreaDefinitionSchema = z.object({
     'Declarative chunk streaming geometry, seed, ring radii, and biome palette for streaming_overworld areas.'
   ),
   macroSiteId: z.string().optional().describe('Optional linked MacroWorld site ID for Ring 2 mutation materialization'),
-  settlementCategoryId: z
-    .string()
+  settlementCategoryId: zRef('settlementCategory', {
+    inlineCreateTarget: 'settlementCategory',
+    workbenchGroup: 'settlement_workbench'
+  })
     .min(1)
     .optional()
     .describe('Optional SettlementCategoryDefinition ID governing GP limit and shop ready cash for this area'),
-  demographicProfileId: z
-    .string()
+  demographicProfileId: zRef('demographicProfile', {
+    inlineCreateTarget: 'demographicProfile',
+    workbenchGroup: 'settlement_workbench'
+  })
     .min(1)
     .optional()
     .describe(
@@ -296,13 +304,13 @@ export const FieldDefinitionSchema = z.object({
   id: z.string(),
   name: z.string(),
   glyph: z.string().length(1),
-  fg: z.string(),
-  bg: z.string(),
-  spriteId: z.string().optional(),
+  fg: zColor(),
+  bg: zColor(),
+  spriteId: zRef('sprite').optional(),
   blocksSight: z.boolean().default(false),
   damagePerTurn: z.number().int().nonnegative().optional(),
-  statusEffectId: z.string().optional(),
-  tags: z.array(z.string()).optional()
+  statusEffectId: zRef('status', { inlineCreateTarget: 'status' }).optional(),
+  tags: zTagArray().optional()
 });
 /** Inferred type for an area field definition. */
 export type FieldDefinition = z.infer<typeof FieldDefinitionSchema>;
@@ -313,9 +321,9 @@ export const CrossingKindEnum = z.enum(['bridge', 'rope_line', 'ladder_span', 'f
 /** Zod schema for a declarative tag-driven field chemistry / transmutation rule. */
 export const FieldInteractionRuleSchema = z.object({
   id: z.string(),
-  incomingTags: z.array(z.string()).min(1),
-  targetTags: z.array(z.string()).min(1),
-  spawnFieldType: z.string().optional(),
+  incomingTags: zTagArray().min(1),
+  targetTags: zTagArray().min(1),
+  spawnFieldType: zRef('field', { inlineCreateTarget: 'field' }).optional(),
   spawnFieldDuration: z.number().int().positive().optional(),
   spawnFieldIntensity: z.number().int().positive().optional(),
   spawnCrossingKind: CrossingKindEnum.optional(),

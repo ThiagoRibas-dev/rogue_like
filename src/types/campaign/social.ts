@@ -7,6 +7,7 @@ import {
   DEFAULT_OFFENSE_FINE_UNITS,
   DEFAULT_OFFENSE_INFAMY_GAIN
 } from '../../constants/reputation.constants.ts';
+import { withEditorMeta, zColor, zRef, zRefArray, zTagArray } from '../editor_metadata.types.ts';
 import { ConsequenceActionSchema } from '../trigger.types.ts';
 
 /** Zod schema for static knowledge templates. */
@@ -14,7 +15,7 @@ export const KnowledgeItemSchema = z.object({
   id: z.string(),
   type: z.enum(['rumor', 'location', 'weakness', 'secret']),
   description: z.string(),
-  tags: z.array(z.string()).default([])
+  tags: zTagArray().default([])
 });
 /** Inferred type for a knowledge item template. */
 export type KnowledgeItemType = z.infer<typeof KnowledgeItemSchema>;
@@ -22,9 +23,9 @@ export type KnowledgeItemType = z.infer<typeof KnowledgeItemSchema>;
 /** Zod schema for knowledge propagation parameters. */
 export const KnowledgePropagationRuleSchema = z.object({
   id: z.string(),
-  eventType: z.string(),
-  eligibleTags: z.array(z.string()).default([]),
-  eligibleFactions: z.array(z.string()).default([]),
+  eventType: zRef('eventType'),
+  eligibleTags: zTagArray().default([]),
+  eligibleFactions: zRefArray('faction').default([]),
   requireAreaProximity: z.boolean().default(true),
   delay: z.number().int().nonnegative().default(50),
   knowledgeTemplate: KnowledgeItemSchema
@@ -40,7 +41,7 @@ export const RumorItemSchema = z.object({
   turnCreated: z.number().int().nonnegative(),
   persistent: z.boolean().optional(),
   secretId: z.string().optional(),
-  deedTags: z.array(z.string()).optional()
+  deedTags: zTagArray().optional()
 });
 /** Inferred type for a rumor item template. */
 export type RumorItemData = z.infer<typeof RumorItemSchema>;
@@ -48,9 +49,9 @@ export type RumorItemData = z.infer<typeof RumorItemSchema>;
 /** Zod schema for rumor propagation rules. */
 export const RumorPropagationRuleSchema = z.object({
   id: z.string(),
-  eventType: z.string(),
-  eligibleTags: z.array(z.string()).default([]),
-  eligibleFactions: z.array(z.string()).default([]),
+  eventType: zRef('eventType'),
+  eligibleTags: zTagArray().default([]),
+  eligibleFactions: zRefArray('faction').default([]),
   requireAreaProximity: z.boolean().default(true),
   delay: z.number().int().nonnegative().default(100),
   rumorTemplate: z.object({
@@ -83,7 +84,7 @@ export const VillainArchetypeSchema = z.object({
   name: z.string(),
   goals: z.array(z.string()),
   recruitmentPreferences: z.object({
-    targetTags: z.array(z.string()),
+    targetTags: zTagArray(),
     leverageWeight: z.record(LeverageTypeEnum, z.number())
   })
 });
@@ -92,10 +93,10 @@ export type VillainArchetype = z.infer<typeof VillainArchetypeSchema>;
 
 /** Zod schema defining scheme mutation changes applied to areas. */
 export const SchemePhaseMutationSchema = z.object({
-  targetAreaId: z.string(),
-  addedTags: z.array(z.string()).optional(),
+  targetAreaId: zRef('area', { inlineCreateTarget: 'area' }),
+  addedTags: zTagArray().optional(),
   budgetModifier: z.number().int().optional(),
-  encounterProfileId: z.string().optional(),
+  encounterProfileId: zRef('encounterProfile', { inlineCreateTarget: 'encounterProfile' }).optional(),
   subBiomes: z.record(z.string(), z.number().positive().max(1)).optional()
 });
 /** Inferred type for scheme phase mutations. */
@@ -108,25 +109,28 @@ export const PhaseBlockSchema = z.object({
   missionIntents: z.array(z.string()),
   mutations: z.array(SchemePhaseMutationSchema).optional(),
   narrativeVerb: z.string().default('operate'),
-  evidenceTags: z.array(z.string()).default([])
+  evidenceTags: zTagArray().default([])
 });
 /** Inferred type for phase blocks. */
 export type PhaseBlock = z.infer<typeof PhaseBlockSchema>;
 
 /** Zod schema for scheme recipes (constraints/blueprints). */
-export const SchemeRecipeSchema = z.object({
-  id: z.string(),
-  villainArchetypeId: z.string(),
-  phaseLength: z.number().int().positive().default(3),
-  phaseTags: z.array(z.string()).optional()
-});
+export const SchemeRecipeSchema = withEditorMeta(
+  z.object({
+    id: z.string(),
+    villainArchetypeId: zRef('villain', { inlineCreateTarget: 'villain' }),
+    phaseLength: z.number().int().positive().default(3),
+    phaseTags: zTagArray().optional()
+  }),
+  { widgetHint: 'scheme_graph', workbenchGroup: 'narrative_workbench' }
+);
 /** Inferred type for scheme recipes. */
 export type SchemeRecipe = z.infer<typeof SchemeRecipeSchema>;
 
 /** Zod schema defining tag configuration metadata. */
 export const TagDefinitionSchema = z.object({
   category: z.string(),
-  color: z.string(),
+  color: zColor(),
   description: z.string(),
   barks: z.record(z.string(), z.array(z.string())).optional()
 });
@@ -136,10 +140,10 @@ export type TagDefinition = z.infer<typeof TagDefinitionSchema>;
 /** Zod schema for matching entity targets in reactions. */
 export const ReactionEntityMatcherSchema = z.object({
   targetType: z.literal('entity'),
-  tags: z.array(z.string()).optional(),
-  traits: z.array(z.string()).optional(),
+  tags: zTagArray().optional(),
+  traits: zRefArray('trait').optional(),
   categories: z.array(z.string()).optional(),
-  entityId: z.string().optional()
+  entityId: zRef('entity', { inlineCreateTarget: 'entity' }).optional()
 });
 /** Inferred type for dynamic reaction entity matcher. */
 export type ReactionEntityMatcher = z.infer<typeof ReactionEntityMatcherSchema>;
@@ -147,9 +151,9 @@ export type ReactionEntityMatcher = z.infer<typeof ReactionEntityMatcherSchema>;
 /** Zod schema for matching tile targets in reactions. */
 export const ReactionTileMatcherSchema = z.object({
   targetType: z.literal('tile'),
-  tags: z.array(z.string()).optional(),
-  tileId: z.string().optional(),
-  fieldTypes: z.array(z.string()).optional()
+  tags: zTagArray().optional(),
+  tileId: zRef('tile', { inlineCreateTarget: 'tile' }).optional(),
+  fieldTypes: zRefArray('field').optional()
 });
 /** Inferred type for dynamic reaction tile matcher. */
 export type ReactionTileMatcher = z.infer<typeof ReactionTileMatcherSchema>;
@@ -166,7 +170,7 @@ export type ReactionTargetMatcher = z.infer<typeof ReactionTargetMatcherSchema>;
 export const ReactionContextMatcherSchema = z.object({
   factionStanding: z
     .object({
-      factionId: z.string(),
+      factionId: zRef('faction'),
       min: z.number().int().optional(),
       max: z.number().int().optional()
     })
@@ -197,16 +201,16 @@ export const ProceduralQuestTemplateSchema = z.object({
   objectiveType: z.enum(['kill', 'gather', 'explore', 'talk', 'deliver', 'work_shift', 'escort', 'skill_performance']),
   boardCategory: z.enum(['delivery', 'farmhand', 'harvest', 'tavern_shift', 'escort', 'street_performance']).optional(),
   repeatable: z.boolean().optional(),
-  targetTags: z.array(z.string()).optional(),
-  targetFactions: z.array(z.string()).optional(),
-  targetIdFallback: z.string().optional(),
+  targetTags: zTagArray().optional(),
+  targetFactions: zRefArray('faction').optional(),
+  targetIdFallback: zRef('entity_or_item').optional(),
   amountRange: z.tuple([z.number(), z.number()]),
   rewardXpMultiplier: z.number(),
   currencyReward: z.number().int().nonnegative().optional(),
   fameReward: z.number().int().optional(),
-  standingFactionId: z.string().optional(),
+  standingFactionId: zRef('faction').optional(),
   standingReward: z.number().int().optional(),
-  skillId: z.string().optional(),
+  skillId: zRef('skill').optional(),
   skillDc: z.number().int().optional(),
   workShiftTurns: z.number().int().positive().optional()
 });
@@ -378,7 +382,7 @@ export const SocialActionTimedModifierSpecSchema = z
 /** Zod schema for a bond grant emitted by a social action outcome. */
 export const SocialActionBondGrantSpecSchema = z
   .object({
-    bondKind: z.string().min(1),
+    bondKind: zRef('bondType', { inlineCreateTarget: 'bondType' }).min(1),
     strength: z.number().int().min(0).max(100).default(75),
     reciprocal: z.boolean().default(true)
   })
@@ -390,7 +394,7 @@ export const SocialActionOpinionOutcomeSchema = z
     axisDeltas: z.record(z.string(), z.number().int()).optional(),
     opinionModifier: SocialActionTimedModifierSpecSchema.optional(),
     addBond: SocialActionBondGrantSpecSchema.optional(),
-    removeBondKind: z.string().min(1).optional()
+    removeBondKind: zRef('bondType').min(1).optional()
   })
   .strict();
 /** Inferred type for a social action opinion outcome. */
@@ -405,7 +409,7 @@ export const SocialActionDefinitionSchema = z
     category: SocialActionCategorySchema,
     eligibilityCategory: InterpersonalEligibilityCategorySchema.default('general'),
     exclusivityDimension: ExclusivityDimensionSchema.optional(),
-    skillId: z.string().min(1).optional(),
+    skillId: zRef('skill').min(1).optional(),
     resistanceFacetKey: z.string().min(1).optional(),
     baseDc: z.number().int().optional(),
     patienceCost: z.number().int().min(0).default(15),
@@ -415,8 +419,8 @@ export const SocialActionDefinitionSchema = z
     minOpinion: z.number().int().min(-100).max(100).optional(),
     requiredAxesMin: z.record(z.string(), z.number().int()).optional(),
     requiredAxesMax: z.record(z.string(), z.number().int()).optional(),
-    requiredBondsAny: z.array(z.string().min(1)).optional(),
-    forbiddenBondsAny: z.array(z.string().min(1)).optional(),
+    requiredBondsAny: zRefArray('bondType').optional(),
+    forbiddenBondsAny: zRefArray('bondType').optional(),
     consumesItemFromInventory: z.boolean().default(false),
     nonVerbal: z.boolean().default(false),
     requiresKnownSecret: z.boolean().optional(),
@@ -534,9 +538,9 @@ export const LawProfileDefinitionSchema = z
   .object({
     id: z.string().min(1),
     name: z.string().min(1),
-    factionId: z.string().min(1),
-    areaIds: z.array(z.string().min(1)).default([]),
-    guardTagsAny: z.array(z.string().min(1)).default(['role:guard', 'guard']),
+    factionId: zRef('faction', { workbenchGroup: 'deity_law_workbench' }).min(1),
+    areaIds: zRefArray('area', { inlineCreateTarget: 'area', workbenchGroup: 'deity_law_workbench' }).default([]),
+    guardTagsAny: zTagArray().default(['role:guard', 'guard']),
     bribeMultiplier: z.number().positive().default(DEFAULT_BRIBE_MULTIPLIER),
     bribeBaseDc: z.number().int().positive().default(DEFAULT_BRIBE_BASE_DC),
     jailTurnsPerFineUnit: z.number().nonnegative().default(DEFAULT_JAIL_TURNS_PER_FINE_UNIT),
@@ -565,7 +569,7 @@ export const DeityFavorTierBoonSchema = z
     dnd35eModifiers: z.array(Tier1StatModifierSpecSchema).default([]),
     classicAttackBonus: z.number().int().default(0),
     classicDefenseBonus: z.number().int().default(0),
-    grantedTags: z.array(z.string().min(1)).default([])
+    grantedTags: zTagArray().default([])
   })
   .strict();
 /** Inferred type for a favor-tier passive boon package. */
@@ -586,9 +590,13 @@ export const DeityDefinitionSchema = z
     symbol: z.string().min(1).optional(),
     portfolio: z.string().min(1).optional(),
     /** Optional entity template ID (`entities.json`) used when this patron manifests an incarnate Avatar/Herald in the world. */
-    avatarTemplateId: z.string().min(1).optional(),
+    avatarTemplateId: zRef('entity', { inlineCreateTarget: 'entity', workbenchGroup: 'deity_law_workbench' })
+      .min(1)
+      .optional(),
     domains: z.array(z.string().min(1)).default([]),
-    favoredWeaponId: z.string().min(1).optional(),
+    favoredWeaponId: zRef('item', { inlineCreateTarget: 'item', workbenchGroup: 'deity_law_workbench' })
+      .min(1)
+      .optional(),
     deityAlignment: z.string().min(1).optional(),
     oneStepAlignmentRule: z.boolean().optional(),
     homePlane: z.string().min(1).optional(),
@@ -601,7 +609,7 @@ export const DeityDefinitionSchema = z
      */
     tagAffinities: z.record(z.string(), z.number().int().min(-100).max(100)).default({}),
     /** Hard taboos & abhorrences (same primitive as `PreferencesComponent.tabooTags`). */
-    tabooTags: z.array(z.string().min(1)).default([]),
+    tabooTags: zTagArray({ workbenchGroup: 'deity_law_workbench' }).default([]),
     /** If false, enforces a strict *Elona*-style altar diet where unmatched neutral offerings are refused without consumption. */
     acceptUnmatchedOfferings: z.boolean().default(true),
     /** Multiplier scaling item base value into offering favor (0 disables value scaling). */

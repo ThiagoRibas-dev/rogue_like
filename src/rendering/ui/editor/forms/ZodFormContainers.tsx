@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
 import { collapsePath, expandAncestors, isPathExpanded } from '../../../../editor/validation_navigator.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
+import type { EditorFieldMeta } from '../../../../types/editor_metadata.types.ts';
 import { Accordion } from '../../primitives/Accordion.tsx';
 import { Button, IconButton } from '../../primitives/Button.tsx';
 import { Badge } from '../../primitives/DataDisplay.tsx';
@@ -22,6 +23,7 @@ export interface ZodObjectFieldProps {
   readonly label: string;
   readonly isOptional: boolean;
   readonly errors?: ReadonlyArray<ValidationError> | undefined;
+  readonly editorMeta?: EditorFieldMeta | undefined;
 }
 
 /**
@@ -34,7 +36,8 @@ export function ZodObjectField({
   basePath,
   label,
   isOptional,
-  errors
+  errors,
+  editorMeta
 }: ZodObjectFieldProps): JSX.Element {
   const isTopLevel = basePath.split('/').filter(Boolean).length <= 2;
   const [, setLocalTick] = useState<number>(0);
@@ -48,7 +51,13 @@ export function ZodObjectField({
   const hasGlyphSwatch = 'glyph' in shape && 'fg' in shape && 'bg' in shape;
 
   return (
-    <div className="ui-editor-object" data-field-path={basePath}>
+    <div
+      className="ui-editor-object"
+      data-field-path={basePath}
+      data-widget-hint={editorMeta?.widgetHint}
+      data-inline-create-target={editorMeta?.inlineCreateTarget}
+      data-workbench-group={editorMeta?.workbenchGroup}
+    >
       <Accordion
         title={label}
         expanded={expanded}
@@ -121,6 +130,7 @@ export interface ZodArrayFieldProps {
   readonly label: string;
   readonly isOptional: boolean;
   readonly errors?: ReadonlyArray<ValidationError> | undefined;
+  readonly editorMeta?: EditorFieldMeta | undefined;
 }
 
 /**
@@ -133,7 +143,8 @@ export function ZodArrayField({
   basePath,
   label,
   isOptional,
-  errors
+  errors,
+  editorMeta
 }: ZodArrayFieldProps): JSX.Element {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const safeArr = Array.isArray(value) ? value : [];
@@ -157,7 +168,13 @@ export function ZodArrayField({
   };
 
   return (
-    <fieldset className="ui-editor-array" data-field-path={basePath}>
+    <fieldset
+      className="ui-editor-array"
+      data-field-path={basePath}
+      data-widget-hint={editorMeta?.widgetHint}
+      data-inline-create-target={editorMeta?.inlineCreateTarget}
+      data-workbench-group={editorMeta?.workbenchGroup}
+    >
       <legend className="ui-editor-array__legend">
         <span>
           {label} ({safeArr.length})

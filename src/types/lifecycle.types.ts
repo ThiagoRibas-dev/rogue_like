@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { zRef, zRefArray, zTagArray } from './editor_metadata.types.ts';
 import type { EntityId } from './game-state.types.ts';
 
 /** Reproductive role hint attached to a configurable `GenderDefinition`. */
@@ -33,7 +34,7 @@ export type GenderDefinition = z.infer<typeof GenderDefinitionSchema>;
 
 /** Weighted gender distribution entry used for deterministic actor spawn / newborn gender assignment. */
 export const WeightedGenderEntrySchema = z.object({
-  genderId: z.string().min(1),
+  genderId: zRef('gender', { inlineCreateTarget: 'gender' }).min(1),
   weight: z.number().positive()
 });
 /** Inferred type for a weighted gender distribution entry. */
@@ -93,7 +94,7 @@ export const LifeStageEntrySchema = z.object({
   canReproduce: z.boolean().default(true),
   modifiers: z.array(LifeStageStatModifierSchema).default([]),
   ruleOverrides: z.array(LifeStageRuleOverrideSchema).default([]),
-  grantedTags: z.array(z.string().min(1)).default([])
+  grantedTags: zTagArray().default([])
 });
 /** Inferred type for a single life-stage entry. */
 export type LifeStageEntry = z.infer<typeof LifeStageEntrySchema>;
@@ -112,7 +113,7 @@ export const LifeStageTableSchema = z.object({
   defaultBirthMode: z.enum(['live', 'egg']).default('live'),
   defaultGestationDays: z.number().positive().optional(),
   defaultIncubationDays: z.number().positive().optional(),
-  defaultEggItemId: z.string().min(1).optional(),
+  defaultEggItemId: zRef('item', { inlineCreateTarget: 'item' }).min(1).optional(),
   /** Optional weighted distribution of configured gender IDs rolled for newly spawned or born actors of this species. */
   genderDistribution: z.array(WeightedGenderEntrySchema).optional(),
   stages: z.array(LifeStageEntrySchema).min(1)
@@ -124,12 +125,12 @@ export type LifeStageTable = z.infer<typeof LifeStageTableSchema>;
 export const OffspringOutcomeEntrySchema = z.object({
   id: z.string().min(1),
   weight: z.number().positive(),
-  templateId: z.string().min(1),
+  templateId: zRef('entity', { inlineCreateTarget: 'entity' }).min(1),
   raceId: z.string().min(1).optional(),
-  speciesTag: z.string().min(1).optional(),
-  stageTableId: z.string().min(1).optional(),
+  speciesTag: zRef('tag').min(1).optional(),
+  stageTableId: zRef('stageTable', { inlineCreateTarget: 'stageTable' }).min(1).optional(),
   appliedTemplateIds: z.array(z.string().min(1)).default([]),
-  grantedTags: z.array(z.string().min(1)).default([]),
+  grantedTags: zTagArray().default([]),
   /** Optional gender weight distribution overriding the offspring species' default `LifeStageTable.genderDistribution`. */
   offspringGenderDistribution: z.array(WeightedGenderEntrySchema).optional()
 });
@@ -144,9 +145,9 @@ export type OffspringOutcomeEntry = z.infer<typeof OffspringOutcomeEntrySchema>;
 export const GenderPairingMatrixEntrySchema = z.object({
   id: z.string().min(1),
   /** Allowed gender IDs for the parent matched to `speciesA` (use `['*']` to explicitly match any gender). */
-  gendersA: z.array(z.string().min(1)).min(1),
+  gendersA: zRefArray('gender').min(1),
   /** Allowed gender IDs for the parent matched to `speciesB` (use `['*']` to explicitly match any gender). */
-  gendersB: z.array(z.string().min(1)).min(1),
+  gendersB: zRefArray('gender').min(1),
   /** Set `false` to explicitly mark this gender combination infertile even if a broader wildcard row exists. */
   compatible: z.boolean().default(true),
   baseConceptionChance: z.number().min(0).max(1).optional(),
@@ -156,7 +157,7 @@ export const GenderPairingMatrixEntrySchema = z.object({
   gestationDays: z.number().positive().optional(),
   layingDays: z.number().positive().optional(),
   incubationDays: z.number().positive().optional(),
-  eggItemId: z.string().min(1).optional(),
+  eggItemId: zRef('item', { inlineCreateTarget: 'item' }).min(1).optional(),
   outcomes: z.array(OffspringOutcomeEntrySchema).min(1).optional()
 });
 /** Inferred type for a gender-conditional pairing matrix row. */
@@ -175,7 +176,7 @@ export const SpeciesCompatibilityRuleSchema = z.object({
   gestationDays: z.number().positive().default(90),
   layingDays: z.number().positive().optional(),
   incubationDays: z.number().positive().optional(),
-  eggItemId: z.string().min(1).optional(),
+  eggItemId: zRef('item', { inlineCreateTarget: 'item' }).min(1).optional(),
   gestationDaysMultiplier: z.number().positive().default(1),
   /** Strict gender-pairing matrix: a parent pair must match a `compatible !== false` entry here to conceive. */
   genderMatrix: z.array(GenderPairingMatrixEntrySchema).default([]),
@@ -187,10 +188,10 @@ export type SpeciesCompatibilityRule = z.infer<typeof SpeciesCompatibilityRuleSc
 
 /** Declarative non-lethal capture profile attached to a snare/net `TrapComponent`. */
 export const TrapCaptureProfileSchema = z.object({
-  restraintStatusId: z.string().min(1),
+  restraintStatusId: zRef('status', { inlineCreateTarget: 'status' }).min(1),
   durationTurns: z.number().int().positive(),
-  allowedTargetTagsAny: z.array(z.string().min(1)).optional(),
-  excludedTargetTagsAny: z.array(z.string().min(1)).optional(),
+  allowedTargetTagsAny: zTagArray().optional(),
+  excludedTargetTagsAny: zTagArray().optional(),
   bondPenaltyOnCapture: z.number().int().nonnegative().optional()
 });
 /** Inferred type for a declarative non-lethal trap capture profile. */
@@ -198,14 +199,14 @@ export type TrapCaptureProfile = z.infer<typeof TrapCaptureProfileSchema>;
 
 /** Declarative initial life-cycle seed attached to an `EntityTemplate`. */
 export const EntityTemplateLifeCycleSchema = z.object({
-  stageTableId: z.string().min(1),
+  stageTableId: zRef('stageTable', { inlineCreateTarget: 'stageTable', workbenchGroup: 'npc_workbench' }).min(1),
   initialStageId: z.string().min(1).optional(),
   initialAgeDays: z.number().nonnegative().optional(),
   initialAgeYears: z.number().nonnegative().optional(),
   lifespanDaysOverride: z.number().positive().optional(),
-  speciesTag: z.string().min(1).optional(),
+  speciesTag: zRef('tag').min(1).optional(),
   /** Optional pinned gender ID from the campaign gender catalog (if omitted, rolled from `stageTable.genderDistribution`). */
-  genderId: z.string().min(1).optional()
+  genderId: zRef('gender', { inlineCreateTarget: 'gender', workbenchGroup: 'npc_workbench' }).min(1).optional()
 });
 /** Inferred type for template-authored life-cycle initialization metadata. */
 export type EntityTemplateLifeCycle = z.infer<typeof EntityTemplateLifeCycleSchema>;
@@ -213,10 +214,10 @@ export type EntityTemplateLifeCycle = z.infer<typeof EntityTemplateLifeCycleSche
 /** Declarative taming profile attached to an `EntityTemplate` (wild animals/beasts). */
 export const EntityTemplateTamingProfileSchema = z.object({
   tameable: z.boolean().default(true),
-  feedTags: z.array(z.string().min(1)).default(['food', 'edible']),
+  feedTags: zTagArray().default(['food', 'edible']),
   domesticationThreshold: z.number().int().min(1).max(100).default(75),
   juvenileDomesticationThreshold: z.number().int().min(1).max(100).default(50),
-  careNeedIds: z.array(z.string().min(1)).default(['satiation', 'shelter']),
+  careNeedIds: zRefArray('need').default(['satiation', 'shelter']),
   defaultRoleOnTame: z
     .enum(['companion', 'livestock', 'resident', 'retainer', 'mount', 'guard', 'laborer', 'pet'])
     .default('companion')

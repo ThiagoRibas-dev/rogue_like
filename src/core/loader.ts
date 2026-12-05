@@ -1,3 +1,4 @@
+import { applyCampaignModLayer, isPlainObject, MAX_MOD_LAYER_DEPTH } from '../utils/campaign_mod_merge.ts';
 import type { TriggerDefinition } from '../types/trigger.types.ts';
 import { CURRENT_SCHEMA_VERSION } from '../constants/campaign.constants.ts';
 import { type CampaignData, CampaignDataSchema } from '../types/campaign.types.ts';
@@ -11,6 +12,78 @@ import {
 import { hydrateCampaignSpritePacks } from './loader/sprite_pack_loader.ts';
 
 export { loadCampaignRegistry, loadRulesetSystemContent, loadRulesetBaseContent };
+
+const REQUIRED_BASE_CAMPAIGN_KEYS: ReadonlyArray<keyof CampaignData> = [
+  'rules',
+  'theme',
+  'advancement',
+  'areas',
+  'items',
+  'effects',
+  'entities',
+  'status',
+  'tiles',
+  'factions',
+  'ai',
+  'dialogues',
+  'quests',
+  'triggers'
+];
+
+const MOD_OPTIONAL_CAMPAIGN_FILES: ReadonlyArray<readonly [keyof CampaignData, string]> = [
+  ['rules', 'rules.json'],
+  ['theme', 'theme.json'],
+  ['advancement', 'advancement.json'],
+  ['items', 'items.json'],
+  ['effects', 'effects.json'],
+  ['entities', 'entities.json'],
+  ['status', 'status.json'],
+  ['tiles', 'tiles.json'],
+  ['factions', 'factions.json'],
+  ['ai', 'ai.json'],
+  ['areas', 'areas.json'],
+  ['dialogues', 'dialogues.json'],
+  ['quests', 'quests.json'],
+  ['questTemplates', 'quest_templates.json'],
+  ['villains', 'villains.json'],
+  ['schemeRecipes', 'schemes.json'],
+  ['phaseBlocks', 'phase_blocks.json'],
+  ['agreements', 'agreements.json'],
+  ['triggers', 'triggers.json'],
+  ['tagRegistry', 'tag_registry.json'],
+  ['reactions', 'reactions.json'],
+  ['fields', 'fields.json'],
+  ['spawnPools', 'spawn_pools.json'],
+  ['encounterProfiles', 'encounter_profiles.json'],
+  ['traitRegistry', 'trait_registry.json'],
+  ['identityGeneration', 'identity_generation.json'],
+  ['knowledgePropagation', 'knowledge_propagation.json'],
+  ['rumorPropagation', 'rumor_propagation.json'],
+  ['nemesisHierarchies', 'nemesis_hierarchies.json'],
+  ['relationshipThresholds', 'relationship_thresholds.json'],
+  ['triggerTemplates', 'trigger_templates.json'],
+  ['personalityGeneration', 'personality_generation.json'],
+  ['needDefinitions', 'need_definitions.json'],
+  ['jobTypes', 'job_types.json'],
+  ['occupations', 'occupations.json'],
+  ['preferencePools', 'preference_pools.json'],
+  ['schedules', 'schedules.json'],
+  ['socialActions', 'social_actions.json'],
+  ['dialoguePools', 'dialogue_pools.json'],
+  ['bondTypes', 'bond_types.json'],
+  ['lawProfiles', 'law_profiles.json'],
+  ['deities', 'deities.json'],
+  ['policies', 'policies.json'],
+  ['crops', 'crops.json'],
+  ['stageTables', 'stage_tables.json'],
+  ['speciesCompatibility', 'species_compatibility.json'],
+  ['genders', 'genders.json'],
+  ['ambitions', 'ambitions.json'],
+  ['endConditions', 'end_conditions.json'],
+  ['settlementCategories', 'settlement_categories.json'],
+  ['demographicProfiles', 'demographic_profiles.json'],
+  ['worldEvents', 'world_events.json']
+];
 
 /**
  * Builds O(1) trigger routing buckets from the trigger dictionary.
@@ -82,29 +155,104 @@ export function normalizeInstalledCampaignData(installedCampaign: CampaignData):
   return normalizedInput;
 }
 
-/**
- * Loads and validates all JSON files for a given campaign ID.
- * @param campaignId The ID of the campaign to load (e.g., 'default')
- * @returns A promise that resolves to the fully populated and validated CampaignData
- */
-export async function loadCampaign(campaignId: string): Promise<CampaignData> {
-  const editorDoc = sessionStorage.getItem('editor_active_document');
-  if (editorDoc) {
-    try {
-      const parsed = JSON.parse(editorDoc) as CampaignData;
-      const normalizedEditor = normalizeInstalledCampaignData(parsed);
-      const result = CampaignDataSchema.safeParse(normalizedEditor);
-      if (result.success) {
-        return hydrateCampaignSpritePacks(result.data);
+async function loadSparseDiskMod(
+  campaignId: string,
+  basePath: string,
+  rawManifest: Record<string, unknown>,
+  baseCampaignId: string,
+  visitedChain: Set<string>,
+  depth: number
+): Promise<CampaignData> {
+  const baseCampaign = await loadCampaignWithChain(baseCampaignId, visitedChain, depth + 1);
+  const sparsePatch: Partial<CampaignData> = {
+    manifest: rawManifest as CampaignData['manifest']
+  };
+
+  const responses = await Promise.all(
+    MOD_OPTIONAL_CAMPAIGN_FILES.map(async ([key, filename]) => {
+      const res = await fetch(`${basePath}/${filename}`);
+      if (!res.ok) return [key, undefined] as const;
+      const contentType = res.headers?.get('content-type') ?? '';
+      if (contentType.includes('html')) return [key, undefined] as const;
+      try {
+        const parsed = (await res.json()) as unknown;
+        return [key, parsed] as const;
+      } catch {
+        return [key, undefined] as const;
       }
-      console.warn('Invalid editor document in sessionStorage, falling back to disk fetch', result.error);
-    } catch (e) {
-      console.warn('Failed to parse editor document from sessionStorage', e);
+    })
+  );
+
+  for (const [key, val] of responses) {
+    if (val !== undefined) {
+      (sparsePatch as Record<string, unknown>)[key] = val;
+    }
+  }
+
+  const merged = applyCampaignModLayer(baseCampaign, sparsePatch);
+  const result = CampaignDataSchema.safeParse(merged);
+  if (!result.success) {
+    throw new Error(`Failed to validate layered mod campaign ${campaignId}: ${result.error.message}`);
+  }
+  const campaignData = result.data;
+  campaignData.triggerBuckets = buildTriggerBuckets(campaignData.triggers);
+  return hydrateCampaignSpritePacks(campaignData);
+}
+
+async function loadCampaignWithChain(
+  campaignId: string,
+  visitedChain: Set<string>,
+  depth: number
+): Promise<CampaignData> {
+  if (visitedChain.has(campaignId)) {
+    const cyclePath = [...visitedChain, campaignId].join(' -> ');
+    throw new Error(`Cyclic baseCampaignId inheritance detected: ${cyclePath}`);
+  }
+  if (depth > MAX_MOD_LAYER_DEPTH) {
+    throw new Error(`Mod inheritance chain for "${campaignId}" exceeds MAX_MOD_LAYER_DEPTH (${MAX_MOD_LAYER_DEPTH}).`);
+  }
+
+  const nextVisited = new Set(visitedChain);
+  nextVisited.add(campaignId);
+
+  if (depth === 0 && typeof sessionStorage !== 'undefined') {
+    const editorDoc = sessionStorage.getItem('editor_active_document');
+    if (editorDoc) {
+      try {
+        const parsed = JSON.parse(editorDoc) as CampaignData;
+        const normalizedEditor = normalizeInstalledCampaignData(parsed);
+        const result = CampaignDataSchema.safeParse(normalizedEditor);
+        if (result.success) {
+          return hydrateCampaignSpritePacks(result.data);
+        }
+        console.warn('Invalid editor document in sessionStorage, falling back to disk fetch', result.error);
+      } catch (e) {
+        console.warn('Failed to parse editor document from sessionStorage', e);
+      }
     }
   }
 
   const installedCampaign = await getInstalledCampaign(campaignId);
   if (installedCampaign) {
+    const rawInstalled = installedCampaign as unknown as Record<string, unknown>;
+    const installedManifest = isPlainObject(rawInstalled['manifest']) ? rawInstalled['manifest'] : undefined;
+    const baseCampaignId =
+      installedManifest && typeof installedManifest['baseCampaignId'] === 'string'
+        ? installedManifest['baseCampaignId']
+        : undefined;
+    const isSparseInstalledMod =
+      baseCampaignId !== undefined && REQUIRED_BASE_CAMPAIGN_KEYS.some((k) => rawInstalled[k] === undefined);
+    if (baseCampaignId && isSparseInstalledMod) {
+      const baseCampaign = await loadCampaignWithChain(baseCampaignId, nextVisited, depth + 1);
+      const merged = applyCampaignModLayer(baseCampaign, installedCampaign as Partial<CampaignData>);
+      const parsedMod = CampaignDataSchema.safeParse(merged);
+      if (!parsedMod.success) {
+        throw new Error(`Failed to validate installed mod "${campaignId}": ${parsedMod.error.message}`);
+      }
+      parsedMod.data.triggerBuckets = buildTriggerBuckets(parsedMod.data.triggers);
+      return hydrateCampaignSpritePacks(parsedMod.data);
+    }
+
     if (installedCampaign.manifest.schemaVersion !== CURRENT_SCHEMA_VERSION) {
       console.warn(
         `Campaign "${installedCampaign.manifest.name}" was built with schema v${installedCampaign.manifest.schemaVersion}, ` +
@@ -115,8 +263,21 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
   }
 
   const basePath = `${import.meta.env.BASE_URL}data/campaigns/${campaignId}`;
+  const manifestRes = await fetch(`${basePath}/manifest.json`);
+  if (!manifestRes.ok) {
+    throw new Error(`Failed to fetch ${manifestRes.url}: ${manifestRes.status} ${manifestRes.statusText}`);
+  }
+  const manifest = (await manifestRes.json()) as Record<string, unknown>;
+  const baseCampaignId =
+    typeof manifest['baseCampaignId'] === 'string' && manifest['baseCampaignId'].length > 0
+      ? manifest['baseCampaignId']
+      : undefined;
+
+  if (baseCampaignId) {
+    return loadSparseDiskMod(campaignId, basePath, manifest, baseCampaignId, nextVisited, depth);
+  }
+
   const requiredFilenames = [
-    'manifest.json',
     'rules.json',
     'theme.json',
     'advancement.json',
@@ -186,7 +347,6 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
     }
 
     const [
-      manifest,
       rules,
       theme,
       advancement,
@@ -269,10 +429,7 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
       parseOptionalResponse(optionalResponses[24]!, 'demographic_profiles.json', {})
     ]);
 
-    const rulesetId =
-      typeof (manifest as Record<string, unknown>)['rulesetId'] === 'string'
-        ? ((manifest as Record<string, unknown>)['rulesetId'] as RulesetId)
-        : 'classic';
+    const rulesetId = typeof manifest['rulesetId'] === 'string' ? (manifest['rulesetId'] as RulesetId) : 'classic';
     const [rulesetBase, parsedSystemContent] = await Promise.all([
       loadRulesetBaseContent(rulesetId),
       loadRulesetSystemContent(rulesetId)
@@ -360,4 +517,15 @@ export async function loadCampaign(campaignId: string): Promise<CampaignData> {
     console.error(`Error loading campaign ${campaignId}:`, error);
     throw error;
   }
+}
+
+/**
+ * Loads and validates all JSON files for a given campaign ID, automatically resolving
+ * layered `manifest.baseCampaignId` inheritance chains and applying `deletedRecords` tombstones.
+ *
+ * @param campaignId The ID of the campaign to load (e.g., `'default'`, `'shroudgarde'`).
+ * @returns A promise that resolves to the fully populated and validated `CampaignData`.
+ */
+export async function loadCampaign(campaignId: string): Promise<CampaignData> {
+  return loadCampaignWithChain(campaignId, new Set<string>(), 0);
 }

@@ -6,39 +6,11 @@
  * in both directions from a single mapping table.
  */
 import type { CampaignData } from '../types/campaign.types.ts';
+import type { EditorReferenceKind } from '../types/editor_metadata.types.ts';
+import { getCampaignSchemaMetaIndex, resolveSchemaFieldMetaForPath } from './schema_metadata_index.ts';
 
-/** Canonical reference target kind identifier. */
-export type ReferenceTargetKind =
-  | 'tile'
-  | 'entity'
-  | 'item'
-  | 'entity_or_item'
-  | 'area'
-  | 'status'
-  | 'effect'
-  | 'field'
-  | 'material'
-  | 'thought'
-  | 'currency'
-  | 'need'
-  | 'jobType'
-  | 'occupation'
-  | 'schedule'
-  | 'preferencePool'
-  | 'faction'
-  | 'ai'
-  | 'dialogue'
-  | 'dialogueNode'
-  | 'quest'
-  | 'questTemplate'
-  | 'encounterProfile'
-  | 'rumor'
-  | 'tag'
-  | 'sprite'
-  | 'archetype'
-  | 'eventType'
-  | 'settlementCategory'
-  | 'demographicProfile';
+/** Canonical reference target kind identifier (unified with `EditorReferenceKind`). */
+export type ReferenceTargetKind = EditorReferenceKind;
 
 /** A single usage reference pointing back to a source location. */
 export interface ReferenceUsage {
@@ -55,21 +27,35 @@ export interface ReferenceIndex {
 /** Cache keyed by document identity (not value equality). */
 const indexCache = new WeakMap<object, ReferenceIndex>();
 
-const PROCEDURAL_TILE_KEYS = new Set<string>(['floor', 'wall', 'door', 'water']);
-const PROCEDURAL_ENTITY_KEYS = new Set<string>(['player', 'stairsDown', 'stairsUp', 'portal', 'chest']);
+const PROCEDURAL_TILE_KEYS = new Set<string>(['floor', 'wall', 'water']);
+const PROCEDURAL_ENTITY_KEYS = new Set<string>(['door', 'player', 'stairsDown', 'stairsUp', 'portal', 'chest']);
 
 /**
  * Resolves the canonical `ReferenceTargetKind` for a schema field name and canonical JSON path.
- * Shared single source of truth between reverse-reference indexing and dropdown option projection.
+ * Checks explicit AST schema metadata and structural compound rules first, then falls back
+ * to suffix/key heuristics for dynamic records.
  *
  * @param fieldKey The leaf field key (or parent array key when indexing array elements).
  * @param jsonPath Canonical slash-leading JSON pointer path (e.g. `/areas/crypt/placedEntities/0/templateId`).
+ * @param rootDocument Optional live `CampaignData` document used to disambiguate discriminated union fields.
  * @returns The canonical target kind, or `null` if the field is not a foreign-key reference.
  */
-export function resolveFieldReferenceKind(fieldKey: string, jsonPath: string): ReferenceTargetKind | null {
+export function resolveFieldReferenceKind(
+  fieldKey: string,
+  jsonPath: string,
+  rootDocument?: unknown
+): ReferenceTargetKind | null {
   const lower = fieldKey.toLowerCase();
 
-  // Path-specific compound rules
+  // AST Schema Metadata Index lookup (authoritative for all annotated Phase 1–60 fields)
+  if (jsonPath) {
+    const astMeta = resolveSchemaFieldMetaForPath(getCampaignSchemaMetaIndex(), jsonPath, rootDocument);
+    if (astMeta?.referenceLookup) {
+      return astMeta.referenceLookup;
+    }
+  }
+
+  // Path-specific compound rules for untyped/dynamic sub-paths
   if (jsonPath.includes('/staticMap/legend/')) return 'tile';
   if (jsonPath.includes('/staticMap/entityLegend/')) return 'entity';
   if (jsonPath.includes('/cohortTemplateByOccupation/')) return 'entity';
@@ -85,7 +71,7 @@ export function resolveFieldReferenceKind(fieldKey: string, jsonPath: string): R
     return 'item';
   }
 
-  // Exact & suffix/pattern field rules
+  // Exact & suffix/pattern field rules for dynamic/partial paths
   if (fieldKey === 'archetypeId') return 'archetype';
   if (fieldKey === 'faction' || lower.includes('factionid') || fieldKey === 'factionA' || fieldKey === 'factionB') {
     return 'faction';
@@ -95,25 +81,37 @@ export function resolveFieldReferenceKind(fieldKey: string, jsonPath: string): R
     fieldKey === 'targetArea' ||
     fieldKey === 'targetAreaId' ||
     fieldKey === 'areaId' ||
-    fieldKey === 'connectedAreaId'
+    fieldKey === 'connectedAreaId' ||
+    fieldKey === 'boardAreaId'
   ) {
     return 'area';
   }
   if (fieldKey === 'effectId' || fieldKey === 'effectIds') return 'effect';
   if (fieldKey === 'profileId' || fieldKey === 'aiProfileId') return 'ai';
-  if (fieldKey === 'statusId' || fieldKey === 'immuneStatuses') return 'status';
+  if (fieldKey === 'statusId' || fieldKey === 'immuneStatuses' || fieldKey === 'cureStatusIds') return 'status';
   if (fieldKey === 'dialogueId') return 'dialogue';
   if (
     fieldKey === 'nextNodeId' ||
     fieldKey === 'onKnownNodeId' ||
     fieldKey === 'onUnknownNodeId' ||
-    fieldKey === 'startNodeId'
+    fieldKey === 'startNodeId' ||
+    fieldKey === 'onSuccessNodeId' ||
+    fieldKey === 'onFailureNodeId'
   ) {
     return 'dialogueNode';
   }
   if (fieldKey === 'questId' || fieldKey === 'nextQuestId') return 'quest';
   if (fieldKey === 'questTemplateId') return 'questTemplate';
-  if (fieldKey === 'itemId' || fieldKey === 'boulderItemId') return 'item';
+  if (
+    fieldKey === 'itemId' ||
+    fieldKey === 'boulderItemId' ||
+    fieldKey === 'seedItemId' ||
+    fieldKey === 'yieldItemId' ||
+    fieldKey === 'harvestItemId' ||
+    fieldKey === 'favoredWeaponId'
+  ) {
+    return 'item';
+  }
   if (fieldKey === 'encounterProfileId') return 'encounterProfile';
   if (
     fieldKey === 'portalTemplateId' ||
@@ -122,7 +120,8 @@ export function resolveFieldReferenceKind(fieldKey: string, jsonPath: string): R
     fieldKey === 'promotionSources' ||
     fieldKey === 'promotionSource' ||
     fieldKey === 'bossTemplateId' ||
-    fieldKey === 'villainTemplateId'
+    fieldKey === 'villainTemplateId' ||
+    fieldKey === 'avatarTemplateId'
   ) {
     return 'entity';
   }
@@ -150,7 +149,12 @@ export function resolveFieldReferenceKind(fieldKey: string, jsonPath: string): R
   if (fieldKey === 'occupationId') return 'occupation';
   if (fieldKey === 'scheduleId' || fieldKey === 'defaultScheduleTemplateId') return 'schedule';
   if (fieldKey === 'preferencePoolId') return 'preferencePool';
-  if (fieldKey === 'baseUnitId' || fieldKey === 'defaultValueDenominationId' || fieldKey === 'currencyUnitId') {
+  if (
+    fieldKey === 'baseUnitId' ||
+    fieldKey === 'defaultValueDenominationId' ||
+    fieldKey === 'currencyUnitId' ||
+    fieldKey === 'denominationId'
+  ) {
     return 'currency';
   }
   if (fieldKey === 'injectRumorId' || fieldKey === 'rumorId') return 'rumor';
@@ -160,6 +164,26 @@ export function resolveFieldReferenceKind(fieldKey: string, jsonPath: string): R
   if (fieldKey === 'demographicProfileId' || fieldKey === 'defaultDemographicProfileId') {
     return 'demographicProfile';
   }
+  if (fieldKey === 'bondKind' || fieldKey === 'requiredBondsAny' || fieldKey === 'forbiddenBondsAny') {
+    return 'bondType';
+  }
+  if (fieldKey === 'jurisdictionId' || fieldKey === 'lawProfileId') return 'lawProfile';
+  if (fieldKey === 'deityId') return 'deity';
+  if (fieldKey === 'socialActionId') return 'socialAction';
+  if (fieldKey === 'policyId') return 'policy';
+  if (fieldKey === 'cropId') return 'crop';
+  if (fieldKey === 'stageTableId') return 'stageTable';
+  if (fieldKey === 'genderId' || fieldKey === 'gendersA' || fieldKey === 'gendersB') return 'gender';
+  if (fieldKey === 'ambitionId' || fieldKey === 'ambitionIds') return 'ambition';
+  if (fieldKey === 'endConditionId' || fieldKey === 'linkedEndConditionId') return 'endCondition';
+  if (fieldKey === 'trait' || fieldKey === 'traitsAdded' || fieldKey === 'traitsRemoved') return 'trait';
+  if (fieldKey === 'triggerId') return 'trigger';
+  if (fieldKey === 'villainArchetypeId') return 'villain';
+  if (fieldKey === 'schemeRecipeId') return 'schemeRecipe';
+  if (fieldKey === 'phaseBlockId') return 'phaseBlock';
+  if (fieldKey === 'agreementId') return 'agreement';
+  if (fieldKey === 'nemesisHierarchyId') return 'nemesisHierarchy';
+  if (fieldKey === 'skillId' || fieldKey === 'requiredSkill') return 'skill';
   if (fieldKey === 'spriteId') return 'sprite';
   if (fieldKey === 'eventType') return 'eventType';
   if (lower.includes('tag') && fieldKey !== 'tagRegistry') return 'tag';
@@ -172,7 +196,13 @@ function recordUsage(usages: ReferenceUsage[], targetKind: string, targetId: str
   usages.push({ targetKind, targetId, sourcePath });
 }
 
-function walkCampaignReferences(node: unknown, currentPath: string, leafKey: string, usages: ReferenceUsage[]): void {
+function walkCampaignReferences(
+  node: unknown,
+  currentPath: string,
+  leafKey: string,
+  usages: ReferenceUsage[],
+  rootDoc: unknown
+): void {
   if (node === null || node === undefined) return;
 
   // Special multi-kind cases that depend on sibling discriminator fields
@@ -214,7 +244,7 @@ function walkCampaignReferences(node: unknown, currentPath: string, leafKey: str
       }
 
       const childPath = `${currentPath}/${k}`;
-      walkCampaignReferences(val, childPath, k, usages);
+      walkCampaignReferences(val, childPath, k, usages, rootDoc);
     }
     return;
   }
@@ -224,12 +254,12 @@ function walkCampaignReferences(node: unknown, currentPath: string, leafKey: str
       const el = node[i];
       const childPath = `${currentPath}/${i}`;
       if (typeof el === 'string') {
-        const refKind = resolveFieldReferenceKind(leafKey, currentPath);
+        const refKind = resolveFieldReferenceKind(leafKey, childPath, rootDoc);
         if (refKind) {
           emitStringRef(usages, refKind, el, currentPath, childPath);
         }
       } else {
-        walkCampaignReferences(el, childPath, leafKey, usages);
+        walkCampaignReferences(el, childPath, leafKey, usages, rootDoc);
       }
     }
     return;
@@ -241,7 +271,7 @@ function walkCampaignReferences(node: unknown, currentPath: string, leafKey: str
     if (segments.length === 3 && leafKey === 'id') {
       return;
     }
-    const refKind = resolveFieldReferenceKind(leafKey, currentPath);
+    const refKind = resolveFieldReferenceKind(leafKey, currentPath, rootDoc);
     if (refKind) {
       emitStringRef(usages, refKind, node, currentPath, currentPath);
     }
@@ -289,7 +319,7 @@ export function buildReferenceIndex(data: CampaignData): ReferenceIndex {
   if (cached) return cached;
 
   const usages: ReferenceUsage[] = [];
-  walkCampaignReferences(data, '', '', usages);
+  walkCampaignReferences(data, '', '', usages, data);
 
   const usageMap = new Map<string, ReferenceUsage[]>();
   for (const u of usages) {

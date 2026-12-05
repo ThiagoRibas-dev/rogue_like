@@ -13,6 +13,7 @@ import {
   WILD_DEFAULT_SETTLEMENT_PRESSURE_WEIGHT,
   WildTrophicRoleKind
 } from '../../constants/macro_world.constants.ts';
+import { zRef, zTagArray } from '../editor_metadata.types.ts';
 import { ExclusivityClauseSchema } from './social.ts';
 
 /**
@@ -62,10 +63,17 @@ export const DemographicProfileDefinitionSchema = z.object({
   occupationWeights: z.record(z.string().min(1), z.number().nonnegative()),
   highestLevelNpcTable: z.record(z.string().min(1), z.string().min(1)),
   defaultExclusivityClauses: z.array(ExclusivityClauseSchema).default([]),
-  culturalTabooTags: z.array(z.string().min(1)).default([]),
+  culturalTabooTags: zTagArray({ workbenchGroup: 'settlement_workbench' }).default([]),
   eligibleSiteArchetypes: z.array(z.string().min(1)).optional(),
-  cohortTemplateByOccupation: z.record(z.string().min(1), z.string().min(1)).optional(),
-  fallbackTemplateId: z.string().min(1).optional()
+  cohortTemplateByOccupation: z
+    .record(
+      z.string().min(1),
+      zRef('entity', { inlineCreateTarget: 'entity', workbenchGroup: 'settlement_workbench' }).min(1)
+    )
+    .optional(),
+  fallbackTemplateId: zRef('entity', { inlineCreateTarget: 'entity', workbenchGroup: 'settlement_workbench' })
+    .min(1)
+    .optional()
 });
 /** Inferred type for a declarative cultural demographic profile. */
 export type DemographicProfileDefinition = z.infer<typeof DemographicProfileDefinitionSchema>;

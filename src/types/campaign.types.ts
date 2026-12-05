@@ -78,6 +78,7 @@ export * from './campaign/settlement.ts';
 export * from './campaign/settlement_demographics.ts';
 export * from './lifecycle.types.ts';
 export * from './ending.types.ts';
+export * from './editor_metadata.types.ts';
 
 /** The root Zod schema for a full campaign JSON document. */
 export const CampaignDataSchema = z.object({

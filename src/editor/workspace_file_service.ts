@@ -1,7 +1,8 @@
 import JSZip from 'jszip';
 import { type CampaignData, CampaignDataSchema } from '../types/campaign.types.ts';
-import { loadRulesetSystemContent } from '../core/loader.ts';
+import { loadCampaign, loadRulesetSystemContent } from '../core/loader.ts';
 import { hydrateCampaignSpritePacks } from '../core/loader/sprite_pack_loader.ts';
+import { applyCampaignModLayer, extractCampaignModDelta, isPlainObject } from '../utils/campaign_mod_merge.ts';
 import { stripTransientThemeHydration } from '../utils/sprite_pack.ts';
 import type { RulesetId } from '../types/ruleset.types.ts';
 
@@ -68,12 +69,34 @@ export const CAMPAIGN_FILES: ReadonlyArray<{
   { key: 'demographicProfiles', filename: 'demographic_profiles.json', optional: true }
 ];
 
+async function hydrateImportedCampaign(campaign: CampaignData): Promise<CampaignData> {
+  const rulesetId = (campaign.manifest.rulesetId as RulesetId | undefined) ?? 'classic';
+  if (!campaign.systemContent) {
+    try {
+      const sysContent = await loadRulesetSystemContent(rulesetId);
+      if (Object.keys(sysContent).length > 0) {
+        campaign.systemContent = sysContent;
+      }
+    } catch (err) {
+      console.warn(`Could not hydrate system content for ruleset "${rulesetId}":`, err);
+    }
+  }
+  return hydrateCampaignSpritePacks(campaign);
+}
+
 /**
- * Parses and extracts a campaign from a flat ZIP container.
+ * Parses and extracts a campaign or layered mod patch from a flat ZIP container.
+ * When `manifest.json` specifies `baseCampaignId`, resolves the base campaign and applies
+ * sparse deep merge + `deletedRecords` tombstones prior to schema validation.
+ *
  * @param file The ZIP file or Blob.
- * @returns A promise resolving to the parsed CampaignData.
+ * @param resolveBaseCampaign Optional resolver overriding `loadCampaign(baseCampaignId)` for tests or workspace previews.
+ * @returns A promise resolving to the parsed and hydrated `CampaignData`.
  */
-export async function readCampaignFromZip(file: File | Blob): Promise<CampaignData> {
+export async function readCampaignFromZip(
+  file: File | Blob,
+  resolveBaseCampaign?: (baseCampaignId: string) => Promise<CampaignData>
+): Promise<CampaignData> {
   const zip = new JSZip();
   let loadedZip: JSZip;
   try {
@@ -82,9 +105,59 @@ export async function readCampaignFromZip(file: File | Blob): Promise<CampaignDa
     throw new Error('Failed to parse ZIP archive.');
   }
 
-  const data: Partial<CampaignData> = {};
+  const manifestEntry = loadedZip.file('manifest.json');
+  if (!manifestEntry) {
+    throw new Error('Missing required file manifest.json in ZIP package.');
+  }
+
+  let parsedManifest: unknown;
+  try {
+    parsedManifest = JSON.parse(await manifestEntry.async('string')) as unknown;
+  } catch {
+    throw new Error('Malformed JSON in file manifest.json within the ZIP.');
+  }
+
+  const baseCampaignId =
+    isPlainObject(parsedManifest) &&
+    typeof parsedManifest['baseCampaignId'] === 'string' &&
+    parsedManifest['baseCampaignId'].length > 0
+      ? parsedManifest['baseCampaignId']
+      : undefined;
+
+  if (baseCampaignId) {
+    const sparsePatch: Partial<CampaignData> = {
+      manifest: parsedManifest as CampaignData['manifest']
+    };
+    for (const fileItem of CAMPAIGN_FILES) {
+      if (fileItem.key === 'manifest') continue;
+      const zipEntry = loadedZip.file(fileItem.filename);
+      if (!zipEntry) continue;
+      const text = await zipEntry.async('string');
+      try {
+        sparsePatch[fileItem.key] = JSON.parse(text) as never;
+      } catch {
+        throw new Error(`Malformed JSON in file ${fileItem.filename} within the ZIP.`);
+      }
+    }
+
+    const baseCampaign = await (resolveBaseCampaign
+      ? resolveBaseCampaign(baseCampaignId)
+      : loadCampaign(baseCampaignId));
+    const merged = applyCampaignModLayer(baseCampaign, sparsePatch);
+    const mergedResult = CampaignDataSchema.safeParse(merged);
+    if (!mergedResult.success) {
+      console.error('Layered mod ZIP validation failed:', mergedResult.error);
+      throw new Error(`Layered mod ZIP validation failed: ${mergedResult.error.message}`);
+    }
+    return hydrateImportedCampaign(mergedResult.data);
+  }
+
+  const data: Partial<CampaignData> = {
+    manifest: parsedManifest as CampaignData['manifest']
+  };
 
   for (const fileItem of CAMPAIGN_FILES) {
+    if (fileItem.key === 'manifest') continue;
     const zipEntry = loadedZip.file(fileItem.filename);
     if (!zipEntry) {
       if (fileItem.optional) {
@@ -118,24 +191,12 @@ export async function readCampaignFromZip(file: File | Blob): Promise<CampaignDa
     throw new Error(`ZIP campaign validation failed: ${result.error.message}`);
   }
 
-  const campaign = result.data;
-  const rulesetId = (campaign.manifest.rulesetId as RulesetId | undefined) ?? 'classic';
-  if (!campaign.systemContent) {
-    try {
-      const sysContent = await loadRulesetSystemContent(rulesetId);
-      if (Object.keys(sysContent).length > 0) {
-        campaign.systemContent = sysContent;
-      }
-    } catch (err) {
-      console.warn(`Could not hydrate system content for ruleset "${rulesetId}":`, err);
-    }
-  }
-
-  return hydrateCampaignSpritePacks(campaign);
+  return hydrateImportedCampaign(result.data);
 }
 
 /**
- * Packages CampaignData into a flat ZIP archive blob.
+ * Packages full `CampaignData` into a flat ZIP archive blob.
+ *
  * @param data The CampaignData to compress.
  * @returns A promise resolving to the compressed ZIP Blob.
  */
@@ -148,10 +209,38 @@ export async function writeCampaignToZip(data: CampaignData): Promise<Blob> {
   }
 
   try {
-    const blob = await zip.generateAsync({ type: 'blob' });
-    return blob;
+    return await zip.generateAsync({ type: 'blob' });
   } catch (err) {
     console.error('Failed to generate ZIP archive:', err);
     throw new Error('Failed to package campaign into ZIP.');
+  }
+}
+
+/**
+ * Exports a minimal sparse layered-mod ZIP containing `manifest.json` (`baseCampaignId` +
+ * `deletedRecords` tombstones) and only the changed data files relative to `baseCampaign`.
+ *
+ * @param baseCampaign Underlying base campaign document.
+ * @param modifiedCampaign Edited target campaign document.
+ * @returns A promise resolving to the sparse mod ZIP Blob.
+ */
+export async function writeCampaignModPatchToZip(
+  baseCampaign: Readonly<CampaignData>,
+  modifiedCampaign: Readonly<CampaignData>
+): Promise<Blob> {
+  const patch = extractCampaignModDelta(baseCampaign, modifiedCampaign);
+  const zip = new JSZip();
+
+  for (const fileItem of CAMPAIGN_FILES) {
+    const patchValue = patch[fileItem.key];
+    if (patchValue === undefined && fileItem.key !== 'manifest') continue;
+    zip.file(fileItem.filename, JSON.stringify(patchValue ?? modifiedCampaign.manifest, null, 2));
+  }
+
+  try {
+    return await zip.generateAsync({ type: 'blob' });
+  } catch (err) {
+    console.error('Failed to generate mod patch ZIP archive:', err);
+    throw new Error('Failed to package layered mod patch into ZIP.');
   }
 }

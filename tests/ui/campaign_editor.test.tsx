@@ -135,22 +135,24 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
     expect(startUsages.some((u) => u.sourcePath === '/rules/map/startingAreaId')).toBe(true);
   });
 
-  it('deduplicates identical shallow and deep validation diagnostics', () => {
+  it('deduplicates identical shallow and deep validation diagnostics across slash and dot path formats', () => {
     const shallow = [
       { path: '/areas/start/name', message: 'Required', severity: 'error' as const },
+      { path: '/deities/dawnfather/avatarTemplateId', message: 'Unknown entity', severity: 'error' as const },
       { path: '/rules/map/width', message: 'Too small', severity: 'warning' as const }
     ];
     const deep = {
       isValid: false,
       errors: [
         { path: '/areas/start/name', message: 'Required', severity: 'error' as const },
+        { path: 'deities.dawnfather.avatarTemplateId', message: 'Unknown entity', severity: 'error' as const },
         { path: '/areas/crypt', message: 'Unreachable', severity: 'error' as const }
       ],
       warnings: [{ path: '/rules/map/width', message: 'Too small', severity: 'warning' as const }]
     };
 
     const deduped = dedupeValidationDiagnostics(shallow, deep);
-    expect(deduped.length).toBe(3);
+    expect(deduped.length).toBe(4);
   });
 
   it('renders recursive ZodRecordEditor (scalar + nested rename/delete), non-nested Accordion actions, ZodUnionEditor, and numeric-index ZodArrayField', async () => {
@@ -184,12 +186,28 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
       expect(container.querySelector('button[aria-label="Rename key ."]')).not.toBeNull();
       expect(container.querySelector('button[aria-label="Delete key ."]')).not.toBeNull();
 
-      const textInput = container.querySelector('.ui-editor-record__val input') as HTMLInputElement | null;
-      expect(textInput).not.toBeNull();
+      const tileSelect = container.querySelector('.ui-editor-record__val select') as HTMLSelectElement | null;
+      expect(tileSelect).not.toBeNull();
       const altTile = Object.keys(campaign.tiles)[1] ?? Object.keys(campaign.tiles)[0] ?? 'wall';
-      textInput!.value = altTile;
-      textInput!.dispatchEvent(new domWindow.Event('input', { bubbles: true }));
+      tileSelect!.value = altTile;
+      tileSelect!.dispatchEvent(new domWindow.Event('change', { bubbles: true }));
       expect(controller.getDocument().areas[areaId]!.staticMap!.legend['.']).toBe(altTile);
+
+      // 1b. Plain scalar z.record(z.string(), z.string()) must NOT treat user dictionary keys as field names
+      render(null, container);
+      render(
+        <ZodRecordEditor
+          controller={controller}
+          schema={z.record(z.string(), z.string())}
+          value={{ faction: '1d4+1', tag_boss: '2d6' }}
+          basePath="/demographicProfiles/p1/highestLevelNpcTable"
+          label="Highest Level NPC Table"
+          isOptional={true}
+        />,
+        container
+      );
+      expect(container.querySelector('.ui-editor-record__val select')).toBeNull();
+      expect(container.querySelectorAll('.ui-editor-record__val input').length).toBe(2);
 
       // 2. Non-scalar ZodRecordEditor renders both Rename and Delete buttons on nested entries
       const nestedSchema = z.record(z.string(), z.object({ label: z.string() }));
@@ -483,6 +501,164 @@ describe('Phase 44 Preact Campaign Editor & Schema Auto-Discovery', () => {
       // Navigate to a specific field via editorStore
       editorStore.navigateToPath('/rules/map/startingAreaId');
       expect(editorStore.getSnapshot().activeTabId).toBe('rules');
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('renders metadata-driven Select dropdowns and data-* hints for Phase 54-59 schemas in ZodFormRenderer & ZodRecordEditor', async () => {
+    const { container, cleanup } = setupHappyDom();
+    try {
+      const campaign = loadCampaignFromDisk('shroudgarde', { deepClone: true });
+      const controller = new CampaignEditor(campaign);
+      const doc = controller.getDocument();
+
+      // 1. Deity avatarTemplateId & favoredWeaponId dropdowns + data-inline-create-target / data-workbench-group
+      const firstEntityId = Object.keys(doc.entities).find((id) => doc.entities[id]?.isActor && id !== 'player') ?? 'player';
+      const firstItemId = Object.keys(doc.items)[0] ?? '';
+      render(
+        <ZodFormRenderer
+          controller={controller}
+          schema={CampaignCategorySchemas.deities}
+          value={{
+            id: 'test_deity',
+            name: 'Test Deity',
+            allowedAlignments: ['NG'],
+            avatarTemplateId: firstEntityId,
+            favoredWeaponId: firstItemId,
+            tabooTags: []
+          }}
+          basePath="/deities/test_deity"
+        />,
+        container
+      );
+      const avatarRow = container.querySelector('[data-field-path="/deities/test_deity/avatarTemplateId"]');
+      expect(avatarRow).not.toBeNull();
+      expect(avatarRow!.getAttribute('data-inline-create-target')).toBe('entity');
+      expect(avatarRow!.getAttribute('data-workbench-group')).toBe('deity_law_workbench');
+      expect(avatarRow!.querySelector('select')).not.toBeNull();
+
+      const weaponRow = container.querySelector('[data-field-path="/deities/test_deity/favoredWeaponId"]');
+      expect(weaponRow).not.toBeNull();
+      expect(weaponRow!.getAttribute('data-inline-create-target')).toBe('item');
+      expect(weaponRow!.querySelector('select')).not.toBeNull();
+
+      // 2. Crop seedItemId & fg color_picker widgetHint
+      const firstCropId = Object.keys(doc.crops)[0];
+      if (firstCropId) {
+        render(null, container);
+        render(
+          <ZodFormRenderer
+            controller={controller}
+            schema={CampaignCategorySchemas.crops}
+            value={doc.crops[firstCropId]}
+            basePath={`/crops/${firstCropId}`}
+          />,
+          container
+        );
+        const seedRow = container.querySelector(`[data-field-path="/crops/${firstCropId}/seedItemId"]`);
+        expect(seedRow).not.toBeNull();
+        expect(seedRow!.getAttribute('data-inline-create-target')).toBe('item');
+        expect(seedRow!.getAttribute('data-workbench-group')).toBe('settlement_workbench');
+        expect(seedRow!.querySelector('select')).not.toBeNull();
+
+        const colorRow = container.querySelector(`[data-field-path="/crops/${firstCropId}/fg"]`);
+        expect(colorRow).not.toBeNull();
+        expect(colorRow!.getAttribute('data-widget-hint')).toBe('color_picker');
+      }
+
+      // 3. Demographic profile cohortTemplateByOccupation uses Select inside scalar ZodRecordEditor
+      const firstProfileId = Object.keys(doc.demographicProfiles)[0];
+      if (firstProfileId) {
+        const profile = doc.demographicProfiles[firstProfileId]!;
+        const cohortMap = profile.cohortTemplateByOccupation ?? {};
+        const firstOccKey = Object.keys(cohortMap)[0];
+        render(null, container);
+        render(
+          <ZodFormRenderer
+            controller={controller}
+            schema={CampaignCategorySchemas.demographicProfiles}
+            value={profile}
+            basePath={`/demographicProfiles/${firstProfileId}`}
+          />,
+          container
+        );
+        if (firstOccKey) {
+          const cohortRow = container.querySelector(
+            `[data-field-path="/demographicProfiles/${firstProfileId}/cohortTemplateByOccupation/${firstOccKey}"]`
+          );
+          expect(cohortRow).not.toBeNull();
+          expect(cohortRow!.querySelector('select')).not.toBeNull();
+        }
+      }
+
+      // 4. Occupation defaultScheduleTemplateId dropdown + Schedule blocks schedule_24h_strip widgetHint
+      const firstOccId = Object.keys(doc.occupations)[0];
+      if (firstOccId) {
+        render(null, container);
+        render(
+          <ZodFormRenderer
+            controller={controller}
+            schema={CampaignCategorySchemas.occupations}
+            value={doc.occupations[firstOccId]}
+            basePath={`/occupations/${firstOccId}`}
+          />,
+          container
+        );
+        const schedRef = container.querySelector(`[data-field-path="/occupations/${firstOccId}/defaultScheduleTemplateId"]`);
+        expect(schedRef).not.toBeNull();
+        expect(schedRef!.getAttribute('data-inline-create-target')).toBe('schedule');
+        expect(schedRef!.querySelector('select')).not.toBeNull();
+      }
+
+      const firstScheduleId = Object.keys(doc.schedules)[0];
+      if (firstScheduleId) {
+        render(null, container);
+        render(
+          <ZodFormRenderer
+            controller={controller}
+            schema={CampaignCategorySchemas.schedules}
+            value={doc.schedules[firstScheduleId]}
+            basePath={`/schedules/${firstScheduleId}`}
+          />,
+          container
+        );
+        const blocksContainer = container.querySelector(`[data-field-path="/schedules/${firstScheduleId}/blocks"]`);
+        expect(blocksContainer).not.toBeNull();
+        expect(blocksContainer!.getAttribute('data-widget-hint')).toBe('schedule_24h_strip');
+      }
+
+      // 5. AI UtilityConsideration utility_curve_svg widgetHint
+      const aiWithConsideration = Object.entries(doc.ai).find(([, prof]) =>
+        prof.behaviors.some((b) => Array.isArray(b.considerations) && b.considerations.length > 0)
+      );
+      if (aiWithConsideration) {
+        const [aiId, aiProf] = aiWithConsideration;
+        const bIdx = aiProf.behaviors.findIndex((b) => Array.isArray(b.considerations) && b.considerations.length > 0);
+        render(null, container);
+        render(
+          <ZodFormRenderer
+            controller={controller}
+            schema={CampaignCategorySchemas.ai}
+            value={aiProf}
+            basePath={`/ai/${aiId}`}
+          />,
+          container
+        );
+        const behaviorAccordionBtn = container.querySelector(
+          `[data-field-path="/ai/${aiId}/behaviors/${bIdx}"] .ui-accordion__trigger`
+        ) as HTMLButtonElement | null;
+        expect(behaviorAccordionBtn).not.toBeNull();
+        behaviorAccordionBtn!.click();
+        await waitForCondition(
+          () => container.querySelector(`[data-field-path="/ai/${aiId}/behaviors/${bIdx}/considerations/0"]`) !== null
+        );
+        const considerationRow = container.querySelector(
+          `.ui-editor-object[data-field-path="/ai/${aiId}/behaviors/${bIdx}/considerations/0"]`
+        );
+        expect(considerationRow).not.toBeNull();
+        expect(considerationRow!.getAttribute('data-widget-hint')).toBe('utility_curve_svg');
+      }
     } finally {
       await cleanup();
     }

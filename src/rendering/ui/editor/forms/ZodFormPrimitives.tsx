@@ -5,6 +5,7 @@ import { loadRulesetSystemContent } from '../../../../core/loader.ts';
 import type { EditorController } from '../../../../editor/campaign_editor.ts';
 import { resolveFieldReferenceKind } from '../../../../editor/reference_index.ts';
 import type { ValidationError } from '../../../../editor/validator/validator.types.ts';
+import type { EditorFieldMeta } from '../../../../types/editor_metadata.types.ts';
 import type { RulesetId } from '../../../../types/ruleset.types.ts';
 import { Button, IconButton } from '../../primitives/Button.tsx';
 import {
@@ -27,6 +28,7 @@ export interface ZodPrimitiveFieldProps {
   readonly label: string;
   readonly isOptional: boolean;
   readonly exactErrors: ReadonlyArray<ValidationError>;
+  readonly editorMeta?: EditorFieldMeta | undefined;
 }
 
 function validateValueInline(schema: z.ZodTypeAny, value: unknown): string | null {
@@ -155,7 +157,8 @@ export function ZodPrimitiveField({
   basePath,
   label,
   isOptional,
-  exactErrors
+  exactErrors,
+  editorMeta
 }: ZodPrimitiveFieldProps): JSX.Element {
   const [inlineErr, setInlineErr] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
@@ -176,7 +179,13 @@ export function ZodPrimitiveField({
   if (schema instanceof z.ZodString) {
     const strVal = typeof value === 'string' ? value : '';
     const lowerKey = key.toLowerCase();
-    if (lowerKey.includes('color') || lowerKey.endsWith('fg') || lowerKey.endsWith('bg') || lowerKey === 'background') {
+    const isColorField =
+      editorMeta?.widgetHint === 'color_picker' ||
+      lowerKey.includes('color') ||
+      lowerKey.endsWith('fg') ||
+      lowerKey.endsWith('bg') ||
+      lowerKey === 'background';
+    if (isColorField) {
       control = (
         <ColorPickerControl
           label={label}
@@ -187,9 +196,9 @@ export function ZodPrimitiveField({
         />
       );
     } else {
-      const refOptions = getReferenceOptions(key, doc, basePath);
+      const refOptions = getReferenceOptions(key, doc, basePath, editorMeta?.referenceLookup);
       if (refOptions) {
-        const expectedKind = resolveFieldReferenceKind(key, basePath);
+        const expectedKind = editorMeta?.referenceLookup ?? resolveFieldReferenceKind(key, basePath, doc);
         const hasCurrent = refOptions.some((o) => o.value === strVal);
         const mergedOptions = hasCurrent
           ? refOptions
@@ -297,7 +306,13 @@ export function ZodPrimitiveField({
   }
 
   return (
-    <div className="ui-editor-field-row" data-field-path={basePath}>
+    <div
+      className="ui-editor-field-row"
+      data-field-path={basePath}
+      data-widget-hint={editorMeta?.widgetHint}
+      data-inline-create-target={editorMeta?.inlineCreateTarget}
+      data-workbench-group={editorMeta?.workbenchGroup}
+    >
       <div className="ui-editor-field-row__main">{control}</div>
       {isOptional ? (
         <IconButton

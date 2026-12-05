@@ -7,6 +7,7 @@ import {
 } from '../lifecycle.types.ts';
 import { FriendlyFireDisposition } from '../../constants/friendly_fire.constants.ts';
 import { ResponseCurveKind, UtilityConsiderationKind } from '../../constants/schedule.constants.ts';
+import { withEditorMeta, zColor, zRef, zRefArray, zTagArray } from '../editor_metadata.types.ts';
 import { EquipmentSlotEnum } from './item.ts';
 import { ContentSourceOriginSchema, ScheduleBlockSchema } from './meta.ts';
 import { KnowledgeItemSchema, RumorItemSchema, LeverageTypeEnum, DeedReactionRuleSchema } from './social.ts';
@@ -17,9 +18,9 @@ export const EntityTemplateSchema = z.object({
   id: z.string(),
   name: z.string(),
   glyph: z.string().length(1),
-  fg: z.string(),
-  bg: z.string(),
-  spriteId: z.string().optional(),
+  fg: zColor(),
+  bg: zColor(),
+  spriteId: zRef('sprite').optional(),
   sourceOrigin: ContentSourceOriginSchema.optional(),
   isActor: z.boolean(),
   speed: z.number().int().positive().optional(),
@@ -38,7 +39,7 @@ export const EntityTemplateSchema = z.object({
     .optional(),
   ai: z
     .object({
-      profileId: z.string(),
+      profileId: zRef('ai', { inlineCreateTarget: 'ai', workbenchGroup: 'npc_workbench' }),
       aggroRadius: z.number().int().positive().optional(),
       wanders: z.boolean().optional(),
       friendlyFireDisposition: z.nativeEnum(FriendlyFireDisposition).optional().describe('Friendly Fire Disposition')
@@ -50,10 +51,10 @@ export const EntityTemplateSchema = z.object({
     })
     .optional(),
   equipmentSlots: z.array(EquipmentSlotEnum).optional(),
-  faction: z.string().optional(),
-  tags: z.array(z.string()).optional(),
+  faction: zRef('faction', { workbenchGroup: 'npc_workbench' }).optional(),
+  tags: zTagArray().optional(),
   deedReactionRules: z.array(DeedReactionRuleSchema).optional(),
-  traits: z.array(z.string()).optional(),
+  traits: zRefArray('trait').optional(),
   persistent: z.boolean().optional(),
   memory: z
     .object({
@@ -86,7 +87,7 @@ export const EntityTemplateSchema = z.object({
       rumorPool: z.array(RumorItemSchema).optional()
     })
     .optional(),
-  dialogueId: z.string().optional(),
+  dialogueId: zRef('dialogue', { inlineCreateTarget: 'dialogue', workbenchGroup: 'npc_workbench' }).optional(),
   attitude: z.enum(['hostile', 'unfriendly', 'indifferent', 'neutral', 'friendly', 'helpful']).optional(),
   movementModes: z
     .object({
@@ -100,7 +101,7 @@ export const EntityTemplateSchema = z.object({
     .optional(),
   trap: z
     .object({
-      triggerId: z.string(),
+      triggerId: zRef('trigger', { inlineCreateTarget: 'trigger' }),
       canReset: z.boolean().optional(),
       captureProfile: TrapCaptureProfileSchema.optional()
     })
@@ -108,7 +109,7 @@ export const EntityTemplateSchema = z.object({
   lock: z
     .object({
       difficulty: z.number().int().nonnegative(),
-      keyTag: z.string().optional(),
+      keyTag: zRef('tag').optional(),
       locked: z.boolean(),
       jammed: z.boolean().optional(),
       breakable: z.boolean().optional()
@@ -116,7 +117,7 @@ export const EntityTemplateSchema = z.object({
     .optional(),
   structural: z
     .object({
-      materialId: z.string(),
+      materialId: zRef('material'),
       thicknessInches: z.number().positive(),
       hp: z.number().int().nonnegative().optional(),
       maxHp: z.number().int().positive().optional(),
@@ -133,16 +134,16 @@ export const EntityTemplateSchema = z.object({
     .optional(),
   renderable: z.boolean().optional(),
   crCost: z.number().int().nonnegative().optional(),
-  roleTags: z.array(z.string()).optional(),
-  encounterTags: z.array(z.string()).optional(),
+  roleTags: zTagArray().optional(),
+  encounterTags: zTagArray().optional(),
   directorHints: z.record(z.string(), z.unknown()).optional(),
   shop: z
     .object({
-      inventory: z.array(z.string()).optional(),
+      inventory: zRefArray('item', { inlineCreateTarget: 'item' }).optional(),
       markupMultiplier: z.number().nonnegative(),
-      buyTags: z.array(z.string()).default([]),
-      sellTags: z.array(z.string()).default([]),
-      supplierHierarchyId: z.string().optional()
+      buyTags: zTagArray().default([]),
+      sellTags: zTagArray().default([]),
+      supplierHierarchyId: zRef('nemesisHierarchy').optional()
     })
     .optional(),
   services: z
@@ -151,16 +152,16 @@ export const EntityTemplateSchema = z.object({
         serviceId: z.string(),
         name: z.string(),
         cost: z.number().int().nonnegative(),
-        effectId: z.string()
+        effectId: zRef('effect', { inlineCreateTarget: 'effect' })
       })
     )
     .optional(),
-  archetypeId: z.string().optional(),
+  archetypeId: zRef('archetype').optional(),
   rulesetData: z.record(z.string(), z.unknown()).optional(),
   defaultEquipment: z
     .array(
       z.object({
-        itemId: z.string(),
+        itemId: zRef('item', { inlineCreateTarget: 'item' }),
         equipSlot: EquipmentSlotEnum.optional(),
         dropOnDeath: z.boolean().default(true)
       })
@@ -169,7 +170,7 @@ export const EntityTemplateSchema = z.object({
   lootDrops: z
     .array(
       z.object({
-        itemId: z.string(),
+        itemId: zRef('item', { inlineCreateTarget: 'item' }),
         chance: z.number().min(0).max(1).default(1),
         minCount: z.number().int().positive().default(1),
         maxCount: z.number().int().positive().default(1)
@@ -178,7 +179,7 @@ export const EntityTemplateSchema = z.object({
     .optional(),
   currencyDrop: z
     .object({
-      denominationId: z.string().min(1),
+      denominationId: zRef('currency').min(1),
       minAmount: z.number().int().nonnegative(),
       maxAmount: z.number().int().nonnegative(),
       chance: z.number().min(0).max(1).default(1)
@@ -187,23 +188,35 @@ export const EntityTemplateSchema = z.object({
   needs: z.record(z.string(), z.number().min(0).max(100)).optional(),
   enablePsychology: z.boolean().optional(),
   laborPriorities: z.record(z.string(), z.number().int().min(0).max(4)).optional(),
-  occupationId: z.string().min(1).optional(),
-  primaryJobTypeId: z.string().min(1).optional(),
+  occupationId: zRef('occupation', { inlineCreateTarget: 'occupation', workbenchGroup: 'npc_workbench' })
+    .min(1)
+    .optional(),
+  primaryJobTypeId: zRef('jobType', { inlineCreateTarget: 'jobType', workbenchGroup: 'npc_workbench' })
+    .min(1)
+    .optional(),
   hobbyId: z.string().min(1).optional(),
-  scheduleId: z.string().min(1).optional(),
-  scheduleOverrides: z.array(ScheduleBlockSchema).optional(),
+  scheduleId: zRef('schedule', { inlineCreateTarget: 'schedule', workbenchGroup: 'npc_workbench' }).min(1).optional(),
+  scheduleOverrides: withEditorMeta(z.array(ScheduleBlockSchema), {
+    widgetHint: 'schedule_24h_strip',
+    workbenchGroup: 'npc_workbench'
+  }).optional(),
   preferences: z
     .object({
       tagAffinities: z.record(z.string(), z.number().int().min(-100).max(100)).default({}),
-      tabooTags: z.array(z.string()).default([]),
-      attractionTags: z.array(z.string()).optional(),
-      excludedAttractionTags: z.array(z.string()).optional()
+      tabooTags: zTagArray().default([]),
+      attractionTags: zTagArray().optional(),
+      excludedAttractionTags: zTagArray().optional()
     })
     .optional(),
-  preferencePoolId: z.string().min(1).optional(),
+  preferencePoolId: zRef('preferencePool', {
+    inlineCreateTarget: 'preferencePool',
+    workbenchGroup: 'npc_workbench'
+  })
+    .min(1)
+    .optional(),
   lifeCycle: EntityTemplateLifeCycleSchema.optional(),
   tamingProfile: EntityTemplateTamingProfileSchema.optional(),
-  ambitionIds: z.array(z.string().min(1)).optional()
+  ambitionIds: zRefArray('ambition', { inlineCreateTarget: 'ambition', workbenchGroup: 'npc_workbench' }).optional()
 });
 /** Inferred type for an entity template definition. */
 export type EntityTemplate = z.infer<typeof EntityTemplateSchema>;
@@ -223,14 +236,14 @@ export const StatusEffectDefinitionSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().optional(),
-  color: z.string(),
+  color: zColor(),
   /**
    * True when the effect is hostile to the entity carrying it. Drives RTwP
    * auto-pause and lets UIs distinguish buffs from debuffs without inferring
    * intent from damage values (many detrimental effects deal no damage).
    */
   detrimental: z.boolean().default(false),
-  tags: z.array(z.string()).optional(),
+  tags: zTagArray().optional(),
   saveModifiers: z.array(StatusSaveModifierSchema).optional(),
   statModifiers: z
     .object({
@@ -246,7 +259,7 @@ export const StatusEffectDefinitionSchema = z.object({
   secondaryTriggerAfterTurns: z.number().int().positive().optional(),
   secondaryDamage: z.number().int().nonnegative().optional(),
   secondarySaveDc: z.number().int().positive().optional(),
-  resistedByStatusIds: z.array(z.string()).optional(),
+  resistedByStatusIds: zRefArray('status').optional(),
   flags: z
     .object({
       skipTurn: z.boolean().optional(),
@@ -258,22 +271,25 @@ export const StatusEffectDefinitionSchema = z.object({
 export type StatusEffectDefinition = z.infer<typeof StatusEffectDefinitionSchema>;
 
 /** Zod schema for one declarative Utility AI consideration response curve input. */
-export const UtilityConsiderationSchema = z.object({
-  kind: z.nativeEnum(UtilityConsiderationKind),
-  curve: z.nativeEnum(ResponseCurveKind).default(ResponseCurveKind.Linear),
-  slope: z.number().optional(),
-  exponent: z.number().positive().optional(),
-  midpoint: z.number().min(0).max(1).optional(),
-  threshold: z.number().min(0).max(1).optional(),
-  invert: z.boolean().optional(),
-  weight: z.number(),
-  needId: z.string().min(1).optional(),
-  activityId: z.string().min(1).optional(),
-  tag: z.string().min(1).optional(),
-  facet: z.string().min(1).optional(),
-  placeTag: z.string().min(1).optional(),
-  radius: z.number().int().positive().optional()
-});
+export const UtilityConsiderationSchema = withEditorMeta(
+  z.object({
+    kind: z.nativeEnum(UtilityConsiderationKind),
+    curve: z.nativeEnum(ResponseCurveKind).default(ResponseCurveKind.Linear),
+    slope: z.number().optional(),
+    exponent: z.number().positive().optional(),
+    midpoint: z.number().min(0).max(1).optional(),
+    threshold: z.number().min(0).max(1).optional(),
+    invert: z.boolean().optional(),
+    weight: z.number(),
+    needId: zRef('need').min(1).optional(),
+    activityId: z.string().min(1).optional(),
+    tag: zRef('tag').min(1).optional(),
+    facet: z.string().min(1).optional(),
+    placeTag: zRef('tag').min(1).optional(),
+    radius: z.number().int().positive().optional()
+  }),
+  { widgetHint: 'utility_curve_svg', workbenchGroup: 'npc_workbench' }
+);
 /** Inferred type for a declarative Utility AI consideration rule. */
 export type UtilityConsideration = z.infer<typeof UtilityConsiderationSchema>;
 
@@ -287,7 +303,7 @@ const SharedUtilityBehaviorFields = {
 
 /** Zod schema for an individual spell ability entry inside a `'spell'` AI behavior. */
 export const AISpellAbilityEntrySchema = z.object({
-  effectId: z.string(),
+  effectId: zRef('effect', { inlineCreateTarget: 'effect' }),
   abilityName: z.string().optional(),
   range: z.number().int().positive(),
   cooldown: z.number().int().nonnegative(),
@@ -311,7 +327,7 @@ export const AIBehaviorEntrySchema = z.discriminatedUnion('behaviorId', [
   z.object({
     behaviorId: z.literal('ranged'),
     spellId: z.string().optional(),
-    effectId: z.string().optional(),
+    effectId: zRef('effect', { inlineCreateTarget: 'effect' }).optional(),
     abilityName: z.string().optional(),
     range: z.number().int().positive().optional(),
     ...SharedUtilityBehaviorFields
@@ -363,10 +379,10 @@ export const SpawnPoolDefinitionSchema = z.object({
   name: z.string(),
   conditions: z
     .object({
-      areaTags: z.array(z.string()).optional(),
-      biomeTags: z.array(z.string()).optional(),
-      factionTags: z.array(z.string()).optional(),
-      roleTags: z.array(z.string()).optional()
+      areaTags: zTagArray().optional(),
+      biomeTags: zTagArray().optional(),
+      factionTags: zTagArray().optional(),
+      roleTags: zTagArray().optional()
     })
     .optional(),
   entities: z.record(z.string(), z.number().int().positive())
@@ -395,7 +411,7 @@ export const TraitDefinitionSchema = z.object({
   crCostModifier: z.number().optional(),
   crCostMultiplier: z.number().optional(),
   statModifiers: z.record(z.string(), z.number()).optional(),
-  tagsAdded: z.array(z.string()).optional(),
+  tagsAdded: zTagArray().optional(),
   barks: z.record(z.string(), z.array(z.string())).optional()
 });
 /** Inferred type for a scaling trait definition. */
@@ -407,7 +423,7 @@ export const IdentityGenerationTableSchema = z.object({
   lastNames: z.array(z.string()).optional(),
   titles: z.array(z.string()),
   mannerisms: z.array(z.string()),
-  colors: z.array(z.string()).optional()
+  colors: z.array(zColor()).optional()
 });
 /** Inferred type for identity generator tables. */
 export type IdentityGenerationTable = z.infer<typeof IdentityGenerationTableSchema>;
@@ -455,8 +471,8 @@ export const ScarDefinitionSchema = z.object({
       speed: z.number().int().optional()
     })
     .optional(),
-  traitsAdded: z.array(z.string()).optional(),
-  traitsRemoved: z.array(z.string()).optional(),
+  traitsAdded: zRefArray('trait').optional(),
+  traitsRemoved: zRefArray('trait').optional(),
   dialogueModifier: z.string().optional()
 });
 /** Inferred type for a scar definition. */
@@ -465,9 +481,9 @@ export type ScarDefinition = z.infer<typeof ScarDefinitionSchema>;
 /** Zod schema for the nemesis faction hierarchy. */
 export const NemesisHierarchySchema = z.object({
   id: z.string(),
-  factionId: z.string(),
+  factionId: zRef('faction'),
   ranks: z.array(HierarchyRankSchema),
-  promotionSources: z.array(z.string()).default([]),
+  promotionSources: zRefArray('entity').default([]),
   scarPool: z.array(ScarDefinitionSchema).default([])
 });
 /** Inferred type for nemesis hierarchies. */

@@ -6,6 +6,7 @@ import { WeekdayKind } from '../../constants/schedule.constants.ts';
 import type { ScheduleBlockSpec } from '../components/actor_components.types.ts';
 import { HeirloomScalingConfigSchema } from '../ending.types.ts';
 import { RulesetIdSchema } from '../ruleset.types.ts';
+import { withEditorMeta, zColor, zRef, zRefArray, zTagArray } from '../editor_metadata.types.ts';
 import { AreaIlluminationEnum, FieldInteractionRuleSchema, RestPressureConfigSchema } from './world.ts';
 import { WildEcologyRuleSchema } from './settlement_demographics.ts';
 
@@ -54,9 +55,18 @@ export const CampaignManifestSchema = z.object({
   description: z.string(),
   version: z.string(),
   author: z.string().default('Unknown'),
-  tags: z.array(z.string()).default([]),
+  tags: zTagArray().default([]),
   schemaVersion: z.number().int().nonnegative().default(0),
   rulesetId: RulesetIdSchema.default('classic'),
+  baseCampaignId: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional()
+    .describe('Optional Base Campaign ID inherited under a layered mod patch'),
+  deletedRecords: z
+    .record(z.string(), z.array(z.string().min(1)))
+    .optional()
+    .describe('Explicit per-category record ID tombstones deleted from the base campaign'),
   features: CampaignManifestFeaturesSchema.optional()
 });
 /** Inferred type for the campaign manifest. */
@@ -73,6 +83,7 @@ export const CampaignRegistryEntrySchema = z.object({
   source: z.enum(['builtin', 'installed', 'editor']).default('builtin'),
   author: z.string().default('Unknown'),
   rulesetId: RulesetIdSchema.default('classic'),
+  baseCampaignId: z.string().optional(),
   features: CampaignManifestFeaturesSchema.optional()
 });
 /** Inferred type for a campaign registry entry. */
@@ -127,18 +138,18 @@ export const CurrencyDenominationSchema = z.object({
   name: z.string().min(1),
   abbreviation: z.string().min(1),
   baseMultiplier: z.number().int().positive(),
-  color: z.string().optional(),
-  itemId: z.string().optional()
+  color: zColor().optional(),
+  itemId: zRef('item', { inlineCreateTarget: 'item' }).optional()
 });
 /** Inferred type for a single currency denomination. */
 export type CurrencyDenomination = z.infer<typeof CurrencyDenominationSchema>;
 
 /** Zod schema for campaign-wide base-unit multi-denomination currency configuration. */
 export const CurrencyConfigSchema = z.object({
-  baseUnitId: z.string().min(1),
-  defaultValueDenominationId: z.string().min(1).optional(),
+  baseUnitId: zRef('currency').min(1),
+  defaultValueDenominationId: zRef('currency').min(1).optional(),
   denominations: z.array(CurrencyDenominationSchema).min(1),
-  displayOrder: z.array(z.string()).optional()
+  displayOrder: zRefArray('currency').optional()
 });
 /** Inferred type for currency configuration. */
 export type CurrencyConfig = z.infer<typeof CurrencyConfigSchema>;
@@ -161,16 +172,16 @@ export const MaterialDefinitionSchema = z.object({
   thermalConductivity: z.number().min(0).max(1).default(0.35),
   meltTempC: z.number().int().optional(),
   flammable: z.boolean().optional(),
-  boulderItemId: z.string().optional(),
-  obsidianTileId: z.string().optional()
+  boulderItemId: zRef('item', { inlineCreateTarget: 'item' }).optional(),
+  obsidianTileId: zRef('tile', { inlineCreateTarget: 'tile' }).optional()
 });
 /** Inferred type for a material definition. */
 export type MaterialDefinition = z.infer<typeof MaterialDefinitionSchema>;
 
 /** Zod schema defining one ingredient slot for construction blueprints or crafting recipes. */
 export const LaborIngredientSchema = z.object({
-  itemId: z.string().optional(),
-  tag: z.string().optional(),
+  itemId: zRef('item', { inlineCreateTarget: 'item' }).optional(),
+  tag: zRef('tag').optional(),
   count: z.number().int().positive().default(1)
 });
 /** Inferred type for a labor ingredient slot. */
@@ -180,11 +191,11 @@ export type LaborIngredient = z.infer<typeof LaborIngredientSchema>;
 export const ConstructionBlueprintSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  targetTileId: z.string().min(1),
-  materialId: z.string().optional(),
+  targetTileId: zRef('tile', { inlineCreateTarget: 'tile' }).min(1),
+  materialId: zRef('material').optional(),
   requiredInputs: z.array(LaborIngredientSchema).default([]),
   workUnits: z.number().int().positive().default(1),
-  requiredToolTag: z.string().optional(),
+  requiredToolTag: zRef('tag').optional(),
   allowOverOpenAir: z.boolean().optional()
 });
 /** Inferred type for a construction blueprint. */
@@ -192,7 +203,7 @@ export type ConstructionBlueprint = z.infer<typeof ConstructionBlueprintSchema>;
 
 /** Zod schema defining one item output from a workshop crafting recipe. */
 export const CraftingRecipeOutputSchema = z.object({
-  itemId: z.string().min(1),
+  itemId: zRef('item', { inlineCreateTarget: 'item' }).min(1),
   count: z.number().int().positive().default(1)
 });
 /** Inferred type for a crafting recipe output. */
@@ -202,12 +213,12 @@ export type CraftingRecipeOutput = z.infer<typeof CraftingRecipeOutputSchema>;
 export const CraftingRecipeSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  workshopTag: z.string().min(1),
+  workshopTag: zRef('tag').min(1),
   requiredInputs: z.array(LaborIngredientSchema).default([]),
-  requiredToolTag: z.string().optional(),
+  requiredToolTag: zRef('tag').optional(),
   workUnits: z.number().int().positive().default(2),
   outputs: z.array(CraftingRecipeOutputSchema).min(1),
-  skillId: z.string().optional()
+  skillId: zRef('skill').optional()
 });
 /** Inferred type for a crafting recipe. */
 export type CraftingRecipe = z.infer<typeof CraftingRecipeSchema>;
@@ -216,7 +227,7 @@ export type CraftingRecipe = z.infer<typeof CraftingRecipeSchema>;
 export const NeedThoughtTriggerSchema = z.object({
   comparison: z.enum(['lte', 'gte']),
   threshold: z.number(),
-  thoughtSlot: z.string().min(1),
+  thoughtSlot: zRef('thought').min(1),
   fallbackSummary: z.string().min(1)
 });
 /** Inferred type for a need threshold thought trigger. */
@@ -224,7 +235,7 @@ export type NeedThoughtTrigger = z.infer<typeof NeedThoughtTriggerSchema>;
 
 /** Zod schema for driver-specific parameters evaluated by `processActorNeedsTick`. */
 export const NeedDriverParamsSchema = z.object({
-  requiredTag: z.string().optional(),
+  requiredTag: zRef('tag').optional(),
   proximityRadius: z.number().int().nonnegative().optional(),
   recoveryRate: z.number().optional(),
   decayRate: z.number().optional(),
@@ -246,8 +257,8 @@ export const NeedDefinitionSchema = z.object({
   defaultInitialValue: z.number().min(0).max(100).default(80),
   defaultDecayPerInterval: z.number().nonnegative().default(1),
   enabledByDefault: z.boolean().default(true),
-  exemptTagsAny: z.array(z.string()).default([]),
-  optInTagsAny: z.array(z.string()).default([]),
+  exemptTagsAny: zTagArray().default([]),
+  optInTagsAny: zTagArray().default([]),
   recoveryDriver: z
     .enum([
       'hunger_sync',
@@ -285,7 +296,7 @@ export type WorkRateConfig = z.infer<typeof WorkRateConfigSchema>;
 /** Zod schema describing tile/entity validation behavior for a spatial designation job type. */
 export const DesignationValidationRuleSchema = z.object({
   mode: z.enum(['mineable_tile', 'blueprint_non_solid', 'tile_tags_any', 'entity_component', 'always_true']),
-  requiredTileTags: z.array(z.string()).optional(),
+  requiredTileTags: zTagArray().optional(),
   requiredComponent: z.string().optional()
 });
 /** Inferred type for a designation validation rule. */
@@ -300,11 +311,11 @@ export const JobTypeDefinitionSchema = z.object({
   applyVerb: z.string().min(1).optional(),
   targetMode: z.enum(['tile', 'entity', 'workshop']).default('tile'),
   validationRule: DesignationValidationRuleSchema.optional(),
-  skillId: z.string().optional(),
-  requiredToolTag: z.string().optional(),
+  skillId: zRef('skill').optional(),
+  requiredToolTag: zRef('tag').optional(),
   defaultPriority: z.number().int().min(0).max(4).default(2),
   enabledByDefault: z.boolean().default(true),
-  tags: z.array(z.string()).default([])
+  tags: zTagArray().default([])
 });
 /** Inferred type for a job type definition. */
 export type JobTypeDefinition = z.infer<typeof JobTypeDefinitionSchema>;
@@ -320,8 +331,8 @@ export const ScheduleBlockSchema: z.ZodType<ScheduleBlockSpec> = z.object({
   festivalOnly: z.boolean().optional(),
   festivalIds: z.array(z.string().min(1)).optional(),
   activityId: z.string().min(1),
-  placeTag: z.string().min(1).optional(),
-  jobTypeId: z.string().min(1).optional(),
+  placeTag: zRef('tag').min(1).optional(),
+  jobTypeId: zRef('jobType', { inlineCreateTarget: 'jobType' }).min(1).optional(),
   applyVerb: z.string().min(1).optional(),
   priority: z.number().int().optional(),
   label: z.string().min(1).optional()
@@ -333,7 +344,10 @@ export type ScheduleBlock = z.infer<typeof ScheduleBlockSchema>;
 export const ScheduleTemplateSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  blocks: z.array(ScheduleBlockSchema).min(1)
+  blocks: withEditorMeta(z.array(ScheduleBlockSchema).min(1), {
+    widgetHint: 'schedule_24h_strip',
+    workbenchGroup: 'npc_workbench'
+  })
 });
 /** Inferred type for a campaign schedule template definition. */
 export type ScheduleTemplate = z.infer<typeof ScheduleTemplateSchema>;
@@ -353,12 +367,14 @@ export type FestivalDefinition = z.infer<typeof FestivalDefinitionSchema>;
 export const OccupationDefinitionSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
-  primaryJobTypeId: z.string().min(1),
+  primaryJobTypeId: zRef('jobType', { inlineCreateTarget: 'jobType', workbenchGroup: 'npc_workbench' }).min(1),
   secondaryJobPriorities: z.record(z.string(), z.number().int().min(0).max(4)).default({}),
   defaultHobbyIds: z.array(z.string().min(1)).default([]),
-  defaultScheduleTemplateId: z.string().min(1).optional(),
-  placeTag: z.string().min(1).optional(),
-  preferenceTags: z.array(z.string()).default([])
+  defaultScheduleTemplateId: zRef('schedule', { inlineCreateTarget: 'schedule', workbenchGroup: 'npc_workbench' })
+    .min(1)
+    .optional(),
+  placeTag: zRef('tag').min(1).optional(),
+  preferenceTags: zTagArray({ workbenchGroup: 'npc_workbench' }).default([])
 });
 /** Inferred type for an occupation definition. */
 export type OccupationDefinition = z.infer<typeof OccupationDefinitionSchema>;
@@ -436,10 +452,20 @@ export const MacroWorldConfigSchema = z.object({
   siteCount: z.number().int().min(4).max(32).default(12),
   macroTickIntervalTurns: z.number().int().min(10).max(1000).default(100),
   enableWeatherFronts: z.boolean().default(true),
-  raiderFactionTags: z.array(z.string()).optional(),
+  raiderFactionTags: zTagArray({ workbenchGroup: 'settlement_workbench' }).optional(),
   areaSiteBindings: z.record(z.string(), z.string()).optional(),
-  defaultSettlementCategoryId: z.string().min(1).optional(),
-  defaultDemographicProfileId: z.string().min(1).optional(),
+  defaultSettlementCategoryId: zRef('settlementCategory', {
+    inlineCreateTarget: 'settlementCategory',
+    workbenchGroup: 'settlement_workbench'
+  })
+    .min(1)
+    .optional(),
+  defaultDemographicProfileId: zRef('demographicProfile', {
+    inlineCreateTarget: 'demographicProfile',
+    workbenchGroup: 'settlement_workbench'
+  })
+    .min(1)
+    .optional(),
   wildEcologyRules: z.array(WildEcologyRuleSchema).optional()
 });
 /** Inferred type for Ring 2 macro-world configuration. */
@@ -566,7 +592,7 @@ export const RulesConfigSchema = z.object({
     maxCorridorLength: z.number().int().positive(),
     dugPercentage: z.number().positive().max(1),
     waterScatterChance: z.number().nonnegative().max(1).default(0),
-    startingAreaId: z.string(),
+    startingAreaId: zRef('area', { inlineCreateTarget: 'area' }),
     fovRadius: z.number().int().positive(),
     feetPerZLevel: z.number().int().positive().optional()
   }),
@@ -708,12 +734,12 @@ export type SpritePackRef = z.infer<typeof SpritePackRefSchema>;
 /** Zod schema for theme and display graphics configuration. */
 export const ThemeConfigSchema = z.object({
   colors: z.object({
-    background: z.string().describe('Canvas Background Color'),
-    floorDimFg: z.string().describe('Floor Fog of War Color'),
-    playerFg: z.string().describe('Default Canvas Text Color'),
-    stairsFg: z.string().describe('Procedural Stairs Color'),
-    transparent: z.string().describe('Transparency Key'),
-    wallDimFg: z.string().describe('Wall Fog of War Color')
+    background: zColor().describe('Canvas Background Color'),
+    floorDimFg: zColor().describe('Floor Fog of War Color'),
+    playerFg: zColor().describe('Default Canvas Text Color'),
+    stairsFg: zColor().describe('Procedural Stairs Color'),
+    transparent: zColor().describe('Transparency Key'),
+    wallDimFg: zColor().describe('Wall Fog of War Color')
   }),
   glyphs: z.object({
     stairsDown: z.string().length(1).describe('Stairs Down Glyph'),

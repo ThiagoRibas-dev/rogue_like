@@ -157,4 +157,40 @@ export function auditCampaignLinks(data: CampaignData, errors: ValidationError[]
       });
     }
   }
+
+  for (const [deityId, deity] of Object.entries(data.deities ?? {})) {
+    if (deity.avatarTemplateId && !(deity.avatarTemplateId in data.entities)) {
+      errors.push({
+        path: `/deities/${deityId}/avatarTemplateId`,
+        message: `Deity '${deity.name}' references non-existent entity template '${deity.avatarTemplateId}'.`,
+        severity: 'error'
+      });
+    }
+    if (deity.favoredWeaponId && !items.includes(deity.favoredWeaponId)) {
+      errors.push({
+        path: `/deities/${deityId}/favoredWeaponId`,
+        message: `Deity '${deity.name}' references non-existent favored weapon '${deity.favoredWeaponId}'.`,
+        severity: 'error'
+      });
+    }
+  }
+
+  for (const [profileId, profile] of Object.entries(data.lawProfiles ?? {})) {
+    if (!factions.includes(profile.factionId)) {
+      errors.push({
+        path: `/lawProfiles/${profileId}/factionId`,
+        message: `Law profile '${profile.name}' references non-existent faction '${profile.factionId}'.`,
+        severity: 'error'
+      });
+    }
+    profile.areaIds.forEach((areaId, idx) => {
+      if (!areas.includes(areaId)) {
+        errors.push({
+          path: `/lawProfiles/${profileId}/areaIds/${idx}`,
+          message: `Law profile '${profile.name}' references non-existent area '${areaId}'.`,
+          severity: 'error'
+        });
+      }
+    });
+  }
 }

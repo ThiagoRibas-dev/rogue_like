@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { zColor, zRef, zTagArray } from '../editor_metadata.types.ts';
 
 /** Canonical macro season enum used by declarative crop windows. */
 export const CropSeasonEnum = z.enum(['spring', 'summer', 'autumn', 'winter']);
@@ -34,8 +35,8 @@ export type SettlementPolicyDefinition = z.infer<typeof SettlementPolicyDefiniti
 export const CropDefinitionSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  seedItemId: z.string().min(1),
-  harvestItemId: z.string().min(1),
+  seedItemId: zRef('item', { inlineCreateTarget: 'item', workbenchGroup: 'settlement_workbench' }).min(1),
+  harvestItemId: zRef('item', { inlineCreateTarget: 'item', workbenchGroup: 'settlement_workbench' }).min(1),
   fertilityCost: z.number().nonnegative().default(1),
   growthTurns: z.number().int().positive().default(240),
   preferredSeasons: z.array(CropSeasonEnum).default(['spring', 'summer']),
@@ -47,8 +48,8 @@ export const CropDefinitionSchema = z.object({
   strainMutationChance: z.number().min(0).max(1).default(0.15),
   requiresSunlight: z.boolean().default(true),
   glyph: z.string().length(1).default('*'),
-  fg: z.string().default('#4ade80'),
-  tags: z.array(z.string()).default([])
+  fg: zColor().default('#4ade80'),
+  tags: zTagArray({ workbenchGroup: 'settlement_workbench' }).default([])
 });
 
 /** Inferred declarative crop definition. */
@@ -63,7 +64,7 @@ export type HusbandryYieldVerb = z.infer<typeof HusbandryYieldVerbEnum>;
 /** Single periodic product definition on an actor's declarative `husbandryProfile`. */
 export const HusbandryYieldSchema = z.object({
   verb: HusbandryYieldVerbEnum,
-  itemId: z.string().min(1),
+  itemId: zRef('item', { inlineCreateTarget: 'item', workbenchGroup: 'settlement_workbench' }).min(1),
   intervalTurns: z.number().int().positive().default(400),
   baseCount: z.number().int().positive().default(1),
   requiresFed: z.boolean().default(true)
@@ -74,8 +75,8 @@ export type HusbandryYieldDefinition = z.infer<typeof HusbandryYieldSchema>;
 
 /** Declarative livestock husbandry profile attached to standard Actor templates (`Rule #18`). */
 export const HusbandryProfileSchema = z.object({
-  speciesTag: z.string().min(1),
-  feedTags: z.array(z.string().min(1)).default(['food:feed']),
+  speciesTag: zRef('tag').min(1),
+  feedTags: zTagArray().default(['food:feed']),
   feedIntervalTurns: z.number().int().positive().default(300),
   forageConsumptionPerDay: z.number().nonnegative().default(1),
   yields: z.array(HusbandryYieldSchema).default([])

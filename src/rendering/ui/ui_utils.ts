@@ -9,6 +9,7 @@ import {
 import { resolveNeedDefinitions } from '../../systems/psychology/needs.system.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
 import { GameEventType } from '../../types/events.types.ts';
+import { assertNever } from '../../utils/assert.ts';
 import { resolveThemeSpriteSheets } from '../../utils/sprite_pack.ts';
 
 /**
@@ -54,6 +55,14 @@ function resolveOptionsByKind(
       }
       return null;
     }
+    case 'skill': {
+      const skills = (doc.systemContent as Record<string, unknown> | undefined)?.skills as
+        Record<string, unknown> | undefined;
+      if (skills && typeof skills === 'object') {
+        return mapRecordOptions(skills, (k, obj) => `Skill: ${String(obj?.name ?? k)} [SKILL]`);
+      }
+      return null;
+    }
     case 'faction':
       return Object.keys(doc.factions || {}).map((k) => ({ value: k, label: `${k} [ST]` }));
     case 'area':
@@ -86,8 +95,30 @@ function resolveOptionsByKind(
       return mapRecordOptions(doc.quests, (k, obj) => `Quest: ${String(obj?.title ?? k)} [ST]`);
     case 'questTemplate':
       return Object.keys(doc.questTemplates || {}).map((k) => ({ value: k, label: `Quest Template: ${k} [BP]` }));
+    case 'trigger':
+      return Object.keys(doc.triggers || {}).map((k) => ({ value: k, label: `Trigger: ${k} [DYN]` }));
+    case 'triggerTemplate':
+      return Object.keys(doc.triggerTemplates || {}).map((k) => ({
+        value: k,
+        label: `Trigger Template: ${k} [BP]`
+      }));
+    case 'spawnPool':
+      return mapRecordOptions(doc.spawnPools, (k, obj) => `Spawn Pool: ${String(obj?.name ?? k)} [BP]`);
     case 'encounterProfile':
       return mapRecordOptions(doc.encounterProfiles, (k, obj) => `${String(obj?.name ?? k)} [BP]`);
+    case 'villain':
+      return mapRecordOptions(doc.villains, (k, obj) => `Villain: ${String(obj?.name ?? k)} [BP]`);
+    case 'schemeRecipe':
+      return mapRecordOptions(doc.schemeRecipes, (k, obj) => `Scheme: ${String(obj?.name ?? k)} [BP]`);
+    case 'phaseBlock':
+      return mapRecordOptions(doc.phaseBlocks, (k, obj) => `Phase Block: ${String(obj?.label ?? obj?.name ?? k)} [BP]`);
+    case 'agreement':
+      return mapRecordOptions(doc.agreements, (k, obj) => `Agreement: ${String(obj?.name ?? obj?.label ?? k)} [ST]`);
+    case 'nemesisHierarchy':
+      return mapRecordOptions(
+        doc.nemesisHierarchies,
+        (k, obj) => `Nemesis Hierarchy: ${String(obj?.label ?? obj?.name ?? k)} [BP]`
+      );
     case 'field':
       return mapRecordOptions(doc.fields, (k, obj) => `Field: ${String(obj?.name ?? k)} [DYN]`);
     case 'material': {
@@ -102,10 +133,14 @@ function resolveOptionsByKind(
       return mapRecordOptions(thoughts, (k) => `Thought: ${k} [BP]`);
     }
     case 'currency': {
-      const units = (
-        doc.rules as { readonly currency?: { readonly units?: ReadonlyArray<{ id: string; name?: string }> } }
-      ).currency?.units;
-      return (units ?? []).map((u) => ({ value: u.id, label: `Currency: ${u.name ?? u.id} [ST]` }));
+      const currency = doc.rules.currency as
+        | {
+            readonly denominations?: ReadonlyArray<{ readonly id: string; readonly name?: string }>;
+            readonly units?: ReadonlyArray<{ readonly id: string; readonly name?: string }>;
+          }
+        | undefined;
+      const entries = currency?.denominations ?? currency?.units ?? [];
+      return entries.map((u) => ({ value: u.id, label: `Currency: ${u.name ?? u.id} [ST]` }));
     }
     case 'need':
       return mapRecordOptions(resolveNeedDefinitions(doc), (k, obj) => `Need: ${String(obj?.label ?? k)} [ST]`);
@@ -136,8 +171,37 @@ function resolveOptionsByKind(
         value: k,
         label: `${doc.tagRegistry[k]?.category || 'Tag'}: ${k} [DYN]`
       }));
+    case 'trait':
+      return mapRecordOptions(doc.traitRegistry, (k, obj) => `Trait: ${String(obj?.name ?? k)} [ST]`);
     case 'rumor':
       return (doc.rumorPropagation || []).map((r) => ({ value: r.id, label: `Rumor: ${r.id} [BP]` }));
+    case 'bondType':
+      return mapRecordOptions(doc.bondTypes, (k, obj) => `Bond: ${String(obj?.label ?? k)} [ST]`);
+    case 'lawProfile':
+      return mapRecordOptions(doc.lawProfiles, (k, obj) => `Law Profile: ${String(obj?.name ?? obj?.label ?? k)} [ST]`);
+    case 'deity':
+      return mapRecordOptions(doc.deities, (k, obj) => `Deity: ${String(obj?.name ?? k)} [ST]`);
+    case 'socialAction':
+      return mapRecordOptions(doc.socialActions, (k, obj) => `Social Action: ${String(obj?.label ?? k)} [ST]`);
+    case 'dialoguePool':
+      return mapRecordOptions(doc.dialoguePools, (k) => `Dialogue Pool: ${k} [BP]`);
+    case 'policy':
+      return mapRecordOptions(doc.policies, (k, obj) => `Policy: ${String(obj?.label ?? k)} [ST]`);
+    case 'crop':
+      return mapRecordOptions(doc.crops, (k, obj) => `Crop: ${String(obj?.name ?? obj?.label ?? k)} [ST]`);
+    case 'stageTable':
+      return mapRecordOptions(doc.stageTables, (k, obj) => `Stage Table: ${String(obj?.label ?? k)} [BP]`);
+    case 'speciesCompatibility':
+      return mapRecordOptions(doc.speciesCompatibility, (k) => `Crossbreeding: ${k} [BP]`);
+    case 'gender':
+      return mapRecordOptions(doc.genders, (k, obj) => `Gender: ${String(obj?.label ?? k)} [ST]`);
+    case 'ambition':
+      return mapRecordOptions(doc.ambitions, (k, obj) => `Ambition: ${String(obj?.label ?? obj?.name ?? k)} [BP]`);
+    case 'endCondition':
+      return mapRecordOptions(
+        doc.endConditions,
+        (k, obj) => `End Condition: ${String(obj?.title ?? obj?.label ?? k)} [BP]`
+      );
     case 'settlementCategory':
       return mapRecordOptions(
         resolveMergedSettlementCategoriesForCampaign(doc),
@@ -148,6 +212,10 @@ function resolveOptionsByKind(
         resolveMergedDemographicProfilesForCampaign(doc),
         (k, obj) => `${String(obj?.label ?? k)} [BP]`
       );
+    case 'identityTable':
+      return mapRecordOptions(doc.identityGeneration, (k) => `Identity Table: ${k} [BP]`);
+    case 'personalityTable':
+      return mapRecordOptions(doc.personalityGeneration, (k) => `Personality Table: ${k} [BP]`);
     case 'sprite': {
       const sheets = resolveThemeSpriteSheets(doc.theme);
       const options = [{ value: '', label: 'None [ASCII]' }];
@@ -162,19 +230,22 @@ function resolveOptionsByKind(
       }
       return options;
     }
+    default:
+      return assertNever(kind);
   }
 }
 
 /**
- * Resolves drop-down choices from a field key and optional JSON path using the unified
- * `resolveFieldReferenceKind` resolver in `reference_index.ts`.
+ * Resolves drop-down choices from a field key, JSON pointer path, or explicit `EditorReferenceKind`
+ * using the unified `resolveFieldReferenceKind` + AST metadata resolver.
  */
 export function getReferenceOptions(
   key: string,
   doc: CampaignData,
-  jsonPath = ''
+  jsonPath = '',
+  explicitKind?: ReferenceTargetKind
 ): { value: string; label: string }[] | null {
-  const kind = resolveFieldReferenceKind(key, jsonPath);
+  const kind = explicitKind ?? resolveFieldReferenceKind(key, jsonPath, doc);
   if (!kind) return null;
   return resolveOptionsByKind(kind, doc, jsonPath);
 }

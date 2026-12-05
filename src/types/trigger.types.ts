@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { zRef, zRefArray, zTagArray } from './editor_metadata.types.ts';
 import type { GameState } from './game-state.types.ts';
 import type { GameEvent } from './events.types.ts';
 import type * as ROT from 'rot-js';
@@ -11,7 +12,7 @@ export const ConditionPredicateSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('faction_standing'),
-    target: z.string(),
+    target: zRef('faction'),
     operator: z.enum(['>=', '<=', '==']),
     value: z.number()
   }),
@@ -25,13 +26,13 @@ export const ConditionPredicateSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('quest_status'),
-    target: z.string(),
+    target: zRef('quest'),
     operator: z.enum(['>=', '<=', '==']),
     value: z.number()
   }),
   z.object({
     type: z.literal('has_item'),
-    itemId: z.string(),
+    itemId: zRef('item', { inlineCreateTarget: 'item' }),
     amount: z.number().int().positive().default(1)
   }),
   z.object({
@@ -88,7 +89,7 @@ export const ConditionPredicateSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('has_currency'),
     amount: z.number().int().nonnegative(),
-    denominationId: z.string().optional()
+    denominationId: zRef('currency').optional()
   }),
   z.object({
     type: z.literal('attitude_tier'),
@@ -97,13 +98,13 @@ export const ConditionPredicateSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('skill_modifier'),
-    skillId: z.string().min(1),
+    skillId: zRef('skill').min(1),
     operator: z.enum(['>=', '<=', '==']),
     value: z.number().int()
   }),
   z.object({
     type: z.literal('homestead_rank'),
-    areaId: z.string().min(1).optional(),
+    areaId: zRef('area').min(1).optional(),
     operator: z.enum(['>=', '<=', '==']),
     value: z.number().int().nonnegative()
   }),
@@ -114,7 +115,7 @@ export const ConditionPredicateSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('has_social_bond'),
-    bondKind: z.string().min(1),
+    bondKind: zRef('bondType').min(1),
     minCount: z.number().int().positive().default(1)
   }),
   z.object({
@@ -125,7 +126,7 @@ export const ConditionPredicateSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('deity_favor_threshold'),
-    deityId: z.string().min(1).optional(),
+    deityId: zRef('deity').min(1).optional(),
     operator: z.enum(['>=', '<=', '==']),
     value: z.number().int()
   }),
@@ -136,7 +137,7 @@ export const ConditionPredicateSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('ambition_completed'),
-    ambitionId: z.string().min(1)
+    ambitionId: zRef('ambition').min(1)
   }),
   z.object({
     type: z.literal('actor_level'),
@@ -175,17 +176,17 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     type: z.literal('damage_area'),
     radius: z.number().int().nonnegative().optional(),
     amount: z.number().int().optional(),
-    tags: z.array(z.string()).optional(),
+    tags: zTagArray().optional(),
     targetId: z.string().optional()
   }),
   z.object({
     type: z.literal('spawn_entity'),
-    entityTemplateId: z.string(),
+    entityTemplateId: zRef('entity', { inlineCreateTarget: 'entity' }),
     targetId: z.string().optional()
   }),
   z.object({
     type: z.literal('apply_status'),
-    statusId: z.string(),
+    statusId: zRef('status', { inlineCreateTarget: 'status' }),
     duration: z.number().int().positive().optional(),
     targetId: z.string().optional(),
     target: z.string().optional()
@@ -203,21 +204,25 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     damageType: z.string().optional()
   }),
   z.object({ type: z.literal('spawn_clue'), message: z.string().optional() }),
-  z.object({ type: z.literal('grant_quest'), targetId: z.string().optional(), questId: z.string().optional() }),
-  z.object({ type: z.literal('complete_quest'), targetId: z.string().optional(), questId: z.string().optional() }),
-  z.object({ type: z.literal('fail_quest'), targetId: z.string().optional(), questId: z.string().optional() }),
-  z.object({ type: z.literal('generate_procedural_quest'), templateId: z.string() }),
-  z.object({ type: z.literal('modify_standing'), factionId: z.string(), amount: z.number() }),
+  z.object({
+    type: z.literal('grant_quest'),
+    targetId: z.string().optional(),
+    questId: zRef('quest', { inlineCreateTarget: 'quest' }).optional()
+  }),
+  z.object({ type: z.literal('complete_quest'), targetId: z.string().optional(), questId: zRef('quest').optional() }),
+  z.object({ type: z.literal('fail_quest'), targetId: z.string().optional(), questId: zRef('quest').optional() }),
+  z.object({ type: z.literal('generate_procedural_quest'), templateId: zRef('questTemplate') }),
+  z.object({ type: z.literal('modify_standing'), factionId: zRef('faction'), amount: z.number() }),
   z.object({ type: z.literal('open_barter'), targetId: z.string().optional() }),
   z.object({ type: z.literal('trigger_service'), serviceId: z.string(), targetId: z.string().optional() }),
   z.object({
     type: z.literal('emit_event'),
-    eventType: z.string(),
+    eventType: zRef('eventType'),
     payload: z.record(z.string(), z.unknown()).optional()
   }),
   z.object({
     type: z.literal('change_area'),
-    targetAreaId: z.string().optional(),
+    targetAreaId: zRef('area', { inlineCreateTarget: 'area' }).optional(),
     targetX: z.number().int().nonnegative().optional(),
     targetY: z.number().int().nonnegative().optional()
   }),
@@ -231,7 +236,7 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('give_item'),
-    itemId: z.string().min(1),
+    itemId: zRef('item', { inlineCreateTarget: 'item' }).min(1),
     quantity: z.number().int().positive().default(1),
     targetId: z.string().optional()
   }),
@@ -241,14 +246,14 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('modify_tags'),
-    add: z.array(z.string()).optional(),
-    remove: z.array(z.string()).optional(),
+    add: zTagArray().optional(),
+    remove: zTagArray().optional(),
     targetId: z.string().optional()
   }),
   z.object({
     type: z.literal('change_glyph'),
     glyph: z.string(),
-    spriteId: z.string().optional(),
+    spriteId: zRef('sprite').optional(),
     targetId: z.string().optional()
   }),
   z.object({
@@ -263,7 +268,7 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('apply_coating'),
-    statusId: z.string(),
+    statusId: zRef('status', { inlineCreateTarget: 'status' }),
     charges: z.number().int().positive(),
     duration: z.number().int().positive().default(10),
     targetId: z.string().optional()
@@ -275,7 +280,7 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('change_faction'),
     targetId: z.string().optional(),
-    factionId: z.string()
+    factionId: zRef('faction')
   }),
   z.object({
     type: z.literal('force_say'),
@@ -296,7 +301,7 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     knowledgeId: z.string(),
     knowledgeType: z.enum(['rumor', 'location', 'weakness', 'secret']).optional(),
     description: z.string().optional(),
-    tags: z.array(z.string()).optional()
+    tags: zTagArray().optional()
   }),
   z.object({
     type: z.literal('set_social_state'),
@@ -336,7 +341,7 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('modify_currency'),
     amount: z.number().int(),
-    denominationId: z.string().optional(),
+    denominationId: zRef('currency').optional(),
     targetId: z.string().optional()
   }),
   z.object({
@@ -351,16 +356,16 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('skill_check'),
-    skillId: z.string().min(1),
+    skillId: zRef('skill').min(1),
     dc: z.number().int(),
-    onSuccessNodeId: z.string().optional(),
-    onFailureNodeId: z.string().optional(),
+    onSuccessNodeId: zRef('dialogueNode').optional(),
+    onFailureNodeId: zRef('dialogueNode').optional(),
     successConsequences: z.array(z.record(z.string(), z.unknown())).optional(),
     failureConsequences: z.array(z.record(z.string(), z.unknown())).optional()
   }),
   z.object({
     type: z.literal('execute_social_action'),
-    actionId: z.string().min(1),
+    actionId: zRef('socialAction').min(1),
     targetId: z.string().optional(),
     giftItemId: z.number().int().optional(),
     secretId: z.string().min(1).optional(),
@@ -368,7 +373,7 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('evaluate_deed'),
-    deedTags: z.array(z.string().min(1)).min(1),
+    deedTags: zTagArray().min(1),
     severity: z.number().int().min(1).max(100),
     polarity: z.enum(['negative', 'positive', 'neutral']).optional(),
     targetId: z.string().optional(),
@@ -379,7 +384,7 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('resolve_bounty'),
     mode: z.enum(['pay_fine', 'bribe', 'serve_jail']),
-    jurisdictionId: z.string().optional()
+    jurisdictionId: zRef('lawProfile').optional()
   }),
   z.object({
     type: z.literal('heal'),
@@ -387,7 +392,7 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     target: z.string().optional(),
     amount: z.number().int().nonnegative().optional(),
     ratio: z.number().min(0).max(1).optional(),
-    cureStatusIds: z.array(z.string().min(1)).optional()
+    cureStatusIds: zRefArray('status').optional()
   }),
   z.object({
     type: z.literal('perform_atonement'),
@@ -395,28 +400,28 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('open_dialogue'),
-    dialogueId: z.string().min(1),
+    dialogueId: zRef('dialogue', { inlineCreateTarget: 'dialogue' }).min(1),
     targetId: z.string().optional()
   }),
   z.object({
     type: z.literal('toggle_settlement_policy'),
-    policyId: z.string().min(1),
-    areaId: z.string().optional()
+    policyId: zRef('policy').min(1),
+    areaId: zRef('area').optional()
   }),
   z.object({
     type: z.literal('assign_settlement_role'),
     role: z.enum(['shopkeeper', 'innkeeper']),
     actorEntityId: z.number().int(),
     assign: z.boolean().default(true),
-    areaId: z.string().optional()
+    areaId: zRef('area').optional()
   }),
   z.object({
     type: z.literal('claim_settlement_treasury'),
-    areaId: z.string().optional()
+    areaId: zRef('area').optional()
   }),
   z.object({
     type: z.literal('complete_civic_shift'),
-    questId: z.string().min(1)
+    questId: zRef('quest').min(1)
   }),
   z.object({
     type: z.literal('open_ui_modal'),
@@ -424,13 +429,13 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('unlock_ambition'),
-    ambitionId: z.string().min(1),
+    ambitionId: zRef('ambition', { inlineCreateTarget: 'ambition' }).min(1),
     targetId: z.string().optional(),
     autoActivate: z.boolean().default(false)
   }),
   z.object({
     type: z.literal('consecrate_legacy_item'),
-    itemId: z.string().min(1).optional(),
+    itemId: zRef('item').min(1).optional(),
     isHeirloom: z.boolean().default(true),
     deedSummary: z.string().min(1).optional(),
     omenText: z.string().min(1).optional()
@@ -454,7 +459,7 @@ export type PacingSettings = z.infer<typeof PacingSchema>;
 
 /** Zod schema for foreshadowing prerequisite rules. */
 export const ForeshadowingSchema = z.object({
-  requiredKnowledgeTags: z.array(z.string()).optional()
+  requiredKnowledgeTags: zTagArray().optional()
 });
 
 /** Inferred type for trigger foreshadowing settings. */
@@ -463,7 +468,7 @@ export type ForeshadowingSettings = z.infer<typeof ForeshadowingSchema>;
 /** Zod schema defining when-if-then event trigger rules. */
 export const TriggerDefinitionSchema = z.object({
   id: z.string(),
-  eventType: z.string(),
+  eventType: zRef('eventType'),
   conditions: z.array(ConditionPredicateSchema),
   consequences: z.array(ConsequenceActionSchema),
   pacing: PacingSchema.optional(),

@@ -25,6 +25,7 @@ import {
   resolveMergedSettlementCategoriesForCampaign
 } from '../systems/macro/settlement_registry.ts';
 import { resolveNeedDefinitions } from '../systems/psychology/needs.system.ts';
+import { isDeletableCampaignCategory } from '../utils/campaign_mod_merge.ts';
 
 const KNOWN_COMPONENT_TYPE_MAP: Readonly<Record<ComponentType, true>> = {
   [ComponentType.Position]: true,
@@ -750,8 +751,48 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
     return farmErrs;
   }
 
+  function validateManifestAndDeities(target: Readonly<CampaignData>): ValidationError[] {
+    const errs: ValidationError[] = [];
+    if (target.manifest.baseCampaignId && target.manifest.baseCampaignId === target.manifest.id) {
+      errs.push({
+        path: 'manifest.baseCampaignId',
+        message: `Manifest "${target.manifest.id}" cannot set baseCampaignId to itself.`,
+        severity: 'error'
+      });
+    }
+    if (target.manifest.deletedRecords) {
+      for (const categoryKey of Object.keys(target.manifest.deletedRecords)) {
+        if (!isDeletableCampaignCategory(categoryKey)) {
+          errs.push({
+            path: `manifest.deletedRecords.${categoryKey}`,
+            message: `Manifest deletedRecords references unknown or non-deletable CampaignData category "${categoryKey}".`,
+            severity: 'error'
+          });
+        }
+      }
+    }
+    for (const [deityId, deity] of Object.entries(target.deities ?? {})) {
+      if (deity.avatarTemplateId && !target.entities[deity.avatarTemplateId]) {
+        errs.push({
+          path: `deities.${deityId}.avatarTemplateId`,
+          message: `Deity "${deityId}" references unknown avatarTemplateId "${deity.avatarTemplateId}".`,
+          severity: 'error'
+        });
+      }
+      if (deity.favoredWeaponId && !target.items[deity.favoredWeaponId]) {
+        errs.push({
+          path: `deities.${deityId}.favoredWeaponId`,
+          message: `Deity "${deityId}" references unknown favoredWeaponId "${deity.favoredWeaponId}".`,
+          severity: 'error'
+        });
+      }
+    }
+    return errs;
+  }
+
   const lawProfileErrs = validateLawProfiles(campaign);
   const settlementFarmingErrs = validateSettlementAndFarmingRegistries(campaign);
+  const manifestDeityErrs = validateManifestAndDeities(campaign);
   const fuzzerErrs = validateWithFuzzer(campaign);
 
   const allErrs = [
@@ -771,6 +812,7 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
     ...lifeSimRegistryErrs,
     ...lawProfileErrs,
     ...settlementFarmingErrs,
+    ...manifestDeityErrs,
     ...rulesetErrs,
     ...fuzzerErrs
   ];

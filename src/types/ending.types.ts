@@ -6,6 +6,7 @@
  */
 
 import { z } from 'zod';
+import { zRef } from './editor_metadata.types.ts';
 import type { EntityId } from './game-state.types.ts';
 import { ConditionPredicateSchema } from './trigger.types.ts';
 
@@ -42,11 +43,11 @@ export const AmbitionDefinitionSchema = z.object({
   completionConditions: z.array(ConditionPredicateSchema).min(1),
   failureConditions: z.array(ConditionPredicateSchema).default([]),
   rewardMoodDelta: z.number().int().optional(),
-  onCompleteThoughtSlot: z.string().min(1).optional(),
-  onFailThoughtSlot: z.string().min(1).optional(),
+  onCompleteThoughtSlot: zRef('thought').min(1).optional(),
+  onFailThoughtSlot: zRef('thought').min(1).optional(),
   onCompleteFacts: z.array(z.string().min(1)).default([]),
   epilogueText: z.string().min(1).optional(),
-  linkedEndConditionId: z.string().min(1).optional()
+  linkedEndConditionId: zRef('endCondition', { inlineCreateTarget: 'endCondition' }).min(1).optional()
 });
 /** Inferred type for an authored ambition definition. */
 export type AmbitionDefinition = z.infer<typeof AmbitionDefinitionSchema>;

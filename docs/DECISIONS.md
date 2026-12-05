@@ -964,5 +964,14 @@ This document records architectural decisions whose rationale is **non-obvious o
   - Parameterized hook expiration (`rules.social.weakHookDurationDays`, default `4` days) and reuse cooldown (`rules.social.strongHookCooldownDays`, default `2` days) declaratively, and bumped `CURRENT_SAVE_SCHEMA_VERSION = 3` / `MIN_SUPPORTED_SAVE_SCHEMA_VERSION = 3` with zero backwards-compatibility shims.
   - *Rationale*: Prevents `utils/trade.ts` from becoming a god-module with circular system dependencies (`lint:arch`), avoids duplicating standing/piety/hook pricing logic across subsystems (`Rule #23`), and keeps every player-facing feedback channel strictly diegetic (`§S.1 #11`) while preserving full observability in `DebugOverlay.tsx`.
 
+---
+
+### Declarative Schema Metadata & Layered Mod Tooling (Phase 60, Milestone 216)
+
+- **Decision 20: Direct Zod `_def.editorMeta` Annotations + Cycle-Safe `WeakMap` AST Indexer + Record-Level Mod Deep Merge (`editor_metadata.types.ts`, `schema_metadata_index.ts`, `campaign_mod_merge.ts`, `reference_index.ts`, `ZodRecordEditor.tsx`, `loader.ts`, `workspace_file_service.ts`)**:
+  - Chose direct immutable `_def.editorMeta` cloning on Zod schema fields (`withEditorMeta`, `zRef`, `zRefArray`, `zTagArray`, `zColor`) paired with an automatic AST trie indexer (`getCampaignSchemaMetaIndex`) instead of maintaining a parallel sidecar path-lookup dictionary that drifts whenever schemas evolve. Added a targeted category-parity & FK/tag/color AST drift guard in `tests/editor/mod_manifest_and_schema_meta.test.ts` rather than noisy boilerplate metadata on every primitive number/boolean field.
+  - Designed layered mods (`manifest.baseCampaignId` + `manifest.deletedRecords`) around record-level deep merge (`applyCampaignModLayer` / `extractCampaignModDelta`, capped at `MAX_MOD_LAYER_DEPTH = 3` with cycle checks) and sparse JSON reading (`loadSparseDiskMod`, `readCampaignFromZip`, `writeCampaignModPatchToZip`) so mod packages never materialize missing optional JSON files as empty `{}`/`[]` over base data.
+  - *Rationale*: Keeps schema fields self-describing as the single source of truth for dropdowns, tag chips, color pickers, and upcoming M217 inline drawers/Compound Workbenches while allowing compact, non-destructive mod patches over built-in campaigns.
+
 
 
