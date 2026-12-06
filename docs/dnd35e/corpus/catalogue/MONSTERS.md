@@ -4,31 +4,26 @@ This index covers every Markdown file under [`docs/dnd35e/corpus/compendium/mons
 
 ## Important source limitation
 
-**Every one of the 975 compendium monster files is a sparse stub of at most 30 lines.** They do not provide complete ability scores, attacks, saves, skills, feats, special attacks, or special qualities. Consequently:
+**Every one of the 975 compendium monster files is a sparse stub of at most 30 lines.** They do not provide complete ability scores, attacks, saves, skills, feats, special attacks, or special qualities. Consequently, in the completed audit ledger [`audit/monsters.jsonl`](audit/monsters.jsonl):
 
-- **Present** means a race/archetype, template, or campaign actor matched by the documented name rules; it does not prove full stat-block parity or encounter registration.
-- **Partial** means a base creature, template, or variant family exists but the exact source variant is not established.
-- **Not found** means no artifact matched the conservative exact/token-order/explicit-alias rules.
-- Missing ordinary monsters normally receive **Unknown** primitive readiness. The engine has generic actor, racial-HD, template, effect-bundle, and spawning primitives, but the source stub cannot reveal whether a creature needs a new special-ability mechanic.
-- Missing template entries receive **Partial** readiness because the generic template engine exists, while their actual overlay mechanics cannot be assessed from the stub.
+- All **975 / 975** entries (`0` pending) are classified **`source-blocked`** (`sourceQuality: stub`), because no sparse stub is verifiable as full stat-block parity.
+- **`exact` (`64` rows)** means a matching race/archetype or template artifact exists in `public/data/rulesets/dnd35e/`; **`none` (`911` rows)** means no exact artifact matched.
+- The legacy CR partition tables below preserve pre-audit triage presence/readiness counts (`93` Present / `7` Partial / `875` Not found) where campaign actors or related variants were originally noted; authoritative dispositions live in [`audit/monsters.jsonl`](audit/monsters.jsonl) and [`audit/races.jsonl`](audit/races.jsonl) (`395` rows: `374` `source-blocked`, `12` `declared-only`, `9` `reference-only`; `1` `exact`, `27` `alias`, `367` `none`).
 
 ## Canonical implementation references
 
-The audit cross-references `public/data/rulesets/dnd35e/races/`(../../../../public/data/rulesets/dnd35e/races/), `public/data/rulesets/dnd35e/templates/`(../../../../public/data/rulesets/dnd35e/templates/), `public/data/rulesets/dnd35e/creature_types/`(../../../../public/data/rulesets/dnd35e/creature_types/), `public/data/rulesets/dnd35e/subtypes/`(../../../../public/data/rulesets/dnd35e/subtypes/), `public/data/campaigns/dnd35e-crypt/entities.json`(../../../../public/data/campaigns/dnd35e-crypt/entities.json), `creature_system.types.ts`(../../../../src/rulesets/dnd35e/types/system/creature_system.types.ts), `dnd35e_spawn_hydrator.ts`(../../../../src/rulesets/dnd35e/cartridge/dnd35e_spawn_hydrator.ts), `templates.ts`(../../../../src/rulesets/dnd35e/templates.ts), and `family_synthesizer.ts`(../../../../src/rulesets/dnd35e/family_synthesizer.ts).
+The audit cross-references [`public/data/rulesets/dnd35e/races/`](../../../../public/data/rulesets/dnd35e/races/), [`public/data/rulesets/dnd35e/templates/`](../../../../public/data/rulesets/dnd35e/templates/), [`public/data/rulesets/dnd35e/creature_types/`](../../../../public/data/rulesets/dnd35e/creature_types/), [`public/data/rulesets/dnd35e/subtypes/`](../../../../public/data/rulesets/dnd35e/subtypes/), [`public/data/campaigns/dnd35e-crypt/entities.json`](../../../../public/data/campaigns/dnd35e-crypt/entities.json), [`creature_system.types.ts`](../../../../src/rulesets/dnd35e/types/system/creature_system.types.ts), [`dnd35e_spawn_hydrator.ts`](../../../../src/rulesets/dnd35e/cartridge/dnd35e_spawn_hydrator.ts), [`templates.ts`](../../../../src/rulesets/dnd35e/templates.ts), and [`family_synthesizer.ts`](../../../../src/rulesets/dnd35e/family_synthesizer.ts).
 
 ## Coverage summary
 
 | Measure | Count |
 | :--- | ---: |
-| Compendium source rows | **975** |
-| Present | **93** |
-| Partial / related artifact only | **7** |
-| Not found | **875** |
-| Primitive readiness: N/A (direct artifact present) | 93 |
-| Primitive readiness: Partial | 41 |
-| Primitive readiness: Unknown | 841 |
+| Compendium source rows (`monsters.jsonl`) | **975** (`0` pending) |
+| Audit presence (`monsters.jsonl`) | **64** `exact` · **911** `none` |
+| Audit readiness (`monsters.jsonl`) | **975** `source-blocked` |
+| Legacy partition triage (`monsters/*.md`) | **93** Present · **7** Partial · **875** Not found (`41` Partial / `841` Unknown readiness) |
 
-The 93 Present rows reference 97 distinct game artifacts because some names legitimately match both a race and a template, or a race and a campaign actor. CR labels and bucket placement are reproduced from the extraction and are **not** independently validated against D&D canon.
+CR labels and bucket placement are reproduced from the extraction and are **not** independently validated against D&D canon.
 
 ## Partition index
 
@@ -80,29 +75,29 @@ The 93 Present rows reference 97 distinct game artifacts because some names legi
 
 ## Reverse gaps: implemented creature artifacts not represented in the compendium
 
-These artifacts received neither a direct nor a related-base match. Campaign actors are campaign-specific implementations, not claims of new generic D&D monster support.
+In [`audit/REVERSE_GAPS.md`](audit/REVERSE_GAPS.md), **28** race artifacts and **7** template artifacts are currently `game-only` across all 9 audited domains (`91` shipped races and `16` shipped templates). Below are the subset originally flagged during the pre-audit monster pass; see [`audit/REVERSE_GAPS.md`](audit/REVERSE_GAPS.md) for the complete validated `28` race and `7` template list. Campaign actors are campaign-specific records, not claims of generic D&D monster support.
 
-### Races and templates
+### Legacy monster-pass reverse sample
 
 | Game artifact | Kind |
 | :--- | :--- |
-| `Black Bear`(../../../../public/data/rulesets/dnd35e/races/black_bear.json) | Race/archetype |
-| `Iron Dragon`(../../../../public/data/rulesets/dnd35e/races/dragon_iron.json) | Race/archetype |
-| `Purple Dragon`(../../../../public/data/rulesets/dnd35e/races/dragon_purple.json) | Race/archetype |
-| `Giant Centipede`(../../../../public/data/rulesets/dnd35e/races/giant_centipede.json) | Race/archetype |
-| `Giant Fire Beetle`(../../../../public/data/rulesets/dnd35e/races/giant_fire_beetle.json) | Race/archetype |
-| `Giant Spider`(../../../../public/data/rulesets/dnd35e/races/giant_spider.json) | Race/archetype |
-| `Half-Elf`(../../../../public/data/rulesets/dnd35e/races/half_elf.json) | Race/archetype |
-| `Human`(../../../../public/data/rulesets/dnd35e/races/human.json) | Race/archetype |
-| `Riding Dog`(../../../../public/data/rulesets/dnd35e/races/riding_dog.json) | Race/archetype |
-| `Viper`(../../../../public/data/rulesets/dnd35e/races/viper.json) | Race/archetype |
-| `Sanctified Creature`(../../../../public/data/rulesets/dnd35e/templates/sanctified_creature.json) | Template |
-| `Wyrm of War`(../../../../public/data/rulesets/dnd35e/templates/wyrm_of_war.json) | Template |
+| [`Black Bear`](../../../../public/data/rulesets/dnd35e/races/black_bear.json) | Race/archetype |
+| [`Iron Dragon`](../../../../public/data/rulesets/dnd35e/races/dragon_iron.json) | Race/archetype |
+| [`Purple Dragon`](../../../../public/data/rulesets/dnd35e/races/dragon_purple.json) | Race/archetype |
+| [`Giant Centipede`](../../../../public/data/rulesets/dnd35e/races/giant_centipede.json) | Race/archetype |
+| [`Giant Fire Beetle`](../../../../public/data/rulesets/dnd35e/races/giant_fire_beetle.json) | Race/archetype |
+| [`Giant Spider`](../../../../public/data/rulesets/dnd35e/races/giant_spider.json) | Race/archetype |
+| [`Half-Elf`](../../../../public/data/rulesets/dnd35e/races/half_elf.json) | Race/archetype |
+| [`Human`](../../../../public/data/rulesets/dnd35e/races/human.json) | Race/archetype |
+| [`Riding Dog`](../../../../public/data/rulesets/dnd35e/races/riding_dog.json) | Race/archetype |
+| [`Viper`](../../../../public/data/rulesets/dnd35e/races/viper.json) | Race/archetype |
+| [`Sanctified Creature`](../../../../public/data/rulesets/dnd35e/templates/sanctified_creature.json) | Template |
+| [`Wyrm of War`](../../../../public/data/rulesets/dnd35e/templates/wyrm_of_war.json) | Template |
 
 ### Campaign actors
 
-All of the following records are in `public/data/campaigns/dnd35e-crypt/entities.json`(../../../../public/data/campaigns/dnd35e-crypt/entities.json): `Bandit`, `Bandit King`, `Barkeeper`, `Caged Beast`, `Corrupted Treant`, `Goblin Archer`, `Merchant`, `Orc Bomber`, `Orc Shaman`, `Scholar`, `Scout`, `Spider Broodmother`, and `Vault Guardian`.
+Across all 5 shipped campaigns, **802** actor evidence records are tracked in [`audit/campaign-actor-evidence.jsonl`](audit/campaign-actor-evidence.jsonl) (`710` `campaign-only`, `75` `canonical-and-ruleset`, `17` `ruleset-artifact`, `0` `canonical-source-backed`), including 18 actor records in [`public/data/campaigns/dnd35e-crypt/entities.json`](../../../../public/data/campaigns/dnd35e-crypt/entities.json).
 
 ## Authoring implication
 
-The matrix should not be read as “878 monsters are almost ready.” It shows that most compendium monster entries need a **source-data recovery pass first**. After full stat blocks and special abilities are available, the existing creature schemas, racial-HD/family tracks, templates, natural weapons, effect bundles, spawning, and template application can be assessed against concrete mechanics.
+The matrix should not be read as “975 monsters are almost ready.” All **975** monster entries require a **source-data recovery pass first** before full stat blocks, natural attacks, SLAs, and special abilities can be assessed against the existing creature schemas, racial-HD/family tracks, templates, and spawning primitives.

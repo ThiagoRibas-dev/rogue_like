@@ -67,3 +67,4 @@ ai-prompt-kit/
 
 # Reversible documentation cleanup quarantine
 .trash/
+.staging/

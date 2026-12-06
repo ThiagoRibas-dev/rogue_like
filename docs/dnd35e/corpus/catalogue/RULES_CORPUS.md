@@ -1,6 +1,6 @@
 # Rules Corpus Canonical Index
 
-This index covers every canonical Markdown file under [`docs/dnd35e/corpus/rules/`](../rules/), excluding raw SRD source compilations under [`docs/dnd35e/corpus/compendium/sources/rules/`](../compendium/sources/rules/). It is a canonical page index, not a rules implementation audit; use [Rules and Primitives](RULES_AND_PRIMITIVES.md) for rule-family-to-runtime-entry-point coverage.
+This index covers every canonical Markdown file under [`docs/dnd35e/corpus/rules/`](../rules/), excluding raw SRD source compilations under [`docs/dnd35e/corpus/compendium/sources/rules/`](../compendium/sources/rules/). All **250** canonical rules pages have been audited in [`audit/rules.jsonl`](audit/rules.jsonl) (`0` pending). For rule-family-to-runtime-entry-point coverage, see [Rules and Primitives](RULES_AND_PRIMITIVES.md).
 
 ## Coverage summary
 
@@ -8,8 +8,8 @@ This index covers every canonical Markdown file under [`docs/dnd35e/corpus/rules
 | :--- | ---: |
 | Canonical rules files | **250** |
 | Root rule pages | **5** |
-| Rule section directories | **18** |
-| Rule section directories with no Markdown files | **1** |
+| Populated rule section directories | **17** |
+| Rule readiness (`rules.jsonl`) | **46** `verified-implemented`, **147** `composition-required`, **26** `reference-only`, **14** `declared-only`, **12** `cartridge-primitive-missing`, **2** `authorable-now`, **3** `source-blocked` |
 
 ## Root rule pages
 
@@ -39,15 +39,11 @@ This index covers every canonical Markdown file under [`docs/dnd35e/corpus/rules
 | [Injury and death](<../rules/injury-and-death/>) | 11 | `docs/dnd35e/corpus/rules/injury-and-death/` |
 | [Magic](<../rules/magic/>) | 10 | `docs/dnd35e/corpus/rules/magic/` |
 | [Movement and exploration](<../rules/movement-and-exploration/>) | 10 | `docs/dnd35e/corpus/rules/movement-and-exploration/` |
-| [Psionics](<../rules/psionics/>) | 0 | `docs/dnd35e/corpus/rules/psionics/`; no canonical Markdown files at this audit point. |
+| Psionics | 0 | `docs/dnd35e/corpus/rules/psionics/` (no canonical Markdown directory on disk; psionic powers reside under `compendium/psionics/`). |
 | [Skills](<../rules/skills/>) | 41 | `docs/dnd35e/corpus/rules/skills/` |
 | [Special abilities](<../rules/special-abilities/>) | 35 | `docs/dnd35e/corpus/rules/special-abilities/` |
 | [Variant rules](<../rules/variant-rules/>) | 38 | `docs/dnd35e/corpus/rules/variant-rules/` |
 
 ## Raw sources
 
-The rules pages frequently link to raw SRD source compilations under [`docs/dnd35e/corpus/compendium/sources/rules/`](../compendium/sources/rules/), currently **12** rule source files. Those raw extracts are not counted as canonical rules pages.
-
-## Current link state
-
-The latest rules-corpus link audit found **0 broken local Markdown targets** across the 250 canonical rules pages.
+The rules pages frequently reference raw SRD source compilations under [`docs/dnd35e/corpus/compendium/sources/rules/`](../compendium/sources/rules/), currently **12** rule source files. Those raw extracts are excluded from the 250 canonical rules pages (`audit/rules.jsonl`). Note that some extracted rules pages (such as `variant-list.md`) still retain legacy relative `.html` anchors from the original HTML extraction; all **250** canonical `.md` source paths resolve in `rules.jsonl`.

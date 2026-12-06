@@ -1,27 +1,27 @@
 # Class Coverage Catalogue
 
-All 11 compendium class files have a same-named artifact in `public/data/rulesets/dnd35e/classes/`(../../../../public/data/rulesets/dnd35e/classes/). The important distinction is therefore not class-name presence but **feature-level mechanical coverage**.
+This document provides the feature-level coverage breakdown for the **11 core PHB classes** ([`docs/dnd35e/corpus/compendium/classes/`](../compendium/classes/)), while the full **360-entry** canonical class domain (11 root PHB classes + 55 base + 27 epic + 267 prestige classes) is clause-audited in [`audit/classes.jsonl`](audit/classes.jsonl) (`0` pending). Across the full 360-entry ledger: **24** entries have exact game-artifact matches in [`public/data/rulesets/dnd35e/classes/`](../../../../public/data/rulesets/dnd35e/classes/) (`31` total class JSON files; `7` reverse game-only in [`audit/REVERSE_GAPS.md`](audit/REVERSE_GAPS.md)), with post-P3 readiness **`301` `composition-required` · `22` `authorable-now` · `13` `cartridge-primitive-missing` · `12` `declared-only` · `9` `verified-implemented` · `3` `source-blocked`**.
 
-## Class-level matrix
+## Core 11 PHB Class Feature Matrix
 
 “Mechanical fields” counts `featureDetails` records that directly declare at least one recognized mechanical block such as modifiers, rule overrides, granted tags/feats, activated abilities, resource/scaling pools, smite/channel/aura/companion profiles, invariant or spontaneous-conversion rules, delayed-damage capacity, combat-style choices, or effect bundles. It does not count a feature name alone as an implementation.
 
 | Compendium class | Game artifact | Feature records | Records with direct mechanical fields | Class-level support | Presence |
 | :--- | :--- | ---: | ---: | :--- | :--- |
-| [Barbarian](../compendium/classes/barbarian.md) | `barbarian.json`(../../../../public/data/rulesets/dnd35e/classes/barbarian.json) | 28 | 7 | 20-level progression; rage/trap/DR feature families | Present |
-| [Bard](../compendium/classes/bard.md) | `bard.json`(../../../../public/data/rulesets/dnd35e/classes/bard.json) | 16 | 4 | 20-level progression; spontaneous casting; inspire/bardic-music pools | Present |
-| [Cleric](../compendium/classes/cleric.md) | `cleric.json`(../../../../public/data/rulesets/dnd35e/classes/cleric.json) | 8 | 5 | 20-level progression; prepared casting; domains; turn/rebuke; spontaneous conversion | Present |
-| [Druid](../compendium/classes/druid.md) | `druid.json`(../../../../public/data/rulesets/dnd35e/classes/druid.json) | 25 | 10 | 20-level progression; prepared casting; companion; wild shape; nature stride | Present |
-| [Fighter](../compendium/classes/fighter.md) | `fighter.json`(../../../../public/data/rulesets/dnd35e/classes/fighter.json) | 13 | 2 | 20-level progression; bonus-feat slots and selectable feat pool | Present |
-| [Monk](../compendium/classes/monk.md) | `monk.json`(../../../../public/data/rulesets/dnd35e/classes/monk.json) | 47 | 15 | 20-level progression; unarmed/AC/speed tracks; slow fall; abundant step | Present |
-| [Paladin](../compendium/classes/paladin.md) | `paladin.json`(../../../../public/data/rulesets/dnd35e/classes/paladin.json) | 19 | 5 | 20-level progression; prepared casting; smite; lay on hands; mount; remove disease | Present |
-| [Ranger](../compendium/classes/ranger.md) | `ranger.json`(../../../../public/data/rulesets/dnd35e/classes/ranger.json) | 18 | 7 | 20-level progression; prepared casting; favored-enemy scaling; combat style; companion | Present |
-| [Rogue](../compendium/classes/rogue.md) | `rogue.json`(../../../../public/data/rulesets/dnd35e/classes/rogue.json) | 31 | 7 | 20-level progression; sneak-attack scaling; uncanny dodge; special-ability pools | Present |
-| [Sorcerer](../compendium/classes/sorcerer.md) | `sorcerer.json`(../../../../public/data/rulesets/dnd35e/classes/sorcerer.json) | 2 | 2 | 20-level progression; spontaneous casting; familiar | Present |
-| [Wizard](../compendium/classes/wizard.md) | `wizard.json`(../../../../public/data/rulesets/dnd35e/classes/wizard.json) | 8 | 3 | 20-level progression; prepared casting; summon familiar; arcane-school channel | Present |
-| **Total** | **11 / 11 artifacts** | **215** | **67** | All have 20 progression entries | **Present** |
+| [Barbarian](../compendium/classes/barbarian.md) | [`barbarian.json`](../../../../public/data/rulesets/dnd35e/classes/barbarian.json) | 28 | 7 | 20-level progression; rage/trap/DR feature families | Present |
+| [Bard](../compendium/classes/bard.md) | [`bard.json`](../../../../public/data/rulesets/dnd35e/classes/bard.json) | 16 | 4 | 20-level progression; spontaneous casting; inspire/bardic-music pools | Present |
+| [Cleric](../compendium/classes/cleric.md) | [`cleric.json`](../../../../public/data/rulesets/dnd35e/classes/cleric.json) | 8 | 5 | 20-level progression; prepared casting; domains; turn/rebuke; spontaneous conversion | Present |
+| [Druid](../compendium/classes/druid.md) | [`druid.json`](../../../../public/data/rulesets/dnd35e/classes/druid.json) | 25 | 10 | 20-level progression; prepared casting; companion; wild shape; nature stride | Present |
+| [Fighter](../compendium/classes/fighter.md) | [`fighter.json`](../../../../public/data/rulesets/dnd35e/classes/fighter.json) | 13 | 2 | 20-level progression; bonus-feat slots and selectable feat pool | Present |
+| [Monk](../compendium/classes/monk.md) | [`monk.json`](../../../../public/data/rulesets/dnd35e/classes/monk.json) | 47 | 15 | 20-level progression; unarmed/AC/speed tracks; slow fall; abundant step | Present |
+| [Paladin](../compendium/classes/paladin.md) | [`paladin.json`](../../../../public/data/rulesets/dnd35e/classes/paladin.json) | 19 | 5 | 20-level progression; prepared casting; smite; lay on hands; mount; remove disease | Present |
+| [Ranger](../compendium/classes/ranger.md) | [`ranger.json`](../../../../public/data/rulesets/dnd35e/classes/ranger.json) | 18 | 7 | 20-level progression; prepared casting; favored-enemy scaling; combat style; companion | Present |
+| [Rogue](../compendium/classes/rogue.md) | [`rogue.json`](../../../../public/data/rulesets/dnd35e/classes/rogue.json) | 31 | 7 | 20-level progression; sneak-attack scaling; uncanny dodge; special-ability pools | Present |
+| [Sorcerer](../compendium/classes/sorcerer.md) | [`sorcerer.json`](../../../../public/data/rulesets/dnd35e/classes/sorcerer.json) | 2 | 2 | 20-level progression; spontaneous casting; familiar | Present |
+| [Wizard](../compendium/classes/wizard.md) | [`wizard.json`](../../../../public/data/rulesets/dnd35e/classes/wizard.json) | 8 | 3 | 20-level progression; prepared casting; summon familiar; arcane-school channel | Present |
+| **Total (11 PHB root classes)** | **11 / 11 artifacts** | **215** | **67** | All have 20 progression entries | **Present** |
 
-**Caution:** a feature without its own mechanical block may be a level-scaled label, inherit a base feature, or be driven by another progression field. Conversely, a mechanical block is evidence of declarative support, not proof of full tabletop parity. Both cases require resolver and live-pipeline review.
+**Caution:** a feature without its own mechanical block may be a level-scaled label, inherit a base feature, or be driven by another progression field. Conversely, a mechanical block is evidence of declarative support, not proof of full tabletop parity. Authoritative clause-verified readiness for all 360 classes lives in [`audit/classes.jsonl`](audit/classes.jsonl).
 
 ## Feature-matrix interpretation
 
