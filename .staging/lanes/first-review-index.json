@@ -1,0 +1,447 @@
+{
+  "globalRuntimeFingerprint": "f086a6b17783b6e81ecaa0efe657c3f3bfe86efa4196ee855dfbcacf5441c0ea",
+  "totalPending": 2435,
+  "lanes": [
+    {
+      "laneId": "spells-f08-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:imprisonpossessor",
+      "lastEntryId": "spells:inheritanceassurance",
+      "inputPath": ".staging/lanes/spells-f08-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f08-01.jsonl"
+    },
+    {
+      "laneId": "spells-f08-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:inhibit",
+      "lastEntryId": "spells:investitureofthenarzugon",
+      "inputPath": ".staging/lanes/spells-f08-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f08-02.jsonl"
+    },
+    {
+      "laneId": "spells-f08-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:investitureoftheorthon",
+      "lastEntryId": "spells:kaupaersreflexivestrike",
+      "inputPath": ".staging/lanes/spells-f08-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f08-03.jsonl"
+    },
+    {
+      "laneId": "spells-f08-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:keenedge",
+      "lastEntryId": "spells:legacyofthedarkone",
+      "inputPath": ".staging/lanes/spells-f08-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f08-04.jsonl"
+    },
+    {
+      "laneId": "spells-f09-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:legendarystonecraft",
+      "lastEntryId": "spells:lionheart",
+      "inputPath": ".staging/lanes/spells-f09-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f09-01.jsonl"
+    },
+    {
+      "laneId": "spells-f09-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:lionscharge",
+      "lastEntryId": "spells:magearmorgreater",
+      "inputPath": ".staging/lanes/spells-f09-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f09-02.jsonl"
+    },
+    {
+      "laneId": "spells-f09-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:magearmorimproved",
+      "lastEntryId": "spells:manifestdragonheritagegreater",
+      "inputPath": ".staging/lanes/spells-f09-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f09-03.jsonl"
+    },
+    {
+      "laneId": "spells-f09-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:manifestlife",
+      "lastEntryId": "spells:maximizevenom",
+      "inputPath": ".staging/lanes/spells-f09-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f09-04.jsonl"
+    },
+    {
+      "laneId": "spells-f10-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:maze",
+      "lastEntryId": "spells:mineralizewarrior",
+      "inputPath": ".staging/lanes/spells-f10-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f10-01.jsonl"
+    },
+    {
+      "laneId": "spells-f10-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:minimuscontainment",
+      "lastEntryId": "spells:mordenkainensbuzzingbee",
+      "inputPath": ".staging/lanes/spells-f10-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f10-02.jsonl"
+    },
+    {
+      "laneId": "spells-f10-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:mordenkainenscapablecaravel",
+      "lastEntryId": "spells:negativeenergyburst",
+      "inputPath": ".staging/lanes/spells-f10-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f10-03.jsonl"
+    },
+    {
+      "laneId": "spells-f10-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:negativeenergyprotection",
+      "lastEntryId": "spells:oniwarding",
+      "inputPath": ".staging/lanes/spells-f10-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f10-04.jsonl"
+    },
+    {
+      "laneId": "spells-f11-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:oozepuppet",
+      "lastEntryId": "spells:passageintochaos",
+      "inputPath": ".staging/lanes/spells-f11-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f11-01.jsonl"
+    },
+    {
+      "laneId": "spells-f11-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:passageintodarkness",
+      "lastEntryId": "spells:phantomfoe",
+      "inputPath": ".staging/lanes/spells-f11-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f11-02.jsonl"
+    },
+    {
+      "laneId": "spells-f11-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:phantomguardians",
+      "lastEntryId": "spells:poisonclaws",
+      "inputPath": ".staging/lanes/spells-f11-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f11-03.jsonl"
+    },
+    {
+      "laneId": "spells-f11-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:poisondagger",
+      "lastEntryId": "spells:prayer",
+      "inputPath": ".staging/lanes/spells-f11-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f11-04.jsonl"
+    },
+    {
+      "laneId": "spells-f12-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:precipitatebreach",
+      "lastEntryId": "spells:protectionfromnegativeenergy",
+      "inputPath": ".staging/lanes/spells-f12-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f12-01.jsonl"
+    },
+    {
+      "laneId": "spells-f12-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:protectionfrompositiveenergy",
+      "lastEntryId": "spells:raindance",
+      "inputPath": ".staging/lanes/spells-f12-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f12-02.jsonl"
+    },
+    {
+      "laneId": "spells-f12-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:rainofblacktulips",
+      "lastEntryId": "spells:razorfangs",
+      "inputPath": ".staging/lanes/spells-f12-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f12-03.jsonl"
+    },
+    {
+      "laneId": "spells-f12-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:readmagic",
+      "lastEntryId": "spells:removeaddiction",
+      "inputPath": ".staging/lanes/spells-f12-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f12-04.jsonl"
+    },
+    {
+      "laneId": "spells-f13-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:removeblindnessdeafness",
+      "lastEntryId": "spells:restoration",
+      "inputPath": ".staging/lanes/spells-f13-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f13-01.jsonl"
+    },
+    {
+      "laneId": "spells-f13-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:restorationgreater",
+      "lastEntryId": "spells:ringoffire",
+      "inputPath": ".staging/lanes/spells-f13-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f13-02.jsonl"
+    },
+    {
+      "laneId": "spells-f13-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:ringofvoid",
+      "lastEntryId": "spells:sandform",
+      "inputPath": ".staging/lanes/spells-f13-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f13-03.jsonl"
+    },
+    {
+      "laneId": "spells-f13-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:sandpit",
+      "lastEntryId": "spells:searingseed",
+      "inputPath": ".staging/lanes/spells-f13-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f13-04.jsonl"
+    },
+    {
+      "laneId": "spells-f14-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:secondlife",
+      "lastEntryId": "spells:shadowconjuration",
+      "inputPath": ".staging/lanes/spells-f14-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f14-01.jsonl"
+    },
+    {
+      "laneId": "spells-f14-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:shadowconjurationgreater",
+      "lastEntryId": "spells:shelteredvitality",
+      "inputPath": ".staging/lanes/spells-f14-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f14-02.jsonl"
+    },
+    {
+      "laneId": "spells-f14-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:sheremtransformation",
+      "lastEntryId": "spells:silence",
+      "inputPath": ".staging/lanes/spells-f14-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f14-03.jsonl"
+    },
+    {
+      "laneId": "spells-f14-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:silentimage",
+      "lastEntryId": "spells:slowdeath",
+      "inputPath": ".staging/lanes/spells-f14-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f14-04.jsonl"
+    },
+    {
+      "laneId": "spells-f15-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:slowtheriver",
+      "lastEntryId": "spells:soulbleed",
+      "inputPath": ".staging/lanes/spells-f15-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f15-01.jsonl"
+    },
+    {
+      "laneId": "spells-f15-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:soulblight",
+      "lastEntryId": "spells:spellengine",
+      "inputPath": ".staging/lanes/spells-f15-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f15-02.jsonl"
+    },
+    {
+      "laneId": "spells-f15-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:spellenhancer",
+      "lastEntryId": "spells:spiritbindinglesser",
+      "inputPath": ".staging/lanes/spells-f15-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f15-03.jsonl"
+    },
+    {
+      "laneId": "spells-f15-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:spiritcrocodileshark",
+      "lastEntryId": "spells:starsofarvandor",
+      "inputPath": ".staging/lanes/spells-f15-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f15-04.jsonl"
+    },
+    {
+      "laneId": "spells-f16-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:starsofmystra",
+      "lastEntryId": "spells:stoneshapegreater",
+      "inputPath": ".staging/lanes/spells-f16-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f16-01.jsonl"
+    },
+    {
+      "laneId": "spells-f16-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:stoneshards",
+      "lastEntryId": "spells:submergeship",
+      "inputPath": ".staging/lanes/spells-f16-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f16-02.jsonl"
+    },
+    {
+      "laneId": "spells-f16-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:submersiontreatment",
+      "lastEntryId": "spells:summonmonsterii",
+      "inputPath": ".staging/lanes/spells-f16-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f16-03.jsonl"
+    },
+    {
+      "laneId": "spells-f16-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:summonmonsteriii",
+      "lastEntryId": "spells:suppresslycanthropy",
+      "inputPath": ".staging/lanes/spells-f16-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f16-04.jsonl"
+    },
+    {
+      "laneId": "spells-f17-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:suppressmagic",
+      "lastEntryId": "spells:symbolofweakness",
+      "inputPath": ".staging/lanes/spells-f17-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f17-01.jsonl"
+    },
+    {
+      "laneId": "spells-f17-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:symbolsymbolofspellloss",
+      "lastEntryId": "spells:ternspersistence",
+      "inputPath": ".staging/lanes/spells-f17-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f17-02.jsonl"
+    },
+    {
+      "laneId": "spells-f17-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:terracottalion",
+      "lastEntryId": "spells:tombward",
+      "inputPath": ".staging/lanes/spells-f17-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f17-03.jsonl"
+    },
+    {
+      "laneId": "spells-f17-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:tongueofbaalzebul",
+      "lastEntryId": "spells:trance",
+      "inputPath": ".staging/lanes/spells-f17-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f17-04.jsonl"
+    },
+    {
+      "laneId": "spells-f18-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:trancemass",
+      "lastEntryId": "spells:trueprayerofthefaithful",
+      "inputPath": ".staging/lanes/spells-f18-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f18-01.jsonl"
+    },
+    {
+      "laneId": "spells-f18-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:truereincarnate",
+      "lastEntryId": "spells:unholybeast",
+      "inputPath": ".staging/lanes/spells-f18-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f18-02.jsonl"
+    },
+    {
+      "laneId": "spells-f18-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:unholyblight",
+      "lastEntryId": "spells:venombolt",
+      "inputPath": ".staging/lanes/spells-f18-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f18-03.jsonl"
+    },
+    {
+      "laneId": "spells-f18-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:venomfire",
+      "lastEntryId": "spells:voorishsign",
+      "inputPath": ".staging/lanes/spells-f18-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f18-04.jsonl"
+    },
+    {
+      "laneId": "spells-f19-01",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:vorpalclaws",
+      "lastEntryId": "spells:wallofvermin",
+      "inputPath": ".staging/lanes/spells-f19-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f19-01.jsonl"
+    },
+    {
+      "laneId": "spells-f19-02",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:wallofwaterkalamar",
+      "lastEntryId": "spells:wavesofexhaustion",
+      "inputPath": ".staging/lanes/spells-f19-02.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f19-02.jsonl"
+    },
+    {
+      "laneId": "spells-f19-03",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:wavesoffatigue",
+      "lastEntryId": "spells:wildpack",
+      "inputPath": ".staging/lanes/spells-f19-03.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f19-03.jsonl"
+    },
+    {
+      "laneId": "spells-f19-04",
+      "domain": "spells",
+      "rowCount": 50,
+      "firstEntryId": "spells:wildrunner",
+      "lastEntryId": "spells:wordofrecall",
+      "inputPath": ".staging/lanes/spells-f19-04.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f19-04.jsonl"
+    },
+    {
+      "laneId": "spells-f20-01",
+      "domain": "spells",
+      "rowCount": 35,
+      "firstEntryId": "spells:wordsofthekami",
+      "lastEntryId": "spells:zoneoftruth",
+      "inputPath": ".staging/lanes/spells-f20-01.input.jsonl",
+      "patchPath": "docs/dnd35e/corpus/catalogue/audit/lane-patches/spells-f20-01.jsonl"
+    }
+  ]
+}

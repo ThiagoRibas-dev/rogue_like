@@ -1124,3 +1124,154 @@ subsequent lanes run one at a time in the foreground.
 - The attempted `feats-f02-01` foreground lane failed and produced no patch; those rows remain unreviewed.
 - Open totals at checkpoint: **5,372/9,473 entries complete, 4,101 pending** (feats 266 pending, spells 3,835
   pending); 220 families, 267 gaps, 311 reverse game-only artifacts, 802 campaign actor evidence records.
+
+---
+
+## 2026-12-06 — Feats domain completed (1,966/1,966) & Spells waves 1–3 applied (1,419/4,654)
+
+### Feats domain completion
+- Applied `feats-f02-01` through `feats-f02-04` (200 rows) and `feats-f03-01` through `feats-f03-02` (66 rows) after refreshing all fingerprints to live M217 HEAD values via `scripts/prepare-audit-lanes.ts`.
+- The **Feats domain is now 100% complete (1,966 / 1,966 complete, 0 pending)**.
+- Headline verdicts in final feat lanes:
+  - `feats:twoweaponfighting` verified-implemented against live strike evaluation and `-2/-2` penalty proof in `tests/dnd35e/combat/equipment_and_strike_modifiers.test.ts`.
+  - `feats:snatch`, `feats:snatcharrows`, `feats:two_weapon_defense`: `declared-only` (unconsumed `ruleKey`s with zero consumers in `src/`).
+  - `feats:tunnelfighting:general-races-of-stone`, `feats:twoweaponpounce`: `source-blocked` due to encoding corruption destroying negative numerical modifiers.
+
+### Spells lanes applied (spells-f01-01 through spells-f03-04, 600 rows)
+- Generated, verified, and applied 12 sub-lanes across major waves 1–3: `spells-f01-01` through `spells-f01-04`, `spells-f02-01` through `spells-f02-04`, and `spells-f03-01` through `spells-f03-04`.
+- **Spells domain coverage advanced from 819 complete (3,835 pending) to 1,419 complete (3,235 pending)**.
+- Live-pipeline verified rows:
+  - `spells:divinefavor`: verified live in `tests/ui/active_buffs_duration_ui.test.ts` (luck bonus to attack and weapon damage rolls scaling with CL, stacking in DAG and turn expiration).
+  - `spells:divineinsight`: verified live in `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts` (discharged insight bonus on skill check).
+  - `spells:dragonbreath`: verified live in `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts` (quickcast/hotbar breath mode hydration, energy damage, cooldown).
+  - `spells:elation`: verified live in `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts` (ally morale stat/speed buff delivery, living-only target gating).
+- Honest defect findings:
+  - `divinepower`: `declared-only` because `bab_equals_character_level` has zero runtime consumers in `src/`.
+  - `dominateanimal`, `eaglessplendor`, `earthquake`: `declared-only` (Tier 3 artifacts exist, but lack live-pipeline execution tests).
+  - `eldersign`: `source-blocked` due to corrupted `Target/Effect/Area: 0`.
+  - `earthbind`: `source-blocked` due to draconic spell-table dump displacing description (while `earthbindundeniablegravity` is clean `composition-required`).
+  - `drown`: `source-blocked` due to omitted Level line.
+  - `dreamimage`: `source-blocked` due to description section containing `Dream Lock, Mass` text instead of Dream Image.
+  - `divinepresence`, `dolor`, `dominatepersonmass`, `dominatepersonorghost`, `dominatethemind`, `doorofdecay`, `dragonmarkedweapongreater`, `dragonmarkshield`, `dragonmarkwhipgreater`, `dragonwise`, `dreadedformoftheeyetyrant`, `drownmass`, `duelward`, `dweomervortex`, `earthenbarrier`, `echoofthewhirlwind`, `ectoplasmicweb`: `source-blocked` due to missing descriptions and/or range dashes.
+
+### Catalogue status snapshot
+- 8 of 9 canonical domains are now **100% complete**:
+  - Classes: 360 / 360 (0 pending)
+  - Feats: 1,966 / 1,966 (0 pending)
+  - Items: 405 / 405 (0 pending)
+  - Psionics: 430 / 430 (0 pending)
+  - Monsters: 975 / 975 (0 pending)
+  - Races: 395 / 395 (0 pending)
+  - Deities: 38 / 38 (0 pending)
+  - Rules: 250 / 250 (0 pending)
+  - Spells: 1,419 / 4,654 (3,235 pending)
+- **Total Catalogue**: **6,238 / 9,473 complete (65.8%)**, 3,235 pending rows across 65 queued sub-lanes.
+- All validation checks pass cleanly with 0 errors (`bun run scripts/validate-audit-catalogue.ts`).
+
+---
+
+## 2026-12-06 — Spells waves 4 & 5 applied (1,819/4,654) — Overall Catalogue reaches 70.1% (6,638/9,473)
+
+### Spells lanes applied (spells-f04-01 through spells-f05-04, 400 rows)
+- Generated, verified, and applied 8 sub-lanes across major waves 4 and 5: `spells-f04-01` through `spells-f04-04` (200 rows) and `spells-f05-01` through `spells-f05-04` (200 rows).
+- **Spells domain coverage advanced from 1,419 complete (3,235 pending) to 1,819 complete (2,835 pending)**.
+- **Overall catalogue coverage advanced from 6,238 / 9,473 (65.8%) to 6,638 / 9,473 (70.1%)**.
+- Live-pipeline verified rows:
+  - `spells:enlargeperson`: verified live in `tests/ui/active_buffs_duration_ui.test.ts` lines 289–320 (`applyResolvedSpellEffectsToTarget` verifying footprintWidth expansion from 1 to 2, status effect duration tracking, and turn advancement decay).
+  - `spells:featherfall`: verified live in `tests/dnd35e/combat/mechanics_3d.test.ts` lines 141–154 (`resolveDnD35eFallLanded` with `feather_fall_active` verifying complete negation of 4-level / 20-ft fall damage).
+  - `spells:fly`: verified live in `tests/dnd35e/combat/mechanics_3d.test.ts` lines 99–119 (`resolveDnD35eMovementModes` verifying flight speed, hovering support over open air at (3,2,1), and expiration drop to ground elevation z=0 during status-effect tick processing).
+  - `spells:fireball`: verified live in `tests/combat/friendly_fire_spoc.test.ts` lines 300–332 (`executeDnD35eSpellCast` damage calculation, AoE target enumeration, Reflex save resolution, friendly fire policy, and Judicious Spell metamagic filtering) and `tests/dnd35e/combat/incursion_tactical_enhancements.test.ts` lines 388–416 (counterspell opportunity interrupt).
+- Declared-only artifacts:
+  - `elementalswarm`, `endureelements`, `energydrain`, `enervation`, `entangle`, `entropicshield`, `evardsblacktentacles`, `expeditiousretreat`, `falsevision`, `fear`, `feeblemind`, `findthepath`, `fingerofdeath`, `fireseeds`, `fireshield`, `firestorm`, `flamestrike`, `fleshtostone`, `fogcloud`, `forcecage`, `foresight`: Tier 3 artifacts exist in `public/data/rulesets/dnd35e/spells/` but lack live-pipeline execution tests.
+- Defect & Source Integrity Flags (source-blocked):
+  - Severe compendium index contamination: `fimbulwinter` and `focusingchant` are completely displaced by raw Frostburn and Complete Adventurer spell index table dumps; `enhancedshifting` description is corrupted with the text of Enlarge Person and Greater Enlarge Person; `falsepeacebond` is contaminated with text from False Sending and False Strike.
+  - Missing Level headers: `etherealmount`, `facet`, `feastofchampions`, `flashfreeze` omit the Level line completely.
+  - Miniatures Handbook extraction defect: `fireshieldlegions` lacks Duration, Saving Throw, Spell Resistance, and description body.
+  - Range dashes and/or missing metadata: `electricvengeancegreater`, `elementalchariotgreater`, `energizedshield`, `enervationvariant`, `essenceofearthii`, `etherealjauntvariant`, `etherealnessvariant`, `extraabilitygreater`, `faithhealingwand`, `familiarityofplacegreater`, `fantasticmachinegreater`, `findingthecenter`, `firewall`, `flamestrikevariant`, `forbid`, `forceofnaturegreater`.
+  - Missing range specification: `energysurge`, `energysurgegreater`, `enlargepersonmass`, `expeditiousretreatswift`.
+  - Replacement-character corruption and/or blank headers: `energyimmunity`, `enervatingbreath`, `fangsofthevampireking`, `favorablesacrifice`, `findthegap`, `flightofthedragon`.
+  - Missing descriptions: `elementalbody`, `embraceofkenrojijin`, `embracethewild`, `endlessdepths`, `endlessseas`, `energizeprojectiles`, `energybuffer`, `enhancewildshape`, `essenceofall`, `essenceoftheraptor`, `exorcism`, `exposethedead`, `extendshifting`, `extendtentacles`, `extraability`, `extractdrug`, `eyeofthebeholder`, `eyesoftheundead`, `fiendform`, `fiendishclarity`, `fiendishquickening`, `fieryeyes`, `findgate`, `findplanarpaths`, `firebreath`, `firedance`, `firestride`, `firewings`, `fistofstone`, `flameboundsymbol`, `flamewhips`, `flashofinsight`, `flawlessnavigation`, `flayingtendrils`, `fleetingfame`, `flesharmor`, `flylikeanarrow`, `flymass`, `footpadsgrace`, `foragingcharm`, `forestfold`, `formofthethreefoldbeast`, `fortifydragonmark`.
+
+### Current domain coverage snapshot
+- Classes: 360 / 360 (100%, 0 pending)
+- Feats: 1,966 / 1,966 (100%, 0 pending)
+- Items: 405 / 405 (100%, 0 pending)
+- Psionics: 430 / 430 (100%, 0 pending)
+- Monsters: 975 / 975 (100%, 0 pending)
+- Races: 395 / 395 (100%, 0 pending)
+- Deities: 38 / 38 (100%, 0 pending)
+- Rules: 250 / 250 (100%, 0 pending)
+- Spells: 1,819 / 4,654 (39.1%, 2,835 pending)
+- **Total Catalogue**: **6,638 / 9,473 complete (70.1%)**, 2,835 pending rows across 57 queued sub-lanes starting at `spells-f06-01`.
+- Catalogue validation passes cleanly with 0 errors (`bun run scripts/validate-audit-catalogue.ts`).
+
+---
+
+## 2026-12-06 — Spells wave 6 applied (2,019/4,654) — Overall Catalogue reaches 72.2% (6,838/9,473)
+
+### Spells lanes applied (spells-f06-01 through spells-f06-04, 200 rows)
+- Generated, verified, and applied 4 sub-lanes across Wave 6: `spells-f06-01` through `spells-f06-04` (200 rows: `fortifyfamiliar` through `harmonicchorus`).
+- **Spells domain coverage advanced from 1,819 complete (2,835 pending) to 2,019 complete (2,635 pending, 43.4%)**.
+- **Overall catalogue coverage advanced from 6,638 / 9,473 (70.1%) to 6,838 / 9,473 (72.2%)**.
+- Live-pipeline verified rows:
+  - `spells:fortunatefate`: verified live in `tests/dnd35e/magic/spells_track_6_1_6_2.test.ts` lines 718–739 (`executeDnD35eSpellCast` for `fortunate_fate`, active effect with contingency trigger on lethal damage threshold) and `tests/dnd35e/combat/reactive_interception.test.tsx` lines 270–308.
+  - `spells:glitterdust`: verified live in `tests/ui/active_buffs_duration_ui.test.ts` lines 363–394 (`applyResolvedSpellEffectsToTarget` applying `blinded` condition, active effect projection `Glitterdust` debuff with 3 rounds duration, and inspect tooltip `Glitterdust (3r)`).
+  - `spells:grease`: verified live in `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts` lines 481–498 (`spatial_field` with `slipperyBalanceDc === 15` and `resolveSlipperyFloorStepHazard` resolving slip and fall prone) and `tests/combat/terrain_fields_hazards.test.ts` line 439.
+  - `spells:handofthefaithfulhandoftorm`: verified live in `tests/dnd35e/magic/spells_track_6_1_6_2.test.ts` lines 688–715 (`executeDnD35eSpellCast` for `hand_of_the_faithful`, turn start triggers inside 10-ft ward, stunning enemies while sparing allies/deity worshippers).
+- Declared-only artifacts:
+  - `foxscunning`, `freedomofmovement`, `gaseousform`, `ghoultouch`, `globeofinvulnerability`, `guidance`, `harm`: Tier 3 artifacts exist in `public/data/rulesets/dnd35e/spells/` (`trait:freedom_of_movement` is tested via Vow of Poverty in `tests/dnd35e/morality_vows/vows_sanctified_invariants.test.tsx` line 257, but no spellcasting execution tests exist for `executeDnD35eSpellCast`), so they remain `declared-only`.
+- Defect & Source Integrity Flags (source-blocked):
+  - Index cross-reference heading: `greaterspellname` (`Greater (Spell Name)` from PHB p. 237 carries no stat block or spell effect text).
+  - Corrupted / mismatched body text: `gatevariant` header lists `Gate variant (Warcraft 157)`, `School: Unknown`, blank Spell Resistance, `"No description available."`, and inline Duration text belonging to `"Gather the clouds"`.
+  - Missing Level headers and/or range dashes: `frameteleport`, `frostburn`, `geasmasslesser`, `ghoultouchvariant`, `glyphofturning`, `guardiantrumpet`, `haboob`.
+  - Replacement-character encoding corruption (`\uFFFD`): `friendlyface`, `fusesand`, `ghostlytail`, `ghoulgauntlet`, `ghoullight`, `gnomeblight`.
+
+### Current domain coverage snapshot
+- Classes: 360 / 360 (100%, 0 pending)
+- Feats: 1,966 / 1,966 (100%, 0 pending)
+- Items: 405 / 405 (100%, 0 pending)
+- Psionics: 430 / 430 (100%, 0 pending)
+- Monsters: 975 / 975 (100%, 0 pending)
+- Races: 395 / 395 (100%, 0 pending)
+- Deities: 38 / 38 (100%, 0 pending)
+- Rules: 250 / 250 (100%, 0 pending)
+- Spells: 2,019 / 4,654 (43.4%, 2,635 pending)
+- **Total Catalogue**: **6,838 / 9,473 complete (72.2%)**, 2,635 pending rows across 53 queued sub-lanes in `.staging/lanes/`.
+- Catalogue validation passes cleanly with 0 errors (`bun run scripts/validate-audit-catalogue.ts`).
+
+---
+
+## 2026-12-06 — Spells wave 7 applied (2,219/4,654) — Overall Catalogue reaches 74.3% (7,038/9,473)
+
+### Spells lanes applied (spells-f07-01 through spells-f07-04, 200 rows)
+- Generated, verified, and applied 4 sub-lanes across Wave 7: `spells-f07-01` through `spells-f07-04` (200 rows: `harmonicvoid` through `imprisonmind`).
+- **Spells domain coverage advanced from 2,019 complete (2,635 pending) to 2,219 complete (2,435 pending, 47.7%)**.
+- **Overall catalogue coverage advanced from 6,838 / 9,473 (72.2%) to 7,038 / 9,473 (74.3%)**.
+- Live-pipeline verified rows:
+  - `spells:haste`: verified live in `tests/dnd35e/combat/equipment_and_strike_modifiers.test.ts` lines 761–771 (haste spell bundle emitting `extra_full_bab_attacks` haste modifier and dodge save modifier), `tests/core/unified_round_clock.test.ts` lines 126–215 (hasted movement energy cost and active effect round duration ticking), and `tests/combat/durability_spellbooks_ecology.test.ts` lines 299–352.
+  - `spells:holdperson`: verified live in `tests/dnd35e/magic/spells_track_6_1_6_2.test.ts` lines 145–195 (`executeDnD35eSpellCast` for `hold_person`, spell turning interception, and turning resonance) and `tests/dnd35e/combat/reactive_and_spell_audit_regressions.test.ts` lines 584–615.
+  - `spells:holystar`: verified live in `tests/dnd35e/magic/spells_track_6_1_6_2.test.ts` lines 341–425 (`executeDnD35eSpellCast` for `holy_star`, stance group toggling across `cover`/`turning`/`fire_bolt` modes, spell turning reflection, and `fire_bolt` aimed ranged touch attack).
+  - `spells:holyword`: verified live in `tests/dnd35e/character_builder/core_rules_metamagic_tricks.test.ts` lines 306–331 (`executeDnD35eSpellCast` for `holy_word` verifying HD-tiered deafened, blinded, paralyzed, and instant death thresholds while sparing good allies).
+  - `spells:iceslick`: verified live in `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts` lines 481–498 (`executeDnD35eSpellCast` for `ice_slick` creating `frozen_surface` field with `slipperyBalanceDc === 10` and `resolveSlipperyFloorStepHazard` knocking target prone).
+- Declared-only artifacts:
+  - `heal`, `healmass`, `heatmetal`, `heroesfeast`, `holdanimal`, `holyaura`, `holysmite`, `horridwilting`, `icestorm`, `identify`, `implosion`: Tier 3 artifacts exist in `public/data/rulesets/dnd35e/spells/`, but lack live-pipeline spellcasting execution tests.
+- Defect & Source Integrity Flags (source-blocked):
+  - Severe compendium table contamination: `heraldscall` is missing Level, lists School Unknown and Range `-`, and its Target/Description fields are contaminated with Complete Adventurer bard spell index entries (Iron Silence, Sonic Weapon, Allegro, Dirge of Discord).
+  - Corrupted core spell stat blocks / encoding: `holdmonster` (corrupted Range `-`, Duration `Instantaneous`, Saving Throw `None`, blank Spell Resistance despite `hold_monster.json` existing in repo); `imbuewithspellability` (replacement-character corruption `\uFFFD` in HD table despite `imbue_with_spell_ability.json` existing in repo); `holytransformationlesser` (blank Spell Resistance and `"No description available."` with text dumped inside Duration header despite `lesser_holy_transformation.json` existing in repo).
+  - Missing Level headers, range dashes, and/or zero description text: `heartofair`, `hellfirestorm`, `holdpersonorghost`, `holyfireshield`, `holytransformation`, `humanoidessence`, `humanoidessencegreater`, `icepatch`, `icetrap`, `identifytransgressor`, `illusionpurge`, and the 8 Rokugan shugenja variants `importunekamiii` through `importunekamiviii` + `importunekamiix`.
+  - Malformed headers with `"No description available."` (body fused into Duration line): `hastemass`, `hawkeye`, `healinglorecall`, `heartofearth`, `heartoffire`, `heartofthewaterdragon`, `heartofwater`, `heightenvenom`, `hidefromtheeye`, `hidelife`, `holyfire`, `hurriedsteps`, `icegauntlet`, `iconicmanifestation`.
+  - Replacement-character encoding corruption (`\uFFFD`): `hoardlife`, `hunterseye`, `icecastle`, `iceship`, `impedesunsbrilliance`.
+
+### Current domain coverage snapshot
+- Classes: 360 / 360 (100%, 0 pending)
+- Feats: 1,966 / 1,966 (100%, 0 pending)
+- Items: 405 / 405 (100%, 0 pending)
+- Psionics: 430 / 430 (100%, 0 pending)
+- Monsters: 975 / 975 (100%, 0 pending)
+- Races: 395 / 395 (100%, 0 pending)
+- Deities: 38 / 38 (100%, 0 pending)
+- Rules: 250 / 250 (100%, 0 pending)
+- Spells: 2,219 / 4,654 (47.7%, 2,435 pending)
+- **Total Catalogue**: **7,038 / 9,473 complete (74.3%)**, 2,435 pending rows across 49 queued sub-lanes starting at `spells-f08-01`.
+- Catalogue validation passes cleanly with 0 errors (`bun run scripts/validate-audit-catalogue.ts`).
+
