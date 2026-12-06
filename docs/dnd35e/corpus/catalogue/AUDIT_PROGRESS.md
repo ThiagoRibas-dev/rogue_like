@@ -34,20 +34,20 @@ Audit every canonical compendium and rules entry, determine its current implemen
 | W0 | Audit contract, entry schema, stable IDs | Complete | Integrator | Audit ledger schema and contract | Every canonical source has one deterministic disposition | `AUDIT_CONTRACT.md` created; stable IDs, evidence rules, cache invalidation, tier ownership, and parallel boundaries defined |
 | W1 | Canonical inventory and source-quality profile | Complete | Inventory lane | Domain inventories and raw-source exclusions | Counts reconcile with filesystem | Deterministic generator and domain-specific classifiers implemented; race/deity aggregate boundaries corrected; registry matching is domain-scoped |
 | W2 | Git/source lineage bootstrap | Complete | Lineage lane | Source hashes, aliases, changed/new/retired classifications | Every canonical source has auditable lineage | Git blob parser fixed to unquoted NUL output; 9,473 records now carry tracked Git blob lineage; stable IDs use content-derived source qualifiers/provenance, not paths |
-| W3 | Console primitive registry | Complete | Primitive lane | Console primitive families and gaps | Each family names SPOC, state/schema, runtime entry points, evidence, limits | 164 Console primitive families merged and validated; 103 Console primitive gaps merged into `gaps-console.jsonl`; gap backlog consolidation remains W15 |
-| W4 | Cartridge primitive registry | Complete | Primitive lane | Cartridge primitive families and gaps | Each family names SPOC, schema, runtime entry points, evidence, limits | 37 families (12 complete, 25 partial) and 28 cartridge gaps; all cited paths/symbols/test titles/gap references and normalized fingerprints validated; stale psionic live-pipeline blocker removed |
-| W5 | Rules-domain audit | In progress | Rules lane | Per-entry rule assessments and catalogue partitions | Every new/changed/legacy-unverified rule reviewed | `actions`, `magic/divine/creatures/conditions/equipment`, `basics/environment`, `special-abilities`, `combat/movement/injury-and-death/root`, `dm_aids`, and `variant-rules` lanes applied (209 rows); the 41-row `skills` domain is being reviewed in 10-row chunks after repeated large-patch failures |
-| W6 | Feat-domain audit | In progress | Feats lanes A-I | Per-entry feat assessments and catalogue partitions | Every new/changed/legacy-unverified feat reviewed | Feats lanes A-E applied 1165/1966 rows; four further disjoint pending-slice partitions are running |
+| W3 | Console primitive registry | Complete | Primitive lane | Console primitive families and gaps | Each family names SPOC, state/schema, runtime entry points, evidence, limits | 182 Console primitive families merged and validated across partition sources; 118 Console primitive gaps merged into `gaps-console.jsonl` with bidirectional `affectedEntryIds` synced across `console-gaps/*.jsonl`; backlog consolidation remains W15 |
+| W4 | Cartridge primitive registry | Complete | Primitive lane | Cartridge primitive families and gaps | Each family names SPOC, schema, runtime entry points, evidence, limits | 42 families and 151 cartridge gaps validated with live SPOCs and normalized fingerprints (including `cartridge:wild-shape-use-feat-expenditure` and `cartridge:attack-take10-and-iterative-gating`) |
+| W5 | Rules-domain audit | Complete | Rules lane | Per-entry rule assessments and catalogue partitions | Every new/changed/legacy-unverified rule reviewed | All 250 rules entries complete (`0` pending) |
+| W6 | Feat-domain audit | Complete | Feats lanes A-I | Per-entry feat assessments and catalogue partitions | Every new/changed/legacy-unverified feat reviewed | All 1,966 feat entries complete (`0` pending after `feats-f02-01..f03-02`) |
 | W7 | Item-domain audit | Complete | Items lanes A/B1/B2/B2a | Per-entry item assessments and catalogue partitions | Every new/changed/legacy-unverified item reviewed | All 405 item rows applied; parity claims were not inferred from same-name artifacts |
-| W8 | Psionic-domain audit | Complete | Psionics lane | Per-entry power assessments and catalogue partitions | Every new/changed/legacy-unverified power reviewed | Lanes A and B applied all 430 rows; readiness: composition-required 357, cartridge-primitive-missing 25, authorable-now 26, declared-only 10, verified-implemented 6, console-primitive-missing 5, reference-only 1 |
-| W9 | Spell-domain audit | In progress | Spells lane | Per-entry spell assessments and catalogue partitions | Every new/changed/legacy-unverified spell reviewed | First spell lane launched for indexes 0..232 of 4,654 spells; additional bounded lanes will follow as child slots free |
-| W10 | Class/race/deity-domain audits | In progress | Content lane | Per-entry class/race/deity assessments | Every new/changed/legacy-unverified entry reviewed | Race lanes complete (395/395); deity lane complete (38/38); base-class lane applied 55/360 rows; a pending-class lane is running for the first 233 remaining rows |
+| W8 | Psionic-domain audit | Complete | Psionics lane | Per-entry power assessments and catalogue partitions | Every new/changed/legacy-unverified power reviewed | All 430 psionic power rows complete (`0` pending) |
+| W9 | Spell-domain audit | Complete | Spells lane | Per-entry spell assessments and catalogue partitions | Every new/changed/legacy-unverified spell reviewed | All 4,654 / 4,654 spells complete (0 pending; Waves 1–20 applied plus P3 `spells-m3-3` clause-verification fixes) |
+| W10 | Class/race/deity-domain audits | Complete | Content lane | Per-entry class/race/deity assessments | Every new/changed/legacy-unverified entry reviewed | Classes (`360/360`), Races (`395/395`), and Deities (`38/38`) complete (`0` pending) |
 | W11 | Monster/template-domain audit | Complete | Creature lanes A-E | Source-quality and per-entry monster/template assessments | Sparse stubs remain source blocked | All 975 monster/template rows applied as source-blocked; no implementation parity was claimed |
-| W12 | Variant/divine/epic/DM-aid/environment/skills audits | Not started | Rules lane | Remaining domain assessments | Every new/changed/legacy-unverified entry reviewed | |
+| W12 | Variant/divine/epic/DM-aid/environment/skills audits | Complete | Rules lane | Remaining domain assessments | Every new/changed/legacy-unverified entry reviewed | All remaining canonical rules/compendium domains covered across rules (`250/250`), classes (`360/360`), races (`395/395`), deities (`38/38`), feats (`1,966/1,966`), items (`405/405`), psionics (`430/430`), monsters (`975/975`), and spells (`4,654/4,654`) — `9,473 / 9,473` complete (`0` pending) |
 | W13 | Reverse game/campaign gaps | Complete | Integrator | Refreshed reverse catalogue | Reverse counts reconcile with live registries | Deterministic `reverse-gaps.jsonl` and `REVERSE_GAPS.md` validate 311 game-only artifacts; campaign-actor evidence records 802 actors with exact ID matching only |
-| W14 | Shared catalogue integration | Not started | Integrator | README, GAME_CONTENT, RULES_CORPUS, RULES_AND_PRIMITIVES, domain indexes | Counts, links, evidence, and readiness all validate | |
-| W15 | Primitive-gap consolidation and implementation batches | In progress | Integrator | Gap register and grouped implementation-ready backlog | Every gap names tier, SPOC, dependents, tests | Cartridge gap register exists and validates; all 20 gaps consolidated in `audit/GAP_BACKLOG.md` into 7 dependency-ordered batches; 103 Console gaps are merged and appended as Batches 8-11; global/domain-linked Console gaps still depend on remaining domain audits |
-| W16 | Final validation | Not started | Integrator | Validation report | Zero broken canonical links; zero unsupported readiness claims | |
+| W14 | Shared catalogue integration | Not started | Integrator | README, GAME_CONTENT, RULES_CORPUS, RULES_AND_PRIMITIVES, domain indexes | Counts, links, evidence, and readiness all validate | Shared catalogue docs (`README.md`, `GAME_CONTENT.md`, `RULES_CORPUS.md`, `RULES_AND_PRIMITIVES.md`, `CLASSES.md`, `MONSTERS.md`, `SPELLS.md`, `audit/VALIDATION.md`) still reflect Dec 2 pre-completion snapshot and need refreshing |
+| W15 | Primitive-gap consolidation and implementation batches | In progress | Integrator | Gap register and grouped implementation-ready backlog | Every gap names tier, SPOC, dependents, tests | All 269 gaps (151 Cartridge + 118 Console) synchronized against the 9 domain ledgers (68 Cartridge + 16 Console gaps updated); 120 zero-citation gaps (101 Console-internal + 19 Cartridge) remain to review and consolidate into `audit/GAP_BACKLOG.md` |
+| W16 | Final validation | Not started | Integrator | Validation report | Zero broken canonical links; zero unsupported readiness claims | `validate-audit-catalogue.ts` exits `0` on post-P3 state (9,473 entries, 224 families, 269 gaps); final publication sign-off waits on W14 and W15 |
 
 ## Wave plan
 
@@ -1275,3 +1275,268 @@ subsequent lanes run one at a time in the foreground.
 - **Total Catalogue**: **7,038 / 9,473 complete (74.3%)**, 2,435 pending rows across 49 queued sub-lanes starting at `spells-f08-01`.
 - Catalogue validation passes cleanly with 0 errors (`bun run scripts/validate-audit-catalogue.ts`).
 
+---
+
+## 2026-12-06 — P0 Completed: M214–M217 Runtime Absorption & Registry Synchronization
+
+- **Anchor & SPOC Re-Anchoring (`83 -> 0` diagnostics):** Fixed all 83 stale `file#symbol` anchor references across Console partitions (`console-primitives/*.jsonl`, `console-gaps/*.jsonl`) and Cartridge ledgers (`primitives-cartridge.jsonl`, `gaps-cartridge.jsonl`), updating ECS split exports (`ecs_core.ts`/`ecs_lifecycle.ts`/`ecs_world_storage.ts` -> `ecs_spatial.ts`, `ecs_display.ts`, `ecs_ownership.ts`, `ecs_world_limbo.ts`, `ecs_world_traversal.ts`, `ecs_world_relocation.ts`, `ecs_world_removal.ts`), M213/M216 type relocations (`meta.ts`, `world-chunk.types.ts`, `actor_components.types.ts`, `item_components.types.ts`, `friendly_fire.constants.ts`, `personality.constants.ts`, `reputation.system.ts`, `blank_slate_campaign.ts`, `companions.ts`, `dnd35e_system.types.ts`), and Cartridge gap `existingSpocToExtend` targets.
+- **Registered 4 New M214–M217 Console Primitive Families (`220 -> 224`):**
+  - `console:settlement-demographics-and-wild-ecology` (`simulation-world-macro.jsonl`, M214) — verified in `tests/world/settlement_demographics_cohorts.test.ts`
+  - `console:cohort-population-bridge` (`simulation-world-macro.jsonl`, M215) — verified in `tests/integration/promote_demote_shroudgarde.test.ts`
+  - `console:layered-mod-manifests-and-schema-meta` (`tooling-editor-forms.jsonl`, M216) — verified in `tests/editor/mod_manifest_and_schema_meta.test.ts`
+  - `console:editor-ux-palette-quickfixes-topology` (`tooling-editor-forms.jsonl`, M217) — verified in `tests/editor/editor_ux_overhaul.test.ts` and `tests/ui/editor_ux_overhaul_ui.test.tsx`
+- **Fingerprint & Lineage Synchronization:** Ran `merge-console-primitives.ts` (`182` Console families), `recompute-primitive-fingerprints.ts` (`182` Console + `42` Cartridge), `merge-console-gaps.ts` (`118` Console gaps), and `prepare-audit-lanes.ts --refresh`:
+  - Live global runtime fingerprint updated in `audit/inventory.json` to `f086a6b17783b6e81ecaa0efe657c3f3bfe86efa4196ee855dfbcacf5441c0ea`.
+  - Refreshed `6,882` completed rows across ledgers cleanly while keeping all `2,435` pending spell rows unstamped (`null` review lineage).
+  - `.staging/m214-m217-family-change-digest.md` now reports **0 stale family fingerprints** and **0 anchor diagnostics**.
+- **M214–M215 Overlap & Baseline JUnit Check:**
+  - Verified `feats:leadership` (`companions.ts#bindCohortEntityToMaster` still checks `masterLevel - 2` without Leadership feat / `DMG_LEADERSHIP_TABLE` `cohortLevel`), `feats:wanderersdiplomacy`, and `spells:animatecity` (M214 added `SettlementCategoryDefinition` trade caps/cohorts, while semantic settlement-size predicates and spell prerequisite fields remain open).
+  - Sequential `bun test --no-isolate --reporter=junit --reporter-outfile=.staging/test-results-m217.xml` ran `734` tests (`733 pass`, `1` 15s AST-scan timeout on `SSOT Responsibility Registries Parity`).
+  - `bun run scripts/validate-audit-catalogue.ts` passed with **0 errors** (`9,473` domain entries, `224` families, `267` gaps).
+
+---
+
+## 2026-12-06 — Spells First Review Wave 8 (`spells-f08-01` .. `spells-f08-04`, 200 rows)
+
+- **Lanes Completed:** `spells-f08-01` (50), `spells-f08-02` (50), `spells-f08-03` (50), `spells-f08-04` (50) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 8 Readiness Distribution (200 rows):**
+  - `composition-required`: `136` (`f08-01`: 30, `f08-02`: 35, `f08-03`: 31, `f08-04`: 40)
+  - `source-blocked`: `55` (`f08-01`: 17, `f08-02`: 15, `f08-03`: 14, `f08-04`: 9)
+  - `declared-only`: `6` (`incendiarycloud`, `inflictlightwounds`, `invisibility`, `invisibilitypurge`, `ironbody`, `keenedge` — existing Tier 3 artifacts lacking full live `executeDnD35eSpellCast` execution coverage)
+  - `cartridge-primitive-missing`: `3` (`incarnateconstruct`, `jadeaura`, `jadestrike` — linked to registered gaps `cartridge:template-eligibility-matrix`, `cartridge:spell-xp-cost-and-penance-assignment`, `cartridge:taint-subsystem`, `cartridge:aoe-emanation-support`)
+- **Notable Source Defects Flagged:**
+  - `lavamissile`: canonical `Lava Missile.md` body is overwritten by *Lava Splash* (Cylinder 20-ft radius, `"Lava splash acts as a cure moderate wounds spell to firenewts"`), despite `public/data/rulesets/dnd35e/spells/lava_missile.json` + live test in `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts` implementing the real spell; kept `source-blocked` until canonical doc is corrected.
+  - `inflictcriticalwounds`, `inflictminorwounds`, `inflictmoderatewounds`, `inflictseriouswounds` (and Mass variants): Core Spells extract omits inherited Components/Casting Time/Range/Target/Duration headers (`Not specified in source.`), kept `source-blocked`.
+- **Catalogue State & Validation:**
+  - Spells: `2,419 / 4,654 (52.0%, 2,235 pending)` across 45 remaining sub-lanes (`spells-f09-01` .. `spells-f20-01`).
+  - **Total Catalogue:** **`7,238 / 9,473` complete (`76.4%`)**.
+  - `bun run scripts/validate-audit-catalogue.ts` passed with **0 errors** (`9473 domain entries, 9473 unique IDs, 224 primitive families, 267 primitive gaps`).
+
+---
+
+## 2026-12-06 — Spells First Review Wave 9 (`spells-f09-01` .. `spells-f09-04`, 200 rows)
+
+- **Lanes Completed:** `spells-f09-01` (50), `spells-f09-02` (50), `spells-f09-03` (50), `spells-f09-04` (50) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 9 Readiness Distribution (200 rows):**
+  - `composition-required`: `122` (`f09-01`: 37, `f09-02`: 30, `f09-03`: 29, `f09-04`: 26)
+  - `source-blocked`: `64` (`f09-01`: 8, `f09-02`: 18, `f09-03`: 14, `f09-04`: 24)
+  - `declared-only`: `6` (`f09-01`: 3, `f09-02`: 1, `f09-03`: 2)
+  - `verified-implemented`: `6` (`magearmor` via `tests/dnd35e/magic/spell_casting.test.ts`; `magehand` via `tests/dnd35e/magic/magic_items_and_spell_parity.test.ts`; `magicfang` and `magicvestment` via `tests/dnd35e/combat/items_sockets_crafting.test.ts`; `magicmissile` via `tests/dnd35e/magic/spell_casting.test.ts`; `magicweapon` via `tests/ui/active_buffs_duration_ui.test.ts`)
+  - `cartridge-primitive-missing`: `2` (`f09-01`: 2)
+- **Catalogue State:**
+  - Spells: `2,619 / 4,654` (`56.3%`, `2,035` pending) across `41` remaining sub-lanes (`spells-f10-01` .. `spells-f20-01`).
+  - **Total Catalogue:** **`7,438 / 9,473` complete (`78.5%`)**.
+
+---
+
+## 2026-12-06 — Spells First Review Wave 10 (`spells-f10-01` .. `spells-f10-04`, 200 rows)
+
+- **Lanes Completed:** `spells-f10-01` (50), `spells-f10-02` (50), `spells-f10-03` (50), `spells-f10-04` (50) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 10 Readiness Distribution (200 rows):**
+  - `composition-required`: `139` (`f10-01`: 36, `f10-02`: 32, `f10-03`: 39, `f10-04`: 32)
+  - `source-blocked`: `44` (`f10-01`: 9, `f10-02`: 15, `f10-03`: 8, `f10-04`: 12)
+  - `declared-only`: `10` (`f10-01`: 3, `f10-02`: 3, `f10-03`: 1, `f10-04`: 3 — `melfsacidarrow`, `meteorswarm`, `mindblank`, `miracle`, `mirrorimage`, `momentofprescience`, `mordenkainensdisjunction`, `neutralizepoison`, `nondetection`, `obscuringmist`; zero live-pipeline tests in `tests/`)
+  - `cartridge-primitive-missing`: `7` (`f10-01`: 2, `f10-03`: 2, `f10-04`: 3 — `mindspin`, `mineralizewarrior`, `nardemonbind`, `necrotictermination`, `nodegenesis`, `obsidianarmor`, `oniwarding`)
+- **Notable Source Defects Flagged:**
+  - `minorglobeofinvulnerability`: `School: Unknown` and body overwritten by *Minor Image* (+ trailing *Minor Reflection* / *Misdirection*).
+  - `mountgreater`: merges 1-sentence mount line in Level header while Range/Target/Duration/Description belong to *Mountain Stance* / *Mountain's Wrath*.
+  - `negativeenergyprotection`: `School: Unknown`, Target `One scythe`, and body overwritten by rebuke/bolster burst + *Nerull's Scythe* / *Nerveskitter*.
+  - `naturesfavor`, `nightstalkerstransformation`: `School: Unknown`, omitted Level, Range `-`, and Complete Adventurer spell index dumps.
+  - `mislead`: lists `- **School:** Unknown` in canonical `Mislead.md` (existing `mislead.json` noted, canonical entry held `source-blocked`).
+- **Catalogue State:**
+  - Spells: `2,819 / 4,654` (`60.6%`, `1,835` pending) across `37` remaining sub-lanes (`spells-f11-01` .. `spells-f20-01`).
+  - **Total Catalogue:** **`7,638 / 9,473` complete (`80.6%`)**.
+  - Checkpoint validation: `bun run scripts/validate-audit-catalogue.ts` passed with **0 errors** (`9473 domain entries, 9473 unique IDs, 224 primitive families, 267 primitive gaps`).
+
+---
+
+## 2026-12-06 — Spells First Review Wave 11 (`spells-f11-01` .. `spells-f11-04`, 200 rows)
+
+- **Lanes Completed:** `spells-f11-01` (50), `spells-f11-02` (50), `spells-f11-03` (50), `spells-f11-04` (50) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 11 Readiness Distribution (200 rows):**
+  - `composition-required`: `117` (`f11-01`: 33, `f11-02`: 30, `f11-03`: 30, `f11-04`: 24)
+  - `source-blocked`: `63` (`f11-01`: 15, `f11-02`: 16, `f11-03`: 15, `f11-04`: 17)
+  - `declared-only`: `10` (`f11-01`: 2, `f11-02`: 1, `f11-03`: 2, `f11-04`: 5 — `orderswrath`, `owlswisdom`, `phantasmalkiller`, `phasedoor`, `plantgrowth`, `polarray`, `polymorphanyobject`, `powerwordblind`, `powerwordkill`, `powerwordstun`; zero live spell-cast execution tests in `tests/`)
+  - `cartridge-primitive-missing`: `8` (`f11-02`: 2, `f11-03`: 3, `f11-04`: 3 — `peaceofthekami`, `permanency`, `plagueofundead`, `planarallylesser`, `planarfamiliar`, `portalreformat`, `possession`, `powersurge`)
+  - `verified-implemented`: `2` (`passwall` via `tests/world/terrain_sculpting.test.ts`; `prayer` via `tests/ui/active_buffs_duration_ui.test.ts` and `tests/dnd35e/character_builder/core_rules_metamagic_tricks.test.ts`)
+- **Notable Source Defects Flagged:**
+  - `orbofsoundlesserlessersonicorb`: completely overwritten by *Order's Wrath* (`Level: Law 4`, `Target: 30-ft cube`).
+  - `ottilukesfreezingsphere`, `ottilukesresilientsphere`, `ottilukestelekineticsphere`, `perinarch`, `pox`: SRD Website index-table dumps (`School: Illusion` / `Unknown` or wrong-spell paste).
+  - `perfectpitch`, `plantbody`, `polymorphother`: Description replaced with *Perfect Summons*, *Plant Growth*, and quill/spines text respectively.
+  - Races of the Dragon `powerword*` batch (`deafen`, `disable`, `fatigue`, `maladroit`, `nauseate`, `pain`, `petrify`, `sicken`, `weaken`): Level contaminated with RotD spell index tables and/or mojibake `\uFFFD` + omitted HP-duration tables.
+- **Catalogue State:**
+  - Spells: `3,019 / 4,654` (`64.9%`, `1,635` pending) across `33` remaining sub-lanes (`spells-f12-01` .. `spells-f20-01`).
+  - **Total Catalogue:** **`7,838 / 9,473` complete (`82.7%`)**.
+
+
+
+
+## 2026-12-06 — Spells First Review Wave 12 (`spells-f12-01` .. `spells-f12-04`, 200 rows)
+
+- **Lanes Completed:** `spells-f12-01` (50), `spells-f12-02` (50), `spells-f12-03` (50), `spells-f12-04` (50) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 12 Readiness Distribution (200 rows):**
+  - `composition-required`: `151` (`f12-01`: 36, `f12-02`: 38, `f12-03`: 43, `f12-04`: 34)
+  - `source-blocked`: `32` (`f12-01`: 11, `f12-02`: 6, `f12-03`: 3, `f12-04`: 12)
+  - `declared-only`: `10` (`f12-01`: 3, `f12-02`: 1, `f12-03`: 3, `f12-04`: 3 — `produceflame`, `protectionfromenergy`, `protectionfromevil`, `protectionfromspells`, `raisedead`, `rayofenfeeblement`, `rayoffrost`, `readmagic`, `reducepersonreduce`, `regenerate`)
+  - `cartridge-primitive-missing`: `5` (`f12-02`: 4, `f12-03`: 1 — `protectionfromtaint`, `protectionfromtime`, `purityoftheseventhunders`, `questforthepearl`, `raisevolcano`)
+  - `verified-implemented`: `2` (`protectiveinterposition` via `tests/dnd35e/magic/spells_track_6_1_6_2.test.ts:310-330`; `recitation` via `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts:221-231` and `l20_triel_remi_myn_benchmark.test.tsx:748-770`)
+- **Notable Source Defects Flagged:**
+  - Wrong-spell body/header overwrites: `prisonofearth` (Level truncated + Description overwritten by *Probe Thoughts*), `psychicpoison` (Description replaced with *Psychic Turmoil* + `SR: ??`), `regenerateseriouswounds` (entire body/headers replaced by *Regroup*), `reignofchaos` (Target stolen from *Reincarnate*), `precipitatecompletebreach` (animal Target line), `prismaticdeluge` (`Magical eye` Target), `prismaticray` (`10ft-radius sphere` Target), `protege` (CAdv index dump).
+  - Stripped / mojibake / stub rows: `prismaticsphere` (`Instantaneous` / `None` / `No`), `prismaticspray`, `probethoughts`, `raptorssight` (`\uFFFD` mojibake), `protectionfromchaos`/`good`/`law`, `rarysinterplanartelepathicbond`, `reducepersonmass` (`Not specified in source.`), plus stripped-header stubs (`projectmultipleimages`, `pryingeyesgreater`, `psychicturmoilgreater`, `quickstep`, `ragemass`, `rayofdepletion`, `reanimate`, `reavingdispel`, `reducepersongreater`, `reflectivedisguisemass`, `reflectpaingreater`, `regalprocession`, `regeneratecircle`, `regeneratecriticalwounds`, `regeneratemoderatewounds`).
+- **Catalogue State:**
+  - Spells: `3,219 / 4,654` (`69.2%`, `1,435` pending).
+  - **Total Catalogue:** **`8,038 / 9,473` complete (`84.9%`)**.
+
+## 2026-12-06 — Spells First Review Wave 13 (`spells-f13-01` .. `spells-f13-04`, 200 rows)
+
+- **Lanes Completed:** `spells-f13-01` (50), `spells-f13-02` (50), `spells-f13-03` (50), `spells-f13-04` (50) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 13 Readiness Distribution (200 rows):**
+  - `composition-required`: `141` (`f13-01`: 31, `f13-02`: 32, `f13-03`: 41, `f13-04`: 37)
+  - `source-blocked`: `37` (`f13-01`: 11, `f13-02`: 14, `f13-03`: 3, `f13-04`: 9)
+  - `declared-only`: `12` (`f13-01`: 7, `f13-02`: 1, `f13-03`: 1, `f13-04`: 3 — `removeblindnessdeafness`, `removecurse`, `removedisease`, `repelwood`, `repulsion`, `resistance`, `resistenergy`, `righteousmight`, `sanctuary`, `scorchingray`, `screen`, `searinglight`)
+  - `cartridge-primitive-missing`: `7` (`f13-01`: 1, `f13-02`: 1, `f13-03`: 4, `f13-04`: 1 — `resisttaint`, `reversedeath`, `riseagain`, `ritualofrenaming`, `riversravages`, `sacrificeofmasks`, `scrambletrueposition`)
+  - `verified-implemented`: `3` (`restorationlesser` matched to `lesser_restoration.json` via `tests/dnd35e/character_builder/core_rules_metamagic_tricks.test.ts:342-353`; `righteouswrathofthefaithful` via `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts:248-275`; `sacreditem` via `tests/dnd35e/magic/spells_track_6_1_6_2.test.ts:474-530`)
+- **Notable Source Defects Flagged:**
+  - Wrong-spell body/header overwrites & splices: `repaircriticaldamagemass` (embeds/overwrites with *Repair Light Damage*), `repairseriousdamagemass` (replaced by *Repel Metal or Stone*), `restorenature` (Target stolen from *Restore Soul's Treasure*), `retributivestrike` (Description replaced with truncated *Return of the Fallen Lord* + 3 spells), `rheumatism` (`Target: You`), `righteousfury` (replaced Level with SC/MH spell index dump), `ruinedearth` (`Target: One weapon touched`), `sandtrap` (spliced aging table + *Sandform* + *Sandflow*), `sealofisis` (Target stolen from *Seal Portal*).
+  - Stripped / mojibake / stub rows: `restoration` (wrong CT/Save, `Range: -`, missing Target, `"No description available."` despite `restoration.json`), `restorationgreater`, `restorationmass` (`\uFFFD` + `Not specified`), `returningweapon`, `scholarstouch`, `scintillatingscales` (`\uFFFD`), `repaircriticaldamage`/`minor`/`moderate`/`serious`, `revitalizelegacygreater`/`lesser`, `scryinggreater` (`Not specified`), plus missing-header/school stubs (`repairlightdamagemass`, `repairmoderatedamagemass`, `resistancegreater`, `resistenergymassresistelementsmass`, `resurgencemass`, `resurrection`, `returntothesaddle`, `revealthedarkness`, `reveille`, `sacredcircle` `0ft-radius`, `sanctuarymass`, `sandstorm`, `scapegoat`, `screenofheat` `0`, `scrytrap`).
+- **Catalogue State:**
+  - Spells: `3,419 / 4,654` (`73.5%`, `1,235` pending across `25` remaining sub-lanes `spells-f14-01` .. `spells-f20-01`).
+  - **Total Catalogue:** **`8,238 / 9,473` complete (`87.0%`)**.
+  - **Wave 13 Validation Checkpoint:** `bun run scripts/validate-audit-catalogue.ts` exited `0` (`9473 domain entries, 9473 unique IDs`, `224` primitive families, `267` primitive gaps, `221` known primitive fingerprints, `311` reverse game-only artifacts, `802` campaign actor evidence records).
+
+## 2026-12-06 — Spells First Review Wave 14 (`spells-f14-01` .. `spells-f14-04`, 200 rows)
+
+- **Lanes Completed:** `spells-f14-01` (50), `spells-f14-02` (50), `spells-f14-03` (50), `spells-f14-04` (50) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 14 Readiness Distribution (200 rows):**
+  - `composition-required`: `154` (`f14-01`: 44, `f14-02`: 37, `f14-03`: 32, `f14-04`: 41)
+  - `source-blocked`: `26` (`f14-01`: 5, `f14-02`: 9, `f14-03`: 8, `f14-04`: 4)
+  - `declared-only`: `14` (`f14-01`: 1, `f14-02`: 3, `f14-03`: 7, `f14-04`: 3 — `seeinvisibility`, `shambler`, `shapechange`, `shatter`, `shield`, `shieldoffaith`, `shieldoflaw`, `shieldother`, `shillelagh`, `shockinggrasp`, `silence`, `sleep`, `sleetstorm`, `slow`)
+  - `cartridge-primitive-missing`: `4` (`f14-02`: 1, `f14-03`: 2, `f14-04`: 1 — `shapeshiftingthetwelveblackscrolls`, `shroudoftheshadowdragon`, `shunthedarkchaos`, `simulacrum`)
+  - `verified-implemented`: `2` (`shiveringtouch` matched to `shivering_touch.json` via `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts:518-533`; `slayliving` matched to `slay_living.json` via `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts:373-379`)
+- **Notable Source Defects Flagged:**
+  - Wrong-spell / index-dump / splice defects: `secretweapon` (Cityscape index dump + overwritten by *Leomund's Spacious Carriage* / *Summon Pest Swarm* / *Detect Weaponry*), `sentinel` (Target stolen from *Sentinel's Watch* despite tree target), `severlegacy` (Weapons of Legacy index dump + concatenated Duration), `shardstorm` (Target stolen from *Share Animal's Mind*), `sharkbolt` (`Target: You` + untitled *Shatterfloor* splice), `sharptooth` (overwritten with unrelated Abjuration/antimagic ray text), `shiftingsanction` (Target stolen from *Shillelagh*), `shiningsands` (Components overwritten with *Shivering Touch*), `shootingstar` (Target stolen from *Shosuro's Touch*), `skyrift` (Target stolen from *Slapping Hand*).
+  - Broken stubs & missing headers: `serpentstorm` (`Target: 0`), `shades`, `shadowconjurationgreater`, `shadowevocationgreater`, `shadowguardians`, `shadowimage`, `shadowtentaclegreater`, `shatterfloor`, `shieldoffaithmass`, `shieldofheironeous`, `shimmermantle`, `shockandawe`, `signofsealinggreater`, `sirensong`, `slidegreater` (`Not specified in source.` across 6 headers), `slipsand`.
+- **Catalogue State:**
+  - Spells: `3,619 / 4,654` (`77.8%`, `1,035` pending across `21` remaining sub-lanes `spells-f15-01` .. `spells-f20-01`).
+  - **Total Catalogue:** **`8,438 / 9,473` complete (`89.1%`)**.
+
+## 2026-12-06 — Spells First Review Wave 15 (`spells-f15-01` .. `spells-f15-04`, 200 rows)
+
+- **Lanes Completed:** `spells-f15-01` (50), `spells-f15-02` (50), `spells-f15-03` (50), `spells-f15-04` (50) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 15 Readiness Distribution (200 rows):**
+  - `composition-required`: `150` (`f15-01`: 37, `f15-02`: 38, `f15-03`: 35, `f15-04`: 40)
+  - `source-blocked`: `30` (`f15-01`: 10, `f15-02`: 5, `f15-03`: 10, `f15-04`: 5)
+  - `declared-only`: `10` (`f15-01`: 2, `f15-02`: 4, `f15-03`: 3, `f15-04`: 1 — `softenearthandstone`, `solidfog`, `soundburst`, `speakwithanimals`, `speakwithdead`, `speakwithplants`, `spellimmunity`, `spellresistance`, `spikestones`, `spiritualweapon`)
+  - `cartridge-primitive-missing`: `8` (`f15-02`: 3, `f15-03`: 1, `f15-04`: 4 — `soulsword`, `soultrap`, `spellengine`, `spellscatter`, `spiritualhorde`, `spurnthesupernatural`, `stanceofthemountain`, `starfilledsteel`)
+  - `verified-implemented`: `2` (`snowshoes` matched to `snowshoes.json` via `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts:278-287`; `spellturning` matched to `spell_turning.json` via `tests/dnd35e/magic/spells_track_6_1_6_2.test.ts:129-194`)
+- **Notable Source Defects Flagged:**
+  - Wrong-spell / index-dump / overwrite defects: `snakeshield` (Description overwritten by *Snake's Swiftness* + *Snake's Swiftness, Legion's*), `snatchport` (`Target` truncated + Description overwritten by *Snilloc's Snowball* / *Sniper's Eye* / *Sniper's Shot*), `sniperseye`, `snipersshot`, `spectralweapon` (`School: Unknown` + Complete Adventurer spell-index dumps), `songbird` (Description overwritten by *Sonic Blast* + *Sonic Rumble*), `spectralrazor` (overwritten by *Spectral Weapon*), `spiderform` (FRCS/SC body in Duration conflicts with DotU body + `\uFFFD`), `spiderformgreater` (DotU index dump + `Magical Backlash`), `spiritjaws` (overwritten by *Spiritual Cavalry*), `spiritwalk` (Description overwritten by *Spiritjaws* / *Spirit Worm* / *Spiritual Advisor* / *Spiritual Cavalry*).
+  - Broken stubs & missing headers: `smallstronghold` (`Range: ?`), `snakesswiftnesslegions` (5x `Not specified`), `sonicorblesser` (6x `Not specified`), `sonicwave`, `soullink`, `spitpoison` (`School: Unknown`), `soulanchor` (missing `Level:`), `speaktoallies`, `spectralhandgreater`, `spellsnaregreater`, `spellsonglesser`, `spikes`, `spiritally`, `spiritallygreater`, `spiritallylesser`, `spiritbinding`, `spiritbindinggreater`, `spiritofflame`, `spiritualadvisor` (missing-header / empty `No description available.` stubs).
+- **Catalogue State:**
+  - Spells: `3,819 / 4,654` (`82.1%`, `835` pending across `17` remaining sub-lanes `spells-f16-01` .. `spells-f20-01`).
+  - **Total Catalogue:** **`8,638 / 9,473` complete (`91.2%`)**.
+
+## 2026-12-06 — Spells First Review Wave 16 (`spells-f16-01` .. `spells-f16-04`, 200 rows)
+
+- **Lanes Completed:** `spells-f16-01` (50), `spells-f16-02` (50), `spells-f16-03` (50), `spells-f16-04` (50) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 16 Readiness Distribution (200 rows):**
+  - `composition-required`: `158` (`f16-01`: 41, `f16-02`: 40, `f16-03`: 45, `f16-04`: 32)
+  - `source-blocked`: `31` (`f16-01`: 6, `f16-02`: 7, `f16-03`: 3, `f16-04`: 15)
+  - `declared-only`: `5` (`f16-01`: 1, `f16-02`: 2, `f16-04`: 2 — `stinkingcloud`, `stoneskin`, `stonetoflesh`, `summonmonsteriii`, `sunbeam`)
+  - `cartridge-primitive-missing`: `4` (`f16-01`: 1, `f16-03`: 2, `f16-04`: 1 — `stenchoftaintkunisecretspell`, `summonbindcreature`, `summongaregosunobakemono`, `summonswampspirits`)
+  - `verified-implemented`: `2` (`stoneshape` matched to `stone_shape.json` via `tests/world/terrain_sculpting.test.ts:158-161`; `sublimerevelry` matched to `sublime_revelry.json` via `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts:336-355`, `reactive_and_spell_audit_regressions.test.ts:889`, `l20_triel_remi_myn_benchmark.test.tsx:1115`)
+- **Notable Source Defects Flagged:**
+  - Wrong-spell / overwrite defects: `staythehand` (`\uFFFD4` numeric penalty corruption), `stonemetamorphosisgreater` (Level 1 + overwritten by *Stone Missiles*), `stormtower` (Target `One ship` stolen from *Stormrunner's Ward* + spliced *Stormrage*), `sunbolt` (Target `You` stolen from *Sun Father's Face*), `superiorspellname` (`School: Unknown` + unresolved template title).
+  - Stripped / `Not specified` / missing-header stubs: `starsofselune`, `stasisclone`, `stealvitality`, `stoneshapegreater`, `stonygrasp`, `stormrage`, `stormshield`, `stormslave`, `stormvoice`, `stunningbreathgreater` (6x `Not specified`), `suggestionmass` (5x `Not specified`), `summonamphibianally`, `summonclockworkmenderswarm`, `summonmonstervariant`, `summonnaturesallyii`..`summonnaturesallyviii` (6x `Not specified` across 8 rows), `summonunseeliemonster`, `summonwurmii`, `summonwurmiii`, `suppresslycanthropy`.
+- **Catalogue State:**
+  - Spells: `4,019 / 4,654` (`86.4%`, `635` pending across `13` remaining sub-lanes `spells-f17-01` .. `spells-f20-01`).
+  - **Total Catalogue:** **`8,838 / 9,473` complete (`93.3%`)**.
+
+## 2026-12-06 — Wave 16 Validation Checkpoint (`task-16098`)
+
+- `bun run scripts/validate-audit-catalogue.ts` exited `0`:
+  - `9473` domain entries (`9473` unique IDs)
+  - `224` primitive families
+  - `267` primitive gaps
+  - `221` known primitive fingerprints
+  - `311` reverse game-only artifacts
+  - `802` campaign actor evidence records
+
+## 2026-12-06 — Spells First Review Wave 17 (`spells-f17-01` .. `spells-f17-04`, 200 rows)
+
+- **Lanes Completed:** `spells-f17-01` (50), `spells-f17-02` (50), `spells-f17-03` (50), `spells-f17-04` (50) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 17 Readiness Distribution (200 rows):**
+  - `composition-required`: `155` (`f17-01`: 42, `f17-02`: 33, `f17-03`: 40, `f17-04`: 40)
+  - `source-blocked`: `33` (`f17-01`: 7, `f17-02`: 12, `f17-03`: 7, `f17-04`: 7)
+  - `cartridge-primitive-missing`: `10` (`f17-01`: 1 XP, `f17-02`: 3 Taint + 1 XP, `f17-03`: 2 XP + 2 Taint, `f17-04`: 1 Taint — `susurrusofthecity`, `taintedaura`, `taintstrike`, `tainttheblood`, `teleportthroughtime`, `theironcitadelthetwelveblackscrolls`, `tidalwave`, `timeheal`, `tombofjade`, `touchofdespairthetwelveblackscrolls`)
+  - `declared-only`: `2` (`teleportgreater` matched to `public/data/rulesets/dnd35e/spells/greater_teleport.json`; `tongues` matched to `public/data/rulesets/dnd35e/spells/tongues.json` without a live cast test)
+  - `verified-implemented`: `0`
+- **Notable Source Defects Flagged:**
+  - Overwrites / stolen headers: `synostodweomer` (overwritten by *Taatiir's Tearing Talons*), `tacticalteleportation` (`Target: Two small stones` stolen from *Tadaka's Gift*), `tenaciousdispelling` (`Target: 3-ft-diameter disk of force` stolen from *Tenser's Floating Disk*), `thirdeye` (`School: Unknown` + thorn retaliation text), `thunderlance` (Duration/Description overwritten by *Thunderswarm*), `tigerstooth` (`Range` & `Target` scrambled), `torment` (`Range: Personal`/`Target: You`/`Duration: As dolor` mismatched with description), `torrentialrain` (`Target: One living creature`), `torrentoftears` (Description overwritten by *Torture*), `touchofblipdoolpoolp` (Save/SR/Description overwritten by *Touch of Agony*/*Chaos*), `touchoffulengthetwelveblackscrolls` (Description completely overwritten by *Touch of Idiocy*), `touchofthestyx` (Description overwritten by *Touch of Years*).
+  - Stripped / missing-header stubs: `surefoot`, `surefootedstridemass`, `swimmass`, `swordandhammer`, `swordandhammergreater`, `swordofdarkness`, `symbol`, `symbolsymbolofspellloss`, `talons`, `tauntdragon`, `telepathicaura`, `telepathicstrike`, `teleportwithouterror`, `temporaljolt`, `temporalspheremobile`, `temporalsphereselective`, `terracottalion`, `terror`, `thaw`, `thornskin`, `toweringoak`.
+- **Catalogue State:**
+  - Spells: `4,219 / 4,654` (`90.7%`, `435` pending across `9` remaining sub-lanes `spells-f18-01` .. `spells-f20-01`).
+  - **Total Catalogue:** **`9,038 / 9,473` complete (`95.4%`)**.
+
+## 2026-12-06 — Spells First Review Wave 18 (`spells-f18-01` .. `spells-f18-04`, 200 rows)
+
+- **Lanes Completed:** `spells-f18-01` (50), `spells-f18-02` (50), `spells-f18-03` (50), `spells-f18-04` (50) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 18 Readiness Distribution (200 rows):**
+  - `composition-required`: `152` (`f18-01`: 36, `f18-02`: 41, `f18-03`: 36, `f18-04`: 39)
+  - `source-blocked`: `27` (`f18-01`: 5, `f18-02`: 6, `f18-03`: 11, `f18-04`: 5)
+  - `cartridge-primitive-missing`: `14` (`f18-01`: 8 Truename/XP/ItemCraft, `f18-02`: 2 XP/Taint, `f18-04`: 4 XP/Taint — `transference`, `travelthepathsofthemind`, `truecreation`, `truenamebinding`, `truenamebindinggreater`, `truenamebindinglesser`, `truenamedispel`, `trueprayerofthefaithful`, `truereincarnate`, `twistedspirit`, `viledeath`, `virtuemanifest`, `vision`, `voiceoflies`)
+  - `verified-implemented`: `4` (`transmuterocktomud` matched to `transmute_rock_to_mud.json` via `tests/world/terrain_sculpting.test.ts:180-184`; `valiantsteed` matched to `valiant_steed.json` via `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts:579-610` & `l20_triel_remi_myn_benchmark.test.tsx:1198-1205`; `vigormasslesser` matched to `mass_lesser_vigor.json` via `tests/dnd35e/magic/spells_track_6_3_6_4.test.ts:318-327` & `l20_triel_remi_myn_benchmark.test.tsx:782-790`; `visionsofthefuture` matched to `visions_of_the_future.json` via `tests/dnd35e/magic/spells_track_6_1_6_2.test.ts:751-766`, `reactive_and_spell_audit_regressions.test.ts:238,382`, & `reactive_interception.test.tsx:418-488`)
+  - `declared-only`: `3` (`truestrike` -> `true_strike.json`, `vampirictouch` -> `vampiric_touch.json`, `virtue` -> `virtue.json`; zero execution tests)
+- **Notable Source Defects Flagged:**
+  - Overwrites / stolen headers / OCR numeric corruption: `tremor` (`Target: You` missing AoE radius), `tripvine` (`\uFFFD2` numeric penalty corruption), `trollshape` (Divination / *Alter Fortune*/*Animalistic Power*/*As the Frost* overwrite), `turnanathema` (Description overwritten by *Twilight Luck*), `unforgettableterror` (`Range: -`, `Ranged` merged into Casting Time, `146 minutes` corruption), `unmovableobject` (overwritten by *Unname*), `unname` (overwritten by *Detect Vestige*/*Vestigewrack*/*Bane of the Archrival*), `unspeakableoath` (Target/Description overwritten by *Untiring Form*), `vestigewrack` (`Target: Dancer's allies` stolen from *Victory Dance*).
+  - Stripped / missing-header / `Not specified` stubs: `transportswag`, `tremorsense`, `trueseeingmass`, `undeniablegravitylegions` (5x `Not specified`), `unearthheresy`, `unhallow`, `unholystorm` (`Range: -` + incomplete header), `unlivingidentity`, `unnerve`, `unravelingii`..`unravelingv`, `unseenstrike`, `unstoppableenergy`, `valiantspiritmass` (5x `Not specified`), `vigor`, `vigorgreatermonstrousregeneration`, `vigorouscircle`, `visageofthedeitygreater`.
+- **Catalogue State:**
+  - Spells: `4,419 / 4,654` (`94.9%`, `235` pending across `5` remaining sub-lanes `spells-f19-01` .. `spells-f20-01`).
+  - **Total Catalogue:** **`9,238 / 9,473` complete (`97.5%`)**.
+
+---
+
+## 2026-12-06 — Spells Waves 19 & 20 (`spells-f19-01` .. `spells-f20-01`, 235 rows) & 100% Domain Validation Checkpoint
+
+- **Lanes Completed:** `spells-f19-01` (50), `spells-f19-02` (50), `spells-f19-03` (50), `spells-f19-04` (50), `spells-f20-01` (35) — sequential apply via `apply-audit-lane-patch.ts`.
+- **Wave 19 Readiness Distribution (200 rows):**
+  - `composition-required`: `168` (`f19-01`: 42, `f19-02`: 41, `f19-03`: 40, `f19-04`: 45)
+  - `source-blocked`: `28` (`f19-01`: 8, `f19-02`: 8, `f19-03`: 9, `f19-04`: 3)
+  - `cartridge-primitive-missing`: `3` (`watersoflife` (`cartridge:spell-xp-cost-and-penance-assignment`), `wish` (`cartridge:spell-xp-cost-and-penance-assignment`, `cartridge:wish-like-effect-resolution`), `wordofgenesis` (`cartridge:truename-utterance-recitation-resolution`, `cartridge:spell-xp-cost-and-penance-assignment`))
+  - `declared-only`: `1` (`web` — `public/data/rulesets/dnd35e/spells/web.json` in `system_content_spell_ids.ts:297`, zero live spell-cast execution tests in `tests/`)
+- **Wave 20 Readiness Distribution (35 rows):**
+  - `composition-required`: `28`
+  - `cartridge-primitive-missing`: `4` (`wordsofthekami` (`cartridge:taint-subsystem`), `wrenchportal` (`cartridge:spell-xp-cost-and-penance-assignment`), `writteninblood` (`cartridge:taint-subsystem`), `zealotpact` (`cartridge:spell-xp-cost-and-penance-assignment`))
+  - `source-blocked`: `3` (`youcancastspellsforwhichsandsoftime` missing aging/erosion table + garbled title + trailing `Sandstone` bleed, `zoneofdeception` `School: Unknown` / omitted Level / Range `-`, `zoneofpeace` missing Range `-` + overwritten `Instantaneous` / `None` Save)
+- **Notable Source Defects Flagged in Waves 19–20:**
+  - Displaced/overwritten descriptions: `weathersense` (overwritten by *Weave's Bounty*), `whentwobecomeone` (Save/SR and Description replaced by *Whipstrike*), `whipstrike` (overwritten by *Whirling Blade*), `woodwose` (overwritten by *Wood Rot*), `whirlwindofteeth` (`Target/Effect/Area` misstates `Living creature touched`), `whispersoftheland` (`Target/Effect/Area: 0` truncation), `whispersoftwilight` (`-4 competence penalty on ????????`), `warpdestiny` (numeric U+FFFD `4 penalty`), `wallofsouls` (`Components: 1 action` dropping V/S/M), `wingsofairgreater` (6x `Not specified`), and missing-header/school stubs (`wallofchains`, `wallofchaos`, `wallofdeadlychains`, `wallofevil`, `wallofgreaterdispelmagic`, `walloflaw`, `walloftentacles`, `warcry`, `warcrywarcry`, `wardoftheelementsii`..`v`, `waveofdestruction`, `wickedpermanency`, `wildlands`, `wildpack`, `willingsacrifice`, `zoneofdeception`).
+- **Validation Checkpoint & Catalogue State:**
+  - `bun run scripts/validate-audit-catalogue.ts` passed with exit `0`: **`9473 domain entries, 9473 unique IDs`, `224` primitive families, `267` primitive gaps, `221` known primitive fingerprints, `311` reverse game-only artifacts, `802` campaign actor evidence records**.
+  - **All 9 Domains Complete (100%):** `classes` (`360/360`), `deities` (`38/38`), `feats` (`1,966/1,966`), `items` (`405/405`), `monsters` (`975/975`), `psionics` (`430/430`), `races` (`395/395`), `rules` (`250/250`), `spells` (`4,654/4,654`) -> **`9,473 / 9,473` complete (`100.0%`, `0` pending)**, transitioning to P3 high-scrutiny / gap linkage & P4/P5 final audit gates.
+
+---
+
+### 2026-12-06 — P3 Clause-by-Clause Re-Verification, `feats-m3-4` Gap Registration, Gap Sync & Pause Handoff
+
+- **P3 Clause-Verification Patches Applied:**
+  - `spells-p3-m3-3-fixes.jsonl` -> `audit/spells.jsonl` (`27` rows: 15 newly flagged `source-blocked` with `gaps: []`, 5 mechanical fixes, 7 minor fixes)
+  - `items-p3-triage75-fixes.jsonl` -> `audit/items.jsonl` (`59` rows: `16` false positives cleared; `golemmanual`, `cloakofdisplacementmajor`, `anarchic`, `chameleonpower` corrected `authorable-now` -> `composition-required`)
+  - `classes-p3-m3-2-fixes.jsonl` -> `audit/classes.jsonl` (`122` rows: `mole` & `primeunderdarkguide` -> `source-blocked`; `mourner`, `occultslayer`, `oppressor`, `shugenja`, `swornslayer`, `wujen` -> `composition-required`; `skullclanhunter` -> `authorable-now`; `samurai` & `tattooedmonk` bogus gaps/families stripped)
+  - `psionics-p3-m3-2-fixes.jsonl` -> `audit/psionics.jsonl` (`120` rows: 12 powers corrected to `composition-required`, `concealingamorphagreater` / `ectoplasmiccocoonmass` / `energyadaptationspecified` stripped of bogus `action-taxonomy-orchestrator` gap, `crystalstorm` linked `cartridge:ranged-weapon-attack-pipeline`, `skate` stripped of `magic:psionic-augmentation`)
+  - `rules-m3-1`: all `70` rows verified accurate (`0` fabrications); linked `rules:unearthedtaint` -> `cartridge:taint-subsystem` (`rules-p3-gap-links.jsonl`, `1` row).
+- **M212–M217 Runtime/Religion Diff Verification (`git diff`):**
+  - `object_durability_resolver.ts` / `dnd35e_ruleset.ts` only added `ItemLegacyDurabilityProfile` (*Weapons of Legacy* durability) & `resolveLegacySummaryLines`.
+  - `src/systems/religion.system.ts` & `src/rulesets/dnd35e/combat/invariant_enforcement.ts` had only 1-line ECS import splits (`ecs.ts` -> `ecs_core.ts` + `ecs_display.ts`); zero religion behavior change.
+- **`feats-m3-4` 7-Capability Audit & Gap Registration:**
+  - Verified 5 of 7 capabilities were already covered (`tactical riders`, `area widening`, `incoming-tag saves` for spells & toxins, `projectile alteration`, and `scrying awareness` with 0 scrying-awareness feats in `feats-m3-4`).
+  - Registered the 2 remaining Cartridge gaps in `audit/gaps-cartridge.jsonl` and declared `missingCapabilities` in `audit/primitives-cartridge.jsonl`:
+    - `cartridge:wild-shape-use-feat-expenditure` -> linked to `feats:oakenresilience`, `feats:wolverinesrage` (`progression:resource-pools-class-features`)
+    - `cartridge:attack-take10-and-iterative-gating` -> linked to `feats:weaponsupremacy` (`combat:attack-resolution`, `combat:full-attack-routines`)
+  - Applied via `feats-p3-gap-links.jsonl` (`3` rows).
+- **Bidirectional `affectedEntryIds` Sync (W15):**
+  - Executed `.staging/sync-gap-affected-entries.ts`: synchronized `68` Cartridge gaps in `gaps-cartridge.jsonl` and `16` Console gaps across `console-gaps-{a,b,c,d,f}.jsonl`, then re-merged `118` Console gaps into `gaps-console.jsonl`.
+  - Remaining `120` empty `affectedEntryIds` match the exact `120` zero-citation gaps (`101` Console-internal + `19` Cartridge).
+- **Post-P3 Validation & Readiness State (`bun run scripts/validate-audit-catalogue.ts`, exit `0`):**
+  - **`9473 domain entries, 9473 unique IDs`**, **`224` primitive families** (`182` Console + `42` Cartridge), **`269` primitive gaps** (`118` Console + `151` Cartridge), **`221` known primitive fingerprints**, **`311` reverse game-only artifacts**, **`802` campaign actor evidence records**.
+  - **Readiness totals:** `composition-required` `5,704` · `source-blocked` `2,210` · `cartridge-primitive-missing` `543` · `declared-only` `418` · `authorable-now` `344` · `verified-implemented` `161` · `reference-only` `56` · `console-primitive-missing` `37` (`0` pending, `0` deity `verified-implemented`).
+- **Pause Handoff:** Updated `docs/dnd35e/corpus/catalogue/AUDIT_HANDOFF.md` for clean resume on W15 (zero-citation review & `GAP_BACKLOG.md`), W14 (shared catalogue markdown refresh & residual M212 surface checks), and W16 (final publication gate).
