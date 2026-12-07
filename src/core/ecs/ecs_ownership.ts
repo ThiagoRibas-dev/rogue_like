@@ -42,8 +42,13 @@ export function shouldControlledEntityFollowAcrossAreas(
   if (aiProfile) {
     if (typeof aiProfile.followsControllerAcrossAreas === 'boolean') return aiProfile.followsControllerAcrossAreas;
     const followBehavior = aiProfile.behaviors.find((b) => b.behaviorId === 'follow');
-    if (followBehavior && typeof followBehavior.followsAcrossAreas === 'boolean')
+    if (
+      followBehavior &&
+      'followsAcrossAreas' in followBehavior &&
+      typeof followBehavior.followsAcrossAreas === 'boolean'
+    ) {
       return followBehavior.followsAcrossAreas;
+    }
   }
   return true;
 }

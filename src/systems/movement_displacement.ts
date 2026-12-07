@@ -1,5 +1,5 @@
 import { addComponent, getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
-import { getEntitiesAtPosition, patchSpatialIndexInPlace } from '../core/ecs/ecs_spatial.ts';
+import { cloneSpatialIndex, getEntitiesAtPosition, patchSpatialIndexInPlace } from '../core/ecs/ecs_spatial.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { TileDefinition } from '../types/campaign/world.ts';
 import {
@@ -43,6 +43,7 @@ import {
   getEntitySpatialProfile,
   resolveMovementFootprintPlacement
 } from './movement_footprint.ts';
+import type { VoxelOffset } from '../utils/footprint_geometry.ts';
 
 export type { DisplacementContext, DisplacementMode, DisplacementResult, TilePassabilityTier, TileTraversalEvaluation };
 
@@ -131,9 +132,12 @@ export function buildUpdatedPositionComponent(
   isSqueezing: boolean,
   profile: ActorSpatialProfile,
   existingFacing?: CardinalFacing,
-  targetZ = 0
+  targetZ = 0,
+  footprintCells?: ReadonlyArray<VoxelOffset> | undefined
 ): PositionComponent {
-  const effectiveFacing = profile.baseWidth !== profile.baseHeight ? (facing ?? existingFacing) : undefined;
+  const hasCustomFootprint = footprintCells !== undefined && footprintCells.length > 0;
+  const effectiveFacing =
+    hasCustomFootprint || profile.baseWidth !== profile.baseHeight ? (facing ?? existingFacing) : undefined;
   const isMultiTile = width > 1 || height > 1;
   return {
     type: ComponentType.Position,
@@ -141,6 +145,7 @@ export function buildUpdatedPositionComponent(
     y: anchorY,
     ...(targetZ !== 0 ? { z: targetZ } : {}),
     ...(isMultiTile || isSqueezing ? { footprintWidth: width, footprintHeight: height } : {}),
+    ...(hasCustomFootprint ? { footprintCells } : {}),
     ...(effectiveFacing !== undefined ? { facing: effectiveFacing } : {}),
     ...(isSqueezing ? { isSqueezing: true } : {}),
     ...(profile.sizeRankIndex !== 0 ? { sizeRankIndex: profile.sizeRankIndex } : {}),
@@ -271,7 +276,17 @@ export function evaluateTileTraversal(
   // World-owned crossing entity (`bridge`, `rope_line`, `ladder_span`, `frozen_surface`) overrides underlying hazards
   const activeCrossing = findActiveCrossingAtPosition(state, x, y, z);
   if (activeCrossing && tileDef.isSolidObstacle !== true) {
-    if (activeCrossing.crossingKind === 'bridge') {
+    const crossingCostMultiplier =
+      activeCrossing.traversalCost !== undefined &&
+      Number.isFinite(activeCrossing.traversalCost) &&
+      activeCrossing.traversalCost > 0
+        ? activeCrossing.traversalCost > 10
+          ? activeCrossing.traversalCost / NORMAL_TILE_MOVEMENT_COST
+          : activeCrossing.traversalCost
+        : activeCrossing.crossingKind === 'bridge'
+          ? 1
+          : DIFFICULT_TERRAIN_MIN_MULTIPLIER;
+    if (activeCrossing.crossingKind === 'bridge' && crossingCostMultiplier <= 1) {
       return {
         passability: 'unimpeded',
         moveCostMultiplier: 1,
@@ -280,10 +295,10 @@ export function evaluateTileTraversal(
       };
     }
     return {
-      passability: 'difficult',
-      moveCostMultiplier: DIFFICULT_TERRAIN_MIN_MULTIPLIER,
+      passability: crossingCostMultiplier > 1 ? 'difficult' : 'unimpeded',
+      moveCostMultiplier: Math.max(1, crossingCostMultiplier),
       triggersSolidCollision: false,
-      blocksCharge: true
+      blocksCharge: crossingCostMultiplier > 1 || activeCrossing.crossingKind !== 'bridge'
     };
   }
 
@@ -393,7 +408,8 @@ function evaluateFootprintMaxTier(
   height: number,
   movementModes: MovementModes | undefined,
   context: DisplacementContext,
-  targetZ = 0
+  targetZ = 0,
+  footprintCells?: ReadonlyArray<VoxelOffset> | undefined
 ): {
   readonly allowed: boolean;
   readonly enteredHazard: boolean;
@@ -404,35 +420,44 @@ function evaluateFootprintMaxTier(
   let blockedReason: DisplacementResult['stopReason'] | undefined;
   let collidedTileId: string | undefined;
 
-  for (let oy = 0; oy < height; oy++) {
-    for (let ox = 0; ox < width; ox++) {
-      const tx = anchorX + ox;
-      const ty = anchorY + oy;
-      if (!isInMapBounds(state.map, tx, ty, targetZ)) {
-        return { allowed: false, enteredHazard: false, stopReason: 'out_of_bounds', collidedTileId: undefined };
+  const sampleCells: Array<{ readonly tx: number; readonly ty: number; readonly tz: number }> = [];
+  if (footprintCells !== undefined && footprintCells.length > 0) {
+    for (const c of footprintCells) {
+      sampleCells.push({ tx: anchorX + c.dx, ty: anchorY + c.dy, tz: targetZ + (c.dz ?? 0) });
+    }
+  } else {
+    for (let oy = 0; oy < height; oy++) {
+      for (let ox = 0; ox < width; ox++) {
+        sampleCells.push({ tx: anchorX + ox, ty: anchorY + oy, tz: targetZ });
       }
-      const tileId = getTileIdAt(state.map, tx, ty, targetZ);
-      const tileDef = tileId ? state.campaign.tiles[tileId] : undefined;
-      const evalRes = evaluateTileTraversal(tileDef, movementModes, state, tx, ty, targetZ);
-      if (evalRes.passability === 'hazardous') {
-        enteredHazard = true;
+    }
+  }
+
+  for (const { tx, ty, tz } of sampleCells) {
+    if (!isInMapBounds(state.map, tx, ty, tz)) {
+      return { allowed: false, enteredHazard: false, stopReason: 'out_of_bounds', collidedTileId: undefined };
+    }
+    const tileId = getTileIdAt(state.map, tx, ty, tz);
+    const tileDef = tileId ? state.campaign.tiles[tileId] : undefined;
+    const evalRes = evaluateTileTraversal(tileDef, movementModes, state, tx, ty, tz);
+    if (evalRes.passability === 'hazardous') {
+      enteredHazard = true;
+    }
+    if (!canModeTraverseEvaluation(evalRes, context, tileDef)) {
+      if (evalRes.passability === 'solid_obstacle') {
+        return {
+          allowed: false,
+          enteredHazard: false,
+          stopReason: 'solid_obstacle',
+          collidedTileId: tileId
+        };
       }
-      if (!canModeTraverseEvaluation(evalRes, context, tileDef)) {
-        if (evalRes.passability === 'solid_obstacle') {
-          return {
-            allowed: false,
-            enteredHazard: false,
-            stopReason: 'solid_obstacle',
-            collidedTileId: tileId
-          };
-        }
-        if (evalRes.passability === 'difficult') {
-          blockedReason = blockedReason ?? 'difficult_terrain_blocked';
-          collidedTileId = collidedTileId ?? tileId;
-        } else {
-          blockedReason = blockedReason ?? 'hazard_halted';
-          collidedTileId = collidedTileId ?? tileId;
-        }
+      if (evalRes.passability === 'difficult') {
+        blockedReason = blockedReason ?? 'difficult_terrain_blocked';
+        collidedTileId = collidedTileId ?? tileId;
+      } else {
+        blockedReason = blockedReason ?? 'hazard_halted';
+        collidedTileId = collidedTileId ?? tileId;
       }
     }
   }
@@ -535,6 +560,7 @@ export function displaceEntityStep(params: {
   let facing = fromPos.facing;
   let isSqueezing = fromPos.isSqueezing === true;
   let profile = getEntitySpatialProfile(state, entityId, fromPos.facing);
+  let activeFootprintCells: ReadonlyArray<VoxelOffset> | undefined = fromPos.footprintCells;
   let enteredHazard = false;
 
   if (precomputedPlacement === undefined && (context.mode === 'teleport' || !isAdjacentStep)) {
@@ -549,7 +575,8 @@ export function displaceEntityStep(params: {
       height,
       movementModes,
       context,
-      resolvedZ
+      resolvedZ,
+      activeFootprintCells
     );
     if (!tierCheck.allowed) {
       return {
@@ -591,7 +618,8 @@ export function displaceEntityStep(params: {
         profile.baseHeight,
         movementModes,
         context,
-        resolvedZ
+        resolvedZ,
+        placement.footprintCells ?? activeFootprintCells
       );
       const stopReason: DisplacementResult['stopReason'] =
         tierCheck.stopReason === 'completed' ? 'solid_obstacle' : tierCheck.stopReason;
@@ -614,6 +642,7 @@ export function displaceEntityStep(params: {
     facing = placement.facing;
     isSqueezing = placement.isSqueezing;
     profile = placement.profile ?? profile;
+    activeFootprintCells = placement.footprintCells ?? activeFootprintCells;
 
     const postTierCheck = evaluateFootprintMaxTier(
       state,
@@ -623,7 +652,8 @@ export function displaceEntityStep(params: {
       height,
       movementModes,
       context,
-      resolvedZ
+      resolvedZ,
+      activeFootprintCells
     );
     if (!postTierCheck.allowed) {
       return {
@@ -649,7 +679,8 @@ export function displaceEntityStep(params: {
       targetY: anchorY,
       targetW: width,
       targetH: height,
-      targetZ: resolvedZ
+      targetZ: resolvedZ,
+      ...(activeFootprintCells !== undefined ? { targetFootprintCells: activeFootprintCells } : {})
     });
     if (occupancy.blocked) {
       const blockerId = occupancy.meleeTargetId ?? occupancy.solidBlockerId ?? occupancy.swapCandidateId;
@@ -675,7 +706,8 @@ export function displaceEntityStep(params: {
     isSqueezing,
     profile,
     fromPos.facing,
-    resolvedZ
+    resolvedZ,
+    activeFootprintCells
   );
 
   const prevWidth = Math.max(1, fromPos.footprintWidth ?? 1);
@@ -873,7 +905,7 @@ export function displaceEntitiesTransaction(params: {
   };
 
   // Clear participating entities from a working spatialIndex copy so valid swaps never block each other.
-  const workingIndex = new Map<string, ReadonlyArray<EntityId>>(state.spatialIndex);
+  const workingIndex = cloneSpatialIndex(state.spatialIndex);
   const copiedKeys = new Set<string>();
   for (const { req, pos } of origPositions) {
     patchSpatialIndexInPlace(workingIndex, copiedKeys, req.entityId, pos, undefined);
@@ -921,7 +953,7 @@ export function displaceEntitiesTransaction(params: {
       committedPos &&
       !getEntitiesAtPosition(workingState, committedPos.x, committedPos.y, committedPos.z ?? 0).includes(req.entityId)
     ) {
-      const reindexed = new Map<string, ReadonlyArray<EntityId>>(workingState.spatialIndex);
+      const reindexed = cloneSpatialIndex(workingState.spatialIndex);
       patchSpatialIndexInPlace(reindexed, new Set<string>(), req.entityId, undefined, committedPos);
       workingState = { ...workingState, spatialIndex: reindexed };
     }

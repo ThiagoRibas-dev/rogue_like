@@ -102,6 +102,8 @@ export type {
   ActiveStatusBreathModeDescriptor,
   ActiveStatusOngoingBurn,
   ActiveStatusEffect,
+  StatusEffectExpiryReason,
+  ExpiredStatusEffectRecord,
   StatusEffectsComponent,
   AttitudeTier,
   AttitudeComponent,

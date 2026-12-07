@@ -27,6 +27,7 @@ import {
 import { consumeActorAbilityActivationBudget, consumeItemActivationBudget } from './effects/activation_budget.ts';
 import { resolveSpawnActorLinkEffect } from './effects/actor_link_effects.ts';
 import { resolveNeedDefinitions } from './psychology/needs.system.ts';
+import { applySatiationGain } from './hunger.system.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 
 /**
@@ -154,9 +155,9 @@ export function applyItemEffect(
       let syncedSatiation: number | undefined;
 
       if (hunger) {
-        const newSatiation = Math.min(maxSat, hunger.satiation + effectDef.value);
-        syncedSatiation = newSatiation;
-        nextState = addComponent(nextState, targetId, { ...hunger, satiation: newSatiation });
+        const satRes = applySatiationGain(nextState, targetId, effectDef.value);
+        nextState = satRes.state;
+        syncedSatiation = satRes.newSatiation;
       }
 
       if (needsComp) {

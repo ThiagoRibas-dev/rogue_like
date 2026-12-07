@@ -25,9 +25,9 @@ import {
   isMultiZMap,
   markMapPhysicsDirtyAt,
   setTemperatureAt,
-  setTileIdAt,
   updatePhysicsRegionStatus
 } from '../../map/map_accessor.ts';
+import { mutateMapTilesBatch } from '../../map/map_invalidation.ts';
 import { ComponentType, type FieldComponent, type PositionComponent } from '../../types/components.types.ts';
 import type { GameState } from '../../types/game-state.types.ts';
 import { spawnField } from '../field.system.ts';
@@ -222,8 +222,13 @@ export function processDirtyTemperatureChunks(state: GameState): GameState {
         }
       }
     }
-    for (const ig of ignitedTiles) {
-      nextMap = setTileIdAt(nextMap, ig.x, ig.y, ig.burnedTileId, ig.z);
+    if (ignitedTiles.length > 0) {
+      const mutated = mutateMapTilesBatch(
+        { ...nextState, map: nextMap },
+        ignitedTiles.map((ig) => ({ x: ig.x, y: ig.y, z: ig.z, tileId: ig.burnedTileId }))
+      );
+      nextMap = mutated.map;
+      nextState = mutated;
     }
 
     const latestDirty =

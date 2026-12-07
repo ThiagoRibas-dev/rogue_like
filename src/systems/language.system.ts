@@ -1,14 +1,18 @@
 import { CONSOLE_LANG_TAG, CONSOLE_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { getComponent } from '../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
+import type { CampaignData } from '../types/campaign.types.ts';
+import type { LanguageDefinition } from '../types/campaign/vocabularies.ts';
 import {
   ComponentType,
   type ActorComponent,
   type TagsComponent,
-  type TemplateComponent
+  type TemplateComponent,
+  type TraitsComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { LanguageComprehensionResult } from '../types/ruleset.types.ts';
+import { resolveMergedVocabulary } from '../utils/vocabulary_registry.ts';
 import { COMPANION_ORDERS_DIALOGUE_ID } from './companion_commands.system.ts';
 
 /** Canonical language identifier shared by default campaign inhabitants unless overridden. */
@@ -154,10 +158,49 @@ function applyWordCasePattern(sourceWord: string, generated: string): string {
   return generated;
 }
 
-function obfuscateSingleWord(word: string, languageId: string, seedOffset: number): string {
-  const profile = LANGUAGE_PHONETIC_PROFILES[languageId.toLowerCase()] ?? DEFAULT_PHONETIC_PROFILE;
+function buildDefaultLanguageRegistry(): Readonly<Record<string, LanguageDefinition>> {
+  const out: Record<string, LanguageDefinition> = {};
+  for (const [id, displayName] of Object.entries(LANGUAGE_DISPLAY_NAMES)) {
+    out[id] = { id, displayName, requiresLiteracyForWritten: true };
+  }
+  return out;
+}
+
+/** Default built-in `LanguageDefinition` registry derived from `LANGUAGE_DISPLAY_NAMES`. */
+export const DEFAULT_LANGUAGE_DEFINITIONS: Readonly<Record<string, LanguageDefinition>> =
+  buildDefaultLanguageRegistry();
+
+/**
+ * Resolves the merged `LanguageDefinition` dictionary (`DEFAULT_LANGUAGE_DEFINITIONS` + `campaign.languages`).
+ *
+ * @param campaign Optional CampaignData.
+ * @returns Merged dictionary of language definitions keyed by normalized language ID.
+ */
+export function resolveLanguageRegistry(
+  campaign?: Readonly<CampaignData>
+): Readonly<Record<string, LanguageDefinition>> {
+  return resolveMergedVocabulary(DEFAULT_LANGUAGE_DEFINITIONS, campaign?.languages);
+}
+
+function obfuscateSingleWord(
+  word: string,
+  languageId: string,
+  seedOffset: number,
+  obfuscationAlphabet?: string
+): string {
   const lower = word.toLowerCase();
   let state = hashStringDeterministic(`${languageId}:${lower}:${seedOffset}`);
+
+  if (obfuscationAlphabet && obfuscationAlphabet.length > 0) {
+    let out = '';
+    for (let i = 0; i < word.length; i++) {
+      state = nextPseudoRandom(state);
+      out += obfuscationAlphabet.charAt(state % obfuscationAlphabet.length);
+    }
+    return applyWordCasePattern(word, out);
+  }
+
+  const profile = LANGUAGE_PHONETIC_PROFILES[languageId.toLowerCase()] ?? DEFAULT_PHONETIC_PROFILE;
   const syllableCount = Math.min(MAX_SYLLABLES_PER_WORD, Math.max(1, Math.ceil(word.length / 3)));
 
   let out = '';
@@ -177,20 +220,53 @@ function obfuscateSingleWord(word: string, languageId: string, seedOffset: numbe
 }
 
 /**
- * Formats a canonical language ID (e.g. `'elven'`, `'ancient_vaelish'`) into a human-readable label.
+ * Formats a canonical language ID (e.g. `'elven'`, `'ancient_vaelish'`) into a human-readable label,
+ * honoring declarative overrides in `campaign.languages`.
  *
  * @param languageId Language identifier.
+ * @param campaign Optional CampaignData containing custom `languages`.
  * @returns Formatted display name.
  */
-export function getLanguageDisplayName(languageId: string): string {
+export function getLanguageDisplayName(languageId: string, campaign?: Readonly<CampaignData>): string {
   const normalized = languageId.trim().toLowerCase();
-  const known = LANGUAGE_DISPLAY_NAMES[normalized];
-  if (known !== undefined) return known;
+  const registry = resolveLanguageRegistry(campaign);
+  const entry = registry[normalized] ?? registry[languageId];
+  if (entry !== undefined) return entry.displayName;
   return normalized
     .split(/[_-]+/)
     .filter((p) => p.length > 0)
     .map((p) => p.charAt(0).toUpperCase() + p.slice(1))
     .join(' ');
+}
+
+/**
+ * Evaluates whether `entityId` is literate (`true`) or illiterate (`false`), checking
+ * `ActorComponent.illiterate`, `EntityTemplate.illiterate`, and semantic tags/traits
+ * (`'illiterate'`, `'trait:illiterate'`, `'trait:literate'`).
+ *
+ * @param state Readonly GameState.
+ * @param entityId Target actor EntityId.
+ * @returns `true` if literate, `false` if illiterate.
+ */
+export function evaluateActorLiteracy(state: Readonly<GameState>, entityId: EntityId): boolean {
+  const tags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const traits = (getComponent(state, entityId, ComponentType.Traits) as TraitsComponent | undefined)?.traits ?? [];
+  if (tags.includes('trait:literate') || traits.includes('literate')) {
+    return true;
+  }
+  if (tags.includes('illiterate') || tags.includes('trait:illiterate') || traits.includes('illiterate')) {
+    return false;
+  }
+  const actor = getComponent(state, entityId, ComponentType.Actor) as ActorComponent | undefined;
+  if (actor?.illiterate !== undefined) {
+    return !actor.illiterate;
+  }
+  const templateComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
+  const template = templateComp ? state.campaign.entities[templateComp.templateId] : undefined;
+  if (template?.illiterate === true) {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -231,11 +307,17 @@ export function getActorKnownLanguages(state: Readonly<GameState>, entityId: Ent
  * @param seedOffset Optional per-sentence/option seed offset.
  * @returns Deterministically ciphered text.
  */
-export function obfuscateDialogueText(text: string, languageId: string, seedOffset = 0): string {
+export function obfuscateDialogueText(
+  text: string,
+  languageId: string,
+  seedOffset = 0,
+  campaign?: Readonly<CampaignData>
+): string {
   const plain = stripWikiMarkupForCipher(text);
+  const langDef = resolveLanguageRegistry(campaign)[languageId.trim().toLowerCase()];
   return plain.replace(/[A-Za-z]+(?:'[A-Za-z]+)?/g, (token) => {
     const clean = token.replace(/'/g, '');
-    return obfuscateSingleWord(clean, languageId, seedOffset);
+    return obfuscateSingleWord(clean, languageId, seedOffset, langDef?.obfuscationAlphabet);
   });
 }
 
@@ -281,7 +363,8 @@ export function evaluateActorDialogueComprehension(
   speakerId: EntityId,
   explicitNodeLanguageId?: string,
   explicitTreeLanguageId?: string,
-  dialogueTreeId?: string
+  dialogueTreeId?: string,
+  options?: { readonly isWritten?: boolean }
 ): LanguageComprehensionResult {
   if (
     dialogueTreeId === COMPANION_ORDERS_DIALOGUE_ID &&
@@ -306,12 +389,30 @@ export function evaluateActorDialogueComprehension(
         ? [speakerActor.primaryLanguage.trim().toLowerCase()]
         : [];
 
+  const targetLang = effectiveLanguageIds[0];
+  const langDef = targetLang ? resolveLanguageRegistry(state.campaign)[targetLang] : undefined;
+  if (
+    options?.isWritten === true &&
+    (langDef?.requiresLiteracyForWritten ?? true) &&
+    !evaluateActorLiteracy(state, listenerId)
+  ) {
+    const listenerTagsForLit =
+      (getComponent(state, listenerId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+    if (!listenerTagsForLit.includes(CONSOLE_LANG_TAG.ComprehendAll)) {
+      return {
+        understood: false,
+        canSpeakBack: false,
+        activeLanguageId: targetLang ?? DEFAULT_SHARED_LANGUAGE_ID,
+        comprehensionReason: 'You are illiterate and cannot decipher the written script.'
+      };
+    }
+  }
+
   const activeRuleset = getActiveRuleset(state as GameState);
   if (activeRuleset.evaluateLanguageComprehension) {
     return activeRuleset.evaluateLanguageComprehension(state, listenerId, speakerId, effectiveLanguageIds);
   }
 
-  const targetLang = effectiveLanguageIds[0];
   if (!targetLang) {
     return {
       understood: true,
@@ -351,6 +452,6 @@ export function evaluateActorDialogueComprehension(
     understood: false,
     canSpeakBack: false,
     activeLanguageId: targetLang,
-    comprehensionReason: `You do not understand ${getLanguageDisplayName(targetLang)}.`
+    comprehensionReason: `You do not understand ${getLanguageDisplayName(targetLang, state.campaign)}.`
   };
 }

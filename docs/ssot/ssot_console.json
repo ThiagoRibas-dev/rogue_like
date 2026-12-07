@@ -9639,8 +9639,111 @@
     "antiPatterns": [
       "Never duplicate mod patch merge or delta extraction logic across loader.ts or workspace_file_service.ts."
     ]
+  },
+  "src/utils/footprint_geometry.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Single-Point-of-Contact (SPOC) geometry resolver expanding arbitrary non-rectangular/3D entity footprints and multi-tile crossing spans into discrete occupied voxel coordinates.",
+    "canonicalEntryPoints": [
+      "VoxelOffset",
+      "AbsoluteVoxelCell",
+      "PositionalFootprintShape",
+      "CrossingSpanShape",
+      "rotateFootprintOffsets",
+      "getRelativeFootprintOffsets",
+      "getPositionFootprintCells",
+      "getCrossingRelativeSpanOffsets",
+      "getCrossingCoveredCells"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure discrete 3D footprint and crossing-span coordinate projection and cardinal rotation helpers.",
+      "excludes": "Map tile walkability checks, ECS state mutation, or pathfinding."
+    },
+    "antiPatterns": [
+      "Never expand footprintWidth x footprintHeight loops inline when getPositionFootprintCells handles both rectangular and arbitrary footprintCells."
+    ]
+  },
+  "src/utils/material_registry.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Unified Tier 1 material lookup registry merging shipped Console defaults with campaign.rules.materials for thermal, durability, structural load, and metallic affinity evaluation.",
+    "canonicalEntryPoints": [
+      "DEFAULT_CONSOLE_MATERIALS",
+      "resolveMaterialRegistry",
+      "resolveMaterialDefinition",
+      "isMaterialMetallic"
+    ],
+    "ownershipBoundary": {
+      "includes": "Declarative material definition merging and metallic/durability/structural property resolution.",
+      "excludes": "Hardcoded ruleset material lists or direct inventory mutations."
+    },
+    "antiPatterns": [
+      "Never branch on hardcoded material ID sets like NON_METAL_SPECIAL_MATERIALS; delegate to isMaterialMetallic and resolveMaterialDefinition."
+    ]
+  },
+  "src/map/map_invalidation.ts": {
+    "domain": "Core Console: Map Generation & Spatial Access",
+    "tier": "tier1_console",
+    "responsibility": "Atomic terrain mutation facade (mutateMapTile / mutateMapTilesBatch) that updates tiles, bumps mapMutationEpoch, flags fovNeedsUpdate, and notifies registered spatial cache invalidation listeners.",
+    "canonicalEntryPoints": [
+      "MapTileEdit",
+      "MapInvalidationEvent",
+      "MapInvalidationListener",
+      "registerMapInvalidationListener",
+      "notifyMapInvalidationListeners",
+      "mutateMapTile",
+      "mutateMapTilesBatch"
+    ],
+    "ownershipBoundary": {
+      "includes": "Map terrain mutation epoch propagation and decoupled listener notification for flow fields, region graphs, and exposure indices.",
+      "excludes": "Direct imports of AI pathfinding or combat exposure modules (maintains acyclic downward dependencies via listener registration)."
+    },
+    "antiPatterns": [
+      "Never call setTileIdAt directly in gameplay systems without invalidating derived spatial caches; route through mutateMapTile / mutateMapTilesBatch."
+    ]
+  },
+  "src/core/cache_invalidation.ts": {
+    "domain": "Core Console: Core Engine & Loop",
+    "tier": "tier1_console",
+    "responsibility": "Central bulk derived-world cache invalidation SPOC clearing FOV, region graphs, flow fields, and registered exposure caches on area transitions and bulk world time skips.",
+    "canonicalEntryPoints": [
+      "registerDerivedWorldCacheClearer",
+      "invalidateDerivedWorldCaches"
+    ],
+    "ownershipBoundary": {
+      "includes": "Coordinated clearing of transient derived spatial/navigation/exposure caches and setting fovNeedsUpdate.",
+      "excludes": "Persisted GameState ledger mutation or entity lifecycle processing."
+    },
+    "antiPatterns": [
+      "Never clear individual derived caches ad hoc across bulk time skips; invoke invalidateDerivedWorldCaches."
+    ]
+  },
+  "src/systems/movement_cost.ts": {
+    "domain": "Core Console: Movement & Traversal",
+    "tier": "tier1_console",
+    "responsibility": "Canonical terrain traversal cost evaluator and multi-step route cost accumulator honoring tile movementCost, active FieldComponent multipliers, diagonal penalties, and movement speed budgets.",
+    "canonicalEntryPoints": [
+      "NORMAL_TERRAIN_STEP_COST",
+      "DIAGONAL_TERRAIN_STEP_MULTIPLIER",
+      "TerrainStepCostEntry",
+      "TerrainCostAccumulator",
+      "TileMovementCostResult",
+      "EvaluateTileMovementCostOptions",
+      "evaluateTileMovementCost",
+      "createTerrainCostAccumulator",
+      "accumulateStepTerrainCost",
+      "accumulateRouteTerrainCost"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure tile movement cost resolution and route budget accounting for pathfinding and movement systems.",
+      "excludes": "Direct entity position mutation or intent dispatching."
+    },
+    "antiPatterns": [
+      "Never hardcode tile movementCost lookups or ignore FieldComponent.movementCostMultiplier when computing path costs."
+    ]
   }
 }
+
 
 
 

@@ -26,9 +26,9 @@ import {
   markMapPhysicsDirtyAt,
   setFluidByteAt,
   setTemperatureAt,
-  setTileIdAt,
   updatePhysicsRegionStatus
 } from '../../map/map_accessor.ts';
+import { mutateMapTile } from '../../map/map_invalidation.ts';
 import { ComponentType, type DamageComponent, type FieldComponent } from '../../types/components.types.ts';
 import type { GameState } from '../../types/game-state.types.ts';
 import { setActorSubmersionState } from '../breath.system.ts';
@@ -162,9 +162,9 @@ function resolveFluidPhaseTransitions(
         const obsidianTile = resolveSolidifiedMagmaTileId(nextState);
         if (obsidianTile) {
           nextState = ejectEntitiesFromBlockedVoxel(nextState, nx, ny, wz);
+          nextState = mutateMapTile(nextState, nx, ny, obsidianTile, wz);
         }
-        let updatedMap = obsidianTile ? setTileIdAt(nextState.map, nx, ny, obsidianTile, wz) : nextState.map;
-        updatedMap = setFluidByteAt(updatedMap, nx, ny, 0, wz, nextState.globalTurn);
+        let updatedMap = setFluidByteAt(nextState.map, nx, ny, 0, wz, nextState.globalTurn);
         updatedMap = setFluidByteAt(
           updatedMap,
           wx,

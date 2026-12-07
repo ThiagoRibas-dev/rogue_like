@@ -5,9 +5,11 @@ import {
   isInMapBounds,
   isMultiZMap
 } from '../map/map_accessor.ts';
+import { registerMapInvalidationListener } from './map_invalidation.ts';
+import { ComponentType, type CrossingComponent, type PositionComponent } from '../types/components.types.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import type { WorldChunk } from '../types/world-chunk.types.ts';
-import { packWorldCoord3D } from '../utils/grid.ts';
+import { packWorldCoord3D, toSpatialKey } from '../utils/grid.ts';
 
 /** Cluster edge length used to partition finite non-chunked maps for HPA* region graphs. */
 export const HPA_FINITE_CLUSTER_SIZE = 16;
@@ -17,6 +19,9 @@ const MAX_CLUSTER_DIMENSION = 64;
 
 /** Base abstract graph transition cost between connected cluster portal nodes. */
 const REGION_INTER_PORTAL_COST = 1;
+
+/** Baseline tile movement cost integer representing `1.0x` movement cost. */
+const NORMAL_TILE_REGISTRY_COST = 100;
 
 /** Portal node in the hierarchical region connectivity graph. */
 export interface RegionPortalNode {
@@ -49,10 +54,17 @@ export interface ClusterRegionData {
 export interface RegionGraph {
   readonly areaId: string;
   readonly clusterSize: number;
+  readonly fingerprint: string;
   readonly nodes: ReadonlyMap<string, RegionPortalNode>;
   readonly edges: ReadonlyMap<string, ReadonlyArray<RegionGraphEdge>>;
   readonly regionToNodes: ReadonlyMap<string, ReadonlyArray<string>>;
   readonly clusters: ReadonlyMap<number, ClusterRegionData>;
+}
+
+/** Optional configuration accepted by {@link buildOrUpdateRegionGraph}. */
+export interface RegionGraphBuildOptions {
+  /** Custom finite-map cluster dimension (clamped to `[2, 64]`; defaults to `HPA_FINITE_CLUSTER_SIZE = 16`). */
+  readonly clusterSize?: number | undefined;
 }
 
 const REGION_NEIGHBOR_OFFSETS_8: ReadonlyArray<readonly [number, number]> = [
@@ -66,11 +78,60 @@ const REGION_NEIGHBOR_OFFSETS_8: ReadonlyArray<readonly [number, number]> = [
   [-1, -1]
 ];
 
+function getCrossingAtCell(state: Readonly<GameState>, x: number, y: number, z: number): CrossingComponent | undefined {
+  const ids = state.spatialIndex.get(toSpatialKey(x, y, z));
+  if (!ids || ids.length === 0) return undefined;
+  for (const id of ids) {
+    const crossing = state.components.get(id)?.[ComponentType.Crossing] as CrossingComponent | undefined;
+    if (crossing) return crossing;
+  }
+  return undefined;
+}
+
 function isClusterCellNavigable(state: Readonly<GameState>, x: number, y: number, z: number): boolean {
   if (!isInMapBounds(state.map, x, y, z)) return false;
   const def = getTileDefAt(state, x, y, z);
-  if (!def) return false;
-  return def.walkable === true || def.verticalLink !== undefined || def.isClimbable === true;
+  if (!def || def.isSolidObstacle === true) return false;
+  if (def.walkable === true || def.verticalLink !== undefined || def.isClimbable === true) {
+    return true;
+  }
+  return getCrossingAtCell(state, x, y, z) !== undefined;
+}
+
+function getRegionCellTraversalCost(state: Readonly<GameState>, x: number, y: number, z: number): number {
+  const def = getTileDefAt(state, x, y, z);
+  if (!def) return REGION_INTER_PORTAL_COST;
+  if (!def.walkable) {
+    const crossing = getCrossingAtCell(state, x, y, z);
+    if (crossing) {
+      if (
+        crossing.traversalCost !== undefined &&
+        Number.isFinite(crossing.traversalCost) &&
+        crossing.traversalCost > 0
+      ) {
+        return crossing.traversalCost > 10
+          ? crossing.traversalCost / NORMAL_TILE_REGISTRY_COST
+          : crossing.traversalCost;
+      }
+      return crossing.crossingKind === 'bridge' ? 1 : 2;
+    }
+    return REGION_INTER_PORTAL_COST;
+  }
+  let cost =
+    def.movementCost !== undefined && def.movementCost > NORMAL_TILE_REGISTRY_COST
+      ? def.movementCost / NORMAL_TILE_REGISTRY_COST
+      : 1;
+  const tags = def.tags ?? [];
+  if (
+    def.hazardKind === 'shallow_water' ||
+    def.hazardKind === 'bog' ||
+    tags.includes('difficult') ||
+    tags.includes('shallow_water') ||
+    tags.includes('bog')
+  ) {
+    cost = Math.max(cost, 2);
+  }
+  return Math.max(0.5, cost);
 }
 
 function formatRegionKey(cx: number, cy: number, cz: number, regionId: number): string {
@@ -140,31 +201,153 @@ function buildSingleClusterRegions(
 
 function addUndirectedEdge(edges: Map<string, RegionGraphEdge[]>, a: string, b: string, cost: number): void {
   if (a === b) return;
+  const roundedCost = Math.round(Math.max(0.5, cost) * 100) / 100;
   let listA = edges.get(a);
   if (!listA) {
     listA = [];
     edges.set(a, listA);
   }
-  if (!listA.some((e) => e.toNodeId === b)) {
-    listA.push({ toNodeId: b, cost });
+  const existingA = listA.findIndex((e) => e.toNodeId === b);
+  if (existingA === -1) {
+    listA.push({ toNodeId: b, cost: roundedCost });
+  } else if (roundedCost < listA[existingA]!.cost) {
+    listA[existingA] = { toNodeId: b, cost: roundedCost };
   }
+
   let listB = edges.get(b);
   if (!listB) {
     listB = [];
     edges.set(b, listB);
   }
-  if (!listB.some((e) => e.toNodeId === a)) {
-    listB.push({ toNodeId: a, cost });
+  const existingB = listB.findIndex((e) => e.toNodeId === a);
+  if (existingB === -1) {
+    listB.push({ toNodeId: a, cost: roundedCost });
+  } else if (roundedCost < listB[existingB]!.cost) {
+    listB[existingB] = { toNodeId: a, cost: roundedCost };
   }
+}
+
+function computeIntraClusterPortalDistances(
+  state: Readonly<GameState>,
+  cluster: ClusterRegionData,
+  regionId: number,
+  sourceNode: RegionPortalNode,
+  targetNodes: ReadonlyArray<RegionPortalNode>
+): ReadonlyMap<string, number> {
+  const { cx, cy, cz, size, regionIds } = cluster;
+  const baseX = cx * size;
+  const baseY = cy * size;
+  const startLx = sourceNode.x - baseX;
+  const startLy = sourceNode.y - baseY;
+  const result = new Map<string, number>();
+  if (startLx < 0 || startLx >= size || startLy < 0 || startLy >= size) {
+    return result;
+  }
+
+  const targetByLocalIdx = new Map<number, string[]>();
+  for (const t of targetNodes) {
+    const tlx = t.x - baseX;
+    const tly = t.y - baseY;
+    if (tlx < 0 || tlx >= size || tly < 0 || tly >= size) continue;
+    const idx = tly * size + tlx;
+    const arr = targetByLocalIdx.get(idx);
+    if (arr) {
+      arr.push(t.id);
+    } else {
+      targetByLocalIdx.set(idx, [t.id]);
+    }
+  }
+  if (targetByLocalIdx.size === 0) return result;
+
+  const dist = new Float64Array(size * size);
+  dist.fill(Infinity);
+  const startIdx = startLy * size + startLx;
+  dist[startIdx] = 0;
+
+  const open: Array<{ readonly idx: number; readonly cost: number }> = [{ idx: startIdx, cost: 0 }];
+  let remainingTargets = targetByLocalIdx.size;
+
+  while (open.length > 0 && remainingTargets > 0) {
+    let bestPos = 0;
+    for (let i = 1; i < open.length; i++) {
+      if (open[i]!.cost < open[bestPos]!.cost) bestPos = i;
+    }
+    const cur = open[bestPos]!;
+    open[bestPos] = open[open.length - 1]!;
+    open.pop();
+
+    if (cur.cost > dist[cur.idx]!) continue;
+
+    const matchedIds = targetByLocalIdx.get(cur.idx);
+    if (matchedIds) {
+      for (const id of matchedIds) {
+        result.set(id, cur.cost);
+      }
+      targetByLocalIdx.delete(cur.idx);
+      remainingTargets -= 1;
+      if (remainingTargets === 0) break;
+    }
+
+    const clx = cur.idx % size;
+    const cly = Math.floor(cur.idx / size);
+    for (const [dx, dy] of REGION_NEIGHBOR_OFFSETS_8) {
+      const nlx = clx + dx;
+      const nly = cly + dy;
+      if (nlx < 0 || nlx >= size || nly < 0 || nly >= size) continue;
+      const nIdx = nly * size + nlx;
+      if (regionIds[nIdx] !== regionId) continue;
+      const stepBase = dx !== 0 && dy !== 0 ? 1.4 : 1;
+      const tileMult = getRegionCellTraversalCost(state, baseX + nlx, baseY + nly, cz);
+      const nextCost = cur.cost + stepBase * tileMult;
+      if (nextCost < dist[nIdx]!) {
+        dist[nIdx] = nextCost;
+        open.push({ idx: nIdx, cost: nextCost });
+      }
+    }
+  }
+
+  return result;
 }
 
 interface CachedRegionGraphEntry {
   readonly graph: RegionGraph;
   readonly mapRef: GameState['map'];
+  readonly fingerprint: string;
   readonly chunkRefs?: ReadonlyMap<number, WorldChunk> | undefined;
 }
 
 const regionGraphCache = new Map<string, CachedRegionGraphEntry>();
+
+registerMapInvalidationListener((event) => {
+  regionGraphCache.delete(event.areaId);
+});
+
+/**
+ * Computes a deterministic content fingerprint for an area's navigable map geometry,
+ * incorporating `areaId`, `mapMutationEpoch`, cluster dimension, active chunk count/dirty masks,
+ * and live `CrossingComponent` entities so out-of-band tile or bridge changes invalidate cached graphs.
+ */
+export function computeRegionGraphFingerprint(state: Readonly<GameState>, clusterSize?: number): string {
+  const grid = state.map.chunkGrid;
+  const resolvedSize = grid
+    ? grid.chunkSize
+    : Math.max(2, Math.min(MAX_CLUSTER_DIMENSION, Math.trunc(clusterSize ?? HPA_FINITE_CLUSTER_SIZE)));
+  const mapEpoch = state.map.mapMutationEpoch ?? 0;
+  let crossingSig = '';
+  for (const eid of state.entities) {
+    const comps = state.components.get(eid);
+    const crossing = comps?.[ComponentType.Crossing] as CrossingComponent | undefined;
+    if (!crossing) continue;
+    const pos = comps?.[ComponentType.Position] as PositionComponent | undefined;
+    if (pos) {
+      crossingSig += `${eid}@${pos.x},${pos.y},${pos.z ?? 0}:${crossing.crossingKind}:${crossing.traversalCost ?? ''};`;
+    }
+  }
+  const chunkSig = grid
+    ? `c${grid.chunks.size}:d${grid.dirtyChunkKeys.size}`
+    : `f${state.map.width}x${state.map.height}`;
+  return `${state.currentAreaId}|s${resolvedSize}|e${mapEpoch}|${chunkSig}|x:${crossingSig}`;
+}
 
 /**
  * Resolves a tile coordinate `(x, y, z)` to its local connected-component `regionKey` within `graph`.
@@ -185,11 +368,13 @@ export function getRegionKeyAt(graph: RegionGraph, x: number, y: number, z = 0):
 
 /**
  * Returns true if the cached `RegionGraph` for `state.currentAreaId` is absent or stale
- * relative to `state.map` (or any copy-on-write replaced `WorldChunk` reference).
+ * relative to `state.map`, its content fingerprint, or any copy-on-write replaced `WorldChunk` reference.
  */
-export function isRegionGraphDirty(state: Readonly<GameState>): boolean {
+export function isRegionGraphDirty(state: Readonly<GameState>, options?: RegionGraphBuildOptions): boolean {
   const cached = regionGraphCache.get(state.currentAreaId);
   if (!cached || cached.mapRef !== state.map) return true;
+  const expectedFingerprint = computeRegionGraphFingerprint(state, options?.clusterSize);
+  if (cached.fingerprint !== expectedFingerprint) return true;
   const grid = state.map.chunkGrid;
   if (grid) {
     if (!cached.chunkRefs || cached.chunkRefs.size !== grid.chunks.size) return true;
@@ -210,19 +395,32 @@ export function clearRegionGraphCache(): void {
 /**
  * Builds or incrementally updates the hierarchical HPA* `RegionGraph` for the active map
  * without mutating `Readonly<GameState>` or chunk buffers in place.
- * Partitioned by `WorldChunk` slabs on streaming maps or `16x16` clusters on finite multi-Z/2D maps,
- * linking horizontal boundary entrances and directional Z-axis vertical portals (`stairs`, `ladder`, `ramp`).
+ * Partitioned by `WorldChunk` slabs on streaming maps or configurable clusters on finite multi-Z/2D maps,
+ * linking terrain-cost-weighted horizontal boundary entrances, intra-cluster portal routes, and
+ * directional Z-axis vertical portals (`stairs`, `ladder`, `ramp`).
  */
-export function buildOrUpdateRegionGraph(state: Readonly<GameState>): RegionGraph {
+export function buildOrUpdateRegionGraph(state: Readonly<GameState>, options?: RegionGraphBuildOptions): RegionGraph {
+  const fingerprint = computeRegionGraphFingerprint(state, options?.clusterSize);
   const cached = regionGraphCache.get(state.currentAreaId);
-  if (cached && cached.mapRef === state.map && !isRegionGraphDirty(state)) {
+  if (
+    cached &&
+    cached.mapRef === state.map &&
+    cached.fingerprint === fingerprint &&
+    !isRegionGraphDirty(state, options)
+  ) {
     return cached.graph;
   }
 
   const grid = state.map.chunkGrid;
-  const clusterSize = grid ? grid.chunkSize : HPA_FINITE_CLUSTER_SIZE;
+  const clusterSize = grid
+    ? grid.chunkSize
+    : Math.max(2, Math.min(MAX_CLUSTER_DIMENSION, Math.trunc(options?.clusterSize ?? HPA_FINITE_CLUSTER_SIZE)));
   const clusters = new Map<number, ClusterRegionData>();
   const chunkRefs = grid ? new Map<number, WorldChunk>() : undefined;
+  const sameCrossings =
+    cached !== undefined &&
+    cached.fingerprint.split('|x:')[1] === fingerprint.split('|x:')[1] &&
+    cached.graph.clusterSize === clusterSize;
 
   if (grid) {
     for (const chunk of grid.chunks.values()) {
@@ -230,6 +428,7 @@ export function buildOrUpdateRegionGraph(state: Readonly<GameState>): RegionGrap
       chunkRefs!.set(cKey, chunk);
       const prevCluster = cached?.graph.clusters.get(cKey);
       const chunkUnchanged =
+        sameCrossings &&
         cached?.graph.areaId === state.currentAreaId &&
         cached?.chunkRefs?.get(cKey) === chunk &&
         prevCluster !== undefined;
@@ -293,25 +492,30 @@ export function buildOrUpdateRegionGraph(state: Readonly<GameState>): RegionGrap
           const midLy = Math.floor((runStart + ly - 1) / 2);
           const midRidA = regionIds[midLy * size + (size - 1)]!;
           const midRidB = eastCluster.regionIds[midLy * size]!;
+          const ax = baseX + size - 1;
+          const bx = baseX + size;
+          const py = baseY + midLy;
           const nodeA: RegionPortalNode = {
-            id: formatNodeId(baseX + size - 1, baseY + midLy, cz, 'boundary'),
+            id: formatNodeId(ax, py, cz, 'boundary'),
             regionKey: formatRegionKey(cx, cy, cz, midRidA),
-            x: baseX + size - 1,
-            y: baseY + midLy,
+            x: ax,
+            y: py,
             z: cz,
             kind: 'boundary'
           };
           const nodeB: RegionPortalNode = {
-            id: formatNodeId(baseX + size, baseY + midLy, cz, 'boundary'),
+            id: formatNodeId(bx, py, cz, 'boundary'),
             regionKey: formatRegionKey(cx + 1, cy, cz, midRidB),
-            x: baseX + size,
-            y: baseY + midLy,
+            x: bx,
+            y: py,
             z: cz,
             kind: 'boundary'
           };
           registerNode(nodeA);
           registerNode(nodeB);
-          addUndirectedEdge(edges, nodeA.id, nodeB.id, REGION_INTER_PORTAL_COST);
+          const borderCost =
+            (getRegionCellTraversalCost(state, ax, py, cz) + getRegionCellTraversalCost(state, bx, py, cz)) / 2;
+          addUndirectedEdge(edges, nodeA.id, nodeB.id, borderCost);
           runStart = -1;
         }
       }
@@ -330,25 +534,30 @@ export function buildOrUpdateRegionGraph(state: Readonly<GameState>): RegionGrap
           const midLx = Math.floor((runStart + lx - 1) / 2);
           const midRidA = regionIds[(size - 1) * size + midLx]!;
           const midRidB = southCluster.regionIds[midLx]!;
+          const px = baseX + midLx;
+          const ay = baseY + size - 1;
+          const by = baseY + size;
           const nodeA: RegionPortalNode = {
-            id: formatNodeId(baseX + midLx, baseY + size - 1, cz, 'boundary'),
+            id: formatNodeId(px, ay, cz, 'boundary'),
             regionKey: formatRegionKey(cx, cy, cz, midRidA),
-            x: baseX + midLx,
-            y: baseY + size - 1,
+            x: px,
+            y: ay,
             z: cz,
             kind: 'boundary'
           };
           const nodeB: RegionPortalNode = {
-            id: formatNodeId(baseX + midLx, baseY + size, cz, 'boundary'),
+            id: formatNodeId(px, by, cz, 'boundary'),
             regionKey: formatRegionKey(cx, cy + 1, cz, midRidB),
-            x: baseX + midLx,
-            y: baseY + size,
+            x: px,
+            y: by,
             z: cz,
             kind: 'boundary'
           };
           registerNode(nodeA);
           registerNode(nodeB);
-          addUndirectedEdge(edges, nodeA.id, nodeB.id, REGION_INTER_PORTAL_COST);
+          const borderCost =
+            (getRegionCellTraversalCost(state, px, ay, cz) + getRegionCellTraversalCost(state, px, by, cz)) / 2;
+          addUndirectedEdge(edges, nodeA.id, nodeB.id, borderCost);
           runStart = -1;
         }
       }
@@ -367,7 +576,6 @@ export function buildOrUpdateRegionGraph(state: Readonly<GameState>): RegionGrap
             const def = getTileDefAt(state, wx, wy, cz);
             if (!def?.verticalLink) continue;
 
-            // Stairs/ladder directly connect (wx, wy, cz+1); ramps connect adjacent upper cells
             if (def.verticalLink === 'ramp') {
               for (const [dx, dy] of REGION_NEIGHBOR_OFFSETS_8) {
                 const ux = wx + dx;
@@ -393,7 +601,10 @@ export function buildOrUpdateRegionGraph(state: Readonly<GameState>): RegionGrap
                 };
                 registerNode(lowNode);
                 registerNode(upNode);
-                addUndirectedEdge(edges, lowNode.id, upNode.id, REGION_INTER_PORTAL_COST);
+                const rampCost =
+                  (getRegionCellTraversalCost(state, wx, wy, cz) + getRegionCellTraversalCost(state, ux, uy, cz + 1)) /
+                  2;
+                addUndirectedEdge(edges, lowNode.id, upNode.id, Math.max(REGION_INTER_PORTAL_COST, rampCost * 1.4));
               }
             } else {
               const ridUpper = upperCluster.regionIds[ly * size + lx] ?? 0;
@@ -420,7 +631,9 @@ export function buildOrUpdateRegionGraph(state: Readonly<GameState>): RegionGrap
               };
               registerNode(lowNode);
               registerNode(upNode);
-              addUndirectedEdge(edges, lowNode.id, upNode.id, REGION_INTER_PORTAL_COST);
+              const vertCost =
+                (getRegionCellTraversalCost(state, wx, wy, cz) + getRegionCellTraversalCost(state, wx, wy, cz + 1)) / 2;
+              addUndirectedEdge(edges, lowNode.id, upNode.id, Math.max(REGION_INTER_PORTAL_COST, vertCost));
             }
           }
         }
@@ -428,14 +641,38 @@ export function buildOrUpdateRegionGraph(state: Readonly<GameState>): RegionGrap
     }
   }
 
-  // Connect all portal nodes sharing the same connected regionKey
-  for (const nodeIds of regionToNodes.values()) {
+  // Connect all portal nodes sharing the same connected regionKey using terrain-cost-weighted intra-cluster Dijkstra
+  for (const [regionKey, nodeIds] of regionToNodes.entries()) {
+    if (nodeIds.length < 2) continue;
+    const colonIdx = regionKey.indexOf(':');
+    const coordsPart = regionKey.slice(0, colonIdx);
+    const regionId = Number(regionKey.slice(colonIdx + 1));
+    const [cxStr, cyStr, czStr] = coordsPart.split(',');
+    const cluster = clusters.get(packWorldCoord3D(Number(cxStr), Number(cyStr), Number(czStr)));
+
     for (let i = 0; i < nodeIds.length; i++) {
       const a = nodes.get(nodeIds[i]!)!;
+      const peers: RegionPortalNode[] = [];
       for (let j = i + 1; j < nodeIds.length; j++) {
-        const b = nodes.get(nodeIds[j]!)!;
-        const cost = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y, (a.z - b.z) * 2));
-        addUndirectedEdge(edges, a.id, b.id, cost);
+        peers.push(nodes.get(nodeIds[j]!)!);
+      }
+      if (cluster && Number.isFinite(regionId)) {
+        const distances = computeIntraClusterPortalDistances(state, cluster, regionId, a, peers);
+        for (const b of peers) {
+          const weighted = distances.get(b.id);
+          const fallbackCost = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y, (a.z - b.z) * 2));
+          addUndirectedEdge(
+            edges,
+            a.id,
+            b.id,
+            weighted !== undefined && Number.isFinite(weighted) ? weighted : fallbackCost
+          );
+        }
+      } else {
+        for (const b of peers) {
+          const cost = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y, (a.z - b.z) * 2));
+          addUndirectedEdge(edges, a.id, b.id, cost);
+        }
       }
     }
   }
@@ -443,6 +680,7 @@ export function buildOrUpdateRegionGraph(state: Readonly<GameState>): RegionGrap
   const graph: RegionGraph = {
     areaId: state.currentAreaId,
     clusterSize,
+    fingerprint,
     nodes,
     edges,
     regionToNodes,
@@ -451,6 +689,7 @@ export function buildOrUpdateRegionGraph(state: Readonly<GameState>): RegionGrap
   regionGraphCache.set(state.currentAreaId, {
     graph,
     mapRef: state.map,
+    fingerprint,
     ...(chunkRefs !== undefined ? { chunkRefs } : {})
   });
   return graph;

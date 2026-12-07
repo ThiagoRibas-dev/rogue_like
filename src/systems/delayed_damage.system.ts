@@ -9,9 +9,11 @@ import {
   ComponentType,
   type DelayedDamageBufferComponent,
   type DelayedDamageHealPriority,
-  type FighterComponent
+  type FighterComponent,
+  type InteractionChain
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { createInteractionChain } from './interaction_provenance.system.ts';
 
 /**
  * Absorbs up to available buffer capacity from `rawHpDamage` into `entityId`'s `DelayedDamageBufferComponent`.
@@ -62,22 +64,30 @@ export function absorbDamageIntoDelayedBuffer(
 /**
  * Applies `healAmount` to `entityId`, splitting healing between `FighterComponent.hp` and
  * `DelayedDamageBufferComponent` according to `priority` (`'hp_first'` or `'buffer_first'`),
- * automatically overflowing unused healing to the secondary target.
+ * automatically overflowing unused healing to the secondary target, and returning causal
+ * `InteractionChain` provenance when healing was applied.
  *
  * @param state Current `GameState`.
  * @param entityId Healed actor `EntityId`.
  * @param healAmount Positive healing amount.
  * @param maxHp Effective maximum HP of the actor.
  * @param priority `'hp_first'` (heal HP then reduce buffer) or `'buffer_first'` (reduce buffer then heal HP).
- * @returns Updated `GameState`, `hpRestored`, and `bufferReduced`.
+ * @param sourceEntityId Optional healing originator EntityId for provenance.
+ * @returns Updated `GameState`, `hpRestored`, `bufferReduced`, and `interaction` provenance.
  */
 export function applyHealingWithDelayedBuffer(
   state: GameState,
   entityId: EntityId,
   healAmount: number,
   maxHp: number,
-  priority?: DelayedDamageHealPriority
-): { readonly state: GameState; readonly hpRestored: number; readonly bufferReduced: number } {
+  priority?: DelayedDamageHealPriority,
+  sourceEntityId?: EntityId
+): {
+  readonly state: GameState;
+  readonly hpRestored: number;
+  readonly bufferReduced: number;
+  readonly interaction?: InteractionChain | undefined;
+} {
   if (healAmount <= 0) {
     return { state, hpRestored: 0, bufferReduced: 0 };
   }
@@ -142,7 +152,23 @@ export function applyHealingWithDelayedBuffer(
     });
   }
 
-  return { state: nextState, hpRestored, bufferReduced };
+  const interaction =
+    hpRestored > 0 || bufferReduced > 0
+      ? createInteractionChain(sourceEntityId ?? entityId, [
+          {
+            kind: 'effect',
+            effectId: 'delayed_damage_buffer_heal',
+            effectKind: 'status'
+          }
+        ])
+      : undefined;
+
+  return {
+    state: nextState,
+    hpRestored,
+    bufferReduced,
+    ...(interaction !== undefined ? { interaction } : {})
+  };
 }
 
 /**

@@ -8,16 +8,19 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { EntityTemplate } from '../../types/campaign/entity.ts';
-import { buildAnatomyEquipmentSlots, type AnatomyBodyPlan } from '../../systems/inventory/equipment_slots.ts';
+import {
+  buildAnatomyEquipmentSlots,
+  resolveSlotAliases,
+  type AnatomyBodyPlan
+} from '../../systems/inventory/equipment_slots.ts';
 
 /** Default inventory slot capacity for spawned actors when no template `inventoryConfig` is specified. */
 export const DEFAULT_ACTOR_INVENTORY_CAPACITY = 30;
 
 /**
  * Initializes an actor's anatomical `EquipmentComponent` and `InventoryComponent`.
- * If `template.equipmentSlots` is specified, it builds flat slots from the template.
- * Otherwise, it resolves `anatomyBodyPlan` (`humanoid_biped`, `quadruped`, `marilith_6arm`, `avian`, `serpentine`)
- * from system content race/archetype registries and constructs anatomical slots with proper `limbGroupId`s.
+ * Priority: `template.equipmentSlotInstances` > `template.equipmentSlots` > `template.bodyPlanId` /
+ * system content `anatomyBodyPlan` resolved via `buildAnatomyEquipmentSlots(bodyPlan, state.campaign)`.
  *
  * @param state GameState.
  * @param entityId Spawned entity ID.
@@ -49,7 +52,21 @@ export function initializeActorEquipmentAndInventory(
     nextState = addComponent(nextState, entityId, inventoryCmp);
   }
 
-  if (template.equipmentSlots) {
+  if (template.equipmentSlotInstances && template.equipmentSlotInstances.length > 0) {
+    const equipmentCmp: EquipmentComponent = {
+      type: ComponentType.Equipment,
+      slots: template.equipmentSlotInstances.map((spec) => ({
+        id: spec.slotId,
+        slotType: spec.slotType,
+        equippedItem: null,
+        ...(spec.limbGroupId !== undefined ? { limbGroupId: spec.limbGroupId } : {}),
+        ...(spec.suppressed !== undefined ? { suppressed: spec.suppressed } : {}),
+        ...(spec.occupiedBySlotId !== undefined ? { occupiedBySlotId: spec.occupiedBySlotId } : {}),
+        ...(spec.lockedByOverlayId !== undefined ? { lockedByOverlayId: spec.lockedByOverlayId } : {})
+      }))
+    };
+    nextState = addComponent(nextState, entityId, equipmentCmp);
+  } else if (template.equipmentSlots) {
     let armIdx = 0;
     let handIdx = 0;
     const equipmentCmp: EquipmentComponent = {
@@ -79,11 +96,14 @@ export function initializeActorEquipmentAndInventory(
     const sysArchetypes = state.campaign.systemContent?.['archetypes'] as
       Record<string, { anatomyBodyPlan?: AnatomyBodyPlan }> | undefined;
     const bodyPlan: AnatomyBodyPlan =
-      sysRaces?.[archetypeKey]?.anatomyBodyPlan ?? sysArchetypes?.[archetypeKey]?.anatomyBodyPlan ?? 'humanoid_biped';
+      template.bodyPlanId ??
+      sysRaces?.[archetypeKey]?.anatomyBodyPlan ??
+      sysArchetypes?.[archetypeKey]?.anatomyBodyPlan ??
+      'humanoid_biped';
 
     const equipmentCmp: EquipmentComponent = {
       type: ComponentType.Equipment,
-      slots: buildAnatomyEquipmentSlots(bodyPlan)
+      slots: buildAnatomyEquipmentSlots(bodyPlan, state.campaign)
     };
     nextState = addComponent(nextState, entityId, equipmentCmp);
   }
@@ -135,6 +155,7 @@ export function equipActorDefaultArmaments(
 
   const spawnedItemIds: EntityId[] = [];
   const updatedSlots = equipment ? equipment.slots.map((s) => ({ ...s })) : [];
+  const aliasRules = resolveSlotAliases(nextState.campaign);
 
   for (const entry of defaultEquipment) {
     if (!state.campaign.items[entry.itemId]) continue;
@@ -155,16 +176,17 @@ export function equipActorDefaultArmaments(
       const targetSlotType = entry.equipSlot;
       let slot = updatedSlots.find((s) => s.equippedItem === null && s.slotType === targetSlotType);
       if (!slot) {
-        slot = updatedSlots.find((s) => {
-          if (s.equippedItem !== null) return false;
-          if (targetSlotType === 'main_hand' || targetSlotType === 'off_hand') {
-            return s.slotType === 'held' || s.slotType === 'hand';
+        const aliasTypes = new Set<string>();
+        for (const rule of Object.values(aliasRules)) {
+          if (rule.requestedType === targetSlotType) {
+            for (const candidateType of rule.matchingSlotTypes) {
+              aliasTypes.add(candidateType);
+            }
           }
-          if (targetSlotType === 'armor' || targetSlotType === 'torso') {
-            return s.slotType === 'torso' || s.slotType === 'body';
-          }
-          return false;
-        });
+        }
+        if (aliasTypes.size > 0) {
+          slot = updatedSlots.find((s) => s.equippedItem === null && aliasTypes.has(s.slotType));
+        }
       }
       if (slot) {
         (slot as { equippedItem: EntityId | null }).equippedItem = itemEntityId;

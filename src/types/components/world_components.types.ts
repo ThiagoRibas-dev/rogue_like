@@ -4,6 +4,7 @@ import type { InteractionChain } from '../interaction_provenance.types.ts';
 import type { Intent } from '../intents/intent.union.ts';
 import type { PhaseBlock } from '../campaign/social.ts';
 import type { TrapCaptureProfile } from '../lifecycle.types.ts';
+import type { VoxelOffset } from '../../utils/footprint_geometry.ts';
 
 export type CardinalFacing = 'north' | 'south' | 'east' | 'west';
 
@@ -23,6 +24,8 @@ export interface PositionComponent {
   readonly sizeRankIndex?: number | undefined;
   readonly canShareTile?: boolean | undefined;
   readonly subTileScale?: number | undefined;
+  /** Optional relative voxel offsets defining an arbitrary non-rectangular/L-shaped/3D footprint. */
+  readonly footprintCells?: ReadonlyArray<VoxelOffset> | undefined;
 }
 
 /**
@@ -246,6 +249,8 @@ export interface FieldComponent {
       }
     | undefined;
   readonly interaction?: InteractionChain | undefined;
+  /** Optional per-field gravity multiplier (`0` = zero-G hover, `< 1` = low-G, `> 1` = high-G). */
+  readonly gravityMultiplier?: number | undefined;
 }
 
 /**
@@ -323,6 +328,14 @@ export interface CrossingComponent {
   readonly anchorTileCoords?: ReadonlyArray<{ readonly x: number; readonly y: number }> | undefined;
   readonly durationTurns?: number | undefined;
   readonly interaction?: InteractionChain | undefined;
+  /** Relative multi-tile span offsets covered by this crossing surface. */
+  readonly spanCells?: ReadonlyArray<VoxelOffset> | undefined;
+  /** Rectangular span width in tiles when `spanCells` is omitted (default `1`). */
+  readonly spanWidth?: number | undefined;
+  /** Rectangular span length in tiles when `spanCells` is omitted (default `1`). */
+  readonly spanLength?: number | undefined;
+  /** Movement cost multiplier when traversing this crossing (default `1`). */
+  readonly traversalCost?: number | undefined;
 }
 
 /**

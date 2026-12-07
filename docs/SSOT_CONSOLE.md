@@ -13,6 +13,7 @@
 - [Core Console: Constants & Protocols (1 files)](#core-console-constants-protocols)
 - [Core Console: Constants & Registries (2 files)](#core-console-constants-registries)
 - [Core Console: Constants & World Chunk Layout (1 files)](#core-console-constants-world-chunk-layout)
+- [Core Console: Core Engine & Loop (1 files)](#core-console-core-engine-loop)
 - [Core Console: ECS & State Management (1 files)](#core-console-ecs-state-management)
 - [Core Console: ECS Systems & Simulation (124 files)](#core-console-ecs-systems-simulation)
 - [Core Console: ECS, Loop, RNG & Loader (52 files)](#core-console-ecs-loop-rng-loader)
@@ -21,8 +22,10 @@
 - [Core Console: Gameplay Systems (8 files)](#core-console-gameplay-systems)
 - [Core Console: Map & Spatial Simulation (1 files)](#core-console-map-spatial-simulation)
 - [Core Console: Map Generation & Director (12 files)](#core-console-map-generation-director)
+- [Core Console: Map Generation & Spatial Access (1 files)](#core-console-map-generation-spatial-access)
 - [Core Console: Map Generation & Spatial Math (2 files)](#core-console-map-generation-spatial-math)
 - [Core Console: Map Generation & Spatial Plane (7 files)](#core-console-map-generation-spatial-plane)
+- [Core Console: Movement & Traversal (1 files)](#core-console-movement-traversal)
 - [Core Console: Narrative, Quests & Social Systems (2 files)](#core-console-narrative-quests-social-systems)
 - [Core Console: Narrative, Triggers & Quests (1 files)](#core-console-narrative-triggers-quests)
 - [Core Console: Persistence & Delta Storage (1 files)](#core-console-persistence-delta-storage)
@@ -37,7 +40,7 @@
 - [Core Console: Types & Schemas (1 files)](#core-console-types-schemas)
 - [Core Console: Types & World Chunk Contracts (1 files)](#core-console-types-world-chunk-contracts)
 - [Core Console: UI & Rendering (1 files)](#core-console-ui-rendering)
-- [Core Console: Utility Helpers (16 files)](#core-console-utility-helpers)
+- [Core Console: Utility Helpers (18 files)](#core-console-utility-helpers)
 - [Core Console: Web Workers & Async Simulation (6 files)](#core-console-web-workers-async-simulation)
 
 ---
@@ -193,6 +196,14 @@
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `src/constants/world_chunk.constants.ts` | `tier1_console` | Named constants for WorldChunk dimensions, streaming ring radii, coordinate bit-packing, SoA bitflags, and delta IndexedDB store metadata. | `DEFAULT_CHUNK_SIZE`, `DEFAULT_ACTIVE_RADIUS_CHUNKS`, `DEFAULT_PREFETCH_RADIUS_CHUNKS`, `DEFAULT_EVICT_RADIUS_CHUNKS`, `CHUNK_FLAG_EXPLORED`, `CHUNK_DIRTY_PERSIST`, `WORLD_CHUNKS_DB_NAME`, `WORLD_CHUNKS_STORE` | **Includes:** Pure constants governing chunk SoA buffers, packing biases, and delta binary storage headers.<br>**Excludes:** Runtime map logic, state mutations, or generator algorithms. | • Do not hardcode chunk dimensions, flag masks, or store identifiers; import from src/constants/world_chunk.constants.ts. |
+
+## Core Console: Core Engine & Loop
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/core/cache_invalidation.ts` | `tier1_console` | Central bulk derived-world cache invalidation SPOC clearing FOV, region graphs, flow fields, and registered exposure caches on area transitions and bulk world time skips. | `registerDerivedWorldCacheClearer`, `invalidateDerivedWorldCaches` | **Includes:** Coordinated clearing of transient derived spatial/navigation/exposure caches and setting fovNeedsUpdate.<br>**Excludes:** Persisted GameState ledger mutation or entity lifecycle processing. | • Never clear individual derived caches ad hoc across bulk time skips; invoke invalidateDerivedWorldCaches. |
 
 ## Core Console: ECS & State Management
 
@@ -494,6 +505,14 @@
 | `src/map/static-parser.ts` | `tier1_console` | Parses a static ASCII map layout into a GameMap. | `ParsedStaticMap`, `parseStaticMap` | **Includes:** Pure implementation and exports for src/map/static-parser.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/map/static-parser.ts. |
 | `src/map/voronoi.ts` | `tier1_console` | Noise factor added to Euclidean distance calculations to create organic, non-linear Voronoi borders. | `applyVoronoiBiomes` | **Includes:** Pure implementation and exports for src/map/voronoi.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/map/voronoi.ts. |
 
+## Core Console: Map Generation & Spatial Access
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/map/map_invalidation.ts` | `tier1_console` | Atomic terrain mutation facade (mutateMapTile / mutateMapTilesBatch) that updates tiles, bumps mapMutationEpoch, flags fovNeedsUpdate, and notifies registered spatial cache invalidation listeners. | `MapTileEdit`, `MapInvalidationEvent`, `MapInvalidationListener`, `registerMapInvalidationListener`, `notifyMapInvalidationListeners`, `mutateMapTile`, `mutateMapTilesBatch` | **Includes:** Map terrain mutation epoch propagation and decoupled listener notification for flow fields, region graphs, and exposure indices.<br>**Excludes:** Direct imports of AI pathfinding or combat exposure modules (maintains acyclic downward dependencies via listener registration). | • Never call setTileIdAt directly in gameplay systems without invalidating derived spatial caches; route through mutateMapTile / mutateMapTilesBatch. |
+
 ## Core Console: Map Generation & Spatial Math
 
 **Modules in this domain:** 2
@@ -516,6 +535,14 @@
 | `src/map/structural_support.ts` | `tier1_console` | Bounded connected-support BFS and structural cave-in collapse physics for excavated multi-Z voxels. | `evaluateStructuralSupport`, `resolveCaveInAroundVoxel` | **Includes:** Overhang support reachability checks, cave-in collapse drops, and crushing damage.<br>**Excludes:** Mining tool checks or workshop crafting. | • Do not bypass resolveCaveInAroundVoxel() when sculpting multi-Z structural supports. |
 | `src/map/tile_palette.ts` | `tier1_console` | Builds deterministic bidirectional flyweight mappings between string campaign tile IDs and Uint16Array indices. | `buildTilePaletteRegistry`, `getTileIdFromPaletteIndex`, `getPaletteIndexForTileId` | **Includes:** Deterministic lexicographic palette construction and index lookup.<br>**Excludes:** Hardcoded tile ID enums or content-specific branching. | • Do not hardcode numeric tile IDs for campaign tiles; resolve via buildTilePaletteRegistry(). |
 | `src/map/world_chunk.ts` | `tier1_console` | Allocates, clones, and binary-serializes/deserializes Structure-of-Arrays (SoA) TypedArray WorldChunks into transferable ArrayBuffers. | `createEmptyWorldChunk`, `cloneWorldChunk`, `serializeWorldChunkToBuffer`, `deserializeWorldChunkFromBuffer` | **Includes:** SoA TypedArray buffer allocation, copy-on-write chunk cloning, and RLCK binary framing.<br>**Excludes:** Biome synthesis, IndexedDB I/O, and entity sleep/wake orchestration. | • Do not serialize WorldChunks as bloated JSON tile arrays; use serializeWorldChunkToBuffer(). |
+
+## Core Console: Movement & Traversal
+
+**Modules in this domain:** 1
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/systems/movement_cost.ts` | `tier1_console` | Canonical terrain traversal cost evaluator and multi-step route cost accumulator honoring tile movementCost, active FieldComponent multipliers, diagonal penalties, and movement speed budgets. | `NORMAL_TERRAIN_STEP_COST`, `DIAGONAL_TERRAIN_STEP_MULTIPLIER`, `TerrainStepCostEntry`, `TerrainCostAccumulator`, `TileMovementCostResult`, `EvaluateTileMovementCostOptions`, `evaluateTileMovementCost`, `createTerrainCostAccumulator`, `accumulateStepTerrainCost`, `accumulateRouteTerrainCost` | **Includes:** Pure tile movement cost resolution and route budget accounting for pathfinding and movement systems.<br>**Excludes:** Direct entity position mutation or intent dispatching. | • Never hardcode tile movementCost lookups or ignore FieldComponent.movementCostMultiplier when computing path costs. |
 
 ## Core Console: Narrative, Quests & Social Systems
 
@@ -767,7 +794,7 @@
 
 ## Core Console: Utility Helpers
 
-**Modules in this domain:** 16
+**Modules in this domain:** 18
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -778,8 +805,10 @@
 | `src/utils/duration.ts` | `tier1_console` | Clock-scale parameterized turn-to-time conversion helpers and monotonic compact/verbose duration UI formatting (Perm, Xd, Xh, Xm, X<turnUnit>). | `TurnDurationScale`, `getTurnsPerMinute`, `getTurnsPerHour`, `getTurnsPerDay`, `formatTurnDurationCompact`, `formatTurnDurationVerbose` | **Includes:** Pure implementation and exports for src/utils/duration.ts.<br>**Excludes:** Ruleset spell duration string parsing or ECS state mutation. | • Do not duplicate or bypass exports from src/utils/duration.ts. |
 | `src/utils/equipment.ts` | `tier1_console` | Shared equipment hand-slot classification, limb-group deduplication, and animated hand-free item helpers. | `HAND_WIELD_SLOT_TYPES`, `AnimatedHandFreeItemShape`, `isHandWieldSlot`, `getSlotLimbGroupKey`, `isItemAnimatedHandFree` | **Includes:** Pure implementation and exports for src/utils/equipment.ts.<br>**Excludes:** Ruleset-specific weapon sizing or damage math. | • Do not duplicate hand-slot predicates or limb-group key resolution outside src/utils/equipment.ts. |
 | `src/utils/faction.ts` | `tier1_console` | Gets the faction relation between two entities. | `getEffectiveStandingBetween`, `getFactionRelation`, `isHostile` | **Includes:** Pure implementation and exports for src/utils/faction.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/utils/faction.ts. |
+| `src/utils/footprint_geometry.ts` | `tier1_console` | Single-Point-of-Contact (SPOC) geometry resolver expanding arbitrary non-rectangular/3D entity footprints and multi-tile crossing spans into discrete occupied voxel coordinates. | `VoxelOffset`, `AbsoluteVoxelCell`, `PositionalFootprintShape`, `CrossingSpanShape`, `rotateFootprintOffsets`, `getRelativeFootprintOffsets`, `getPositionFootprintCells`, `getCrossingRelativeSpanOffsets`, `getCrossingCoveredCells` | **Includes:** Pure discrete 3D footprint and crossing-span coordinate projection and cardinal rotation helpers.<br>**Excludes:** Map tile walkability checks, ECS state mutation, or pathfinding. | • Never expand footprintWidth x footprintHeight loops inline when getPositionFootprintCells handles both rectangular and arbitrary footprintCells. |
 | `src/utils/grid.ts` | `tier1_console` | Converts 2D grid coordinates to a 1D flat array index. | `coordToIndex`, `isInBounds`, `getBresenhamLine` | **Includes:** Pure implementation and exports for src/utils/grid.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/utils/grid.ts. |
 | `src/utils/json-patch.ts` | `tier1_console` | Represents a single JSON Patch operation (RFC 6902 subset). | `PatchOperation`, `applyPatch`, `generateInversePatch` | **Includes:** Pure implementation and exports for src/utils/json-patch.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/utils/json-patch.ts. |
+| `src/utils/material_registry.ts` | `tier1_console` | Unified Tier 1 material lookup registry merging shipped Console defaults with campaign.rules.materials for thermal, durability, structural load, and metallic affinity evaluation. | `DEFAULT_CONSOLE_MATERIALS`, `resolveMaterialRegistry`, `resolveMaterialDefinition`, `isMaterialMetallic` | **Includes:** Declarative material definition merging and metallic/durability/structural property resolution.<br>**Excludes:** Hardcoded ruleset material lists or direct inventory mutations. | • Never branch on hardcoded material ID sets like NON_METAL_SPECIAL_MATERIALS; delegate to isMaterialMetallic and resolveMaterialDefinition. |
 | `src/utils/save_errors.ts` | `tier1_console` | Canonical persistence, save schema version, component validation, and missing-save exception classes. | `IncompatibleSaveVersionError`, `InvalidPersistedComponentError`, `NoLoadableSaveError` | **Includes:** Typed save/chunk/archive error definitions shared cleanly across core, map, and systems without circular dependencies.<br>**Excludes:** Storage serialization or UI dialog rendering. | • Do not throw untyped Error strings for schema version or persistence failures. |
 | `src/utils/sprite_pack.ts` | `tier1_console` | Canonical resolution of ordered shared sprite pack bundles, campaign sheet overrides, catalog indexing, and transient hydration stripping. | `SPRITE_PACKS_DATA_SUBPATH`, `SPRITE_PACK_MANIFEST_FILENAME`, `SPRITE_PACKS_CATALOG_FILENAME`, `DEFAULT_PREFERRED_SPRITE_PACK`, `normalizeSpritePackRef`, `getReferencedSpritePackIds`, `stampSpritePackBasePath`, `resolveEffectiveThemeWithPreference`, `resolveThemeSpriteSheets`, `attachLoadedSpritePacks`, `stripTransientThemeHydration`, `SpriteCatalogEntry`, `collectCatalogSpriteEntries`, `suggestCharacterSprites` | **Includes:** Pure implementation and exports for src/utils/sprite_pack.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not read campaign.theme.spriteSheets directly in renderers or editors when resolveThemeSpriteSheets applies. |
 | `src/utils/stats.ts` | `tier1_console` | Computes the effective combat stats for an entity by delegating to the | `getEffectiveStats` | **Includes:** Pure implementation and exports for src/utils/stats.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/utils/stats.ts. |

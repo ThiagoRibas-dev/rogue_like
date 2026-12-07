@@ -1,7 +1,9 @@
 import { addComponent, createEntity, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
+import { getTileDefAt, isInMapBounds } from '../map/map_accessor.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
+import type { VoxelCoord } from '../types/colony.types.ts';
 import {
   ComponentType,
   type CrossingComponent,
@@ -12,6 +14,12 @@ import {
   type RenderableComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import {
+  getCrossingCoveredCells,
+  getCrossingRelativeSpanOffsets,
+  type VoxelOffset
+} from '../utils/footprint_geometry.ts';
+import { toSpatialKey } from '../utils/grid.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { getEntityMovementModes } from './movement_displacement.ts';
 import { resolveGravityForEntity } from './gravity.system.ts';
@@ -37,8 +45,27 @@ export interface SpawnCrossingParams {
   readonly skillDc?: number | undefined;
   readonly maxWeightLbs?: number | undefined;
   readonly anchorTileCoords?: ReadonlyArray<{ readonly x: number; readonly y: number }> | undefined;
+  readonly spanCells?: ReadonlyArray<VoxelOffset> | undefined;
+  readonly spanWidth?: number | undefined;
+  readonly spanLength?: number | undefined;
+  readonly traversalCost?: number | undefined;
   readonly durationTurns?: number | undefined;
   readonly interaction?: InteractionChain | undefined;
+}
+
+/** Options configuring multi-tile crossing chain connectivity validation. */
+export interface ValidateCrossingChainOptions {
+  readonly maxSteps?: number | undefined;
+  readonly allowDiagonals?: boolean | undefined;
+}
+
+/** Result returned by {@link validateCrossingChain}. */
+export interface CrossingChainValidationResult {
+  readonly connected: boolean;
+  readonly chainEntityIds: ReadonlyArray<EntityId>;
+  readonly brokenAt?: VoxelCoord | undefined;
+  readonly totalCost: number;
+  readonly path: ReadonlyArray<VoxelCoord>;
 }
 
 /**
@@ -88,19 +115,6 @@ export function spawnCrossingEntity(params: SpawnCrossingParams): [GameState, En
 
   const [initialState, entityId] = createEntity(params.state);
   let nextState = initialState;
-  const pos: PositionComponent = {
-    type: ComponentType.Position,
-    x: params.x,
-    y: params.y,
-    ...(z !== 0 ? { z } : {})
-  };
-  const palette = CROSSING_RENDER_PALETTE[params.crossingKind];
-  const render: RenderableComponent = {
-    type: ComponentType.Renderable,
-    glyph: palette.glyph,
-    fg: palette.fg,
-    bg: palette.bg
-  };
   const crossing: CrossingComponent = {
     type: ComponentType.Crossing,
     crossingKind: params.crossingKind,
@@ -108,8 +122,27 @@ export function spawnCrossingEntity(params: SpawnCrossingParams): [GameState, En
     ...(params.skillDc !== undefined ? { skillDc: params.skillDc } : {}),
     ...(params.maxWeightLbs !== undefined ? { maxWeightLbs: params.maxWeightLbs } : {}),
     ...(params.anchorTileCoords !== undefined ? { anchorTileCoords: params.anchorTileCoords } : {}),
+    ...(params.spanCells !== undefined ? { spanCells: params.spanCells } : {}),
+    ...(params.spanWidth !== undefined ? { spanWidth: params.spanWidth } : {}),
+    ...(params.spanLength !== undefined ? { spanLength: params.spanLength } : {}),
+    ...(params.traversalCost !== undefined ? { traversalCost: params.traversalCost } : {}),
     ...(params.durationTurns !== undefined ? { durationTurns: params.durationTurns } : {}),
     ...(params.interaction !== undefined ? { interaction: params.interaction } : {})
+  };
+  const spanOffsets = getCrossingRelativeSpanOffsets(crossing);
+  const pos: PositionComponent = {
+    type: ComponentType.Position,
+    x: params.x,
+    y: params.y,
+    ...(z !== 0 ? { z } : {}),
+    ...(spanOffsets.length > 1 ? { footprintCells: spanOffsets } : {})
+  };
+  const palette = CROSSING_RENDER_PALETTE[params.crossingKind];
+  const render: RenderableComponent = {
+    type: ComponentType.Renderable,
+    glyph: palette.glyph,
+    fg: palette.fg,
+    bg: palette.bg
   };
 
   nextState = addComponent(nextState, entityId, pos);
@@ -144,11 +177,22 @@ export function destroyCrossingEntity(state: GameState, crossingEntityId: Entity
     nextState = addMessage(nextState, reasonMessage, MessageLogCategory.System);
   }
 
-  const occupants = [...getEntitiesAtPosition(nextState, pos.x, pos.y, pos.z ?? 0)];
+  const coveredCells = getCrossingCoveredCells(pos, crossing);
+  const occupantIds = new Set<EntityId>();
+  const occupantDropCoords = new Map<EntityId, { readonly x: number; readonly y: number }>();
+  for (const cell of coveredCells) {
+    for (const occId of getEntitiesAtPosition(nextState, cell.x, cell.y, cell.z)) {
+      if (occId === crossingEntityId) continue;
+      occupantIds.add(occId);
+      if (!occupantDropCoords.has(occId)) {
+        occupantDropCoords.set(occId, { x: cell.x, y: cell.y });
+      }
+    }
+  }
+
   const activeRuleset = getActiveRuleset(nextState);
 
-  for (const occupantId of occupants) {
-    if (occupantId === crossingEntityId) continue;
+  for (const occupantId of occupantIds) {
     const fighter = getComponent(nextState, occupantId, ComponentType.Fighter) as FighterComponent | undefined;
     if (!fighter || fighter.hp <= 0) continue;
 
@@ -163,8 +207,9 @@ export function destroyCrossingEntity(state: GameState, crossingEntityId: Entity
       `The ${crossing.crossingKind.replace(/_/g, ' ')} gives way beneath ${occName}!`,
       MessageLogCategory.CombatHit
     );
+    const dropCoord = occupantDropCoords.get(occupantId) ?? { x: pos.x, y: pos.y };
     if (activeRuleset.onCrossingCollapsedForOccupant) {
-      nextState = activeRuleset.onCrossingCollapsedForOccupant(nextState, occupantId, pos.x, pos.y);
+      nextState = activeRuleset.onCrossingCollapsedForOccupant(nextState, occupantId, dropCoord.x, dropCoord.y);
     }
     nextState = resolveGravityForEntity(nextState, occupantId).state;
   }
@@ -206,4 +251,173 @@ export function advanceCrossingsByTurns(state: GameState, turnsElapsed: number):
  */
 export function processCrossingsTick(state: GameState): GameState {
   return advanceCrossingsByTurns(state, 1);
+}
+
+const DEFAULT_CROSSING_CHAIN_MAX_STEPS = 256;
+const CARDINAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0]
+];
+const DIAGONAL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+  [-1, -1]
+];
+
+function evaluateCrossingChainCell(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+  z: number
+): { readonly traversable: boolean; readonly cost: number; readonly crossingEntityId?: EntityId | undefined } {
+  if (!isInMapBounds(state.map, x, y, z)) {
+    return { traversable: false, cost: Infinity };
+  }
+  const crossingHit = queryCrossingAtPosition(state, x, y, z);
+  const tileDef = getTileDefAt(state, x, y, z);
+  if (crossingHit && tileDef?.isSolidObstacle !== true) {
+    const rawCost = crossingHit.crossing.traversalCost;
+    const cost =
+      rawCost !== undefined && Number.isFinite(rawCost) && rawCost > 0
+        ? rawCost > 10
+          ? rawCost / 100
+          : rawCost
+        : crossingHit.crossing.crossingKind === 'bridge'
+          ? 1
+          : 2;
+    return { traversable: true, cost, crossingEntityId: crossingHit.entityId };
+  }
+  if (tileDef?.walkable === true) {
+    const cost = tileDef.movementCost !== undefined && tileDef.movementCost > 100 ? tileDef.movementCost / 100 : 1;
+    return { traversable: true, cost };
+  }
+  return { traversable: false, cost: Infinity };
+}
+
+/**
+ * Validates continuous crossing / walkable-ground connectivity from `startCoord` to `endCoord`,
+ * tracking every traversed `CrossingComponent` entity ID, cumulative traversal cost, and the first
+ * missing gap coordinate (`brokenAt`) when the crossing chain is broken.
+ *
+ * @param state Current readonly GameState.
+ * @param startCoord Starting 3D coordinate.
+ * @param endCoord Target 3D coordinate.
+ * @param options Optional search cap and diagonal traversal toggle.
+ * @returns Structured {@link CrossingChainValidationResult}.
+ */
+export function validateCrossingChain(
+  state: Readonly<GameState>,
+  startCoord: VoxelCoord,
+  endCoord: VoxelCoord,
+  options?: ValidateCrossingChainOptions
+): CrossingChainValidationResult {
+  const maxSteps = Math.max(1, options?.maxSteps ?? DEFAULT_CROSSING_CHAIN_MAX_STEPS);
+  const offsets = options?.allowDiagonals === true ? [...CARDINAL_OFFSETS, ...DIAGONAL_OFFSETS] : CARDINAL_OFFSETS;
+
+  const startEval = evaluateCrossingChainCell(state, startCoord.x, startCoord.y, startCoord.z);
+  if (!startEval.traversable) {
+    return {
+      connected: false,
+      chainEntityIds: [],
+      brokenAt: startCoord,
+      totalCost: 0,
+      path: []
+    };
+  }
+
+  const startKey = toSpatialKey(startCoord.x, startCoord.y, startCoord.z);
+  const endKey = toSpatialKey(endCoord.x, endCoord.y, endCoord.z);
+  const distByKey = new Map<string, number>([[startKey, 0]]);
+  const parentByKey = new Map<string, string>();
+  const coordByKey = new Map<string, VoxelCoord>([[startKey, startCoord]]);
+  const crossingByKey = new Map<string, EntityId>();
+  if (startEval.crossingEntityId !== undefined) {
+    crossingByKey.set(startKey, startEval.crossingEntityId);
+  }
+
+  const open: Array<{ readonly key: string; readonly coord: VoxelCoord; readonly cost: number }> = [
+    { key: startKey, coord: startCoord, cost: 0 }
+  ];
+  const visited = new Set<string>();
+  let expanded = 0;
+
+  let closestCoord = startCoord;
+  let closestDistToEnd =
+    Math.abs(endCoord.x - startCoord.x) + Math.abs(endCoord.y - startCoord.y) + Math.abs(endCoord.z - startCoord.z);
+
+  while (open.length > 0 && expanded < maxSteps) {
+    open.sort((a, b) => a.cost - b.cost);
+    const cur = open.shift()!;
+    if (visited.has(cur.key)) continue;
+    visited.add(cur.key);
+    expanded += 1;
+
+    const remDist =
+      Math.abs(endCoord.x - cur.coord.x) + Math.abs(endCoord.y - cur.coord.y) + Math.abs(endCoord.z - cur.coord.z);
+    if (remDist < closestDistToEnd) {
+      closestDistToEnd = remDist;
+      closestCoord = cur.coord;
+    }
+
+    if (cur.key === endKey) {
+      const path: VoxelCoord[] = [];
+      const chainSet = new Set<EntityId>();
+      let trace: string | undefined = endKey;
+      while (trace !== undefined) {
+        const c = coordByKey.get(trace);
+        if (c) path.push(c);
+        const cid = crossingByKey.get(trace);
+        if (cid !== undefined) chainSet.add(cid);
+        trace = parentByKey.get(trace);
+      }
+      path.reverse();
+      return {
+        connected: true,
+        chainEntityIds: Array.from(chainSet),
+        totalCost: Math.round(cur.cost * 100) / 100,
+        path
+      };
+    }
+
+    for (const [dx, dy] of offsets) {
+      const nx = cur.coord.x + dx;
+      const ny = cur.coord.y + dy;
+      const nz = cur.coord.z;
+      const nKey = toSpatialKey(nx, ny, nz);
+      if (visited.has(nKey)) continue;
+      const cellEval = evaluateCrossingChainCell(state, nx, ny, nz);
+      if (!cellEval.traversable) continue;
+      const nextCost = cur.cost + cellEval.cost;
+      if (nextCost < (distByKey.get(nKey) ?? Infinity)) {
+        distByKey.set(nKey, nextCost);
+        parentByKey.set(nKey, cur.key);
+        const nCoord: VoxelCoord = { x: nx, y: ny, z: nz };
+        coordByKey.set(nKey, nCoord);
+        if (cellEval.crossingEntityId !== undefined) {
+          crossingByKey.set(nKey, cellEval.crossingEntityId);
+        }
+        open.push({ key: nKey, coord: nCoord, cost: nextCost });
+      }
+    }
+  }
+
+  // Identify the first untraversable cell stepping from `closestCoord` toward `endCoord`.
+  const stepX = Math.sign(endCoord.x - closestCoord.x);
+  const stepY = Math.sign(endCoord.y - closestCoord.y);
+  const brokenAt: VoxelCoord = {
+    x: closestCoord.x + stepX,
+    y: closestCoord.y + stepY,
+    z: closestCoord.z
+  };
+  const partialCrossings = Array.from(new Set(crossingByKey.values()));
+  return {
+    connected: false,
+    chainEntityIds: partialCrossings,
+    brokenAt,
+    totalCost: 0,
+    path: []
+  };
 }

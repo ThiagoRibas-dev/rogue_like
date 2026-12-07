@@ -331,3 +331,144 @@ export function carveRoomsAndPortals(
 
   return { startPos: { x: startX, y: startY }, portals, rooms: parsedRooms, placedEntities: finalPlacedEntities };
 }
+
+/** Canonical ordered stage identifiers for procedural dungeon generation (`M219`). */
+export type GenerationStageId = 'carve_base' | 'carve_rooms_portals' | 'apply_biomes_cull' | 'hot_path_dijkstra';
+
+/** Canonical stage ordering contract enforced by `runDungeonGenerationPipeline` (`M219`). */
+export const DEFAULT_DUNGEON_GENERATION_STAGES: ReadonlyArray<GenerationStageId> = [
+  'carve_base',
+  'carve_rooms_portals',
+  'apply_biomes_cull',
+  'hot_path_dijkstra'
+];
+
+/** Optional stage configuration overrides for `runDungeonGenerationPipeline` (`M219`). */
+export interface GenerationStageConfig {
+  readonly orderedStages?: ReadonlyArray<GenerationStageId> | undefined;
+  readonly waterScatterChanceOverride?: number | undefined;
+  readonly ensurePortalConnectivity?: boolean | undefined;
+}
+
+/** Explicit telemetry and invariant report emitted by `runDungeonGenerationPipeline` (`M219`). */
+export interface StageExecutionReport {
+  readonly executedStages: ReadonlyArray<GenerationStageId>;
+  readonly playableFloorCount: number;
+  readonly portalCount: number;
+  readonly hotPathTileCount: number;
+  readonly allPortalsOnPlayableFloor: boolean;
+}
+
+/** Result of executing the canonical 4-stage procedural map pipeline (`M219`). */
+export interface DungeonGenerationPipelineResult {
+  readonly tiles: Tile[];
+  readonly startPos: { readonly x: number; readonly y: number };
+  readonly portals: ReadonlyArray<{ readonly x: number; readonly y: number; readonly connection: AreaConnection }>;
+  readonly rooms: ReadonlyArray<RoomBounds>;
+  readonly placedEntities: PlacedEntityDef[];
+  readonly hotPathCoords: ReadonlySet<string>;
+  readonly report: StageExecutionReport;
+}
+
+/**
+ * Validates and executes the canonical procedural dungeon generation pipeline in strict stage order
+ * (`carve_base` -> `carve_rooms_portals` -> `apply_biomes_cull` -> `hot_path_dijkstra`), returning
+ * both generated geometry and a verifiable `StageExecutionReport`.
+ *
+ * @param areaDef Area definition being generated.
+ * @param width Map width in tiles.
+ * @param height Map height in tiles.
+ * @param palette Resolved tile palette.
+ * @param rules Campaign map rules.
+ * @param config Optional stage contract overrides.
+ * @returns `DungeonGenerationPipelineResult`.
+ */
+export function runDungeonGenerationPipeline(
+  areaDef: AreaDefinition,
+  width: number,
+  height: number,
+  palette: ResolvedPalette,
+  rules: CampaignData['rules']['map'],
+  config?: GenerationStageConfig
+): DungeonGenerationPipelineResult {
+  const orderedStages = config?.orderedStages ?? DEFAULT_DUNGEON_GENERATION_STAGES;
+  const idxBase = orderedStages.indexOf('carve_base');
+  const idxRooms = orderedStages.indexOf('carve_rooms_portals');
+  const idxBiomes = orderedStages.indexOf('apply_biomes_cull');
+  const idxHotPath = orderedStages.indexOf('hot_path_dijkstra');
+
+  if (idxBase < 0 || idxRooms < 0 || idxBiomes < 0 || idxHotPath < 0) {
+    throw new Error('GenerationStagePipelineContract violation: all four canonical stages must be scheduled.');
+  }
+  if (!(idxBase < idxRooms && idxRooms < idxBiomes && idxBiomes < idxHotPath)) {
+    throw new Error(
+      'GenerationStagePipelineContract violation: stage order must satisfy carve_base < carve_rooms_portals < apply_biomes_cull < hot_path_dijkstra.'
+    );
+  }
+
+  const executedStages: GenerationStageId[] = [];
+  const baseCarve = carveBaseGeometry(areaDef, width, height, palette, rules);
+  executedStages.push('carve_base');
+
+  const portalsResult = carveRoomsAndPortals(areaDef, width, height, palette, baseCarve.tiles, baseCarve.diggerRooms);
+  executedStages.push('carve_rooms_portals');
+
+  const protectedCoords = new Set<string>([`${portalsResult.startPos.x},${portalsResult.startPos.y}`]);
+  for (const p of portalsResult.portals) {
+    protectedCoords.add(`${p.x},${p.y}`);
+  }
+  const rooms = applyBiomesAndCull(
+    areaDef,
+    width,
+    height,
+    palette,
+    baseCarve.tiles,
+    portalsResult.rooms,
+    config?.waterScatterChanceOverride ?? rules.waterScatterChance,
+    protectedCoords
+  );
+  executedStages.push('apply_biomes_cull');
+
+  const hotPathCoords = computeHotPathDijkstra(
+    portalsResult.startPos.x,
+    portalsResult.startPos.y,
+    portalsResult.portals,
+    baseCarve.tiles,
+    width,
+    height,
+    palette,
+    areaDef
+  );
+  executedStages.push('hot_path_dijkstra');
+
+  let playableFloorCount = 0;
+  for (const t of baseCarve.tiles) {
+    if (t.tileId !== palette.wall) {
+      playableFloorCount += 1;
+    }
+  }
+  const allPortalsOnPlayableFloor = portalsResult.portals.every((p) => {
+    const idx = coordToIndex(p.x, p.y, width);
+    return baseCarve.tiles[idx]?.tileId !== palette.wall;
+  });
+
+  if (config?.ensurePortalConnectivity === true && !allPortalsOnPlayableFloor) {
+    throw new Error('GenerationStagePipelineContract violation: portal tile was overwritten with wall geometry.');
+  }
+
+  return {
+    tiles: baseCarve.tiles,
+    startPos: portalsResult.startPos,
+    portals: portalsResult.portals,
+    rooms,
+    placedEntities: portalsResult.placedEntities,
+    hotPathCoords,
+    report: {
+      executedStages,
+      playableFloorCount,
+      portalCount: portalsResult.portals.length,
+      hotPathTileCount: hotPathCoords.size,
+      allPortalsOnPlayableFloor
+    }
+  };
+}

@@ -17,14 +17,24 @@ import { processQuestEvent } from './quest.system.ts';
 import type { ActionResult } from '../types/intents/intent.union.ts';
 import { absorbCurrencyItemGrant, formatCurrency } from './currency.system.ts';
 import {
+  buildAnatomyEquipmentSlots,
+  isEquipmentSlotBlocked,
   processEquipItemIntent,
   processUnequipItemIntent,
-  type AnatomyBodyPlan,
-  buildAnatomyEquipmentSlots
+  type AnatomyBodyPlan
 } from './inventory/equipment_slots.ts';
 
 export type { AnatomyBodyPlan };
 export { processEquipItemIntent, processUnequipItemIntent, buildAnatomyEquipmentSlots };
+
+/** Structured overflow diagnostic emitted whenever granted items cannot fit in inventory and fall to the ground. */
+export interface InventoryOverflowReport {
+  readonly itemId: string;
+  readonly itemName: string;
+  readonly reason: 'slot_capacity' | 'weight_capacity';
+  readonly droppedCount: number;
+  readonly droppedAt?: { readonly x: number; readonly y: number; readonly z: number } | undefined;
+}
 
 /** Default maximum carry weight (lbs) when neither campaign nor ruleset declares a weight limit (`100`). */
 const DEFAULT_MAX_CARRY_WEIGHT_LBS = 100;
@@ -90,7 +100,7 @@ export function evaluateInventoryCapacity(
   let carrySlotBonus = 0;
   let carryWeightBonusLbs = 0;
   for (const slot of equipment?.slots ?? []) {
-    if (slot.equippedItem === null || slot.suppressed === true) continue;
+    if (slot.equippedItem === null || isEquipmentSlotBlocked(slot)) continue;
     const item = getComponent(state, slot.equippedItem, ComponentType.Item);
     const def = item ? state.campaign.items[item.itemId] : undefined;
     carrySlotBonus += def?.equippable?.carryBonus ?? 0;
@@ -331,6 +341,7 @@ export function grantItemToActorInventory(
   readonly absorbedCurrencyFormatted?: string | undefined;
   readonly itemName: string;
   readonly grantedItemEntityIds: ReadonlyArray<EntityId>;
+  readonly overflowReport?: InventoryOverflowReport | undefined;
 } {
   const safeCount = Math.max(0, Math.floor(count));
   const itemDef = state.campaign.items[itemId];
@@ -361,10 +372,13 @@ export function grantItemToActorInventory(
   const pos = getComponent(nextState, recipientId, ComponentType.Position) as PositionComponent | undefined;
   const px = pos?.x ?? 0;
   const py = pos?.y ?? 0;
+  const pz = pos?.z ?? 0;
 
   const currentInventoryItems = inventory ? [...inventory.items] : [];
   const grantedItemEntityIds: EntityId[] = [];
   let droppedOnGround = false;
+  let droppedCount = 0;
+  let overflowReason: 'slot_capacity' | 'weight_capacity' = 'slot_capacity';
 
   for (let i = 0; i < safeCount; i++) {
     const capState = inventory
@@ -372,7 +386,7 @@ export function grantItemToActorInventory(
       : nextState;
     const capCheck = inventory
       ? evaluateInventoryCapacity(capState, recipientId, { itemDelta: 1, weightDeltaLbs: itemDef.weight ?? 0 })
-      : { canAccept: false };
+      : { canAccept: false, rejectionReason: 'over_slots' as const };
     let itemEntityId: EntityId;
     [nextState, itemEntityId] = spawnItem(nextState, itemId, px, py);
     grantedItemEntityIds.push(itemEntityId);
@@ -381,6 +395,10 @@ export function grantItemToActorInventory(
       currentInventoryItems.push(itemEntityId);
     } else {
       droppedOnGround = true;
+      droppedCount += 1;
+      if (capCheck.rejectionReason === 'over_weight') {
+        overflowReason = 'weight_capacity';
+      }
     }
   }
 
@@ -392,7 +410,46 @@ export function grantItemToActorInventory(
     nextState = processQuestEvent(nextState, 'gather', itemId, safeCount);
   }
 
-  return { state: nextState, droppedOnGround, itemName, grantedItemEntityIds };
+  let overflowReport: InventoryOverflowReport | undefined;
+  if (droppedOnGround && droppedCount > 0) {
+    overflowReport = {
+      itemId,
+      itemName,
+      reason: overflowReason,
+      droppedCount,
+      ...(pos !== undefined ? { droppedAt: { x: px, y: py, z: pz } } : {})
+    };
+    const recipientName = isPlayer ? 'Your' : `${resolveEntityDisplayName(nextState, recipientId, 'Actor')}'s`;
+    const reasonText = overflowReason === 'weight_capacity' ? 'carry weight limit' : 'inventory capacity';
+    const qtyPrefix = droppedCount > 1 ? `${droppedCount}x ` : '';
+    nextState = addMessage(
+      nextState,
+      `${recipientName} ${reasonText} is full; ${qtyPrefix}${itemName} dropped at (${px}, ${py}).`,
+      MessageLogCategory.System
+    );
+    nextState = {
+      ...nextState,
+      events: [
+        ...nextState.events,
+        {
+          type: GameEventType.InventoryOverflow,
+          entityId: recipientId,
+          itemId,
+          itemName,
+          reason: overflowReason,
+          ...(pos !== undefined ? { x: px, y: py, z: pz } : {})
+        }
+      ]
+    };
+  }
+
+  return {
+    state: nextState,
+    droppedOnGround,
+    itemName,
+    grantedItemEntityIds,
+    ...(overflowReport !== undefined ? { overflowReport } : {})
+  };
 }
 
 /**
@@ -408,11 +465,18 @@ export function grantAndEquipItemToActor(
   readonly itemEntityId: EntityId | undefined;
   readonly equipped: boolean;
   readonly droppedOnGround: boolean;
+  readonly overflowReport?: InventoryOverflowReport | undefined;
 } {
   const granted = grantItemToActorInventory(state, recipientId, itemId, 1);
   const itemEntityId = granted.grantedItemEntityIds[0];
   if (granted.droppedOnGround || itemEntityId === undefined) {
-    return { state: granted.state, itemEntityId, equipped: false, droppedOnGround: granted.droppedOnGround };
+    return {
+      state: granted.state,
+      itemEntityId,
+      equipped: false,
+      droppedOnGround: granted.droppedOnGround,
+      ...(granted.overflowReport !== undefined ? { overflowReport: granted.overflowReport } : {})
+    };
   }
   const postInv = getComponent(granted.state, recipientId, ComponentType.Inventory) as InventoryComponent | undefined;
   const itemIdx = postInv ? postInv.items.indexOf(itemEntityId) : -1;

@@ -1,5 +1,8 @@
 import { canTraverseVerticalTiles, getTileDefAt, isInMapBounds, isMultiZMap } from '../map/map_accessor.ts';
+import { registerMapInvalidationListener } from '../map/map_invalidation.ts';
 import { buildOrUpdateRegionGraph, getRegionKeyAt, type RegionGraph } from '../map/region_graph.ts';
+import { evaluateTileMovementCost } from '../systems/movement_cost.ts';
+import type { MovementModes } from '../types/components.types.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import { packWorldCoord3D } from '../utils/grid.ts';
 
@@ -7,12 +10,10 @@ import { packWorldCoord3D } from '../utils/grid.ts';
 export const DEFAULT_FLOW_FIELD_RADIUS = 24;
 
 /** Maximum LRU cached flow fields retained across simultaneous targets/turns. */
-const MAX_FLOW_FIELD_CACHE_ENTRIES = 16;
+const MAX_FLOW_FIELD_CACHE_ENTRIES = 32;
 
 /** Integer fixed-point multiplier used by Dial's bucket Dijkstra queue (`1.0` tile = `10`). */
 const FLOW_COST_SCALE = 10;
-const FLOW_ORTHO_COST = 10;
-const FLOW_DIAG_COST = 14;
 const FLOW_VERTICAL_COST = 10;
 const FLOW_RAMP_COST = 14;
 
@@ -34,15 +35,44 @@ export interface FlowField3D {
   readonly goalY: number;
   readonly goalZ: number;
   readonly radius: number;
+  readonly movementModeKey: string;
+  readonly mapMutationEpoch: number;
   readonly distances: ReadonlyMap<number, number>;
   readonly mapRef: GameState['map'];
 }
 
 const flowFieldCache = new Map<string, FlowField3D>();
 
-function isTileNavigableForFlow(def: ReturnType<typeof getTileDefAt>): boolean {
+registerMapInvalidationListener((event) => {
+  invalidateFlowFieldsForArea(event.areaId);
+});
+
+/**
+ * Formats a deterministic capability signature string for a `MovementModes` profile
+ * so flying, swimming, burrowing, climbing, and walking actors never poison each other's flow fields.
+ */
+export function formatMovementModeSignature(movementModes?: MovementModes | undefined): string {
+  if (!movementModes) return 'land';
+  const fly = movementModes.fly !== undefined && movementModes.fly > 0 ? 1 : 0;
+  const swim = movementModes.swim !== undefined && movementModes.swim > 0 ? 1 : 0;
+  const climb = movementModes.climb !== undefined && movementModes.climb > 0 ? 1 : 0;
+  const burrow = movementModes.burrow !== undefined && movementModes.burrow > 0 ? 1 : 0;
+  if (fly === 0 && swim === 0 && climb === 0 && burrow === 0) return 'land';
+  return `f${fly}s${swim}c${climb}b${burrow}`;
+}
+
+function isTileNavigableForFlow(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+  z: number,
+  movementModes?: MovementModes | undefined
+): boolean {
+  if (!isInMapBounds(state.map, x, y, z)) return false;
+  const def = getTileDefAt(state, x, y, z);
   if (!def || def.isSolidObstacle === true) return false;
-  return def.walkable === true || def.verticalLink !== undefined || def.isClimbable === true;
+  if (def.verticalLink !== undefined || def.isClimbable === true) return true;
+  return evaluateTileMovementCost(state, undefined, x, y, z, movementModes).traversable;
 }
 
 function canStepFlowNeighbor(
@@ -52,17 +82,33 @@ function canStepFlowNeighbor(
   z: number,
   nx: number,
   ny: number,
-  nz: number
+  nz: number,
+  movementModes?: MovementModes | undefined
 ): boolean {
   if (!isInMapBounds(state.map, nx, ny, nz)) return false;
+  if (!isTileNavigableForFlow(state, nx, ny, nz, movementModes)) return false;
+  if (nz === z) {
+    return true;
+  }
+  const canFly = movementModes?.fly !== undefined && movementModes.fly > 0;
   const curDef = getTileDefAt(state, x, y, z);
   const def = getTileDefAt(state, nx, ny, nz);
-  if (!isTileNavigableForFlow(curDef) || !isTileNavigableForFlow(def)) return false;
-  if (nz === z) {
+  if (canFly && (curDef?.isOpenAir === true || def?.isOpenAir === true)) {
     return true;
   }
   // Dijkstra expands outward from goal (x,y,z) to (nx,ny,nz); actors move in reverse (nx,ny,nz) -> (x,y,z)
   return canTraverseVerticalTiles(def, curDef, z - nz);
+}
+
+/**
+ * Invalidates all cached shared 3D Dijkstra flow fields belonging to `areaId`.
+ */
+export function invalidateFlowFieldsForArea(areaId: string): void {
+  for (const [key, entry] of flowFieldCache.entries()) {
+    if (entry.areaId === areaId) {
+      flowFieldCache.delete(key);
+    }
+  }
 }
 
 /**
@@ -74,18 +120,22 @@ export function clearFlowFieldCache(): void {
 
 /**
  * Computes or retrieves a cached shared 3D Dijkstra flow field radiating outward from `(goalX, goalY, goalZ)`.
- * Multiple AI actors targeting the same entity/tile within a turn share this single map cleanly in $O(1)$ per step.
+ * Keyed by `(areaId, goal, radius, movementModeKey, mapMutationEpoch)` and weighted by terrain/crossing
+ * movement costs so flyers, swimmers, climbers, and ground walkers each receive accurate cost-weighted paths.
  */
 export function computeOrGetFlowField(
   state: Readonly<GameState>,
   goalX: number,
   goalY: number,
   goalZ = 0,
-  radius = DEFAULT_FLOW_FIELD_RADIUS
+  radius = DEFAULT_FLOW_FIELD_RADIUS,
+  movementModes?: MovementModes | undefined
 ): FlowField3D {
-  const key = `${state.currentAreaId}:${goalX},${goalY},${goalZ}:${radius}`;
+  const modeKey = formatMovementModeSignature(movementModes);
+  const mapEpoch = state.map.mapMutationEpoch ?? 0;
+  const key = `${state.currentAreaId}|${goalX},${goalY},${goalZ}|r${radius}|m:${modeKey}|e:${mapEpoch}`;
   const cached = flowFieldCache.get(key);
-  if (cached && cached.mapRef === state.map) {
+  if (cached && cached.mapRef === state.map && cached.mapMutationEpoch === mapEpoch) {
     return cached;
   }
 
@@ -122,23 +172,42 @@ export function computeOrGetFlowField(
       if (d > (scaledDist.get(curPacked) ?? Infinity)) continue;
       if (d >= maxScaledDist) continue;
 
-      // 8-way same-level neighbors
+      // 8-way same-level neighbors weighted by terrain & movement mode cost
       for (const [dx, dy] of FLOW_OFFSETS_2D) {
         const nx = cur.x + dx;
         const ny = cur.y + dy;
-        const stepCost = dx !== 0 && dy !== 0 ? FLOW_DIAG_COST : FLOW_ORTHO_COST;
+        if (!canStepFlowNeighbor(state, cur.x, cur.y, cur.z, nx, ny, cur.z, movementModes)) continue;
+        // Actor moves from (nx, ny) -> (cur.x, cur.y); weight by entering (cur.x, cur.y) or (nx, ny) terrain cost
+        const enterEval = evaluateTileMovementCost(state, undefined, cur.x, cur.y, cur.z, movementModes, {
+          isDiagonal: dx !== 0 && dy !== 0
+        });
+        const neighborEval = evaluateTileMovementCost(state, undefined, nx, ny, cur.z, movementModes, {
+          isDiagonal: dx !== 0 && dy !== 0
+        });
+        const rawCost =
+          cur.x === goalX && cur.y === goalY && cur.z === goalZ
+            ? neighborEval.traversable
+              ? neighborEval.cost
+              : dx !== 0 && dy !== 0
+                ? 1.4
+                : 1
+            : enterEval.traversable
+              ? enterEval.cost
+              : dx !== 0 && dy !== 0
+                ? 1.4
+                : 1;
+        const stepCost = Math.max(1, Math.round(rawCost * FLOW_COST_SCALE));
         if (d + stepCost > maxScaledDist) continue;
-        if (!canStepFlowNeighbor(state, cur.x, cur.y, cur.z, nx, ny, cur.z)) continue;
         tryRelax(nx, ny, cur.z, d + stepCost);
       }
 
-      // Vertical transitions via stairs, ladders, or ramps when multi-Z
+      // Vertical transitions via stairs, ladders, ramps, or flight when multi-Z
       if (multiZ) {
         for (const dz of [-1, 1] as const) {
           const nz = cur.z + dz;
           if (
             d + FLOW_VERTICAL_COST <= maxScaledDist &&
-            canStepFlowNeighbor(state, cur.x, cur.y, cur.z, cur.x, cur.y, nz)
+            canStepFlowNeighbor(state, cur.x, cur.y, cur.z, cur.x, cur.y, nz, movementModes)
           ) {
             tryRelax(cur.x, cur.y, nz, d + FLOW_VERTICAL_COST);
           }
@@ -167,6 +236,8 @@ export function computeOrGetFlowField(
     goalY,
     goalZ,
     radius,
+    movementModeKey: modeKey,
+    mapMutationEpoch: mapEpoch,
     distances,
     mapRef: state.map
   };
@@ -191,9 +262,10 @@ export function lookupFlowFieldStep(
   goalX: number,
   goalY: number,
   goalZ: number,
-  isPassable?: (nx: number, ny: number, nz: number) => boolean
+  isPassable?: (nx: number, ny: number, nz: number) => boolean,
+  movementModes?: MovementModes | undefined
 ): { readonly dx: number; readonly dy: number; readonly dz: number } | null {
-  const field = computeOrGetFlowField(state, goalX, goalY, goalZ);
+  const field = computeOrGetFlowField(state, goalX, goalY, goalZ, DEFAULT_FLOW_FIELD_RADIUS, movementModes);
   const curDist = field.distances.get(packWorldCoord3D(fromX, fromY, fromZ)) ?? Infinity;
   let bestScore = curDist;
   let bestStep: { readonly dx: number; readonly dy: number; readonly dz: number } | null = null;
@@ -219,11 +291,12 @@ export function lookupFlowFieldStep(
     const downDef = isInMapBounds(state.map, fromX, fromY, fromZ - 1)
       ? getTileDefAt(state, fromX, fromY, fromZ - 1)
       : undefined;
+    const canFly = movementModes?.fly !== undefined && movementModes.fly > 0;
 
-    if (canTraverseVerticalTiles(curDef, upDef, 1)) {
+    if (canTraverseVerticalTiles(curDef, upDef, 1) || (canFly && upDef?.isOpenAir === true)) {
       tryCandidate(fromX, fromY, fromZ + 1);
     }
-    if (canTraverseVerticalTiles(curDef, downDef, -1)) {
+    if (canTraverseVerticalTiles(curDef, downDef, -1) || (canFly && downDef?.isOpenAir === true)) {
       tryCandidate(fromX, fromY, fromZ - 1);
     }
     for (const [dx, dy] of FLOW_OFFSETS_2D) {

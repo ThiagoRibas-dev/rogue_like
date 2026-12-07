@@ -10,8 +10,10 @@ import {
 } from '../../constants/friendly_fire.constants.ts';
 import { CanonicalMentalBreakKind } from '../../constants/personality.constants.ts';
 import { getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
-import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
+import { getEntitiesAtPosition, getSpatialIndexEpoch } from '../../core/ecs/ecs_spatial.ts';
+import { registerDerivedWorldCacheClearer } from '../../core/cache_invalidation.ts';
 import { getTileDefAt, isInMapBounds } from '../../map/map_accessor.ts';
+import { registerMapInvalidationListener } from '../../map/map_invalidation.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import type { ItemEffectDefinition } from '../../types/campaign.types.ts';
 import {
@@ -27,6 +29,7 @@ import {
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { assertNever } from '../../utils/assert.ts';
 import { getFactionRelation, isHostile } from '../../utils/faction.ts';
+import { getPositionFootprintCells } from '../../utils/footprint_geometry.ts';
 import { getBresenhamLine, getBresenhamLine3D } from '../../utils/grid.ts';
 
 /**
@@ -347,21 +350,110 @@ function collectQueryAffectedTiles(
   return tiles;
 }
 
+/** Pre-indexed living fighter cell buckets for O(1) area friendly-fire exposure queries (`M219`). */
+export interface CachedAreaExposureIndex {
+  readonly cacheKey: string;
+  readonly areaId: string;
+  readonly mapMutationEpoch: number;
+  readonly spatialEpoch: number;
+  readonly fighterCount: number;
+  readonly fightersByCell: ReadonlyMap<string, ReadonlyArray<EntityId>>;
+}
+
+interface CachedAreaExposureIndexSlot {
+  readonly globalVersion: number;
+  readonly areaVersion: number;
+  readonly index: CachedAreaExposureIndex;
+}
+
+const areaExposureIndexCache = new WeakMap<ReadonlyMap<string, ReadonlyArray<EntityId>>, CachedAreaExposureIndexSlot>();
+let globalExposureCacheVersion = 0;
+const areaExposureCacheVersion = new Map<string, number>();
+
 /**
- * Checks whether a candidate entity's footprint overlaps any tile in `tileKeys`.
+ * Clears the cached area exposure index for `areaId` (or all cached areas when omitted).
+ * Automatically subscribed to map tile mutations and bulk derived-world cache invalidations.
  */
-function entityOverlapsTileKeys(pos: PositionComponent, tileKeys: ReadonlySet<string>): boolean {
-  const z = pos.z ?? 0;
-  const fw = pos.footprintWidth ?? 1;
-  const fh = pos.footprintHeight ?? 1;
-  for (let oy = 0; oy < fh; oy++) {
-    for (let ox = 0; ox < fw; ox++) {
-      if (tileKeys.has(`${pos.x + ox},${pos.y + oy},${z}`)) {
-        return true;
+export function invalidateExposureIndexCache(areaId?: string): void {
+  if (areaId === undefined) {
+    globalExposureCacheVersion += 1;
+    areaExposureCacheVersion.clear();
+    return;
+  }
+  areaExposureCacheVersion.set(areaId, (areaExposureCacheVersion.get(areaId) ?? 0) + 1);
+}
+
+registerMapInvalidationListener((event) => {
+  invalidateExposureIndexCache(event.areaId);
+});
+
+registerDerivedWorldCacheClearer(() => {
+  invalidateExposureIndexCache();
+});
+
+/**
+ * Returns (or builds and caches) the living-fighter cell index for the active area scoped by
+ * `state.spatialIndex` identity and keyed by `(currentAreaId, mapMutationEpoch, spatialIndexEpoch, entities.length, livingSignature)`.
+ */
+export function getOrBuildAreaExposureIndex(state: Readonly<GameState>): CachedAreaExposureIndex {
+  const areaId = state.currentAreaId;
+  const mapMutationEpoch = state.map.mapMutationEpoch ?? 0;
+  const spatialEpoch = getSpatialIndexEpoch(state.spatialIndex);
+  let livingSignature = 0;
+  for (const candId of state.entities) {
+    const fighter = getComponent(state, candId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (fighter && fighter.hp > 0) {
+      livingSignature = (livingSignature * 31 + (candId as number)) | 0;
+    }
+  }
+  const cacheKey = `${areaId}|m:${mapMutationEpoch}|s:${spatialEpoch}|n:${state.entities.length}|l:${livingSignature}`;
+  const currentAreaVersion = areaExposureCacheVersion.get(areaId) ?? 0;
+  const cached = areaExposureIndexCache.get(state.spatialIndex);
+  if (
+    cached &&
+    cached.globalVersion === globalExposureCacheVersion &&
+    cached.areaVersion === currentAreaVersion &&
+    cached.index.cacheKey === cacheKey
+  ) {
+    return cached.index;
+  }
+
+  const mutableBuckets = new Map<string, EntityId[]>();
+  let fighterCount = 0;
+  for (const candId of state.entities) {
+    const fighter = getComponent(state, candId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!fighter || fighter.hp <= 0) continue;
+    const pos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
+    if (!pos) continue;
+    fighterCount += 1;
+    const cells = getPositionFootprintCells(pos);
+    for (const cell of cells) {
+      const cellKey = `${cell.x},${cell.y},${cell.z}`;
+      let list = mutableBuckets.get(cellKey);
+      if (!list) {
+        list = [];
+        mutableBuckets.set(cellKey, list);
+      }
+      if (!list.includes(candId)) {
+        list.push(candId);
       }
     }
   }
-  return false;
+
+  const index: CachedAreaExposureIndex = {
+    cacheKey,
+    areaId,
+    mapMutationEpoch,
+    spatialEpoch,
+    fighterCount,
+    fightersByCell: mutableBuckets
+  };
+  areaExposureIndexCache.set(state.spatialIndex, {
+    globalVersion: globalExposureCacheVersion,
+    areaVersion: currentAreaVersion,
+    index
+  });
+  return index;
 }
 
 /**
@@ -444,33 +536,38 @@ export function predictFriendlyFireExposure(
     };
   }
 
-  for (const candId of state.entities) {
-    const fighter = getComponent(state, candId, ComponentType.Fighter) as FighterComponent | undefined;
-    if (!fighter || fighter.hp <= 0) continue;
-    const pos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
-    if (!pos) continue;
-    if (!entityOverlapsTileKeys(pos, tileKeys)) continue;
+  const exposureIndex = getOrBuildAreaExposureIndex(state);
+  const visitedCandidates = new Set<EntityId>();
+  for (const cellKey of tileKeys) {
+    const occupants = exposureIndex.fightersByCell.get(cellKey);
+    if (!occupants) continue;
+    for (const candId of occupants) {
+      if (visitedCandidates.has(candId)) continue;
+      visitedCandidates.add(candId);
+      const fighter = getComponent(state, candId, ComponentType.Fighter) as FighterComponent | undefined;
+      if (!fighter || fighter.hp <= 0) continue;
 
-    const canHarm = canAttackHarmTarget(state, attackerId, candId, query.deliveryKind, {
-      isOffensive,
-      skipAllies: query.skipAllies,
-      isExplicitTarget: query.deliveryKind === AttackDeliveryKind.SingleTarget,
-      allowSelfHit,
-      policyOverride: policy
-    });
-    if (!canHarm) continue;
+      const canHarm = canAttackHarmTarget(state, attackerId, candId, query.deliveryKind, {
+        isOffensive,
+        skipAllies: query.skipAllies,
+        isExplicitTarget: query.deliveryKind === AttackDeliveryKind.SingleTarget,
+        allowSelfHit,
+        policyOverride: policy
+      });
+      if (!canHarm) continue;
 
-    if (candId === attackerId) {
-      hitsSelf = true;
-    } else if (isHostile(state, attackerId, candId)) {
-      hostileIds.push(candId);
-    } else if (
-      hasControllerBond(state, attackerId, candId) ||
-      getFactionRelation(state, attackerId, candId) === 'friendly'
-    ) {
-      allyIds.push(candId);
-    } else {
-      neutralIds.push(candId);
+      if (candId === attackerId) {
+        hitsSelf = true;
+      } else if (isHostile(state, attackerId, candId)) {
+        hostileIds.push(candId);
+      } else if (
+        hasControllerBond(state, attackerId, candId) ||
+        getFactionRelation(state, attackerId, candId) === 'friendly'
+      ) {
+        allyIds.push(candId);
+      } else {
+        neutralIds.push(candId);
+      }
     }
   }
 

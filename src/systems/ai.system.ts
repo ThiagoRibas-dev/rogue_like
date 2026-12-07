@@ -31,9 +31,10 @@ import {
   UtilityConsiderationKind
 } from '../constants/schedule.constants.ts';
 import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { resolveResourcePoolEntry } from '../core/ecs/ecs_lifecycle.ts';
 import { rng } from '../core/rng.ts';
 import type { AIBehaviorFn } from '../types/ai.types.ts';
-import type { AIBehaviorEntry, UtilityConsideration } from '../types/campaign.types.ts';
+import type { AIBehaviorEntry, CampaignData, UtilityConsideration } from '../types/campaign.types.ts';
 import {
   type AIComponent,
   ComponentType,
@@ -70,16 +71,95 @@ const COHESION_SATURATION_ALLIES = 3;
 const RELATIONSHIP_AXIS_SATURATION = 100;
 const BARK_PROBABILITY = 0.25;
 
-const BEHAVIOR_REGISTRY: Record<string, AIBehaviorFn> = {
-  [AIBehaviorKey.Hunt]: huntBehavior,
-  [AIBehaviorKey.Wander]: wanderBehavior,
-  [AIBehaviorKey.Flee]: fleeBehavior,
-  [AIBehaviorKey.Ranged]: rangedBehavior,
-  [AIBehaviorKey.Spell]: spellBehavior,
-  [AIBehaviorKey.Follow]: followBehavior,
-  [AIBehaviorKey.Labor]: laborBehavior,
-  [AIBehaviorKey.Routine]: routineBehavior
-};
+const BEHAVIOR_REGISTRY = new Map<string, AIBehaviorFn>([
+  [AIBehaviorKey.Hunt, huntBehavior],
+  [AIBehaviorKey.Wander, wanderBehavior],
+  [AIBehaviorKey.Flee, fleeBehavior],
+  [AIBehaviorKey.Ranged, rangedBehavior],
+  [AIBehaviorKey.Spell, spellBehavior],
+  [AIBehaviorKey.Follow, followBehavior],
+  [AIBehaviorKey.Labor, laborBehavior],
+  [AIBehaviorKey.Routine, routineBehavior]
+]);
+
+/**
+ * Registers a custom or override AI behavior handler keyed by `behaviorId` (`M219`).
+ *
+ * @param behaviorId Open AI behavior identifier.
+ * @param executor Behavior function returning an `Intent | null`.
+ */
+export function registerAIBehaviorHandler(behaviorId: string, executor: AIBehaviorFn): void {
+  BEHAVIOR_REGISTRY.set(behaviorId, executor);
+}
+
+/**
+ * Resolves an AI behavior executor by `behaviorId`, checking registered handlers first and
+ * supporting declarative `campaign.aiBehaviors` aliases when present.
+ *
+ * @param behaviorId Behavior identifier.
+ * @param campaign Optional CampaignData containing `aiBehaviors`.
+ * @returns Matched `AIBehaviorFn` or `undefined`.
+ */
+export function resolveAIBehaviorHandler(
+  behaviorId: string,
+  campaign?: Readonly<CampaignData>
+): AIBehaviorFn | undefined {
+  const direct = BEHAVIOR_REGISTRY.get(behaviorId);
+  if (direct) return direct;
+  const def = campaign?.aiBehaviors?.[behaviorId];
+  if (def && def.handlerMode === 'built_in') {
+    return BEHAVIOR_REGISTRY.get(def.id);
+  }
+  return undefined;
+}
+
+/** Custom runtime evaluator returning a `[0, 1]` raw score for an open utility consideration kind (`M219`). */
+export type UtilityConsiderationEvaluatorFn = (
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  consideration: Readonly<UtilityConsideration>,
+  ctx: UtilityEvaluationContext
+) => number;
+
+const CUSTOM_UTILITY_CONSIDERATION_EVALUATORS = new Map<string, UtilityConsiderationEvaluatorFn>();
+
+/**
+ * Registers a custom runtime Utility AI consideration evaluator keyed by `kindId` (`M219`).
+ *
+ * @param kindId Consideration input identifier referenced by `UtilityConsideration.kind`.
+ * @param evaluator Function returning a normalized `[0, 1]` score.
+ */
+export function registerUtilityConsiderationEvaluator(
+  kindId: string,
+  evaluator: UtilityConsiderationEvaluatorFn
+): void {
+  CUSTOM_UTILITY_CONSIDERATION_EVALUATORS.set(kindId, evaluator);
+}
+
+/**
+ * Computes the unified baseline utility score for a legacy priority-ordered behavior entry (`M219`).
+ *
+ * @param entry Behavior entry from an AI profile.
+ * @param index Behavior entry index in `profile.behaviors`.
+ * @param totalBehaviors Total number of behaviors in the profile.
+ * @param campaign Optional CampaignData for `aiBehaviors[id].defaultUtilityWeight`.
+ * @returns Numeric baseline utility score.
+ */
+export function convertLegacyPriorityBehaviorToUtilityScore(
+  entry: Readonly<AIBehaviorEntry>,
+  index: number,
+  totalBehaviors: number,
+  campaign?: Readonly<CampaignData>
+): number {
+  if (entry.utilityWeight !== undefined) {
+    return entry.utilityWeight;
+  }
+  const campaignDefault = campaign?.aiBehaviors?.[entry.behaviorId]?.defaultUtilityWeight;
+  if (campaignDefault !== undefined) {
+    return campaignDefault;
+  }
+  return (totalBehaviors - index) * UTILITY_LEGACY_PRIORITY_STEP;
+}
 
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -130,7 +210,7 @@ export function evaluateResponseCurve(
   return consideration.invert === true ? clamp01(1 - y) : y;
 }
 
-interface UtilityEvaluationContext {
+export interface UtilityEvaluationContext {
   readonly pos: PositionComponent;
   readonly fighter: FighterComponent | undefined;
   readonly memory: MemoryComponent | undefined;
@@ -150,10 +230,72 @@ function evaluateConsiderationInput(
   consideration: Readonly<UtilityConsideration>,
   ctx: UtilityEvaluationContext
 ): number {
-  const kindLiteral: `${UtilityConsiderationKind}` = consideration.kind;
-  const kind: UtilityConsiderationKind = kindLiteral as UtilityConsiderationKind;
+  const customFn = CUSTOM_UTILITY_CONSIDERATION_EVALUATORS.get(consideration.kind);
+  if (customFn) {
+    return clamp01(customFn(state, entityId, consideration, ctx));
+  }
 
-  switch (kind) {
+  const declarativeDef = state.campaign.utilityConsiderations?.[consideration.kind];
+  if (declarativeDef && declarativeDef.evaluatorKind !== 'built_in') {
+    switch (declarativeDef.evaluatorKind) {
+      case 'actor_stat_ratio': {
+        const maxRef = Math.max(1, declarativeDef.maxReference ?? 100);
+        const statKey = declarativeDef.statKey ?? 'hp';
+        if (statKey === 'hp' && ctx.fighter && ctx.fighter.maxHp > 0) {
+          return clamp01(ctx.fighter.hp / ctx.fighter.maxHp);
+        }
+        if (statKey === 'attack' && ctx.fighter) {
+          return clamp01(ctx.fighter.attack / maxRef);
+        }
+        if (statKey === 'defense' && ctx.fighter) {
+          return clamp01(ctx.fighter.defense / maxRef);
+        }
+        if (statKey === 'stress' && ctx.memory) {
+          return clamp01((ctx.memory.stress ?? 0) / maxRef);
+        }
+        return 0;
+      }
+      case 'self_tag_present': {
+        const tag = consideration.tag ?? declarativeDef.tag;
+        if (!tag) return 0;
+        return ctx.tags.includes(tag) || ctx.traits.includes(tag) ? 1 : 0;
+      }
+      case 'target_tag_present': {
+        const tag = consideration.tag ?? declarativeDef.tag;
+        if (!tag) return 0;
+        const radius = Math.max(1, consideration.radius ?? DEFAULT_THREAT_PROXIMITY_RADIUS);
+        const selfZ = ctx.pos.z ?? 0;
+        for (const otherId of state.entities) {
+          if (otherId === entityId) continue;
+          const otherPos = getComponent(state, otherId, ComponentType.Position) as PositionComponent | undefined;
+          if (!otherPos || (otherPos.z ?? 0) !== selfZ) continue;
+          const dist = Math.max(Math.abs(otherPos.x - ctx.pos.x), Math.abs(otherPos.y - ctx.pos.y));
+          if (dist > radius) continue;
+          const otherTags = (getComponent(state, otherId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+          if (otherTags.includes(tag)) return 1;
+        }
+        return 0;
+      }
+      case 'need_value': {
+        const needId = consideration.needId ?? declarativeDef.needId ?? CanonicalNeedKey.Nourishment;
+        const meter = ctx.needs?.needs[needId];
+        if (!meter || meter.max <= 0) return 0;
+        return clamp01(meter.current / meter.max);
+      }
+      case 'resource_pool_ratio': {
+        const poolId = declarativeDef.poolId ?? consideration.tag;
+        if (!poolId) return 0;
+        const resolved = resolveResourcePoolEntry(state, entityId, poolId);
+        if (!resolved || resolved.entry.max <= 0) return 0;
+        return clamp01(resolved.entry.current / resolved.entry.max);
+      }
+      case 'custom_handler':
+      default:
+        return 0;
+    }
+  }
+
+  switch (consideration.kind) {
     case UtilityConsiderationKind.NeedDeficit: {
       const needId = consideration.needId ?? CanonicalNeedKey.Nourishment;
       const meter = ctx.needs?.needs[needId];
@@ -265,7 +407,7 @@ function evaluateConsiderationInput(
       const targetTag =
         consideration.placeTag ??
         ctx.activeBlock?.placeTag ??
-        (ctx.activeBlock ? defaultPlaceTagForActivity(ctx.activeBlock.activityId) : undefined);
+        (ctx.activeBlock ? defaultPlaceTagForActivity(ctx.activeBlock.activityId, state.campaign) : undefined);
       if (!targetTag) return 0;
 
       const radius = Math.max(1, consideration.radius ?? DEFAULT_ALLY_UTILITY_RADIUS);
@@ -301,7 +443,7 @@ function evaluateConsiderationInput(
     }
 
     default:
-      return assertNever(kind);
+      return 0;
   }
 }
 
@@ -323,7 +465,7 @@ function scoreBehaviorEntry(
   const considerations = entry.considerations ?? [];
   const hasUtility =
     considerations.length > 0 || entry.utilityWeight !== undefined || entry.hysteresisBonus !== undefined;
-  const baseScore = entry.utilityWeight ?? (totalBehaviors - index) * UTILITY_LEGACY_PRIORITY_STEP;
+  const baseScore = convertLegacyPriorityBehaviorToUtilityScore(entry, index, totalBehaviors, state.campaign);
 
   const traces: UtilityConsiderationTrace[] = [];
   let considerationsScore = 0;
@@ -446,12 +588,31 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
   const memory = getComponent(state, entityId, ComponentType.Memory) as MemoryComponent | undefined;
   if (memory?.activeMentalBreak && memory.activeMentalBreak.expiresAtTurn > (state.globalTurn ?? 0)) {
     const breakKind = memory.activeMentalBreak.kind;
-    const breakIntent =
-      breakKind === CanonicalMentalBreakKind.Berserk
-        ? huntBehavior(state, entityId, { aggroRadius: MENTAL_BREAK_BERSERK_AGGRO_RADIUS })
-        : breakKind === CanonicalMentalBreakKind.HideInRoom
-          ? fleeBehavior(state, entityId, { threshold: MENTAL_BREAK_HIDE_HP_THRESHOLD })
-          : wanderBehavior(state, entityId, {});
+    const customBreakDef = state.campaign.mentalBreakKinds?.[breakKind];
+    let breakIntent: Intent | null = null;
+    if (customBreakDef?.aiOverrideBehavior) {
+      const overrideHandler = resolveAIBehaviorHandler(customBreakDef.aiOverrideBehavior, state.campaign);
+      if (overrideHandler) {
+        breakIntent = overrideHandler(state, entityId, {
+          ...(customBreakDef.aggroRadiusOverride !== undefined
+            ? { aggroRadius: customBreakDef.aggroRadiusOverride }
+            : {}),
+          ...(customBreakDef.hpThresholdOverride !== undefined ? { threshold: customBreakDef.hpThresholdOverride } : {})
+        });
+      }
+    }
+    if (breakIntent === null) {
+      breakIntent =
+        breakKind === CanonicalMentalBreakKind.Berserk || customBreakDef?.category === 'berserk'
+          ? huntBehavior(state, entityId, {
+              aggroRadius: customBreakDef?.aggroRadiusOverride ?? MENTAL_BREAK_BERSERK_AGGRO_RADIUS
+            })
+          : breakKind === CanonicalMentalBreakKind.HideInRoom || customBreakDef?.category === 'withdraw'
+            ? fleeBehavior(state, entityId, {
+                threshold: customBreakDef?.hpThresholdOverride ?? MENTAL_BREAK_HIDE_HP_THRESHOLD
+              })
+            : wanderBehavior(state, entityId, {});
+    }
     if (breakIntent && canActorPerformIntent(state, breakIntent)) {
       return { intent: breakIntent, state };
     }
@@ -552,7 +713,7 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
       }
     }
 
-    const behaviorFn = BEHAVIOR_REGISTRY[entry.behaviorId];
+    const behaviorFn = resolveAIBehaviorHandler(entry.behaviorId, nextState.campaign);
     if (!behaviorFn) continue;
 
     const effectiveDisposition = resolveActorFriendlyFireDisposition(

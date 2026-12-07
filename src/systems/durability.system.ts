@@ -6,6 +6,7 @@ import { clearFlowFieldCache } from '../ai/flow_field.ts';
 import { clearRegionGraphCache } from '../map/region_graph.ts';
 import { cloneWorldChunk } from '../map/world_chunk.ts';
 import { packWorldCoord3D, worldToChunkCoord } from '../utils/grid.ts';
+import { resolveMaterialDefinition } from '../utils/material_registry.ts';
 import { rng } from '../core/rng.ts';
 import type { DurabilityConfig } from '../types/campaign/meta.ts';
 import {
@@ -150,23 +151,83 @@ export function syncStructuralDoorState(
   };
 }
 
+/** Supported durability tool role categories (`M219`). */
+export type DurabilityToolRole = 'repair' | 'hammer' | 'doorSpike' | 'reachProbe';
+
+/**
+ * Resolves declarative item tags accepted for a durability tool role (`repair`, `hammer`,
+ * `doorSpike`, `reachProbe`), merging Console defaults, `rules.durabilityConfig.toolTags`,
+ * and optional material-specific `repairToolTags` from `resolveMaterialDefinition`.
+ *
+ * @param state Readonly GameState.
+ * @param role Tool role identifier.
+ * @param materialId Optional structural material identifier (for material-specific repair tools).
+ * @returns Deduplicated array of acceptable item tags.
+ */
+export function resolveDurabilityToolTags(
+  state: Readonly<GameState>,
+  role: DurabilityToolRole,
+  materialId?: string
+): ReadonlyArray<string> {
+  const defaultTag =
+    role === 'repair'
+      ? REPAIR_TOOL_ITEM_TAG
+      : role === 'hammer'
+        ? HAMMER_TOOL_ITEM_TAG
+        : role === 'doorSpike'
+          ? DOOR_SPIKE_ITEM_TAG
+          : REACH_PROBE_ITEM_TAG;
+  const configured = state.campaign.rules.durabilityConfig?.toolTags?.[role] ?? [];
+  const materialTags =
+    role === 'repair' && materialId ? (resolveMaterialDefinition(state, materialId)?.repairToolTags ?? []) : [];
+  return Array.from(new Set<string>([defaultTag, ...configured, ...materialTags]));
+}
+
 /**
  * Resolves the effective campaign durability configuration from `state.campaign.rules.durabilityConfig`,
- * defaulting all optional combat wear percentages to `0` (`0%`) for baseline SRD fidelity.
+ * applying optional per-category overrides (`categoryOverrides`) and per-material durability modifiers
+ * (`resolveMaterialDefinition(...).durability`), defaulting wear probabilities to `0%`.
  *
  * @param state Current GameState.
+ * @param options Optional `materialId` and `itemCategory` overrides.
  * @returns Effective `DurabilityConfig`.
  */
-export function resolveDurabilityConfig(state: Readonly<GameState>): DurabilityConfig {
+export function resolveDurabilityConfig(
+  state: Readonly<GameState>,
+  options?: { readonly materialId?: string | undefined; readonly itemCategory?: string | undefined }
+): DurabilityConfig {
   const cfg = state.campaign.rules.durabilityConfig;
-  if (!cfg) {
-    return DEFAULT_DURABILITY_CONFIG;
-  }
+  const catOverride = options?.itemCategory ? cfg?.categoryOverrides?.[options.itemCategory] : undefined;
+  const matDurability = options?.materialId
+    ? resolveMaterialDefinition(state, options.materialId)?.durability
+    : undefined;
+  const wearMult = Math.max(0, (catOverride?.wearMultiplier ?? 1) * (matDurability?.wearMultiplier ?? 1));
+
+  const baseFumble =
+    catOverride?.enableFumbleWearChance ??
+    cfg?.enableFumbleWearChance ??
+    DEFAULT_DURABILITY_CONFIG.enableFumbleWearChance;
+  const baseHard =
+    catOverride?.enableHardArmorWearChance ??
+    cfg?.enableHardArmorWearChance ??
+    DEFAULT_DURABILITY_CONFIG.enableHardArmorWearChance;
+  const baseCrit =
+    catOverride?.enableCritArmorWearChance ??
+    cfg?.enableCritArmorWearChance ??
+    DEFAULT_DURABILITY_CONFIG.enableCritArmorWearChance;
+  const baseRepairable =
+    matDurability?.repairable ??
+    catOverride?.ruinedIsRepairable ??
+    cfg?.ruinedIsRepairable ??
+    DEFAULT_DURABILITY_CONFIG.ruinedIsRepairable;
+
   return {
-    enableFumbleWearChance: cfg.enableFumbleWearChance ?? DEFAULT_DURABILITY_CONFIG.enableFumbleWearChance,
-    enableHardArmorWearChance: cfg.enableHardArmorWearChance ?? DEFAULT_DURABILITY_CONFIG.enableHardArmorWearChance,
-    enableCritArmorWearChance: cfg.enableCritArmorWearChance ?? DEFAULT_DURABILITY_CONFIG.enableCritArmorWearChance,
-    ruinedIsRepairable: cfg.ruinedIsRepairable ?? DEFAULT_DURABILITY_CONFIG.ruinedIsRepairable
+    enableFumbleWearChance: Math.max(0, Math.min(1, baseFumble * wearMult)),
+    enableHardArmorWearChance: Math.max(0, Math.min(1, baseHard * wearMult)),
+    enableCritArmorWearChance: Math.max(0, Math.min(1, baseCrit * wearMult)),
+    ruinedIsRepairable: baseRepairable,
+    ...(cfg?.categoryOverrides !== undefined ? { categoryOverrides: cfg.categoryOverrides } : {}),
+    ...(cfg?.toolTags !== undefined ? { toolTags: cfg.toolTags } : {})
   };
 }
 
@@ -250,7 +311,12 @@ export function repairRuinedItem(
     };
   }
 
-  const cfg = resolveDurabilityConfig(state);
+  const targetItemComp = getComponent(state, targetEntityId, ComponentType.Item) as ItemComponent | undefined;
+  const targetItemDef = targetItemComp ? state.campaign.items[targetItemComp.itemId] : undefined;
+  const cfg = resolveDurabilityConfig(state, {
+    materialId: structural.materialTag,
+    itemCategory: targetItemDef?.category
+  });
   if (structural.ruined === true && !cfg.ruinedIsRepairable) {
     return {
       state: addMessage(
@@ -302,7 +368,13 @@ export function evaluateOptInCombatWear(
   trigger: 'fumble' | 'hard_armor_impact' | 'crit_armor_impact',
   forcedRoll?: number
 ): { readonly state: GameState; readonly triggered: boolean } {
-  const cfg = resolveDurabilityConfig(state);
+  const structural = getComponent(state, itemEntityId, ComponentType.Structural) as StructuralComponent | undefined;
+  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+  const itemDef = itemComp ? state.campaign.items[itemComp.itemId] : undefined;
+  const cfg = resolveDurabilityConfig(state, {
+    materialId: structural?.materialTag ?? itemComp?.specialMaterial,
+    itemCategory: itemDef?.category
+  });
   const chance =
     trigger === 'fumble'
       ? cfg.enableFumbleWearChance
@@ -314,7 +386,6 @@ export function evaluateOptInCombatWear(
     return { state, triggered: false };
   }
 
-  const structural = getComponent(state, itemEntityId, ComponentType.Structural) as StructuralComponent | undefined;
   if (!structural || structural.ruined === true) {
     return { state, triggered: false };
   }
@@ -473,8 +544,9 @@ export function spikeDoorWithWedge(
   const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
   const invItems = inv?.items ?? [];
 
+  const spikeTags = resolveDurabilityToolTags(state, 'doorSpike');
   const resolvedSpikeId =
-    spikeItemEntityId ?? invItems.find((id) => itemHasDeclarativeTag(state, id, DOOR_SPIKE_ITEM_TAG));
+    spikeItemEntityId ?? invItems.find((id) => spikeTags.some((tag) => itemHasDeclarativeTag(state, id, tag)));
 
   if (resolvedSpikeId === undefined) {
     return {
@@ -483,7 +555,8 @@ export function spikeDoorWithWedge(
     };
   }
 
-  const hasHammer = invItems.some((id) => itemHasDeclarativeTag(state, id, HAMMER_TOOL_ITEM_TAG));
+  const hammerTags = resolveDurabilityToolTags(state, 'hammer');
+  const hasHammer = invItems.some((id) => hammerTags.some((tag) => itemHasDeclarativeTag(state, id, tag)));
   if (!hasHammer) {
     return {
       state: addMessage(state, 'You need a hammer to drive the iron spike under the door.', MessageLogCategory.System),

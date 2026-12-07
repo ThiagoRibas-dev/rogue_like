@@ -1331,6 +1331,19 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.56 Tier-1 Console Closure — Unified Geometry, Material, Invalidation & Cost-Aware Pathfinding SPOCs (Phase 61, Milestone 219)
+
+1. **Five Canonical Tier-1 Console SPOC Modules**:
+   - **Non-Rectangular Footprints & Multi-Tile Crossings (`src/utils/footprint_geometry.ts`)**: Single projection authority (`getPositionFootprintCells`, `getCrossingCoveredCells`, `rotateFootprintCells`) shared across `ecs_spatial.ts`, `movement_footprint.ts`, `movement_displacement.ts`, `crossing.system.ts` (`validateCrossingChain`), `pathfinding_hpa.ts`, and `friendly_fire.ts`, retaining a zero-allocation `1×1×1` fast path.
+   - **Unified Material Registry (`src/utils/material_registry.ts`)**: Precedence-merged `resolveMaterialDefinition` and `isMaterialMetallic` unifying metal-affinity checks (`religion.system.ts`), durability wear/repair tools (`durability.system.ts`), graded material-aware structural spans (`structural_support.ts`), and bidirectional `MaterialPaletteRegistry` parity (`material_palette.ts`).
+   - **Atomic Map Mutation & Derived Cache Invalidation (`src/map/map_invalidation.ts`, `src/core/cache_invalidation.ts`)**: `mutateMapTile` / `mutateMapTilesBatch` atomically update tile IDs, bump `GameMap.mapMutationEpoch`, set `fovNeedsUpdate: true`, and notify registered listeners (`RegionGraph`, `FlowField`, `areaExposureIndexCache`) without circular imports; `invalidateDerivedWorldCaches` flushes derived caches after bulk time skips and area transitions.
+   - **Cumulative Terrain Cost & Mode-Aware 3D Pathfinding (`src/systems/movement_cost.ts`, `src/map/region_graph.ts`, `src/ai/flow_field.ts`, `src/ai/pathfinding_hpa.ts`)**: `evaluateTileMovementCost` and `accumulateRouteTerrainCost` drive cost-weighted `RegionGraph` edges, movement-mode-keyed Dial's-bucket `FlowField`s, and full `planPath3D` paths with footprint-safe string-pulling smoothing and `RangeError`-guarded `packWorldCoord*` bounds (`src/utils/grid.ts`).
+2. **Deterministic Spatial Indexing, Console Lifecycle & Open Registries (`src/core/ecs/ecs_spatial.ts`, `src/systems/{lifecycle,status-effect,sound}.system.ts`, `src/types/campaign/vocabularies.ts`)**:
+   - `ecs_spatial.ts` tracks pure per-index deterministic epochs via `WeakMap` (`cloneSpatialIndex`, `getSpatialIndexEpoch`) and lazy `8×8` coarse buckets (`queryEntitiesInRadius`) while `friendly_fire.ts` isolates `areaExposureIndexCache` per `spatialIndex` identity.
+   - Console `runActorTurnEnd` owns delayed-damage buffer draining (with `InteractionChain` provenance), status expiry FIFO history (`20`), Console secondary-stage save/dice resolution, strict `CONSOLE_STATUS_KEY` suspension + `unsuspendable` immunity, 3D multi-Z acoustics, per-zone `gravityMultiplier`, infinite procedural macro terrain sampling, `PersistenceService` `visibilitychange`/`pagehide` flushing, and 12 additional open `CampaignData` registries wired through loader, ZIP I/O, and `EditorReferenceKind`.
+
+---
+
 ## 10. Key Design Decisions
 
 > **📋 Key design decisions and their detailed rationale are documented in [DECISIONS.md](./DECISIONS.md).**

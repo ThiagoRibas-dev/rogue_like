@@ -3,6 +3,7 @@ import type { CampaignData } from '../types/campaign.types.ts';
 import { TacticalDoctrineComponentSchema } from '../types/campaign/vocabularies.ts';
 import { ComponentType, type TacticalDoctrineComponent, type WeaponGripMode } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { pruneStatusEffectsMissingRequiredStance } from './status-effect.system.ts';
 
 /**
  * Descriptor for a mutually exclusive stance option in a Tier 1 Console Stance Group.
@@ -276,7 +277,8 @@ export function toggleActorCampaignStance(
 
   const current = getComponent(state, actorId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined;
   const updated = toggleConsoleStanceGroup(current, groupId, stanceId, groupDef.allowDeselect);
-  return addComponent(state, actorId, updated);
+  const nextState = addComponent(state, actorId, updated);
+  return pruneStatusEffectsMissingRequiredStance(nextState, actorId).state;
 }
 
 /** Validation outcome for persisted `TacticalDoctrineComponent` records. */

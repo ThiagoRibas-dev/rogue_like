@@ -19,6 +19,84 @@ export function coordToIndex(x: number, y: number, width: number): number {
   return y * width + x;
 }
 
+/** Inclusive minimum/maximum signed axis value for 2D bit-packed world coordinates (26-bit signed). */
+export const WORLD_COORD_2D_MIN = -COORD_PACK_BIAS;
+export const WORLD_COORD_2D_MAX = COORD_PACK_BIAS - 1;
+
+/** Inclusive minimum/maximum signed X/Y axis value for 3D bit-packed world coordinates (20-bit signed). */
+export const WORLD_COORD_3D_XY_MIN = -COORD3D_XY_BIAS;
+export const WORLD_COORD_3D_XY_MAX = COORD3D_XY_BIAS - 1;
+
+/** Inclusive minimum/maximum signed Z axis value for 3D bit-packed world coordinates (12-bit signed). */
+export const WORLD_COORD_3D_Z_MIN = -COORD3D_Z_BIAS;
+export const WORLD_COORD_3D_Z_MAX = COORD3D_Z_BIAS - 1;
+
+/** Returns true if `(x, y)` are finite integers within the safe 2D bit-packed coordinate range. */
+export function isWorldCoordInRange(x: number, y: number): boolean {
+  return (
+    Number.isFinite(x) &&
+    Number.isFinite(y) &&
+    Number.isInteger(x) &&
+    Number.isInteger(y) &&
+    x >= WORLD_COORD_2D_MIN &&
+    x <= WORLD_COORD_2D_MAX &&
+    y >= WORLD_COORD_2D_MIN &&
+    y <= WORLD_COORD_2D_MAX
+  );
+}
+
+/** Returns true if `(x, y, z)` are finite integers within the safe 3D bit-packed coordinate range. */
+export function isWorldCoord3DInRange(x: number, y: number, z = 0): boolean {
+  return (
+    Number.isFinite(x) &&
+    Number.isFinite(y) &&
+    Number.isFinite(z) &&
+    Number.isInteger(x) &&
+    Number.isInteger(y) &&
+    Number.isInteger(z) &&
+    x >= WORLD_COORD_3D_XY_MIN &&
+    x <= WORLD_COORD_3D_XY_MAX &&
+    y >= WORLD_COORD_3D_XY_MIN &&
+    y <= WORLD_COORD_3D_XY_MAX &&
+    z >= WORLD_COORD_3D_Z_MIN &&
+    z <= WORLD_COORD_3D_Z_MAX
+  );
+}
+
+/** Throws a descriptive `RangeError` if `(x, y)` exceed the safe 2D packed coordinate domain. */
+export function assertWorldCoordInRange(x: number, y: number): void {
+  if (!isWorldCoordInRange(x, y)) {
+    throw new RangeError(
+      `World coordinate (${x}, ${y}) is outside safe 2D packed bounds [${WORLD_COORD_2D_MIN}, ${WORLD_COORD_2D_MAX}].`
+    );
+  }
+}
+
+/** Throws a descriptive `RangeError` if `(x, y, z)` exceed the safe 3D packed coordinate domain. */
+export function assertWorldCoord3DInRange(x: number, y: number, z = 0): void {
+  if (!isWorldCoord3DInRange(x, y, z)) {
+    throw new RangeError(
+      `World coordinate (${x}, ${y}, ${z}) is outside safe 3D packed bounds XY:[${WORLD_COORD_3D_XY_MIN}, ${WORLD_COORD_3D_XY_MAX}] Z:[${WORLD_COORD_3D_Z_MIN}, ${WORLD_COORD_3D_Z_MAX}].`
+    );
+  }
+}
+
+/** Clamps `(x, y, z)` into the safe integer 3D bit-packed coordinate domain. */
+export function clampWorldCoord3D(
+  x: number,
+  y: number,
+  z = 0
+): { readonly x: number; readonly y: number; readonly z: number } {
+  const safeX = Number.isFinite(x) ? Math.trunc(x) : 0;
+  const safeY = Number.isFinite(y) ? Math.trunc(y) : 0;
+  const safeZ = Number.isFinite(z) ? Math.trunc(z) : 0;
+  return {
+    x: Math.max(WORLD_COORD_3D_XY_MIN, Math.min(WORLD_COORD_3D_XY_MAX, safeX)),
+    y: Math.max(WORLD_COORD_3D_XY_MIN, Math.min(WORLD_COORD_3D_XY_MAX, safeY)),
+    z: Math.max(WORLD_COORD_3D_Z_MIN, Math.min(WORLD_COORD_3D_Z_MAX, safeZ))
+  };
+}
+
 /**
  * Packs signed integer `(x, y)` coordinates (+/- 33,554,431 per axis) into a single safe JS integer
  * without string allocations or bounds-width coupling.
@@ -28,6 +106,7 @@ export function coordToIndex(x: number, y: number, width: number): number {
  * @returns Packed numeric world coordinate key.
  */
 export function packWorldCoord(x: number, y: number): number {
+  assertWorldCoordInRange(x, y);
   return (y + COORD_PACK_BIAS) * COORD_PACK_MULTIPLIER + (x + COORD_PACK_BIAS);
 }
 
@@ -102,6 +181,7 @@ export function formatChunkKey(cx: number, cy: number, cz = 0): string {
  * @returns Packed 52-bit integer key.
  */
 export function packWorldCoord3D(x: number, y: number, z = 0): number {
+  assertWorldCoord3DInRange(x, y, z);
   return (z + COORD3D_Z_BIAS) * COORD3D_Z_MULT + (y + COORD3D_XY_BIAS) * COORD3D_Y_MULT + (x + COORD3D_XY_BIAS);
 }
 

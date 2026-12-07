@@ -1,7 +1,9 @@
+import { formatActorResourcePoolKey, formatItemResourcePoolKey } from '../../constants/protocol_keys.constants.ts';
 import {
   ComponentType,
   type ControllerLinkComponent,
   type EquipmentComponent,
+  type InventoryComponent,
   type ItemComponent,
   type PropertyOverlayComponent,
   type ResourcePoolComponent,
@@ -127,11 +129,44 @@ export function tickControllerLinksAndOverlays(state: GameState, elapsedTurns = 
 }
 
 /**
+ * Resolves a resource pool entry on `entityId`, checking the exact `poolId` first and falling back
+ * to canonical Console namespaced keys (`actor:<poolId>` and `item:<entityId>:<poolId>`).
+ *
+ * @param state Readonly GameState.
+ * @param entityId Target actor or item entity ID.
+ * @param poolId Pool identifier (bare or namespaced).
+ * @returns Resolved `{ resolvedKey, entry }` or `undefined`.
+ */
+export function resolveResourcePoolEntry(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  poolId: string
+): { readonly resolvedKey: string; readonly entry: ResourcePoolEntry } | undefined {
+  const poolComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  if (!poolComp) return undefined;
+  const direct = poolComp.pools[poolId];
+  if (direct !== undefined) {
+    return { resolvedKey: poolId, entry: direct };
+  }
+  const actorKey = formatActorResourcePoolKey(poolId);
+  const actorEntry = poolComp.pools[actorKey];
+  if (actorEntry !== undefined) {
+    return { resolvedKey: actorKey, entry: actorEntry };
+  }
+  const itemKey = formatItemResourcePoolKey(entityId, poolId);
+  const itemEntry = poolComp.pools[itemKey];
+  if (itemEntry !== undefined) {
+    return { resolvedKey: itemKey, entry: itemEntry };
+  }
+  return undefined;
+}
+
+/**
  * Consumes charges from a named resource pool on an entity's ResourcePoolComponent.
  *
  * @param state Current GameState.
  * @param entityId Target entity ID.
- * @param poolId Resource pool identifier (e.g. 'rage', 'turn_undead', 'wild_shape', 'ki').
+ * @param poolId Resource pool identifier (bare or namespaced `actor:*` / `item:*`).
  * @param amount Number of charges to expend (default 1).
  * @returns Object with allowed flag and updated GameState.
  */
@@ -142,8 +177,8 @@ export function consumeResourcePool(
   amount = 1
 ): { readonly allowed: boolean; readonly state: GameState } {
   const poolComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
-  const entry = poolComp?.pools[poolId];
-  if (!poolComp || !entry || entry.current < amount) {
+  const resolved = resolveResourcePoolEntry(state, entityId, poolId);
+  if (!poolComp || !resolved || resolved.entry.current < amount) {
     return { allowed: false, state };
   }
 
@@ -151,9 +186,9 @@ export function consumeResourcePool(
     ...poolComp,
     pools: {
       ...poolComp.pools,
-      [poolId]: {
-        ...entry,
-        current: entry.current - amount
+      [resolved.resolvedKey]: {
+        ...resolved.entry,
+        current: resolved.entry.current - amount
       }
     }
   });
@@ -197,4 +232,39 @@ export function refreshResourcePools(state: GameState, entityId: EntityId, cycle
     ...poolComp,
     pools: nextPools
   });
+}
+
+/**
+ * Refreshes all matching resource pools on an actor AND across every item currently carried
+ * in their inventory or equipped in their equipment slots (`M219`).
+ *
+ * @param state Current GameState.
+ * @param entityId Target actor entity ID.
+ * @param cycle Refresh cycle trigger.
+ * @returns Updated GameState.
+ */
+export function refreshActorAndEquipmentResourcePools(
+  state: GameState,
+  entityId: EntityId,
+  cycle: ResourceRefreshCycle
+): GameState {
+  let nextState = refreshResourcePools(state, entityId, cycle);
+
+  const visitedItems = new Set<EntityId>();
+  const inventory = getComponent(nextState, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
+  for (const itemId of inventory?.items ?? []) {
+    visitedItems.add(itemId);
+  }
+  const equipment = getComponent(nextState, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  for (const slot of equipment?.slots ?? []) {
+    if (slot.equippedItem !== null) {
+      visitedItems.add(slot.equippedItem);
+    }
+  }
+
+  for (const itemEntityId of visitedItems) {
+    nextState = refreshResourcePools(nextState, itemEntityId, cycle);
+  }
+
+  return nextState;
 }

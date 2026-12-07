@@ -9,6 +9,7 @@ import {
   isMultiZMap
 } from '../map/map_accessor.ts';
 import { buildOrUpdateRegionGraph, getRegionKeyAt } from '../map/region_graph.ts';
+import { evaluateTileMovementCost } from '../systems/movement_cost.ts';
 import { evaluateTileTraversal, getEntityMovementModes } from '../systems/movement_displacement.ts';
 import {
   getEntitySpatialProfile,
@@ -16,11 +17,12 @@ import {
   SIZE_DIFF_PASS_THROUGH_THRESHOLD
 } from '../systems/movement_footprint.ts';
 import type { VoxelCoord } from '../types/colony.types.ts';
-import { ComponentType, type MovementModes } from '../types/components.types.ts';
+import { ComponentType, type MovementModes, type PositionComponent } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ActorSpatialProfile } from '../types/ruleset.types.ts';
-import { packWorldCoord3D } from '../utils/grid.ts';
-import { lookupFlowFieldStep, resolveHpaIntermediateWaypoint } from './flow_field.ts';
+import type { VoxelOffset } from '../utils/footprint_geometry.ts';
+import { getBresenhamLine3D, packWorldCoord3D } from '../utils/grid.ts';
+import { formatMovementModeSignature, lookupFlowFieldStep, resolveHpaIntermediateWaypoint } from './flow_field.ts';
 
 /** Node search budget for bounded local 3D A* refinement toward a waypoint. */
 const HPA_LOCAL_ASTAR_BUDGET = 900;
@@ -197,10 +199,19 @@ export function computeHierarchicalNextStep(
   goalX: number,
   goalY: number,
   goalZ: number,
-  isPassable: (nx: number, ny: number, nz: number, prevX: number, prevY: number, prevZ: number) => boolean
+  isPassable: (nx: number, ny: number, nz: number, prevX: number, prevY: number, prevZ: number) => boolean,
+  movementModes?: MovementModes | undefined
 ): { readonly dx: number; readonly dy: number; readonly dz: number } | null {
-  const flowStep = lookupFlowFieldStep(state, fromX, fromY, fromZ, goalX, goalY, goalZ, (nx, ny, nz) =>
-    isPassable(nx, ny, nz, fromX, fromY, fromZ)
+  const flowStep = lookupFlowFieldStep(
+    state,
+    fromX,
+    fromY,
+    fromZ,
+    goalX,
+    goalY,
+    goalZ,
+    (nx, ny, nz) => isPassable(nx, ny, nz, fromX, fromY, fromZ),
+    movementModes
   );
   if (flowStep) {
     return flowStep;
@@ -292,15 +303,18 @@ function isActorStepPassable(
   checkActorOccupancy: boolean,
   minZ: number,
   maxZ: number,
-  multiZ: boolean
+  multiZ: boolean,
+  footprintCells?: ReadonlyArray<VoxelOffset> | undefined
 ): boolean {
   if (!isInMapBounds(state.map, x, y, z)) return false;
   if (multiZ && (z < minZ || z > maxZ)) return false;
 
   if (z !== prevZ) {
+    const canFly = movementModes?.fly !== undefined && movementModes.fly > 0;
     const fromDef = getTileDefAt(state, prevX, prevY, prevZ);
     const toDef = getTileDefAt(state, x, y, z);
-    if (!canTraverseVerticalTiles(fromDef, toDef, z - prevZ)) return false;
+    const flyOpenAir = canFly && (fromDef?.isOpenAir === true || toDef?.isOpenAir === true);
+    if (!flyOpenAir && !canTraverseVerticalTiles(fromDef, toDef, z - prevZ)) return false;
     if (checkActorOccupancy && isStepBlockedByOtherActor(state, x, y, z, entityId, selfProfile, profileCache)) {
       return false;
     }
@@ -317,6 +331,23 @@ function isActorStepPassable(
   }
 
   if (stopAdjacent && x === goal.x && y === goal.y && z === goal.z) {
+    return true;
+  }
+
+  if (footprintCells !== undefined && footprintCells.length > 0) {
+    for (const cell of footprintCells) {
+      const tx = x + cell.dx;
+      const ty = y + cell.dy;
+      const tz = z + (cell.dz ?? 0);
+      if (!isInMapBounds(state.map, tx, ty, tz)) return false;
+      const tileDef = getTileDefAt(state, tx, ty, tz);
+      if (!tileDef) return false;
+      const traversal = evaluateTileTraversal(tileDef, movementModes, state, tx, ty, tz);
+      if (traversal.passability !== 'unimpeded' && traversal.passability !== 'difficult') return false;
+      if (checkActorOccupancy && isStepBlockedByOtherActor(state, tx, ty, tz, entityId, selfProfile, profileCache)) {
+        return false;
+      }
+    }
     return true;
   }
 
@@ -368,6 +399,7 @@ export function computeHpaStepForActor(
   const movementModes = getEntityMovementModes(state as GameState, entityId);
   const profileCache = new Map<EntityId, ActorSpatialProfile>();
   const selfProfile = getCachedProfile(state, entityId, profileCache);
+  const posComp = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
   const { minZ, maxZ } = getMapZBounds(state.map);
   const multiZ = isMultiZMap(state.map);
 
@@ -389,10 +421,21 @@ export function computeHpaStepForActor(
       checkActorOccupancy,
       minZ,
       maxZ,
-      multiZ
+      multiZ,
+      posComp?.footprintCells
     );
 
-  const step = computeHierarchicalNextStep(state, from.x, from.y, from.z, goal.x, goal.y, goal.z, isPassable);
+  const step = computeHierarchicalNextStep(
+    state,
+    from.x,
+    from.y,
+    from.z,
+    goal.x,
+    goal.y,
+    goal.z,
+    isPassable,
+    movementModes
+  );
   if (step && (step.dx !== 0 || step.dy !== 0 || step.dz !== 0)) {
     const nx = from.x + step.dx;
     const ny = from.y + step.dy;
@@ -423,4 +466,352 @@ export function computeHpaStepForActor(
   }
 
   return null;
+}
+
+/** Complete cost-accounted, optionally smoothed 3D route returned by {@link planPath3D}. */
+export interface PlannedPath3D {
+  readonly pathId: string;
+  readonly areaId: string;
+  readonly mapMutationEpoch: number;
+  readonly steps: ReadonlyArray<VoxelCoord>;
+  readonly stepCosts: ReadonlyArray<number>;
+  readonly totalCost: number;
+  readonly smoothed: boolean;
+  readonly reachable: boolean;
+  readonly movementModeKey: string;
+}
+
+/** Configuration options for {@link planPath3D}. */
+export interface PlanPath3DOptions {
+  readonly maxExpansions?: number | undefined;
+  readonly smooth?: boolean | undefined;
+  readonly movementBudget?: number | undefined;
+  readonly allowPartial?: boolean | undefined;
+  readonly stopAdjacent?: boolean | undefined;
+  readonly checkActorOccupancy?: boolean | undefined;
+  readonly movementModes?: MovementModes | undefined;
+}
+
+/**
+ * Applies footprint-safe geometric line-of-sight string-pulling over a raw step path.
+ * Only collapses intermediate zig-zag cells when every consecutive voxel step along the straight
+ * 3D Bresenham segment passes `isPassable` (protecting rectangular & non-rectangular footprints
+ * and hard-corner diagonals) without raising total terrain cost.
+ */
+export function smoothPathForFootprint(
+  state: Readonly<GameState>,
+  rawSteps: ReadonlyArray<VoxelCoord>,
+  isPassable: (nx: number, ny: number, nz: number, prevX: number, prevY: number, prevZ: number) => boolean,
+  movementModes?: MovementModes | undefined
+): ReadonlyArray<VoxelCoord> {
+  if (rawSteps.length <= 2) return rawSteps;
+  const smoothed: VoxelCoord[] = [rawSteps[0]!];
+  let anchorIdx = 0;
+
+  while (anchorIdx < rawSteps.length - 1) {
+    const anchor = rawSteps[anchorIdx]!;
+    let bestJumpIdx = anchorIdx + 1;
+    let bestSegment: ReadonlyArray<VoxelCoord> = [rawSteps[anchorIdx + 1]!];
+
+    for (let targetIdx = rawSteps.length - 1; targetIdx > anchorIdx + 1; targetIdx--) {
+      const target = rawSteps[targetIdx]!;
+      if (target.z !== anchor.z) continue;
+      const line = getBresenhamLine3D(anchor.x, anchor.y, anchor.z, target.x, target.y, target.z);
+      if (line.length <= 1) continue;
+
+      let lineValid = true;
+      let lineCost = 0;
+      for (let k = 1; k < line.length; k++) {
+        const prev = line[k - 1]!;
+        const curr = line[k]!;
+        if (Math.abs(curr.x - prev.x) > 1 || Math.abs(curr.y - prev.y) > 1 || curr.z !== prev.z) {
+          lineValid = false;
+          break;
+        }
+        if (!isPassable(curr.x, curr.y, curr.z, prev.x, prev.y, prev.z)) {
+          lineValid = false;
+          break;
+        }
+        const costEval = evaluateTileMovementCost(state, undefined, curr.x, curr.y, curr.z, movementModes, {
+          isDiagonal: curr.x !== prev.x && curr.y !== prev.y
+        });
+        if (!costEval.traversable) {
+          lineValid = false;
+          break;
+        }
+        lineCost += costEval.cost;
+      }
+      if (!lineValid) continue;
+
+      let originalCost = 0;
+      for (let k = anchorIdx + 1; k <= targetIdx; k++) {
+        const prev = rawSteps[k - 1]!;
+        const curr = rawSteps[k]!;
+        const cEval = evaluateTileMovementCost(state, undefined, curr.x, curr.y, curr.z, movementModes, {
+          isDiagonal: curr.x !== prev.x && curr.y !== prev.y
+        });
+        originalCost += cEval.traversable ? cEval.cost : 1;
+      }
+
+      if (lineCost <= originalCost + 1e-6) {
+        bestJumpIdx = targetIdx;
+        bestSegment = line.slice(1);
+        break;
+      }
+    }
+
+    for (const segCell of bestSegment) {
+      smoothed.push(segCell);
+    }
+    anchorIdx = bestJumpIdx;
+  }
+
+  return smoothed;
+}
+
+/**
+ * Plans a full cost-weighted, footprint-safe 3D route from an actor's live `PositionComponent`
+ * to `goal`, returning exact per-step terrain costs, total cost, deterministic `pathId`,
+ * optional line-of-sight smoothing, and optional movement-budget truncation.
+ */
+export function planPath3D(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  goal: VoxelCoord,
+  options?: PlanPath3DOptions
+): PlannedPath3D {
+  const mapEpoch = state.map.mapMutationEpoch ?? 0;
+  const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
+  const movementModes = options?.movementModes ?? getEntityMovementModes(state as GameState, entityId);
+  const movementModeKey = formatMovementModeSignature(movementModes);
+
+  if (!pos) {
+    return {
+      pathId: `${state.currentAreaId}:${entityId}:missing->${goal.x},${goal.y},${goal.z}:e${mapEpoch}:m${movementModeKey}`,
+      areaId: state.currentAreaId,
+      mapMutationEpoch: mapEpoch,
+      steps: [],
+      stepCosts: [],
+      totalCost: 0,
+      smoothed: false,
+      reachable: false,
+      movementModeKey
+    };
+  }
+
+  const from: VoxelCoord = { x: pos.x, y: pos.y, z: pos.z ?? 0 };
+  const pathId = `${state.currentAreaId}:${entityId}:${from.x},${from.y},${from.z}->${goal.x},${goal.y},${goal.z}:e${mapEpoch}:m${movementModeKey}`;
+  const stopAdjacent = options?.stopAdjacent ?? false;
+  const checkActorOccupancy = options?.checkActorOccupancy ?? true;
+  const maxExpansions = Math.max(16, options?.maxExpansions ?? HPA_LOCAL_ASTAR_BUDGET);
+  const shouldSmooth = options?.smooth ?? true;
+
+  const isGoalReached = (coord: VoxelCoord): boolean => {
+    if (stopAdjacent) {
+      return coord.z === goal.z && Math.max(Math.abs(coord.x - goal.x), Math.abs(coord.y - goal.y)) <= 1;
+    }
+    return coord.x === goal.x && coord.y === goal.y && coord.z === goal.z;
+  };
+
+  if (isGoalReached(from)) {
+    return {
+      pathId,
+      areaId: state.currentAreaId,
+      mapMutationEpoch: mapEpoch,
+      steps: [],
+      stepCosts: [],
+      totalCost: 0,
+      smoothed: false,
+      reachable: true,
+      movementModeKey
+    };
+  }
+
+  const profileCache = new Map<EntityId, ActorSpatialProfile>();
+  const selfProfile = getCachedProfile(state, entityId, profileCache);
+  const { minZ, maxZ } = getMapZBounds(state.map);
+  const multiZ = isMultiZMap(state.map);
+
+  const isPassable = (nx: number, ny: number, nz: number, px: number, py: number, pz: number): boolean =>
+    isActorStepPassable(
+      state,
+      nx,
+      ny,
+      nz,
+      px,
+      py,
+      pz,
+      entityId,
+      goal,
+      movementModes,
+      selfProfile,
+      profileCache,
+      stopAdjacent,
+      checkActorOccupancy,
+      minZ,
+      maxZ,
+      multiZ,
+      pos.footprintCells
+    );
+
+  const startKey = packWorldCoord3D(from.x, from.y, from.z);
+  const gScore = new Map<number, number>([[startKey, 0]]);
+  const cameFrom = new Map<number, { readonly key: number; readonly coord: VoxelCoord }>();
+  const coordByKey = new Map<number, VoxelCoord>([[startKey, from]]);
+  const heuristic = (c: VoxelCoord): number => Math.hypot(goal.x - c.x, goal.y - c.y, (goal.z - c.z) * 2);
+
+  const open: Array<{ readonly key: number; readonly coord: VoxelCoord; readonly f: number }> = [
+    { key: startKey, coord: from, f: heuristic(from) }
+  ];
+  const closed = new Set<number>();
+
+  let goalReachedKey: number | undefined;
+  let closestKey = startKey;
+  let closestH = heuristic(from);
+  let expansions = 0;
+
+  while (open.length > 0 && expansions < maxExpansions) {
+    let bestIdx = 0;
+    for (let i = 1; i < open.length; i++) {
+      if (open[i]!.f < open[bestIdx]!.f) bestIdx = i;
+    }
+    const cur = open[bestIdx]!;
+    open[bestIdx] = open[open.length - 1]!;
+    open.pop();
+
+    if (closed.has(cur.key)) continue;
+    closed.add(cur.key);
+    expansions += 1;
+
+    const h = heuristic(cur.coord);
+    if (h < closestH) {
+      closestH = h;
+      closestKey = cur.key;
+    }
+
+    if (isGoalReached(cur.coord)) {
+      goalReachedKey = cur.key;
+      break;
+    }
+
+    const curG = gScore.get(cur.key) ?? Infinity;
+    const neighbors: Array<{ readonly coord: VoxelCoord; readonly isDiagonal: boolean }> = [];
+
+    for (const [dx, dy] of LOCAL_2D_OFFSETS) {
+      neighbors.push({
+        coord: { x: cur.coord.x + dx, y: cur.coord.y + dy, z: cur.coord.z },
+        isDiagonal: dx !== 0 && dy !== 0
+      });
+    }
+
+    if (multiZ) {
+      const curDef = getTileDefAt(state, cur.coord.x, cur.coord.y, cur.coord.z);
+      const canFly = movementModes?.fly !== undefined && movementModes.fly > 0;
+      for (const dz of [-1, 1] as const) {
+        const nz = cur.coord.z + dz;
+        if (nz < minZ || nz > maxZ) continue;
+        if (isInMapBounds(state.map, cur.coord.x, cur.coord.y, nz)) {
+          const nDef = getTileDefAt(state, cur.coord.x, cur.coord.y, nz);
+          if (
+            canFly ||
+            curDef?.verticalLink !== undefined ||
+            nDef?.verticalLink !== undefined ||
+            nDef?.isClimbable === true
+          ) {
+            neighbors.push({ coord: { x: cur.coord.x, y: cur.coord.y, z: nz }, isDiagonal: false });
+          }
+        }
+        for (const [dx, dy] of LOCAL_2D_OFFSETS) {
+          const nx = cur.coord.x + dx;
+          const ny = cur.coord.y + dy;
+          if (!isInMapBounds(state.map, nx, ny, nz)) continue;
+          const nDef = getTileDefAt(state, nx, ny, nz);
+          if (curDef?.verticalLink === 'ramp' || nDef?.verticalLink === 'ramp') {
+            neighbors.push({ coord: { x: nx, y: ny, z: nz }, isDiagonal: true });
+          }
+        }
+      }
+    }
+
+    for (const neighbor of neighbors) {
+      const { coord, isDiagonal } = neighbor;
+      if (!isInMapBounds(state.map, coord.x, coord.y, coord.z)) continue;
+      const nKey = packWorldCoord3D(coord.x, coord.y, coord.z);
+      if (closed.has(nKey)) continue;
+      if (!isPassable(coord.x, coord.y, coord.z, cur.coord.x, cur.coord.y, cur.coord.z)) continue;
+
+      const stepEval = evaluateTileMovementCost(state, entityId, coord.x, coord.y, coord.z, movementModes, {
+        isDiagonal
+      });
+      const stepCost = stepEval.traversable ? stepEval.cost : isDiagonal ? 1.4 : 1;
+      const nextG = curG + stepCost;
+      if (nextG < (gScore.get(nKey) ?? Infinity)) {
+        gScore.set(nKey, nextG);
+        cameFrom.set(nKey, { key: cur.key, coord: cur.coord });
+        coordByKey.set(nKey, coord);
+        open.push({ key: nKey, coord, f: nextG + heuristic(coord) });
+      }
+    }
+  }
+
+  const reachable = goalReachedKey !== undefined;
+  const endKey = reachable ? goalReachedKey : options?.allowPartial === true ? closestKey : undefined;
+  if (endKey === undefined || endKey === startKey) {
+    return {
+      pathId,
+      areaId: state.currentAreaId,
+      mapMutationEpoch: mapEpoch,
+      steps: [],
+      stepCosts: [],
+      totalCost: 0,
+      smoothed: false,
+      reachable,
+      movementModeKey
+    };
+  }
+
+  const fullChain: VoxelCoord[] = [];
+  let traceKey: number | undefined = endKey;
+  while (traceKey !== undefined) {
+    const c = coordByKey.get(traceKey);
+    if (c) fullChain.push(c);
+    if (traceKey === startKey) break;
+    traceKey = cameFrom.get(traceKey)?.key;
+  }
+  fullChain.reverse();
+
+  const finalChain = shouldSmooth ? smoothPathForFootprint(state, fullChain, isPassable, movementModes) : fullChain;
+  const smoothedApplied = shouldSmooth && finalChain.length < fullChain.length;
+
+  const steps: VoxelCoord[] = [];
+  const stepCosts: number[] = [];
+  let totalCost = 0;
+  const budget = options?.movementBudget ?? Infinity;
+
+  for (let i = 1; i < finalChain.length; i++) {
+    const prev = finalChain[i - 1]!;
+    const curr = finalChain[i]!;
+    const stepEval = evaluateTileMovementCost(state, entityId, curr.x, curr.y, curr.z, movementModes, {
+      isDiagonal: curr.x !== prev.x && curr.y !== prev.y
+    });
+    const cost = stepEval.traversable ? stepEval.cost : curr.x !== prev.x && curr.y !== prev.y ? 1.4 : 1;
+    if (Number.isFinite(budget) && totalCost + cost > budget + 1e-6) {
+      break;
+    }
+    steps.push(curr);
+    stepCosts.push(cost);
+    totalCost = Math.round((totalCost + cost) * 100) / 100;
+  }
+
+  return {
+    pathId,
+    areaId: state.currentAreaId,
+    mapMutationEpoch: mapEpoch,
+    steps,
+    stepCosts,
+    totalCost,
+    smoothed: smoothedApplied,
+    reachable,
+    movementModeKey
+  };
 }

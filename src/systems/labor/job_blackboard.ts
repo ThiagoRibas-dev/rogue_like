@@ -14,6 +14,8 @@ export function ensureColonyState(state: GameState): ColonySimulationState {
       workshops: {},
       timedTerrainReverts: [],
       placeAnchors: {},
+      placeAnchorsByArea: {},
+      placeAnchorEpochsByArea: {},
       settlements: {},
       cropPlots: {},
       pastures: {},
@@ -23,23 +25,37 @@ export function ensureColonyState(state: GameState): ColonySimulationState {
 }
 
 /**
- * Returns all indexed `place:*` anchor coordinates for `(areaId, placeTag)` inside `colonyState.placeAnchors`.
+ * Returns all indexed `place:*` anchor coordinates for `(areaId, placeTag)` inside
+ * `colonyState.placeAnchorsByArea` (falling back to legacy `colonyState.placeAnchors`).
  */
 export function getAreaPlaceAnchors(
   state: Readonly<GameState>,
   areaId: string,
   placeTag: string
 ): ReadonlyArray<PlaceAnchorEntry> {
-  return state.colonyState?.placeAnchors?.[areaId]?.[placeTag] ?? [];
+  return (
+    state.colonyState?.placeAnchorsByArea?.[areaId]?.[placeTag] ??
+    state.colonyState?.placeAnchors?.[areaId]?.[placeTag] ??
+    []
+  );
 }
 
 /**
- * Replaces the indexed `place:*` anchor map for `areaId` inside `state.colonyState.placeAnchors`.
+ * Returns the cached `mapMutationEpoch` watermark recorded when `areaId`'s place anchors were last indexed.
+ */
+export function getCachedPlaceAnchorEpoch(state: Readonly<GameState>, areaId: string): number | undefined {
+  return state.colonyState?.placeAnchorEpochsByArea?.[areaId];
+}
+
+/**
+ * Replaces the indexed `place:*` anchor map for `areaId` inside both `placeAnchors` and `placeAnchorsByArea`,
+ * recording `mapMutationEpoch` when provided so repeat visits can reuse the cached anchors without rescanning.
  */
 export function setAreaPlaceAnchorsInColony(
   state: GameState,
   areaId: string,
-  byPlaceTag: Readonly<Record<string, ReadonlyArray<PlaceAnchorEntry>>>
+  byPlaceTag: Readonly<Record<string, ReadonlyArray<PlaceAnchorEntry>>>,
+  mapMutationEpoch?: number
 ): GameState {
   const colony = ensureColonyState(state);
   return {
@@ -49,9 +65,50 @@ export function setAreaPlaceAnchorsInColony(
       placeAnchors: {
         ...(colony.placeAnchors ?? {}),
         [areaId]: byPlaceTag
-      }
+      },
+      placeAnchorsByArea: {
+        ...(colony.placeAnchorsByArea ?? {}),
+        [areaId]: byPlaceTag
+      },
+      ...(mapMutationEpoch !== undefined
+        ? {
+            placeAnchorEpochsByArea: {
+              ...(colony.placeAnchorEpochsByArea ?? {}),
+              [areaId]: mapMutationEpoch
+            }
+          }
+        : {})
     }
   };
+}
+
+/**
+ * Resolves a discoverable `place:*` anchor across all visited areas cached in `colonyState.placeAnchorsByArea`,
+ * prioritizing `preferredAreaId` (or `state.currentAreaId`) before scanning dormant cached areas.
+ */
+export function resolveCrossAreaPlaceAnchor(
+  state: Readonly<GameState>,
+  placeTag: string,
+  preferredAreaId?: string
+): { readonly areaId: string; readonly entry: PlaceAnchorEntry } | undefined {
+  const targetArea = preferredAreaId ?? state.currentAreaId;
+  const preferredEntries = getAreaPlaceAnchors(state, targetArea, placeTag);
+  if (preferredEntries.length > 0 && preferredEntries[0]) {
+    return { areaId: targetArea, entry: preferredEntries[0] };
+  }
+
+  const allByArea = state.colonyState?.placeAnchorsByArea ?? state.colonyState?.placeAnchors;
+  if (!allByArea) return undefined;
+
+  const sortedAreaIds = Object.keys(allByArea).sort();
+  for (const areaId of sortedAreaIds) {
+    if (areaId === targetArea) continue;
+    const entries = allByArea[areaId]?.[placeTag];
+    if (entries && entries.length > 0 && entries[0]) {
+      return { areaId, entry: entries[0] };
+    }
+  }
+  return undefined;
 }
 
 /** Builds a canonical resource lock key for a 3D map voxel inside `areaId`. */

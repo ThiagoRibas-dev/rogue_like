@@ -1,8 +1,9 @@
 import { AttackDeliveryKind } from '../../constants/friendly_fire.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../../constants/protocol_keys.constants.ts';
-import { getComponent, addComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
-import { canAttackHarmTarget } from '../combat/friendly_fire.ts';
+import { queryEntitiesInRadius } from '../../core/ecs/ecs_spatial.ts';
+import type { ItemEffectDefinition } from '../../types/campaign.types.ts';
 import {
   ComponentType,
   type DamageComponent,
@@ -10,10 +11,10 @@ import {
   type TagsComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { getFactionRelation } from '../../utils/faction.ts';
+import { canAttackHarmTarget } from '../combat/friendly_fire.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { applyStatusEffect } from '../status-effect.system.ts';
-import type { ItemEffectDefinition } from '../../types/campaign.types.ts';
-import { getFactionRelation } from '../../utils/faction.ts';
 
 /**
  * Evaluates whether a target entity matches an ItemEffectDefinition's tag and faction filters.
@@ -54,7 +55,43 @@ export function matchesTargetFilters(
 }
 
 /**
- * Resolves a 'damage_nearest' item effect.
+ * Canonical SPOC querying fighter targets within Euclidean `radius` around `userId`
+ * via the bucketed spatial index (`queryEntitiesInRadius`) and filtering strictly through `matchesTargetFilters`.
+ */
+function queryFilteredSpatialFighterTargets(
+  state: GameState,
+  userId: EntityId,
+  radius: number,
+  effectDef: ItemEffectDefinition
+): ReadonlyArray<{ readonly entityId: EntityId; readonly distance: number }> {
+  const userPos = getComponent(state, userId, ComponentType.Position);
+  if (!userPos) return [];
+
+  const candidates = queryEntitiesInRadius(state, userPos.x, userPos.y, userPos.z ?? 0, Math.ceil(radius), {
+    excludeEntityId: userId,
+    maxDz: Math.ceil(radius)
+  });
+
+  const matched: Array<{ readonly entityId: EntityId; readonly distance: number }> = [];
+  for (const id of candidates) {
+    const targetFighter = getComponent(state, id, ComponentType.Fighter);
+    const targetPos = getComponent(state, id, ComponentType.Position);
+    if (!targetFighter || !targetPos) continue;
+    if (!matchesTargetFilters(state, userId, id, effectDef)) continue;
+
+    const dx = targetPos.x - userPos.x;
+    const dy = targetPos.y - userPos.y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist <= radius) {
+      matched.push({ entityId: id, distance: dist });
+    }
+  }
+  matched.sort((a, b) => a.distance - b.distance || a.entityId - b.entityId);
+  return matched;
+}
+
+/**
+ * Resolves a 'damage_nearest' item effect using the spatial index and unified `matchesTargetFilters` SPOC.
  */
 export function resolveDamageNearestEffect(
   state: GameState,
@@ -65,28 +102,14 @@ export function resolveDamageNearestEffect(
   if (!userPos) return state;
 
   const range = effectDef.range ?? 8;
-  let nearestId: EntityId | undefined;
-  let nearestDist = Infinity;
+  const targets = queryFilteredSpatialFighterTargets(state, userId, range, effectDef);
+  const nearest = targets[0];
 
-  for (const id of state.entities) {
-    if (id === userId) continue;
-    const targetFighter = getComponent(state, id, ComponentType.Fighter);
-    const targetPos = getComponent(state, id, ComponentType.Position);
-    if (!targetFighter || !targetPos) continue;
-
-    if (!matchesTargetFilters(state, userId, id, effectDef)) continue;
-
-    const dist = Math.sqrt(Math.pow(targetPos.x - userPos.x, 2) + Math.pow(targetPos.y - userPos.y, 2));
-    if (dist <= range && dist < nearestDist) {
-      nearestDist = dist;
-      nearestId = id;
-    }
-  }
-
-  if (nearestId === undefined) {
+  if (nearest === undefined) {
     return addMessage(state, 'The scroll crackles... but finds no target.', MessageLogCategory.System);
   }
 
+  const nearestId = nearest.entityId;
   const targetFighter = getComponent(state, nearestId, ComponentType.Fighter);
   if (!targetFighter) return state;
 
@@ -115,7 +138,7 @@ export function resolveDamageNearestEffect(
 }
 
 /**
- * Resolves a 'damage_area' PBAoE item effect.
+ * Resolves a 'damage_area' PBAoE item effect using the spatial index and unified `matchesTargetFilters` SPOC.
  */
 export function resolveDamageAreaEffect(
   state: GameState,
@@ -126,17 +149,12 @@ export function resolveDamageAreaEffect(
   if (!userPos) return state;
 
   const radius = effectDef.radius ?? 3;
+  const targets = queryFilteredSpatialFighterTargets(state, userId, radius, effectDef);
   let nextState = state;
   let hitSomeone = false;
 
-  for (const id of state.entities) {
-    if (id === userId) continue;
-    const targetFighter = getComponent(state, id, ComponentType.Fighter);
-    const targetPos = getComponent(state, id, ComponentType.Position);
-    if (!targetFighter || !targetPos) continue;
-
-    if (!matchesTargetFilters(state, userId, id, effectDef)) continue;
-    const skipAllies = effectDef.targetFilters?.factions?.includes('hostile') === true;
+  const skipAllies = effectDef.targetFilters?.factions?.includes('hostile') === true;
+  for (const { entityId: id } of targets) {
     if (
       !canAttackHarmTarget(nextState, userId, id, AttackDeliveryKind.AreaEffect, {
         isOffensive: true,
@@ -147,31 +165,28 @@ export function resolveDamageAreaEffect(
       continue;
     }
 
-    const dist = Math.sqrt(Math.pow(targetPos.x - userPos.x, 2) + Math.pow(targetPos.y - userPos.y, 2));
-    if (dist <= radius) {
-      hitSomeone = true;
-      const targetName = resolveEntityDisplayName(nextState, id, 'target');
-      const msg = effectDef.message.replace('{target}', targetName).replace('{value}', String(effectDef.value));
-      nextState = addMessage(nextState, msg, MessageLogCategory.CombatHit);
+    hitSomeone = true;
+    const targetName = resolveEntityDisplayName(nextState, id, 'target');
+    const msg = effectDef.message.replace('{target}', targetName).replace('{value}', String(effectDef.value));
+    nextState = addMessage(nextState, msg, MessageLogCategory.CombatHit);
 
-      const existingDamageComp = getComponent(nextState, id, ComponentType.Damage) as DamageComponent | undefined;
-      const damageInstance: DamageInstance = {
-        amount: effectDef.value,
-        sourceEntityId: userId,
-        tags: [CONSOLE_EFFECT_TAG.Spell, CONSOLE_EFFECT_TAG.Magic, CONSOLE_EFFECT_TAG.Aoe]
-      };
+    const existingDamageComp = getComponent(nextState, id, ComponentType.Damage) as DamageComponent | undefined;
+    const damageInstance: DamageInstance = {
+      amount: effectDef.value,
+      sourceEntityId: userId,
+      tags: [CONSOLE_EFFECT_TAG.Spell, CONSOLE_EFFECT_TAG.Magic, CONSOLE_EFFECT_TAG.Aoe]
+    };
 
-      if (existingDamageComp) {
-        nextState = addComponent(nextState, id, {
-          ...existingDamageComp,
-          instances: [...existingDamageComp.instances, damageInstance]
-        });
-      } else {
-        nextState = addComponent(nextState, id, {
-          type: ComponentType.Damage,
-          instances: [damageInstance]
-        });
-      }
+    if (existingDamageComp) {
+      nextState = addComponent(nextState, id, {
+        ...existingDamageComp,
+        instances: [...existingDamageComp.instances, damageInstance]
+      });
+    } else {
+      nextState = addComponent(nextState, id, {
+        type: ComponentType.Damage,
+        instances: [damageInstance]
+      });
     }
   }
 
@@ -182,7 +197,7 @@ export function resolveDamageAreaEffect(
 }
 
 /**
- * Resolves an 'apply_status' item effect.
+ * Resolves an 'apply_status' item effect using the unified spatial targeting SPOC when ranged.
  */
 export function resolveApplyStatusEffect(
   state: GameState,
@@ -209,28 +224,12 @@ export function resolveApplyStatusEffect(
     const userPos = getComponent(state, userId, ComponentType.Position);
     if (!userPos) return state;
 
-    let nearestId: EntityId | undefined;
-    let nearestDist = Infinity;
-
-    for (const id of state.entities) {
-      if (id === userId) continue;
-      const targetFighter = getComponent(state, id, ComponentType.Fighter);
-      const targetPos = getComponent(state, id, ComponentType.Position);
-      if (!targetFighter || !targetPos) continue;
-
-      if (!matchesTargetFilters(state, userId, id, effectDef)) continue;
-
-      const dist = Math.sqrt(Math.pow(targetPos.x - userPos.x, 2) + Math.pow(targetPos.y - userPos.y, 2));
-      if (dist <= effectDef.range && dist < nearestDist) {
-        nearestDist = dist;
-        nearestId = id;
-      }
-    }
-
-    if (nearestId === undefined) {
+    const nearest = queryFilteredSpatialFighterTargets(state, userId, effectDef.range, effectDef)[0];
+    if (nearest === undefined) {
       return addMessage(state, 'The magic crackles... but finds no target.', MessageLogCategory.System);
     }
 
+    const nearestId = nearest.entityId;
     const isPlayer = isPlayerEntity(state, nearestId);
     const targetName = isPlayer ? 'You' : resolveEntityDisplayName(state, nearestId, 'target');
     const msg = effectDef.message.replace('{target}', targetName);

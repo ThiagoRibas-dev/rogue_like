@@ -17,7 +17,46 @@ import {
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { queryCrossingAtPosition } from './crossing.system.ts';
+import { queryActiveFieldsAtPosition } from './field.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+
+/** Resolved effective gravity multiplier and its authoritative provenance layer (`M219`). */
+export interface GravityResolution {
+  readonly multiplier: number;
+  readonly source: 'field' | 'tile' | 'area' | 'default';
+}
+
+/**
+ * Resolves the effective gravity multiplier at `(x, y, z)`:
+ * 1. Overlapping active `FieldComponent.gravityMultiplier` (or its `FieldDefinition.gravityMultiplier`)
+ * 2. Underlying `TileDefinition.gravityMultiplier`
+ * 3. Current `AreaDefinition.gravityMultiplier`
+ * 4. Default standard gravity (`1.0`).
+ */
+export function resolveGravityAtCoord(state: Readonly<GameState>, x: number, y: number, z = 0): GravityResolution {
+  const fields = queryActiveFieldsAtPosition(state as GameState, x, y, z);
+  for (const { field } of fields) {
+    if (field.gravityMultiplier !== undefined) {
+      return { multiplier: Math.max(0, field.gravityMultiplier), source: 'field' };
+    }
+    const fieldDef = state.campaign.fields[field.fieldType];
+    if (fieldDef?.gravityMultiplier !== undefined) {
+      return { multiplier: Math.max(0, fieldDef.gravityMultiplier), source: 'field' };
+    }
+  }
+
+  const tileDef = getTileDefAt(state, x, y, z);
+  if (tileDef?.gravityMultiplier !== undefined) {
+    return { multiplier: Math.max(0, tileDef.gravityMultiplier), source: 'tile' };
+  }
+
+  const areaDef = state.campaign.areas[state.currentAreaId];
+  if (areaDef?.gravityMultiplier !== undefined) {
+    return { multiplier: Math.max(0, areaDef.gravityMultiplier), source: 'area' };
+  }
+
+  return { multiplier: 1, source: 'default' };
+}
 
 function resolveGravityMovementModes(state: Readonly<GameState>, entityId: EntityId): MovementModes | undefined {
   const overlay = getComponent(state, entityId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined;
@@ -28,10 +67,10 @@ function resolveGravityMovementModes(state: Readonly<GameState>, entityId: Entit
 }
 
 /**
- * Evaluates whether an entity has physical or magical support preventing gravity from pulling it down from `(x, y, z)`.
+ * Evaluates whether an entity has physical, magical, or zero-G support preventing gravity from pulling it down from `(x, y, z)`.
  *
- * Returns `true` on single-Z maps, at the minimum Z stratum, when flying, when standing on floor/stairs/ladder/ramp
- * or a `CrossingComponent`, or when hovering directly above an opaque solid ceiling block.
+ * Returns `true` on single-Z maps, at the minimum Z stratum, in zero-G zones (`multiplier <= 0`), when flying,
+ * when standing on floor/stairs/ladder/ramp or a `CrossingComponent`, or when hovering directly above an opaque solid ceiling block.
  */
 export function isEntitySupportedAt(
   state: Readonly<GameState>,
@@ -43,6 +82,11 @@ export function isEntitySupportedAt(
   if (!isMultiZMap(state.map)) return true;
   const { minZ } = getMapZBounds(state.map);
   if (z <= minZ) return true;
+
+  const gravity = resolveGravityAtCoord(state, x, y, z);
+  if (gravity.multiplier <= 0) {
+    return true;
+  }
 
   const modes = resolveGravityMovementModes(state, entityId);
   if (modes?.fly !== undefined && modes.fly > 0) {
@@ -91,9 +135,10 @@ export function isEntitySupportedAt(
 
 /**
  * Resolves vertical gravity drop for an entity if its current `(x, y, z)` cell lacks support.
- * Drops step-by-step down through unsupported air/pit cells until landing on a supported Z level
+ * Honors per-zone gravity (`multiplier <= 0` hovers cleanly; `< 1` reduces fall damage; `> 1` amplifies fall damage),
+ * drops step-by-step down through unsupported air/pit cells until landing on a supported Z level
  * (or bedrock `minZ`), then delegates impact resolution to `RulesetContract.onEntityFallLanded`
- * with a generic Console damage fallback.
+ * with a gravity-scaled generic Console damage fallback.
  */
 export function resolveGravityForEntity(
   state: GameState,
@@ -104,6 +149,11 @@ export function resolveGravityForEntity(
 
   const startZ = pos.z ?? 0;
   if (!isMultiZMap(state.map)) {
+    return { state, fellLevels: 0, finalZ: startZ };
+  }
+
+  const startGravity = resolveGravityAtCoord(state, pos.x, pos.y, startZ);
+  if (startGravity.multiplier <= 0) {
     return { state, fellLevels: 0, finalZ: startZ };
   }
 
@@ -141,9 +191,15 @@ export function resolveGravityForEntity(
     nextState = { ...nextState, fovNeedsUpdate: true };
   }
 
+  const landingGravity = resolveGravityAtCoord(nextState, pos.x, pos.y, targetZ);
+  const effectiveMultiplier = landingGravity.source !== 'default' ? landingGravity.multiplier : startGravity.multiplier;
+
   const activeRuleset = getActiveRuleset(nextState);
   if (activeRuleset.onEntityFallLanded) {
-    nextState = activeRuleset.onEntityFallLanded(nextState, entityId, fellLevels, pos.x, pos.y, targetZ);
+    const scaledLevels = Math.max(0, Math.round(fellLevels * effectiveMultiplier));
+    if (scaledLevels > 0) {
+      nextState = activeRuleset.onEntityFallLanded(nextState, entityId, scaledLevels, pos.x, pos.y, targetZ);
+    }
     return { state: nextState, fellLevels, finalZ: targetZ };
   }
 
@@ -155,16 +211,18 @@ export function resolveGravityForEntity(
 
   const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
   if (fighter) {
-    const damageAmount = fellLevels * DEFAULT_FALL_DAMAGE_PER_Z;
-    const existingDamage = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
-    const instance = {
-      amount: damageAmount,
-      tags: ['falling', 'bludgeoning'] as const
-    };
-    nextState = addComponent(nextState, entityId, {
-      type: ComponentType.Damage,
-      instances: existingDamage ? [...existingDamage.instances, instance] : [instance]
-    });
+    const damageAmount = Math.max(0, Math.round(fellLevels * DEFAULT_FALL_DAMAGE_PER_Z * effectiveMultiplier));
+    if (damageAmount > 0) {
+      const existingDamage = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
+      const instance = {
+        amount: damageAmount,
+        tags: ['falling', 'bludgeoning'] as const
+      };
+      nextState = addComponent(nextState, entityId, {
+        type: ComponentType.Damage,
+        instances: existingDamage ? [...existingDamage.instances, instance] : [instance]
+      });
+    }
   }
 
   return { state: nextState, fellLevels, finalZ: targetZ };

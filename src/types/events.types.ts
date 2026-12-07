@@ -44,7 +44,10 @@ import type {
   SiteMaterializedEvent,
   DeedWitnessedEvent,
   SecretExposedEvent,
-  HookAcquiredEvent
+  HookAcquiredEvent,
+  InventoryOverflowEvent,
+  AgreementExposedEvent,
+  InvestigationCustomEvent
 } from './events/interaction_events.types.ts';
 import type { InteractionChain, InteractionFrame, InteractionFrameKind } from './interaction_provenance.types.ts';
 
@@ -99,7 +102,10 @@ export type {
   SiteMaterializedEvent,
   DeedWitnessedEvent,
   SecretExposedEvent,
-  HookAcquiredEvent
+  HookAcquiredEvent,
+  InventoryOverflowEvent,
+  AgreementExposedEvent,
+  InvestigationCustomEvent
 } from './events/interaction_events.types.ts';
 
 /**
@@ -149,7 +155,10 @@ export enum GameEventType {
   SiteMaterialized = 'SiteMaterialized',
   DeedWitnessed = 'DeedWitnessed',
   SecretExposed = 'SecretExposed',
-  HookAcquired = 'HookAcquired'
+  HookAcquired = 'HookAcquired',
+  InventoryOverflow = 'InventoryOverflow',
+  AgreementExposed = 'AgreementExposed',
+  InvestigationRecorded = 'InvestigationRecorded'
 }
 
 /** Base interface for all ledger events. */
@@ -208,4 +217,7 @@ export type GameEvent =
   | SiteMaterializedEvent
   | DeedWitnessedEvent
   | SecretExposedEvent
-  | HookAcquiredEvent;
+  | HookAcquiredEvent
+  | InventoryOverflowEvent
+  | AgreementExposedEvent
+  | InvestigationCustomEvent;

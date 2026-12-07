@@ -1,7 +1,7 @@
 import { ComponentType, type PositionComponent } from '../../types/components.types.ts';
 import type { AreaData, EntityId, GameState, PersistentEntityRecord } from '../../types/game-state.types.ts';
 import { removeDormantChunkEntitiesFromGrid } from './ecs_chunk_storage.ts';
-import { patchSpatialIndexInPlace } from './ecs_spatial.ts';
+import { cloneSpatialIndex, patchSpatialIndexInPlace } from './ecs_spatial.ts';
 
 /**
  * Removes one or more entities across all 5 world storage buckets (`active`, `persistent`,
@@ -30,7 +30,7 @@ export function removeEntityFromWorld(
   let activeEntitiesChanged = false;
   let activeCompsChanged = false;
   const nextActiveComponents = new Map(state.components);
-  const nextActiveSpatial = new Map(state.spatialIndex);
+  const nextActiveSpatial = cloneSpatialIndex(state.spatialIndex);
   const activeCopiedKeys = new Set<string>();
 
   for (const id of targetSet) {
@@ -73,7 +73,7 @@ export function removeEntityFromWorld(
     let areaEntitiesChanged = false;
     let areaCompsChanged = false;
     const nextAreaComps = new Map(areaData.components);
-    const nextAreaSpatial = new Map(areaData.spatialIndex);
+    const nextAreaSpatial = cloneSpatialIndex(areaData.spatialIndex);
     const areaCopiedKeys = new Set<string>();
 
     for (const id of targetSet) {

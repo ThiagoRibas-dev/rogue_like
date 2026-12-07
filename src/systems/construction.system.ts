@@ -11,9 +11,9 @@ import {
   getTileDefAt,
   getTileIdAt,
   isInMapBounds,
-  setMaterialIndexAt,
-  setTileIdAt
+  setMaterialIndexAt
 } from '../map/map_accessor.ts';
+import { mutateMapTile } from '../map/map_invalidation.ts';
 import { resolveCaveInAroundVoxel } from '../map/structural_support.ts';
 import type { ConstructionBlueprint } from '../types/campaign/meta.ts';
 import type { TimedTerrainRevert } from '../types/colony.types.ts';
@@ -153,7 +153,8 @@ export function sculptTerrainVoxel(
   const nextDef = state.campaign.tiles[targetTileId]!;
   let nextState = state;
 
-  let nextMap = setTileIdAt(nextState.map, x, y, targetTileId, z);
+  nextState = mutateMapTile(nextState, x, y, targetTileId, z);
+  let nextMap = nextState.map;
   if (options?.materialId !== undefined) {
     const matPalette = buildMaterialPaletteRegistry(nextState.campaign.rules.materials);
     const matIdx = getPaletteIndexForMaterialId(matPalette, options.materialId);

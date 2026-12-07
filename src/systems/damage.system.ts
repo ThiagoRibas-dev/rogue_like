@@ -1,8 +1,9 @@
 import { getComponent } from '../core/ecs/ecs_core.ts';
 import { rng } from '../core/rng.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
-import { ComponentType } from '../types/components.types.ts';
+import { ComponentType, type DamageComponent } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import { breakStatusEffectsOnHitBySource } from './status-effect.system.ts';
 
 /** Duration in milliseconds for floating combat text overlays. */
 const FLOATING_TEXT_DURATION_MS = 1000;
@@ -40,12 +41,24 @@ export function addFloatingText(state: GameState, entityId: EntityId, content: s
 }
 
 /**
- * Processes all entities that have a DamageComponent by delegating to the
- * active ruleset cartridge (`getActiveRuleset(state).processDamage`).
+ * Processes all entities that have a DamageComponent by breaking any Console
+ * `breakOnHitSourceEntityId` status effects and delegating to the active ruleset
+ * cartridge (`getActiveRuleset(state).processDamage`).
  *
  * @param state The current GameState.
  * @returns The updated GameState.
  */
 export function processDamageSystem(state: GameState): GameState {
-  return getActiveRuleset(state).processDamage(state);
+  let nextState = state;
+  for (const entityId of state.entities) {
+    const dmg = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
+    if (!dmg || dmg.instances.length === 0) continue;
+    for (const inst of dmg.instances) {
+      const attackerId = inst.sourceEntityId ?? inst.interaction?.originatorEntityId;
+      if (attackerId !== undefined && attackerId !== entityId && inst.amount > 0) {
+        nextState = breakStatusEffectsOnHitBySource(nextState, entityId, attackerId).state;
+      }
+    }
+  }
+  return getActiveRuleset(nextState).processDamage(nextState);
 }

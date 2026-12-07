@@ -139,29 +139,100 @@ function traceBresenhamLine(x0: number, y0: number, x1: number, y1: number): Arr
 }
 
 /**
+ * Deterministically samples an unbounded procedural macro terrain cell for coordinates lying
+ * outside the finite pre-generated continental grid (`[0, width) × [0, height)`), avoiding
+ * repeated clamped border strips while maintaining continuous multi-octave noise.
+ *
+ * @param worldSeed Base macro world seed.
+ * @param cellX Unbounded macro cell X coordinate.
+ * @param cellY Unbounded macro cell Y coordinate.
+ * @param width Reference continent width for latitude/scale parity.
+ * @param height Reference continent height for latitude/scale parity.
+ * @returns Deterministically synthesized `MacroContinentCell`.
+ */
+export function sampleInfiniteMacroCell(
+  worldSeed: number,
+  cellX: number,
+  cellY: number,
+  width: number,
+  height: number
+): MacroContinentCell {
+  const seed = (worldSeed ^ DEFAULT_WORLDGEN_SEED_OFFSET) | 0;
+  const rawElev = fractalNoise(seed, cellX, cellY);
+  const macroWave = valueNoise2D(seed ^ 0x27d4eb2d, cellX, cellY, Math.max(12, Math.min(width, height))) * 0.32;
+  const elevation = Math.max(0, Math.min(1, rawElev * 0.92 + macroWave - 0.14));
+  const rainfall = Math.max(0, Math.min(1, fractalNoise(seed ^ 0x517cc1b7, cellX + 17, cellY + 31)));
+  const latCycle = Math.abs(Math.sin((cellY / Math.max(12, height)) * Math.PI));
+  const baseTempC = Math.round(28 - latCycle * 26 - Math.max(0, elevation - CONTINENT_SEA_LEVEL) * 18);
+  const biome = classifyBiome(elevation, rainfall, baseTempC);
+  return {
+    x: cellX,
+    y: cellY,
+    elevation,
+    rainfall,
+    baseTempC,
+    biome,
+    hasRiver: false,
+    hasRoad: false
+  };
+}
+
+/**
  * Resolves the coarse continental cell underlying a world coordinate `(wx, wy)` inside `chunkSize` chunks.
  * Maps world chunk `(0, 0)` cleanly to the center of the continent grid (`floor(width/2), floor(height/2)`).
+ * When `options.clampToBounds === false`, coordinates beyond the finite grid seamlessly sample
+ * deterministic procedural macro terrain via {@link sampleInfiniteMacroCell}.
  *
  * @param continent Generated continent grid.
  * @param wx World X coordinate.
  * @param wy World Y coordinate.
  * @param chunkSize Active streaming chunk dimension.
- * @returns Matching `MacroContinentCell` clamped cleanly to continental edges.
+ * @param options Optional bounds behavior (`clampToBounds` defaults to `true`; `worldSeed` seeds unbounded sampling).
+ * @returns Matching `MacroContinentCell`.
  */
 export function mapWorldCoordToContinentCell(
   continent: Readonly<MacroContinentGrid>,
   wx: number,
   wy: number,
-  chunkSize: number
+  chunkSize: number,
+  options?: { readonly clampToBounds?: boolean | undefined; readonly worldSeed?: number | undefined }
 ): MacroContinentCell | undefined {
   if (continent.width <= 0 || continent.height <= 0) return undefined;
   const cx = worldToChunkCoord(wx, chunkSize);
   const cy = worldToChunkCoord(wy, chunkSize);
   const centerX = Math.floor(continent.width / 2);
   const centerY = Math.floor(continent.height / 2);
-  const cellX = Math.max(0, Math.min(continent.width - 1, centerX + cx));
-  const cellY = Math.max(0, Math.min(continent.height - 1, centerY + cy));
+  const rawX = centerX + cx;
+  const rawY = centerY + cy;
+
+  if (rawX >= 0 && rawX < continent.width && rawY >= 0 && rawY < continent.height) {
+    return continent.cells[rawY * continent.width + rawX];
+  }
+
+  if (options?.clampToBounds === false) {
+    return sampleInfiniteMacroCell(options.worldSeed ?? 0, rawX, rawY, continent.width, continent.height);
+  }
+
+  const cellX = Math.max(0, Math.min(continent.width - 1, rawX));
+  const cellY = Math.max(0, Math.min(continent.height - 1, rawY));
   return continent.cells[cellY * continent.width + cellX];
+}
+
+/**
+ * Samples macro terrain for any unbounded world coordinate `(wx, wy)` against a `MacroWorldState`:
+ * returns the exact pre-generated continental cell within bounds, or deterministic seamless procedural
+ * terrain beyond bounds without edge clamping.
+ */
+export function sampleMacroTerrainAtWorldCoord(
+  macroWorld: Readonly<MacroWorldState>,
+  wx: number,
+  wy: number,
+  chunkSize: number
+): MacroContinentCell | undefined {
+  return mapWorldCoordToContinentCell(macroWorld.continent, wx, wy, chunkSize, {
+    clampToBounds: false,
+    worldSeed: macroWorld.worldSeed
+  });
 }
 
 /**

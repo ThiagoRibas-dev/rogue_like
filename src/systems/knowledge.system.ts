@@ -2,9 +2,10 @@ import { type EntityId, type GameState } from '../types/game-state.types.ts';
 import {
   ComponentType,
   type Component,
-  type MemoryComponent,
-  type TagsComponent,
   type FactionComponent,
+  type MemoryComponent,
+  type SocialGraphComponent,
+  type TagsComponent,
   type TemplateComponent
 } from '../types/components.types.ts';
 import { getComponent, addComponent } from '../core/ecs/ecs_core.ts';
@@ -16,7 +17,7 @@ import {
   type RivalryScheduledEvent,
   type RivalryResolvedEvent
 } from '../types/events.types.ts';
-import type { PendingKnowledgePropagation } from '../types/knowledge.types.ts';
+import type { KnowledgeRecipientFilter, PendingKnowledgePropagation } from '../types/knowledge.types.ts';
 import type { KnowledgePropagationRule } from '../types/campaign.types.ts';
 import { DEFAULT_KNOWLEDGE_PROPAGATION_DELAY, MAX_PENDING_KNOWLEDGE_QUEUE } from '../constants/knowledge.constants.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
@@ -145,6 +146,54 @@ function isNPCEligible(
 }
 
 /**
+ * Evaluates optional per-item `KnowledgeRecipientFilter` (faction, opinion, social bond, tag filters)
+ * against a candidate recipient entity's components.
+ */
+export function matchesKnowledgeRecipientFilter(
+  components: Readonly<Record<string, Component>>,
+  filter: KnowledgeRecipientFilter | undefined
+): boolean {
+  if (!filter) return true;
+
+  if (filter.factionIds && filter.factionIds.length > 0) {
+    const faction = components[ComponentType.Faction] as FactionComponent | undefined;
+    if (!faction || !filter.factionIds.includes(faction.factionId)) return false;
+  }
+
+  if (filter.requiredTags && filter.requiredTags.length > 0) {
+    const tagsComp = components[ComponentType.Tags] as TagsComponent | undefined;
+    if (!tagsComp || !filter.requiredTags.every((t: string) => tagsComp.tags.includes(t))) return false;
+  }
+
+  if (filter.excludedTags && filter.excludedTags.length > 0) {
+    const tagsComp = components[ComponentType.Tags] as TagsComponent | undefined;
+    if (tagsComp && filter.excludedTags.some((t: string) => tagsComp.tags.includes(t))) return false;
+  }
+
+  if (filter.minOpinion !== undefined || (filter.bondKindsAny && filter.bondKindsAny.length > 0)) {
+    const graph = components[ComponentType.SocialGraph] as SocialGraphComponent | undefined;
+    if (!graph) return false;
+    const edges = Object.values(graph.edges);
+    if (filter.minOpinion !== undefined) {
+      const minOpinion = filter.minOpinion;
+      const meetsOpinion = edges.some((e) => {
+        const axisSum = Object.values(e.axes).reduce((acc, v) => acc + v, 0);
+        const modSum = e.opinionModifiers.reduce((acc, m) => acc + m.value * m.stackCount, 0);
+        return axisSum + modSum >= minOpinion;
+      });
+      if (!meetsOpinion) return false;
+    }
+    if (filter.bondKindsAny && filter.bondKindsAny.length > 0) {
+      const bondKinds = filter.bondKindsAny;
+      const meetsBond = edges.some((e) => e.bonds.some((b) => bondKinds.includes(b.bondKind)));
+      if (!meetsBond) return false;
+    }
+  }
+
+  return true;
+}
+
+/**
  * Checks if a pending item is fully delivered to all areas containing Memory NPCs.
  * @param state The GameState.
  * @param item The pending knowledge item.
@@ -257,27 +306,28 @@ export function deliverPendingKnowledgeToArea(state: GameState, areaId: string):
     if (item.deliveredAreas.includes(areaId)) continue;
 
     const rule = rules.find((r) => r.id === item.ruleId);
-    if (!rule) continue;
 
     // We only deliver to the active areaId if it matches areaId.
     if (areaId === nextState.currentAreaId) {
       for (const entityId of nextState.entities) {
         const comps = nextState.components.get(entityId);
         if (!comps) continue;
+        if (!comps[ComponentType.Memory]) continue;
+        if (rule && !isNPCEligible(nextState, comps, rule, item.sourceAreaId, areaId)) continue;
+        if (!rule && !item.recipientFilter) continue;
+        if (!matchesKnowledgeRecipientFilter(comps, item.recipientFilter)) continue;
 
-        if (isNPCEligible(nextState, comps, rule, item.sourceAreaId, areaId)) {
-          const memory = comps[ComponentType.Memory] as MemoryComponent | undefined;
-          if (memory && !memory.knowledge[item.knowledgeItem.id]) {
-            const nextKnowledge = {
-              ...memory.knowledge,
-              [item.knowledgeItem.id]: item.knowledgeItem
-            };
-            nextState = addComponent(nextState, entityId, {
-              ...memory,
-              knowledge: nextKnowledge
-            });
-            modified = true;
-          }
+        const memory = comps[ComponentType.Memory] as MemoryComponent | undefined;
+        if (memory && !memory.knowledge[item.knowledgeItem.id]) {
+          const nextKnowledge = {
+            ...memory.knowledge,
+            [item.knowledgeItem.id]: item.knowledgeItem
+          };
+          nextState = addComponent(nextState, entityId, {
+            ...memory,
+            knowledge: nextKnowledge
+          });
+          modified = true;
         }
       }
     }

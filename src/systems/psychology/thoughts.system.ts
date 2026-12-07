@@ -31,7 +31,12 @@ import {
   THOUGHT_MOOD_TO_STRESS_DIVISOR
 } from '../../constants/personality.constants.ts';
 import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
-import type { CampaignData, PsychologyRulesConfig } from '../../types/campaign.types.ts';
+import type {
+  CampaignData,
+  InspirationDefinition,
+  MentalBreakDefinition,
+  PsychologyRulesConfig
+} from '../../types/campaign.types.ts';
 import {
   ComponentType,
   type ActiveInspirationState,
@@ -44,7 +49,96 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { resolveBoundFacetValue } from '../../utils/psychology_facets.ts';
+import { resolveMergedVocabulary } from '../../utils/vocabulary_registry.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
+
+/** Built-in Console mental break taxonomy extended declaratively via `campaign.mentalBreakKinds`. */
+export const DEFAULT_MENTAL_BREAK_KINDS: Readonly<Record<string, MentalBreakDefinition>> = {
+  [CanonicalMentalBreakKind.Berserk]: {
+    id: CanonicalMentalBreakKind.Berserk,
+    label: 'Berserk',
+    category: 'extreme',
+    durationTurns: DEFAULT_MENTAL_BREAK_DURATION_TURNS,
+    aiOverrideBehavior: 'berserk',
+    grantedTags: ['mental_break:berserk']
+  },
+  [CanonicalMentalBreakKind.HideInRoom]: {
+    id: CanonicalMentalBreakKind.HideInRoom,
+    label: 'Hide in Room',
+    category: 'minor',
+    durationTurns: DEFAULT_MENTAL_BREAK_DURATION_TURNS,
+    aiOverrideBehavior: 'flee',
+    grantedTags: ['mental_break:hide_in_room']
+  },
+  [CanonicalMentalBreakKind.Tantrum]: {
+    id: CanonicalMentalBreakKind.Tantrum,
+    label: 'Tantrum',
+    category: 'major',
+    durationTurns: DEFAULT_MENTAL_BREAK_DURATION_TURNS,
+    aiOverrideBehavior: 'berserk',
+    grantedTags: ['mental_break:tantrum']
+  },
+  [CanonicalMentalBreakKind.DazeWander]: {
+    id: CanonicalMentalBreakKind.DazeWander,
+    label: 'Dazed Wander',
+    category: 'minor',
+    durationTurns: DEFAULT_MENTAL_BREAK_DURATION_TURNS,
+    aiOverrideBehavior: 'wander',
+    grantedTags: ['mental_break:daze_wander']
+  }
+};
+
+/** Built-in Console inspiration taxonomy extended declaratively via `campaign.inspirationKinds`. */
+export const DEFAULT_INSPIRATION_KINDS: Readonly<Record<string, InspirationDefinition>> = {
+  [CanonicalInspirationKind.InspiredValor]: {
+    id: CanonicalInspirationKind.InspiredValor,
+    label: 'Inspired Valor',
+    category: 'combat',
+    durationTurns: DEFAULT_INSPIRATION_DURATION_TURNS,
+    workRateMultiplier: 1.25,
+    grantedTags: ['inspiration:inspired_valor']
+  },
+  [CanonicalInspirationKind.InspiredCraft]: {
+    id: CanonicalInspirationKind.InspiredCraft,
+    label: 'Inspired Craft',
+    category: 'craft',
+    durationTurns: DEFAULT_INSPIRATION_DURATION_TURNS,
+    workRateMultiplier: 1.5,
+    grantedTags: ['inspiration:inspired_craft']
+  },
+  [CanonicalInspirationKind.WorkFrenzy]: {
+    id: CanonicalInspirationKind.WorkFrenzy,
+    label: 'Work Frenzy',
+    category: 'work',
+    durationTurns: DEFAULT_INSPIRATION_DURATION_TURNS,
+    workRateMultiplier: 1.35,
+    grantedTags: ['inspiration:work_frenzy']
+  }
+};
+
+/**
+ * Resolves the merged mental break kind registry (`DEFAULT_MENTAL_BREAK_KINDS` + `campaign.mentalBreakKinds`).
+ *
+ * @param campaign Optional CampaignData declaring custom mental break kinds.
+ * @returns Merged mental break kind dictionary.
+ */
+export function resolveMentalBreakKinds(
+  campaign?: Readonly<CampaignData>
+): Readonly<Record<string, MentalBreakDefinition>> {
+  return resolveMergedVocabulary(DEFAULT_MENTAL_BREAK_KINDS, campaign?.mentalBreakKinds);
+}
+
+/**
+ * Resolves the merged inspiration kind registry (`DEFAULT_INSPIRATION_KINDS` + `campaign.inspirationKinds`).
+ *
+ * @param campaign Optional CampaignData declaring custom inspiration kinds.
+ * @returns Merged inspiration kind dictionary.
+ */
+export function resolveInspirationKinds(
+  campaign?: Readonly<CampaignData>
+): Readonly<Record<string, InspirationDefinition>> {
+  return resolveMergedVocabulary(DEFAULT_INSPIRATION_KINDS, campaign?.inspirationKinds);
+}
 
 /** Input payload for adding or stacking a decaying situational thought on an actor. */
 export interface AddThoughtInput {
@@ -186,7 +280,8 @@ export function addTimedThought(state: GameState, entityId: EntityId, input: Add
     currentTurn,
     state.campaign.rules.psychology?.moodBreakingThreshold,
     state.campaign.rules.psychology?.moodInspirationThreshold,
-    state.campaign.rules.psychology
+    state.campaign.rules.psychology,
+    state.campaign
   );
 
   return addComponent(state, entityId, evaluated.memory);
@@ -225,7 +320,8 @@ export function recalculateActorMood(
   currentTurn: number,
   breakingThresholdOverride?: number,
   inspirationThresholdOverride?: number,
-  rulesPsychology?: PsychologyRulesConfig
+  rulesPsychology?: PsychologyRulesConfig,
+  campaign?: Readonly<CampaignData>
 ): {
   readonly memory: MemoryComponent;
   readonly triggeredBreak?: MentalBreakKind | undefined;
@@ -275,14 +371,19 @@ export function recalculateActorMood(
   const breakThreshold = breakingThresholdOverride ?? MOOD_BREAKING_THRESHOLD;
   const inspirationThreshold = inspirationThresholdOverride ?? MOOD_ECSTATIC_THRESHOLD;
 
+  const breakRegistry = resolveMentalBreakKinds(campaign);
+  const inspirationRegistry = resolveInspirationKinds(campaign);
+
   if (mood <= breakThreshold && !activeMentalBreak) {
     const kind = selectMentalBreakKind(memory.facets, rulesPsychology);
-    activeMentalBreak = { kind, expiresAtTurn: currentTurn + DEFAULT_MENTAL_BREAK_DURATION_TURNS };
+    const durationTurns = breakRegistry[kind]?.durationTurns ?? DEFAULT_MENTAL_BREAK_DURATION_TURNS;
+    activeMentalBreak = { kind, expiresAtTurn: currentTurn + durationTurns };
     activeInspiration = undefined;
     triggeredBreak = kind;
   } else if (mood >= inspirationThreshold && !activeInspiration && !activeMentalBreak) {
     const kind = selectInspirationKind(memory.facets, rulesPsychology);
-    activeInspiration = { kind, expiresAtTurn: currentTurn + DEFAULT_INSPIRATION_DURATION_TURNS };
+    const durationTurns = inspirationRegistry[kind]?.durationTurns ?? DEFAULT_INSPIRATION_DURATION_TURNS;
+    activeInspiration = { kind, expiresAtTurn: currentTurn + durationTurns };
     triggeredInspiration = kind;
   }
 
@@ -316,22 +417,20 @@ export function evaluateEntityPsychologyMood(state: GameState, entityId: EntityI
     state.globalTurn ?? 0,
     state.campaign.rules.psychology?.moodBreakingThreshold,
     state.campaign.rules.psychology?.moodInspirationThreshold,
-    state.campaign.rules.psychology
+    state.campaign.rules.psychology,
+    state.campaign
   );
 
   let nextState = addComponent(state, entityId, res.memory);
   if (res.triggeredBreak) {
-    nextState = addMessage(
-      nextState,
-      `A creature suffers a mental break (${res.triggeredBreak.replace(/_/g, ' ')})!`,
-      MessageLogCategory.System
-    );
+    const label =
+      resolveMentalBreakKinds(state.campaign)[res.triggeredBreak]?.label ?? res.triggeredBreak.replace(/_/g, ' ');
+    nextState = addMessage(nextState, `A creature suffers a mental break (${label})!`, MessageLogCategory.System);
   } else if (res.triggeredInspiration) {
-    nextState = addMessage(
-      nextState,
-      `Someone experiences an inspiration (${res.triggeredInspiration.replace(/_/g, ' ')})!`,
-      MessageLogCategory.System
-    );
+    const label =
+      resolveInspirationKinds(state.campaign)[res.triggeredInspiration]?.label ??
+      res.triggeredInspiration.replace(/_/g, ' ');
+    nextState = addMessage(nextState, `Someone experiences an inspiration (${label})!`, MessageLogCategory.System);
   }
   return nextState;
 }

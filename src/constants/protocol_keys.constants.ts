@@ -168,3 +168,108 @@ export const CONSOLE_VESSEL_TAG = {
 
 /** Canonical depth thresholds (in inches) projected as `surface:<material>:min_<n>in` semantic tags. */
 export const SURFACE_DEPTH_THRESHOLDS_INCHES = [1, 3, 6, 12] as const;
+
+/** Canonical status-effect protocol key prefixes recognized by `status-effect.system.ts`. */
+export const CONSOLE_STATUS_KEY = {
+  SuspendPrefix: 'suspend_status:',
+  SuspendTagPrefix: 'suspend_status_tag:',
+  SuspendEffectPrefix: 'suspend_status_effect:'
+} as const;
+
+/** Builds a canonical `suspend_status_tag:<tag>` protocol key. */
+export function buildSuspendStatusTagKey(tag: string): string {
+  return `${CONSOLE_STATUS_KEY.SuspendTagPrefix}${tag}`;
+}
+
+/** Builds a canonical `suspend_status_effect:<effectId>` protocol key. */
+export function buildSuspendStatusEffectKey(effectId: string): string {
+  return `${CONSOLE_STATUS_KEY.SuspendEffectPrefix}${effectId}`;
+}
+
+/** Parses a status suspension protocol key into its strict target channel (`tag` vs `effect`). */
+export function parseSuspendStatusKey(
+  rawKey: string
+): { readonly kind: 'tag' | 'effect'; readonly value: string } | undefined {
+  if (rawKey.startsWith(CONSOLE_STATUS_KEY.SuspendEffectPrefix)) {
+    const value = rawKey.slice(CONSOLE_STATUS_KEY.SuspendEffectPrefix.length).trim();
+    return value.length > 0 ? { kind: 'effect', value } : undefined;
+  }
+  if (rawKey.startsWith(CONSOLE_STATUS_KEY.SuspendTagPrefix)) {
+    const value = rawKey.slice(CONSOLE_STATUS_KEY.SuspendTagPrefix.length).trim();
+    return value.length > 0 ? { kind: 'tag', value } : undefined;
+  }
+  if (rawKey.startsWith(CONSOLE_STATUS_KEY.SuspendPrefix)) {
+    const value = rawKey.slice(CONSOLE_STATUS_KEY.SuspendPrefix.length).trim();
+    return value.length > 0 ? { kind: 'tag', value } : undefined;
+  }
+  return undefined;
+}
+
+/** Canonical Tier 1 damage-instance classification tags. */
+export const CONSOLE_DAMAGE_TAG = {
+  DelayedBufferDrain: 'delayed_buffer_drain',
+  Starvation: 'starvation',
+  SecondaryStatus: 'secondary_status',
+  CaveIn: 'cave_in'
+} as const;
+
+/** Canonical namespace prefixes separating actor-owned and item-owned resource pool keys. */
+export const CONSOLE_RESOURCE_POOL_PREFIX = {
+  Actor: 'actor:',
+  Item: 'item:'
+} as const;
+
+/** Formats a namespaced actor resource pool key (`actor:<poolId>`). */
+export function formatActorResourcePoolKey(poolId: string): string {
+  return poolId.startsWith(CONSOLE_RESOURCE_POOL_PREFIX.Actor)
+    ? poolId
+    : `${CONSOLE_RESOURCE_POOL_PREFIX.Actor}${poolId}`;
+}
+
+/** Formats a namespaced item resource pool key (`item:<itemEntityId>:<poolId>`). */
+export function formatItemResourcePoolKey(itemEntityId: number, poolId: string): string {
+  return `${CONSOLE_RESOURCE_POOL_PREFIX.Item}${itemEntityId}:${poolId}`;
+}
+
+/** Parses a resource pool key into `{ scope: 'actor' | 'item', poolId, itemEntityId? }`. */
+export function parseResourcePoolKey(key: string): {
+  readonly scope: 'actor' | 'item';
+  readonly poolId: string;
+  readonly itemEntityId?: number | undefined;
+} {
+  if (key.startsWith(CONSOLE_RESOURCE_POOL_PREFIX.Item)) {
+    const rest = key.slice(CONSOLE_RESOURCE_POOL_PREFIX.Item.length);
+    const colonIdx = rest.indexOf(':');
+    if (colonIdx > 0) {
+      const parsedId = Number(rest.slice(0, colonIdx));
+      const poolId = rest.slice(colonIdx + 1);
+      if (Number.isInteger(parsedId) && parsedId >= 0 && poolId.length > 0) {
+        return { scope: 'item', poolId, itemEntityId: parsedId };
+      }
+    }
+  }
+  if (key.startsWith(CONSOLE_RESOURCE_POOL_PREFIX.Actor)) {
+    return {
+      scope: 'actor',
+      poolId: key.slice(CONSOLE_RESOURCE_POOL_PREFIX.Actor.length)
+    };
+  }
+  return { scope: 'actor', poolId: key };
+}
+
+/** Canonical overlay lock ownership prefixes registered in `equipment_slots.ts`. */
+export const CONSOLE_OVERLAY_OWNER_PREFIX = {
+  Polymorph: 'polymorph',
+  Chakra: 'chakra',
+  Status: 'status',
+  Equipment: 'equipment'
+} as const;
+
+/** Bounded FIFO history cap for expired status effect records per actor. */
+export const MAX_EXPIRED_STATUS_HISTORY = 20 as const;
+
+/** Coarse spatial bucket edge dimension (in tiles) for radius acceleration queries. */
+export const SPATIAL_BUCKET_SIZE = 8 as const;
+
+/** Default baseline Console turn energy cost when no ruleset cost override applies. */
+export const DEFAULT_CONSOLE_ACTION_ENERGY = 100 as const;

@@ -16,6 +16,7 @@ import type { TileSnapshot, WorldChunk } from '../types/world-chunk.types.ts';
 import {
   coordToIndex,
   isInBounds,
+  isWorldCoord3DInRange,
   packWorldCoord3D,
   toSpatialKey,
   unpackWorldCoord3D,
@@ -34,6 +35,9 @@ function getSliceTiles(map: Readonly<GameMap>, z: number): ReadonlyArray<Tile> |
  * Resolves the inclusive vertical `(minZ, maxZ)` bounds configured or populated on a `GameMap`.
  */
 export function getMapZBounds(map: Readonly<GameMap>): { readonly minZ: number; readonly maxZ: number } {
+  if (map.zBounds !== undefined) {
+    return map.zBounds;
+  }
   if (map.chunkGrid !== undefined) {
     return { minZ: map.chunkGrid.minZ ?? 0, maxZ: map.chunkGrid.maxZ ?? 0 };
   }
@@ -72,6 +76,7 @@ export function isInMapBounds(map: Readonly<GameMap>, x: number, y: number, z = 
   if (grid !== undefined) {
     const cx = worldToChunkCoord(x, grid.chunkSize);
     const cy = worldToChunkCoord(y, grid.chunkSize);
+    if (!isWorldCoord3DInRange(cx, cy, z)) return false;
     return grid.chunks.has(packWorldCoord3D(cx, cy, z));
   }
   if (!isInBounds(x, y, map.width, map.height)) return false;
@@ -125,6 +130,7 @@ export function getTileAt(map: Readonly<GameMap>, x: number, y: number, z = 0): 
   if (grid !== undefined) {
     const cx = worldToChunkCoord(x, grid.chunkSize);
     const cy = worldToChunkCoord(y, grid.chunkSize);
+    if (!isWorldCoord3DInRange(cx, cy, z)) return undefined;
     const chunk = grid.chunks.get(packWorldCoord3D(cx, cy, z));
     if (!chunk) return undefined;
     const localIdx = worldToLocalIndex(x, y, grid.chunkSize);
@@ -153,6 +159,7 @@ export function getTileIdAt(map: Readonly<GameMap>, x: number, y: number, z = 0)
   if (grid !== undefined) {
     const cx = worldToChunkCoord(x, grid.chunkSize);
     const cy = worldToChunkCoord(y, grid.chunkSize);
+    if (!isWorldCoord3DInRange(cx, cy, z)) return undefined;
     const chunk = grid.chunks.get(packWorldCoord3D(cx, cy, z));
     if (!chunk) return undefined;
     const localIdx = worldToLocalIndex(x, y, grid.chunkSize);
@@ -267,6 +274,7 @@ export function setTileIdAt(map: Readonly<GameMap>, x: number, y: number, tileId
 
     return {
       ...map,
+      mapMutationEpoch: (map.mapMutationEpoch ?? 0) + 1,
       chunkGrid: {
         ...grid,
         chunks: nextChunks,
@@ -301,6 +309,8 @@ export function setTileIdAt(map: Readonly<GameMap>, x: number, y: number, tileId
     };
   };
 
+  const nextEpoch = (map.mapMutationEpoch ?? 0) + 1;
+
   if (z === 0) {
     const existingTile = map.tiles[idx];
     if (!existingTile || existingTile.tileId === tileId) return map;
@@ -309,11 +319,12 @@ export function setTileIdAt(map: Readonly<GameMap>, x: number, y: number, tileId
     if (map.zSlices !== undefined) {
       return flagFiniteDirty({
         ...map,
+        mapMutationEpoch: nextEpoch,
         tiles: nextTiles,
         zSlices: { ...map.zSlices, '0': nextTiles }
       });
     }
-    return flagFiniteDirty({ ...map, tiles: nextTiles });
+    return flagFiniteDirty({ ...map, mapMutationEpoch: nextEpoch, tiles: nextTiles });
   }
 
   const slice = map.zSlices?.[z];
@@ -324,6 +335,7 @@ export function setTileIdAt(map: Readonly<GameMap>, x: number, y: number, tileId
   nextSlice[idx] = { ...existingTile, tileId };
   return flagFiniteDirty({
     ...map,
+    mapMutationEpoch: nextEpoch,
     zSlices: { ...map.zSlices, [z]: nextSlice }
   });
 }

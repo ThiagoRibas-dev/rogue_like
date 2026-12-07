@@ -236,6 +236,30 @@ function resolveOptionsByKind(
       return mapRecordOptions(doc.settlementRoles, (k, obj) => `Settlement Role: ${String(obj?.label ?? k)} [ST]`);
     case 'stanceGroup':
       return mapRecordOptions(doc.stanceGroups, (k, obj) => `Stance Group: ${String(obj?.label ?? k)} [ST]`);
+    case 'anatomyBodyPlan':
+      return mapRecordOptions(doc.anatomyBodyPlans, (k, obj) => `Body Plan: ${String(obj?.label ?? k)} [BP]`);
+    case 'slotAlias':
+      return mapRecordOptions(doc.slotAliases, (k, obj) => `Slot Alias: ${String(obj?.requestedType ?? k)} [ST]`);
+    case 'slotOverlayOwner':
+      return mapRecordOptions(doc.slotOverlayOwners, (k, obj) => `Overlay Owner: ${String(obj?.label ?? k)} [ST]`);
+    case 'needRecoveryDriver':
+      return mapRecordOptions(doc.needRecoveryDrivers, (k, obj) => `Need Driver: ${String(obj?.label ?? k)} [BP]`);
+    case 'language':
+      return mapRecordOptions(doc.languages, (k, obj) => `Language: ${String(obj?.displayName ?? k)} [ST]`);
+    case 'scheduleActivityKind':
+      return mapRecordOptions(doc.scheduleActivityKinds, (k, obj) => `Activity Kind: ${String(obj?.label ?? k)} [ST]`);
+    case 'utilityConsideration':
+      return mapRecordOptions(doc.utilityConsiderations, (k, obj) => `Consideration: ${String(obj?.label ?? k)} [BP]`);
+    case 'conditionFlag':
+      return mapRecordOptions(doc.conditionFlags, (k, obj) => `Condition Flag: ${String(obj?.label ?? k)} [ST]`);
+    case 'aiBehavior':
+      return mapRecordOptions(doc.aiBehaviors, (k, obj) => `AI Behavior: ${String(obj?.label ?? k)} [BP]`);
+    case 'mentalBreakKind':
+      return mapRecordOptions(doc.mentalBreakKinds, (k, obj) => `Mental Break: ${String(obj?.label ?? k)} [ST]`);
+    case 'inspirationKind':
+      return mapRecordOptions(doc.inspirationKinds, (k, obj) => `Inspiration: ${String(obj?.label ?? k)} [ST]`);
+    case 'investigationRule':
+      return mapRecordOptions(doc.investigationRules, (k, obj) => `Investigation Rule: ${String(obj?.id ?? k)} [BP]`);
     case 'sprite': {
       const sheets = resolveThemeSpriteSheets(doc.theme);
       const options = [{ value: '', label: 'None [ASCII]' }];

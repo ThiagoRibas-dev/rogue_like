@@ -1,6 +1,6 @@
 import { type Component, ComponentType, type PositionComponent } from '../../types/components.types.ts';
 import { type EntityId, type GameState, toEntityId } from '../../types/game-state.types.ts';
-import { patchSpatialIndexInPlace } from './ecs_spatial.ts';
+import { cloneSpatialIndex, patchSpatialIndexInPlace } from './ecs_spatial.ts';
 import { isEntityIdInUse } from './ecs_world_storage.ts';
 
 /**
@@ -77,7 +77,7 @@ export function withEcsBatch<TResult>(
 
   const ensureSpatial = (): Map<string, ReadonlyArray<EntityId>> => {
     if (!workingSpatial) {
-      workingSpatial = new Map(baseState.spatialIndex);
+      workingSpatial = cloneSpatialIndex(baseState.spatialIndex);
     }
     return workingSpatial;
   };

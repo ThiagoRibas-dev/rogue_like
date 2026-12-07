@@ -91,7 +91,19 @@ const MOD_OPTIONAL_CAMPAIGN_FILES: ReadonlyArray<readonly [keyof CampaignData, s
   ['farmingVerbs', 'farming_verbs.json'],
   ['husbandryVerbs', 'husbandry_verbs.json'],
   ['settlementRoles', 'settlement_roles.json'],
-  ['stanceGroups', 'stance_groups.json']
+  ['stanceGroups', 'stance_groups.json'],
+  ['anatomyBodyPlans', 'anatomy_body_plans.json'],
+  ['slotAliases', 'slot_aliases.json'],
+  ['slotOverlayOwners', 'slot_overlay_owners.json'],
+  ['needRecoveryDrivers', 'need_recovery_drivers.json'],
+  ['languages', 'languages.json'],
+  ['scheduleActivityKinds', 'schedule_activity_kinds.json'],
+  ['utilityConsiderations', 'utility_considerations.json'],
+  ['conditionFlags', 'condition_flags.json'],
+  ['aiBehaviors', 'ai_behaviors.json'],
+  ['mentalBreakKinds', 'mental_break_kinds.json'],
+  ['inspirationKinds', 'inspiration_kinds.json'],
+  ['investigationRules', 'investigation_rules.json']
 ];
 
 /**

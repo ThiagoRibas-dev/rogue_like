@@ -248,3 +248,33 @@ export interface HookAcquiredEvent extends BaseGameEvent {
   readonly strength: 'weak' | 'strong';
   readonly origin: string;
 }
+
+/** Fired when granting an item overflows actor inventory capacity and falls onto the ground. */
+export interface InventoryOverflowEvent extends BaseGameEvent {
+  readonly type: GameEventType.InventoryOverflow;
+  readonly entityId: EntityId;
+  readonly itemId: string;
+  readonly itemName: string;
+  readonly reason: 'slot_capacity' | 'weight_capacity';
+  readonly x?: number | undefined;
+  readonly y?: number | undefined;
+  readonly z?: number | undefined;
+}
+
+/** Fired when a private pact or agreement is publicly exposed as investigative evidence. */
+export interface AgreementExposedEvent extends BaseGameEvent {
+  readonly type: GameEventType.AgreementExposed;
+  readonly agreementId: string;
+  readonly partyEntityIds: ReadonlyArray<EntityId>;
+  readonly exposerEntityId?: EntityId | undefined;
+  readonly areaId?: string | undefined;
+}
+
+/** Fired when a custom or declarative investigation rule records a plot lead. */
+export interface InvestigationCustomEvent extends BaseGameEvent {
+  readonly type: GameEventType.InvestigationRecorded;
+  readonly ruleId: string;
+  readonly sourceEventType: string;
+  readonly subjectEntityId?: EntityId | undefined;
+  readonly areaId?: string | undefined;
+}

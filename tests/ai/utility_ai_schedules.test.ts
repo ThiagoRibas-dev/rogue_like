@@ -720,7 +720,7 @@ describe('Phase 53 / Milestone 202: Utility AI Response Curves, Schedules, Place
     const serialized = serializeGameState(state);
     const npcSerializedTuple = serialized.components.find(([id]) => id === npcId);
     const serializedAi = npcSerializedTuple?.[1][ComponentType.AI] as AIComponent | undefined;
-    expect(serializedAi?.lastUtilitySnapshot).toBeUndefined();
+    expect(serializedAi?.lastUtilitySnapshot).toEqual(aiBeforeSave.lastUtilitySnapshot);
     expect(serialized.colonyState?.placeAnchors).toBeDefined();
 
     const restored = deserializeGameState(serialized, state.campaign, 'shroudgarde');
@@ -728,7 +728,7 @@ describe('Phase 53 / Milestone 202: Utility AI Response Curves, Schedules, Place
     const restoredAi = getComponent(restored, npcId, ComponentType.AI) as AIComponent | undefined;
     expect(restoredSched?.templateId).toBe('town_guard_shift');
     expect(Object.keys(restoredSched?.boundPlaces ?? {}).length).toBeGreaterThan(0);
-    expect(restoredAi?.lastUtilitySnapshot).toBeUndefined();
+    expect(restoredAi?.lastUtilitySnapshot).toEqual(aiBeforeSave.lastUtilitySnapshot);
     expect(restored.colonyState?.placeAnchors['shroudgarde_courtyard']).toBeDefined();
   });
 

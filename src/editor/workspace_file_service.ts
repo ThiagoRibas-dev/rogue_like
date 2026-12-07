@@ -76,7 +76,19 @@ export const CAMPAIGN_FILES: ReadonlyArray<{
   { key: 'farmingVerbs', filename: 'farming_verbs.json', optional: true },
   { key: 'husbandryVerbs', filename: 'husbandry_verbs.json', optional: true },
   { key: 'settlementRoles', filename: 'settlement_roles.json', optional: true },
-  { key: 'stanceGroups', filename: 'stance_groups.json', optional: true }
+  { key: 'stanceGroups', filename: 'stance_groups.json', optional: true },
+  { key: 'anatomyBodyPlans', filename: 'anatomy_body_plans.json', optional: true },
+  { key: 'slotAliases', filename: 'slot_aliases.json', optional: true },
+  { key: 'slotOverlayOwners', filename: 'slot_overlay_owners.json', optional: true },
+  { key: 'needRecoveryDrivers', filename: 'need_recovery_drivers.json', optional: true },
+  { key: 'languages', filename: 'languages.json', optional: true },
+  { key: 'scheduleActivityKinds', filename: 'schedule_activity_kinds.json', optional: true },
+  { key: 'utilityConsiderations', filename: 'utility_considerations.json', optional: true },
+  { key: 'conditionFlags', filename: 'condition_flags.json', optional: true },
+  { key: 'aiBehaviors', filename: 'ai_behaviors.json', optional: true },
+  { key: 'mentalBreakKinds', filename: 'mental_break_kinds.json', optional: true },
+  { key: 'inspirationKinds', filename: 'inspiration_kinds.json', optional: true },
+  { key: 'investigationRules', filename: 'investigation_rules.json', optional: true }
 ];
 
 async function hydrateImportedCampaign(campaign: CampaignData): Promise<CampaignData> {

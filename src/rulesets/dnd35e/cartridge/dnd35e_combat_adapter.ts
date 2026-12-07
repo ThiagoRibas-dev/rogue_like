@@ -1,6 +1,7 @@
 import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
+import { CONSOLE_DAMAGE_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { absorbDamageIntoDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import {
@@ -480,7 +481,10 @@ export function processDnD35eDamage(state: GameState): GameState {
     let lastInteraction: InteractionChain | undefined;
 
     for (const inst of damageComp.instances) {
-      if (inst.tags.includes(DND35E_MANEUVER_KEY.DamageTagDelayedDrain)) {
+      if (
+        inst.tags.includes(DND35E_MANEUVER_KEY.DamageTagDelayedDrain) ||
+        inst.tags.includes(CONSOLE_DAMAGE_TAG.DelayedBufferDrain)
+      ) {
         unbufferableDrainDamage += Math.max(0, inst.amount);
         continue;
       }

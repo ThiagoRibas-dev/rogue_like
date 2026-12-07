@@ -65,7 +65,19 @@ export type EditorReferenceKind =
   | 'farmingVerb'
   | 'husbandryVerb'
   | 'settlementRole'
-  | 'stanceGroup';
+  | 'stanceGroup'
+  | 'anatomyBodyPlan'
+  | 'slotAlias'
+  | 'slotOverlayOwner'
+  | 'needRecoveryDriver'
+  | 'language'
+  | 'scheduleActivityKind'
+  | 'utilityConsideration'
+  | 'conditionFlag'
+  | 'aiBehavior'
+  | 'mentalBreakKind'
+  | 'inspirationKind'
+  | 'investigationRule';
 
 /**
  * Specialized UI widget hints rendered inline inside `ZodFormRenderer` / `ZodPrimitiveField`.
@@ -157,7 +169,19 @@ export const CATEGORY_TO_EDITOR_REFERENCE: Readonly<Record<string, EditorReferen
   farmingVerbs: 'farmingVerb',
   husbandryVerbs: 'husbandryVerb',
   settlementRoles: 'settlementRole',
-  stanceGroups: 'stanceGroup'
+  stanceGroups: 'stanceGroup',
+  anatomyBodyPlans: 'anatomyBodyPlan',
+  slotAliases: 'slotAlias',
+  slotOverlayOwners: 'slotOverlayOwner',
+  needRecoveryDrivers: 'needRecoveryDriver',
+  languages: 'language',
+  scheduleActivityKinds: 'scheduleActivityKind',
+  utilityConsiderations: 'utilityConsideration',
+  conditionFlags: 'conditionFlag',
+  aiBehaviors: 'aiBehavior',
+  mentalBreakKinds: 'mentalBreakKind',
+  inspirationKinds: 'inspirationKind',
+  investigationRules: 'investigationRule'
 } as const;
 
 /**
@@ -217,7 +241,19 @@ export const EDITOR_REFERENCE_TO_CATEGORY: Readonly<Partial<Record<EditorReferen
   farmingVerb: 'farmingVerbs',
   husbandryVerb: 'husbandryVerbs',
   settlementRole: 'settlementRoles',
-  stanceGroup: 'stanceGroups'
+  stanceGroup: 'stanceGroups',
+  anatomyBodyPlan: 'anatomyBodyPlans',
+  slotAlias: 'slotAliases',
+  slotOverlayOwner: 'slotOverlayOwners',
+  needRecoveryDriver: 'needRecoveryDrivers',
+  language: 'languages',
+  scheduleActivityKind: 'scheduleActivityKinds',
+  utilityConsideration: 'utilityConsiderations',
+  conditionFlag: 'conditionFlags',
+  aiBehavior: 'aiBehaviors',
+  mentalBreakKind: 'mentalBreakKinds',
+  inspirationKind: 'inspirationKinds',
+  investigationRule: 'investigationRules'
 } as const;
 
 /**

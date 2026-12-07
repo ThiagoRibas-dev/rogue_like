@@ -10,7 +10,11 @@ import { uiStore } from '../rendering/ui/core/ui_store.ts';
 import { consumeDirtyDomains, markAllDomainsDirty, markDomainDirty, PresentationDomain } from './presentation_queue.ts';
 import { renderPresenterFrame, invalidateViewportSnapshot } from '../rendering/presenter.ts';
 import { recordEarlyReturn, recordPresenterFrame } from '../rendering/render_debug.ts';
-import { flushPendingSave } from './persistence_service.ts';
+import {
+  flushPendingSave,
+  installPersistenceLifecycleFlushListeners,
+  uninstallPersistenceLifecycleFlushListeners
+} from './persistence_service.ts';
 import { syncDisplayLayout, configureDisplayForCampaign, syncFogOverlayCanvas } from '../rendering/display.ts';
 import { createFreshGameState } from './bootstrap/world_entities_bootstrap.ts';
 import { bindDOMControls, refreshRulesetList, refreshCampaignList } from './session/session_dom.ts';
@@ -154,6 +158,9 @@ export function initSession(
     flushFn();
   };
   window.addEventListener('beforeunload', onBeforeUnload);
+  if (!options?.flushSave) {
+    installPersistenceLifecycleFlushListeners();
+  }
 
   // Re-layout and fully redraw after a viewport resize (debounced).
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -188,6 +195,9 @@ export function initSession(
       resizeTimer = undefined;
     }
     window.removeEventListener('beforeunload', onBeforeUnload);
+    if (!options?.flushSave) {
+      uninstallPersistenceLifecycleFlushListeners();
+    }
     window.removeEventListener('resize', onResize);
     if (typeof inputCleanup === 'function') {
       inputCleanup();

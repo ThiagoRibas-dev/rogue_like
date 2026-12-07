@@ -154,17 +154,36 @@ export const CurrencyConfigSchema = z.object({
 /** Inferred type for currency configuration. */
 export type CurrencyConfig = z.infer<typeof CurrencyConfigSchema>;
 
+/** Declarative equipment wear & repair tool tag category overrides (`M219`). */
+export const DurabilityCategoryOverrideSchema = z.object({
+  enableFumbleWearChance: z.number().min(0).max(1).optional(),
+  enableHardArmorWearChance: z.number().min(0).max(1).optional(),
+  enableCritArmorWearChance: z.number().min(0).max(1).optional(),
+  ruinedIsRepairable: z.boolean().optional(),
+  wearMultiplier: z.number().nonnegative().optional()
+});
+export type DurabilityCategoryOverride = z.infer<typeof DurabilityCategoryOverrideSchema>;
+
 /** Zod schema for campaign-wide optional equipment wear rules (defaulting to 0% for pure SRD 3.5e). */
 export const DurabilityConfigSchema = z.object({
   enableFumbleWearChance: z.number().min(0).max(1).default(0),
   enableHardArmorWearChance: z.number().min(0).max(1).default(0),
   enableCritArmorWearChance: z.number().min(0).max(1).default(0),
-  ruinedIsRepairable: z.boolean().default(true)
+  ruinedIsRepairable: z.boolean().default(true),
+  categoryOverrides: z.record(z.string(), DurabilityCategoryOverrideSchema).optional(),
+  toolTags: z
+    .object({
+      repair: z.array(z.string().min(1)).optional(),
+      hammer: z.array(z.string().min(1)).optional(),
+      doorSpike: z.array(z.string().min(1)).optional(),
+      reachProbe: z.array(z.string().min(1)).optional()
+    })
+    .optional()
 });
 /** Inferred type for campaign equipment durability configuration. */
 export type DurabilityConfig = z.infer<typeof DurabilityConfigSchema>;
 
-/** Zod schema defining physical voxel/item material thermal and structural properties. */
+/** Zod schema defining physical voxel/item material thermal, durability, metallic, and structural properties. */
 export const MaterialDefinitionSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -172,6 +191,17 @@ export const MaterialDefinitionSchema = z.object({
   thermalConductivity: z.number().min(0).max(1).default(0.35),
   meltTempC: z.number().int().optional(),
   flammable: z.boolean().optional(),
+  isMetal: z.boolean().optional(),
+  structuralLoadCapacity: z.number().positive().optional(),
+  maxSpanTiles: z.number().int().positive().optional(),
+  repairToolTags: z.array(z.string().min(1)).optional(),
+  durability: z
+    .object({
+      wearMultiplier: z.number().nonnegative().optional(),
+      baseHpMultiplier: z.number().positive().optional(),
+      repairable: z.boolean().optional()
+    })
+    .optional(),
   boulderItemId: zRef('item', { inlineCreateTarget: 'item' }).optional(),
   obsidianTileId: zRef('tile', { inlineCreateTarget: 'tile' }).optional()
 });
@@ -259,17 +289,7 @@ export const NeedDefinitionSchema = z.object({
   enabledByDefault: z.boolean().default(true),
   exemptTagsAny: zTagArray().default([]),
   optInTagsAny: zTagArray().default([]),
-  recoveryDriver: z
-    .enum([
-      'hunger_sync',
-      'nearby_tag_recovery',
-      'overhead_shelter',
-      'temperature_band_furniture',
-      'nearby_ally',
-      'safety_threat_or_hp',
-      'flat_decay'
-    ])
-    .default('flat_decay'),
+  recoveryDriver: z.string().min(1).default('flat_decay'),
   driverParams: NeedDriverParamsSchema.optional(),
   thoughtTriggers: z.array(NeedThoughtTriggerSchema).default([])
 });
@@ -335,6 +355,7 @@ export const ScheduleBlockSchema: z.ZodType<ScheduleBlockSpec> = z.object({
   jobTypeId: zRef('jobType', { inlineCreateTarget: 'jobType' }).min(1).optional(),
   applyVerb: z.string().min(1).optional(),
   priority: z.number().int().optional(),
+  weight: z.number().optional(),
   label: z.string().min(1).optional()
 });
 /** Inferred type for a schedule block entry. */
@@ -660,6 +681,95 @@ export const LifeSimRulesConfigSchema = z
 /** Inferred type for campaign life-simulation tone and privacy rules. */
 export type LifeSimRulesConfig = z.infer<typeof LifeSimRulesConfigSchema>;
 
+/** Declarative resource pool authoring spec for actors and items (`M219`). */
+export const ResourcePoolSpecSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1).optional(),
+  max: z.number().int().nonnegative(),
+  current: z.number().int().nonnegative().optional(),
+  refreshCycle: z.enum(['round', 'encounter', 'short_rest', 'rest_8h', 'on_level_up']).default('rest_8h'),
+  resetOnRest: z.boolean().default(true),
+  scope: z.enum(['actor', 'item']).optional(),
+  poolTags: z.array(z.string().min(1)).optional()
+});
+export type ResourcePoolSpec = z.infer<typeof ResourcePoolSpecSchema>;
+
+/** Declarative rest safety & awareness modifier rules (`rules.rest`, `M219`). */
+export const RestRulesConfigSchema = z
+  .object({
+    blockOnPerTurnStatus: z.boolean().default(true),
+    blockOnStarving: z.boolean().default(true),
+    blockOnVisibleHostiles: z.boolean().default(true),
+    blockingStatusTagsAny: z.array(z.string().min(1)).default([]),
+    blockingActorTagsAny: z.array(z.string().min(1)).default([]),
+    blockingTileTagsAny: z.array(z.string().min(1)).default([]),
+    coverAwarenessBonuses: z.record(z.string(), z.number().int()).optional(),
+    proneAwarenessPenalty: z.number().int().optional()
+  })
+  .describe('Camp & Rest Safety Rules');
+export type RestRulesConfig = z.infer<typeof RestRulesConfigSchema>;
+
+/** Declarative camp watch rotation & ambush detection rules (`rules.campWatch`, `M219`). */
+export const CampWatchRulesConfigSchema = z
+  .object({
+    sleepingAwarenessPenalty: z.number().int().default(-10),
+    defaultAmbushSpotDc: z.number().int().default(15),
+    shiftDurationHours: z.number().int().positive().default(2),
+    defaultWatchShifts: z.number().int().positive().default(4),
+    watcherPerceptionSkillId: z.string().min(1).default('spot')
+  })
+  .describe('Camp Watch & Ambush Configuration');
+export type CampWatchRulesConfig = z.infer<typeof CampWatchRulesConfigSchema>;
+
+/** Declarative corpse harvesting & decay rule entry (`rules.corpse`, `M219`). */
+export const CorpseHarvestYieldRuleSchema = z.object({
+  id: z.string().min(1),
+  matchTagsAny: z.array(z.string().min(1)).min(1),
+  yieldTag: z.string().min(1),
+  itemId: zRef('item', { inlineCreateTarget: 'item' }).optional(),
+  count: z.number().int().positive().default(1),
+  skillId: zRef('skill').optional(),
+  dc: z.number().int().nonnegative().optional()
+});
+export type CorpseHarvestYieldRule = z.infer<typeof CorpseHarvestYieldRuleSchema>;
+
+/** Declarative corpse decay & harvest configuration (`rules.corpse`, `M219`). */
+export const CorpseRulesConfigSchema = z
+  .object({
+    defaultDecayTurns: z.number().int().positive().optional(),
+    suppressCorpseTagsAny: z.array(z.string().min(1)).optional(),
+    suppressDecayTagsAny: z.array(z.string().min(1)).optional(),
+    harvestYieldRules: z.array(CorpseHarvestYieldRuleSchema).optional()
+  })
+  .describe('Corpse Decay & Harvest Rules');
+export type CorpseRulesConfig = z.infer<typeof CorpseRulesConfigSchema>;
+
+/** Declarative simulation cadence intervals & drama budget config (`rules.cadence`, `M219`). */
+export const SimulationCadenceConfigSchema = z
+  .object({
+    localNarrativeTickInterval: z.number().int().positive().optional(),
+    nemesisEvaluationInterval: z.number().int().positive().optional(),
+    rivalryEvaluationInterval: z.number().int().positive().optional(),
+    schemeCadenceInterval: z.number().int().positive().optional(),
+    worldEventTickInterval: z.number().int().positive().optional(),
+    dramaBudgetRegenPerTurn: z.number().nonnegative().optional(),
+    maxGlobalDramaBudget: z.number().positive().optional()
+  })
+  .describe('Simulation Cadence & Pacing Intervals');
+export type SimulationCadenceConfig = z.infer<typeof SimulationCadenceConfigSchema>;
+
+/** Declarative acoustic propagation & AI alertness threshold configuration (`rules.sound`, `M219`). */
+export const SoundRulesConfigSchema = z
+  .object({
+    suspiciousThreshold: z.number().int().nonnegative().optional(),
+    alertedThreshold: z.number().int().nonnegative().optional(),
+    alertnessDecayTurns: z.number().int().positive().optional(),
+    verticalOpenAirAttenuationDb: z.number().nonnegative().optional(),
+    verticalFloorAttenuationDb: z.number().nonnegative().optional()
+  })
+  .describe('Acoustic Propagation & Alertness Rules');
+export type SoundRulesConfig = z.infer<typeof SoundRulesConfigSchema>;
+
 /** Zod schema for campaign engine configuration rules. */
 export const RulesConfigSchema = z.object({
   map: z.object({
@@ -680,6 +790,13 @@ export const RulesConfigSchema = z.object({
   hunger: z.object({
     maxSatiation: z.number().int().positive(),
     satiationLossPerStandardTurn: z.number().nonnegative().optional(),
+    starvingDamage: z.number().int().nonnegative().optional(),
+    starvingDamageIntervalTurns: z.number().int().positive().optional(),
+    sizeMetabolismMultipliers: z.record(z.string(), z.number().positive()).optional(),
+    activityMultipliers: z.record(z.string(), z.number().positive()).optional(),
+    enableSpoilage: z.boolean().optional(),
+    spoiledSatiationMultiplier: z.number().min(0).max(1).optional(),
+    spoiledStatusEffectId: zRef('status').optional(),
     thresholds: z.object({
       satiated: z.number().int().nonnegative(),
       normal: z.number().int().nonnegative(),
@@ -694,6 +811,11 @@ export const RulesConfigSchema = z.object({
   disguise: DisguiseRulesConfigSchema.optional(),
   worldClock: WorldClockConfigSchema.optional(),
   restPressure: RestPressureConfigSchema.optional(),
+  rest: RestRulesConfigSchema.optional(),
+  campWatch: CampWatchRulesConfigSchema.optional(),
+  corpse: CorpseRulesConfigSchema.optional(),
+  cadence: SimulationCadenceConfigSchema.optional(),
+  sound: SoundRulesConfigSchema.optional(),
   durabilityConfig: DurabilityConfigSchema.optional(),
   fieldInteractions: z.array(FieldInteractionRuleSchema).optional(),
   currency: CurrencyConfigSchema.optional(),
@@ -714,7 +836,11 @@ export const RulesConfigSchema = z.object({
     maxItemsPerRoom: z.number().int().nonnegative(),
     spawnWeights: z.record(z.string(), z.number().int().nonnegative()),
     lootTable: z.record(z.string(), z.number().int().nonnegative()),
-    lootDropChance: z.number().nonnegative().max(1).default(0)
+    lootDropChance: z.number().nonnegative().max(1).default(0),
+    groupBudgets: z.record(z.string(), z.number().int().nonnegative()).optional(),
+    densityCeilingPerChunk: z.number().int().positive().optional(),
+    rebalanceOnAttrition: z.boolean().optional(),
+    rebalanceMinPopulationRatio: z.number().min(0).max(1).optional()
   })
 });
 /** Inferred type for rules configuration parameters. */

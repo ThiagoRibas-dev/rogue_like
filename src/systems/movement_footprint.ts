@@ -12,6 +12,7 @@ import type { CardinalFacing } from '../types/components/world_components.types.
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ActorSpatialProfile } from '../types/ruleset.types.ts';
 import { isHostile } from '../utils/faction.ts';
+import { getPositionFootprintCells, rotateFootprintOffsets, type VoxelOffset } from '../utils/footprint_geometry.ts';
 import { getTileDefAt, isInMapBounds } from '../map/map_accessor.ts';
 
 /** Size-rank delta threshold (`3`) allowing larger/smaller creatures to move through an opponent's square. */
@@ -29,6 +30,7 @@ export interface FootprintPlacementResult {
   readonly profile: ActorSpatialProfile;
   readonly blockedByWall: boolean;
   readonly blockedByObstacleDef: TileDefinition | undefined;
+  readonly footprintCells?: ReadonlyArray<VoxelOffset> | undefined;
 }
 
 /** Classification of entities encountered within a candidate destination footprint. */
@@ -111,6 +113,41 @@ export function computeRectDistanceTiles(
   const gapX = Math.max(0, bx - (ax + safeAw - 1), ax - (bx + safeBw - 1));
   const gapY = Math.max(0, by - (ay + safeAh - 1), ay - (by + safeBh - 1));
   return Math.max(gapX, gapY);
+}
+
+/**
+ * Computes minimum Chebyshev tile distance between two positional footprints,
+ * honoring arbitrary non-rectangular `footprintCells` when present and fast-pathing to rectangles otherwise.
+ */
+export function computeFootprintDistanceTiles(a: Readonly<PositionComponent>, b: Readonly<PositionComponent>): number {
+  if (
+    (a.footprintCells === undefined || a.footprintCells.length === 0) &&
+    (b.footprintCells === undefined || b.footprintCells.length === 0)
+  ) {
+    return computeRectDistanceTiles(
+      a.x,
+      a.y,
+      a.footprintWidth ?? 1,
+      a.footprintHeight ?? 1,
+      b.x,
+      b.y,
+      b.footprintWidth ?? 1,
+      b.footprintHeight ?? 1
+    );
+  }
+  const cellsA = getPositionFootprintCells(a);
+  const cellsB = getPositionFootprintCells(b);
+  let best = Infinity;
+  for (const ca of cellsA) {
+    for (const cb of cellsB) {
+      const d = Math.max(Math.abs(ca.x - cb.x), Math.abs(ca.y - cb.y), Math.abs(ca.z - cb.z));
+      if (d < best) {
+        best = d;
+        if (best === 0) return 0;
+      }
+    }
+  }
+  return Number.isFinite(best) ? best : 0;
 }
 
 /**
@@ -269,6 +306,60 @@ function checkRectTilesTraversable(
   return { ok: true, firstBlockedDef: undefined };
 }
 
+function checkOffsetCellsTraversable(
+  state: GameState,
+  anchorX: number,
+  anchorY: number,
+  offsets: ReadonlyArray<VoxelOffset>,
+  canTraverse: (tileDef: TileDefinition | undefined, tx: number, ty: number) => boolean,
+  z = 0
+): { readonly ok: boolean; readonly firstBlockedDef: TileDefinition | undefined } {
+  for (const cell of offsets) {
+    const tx = anchorX + cell.dx;
+    const ty = anchorY + cell.dy;
+    const tz = z + (cell.dz ?? 0);
+    if (!isInMapBounds(state.map, tx, ty, tz)) {
+      return { ok: false, firstBlockedDef: undefined };
+    }
+    const tileDef = getTileDefAt(state, tx, ty, tz);
+    if (!canTraverse(tileDef, tx, ty)) {
+      return { ok: false, firstBlockedDef: tileDef };
+    }
+  }
+  return { ok: true, firstBlockedDef: undefined };
+}
+
+function computeOffsetsBoundingSpan(offsets: ReadonlyArray<VoxelOffset>): {
+  readonly width: number;
+  readonly height: number;
+} {
+  let minDx = Infinity;
+  let maxDx = -Infinity;
+  let minDy = Infinity;
+  let maxDy = -Infinity;
+  for (const c of offsets) {
+    if (c.dx < minDx) minDx = c.dx;
+    if (c.dx > maxDx) maxDx = c.dx;
+    if (c.dy < minDy) minDy = c.dy;
+    if (c.dy > maxDy) maxDy = c.dy;
+  }
+  if (!Number.isFinite(minDx) || !Number.isFinite(minDy)) {
+    return { width: 1, height: 1 };
+  }
+  return { width: Math.max(1, maxDx - minDx + 1), height: Math.max(1, maxDy - minDy + 1) };
+}
+
+function computeRelativeRotationSteps(
+  fromFacing: CardinalFacing | undefined,
+  toFacing: CardinalFacing | undefined
+): CardinalFacing {
+  const order: ReadonlyArray<CardinalFacing> = ['north', 'east', 'south', 'west'];
+  const fromIdx = fromFacing ? order.indexOf(fromFacing) : 0;
+  const toIdx = toFacing ? order.indexOf(toFacing) : fromIdx;
+  const delta = (((toIdx - fromIdx) % 4) + 4) % 4;
+  return order[delta] ?? 'north';
+}
+
 /**
  * Resolves whether a creature can place its full footprint (or SRD Squeezing footprint `>= ceil(span / 2)`)
  * when stepping by `(dx, dy)` at elevation `targetZ` (default `fromPos.z ?? 0`), enforcing hard-corner diagonal rules and orientation rotation.
@@ -317,6 +408,73 @@ export function resolveMovementFootprintPlacement(params: {
 
   const targetX = fromPos.x + dx;
   const targetY = fromPos.y + dy;
+
+  // 0. Non-rectangular `PositionComponent.footprintCells` placement (with optional cardinal rotation)
+  if (fromPos.footprintCells !== undefined && fromPos.footprintCells.length > 0) {
+    const rotationStep = computeRelativeRotationSteps(fromPos.facing, nextFacing);
+    const rotatedCells =
+      rotationStep !== 'north'
+        ? rotateFootprintOffsets(fromPos.footprintCells, rotationStep, true)
+        : fromPos.footprintCells;
+    const rotatedCheck = checkOffsetCellsTraversable(state, targetX, targetY, rotatedCells, canTraverse, resolvedZ);
+    if (rotatedCheck.ok) {
+      const span = computeOffsetsBoundingSpan(rotatedCells);
+      return {
+        valid: true,
+        anchorX: targetX,
+        anchorY: targetY,
+        width: span.width,
+        height: span.height,
+        facing: nextFacing,
+        isSqueezing: false,
+        profile,
+        blockedByWall: false,
+        blockedByObstacleDef: undefined,
+        footprintCells: rotatedCells
+      };
+    }
+    // Fallback without rotation (translation only) if rotation clips a wall
+    if (rotatedCells !== fromPos.footprintCells) {
+      const unrotatedCheck = checkOffsetCellsTraversable(
+        state,
+        targetX,
+        targetY,
+        fromPos.footprintCells,
+        canTraverse,
+        resolvedZ
+      );
+      if (unrotatedCheck.ok) {
+        const span = computeOffsetsBoundingSpan(fromPos.footprintCells);
+        return {
+          valid: true,
+          anchorX: targetX,
+          anchorY: targetY,
+          width: span.width,
+          height: span.height,
+          facing: fromPos.facing,
+          isSqueezing: false,
+          profile,
+          blockedByWall: false,
+          blockedByObstacleDef: undefined,
+          footprintCells: fromPos.footprintCells
+        };
+      }
+    }
+    const span = computeOffsetsBoundingSpan(fromPos.footprintCells);
+    return {
+      valid: false,
+      anchorX: targetX,
+      anchorY: targetY,
+      width: span.width,
+      height: span.height,
+      facing: nextFacing,
+      isSqueezing: false,
+      profile,
+      blockedByWall: true,
+      blockedByObstacleDef: rotatedCheck.firstBlockedDef,
+      footprintCells: fromPos.footprintCells
+    };
+  }
 
   // 1. Attempt normal unsqueezed placement (plus aligned shift if un-squeezing or rotating near wall).
   const fullCheck = checkRectTilesTraversable(state, targetX, targetY, baseW, baseH, canTraverse, resolvedZ);
@@ -455,8 +613,9 @@ export function evaluateFootprintOccupancy(params: {
   readonly targetW: number;
   readonly targetH: number;
   readonly targetZ?: number | undefined;
+  readonly targetFootprintCells?: ReadonlyArray<VoxelOffset> | undefined;
 }): FootprintOccupancyResult {
-  const { state, moverId, moverPos, targetX, targetY, targetW, targetH, targetZ } = params;
+  const { state, moverId, moverPos, targetX, targetY, targetW, targetH, targetZ, targetFootprintCells } = params;
   const resolvedZ = targetZ ?? moverPos.z ?? 0;
   const seenIds = new Set<EntityId>();
   const moverProfile = getEntitySpatialProfile(state, moverId, moverPos.facing);
@@ -465,12 +624,23 @@ export function evaluateFootprintOccupancy(params: {
   let meleeTargetId: EntityId | undefined;
   let solidBlockerId: EntityId | undefined;
 
-  for (let dy = 0; dy < targetH; dy++) {
-    for (let dx = 0; dx < targetW; dx++) {
-      const ids = getEntitiesAtPosition(state, targetX + dx, targetY + dy, resolvedZ);
+  if (targetFootprintCells !== undefined && targetFootprintCells.length > 0) {
+    for (const cell of targetFootprintCells) {
+      const ids = getEntitiesAtPosition(state, targetX + cell.dx, targetY + cell.dy, resolvedZ + (cell.dz ?? 0));
       for (const otherId of ids) {
         if (otherId !== moverId) {
           seenIds.add(otherId);
+        }
+      }
+    }
+  } else {
+    for (let dy = 0; dy < targetH; dy++) {
+      for (let dx = 0; dx < targetW; dx++) {
+        const ids = getEntitiesAtPosition(state, targetX + dx, targetY + dy, resolvedZ);
+        for (const otherId of ids) {
+          if (otherId !== moverId) {
+            seenIds.add(otherId);
+          }
         }
       }
     }

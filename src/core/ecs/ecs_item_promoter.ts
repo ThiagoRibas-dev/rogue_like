@@ -1,3 +1,4 @@
+import { formatItemResourcePoolKey } from '../../constants/protocol_keys.constants.ts';
 import { resolveStructuralMaterialDurability } from '../../constants/structural_materials.constants.ts';
 import {
   ComponentType,
@@ -6,6 +7,7 @@ import {
   type ItemComponent,
   type ChronicleComponent,
   type IdentityComponent,
+  type ResourcePoolEntry,
   toItemInstanceId
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
@@ -89,6 +91,23 @@ export function spawnItem(state: GameState, itemId: string, x: number, y: number
       ...(s.isOpen !== undefined ? { isOpen: s.isOpen } : {}),
       ...(s.isStuck !== undefined ? { jammed: s.isStuck } : {}),
       ...(s.isRuined === true || computedHp === 0 ? { ruined: true } : {})
+    });
+  }
+
+  if (def.resourcePools && Object.keys(def.resourcePools).length > 0) {
+    const pools: Record<string, ResourcePoolEntry> = {};
+    for (const [key, spec] of Object.entries(def.resourcePools)) {
+      const poolKey = formatItemResourcePoolKey(entityId, spec.id || key);
+      pools[poolKey] = {
+        current: spec.current ?? spec.max,
+        max: spec.max,
+        refreshCycle: spec.refreshCycle,
+        resetOnRest: spec.resetOnRest
+      };
+    }
+    nextState = addComponent(nextState, entityId, {
+      type: ComponentType.ResourcePool,
+      pools
     });
   }
 

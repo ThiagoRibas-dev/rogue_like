@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { zColor, zRef, zTagArray } from '../editor_metadata.types.ts';
-import { ContentSourceOriginSchema } from './meta.ts';
+import { ContentSourceOriginSchema, ResourcePoolSpecSchema } from './meta.ts';
 import { FactionRelationEnum } from './world.ts';
 
 /** Zod enum for categories of items. */
@@ -106,6 +106,10 @@ export const ItemDefinitionSchema = z.object({
   effectBundle: z.unknown().optional(),
   activationBudget: ActivationBudgetDefinitionSchema.optional(),
   vitalityModifiers: VitalityModifiersSchema.optional(),
+  handsRequired: z.number().int().nonnegative().optional(),
+  resourcePools: z.array(ResourcePoolSpecSchema).optional(),
+  freshnessTurns: z.number().int().positive().optional(),
+  spoiled: z.boolean().optional(),
   consumable: z
     .object({
       effectId: zRef('effect', { inlineCreateTarget: 'effect' }),

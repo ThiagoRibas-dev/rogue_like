@@ -44,9 +44,58 @@
     "respawnRateMultiplier": 1,
     "alarmDecayTurns": 50
   },
+  "cadence": {
+    "localNarrativeTickInterval": 5,
+    "nemesisEvaluationInterval": 25,
+    "rivalryEvaluationInterval": 20,
+    "schemeCadenceInterval": 10,
+    "worldEventTickInterval": 15
+  },
+  "sound": {
+    "suspiciousThreshold": 5,
+    "alertedThreshold": 25,
+    "alertnessDecayTurns": 10,
+    "verticalOpenAirAttenuationDb": 8,
+    "verticalFloorAttenuationDb": 22
+  },
+  "corpse": {
+    "defaultDecayTurns": 200,
+    "suppressCorpseTagsAny": ["subtype:incorporeal", "type:elemental"]
+  },
   "materials": {
-    "stone": { "id": "stone", "name": "Stone", "hardness": 8, "thermalConductivity": 0.35, "boulderItemId": "stone_boulder" },
-    "obsidian": { "id": "obsidian", "name": "Obsidian", "hardness": 12, "thermalConductivity": 0.25, "obsidianTileId": "obsidian_wall" }
+    "stone": {
+      "id": "stone",
+      "name": "Stone",
+      "hardness": 8,
+      "thermalConductivity": 0.35,
+      "isMetal": false,
+      "structuralLoadCapacity": 14,
+      "maxSpanTiles": 6,
+      "durability": { "wearMultiplier": 0.85, "baseHpMultiplier": 1.25, "repairable": true },
+      "boulderItemId": "stone_boulder"
+    },
+    "obsidian": {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "hardness": 12,
+      "thermalConductivity": 0.25,
+      "isMetal": false,
+      "structuralLoadCapacity": 16,
+      "maxSpanTiles": 7,
+      "durability": { "wearMultiplier": 0.9, "baseHpMultiplier": 1.15, "repairable": true },
+      "obsidianTileId": "obsidian_wall"
+    },
+    "chitin": {
+      "id": "chitin",
+      "name": "Hardened Chitin",
+      "hardness": 7,
+      "thermalConductivity": 0.18,
+      "isMetal": false,
+      "structuralLoadCapacity": 11,
+      "maxSpanTiles": 5,
+      "repairToolTags": ["repair_tool"],
+      "durability": { "wearMultiplier": 0.9, "baseHpMultiplier": 1.1, "repairable": true }
+    }
   },
   "blueprints": {
     "stone_wall_blueprint": {

@@ -1,0 +1,40 @@
+{
+  "datasetId": "incursion",
+  "colors": {
+    "white": "#FFFFFF",
+    "black": "#000000",
+    "red": "#FF0000",
+    "green": "#008000",
+    "blue": "#0000FF",
+    "cyan": "#00FFFF",
+    "magenta": "#FF00FF",
+    "yellow": "#FFFF00",
+    "gray": "#808080",
+    "brown": "#8B4513",
+    "orange": "#FFA500"
+  },
+  "glyphs": {},
+  "materials": {
+    "MAT_IRON": ["iron", "metal"],
+    "MAT_SILVER": ["silver", "metal"],
+    "MAT_ADAMANT": ["adamantium", "metal"],
+    "MAT_MITHRIL": ["mithril", "metal"],
+    "MAT_DARKWOOD": ["darkwood", "wood"],
+    "MAT_WOOD": ["wood"],
+    "MAT_BONE": ["bone"],
+    "MAT_GLASS": ["glass"],
+    "MAT_CLOTH": ["cloth"],
+    "MAT_LEATHER": ["leather"]
+  },
+  "flags": {
+    "M_FLYER": ["flyer"],
+    "M_UNDEAD": ["undead"],
+    "M_EVIL": ["evil"],
+    "M_CHAOTIC": ["chaotic"],
+    "M_GOOD": ["good"],
+    "M_LAWFUL": ["lawful"],
+    "M_ANIMAL": ["animal"],
+    "M_CARNI": ["carnivore"],
+    "M_HERBI": ["herbivore"]
+  }
+}

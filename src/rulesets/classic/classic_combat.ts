@@ -1,9 +1,11 @@
+import { CONSOLE_DAMAGE_TAG } from '../../constants/protocol_keys.constants.ts';
 import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { rng } from '../../core/rng.ts';
 import { getSettings } from '../../core/settings.ts';
 import { NEMESIS_ENCOUNTER_COOLDOWN_TURNS } from '../../constants/nemesis.constants.ts';
 import { ARTIFACT_PROMOTION_CHANCE } from '../../constants/pacing.constants.ts';
+import { absorbDamageIntoDelayedBuffer } from '../../systems/delayed_damage.system.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { MeleeAttackIntent } from '../../types/intents/combat.intents.ts';
 import { GameEventType } from '../../types/events.types.ts';
@@ -221,7 +223,8 @@ export function processClassicDamage(state: GameState): GameState {
     const fighter = getComponent(nextState, entityId, ComponentType.Fighter);
     const isGod = getComponent(nextState, entityId, ComponentType.GodMode) !== undefined;
 
-    let totalDamage = 0;
+    let bufferableDamage = 0;
+    let unbufferableDrainDamage = 0;
     let lastKillerId: EntityId | undefined;
     let lastInteraction: InteractionChain | undefined;
     let hitByMelee = false;
@@ -231,7 +234,13 @@ export function processClassicDamage(state: GameState): GameState {
     for (const instance of damageComp.instances) {
       const dmg = isGod ? 0 : instance.amount;
       if (dmg > 0) {
-        totalDamage += dmg;
+        const isDrainInstance =
+          instance.tags.includes(CONSOLE_DAMAGE_TAG.DelayedBufferDrain) || instance.tags.includes('delayed_drain');
+        if (isDrainInstance) {
+          unbufferableDrainDamage += dmg;
+        } else {
+          bufferableDamage += dmg;
+        }
         lastKillerId = instance.sourceEntityId ?? instance.interaction?.originatorEntityId;
         if (instance.interaction !== undefined) {
           lastInteraction = instance.interaction;
@@ -254,6 +263,10 @@ export function processClassicDamage(state: GameState): GameState {
       nextState = removeComponent(nextState, entityId, ComponentType.Damage);
       continue;
     }
+
+    const bufRes = absorbDamageIntoDelayedBuffer(nextState, entityId, bufferableDamage);
+    nextState = bufRes.state;
+    const totalDamage = bufRes.overflowDamage + unbufferableDrainDamage;
 
     if (totalDamage > 0) {
       const rawNewHp = fighter.hp - totalDamage;

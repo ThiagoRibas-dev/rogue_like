@@ -15,9 +15,9 @@ import {
   getTileDefAt,
   getTileIdAt,
   isInMapBounds,
-  isMultiZMap,
-  setTileIdAt
+  isMultiZMap
 } from '../map/map_accessor.ts';
+import { mutateMapTile } from '../map/map_invalidation.ts';
 import { processApplyIntent } from './apply.system.ts';
 import { processMeleeAttackIntent } from './combat.system.ts';
 import { isPlayerControlledCompanion } from './companion_commands.system.ts';
@@ -32,6 +32,7 @@ import {
   getEntityMovementModes
 } from './movement_displacement.ts';
 import { evaluateFootprintOccupancy, resolveMovementFootprintPlacement } from './movement_footprint.ts';
+import { resolveActorConditionSemantics } from './status-effect.system.ts';
 
 function hasAdjacentClimbableSurface(state: Readonly<GameState>, x: number, y: number, z: number): boolean {
   const offsets: ReadonlyArray<readonly [number, number]> = [
@@ -92,6 +93,17 @@ export function processMoveIntent(
   const position = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
   if (position === undefined) {
     return { state, success: false };
+  }
+
+  const condSemantics = resolveActorConditionSemantics(state, entityId);
+  if (condSemantics.blocksMovement || condSemantics.skipsTurn) {
+    return {
+      state: reportActorActionBlocked(state, entityId, {
+        headText: 'Immobilized',
+        logMessage: 'You cannot move while immobilized.'
+      }),
+      success: false
+    };
   }
 
   const currentZ = position.z ?? 0;
@@ -291,8 +303,7 @@ export function processMoveIntent(
         }
       }
       if (getTileIdAt(state.map, bumpX, bumpY, targetZ) !== undefined) {
-        const nextMap = setTileIdAt(state.map, bumpX, bumpY, bumpTileDef.bumpTransition, targetZ);
-        let nextState: GameState = { ...state, map: nextMap, fovNeedsUpdate: true };
+        let nextState: GameState = mutateMapTile(state, bumpX, bumpY, bumpTileDef.bumpTransition, targetZ);
         if (isPlayer) {
           const msg = bumpTileDef.interactMessage ?? 'You bump into it.';
           nextState = addMessage(nextState, msg, MessageLogCategory.System);

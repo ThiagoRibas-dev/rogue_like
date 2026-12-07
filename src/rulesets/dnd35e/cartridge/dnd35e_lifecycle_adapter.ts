@@ -2,12 +2,10 @@ import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { resetPointAllocationTurnFlags } from '../../../systems/point_allocation.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import { drainDelayedDamageBufferAtTurnEnd } from '../../../systems/delayed_damage.system.ts';
 import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';
 import { isTileKeyInFov } from '../../../map/map_accessor.ts';
 import {
   ComponentType,
-  type DamageComponent,
   type FieldComponent,
   type FighterComponent,
   type PositionComponent,
@@ -37,7 +35,6 @@ import { evaluateAdjacentEnemyReactionsOnMove } from '../combat/immediate_reacti
 import { processPendingSaveRetryOnTurnStart } from '../combat/saving_throw_resolver.ts';
 import { processPendingDawnCompanionRespawns, syncDeadCompanionRespawnMarkers } from '../companions.ts';
 import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
-import { processDnD35eDamage } from './dnd35e_combat_adapter.ts';
 import { expireNegativeLevelGraceIfElapsed } from '../level_ledger.ts';
 import { resolveAuraFirstEntrySaveAndSr } from '../magic/spell_aura_resolver.ts';
 import { buildCasterTargetRelationalTags } from '../magic/spell_cast_helpers.ts';
@@ -394,39 +391,16 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
 }
 
 /**
- * D&D 3.5e Ruleset Turn-End hook:
- * Drains `DelayedDamageBufferComponent.pendingDrainAmount` (Steely Resolve) directly onto HP,
- * promoting `deferredNextTurnAmount` into the following turn's drain bucket.
+ * D&D 3.5e Ruleset Turn-End hook.
+ * Note: `DelayedDamageBufferComponent` draining (including Crusader Steely Resolve) is now
+ * owned canonically by Tier 1 Console `runActorTurnEnd` to prevent double-draining.
  *
  * @param state Current immutable GameState.
- * @param entityId The actor whose turn is ending.
+ * @param _entityId The actor whose turn is ending.
  * @returns Updated GameState.
  */
-export function onDnD35eActorTurnEnd(state: GameState, entityId: EntityId): GameState {
-  const drainRes = drainDelayedDamageBufferAtTurnEnd(state, entityId);
-  let nextState = drainRes.state;
-  if (drainRes.drainedAmount > 0) {
-    const existingDmg = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
-    nextState = addComponent(nextState, entityId, {
-      type: ComponentType.Damage,
-      instances: [
-        ...(existingDmg?.instances ?? []),
-        {
-          amount: drainRes.drainedAmount,
-          sourceEntityId: entityId,
-          tags: [DND35E_MANEUVER_KEY.DamageTagDelayedDrain, 'untyped']
-        }
-      ]
-    });
-    const actorName = resolveEntityDisplayName(nextState, entityId, 'Actor');
-    nextState = addMessage(
-      nextState,
-      `${actorName} takes ${drainRes.drainedAmount} delayed damage as Steely Resolve drains.`,
-      MessageLogCategory.CombatHit
-    );
-    nextState = processDnD35eDamage(nextState);
-  }
-  return nextState;
+export function onDnD35eActorTurnEnd(state: GameState, _entityId: EntityId): GameState {
+  return state;
 }
 
 /**

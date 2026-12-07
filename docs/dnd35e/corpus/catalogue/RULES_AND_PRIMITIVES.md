@@ -1,6 +1,6 @@
 # Rules and Primitive Coverage
 
-This matrix maps rule families to canonical D&D 3.5e cartridge and Console primitives. It is the rule-level companion to the [class](CLASSES.md), [spell](SPELLS.md), and [monster](MONSTERS.md) matrices. Canonical rules-page locations are indexed in [Rules corpus](RULES_CORPUS.md). The full audited primitive registry now tracks **224 primitive families** (**182 Console** in [`audit/primitives-console.jsonl`](audit/primitives-console.jsonl) + **42 Cartridge** in [`audit/primitives-cartridge.jsonl`](audit/primitives-cartridge.jsonl)) and **269 consolidated primitive gaps** (**118 Console** + **151 Cartridge**) in [`audit/GAP_BACKLOG.md`](audit/GAP_BACKLOG.md).
+This matrix maps rule families to canonical D&D 3.5e cartridge and Console primitives. It is the rule-level companion to the [class](CLASSES.md), [spell](SPELLS.md), and [monster](MONSTERS.md) matrices. Canonical rules-page locations are indexed in [Rules corpus](RULES_CORPUS.md). The full audited primitive registry now tracks **224 primitive families** (**182 Console** [`177` complete, `5` partial cartridge-blocked] in [`audit/primitives-console.jsonl`](audit/primitives-console.jsonl) + **42 Cartridge** in [`audit/primitives-cartridge.jsonl`](audit/primitives-cartridge.jsonl)) and **151 open primitive gaps** (**0 Console** [`118 / 118` closed in M219] + **151 Cartridge**) in [`audit/GAP_BACKLOG.md`](audit/GAP_BACKLOG.md).
 
 ## Status rules
 

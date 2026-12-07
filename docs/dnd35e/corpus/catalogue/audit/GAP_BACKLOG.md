@@ -1,9 +1,9 @@
 # D&D 3.5e Audit Gap Backlog
 
-This backlog consolidates all **269** validated primitive gaps (**151 Cartridge** + **118 Console**) into **16** dependency-ordered implementation batches. It is a review workspace derived directly from `gaps-cartridge.jsonl` and `gaps-console.jsonl`, not an implementation plan.
+This backlog tracks the **151** remaining open Cartridge primitive gaps across **11** dependency-ordered implementation batches (**Batches 1–11**), following **Milestone 219**'s closure of all **118 / 118** Tier-1 Console primitive gaps (**Batches 12–16**). It is a review workspace derived directly from `gaps-cartridge.jsonl` (`151` open) and `gaps-console.jsonl` (`0` open), not an implementation plan.
 
-- **Total primitive gaps:** `269` (`151` Cartridge across Batches 1–11; `118` Console across Batches 12–16)
-- **Zero-citation gap review (W15):** `3` Cartridge gaps remain zero-citation by design (Tier-3 provenance and schema-hygiene checks: `cartridge:extra-content-stage-table-provenance`, `cartridge:noncanonical-reproduction-parameter-provenance`, `cartridge:unimplemented-invariant-watched-rules`), and `100` Console gaps are Console-internal architectural, schema, UI/persistence, or test-coverage gaps (`18` Console gaps have direct domain-entry citations).
+- **Open primitive gaps:** `151` (`151` Cartridge across Batches 1–11; `0` Console — all `118 / 118` Console gaps in Batches 12–16 closed across Milestone 219 Waves 219A + 219B)
+- **Zero-citation gap review (W15):** `3` open Cartridge gaps remain zero-citation by design (Tier-3 provenance and schema-hygiene checks: `cartridge:extra-content-stage-table-provenance`, `cartridge:noncanonical-reproduction-parameter-provenance`, `cartridge:unimplemented-invariant-watched-rules`).
 
 ## Batch 1 — Live attack, action-economy, and maneuver spine
 
@@ -205,91 +205,45 @@ This backlog consolidates all **269** validated primitive gaps (**151 Cartridge*
 
 **Completion gate:** Settlement size/limit modifiers resolve declaratively and no D&D 3.5e Cartridge branch infers a general capability from a Tier-3 content ID.
 
-## Batch 12 — Console declarative configuration and schema gaps
+## Batch 12 — Console declarative configuration and schema gaps *(Closed — Milestone 219)*
 
 **Tier:** Console  
-**Gap count:** 20  
-**Gap IDs:** `console:archive-schema-versioned-restore-validation`, `console:camp-watch-ambush-configuration`, `console:declarative-anatomy-body-plan-schema`, `console:declarative-breath-configuration`, `console:declarative-condition-predicate-registry`, `console:declarative-corpse-yield-and-decay-configuration`, `console:declarative-disguise-modifier-hooks`, `console:declarative-hunger-thresholds`, `console:declarative-language-knowledge-metadata`, `console:declarative-need-recovery-drivers`, `console:declarative-rest-blocking-conditions`, `console:declarative-schedule-activity-kinds`, `console:declarative-slot-alias-and-hand-requirement-registry`, `console:declarative-stance-and-doctrine-schema`, `console:declarative-utility-consideration-inputs`, `console:generation-stage-contract`, `console:material-driven-durability-configuration`, `console:religion-material-affinity-rule-declarativization`, `console:resource-pool-declarative-schema-and-refresh-routing`, `console:world-chunk-schema-versioning-and-migration`
+**Status:** ✅ Closed (`20 / 20` resolved across Wave 219A + Wave 219B; `0` open)  
+**Closed Gap IDs:** `console:archive-schema-versioned-restore-validation`, `console:camp-watch-ambush-configuration`, `console:declarative-anatomy-body-plan-schema`, `console:declarative-breath-configuration`, `console:declarative-condition-predicate-registry`, `console:declarative-corpse-yield-and-decay-configuration`, `console:declarative-disguise-modifier-hooks`, `console:declarative-hunger-thresholds`, `console:declarative-language-knowledge-metadata`, `console:declarative-need-recovery-drivers`, `console:declarative-rest-blocking-conditions`, `console:declarative-schedule-activity-kinds`, `console:declarative-slot-alias-and-hand-requirement-registry`, `console:declarative-stance-and-doctrine-schema`, `console:declarative-utility-consideration-inputs`, `console:generation-stage-contract`, `console:material-driven-durability-configuration`, `console:religion-material-affinity-rule-declarativization`, `console:resource-pool-declarative-schema-and-refresh-routing`, `console:world-chunk-schema-versioning-and-migration`
 
-**Why this is one batch:** These gaps cover missing declarative configuration, schema, or metadata that reusable Console primitives currently read from hardcoded constants, ad-hoc handlers, or page-local tables.
+**Verification:** Covered by `tests/core/versioned_chunk_and_archive.test.ts`, `tests/core/m219_track_d_declarative_schemas.test.ts`, and `tests/systems/m219b_track_a_declarative_schemas.test.ts`.
 
-**Dependency order:**
-
-1. `console:world-chunk-schema-versioning-and-migration` and `console:archive-schema-versioned-restore-validation` first, because versioned persistence and restore layouts stabilize downstream state.
-2. Remaining declarative registries, body plans, schedules, thresholds, and resource-pool schemas grouped by affected Console family.
-
-**Shared reuse:** Extend the affected Console families in `src/types/`, `src/systems/`, and `src/core/` without creating cartridge-specific or content-ID schema branches.
-
-**Completion gate:** Each declared schema is validated by tests, resolvers read data rather than content IDs, and save compatibility is preserved.
-
-## Batch 13 — Console extensibility, religion worship, settlement, and item-activation lifecycle
+## Batch 13 — Console extensibility, religion worship, settlement, and item-activation lifecycle *(Closed — Milestone 219)*
 
 **Tier:** Console  
-**Gap count:** 14  
-**Gap IDs:** `console:command-authority-domain-taxonomy-extensibility`, `console:companion-gambit-vocabulary-extensibility`, `console:farming-verb-vocabulary-extensibility`, `console:husbandry-verb-vocabulary-extensibility`, `console:item-activation-use-budget-calendar`, `console:item-triggered-actor-composition-path`, `console:natural-healing-rate-and-bleed-wounds`, `console:religion-clergy-rite-eligibility`, `console:religion-consequence-action-coverage`, `console:religion-deity-tenet-source-unification`, `console:settlement-economy-policy-authorability`, `console:settlement-role-vocabulary-extensibility`, `console:terrain-surface-layer-tags`, `console:vessel-location-context-tags`
+**Status:** ✅ Closed (`14 / 14` resolved in Wave 219A; `0` open)  
+**Closed Gap IDs:** `console:command-authority-domain-taxonomy-extensibility`, `console:companion-gambit-vocabulary-extensibility`, `console:farming-verb-vocabulary-extensibility`, `console:husbandry-verb-vocabulary-extensibility`, `console:item-activation-use-budget-calendar`, `console:item-triggered-actor-composition-path`, `console:natural-healing-rate-and-bleed-wounds`, `console:religion-clergy-rite-eligibility`, `console:religion-consequence-action-coverage`, `console:religion-deity-tenet-source-unification`, `console:settlement-economy-policy-authorability`, `console:settlement-role-vocabulary-extensibility`, `console:terrain-surface-layer-tags`, `console:vessel-location-context-tags`
 
-**Why this is one batch:** These 14 Console gaps turn closed vocabularies (command domains, gambits, farming/husbandry verbs, civic roles, settlement policies, surface/vessel tags) and religion/item-activation hooks into open data-driven Console contracts.
+**Verification:** Covered by `tests/world/open_vocabularies_and_economy.test.ts`, `tests/world/terrain_surface_layers.test.ts`, `tests/world/vessel_location_context.test.ts`, `tests/systems/m219_religion_completion.test.ts`, `tests/systems/m219_item_activation_and_links.test.ts`, and `tests/systems/natural_healing_and_bleed.test.ts`.
 
-**Dependency order:**
-
-1. Open vocabulary registries (`console:command-authority-domain-taxonomy-extensibility`, `console:companion-gambit-vocabulary-extensibility`, `console:farming-verb-vocabulary-extensibility`, `console:husbandry-verb-vocabulary-extensibility`, `console:settlement-role-vocabulary-extensibility`, `console:terrain-surface-layer-tags`, `console:vessel-location-context-tags`).
-2. Item-activation, healing-rate, settlement-economy, and religion-worship completion (`console:item-activation-use-budget-calendar`, `console:item-triggered-actor-composition-path`, `console:natural-healing-rate-and-bleed-wounds`, `console:settlement-economy-policy-authorability`, `console:religion-clergy-rite-eligibility`, `console:religion-consequence-action-coverage`, `console:religion-deity-tenet-source-unification`).
-
-**Shared reuse:** Extend `src/types/command_authority.types.ts`, `src/systems/companion_commands.system.ts`, `src/systems/farming.system.ts`, `src/systems/settlement_governance.system.ts`, `src/systems/religion.system.ts`, `src/systems/inventory.system.ts`, and `src/systems/healing.system.ts`.
-
-**Completion gate:** All open vocabularies and lifecycle hooks resolve declaratively from campaign/ruleset data with zero hardcoded role/verb/rite IDs.
-
-## Batch 14 — Console simulation and lifecycle gaps
+## Batch 14 — Console simulation and lifecycle gaps *(Closed — Milestone 219)*
 
 **Tier:** Console  
-**Gap count:** 39  
-**Gap IDs:** `console:cache-invalidation-on-bulk-advance`, `console:cached-area-exposure-index`, `console:condition-flag-semantics-registry`, `console:coordinate-range-guard`, `console:cross-area-place-anchor-cache`, `console:crossing-chain-connectivity-validation`, `console:cumulative-terrain-cost-accumulator`, `console:data-driven-cadence-intervals`, `console:delayed-damage-buffer-turn-end-wiring`, `console:dying-and-stabilization-state`, `console:full-path-planning-api`, `console:incoming-social-edge-query`, `console:infinite-macro-terrain-sampling`, `console:inventory-capacity-encumbrance-parity`, `console:inventory-overflow-reporting`, `console:investigation-event-type-extension`, `console:item-effect-targeting-spoc-unification`, `console:material-palette-bidirectional-parity`, `console:movement-mode-aware-flow-fields`, `console:multi-entity-displacement-transaction`, `console:multi-tile-crossing-geometry`, `console:multi-z-acoustic-propagation`, `console:non-rectangular-footprint-geometry`, `console:open-ai-behavior-registry`, `console:open-mental-break-kind-registry`, `console:pathfinding-cost-and-smoothing`, `console:per-zone-gravity-layer`, `console:persisted-utility-decision-trace`, `console:slot-suppression-overlay-ownership-registry`, `console:spatial-index-epoch-versioning`, `console:spatial-index-target-query`, `console:spawn-density-budget-rebalancing`, `console:status-effect-expiry-history`, `console:status-secondary-stage-console-default-resolver`, `console:status-suspension-protocol-key-registry`, `console:structural-load-model`, `console:tile-mutation-invalidation-spoc`, `console:traversal-cost-weighted-region-graph`, `console:turn-window-ordering-invariants`
+**Status:** ✅ Closed (`39 / 39` resolved across Wave 219A + Wave 219B; `0` open)  
+**Closed Gap IDs:** `console:cache-invalidation-on-bulk-advance`, `console:cached-area-exposure-index`, `console:condition-flag-semantics-registry`, `console:coordinate-range-guard`, `console:cross-area-place-anchor-cache`, `console:crossing-chain-connectivity-validation`, `console:cumulative-terrain-cost-accumulator`, `console:data-driven-cadence-intervals`, `console:delayed-damage-buffer-turn-end-wiring`, `console:dying-and-stabilization-state`, `console:full-path-planning-api`, `console:incoming-social-edge-query`, `console:infinite-macro-terrain-sampling`, `console:inventory-capacity-encumbrance-parity`, `console:inventory-overflow-reporting`, `console:investigation-event-type-extension`, `console:item-effect-targeting-spoc-unification`, `console:material-palette-bidirectional-parity`, `console:movement-mode-aware-flow-fields`, `console:multi-entity-displacement-transaction`, `console:multi-tile-crossing-geometry`, `console:multi-z-acoustic-propagation`, `console:non-rectangular-footprint-geometry`, `console:open-ai-behavior-registry`, `console:open-mental-break-kind-registry`, `console:pathfinding-cost-and-smoothing`, `console:per-zone-gravity-layer`, `console:persisted-utility-decision-trace`, `console:slot-suppression-overlay-ownership-registry`, `console:spatial-index-epoch-versioning`, `console:spatial-index-target-query`, `console:spawn-density-budget-rebalancing`, `console:status-effect-expiry-history`, `console:status-secondary-stage-console-default-resolver`, `console:status-suspension-protocol-key-registry`, `console:structural-load-model`, `console:tile-mutation-invalidation-spoc`, `console:traversal-cost-weighted-region-graph`, `console:turn-window-ordering-invariants`
 
-**Why this is one batch:** These 39 reusable Console simulation gaps span pathfinding, spatial indexing, crossings/footprints, time/cadence, status/lifecycle, inventory durability, AI dispatch, and structural/gravity simulation.
+**Verification:** Covered by `tests/core/m219_track_d_simulation_kernels.test.ts`, `tests/map/m219b_track_b_spatial_geometry_pathfinding.test.ts`, `tests/systems/m219b_track_c_lifecycle_status_conditions.test.ts`, `tests/systems/m219b_track_d_overlays_ai_investigation.test.ts`, and `tests/world/m219b_track_e_physics_macro_persistence_importers.test.ts`.
 
-**Dependency order:**
-
-1. Foundational indexes and geometry first: spatial indexing, tile-mutation invalidation, footprints, crossings, traversal costs, and pathfinding.
-2. Lifecycle and turn/time invariants next: delayed damage, dying/stabilization, cache invalidation, status semantics, and turn windows.
-3. Domain simulation consumers last: inventory overflow/encumbrance, AI dispatch, spawning, social queries, acoustic/gravity, structural load, and schedule anchoring.
-
-**Shared reuse:** Route queries through the owning Console primitives rather than duplicating spatial, pathfinding, status, or inventory logic in cartridges or `src/systems/`.
-
-**Completion gate:** Spatial, time, and mutation-invalidation operations each have one owning Console primitive with deterministic tests and zero content-ID branches.
-
-## Batch 15 — Console UI/tooling and persistence gaps
+## Batch 15 — Console UI/tooling and persistence gaps *(Closed — Milestone 219)*
 
 **Tier:** Console  
-**Gap count:** 2  
-**Gap IDs:** `console:importer-translation-table-declarativization`, `console:persistence-flush-on-visibility-change`
+**Status:** ✅ Closed (`2 / 2` resolved in Wave 219B; `0` open)  
+**Closed Gap IDs:** `console:importer-translation-table-declarativization`, `console:persistence-flush-on-visibility-change`
 
-**Why this is one batch:** Both gaps sit at the persistence/tooling boundary: declarative import translation tables and safe debounced save flushing when the page becomes hidden.
+**Verification:** Covered by `tests/world/m219b_track_e_physics_macro_persistence_importers.test.ts` (`9. Declarative JSON importer translation tables (NetHack & Incursion)` and `10. PersistenceService non-Game modal save scheduling & visibilitychange/pagehide immediate flush`).
 
-**Dependency order:**
-
-1. `console:importer-translation-table-declarativization` — author import translation mappings declaratively while keeping `compile_megacampaign` stable.
-2. `console:persistence-flush-on-visibility-change` — flush debounced saves safely on page visibility change/unload.
-
-**Shared reuse:** Reuse the existing debounced persistence service and dataset import pipeline without forking saving or importing logic.
-
-**Completion gate:** Imports are data-driven and page hide/close cannot drop or duplicate debounced saves.
-
-## Batch 16 — Console live test and verification coverage
+## Batch 16 — Console live test and verification coverage *(Closed — Milestone 219)*
 
 **Tier:** Console  
-**Gap count:** 43  
-**Gap IDs:** `console:auto-pause-evaluation-facade-tests`, `console:blank-slate-campaign-validation-test-coverage`, `console:campaign-link-auditor-test-coverage`, `console:campaign-loader-fetch-path-tests`, `console:campaign-store-test-harness`, `console:campaign-zip-import-export-test-coverage`, `console:compact-stash-widget-render-test-coverage`, `console:dataset-import-pipeline-test-coverage`, `console:debounced-persistence-unit-tests`, `console:editor-undo-redo-test-coverage`, `console:equipment-initialization-verification`, `console:file-length-hygiene-check-test-coverage`, `console:generation-stage-determinism-tests`, `console:global-trigger-engine-loop-tests`, `console:inventory-capacity-live-tests`, `console:inventory-drop-lifecycle-tests`, `console:inventory-key-dispatch-tests`, `console:item-inspect-popover-render-test-coverage`, `console:master-dossier-view-render-test-coverage`, `console:modal-stack-nesting-and-pause-restoration-tests`, `console:new-game-bootstrap-tests`, `console:overlay-footprint-projection-tests`, `console:per-subsystem-bulk-time-replay-verification`, `console:performance-and-telemetry-harness-tests`, `console:point-allocation-pool-direct-tests`, `console:pointer-dispatch-unit-tests`, `console:promoted-entity-identity-verification`, `console:reaction-orchestration-live-verification`, `console:replay-round-trip-determinism-tests`, `console:rtwp-frame-loop-and-engine-mode-switch-tests`, `console:sandbox-bootstrap-tests`, `console:scheme-phase-live-verification`, `console:session-controller-lifecycle-tests`, `console:session-dom-tests`, `console:shortcut-dispatch-unit-tests`, `console:sprite-pack-loader-fetch-tests`, `console:tactical-deck-lifecycle-direct-tests`, `console:toast-and-tooltip-service-test-coverage`, `console:trap-state-schema-and-runaway-tests`, `console:trigger-graph-live-verification`, `console:trigger-template-validation-tests`, `console:validation-path-navigator-test-coverage`, `console:world-entities-init-tests`
+**Status:** ✅ Closed (`43 / 43` resolved in Wave 219A; `0` open)  
+**Closed Gap IDs:** `console:auto-pause-evaluation-facade-tests`, `console:blank-slate-campaign-validation-test-coverage`, `console:campaign-link-auditor-test-coverage`, `console:campaign-loader-fetch-path-tests`, `console:campaign-store-test-harness`, `console:campaign-zip-import-export-test-coverage`, `console:compact-stash-widget-render-test-coverage`, `console:dataset-import-pipeline-test-coverage`, `console:debounced-persistence-unit-tests`, `console:editor-undo-redo-test-coverage`, `console:equipment-initialization-verification`, `console:file-length-hygiene-check-test-coverage`, `console:generation-stage-determinism-tests`, `console:global-trigger-engine-loop-tests`, `console:inventory-capacity-live-tests`, `console:inventory-drop-lifecycle-tests`, `console:inventory-key-dispatch-tests`, `console:item-inspect-popover-render-test-coverage`, `console:master-dossier-view-render-test-coverage`, `console:modal-stack-nesting-and-pause-restoration-tests`, `console:new-game-bootstrap-tests`, `console:overlay-footprint-projection-tests`, `console:per-subsystem-bulk-time-replay-verification`, `console:performance-and-telemetry-harness-tests`, `console:point-allocation-pool-direct-tests`, `console:pointer-dispatch-unit-tests`, `console:promoted-entity-identity-verification`, `console:reaction-orchestration-live-verification`, `console:replay-round-trip-determinism-tests`, `console:rtwp-frame-loop-and-engine-mode-switch-tests`, `console:sandbox-bootstrap-tests`, `console:scheme-phase-live-verification`, `console:session-controller-lifecycle-tests`, `console:session-dom-tests`, `console:shortcut-dispatch-unit-tests`, `console:sprite-pack-loader-fetch-tests`, `console:tactical-deck-lifecycle-direct-tests`, `console:toast-and-tooltip-service-test-coverage`, `console:trap-state-schema-and-runaway-tests`, `console:trigger-graph-live-verification`, `console:trigger-template-validation-tests`, `console:validation-path-navigator-test-coverage`, `console:world-entities-init-tests`
 
-**Why this is one batch:** These 43 gaps track missing automated proof for existing or newly landed Console primitives across bootstrap, ECS/storage, triggers, schemes, UI primitives, and determinism/replay.
-
-**Dependency order:**
-
-1. Land coverage for newly modified Console primitives alongside their implementation batch.
-2. Prioritize live-pipeline and replay/determinism suites over isolated render-only checks.
-
-**Shared reuse:** Use the existing Bun test harness and deterministic Console entry points without introducing parallel test fixtures.
-
-**Completion gate:** Every Console family cites verbatim live test titles in `AUDIT_PROGRESS.md`, and closed gaps reference real passing test titles.
+**Verification:** Covered by `tests/core/m219_track_e1_bootstrap_persistence_io.test.ts`, `tests/core/m219_track_e2_ecs_lifecycle_scheduler_replay.test.ts`, `tests/systems/m219_track_e3_triggers_schemes_reactions_worldgen.test.ts`, and `tests/ui/m219_track_e4_ui_input_session_tooling.test.tsx`.
 
 ## Validation rule for every batch
 

@@ -14,7 +14,7 @@ import {
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { InteractionChain } from '../types/interaction_provenance.types.ts';
 import { isHostile } from '../utils/faction.ts';
-import { getTileDefAt, isInMapBounds, isTileKeyInFov } from '../map/map_accessor.ts';
+import { getTileDefAt, isInMapBounds, isMultiZMap, isTileKeyInFov } from '../map/map_accessor.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { SLEEPING_AWARENESS_PENALTY, SLEEPING_STATUS_ID, wakeSleepingActor } from './rest.system.ts';
 
@@ -26,6 +26,12 @@ export const DEFAULT_CLOSED_DOOR_SOUND_ATTENUATION = 15;
 
 /** Default sound attenuation (dB) through a solid stone wall (`25` dB). */
 export const DEFAULT_WALL_SOUND_ATTENUATION = 25;
+
+/** Default vertical sound attenuation (dB) across open-air / stair / shaft Z transitions (`8` dB). */
+export const DEFAULT_OPEN_Z_SOUND_ATTENUATION = 8;
+
+/** Default vertical sound attenuation (dB) through a solid floor/ceiling slab (`22` dB). */
+export const DEFAULT_SOLID_FLOOR_SOUND_ATTENUATION = 22;
 
 /** Minimum received dB required to make an unaware listener `'suspicious'` (`5` dB). */
 export const SOUND_SUSPICIOUS_THRESHOLD_DB = 5;
@@ -64,12 +70,39 @@ const CARDINAL_OFFSETS: ReadonlyArray<{ readonly dx: number; readonly dy: number
   { dx: 0, dy: -1 }
 ];
 
+const VERTICAL_Z_OFFSETS: ReadonlyArray<number> = [1, -1];
+
+/** Resolved campaign-merged acoustic thresholds, vertical attenuation, and alertness decay settings (`M219`). */
+export interface ResolvedSoundAlertnessConfig {
+  readonly suspiciousThreshold: number;
+  readonly alertedThreshold: number;
+  readonly alertnessDecayTurns: number;
+  readonly verticalOpenAirAttenuationDb: number;
+  readonly verticalFloorAttenuationDb: number;
+}
+
+/**
+ * Resolves effective acoustic propagation and AI alertness thresholds from `campaign.rules.sound`
+ * with Console defaults.
+ */
+export function resolveSoundAlertnessConfig(state: Readonly<GameState>): ResolvedSoundAlertnessConfig {
+  const cfg = state.campaign.rules.sound;
+  return {
+    suspiciousThreshold: cfg?.suspiciousThreshold ?? SOUND_SUSPICIOUS_THRESHOLD_DB,
+    alertedThreshold: cfg?.alertedThreshold ?? SOUND_ALERTED_THRESHOLD_DB,
+    alertnessDecayTurns: cfg?.alertnessDecayTurns ?? DEFAULT_ALERTNESS_DECAY_TURNS,
+    verticalOpenAirAttenuationDb: cfg?.verticalOpenAirAttenuationDb ?? DEFAULT_OPEN_Z_SOUND_ATTENUATION,
+    verticalFloorAttenuationDb: cfg?.verticalFloorAttenuationDb ?? DEFAULT_SOLID_FLOOR_SOUND_ATTENUATION
+  };
+}
+
 /** Options configuring `emitSoundEvent` behavior and deterministic test hooks. */
 export interface EmitSoundEventOptions {
   readonly cueLabel?: string | undefined;
   readonly stealthRoll?: number | undefined;
   readonly forcedListenerRolls?: Readonly<Record<string, number>> | undefined;
   readonly interaction?: InteractionChain | undefined;
+  readonly originZ?: number | undefined;
 }
 
 /** Result returned by `emitSoundEvent`. */
@@ -115,30 +148,62 @@ export function resolveTileSoundAttenuation(state: Readonly<GameState>, x: numbe
   return DEFAULT_OPEN_TILE_SOUND_ATTENUATION;
 }
 
+function resolveVerticalSoundAttenuation(
+  state: Readonly<GameState>,
+  x: number,
+  y: number,
+  fromZ: number,
+  toZ: number,
+  config: ResolvedSoundAlertnessConfig
+): number {
+  const upperZ = Math.max(fromZ, toZ);
+  const upperDef = getTileDefAt(state, x, y, upperZ);
+  if (!upperDef || upperDef.isOpenAir === true || upperDef.verticalLink !== undefined) {
+    return config.verticalOpenAirAttenuationDb;
+  }
+  return config.verticalFloorAttenuationDb;
+}
+
 /**
- * Runs a bounded attenuation-weighted flood-fill from `(originX, originY)` at `dbLevel`,
- * returning a map of `"x,y"` keys to the strongest received acoustic intensity (`> 0` dB).
+ * Formats a canonical acoustic field map key (`"x,y"` for `z === 0` and `"x,y,z"` for non-zero Z levels).
+ */
+export function formatSoundCoordKey(x: number, y: number, z = 0): string {
+  return z === 0 ? `${x},${y}` : `${x},${y},${z}`;
+}
+
+/**
+ * Runs a bounded attenuation-weighted flood-fill from `(originX, originY, originZ)` at `dbLevel`,
+ * traversing 3D vertical neighbors when `isMultiZMap(state.map)` is true while keeping a zero-overhead
+ * 2D fast path on single-Z maps.
+ *
+ * Keys are `"x,y"` on `z === 0` (preserving full 2D caller compatibility) and `"x,y,z"` on `z !== 0`.
  *
  * @param state Current immutable GameState.
  * @param originX Sound origin X coordinate.
  * @param originY Sound origin Y coordinate.
  * @param dbLevel Initial acoustic intensity in dB.
- * @returns Map of reachable tile coordinates (`"x,y"`) to received dB.
+ * @param originZ Optional sound origin Z stratum (defaults to `0`).
+ * @returns Map of reachable tile coordinates to received dB.
  */
 export function propagateSoundField(
   state: Readonly<GameState>,
   originX: number,
   originY: number,
-  dbLevel: number
+  dbLevel: number,
+  originZ = 0
 ): Map<string, number> {
   const bestDb = new Map<string, number>();
-  if (dbLevel <= 0 || !isInMapBounds(state.map, originX, originY)) {
+  if (dbLevel <= 0 || !isInMapBounds(state.map, originX, originY, originZ)) {
     return bestDb;
   }
 
-  const startKey = `${originX},${originY}`;
+  const multiZ = isMultiZMap(state.map);
+  const config = resolveSoundAlertnessConfig(state);
+  const startKey = formatSoundCoordKey(originX, originY, originZ);
   bestDb.set(startKey, dbLevel);
-  const queue: Array<{ x: number; y: number; db: number }> = [{ x: originX, y: originY, db: dbLevel }];
+  const queue: Array<{ x: number; y: number; z: number; db: number }> = [
+    { x: originX, y: originY, z: originZ, db: dbLevel }
+  ];
 
   while (queue.length > 0) {
     // Pick highest remaining dB entry (small bounded frontier <= 24 radius)
@@ -149,13 +214,14 @@ export function propagateSoundField(
       }
     }
     const current = queue.splice(bestIdx, 1)[0]!;
-    const known = bestDb.get(`${current.x},${current.y}`) ?? 0;
+    const currentKey = formatSoundCoordKey(current.x, current.y, current.z);
+    const known = bestDb.get(currentKey) ?? 0;
     if (current.db < known) continue;
 
     for (const off of CARDINAL_OFFSETS) {
       const nx = current.x + off.dx;
       const ny = current.y + off.dy;
-      if (!isInMapBounds(state.map, nx, ny)) continue;
+      if (!isInMapBounds(state.map, nx, ny, current.z)) continue;
       if (
         Math.abs(nx - originX) > MAX_SOUND_PROPAGATION_RADIUS_TILES ||
         Math.abs(ny - originY) > MAX_SOUND_PROPAGATION_RADIUS_TILES
@@ -163,15 +229,34 @@ export function propagateSoundField(
         continue;
       }
 
-      const attenuation = resolveTileSoundAttenuation(state, nx, ny);
+      const attenuation = resolveTileSoundAttenuation(state, nx, ny, current.z);
       const nextDb = current.db - attenuation;
       if (nextDb <= 0) continue;
 
-      const nextKey = `${nx},${ny}`;
+      const nextKey = formatSoundCoordKey(nx, ny, current.z);
       const prevBest = bestDb.get(nextKey) ?? 0;
       if (nextDb > prevBest) {
         bestDb.set(nextKey, nextDb);
-        queue.push({ x: nx, y: ny, db: nextDb });
+        queue.push({ x: nx, y: ny, z: current.z, db: nextDb });
+      }
+    }
+
+    if (multiZ) {
+      for (const dz of VERTICAL_Z_OFFSETS) {
+        const nz = current.z + dz;
+        if (!isInMapBounds(state.map, current.x, current.y, nz)) continue;
+        if (Math.abs(nz - originZ) > MAX_SOUND_PROPAGATION_RADIUS_TILES) continue;
+
+        const vAttenuation = resolveVerticalSoundAttenuation(state, current.x, current.y, current.z, nz, config);
+        const nextDb = current.db - vAttenuation;
+        if (nextDb <= 0) continue;
+
+        const nextKey = formatSoundCoordKey(current.x, current.y, nz);
+        const prevBest = bestDb.get(nextKey) ?? 0;
+        if (nextDb > prevBest) {
+          bestDb.set(nextKey, nextDb);
+          queue.push({ x: current.x, y: current.y, z: nz, db: nextDb });
+        }
       }
     }
   }
@@ -194,8 +279,12 @@ export function describeSoundDirection(dx: number, dy: number): string {
   return ns || ew || 'nearby';
 }
 
-function resolveNextAlertnessState(current: AIAlertnessState | undefined, receivedDb: number): AIAlertnessState {
-  if (receivedDb >= SOUND_ALERTED_THRESHOLD_DB) return 'alerted';
+function resolveNextAlertnessState(
+  current: AIAlertnessState | undefined,
+  receivedDb: number,
+  alertedThreshold: number
+): AIAlertnessState {
+  if (receivedDb >= alertedThreshold) return 'alerted';
   if (current === 'alerted') return 'alerted';
   return 'suspicious';
 }
@@ -229,11 +318,17 @@ export function emitSoundEvent(
   sourceEntityId?: EntityId,
   options?: EmitSoundEventOptions
 ): SoundEventResult {
-  const soundMap = propagateSoundField(state, originX, originY, dbLevel);
+  const originZ =
+    options?.originZ ??
+    (sourceEntityId !== undefined
+      ? ((getComponent(state, sourceEntityId, ComponentType.Position) as PositionComponent | undefined)?.z ?? 0)
+      : 0);
+  const soundMap = propagateSoundField(state, originX, originY, dbLevel, originZ);
   if (soundMap.size === 0) {
     return { state, heardByEntityIds: [], soundMap };
   }
 
+  const soundConfig = resolveSoundAlertnessConfig(state);
   const activeRuleset = getActiveRuleset(state);
   const sourceDoctrine =
     sourceEntityId !== undefined
@@ -245,7 +340,7 @@ export function emitSoundEvent(
 
   let nextState = state;
   const heardByEntityIds: EntityId[] = [];
-  const isOriginVisibleToPlayer = isTileKeyInFov(state, originX, originY);
+  const isOriginVisibleToPlayer = isTileKeyInFov(state, originX, originY, originZ);
 
   for (const listenerId of state.entities) {
     if (listenerId === sourceEntityId) continue;
@@ -253,8 +348,9 @@ export function emitSoundEvent(
     const pos = getComponent(nextState, listenerId, ComponentType.Position) as PositionComponent | undefined;
     if (!fighter || fighter.hp <= 0 || !pos) continue;
 
-    const receivedDb = soundMap.get(`${pos.x},${pos.y}`);
-    if (receivedDb === undefined || receivedDb < SOUND_SUSPICIOUS_THRESHOLD_DB) continue;
+    const listenerZ = pos.z ?? 0;
+    const receivedDb = soundMap.get(formatSoundCoordKey(pos.x, pos.y, listenerZ));
+    if (receivedDb === undefined || receivedDb < soundConfig.suspiciousThreshold) continue;
 
     const sleeping = isActorSleeping(nextState, listenerId);
     let heard = true;
@@ -262,7 +358,7 @@ export function emitSoundEvent(
       const listenMod = activeRuleset.getActorSkillModifier?.(nextState, listenerId, 'listen') ?? 0;
       const forcedRoll = options?.forcedListenerRolls?.[String(listenerId)];
       const rawD20 = forcedRoll !== undefined ? forcedRoll : BASE_LISTEN_DC;
-      const dbBonus = Math.floor((receivedDb - SOUND_SUSPICIOUS_THRESHOLD_DB) / 5);
+      const dbBonus = Math.floor((receivedDb - soundConfig.suspiciousThreshold) / 5);
       const sleepPenalty = sleeping ? SLEEPING_AWARENESS_PENALTY : 0;
       const targetDc = effectiveStealthRoll ?? BASE_LISTEN_DC;
       heard = rawD20 + listenMod + sleepPenalty + dbBonus >= targetDc;
@@ -278,8 +374,13 @@ export function emitSoundEvent(
     if (isPlayer) {
       if (!isOriginVisibleToPlayer) {
         const direction = describeSoundDirection(originX - pos.x, originY - pos.y);
+        const verticalCue = originZ > listenerZ ? ' above' : originZ < listenerZ ? ' below' : '';
         const cue = options?.cueLabel ?? (dbLevel >= SOUND_DB_COMBAT ? 'a loud commotion' : 'footsteps');
-        nextState = addMessage(nextState, `You hear ${cue} to the ${direction}.`, MessageLogCategory.System);
+        nextState = addMessage(
+          nextState,
+          `You hear ${cue} to the ${direction}${verticalCue}.`,
+          MessageLogCategory.System
+        );
       }
       continue;
     }
@@ -290,12 +391,17 @@ export function emitSoundEvent(
       continue;
     }
 
-    const nextAlertness = resolveNextAlertnessState(ai.alertnessState, receivedDb);
+    const nextAlertness = resolveNextAlertnessState(ai.alertnessState, receivedDb, soundConfig.alertedThreshold);
+    const nextAlertnessByLevel: Record<number, number> = {
+      ...(ai.alertnessByLevel ?? {}),
+      [originZ]: Math.min(100, Math.max(ai.alertnessByLevel?.[originZ] ?? 0, receivedDb))
+    };
     nextState = addComponent(nextState, listenerId, {
       ...ai,
       alertnessState: nextAlertness,
       lastHeardPos: { x: originX, y: originY },
-      alertnessDecayTurns: DEFAULT_ALERTNESS_DECAY_TURNS
+      alertnessDecayTurns: soundConfig.alertnessDecayTurns,
+      alertnessByLevel: nextAlertnessByLevel
     });
   }
 
@@ -308,6 +414,7 @@ function tickAIAlertnessDecaySingleTurn(state: GameState, entityId: EntityId): G
     return state;
   }
 
+  const soundConfig = resolveSoundAlertnessConfig(state);
   const remaining = (ai.alertnessDecayTurns ?? 0) - 1;
   if (remaining > 0) {
     return addComponent(state, entityId, {
@@ -320,11 +427,16 @@ function tickAIAlertnessDecaySingleTurn(state: GameState, entityId: EntityId): G
     return addComponent(state, entityId, {
       ...ai,
       alertnessState: 'suspicious',
-      alertnessDecayTurns: Math.max(1, Math.floor(DEFAULT_ALERTNESS_DECAY_TURNS / 2))
+      alertnessDecayTurns: Math.max(1, Math.floor(soundConfig.alertnessDecayTurns / 2))
     });
   }
 
-  const { lastHeardPos: _clearedPos, alertnessDecayTurns: _clearedDecay, ...restAi } = ai;
+  const {
+    lastHeardPos: _clearedPos,
+    alertnessDecayTurns: _clearedDecay,
+    alertnessByLevel: _clearedByLevel,
+    ...restAi
+  } = ai;
   return addComponent(state, entityId, {
     ...restAi,
     alertnessState: 'unaware'

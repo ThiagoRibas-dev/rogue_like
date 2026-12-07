@@ -14,8 +14,10 @@ import {
 } from '../constants/schedule.constants.ts';
 import { DEFAULT_HOURS_PER_DAY } from '../constants/world_clock.constants.ts';
 import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
-import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
+import { getEntitiesAtPosition, getSpatialIndexEpoch } from '../core/ecs/ecs_spatial.ts';
 import { getTileIdAt, isInMapBounds, isTileKeyInFov } from '../map/map_accessor.ts';
+import type { CampaignData } from '../types/campaign.types.ts';
+import type { ScheduleActivityDefinition } from '../types/campaign/vocabularies.ts';
 import type { PlaceAnchorEntry, VoxelCoord } from '../types/colony.types.ts';
 import {
   type BoundPlaceAnchor,
@@ -29,7 +31,13 @@ import {
   type TemplateComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
-import { getAreaPlaceAnchors, setAreaPlaceAnchorsInColony } from './labor/job_blackboard.ts';
+import { resolveMergedVocabulary } from '../utils/vocabulary_registry.ts';
+import {
+  getAreaPlaceAnchors,
+  getCachedPlaceAnchorEpoch,
+  resolveCrossAreaPlaceAnchor,
+  setAreaPlaceAnchorsInColony
+} from './labor/job_blackboard.ts';
 import { isAltarOrShrineEntity } from './religion.system.ts';
 import { getEffectiveWorldClockConfig, readCalendarContext } from './world_clock.system.ts';
 
@@ -48,26 +56,51 @@ interface ResolvedBlockCandidate {
   readonly orderIndex: number;
 }
 
-/**
- * Returns the canonical fallback `place:*` anchor tag associated with a {@link ScheduleActivityKind}.
- */
-export function defaultPlaceTagForActivity(activityId: string): string | undefined {
-  switch (activityId) {
-    case ScheduleActivityKind.Sleep:
-      return PLACE_TAG_HOME;
-    case ScheduleActivityKind.Work:
-      return PLACE_TAG_WORKPLACE;
-    case ScheduleActivityKind.Eat:
-    case ScheduleActivityKind.Socialize:
-    case ScheduleActivityKind.Leisure:
-      return PLACE_TAG_TAVERN;
-    case ScheduleActivityKind.Worship:
-      return PLACE_TAG_SHRINE;
-    case ScheduleActivityKind.Patrol:
-      return PLACE_TAG_PATROL_ROUTE;
-    default:
-      return undefined;
+/** Default built-in schedule activity kinds shipped by Tier 1 Console (`M219`). */
+export const DEFAULT_SCHEDULE_ACTIVITY_KINDS: Readonly<Record<string, ScheduleActivityDefinition>> = {
+  [ScheduleActivityKind.Sleep]: { id: ScheduleActivityKind.Sleep, label: 'Sleep', defaultPlaceTag: PLACE_TAG_HOME },
+  [ScheduleActivityKind.Work]: { id: ScheduleActivityKind.Work, label: 'Work', defaultPlaceTag: PLACE_TAG_WORKPLACE },
+  [ScheduleActivityKind.Eat]: { id: ScheduleActivityKind.Eat, label: 'Eat', defaultPlaceTag: PLACE_TAG_TAVERN },
+  [ScheduleActivityKind.Socialize]: {
+    id: ScheduleActivityKind.Socialize,
+    label: 'Socialize',
+    defaultPlaceTag: PLACE_TAG_TAVERN
+  },
+  [ScheduleActivityKind.Leisure]: {
+    id: ScheduleActivityKind.Leisure,
+    label: 'Leisure',
+    defaultPlaceTag: PLACE_TAG_TAVERN
+  },
+  [ScheduleActivityKind.Worship]: {
+    id: ScheduleActivityKind.Worship,
+    label: 'Worship',
+    defaultPlaceTag: PLACE_TAG_SHRINE
+  },
+  [ScheduleActivityKind.Patrol]: {
+    id: ScheduleActivityKind.Patrol,
+    label: 'Patrol',
+    defaultPlaceTag: PLACE_TAG_PATROL_ROUTE
   }
+};
+
+/**
+ * Resolves the merged schedule activity registry (`DEFAULT_SCHEDULE_ACTIVITY_KINDS` + `campaign.scheduleActivityKinds`).
+ *
+ * @param campaign Optional CampaignData.
+ * @returns Merged dictionary of schedule activity definitions.
+ */
+export function resolveScheduleActivityRegistry(
+  campaign?: Readonly<CampaignData>
+): Readonly<Record<string, ScheduleActivityDefinition>> {
+  return resolveMergedVocabulary(DEFAULT_SCHEDULE_ACTIVITY_KINDS, campaign?.scheduleActivityKinds);
+}
+
+/**
+ * Returns the canonical fallback `place:*` anchor tag associated with a schedule `activityId`,
+ * honoring declarative overrides in `campaign.scheduleActivityKinds`.
+ */
+export function defaultPlaceTagForActivity(activityId: string, campaign?: Readonly<CampaignData>): string | undefined {
+  return resolveScheduleActivityRegistry(campaign)[activityId]?.defaultPlaceTag;
 }
 
 /**
@@ -200,12 +233,17 @@ export function resolveActiveScheduleBlock(
   customBlocks.forEach((block, i) => pushIfMatches(block, true, effectiveTemplateBlocks.length + i));
 
   if (candidates.length === 0) return undefined;
+  const activityRegistry = resolveScheduleActivityRegistry(state.campaign);
   candidates.sort((a, b) => {
     const prioDiff = (b.block.priority ?? 0) - (a.block.priority ?? 0);
     if (prioDiff !== 0) return prioDiff;
     if (a.isCustom !== b.isCustom) return a.isCustom ? -1 : 1;
     const specDiff = b.specificity - a.specificity;
     if (specDiff !== 0) return specDiff;
+    const weightA = a.block.weight ?? activityRegistry[a.block.activityId]?.defaultPriorityWeight ?? 0;
+    const weightB = b.block.weight ?? activityRegistry[b.block.activityId]?.defaultPriorityWeight ?? 0;
+    const weightDiff = weightB - weightA;
+    if (weightDiff !== 0) return weightDiff;
     return a.orderIndex - b.orderIndex;
   });
 
@@ -219,12 +257,37 @@ function collectEntityEffectiveTags(state: Readonly<GameState>, entityId: Entity
   return [...new Set([...(tagsComp?.tags ?? []), ...templateTags])];
 }
 
+/** Multiplier combining map mutation epoch with spatial index epoch for O(1) place-anchor cache validation. */
+const PLACE_ANCHOR_MAP_EPOCH_STRIDE = 1_000_000;
+
+/**
+ * Computes the combined epoch key `(mapMutationEpoch, spatialIndexEpoch)` governing active-area place-anchor caching.
+ * Any tile mutation OR entity spawn/move/removal changes this epoch and forces a fresh anchor scan.
+ */
+export function computeAreaPlaceAnchorEpoch(state: Readonly<GameState>): number {
+  return (state.map.mapMutationEpoch ?? 0) * PLACE_ANCHOR_MAP_EPOCH_STRIDE + getSpatialIndexEpoch(state.spatialIndex);
+}
+
 /**
  * Indexes all discoverable `place:*` anchor entities (and inferred shrine/shop/bed fixtures)
- * in the active map into `state.colonyState.placeAnchors[areaId]`.
+ * in the active map into `state.colonyState.placeAnchorsByArea[areaId]` (and `placeAnchors[areaId]`).
+ * Reuses cached anchors in O(1) when `(areaId, anchorEpoch)` matches unless `forceRebuild` is true.
  */
-export function syncAreaPlaceAnchors(state: GameState, areaIdOverride?: string): GameState {
+export function syncAreaPlaceAnchors(
+  state: GameState,
+  areaIdOverride?: string,
+  options?: { readonly forceRebuild?: boolean | undefined }
+): GameState {
   const areaId = areaIdOverride ?? state.currentAreaId;
+  const anchorEpoch = computeAreaPlaceAnchorEpoch(state);
+  if (
+    options?.forceRebuild !== true &&
+    areaId === state.currentAreaId &&
+    getCachedPlaceAnchorEpoch(state, areaId) === anchorEpoch &&
+    state.colonyState?.placeAnchorsByArea?.[areaId] !== undefined
+  ) {
+    return state;
+  }
   const buckets = new Map<string, { explicit: PlaceAnchorEntry[]; fallback: PlaceAnchorEntry[] }>();
 
   const pushEntry = (tag: string, entry: PlaceAnchorEntry, explicit: boolean): void => {
@@ -281,7 +344,7 @@ export function syncAreaPlaceAnchors(state: GameState, areaIdOverride?: string):
     byPlaceTag[tag] = [...bucket.explicit, ...bucket.fallback];
   }
 
-  return setAreaPlaceAnchorsInColony(state, areaId, byPlaceTag);
+  return setAreaPlaceAnchorsInColony(state, areaId, byPlaceTag, anchorEpoch);
 }
 
 function manhattanOrChebDistance3D(a: VoxelCoord, b: VoxelCoord): number {
@@ -344,7 +407,7 @@ export function bindActorSchedulePlaces(state: GameState, entityId: EntityId, or
     desiredTags.add(occupationPlaceTag);
   }
   for (const block of resolveActorScheduleBlocks(state, schedule)) {
-    const tag = block.placeTag ?? defaultPlaceTagForActivity(block.activityId);
+    const tag = block.placeTag ?? defaultPlaceTagForActivity(block.activityId, state.campaign);
     if (tag) desiredTags.add(tag);
   }
 
@@ -397,7 +460,8 @@ export function resolveScheduleTargetAnchor(
   state: Readonly<GameState>,
   entityId: EntityId,
   block?: Readonly<ScheduleBlockSpec>,
-  fallbackPlaceTags?: ReadonlyArray<string>
+  fallbackPlaceTags?: ReadonlyArray<string>,
+  options?: { readonly allowCrossArea?: boolean | undefined }
 ): BoundPlaceAnchor | undefined {
   const schedule = getComponent(state, entityId, ComponentType.Schedule) as ScheduleComponent | undefined;
   const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
@@ -418,7 +482,7 @@ export function resolveScheduleTargetAnchor(
   if (block?.activityId === ScheduleActivityKind.Work && occupationPlaceTag) {
     candidateTags.push(occupationPlaceTag);
   }
-  const activityDefault = block ? defaultPlaceTagForActivity(block.activityId) : undefined;
+  const activityDefault = block ? defaultPlaceTagForActivity(block.activityId, state.campaign) : undefined;
   if (activityDefault) candidateTags.push(activityDefault);
   if (fallbackPlaceTags) candidateTags.push(...fallbackPlaceTags);
 
@@ -442,6 +506,15 @@ export function resolveScheduleTargetAnchor(
     const nearest = findNearestPlaceAnchor(areaAnchors, refCoord);
     if (nearest) {
       return toBoundPlaceAnchor(areaId, nearest);
+    }
+  }
+
+  if (options?.allowCrossArea === true) {
+    for (const tag of candidateTags) {
+      const crossArea = resolveCrossAreaPlaceAnchor(state, tag, areaId);
+      if (crossArea) {
+        return toBoundPlaceAnchor(crossArea.areaId, crossArea.entry);
+      }
     }
   }
 

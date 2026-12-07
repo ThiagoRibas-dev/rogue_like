@@ -109,11 +109,14 @@ export interface GameMap {
   readonly height: number;
   readonly tiles: ReadonlyArray<Tile>;
   readonly zSlices?: Readonly<Record<number, ReadonlyArray<Tile>>> | undefined;
+  readonly zBounds?: { readonly minZ: number; readonly maxZ: number } | undefined;
   readonly minZ?: number | undefined;
   readonly maxZ?: number | undefined;
   readonly isFullyExplored?: boolean;
   readonly chunkGrid?: ChunkedWorldGrid | undefined;
   readonly physicsOverlay?: FinitePhysicsOverlay | undefined;
+  /** Monotonically incremented whenever tile layout edits occur (`mutateMapTile` / `setTileIdAt`). */
+  readonly mapMutationEpoch?: number | undefined;
 }
 
 /**

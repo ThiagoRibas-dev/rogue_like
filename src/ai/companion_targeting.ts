@@ -1,5 +1,6 @@
 import { DEFAULT_GAMBIT_HP_THRESHOLD_PERCENT } from '../constants/command_authority.constants.ts';
 import { getComponent } from '../core/ecs/ecs_core.ts';
+import { queryEntitiesInRadius } from '../core/ecs/ecs_spatial.ts';
 import { toMapTileKey } from '../map/map_accessor.ts';
 import {
   resolveActorCommandAuthorityProfile,
@@ -11,6 +12,7 @@ import {
   computeRectNearestDelta,
   getEntitySpatialProfile
 } from '../systems/movement_footprint.ts';
+import type { StanceOptionDefinition } from '../types/campaign/vocabularies.ts';
 import type { CompanionGambitRule, GambitActionId } from '../types/command_authority.types.ts';
 import {
   type AIComponent,
@@ -21,6 +23,7 @@ import {
   type FighterComponent,
   type ItemComponent,
   type PositionComponent,
+  type TacticalDoctrineComponent,
   type TagsComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
@@ -48,6 +51,65 @@ export const DEFAULT_AI_AGGRO_RADIUS = 5;
 export const DEFAULT_RANGED_SPELL_RANGE = 6;
 
 const HUNDRED_PERCENT = 100;
+
+/** Extra vertical distance penalty weight applied when ranking 3D targets across Z strata. */
+const Z_TARGET_DISTANCE_WEIGHT = 2;
+
+/** Padding added to spatial radius queries to capture multi-tile footprints anchored near the range rim. */
+const MULTITILE_SEARCH_PADDING = 4;
+
+/** Threat priority bonuses for taunt/high-threat tags and near-death finishers. */
+const TAUNT_TAG_PRIORITY_BONUS = 2.5;
+const HIGH_THREAT_TAG_PRIORITY_BONUS = 1.0;
+const LOW_HP_FINISHER_THRESHOLD = 0.3;
+const LOW_HP_FINISHER_BONUS = 0.75;
+
+function resolveActiveStanceTargetingRules(
+  state: Readonly<GameState>,
+  entityId: EntityId
+): StanceOptionDefinition['targetingRules'] | undefined {
+  const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const groups = state.campaign.stanceGroups;
+  if (!doctrine?.activeStanceGroups || !groups) return undefined;
+  for (const [groupId, optionId] of Object.entries(doctrine.activeStanceGroups)) {
+    const group = groups[groupId];
+    if (!group) continue;
+    const opt = group.options.find((o) => o.id === optionId);
+    if (opt?.targetingRules) {
+      return opt.targetingRules;
+    }
+  }
+  return undefined;
+}
+
+function computeTargetSelectionScore(
+  state: Readonly<GameState>,
+  candidate: ResolvedAITarget,
+  targetingRules?: StanceOptionDefinition['targetingRules']
+): number {
+  const dzAbs = Math.abs(candidate.dz ?? 0);
+  let score = candidate.distance + dzAbs * (Z_TARGET_DISTANCE_WEIGHT - 1);
+
+  const tags = (getComponent(state, candidate.targetId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  if (tags.includes('taunt') || tags.includes('status:taunting')) {
+    score -= TAUNT_TAG_PRIORITY_BONUS;
+  } else if (tags.includes('high_threat')) {
+    score -= HIGH_THREAT_TAG_PRIORITY_BONUS;
+  }
+
+  const fighter = getComponent(state, candidate.targetId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (fighter && fighter.maxHp > 0) {
+    const hpRatio = fighter.hp / fighter.maxHp;
+    if (targetingRules?.preferLowestHp === true) {
+      score += hpRatio * 4;
+    } else if (targetingRules?.preferNearest !== true && hpRatio <= LOW_HP_FINISHER_THRESHOLD) {
+      score -= LOW_HP_FINISHER_BONUS;
+    }
+  }
+
+  return score;
+}
 
 /**
  * Resolved hostile target metadata returned by AI target selection.
@@ -194,8 +256,13 @@ function collectValidHostileCandidates(
   holdMeleeOnly?: boolean,
   stance?: CompanionStance
 ): ReadonlyArray<ResolvedAITarget> {
+  const footprintPad = Math.max(pos.footprintWidth ?? 1, pos.footprintHeight ?? 1, MULTITILE_SEARCH_PADDING);
+  const nearbyIds = queryEntitiesInRadius(state, pos.x, pos.y, pos.z ?? 0, maxRange + footprintPad, {
+    maxDz: maxRange,
+    excludeEntityId: entityId
+  });
   const results: ResolvedAITarget[] = [];
-  for (const candidateId of state.entities) {
+  for (const candidateId of nearbyIds) {
     const candidate = isCandidateTargetInRange(
       state,
       entityId,
@@ -563,6 +630,9 @@ export function resolveAITarget(
     return null;
   }
 
+  const targetingRules = resolveActiveStanceTargetingRules(state, entityId);
+  const effectiveRange = Math.max(1, maxRange + (targetingRules?.aggroRadiusBonus ?? 0));
+
   if (link?.commandTargetId !== undefined) {
     const commanded = isCandidateTargetInRange(
       state,
@@ -570,7 +640,7 @@ export function resolveAITarget(
       pos.x,
       pos.y,
       link.commandTargetId,
-      maxRange,
+      effectiveRange,
       fov,
       holdMeleeOnly,
       stance
@@ -582,7 +652,7 @@ export function resolveAITarget(
 
   // Evaluate Custom-GX / FFXII Gambit target selection when companion has tactical_directive+ authority
   if (link && link.gambits && link.gambits.length > 0) {
-    const gambitDirective = evaluateCompanionGambits(state, entityId, maxRange, fov, holdMeleeOnly);
+    const gambitDirective = evaluateCompanionGambits(state, entityId, effectiveRange, fov, holdMeleeOnly);
     if (gambitDirective?.preferredTarget) {
       return gambitDirective.preferredTarget;
     }
@@ -591,17 +661,23 @@ export function resolveAITarget(
     }
   }
 
-  let bestTarget: ResolvedAITarget | null = null;
-  let minDistance = Infinity;
+  const footprintPad = Math.max(pos.footprintWidth ?? 1, pos.footprintHeight ?? 1, MULTITILE_SEARCH_PADDING);
+  const nearbyIds = queryEntitiesInRadius(state, pos.x, pos.y, pos.z ?? 0, effectiveRange + footprintPad, {
+    maxDz: effectiveRange,
+    excludeEntityId: entityId
+  });
 
-  for (const candidateId of state.entities) {
+  let bestTarget: ResolvedAITarget | null = null;
+  let bestScore = Infinity;
+
+  for (const candidateId of nearbyIds) {
     const candidate = isCandidateTargetInRange(
       state,
       entityId,
       pos.x,
       pos.y,
       candidateId,
-      maxRange,
+      effectiveRange,
       fov,
       holdMeleeOnly,
       stance
@@ -635,8 +711,9 @@ export function resolveAITarget(
       }
     }
 
-    if (candidate.distance < minDistance) {
-      minDistance = candidate.distance;
+    const score = computeTargetSelectionScore(state, candidate, targetingRules);
+    if (score < bestScore || (score === bestScore && bestTarget !== null && candidate.distance < bestTarget.distance)) {
+      bestScore = score;
       bestTarget = candidate;
     }
   }

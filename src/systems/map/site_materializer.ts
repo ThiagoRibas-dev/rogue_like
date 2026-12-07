@@ -19,9 +19,9 @@ import {
   getTileDefAt,
   isInMapBounds,
   markMapPhysicsDirtyAt,
-  setTemperatureAt,
-  setTileIdAt
+  setTemperatureAt
 } from '../../map/map_accessor.ts';
+import { mutateMapTile } from '../../map/map_invalidation.ts';
 import { createMacroRng } from '../../map/worldgen_continent.ts';
 import { getPaletteIndexForTileId } from '../../map/tile_palette.ts';
 import { cloneWorldChunk } from '../../map/world_chunk.ts';
@@ -745,16 +745,10 @@ export function materializeMacroSitesForArea(state: GameState, areaId: string): 
   if (needsInitialStamp) {
     if ((site.status === 'burned' || site.status === 'raided') && pendingRaidOrBurn.length === 0) {
       if (tiles.burntTileId && getTileDefAt(nextState, cx, cy, 0)?.walkable) {
+        nextState = mutateMapTile(nextState, cx, cy, tiles.burntTileId, 0);
         nextState = {
           ...nextState,
-          map: markMapPhysicsDirtyAt(
-            setTileIdAt(nextState.map, cx, cy, tiles.burntTileId, 0),
-            cx,
-            cy,
-            0,
-            CHUNK_DIRTY_TEMP,
-            nextState.globalTurn
-          )
+          map: markMapPhysicsDirtyAt(nextState.map, cx, cy, 0, CHUNK_DIRTY_TEMP, nextState.globalTurn)
         };
       }
       nextState = spawnSiteDeltaEffects(
@@ -800,16 +794,10 @@ export function materializeMacroSitesForArea(state: GameState, areaId: string): 
     if (isRaidOrBurn && tiles.burntTileId) {
       const targetDef = getTileDefAt(nextState, cx, cy, 0);
       if (targetDef?.walkable) {
+        nextState = mutateMapTile(nextState, cx, cy, tiles.burntTileId, 0);
         nextState = {
           ...nextState,
-          map: markMapPhysicsDirtyAt(
-            setTileIdAt(nextState.map, cx, cy, tiles.burntTileId, 0),
-            cx,
-            cy,
-            0,
-            CHUNK_DIRTY_TEMP,
-            nextState.globalTurn
-          )
+          map: markMapPhysicsDirtyAt(nextState.map, cx, cy, 0, CHUNK_DIRTY_TEMP, nextState.globalTurn)
         };
       }
     }

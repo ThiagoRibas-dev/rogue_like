@@ -67,15 +67,27 @@ import {
 import { GenderDefinitionSchema, LifeStageTableSchema, SpeciesCompatibilityRuleSchema } from './lifecycle.types.ts';
 import { AmbitionDefinitionSchema, EndConditionDefinitionSchema } from './ending.types.ts';
 import {
+  AIBehaviorDefinitionSchema,
+  AnatomyBodyPlanDefinitionSchema,
   CommandAuthorityDomainDefinitionSchema,
   CommandAuthorityMatrixRuleSchema,
+  ConditionFlagDefinitionSchema,
   DeclarativeTriggerConsequenceDefinitionSchema,
   DeclarativeTriggerPredicateDefinitionSchema,
   FarmingVerbDefinitionSchema,
   GambitVocabularyConfigSchema,
   HusbandryVerbDefinitionSchema,
+  InspirationDefinitionSchema,
+  InvestigationRuleDefinitionSchema,
+  LanguageDefinitionSchema,
+  MentalBreakDefinitionSchema,
+  NeedRecoveryDriverDefinitionSchema,
+  ScheduleActivityDefinitionSchema,
   SettlementRoleDefinitionSchema,
-  StanceGroupDefinitionSchema
+  SlotAliasRuleSchema,
+  SlotOverlayOwnerDefinitionSchema,
+  StanceGroupDefinitionSchema,
+  UtilityConsiderationDefinitionSchema
 } from './campaign/vocabularies.ts';
 
 // Re-export all sub-domain schemas and types for public consumption
@@ -147,6 +159,18 @@ export const CampaignDataSchema = z.object({
   husbandryVerbs: z.record(z.string(), HusbandryVerbDefinitionSchema).optional(),
   settlementRoles: z.record(z.string(), SettlementRoleDefinitionSchema).optional(),
   stanceGroups: z.record(z.string(), StanceGroupDefinitionSchema).optional(),
+  anatomyBodyPlans: z.record(z.string(), AnatomyBodyPlanDefinitionSchema).optional(),
+  slotAliases: z.record(z.string(), SlotAliasRuleSchema).optional(),
+  slotOverlayOwners: z.record(z.string(), SlotOverlayOwnerDefinitionSchema).optional(),
+  needRecoveryDrivers: z.record(z.string(), NeedRecoveryDriverDefinitionSchema).optional(),
+  languages: z.record(z.string(), LanguageDefinitionSchema).optional(),
+  scheduleActivityKinds: z.record(z.string(), ScheduleActivityDefinitionSchema).optional(),
+  utilityConsiderations: z.record(z.string(), UtilityConsiderationDefinitionSchema).optional(),
+  conditionFlags: z.record(z.string(), ConditionFlagDefinitionSchema).optional(),
+  aiBehaviors: z.record(z.string(), AIBehaviorDefinitionSchema).optional(),
+  mentalBreakKinds: z.record(z.string(), MentalBreakDefinitionSchema).optional(),
+  inspirationKinds: z.record(z.string(), InspirationDefinitionSchema).optional(),
+  investigationRules: z.record(z.string(), InvestigationRuleDefinitionSchema).optional(),
   stageTables: z.record(z.string(), LifeStageTableSchema).default({}),
   speciesCompatibility: z.record(z.string(), SpeciesCompatibilityRuleSchema).default({}),
   genders: z.record(z.string(), GenderDefinitionSchema).default({}),

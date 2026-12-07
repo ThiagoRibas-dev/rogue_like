@@ -1,7 +1,7 @@
 import { ComponentType, type PositionComponent } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { collectOwnedEntityIds } from './ecs_ownership.ts';
-import { patchSpatialIndexInPlace } from './ecs_spatial.ts';
+import { cloneSpatialIndex, patchSpatialIndexInPlace } from './ecs_spatial.ts';
 import { relocateEntityToActiveArea } from './ecs_world_relocation.ts';
 import { locateEntityInWorld } from './ecs_world_storage.ts';
 
@@ -19,7 +19,7 @@ export function moveToLimbo(state: GameState, rootEntityId: EntityId, targetArea
   const nextActiveEntities = state.entities.filter((id) => !toMove.has(id));
   const nextActiveComponents = new Map(state.components);
   const nextPersistent = new Map(state.persistentEntities);
-  const nextSpatialIndex = new Map(state.spatialIndex);
+  const nextSpatialIndex = cloneSpatialIndex(state.spatialIndex);
   const copiedKeys = new Set<string>();
 
   for (const id of toMove) {

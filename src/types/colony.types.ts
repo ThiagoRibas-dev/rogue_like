@@ -167,6 +167,11 @@ export interface ColonySimulationState {
   readonly timedTerrainReverts: ReadonlyArray<TimedTerrainRevert>;
   readonly placeAnchors?:
     Readonly<Record<string, Readonly<Record<string, ReadonlyArray<PlaceAnchorEntry>>>>> | undefined;
+  /** Cross-area `place:*` anchor cache keyed by `areaId -> placeTag -> PlaceAnchorEntry[]`. */
+  readonly placeAnchorsByArea?:
+    Readonly<Record<string, Readonly<Record<string, ReadonlyArray<PlaceAnchorEntry>>>>> | undefined;
+  /** Map mutation epoch watermark per area for `placeAnchorsByArea` cache reuse (`M219`). */
+  readonly placeAnchorEpochsByArea?: Readonly<Record<string, number>> | undefined;
   readonly settlements: Readonly<Record<string, SettlementSiteState>>;
   readonly cropPlots: Readonly<Record<string, CropPlotState>>;
   readonly pastures: Readonly<Record<string, PastureZone>>;

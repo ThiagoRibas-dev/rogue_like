@@ -266,7 +266,11 @@ describe('Milestone 168: Active Buffs, Debuffs & Spell Duration Lifecycle, Dispe
 
     // Tick remaining 20 turns -> Magic Weapon expires & revokes weapon:magic + enhancement bonus
     state = advanceActorStatusEffectsByTurns(state, playerId, 20);
-    expect(getComponent(state, playerId, ComponentType.StatusEffects)).toBeUndefined();
+    const finalStatusComp = getComponent(state, playerId, ComponentType.StatusEffects) as
+      | StatusEffectsComponent
+      | undefined;
+    expect(finalStatusComp?.activeEffects ?? []).toHaveLength(0);
+    expect(finalStatusComp?.expiredHistory?.some((r) => r.effectId === 'spell:magic_weapon')).toBe(true);
     const finalDag = evaluateDnD35eEntityDAG(state, playerId)!;
     expect(finalDag.dagResult.attackBonus).toBe(baseDag.dagResult.attackBonus);
     expect(finalDag.dagResult.damageBonus).toBe(baseDag.dagResult.damageBonus);
@@ -321,7 +325,11 @@ describe('Milestone 168: Active Buffs, Debuffs & Spell Duration Lifecycle, Dispe
     // Bulk time skip across 59 rounds cleanly expires Enlarge Person & restores 1x1 footprint
     const bulkRes = advanceWorldTimeBulk(state, 59, playerId);
     state = bulkRes.state;
-    expect(getComponent(state, playerId, ComponentType.StatusEffects)).toBeUndefined();
+    const postBulkStatus = getComponent(state, playerId, ComponentType.StatusEffects) as
+      | StatusEffectsComponent
+      | undefined;
+    expect(postBulkStatus?.activeEffects ?? []).toHaveLength(0);
+    expect(postBulkStatus?.expiredHistory?.some((r) => r.effectId === epStatus.effectId)).toBe(true);
     const restoredPos = getComponent(state, playerId, ComponentType.Position) as PositionComponent;
     expect(restoredPos.footprintWidth ?? 1).toBe(1);
   });

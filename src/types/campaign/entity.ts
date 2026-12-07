@@ -9,9 +9,10 @@ import { FriendlyFireDisposition } from '../../constants/friendly_fire.constants
 import { ResponseCurveKind, UtilityConsiderationKind } from '../../constants/schedule.constants.ts';
 import { withEditorMeta, zColor, zRef, zRefArray, zTagArray } from '../editor_metadata.types.ts';
 import { EquipmentSlotEnum } from './item.ts';
-import { ContentSourceOriginSchema, ScheduleBlockSchema } from './meta.ts';
+import { ContentSourceOriginSchema, ResourcePoolSpecSchema, ScheduleBlockSchema } from './meta.ts';
 import { KnowledgeItemSchema, RumorItemSchema, LeverageTypeEnum, DeedReactionRuleSchema } from './social.ts';
 import { HusbandryProfileSchema } from './settlement.ts';
+import { EquipmentSlotInstanceSpecSchema } from './vocabularies.ts';
 
 /** Zod schema describing entity template configs. */
 export const EntityTemplateSchema = z.object({
@@ -26,6 +27,7 @@ export const EntityTemplateSchema = z.object({
   speed: z.number().int().positive().optional(),
   languages: z.array(z.string()).optional(),
   primaryLanguage: z.string().optional(),
+  illiterate: z.boolean().optional(),
   immovable: z.boolean().optional(),
   furnitureQuality: z.number().positive().optional(),
   husbandryProfile: HusbandryProfileSchema.optional(),
@@ -51,6 +53,9 @@ export const EntityTemplateSchema = z.object({
     })
     .optional(),
   equipmentSlots: z.array(EquipmentSlotEnum).optional(),
+  equipmentSlotInstances: z.array(EquipmentSlotInstanceSpecSchema).optional(),
+  bodyPlanId: z.string().min(1).optional(),
+  resourcePools: z.record(z.string(), ResourcePoolSpecSchema).optional(),
   faction: zRef('faction', { workbenchGroup: 'npc_workbench' }).optional(),
   tags: zTagArray().optional(),
   deedReactionRules: z.array(DeedReactionRuleSchema).optional(),
@@ -258,8 +263,11 @@ export const StatusEffectDefinitionSchema = z.object({
   perTurnHeal: z.number().int().nonnegative().optional(),
   secondaryTriggerAfterTurns: z.number().int().positive().optional(),
   secondaryDamage: z.number().int().nonnegative().optional(),
+  secondaryDamageFormula: z.string().min(1).optional(),
   secondarySaveDc: z.number().int().positive().optional(),
   resistedByStatusIds: zRefArray('status').optional(),
+  unsuspendable: z.boolean().optional(),
+  conditionFlags: z.array(z.string().min(1)).optional(),
   flags: z
     .object({
       skipTurn: z.boolean().optional(),
@@ -273,7 +281,7 @@ export type StatusEffectDefinition = z.infer<typeof StatusEffectDefinitionSchema
 /** Zod schema for one declarative Utility AI consideration response curve input. */
 export const UtilityConsiderationSchema = withEditorMeta(
   z.object({
-    kind: z.nativeEnum(UtilityConsiderationKind),
+    kind: z.union([z.nativeEnum(UtilityConsiderationKind), z.string().min(1)]),
     curve: z.nativeEnum(ResponseCurveKind).default(ResponseCurveKind.Linear),
     slope: z.number().optional(),
     exponent: z.number().positive().optional(),
@@ -286,7 +294,10 @@ export const UtilityConsiderationSchema = withEditorMeta(
     tag: zRef('tag').min(1).optional(),
     facet: z.string().min(1).optional(),
     placeTag: zRef('tag').min(1).optional(),
-    radius: z.number().int().positive().optional()
+    radius: z.number().int().positive().optional(),
+    poolId: z.string().min(1).optional(),
+    statKey: z.string().min(1).optional(),
+    maxReference: z.number().positive().optional()
   }),
   { widgetHint: 'utility_curve_svg', workbenchGroup: 'npc_workbench' }
 );
@@ -312,7 +323,7 @@ export const AISpellAbilityEntrySchema = z.object({
 });
 
 /** Zod schema defining individual behavior entries for entities. */
-export const AIBehaviorEntrySchema = z.discriminatedUnion('behaviorId', [
+export const AIBehaviorEntrySchema = z.union([
   z.object({
     behaviorId: z.literal('hunt'),
     aggroRadius: z.number().int().positive().optional(),
@@ -355,6 +366,22 @@ export const AIBehaviorEntrySchema = z.discriminatedUnion('behaviorId', [
   }),
   z.object({
     behaviorId: z.literal('routine'),
+    searchRadius: z.number().int().positive().optional(),
+    ...SharedUtilityBehaviorFields
+  }),
+  z.object({
+    behaviorId: z.string().min(1),
+    aggroRadius: z.number().int().positive().optional(),
+    allowCharge: z.boolean().optional(),
+    hpThreshold: z.number().optional(),
+    spellId: z.string().optional(),
+    effectId: zRef('effect', { inlineCreateTarget: 'effect' }).optional(),
+    abilityName: z.string().optional(),
+    range: z.number().int().positive().optional(),
+    abilities: z.array(AISpellAbilityEntrySchema).optional(),
+    followDistance: z.number().int().positive().optional(),
+    leashRadius: z.number().int().positive().optional(),
+    followsAcrossAreas: z.boolean().optional(),
     searchRadius: z.number().int().positive().optional(),
     ...SharedUtilityBehaviorFields
   })

@@ -10,10 +10,13 @@ import {
   type QuestLogComponent,
   type LockComponent,
   type InteractableComponent,
+  type ResourcePoolComponent,
+  type ResourcePoolEntry,
   type RulesetDataComponent,
   type TagsComponent,
   type ScheduleComponent
 } from '../../types/components.types.ts';
+import { formatActorResourcePoolKey } from '../../constants/protocol_keys.constants.ts';
 import { type EntityId, type GameState, toEntityId } from '../../types/game-state.types.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
 import { IntentType } from '../../types/intents/intent.enum.ts';
@@ -99,9 +102,28 @@ export function spawnEntity(
         type: ComponentType.Actor,
         speed: template.speed ?? 100,
         ...(template.languages !== undefined ? { languages: template.languages } : {}),
-        ...(template.primaryLanguage !== undefined ? { primaryLanguage: template.primaryLanguage } : {})
+        ...(template.primaryLanguage !== undefined ? { primaryLanguage: template.primaryLanguage } : {}),
+        ...(template.illiterate !== undefined ? { illiterate: template.illiterate } : {})
       };
       batch.addComponent(entityId, actor);
+    }
+
+    if (template.resourcePools && Object.keys(template.resourcePools).length > 0) {
+      const pools: Record<string, ResourcePoolEntry> = {};
+      for (const [key, spec] of Object.entries(template.resourcePools)) {
+        const poolKey = formatActorResourcePoolKey(spec.id || key);
+        pools[poolKey] = {
+          current: spec.current ?? spec.max,
+          max: spec.max,
+          refreshCycle: spec.refreshCycle,
+          resetOnRest: spec.resetOnRest
+        };
+      }
+      const poolComp: ResourcePoolComponent = {
+        type: ComponentType.ResourcePool,
+        pools
+      };
+      batch.addComponent(entityId, poolComp);
     }
 
     if (template.fighter) {

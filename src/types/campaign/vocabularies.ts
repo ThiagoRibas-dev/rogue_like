@@ -184,7 +184,14 @@ export const StanceOptionDefinitionSchema = z.object({
   grantsSelfTag: z.string().min(1).optional(),
   grantsSelfTags: z.array(z.string().min(1)).optional(),
   isDefaultInGroup: z.boolean().optional(),
-  tooltipText: z.string().optional()
+  tooltipText: z.string().optional(),
+  targetingRules: z
+    .object({
+      preferLowestHp: z.boolean().optional(),
+      preferNearest: z.boolean().optional(),
+      aggroRadiusBonus: z.number().int().optional()
+    })
+    .optional()
 });
 /** Inferred declarative stance option definition. */
 export type StanceOptionDefinition = z.infer<typeof StanceOptionDefinitionSchema>;
@@ -259,3 +266,160 @@ export const DeclarativeTriggerConsequenceDefinitionSchema = z.object({
 });
 /** Inferred declarative trigger consequence definition. */
 export type DeclarativeTriggerConsequenceDefinition = z.infer<typeof DeclarativeTriggerConsequenceDefinitionSchema>;
+
+/** Declarative physical equipment slot specification inside a body plan or entity template (`M219`). */
+export const EquipmentSlotInstanceSpecSchema = z.object({
+  slotId: z.string().min(1),
+  slotType: z.string().min(1),
+  limbGroupId: z.string().min(1).optional(),
+  suppressed: z.boolean().optional(),
+  occupiedBySlotId: z.string().min(1).optional(),
+  lockedByOverlayId: z.string().min(1).optional(),
+  carryBonus: z.number().int().nonnegative().optional()
+});
+export type EquipmentSlotInstanceSpec = z.infer<typeof EquipmentSlotInstanceSpecSchema>;
+
+/** Declarative creature body plan schema (`campaign.anatomyBodyPlans`, `M219`). */
+export const AnatomyBodyPlanDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  slots: z.array(EquipmentSlotInstanceSpecSchema).min(1)
+});
+export type AnatomyBodyPlanDefinition = z.infer<typeof AnatomyBodyPlanDefinitionSchema>;
+
+/** Declarative slot alias matching rule schema (`campaign.slotAliases`, `M219`). */
+export const SlotAliasRuleSchema = z.object({
+  id: z.string().min(1),
+  requestedType: z.string().min(1),
+  matchingSlotTypes: z.array(z.string().min(1)).min(1),
+  exactMatchFirst: z.boolean().default(true)
+});
+export type SlotAliasRule = z.infer<typeof SlotAliasRuleSchema>;
+
+/** Declarative equipment-slot overlay ownership policy (`campaign.slotOverlayOwners`, `M219`). */
+export const SlotOverlayOwnerDefinitionSchema = z.object({
+  prefix: z.string().min(1),
+  label: z.string().min(1),
+  priority: z.number().int().default(0),
+  allowStacking: z.boolean().default(false)
+});
+export type SlotOverlayOwnerDefinition = z.infer<typeof SlotOverlayOwnerDefinitionSchema>;
+
+/** Declarative open need recovery driver schema (`campaign.needRecoveryDrivers`, `M219`). */
+export const NeedRecoveryDriverDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1).optional(),
+  mode: z.enum(['built_in', 'tag_proximity', 'tile_tag', 'stat_threshold', 'custom_handler']).default('tag_proximity'),
+  radius: z.number().int().nonnegative().optional(),
+  requiredTagsAny: zTagArray().optional(),
+  recoveryRate: z.number().optional(),
+  decayRate: z.number().optional()
+});
+export type NeedRecoveryDriverDefinition = z.infer<typeof NeedRecoveryDriverDefinitionSchema>;
+
+/** Declarative spoken/written language metadata (`campaign.languages`, `M219`). */
+export const LanguageDefinitionSchema = z.object({
+  id: z.string().min(1),
+  displayName: z.string().min(1),
+  script: z.string().min(1).optional(),
+  family: z.string().min(1).optional(),
+  obfuscationAlphabet: z.string().min(1).optional(),
+  requiresLiteracyForWritten: z.boolean().default(true)
+});
+export type LanguageDefinition = z.infer<typeof LanguageDefinitionSchema>;
+
+/** Declarative daily schedule activity definition (`campaign.scheduleActivityKinds`, `M219`). */
+export const ScheduleActivityDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  defaultPlaceTag: zRef('tag').optional(),
+  defaultPriorityWeight: z.number().optional(),
+  behaviorHint: z.string().min(1).optional()
+});
+export type ScheduleActivityDefinition = z.infer<typeof ScheduleActivityDefinitionSchema>;
+
+/** Declarative Utility AI consideration input definition (`campaign.utilityConsiderations`, `M219`). */
+export const UtilityConsiderationDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  evaluatorKind: z
+    .enum([
+      'built_in',
+      'actor_stat_ratio',
+      'self_tag_present',
+      'target_tag_present',
+      'need_value',
+      'resource_pool_ratio',
+      'custom_handler'
+    ])
+    .default('built_in'),
+  statKey: z.string().min(1).optional(),
+  tag: zRef('tag').optional(),
+  needId: zRef('need').optional(),
+  poolId: z.string().min(1).optional(),
+  maxReference: z.number().positive().optional()
+});
+export type UtilityConsiderationDefinition = z.infer<typeof UtilityConsiderationDefinitionSchema>;
+
+/** Declarative qualitative condition flag semantics (`campaign.conditionFlags`, `M219`). */
+export const ConditionFlagDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  blocksActions: z.boolean().default(false),
+  blocksMovement: z.boolean().default(false),
+  skipsTurn: z.boolean().default(false),
+  blocksReactions: z.boolean().optional(),
+  statModifiers: z.record(z.string(), z.number()).optional(),
+  statusIdsAny: z.array(z.string().min(1)).optional(),
+  tagsAny: zTagArray().optional()
+});
+export type ConditionFlagDefinition = z.infer<typeof ConditionFlagDefinitionSchema>;
+
+/** Declarative AI behavior registry metadata (`campaign.aiBehaviors`, `M219`). */
+export const AIBehaviorDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  handlerMode: z.enum(['built_in', 'custom_handler']).default('custom_handler'),
+  defaultUtilityWeight: z.number().optional(),
+  description: z.string().optional()
+});
+export type AIBehaviorDefinition = z.infer<typeof AIBehaviorDefinitionSchema>;
+
+/** Declarative mental break taxonomy entry (`campaign.mentalBreakKinds`, `M219`). */
+export const MentalBreakDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  category: z.enum(['minor', 'major', 'extreme', 'withdraw', 'destructive', 'berserk', 'custom']).default('custom'),
+  aiOverrideBehavior: z.string().min(1).optional(),
+  aggroRadiusOverride: z.number().int().positive().optional(),
+  hpThresholdOverride: z.number().optional(),
+  durationTurns: z.number().int().positive().optional(),
+  grantedTags: zTagArray().optional()
+});
+export type MentalBreakDefinition = z.infer<typeof MentalBreakDefinitionSchema>;
+
+/** Declarative inspiration taxonomy entry (`campaign.inspirationKinds`, `M219`). */
+export const InspirationDefinitionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  category: z.enum(['work', 'combat', 'craft', 'custom']).default('custom'),
+  durationTurns: z.number().int().positive().optional(),
+  workRateMultiplier: z.number().positive().optional(),
+  grantedTags: zTagArray().optional()
+});
+export type InspirationDefinition = z.infer<typeof InspirationDefinitionSchema>;
+
+/** Declarative custom investigation board extraction rule (`campaign.investigationRules`, `M219`). */
+export const InvestigationRuleDefinitionSchema = z.object({
+  id: z.string().min(1),
+  eventType: z.string().min(1),
+  knowledgeType: z.enum(['rumor', 'location', 'weakness', 'secret']).default('secret'),
+  knowledgeIdTemplate: z.string().min(1).optional(),
+  descriptionTemplate: z.string().min(1).optional(),
+  summaryPrefix: z.string().min(1).default('Investigation:'),
+  implicateField: z.string().min(1).optional(),
+  tags: zTagArray().optional(),
+  recordSecret: z.boolean().default(false),
+  secretSeverity: z.number().int().positive().optional()
+});
+export type InvestigationRuleDefinition = z.infer<typeof InvestigationRuleDefinitionSchema>;

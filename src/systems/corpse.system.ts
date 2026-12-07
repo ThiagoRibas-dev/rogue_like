@@ -31,8 +31,31 @@ const INCORPOREAL_TAGS: ReadonlySet<string> = new Set([
   CONSOLE_SUBTYPE_TAG.Incorporeal
 ]);
 
+function collectVictimSemanticTags(state: Readonly<GameState>, victimId: EntityId): ReadonlyArray<string> {
+  const tagsComp = getComponent(state, victimId, ComponentType.Tags) as TagsComponent | undefined;
+  const rulesetComp = getComponent(state, victimId, ComponentType.RulesetData) as RulesetDataComponent | undefined;
+  const creatureType =
+    typeof rulesetComp?.payload?.['creatureType'] === 'string'
+      ? (rulesetComp.payload['creatureType'] as string)
+      : undefined;
+  const subtypes = Array.isArray(rulesetComp?.payload?.['subtypes'])
+    ? (rulesetComp.payload['subtypes'] as ReadonlyArray<unknown>).filter((s): s is string => typeof s === 'string')
+    : [];
+  const combined = new Set<string>(tagsComp?.tags ?? []);
+  if (creatureType) {
+    combined.add(creatureType);
+    combined.add(`type:${creatureType}`);
+  }
+  for (const sub of subtypes) {
+    combined.add(sub);
+    combined.add(`subtype:${sub}`);
+  }
+  return Array.from(combined);
+}
+
 /**
- * Derives the harvestable tags for a slain creature based on its declarative tags and creature type.
+ * Derives the harvestable tags for a slain creature based on its declarative tags, creature type,
+ * and optional campaign `rules.corpse.harvestYieldRules`.
  *
  * @param state Current GameState.
  * @param victimId Slain entity ID.
@@ -65,18 +88,29 @@ export function deriveHarvestableCorpseTags(state: Readonly<GameState>, victimId
   ) {
     harvestable.add('reagent');
   }
+
+  const customRules = state.campaign.rules.corpse?.harvestYieldRules;
+  if (customRules && customRules.length > 0) {
+    const semanticTags = collectVictimSemanticTags(state, victimId);
+    for (const rule of customRules) {
+      if (rule.matchTagsAny.some((t) => semanticTags.includes(t))) {
+        harvestable.add(rule.yieldTag);
+      }
+    }
+  }
+
   return Array.from(harvestable);
 }
 
 /**
  * Spawns a world-owned decaying corpse entity carrying `ComponentType.Corpse` at `(x, y)` when
- * a corporeal creature (`victimId`) dies.
+ * a corporeal creature (`victimId`) dies, honoring `rules.corpse.defaultDecayTurns` and `suppressCorpseTagsAny`.
  *
  * @param state Current immutable GameState.
  * @param victimId Slain entity ID.
  * @param x Death tile X coordinate.
  * @param y Death tile Y coordinate.
- * @param decayTurns Optional custom decay duration in turns (defaults to `DEFAULT_CORPSE_DECAY_TURNS`).
+ * @param decayTurns Optional custom decay duration in turns (defaults to `rules.corpse.defaultDecayTurns` or `DEFAULT_CORPSE_DECAY_TURNS`).
  * @returns Updated GameState and optional spawned `corpseEntityId`.
  */
 export function spawnCorpseForSlainEntity(
@@ -84,10 +118,16 @@ export function spawnCorpseForSlainEntity(
   victimId: EntityId,
   x: number,
   y: number,
-  decayTurns = DEFAULT_CORPSE_DECAY_TURNS
+  decayTurns?: number
 ): { readonly state: GameState; readonly corpseEntityId?: EntityId | undefined } {
-  const tagsComp = getComponent(state, victimId, ComponentType.Tags) as TagsComponent | undefined;
-  if (tagsComp?.tags.some((t) => INCORPOREAL_TAGS.has(t))) {
+  const corpseRules = state.campaign.rules.corpse;
+  const effectiveDecayTurns = decayTurns ?? corpseRules?.defaultDecayTurns ?? DEFAULT_CORPSE_DECAY_TURNS;
+
+  const semanticTags = collectVictimSemanticTags(state, victimId);
+  if (semanticTags.some((t) => INCORPOREAL_TAGS.has(t))) {
+    return { state };
+  }
+  if (corpseRules?.suppressCorpseTagsAny?.some((t) => semanticTags.includes(t))) {
     return { state };
   }
 
@@ -108,6 +148,7 @@ export function spawnCorpseForSlainEntity(
   const creatureName = resolveEntityDisplayName(state, victimId, sourceTemplateId);
 
   const harvestableTags = deriveHarvestableCorpseTags(state, victimId);
+  const preserveFromDecay = corpseRules?.suppressDecayTagsAny?.some((t) => semanticTags.includes(t)) === true;
 
   const [afterCreate, corpseId] = createEntity(state);
   let nextState = afterCreate;
@@ -132,14 +173,19 @@ export function spawnCorpseForSlainEntity(
     sourceTemplateId,
     creatureName,
     ...(creatureType !== undefined ? { creatureType } : {}),
-    decayTurn: nextState.globalTurn + Math.max(1, decayTurns),
+    decayTurn: preserveFromDecay ? Number.MAX_SAFE_INTEGER : nextState.globalTurn + Math.max(1, effectiveDecayTurns),
     harvestableTags,
     harvestedTags: []
   };
   nextState = addComponent(nextState, corpseId, corpseComp);
+  const corpseEntityTags = [
+    'corpse',
+    ...harvestableTags.map((t) => `harvest:${t}`),
+    ...(preserveFromDecay ? ['corpse:no_decay'] : [])
+  ];
   nextState = addComponent(nextState, corpseId, {
     type: ComponentType.Tags,
-    tags: ['corpse', ...harvestableTags.map((t) => `harvest:${t}`)]
+    tags: corpseEntityTags
   });
 
   return { state: nextState, corpseEntityId: corpseId };
@@ -162,51 +208,59 @@ function spawnHarvestYieldItemForActor(
   corpse: CorpseComponent,
   tagToHarvest: string
 ): GameState {
-  const [afterCreate, itemId] = createEntity(state);
-  let nextState = afterCreate;
-  const matchedTemplate = Object.values(nextState.campaign.items).find((itemDef) =>
-    (itemDef.tags ?? []).includes(`harvest_yield:${tagToHarvest}`)
-  );
-  const itemTemplateId = matchedTemplate?.id ?? `harvested_${tagToHarvest}`;
+  const matchingRule = state.campaign.rules.corpse?.harvestYieldRules?.find((r) => r.yieldTag === tagToHarvest);
+  const spawnCount = Math.max(1, matchingRule?.count ?? 1);
+  const matchedTemplate =
+    (matchingRule?.itemId ? state.campaign.items[matchingRule.itemId] : undefined) ??
+    Object.values(state.campaign.items).find((itemDef) =>
+      (itemDef.tags ?? []).includes(`harvest_yield:${tagToHarvest}`)
+    );
+  const itemTemplateId = matchingRule?.itemId ?? matchedTemplate?.id ?? `harvested_${tagToHarvest}`;
 
-  nextState = addComponent(nextState, itemId, {
-    type: ComponentType.Item,
-    itemId: itemTemplateId,
-    instanceId: toItemInstanceId(`${itemTemplateId}_${itemId}`)
-  });
-  nextState = addComponent(nextState, itemId, {
-    type: ComponentType.Renderable,
-    glyph: matchedTemplate?.glyph ?? ',',
-    fg: matchedTemplate?.fg ?? '#d35400',
-    bg: 'transparent'
-  });
-  nextState = addComponent(nextState, itemId, {
-    type: ComponentType.Tags,
-    tags: ['harvest_yield', tagToHarvest, `source:${corpse.sourceTemplateId}`]
-  });
+  let nextState = state;
+  for (let i = 0; i < spawnCount; i++) {
+    const [afterCreate, itemId] = createEntity(nextState);
+    nextState = afterCreate;
 
-  const inv = getComponent(nextState, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
-  if (inv && inv.items.length < inv.baseCapacity) {
-    nextState = addComponent(nextState, actorId, {
-      ...inv,
-      items: [...inv.items, itemId]
+    nextState = addComponent(nextState, itemId, {
+      type: ComponentType.Item,
+      itemId: itemTemplateId,
+      instanceId: toItemInstanceId(`${itemTemplateId}_${itemId}`)
     });
-  } else {
-    const actorPos = getComponent(nextState, actorId, ComponentType.Position) as PositionComponent | undefined;
-    if (actorPos) {
-      nextState = addComponent(nextState, itemId, {
-        type: ComponentType.Position,
-        x: actorPos.x,
-        y: actorPos.y,
-        canShareTile: true
+    nextState = addComponent(nextState, itemId, {
+      type: ComponentType.Renderable,
+      glyph: matchedTemplate?.glyph ?? ',',
+      fg: matchedTemplate?.fg ?? '#d35400',
+      bg: 'transparent'
+    });
+    nextState = addComponent(nextState, itemId, {
+      type: ComponentType.Tags,
+      tags: ['harvest_yield', tagToHarvest, `source:${corpse.sourceTemplateId}`]
+    });
+
+    const inv = getComponent(nextState, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+    if (inv && inv.items.length < inv.baseCapacity) {
+      nextState = addComponent(nextState, actorId, {
+        ...inv,
+        items: [...inv.items, itemId]
       });
+    } else {
+      const actorPos = getComponent(nextState, actorId, ComponentType.Position) as PositionComponent | undefined;
+      if (actorPos) {
+        nextState = addComponent(nextState, itemId, {
+          type: ComponentType.Position,
+          x: actorPos.x,
+          y: actorPos.y,
+          canShareTile: true
+        });
+      }
     }
   }
   return nextState;
 }
 
 /**
- * Harvests a specific `tagToHarvest` (`'pelt' | 'venom_gland' | 'reagent' | 'bounty_trophy' | 'zombie_husk'`)
+ * Harvests a specific `tagToHarvest` (`'pelt' | 'venom_gland' | 'reagent' | 'bounty_trophy' | 'zombie_husk'` or custom rule yield tag)
  * from a corpse entity (`corpseEntityId`). Consuming `'zombie_husk'` or burning the corpse destroys the husk.
  *
  * @param state Current immutable GameState.
@@ -269,7 +323,7 @@ export function harvestCorpseTag(
 }
 
 /**
- * Harvests the next available non-husk yield tag (`pelt`, `venom_gland`, `reagent`, `bounty_trophy`)
+ * Harvests the next available non-husk yield tag (`pelt`, `venom_gland`, `reagent`, `bounty_trophy`, or custom yield)
  * from `corpseEntityId` via the `'harvest'` interaction verb.
  */
 export function harvestCorpseEntity(
@@ -285,7 +339,8 @@ export function harvestCorpseEntity(
     };
   }
   const harvested = corpse.harvestedTags ?? [];
-  const preferredOrder: ReadonlyArray<string> = ['pelt', 'venom_gland', 'reagent', 'bounty_trophy'];
+  const customTags = (state.campaign.rules.corpse?.harvestYieldRules ?? []).map((r) => r.yieldTag);
+  const preferredOrder: ReadonlyArray<string> = [...customTags, 'pelt', 'venom_gland', 'reagent', 'bounty_trophy'];
   const nextTag =
     preferredOrder.find((tag) => corpse.harvestableTags.includes(tag) && !harvested.includes(tag)) ??
     corpse.harvestableTags.find((tag) => tag !== 'zombie_husk' && !harvested.includes(tag));
@@ -312,12 +367,16 @@ export function harvestCorpseEntity(
 export function tickCorpseDecay(state: GameState): GameState {
   let nextState = state;
   const entitiesSnapshot = [...nextState.entities];
+  const suppressDecayTags = state.campaign.rules.corpse?.suppressDecayTagsAny ?? [];
 
   for (const entityId of entitiesSnapshot) {
     const corpse = getComponent(nextState, entityId, ComponentType.Corpse) as CorpseComponent | undefined;
     if (!corpse) continue;
 
-    if (nextState.globalTurn >= corpse.decayTurn) {
+    const tags = (getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+    const decaySuppressed = tags.includes('corpse:no_decay') || suppressDecayTags.some((t) => tags.includes(t));
+
+    if (!decaySuppressed && nextState.globalTurn >= corpse.decayTurn) {
       nextState = removeEntity(nextState, entityId);
       continue;
     }

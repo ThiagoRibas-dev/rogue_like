@@ -1,6 +1,6 @@
 # D&D 3.5e Compendium & Cartridge Catalogue
 
-This directory is a documentation-only cross-reference between the extracted source material in [`docs/dnd35e/corpus/compendium/`](../compendium/) and [`docs/dnd35e/corpus/rules/`](../rules/) and the currently implemented D&D 3.5e cartridge (verified against runtime baseline **M217**, global runtime fingerprint `f086a6b17783b6e81ecaa0efe657c3f3bfe86efa4196ee855dfbcacf5441c0ea`). It is an **implementation inventory and authoring-triage aid**, not a claim of complete D&D 3.5e rules parity.
+This directory is a documentation-only cross-reference between the extracted source material in [`docs/dnd35e/corpus/compendium/`](../compendium/) and [`docs/dnd35e/corpus/rules/`](../rules/) and the currently implemented D&D 3.5e cartridge (verified against runtime baseline **M219**, global runtime fingerprint `368b9fca1f089bd0dfcb98dbc03d937e7a7eaebc3c2884f2cce2809b69255701`). It is an **implementation inventory and authoring-triage aid**, not a claim of complete D&D 3.5e rules parity.
 
 ## Documents
 
@@ -9,7 +9,7 @@ This directory is a documentation-only cross-reference between the extracted sou
 | [Audit Contract](../../../archive/2026-12-06/AUDIT_CONTRACT.md) | Authoritative per-entry schema, stable IDs, evidence/readiness rules, lineage invalidation, and registry contracts (archived `2026-12-06`). |
 | [Audit Progress](../../../archive/2026-12-06/AUDIT_PROGRESS.md) | Workstream tracker (`W0`–`W16`), wave history, and chronological execution log (archived `2026-12-06`). |
 | [Audit Validation Snapshot](audit/VALIDATION.md) | Current counts, validator commands, test baselines, and known canonical source defects. |
-| [Gap Backlog](audit/GAP_BACKLOG.md) | Consolidated, dependency-ordered backlog of all **269** primitive gaps (**151 Cartridge** + **118 Console**). |
+| [Gap Backlog](audit/GAP_BACKLOG.md) | Consolidated, dependency-ordered backlog of **151** open Cartridge gaps (**0** open Console gaps; all **118 / 118** Console gaps closed in M219). |
 | [Reverse Gaps](audit/REVERSE_GAPS.md) | Reverse inventory of **311** live Tier-3 game-only artifacts with no canonical source match. |
 | [Class coverage](CLASSES.md) | All 11 PHB compendium classes, their game artifacts, feature coverage, and 360-entry class ledger context. |
 | [Spell coverage](SPELLS.md) | Index to the partitioned catalogue covering all **4,654** canonical spell entries (`275` artifact matches). |
@@ -39,14 +39,14 @@ This directory is a documentation-only cross-reference between the extracted sou
 | :--- | ---: | ---: |
 | `composition-required` | 5,696 | 60.1% |
 | `source-blocked` | 2,210 | 23.3% |
-| `cartridge-primitive-missing` | 551 | 5.8% |
+| `cartridge-primitive-missing` | 554 | 5.8% |
 | `declared-only` | 418 | 4.4% |
-| `authorable-now` | 344 | 3.6% |
+| `authorable-now` | 378 | 4.0% |
 | `verified-implemented` | 161 | 1.7% |
 | `reference-only` | 56 | 0.6% |
-| `console-primitive-missing` | 37 | 0.4% |
+| `console-primitive-missing` | 0 | 0.0% |
 
-- **Primitive Registry & Gap Totals:** **224** audited primitive families (**182 Console** + **42 Cartridge**), **221** validated primitive fingerprints, and **269** primitive gaps (**118 Console** + **151 Cartridge**) consolidated in [Gap Backlog](audit/GAP_BACKLOG.md).
+- **Primitive Registry & Gap Totals:** **224** audited primitive families (**182 Console** [`177` complete, `5` partial cartridge-blocked] + **42 Cartridge**), **221** validated primitive fingerprints, and **151** open primitive gaps (**0 Console** [`118 / 118` closed in M219] + **151 Cartridge**) consolidated in [Gap Backlog](audit/GAP_BACKLOG.md).
 - **Reverse & Campaign Totals:** **311** reverse game-only artifacts ([Reverse Gaps](audit/REVERSE_GAPS.md)) and **802** campaign actor evidence records ([`audit/campaign-actor-evidence.jsonl`](audit/campaign-actor-evidence.jsonl)).
 
 ## How to read the audit ledgers and legacy partition matrices

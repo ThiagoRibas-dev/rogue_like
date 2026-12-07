@@ -8,7 +8,7 @@ import {
   scrubRemovedChildIdsFromComponents
 } from './ecs_chunk_storage.ts';
 import { collectOwnedEntityIds, partitionDormantChunkOwnedByFollowers } from './ecs_ownership.ts';
-import { patchSpatialIndexInPlace } from './ecs_spatial.ts';
+import { cloneSpatialIndex, patchSpatialIndexInPlace } from './ecs_spatial.ts';
 import { locateEntityInWorld, type WorldEntityLocation, type WorldStorageBucket } from './ecs_world_storage.ts';
 
 /** Position normalization strategy when relocating an entity onto the active area floor. */
@@ -99,7 +99,7 @@ function moveRecordsIntoActive(
   const nextEntities = [...baseState.entities];
   const existingSet = new Set<EntityId>(nextEntities);
   const nextComponents = new Map(baseState.components);
-  const nextSpatialIndex = new Map(baseState.spatialIndex);
+  const nextSpatialIndex = cloneSpatialIndex(baseState.spatialIndex);
   const copiedKeys = new Set<string>();
   const movedIds: EntityId[] = [];
 
@@ -258,7 +258,7 @@ export function relocateEntityToActiveArea(
         : [entityId];
       const moveSet = new Set<EntityId>(idsToMove);
       const nextAreaComponents = new Map(sourceArea.components);
-      const nextAreaSpatial = new Map(sourceArea.spatialIndex);
+      const nextAreaSpatial = cloneSpatialIndex(sourceArea.spatialIndex);
       const areaCopiedKeys = new Set<string>();
       const entries: Array<readonly [EntityId, Readonly<Record<string, Component>>]> = [];
       for (const id of idsToMove) {

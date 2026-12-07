@@ -163,7 +163,8 @@ export interface InventoryComponent {
  */
 export interface EquipmentSlotInstance {
   readonly id: string;
-  readonly slotType: EquipmentSlot;
+  /** Canonical {@link EquipmentSlot} or custom declarative body-plan slot type (`campaign.anatomyBodyPlans`). */
+  readonly slotType: EquipmentSlot | (string & Record<never, never>);
   readonly equippedItem: EntityId | null;
   readonly limbGroupId?: string | undefined;
   readonly occupiedBySlotId?: string | undefined;

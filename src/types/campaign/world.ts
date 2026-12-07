@@ -73,7 +73,9 @@ export const TileDefinitionSchema = z.object({
   thermalConductivity: z.number().min(0).max(1).optional(),
   ignitionTempC: z.number().int().optional(),
   burnedTileId: zRef('tile', { inlineCreateTarget: 'tile' }).optional(),
-  surfaceLayer: SurfaceLayerConfigSchema.optional()
+  surfaceLayer: SurfaceLayerConfigSchema.optional(),
+  materialId: zRef('material').optional(),
+  gravityMultiplier: z.number().nonnegative().optional()
 });
 /** Inferred type for a tile definition. */
 export type TileDefinition = z.infer<typeof TileDefinitionSchema>;
@@ -311,7 +313,12 @@ export const AreaDefinitionSchema = z.object({
       vesselId: z.string().min(1).optional()
     })
     .optional()
-    .describe('Optional vessel/vehicle context metadata for areas aboard ships, airships, or wagons (M219)')
+    .describe('Optional vessel/vehicle context metadata for areas aboard ships, airships, or wagons (M219)'),
+  gravityMultiplier: z
+    .number()
+    .nonnegative()
+    .optional()
+    .describe('Per-area gravity multiplier (0 = zero-G hover, < 1 = low-G, > 1 = high-G)')
 });
 /** Inferred type for an area definition. */
 export type AreaDefinition = z.infer<typeof AreaDefinitionSchema>;
@@ -336,7 +343,8 @@ export const FieldDefinitionSchema = z.object({
   blocksSight: z.boolean().default(false),
   damagePerTurn: z.number().int().nonnegative().optional(),
   statusEffectId: zRef('status', { inlineCreateTarget: 'status' }).optional(),
-  tags: zTagArray().optional()
+  tags: zTagArray().optional(),
+  gravityMultiplier: z.number().nonnegative().optional()
 });
 /** Inferred type for an area field definition. */
 export type FieldDefinition = z.infer<typeof FieldDefinitionSchema>;

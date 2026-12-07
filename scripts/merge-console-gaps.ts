@@ -174,7 +174,7 @@ function main(): void {
 
   merged.sort((left, right) => String(left['gapId']).localeCompare(String(right['gapId'])));
   const jsonl = merged.map((row) => JSON.stringify(row)).join('\n');
-  writeFileSync(OUTPUT_PATH, `${jsonl}\n`, 'utf8');
+  writeFileSync(OUTPUT_PATH, merged.length === 0 ? '' : `${jsonl}\n`, 'utf8');
   console.log(
     `Merged ${merged.length} Console primitive gaps into docs/dnd35e/corpus/catalogue/audit/gaps-console.jsonl`
   );

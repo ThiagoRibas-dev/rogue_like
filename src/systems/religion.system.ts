@@ -28,6 +28,7 @@ import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { CampaignData } from '../types/campaign.types.ts';
 import type { DeityDefinition, DeityFavorTierBoon } from '../types/campaign/social.ts';
+import { isMaterialMetallic } from '../utils/material_registry.ts';
 import {
   ComponentType,
   type FighterComponent,
@@ -769,8 +770,6 @@ function consumeOneOfferedItemFromInventory(state: GameState, actorId: EntityId,
   return nextState;
 }
 
-const NON_METAL_SPECIAL_MATERIALS: ReadonlySet<string> = new Set(['darkwood', 'dragonhide']);
-
 function collectOfferedItemTags(
   state: Readonly<GameState>,
   itemEntityId: EntityId
@@ -795,17 +794,20 @@ function collectOfferedItemTags(
     | undefined;
   const entityTags = (getComponent(state, itemEntityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
   const effectiveMaterial = itemComp.specialMaterial ?? itemDef?.specialMaterial;
-  const isMetalArmor =
-    itemDef?.armorStats?.isMetal === true &&
-    (!effectiveMaterial || !NON_METAL_SPECIAL_MATERIALS.has(effectiveMaterial));
+  const combinedRawTags = [...entityTags, ...(itemDef?.tags ?? [])];
+  const materialIsMetallic = isMaterialMetallic(
+    state,
+    effectiveMaterial,
+    combinedRawTags,
+    itemDef?.armorStats?.isMetal === true
+  );
   const tags = new Set<string>([
-    ...entityTags,
-    ...(itemDef?.tags ?? []),
+    ...combinedRawTags,
     `item:${itemComp.itemId}`,
     itemComp.itemId,
     ...(itemDef?.category ? [`category:${itemDef.category}`, itemDef.category] : []),
     ...(effectiveMaterial ? [`material:${effectiveMaterial}`, effectiveMaterial] : []),
-    ...(isMetalArmor ? ['metal'] : [])
+    ...(materialIsMetallic ? ['metal'] : [])
   ]);
   return {
     itemId: itemComp.itemId,

@@ -12,7 +12,7 @@ import {
 } from '../../core/chunk_store.ts';
 import { getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { collectOwnedEntityIds, shouldControlledEntityFollowAcrossAreas } from '../../core/ecs/ecs_ownership.ts';
-import { patchSpatialIndexInPlace } from '../../core/ecs/ecs_spatial.ts';
+import { cloneSpatialIndex, patchSpatialIndexInPlace } from '../../core/ecs/ecs_spatial.ts';
 import {
   buildChunkSynthesisParams,
   type ChunkSynthesisParams,
@@ -166,7 +166,7 @@ function packOutOfWindowEntities(
 
   const nextEntities = state.entities.filter((id) => !removeIds.has(id));
   const nextComponents = new Map(state.components);
-  const nextSpatial = new Map(state.spatialIndex);
+  const nextSpatial = cloneSpatialIndex(state.spatialIndex);
   const copiedKeys = new Set<string>();
 
   for (const id of removeIds) {
@@ -227,7 +227,7 @@ function wakeEntitiesForChunks(
   const existingIds = new Set(state.entities);
   const nextEntities = [...state.entities];
   const nextComponents = new Map(state.components);
-  const nextSpatial = new Map(state.spatialIndex);
+  const nextSpatial = cloneSpatialIndex(state.spatialIndex);
   const copiedKeys = new Set<string>();
   const wokenRootEntityIds: EntityId[] = [];
 

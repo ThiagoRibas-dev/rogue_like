@@ -45,12 +45,12 @@ import {
 import { MINUTES_PER_HOUR, SECONDS_PER_MINUTE } from '../../constants/world_clock.constants.ts';
 import { CHUNK_FLAG_OUTDOOR, DEFAULT_AMBIENT_TEMP_C } from '../../constants/world_chunk.constants.ts';
 import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
-import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
+import { queryEntitiesInRadius } from '../../core/ecs/ecs_spatial.ts';
 import { getMapZBounds, getTemperatureAt, getTileDefAt, isInMapBounds, isMultiZMap } from '../../map/map_accessor.ts';
-import { assertNever } from '../../utils/assert.ts';
 import { isHostile } from '../../utils/faction.ts';
 import { packWorldCoord3D, worldToChunkCoord, worldToLocalIndex } from '../../utils/grid.ts';
 import type { CampaignData, NeedDefinition } from '../../types/campaign.types.ts';
+import type { NeedRecoveryDriverDefinition } from '../../types/campaign/vocabularies.ts';
 import {
   ComponentType,
   type FighterComponent,
@@ -368,28 +368,124 @@ function hasNearbyTaggedEntity(
   return neighbors.some((n) => n.chebDist <= maxDist && matchesTagRequirement(n.tags, requiredTag));
 }
 
+/** Evaluation context supplied to custom or declarative need recovery drivers (`M219`). */
+export interface NeedRecoveryEvaluationContext {
+  readonly state: Readonly<GameState>;
+  readonly entityId: EntityId;
+  readonly pos: Readonly<PositionComponent>;
+  readonly neighbors: ReadonlyArray<NearbyNeighborSnapshot>;
+  readonly cellTemp: number;
+  readonly sheltered: boolean;
+  readonly nearAlly: boolean;
+  readonly nearHostile: boolean;
+  readonly hunger: HungerComponent | undefined;
+  readonly fighter: FighterComponent | undefined;
+  readonly elapsedIntervals: number;
+}
+
+/** Custom runtime need recovery driver evaluator returning a delta (or `{ nextCurrent }`) for a need meter. */
+export type NeedRecoveryDriverFn = (
+  def: Readonly<NeedDefinition>,
+  meter: Readonly<NeedMeterState>,
+  ctx: NeedRecoveryEvaluationContext
+) => { readonly delta?: number; readonly nextCurrent?: number };
+
+const CUSTOM_NEED_RECOVERY_DRIVERS = new Map<string, NeedRecoveryDriverFn>();
+
+/**
+ * Registers a custom runtime need recovery driver keyed by `driverId`.
+ *
+ * @param driverId Unique driver identifier referenced by `NeedDefinition.recoveryDriver`.
+ * @param fn Evaluator function returning either `delta` or explicit `nextCurrent`.
+ */
+export function registerNeedRecoveryDriver(driverId: string, fn: NeedRecoveryDriverFn): void {
+  CUSTOM_NEED_RECOVERY_DRIVERS.set(driverId, fn);
+}
+
+/**
+ * Resolves declarative need recovery drivers defined in `campaign.needRecoveryDrivers`.
+ *
+ * @param campaign Loaded campaign data.
+ * @returns Dictionary of declarative `NeedRecoveryDriverDefinition` entries.
+ */
+export function resolveNeedRecoveryDrivers(
+  campaign: Readonly<CampaignData>
+): Readonly<Record<string, NeedRecoveryDriverDefinition>> {
+  return campaign.needRecoveryDrivers ?? {};
+}
+
 function computeNeedDelta(
   def: NeedDefinition | undefined,
   meter: NeedMeterState,
   elapsedIntervals: number,
-  ctx: {
-    readonly state: Readonly<GameState>;
-    readonly entityId: EntityId;
-    readonly neighbors: ReadonlyArray<NearbyNeighborSnapshot>;
-    readonly cellTemp: number;
-    readonly sheltered: boolean;
-    readonly nearAlly: boolean;
-    readonly nearHostile: boolean;
-    readonly hunger: HungerComponent | undefined;
-    readonly fighter: FighterComponent | undefined;
-  }
+  ctx: NeedRecoveryEvaluationContext
 ): { readonly nextCurrent: number } {
-  const driverLiteral: `${NeedRecoveryDriver}` = def?.recoveryDriver ?? NeedRecoveryDriver.FlatDecay;
-  const driver: NeedRecoveryDriver = driverLiteral as NeedRecoveryDriver;
+  const driverId = def?.recoveryDriver ?? NeedRecoveryDriver.FlatDecay;
   const params = def?.driverParams;
   let delta = -meter.decayPerInterval * elapsedIntervals;
 
-  switch (driver) {
+  const customFn = CUSTOM_NEED_RECOVERY_DRIVERS.get(driverId);
+  if (customFn && def) {
+    const customRes = customFn(def, meter, ctx);
+    if (customRes.nextCurrent !== undefined) {
+      return {
+        nextCurrent: Math.max(MIN_NEED_VALUE, Math.min(meter.max, Math.round(customRes.nextCurrent)))
+      };
+    }
+    if (customRes.delta !== undefined) {
+      return {
+        nextCurrent: Math.max(MIN_NEED_VALUE, Math.min(meter.max, Math.round(meter.current + customRes.delta)))
+      };
+    }
+  }
+
+  const declarativeDriver = ctx.state.campaign.needRecoveryDrivers?.[driverId];
+  if (declarativeDriver && declarativeDriver.mode !== 'built_in') {
+    if (declarativeDriver.mode === 'tag_proximity') {
+      const radius = params?.proximityRadius ?? declarativeDriver.radius ?? NEED_ADJACENT_PROXIMITY_RADIUS;
+      const requiredTags = declarativeDriver.requiredTagsAny ?? (params?.requiredTag ? [params.requiredTag] : []);
+      const matched = requiredTags.some((tag) => hasNearbyTaggedEntity(ctx.neighbors, tag, radius));
+      if (matched) {
+        const recRate = params?.recoveryRate ?? declarativeDriver.recoveryRate ?? NEED_REST_BED_RECOVERY;
+        delta = recRate * elapsedIntervals;
+      } else if (declarativeDriver.decayRate !== undefined) {
+        delta = -declarativeDriver.decayRate * elapsedIntervals;
+      }
+      return {
+        nextCurrent: Math.max(MIN_NEED_VALUE, Math.min(meter.max, Math.round(meter.current + delta)))
+      };
+    }
+    if (declarativeDriver.mode === 'tile_tag') {
+      const tileDef = getTileDefAt(ctx.state, ctx.pos.x, ctx.pos.y, ctx.pos.z ?? 0);
+      const tileTags = tileDef?.tags ?? [];
+      const requiredTags = declarativeDriver.requiredTagsAny ?? (params?.requiredTag ? [params.requiredTag] : []);
+      const matched = requiredTags.some((tag) => matchesTagRequirement(tileTags, tag));
+      if (matched) {
+        const recRate = params?.recoveryRate ?? declarativeDriver.recoveryRate ?? NEED_SHELTER_INDOOR_RECOVERY;
+        delta = recRate * elapsedIntervals;
+      } else if (declarativeDriver.decayRate !== undefined) {
+        delta = -declarativeDriver.decayRate * elapsedIntervals;
+      }
+      return {
+        nextCurrent: Math.max(MIN_NEED_VALUE, Math.min(meter.max, Math.round(meter.current + delta)))
+      };
+    }
+    if (declarativeDriver.mode === 'stat_threshold') {
+      const hpRatio = params?.injuredHpRatio ?? NEED_INJURED_HP_RATIO;
+      const healthy = ctx.fighter === undefined || ctx.fighter.hp >= ctx.fighter.maxHp * hpRatio;
+      if (healthy) {
+        delta =
+          (params?.recoveryRate ?? declarativeDriver.recoveryRate ?? NEED_SAFETY_SAFE_RECOVERY) * elapsedIntervals;
+      } else {
+        delta = -(params?.decayRate ?? declarativeDriver.decayRate ?? NEED_SAFETY_THREAT_DRAIN) * elapsedIntervals;
+      }
+      return {
+        nextCurrent: Math.max(MIN_NEED_VALUE, Math.min(meter.max, Math.round(meter.current + delta)))
+      };
+    }
+  }
+
+  switch (driverId) {
     case NeedRecoveryDriver.HungerSync: {
       if (ctx.hunger) {
         const maxSat = Math.max(1, ctx.state.campaign.rules.hunger.maxSatiation || DEFAULT_MAX_SATIATION);
@@ -449,9 +545,8 @@ function computeNeedDelta(
       break;
     }
     case NeedRecoveryDriver.FlatDecay:
-      break;
     default:
-      return assertNever(driver);
+      break;
   }
 
   return {
@@ -475,22 +570,29 @@ export function processActorNeedsTick(state: GameState, entityId: EntityId, elap
   const cellTemp = getTemperatureAt(state.map, pos.x, pos.y, z) ?? DEFAULT_AMBIENT_TEMP_C;
   const sheltered = hasOverheadShelter(state, pos.x, pos.y, z);
 
+  let maxScanRadius = NEEDS_NEIGHBORHOOD_RADIUS;
+  for (const def of Object.values(defs)) {
+    const driverDef = state.campaign.needRecoveryDrivers?.[def.recoveryDriver];
+    const configuredRadius = def.driverParams?.proximityRadius ?? driverDef?.radius ?? 0;
+    if (configuredRadius > maxScanRadius) {
+      maxScanRadius = configuredRadius;
+    }
+  }
+
   const neighbors: NearbyNeighborSnapshot[] = [];
   let nearAlly = false;
   let nearHostile = false;
-  for (let dy = -NEEDS_NEIGHBORHOOD_RADIUS; dy <= NEEDS_NEIGHBORHOOD_RADIUS; dy++) {
-    for (let dx = -NEEDS_NEIGHBORHOOD_RADIUS; dx <= NEEDS_NEIGHBORHOOD_RADIUS; dx++) {
-      const ents = getEntitiesAtPosition(state, pos.x + dx, pos.y + dy, z);
-      const chebDist = Math.max(Math.abs(dx), Math.abs(dy));
-      for (const otherId of ents) {
-        if (otherId === entityId) continue;
-        const tags = (getComponent(state, otherId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
-        neighbors.push({ chebDist, tags });
-        if (getComponent(state, otherId, ComponentType.Actor) !== undefined) {
-          if (isHostile(state, entityId, otherId)) nearHostile = true;
-          else nearAlly = true;
-        }
-      }
+  const nearbyIds = queryEntitiesInRadius(state, pos.x, pos.y, z, maxScanRadius, { maxDz: 0 });
+  for (const otherId of nearbyIds) {
+    if (otherId === entityId) continue;
+    const otherPos = getComponent(state, otherId, ComponentType.Position) as PositionComponent | undefined;
+    if (!otherPos) continue;
+    const chebDist = Math.max(Math.abs(otherPos.x - pos.x), Math.abs(otherPos.y - pos.y));
+    const tags = (getComponent(state, otherId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+    neighbors.push({ chebDist, tags });
+    if (chebDist <= NEEDS_NEIGHBORHOOD_RADIUS && getComponent(state, otherId, ComponentType.Actor) !== undefined) {
+      if (isHostile(state, entityId, otherId)) nearHostile = true;
+      else nearAlly = true;
     }
   }
 
@@ -499,13 +601,15 @@ export function processActorNeedsTick(state: GameState, entityId: EntityId, elap
     const { nextCurrent } = computeNeedDelta(defs[needId], meter, elapsedIntervals, {
       state,
       entityId,
+      pos,
       neighbors,
       cellTemp,
       sheltered,
       nearAlly,
       nearHostile,
       hunger,
-      fighter
+      fighter,
+      elapsedIntervals
     });
     nextNeeds[needId] = { ...meter, current: nextCurrent };
   }
@@ -742,6 +846,12 @@ export function syncActorNeedsToTurn(
   if (!needsComp) return state;
 
   const prevTurn = needsComp.lastSyncTurn ?? 0;
+  if (targetTurn < prevTurn) {
+    return addComponent(state, entityId, {
+      ...needsComp,
+      lastSyncTurn: Math.max(0, Math.floor(targetTurn))
+    });
+  }
   const elapsedTurns = Math.max(0, Math.floor(targetTurn - prevTurn));
   if (elapsedTurns <= 0) return state;
 

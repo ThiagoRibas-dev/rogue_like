@@ -24,13 +24,8 @@ import { createInitialStreamingGrid } from '../map/chunk_generator.ts';
 import { loadCampaign } from './loader.ts';
 import { getTelemetryStore, setTelemetryStore } from './telemetry.ts';
 import type { GameMap, SerializedPersistentEntityRecord, PersistentEntityRecord } from '../types/game-state.types.ts';
-import type {
-  ChunkedWorldGrid,
-  DormantChunkEntityRecord,
-  SerializedStreamingWorldState
-} from '../types/world-chunk.types.ts';
+import type { ChunkedWorldGrid, SerializedStreamingWorldState } from '../types/world-chunk.types.ts';
 import {
-  type AIComponent,
   type Component,
   ComponentType,
   type ItemComponent,
@@ -121,35 +116,6 @@ export function setSaveData(data: string): void {
   localStorage.setItem(SAVE_KEY, data);
 }
 
-function stripTransientAiFieldsFromComponents(
-  comps: Readonly<Record<string, Component>>
-): Readonly<Record<string, Component>> {
-  const ai = comps[ComponentType.AI] as AIComponent | undefined;
-  if (!ai || ai.lastUtilitySnapshot === undefined) return comps;
-  const { lastUtilitySnapshot: _stripped, ...restAi } = ai;
-  return {
-    ...comps,
-    [ComponentType.AI]: restAi
-  };
-}
-
-function stripTransientFieldsFromEvicted(
-  evicted: Readonly<Record<string, ReadonlyArray<DormantChunkEntityRecord>>>
-): Readonly<Record<string, ReadonlyArray<DormantChunkEntityRecord>>> {
-  const next: Record<string, ReadonlyArray<DormantChunkEntityRecord>> = {};
-  for (const [chunkKey, list] of Object.entries(evicted)) {
-    next[chunkKey] = list.map((rec) => ({
-      ...rec,
-      components: stripTransientAiFieldsFromComponents(rec.components),
-      ownedEntities: rec.ownedEntities.map((child) => ({
-        ...child,
-        components: stripTransientAiFieldsFromComponents(child.components)
-      }))
-    }));
-  }
-  return next;
-}
-
 function serializeStreamingGridMetadata(grid: ChunkedWorldGrid): SerializedStreamingWorldState {
   return {
     streamingWorldSchemaVersion: CURRENT_STREAMING_WORLD_SCHEMA_VERSION,
@@ -166,7 +132,7 @@ function serializeStreamingGridMetadata(grid: ChunkedWorldGrid): SerializedStrea
     ...(grid.minZ !== undefined ? { minZ: grid.minZ } : {}),
     ...(grid.maxZ !== undefined ? { maxZ: grid.maxZ } : {}),
     dirtyChunkKeys: Array.from(grid.dirtyChunkKeys),
-    evictedChunkEntities: stripTransientFieldsFromEvicted(grid.evictedChunkEntities)
+    evictedChunkEntities: grid.evictedChunkEntities
   };
 }
 
@@ -274,6 +240,13 @@ function collectColonyStateRefs(
     pushRef(reservation.workerEntityId);
   }
   for (const byTag of Object.values(colonyState.placeAnchors ?? {})) {
+    for (const entries of Object.values(byTag)) {
+      for (const entry of entries) {
+        pushRef(entry.entityId);
+      }
+    }
+  }
+  for (const byTag of Object.values(colonyState.placeAnchorsByArea ?? {})) {
     for (const entries of Object.values(byTag)) {
       for (const entry of entries) {
         pushRef(entry.entityId);
@@ -452,10 +425,7 @@ export function serializeGameState(state: GameState): SerializedGameState {
       {
         map: stripRuntimeChunkGrid(areaData.map),
         entities: areaData.entities,
-        components: Array.from(areaData.components.entries()).map(([id, comps]) => [
-          id,
-          stripTransientAiFieldsFromComponents(comps)
-        ]),
+        components: Array.from(areaData.components.entries()),
         rooms: areaData.rooms,
         lastSpawnTurn: areaData.lastSpawnTurn,
         lastVisitedTurn: areaData.lastVisitedTurn,
@@ -468,19 +438,13 @@ export function serializeGameState(state: GameState): SerializedGameState {
 
   const serializedPersistentEntities: Array<[EntityId, SerializedPersistentEntityRecord]> = Array.from(
     sanitized.persistentEntities.entries()
-  ).map(([id, record]) => [
-    id,
-    { areaId: record.areaId, components: stripTransientAiFieldsFromComponents(record.components) }
-  ]);
+  ).map(([id, record]) => [id, { areaId: record.areaId, components: record.components }]);
 
   return {
     saveSchemaVersion: CURRENT_SAVE_SCHEMA_VERSION,
     campaignId: sanitized.campaignId,
     entities: sanitized.entities,
-    components: Array.from(sanitized.components.entries()).map(([id, comps]) => [
-      id,
-      stripTransientAiFieldsFromComponents(comps)
-    ]),
+    components: Array.from(sanitized.components.entries()),
     map: stripRuntimeChunkGrid(sanitized.map),
     ...(sanitized.map.chunkGrid !== undefined
       ? { streamingState: serializeStreamingGridMetadata(sanitized.map.chunkGrid) }
@@ -528,7 +492,14 @@ export function serializeGameState(state: GameState): SerializedGameState {
     pendingRivalries: sanitized.pendingRivalries,
     dramaTracker: sanitized.dramaTracker,
     telemetry: getTelemetryStore(),
-    ...(sanitized.colonyState !== undefined ? { colonyState: sanitized.colonyState } : {}),
+    ...(sanitized.colonyState !== undefined
+      ? {
+          colonyState: {
+            ...sanitized.colonyState,
+            placeAnchorEpochsByArea: {}
+          }
+        }
+      : {}),
     ...(sanitized.macroWorld !== undefined ? { macroWorld: sanitized.macroWorld } : {}),
     ...(sanitized.automapNotes && sanitized.automapNotes.length > 0 ? { automapNotes: sanitized.automapNotes } : {}),
     ...(sanitized.deceasedActors && Object.keys(sanitized.deceasedActors).length > 0

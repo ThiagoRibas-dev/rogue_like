@@ -5,14 +5,7 @@ import type { DirectorContext } from '../types/encounter.types.ts';
 import type { GeneratedArea } from '../types/generation.types.ts';
 import { parseStaticMap } from './static-parser.ts';
 import { createInitialStreamingGrid } from './chunk_generator.ts';
-import {
-  resolvePalette,
-  carveBaseGeometry,
-  carveRoomsAndPortals,
-  applyBiomesAndCull,
-  computeHotPathDijkstra,
-  type PlacedEntityDef
-} from './generator_stages.ts';
+import { resolvePalette, runDungeonGenerationPipeline, type PlacedEntityDef } from './generator_stages.ts';
 
 export type { GeneratedArea };
 
@@ -71,64 +64,35 @@ export function generateArea(campaign: CampaignData, areaId: string, context?: D
   const height = rules.height;
   const palette = resolvePalette(areaDef);
 
-  // Stage 1: Base geometry carving
-  const baseCarve = carveBaseGeometry(areaDef, width, height, palette, rules);
-
-  // Stage 2: Rooms and portals carving
-  const portalsResult = carveRoomsAndPortals(areaDef, width, height, palette, baseCarve.tiles, baseCarve.diggerRooms);
-
-  // Stage 3: Biomes partitioning, wall culling, and water scatter (protecting start & portal tiles)
-  const protectedCoords = new Set<string>([`${portalsResult.startPos.x},${portalsResult.startPos.y}`]);
-  for (const p of portalsResult.portals) {
-    protectedCoords.add(`${p.x},${p.y}`);
-  }
-  const rooms = applyBiomesAndCull(
-    areaDef,
-    width,
-    height,
-    palette,
-    baseCarve.tiles,
-    portalsResult.rooms,
-    rules.waterScatterChance,
-    protectedCoords
-  );
+  // Stages 1–4 executed through the verified stage ordering contract
+  const pipeline = runDungeonGenerationPipeline(areaDef, width, height, palette, rules);
 
   const map: GameMap = {
     width,
     height,
-    tiles: baseCarve.tiles
+    tiles: pipeline.tiles
   };
 
-  // Stage 4: Hot-path Dijkstra computation
-  const hotPathCoords = computeHotPathDijkstra(
-    portalsResult.startPos.x,
-    portalsResult.startPos.y,
-    portalsResult.portals,
-    baseCarve.tiles,
-    width,
-    height,
-    palette,
-    areaDef
-  );
-
+  const rooms = pipeline.rooms;
   const effectiveContext: DirectorContext = {
     playerLevel: context?.playerLevel ?? 1,
     tokenPool: context?.tokenPool ?? new Set<string>(),
     areaMutation: context?.areaMutation,
     reservedTokens: context?.reservedTokens,
-    hotPathCoords
+    hotPathCoords: pipeline.hotPathCoords
   };
 
   // Stage 5: Encounter ecology synthesis
   const extraOccupiedCoordinates = new Set<string>();
-  if (portalsResult.startPos.x >= 0 && portalsResult.startPos.y >= 0) {
-    extraOccupiedCoordinates.add(`${portalsResult.startPos.x},${portalsResult.startPos.y}`);
+  if (pipeline.startPos.x >= 0 && pipeline.startPos.y >= 0) {
+    extraOccupiedCoordinates.add(`${pipeline.startPos.x},${pipeline.startPos.y}`);
   }
-  for (const p of portalsResult.portals) {
+  for (const p of pipeline.portals) {
     extraOccupiedCoordinates.add(`${p.x},${p.y}`);
   }
 
-  const finalPlacedEntities: PlacedEntityDef[] = [...portalsResult.placedEntities];
+  const finalPlacedEntities: PlacedEntityDef[] = [...pipeline.placedEntities];
+  const portalsResult = { startPos: pipeline.startPos, portals: pipeline.portals };
   const directorResult = runEncounterDirector(
     campaign,
     areaDef,

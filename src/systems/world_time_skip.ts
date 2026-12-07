@@ -5,20 +5,16 @@ import {
   SECONDS_PER_MINUTE,
   STANDARD_ENERGY_PER_TURN
 } from '../constants/world_clock.constants.ts';
+import { invalidateDerivedWorldCaches } from '../core/cache_invalidation.ts';
+import { addComponent, getComponent, isPlayerEntity, queryEntities, removeComponent } from '../core/ecs/ecs_core.ts';
+import { refreshActorAndEquipmentResourcePools, tickControllerLinksAndOverlays } from '../core/ecs/ecs_lifecycle.ts';
+import { resolveSimulationCadenceConfig, type ResolvedSimulationCadenceConfig } from '../core/simulation_cadence.ts';
 import {
-  DRAMA_BUDGET_REGEN_PER_TURN,
-  MAX_GLOBAL_DRAMA_BUDGET,
-  WORLD_EVENT_TICK_INTERVAL
-} from '../constants/pacing.constants.ts';
-import {
-  LOCAL_NARRATIVE_TICK_INTERVAL,
-  NEMESIS_EVALUATION_INTERVAL,
-  RIVALRY_EVALUATION_INTERVAL,
-  SCHEME_CADENCE_INTERVAL
-} from '../constants/scheduler.constants.ts';
-import { addComponent, getComponent, queryEntities, removeComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
-import { tickControllerLinksAndOverlays } from '../core/ecs/ecs_lifecycle.ts';
-import { ComponentType, type CoatingComponent, type FighterComponent } from '../types/components.types.ts';
+  ComponentType,
+  type CoatingComponent,
+  type FighterComponent,
+  type ResourceRefreshCycle
+} from '../types/components.types.ts';
 import { type GameEvent, GameEventType } from '../types/events.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { advanceActorBreathByTurns } from './breath.system.ts';
@@ -153,6 +149,10 @@ export function advanceLocalElapsedTimeByTurns(
     nextState = processDeathSystem(nextState);
   }
 
+  if (turnsElapsed > 1) {
+    nextState = invalidateDerivedWorldCaches(nextState);
+  }
+
   return nextState;
 }
 
@@ -168,17 +168,27 @@ function formatBulkEventSummary(evt: GameEvent): string | undefined {
   return undefined;
 }
 
+/** Threshold of elapsed hours that refreshes long-rest resource pools during bulk time skips. */
+const LONG_REST_REFRESH_HOURS = 8;
+
+/** Hours in a full day boundary that refreshes daily resource pools during bulk time skips. */
+const DAILY_REFRESH_HOURS = 24;
+
 interface BulkCadenceContext {
+  readonly cadence: ResolvedSimulationCadenceConfig;
   readonly effectiveSchemeInterval: number;
   readonly secondsPerGlobalTurn: number;
   readonly secondsPerHour: number;
 }
 
 function buildBulkCadenceContext(state: GameState): BulkCadenceContext {
+  const cadence = resolveSimulationCadenceConfig(state);
   const schemeMult = resolveAreaRestPressure(state).schemeTickMultiplier;
-  const effectiveSchemeInterval = schemeMult > 0 ? Math.max(1, Math.round(SCHEME_CADENCE_INTERVAL / schemeMult)) : 0;
+  const effectiveSchemeInterval =
+    schemeMult > 0 ? Math.max(1, Math.round(cadence.schemeCadenceInterval / schemeMult)) : 0;
   const clock = getEffectiveWorldClockConfig(state);
   return {
+    cadence,
     effectiveSchemeInterval,
     secondsPerGlobalTurn: clock.secondsPerGlobalTurn,
     secondsPerHour: MINUTES_PER_HOUR * SECONDS_PER_MINUTE
@@ -200,8 +210,8 @@ function stepBulkMacroCadence(
   const prevTurn = state.globalTurn || 0;
   const targetTurn = prevTurn + stepTurns;
   const prevBudget = state.dramaTracker.globalBudget;
-  const nextBudget = Math.min(MAX_GLOBAL_DRAMA_BUDGET, prevBudget + stepTurns * DRAMA_BUDGET_REGEN_PER_TURN);
-  const { effectiveSchemeInterval, secondsPerGlobalTurn, secondsPerHour } = ctx;
+  const { cadence, effectiveSchemeInterval, secondsPerGlobalTurn, secondsPerHour } = ctx;
+  const nextBudget = Math.min(cadence.maxGlobalDramaBudget, prevBudget + stepTurns * cadence.dramaBudgetRegenPerTurn);
 
   let nextState: GameState = {
     ...state,
@@ -216,11 +226,11 @@ function stepBulkMacroCadence(
   };
 
   for (let t = prevTurn + 1; t <= targetTurn; t++) {
-    const firesNarrative = t % LOCAL_NARRATIVE_TICK_INTERVAL === 0;
-    const firesNemesis = t % NEMESIS_EVALUATION_INTERVAL === 0;
-    const firesRivalry = t % RIVALRY_EVALUATION_INTERVAL === 0;
+    const firesNarrative = t % cadence.localNarrativeTickInterval === 0;
+    const firesNemesis = t % cadence.nemesisEvaluationInterval === 0;
+    const firesRivalry = t % cadence.rivalryEvaluationInterval === 0;
     const firesScheme = effectiveSchemeInterval > 0 && t % effectiveSchemeInterval === 0;
-    const firesWorldEvent = t % WORLD_EVENT_TICK_INTERVAL === 0;
+    const firesWorldEvent = t % cadence.worldEventTickInterval === 0;
 
     if (
       !firesNarrative &&
@@ -283,6 +293,33 @@ function stepBulkMacroCadence(
   return applyElapsedWorldHours(finalizedTurnState, prevTurn, targetTurn);
 }
 
+function refreshResourcePoolsForBulkElapsedTurns(
+  state: GameState,
+  prevTurn: number,
+  nextTurn: number,
+  secondsPerGlobalTurn: number,
+  secondsPerHour: number
+): GameState {
+  const prevHours = (Math.max(0, prevTurn) * secondsPerGlobalTurn) / secondsPerHour;
+  const nextHours = (Math.max(0, nextTurn) * secondsPerGlobalTurn) / secondsPerHour;
+  const crossedRest = Math.floor(nextHours / LONG_REST_REFRESH_HOURS) > Math.floor(prevHours / LONG_REST_REFRESH_HOURS);
+  const crossedDay = Math.floor(nextHours / DAILY_REFRESH_HOURS) > Math.floor(prevHours / DAILY_REFRESH_HOURS);
+  if (!crossedRest && !crossedDay) return state;
+
+  const cycles: ResourceRefreshCycle[] = [];
+  if (crossedRest || crossedDay) {
+    cycles.push('short_rest', 'rest_8h');
+  }
+
+  let nextState = state;
+  for (const entityId of state.entities) {
+    for (const cycle of cycles) {
+      nextState = refreshActorAndEquipmentResourcePools(nextState, entityId, cycle);
+    }
+  }
+  return nextState;
+}
+
 /**
  * Advances world time synchronously by `turns`:
  * 1. Advances `globalTurn`, Drama Budget, and Tier 2/3 macro simulations (`Nemesis`, `Rivalry`, `World Events`, `Rumors`).
@@ -329,14 +366,23 @@ export function advanceWorldTimeBulk(
     }
   }
 
+  const initialTurn = state.globalTurn || 0;
   if (playerId !== undefined && advanced > 0) {
     nextState = processHungerTick(nextState, playerId, advanced * STANDARD_ENERGY_PER_TURN);
   }
   if (advanced > 0) {
+    nextState = refreshResourcePoolsForBulkElapsedTurns(
+      nextState,
+      initialTurn,
+      nextState.globalTurn || 0,
+      cadenceCtx.secondsPerGlobalTurn,
+      cadenceCtx.secondsPerHour
+    );
     nextState = applyAnalyticalActiveGridCatchUp(nextState, advanced);
     nextState = applyAnalyticalActorCatchUp(nextState);
     nextState = applyColonyAreaCatchUp(nextState, nextState.currentAreaId);
     nextState = flushMacroWorldSyncForBulkTurns(nextState);
+    nextState = invalidateDerivedWorldCaches(nextState);
   }
 
   return {
@@ -404,14 +450,23 @@ export async function advanceWorldTimeBulkAsync(
     }
   }
 
+  const initialTurn = state.globalTurn || 0;
   if (playerId !== undefined && completed > 0) {
     nextState = processHungerTick(nextState, playerId, completed * STANDARD_ENERGY_PER_TURN);
   }
   if (completed > 0) {
+    nextState = refreshResourcePoolsForBulkElapsedTurns(
+      nextState,
+      initialTurn,
+      nextState.globalTurn || 0,
+      cadenceCtx.secondsPerGlobalTurn,
+      cadenceCtx.secondsPerHour
+    );
     nextState = applyAnalyticalActiveGridCatchUp(nextState, completed);
     nextState = applyAnalyticalActorCatchUp(nextState);
     nextState = applyColonyAreaCatchUp(nextState, nextState.currentAreaId);
     nextState = flushMacroWorldSyncForBulkTurns(nextState);
+    nextState = invalidateDerivedWorldCaches(nextState);
   }
 
   return {

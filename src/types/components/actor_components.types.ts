@@ -48,6 +48,14 @@ export interface ActorComponent {
   readonly primaryLanguage?: string | undefined;
   /** Keyed activation budgets for innate or class-like actor abilities (`M219`). */
   readonly abilityActivationBudgets?: Readonly<Record<string, ActivationBudgetState>> | undefined;
+  /** Console turn-window tracking: whether this actor acted/moved during its current active turn. */
+  readonly actedThisTurn?: boolean | undefined;
+  /** Console turn-window tracking: whether multi-step intra-turn movement is currently in progress. */
+  readonly movementInProgress?: boolean | undefined;
+  /** Console turn-window tracking: cumulative turn energy spent during current active turn. */
+  readonly energySpentThisTurn?: number | undefined;
+  /** Explicit literacy override (`true` disables reading written scripts even when fluent in spoken language). */
+  readonly illiterate?: boolean | undefined;
 }
 
 /**
@@ -83,7 +91,7 @@ export type AIAlertnessState = 'unaware' | 'suspicious' | 'alerted';
 
 /** Trace entry capturing one evaluated consideration inside a Utility AI decision snapshot. */
 export interface UtilityConsiderationTrace {
-  readonly kind: UtilityConsiderationKind;
+  readonly kind: UtilityConsiderationKind | string;
   readonly rawInput: number;
   readonly curvedScore: number;
   readonly weight: number;
@@ -122,9 +130,11 @@ export interface AIComponent {
   readonly lastHeardPos?: { readonly x: number; readonly y: number } | undefined;
   /** Turns remaining before alertness steps down toward unaware. */
   readonly alertnessDecayTurns?: number | undefined;
+  /** Per-Z-level acoustic alertness intensity (`0..100`) mapped by discrete Z-stratum. */
+  readonly alertnessByLevel?: Readonly<Record<number, number>> | undefined;
   /** Previously executed AI behavior ID used for Utility AI hysteresis smoothing. */
   readonly lastBehaviorId?: string | undefined;
-  /** Transient last Utility AI evaluation breakdown for Debug Inspector (omitted on save). */
+  /** Persisted latest Utility AI evaluation breakdown for inspection and cross-session continuity. */
   readonly lastUtilitySnapshot?: UtilityDecisionSnapshot | undefined;
   /** Per-actor tactical attitude toward risking ally or self harm. */
   readonly friendlyFireDisposition?: FriendlyFireDisposition | undefined;
@@ -136,6 +146,12 @@ export interface AIComponent {
 export interface HungerComponent {
   readonly type: ComponentType.Hunger;
   readonly satiation: number;
+  /** Last net satiation restored when consuming a food item or routine meal. */
+  readonly lastConsumedContribution?: number | undefined;
+  /** Cumulative count of spoiled rations consumed during recent turns. */
+  readonly spoiledStacks?: number | undefined;
+  /** Last global turn on which periodic starvation damage was applied. */
+  readonly lastStarvationDamageTurn?: number | undefined;
 }
 
 /**
@@ -244,12 +260,26 @@ export interface ActiveStatusEffect {
   readonly ongoingBurn?: ActiveStatusOngoingBurn | undefined;
 }
 
+/** Canonical reason codes recorded when an `ActiveStatusEffect` leaves an entity. */
+export type StatusEffectExpiryReason =
+  'duration' | 'removed' | 'replaced' | 'broken_on_hit' | 'stance_lost' | 'secondary_resolved';
+
+/** Bounded historical record of an expired or removed status effect. */
+export interface ExpiredStatusEffectRecord {
+  readonly effectId: string;
+  readonly expiredTurn: number;
+  readonly reason: StatusEffectExpiryReason;
+  readonly sourceEntityId?: EntityId | undefined;
+}
+
 /**
  * Component holding all active status effects on an entity.
  */
 export interface StatusEffectsComponent {
   readonly type: ComponentType.StatusEffects;
   readonly activeEffects: ReadonlyArray<ActiveStatusEffect>;
+  /** Bounded FIFO history of the most recently expired/removed status effects (max `20`). */
+  readonly expiredHistory?: ReadonlyArray<ExpiredStatusEffectRecord> | undefined;
 }
 
 /**
@@ -295,11 +325,11 @@ export interface Thought {
 /** Mood tier classifications derived from aggregated actor mood (`0..100`). */
 export type MoodTier = 'ecstatic' | 'happy' | 'content' | 'stressed' | 'breaking' | 'catatonic';
 
-/** Positive behavioral/statistical inspiration states triggered at high mood. */
-export type InspirationKind = 'work_frenzy' | 'inspired_craft' | 'inspired_valor';
+/** Positive behavioral/statistical inspiration states triggered at high mood (open vocabulary). */
+export type InspirationKind = string;
 
-/** Emergent mental break states triggered when mood collapses under sustained stress. */
-export type MentalBreakKind = 'daze_wander' | 'hide_in_room' | 'tantrum' | 'berserk';
+/** Emergent mental break states triggered when mood collapses under sustained stress (open vocabulary). */
+export type MentalBreakKind = string;
 
 /** Active temporary inspiration timer stored on `MemoryComponent`. */
 export interface ActiveInspirationState {
@@ -870,6 +900,8 @@ export interface ScheduleBlockSpec {
   readonly jobTypeId?: string | undefined;
   readonly applyVerb?: string | undefined;
   readonly priority?: number | undefined;
+  /** Explicit authored tie-break weight used when multiple matching schedule blocks share equal specificity. */
+  readonly weight?: number | undefined;
   readonly label?: string | undefined;
 }
 

@@ -6,6 +6,7 @@
 
 import { getTurnsPerHour } from '../utils/duration.ts';
 import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { refreshActorAndEquipmentResourcePools } from '../core/ecs/ecs_lifecycle.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { spawnEntity } from '../core/ecs/ecs_spawner.ts';
 import { rng } from '../core/rng.ts';
@@ -18,7 +19,8 @@ import {
   type ItemComponent,
   type LightEmitterComponent,
   type PositionComponent,
-  type StatusEffectsComponent
+  type StatusEffectsComponent,
+  type TagsComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { getTileDefAt, isInMapBounds } from '../map/map_accessor.ts';
@@ -111,17 +113,120 @@ export interface WatchAmbushCycleResult {
   readonly watchAwareness?: WatchAwarenessResult | undefined;
 }
 
+/** Assignment of a party member to a single watch shift during a camp rest (`M219`). */
+export interface CampWatchShiftAssignment {
+  readonly shiftIndex: number;
+  readonly watcherId: EntityId;
+  readonly durationHours: number;
+  readonly perceptionModifier: number;
+  readonly ambushSpotDc: number;
+}
+
+/** Multi-shift rotating watch schedule resolved for a party (`M219`). */
+export interface CampWatchRoster {
+  readonly totalHours: number;
+  readonly shiftDurationHours: number;
+  readonly shifts: ReadonlyArray<CampWatchShiftAssignment>;
+}
+
+const DEFAULT_FULL_REST_HOURS = 8;
+
+function resolveActorPerceptionModifier(state: Readonly<GameState>, actorId: EntityId): number {
+  const ruleset = getRuleset(state.campaign?.manifest?.rulesetId);
+  const watchCfg = state.campaign.rules.campWatch;
+  const primarySkill = watchCfg?.watcherPerceptionSkillId ?? 'spot';
+  const primaryMod = ruleset.getActorSkillModifier ? ruleset.getActorSkillModifier(state, actorId, primarySkill) : 0;
+  const listenMod = ruleset.getActorSkillModifier ? ruleset.getActorSkillModifier(state, actorId, 'listen') : 0;
+  return Math.max(primaryMod, listenMod);
+}
+
+function resolveRestAwarenessEnvironmentalDelta(state: Readonly<GameState>, actorId: EntityId): number {
+  const restCfg = state.campaign.rules.rest;
+  if (!restCfg) return 0;
+  let delta = 0;
+  const actorTags = (getComponent(state, actorId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const isProne =
+    actorTags.includes('prone') || (statusComp?.activeEffects.some((e) => e.effectId === 'prone') ?? false);
+  if (isProne && restCfg.proneAwarenessPenalty !== undefined) {
+    delta += restCfg.proneAwarenessPenalty;
+  }
+  const pos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+  if (pos && restCfg.coverAwarenessBonuses) {
+    const tileTags = getTileDefAt(state, pos.x, pos.y, pos.z ?? 0)?.tags ?? [];
+    for (const [coverTag, bonus] of Object.entries(restCfg.coverAwarenessBonuses)) {
+      if (tileTags.includes(coverTag) || actorTags.includes(coverTag)) {
+        delta += bonus;
+      }
+    }
+  }
+  return delta;
+}
+
+/**
+ * Resolves a multi-shift rotating camp watch roster for `playerId` and active companions,
+ * honoring `rules.campWatch` (`shiftDurationHours`, `defaultWatchShifts`, `defaultAmbushSpotDc`, `watcherPerceptionSkillId`).
+ *
+ * @param state Readonly GameState.
+ * @param playerId Party anchor entity ID.
+ * @param totalHours Total planned rest duration in hours (defaults to `8`).
+ * @param explicitOrder Optional explicit watcher rotation order.
+ * @returns Structured `CampWatchRoster`.
+ */
+export function resolveCampWatchSchedule(
+  state: Readonly<GameState>,
+  playerId: EntityId,
+  totalHours = DEFAULT_FULL_REST_HOURS,
+  explicitOrder?: ReadonlyArray<EntityId>
+): CampWatchRoster {
+  const watchCfg = state.campaign.rules.campWatch;
+  const shiftDurationHours = Math.max(1, watchCfg?.shiftDurationHours ?? 2);
+  const ambushSpotDc = watchCfg?.defaultAmbushSpotDc ?? DEFAULT_WATCH_AMBUSH_SPOT_DC;
+  const shiftCount = Math.max(1, Math.ceil(totalHours / shiftDurationHours));
+  const partyIds =
+    explicitOrder && explicitOrder.length > 0
+      ? [...explicitOrder]
+      : Array.from(new Set<EntityId>([playerId, ...getPlayerCompanions(state, playerId)]));
+
+  const shifts: CampWatchShiftAssignment[] = [];
+  for (let i = 0; i < shiftCount; i++) {
+    const watcherId = partyIds[i % partyIds.length]!;
+    const perceptionModifier =
+      resolveActorPerceptionModifier(state, watcherId) + resolveRestAwarenessEnvironmentalDelta(state, watcherId);
+    shifts.push({
+      shiftIndex: i,
+      watcherId,
+      durationHours: Math.min(shiftDurationHours, Math.max(1, totalHours - i * shiftDurationHours)),
+      perceptionModifier,
+      ambushSpotDc
+    });
+  }
+
+  return {
+    totalHours,
+    shiftDurationHours,
+    shifts
+  };
+}
+
 /**
  * Checks declaratively whether `playerId` and all controlled companions are in safe conditions
- * to rest or wait: no visible hostiles, no active damaging status afflictions,
- * non-starving satiation, and no standing hazardous spatial fields.
+ * to rest or wait, honoring `rules.rest` blocking flags and semantic tag gates.
  *
  * @param state Current immutable GameState.
  * @param playerId Player EntityId.
  * @returns `{ safe: true }` or `{ safe: false, reason }`.
  */
 export function evaluateActorRestSafety(state: GameState, playerId: EntityId): RestSafetyEvaluation {
-  if (isActorThreatenedByVisibleHostiles(state, playerId)) {
+  const restCfg = state.campaign.rules.rest;
+  const blockHostiles = restCfg?.blockOnVisibleHostiles ?? true;
+  const blockPerTurn = restCfg?.blockOnPerTurnStatus ?? true;
+  const blockStarving = restCfg?.blockOnStarving ?? true;
+  const blockingStatusTags = restCfg?.blockingStatusTagsAny ?? [];
+  const blockingActorTags = restCfg?.blockingActorTagsAny ?? [];
+  const blockingTileTags = restCfg?.blockingTileTagsAny ?? [];
+
+  if (blockHostiles && isActorThreatenedByVisibleHostiles(state, playerId)) {
     return {
       safe: false,
       reason: 'Cannot rest while hostile creatures are visible!'
@@ -130,20 +235,50 @@ export function evaluateActorRestSafety(state: GameState, playerId: EntityId): R
 
   const partyIds = Array.from(new Set<EntityId>([playerId, ...getPlayerCompanions(state, playerId)]));
   for (const actorId of partyIds) {
+    if (blockingActorTags.length > 0) {
+      const actorTags = (getComponent(state, actorId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+      const blockedActorTag = blockingActorTags.find((tag) => actorTags.includes(tag));
+      if (blockedActorTag !== undefined) {
+        return {
+          safe: false,
+          reason: `Cannot rest while affected by condition tag "${blockedActorTag}".`
+        };
+      }
+    }
+
     const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
     for (const eff of statusComp?.activeEffects ?? []) {
       const def = state.campaign.status[eff.effectId];
-      if (def && def.perTurnDamage !== undefined && def.perTurnDamage > 0) {
+      if (blockPerTurn && def && def.perTurnDamage !== undefined && def.perTurnDamage > 0) {
         return {
           safe: false,
           reason: 'Cannot rest while you or a companion suffers from ongoing damaging afflictions!'
         };
       }
+      if (blockingStatusTags.length > 0 && def?.tags) {
+        const matchedStatusTag = blockingStatusTags.find((tag) => def.tags?.includes(tag));
+        if (matchedStatusTag !== undefined) {
+          return {
+            safe: false,
+            reason: `Cannot rest while afflicted with "${def.name}" (${matchedStatusTag})!`
+          };
+        }
+      }
     }
 
     const pos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
     if (pos) {
-      for (const activeField of queryActiveFieldsAtPosition(state, pos.x, pos.y)) {
+      if (blockingTileTags.length > 0) {
+        const tileTags = getTileDefAt(state, pos.x, pos.y, pos.z ?? 0)?.tags ?? [];
+        const matchedTileTag = blockingTileTags.find((tag) => tileTags.includes(tag));
+        if (matchedTileTag !== undefined) {
+          return {
+            safe: false,
+            reason: `Cannot rest on unsafe terrain (${matchedTileTag})!`
+          };
+        }
+      }
+      for (const activeField of queryActiveFieldsAtPosition(state, pos.x, pos.y, pos.z ?? 0)) {
         const fDef = state.campaign.fields[activeField.field.fieldType];
         const fieldHasDotStatus =
           fDef?.statusEffectId !== undefined && (state.campaign.status[fDef.statusEffectId]?.perTurnDamage ?? 0) > 0;
@@ -157,12 +292,14 @@ export function evaluateActorRestSafety(state: GameState, playerId: EntityId): R
     }
   }
 
-  const hunger = getComponent(state, playerId, ComponentType.Hunger) as HungerComponent | undefined;
-  if (hunger && (getHungerState(state, hunger.satiation) === HungerState.Starving || hunger.satiation <= 0)) {
-    return {
-      safe: false,
-      reason: 'Cannot rest while starving! Eat food before resting.'
-    };
+  if (blockStarving) {
+    const hunger = getComponent(state, playerId, ComponentType.Hunger) as HungerComponent | undefined;
+    if (hunger && (getHungerState(state, hunger.satiation) === HungerState.Starving || hunger.satiation <= 0)) {
+      return {
+        safe: false,
+        reason: 'Cannot rest while starving! Eat food before resting.'
+      };
+    }
   }
 
   return { safe: true };
@@ -246,19 +383,18 @@ export function evaluatePartyCampPreparedness(state: GameState, playerId: Entity
 export function evaluateHighestPartyWatchAwareness(
   state: GameState,
   playerId: EntityId,
-  dc = DEFAULT_WATCH_AMBUSH_SPOT_DC,
+  dc?: number,
   forcedD20?: number
 ): WatchAwarenessResult {
-  const ruleset = getRuleset(state.campaign?.manifest?.rulesetId);
+  const effectiveDc = dc ?? state.campaign.rules.campWatch?.defaultAmbushSpotDc ?? DEFAULT_WATCH_AMBUSH_SPOT_DC;
   const partyIds = Array.from(new Set<EntityId>([playerId, ...getPlayerCompanions(state, playerId)]));
 
   let bestWatcherId = playerId;
   let bestModifier = -Infinity;
 
   for (const actorId of partyIds) {
-    const spotMod = ruleset.getActorSkillModifier ? ruleset.getActorSkillModifier(state, actorId, 'spot') : 0;
-    const listenMod = ruleset.getActorSkillModifier ? ruleset.getActorSkillModifier(state, actorId, 'listen') : 0;
-    const candidateMod = Math.max(spotMod, listenMod);
+    const candidateMod =
+      resolveActorPerceptionModifier(state, actorId) + resolveRestAwarenessEnvironmentalDelta(state, actorId);
     if (candidateMod > bestModifier) {
       bestModifier = candidateMod;
       bestWatcherId = actorId;
@@ -280,8 +416,8 @@ export function evaluateHighestPartyWatchAwareness(
     bestModifier,
     naturalRoll,
     totalRoll,
-    dc,
-    detectedAmbush: totalRoll >= dc
+    dc: effectiveDc,
+    detectedAmbush: totalRoll >= effectiveDc
   };
 }
 
@@ -431,12 +567,8 @@ export function resolveWatchAmbushCycle(
   }
 
   let nextState = spawned.state;
-  const watchAwareness = evaluateHighestPartyWatchAwareness(
-    nextState,
-    playerId,
-    DEFAULT_WATCH_AMBUSH_SPOT_DC,
-    forcedWatchD20
-  );
+  const effectiveDc = nextState.campaign.rules.campWatch?.defaultAmbushSpotDc ?? DEFAULT_WATCH_AMBUSH_SPOT_DC;
+  const watchAwareness = evaluateHighestPartyWatchAwareness(nextState, playerId, effectiveDc, forcedWatchD20);
   const surprised = !watchAwareness.detectedAmbush;
 
   if (surprised) {
@@ -482,14 +614,18 @@ export function resolveWatchAmbushCycle(
 export function evaluateSleepingActorAwareness(
   state: GameState,
   sleeperId: EntityId,
-  dc = DEFAULT_WATCH_AMBUSH_SPOT_DC,
+  dc?: number,
   forcedD20?: number
 ): { readonly state: GameState; readonly wokeUp: boolean; readonly totalRoll: number } {
   const ruleset = getRuleset(state.campaign?.manifest?.rulesetId);
+  const watchCfg = state.campaign.rules.campWatch;
+  const effectiveDc = dc ?? watchCfg?.defaultAmbushSpotDc ?? DEFAULT_WATCH_AMBUSH_SPOT_DC;
+  const sleepPenalty = watchCfg?.sleepingAwarenessPenalty ?? SLEEPING_AWARENESS_PENALTY;
   const baseListen = ruleset.getActorSkillModifier ? ruleset.getActorSkillModifier(state, sleeperId, 'listen') : 0;
   const statusComp = getComponent(state, sleeperId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   const isSleeping = statusComp?.activeEffects.some((e) => e.effectId === SLEEPING_STATUS_ID) ?? false;
-  const effectiveMod = baseListen + (isSleeping ? SLEEPING_AWARENESS_PENALTY : 0);
+  const envDelta = resolveRestAwarenessEnvironmentalDelta(state, sleeperId);
+  const effectiveMod = baseListen + (isSleeping ? sleepPenalty : 0) + envDelta;
 
   const naturalRoll =
     forcedD20 !== undefined
@@ -497,7 +633,7 @@ export function evaluateSleepingActorAwareness(
       : Math.floor(rng.getUniform() * D20_SIDES) + 1;
   const totalRoll = naturalRoll + effectiveMod;
 
-  if (totalRoll >= dc) {
+  if (totalRoll >= effectiveDc) {
     return {
       state: wakeSleepingActor(state, sleeperId),
       wokeUp: true,
@@ -541,6 +677,19 @@ export function wakeSleepingActor(state: GameState, sleeperId: EntityId): GameSt
  * @param forcedWatchD20 Optional deterministic `1..20` d20 roll override for sentry watch perception tests.
  * @returns Combined `BulkTimeAdvanceResult`.
  */
+function refreshPartyResourcePoolsAfterRest(state: GameState, playerId: EntityId, turnsRested: number): GameState {
+  const turnsPerHour = getTurnsPerHour(getEffectiveWorldClockConfig(state));
+  const fullRestTurns = DEFAULT_FULL_REST_HOURS * turnsPerHour;
+  const cycle = turnsRested >= fullRestTurns ? 'rest_8h' : turnsRested >= turnsPerHour ? 'short_rest' : undefined;
+  if (!cycle) return state;
+  const partyIds = Array.from(new Set<EntityId>([playerId, ...getPlayerCompanions(state, playerId)]));
+  let nextState = state;
+  for (const actorId of partyIds) {
+    nextState = refreshActorAndEquipmentResourcePools(nextState, actorId, cycle);
+  }
+  return nextState;
+}
+
 export function executeWatchChunkedBulkRest(
   state: GameState,
   playerId: EntityId,
@@ -551,13 +700,18 @@ export function executeWatchChunkedBulkRest(
 ): BulkTimeAdvanceResult {
   const pressure = resolveAreaRestPressure(state);
   if (pressure.safeRest || pressure.ambushChancePerWatch <= 0) {
-    return advanceWorldTimeBulk(state, totalTurns, playerId, shouldInterrupt);
+    const bulkRes = advanceWorldTimeBulk(state, totalTurns, playerId, shouldInterrupt);
+    if (bulkRes.interruptedReason === undefined) {
+      return {
+        ...bulkRes,
+        state: refreshPartyResourcePoolsAfterRest(bulkRes.state, playerId, bulkRes.turnsAdvanced)
+      };
+    }
+    return bulkRes;
   }
 
-  const watchTurns = Math.max(
-    1,
-    Math.round(pressure.watchDurationHours * getTurnsPerHour(getEffectiveWorldClockConfig(state)))
-  );
+  const watchHours = state.campaign.rules.campWatch?.shiftDurationHours ?? pressure.watchDurationHours;
+  const watchTurns = Math.max(1, Math.round(watchHours * getTurnsPerHour(getEffectiveWorldClockConfig(state))));
   let nextState = state;
   let remaining = totalTurns;
   let totalAdvanced = 0;
@@ -594,6 +748,7 @@ export function executeWatchChunkedBulkRest(
     }
   }
 
+  nextState = refreshPartyResourcePoolsAfterRest(nextState, playerId, totalAdvanced);
   return {
     state: nextState,
     turnsAdvanced: totalAdvanced,
@@ -613,13 +768,18 @@ export async function executeWatchChunkedBulkRestAsync(
 ): Promise<BulkTimeAdvanceResult> {
   const pressure = resolveAreaRestPressure(state);
   if (pressure.safeRest || pressure.ambushChancePerWatch <= 0) {
-    return advanceWorldTimeBulkAsync(state, totalTurns, playerId, onProgress, shouldInterrupt);
+    const bulkRes = await advanceWorldTimeBulkAsync(state, totalTurns, playerId, onProgress, shouldInterrupt);
+    if (bulkRes.interruptedReason === undefined) {
+      return {
+        ...bulkRes,
+        state: refreshPartyResourcePoolsAfterRest(bulkRes.state, playerId, bulkRes.turnsAdvanced)
+      };
+    }
+    return bulkRes;
   }
 
-  const watchTurns = Math.max(
-    1,
-    Math.round(pressure.watchDurationHours * getTurnsPerHour(getEffectiveWorldClockConfig(state)))
-  );
+  const watchHours = state.campaign.rules.campWatch?.shiftDurationHours ?? pressure.watchDurationHours;
+  const watchTurns = Math.max(1, Math.round(watchHours * getTurnsPerHour(getEffectiveWorldClockConfig(state))));
   let nextState = state;
   let remaining = totalTurns;
   let totalAdvanced = 0;
@@ -666,6 +826,7 @@ export async function executeWatchChunkedBulkRestAsync(
     }
   }
 
+  nextState = refreshPartyResourcePoolsAfterRest(nextState, playerId, totalAdvanced);
   return {
     state: nextState,
     turnsAdvanced: totalAdvanced,
