@@ -41,6 +41,9 @@ export interface DnD35ResolvedActorStats {
   readonly saves: Readonly<Record<SaveType, number>>;
   readonly saveBreakdowns?: Readonly<Record<SaveType, DnD35SaveResolution>> | undefined;
   readonly speed: number;
+  readonly derivedMovementSpeedsFt?: Readonly<
+    Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>
+  > | undefined;
   readonly fortificationPercent?: number | undefined;
   readonly concealmentMissChancePercent?: number | undefined;
   readonly flankingBonus?: number | undefined;
@@ -84,6 +87,7 @@ export interface DnD35CharacterLevelRecord {
   readonly selectedStances?: ReadonlyArray<string> | undefined;
   readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
   readonly swappedManeuver?: { readonly removeId: string; readonly addId: string } | undefined;
+  readonly featManeuverClassBindings?: Readonly<Record<string, string>> | undefined;
 }
 
 /** Kind of spell slot available in D&D 3.5e Grimoires. */
@@ -138,6 +142,7 @@ export interface DnD35ActionBudget {
   readonly hasActedThisRound?: boolean | undefined;
   readonly rtwpMoveEnergySpentThisRound?: number | undefined;
   readonly quickDrawContainerUsedThisRound?: boolean | undefined;
+  readonly actionPointSpentThisRound?: boolean | undefined;
 }
 
 /** Damage Reduction rule (`DR X / bypassTag` or `-` unbypassable). */
@@ -240,6 +245,9 @@ export interface DnD35EntityData {
   readonly knownManeuvers?: ReadonlyArray<string> | undefined;
   readonly knownStances?: ReadonlyArray<string> | undefined;
   readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
+  readonly knownManeuversByClass?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
+  readonly readiedManeuversByClass?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
+  readonly featManeuverClassBindings?: Readonly<Record<string, string>> | undefined;
   readonly shapedSoulmelds?: ReadonlyArray<string> | undefined;
   readonly boundSoulmelds?: Readonly<Record<string, string>> | undefined;
   readonly grantedClassSkills?: ReadonlyArray<string> | undefined;
@@ -348,6 +356,10 @@ export interface DnD35EntityData {
         readonly expiresOnTurn: number;
       }
     | undefined;
+  /** Designated opponent EntityIds for conditional Dodge AC and feat riders (`M220`). */
+  readonly designatedOpponentIds?: ReadonlyArray<number> | undefined;
+  /** Cumulative hit counts per target EntityId during the current encounter (`M220`). */
+  readonly encounterHitCountsByTarget?: Readonly<Record<string, number>> | undefined;
 }
 
 /** Unlocked Psi-Like Ability grant stored on an actor (e.g., from Phrenic Creature HD scaling). */

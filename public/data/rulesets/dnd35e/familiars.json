@@ -1,0 +1,223 @@
+{
+  "familiars": [
+    {
+      "id": "bat",
+      "name": "Bat",
+      "category": "familiar",
+      "creatureRaceId": "bat",
+      "minArcaneLevel": 1,
+      "masterEffects": {
+        "modifiers": [
+          { "id": "fam_bat_listen", "target": "skill:listen", "type": "untyped", "value": 3 }
+        ]
+      }
+    },
+    {
+      "id": "cat",
+      "name": "Cat",
+      "category": "familiar",
+      "creatureRaceId": "cat",
+      "minArcaneLevel": 1,
+      "masterEffects": {
+        "modifiers": [
+          { "id": "fam_cat_move_silently", "target": "skill:move_silently", "type": "untyped", "value": 3 }
+        ]
+      }
+    },
+    {
+      "id": "hawk",
+      "name": "Hawk",
+      "category": "familiar",
+      "creatureRaceId": "hawk",
+      "minArcaneLevel": 1,
+      "masterEffects": {
+        "modifiers": [
+          { "id": "fam_hawk_spot", "target": "skill:spot", "type": "untyped", "value": 3 }
+        ]
+      }
+    },
+    {
+      "id": "lizard",
+      "name": "Lizard",
+      "category": "familiar",
+      "creatureRaceId": "toad",
+      "minArcaneLevel": 1,
+      "masterEffects": {
+        "modifiers": [
+          { "id": "fam_lizard_climb", "target": "skill:climb", "type": "untyped", "value": 3 }
+        ]
+      }
+    },
+    {
+      "id": "owl",
+      "name": "Owl",
+      "category": "familiar",
+      "creatureRaceId": "owl",
+      "minArcaneLevel": 1,
+      "masterEffects": {
+        "modifiers": [
+          { "id": "fam_owl_spot", "target": "skill:spot", "type": "untyped", "value": 3 }
+        ]
+      }
+    },
+    {
+      "id": "rat",
+      "name": "Rat",
+      "category": "familiar",
+      "creatureRaceId": "rat",
+      "minArcaneLevel": 1,
+      "masterEffects": {
+        "modifiers": [
+          { "id": "fam_rat_fort", "target": "save:fort", "type": "untyped", "value": 2 }
+        ]
+      }
+    },
+    {
+      "id": "raven",
+      "name": "Raven",
+      "category": "familiar",
+      "creatureRaceId": "raven",
+      "minArcaneLevel": 1,
+      "masterEffects": {
+        "modifiers": [
+          { "id": "fam_raven_appraise", "target": "skill:appraise", "type": "untyped", "value": 3 }
+        ]
+      }
+    },
+    {
+      "id": "toad",
+      "name": "Toad",
+      "category": "familiar",
+      "creatureRaceId": "toad",
+      "minArcaneLevel": 1,
+      "masterEffects": {
+        "modifiers": [
+          { "id": "fam_toad_hp", "target": "hp:max", "type": "untyped", "value": 3 }
+        ]
+      }
+    },
+    {
+      "id": "viper",
+      "name": "Viper",
+      "category": "familiar",
+      "creatureRaceId": "viper",
+      "minArcaneLevel": 1,
+      "masterEffects": {
+        "modifiers": [
+          { "id": "fam_viper_bluff", "target": "skill:bluff", "type": "untyped", "value": 3 }
+        ]
+      }
+    },
+    {
+      "id": "weasel",
+      "name": "Weasel",
+      "category": "familiar",
+      "creatureRaceId": "weasel",
+      "minArcaneLevel": 1,
+      "masterEffects": {
+        "modifiers": [
+          { "id": "fam_weasel_ref", "target": "save:ref", "type": "untyped", "value": 2 }
+        ]
+      }
+    },
+    {
+      "id": "homunculus_improved",
+      "name": "Homunculus",
+      "category": "improved_familiar",
+      "creatureRaceId": "hawk",
+      "minArcaneLevel": 7,
+      "requiresFeatId": "improved_familiar",
+      "masterEffects": {
+        "modifiers": []
+      }
+    },
+    {
+      "id": "pseudodragon_improved",
+      "name": "Pseudodragon",
+      "category": "improved_familiar",
+      "creatureRaceId": "dragon_copper",
+      "minArcaneLevel": 7,
+      "requiresFeatId": "improved_familiar",
+      "masterEffects": {
+        "modifiers": []
+      }
+    },
+    {
+      "id": "psicrystal_artiste",
+      "name": "Psicrystal (Artiste)",
+      "category": "psicrystal",
+      "creatureRaceId": "rat",
+      "minManifesterLevel": 1,
+      "requiresFeatId": "psicrystal_affinity",
+      "masterEffects": {
+        "modifiers": [
+          { "id": "psi_artiste_craft", "target": "skill:craft", "type": "untyped", "value": 3 }
+        ]
+      }
+    },
+    {
+      "id": "psicrystal_bully",
+      "name": "Psicrystal (Bully)",
+      "category": "psicrystal",
+      "creatureRaceId": "rat",
+      "minManifesterLevel": 1,
+      "requiresFeatId": "psicrystal_affinity",
+      "masterEffects": {
+        "modifiers": [
+          { "id": "psi_bully_intimidate", "target": "skill:intimidate", "type": "untyped", "value": 3 }
+        ]
+      }
+    },
+    {
+      "id": "psicrystal_hero",
+      "name": "Psicrystal (Hero)",
+      "category": "psicrystal",
+      "creatureRaceId": "rat",
+      "minManifesterLevel": 1,
+      "requiresFeatId": "psicrystal_affinity",
+      "masterEffects": {
+        "modifiers": [
+          { "id": "psi_hero_fort", "target": "save:fort", "type": "untyped", "value": 2 }
+        ]
+      }
+    },
+    {
+      "id": "psicrystal_nimble",
+      "name": "Psicrystal (Nimble)",
+      "category": "psicrystal",
+      "creatureRaceId": "rat",
+      "minManifesterLevel": 1,
+      "requiresFeatId": "psicrystal_affinity",
+      "masterEffects": {
+        "modifiers": [
+          { "id": "psi_nimble_init", "target": "initiative", "type": "untyped", "value": 2 }
+        ]
+      }
+    },
+    {
+      "id": "psicrystal_resolved",
+      "name": "Psicrystal (Resolved)",
+      "category": "psicrystal",
+      "creatureRaceId": "rat",
+      "minManifesterLevel": 1,
+      "requiresFeatId": "psicrystal_affinity",
+      "masterEffects": {
+        "modifiers": [
+          { "id": "psi_resolved_will", "target": "save:will", "type": "untyped", "value": 2 }
+        ]
+      }
+    }
+  ],
+  "masterLevelProgression": [
+    { "minMasterLevel": 1, "maxMasterLevel": 2, "naturalArmorAdj": 1, "intScore": 6, "specialAbilities": ["alertness", "improved_evasion", "share_spells", "empathic_link"] },
+    { "minMasterLevel": 3, "maxMasterLevel": 4, "naturalArmorAdj": 2, "intScore": 7, "specialAbilities": ["alertness", "improved_evasion", "share_spells", "empathic_link", "deliver_touch_spells"] },
+    { "minMasterLevel": 5, "maxMasterLevel": 6, "naturalArmorAdj": 3, "intScore": 8, "specialAbilities": ["alertness", "improved_evasion", "share_spells", "empathic_link", "deliver_touch_spells", "speak_with_master"] },
+    { "minMasterLevel": 7, "maxMasterLevel": 8, "naturalArmorAdj": 4, "intScore": 9, "specialAbilities": ["alertness", "improved_evasion", "share_spells", "empathic_link", "deliver_touch_spells", "speak_with_master", "speak_with_animals_of_its_kind"] },
+    { "minMasterLevel": 9, "maxMasterLevel": 10, "naturalArmorAdj": 5, "intScore": 10, "specialAbilities": ["alertness", "improved_evasion", "share_spells", "empathic_link", "deliver_touch_spells", "speak_with_master", "speak_with_animals_of_its_kind"] },
+    { "minMasterLevel": 11, "maxMasterLevel": 12, "naturalArmorAdj": 6, "intScore": 11, "specialAbilities": ["alertness", "improved_evasion", "share_spells", "empathic_link", "deliver_touch_spells", "speak_with_master", "speak_with_animals_of_its_kind", "spell_resistance"] },
+    { "minMasterLevel": 13, "maxMasterLevel": 14, "naturalArmorAdj": 7, "intScore": 12, "specialAbilities": ["alertness", "improved_evasion", "share_spells", "empathic_link", "deliver_touch_spells", "speak_with_master", "speak_with_animals_of_its_kind", "spell_resistance", "scry_on_familiar"] },
+    { "minMasterLevel": 15, "maxMasterLevel": 16, "naturalArmorAdj": 8, "intScore": 13, "specialAbilities": ["alertness", "improved_evasion", "share_spells", "empathic_link", "deliver_touch_spells", "speak_with_master", "speak_with_animals_of_its_kind", "spell_resistance", "scry_on_familiar"] },
+    { "minMasterLevel": 17, "maxMasterLevel": 18, "naturalArmorAdj": 9, "intScore": 14, "specialAbilities": ["alertness", "improved_evasion", "share_spells", "empathic_link", "deliver_touch_spells", "speak_with_master", "speak_with_animals_of_its_kind", "spell_resistance", "scry_on_familiar"] },
+    { "minMasterLevel": 19, "maxMasterLevel": 99, "naturalArmorAdj": 10, "intScore": 15, "specialAbilities": ["alertness", "improved_evasion", "share_spells", "empathic_link", "deliver_touch_spells", "speak_with_master", "speak_with_animals_of_its_kind", "spell_resistance", "scry_on_familiar"] }
+  ]
+}

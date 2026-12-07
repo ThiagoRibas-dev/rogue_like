@@ -140,6 +140,16 @@ export interface MountRideTaskDefinition {
   readonly bypassedIfWarTrained?: boolean | undefined;
   readonly requiresWarTrained?: boolean | undefined;
   readonly epic?: boolean | undefined;
+  readonly appliesArmorCheckPenalty?: boolean | undefined;
+  readonly militarySaddleBonus?: number | undefined;
+  readonly capsByMountSkillId?: string | undefined;
+  readonly setsMountCoverMode?: MountCoverMode | undefined;
+  readonly togglesMountedState?: boolean | undefined;
+  readonly onFailFallbackActionCost?: 'free' | 'move' | 'none' | undefined;
+  readonly onFailFallDamageSides?: number | undefined;
+  readonly spurSpeedBonusFt?: number | undefined;
+  readonly spurExponentialDamage?: boolean | undefined;
+  readonly maxMountSizeStepsAboveRider?: number | undefined;
 }
 
 /** Declarative rule row inside a Cartridge or Campaign `CommandAuthorityMatrixConfig`. */

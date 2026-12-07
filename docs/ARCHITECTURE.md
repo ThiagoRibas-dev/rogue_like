@@ -1344,6 +1344,21 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.57 Cartridge Combat, Action-Economy, Unified Maneuver Picker & Companion/Mount Spine (Phase 61, Milestone 220)
+
+1. **Unified Action Taxonomy, Ranged Attack Pipeline, Charge Geometry & Declarative Strike Riders (`action_economy.ts`, `attack_roll.ts`, `charge_resolver.ts`, `combat_exchange_pipeline.ts`, `action_economy_reactions.ts`)**:
+   - `executeDnD35TacticalAction` and `resolveDnD35TacticalActionCost` unify 12 tactical actions (`ready_action`, `delay_turn`, `aid_another_attack`, `aid_another_ac`, `draw_weapon`, `sheathe_weapon`, `drop_item`, `mount_steed`, `dismount_steed`, `concentrate_spell`, `activate_magic_item`, `feint_in_combat`, `demoralize_opponent`, `total_defense`, `fight_defensively`) onto `DnD35ActionBudget` and `DnD35ReadiedActionState`.
+   - `resolveRangedWeaponAttack` computes range increments (`-2` per increment up to 5 thrown / 10 projectile), firing-into-melee (`-4` unless *Precise Shot*), soft cover (`+4` AC unless *Improved Precise Shot* or `ignoresCoverUpTo`), *Point Blank Shot* within 30 ft, *Rapid Shot* / *Manyshot* full-round volleys, projectile ammo consumption, and 50% post-combat thrown/ammunition recovery (`recoverExpendedAmmunition`).
+   - `charge_resolver.ts` supports custom `ChargeBonusProfile` overrides, single-turn 90° pivot charge paths (`validateChargePathWithTurns` gated by `charge_max_turns` `StatModifier`), and `executeSpringAttackSequence` move-attack-move without provoking from the designated target; `combat_exchange_pipeline.ts` evaluates 7 declarative weapon strike riders (`critGatedOnHit`, `delayedSecondarySave`, `encounterStateOnHit`, `alignedDamageRider`, `extraAttacks`, `sustainedDamageRider`, `drPenetration`).
+2. **Movement-Mode DAG Speeds, Unified Maneuver-Granting Feat Picker & *Tome of Battle* Multiclass Initiator Level (`dag_resolver.ts`, `prerequisites.ts`, `initiator.ts`, `DnD35eSharedManeuversStep.tsx`)**:
+   - `evaluateDnD35ActorStatDAG` computes `derivedMovementSpeedsFt` across `land`, `fly`, `swim`, `climb`, and `burrow` (applying `fly_speed`, `swim_speed`, `climb_speed`, and `burrow_speed` `StatModifier`s while preserving `input.baseSpeed` for `dagResult.speed`), and `evaluatePrerequisiteAST` evaluates `min_movement_speed` against effective post-modifier movement speeds.
+   - Feats declaring `grantsManeuverSelection` (*Martial Study*, *Martial Stance*) automatically surface the shared `DnD35eSharedManeuversStep` tab in Character Creation and Level-Up (`DnD35eCharBuilderModal.tsx`, `DnD35eLevelUpModal.tsx`) instead of a flat `<Select>` dropdown in `DnD35eSharedFeatsStep.tsx`, enforcing *Tome of Battle* p. 39 per-class Initiator Level (`computeClassInitiatorLevel`: `classLevel + floor((totalHD - classLevel) / 2)`) and per-class recovery deck binding (`knownManeuversByClass`, `readiedManeuversByClass`, `featManeuverClassBindings`).
+3. **Tier-3 Command/Leadership/Familiar JSON Unification, Companion Lifecycle & Cross-Actor Mount Projection (`public/data/rulesets/dnd35e/{command_authority,leadership,familiars}.json`, `command_authority.ts`, `companions.ts`, `leadership_resolver.ts`, `handle_animal_resolver.ts`, `ride_mount_resolver.ts`, `dnd35e_dag_adapter.ts`)**:
+   - Evicts duplicate TypeScript tables into canonical Tier-3 JSON registries (`command_authority.json`, `leadership.json`, `familiars.json`) and replaces `if (taskId === ...)` branches in `ride_mount_resolver.ts` with declarative `MountRideTaskDefinition` properties.
+   - Implements companion Share Spells (`resolveShareSpellCastOnCompanions`), psicrystal PP reserve transfer (`transferMasterPpToPsicrystal`), Exalted Companion effective level adjustment, familiar/psicrystal/special-mount/feat-summon acquisition, declarative `cohortGrantProfile` cohort recruitment (*Leadership*, *Dragon Cohort*, class-feature *Thralls*), Handle Animal/Wild Empathy parity, Ride mounted combat lifecycle (`Mounted Combat` reactive negation, mounted cover AC + Reflex modifiers, `self:mounted` condition tag), and cross-actor rider-to-mount `StatModifier` projection (`projectToLinkedRole: 'mount'`) in `evaluateDnD35eEntityDAG`.
+
+---
+
 ## 10. Key Design Decisions
 
 > **📋 Key design decisions and their detailed rationale are documented in [DECISIONS.md](./DECISIONS.md).**

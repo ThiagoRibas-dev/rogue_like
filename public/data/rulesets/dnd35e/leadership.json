@@ -1,0 +1,40 @@
+{
+  "rows": [
+    { "score": 1, "cohortLevel": 0, "followersByLevel": [0, 0, 0, 0, 0, 0] },
+    { "score": 2, "cohortLevel": 1, "followersByLevel": [0, 0, 0, 0, 0, 0] },
+    { "score": 3, "cohortLevel": 2, "followersByLevel": [0, 0, 0, 0, 0, 0] },
+    { "score": 4, "cohortLevel": 3, "followersByLevel": [0, 0, 0, 0, 0, 0] },
+    { "score": 5, "cohortLevel": 3, "followersByLevel": [0, 0, 0, 0, 0, 0] },
+    { "score": 6, "cohortLevel": 4, "followersByLevel": [0, 0, 0, 0, 0, 0] },
+    { "score": 7, "cohortLevel": 5, "followersByLevel": [0, 0, 0, 0, 0, 0] },
+    { "score": 8, "cohortLevel": 5, "followersByLevel": [0, 0, 0, 0, 0, 0] },
+    { "score": 9, "cohortLevel": 6, "followersByLevel": [0, 0, 0, 0, 0, 0] },
+    { "score": 10, "cohortLevel": 7, "followersByLevel": [5, 0, 0, 0, 0, 0] },
+    { "score": 11, "cohortLevel": 7, "followersByLevel": [6, 0, 0, 0, 0, 0] },
+    { "score": 12, "cohortLevel": 8, "followersByLevel": [8, 0, 0, 0, 0, 0] },
+    { "score": 13, "cohortLevel": 9, "followersByLevel": [10, 1, 0, 0, 0, 0] },
+    { "score": 14, "cohortLevel": 10, "followersByLevel": [15, 1, 0, 0, 0, 0] },
+    { "score": 15, "cohortLevel": 10, "followersByLevel": [20, 2, 1, 0, 0, 0] },
+    { "score": 16, "cohortLevel": 11, "followersByLevel": [25, 2, 1, 0, 0, 0] },
+    { "score": 17, "cohortLevel": 12, "followersByLevel": [30, 3, 1, 1, 0, 0] },
+    { "score": 18, "cohortLevel": 12, "followersByLevel": [35, 3, 1, 1, 0, 0] },
+    { "score": 19, "cohortLevel": 13, "followersByLevel": [40, 4, 2, 1, 1, 0] },
+    { "score": 20, "cohortLevel": 14, "followersByLevel": [50, 5, 3, 2, 1, 0] },
+    { "score": 21, "cohortLevel": 15, "followersByLevel": [60, 6, 3, 2, 1, 1] },
+    { "score": 22, "cohortLevel": 15, "followersByLevel": [75, 7, 4, 2, 2, 1] },
+    { "score": 23, "cohortLevel": 16, "followersByLevel": [90, 9, 5, 3, 2, 1] },
+    { "score": 24, "cohortLevel": 17, "followersByLevel": [110, 11, 6, 3, 2, 2] },
+    { "score": 25, "cohortLevel": 17, "followersByLevel": [135, 13, 7, 4, 2, 2] }
+  ],
+  "epicScaling": {
+    "baseScore": 25,
+    "cohortLevelPerTwoScores": 1,
+    "cohortLevelPerOddScore": 1,
+    "followersLevel1DeltaPerScore": 25,
+    "followersLevel2DeltaPerScore": 2,
+    "followersLevel3DeltaPerScore": 1,
+    "followersLevel4DeltaPerTwoScores": 1,
+    "followersLevel5DeltaPerTwoScores": 1,
+    "followersLevel6DeltaPerTwoScores": 1
+  }
+}

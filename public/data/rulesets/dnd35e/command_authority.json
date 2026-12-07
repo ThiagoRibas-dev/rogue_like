@@ -1,0 +1,542 @@
+{
+  "defaultTierByDomain": {
+    "battle": "schedule_and_policy",
+    "work": "schedule_and_policy",
+    "schedule": "schedule_and_policy",
+    "mount": "none"
+  },
+  "tricks": {
+    "attack": {
+      "id": "attack",
+      "name": "Attack (Natural Foes)",
+      "trainDc": 20,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "description": "Attacks apparent enemies (humanoids, monstrous humanoids, giants, or animals) and permits pointing to a specific natural target.",
+      "unlocksStances": ["aggressive"],
+      "unlocksVerbs": ["order_attack", "order_target"],
+      "unlocksFocusTarget": true
+    },
+    "attack_unnatural": {
+      "id": "attack_unnatural",
+      "name": "Attack All Creatures (Incl. Undead & Aberrations)",
+      "trainDc": 20,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 2,
+      "description": "Counts as two tricks. Trains the animal to overcome its instinctual dread and attack unnatural creatures such as undead, aberrations, constructs, and oozes.",
+      "unlocksStances": ["aggressive"],
+      "unlocksVerbs": ["order_attack", "order_target"],
+      "unlocksFocusTarget": true,
+      "unlocksAllCreatureTypes": true
+    },
+    "come": {
+      "id": "come",
+      "name": "Come",
+      "trainDc": 15,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "description": "Comes to you on command, even if it normally would not do so.",
+      "unlocksStances": ["passive"],
+      "unlocksVerbs": ["order_follow"]
+    },
+    "defend": {
+      "id": "defend",
+      "name": "Defend",
+      "trainDc": 20,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "description": "Defends you (or is ready to defend you if no threat is present) without a specific command.",
+      "unlocksStances": ["defensive"],
+      "unlocksVerbs": ["order_defend"]
+    },
+    "down": {
+      "id": "down",
+      "name": "Down (Break Off Combat)",
+      "trainDc": 15,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "description": "Breaks off from combat or backs down on command. Without this trick, an animal in combat continues fighting until its foe is defeated or it must flee.",
+      "unlocksStances": ["passive"],
+      "unlocksVerbs": ["order_follow"],
+      "requiresToBreakOffCombat": true
+    },
+    "fetch": {
+      "id": "fetch",
+      "name": "Fetch",
+      "trainDc": 15,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "description": "Retrieves a designated object or nearby item.",
+      "unlocksWorkDelegation": true
+    },
+    "guard": {
+      "id": "guard",
+      "name": "Guard",
+      "trainDc": 20,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "description": "Stays in place and prevents unauthorized creatures from approaching.",
+      "unlocksStances": ["hold", "defensive"],
+      "unlocksVerbs": ["order_hold", "order_defend"],
+      "unlocksWorkDelegation": true
+    },
+    "heel": {
+      "id": "heel",
+      "name": "Heel",
+      "trainDc": 15,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "description": "Follows you closely, even into perilous places where it normally would not go.",
+      "unlocksStances": ["passive"],
+      "unlocksVerbs": ["order_follow"]
+    },
+    "perform": {
+      "id": "perform",
+      "name": "Perform",
+      "trainDc": 15,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "description": "Performs simple benign tricks on cue (sitting up, rolling over, roaring, or barking)."
+    },
+    "seek": {
+      "id": "seek",
+      "name": "Seek",
+      "trainDc": 15,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "description": "Moves into an area and searches for anything obviously alive or animate.",
+      "unlocksStances": ["aggressive"],
+      "unlocksVerbs": ["order_attack", "order_target"],
+      "unlocksFocusTarget": true
+    },
+    "stay": {
+      "id": "stay",
+      "name": "Stay",
+      "trainDc": 15,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "description": "Stays in place waiting for your return, defending itself if attacked.",
+      "unlocksStances": ["hold"],
+      "unlocksVerbs": ["order_hold"]
+    },
+    "track": {
+      "id": "track",
+      "name": "Track",
+      "trainDc": 20,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "requiresTrait": "trait:scent",
+      "description": "Tracks a presented scent trail (requires the Scent ability).",
+      "unlocksVerbs": ["order_target"],
+      "unlocksFocusTarget": true
+    },
+    "work": {
+      "id": "work",
+      "name": "Work (Heavy Labor)",
+      "trainDc": 15,
+      "handleDc": 10,
+      "pushDc": 25,
+      "slotCost": 1,
+      "description": "Pulls or pushes a medium or heavy load for agricultural or hauling labor.",
+      "unlocksWorkDelegation": true
+    }
+  },
+  "generalPurposes": {
+    "combat_riding": {
+      "id": "combat_riding",
+      "name": "Combat Riding",
+      "trainDc": 20,
+      "trainingWeeks": 6,
+      "trickIds": ["attack", "come", "defend", "down", "guard", "heel"],
+      "minIntRequired": 2,
+      "description": "Trained to bear a rider into battle (attack, come, defend, down, guard, heel). Can also be upgraded from Riding in 3 weeks (DC 20).",
+      "upgradeFromPurposeId": "riding",
+      "upgradeWeeks": 3,
+      "grantsWarTrainedMount": true
+    },
+    "fighting": {
+      "id": "fighting",
+      "name": "Fighting",
+      "trainDc": 20,
+      "trainingWeeks": 3,
+      "trickIds": ["attack", "down", "stay"],
+      "minIntRequired": 1,
+      "description": "Trained to engage in direct combat (attack, down, stay)."
+    },
+    "guarding": {
+      "id": "guarding",
+      "name": "Guarding",
+      "trainDc": 20,
+      "trainingWeeks": 4,
+      "trickIds": ["attack", "defend", "down", "guard"],
+      "minIntRequired": 2,
+      "description": "Trained to guard a master or territory (attack, defend, down, guard).",
+      "unlocksWorkDelegation": true
+    },
+    "heavy_labor": {
+      "id": "heavy_labor",
+      "name": "Heavy Labor",
+      "trainDc": 15,
+      "trainingWeeks": 2,
+      "trickIds": ["come", "work"],
+      "minIntRequired": 1,
+      "description": "Trained for hauling, plowing, and heavy burden work (come, work).",
+      "unlocksWorkDelegation": true
+    },
+    "hunting": {
+      "id": "hunting",
+      "name": "Hunting",
+      "trainDc": 20,
+      "trainingWeeks": 6,
+      "trickIds": ["attack", "down", "fetch", "heel", "seek", "track"],
+      "minIntRequired": 2,
+      "description": "Trained for stalking and flushing quarry (attack, down, fetch, heel, seek, track)."
+    },
+    "performance": {
+      "id": "performance",
+      "name": "Performance",
+      "trainDc": 15,
+      "trainingWeeks": 5,
+      "trickIds": ["come", "fetch", "heel", "perform", "stay"],
+      "minIntRequired": 2,
+      "description": "Trained for exhibitions and stage tricks (come, fetch, heel, perform, stay)."
+    },
+    "riding": {
+      "id": "riding",
+      "name": "Riding",
+      "trainDc": 15,
+      "trainingWeeks": 3,
+      "trickIds": ["come", "heel", "stay"],
+      "minIntRequired": 1,
+      "description": "Trained to bear a rider outside combat (come, heel, stay). Requires Ride DC 20 to control in battle."
+    }
+  },
+  "mountTasks": {
+    "guide_with_knees": {
+      "id": "guide_with_knees",
+      "name": "Guide with Knees",
+      "dc": 5,
+      "actionCost": "free",
+      "description": "Steer mount with your knees so both hands remain free in combat."
+    },
+    "stay_in_saddle": {
+      "id": "stay_in_saddle",
+      "name": "Stay in Saddle",
+      "dc": 5,
+      "actionCost": "none",
+      "description": "Avoid falling when your mount rears, bolts, or when you take damage (+2 with military saddle).",
+      "militarySaddleBonus": 2
+    },
+    "fight_with_warhorse": {
+      "id": "fight_with_warhorse",
+      "name": "Fight with Warhorse",
+      "dc": 10,
+      "actionCost": "free",
+      "requiresWarTrained": true,
+      "description": "Direct your war-trained mount to attack in battle while also making your own attacks normally."
+    },
+    "cover": {
+      "id": "cover",
+      "name": "Cover",
+      "dc": 15,
+      "actionCost": "none",
+      "description": "Drop down and hang alongside your mount for cover (+4 AC; cannot attack or cast spells).",
+      "setsMountCoverMode": "cover"
+    },
+    "soft_fall": {
+      "id": "soft_fall",
+      "name": "Soft Fall",
+      "dc": 15,
+      "actionCost": "none",
+      "description": "Negate 1d6 falling damage when your mount falls or is killed.",
+      "onFailFallDamageSides": 6
+    },
+    "leap": {
+      "id": "leap",
+      "name": "Leap",
+      "dc": 15,
+      "actionCost": "none",
+      "description": "Urge mount to leap obstacles using the lower of your Ride modifier or the mount’s Jump modifier.",
+      "capsByMountSkillId": "jump"
+    },
+    "spur_mount": {
+      "id": "spur_mount",
+      "name": "Spur Mount",
+      "dc": 15,
+      "actionCost": "move",
+      "description": "Increase mount speed by +10 ft for 1 round, dealing 1 HP damage on round 1 and doubling each consecutive round (2, 4, 8...).",
+      "spurSpeedBonusFt": 10,
+      "spurExponentialDamage": true
+    },
+    "control_mount_in_battle": {
+      "id": "control_mount_in_battle",
+      "name": "Control Mount in Battle",
+      "dc": 20,
+      "actionCost": "move",
+      "bypassedIfWarTrained": true,
+      "description": "Control a mount not trained for combat riding while in battle (move action; on failure, you can do nothing else this round)."
+    },
+    "fast_mount_dismount": {
+      "id": "fast_mount_dismount",
+      "name": "Fast Mount or Dismount",
+      "dc": 20,
+      "actionCost": "free",
+      "description": "Mount or dismount a steed up to 1 size category larger as a free action (falls back to a move action on failure).",
+      "appliesArmorCheckPenalty": true,
+      "togglesMountedState": true,
+      "onFailFallbackActionCost": "move",
+      "maxMountSizeStepsAboveRider": 1
+    },
+    "stand_on_mount": {
+      "id": "stand_on_mount",
+      "name": "Stand on Mount (Epic)",
+      "dc": 40,
+      "actionCost": "free",
+      "epic": true,
+      "description": "Stand upon your mount’s back during movement and combat with no penalties."
+    },
+    "unconscious_control": {
+      "id": "unconscious_control",
+      "name": "Unconscious Control (Epic)",
+      "dc": 50,
+      "actionCost": "free",
+      "bypassedIfWarTrained": true,
+      "epic": true,
+      "description": "Control a non-war mount in combat as a free action instead of a move action.",
+      "onFailFallbackActionCost": "move"
+    },
+    "attack_from_cover": {
+      "id": "attack_from_cover",
+      "name": "Attack from Cover (Epic)",
+      "dc": 60,
+      "actionCost": "none",
+      "epic": true,
+      "description": "Hang alongside your mount for cover while still attacking and casting spells without penalty.",
+      "setsMountCoverMode": "attack_from_cover"
+    }
+  },
+  "rules": [
+    {
+      "id": "domination_battle",
+      "domain": "battle",
+      "tier": "direct_control",
+      "provenanceTagsAny": ["dominated", "rebuked_undead", "commanded_construct", "direct_control"],
+      "unconditionalCompliance": true,
+      "reasonTemplate": "Bound under unconditional supernatural or mental command."
+    },
+    {
+      "id": "domination_work",
+      "domain": "work",
+      "tier": "direct_control",
+      "provenanceTagsAny": ["dominated", "rebuked_undead", "commanded_construct", "direct_control"],
+      "unconditionalCompliance": true,
+      "reasonTemplate": "Bound under unconditional supernatural or mental command."
+    },
+    {
+      "id": "domination_schedule",
+      "domain": "schedule",
+      "tier": "direct_control",
+      "provenanceTagsAny": ["dominated", "rebuked_undead", "commanded_construct", "direct_control"],
+      "unconditionalCompliance": true,
+      "reasonTemplate": "Bound under unconditional supernatural or mental command."
+    },
+    {
+      "id": "broken_mood_battle",
+      "domain": "battle",
+      "tier": "none",
+      "allowedMoodTiers": ["catatonic"],
+      "reasonTemplate": "Catatonic mental break — unresponsive to tactical orders."
+    },
+    {
+      "id": "broken_loyalty_battle",
+      "domain": "battle",
+      "tier": "none",
+      "maxLoyalty": -40,
+      "reasonTemplate": "Deeply disloyal — refuses combat orders."
+    },
+    {
+      "id": "broken_mood_work",
+      "domain": "work",
+      "tier": "none",
+      "allowedMoodTiers": ["catatonic"],
+      "reasonTemplate": "Catatonic mental break — unable to perform assigned labor."
+    },
+    {
+      "id": "broken_loyalty_work",
+      "domain": "work",
+      "tier": "none",
+      "maxLoyalty": -40,
+      "reasonTemplate": "Deeply disloyal — refuses labor assignments."
+    },
+    {
+      "id": "broken_mood_schedule",
+      "domain": "schedule",
+      "tier": "none",
+      "allowedMoodTiers": ["catatonic"],
+      "reasonTemplate": "Catatonic mental break — ignores schedule and room assignments."
+    },
+    {
+      "id": "broken_loyalty_schedule",
+      "domain": "schedule",
+      "tier": "none",
+      "maxLoyalty": -40,
+      "reasonTemplate": "Deeply disloyal — refuses schedule and room assignments."
+    },
+    {
+      "id": "strained_mood_battle",
+      "domain": "battle",
+      "tier": "broad_delegation",
+      "allowedMoodTiers": ["breaking"],
+      "reasonTemplate": "On the verge of a mental break — only accepts coarse posture orders."
+    },
+    {
+      "id": "strained_loyalty_battle",
+      "domain": "battle",
+      "tier": "broad_delegation",
+      "maxLoyalty": -10,
+      "reasonTemplate": "Wavering loyalty — only accepts coarse posture orders."
+    },
+    {
+      "id": "strained_mood_work",
+      "domain": "work",
+      "tier": "broad_delegation",
+      "allowedMoodTiers": ["breaking"],
+      "reasonTemplate": "On the verge of a mental break — only accepts broad settlement delegation."
+    },
+    {
+      "id": "strained_loyalty_work",
+      "domain": "work",
+      "tier": "broad_delegation",
+      "maxLoyalty": -10,
+      "reasonTemplate": "Wavering loyalty — only accepts broad settlement delegation."
+    },
+    {
+      "id": "strained_mood_schedule",
+      "domain": "schedule",
+      "tier": "broad_delegation",
+      "allowedMoodTiers": ["breaking"],
+      "reasonTemplate": "On the verge of a mental break — refuses hobby and room micromanagement."
+    },
+    {
+      "id": "strained_loyalty_schedule",
+      "domain": "schedule",
+      "tier": "broad_delegation",
+      "maxLoyalty": -10,
+      "reasonTemplate": "Wavering loyalty — refuses hobby and room micromanagement."
+    },
+    {
+      "id": "low_int_beast_battle",
+      "domain": "battle",
+      "tier": "broad_delegation",
+      "maxInt": 2,
+      "requiresTrainedTricks": true,
+      "reasonTemplate": "Beast intelligence (INT 1–2) — only executes trained Handle Animal tricks or Pushed orders."
+    },
+    {
+      "id": "low_int_beast_work_trained",
+      "domain": "work",
+      "tier": "broad_delegation",
+      "maxInt": 2,
+      "requiresTrainedTrickIdsAny": ["work", "guard", "fetch"],
+      "reasonTemplate": "Beast intelligence (INT 1–2) trained for labor/guarding — supports broad delegation."
+    },
+    {
+      "id": "low_int_beast_work_untrained",
+      "domain": "work",
+      "tier": "none",
+      "maxInt": 2,
+      "reasonTemplate": "Beast intelligence (INT 1–2) without Work/Guard training — cannot be assigned labor."
+    },
+    {
+      "id": "low_int_beast_schedule",
+      "domain": "schedule",
+      "tier": "none",
+      "maxInt": 2,
+      "reasonTemplate": "Beast intelligence (INT 1–2) — uses pastures/kennels rather than humanoid schedules or hobbies."
+    },
+    {
+      "id": "mount_war_trained",
+      "domain": "mount",
+      "tier": "tactical_directive",
+      "provenanceTagsAny": ["mount", "special_mount", "war_trained"],
+      "requiresWarTrainedMount": true,
+      "reasonTemplate": "War-trained mount (Combat Riding) — controlled freely in battle; unlocks Fight with Warhorse."
+    },
+    {
+      "id": "mount_riding_only",
+      "domain": "mount",
+      "tier": "broad_delegation",
+      "provenanceTagsAny": ["mount"],
+      "reasonTemplate": "Non-war mount — requires Ride DC 20 (Control Mount in Battle) to direct during combat."
+    },
+    {
+      "id": "devoted_cohort_battle",
+      "domain": "battle",
+      "tier": "direct_control",
+      "provenanceTagsAny": ["cohort", "leadership:cohort", "familiar", "special_mount"],
+      "minInt": 6,
+      "minLoyalty": 80,
+      "allowedMoodTiers": ["happy", "ecstatic"],
+      "unconditionalCompliance": true,
+      "reasonTemplate": "Devoted bond (Loyalty 80+) — obeys tactical directives and gambits with unwavering precision."
+    },
+    {
+      "id": "cohort_familiar_tactical_battle",
+      "domain": "battle",
+      "tier": "tactical_directive",
+      "provenanceTagsAny": ["cohort", "leadership:cohort", "familiar", "special_mount", "summon", "party_member"],
+      "minInt": 6,
+      "reasonTemplate": "Intelligent tactical ally (INT 6+) — executes focus targets and Custom-GX Gambit rules."
+    },
+    {
+      "id": "loyal_companion_tactical_battle",
+      "domain": "battle",
+      "tier": "tactical_directive",
+      "provenanceTagsAny": ["companion", "animal_companion", "retainer"],
+      "minInt": 3,
+      "minLoyalty": 30,
+      "reasonTemplate": "Loyal sentient companion — executes focus targets and Custom-GX Gambit rules."
+    },
+    {
+      "id": "unhydrated_console_companion_battle",
+      "domain": "battle",
+      "tier": "tactical_directive",
+      "provenanceTagsAny": ["animal_companion", "companion"],
+      "minInt": 6,
+      "reasonTemplate": "Bonded companion — executes tactical stances, focus targets, and Gambits."
+    },
+    {
+      "id": "sentient_resident_work",
+      "domain": "work",
+      "tier": "schedule_and_policy",
+      "minInt": 3,
+      "reasonTemplate": "Willing resident/follower — accepts occupation, shop/inn delegation, and labor priority orders."
+    },
+    {
+      "id": "sentient_resident_schedule",
+      "domain": "schedule",
+      "tier": "schedule_and_policy",
+      "minInt": 3,
+      "reasonTemplate": "Willing resident/follower — accepts hobby and home bed/room assignments."
+    },
+    {
+      "id": "sentient_follower_battle",
+      "domain": "battle",
+      "tier": "schedule_and_policy",
+      "minInt": 3,
+      "reasonTemplate": "Standard follower/hireling — obeys all 4 combat stances; requires higher loyalty/cohort status for Gambits."
+    }
+  ]
+}

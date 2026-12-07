@@ -11,15 +11,23 @@ import {
   DnD35AcfSwapSchema,
   DnD35ActivatedAbilityDescriptorSchema,
   DnD35BonusTypeSchema,
+  DnD35ChargeProfileSchema,
   DnD35ClassFeatureDetailSchema,
+  DnD35CohortGrantProfileSchema,
+  DnD35CompanionAcquisitionDescriptorSchema,
   DnD35ConditionDefinitionSchema,
   DnD35DeclarativeModifierSchema,
   DnD35DeityDefinitionSchema,
   DnD35DomainDefinitionSchema,
   DnD35EffectBundleSchema,
+  DnD35HandleAnimalTargetOverrideSchema,
   DnD35HdTieredFeatEffectSchema,
   DnD35InvariantProfileSchema,
   DnD35RuleOverrideEntrySchema,
+  DnD35SpecialAttackUnitSchema,
+  DnD35SummonLadderDescriptorSchema,
+  DnD35TeamworkBenefitDescriptorSchema,
+  DnD35WeaponStrikeRiderSchema,
   PrerequisiteNodeSchema
 } from './system/effect_system.types.ts';
 import {
@@ -345,17 +353,29 @@ export const DnD35FeatDefinitionSchema = z.object({
       applyConditionId: z.string().optional(),
       durationDice: z.string().optional(),
       ongoingDamageDice: z.string().optional(),
-      extraCooldownRounds: z.number().int().nonnegative().default(0)
+      extraCooldownRounds: z.number().int().default(0),
+      cooldownDeltaRounds: z.number().int().optional(),
+      shapeOverride: z.enum(['cone', 'line']).optional()
     })
     .optional(),
+  chargeProfile: DnD35ChargeProfileSchema.optional(),
+  cohortGrantProfile: DnD35CohortGrantProfileSchema.optional(),
+  companionAcquisition: DnD35CompanionAcquisitionDescriptorSchema.optional(),
+  companionHandleAnimalBonus: z.number().int().optional(),
+  summonEffectUnit: DnD35SummonLadderDescriptorSchema.optional(),
+  handleAnimalTargetOverride: DnD35HandleAnimalTargetOverrideSchema.optional(),
+  teamworkBenefit: DnD35TeamworkBenefitDescriptorSchema.optional(),
   prerequisites: z.preprocess(
     (val) => (Array.isArray(val) && val.length === 0 ? undefined : val),
     PrerequisiteNodeSchema.optional()
   ),
   effectBundle: DnD35EffectBundleSchema.optional(),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+  mountModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
-  activatedAbilities: z.array(DnD35ActivatedAbilityDescriptorSchema).default([])
+  activatedAbilities: z.array(DnD35ActivatedAbilityDescriptorSchema).default([]),
+  specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),
+  weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([])
 });
 /** Inferred type for a declarative feat definition. */
 export type DnD35FeatDefinition = z.infer<typeof DnD35FeatDefinitionSchema>;
@@ -373,6 +393,153 @@ export const DnD35SkillTrickDefinitionSchema = z.object({
   effectBundle: DnD35EffectBundleSchema
 });
 export type DnD35SkillTrickDefinition = z.infer<typeof DnD35SkillTrickDefinitionSchema>;
+
+/** Zod schema for Tier 3 `command_authority.json` (`M220`). */
+export const DnD35CommandAuthoritySchema = z.object({
+  defaultTierByDomain: z.record(
+    z.string(),
+    z.enum(['none', 'broad_delegation', 'schedule_and_policy', 'tactical_directive', 'direct_control'])
+  ),
+  tricks: z.record(
+    z.string(),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      trainDc: z.number().int(),
+      handleDc: z.number().int(),
+      pushDc: z.number().int(),
+      slotCost: z.number().int().positive(),
+      description: z.string(),
+      requiresTrait: z.string().optional(),
+      unlocksStances: z.array(z.enum(['aggressive', 'defensive', 'passive', 'hold'])).optional(),
+      unlocksVerbs: z.array(z.string()).optional(),
+      unlocksFocusTarget: z.boolean().optional(),
+      unlocksAllCreatureTypes: z.boolean().optional(),
+      requiresToBreakOffCombat: z.boolean().optional(),
+      unlocksWorkDelegation: z.boolean().optional()
+    })
+  ),
+  generalPurposes: z.record(
+    z.string(),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      trainDc: z.number().int(),
+      trainingWeeks: z.number().int(),
+      trickIds: z.array(z.string()),
+      minIntRequired: z.number().int(),
+      description: z.string(),
+      upgradeFromPurposeId: z.string().optional(),
+      upgradeWeeks: z.number().int().optional(),
+      grantsWarTrainedMount: z.boolean().optional(),
+      unlocksWorkDelegation: z.boolean().optional()
+    })
+  ),
+  mountTasks: z.record(
+    z.string(),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      dc: z.number().int(),
+      actionCost: z.enum(['free', 'move', 'none']),
+      description: z.string(),
+      bypassedIfWarTrained: z.boolean().optional(),
+      requiresWarTrained: z.boolean().optional(),
+      epic: z.boolean().optional(),
+      appliesArmorCheckPenalty: z.boolean().optional(),
+      militarySaddleBonus: z.number().int().optional(),
+      capsByMountSkillId: z.string().optional(),
+      setsMountCoverMode: z.enum(['none', 'cover', 'attack_from_cover']).optional(),
+      togglesMountedState: z.boolean().optional(),
+      onFailFallbackActionCost: z.enum(['free', 'move', 'none']).optional(),
+      onFailFallDamageSides: z.number().int().positive().optional(),
+      spurSpeedBonusFt: z.number().int().optional(),
+      spurExponentialDamage: z.boolean().optional(),
+      maxMountSizeStepsAboveRider: z.number().int().optional()
+    })
+  ),
+  rules: z.array(
+    z.object({
+      id: z.string(),
+      domain: z.string(),
+      tier: z.enum(['none', 'broad_delegation', 'schedule_and_policy', 'tactical_directive', 'direct_control']),
+      provenanceTagsAny: z.array(z.string()).optional(),
+      provenanceTagsNone: z.array(z.string()).optional(),
+      minInt: z.number().int().optional(),
+      maxInt: z.number().int().optional(),
+      minLoyalty: z.number().int().optional(),
+      maxLoyalty: z.number().int().optional(),
+      allowedMoodTiers: z.array(z.string()).optional(),
+      deniedMoodTiers: z.array(z.string()).optional(),
+      requiresTrainedTricks: z.boolean().optional(),
+      requiresTrainedTrickIdsAny: z.array(z.string()).optional(),
+      requiresWarTrainedMount: z.boolean().optional(),
+      unconditionalCompliance: z.boolean().optional(),
+      reasonTemplate: z.string().optional()
+    })
+  )
+});
+export type DnD35CommandAuthorityData = z.infer<typeof DnD35CommandAuthoritySchema>;
+
+/** Zod schema for Tier 3 `leadership.json` (`M220`). */
+export const DnD35LeadershipTableSchema = z.object({
+  rows: z.array(
+    z.object({
+      score: z.number().int().positive(),
+      cohortLevel: z.number().int().nonnegative(),
+      followersByLevel: z.tuple([
+        z.number().int().nonnegative(),
+        z.number().int().nonnegative(),
+        z.number().int().nonnegative(),
+        z.number().int().nonnegative(),
+        z.number().int().nonnegative(),
+        z.number().int().nonnegative()
+      ])
+    })
+  ),
+  epicScaling: z
+    .object({
+      baseScore: z.number().int().default(25),
+      cohortLevelPerTwoScores: z.number().int().default(1),
+      cohortLevelPerOddScore: z.number().int().default(1),
+      followersLevel1DeltaPerScore: z.number().int().default(25),
+      followersLevel2DeltaPerScore: z.number().int().default(2),
+      followersLevel3DeltaPerScore: z.number().int().default(1),
+      followersLevel4DeltaPerTwoScores: z.number().int().default(1),
+      followersLevel5DeltaPerTwoScores: z.number().int().default(1),
+      followersLevel6DeltaPerTwoScores: z.number().int().default(1)
+    })
+    .optional()
+});
+export type DnD35LeadershipTableData = z.infer<typeof DnD35LeadershipTableSchema>;
+
+/** Zod schema for Tier 3 `familiars.json` (`M220`). */
+export const DnD35FamiliarsRegistrySchema = z.object({
+  familiars: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      category: z.enum(['familiar', 'improved_familiar', 'psicrystal']),
+      creatureRaceId: z.string(),
+      minArcaneLevel: z.number().int().nonnegative().optional(),
+      minManifesterLevel: z.number().int().nonnegative().optional(),
+      requiresFeatId: z.string().optional(),
+      masterEffects: z.object({
+        modifiers: z.array(DnD35DeclarativeModifierSchema).default([])
+      })
+    })
+  ),
+  masterLevelProgression: z.array(
+    z.object({
+      minMasterLevel: z.number().int().positive(),
+      maxMasterLevel: z.number().int().positive(),
+      naturalArmorAdj: z.number().int().nonnegative(),
+      intScore: z.number().int().positive(),
+      specialAbilities: z.array(z.string()).default([])
+    })
+  )
+});
+export type DnD35FamiliarsRegistryData = z.infer<typeof DnD35FamiliarsRegistrySchema>;
 
 /**
  * Zod schema for the D&D 3.5e System Content ("Core Rulebook") registries loaded from
@@ -401,7 +568,10 @@ export const DnD35SystemContentSchema = z.object({
   stageTables: z.record(z.string(), LifeStageTableSchema).default({}),
   speciesCompatibility: z.record(z.string(), SpeciesCompatibilityRuleSchema).default({}),
   settlementCategories: z.record(z.string(), SettlementCategoryDefinitionSchema).default({}),
-  demographicProfiles: z.record(z.string(), DemographicProfileDefinitionSchema).default({})
+  demographicProfiles: z.record(z.string(), DemographicProfileDefinitionSchema).default({}),
+  commandAuthority: DnD35CommandAuthoritySchema.optional(),
+  leadershipTable: DnD35LeadershipTableSchema.optional(),
+  familiars: DnD35FamiliarsRegistrySchema.optional()
 });
 /** Inferred type for D&D 3.5e System Content registries. */
 export type DnD35SystemContent = z.infer<typeof DnD35SystemContentSchema>;

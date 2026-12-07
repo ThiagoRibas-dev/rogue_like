@@ -99,10 +99,20 @@ export interface ControllerLinkUpdatePatch {
   readonly followDistance?: number | undefined;
   readonly leashRadius?: number | undefined;
   readonly trainedTricks?: ReadonlyArray<string> | undefined;
+  readonly temporaryTricks?:
+    | ReadonlyArray<{
+        readonly trickId: string;
+        readonly expiresAtTurn?: number | undefined;
+        readonly sourceId?: string | undefined;
+      }>
+    | undefined;
   readonly generalPurpose?: string | null | undefined;
   readonly gambits?: ReadonlyArray<CompanionGambitRule> | undefined;
   readonly pushedUntilTurn?: number | null | undefined;
   readonly isMountedByController?: boolean | undefined;
+  readonly mountedOnId?: EntityId | null | undefined;
+  readonly mountMovedDistanceFtThisRound?: number | undefined;
+  readonly mountedCombatNegationUsedThisRound?: boolean | undefined;
   readonly mountSaddleKind?: MountSaddleKind | undefined;
   readonly consecutiveSpurRounds?: number | undefined;
   readonly lastSpurTurn?: number | null | undefined;
@@ -157,6 +167,7 @@ export function updateControllerLink(
   const followDistance = patch.followDistance !== undefined ? patch.followDistance : existing?.followDistance;
   const leashRadius = patch.leashRadius !== undefined ? patch.leashRadius : existing?.leashRadius;
   const trainedTricks = patch.trainedTricks !== undefined ? patch.trainedTricks : existing?.trainedTricks;
+  const temporaryTricks = patch.temporaryTricks !== undefined ? patch.temporaryTricks : existing?.temporaryTricks;
   const generalPurpose =
     patch.generalPurpose === null
       ? undefined
@@ -172,6 +183,20 @@ export function updateControllerLink(
         : existing?.pushedUntilTurn;
   const isMountedByController =
     patch.isMountedByController !== undefined ? patch.isMountedByController : existing?.isMountedByController;
+  const mountedOnId =
+    patch.mountedOnId === null
+      ? undefined
+      : patch.mountedOnId !== undefined
+        ? patch.mountedOnId
+        : existing?.mountedOnId;
+  const mountMovedDistanceFtThisTurn =
+    patch.mountMovedDistanceFtThisTurn !== undefined
+      ? patch.mountMovedDistanceFtThisTurn
+      : existing?.mountMovedDistanceFtThisTurn;
+  const mountedCombatNegationUsedThisRound =
+    patch.mountedCombatNegationUsedThisRound !== undefined
+      ? patch.mountedCombatNegationUsedThisRound
+      : existing?.mountedCombatNegationUsedThisRound;
   const mountSaddleKind = patch.mountSaddleKind !== undefined ? patch.mountSaddleKind : existing?.mountSaddleKind;
   const consecutiveSpurRounds =
     patch.consecutiveSpurRounds !== undefined ? patch.consecutiveSpurRounds : existing?.consecutiveSpurRounds;
@@ -206,10 +231,14 @@ export function updateControllerLink(
     ...(followDistance !== undefined ? { followDistance } : {}),
     ...(leashRadius !== undefined ? { leashRadius } : {}),
     ...(trainedTricks !== undefined ? { trainedTricks } : {}),
+    ...(temporaryTricks !== undefined ? { temporaryTricks } : {}),
     ...(generalPurpose !== undefined ? { generalPurpose } : {}),
     ...(gambits !== undefined ? { gambits } : {}),
     ...(pushedUntilTurn !== undefined ? { pushedUntilTurn } : {}),
     ...(isMountedByController !== undefined ? { isMountedByController } : {}),
+    ...(mountedOnId !== undefined ? { mountedOnId } : {}),
+    ...(mountMovedDistanceFtThisTurn !== undefined ? { mountMovedDistanceFtThisTurn } : {}),
+    ...(mountedCombatNegationUsedThisRound !== undefined ? { mountedCombatNegationUsedThisRound } : {}),
     ...(mountSaddleKind !== undefined ? { mountSaddleKind } : {}),
     ...(consecutiveSpurRounds !== undefined ? { consecutiveSpurRounds } : {}),
     ...(lastSpurTurn !== undefined ? { lastSpurTurn } : {}),

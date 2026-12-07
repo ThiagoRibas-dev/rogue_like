@@ -478,6 +478,7 @@ export const DEFAULT_MOUNT_RIDE_TASKS: Readonly<Record<string, MountRideTaskDefi
     name: 'Stay in Saddle',
     dc: 5,
     actionCost: 'none',
+    militarySaddleBonus: 2,
     description: 'Avoid falling when your mount rears, bolts, or when you take damage (+2 with military saddle).'
   },
   fight_with_warhorse: {
@@ -493,6 +494,7 @@ export const DEFAULT_MOUNT_RIDE_TASKS: Readonly<Record<string, MountRideTaskDefi
     name: 'Cover',
     dc: 15,
     actionCost: 'none',
+    setsMountCoverMode: 'cover',
     description: 'Drop down and hang alongside your mount for cover (+4 AC; cannot attack or cast spells).'
   },
   soft_fall: {
@@ -500,6 +502,7 @@ export const DEFAULT_MOUNT_RIDE_TASKS: Readonly<Record<string, MountRideTaskDefi
     name: 'Soft Fall',
     dc: 15,
     actionCost: 'none',
+    onFailFallDamageSides: 6,
     description: 'Negate 1d6 falling damage when your mount falls or is killed.'
   },
   leap: {
@@ -507,6 +510,7 @@ export const DEFAULT_MOUNT_RIDE_TASKS: Readonly<Record<string, MountRideTaskDefi
     name: 'Leap',
     dc: 15,
     actionCost: 'none',
+    capsByMountSkillId: 'jump',
     description: 'Urge mount to leap obstacles using the lower of your Ride modifier or the mount’s Jump modifier.'
   },
   spur_mount: {
@@ -514,6 +518,8 @@ export const DEFAULT_MOUNT_RIDE_TASKS: Readonly<Record<string, MountRideTaskDefi
     name: 'Spur Mount',
     dc: 15,
     actionCost: 'move',
+    spurSpeedBonusFt: 10,
+    spurExponentialDamage: true,
     description:
       'Increase mount speed by +10 ft for 1 round, dealing 1 HP damage on round 1 and doubling each consecutive round (2, 4, 8...).'
   },
@@ -531,6 +537,10 @@ export const DEFAULT_MOUNT_RIDE_TASKS: Readonly<Record<string, MountRideTaskDefi
     name: 'Fast Mount or Dismount',
     dc: 20,
     actionCost: 'free',
+    appliesArmorCheckPenalty: true,
+    maxMountSizeStepsAboveRider: 1,
+    togglesMountedState: true,
+    onFailFallbackActionCost: 'move',
     description:
       'Mount or dismount a steed up to 1 size category larger as a free action (falls back to a move action on failure).'
   },
@@ -549,6 +559,7 @@ export const DEFAULT_MOUNT_RIDE_TASKS: Readonly<Record<string, MountRideTaskDefi
     actionCost: 'free',
     bypassedIfWarTrained: true,
     epic: true,
+    onFailFallbackActionCost: 'move',
     description: 'Control a non-war mount in combat as a free action instead of a move action.'
   },
   attack_from_cover: {
@@ -557,6 +568,7 @@ export const DEFAULT_MOUNT_RIDE_TASKS: Readonly<Record<string, MountRideTaskDefi
     dc: 60,
     actionCost: 'none',
     epic: true,
+    setsMountCoverMode: 'attack_from_cover',
     description: 'Hang alongside your mount for cover while still attacking and casting spells without penalty.'
   }
 } as const;

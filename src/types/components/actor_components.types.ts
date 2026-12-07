@@ -258,6 +258,18 @@ export interface ActiveStatusEffect {
   readonly activeModeId?: string | undefined;
   readonly grantedBreathModes?: ReadonlyArray<ActiveStatusBreathModeDescriptor> | undefined;
   readonly ongoingBurn?: ActiveStatusOngoingBurn | undefined;
+  /** Delayed secondary save payload (e.g., 1 minute / 10 rounds poison or delayed strike rider). */
+  readonly pendingSecondarySave?:
+    | {
+        readonly triggerAtRoundOffset: number;
+        readonly elapsedRounds?: number | undefined;
+        readonly saveType: 'fort' | 'ref' | 'will';
+        readonly dc: number;
+        readonly conditionId?: string | undefined;
+        readonly abilityDamageStat?: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha' | undefined;
+        readonly damageDice?: string | undefined;
+      }
+    | undefined;
 }
 
 /** Canonical reason codes recorded when an `ActiveStatusEffect` leaves an entity. */
@@ -591,6 +603,22 @@ export interface ControllerLinkComponent {
   readonly domesticated?: boolean | undefined;
   /** Care need IDs (`satiation`, `shelter`, etc.) monitored during juvenile domestication and husbandry (`M212`). */
   readonly careNeedIds?: ReadonlyArray<string> | undefined;
+  /** Entity ID of the mount this actor is currently riding, if mounted (`M220`). */
+  readonly mountedOnId?: EntityId | undefined;
+  /** Entity ID of the rider currently mounted on this actor, if acting as a mount (`M220`). */
+  readonly riderId?: EntityId | undefined;
+  /** Distance in feet the mount has moved during the current round (`M220`). */
+  readonly mountMovedDistanceFtThisRound?: number | undefined;
+  /** Whether the rider has already used the Mounted Combat feat reactive hit-negation this round (`M220`). */
+  readonly mountedCombatNegationUsedThisRound?: boolean | undefined;
+  /** Temporary spell-granted tricks that do not consume permanent maxTricks capacity (`M220`). */
+  readonly temporaryTricks?:
+    | ReadonlyArray<{
+        readonly trickId: string;
+        readonly expiresAtTurn?: number | undefined;
+        readonly sourceId?: string | undefined;
+      }>
+    | undefined;
 }
 
 /**

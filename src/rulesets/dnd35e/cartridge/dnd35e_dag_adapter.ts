@@ -26,6 +26,7 @@ import { resolveAreaEnvironmentProfile } from '../../../systems/world_clock.syst
 import { isHostile } from '../../../utils/faction.ts';
 import {
   ComponentType,
+  type ControllerLinkComponent,
   type DelayedDamageBufferComponent,
   type EquipmentComponent,
   type FactionComponent,
@@ -850,6 +851,42 @@ function evaluateDnD35eEntityDAGInternal(
       if (!deityBoonGrantedTags.includes(gTag)) deityBoonGrantedTags.push(gTag);
     }
   }
+  const selfLink = getComponent(state, entityId, ComponentType.ControllerLink) as
+    ControllerLinkComponent | undefined;
+  const isMountedActor =
+    selfLink?.mountedOnId !== undefined ||
+    state.entities.some((eid) => {
+      const mLink = getComponent(state, eid, ComponentType.ControllerLink) as
+        ControllerLinkComponent | undefined;
+      return mLink?.controllerEntityId === entityId && mLink.isMountedByController === true;
+    });
+  if (isMountedActor) {
+    stanceTags.push('mounted:true');
+  }
+  if (
+    selfLink?.isMountedByController === true &&
+    selfLink.controllerEntityId !== undefined &&
+    sysContent?.feats
+  ) {
+    const riderDnd = getDnD35EntityData(state, selfLink.controllerEntityId);
+    for (const rawFeatId of riderDnd.feats ?? []) {
+      const fDef = sysContent.feats[rawFeatId] ?? sysContent.feats[rawFeatId.split(':')[0] ?? rawFeatId];
+      if (!fDef?.mountModifiers) continue;
+      for (const m of fDef.mountModifiers) {
+        extraModifiers.push({
+          targetStat: m.target,
+          value: m.value,
+          ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
+          bonusType: m.type,
+          sourceId: `rider_feat:${fDef.id}:${m.id}`,
+          sourcePath: `rider_feat:${fDef.id}/${m.id}`,
+          origin: 'ex',
+          ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
+          ...(m.condition !== undefined ? { condition: m.condition } : {})
+        });
+      }
+    }
+  }
   let mergedSelfTags = Array.from(
     new Set([
       ...preItemTags,
@@ -1129,6 +1166,7 @@ function evaluateDnD35eEntityDAGInternal(
     maxDexBonus: maxDexCap,
     baseMaxHp: fighter.maxHp > 0 ? fighter.maxHp : undefined,
     baseSpeed: actor?.speed ?? DND35E_DEFAULT_SPEED,
+    ...(dndData.movementModes !== undefined ? { baseMovementSpeeds: dndData.movementModes } : {}),
     isIncorporeal,
     hasUncannyDodge:
       (!condSummary.losesDexToAC &&

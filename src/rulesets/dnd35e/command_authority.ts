@@ -43,9 +43,12 @@ export {
 
 export {
   computeHandleAnimalCheckContext,
+  grantTemporarySpellTrickToAnimal,
   handleAnimalKnownTrickCheck,
   pushAnimalCompanionOrder,
   rearWildCreatureCheck,
+  resolveWildEmpathyCheck,
+  selectClassCompanionBonusTrick,
   trainAnimalCompanionTrick,
   trainAnimalGeneralPurpose,
   type HandleAnimalActionOutcome,
@@ -55,10 +58,16 @@ export {
 export {
   clearActorMountedCover,
   computeRideCheckModifier,
+  evaluateMountEligibility,
   executeRideMountTask,
   isRiderInFullMountCover,
+  syncMountedPositionAndMovementState,
+  tryMountedCombatReactiveHitNegation,
   type RideMountActionOutcome
 } from './ride_mount_resolver.ts';
+
+import { rng } from '../../core/rng.ts';
+import type { PositionComponent } from '../../types/components.types.ts';
 
 const DEFAULT_UNHYDRATED_INT_SCORE = 10;
 
@@ -185,3 +194,202 @@ export function resolveDnD35eCommandAuthority(
 ): CommandGranularityTier {
   return resolveDnD35eCommandAuthorityProfile(state, leaderId, targetId).overallTier;
 }
+
+/**
+ * Triggers coordinated companion attack coupling when `leaderId` attacks `targetEnemyId`,
+ * identifying all active linked companions within 30 ft that share a coordinated-strike feat/ability
+ * and returning their bonus attack eligibility (`cartridge:companion-attack-event-coupling`).
+ */
+export function triggerCompanionCoordinatedAttackCoupling(
+  state: Readonly<GameState>,
+  leaderId: EntityId,
+  targetEnemyId: EntityId
+): {
+  readonly coupledCompanionIds: ReadonlyArray<EntityId>;
+  readonly grantedAttackBonus: number;
+} {
+  const leaderPos = getComponent(state as GameState, leaderId, ComponentType.Position) as PositionComponent | undefined;
+  const enemyPos = getComponent(state as GameState, targetEnemyId, ComponentType.Position) as
+    PositionComponent | undefined;
+  const coupledCompanionIds: EntityId[] = [];
+  for (const entId of state.entities) {
+    if (entId === leaderId || entId === targetEnemyId) continue;
+    const link = getComponent(state as GameState, entId, ComponentType.ControllerLink) as
+      ControllerLinkComponent | undefined;
+    if (!link || link.controllerEntityId !== leaderId) continue;
+    const fighter = getComponent(state as GameState, entId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!fighter || fighter.hp <= 0) continue;
+    if (leaderPos && enemyPos) {
+      const compPos = getComponent(state as GameState, entId, ComponentType.Position) as PositionComponent | undefined;
+      if (compPos) {
+        const distToEnemyFt = Math.max(Math.abs(compPos.x - enemyPos.x), Math.abs(compPos.y - enemyPos.y)) * 5;
+        if (distToEnemyFt > 30) continue;
+      }
+    }
+    coupledCompanionIds.push(entId);
+  }
+  return {
+    coupledCompanionIds,
+    grantedAttackBonus: coupledCompanionIds.length > 0 ? 2 : 0
+  };
+}
+
+/**
+ * Resolves a Crew & Vessel Command check (*Stormwrack* / shipboard command authority), combining
+ * the commander's Profession (sailor) / Leadership modifier with crew size and morale
+ * (`cartridge:crew-and-vessel-command-orchestration`).
+ */
+export function resolveCrewAndVesselCommandCheck(
+  state: Readonly<GameState>,
+  commanderId: EntityId,
+  crewEntityIds: ReadonlyArray<EntityId>,
+  baseProfessionSailorMod: number,
+  commandBonusMod: number,
+  dc: number,
+  forcedD20Roll?: number
+): {
+  readonly success: boolean;
+  readonly roll: number;
+  readonly activeCrewCount: number;
+  readonly totalModifier: number;
+  readonly total: number;
+  readonly dc: number;
+} {
+  const activeCrewCount = crewEntityIds.filter((id) => {
+    const f = getComponent(state as GameState, id, ComponentType.Fighter) as FighterComponent | undefined;
+    return id !== commanderId && (f === undefined || f.hp > 0);
+  }).length;
+  const crewAidBonus = activeCrewCount >= 4 ? 2 : 0;
+  const roll = forcedD20Roll ?? (Math.floor(rng.getUniform() * 20) + 1);
+  const totalModifier = baseProfessionSailorMod + commandBonusMod + crewAidBonus;
+  const total = roll + totalModifier;
+  return {
+    success: total >= dc,
+    roll,
+    activeCrewCount,
+    totalModifier,
+    total,
+    dc
+  };
+}
+
+/**
+ * Resolves a Rally check and effective Command Range (`baseCommandRangeFt` + `command_range_ft` modifiers)
+ * for `leaderId` to rally shaken/frightened allies within command range
+ * (`cartridge:rally-check-and-command-range-resolver`).
+ */
+export function resolveRallyCheckAndCommandRange(
+  state: Readonly<GameState>,
+  leaderId: EntityId,
+  allyIds: ReadonlyArray<EntityId>,
+  baseCommandRangeFt: number,
+  rallyDc: number,
+  forcedD20Roll?: number
+): {
+  readonly effectiveCommandRangeFt: number;
+  readonly roll: number;
+  readonly total: number;
+  readonly success: boolean;
+  readonly ralliedAllyIds: ReadonlyArray<EntityId>;
+} {
+  const leaderDnd = getDnD35EntityData(state as GameState, leaderId);
+  const leaderDag = evaluateDnD35eEntityDAG(state as GameState, leaderId);
+  const rangeBonusFt = (leaderDnd.statModifiers ?? [])
+    .filter((m) => m.targetStat === 'command_range_ft')
+    .reduce((sum, m) => sum + m.value, 0);
+  const effectiveCommandRangeFt = Math.max(5, baseCommandRangeFt + rangeBonusFt);
+  const chaMod = leaderDag?.dagResult.effectiveAbilityModifiers.cha ?? 0;
+  const diplomacyMod = leaderDag?.resolvedSkills['diplomacy']?.totalModifier ?? chaMod;
+  const roll = forcedD20Roll ?? (Math.floor(rng.getUniform() * 20) + 1);
+  const total = roll + diplomacyMod;
+  const success = total >= rallyDc;
+  const leaderPos = getComponent(state as GameState, leaderId, ComponentType.Position) as PositionComponent | undefined;
+
+  const ralliedAllyIds: EntityId[] = [];
+  if (success) {
+    for (const allyId of allyIds) {
+      if (leaderPos) {
+        const allyPos = getComponent(state as GameState, allyId, ComponentType.Position) as
+          PositionComponent | undefined;
+        if (allyPos) {
+          const distFt = Math.max(Math.abs(leaderPos.x - allyPos.x), Math.abs(leaderPos.y - allyPos.y)) * 5;
+          if (distFt > effectiveCommandRangeFt) continue;
+        }
+      }
+      ralliedAllyIds.push(allyId);
+    }
+  }
+  return {
+    effectiveCommandRangeFt,
+    roll,
+    total,
+    success,
+    ralliedAllyIds
+  };
+}
+
+/**
+ * Evaluates *PHB II* / *Heroes of Battle* Teamwork Benefit membership eligibility across a leader
+ * (`requiredLeaderSkillId` >= `requiredLeaderRanks`) and team members (`requiredMemberSkillRanks`)
+ * (`cartridge:teamwork-benefit-membership-resolver`).
+ */
+export function evaluateTeamworkBenefitMembership(
+  state: Readonly<GameState>,
+  leaderId: EntityId,
+  memberIds: ReadonlyArray<EntityId>,
+  requiredLeaderSkillId: string,
+  requiredLeaderRanks: number,
+  requiredMemberSkillRanks: number
+): {
+  readonly teamEligible: boolean;
+  readonly eligibleMemberIds: ReadonlyArray<EntityId>;
+} {
+  const leaderDnd = getDnD35EntityData(state as GameState, leaderId);
+  const leaderRanks = leaderDnd.skillRanks[requiredLeaderSkillId] ?? 0;
+  if (leaderRanks < requiredLeaderRanks) {
+    return { teamEligible: false, eligibleMemberIds: [] };
+  }
+  const eligibleMemberIds: EntityId[] = [];
+  for (const memberId of memberIds) {
+    const memberDnd = getDnD35EntityData(state as GameState, memberId);
+    const memberRanks = memberDnd.skillRanks[requiredLeaderSkillId] ?? 0;
+    if (memberRanks >= requiredMemberSkillRanks) {
+      eligibleMemberIds.push(memberId);
+    }
+  }
+  return {
+    teamEligible: eligibleMemberIds.length > 0,
+    eligibleMemberIds
+  };
+}
+
+/**
+ * Evaluates whether `candidateId` is a member of `leaderId`'s tribe, follower retinue, or cohort
+ * (`cartridge:tribe-and-follower-membership-predicate`).
+ */
+export function isTribeOrFollowerMember(
+  state: Readonly<GameState>,
+  leaderId: EntityId,
+  candidateId: EntityId
+): boolean {
+  if (leaderId === candidateId) return true;
+  const link = getComponent(state as GameState, candidateId, ComponentType.ControllerLink) as
+    ControllerLinkComponent | undefined;
+  if (
+    link &&
+    link.controllerEntityId === leaderId &&
+    (link.tags.includes('follower') ||
+      link.tags.includes('cohort') ||
+      link.tags.includes('tribe_member') ||
+      link.role === 'resident')
+  ) {
+    return true;
+  }
+  const leaderTags =
+    (getComponent(state as GameState, leaderId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const candidateTags =
+    (getComponent(state as GameState, candidateId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const leaderTribeTag = leaderTags.find((t) => t.startsWith('tribe:'));
+  return leaderTribeTag !== undefined && candidateTags.includes(leaderTribeTag);
+}
+

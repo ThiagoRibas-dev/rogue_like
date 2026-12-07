@@ -1,46 +1,25 @@
 # D&D 3.5e Audit Gap Backlog
 
-This backlog tracks the **151** remaining open Cartridge primitive gaps across **11** dependency-ordered implementation batches (**Batches 1–11**), following **Milestone 219**'s closure of all **118 / 118** Tier-1 Console primitive gaps (**Batches 12–16**). It is a review workspace derived directly from `gaps-cartridge.jsonl` (`151` open) and `gaps-console.jsonl` (`0` open), not an implementation plan.
+This backlog tracks the **86** remaining open Cartridge primitive gaps across **8** remaining dependency-ordered implementation batches (**Batches 3–9 and 11**), following **Milestone 219**'s closure of all **118 / 118** Tier-1 Console primitive gaps (**Batches 12–16**) and **Milestone 220**'s closure of **65** Cartridge primitive gaps across **Batches 1, 2, and 10**.
 
-- **Open primitive gaps:** `151` (`151` Cartridge across Batches 1–11; `0` Console — all `118 / 118` Console gaps in Batches 12–16 closed across Milestone 219 Waves 219A + 219B)
+- **Open primitive gaps:** `86` (`86` Cartridge across Batches 3–9 and 11; `65 / 151` Cartridge gaps in Batches 1, 2, and 10 closed in Milestone 220; `0` Console — all `118 / 118` Console gaps in Batches 12–16 closed across Milestone 219 Waves 219A + 219B)
 - **Zero-citation gap review (W15):** `3` open Cartridge gaps remain zero-citation by design (Tier-3 provenance and schema-hygiene checks: `cartridge:extra-content-stage-table-provenance`, `cartridge:noncanonical-reproduction-parameter-provenance`, `cartridge:unimplemented-invariant-watched-rules`).
 
-## Batch 1 — Live attack, action-economy, and maneuver spine
+## Batch 1 — Live attack, action-economy, and maneuver spine *(Closed — Milestone 220)*
 
 **Tier:** Cartridge  
-**Gap count:** 15  
-**Gap IDs:** `cartridge:action-taxonomy-orchestrator`, `cartridge:action-point-spend-live-pipeline`, `cartridge:ranged-weapon-attack-pipeline`, `cartridge:maneuver-state-orchestration`, `cartridge:aoe-emanation-support`, `cartridge:generic-special-attack-effect-units`, `cartridge:special-attack-live-verification`, `cartridge:charge-bonus-profile-selection`, `cartridge:charge-path-single-turn-allowance`, `cartridge:spring-attack-move-attack-flow`, `cartridge:attacker-specific-cover-denial`, `cartridge:aoo-pushback-opposed-strength-displacement`, `cartridge:attack-redirection-reaction-action`, `cartridge:attack-roll-reroll-on-miss`, `cartridge:attack-take10-and-iterative-gating`
+**Status:** ✅ Closed (`15 / 15` resolved in Milestone 220; `0` open)  
+**Closed Gap IDs:** `cartridge:action-taxonomy-orchestrator`, `cartridge:action-point-spend-live-pipeline`, `cartridge:ranged-weapon-attack-pipeline`, `cartridge:maneuver-state-orchestration`, `cartridge:aoe-emanation-support`, `cartridge:generic-special-attack-effect-units`, `cartridge:special-attack-live-verification`, `cartridge:charge-bonus-profile-selection`, `cartridge:charge-path-single-turn-allowance`, `cartridge:spring-attack-move-attack-flow`, `cartridge:attacker-specific-cover-denial`, `cartridge:aoo-pushback-opposed-strength-displacement`, `cartridge:attack-redirection-reaction-action`, `cartridge:attack-roll-reroll-on-miss`, `cartridge:attack-take10-and-iterative-gating`
 
-**Why this is one batch:** These gaps form the missing attack, action, reaction, and maneuver spine. Ranged attacks, non-standard actions, maneuvers, area emanations, special attacks, attack rerolls/redirection, charge variants, and action-point spending must share one action/targeting lifecycle rather than spawning parallel combat pipelines.
+**Verification:** Covered by `tests/dnd35e/combat/m220_combat_movement_riders.test.ts` (`1. Task 220.1 — Action Taxonomy Orchestrator, Ranged Weapon Attack Pipeline, Live Maneuvers & AoE Emanations` and `2. Task 220.2 — Action Points, Charge Profiles/Turns, Spring Attack, Cover Denial, Reactions, Rerolls & Special Attacks`).
 
-**Dependency order:**
-
-1. `cartridge:action-taxonomy-orchestrator` — canonical action catalog and intent orchestration.
-2. `cartridge:ranged-weapon-attack-pipeline`, `cartridge:maneuver-state-orchestration`, and `cartridge:aoe-emanation-support` — route ranged weapons, maneuvers, and AoE shapes through the unified lifecycle.
-3. `cartridge:charge-bonus-profile-selection`, `cartridge:charge-path-single-turn-allowance`, `cartridge:spring-attack-move-attack-flow`, and `cartridge:attacker-specific-cover-denial` — unify movement-coupled attack and cover geometry.
-4. `cartridge:action-point-spend-live-pipeline`, `cartridge:generic-special-attack-effect-units`, `cartridge:special-attack-live-verification`, `cartridge:aoo-pushback-opposed-strength-displacement`, `cartridge:attack-redirection-reaction-action`, `cartridge:attack-roll-reroll-on-miss`, and `cartridge:attack-take10-and-iterative-gating` — complete reaction/reroll riders and live verification.
-
-**Shared reuse:** Extend `src/rulesets/dnd35e/action_economy.ts`, `src/rulesets/dnd35e/combat/attack_resolver.ts`, `src/rulesets/dnd35e/combat/charge_resolver.ts`, `src/rulesets/dnd35e/combat/maneuvers_conditions.ts`, `src/rulesets/dnd35e/magic/aoe_rest.ts`, `src/rulesets/dnd35e/action_economy_reactions.ts`, and the action-budget SPOCs listed in the gap records.
-
-**Completion gate:** One canonical action lifecycle handles ready, delay, aid, draw/drop, mount/dismount, ranged attacks, maneuvers, charges, AoE, reactions, special attacks, and action-point spending without content-ID branches.
-
-## Batch 2 — Combat riders, weapon penetration, movement modes, and breath/stunning economy
+## Batch 2 — Combat riders, weapon penetration, movement modes, and breath/stunning economy *(Closed — Milestone 220)*
 
 **Tier:** Cartridge  
-**Gap count:** 16  
-**Gap IDs:** `cartridge:movement-mode-speed-modifier-and-prerequisite`, `cartridge:elevation-and-fall-movement-riders`, `cartridge:natural-weapon-reach-modifier`, `cartridge:carrying-capacity-and-plane-gravity-modifiers`, `cartridge:designated-opponent-conditional-dodge-ac`, `cartridge:crit-gated-on-hit-save-rider`, `cartridge:encounter-state-on-hit-riders`, `cartridge:feat-granted-aligned-weapon-damage-riders`, `cartridge:per-weapon-extra-attack-rider`, `cartridge:sustained-weapon-damage-riders`, `cartridge:weapon-scoped-damage-reduction-penetration`, `cartridge:delayed-secondary-save-rider`, `cartridge:breath-cooldown-sign-adjustment`, `cartridge:metabreath-shape-swap`, `cartridge:stunning-fist-use-economy`, `cartridge:break-object-ability-check-action`
+**Status:** ✅ Closed (`16 / 16` resolved in Milestone 220; `0` open)  
+**Closed Gap IDs:** `cartridge:movement-mode-speed-modifier-and-prerequisite`, `cartridge:elevation-and-fall-movement-riders`, `cartridge:natural-weapon-reach-modifier`, `cartridge:carrying-capacity-and-plane-gravity-modifiers`, `cartridge:designated-opponent-conditional-dodge-ac`, `cartridge:crit-gated-on-hit-save-rider`, `cartridge:encounter-state-on-hit-riders`, `cartridge:feat-granted-aligned-weapon-damage-riders`, `cartridge:per-weapon-extra-attack-rider`, `cartridge:sustained-weapon-damage-riders`, `cartridge:weapon-scoped-damage-reduction-penetration`, `cartridge:delayed-secondary-save-rider`, `cartridge:breath-cooldown-sign-adjustment`, `cartridge:metabreath-shape-swap`, `cartridge:stunning-fist-use-economy`, `cartridge:break-object-ability-check-action`
 
-**Why this is one batch:** Weapon-scoped riders, conditional dodge/reach/DR penetration, movement-mode speeds, and breath/stunning use economies all extend the combat strike exchange and spatial traversal SPOCs.
-
-**Dependency order:**
-
-1. `cartridge:movement-mode-speed-modifier-and-prerequisite`, `cartridge:elevation-and-fall-movement-riders`, `cartridge:natural-weapon-reach-modifier`, and `cartridge:carrying-capacity-and-plane-gravity-modifiers` — declarative speed, gravity, elevation, and reach modifiers.
-2. `cartridge:designated-opponent-conditional-dodge-ac`, `cartridge:crit-gated-on-hit-save-rider`, `cartridge:encounter-state-on-hit-riders`, `cartridge:feat-granted-aligned-weapon-damage-riders`, `cartridge:per-weapon-extra-attack-rider`, `cartridge:sustained-weapon-damage-riders`, `cartridge:weapon-scoped-damage-reduction-penetration`, and `cartridge:delayed-secondary-save-rider` — declarative strike and hit riders.
-3. `cartridge:breath-cooldown-sign-adjustment`, `cartridge:metabreath-shape-swap`, `cartridge:stunning-fist-use-economy`, and `cartridge:break-object-ability-check-action` — remaining tactical economy and object-break hooks.
-
-**Shared reuse:** Extend `src/rulesets/dnd35e/combat/attack_resolver.ts`, `src/rulesets/dnd35e/combat/object_durability_resolver.ts`, `src/rulesets/dnd35e/types/system/effect_system.types.ts`, `src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts`, and `src/rulesets/dnd35e/skills.ts`.
-
-**Completion gate:** All weapon, movement-mode, and metabreath/stunning modifiers resolve declaratively through the strike and traversal SPOCs with live tests.
+**Verification:** Covered by `tests/dnd35e/combat/m220_combat_movement_riders.test.ts` (`3. Task 220.3 — Movement Speeds & min_movement_speed, Elevation/Fall, Natural Reach, Gravity, 7 Weapon Riders, Breath/Stunning & Break Object`).
 
 ## Batch 3 — Spellcasting, metamagic, components, and spatial spell geometry
 
@@ -168,25 +147,13 @@ This backlog tracks the **151** remaining open Cartridge primitive gaps across *
 
 **Completion gate:** All three alternate casting systems are declared and resolved through generic Cartridge primitives without feature-name branches.
 
-## Batch 10 — Companions, mounts, Ride, Handle Animal, and Leadership/Command Authority
+## Batch 10 — Companions, mounts, Ride, Handle Animal, and Leadership/Command Authority *(Closed — Milestone 220)*
 
 **Tier:** Cartridge / Console integration  
-**Gap count:** 34  
-**Gap IDs:** `cartridge:command-authority-duplicate-content-source`, `cartridge:leadership-table-tier3-declarativization`, `cartridge:ride-mount-task-content-branching`, `cartridge:companion-bond-effect-mirroring`, `cartridge:companion-pp-reserve-and-manifestation`, `cartridge:exalted-companion-effective-level-selection`, `cartridge:familiar-and-psicrystal-acquisition-content`, `cartridge:feat-level-summon-activation-and-use-pools`, `cartridge:monster-empathy-and-monstrous-companion-lifecycle`, `cartridge:mount-companion-acquisition-lifecycle`, `cartridge:leadership-cohort-binding-enforcement`, `cartridge:leadership-cohort-recruitment-lifecycle`, `cartridge:class-companion-bonus-trick-selection`, `cartridge:feat-specific-handle-animal-target-override`, `cartridge:handle-animal-class-agnostic-bonus`, `cartridge:handle-animal-trick-capacity-modifiers`, `cartridge:spell-granted-arbitrary-trick-execution`, `cartridge:wild-empathy-animal-target-taxonomy`, `cartridge:wild-empathy-canonical-outcome-and-timing`, `cartridge:mount-movement-mode-declarative-state`, `cartridge:mounted-combat-lifecycle`, `cartridge:mounted-combat-reactive-negation`, `cartridge:mounted-cover-reflex-bonus`, `cartridge:mounted-state-modifier-condition`, `cartridge:ride-canonical-task-and-acp-parity`, `cartridge:ride-mount-eligibility-predicates`, `cartridge:feat-to-linked-mount-modifier-projection`, `cartridge:companion-attack-event-coupling`, `cartridge:crew-and-vessel-command-orchestration`, `cartridge:leadership-follower-capacity-modifiers`, `cartridge:leadership-score-range-extension`, `cartridge:rally-check-and-command-range-resolver`, `cartridge:teamwork-benefit-membership-resolver`, `cartridge:tribe-and-follower-membership-predicate`
+**Status:** ✅ Closed (`34 / 34` resolved in Milestone 220; `0` open)  
+**Closed Gap IDs:** `cartridge:command-authority-duplicate-content-source`, `cartridge:leadership-table-tier3-declarativization`, `cartridge:ride-mount-task-content-branching`, `cartridge:companion-bond-effect-mirroring`, `cartridge:companion-pp-reserve-and-manifestation`, `cartridge:exalted-companion-effective-level-selection`, `cartridge:familiar-and-psicrystal-acquisition-content`, `cartridge:feat-level-summon-activation-and-use-pools`, `cartridge:monster-empathy-and-monstrous-companion-lifecycle`, `cartridge:mount-companion-acquisition-lifecycle`, `cartridge:leadership-cohort-binding-enforcement`, `cartridge:leadership-cohort-recruitment-lifecycle`, `cartridge:class-companion-bonus-trick-selection`, `cartridge:feat-specific-handle-animal-target-override`, `cartridge:handle-animal-class-agnostic-bonus`, `cartridge:handle-animal-trick-capacity-modifiers`, `cartridge:spell-granted-arbitrary-trick-execution`, `cartridge:wild-empathy-animal-target-taxonomy`, `cartridge:wild-empathy-canonical-outcome-and-timing`, `cartridge:mount-movement-mode-declarative-state`, `cartridge:mounted-combat-lifecycle`, `cartridge:mounted-combat-reactive-negation`, `cartridge:mounted-cover-reflex-bonus`, `cartridge:mounted-state-modifier-condition`, `cartridge:ride-canonical-task-and-acp-parity`, `cartridge:ride-mount-eligibility-predicates`, `cartridge:feat-to-linked-mount-modifier-projection`, `cartridge:companion-attack-event-coupling`, `cartridge:crew-and-vessel-command-orchestration`, `cartridge:leadership-follower-capacity-modifiers`, `cartridge:leadership-score-range-extension`, `cartridge:rally-check-and-command-range-resolver`, `cartridge:teamwork-benefit-membership-resolver`, `cartridge:tribe-and-follower-membership-predicate`
 
-**Why this is one batch:** Companion acquisition, linked-mount/companion riders, Handle Animal/Wild Empathy, Ride maneuvers, and Leadership/Command Authority share `companions.ts`, `handle_animal_resolver.ts`, `ride_mount_resolver.ts`, `command_authority.ts`, and `leadership.constants.ts`. Consolidating them prevents duplicate Tier-3/TS command tables.
-
-**Dependency order:**
-
-1. `cartridge:command-authority-duplicate-content-source`, `cartridge:leadership-table-tier3-declarativization`, and `cartridge:ride-mount-task-content-branching` — eliminate duplicate TS vs. JSON content tables first.
-2. `cartridge:companion-bond-effect-mirroring`, `cartridge:companion-pp-reserve-and-manifestation`, `cartridge:exalted-companion-effective-level-selection`, `cartridge:familiar-and-psicrystal-acquisition-content`, `cartridge:feat-level-summon-activation-and-use-pools`, `cartridge:monster-empathy-and-monstrous-companion-lifecycle`, `cartridge:mount-companion-acquisition-lifecycle`, `cartridge:leadership-cohort-binding-enforcement`, and `cartridge:leadership-cohort-recruitment-lifecycle` — acquisition, summoning, and cohort lifecycle.
-3. `cartridge:class-companion-bonus-trick-selection`, `cartridge:feat-specific-handle-animal-target-override`, `cartridge:handle-animal-class-agnostic-bonus`, `cartridge:handle-animal-trick-capacity-modifiers`, `cartridge:spell-granted-arbitrary-trick-execution`, `cartridge:wild-empathy-animal-target-taxonomy`, and `cartridge:wild-empathy-canonical-outcome-and-timing` — Handle Animal and Wild Empathy parity.
-4. `cartridge:mount-movement-mode-declarative-state`, `cartridge:mounted-combat-lifecycle`, `cartridge:mounted-combat-reactive-negation`, `cartridge:mounted-cover-reflex-bonus`, `cartridge:mounted-state-modifier-condition`, `cartridge:ride-canonical-task-and-acp-parity`, and `cartridge:ride-mount-eligibility-predicates` — Ride and mounted combat parity.
-5. `cartridge:feat-to-linked-mount-modifier-projection`, `cartridge:companion-attack-event-coupling`, `cartridge:crew-and-vessel-command-orchestration`, `cartridge:leadership-follower-capacity-modifiers`, `cartridge:leadership-score-range-extension`, `cartridge:rally-check-and-command-range-resolver`, `cartridge:teamwork-benefit-membership-resolver`, and `cartridge:tribe-and-follower-membership-predicate` — cross-actor projection and group command.
-
-**Shared reuse:** Extend `src/rulesets/dnd35e/command_authority.ts`, `src/rulesets/dnd35e/companions.ts`, `src/rulesets/dnd35e/handle_animal_resolver.ts`, `src/rulesets/dnd35e/ride_mount_resolver.ts`, `src/rulesets/dnd35e/constants/leadership.constants.ts`, and `src/systems/companion_commands.system.ts`.
-
-**Completion gate:** Single JSON source of truth drives companions, Handle Animal, Ride, Leadership, and group command predicates with live-pipeline tests.
+**Verification:** Covered by `tests/dnd35e/combat/m220_maneuvers_companions_command.test.ts` (`2. Task 220.5 — Tier 3 Command Authority / Leadership / Familiars JSON, Companion/Familiar/Mount/Cohort Lifecycle` and `3. Task 220.6 — Handle Animal / Wild Empathy, Ride & Mounted Combat Lifecycle, Cross-Actor Mount Projection & Group Command`).
 
 ## Batch 11 — Settlement economy/social actions and declarative purity remediation
 

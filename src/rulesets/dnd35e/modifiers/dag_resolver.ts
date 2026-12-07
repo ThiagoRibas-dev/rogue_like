@@ -378,9 +378,48 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const rawDeathThresholdMod = resolveTypedModifiers(deathThresholdMods, stageContext);
   const deathHpThreshold = conIsNull ? 0 : DND35E_DEATH_HP_THRESHOLD - Math.abs(rawDeathThresholdMod);
 
-  const speedMods = [...(modsByStat['speed'] ?? []), ...(modsByStat['land_speed'] ?? [])];
+  const speedMods = [
+    ...(modsByStat['speed'] ?? []),
+    ...(modsByStat['land_speed'] ?? []),
+    ...(modsByStat['speed:land'] ?? [])
+  ];
   const speedBonus = resolveTypedModifiers(speedMods, stageContext);
-  const speed = (input.baseSpeed ?? 30) + speedBonus;
+  const baseMovement = input.baseMovementSpeeds ?? {};
+  const speed = Math.max(0, (baseMovement.land ?? input.baseSpeed ?? 30) + speedBonus);
+
+  const flyModTotal = resolveTypedModifiers(
+    [...(modsByStat['speed:fly'] ?? []), ...(modsByStat['fly_speed'] ?? [])],
+    stageContext
+  );
+  const swimModTotal = resolveTypedModifiers(
+    [...(modsByStat['speed:swim'] ?? []), ...(modsByStat['swim_speed'] ?? [])],
+    stageContext
+  );
+  const climbModTotal = resolveTypedModifiers(
+    [...(modsByStat['speed:climb'] ?? []), ...(modsByStat['climb_speed'] ?? [])],
+    stageContext
+  );
+  const burrowModTotal = resolveTypedModifiers(
+    [...(modsByStat['speed:burrow'] ?? []), ...(modsByStat['burrow_speed'] ?? [])],
+    stageContext
+  );
+  const derivedMovementSpeedsFt: Readonly<
+    Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>
+  > = {
+    land: speed,
+    ...(baseMovement.fly !== undefined || flyModTotal > 0
+      ? { fly: Math.max(0, (baseMovement.fly ?? 0) + flyModTotal) }
+      : {}),
+    ...(baseMovement.swim !== undefined || swimModTotal > 0
+      ? { swim: Math.max(0, (baseMovement.swim ?? 0) + swimModTotal) }
+      : {}),
+    ...(baseMovement.climb !== undefined || climbModTotal > 0
+      ? { climb: Math.max(0, (baseMovement.climb ?? 0) + climbModTotal) }
+      : {}),
+    ...(baseMovement.burrow !== undefined || burrowModTotal > 0
+      ? { burrow: Math.max(0, (baseMovement.burrow ?? 0) + burrowModTotal) }
+      : {})
+  };
 
   const fortificationMods = modsByStat['fortification'] ?? [];
   const rawFortification = resolveTypedModifiers(fortificationMods, stageContext);
@@ -417,6 +456,7 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     saves,
     saveBreakdowns,
     speed,
+    derivedMovementSpeedsFt,
     flankingBonus,
     initiativeBonus,
     initiative: initiativeBonus,

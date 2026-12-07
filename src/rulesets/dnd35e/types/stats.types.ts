@@ -76,6 +76,8 @@ export interface StatModifierCondition {
   readonly targetTagsAny?: ReadonlyArray<string> | undefined;
   readonly targetTagsNone?: ReadonlyArray<string> | undefined;
   readonly effectTagsAny?: ReadonlyArray<string> | undefined;
+  /** When true, the modifier only applies when the active attacker/target is a designated opponent (e.g., Dodge feat). */
+  readonly designatedOpponent?: boolean | undefined;
 }
 
 /**
@@ -169,6 +171,8 @@ export interface StatQueryContext {
   readonly effectTags?: ReadonlyArray<string> | undefined;
   /** Optional set of `OriginLayer`s to suppress during evaluation (e.g. melded equipment). */
   readonly suppressedOriginLayers?: ReadonlyArray<OriginLayer> | undefined;
+  /** True when the opposing actor in an attack/AC query is a designated opponent (e.g. Dodge feat). */
+  readonly isDesignatedOpponent?: boolean | undefined;
 }
 
 /** Reason why a modifier was completely excluded prior to bonus-type competition. */

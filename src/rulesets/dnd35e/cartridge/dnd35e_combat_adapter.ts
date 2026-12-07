@@ -283,6 +283,11 @@ export function resolveDnD35eMeleeAttack(
     sysContent?.feats
   );
 
+  const isAttackerDesignatedOpponent = defenderData.designatedOpponentIds?.includes(attackerId) === true;
+  const defenderTargetTagsForAc = isAttackerDesignatedOpponent
+    ? Array.from(new Set([...attackerSelfTags, 'target:designated_opponent']))
+    : attackerSelfTags;
+
   const attackerEval = evaluateDnD35eEntityDAG(
     activeState,
     attackerId,
@@ -292,7 +297,7 @@ export function resolveDnD35eMeleeAttack(
   const defenderEval = evaluateDnD35eEntityDAG(
     activeState,
     defenderId,
-    { targetTags: attackerSelfTags },
+    { targetTags: defenderTargetTagsForAc, isDesignatedOpponent: isAttackerDesignatedOpponent },
     { dndData: defenderData, selfTags: defenderSelfTags }
   );
 
@@ -593,3 +598,292 @@ export function processDnD35eDamage(state: GameState): GameState {
   }
   return nextState;
 }
+
+/** Range increment penalty per full range increment (`-2`, PHB p. 114). */
+const RANGE_INCREMENT_PENALTY_STEP = -2;
+/** Maximum range increments for projectile weapons (`10`). */
+const MAX_PROJECTILE_RANGE_INCREMENTS = 10;
+/** Maximum range increments for thrown weapons (`5`). */
+const MAX_THROWN_RANGE_INCREMENTS = 5;
+/** Firing into melee penalty without Precise Shot (`-4`, PHB p. 140). */
+const FIRING_INTO_MELEE_PENALTY = -4;
+/** Point-blank range threshold in feet (`30 ft`, PHB p. 98). */
+const POINT_BLANK_RANGE_MAX_FT = 30;
+
+/**
+ * Resolves a D&D 3.5e Ranged or Thrown Weapon Attack (`cartridge:ranged-weapon-attack-pipeline`,
+ * `cartridge:attacker-specific-cover-denial`):
+ * - Validates maximum range (`10` increments for projectile weapons, `5` for thrown weapons) and applies
+ *   `-2 * floor(distanceFt / rangeIncrementFt)` range increment penalty.
+ * - Applies `-4` firing-into-melee penalty when `targetEngagedInMelee === true` unless negated by
+ *   `'precise_shot'`, `'improved_precise_shot'`, or `'ignore_firing_into_melee_penalty'` rule override.
+ * - Applies cover AC bonus (`coverAcBonus`) and concealment miss chance (`concealmentMissChancePercent`),
+ *   ignoring non-total cover/concealment when the attacker has `'improved_precise_shot'` or
+ *   `'deny_cover_ac_bonus'` (`attackerIgnoresCover`).
+ * - Projects `'range:point_blank'` effect tag within `<= 30 ft` so conditional `StatModifier`s (e.g., *Point Blank Shot*)
+ *   and precision damage (*Sneak Attack* within 30 ft) apply automatically.
+ * - Enforces composite bow `maxStrengthBonus` (and applies negative STR modifier to bows/thrown weapons;
+ *   non-composite crossbows/bows do not add positive STR to damage).
+ * - Consumes 1 ammunition (or expends a non-returning thrown weapon).
+ *
+ * @param state Current GameState.
+ * @param attackerId Attacking entity ID.
+ * @param defenderId Target entity ID.
+ * @param options Ranged weapon and tactical context options.
+ * @returns Resolution object with updated GameState, hit/damage breakdown, and ammo state.
+ */
+export function resolveDnD35eRangedAttack(
+  state: GameState,
+  attackerId: EntityId,
+  defenderId: EntityId,
+  options: {
+    readonly distanceFt: number;
+    readonly rangeIncrementFt: number;
+    readonly weaponCategory: 'projectile' | 'thrown' | 'crossbow';
+    readonly weaponDice: string;
+    readonly critThreatMin?: number | undefined;
+    readonly critMultiplier?: number | undefined;
+    readonly maxStrengthBonus?: number | undefined;
+    readonly isCompositeBow?: boolean | undefined;
+    readonly returning?: boolean | undefined;
+    readonly targetEngagedInMelee?: boolean | undefined;
+    readonly coverAcBonus?: number | undefined;
+    readonly isTotalCover?: boolean | undefined;
+    readonly concealmentMissChancePercent?: number | undefined;
+    readonly isTotalConcealment?: boolean | undefined;
+    readonly attackerIgnoresCover?: boolean | undefined;
+    readonly ammoRemaining?: number | undefined;
+    readonly forcedAttackRoll?: number | undefined;
+    readonly rerollOnMiss?: { readonly bonusDelta?: number | undefined; readonly forcedReroll?: number | undefined } | undefined;
+    readonly take10OnAttackRoll?: boolean | undefined;
+  }
+): {
+  readonly state: GameState;
+  readonly allowed: boolean;
+  readonly hit: boolean;
+  readonly rangePenalty: number;
+  readonly firingIntoMeleePenalty: number;
+  readonly effectiveCoverAcBonus: number;
+  readonly effectiveConcealmentPercent: number;
+  readonly pointBlankBonusApplied: boolean;
+  readonly effectiveStrDamageBonus: number;
+  readonly totalAttackBonus: number;
+  readonly totalDamage: number;
+  readonly ammoRemainingAfter: number;
+  readonly weaponReturned: boolean;
+  readonly rerolledMiss: boolean;
+  readonly reason?: string | undefined;
+} {
+  const maxIncrements =
+    options.weaponCategory === 'thrown' ? MAX_THROWN_RANGE_INCREMENTS : MAX_PROJECTILE_RANGE_INCREMENTS;
+  const maxRangeFt = Math.max(5, options.rangeIncrementFt) * maxIncrements;
+  if (options.distanceFt > maxRangeFt) {
+    return {
+      state,
+      allowed: false,
+      hit: false,
+      rangePenalty: 0,
+      firingIntoMeleePenalty: 0,
+      effectiveCoverAcBonus: 0,
+      effectiveConcealmentPercent: 0,
+      pointBlankBonusApplied: false,
+      effectiveStrDamageBonus: 0,
+      totalAttackBonus: 0,
+      totalDamage: 0,
+      ammoRemainingAfter: options.ammoRemaining ?? 0,
+      weaponReturned: false,
+      rerolledMiss: false,
+      reason: `Target at ${options.distanceFt} ft exceeds maximum weapon range (${maxRangeFt} ft).`
+    };
+  }
+
+  if (options.isTotalCover === true) {
+    return {
+      state,
+      allowed: false,
+      hit: false,
+      rangePenalty: 0,
+      firingIntoMeleePenalty: 0,
+      effectiveCoverAcBonus: 0,
+      effectiveConcealmentPercent: 0,
+      pointBlankBonusApplied: false,
+      effectiveStrDamageBonus: 0,
+      totalAttackBonus: 0,
+      totalDamage: 0,
+      ammoRemainingAfter: options.ammoRemaining ?? 0,
+      weaponReturned: false,
+      rerolledMiss: false,
+      reason: 'Target has Total Cover — no line of effect.'
+    };
+  }
+
+  if (options.ammoRemaining !== undefined && options.ammoRemaining < 1) {
+    return {
+      state,
+      allowed: false,
+      hit: false,
+      rangePenalty: 0,
+      firingIntoMeleePenalty: 0,
+      effectiveCoverAcBonus: 0,
+      effectiveConcealmentPercent: 0,
+      pointBlankBonusApplied: false,
+      effectiveStrDamageBonus: 0,
+      totalAttackBonus: 0,
+      totalDamage: 0,
+      ammoRemainingAfter: 0,
+      weaponReturned: false,
+      rerolledMiss: false,
+      reason: 'Out of ammunition.'
+    };
+  }
+
+  const attackerData = getDnD35EntityData(state, attackerId);
+  const defenderData = getDnD35EntityData(state, defenderId);
+  const isPointBlank = options.distanceFt <= POINT_BLANK_RANGE_MAX_FT;
+  const rangedEffectTags = [
+    'ranged',
+    'attack:ranged',
+    ...(isPointBlank ? ['range:point_blank', 'point_blank'] : [])
+  ];
+  const isDesignatedOpponent = defenderData.designatedOpponentIds?.includes(attackerId) === true;
+
+  const attackerEval = evaluateDnD35eEntityDAG(state, attackerId, {
+    effectTags: rangedEffectTags
+  });
+  const defenderEval = evaluateDnD35eEntityDAG(state, defenderId, {
+    isDesignatedOpponent
+  });
+
+  if (!attackerEval || !defenderEval) {
+    return {
+      state,
+      allowed: false,
+      hit: false,
+      rangePenalty: 0,
+      firingIntoMeleePenalty: 0,
+      effectiveCoverAcBonus: 0,
+      effectiveConcealmentPercent: 0,
+      pointBlankBonusApplied: false,
+      effectiveStrDamageBonus: 0,
+      totalAttackBonus: 0,
+      totalDamage: 0,
+      ammoRemainingAfter: options.ammoRemaining ?? 0,
+      weaponReturned: false,
+      rerolledMiss: false,
+      reason: 'Failed to evaluate attacker or defender DAG.'
+    };
+  }
+
+  const feats = attackerData.feats ?? [];
+  const rules = attackerEval.ruleOverrides ?? [];
+  const hasPreciseShot =
+    feats.includes('precise_shot') ||
+    feats.includes('improved_precise_shot') ||
+    rules.some((r) => r.ruleKey === 'ignore_firing_into_melee_penalty' && r.value === true);
+  const hasImprovedPreciseShot =
+    feats.includes('improved_precise_shot') ||
+    rules.some((r) => r.ruleKey === 'ignore_less_than_total_cover_concealment' && r.value === true);
+  const deniesCover =
+    options.attackerIgnoresCover === true ||
+    hasImprovedPreciseShot ||
+    rules.some((r) => r.ruleKey === 'deny_cover_ac_bonus' && r.value === true);
+  const hasPointBlankShot = feats.includes('point_blank_shot');
+
+  const incrementsBeyondFirst = Math.floor(Math.max(0, options.distanceFt - 1) / Math.max(5, options.rangeIncrementFt));
+  const rangePenalty = incrementsBeyondFirst * RANGE_INCREMENT_PENALTY_STEP;
+  const firingIntoMeleePenalty =
+    options.targetEngagedInMelee === true && !hasPreciseShot ? FIRING_INTO_MELEE_PENALTY : 0;
+  const effectiveCoverAcBonus = deniesCover ? 0 : Math.max(0, options.coverAcBonus ?? 0);
+  const effectiveConcealmentPercent =
+    hasImprovedPreciseShot && options.isTotalConcealment !== true
+      ? 0
+      : Math.max(0, options.concealmentMissChancePercent ?? 0);
+
+  const strMod = attackerEval.dagResult.effectiveAbilityModifiers.str;
+  const dexMod = attackerEval.dagResult.effectiveAbilityModifiers.dex;
+  const baseRangedAttackBonus = attackerEval.dagResult.attackBonus - strMod + dexMod;
+  const pbsBonus = isPointBlank && hasPointBlankShot ? 1 : 0;
+  const totalAttackBonus = baseRangedAttackBonus + pbsBonus + rangePenalty + firingIntoMeleePenalty;
+
+  let effectiveStrDamageBonus = 0;
+  if (options.weaponCategory === 'thrown') {
+    effectiveStrDamageBonus = strMod;
+  } else if (options.weaponCategory === 'projectile') {
+    if (strMod < 0) {
+      effectiveStrDamageBonus = strMod;
+    } else if (options.isCompositeBow === true || options.maxStrengthBonus !== undefined) {
+      effectiveStrDamageBonus = Math.min(strMod, options.maxStrengthBonus ?? 0);
+    }
+  }
+
+  const targetAC = defenderEval.dagResult.acBreakdown.fullAC + effectiveCoverAcBonus;
+  const baseRoll = evaluateDiceExpression(options.weaponDice).total;
+  const naturalRoll =
+    options.take10OnAttackRoll === true
+      ? 10
+      : (options.forcedAttackRoll ?? Math.min(20, Math.max(1, evaluateDiceExpression('1d20').total)));
+  let finalNatRoll = naturalRoll;
+  let totalRoll = finalNatRoll + totalAttackBonus;
+  let hit =
+    options.take10OnAttackRoll === true
+      ? totalRoll >= targetAC
+      : finalNatRoll !== 1 && (finalNatRoll === 20 || totalRoll >= targetAC);
+  let rerolledMiss = false;
+
+  if (!hit && options.rerollOnMiss !== undefined) {
+    rerolledMiss = true;
+    finalNatRoll =
+      options.rerollOnMiss.forcedReroll ?? Math.min(20, Math.max(1, evaluateDiceExpression('1d20').total));
+    totalRoll = finalNatRoll + totalAttackBonus + (options.rerollOnMiss.bonusDelta ?? 0);
+    hit = finalNatRoll !== 1 && (finalNatRoll === 20 || totalRoll >= targetAC);
+  }
+
+  if (hit && effectiveConcealmentPercent > 0) {
+    const missRoll = evaluateDiceExpression('1d100').total;
+    if (missRoll <= effectiveConcealmentPercent) {
+      hit = false;
+    }
+  }
+
+  const totalDamage = hit ? Math.max(1, baseRoll + effectiveStrDamageBonus + pbsBonus) : 0;
+  let nextState = state;
+  if (hit && totalDamage > 0) {
+    const existingDmg = getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
+    const inst = {
+      amount: totalDamage,
+      sourceEntityId: attackerId,
+      tags: ['ranged', 'physical', 'piercing']
+    };
+    nextState = addComponent(nextState, defenderId, {
+      type: ComponentType.Damage,
+      instances: [...(existingDmg?.instances ?? []), inst]
+    });
+    nextState = processDnD35eDamage(nextState);
+  }
+
+  const weaponReturned = options.weaponCategory === 'thrown' && options.returning === true;
+  const ammoRemainingAfter =
+    options.ammoRemaining !== undefined
+      ? weaponReturned
+        ? options.ammoRemaining
+        : Math.max(0, options.ammoRemaining - 1)
+      : 0;
+
+  return {
+    state: nextState,
+    allowed: true,
+    hit,
+    rangePenalty,
+    firingIntoMeleePenalty,
+    effectiveCoverAcBonus,
+    effectiveConcealmentPercent,
+    pointBlankBonusApplied: isPointBlank && (hasPointBlankShot || attackerEval.dagResult.attackBonus > 0),
+    effectiveStrDamageBonus,
+    totalAttackBonus,
+    totalDamage,
+    ammoRemainingAfter,
+    weaponReturned,
+    rerolledMiss
+  };
+}
+

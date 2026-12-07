@@ -44,6 +44,7 @@ export interface DnD35ModifierTagCondition {
   readonly effectTagsNone?: ReadonlyArray<string> | undefined;
   readonly anyOf?: ReadonlyArray<DnD35ModifierTagCondition> | undefined;
   readonly allOf?: ReadonlyArray<DnD35ModifierTagCondition> | undefined;
+  readonly designatedOpponent?: boolean | undefined;
 }
 
 /** Zod schema for tag-matching conditions on declarative modifiers and effect units. */
@@ -59,7 +60,8 @@ export const DnD35ModifierTagConditionSchema: z.ZodType<DnD35ModifierTagConditio
     effectTagsAny: z.array(z.string()).optional(),
     effectTagsNone: z.array(z.string()).optional(),
     anyOf: z.array(DnD35ModifierTagConditionSchema).optional(),
-    allOf: z.array(DnD35ModifierTagConditionSchema).optional()
+    allOf: z.array(DnD35ModifierTagConditionSchema).optional(),
+    designatedOpponent: z.boolean().optional()
   })
 );
 
@@ -495,6 +497,196 @@ export const DnD35ResourcePoolDescriptorSchema = z.object({
 });
 export type DnD35ResourcePoolDescriptor = z.infer<typeof DnD35ResourcePoolDescriptorSchema>;
 
+/** Declarative creature special attack effect unit (`M220`: gaze, roar, trample, web, poison, energy drain, paralysis, swallow whole, etc.). */
+export const DnD35SpecialAttackUnitSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.enum([
+    'gaze',
+    'roar',
+    'trample',
+    'web',
+    'poison',
+    'energy_drain',
+    'paralysis',
+    'swallow_whole',
+    'constrict',
+    'rend',
+    'pounce_rake',
+    'breath_like',
+    'aura_pulse'
+  ]),
+  actionCost: z
+    .enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none'])
+    .default('standard'),
+  shape: z.enum(['single', 'cone', 'line', 'burst', 'emanation']).default('single'),
+  rangeFt: z.number().int().nonnegative().default(30),
+  saveType: z.enum(['fort', 'ref', 'will']).optional(),
+  dcBase: z.number().int().default(10),
+  dcScaling: z.enum(['half_hd', 'full_hd', 'none']).default('half_hd'),
+  dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+  saveOutcome: z.enum(['negates', 'half', 'partial']).default('negates'),
+  damageDice: z.string().optional(),
+  damageType: DnD35DamageTypeSchema.optional(),
+  conditionId: z.string().optional(),
+  conditionDurationRounds: z.number().int().positive().default(3),
+  abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+  abilityDamageDice: z.string().optional(),
+  negativeLevels: z.number().int().positive().optional(),
+  secondarySaveDelayRounds: z.number().int().positive().optional(),
+  cooldownDice: z.string().optional(),
+  usagePoolId: z.string().optional()
+});
+export type DnD35SpecialAttackUnit = z.infer<typeof DnD35SpecialAttackUnitSchema>;
+
+/** Declarative 7-kind weapon strike rider (`M220`). */
+export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('crit_gated_save'),
+    id: z.string(),
+    saveType: z.enum(['fort', 'ref', 'will']),
+    dcBase: z.number().int().default(10),
+    dcHalfHd: z.boolean().default(true),
+    dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    conditionId: z.string(),
+    durationRounds: z.number().int().positive().default(1),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('delayed_secondary_save'),
+    id: z.string(),
+    delayRounds: z.number().int().positive().default(10),
+    saveType: z.enum(['fort', 'ref', 'will']),
+    dc: z.number().int().positive(),
+    conditionId: z.string().optional(),
+    abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    damageDice: z.string().optional(),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('encounter_hit_milestone'),
+    id: z.string(),
+    hitThreshold: z.number().int().positive().default(1),
+    bonusDamageDice: z.string().optional(),
+    bonusDamageType: DnD35DamageTypeSchema.optional(),
+    conditionId: z.string().optional(),
+    durationRounds: z.number().int().positive().default(1),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('aligned_damage'),
+    id: z.string(),
+    alignmentTag: z.enum(['good', 'evil', 'lawful', 'chaotic']),
+    requiredTargetTagsAny: z.array(z.string()).default([]),
+    damageDice: z.string().default('2d6'),
+    damageType: DnD35DamageTypeSchema.default('positive'),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('per_weapon_extra_attack'),
+    id: z.string(),
+    extraAttacks: z.number().int().positive().default(1),
+    attackPenaltyAll: z.number().int().default(-2),
+    requiredWeaponTagsAny: z.array(z.string()).default([])
+  }),
+  z.object({
+    kind: z.literal('sustained_damage'),
+    id: z.string(),
+    damageDice: z.string(),
+    damageType: DnD35DamageTypeSchema,
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  }),
+  z.object({
+    kind: z.literal('dr_penetration'),
+    id: z.string(),
+    bypassTags: z.array(z.string()).min(1),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+  })
+]);
+export type DnD35WeaponStrikeRider = z.infer<typeof DnD35WeaponStrikeRiderSchema>;
+
+/** Declarative charge bonus/penalty & path turn profile (`M220`). */
+export const DnD35ChargeProfileSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  attackBonus: z.number().int().default(2),
+  acPenalty: z.number().int().default(-2),
+  damageMultiplier: z.number().int().positive().default(1),
+  damageBonus: z.number().int().default(0),
+  maxPathTurns: z.number().int().nonnegative().default(0),
+  minTurnDistanceFt: z.number().int().nonnegative().default(10)
+});
+export type DnD35ChargeProfile = z.infer<typeof DnD35ChargeProfileSchema>;
+
+/** Declarative cohort grant & ECL cap profile (`M220`). */
+export const DnD35CohortGrantProfileSchema = z.object({
+  grantsCohortAccess: z.boolean().default(true),
+  grantsFollowersAccess: z.boolean().default(false),
+  minMasterCharacterLevel: z.number().int().positive().default(6),
+  maxCohortEclBelowMaster: z.number().int().nonnegative().default(2),
+  maxActiveCohorts: z.number().int().positive().default(1),
+  allowedCreatureTypes: z.array(z.string()).optional(),
+  eclReductionForAllowedTypes: z.number().int().nonnegative().default(0),
+  cohortTag: z.string().default('cohort')
+});
+export type DnD35CohortGrantProfile = z.infer<typeof DnD35CohortGrantProfileSchema>;
+
+/** Declarative companion/familiar/psicrystal/monstrous companion/mount acquisition profile (`M220`). */
+export const DnD35CompanionAcquisitionDescriptorSchema = z.object({
+  kind: z.enum([
+    'familiar',
+    'improved_familiar',
+    'psicrystal',
+    'exalted_companion',
+    'monstrous_companion',
+    'special_mount'
+  ]),
+  allowedCompanionIds: z.array(z.string()).default([]),
+  levelPenaltyByOption: z.record(z.string(), z.number().int().nonnegative()).default({}),
+  autoGrantTemplateIds: z.array(z.string()).default([]),
+  empathyCreatureTypes: z.array(z.string()).default([])
+});
+export type DnD35CompanionAcquisitionDescriptor = z.infer<typeof DnD35CompanionAcquisitionDescriptorSchema>;
+
+/** Declarative feat-level summon ladder & Turn Undead recharge profile (`M220`). */
+export const DnD35SummonLadderDescriptorSchema = z.object({
+  poolId: z.string(),
+  usesPerDay: z.number().int().positive().default(1),
+  rechargePoolTag: z.string().optional(),
+  rechargePoolCost: z.number().int().positive().default(1),
+  durationRoundsPerLevel: z.number().int().positive().default(1),
+  tiersByMinLevel: z.array(
+    z.object({
+      minLevel: z.number().int().positive(),
+      raceId: z.string(),
+      templateId: z.string().optional()
+    })
+  )
+});
+export type DnD35SummonLadderDescriptor = z.infer<typeof DnD35SummonLadderDescriptorSchema>;
+
+/** Declarative feat-specific Handle Animal creature type / DC override (`M220`). */
+export const DnD35HandleAnimalTargetOverrideSchema = z.object({
+  allowedCreatureTypes: z.array(z.string()).min(1),
+  maxIntOverride: z.number().int().positive().default(2),
+  dcAdjustment: z.number().int().default(0)
+});
+export type DnD35HandleAnimalTargetOverride = z.infer<typeof DnD35HandleAnimalTargetOverrideSchema>;
+
+/** Declarative DMG II Teamwork Benefit descriptor (`M220`). */
+export const DnD35TeamworkBenefitDescriptorSchema = z.object({
+  benefitId: z.string(),
+  name: z.string(),
+  leaderMinSkillRanks: z.record(z.string(), z.number().int().nonnegative()).default({}),
+  leaderRequiredFeatId: z.string().optional(),
+  memberMinBab: z.number().int().nonnegative().default(0),
+  memberMinSkillRanks: z.record(z.string(), z.number().int().nonnegative()).default({}),
+  rangeFt: z.number().int().positive().default(30),
+  grantedModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+  grantedTags: z.array(z.string()).default([])
+});
+export type DnD35TeamworkBenefitDescriptor = z.infer<typeof DnD35TeamworkBenefitDescriptorSchema>;
+
 /**
  * Universal Zod schema for a named, atomic Effect Bundle (`DnD35EffectBundleSchema`).
  * Reusable across Feats, Class Features, ACFs, Domain Granted Powers, Racial Traits,
@@ -516,6 +708,7 @@ export const DnD35EffectBundleSchema = z.object({
     })
     .optional(),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+  mountModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
   grantedTags: z.array(z.string()).default([]),
   grantedFeats: z.array(z.string()).default([]),
@@ -529,6 +722,14 @@ export const DnD35EffectBundleSchema = z.object({
   damageReduction: DnD35DamageReductionSchema.optional(),
   spellResistance: z.number().int().nonnegative().optional(),
   activatedAbilities: z.array(DnD35ActivatedAbilityDescriptorSchema).default([]),
+  specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),
+  weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([]),
+  chargeProfile: DnD35ChargeProfileSchema.optional(),
+  cohortGrantProfile: DnD35CohortGrantProfileSchema.optional(),
+  companionAcquisition: DnD35CompanionAcquisitionDescriptorSchema.optional(),
+  summonEffectUnit: DnD35SummonLadderDescriptorSchema.optional(),
+  handleAnimalTargetOverride: DnD35HandleAnimalTargetOverrideSchema.optional(),
+  teamworkBenefit: DnD35TeamworkBenefitDescriptorSchema.optional(),
   smiteProfile: DnD35SmiteProfileSchema.optional(),
   resourcePool: DnD35ResourcePoolDescriptorSchema.optional()
 });
@@ -642,7 +843,13 @@ export const DnD35ClassFeatureDetailSchema = z.object({
       onBreakApplyStatusId: z.string().optional(),
       breakDurationTurns: z.number().int().positive().optional()
     })
-    .optional()
+    .optional(),
+  companionHandleAnimalBonus: z.number().int().optional(),
+  bonusTrickPool: z.array(z.string()).optional(),
+  bonusTrickCount: z.number().int().nonnegative().optional(),
+  cohortGrantProfile: DnD35CohortGrantProfileSchema.optional(),
+  specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),
+  weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([])
 });
 export type DnD35ClassFeatureDetail = z.infer<typeof DnD35ClassFeatureDetailSchema>;
 
