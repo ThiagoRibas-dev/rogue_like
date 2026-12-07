@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { EditorController } from '../../../editor/campaign_editor.ts';
 import { validateCampaign } from '../../../editor/campaign_validator.ts';
-import { revealField } from '../../../editor/validation_navigator.ts';
+import { resetValidationNavigatorState, revealField } from '../../../editor/validation_navigator.ts';
 import { splitPath, toFormPathString } from '../../../editor/validation_path.ts';
 import type { ValidationReport } from '../../../editor/validator/validator.types.ts';
 import { getRuleset } from '../../../rulesets/registry.ts';
@@ -58,6 +58,7 @@ export class EditorStore {
   public reset(): void {
     this.boundController = null;
     this.deepValidationSeq += 1;
+    resetValidationNavigatorState();
     this.snapshot = createInitialEditorSnapshot();
     this.notify();
   }

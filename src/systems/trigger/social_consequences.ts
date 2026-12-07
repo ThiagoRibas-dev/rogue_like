@@ -31,7 +31,7 @@ import { composeProceduralDialogueLine } from '../social/procedural_dialogue.ts'
 import { executeSocialAction } from '../social/social_action_executor.ts';
 import { adjustDirectedSocialAxis, getDirectedSocialAxes } from '../social/social_graph.system.ts';
 import { evaluateWitnessedDeed } from '../reputation.system.ts';
-import { performClergyAtonementRite } from '../religion.system.ts';
+import { performClergyAtonementRite } from '../religion/clergy_rites.ts';
 
 const D20_MIN_ROLL = 1;
 const D20_MAX_ROLL = 20;

@@ -2,7 +2,9 @@ import {
   BEAST_TRICK_GATE_MAX_INT,
   COMMAND_GRANULARITY_TIER_LABELS,
   COMMAND_GRANULARITY_TIER_RANK,
+  DEFAULT_COMMAND_AUTHORITY_DOMAINS,
   DEFAULT_CONSOLE_COMMAND_AUTHORITY_MATRIX,
+  DEFAULT_GAMBIT_VOCABULARY,
   GAMBIT_ACTION_LABELS,
   GAMBIT_CONDITION_LABELS,
   MAX_COMPANION_GAMBIT_SLOTS,
@@ -12,7 +14,10 @@ import { CanonicalMoodTier, RelationshipAxisKey } from '../constants/personality
 import type { Verb } from '../constants/verbs.constants.ts';
 import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
+import type { CampaignData } from '../types/campaign.types.ts';
+import type { CommandAuthorityDomainDefinition, GambitVocabularyRegistry } from '../types/campaign/vocabularies.ts';
 import type {
+  CanonicalCommandAuthorityDomain,
   CommandAuthorityDomain,
   CommandAuthorityFactContext,
   CommandAuthorityMatrixConfig,
@@ -23,6 +28,7 @@ import type {
   MountCoverMode,
   MountSaddleKind
 } from '../types/command_authority.types.ts';
+import { resolveMergedVocabulary } from '../utils/vocabulary_registry.ts';
 import {
   ComponentType,
   type CompanionStance,
@@ -315,7 +321,9 @@ export function evaluateCommandAuthorityMatrix(
     };
   }
 
-  const domains: Record<CommandAuthorityDomain, CommandGranularityTier> = {
+  const domains: Record<CanonicalCommandAuthorityDomain, CommandGranularityTier> &
+    Record<CommandAuthorityDomain, CommandGranularityTier> = {
+    ...matrix.defaultTierByDomain,
     battle: matrix.defaultTierByDomain.battle,
     work: matrix.defaultTierByDomain.work,
     schedule: matrix.defaultTierByDomain.schedule,
@@ -556,6 +564,136 @@ function buildConsoleFallbackAuthorityFacts(
   };
 }
 
+function extractCampaignFromArg<T extends object>(
+  stateOrCampaign?: Readonly<GameState> | Readonly<T>
+): Readonly<T> | undefined {
+  if (!stateOrCampaign) return undefined;
+  if ('campaign' in stateOrCampaign && 'entities' in stateOrCampaign) {
+    return (stateOrCampaign as Readonly<GameState>).campaign as unknown as Readonly<T>;
+  }
+  return stateOrCampaign as Readonly<T>;
+}
+
+/**
+ * Merges shipped Console baseline Command Authority domain definitions (`battle`, `work`, `schedule`, `mount`)
+ * with optional Campaign JSON `commandDomains`.
+ *
+ * @param stateOrCampaign Optional GameState or CampaignData containing `commandDomains`.
+ * @returns Merged domain definition dictionary.
+ */
+export function resolveCommandAuthorityDomains(
+  stateOrCampaign?: Readonly<GameState> | Readonly<Pick<CampaignData, 'commandDomains'>>
+): Readonly<Record<string, CommandAuthorityDomainDefinition>> {
+  const campaign = extractCampaignFromArg<Pick<CampaignData, 'commandDomains'>>(stateOrCampaign);
+  return resolveMergedVocabulary(DEFAULT_COMMAND_AUTHORITY_DOMAINS, undefined, campaign?.commandDomains);
+}
+
+/**
+ * Merges shipped Console baseline Gambit conditions and actions with optional Campaign JSON `gambitVocabulary`.
+ *
+ * @param stateOrCampaign Optional GameState or CampaignData containing `gambitVocabulary`.
+ * @returns Merged `GambitVocabularyRegistry`.
+ */
+export function resolveGambitVocabulary(
+  stateOrCampaign?: Readonly<GameState> | Readonly<Pick<CampaignData, 'gambitVocabulary'>>
+): GambitVocabularyRegistry {
+  const campaign = extractCampaignFromArg<Pick<CampaignData, 'gambitVocabulary'>>(stateOrCampaign);
+  return {
+    conditions: resolveMergedVocabulary(
+      DEFAULT_GAMBIT_VOCABULARY.conditions,
+      undefined,
+      campaign?.gambitVocabulary?.conditions
+    ),
+    actions: resolveMergedVocabulary(DEFAULT_GAMBIT_VOCABULARY.actions, undefined, campaign?.gambitVocabulary?.actions)
+  };
+}
+
+/**
+ * Builds an effective `CommandAuthorityMatrixConfig` by merging a base matrix (Console or Cartridge)
+ * with campaign-authored `commandDomains` and `commandAuthorityRules`.
+ *
+ * @param baseMatrix Base Console or Cartridge Command Authority Matrix.
+ * @param campaign Optional CampaignData containing `commandDomains` and `commandAuthorityRules`.
+ * @returns Merged `CommandAuthorityMatrixConfig`.
+ */
+export function resolveEffectiveCommandAuthorityMatrix(
+  baseMatrix: Readonly<CommandAuthorityMatrixConfig>,
+  campaign?: Readonly<Pick<CampaignData, 'commandDomains' | 'commandAuthorityRules'>>
+): CommandAuthorityMatrixConfig {
+  const customDomains = campaign?.commandDomains;
+  const customRules = campaign?.commandAuthorityRules;
+  if (!customDomains && (!customRules || customRules.length === 0)) {
+    return baseMatrix;
+  }
+
+  const defaultTierByDomain: Record<CanonicalCommandAuthorityDomain, CommandGranularityTier> &
+    Record<CommandAuthorityDomain, CommandGranularityTier> = {
+    ...baseMatrix.defaultTierByDomain
+  };
+  const domainEmbeddedRules: NonNullable<CampaignData['commandAuthorityRules']> = [];
+  if (customDomains) {
+    for (const [domainId, def] of Object.entries(customDomains)) {
+      defaultTierByDomain[domainId] = def.defaultTier ?? 'none';
+      if (def.rules && def.rules.length > 0) {
+        domainEmbeddedRules.push(...def.rules);
+      }
+    }
+  }
+
+  const combinedCustomRules = [...(customRules ?? []), ...domainEmbeddedRules];
+  const extraRules: CommandAuthorityMatrixRule[] = combinedCustomRules.map((r) => ({
+    id: r.id,
+    domain: r.domain,
+    tier: r.tier,
+    ...(r.provenanceTagsAny !== undefined ? { provenanceTagsAny: r.provenanceTagsAny } : {}),
+    ...(r.provenanceTagsNone !== undefined ? { provenanceTagsNone: r.provenanceTagsNone } : {}),
+    ...(r.minInt !== undefined ? { minInt: r.minInt } : {}),
+    ...(r.maxInt !== undefined ? { maxInt: r.maxInt } : {}),
+    ...(r.minLoyalty !== undefined ? { minLoyalty: r.minLoyalty } : {}),
+    ...(r.maxLoyalty !== undefined ? { maxLoyalty: r.maxLoyalty } : {}),
+    ...(r.allowedMoodTiers !== undefined ? { allowedMoodTiers: r.allowedMoodTiers } : {}),
+    ...(r.deniedMoodTiers !== undefined ? { deniedMoodTiers: r.deniedMoodTiers } : {}),
+    ...(r.requiresTrainedTricks !== undefined ? { requiresTrainedTricks: r.requiresTrainedTricks } : {}),
+    ...(r.requiresTrainedTrickIdsAny !== undefined ? { requiresTrainedTrickIdsAny: r.requiresTrainedTrickIdsAny } : {}),
+    ...(r.requiresWarTrainedMount !== undefined ? { requiresWarTrainedMount: r.requiresWarTrainedMount } : {}),
+    ...(r.unconditionalCompliance !== undefined ? { unconditionalCompliance: r.unconditionalCompliance } : {}),
+    ...(r.reasonTemplate !== undefined ? { reasonTemplate: r.reasonTemplate } : {})
+  }));
+
+  return {
+    ...baseMatrix,
+    defaultTierByDomain,
+    rules: [...extraRules, ...baseMatrix.rules]
+  };
+}
+
+function applyDomainGrantedVerbs(
+  profile: CommandAuthorityProfile,
+  campaign?: Readonly<Pick<CampaignData, 'commandDomains'>>
+): CommandAuthorityProfile {
+  const customDomains = campaign?.commandDomains;
+  if (!customDomains) return profile;
+  const extraVerbs = new Set<Verb>(profile.allowedVerbs);
+  for (const [domainId, domDef] of Object.entries(customDomains)) {
+    if (!domDef.grantedVerbsByMinTier) continue;
+    const currentTier = profile.domains[domainId] ?? domDef.defaultTier ?? 'none';
+    const currentRank = COMMAND_GRANULARITY_TIER_RANK[currentTier] ?? 0;
+    for (const [minTierKey, verbs] of Object.entries(domDef.grantedVerbsByMinTier)) {
+      const reqRank = COMMAND_GRANULARITY_TIER_RANK[minTierKey as CommandGranularityTier];
+      if (reqRank !== undefined && currentRank >= reqRank) {
+        for (const v of verbs) {
+          extraVerbs.add(v as Verb);
+        }
+      }
+    }
+  }
+  if (extraVerbs.size === profile.allowedVerbs.length) return profile;
+  return {
+    ...profile,
+    allowedVerbs: Array.from(extraVerbs)
+  };
+}
+
 /**
  * Canonical Tier 1 SPOC resolving the full multi-domain {@link CommandAuthorityProfile} (`battle`, `work`, `schedule`, `mount`)
  * that `leaderId` exercises over `targetId`. Delegates to `RulesetContract.resolveCommandAuthorityProfile?` when provided,
@@ -573,10 +711,11 @@ export function resolveActorCommandAuthorityProfile(
 ): CommandAuthorityProfile {
   const ruleset = getActiveRuleset(state);
   if (ruleset.resolveCommandAuthorityProfile) {
-    return ruleset.resolveCommandAuthorityProfile(state, leaderId, targetId);
+    return applyDomainGrantedVerbs(ruleset.resolveCommandAuthorityProfile(state, leaderId, targetId), state.campaign);
   }
   const facts = buildConsoleFallbackAuthorityFacts(state, leaderId, targetId);
-  return evaluateCommandAuthorityMatrix(facts, DEFAULT_CONSOLE_COMMAND_AUTHORITY_MATRIX);
+  const matrix = resolveEffectiveCommandAuthorityMatrix(DEFAULT_CONSOLE_COMMAND_AUTHORITY_MATRIX, state.campaign);
+  return applyDomainGrantedVerbs(evaluateCommandAuthorityMatrix(facts, matrix), state.campaign);
 }
 
 /**
@@ -848,6 +987,22 @@ export function setCompanionGambits(
       ),
       success: false
     };
+  }
+
+  const vocab = resolveGambitVocabulary(state.campaign);
+  for (const rule of gambits) {
+    if (!vocab.conditions[rule.when]) {
+      return {
+        state: addMessage(state, `Unknown Gambit condition "${rule.when}".`, MessageLogCategory.System),
+        success: false
+      };
+    }
+    if (!vocab.actions[rule.then]) {
+      return {
+        state: addMessage(state, `Unknown Gambit action "${rule.then}".`, MessageLogCategory.System),
+        success: false
+      };
+    }
   }
 
   const clamped = gambits.slice(0, MAX_COMPANION_GAMBIT_SLOTS);

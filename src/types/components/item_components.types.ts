@@ -99,6 +99,20 @@ export interface ItemOverlayEntry {
 }
 
 /**
+ * Serializable activation budget state tracking per-turn, per-day, per-week, or custom-turn charges on an item or ability (`M219`).
+ */
+export interface ActivationBudgetState {
+  readonly period: 'turn' | 'day' | 'week' | 'custom_turns';
+  readonly maxUses: number;
+  readonly usesRemaining: number;
+  readonly periodWindowIndex: number;
+  readonly lastResetTurn: number;
+  readonly periodTurns?: number | undefined;
+  readonly windowStartTurn?: number | undefined;
+  readonly nextResetTurn?: number | undefined;
+}
+
+/**
  * Component tagging an entity as an item and linking it to its ITEM_REGISTRY definition.
  * Every field here is serializable — no functions or closures.
  */
@@ -116,6 +130,7 @@ export interface ItemComponent {
   readonly combinedEffects?: ReadonlyArray<AttachedItemEffectRecord> | undefined;
   readonly itemOverlays?: ReadonlyArray<ItemOverlayEntry> | undefined;
   readonly attunedSinceDay?: number | undefined;
+  readonly activationBudget?: ActivationBudgetState | undefined;
 }
 
 /**

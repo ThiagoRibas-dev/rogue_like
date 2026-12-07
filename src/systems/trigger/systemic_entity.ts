@@ -73,7 +73,10 @@ export const systemicEntityConsequences = {
     event: GameEvent,
     consequence: Extract<ConsequenceAction, { type: 'modify_tags' }>
   ): GameState => {
-    const eId = resolveReactionTargetEntityId(event);
+    const eId =
+      resolveSpatialConsequenceTarget(state, event, consequence.targetId).entityId ??
+      consequence.entityId ??
+      resolveReactionTargetEntityId(event);
     if (eId === undefined) return state;
 
     const tagsCmp = getComponent(state, eId, ComponentType.Tags) as TagsComponent | undefined;
@@ -106,7 +109,10 @@ export const systemicEntityConsequences = {
     event: GameEvent,
     consequence: Extract<ConsequenceAction, { type: 'change_glyph' }>
   ): GameState => {
-    const eId = resolveReactionTargetEntityId(event);
+    const eId =
+      resolveSpatialConsequenceTarget(state, event, consequence.targetId).entityId ??
+      consequence.entityId ??
+      resolveReactionTargetEntityId(event);
     if (eId === undefined) return state;
 
     const rendCmp = getComponent(state, eId, ComponentType.Renderable) as RenderableComponent | undefined;

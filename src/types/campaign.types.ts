@@ -66,6 +66,17 @@ import {
 } from './campaign/settlement_demographics.ts';
 import { GenderDefinitionSchema, LifeStageTableSchema, SpeciesCompatibilityRuleSchema } from './lifecycle.types.ts';
 import { AmbitionDefinitionSchema, EndConditionDefinitionSchema } from './ending.types.ts';
+import {
+  CommandAuthorityDomainDefinitionSchema,
+  CommandAuthorityMatrixRuleSchema,
+  DeclarativeTriggerConsequenceDefinitionSchema,
+  DeclarativeTriggerPredicateDefinitionSchema,
+  FarmingVerbDefinitionSchema,
+  GambitVocabularyConfigSchema,
+  HusbandryVerbDefinitionSchema,
+  SettlementRoleDefinitionSchema,
+  StanceGroupDefinitionSchema
+} from './campaign/vocabularies.ts';
 
 // Re-export all sub-domain schemas and types for public consumption
 export * from './campaign/meta.ts';
@@ -76,6 +87,7 @@ export * from './campaign/entity.ts';
 export * from './campaign/system_content.ts';
 export * from './campaign/settlement.ts';
 export * from './campaign/settlement_demographics.ts';
+export * from './campaign/vocabularies.ts';
 export * from './lifecycle.types.ts';
 export * from './ending.types.ts';
 export * from './editor_metadata.types.ts';
@@ -100,6 +112,8 @@ export const CampaignDataSchema = z.object({
   triggers: z.record(z.string(), TriggerDefinitionSchema),
   triggerTemplates: z.record(z.string(), TriggerTemplateSchema).default({}),
   triggerBuckets: z.record(z.string(), z.array(TriggerDefinitionSchema)).optional(),
+  triggerPredicates: z.record(z.string(), DeclarativeTriggerPredicateDefinitionSchema).optional(),
+  triggerConsequences: z.record(z.string(), DeclarativeTriggerConsequenceDefinitionSchema).optional(),
   villains: z.record(z.string(), VillainArchetypeSchema),
   schemeRecipes: z.record(z.string(), SchemeRecipeSchema).default({}),
   phaseBlocks: z.record(z.string(), PhaseBlockSchema).default({}),
@@ -126,6 +140,13 @@ export const CampaignDataSchema = z.object({
   settlementCategories: z.record(z.string(), SettlementCategoryDefinitionSchema).default({}),
   demographicProfiles: z.record(z.string(), DemographicProfileDefinitionSchema).default({}),
   crops: z.record(z.string(), CropDefinitionSchema).default({}),
+  commandDomains: z.record(z.string(), CommandAuthorityDomainDefinitionSchema).optional(),
+  commandAuthorityRules: z.array(CommandAuthorityMatrixRuleSchema).optional(),
+  gambitVocabulary: GambitVocabularyConfigSchema.optional(),
+  farmingVerbs: z.record(z.string(), FarmingVerbDefinitionSchema).optional(),
+  husbandryVerbs: z.record(z.string(), HusbandryVerbDefinitionSchema).optional(),
+  settlementRoles: z.record(z.string(), SettlementRoleDefinitionSchema).optional(),
+  stanceGroups: z.record(z.string(), StanceGroupDefinitionSchema).optional(),
   stageTables: z.record(z.string(), LifeStageTableSchema).default({}),
   speciesCompatibility: z.record(z.string(), SpeciesCompatibilityRuleSchema).default({}),
   genders: z.record(z.string(), GenderDefinitionSchema).default({}),

@@ -10,10 +10,13 @@ import type { DisplacementContext, IntentAffordabilityEvaluation } from '../type
 import { processActorBreathTick } from './breath.system.ts';
 import { tickCorpseDecay } from './corpse.system.ts';
 import { processCrossingsTick } from './crossing.system.ts';
+import { processDyingAndStabilizationTick } from './death.system.ts';
 import { markDelayedBufferTurnStart } from './delayed_damage.system.ts';
+import { tickDisguiseSuspicionDecay } from './disguise.system.ts';
 import { evaluateActorAmbitions } from './ending/ambition.system.ts';
 import { evaluateCampaignEndConditions } from './ending/end_condition.system.ts';
 import { syncAnchoredFieldsForEntity } from './field.system.ts';
+import { processNaturalHealingAndBleedTick } from './healing.system.ts';
 import { processLedgerSystem } from './ledger.system.ts';
 import { processActorLightEmittersTick } from './light_emitter.system.ts';
 import { tickAIAlertnessDecay } from './sound.system.ts';
@@ -25,7 +28,7 @@ import { applyElapsedWorldHours } from './world_clock.system.ts';
 
 /**
  * Universal Tier 1 Console Actor Turn-Start lifecycle window:
- * 1. Ticks active status effects and breath/submersion counters on the actor (`processStatusEffectsTick`, `processActorBreathTick`).
+ * 1. Ticks active status effects, natural healing/bleed wounds, dying stabilization, disguise suspicion decay, and breath/submersion counters on the actor.
  * 2. Runs state stabilization to drain any damage or death consequences.
  * 3. Resets Tier 1 per-round triggered reaction quotas (`resetTriggeredReactionsForNewRound`).
  * 4. Ticks down positive AI action cooldowns.
@@ -38,9 +41,12 @@ import { applyElapsedWorldHours } from './world_clock.system.ts';
 export function runActorTurnStart(state: GameState, entityId: EntityId): GameState {
   let nextState: GameState = { ...state, activeTurnEntityId: entityId };
   nextState = processStatusEffectsTick(nextState, entityId);
+  nextState = processNaturalHealingAndBleedTick(nextState, entityId, 1);
+  nextState = processDyingAndStabilizationTick(nextState, entityId);
   nextState = processActorBreathTick(nextState, entityId);
   nextState = processActorLightEmittersTick(nextState, entityId);
   nextState = tickAIAlertnessDecay(nextState, entityId);
+  nextState = tickDisguiseSuspicionDecay(nextState, entityId, 1);
   nextState = resolveStateStabilization(nextState);
   nextState = ensureActorDecksInitialized(nextState, entityId);
   nextState = markDelayedBufferTurnStart(nextState, entityId);

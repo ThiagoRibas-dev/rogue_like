@@ -45,6 +45,7 @@ export interface DnD35ResolvedActorStats {
   readonly concealmentMissChancePercent?: number | undefined;
   readonly flankingBonus?: number | undefined;
   readonly initiativeBonus?: number | undefined;
+  readonly initiative?: number | undefined;
 }
 
 /**

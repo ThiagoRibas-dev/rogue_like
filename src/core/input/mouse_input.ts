@@ -37,6 +37,41 @@ import { getIsPlayingReplay } from '../replay.ts';
 const DEFAULT_MOUSE_VIEWPORT_COLS = 50;
 const DEFAULT_MOUSE_VIEWPORT_ROWS = 25;
 
+/** Parameters for headless-testable pointer-to-world tile coordinate resolution. */
+export interface PointerTileMappingInput {
+  readonly viewportX: number;
+  readonly viewportY: number;
+  readonly displayWidth?: number | undefined;
+  readonly displayHeight?: number | undefined;
+  readonly cameraOffset?: { readonly x: number; readonly y: number } | undefined;
+  readonly state: GameState;
+}
+
+/**
+ * Maps viewport cell coordinates `(viewportX, viewportY)` into bounded world map coordinates
+ * using explicit display dimensions (falling back to 50x25 when unbounded) and camera offset.
+ *
+ * @param input Explicit viewport coordinates, optional display dimensions, optional camera override, and state.
+ * @returns World `(mapX, mapY)` tile coordinates or `null` if out of bounds.
+ */
+export function resolvePointerWorldCoords(
+  input: PointerTileMappingInput
+): { readonly mapX: number; readonly mapY: number } | null {
+  const { viewportX, viewportY, displayWidth, displayHeight, cameraOffset, state } = input;
+  if (viewportX < 0 || viewportY < 0) return null;
+
+  const viewportW = displayWidth ?? (state.map.width > 0 ? state.map.width : DEFAULT_MOUSE_VIEWPORT_COLS);
+  const viewportH = displayHeight ?? (state.map.height > 0 ? state.map.height : DEFAULT_MOUSE_VIEWPORT_ROWS);
+  const { x: cameraX, y: cameraY } = cameraOffset ?? getCameraOffset(state, viewportW, viewportH);
+
+  const mapX = viewportX + cameraX;
+  const mapY = viewportY + cameraY;
+  const viewZ = resolveActiveViewZ(state);
+  if (!isInMapBounds(state.map, mapX, mapY, viewZ)) return null;
+
+  return { mapX, mapY };
+}
+
 /**
  * Converts a DOM MouseEvent over the display canvas into world map coordinates `(mapX, mapY)`.
  */
@@ -49,19 +84,16 @@ function resolveEventWorldCoords(
   if (!Array.isArray(pos) || pos.length < 2) return null;
   const vx = pos[0];
   const vy = pos[1];
-  if (typeof vx !== 'number' || typeof vy !== 'number' || vx < 0 || vy < 0) return null;
+  if (typeof vx !== 'number' || typeof vy !== 'number') return null;
 
   const opts = display.getOptions();
-  const viewportW = opts.width ?? (state.map.width > 0 ? state.map.width : DEFAULT_MOUSE_VIEWPORT_COLS);
-  const viewportH = opts.height ?? (state.map.height > 0 ? state.map.height : DEFAULT_MOUSE_VIEWPORT_ROWS);
-  const { x: cameraX, y: cameraY } = getCameraOffset(state, viewportW, viewportH);
-
-  const mapX = vx + cameraX;
-  const mapY = vy + cameraY;
-  const viewZ = resolveActiveViewZ(state);
-  if (!isInMapBounds(state.map, mapX, mapY, viewZ)) return null;
-
-  return { mapX, mapY };
+  return resolvePointerWorldCoords({
+    viewportX: vx,
+    viewportY: vy,
+    displayWidth: opts.width,
+    displayHeight: opts.height,
+    state
+  });
 }
 
 /**

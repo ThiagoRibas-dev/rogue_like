@@ -8,6 +8,8 @@ export interface GridNavProps<T> {
   readonly columns: number;
   readonly getKey: (item: T, index: number) => string;
   readonly renderItem: (item: T, index: number, isFocused: boolean) => ComponentChildren;
+  readonly activeIndex?: number | undefined;
+  readonly onActiveIndexChange?: ((nextIndex: number) => void) | undefined;
   readonly onActivate?: ((item: T, index: number) => void) | undefined;
   readonly onFocusItem?: ((item: T, index: number) => void) | undefined;
   readonly onInspectItem?: ((item: T, index: number) => void) | undefined;
@@ -24,6 +26,8 @@ export function GridNav<T>({
   columns,
   getKey,
   renderItem,
+  activeIndex,
+  onActiveIndexChange,
   onActivate,
   onFocusItem,
   onInspectItem,
@@ -37,7 +41,9 @@ export function GridNav<T>({
     count: items.length,
     orientation: 'grid',
     columns: safeColumns,
+    controlledIndex: activeIndex,
     onIndexChange: (nextIdx) => {
+      onActiveIndexChange?.(nextIdx);
       const buttons = gridRef.current?.querySelectorAll<HTMLElement>('[data-grid-cell="true"]');
       buttons?.[nextIdx]?.focus();
       const target = items[nextIdx];
@@ -67,6 +73,7 @@ export function GridNav<T>({
       className={className ? `ui-gridnav ${className}` : 'ui-gridnav'}
       role="grid"
       aria-label={ariaLabel}
+      data-active-index={roving.activeIndex}
       style={{ gridTemplateColumns: `repeat(${safeColumns}, minmax(0, 1fr))` }}
       onKeyDown={handleKeyDown}
     >
@@ -77,6 +84,7 @@ export function GridNav<T>({
             key={getKey(item, idx)}
             role="gridcell"
             data-grid-cell="true"
+            data-focused={isFocused ? 'true' : undefined}
             tabIndex={roving.getTabIndex(idx)}
             onFocus={() => roving.setActiveIndex(idx)}
             onClick={() => {

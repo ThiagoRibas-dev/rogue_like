@@ -1,5 +1,6 @@
 import { getComponent } from '../../core/ecs/ecs_core.ts';
 import { getTileDefAt } from '../../map/map_accessor.ts';
+import { projectActorEnvironmentContextTags } from '../../systems/environment_tags.ts';
 import { resolveAreaEnvironmentProfile } from '../../systems/world_clock.system.ts';
 import type { AreaEnvironmentType } from '../../types/campaign.types.ts';
 import {
@@ -34,6 +35,7 @@ export interface SituationalTagContext {
   readonly phaseId?: string | undefined;
   readonly lightReading?: TileLightReading | undefined;
   readonly terrainSurface?: 'solid_ground' | 'airborne' | 'swimming' | undefined;
+  readonly environmentContextTags?: ReadonlyArray<string> | undefined;
 }
 
 /** Minimum armor bonus threshold heuristic for Heavy Armor when no item tag is present. */
@@ -206,6 +208,8 @@ export function resolveEntitySituationalTagContext(
     }
   }
 
+  const environmentContextTags = projectActorEnvironmentContextTags(state, entityId);
+
   return {
     armorCategory,
     hasShield,
@@ -215,6 +219,7 @@ export function resolveEntitySituationalTagContext(
     phaseId: envProfile.clock.phaseId,
     lightReading,
     terrainSurface,
+    ...(environmentContextTags.length > 0 ? { environmentContextTags } : {}),
     ...(doctrine !== undefined ? { doctrine } : {}),
     ...(activeStatusEffectIds.length > 0 ? { activeStatusEffectIds } : {}),
     ...(activeStatusGrantedTags.length > 0 ? { activeStatusGrantedTags } : {}),

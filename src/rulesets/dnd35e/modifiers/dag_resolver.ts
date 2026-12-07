@@ -419,6 +419,7 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     speed,
     flankingBonus,
     initiativeBonus,
+    initiative: initiativeBonus,
     ...(fortificationPercent > 0 ? { fortificationPercent } : {}),
     ...(concealmentMissChancePercent > 0 ? { concealmentMissChancePercent } : {})
   };

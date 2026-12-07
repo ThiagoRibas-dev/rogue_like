@@ -4,6 +4,7 @@ import type { Verb } from '../constants/verbs.constants.ts';
 import type { CampaignData, CurrencyConfig, StatusEffectDefinition, WorldClockConfig } from './campaign.types.ts';
 import type { DemographicProfileDefinition, SettlementCategoryDefinition } from './campaign/settlement_demographics.ts';
 import type { DeityDefinition } from './campaign/social.ts';
+import type { SettlementRoleDefinition } from './campaign/vocabularies.ts';
 import type { CommandAuthorityProfile, CommandGranularityTier } from './command_authority.types.ts';
 import type {
   ActiveStatusEffect,
@@ -999,6 +1000,107 @@ export interface RulesetContract {
    * Optional hook returning all ruleset-authored `DemographicProfileDefinition`s (`M214`).
    */
   resolveAllDemographicProfiles?(state: Readonly<GameState>): Readonly<Record<string, DemographicProfileDefinition>>;
+
+  /**
+   * Optional hook evaluating whether an actor is eligible to officiate a clergy rite for `targetDeityId` (`M219`).
+   */
+  canActorOfficiateRite?(
+    state: Readonly<GameState>,
+    officiantId: EntityId,
+    targetDeityId?: string
+  ): { readonly eligible: boolean; readonly reason?: string | undefined } | undefined;
+
+  /**
+   * Optional hook resolving a contested actor-binding or summon-control check (`M219`).
+   */
+  resolveActorControlContest?(state: GameState, request: ActorControlContestRequest): ActorControlContestResult | null;
+
+  /**
+   * Optional hook resolving an actor's natural healing rate, multiplier, and bleed negation profile (`M219`).
+   */
+  resolveActorVitalityProfile?(
+    state: GameState,
+    entityId: EntityId
+  ): {
+    readonly naturalHealingPerRound: number;
+    readonly healingRateMultiplier: number;
+    readonly negateBleed: boolean;
+    readonly sourcePaths: ReadonlyArray<string>;
+  };
+
+  /**
+   * Optional hook evaluating an actor's downed/dying vs dead state when HP drops to `<= 0` (`M219`).
+   */
+  evaluateActorDownedState?(
+    state: Readonly<GameState>,
+    victimId: EntityId,
+    newHp: number,
+    killerId?: EntityId,
+    causeOfDeath?: string
+  ): {
+    readonly vitalityState: 'alive' | 'dying' | 'stable' | 'dead';
+    readonly isDead: boolean;
+    readonly deathThresholdHp: number;
+  };
+
+  /**
+   * Optional hook resolving a dying actor's per-round stabilization check (`M219`).
+   */
+  evaluateActorStabilizationTick?(
+    state: GameState,
+    entityId: EntityId
+  ): {
+    readonly state: GameState;
+    readonly outcome?: 'stabilized' | 'bleeding' | 'dead' | undefined;
+    readonly stabilized?: boolean | undefined;
+    readonly died?: boolean | undefined;
+    readonly hpDelta?: number | undefined;
+    readonly message?: string | undefined;
+  };
+
+  /**
+   * Optional hook returning an actor's current carried weight and maximum carry weight limit in pounds (`M219`).
+   */
+  resolveActorCarryWeightLimitLbs?(
+    state: Readonly<GameState>,
+    entityId: EntityId
+  ): { readonly currentWeightLbs: number; readonly maxWeightLbs: number } | undefined;
+
+  /**
+   * Optional hook returning an actor's breath-holding and suffocation damage profile (`M219`).
+   */
+  resolveActorBreathProfile?(
+    state: Readonly<GameState>,
+    entityId: EntityId
+  ):
+    | {
+        readonly maxBreathTurns?: number | undefined;
+        readonly suffocationDamage?: number | undefined;
+        readonly immuneToDrowning?: boolean | undefined;
+      }
+    | undefined;
+
+  /**
+   * Optional hook providing ruleset-specific settlement civic role definitions (`M219`).
+   */
+  getSettlementRoleDefinitions?(campaign: Readonly<CampaignData>): Readonly<Record<string, SettlementRoleDefinition>>;
+}
+
+/** Input payload passed to `RulesetContract.resolveActorControlContest` (`M219`). */
+export interface ActorControlContestRequest {
+  readonly controllerId: EntityId;
+  readonly targetEntityId: EntityId;
+  readonly sourceName: string;
+  readonly effectId: string;
+  readonly linkKind: 'summon' | 'companion' | 'controlled_target';
+  readonly controlDifficulty?: number | undefined;
+}
+
+/** Outcome returned by `RulesetContract.resolveActorControlContest` (`M219`). */
+export interface ActorControlContestResult {
+  readonly controlled: boolean;
+  readonly durationTurns?: number | undefined;
+  readonly reason?: string | undefined;
 }
 
 /** Cartridge-resolved biological reproduction parameters (`RulesetContract.resolveReproductionParams`). */

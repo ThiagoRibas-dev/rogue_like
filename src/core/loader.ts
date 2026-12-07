@@ -82,7 +82,16 @@ const MOD_OPTIONAL_CAMPAIGN_FILES: ReadonlyArray<readonly [keyof CampaignData, s
   ['endConditions', 'end_conditions.json'],
   ['settlementCategories', 'settlement_categories.json'],
   ['demographicProfiles', 'demographic_profiles.json'],
-  ['worldEvents', 'world_events.json']
+  ['worldEvents', 'world_events.json'],
+  ['triggerPredicates', 'trigger_predicates.json'],
+  ['triggerConsequences', 'trigger_consequences.json'],
+  ['commandDomains', 'command_domains.json'],
+  ['commandAuthorityRules', 'command_authority_rules.json'],
+  ['gambitVocabulary', 'gambit_vocabulary.json'],
+  ['farmingVerbs', 'farming_verbs.json'],
+  ['husbandryVerbs', 'husbandry_verbs.json'],
+  ['settlementRoles', 'settlement_roles.json'],
+  ['stanceGroups', 'stance_groups.json']
 ];
 
 /**
@@ -142,17 +151,14 @@ export function normalizeInstalledCampaignData(installedCampaign: CampaignData):
     genders: installedCampaign.genders ?? {},
     ambitions: installedCampaign.ambitions ?? {},
     endConditions: installedCampaign.endConditions ?? {},
-    triggerBuckets: buildTriggerBuckets(installedCampaign.triggers)
+    triggerBuckets: buildTriggerBuckets(installedCampaign.triggers ?? {})
   };
   const parsedInstalled = CampaignDataSchema.safeParse(normalizedInput);
   if (parsedInstalled.success) {
     return parsedInstalled.data;
   }
-  console.warn(
-    `Installed campaign "${installedCampaign.manifest.name}" failed strict schema validation; using normalized fallback.`,
-    parsedInstalled.error
-  );
-  return normalizedInput;
+  const campaignLabel = installedCampaign.manifest?.id ?? installedCampaign.manifest?.name ?? 'unknown';
+  throw new Error(`Failed to validate installed campaign "${campaignLabel}": ${parsedInstalled.error.message}`);
 }
 
 async function loadSparseDiskMod(
@@ -503,6 +509,15 @@ async function loadCampaignWithChain(
     }
 
     const campaignData = result.data;
+
+    const duplicateReligionDeityIds = Object.keys(campaignData.rules.religion?.deityTenets ?? {}).filter(
+      (deityId) => campaignData.deities?.[deityId] !== undefined
+    );
+    if (duplicateReligionDeityIds.length > 0) {
+      throw new Error(
+        `Invalid religion declarations in campaign ${campaignId}: duplicate deity IDs in both deities.json and rules.religion.deityTenets (${duplicateReligionDeityIds.join(', ')})`
+      );
+    }
 
     if (campaignData.manifest.schemaVersion !== CURRENT_SCHEMA_VERSION) {
       console.warn(

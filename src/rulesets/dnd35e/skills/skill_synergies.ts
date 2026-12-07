@@ -265,7 +265,8 @@ export function resolveActorSkillsSnapshot(
       acpApplied,
       modifierBreakdown,
       miscModifier,
-      totalModifier
+      totalModifier,
+      totalBonus: totalModifier
     };
   }
 

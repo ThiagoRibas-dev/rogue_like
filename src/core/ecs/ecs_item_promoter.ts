@@ -1,3 +1,4 @@
+import { resolveStructuralMaterialDurability } from '../../constants/structural_materials.constants.ts';
 import {
   ComponentType,
   type PositionComponent,
@@ -10,6 +11,20 @@ import {
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { rng } from '../rng.ts';
 import { addComponent, createEntity, getComponent } from './ecs_core.ts';
+
+/**
+ * Domain error thrown when `promoteEntity` is invoked with no matching or fallback
+ * `CampaignData.identityGeneration` table (`M219`).
+ */
+export class MissingIdentityGenerationTableError extends Error {
+  public readonly templateId: string;
+
+  public constructor(templateId: string) {
+    super(`Cannot promote entity (template '${templateId}'): campaign.identityGeneration has no tables configured.`);
+    this.name = 'MissingIdentityGenerationTableError';
+    this.templateId = templateId;
+  }
+}
 
 /**
  * Spawns an item entity on the map from an ITEM_REGISTRY definition.
@@ -53,48 +68,13 @@ export function spawnItem(state: GameState, itemId: string, x: number, y: number
 
   if (def.structural) {
     const s = def.structural;
-    const defaultHardnessByMaterial: Readonly<Record<string, number>> = {
-      paper: 0,
-      cloth: 0,
-      rope: 0,
-      glass: 1,
-      ice: 0,
-      leather: 2,
-      hide: 2,
-      wood: 5,
-      darkwood: 5,
-      stone: 8,
-      iron: 10,
-      steel: 10,
-      cold_iron: 10,
-      alchemical_silver: 8,
-      silver: 8,
-      mithral: 15,
-      adamantine: 20
-    };
-    const defaultHpPerInchByMaterial: Readonly<Record<string, number>> = {
-      paper: 2,
-      cloth: 2,
-      rope: 2,
-      glass: 1,
-      ice: 3,
-      leather: 5,
-      hide: 5,
-      wood: 10,
-      darkwood: 10,
-      stone: 15,
-      iron: 30,
-      steel: 30,
-      cold_iron: 30,
-      alchemical_silver: 10,
-      silver: 10,
-      mithral: 30,
-      adamantine: 40
-    };
-    const computedMaxHp =
-      s.maxHp ?? Math.max(1, Math.round(s.thicknessInches * (defaultHpPerInchByMaterial[s.materialId] ?? 10)));
+    const { hardness: computedHardness, maxHp: computedMaxHp } = resolveStructuralMaterialDurability(
+      s.materialId,
+      s.thicknessInches,
+      s.hardnessOverride,
+      s.maxHp
+    );
     const computedHp = s.isRuined === true ? 0 : (s.hp ?? computedMaxHp);
-    const computedHardness = s.hardnessOverride ?? defaultHardnessByMaterial[s.materialId] ?? 5;
     const magicProps = def.magicalProperties as { readonly enhancementBonus?: number | undefined } | undefined;
     nextState = addComponent(nextState, entityId, {
       type: ComponentType.Structural,
@@ -144,12 +124,15 @@ export function promoteEntity(state: GameState, entityId: EntityId): GameState {
       table = state.campaign.identityGeneration[keys[0]!]!;
     }
   }
+  if (!table) {
+    throw new MissingIdentityGenerationTableError(templateId);
+  }
 
-  const name = table && table.firstNames.length > 0 ? (rng.getItem(table.firstNames) ?? 'Gruk') : 'Gruk';
-  const title = table && table.titles.length > 0 ? (rng.getItem(table.titles) ?? 'the Unknown') : 'the Unknown';
+  const name = table.firstNames.length > 0 ? (rng.getItem(table.firstNames) ?? 'Gruk') : 'Gruk';
+  const title = table.titles.length > 0 ? (rng.getItem(table.titles) ?? 'the Unknown') : 'the Unknown';
   const mannerism =
-    table && table.mannerisms.length > 0 ? (rng.getItem(table.mannerisms) ?? 'stares blankly') : 'stares blankly';
-  const color = table && table.colors && table.colors.length > 0 ? rng.getItem(table.colors) : undefined;
+    table.mannerisms.length > 0 ? (rng.getItem(table.mannerisms) ?? 'stares blankly') : 'stares blankly';
+  const color = table.colors && table.colors.length > 0 ? rng.getItem(table.colors) : undefined;
 
   const identity: IdentityComponent = {
     type: ComponentType.Identity,

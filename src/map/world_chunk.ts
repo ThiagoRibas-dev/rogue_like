@@ -4,6 +4,7 @@ import {
   DEFAULT_CHUNK_SIZE,
   MAX_CHUNK_SIZE,
   MIN_CHUNK_SIZE,
+  MIN_SUPPORTED_WORLD_CHUNK_BINARY_VERSION,
   WORLD_CHUNK_BINARY_MAGIC,
   WORLD_CHUNK_BINARY_VERSION,
   WORLD_CHUNK_BYTES_PER_CELL,
@@ -114,34 +115,19 @@ export function serializeWorldChunkToBuffer(chunk: WorldChunk): ArrayBuffer {
   return buffer;
 }
 
-/**
- * Decodes a binary `ArrayBuffer` produced by {@link serializeWorldChunkToBuffer} into an isolated `WorldChunk`.
- *
- * @param buffer Serialized chunk ArrayBuffer.
- * @returns Decoded `WorldChunk` owning fresh `TypedArray` planes.
- */
-export function deserializeWorldChunkFromBuffer(buffer: ArrayBuffer): WorldChunk {
-  if (buffer.byteLength < WORLD_CHUNK_HEADER_BYTES) {
-    throw new Error(`Invalid WorldChunk buffer length: ${buffer.byteLength}`);
-  }
-  const view = new DataView(buffer);
-  const magic = view.getUint32(WORLD_CHUNK_HDR_OFFSET_MAGIC, true);
-  if (magic !== WORLD_CHUNK_BINARY_MAGIC) {
-    throw new Error(`Invalid WorldChunk magic header: 0x${magic.toString(16)}`);
-  }
-  const version = view.getUint16(WORLD_CHUNK_HDR_OFFSET_VERSION, true);
-  if (version !== WORLD_CHUNK_BINARY_VERSION) {
-    throw new Error(`Unsupported WorldChunk binary version: ${version}`);
-  }
+type WorldChunkBinaryDecoder = (buffer: ArrayBuffer, view: DataView, version: number) => WorldChunk;
 
+function decodeStandardSoAWorldChunkPlanes(buffer: ArrayBuffer, view: DataView, version: number): WorldChunk {
   const size = view.getUint16(WORLD_CHUNK_HDR_OFFSET_SIZE, true);
   if (size < MIN_CHUNK_SIZE || size > MAX_CHUNK_SIZE) {
     throw new Error(`Out-of-bounds WorldChunk size: ${size}`);
   }
   const cellCount = size * size;
   const expectedBytes = WORLD_CHUNK_HEADER_BYTES + cellCount * WORLD_CHUNK_BYTES_PER_CELL;
-  if (buffer.byteLength < expectedBytes) {
-    throw new Error(`Truncated WorldChunk buffer: got ${buffer.byteLength}, expected ${expectedBytes}`);
+  if (buffer.byteLength !== expectedBytes) {
+    throw new Error(
+      `Mismatched WorldChunk plane layout for binary v${version}: got ${buffer.byteLength} bytes, expected ${expectedBytes}`
+    );
   }
 
   const cx = view.getInt32(WORLD_CHUNK_HDR_OFFSET_CX, true);
@@ -177,4 +163,40 @@ export function deserializeWorldChunkFromBuffer(buffer: ArrayBuffer): WorldChunk
     dirtyFlags,
     lastSimulatedTurn
   };
+}
+
+/**
+ * Explicit migration and decoder table keyed by supported `WorldChunk` binary format version.
+ * Legacy v1 shares the 32-byte header and 6 SoA planes promoted directly to v2 `WorldChunk`.
+ */
+const WORLD_CHUNK_MIGRATIONS: Readonly<Record<number, WorldChunkBinaryDecoder>> = {
+  1: (buffer, view, version) => decodeStandardSoAWorldChunkPlanes(buffer, view, version),
+  [WORLD_CHUNK_BINARY_VERSION]: decodeStandardSoAWorldChunkPlanes
+};
+
+/**
+ * Decodes a binary `ArrayBuffer` produced by {@link serializeWorldChunkToBuffer} into an isolated `WorldChunk`,
+ * applying registered migrations for supported legacy binary versions and rejecting unversioned or mismatched buffers.
+ *
+ * @param buffer Serialized chunk ArrayBuffer.
+ * @returns Decoded `WorldChunk` owning fresh `TypedArray` planes.
+ */
+export function deserializeWorldChunkFromBuffer(buffer: ArrayBuffer): WorldChunk {
+  if (buffer.byteLength < WORLD_CHUNK_HEADER_BYTES) {
+    throw new Error(`Invalid WorldChunk buffer length: ${buffer.byteLength}`);
+  }
+  const view = new DataView(buffer);
+  const magic = view.getUint32(WORLD_CHUNK_HDR_OFFSET_MAGIC, true);
+  if (magic !== WORLD_CHUNK_BINARY_MAGIC) {
+    throw new Error(`Invalid WorldChunk magic header: 0x${magic.toString(16)}`);
+  }
+  const version = view.getUint16(WORLD_CHUNK_HDR_OFFSET_VERSION, true);
+  if (version < MIN_SUPPORTED_WORLD_CHUNK_BINARY_VERSION || version > WORLD_CHUNK_BINARY_VERSION) {
+    throw new Error(`Unsupported WorldChunk binary version: ${version}`);
+  }
+  const decoder = WORLD_CHUNK_MIGRATIONS[version];
+  if (!decoder) {
+    throw new Error(`Unsupported WorldChunk binary version: ${version}`);
+  }
+  return decoder(buffer, view, version);
 }

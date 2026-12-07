@@ -23,9 +23,10 @@ import {
   DEITY_OFFERING_VALUE_DIVISOR,
   DEITY_OFFERING_VALUE_MAX_BONUS
 } from '../constants/social.constants.ts';
-import { addComponent, getComponent, removeEntity } from '../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, queryEntities, removeEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
+import type { CampaignData } from '../types/campaign.types.ts';
 import type { DeityDefinition, DeityFavorTierBoon } from '../types/campaign/social.ts';
 import {
   ComponentType,
@@ -37,11 +38,19 @@ import {
   type TagsComponent,
   type TemplateComponent
 } from '../types/components.types.ts';
+import { GameEventType, type GameEvent } from '../types/events.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { DeedEvaluationPayload } from '../types/ruleset.types.ts';
 import type { ConsequenceAction } from '../types/trigger.types.ts';
-import { atoneInvariantTrack, getActorInvariantTracks } from './invariant_track.system.ts';
+import { processDamageSystem } from './damage.system.ts';
+import { processDeathSystem } from './death.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
+import {
+  canActorOfficiateRite,
+  isActorClergy,
+  performClergyAtonementRite,
+  type RiteOfficiantEligibilityResult
+} from './religion/clergy_rites.ts';
 import { evaluateWitnessedDeed } from './reputation.system.ts';
 import { evaluateDeedReactionRules } from './social/deed_reaction.ts';
 import {
@@ -55,18 +64,13 @@ import {
   evaluateItemTagAffinity,
   type ItemAffinityTier
 } from './social/tag_affinity.ts';
-import { applyStatusEffect } from './status-effect.system.ts';
-import { applyHealAndCureConsequence } from './trigger/systemic.ts';
+import { executeConsequenceAction } from './trigger/consequence_executor.ts';
+
+export { canActorOfficiateRite, isActorClergy, performClergyAtonementRite, type RiteOfficiantEligibilityResult };
 
 /** Qualitative diegetic tier describing an actor's standing with their patron deity. */
 export type DeityFavorTier = 'anathema' | 'disfavored' | 'neutral' | 'favored' | 'chosen';
 
-const FALLBACK_DEFAULT_TABOO_DEED_TAGS: ReadonlyArray<string> = [DEED_TAG.Desecration, DEED_TAG.OathBreach];
-const FALLBACK_DEFAULT_VIRTUE_DEED_TAGS: ReadonlyArray<string> = [
-  DEED_TAG.Charity,
-  DEED_TAG.Atonement,
-  DEED_TAG.ProtectInnocent
-];
 const DEFAULT_VIRTUE_FAVOR_BONUS = 10;
 
 /**
@@ -184,35 +188,63 @@ export function emitDeityWhisper(
 function executeReligionConsequences(
   state: GameState,
   actorId: EntityId,
-  consequences: ReadonlyArray<ConsequenceAction>
+  consequences: ReadonlyArray<ConsequenceAction>,
+  options?: { readonly nonlethalRebuke?: boolean | undefined }
 ): GameState {
   if (consequences.length === 0) return state;
   let nextState = state;
+  const nonlethalDamage = options?.nonlethalRebuke === true;
+  const syntheticEvent: GameEvent = {
+    type: GameEventType.WorldEventFired,
+    entityId: actorId,
+    summary: 'Divine intervention'
+  };
 
   for (const cons of consequences) {
-    switch (cons.type) {
-      case 'heal': {
-        nextState = applyHealAndCureConsequence(nextState, actorId, cons);
-        break;
+    if (cons.type === 'damage' && nonlethalDamage) {
+      const fighter = getComponent(nextState, actorId, ComponentType.Fighter) as FighterComponent | undefined;
+      if (fighter) {
+        const dmgAmount = Math.max(0, Math.trunc(cons.amount));
+        nextState = addComponent(nextState, actorId, {
+          ...fighter,
+          hp: Math.max(1, fighter.hp - dmgAmount)
+        });
       }
-      case 'damage': {
-        const fighter = getComponent(nextState, actorId, ComponentType.Fighter) as FighterComponent | undefined;
-        if (fighter) {
-          const dmgAmount = Math.max(0, Math.trunc(cons.amount));
-          nextState = addComponent(nextState, actorId, {
-            ...fighter,
-            hp: Math.max(1, fighter.hp - dmgAmount)
-          });
-        }
-        break;
-      }
-      case 'apply_status': {
-        nextState = applyStatusEffect(nextState, actorId, cons.statusId, cons.duration ?? 20);
-        break;
-      }
-      default:
-        break;
+      continue;
     }
+    if (cons.type === 'damage_area' && nonlethalDamage) {
+      const radius = cons.radius ?? 1;
+      const dmgAmount = Math.max(0, Math.trunc(cons.amount ?? 0));
+      const actorPos = getComponent(nextState, actorId, ComponentType.Position);
+      if (actorPos && dmgAmount > 0) {
+        for (const id of nextState.entities) {
+          const fighter = getComponent(nextState, id, ComponentType.Fighter) as FighterComponent | undefined;
+          const pos = getComponent(nextState, id, ComponentType.Position);
+          if (!fighter || !pos) continue;
+          const dist = Math.hypot(pos.x - actorPos.x, pos.y - actorPos.y);
+          if (dist <= radius) {
+            nextState = addComponent(nextState, id, {
+              ...fighter,
+              hp: Math.max(1, fighter.hp - dmgAmount)
+            });
+          }
+        }
+      }
+      continue;
+    }
+    const injectedCons: ConsequenceAction = {
+      ...cons,
+      ...('targetId' in cons && (cons.targetId === undefined || cons.targetId === 'player' || cons.targetId === 'self')
+        ? { targetId: String(actorId) }
+        : {}),
+      entityId: cons.entityId ?? actorId,
+      _playerEntityId: cons._playerEntityId ?? actorId
+    };
+    nextState = executeConsequenceAction(nextState, syntheticEvent, injectedCons);
+  }
+  if (queryEntities(nextState, [ComponentType.Damage]).length > 0) {
+    nextState = processDamageSystem(nextState);
+    nextState = processDeathSystem(nextState);
   }
   return nextState;
 }
@@ -1016,7 +1048,12 @@ export function offerAtAltarOrShrine(
         evaluatingDeity?.prayerInterventions?.anathemaRebuke &&
         evaluatingDeity.prayerInterventions.anathemaRebuke.length > 0
       ) {
-        nextState = executeReligionConsequences(nextState, actorId, evaluatingDeity.prayerInterventions.anathemaRebuke);
+        nextState = executeReligionConsequences(
+          nextState,
+          actorId,
+          evaluatingDeity.prayerInterventions.anathemaRebuke,
+          { nonlethalRebuke: evaluatingDeity.prayerInterventions.nonlethalRebuke !== false }
+        );
       }
       const tabooHook = getActiveRuleset(nextState)?.onActorInvariantStateChanged;
       if (tabooHook) {
@@ -1165,7 +1202,9 @@ export function prayAtAltarOrShrine(
         `The altar of ${altarDeity?.name ?? altarDeityId} recoils from a follower of ${patronDeity?.name ?? existing.deityOrPatronId}!`
       ).state;
       if (altarDeity?.prayerInterventions?.anathemaRebuke && altarDeity.prayerInterventions.anathemaRebuke.length > 0) {
-        nextState = executeReligionConsequences(nextState, actorId, altarDeity.prayerInterventions.anathemaRebuke);
+        nextState = executeReligionConsequences(nextState, actorId, altarDeity.prayerInterventions.anathemaRebuke, {
+          nonlethalRebuke: altarDeity.prayerInterventions.nonlethalRebuke !== false
+        });
       }
       return { state: nextState, success: false, intervened: true };
     }
@@ -1219,7 +1258,9 @@ export function prayAtAltarOrShrine(
       `${deityLabel} rejects your prayer in cold fury! Seek a priest of the faith for formal Atonement.`
     ).state;
     if (deityDef?.prayerInterventions?.anathemaRebuke && deityDef.prayerInterventions.anathemaRebuke.length > 0) {
-      nextState = executeReligionConsequences(nextState, actorId, deityDef.prayerInterventions.anathemaRebuke);
+      nextState = executeReligionConsequences(nextState, actorId, deityDef.prayerInterventions.anathemaRebuke, {
+        nonlethalRebuke: deityDef.prayerInterventions.nonlethalRebuke !== false
+      });
     }
     return { state: nextState, success: false, intervened: true };
   }
@@ -1246,7 +1287,7 @@ export function prayAtAltarOrShrine(
         : undefined;
 
   if (offCooldown && aidConsequences && aidConsequences.length > 0) {
-    nextState = executeReligionConsequences(nextState, actorId, aidConsequences);
+    nextState = executeReligionConsequences(nextState, actorId, aidConsequences, { nonlethalRebuke: false });
     const relAfterAid = getComponent(nextState, actorId, ComponentType.Religion) as ReligionComponent | undefined;
     if (relAfterAid) {
       nextState = addComponent(nextState, actorId, {
@@ -1274,6 +1315,165 @@ export function prayAtAltarOrShrine(
     `${actorName} offers a quiet prayer at the sacred shrine of ${deityLabel}.`
   ).state;
   return { state: nextState, success: true, intervened: false };
+}
+
+/** Normalized canonical tenet resolution returned by {@link resolveCanonicalDeityTenets}. */
+export interface CanonicalDeityTenets {
+  readonly deityId: string;
+  readonly source: 'deity_registry' | 'legacy_rules_adapter';
+  readonly tabooDeedTags: ReadonlyArray<string>;
+  readonly virtueDeedTags: ReadonlyArray<string>;
+  readonly penancePerTaboo: number;
+  readonly favorPerVirtue: number;
+}
+
+/**
+ * Resolves canonical deity tenets from either `DeityDefinition` (`campaign.deities` / cartridge)
+ * or the deprecated legacy `campaign.rules.religion.deityTenets` adapter (`M219`).
+ */
+export function resolveCanonicalDeityTenets(
+  state: Readonly<GameState>,
+  deityId: string | undefined
+): CanonicalDeityTenets | undefined {
+  if (!deityId) return undefined;
+  const deityDef = resolveDeityDefinition(state, deityId);
+  if (deityDef) {
+    const tabooDeedTags: string[] = [];
+    const virtueDeedTags: string[] = [];
+    let penancePerTaboo = DEFAULT_TABOO_PENANCE_DEBT;
+    let favorPerVirtue = DEFAULT_VIRTUE_FAVOR_BONUS;
+
+    for (const rule of deityDef.deedReactionRules) {
+      if (rule.penanceAdded > 0 || rule.favorDelta < 0) {
+        tabooDeedTags.push(...rule.deedTagsAny, ...rule.deedTagsAll);
+        if (rule.penanceAdded > 0) penancePerTaboo = rule.penanceAdded;
+      } else if (rule.favorDelta > 0) {
+        virtueDeedTags.push(...rule.deedTagsAny, ...rule.deedTagsAll);
+        favorPerVirtue = rule.favorDelta;
+      }
+    }
+
+    return {
+      deityId,
+      source: 'deity_registry',
+      tabooDeedTags: Array.from(new Set(tabooDeedTags)),
+      virtueDeedTags: Array.from(new Set(virtueDeedTags)),
+      penancePerTaboo,
+      favorPerVirtue
+    };
+  }
+
+  const religionRules = state.campaign?.rules?.religion;
+  const legacyProfile = religionRules?.deityTenets?.[deityId];
+  if (!legacyProfile) return undefined;
+
+  return {
+    deityId,
+    source: 'legacy_rules_adapter',
+    tabooDeedTags: Array.from(
+      new Set([...(religionRules?.defaultTabooDeedTags ?? []), ...(legacyProfile.tabooDeedTags ?? [])])
+    ),
+    virtueDeedTags: Array.from(
+      new Set([...(religionRules?.defaultVirtueDeedTags ?? []), ...(legacyProfile.virtueDeedTags ?? [])])
+    ),
+    penancePerTaboo: legacyProfile.penancePerTaboo ?? DEFAULT_TABOO_PENANCE_DEBT,
+    favorPerVirtue: legacyProfile.favorPerVirtue ?? DEFAULT_VIRTUE_FAVOR_BONUS
+  };
+}
+
+/**
+ * Pure migration helper converting legacy `campaign.rules.religion.deityTenets` entries into canonical
+ * `campaign.deities` (`DeityDefinition`) entries with identical `DeedReactionRule` behavior (`M219`).
+ */
+export function migrateLegacyDeityTenetsToRegistry(campaign: CampaignData): CampaignData {
+  const religionRules = campaign.rules?.religion;
+  const legacyTenets = religionRules?.deityTenets ?? {};
+  const legacyEntries = Object.entries(legacyTenets);
+  if (legacyEntries.length === 0) return campaign;
+
+  const defaultTaboos = religionRules?.defaultTabooDeedTags ?? [];
+  const defaultVirtues = religionRules?.defaultVirtueDeedTags ?? [];
+  const nextDeities: Record<string, DeityDefinition> = { ...(campaign.deities ?? {}) };
+
+  for (const [deityId, profile] of legacyEntries) {
+    if (nextDeities[deityId]) continue;
+    const tabooTags = Array.from(new Set([...defaultTaboos, ...(profile.tabooDeedTags ?? [])]));
+    const virtueTags = Array.from(new Set([...defaultVirtues, ...(profile.virtueDeedTags ?? [])]));
+    const penancePerTaboo = profile.penancePerTaboo ?? DEFAULT_TABOO_PENANCE_DEBT;
+    const favorPerVirtue = profile.favorPerVirtue ?? DEFAULT_VIRTUE_FAVOR_BONUS;
+
+    const deedReactionRules: DeityDefinition['deedReactionRules'] = [];
+    for (const tTag of tabooTags) {
+      deedReactionRules.push({
+        id: tTag,
+        polarity: 'anathema',
+        severity: 'moderate',
+        deedTagsAny: [tTag],
+        deedTagsAll: [],
+        effectTagsAny: [],
+        targetTagsAny: [],
+        targetTagsAll: [],
+        targetTagsNone: [],
+        opinionDelta: 0,
+        standingDelta: 0,
+        fameDelta: 0,
+        infamyDelta: 0,
+        favorDelta: DEFAULT_TABOO_FAVOR_PENALTY,
+        penanceAdded: penancePerTaboo,
+        addsPersonalGrudge: false
+      });
+    }
+    for (const vTag of virtueTags) {
+      deedReactionRules.push({
+        id: `virtue_${vTag}`,
+        polarity: 'edict',
+        severity: 'moderate',
+        deedTagsAny: [vTag],
+        deedTagsAll: [],
+        effectTagsAny: [],
+        targetTagsAny: [],
+        targetTagsAll: [],
+        targetTagsNone: [],
+        opinionDelta: 0,
+        standingDelta: 0,
+        fameDelta: 0,
+        infamyDelta: 0,
+        favorDelta: favorPerVirtue,
+        penanceAdded: 0,
+        addsPersonalGrudge: false
+      });
+    }
+
+    nextDeities[deityId] = {
+      id: deityId,
+      name: deityId,
+      patronKind: 'deity',
+      domains: [],
+      tagAffinities: {},
+      tabooTags: [],
+      acceptUnmatchedOfferings: true,
+      offeringValueWeight: 1,
+      deedReactionRules,
+      favorTierBoons: {},
+      whisperSnippets: []
+    };
+  }
+
+  return {
+    ...campaign,
+    deities: nextDeities,
+    rules: {
+      ...campaign.rules,
+      ...(religionRules
+        ? {
+            religion: {
+              ...religionRules,
+              deityTenets: {}
+            }
+          }
+        : {})
+    }
+  };
 }
 
 /**
@@ -1439,164 +1639,35 @@ export function evaluateDeedAgainstActorReligion(state: GameState, deed: DeedEva
     }
   }
 
-  // Fallback to legacy campaign.rules.religion.deityTenets when no DeityDefinition is registered
-  const religionRules = nextState.campaign?.rules?.religion;
-  const deityProfile = religionRules?.deityTenets?.[religion.deityOrPatronId];
-  const tabooTags = new Set<string>([
-    ...(religionRules?.defaultTabooDeedTags ?? FALLBACK_DEFAULT_TABOO_DEED_TAGS),
-    ...(deityProfile?.tabooDeedTags ?? [])
-  ]);
-  const virtueTags = new Set<string>([
-    ...(religionRules?.defaultVirtueDeedTags ?? FALLBACK_DEFAULT_VIRTUE_DEED_TAGS),
-    ...(deityProfile?.virtueDeedTags ?? [])
-  ]);
-  const penancePerTaboo = deityProfile?.penancePerTaboo ?? DEFAULT_TABOO_PENANCE_DEBT;
-  const favorPerVirtue = deityProfile?.favorPerVirtue ?? DEFAULT_VIRTUE_FAVOR_BONUS;
+  // Fallback to legacy campaign.rules.religion.deityTenets ONLY when explicitly declared for this deity
+  const canonicalTenets = resolveCanonicalDeityTenets(nextState, religion.deityOrPatronId);
+  if (canonicalTenets && canonicalTenets.source === 'legacy_rules_adapter') {
+    const tabooTags = new Set<string>(canonicalTenets.tabooDeedTags);
+    const virtueTags = new Set<string>(canonicalTenets.virtueDeedTags);
+    const penancePerTaboo = canonicalTenets.penancePerTaboo;
+    const favorPerVirtue = canonicalTenets.favorPerVirtue;
 
-  let appliedDeclarativeVirtue = false;
-  for (const tag of deed.deedTags) {
-    if (tabooTags.has(tag) && !recordedTaboos.has(tag)) {
-      recordedTaboos.add(tag);
-      nextState = recordTabooViolation(nextState, deed.actorId, tag, penancePerTaboo, religion.deityOrPatronId);
-    } else if (
-      virtueTags.has(tag) &&
-      !appliedDeclarativeVirtue &&
-      deed.polarity !== 'negative' &&
-      rulesetOutcome === null
-    ) {
-      appliedDeclarativeVirtue = true;
-      nextState = recordDeityFavorDelta(nextState, deed.actorId, favorPerVirtue, religion.deityOrPatronId).state;
+    let appliedDeclarativeVirtue = false;
+    for (const tag of deed.deedTags) {
+      if (tabooTags.has(tag) && !recordedTaboos.has(tag)) {
+        recordedTaboos.add(tag);
+        nextState = recordTabooViolation(nextState, deed.actorId, tag, penancePerTaboo, religion.deityOrPatronId);
+      } else if (
+        virtueTags.has(tag) &&
+        !appliedDeclarativeVirtue &&
+        deed.polarity !== 'negative' &&
+        rulesetOutcome === null
+      ) {
+        appliedDeclarativeVirtue = true;
+        nextState = recordDeityFavorDelta(nextState, deed.actorId, favorPerVirtue, religion.deityOrPatronId).state;
+      }
     }
+  }
+
+  const hook = getActiveRuleset(nextState)?.onActorInvariantStateChanged;
+  if (hook && recordedTaboos.size > 0) {
+    nextState = hook(nextState, deed.actorId, 'religion_taboo', 'violated');
   }
 
   return nextState;
-}
-
-/**
- * Executes a formal Clergy Atonement Rite (`perform_atonement` consequence / `[Undergo Rite of Atonement]`)
- * performed by `clergyEntityId` for `penitentEntityId` (`M209`):
- * - Verifies that the clergy shares or is allied with the penitent's patron deity (or the penitent has no patron deity).
- * - Restores all violated `atoneable: true` `InvariantTrackEntry` records (`atoneInvariantTrack`).
- * - Clears `penanceDebt` and `taboosViolated`, and lifts `anathema` favorScore to `DEITY_FAVOR_DISFAVORED_THRESHOLD`.
- * - Re-runs Cartridge invariant state synchronization so any continuing alignment/gear mismatch immediately re-evaluates.
- */
-export function performClergyAtonementRite(
-  state: GameState,
-  clergyEntityId: EntityId,
-  penitentEntityId: EntityId
-): {
-  readonly state: GameState;
-  readonly success: boolean;
-  readonly restoredTrackIds: ReadonlyArray<string>;
-  readonly message: string;
-} {
-  const clergyRel = getComponent(state, clergyEntityId, ComponentType.Religion) as ReligionComponent | undefined;
-  const penitentRel = getComponent(state, penitentEntityId, ComponentType.Religion) as ReligionComponent | undefined;
-  const clergyDeity = resolveDeityDefinition(state, clergyRel?.deityOrPatronId);
-
-  if (
-    clergyRel?.deityOrPatronId &&
-    penitentRel?.deityOrPatronId &&
-    clergyRel.deityOrPatronId !== penitentRel.deityOrPatronId
-  ) {
-    const polarity = clergyDeity
-      ? evaluateDeityRelationPolarity(clergyDeity, [`deity:${penitentRel.deityOrPatronId}`]).polarity
-      : ('neutral' as const);
-    if (polarity !== 'allied') {
-      const msg = `"I cannot absolve an initiate of ${penitentRel.deityOrPatronId}; seek a priest of your own faith or an allied temple."`;
-      return {
-        state: addMessage(state, msg, MessageLogCategory.System),
-        success: false,
-        restoredTrackIds: [],
-        message: msg
-      };
-    }
-  }
-
-  let nextState = state;
-  let clearedPenance = false;
-
-  if (penitentRel) {
-    const liftedFavor =
-      penitentRel.favorScore < 0
-        ? Math.max(penitentRel.favorScore + DEFAULT_ALTAR_PRAYER_FAVOR_BONUS, DEITY_FAVOR_DISFAVORED_THRESHOLD + 5)
-        : penitentRel.favorScore + DEFAULT_ALTAR_PRAYER_FAVOR_BONUS;
-    clearedPenance = penitentRel.penanceDebt > 0 || penitentRel.favorScore <= DEITY_FAVOR_ANATHEMA_THRESHOLD;
-    nextState = addComponent(nextState, penitentEntityId, {
-      ...penitentRel,
-      favorScore: liftedFavor,
-      penanceDebt: 0,
-      taboosViolated: []
-    });
-  }
-
-  const tracks = getActorInvariantTracks(nextState, penitentEntityId);
-  const restoredTrackIds: string[] = [];
-  for (const track of tracks) {
-    if (track.status === 'violated' && track.atoneable) {
-      // Clear any timed lockout before calling atoneInvariantTrack
-      if (track.lockedUntilTurn !== undefined) {
-        const comp = getComponent(nextState, penitentEntityId, ComponentType.InvariantTrack);
-        if (comp) {
-          nextState = addComponent(nextState, penitentEntityId, {
-            ...comp,
-            tracks: comp.tracks.map((t) => {
-              if (t.trackId !== track.trackId) return t;
-              const { lockedUntilTurn: _lu, ...rest } = t;
-              return rest;
-            })
-          });
-        }
-      }
-      const res = atoneInvariantTrack(nextState, penitentEntityId, track.trackId);
-      nextState = res.state;
-      if (res.restored) {
-        // Check if the Cartridge immediately re-violated the track due to an unfixed live alignment/gear condition
-        const currentEntry = getActorInvariantTracks(nextState, penitentEntityId).find(
-          (t) => t.trackId === track.trackId
-        );
-        if (currentEntry?.status === 'active') {
-          restoredTrackIds.push(track.trackId);
-        }
-      }
-    }
-  }
-
-  if (!clearedPenance && restoredTrackIds.length === 0) {
-    const stillViolated = getActorInvariantTracks(nextState, penitentEntityId).find((t) => t.status === 'violated');
-    const msg = stillViolated
-      ? `"The rite cannot restore your ${stillViolated.label} while its condition remains broken (${stillViolated.violationReason ?? 'unresolved breach'})."`
-      : '"Your soul bears no penance or broken vow requiring absolution."';
-    return {
-      state: addMessage(nextState, msg, MessageLogCategory.System),
-      success: false,
-      restoredTrackIds: [],
-      message: msg
-    };
-  }
-
-  nextState = evaluateWitnessedDeed(nextState, {
-    actorId: penitentEntityId,
-    targetEntityId: clergyEntityId,
-    deedTags: [DEED_TAG.Atonement],
-    severity: 25,
-    polarity: 'positive',
-    requireLoSWitnesses: false
-  }).state;
-
-  const clergyName = resolveEntityDisplayName(nextState, clergyEntityId, 'The priest');
-  const deityLabel =
-    resolveDeityDefinition(nextState, penitentRel?.deityOrPatronId ?? clergyRel?.deityOrPatronId)?.name ??
-    penitentRel?.deityOrPatronId ??
-    clergyRel?.deityOrPatronId ??
-    'the divine';
-  const msg = `${clergyName} completes the Rite of Atonement in the name of ${deityLabel}. Your sacred grace is restored.`;
-  nextState = addMessage(nextState, msg, MessageLogCategory.System);
-
-  return {
-    state: nextState,
-    success: true,
-    restoredTrackIds,
-    message: msg
-  };
 }

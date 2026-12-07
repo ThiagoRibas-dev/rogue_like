@@ -14,6 +14,8 @@ export interface EntityDiedEvent extends BaseGameEvent {
   readonly type: GameEventType.EntityDied;
   readonly victimId: EntityId;
   readonly killerId?: EntityId;
+  readonly causeOfDeath?: string | undefined;
+  readonly xpGranted?: number | undefined;
   readonly tags: ReadonlyArray<string>;
 }
 

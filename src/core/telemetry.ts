@@ -47,6 +47,13 @@ export function pushTelemetryEvents(events: readonly GameEvent[]): void {
   }
 }
 
+/**
+ * Synchronously drains all pending telemetry events in the background queue.
+ */
+export function flushTelemetryQueue(): void {
+  processTelemetryQueue();
+}
+
 function processTelemetryQueue(deadline?: IdleDeadline): void {
   isIdleCallbackScheduled = false;
 
@@ -54,7 +61,8 @@ function processTelemetryQueue(deadline?: IdleDeadline): void {
   try {
     state = getGameState();
   } catch (e) {
-    // Game state might not be fully initialized yet
+    // Game state might not be fully initialized yet; drop uninitialized events cleanly
+    telemetryQueue.length = 0;
     return;
   }
 

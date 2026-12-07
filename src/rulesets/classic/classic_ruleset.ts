@@ -1,5 +1,6 @@
 import { DEFAULT_RENOWN_SKILL_MODIFIERS } from '../../constants/reputation.constants.ts';
 import { computeActorWantedSummary } from '../../systems/crime.system.ts';
+import { collectConsoleActorSemanticTags } from '../../systems/environment_tags.ts';
 import {
   classifyFameTier,
   classifyInfamyTier,
@@ -149,5 +150,7 @@ export const classicRulesetContract: RulesetContract = {
   getSystemContentFiles() {
     return [];
   },
-  validateCampaignRuleset: checkClassicRuleset
+  validateCampaignRuleset: checkClassicRuleset,
+  projectActorSemanticTags: collectConsoleActorSemanticTags,
+  resolveActorEffectiveTags: collectConsoleActorSemanticTags
 };

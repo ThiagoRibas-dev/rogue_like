@@ -1,9 +1,22 @@
-import { DEFAULT_SETTLEMENT_POLICIES } from '../../constants/settlement.constants.ts';
+import {
+  DEFAULT_SETTLEMENT_POLICIES,
+  INNKEEPER_BASE_BED_REVENUE_UNITS,
+  PROPERTY_TAX_BASE_UNITS_PER_RANK,
+  PROPERTY_TAX_CYCLE_DAYS,
+  SHOP_STOCK_DAILY_SALES_PER_KEEPER,
+  SHOP_STOCK_RETAIL_MARKUP,
+  SHOPKEEPER_BASE_DAILY_REVENUE_UNITS,
+  TAX_DELINQUENCY_CYCLE_THRESHOLD,
+  TAX_DELINQUENCY_STANDING_PENALTY
+} from '../../constants/settlement.constants.ts';
 import type { CampaignData } from '../../types/campaign.types.ts';
-import type { SettlementPolicyDefinition } from '../../types/campaign/settlement.ts';
+import type {
+  SettlementCommerceSkillRequirement,
+  SettlementPolicyDefinition
+} from '../../types/campaign/settlement.ts';
 import type { GameState } from '../../types/game-state.types.ts';
 
-/** Aggregated effective modifier & boolean policy profile for a settlement area. */
+/** Aggregated effective modifier, boolean, and economy override profile for a settlement area. */
 export interface EffectiveSettlementPolicyProfile {
   readonly activePolicyIds: ReadonlyArray<string>;
   readonly fertilityCapBonus: number;
@@ -19,6 +32,15 @@ export interface EffectiveSettlementPolicyProfile {
   readonly autoShipping: boolean;
   readonly autoTaxPayment: boolean;
   readonly ignoreSeasonPenalty: boolean;
+  readonly taxRateBaseUnitsPerRank: number;
+  readonly taxCycleDays: number;
+  readonly taxDelinquencyCycleThreshold: number;
+  readonly taxDelinquencyStandingPenalty: number;
+  readonly shopStockRetailMarkup: number;
+  readonly shopStockDailySalesPerKeeper: number;
+  readonly shopkeeperBaseDailyRevenueUnits: number;
+  readonly innkeeperBaseBedRevenueUnits: number;
+  readonly commerceSkillRequirements?: ReadonlyArray<SettlementCommerceSkillRequirement> | undefined;
 }
 
 /**
@@ -38,7 +60,7 @@ export function resolveSettlementPolicies(
 
 /**
  * Resolves the aggregated declarative policy profile for `areaId` from its active policy IDs.
- * Evaluates strictly generic numeric and boolean policy fields with zero content-ID branching (`Rule #21`).
+ * Evaluates strictly generic numeric, boolean, and economy policy fields with zero content-ID branching (`Rule #21`).
  *
  * @param state Current readonly GameState.
  * @param areaId Settlement area ID (defaults to `state.currentAreaId`).
@@ -65,6 +87,15 @@ export function resolveEffectiveSettlementPolicyProfile(
   let autoShipping = false;
   let autoTaxPayment = false;
   let ignoreSeasonPenalty = false;
+  let taxRateBaseUnitsPerRank: number = PROPERTY_TAX_BASE_UNITS_PER_RANK;
+  let taxCycleDays: number = PROPERTY_TAX_CYCLE_DAYS;
+  let taxDelinquencyCycleThreshold: number = TAX_DELINQUENCY_CYCLE_THRESHOLD;
+  let taxDelinquencyStandingPenalty: number = TAX_DELINQUENCY_STANDING_PENALTY;
+  let shopStockRetailMarkup: number = SHOP_STOCK_RETAIL_MARKUP;
+  let shopStockDailySalesPerKeeper: number = SHOP_STOCK_DAILY_SALES_PER_KEEPER;
+  let shopkeeperBaseDailyRevenueUnits: number = SHOPKEEPER_BASE_DAILY_REVENUE_UNITS;
+  let innkeeperBaseBedRevenueUnits: number = INNKEEPER_BASE_BED_REVENUE_UNITS;
+  let commerceSkillRequirements: ReadonlyArray<SettlementCommerceSkillRequirement> | undefined;
 
   const validActiveIds: string[] = [];
   for (const policyId of activeIds) {
@@ -85,6 +116,31 @@ export function resolveEffectiveSettlementPolicyProfile(
     if (def.autoShipping) autoShipping = true;
     if (def.autoTaxPayment) autoTaxPayment = true;
     if (def.ignoreSeasonPenalty) ignoreSeasonPenalty = true;
+
+    const eco = def.economy;
+    if (eco) {
+      if (eco.taxRateBaseUnitsPerRank !== undefined) taxRateBaseUnitsPerRank = eco.taxRateBaseUnitsPerRank;
+      if (eco.taxCycleDays !== undefined) taxCycleDays = eco.taxCycleDays;
+      if (eco.taxDelinquencyCycleThreshold !== undefined) {
+        taxDelinquencyCycleThreshold = eco.taxDelinquencyCycleThreshold;
+      }
+      if (eco.taxDelinquencyStandingPenalty !== undefined) {
+        taxDelinquencyStandingPenalty = -Math.abs(eco.taxDelinquencyStandingPenalty);
+      }
+      if (eco.shopStockRetailMarkup !== undefined) shopStockRetailMarkup = eco.shopStockRetailMarkup;
+      if (eco.shopStockDailySalesPerKeeper !== undefined) {
+        shopStockDailySalesPerKeeper = eco.shopStockDailySalesPerKeeper;
+      }
+      if (eco.shopkeeperBaseDailyRevenueUnits !== undefined) {
+        shopkeeperBaseDailyRevenueUnits = eco.shopkeeperBaseDailyRevenueUnits;
+      }
+      if (eco.innkeeperBaseBedRevenueUnits !== undefined) {
+        innkeeperBaseBedRevenueUnits = eco.innkeeperBaseBedRevenueUnits;
+      }
+      if (eco.commerceSkillRequirements !== undefined && eco.commerceSkillRequirements.length > 0) {
+        commerceSkillRequirements = eco.commerceSkillRequirements;
+      }
+    }
   }
 
   return {
@@ -101,6 +157,15 @@ export function resolveEffectiveSettlementPolicyProfile(
     openForBusiness,
     autoShipping,
     autoTaxPayment,
-    ignoreSeasonPenalty
+    ignoreSeasonPenalty,
+    taxRateBaseUnitsPerRank,
+    taxCycleDays,
+    taxDelinquencyCycleThreshold,
+    taxDelinquencyStandingPenalty,
+    shopStockRetailMarkup,
+    shopStockDailySalesPerKeeper,
+    shopkeeperBaseDailyRevenueUnits,
+    innkeeperBaseBedRevenueUnits,
+    ...(commerceSkillRequirements !== undefined ? { commerceSkillRequirements } : {})
   };
 }

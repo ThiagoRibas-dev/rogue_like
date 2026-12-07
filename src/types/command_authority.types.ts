@@ -11,8 +11,11 @@ import type { EntityId } from './game-state.types.ts';
 export type CommandGranularityTier =
   'none' | 'broad_delegation' | 'schedule_and_policy' | 'tactical_directive' | 'direct_control';
 
-/** Independent control domains governed by a cartridge's Command Authority Matrix. */
-export type CommandAuthorityDomain = 'battle' | 'work' | 'schedule' | 'mount';
+/** Canonical built-in control domains governed by a cartridge's Command Authority Matrix. */
+export type CanonicalCommandAuthorityDomain = 'battle' | 'work' | 'schedule' | 'mount';
+
+/** Open control domain identifier (canonical defaults + Tier 3 `commandDomains`). */
+export type CommandAuthorityDomain = string;
 
 /** Canonical SRD / Console Handle Animal trick identifiers. */
 export type CommandTrickId =
@@ -55,8 +58,8 @@ export type MountSaddleKind = 'none' | 'riding' | 'military';
 /** Active mounted cover posture (`cover` blocks rider attacks/spells; `attack_from_cover` DC 60 allows both). */
 export type MountCoverMode = 'none' | 'cover' | 'attack_from_cover';
 
-/** Condition predicates for Custom-GX / FFXII-style companion Gambit rules. */
-export type GambitConditionId =
+/** Canonical condition predicates for Custom-GX / FFXII-style companion Gambit rules. */
+export type CanonicalGambitConditionId =
   | 'always'
   | 'self_hp_below'
   | 'leader_hp_below'
@@ -65,8 +68,11 @@ export type GambitConditionId =
   | 'enemy_hp_below'
   | 'enemy_adjacent';
 
-/** Tactical actions executed when a companion Gambit rule triggers. */
-export type GambitActionId =
+/** Open condition predicate identifier for companion Gambit rules (canonical defaults + Tier 3 `gambitVocabulary.conditions`). */
+export type GambitConditionId = string;
+
+/** Canonical tactical actions executed when a companion Gambit rule triggers. */
+export type CanonicalGambitActionId =
   | 'focus_leader_attacker'
   | 'focus_weakest_enemy'
   | 'focus_caster_or_ranged'
@@ -75,6 +81,9 @@ export type GambitActionId =
   | 'hold_and_defend'
   | 'use_offensive_ability'
   | 'use_support_or_heal';
+
+/** Open tactical action identifier for companion Gambit rules (canonical defaults + Tier 3 `gambitVocabulary.actions`). */
+export type GambitActionId = string;
 
 /** Single ordered `When -> Then` Gambit slot attached to `ControllerLinkComponent.gambits`. */
 export interface CompanionGambitRule {
@@ -155,7 +164,10 @@ export interface CommandAuthorityMatrixRule {
 
 /** Full declarative matrix mapping actor/relationship facts to per-domain `CommandGranularityTier`s. */
 export interface CommandAuthorityMatrixConfig {
-  readonly defaultTierByDomain: Readonly<Record<CommandAuthorityDomain, CommandGranularityTier>>;
+  readonly defaultTierByDomain: Readonly<
+    Record<CanonicalCommandAuthorityDomain, CommandGranularityTier> &
+      Record<CommandAuthorityDomain, CommandGranularityTier>
+  >;
   readonly rules: ReadonlyArray<CommandAuthorityMatrixRule>;
   readonly tricks: Readonly<Record<string, CommandTrickDefinition>>;
   readonly generalPurposes: Readonly<Record<string, GeneralPurposeTrainingPackage>>;
@@ -193,7 +205,10 @@ export interface CommandAuthorityProfile {
   readonly leaderId: EntityId;
   readonly targetId: EntityId;
   readonly overallTier: CommandGranularityTier;
-  readonly domains: Readonly<Record<CommandAuthorityDomain, CommandGranularityTier>>;
+  readonly domains: Readonly<
+    Record<CanonicalCommandAuthorityDomain, CommandGranularityTier> &
+      Record<CommandAuthorityDomain, CommandGranularityTier>
+  >;
   readonly provenanceLabel: string;
   readonly intScore: number;
   readonly loyalty: number;

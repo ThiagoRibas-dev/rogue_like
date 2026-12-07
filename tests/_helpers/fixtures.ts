@@ -88,7 +88,8 @@ export function loadCampaignFromDisk(
     'settlementCategories',
     'demographicProfiles',
     'ambitions',
-    'endConditions'
+    'endConditions',
+    'lawProfiles'
   ]);
   for (const key of Object.keys(CampaignCategorySchemas) as (keyof CampaignData)[]) {
     if (key === 'triggerBuckets' || key === 'systemContent') continue;

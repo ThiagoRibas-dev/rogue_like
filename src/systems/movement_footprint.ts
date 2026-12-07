@@ -2,7 +2,12 @@ import { getComponent } from '../core/ecs/ecs_core.ts';
 import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { TileDefinition } from '../types/campaign/world.ts';
-import { ComponentType, type PositionComponent, type TagsComponent } from '../types/components.types.ts';
+import {
+  ComponentType,
+  type PositionComponent,
+  type PropertyOverlayComponent,
+  type TagsComponent
+} from '../types/components.types.ts';
 import type { CardinalFacing } from '../types/components/world_components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ActorSpatialProfile } from '../types/ruleset.types.ts';
@@ -150,8 +155,26 @@ export function computeRectNearestDelta(
   return { dx: bestDx, dy: bestDy };
 }
 
+function resolveOverlayFootprintOverride(
+  overlay: PropertyOverlayComponent | undefined
+): { readonly width: number; readonly height: number } | undefined {
+  if (!overlay) return undefined;
+  let best = overlay.footprintOverride;
+  if (overlay.layers && overlay.layers.length > 0) {
+    let bestPriority = best ? overlay.priority : -Infinity;
+    for (const layer of overlay.layers) {
+      if (layer.footprintOverride && layer.priority >= bestPriority) {
+        bestPriority = layer.priority;
+        best = layer.footprintOverride;
+      }
+    }
+  }
+  return best;
+}
+
 /**
- * Retrieves an entity's live `ActorSpatialProfile` via the active ruleset or PositionComponent fallback.
+ * Retrieves an entity's live `ActorSpatialProfile` via the active ruleset or PositionComponent fallback,
+ * projecting any active Tier 1 `PropertyOverlayComponent.footprintOverride`.
  */
 export function getEntitySpatialProfile(
   state: GameState,
@@ -159,17 +182,27 @@ export function getEntitySpatialProfile(
   facing?: CardinalFacing
 ): ActorSpatialProfile {
   const hook = getActiveRuleset(state).resolveActorSpatialProfile;
-  if (hook) {
-    return hook(state, entityId, facing);
-  }
   const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
+  const baseProfile: ActorSpatialProfile = hook
+    ? hook(state, entityId, facing)
+    : {
+        ...DEFAULT_SPATIAL_PROFILE,
+        baseWidth: Math.max(1, pos?.footprintWidth ?? 1),
+        baseHeight: Math.max(1, pos?.footprintHeight ?? 1),
+        sizeRankIndex: pos?.sizeRankIndex ?? 0,
+        canShareTile: pos?.canShareTile === true,
+        subTileScale: pos?.subTileScale ?? 1.0
+      };
+
+  const overlay = getComponent(state, entityId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined;
+  const footprintOverride = resolveOverlayFootprintOverride(overlay);
+  if (!footprintOverride) {
+    return baseProfile;
+  }
   return {
-    ...DEFAULT_SPATIAL_PROFILE,
-    baseWidth: Math.max(1, pos?.footprintWidth ?? 1),
-    baseHeight: Math.max(1, pos?.footprintHeight ?? 1),
-    sizeRankIndex: pos?.sizeRankIndex ?? 0,
-    canShareTile: pos?.canShareTile === true,
-    subTileScale: pos?.subTileScale ?? 1.0
+    ...baseProfile,
+    baseWidth: Math.max(1, footprintOverride.width),
+    baseHeight: Math.max(1, footprintOverride.height)
   };
 }
 

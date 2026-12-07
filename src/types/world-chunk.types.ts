@@ -82,6 +82,7 @@ export interface ChunkedWorldGrid {
  * which are stored asynchronously in IndexedDB as binary deltas).
  */
 export interface SerializedStreamingWorldState {
+  readonly streamingWorldSchemaVersion?: number | undefined;
   readonly areaId: string;
   readonly worldSeed: number;
   readonly chunkSize: number;

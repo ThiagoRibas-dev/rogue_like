@@ -25,22 +25,85 @@ import { loadCampaignRegistry } from '../loader.ts';
 import { markAllDomainsDirty } from '../presentation_queue.ts';
 import { initRNG } from '../rng.ts';
 import { CampaignNotFoundError, getSaveData, hasSaveGame, IncompatibleSaveVersionError } from '../save.ts';
+import { NoLoadableSaveError } from '../../utils/save_errors.ts';
 import { clearScheduler } from '../scheduler.ts';
 
-export let selectedRulesetId: RulesetId = 'classic';
-export let selectedCampaignId: string | null = null;
+/** Encapsulated menu session selection accessor pair for test isolation (`M219`). */
+export interface SessionSelectionController {
+  readonly getSelectedRulesetId: () => RulesetId;
+  readonly setSelectedRulesetId: (id: RulesetId) => void;
+  readonly getSelectedCampaignId: () => string | null;
+  readonly setSelectedCampaignId: (id: string | null) => void;
+  readonly reset: () => void;
+}
+
+/**
+ * Constructs an isolated ruleset/campaign selection controller that mirrors updates into `uiStore`.
+ */
+export function createSessionSelectionController(
+  initialRulesetId: RulesetId = 'classic',
+  initialCampaignId: string | null = null
+): SessionSelectionController {
+  let rulesetId: RulesetId = initialRulesetId;
+  let campaignId: string | null = initialCampaignId;
+  return {
+    getSelectedRulesetId: (): RulesetId => rulesetId,
+    setSelectedRulesetId: (id: RulesetId): void => {
+      rulesetId = id;
+      uiStore.updateMenuSelection({ selectedRulesetId: id });
+    },
+    getSelectedCampaignId: (): string | null => campaignId,
+    setSelectedCampaignId: (id: string | null): void => {
+      campaignId = id;
+      uiStore.updateMenuSelection({ selectedCampaignId: id });
+    },
+    reset: (): void => {
+      rulesetId = initialRulesetId;
+      campaignId = initialCampaignId;
+      uiStore.updateMenuSelection({ selectedRulesetId: rulesetId, selectedCampaignId: campaignId });
+    }
+  };
+}
+
+let activeSessionSelection: SessionSelectionController = createSessionSelectionController();
 let boundDisplay: ROT.Display | null = null;
+
+/** Replaces the active session selection controller (primarily for isolated tests) and returns a restorer. */
+export function useSessionSelectionController(controller: SessionSelectionController): () => void {
+  const prev = activeSessionSelection;
+  activeSessionSelection = controller;
+  uiStore.updateMenuSelection({
+    selectedRulesetId: controller.getSelectedRulesetId(),
+    selectedCampaignId: controller.getSelectedCampaignId()
+  });
+  return (): void => {
+    activeSessionSelection = prev;
+  };
+}
+
+/** Resets active ruleset and campaign menu selections back to defaults. */
+export function resetSessionSelection(): void {
+  activeSessionSelection.reset();
+}
+
+/** Returns the currently selected ruleset ID. */
+export function getSelectedRulesetId(): RulesetId {
+  return activeSessionSelection.getSelectedRulesetId();
+}
+
+/** Returns the currently selected campaign ID (or null). */
+export function getSelectedCampaignId(): string | null {
+  return activeSessionSelection.getSelectedCampaignId();
+}
 
 /** Sets the currently selected ruleset ID in both session state and `uiStore`. */
 export function setSelectedRulesetId(id: RulesetId): void {
-  selectedRulesetId = id;
-  uiStore.updateMenuSelection({ selectedRulesetId: id });
+  activeSessionSelection.setSelectedRulesetId(id);
 }
 
 /** Sets the currently selected campaign ID in both session state and `uiStore`. */
 export function setSelectedCampaignId(id: string | null): void {
-  selectedCampaignId = id;
-  uiStore.updateMenuSelection({ selectedCampaignId: id });
+  activeSessionSelection.setSelectedCampaignId(id);
 }
 
 /** Finds the active player entity ID in the current game state. */
@@ -50,7 +113,7 @@ export function getPlayerId(): EntityId | undefined {
 
 /** Synchronizes the selected ruleset state into `uiStore` for `<RulesetSelectModal />`. */
 export function refreshRulesetList(): void {
-  uiStore.updateMenuSelection({ selectedRulesetId });
+  uiStore.updateMenuSelection({ selectedRulesetId: getSelectedRulesetId() });
 }
 
 /** Uninstalls a user-installed campaign after confirmation via `dialogService`. */
@@ -113,7 +176,8 @@ export async function installCampaignFromFile(file: File): Promise<void> {
 /** Refreshes the campaign list filtered by the selected ruleset inside `uiStore`. */
 export async function refreshCampaignList(): Promise<void> {
   const registry = await loadCampaignRegistry();
-  const filteredCampaigns = registry.campaigns.filter((c) => (c.rulesetId ?? 'classic') === selectedRulesetId);
+  const currentRulesetId = getSelectedRulesetId();
+  const filteredCampaigns = registry.campaigns.filter((c) => (c.rulesetId ?? 'classic') === currentRulesetId);
   const firstId = filteredCampaigns[0]?.id ?? null;
   setSelectedCampaignId(firstId);
   uiStore.updateMenuSelection({
@@ -183,7 +247,7 @@ export function closeSettingsModal(): void {
 
 /** Launches a new game session for the selected campaign. */
 export function startSelectedCampaign(campaignIdOverride?: string): void {
-  const targetId = campaignIdOverride ?? selectedCampaignId;
+  const targetId = campaignIdOverride ?? getSelectedCampaignId();
   if (!targetId || !boundDisplay) return;
   clearEditorPlaytestActive();
   const display = boundDisplay;
@@ -237,6 +301,11 @@ export function continueSavedGame(): void {
       void dialogService.alert({
         title: 'Incompatible Save Version',
         message: `${err.message}\n\nPlease start a new game to create a fresh save.`
+      });
+    } else if (err instanceof NoLoadableSaveError) {
+      void dialogService.alert({
+        title: 'No Saved Game',
+        message: err.message
       });
     } else if (err instanceof CampaignNotFoundError) {
       void dialogService.alert({

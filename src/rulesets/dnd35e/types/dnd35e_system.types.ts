@@ -259,7 +259,7 @@ export const DnD35FeatDefinitionSchema = z.object({
       'incarnum'
     ])
     .optional(),
-  description: z.string(),
+  description: z.string().default(''),
   isFighterBonusFeat: z.boolean().default(false),
   devotionForDomainId: z.string().optional(),
   repeatable: DnD35FeatRepeatableSchema.optional(),
@@ -348,7 +348,10 @@ export const DnD35FeatDefinitionSchema = z.object({
       extraCooldownRounds: z.number().int().nonnegative().default(0)
     })
     .optional(),
-  prerequisites: PrerequisiteNodeSchema.optional(),
+  prerequisites: z.preprocess(
+    (val) => (Array.isArray(val) && val.length === 0 ? undefined : val),
+    PrerequisiteNodeSchema.optional()
+  ),
   effectBundle: DnD35EffectBundleSchema.optional(),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
@@ -409,8 +412,41 @@ export type DnD35SystemContent = z.infer<typeof DnD35SystemContentSchema>;
  * parsing across 750+ SRD definitions during hot turn, stat DAG, and 60Hz render loops,
  * while automatically invalidating if the Campaign Editor or a test replaces `systemContent`.
  */
-const systemContentCache = new WeakMap<object, DnD35SystemContent | null>();
+interface CachedSystemContentEntry {
+  readonly parsed: DnD35SystemContent | null;
+  readonly featsRef: unknown;
+  readonly itemsRef: unknown;
+  readonly spellsRef: unknown;
+  readonly classesRef: unknown;
+  readonly skillsRef: unknown;
+  readonly racesRef: unknown;
+}
+
+const systemContentCache = new WeakMap<object, CachedSystemContentEntry>();
 let lastLoadedSystemContent: DnD35SystemContent | null = null;
+
+function isCachedEntryFresh(rawRef: Record<string, unknown>, entry: CachedSystemContentEntry): boolean {
+  return (
+    entry.featsRef === rawRef['feats'] &&
+    entry.itemsRef === rawRef['items'] &&
+    entry.spellsRef === rawRef['spells'] &&
+    entry.classesRef === rawRef['classes'] &&
+    entry.skillsRef === rawRef['skills'] &&
+    entry.racesRef === rawRef['races']
+  );
+}
+
+function buildCacheEntry(rawRef: Record<string, unknown>, parsed: DnD35SystemContent | null): CachedSystemContentEntry {
+  return {
+    parsed,
+    featsRef: rawRef['feats'],
+    itemsRef: rawRef['items'],
+    spellsRef: rawRef['spells'],
+    classesRef: rawRef['classes'],
+    skillsRef: rawRef['skills'],
+    racesRef: rawRef['races']
+  };
+}
 
 /**
  * Returns the most recently parsed `DnD35SystemContent` registry when pure helpers are invoked
@@ -445,14 +481,16 @@ function recordLastLoadedSystemContent(parsed: DnD35SystemContent): void {
  */
 export function parseDnD35SystemContent(raw: unknown): DnD35SystemContent {
   if (typeof raw === 'object' && raw !== null) {
+    const rawRecord = raw as Record<string, unknown>;
     const cached = systemContentCache.get(raw);
-    if (cached) {
-      recordLastLoadedSystemContent(cached);
-      return cached;
+    if (cached?.parsed && isCachedEntryFresh(rawRecord, cached)) {
+      recordLastLoadedSystemContent(cached.parsed);
+      return cached.parsed;
     }
     const parsed = DnD35SystemContentSchema.parse(raw);
-    systemContentCache.set(raw, parsed);
-    systemContentCache.set(parsed, parsed);
+    const entry = buildCacheEntry(rawRecord, parsed);
+    systemContentCache.set(raw, entry);
+    systemContentCache.set(parsed, buildCacheEntry(parsed as unknown as Record<string, unknown>, parsed));
     recordLastLoadedSystemContent(parsed);
     return parsed;
   }
@@ -470,16 +508,16 @@ export function parseDnD35SystemContent(raw: unknown): DnD35SystemContent {
 export function getDnD35SystemContent(campaign: CampaignData): DnD35SystemContent | null {
   if (!campaign.systemContent || campaign.manifest?.rulesetId !== 'dnd35e') return null;
   const rawRef = campaign.systemContent;
-  if (systemContentCache.has(rawRef)) {
-    const cached = systemContentCache.get(rawRef) ?? null;
-    if (cached) recordLastLoadedSystemContent(cached);
-    return cached;
+  const cached = systemContentCache.get(rawRef);
+  if (cached !== undefined && isCachedEntryFresh(rawRef, cached)) {
+    if (cached.parsed) recordLastLoadedSystemContent(cached.parsed);
+    return cached.parsed;
   }
   const result = DnD35SystemContentSchema.safeParse(rawRef);
   const parsed = result.success ? result.data : null;
-  systemContentCache.set(rawRef, parsed);
+  systemContentCache.set(rawRef, buildCacheEntry(rawRef, parsed));
   if (parsed) {
-    systemContentCache.set(parsed, parsed);
+    systemContentCache.set(parsed, buildCacheEntry(parsed as unknown as Record<string, unknown>, parsed));
     recordLastLoadedSystemContent(parsed);
   }
   return parsed;

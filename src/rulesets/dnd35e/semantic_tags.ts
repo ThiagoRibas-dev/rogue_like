@@ -436,5 +436,9 @@ export function projectDnD35ActorSemanticTags(
     tags.add(DND35E_TERRAIN_TAG.SolidGround);
   }
 
+  for (const envTag of situationalContext?.environmentContextTags ?? []) {
+    tags.add(envTag);
+  }
+
   return Array.from(tags);
 }

@@ -38,6 +38,7 @@ import {
 } from './combat/charge_resolver.ts';
 import { resolveBullRushImpact } from './combat/bull_rush_resolver.ts';
 import { resolveSavingThrow } from './combat/damage_vitality.ts';
+import { computeActorCarriedWeightLbs, computeEncumbranceState } from './combat/tactical_doctrine.ts';
 import { evaluateDnD35eNpcFriendlyFireInfightingChance } from './combat/npc_infighting_matrix.ts';
 import { resolveDnD35ePendingReactionPrompt } from './magic/pending_reaction_resolver.ts';
 import { computeDnD35eTargetingPreviewTiles } from './magic/target_category_filter.ts';
@@ -143,6 +144,7 @@ import {
   DND35E_MANEUVER_KEY,
   DND35E_PSIONICS_KEY,
   DND35E_REACTION_KEY,
+  DND35E_RULE_KEY,
   DND35E_SPELL_KEY,
   DND35E_TRAIT_TAG
 } from './constants/protocol_keys.constants.ts';
@@ -824,6 +826,61 @@ export const dnd35eRulesetContract: RulesetContract = {
   resolveTamingCheck: resolveDnD35eTamingCheck,
   hasActiveRuleOverride: hasDnD35eActiveRuleOverride,
   resolveActorEffectiveTags: resolveDnD35eActorEffectiveTags,
+  resolveActorVitalityProfile(state, actorId) {
+    const evaluated = evaluateDnD35eEntityDAG(state as GameState, actorId);
+    if (!evaluated) {
+      return {
+        naturalHealingPerRound: 0,
+        healingRateMultiplier: 1,
+        negateBleed: false,
+        sourcePaths: []
+      };
+    }
+    const mods = evaluated.statModifiers ?? [];
+    const rateMods = mods.filter((m) => m.targetStat === 'natural_healing_per_round');
+    const multMods = mods.filter((m) => m.targetStat === 'natural_healing_multiplier');
+    const rateRes =
+      rateMods.length > 0
+        ? resolveTypedModifiersWithBreakdown(rateMods, { selfTags: evaluated.selfTags })
+        : { total: 0, activeModifiers: [] };
+    const multRes =
+      multMods.length > 0
+        ? resolveTypedModifiersWithBreakdown(multMods, { selfTags: evaluated.selfTags })
+        : { total: 0, activeModifiers: [] };
+    const healingRateMultiplier = multRes.total > 0 ? multRes.total : 1;
+    const negateBleed = hasDnD35eActiveRuleOverride(state, actorId, DND35E_RULE_KEY.NegateBleed);
+    const sourcePaths = Array.from(
+      new Set([
+        ...rateRes.activeModifiers.map((m) => m.sourcePath ?? m.sourceId),
+        ...multRes.activeModifiers.map((m) => m.sourcePath ?? m.sourceId),
+        ...(negateBleed ? [`rule:${DND35E_RULE_KEY.NegateBleed}`] : [])
+      ])
+    );
+    return {
+      naturalHealingPerRound: rateRes.total,
+      healingRateMultiplier,
+      negateBleed,
+      sourcePaths
+    };
+  },
+  resolveActorCarryWeightLimitLbs(state, entityId) {
+    const dndData = getDnD35EntityData(state as GameState, entityId);
+    const dag = evaluateDnD35eEntityDAG(state as GameState, entityId);
+    const strScore = dag?.dagResult.effectiveAbilities.str.base ?? dndData.abilityScores?.str?.base ?? 10;
+    const size = dag?.dagResult.effectiveSize ?? dndData.sizeCategory ?? 'medium';
+    const currentWeightLbs = computeActorCarriedWeightLbs(state as GameState, entityId);
+    const encumbrance = computeEncumbranceState(
+      strScore,
+      size,
+      currentWeightLbs,
+      undefined,
+      dndData.anatomyBodyPlan === 'quadruped'
+    );
+    return {
+      currentWeightLbs,
+      maxWeightLbs: encumbrance.heavyMaxLb
+    };
+  },
   resolveLegacySummaryLines(state, entityId) {
     const dndData = getDnD35EntityData(state, entityId);
     const sys = getDnD35SystemContent(state.campaign);

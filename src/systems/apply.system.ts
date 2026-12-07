@@ -29,6 +29,7 @@ import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
 import { isTileKeyInFov } from '../map/map_accessor.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { REACH_PROBE_ITEM_TAG, REACH_PROBE_MAX_RANGE_TILES } from './durability.system.ts';
+import { consumeItemActivationBudget } from './effects/activation_budget.ts';
 import { applyItemEffect } from './effects.system.ts';
 import { displaceEntityStep, isEntityImmovable } from './movement_displacement.ts';
 import { computeRectDistanceTiles, getEntitySpatialProfile } from './movement_footprint.ts';
@@ -69,6 +70,7 @@ import {
   executeHusbandryVerb,
   getValidHusbandryVerbsForEntity,
   HUSBANDRY_VERBS,
+  resolveActorHusbandryProfile,
   type HusbandryVerb
 } from './labor/pasture.system.ts';
 import { advanceWorkshopBillWork } from './labor/workshop.system.ts';
@@ -129,8 +131,8 @@ function hasReachProbeTool(state: GameState, actorId: EntityId, toolEntityId?: E
 
 /**
  * Resolves an actor's effective interaction reach (in Chebyshev footprint tiles) for a given verb,
- * factoring in creature natural reach, reach-probe tools (`10-ft pole`), and active ruleset modifiers
- * (e.g. Mage Hand `interaction_reach_tiles`).
+ * factoring in creature natural reach, reach-probe tools (`10-ft pole`), declarative farming/husbandry
+ * verb `reachTiles`, and active ruleset modifiers (e.g. Mage Hand `interaction_reach_tiles`).
  */
 export function resolveActorInteractionReachTiles(
   state: GameState,
@@ -142,6 +144,14 @@ export function resolveActorInteractionReachTiles(
   let reachTiles = Math.max(1, profile.naturalReachTiles);
   if (REACH_PROBE_VERBS.has(verb) && hasReachProbeTool(state, actorId, toolEntityId)) {
     reachTiles = Math.max(reachTiles, REACH_PROBE_MAX_RANGE_TILES);
+  }
+  const customFarmingReach = state.campaign.farmingVerbs?.[verb]?.reachTiles;
+  if (customFarmingReach !== undefined) {
+    reachTiles = Math.max(reachTiles, customFarmingReach);
+  }
+  const customHusbandryReach = state.campaign.husbandryVerbs?.[verb]?.reachTiles;
+  if (customHusbandryReach !== undefined) {
+    reachTiles = Math.max(reachTiles, customHusbandryReach);
   }
   const activeRuleset = getActiveRuleset(state);
   if (activeRuleset.resolveInteractionReachTiles) {
@@ -195,6 +205,12 @@ export function computeInteractionTargetDistanceTiles(
   );
 }
 
+function isCustomYieldVerbOnTarget(state: GameState, target: ApplyIntentTarget, verb: Verb): boolean {
+  if (target.type !== 'entity') return false;
+  const profile = resolveActorHusbandryProfile(state, target.entityId);
+  return profile?.yields.some((y) => y.verb === verb) === true;
+}
+
 /**
  * Returns `true` if `verb` is either non-touch or `target` falls within `actorId`'s resolved
  * interaction reach.
@@ -206,7 +222,12 @@ export function isTargetWithinInteractionReach(
   target: ApplyIntentTarget,
   toolEntityId?: EntityId
 ): boolean {
-  if (!TOUCH_INTERACTION_VERBS.has(verb)) return true;
+  const requiresReach =
+    TOUCH_INTERACTION_VERBS.has(verb) ||
+    state.campaign.farmingVerbs?.[verb] !== undefined ||
+    state.campaign.husbandryVerbs?.[verb] !== undefined ||
+    isCustomYieldVerbOnTarget(state, target, verb);
+  if (!requiresReach) return true;
   const dist = computeInteractionTargetDistanceTiles(state, actorId, target);
   if (dist === null) return true;
   return dist <= resolveActorInteractionReachTiles(state, actorId, verb, toolEntityId);
@@ -697,7 +718,10 @@ export function processApplyIntent(
     return { state: craftRes.state, success: false };
   }
 
-  if (FARMING_VERBS.has(intent.verb) && intent.target.type === 'tile') {
+  if (
+    (FARMING_VERBS.has(intent.verb) || state.campaign.farmingVerbs?.[intent.verb] !== undefined) &&
+    intent.target.type === 'tile'
+  ) {
     const targetZ = intent.target.z ?? 0;
     const farmRes = executeFarmingVerb(
       state,
@@ -723,7 +747,12 @@ export function processApplyIntent(
     return { state: farmRes.state, success: false };
   }
 
-  if (HUSBANDRY_VERBS.has(intent.verb) && intent.target.type === 'entity') {
+  if (
+    intent.target.type === 'entity' &&
+    (HUSBANDRY_VERBS.has(intent.verb) ||
+      state.campaign.husbandryVerbs?.[intent.verb] !== undefined ||
+      isCustomYieldVerbOnTarget(state, intent.target, intent.verb))
+  ) {
     const husbRes = executeHusbandryVerb(
       state,
       intent.entityId,
@@ -853,6 +882,19 @@ export function processApplyIntent(
         const itemName = resolveEntityDisplayName(state, consumableEntityId, itemDef.name);
         const isPlayer = isPlayerEntity(state, intent.entityId);
         let nextState = state;
+        const effectDef = nextState.campaign.effects[itemDef.consumable.effectId];
+        const budgetDef = itemDef.activationBudget ?? effectDef?.activationBudget;
+        if (budgetDef) {
+          const budgetRes = consumeItemActivationBudget(nextState, consumableEntityId, budgetDef);
+          nextState = budgetRes.state;
+          if (!budgetRes.allowed) {
+            const reason = budgetRes.reason ?? `The ${itemName} cannot be activated right now.`;
+            return {
+              state: addMessage(nextState, reason, MessageLogCategory.System),
+              success: false
+            };
+          }
+        }
         if (isPlayer) {
           nextState = addMessage(nextState, `You use the ${itemName}.`, MessageLogCategory.System);
           if (!nextState.identifiedItems.has(itemComp.itemId)) {
@@ -868,21 +910,30 @@ export function processApplyIntent(
             nextState = addMessage(nextState, `${actorName} uses ${itemName}.`, MessageLogCategory.System);
           }
         }
-        nextState = applyItemEffect(nextState, targetActorId, itemDef.consumable.effectId, itemName, targetActorId);
+        nextState = applyItemEffect(nextState, intent.entityId, itemDef.consumable.effectId, itemName, targetActorId);
 
-        const remainingCharges = (itemComp.charges ?? itemDef.consumable.charges ?? 1) - 1;
-        if (remainingCharges <= 0) {
-          const inv = getComponent(nextState, intent.entityId, ComponentType.Inventory) as
-            InventoryComponent | undefined;
-          if (inv && inv.items.includes(consumableEntityId)) {
-            nextState = addComponent(nextState, intent.entityId, {
-              ...inv,
-              items: inv.items.filter((id) => id !== consumableEntityId)
+        const latestItemComp =
+          (getComponent(nextState, consumableEntityId, ComponentType.Item) as ItemComponent | undefined) ?? itemComp;
+        const hasExplicitFiniteCharges =
+          latestItemComp.charges !== undefined || itemDef.consumable.charges !== undefined;
+        if (!budgetDef || hasExplicitFiniteCharges) {
+          const remainingCharges = (latestItemComp.charges ?? itemDef.consumable.charges ?? 1) - 1;
+          if (remainingCharges <= 0) {
+            const inv = getComponent(nextState, intent.entityId, ComponentType.Inventory) as
+              InventoryComponent | undefined;
+            if (inv && inv.items.includes(consumableEntityId)) {
+              nextState = addComponent(nextState, intent.entityId, {
+                ...inv,
+                items: inv.items.filter((id) => id !== consumableEntityId)
+              });
+            }
+            nextState = removeEntity(nextState, consumableEntityId);
+          } else {
+            nextState = addComponent(nextState, consumableEntityId, {
+              ...latestItemComp,
+              charges: remainingCharges
             });
           }
-          nextState = removeEntity(nextState, consumableEntityId);
-        } else {
-          nextState = addComponent(nextState, consumableEntityId, { ...itemComp, charges: remainingCharges });
         }
 
         const resolvedEvent: ApplyResolvedEvent = {

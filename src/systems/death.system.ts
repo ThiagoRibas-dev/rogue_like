@@ -4,9 +4,11 @@ import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { UIMode } from '../types/game-state.types.ts';
 import { GameEventType, type GameEvent } from '../types/events.types.ts';
 import {
+  type ActorVitalityState,
   ComponentType,
   type DeathComponent,
   type EquipmentComponent,
+  type FighterComponent,
   type InventoryComponent,
   type ItemComponent,
   type PositionComponent,
@@ -114,6 +116,13 @@ export function processDeathSystem(state: GameState): GameState {
     const tagsComponent = getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined;
     const tags = tagsComponent ? tagsComponent.tags : [];
     const resolvedKillerId = deathComp.killerId ?? deathComp.interaction?.originatorEntityId;
+    const resolvedCauseOfDeath = deathComp.causeOfDeath ?? 'slain';
+    const resolvedXpGranted =
+      !isPlayer && resolvedKillerId !== undefined
+        ? (getActiveRuleset(nextState).resolveKillXpReward?.(nextState, resolvedKillerId, entityId) ??
+          fighter?.xpGiven ??
+          0)
+        : 0;
 
     nextState = {
       ...nextState,
@@ -123,6 +132,8 @@ export function processDeathSystem(state: GameState): GameState {
           type: GameEventType.EntityDied,
           victimId: entityId,
           ...(resolvedKillerId !== undefined ? { killerId: resolvedKillerId } : {}),
+          causeOfDeath: resolvedCauseOfDeath,
+          ...(resolvedXpGranted > 0 ? { xpGranted: resolvedXpGranted } : {}),
           ...(deathComp.interaction !== undefined ? { interaction: deathComp.interaction } : {}),
           tags
         }
@@ -475,4 +486,167 @@ export function processDeathSystem(state: GameState): GameState {
   }
 
   return nextState;
+}
+
+/** Default negative HP threshold when dying state is enabled without an explicit campaign override (`-10`). */
+const DEFAULT_DYING_DEATH_THRESHOLD_HP = -10;
+
+/** Default per-round stabilization probability (`0.1`) when `campaign.rules.vitality` does not override. */
+const DEFAULT_STABILIZATION_CHANCE = 0.1;
+
+/** Default HP bleed lost per round while `vitalityState === 'dying'` (`1`). */
+const DEFAULT_DYING_BLEED_PER_TURN = 1;
+
+/** Outcome returned by `resolveActorDownedState`. */
+export interface ActorDownedEvaluation {
+  readonly dyingEnabled: boolean;
+  readonly vitalityState: ActorVitalityState;
+  readonly isDead: boolean;
+  readonly deathThresholdHp: number;
+}
+
+/**
+ * Evaluates whether `victimId` transitions to `'dying'` or `'dead'` when reaching `newHp <= 0`,
+ * checking `RulesetContract.evaluateActorDownedState?` first and falling back to declarative
+ * `campaign.rules.vitality` policies (`dyingEnabledForActors`, `defaultDeathThresholdHp`).
+ *
+ * @param state Readonly GameState.
+ * @param victimId Damaged actor EntityId.
+ * @param newHp Unclamped post-damage HP (`fighter.hp - damage`).
+ * @param killerId Optional attacker EntityId.
+ * @param causeOfDeath Optional cause-of-death label.
+ * @returns Evaluated vitality state, death flag, and death threshold HP.
+ */
+export function resolveActorDownedState(
+  state: Readonly<GameState>,
+  victimId: EntityId,
+  newHp: number,
+  killerId?: EntityId,
+  causeOfDeath?: string
+): ActorDownedEvaluation {
+  const ruleset = getActiveRuleset(state as GameState);
+  if (ruleset.evaluateActorDownedState) {
+    const res = ruleset.evaluateActorDownedState(state, victimId, newHp, killerId, causeOfDeath);
+    return {
+      dyingEnabled: res.deathThresholdHp < 0 || res.vitalityState === 'dying' || res.vitalityState === 'stable',
+      vitalityState: res.vitalityState,
+      isDead: res.isDead,
+      deathThresholdHp: res.deathThresholdHp
+    };
+  }
+
+  const vitalityRules = state.campaign?.rules?.vitality;
+  const dyingMode = vitalityRules?.dyingEnabledForActors ?? false;
+  const isPlayer = isPlayerEntity(state, victimId);
+  const dyingEnabled = dyingMode === true || dyingMode === 'all' || (dyingMode === 'player_only' && isPlayer);
+
+  if (!dyingEnabled) {
+    return {
+      dyingEnabled: false,
+      vitalityState: newHp <= 0 ? 'dead' : 'alive',
+      isDead: newHp <= 0,
+      deathThresholdHp: 0
+    };
+  }
+
+  const fighter = getComponent(state, victimId, ComponentType.Fighter) as FighterComponent | undefined;
+  const deathThresholdHp =
+    fighter?.deathThresholdHp ?? vitalityRules?.defaultDeathThresholdHp ?? DEFAULT_DYING_DEATH_THRESHOLD_HP;
+
+  if (newHp > 0) {
+    return {
+      dyingEnabled: true,
+      vitalityState: 'alive',
+      isDead: false,
+      deathThresholdHp
+    };
+  }
+
+  if (newHp > deathThresholdHp) {
+    return {
+      dyingEnabled: true,
+      vitalityState: 'dying',
+      isDead: false,
+      deathThresholdHp
+    };
+  }
+
+  return {
+    dyingEnabled: true,
+    vitalityState: 'dead',
+    isDead: true,
+    deathThresholdHp
+  };
+}
+
+/**
+ * Advances one turn of the dying/stabilization lifecycle on `entityId` (`M219`).
+ * Actors with `FighterComponent.vitalityState === 'dying'` either stabilize into `'stable'`
+ * (stopping further bleed) or lose `defaultDyingBleedPerTurn` HP until reaching
+ * `deathThresholdHp`, at which point a single `DeathComponent` / `processDeathSystem` pass executes.
+ *
+ * @param state Current immutable GameState.
+ * @param entityId Actor EntityId starting its turn.
+ * @returns Updated GameState.
+ */
+export function processDyingAndStabilizationTick(state: GameState, entityId: EntityId): GameState {
+  if (getComponent(state, entityId, ComponentType.Death) !== undefined) {
+    return state;
+  }
+
+  const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+  if (!fighter || fighter.vitalityState !== 'dying') {
+    return state;
+  }
+
+  const ruleset = getActiveRuleset(state);
+  if (ruleset.evaluateActorStabilizationTick) {
+    const res = ruleset.evaluateActorStabilizationTick(state, entityId);
+    return res.state;
+  }
+
+  const vitalityRules = state.campaign?.rules?.vitality;
+  const deathThresholdHp =
+    fighter.deathThresholdHp ?? vitalityRules?.defaultDeathThresholdHp ?? DEFAULT_DYING_DEATH_THRESHOLD_HP;
+  const stabChance = Math.max(
+    0,
+    Math.min(1, vitalityRules?.defaultStabilizationChance ?? DEFAULT_STABILIZATION_CHANCE)
+  );
+  const bleedPerTurn = Math.max(0, vitalityRules?.defaultDyingBleedPerTurn ?? DEFAULT_DYING_BLEED_PER_TURN);
+  const name = resolveEntityDisplayName(state, entityId, 'Someone');
+
+  const stabilized = stabChance >= 1 || (stabChance > 0 && rng.getUniform() < stabChance);
+  if (stabilized) {
+    const nextState = addComponent(state, entityId, {
+      ...fighter,
+      vitalityState: 'stable',
+      deathThresholdHp
+    });
+    return addMessage(nextState, `${name} stabilizes and stops bleeding.`, MessageLogCategory.System);
+  }
+
+  const nextHp = fighter.hp - bleedPerTurn;
+  if (nextHp <= deathThresholdHp) {
+    const causeOfDeath = fighter.downedCauseOfDeath ?? 'bleeding';
+    let nextState = addComponent(state, entityId, {
+      ...fighter,
+      hp: nextHp,
+      vitalityState: 'dead',
+      deathThresholdHp
+    });
+    nextState = addComponent(nextState, entityId, {
+      type: ComponentType.Death,
+      ...(fighter.downedKillerId !== undefined ? { killerId: fighter.downedKillerId } : {}),
+      causeOfDeath
+    });
+    return processDeathSystem(nextState);
+  }
+
+  const nextState = addComponent(state, entityId, {
+    ...fighter,
+    hp: nextHp,
+    vitalityState: 'dying',
+    deathThresholdHp
+  });
+  return addMessage(nextState, `${name} bleeds (${nextHp} HP).`, MessageLogCategory.CombatHit);
 }

@@ -170,15 +170,39 @@ export const dialogService = {
   }
 };
 
+/** Clock and auto-dismiss timer hooks injected into `toastService` for deterministic tests (`M219`). */
+export interface ToastSchedulerConfig {
+  readonly now?: (() => number) | undefined;
+  readonly scheduleTimeout?: ((callback: () => void, delayMs: number) => unknown) | undefined;
+}
+
+const defaultToastNow = (): number => Date.now();
+const defaultToastScheduleTimeout = (callback: () => void, delayMs: number): unknown => setTimeout(callback, delayMs);
+
+let toastNowFn: () => number = defaultToastNow;
+let toastScheduleTimeoutFn: (callback: () => void, delayMs: number) => unknown = defaultToastScheduleTimeout;
+
 /** Non-blocking toast notification service. */
 export const toastService = {
+  /** Configures custom clock and timeout schedulers (primarily for deterministic tests). */
+  configureScheduler(config: ToastSchedulerConfig): void {
+    toastNowFn = config.now ?? defaultToastNow;
+    toastScheduleTimeoutFn = config.scheduleTimeout ?? defaultToastScheduleTimeout;
+  },
+
+  /** Restores default `Date.now` and global `setTimeout` schedulers for `toastService`. */
+  resetScheduler(): void {
+    toastNowFn = defaultToastNow;
+    toastScheduleTimeoutFn = defaultToastScheduleTimeout;
+  },
+
   /** Queues a toast notification and automatically dismisses it after `durationMs`. */
   push(message: string, tone: ToastTone = 'info', durationMs: number = DEFAULT_TOAST_DURATION_MS): string {
     toastCounter += 1;
     const id = `ui-toast-${toastCounter}`;
-    uiStore.pushToast({ id, message, tone, createdAt: Date.now() });
-    if (durationMs > 0 && typeof setTimeout === 'function') {
-      setTimeout(() => {
+    uiStore.pushToast({ id, message, tone, createdAt: toastNowFn() });
+    if (durationMs > 0 && typeof toastScheduleTimeoutFn === 'function') {
+      toastScheduleTimeoutFn(() => {
         uiStore.removeToast(id);
       }, durationMs);
     }

@@ -1,5 +1,5 @@
 import { addComponent, getComponent, isPlayerEntity } from '../core/ecs/ecs_core.ts';
-import { getEntitiesAtPosition } from '../core/ecs/ecs_spatial.ts';
+import { getEntitiesAtPosition, patchSpatialIndexInPlace } from '../core/ecs/ecs_spatial.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import type { TileDefinition } from '../types/campaign/world.ts';
 import {
@@ -15,6 +15,7 @@ import {
 import type { CardinalFacing } from '../types/components/world_components.types.ts';
 import { type GameEvent, GameEventType } from '../types/events.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import type { InteractionChain } from '../types/interaction_provenance.types.ts';
 import type {
   ActorSpatialProfile,
   DisplacementContext,
@@ -44,6 +45,26 @@ import {
 } from './movement_footprint.ts';
 
 export type { DisplacementContext, DisplacementMode, DisplacementResult, TilePassabilityTier, TileTraversalEvaluation };
+
+/** Single entity destination entry inside a multi-entity displacement transaction. */
+export interface DisplacementTransactionRequest {
+  readonly entityId: EntityId;
+  readonly targetX: number;
+  readonly targetY: number;
+  readonly targetZ?: number | undefined;
+}
+
+/** Policy and provenance metadata accepted by `displaceEntitiesTransaction`. */
+export interface DisplacementTransactionContext {
+  readonly mode?: DisplacementMode | undefined;
+  readonly isForced: boolean;
+  readonly provokesAoO?: boolean | undefined;
+  readonly isTeleport?: boolean | undefined;
+  readonly sourceTag?: string | undefined;
+  readonly sourceEntityId?: EntityId | undefined;
+  readonly ignoresDifficultTerrainForCharge?: boolean | undefined;
+  readonly interaction?: InteractionChain | undefined;
+}
 
 /** Default tile registry movement cost baseline representing normal 1x terrain (`100`). */
 const NORMAL_TILE_MOVEMENT_COST = 100;
@@ -792,6 +813,136 @@ export function displaceEntityAlongVector(params: {
     stopReason,
     ...(collidedTileId !== undefined ? { collidedTileId } : {}),
     ...(collidedEntityId !== undefined ? { collidedEntityId } : {}),
+    events: allEvents
+  };
+}
+
+/**
+ * Executes a multi-entity spatial displacement transaction (such as swaps or coordinated teleports)
+ * atomically with all-or-nothing rollback. Participating entities temporarily vacate their squares
+ * during transaction staging so mutual swaps never self-block, while any external wall, bounds,
+ * immovability, or non-participating entity obstacle rolls back all entities and `spatialIndex` state.
+ *
+ * @param params Transaction requests and shared displacement context.
+ * @returns Aggregate `DisplacementResult` containing either committed state or untouched rollback state.
+ */
+export function displaceEntitiesTransaction(params: {
+  readonly state: GameState;
+  readonly requests: ReadonlyArray<DisplacementTransactionRequest>;
+  readonly context: DisplacementTransactionContext;
+}): DisplacementResult {
+  const { state, requests, context } = params;
+  if (requests.length === 0) {
+    return {
+      state,
+      moved: false,
+      anchorMoved: false,
+      stepsMoved: 0,
+      finalPos: { x: 0, y: 0 },
+      stopReason: 'completed',
+      events: []
+    };
+  }
+
+  const origPositions: Array<{ readonly req: DisplacementTransactionRequest; readonly pos: PositionComponent }> = [];
+  for (const req of requests) {
+    const pos = getComponent(state, req.entityId, ComponentType.Position) as PositionComponent | undefined;
+    if (!pos) {
+      return {
+        state,
+        moved: false,
+        anchorMoved: false,
+        stepsMoved: 0,
+        finalPos: { x: req.targetX, y: req.targetY },
+        stopReason: 'out_of_bounds',
+        events: []
+      };
+    }
+    origPositions.push({ req, pos });
+  }
+
+  const resolvedContext: DisplacementContext = {
+    mode: context.mode ?? (context.isTeleport === true ? 'teleport' : 'swap'),
+    isForced: context.isForced,
+    provokesAoO: context.provokesAoO ?? false,
+    ...(context.sourceEntityId !== undefined ? { sourceEntityId: context.sourceEntityId } : {}),
+    ...(context.ignoresDifficultTerrainForCharge !== undefined
+      ? { ignoresDifficultTerrainForCharge: context.ignoresDifficultTerrainForCharge }
+      : {}),
+    ...(context.interaction !== undefined ? { interaction: context.interaction } : {})
+  };
+
+  // Clear participating entities from a working spatialIndex copy so valid swaps never block each other.
+  const workingIndex = new Map<string, ReadonlyArray<EntityId>>(state.spatialIndex);
+  const copiedKeys = new Set<string>();
+  for (const { req, pos } of origPositions) {
+    patchSpatialIndexInPlace(workingIndex, copiedKeys, req.entityId, pos, undefined);
+  }
+
+  let workingState: GameState = { ...state, spatialIndex: workingIndex };
+  const allEvents: GameEvent[] = [];
+  let stepsMoved = 0;
+  let anyHazard = false;
+  let lastFinalPos: { readonly x: number; readonly y: number } = {
+    x: origPositions[0]!.pos.x,
+    y: origPositions[0]!.pos.y
+  };
+
+  for (const { req, pos } of origPositions) {
+    const stepRes = displaceEntityStep({
+      state: workingState,
+      entityId: req.entityId,
+      targetX: req.targetX,
+      targetY: req.targetY,
+      ...(req.targetZ !== undefined ? { targetZ: req.targetZ } : {}),
+      context: resolvedContext
+    });
+
+    const isSuccess = stepRes.stopReason === 'completed' || (stepRes.moved && stepRes.stopReason === 'hazard_halted');
+    if (!isSuccess) {
+      return {
+        state,
+        moved: false,
+        anchorMoved: false,
+        stepsMoved: 0,
+        finalPos: { x: pos.x, y: pos.y },
+        stopReason: stepRes.stopReason,
+        ...(stepRes.collidedTileId !== undefined ? { collidedTileId: stepRes.collidedTileId } : {}),
+        ...(stepRes.collidedEntityId !== undefined ? { collidedEntityId: stepRes.collidedEntityId } : {}),
+        events: []
+      };
+    }
+
+    workingState = stepRes.state;
+    // If an entity's footprint did not change, ensure it stays indexed after our upfront staging removal.
+    const committedPos = getComponent(workingState, req.entityId, ComponentType.Position) as
+      PositionComponent | undefined;
+    if (
+      committedPos &&
+      !getEntitiesAtPosition(workingState, committedPos.x, committedPos.y, committedPos.z ?? 0).includes(req.entityId)
+    ) {
+      const reindexed = new Map<string, ReadonlyArray<EntityId>>(workingState.spatialIndex);
+      patchSpatialIndexInPlace(reindexed, new Set<string>(), req.entityId, undefined, committedPos);
+      workingState = { ...workingState, spatialIndex: reindexed };
+    }
+
+    if (stepRes.stopReason === 'hazard_halted') {
+      anyHazard = true;
+    }
+    stepsMoved += stepRes.stepsMoved;
+    lastFinalPos = stepRes.finalPos;
+    if (stepRes.events.length > 0) {
+      allEvents.push(...stepRes.events);
+    }
+  }
+
+  return {
+    state: workingState,
+    moved: stepsMoved > 0,
+    anchorMoved: stepsMoved > 0,
+    stepsMoved,
+    finalPos: lastFinalPos,
+    stopReason: anyHazard ? 'hazard_halted' : 'completed',
     events: allEvents
   };
 }

@@ -58,8 +58,8 @@ import { getDirectedSocialEdge, getEffectiveStandingBetween } from './social_gra
 /** Qualitative diegetic standing tier projected for Ruskin procedural dialogue rules. */
 export type StandingTier = 'revered' | 'respected' | 'neutral' | 'distrusted' | 'reviled';
 
-const CLERGY_ROLE_TAGS: ReadonlySet<string> = new Set(['clergy', 'priest', 'acolyte', 'temple', 'temple_service']);
-const CLERGY_OCCUPATION_IDS: ReadonlySet<string> = new Set(['clergy', 'priest', 'cleric', 'acolyte']);
+import { canActorOfficiateRite, isActorClergy } from '../religion/clergy_rites.ts';
+export { canActorOfficiateRite, isActorClergy };
 
 /** Classifies a numeric faction standing score into a strictly diegetic `StandingTier`. */
 export function classifyStandingTier(standing: number): StandingTier {
@@ -68,21 +68,6 @@ export function classifyStandingTier(standing: number): StandingTier {
   if (standing <= STANDING_TIER_REVILED_THRESHOLD) return 'reviled';
   if (standing <= STANDING_TIER_DISTRUSTED_THRESHOLD) return 'distrusted';
   return 'neutral';
-}
-
-/** Returns `true` when `entityId` carries declarative clergy/temple role tags or a clergy occupation (`Rule #21`). */
-export function isActorClergy(state: Readonly<GameState>, entityId: EntityId): boolean {
-  const tags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
-  const templateComp = getComponent(state, entityId, ComponentType.Template) as TemplateComponent | undefined;
-  const templateTags = templateComp ? (state.campaign.entities[templateComp.templateId]?.tags ?? []) : [];
-  if (tags.some((t) => CLERGY_ROLE_TAGS.has(t)) || templateTags.some((t) => CLERGY_ROLE_TAGS.has(t))) {
-    return true;
-  }
-  const labor = getComponent(state, entityId, ComponentType.LaborProfile) as LaborProfileComponent | undefined;
-  if (labor?.occupationId && CLERGY_OCCUPATION_IDS.has(labor.occupationId)) {
-    return true;
-  }
-  return false;
 }
 
 export { isActorGuard };
@@ -1181,10 +1166,10 @@ export function buildDialogueContextFactBag(
 
   const commandAuthority = resolveActorCommandAuthorityProfile(state, listenerId, speakerId);
   facts['rel.commandAuthority'] = commandAuthority.overallTier;
-  facts['rel.commandAuthority.battle'] = commandAuthority.domains.battle;
-  facts['rel.commandAuthority.work'] = commandAuthority.domains.work;
-  facts['rel.commandAuthority.schedule'] = commandAuthority.domains.schedule;
-  facts['rel.commandAuthority.mount'] = commandAuthority.domains.mount;
+  facts['rel.commandAuthority.battle'] = commandAuthority.domains['battle'] ?? 'none';
+  facts['rel.commandAuthority.work'] = commandAuthority.domains['work'] ?? 'none';
+  facts['rel.commandAuthority.schedule'] = commandAuthority.domains['schedule'] ?? 'none';
+  facts['rel.commandAuthority.mount'] = commandAuthority.domains['mount'] ?? 'none';
 
   // 9. Nemesis & Personal History
   const nemesis = getComponent(state, speakerId, ComponentType.Nemesis) as NemesisComponent | undefined;

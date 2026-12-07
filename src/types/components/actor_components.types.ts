@@ -7,6 +7,7 @@ import type { UtilityConsiderationKind, WeekdayKind } from '../../constants/sche
 import type { DeedReactionRule } from '../campaign/social.ts';
 import type { CompanionGambitRule, MountCoverMode, MountSaddleKind } from '../command_authority.types.ts';
 import type { EggIncubationRecord, GestationRecord } from '../lifecycle.types.ts';
+import type { ActivationBudgetState } from './item_components.types.ts';
 
 /**
  * Tag component indicating that the entity is the player.
@@ -45,6 +46,8 @@ export interface ActorComponent {
   readonly languages?: ReadonlyArray<string> | undefined;
   /** Primary spoken language ID used when rendering dialogue trees without an explicit node override. */
   readonly primaryLanguage?: string | undefined;
+  /** Keyed activation budgets for innate or class-like actor abilities (`M219`). */
+  readonly abilityActivationBudgets?: Readonly<Record<string, ActivationBudgetState>> | undefined;
 }
 
 /**
@@ -53,6 +56,9 @@ export interface ActorComponent {
 export interface GodModeComponent {
   readonly type: ComponentType.GodMode;
 }
+
+/** Canonical Tier 1 vitality states for downed, dying, stable, and dead actors (`M219`). */
+export type ActorVitalityState = 'alive' | 'dying' | 'stable' | 'dead';
 
 /**
  * Component representing the combat stats of an entity.
@@ -66,6 +72,10 @@ export interface FighterComponent {
   readonly xp: number;
   readonly level: number;
   readonly xpGiven: number;
+  readonly vitalityState?: ActorVitalityState | undefined;
+  readonly deathThresholdHp?: number | undefined;
+  readonly downedKillerId?: EntityId | undefined;
+  readonly downedCauseOfDeath?: string | undefined;
 }
 
 /** Canonical Tier 1 acoustic alertness states for AI actors. */
@@ -262,8 +272,9 @@ export interface IdentityComponent {
   readonly type: ComponentType.Identity;
   readonly name: string;
   readonly title?: string | undefined;
+  readonly role?: string | undefined;
   readonly mannerisms: ReadonlyArray<string>;
-  readonly colorOverride?: string | undefined;
+  readonly colorOverride?: string | null | undefined;
 }
 
 /**
@@ -574,12 +585,21 @@ export interface ResourcePoolEntry {
   readonly fuelPoolCost?: number | undefined;
 }
 
+/** Projected natural healing rate and bleed-negation summary on `ResourcePoolComponent` (`M219`). */
+export interface ActorHealingRateProjection {
+  readonly ratePerRound: number;
+  readonly multiplier: number;
+  readonly negatesBleed: boolean;
+  readonly sourcePaths?: ReadonlyArray<string> | undefined;
+}
+
 /**
  * Component tracking named modular resource pools.
  */
 export interface ResourcePoolComponent {
   readonly type: ComponentType.ResourcePool;
   readonly pools: Readonly<Record<string, ResourcePoolEntry>>;
+  readonly healingRate?: ActorHealingRateProjection | undefined;
 }
 
 /**
@@ -929,4 +949,25 @@ export interface CohortOriginComponent {
   readonly cohortId: string;
   readonly memberIndex: number;
   readonly significanceScore: number;
+}
+
+/**
+ * Single open wound entry on an actor tracked by `WoundComponent` (`M219`).
+ */
+export interface WoundEntry {
+  readonly woundId: string;
+  readonly bleedSeverity: number;
+  readonly remainingRounds: number;
+  readonly sourcePath?: string | undefined;
+  readonly sourceEntityId?: EntityId | undefined;
+}
+
+/**
+ * Tier 1 Console component tracking open bleeding wounds and cumulative bleed turn cadence (`M219`).
+ */
+export interface WoundComponent {
+  readonly type: ComponentType.Wound;
+  readonly wounds: ReadonlyArray<WoundEntry>;
+  readonly bleedTurnAccumulator: number;
+  readonly lastProcessedTurn?: number | undefined;
 }

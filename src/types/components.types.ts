@@ -28,7 +28,8 @@ import type {
   TacticalDeckComponent,
   TacticalDoctrineComponent,
   InvariantTrackComponent,
-  AmbitionComponent
+  AmbitionComponent,
+  WoundComponent
 } from './components/actor_components.types.ts';
 import type {
   CoatingComponent,
@@ -79,6 +80,7 @@ export type {
   MovementModes,
   ActorComponent,
   GodModeComponent,
+  ActorVitalityState,
   FighterComponent,
   AIAlertnessState,
   UtilityConsiderationTrace,
@@ -127,6 +129,7 @@ export type {
   LifeCycleComponent,
   ResourceRefreshCycle,
   ResourcePoolEntry,
+  ActorHealingRateProjection,
   ResourcePoolComponent,
   WeaponGripMode,
   ImmediateReactionTrigger,
@@ -156,7 +159,9 @@ export type {
   InvariantTrackEntry,
   InvariantTrackComponent,
   AmbitionComponent,
-  CohortOriginComponent
+  CohortOriginComponent,
+  WoundEntry,
+  WoundComponent
 } from './components/actor_components.types.ts';
 
 // Re-export Item & Equipment Components & Types
@@ -166,6 +171,7 @@ export type {
   AttachedItemEffectRecord,
   ItemOverlayTriggerDescriptor,
   ItemOverlayEntry,
+  ActivationBudgetState,
   ItemComponent,
   CoatingComponent,
   InventoryComponent,
@@ -288,7 +294,8 @@ export const enum ComponentType {
   LifeCycle = 'LifeCycle',
   Ambition = 'Ambition',
   ItemLegacy = 'ItemLegacy',
-  CohortOrigin = 'CohortOrigin'
+  CohortOrigin = 'CohortOrigin',
+  Wound = 'Wound'
 }
 
 /**
@@ -360,4 +367,5 @@ export type Component =
   | LifeCycleComponent
   | AmbitionComponent
   | ItemLegacyComponent
-  | CohortOriginComponent;
+  | CohortOriginComponent
+  | WoundComponent;

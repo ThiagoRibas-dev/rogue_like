@@ -7,6 +7,30 @@ export const CropSeasonEnum = z.enum(['spring', 'summer', 'autumn', 'winter']);
 /** Inferred crop season literal type. */
 export type CropSeason = z.infer<typeof CropSeasonEnum>;
 
+/** Declarative commerce skill requirement inside a settlement policy economy override (`M219`). */
+export const SettlementCommerceSkillRequirementSchema = z.object({
+  skillId: z.string().min(1),
+  weight: z.number().nonnegative().default(1),
+  bonusPerPoint: z.number().nonnegative().optional()
+});
+/** Inferred commerce skill requirement entry. */
+export type SettlementCommerceSkillRequirement = z.infer<typeof SettlementCommerceSkillRequirementSchema>;
+
+/** Declarative economic tuning overrides on a `SettlementPolicyDefinition` (`M219`). */
+export const SettlementPolicyEconomyOverrideSchema = z.object({
+  taxRateBaseUnitsPerRank: z.number().int().nonnegative().optional(),
+  taxCycleDays: z.number().int().positive().optional(),
+  taxDelinquencyCycleThreshold: z.number().int().positive().optional(),
+  taxDelinquencyStandingPenalty: z.number().int().optional(),
+  shopStockRetailMarkup: z.number().positive().optional(),
+  shopStockDailySalesPerKeeper: z.number().int().positive().optional(),
+  shopkeeperBaseDailyRevenueUnits: z.number().int().nonnegative().optional(),
+  innkeeperBaseBedRevenueUnits: z.number().int().nonnegative().optional(),
+  commerceSkillRequirements: z.array(SettlementCommerceSkillRequirementSchema).optional()
+});
+/** Inferred settlement policy economy override configuration. */
+export type SettlementPolicyEconomyOverride = z.infer<typeof SettlementPolicyEconomyOverrideSchema>;
+
 /** Declarative settlement policy schema (`policies.json`). */
 export const SettlementPolicyDefinitionSchema = z.object({
   id: z.string().min(1),
@@ -25,7 +49,8 @@ export const SettlementPolicyDefinitionSchema = z.object({
   openForBusiness: z.boolean().default(false),
   autoShipping: z.boolean().default(false),
   autoTaxPayment: z.boolean().default(false),
-  ignoreSeasonPenalty: z.boolean().default(false)
+  ignoreSeasonPenalty: z.boolean().default(false),
+  economy: SettlementPolicyEconomyOverrideSchema.optional()
 });
 
 /** Inferred declarative settlement policy definition. */
@@ -58,12 +83,12 @@ export type CropDefinition = z.infer<typeof CropDefinitionSchema>;
 /** Canonical husbandry harvest/care verbs supported by livestock yield profiles. */
 export const HusbandryYieldVerbEnum = z.enum(['milk', 'shear', 'collect_egg']);
 
-/** Inferred husbandry yield verb literal type. */
-export type HusbandryYieldVerb = z.infer<typeof HusbandryYieldVerbEnum>;
+/** Open husbandry yield verb identifier (canonical defaults + Tier 3 `husbandryVerbs`). */
+export type HusbandryYieldVerb = string;
 
 /** Single periodic product definition on an actor's declarative `husbandryProfile`. */
 export const HusbandryYieldSchema = z.object({
-  verb: HusbandryYieldVerbEnum,
+  verb: z.string().min(1),
   itemId: zRef('item', { inlineCreateTarget: 'item', workbenchGroup: 'settlement_workbench' }).min(1),
   intervalTurns: z.number().int().positive().default(400),
   baseCount: z.number().int().positive().default(1),

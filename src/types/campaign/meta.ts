@@ -550,16 +550,97 @@ export const DeityTenetProfileSchema = z
 /** Inferred type for a per-deity tenet profile. */
 export type DeityTenetProfile = z.infer<typeof DeityTenetProfileSchema>;
 
-/** Zod schema configuring campaign-wide deity tenets, virtue tags, and taboo deed tags (`rules.religion`). */
+/** Declarative clergy eligibility rules for religious rites (`M219`). */
+export const ClergyEligibilityConfigSchema = z
+  .object({
+    requiredRoleTags: z.array(z.string().min(1)).optional(),
+    requiredOccupationIds: z.array(z.string().min(1)).optional(),
+    requiredEntityTags: z.array(z.string().min(1)).optional(),
+    minPatronFavor: z.number().int().optional()
+  })
+  .describe('Clergy Officiant Eligibility Configuration');
+/** Inferred type for clergy eligibility configuration. */
+export type ClergyEligibilityConfig = z.infer<typeof ClergyEligibilityConfigSchema>;
+
+/** Zod schema configuring campaign-wide deity tenets, virtue tags, taboo deed tags, and clergy eligibility (`rules.religion`). */
 export const ReligionRulesConfigSchema = z
   .object({
     defaultTabooDeedTags: z.array(z.string().min(1)).default(['act:desecration', 'act:oath_breach']),
     defaultVirtueDeedTags: z.array(z.string().min(1)).default(['act:charity', 'act:atonement', 'act:protect_innocent']),
-    deityTenets: z.record(z.string(), DeityTenetProfileSchema).default({})
+    deityTenets: z.record(z.string(), DeityTenetProfileSchema).default({}),
+    clergyEligibility: ClergyEligibilityConfigSchema.optional()
   })
   .describe('Religion & Deity Tenet Rules');
 /** Inferred type for campaign religion rules configuration. */
 export type ReligionRulesConfig = z.infer<typeof ReligionRulesConfigSchema>;
+
+/** Zod schema configuring campaign-wide natural healing, bleed cadence, and downed/dying thresholds (`M219`). */
+export const VitalityRulesConfigSchema = z
+  .object({
+    naturalHealingPerRound: z.number().nonnegative().default(0),
+    restHealingBonus: z.number().nonnegative().default(1),
+    bleedCheckIntervalTurns: z.number().int().positive().default(1),
+    dyingEnabledForActors: z.union([z.boolean(), z.enum(['none', 'player_only', 'all'])]).default(false),
+    defaultDeathThresholdHp: z.number().int().max(0).default(-10),
+    defaultStabilizationChance: z.number().min(0).max(1).default(0.1),
+    defaultDyingBleedPerTurn: z.number().int().nonnegative().default(1)
+  })
+  .describe('Vitality, Natural Healing, Bleed & Dying Rules');
+/** Inferred type for campaign vitality rules configuration. */
+export type VitalityRulesConfig = z.infer<typeof VitalityRulesConfigSchema>;
+
+/** Zod schema configuring campaign-wide inventory slot and carry-weight capacity rules (`M219`). */
+export const InventoryRulesConfigSchema = z
+  .object({
+    capacityMode: z.enum(['slots_only', 'weight_only', 'slots_and_weight']).default('slots_and_weight'),
+    defaultBaseCapacity: z.number().int().positive().default(20),
+    defaultMaxWeightLbs: z.number().positive().optional(),
+    weightBonusPerCarrySlotLbs: z.number().nonnegative().default(0),
+    enforceWeightLimitOnPickup: z.boolean().default(true)
+  })
+  .describe('Inventory & Carry Weight Rules');
+/** Inferred type for campaign inventory rules configuration. */
+export type InventoryRulesConfig = z.infer<typeof InventoryRulesConfigSchema>;
+
+/** Zod schema configuring campaign-wide underwater breath-holding and drowning rules (`M219`). */
+export const BreathRulesConfigSchema = z
+  .object({
+    defaultMaxBreathTurns: z.number().int().positive().default(10),
+    defaultSuffocationDamage: z.number().int().positive().default(10),
+    lowAirWarningTurns: z.number().int().nonnegative().default(3),
+    submersionThresholdTurns: z.number().int().nonnegative().default(1)
+  })
+  .describe('Underwater Breath & Suffocation Rules');
+/** Inferred type for campaign breath rules configuration. */
+export type BreathRulesConfig = z.infer<typeof BreathRulesConfigSchema>;
+
+/** Declarative observer suspicion modifier rule for disguise scrutiny (`M219`). */
+export const DisguiseObserverModifierRuleSchema = z.object({
+  id: z.string().min(1),
+  matchObserverTagsAny: z.array(z.string().min(1)).optional(),
+  matchObserverTemplateIds: z.array(z.string().min(1)).optional(),
+  matchObserverOccupationIds: z.array(z.string().min(1)).optional(),
+  spotBonus: z.number().int().default(0),
+  suspicionGainBonus: z.number().int().default(0),
+  suspicionGainMultiplier: z.number().positive().default(1),
+  scrutinyRadiusBonus: z.number().int().default(0)
+});
+/** Inferred type for a disguise observer modifier rule. */
+export type DisguiseObserverModifierRule = z.infer<typeof DisguiseObserverModifierRuleSchema>;
+
+/** Zod schema configuring campaign-wide disguise suspicion, scrutiny radius, and observer modifier rules (`M219`). */
+export const DisguiseRulesConfigSchema = z
+  .object({
+    maxSuspicion: z.number().int().positive().default(100),
+    scrutinyRadiusTiles: z.number().int().positive().default(4),
+    baseSuspicionGain: z.number().int().nonnegative().default(12),
+    familiarityBonus: z.number().int().nonnegative().default(10),
+    decayPerTurn: z.number().int().nonnegative().default(5),
+    observerModifiers: z.array(DisguiseObserverModifierRuleSchema).optional()
+  })
+  .describe('Disguise Scrutiny & Observer Modifier Rules');
+/** Inferred type for campaign disguise rules configuration. */
+export type DisguiseRulesConfig = z.infer<typeof DisguiseRulesConfigSchema>;
 
 /** Zod schema configuring campaign-wide Phase 54/58 life-simulation intimacy, fertility, privacy, autonomy, heir succession, and heirloom scaling rules. */
 export const LifeSimRulesConfigSchema = z
@@ -607,6 +688,10 @@ export const RulesConfigSchema = z.object({
     })
   }),
   combat: CombatRulesConfigSchema.optional(),
+  vitality: VitalityRulesConfigSchema.optional(),
+  inventory: InventoryRulesConfigSchema.optional(),
+  breath: BreathRulesConfigSchema.optional(),
+  disguise: DisguiseRulesConfigSchema.optional(),
   worldClock: WorldClockConfigSchema.optional(),
   restPressure: RestPressureConfigSchema.optional(),
   durabilityConfig: DurabilityConfigSchema.optional(),

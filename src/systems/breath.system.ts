@@ -13,15 +13,27 @@ import {
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
-/** Default fallback breath capacity in rounds when ruleset does not override (`20` rounds = CON 10). */
+/** Default fallback breath capacity in rounds when neither campaign nor ruleset overrides (`20` rounds = CON 10). */
 export const DEFAULT_MAX_BREATH_TURNS = 20;
 
-/** Suffocation / drowning lethal damage dealt once `remainingTurns` drops to `0` (`999` true drowning damage). */
+/** Default suffocation / drowning lethal damage dealt once `remainingTurns` drops to `0` (`999`). */
 export const DROWNING_SUFFOCATION_DAMAGE = 999;
+
+/** Default low-air warning threshold in remaining turns (`3`). */
+export const DEFAULT_LOW_AIR_WARNING_TURNS = 3;
+
+/** Resolved effective breath & drowning profile for an actor (`M219`). */
+export interface ResolvedEntityBreathProfile {
+  readonly maxBreathTurns: number;
+  readonly suffocationDamage: number;
+  readonly lowAirWarningTurns: number;
+  readonly submersionThresholdTurns: number;
+  readonly immuneToDrowning: boolean;
+}
 
 /**
  * Checks whether `entityId` is exempt from underwater breath depletion / drowning
- * (`trait:water_breathing`, `type:undead`, `type:construct`, or ruleset `isActorImmuneToDrowning`).
+ * (`trait:water_breathing`, `type:undead`, `type:construct`, or ruleset breath/drowning hooks).
  *
  * @param state Current immutable GameState.
  * @param entityId Target actor EntityId.
@@ -53,6 +65,9 @@ export function isEntityImmuneToDrowning(state: Readonly<GameState>, entityId: E
   }
 
   const ruleset = getActiveRuleset(state);
+  if (ruleset.resolveActorBreathProfile?.(state, entityId)?.immuneToDrowning === true) {
+    return true;
+  }
   if (ruleset.isActorImmuneToDrowning && ruleset.isActorImmuneToDrowning(state, entityId)) {
     return true;
   }
@@ -61,24 +76,62 @@ export function isEntityImmuneToDrowning(state: Readonly<GameState>, entityId: E
 }
 
 /**
- * Resolves the maximum breath-holding capacity in rounds for `entityId` (defaulting to `2 * CON` in D&D 3.5e).
+ * Resolves the effective breath pool, suffocation damage, warning threshold, and immunity for `entityId`
+ * by layering `campaign.rules.breath` over Console defaults and delegating optional per-actor scaling
+ * to `ruleset.resolveActorBreathProfile` / `ruleset.getActorMaxBreathTurns`.
+ *
+ * @param state Current immutable GameState.
+ * @param entityId Target actor EntityId.
+ * @returns Resolved breath & drowning profile.
+ */
+export function resolveEntityBreathProfile(
+  state: Readonly<GameState>,
+  entityId: EntityId
+): ResolvedEntityBreathProfile {
+  const cfg = state.campaign?.rules?.breath;
+  const ruleset = getActiveRuleset(state);
+  const rulesetProfile = ruleset.resolveActorBreathProfile?.(state, entityId);
+
+  const maxBreathTurns = Math.max(
+    1,
+    rulesetProfile?.maxBreathTurns ??
+      ruleset.getActorMaxBreathTurns?.(state, entityId) ??
+      cfg?.defaultMaxBreathTurns ??
+      DEFAULT_MAX_BREATH_TURNS
+  );
+  const suffocationDamage = Math.max(
+    1,
+    rulesetProfile?.suffocationDamage ?? cfg?.defaultSuffocationDamage ?? DROWNING_SUFFOCATION_DAMAGE
+  );
+  const lowAirWarningTurns = Math.max(0, cfg?.lowAirWarningTurns ?? DEFAULT_LOW_AIR_WARNING_TURNS);
+  const submersionThresholdTurns = Math.max(0, cfg?.submersionThresholdTurns ?? 0);
+  const immuneToDrowning = isEntityImmuneToDrowning(state, entityId);
+
+  return {
+    maxBreathTurns,
+    suffocationDamage,
+    lowAirWarningTurns,
+    submersionThresholdTurns,
+    immuneToDrowning
+  };
+}
+
+/**
+ * Resolves the maximum breath-holding capacity in rounds for `entityId` (honoring `campaign.rules.breath`
+ * and active ruleset breath extensions).
  *
  * @param state Current immutable GameState.
  * @param entityId Target actor EntityId.
  * @returns Maximum breath rounds (`>= 1`).
  */
 export function resolveEntityMaxBreathTurns(state: Readonly<GameState>, entityId: EntityId): number {
-  const ruleset = getActiveRuleset(state);
-  if (ruleset.getActorMaxBreathTurns) {
-    return Math.max(1, ruleset.getActorMaxBreathTurns(state, entityId));
-  }
-  return DEFAULT_MAX_BREATH_TURNS;
+  return resolveEntityBreathProfile(state, entityId).maxBreathTurns;
 }
 
 /**
  * Sets or clears submersion state on `entityId`. When submerged, attaches `BreathComponent`
- * initialized to `2 * CON` rounds (unless already submerged or immune to drowning). When surfacing,
- * removes `BreathComponent` and restores full breath.
+ * initialized to `resolveEntityMaxBreathTurns` rounds (unless already submerged or immune to drowning).
+ * When surfacing, removes `BreathComponent` and restores full breath.
  *
  * @param state Current immutable GameState.
  * @param entityId Target actor EntityId.
@@ -95,12 +148,13 @@ export function setActorSubmersionState(state: GameState, entityId: EntityId, is
     return state;
   }
 
-  if (isEntityImmuneToDrowning(state, entityId)) {
+  const profile = resolveEntityBreathProfile(state, entityId);
+  if (profile.immuneToDrowning) {
     return removeComponent(state, entityId, ComponentType.Breath);
   }
 
   const existing = getComponent(state, entityId, ComponentType.Breath) as BreathComponent | undefined;
-  const maxTurns = resolveEntityMaxBreathTurns(state, entityId);
+  const maxTurns = profile.maxBreathTurns + profile.submersionThresholdTurns;
   if (existing && existing.isSubmerged) {
     return state;
   }
@@ -118,7 +172,8 @@ function tickActorBreathSingleTurn(state: GameState, entityId: EntityId): GameSt
   const breath = getComponent(state, entityId, ComponentType.Breath) as BreathComponent | undefined;
   if (!breath) return state;
 
-  if (!breath.isSubmerged || isEntityImmuneToDrowning(state, entityId)) {
+  const profile = resolveEntityBreathProfile(state, entityId);
+  if (!breath.isSubmerged || profile.immuneToDrowning) {
     return removeComponent(state, entityId, ComponentType.Breath);
   }
 
@@ -138,7 +193,7 @@ function tickActorBreathSingleTurn(state: GameState, entityId: EntityId): GameSt
     const existingDmg = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
     const instances = existingDmg ? [...existingDmg.instances] : [];
     instances.push({
-      amount: DROWNING_SUFFOCATION_DAMAGE,
+      amount: profile.suffocationDamage,
       tags: ['drowning', 'suffocation', 'environmental']
     });
     nextState = addComponent(nextState, entityId, {
@@ -146,7 +201,7 @@ function tickActorBreathSingleTurn(state: GameState, entityId: EntityId): GameSt
       instances
     });
     nextState = addMessage(nextState, `${actorName} runs out of breath and drowns!`, MessageLogCategory.CombatHit);
-  } else if (nextRemaining <= 3) {
+  } else if (nextRemaining <= profile.lowAirWarningTurns) {
     nextState = addMessage(
       nextState,
       `${actorName} is running out of air (${nextRemaining} round(s) of breath remaining)!`,
@@ -184,7 +239,7 @@ export function advanceActorBreathByTurns(state: GameState, entityId: EntityId, 
 /**
  * Ticks an actor's `BreathComponent` at Turn Start (`runActorTurnStart`).
  * Decrements `remainingTurns` while `isSubmerged === true` (unless immune to drowning);
- * when `remainingTurns` reaches `0`, queues lethal drowning damage (`DROWNING_SUFFOCATION_DAMAGE`).
+ * when `remainingTurns` reaches `0`, queues drowning damage resolved from campaign/ruleset breath config.
  *
  * @param state Current immutable GameState.
  * @param entityId The actor whose turn is starting.

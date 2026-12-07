@@ -112,6 +112,7 @@ export interface SettlementSiteState {
   readonly shippingStockpileId?: string | undefined;
   readonly assignedShopkeeperIds: ReadonlyArray<EntityId>;
   readonly assignedInnkeeperIds: ReadonlyArray<EntityId>;
+  readonly assignedRoles?: Readonly<Record<string, ReadonlyArray<EntityId>>> | undefined;
   readonly treasuryBaseUnits: number;
   readonly unpaidTaxBaseUnits: number;
   readonly missedTaxCycles: number;
@@ -134,6 +135,7 @@ export interface CropPlotState {
   readonly weedLevel: number;
   readonly isMature: boolean;
   readonly lastUpdatedTurn: number;
+  readonly verbWatermarks?: Readonly<Record<string, number>> | undefined;
 }
 
 /** Spatial pasture zone managing livestock carrying capacity, species filtering, and forage regeneration. */

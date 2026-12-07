@@ -12,6 +12,7 @@ import { getComponent, addComponent, createEntity, removeComponent } from '../..
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { spawnEntity } from '../../core/ecs/ecs_spawner.ts';
 import { moveToLimbo } from '../../core/ecs/ecs_world_limbo.ts';
+import { locateEntityInWorld } from '../../core/ecs/ecs_world_storage.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { rng } from '../../core/rng.ts';
 import type { VillainArchetype } from '../../types/campaign.types.ts';
@@ -33,8 +34,8 @@ export function evaluateMinionMoraleAndAwareness(
   const validMinions: EntityId[] = [];
 
   for (const minionId of currentMinions) {
-    const exists = nextState.entities.includes(minionId);
-    if (!exists) {
+    const located = locateEntityInWorld(nextState, minionId);
+    if (!located) {
       awarenessDelta += 25;
       continue;
     }

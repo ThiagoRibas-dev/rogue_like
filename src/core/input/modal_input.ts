@@ -1,7 +1,7 @@
 import { type EntityId, type GameState, UIMode } from '../../types/game-state.types.ts';
 import { isAction, getCommandBindings, getDebugModeEnabled, type ActionType } from '../settings.ts';
 import { queuePlayerIntent, setGameState } from '../game-loop.ts';
-import { commandRegistry, matchesChord } from './command_registry.ts';
+import { commandRegistry, matchesChord, parseLegacyKeyString } from './command_registry.ts';
 import { createApplyAction } from '../../actions/interaction.actions.ts';
 import {
   createToggleAutomapAction,
@@ -177,7 +177,7 @@ export function handleModalKey(event: KeyboardEvent, state: GameState, playerEnt
         if (registeredChords.length > 0) {
           return registeredChords.some((chord) => matchesChord(event, chord));
         }
-        return !event.shiftKey && event.key.toLowerCase() === cmd.defaultKey.toLowerCase();
+        return matchesChord(event, parseLegacyKeyString(cmd.defaultKey));
       });
       if (match) {
         if (match.modalId !== activeModalId && match.isAvailable && !match.isAvailable(state, playerEntityId)) {

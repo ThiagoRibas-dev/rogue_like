@@ -10,6 +10,20 @@ import { stripTransientThemeHydration } from '../utils/sprite_pack.ts';
 let dbInstance: IDBDatabase | null = null;
 
 /**
+ * Resets the module-level IndexedDB handle cache for deterministic test isolation (`M219`).
+ */
+export function resetCampaignDBCache(): void {
+  if (dbInstance) {
+    try {
+      dbInstance.close();
+    } catch {
+      // Ignore close failures on mock/closed IDB instances
+    }
+    dbInstance = null;
+  }
+}
+
+/**
  * Opens and initializes the IndexedDB database for campaigns.
  */
 export function openCampaignDB(): Promise<IDBDatabase> {

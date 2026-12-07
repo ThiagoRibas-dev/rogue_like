@@ -12,6 +12,7 @@ import { validateAreas } from './validator/area.validator.ts';
 import { validateDialogues } from './validator/dialogue.validator.ts';
 import { validateEntities } from './validator/entity.validator.ts';
 import { loadCampaign } from '../core/loader.ts';
+import { isSupportedConsequenceActionType } from '../systems/trigger/consequence_executor.ts';
 import { compileTrigger } from '../systems/trigger-composer.system.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import { getRuleset } from '../rulesets/registry.ts';
@@ -26,6 +27,9 @@ import {
 } from '../systems/macro/settlement_registry.ts';
 import { resolveNeedDefinitions } from '../systems/psychology/needs.system.ts';
 import { isDeletableCampaignCategory } from '../utils/campaign_mod_merge.ts';
+import { FarmingVerbEffectHandlerSchema, HusbandryVerbEffectHandlerSchema } from '../types/campaign/vocabularies.ts';
+import { resolveCommandAuthorityDomains } from '../systems/companion_commands.system.ts';
+import { resolveSettlementRoles } from '../systems/labor/settlement.system.ts';
 
 const KNOWN_COMPONENT_TYPE_MAP: Readonly<Record<ComponentType, true>> = {
   [ComponentType.Position]: true,
@@ -93,7 +97,8 @@ const KNOWN_COMPONENT_TYPE_MAP: Readonly<Record<ComponentType, true>> = {
   [ComponentType.LifeCycle]: true,
   [ComponentType.Ambition]: true,
   [ComponentType.ItemLegacy]: true,
-  [ComponentType.CohortOrigin]: true
+  [ComponentType.CohortOrigin]: true,
+  [ComponentType.Wound]: true
 };
 
 const KNOWN_COMPONENT_TYPES: ReadonlySet<string> = new Set(Object.keys(KNOWN_COMPONENT_TYPE_MAP));
@@ -214,11 +219,11 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
           ) {
             bindings[v] = 1;
           } else if (
-            upper.includes('IS_') ||
-            upper.includes('HAS_') ||
-            upper.includes('ENABLED') ||
-            upper.includes('ACTIVE') ||
-            upper.includes('SUCCESS')
+            upper.startsWith('$IS_') ||
+            upper.startsWith('$HAS_') ||
+            upper.includes('_ENABLED') ||
+            upper.includes('_ACTIVE') ||
+            upper.includes('_SUCCESS')
           ) {
             bindings[v] = true;
           } else if (upper.includes('ITEM') && Object.keys(campaign.items).length > 0) {
@@ -602,6 +607,53 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
         });
       }
     }
+    for (const [verbId, verbDef] of Object.entries(campaign.farmingVerbs ?? {})) {
+      if (!FarmingVerbEffectHandlerSchema.safeParse(verbDef.effectHandler).success) {
+        farmErrs.push({
+          path: `farmingVerbs.${verbId}.effectHandler`,
+          message: `Farming verb "${verbId}" declares unknown effectHandler "${String(verbDef.effectHandler)}".`,
+          severity: 'error'
+        });
+      }
+    }
+    for (const [verbId, verbDef] of Object.entries(campaign.husbandryVerbs ?? {})) {
+      if (!HusbandryVerbEffectHandlerSchema.safeParse(verbDef.effectHandler).success) {
+        farmErrs.push({
+          path: `husbandryVerbs.${verbId}.effectHandler`,
+          message: `Husbandry verb "${verbId}" declares unknown effectHandler "${String(verbDef.effectHandler)}".`,
+          severity: 'error'
+        });
+      }
+      if (verbDef.yieldItemId && !campaign.items[verbDef.yieldItemId]) {
+        farmErrs.push({
+          path: `husbandryVerbs.${verbId}.yieldItemId`,
+          message: `Husbandry verb "${verbId}" references unknown yieldItemId "${verbDef.yieldItemId}".`,
+          severity: 'error'
+        });
+      }
+    }
+    const mergedCommandDomains = resolveCommandAuthorityDomains(campaign);
+    (campaign.commandAuthorityRules ?? []).forEach((rule, idx) => {
+      if (!mergedCommandDomains[rule.domain]) {
+        farmErrs.push({
+          path: `commandAuthorityRules[${idx}].domain`,
+          message: `Command authority rule "${rule.id}" references unknown domain "${rule.domain}".`,
+          severity: 'error'
+        });
+      }
+    });
+    const mergedSettlementRoles = resolveSettlementRoles(campaign);
+    for (const [trigId, trigDef] of Object.entries(campaign.triggers ?? {})) {
+      trigDef.consequences.forEach((cons, idx) => {
+        if (cons.type === 'assign_settlement_role' && !mergedSettlementRoles[cons.role]) {
+          farmErrs.push({
+            path: `triggers.${trigId}.consequences[${idx}].role`,
+            message: `Trigger "${trigId}" assign_settlement_role consequence references unknown settlement role "${cons.role}".`,
+            severity: 'error'
+          });
+        }
+      });
+    }
     for (const [entityId, entityDef] of Object.entries(campaign.entities ?? {})) {
       const profile = entityDef.husbandryProfile;
       if (!profile) continue;
@@ -784,6 +836,49 @@ export async function validateCampaign(campaign: Readonly<CampaignData>): Promis
           path: `deities.${deityId}.favoredWeaponId`,
           message: `Deity "${deityId}" references unknown favoredWeaponId "${deity.favoredWeaponId}".`,
           severity: 'error'
+        });
+      }
+      const checkConsequenceList = (
+        list: ReadonlyArray<{ readonly type?: unknown }> | undefined,
+        pathPrefix: string
+      ): void => {
+        if (!list) return;
+        list.forEach((cons, idx) => {
+          const actionType = typeof cons?.type === 'string' ? cons.type : '';
+          if (!actionType || !isSupportedConsequenceActionType(actionType)) {
+            errs.push({
+              path: `${pathPrefix}[${idx}]`,
+              message: `Deity "${deityId}" declares unsupported consequence action type "${actionType || String(cons?.type)}".`,
+              severity: 'error'
+            });
+          }
+        });
+      };
+      if (deity.prayerInterventions) {
+        checkConsequenceList(deity.prayerInterventions.favoredAid, `deities.${deityId}.prayerInterventions.favoredAid`);
+        checkConsequenceList(deity.prayerInterventions.chosenAid, `deities.${deityId}.prayerInterventions.chosenAid`);
+        checkConsequenceList(
+          deity.prayerInterventions.anathemaRebuke,
+          `deities.${deityId}.prayerInterventions.anathemaRebuke`
+        );
+      }
+      if (deity.apostasyWrath) {
+        checkConsequenceList(deity.apostasyWrath.consequences, `deities.${deityId}.apostasyWrath.consequences`);
+      }
+    }
+    const legacyTenets = target.rules.religion?.deityTenets ?? {};
+    for (const legacyDeityId of Object.keys(legacyTenets)) {
+      if (target.deities?.[legacyDeityId]) {
+        errs.push({
+          path: `rules.religion.deityTenets.${legacyDeityId}`,
+          message: `Duplicate deity declaration: "${legacyDeityId}" is declared in both campaign.deities and legacy rules.religion.deityTenets.`,
+          severity: 'error'
+        });
+      } else {
+        errs.push({
+          path: `rules.religion.deityTenets.${legacyDeityId}`,
+          message: `Deity "${legacyDeityId}" uses deprecated rules.religion.deityTenets; migrate to campaign.deities.`,
+          severity: 'warning'
         });
       }
     }

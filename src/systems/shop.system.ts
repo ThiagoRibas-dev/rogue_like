@@ -35,7 +35,7 @@ import {
   getEntityCurrencyBalance,
   resolveCurrencyConfig
 } from './currency.system.ts';
-import { getEffectiveCapacity } from './inventory.system.ts';
+import { evaluateInventoryCapacity } from './inventory.system.ts';
 import { grantQuest, processQuestEvent } from './quest.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
@@ -98,9 +98,17 @@ export function executeBuyItem(
     };
   }
 
-  if (buyerInv.items.length >= getEffectiveCapacity(state, buyerId)) {
+  const capCheck = evaluateInventoryCapacity(state, buyerId, {
+    itemDelta: 1,
+    weightDeltaLbs: itemDef.weight ?? 0
+  });
+  if (!capCheck.canAccept) {
+    const msg =
+      capCheck.rejectionReason === 'over_weight'
+        ? `You cannot carry any more weight (${capCheck.currentWeightLbs}/${capCheck.maxWeightLbs} lbs)!`
+        : 'Your inventory is full!';
     return {
-      state: addMessage(state, 'Your inventory is full!', MessageLogCategory.System),
+      state: addMessage(state, msg, MessageLogCategory.System),
       success: false
     };
   }

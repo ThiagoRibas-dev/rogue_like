@@ -113,8 +113,12 @@ export function tickControllerLinksAndOverlays(state: GameState, elapsedTurns = 
       const controllerExists = nextState.entities.includes(link.controllerEntityId);
       const isExpired = link.expirationTurn !== undefined && nextState.globalTurn >= link.expirationTurn;
       const isTemporary = link.tags.includes('summon') || link.tags.includes('temporary_ally');
-      if (isExpired || (!controllerExists && isTemporary)) {
-        nextState = removeEntity(nextState, entityId);
+      if (isExpired || !controllerExists) {
+        if (isTemporary) {
+          nextState = removeEntity(nextState, entityId);
+        } else {
+          nextState = removeComponent(nextState, entityId, ComponentType.ControllerLink);
+        }
       }
     }
   }

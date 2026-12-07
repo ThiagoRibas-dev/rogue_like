@@ -10,7 +10,7 @@ import {
 } from '../../constants/social.constants.ts';
 import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
-import { mapAllWorldEntityComponents, someWorldEntityComponents } from '../../core/ecs/ecs_world_traversal.ts';
+import { forEachWorldEntity, mapAllWorldEntityComponents } from '../../core/ecs/ecs_world_traversal.ts';
 import {
   type ActorDeathDisposition,
   type BondSlotRecord,
@@ -160,6 +160,55 @@ export function getDirectedSocialAxes(
   targetId: EntityId
 ): Readonly<Record<string, number>> {
   return getDirectedSocialEdge(state, observerId, targetId)?.axes ?? {};
+}
+
+/** Incoming social edge record returned by `getIncomingSocialEdges`. */
+export interface IncomingSocialEdgeRecord {
+  readonly sourceEntityId: EntityId;
+  readonly edge: DirectedSocialEdge;
+}
+
+const incomingSocialEdgeCache = new WeakMap<object, ReadonlyMap<EntityId, ReadonlyArray<IncomingSocialEdgeRecord>>>();
+
+function buildIncomingSocialEdgeIndex(
+  state: Readonly<GameState>
+): ReadonlyMap<EntityId, ReadonlyArray<IncomingSocialEdgeRecord>> {
+  const index = new Map<EntityId, IncomingSocialEdgeRecord[]>();
+  const seenSources = new Set<EntityId>();
+  forEachWorldEntity(state, (sourceEntityId, comps) => {
+    if (seenSources.has(sourceEntityId)) return;
+    seenSources.add(sourceEntityId);
+    const graph = comps[ComponentType.SocialGraph] as SocialGraphComponent | undefined;
+    if (!graph) return;
+    for (const edge of Object.values(graph.edges)) {
+      let bucket = index.get(edge.targetEntityId);
+      if (!bucket) {
+        bucket = [];
+        index.set(edge.targetEntityId, bucket);
+      }
+      bucket.push({ sourceEntityId, edge });
+    }
+  });
+  return index;
+}
+
+/**
+ * Returns all directed social edges pointing toward `targetId`, indexed cleanly per immutable `GameState` snapshot.
+ *
+ * @param state Current readonly GameState.
+ * @param targetId Target actor EntityId whose incoming edges are queried.
+ * @returns Readonly array of `{ sourceEntityId, edge }` records.
+ */
+export function getIncomingSocialEdges(
+  state: Readonly<GameState>,
+  targetId: EntityId
+): ReadonlyArray<IncomingSocialEdgeRecord> {
+  let cached = incomingSocialEdgeCache.get(state);
+  if (!cached) {
+    cached = buildIncomingSocialEdgeIndex(state);
+    incomingSocialEdgeCache.set(state, cached);
+  }
+  return cached.get(targetId) ?? [];
 }
 
 /**
@@ -675,11 +724,11 @@ function componentsReferenceSocialTarget(comps: Readonly<Record<string, Componen
  * @returns True if at least one actor references `targetId` in their social graph.
  */
 export function hasAnySocialGraphReferenceTo(state: Readonly<GameState>, targetId: EntityId): boolean {
-  const targetKey = String(targetId);
-  if (someWorldEntityComponents(state, (_eid, comps) => componentsReferenceSocialTarget(comps, targetKey))) {
+  if (getIncomingSocialEdges(state, targetId).length > 0) {
     return true;
   }
   if (state.deceasedActors) {
+    const targetKey = String(targetId);
     for (const archRec of Object.values(state.deceasedActors)) {
       if (archRec.entityId === targetId) continue;
       if (componentsReferenceSocialTarget(archRec.archivedComponents, targetKey)) return true;

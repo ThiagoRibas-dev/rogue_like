@@ -1,6 +1,7 @@
 import type { IntentType } from './intent.enum.ts';
 import type { BaseIntent } from './core.intents.ts';
 import type { EntityId, TargetingContext } from '../game-state.types.ts';
+import type { ActivationBudgetDefinition } from '../campaign/item.ts';
 
 /** Intent to execute a melee attack against a defender entity. */
 export interface MeleeAttackIntent extends BaseIntent {
@@ -37,4 +38,5 @@ export interface UseAbilityIntent extends BaseIntent {
   readonly effectId: string;
   readonly abilityName: string;
   readonly cooldown?: number;
+  readonly activationBudget?: ActivationBudgetDefinition | undefined;
 }

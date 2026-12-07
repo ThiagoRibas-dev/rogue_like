@@ -135,6 +135,31 @@ export const perfTracker = {
 };
 
 /**
+ * Resets all counters and rolling history buffers on `perfTracker` (used for test isolation).
+ */
+export function resetPerfTracker(): void {
+  perfTracker.lastTurnTimeMs = 0;
+  perfTracker.lastRenderTimeMs = 0;
+  perfTracker.lastAITimeMs = 0;
+  perfTracker.maxTurnTimeMs = 0;
+  perfTracker.maxRenderTimeMs = 0;
+  perfTracker.maxAITimeMs = 0;
+  perfTracker.turnCount = 0;
+  perfTracker.slowTurnCount = 0;
+  perfTracker.renderFrameCount = 0;
+  perfTracker.slowRenderFrameCount = 0;
+  perfTracker.aiCallCount = 0;
+  perfTracker.schedulerSliceYields = 0;
+  perfTracker.hoverTileChanges = 0;
+  perfTracker.domainDirtyMarkCounts = {};
+  perfTracker.lastTurnBreakdown = EMPTY_TURN_SAMPLE;
+  perfTracker.lastRenderBreakdown = EMPTY_RENDER_SAMPLE;
+  perfTracker.turnHistory = [];
+  perfTracker.renderHistory = [];
+  perfTracker.aiHistory = [];
+}
+
+/**
  * Records a completed turn resolution sample and updates peak/rolling telemetry.
  * @param sample The subsystem breakdown for the completed turn.
  */

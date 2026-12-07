@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { CURRENT_SCHEMA_VERSION } from '../constants/campaign.constants.ts';
 import { type CampaignData, CampaignDataSchema } from '../types/campaign.types.ts';
 import { loadCampaign, loadRulesetSystemContent } from '../core/loader.ts';
 import { hydrateCampaignSpritePacks } from '../core/loader/sprite_pack_loader.ts';
@@ -66,7 +67,16 @@ export const CAMPAIGN_FILES: ReadonlyArray<{
   { key: 'ambitions', filename: 'ambitions.json', optional: true },
   { key: 'endConditions', filename: 'end_conditions.json', optional: true },
   { key: 'settlementCategories', filename: 'settlement_categories.json', optional: true },
-  { key: 'demographicProfiles', filename: 'demographic_profiles.json', optional: true }
+  { key: 'demographicProfiles', filename: 'demographic_profiles.json', optional: true },
+  { key: 'triggerPredicates', filename: 'trigger_predicates.json', optional: true },
+  { key: 'triggerConsequences', filename: 'trigger_consequences.json', optional: true },
+  { key: 'commandDomains', filename: 'command_domains.json', optional: true },
+  { key: 'commandAuthorityRules', filename: 'command_authority_rules.json', optional: true },
+  { key: 'gambitVocabulary', filename: 'gambit_vocabulary.json', optional: true },
+  { key: 'farmingVerbs', filename: 'farming_verbs.json', optional: true },
+  { key: 'husbandryVerbs', filename: 'husbandry_verbs.json', optional: true },
+  { key: 'settlementRoles', filename: 'settlement_roles.json', optional: true },
+  { key: 'stanceGroups', filename: 'stance_groups.json', optional: true }
 ];
 
 async function hydrateImportedCampaign(campaign: CampaignData): Promise<CampaignData> {
@@ -117,6 +127,16 @@ export async function readCampaignFromZip(
     throw new Error('Malformed JSON in file manifest.json within the ZIP.');
   }
 
+  if (
+    isPlainObject(parsedManifest) &&
+    typeof parsedManifest['schemaVersion'] === 'number' &&
+    parsedManifest['schemaVersion'] !== CURRENT_SCHEMA_VERSION
+  ) {
+    throw new Error(
+      `Unsupported campaign manifest schemaVersion: ${parsedManifest['schemaVersion']} (expected ${CURRENT_SCHEMA_VERSION}).`
+    );
+  }
+
   const baseCampaignId =
     isPlainObject(parsedManifest) &&
     typeof parsedManifest['baseCampaignId'] === 'string' &&
@@ -161,18 +181,6 @@ export async function readCampaignFromZip(
     const zipEntry = loadedZip.file(fileItem.filename);
     if (!zipEntry) {
       if (fileItem.optional) {
-        if (
-          fileItem.key === 'knowledgePropagation' ||
-          fileItem.key === 'rumorPropagation' ||
-          fileItem.key === 'reactions' ||
-          fileItem.key === 'relationshipThresholds'
-        ) {
-          data[fileItem.key] = [] as never;
-        } else if (fileItem.key === 'worldEvents') {
-          data[fileItem.key] = { areaEvents: [], factionEvents: [] } as never;
-        } else {
-          data[fileItem.key] = {} as never;
-        }
         continue;
       }
       throw new Error(`Missing required file ${fileItem.filename} in ZIP package.`);
@@ -205,6 +213,7 @@ export async function writeCampaignToZip(data: CampaignData): Promise<Blob> {
 
   for (const fileItem of CAMPAIGN_FILES) {
     const fileContent = fileItem.key === 'theme' ? stripTransientThemeHydration(data.theme) : data[fileItem.key];
+    if (fileContent === undefined && fileItem.optional) continue;
     zip.file(fileItem.filename, JSON.stringify(fileContent, null, 2));
   }
 

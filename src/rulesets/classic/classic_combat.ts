@@ -22,6 +22,7 @@ import {
 } from '../../types/components.types.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { addFloatingText } from '../../systems/damage.system.ts';
+import { resolveActorDownedState } from '../../systems/death.system.ts';
 import { appendInteractionFrame, createInteractionChain } from '../../systems/interaction_provenance.system.ts';
 import { applyStatusEffect } from '../../systems/status-effect.system.ts';
 import { getEntityBarks } from '../../systems/nemesis.system.ts';
@@ -255,8 +256,22 @@ export function processClassicDamage(state: GameState): GameState {
     }
 
     if (totalDamage > 0) {
-      const newHp = Math.max(0, fighter.hp - totalDamage);
-      const nextFighter: FighterComponent = { ...fighter, hp: newHp };
+      const rawNewHp = fighter.hp - totalDamage;
+      const downed = resolveActorDownedState(nextState, entityId, rawNewHp, lastKillerId, causeOfDeath);
+      const newHp = downed.dyingEnabled
+        ? downed.isDead
+          ? Math.max(downed.deathThresholdHp, rawNewHp)
+          : rawNewHp
+        : Math.max(0, rawNewHp);
+      const nextFighter: FighterComponent = {
+        ...fighter,
+        hp: newHp,
+        ...(downed.dyingEnabled || downed.isDead
+          ? { vitalityState: downed.vitalityState, deathThresholdHp: downed.deathThresholdHp }
+          : {}),
+        ...(downed.vitalityState === 'dying' && lastKillerId !== undefined ? { downedKillerId: lastKillerId } : {}),
+        ...(downed.vitalityState === 'dying' && causeOfDeath !== undefined ? { downedCauseOfDeath: causeOfDeath } : {})
+      };
       nextState = removeComponent(nextState, entityId, ComponentType.Damage);
       nextState = addComponent(nextState, entityId, nextFighter);
       nextState = {
@@ -273,7 +288,7 @@ export function processClassicDamage(state: GameState): GameState {
         ]
       };
 
-      if (newHp === 0) {
+      if (downed.isDead) {
         const deathComp: DeathComponent = {
           type: ComponentType.Death,
           killerId: lastKillerId,
@@ -318,7 +333,7 @@ export function processClassicDamage(state: GameState): GameState {
             }
           }
         }
-      } else if (newHp / fighter.maxHp < ORGANIC_PROMOTION_HP_THRESHOLD && lastKillerId !== undefined) {
+      } else if (newHp > 0 && newHp / fighter.maxHp < ORGANIC_PROMOTION_HP_THRESHOLD && lastKillerId !== undefined) {
         const isPlayerSource = isPlayerEntity(nextState, lastKillerId);
         if (isPlayerSource) {
           nextState = promoteEntity(nextState, entityId);

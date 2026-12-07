@@ -10,9 +10,7 @@ if (!fs.existsSync(OUT_DIR)) {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 }
 
-function parseMonsters(): void {
-  console.log('Parsing NetHack monsters...');
-  const text = fs.readFileSync(path.join(NETHACK_DIR, 'monsters.h'), 'utf-8');
+export function parseNethackMonstersText(text: string): RawMonster[] {
   const monsters: RawMonster[] = [];
 
   // Regex to match the MON macro blocks
@@ -33,7 +31,7 @@ function parseMonsters(): void {
       m1,
       m2,
       m3,
-      difficulty,
+      _difficulty,
       color
     ] = match;
 
@@ -63,6 +61,13 @@ function parseMonsters(): void {
     });
   }
 
+  return monsters;
+}
+
+function parseMonsters(): void {
+  console.log('Parsing NetHack monsters...');
+  const text = fs.readFileSync(path.join(NETHACK_DIR, 'monsters.h'), 'utf-8');
+  const monsters = parseNethackMonstersText(text);
   console.log(`Parsed ${monsters.length} NetHack monsters.`);
   fs.writeFileSync(
     path.join(OUT_DIR, 'nethack_monsters_raw.json'),
@@ -70,16 +75,13 @@ function parseMonsters(): void {
   );
 }
 
-function parseItems(): void {
-  console.log('Parsing NetHack items...');
-  const text = fs.readFileSync(path.join(NETHACK_DIR, 'objects.h'), 'utf-8');
+export function parseNethackItemsText(text: string): RawItem[] {
   const items: RawItem[] = [];
 
   // Macro regexes
   const weaponRegex = /WEAPON\("([^"]+)",[^,]+,\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,[^,]+,[^,]+,[^,]+,\s*([^,]+)\s*,\s*([^, \)]+)/g;
   const potionRegex = /POTION\("([^"]+)",[^,]+,\s*\d+\s*,\s*([^,]+)\s*,\s*\d+\s*,\s*(\d+)\s*,\s*([^, \)]+)/g;
-  const scrollRegex = /SCROLL\("([^"]+)",[^,]+,\s*\d+\s*,\s*\d+\s*,\s*(\d+)\s*,[^, \)]+/g;
-  const ringRegex = /RING\("([^"]+)",[^,]+,\s*([^,]+)\s*,\s*(\d+)\s*,.*?([^,]+)\s*,\s*([^, \)]+)/g;
+  const scrollRegex = /SCROLL\("([^"]+)",[^,]+,\s*\d+\s*,\s*\d+\s*,\s*(\d+)\s*,\s*[^, \)]+/g;
 
   let match;
   while ((match = weaponRegex.exec(text)) !== null) {
@@ -130,6 +132,13 @@ function parseItems(): void {
     });
   }
 
+  return items;
+}
+
+function parseItems(): void {
+  console.log('Parsing NetHack items...');
+  const text = fs.readFileSync(path.join(NETHACK_DIR, 'objects.h'), 'utf-8');
+  const items = parseNethackItemsText(text);
   console.log(`Parsed ${items.length} NetHack items.`);
   fs.writeFileSync(
     path.join(OUT_DIR, 'nethack_items_raw.json'),
@@ -137,9 +146,11 @@ function parseItems(): void {
   );
 }
 
-function main() {
+function main(): void {
   parseMonsters();
   parseItems();
 }
 
-main();
+if (import.meta.main) {
+  main();
+}

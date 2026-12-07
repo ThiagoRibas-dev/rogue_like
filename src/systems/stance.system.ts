@@ -1,4 +1,6 @@
 import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import type { CampaignData } from '../types/campaign.types.ts';
+import { TacticalDoctrineComponentSchema } from '../types/campaign/vocabularies.ts';
 import { ComponentType, type TacticalDoctrineComponent, type WeaponGripMode } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 
@@ -10,6 +12,7 @@ export interface ConsoleStanceGroupOption {
   readonly stanceId: string;
   readonly label: string;
   readonly grantsSelfTag?: string | undefined;
+  readonly grantsSelfTags?: ReadonlyArray<string> | undefined;
   readonly isDefaultInGroup?: boolean | undefined;
   readonly tooltipText?: string | undefined;
 }
@@ -100,6 +103,9 @@ export function projectConsoleStanceSelfTags(
     if (matchingOpt?.grantsSelfTag) {
       tags.add(matchingOpt.grantsSelfTag);
     }
+    for (const extraTag of matchingOpt?.grantsSelfTags ?? []) {
+      tags.add(extraTag);
+    }
   }
 
   for (const opt of availableOptions) {
@@ -107,6 +113,9 @@ export function projectConsoleStanceSelfTags(
       tags.add(`stance:${opt.groupId}:${opt.stanceId}`);
       if (opt.grantsSelfTag) {
         tags.add(opt.grantsSelfTag);
+      }
+      for (const extraTag of opt.grantsSelfTags ?? []) {
+        tags.add(extraTag);
       }
     }
   }
@@ -199,5 +208,121 @@ export function resetTriggeredReactionsForNewRound(
     type: ComponentType.TacticalDoctrine,
     ...(doctrine ?? {}),
     triggeredUsesThisRound: {}
+  };
+}
+
+/**
+ * Resolves declarative `ConsoleStanceGroupOption` descriptors for `groupId` from `campaign.stanceGroups`.
+ *
+ * @param campaign CampaignData declaring `stanceGroups`.
+ * @param groupId Stance group identifier.
+ * @returns Array of normalized `ConsoleStanceGroupOption` entries.
+ */
+export function resolveCampaignStanceGroupOptions(
+  campaign: Readonly<CampaignData> | undefined,
+  groupId: string
+): ReadonlyArray<ConsoleStanceGroupOption> {
+  const groupDef = campaign?.stanceGroups?.[groupId];
+  if (!groupDef) return [];
+  return groupDef.options.map((opt) => ({
+    groupId,
+    stanceId: opt.id,
+    label: opt.label,
+    ...(opt.grantsSelfTag !== undefined ? { grantsSelfTag: opt.grantsSelfTag } : {}),
+    ...(opt.grantsSelfTags !== undefined ? { grantsSelfTags: opt.grantsSelfTags } : {}),
+    ...(opt.isDefaultInGroup !== undefined ? { isDefaultInGroup: opt.isDefaultInGroup } : {}),
+    ...(opt.tooltipText !== undefined ? { tooltipText: opt.tooltipText } : {})
+  }));
+}
+
+/**
+ * Projects all active/default stance self-tags for `entityId` across every `campaign.stanceGroups` entry.
+ *
+ * @param state Readonly GameState.
+ * @param entityId Target actor EntityId.
+ * @returns Array of projected semantic self-tags.
+ */
+export function projectActorStanceSelfTags(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string> {
+  const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const groups = state.campaign?.stanceGroups ?? {};
+  const allOptions: ConsoleStanceGroupOption[] = [];
+  for (const groupId of Object.keys(groups)) {
+    allOptions.push(...resolveCampaignStanceGroupOptions(state.campaign, groupId));
+  }
+  return projectConsoleStanceSelfTags(doctrine, allOptions);
+}
+
+/**
+ * Toggles a campaign-declared exclusive stance on `actorId`'s `TacticalDoctrineComponent`.
+ * Rejects undeclared groups or stance IDs without mutating `state`.
+ *
+ * @param state Current immutable GameState.
+ * @param actorId Actor toggling the stance.
+ * @param groupId Declared stance group ID in `campaign.stanceGroups`.
+ * @param stanceId Option ID within `groupId`.
+ * @returns Updated GameState, or original `state` if the group or stance ID is undeclared.
+ */
+export function toggleActorCampaignStance(
+  state: GameState,
+  actorId: EntityId,
+  groupId: string,
+  stanceId: string
+): GameState {
+  const groupDef = state.campaign?.stanceGroups?.[groupId];
+  if (!groupDef) return state;
+  const optionExists = groupDef.options.some((opt) => opt.id === stanceId);
+  if (!optionExists) return state;
+
+  const current = getComponent(state, actorId, ComponentType.TacticalDoctrine) as TacticalDoctrineComponent | undefined;
+  const updated = toggleConsoleStanceGroup(current, groupId, stanceId, groupDef.allowDeselect);
+  return addComponent(state, actorId, updated);
+}
+
+/** Validation outcome for persisted `TacticalDoctrineComponent` records. */
+export interface TacticalDoctrineValidationResult {
+  readonly valid: boolean;
+  readonly errors: ReadonlyArray<string>;
+}
+
+/**
+ * Validates a persisted `TacticalDoctrineComponent` against `TacticalDoctrineComponentSchema`
+ * and optional `campaign.stanceGroups` declarations at save-load or editor boundaries.
+ *
+ * @param raw Unknown component payload to validate.
+ * @param campaign Optional CampaignData to verify active stance group IDs/options.
+ * @returns Validation result with structured error messages.
+ */
+export function validateTacticalDoctrineComponent(
+  raw: unknown,
+  campaign?: Readonly<CampaignData>
+): TacticalDoctrineValidationResult {
+  const parsed = TacticalDoctrineComponentSchema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      valid: false,
+      errors: parsed.error.issues.map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
+    };
+  }
+
+  const errors: string[] = [];
+  const activeGroups = parsed.data.activeStanceGroups ?? {};
+  const declaredGroups = campaign?.stanceGroups;
+  if (declaredGroups) {
+    for (const [groupId, stanceId] of Object.entries(activeGroups)) {
+      const groupDef = declaredGroups[groupId];
+      if (!groupDef) {
+        errors.push(`activeStanceGroups.${groupId}: undeclared stance group '${groupId}'`);
+        continue;
+      }
+      if (!groupDef.options.some((opt) => opt.id === stanceId)) {
+        errors.push(`activeStanceGroups.${groupId}: undeclared stance option '${stanceId}' in group '${groupId}'`);
+      }
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors
   };
 }

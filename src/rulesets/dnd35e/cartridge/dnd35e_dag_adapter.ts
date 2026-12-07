@@ -18,6 +18,10 @@ import {
   collectActiveLifeStageEffects,
   computeLifeStageCacheSignature
 } from '../../../systems/lifecycle/age_stage.system.ts';
+import {
+  projectActorEnvironmentContextTags,
+  resolveActorSurfaceLayerContext
+} from '../../../systems/environment_tags.ts';
 import { resolveAreaEnvironmentProfile } from '../../../systems/world_clock.system.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import {
@@ -155,6 +159,7 @@ interface CachedEntityDAGEntry {
   readonly isSqueezing: boolean;
   readonly posX: number | undefined;
   readonly posY: number | undefined;
+  readonly surfaceLayerKey: string;
   readonly areaId: string;
   readonly envType: string;
   readonly envIllum: string;
@@ -393,6 +398,11 @@ export function projectDnD35eActorSemanticTags(state: Readonly<GameState>, entit
   if (dndData.raceId) {
     tags.push(`race:${dndData.raceId}`);
   }
+  for (const envTag of projectActorEnvironmentContextTags(state, entityId)) {
+    if (!tags.includes(envTag)) {
+      tags.push(envTag);
+    }
+  }
   return tags;
 }
 
@@ -468,6 +478,8 @@ export function evaluateDnD35eEntityDAG(
   const hasAnyFields = fieldEntries.length > 0;
   const posX = hasAnyFields ? posRef?.x : undefined;
   const posY = hasAnyFields ? posRef?.y : undefined;
+  const surfaceLayer = resolveActorSurfaceLayerContext(state, entityId);
+  const surfaceLayerKey = surfaceLayer ? `${surfaceLayer.material}:${surfaceLayer.depthInches}` : '';
 
   const stateCache = campaignEntityDagCache.get(state.campaign);
   const cached = stateCache?.get(entityId);
@@ -491,6 +503,7 @@ export function evaluateDnD35eEntityDAG(
     cached.templateRef === templateRef &&
     cached.identityName === identityRef?.name &&
     cached.isSqueezing === isSqueezing &&
+    cached.surfaceLayerKey === surfaceLayerKey &&
     cached.areaId === state.currentAreaId &&
     cached.envType === envProfile.environmentType &&
     cached.envIllum === envProfile.illumination &&
@@ -548,6 +561,7 @@ export function evaluateDnD35eEntityDAG(
     isSqueezing,
     posX,
     posY,
+    surfaceLayerKey,
     areaId: state.currentAreaId,
     envType: envProfile.environmentType,
     envIllum: envProfile.illumination,
@@ -747,10 +761,45 @@ function evaluateDnD35eEntityDAGInternal(
     }
   }
 
-  const hasFeatModsAlready = baseStatMods.some((m) => (m.sourcePath ?? '').startsWith('feat:'));
-  if (!hasFeatModsAlready && (dndData.feats ?? []).length > 0 && sysContent?.feats) {
-    extraModifiers.push(...buildFeatEffectModifiers(dndData.feats ?? [], sysContent.feats, suppressedIds, selfTags));
-    extraModifiers.push(...syncFeatHdTieredGrantsAndModifiers(dndData, sysContent, rawChassis.totalHD).statModifiers);
+  if ((dndData.feats ?? []).length > 0 && sysContent?.feats) {
+    const missingFeats = (dndData.feats ?? []).filter((fid) => {
+      const baseFeatId = fid.split(':')[0]!;
+      const featDef = sysContent.feats[fid] ?? sysContent.feats[baseFeatId];
+      const bundleId = featDef?.effectBundle?.bundleId;
+      return !baseStatMods.some((m) => {
+        const sp = m.sourcePath ?? '';
+        const sid = m.sourceId ?? '';
+        if (
+          sp === `feat:${fid}` ||
+          sp.startsWith(`feat:${fid}/`) ||
+          sp.startsWith(`feat:${fid}#`) ||
+          sid.startsWith(`feat:${fid}:`) ||
+          sid.startsWith(`feat:${fid}#`)
+        ) {
+          return true;
+        }
+        if (
+          sp.startsWith(`bundle:${fid}/`) ||
+          sp.startsWith(`bundle:feat:${fid}/`) ||
+          sp.startsWith(`bundle:${baseFeatId}/`) ||
+          sid.startsWith(`${fid}:`) ||
+          sid.startsWith(`${baseFeatId}:`)
+        ) {
+          return true;
+        }
+        if (bundleId && (sp.startsWith(`bundle:${bundleId}/`) || sid.startsWith(`${bundleId}:`))) {
+          return true;
+        }
+        return false;
+      });
+    });
+    if (missingFeats.length > 0) {
+      extraModifiers.push(...buildFeatEffectModifiers(missingFeats, sysContent.feats, suppressedIds, selfTags));
+    }
+    const hasFeatModsAlready = baseStatMods.some((m) => (m.sourcePath ?? '').startsWith('feat:'));
+    if (!hasFeatModsAlready) {
+      extraModifiers.push(...syncFeatHdTieredGrantsAndModifiers(dndData, sysContent, rawChassis.totalHD).statModifiers);
+    }
   }
   const hasSkillTrickModsAlready = baseStatMods.some((m) => (m.sourcePath ?? '').startsWith('skill_trick:'));
   if (!hasSkillTrickModsAlready && (dndData.learnedSkillTricks ?? []).length > 0 && sysContent?.skillTricks) {

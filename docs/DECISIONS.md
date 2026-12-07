@@ -973,5 +973,20 @@ This document records architectural decisions whose rationale is **non-obvious o
   - Designed layered mods (`manifest.baseCampaignId` + `manifest.deletedRecords`) around record-level deep merge (`applyCampaignModLayer` / `extractCampaignModDelta`, capped at `MAX_MOD_LAYER_DEPTH = 3` with cycle checks) and sparse JSON reading (`loadSparseDiskMod`, `readCampaignFromZip`, `writeCampaignModPatchToZip`) so mod packages never materialize missing optional JSON files as empty `{}`/`[]` over base data.
   - *Rationale*: Keeps schema fields self-describing as the single source of truth for dropdowns, tag chips, color pickers, and upcoming M217 inline drawers/Compound Workbenches while allowing compact, non-destructive mod patches over built-in campaigns.
 
+---
 
+### Tier-1 Console Extensibility, Open Vocabularies & Strict Chunk/Archive Versioning (Milestone 219 Wave 219A)
+
+- **Decision 21: Strict Version Rejection on Unversioned Chunk Envelopes & Deceased Archives (`save.ts`, `world_chunk.ts`, `deceased_archive.system.ts`, `save_errors.ts`)**:
+  - Stamped explicit `streamingWorldSchemaVersion` (`CURRENT_STREAMING_WORLD_SCHEMA_VERSION`) and `archiveSchemaVersion` (`CURRENT_ARCHIVE_SCHEMA_VERSION`) on persisted envelopes and replaced the hardcoded 7-component exclusion `Set` with an exhaustive `Record<ComponentType, 'archive' | 'omit_transient'>` policy (`COMPONENT_ARCHIVE_POLICY`), strictly rejecting unversioned or out-of-range payloads via `IncompatibleSaveVersionError` and schema-validated component checks on `restoreDeceasedActorToWorld`.
+  - *Rationale*: Eliminates silent structural corruption and stale legacy coercion while ensuring TypeScript fails compilation whenever any future `ComponentType` lacks an explicit archival policy.
+
+- **Decision 22: Acyclic Consequence Execution, Ordained Clergy Gate & Precedence-Merged Open Vocabularies (`vocabularies.ts`, `vocabulary_registry.ts`, `consequence_executor.ts`, `clergy_rites.ts`, `environment_tags.ts`, `activation_budget.ts`, `healing.system.ts`)**:
+  - Extracted raw `executeConsequenceAction` into `src/systems/trigger/consequence_executor.ts` and `canActorOfficiateRite` / `performClergyAtonementRite` into `src/systems/religion/clergy_rites.ts` so `religion.system.ts`, `dialogue.system.ts`, and `trigger.system.ts` execute one unified consequence/clergy flow without circular dependencies (`lint:arch` clean).
+  - Replaced closed TypeScript unions and duplicated tables with `resolveMergedVocabulary` (`defaults < cartridge < campaign`) across command authority domains, companion gambits, farming verbs, husbandry verbs, settlement roles/economy policies, and stances/doctrine; introduced calendar-driven `ActivationBudgetState` + `spawn_actor_link`, `WoundComponent` natural healing/bleed ticks, and `surface:*` / `context:aboard_vessel` environment tag projection.
+  - *Rationale*: Satisfies `Rule #21` ("New Content Mod" Litmus Test) and `Rule #23` (SPOC parity) across living-world, religion, and item subsystems with zero hardcoded IDs.
+
+- **Decision 23: Atomic Multi-Entity Displacement, Dying/Stabilization State, `WeakMap` Incoming Social Index & Topological Trigger Ordering (`movement_displacement.ts`, `death.system.ts`, `inventory.system.ts`, `social_graph.system.ts`, `trigger_ordering.ts`)**:
+  - Added atomic `displaceEntitiesTransaction` (ignoring mutual swapped/transposed footprints inside `withEcsBatchState`), Tier-1 `VitalityState` (`'alive' | 'dying' | 'stable' | 'dead'`) + enriched `EntityDiedEvent` (`causeOfDeath`, `xpGranted`, `interaction`) single-pass handoff, unified `evaluateInventoryCapacity` count + encumbrance parity across pickup/shop/HUD, an immutable-keyed `WeakMap` O(1) `getIncomingSocialEdges` index spanning all world storage buckets, deterministic Kahn topological + priority trigger sorting (`sortTriggersByDependencyOrder`), and full `43 / 43` Batch 16 automated Console verification suites.
+  - *Rationale*: Closes all canonical D&D 3.5e corpus-blocking Tier-1 Console gaps and verifies bootstrap, ECS persistence, reactive triggers, schemes, input scopes, session controllers, and UI primitives via genuine end-to-end tests.
 

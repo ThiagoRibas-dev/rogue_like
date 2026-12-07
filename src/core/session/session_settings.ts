@@ -5,7 +5,9 @@ import { getGameState } from '../game-loop.ts';
 import { loadCampaignRegistry } from '../loader.ts';
 import { markAllDomainsDirty } from '../presentation_queue.ts';
 import { getActiveReplay } from '../replay.ts';
-import { getSaveData, setSaveData } from '../save.ts';
+import { getSaveData, setSaveData, validateSaveSchemaVersion } from '../save.ts';
+import type { CampaignRegistry } from '../../types/campaign.types.ts';
+import type { SerializedGameState } from '../../types/game-state.types.ts';
 
 /** Downloads the current active replay log as a JSON file. */
 export function triggerReplayDownload(): void {
@@ -53,23 +55,53 @@ export function triggerSaveExportDownload(): void {
   }
 }
 
-/** Imports a save game JSON file after validating its campaign existence. */
+/**
+ * Validates raw save JSON structure, schema version window, and registered campaign existence
+ * prior to persisting into save storage.
+ *
+ * @param content Raw save JSON string.
+ * @param registry Loaded campaign registry.
+ * @returns Parsed `SerializedGameState` when valid.
+ */
+export function validateImportedSavePayload(content: string, registry: CampaignRegistry): SerializedGameState {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content) as unknown;
+  } catch {
+    throw new Error('Save file is not valid JSON.');
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('Save file root must be a JSON object.');
+  }
+
+  const candidate = parsed as Partial<SerializedGameState>;
+  if (typeof candidate.campaignId !== 'string' || candidate.campaignId.trim().length === 0) {
+    throw new Error('Save file is missing required campaign information.');
+  }
+
+  validateSaveSchemaVersion(candidate as SerializedGameState);
+
+  if (!Array.isArray(candidate.entities) || !Array.isArray(candidate.components)) {
+    throw new Error('Save file is missing required entity or component tables.');
+  }
+
+  const exists = registry.campaigns.some((c) => c.id === candidate.campaignId);
+  if (!exists) {
+    throw new Error(
+      `This save requires campaign "${candidate.campaignId}", which is not installed. Please install it first.`
+    );
+  }
+
+  return candidate as SerializedGameState;
+}
+
+/** Imports a save game JSON file after validating its integrity and campaign existence. */
 export async function importSaveFromFile(file: File): Promise<void> {
   try {
     const content = await file.text();
-    const parsed = JSON.parse(content) as { readonly campaignId?: string };
-
-    if (!parsed.campaignId) {
-      throw new Error('Save file is missing required campaign information.');
-    }
-
     const registry = await loadCampaignRegistry();
-    const exists = registry.campaigns.some((c) => c.id === parsed.campaignId);
-    if (!exists) {
-      throw new Error(
-        `This save requires campaign "${parsed.campaignId}", which is not installed. Please install it first.`
-      );
-    }
+    validateImportedSavePayload(content, registry);
 
     setSaveData(content);
     markAllDomainsDirty();

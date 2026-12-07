@@ -7,7 +7,12 @@ import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { formatCurrency, resolveCurrencyConfig } from '../currency.system.ts';
 import { getQuestDef } from '../quest.system.ts';
 import { computeAreaFertilitySummary } from './farming.system.ts';
-import { collectAreaSettlementResidents, resolveAreaSettlement } from './settlement.system.ts';
+import {
+  collectAreaSettlementResidents,
+  getSettlementAssignedRoleEntityIds,
+  resolveAreaSettlement,
+  resolveSettlementRoles
+} from './settlement.system.ts';
 import { resolveSettlementPolicies } from './settlement_policy.system.ts';
 
 const HEARTHSTONE_ROOT_NODE_ID = 'hearthstone_root';
@@ -17,7 +22,7 @@ const NOTICE_BOARD_ROOT_NODE_ID = 'notice_board_root';
 
 /**
  * Synthesizes the source-agnostic Hearthstone governance hub (`__hearthstone__`) displaying territory
- * rank, fertility capacity, treasury, tax status, declarative policies, and delegated Shopkeeper/Innkeeper roles.
+ * rank, fertility capacity, treasury, tax status, declarative policies, and delegated civic roles.
  *
  * @param state Current readonly GameState.
  * @param _targetEntityId Interacted entity ID (source-agnostic; works from prop, steward NPC, or trigger).
@@ -28,6 +33,7 @@ export function buildHearthstoneHubDialogueTree(state: Readonly<GameState>, _tar
   const settlement = resolveAreaSettlement(state, areaId);
   const fertility = computeAreaFertilitySummary(state, areaId);
   const policies = resolveSettlementPolicies(state.campaign);
+  const roleDefs = resolveSettlementRoles(state);
   const currencyCfg = resolveCurrencyConfig(state);
 
   const settlementName = settlement?.name ?? state.campaign.areas[areaId]?.name ?? areaId;
@@ -35,15 +41,17 @@ export function buildHearthstoneHubDialogueTree(state: Readonly<GameState>, _tar
   const activePolicies = settlement?.activePolicies ?? [];
   const treasuryUnits = settlement?.treasuryBaseUnits ?? 0;
   const unpaidTaxUnits = settlement?.unpaidTaxBaseUnits ?? 0;
-  const shopkeepers = settlement?.assignedShopkeeperIds ?? [];
-  const innkeepers = settlement?.assignedInnkeeperIds ?? [];
+  const roleSummaryParts = Object.values(roleDefs).map((r) => {
+    const count = getSettlementAssignedRoleEntityIds(settlement, r.id).length;
+    return `${count} ${r.dialogueSummaryLabel ?? `${r.label}(s)`}`;
+  });
 
   const rootSummary = [
     `${settlementName} — Settlement Rank ${rank}`,
     `Territory Fertility: ${fertility.totalUsed.toFixed(1)} / ${fertility.totalCap.toFixed(1)} (${fertility.farmerCount} farmer(s))`,
     `Treasury: ${formatCurrency(treasuryUnits, currencyCfg, true)} | Unpaid Taxes: ${formatCurrency(unpaidTaxUnits, currencyCfg, true)}`,
     `Active Policies: ${activePolicies.length > 0 ? activePolicies.join(', ') : 'None'}`,
-    `Delegated Staff: ${shopkeepers.length} Shopkeeper(s), ${innkeepers.length} Innkeeper(s)`
+    `Delegated Staff: ${roleSummaryParts.join(', ')}`
   ].join('\n');
 
   const rootOptions: DialogueOption[] = [
@@ -61,7 +69,7 @@ export function buildHearthstoneHubDialogueTree(state: Readonly<GameState>, _tar
     },
     {
       id: 'hearthstone_open_roles',
-      text: '[Assign Shopkeepers & Innkeepers...]',
+      text: '[Assign Settlement Roles...]',
       nextNodeId: HEARTHSTONE_ROLES_NODE_ID,
       nonVerbal: true
     }
@@ -109,38 +117,26 @@ export function buildHearthstoneHubDialogueTree(state: Readonly<GameState>, _tar
   const roleOptions: DialogueOption[] = [];
   for (const resId of residentIds) {
     const name = resolveEntityDisplayName(state, resId);
-    const isShopkeeper = shopkeepers.includes(resId);
-    const isInnkeeper = innkeepers.includes(resId);
-    roleOptions.push({
-      id: `hearthstone_role_shopkeeper_${resId}`,
-      text: `[${isShopkeeper ? 'Unassign' : 'Assign'} Shopkeeper] ${name}`,
-      nextNodeId: HEARTHSTONE_ROLES_NODE_ID,
-      nonVerbal: true,
-      consequences: [
-        {
-          type: 'assign_settlement_role',
-          role: 'shopkeeper',
-          actorEntityId: Number(resId),
-          assign: !isShopkeeper,
-          areaId
-        }
-      ]
-    });
-    roleOptions.push({
-      id: `hearthstone_role_innkeeper_${resId}`,
-      text: `[${isInnkeeper ? 'Unassign' : 'Assign'} Innkeeper] ${name}`,
-      nextNodeId: HEARTHSTONE_ROLES_NODE_ID,
-      nonVerbal: true,
-      consequences: [
-        {
-          type: 'assign_settlement_role',
-          role: 'innkeeper',
-          actorEntityId: Number(resId),
-          assign: !isInnkeeper,
-          areaId
-        }
-      ]
-    });
+    for (const roleDef of Object.values(roleDefs)) {
+      const assignedIds = getSettlementAssignedRoleEntityIds(settlement, roleDef.id);
+      const isAssigned = assignedIds.includes(resId);
+      const roleLabel = roleDef.dialogueOptionLabel ?? roleDef.label;
+      roleOptions.push({
+        id: `hearthstone_role_${roleDef.id}_${resId}`,
+        text: `[${isAssigned ? 'Unassign' : 'Assign'} ${roleLabel}] ${name}`,
+        nextNodeId: HEARTHSTONE_ROLES_NODE_ID,
+        nonVerbal: true,
+        consequences: [
+          {
+            type: 'assign_settlement_role',
+            role: roleDef.id,
+            actorEntityId: Number(resId),
+            assign: !isAssigned,
+            areaId
+          }
+        ]
+      });
+    }
   }
   roleOptions.push({
     id: 'hearthstone_roles_back',

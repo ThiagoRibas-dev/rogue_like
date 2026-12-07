@@ -329,4 +329,5 @@ export interface DnD35SkillResolution {
   readonly modifierBreakdown: StatResolutionBreakdown;
   readonly miscModifier: number;
   readonly totalModifier: number;
+  readonly totalBonus?: number | undefined;
 }

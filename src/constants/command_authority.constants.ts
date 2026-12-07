@@ -3,7 +3,9 @@
  * Gambit labels, and Console baseline authority matrix.
  */
 
+import type { CommandAuthorityDomainDefinition, GambitVocabularyRegistry } from '../types/campaign/vocabularies.ts';
 import type {
+  CanonicalCommandAuthorityDomain,
   CommandAuthorityDomain,
   CommandAuthorityMatrixConfig,
   CommandGranularityTier,
@@ -13,6 +15,136 @@ import type {
   GeneralPurposeTrainingPackage,
   MountRideTaskDefinition
 } from '../types/command_authority.types.ts';
+
+/**
+ * Shipped Console baseline Command Authority domain definitions (`battle`, `work`, `schedule`, `mount`).
+ */
+export const DEFAULT_COMMAND_AUTHORITY_DOMAINS: Readonly<
+  Record<CanonicalCommandAuthorityDomain, CommandAuthorityDomainDefinition>
+> = {
+  battle: {
+    id: 'battle',
+    label: 'Battle Tactics',
+    description: 'Stances, focus-target directives, and Custom-GX tactical gambits.',
+    defaultTier: 'none'
+  },
+  work: {
+    id: 'work',
+    label: 'Work & Labor',
+    description: 'Homestead job assignments, crafting priorities, and resource hauling.',
+    defaultTier: 'none'
+  },
+  schedule: {
+    id: 'schedule',
+    label: 'Daily Schedule',
+    description: 'Shift timings, rest quarters, and leisure assignments.',
+    defaultTier: 'none'
+  },
+  mount: {
+    id: 'mount',
+    label: 'Mount & Riding',
+    description: 'Saddle guidance, spur checks, and mounted combat maneuvers.',
+    defaultTier: 'none'
+  }
+};
+
+/**
+ * Shipped Console baseline Gambit conditions and actions vocabulary.
+ */
+export const DEFAULT_GAMBIT_VOCABULARY: GambitVocabularyRegistry = {
+  conditions: {
+    always: { id: 'always', label: 'Always (Fallback)', kind: 'always', evaluatorKind: 'built_in' },
+    self_hp_below: {
+      id: 'self_hp_below',
+      label: 'Self HP < Threshold%',
+      kind: 'self_hp_below',
+      evaluatorKind: 'self_hp_below',
+      defaultThreshold: 35
+    },
+    leader_hp_below: {
+      id: 'leader_hp_below',
+      label: 'Leader HP < Threshold%',
+      kind: 'leader_hp_below',
+      evaluatorKind: 'leader_hp_below',
+      defaultThreshold: 35
+    },
+    leader_under_attack: {
+      id: 'leader_under_attack',
+      label: 'Leader Under Attack (Enemy Near Leader)',
+      kind: 'leader_under_attack',
+      evaluatorKind: 'built_in'
+    },
+    enemy_is_caster_or_ranged: {
+      id: 'enemy_is_caster_or_ranged',
+      label: 'Enemy: Caster or Ranged Threat',
+      kind: 'enemy_is_caster_or_ranged',
+      evaluatorKind: 'built_in'
+    },
+    enemy_hp_below: {
+      id: 'enemy_hp_below',
+      label: 'Enemy HP < Threshold% (Finish Off)',
+      kind: 'enemy_hp_below',
+      evaluatorKind: 'enemy_hp_below',
+      defaultThreshold: 35
+    },
+    enemy_adjacent: {
+      id: 'enemy_adjacent',
+      label: 'Enemy Adjacent (Within Melee Reach)',
+      kind: 'enemy_adjacent',
+      evaluatorKind: 'built_in'
+    }
+  },
+  actions: {
+    focus_nearest_enemy: {
+      id: 'focus_nearest_enemy',
+      label: 'Attack Nearest Enemy',
+      kind: 'focus_nearest_enemy',
+      actionMode: 'built_in'
+    },
+    focus_leader_attacker: {
+      id: 'focus_leader_attacker',
+      label: 'Intercept Enemy Nearest Leader',
+      kind: 'focus_leader_attacker',
+      actionMode: 'built_in'
+    },
+    focus_weakest_enemy: {
+      id: 'focus_weakest_enemy',
+      label: 'Focus Lowest-HP Enemy',
+      kind: 'focus_weakest_enemy',
+      actionMode: 'built_in'
+    },
+    focus_caster_or_ranged: {
+      id: 'focus_caster_or_ranged',
+      label: 'Hunt Enemy Caster / Archer',
+      kind: 'focus_caster_or_ranged',
+      actionMode: 'built_in'
+    },
+    retreat_to_leader: {
+      id: 'retreat_to_leader',
+      label: 'Fall Back to Leader Side',
+      kind: 'retreat_to_leader',
+      actionMode: 'retreat_to_leader'
+    },
+    hold_and_defend: {
+      id: 'hold_and_defend',
+      label: 'Hold Ground & Guard Adjacent Only',
+      kind: 'hold_and_defend',
+      actionMode: 'hold_and_defend'
+    },
+    use_support_or_heal: {
+      id: 'use_support_or_heal',
+      label: 'Prioritize Support / Recovery Near Leader',
+      kind: 'use_support_or_heal',
+      actionMode: 'built_in'
+    },
+    use_offensive_ability: {
+      id: 'use_offensive_ability',
+      label: 'Unleash Offensive Ability on Primary Threat',
+      kind: 'use_offensive_ability',
+      actionMode: 'built_in'
+    }
+  }
+};
 
 /** Numeric rank ordering for the 5-tier `CommandGranularityTier` ladder (`0..4`). */
 export const COMMAND_GRANULARITY_TIER_RANK: Readonly<Record<CommandGranularityTier, number>> = {

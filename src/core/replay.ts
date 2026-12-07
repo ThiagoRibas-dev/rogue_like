@@ -1,24 +1,49 @@
-import { MAX_REPLAY_HISTORY, REPLAY_STORAGE_KEY } from '../constants/replay.constants.ts';
+import {
+  CURRENT_REPLAY_BUILD_FINGERPRINT,
+  MAX_REPLAY_HISTORY,
+  REPLAY_STORAGE_KEY
+} from '../constants/replay.constants.ts';
 import type { Intent } from '../types/intents/intent.union.ts';
 import { loadInputQueue } from './input_queue.ts';
 import { initRNG } from './rng.ts';
 import { unlockEngine } from './scheduler.ts';
 
+export { CURRENT_REPLAY_BUILD_FINGERPRINT };
+
+/** Serialized deterministic replay recording payload. */
 export interface ReplayData {
   readonly campaignId: string;
   readonly seed: number;
   readonly intents: ReadonlyArray<Intent>;
   readonly date: string;
+  readonly buildFingerprint?: string | undefined;
+}
+
+/** Structured outcome returned by `playReplay` and exposed via `getLastReplayPlaybackResult`. */
+export interface ReplayPlaybackResult {
+  readonly status: 'completed' | 'failed';
+  readonly error?: string | undefined;
 }
 
 let activeReplay: { campaignId: string; seed: number; intents: Intent[] } | null = null;
 let isPlayingReplay = false;
+let lastReplayPlaybackResult: ReplayPlaybackResult = {
+  status: 'failed',
+  error: 'No replay playback has run yet.'
+};
 
 /**
  * Checks if the engine is currently playing back a replay.
  */
 export function getIsPlayingReplay(): boolean {
   return isPlayingReplay;
+}
+
+/**
+ * Returns the most recent `playReplay` playback outcome (`completed` or `failed`).
+ */
+export function getLastReplayPlaybackResult(): ReplayPlaybackResult {
+  return lastReplayPlaybackResult;
 }
 
 /**
@@ -42,13 +67,14 @@ export function recordIntent(intent: Intent): void {
 }
 
 /**
- * Gets the current active replay data.
+ * Gets the current active replay data stamped with `CURRENT_REPLAY_BUILD_FINGERPRINT`.
  */
 export function getActiveReplay(): ReplayData | null {
   if (!activeReplay) return null;
   return {
     ...activeReplay,
-    date: new Date().toISOString()
+    date: new Date().toISOString(),
+    buildFingerprint: CURRENT_REPLAY_BUILD_FINGERPRINT
   };
 }
 
@@ -60,7 +86,8 @@ export function saveCurrentReplay(): void {
 
   const newReplay: ReplayData = {
     ...activeReplay,
-    date: new Date().toISOString()
+    date: new Date().toISOString(),
+    buildFingerprint: CURRENT_REPLAY_BUILD_FINGERPRINT
   };
 
   try {
@@ -94,12 +121,20 @@ export function getSavedReplays(): ReadonlyArray<ReplayData> {
 }
 
 /**
- * Replays a recorded gameplay session deterministically using a start callback.
+ * Replays a recorded gameplay session deterministically using a start callback,
+ * rejecting recordings whose `buildFingerprint` mismatches `CURRENT_REPLAY_BUILD_FINGERPRINT`.
  */
 export async function playReplay(
   replay: ReplayData,
   startNewGameCallback: (campaignId: string, seed: number) => Promise<void>
-): Promise<void> {
+): Promise<ReplayPlaybackResult> {
+  if (!replay.buildFingerprint || replay.buildFingerprint !== CURRENT_REPLAY_BUILD_FINGERPRINT) {
+    const errMsg = `Replay build fingerprint mismatch: expected "${CURRENT_REPLAY_BUILD_FINGERPRINT}", received "${replay.buildFingerprint ?? 'none'}".`;
+    console.error(`[Replay] ${errMsg}`);
+    lastReplayPlaybackResult = { status: 'failed', error: errMsg };
+    return lastReplayPlaybackResult;
+  }
+
   console.log(`[Replay] Starting playback for campaign: ${replay.campaignId} with ${replay.intents.length} intents...`);
   isPlayingReplay = true;
 
@@ -115,8 +150,13 @@ export async function playReplay(
 
     console.log(`[Replay] Injected ${replay.intents.length} intents into inputQueue. Unlocking engine...`);
     unlockEngine();
+    lastReplayPlaybackResult = { status: 'completed' };
+    return lastReplayPlaybackResult;
   } catch (e) {
+    const errMsg = e instanceof Error ? e.message : String(e);
     console.error('[Replay] Playback failed:', e);
+    lastReplayPlaybackResult = { status: 'failed', error: errMsg };
+    return lastReplayPlaybackResult;
   } finally {
     isPlayingReplay = false;
   }

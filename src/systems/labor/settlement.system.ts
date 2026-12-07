@@ -2,6 +2,7 @@ import { BROKEN_LOYALTY_THRESHOLD } from '../../constants/command_authority.cons
 import { RelationshipAxisKey } from '../../constants/personality.constants.ts';
 import {
   BED_QUALITY_BONUS_SLOPE,
+  DEFAULT_SETTLEMENT_ROLES,
   MAX_BED_QUALITY_MULTIPLIER,
   MIN_BED_QUALITY_MULTIPLIER,
   TAG_FURNITURE_BED,
@@ -12,6 +13,9 @@ import {
 import { PLACE_TAG_HOME } from '../../constants/schedule.constants.ts';
 import { addComponent, getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
+import { getRuleset } from '../../rulesets/registry.ts';
+import type { CampaignData } from '../../types/campaign.types.ts';
+import type { SettlementRoleDefinition } from '../../types/campaign/vocabularies.ts';
 import type { PastureZone, SettlementSiteState } from '../../types/colony.types.ts';
 import {
   ComponentType,
@@ -25,6 +29,7 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { MacroSiteRecord } from '../../types/macro_world.types.ts';
+import { resolveMergedVocabulary } from '../../utils/vocabulary_registry.ts';
 import { resolveActorCommandAuthorityProfile } from '../companion_commands.system.ts';
 import { addEntityCurrency } from '../currency.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
@@ -34,6 +39,38 @@ import { isHostile } from '../../utils/faction.ts';
 import { ensureColonyState } from './job_blackboard.ts';
 import { resolveJobTypes, resolveOccupation } from './job_registry.ts';
 import { resolveSettlementPolicies } from './settlement_policy.system.ts';
+
+function isGameStateLike(value: Readonly<GameState> | Readonly<CampaignData>): value is Readonly<GameState> {
+  return 'campaign' in value && 'entities' in value;
+}
+
+/**
+ * Resolves the merged settlement civic role vocabulary (`DEFAULT_SETTLEMENT_ROLES < cartridge < campaign.settlementRoles`).
+ */
+export function resolveSettlementRoles(
+  stateOrCampaign: Readonly<GameState> | Readonly<CampaignData>
+): Readonly<Record<string, SettlementRoleDefinition>> {
+  const campaign = isGameStateLike(stateOrCampaign) ? stateOrCampaign.campaign : stateOrCampaign;
+  const ruleset = getRuleset(campaign.manifest.rulesetId);
+  const cartridgeRoles = ruleset.getSettlementRoleDefinitions?.(campaign);
+  return resolveMergedVocabulary(DEFAULT_SETTLEMENT_ROLES, cartridgeRoles, campaign.settlementRoles);
+}
+
+/**
+ * Returns the assigned entity IDs for `role` on a settlement record, falling back to legacy
+ * `assignedShopkeeperIds` / `assignedInnkeeperIds` arrays when `assignedRoles` is unpopulated.
+ */
+export function getSettlementAssignedRoleEntityIds(
+  settlement: SettlementSiteState | undefined,
+  role: string
+): ReadonlyArray<EntityId> {
+  if (!settlement) return [];
+  const fromMap = settlement.assignedRoles?.[role];
+  if (fromMap !== undefined) return fromMap;
+  if (role === 'shopkeeper') return settlement.assignedShopkeeperIds;
+  if (role === 'innkeeper') return settlement.assignedInnkeeperIds;
+  return [];
+}
 
 /**
  * Returns the active `SettlementSiteState` for `areaId`, if founded or bound.
@@ -61,6 +98,12 @@ export function syncSettlementWithMacroSite(state: GameState, areaId: string = s
     siteId = existingSite?.id;
   }
 
+  const assignedStaffIds = new Set<EntityId>([
+    ...settlement.assignedShopkeeperIds,
+    ...settlement.assignedInnkeeperIds,
+    ...Object.values(settlement.assignedRoles ?? {}).flat()
+  ]);
+
   const nextSiteId = siteId ?? `homestead_${areaId}`;
   const currentSite: MacroSiteRecord = existingSite
     ? {
@@ -81,7 +124,7 @@ export function syncSettlementWithMacroSite(state: GameState, areaId: string = s
         chunkX: 0,
         chunkY: 0,
         factionId: settlement.ownerFactionId ?? 'player',
-        population: Math.max(1, settlement.assignedShopkeeperIds.length + settlement.assignedInnkeeperIds.length + 1),
+        population: Math.max(1, assignedStaffIds.size + 1),
         prosperity: Math.max(10, settlement.rank * 20),
         foodStock: 50,
         garrison: 0,
@@ -170,6 +213,7 @@ export function foundOrBindAreaSettlement(
     ...(existing?.shippingStockpileId !== undefined ? { shippingStockpileId: existing.shippingStockpileId } : {}),
     assignedShopkeeperIds: existing?.assignedShopkeeperIds ?? [],
     assignedInnkeeperIds: existing?.assignedInnkeeperIds ?? [],
+    ...(existing?.assignedRoles !== undefined ? { assignedRoles: existing.assignedRoles } : {}),
     treasuryBaseUnits: existing?.treasuryBaseUnits ?? 0,
     unpaidTaxBaseUnits: existing?.unpaidTaxBaseUnits ?? 0,
     missedTaxCycles: existing?.missedTaxCycles ?? 0,
@@ -265,13 +309,13 @@ export function toggleSettlementPolicy(
 }
 
 /**
- * Assigns or unassigns an actor as a delegated Shopkeeper or Innkeeper for `areaId`.
+ * Assigns or unassigns an actor to a declarative settlement civic role (`campaign.settlementRoles` / `DEFAULT_SETTLEMENT_ROLES`) for `areaId`.
  * When `assign === true`, enforces `canAssignBroadWorkRole` (`work >= 'broad_delegation'`)
  * for controlled/resident actors (and rejects hostile, dead, or broken-loyalty actors).
  */
 export function assignSettlementRole(
   state: GameState,
-  role: 'shopkeeper' | 'innkeeper',
+  role: string,
   actorEntityId: EntityId,
   assign: boolean = true,
   areaId: string = state.currentAreaId,
@@ -303,7 +347,7 @@ export function assignSettlementRole(
       if (isDeadOrHostile || hasBrokenLoyalty || (isControlledOrResident && !authority.canAssignBroadWorkRole)) {
         return addMessage(
           state,
-          `Cannot assign ${actorName} as ${role} (${isControlledOrResident ? `work authority tier: ${authority.domains.work}` : 'hostile, deceased, or broken loyalty'}).`,
+          `Cannot assign ${actorName} as ${role} (${isControlledOrResident ? `work authority tier: ${authority.domains['work'] ?? 'none'}` : 'hostile, deceased, or broken loyalty'}).`,
           MessageLogCategory.System
         );
       }
@@ -311,16 +355,27 @@ export function assignSettlementRole(
   }
 
   const nextState = updateAreaSettlement(state, areaId, (s) => {
-    const field = role === 'shopkeeper' ? 'assignedShopkeeperIds' : 'assignedInnkeeperIds';
-    const current = s[field];
+    const prevRoles = s.assignedRoles ?? {
+      shopkeeper: s.assignedShopkeeperIds,
+      innkeeper: s.assignedInnkeeperIds
+    };
+    const currentRoleIds =
+      prevRoles[role] ??
+      (role === 'shopkeeper' ? s.assignedShopkeeperIds : role === 'innkeeper' ? s.assignedInnkeeperIds : []);
     const nextList = assign
-      ? current.includes(actorEntityId)
-        ? current
-        : [...current, actorEntityId]
-      : current.filter((id) => id !== actorEntityId);
+      ? currentRoleIds.includes(actorEntityId)
+        ? currentRoleIds
+        : [...currentRoleIds, actorEntityId]
+      : currentRoleIds.filter((id) => id !== actorEntityId);
+    const nextAssignedRoles: Record<string, ReadonlyArray<EntityId>> = {
+      ...prevRoles,
+      [role]: nextList
+    };
     return {
       ...s,
-      [field]: nextList
+      assignedRoles: nextAssignedRoles,
+      ...(role === 'shopkeeper' ? { assignedShopkeeperIds: nextList } : {}),
+      ...(role === 'innkeeper' ? { assignedInnkeeperIds: nextList } : {})
     };
   });
   return addMessage(
@@ -472,7 +527,19 @@ export function pruneDeadActorFromColonyRoles(state: GameState, deadEntityId: En
   for (const [areaId, settlement] of Object.entries(colony.settlements)) {
     const hasShopkeeper = settlement.assignedShopkeeperIds.includes(deadEntityId);
     const hasInnkeeper = settlement.assignedInnkeeperIds.includes(deadEntityId);
-    if (!hasShopkeeper && !hasInnkeeper) continue;
+    let hasRoleInMap = false;
+    const nextRoleMap: Record<string, ReadonlyArray<EntityId>> = {};
+    if (settlement.assignedRoles) {
+      for (const [roleKey, roleIds] of Object.entries(settlement.assignedRoles)) {
+        if (roleIds.includes(deadEntityId)) {
+          hasRoleInMap = true;
+          nextRoleMap[roleKey] = roleIds.filter((id) => id !== deadEntityId);
+        } else {
+          nextRoleMap[roleKey] = roleIds;
+        }
+      }
+    }
+    if (!hasShopkeeper && !hasInnkeeper && !hasRoleInMap) continue;
     changed = true;
     if (!nextSettlements) nextSettlements = { ...colony.settlements };
     nextSettlements[areaId] = {
@@ -482,7 +549,8 @@ export function pruneDeadActorFromColonyRoles(state: GameState, deadEntityId: En
         : settlement.assignedShopkeeperIds,
       assignedInnkeeperIds: hasInnkeeper
         ? settlement.assignedInnkeeperIds.filter((id) => id !== deadEntityId)
-        : settlement.assignedInnkeeperIds
+        : settlement.assignedInnkeeperIds,
+      ...(settlement.assignedRoles !== undefined ? { assignedRoles: nextRoleMap } : {})
     };
   }
 

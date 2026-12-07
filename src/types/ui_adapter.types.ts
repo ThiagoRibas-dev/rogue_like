@@ -153,6 +153,8 @@ export interface UIInventoryModel {
   readonly avatarGlyph?: string;
   readonly activeWeaponSetIndex: number;
   readonly stashItems: ReadonlyArray<UIInventoryItem>;
+  readonly usedSlots?: number | undefined;
+  readonly maxSlots?: number | undefined;
   readonly currentWeightLbs: number;
   readonly maxWeightLbs: number;
   readonly goldCurrency: number;

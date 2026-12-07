@@ -157,6 +157,14 @@ function findMatchingSlotsForRequestedType(
     const alias = slotType === 'back' ? 'shoulders' : 'back';
     return active.filter((s) => s.slotType === alias);
   }
+  if (slotType === 'torso' || slotType === 'body') {
+    const alias = slotType === 'torso' ? 'body' : 'torso';
+    return active.filter((s) => s.slotType === alias);
+  }
+  if (slotType === 'hand' || slotType === 'held') {
+    const alias = slotType === 'hand' ? 'held' : 'hand';
+    return active.filter((s) => s.slotType === alias);
+  }
   if (slotType === 'two_handed' || slotType === 'main_hand' || slotType === 'off_hand') {
     return active.filter((s) => s.slotType === 'hand' || s.slotType === 'held' || s.slotType === 'main_hand');
   }
@@ -167,9 +175,13 @@ function hasLockedSlotForRequestedType(slots: ReadonlyArray<EquipmentSlotInstanc
   const candidates =
     slotType === 'two_handed' || slotType === 'main_hand' || slotType === 'off_hand'
       ? slots.filter((s) => s.slotType === slotType || s.slotType === 'hand' || s.slotType === 'held')
-      : slotType === 'back' || slotType === 'shoulders'
-        ? slots.filter((s) => s.slotType === 'back' || s.slotType === 'shoulders')
-        : slots.filter((s) => s.slotType === slotType);
+      : slotType === 'hand' || slotType === 'held'
+        ? slots.filter((s) => s.slotType === 'hand' || s.slotType === 'held')
+        : slotType === 'torso' || slotType === 'body'
+          ? slots.filter((s) => s.slotType === 'torso' || s.slotType === 'body')
+          : slotType === 'back' || slotType === 'shoulders'
+            ? slots.filter((s) => s.slotType === 'back' || s.slotType === 'shoulders')
+            : slots.filter((s) => s.slotType === slotType);
   return candidates.length > 0 && candidates.every((s) => s.lockedByOverlayId !== undefined || s.suppressed === true);
 }
 
@@ -447,6 +459,7 @@ export type AnatomyBodyPlan = 'humanoid_biped' | 'quadruped' | 'marilith_6arm' |
  */
 export function buildAnatomyEquipmentSlots(bodyPlan: AnatomyBodyPlan): EquipmentSlotInstance[] {
   switch (bodyPlan) {
+    default:
     case 'humanoid_biped':
       return [
         { id: 'head_1', slotType: 'head', equippedItem: null },

@@ -22,7 +22,7 @@ import type { EntityId } from '../../types/game-state.types.ts';
 import type { Intent } from '../../types/intents/intent.union.ts';
 import { getGameState, queuePlayerIntent } from '../game-loop.ts';
 import { getCommandBindings, getDebugModeEnabled, isAction, type ActionType } from '../settings.ts';
-import { commandRegistry, matchesChord } from './command_registry.ts';
+import { commandRegistry, matchesChord, parseLegacyKeyString } from './command_registry.ts';
 import { toggleAllHudPanelsFolded } from './mouse_input.ts';
 
 /**
@@ -157,10 +157,11 @@ export function handleGameShortcutKey(event: KeyboardEvent, playerEntityId: Enti
     for (const cmd of cartridgeUI.dockCommands) {
       const cmdId = cmd.commandId ?? cmd.id;
       const registeredChords = commandRegistry.getEffectiveBindings(cmdId, overrides);
+      const fallbackChord = parseLegacyKeyString(cmd.defaultKey);
       const isMatch =
         registeredChords.length > 0
           ? registeredChords.some((chord) => matchesChord(event, chord))
-          : event.key.toLowerCase() === cmd.defaultKey.toLowerCase();
+          : matchesChord(event, fallbackChord);
 
       if (isMatch) {
         if (cmd.isAvailable && !cmd.isAvailable(state, playerEntityId)) {

@@ -1,6 +1,7 @@
 import { addComponent, getComponent, removeComponent, removeEntity } from '../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
+import type { DisguiseObserverModifierRule } from '../types/campaign/meta.ts';
 import {
   ComponentType,
   type CorpseComponent,
@@ -9,7 +10,10 @@ import {
   type IdentityMaskComponent,
   type InventoryComponent,
   type ItemComponent,
-  type PositionComponent
+  type LaborProfileComponent,
+  type PositionComponent,
+  type TagsComponent,
+  type TemplateComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { ApplyIntentTarget } from '../types/intents/interaction.intents.ts';
@@ -27,6 +31,9 @@ export const SPOT_BEATS_DISGUISE_SUSPICION_GAIN = 50;
 
 /** Maximum Chebyshev tile distance within which guards actively scrutinize a disguised actor (`4` tiles = 20 ft). */
 export const DISGUISE_SCRUTINY_RADIUS_TILES = 4;
+
+/** Baseline familiarity Spot bonus gained by observers belonging to the impersonated faction (`4`). */
+const DEFAULT_FAMILIARITY_BONUS = 4;
 
 /** Baseline Spot roll used when no forced roll is supplied (`10` = passive Take 10 scrutiny). */
 const PASSIVE_SCRUTINY_SPOT_ROLL = 10;
@@ -150,16 +157,21 @@ export function applyIdentityMask(
     readonly aliasDisplayName?: string | undefined;
   }
 ): GameState {
-  const aliasId = options?.aliasId ?? `mask_${actorId}_${disguisedAsFactionId}_${state.globalTurn ?? 0}`;
+  const disguiseCfg = state.campaign?.rules?.disguise;
+  const normalizedOpts = typeof options === 'number' ? { maxSuspicion: options } : options;
+  const aliasId = normalizedOpts?.aliasId ?? `mask_${actorId}_${disguisedAsFactionId}_${state.globalTurn ?? 0}`;
   const mask: IdentityMaskComponent = {
     type: ComponentType.IdentityMask,
     disguisedAsFactionId,
-    ...(options?.disguisedAsRaceId !== undefined ? { disguisedAsRaceId: options.disguisedAsRaceId } : {}),
+    ...(normalizedOpts?.disguisedAsRaceId !== undefined ? { disguisedAsRaceId: normalizedOpts.disguisedAsRaceId } : {}),
     disguiseCheckTotal,
     suspicion: 0,
-    maxSuspicion: Math.max(1, options?.maxSuspicion ?? DEFAULT_MAX_DISGUISE_SUSPICION),
+    maxSuspicion: Math.max(
+      1,
+      normalizedOpts?.maxSuspicion ?? disguiseCfg?.maxSuspicion ?? DEFAULT_MAX_DISGUISE_SUSPICION
+    ),
     aliasId,
-    ...(options?.aliasDisplayName !== undefined ? { aliasDisplayName: options.aliasDisplayName } : {})
+    ...(normalizedOpts?.aliasDisplayName !== undefined ? { aliasDisplayName: normalizedOpts.aliasDisplayName } : {})
   };
   let nextState = addComponent(state, actorId, mask);
   const actorName = resolveEntityDisplayName(nextState, actorId, 'Someone');
@@ -201,6 +213,104 @@ export function isDisguiseSuppressingHostility(
   return spoofedRelation !== 'hostile';
 }
 
+interface ResolvedObserverDisguiseProfile {
+  readonly effectiveRadius: number;
+  readonly spotBonus: number;
+  readonly suspicionGainBonus: number;
+  readonly suspicionGainMultiplier: number;
+}
+
+function matchesObserverModifierRule(
+  state: Readonly<GameState>,
+  observerId: EntityId,
+  rule: DisguiseObserverModifierRule
+): boolean {
+  const obsTags = (getComponent(state, observerId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const obsTemplateId = (getComponent(state, observerId, ComponentType.Template) as TemplateComponent | undefined)
+    ?.templateId;
+  const obsOccupationId = (
+    getComponent(state, observerId, ComponentType.LaborProfile) as LaborProfileComponent | undefined
+  )?.occupationId;
+
+  const hasMatcher =
+    rule.matchObserverTagsAny !== undefined ||
+    rule.matchObserverTemplateIds !== undefined ||
+    rule.matchObserverOccupationIds !== undefined;
+  if (!hasMatcher) return false;
+
+  if (rule.matchObserverTagsAny && !rule.matchObserverTagsAny.some((tag) => obsTags.includes(tag))) {
+    return false;
+  }
+  if (rule.matchObserverTemplateIds && (!obsTemplateId || !rule.matchObserverTemplateIds.includes(obsTemplateId))) {
+    return false;
+  }
+  if (
+    rule.matchObserverOccupationIds &&
+    (!obsOccupationId || !rule.matchObserverOccupationIds.includes(obsOccupationId))
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function resolveObserverDisguiseProfile(
+  state: Readonly<GameState>,
+  observerId: EntityId,
+  baseRadius: number
+): ResolvedObserverDisguiseProfile {
+  const rules = state.campaign?.rules?.disguise?.observerModifiers ?? [];
+  let radiusBonus = 0;
+  let spotBonus = 0;
+  let suspicionGainBonus = 0;
+  let suspicionGainMultiplier = 1;
+
+  for (const rule of rules) {
+    if (!matchesObserverModifierRule(state, observerId, rule)) continue;
+    radiusBonus += rule.scrutinyRadiusBonus ?? 0;
+    spotBonus += rule.spotBonus ?? 0;
+    suspicionGainBonus += rule.suspicionGainBonus ?? 0;
+    suspicionGainMultiplier *= rule.suspicionGainMultiplier ?? 1;
+  }
+
+  return {
+    effectiveRadius: Math.max(0, baseRadius + radiusBonus),
+    spotBonus,
+    suspicionGainBonus,
+    suspicionGainMultiplier
+  };
+}
+
+function listScrutinizingObservers(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  mask: IdentityMaskComponent
+): ReadonlyArray<{ readonly observerId: EntityId; readonly profile: ResolvedObserverDisguiseProfile }> {
+  const actorPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+  if (!actorPos) return [];
+
+  const baseRadius = state.campaign?.rules?.disguise?.scrutinyRadiusTiles ?? DISGUISE_SCRUTINY_RADIUS_TILES;
+  const matches: Array<{ readonly observerId: EntityId; readonly profile: ResolvedObserverDisguiseProfile }> = [];
+
+  for (const observerId of state.entities) {
+    if (observerId === actorId) continue;
+    const fighter = getComponent(state, observerId, ComponentType.Fighter) as FighterComponent | undefined;
+    const obsPos = getComponent(state, observerId, ComponentType.Position) as PositionComponent | undefined;
+    if (!fighter || fighter.hp <= 0 || !obsPos) continue;
+
+    const obsFaction =
+      (getComponent(state, observerId, ComponentType.Faction) as FactionComponent | undefined)?.factionId ?? 'neutral';
+    if (obsFaction !== mask.disguisedAsFactionId) continue;
+
+    const profile = resolveObserverDisguiseProfile(state, observerId, baseRadius);
+    const dist = Math.max(Math.abs(obsPos.x - actorPos.x), Math.abs(obsPos.y - actorPos.y));
+    if (dist > profile.effectiveRadius) continue;
+
+    matches.push({ observerId, profile });
+  }
+
+  return matches;
+}
+
 /**
  * Evaluates close-range observer scrutiny (`Spot` vs. `IdentityMaskComponent.disguiseCheckTotal`) or explicit
  * suspicion increments against `actorId`. When `suspicion >= maxSuspicion`, the disguise is blown and
@@ -228,34 +338,24 @@ export function evaluateDisguiseSuspicion(
     return { state, suspicion: 0, blown: false };
   }
 
+  const disguiseCfg = state.campaign?.rules?.disguise;
+  const baseGain = disguiseCfg?.baseSuspicionGain ?? SPOT_BEATS_DISGUISE_SUSPICION_GAIN;
+  const familiarityBonus = disguiseCfg?.familiarityBonus ?? DEFAULT_FAMILIARITY_BONUS;
+
   let addedSuspicion = Math.max(0, Math.trunc(options?.suspicionDelta ?? 0));
-  const actorPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
   const activeRuleset = getActiveRuleset(state);
+  const scrutinizingObservers = listScrutinizingObservers(state, actorId, mask);
 
-  if (actorPos) {
-    for (const observerId of state.entities) {
-      if (observerId === actorId) continue;
-      const fighter = getComponent(state, observerId, ComponentType.Fighter) as FighterComponent | undefined;
-      const obsPos = getComponent(state, observerId, ComponentType.Position) as PositionComponent | undefined;
-      if (!fighter || fighter.hp <= 0 || !obsPos) continue;
+  for (const { observerId, profile } of scrutinizingObservers) {
+    const spotMod = activeRuleset.getActorSkillModifier?.(state, observerId, 'spot') ?? 0;
+    const rawRoll = options?.forcedObserverSpotRoll ?? PASSIVE_SCRUTINY_SPOT_ROLL;
+    const spotTotal = rawRoll + spotMod + familiarityBonus + profile.spotBonus;
 
-      const obsFaction =
-        (getComponent(state, observerId, ComponentType.Faction) as FactionComponent | undefined)?.factionId ??
-        'neutral';
-      if (obsFaction !== mask.disguisedAsFactionId) continue;
-
-      const dist = Math.max(Math.abs(obsPos.x - actorPos.x), Math.abs(obsPos.y - actorPos.y));
-      if (dist > DISGUISE_SCRUTINY_RADIUS_TILES) continue;
-
-      const spotMod = activeRuleset.getActorSkillModifier?.(state, observerId, 'spot') ?? 0;
-      const rawRoll = options?.forcedObserverSpotRoll ?? PASSIVE_SCRUTINY_SPOT_ROLL;
-      // Familiar faction members gain +4 on Spot checks to see through a disguise impersonating their own group
-      const familiarityBonus = 4;
-      const spotTotal = rawRoll + spotMod + familiarityBonus;
-
-      if (spotTotal > mask.disguiseCheckTotal) {
-        addedSuspicion += SPOT_BEATS_DISGUISE_SUSPICION_GAIN;
-      }
+    if (spotTotal > mask.disguiseCheckTotal) {
+      addedSuspicion += Math.max(
+        0,
+        Math.round((baseGain + profile.suspicionGainBonus) * profile.suspicionGainMultiplier)
+      );
     }
   }
 
@@ -283,4 +383,34 @@ export function evaluateDisguiseSuspicion(
   }
 
   return { state, suspicion: mask.suspicion, blown: false };
+}
+
+/**
+ * Decays accumulated `IdentityMaskComponent.suspicion` on turn start when `actorId` is outside the
+ * effective scrutiny radius of all observers belonging to the impersonated faction (`M219`).
+ *
+ * @param state Current immutable GameState.
+ * @param actorId Disguised actor EntityId.
+ * @param elapsedTurns Number of turns elapsed (default `1`).
+ * @returns Updated GameState.
+ */
+export function tickDisguiseSuspicionDecay(state: GameState, actorId: EntityId, elapsedTurns = 1): GameState {
+  if (elapsedTurns <= 0) return state;
+  const mask = getComponent(state, actorId, ComponentType.IdentityMask) as IdentityMaskComponent | undefined;
+  if (!mask || mask.suspicion <= 0) return state;
+
+  const decayPerTurn = state.campaign?.rules?.disguise?.decayPerTurn ?? 0;
+  if (decayPerTurn <= 0) return state;
+
+  if (listScrutinizingObservers(state, actorId, mask).length > 0) {
+    return state;
+  }
+
+  const nextSuspicion = Math.max(0, mask.suspicion - decayPerTurn * Math.trunc(elapsedTurns));
+  if (nextSuspicion === mask.suspicion) return state;
+
+  return addComponent(state, actorId, {
+    ...mask,
+    suspicion: nextSuspicion
+  });
 }

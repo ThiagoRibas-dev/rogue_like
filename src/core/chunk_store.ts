@@ -1,13 +1,16 @@
 import {
   CHUNK_DIRTY_PERSIST,
+  CURRENT_STREAMING_WORLD_SCHEMA_VERSION,
+  MIN_SUPPORTED_STREAMING_WORLD_SCHEMA_VERSION,
   WORLD_CHUNKS_DB_NAME,
   WORLD_CHUNKS_DB_VERSION,
   WORLD_CHUNKS_STORE
 } from '../constants/world_chunk.constants.ts';
 import { deserializeWorldChunkFromBuffer, serializeWorldChunkToBuffer } from '../map/world_chunk.ts';
 import type { GameState } from '../types/game-state.types.ts';
-import type { ChunkedWorldGrid, WorldChunk } from '../types/world-chunk.types.ts';
+import type { ChunkedWorldGrid, SerializedStreamingWorldState, WorldChunk } from '../types/world-chunk.types.ts';
 import { unpackWorldCoord3D } from '../utils/grid.ts';
+import { IncompatibleSaveVersionError } from '../utils/save_errors.ts';
 
 let chunkDbPromise: Promise<IDBDatabase> | null = null;
 const memoryChunkStore = new Map<string, ArrayBuffer>();
@@ -268,14 +271,43 @@ async function overlayPersistedDeltasOnGrid(grid: ChunkedWorldGrid, scopeKey: st
 }
 
 /**
+ * Strictly validates that a `SerializedStreamingWorldState` envelope carries a supported `streamingWorldSchemaVersion`.
+ *
+ * @param envelope Serialized streaming world metadata envelope.
+ * @throws {IncompatibleSaveVersionError} When `streamingWorldSchemaVersion` is missing or out of range.
+ */
+export function validateStreamingWorldEnvelopeVersion(envelope: Readonly<SerializedStreamingWorldState>): void {
+  const version =
+    typeof envelope.streamingWorldSchemaVersion === 'number' && Number.isFinite(envelope.streamingWorldSchemaVersion)
+      ? envelope.streamingWorldSchemaVersion
+      : 0;
+  if (version < MIN_SUPPORTED_STREAMING_WORLD_SCHEMA_VERSION || version > CURRENT_STREAMING_WORLD_SCHEMA_VERSION) {
+    throw new IncompatibleSaveVersionError(
+      version,
+      CURRENT_STREAMING_WORLD_SCHEMA_VERSION,
+      MIN_SUPPORTED_STREAMING_WORLD_SCHEMA_VERSION,
+      'streaming_world'
+    );
+  }
+}
+
+/**
  * Asynchronously restores any IndexedDB-persisted dirty `WorldChunk` deltas on top of
  * a newly deserialized streaming `GameState` (active floor + dormant saved streaming areas).
  *
  * @param state Synchronously deserialized GameState.
  * @param scopeKey Optional persistence scope override.
+ * @param envelope Optional streaming envelope metadata to version-check before hydrating.
  * @returns Hydrated GameState with dirty chunk edits restored.
  */
-export async function rehydrateStreamingWorldAsync(state: GameState, scopeKey?: string): Promise<GameState> {
+export async function rehydrateStreamingWorldAsync(
+  state: GameState,
+  scopeKey?: string,
+  envelope?: Readonly<SerializedStreamingWorldState>
+): Promise<GameState> {
+  if (envelope !== undefined) {
+    validateStreamingWorldEnvelopeVersion(envelope);
+  }
   const effectiveScope = scopeKey ?? resolveDefaultChunkScopeKey(state.campaignId);
   let nextState = state;
 

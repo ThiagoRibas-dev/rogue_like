@@ -502,7 +502,7 @@ export type DnD35ResourcePoolDescriptor = z.infer<typeof DnD35ResourcePoolDescri
  */
 export const DnD35EffectBundleSchema = z.object({
   bundleId: z.string(),
-  name: z.string(),
+  name: z.string().default(''),
   category: z
     .enum(['ex', 'su', 'sp', 'trait', 'domain_power', 'feat', 'class_feature', 'acf', 'proficiency', 'item'])
     .default('trait'),

@@ -156,6 +156,11 @@ export const ConditionPredicateSchema = z.discriminatedUnion('type', [
     type: z.literal('lineage_generation'),
     operator: z.enum(['>=', '<=', '==']),
     value: z.number().int().positive()
+  }),
+  z.object({
+    type: z.literal('custom_predicate'),
+    predicateId: z.string().min(1),
+    params: z.record(z.string(), z.unknown()).optional()
   })
 ]);
 
@@ -410,7 +415,7 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('assign_settlement_role'),
-    role: z.enum(['shopkeeper', 'innkeeper']),
+    role: z.string().min(1),
     actorEntityId: z.number().int(),
     assign: z.boolean().default(true),
     areaId: zRef('area').optional()
@@ -439,6 +444,11 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     isHeirloom: z.boolean().default(true),
     deedSummary: z.string().min(1).optional(),
     omenText: z.string().min(1).optional()
+  }),
+  z.object({
+    type: z.literal('custom_consequence'),
+    consequenceId: z.string().min(1),
+    params: z.record(z.string(), z.unknown()).optional()
   })
 ]);
 
@@ -469,6 +479,8 @@ export type ForeshadowingSettings = z.infer<typeof ForeshadowingSchema>;
 export const TriggerDefinitionSchema = z.object({
   id: z.string(),
   eventType: zRef('eventType'),
+  priority: z.number().int().optional(),
+  dependsOnTriggerIds: z.array(z.string().min(1)).optional(),
   conditions: z.array(ConditionPredicateSchema),
   consequences: z.array(ConsequenceActionSchema),
   pacing: PacingSchema.optional(),

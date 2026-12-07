@@ -138,3 +138,33 @@ export function parseItemAbilityEffectId(
 export function buildSpeakCreatureTypeTag(creatureType: string): string {
   return `${CONSOLE_LANG_TAG.SpeakCreatureTypePrefix}${creatureType}`;
 }
+
+/** Universal natural-healing and bleed-negation trait tags recognized by Tier 1 vitality systems. */
+export const CONSOLE_VITALITY_TAG = {
+  NegateBleed: 'trait:negate_bleed',
+  DoubleNaturalHealing: 'trait:double_natural_healing'
+} as const;
+
+/** Canonical custom stat keys recognized by Tier 1 natural-healing and bleed resolvers. */
+export const CONSOLE_VITALITY_STAT_KEY = {
+  NaturalHealingPerRound: 'natural_healing_per_round',
+  NaturalHealingMultiplier: 'natural_healing_multiplier',
+  NegateBleed: 'negate_bleed'
+} as const;
+
+/** Canonical semantic tag namespace prefixes for terrain surface layers and vessel context. */
+export const CONSOLE_ENVIRONMENT_TAG_PREFIX = {
+  Surface: 'surface:',
+  SurfaceDepthIn: 'surface_depth_in:',
+  SurfaceDepthAtLeast: 'surface_depth_at_least:',
+  VesselType: 'vessel_type:',
+  VesselId: 'vessel:'
+} as const;
+
+/** Canonical vessel location context semantic tags. */
+export const CONSOLE_VESSEL_TAG = {
+  AboardVessel: 'context:aboard_vessel'
+} as const;
+
+/** Canonical depth thresholds (in inches) projected as `surface:<material>:min_<n>in` semantic tags. */
+export const SURFACE_DEPTH_THRESHOLDS_INCHES = [1, 3, 6, 12] as const;

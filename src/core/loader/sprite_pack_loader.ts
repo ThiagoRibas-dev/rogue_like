@@ -20,6 +20,28 @@ import {
 
 const spritePackCache = new Map<string, SpritePack>();
 let spritePackCatalogCache: SpritePackCatalog | null = null;
+let lastSpritePackCatalogError: Error | undefined;
+
+/** Options controlling `loadSpritePackCatalog` error handling. */
+export interface LoadSpritePackCatalogOptions {
+  readonly strict?: boolean | undefined;
+}
+
+/**
+ * Clears in-memory sprite pack and catalog caches along with the last catalog diagnostic error.
+ */
+export function resetSpritePackLoaderCache(): void {
+  spritePackCache.clear();
+  spritePackCatalogCache = null;
+  lastSpritePackCatalogError = undefined;
+}
+
+/**
+ * Returns the most recent catalog fetch or schema validation error, or `undefined` if the last fetch succeeded.
+ */
+export function getLastSpritePackCatalogError(): Error | undefined {
+  return lastSpritePackCatalogError;
+}
 
 /**
  * Resolves the fetch base path (no trailing slash) for the shared sprite packs root or one pack.
@@ -38,28 +60,52 @@ export function buildSpritePackBaseUrl(packId?: string, baseUrl?: string): strin
 
 /**
  * Fetches and Zod-validates the shared sprite pack catalog (`public/data/sprite_packs/catalog.json`),
- * caching the result in memory. Returns `{ packs: [] }` if unavailable.
+ * caching the result in memory. Returns `{ packs: [] }` if unavailable unless `options.strict` is true.
  *
+ * @param options Optional fetch behavior flags (`strict`).
  * @returns Validated `SpritePackCatalog`.
  */
-export async function loadSpritePackCatalog(): Promise<SpritePackCatalog> {
+export async function loadSpritePackCatalog(options?: LoadSpritePackCatalogOptions): Promise<SpritePackCatalog> {
   if (spritePackCatalogCache) return spritePackCatalogCache;
-  if (typeof fetch !== 'function') return { packs: [] };
+  if (typeof fetch !== 'function') {
+    const err = new Error('Fetch API unavailable while loading sprite pack catalog.');
+    lastSpritePackCatalogError = err;
+    if (options?.strict === true) {
+      throw err;
+    }
+    return { packs: [] };
+  }
 
   try {
     const res = await fetch(`${buildSpritePackBaseUrl()}/${SPRITE_PACKS_CATALOG_FILENAME}`);
     if (!res.ok) {
+      const err = new Error(`Failed to load sprite pack catalog: ${res.status} ${res.statusText}`);
+      lastSpritePackCatalogError = err;
+      if (options?.strict === true) {
+        throw err;
+      }
       return { packs: [] };
     }
     const rawJson: unknown = await res.json();
     const parsed = SpritePackCatalogSchema.safeParse(rawJson);
     if (!parsed.success) {
+      const err = new Error(`Invalid sprite pack catalog: ${parsed.error.message}`);
+      lastSpritePackCatalogError = err;
+      if (options?.strict === true) {
+        throw err;
+      }
       console.warn('Invalid sprite pack catalog:', parsed.error.message);
       return { packs: [] };
     }
+    lastSpritePackCatalogError = undefined;
     spritePackCatalogCache = parsed.data;
     return parsed.data;
-  } catch {
+  } catch (caught: unknown) {
+    const err = caught instanceof Error ? caught : new Error(String(caught));
+    lastSpritePackCatalogError = err;
+    if (options?.strict === true) {
+      throw err;
+    }
     return { packs: [] };
   }
 }

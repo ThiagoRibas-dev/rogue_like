@@ -120,7 +120,13 @@ export function applyHealingWithDelayedBuffer(
 
   let nextState = state;
   if (hpRestored > 0) {
-    nextState = addComponent(nextState, entityId, { ...fighter, hp: fighter.hp + hpRestored });
+    const nextHp = fighter.hp + hpRestored;
+    const recoveredFromDowned = nextHp > 0 && (fighter.vitalityState === 'dying' || fighter.vitalityState === 'stable');
+    nextState = addComponent(nextState, entityId, {
+      ...fighter,
+      hp: nextHp,
+      ...(recoveredFromDowned ? { vitalityState: 'alive' as const } : {})
+    });
   }
   if (bufferReduced > 0 && buf) {
     const reduceFromPending = Math.min(buf.pendingDrainAmount, bufferReduced);

@@ -2,6 +2,19 @@ import type { GameState } from '../types/game-state.types.ts';
 import { type TriggerDefinition, TriggerDefinitionSchema } from '../types/trigger.types.ts';
 
 /**
+ * Typed validation error thrown when a trigger template references an unknown or unbound placeholder.
+ */
+export class TriggerPlaceholderValidationError extends Error {
+  public readonly placeholder: string;
+
+  public constructor(templateId: string, placeholder: string) {
+    super(`Trigger template "${templateId}" contains unknown or unbound placeholder "${placeholder}".`);
+    this.name = 'TriggerPlaceholderValidationError';
+    this.placeholder = placeholder;
+  }
+}
+
+/**
  * Compiles a trigger template into a complete TriggerDefinition by replacing variable placeholders.
  *
  * @param templateId The ID of the template in the campaign's triggerTemplates.
@@ -27,15 +40,16 @@ export function compileTrigger(
   for (const [key, value] of Object.entries(bindings)) {
     if (typeof value === 'number' || typeof value === 'boolean') {
       const quotedKey = `"${key}"`;
-      if (templateStr.includes(quotedKey)) {
-        templateStr = templateStr.split(quotedKey).join(String(value));
-      } else {
-        templateStr = templateStr.split(key).join(String(value));
-      }
+      templateStr = templateStr.split(quotedKey).join(String(value)).split(key).join(String(value));
     } else {
       const replacement = typeof value === 'string' ? value : String(value);
       templateStr = templateStr.split(key).join(replacement);
     }
+  }
+
+  const remainingPlaceholderMatch = templateStr.match(/\$[A-Z][A-Z0-9_]*/);
+  if (remainingPlaceholderMatch) {
+    throw new TriggerPlaceholderValidationError(templateId, remainingPlaceholderMatch[0]);
   }
 
   const rawTrigger = JSON.parse(templateStr);

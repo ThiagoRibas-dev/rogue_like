@@ -1,4 +1,5 @@
 import type { SettlementPolicyDefinition } from '../types/campaign/settlement.ts';
+import type { SettlementRoleDefinition } from '../types/campaign/vocabularies.ts';
 
 /** Canonical synthetic dialogue tree ID for Hearthstone / settlement governance hubs. */
 export const HEARTHSTONE_HUB_DIALOGUE_ID = '__hearthstone__' as const;
@@ -173,6 +174,34 @@ export const PASTURE_DAILY_FORAGE_REGEN = 18 as const;
 
 /** Fallback base currency value when a livestock yield item lacks an explicit definition. */
 export const FALLBACK_LIVESTOCK_UNIT_PRICE = 4 as const;
+
+/** Canonical built-in settlement civic role definitions (`M219`). */
+export const DEFAULT_SETTLEMENT_ROLES: Readonly<Record<string, SettlementRoleDefinition>> = {
+  shopkeeper: {
+    id: 'shopkeeper',
+    label: 'Shopkeeper',
+    description: 'Liquidates shop stock and earns daily retail commerce revenue.',
+    authorityRequirement: 'broad_delegation',
+    dialogueOptionLabel: 'Shopkeeper',
+    dialogueSummaryLabel: 'Shopkeeper(s)',
+    dailyBaseRevenueUnits: SHOPKEEPER_BASE_DAILY_REVENUE_UNITS,
+    commerceWeight: 1,
+    shopkeeperBehavior: true,
+    innkeeperBehavior: false
+  },
+  innkeeper: {
+    id: 'innkeeper',
+    label: 'Innkeeper',
+    description: 'Manages guest beds and earns daily lodging and tourism revenue.',
+    authorityRequirement: 'broad_delegation',
+    dialogueOptionLabel: 'Innkeeper',
+    dialogueSummaryLabel: 'Innkeeper(s)',
+    dailyBaseRevenueUnits: INNKEEPER_BASE_BED_REVENUE_UNITS,
+    commerceWeight: 1,
+    shopkeeperBehavior: false,
+    innkeeperBehavior: true
+  }
+};
 
 /** Canonical built-in fallback settlement policies when a campaign omits `policies.json`. */
 export const DEFAULT_SETTLEMENT_POLICIES: Readonly<Record<string, SettlementPolicyDefinition>> = {

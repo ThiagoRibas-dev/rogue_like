@@ -105,6 +105,9 @@ export function reallocatePoolPoints(
   if (!pool) {
     return { state, success: false, reason: `No point allocation pool "${poolId}" found on actor.` };
   }
+  if (pool.reallocatedThisRound === true) {
+    return { state, success: false, reason: `Point allocation pool "${poolId}" was already reallocated this round.` };
+  }
 
   let totalRequested = 0;
   const normalized: Record<string, number> = {};

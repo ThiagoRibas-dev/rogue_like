@@ -479,7 +479,7 @@ function copySupportingFiles(): void {
   fs.writeFileSync(path.join(OUT_DIR, 'rules.json'), JSON.stringify(rules, null, 2));
 }
 
-function main() {
+export function runCompileMegacampaign(): void {
   const nethackMonsters = loadIntermediate<RawMonster>('nethack_monsters_raw.json');
   const incursionMonsters = loadIntermediate<RawMonster>('incursion_monsters_raw.json');
   compileEntities([...nethackMonsters, ...incursionMonsters]);
@@ -490,8 +490,10 @@ function main() {
 
   compileAreasAndPools();
   copySupportingFiles();
-  
+
   console.log('Megacampaign compilation complete!');
 }
 
-main();
+if (import.meta.main) {
+  runCompileMegacampaign();
+}

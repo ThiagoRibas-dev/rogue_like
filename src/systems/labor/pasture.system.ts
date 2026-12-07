@@ -32,11 +32,13 @@ import { foundOrBindAreaSettlement, updateAreaSettlement } from './settlement.sy
 import { resolveEffectiveSettlementPolicyProfile } from './settlement_policy.system.ts';
 import { collectStockpileItemEntities, findStockpilesByRole } from './stockpile.system.ts';
 
-/** Canonical livestock husbandry verbs dispatched via `apply.system.ts`. */
-export type HusbandryVerb = 'feed' | HusbandryYieldVerb;
+import type { HusbandryVerbDefinition } from '../../types/campaign/vocabularies.ts';
 
-/** Set of all livestock husbandry verbs. */
-export const HUSBANDRY_VERBS: ReadonlySet<string> = new Set<HusbandryVerb>(['feed', 'milk', 'shear', 'collect_egg']);
+/** Canonical livestock husbandry verbs dispatched via `apply.system.ts`. */
+export type HusbandryVerb = 'feed' | HusbandryYieldVerb | string;
+
+/** Set of all built-in livestock husbandry verbs. */
+export const HUSBANDRY_VERBS: ReadonlySet<string> = new Set<string>(['feed', 'milk', 'shear', 'collect_egg']);
 
 /** Result of executing a husbandry verb (`feed`, `milk`, `shear`, `collect_egg`) on a livestock Actor. */
 export interface HusbandryVerbResult {
@@ -225,9 +227,66 @@ function tryConsumeFeedFromTrough(
   return { state, consumed: false };
 }
 
+function actorHasToolWithTag(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  requiredTag: string,
+  toolEntityId?: EntityId
+): boolean {
+  const hasToolTag = (itemEntId: EntityId): boolean => {
+    const tags = (getComponent(state, itemEntId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+    if (tags.includes(requiredTag)) return true;
+    const ic = getComponent(state, itemEntId, ComponentType.Item) as ItemComponent | undefined;
+    const defTags = ic ? state.campaign.items[ic.itemId]?.tags : undefined;
+    return defTags?.includes(requiredTag) === true;
+  };
+  if (toolEntityId !== undefined && hasToolTag(toolEntityId)) return true;
+  const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
+  return inv?.items.some((id) => hasToolTag(id)) === true;
+}
+
+function isCustomHusbandryVerbApplicable(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  animalEntityId: EntityId,
+  husbandry: HusbandryComponent,
+  profile: HusbandryProfile,
+  verbDef: HusbandryVerbDefinition,
+  toolEntityId?: EntityId
+): boolean {
+  if (verbDef.requiresFed === true && !husbandry.isFed) return false;
+  if (verbDef.speciesTags && verbDef.speciesTags.length > 0) {
+    const actorTags =
+      (getComponent(state, animalEntityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+    const candidateTags = new Set<string>([husbandry.speciesTag, profile.speciesTag, ...actorTags]);
+    if (!verbDef.speciesTags.some((t) => candidateTags.has(t))) {
+      return false;
+    }
+  }
+  if (
+    verbDef.requiredToolTag !== undefined &&
+    !actorHasToolWithTag(state, actorId, verbDef.requiredToolTag, toolEntityId)
+  ) {
+    return false;
+  }
+  const turn = state.globalTurn ?? 0;
+  const cooldown = verbDef.cooldownTurns ?? verbDef.intervalTurns ?? 0;
+  const lastTurn = husbandry.lastYieldTurnByVerb[verbDef.id];
+  if (
+    cooldown > 0 &&
+    lastTurn !== undefined &&
+    turn - lastTurn < cooldown &&
+    husbandry.readyYieldByVerb[verbDef.id] !== true
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /**
- * Projects contextually valid husbandry verbs (`feed`, `milk`, `shear`, `collect_egg`) for a living
- * livestock Actor so the UI action menu (`getValidVerbsForTarget`) exposes care/harvest options cleanly.
+ * Projects contextually valid husbandry verbs (`feed`, `milk`, `shear`, `collect_egg`, custom `husbandryProfile.yields`,
+ * and declarative `campaign.husbandryVerbs`) for a living livestock Actor so the UI action menu
+ * (`getValidVerbsForTarget`) exposes care/harvest options cleanly.
  */
 export function getValidHusbandryVerbsForEntity(
   state: Readonly<GameState>,
@@ -260,12 +319,20 @@ export function getValidHusbandryVerbsForEntity(
       verbs.push(yieldDef.verb);
     }
   }
+
+  for (const verbDef of Object.values(state.campaign.husbandryVerbs ?? {})) {
+    if (verbs.includes(verbDef.id)) continue;
+    if (isCustomHusbandryVerbApplicable(state, actorId, animalEntityId, husbandry, profile, verbDef, toolEntityId)) {
+      verbs.push(verbDef.id);
+    }
+  }
+
   return verbs;
 }
 
 /**
- * Executes a manual or autonomous rancher husbandry verb (`feed`, `milk`, `shear`, `collect_egg`)
- * against a live livestock Actor (`Rule #18`).
+ * Executes a manual or autonomous rancher husbandry verb (`feed`, `milk`, `shear`, `collect_egg`,
+ * custom `husbandryProfile.yields`, or declarative `campaign.husbandryVerbs`) against a live livestock Actor (`Rule #18`).
  */
 export function executeHusbandryVerb(
   state: GameState,
@@ -286,7 +353,7 @@ export function executeHusbandryVerb(
   const pos = getComponent(state, animalEntityId, ComponentType.Position) as PositionComponent | undefined;
   const turn = state.globalTurn ?? 0;
 
-  if (verb === 'feed') {
+  if (verb === 'feed' || state.campaign.husbandryVerbs?.[verb]?.effectHandler === 'feed') {
     let feedRes = tryConsumeFeedFromActorInventory(state, actorId, profile.feedTags, toolEntityId);
     if (!feedRes.consumed) {
       feedRes = tryConsumeFeedFromTrough(state, state.currentAreaId, profile.feedTags);
@@ -316,7 +383,44 @@ export function executeHusbandryVerb(
     return { state: nextState, success: true, producedItemIds: [] };
   }
 
-  const yieldDef = profile.yields.find((y) => y.verb === verb);
+  const customVerbDef = state.campaign.husbandryVerbs?.[verb];
+  if (customVerbDef && customVerbDef.effectHandler === 'care_action') {
+    if (
+      !isCustomHusbandryVerbApplicable(state, actorId, animalEntityId, husbandry, profile, customVerbDef, toolEntityId)
+    ) {
+      return { state, success: false, producedItemIds: [] };
+    }
+    const nextQuality = Number(Math.max(0.1, husbandry.quality + (customVerbDef.qualityDelta ?? 0)).toFixed(2));
+    let nextState = addComponent(state, animalEntityId, {
+      ...husbandry,
+      quality: nextQuality,
+      lastYieldTurnByVerb: {
+        ...husbandry.lastYieldTurnByVerb,
+        [verb]: turn
+      },
+      lastUpdatedTurn: turn
+    });
+    if (pos) {
+      nextState = completeDesignationAt(nextState, state.currentAreaId, pos.x, pos.y, pos.z ?? 0);
+    }
+    nextState = processQuestEvent(nextState, 'work_shift', 'farmhand', 1);
+    if (customVerbDef.logMessage) {
+      nextState = addMessage(nextState, customVerbDef.logMessage, MessageLogCategory.System);
+    }
+    return { state: nextState, success: true, producedItemIds: [] };
+  }
+
+  const yieldDef =
+    profile.yields.find((y) => y.verb === verb) ??
+    (customVerbDef && customVerbDef.effectHandler === 'harvest_yield' && customVerbDef.yieldItemId
+      ? {
+          verb: customVerbDef.id,
+          itemId: customVerbDef.yieldItemId,
+          intervalTurns: customVerbDef.intervalTurns ?? customVerbDef.cooldownTurns ?? 100,
+          baseCount: customVerbDef.yieldCount ?? 1,
+          requiresFed: customVerbDef.requiresFed ?? false
+        }
+      : undefined);
   if (!yieldDef) return { state, success: false, producedItemIds: [] };
 
   const elapsed = turn - (husbandry.lastYieldTurnByVerb[verb] ?? 0);

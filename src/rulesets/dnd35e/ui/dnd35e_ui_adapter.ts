@@ -25,9 +25,10 @@ import type {
   UIInventoryModel
 } from '../../../types/ui_adapter.types.ts';
 import { convertCurrency, formatCurrency, resolveCurrencyConfig } from '../../../systems/currency.system.ts';
+import { evaluateInventoryCapacity } from '../../../systems/inventory.system.ts';
 import { buildDnD35eLeaderAuthoritySummary } from '../command_authority.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
-import { computeActorCarriedWeightLbs, computeEncumbranceState } from '../combat/tactical_doctrine.ts';
+import { computeEncumbranceState } from '../combat/tactical_doctrine.ts';
 import { canToggleTwoHandedGrip } from '../equipment_physics.ts';
 import { DND35E_CP_PER_GP, DND35E_DEFAULT_CURRENCY_CONFIG } from '../currency.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
@@ -98,7 +99,8 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
         stashItems.push(uiItem);
       }
     });
-    const currentWeightLbs = state && entityId !== undefined ? computeActorCarriedWeightLbs(state, entityId) : 0;
+    const capacity = state && entityId !== undefined ? evaluateInventoryCapacity(state, entityId) : undefined;
+    const currentWeightLbs = capacity?.currentWeightLbs ?? 0;
 
     const balanceBaseUnits =
       inventory?.currencyBalance ?? (dndData.goldCurrency ?? DEFAULT_GOLD_CURRENCY) * DND35E_CP_PER_GP;
@@ -108,13 +110,15 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
       convertCurrency(balanceBaseUnits, currencyCfg.baseUnitId, defaultDenomId, currencyCfg)
     );
 
-    const encumbrance = computeEncumbranceState(
-      strScore,
-      dndData.sizeCategory ?? 'medium',
-      currentWeightLbs,
-      undefined,
-      dndData.anatomyBodyPlan === 'quadruped'
-    );
+    const maxWeightLbs =
+      capacity?.maxWeightLbs ??
+      computeEncumbranceState(
+        strScore,
+        dndData.sizeCategory ?? 'medium',
+        currentWeightLbs,
+        undefined,
+        dndData.anatomyBodyPlan === 'quadruped'
+      ).heavyMaxLb;
 
     return {
       equippedSlots,
@@ -123,7 +127,7 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
       activeWeaponSetIndex: 1,
       stashItems,
       currentWeightLbs,
-      maxWeightLbs: encumbrance.heavyMaxLb,
+      maxWeightLbs,
       goldCurrency,
       currencyFormatted: formatCurrency(balanceBaseUnits, currencyCfg)
     };

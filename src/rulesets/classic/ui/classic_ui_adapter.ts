@@ -7,6 +7,7 @@
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { formatCurrency, resolveCurrencyConfig } from '../../../systems/currency.system.ts';
+import { evaluateInventoryCapacity } from '../../../systems/inventory.system.ts';
 import {
   ComponentType,
   type ActorComponent,
@@ -228,26 +229,27 @@ export class DefaultSciFiUIAdapter implements ICartridgeUIAdapter {
     for (const s of anatomicalSlots) equippedSlots[s.slotId] = s.equippedItem;
 
     const stashItems: UIInventoryItem[] = [];
-    let currentWeightLbs = 0;
     inventory?.items.forEach((itemEntityId, idx) => {
       const isEquipped = equipment?.slots.some((s) => s.equippedItem === itemEntityId) ?? false;
       const uiItem = mapClassicItemToUI(state, itemEntityId, isEquipped, idx);
       if (uiItem) {
         stashItems.push(uiItem);
-        currentWeightLbs += uiItem.weightLbs;
       }
     });
 
     const balance = inventory?.currencyBalance ?? 0;
     const currencyCfg = resolveCurrencyConfig(state);
+    const cap = evaluateInventoryCapacity(state, entityId);
 
     return {
       equippedSlots,
       anatomicalSlots: anatomicalSlots.length > 0 ? anatomicalSlots : DEFAULT_CLASSIC_SLOTS,
       activeWeaponSetIndex: 1,
       stashItems,
-      currentWeightLbs,
-      maxWeightLbs: inventory?.baseCapacity ?? DEFAULT_MAX_WEIGHT_LBS,
+      usedSlots: cap.usedSlots,
+      maxSlots: cap.maxSlots,
+      currentWeightLbs: cap.currentWeightLbs,
+      maxWeightLbs: cap.maxWeightLbs,
       goldCurrency: balance,
       currencyFormatted: formatCurrency(balance, currencyCfg)
     };

@@ -166,6 +166,7 @@ export function createBlankSlateCampaign(
         bg: 'transparent',
         isActor: true,
         speed: 100,
+        faction: 'player',
         fighter: {
           maxHp: 30,
           attack: 5,
@@ -274,7 +275,18 @@ export function createBlankSlateCampaign(
     schemeRecipes: {},
     phaseBlocks: {},
     agreements: {},
-    tagRegistry: {},
+    tagRegistry: {
+      potion: {
+        category: 'item',
+        color: '#e74c3c',
+        description: 'Alchemical draught or potion.'
+      },
+      healing: {
+        category: 'effect',
+        color: '#2ecc71',
+        description: 'Restores health or vitality.'
+      }
+    },
     reactions: [],
     fields: {},
     spawnPools: {},

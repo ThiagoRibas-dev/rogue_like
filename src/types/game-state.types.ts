@@ -169,6 +169,7 @@ export interface PersistentEntityRecord {
  * across every survivor's `SocialGraphComponent` edge.
  */
 export interface DeceasedActorArchiveRecord {
+  readonly archiveSchemaVersion?: number | undefined;
   readonly entityId: EntityId;
   readonly displayName: string;
   readonly templateId?: string | undefined;

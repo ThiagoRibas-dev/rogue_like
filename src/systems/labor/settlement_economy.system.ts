@@ -4,19 +4,12 @@ import {
   COMMERCE_SKILL_BONUS_PER_POINT,
   ECONOMY_CATCHUP_QUANTUM_HOURS,
   FALLBACK_PRODUCE_UNIT_PRICE,
-  INNKEEPER_BASE_BED_REVENUE_UNITS,
   MIN_COMMERCE_SKILL_FACTOR,
-  PROPERTY_TAX_BASE_UNITS_PER_RANK,
-  PROPERTY_TAX_CYCLE_DAYS,
-  SETTLEMENT_RANK_REVENUE_SLOPE,
-  SHOP_STOCK_DAILY_SALES_PER_KEEPER,
-  SHOP_STOCK_RETAIL_MARKUP,
-  SHOPKEEPER_BASE_DAILY_REVENUE_UNITS,
-  TAX_DELINQUENCY_CYCLE_THRESHOLD,
-  TAX_DELINQUENCY_STANDING_PENALTY
+  SETTLEMENT_RANK_REVENUE_SLOPE
 } from '../../constants/settlement.constants.ts';
 import { addComponent, getComponent, getPlayerEntityId } from '../../core/ecs/ecs_core.ts';
 import { getActiveRuleset } from '../../rulesets/registry.ts';
+import type { SettlementCommerceSkillRequirement } from '../../types/campaign/settlement.ts';
 import { ComponentType, type ItemComponent, type MemoryComponent } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { resolveCurrencyConfig, resolveItemBaseValueInBaseUnits } from '../currency.system.ts';
@@ -26,8 +19,10 @@ import { getEffectiveWorldClockConfig, getTurnsPerDay } from '../world_clock.sys
 import { destroyItemEntity } from './farming.system.ts';
 import {
   collectAreaGuestBeds,
+  getSettlementAssignedRoleEntityIds,
   resolveActorBedQualityMultiplier,
   resolveAreaSettlement,
+  resolveSettlementRoles,
   updateAreaSettlement
 } from './settlement.system.ts';
 import { resolveEffectiveSettlementPolicyProfile } from './settlement_policy.system.ts';
@@ -46,6 +41,7 @@ export interface SettlementEconomyCatchUpResult {
   readonly daysProcessed: number;
   readonly shopRevenueUnits: number;
   readonly lodgingRevenueUnits: number;
+  readonly customRoleRevenueUnits: number;
   readonly shippingRevenueUnits: number;
   readonly upkeepPaidUnits: number;
   readonly taxPaidUnits: number;
@@ -59,16 +55,30 @@ function isLivingStaffMember(state: Readonly<GameState>, entityId: EntityId, are
 }
 
 /**
- * Computes a delegated Shopkeeper or Innkeeper's commerce multiplier via the active ruleset's
- * `getActorSkillModifier` (`diplomacy` + `appraise`, reflecting `Charisma + Negotiation` in D&D 3.5e
- * and renown/diplomacy in Classic with zero ruleset branching in Console), scaled by bed quality.
+ * Computes a delegated Shopkeeper, Innkeeper, or custom civic role member's commerce multiplier via the active ruleset's
+ * `getActorSkillModifier` (honoring policy `commerceSkillRequirements` overrides or defaulting to `diplomacy` + `appraise`),
+ * scaled by bed quality.
  */
-export function computeDelegatedCommerceMultiplier(state: Readonly<GameState>, actorId: EntityId): number {
+export function computeDelegatedCommerceMultiplier(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  customSkillRequirements?: ReadonlyArray<SettlementCommerceSkillRequirement>
+): number {
   const ruleset = getActiveRuleset(state);
-  const diplomacyMod = ruleset.getActorSkillModifier?.(state, actorId, 'diplomacy') ?? 0;
-  const appraiseMod = ruleset.getActorSkillModifier?.(state, actorId, 'appraise') ?? 0;
-  const effectiveSkill = diplomacyMod * COMMERCE_DIPLOMACY_WEIGHT + appraiseMod * COMMERCE_APPRAISE_WEIGHT;
-  const skillFactor = Math.max(MIN_COMMERCE_SKILL_FACTOR, 1 + effectiveSkill * COMMERCE_SKILL_BONUS_PER_POINT);
+  let skillBonusSum = 0;
+  if (customSkillRequirements !== undefined && customSkillRequirements.length > 0) {
+    for (const req of customSkillRequirements) {
+      const mod = ruleset.getActorSkillModifier?.(state, actorId, req.skillId) ?? 0;
+      const bonusPerPoint = req.bonusPerPoint ?? COMMERCE_SKILL_BONUS_PER_POINT;
+      skillBonusSum += mod * req.weight * bonusPerPoint;
+    }
+  } else {
+    const diplomacyMod = ruleset.getActorSkillModifier?.(state, actorId, 'diplomacy') ?? 0;
+    const appraiseMod = ruleset.getActorSkillModifier?.(state, actorId, 'appraise') ?? 0;
+    const effectiveSkill = diplomacyMod * COMMERCE_DIPLOMACY_WEIGHT + appraiseMod * COMMERCE_APPRAISE_WEIGHT;
+    skillBonusSum = effectiveSkill * COMMERCE_SKILL_BONUS_PER_POINT;
+  }
+  const skillFactor = Math.max(MIN_COMMERCE_SKILL_FACTOR, 1 + skillBonusSum);
   const bedFactor = resolveActorBedQualityMultiplier(state, actorId);
   return Number((skillFactor * bedFactor).toFixed(3));
 }
@@ -90,10 +100,15 @@ export function processShippingChestLiquidation(
   const shippingZones = findStockpilesByRole(state, 'shipping', areaId);
   if (shippingZones.length === 0) return { state, itemsSold: 0, earnedBaseUnits: 0 };
 
+  const policy = resolveEffectiveSettlementPolicyProfile(state, areaId);
+  const shopkeepers = getSettlementAssignedRoleEntityIds(settlement, 'shopkeeper');
   let bestCommerceMult = 1.0;
-  for (const keeperId of settlement.assignedShopkeeperIds) {
+  for (const keeperId of shopkeepers) {
     if (!isLivingStaffMember(state, keeperId, areaId)) continue;
-    bestCommerceMult = Math.max(bestCommerceMult, computeDelegatedCommerceMultiplier(state, keeperId));
+    bestCommerceMult = Math.max(
+      bestCommerceMult,
+      computeDelegatedCommerceMultiplier(state, keeperId, policy.commerceSkillRequirements)
+    );
   }
 
   let nextState = state;
@@ -128,7 +143,7 @@ export function processShippingChestLiquidation(
 
 /**
  * Runs $O(1)$ monotonic analytical catch-up for delegated Shopkeeper sales, Innkeeper lodging/tourism income,
- * Shipping Chest auto-liquidation, daily policy upkeep, and sovereign property tax cycles (`§O.1`, `§O.2`, `§O.7`).
+ * custom civic role revenue, Shipping Chest auto-liquidation, daily policy upkeep, and sovereign property tax cycles (`§O.1`, `§O.2`, `§O.7`).
  * Strictly idempotent on repeated calls at the same `globalTurn`.
  */
 export function applySettlementEconomyCatchUp(
@@ -142,6 +157,7 @@ export function applySettlementEconomyCatchUp(
       daysProcessed: 0,
       shopRevenueUnits: 0,
       lodgingRevenueUnits: 0,
+      customRoleRevenueUnits: 0,
       shippingRevenueUnits: 0,
       upkeepPaidUnits: 0,
       taxPaidUnits: 0,
@@ -157,6 +173,7 @@ export function applySettlementEconomyCatchUp(
       daysProcessed: 0,
       shopRevenueUnits: 0,
       lodgingRevenueUnits: 0,
+      customRoleRevenueUnits: 0,
       shippingRevenueUnits: 0,
       upkeepPaidUnits: 0,
       taxPaidUnits: 0,
@@ -174,6 +191,7 @@ export function applySettlementEconomyCatchUp(
       daysProcessed: 0,
       shopRevenueUnits: 0,
       lodgingRevenueUnits: 0,
+      customRoleRevenueUnits: 0,
       shippingRevenueUnits: 0,
       upkeepPaidUnits: 0,
       taxPaidUnits: 0,
@@ -185,6 +203,7 @@ export function applySettlementEconomyCatchUp(
   const nextCatchUpTurn = settlement.lastEconomyCatchUpTurn + processedTurns;
   const deltaDays = processedTurns / turnsPerDay;
   const policy = resolveEffectiveSettlementPolicyProfile(state, areaId);
+  const roleDefs = resolveSettlementRoles(state);
   let nextState = state;
 
   // 1. Shipping Chest liquidation if autoShipping policy is enacted
@@ -196,16 +215,18 @@ export function applySettlementEconomyCatchUp(
   }
 
   // 2. Delegated Shopkeeper sales (selling 'shop_stock' stockpile items + passive retail margin)
-  const liveShopkeepers = settlement.assignedShopkeeperIds.filter((id) => isLivingStaffMember(nextState, id, areaId));
+  const liveShopkeepers = getSettlementAssignedRoleEntityIds(settlement, 'shopkeeper').filter((id) =>
+    isLivingStaffMember(nextState, id, areaId)
+  );
   let shopRevenueUnits = 0;
   if (policy.openForBusiness && liveShopkeepers.length > 0) {
     let totalShopMult = 0;
     for (const keeperId of liveShopkeepers) {
-      totalShopMult += computeDelegatedCommerceMultiplier(nextState, keeperId);
+      totalShopMult += computeDelegatedCommerceMultiplier(nextState, keeperId, policy.commerceSkillRequirements);
     }
 
     // Sell stocked goods from 'shop_stock' stockpiles proportionally to elapsed days
-    const maxStockSales = Math.floor(deltaDays * SHOP_STOCK_DAILY_SALES_PER_KEEPER * liveShopkeepers.length);
+    const maxStockSales = Math.floor(deltaDays * policy.shopStockDailySalesPerKeeper * liveShopkeepers.length);
     let soldFromStock = 0;
     if (maxStockSales > 0 && areaId === nextState.currentAreaId) {
       const avgMult = totalShopMult / liveShopkeepers.length;
@@ -221,7 +242,7 @@ export function applySettlementEconomyCatchUp(
           const baseValueUnits = itemDef
             ? resolveItemBaseValueInBaseUnits(itemDef, resolveCurrencyConfig(nextState))
             : FALLBACK_PRODUCE_UNIT_PRICE;
-          const salePrice = Math.max(1, Math.round(baseValueUnits * avgMult * SHOP_STOCK_RETAIL_MARKUP));
+          const salePrice = Math.max(1, Math.round(baseValueUnits * avgMult * policy.shopStockRetailMarkup));
           nextState = destroyItemEntity(nextState, itemEntId);
           shopRevenueUnits += salePrice;
           soldFromStock += 1;
@@ -232,35 +253,64 @@ export function applySettlementEconomyCatchUp(
     const rankScale = 1 + (settlement.rank - 1) * SETTLEMENT_RANK_REVENUE_SLOPE;
     const tourismScale = 1 + policy.tourismAppealBonus;
     shopRevenueUnits += Math.round(
-      deltaDays * SHOPKEEPER_BASE_DAILY_REVENUE_UNITS * totalShopMult * rankScale * tourismScale
+      deltaDays * policy.shopkeeperBaseDailyRevenueUnits * totalShopMult * rankScale * tourismScale
     );
   }
 
   // 3. Delegated Innkeeper lodging & tourism income scaled by guest bed quality + skill
-  const liveInnkeepers = settlement.assignedInnkeeperIds.filter((id) => isLivingStaffMember(nextState, id, areaId));
+  const liveInnkeepers = getSettlementAssignedRoleEntityIds(settlement, 'innkeeper').filter((id) =>
+    isLivingStaffMember(nextState, id, areaId)
+  );
   let lodgingRevenueUnits = 0;
   if (policy.openForBusiness && liveInnkeepers.length > 0) {
     let bestInnkeeperMult = 0;
     for (const innkeeperId of liveInnkeepers) {
-      bestInnkeeperMult = Math.max(bestInnkeeperMult, computeDelegatedCommerceMultiplier(nextState, innkeeperId));
+      bestInnkeeperMult = Math.max(
+        bestInnkeeperMult,
+        computeDelegatedCommerceMultiplier(nextState, innkeeperId, policy.commerceSkillRequirements)
+      );
     }
     const guestBeds = areaId === nextState.currentAreaId ? collectAreaGuestBeds(nextState) : [];
     const effectiveBedUnits =
       guestBeds.length > 0 ? guestBeds.reduce((sum, b) => sum + b.quality, 0) : Math.max(1, settlement.rank);
     const tourismScale = 1 + policy.tourismAppealBonus;
     lodgingRevenueUnits = Math.round(
-      deltaDays * INNKEEPER_BASE_BED_REVENUE_UNITS * effectiveBedUnits * bestInnkeeperMult * tourismScale
+      deltaDays * policy.innkeeperBaseBedRevenueUnits * effectiveBedUnits * bestInnkeeperMult * tourismScale
     );
+  }
+
+  // 3b. Custom civic roles from open `settlementRoles` vocabulary
+  let customRoleRevenueUnits = 0;
+  if (policy.openForBusiness) {
+    const rankScale = 1 + (settlement.rank - 1) * SETTLEMENT_RANK_REVENUE_SLOPE;
+    const tourismScale = 1 + policy.tourismAppealBonus;
+    for (const roleDef of Object.values(roleDefs)) {
+      if (roleDef.id === 'shopkeeper' || roleDef.id === 'innkeeper' || roleDef.dailyBaseRevenueUnits <= 0) {
+        continue;
+      }
+      const liveAssigned = getSettlementAssignedRoleEntityIds(settlement, roleDef.id).filter((id) =>
+        isLivingStaffMember(nextState, id, areaId)
+      );
+      if (liveAssigned.length === 0) continue;
+      let totalRoleMult = 0;
+      for (const workerId of liveAssigned) {
+        const mult = computeDelegatedCommerceMultiplier(nextState, workerId, policy.commerceSkillRequirements);
+        totalRoleMult += 1 + (mult - 1) * roleDef.commerceWeight;
+      }
+      customRoleRevenueUnits += Math.round(
+        deltaDays * roleDef.dailyBaseRevenueUnits * totalRoleMult * rankScale * tourismScale
+      );
+    }
   }
 
   // 4. Policy upkeep & sovereign property tax billing cycles
   const upkeepCost = Math.round(deltaDays * policy.upkeepBaseUnitsPerDay);
   const currentDay = Math.floor(nextCatchUpTurn / turnsPerDay);
   const elapsedDaysSinceTax = Math.max(0, currentDay - settlement.lastTaxCycleDay);
-  const completedTaxCycles = Math.floor(elapsedDaysSinceTax / PROPERTY_TAX_CYCLE_DAYS);
+  const completedTaxCycles = Math.floor(elapsedDaysSinceTax / policy.taxCycleDays);
 
   const latestSettlement = resolveAreaSettlement(nextState, areaId) ?? settlement;
-  let treasury = latestSettlement.treasuryBaseUnits + shopRevenueUnits + lodgingRevenueUnits;
+  let treasury = latestSettlement.treasuryBaseUnits + shopRevenueUnits + lodgingRevenueUnits + customRoleRevenueUnits;
   const upkeepPaidUnits = Math.min(treasury, upkeepCost);
   treasury -= upkeepPaidUnits;
 
@@ -271,10 +321,10 @@ export function applySettlementEconomyCatchUp(
   let nextTaxCycleDay = latestSettlement.lastTaxCycleDay;
 
   if (completedTaxCycles > 0) {
-    nextTaxCycleDay = latestSettlement.lastTaxCycleDay + completedTaxCycles * PROPERTY_TAX_CYCLE_DAYS;
+    nextTaxCycleDay = latestSettlement.lastTaxCycleDay + completedTaxCycles * policy.taxCycleDays;
     const jurisdictionId = latestSettlement.taxJurisdictionId;
     if (jurisdictionId !== undefined) {
-      const cycleTax = Math.round(PROPERTY_TAX_BASE_UNITS_PER_RANK * latestSettlement.rank * policy.taxRateMultiplier);
+      const cycleTax = Math.round(policy.taxRateBaseUnitsPerRank * latestSettlement.rank * policy.taxRateMultiplier);
       const totalTaxDue = unpaidTax + cycleTax * completedTaxCycles;
 
       if (policy.autoTaxPayment && treasury >= totalTaxDue) {
@@ -292,7 +342,7 @@ export function applySettlementEconomyCatchUp(
         missedCycles += completedTaxCycles;
       }
 
-      if (unpaidTax > 0 && missedCycles >= TAX_DELINQUENCY_CYCLE_THRESHOLD) {
+      if (unpaidTax > 0 && missedCycles >= policy.taxDelinquencyCycleThreshold) {
         taxDelinquent = true;
         const ownerId = latestSettlement.ownerEntityId ?? getPlayerEntityId(nextState);
         const lawProfile =
@@ -308,7 +358,7 @@ export function applySettlementEconomyCatchUp(
               ...memory,
               factionStandings: {
                 ...memory.factionStandings,
-                [rulingFactionId]: prevStanding + TAX_DELINQUENCY_STANDING_PENALTY
+                [rulingFactionId]: prevStanding + policy.taxDelinquencyStandingPenalty
               }
             });
           }
@@ -347,6 +397,7 @@ export function applySettlementEconomyCatchUp(
     daysProcessed: Number(deltaDays.toFixed(2)),
     shopRevenueUnits,
     lodgingRevenueUnits,
+    customRoleRevenueUnits,
     shippingRevenueUnits,
     upkeepPaidUnits,
     taxPaidUnits,

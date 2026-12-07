@@ -367,7 +367,8 @@ export const DND35E_RULE_KEY = {
   ReflectsTargetedSpells: 'reflects_targeted_spells',
   IgnoreSnowIceDifficultTerrain: 'ignore_difficult_terrain:snow_ice',
   FreezeAgingPenalties: 'freeze_aging_penalties',
-  ImmuneMagicalAging: 'immune_magical_aging'
+  ImmuneMagicalAging: 'immune_magical_aging',
+  NegateBleed: 'negate_bleed'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */

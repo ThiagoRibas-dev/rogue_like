@@ -31,6 +31,14 @@ export const VerticalLinkKindEnum = z.enum(['ramp', 'stairs_up', 'stairs_down', 
 /** Inferred type representing a vertical tile link. */
 export type VerticalLinkKind = z.infer<typeof VerticalLinkKindEnum>;
 
+/** Declarative surface material layer on a tile (`M219`). */
+export const SurfaceLayerConfigSchema = z.object({
+  material: z.string().min(1),
+  depthInches: z.number().nonnegative().default(1)
+});
+/** Inferred type for a tile surface layer configuration. */
+export type SurfaceLayerConfig = z.infer<typeof SurfaceLayerConfigSchema>;
+
 /** Zod schema defining structural map tiles. */
 export const TileDefinitionSchema = z.object({
   walkable: z.boolean(),
@@ -64,7 +72,8 @@ export const TileDefinitionSchema = z.object({
   collapseDropItemId: zRef('item', { inlineCreateTarget: 'item' }).optional(),
   thermalConductivity: z.number().min(0).max(1).optional(),
   ignitionTempC: z.number().int().optional(),
-  burnedTileId: zRef('tile', { inlineCreateTarget: 'tile' }).optional()
+  burnedTileId: zRef('tile', { inlineCreateTarget: 'tile' }).optional(),
+  surfaceLayer: SurfaceLayerConfigSchema.optional()
 });
 /** Inferred type for a tile definition. */
 export type TileDefinition = z.infer<typeof TileDefinitionSchema>;
@@ -294,10 +303,27 @@ export const AreaDefinitionSchema = z.object({
     .optional()
     .describe(
       'Optional DemographicProfileDefinition ID governing species, cohorts, and cultural defaults for this area'
-    )
+    ),
+  vesselContext: z
+    .object({
+      aboardVessel: z.boolean(),
+      vesselType: z.string().min(1).optional(),
+      vesselId: z.string().min(1).optional()
+    })
+    .optional()
+    .describe('Optional vessel/vehicle context metadata for areas aboard ships, airships, or wagons (M219)')
 });
 /** Inferred type for an area definition. */
 export type AreaDefinition = z.infer<typeof AreaDefinitionSchema>;
+
+/** Declarative vessel/vehicle context metadata schema for areas aboard ships, airships, or wagons (`M219`). */
+export const VesselContextConfigSchema = z.object({
+  aboardVessel: z.boolean(),
+  vesselType: z.string().min(1).optional(),
+  vesselId: z.string().min(1).optional()
+});
+/** Inferred type for area vessel context metadata. */
+export type VesselContextConfig = z.infer<typeof VesselContextConfigSchema>;
 
 /** Zod schema for persistent area field definitions. */
 export const FieldDefinitionSchema = z.object({

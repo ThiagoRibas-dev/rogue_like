@@ -199,6 +199,7 @@ export async function compositeAtlas(
  * @param campaign The campaign data determining whether sprite sheets and fog overlay are active.
  */
 export function mountDisplayWithFogOverlay(display: ROT.Display, campaign: CampaignData): void {
+  if (typeof document === 'undefined') return;
   const container = document.getElementById('game-canvas-wrapper');
   if (!container) {
     console.error("Failed to find '#game-canvas-wrapper' element in the DOM.");
@@ -232,6 +233,7 @@ export function mountDisplayWithFogOverlay(display: ROT.Display, campaign: Campa
  * @param campaign The active campaign data.
  */
 export function syncFogOverlayCanvas(campaign: CampaignData): void {
+  if (typeof document === 'undefined') return;
   const container = document.getElementById('game-canvas-wrapper');
   if (!container) return;
 

@@ -46,97 +46,117 @@ export function processTraps(state: GameState, entityId: EntityId): GameState {
     if (id === entityId) continue;
 
     const trap = getComponent(nextState, id, ComponentType.Trap) as TrapComponent | undefined;
-    if (trap && !trap.triggered) {
-      if (
-        trap.resetByEntityId !== undefined &&
-        (trap.resetByEntityId === entityId || !isHostile(nextState, trap.resetByEntityId, entityId))
-      ) {
+    if (!trap) continue;
+
+    // Auto-rearm if canReset and cooldown has elapsed
+    const cooldownActive = trap.cooldownUntilTurn !== undefined && nextState.globalTurn < trap.cooldownUntilTurn;
+    const isArmed = trap.armed !== undefined ? trap.armed : !trap.triggered;
+    const canFireAfterCooldown =
+      Boolean(trap.canReset) && trap.cooldownUntilTurn !== undefined && nextState.globalTurn >= trap.cooldownUntilTurn;
+    if ((!isArmed && !canFireAfterCooldown) || cooldownActive) {
+      continue;
+    }
+
+    const sameTurnActivations = trap.lastTriggeredTurn === nextState.globalTurn ? (trap.turnTriggerCount ?? 0) : 0;
+    const maxActivations = trap.maxActivationsPerTurn ?? 5;
+    if (sameTurnActivations >= maxActivations) {
+      continue;
+    }
+
+    if (
+      trap.resetByEntityId !== undefined &&
+      (trap.resetByEntityId === entityId || !isHostile(nextState, trap.resetByEntityId, entityId))
+    ) {
+      continue;
+    }
+
+    const nextTrap: TrapComponent = {
+      ...trap,
+      triggered: true,
+      armed: false,
+      triggerCount: (trap.triggerCount ?? 0) + 1,
+      lastTriggeredTurn: nextState.globalTurn,
+      turnTriggerCount: sameTurnActivations + 1,
+      ...(trap.cooldownTurns !== undefined && trap.cooldownTurns > 0
+        ? { cooldownUntilTurn: nextState.globalTurn + trap.cooldownTurns }
+        : {})
+    };
+    nextState = addComponent(nextState, id, nextTrap);
+
+    const renderCmp = getComponent(nextState, id, ComponentType.Renderable);
+    if (!renderCmp) {
+      nextState = addComponent(nextState, id, {
+        type: ComponentType.Renderable,
+        glyph: '^',
+        fg: '#e74c3c',
+        bg: 'transparent',
+        spriteId: 'trap'
+      });
+    }
+
+    const isPlayer = isPlayerEntity(nextState, entityId);
+    const targetName = isPlayer ? 'You' : resolveEntityDisplayName(nextState, entityId, 'Something');
+
+    if (trap.captureProfile !== undefined) {
+      const profile = trap.captureProfile;
+      const rawTags = (getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+      const activeStatuses =
+        (getComponent(nextState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)
+          ?.activeEffects ?? [];
+      const rulesetTags = getActiveRuleset(nextState).resolveActorEffectiveTags?.(nextState, entityId) ?? [];
+      const effectiveTagSet = new Set<string>([...rawTags, ...rulesetTags]);
+      for (const eff of activeStatuses) {
+        if (eff.grantedTags) {
+          for (const gt of eff.grantedTags) effectiveTagSet.add(gt);
+        }
+      }
+      const allowedOk =
+        !profile.allowedTargetTagsAny ||
+        profile.allowedTargetTagsAny.length === 0 ||
+        profile.allowedTargetTagsAny.some((t) => effectiveTagSet.has(t));
+      const excludedHit =
+        profile.excludedTargetTagsAny !== undefined &&
+        profile.excludedTargetTagsAny.some((t) => effectiveTagSet.has(t));
+
+      if (!allowedOk || excludedHit) {
         continue;
       }
 
-      const nextTrap = { ...trap, triggered: true };
-      nextState = addComponent(nextState, id, nextTrap);
-
-      const renderCmp = getComponent(nextState, id, ComponentType.Renderable);
-      if (!renderCmp) {
-        nextState = addComponent(nextState, id, {
-          type: ComponentType.Renderable,
-          glyph: '^',
-          fg: '#e74c3c',
-          bg: 'transparent',
-          spriteId: 'trap'
-        });
+      nextState = applyStatusEffect(
+        nextState,
+        entityId,
+        profile.restraintStatusId,
+        profile.durationTurns,
+        trap.resetByEntityId,
+        undefined,
+        { grantedTags: [TAG_LIFECYCLE_CAPTURED] }
+      );
+      if (profile.bondPenaltyOnCapture !== undefined && profile.bondPenaltyOnCapture > 0) {
+        const link = getComponent(nextState, entityId, ComponentType.ControllerLink) as
+          ControllerLinkComponent | undefined;
+        if (link !== undefined) {
+          nextState = updateControllerLink(nextState, entityId, {
+            bondStrength: Math.max(MIN_BOND_STRENGTH, (link.bondStrength ?? 0) - profile.bondPenaltyOnCapture)
+          });
+        }
       }
-
-      const isPlayer = isPlayerEntity(nextState, entityId);
-      const targetName = isPlayer ? 'You' : resolveEntityDisplayName(nextState, entityId, 'Something');
-
-      if (trap.captureProfile !== undefined) {
-        const profile = trap.captureProfile;
-        const rawTags =
-          (getComponent(nextState, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
-        const activeStatuses =
-          (getComponent(nextState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)
-            ?.activeEffects ?? [];
-        const rulesetTags = getActiveRuleset(nextState).resolveActorEffectiveTags?.(nextState, entityId) ?? [];
-        const effectiveTagSet = new Set<string>([...rawTags, ...rulesetTags]);
-        for (const eff of activeStatuses) {
-          if (eff.grantedTags) {
-            for (const gt of eff.grantedTags) effectiveTagSet.add(gt);
-          }
-        }
-        const allowedOk =
-          !profile.allowedTargetTagsAny ||
-          profile.allowedTargetTagsAny.length === 0 ||
-          profile.allowedTargetTagsAny.some((t) => effectiveTagSet.has(t));
-        const excludedHit =
-          profile.excludedTargetTagsAny !== undefined &&
-          profile.excludedTargetTagsAny.some((t) => effectiveTagSet.has(t));
-
-        if (!allowedOk || excludedHit) {
-          continue;
-        }
-
-        nextState = applyStatusEffect(
-          nextState,
-          entityId,
-          profile.restraintStatusId,
-          profile.durationTurns,
-          trap.resetByEntityId,
-          undefined,
-          { grantedTags: [TAG_LIFECYCLE_CAPTURED] }
-        );
-        if (profile.bondPenaltyOnCapture !== undefined && profile.bondPenaltyOnCapture > 0) {
-          const link = getComponent(nextState, entityId, ComponentType.ControllerLink) as
-            ControllerLinkComponent | undefined;
-          if (link !== undefined) {
-            nextState = updateControllerLink(nextState, entityId, {
-              bondStrength: Math.max(MIN_BOND_STRENGTH, (link.bondStrength ?? 0) - profile.bondPenaltyOnCapture)
-            });
-          }
-        }
-        nextState = addMessage(
-          nextState,
-          `${targetName} is caught alive in a capture snare!`,
-          MessageLogCategory.System
-        );
-      } else {
-        nextState = addMessage(nextState, `${targetName} triggered a trap!`, MessageLogCategory.System);
-      }
-
-      nextState = {
-        ...nextState,
-        events: [
-          ...nextState.events,
-          {
-            type: GameEventType.TrapTriggered,
-            entityId: entityId,
-            triggerId: trap.triggerId,
-            ...(trap.resetByEntityId !== undefined ? { resetByEntityId: trap.resetByEntityId } : {})
-          }
-        ]
-      };
+      nextState = addMessage(nextState, `${targetName} is caught alive in a capture snare!`, MessageLogCategory.System);
+    } else {
+      nextState = addMessage(nextState, `${targetName} triggered a trap!`, MessageLogCategory.System);
     }
+
+    nextState = {
+      ...nextState,
+      events: [
+        ...nextState.events,
+        {
+          type: GameEventType.TrapTriggered,
+          entityId: entityId,
+          triggerId: trap.triggerId,
+          ...(trap.resetByEntityId !== undefined ? { resetByEntityId: trap.resetByEntityId } : {})
+        }
+      ]
+    };
   }
 
   return nextState;
@@ -254,6 +274,15 @@ export const systemicConsequences = {
     let eId: EntityId | undefined;
     if (targetId === 'event.entityId' && 'entityId' in event) {
       eId = (event as unknown as { entityId: EntityId }).entityId;
+    } else if (targetId === 'player' || targetId === 'self') {
+      eId = consequence._playerEntityId ?? consequence.entityId;
+    } else if (targetId !== undefined) {
+      const parsed = parseInt(targetId, 10);
+      if (!Number.isNaN(parsed)) {
+        eId = parsed as EntityId;
+      }
+    } else if (consequence.entityId !== undefined) {
+      eId = consequence.entityId;
     }
 
     if (eId === undefined || amount <= 0) return state;

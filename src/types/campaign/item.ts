@@ -4,7 +4,7 @@ import { ContentSourceOriginSchema } from './meta.ts';
 import { FactionRelationEnum } from './world.ts';
 
 /** Zod enum for categories of items. */
-export const ItemCategoryEnum = z.enum(['consumable', 'weapon', 'armor', 'tool']);
+export const ItemCategoryEnum = z.enum(['consumable', 'weapon', 'armor', 'tool', 'misc', 'equipment']);
 /** Inferred type representing an item category. */
 export type ItemCategory = z.infer<typeof ItemCategoryEnum>;
 
@@ -33,21 +33,58 @@ export const EquipmentSlotEnum = z.enum([
 /** Inferred type representing an equipment slot. */
 export type EquipmentSlot = z.infer<typeof EquipmentSlotEnum>;
 
+/** Declarative activation budget schema for multi-period item/ability charge limits (`M219`). */
+export const ActivationBudgetDefinitionSchema = z.object({
+  period: z.enum(['turn', 'day', 'week', 'custom_turns']),
+  maxUses: z.number().int().positive(),
+  periodTurns: z.number().int().positive().optional(),
+  customPeriodTurns: z.number().int().positive().optional(),
+  budgetId: z.string().min(1).optional()
+});
+/** Inferred type for an activation budget definition. */
+export type ActivationBudgetDefinition = z.infer<typeof ActivationBudgetDefinitionSchema>;
+
+/** Declarative actor-spawning & controller-link configuration for item effects (`M219`). */
+export const SpawnActorLinkConfigSchema = z.object({
+  entityTemplateId: zRef('entity', { inlineCreateTarget: 'entity' }).optional(),
+  candidateTemplateIds: z.array(zRef('entity')).optional(),
+  linkKind: z.enum(['summon', 'companion', 'controlled_target']).default('summon'),
+  linkRole: z.enum(['companion', 'livestock', 'resident', 'retainer', 'mount', 'guard', 'laborer', 'pet']).optional(),
+  durationTurns: z.number().int().positive().optional(),
+  oneAtATime: z.boolean().optional(),
+  exclusiveGroupId: z.string().min(1).optional(),
+  requiresControlContest: z.boolean().optional(),
+  controlDifficulty: z.number().int().optional()
+});
+/** Inferred type for an item spawn-actor-link configuration. */
+export type SpawnActorLinkConfig = z.infer<typeof SpawnActorLinkConfigSchema>;
+
+/** Declarative vitality / natural-healing / bleed-negation modifiers on an item (`M219`). */
+export const VitalityModifiersSchema = z.object({
+  naturalHealingBonus: z.number().optional(),
+  naturalHealingMultiplier: z.number().positive().optional(),
+  negateBleed: z.boolean().optional()
+});
+/** Inferred type for item vitality modifiers. */
+export type VitalityModifiers = z.infer<typeof VitalityModifiersSchema>;
+
 /** Zod schema defining an item registry template. */
 export const ItemDefinitionSchema = z.object({
   id: z.string(),
   baseItemId: zRef('item').optional(),
   name: z.string(),
   unidentifiedName: z.string().default('Unidentified Item'),
-  description: z.string(),
-  glyph: z.string().length(1),
-  fg: zColor(),
-  bg: zColor(),
+  description: z.string().default(''),
+  glyph: z.string().length(1).default('?'),
+  fg: zColor().default('#ffffff'),
+  bg: zColor().default('#000000'),
+  char: z.string().length(1).optional(),
+  color: zColor().optional(),
   spriteId: zRef('sprite').optional(),
   sourceOrigin: ContentSourceOriginSchema.optional(),
-  category: ItemCategoryEnum,
+  category: ItemCategoryEnum.default('misc'),
   tags: zTagArray().default([]),
-  weight: z.number().nonnegative(),
+  weight: z.number().nonnegative().default(0),
   baseValue: z.number().nonnegative().default(0),
   furnitureQuality: z.number().positive().optional(),
   currencyUnit: zRef('currency').optional(),
@@ -67,19 +104,22 @@ export const ItemDefinitionSchema = z.object({
   magicalProperties: z.unknown().optional(),
   enhancements: z.array(z.string()).optional(),
   effectBundle: z.unknown().optional(),
+  activationBudget: ActivationBudgetDefinitionSchema.optional(),
+  vitalityModifiers: VitalityModifiersSchema.optional(),
   consumable: z
     .object({
       effectId: zRef('effect', { inlineCreateTarget: 'effect' }),
-      charges: z.number().int().positive()
+      charges: z.number().int().positive().optional()
     })
     .optional(),
   equippable: z
     .object({
       slot: EquipmentSlotEnum,
-      attackBonus: z.number().int(),
-      defenseBonus: z.number().int(),
-      maxHpBonus: z.number().int(),
-      carryBonus: z.number().int(),
+      attackBonus: z.number().int().default(0),
+      defenseBonus: z.number().int().default(0),
+      maxHpBonus: z.number().int().default(0),
+      carryBonus: z.number().int().default(0),
+      carryWeightBonusLbs: z.number().nonnegative().optional(),
       onHit: z
         .object({
           statusId: zRef('status', { inlineCreateTarget: 'status' }),
@@ -172,7 +212,8 @@ export const ItemEffectTypeEnum = z.enum([
   'damage_area',
   'apply_status',
   'identify',
-  'satiate'
+  'satiate',
+  'spawn_actor_link'
 ]);
 /** Inferred type representing an item effect type. */
 export type ItemEffectType = z.infer<typeof ItemEffectTypeEnum>;
@@ -188,6 +229,8 @@ export const ItemEffectDefinitionSchema = z.object({
   duration: z.number().int().positive().optional(),
   message: z.string(),
   tags: zTagArray().optional(),
+  activationBudget: ActivationBudgetDefinitionSchema.optional(),
+  spawnActorLink: SpawnActorLinkConfigSchema.optional(),
   targetFilters: z
     .object({
       requireTags: zTagArray().optional(),

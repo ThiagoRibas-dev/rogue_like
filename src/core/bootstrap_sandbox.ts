@@ -10,9 +10,11 @@ import { spawnItem } from './ecs/ecs_item_promoter.ts';
 import { spawnEntity } from './ecs/ecs_spawner.ts';
 import { loadCampaign } from './loader.ts';
 import { setTelemetryStore } from './telemetry.ts';
+import { clearChunkStoreScope, resolveDefaultChunkScopeKey } from './chunk_store.ts';
+import { clearStreamingPrefetchCache } from '../systems/map/chunk_streaming.ts';
 import { addActor, clearScheduler, initEngine, startEngine } from './scheduler.ts';
-import { DEFAULT_GLOBAL_DRAMA_BUDGET } from '../constants/pacing.constants.ts';
 import { initializeCampaignWorldEntities } from './bootstrap.ts';
+import { createFreshGameState } from './bootstrap/world_entities_bootstrap.ts';
 
 /**
  * Bootstraps and starts a test encounter sandbox for the encounter director
@@ -40,7 +42,8 @@ export async function startSandboxEncounter(
     isSandbox: true
   };
 
-  const basePath = `${import.meta.env.BASE_URL}data/campaigns/${campaignId}`;
+  const basePrefix = import.meta.env?.BASE_URL ?? '/';
+  const basePath = `${basePrefix}data/campaigns/${campaignId}`;
   await configureDisplayForCampaign(display, newCampaign, basePath);
 
   display.setOptions({
@@ -49,65 +52,32 @@ export async function startSandboxEncounter(
   });
   syncDisplayLayout(display, state);
 
+  const scopeKey = resolveDefaultChunkScopeKey(campaignId);
+  clearStreamingPrefetchCache(undefined, scopeKey);
+  await clearChunkStoreScope(scopeKey);
   clearScheduler();
   initEngine();
 
-  const { itemUnidentifiedNames, factionEntityIds, areaEntityIds, initialPersistentEntities, nextEntityId } =
-    initializeCampaignWorldEntities(newCampaign, state.nextEntityId || 1);
+  const worldEntities = initializeCampaignWorldEntities(newCampaign, state.nextEntityId || 1);
 
   const { map, startPos, rooms, placedEntities } = generatedArea;
 
   state = {
-    ...state,
-    map,
-    uiMode: UIMode.Game,
-    isGameOver: false,
-    entities: [],
-    components: new Map(),
-    spatialIndex: new Map(),
-    messages: [],
-    currentAreaId: state.campaign.rules.map.startingAreaId,
-    activeRooms: rooms ?? [],
-    lastSpawnTurn: 0,
-    areas: new Map(),
-    persistentEntities: initialPersistentEntities,
-    nextEntityId,
-    identifiedItems: new Set(),
-    itemUnidentifiedNames,
-    visualEffects: [],
-    isRotated: state.isRotated,
-    is3D: state.is3D,
-    zoomLevel: state.zoomLevel,
-    fovNeedsUpdate: true,
-    cachedFov: new Set(),
-    playerCommandQueue: [],
-    investigation: {
-      knownActors: [],
-      exposedAgreements: [],
-      lastClueTurn: 0
-    },
-    historicalLedger: [],
-    factionEntityIds,
-    areaEntityIds,
-    nemesisSlots: {},
-    vacancyTurns: {},
-    globalTurn: 0,
-    lastCheatDeathTurn: -9999,
-    pendingKnowledge: [],
-    pendingRumors: [],
-    pendingRivalries: [],
-    dramaTracker: {
-      globalBudget: DEFAULT_GLOBAL_DRAMA_BUDGET,
-      domainBudgets: {},
-      activeCooldowns: {},
-      lastMajorEventTurn: 0
-    },
-    telemetry: {
-      playerDeaths: 0,
-      damageTaken: 0,
-      resourcesConsumed: 0,
-      questsCompleted: 0
-    }
+    ...createFreshGameState({
+      campaignId,
+      campaign: newCampaign,
+      uiMode: UIMode.Game,
+      map,
+      currentAreaId: state.campaign.rules.map.startingAreaId,
+      activeRooms: rooms ?? [],
+      worldEntities,
+      isRotated: state.isRotated,
+      is3D: state.is3D,
+      zoomLevel: state.zoomLevel,
+      isSandbox: true
+    }),
+    rtwpState: state.rtwpState,
+    engineMode: state.engineMode
   };
 
   // Spawn the player entity

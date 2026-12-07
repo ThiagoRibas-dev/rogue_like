@@ -17,10 +17,15 @@ const ANSI = {
   gray: '\x1b[90m'
 } as const;
 
-interface FileLengthReport {
+export interface FileLengthReport {
   readonly filePath: string;
   readonly relativePath: string;
   readonly lines: number;
+}
+
+export interface FileLengthCheckResult {
+  readonly scannedFiles: ReadonlyArray<FileLengthReport>;
+  readonly warnings: ReadonlyArray<FileLengthReport>;
 }
 
 /**
@@ -29,7 +34,7 @@ interface FileLengthReport {
  * @param dir Target directory.
  * @returns Array of absolute file paths.
  */
-function collectTsFiles(dir: string): ReadonlyArray<string> {
+export function collectTsFiles(dir: string): ReadonlyArray<string> {
   const results: string[] = [];
   const entries = fs.readdirSync(dir, { withFileTypes: true });
 
@@ -50,10 +55,17 @@ function collectTsFiles(dir: string): ReadonlyArray<string> {
 }
 
 /**
- * Analyzes file lengths for all TypeScript source files in `src/` and prints a warning report.
+ * Analyzes file lengths for all TypeScript source files in `targetDir` and prints a warning report.
+ *
+ * @param targetDir Root directory to scan (defaults to `src/`).
+ * @param maxLines Maximum recommended lines per file (defaults to `300`).
+ * @returns Structured report of scanned files and files exceeding `maxLines`.
  */
-export function runFileLengthCheck(): void {
-  const files = collectTsFiles(SRC_DIR);
+export function runFileLengthCheck(
+  targetDir: string = SRC_DIR,
+  maxLines: number = MAX_RECOMMENDED_LINES
+): FileLengthCheckResult {
+  const files = collectTsFiles(targetDir);
   const reports: FileLengthReport[] = [];
 
   for (const file of files) {
@@ -66,19 +78,19 @@ export function runFileLengthCheck(): void {
     });
   }
 
-  const warnings = reports.filter((r) => r.lines > MAX_RECOMMENDED_LINES);
+  const warnings = reports.filter((r) => r.lines > maxLines);
   warnings.sort((a, b) => b.lines - a.lines);
 
   console.log(`\n${ANSI.bold}${ANSI.cyan}====================================${ANSI.reset}`);
-  console.log(`${ANSI.bold}File Length Check (AGENTS.md Rule 8: target <= ${MAX_RECOMMENDED_LINES} lines)${ANSI.reset}`);
+  console.log(`${ANSI.bold}File Length Check (AGENTS.md Rule 8: target <= ${maxLines} lines)${ANSI.reset}`);
   console.log(`${ANSI.cyan}====================================${ANSI.reset}`);
   console.log(`Scanned ${ANSI.bold}${files.length}${ANSI.reset} TypeScript files under ${ANSI.gray}src/${ANSI.reset}`);
 
   if (warnings.length === 0) {
-    console.log(`\n${ANSI.green}✔ All TypeScript files in src/ are under ${MAX_RECOMMENDED_LINES} lines!${ANSI.reset}\n`);
+    console.log(`\n${ANSI.green}✔ All TypeScript files in src/ are under ${maxLines} lines!${ANSI.reset}\n`);
   } else {
     console.log(
-      `\n${ANSI.yellow}⚠ Found ${warnings.length} file(s) exceeding ${MAX_RECOMMENDED_LINES} lines:${ANSI.reset}`
+      `\n${ANSI.yellow}⚠ Found ${warnings.length} file(s) exceeding ${maxLines} lines:${ANSI.reset}`
     );
     for (const w of warnings) {
       console.log(`  ${ANSI.yellow}•${ANSI.reset} ${w.relativePath} ${ANSI.gray}(${w.lines} lines)${ANSI.reset}`);
@@ -87,6 +99,11 @@ export function runFileLengthCheck(): void {
       `\n${ANSI.gray}Note: This is an advisory check to encourage modularity. Existing files will be incrementally decomposed.${ANSI.reset}\n`
     );
   }
+
+  return {
+    scannedFiles: reports,
+    warnings
+  };
 }
 
 if (import.meta.main) {

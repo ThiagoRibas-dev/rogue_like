@@ -1,7 +1,11 @@
 import { DEFAULT_GAMBIT_HP_THRESHOLD_PERCENT } from '../constants/command_authority.constants.ts';
 import { getComponent } from '../core/ecs/ecs_core.ts';
 import { toMapTileKey } from '../map/map_accessor.ts';
-import { resolveActorCommandAuthorityProfile, updateControllerLink } from '../systems/companion_commands.system.ts';
+import {
+  resolveActorCommandAuthorityProfile,
+  resolveGambitVocabulary,
+  updateControllerLink
+} from '../systems/companion_commands.system.ts';
 import {
   computeRectDistanceTiles,
   computeRectNearestDelta,
@@ -319,13 +323,17 @@ export function evaluateCompanionGambits(
     link.stance ?? 'defensive'
   );
 
+  const gambitVocab = resolveGambitVocabulary(state.campaign);
+
   for (const rule of link.gambits) {
     if (!rule.enabled) continue;
-    const threshold = rule.threshold ?? DEFAULT_GAMBIT_HP_THRESHOLD_PERCENT;
+    const condDef = gambitVocab.conditions[rule.when];
+    const condKind = condDef?.kind ?? rule.when;
+    const threshold = rule.threshold ?? condDef?.defaultThreshold ?? DEFAULT_GAMBIT_HP_THRESHOLD_PERCENT;
     let conditionMet = false;
     let filteredCandidates: ReadonlyArray<ResolvedAITarget> = candidates;
 
-    switch (rule.when) {
+    switch (condKind) {
       case 'always':
         conditionMet = candidates.length > 0 || rule.then === 'retreat_to_leader' || rule.then === 'hold_and_defend';
         break;
@@ -379,11 +387,66 @@ export function evaluateCompanionGambits(
         }
         break;
       }
+      case 'target_has_tag':
+      case 'target_tag_match': {
+        const reqTags = condDef?.targetTagsAny ?? (condDef?.tag ? [condDef.tag] : []);
+        if (reqTags.length > 0) {
+          const tagged = candidates.filter((c) => {
+            const tComp = getComponent(state, c.targetId, ComponentType.Tags) as TagsComponent | undefined;
+            return (tComp?.tags ?? []).some((t) => reqTags.includes(t));
+          });
+          if (tagged.length > 0) {
+            conditionMet = true;
+            filteredCandidates = tagged;
+          }
+        }
+        break;
+      }
+      case 'self_has_tag': {
+        const reqTags = condDef?.selfTagsAny ?? (condDef?.tag ? [condDef.tag] : []);
+        if (reqTags.length > 0) {
+          const selfTags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+          conditionMet = selfTags.some((t) => reqTags.includes(t)) && candidates.length > 0;
+        }
+        break;
+      }
+      case 'leader_has_tag': {
+        const reqTag = condDef?.tag;
+        if (reqTag) {
+          const leaderTags =
+            (getComponent(state, link.controllerEntityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+          conditionMet = leaderTags.includes(reqTag) && candidates.length > 0;
+        }
+        break;
+      }
+      default: {
+        if (
+          condDef?.evaluatorKind === 'target_tag_match' ||
+          (condDef?.targetTagsAny && condDef.targetTagsAny.length > 0)
+        ) {
+          const reqTags = condDef.targetTagsAny ?? (condDef.tag ? [condDef.tag] : []);
+          const tagged = candidates.filter((c) => {
+            const tComp = getComponent(state, c.targetId, ComponentType.Tags) as TagsComponent | undefined;
+            return (tComp?.tags ?? []).some((t) => reqTags.includes(t));
+          });
+          if (tagged.length > 0) {
+            conditionMet = true;
+            filteredCandidates = tagged;
+          }
+        } else if (condDef?.selfTagsAny && condDef.selfTagsAny.length > 0) {
+          const selfTags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+          conditionMet = selfTags.some((t) => condDef.selfTagsAny!.includes(t)) && candidates.length > 0;
+        }
+        break;
+      }
     }
 
     if (!conditionMet) continue;
 
-    if (rule.then === 'retreat_to_leader' || rule.then === 'use_support_or_heal') {
+    const actionDef = gambitVocab.actions[rule.then];
+    const actionKind = actionDef?.kind ?? actionDef?.actionMode ?? rule.then;
+
+    if (actionKind === 'retreat_to_leader' || actionKind === 'use_support_or_heal') {
       if (leaderPos) {
         const distToLeader = Math.max(Math.abs(pos.x - leaderPos.x), Math.abs(pos.y - leaderPos.y));
         if (distToLeader > 1) {
@@ -416,7 +479,7 @@ export function evaluateCompanionGambits(
       };
     }
 
-    if (rule.then === 'hold_and_defend') {
+    if (actionKind === 'hold_and_defend') {
       const reach = getEntitySpatialProfile(state, entityId).naturalReachTiles;
       const adjacent = filteredCandidates.filter((c) => c.distance <= reach);
       const target = selectTargetForGambitAction(state, 'focus_nearest_enemy', adjacent, leaderPos);
@@ -434,7 +497,19 @@ export function evaluateCompanionGambits(
       };
     }
 
-    const chosenTarget = selectTargetForGambitAction(state, rule.then, filteredCandidates, leaderPos);
+    let actionPool = filteredCandidates;
+    const actTags = actionDef?.targetTagsAny ?? (actionDef?.tag ? [actionDef.tag] : []);
+    if ((actionKind === 'focus_target_with_tag' || actionKind === 'target_tag_priority') && actTags.length > 0) {
+      const taggedPool = filteredCandidates.filter((c) => {
+        const tComp = getComponent(state, c.targetId, ComponentType.Tags) as TagsComponent | undefined;
+        return (tComp?.tags ?? []).some((t) => actTags.includes(t));
+      });
+      if (taggedPool.length > 0) {
+        actionPool = taggedPool;
+      }
+    }
+
+    const chosenTarget = selectTargetForGambitAction(state, actionKind, actionPool, leaderPos);
     if (chosenTarget) {
       return {
         matchedRule: rule,

@@ -216,6 +216,26 @@ function resolveOptionsByKind(
       return mapRecordOptions(doc.identityGeneration, (k) => `Identity Table: ${k} [BP]`);
     case 'personalityTable':
       return mapRecordOptions(doc.personalityGeneration, (k) => `Personality Table: ${k} [BP]`);
+    case 'triggerPredicate':
+      return mapRecordOptions(
+        doc.triggerPredicates,
+        (k, obj) => `Trigger Predicate: ${String(obj?.description ?? k)} [BP]`
+      );
+    case 'triggerConsequence':
+      return mapRecordOptions(
+        doc.triggerConsequences,
+        (k, obj) => `Trigger Consequence: ${String(obj?.description ?? k)} [BP]`
+      );
+    case 'commandDomain':
+      return mapRecordOptions(doc.commandDomains, (k, obj) => `Command Domain: ${String(obj?.label ?? k)} [ST]`);
+    case 'farmingVerb':
+      return mapRecordOptions(doc.farmingVerbs, (k, obj) => `Farming Verb: ${String(obj?.label ?? k)} [ST]`);
+    case 'husbandryVerb':
+      return mapRecordOptions(doc.husbandryVerbs, (k, obj) => `Husbandry Verb: ${String(obj?.label ?? k)} [ST]`);
+    case 'settlementRole':
+      return mapRecordOptions(doc.settlementRoles, (k, obj) => `Settlement Role: ${String(obj?.label ?? k)} [ST]`);
+    case 'stanceGroup':
+      return mapRecordOptions(doc.stanceGroups, (k, obj) => `Stance Group: ${String(obj?.label ?? k)} [ST]`);
     case 'sprite': {
       const sheets = resolveThemeSpriteSheets(doc.theme);
       const options = [{ value: '', label: 'None [ASCII]' }];

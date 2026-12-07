@@ -60,11 +60,13 @@ import {
 import { resolveEffectiveSettlementPolicyProfile } from './settlement_policy.system.ts';
 import { collectStockpileItemEntities } from './stockpile.system.ts';
 
-/** Canonical farming verbs handled by `executeFarmingVerb`. */
-export type FarmingVerb = 'till' | 'sow' | 'water' | 'tend' | 'harvest_crop' | 'clear_weed';
+import type { FarmingVerbDefinition } from '../../types/campaign/vocabularies.ts';
 
-/** Set of all farming verbs dispatched from `apply.system.ts`. */
-export const FARMING_VERBS: ReadonlySet<string> = new Set<FarmingVerb>([
+/** Canonical farming verbs handled by `executeFarmingVerb`. */
+export type FarmingVerb = 'till' | 'sow' | 'water' | 'tend' | 'harvest_crop' | 'clear_weed' | string;
+
+/** Set of all built-in farming verbs dispatched from `apply.system.ts`. */
+export const FARMING_VERBS: ReadonlySet<string> = new Set<string>([
   'till',
   'sow',
   'water',
@@ -269,22 +271,77 @@ function actorHasAnySeedInInventory(state: Readonly<GameState>, actorId: EntityI
   return false;
 }
 
-function actorHasFarmingTool(state: Readonly<GameState>, actorId: EntityId, toolEntityId?: EntityId): boolean {
+function actorHasToolWithTag(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  requiredTag: string,
+  toolEntityId?: EntityId
+): boolean {
   const hasToolTag = (itemEntId: EntityId): boolean => {
     const tags = (getComponent(state, itemEntId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
-    if (tags.includes('tool:farming')) return true;
+    if (tags.includes(requiredTag)) return true;
     const ic = getComponent(state, itemEntId, ComponentType.Item) as ItemComponent | undefined;
     const defTags = ic ? state.campaign.items[ic.itemId]?.tags : undefined;
-    return defTags?.includes('tool:farming') === true;
+    return defTags?.includes(requiredTag) === true;
   };
   if (toolEntityId !== undefined && hasToolTag(toolEntityId)) return true;
   const inv = getComponent(state, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
   return inv?.items.some((id) => hasToolTag(id)) === true;
 }
 
+function actorHasFarmingTool(state: Readonly<GameState>, actorId: EntityId, toolEntityId?: EntityId): boolean {
+  return actorHasToolWithTag(state, actorId, 'tool:farming', toolEntityId);
+}
+
+function isCustomFarmingVerbApplicable(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  plot: CropPlotState | undefined,
+  verbDef: FarmingVerbDefinition,
+  toolEntityId?: EntityId
+): boolean {
+  if (verbDef.requiresTilled === true && (!plot || !plot.tilled)) return false;
+  if (verbDef.requiresUntilled === true && plot?.tilled === true) return false;
+  if (verbDef.requiresPlanted === true && (!plot || plot.cropId === undefined)) return false;
+  if (verbDef.requiresUnplanted === true && plot?.cropId !== undefined) return false;
+  if (verbDef.requiresMature === true && (!plot || !plot.isMature)) return false;
+  if (verbDef.requiresImmature === true && plot?.isMature === true) return false;
+  if (verbDef.requiresWeeds === true && (!plot || plot.weedLevel <= 0)) return false;
+  if (
+    verbDef.requiresToolTag !== undefined &&
+    !actorHasToolWithTag(state, actorId, verbDef.requiresToolTag, toolEntityId)
+  ) {
+    return false;
+  }
+  if (verbDef.cooldownTurns !== undefined && verbDef.cooldownTurns > 0) {
+    const lastTurn = plot?.verbWatermarks?.[verbDef.id];
+    if (lastTurn !== undefined && (state.globalTurn ?? 0) - lastTurn < verbDef.cooldownTurns) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function appendValidCustomFarmingVerbs(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  plot: CropPlotState | undefined,
+  verbs: FarmingVerb[],
+  toolEntityId?: EntityId
+): ReadonlyArray<FarmingVerb> {
+  for (const verbDef of Object.values(state.campaign.farmingVerbs ?? {})) {
+    if (verbs.includes(verbDef.id)) continue;
+    if (isCustomFarmingVerbApplicable(state, actorId, plot, verbDef, toolEntityId)) {
+      verbs.push(verbDef.id);
+    }
+  }
+  return verbs;
+}
+
 /**
  * Projects contextually valid farming verbs for a spatial tile so the UI action menu (`getValidVerbsForTarget`)
- * surfaces only meaningful farming operations (`till`, `sow`, `water`, `tend`, `harvest_crop`, `clear_weed`).
+ * surfaces both canonical farming operations (`till`, `sow`, `water`, `tend`, `harvest_crop`, `clear_weed`)
+ * and declarative `campaign.farmingVerbs`.
  */
 export function getValidFarmingVerbsForTile(
   state: Readonly<GameState>,
@@ -292,7 +349,12 @@ export function getValidFarmingVerbsForTile(
   coord: VoxelCoord,
   toolEntityId?: EntityId
 ): ReadonlyArray<FarmingVerb> {
-  if (Object.keys(resolveCropDefinitions(state.campaign)).length === 0) return [];
+  if (
+    Object.keys(resolveCropDefinitions(state.campaign)).length === 0 &&
+    Object.keys(state.campaign.farmingVerbs ?? {}).length === 0
+  ) {
+    return [];
+  }
   if (!isInMapBounds(state.map, coord.x, coord.y, coord.z)) return [];
   const tileDef = getTileDefAt(state, coord.x, coord.y, coord.z);
   if (!tileDef || !tileDef.walkable) return [];
@@ -316,7 +378,7 @@ export function getValidFarmingVerbsForTile(
     if (toolCrop !== undefined) {
       verbs.push('sow');
     }
-    return verbs;
+    return appendValidCustomFarmingVerbs(state, actorId, plot, verbs, toolEntityId);
   }
 
   if (plot.cropId === undefined) {
@@ -326,7 +388,7 @@ export function getValidFarmingVerbsForTile(
     if (plot.weedLevel > 0) {
       verbs.push('clear_weed');
     }
-    return verbs;
+    return appendValidCustomFarmingVerbs(state, actorId, plot, verbs, toolEntityId);
   }
 
   if (plot.isMature) {
@@ -338,7 +400,7 @@ export function getValidFarmingVerbsForTile(
   if (plot.weedLevel > 0) {
     verbs.push('clear_weed');
   }
-  return verbs;
+  return appendValidCustomFarmingVerbs(state, actorId, plot, verbs, toolEntityId);
 }
 
 function resolveAdjacentStrainBonus(state: Readonly<GameState>, plot: CropPlotState, cropDef: CropDefinition): number {
@@ -369,8 +431,8 @@ function resolveAdjacentStrainBonus(state: Readonly<GameState>, plot: CropPlotSt
 }
 
 /**
- * Executes a manual or autonomous resident farming verb (`till`, `sow`, `water`, `tend`, `harvest_crop`, `clear_weed`)
- * on a tile coordinate (`§B.5` delegation parity).
+ * Executes a manual or autonomous resident farming verb (`till`, `sow`, `water`, `tend`, `harvest_crop`, `clear_weed`,
+ * or a declarative `campaign.farmingVerbs` entry) on a tile coordinate (`§B.5` delegation parity).
  */
 export function executeFarmingVerb(
   state: GameState,
@@ -396,7 +458,66 @@ export function executeFarmingVerb(
   const existing = state.colonyState?.cropPlots[key];
   const turn = state.globalTurn ?? 0;
 
-  if (verb === 'till') {
+  const customVerbDef = state.campaign.farmingVerbs?.[verb];
+  if (customVerbDef && customVerbDef.effectHandler === 'apply_plot_delta') {
+    if (!isCustomFarmingVerbApplicable(state, actorId, existing, customVerbDef, options?.toolEntityId)) {
+      return { state, success: false, harvestedItemIds: [] };
+    }
+    const basePlot: CropPlotState = existing ?? {
+      plotKey: key,
+      areaId,
+      x: coord.x,
+      y: coord.y,
+      z: coord.z,
+      tilled: customVerbDef.requiresTilled !== false,
+      growthProgress: 0,
+      moisture: INITIAL_TILLED_MOISTURE,
+      strainQuality: 1.0,
+      weedLevel: 0,
+      isMature: false,
+      lastUpdatedTurn: turn
+    };
+    const nextMoisture = Math.max(
+      0,
+      Math.min(1, Number((basePlot.moisture + (customVerbDef.moistureDelta ?? 0)).toFixed(3)))
+    );
+    const nextWeeds = Math.max(
+      0,
+      Math.min(1, Number((basePlot.weedLevel + (customVerbDef.weedDelta ?? 0)).toFixed(3)))
+    );
+    const nextGrowth =
+      basePlot.cropId !== undefined
+        ? Math.max(0, Math.min(1, Number((basePlot.growthProgress + (customVerbDef.growthDelta ?? 0)).toFixed(3))))
+        : basePlot.growthProgress;
+    const nextStrain = Math.max(
+      0.1,
+      Math.min(MAX_CROP_STRAIN_QUALITY, Number((basePlot.strainQuality + (customVerbDef.strainDelta ?? 0)).toFixed(2)))
+    );
+    const nextPlot: CropPlotState = {
+      ...basePlot,
+      moisture: nextMoisture,
+      weedLevel: nextWeeds,
+      growthProgress: nextGrowth,
+      strainQuality: nextStrain,
+      isMature: basePlot.cropId !== undefined ? nextGrowth >= 1 : basePlot.isMature,
+      lastUpdatedTurn: turn,
+      verbWatermarks: {
+        ...(basePlot.verbWatermarks ?? {}),
+        [verb]: turn
+      }
+    };
+    let nextState = updatePlotRecord(state, nextPlot);
+    nextState = completeDesignationAt(nextState, areaId, coord.x, coord.y, coord.z);
+    nextState = processQuestEvent(nextState, 'work_shift', customVerbDef.questEventTag ?? 'farmhand', 1);
+    if (customVerbDef.logMessage) {
+      nextState = addMessage(nextState, customVerbDef.logMessage, MessageLogCategory.System);
+    }
+    return { state: nextState, success: true, harvestedItemIds: [] };
+  }
+
+  const effectiveVerb = customVerbDef ? customVerbDef.effectHandler : verb;
+
+  if (effectiveVerb === 'till') {
     const nextPlot: CropPlotState = existing
       ? {
           ...existing,
@@ -424,7 +545,7 @@ export function executeFarmingVerb(
     return { state: nextState, success: true, harvestedItemIds: [] };
   }
 
-  if (verb === 'sow') {
+  if (effectiveVerb === 'sow') {
     const desig = state.colonyState?.designations[key];
     const crops = resolveCropDefinitions(state.campaign);
     let resolvedCropId = options?.cropId ?? desig?.cropId;
@@ -504,7 +625,7 @@ export function executeFarmingVerb(
 
   if (!existing) return { state, success: false, harvestedItemIds: [] };
 
-  if (verb === 'water') {
+  if (effectiveVerb === 'water') {
     const nextPlot: CropPlotState = {
       ...existing,
       moisture: Math.min(1, Number((existing.moisture + WATER_ACTION_MOISTURE_RESTORE).toFixed(3))),
@@ -516,7 +637,7 @@ export function executeFarmingVerb(
     return { state: nextState, success: true, harvestedItemIds: [] };
   }
 
-  if (verb === 'tend') {
+  if (effectiveVerb === 'tend') {
     const nextPlot: CropPlotState = {
       ...existing,
       weedLevel: 0,
@@ -532,7 +653,7 @@ export function executeFarmingVerb(
     return { state: nextState, success: true, harvestedItemIds: [] };
   }
 
-  if (verb === 'clear_weed') {
+  if (effectiveVerb === 'clear_weed') {
     const nextPlot: CropPlotState = {
       ...existing,
       weedLevel: 0,
@@ -544,7 +665,9 @@ export function executeFarmingVerb(
     return { state: nextState, success: true, harvestedItemIds: [] };
   }
 
-  // verb === 'harvest_crop'
+  if (effectiveVerb !== 'harvest_crop') {
+    return { state, success: false, harvestedItemIds: [] };
+  }
   if (!existing.cropId || !existing.isMature) {
     return { state, success: false, harvestedItemIds: [] };
   }

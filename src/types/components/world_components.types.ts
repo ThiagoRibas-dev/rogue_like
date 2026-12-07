@@ -56,6 +56,13 @@ export interface TrapComponent {
   readonly type: ComponentType.Trap;
   readonly triggerId: string;
   readonly triggered: boolean;
+  readonly armed?: boolean | undefined;
+  readonly triggerCount?: number | undefined;
+  readonly cooldownTurns?: number | undefined;
+  readonly cooldownUntilTurn?: number | undefined;
+  readonly maxActivationsPerTurn?: number | undefined;
+  readonly lastTriggeredTurn?: number | undefined;
+  readonly turnTriggerCount?: number | undefined;
   readonly canReset?: boolean | undefined;
   readonly resetByEntityId?: EntityId | undefined;
   readonly captureProfile?: TrapCaptureProfile | undefined;

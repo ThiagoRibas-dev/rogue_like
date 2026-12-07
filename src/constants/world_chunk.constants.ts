@@ -115,8 +115,17 @@ export const WORLD_CHUNKS_STORE = 'world_chunks' as const;
 /** 4-byte binary magic header ('RLCK') validating serialized WorldChunk buffers. */
 export const WORLD_CHUNK_BINARY_MAGIC = 0x524c434b as const;
 
-/** Binary format version for serialized WorldChunk buffers. */
-export const WORLD_CHUNK_BINARY_VERSION = 1 as const;
+/** Current binary format version for serialized WorldChunk buffers. */
+export const WORLD_CHUNK_BINARY_VERSION = 2 as const;
+
+/** Minimum supported binary format version for serialized WorldChunk buffers (v1 migrates via WORLD_CHUNK_MIGRATIONS). */
+export const MIN_SUPPORTED_WORLD_CHUNK_BINARY_VERSION = 1 as const;
+
+/** Current schema version for `SerializedStreamingWorldState` JSON envelopes. */
+export const CURRENT_STREAMING_WORLD_SCHEMA_VERSION = 1 as const;
+
+/** Minimum supported schema version for `SerializedStreamingWorldState` JSON envelopes. */
+export const MIN_SUPPORTED_STREAMING_WORLD_SCHEMA_VERSION = 1 as const;
 
 /** Fixed byte length of the serialized WorldChunk binary header before SoA TypedArray planes. */
 export const WORLD_CHUNK_HEADER_BYTES = 32 as const;

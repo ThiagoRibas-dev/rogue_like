@@ -559,6 +559,25 @@
       "Do not duplicate or bypass exports from src/constants/spawning.constants.ts."
     ]
   },
+  "src/constants/structural_materials.constants.ts": {
+    "domain": "Core Console: Constants & Dictionaries",
+    "tier": "tier1_console",
+    "responsibility": "Canonical structural hardness and HP-per-inch lookup tables plus material durability resolution SPOC.",
+    "canonicalEntryPoints": [
+      "DEFAULT_MATERIAL_HARDNESS",
+      "DEFAULT_MATERIAL_HP_PER_INCH",
+      "FALLBACK_MATERIAL_HARDNESS",
+      "FALLBACK_MATERIAL_HP_PER_INCH",
+      "resolveStructuralMaterialDurability"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure constants and deterministic durability lookup helpers for material thickness and hardness.",
+      "excludes": "Ruleset-specific object AC curves or attack damage calculations."
+    },
+    "antiPatterns": [
+      "Do not duplicate inline structural material tables outside src/constants/structural_materials.constants.ts."
+    ]
+  },
   "src/constants/trigger.constants.ts": {
     "domain": "Core Console: Constants & Dictionaries",
     "tier": "tier1_console",
@@ -1484,8 +1503,12 @@
     "tier": "tier1_console",
     "responsibility": "Ruleset/campaign selectors, modal DOM wiring, and button intent dispatching.",
     "canonicalEntryPoints": [
-      "selectedRulesetId",
-      "selectedCampaignId",
+      "SessionSelectionController",
+      "createSessionSelectionController",
+      "useSessionSelectionController",
+      "resetSessionSelection",
+      "getSelectedRulesetId",
+      "getSelectedCampaignId",
       "setSelectedRulesetId",
       "setSelectedCampaignId",
       "getPlayerId",
@@ -4260,6 +4283,40 @@
       "Do not duplicate or bypass exports from src/systems/effects.system.ts."
     ]
   },
+  "src/systems/effects/activation_budget.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Calendar-driven per-period item and ability activation use-budget tracking and rollover SPOC.",
+    "canonicalEntryPoints": [
+      "ConsumeActivationBudgetResult",
+      "computeActivationBudgetWindowIndex",
+      "refreshActivationBudgetState",
+      "consumeItemActivationBudget",
+      "consumeActorAbilityActivationBudget"
+    ],
+    "ownershipBoundary": {
+      "includes": "Monotonic world-clock period computation, budget state refreshing, and single-charge consumption.",
+      "excludes": "Spell slot management or ruleset-specific feat resource math."
+    },
+    "antiPatterns": [
+      "Do not duplicate periodic item or ability charge decrements outside src/systems/effects/activation_budget.ts."
+    ]
+  },
+  "src/systems/effects/actor_link_effects.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Item and ability triggered actor summoning, controller link binding, exclusive replacement, and expiration setup.",
+    "canonicalEntryPoints": [
+      "resolveSpawnActorLinkEffect"
+    ],
+    "ownershipBoundary": {
+      "includes": "Spawn placement, controller link alignment, exclusive link replacement, and RulesetContract binding contest delegation.",
+      "excludes": "Ruleset-specific summon spell lists or alignment restriction formulas."
+    },
+    "antiPatterns": [
+      "Do not inline spawn_actor_link controller management outside src/systems/effects/actor_link_effects.ts."
+    ]
+  },
   "src/systems/effects/spatial_effects.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
@@ -4276,6 +4333,26 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/systems/effects/spatial_effects.ts."
+    ]
+  },
+  "src/systems/environment_tags.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Projects terrain surface-layer depth tags and aboard-vessel location context tags for actor semantic queries.",
+    "canonicalEntryPoints": [
+      "resolveActorSurfaceLayerContext",
+      "resolveAreaVesselContext",
+      "projectSurfaceLayerTags",
+      "projectVesselContextTags",
+      "projectActorEnvironmentContextTags",
+      "collectConsoleActorSemanticTags"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure read-only projection of surface:* depth thresholds and context:aboard_vessel semantic tags.",
+      "excludes": "Map tile mutation or ruleset-specific feat/spell benefit resolution."
+    },
+    "antiPatterns": [
+      "Do not inspect tile surface names or area titles manually via substring checks; use environment_tags.ts."
     ]
   },
   "src/systems/field.system.ts": {
@@ -4314,6 +4391,26 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/systems/gossip.system.ts."
+    ]
+  },
+  "src/systems/healing.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Resolves declarative actor natural healing rates, wound bleed lifecycle ticks, bleed negation riders, and healing rate projection.",
+    "canonicalEntryPoints": [
+      "ResolvedActorVitalityProfile",
+      "resolveActorVitalityProfile",
+      "syncActorVitalityProjection",
+      "applyBleedWound",
+      "cureBleedWounds",
+      "processNaturalHealingAndBleedTick"
+    ],
+    "ownershipBoundary": {
+      "includes": "Rule-driven vitality rate aggregation, WoundComponent bleed ticks, and ResourcePoolComponent.healingRate sync.",
+      "excludes": "Ruleset-specific spellcasting recovery or hit-die rest formulas."
+    },
+    "antiPatterns": [
+      "Do not scatter bleed damage or healing-rate multiplier checks across combat or rest systems."
     ]
   },
   "src/systems/hunger.system.ts": {
@@ -4854,6 +4951,28 @@
       "Do not duplicate or bypass exports from src/systems/religion.system.ts."
     ]
   },
+  "src/systems/religion/clergy_rites.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Acyclic clergy rite eligibility evaluation, qualitative deity favor tiering, and formal atonement execution SPOC.",
+    "canonicalEntryPoints": [
+      "DeityFavorTier",
+      "DEFAULT_ALTAR_PRAYER_FAVOR_BONUS",
+      "RiteOfficiantEligibilityResult",
+      "classifyDeityFavorTier",
+      "resolveDeityDefinition",
+      "canActorOfficiateRite",
+      "isActorClergy",
+      "performClergyAtonementRite"
+    ],
+    "ownershipBoundary": {
+      "includes": "Clergy qualification checks, patron compatibility validation, deity definition lookup, and atonement restoration.",
+      "excludes": "Ruleset-specific alignment or domain spell tables."
+    },
+    "antiPatterns": [
+      "Do not inline role/occupation clergy checks in dialogue or trigger handlers; route through clergy_rites.ts."
+    ]
+  },
   "src/systems/rest.system.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
@@ -5128,6 +5247,26 @@
       "Do not duplicate or bypass exports from src/systems/trigger.system.ts."
     ]
   },
+  "src/systems/trigger/consequence_executor.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Acyclic canonical ConsequenceAction executor and custom consequence handler registry shared across triggers, religion, dialogue, and reactions.",
+    "canonicalEntryPoints": [
+      "CustomConsequenceHandler",
+      "SUPPORTED_CONSEQUENCE_ACTION_TYPES",
+      "registerTriggerConsequenceHandler",
+      "unregisterTriggerConsequenceHandler",
+      "isSupportedConsequenceActionType",
+      "executeConsequenceAction"
+    ],
+    "ownershipBoundary": {
+      "includes": "Full built-in ConsequenceAction dispatch, custom_consequence interpolation/recursion, and extension registration.",
+      "excludes": "Event listener routing or campaign condition evaluation."
+    },
+    "antiPatterns": [
+      "Do not duplicate ConsequenceAction switches in religion, dialogue, or quest subsystems."
+    ]
+  },
   "src/systems/trigger/player.ts": {
     "domain": "Core Console: ECS Systems & Simulation",
     "tier": "tier1_console",
@@ -5397,6 +5536,51 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/types/campaign/meta.ts."
+    ]
+  },
+  "src/types/campaign/vocabularies.ts": {
+    "domain": "Core Console: Engine Types & Schemas",
+    "tier": "tier1_types",
+    "responsibility": "Declarative Zod schemas for open campaign vocabularies: command domains, gambits, farming/husbandry verbs, settlement roles, stances, doctrine, and custom trigger predicates/consequences.",
+    "canonicalEntryPoints": [
+      "CommandGranularityTierSchema",
+      "CommandAuthorityMatrixRuleSchema",
+      "CommandAuthorityDomainDefinitionSchema",
+      "CommandAuthorityDomainDefinitionConfig",
+      "CommandAuthorityDomainDefinition",
+      "GambitConditionDefinitionSchema",
+      "GambitConditionDefinitionConfig",
+      "GambitActionDefinitionSchema",
+      "GambitActionDefinitionConfig",
+      "GambitVocabularyConfigSchema",
+      "GambitVocabularyConfig",
+      "GambitVocabularyRegistry",
+      "FarmingVerbEffectHandlerSchema",
+      "FarmingVerbEffectHandler",
+      "FarmingVerbDefinitionSchema",
+      "FarmingVerbDefinition",
+      "HusbandryVerbEffectHandlerSchema",
+      "HusbandryVerbEffectHandler",
+      "HusbandryVerbDefinitionSchema",
+      "HusbandryVerbDefinition",
+      "SettlementRoleDefinitionSchema",
+      "SettlementRoleDefinition",
+      "StanceOptionDefinitionSchema",
+      "StanceOptionDefinition",
+      "StanceGroupDefinitionSchema",
+      "StanceGroupDefinition",
+      "TacticalDoctrineComponentSchema",
+      "DeclarativeTriggerPredicateDefinitionSchema",
+      "DeclarativeTriggerPredicateDefinition",
+      "DeclarativeTriggerConsequenceDefinitionSchema",
+      "DeclarativeTriggerConsequenceDefinition"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure Zod schema definitions and inferred types for campaign-extensible vocabularies and doctrine.",
+      "excludes": "Runtime simulation loops or closed hardcoded ruleset enums."
+    },
+    "antiPatterns": [
+      "Do not scatter open vocabulary Zod definitions across runtime system modules."
     ]
   },
   "src/types/campaign/social.ts": {
@@ -6246,6 +6430,23 @@
       "Do not duplicate or bypass exports from src/utils/json-patch.ts."
     ]
   },
+  "src/utils/save_errors.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Canonical persistence, save schema version, component validation, and missing-save exception classes.",
+    "canonicalEntryPoints": [
+      "IncompatibleSaveVersionError",
+      "InvalidPersistedComponentError",
+      "NoLoadableSaveError"
+    ],
+    "ownershipBoundary": {
+      "includes": "Typed save/chunk/archive error definitions shared cleanly across core, map, and systems without circular dependencies.",
+      "excludes": "Storage serialization or UI dialog rendering."
+    },
+    "antiPatterns": [
+      "Do not throw untyped Error strings for schema version or persistence failures."
+    ]
+  },
   "src/utils/sprite_pack.ts": {
     "domain": "Core Console: Utility Helpers",
     "tier": "tier1_console",
@@ -6325,6 +6526,38 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/utils/trade.ts."
+    ]
+  },
+  "src/utils/trigger_ordering.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Deterministic Kahn topological + priority sorting for declarative trigger dependency graphs.",
+    "canonicalEntryPoints": [
+      "OrderedTriggerBucketResult",
+      "sortTriggersByDependencyOrder"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure dependency-graph ordering and cycle detection over TriggerDefinition collections.",
+      "excludes": "Trigger condition evaluation or GameState mutation."
+    },
+    "antiPatterns": [
+      "Do not sort triggers ad-hoc inside event dispatch loops when dependency edges exist."
+    ]
+  },
+  "src/utils/vocabulary_registry.ts": {
+    "domain": "Core Console: Utility Helpers",
+    "tier": "tier1_console",
+    "responsibility": "Generic precedence-ordered open vocabulary merging and reference validation helpers.",
+    "canonicalEntryPoints": [
+      "resolveMergedVocabulary",
+      "validateOpenVocabularyRef"
+    ],
+    "ownershipBoundary": {
+      "includes": "Generic defaults < cartridge < campaign vocabulary merging and lookup validation.",
+      "excludes": "Domain-specific default dictionaries or ECS component mutation."
+    },
+    "antiPatterns": [
+      "Do not duplicate ad-hoc three-tier merge spreads or membership error formatting across systems."
     ]
   },
   "src/vite-env.d.ts": {
@@ -7048,6 +7281,7 @@
       "loadWorldChunkDelta",
       "flushDirtyChunksToStore",
       "clearChunkStoreScope",
+      "validateStreamingWorldEnvelopeVersion",
       "rehydrateStreamingWorldAsync",
       "resetInMemoryChunkStore"
     ],
@@ -8307,6 +8541,8 @@
     "tier": "tier1_console",
     "responsibility": "Single-Point-of-Contact (SPOC) for Cartridge-driven death disposition/afterlife routing, normalized stripped ECS snapshots in GameState.deceasedActors, exact-EntityId resurrection (restoreDeceasedActorToWorld), and save-time deceased archive pruning & ID reservation.",
     "canonicalEntryPoints": [
+      "ComponentArchivePolicyAction",
+      "COMPONENT_ARCHIVE_POLICY",
       "resolveActorDeathDisposition",
       "shouldArchiveDeceasedActor",
       "buildStrippedDeceasedSnapshot",

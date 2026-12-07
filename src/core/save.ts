@@ -17,7 +17,8 @@ import {
   getCachedWorldChunkDeltaSync,
   putWorldChunkDeltaSync,
   rehydrateStreamingWorldAsync,
-  resolveDefaultChunkScopeKey
+  resolveDefaultChunkScopeKey,
+  validateStreamingWorldEnvelopeVersion
 } from './chunk_store.ts';
 import { createInitialStreamingGrid } from '../map/chunk_generator.ts';
 import { loadCampaign } from './loader.ts';
@@ -41,12 +42,14 @@ import {
 } from '../types/components.types.ts';
 import type { ColonySimulationState } from '../types/colony.types.ts';
 import type { HouseholdRecord } from '../types/lifecycle.types.ts';
-import { CHUNK_DIRTY_PERSIST } from '../constants/world_chunk.constants.ts';
+import { CHUNK_DIRTY_PERSIST, CURRENT_STREAMING_WORLD_SCHEMA_VERSION } from '../constants/world_chunk.constants.ts';
 import { DEFAULT_ZOOM_LEVEL } from '../constants/display.constants.ts';
 import { DEFAULT_GLOBAL_DRAMA_BUDGET } from '../constants/pacing.constants.ts';
 import {
+  CURRENT_ARCHIVE_SCHEMA_VERSION,
   CURRENT_SAVE_SCHEMA_VERSION,
   MAX_SAVE_SIZE_BYTES,
+  MIN_SUPPORTED_ARCHIVE_SCHEMA_VERSION,
   MIN_SUPPORTED_SAVE_SCHEMA_VERSION,
   SAVE_SIZE_WARN_RATIO
 } from '../constants/save.constants.ts';
@@ -56,29 +59,15 @@ import { collectDemotedDeltaEntityIds, pruneDemotedDeltasOnSave } from '../syste
 import { pruneHouseholdsOnSave } from '../systems/social/household.system.ts';
 import { collectSecretsAndHooksEntityIds, pruneSecretsAndHooksOnSave } from '../systems/social/secrets_hooks.system.ts';
 import { collectSocialGraphEntityIds, pruneSocialGraphOnSave } from '../systems/social/social_graph.system.ts';
+import { validateTacticalDoctrineComponent } from '../systems/stance.system.ts';
+import { IncompatibleSaveVersionError, InvalidPersistedComponentError } from '../utils/save_errors.ts';
+
+export { IncompatibleSaveVersionError, InvalidPersistedComponentError };
 
 export class CampaignNotFoundError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'CampaignNotFoundError';
-  }
-}
-
-/**
- * Thrown when attempting to deserialize or load a save file whose `saveSchemaVersion`
- * is outside the supported `[MIN_SUPPORTED_SAVE_SCHEMA_VERSION, CURRENT_SAVE_SCHEMA_VERSION]` range.
- */
-export class IncompatibleSaveVersionError extends Error {
-  public readonly foundVersion: number;
-  public readonly expectedVersion: number;
-
-  constructor(foundVersion: number, expectedVersion: number = CURRENT_SAVE_SCHEMA_VERSION) {
-    super(
-      `Incompatible save schema version v${foundVersion}; expected v${expectedVersion} (minimum supported: v${MIN_SUPPORTED_SAVE_SCHEMA_VERSION}).`
-    );
-    this.name = 'IncompatibleSaveVersionError';
-    this.foundVersion = foundVersion;
-    this.expectedVersion = expectedVersion;
   }
 }
 
@@ -163,6 +152,7 @@ function stripTransientFieldsFromEvicted(
 
 function serializeStreamingGridMetadata(grid: ChunkedWorldGrid): SerializedStreamingWorldState {
   return {
+    streamingWorldSchemaVersion: CURRENT_STREAMING_WORLD_SCHEMA_VERSION,
     areaId: grid.areaId,
     worldSeed: grid.worldSeed,
     chunkSize: grid.chunkSize,
@@ -298,6 +288,13 @@ function collectColonyStateRefs(
     }
     for (const innkeeperId of settlement.assignedInnkeeperIds) {
       pushRef(innkeeperId);
+    }
+    if (settlement.assignedRoles) {
+      for (const roleEntityIds of Object.values(settlement.assignedRoles)) {
+        for (const assignedId of roleEntityIds) {
+          pushRef(assignedId);
+        }
+      }
     }
   }
   for (const pasture of Object.values(colonyState.pastures ?? {})) {
@@ -668,16 +665,43 @@ function computeSafeNextItemInstanceId(
 
 /**
  * Strictly validates that a serialized save payload matches the supported schema version window
- * (`[MIN_SUPPORTED_SAVE_SCHEMA_VERSION, CURRENT_SAVE_SCHEMA_VERSION]`), throwing `IncompatibleSaveVersionError`
+ * (`[MIN_SUPPORTED_SAVE_SCHEMA_VERSION, CURRENT_SAVE_SCHEMA_VERSION]`) along with any bundled
+ * `streamingState` envelopes and `deceasedActors` archive records, throwing `IncompatibleSaveVersionError`
  * rather than attempting legacy shims across breaking schema boundaries.
  *
  * @param raw Parsed save payload.
- * @throws {IncompatibleSaveVersionError} When `saveSchemaVersion` is missing, outdated, or newer than supported.
+ * @throws {IncompatibleSaveVersionError} When `saveSchemaVersion`, `streamingWorldSchemaVersion`, or `archiveSchemaVersion` is missing, outdated, or newer than supported.
  */
 export function validateSaveSchemaVersion(raw: Readonly<SerializedGameState>): void {
   const version = typeof raw.saveSchemaVersion === 'number' ? raw.saveSchemaVersion : 0;
   if (version < MIN_SUPPORTED_SAVE_SCHEMA_VERSION || version > CURRENT_SAVE_SCHEMA_VERSION) {
     throw new IncompatibleSaveVersionError(version, CURRENT_SAVE_SCHEMA_VERSION);
+  }
+  if (raw.streamingState !== undefined) {
+    validateStreamingWorldEnvelopeVersion(raw.streamingState);
+  }
+  if (Array.isArray(raw.areas)) {
+    for (const [, areaData] of raw.areas) {
+      if (areaData.streamingState !== undefined) {
+        validateStreamingWorldEnvelopeVersion(areaData.streamingState);
+      }
+    }
+  }
+  if (raw.deceasedActors !== undefined) {
+    for (const rec of Object.values(raw.deceasedActors)) {
+      const archiveVersion =
+        typeof rec.archiveSchemaVersion === 'number' && Number.isFinite(rec.archiveSchemaVersion)
+          ? rec.archiveSchemaVersion
+          : 0;
+      if (archiveVersion < MIN_SUPPORTED_ARCHIVE_SCHEMA_VERSION || archiveVersion > CURRENT_ARCHIVE_SCHEMA_VERSION) {
+        throw new IncompatibleSaveVersionError(
+          archiveVersion,
+          CURRENT_ARCHIVE_SCHEMA_VERSION,
+          MIN_SUPPORTED_ARCHIVE_SCHEMA_VERSION,
+          'deceased_archive'
+        );
+      }
+    }
   }
 }
 
@@ -759,8 +783,29 @@ export function deserializeGameState(
   const sState = migrateSerializedGameState(rawState);
   const campaignId = campaignIdOverride ?? (sState.campaignId || 'default');
 
+  const validatePersistedComponentMap = (entityId: EntityId, comps: Readonly<Record<string, Component>>): void => {
+    const doctrine = comps[ComponentType.TacticalDoctrine];
+    if (doctrine !== undefined) {
+      const check = validateTacticalDoctrineComponent(doctrine, campaign);
+      if (!check.valid) {
+        throw new InvalidPersistedComponentError(
+          ComponentType.TacticalDoctrine,
+          entityId,
+          check.errors.join('; ') || 'Invalid TacticalDoctrineComponent'
+        );
+      }
+    }
+  };
+
+  for (const [entityId, comps] of sState.components) {
+    validatePersistedComponentMap(entityId, comps);
+  }
+
   const rehydratedAreas = new Map<string, AreaData>();
   for (const [areaId, sAreaData] of sState.areas) {
+    for (const [entityId, comps] of sAreaData.components) {
+      validatePersistedComponentMap(entityId, comps);
+    }
     rehydratedAreas.set(areaId, {
       map: hydrateStreamingMapSync(sAreaData.map, sAreaData.streamingState, campaign, campaignId),
       entities: sAreaData.entities,
@@ -775,6 +820,7 @@ export function deserializeGameState(
   const rehydratedPersistentEntities = new Map<EntityId, PersistentEntityRecord>();
   if (sState.persistentEntities) {
     for (const [id, record] of sState.persistentEntities) {
+      validatePersistedComponentMap(id, record.components);
       rehydratedPersistentEntities.set(id, {
         areaId: record.areaId,
         components: record.components
@@ -925,6 +971,10 @@ export function saveGame(state: GameState): void {
     );
   }
 
+  if (typeof localStorage === 'undefined') {
+    return;
+  }
+
   try {
     localStorage.setItem(SAVE_KEY, serializedJson);
     void flushDirtyChunksToStore(state, scopeKey);
@@ -940,6 +990,7 @@ export function saveGame(state: GameState): void {
  * @returns The GameState, or null if no save exists or loading fails.
  */
 export async function loadGame(): Promise<GameState | null> {
+  if (typeof localStorage === 'undefined') return null;
   const data = localStorage.getItem(SAVE_KEY);
   if (!data) return null;
 

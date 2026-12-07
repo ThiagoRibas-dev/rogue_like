@@ -1,8 +1,11 @@
-# Phase 2 — Implementation Plan: Milestone 217 (Campaign Editor UX Overhaul)
+# Phase 2 — Implementation Plan: Milestone 219 (Wave 219A — Tier-1 Console Extensibility, Corpus Blockers & Verification Suite)
 
-*Target Milestone:* [`docs/MILESTONES.md`](MILESTONES.md#L2878-L2883) — Milestone 217  
-*Research Baseline:* [`docs/research_notes.md`](research_notes.md) & [`docs/EDITOR_UX_RESEARCH.md`](EDITOR_UX_RESEARCH.md)  
-*Design Constitution:* [`docs/UI_UX_STANDARDS.md`](UI_UX_STANDARDS.md)
+*Target Milestone:* [`docs/MILESTONES.md`](MILESTONES.md#L2896-L2904) — Milestone 219 (Wave 219A: `67` of `118` gaps; remaining `51` Console-internal gaps scoped to Wave 219B)  
+*Research Baseline:* [`docs/research_notes.md`](research_notes.md)  
+*Confirmed Policies:*
+1. **Scope:** Batch 13 (`14` gaps) + Task 219.1 (`2` gaps) + Remaining canonical corpus blockers (`8` gaps across Batches 12 & 14) + all `43` Batch 16 live-pipeline verification suites = **`67` gaps**.
+2. **Save Versioning Policy:** **Strict version rejection** for unversioned `SerializedStreamingWorldState` / world chunks and unversioned `DeceasedActorArchiveRecord` snapshots (zero silent legacy coercion).
+3. **Architecture Policy:** Zero `any`, `exactOptionalPropertyTypes: true` honored via conditional spread, downward-only dependencies verified with `bun run lint:arch`, and deterministic RNG (`src/core/rng.ts`) + world-clock turns.
 
 ---
 
@@ -10,27 +13,33 @@
 
 | Generalized Primitive | Concrete Reuse Contract | Explicit Non-Goals | Still Valid at Code Level? |
 | :--- | :--- | :--- | :--- |
-| **`buildDefaultCampaignRecord` (`src/editor/default_record_builder.ts`)** | `buildDefaultCampaignRecord(categoryKey: keyof CampaignData, newId: string): unknown` synthesizes a schema-valid entry from `CampaignCategorySchemas[categoryKey]` via `buildDefaultValueForZodSchema` + `id`/`name`/`title` hydration. | No campaign-specific flavor prose or random values; strictly deterministic. | **Yes** — unifies 4 callers (`EditorSidebar`, `InlineReferenceDrawer`, `ValidationQuickFixes`, Workbenches). |
-| **`computeLayeredTopologyLayout` (`src/editor/topology_layout.ts`) + `<TopologyGraphSvg />`** | Accepts `{ nodes: TopologyNode[], edges: TopologyEdge[], startNodeId?: string }` and returns deterministic BFS-layered `(x, y)` coordinates, curved SVG paths, cycle flags, and unreachable node IDs. | No persisted x/y coordinates in JSON, no force-directed physics (stays in `WorldGraph.tsx`), no free-form node dragging. | **Yes** — cleanly serves Dialogue trees, Quest objective/reward/next-quest chains, and Villain Scheme phase blueprints. |
-| **`<InlineReferenceDrawer />` (`src/rendering/ui/editor/InlineReferenceDrawer.tsx`)** | Accepts `InlineDrawerRequest { targetKind, targetCategory, parentFieldPath, existingId? }` from `editorStore`, edits a draft record using `<ZodFormRenderer />` backed by a scratch `CampaignEditor`, and commits `[add/replace target, update parentPath]` in **one atomic `controller.applyOperations` batch**. | Max depth 1 (no nested drawer-inside-drawer stack). | **Yes** — guarantees 1-step Undo and zero parent scroll loss across all 50+ reference categories. |
-| **`buildCommandPaletteEntries` (`src/editor/command_palette_index.ts`)** | Pure function indexing Workbenches, Categories, Records, Tags, and Validation Issues, ranked deterministically by `scoreFuzzyTextMatch`. | No DOM dependencies; 100% unit-testable in headless Bun tests. | **Yes** — zero UI coupling, sub-millisecond filtering over large campaigns. |
-| **`buildValidationQuickFixes` (`src/editor/validation_quick_fixes.ts`)** | Pure function mapping `(doc, ValidationError)` to `ReadonlyArray<ValidationQuickFix>` (`{ label, ops: PatchOperation[] }`). | Never emits destructive guesses or silently deletes non-stale records. | **Yes** — shared by `ValidationDock` and `CommandPalette`. |
-| **`<WorkbenchShell />` + 3 Domain Workbenches** | Shared 2-pane record picker + section grid + `"Open Raw Tab →"` header chrome; 3 focused domain views (`NpcWorkbench`, `SettlementWorkbench`, `DeityLawWorkbench`) delegating field edits to `<ZodFormRenderer />` & domain micro-widgets. | Does not replace the 53 raw schema tabs; strictly complements them under the dedicated `🛠️ Workbenches` Activity Bar group. | **Yes** — eliminates cross-tab hunting while preserving 100% schema fidelity. |
+| **`resolveMergedVocabulary<T>` (`src/utils/vocabulary_registry.ts`)** | `resolveMergedVocabulary<T>(baseline: Readonly<Record<string, T>>, campaignEntries?: Readonly<Record<string, T>>): Readonly<Record<string, T>>` — deterministic shallow-merge where campaign entries extend or tune Console defaults. | Never mutates baseline constants; never executes arbitrary dynamic code strings (`eval`). | **Yes** — shared across 6 open vocabularies (`commandAuthorityDomains`, `gambitConditions`/`Actions`, `farmingVerbs`, `husbandryVerbs`, `settlementRoles`, `settlementPolicies`). |
+| **Strict Envelope & Archive Guard (`src/core/save.ts`, `src/map/world_chunk.ts`, `src/systems/deceased_archive.system.ts`)** | Stamps `CURRENT_STREAMING_WORLD_SCHEMA_VERSION` and `CURRENT_ARCHIVE_SCHEMA_VERSION`; throws `IncompatibleSaveVersionError` / returns structured `{ ok: false, reason }` when missing or outside `[MIN, CURRENT]`; uses exhaustive `Record<ComponentType, 'archive' \| 'omit_transient'>`. | Per user decision: **zero auto-migration for unversioned payloads**; no silent best-effort coercion. | **Yes** — catches layout drift and component leaks at the compile/load boundary. |
+| **Acyclic Consequence & Clergy Dispatch (`src/systems/trigger/consequence_executor.ts` & `src/systems/religion/clergy_rites.ts`)** | Splits raw consequence execution (`executeConsequenceAction`) out from trigger orchestration (`trigger.system.ts`) and isolates clergy eligibility (`canActorOfficiateRite`) so `religion.system.ts`, `dialogue.system.ts`, and `trigger/social_consequences.ts` share one acyclic flow. | Does **not** interpret D&D alignment/domain math in Console; delegates Cartridge-specific overrides to optional `RulesetContract` hooks. | **Yes** — breaks the latent `religion <-> trigger` runtime cycle (`lint:arch` clean). |
+| **`displaceEntitiesTransaction` (`src/systems/movement_displacement.ts`)** | `displaceEntitiesTransaction(state, requests: ReadonlyArray<MultiEntityMoveRequest>, context): DisplacementResult` computes union of origin footprints to ignore, checks symmetric destination occupancy + immovability, and commits via `withEcsBatchState`. | Does **not** roll saving throws, spell resistance, or provoke opportunity checks inline beyond caller-supplied `DisplacementContext`. | **Yes** — preserves `DisplacementResult` and cleanly generalizes single-entity displacement. |
+| **Console Vitality Lifecycle & Enriched `EntityDiedEvent` (`src/systems/death.system.ts`)** | Replaces immediate death-strip with `VitalityComponent` (`'alive' \| 'dying' \| 'stable' \| 'dead'`) and emits a single enriched `EntityDiedEvent` (`causeOfDeath`, `xpGranted`, `interaction`) alongside one-pass corpse spawn, deceased archive, XP grant, and social memorial recording. | Does **not** hardcode D&D `-10 HP` or `CON` stabilization DC formulas; ruleset hook defines downed thresholds and stabilization outcome. | **Yes** — eliminates ad-hoc hand-offs and prevents double death/archive triggers. |
+| **`ActivationBudgetComponent` & `spawn_actor_link` Item Effect (`src/systems/effects.system.ts`)** | `ActivationBudgetState` keyed by `{ budgetKey, remainingUses, nextResetTurn }` driven by world-clock turns (`per_turn`, `per_day`, `per_week`, `custom_turns`); item effect `spawn_actor_link` spawns/binds via `ControllerLinkComponent` with optional `replaceExisting`. | Zero `Date.now()` checks; zero hardcoded D&D item/figurine IDs. | **Yes** — unifies items, relics, wands, and class daily uses. |
+| **Derived Incoming Social-Edge Index (`src/systems/social/social_graph.system.ts`)** | WeakMap index keyed by `state.components` (invalidated naturally by immutable ECS updates) providing O(1) `getIncomingSocialEdges(state, targetId)`. | Never serializes redundant incoming edges into save files. | **Yes** — zero save-bloat, zero component mutation leaks, deterministic across reloads. |
 
 ---
 
-## 2. SPOC & Reuse Table
+## 2. SPOC & Reuse Table (Including Step 1 Ordering & Old-Brain Eviction)
 
-| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
+| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Old-Brain Eviction / Bypass Prevented |
 | :--- | :--- | :--- | :--- |
-| **Default dictionary entry creation** | **Create (Step 1):** `buildDefaultCampaignRecord` (`src/editor/default_record_builder.ts`) | `EditorSidebar.tsx`, `InlineReferenceDrawer.tsx`, `validation_quick_fixes.ts`, `WorkbenchShell.tsx` | Evicts private `buildDefaultDictionaryEntry` in `EditorSidebar.tsx` |
-| **Fuzzy search ranking** | **Reuse:** `scoreFuzzyTextMatch` (`src/utils/fuzzy_match.ts`) | `command_palette_index.ts`, `TagChipsField.tsx` | Prevents bespoke `.includes()` / fuzzy scoring clones |
-| **Utility AI curve evaluation** | **Reuse:** `evaluateResponseCurve` (`src/systems/ai.system.ts`) | `UtilityCurveSvgWidget.tsx` | Guarantees 0% math drift between editor SVG preview and runtime AI |
-| **AST schema metadata & ref maps** | **Reuse:** `resolveSchemaFieldMetaForPath`, `EDITOR_REFERENCE_TO_CATEGORY`, `buildReferenceIndex` | `ZodFormRenderer`, `ZodFormPrimitives`, `InlineReferenceDrawer`, `command_palette_index.ts`, `validation_quick_fixes.ts`, Workbenches | Zero hardcoded category/FK lookup tables |
-| **Layered SVG topology layout** | **Create (Step 1):** `computeLayeredTopologyLayout` (`src/editor/topology_layout.ts`) + `<TopologyGraphSvg />` | `DialogueEditor.tsx`, `QuestTopologyView.tsx`, `SchemeTopologyView.tsx` | Prevents 3 separate ad-hoc SVG coordinate calculators |
-| **Playtest-to-Editor return flow** | **Create (Step 1):** `playtest_bridge.ts` (`isEditorPlaytestSession`, `markEditorPlaytestActive`, `clearEditorPlaytestActive`, `returnToEditorFromPlaytest`) | `EditorToolbar.tsx`, `AreaStaticPainter.tsx`, `NarrativeFuzzer.tsx`, `session_dom.ts`, `TacticalScannerCard.tsx`, `HudRoot.tsx`, `input_scope_manager.ts` | Prevents scattered raw `sessionStorage` key writes/reads |
-| **Mod Patch ZIP export** | **Extend:** `EditorController.exportModPatchZipWorkspace()` (`src/editor/campaign_editor.ts`) calling `writeCampaignModPatchToZip` | `EditorToolbar.tsx` | Prevents toolbar from duplicating download/blob/validation boilerplate |
-| **Editor keyboard shortcuts** | **Extend:** `command_catalog.ts` + `input_scope_manager.ts` | `EditorShell.tsx` (`Ctrl+K`, `Ctrl+\``, LIFO `Escape`), `HudRoot.tsx` (`Shift+F2`) | Zero rogue `window.addEventListener('keydown')` shortcuts |
+| **Open Vocabulary Merge** | **Create (Step 1):** `resolveMergedVocabulary` (`src/utils/vocabulary_registry.ts`) | Authority domains, gambits, farming, husbandry, civic roles, economy policies, editor schema dropdowns | Eliminates 6 duplicate `if/switch` fallback tables and closed TypeScript unions |
+| **Chunk & Archive Version Gate** | **Extend:** `assertVersionRange` / `IncompatibleSaveVersionError` (`src/core/save.ts`, `src/map/world_chunk.ts`, `src/systems/deceased_archive.system.ts`) | `serializeStreamingWorldState`, `rehydrateStreamingWorldAsync`, `deserializeWorldChunkFromBuffer`, `archiveDeceasedActor`, `restoreDeceasedActorToWorld` | Evicts unversioned chunk envelope reads and manual 7-item `TRANSIENT_EXCLUDED_COMPONENTS` `Set` |
+| **Clergy Rite Eligibility** | **Create (Step 1):** `canActorOfficiateRite` (`src/systems/religion/clergy_rites.ts`) | `performClergyAtonementRite`, `dialogue.system.ts`, `procedural_dialogue.ts`, `trigger/social_consequences.ts` | Evicts hardcoded `CLERGY_OCCUPATIONS` / role-tag sets in `procedural_dialogue.ts` |
+| **Religious Consequence Dispatch** | **Create (Step 1) + Consolidate:** `consequence_executor.ts` (`executeConsequenceAction`) | `trigger.system.ts#applyConsequence`, `religion.system.ts` prayer/wrath/rebuke resolution | **Evicts private 3-case consequence switch inside `religion.system.ts`** |
+| **Deity Tenet Precedence** | **Consolidate:** `resolveCanonicalDeityTenets` (`src/systems/religion.system.ts`) + validator ambiguity check | `evaluateDeedAgainstActorReligion`, `campaign.validator.ts` | Evicts silent merge across 4 competing sources and hardcoded fallback deed tags |
+| **Settlement Roles & Economy** | **Extend:** `assignSettlementRole`, `resolveEffectiveSettlementPolicyProfile` (`src/systems/labor/`) | `settlement.system.ts`, `settlement_hubs.ts`, `settlement_economy.system.ts`, `save.ts#collectColonyStateRefs`, `trigger/social_consequences.ts` | Evicts `'shopkeeper' \| 'innkeeper'` closed union and hardcoded constants in `settlement_economy.system.ts` |
+| **Item Use Calendar & Summon Link** | **Extend:** `consumeActivationBudget` / `refreshActivationBudgets` & `applyItemEffect` (`src/systems/effects.system.ts`) | `processUseItemIntent`, `processUseAbilityIntent`, turn-start clock tick | Evicts ad-hoc charge decrements for calendar-paced items |
+| **Natural Healing & Bleed** | **Create:** `processNaturalHealingAndBleedTick` (`src/systems/healing.system.ts`) wired into actor maintenance + rest | Turn-end tick, `executeWatchChunkedBulkRest`, item/status healing modifiers | Centralizes bleed + wound healing rather than scattering into combat/rest separately |
+| **Atomic Multi-Entity Move** | **Extend:** `displaceEntitiesTransaction` (`src/systems/movement_displacement.ts`) | Swaps, transposition spells, formation shuffles | Prevents multi-step sequential `displaceEntityStep` partial failures |
+| **Dying / Stabilization / Death** | **Extend:** `processDyingAndStabilizationTick` & `processDeathSystem` (`src/systems/death.system.ts`) | `processDeathSystem`, damage resolution, turn-end bleed/stabilization, corpse/archive/XP consumers | Single-pass enriched `EntityDiedEvent` + guarded death/archive execution |
+| **Inventory Capacity & Encumbrance** | **Extend:** `evaluateInventoryCapacity` (`src/systems/inventory.system.ts`) | `processPickUpIntent`, `executeBuyItem`, inventory grant helpers, `UIInventoryModel` projection | Unifies item-count (`carryBonus`) and weight capacity into one canonical source |
+| **Incoming Social Edges** | **Extend:** `getIncomingSocialEdges` (`src/systems/social/social_graph.system.ts`) | Witness lookups, attitude target queries, orphan/death pruning | Evicts whole-world `SocialGraphComponent` linear scans |
+| **Global Trigger Ordering** | **Extend:** `sortTriggersByDependencyAndPriority` & `custom_predicate` dispatch (`src/systems/trigger.system.ts`) | `processGlobalTriggers`, `evaluateCondition`, `applyConsequence` | Evicts array-order `startIdx` assumption that caused order-dependent trigger bugs |
 
 ---
 
@@ -38,159 +47,239 @@
 
 | Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
 | :--- | :--- | :--- | :--- |
-| **Micro-widget dispatch** | `if (basePath.includes('/schedules/') \|\| key === 'considerations')` | Dispatch strictly on `editorMeta?.widgetHint` (`schedule_24h_strip`, `utility_curve_svg`, `tag_chips`, `quest_graph`, `scheme_graph`, `dialogue_graph`) | **Yes** |
-| **Inline `+ New` trigger** | Hardcoded list `if (key === 'scheduleId' \|\| key === 'dialogueId')` | Render `+ New` whenever `editorMeta?.inlineCreateTarget` resolves to a valid dictionary via `EDITOR_REFERENCE_TO_CATEGORY` | **Yes** |
-| **Tag autocomplete options** | Hardcoded static string array of tags | Merge live `doc.tagRegistry` keys + canonical protocol-key prefixes (`src/constants/protocol_keys.constants.ts`) | **Yes** |
-| **Command Palette entries** | Hardcoded tab/category menu | Project dynamically from `VIEW_GROUPS`, `CampaignData`, `doc.tagRegistry`, `buildReferenceIndex`, and `dedupeValidationDiagnostics` | **Yes** |
-| **Validation Quick Fixes** | Per-campaign hardcoded repairs | Inspect `ValidationError` path + `resolveSchemaFieldMetaForPath` + `EDITOR_REFERENCE_TO_CATEGORY` to emit generic RFC 6902 patches | **Yes** |
-| **Playtest Inspect target** | Reading DOM text from tooltip header | Carry canonical `entityTemplateId` & `areaId` on `InspectTooltipDTO` projected from ECS `Identity`/spawn provenance | **Yes** |
+| Adding authority domains & gambits | Expanding `CommandAuthorityDomain`, `GambitConditionId`, `GambitActionId` unions | `CampaignDataSchema.commandDomains`, `CampaignDataSchema.gambitVocabulary` + string registry validation | **Yes** |
+| Adding crop or livestock verbs | Adding switch cases to `farming.system.ts` / `pasture.system.ts` | `CampaignDataSchema.farmingVerbs` & `CampaignDataSchema.husbandryVerbs` + generic watermark record `verbCooldowns` | **Yes** |
+| Adding civic roles & tax policies | Extending `'shopkeeper' \| 'innkeeper'` union & editing constants | `CampaignDataSchema.settlementRoles` + `SettlementPolicyDefinitionSchema.economy` (`taxRate`, `delinquencyCycleLimit`, `shopMarkupMultiplier`, `delegatedRevenueRequirements`) | **Yes** |
+| Custom clergy rules & deity tenets | Editing `isActorClergy` arrays or ignoring conflicting `deityTenets` | `ReligionRulesConfigSchema.clergyEligibility` (`requiredOccupationIds`, `requiredRoleTags`, `requiredTags`) + strict `DeityDefinitionSchema` single source | **Yes** |
+| Calendar item budgets & summoning | Item ID special cases or custom charge flags | `ItemDefinitionSchema.activationBudget` (`maxUses`, `periodKind`, `periodTurns`, `budgetKey`) + `ItemEffectDefinitionSchema` `'spawn_actor_link'` variant | **Yes** |
+| Natural healing, bleed & wound closure | Hardcoding *Periapt* item IDs | `WoundComponent` (`bleedInstances[]`, `lastNaturalHealTurn`) + declarative modifier keys (`natural_healing_multiplier`, `negate_bleed`) | **Yes** |
+| Sand/ash terrain & aboard-vessel tags | Checking tile IDs or area name substrings | `TileDefinitionSchema.surfaceLayer` (`material`, `depthInches`) & `AreaDefinitionSchema.vesselContext` (`aboardVessel`, `vesselType`) projected into semantic tags | **Yes** |
+| Breath, disguise, stance, predicates | Hardcoding constants `20`, `999`, `100`, `4`, or closed stance unions | `RulesConfigSchema.breath`, `RulesConfigSchema.disguise`, `CampaignDataSchema.stanceGroups`, `TacticalDoctrineSchema`, & `TriggerDefinitionSchema.priority` / `dependsOn` | **Yes** |
 
 ---
 
-## 4. Architecture & Concrete Implementation Steps
+## 4. Detailed Execution Tracks (`67 / 67` Wave 219A Gaps)
 
-### Step 1: Canonical Pure Editor Engines & Bridges (Headless SPOCs)
-1. **`src/editor/default_record_builder.ts`:**
-   - Extract `buildDefaultValueForZodSchema` (re-exporting from `zod_form_helpers.ts` for backward compatibility) and export `buildDefaultCampaignRecord(categoryKey: keyof CampaignData, newId: string): unknown`.
-   - Route `EditorSidebar.tsx` through `buildDefaultCampaignRecord`.
-2. **`src/editor/topology_layout.ts`:**
-   - Pure deterministic layered DAG layout:
+### Track A — Strict Chunk & Archive Schema Versioning (`2` Gaps · Task 219.1)
+**Targeted Gaps:**
+- [x] `console:world-chunk-schema-versioning-and-migration`
+- [x] `console:archive-schema-versioned-restore-validation`
+
+**Concrete Interfaces & Plan:**
+1. **`src/types/world-chunk.types.ts`, `src/map/world_chunk.ts`, `src/core/chunk_store.ts`, `src/core/save.ts`:**
+   - Export `CURRENT_STREAMING_WORLD_SCHEMA_VERSION = 1` and add `readonly streamingWorldSchemaVersion: number` to `SerializedStreamingWorldState`.
+   - In `deserializeWorldChunkFromBuffer`, validate magic/version explicitly via a deterministic `WORLD_CHUNK_MIGRATIONS` dispatch table for explicit supported legacy binary versions while strictly throwing `IncompatibleSaveVersionError` on corrupted headers, truncated plane lengths, or mismatched binary versions.
+   - In `rehydrateStreamingWorldAsync` and `deserializeGameState`: if `streamingWorld.streamingWorldSchemaVersion === undefined` or outside `[MIN_SUPPORTED_STREAMING_WORLD_SCHEMA_VERSION, CURRENT_STREAMING_WORLD_SCHEMA_VERSION]`, **reject immediately** with `IncompatibleSaveVersionError` (honoring Confirmed Decision 2: zero silent coercion of unversioned envelopes).
+2. **`src/types/game-state.types.ts` & `src/systems/deceased_archive.system.ts`:**
+   - Export `CURRENT_ARCHIVE_SCHEMA_VERSION = 1` and add `readonly archiveSchemaVersion: number` to `DeceasedActorArchiveRecord`.
+   - Replace `TRANSIENT_EXCLUDED_COMPONENTS: ReadonlySet<ComponentType>` with an exhaustive policy table:
      ```ts
-     export interface TopologyNodeInput {
-       readonly id: string;
-       readonly label: string;
-       readonly subtitle?: string | undefined;
-       readonly tone?: 'start' | 'default' | 'accent' | 'warn' | 'muted' | undefined;
-       readonly targetPath?: string | undefined;
-     }
-     export interface TopologyEdgeInput {
-       readonly from: string;
-       readonly to: string;
-       readonly label?: string | undefined;
-     }
-     export interface LayeredTopologyResult {
-       readonly width: number;
-       readonly height: number;
-       readonly nodes: ReadonlyArray<PositionedTopologyNode>;
-       readonly edges: ReadonlyArray<PositionedTopologyEdge>;
-       readonly unreachableNodeIds: ReadonlyArray<string>;
-       readonly hasCycle: boolean;
-     }
+     export type ComponentArchivePolicyAction = 'archive' | 'omit_transient';
+
+     export const COMPONENT_ARCHIVE_POLICY = {
+       [ComponentType.Actor]: 'omit_transient',
+       [ComponentType.AI]: 'omit_transient',
+       // ...every ComponentType member explicitly mapped so TS errors on omission
+     } as const satisfies Readonly<Record<ComponentType, ComponentArchivePolicyAction>>;
      ```
-3. **`src/editor/command_palette_index.ts`:**
-   - Export `CommandPaletteItem` (`kind: 'workbench' | 'category' | 'record' | 'tag' | 'issue'`, `id`, `title`, `subtitle`, `keywords`, `action`), `buildCommandPaletteItems(doc, issues)`, and `filterCommandPaletteItems(items, query)` powered by `scoreFuzzyTextMatch`.
-4. **`src/editor/validation_quick_fixes.ts`:**
-   - Export `ValidationQuickFix { readonly id: string; readonly label: string; readonly ops: ReadonlyArray<PatchOperation> }` and `buildValidationQuickFixes(doc: CampaignData, issue: ValidationError): ReadonlyArray<ValidationQuickFix>`.
-   - Handle:
-     - Unknown/missing referenced record on a path whose AST metadata (`resolveSchemaFieldMetaForPath`) or `resolveFieldReferenceKind` maps via `EDITOR_REFERENCE_TO_CATEGORY` -> `"Create <kind> '<missingId>'"`.
-     - Unregistered tag -> `"Register tag '<tag>'"` (adds entry to `/tagRegistry/<tag>`) and `"Remove tag '<tag>'"` (removes array element at issue path if valid array index).
-     - Invalid `/rules/map/startingAreaId` -> `"Set starting area to '<firstAreaId>'"`.
-     - Self-referential `/manifest/baseCampaignId` -> `"Clear baseCampaignId"`.
-     - Invalid `/manifest/deletedRecords/<cat>` -> `"Remove invalid deletedRecords.<cat>"`.
-5. **Playtest Bridge & `InspectTooltipDTO` (`src/rendering/viewport_snapshot.types.ts`, `src/rendering/inspect_tooltip.ts`, `src/rendering/ui/editor/playtest_bridge.ts`, `src/core/session/session_dom.ts`):**
-   - Add optional `entityTemplateId?: string | undefined` and `areaId?: string | undefined` to `InspectTooltipDTO`.
-   - In `inspect_tooltip.ts`, attach `entityTemplateId` (from `Renderable`/`Identity`/template ID component if present on the top inspected entity, verified against `state.campaign.entities`) and `areaId: state.currentAreaId`.
-   - Create `src/rendering/ui/editor/playtest_bridge.ts` with `markEditorPlaytestActive`, `isEditorPlaytestSession`, `clearEditorPlaytestActive`, and `returnToEditorFromPlaytest(target?)`.
-   - Update `session_dom.ts` to mark `editor_playtest_active = 'true'` when launching a playtest session (and clear it on non-playtest `startNewGame` / `loadGame`).
-6. **Keyboard Commands (`src/core/input/command_catalog.ts`, `src/core/input/input_scope_manager.ts`):**
-   - Add `editor.command_palette` (`Ctrl+K` / `Cmd+K`, `allowInTextInput: true`), `editor.toggle_problems` (`Ctrl+\``, `allowInTextInput: true`), and `playtest.return_to_editor` (`Shift+F2`, scope `'world_gameplay'`, `allowInTextInput: false`).
-   - Extend `EditorInputHook` with `onCommandPalette?: () => void` and `onToggleProblems?: () => void`, plus a `playtestReturnHook?: () => void` (or handle in `HudRoot` / `InputScopeManager`).
+   - In `restoreDeceasedActorToWorld(state, archivedEntityId)`: validate `record.archiveSchemaVersion` strictly against `CURRENT_ARCHIVE_SCHEMA_VERSION`, reject unversioned/mismatched records with a typed failure result (`{ ok: false, reason, restoredEntityId: undefined }` or explicit version error depending on existing return contract), and verify every restored component entry validates cleanly against current campaign template/tag schemas before hydrating ECS state.
+   - Update existing save/chunk/archive fixtures in tests to include stamped version fields and add negative unversioned-rejection tests.
 
-### Step 2: Store, Command Palette, Upgraded Problems Dock & Inline Reference Drawer
-1. **Extend `editor_config.ts` & `editor_store_helpers.ts` / `editor_store.ts`:**
-   - Add `'workbenches'` (`icon: '🛠️'`, `label: 'Workbenches'`) as the first group in `EDITOR_GROUP_DEFS` with 3 custom tabs:
-     - `workbench_npc` (`NPC Workbench`, `panelType: 'custom'`)
-     - `workbench_settlement` (`Settlement Workbench`, `panelType: 'custom'`)
-     - `workbench_deity_law` (`Deity & Law Workbench`, `panelType: 'custom'`)
-   - Extend `EditorTabId` with `'workbench_npc' | 'workbench_settlement' | 'workbench_deity_law'`.
-   - Extend `EditorStoreSnapshot` with:
-     - `commandPaletteOpen: boolean`
-     - `inlineDrawer: InlineDrawerRequest | null`
-   - Update `EditorShell.tsx` `onEscape` for strict LIFO dismissal (`commandPaletteOpen` -> `inlineDrawer` -> `whereUsedTarget` -> `validationDockOpen` -> `requestExitEditor`).
-2. **`src/rendering/ui/editor/CommandPaletteModal.tsx`:**
-   - Keyboard-first modal (`ArrowUp`/`ArrowDown`, `Enter`, `Escape`) displaying unboxed metadata (`Category · Record ID`) with category/type quick filter tabs (`All | Workbenches | Records | Tags | Issues`) and instant jump.
-3. **Upgrade `src/rendering/ui/editor/ValidationDock.tsx`:**
-   - Add segmented severity filter buttons (`All`, `Errors`, `Warnings`), path/message search input, and inline `"Fix: ..."` buttons from `buildValidationQuickFixes` executing `controller.applyOperations(fix.ops, false)`.
-4. **`src/rendering/ui/editor/InlineReferenceDrawer.tsx`:**
-   - Slide-over right drawer for creating (or quick-editing) any `inlineCreateTarget` record using `<ZodFormRenderer />` backed by a scratch `CampaignEditor` seeded with `buildDefaultCampaignRecord`.
-   - Save commits both the new record (`/${targetCategory}/${newId}`) and parent link (`parentFieldPath -> newId`) in a single atomic `controller.applyOperations` call!
-   - Wire inline `+ New` (and `↗` jump) buttons beside reference `<Select />` in `ZodFormPrimitives.tsx` (and scalar `ZodRecordEditor.tsx` when `inlineCreateTarget` is present).
+---
 
-### Step 3: Domain Micro-Widgets (`widgetHint` Dispatch) & SVG Topology Maps
-1. **`src/rendering/ui/editor/widgets/Schedule24hStripWidget.tsx`:**
-   - 24-hour (`00..24`) interactive horizontal strip with tabular hour ticks, wrap-around block splitting (`22..6`), uncovered gap indicators, and click-to-focus block index (`onSelectBlock(index)`).
-   - Dispatched in `ZodArrayField` when `editorMeta?.widgetHint === 'schedule_24h_strip'`.
-2. **`src/rendering/ui/editor/widgets/UtilityCurveSvgWidget.tsx`:**
-   - Live SVG response curve plot sampling `evaluateResponseCurve` across `[0, 1]` with axis ticks, tabular midpoint/threshold readout, and inversion indicator.
-   - Dispatched in `ZodObjectField` when `editorMeta?.widgetHint === 'utility_curve_svg'`.
-3. **`src/rendering/ui/editor/widgets/TagChipsField.tsx`:**
-   - Replaces flat `MultiSelectTagsField` checkbox wall in `ZodFormRenderer.tsx` / `ZodFormPrimitives.tsx` with searchable autocomplete tag chips (`scoreFuzzyTextMatch`) drawing from `doc.tagRegistry` + canonical protocol-key prefixes (`PROTOCOL_KEY_PREFIXES` / `TAG_PREFIX_SUGGESTIONS`), allowing Enter-to-add and click-`✕`-to-remove.
-4. **`src/rendering/ui/editor/widgets/TopologyGraphSvg.tsx` & Domain Views:**
-   - Shared interactive SVG topology map (`viewBox`, crisp hairline nodes, cubic edges with arrow markers, unreachable-node warning indicator, click-to-select callback).
-   - Wire into:
-     - `DialogueEditor.tsx` (`dialogue_graph`: visual branching tree above/beside node cards; clicking a node highlights & scrolls to `[data-field-path]`).
-     - `QuestTopologyView.tsx` (rendered inside `ZodObjectField` when `editorMeta?.widgetHint === 'quest_graph'`, showing Objectives → Gate → Rewards → `nextQuestId` with click-to-jump).
-     - `SchemeTopologyView.tsx` (rendered inside `ZodObjectField` when `editorMeta?.widgetHint === 'scheme_graph'`, showing Villain → Phase Slots → matching `phaseBlocks` → Area mutations with click-to-jump).
+### Track B — Open Living-World Vocabularies & Settlement Economy (`6` Gaps · Batch 13)
+**Targeted Gaps:**
+- [x] `console:command-authority-domain-taxonomy-extensibility`
+- [x] `console:companion-gambit-vocabulary-extensibility`
+- [x] `console:farming-verb-vocabulary-extensibility`
+- [x] `console:husbandry-verb-vocabulary-extensibility`
+- [x] `console:settlement-role-vocabulary-extensibility`
+- [x] `console:settlement-economy-policy-authorability`
 
-### Step 4: Compound Task Workbenches, Playtest HUD Bridge & Mod Patch Toolbar
-1. **`src/rendering/ui/editor/workbenches/WorkbenchShell.tsx`:**
-   - Shared 2-column workbench layout (searchable left record picker + `+ New` button + right structured section grid with `"Open Raw Tab →"` jump buttons).
-2. **`src/rendering/ui/editor/workbenches/NpcWorkbench.tsx`:**
-   - Authoring an NPC across linked registries in one screen: Entity Identity & Appearance (glyph swatch, tags, faction) + Routine & Labor (`occupationId`, linked Occupation card, `defaultScheduleTemplateId` + live `<Schedule24hStripWidget />`) + AI & Dialogue (`aiProfileId` + `dialogueId` with inline `+ New` drawers) + Social & Faith (`preferencePoolId`, `deityId`).
-3. **`src/rendering/ui/editor/workbenches/SettlementWorkbench.tsx`:**
-   - Authoring a Settlement across linked registries: Demographic Profile (`speciesWeights`, `occupationWeights`, `cohortTemplateByOccupation`) + Settlement Categories (`gpLimitInBaseUnits`, population bounds, `readyCashFormulaDivisor`) + Crops (`seedItemId`, harvest yields) + Civic Policies.
-4. **`src/rendering/ui/editor/workbenches/DeityLawWorkbench.tsx`:**
-   - Authoring Religion & Justice side-by-side: Deity (`allowedAlignments`, `favoredWeaponId`, `avatarTemplateId`, `tabooTags`, edicts/anathemas) + Law Profiles (offenses, fines, enforcement faction/tags) with live cross-reference jump links.
-5. **Playtest HUD Bridge (`TacticalScannerCard.tsx` + `HudRoot.tsx`):**
-   - In `<TacticalScannerCard />`, when `isEditorPlaytestSession()` is true and `inspectTooltip.entityTemplateId` exists, render an `"Edit in Editor"` button calling `returnToEditorFromPlaytest({ templateId })`.
-   - In `<HudRoot />`, when `isEditorPlaytestSession()` is true, render a compact top-center Playtest return button (`Return to Editor · Shift+F2`) and bind `Shift+F2` (`playtest.return_to_editor`).
-6. **Mod Override Toolbar (`campaign_editor.ts` + `EditorToolbar.tsx`):**
-   - Add `exportModPatchZipWorkspace()` to `EditorController` / `CampaignEditor`: resolves `doc.manifest.baseCampaignId` via `loadCampaign(baseId)`, calls `writeCampaignModPatchToZip(baseDoc, doc)`, and downloads `${id}_mod_patch.zip`.
-   - Add `Ctrl+K` quick-jump button, `Base Campaign` `<Select />` (loaded from `loadCampaignRegistry()`), and `"Export Mod Patch"` button to `EditorToolbar.tsx`.
-7. **Styling (`src/styles/views/editor.css`):**
-   - Add compact, semantic `--ui-*` styles for Command Palette, Slide-Over Drawer, 24h Schedule Strip, Utility Curve SVG, Tag Chips, Topology SVG, Workbenches, and Playtest Return strip across `obsidian-brass`, `parchment`, and `retro-crt`.
+**Concrete Interfaces & Plan:**
+1. **Shared Step 1 Helper (`src/utils/vocabulary_registry.ts`):**
+   - Provide `resolveMergedVocabulary<T>(baseline, campaignMap)` and `validateOpenVocabularyRef(id, mergedRegistry)` so all 6 vocabularies share one clean extension and editor-dropdown source.
+2. **Command Authority & Gambits (`src/types/command_authority.types.ts`, `src/types/campaign/meta.ts`, `src/systems/companion_commands.system.ts`):**
+   - Keep `DEFAULT_COMMAND_AUTHORITY_DOMAINS = ['battle', 'work', 'schedule', 'mount'] as const`, widen `CommandAuthorityDomain = string`, and add `CommandAuthorityDomainDefinitionSchema` + `CampaignDataSchema.commandDomains`.
+   - Update `evaluateCommandAuthorityMatrix` and `resolveActorCommandAuthorityProfile` to iterate all resolved baseline + campaign domains dynamically.
+   - Widen `GambitConditionId = string` and `GambitActionId = string`; register default Console gambits in `BASELINE_GAMBIT_VOCABULARY` plus `CampaignDataSchema.gambitVocabulary` (and optional cartridge hooks via `RulesetContract.resolveCustomGambit`).
+   - Update `upsertCompanionGambitRule` and campaign validators to validate both `conditionId` and `actionId` against the merged vocabulary and reject unknown IDs with a structured error.
+3. **Farming & Husbandry Open Verbs (`src/types/campaign/settlement.ts`, `src/constants/verbs.constants.ts`, `src/systems/apply.system.ts`, `src/systems/labor/farming.system.ts`, `src/systems/labor/pasture.system.ts`):**
+   - Add `FarmingVerbDefinitionSchema` (`id`, `label`, `actionCost`, `reachTiles`, `requiresTilled?`, `requiresPlanted?`, `moistureDelta?`, `weedDelta?`, `growthDelta?`, `yieldHarvest?`, `statusApplied?`, `customTriggerEventId?`) and `HusbandryVerbDefinitionSchema` (`id`, `label`, `actionCost`, `cooldownTurns`, `requiredSpeciesTags?`, `hungerRestore?`, `qualityDelta?`, `yieldItemId?`, `statusApplied?`).
+   - Register shipped defaults (`till`, `sow`, `water`, `tend`, `harvest_crop`, `clear_weed`, `feed`, `milk`, `shear`, `collect_egg`) in baseline maps; merge with `campaign.farmingVerbs` and `campaign.husbandryVerbs`.
+   - Extend `CropPlotState` and creature husbandry state with generic `verbWatermarks?: Readonly<Record<string, number>>` so custom verbs track per-verb readiness/cooldowns cleanly without new fields.
+   - Route `TOUCH_INTERACTION_VERBS` / verb discovery in `apply.system.ts` dynamically through `getValidFarmingVerbsForTile` and `getValidHusbandryVerbsForEntity` so campaign-added farming/husbandry verbs become interactive without editing `.ts` files.
+4. **Settlement Civic Roles & Economy Policies (`src/types/colony.types.ts`, `src/types/campaign/settlement.ts`, `src/systems/labor/settlement.system.ts`, `src/systems/labor/settlement_hubs.ts`, `src/systems/labor/settlement_economy.system.ts`, `src/systems/labor/settlement_policy.system.ts`, `src/core/save.ts`):**
+   - Add `SettlementRoleDefinitionSchema` (`id`, `label`, `authorityRequirement?`, `dialoguePrompt?`, `dialogueGreeting?`, `delegatedCommerceWeight?`, `requiredTags?`, `requiredOccupationIds?`) + `CampaignDataSchema.settlementRoles` seeded with `'shopkeeper'` & `'innkeeper'`.
+   - Extend `SettlementSiteState` with `assignedRoles?: Readonly<Record<string, ReadonlyArray<EntityId>>>` (keeping `assignedShopkeeperIds` / `assignedInnkeeperIds` synchronized automatically via helper setter/getter for backward save & test compatibility, and updating `collectColonyStateRefs` in `save.ts` to traverse `assignedRoles`).
+   - Update `settlement_hubs.ts` to construct hub dialogue choices dynamically from active `settlementRoles` rather than hardcoding 2 branches.
+   - Extend `SettlementPolicyDefinitionSchema` with optional `economy?: { taxRatePct?: number; taxCycleDays?: number; delinquencyGraceCycles?: number; shopMarkupMultiplier?: number; delegatedRevenueBaseMultiplier?: number; delegatedSkillRequirements?: ReadonlyArray<{ skillId: string; minModifier: number; bonusPerPoint: number }> }` — falling back to `settlement.constants.ts` defaults when omitted, and replacing raw `settlement_economy.system.ts` constant reads.
+
+---
+
+### Track C — Religion Unification, Item Lifecycle, Healing/Bleed & Environment Context Tags (`8` Gaps · Batch 13)
+**Targeted Gaps:**
+- [x] `console:religion-clergy-rite-eligibility`
+- [x] `console:religion-consequence-action-coverage`
+- [x] `console:religion-deity-tenet-source-unification`
+- [x] `console:item-activation-use-budget-calendar`
+- [x] `console:item-triggered-actor-composition-path`
+- [x] `console:natural-healing-rate-and-bleed-wounds`
+- [x] `console:terrain-surface-layer-tags`
+- [x] `console:vessel-location-context-tags`
+
+**Concrete Interfaces & Plan:**
+1. **Religion Unification (`src/systems/trigger/consequence_executor.ts`, `src/systems/religion/clergy_rites.ts`, `src/systems/religion.system.ts`, `src/systems/social/procedural_dialogue.ts`, `src/systems/dialogue.system.ts`, `src/systems/trigger/social_consequences.ts`, `src/types/campaign/social.ts`, `src/types/campaign/meta.ts`):**
+   - **Step 1 (Acyclic Refactor):** Extract `executeConsequenceAction(state, consequence, context)` from `trigger.system.ts` into `src/systems/trigger/consequence_executor.ts`, and move canonical `canActorOfficiateRite(state, officiantId, deityId)` into `src/systems/religion/clergy_rites.ts`.
+   - **Clergy Eligibility (`ReligionRulesConfigSchema.clergyEligibility`):** Add `clergyEligibility?: { requiredRoleTags?: string[]; requiredOccupationIds?: string[]; requiredEntityTags?: string[]; minPatronFavor?: number }` defaulting cleanly to baseline clergy occupations/tags; route `performClergyAtonementRite`, `procedural_dialogue.ts#isActorClergy`, `dialogue.system.ts`, and `trigger/social_consequences.ts#perform_atonement` through `canActorOfficiateRite` (plus optional `ruleset.canActorOfficiateRite` hook).
+   - **Consequence Coverage:** Replace the 3-case switch in `religion.system.ts` with `executeConsequenceAction`, passing `{ targetEntityId, nonlethalFloorHp }` so nonlethal divine rebukes cap damage at `>= 1 HP` when marked nonlethal while lethal strikes follow normal damage. Add campaign loader/validator check rejecting unknown/unsupported religious consequence types.
+   - **Deity Tenet Single Source:** Consolidate `evaluateDeedAgainstActorReligion` onto `resolveCanonicalDeityTenets(campaign, deityId)`. Provide a deterministic one-pass adapter for legacy `campaign.rules.religion.deityTenets` when `campaign.deities[deityId]` omits tenets, remove hardcoded fallback deed-tag lists, and reject ambiguous/duplicate deity declarations in campaign validation.
+2. **Item Activation Calendar & Composition (`src/types/campaign/item.ts`, `src/types/components/item_components.types.ts`, `src/systems/effects.system.ts`):**
+   - Add `ActivationBudgetSchema`:
+     ```ts
+     export const ActivationBudgetSchema = z.object({
+       budgetKey: z.string().min(1),
+       maxUses: z.number().int().positive(),
+       periodKind: z.enum(['turn', 'day', 'week', 'custom_turns']),
+       customTurns: z.number().int().positive().optional(),
+     });
+     ```
+   - Track remaining budget & `nextResetTurn` cleanly on `ItemComponent.activationBudgetState` (for items) or `ResourcePoolComponent` / entity budget map (for `use_ability` / `AbilityDefinition`), resetting deterministically from `state.globalTurn` & `worldClock` turns per day/week. Reject over-budget activations with a surfaced diagnostic reason.
+   - Extend `ItemEffectDefinitionSchema` with `'spawn_actor_link'` variant (`templateId`, `serviceDurationTurns?`, `replaceExistingActive?`, `requiresControlContest?`, `controllerTag?`) handled inside `applyItemEffect`: spawns/links actor with `ControllerLinkComponent`, optionally calls `ruleset.resolveActorControlContest`, and enforces one-at-a-time release/despawn cleanly when `replaceExistingActive` is true.
+3. **Natural Healing Rate & Bleed Wounds (`src/types/components/actor_components.types.ts`, `src/systems/healing.system.ts`, `src/core/ecs/ecs_lifecycle.ts`, `src/systems/rest.system.ts`):**
+   - Add optional `WoundComponent` (`type: ComponentType.Wound`, `readonly bleedWounds: ReadonlyArray<{ id: string; damagePerTick: number; intervalTurns: number; remainingTurns: number; sourcePath: string }>`, `readonly lastNaturalHealTurn: number`) + declarative actor modifier keys `natural_healing_multiplier` and `negate_bleed` (plus `naturalHealAmount` / `naturalHealIntervalTurns` on `RulesConfigSchema.vitality`).
+   - Add `processNaturalHealingAndBleedTick(state, actorId, elapsedTurns)` called during turn-end and rest progression: skips bleed damage when `negate_bleed` is active, applies natural healing scaled by `natural_healing_multiplier` (e.g., `2x` for *Periapt of Wound Closure*), and decrements/expires temporary bleed wounds cleanly.
+4. **Terrain Surface Layers & Vessel Context Tags (`src/types/campaign/world.ts`, `src/types/ruleset.types.ts`, `src/core/ecs/ecs_tags.ts`, `src/rulesets/dnd35e/semantic_tags.ts`):**
+   - Extend `TileDefinitionSchema` (and/or map zone metadata) with `surfaceLayer?: { material: string; minDepthInches?: number }` and `AreaDefinitionSchema` / zone overrides with `vesselContext?: { aboardVessel: boolean; vesselType?: string }`.
+   - Project `surface:<material>`, `surface_depth:<tier>` (e.g., `surface:sand`, `surface:ash`, `surface_min_depth:1`), and `context:aboard_vessel` (`vessel_type:<type>`) deterministically through `collectEntityEnvironmentSemanticTags` in Console tag projection and surface into D&D semantic tag context checks.
+
+---
+
+### Track D — Corpus-Blocking Simulation Kernels & Batch 12 Schemas (`8` Gaps · Batches 12 & 14)
+**Targeted Gaps:**
+- [x] `console:multi-entity-displacement-transaction`
+- [x] `console:dying-and-stabilization-state`
+- [x] `console:inventory-capacity-encumbrance-parity`
+- [x] `console:incoming-social-edge-query`
+- [x] `console:declarative-breath-configuration`
+- [x] `console:declarative-condition-predicate-registry`
+- [x] `console:declarative-stance-and-doctrine-schema`
+- [x] `console:declarative-disguise-modifier-hooks`
+
+**Concrete Interfaces & Plan:**
+1. **`displaceEntitiesTransaction` (`src/systems/movement_displacement.ts`):**
+   - Accept `requests: ReadonlyArray<{ entityId: EntityId; destX: number; destY: number; destZ?: number }>`.
+   - Compute `ignoredFootprintEntityIds = new Set(requests.map(r => r.entityId))`.
+   - Validate all participants are movable, in bounds, passable, and neither colliding with external occupants nor colliding with each other's final destination footprints.
+   - If any check fails, return `{ state, moved: false, ... }` untouched; on success, commit all updated `PositionComponent`s inside one `withEcsBatchState` transaction so `spatialIndex` stays atomic.
+2. **Dying / Stabilization / Unified Death Payload (`src/types/components/actor_components.types.ts`, `src/types/events.types.ts`, `src/systems/death.system.ts`, `src/types/ruleset.types.ts`):**
+   - Add `VitalityState = 'alive' | 'dying' | 'stable' | 'dead'` tracking on `FighterComponent.vitalityState`, updating damage resolution so reaching `<= 0 HP` (above ruleset instant-death floor) enters `'dying'` or `'stable'` via `ruleset.evaluateActorDownedState` rather than stripping immediately.
+   - Add turn-end dying progression (calling `ruleset.evaluateStabilizationCheck`, losing HP if unstable until reaching ruleset death threshold, transitioning to `DeathComponent`).
+   - Emit an enriched `EntityDiedEvent` (`causeOfDeath`, `xpGranted`, `interaction`) built once in `processDeathSystem` alongside single-pass `spawnCorpseForSlainEntity`, `archiveDeceasedActor`, `recordSocialTargetDeath`, and `grantXp`. Ensure save/load round-trips preserve dying/stable state identically.
+3. **Inventory Capacity & Encumbrance Parity (`src/systems/inventory.system.ts`, `src/systems/shop.system.ts`, UI `UIInventoryModel` projection):**
+   - Add `evaluateInventoryCapacity(state, entityId, incomingItem?: { itemDelta?: number; weightDeltaLbs?: number })` checking both slot limit (`getEffectiveCapacity`, preserving `equippable.carryBonus`) and declarative weight limit/encumbrance lock from the active ruleset/campaign capacity rule. Route pickup, buy, inventory grant, and UI `UIInventoryModel` limits through this single SPOC.
+4. **Incoming Social-Edge Query (`src/systems/social/social_graph.system.ts`):**
+   - Maintain a deterministic `WeakMap<GameState, ReadonlyMap<EntityId, ReadonlyArray<IncomingSocialEdgeRecord>>>` index rebuilt lazily per immutable `GameState` across all 5 world storage buckets via `forEachWorldEntity`. Export `getIncomingSocialEdges(state, targetId)` and route `hasAnySocialGraphReferenceTo` through it.
+5. **4 Batch 12 Declarative Schemas:**
+   - **Breath Config (`src/types/campaign/meta.ts`, `src/systems/breath.system.ts`, `src/types/ruleset.types.ts`):** Add `BreathRulesConfigSchema` (`defaultMaxBreathTurns`, `defaultSuffocationDamage`, `lowAirWarningTurns`, `submersionThresholdTurns`), plus `ruleset.resolveActorBreathProfile` for HD/CON scaling.
+   - **Extensible Trigger Predicates & Ordering (`src/types/trigger.types.ts`, `src/systems/trigger.system.ts`, `src/systems/trigger/consequence_executor.ts`):** Add `custom_predicate` / `custom_consequence` extensible entries + runtime registration helper (`registerTriggerConditionHandler` / `registerTriggerConsequenceHandler`) alongside `priority` & `dependsOnTriggerIds` fields on `TriggerDefinitionSchema`. Sort triggers deterministically via topological Kahn sort + priority before `processGlobalTriggers` executes.
+   - **Stance & Doctrine Schema (`src/types/campaign/meta.ts`, `src/types/components/actor_components.types.ts`, `src/systems/stance.system.ts`):** Add `StanceGroupDefinitionSchema` (`id`, `exclusive`, `stances: [{ id, label, projectedTags, modifierBundle }]`) and `TacticalDoctrineSchema` validating `TacticalDoctrineComponent` dials and stance selections; update `toggleConsoleStanceGroup` and `updateActorTacticalDoctrine` to read/validate against the merged campaign + baseline stance registry.
+   - **Disguise Observer Modifiers & Decay (`src/types/campaign/meta.ts`, `src/systems/disguise.system.ts`):** Add `DisguiseRulesConfigSchema` (`maxSuspicion`, `scrutinyRadiusTiles`, `baseSuspicionGain`, `familiarityBonus`, `decayPerTurn`) + observer modifier hook evaluation per observer (`disguise_observer_suspicion_mult` / `observerTags`), and wire per-turn suspicion decay into actor maintenance ticks.
+
+---
+
+### Track E — Batch 16 Automated Console Live-Pipeline Verification (`43` Gaps)
+All `43` `suggestedBatch: "Console live test and verification coverage"` suites will be authored using Bun's test runner (`tests/core/`, `tests/world/`, `tests/combat/`, `tests/ui/`, `tests/editor/`) exercising genuine entry points, live headless DOM/JSDOM mounts where needed, and `default` campaign loading (never bypassing rules/bootstrap with synthetic component blobs):
+
+1. **Bootstrap, Persistence & Campaign I/O (`11` gaps → `tests/core/m219_track_e1_bootstrap_persistence_io.test.ts`):**
+   - [x] `console:new-game-bootstrap-tests` (`startNewGame`, `SpawnOverride`, `continueGame`)
+   - [x] `console:sandbox-bootstrap-tests` (`startSandboxEncounter`, `scheduleDebouncedSave`)
+   - [x] `console:world-entities-init-tests` (`initializeCampaignWorldEntities`, unique persistent IDs, `continueGame` error paths)
+   - [x] `console:blank-slate-campaign-validation-test-coverage` (`validateCampaignData` empty/minimal blank slate checks)
+   - [x] `console:campaign-loader-fetch-path-tests` (`loadCampaign`, `fetchManifest`, error diagnostics on malformed packs)
+   - [x] `console:campaign-store-test-harness` (`CampaignStore` subscribe, undo/redo notifications, dirty-state tracking)
+   - [x] `console:campaign-zip-import-export-test-coverage` (ZIP round-trip + sparse mod patch export/import parity)
+   - [x] `console:campaign-link-auditor-test-coverage` (`auditCampaignLinks` dangling ref detection across categories)
+   - [x] `console:dataset-import-pipeline-test-coverage` (dataset translation/merge + schema validation failure rejection)
+   - [x] `console:debounced-persistence-unit-tests` (timer coalescing, cancel/flush guarantees, visibility flush integration)
+   - [x] `console:sprite-pack-loader-fetch-tests` (`loadSpritePackCatalog`, `loadSpritePack`, cache hit, `buildSpritePackBaseUrl`, diagnostic fetch errors)
+2. **ECS, Inventory, Pools & Lifecycle (`11` gaps → `tests/core/m219_track_e2_ecs_lifecycle_scheduler_replay.test.ts`):**
+   - [x] `console:promoted-entity-identity-verification` (`promoteEntity`, `spawnItem`, `IdentityComponent`/`ChronicleComponent`)
+   - [x] `console:equipment-initialization-verification` (initial slot hydration, incompatible slot rejection, anatomy templates)
+   - [x] `console:overlay-footprint-projection-tests` (`tickEntityItemOverlays`, `tickControllerLinksAndOverlays`, `restoreSuppressedEquipmentSlots`)
+   - [x] `console:inventory-capacity-live-tests` (`getEffectiveCapacity`, `equippable.carryBonus`, pickup/shop agreement)
+   - [x] `console:inventory-drop-lifecycle-tests` (`processDropIntent`, ground positioning, stack/charge preservation)
+   - [x] `console:point-allocation-pool-direct-tests` (`syncPointAllocationPool`, `reallocatePoolPoints`, turn-flag reset, removal)
+   - [x] `console:tactical-deck-lifecycle-direct-tests` (`ensureActorDecksInitialized`, `expendTacticalDeckCard`, `advanceTacticalDecksAtTurnEnd`, `recoverActorTacticalDecks`)
+   - [x] `console:per-subsystem-bulk-time-replay-verification` (`advanceWorldTimeBulk`, `advanceWorldTimeBulkAsync`, clock/hunger/needs/cooldown convergence)
+   - [x] `console:replay-round-trip-determinism-tests` (`startRecording`, `recordIntent`, `saveCurrentReplay`, `playReplay` bit-identical verification)
+   - [x] `console:rtwp-frame-loop-and-engine-mode-switch-tests` (`initEngine`, `switchEngineMode`, `lockEngine`/`unlockEngine`, `RTWP_MS_PER_100_DURATION`)
+   - [x] `console:generation-stage-determinism-tests` (seeded map generation stage determinism across repeated runs)
+3. **Triggers, Reactions, Traps & Schemes (`6` gaps → `tests/core/m219_track_e3_triggers_schemes_reactions_worldgen.test.ts`):**
+   - [x] `console:reaction-orchestration-live-verification` (`matchesEntityTagCondition`, `getValidReactionsForTarget`, `processReactions`, `evaluateTargetMatcher`)
+   - [x] `console:trap-state-schema-and-runaway-tests` (`processTraps`, cooldown/disarm/retrigger runaway guard, validator unknown-consequence rejection)
+   - [x] `console:global-trigger-engine-loop-tests` (global loop budget, once-per-window firing, condition/consequence parity)
+   - [x] `console:trigger-graph-live-verification` (`evaluateCondition`, `applyConsequence`, `processGlobalTriggers`, `evaluatePacing`, `applyPacingCosts`)
+   - [x] `console:trigger-template-validation-tests` (`compileTrigger`, `injectTrigger`, `removeTrigger`, unknown placeholder rejection, `validateTriggers`)
+   - [x] `console:scheme-phase-live-verification` (`processSchemeTurn`, `compileScheme`, `compilePhases`, `recruitMinion`, `evaluateMinionMoraleAndAwareness`)
+4. **Input, Session, Telemetry & UI Primitives (`15` gaps → `tests/ui/m219_track_e4_ui_input_session_tooling.test.tsx` & `tests/core/m219_track_e3_triggers_schemes_reactions_worldgen.test.ts`):**
+   - [x] `console:inventory-key-dispatch-tests` (equipment/inventory keyboard dispatch & blocked-slot guards)
+   - [x] `console:pointer-dispatch-unit-tests` (`bindCanvasMouseControls`, `setHoveredTile`, `setContextMenuAnchor`, presenter dirty marks)
+   - [x] `console:shortcut-dispatch-unit-tests` (`handleGameShortcutKey`, `SHORTCUT_BINDINGS`, `ActionType` parity)
+   - [x] `console:auto-pause-evaluation-facade-tests` (auto-pause rules across combat/trap/sight/low-HP events)
+   - [x] `console:modal-stack-nesting-and-pause-restoration-tests` (`pushModal`, `openModal`, `closeTopModal`, nested pause-state restoration)
+   - [x] `console:session-controller-lifecycle-tests` (`initSession`, `bindStateSubscription`, `startGlobalPresenterLoop`, `applyViewportResize`)
+   - [x] `console:session-dom-tests` (`bindDOMControls`, campaign file install/uninstall, `refreshCampaignList`, save import/export)
+   - [x] `console:compact-stash-widget-render-test-coverage` (`CompactStashWidget` DOM render, stack labels, click/drop dispatch)
+   - [x] `console:item-inspect-popover-render-test-coverage` (`ItemInspectPopover`, `PaperDollWidget` inspect trigger, tooltip anchoring)
+   - [x] `console:master-dossier-view-render-test-coverage` (`ConsoleDossierView`, `ConsoleDossierExtraAction`, `ModalShell` integration)
+   - [x] `console:toast-and-tooltip-service-test-coverage` (`toastService`, `tooltipService`, `dialogService` injected clock ordering & queue precedence)
+   - [x] `console:editor-undo-redo-test-coverage` (`EditorStore` command history undo/redo stack & dirty tracking)
+   - [x] `console:validation-path-navigator-test-coverage` (`toFormPath`, `toFormPathString`, `ancestorPaths`, `revealField`, `isPathExpanded`, `dedupeValidationDiagnostics`)
+   - [x] `console:performance-and-telemetry-harness-tests` (`perfTracker`, rolling turn/render/AI stats, `buildTelemetryExportPayload`, `pushTelemetryEvents`)
+   - [x] `console:file-length-hygiene-check-test-coverage` (automated source-file line budget / architecture hygiene regression check)
 
 ---
 
 ## 5. Cascading Effects & Dependency Check
-- All new `src/editor/*.ts` pure helpers import only `src/types/`, `src/constants/`, `src/utils/`, and sibling `src/editor/` modules (strictly passing `lint:arch`).
-- `UtilityCurveSvgWidget.tsx` (`src/rendering/ui/editor/widgets/`) imports `evaluateResponseCurve` from `src/systems/ai.system.ts` (allowed by `.dependency-cruiser.cjs`; zero reverse imports from `systems` to `rendering`).
-- No barrel (`index.ts`) files created.
-- Every new file will be registered in `docs/ssot/ssot_console.json` and regenerated via `bun scripts/map-codebase.ts`.
+
+- **Architectural Boundaries (`bun run lint:arch`):**
+  - Moving raw consequence execution into `src/systems/trigger/consequence_executor.ts` and clergy eligibility into `src/systems/religion/clergy_rites.ts` strictly enforces downward dependencies (`systems/religion` never imports `systems/trigger.system.ts`; `types/` never imports `systems/`).
+  - Shared vocabulary helpers live in `src/utils/vocabulary_registry.ts`, keeping `types/` -> `constants/` -> `utils/` -> `systems/` clean.
+- **Save-Schema & Fixture Migration (`Task 219.1`):**
+  - Increment/stamp explicit `streamingWorldSchemaVersion` and `archiveSchemaVersion`. Audit all existing test helpers creating synthetic chunk states or deceased archives so legitimate tests stamp current versions, while explicit negative tests assert strict rejection of unversioned inputs.
+- **Editor, Campaign Validator & `default` Campaign Parity:**
+  - Any campaign JSON additions (`commandDomains`, `gambitVocabulary`, `farmingVerbs`, `husbandryVerbs`, `settlementRoles`, `settlementPolicies[].economy`, `stanceGroups`, `rules.breath`, `rules.disguise`, `rules.vitality`) are optional with clean defaults in `CampaignDataSchema` so existing campaigns parse cleanly and the `default` campaign can showcase custom extensions without regressions.
+  - Regenerate `docs/SSOT_*.md` via `bun scripts/map-codebase.ts`, update `docs/dnd35e/corpus/catalogue/audit/console-gaps/*.jsonl`, re-merge `gaps-console.jsonl`, and re-run `validate-audit-catalogue.ts` + full 8-stage `./verify.sh` after code lands.
 
 ---
 
 ## 6. Authentic Live-Pipeline Test Strategy
-1. **Pure Logic Tests (`tests/editor/editor_ux_overhaul.test.ts`):**
-   - `buildDefaultCampaignRecord`: generates schema-valid defaults across representative categories (`schedules`, `deities`, `dialogues`, `entities`, `items`, `lawProfiles`, `crops`).
-   - `buildCommandPaletteItems` & `filterCommandPaletteItems`: finds records, tags, workbenches, and validation issues on real `shroudgarde` campaign.
-   - `buildValidationQuickFixes`: produces valid RFC 6902 patches for broken entity/item/deity refs, unregistered tags, invalid `startingAreaId`, and invalid `deletedRecords`; applying fixes via `CampaignEditor.applyOperations` resolves the validation error and cleanly undoes via `controller.undo()`.
-   - `computeLayeredTopologyLayout`: handles branching trees, cycles, and unreachable nodes deterministically.
-2. **Preact UI Integration Tests (`tests/ui/editor_ux_overhaul_ui.test.tsx` + `tests/ui/campaign_editor.test.tsx`):**
-   - `Ctrl+K` opens `<CommandPaletteModal />`, filters on real `shroudgarde` data, and `Enter` navigates to the selected record/workbench.
-   - `<ValidationDock />` filters by severity and executes a 1-click Quick Fix mutating the real `CampaignEditor` document.
-   - Inline `+ New` button on a `zRef(..., { inlineCreateTarget })` field opens `<InlineReferenceDrawer />`, saves a brand-new record, binds the parent field in **one atomic undo step**, and `controller.undo()` reverts both cleanly.
-   - Micro-widgets render and interact cleanly: `<Schedule24hStripWidget />` (including wrap-around `22..6`), `<UtilityCurveSvgWidget />` (matching `evaluateResponseCurve`), `<TagChipsField />` (autocomplete add + remove), and `<TopologyGraphSvg />` inside `DialogueEditor` / `Quest` / `Scheme`.
-   - All 3 Compound Workbenches (`NpcWorkbench`, `SettlementWorkbench`, `DeityLawWorkbench`) mount under `🛠️ Workbenches`, project linked `shroudgarde` records, and mutate real document fields.
-   - Playtest-to-Editor bridge: inspecting a real spawned `shroudgarde` NPC populates `InspectTooltipDTO.entityTemplateId`, renders `"Edit in Editor"` in `<TacticalScannerCard />` strictly when `editor_playtest_active === 'true'`, and clicking it rehydrates `editorStore` into `UIMode.Editor` focused on that NPC.
-   - `EditorToolbar` Base Campaign selector updates `manifest.baseCampaignId` and `"Export Mod Patch"` invokes `exportModPatchZipWorkspace()`.
+
+Every verification test written for Wave 219A obeys `AGENTS.md`:
+1. **Real Campaign & Bootstrap Pipelines:** Load `default` (or validated campaign fixtures parsed through `CampaignDataSchema`) via `startNewGame` / `initializeCampaignWorldEntities` rather than constructing minimal mock `GameState` literals unless testing an isolated pure-math helper (e.g., `toFormPath`, topological sort).
+2. **Real Intent & Turn Execution:** Execute custom farming/husbandry verbs via `processApplyIntent`, divine prayers/wrath via altar `ApplyIntent`, item budgets via `processUseItemIntent` + `advanceWorldTimeBulk`, dying/bleed via damage -> `processDeathSystem` -> save/load round-trip, and swaps via `displaceEntitiesTransaction`.
+3. **Zero Silent No-Ops:** Assert explicit rejection messages/errors on unknown gambit IDs, non-clergy rite callers, unsupported religious consequences, over-budget item activations, blocked multi-entity swaps, and unversioned chunk/archive envelopes.
 
 ---
 
 ## 7. Task-Specific Planning Considerations *(Self-Extending)*
 
-- [x] **1. Scratch Controller Isolation Inside `<InlineReferenceDrawer />`:** While the author fills out a new Schedule or Deity in the slide-over drawer, edits MUST NOT push intermediate patches onto the main `CampaignEditor` undo stack. Using a lightweight local `CampaignEditor` scratch document and committing `[add target, update parentField]` on Save guarantees clean 1-step Undo and zero dirty state on Cancel/Escape!
-- [x] **2. Entity Template ID Provenance on Spawned Actors:** Need to verify how `ecs_spawner.ts` stores template ID on spawned entities (e.g., `Identity.templateId` or `EntityTemplateId` component or `Renderable` metadata) before wiring `inspect_tooltip.ts` so `entityTemplateId` works for both static placed NPCs and M215 promoted cohort NPCs!
-- [x] **3. Command Palette Keyboard Scope & Focus Trapping:** While `CommandPaletteModal` is open, `ArrowUp`/`ArrowDown`/`Enter` must navigate palette results rather than sidebar/map, and `Escape` must close only the palette (handled cleanly inside `EditorShell`'s LIFO `onEscape` and the modal's input `onKeyDown`).
-- [x] **4. `EditorSidebar` Visibility for Workbenches:** Because `workbench_npc`, `workbench_settlement`, and `workbench_deity_law` declare `panelType: 'custom'`, `EditorSidebar` already hides automatically (`tab?.panelType === 'dictionary'`), letting each Workbench own its full split layout without double sidebars!
-- [x] **5. Zero Keybind Collisions Across `modern` and `classic_vi`:** `Ctrl+K` and `Ctrl+\`` live strictly in `'editor'` scope (never colliding with gameplay `k`), and `Shift+F2` is unused across both presets (`F1` Help, `F2` Editor Playtest, `F6` HUD Focus).
+1. **P1 — Backward-Compatible Mirror Sync for `SettlementSiteState` Legacy Role Arrays:**  
+   `SettlementSiteState` currently has `assignedShopkeeperIds` and `assignedInnkeeperIds`. Removing them outright breaks existing saves and settlement/economy callers in M218 tests. *Resolution:* Keep both fields as projected mirrors synchronized from `assignedRoles['shopkeeper']` and `assignedRoles['innkeeper']` whenever `assignSettlementRole` or `pruneDeadActorFromColonyRoles` updates roles, and read `assignedRoles` with fallback merge `[...assignedRoles[roleId], ...legacyArray]` cleanly during load/query.
+2. **P2 — Avoiding Global Trigger Order Non-Determinism (`dependsOnTriggerIds` Cycles):**  
+   If a modder authors cyclic `dependsOnTriggerIds` (`T1 -> T2 -> T1`), topological sorting inside `processGlobalTriggers` would hang or drop triggers. *Resolution:* Detect trigger dependency cycles at campaign validation (`trigger.validator.ts`) as hard errors AND use bounded Kahn topological sort in runtime that falls back deterministically to trigger key sort order if malformed data slips past.
+3. **P3 — Protecting `ProcessDeathSystem` From Re-Entrant Double-Kill / Double-Archive:**  
+   When an actor enters `vitalityState: 'dying'`, bleed ticks or ongoing hazards can deal damage while already at `<= 0 HP`. *Resolution:* Guard `processDeathSystem` so `DeathComponent` / `vitalityState: 'dead'` processes once per entity ID, firing enriched `EntityDiedEvent`, XP, corpse creation, and archival strictly once before `removeEntity`.
+4. **P4 — Headless DOM Reliability for Batch 16 UI Tests:**  
+   Bun runs headless without a full browser by default; UI widget tests (`CompactStashWidget`, `ItemInspectPopover`, `ConsoleDossierView`, `ToastHost`, `session_dom`) must work reliably under the repo's existing DOM test setup (`happy-dom` / `jsdom` helper already used by `tests/ui/`). *Resolution:* Inspect existing `tests/ui/` harness setup before writing Track E UI tests so all 15 UI/input suites run fast and cleanly inside `./verify.sh`.
 
 ---
 
-## Planning Checklist Status
-- [x] Re-Evaluated Generalizations Against Concrete Design
-- [x] SPOC & Reuse Table
-- [x] Declarative Purity & Canonical Schema Audit
-- [x] Cascading Effects & Dependency Check
-- [x] Authentic Live-Pipeline Test Strategy
-- [x] Task-Specific Planning Considerations (5 items)
+## Plan Phase Gate Checklist
+- [x] **Re-Evaluate Generalizations Against Concrete Design** completed with explicit Reuse Contracts & Non-Goals.
+- [x] **SPOC & Reuse Table** completed, scheduling Step 1 helpers (`vocabulary_registry`, `consequence_executor`, `clergy_rites`) and mapping Old-Brain Eviction.
+- [x] **Declarative Purity & Canonical Schema Audit** passed across all 24 implementation gaps.
+- [x] **Cascading Effects & Dependency Check** mapped (`lint:arch`, save compatibility, editor/validator parity, SSOT updates).
+- [x] **Authentic Live-Pipeline Test Strategy** defined across all `43` Batch 16 test gaps + Track A–D integration tests.
+- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (4 concrete implementation traps resolved).

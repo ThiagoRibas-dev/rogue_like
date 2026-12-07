@@ -637,7 +637,8 @@ export const DeityDefinitionSchema = z
     /** Cooldown-gated prayer interventions executing standard Console `ConsequenceAction[]`. */
     prayerInterventions: z
       .object({
-        cooldownTurns: z.number().int().positive().default(200),
+        cooldownTurns: z.number().int().nonnegative().default(200),
+        nonlethalRebuke: z.boolean().default(true),
         favoredAid: z.array(ConsequenceActionSchema).default([]),
         chosenAid: z.array(ConsequenceActionSchema).default([]),
         anathemaRebuke: z.array(ConsequenceActionSchema).default([])
@@ -647,7 +648,7 @@ export const DeityDefinitionSchema = z
     /** Apostasy & shrine-desecration wrath executing standard Console `ConsequenceAction[]`. */
     apostasyWrath: z
       .object({
-        durationTurns: z.number().int().positive().default(100),
+        durationTurns: z.number().int().nonnegative().default(100),
         penanceDebtAdded: z.number().int().nonnegative().optional(),
         consequences: z.array(ConsequenceActionSchema).default([])
       })

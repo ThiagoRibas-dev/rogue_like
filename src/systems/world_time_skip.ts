@@ -28,6 +28,7 @@ import { processDamageSystem } from './damage.system.ts';
 import { processDeathSystem } from './death.system.ts';
 import { advanceFieldsByTurns } from './field.system.ts';
 import { cullStaleAndConfirmedRumors, processRumorPropagationEvents, tickPendingRumors } from './gossip.system.ts';
+import { processNaturalHealingAndBleedTick } from './healing.system.ts';
 import { processHungerTick } from './hunger.system.ts';
 import { processKnowledgePropagationEvents, tickPendingKnowledge } from './knowledge.system.ts';
 import { advanceActorLightEmittersByTurns } from './light_emitter.system.ts';
@@ -66,6 +67,7 @@ export interface ActorElapsedTimeResult {
 function hasActivePerTurnLocalHazard(state: GameState): boolean {
   for (const entityId of state.entities) {
     if (hasPerTurnStatusActivity(state, entityId)) return true;
+    if (getComponent(state, entityId, ComponentType.Wound) !== undefined) return true;
     if (getComponent(state, entityId, ComponentType.Breath) !== undefined) return true;
     if (getComponent(state, entityId, ComponentType.Field) !== undefined) return true;
   }
@@ -75,6 +77,7 @@ function hasActivePerTurnLocalHazard(state: GameState): boolean {
 /**
  * Advances all local domain-owned elapsed-time resolvers across `turnsElapsed` turns:
  * - Actor status primary/secondary elapsed stages (`advanceActorStatusEffectsByTurns`)
+ * - Actor natural healing & ongoing bleed wounds (`processNaturalHealingAndBleedTick`)
  * - Actor breath/submersion countdown & drowning (`advanceActorBreathByTurns`)
  * - Light emitter fuel countdown & burnout (`advanceActorLightEmittersByTurns`)
  * - AI acoustic alertness decay (`advanceAIAlertnessDecayByTurns`)
@@ -97,10 +100,17 @@ export function advanceLocalElapsedTimeByTurns(
   if (turnsElapsed <= 0) return state;
   let nextState = state;
   const entitySnapshot = [...nextState.entities];
+  const hasRuleNaturalHealing = (nextState.campaign.rules.vitality?.naturalHealingPerRound ?? 0) > 0;
 
   for (const entityId of entitySnapshot) {
     if (getComponent(nextState, entityId, ComponentType.StatusEffects) !== undefined) {
       nextState = advanceActorStatusEffectsByTurns(nextState, entityId, turnsElapsed);
+    }
+    if (
+      getComponent(nextState, entityId, ComponentType.Wound) !== undefined ||
+      (hasRuleNaturalHealing && getComponent(nextState, entityId, ComponentType.Fighter) !== undefined)
+    ) {
+      nextState = processNaturalHealingAndBleedTick(nextState, entityId, turnsElapsed);
     }
     if (getComponent(nextState, entityId, ComponentType.Breath) !== undefined) {
       nextState = advanceActorBreathByTurns(nextState, entityId, turnsElapsed);

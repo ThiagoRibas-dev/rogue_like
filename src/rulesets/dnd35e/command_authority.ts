@@ -5,7 +5,10 @@
 
 import { CanonicalMoodTier, RelationshipAxisKey } from '../../constants/personality.constants.ts';
 import { getComponent } from '../../core/ecs/ecs_core.ts';
-import { evaluateCommandAuthorityMatrix } from '../../systems/companion_commands.system.ts';
+import {
+  evaluateCommandAuthorityMatrix,
+  resolveEffectiveCommandAuthorityMatrix
+} from '../../systems/companion_commands.system.ts';
 import { classifyMoodTier } from '../../systems/psychology/thoughts.system.ts';
 import { getDirectedSocialEdge } from '../../systems/social/social_graph.system.ts';
 import type {
@@ -168,7 +171,8 @@ export function resolveDnD35eCommandAuthorityProfile(
     currentTurn: state.globalTurn ?? 0
   };
 
-  return evaluateCommandAuthorityMatrix(facts, DND35E_COMMAND_AUTHORITY_MATRIX);
+  const matrix = resolveEffectiveCommandAuthorityMatrix(DND35E_COMMAND_AUTHORITY_MATRIX, state.campaign);
+  return evaluateCommandAuthorityMatrix(facts, matrix);
 }
 
 /**

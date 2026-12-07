@@ -1,3 +1,4 @@
+import { CURRENT_ARCHIVE_SCHEMA_VERSION, MIN_SUPPORTED_ARCHIVE_SCHEMA_VERSION } from '../constants/save.constants.ts';
 import {
   ARCHIVABLE_ACTOR_TAGS,
   DEFAULT_RESURRECTION_HP_RATIO,
@@ -64,16 +65,82 @@ const DEFAULT_MORTAL_DEATH_DISPOSITION: ActorDeathDispositionResult = {
   spawnsCorpse: true
 };
 
-/** Components omitted from archived snapshots because they are transient or bound to a past tile/death event. */
-const TRANSIENT_EXCLUDED_COMPONENTS: ReadonlySet<string> = new Set<string>([
-  ComponentType.Position,
-  ComponentType.Death,
-  ComponentType.Damage,
-  ComponentType.Field,
-  ComponentType.Shop,
-  ComponentType.Corpse,
-  ComponentType.StatusEffects
-]);
+/** Archival disposition applied to each ECS component type when building a deceased actor snapshot. */
+export type ComponentArchivePolicyAction = 'archive' | 'omit_transient' | 'strip_transient';
+
+/**
+ * Compile-time exhaustive policy mapping every `ComponentType` to its archival disposition
+ * (`archive` full component, `omit_transient` world/tile-bound transient data, or `strip_transient` prune subfields).
+ */
+export const COMPONENT_ARCHIVE_POLICY = {
+  [ComponentType.Position]: 'omit_transient',
+  [ComponentType.Renderable]: 'archive',
+  [ComponentType.Coating]: 'archive',
+  [ComponentType.Player]: 'archive',
+  [ComponentType.Actor]: 'archive',
+  [ComponentType.Interactable]: 'archive',
+  [ComponentType.GodMode]: 'archive',
+  [ComponentType.Fighter]: 'archive',
+  [ComponentType.AI]: 'strip_transient',
+  [ComponentType.Item]: 'archive',
+  [ComponentType.Inventory]: 'strip_transient',
+  [ComponentType.Equipment]: 'strip_transient',
+  [ComponentType.StatusEffects]: 'omit_transient',
+  [ComponentType.Faction]: 'archive',
+  [ComponentType.Hunger]: 'archive',
+  [ComponentType.Trap]: 'archive',
+  [ComponentType.Tags]: 'archive',
+  [ComponentType.Traits]: 'archive',
+  [ComponentType.Portal]: 'archive',
+  [ComponentType.EdgeTransition]: 'archive',
+  [ComponentType.Persistent]: 'archive',
+  [ComponentType.Memory]: 'strip_transient',
+  [ComponentType.QuestLog]: 'archive',
+  [ComponentType.Template]: 'archive',
+  [ComponentType.Damage]: 'omit_transient',
+  [ComponentType.Death]: 'omit_transient',
+  [ComponentType.Scheme]: 'archive',
+  [ComponentType.Agreement]: 'archive',
+  [ComponentType.Clue]: 'archive',
+  [ComponentType.Lock]: 'archive',
+  [ComponentType.Field]: 'omit_transient',
+  [ComponentType.Dialogue]: 'archive',
+  [ComponentType.Attitude]: 'archive',
+  [ComponentType.Identity]: 'archive',
+  [ComponentType.Chronicle]: 'archive',
+  [ComponentType.Shop]: 'omit_transient',
+  [ComponentType.Services]: 'archive',
+  [ComponentType.Nemesis]: 'archive',
+  [ComponentType.InteractionScore]: 'archive',
+  [ComponentType.DirectorBudget]: 'archive',
+  [ComponentType.RulesetData]: 'archive',
+  [ComponentType.PropertyOverlay]: 'archive',
+  [ComponentType.ControllerLink]: 'archive',
+  [ComponentType.ResourcePool]: 'archive',
+  [ComponentType.TacticalDoctrine]: 'archive',
+  [ComponentType.Crossing]: 'archive',
+  [ComponentType.Breath]: 'archive',
+  [ComponentType.LightEmitter]: 'archive',
+  [ComponentType.Structural]: 'archive',
+  [ComponentType.Corpse]: 'omit_transient',
+  [ComponentType.Religion]: 'archive',
+  [ComponentType.IdentityMask]: 'archive',
+  [ComponentType.Needs]: 'archive',
+  [ComponentType.LaborProfile]: 'archive',
+  [ComponentType.TacticalDeck]: 'archive',
+  [ComponentType.DelayedDamageBuffer]: 'archive',
+  [ComponentType.PointAllocation]: 'archive',
+  [ComponentType.InvariantTrack]: 'archive',
+  [ComponentType.Preferences]: 'archive',
+  [ComponentType.Schedule]: 'archive',
+  [ComponentType.SocialGraph]: 'strip_transient',
+  [ComponentType.Husbandry]: 'archive',
+  [ComponentType.LifeCycle]: 'archive',
+  [ComponentType.Ambition]: 'archive',
+  [ComponentType.ItemLegacy]: 'archive',
+  [ComponentType.CohortOrigin]: 'archive',
+  [ComponentType.Wound]: 'archive'
+} as const satisfies Readonly<Record<ComponentType, ComponentArchivePolicyAction>>;
 
 /**
  * Resolves the canonical death disposition, afterlife routing, corpse-spawning, and resurrection eligibility
@@ -142,8 +209,14 @@ function sanitizeArchivedComponentRecord(
   turnsPerDay: number
 ): Readonly<Record<string, Component>> {
   const stripped: Record<string, Component> = {};
+  const policyMap: Readonly<Record<string, ComponentArchivePolicyAction>> = COMPONENT_ARCHIVE_POLICY;
   for (const [key, comp] of Object.entries(comps)) {
-    if (TRANSIENT_EXCLUDED_COMPONENTS.has(key)) continue;
+    const policy = policyMap[key] ?? 'archive';
+    if (policy === 'omit_transient') continue;
+    if (policy !== 'strip_transient') {
+      stripped[key] = comp;
+      continue;
+    }
 
     if (key === ComponentType.Inventory) {
       const inv = comp as InventoryComponent;
@@ -246,6 +319,7 @@ export function archiveDeceasedActor(
   const archivedComponents = buildStrippedDeceasedSnapshot(state, victimId);
 
   const record: DeceasedActorArchiveRecord = {
+    archiveSchemaVersion: CURRENT_ARCHIVE_SCHEMA_VERSION,
     entityId: victimId,
     displayName,
     ...(templateId !== undefined ? { templateId } : {}),
@@ -313,11 +387,34 @@ export function restoreDeceasedActorToWorld(
   if (state.entities.includes(entityId) || state.components.has(entityId)) {
     return { state, restored: false, reason: `${record.displayName} is already alive in the active area.` };
   }
+  const archiveVersion =
+    typeof record.archiveSchemaVersion === 'number' && Number.isFinite(record.archiveSchemaVersion)
+      ? record.archiveSchemaVersion
+      : 0;
+  if (archiveVersion < MIN_SUPPORTED_ARCHIVE_SCHEMA_VERSION || archiveVersion > CURRENT_ARCHIVE_SCHEMA_VERSION) {
+    return {
+      state,
+      restored: false,
+      reason: `Incompatible deceased archive schema version v${archiveVersion} for ${record.displayName}; expected v${CURRENT_ARCHIVE_SCHEMA_VERSION}.`
+    };
+  }
   if (!record.resurrectable && options?.bypassResurrectableCheck !== true) {
     return {
       state,
       restored: false,
       reason: `${record.displayName} cannot be restored (${record.disposition}).`
+    };
+  }
+
+  const archivedFighter = record.archivedComponents[ComponentType.Fighter] as FighterComponent | undefined;
+  if (
+    archivedFighter !== undefined &&
+    (!Number.isFinite(archivedFighter.maxHp) || archivedFighter.maxHp <= 0 || !Number.isFinite(archivedFighter.hp))
+  ) {
+    return {
+      state,
+      restored: false,
+      reason: `Cannot restore ${record.displayName}: Fighter component has invalid HP bounds.`
     };
   }
 

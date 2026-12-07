@@ -1,8 +1,7 @@
 import * as ROT from 'rot-js';
 import type { CampaignData } from '../types/campaign.types.ts';
-import { type GameState, UIMode, EngineMode } from '../types/game-state.types.ts';
-import { DEFAULT_ZOOM_LEVEL, RESIZE_DEBOUNCE_MS } from '../constants/display.constants.ts';
-import { DEFAULT_GLOBAL_DRAMA_BUDGET } from '../constants/pacing.constants.ts';
+import { type GameState, UIMode } from '../types/game-state.types.ts';
+import { RESIZE_DEBOUNCE_MS } from '../constants/display.constants.ts';
 import type { CampaignEditor } from '../editor/campaign_editor.ts';
 import { setGameState, onStateChange, getGameState } from './game-loop.ts';
 import { inputScopeManager } from './input/input_scope_manager.ts';
@@ -13,6 +12,7 @@ import { renderPresenterFrame, invalidateViewportSnapshot } from '../rendering/p
 import { recordEarlyReturn, recordPresenterFrame } from '../rendering/render_debug.ts';
 import { flushPendingSave } from './persistence_service.ts';
 import { syncDisplayLayout, configureDisplayForCampaign, syncFogOverlayCanvas } from '../rendering/display.ts';
+import { createFreshGameState } from './bootstrap/world_entities_bootstrap.ts';
 import { bindDOMControls, refreshRulesetList, refreshCampaignList } from './session/session_dom.ts';
 
 // Re-export DOM and settings helpers
@@ -21,69 +21,27 @@ export * from './session/session_settings.ts';
 
 let lastKnownState: GameState | null = null;
 
+/** Injectable scheduling/clock seam for `startGlobalPresenterLoop` (`M219`). */
+export interface PresenterLoopOptions {
+  readonly scheduleFrame?: ((callback: () => void) => void) | undefined;
+  readonly now?: (() => number) | undefined;
+}
+
+/** Injectable lifecycle hooks for headless `initSession` verification (`M219`). */
+export interface InitSessionOptions extends PresenterLoopOptions {
+  readonly attachInput?: ((getState: () => GameState) => (() => void) | void) | undefined;
+  readonly flushSave?: (() => void) | undefined;
+}
+
 /**
- * Creates the initial default GameState in MainMenu mode.
+ * Creates the initial default GameState in MainMenu mode via `createFreshGameState`.
  */
 export function createInitialMenuState(campaignId: string, campaign: CampaignData): GameState {
-  return {
+  return createFreshGameState({
     campaignId,
     campaign,
-    entities: [],
-    components: new Map(),
-    map: { width: campaign.rules.map.width, height: campaign.rules.map.height, tiles: [] },
-    nextEntityId: 1,
-    nextItemInstanceId: 1,
-    nextQuestId: 1,
-    dynamicQuests: {},
-    messages: [],
-    events: [],
-    currentAreaId: campaign.rules.map.startingAreaId,
-    areas: new Map(),
-    persistentEntities: new Map(),
-    spatialIndex: new Map(),
-    isGameOver: false,
-    uiMode: UIMode.MainMenu,
-    identifiedItems: new Set(),
-    itemUnidentifiedNames: new Map(),
-    engineMode: EngineMode.TurnBased,
-    visualEffects: [],
-    rtwpState: { paused: false, speedMultiplier: 1 },
-    isRotated: false,
-    is3D: false,
-    zoomLevel: DEFAULT_ZOOM_LEVEL,
-    fovNeedsUpdate: true,
-    cachedFov: new Set(),
-    playerCommandQueue: [],
-    activeRooms: [],
-    lastSpawnTurn: 0,
-    pendingKnowledge: [],
-    pendingRumors: [],
-    pendingRivalries: [],
-    factionEntityIds: {},
-    areaEntityIds: {},
-    investigation: {
-      knownActors: [],
-      exposedAgreements: [],
-      lastClueTurn: 0
-    },
-    historicalLedger: [],
-    nemesisSlots: {},
-    vacancyTurns: {},
-    globalTurn: 0,
-    lastCheatDeathTurn: -9999,
-    dramaTracker: {
-      globalBudget: DEFAULT_GLOBAL_DRAMA_BUDGET,
-      domainBudgets: {},
-      activeCooldowns: {},
-      lastMajorEventTurn: 0
-    },
-    telemetry: {
-      playerDeaths: 0,
-      damageTaken: 0,
-      resourcesConsumed: 0,
-      questsCompleted: 0
-    }
-  };
+    uiMode: UIMode.MainMenu
+  });
 }
 
 /**
@@ -92,7 +50,8 @@ export function createInitialMenuState(campaignId: string, campaign: CampaignDat
 export function bindStateSubscription(display: ROT.Display, _globalCampaignEditor: CampaignEditor): void {
   onStateChange((newState: GameState) => {
     if (lastKnownState && newState.campaignId !== lastKnownState.campaignId) {
-      const basePath = `${import.meta.env.BASE_URL}data/campaigns/${newState.campaignId}`;
+      const basePrefix = import.meta.env?.BASE_URL ?? '/';
+      const basePath = `${basePrefix}data/campaigns/${newState.campaignId}`;
       configureDisplayForCampaign(display, newState.campaign, basePath)
         .then(() => {
           syncFogOverlayCanvas(newState.campaign);
@@ -114,15 +73,25 @@ export function bindStateSubscription(display: ROT.Display, _globalCampaignEdito
 
 /**
  * Starts the unified 60Hz presentation loop, rendering dirty domains and pruning expired VFX.
+ * Returns a stop callback cancelling subsequent frame scheduling.
  */
-export function startGlobalPresenterLoop(display: ROT.Display, globalCampaignEditor: CampaignEditor): void {
+export function startGlobalPresenterLoop(
+  display: ROT.Display,
+  globalCampaignEditor: CampaignEditor,
+  options?: PresenterLoopOptions
+): () => void {
+  let stopped = false;
+  const schedule = options?.scheduleFrame ?? ((cb: () => void): void => void requestAnimationFrame(cb));
+  const nowFn = options?.now ?? ((): number => performance.now());
+
   function presenterLoop(): void {
-    requestAnimationFrame(presenterLoop);
+    if (stopped) return;
+    schedule(presenterLoop);
     const currentState = getGameState();
     if (!currentState) return;
 
     // Check transient visual effect expiration without triggering full persistence cascades
-    const now = performance.now();
+    const now = nowFn();
     if (currentState.visualEffects.some((e) => now > e.expiresAt)) {
       const nextEffects = currentState.visualEffects.filter((e) => now <= e.expiresAt);
       setGameState({ ...currentState, visualEffects: nextEffects });
@@ -140,7 +109,10 @@ export function startGlobalPresenterLoop(display: ROT.Display, globalCampaignEdi
     renderPresenterFrame(display, currentState, globalCampaignEditor, dirtyDomains);
   }
 
-  requestAnimationFrame(presenterLoop);
+  schedule(presenterLoop);
+  return (): void => {
+    stopped = true;
+  };
 }
 
 /**
@@ -162,8 +134,14 @@ export function applyViewportResize(display: ROT.Display, state: GameState): voi
 
 /**
  * Initializes the full presentation and session lifecycle.
+ * Returns a cleanup callback detaching window listeners and stopping the presenter loop.
  */
-export function initSession(display: ROT.Display, globalCampaignEditor: CampaignEditor, initialState: GameState): void {
+export function initSession(
+  display: ROT.Display,
+  globalCampaignEditor: CampaignEditor,
+  initialState: GameState,
+  options?: InitSessionOptions
+): () => void {
   lastKnownState = initialState;
   refreshRulesetList();
   refreshCampaignList().catch(console.error);
@@ -171,19 +149,21 @@ export function initSession(display: ROT.Display, globalCampaignEditor: Campaign
   bindCanvasMouseControls(display);
   bindStateSubscription(display, globalCampaignEditor);
 
-  // Hook window beforeunload to flush pending saves
-  window.addEventListener('beforeunload', () => {
-    flushPendingSave();
-  });
+  const flushFn = options?.flushSave ?? flushPendingSave;
+  const onBeforeUnload = (): void => {
+    flushFn();
+  };
+  window.addEventListener('beforeunload', onBeforeUnload);
 
   // Re-layout and fully redraw after a viewport resize (debounced).
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;
-  window.addEventListener('resize', () => {
+  const onResize = (): void => {
     if (resizeTimer !== undefined) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       applyViewportResize(display, getGameState());
     }, RESIZE_DEBOUNCE_MS);
-  });
+  };
+  window.addEventListener('resize', onResize);
 
   // Initialize HUD and pass initial state to loop
   setGameState(initialState);
@@ -192,8 +172,25 @@ export function initSession(display: ROT.Display, globalCampaignEditor: Campaign
   syncDisplayLayout(display, initialState);
 
   // Hook single global scoped keyboard dispatcher
-  inputScopeManager.attachToWindow(getGameState);
+  const inputCleanup = options?.attachInput
+    ? options.attachInput(getGameState)
+    : ((): void => {
+        inputScopeManager.attachToWindow(getGameState);
+      })();
 
   // Start unified 60Hz presenter loop
-  startGlobalPresenterLoop(display, globalCampaignEditor);
+  const stopLoop = startGlobalPresenterLoop(display, globalCampaignEditor, options);
+
+  return (): void => {
+    stopLoop();
+    if (resizeTimer !== undefined) {
+      clearTimeout(resizeTimer);
+      resizeTimer = undefined;
+    }
+    window.removeEventListener('beforeunload', onBeforeUnload);
+    window.removeEventListener('resize', onResize);
+    if (typeof inputCleanup === 'function') {
+      inputCleanup();
+    }
+  };
 }

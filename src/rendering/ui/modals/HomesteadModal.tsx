@@ -42,9 +42,11 @@ import {
   bindResidentHomeBed,
   claimSettlementTreasury,
   collectAreaSettlementResidents,
+  getSettlementAssignedRoleEntityIds,
   listAreaAvailableBeds,
   resolveActorBedQualityMultiplier,
   resolveAreaSettlement,
+  resolveSettlementRoles,
   toggleSettlementPolicy,
   updateResidentJobPriority
 } from '../../../systems/labor/settlement.system.ts';
@@ -94,6 +96,7 @@ function commitHomesteadState(nextState: GameState): void {
 function renderResidentsTab(state: GameState, playerId: EntityId): JSX.Element {
   const residents = collectAreaSettlementResidents(state, state.currentAreaId);
   const settlement = resolveAreaSettlement(state, state.currentAreaId);
+  const roleDefs = Object.values(resolveSettlementRoles(state));
   const beds = listAreaAvailableBeds(state);
   const occupations = Object.values(state.campaign.occupations ?? {});
   const hobbyIdSet = new Set<string>(['stargazing', 'reading', 'whittling', 'music', 'gardening']);
@@ -125,8 +128,6 @@ function renderResidentsTab(state: GameState, playerId: EntityId): JSX.Element {
         const schedule = getComponent(state, resId, ComponentType.Schedule) as ScheduleComponent | undefined;
         const homeBedId = schedule?.boundPlaces['place:home']?.entityId;
         const bedMult = resolveActorBedQualityMultiplier(state, resId);
-        const isShopkeeper = settlement?.assignedShopkeeperIds.includes(resId) ?? false;
-        const isInnkeeper = settlement?.assignedInnkeeperIds.includes(resId) ?? false;
         const gambits = link?.gambits ?? [];
         const tricks = link?.trainedTricks ?? [];
 
@@ -226,30 +227,25 @@ function renderResidentsTab(state: GameState, playerId: EntityId): JSX.Element {
                 </select>
               </label>
 
-              <Button
-                size="sm"
-                variant={isShopkeeper ? 'primary' : 'secondary'}
-                disabled={!auth.canAssignBroadWorkRole}
-                onClick={(): void =>
-                  commitHomesteadState(
-                    assignSettlementRole(state, 'shopkeeper', resId, !isShopkeeper, state.currentAreaId, playerId)
-                  )
-                }
-              >
-                {isShopkeeper ? '✓ Shopkeeper' : 'Assign Shopkeeper'}
-              </Button>
-              <Button
-                size="sm"
-                variant={isInnkeeper ? 'primary' : 'secondary'}
-                disabled={!auth.canAssignBroadWorkRole}
-                onClick={(): void =>
-                  commitHomesteadState(
-                    assignSettlementRole(state, 'innkeeper', resId, !isInnkeeper, state.currentAreaId, playerId)
-                  )
-                }
-              >
-                {isInnkeeper ? '✓ Innkeeper' : 'Assign Innkeeper'}
-              </Button>
+              {roleDefs.map((roleDef) => {
+                const isAssigned = getSettlementAssignedRoleEntityIds(settlement, roleDef.id).includes(resId);
+                const roleLabel = roleDef.dialogueOptionLabel ?? roleDef.label;
+                return (
+                  <Button
+                    key={roleDef.id}
+                    size="sm"
+                    variant={isAssigned ? 'primary' : 'secondary'}
+                    disabled={!auth.canAssignBroadWorkRole}
+                    onClick={(): void =>
+                      commitHomesteadState(
+                        assignSettlementRole(state, roleDef.id, resId, !isAssigned, state.currentAreaId, playerId)
+                      )
+                    }
+                  >
+                    {isAssigned ? `✓ ${roleLabel}` : `Assign ${roleLabel}`}
+                  </Button>
+                );
+              })}
             </div>
 
             {auth.canAssignOccupationAndPriorities && workJobs.length > 0 ? (

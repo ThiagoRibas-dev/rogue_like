@@ -88,3 +88,10 @@ export function togglePath(path: string): boolean {
 export function isPathExpanded(path: string): boolean {
   return expandedPaths.has(path);
 }
+
+/**
+ * Clears all tracked validation accordion expansion paths (called by `editorStore.reset()`).
+ */
+export function resetValidationNavigatorState(): void {
+  expandedPaths.clear();
+}

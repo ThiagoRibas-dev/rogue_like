@@ -58,7 +58,14 @@ export type EditorReferenceKind =
   | 'demographicProfile'
   | 'skill'
   | 'identityTable'
-  | 'personalityTable';
+  | 'personalityTable'
+  | 'triggerPredicate'
+  | 'triggerConsequence'
+  | 'commandDomain'
+  | 'farmingVerb'
+  | 'husbandryVerb'
+  | 'settlementRole'
+  | 'stanceGroup';
 
 /**
  * Specialized UI widget hints rendered inline inside `ZodFormRenderer` / `ZodPrimitiveField`.
@@ -143,7 +150,14 @@ export const CATEGORY_TO_EDITOR_REFERENCE: Readonly<Record<string, EditorReferen
   ambitions: 'ambition',
   endConditions: 'endCondition',
   nemesisHierarchies: 'nemesisHierarchy',
-  rumorPropagation: 'rumor'
+  rumorPropagation: 'rumor',
+  triggerPredicates: 'triggerPredicate',
+  triggerConsequences: 'triggerConsequence',
+  commandDomains: 'commandDomain',
+  farmingVerbs: 'farmingVerb',
+  husbandryVerbs: 'husbandryVerb',
+  settlementRoles: 'settlementRole',
+  stanceGroups: 'stanceGroup'
 } as const;
 
 /**
@@ -196,7 +210,14 @@ export const EDITOR_REFERENCE_TO_CATEGORY: Readonly<Partial<Record<EditorReferen
   settlementCategory: 'settlementCategories',
   demographicProfile: 'demographicProfiles',
   identityTable: 'identityGeneration',
-  personalityTable: 'personalityGeneration'
+  personalityTable: 'personalityGeneration',
+  triggerPredicate: 'triggerPredicates',
+  triggerConsequence: 'triggerConsequences',
+  commandDomain: 'commandDomains',
+  farmingVerb: 'farmingVerbs',
+  husbandryVerb: 'husbandryVerbs',
+  settlementRole: 'settlementRoles',
+  stanceGroup: 'stanceGroups'
 } as const;
 
 /**

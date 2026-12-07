@@ -29,9 +29,33 @@ const SORT_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: 'weight_asc', label: 'Weight ↑' }
 ];
 
+/** Projected display strings for `<CompactStashWidget />` weight and currency meters (`M219`). */
+export interface StashDisplayMetrics {
+  readonly weightSummaryLabel: string;
+  readonly currencySummaryLabel: string;
+}
+
+/**
+ * Shared formatter projecting inventory weight and currency strings directly from `ConsoleInventoryData`.
+ *
+ * @param data Inventory display model.
+ * @returns Pre-formatted weight and currency labels.
+ */
+export function formatInventoryStashMetrics(
+  data: Pick<ConsoleInventoryData, 'currentWeightLbs' | 'maxWeightLbs' | 'goldCurrency' | 'currencyFormatted'>
+): StashDisplayMetrics {
+  const currencyValue = data.currencyFormatted ?? data.goldCurrency.toLocaleString();
+  return {
+    weightSummaryLabel: `Carried: ${data.currentWeightLbs.toFixed(1)} / ${data.maxWeightLbs.toFixed(1)} lbs`,
+    currencySummaryLabel: `${currencyValue} 🪙`
+  };
+}
+
 /** Props for `<CompactStashWidget />`. */
 export interface CompactStashWidgetProps {
   readonly data: ConsoleInventoryData;
+  readonly activeCellIndex?: number | undefined;
+  readonly onActiveCellIndexChange?: ((nextIndex: number) => void) | undefined;
   readonly onEquipItem?: ((itemId: string, slotId: string, item?: UIInventoryItem) => void) | undefined;
   readonly onUseItem?: ((itemId: string, item?: UIInventoryItem) => void) | undefined;
   readonly onDropItem?: ((itemId: string, item?: UIInventoryItem) => void) | undefined;
@@ -45,6 +69,8 @@ export interface CompactStashWidgetProps {
  */
 export function CompactStashWidget({
   data,
+  activeCellIndex,
+  onActiveCellIndexChange,
   onEquipItem,
   onUseItem,
   onDropItem,
@@ -53,6 +79,8 @@ export function CompactStashWidget({
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('slot_asc');
   const [focusedItem, setFocusedItem] = useState<UIInventoryItem | null>(null);
+  const [internalCellIndex, setInternalCellIndex] = useState<number>(0);
+  const resolvedCellIndex = activeCellIndex ?? internalCellIndex;
 
   const filtered = useMemo(() => {
     return data.stashItems
@@ -92,10 +120,10 @@ export function CompactStashWidget({
     }
   };
 
-  const currencyLabel = data.currencyFormatted ?? data.goldCurrency.toLocaleString();
+  const metrics = formatInventoryStashMetrics(data);
 
   return (
-    <div className="ui-stash" aria-label="Backpack and Shared Stash">
+    <div className="ui-stash" aria-label="Backpack and Shared Stash" data-active-cell-index={resolvedCellIndex}>
       <div className="ui-stash-toolbar">
         <div className="ui-stash-filters" role="group" aria-label="Item category filter">
           {CATEGORY_OPTIONS.map(([catId, icon, label]) => (
@@ -117,6 +145,13 @@ export function CompactStashWidget({
         items={paddedCells}
         columns={COMPACT_STASH_COLS}
         ariaLabel="Backpack item grid"
+        activeIndex={resolvedCellIndex}
+        onActiveIndexChange={(nextIdx): void => {
+          if (activeCellIndex === undefined) {
+            setInternalCellIndex(nextIdx);
+          }
+          onActiveCellIndexChange?.(nextIdx);
+        }}
         getKey={(item, idx): string => (item ? `${item.id}_${idx}` : `empty_${idx}`)}
         onFocusItem={(item): void => setFocusedItem(item)}
         onActivate={(item): void => {
@@ -197,8 +232,8 @@ export function CompactStashWidget({
       ) : null}
 
       <div className="ui-stash-footer">
-        <span>{`Carried: ${data.currentWeightLbs.toFixed(1)} / ${data.maxWeightLbs.toFixed(1)} lbs`}</span>
-        <span style={{ color: 'var(--ui-accent-primary)', fontWeight: 700 }}>{`${currencyLabel} 🪙`}</span>
+        <span>{metrics.weightSummaryLabel}</span>
+        <span style={{ color: 'var(--ui-accent-primary)', fontWeight: 700 }}>{metrics.currencySummaryLabel}</span>
       </div>
     </div>
   );

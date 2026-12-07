@@ -42,16 +42,16 @@ import { isActorJuvenileByLifeCycle } from './lifecycle/age_stage.system.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 import { resolveNoticeBoardJobsForArea } from './procedural-quest.system.ts';
 import { processQuestEvent } from './quest.system.ts';
-import { classifyDeityFavorTier, resolveDeityDefinition } from './religion.system.ts';
+import { classifyDeityFavorTier } from './religion.system.ts';
+import { canActorOfficiateRite } from './religion/clergy_rites.ts';
 import { isBeastOrNonVerbalCreature } from './social/exclusivity.ts';
-import { composeProceduralDialogueLine, isActorClergy } from './social/procedural_dialogue.ts';
+import { composeProceduralDialogueLine } from './social/procedural_dialogue.ts';
 import { getKnownUnexposedSecretsAbout, getStrongestUsableHook } from './social/secrets_hooks.system.ts';
 import {
   evaluateSocialActionAvailability,
   getGiftableInventoryItems,
   resolveSocialActions
 } from './social/social_action_executor.ts';
-import { evaluateDeityRelationPolarity } from './social/tag_affinity.ts';
 import { shouldSkipTurn } from './status-effect.system.ts';
 import { getEffectiveWorldClockConfig, getTurnsPerDay } from './world_clock.system.ts';
 
@@ -151,10 +151,7 @@ function canOfferClergyAtonementCounsel(
   listenerId: EntityId,
   npcEntityId: EntityId
 ): boolean {
-  if (!isActorClergy(state, npcEntityId)) return false;
   const listenerReligion = getComponent(state, listenerId, ComponentType.Religion) as ReligionComponent | undefined;
-  const npcReligion = getComponent(state, npcEntityId, ComponentType.Religion) as ReligionComponent | undefined;
-
   const hasViolatedAtoneableTrack = getActorInvariantTracks(state, listenerId).some(
     (t) => t.status === 'violated' && t.atoneable
   );
@@ -166,15 +163,7 @@ function canOfferClergyAtonementCounsel(
     return false;
   }
 
-  if (!listenerReligion?.deityOrPatronId || !npcReligion?.deityOrPatronId) {
-    return true;
-  }
-  if (listenerReligion.deityOrPatronId === npcReligion.deityOrPatronId) {
-    return true;
-  }
-  const npcDeity = resolveDeityDefinition(state, npcReligion.deityOrPatronId);
-  if (!npcDeity) return false;
-  return evaluateDeityRelationPolarity(npcDeity, [`deity:${listenerReligion.deityOrPatronId}`]).polarity === 'allied';
+  return canActorOfficiateRite(state, npcEntityId, listenerReligion?.deityOrPatronId).eligible;
 }
 
 /**
@@ -654,24 +643,28 @@ export function buildProceduralHubDialogueTree(state: Readonly<GameState>, npcEn
         }
       ]
     },
-    [HUB_ATONEMENT_COUNSEL_NODE_ID]: {
-      id: HUB_ATONEMENT_COUNSEL_NODE_ID,
-      text: composeProceduralDialogueLine(state, npcEntityId, listenerId, 'clergy_atonement_counsel').text,
-      options: [
-        {
-          id: 'hub_atonement_counsel_perform',
-          text: '[Undergo Rite of Atonement]',
-          nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
-          consequences: [{ type: 'perform_atonement' }]
-        },
-        {
-          id: 'hub_atonement_counsel_back',
-          text: '[Back]',
-          nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
-          nonVerbal: true
+    ...(canOfferClergyAtonementCounsel(state, listenerId, npcEntityId)
+      ? {
+          [HUB_ATONEMENT_COUNSEL_NODE_ID]: {
+            id: HUB_ATONEMENT_COUNSEL_NODE_ID,
+            text: composeProceduralDialogueLine(state, npcEntityId, listenerId, 'clergy_atonement_counsel').text,
+            options: [
+              {
+                id: 'hub_atonement_counsel_perform',
+                text: '[Undergo Rite of Atonement]',
+                nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+                consequences: [{ type: 'perform_atonement' }]
+              },
+              {
+                id: 'hub_atonement_counsel_back',
+                text: '[Back]',
+                nextNodeId: PROCEDURAL_HUB_ROOT_NODE_ID,
+                nonVerbal: true
+              }
+            ]
+          }
         }
-      ]
-    },
+      : {}),
     ...(canOfferGuardWarrantOptions(state, listenerId, npcEntityId)
       ? {
           [HUB_GUARD_WARRANT_NODE_ID]: buildGuardWarrantNode(

@@ -1,6 +1,7 @@
 import type { GameState, EntityId } from '../types/game-state.types.ts';
 import {
   ComponentType,
+  type EquipmentComponent,
   type InventoryComponent,
   type ClueComponent,
   type PositionComponent
@@ -25,6 +26,112 @@ import {
 export type { AnatomyBodyPlan };
 export { processEquipItemIntent, processUnequipItemIntent, buildAnatomyEquipmentSlots };
 
+/** Default maximum carry weight (lbs) when neither campaign nor ruleset declares a weight limit (`100`). */
+const DEFAULT_MAX_CARRY_WEIGHT_LBS = 100;
+
+/** Canonical slot and carry-weight capacity evaluation result (`M219`). */
+export interface InventoryCapacityEvaluation {
+  readonly usedSlots: number;
+  readonly maxSlots: number;
+  readonly currentWeightLbs: number;
+  readonly maxWeightLbs: number;
+  readonly canAccept: boolean;
+  readonly rejectionReason?: 'over_slots' | 'over_weight' | undefined;
+}
+
+/**
+ * Resolves carried inventory weight (lbs) for `entityId` across inventory and equipped slots without double-counting.
+ */
+function computeActorCarriedWeightLbs(state: Readonly<GameState>, entityId: EntityId): number {
+  const inventory = getComponent(state, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
+  const equipment = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  const counted = new Set<EntityId>();
+  let totalWeight = 0;
+
+  const addItemWeight = (itemEntityId: EntityId): void => {
+    if (counted.has(itemEntityId)) return;
+    counted.add(itemEntityId);
+    const item = getComponent(state, itemEntityId, ComponentType.Item);
+    if (!item) return;
+    const def = state.campaign.items[item.itemId];
+    totalWeight += def?.weight ?? 0;
+  };
+
+  for (const itemEntityId of inventory?.items ?? []) {
+    addItemWeight(itemEntityId);
+  }
+  for (const slot of equipment?.slots ?? []) {
+    if (slot.equippedItem !== null) {
+      addItemWeight(slot.equippedItem);
+    }
+  }
+  return totalWeight;
+}
+
+/**
+ * Evaluates slot and weight capacity for `entityId` against `campaign.rules.inventory`,
+ * equipped container bonuses (`carryBonus`, `carryWeightBonusLbs`), and `RulesetContract.resolveActorCarryWeightLimitLbs?`.
+ *
+ * @param state Readonly GameState.
+ * @param entityId Target actor EntityId.
+ * @param candidate Optional `{ itemDelta, weightDeltaLbs }` candidate addition to validate.
+ * @returns Structured capacity evaluation including `canAccept` and optional `rejectionReason`.
+ */
+export function evaluateInventoryCapacity(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  candidate?: { readonly itemDelta?: number | undefined; readonly weightDeltaLbs?: number | undefined }
+): InventoryCapacityEvaluation {
+  const inventory = getComponent(state, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
+  const equipment = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  const invRules = state.campaign?.rules?.inventory;
+  const capacityMode = invRules?.capacityMode ?? 'slots_and_weight';
+
+  let carrySlotBonus = 0;
+  let carryWeightBonusLbs = 0;
+  for (const slot of equipment?.slots ?? []) {
+    if (slot.equippedItem === null || slot.suppressed === true) continue;
+    const item = getComponent(state, slot.equippedItem, ComponentType.Item);
+    const def = item ? state.campaign.items[item.itemId] : undefined;
+    carrySlotBonus += def?.equippable?.carryBonus ?? 0;
+    carryWeightBonusLbs += def?.equippable?.carryWeightBonusLbs ?? 0;
+  }
+
+  const maxSlots = (inventory?.baseCapacity ?? 0) + carrySlotBonus;
+  const usedSlots = inventory?.items.length ?? 0;
+
+  const rulesetWeight = getActiveRuleset(state as GameState).resolveActorCarryWeightLimitLbs?.(state, entityId);
+  const currentWeightLbs = rulesetWeight?.currentWeightLbs ?? computeActorCarriedWeightLbs(state, entityId);
+  const baseMaxWeight = rulesetWeight?.maxWeightLbs ?? invRules?.defaultMaxWeightLbs ?? DEFAULT_MAX_CARRY_WEIGHT_LBS;
+  const slotWeightBonus = carrySlotBonus * (invRules?.weightBonusPerCarrySlotLbs ?? 0);
+  const maxWeightLbs = baseMaxWeight + carryWeightBonusLbs + slotWeightBonus;
+
+  const itemDelta = candidate?.itemDelta ?? 0;
+  const weightDeltaLbs = candidate?.weightDeltaLbs ?? 0;
+  const nextSlots = usedSlots + itemDelta;
+  const nextWeight = currentWeightLbs + weightDeltaLbs;
+
+  let rejectionReason: 'over_slots' | 'over_weight' | undefined;
+  if (capacityMode !== 'weight_only' && nextSlots > maxSlots) {
+    rejectionReason = 'over_slots';
+  } else if (
+    capacityMode !== 'slots_only' &&
+    invRules?.enforceWeightLimitOnPickup !== false &&
+    nextWeight > maxWeightLbs
+  ) {
+    rejectionReason = 'over_weight';
+  }
+
+  return {
+    usedSlots,
+    maxSlots,
+    currentWeightLbs,
+    maxWeightLbs,
+    canAccept: rejectionReason === undefined,
+    ...(rejectionReason !== undefined ? { rejectionReason } : {})
+  };
+}
+
 /**
  * Computes the effective inventory capacity for an entity by summing
  * the base capacity from InventoryComponent with any carry bonuses from equipped items.
@@ -35,24 +142,7 @@ export { processEquipItemIntent, processUnequipItemIntent, buildAnatomyEquipment
  * @returns The effective maximum number of items the entity can carry.
  */
 export function getEffectiveCapacity(state: GameState, entityId: EntityId): number {
-  const inventory = getComponent(state, entityId, ComponentType.Inventory);
-  if (!inventory) return 0;
-
-  const equipment = getComponent(state, entityId, ComponentType.Equipment);
-  if (!equipment) return inventory.baseCapacity;
-
-  let bonus = 0;
-  for (const slot of equipment.slots) {
-    if (slot.equippedItem !== null && slot.suppressed !== true) {
-      const item = getComponent(state, slot.equippedItem, ComponentType.Item);
-      if (item) {
-        const def = state.campaign.items[item.itemId];
-        bonus += def?.equippable?.carryBonus ?? 0;
-      }
-    }
-  }
-
-  return inventory.baseCapacity + bonus;
+  return evaluateInventoryCapacity(state, entityId).maxSlots;
 }
 
 /**
@@ -123,10 +213,17 @@ export function processPickUpIntent(state: GameState, entityId: EntityId, target
     };
   }
 
-  const effectiveCapacity = getEffectiveCapacity(state, entityId);
-  if (inventory.items.length >= effectiveCapacity) {
+  const capCheck = evaluateInventoryCapacity(state, entityId, {
+    itemDelta: 1,
+    weightDeltaLbs: def.weight ?? 0
+  });
+  if (!capCheck.canAccept) {
+    const msg =
+      capCheck.rejectionReason === 'over_weight'
+        ? `You cannot carry any more weight (${capCheck.currentWeightLbs}/${capCheck.maxWeightLbs} lbs)!`
+        : 'Your inventory is full!';
     return {
-      state: addMessage(state, 'Your inventory is full!', MessageLogCategory.System),
+      state: addMessage(state, msg, MessageLogCategory.System),
       success: false,
       energyCost: 0
     };
@@ -267,14 +364,19 @@ export function grantItemToActorInventory(
 
   const currentInventoryItems = inventory ? [...inventory.items] : [];
   const grantedItemEntityIds: EntityId[] = [];
-  const capacity = getEffectiveCapacity(nextState, recipientId);
   let droppedOnGround = false;
 
   for (let i = 0; i < safeCount; i++) {
+    const capState = inventory
+      ? addComponent(nextState, recipientId, { ...inventory, items: currentInventoryItems })
+      : nextState;
+    const capCheck = inventory
+      ? evaluateInventoryCapacity(capState, recipientId, { itemDelta: 1, weightDeltaLbs: itemDef.weight ?? 0 })
+      : { canAccept: false };
     let itemEntityId: EntityId;
     [nextState, itemEntityId] = spawnItem(nextState, itemId, px, py);
     grantedItemEntityIds.push(itemEntityId);
-    if (inventory && currentInventoryItems.length < capacity) {
+    if (inventory && capCheck.canAccept) {
       nextState = removeComponent(nextState, itemEntityId, ComponentType.Position);
       currentInventoryItems.push(itemEntityId);
     } else {
