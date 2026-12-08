@@ -133,13 +133,19 @@ export function computeLeadershipScoreBreakdown(
   const chassis = aggregateProgressionChassis(dndData.tracks, conMod, dndData.levelAdjustment ?? 0);
   const characterLevel = Math.max(1, chassis.totalHD);
 
+  const sysForFeats = getDnD35SystemContent(state.campaign);
+  const hasLeadershipRuleInDag = (dag?.ruleOverrides ?? []).some(
+    (r) => (r.ruleKey === LEADERSHIP_COHORT_RULE_KEY || r.ruleKey === LEADERSHIP_FOLLOWERS_RULE_KEY) && r.value === true
+  );
+  const hasLeadershipRuleInFeats = (sysForFeats?.feats ? (dndData.feats ?? []) : []).some((rawFeatId) => {
+    const fDef = sysForFeats?.feats?.[rawFeatId] ?? sysForFeats?.feats?.[rawFeatId.split(':')[0] ?? rawFeatId];
+    return fDef?.ruleOverrides?.some(
+      (r) =>
+        (r.ruleKey === LEADERSHIP_COHORT_RULE_KEY || r.ruleKey === LEADERSHIP_FOLLOWERS_RULE_KEY) && r.value === true
+    );
+  });
   const hasLeadershipFeat =
-    characterLevel >= MIN_LEADERSHIP_CHARACTER_LEVEL &&
-    (dndData.feats.includes('leadership') ||
-      (dag?.ruleOverrides ?? []).some(
-        (r) =>
-          (r.ruleKey === LEADERSHIP_COHORT_RULE_KEY || r.ruleKey === LEADERSHIP_FOLLOWERS_RULE_KEY) && r.value === true
-      ));
+    characterLevel >= MIN_LEADERSHIP_CHARACTER_LEVEL && (hasLeadershipRuleInDag || hasLeadershipRuleInFeats);
 
   const fame = getEffectiveFame(state as GameState, leaderId);
   const infamy = getEffectiveInfamy(state as GameState, leaderId);

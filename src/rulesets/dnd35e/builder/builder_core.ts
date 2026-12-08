@@ -157,6 +157,7 @@ export interface LevelUpChoice {
   readonly selectedStances?: ReadonlyArray<string> | undefined;
   readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
   readonly swappedManeuver?: { readonly removeId: string; readonly addId: string } | undefined;
+  readonly featManeuverClassBindings?: Readonly<Record<string, string>> | undefined;
   readonly selectedSoulmelds?: ReadonlyArray<string> | undefined;
 }
 

@@ -595,9 +595,21 @@ export function tryMountedCombatReactiveHitNegation(
 
   const riderDnd = getDnD35EntityData(state, riderId);
   const riderDag = evaluateDnD35eEntityDAG(state, riderId);
-  const hasMountedCombat =
-    riderDnd.feats.includes('mounted_combat') ||
-    (riderDag?.ruleOverrides ?? []).some((r) => r.ruleKey === 'mounted_combat_reactive_negation' && r.value === true);
+  const sys = getDnD35SystemContent(state.campaign);
+  const hasRuleFromDag = (riderDag?.ruleOverrides ?? []).some(
+    (r) =>
+      (r.ruleKey === 'mounted_combat_ride_deflect' || r.ruleKey === 'mounted_combat_reactive_negation') &&
+      r.value === true
+  );
+  const hasRuleFromFeats = (sys?.feats ? (riderDnd.feats ?? []) : []).some((rawFeatId) => {
+    const fDef = sys?.feats?.[rawFeatId] ?? sys?.feats?.[rawFeatId.split(':')[0] ?? rawFeatId];
+    return fDef?.ruleOverrides?.some(
+      (r) =>
+        (r.ruleKey === 'mounted_combat_ride_deflect' || r.ruleKey === 'mounted_combat_reactive_negation') &&
+        r.value === true
+    );
+  });
+  const hasMountedCombat = hasRuleFromDag || hasRuleFromFeats;
   if (!hasMountedCombat) {
     return { state, triggered: false, negatedHit: false, rideCheckTotal: 0 };
   }

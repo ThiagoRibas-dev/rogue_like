@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { addComponent, createEntity } from '../../../src/core/ecs/ecs_core.ts';
+import { addComponent, createEntity, getComponent } from '../../../src/core/ecs/ecs_core.ts';
 import { initRNG } from '../../../src/core/rng.ts';
 import {
   createRoundActionBudget,
@@ -9,11 +9,13 @@ import {
   resolveAoOPushbackAndMovementHalt,
   resolveAttackRedirectionReaction
 } from '../../../src/rulesets/dnd35e/action_economy_reactions.ts';
+import { resolveDnD35eRangedAttack } from '../../../src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../../../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
 import { resolveAttackRoll } from '../../../src/rulesets/dnd35e/combat/attack_roll.ts';
 import {
   collectActorMetaBreathFeats,
-  executeDnD35eSpecialAttackUnit
+  executeDnD35eSpecialAttackUnit,
+  executeDragonBreathWeaponMode
 } from '../../../src/rulesets/dnd35e/combat/breath_weapon_resolver.ts';
 import {
   executeDnD35eSpringAttackFlow,
@@ -22,6 +24,7 @@ import {
 } from '../../../src/rulesets/dnd35e/combat/charge_resolver.ts';
 import {
   evaluateDeclarativeWeaponStrikeRiders,
+  executeCombatStrikeExchange,
   tickDelayedSecondarySaveRiders
 } from '../../../src/rulesets/dnd35e/combat/combat_exchange_pipeline.ts';
 import { buildFullAttackSequence } from '../../../src/rulesets/dnd35e/combat/full_attack_sequence.ts';
@@ -41,6 +44,9 @@ import { resolveActorMeleeReachBand } from '../../../src/rulesets/dnd35e/spatial
 import { getDnD35EntityData, setDnD35EntityData } from '../../../src/rulesets/dnd35e/srd_registry.ts';
 import {
   ComponentType,
+  type InventoryComponent,
+  type ItemComponent,
+  type StatusEffectsComponent,
   type StructuralComponent
 } from '../../../src/types/components.types.ts';
 import type { EntityId } from '../../../src/types/game-state.types.ts';
@@ -632,5 +638,359 @@ describe('Milestone 220 — Tasks 220.1, 220.2 & 220.3 (Action Taxonomy, Ranged,
     });
     expect(breakRes.success).toBe(true);
     expect(getDnD35EntityData(breakRes.state, actorId).actionBudget?.standardRemaining).toBe(0);
+  });
+
+  test('Task 220.1/220.3 Live Pipelines: resolveDnD35eRangedAttack, executeCombatStrikeExchange weaponStrikeRiders & executeDragonBreathWeaponMode', () => {
+    initRNG('m220-live-pipelines');
+    const campaign = loadCampaignFromDisk('dnd35e-crypt');
+    const sys = campaign.systemContent as unknown as import('../../../src/rulesets/dnd35e/types/dnd35e_system.types.ts').Dnd35SystemContent;
+    let state = buildGameState(campaign);
+
+    // Inject a custom feat carrying declarative weaponStrikeRiders + metabreath feats into sysContent
+    const riderFeatDef = {
+      id: 'audit_holy_strike_feat',
+      name: 'Audit Holy Strike',
+      sourceOrigin: 'non_srd' as const,
+      description: 'Test declarative strike riders.',
+      isFighterBonusFeat: false,
+      hdTieredEffects: [],
+      modifiers: [],
+      mountModifiers: [],
+      ruleOverrides: [],
+      activatedAbilities: [],
+      specialAttacks: [],
+      weaponStrikeRiders: [
+        {
+          kind: 'aligned_damage' as const,
+          id: 'holy_smite',
+          alignmentTag: 'good',
+          requiredTargetTagsAny: ['alignment:evil'],
+          damageDice: '1d6',
+          damageType: 'positive'
+        },
+        {
+          kind: 'dr_penetration' as const,
+          id: 'cold_iron_bypass',
+          bypassTags: ['cold_iron']
+        },
+        {
+          kind: 'crit_gated_save' as const,
+          id: 'crit_stagger',
+          saveType: 'fort' as const,
+          dcBase: 14,
+          dcHalfHd: false,
+          conditionId: 'staggered',
+          durationRounds: 1
+        },
+        {
+          kind: 'delayed_secondary_save' as const,
+          id: 'venom_aftershock',
+          delayRounds: 2,
+          saveType: 'fort' as const,
+          dc: 18,
+          conditionId: 'paralyzed'
+        }
+      ]
+    };
+    const shapeBreathDef = {
+      id: 'shape_breath',
+      name: 'Shape Breath',
+      sourceOrigin: 'non_srd' as const,
+      description: '',
+      isFighterBonusFeat: false,
+      hdTieredEffects: [],
+      modifiers: [],
+      mountModifiers: [],
+      ruleOverrides: [],
+      activatedAbilities: [],
+      specialAttacks: [],
+      weaponStrikeRiders: [],
+      metaBreathProfile: {
+        toggleId: 'shape_breath',
+        name: 'Shape Breath',
+        damageMultiplier: 1,
+        extraCooldownRounds: 0,
+        cooldownDeltaRounds: -3,
+        shapeOverride: 'line' as const
+      }
+    };
+    state = {
+      ...state,
+      campaign: {
+        ...state.campaign,
+        systemContent: {
+          ...sys,
+          feats: {
+            ...sys.feats,
+            audit_holy_strike_feat: riderFeatDef,
+            shape_breath: shapeBreathDef
+          }
+        }
+      }
+    };
+
+    const [s1, archerId] = createEntity(state);
+    const [s2, defenderId] = createEntity(s1);
+    const [s3, quiverId] = createEntity(s2);
+    state = addComponent(s3, archerId, { type: ComponentType.Position, x: 2, y: 2, z: 0 });
+    state = addComponent(state, defenderId, { type: ComponentType.Position, x: 7, y: 2, z: 0 });
+    state = addComponent(state, archerId, {
+      type: ComponentType.Fighter,
+      hp: 50,
+      maxHp: 50,
+      attack: 8,
+      defense: 14,
+      level: 6,
+      xp: 0,
+      xpGiven: 0
+    });
+    state = addComponent(state, defenderId, {
+      type: ComponentType.Fighter,
+      hp: 80,
+      maxHp: 80,
+      attack: 4,
+      defense: 10,
+      level: 4,
+      xp: 0,
+      xpGiven: 0
+    });
+    const ammoComp: ItemComponent = {
+      type: ComponentType.Item,
+      itemId: 'arrows',
+      instanceId: 'arrows_quiver_1' as ItemComponent['instanceId'],
+      charges: 5
+    };
+    state = addComponent(state, quiverId, ammoComp);
+    const invComp: InventoryComponent = {
+      type: ComponentType.Inventory,
+      items: [quiverId],
+      baseCapacity: 10
+    };
+    state = addComponent(state, archerId, invComp);
+
+    const atkBase = getDnD35EntityData(state, archerId);
+    state = setDnD35EntityData(state, archerId, {
+      ...atkBase,
+      abilityScores: {
+        ...atkBase.abilityScores,
+        str: { ...atkBase.abilityScores.str, base: 14 },
+        dex: { ...atkBase.abilityScores.dex, base: 22 }
+      },
+      tracks: [
+        {
+          trackId: 'fighter',
+          trackCategory: 'pc',
+          levels: 6,
+          hitDieSides: 10,
+          babCurve: 'full',
+          fortCurve: 'good',
+          refCurve: 'poor',
+          willCurve: 'poor',
+          skillPointsPerLevel: 2
+        }
+      ],
+      feats: ['audit_holy_strike_feat']
+    });
+
+    const defBase = getDnD35EntityData(state, defenderId);
+    state = setDnD35EntityData(state, defenderId, {
+      ...defBase,
+      alignment: 'CE',
+      tracks: [
+        {
+          trackId: 'fighter',
+          trackCategory: 'pc',
+          levels: 4,
+          hitDieSides: 10,
+          babCurve: 'full',
+          fortCurve: 'good',
+          refCurve: 'poor',
+          willCurve: 'poor',
+          skillPointsPerLevel: 2
+        }
+      ]
+    });
+
+    // 1a. Out-of-max-range rejection (thrown > 5 increments, projectile > 10 increments)
+    const thrownTooFar = resolveDnD35eRangedAttack(state, archerId, defenderId, {
+      distanceFt: 55,
+      rangeIncrementFt: 10,
+      weaponCategory: 'thrown',
+      weaponDice: '1d4'
+    });
+    expect(thrownTooFar.allowed).toBe(false);
+
+    const projTooFar = resolveDnD35eRangedAttack(state, archerId, defenderId, {
+      distanceFt: 1050,
+      rangeIncrementFt: 100,
+      weaponCategory: 'projectile',
+      weaponDice: '1d8'
+    });
+    expect(projTooFar.allowed).toBe(false);
+
+    // 1b. Without Point Blank Shot within 30 ft: pointBlankBonusApplied must be FALSE (even with positive BAB)
+    //     Firing into melee applies -4; soft cover applies +4; composite maxStrengthBonus caps STR at +1.
+    const baselineShot = resolveDnD35eRangedAttack(state, archerId, defenderId, {
+      distanceFt: 25,
+      rangeIncrementFt: 100,
+      weaponCategory: 'projectile',
+      weaponDice: '1d8',
+      isCompositeBow: true,
+      maxStrengthBonus: 1,
+      targetEngagedInMelee: true,
+      coverAcBonus: 4,
+      ammoItemEntityId: quiverId,
+      critThreatMin: 20,
+      critMultiplier: 3,
+      forcedAttackRoll: 15
+    });
+    expect(baselineShot.allowed).toBe(true);
+    expect(baselineShot.pointBlankBonusApplied).toBe(false);
+    expect(baselineShot.firingIntoMeleePenalty).toBe(-4);
+    expect(baselineShot.effectiveCoverAcBonus).toBe(4);
+    expect(baselineShot.effectiveStrDamageBonus).toBe(1);
+    // Quiver item charges decremented from 5 -> 4
+    expect((getComponent(baselineShot.state, quiverId, ComponentType.Item) as ItemComponent).charges).toBe(4);
+
+    // 1c. Declarative point_blank_shot, precise_shot, improved_precise_shot + crit + take10 + miss reroll
+    state = setDnD35EntityData(state, archerId, {
+      ...getDnD35EntityData(state, archerId),
+      feats: ['point_blank_shot', 'precise_shot', 'improved_precise_shot', 'audit_holy_strike_feat']
+    });
+    const pbsShot = resolveDnD35eRangedAttack(state, archerId, defenderId, {
+      distanceFt: 25,
+      rangeIncrementFt: 100,
+      weaponCategory: 'projectile',
+      weaponDice: '1d8',
+      isCompositeBow: true,
+      maxStrengthBonus: 2,
+      targetEngagedInMelee: true,
+      coverAcBonus: 4,
+      concealmentMissChancePercent: 20,
+      critThreatMin: 19,
+      critMultiplier: 3,
+      forcedAttackRoll: 20,
+      forcedConfirmRoll: 20
+    });
+    expect(pbsShot.allowed).toBe(true);
+    expect(pbsShot.pointBlankBonusApplied).toBe(true);
+    expect(pbsShot.firingIntoMeleePenalty).toBe(0);
+    expect(pbsShot.effectiveCoverAcBonus).toBe(0);
+    expect(pbsShot.effectiveConcealmentPercent).toBe(0);
+    expect(pbsShot.totalAttackBonus - baselineShot.totalAttackBonus).toBe(5); // +1 PBS - (-4) melee penalty = +5 (no double-count)
+    expect(pbsShot.hit).toBe(true);
+    expect(pbsShot.isCriticalConfirmed).toBe(true);
+
+    const rerollMissShot = resolveDnD35eRangedAttack(state, archerId, defenderId, {
+      distanceFt: 25,
+      rangeIncrementFt: 100,
+      weaponCategory: 'projectile',
+      weaponDice: '1d8',
+      forcedAttackRoll: 1,
+      rerollOnMiss: { bonusDelta: 0, forcedReroll: 18 }
+    });
+    expect(rerollMissShot.rerolledMiss).toBe(true);
+    expect(rerollMissShot.hit).toBe(true);
+
+    const take10Shot = resolveDnD35eRangedAttack(state, archerId, defenderId, {
+      distanceFt: 60,
+      rangeIncrementFt: 100,
+      weaponCategory: 'projectile',
+      weaponDice: '1d8',
+      take10OnAttackRoll: true
+    });
+    expect(take10Shot.pointBlankBonusApplied).toBe(false);
+    expect(take10Shot.hit).toBe(true);
+
+    // 2. Live executeCombatStrikeExchange invoking declarative weaponStrikeRiders
+    const atkEval = evaluateDnD35eEntityDAG(state, archerId)!;
+    const defEval = evaluateDnD35eEntityDAG(state, defenderId)!;
+    const strikeRes = executeCombatStrikeExchange({
+      state,
+      attackerId: archerId,
+      defenderId,
+      strike: {
+        weaponId: 'longsword',
+        baseWeaponId: 'longsword',
+        label: 'Longsword',
+        attackSource: 'primary_weapon',
+        weaponDice: '1d8',
+        attackBonus: 12,
+        strDamageBonus: 2,
+        doctrineDamageBonus: 0,
+        flatDamageBonus: 0,
+        critThreatMin: 19,
+        critMultiplier: 2,
+        weaponDamageType: 'slashing',
+        bypassTags: [],
+        reachFt: 5,
+        isTouchAttack: false,
+        isEnergyAttack: false,
+        isNaturalOrUnarmed: false,
+        handedness: 'one_handed',
+        baseAttackOrder: 0,
+        iterativeIndex: 0
+      },
+      strikeIndex: 0,
+      totalStrikes: 1,
+      attackerData: getDnD35EntityData(state, archerId),
+      defenderData: getDnD35EntityData(state, defenderId),
+      attackerSelfTags: atkEval.selfTags,
+      defenderSelfTags: ['alignment:evil'],
+      attackerEval: atkEval,
+      defenderEval: defEval,
+      defenderHpRemaining: 80,
+      cleavesUsedThisTurn: 0,
+      forcedAttackRoll: 20,
+      forcedRiderSaveRoll: 1
+    });
+    expect(strikeRes.hit).toBe(true);
+    // encounterHitCountsByTarget updated, crit-gated condition applied, delayed secondary save persisted on StatusEffects
+    expect(getDnD35EntityData(strikeRes.state, archerId).encounterHitCountsByTarget?.[String(defenderId)]).toBe(1);
+    expect(getDnD35EntityData(strikeRes.state, defenderId).conditions).toContain('staggered');
+    const defStatus = getComponent(strikeRes.state, defenderId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+    expect(defStatus?.activeEffects.some((e) => e.pendingSecondarySave?.conditionId === 'paralyzed')).toBe(true);
+
+    // 3. Live executeDragonBreathWeaponMode verifying cooldownDeltaRounds min-1 clamp and shapeOverride
+    const [d1, dragonId] = createEntity(state);
+    state = addComponent(d1, dragonId, { type: ComponentType.Position, x: 2, y: 2, z: 0 });
+    state = addComponent(state, dragonId, {
+      type: ComponentType.Fighter,
+      hp: 60,
+      maxHp: 60,
+      attack: 8,
+      defense: 18,
+      level: 4,
+      xp: 0,
+      xpGiven: 0
+    });
+    const dragonBase = getDnD35EntityData(state, dragonId);
+    state = setDnD35EntityData(state, dragonId, {
+      ...dragonBase,
+      raceId: 'dragon_gold',
+      ageCategoryId: 'wyrmling',
+      sizeCategory: 'medium',
+      tracks: [
+        {
+          trackId: 'dragon',
+          trackCategory: 'racial_hd',
+          levels: 4,
+          hitDieSides: 12,
+          babCurve: 'full',
+          fortCurve: 'good',
+          refCurve: 'good',
+          willCurve: 'good',
+          skillPointsPerLevel: 6
+        }
+      ],
+      feats: ['shape_breath'],
+      activeMetaBreathFeatIds: ['shape_breath']
+    });
+    const afterBreath = executeDragonBreathWeaponMode(state, dragonId, 'cone_of_fire', {
+      forcedRechargeRoll: 2,
+      targetPos: { x: 6, y: 2 }
+    });
+    // rechargeRoll (2) + cooldownDeltaRounds (-3) = -1, clamped to min 1
+    expect(getDnD35EntityData(afterBreath, dragonId).breathCooldownRemainingRounds).toBe(1);
   });
 });

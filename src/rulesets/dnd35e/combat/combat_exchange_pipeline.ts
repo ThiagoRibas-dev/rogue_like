@@ -24,7 +24,7 @@ import {
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { getDnD35SystemContent, type DnD35ManeuverStrikeProfile } from '../types/dnd35e_system.types.ts';
-import type { DnD35EntityData } from '../types/dnd35e.types.ts';
+import type { DnD35ConditionId, DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { AbilityId } from '../types/stats.types.ts';
 import type { DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
@@ -174,17 +174,47 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     params.isChargeAttack
   );
 
-  const bypassTags = params.strikeOverlay?.extraBypassTags?.length
-    ? Array.from(new Set([...strike.bypassTags, ...params.strikeOverlay.extraBypassTags]))
-    : strike.bypassTags;
+  const sysContent = getDnD35SystemContent(runningState.campaign);
+  const attackerWeaponRiders: DnD35WeaponStrikeRider[] = [];
+  if (sysContent?.feats) {
+    for (const rawFeatId of attackerData.feats ?? []) {
+      const baseFeatId = rawFeatId.split(':')[0] ?? rawFeatId;
+      const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
+      if (featDef?.weaponStrikeRiders) {
+        attackerWeaponRiders.push(...featDef.weaponStrikeRiders);
+      }
+    }
+  }
+  const strikeWeaponTags = [
+    strike.weaponId ?? '',
+    strike.baseWeaponId ?? '',
+    strike.isNaturalOrUnarmed ? 'natural' : 'manufactured'
+  ].filter(Boolean);
+  const riderBypassTags: string[] = [];
+  for (const r of attackerWeaponRiders) {
+    if (
+      r.kind === 'dr_penetration' &&
+      (!r.weaponCondition ||
+        matchesEntityTagCondition(r.weaponCondition, defenderSelfTags, strikeWeaponTags, attackerSelfTags))
+    ) {
+      for (const bTag of r.bypassTags) {
+        if (!riderBypassTags.includes(bTag)) riderBypassTags.push(bTag);
+      }
+    }
+  }
+
+  const bypassTags =
+    params.strikeOverlay?.extraBypassTags?.length || riderBypassTags.length
+      ? Array.from(
+          new Set([...strike.bypassTags, ...(params.strikeOverlay?.extraBypassTags ?? []), ...riderBypassTags])
+        )
+      : strike.bypassTags;
   const isBrilliantEnergy = bypassTags.includes(DR_BYPASS_KEY.BrilliantEnergy);
   const isDefenderNonliving =
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}undead`) ||
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Type}construct`) ||
     getComponent(runningState, defenderId, ComponentType.Structural) !== undefined;
   const weaponDamageType = strike.weaponDamageType;
-
-  const sysContent = getDnD35SystemContent(runningState.campaign);
   const strikeDmgMult =
     strike.damageMultiplier ?? (attackerSelfTags.includes(DND35E_STATUS_TAG.DecisiveStrikeAooActive) ? 2 : 1);
   const isDecisiveStrike = strikeDmgMult > 1;
@@ -395,6 +425,97 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
         totalRiderDamage += riderAmount;
         riderText += ` + ${riderAmount} ${rider.damageType}`;
       }
+    }
+  }
+
+  if (attackerWeaponRiders.length > 0) {
+    const attackerHdTotal = Math.max(
+      1,
+      attackerData.tracks.reduce((sum, t) => sum + t.levels, 0)
+    );
+    const priorHitsOnTarget = attackerData.encounterHitCountsByTarget?.[String(defenderId)] ?? 0;
+    const riderEval = evaluateDeclarativeWeaponStrikeRiders({
+      riders: attackerWeaponRiders,
+      isCriticalConfirmed: rollResult.isCriticalConfirmed,
+      attackerHd: attackerHdTotal,
+      attackerAbilityMods: attackerEval.dagResult.effectiveAbilityModifiers,
+      defenderSaveMods: defenderEval.dagResult.saves,
+      defenderTags: defenderSelfTags,
+      weaponTags: strikeWeaponTags,
+      priorHitsOnTarget,
+      currentRound: runningState.globalTurn ?? 1,
+      ...(params.forcedRiderSaveRoll !== undefined ? { forcedSaveRoll: params.forcedRiderSaveRoll } : {})
+    });
+
+    const curAtkNow = getDnD35EntityData(runningState, attackerId);
+    runningState = setDnD35EntityData(runningState, attackerId, {
+      ...curAtkNow,
+      encounterHitCountsByTarget: {
+        ...(curAtkNow.encounterHitCountsByTarget ?? {}),
+        [String(defenderId)]: priorHitsOnTarget + 1
+      }
+    });
+
+    if (riderEval.bonusAlignedDamage > 0) {
+      const dmgTag = riderEval.alignedDamageTypes[0] ?? 'untyped';
+      newInstances.push({
+        amount: riderEval.bonusAlignedDamage,
+        sourceEntityId: attackerId,
+        tags: ['melee', dmgTag, ...bypassTags],
+        interaction: hitChain
+      });
+      totalRiderDamage += riderEval.bonusAlignedDamage;
+      riderText += ` + ${riderEval.bonusAlignedDamage} ${dmgTag}`;
+    }
+
+    if (riderEval.appliedConditions.length > 0) {
+      const curDefNow = getDnD35EntityData(runningState, defenderId);
+      const nextDefConds = [...(curDefNow.conditions ?? [])];
+      for (const cond of riderEval.appliedConditions) {
+        const condId = cond.conditionId as DnD35ConditionId;
+        if (!nextDefConds.includes(condId)) {
+          nextDefConds.push(condId);
+        }
+      }
+      runningState = setDnD35EntityData(runningState, defenderId, {
+        ...curDefNow,
+        conditions: nextDefConds
+      });
+      for (const cond of riderEval.appliedConditions) {
+        riderText += ` [${cond.conditionId.toUpperCase()}]`;
+      }
+    }
+
+    for (const qSave of riderEval.queuedDelayedSaves) {
+      runningState = applyStatusEffect(runningState, defenderId, qSave.id, 10, attackerId, undefined, {
+        displayName: `Delayed Save (${qSave.onFailConditionId})`,
+        polarity: 'debuff',
+        pendingSecondarySave: {
+          triggerAtRoundOffset: Math.max(1, qSave.triggerAtRound - (runningState.globalTurn ?? 1)),
+          saveType: qSave.saveType,
+          dc: qSave.saveDc,
+          conditionId: qSave.onFailConditionId
+        }
+      });
+    }
+
+    for (const qBurn of riderEval.queuedSustainedDamage) {
+      runningState = applyStatusEffect(
+        runningState,
+        defenderId,
+        qBurn.id,
+        qBurn.remainingRounds,
+        attackerId,
+        undefined,
+        {
+          displayName: `Ongoing ${qBurn.damageType}`,
+          polarity: 'debuff',
+          ongoingBurn: {
+            damageDice: String(qBurn.damagePerRound),
+            damageType: qBurn.damageType
+          }
+        }
+      );
     }
   }
 

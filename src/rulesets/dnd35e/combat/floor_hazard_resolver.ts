@@ -106,7 +106,11 @@ function isTargetCoatableWeaponOrAmmo(
   );
 }
 
-function consumeOneChargeOrDestroyActorItem(state: GameState, actorId: EntityId, itemEntityId: EntityId): GameState {
+export function consumeOneChargeOrDestroyActorItem(
+  state: GameState,
+  actorId: EntityId,
+  itemEntityId: EntityId
+): GameState {
   const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
   if (!itemComp) return state;
 

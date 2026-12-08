@@ -6,7 +6,14 @@ import { initRNG } from '../../../src/core/rng.ts';
 import { getFeatTargetOptions } from '../../../src/rendering/ui/cartridges/dnd35e/DnD35eSharedFeatsStep.tsx';
 import { DnD35eSharedManeuversStep } from '../../../src/rendering/ui/cartridges/dnd35e/DnD35eSharedManeuversStep.tsx';
 import { evaluateDnD35eEntityDAG } from '../../../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
-import { computeClassInitiatorLevel } from '../../../src/rulesets/dnd35e/combat/initiator.ts';
+import {
+  applyCharacterCreationToPlayer,
+  applyLevelUpToActor
+} from '../../../src/rulesets/dnd35e/character_builder.ts';
+import {
+  computeClassInitiatorLevel,
+  syncActorTacticalDecksAndDelayedBuffer
+} from '../../../src/rulesets/dnd35e/combat/initiator.ts';
 import {
   computeHandleAnimalCheckContext,
   evaluateMountEligibility,
@@ -42,7 +49,10 @@ import {
 import { getDnD35EntityData, setDnD35EntityData } from '../../../src/rulesets/dnd35e/srd_registry.ts';
 import { getDnD35SystemContent } from '../../../src/rulesets/dnd35e/types/dnd35e_system.types.ts';
 import { updateControllerLink } from '../../../src/systems/companion_commands.system.ts';
-import { ComponentType } from '../../../src/types/components.types.ts';
+import {
+  ComponentType,
+  type TacticalDeckComponent
+} from '../../../src/types/components.types.ts';
 import { buildGameState, loadCampaignFromDisk } from '../../_helpers/fixtures.ts';
 
 describe('Milestone 220 — Tasks 220.4, 220.5 & 220.6 (Unified Maneuver Feat Picker, Multiclass IL, Tier 3 Authority, Companions, Mounts & Group Command)', () => {
@@ -135,37 +145,122 @@ describe('Milestone 220 — Tasks 220.4, 220.5 & 220.6 (Unified Maneuver Feat Pi
       )
     ).toBe(3);
 
-    // 3. DnD35eSharedManeuversStep renders feat-granted Martial Study / Martial Stance selections
+    // 3. DnD35eSharedManeuversStep renders multiple Martial Study feats + multiclass class-deck binding selector
+    let updatedFeatsCapture: string[] = [];
+    let updatedBindingsCapture: Readonly<Record<string, string>> = {};
     const html = renderToString(
       h(DnD35eSharedManeuversStep, {
         sys: sys!,
-        classDef: sys!.classes['warblade']!,
+        classDef: sys!.classes['crusader']!,
         initiatorLevel: 5,
         maneuverSlots: 1,
         stanceSlots: 0,
         canSwapManeuver: false,
-        priorKnownManeuvers: ['moment_of_perfect_mind'],
-        priorKnownStances: ['punishing_stance'],
-        selectedManeuvers: ['steel_wind'],
+        priorKnownManeuvers: ['crusaders_strike'],
+        priorKnownStances: ['martial_spirit'],
+        selectedManeuvers: ['vanguard_strike'],
         selectedStances: [],
-        selectedFeats: ['martial_study:burning_blade'],
-        onUpdateSelectedFeats: () => {},
+        selectedFeats: ['martial_study:mountain_hammer', 'martial_study'],
+        onUpdateSelectedFeats: (next) => {
+          updatedFeatsCapture = next;
+        },
+        adeptClassOptions: [
+          { classId: 'warblade', className: 'Warblade', initiatorLevel: 5 },
+          { classId: 'crusader', className: 'Crusader', initiatorLevel: 4 }
+        ],
+        featManeuverClassBindings: { mountain_hammer: 'crusader' },
+        onUpdateFeatManeuverClassBindings: (next) => {
+          updatedBindingsCapture = next;
+        },
         buildPrereqContext: () => ({
           abilities: { str: 14, dex: 14, con: 14, int: 12, wis: 10, cha: 10 },
           bab: 5,
-          feats: ['martial_study:burning_blade'],
+          feats: ['martial_study:mountain_hammer', 'martial_study'],
           skillRanks: {},
           classLevels: { warblade: 4, crusader: 2 },
           characterLevel: 6,
           size: 'medium',
           initiatorLevel: 5,
-          knownManeuvers: ['moment_of_perfect_mind', 'steel_wind'],
-          knownStances: ['punishing_stance']
+          knownManeuvers: ['crusaders_strike', 'vanguard_strike'],
+          knownStances: ['martial_spirit']
         }),
         onUpdateSelections: () => {}
       })
     );
     expect(html).toContain('Martial Study');
+    expect(html).toContain('Mountain Hammer');
+    expect(html).toContain('Crusader (IL 4)');
+    expect(html).toContain('Clear Feat');
+    expect(updatedFeatsCapture).toEqual([]);
+    expect(updatedBindingsCapture).toEqual({});
+
+    // 4. Authentic applyCharacterCreationToPlayer + applyLevelUpToActor multiclass hydration (knownManeuversByClass & featManeuverClassBindings)
+    const campaignForBuilder = loadCampaignFromDisk('dnd35e-crypt');
+    let bState = buildGameState(campaignForBuilder);
+    const pId = bState.entities.find((eid) => getComponent(bState, eid, ComponentType.Player) !== undefined)!;
+    bState = applyCharacterCreationToPlayer(bState, pId, {
+      raceId: 'human',
+      classId: 'fighter',
+      alignment: 'NG',
+      abilityMethod: 'point_buy',
+      pointBuyBudget: 28,
+      baseAbilityScores: { str: 16, dex: 14, con: 14, int: 12, wis: 10, cha: 10 },
+      selectedAcfs: [],
+      domains: [],
+      prohibitedSchools: [],
+      skillRanks: { climb: 4, jump: 4 },
+      selectedFeats: ['power_attack', 'improved_initiative', 'toughness'],
+      knownSpells: [],
+      equipmentPackageId: 'martial_vanguard'
+    });
+    const crusaderLvl2 = applyLevelUpToActor(bState, pId, {
+      classId: 'crusader',
+      hpMethod: 'average',
+      addedSkillRanks: { concentration: 1 },
+      selectedFeats: [],
+      selectedManeuvers: [
+        'crusaders_strike',
+        'vanguard_strike',
+        'douse_the_flames',
+        'leading_the_attack',
+        'stone_bones'
+      ],
+      selectedStances: ['martial_spirit']
+    });
+    expect(crusaderLvl2.errorReason).toBeUndefined();
+    expect(crusaderLvl2.success).toBe(true);
+    bState = crusaderLvl2.state;
+    const crusaderLvl3 = applyLevelUpToActor(bState, pId, {
+      classId: 'crusader',
+      hpMethod: 'average',
+      addedSkillRanks: { concentration: 1 },
+      selectedFeats: ['blind_fight']
+    });
+    expect(crusaderLvl3.errorReason).toBeUndefined();
+    expect(crusaderLvl3.success).toBe(true);
+    bState = crusaderLvl3.state;
+    // Fighter 2 / Crusader 2 (totalHD 4) -> Crusader IL = 2 + floor(2/2) = 3 (Max Lv 2 -> Mountain Hammer legal via Fighter Bonus feat!)
+    const fighterLvl4 = applyLevelUpToActor(bState, pId, {
+      classId: 'fighter',
+      hpMethod: 'average',
+      addedSkillRanks: { climb: 1 },
+      selectedFeats: ['martial_study:mountain_hammer'],
+      featManeuverClassBindings: { mountain_hammer: 'crusader' }
+    });
+    expect(fighterLvl4.errorReason).toBeUndefined();
+    expect(fighterLvl4.success).toBe(true);
+    bState = fighterLvl4.state;
+    const multiDnd = getDnD35EntityData(bState, pId);
+    expect(multiDnd.knownManeuversByClass?.['crusader']).toContain('crusaders_strike');
+    expect(multiDnd.featManeuverClassBindings?.['mountain_hammer']).toBe('crusader');
+    const syncedState = syncActorTacticalDecksAndDelayedBuffer(bState, pId, multiDnd, sys!);
+    const deckComp = getComponent(syncedState, pId, ComponentType.TacticalDeck) as
+      | TacticalDeckComponent
+      | undefined;
+    expect(deckComp).toBeDefined();
+    expect(
+      Object.values(deckComp!.decks).some((d) => d.knownIds.includes('mountain_hammer'))
+    ).toBe(true);
   });
 
   test('Task 220.5: Tier 3 JSON Authority, Declarative Mount Tasks, Cohort Grant Profiles, Familiars/Psicrystals, Bond Mirroring, PP Reserve & Summon Ladders', () => {
@@ -272,8 +367,10 @@ describe('Milestone 220 — Tasks 220.4, 220.5 & 220.6 (Unified Maneuver Feat Pi
     // Second cohort blocked by default maxActiveCohorts = 1
     const secondEligibility = evaluateCohortEligibilityForMaster(
       getDnD35EntityData(state, masterId),
-      getDnD35EntityData(state, cohortRecruit.cohortEntityId!)
+      getDnD35EntityData(state, cohortRecruit.cohortEntityId!),
+      getDnD35SystemContent(campaign)!
     );
+    expect(secondEligibility.hasCohortGrant).toBe(true);
     expect(secondEligibility.eligible).toBe(false);
 
     // Feat-level summon ladder activation
@@ -281,7 +378,7 @@ describe('Milestone 220 — Tasks 220.4, 220.5 & 220.6 (Unified Maneuver Feat Pi
       state,
       masterId,
       {
-        poolId: ' Rashemi_Elemental_Summoning',
+        poolId: 'Rashemi_Elemental_Summoning',
         usesPerDay: 2,
         rechargePoolCost: 1,
         durationRoundsPerLevel: 1,
@@ -350,7 +447,7 @@ describe('Milestone 220 — Tasks 220.4, 220.5 & 220.6 (Unified Maneuver Feat Pi
       ...leaderDnd,
       sizeCategory: 'medium',
       feats: ['leadership', 'mounted_combat'],
-      skillRanks: { handle_animal: 10, ride: 10, diplomacy: 10 },
+      skillRanks: { handle_animal: 10, ride: 14, diplomacy: 10 },
       tracks: [
         {
           trackId: 'druid',
@@ -386,9 +483,15 @@ describe('Milestone 220 — Tasks 220.4, 220.5 & 220.6 (Unified Maneuver Feat Pi
         },
         {
           targetStat: 'command_range_ft',
-          bonusType: 'untyped',
+          bonusType: 'competence',
           value: 30,
           sourceId: 'voice_of_command'
+        },
+        {
+          targetStat: 'command_range_ft',
+          bonusType: 'competence',
+          value: 20,
+          sourceId: 'duplicate_competence_aura'
         },
         {
           targetStat: 'ac',
@@ -459,12 +562,11 @@ describe('Milestone 220 — Tasks 220.4, 220.5 & 220.6 (Unified Maneuver Feat Pi
     expect(negationRes.negatedHit).toBe(true);
     state = negationRes.state;
 
-    // Cover & Reflex bonus check
+    // Cover & Reflex bonus check (guaranteed success with Ride >= 14 vs DC 15)
     const coverRes = executeRideMountTask(state, leaderId, mountId, 'cover');
+    expect(coverRes.success).toBe(true);
     state = coverRes.state;
-    if (coverRes.success) {
-      expect(isRiderInFullMountCover(state, leaderId)).toBe(true);
-    }
+    expect(isRiderInFullMountCover(state, leaderId)).toBe(true);
 
     // 4. Cross-Actor Coupling, Crew Command, Epic Leadership 26+, Rally, Teamwork Benefit & Tribe Membership
     const coupling = triggerCompanionCoordinatedAttackCoupling(state, leaderId, enemyId);
@@ -486,6 +588,11 @@ describe('Milestone 220 — Tasks 220.4, 220.5 & 220.6 (Unified Maneuver Feat Pi
     expect(leadershipSummary.breakdown.effectiveFollowerScore).toBeGreaterThan(25);
     expect(leadershipSummary.followerCapsByLevel[0]!.maxCount).toBeGreaterThan(140);
 
+    // Verify rally obeys 18-type stacking (competence 30 + competence 20 = 30, NOT 50 -> total 60 ft) and clears fear conditions
+    state = setDnD35EntityData(state, mountId, {
+      ...getDnD35EntityData(state, mountId),
+      conditions: ['shaken', 'prone']
+    });
     const rallyRes = resolveRallyCheckAndCommandRange(
       state,
       leaderId,
@@ -497,6 +604,7 @@ describe('Milestone 220 — Tasks 220.4, 220.5 & 220.6 (Unified Maneuver Feat Pi
     expect(rallyRes.effectiveCommandRangeFt).toBe(60);
     expect(rallyRes.success).toBe(true);
     expect(rallyRes.ralliedAllyIds).toContain(mountId);
+    expect(getDnD35EntityData(rallyRes.state, mountId).conditions).toEqual(['prone']);
 
     const teamwork = evaluateTeamworkBenefitMembership(
       state,

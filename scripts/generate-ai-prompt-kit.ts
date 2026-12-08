@@ -994,6 +994,38 @@ function main() {
   xrefMd += '|-------|-----------------|\n';
   xrefMd += '| `id`, `priority`, `conditions`, `epilogueFragments[]` | Declarative campaign victory/loss evaluators and conditional AwSW-style epilogue blocks |\n\n';
 
+  // 48–68. M219 Open Extensible Vocabularies & Registries
+  const openRegistryDocs: ReadonlyArray<readonly [number, string, string, string]> = [
+    [48, 'Trigger Predicates', 'trigger_predicates.json', '`id`, `kind` | Open declarative predicate kinds evaluated by `trigger_predicates.ts`'],
+    [49, 'Trigger Consequences', 'trigger_consequences.json', '`id`, `kind` | Open declarative consequence actions dispatched by `consequence_executor.ts`'],
+    [50, 'Command Domains', 'command_domains.json', '`id`, `defaultTier` | Open command authority domains (`battle`, `work`, `schedule`, `mount`, mod domains)'],
+    [51, 'Command Authority Rules', 'command_authority_rules.json', '`id`, `domain`, `priority` | Precedence-ordered rules evaluated by `companion_commands.system.ts`'],
+    [52, 'Gambit Vocabulary', 'gambit_vocabulary.json', '`id`, `domain`, `requiredTagsAny[]` | Open companion gambit definitions and AI directive hooks'],
+    [53, 'Farming Verbs', 'farming_verbs.json', '`id`, `verb`, `cropAction` | Open agricultural work verbs dispatched by `farming.system.ts`'],
+    [54, 'Husbandry Verbs', 'husbandry_verbs.json', '`id`, `verb`, `pastureAction` | Open animal husbandry verbs dispatched by `pasture.system.ts`'],
+    [55, 'Settlement Roles', 'settlement_roles.json', '`id`, `category`, `defaultJobTypeId` | Open civic/homestead resident roles and economic policy hooks'],
+    [56, 'Stance Groups', 'stance_groups.json', '`id`, `mutuallyExclusive`, `modifiers[]` | Open mutually-exclusive stance groups enforced by `stance.system.ts`'],
+    [57, 'Anatomy Body Plans', 'anatomy_body_plans.json', '`id`, `slots[]` | Open equipment body-plan slot topologies (`humanoid`, `quadruped`, etc.)'],
+    [58, 'Slot Aliases', 'slot_aliases.json', '`alias`, `canonicalSlotType` | Maps ruleset/campaign slot IDs to canonical `EquipmentSlot` types'],
+    [59, 'Slot Overlay Owners', 'slot_overlay_owners.json', '`id`, `slotTypes[]`, `lockMode` | Open equipment slot overlay lock owners (grafts, chakra binds, symbiotic overlays)'],
+    [60, 'Need Recovery Drivers', 'need_recovery_drivers.json', '`id`, `needKey`, `recoveryPerHour` | Declarative psychology/survival need recovery sources'],
+    [61, 'Languages', 'languages.json', '`id`, `script`, `tags[]` | Open campaign & ruleset spoken/written language registry'],
+    [62, 'Schedule Activity Kinds', 'schedule_activity_kinds.json', '`id`, `placeTag`, `needDrivers[]` | Open NPC daily schedule block activity descriptors'],
+    [63, 'Utility Considerations', 'utility_considerations.json', '`id`, `curve`, `factKey` | Open Utility AI response curve definitions evaluated by `schedule.system.ts`'],
+    [64, 'Condition Flags', 'condition_flags.json', '`id`, `category`, `modifiers[]` | Open actor condition/status flags merged with ruleset conditions'],
+    [65, 'AI Behaviors', 'ai_behaviors.json', '`id`, `mode`, `priority` | Open AI tactical/routine behavior evaluators'],
+    [66, 'Mental Break Kinds', 'mental_break_kinds.json', '`id`, `severity`, `durationHours` | Open mood-threshold mental break descriptors'],
+    [67, 'Inspiration Kinds', 'inspiration_kinds.json', '`id`, `moodThreshold`, `modifiers[]` | Open high-mood inspiration state descriptors'],
+    [68, 'Investigation Rules', 'investigation_rules.json', '`id`, `deedTagsAny[]`, `evidenceDecayHours` | Open crime/clue investigation evidence rules']
+  ];
+  for (const [num, title, filename, rowSpec] of openRegistryDocs) {
+    const [fields, desc] = rowSpec.split(' | ');
+    xrefMd += `## ${num}. ${title} (\`${filename}\`)\n\n`;
+    xrefMd += '| Field | Cross-References |\n';
+    xrefMd += '|-------|-----------------|\n';
+    xrefMd += `| ${fields} | ${desc} |\n\n`;
+  }
+
   // --- Heuristic Synchronization Check ---
   const expectedXrefFiles = categoryKeys
     .filter((k) => k !== 'triggerBuckets' && k !== 'systemContent') // Runtime / ruleset-level generated

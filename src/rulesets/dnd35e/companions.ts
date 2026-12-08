@@ -60,10 +60,7 @@ export function evaluateCohortEligibilityForMaster(
   const cohortChassis = aggregateProgressionChassis(cohortData.tracks, 0, cohortData.levelAdjustment ?? 0);
   const rawCohortEcl = cohortChassis.ecl;
 
-  let hasCohortGrant = (masterData.feats ?? []).some((fid) => {
-    const baseId = fid.split(':')[0] ?? fid;
-    return baseId === 'leadership' || baseId === 'dragon_cohort' || baseId === 'undead_leadership';
-  });
+  let hasCohortGrant = false;
   let maxCohortEclOffset = LEADERSHIP_COHORT_MAX_ECL_OFFSET;
   let maxActiveCohorts = 1;
   let eclReductionApplied = 0;
@@ -87,16 +84,37 @@ export function evaluateCohortEligibilityForMaster(
           allowedCreatureTypes = fDef.cohortGrantProfile.allowedCreatureTypes;
         }
       }
-      if (cohortData.creatureType === 'dragon' && fDef.cohortEclReduction !== undefined) {
+      if (fDef.cohortEclReduction !== undefined) {
         hasCohortGrant = true;
-        eclReductionApplied = Math.max(eclReductionApplied, fDef.cohortEclReduction);
+        if (cohortData.creatureType === 'dragon') {
+          eclReductionApplied = Math.max(eclReductionApplied, fDef.cohortEclReduction);
+        }
       }
     }
   }
 
-  for (const cfId of masterData.activeClassFeatures ?? []) {
-    if (cfId.includes('thrall') || cfId.includes('cohort') || cfId.includes('leadership')) {
-      hasCohortGrant = true;
+  if (sysContent?.classes) {
+    for (const track of masterData.tracks) {
+      const classDef = sysContent.classes[track.trackId];
+      if (!classDef || track.levels <= 0) continue;
+      for (const cfId of masterData.activeClassFeatures ?? []) {
+        const detail = classDef.featureDetails[cfId];
+        if (!detail) continue;
+        if (detail.ruleOverrides?.some((r) => r.ruleKey === 'leadership_cohort')) {
+          hasCohortGrant = true;
+        }
+        if (detail.cohortGrantProfile) {
+          hasCohortGrant = true;
+          maxCohortEclOffset = Math.min(maxCohortEclOffset, detail.cohortGrantProfile.maxCohortEclBelowMaster);
+          maxActiveCohorts = Math.max(maxActiveCohorts, detail.cohortGrantProfile.maxActiveCohorts);
+          if (detail.cohortGrantProfile.eclReductionForAllowedTypes > 0) {
+            eclReductionApplied = Math.max(eclReductionApplied, detail.cohortGrantProfile.eclReductionForAllowedTypes);
+          }
+          if (detail.cohortGrantProfile.allowedCreatureTypes !== undefined) {
+            allowedCreatureTypes = detail.cohortGrantProfile.allowedCreatureTypes;
+          }
+        }
+      }
     }
   }
 

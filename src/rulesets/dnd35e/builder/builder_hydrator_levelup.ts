@@ -305,7 +305,10 @@ export function applyLevelUpToActor(
     ...(choice.readiedManeuvers !== undefined && choice.readiedManeuvers.length > 0
       ? { readiedManeuvers: choice.readiedManeuvers }
       : {}),
-    ...(choice.swappedManeuver !== undefined ? { swappedManeuver: choice.swappedManeuver } : {})
+    ...(choice.swappedManeuver !== undefined ? { swappedManeuver: choice.swappedManeuver } : {}),
+    ...(choice.featManeuverClassBindings !== undefined && Object.keys(choice.featManeuverClassBindings).length > 0
+      ? { featManeuverClassBindings: choice.featManeuverClassBindings }
+      : {})
   };
 
   let prevHistory = dndData.levelHistory ?? [];

@@ -22,7 +22,11 @@ import {
   resolveClassOrRacialHdDefinition,
   validateLevelUpStep
 } from '../../../../rulesets/dnd35e/character_builder.ts';
-import { lookupInitiatorMatrixCount } from '../../../../rulesets/dnd35e/combat/initiator.ts';
+import {
+  computeClassInitiatorLevel,
+  lookupInitiatorMatrixCount
+} from '../../../../rulesets/dnd35e/combat/initiator.ts';
+import { buildHitDieTrackFromClass } from '../../../../rulesets/dnd35e/progression/prestige_casting.ts';
 import { aggregateProgressionChassis, computeXpThresholdForLevel } from '../../../../rulesets/dnd35e/progression.ts';
 import { getDnD35EntityData } from '../../../../rulesets/dnd35e/srd_registry.ts';
 import { type AbilityId, ALL_ABILITY_IDS } from '../../../../rulesets/dnd35e/types/dnd35e.types.ts';
@@ -171,6 +175,17 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
     const baseId = rawFeat.includes(':') ? rawFeat.split(':')[0]! : rawFeat;
     return sys.feats[baseId]?.grantsManeuverSelection !== undefined;
   }).length;
+  const projectedTracksForIl = dndData.tracks.some((t) => t.trackId === activeCls.id)
+    ? dndData.tracks.map((t) => (t.trackId === activeCls.id ? { ...t, levels: t.levels + 1 } : t))
+    : [...dndData.tracks, buildHitDieTrackFromClass(activeCls, 1)];
+  const adeptClassOptions = projectedTracksForIl
+    .filter((t) => sys.classes[t.trackId]?.initiatorProfile !== undefined)
+    .map((t) => ({
+      classId: t.trackId,
+      className: sys.classes[t.trackId]!.name,
+      initiatorLevel: computeClassInitiatorLevel(projectedTracksForIl, t.trackId)
+    }));
+
   const showManeuversTab =
     (initProf !== undefined && (maneuverSlots > 0 || stanceSlots > 0 || canSwapManeuver)) || featManeuverGrantCount > 0;
   const meldProf = activeCls.meldshaperProfile;
@@ -417,6 +432,13 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
             swappedManeuver={effectiveDraft.swappedManeuver}
             selectedFeats={effectiveDraft.selectedFeats}
             onUpdateSelectedFeats={(nextFeats) => setDraft({ ...effectiveDraft, selectedFeats: nextFeats })}
+            adeptClassOptions={adeptClassOptions}
+            featManeuverClassBindings={
+              effectiveDraft.featManeuverClassBindings ?? dndData.featManeuverClassBindings ?? {}
+            }
+            onUpdateFeatManeuverClassBindings={(nextBindings) =>
+              setDraft({ ...effectiveDraft, featManeuverClassBindings: nextBindings })
+            }
             buildPrereqContext={(accM, accS) =>
               buildPostLevelUpPrerequisiteContext(
                 dndData,

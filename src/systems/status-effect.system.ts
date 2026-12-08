@@ -63,6 +63,7 @@ export interface ActiveStatusEffectMetadata {
   readonly activeModeId?: string | undefined;
   readonly grantedBreathModes?: ReadonlyArray<ActiveStatusBreathModeDescriptor> | undefined;
   readonly ongoingBurn?: ActiveStatusOngoingBurn | undefined;
+  readonly pendingSecondarySave?: ActiveStatusEffect['pendingSecondarySave'] | undefined;
 }
 
 /** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */
@@ -945,7 +946,8 @@ export function applyStatusEffect(
     ...(metadata?.modalSpellId !== undefined ? { modalSpellId: metadata.modalSpellId } : {}),
     ...(metadata?.activeModeId !== undefined ? { activeModeId: metadata.activeModeId } : {}),
     ...(metadata?.grantedBreathModes !== undefined ? { grantedBreathModes: metadata.grantedBreathModes } : {}),
-    ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {})
+    ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {}),
+    ...(metadata?.pendingSecondarySave !== undefined ? { pendingSecondarySave: metadata.pendingSecondarySave } : {})
   };
 
   let nextState = state;

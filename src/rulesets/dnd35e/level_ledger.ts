@@ -107,6 +107,9 @@ export function rebuildActorStateFromLevelHistory(
   const spellsSet = new Set<string>();
   const maneuversList: string[] = [];
   const stancesList: string[] = [];
+  const knownManeuversByClass: Record<string, string[]> = {};
+  const readiedManeuversByClass: Record<string, string[]> = {};
+  const featManeuverClassBindings: Record<string, string> = {};
   let explicitReadiedManeuvers: ReadonlyArray<string> | undefined;
 
   for (const rec of levelHistory) {
@@ -126,8 +129,19 @@ export function rebuildActorStateFromLevelHistory(
     }
     for (const a of rec.selectedAcfs) acfsSet.add(a);
     for (const sp of rec.learnedSpells) spellsSet.add(sp);
+    if (rec.featManeuverClassBindings) {
+      for (const [maneuverId, classId] of Object.entries(rec.featManeuverClassBindings)) {
+        featManeuverClassBindings[maneuverId] = classId;
+      }
+    }
+    const isInitiatorClass =
+      rec.entryKind !== 'racial_hd' && sysContent.classes[rec.classId]?.initiatorProfile !== undefined;
     for (const mId of rec.selectedManeuvers ?? []) {
       if (!maneuversList.includes(mId)) maneuversList.push(mId);
+      if (isInitiatorClass) {
+        const list = (knownManeuversByClass[rec.classId] ??= []);
+        if (!list.includes(mId)) list.push(mId);
+      }
     }
     if (rec.swappedManeuver) {
       const removeIdx = maneuversList.indexOf(rec.swappedManeuver.removeId);
@@ -135,12 +149,23 @@ export function rebuildActorStateFromLevelHistory(
       if (!maneuversList.includes(rec.swappedManeuver.addId)) {
         maneuversList.push(rec.swappedManeuver.addId);
       }
+      if (isInitiatorClass) {
+        const list = (knownManeuversByClass[rec.classId] ??= []);
+        const clsRemoveIdx = list.indexOf(rec.swappedManeuver.removeId);
+        if (clsRemoveIdx >= 0) list.splice(clsRemoveIdx, 1);
+        if (!list.includes(rec.swappedManeuver.addId)) {
+          list.push(rec.swappedManeuver.addId);
+        }
+      }
     }
     for (const stId of rec.selectedStances ?? []) {
       if (!stancesList.includes(stId)) stancesList.push(stId);
     }
     if (rec.readiedManeuvers !== undefined && rec.readiedManeuvers.length > 0) {
       explicitReadiedManeuvers = rec.readiedManeuvers;
+      if (isInitiatorClass) {
+        readiedManeuversByClass[rec.classId] = [...rec.readiedManeuvers];
+      }
     }
   }
 
@@ -444,9 +469,25 @@ export function rebuildActorStateFromLevelHistory(
     knownManeuvers: _oldKnownManeuvers,
     knownStances: _oldKnownStances,
     readiedManeuvers: _oldReadiedManeuvers,
+    knownManeuversByClass: oldKnownByClass,
+    readiedManeuversByClass: oldReadiedByClass,
+    featManeuverClassBindings: oldFeatBindings,
     grantedClassSkills: _oldGrantedClassSkills,
     ...baseCurrentData
   } = tierSyncedCurrentData;
+
+  const mergedKnownByClass: Record<string, ReadonlyArray<string>> = {
+    ...(oldKnownByClass ?? {}),
+    ...knownManeuversByClass
+  };
+  const mergedReadiedByClass: Record<string, ReadonlyArray<string>> = {
+    ...(oldReadiedByClass ?? {}),
+    ...readiedManeuversByClass
+  };
+  const mergedFeatBindings: Record<string, string> = {
+    ...(oldFeatBindings ?? {}),
+    ...featManeuverClassBindings
+  };
 
   return syncAppliedTemplatesForTotalHd(
     {
@@ -467,6 +508,9 @@ export function rebuildActorStateFromLevelHistory(
       ...(explicitReadiedManeuvers !== undefined
         ? { readiedManeuvers: explicitReadiedManeuvers.filter((id) => maneuversList.includes(id)) }
         : {}),
+      ...(Object.keys(mergedKnownByClass).length > 0 ? { knownManeuversByClass: mergedKnownByClass } : {}),
+      ...(Object.keys(mergedReadiedByClass).length > 0 ? { readiedManeuversByClass: mergedReadiedByClass } : {}),
+      ...(Object.keys(mergedFeatBindings).length > 0 ? { featManeuverClassBindings: mergedFeatBindings } : {}),
       ...(grantedClassSkills.length > 0 ? { grantedClassSkills } : {}),
       knownSpells: Array.from(spellsSet),
       spellbooksByClass,

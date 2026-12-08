@@ -31,7 +31,8 @@ import { isHostile } from '../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG } from './cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_COMMAND_AUTHORITY_MATRIX, STARTER_CLASS_COMPANION_TRICKS } from './constants/leadership.constants.ts';
 import { computeHandleAnimalCheckContext } from './handle_animal_resolver.ts';
-import { getDnD35EntityData } from './srd_registry.ts';
+import { resolveTypedModifiers } from './modifiers/stacking_engine.ts';
+import { getDnD35EntityData, setDnD35EntityData } from './srd_registry.ts';
 
 export {
   buildDnD35eLeaderAuthoritySummary,
@@ -70,6 +71,14 @@ import { rng } from '../../core/rng.ts';
 import type { PositionComponent } from '../../types/components.types.ts';
 
 const DEFAULT_UNHYDRATED_INT_SCORE = 10;
+const COORDINATED_ATTACK_RANGE_FT = 30;
+const FEET_PER_GRID_TILE = 5;
+const COORDINATED_ATTACK_BONUS = 2;
+const MIN_CREW_FOR_AID_BONUS = 4;
+const CREW_AID_BONUS = 2;
+const D20_SIDES = 20;
+const MIN_COMMAND_RANGE_FT = 5;
+const RALLY_CLEARED_FEAR_CONDITIONS: ReadonlySet<string> = new Set(['shaken', 'frightened']);
 
 function hasExplicitDnD35EntityData(state: Readonly<GameState>, entityId: EntityId): boolean {
   const rulesetComp = getComponent(state as GameState, entityId, ComponentType.RulesetData) as
@@ -222,15 +231,16 @@ export function triggerCompanionCoordinatedAttackCoupling(
     if (leaderPos && enemyPos) {
       const compPos = getComponent(state as GameState, entId, ComponentType.Position) as PositionComponent | undefined;
       if (compPos) {
-        const distToEnemyFt = Math.max(Math.abs(compPos.x - enemyPos.x), Math.abs(compPos.y - enemyPos.y)) * 5;
-        if (distToEnemyFt > 30) continue;
+        const distToEnemyFt =
+          Math.max(Math.abs(compPos.x - enemyPos.x), Math.abs(compPos.y - enemyPos.y)) * FEET_PER_GRID_TILE;
+        if (distToEnemyFt > COORDINATED_ATTACK_RANGE_FT) continue;
       }
     }
     coupledCompanionIds.push(entId);
   }
   return {
     coupledCompanionIds,
-    grantedAttackBonus: coupledCompanionIds.length > 0 ? 2 : 0
+    grantedAttackBonus: coupledCompanionIds.length > 0 ? COORDINATED_ATTACK_BONUS : 0
   };
 }
 
@@ -259,8 +269,8 @@ export function resolveCrewAndVesselCommandCheck(
     const f = getComponent(state as GameState, id, ComponentType.Fighter) as FighterComponent | undefined;
     return id !== commanderId && (f === undefined || f.hp > 0);
   }).length;
-  const crewAidBonus = activeCrewCount >= 4 ? 2 : 0;
-  const roll = forcedD20Roll ?? Math.floor(rng.getUniform() * 20) + 1;
+  const crewAidBonus = activeCrewCount >= MIN_CREW_FOR_AID_BONUS ? CREW_AID_BONUS : 0;
+  const roll = forcedD20Roll ?? Math.floor(rng.getUniform() * D20_SIDES) + 1;
   const totalModifier = baseProfessionSailorMod + commandBonusMod + crewAidBonus;
   const total = roll + totalModifier;
   return {
@@ -286,6 +296,7 @@ export function resolveRallyCheckAndCommandRange(
   rallyDc: number,
   forcedD20Roll?: number
 ): {
+  readonly state: GameState;
   readonly effectiveCommandRangeFt: number;
   readonly roll: number;
   readonly total: number;
@@ -294,32 +305,45 @@ export function resolveRallyCheckAndCommandRange(
 } {
   const leaderDnd = getDnD35EntityData(state as GameState, leaderId);
   const leaderDag = evaluateDnD35eEntityDAG(state as GameState, leaderId);
-  const rangeBonusFt = (leaderDnd.statModifiers ?? [])
-    .filter((m) => m.targetStat === 'command_range_ft')
-    .reduce((sum, m) => sum + m.value, 0);
-  const effectiveCommandRangeFt = Math.max(5, baseCommandRangeFt + rangeBonusFt);
+  const rangeBonusFt = resolveTypedModifiers(
+    (leaderDnd.statModifiers ?? []).filter((m) => m.targetStat === 'command_range_ft'),
+    { selfTags: leaderDag?.selfTags ?? [] }
+  );
+  const effectiveCommandRangeFt = Math.max(MIN_COMMAND_RANGE_FT, baseCommandRangeFt + rangeBonusFt);
   const chaMod = leaderDag?.dagResult.effectiveAbilityModifiers.cha ?? 0;
   const diplomacyMod = leaderDag?.resolvedSkills['diplomacy']?.totalModifier ?? chaMod;
-  const roll = forcedD20Roll ?? Math.floor(rng.getUniform() * 20) + 1;
+  const roll = forcedD20Roll ?? Math.floor(rng.getUniform() * D20_SIDES) + 1;
   const total = roll + diplomacyMod;
   const success = total >= rallyDc;
   const leaderPos = getComponent(state as GameState, leaderId, ComponentType.Position) as PositionComponent | undefined;
 
+  let nextState: GameState = state as GameState;
   const ralliedAllyIds: EntityId[] = [];
   if (success) {
     for (const allyId of allyIds) {
       if (leaderPos) {
-        const allyPos = getComponent(state as GameState, allyId, ComponentType.Position) as
-          PositionComponent | undefined;
+        const allyPos = getComponent(nextState, allyId, ComponentType.Position) as PositionComponent | undefined;
         if (allyPos) {
-          const distFt = Math.max(Math.abs(leaderPos.x - allyPos.x), Math.abs(leaderPos.y - allyPos.y)) * 5;
+          const distFt =
+            Math.max(Math.abs(leaderPos.x - allyPos.x), Math.abs(leaderPos.y - allyPos.y)) * FEET_PER_GRID_TILE;
           if (distFt > effectiveCommandRangeFt) continue;
         }
       }
       ralliedAllyIds.push(allyId);
+      if (hasExplicitDnD35EntityData(nextState, allyId)) {
+        const allyDnd = getDnD35EntityData(nextState, allyId);
+        const filteredConditions = (allyDnd.conditions ?? []).filter((c) => !RALLY_CLEARED_FEAR_CONDITIONS.has(c));
+        if (filteredConditions.length !== (allyDnd.conditions ?? []).length) {
+          nextState = setDnD35EntityData(nextState, allyId, {
+            ...allyDnd,
+            conditions: filteredConditions
+          });
+        }
+      }
     }
   }
   return {
+    state: nextState,
     effectiveCommandRangeFt,
     roll,
     total,

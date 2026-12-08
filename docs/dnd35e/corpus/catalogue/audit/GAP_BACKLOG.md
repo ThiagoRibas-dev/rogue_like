@@ -3,6 +3,7 @@
 This backlog tracks the **86** remaining open Cartridge primitive gaps across **8** remaining dependency-ordered implementation batches (**Batches 3–9 and 11**), following **Milestone 219**'s closure of all **118 / 118** Tier-1 Console primitive gaps (**Batches 12–16**) and **Milestone 220**'s closure of **65** Cartridge primitive gaps across **Batches 1, 2, and 10**.
 
 - **Open primitive gaps:** `86` (`86` Cartridge across Batches 3–9 and 11; `65 / 151` Cartridge gaps in Batches 1, 2, and 10 closed in Milestone 220; `0` Console — all `118 / 118` Console gaps in Batches 12–16 closed across Milestone 219 Waves 219A + 219B)
+- **Ledger reference note:** `gaps-cartridge.jsonl` intentionally retains all `151` Cartridge gap IDs (including the `65` Batches 1, 2 & 10 IDs closed in M220) until Milestone 222.5 re-audits and promotes the citing domain rows (`validate-audit-catalogue.ts` stays at `0` errors).
 - **Zero-citation gap review (W15):** `3` open Cartridge gaps remain zero-citation by design (Tier-3 provenance and schema-hygiene checks: `cartridge:extra-content-stage-table-provenance`, `cartridge:noncanonical-reproduction-parameter-provenance`, `cartridge:unimplemented-invariant-watched-rules`).
 
 ## Batch 1 — Live attack, action-economy, and maneuver spine *(Closed — Milestone 220)*

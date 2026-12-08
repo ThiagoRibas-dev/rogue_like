@@ -80,6 +80,11 @@ export interface DnD35eSharedManeuversStepProps {
   readonly swappedManeuver?: { readonly removeId: string; readonly addId: string } | undefined;
   readonly selectedFeats?: ReadonlyArray<string> | undefined;
   readonly onUpdateSelectedFeats?: ((nextFeats: string[]) => void) | undefined;
+  readonly adeptClassOptions?:
+    | ReadonlyArray<{ readonly classId: string; readonly className: string; readonly initiatorLevel: number }>
+    | undefined;
+  readonly featManeuverClassBindings?: Readonly<Record<string, string>> | undefined;
+  readonly onUpdateFeatManeuverClassBindings?: ((next: Readonly<Record<string, string>>) => void) | undefined;
   readonly buildPrereqContext: (
     accumulatedManeuvers: ReadonlyArray<string>,
     accumulatedStances: ReadonlyArray<string>
@@ -110,6 +115,9 @@ export function DnD35eSharedManeuversStep({
   swappedManeuver,
   selectedFeats,
   onUpdateSelectedFeats,
+  adeptClassOptions,
+  featManeuverClassBindings,
+  onUpdateFeatManeuverClassBindings,
   buildPrereqContext,
   onUpdateSelections
 }: DnD35eSharedManeuversStepProps): JSX.Element {
@@ -184,10 +192,12 @@ export function DnD35eSharedManeuversStep({
       evaluateCandidatePrereqs(m)
   );
 
-  const assignFeatGrantTarget = (featIdx: number, baseFeatId: string, nextTargetId: string): void => {
+  const assignFeatGrantTarget = (featIdx: number, baseFeatId: string, nextTargetId: string | null): void => {
     if (!selectedFeats || !onUpdateSelectedFeats) return;
-    setInspectedId(nextTargetId);
-    const nextFeats = selectedFeats.map((raw, i) => (i === featIdx ? `${baseFeatId}:${nextTargetId}` : raw));
+    if (nextTargetId) setInspectedId(nextTargetId);
+    const nextFeats = selectedFeats.map((raw, i) =>
+      i === featIdx ? (nextTargetId ? `${baseFeatId}:${nextTargetId}` : baseFeatId) : raw
+    );
     onUpdateSelectedFeats(nextFeats);
   };
 
@@ -201,6 +211,11 @@ export function DnD35eSharedManeuversStep({
       });
       return;
     }
+    const existingFeat = featEntries.find((f) => f.grantKind === 'stance' && f.targetId === stanceId);
+    if (existingFeat && onUpdateSelectedFeats) {
+      assignFeatGrantTarget(existingFeat.featIdx, existingFeat.baseFeatId, null);
+      return;
+    }
     if (selectedStances.length < stanceSlots) {
       onUpdateSelections({
         selectedManeuvers: [...selectedManeuvers],
@@ -209,7 +224,9 @@ export function DnD35eSharedManeuversStep({
       });
       return;
     }
-    const stanceFeat = featEntries.find((f) => f.grantKind === 'stance');
+    const unassignedStanceFeat = featEntries.find((f) => f.grantKind === 'stance' && !f.targetId);
+    const fallbackStanceFeat = featEntries.find((f) => f.grantKind === 'stance');
+    const stanceFeat = unassignedStanceFeat ?? fallbackStanceFeat;
     if (stanceFeat && onUpdateSelectedFeats) {
       assignFeatGrantTarget(stanceFeat.featIdx, stanceFeat.baseFeatId, stanceId);
     }
@@ -225,6 +242,11 @@ export function DnD35eSharedManeuversStep({
       });
       return;
     }
+    const existingFeat = featEntries.find((f) => f.grantKind === 'maneuver' && f.targetId === maneuverId);
+    if (existingFeat && onUpdateSelectedFeats) {
+      assignFeatGrantTarget(existingFeat.featIdx, existingFeat.baseFeatId, null);
+      return;
+    }
     if (selectedManeuvers.length < maneuverSlots) {
       onUpdateSelections({
         selectedManeuvers: [...selectedManeuvers, maneuverId],
@@ -233,7 +255,9 @@ export function DnD35eSharedManeuversStep({
       });
       return;
     }
-    const maneuverFeat = featEntries.find((f) => f.grantKind === 'maneuver');
+    const unassignedManeuverFeat = featEntries.find((f) => f.grantKind === 'maneuver' && !f.targetId);
+    const fallbackManeuverFeat = featEntries.find((f) => f.grantKind === 'maneuver');
+    const maneuverFeat = unassignedManeuverFeat ?? fallbackManeuverFeat;
     if (maneuverFeat && onUpdateSelectedFeats) {
       assignFeatGrantTarget(maneuverFeat.featIdx, maneuverFeat.baseFeatId, maneuverId);
     }
@@ -295,10 +319,10 @@ export function DnD35eSharedManeuversStep({
           <Button
             size="sm"
             variant={isSelected ? 'danger' : isFeatPicked ? 'secondary' : 'primary'}
-            disabled={!isSelected && !canAdd}
+            disabled={!isSelected && !isFeatPicked && !canAdd}
             onClick={onToggle}
           >
-            {isSelected ? 'Remove' : isFeatPicked ? 'Feat Target' : 'Select'}
+            {isSelected ? 'Remove' : isFeatPicked ? 'Clear Feat' : 'Select'}
           </Button>
         </div>
       </div>
@@ -323,10 +347,35 @@ export function DnD35eSharedManeuversStep({
             ) : null}
             {featEntries.map((fe) => {
               const targetM = fe.targetId ? sys.maneuvers?.[fe.targetId] : undefined;
+              const showDeckPicker =
+                fe.grantKind === 'maneuver' &&
+                fe.targetId !== undefined &&
+                (adeptClassOptions?.length ?? 0) >= 2 &&
+                onUpdateFeatManeuverClassBindings !== undefined;
+              const selectedDeckClassId =
+                (fe.targetId && featManeuverClassBindings?.[fe.targetId]) ?? adeptClassOptions?.[0]?.classId ?? '';
               return (
-                <Badge key={`${fe.rawFeat}_${fe.featIdx}`} tone={targetM ? 'success' : 'warning'}>
-                  {`${fe.featDef.name}: ${targetM?.name ?? 'Select below'}`}
-                </Badge>
+                <div key={`${fe.rawFeat}_${fe.featIdx}`} className="ui-dnd-chip-row">
+                  <Badge tone={targetM ? 'success' : 'warning'}>
+                    {`${fe.featDef.name}: ${targetM?.name ?? 'Select below'}`}
+                  </Badge>
+                  {showDeckPicker && fe.targetId ? (
+                    <Select
+                      ariaLabel={`${targetM?.name ?? fe.targetId} class deck`}
+                      value={selectedDeckClassId}
+                      options={(adeptClassOptions ?? []).map((opt) => ({
+                        value: opt.classId,
+                        label: `${opt.className} (IL ${opt.initiatorLevel})`
+                      }))}
+                      onChange={(nextClassId) => {
+                        onUpdateFeatManeuverClassBindings({
+                          ...(featManeuverClassBindings ?? {}),
+                          [fe.targetId!]: nextClassId
+                        });
+                      }}
+                    />
+                  ) : null}
+                </div>
               );
             })}
           </div>
