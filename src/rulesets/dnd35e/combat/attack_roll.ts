@@ -31,6 +31,13 @@ export interface AttackRollParams {
   readonly forcedAttackRoll?: number;
   readonly forcedConfirmRoll?: number;
   readonly forcedFortificationRoll?: number;
+  readonly take10OnAttackRoll?: boolean | undefined;
+  readonly rerollOnMiss?:
+    | {
+        readonly bonusDelta?: number | undefined;
+        readonly forcedReroll?: number | undefined;
+      }
+    | undefined;
 }
 
 /** Result of resolving a single attack roll, concealment check, and critical confirmation. */
@@ -41,6 +48,8 @@ export interface AttackResolutionResult {
   readonly isCriticalConfirmed: boolean;
   readonly naturalAttackRoll: number;
   readonly totalAttackRoll: number;
+  readonly rerolledMiss?: boolean | undefined;
+  readonly initialNaturalRoll?: number | undefined;
   readonly confirmNaturalRoll?: number;
   readonly confirmTotalRoll?: number;
   readonly totalDamage: number;
@@ -78,7 +87,8 @@ export function computeHandednessStrDamage(strModifier: number, handedness: Atta
 /**
  * Resolves a single D&D 3.5e attack roll against a target AC (`Full`, `Touch`, or `Flat-Footed`):
  * 1. Rolls Concealment miss-chance % (re-rolling once on a miss if `hasBlindFight === true`).
- * 2. Rolls `1d20 + attackBonus` (Nat 1 = auto-miss, Nat 20 = auto-hit).
+ * 2. Rolls `1d20 + attackBonus` (Nat 1 = auto-miss, Nat 20 = auto-hit), or uses `10 + attackBonus` when `take10OnAttackRoll === true`.
+ *    If the initial roll misses and `rerollOnMiss` is configured, re-rolls once with `attackBonus + (rerollOnMiss.bonusDelta ?? 0)`.
  * 3. Checks if `naturalAttackRoll >= critThreatMin` and hits AC; if so (and `!targetImmuneToCrits`),
  *    rolls a Critical Confirmation (`1d20 + attackBonus >= targetAC`).
  * 4. Multiplies base weapon dice + flat bonuses using `combineAbstractMultipliers`, while keeping
@@ -112,8 +122,22 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
     }
   }
 
-  const atkRoll = rollD20('attack', params.attackBonus, params.forcedAttackRoll);
-  const hit = !atkRoll.isAutoFailure && (atkRoll.isAutoSuccess || atkRoll.total >= params.targetAC);
+  const effectiveForcedRoll = params.take10OnAttackRoll === true ? 10 : params.forcedAttackRoll;
+  let atkRoll = rollD20('attack', params.attackBonus, effectiveForcedRoll);
+  let hit =
+    params.take10OnAttackRoll === true
+      ? atkRoll.total >= params.targetAC
+      : !atkRoll.isAutoFailure && (atkRoll.isAutoSuccess || atkRoll.total >= params.targetAC);
+  let rerolledMiss = false;
+  let initialNaturalRoll: number | undefined;
+
+  if (!hit && params.rerollOnMiss !== undefined) {
+    rerolledMiss = true;
+    initialNaturalRoll = atkRoll.naturalRoll;
+    const rerollBonus = params.attackBonus + (params.rerollOnMiss.bonusDelta ?? 0);
+    atkRoll = rollD20('attack', rerollBonus, params.rerollOnMiss.forcedReroll);
+    hit = !atkRoll.isAutoFailure && (atkRoll.isAutoSuccess || atkRoll.total >= params.targetAC);
+  }
 
   if (!hit) {
     return {
@@ -123,13 +147,18 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
       isCriticalConfirmed: false,
       naturalAttackRoll: atkRoll.naturalRoll,
       totalAttackRoll: atkRoll.total,
+      ...(rerolledMiss ? { rerolledMiss: true } : {}),
+      ...(initialNaturalRoll !== undefined ? { initialNaturalRoll } : {}),
       totalDamage: 0,
       baseMultipliedDamage: 0,
       unmultipliedExtraDamage: 0
     };
   }
 
-  let isThreat = atkRoll.naturalRoll >= params.critThreatMin && params.targetImmuneToCrits !== true;
+  let isThreat =
+    params.take10OnAttackRoll !== true &&
+    atkRoll.naturalRoll >= params.critThreatMin &&
+    params.targetImmuneToCrits !== true;
   let isCriticalConfirmed = false;
   let confirmNaturalRoll: number | undefined;
   let confirmTotalRoll: number | undefined;
@@ -193,6 +222,8 @@ export function resolveAttackRoll(params: AttackRollParams): AttackResolutionRes
     isCriticalConfirmed,
     naturalAttackRoll: atkRoll.naturalRoll,
     totalAttackRoll: atkRoll.total,
+    ...(rerolledMiss ? { rerolledMiss: true } : {}),
+    ...(initialNaturalRoll !== undefined ? { initialNaturalRoll } : {}),
     ...(confirmNaturalRoll !== undefined ? { confirmNaturalRoll } : {}),
     ...(confirmTotalRoll !== undefined ? { confirmTotalRoll } : {}),
     totalDamage: Math.max(1, baseMultipliedDamage + unmultipliedExtraDamage),

@@ -21,10 +21,12 @@ import {
   DR_BYPASS_KEY,
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
-import { evaluateDiceExpression } from '../math/dice.ts';
+import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { getDnD35SystemContent, type DnD35ManeuverStrikeProfile } from '../types/dnd35e_system.types.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
+import type { AbilityId } from '../types/stats.types.ts';
+import type { DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { dischargeChanneledSpellOnHit } from '../magic/channel_spell.ts';
 import { resolveAttackRoll } from './attack_roll.ts';
@@ -596,5 +598,218 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     defenderHpRemaining: currentDefenderHp,
     cleavesUsedThisTurn: cleavesCount,
     foeDropped
+  };
+}
+
+/**
+ * Parameters for evaluating the 7 declarative weapon strike rider kinds on hit
+ * (`cartridge:crit-gated-on-hit-save-rider`, `cartridge:delayed-secondary-save-rider`,
+ * `cartridge:encounter-state-on-hit-riders`, `cartridge:feat-granted-aligned-weapon-damage-riders`,
+ * `cartridge:per-weapon-extra-attack-rider`, `cartridge:sustained-weapon-damage-riders`,
+ * `cartridge:weapon-scoped-damage-reduction-penetration`).
+ */
+export interface EvaluateDeclarativeWeaponStrikeRidersParams {
+  readonly riders: ReadonlyArray<DnD35WeaponStrikeRider>;
+  readonly isCriticalConfirmed: boolean;
+  readonly attackerHd: number;
+  readonly attackerAbilityMods: Readonly<Record<AbilityId, number>>;
+  readonly defenderSaveMods: Readonly<Record<'fort' | 'ref' | 'will', number>>;
+  readonly defenderTags: ReadonlyArray<string>;
+  readonly weaponTags: ReadonlyArray<string>;
+  readonly priorHitsOnTarget: number;
+  readonly currentRound: number;
+  readonly forcedSaveRoll?: number;
+}
+
+/**
+ * Pending delayed secondary save entry queued onto a target after initial hit.
+ */
+export interface QueuedDelayedSecondarySaveRider {
+  readonly id: string;
+  readonly triggerAtRound: number;
+  readonly saveType: 'fort' | 'ref' | 'will';
+  readonly saveDc: number;
+  readonly onFailConditionId: string;
+  readonly onFailDurationRounds: number;
+}
+
+/**
+ * Pending sustained damage-over-time entry queued onto a target after initial hit.
+ */
+export interface QueuedSustainedWeaponDamageRider {
+  readonly id: string;
+  readonly remainingRounds: number;
+  readonly damagePerRound: number;
+  readonly damageType: string;
+}
+
+/**
+ * Summary of evaluating all declarative weapon strike riders on a weapon hit.
+ */
+export interface DeclarativeWeaponStrikeRiderEvaluationResult {
+  readonly appliedConditions: ReadonlyArray<{
+    readonly conditionId: string;
+    readonly durationRounds: number;
+  }>;
+  readonly bonusAlignedDamage: number;
+  readonly alignedDamageTypes: ReadonlyArray<string>;
+  readonly extraWeaponAttacksGranted: number;
+  readonly extraWeaponAttackPenalty: number;
+  readonly bypassDrTagsGranted: ReadonlyArray<string>;
+  readonly queuedDelayedSaves: ReadonlyArray<QueuedDelayedSecondarySaveRider>;
+  readonly queuedSustainedDamage: ReadonlyArray<QueuedSustainedWeaponDamageRider>;
+}
+
+/**
+ * Evaluates all 7 declarative `DnD35WeaponStrikeRider` entries attached to a weapon or feat
+ * during a melee/ranged strike without hardcoded weapon or feat ID branches.
+ *
+ * @param params - Strike context and declarative riders.
+ * @returns Evaluated conditions, bonus damage, extra attack grants, DR tags, and queued effects.
+ */
+export function evaluateDeclarativeWeaponStrikeRiders(
+  params: EvaluateDeclarativeWeaponStrikeRidersParams
+): DeclarativeWeaponStrikeRiderEvaluationResult {
+  const appliedConditions: Array<{ readonly conditionId: string; readonly durationRounds: number }> = [];
+  let bonusAlignedDamage = 0;
+  const alignedDamageTypes: string[] = [];
+  let extraWeaponAttacksGranted = 0;
+  let extraWeaponAttackPenalty = 0;
+  const bypassDrTagsGranted: string[] = [];
+  const queuedDelayedSaves: QueuedDelayedSecondarySaveRider[] = [];
+  const queuedSustainedDamage: QueuedSustainedWeaponDamageRider[] = [];
+
+  const totalHitsAfterThis = params.priorHitsOnTarget + 1;
+
+  for (let i = 0; i < params.riders.length; i++) {
+    const rider = params.riders[i];
+    if (!rider) continue;
+
+    switch (rider.kind) {
+      case 'crit_gated_save': {
+        if (!params.isCriticalConfirmed) break;
+        const abilityMod = rider.dcAbility !== undefined ? (params.attackerAbilityMods[rider.dcAbility] ?? 0) : 0;
+        const halfHd = rider.dcHalfHd === true ? Math.floor(params.attackerHd / 2) : 0;
+        const saveDc = rider.dcBase + abilityMod + halfHd;
+        const saveRes = rollD20('save', params.defenderSaveMods[rider.saveType] ?? 0, params.forcedSaveRoll);
+        if (saveRes.total < saveDc) {
+          appliedConditions.push({
+            conditionId: rider.conditionId,
+            durationRounds: rider.durationRounds ?? 1
+          });
+        }
+        break;
+      }
+      case 'delayed_secondary_save': {
+        queuedDelayedSaves.push({
+          id: `delayed_save_${params.currentRound}_${i}`,
+          triggerAtRound: params.currentRound + rider.delayRounds,
+          saveType: rider.saveType,
+          saveDc: rider.dc,
+          onFailConditionId: rider.conditionId ?? 'poisoned',
+          onFailDurationRounds: 1
+        });
+        break;
+      }
+      case 'encounter_hit_milestone': {
+        if (totalHitsAfterThis >= rider.hitThreshold && rider.conditionId !== undefined) {
+          appliedConditions.push({
+            conditionId: rider.conditionId,
+            durationRounds: rider.durationRounds ?? 1
+          });
+        }
+        break;
+      }
+      case 'aligned_damage': {
+        const matchesTags =
+          rider.requiredTargetTagsAny.length === 0 ||
+          rider.requiredTargetTagsAny.some((t: string) => params.defenderTags.includes(t));
+        if (matchesTags) {
+          const rollTotal = evaluateDiceExpression(rider.damageDice).total;
+          bonusAlignedDamage += rollTotal;
+          alignedDamageTypes.push(rider.alignmentTag);
+        }
+        break;
+      }
+      case 'per_weapon_extra_attack': {
+        extraWeaponAttacksGranted += rider.extraAttacks;
+        extraWeaponAttackPenalty = Math.min(extraWeaponAttackPenalty, rider.attackPenaltyAll);
+        break;
+      }
+      case 'sustained_damage': {
+        const tickTotal = evaluateDiceExpression(rider.damageDice).total;
+        queuedSustainedDamage.push({
+          id: `sustained_dmg_${params.currentRound}_${i}`,
+          remainingRounds: 1,
+          damagePerRound: tickTotal,
+          damageType: rider.damageType
+        });
+        break;
+      }
+      case 'dr_penetration': {
+        for (const tag of rider.bypassTags) {
+          if (!bypassDrTagsGranted.includes(tag)) {
+            bypassDrTagsGranted.push(tag);
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  return {
+    appliedConditions,
+    bonusAlignedDamage,
+    alignedDamageTypes,
+    extraWeaponAttacksGranted,
+    extraWeaponAttackPenalty,
+    bypassDrTagsGranted,
+    queuedDelayedSaves,
+    queuedSustainedDamage
+  };
+}
+
+/**
+ * Ticks queued delayed secondary save riders at `currentRound`, resolving saves that have
+ * reached `triggerAtRound` (`cartridge:delayed-secondary-save-rider`).
+ *
+ * @param queuedSaves - Currently pending delayed secondary save entries.
+ * @param currentRound - Current combat round number.
+ * @param defenderSaveMods - Defender save modifiers (`fort`, `ref`, `will`).
+ * @param forcedSaveRoll - Optional deterministic d20 roll override.
+ * @returns Remaining queued saves and newly triggered failed-save conditions.
+ */
+export function tickDelayedSecondarySaveRiders(
+  queuedSaves: ReadonlyArray<QueuedDelayedSecondarySaveRider>,
+  currentRound: number,
+  defenderSaveMods: Readonly<Record<'fort' | 'ref' | 'will', number>>,
+  forcedSaveRoll?: number
+): {
+  readonly remainingQueuedSaves: ReadonlyArray<QueuedDelayedSecondarySaveRider>;
+  readonly triggeredConditions: ReadonlyArray<{
+    readonly conditionId: string;
+    readonly durationRounds: number;
+  }>;
+} {
+  const remainingQueuedSaves: QueuedDelayedSecondarySaveRider[] = [];
+  const triggeredConditions: Array<{ readonly conditionId: string; readonly durationRounds: number }> = [];
+
+  for (const entry of queuedSaves) {
+    if (currentRound < entry.triggerAtRound) {
+      remainingQueuedSaves.push(entry);
+      continue;
+    }
+    const saveRes = rollD20('save', defenderSaveMods[entry.saveType] ?? 0, forcedSaveRoll);
+    if (saveRes.total < entry.saveDc) {
+      triggeredConditions.push({
+        conditionId: entry.onFailConditionId,
+        durationRounds: entry.onFailDurationRounds
+      });
+    }
+  }
+
+  return {
+    remainingQueuedSaves,
+    triggeredConditions
   };
 }

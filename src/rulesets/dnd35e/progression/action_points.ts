@@ -90,3 +90,72 @@ export function rollActionPointBonus(
     bonus: Math.max(...rolls)
   };
 }
+
+/**
+ * Live Action-Point Spend Pipeline (`cartridge:action-point-spend-live-pipeline`).
+ * Enforces the 1-action-point-per-round economy (`actionPointSpentThisRound`), verifies and
+ * decrements the actor's `'action_points'` pool capacity, rolls `N`d6 (keep highest) for
+ * `characterLevel`, and returns the updated budget, remaining pool count, and d20 bonus.
+ *
+ * @param params Action point expenditure parameters.
+ * @returns Resolution object with `allowed`, `bonus`, `rolls`, `remainingPool`, and `actionPointSpentThisRound`.
+ */
+export function spendActorActionPointForD20Roll(params: {
+  readonly characterLevel: number;
+  readonly mode: ActionPointsMode;
+  readonly currentPoolPoints: number;
+  readonly actionPointSpentThisRound?: boolean | undefined;
+  readonly forcedRolls?: ReadonlyArray<number> | undefined;
+}): {
+  readonly allowed: boolean;
+  readonly bonus: number;
+  readonly diceCount: number;
+  readonly rolls: ReadonlyArray<number>;
+  readonly remainingPool: number;
+  readonly actionPointSpentThisRound: boolean;
+  readonly reason?: string | undefined;
+} {
+  if (params.mode === 'none') {
+    return {
+      allowed: false,
+      bonus: 0,
+      diceCount: 0,
+      rolls: [],
+      remainingPool: params.currentPoolPoints,
+      actionPointSpentThisRound: params.actionPointSpentThisRound === true,
+      reason: 'Action Points are disabled in the current campaign ruleset.'
+    };
+  }
+  if (params.actionPointSpentThisRound === true) {
+    return {
+      allowed: false,
+      bonus: 0,
+      diceCount: 0,
+      rolls: [],
+      remainingPool: params.currentPoolPoints,
+      actionPointSpentThisRound: true,
+      reason: 'Only 1 Action Point may be spent per round.'
+    };
+  }
+  if (params.currentPoolPoints < 1) {
+    return {
+      allowed: false,
+      bonus: 0,
+      diceCount: 0,
+      rolls: [],
+      remainingPool: 0,
+      actionPointSpentThisRound: false,
+      reason: 'No Action Points remaining.'
+    };
+  }
+
+  const rolled = rollActionPointBonus(params.characterLevel, params.mode, params.forcedRolls);
+  return {
+    allowed: true,
+    bonus: rolled.bonus,
+    diceCount: rolled.diceCount,
+    rolls: rolled.rolls,
+    remainingPool: params.currentPoolPoints - 1,
+    actionPointSpentThisRound: true
+  };
+}

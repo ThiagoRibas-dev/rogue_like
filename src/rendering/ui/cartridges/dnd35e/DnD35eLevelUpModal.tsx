@@ -167,7 +167,12 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
     initProf !== undefined &&
     initProf.swapManeuverAtLevels.includes(nextClassLevel) &&
     (dndData.knownManeuvers?.length ?? 0) > 0;
-  const showManeuversTab = initProf !== undefined && (maneuverSlots > 0 || stanceSlots > 0 || canSwapManeuver);
+  const featManeuverGrantCount = effectiveDraft.selectedFeats.filter((rawFeat) => {
+    const baseId = rawFeat.includes(':') ? rawFeat.split(':')[0]! : rawFeat;
+    return sys.feats[baseId]?.grantsManeuverSelection !== undefined;
+  }).length;
+  const showManeuversTab =
+    (initProf !== undefined && (maneuverSlots > 0 || stanceSlots > 0 || canSwapManeuver)) || featManeuverGrantCount > 0;
   const meldProf = activeCls.meldshaperProfile;
   const govScoreMeld = meldProf
     ? (dndData.abilityScores[meldProf.governingAbility].base ?? 10) +
@@ -190,8 +195,16 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
     });
   }
   if (showManeuversTab) {
-    const pickedTotal = (effectiveDraft.selectedManeuvers?.length ?? 0) + (effectiveDraft.selectedStances?.length ?? 0);
-    const quotaTotal = maneuverSlots + stanceSlots;
+    const pickedFeatManeuvers = effectiveDraft.selectedFeats.filter((rawFeat) => {
+      const baseId = rawFeat.includes(':') ? rawFeat.split(':')[0]! : rawFeat;
+      const targetId = rawFeat.includes(':') ? rawFeat.split(':')[1] : undefined;
+      return sys.feats[baseId]?.grantsManeuverSelection !== undefined && Boolean(targetId);
+    }).length;
+    const pickedTotal =
+      (effectiveDraft.selectedManeuvers?.length ?? 0) +
+      (effectiveDraft.selectedStances?.length ?? 0) +
+      pickedFeatManeuvers;
+    const quotaTotal = maneuverSlots + stanceSlots + featManeuverGrantCount;
     const stepNum = tabsMeta.length + 1;
     tabsMeta.push({
       id: 'maneuvers',
@@ -402,6 +415,8 @@ export function DnD35eLevelUpModal({ state }: DnD35eLevelUpModalProps): JSX.Elem
             selectedManeuvers={effectiveDraft.selectedManeuvers ?? []}
             selectedStances={effectiveDraft.selectedStances ?? []}
             swappedManeuver={effectiveDraft.swappedManeuver}
+            selectedFeats={effectiveDraft.selectedFeats}
+            onUpdateSelectedFeats={(nextFeats) => setDraft({ ...effectiveDraft, selectedFeats: nextFeats })}
             buildPrereqContext={(accM, accS) =>
               buildPostLevelUpPrerequisiteContext(
                 dndData,

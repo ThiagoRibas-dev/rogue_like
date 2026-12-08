@@ -3,12 +3,8 @@
  * PHB p. 74–75 Handle Animal & p. 80 Ride constants, and D&D 3.5e Command Authority Matrix.
  */
 
-import {
-  DEFAULT_ANIMAL_GENERAL_PURPOSES,
-  DEFAULT_COMMAND_TRICKS,
-  DEFAULT_CONSOLE_COMMAND_AUTHORITY_MATRIX,
-  DEFAULT_MOUNT_RIDE_TASKS
-} from '../../../constants/command_authority.constants.ts';
+import rawCommandAuthorityJson from '../../../../public/data/rulesets/dnd35e/command_authority.json';
+import rawLeadershipJson from '../../../../public/data/rulesets/dnd35e/leadership.json';
 import type { CommandAuthorityMatrixConfig } from '../../../types/command_authority.types.ts';
 
 /** Canonical D&D 3.5e `StatModifier` target for Leadership Score adjustments (`'leadership_score'`). */
@@ -111,42 +107,35 @@ export interface DmgLeadershipTableEntry {
 }
 
 /**
- * Authentic D&D 3.5e DMG p. 106 Leadership Table (`Leadership Score 1..25+`).
+ * Authentic D&D 3.5e DMG p. 106 Leadership Table (`Leadership Score 1..25+`),
+ * sourced directly from Tier 3 `public/data/rulesets/dnd35e/leadership.json`
+ * (`cartridge:leadership-table-tier3-declarativization`).
  */
-export const DMG_LEADERSHIP_TABLE: ReadonlyArray<DmgLeadershipTableEntry> = [
-  { score: 1, cohortLevel: 0, followersByLevel: [0, 0, 0, 0, 0, 0] },
-  { score: 2, cohortLevel: 1, followersByLevel: [0, 0, 0, 0, 0, 0] },
-  { score: 3, cohortLevel: 2, followersByLevel: [0, 0, 0, 0, 0, 0] },
-  { score: 4, cohortLevel: 3, followersByLevel: [0, 0, 0, 0, 0, 0] },
-  { score: 5, cohortLevel: 3, followersByLevel: [0, 0, 0, 0, 0, 0] },
-  { score: 6, cohortLevel: 4, followersByLevel: [0, 0, 0, 0, 0, 0] },
-  { score: 7, cohortLevel: 5, followersByLevel: [0, 0, 0, 0, 0, 0] },
-  { score: 8, cohortLevel: 5, followersByLevel: [0, 0, 0, 0, 0, 0] },
-  { score: 9, cohortLevel: 6, followersByLevel: [0, 0, 0, 0, 0, 0] },
-  { score: 10, cohortLevel: 7, followersByLevel: [5, 0, 0, 0, 0, 0] },
-  { score: 11, cohortLevel: 7, followersByLevel: [6, 0, 0, 0, 0, 0] },
-  { score: 12, cohortLevel: 8, followersByLevel: [8, 0, 0, 0, 0, 0] },
-  { score: 13, cohortLevel: 9, followersByLevel: [10, 1, 0, 0, 0, 0] },
-  { score: 14, cohortLevel: 10, followersByLevel: [15, 1, 0, 0, 0, 0] },
-  { score: 15, cohortLevel: 10, followersByLevel: [20, 2, 1, 0, 0, 0] },
-  { score: 16, cohortLevel: 11, followersByLevel: [25, 2, 1, 0, 0, 0] },
-  { score: 17, cohortLevel: 12, followersByLevel: [30, 3, 1, 1, 0, 0] },
-  { score: 18, cohortLevel: 12, followersByLevel: [35, 3, 1, 1, 0, 0] },
-  { score: 19, cohortLevel: 13, followersByLevel: [40, 4, 2, 1, 1, 0] },
-  { score: 20, cohortLevel: 14, followersByLevel: [50, 5, 3, 2, 1, 0] },
-  { score: 21, cohortLevel: 15, followersByLevel: [60, 6, 3, 2, 1, 1] },
-  { score: 22, cohortLevel: 15, followersByLevel: [75, 7, 4, 2, 2, 1] },
-  { score: 23, cohortLevel: 16, followersByLevel: [90, 9, 5, 3, 2, 1] },
-  { score: 24, cohortLevel: 17, followersByLevel: [110, 11, 6, 3, 2, 2] },
-  { score: 25, cohortLevel: 17, followersByLevel: [135, 13, 7, 4, 2, 2] }
-] as const;
+export const DMG_LEADERSHIP_TABLE: ReadonlyArray<DmgLeadershipTableEntry> = rawLeadershipJson.rows.map(
+  (row): DmgLeadershipTableEntry => ({
+    score: row.score,
+    cohortLevel: row.cohortLevel,
+    followersByLevel: [
+      row.followersByLevel[0] ?? 0,
+      row.followersByLevel[1] ?? 0,
+      row.followersByLevel[2] ?? 0,
+      row.followersByLevel[3] ?? 0,
+      row.followersByLevel[4] ?? 0,
+      row.followersByLevel[5] ?? 0
+    ]
+  })
+);
 
 /**
- * Canonical D&D 3.5e Cartridge Command Authority Matrix (`battle`, `work`, `schedule`, `mount`).
+ * Epic Leadership scaling parameters beyond score 25 (`cartridge:leadership-score-range-extension`),
+ * sourced from Tier 3 `public/data/rulesets/dnd35e/leadership.json`.
  */
-export const DND35E_COMMAND_AUTHORITY_MATRIX: CommandAuthorityMatrixConfig = {
-  ...DEFAULT_CONSOLE_COMMAND_AUTHORITY_MATRIX,
-  tricks: DEFAULT_COMMAND_TRICKS,
-  generalPurposes: DEFAULT_ANIMAL_GENERAL_PURPOSES,
-  mountTasks: DEFAULT_MOUNT_RIDE_TASKS
-} as const;
+export const DMG_LEADERSHIP_EPIC_SCALING = rawLeadershipJson.epicScaling;
+
+/**
+ * Canonical D&D 3.5e Cartridge Command Authority Matrix (`battle`, `work`, `schedule`, `mount`),
+ * sourced directly from Tier 3 `public/data/rulesets/dnd35e/command_authority.json`
+ * (`cartridge:command-authority-duplicate-content-source`).
+ */
+export const DND35E_COMMAND_AUTHORITY_MATRIX: CommandAuthorityMatrixConfig =
+  rawCommandAuthorityJson as unknown as CommandAuthorityMatrixConfig;

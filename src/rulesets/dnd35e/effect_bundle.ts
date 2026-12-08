@@ -187,6 +187,7 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
     usageMode: 'passive',
     description: featDef.description,
     modifiers: featDef.modifiers ?? [],
+    mountModifiers: featDef.mountModifiers ?? [],
     ruleOverrides: featDef.ruleOverrides ?? [],
     grantedTags: [],
     grantedFeats: [],
@@ -195,7 +196,9 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
     immunities: [],
     vulnerabilities: [],
     energyResistances: {},
-    activatedAbilities: featDef.activatedAbilities ?? []
+    activatedAbilities: featDef.activatedAbilities ?? [],
+    specialAttacks: featDef.specialAttacks ?? [],
+    weaponStrikeRiders: featDef.weaponStrikeRiders ?? []
   };
 
   if (!targetId) {

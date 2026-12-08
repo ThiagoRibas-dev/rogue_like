@@ -271,10 +271,15 @@ export function executeDragonBreathWeaponMode(
     .map((f) => f.metaBreathProfile)
     .filter((p): p is NonNullable<typeof p> => p !== undefined);
   const metaDamageMultiplier = activeMetaProfiles.reduce((acc, p) => acc * p.damageMultiplier, 1);
-  const metaExtraCooldown = activeMetaProfiles.reduce((acc, p) => acc + p.extraCooldownRounds, 0);
+  const metaExtraCooldown = activeMetaProfiles.reduce(
+    (acc, p) => acc + p.extraCooldownRounds + (p.cooldownDeltaRounds ?? 0),
+    0
+  );
+  const metaShapeOverride = activeMetaProfiles.find((p) => p.shapeOverride !== undefined)?.shapeOverride;
+  const effectiveShape = metaShapeOverride ?? mode.shape;
 
   const rechargeRoll = options?.forcedRechargeRoll ?? Math.max(1, evaluateDiceExpression(mode.rechargeDice).total);
-  const totalCooldown = rechargeRoll + metaExtraCooldown;
+  const totalCooldown = Math.max(1, rechargeRoll + metaExtraCooldown);
 
   const raceDef = dndData.raceId ? sysContent.races[dndData.raceId] : undefined;
   const tierSnap =
@@ -317,7 +322,15 @@ export function executeDragonBreathWeaponMode(
 
   const actorPos = getComponent(nextState, actorId, ComponentType.Position) as PositionComponent | undefined;
   const effSize = dag?.dagResult.effectiveSize ?? dndData.sizeCategory;
-  const breathRangeFt = mode.rangeFtBySize?.[effSize] ?? mode.baseRangeFt ?? DEFAULT_BREATH_RANGE_FT;
+  const rawBreathRangeFt = mode.rangeFtBySize?.[effSize] ?? mode.baseRangeFt ?? DEFAULT_BREATH_RANGE_FT;
+  const breathRangeFt =
+    metaShapeOverride !== undefined && metaShapeOverride !== mode.shape
+      ? metaShapeOverride === 'line' && mode.shape === 'cone'
+        ? rawBreathRangeFt * 2
+        : metaShapeOverride === 'cone' && mode.shape === 'line'
+          ? Math.max(FEET_PER_GRID_SQUARE, dndFloor(rawBreathRangeFt / 2))
+          : rawBreathRangeFt
+      : rawBreathRangeFt;
 
   const targets: EntityId[] = [];
   if (options?.targetEntityId !== undefined) {
@@ -332,7 +345,7 @@ export function executeDragonBreathWeaponMode(
     }
   } else {
     let aoeTileSet: ReadonlySet<string> | undefined;
-    if (actorPos && (mode.shape === 'cone' || mode.shape === 'line')) {
+    if (actorPos && (effectiveShape === 'cone' || effectiveShape === 'line')) {
       const fw = actorPos.footprintWidth ?? 1;
       const fh = actorPos.footprintHeight ?? 1;
       const rawAim = options?.targetPos;
@@ -347,7 +360,7 @@ export function executeDragonBreathWeaponMode(
       const tileRadius = Math.max(1, dndFloor(breathRangeFt / FEET_PER_GRID_SQUARE));
       const len = Math.hypot(dirX, dirY) || 1;
       const aimTarget =
-        mode.shape === 'line'
+        effectiveShape === 'line'
           ? {
               x: origin.x + Math.round((dirX / len) * tileRadius),
               y: origin.y + Math.round((dirY / len) * tileRadius)
@@ -357,7 +370,7 @@ export function executeDragonBreathWeaponMode(
             : { x: origin.x + Math.sign(dirX || 1), y: origin.y + Math.sign(dirY) };
       const isWallAt = (x: number, y: number): boolean =>
         !isInMapBounds(nextState.map, x, y) || !(getTileDefAt(nextState, x, y)?.transparent ?? false);
-      const affectedSquares = computeAoEAffectedSquares(mode.shape, origin, aimTarget, breathRangeFt, isWallAt);
+      const affectedSquares = computeAoEAffectedSquares(effectiveShape, origin, aimTarget, breathRangeFt, isWallAt);
       aoeTileSet = new Set(affectedSquares.map((sq) => `${sq.x},${sq.y}`));
     }
 
@@ -566,4 +579,86 @@ export function executeDragonBreathWeaponMode(
   }
 
   return nextState;
+}
+
+/**
+ * Executes a declarative Creature Special Attack Effect Unit (`cartridge:generic-special-attack-effect-units`,
+ * `cartridge:special-attack-live-verification`, e.g., Gaze, Roar, Trample, Web, Poison, Energy Drain,
+ * Paralysis, Swallow Whole, Constrict, Rend, Pounce Rake, Aura Pulse):
+ * - Computes Save DC (`dcBase + floor(HD / 2) + abilityMod + special_ability_save_dc` or `full_hd` / `fixed` scaling).
+ * - Resolves saving throws, damage (`half` or `negates`), conditions, ability damage, and negative levels.
+ */
+export function executeDnD35eSpecialAttackUnit(params: {
+  readonly unit: {
+    readonly attackId: string;
+    readonly name: string;
+    readonly kind: string;
+    readonly saveType?: 'fort' | 'ref' | 'will' | 'none' | undefined;
+    readonly dcBase?: number | undefined;
+    readonly dcAbility?: AbilityId | undefined;
+    readonly dcScaling?: 'half_hd' | 'full_hd' | 'fixed' | undefined;
+    readonly saveEffect?: 'negates' | 'half' | 'partial' | 'none' | undefined;
+    readonly damageDice?: string | undefined;
+    readonly damageType?: string | undefined;
+    readonly conditionId?: string | undefined;
+    readonly abilityDamage?: { readonly ability: AbilityId; readonly dice: string } | undefined;
+    readonly negativeLevelsDice?: string | undefined;
+  };
+  readonly attackerHd: number;
+  readonly attackerAbilityMod: number;
+  readonly specialAbilitySaveDcBonus?: number | undefined;
+  readonly targetSaveModifier: number;
+  readonly forcedSaveRoll?: number | undefined;
+}): {
+  readonly saveDc: number;
+  readonly saveSucceeded: boolean;
+  readonly damageDealt: number;
+  readonly appliedConditionId: string | null;
+  readonly abilityDamageDealt: number;
+  readonly negativeLevelsApplied: number;
+} {
+  const { unit } = params;
+  const dcBase = unit.dcBase ?? 10;
+  const hdContribution =
+    unit.dcScaling === 'full_hd'
+      ? Math.max(1, params.attackerHd)
+      : unit.dcScaling === 'fixed'
+        ? 0
+        : dndFloor(Math.max(1, params.attackerHd) / BREATH_DC_HD_DIVISOR);
+  const saveDc = dcBase + hdContribution + params.attackerAbilityMod + (params.specialAbilitySaveDcBonus ?? 0);
+
+  const hasSave = unit.saveType !== undefined && unit.saveType !== 'none';
+  const natRoll = params.forcedSaveRoll ?? 10;
+  const saveSucceeded = hasSave && natRoll !== 1 && (natRoll === 20 || natRoll + params.targetSaveModifier >= saveDc);
+  const saveEffect = unit.saveEffect ?? 'negates';
+
+  const rawDamage = unit.damageDice ? Math.max(1, evaluateDiceExpression(unit.damageDice).total) : 0;
+  const damageDealt =
+    rawDamage <= 0
+      ? 0
+      : !saveSucceeded
+        ? rawDamage
+        : saveEffect === 'half'
+          ? dndFloor(rawDamage / 2)
+          : saveEffect === 'negates'
+            ? 0
+            : rawDamage;
+
+  const negatesSecondary = saveSucceeded && (saveEffect === 'negates' || saveEffect === 'half');
+  const appliedConditionId = !negatesSecondary && unit.conditionId ? unit.conditionId : null;
+  const abilityDamageDealt =
+    !negatesSecondary && unit.abilityDamage ? Math.max(1, evaluateDiceExpression(unit.abilityDamage.dice).total) : 0;
+  const negativeLevelsApplied =
+    !negatesSecondary && unit.negativeLevelsDice
+      ? Math.max(1, evaluateDiceExpression(unit.negativeLevelsDice).total)
+      : 0;
+
+  return {
+    saveDc,
+    saveSucceeded,
+    damageDealt,
+    appliedConditionId,
+    abilityDamageDealt,
+    negativeLevelsApplied
+  };
 }

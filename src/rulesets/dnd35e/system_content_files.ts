@@ -391,5 +391,8 @@ export const DND35E_SYSTEM_CONTENT_FILES: ReadonlyArray<RulesetSystemFileDescrip
   { key: 'speciesCompatibility', filename: 'species_compatibility.json' },
   { key: 'settlementCategories', filename: 'settlement_categories.json' },
   { key: 'demographicProfiles', filename: 'demographic_profiles.json' },
+  { key: 'commandAuthority', filename: 'command_authority.json' },
+  { key: 'leadershipTable', filename: 'leadership.json' },
+  { key: 'familiars', filename: 'familiars.json' },
   ...CONDITION_IDS.map((id) => ({ key: 'conditionEffects', filename: `conditions/${id}.json` }))
 ];

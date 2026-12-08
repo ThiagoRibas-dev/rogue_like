@@ -85,6 +85,15 @@ export type PrerequisiteNode =
   | {
       readonly type: 'has_tactical_deck_policy';
       readonly policy: 'random_draw_auto_refresh' | 'action_recovery' | 'encounter_once';
+    }
+  | {
+      readonly type: 'min_movement_speed';
+      readonly mode: 'land' | 'fly' | 'swim' | 'climb' | 'burrow';
+      readonly minSpeedFt: number;
+    }
+  | {
+      readonly type: 'min_manifester_level';
+      readonly minManifesterLevel: number;
     };
 
 /** Snapshot of an entity's stats used to evaluate a `PrerequisiteNode` AST. */
@@ -126,4 +135,7 @@ export interface PrerequisiteEvalContext {
   readonly knownManeuverCountByDiscipline?: Readonly<Record<string, number>> | undefined;
   readonly tacticalDeckPolicies?:
     ReadonlyArray<'random_draw_auto_refresh' | 'action_recovery' | 'encounter_once'> | undefined;
+  readonly movementSpeedsFt?:
+    Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> | undefined;
+  readonly manifesterLevel?: number | undefined;
 }

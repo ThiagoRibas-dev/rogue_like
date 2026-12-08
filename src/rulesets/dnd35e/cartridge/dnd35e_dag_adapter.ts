@@ -851,23 +851,17 @@ function evaluateDnD35eEntityDAGInternal(
       if (!deityBoonGrantedTags.includes(gTag)) deityBoonGrantedTags.push(gTag);
     }
   }
-  const selfLink = getComponent(state, entityId, ComponentType.ControllerLink) as
-    ControllerLinkComponent | undefined;
+  const selfLink = getComponent(state, entityId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
   const isMountedActor =
     selfLink?.mountedOnId !== undefined ||
     state.entities.some((eid) => {
-      const mLink = getComponent(state, eid, ComponentType.ControllerLink) as
-        ControllerLinkComponent | undefined;
+      const mLink = getComponent(state, eid, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
       return mLink?.controllerEntityId === entityId && mLink.isMountedByController === true;
     });
   if (isMountedActor) {
     stanceTags.push('mounted:true');
   }
-  if (
-    selfLink?.isMountedByController === true &&
-    selfLink.controllerEntityId !== undefined &&
-    sysContent?.feats
-  ) {
+  if (selfLink?.isMountedByController === true && selfLink.controllerEntityId !== undefined && sysContent?.feats) {
     const riderDnd = getDnD35EntityData(state, selfLink.controllerEntityId);
     for (const rawFeatId of riderDnd.feats ?? []) {
       const fDef = sysContent.feats[rawFeatId] ?? sysContent.feats[rawFeatId.split(':')[0] ?? rawFeatId];

@@ -131,12 +131,18 @@ export function applySpecialSpellUnit(params: {
           }
         }
       }
+      const anchorEntityId = unit.anchorToCaster
+        ? casterId
+        : spell.aoeShape === 'emanation' &&
+            (spell.range === 'personal' || spell.range === 'touch' || targetId !== casterId)
+          ? targetId
+          : undefined;
       const fieldComp: FieldComponent = {
         type: ComponentType.Field,
         fieldType: unit.fieldType,
         intensity: Math.max(1, casterLevel),
         duration: DEFAULT_FIELD_DURATION_ROUNDS * (metamagic.extend ? 2 : 1),
-        ...(unit.anchorToCaster ? { anchorEntityId: casterId } : {}),
+        ...(anchorEntityId !== undefined ? { anchorEntityId } : {}),
         radiusFt: unit.radiusFt * (metamagic.widen ? 2 : 1) * lightRadiusMultiplier,
         sourceEntityId: casterId,
         blocksLoS: unit.blocksLoS,

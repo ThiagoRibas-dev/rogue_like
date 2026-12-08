@@ -51,6 +51,7 @@ export interface EntityTagCondition {
   readonly targetSizeMin?: string | undefined;
   readonly anyOf?: ReadonlyArray<EntityTagCondition> | undefined;
   readonly allOf?: ReadonlyArray<EntityTagCondition> | undefined;
+  readonly designatedOpponent?: boolean | undefined;
 }
 
 /**
@@ -69,6 +70,11 @@ export function matchesEntityTagCondition(
   effectTags?: ReadonlyArray<string> | undefined,
   selfTags?: ReadonlyArray<string> | undefined
 ): boolean {
+  if (condition.designatedOpponent !== undefined) {
+    const isDesignated = Boolean(targetTags?.includes('target:designated_opponent'));
+    if (condition.designatedOpponent !== isDesignated) return false;
+  }
+
   if (condition.selfTagsAll && condition.selfTagsAll.length > 0) {
     if (!selfTags) return false;
     for (const tag of condition.selfTagsAll) {

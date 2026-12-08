@@ -14,6 +14,7 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { ActorSpatialProfile } from '../../../types/ruleset.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { resolveEffectiveSizeCategory } from '../modifiers/ac_breakdown.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import type { CreatureSizeCategory } from '../types/stats.types.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
@@ -345,7 +346,13 @@ export function resolveActorMeleeReachBand(
   const effectiveSize: CreatureSizeCategory = evalRes?.dagResult.effectiveSize ?? dndData.sizeCategory ?? 'medium';
   const metrics = SIZE_METRICS[effectiveSize] ?? SIZE_METRICS.medium;
   const isLongAnatomy = dndData.anatomyBodyPlan === 'quadruped' || dndData.anatomyBodyPlan === 'serpentine';
-  const naturalReachFt = isLongAnatomy ? metrics.naturalReachLongFt : metrics.naturalReachTallFt;
+  const baseNaturalReachFt = isLongAnatomy ? metrics.naturalReachLongFt : metrics.naturalReachTallFt;
+  const allModifiers = evalRes?.statModifiers ?? dndData.statModifiers ?? [];
+  const naturalReachBonusFt = resolveTypedModifiers(
+    allModifiers.filter((m) => m.targetStat === 'natural_weapon_reach'),
+    { selfTags: evalRes?.selfTags ?? [] }
+  );
+  const naturalReachFt = Math.max(0, baseNaturalReachFt + naturalReachBonusFt);
 
   const strikes = evalRes?.attackRoutine.strikes ?? [];
   if (strikes.length === 0) {

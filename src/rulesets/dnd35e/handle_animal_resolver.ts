@@ -41,6 +41,7 @@ import {
   HANDLE_ANIMAL_WOUNDED_DC_PENALTY,
   STARTER_CLASS_COMPANION_TRICKS
 } from './constants/leadership.constants.ts';
+import { resolveTypedModifiers } from './modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis } from './progression.ts';
 import { getDnD35EntityData } from './srd_registry.ts';
 import type { DnD35EntityData } from './types/dnd35e.types.ts';
@@ -166,7 +167,33 @@ export function computeHandleAnimalCheckContext(
     allTags.includes('mount') ||
     link?.role === 'livestock';
 
-  const linkCircumstanceBonus = isClassAnimalCompanion ? DRUID_RANGER_COMPANION_LINK_BONUS : 0;
+  let classAgnosticCompanionBonus = 0;
+  let featTargetOverrideAllowsNonAnimal = false;
+  if (sys?.feats) {
+    for (const rawFeatId of leaderDnd.feats ?? []) {
+      const fDef = sys.feats[rawFeatId] ?? sys.feats[rawFeatId.split(':')[0] ?? rawFeatId];
+      if (!fDef) continue;
+      if (fDef.companionHandleAnimalBonus !== undefined && link?.controllerEntityId === leaderId) {
+        classAgnosticCompanionBonus = Math.max(classAgnosticCompanionBonus, fDef.companionHandleAnimalBonus);
+      }
+      if (fDef.handleAnimalTargetOverride !== undefined) {
+        const targetType =
+          (targetDnd?.raceId && sys ? sys.races[targetDnd.raceId]?.creatureType : targetDnd?.creatureType) ?? 'animal';
+        if (
+          fDef.handleAnimalTargetOverride.allowedCreatureTypes.includes(targetType) ||
+          allTags.some((t) =>
+            fDef.handleAnimalTargetOverride!.allowedCreatureTypes.some((allowed) => t === `type:${allowed}`)
+          )
+        ) {
+          featTargetOverrideAllowsNonAnimal = true;
+        }
+      }
+    }
+  }
+
+  const linkCircumstanceBonus = isClassAnimalCompanion
+    ? Math.max(DRUID_RANGER_COMPANION_LINK_BONUS, classAgnosticCompanionBonus)
+    : classAgnosticCompanionBonus;
 
   const hasAbilityDamage =
     targetDnd !== undefined &&
@@ -183,6 +210,7 @@ export function computeHandleAnimalCheckContext(
   const raceCreatureType =
     targetDnd?.raceId && sys ? sys.races[targetDnd.raceId]?.creatureType : targetDnd?.creatureType;
   const isAnimalType =
+    featTargetOverrideAllowsNonAnimal ||
     raceCreatureType === 'animal' ||
     targetDnd?.creatureType === 'animal' ||
     allTags.includes('type:animal') ||
@@ -201,7 +229,16 @@ export function computeHandleAnimalCheckContext(
   const effCompLevel = isClassAnimalCompanion ? resolveEffectiveAnimalCompanionLevelForLeader(leaderDnd) : 0;
   const bonusTricks = isClassAnimalCompanion && effCompLevel > 0 ? Math.max(0, Math.floor(effCompLevel / 3)) + 1 : 0;
 
-  const maxTrickSlots = Math.max(0, intScore) * TRICK_SLOTS_PER_INT_POINT + bonusTricks;
+  const trickSlotModifiers = [
+    ...(targetDnd?.statModifiers ?? []).filter((m) => m.targetStat === 'companion_trick_slots'),
+    ...(leaderDnd.statModifiers ?? []).filter((m) => m.targetStat === 'companion_trick_slots')
+  ];
+  const extraTrickSlotsFromMods = resolveTypedModifiers(trickSlotModifiers);
+
+  const maxTrickSlots = Math.max(
+    0,
+    Math.max(0, intScore) * TRICK_SLOTS_PER_INT_POINT + bonusTricks + extraTrickSlotsFromMods
+  );
   const effectiveTrainedTricks =
     link?.trainedTricks ?? (isClassAnimalCompanion ? [...STARTER_CLASS_COMPANION_TRICKS, 'attack_unnatural'] : []);
   const usedTrickSlots = computeUsedTrickSlots(effectiveTrainedTricks);
@@ -256,7 +293,9 @@ export function handleAnimalKnownTrickCheck(
     };
   }
 
-  if (!(link?.trainedTricks ?? []).includes(trickId)) {
+  const knowsTrick =
+    (link?.trainedTricks ?? []).includes(trickId) || (link?.temporaryTricks ?? []).some((t) => t.trickId === trickId);
+  if (!knowsTrick) {
     const msg = `${targetName} does not know the '${trickId}' trick — use Push Animal (DC 25) or teach the trick first.`;
     return {
       state: addMessage(state, msg, MessageLogCategory.System),
@@ -671,5 +710,168 @@ export function rearWildCreatureCheck(
     dc,
     actionCost: 'downtime',
     message: msg
+  };
+}
+
+/**
+ * Selects a class-companion bonus trick during character build or level-up without requiring a
+ * training check (`cartridge:class-companion-bonus-trick-selection`).
+ */
+export function selectClassCompanionBonusTrick(
+  state: GameState,
+  leaderId: EntityId,
+  companionId: EntityId,
+  trickId: CommandTrickId,
+  allowedBonusTrickPool?: ReadonlyArray<CommandTrickId>
+): { readonly state: GameState; readonly selected: boolean } {
+  const ctx = computeHandleAnimalCheckContext(state, leaderId, companionId);
+  if (!ctx.isClassAnimalCompanion || ctx.bonusTricks <= 0) {
+    return { state, selected: false };
+  }
+  if (allowedBonusTrickPool !== undefined && !allowedBonusTrickPool.includes(trickId)) {
+    return { state, selected: false };
+  }
+  const link = getComponent(state, companionId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+  const currentTricks = link?.trainedTricks ?? [];
+  if (currentTricks.includes(trickId) || currentTricks.length >= ctx.maxTrickSlots) {
+    return { state, selected: false };
+  }
+  const nextState = updateControllerLink(state, companionId, {
+    trainedTricks: [...currentTricks, trickId]
+  });
+  return { state: nextState, selected: true };
+}
+
+/**
+ * Grants a spell-derived temporary trick (`temporaryTricks`) to an animal or companion so it can
+ * execute that trick via `handleAnimalKnownTrickCheck` without consuming permanent `trainedTricks`
+ * capacity (`cartridge:spell-granted-arbitrary-trick-execution`).
+ */
+export function grantTemporarySpellTrickToAnimal(
+  state: GameState,
+  targetId: EntityId,
+  trickId: CommandTrickId
+): GameState {
+  const link = getComponent(state, targetId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+  const existing = link?.temporaryTricks ?? [];
+  if (existing.some((t) => t.trickId === trickId)) {
+    return state;
+  }
+  return updateControllerLink(state, targetId, {
+    temporaryTricks: [...existing, { trickId }]
+  });
+}
+
+/**
+ * Resolves an SRD *Wild Empathy* check (`1d20 + Wild Empathy level + Cha modifier + 2 Handle Animal synergy`)
+ * against an Animal or Magical Beast (`Int 1 or 2` at `-4` penalty), enforcing canonical 1-minute
+ * (`10 rounds`) timing and the Diplomacy attitude shift table (`cartridge:wild-empathy-animal-target-taxonomy`,
+ * `cartridge:wild-empathy-canonical-outcome-and-timing`).
+ */
+export function resolveWildEmpathyCheck(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  targetId: EntityId,
+  options?: {
+    readonly startingAttitude?: 'hostile' | 'unfriendly' | 'indifferent' | 'friendly' | 'helpful';
+    readonly forcedD20Roll?: number;
+  }
+): {
+  readonly eligibleTarget: boolean;
+  readonly roll: number;
+  readonly totalModifier: number;
+  readonly total: number;
+  readonly magicBeastPenalty: number;
+  readonly synergyBonus: number;
+  readonly requiredDurationRounds: number;
+  readonly newAttitude: 'hostile' | 'unfriendly' | 'indifferent' | 'friendly' | 'helpful';
+  readonly attitudeImproved: boolean;
+} {
+  const leaderDnd = getDnD35EntityData(state as GameState, actorId);
+  const leaderDag = evaluateDnD35eEntityDAG(state as GameState, actorId);
+  const targetDnd = hasExplicitDnD35EntityData(state, targetId)
+    ? getDnD35EntityData(state as GameState, targetId)
+    : undefined;
+  const targetDag = hasExplicitDnD35EntityData(state, targetId)
+    ? evaluateDnD35eEntityDAG(state as GameState, targetId)
+    : null;
+  const sys = getDnD35SystemContent(state.campaign);
+  const raceCreatureType =
+    targetDnd?.raceId && sys ? sys.races[targetDnd.raceId]?.creatureType : targetDnd?.creatureType;
+  const creatureType = raceCreatureType ?? targetDnd?.creatureType ?? 'animal';
+  const intScore =
+    targetDag?.dagResult.abilityBreakdowns?.int?.effectiveScore ?? targetDnd?.abilityScores.int.base ?? 2;
+
+  const isAnimal = creatureType === 'animal';
+  const isLowIntMagicalBeast = creatureType === 'magical_beast' && (intScore === 1 || intScore === 2);
+  const eligibleTarget = isAnimal || isLowIntMagicalBeast;
+  const startingAttitude = options?.startingAttitude ?? 'unfriendly';
+  if (!eligibleTarget) {
+    return {
+      eligibleTarget: false,
+      roll: 0,
+      totalModifier: 0,
+      total: 0,
+      magicBeastPenalty: 0,
+      synergyBonus: 0,
+      requiredDurationRounds: 10,
+      newAttitude: startingAttitude,
+      attitudeImproved: false
+    };
+  }
+
+  const wildEmpathyClassLevels = leaderDnd.tracks
+    .filter((t) => t.trackId === 'druid' || t.trackId === 'ranger' || t.trackId === 'beastmaster')
+    .reduce((sum, t) => sum + t.levels, 0);
+  const effectiveLevel = Math.max(1, wildEmpathyClassLevels || (leaderDnd.scalingPools?.['wild_empathy_level'] ?? 1));
+  const chaMod = leaderDag?.dagResult.effectiveAbilityModifiers.cha ?? 0;
+  const handleAnimalRanks = leaderDnd.skillRanks['handle_animal'] ?? 0;
+  const synergyBonus = handleAnimalRanks >= 5 ? 2 : 0;
+  const magicBeastPenalty = isLowIntMagicalBeast ? -4 : 0;
+  const totalModifier = effectiveLevel + chaMod + synergyBonus + magicBeastPenalty;
+  const roll = options?.forcedD20Roll ?? rollD20();
+  const total = roll + totalModifier;
+
+  // SRD Diplomacy / Wild Empathy attitude thresholds (from Unfriendly default):
+  // Hostile -> Unfriendly (15), Indifferent (25), Friendly (35), Helpful (50)
+  // Unfriendly -> Indifferent (15), Friendly (25), Helpful (40)
+  // Indifferent -> Friendly (15), Helpful (30)
+  // Friendly -> Helpful (20)
+  const attitudeOrder: ReadonlyArray<'hostile' | 'unfriendly' | 'indifferent' | 'friendly' | 'helpful'> = [
+    'hostile',
+    'unfriendly',
+    'indifferent',
+    'friendly',
+    'helpful'
+  ];
+  const startIdx = attitudeOrder.indexOf(startingAttitude);
+  let stepsUp = 0;
+  if (startingAttitude === 'hostile') {
+    if (total >= 50) stepsUp = 4;
+    else if (total >= 35) stepsUp = 3;
+    else if (total >= 25) stepsUp = 2;
+    else if (total >= 15) stepsUp = 1;
+  } else if (startingAttitude === 'unfriendly') {
+    if (total >= 40) stepsUp = 3;
+    else if (total >= 25) stepsUp = 2;
+    else if (total >= 15) stepsUp = 1;
+  } else if (startingAttitude === 'indifferent') {
+    if (total >= 30) stepsUp = 2;
+    else if (total >= 15) stepsUp = 1;
+  } else if (startingAttitude === 'friendly') {
+    if (total >= 20) stepsUp = 1;
+  }
+  const newAttitude = attitudeOrder[Math.min(attitudeOrder.length - 1, startIdx + stepsUp)] ?? startingAttitude;
+
+  return {
+    eligibleTarget: true,
+    roll,
+    totalModifier,
+    total,
+    magicBeastPenalty,
+    synergyBonus,
+    requiredDurationRounds: 10,
+    newAttitude,
+    attitudeImproved: newAttitude !== startingAttitude
   };
 }

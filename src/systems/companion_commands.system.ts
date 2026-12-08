@@ -189,10 +189,10 @@ export function updateControllerLink(
       : patch.mountedOnId !== undefined
         ? patch.mountedOnId
         : existing?.mountedOnId;
-  const mountMovedDistanceFtThisTurn =
-    patch.mountMovedDistanceFtThisTurn !== undefined
-      ? patch.mountMovedDistanceFtThisTurn
-      : existing?.mountMovedDistanceFtThisTurn;
+  const mountMovedDistanceFtThisRound =
+    patch.mountMovedDistanceFtThisRound !== undefined
+      ? patch.mountMovedDistanceFtThisRound
+      : existing?.mountMovedDistanceFtThisRound;
   const mountedCombatNegationUsedThisRound =
     patch.mountedCombatNegationUsedThisRound !== undefined
       ? patch.mountedCombatNegationUsedThisRound
@@ -237,7 +237,7 @@ export function updateControllerLink(
     ...(pushedUntilTurn !== undefined ? { pushedUntilTurn } : {}),
     ...(isMountedByController !== undefined ? { isMountedByController } : {}),
     ...(mountedOnId !== undefined ? { mountedOnId } : {}),
-    ...(mountMovedDistanceFtThisTurn !== undefined ? { mountMovedDistanceFtThisTurn } : {}),
+    ...(mountMovedDistanceFtThisRound !== undefined ? { mountMovedDistanceFtThisRound } : {}),
     ...(mountedCombatNegationUsedThisRound !== undefined ? { mountedCombatNegationUsedThisRound } : {}),
     ...(mountSaddleKind !== undefined ? { mountSaddleKind } : {}),
     ...(consecutiveSpurRounds !== undefined ? { consecutiveSpurRounds } : {}),

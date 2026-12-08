@@ -157,3 +157,136 @@ export function resolveImmediateDefenseReaction(
     }
   };
 }
+
+/** Base DC for Stand Still Reflex save (`10 + damageDealt`, XPH p. 51). */
+const STAND_STILL_BASE_DC = 10;
+/** Standard pushback distance on a successful Knockback / Large-and-in-Charge AoO (`5 ft`). */
+const AOO_PUSHBACK_DISTANCE_FT = 5;
+
+/**
+ * Resolves an Attack-of-Opportunity Movement Halt or Pushback (`cartridge:aoo-pushback-opposed-strength-displacement`,
+ * e.g., *Stand Still*, *Large and in Charge*, *Knockback*):
+ * - In `'stand_still'` mode, foregoes normal damage so the provoking mover must succeed on a Reflex
+ *   save (`DC = 10 + damageRoll`) or have their movement immediately halted (`movementRemainingFt = 0`).
+ * - In `'opposed_strength_pushback'` mode, resolves an opposed Strength/Bull Rush check; on success,
+ *   pushes the mover back `5 ft` to their previous square and halts further movement.
+ */
+export function resolveAoOPushbackAndMovementHalt(params: {
+  readonly mode: 'stand_still' | 'opposed_strength_pushback';
+  readonly damageDealt: number;
+  readonly moverReflexSaveTotal?: number | undefined;
+  readonly reactorOpposedStrTotal?: number | undefined;
+  readonly moverOpposedStrTotal?: number | undefined;
+  readonly moverBudget: DnD35ActionBudget;
+}): {
+  readonly movementHalted: boolean;
+  readonly pushedBackFt: number;
+  readonly saveDc: number;
+  readonly updatedMoverBudget: DnD35ActionBudget;
+} {
+  if (params.mode === 'stand_still') {
+    const saveDc = STAND_STILL_BASE_DC + Math.max(0, params.damageDealt);
+    const saveTotal = params.moverReflexSaveTotal ?? 0;
+    const movementHalted = saveTotal < saveDc;
+    return {
+      movementHalted,
+      pushedBackFt: 0,
+      saveDc,
+      updatedMoverBudget: movementHalted
+        ? {
+            ...params.moverBudget,
+            movementRemainingFt: 0,
+            canMoveFurtherThisRound: false
+          }
+        : params.moverBudget
+    };
+  }
+
+  const reactorStr = params.reactorOpposedStrTotal ?? 0;
+  const moverStr = params.moverOpposedStrTotal ?? 0;
+  const pushed = reactorStr > moverStr;
+  return {
+    movementHalted: pushed,
+    pushedBackFt: pushed ? AOO_PUSHBACK_DISTANCE_FT : 0,
+    saveDc: moverStr,
+    updatedMoverBudget: pushed
+      ? {
+          ...params.moverBudget,
+          movementRemainingFt: 0,
+          canMoveFurtherThisRound: false
+        }
+      : params.moverBudget
+  };
+}
+
+/**
+ * Resolves an Immediate-Action or AoO Attack Redirection Reaction (`cartridge:attack-redirection-reaction-action`),
+ * consuming the defender's Immediate action (or AoO) to redirect an incoming or missed attack onto
+ * an eligible adjacent creature within reach.
+ */
+export function resolveAttackRedirectionReaction(params: {
+  readonly defenderBudget: DnD35ActionBudget;
+  readonly consumeKind: 'immediate' | 'aoo';
+  readonly isOnTurn?: boolean | undefined;
+  readonly incomingAttackTotal: number;
+  readonly candidateTargets: ReadonlyArray<{
+    readonly entityId: number;
+    readonly ac: number;
+    readonly isAdjacentAndInReach: boolean;
+  }>;
+}): {
+  readonly redirected: boolean;
+  readonly newTargetId: number | null;
+  readonly hitsNewTarget: boolean;
+  readonly updatedDefenderBudget: DnD35ActionBudget;
+} {
+  const validCandidate = params.candidateTargets.find((c) => c.isAdjacentAndInReach);
+  if (!validCandidate) {
+    return {
+      redirected: false,
+      newTargetId: null,
+      hitsNewTarget: false,
+      updatedDefenderBudget: params.defenderBudget
+    };
+  }
+
+  if (params.consumeKind === 'aoo') {
+    if (
+      params.defenderBudget.aooRemaining < 1 ||
+      (params.defenderBudget.isFlatFooted && !params.defenderBudget.hasCombatReflexes)
+    ) {
+      return {
+        redirected: false,
+        newTargetId: null,
+        hitsNewTarget: false,
+        updatedDefenderBudget: params.defenderBudget
+      };
+    }
+    return {
+      redirected: true,
+      newTargetId: validCandidate.entityId,
+      hitsNewTarget: params.incomingAttackTotal >= validCandidate.ac,
+      updatedDefenderBudget: {
+        ...params.defenderBudget,
+        aooRemaining: params.defenderBudget.aooRemaining - 1
+      }
+    };
+  }
+
+  const immRes = useImmediateAction(params.defenderBudget, params.isOnTurn === true);
+  if (!immRes.allowed) {
+    return {
+      redirected: false,
+      newTargetId: null,
+      hitsNewTarget: false,
+      updatedDefenderBudget: params.defenderBudget
+    };
+  }
+
+  return {
+    redirected: true,
+    newTargetId: validCandidate.entityId,
+    hitsNewTarget: params.incomingAttackTotal >= validCandidate.ac,
+    updatedDefenderBudget: immRes.budget
+  };
+}

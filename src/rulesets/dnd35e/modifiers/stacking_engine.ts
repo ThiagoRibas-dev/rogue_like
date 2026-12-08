@@ -100,9 +100,14 @@ export function resolveTypedModifiersWithBreakdown(
       continue;
     }
 
+    const effectiveTargetTags =
+      context?.isDesignatedOpponent === true && !context.targetTags?.includes('target:designated_opponent')
+        ? [...(context.targetTags ?? []), 'target:designated_opponent']
+        : context?.targetTags;
+
     if (
       mod.condition &&
-      !matchesEntityTagCondition(mod.condition, context?.targetTags, context?.effectTags, context?.selfTags)
+      !matchesEntityTagCondition(mod.condition, effectiveTargetTags, context?.effectTags, context?.selfTags)
     ) {
       suppressedModifiers.push({ modifier: mod, reason: 'tag_condition' });
       continue;

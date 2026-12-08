@@ -116,6 +116,15 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
     z.object({
       type: z.literal('has_tactical_deck_policy'),
       policy: z.enum(['random_draw_auto_refresh', 'action_recovery', 'encounter_once'])
+    }),
+    z.object({
+      type: z.literal('min_movement_speed'),
+      mode: z.enum(['land', 'fly', 'swim', 'climb', 'burrow']),
+      minSpeedFt: z.number().int().positive()
+    }),
+    z.object({
+      type: z.literal('min_manifester_level'),
+      minManifesterLevel: z.number().int().positive()
     })
   ])
 );

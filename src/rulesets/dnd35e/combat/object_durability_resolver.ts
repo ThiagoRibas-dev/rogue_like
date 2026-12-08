@@ -23,7 +23,9 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { rollD20 } from '../math/dice.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { resolveEntityDnD35Data } from '../skills/skill_verb_helpers.ts';
+import { setDnD35EntityData } from '../srd_registry.ts';
 import type { CreatureSizeCategory, DnD35DamageType } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
@@ -422,7 +424,13 @@ export function resolveSrdBreakObjectCheck(
   const isHalfHpOrLess = structural.hp <= Math.floor(effectiveMaxHp / 2);
   const effectiveDc = Math.max(1, structural.breakDc + (isHalfHpOrLess ? SRD_HALF_HP_BREAK_DC_MOD : 0));
 
-  const d20 = rollD20('ability_check', strMod + sizeMod + toolBonus, options?.forcedD20);
+  const allModifiers = dag?.statModifiers ?? dndData.statModifiers ?? [];
+  const breakObjectStatMod = resolveTypedModifiers(
+    allModifiers.filter((m) => m.targetStat === 'break_object_check'),
+    { selfTags: dag?.selfTags ?? [] }
+  );
+
+  const d20 = rollD20('ability_check', strMod + sizeMod + toolBonus + breakObjectStatMod, options?.forcedD20);
   const totalRoll = d20.total;
   const success = totalRoll >= effectiveDc;
 
@@ -470,6 +478,50 @@ export function resolveSrdBreakObjectCheck(
     MessageLogCategory.System
   );
   return { state: nextState, success: true, totalRoll, effectiveDc };
+}
+
+/**
+ * Executes a canonical SRD Break-Object Strength check as a Standard action, consuming
+ * the actor's Standard action before resolving `resolveSrdBreakObjectCheck`
+ * (`cartridge:break-object-ability-check-action`).
+ *
+ * @param state - Current immutable GameState.
+ * @param actorId - Entity ID attempting to burst/break the object.
+ * @param targetEntityId - Target object/door entity ID.
+ * @param options - Optional forced d20 roll and portable ram ally flag.
+ * @returns Break-object check result and updated GameState.
+ */
+export function executeBreakObjectStandardAction(
+  state: GameState,
+  actorId: EntityId,
+  targetEntityId: EntityId,
+  options?: {
+    readonly forcedD20?: number | undefined;
+    readonly allyAssistingWithRam?: boolean | undefined;
+  }
+): ReturnType<typeof resolveSrdBreakObjectCheck> {
+  const dndData = resolveEntityDnD35Data(state, actorId);
+  const budget = dndData.actionBudget;
+  if (budget && budget.standardRemaining <= 0) {
+    return {
+      state: addMessage(state, 'Cannot break object: no Standard action remaining.', MessageLogCategory.System),
+      success: false,
+      totalRoll: 0,
+      effectiveDc: 0
+    };
+  }
+
+  const stateAfterAction = budget
+    ? setDnD35EntityData(state, actorId, {
+        ...dndData,
+        actionBudget: {
+          ...budget,
+          standardRemaining: 0
+        }
+      })
+    : state;
+
+  return resolveSrdBreakObjectCheck(stateAfterAction, actorId, targetEntityId, options);
 }
 
 // Re-export Tier 1 helpers used by Cartridge callers for convenience

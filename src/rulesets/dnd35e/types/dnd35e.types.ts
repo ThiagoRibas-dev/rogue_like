@@ -41,9 +41,8 @@ export interface DnD35ResolvedActorStats {
   readonly saves: Readonly<Record<SaveType, number>>;
   readonly saveBreakdowns?: Readonly<Record<SaveType, DnD35SaveResolution>> | undefined;
   readonly speed: number;
-  readonly derivedMovementSpeedsFt?: Readonly<
-    Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>
-  > | undefined;
+  readonly derivedMovementSpeedsFt?:
+    Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> | undefined;
   readonly fortificationPercent?: number | undefined;
   readonly concealmentMissChancePercent?: number | undefined;
   readonly flankingBonus?: number | undefined;

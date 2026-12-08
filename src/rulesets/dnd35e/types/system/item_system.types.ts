@@ -49,6 +49,9 @@ export const DnD35WeaponStatsSchema = z.object({
   isExotic1HMartial2H: z.boolean().default(false),
   proficiencyEquivalentWeaponId: z.string().optional(),
   familiaritySubtypes: z.array(z.string()).default([]),
+  maxStrengthBonus: z.number().int().nonnegative().optional(),
+  ammunitionType: z.string().optional(),
+  returning: z.boolean().optional(),
   maneuverTags: z
     .array(z.enum(['trip', 'disarm', 'brace_vs_charge', 'monk', 'nonlethal_only', 'composite_str']))
     .default([])

@@ -209,3 +209,117 @@ export function resolveSpecialAbilitySaveDc(
   });
   return baseDc + breakdown.total;
 }
+
+/** Feet pushed per 5 points by which a Bull Rush check exceeds the defender's opposed check (`5 ft`). */
+const BULL_RUSH_BASE_PUSH_FT = 5;
+const BULL_RUSH_MARGIN_DIVISOR = 5;
+
+/**
+ * Live-State Combat Maneuver Orchestrator (`cartridge:maneuver-state-orchestration`).
+ * Resolves a D&D 3.5e combat maneuver (`trip`, `bull_rush`, `disarm`, `sunder`, `overrun`,
+ * `grapple`, `feint`) using `resolveCombatManeuver` and applies the resulting conditions
+ * (`prone`, `grappled`) and spatial pushback (`pushDistanceFt`) directly onto actor state snapshots.
+ *
+ * @param params CombatManeuverParams plus live actor condition arrays and coordinates.
+ * @returns Resolution object with updated attacker/defender conditions, positions, and `CombatManeuverResult`.
+ */
+export function executeDnD35eCombatManeuverAction(
+  params: CombatManeuverParams & {
+    readonly attackerConditions?: ReadonlyArray<string> | undefined;
+    readonly defenderConditions?: ReadonlyArray<string> | undefined;
+    readonly attackerPos?: { readonly x: number; readonly y: number } | undefined;
+    readonly defenderPos?: { readonly x: number; readonly y: number } | undefined;
+    readonly defenderEquippedWeaponId?: string | null | undefined;
+  }
+): {
+  readonly maneuverResult: CombatManeuverResult;
+  readonly attackerConditions: ReadonlyArray<string>;
+  readonly defenderConditions: ReadonlyArray<string>;
+  readonly attackerPos: { readonly x: number; readonly y: number };
+  readonly defenderPos: { readonly x: number; readonly y: number };
+  readonly pushDistanceFt: number;
+  readonly disarmedWeaponId: string | null;
+  readonly sunderedWeaponBroken: boolean;
+} {
+  const res = resolveCombatManeuver(params);
+  const atkConds = [...(params.attackerConditions ?? [])];
+  const defConds = [...(params.defenderConditions ?? [])];
+  let atkPos = params.attackerPos ?? { x: 0, y: 0 };
+  let defPos = params.defenderPos ?? { x: 1, y: 0 };
+  let pushDistanceFt = 0;
+  let disarmedWeaponId: string | null = null;
+  let sunderedWeaponBroken = false;
+
+  if (!res.opposedSuccess) {
+    if (res.counterTripAllowed && !atkConds.includes('prone')) {
+      atkConds.push('prone');
+    }
+    return {
+      maneuverResult: res,
+      attackerConditions: atkConds,
+      defenderConditions: defConds,
+      attackerPos: atkPos,
+      defenderPos: defPos,
+      pushDistanceFt: 0,
+      disarmedWeaponId: null,
+      sunderedWeaponBroken: false
+    };
+  }
+
+  switch (params.maneuver) {
+    case 'trip':
+    case 'overrun': {
+      if (!defConds.includes('prone')) {
+        defConds.push('prone');
+      }
+      if (params.maneuver === 'overrun') {
+        atkPos = { x: defPos.x, y: defPos.y };
+      }
+      break;
+    }
+    case 'bull_rush': {
+      const margin = Math.max(0, res.attackerTotal - res.defenderTotal);
+      const extraSquares = Math.floor(margin / BULL_RUSH_MARGIN_DIVISOR);
+      const pushSquares = 1 + extraSquares;
+      pushDistanceFt = pushSquares * BULL_RUSH_BASE_PUSH_FT;
+      const dx = Math.sign(defPos.x - atkPos.x) || 1;
+      const dy = Math.sign(defPos.y - atkPos.y);
+      defPos = { x: defPos.x + dx * pushSquares, y: defPos.y + dy * pushSquares };
+      break;
+    }
+    case 'grapple': {
+      if (!defConds.includes('grappled')) {
+        defConds.push('grappled');
+      }
+      if (!res.attackerRemainsUngrappled && !atkConds.includes('grappled')) {
+        atkConds.push('grappled');
+      }
+      break;
+    }
+    case 'disarm': {
+      disarmedWeaponId = params.defenderEquippedWeaponId ?? 'equipped_weapon';
+      break;
+    }
+    case 'sunder': {
+      sunderedWeaponBroken = true;
+      break;
+    }
+    case 'feint': {
+      if (!defConds.includes('flat_footed')) {
+        defConds.push('flat_footed');
+      }
+      break;
+    }
+  }
+
+  return {
+    maneuverResult: res,
+    attackerConditions: atkConds,
+    defenderConditions: defConds,
+    attackerPos: atkPos,
+    defenderPos: defPos,
+    pushDistanceFt,
+    disarmedWeaponId,
+    sunderedWeaponBroken
+  };
+}

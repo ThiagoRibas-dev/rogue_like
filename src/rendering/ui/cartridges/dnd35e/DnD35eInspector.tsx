@@ -241,6 +241,10 @@ export function formatPrerequisiteLeafLabel(node: PrerequisiteNode, ctx: Prerequ
         : `${node.minCount}+ martial maneuver(s)`;
     case 'has_tactical_deck_policy':
       return `Martial Adept Maneuver Deck (${node.policy.replace(/_/g, ' ')})`;
+    case 'min_movement_speed':
+      return `${node.mode} speed ${node.minSpeedFt} ft.+`;
+    case 'min_manifester_level':
+      return `Manifester Level ${node.minManifesterLevel}+`;
     case 'not':
       return `Not (${formatPrerequisiteLeafLabel(node.child, ctx)})`;
     case 'and':

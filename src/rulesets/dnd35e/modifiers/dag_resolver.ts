@@ -385,7 +385,8 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   ];
   const speedBonus = resolveTypedModifiers(speedMods, stageContext);
   const baseMovement = input.baseMovementSpeeds ?? {};
-  const speed = Math.max(0, (baseMovement.land ?? input.baseSpeed ?? 30) + speedBonus);
+  const speed = Math.max(0, (input.baseSpeed ?? baseMovement.land ?? 30) + speedBonus);
+  const landSpeedFt = Math.max(0, (baseMovement.land ?? input.baseSpeed ?? 30) + speedBonus);
 
   const flyModTotal = resolveTypedModifiers(
     [...(modsByStat['speed:fly'] ?? []), ...(modsByStat['fly_speed'] ?? [])],
@@ -403,10 +404,8 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     [...(modsByStat['speed:burrow'] ?? []), ...(modsByStat['burrow_speed'] ?? [])],
     stageContext
   );
-  const derivedMovementSpeedsFt: Readonly<
-    Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>
-  > = {
-    land: speed,
+  const derivedMovementSpeedsFt: Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> = {
+    land: landSpeedFt,
     ...(baseMovement.fly !== undefined || flyModTotal > 0
       ? { fly: Math.max(0, (baseMovement.fly ?? 0) + flyModTotal) }
       : {}),

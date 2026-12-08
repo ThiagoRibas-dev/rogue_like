@@ -237,3 +237,92 @@ export function evaluateDnD35eAltitudeAdjustment(
     reason: `Climb check failed (${climbRoll.total} vs DC ${climbDc})!`
   };
 }
+
+/**
+ * Parameters for resolving elevation and fall movement riders
+ * (`cartridge:elevation-and-fall-movement-riders`).
+ */
+export interface ElevationAndFallMovementRiderParams {
+  /** Starting Z elevation in grid units. */
+  readonly fromZ: number;
+  /** Ending Z elevation in grid units. */
+  readonly toZ: number;
+  /** Feet per Z level (default 5 ft). */
+  readonly feetPerZLevel?: number;
+  /** Whether the actor is executing a flying dive charge/attack. */
+  readonly isDiveAttack?: boolean;
+  /** Whether the weapon used in a dive is piercing/slashing or claw/talon. */
+  readonly isPiercingOrSlashingOrClawWeapon?: boolean;
+  /** Whether the drop was an intentional jump down rather than an accidental fall. */
+  readonly isPurposefulDrop?: boolean;
+  /** Total Jump check result (DC 15 converts first 10 ft to nonlethal or ignores if purposeful). */
+  readonly jumpCheckTotal?: number;
+  /** Total Tumble check result (DC 15 reduces effective falling distance by 10 ft). */
+  readonly tumbleCheckTotal?: number;
+}
+
+/**
+ * Resolved elevation and fall movement rider summary.
+ */
+export interface ElevationAndFallMovementRiderResult {
+  readonly deltaZ: number;
+  readonly fallDistanceFt: number;
+  readonly effectiveLethalFallDistanceFt: number;
+  readonly effectiveNonlethalFallDice6: number;
+  readonly effectiveLethalFallDice6: number;
+  readonly highGroundMeleeAttackBonus: number;
+  readonly diveAttackDamageMultiplier: number;
+}
+
+/**
+ * Resolves elevation-delta riders (high-ground +1 melee attack bonus, dive attack 2x damage,
+ * and purposeful Jump/Tumble fall-distance reductions per SRD Falling & Jump/Tumble rules)
+ * (`cartridge:elevation-and-fall-movement-riders`).
+ *
+ * @param params - Elevation and fall rider parameters.
+ * @returns Resolved elevation and fall movement rider summary.
+ */
+export function resolveElevationAndFallMovementRiders(
+  params: ElevationAndFallMovementRiderParams
+): ElevationAndFallMovementRiderResult {
+  const feetPerZ = params.feetPerZLevel ?? 5;
+  const deltaZ = params.toZ - params.fromZ;
+  const fallDistanceFt = deltaZ < 0 ? Math.abs(deltaZ) * feetPerZ : 0;
+
+  let reducedFallFt = fallDistanceFt;
+  let nonlethalDice = 0;
+
+  if (fallDistanceFt > 0) {
+    // Tumble DC 15 reduces effective fall distance by 10 ft
+    if ((params.tumbleCheckTotal ?? 0) >= 15) {
+      reducedFallFt = Math.max(0, reducedFallFt - 10);
+    }
+    // Purposeful drop with Jump DC 15 ignores first 10 ft entirely; without DC 15 converts first 10 ft to nonlethal
+    if (params.isPurposefulDrop === true && reducedFallFt > 0) {
+      if ((params.jumpCheckTotal ?? 0) >= 15) {
+        reducedFallFt = Math.max(0, reducedFallFt - 10);
+      } else {
+        reducedFallFt = Math.max(0, reducedFallFt - 10);
+        nonlethalDice += 1;
+      }
+    } else if ((params.jumpCheckTotal ?? 0) >= 15 && reducedFallFt > 0) {
+      reducedFallFt = Math.max(0, reducedFallFt - 10);
+      nonlethalDice += 1;
+    }
+  }
+
+  const effectiveLethalFallDice6 = Math.min(20, Math.floor(reducedFallFt / 10));
+  const highGroundMeleeAttackBonus = params.fromZ > params.toZ ? 1 : 0;
+  const diveAttackDamageMultiplier =
+    params.isDiveAttack === true && deltaZ <= -2 && params.isPiercingOrSlashingOrClawWeapon !== false ? 2 : 1;
+
+  return {
+    deltaZ,
+    fallDistanceFt,
+    effectiveLethalFallDistanceFt: reducedFallFt,
+    effectiveNonlethalFallDice6: nonlethalDice,
+    effectiveLethalFallDice6,
+    highGroundMeleeAttackBonus,
+    diveAttackDamageMultiplier
+  };
+}

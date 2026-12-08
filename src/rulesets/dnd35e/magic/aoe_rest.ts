@@ -18,16 +18,16 @@ export const STANDARD_NATURAL_HEAL_MULTIPLIER = 1;
 export const LONG_TERM_CARE_HEAL_MULTIPLIER = 2;
 
 /** Supported Area-of-Effect geometric templates in D&D 3.5e. */
-export type AoETemplateShape = 'burst' | 'spread' | 'cone' | 'line';
+export type AoETemplateShape = 'burst' | 'emanation' | 'spread' | 'cone' | 'line';
 
 /**
  * Computes all grid coordinates `{ x, y }` affected by a D&D 3.5e Area-of-Effect (`AoE`) template:
- * - `'burst'`: radiates from `(originX, originY)` up to `radiusFt`, blocked by Total Cover (`evaluateCover`).
+ * - `'burst'` / `'emanation'`: radiates from `(originX, originY)` up to `radiusFt`, blocked by Total Cover (`evaluateCover`).
  * - `'spread'`: flows around corners up to `radiusFt` along walkable non-wall tiles.
  * - `'cone'`: 90-degree directional cone from `(originX, originY)` toward `(targetX, targetY)` up to `radiusFt`.
  * - `'line'`: Bresenham ray from `(originX, originY)` to `(targetX, targetY)` stopped by walls.
  *
- * @param shape The `AoETemplateShape` (`'burst' | 'spread' | 'cone' | 'line'`).
+ * @param shape The `AoETemplateShape` (`'burst' | 'emanation' | 'spread' | 'cone' | 'line'`).
  * @param originPos Origin `{ x, y }` tile coordinate.
  * @param targetPos Directional target `{ x, y }` tile coordinate.
  * @param radiusFt Radius or length in feet (e.g. `20` for Fireball, `15` for Burning Hands).

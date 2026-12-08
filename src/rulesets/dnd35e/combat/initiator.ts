@@ -95,6 +95,34 @@ export function computeActorInitiatorLevel(
 }
 
 /**
+ * Computes the per-class Initiator Level (`IL`) for a specific martial adept class (or `'martial_study'`)
+ * on a multiclass character per *Tome of Battle* p. 39 ("Multiclass Characters"):
+ * - For an initiator class `targetClassId`: `classLevel + floor((totalHD - classLevel) / 2)`.
+ * - For `'martial_study'` (non-adept standalone initiator level): `max(1, floor(totalHD / 2))`.
+ *
+ * @param tracks - Actor's HitDieTrack array.
+ * @param targetClassId - Initiator class ID (e.g. `'warblade'`, `'swordsage'`, `'crusader'`) or `'martial_study'`.
+ * @returns Per-class Initiator Level (`>= 0`).
+ */
+export function computeClassInitiatorLevel(tracks: DnD35EntityData['tracks'], targetClassId: string): number {
+  let totalHd = 0;
+  let targetClassLevels = 0;
+  for (const track of tracks) {
+    if (track.levels <= 0) continue;
+    totalHd += track.levels;
+    if (track.trackId === targetClassId) {
+      targetClassLevels += track.levels;
+    }
+  }
+  if (totalHd <= 0) return 0;
+  if (targetClassId === 'martial_study' || targetClassLevels <= 0) {
+    return Math.max(1, Math.floor(totalHd / 2));
+  }
+  const otherLevels = Math.max(0, totalHd - targetClassLevels);
+  return targetClassLevels + Math.floor(otherLevels / 2);
+}
+
+/**
  * Computes the highest maneuver level learnable at `initiatorLevel` (`floor((IL + 1) / 2)`, capped at `9`).
  */
 export function computeMaxLearnableManeuverLevel(initiatorLevel: number): number {
@@ -503,19 +531,39 @@ export function syncActorTacticalDecksAndDelayedBuffer(
   }
 
   const coveredByInitiatorDeck = new Set<string>();
+  const explicitClassKnownMap = dndData.knownManeuversByClass ?? {};
+  const explicitClassReadiedMap = dndData.readiedManeuversByClass ?? {};
+  const featClassBindings = dndData.featManeuverClassBindings ?? {};
+
   for (let idx = 0; idx < initiatorClassEntries.length; idx++) {
     const { track, profile } = initiatorClassEntries[idx]!;
-    const classKnown = knownManeuvers.filter((mId) => {
-      const mDef = sysContent.maneuvers[mId];
-      if (!mDef) return false;
-      if (profile.disciplines.includes(mDef.discipline)) return true;
-      return idx === 0 && featGrantedManeuvers.includes(mId) && !otherDeckDisciplines.has(mDef.discipline);
-    });
+    const explicitForThisClass = explicitClassKnownMap[track.trackId];
+    const classKnown =
+      explicitForThisClass && explicitForThisClass.length > 0
+        ? [
+            ...explicitForThisClass,
+            ...featGrantedManeuvers.filter(
+              (mId) =>
+                !explicitForThisClass.includes(mId) &&
+                (featClassBindings[mId] === track.trackId || (featClassBindings[mId] === undefined && idx === 0))
+            )
+          ]
+        : knownManeuvers.filter((mId) => {
+            const boundClass = featClassBindings[mId];
+            if (boundClass !== undefined) {
+              return boundClass === track.trackId;
+            }
+            const mDef = sysContent.maneuvers[mId];
+            if (!mDef) return false;
+            if (profile.disciplines.includes(mDef.discipline)) return true;
+            return idx === 0 && featGrantedManeuvers.includes(mId) && !otherDeckDisciplines.has(mDef.discipline);
+          });
     const finalKnown = classKnown.length > 0 ? classKnown : [...knownManeuvers];
     for (const kId of finalKnown) coveredByInitiatorDeck.add(kId);
 
     const maxReadied = lookupInitiatorMatrixCount(profile.maneuversReadiedByLevel, track.levels);
-    const explicitReadied = (dndData.readiedManeuvers ?? []).filter((mId) => finalKnown.includes(mId));
+    const rawExplicitReadied = explicitClassReadiedMap[track.trackId] ?? dndData.readiedManeuvers ?? [];
+    const explicitReadied = rawExplicitReadied.filter((mId) => finalKnown.includes(mId));
     const readiedIds =
       explicitReadied.length > 0 ? explicitReadied.slice(0, maxReadied) : finalKnown.slice(0, maxReadied);
 

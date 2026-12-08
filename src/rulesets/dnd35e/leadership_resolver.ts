@@ -15,7 +15,9 @@ import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from './cartridge/dnd35e_dag_adapter.ts';
 import {
   COHORT_MAX_LEVEL_BELOW_MASTER,
+  DMG_LEADERSHIP_EPIC_SCALING,
   DMG_LEADERSHIP_TABLE,
+  type DmgLeadershipTableEntry,
   LEADERSHIP_COHORT_RULE_KEY,
   LEADERSHIP_CRUELTY_COHORT_PENALTY,
   LEADERSHIP_CRUELTY_FOLLOWER_PENALTY,
@@ -33,6 +35,7 @@ import {
 import { resolveTypedModifiersWithBreakdown } from './modifiers.ts';
 import { aggregateProgressionChassis } from './progression.ts';
 import { getDnD35EntityData } from './srd_registry.ts';
+import { getDnD35SystemContent } from './types/dnd35e_system.types.ts';
 
 /** Detailed breakdown of a character's D&D 3.5e Leadership Score (DMG p. 106). */
 export interface LeadershipScoreBreakdown {
@@ -70,12 +73,41 @@ function hasExplicitDnD35EntityData(state: Readonly<GameState>, entityId: Entity
   return Boolean(rulesetComp && rulesetComp.rulesetId === 'dnd35e' && rulesetComp.payload['archetypeId'] !== undefined);
 }
 
-function lookupDmgLeadershipRow(score: number): (typeof DMG_LEADERSHIP_TABLE)[number] {
-  if (score <= 1) return DMG_LEADERSHIP_TABLE[0]!;
-  const clamped = Math.min(25, Math.max(1, Math.floor(score)));
-  return (
-    DMG_LEADERSHIP_TABLE.find((r) => r.score === clamped) ?? DMG_LEADERSHIP_TABLE[DMG_LEADERSHIP_TABLE.length - 1]!
-  );
+/**
+ * Looks up or extrapolates the DMG p. 106 / Epic Leadership table row for any Leadership Score
+ * (`1..25` from table, and `26+` extrapolated via `epicScaling` per `cartridge:leadership-score-range-extension`).
+ */
+export function lookupDmgLeadershipRow(
+  score: number,
+  table: ReadonlyArray<DmgLeadershipTableEntry> = DMG_LEADERSHIP_TABLE,
+  epicScaling = DMG_LEADERSHIP_EPIC_SCALING
+): DmgLeadershipTableEntry {
+  if (score <= 1) return table[0]!;
+  const floored = Math.floor(score);
+  if (floored <= 25) {
+    return table.find((r) => r.score === floored) ?? table[table.length - 1]!;
+  }
+  const base25 = table[table.length - 1]!;
+  const baseScore = epicScaling?.baseScore ?? 25;
+  const pointsAbove25 = Math.max(0, floored - baseScore);
+  const twoScoreSteps = Math.floor(pointsAbove25 / 2);
+  const oddRemainder = pointsAbove25 % 2;
+  const extraCohortLevels =
+    twoScoreSteps * (epicScaling?.cohortLevelPerTwoScores ?? 1) +
+    (oddRemainder > 0 ? Math.floor((epicScaling?.cohortLevelPerOddScore ?? 1) * 0.5) : 0);
+
+  return {
+    score: floored,
+    cohortLevel: base25.cohortLevel + extraCohortLevels,
+    followersByLevel: [
+      base25.followersByLevel[0] + pointsAbove25 * (epicScaling?.followersLevel1DeltaPerScore ?? 25),
+      base25.followersByLevel[1] + pointsAbove25 * (epicScaling?.followersLevel2DeltaPerScore ?? 2),
+      base25.followersByLevel[2] + pointsAbove25 * (epicScaling?.followersLevel3DeltaPerScore ?? 1),
+      base25.followersByLevel[3] + twoScoreSteps * (epicScaling?.followersLevel4DeltaPerTwoScores ?? 1),
+      base25.followersByLevel[4] + twoScoreSteps * (epicScaling?.followersLevel5DeltaPerTwoScores ?? 1),
+      base25.followersByLevel[5] + twoScoreSteps * (epicScaling?.followersLevel6DeltaPerTwoScores ?? 1)
+    ]
+  };
 }
 
 /**
@@ -196,7 +228,9 @@ export function computeLeadershipScoreBreakdown(
 }
 
 /**
- * Resolves the leader's DMG p. 106 Cohort Max ECL (capped at `masterLevel - 2`) and Level 1–6 Follower capacities.
+ * Resolves the leader's DMG p. 106 Cohort Max ECL (capped at `masterLevel - 2`) and Level 1–6 Follower capacities,
+ * including Epic `26+` scaling and `'follower_capacity'` / `'follower_capacity_multiplier'` `StatModifier`s
+ * (`cartridge:leadership-score-range-extension`, `cartridge:leadership-follower-capacity-modifiers`).
  *
  * @param state Current readonly GameState.
  * @param leaderId Leader EntityId.
@@ -206,12 +240,44 @@ export function resolveLeadershipCohortAndFollowers(
   state: Readonly<GameState>,
   leaderId: EntityId
 ): LeadershipCohortAndFollowersSummary {
+  const sys = getDnD35SystemContent(state.campaign);
+  const table: ReadonlyArray<DmgLeadershipTableEntry> = sys?.leadershipTable?.rows
+    ? sys.leadershipTable.rows.map((r): DmgLeadershipTableEntry => ({
+        score: r.score,
+        cohortLevel: r.cohortLevel,
+        followersByLevel: [
+          r.followersByLevel[0] ?? 0,
+          r.followersByLevel[1] ?? 0,
+          r.followersByLevel[2] ?? 0,
+          r.followersByLevel[3] ?? 0,
+          r.followersByLevel[4] ?? 0,
+          r.followersByLevel[5] ?? 0
+        ]
+      }))
+    : DMG_LEADERSHIP_TABLE;
+  const epicScaling = sys?.leadershipTable?.epicScaling ?? DMG_LEADERSHIP_EPIC_SCALING;
+
   const breakdown = computeLeadershipScoreBreakdown(state, leaderId);
-  const cohortRow = lookupDmgLeadershipRow(breakdown.effectiveCohortScore);
-  const followerRow = lookupDmgLeadershipRow(breakdown.effectiveFollowerScore);
+  const cohortRow = lookupDmgLeadershipRow(breakdown.effectiveCohortScore, table, epicScaling);
+  const followerRow = lookupDmgLeadershipRow(breakdown.effectiveFollowerScore, table, epicScaling);
 
   const hardMaxCohortEcl = Math.max(0, breakdown.characterLevel - COHORT_MAX_LEVEL_BELOW_MASTER);
   const cohortMaxEcl = breakdown.hasLeadershipFeat ? Math.min(cohortRow.cohortLevel, hardMaxCohortEcl) : 0;
+
+  const dndData = getDnD35EntityData(state as GameState, leaderId);
+  const dag = evaluateDnD35eEntityDAG(state as GameState, leaderId);
+  const allMods = dag?.statModifiers ?? dndData.statModifiers ?? [];
+  const flatFollowerCapMods = allMods.filter((m) => m.targetStat === 'follower_capacity');
+  const multFollowerCapMods = allMods.filter((m) => m.targetStat === 'follower_capacity_multiplier');
+  const flatFollowerBonus =
+    flatFollowerCapMods.length > 0
+      ? resolveTypedModifiersWithBreakdown(flatFollowerCapMods, dag ? { selfTags: dag.selfTags } : undefined).total
+      : 0;
+  const rawFollowerMult =
+    multFollowerCapMods.length > 0
+      ? resolveTypedModifiersWithBreakdown(multFollowerCapMods, dag ? { selfTags: dag.selfTags } : undefined).total
+      : 0;
+  const followerMultiplier = rawFollowerMult > 0 ? (rawFollowerMult >= 2 ? rawFollowerMult : 1 + rawFollowerMult) : 1;
 
   const activeCohortIds: EntityId[] = [];
   const activeFollowerIds: EntityId[] = [];
@@ -242,11 +308,18 @@ export function resolveLeadershipCohortAndFollowers(
     }
   }
 
-  const followerCapsByLevel = [1, 2, 3, 4, 5, 6].map((lvl, idx) => ({
-    level: lvl,
-    maxCount: breakdown.hasLeadershipFeat ? (followerRow.followersByLevel[idx] ?? 0) : 0,
-    activeCount: activeFollowersByLevel[lvl] ?? 0
-  }));
+  const followerCapsByLevel = [1, 2, 3, 4, 5, 6].map((lvl, idx) => {
+    const baseCap = breakdown.hasLeadershipFeat ? (followerRow.followersByLevel[idx] ?? 0) : 0;
+    const scaledCap =
+      baseCap > 0 || (lvl === 1 && breakdown.hasLeadershipFeat && flatFollowerBonus > 0)
+        ? Math.max(0, Math.floor(baseCap * followerMultiplier) + (lvl === 1 ? flatFollowerBonus : 0))
+        : 0;
+    return {
+      level: lvl,
+      maxCount: scaledCap,
+      activeCount: activeFollowersByLevel[lvl] ?? 0
+    };
+  });
 
   return {
     breakdown,

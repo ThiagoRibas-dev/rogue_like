@@ -18,9 +18,11 @@ import {
   type ResolvedActorWeapons,
   resolveWeaponWieldabilityFromTags
 } from './equipment/weapon_profile_parser.ts';
+import { resolveTypedModifiers } from './modifiers/stacking_engine.ts';
 import { getDnD35EntityData } from './srd_registry.ts';
 import type { CreatureSizeCategory, DnD35EntityData } from './types/dnd35e.types.ts';
 import type { DnD35ClassDefinition, DnD35ItemDefinition } from './types/dnd35e_system.types.ts';
+import type { StatModifier } from './types/stats.types.ts';
 
 export * from './equipment/special_materials.ts';
 export * from './equipment/weapon_scaling.ts';
@@ -372,4 +374,82 @@ export function canToggleTwoHandedGrip(state: GameState, entityId: EntityId): bo
     const limbKey = getSlotLimbGroupKey(s);
     return limbKey !== primaryLimbKey && s.occupiedBySlotId === undefined && !occupiedLimbKeys.has(limbKey);
   });
+}
+
+/**
+ * Plane gravity tag multipliers for carrying capacity
+ * (`cartridge:carrying-capacity-and-plane-gravity-modifiers`).
+ */
+export type PlaneGravityTag = 'gravity:normal' | 'gravity:light' | 'gravity:heavy' | 'gravity:none';
+
+/**
+ * Parameters for resolving carrying capacity with plane gravity and StatModifiers.
+ */
+export interface CarryingCapacityGravityModifierParams {
+  readonly baseLightMaxLb: number;
+  readonly baseMediumMaxLb: number;
+  readonly baseHeavyMaxLb: number;
+  readonly statModifiers?: ReadonlyArray<StatModifier>;
+  readonly selfTags?: ReadonlyArray<string>;
+  readonly planeGravityTag?: PlaneGravityTag;
+}
+
+/**
+ * Resolved carrying capacity thresholds after gravity and StatModifier multipliers.
+ */
+export interface CarryingCapacityGravityModifierResult {
+  readonly lightMaxLb: number;
+  readonly mediumMaxLb: number;
+  readonly heavyMaxLb: number;
+  readonly liftOverHeadMaxLb: number;
+  readonly liftOffGroundMaxLb: number;
+  readonly pushOrDragMaxLb: number;
+  readonly effectiveMultiplier: number;
+}
+
+/**
+ * Resolves carrying capacity limits after applying `carrying_capacity_multiplier`
+ * `StatModifier`s and plane gravity tags (`gravity:light` 2x, `gravity:heavy` 0.5x,
+ * `gravity:none` 10x) (`cartridge:carrying-capacity-and-plane-gravity-modifiers`).
+ *
+ * @param params - Base capacity thresholds, modifiers, and plane gravity tag.
+ * @returns Scaled carrying capacity thresholds.
+ */
+export function resolveCarryingCapacityWithGravityAndModifiers(
+  params: CarryingCapacityGravityModifierParams
+): CarryingCapacityGravityModifierResult {
+  const mods = (params.statModifiers ?? []).filter((m) => m.targetStat === 'carrying_capacity_multiplier');
+  const modBonus = resolveTypedModifiers(mods, {
+    ...(params.selfTags !== undefined ? { selfTags: params.selfTags } : {})
+  });
+
+  const statMultiplier = modBonus > 0 ? (modBonus >= 2 ? modBonus : 1 + modBonus) : 1;
+
+  let gravityMultiplier = 1;
+  const gravityTag =
+    params.planeGravityTag ??
+    (params.selfTags?.find((t) => t.startsWith('gravity:')) as PlaneGravityTag | undefined) ??
+    'gravity:normal';
+  if (gravityTag === 'gravity:light') {
+    gravityMultiplier = 2;
+  } else if (gravityTag === 'gravity:heavy') {
+    gravityMultiplier = 0.5;
+  } else if (gravityTag === 'gravity:none') {
+    gravityMultiplier = 10;
+  }
+
+  const effectiveMultiplier = Math.max(0.1, statMultiplier * gravityMultiplier);
+  const lightMaxLb = Math.floor(params.baseLightMaxLb * effectiveMultiplier);
+  const mediumMaxLb = Math.floor(params.baseMediumMaxLb * effectiveMultiplier);
+  const heavyMaxLb = Math.floor(params.baseHeavyMaxLb * effectiveMultiplier);
+
+  return {
+    lightMaxLb,
+    mediumMaxLb,
+    heavyMaxLb,
+    liftOverHeadMaxLb: heavyMaxLb,
+    liftOffGroundMaxLb: heavyMaxLb * 2,
+    pushOrDragMaxLb: heavyMaxLb * 5,
+    effectiveMultiplier
+  };
 }

@@ -654,7 +654,8 @@ export function resolveDnD35eRangedAttack(
     readonly attackerIgnoresCover?: boolean | undefined;
     readonly ammoRemaining?: number | undefined;
     readonly forcedAttackRoll?: number | undefined;
-    readonly rerollOnMiss?: { readonly bonusDelta?: number | undefined; readonly forcedReroll?: number | undefined } | undefined;
+    readonly rerollOnMiss?:
+      { readonly bonusDelta?: number | undefined; readonly forcedReroll?: number | undefined } | undefined;
     readonly take10OnAttackRoll?: boolean | undefined;
   }
 ): {
@@ -740,11 +741,7 @@ export function resolveDnD35eRangedAttack(
   const attackerData = getDnD35EntityData(state, attackerId);
   const defenderData = getDnD35EntityData(state, defenderId);
   const isPointBlank = options.distanceFt <= POINT_BLANK_RANGE_MAX_FT;
-  const rangedEffectTags = [
-    'ranged',
-    'attack:ranged',
-    ...(isPointBlank ? ['range:point_blank', 'point_blank'] : [])
-  ];
+  const rangedEffectTags = ['ranged', 'attack:ranged', ...(isPointBlank ? ['range:point_blank', 'point_blank'] : [])];
   const isDesignatedOpponent = defenderData.designatedOpponentIds?.includes(attackerId) === true;
 
   const attackerEval = evaluateDnD35eEntityDAG(state, attackerId, {
@@ -832,8 +829,7 @@ export function resolveDnD35eRangedAttack(
 
   if (!hit && options.rerollOnMiss !== undefined) {
     rerolledMiss = true;
-    finalNatRoll =
-      options.rerollOnMiss.forcedReroll ?? Math.min(20, Math.max(1, evaluateDiceExpression('1d20').total));
+    finalNatRoll = options.rerollOnMiss.forcedReroll ?? Math.min(20, Math.max(1, evaluateDiceExpression('1d20').total));
     totalRoll = finalNatRoll + totalAttackBonus + (options.rerollOnMiss.bonusDelta ?? 0);
     hit = finalNatRoll !== 1 && (finalNatRoll === 20 || totalRoll >= targetAC);
   }
@@ -886,4 +882,3 @@ export function resolveDnD35eRangedAttack(
     rerolledMiss
   };
 }
-

@@ -425,26 +425,26 @@ export function DnD35eSharedFeatsStep({
 
                 <div className="ui-dnd-list-row__actions" onClick={(e) => e.stopPropagation()}>
                   {isTargeted && targetOpts.length > 0 ? (
-                    <Select
-                      ariaLabel={`${feat.name} target`}
-                      value={curTarget ?? targetOpts[0]!}
-                      options={targetOpts.map((o) => {
-                        const mDef =
-                          feat.repeatable?.targetCategory === 'maneuver' || feat.repeatable?.targetCategory === 'stance'
-                            ? sys.maneuvers?.[o]
-                            : undefined;
-                        return {
+                    feat.grantsManeuverSelection !== undefined ? (
+                      <Badge tone="neutral">
+                        {curTarget && sys.maneuvers?.[curTarget]
+                          ? `${sys.maneuvers[curTarget]!.name} (Maneuvers Step)`
+                          : 'Pick in Maneuvers Step'}
+                      </Badge>
+                    ) : (
+                      <Select
+                        ariaLabel={`${feat.name} target`}
+                        value={curTarget ?? targetOpts[0]!}
+                        options={targetOpts.map((o) => ({
                           value: o,
-                          label: mDef
-                            ? `${mDef.name} (Lv ${mDef.level} ${mDef.discipline.replace(/_/g, ' ')})`
-                            : o.replace(/_/g, ' ')
-                        };
-                      })}
-                      onChange={(nextVal) => {
-                        setSelectedTargetByFeatId((prev) => ({ ...prev, [feat.id]: nextVal }));
-                        setInspectedFeatId(feat.id);
-                      }}
-                    />
+                          label: o.replace(/_/g, ' ')
+                        }))}
+                        onChange={(nextVal) => {
+                          setSelectedTargetByFeatId((prev) => ({ ...prev, [feat.id]: nextVal }));
+                          setInspectedFeatId(feat.id);
+                        }}
+                      />
+                    )
                   ) : null}
 
                   {(isStacking || isTargeted) && isSelected && canAddMore ? (

@@ -582,3 +582,231 @@ export function executeDnD35eChargeAction(
     success: true
   };
 }
+
+/** Standard PHB charge attack bonus (`+2`). */
+const DEFAULT_CHARGE_ATTACK_BONUS = 2;
+/** Standard PHB charge AC penalty (`-2`). */
+const DEFAULT_CHARGE_AC_PENALTY = -2;
+/** Standard PHB charge damage multiplier (`1`). */
+const DEFAULT_CHARGE_DAMAGE_MULTIPLIER = 1;
+
+/**
+ * Resolves the active `DnD35ChargeProfile` for an actor (`cartridge:charge-bonus-profile-selection`),
+ * selecting a custom feat/stance profile (e.g., *Reckless Charge* `+4/-4`, *Diving Charge* `2x` damage,
+ * *Powerful Charge* extra damage dice, *Dire Charge* full attack on round 1) or falling back to
+ * standard PHB Charge (`+2` attack, `-2` AC, `1x` damage, `0` turns).
+ */
+export function resolveActorChargeBonusProfile(params: {
+  readonly requestedProfileId?: string | undefined;
+  readonly availableProfiles?:
+    | ReadonlyArray<{
+        readonly profileId: string;
+        readonly attackBonus: number;
+        readonly acPenalty: number;
+        readonly damageMultiplier?: number | undefined;
+        readonly bonusDamageDice?: string | undefined;
+        readonly maxPathTurns?: number | undefined;
+        readonly minTurnDistanceFt?: number | undefined;
+        readonly grantsFullAttackOnFirstRound?: boolean | undefined;
+      }>
+    | undefined;
+  readonly isFirstRoundOfCombat?: boolean | undefined;
+}): {
+  readonly profileId: string;
+  readonly attackBonus: number;
+  readonly acPenalty: number;
+  readonly damageMultiplier: number;
+  readonly bonusDamageDice?: string | undefined;
+  readonly maxPathTurns: number;
+  readonly minTurnDistanceFt: number;
+  readonly grantsFullAttack: boolean;
+} {
+  const candidates = params.availableProfiles ?? [];
+  const chosen =
+    (params.requestedProfileId !== undefined
+      ? candidates.find((p) => p.profileId === params.requestedProfileId)
+      : candidates[0]) ?? undefined;
+
+  if (!chosen) {
+    return {
+      profileId: 'standard_charge',
+      attackBonus: DEFAULT_CHARGE_ATTACK_BONUS,
+      acPenalty: DEFAULT_CHARGE_AC_PENALTY,
+      damageMultiplier: DEFAULT_CHARGE_DAMAGE_MULTIPLIER,
+      maxPathTurns: 0,
+      minTurnDistanceFt: CHARGE_MOVEMENT_MIN_FT,
+      grantsFullAttack: false
+    };
+  }
+
+  return {
+    profileId: chosen.profileId,
+    attackBonus: chosen.attackBonus,
+    acPenalty: chosen.acPenalty,
+    damageMultiplier: chosen.damageMultiplier ?? DEFAULT_CHARGE_DAMAGE_MULTIPLIER,
+    ...(chosen.bonusDamageDice !== undefined ? { bonusDamageDice: chosen.bonusDamageDice } : {}),
+    maxPathTurns: chosen.maxPathTurns ?? 0,
+    minTurnDistanceFt: chosen.minTurnDistanceFt ?? CHARGE_MOVEMENT_MIN_FT,
+    grantsFullAttack: chosen.grantsFullAttackOnFirstRound === true && params.isFirstRoundOfCombat === true
+  };
+}
+
+/**
+ * Validates a multi-segment Charge path with up to `maxPathTurns` direction changes
+ * (`cartridge:charge-path-single-turn-allowance`, e.g., *Twisted Charge*, *Fleet of Foot*, *Bounding Assault*),
+ * enforcing minimum `10 ft` (`minTurnDistanceFt`) before turning and maximum `90-degree` turn angle.
+ */
+export function validateChargePathWithTurns(params: {
+  readonly waypoints: ReadonlyArray<{ readonly x: number; readonly y: number }>;
+  readonly maxPathTurns: number;
+  readonly minTurnDistanceFt?: number | undefined;
+  readonly maxChargeDistanceFt: number;
+}): {
+  readonly valid: boolean;
+  readonly turnCount: number;
+  readonly totalDistanceFt: number;
+  readonly reason?: string | undefined;
+} {
+  if (params.waypoints.length < 2) {
+    return { valid: false, turnCount: 0, totalDistanceFt: 0, reason: 'Charge requires at least start and end points.' };
+  }
+  const turnCount = params.waypoints.length - 2;
+  if (turnCount > params.maxPathTurns) {
+    return {
+      valid: false,
+      turnCount,
+      totalDistanceFt: 0,
+      reason: `Charge path has ${turnCount} turn(s), exceeding allowed maxPathTurns (${params.maxPathTurns}).`
+    };
+  }
+
+  const minLegFt = params.minTurnDistanceFt ?? CHARGE_MOVEMENT_MIN_FT;
+  let totalDistanceFt = 0;
+
+  for (let i = 0; i < params.waypoints.length - 1; i++) {
+    const a = params.waypoints[i]!;
+    const b = params.waypoints[i + 1]!;
+    const steps = Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    const legFt = steps * FEET_PER_GRID_SQUARE;
+    if (i === 0 && turnCount > 0 && legFt < minLegFt) {
+      return {
+        valid: false,
+        turnCount,
+        totalDistanceFt,
+        reason: `First leg (${legFt} ft) must be at least ${minLegFt} ft before turning.`
+      };
+    }
+    if (i > 0) {
+      const prev = params.waypoints[i - 1]!;
+      const v1x = a.x - prev.x;
+      const v1y = a.y - prev.y;
+      const v2x = b.x - a.x;
+      const v2y = b.y - a.y;
+      const dot = v1x * v2x + v1y * v2y;
+      if (dot < 0) {
+        return {
+          valid: false,
+          turnCount,
+          totalDistanceFt,
+          reason: 'Charge turn angle cannot exceed 90 degrees.'
+        };
+      }
+    }
+    totalDistanceFt += legFt;
+  }
+
+  if (totalDistanceFt < CHARGE_MOVEMENT_MIN_FT) {
+    return {
+      valid: false,
+      turnCount,
+      totalDistanceFt,
+      reason: 'Charge requires moving at least 10 ft.'
+    };
+  }
+  if (totalDistanceFt > params.maxChargeDistanceFt) {
+    return {
+      valid: false,
+      turnCount,
+      totalDistanceFt,
+      reason: `Total charge distance (${totalDistanceFt} ft) exceeds maximum (${params.maxChargeDistanceFt} ft).`
+    };
+  }
+
+  return {
+    valid: true,
+    turnCount,
+    totalDistanceFt
+  };
+}
+
+/**
+ * Resolves a **Spring Attack** (`cartridge:spring-attack-move-attack-flow`, PHB p. 100) full-round
+ * move-attack-move sequence:
+ * - Requires at least `5 ft` of pre-attack movement (`preAttackDistanceFt >= 5`).
+ * - Total movement (`preAttackDistanceFt + postAttackDistanceFt`) cannot exceed `tacticalSpeedFt`.
+ * - Cannot be used in heavy armor (`isWearingHeavyArmor !== true`).
+ * - Suppresses Attacks of Opportunity from the attacked target (`provokesAoOFromTarget: false`).
+ */
+export function executeDnD35eSpringAttackFlow(params: {
+  readonly hasSpringAttackFeat: boolean;
+  readonly isWearingHeavyArmor?: boolean | undefined;
+  readonly tacticalSpeedFt: number;
+  readonly preAttackDistanceFt: number;
+  readonly postAttackDistanceFt: number;
+  readonly attackBonus: number;
+  readonly targetAC: number;
+  readonly forcedAttackRoll?: number | undefined;
+}): {
+  readonly allowed: boolean;
+  readonly hit: boolean;
+  readonly totalMovedFt: number;
+  readonly provokesAoOFromTarget: boolean;
+  readonly reason?: string | undefined;
+} {
+  if (!params.hasSpringAttackFeat) {
+    return {
+      allowed: false,
+      hit: false,
+      totalMovedFt: 0,
+      provokesAoOFromTarget: true,
+      reason: 'Requires the Spring Attack feat.'
+    };
+  }
+  if (params.isWearingHeavyArmor === true) {
+    return {
+      allowed: false,
+      hit: false,
+      totalMovedFt: 0,
+      provokesAoOFromTarget: true,
+      reason: 'Cannot use Spring Attack while wearing heavy armor.'
+    };
+  }
+  if (params.preAttackDistanceFt < FEET_PER_GRID_SQUARE) {
+    return {
+      allowed: false,
+      hit: false,
+      totalMovedFt: 0,
+      provokesAoOFromTarget: true,
+      reason: 'Spring Attack requires moving at least 5 feet before attacking.'
+    };
+  }
+  const totalMovedFt = params.preAttackDistanceFt + params.postAttackDistanceFt;
+  if (totalMovedFt > params.tacticalSpeedFt) {
+    return {
+      allowed: false,
+      hit: false,
+      totalMovedFt,
+      provokesAoOFromTarget: true,
+      reason: `Total Spring Attack movement (${totalMovedFt} ft) exceeds tactical speed (${params.tacticalSpeedFt} ft).`
+    };
+  }
+
+  const natRoll = params.forcedAttackRoll ?? 15;
+  const hit = natRoll !== 1 && (natRoll === 20 || natRoll + params.attackBonus >= params.targetAC);
+  return {
+    allowed: true,
+    hit,
+    totalMovedFt,
+    provokesAoOFromTarget: false
+  };
+}

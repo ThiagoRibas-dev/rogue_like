@@ -260,7 +260,7 @@ export function resolveCrewAndVesselCommandCheck(
     return id !== commanderId && (f === undefined || f.hp > 0);
   }).length;
   const crewAidBonus = activeCrewCount >= 4 ? 2 : 0;
-  const roll = forcedD20Roll ?? (Math.floor(rng.getUniform() * 20) + 1);
+  const roll = forcedD20Roll ?? Math.floor(rng.getUniform() * 20) + 1;
   const totalModifier = baseProfessionSailorMod + commandBonusMod + crewAidBonus;
   const total = roll + totalModifier;
   return {
@@ -300,7 +300,7 @@ export function resolveRallyCheckAndCommandRange(
   const effectiveCommandRangeFt = Math.max(5, baseCommandRangeFt + rangeBonusFt);
   const chaMod = leaderDag?.dagResult.effectiveAbilityModifiers.cha ?? 0;
   const diplomacyMod = leaderDag?.resolvedSkills['diplomacy']?.totalModifier ?? chaMod;
-  const roll = forcedD20Roll ?? (Math.floor(rng.getUniform() * 20) + 1);
+  const roll = forcedD20Roll ?? Math.floor(rng.getUniform() * 20) + 1;
   const total = roll + diplomacyMod;
   const success = total >= rallyDc;
   const leaderPos = getComponent(state as GameState, leaderId, ComponentType.Position) as PositionComponent | undefined;
@@ -392,4 +392,3 @@ export function isTribeOrFollowerMember(
   const leaderTribeTag = leaderTags.find((t) => t.startsWith('tribe:'));
   return leaderTribeTag !== undefined && candidateTags.includes(leaderTribeTag);
 }
-

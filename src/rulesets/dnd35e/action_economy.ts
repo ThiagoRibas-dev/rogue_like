@@ -449,3 +449,75 @@ export function takeFiveFootStep(
     }
   };
 }
+
+/**
+ * Canonical D&D 3.5e Action Taxonomy Orchestrator (`cartridge:action-taxonomy-orchestrator`).
+ * Validates and consumes the declared `actionCost` (`standard`, `move`, `full_round`, `swift`,
+ * `immediate`, `free`, or `none`) from an actor's round `DnD35ActionBudget`, evaluates any
+ * Attacks of Opportunity provoked by the action before execution, and invokes the caller's
+ * effect callback if not disrupted.
+ *
+ * @param params Orchestration parameters including budget, actionCost, provocation flag, AoO callback, and effect callback.
+ * @returns Resolution object with updated budget, provocation/disruption state, and callback result.
+ */
+export function executeDnD35eCanonicalAction<TResult>(params: {
+  readonly budget: DnD35ActionBudget;
+  readonly actionId: string;
+  readonly actionCost: Parameters<typeof consumeActionCostFromBudget>[1];
+  readonly provokesAoO?: boolean | undefined;
+  readonly onProvokeAoO?:
+    (() => { readonly disrupted?: boolean | undefined; readonly damageDealt?: number | undefined }) | undefined;
+  readonly executeEffect: (updatedBudget: DnD35ActionBudget) => TResult;
+}): {
+  readonly allowed: boolean;
+  readonly budget: DnD35ActionBudget;
+  readonly provokedAoO: boolean;
+  readonly disruptedByAoO: boolean;
+  readonly aooDamageDealt: number;
+  readonly shortLabel?: string | undefined;
+  readonly reason?: string | undefined;
+  readonly result?: TResult | undefined;
+} {
+  const costRes = consumeActionCostFromBudget(params.budget, params.actionCost);
+  if (!costRes.allowed) {
+    return {
+      allowed: false,
+      budget: params.budget,
+      provokedAoO: false,
+      disruptedByAoO: false,
+      aooDamageDealt: 0,
+      ...(costRes.shortLabel !== undefined ? { shortLabel: costRes.shortLabel } : {}),
+      ...(costRes.reason !== undefined ? { reason: costRes.reason } : {})
+    };
+  }
+
+  const provokedAoO = params.provokesAoO === true;
+  let disruptedByAoO = false;
+  let aooDamageDealt = 0;
+
+  if (provokedAoO && params.onProvokeAoO) {
+    const aooRes = params.onProvokeAoO();
+    disruptedByAoO = aooRes.disrupted === true;
+    aooDamageDealt = aooRes.damageDealt ?? 0;
+  }
+
+  if (disruptedByAoO) {
+    return {
+      allowed: true,
+      budget: costRes.budget,
+      provokedAoO,
+      disruptedByAoO: true,
+      aooDamageDealt
+    };
+  }
+
+  const result = params.executeEffect(costRes.budget);
+  return {
+    allowed: true,
+    budget: costRes.budget,
+    provokedAoO,
+    disruptedByAoO: false,
+    aooDamageDealt,
+    result
+  };
+}

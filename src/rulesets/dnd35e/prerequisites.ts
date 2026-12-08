@@ -173,5 +173,11 @@ export function evaluatePrerequisiteAST(node: PrerequisiteNode, context: Prerequ
     }
     case 'has_tactical_deck_policy':
       return context.tacticalDeckPolicies?.includes(node.policy) === true;
+    case 'min_movement_speed': {
+      const modeSpeed = context.movementSpeedsFt?.[node.mode] ?? (node.mode === 'fly' ? (context.flySpeedFt ?? 0) : 0);
+      return modeSpeed >= node.minSpeedFt || context.tags.includes(`movement:${node.mode}`);
+    }
+    case 'min_manifester_level':
+      return (context.manifesterLevel ?? 0) >= node.minManifesterLevel;
   }
 }

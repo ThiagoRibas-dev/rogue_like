@@ -516,9 +516,7 @@ export const DnD35SpecialAttackUnitSchema = z.object({
     'breath_like',
     'aura_pulse'
   ]),
-  actionCost: z
-    .enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none'])
-    .default('standard'),
+  actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).default('standard'),
   shape: z.enum(['single', 'cone', 'line', 'burst', 'emanation']).default('single'),
   rangeFt: z.number().int().nonnegative().default(30),
   saveType: z.enum(['fort', 'ref', 'will']).optional(),

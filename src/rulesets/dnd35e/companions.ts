@@ -24,11 +24,17 @@ import { aggregateProgressionChassis } from './progression.ts';
 import { getDnD35EntityData, getDnD35Race, resolveDnD35eRulesetOptions, setDnD35EntityData } from './srd_registry.ts';
 import { applyCreatureTemplate } from './templates.ts';
 import type { AbilityScoresRecord, DnD35CompanionEntry, DnD35EntityData } from './types/dnd35e.types.ts';
+import rawFamiliarsJson from '../../../public/data/rulesets/dnd35e/familiars.json';
+import { applyStatusEffect } from '../../systems/status-effect.system.ts';
 import {
   getDnD35SystemContent,
+  type DnD35FamiliarsRegistryData,
   type DnD35RaceDefinition,
   type DnD35SystemContent
 } from './types/dnd35e_system.types.ts';
+import type { DnD35SummonLadderDescriptor } from './types/system/effect_system.types.ts';
+
+const FALLBACK_FAMILIARS_REGISTRY = rawFamiliarsJson as unknown as DnD35FamiliarsRegistryData;
 
 /** Standard Leadership maximum cohort ECL offset below master character level (`masterLevel - 2`). */
 const LEADERSHIP_COHORT_MAX_ECL_OFFSET = 2;
@@ -47,34 +53,76 @@ export function evaluateCohortEligibilityForMaster(
   readonly effectiveCohortEcl: number;
   readonly maxAllowedCohortEcl: number;
   readonly eclReductionApplied: number;
+  readonly maxActiveCohorts: number;
+  readonly hasCohortGrant: boolean;
 } {
   const masterChassis = aggregateProgressionChassis(masterData.tracks, 0, masterData.levelAdjustment ?? 0);
   const cohortChassis = aggregateProgressionChassis(cohortData.tracks, 0, cohortData.levelAdjustment ?? 0);
   const rawCohortEcl = cohortChassis.ecl;
-  const maxAllowedCohortEcl = Math.max(1, masterChassis.ecl - LEADERSHIP_COHORT_MAX_ECL_OFFSET);
 
+  let hasCohortGrant = (masterData.feats ?? []).some((fid) => {
+    const baseId = fid.split(':')[0] ?? fid;
+    return baseId === 'leadership' || baseId === 'dragon_cohort' || baseId === 'undead_leadership';
+  });
+  let maxCohortEclOffset = LEADERSHIP_COHORT_MAX_ECL_OFFSET;
+  let maxActiveCohorts = 1;
   let eclReductionApplied = 0;
-  if (cohortData.creatureType === 'dragon' && sysContent?.feats) {
+  let allowedCreatureTypes: ReadonlyArray<string> | undefined;
+
+  if (sysContent?.feats) {
     for (const rawFeatId of masterData.feats ?? []) {
       const fDef = sysContent.feats[rawFeatId] ?? sysContent.feats[rawFeatId.split(':')[0] ?? rawFeatId];
-      if (fDef?.cohortEclReduction !== undefined) {
+      if (!fDef) continue;
+      if (fDef.ruleOverrides?.some((r) => r.ruleKey === 'leadership_cohort')) {
+        hasCohortGrant = true;
+      }
+      if (fDef.cohortGrantProfile) {
+        hasCohortGrant = true;
+        maxCohortEclOffset = Math.min(maxCohortEclOffset, fDef.cohortGrantProfile.maxCohortEclBelowMaster);
+        maxActiveCohorts = Math.max(maxActiveCohorts, fDef.cohortGrantProfile.maxActiveCohorts);
+        if (fDef.cohortGrantProfile.eclReductionForAllowedTypes > 0) {
+          eclReductionApplied = Math.max(eclReductionApplied, fDef.cohortGrantProfile.eclReductionForAllowedTypes);
+        }
+        if (fDef.cohortGrantProfile.allowedCreatureTypes !== undefined) {
+          allowedCreatureTypes = fDef.cohortGrantProfile.allowedCreatureTypes;
+        }
+      }
+      if (cohortData.creatureType === 'dragon' && fDef.cohortEclReduction !== undefined) {
+        hasCohortGrant = true;
         eclReductionApplied = Math.max(eclReductionApplied, fDef.cohortEclReduction);
       }
     }
   }
+
+  for (const cfId of masterData.activeClassFeatures ?? []) {
+    if (cfId.includes('thrall') || cfId.includes('cohort') || cfId.includes('leadership')) {
+      hasCohortGrant = true;
+    }
+  }
+
+  const maxAllowedCohortEcl = Math.max(1, masterChassis.ecl - maxCohortEclOffset);
   const effectiveCohortEcl = Math.max(1, rawCohortEcl - eclReductionApplied);
+  const matchesAllowedType =
+    allowedCreatureTypes === undefined ||
+    (cohortData.creatureType !== undefined && allowedCreatureTypes.includes(cohortData.creatureType));
+  const currentActiveCohorts = (masterData.companions ?? []).filter((c) => c.tags.includes('cohort')).length;
+  const withinCap = currentActiveCohorts < maxActiveCohorts;
+
   return {
-    eligible: effectiveCohortEcl <= maxAllowedCohortEcl,
+    eligible: hasCohortGrant && matchesAllowedType && withinCap && effectiveCohortEcl <= maxAllowedCohortEcl,
     rawCohortEcl,
     effectiveCohortEcl,
     maxAllowedCohortEcl,
-    eclReductionApplied
+    eclReductionApplied,
+    maxActiveCohorts,
+    hasCohortGrant
   };
 }
 
 /**
  * Links an autonomously leveled Cohort actor entity (`cohortEntityId`) onto `masterEntityId`
- * via `ControllerLinkComponent` (`tags: ['cohort']`) and `masterData.companions`, returning eligibility details.
+ * via `ControllerLinkComponent` (`tags: ['cohort']`) and `masterData.companions`, returning eligibility details
+ * (`cartridge:leadership-cohort-binding-enforcement`).
  */
 export function bindCohortEntityToMaster(
   state: GameState,
@@ -604,16 +652,41 @@ function syncSingleCompanionEntry(
     dndData: scaledData
   });
 
-  const latestMaster = getDnD35EntityData(upsertRes.state, masterEntityId);
+  let latestMaster = getDnD35EntityData(upsertRes.state, masterEntityId);
+  const stateAfterMasterUpdate = upsertRes.state;
+  const famCatalog = sysContent?.familiars ?? FALLBACK_FAMILIARS_REGISTRY;
+  const famEntry = famCatalog.familiars.find(
+    (f) => f.id === entry.id || f.id === entry.raceId || f.creatureRaceId === entry.raceId
+  );
+  if ((isFamiliar || entry.tags.includes('psicrystal')) && famEntry) {
+    const cleanedMasterMods = (latestMaster.statModifiers ?? []).filter(
+      (m) => !m.sourceId.startsWith(`familiar:${famEntry.id}:`)
+    );
+    const nextMasterMods = [
+      ...cleanedMasterMods,
+      ...famEntry.masterEffects.modifiers.map((m) => ({
+        targetStat: m.target,
+        value: m.value,
+        bonusType: m.type,
+        sourceId: `familiar:${famEntry.id}:${m.id}`,
+        sourcePath: `familiar:${famEntry.id}/${m.id}`,
+        origin: 'ex' as const
+      }))
+    ];
+    latestMaster = {
+      ...latestMaster,
+      statModifiers: nextMasterMods
+    };
+  }
   if (latestMaster.companions?.some((c) => c.id === entry.id)) {
     const updatedList = latestMaster.companions.map((c): DnD35CompanionEntry => {
       if (c.id !== entry.id) return c;
       const { awaitingRespawnSinceDay: _d, awaitingRespawnSinceHour: _h, ...rest } = c;
       return { ...rest, entityId: upsertRes.entityId };
     });
-    return setDnD35EntityData(upsertRes.state, masterEntityId, { ...latestMaster, companions: updatedList });
+    return setDnD35EntityData(stateAfterMasterUpdate, masterEntityId, { ...latestMaster, companions: updatedList });
   }
-  return upsertRes.state;
+  return setDnD35EntityData(stateAfterMasterUpdate, masterEntityId, latestMaster);
 }
 
 function findAdjacentCompanionSpawnTile(
@@ -845,4 +918,281 @@ export function spawnSummonedRaceActor(params: {
   }
   nextState = setDnD35EntityData(nextState, entId, dndData);
   return { state: nextState, entityId: entId };
+}
+
+/**
+ * Recruits and spawns an eligible Cohort actor for `masterEntityId` at `cohortLevel`
+ * (capped by the master's Leadership / Dragon Cohort / Thrall `cohortGrantProfile`),
+ * then binds it via `bindCohortEntityToMaster` (`cartridge:leadership-cohort-recruitment-lifecycle`).
+ */
+export function recruitCohortForMaster(
+  state: GameState,
+  masterEntityId: EntityId,
+  cohortRaceId: string,
+  cohortClassId: string,
+  options?: {
+    readonly requestedCohortLevel?: number | undefined;
+    readonly name?: string | undefined;
+    readonly id?: string | undefined;
+  }
+): {
+  readonly state: GameState;
+  readonly recruited: boolean;
+  readonly cohortEntityId?: EntityId | undefined;
+  readonly effectiveCohortEcl: number;
+} {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const raceDef = getDnD35Race(state.campaign.systemContent, cohortRaceId);
+  if (!raceDef) {
+    return { state, recruited: false, effectiveCohortEcl: 0 };
+  }
+  const masterData = getDnD35EntityData(state, masterEntityId);
+  const masterPos = (getComponent(state, masterEntityId, ComponentType.Position) as PositionComponent | undefined) ?? {
+    type: ComponentType.Position,
+    x: 0,
+    y: 0
+  };
+  const leadershipSummary = resolveLeadershipCohortAndFollowers(state, masterEntityId);
+  const targetLevel = Math.max(
+    1,
+    Math.min(
+      options?.requestedCohortLevel ?? Math.max(1, leadershipSummary.cohortMaxEcl),
+      Math.max(1, leadershipSummary.cohortMaxEcl || aggregateProgressionChassis(masterData.tracks, 0).ecl - 2)
+    )
+  );
+  const baseHydrated = hydrateArchetypeData(
+    raceDef,
+    undefined,
+    sysContent as unknown as Record<string, unknown> | undefined
+  );
+  const cohortDnd: DnD35EntityData = {
+    ...baseHydrated,
+    raceId: cohortRaceId,
+    tracks: [
+      {
+        trackId: cohortClassId,
+        trackCategory: 'pc',
+        levels: targetLevel,
+        hitDieSides: 8,
+        babCurve: 'three_quarters',
+        fortCurve: 'good',
+        refCurve: 'poor',
+        willCurve: 'good',
+        skillPointsPerLevel: 4
+      }
+    ]
+  };
+  const spawnPos = findAdjacentCompanionSpawnTile(state, masterPos, cohortDnd);
+  const [createdState, cohortEntId] = createEntity(state);
+  let nextState = createdState;
+  nextState = addComponent(nextState, cohortEntId, {
+    type: ComponentType.Position,
+    x: spawnPos.x,
+    y: spawnPos.y
+  });
+  nextState = addComponent(nextState, cohortEntId, {
+    type: ComponentType.Fighter,
+    hp: targetLevel * 8,
+    maxHp: targetLevel * 8,
+    attack: targetLevel,
+    defense: 14,
+    level: targetLevel,
+    xp: 0,
+    xpGiven: 0
+  });
+  nextState = setDnD35EntityData(nextState, cohortEntId, cohortDnd);
+  const bindRes = bindCohortEntityToMaster(nextState, masterEntityId, cohortEntId, {
+    ...(options?.id !== undefined ? { id: options.id } : {}),
+    ...(options?.name !== undefined ? { name: options.name } : {})
+  });
+  if (!bindRes.eligible) {
+    return {
+      state,
+      recruited: false,
+      effectiveCohortEcl: bindRes.effectiveCohortEcl
+    };
+  }
+  return {
+    state: bindRes.state,
+    recruited: true,
+    cohortEntityId: cohortEntId,
+    effectiveCohortEcl: bindRes.effectiveCohortEcl
+  };
+}
+
+/**
+ * Resolves the effective Druid/master level for an Exalted Companion or alternative tier
+ * animal companion by subtracting `exaltedLevelPenalty` (or tier level offset) from
+ * `effectiveDruidLevel` (`cartridge:exalted-companion-effective-level-selection`).
+ */
+export function resolveExaltedCompanionEffectiveLevel(
+  effectiveDruidLevel: number,
+  exaltedLevelPenalty: number
+): {
+  readonly eligible: boolean;
+  readonly adjustedEffectiveLevel: number;
+} {
+  const adjusted = effectiveDruidLevel - Math.max(0, exaltedLevelPenalty);
+  return {
+    eligible: adjusted >= 1,
+    adjustedEffectiveLevel: Math.max(0, adjusted)
+  };
+}
+
+/**
+ * Mirrors a beneficial personal/touch spell or status effect across the Share Spells bond
+ * between `masterEntityId` and `companionEntityId` within `maxDistanceFt` (default 5 ft)
+ * (`cartridge:companion-bond-effect-mirroring`).
+ */
+export function mirrorSpellOrEffectAcrossCompanionBond(
+  state: GameState,
+  masterEntityId: EntityId,
+  companionEntityId: EntityId,
+  effectId: string,
+  durationRounds: number,
+  maxDistanceFt = 5
+): { readonly state: GameState; readonly mirrored: boolean } {
+  const link = getComponent(state, companionEntityId, ComponentType.ControllerLink) as
+    ControllerLinkComponent | undefined;
+  if (!link || link.controllerEntityId !== masterEntityId) {
+    return { state, mirrored: false };
+  }
+  const masterPos = getComponent(state, masterEntityId, ComponentType.Position) as PositionComponent | undefined;
+  const compPos = getComponent(state, companionEntityId, ComponentType.Position) as PositionComponent | undefined;
+  if (masterPos && compPos) {
+    const distFt = Math.max(Math.abs(masterPos.x - compPos.x), Math.abs(masterPos.y - compPos.y)) * 5;
+    if (distFt > maxDistanceFt) {
+      return { state, mirrored: false };
+    }
+  }
+  let nextState = applyStatusEffect(state, masterEntityId, effectId, durationRounds, masterEntityId);
+  nextState = applyStatusEffect(nextState, companionEntityId, effectId, durationRounds, masterEntityId);
+  return { state: nextState, mirrored: true };
+}
+
+/**
+ * Draws power points from a Psicrystal or Psi-bonded companion's `psionic_power_points` pool
+ * (or `companion_pp_reserve` scaling pool) to manifest a psionic power on behalf of `masterEntityId`
+ * (`cartridge:companion-pp-reserve-and-manifestation`).
+ */
+export function manifestPowerFromCompanionPpReserve(
+  state: GameState,
+  masterEntityId: EntityId,
+  companionEntityId: EntityId,
+  ppCost: number
+): {
+  readonly state: GameState;
+  readonly success: boolean;
+  readonly remainingCompanionPp: number;
+} {
+  const link = getComponent(state, companionEntityId, ComponentType.ControllerLink) as
+    ControllerLinkComponent | undefined;
+  if (!link || link.controllerEntityId !== masterEntityId || ppCost <= 0) {
+    return { state, success: false, remainingCompanionPp: 0 };
+  }
+  const compData = getDnD35EntityData(state, companionEntityId);
+  const currentPp =
+    compData.scalingPools?.['companion_pp_reserve'] ?? compData.scalingPools?.['psionic_power_points'] ?? 0;
+  if (currentPp < ppCost) {
+    return { state, success: false, remainingCompanionPp: currentPp };
+  }
+  const remaining = currentPp - ppCost;
+  const nextCompData: DnD35EntityData = {
+    ...compData,
+    scalingPools: {
+      ...(compData.scalingPools ?? {}),
+      companion_pp_reserve: remaining,
+      psionic_power_points: remaining
+    }
+  };
+  return {
+    state: setDnD35EntityData(state, companionEntityId, nextCompData),
+    success: true,
+    remainingCompanionPp: remaining
+  };
+}
+
+/**
+ * Activates a feat-granted or class-feature `summonEffectUnit` (`DnD35SummonLadderDescriptor`),
+ * selecting the highest tier unlocked at `actorLevel`, checking and decrementing its daily use pool,
+ * and spawning the summoned actor (`cartridge:feat-level-summon-activation-and-use-pools`).
+ */
+export function activateFeatLevelSummonUnit(
+  state: GameState,
+  actorId: EntityId,
+  unit: DnD35SummonLadderDescriptor,
+  remainingDailyUses: number,
+  actorLevel = 1
+): {
+  readonly state: GameState;
+  readonly summoned: boolean;
+  readonly remainingDailyUses: number;
+  readonly entityIds: ReadonlyArray<EntityId>;
+} {
+  if (remainingDailyUses <= 0) {
+    return { state, summoned: false, remainingDailyUses: 0, entityIds: [] };
+  }
+  const matchingTiers = unit.tiersByMinLevel
+    .filter((t) => actorLevel >= t.minLevel)
+    .sort((a, b) => b.minLevel - a.minLevel);
+  const chosenTier = matchingTiers[0] ?? unit.tiersByMinLevel[0];
+  if (!chosenTier) {
+    return { state, summoned: false, remainingDailyUses, entityIds: [] };
+  }
+  const raceDef = getDnD35Race(state.campaign.systemContent, chosenTier.raceId);
+  if (!raceDef) {
+    return { state, summoned: false, remainingDailyUses, entityIds: [] };
+  }
+  const actorPos = (getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined) ?? {
+    type: ComponentType.Position,
+    x: 0,
+    y: 0
+  };
+  const durationRounds = Math.max(1, actorLevel * unit.durationRoundsPerLevel);
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const res = spawnSummonedRaceActor({
+    state,
+    raceDef,
+    x: actorPos.x + 1,
+    y: actorPos.y,
+    factionId: 'player',
+    controllerEntityId: actorId,
+    expirationTurn: (state.globalTurn ?? 0) + durationRounds,
+    ...(sysContent ? { sysContent } : {})
+  });
+  return {
+    state: res.state,
+    summoned: true,
+    remainingDailyUses: remainingDailyUses - 1,
+    entityIds: [res.entityId]
+  };
+}
+
+/**
+ * Acquires or replaces a Monstrous Companion (*Monster Empathy* / *Monstrous Animal Companion*)
+ * or Special Mount / Beastmaster Mount entry on `masterEntityId` and immediately synchronizes its
+ * live linked entity (`cartridge:monster-empathy-and-monstrous-companion-lifecycle`,
+ * `cartridge:mount-companion-acquisition-lifecycle`).
+ */
+export function acquireOrReplaceMonstrousOrMountCompanion(
+  state: GameState,
+  masterEntityId: EntityId,
+  companionEntry: DnD35CompanionEntry
+): { readonly state: GameState; readonly entityId?: EntityId | undefined } {
+  const masterData = getDnD35EntityData(state, masterEntityId);
+  const prevCompanions = masterData.companions ?? [];
+  const nextCompanions = prevCompanions.some((c) => c.id === companionEntry.id)
+    ? prevCompanions.map((c) => (c.id === companionEntry.id ? companionEntry : c))
+    : [...prevCompanions, companionEntry];
+  let nextState = setDnD35EntityData(state, masterEntityId, {
+    ...masterData,
+    companions: nextCompanions
+  });
+  nextState = syncActorCompanionsAndFamiliars(nextState, masterEntityId);
+  const updatedMaster = getDnD35EntityData(nextState, masterEntityId);
+  const syncedEntry = updatedMaster.companions?.find((c) => c.id === companionEntry.id);
+  return {
+    state: nextState,
+    ...(syncedEntry?.entityId !== undefined ? { entityId: syncedEntry.entityId as EntityId } : {})
+  };
 }

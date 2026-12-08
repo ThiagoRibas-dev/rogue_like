@@ -19,6 +19,8 @@ export interface CombatRuleOverrides {
   readonly extraPrimaryFullBabAttacks?: number | undefined;
   readonly naturalAttacksCountMultiplier?: number | undefined;
   readonly manufacturedPrimaryCount?: number | undefined;
+  readonly disableIterativeAttacks?: boolean | undefined;
+  readonly perWeaponExtraAttackPenalty?: number | undefined;
 }
 
 /**
@@ -160,7 +162,9 @@ export function buildFullAttackSequence(options: {
   }
 
   // Branch 2: Manufactured Weapon + Demoted Secondary Natural Weapons
-  const iterBabs = getIterativeBabSequence(options.totalBab);
+  const rawIterBabs = getIterativeBabSequence(options.totalBab);
+  const iterBabs = options.overrides?.disableIterativeAttacks === true ? rawIterBabs.slice(0, 1) : rawIterBabs;
+  const extraAttackRoutinePenalty = options.overrides?.perWeaponExtraAttackPenalty ?? 0;
   let twfPrimaryPenalty = 0;
   let twfOffHandPenalty = 0;
 
@@ -182,10 +186,14 @@ export function buildFullAttackSequence(options: {
     }
   }
 
-  const basePrimaryAttacks = iterBabs.map((b) => b + nonBabMod + twfPrimaryPenalty);
-  const extraFullBabCount = Math.max(0, options.overrides?.extraPrimaryFullBabAttacks ?? 0);
+  const basePrimaryAttacks = iterBabs.map((b) => b + nonBabMod + twfPrimaryPenalty + extraAttackRoutinePenalty);
+  const extraFullBabCount =
+    options.overrides?.disableIterativeAttacks === true
+      ? 0
+      : Math.max(0, options.overrides?.extraPrimaryFullBabAttacks ?? 0);
   const extraFullBabAttacks: number[] = [];
-  const fullBabAttackBonus = (iterBabs[0] ?? options.totalBab) + nonBabMod + twfPrimaryPenalty;
+  const fullBabAttackBonus =
+    (iterBabs[0] ?? options.totalBab) + nonBabMod + twfPrimaryPenalty + extraAttackRoutinePenalty;
   for (let i = 0; i < extraFullBabCount; i++) {
     extraFullBabAttacks.push(fullBabAttackBonus);
   }

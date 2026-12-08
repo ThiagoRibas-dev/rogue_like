@@ -21,6 +21,8 @@ export interface DnD35ActorStatDAGInput {
   readonly shieldBonus?: number | undefined;
   readonly maxDexBonus?: number | undefined;
   readonly baseSpeed?: number | undefined;
+  readonly baseMovementSpeeds?:
+    Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number | undefined>>> | undefined;
   readonly baseMaxHp?: number | undefined;
   readonly isIncorporeal?: boolean | undefined;
   readonly hasUncannyDodge?: boolean | undefined;

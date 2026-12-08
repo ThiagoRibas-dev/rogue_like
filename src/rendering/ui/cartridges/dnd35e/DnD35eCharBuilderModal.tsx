@@ -92,7 +92,11 @@ function getActiveWizardSteps(
     ? computeClassSpellSelectionBudget(cls, 0, 1, intMod, draft.prohibitedSchools, draft.domains, [], sys)
     : undefined;
   const includeSpells = spellBudget?.requiresManualSelection === true;
-  const includeManeuvers = cls?.initiatorProfile !== undefined;
+  const hasManeuverGrantingFeat = draft.selectedFeats.some((rawFeat) => {
+    const baseId = rawFeat.includes(':') ? rawFeat.split(':')[0]! : rawFeat;
+    return sys.feats[baseId]?.grantsManeuverSelection !== undefined;
+  });
+  const includeManeuvers = cls?.initiatorProfile !== undefined || hasManeuverGrantingFeat;
   const includeSoulmelds = cls?.meldshaperProfile !== undefined;
 
   const baseSteps: WizardStepDescriptor[] = [
@@ -106,7 +110,8 @@ function getActiveWizardSteps(
     baseSteps.push({ id: 'spells', label: `${baseSteps.length + 1}. ${cls?.name ?? ''} Spells`.trim() });
   }
   if (includeManeuvers) {
-    baseSteps.push({ id: 'maneuvers', label: `${baseSteps.length + 1}. ${cls?.name ?? ''} Maneuvers`.trim() });
+    const maneuverLabelPrefix = cls?.initiatorProfile !== undefined ? (cls?.name ?? '') : 'Martial';
+    baseSteps.push({ id: 'maneuvers', label: `${baseSteps.length + 1}. ${maneuverLabelPrefix} Maneuvers`.trim() });
   }
   if (includeSoulmelds) {
     baseSteps.push({ id: 'soulmelds', label: `${baseSteps.length + 1}. ${cls?.name ?? ''} Soulmelds`.trim() });

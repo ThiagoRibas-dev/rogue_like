@@ -191,7 +191,9 @@ export function computeDnD35eTargetingPreviewTiles(
 
   const radiusFt = effectiveRadiusTiles * FEET_PER_GRID_SQUARE;
   const templateShape: AoETemplateShape =
-    shapeRaw === 'cone' || shapeRaw === 'line' || shapeRaw === 'burst' ? shapeRaw : 'spread';
+    shapeRaw === 'cone' || shapeRaw === 'line' || shapeRaw === 'burst' || shapeRaw === 'emanation'
+      ? shapeRaw
+      : 'spread';
   const isDirectional = templateShape === 'cone' || templateShape === 'line';
   const origin = isDirectional ? originPos : targetPos;
 
@@ -354,7 +356,12 @@ export function enumerateSpellTargets(
 
   if (isArea && spell.aoeRadiusFt > 0) {
     const shape: AoETemplateShape =
-      spell.aoeShape === 'cone' || spell.aoeShape === 'line' || spell.aoeShape === 'burst' ? spell.aoeShape : 'spread';
+      spell.aoeShape === 'cone' ||
+      spell.aoeShape === 'line' ||
+      spell.aoeShape === 'burst' ||
+      spell.aoeShape === 'emanation'
+        ? spell.aoeShape
+        : 'spread';
     const origin =
       shape === 'cone' || shape === 'line' || spell.range === 'personal'
         ? { x: casterPos.x, y: casterPos.y, z: casterPos.z ?? 0 }

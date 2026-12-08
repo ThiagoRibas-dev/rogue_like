@@ -1339,3 +1339,139 @@ export function executeDnD35eResourcePoolAbility(
     success: true
   };
 }
+
+/**
+ * Parameters for computing an actor's daily Stunning Fist uses
+ * (`cartridge:stunning-fist-use-economy`).
+ */
+export interface ComputeStunningFistDailyUsesParams {
+  /** Total levels in Monk (or classes with 1/level Stunning Fist scaling). */
+  readonly monkLevels: number;
+  /** Total levels in non-Monk classes (contribute 1 use per 4 levels). */
+  readonly otherLevels: number;
+  /** Bonus uses from `stunning_fist_uses` StatModifiers (e.g., Extra Stunning feat +3). */
+  readonly extraStunningModifiers?: number;
+}
+
+/**
+ * Computes canonical SRD Stunning Fist daily uses:
+ * `monkLevels + floor(otherLevels / 4) + extraStunningModifiers`
+ * (`cartridge:stunning-fist-use-economy`).
+ *
+ * @param params - Monk levels, other levels, and bonus use modifiers.
+ * @returns Total daily Stunning Fist uses.
+ */
+export function computeStunningFistDailyUses(params: ComputeStunningFistDailyUsesParams): number {
+  return Math.max(
+    0,
+    params.monkLevels + Math.floor(Math.max(0, params.otherLevels) / 4) + (params.extraStunningModifiers ?? 0)
+  );
+}
+
+/**
+ * Parameters for resolving a pre-attack Stunning Fist declaration and on-hit Fortitude save.
+ */
+export interface ResolveStunningFistStrikeParams {
+  /** Remaining daily uses of Stunning Fist before declaring the strike. */
+  readonly currentUses: number;
+  /** Whether the unarmed attack roll hit the target. */
+  readonly attackHit: boolean;
+  /** Attacker's total Hit Dice / character level. */
+  readonly attackerHd: number;
+  /** Attacker's Wisdom modifier. */
+  readonly wisMod: number;
+  /** Optional bonus to Stunning Fist save DC (e.g., Ability Focus +2). */
+  readonly specialAbilityDcBonus?: number;
+  /** Target's Fortitude save modifier. */
+  readonly targetFortSaveMod: number;
+  /** Target's semantic tags / immunities (construct, undead, plant, elemental, ooze, incorporeal, immune:stun, immune:critical). */
+  readonly targetTags?: ReadonlyArray<string>;
+  /** Optional deterministic d20 roll for the target's Fortitude save. */
+  readonly forcedSaveRoll?: number;
+}
+
+/**
+ * Result of resolving a Stunning Fist strike declaration.
+ */
+export interface StunningFistStrikeResolutionResult {
+  readonly declared: boolean;
+  readonly remainingUses: number;
+  readonly saveDc: number;
+  readonly targetImmune: boolean;
+  readonly saveRollTotal?: number;
+  readonly stunned: boolean;
+  readonly stunDurationRounds: number;
+}
+
+/**
+ * Resolves a Stunning Fist declaration before the attack roll (consuming 1 daily use even on a miss
+ * per PHB p. 101) and evaluates the Fortitude save (`DC 10 + floor(HD / 2) + WIS mod + DC bonus`)
+ * on a hit (`cartridge:stunning-fist-use-economy`).
+ *
+ * @param params - Stunning Fist strike parameters.
+ * @returns Updated remaining uses, save DC, immunity check, and stun outcome.
+ */
+export function resolveStunningFistStrike(params: ResolveStunningFistStrikeParams): StunningFistStrikeResolutionResult {
+  const saveDc = 10 + Math.floor(params.attackerHd / 2) + params.wisMod + (params.specialAbilityDcBonus ?? 0);
+
+  if (params.currentUses <= 0) {
+    return {
+      declared: false,
+      remainingUses: 0,
+      saveDc,
+      targetImmune: false,
+      stunned: false,
+      stunDurationRounds: 0
+    };
+  }
+
+  // Use is consumed on declaration prior to attack roll, even if the attack misses
+  const remainingUses = params.currentUses - 1;
+  if (!params.attackHit) {
+    return {
+      declared: true,
+      remainingUses,
+      saveDc,
+      targetImmune: false,
+      stunned: false,
+      stunDurationRounds: 0
+    };
+  }
+
+  const tags = params.targetTags ?? [];
+  const targetImmune = tags.some(
+    (t) =>
+      t === 'immune:stun' ||
+      t === 'immune:critical' ||
+      t === 'type:construct' ||
+      t === 'type:undead' ||
+      t === 'type:plant' ||
+      t === 'type:ooze' ||
+      t === 'type:elemental' ||
+      t === 'subtype:incorporeal' ||
+      t === 'incorporeal'
+  );
+  if (targetImmune) {
+    return {
+      declared: true,
+      remainingUses,
+      saveDc,
+      targetImmune: true,
+      stunned: false,
+      stunDurationRounds: 0
+    };
+  }
+
+  const saveRoll = rollD20('save', params.targetFortSaveMod, params.forcedSaveRoll);
+  const stunned = saveRoll.total < saveDc;
+
+  return {
+    declared: true,
+    remainingUses,
+    saveDc,
+    targetImmune: false,
+    saveRollTotal: saveRoll.total,
+    stunned,
+    stunDurationRounds: stunned ? 1 : 0
+  };
+}
