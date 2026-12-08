@@ -9741,9 +9741,81 @@
     "antiPatterns": [
       "Never hardcode tile movementCost lookups or ignore FieldComponent.movementCostMultiplier when computing path costs."
     ]
+  },
+  "src/systems/status/status_condition_semantics.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Condition flag registry resolution, status-ward suspension checks, actor condition semantics aggregation, and turn-skip checks.",
+    "canonicalEntryPoints": [
+      "ActiveStatusEffectMetadata",
+      "DEFAULT_CONDITION_FLAGS",
+      "ResolvedActorConditionSemantics",
+      "resolveConditionFlags",
+      "SuspendedStatusSets",
+      "collectSuspendedStatusSets",
+      "isStatusEffectSuspended",
+      "resolveActorConditionSemantics"
+    ],
+    "ownershipBoundary": {
+      "includes": "Condition flags and status suspension semantics.",
+      "excludes": "Status mutation, application, or turn ticking."
+    },
+    "antiPatterns": [
+      "Never duplicate condition flag aggregation outside resolveActorConditionSemantics."
+    ]
+  },
+  "src/systems/status/status_mutation_helpers.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Expired status history helpers, stance-bound pruning, on-hit status breaking, manual removal, per-turn activity detection, and secondary stage neutralization.",
+    "canonicalEntryPoints": [
+      "appendExpiredStatusHistory",
+      "commitStatusEffectsComponent",
+      "buildExpiryMessage",
+      "notifyExpiredStatusEffects",
+      "pruneStatusEffectsMissingRequiredStance",
+      "breakStatusEffectsOnHitBySource",
+      "removeStatusEffect",
+      "hasPerTurnStatusActivity",
+      "neutralizePendingSecondaryStatuses"
+    ],
+    "ownershipBoundary": {
+      "includes": "Status component writes, removal, pruning, and neutralization helpers.",
+      "excludes": "Applying new statuses or ticking turn durations."
+    },
+    "antiPatterns": [
+      "Never bypass appendExpiredStatusHistory or commitStatusEffectsComponent when mutating statuses."
+    ]
+  },
+  "src/systems/status/status_apply.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Console default secondary-stage save/damage resolver, secondary-stage tick evaluation, and applyStatusEffect registration/merging.",
+    "canonicalEntryPoints": [
+      "resolveConsoleSecondaryStatusStage",
+      "evaluateStatusSecondaryStageTick"
+    ],
+    "ownershipBoundary": {
+      "includes": "Applying/replacing status effects and secondary-stage save resolution.",
+      "excludes": "Turn countdown ticks (owned by status_tick.ts)."
+    },
+    "antiPatterns": [
+      "Never mutate activeEffects directly instead of using applyStatusEffect."
+    ]
+  },
+  "src/systems/status/status_tick.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Single-turn and O(k) multi-turn status effect ticking, DoT/HoT application, secondary-stage triggering, and expiry notification.",
+    "canonicalEntryPoints": [
+      "advanceActorStatusEffectsByTurns"
+    ],
+    "ownershipBoundary": {
+      "includes": "Per-turn and fast-forward duration countdown loops.",
+      "excludes": "Condition flag evaluation (status_condition_semantics.ts)."
+    },
+    "antiPatterns": [
+      "Never tick status effects in O(N) single turns when advanceActorStatusEffectsByTurns can batch safe countdowns."
+    ]
   }
 }
-
-
-
-

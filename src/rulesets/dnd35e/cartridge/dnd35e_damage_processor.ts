@@ -1,0 +1,196 @@
+import { addComponent, getComponent, isPlayerEntity, removeComponent } from '../../../core/ecs/ecs_core.ts';
+import { addFloatingText } from '../../../systems/damage.system.ts';
+import { CONSOLE_DAMAGE_TAG } from '../../../constants/protocol_keys.constants.ts';
+import { absorbDamageIntoDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
+import { resolveInteractionOriginator } from '../../../systems/interaction_provenance.system.ts';
+import {
+  ComponentType,
+  type DamageComponent,
+  type FighterComponent,
+  type InteractionChain,
+  type StructuralComponent
+} from '../../../types/components.types.ts';
+import { GameEventType } from '../../../types/events.types.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import {
+  evaluateVitalityStatus,
+  mitigateIncomingDamage,
+  PHYSICAL_DAMAGE_TYPES,
+  resolveEffectiveDamageReduction
+} from '../combat/damage_vitality.ts';
+import { resolveEffectiveEnergyResistance } from '../combat/invariant_scaling.ts';
+import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
+import { applySrdObjectAttackDamage } from '../combat/object_durability_resolver.ts';
+import {
+  DND35E_MANEUVER_KEY,
+  DND35E_RULE_KEY,
+  DR_BYPASS_KEY,
+  hasBypassTag
+} from '../constants/protocol_keys.constants.ts';
+import { dndFloor } from '../math/multipliers.ts';
+import { getDnD35EntityData, resolveDamageTypeFromTags, setDnD35EntityData } from '../srd_registry.ts';
+import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
+
+/**
+ * Processes queued `DamageComponent` instances on entities for the `dnd35e` cartridge,
+ * applying `mitigateIncomingDamage` (`DR`, Energy Resistance, Immunity/Vulnerability) and
+ * `evaluateVitalityStatus` (`0 HP` Disabled, `-1..-9 HP` Dying, `-10 HP` Dead, or `0 HP`
+ * immediate destruction for `CON: null` Undead/Constructs).
+ *
+ * @param state The current GameState.
+ * @returns Updated GameState.
+ */
+export function processDnD35eDamage(state: GameState): GameState {
+  let nextState = state;
+  for (const entityId of state.entities) {
+    const damageComp = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
+    if (!damageComp || damageComp.instances.length === 0) continue;
+
+    nextState = removeComponent(nextState, entityId, ComponentType.Damage);
+    const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!fighter) {
+      const structural = getComponent(nextState, entityId, ComponentType.Structural) as StructuralComponent | undefined;
+      if (structural) {
+        for (const inst of damageComp.instances) {
+          const dmgType = resolveDamageTypeFromTags(inst.tags);
+          const isRanged = inst.tags.includes('ranged') || inst.tags.includes('throw');
+          const weaponMaterialTag =
+            hasBypassTag(inst.tags, DR_BYPASS_KEY.Adamantine) || hasBypassTag(inst.tags, DR_BYPASS_KEY.Hardness20)
+              ? DR_BYPASS_KEY.Adamantine
+              : undefined;
+          const objRes = applySrdObjectAttackDamage(nextState, entityId, {
+            rawDamage: Math.max(0, inst.amount),
+            damageType: dmgType,
+            isRangedWeapon: isRanged,
+            bypassAllHardness: hasBypassTag(inst.tags, DR_BYPASS_KEY.All),
+            ...(weaponMaterialTag !== undefined ? { weaponMaterialTag } : {})
+          });
+          nextState = objRes.state;
+        }
+      }
+      continue;
+    }
+
+    const defenderDag = evaluateDnD35eEntityDAG(nextState, entityId);
+    const defenderData = defenderDag?.dndData ?? getDnD35EntityData(nextState, entityId);
+    const halvesWeaponDamage =
+      defenderDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.HalvesWeaponDamage && r.value === true) ??
+      false;
+    let bufferableDamage = 0;
+    let unbufferableDrainDamage = 0;
+    let lastAttackerId: EntityId | undefined;
+    let lastInteraction: InteractionChain | undefined;
+
+    for (const inst of damageComp.instances) {
+      if (
+        inst.tags.includes(DND35E_MANEUVER_KEY.DamageTagDelayedDrain) ||
+        inst.tags.includes(CONSOLE_DAMAGE_TAG.DelayedBufferDrain)
+      ) {
+        unbufferableDrainDamage += Math.max(0, inst.amount);
+        continue;
+      }
+      const dmgType = resolveDamageTypeFromTags(inst.tags);
+      const isPhysicalAttack =
+        PHYSICAL_DAMAGE_TYPES.includes(dmgType) &&
+        (inst.tags.includes('melee') ||
+          inst.tags.includes('ranged') ||
+          inst.tags.includes('weapon') ||
+          inst.tags.includes('natural'));
+      const preHalvedDamage = Math.max(0, inst.amount);
+      const effectiveRawDamage =
+        halvesWeaponDamage && isPhysicalAttack ? dndFloor(preHalvedDamage / 2) : preHalvedDamage;
+      const effectiveDefenderDr = resolveEffectiveDamageReduction(defenderData);
+      const mitigated = mitigateIncomingDamage({
+        rawDamage: effectiveRawDamage,
+        damageType: dmgType,
+        attackBypassTags: inst.tags,
+        ...(effectiveDefenderDr !== undefined ? { damageReduction: effectiveDefenderDr } : {}),
+        energyResistance: resolveEffectiveEnergyResistance(defenderData),
+        immunities: defenderData.immunities,
+        vulnerabilities: defenderData.vulnerabilities
+      });
+      bufferableDamage += mitigated.finalDamage;
+      if (inst.interaction !== undefined) lastInteraction = inst.interaction;
+      const instOriginator =
+        inst.interaction !== undefined ? resolveInteractionOriginator(inst.interaction) : inst.sourceEntityId;
+      if (instOriginator !== undefined) lastAttackerId = instOriginator;
+    }
+
+    const bufRes = absorbDamageIntoDelayedBuffer(nextState, entityId, bufferableDamage);
+    nextState = bufRes.state;
+    const totalDamage = bufRes.overflowDamage + unbufferableDrainDamage;
+
+    const latestFighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent;
+    const newHp = latestFighter.hp - totalDamage;
+    nextState = addComponent(nextState, entityId, { ...latestFighter, hp: newHp });
+    if (bufRes.absorbed > 0) {
+      nextState = addFloatingText(nextState, entityId, `${bufRes.absorbed} DELAYED`, '#fbbf24');
+    }
+    nextState = {
+      ...nextState,
+      events: [
+        ...nextState.events,
+        {
+          type: GameEventType.EntityDamaged,
+          entityId,
+          amount: totalDamage,
+          ...(lastAttackerId !== undefined ? { sourceEntityId: lastAttackerId } : {}),
+          ...(lastInteraction !== undefined ? { interaction: lastInteraction } : {})
+        }
+      ]
+    };
+
+    if (totalDamage > 0) {
+      nextState = addFloatingText(nextState, entityId, `-${totalDamage}`, '#ff4757');
+    }
+
+    const isPlayer = isPlayerEntity(nextState, entityId);
+    const conIsNull = defenderData.abilityScores.con.base === null;
+    const postDag = evaluateDnD35eEntityDAG(nextState, entityId) ?? defenderDag;
+    const suppressDeathThreshold =
+      postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SuppressHpDeathThreshold && r.value === true) ??
+      false;
+    const hasDiehard =
+      postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ActWhileNegativeHp && r.value === true) ??
+      false;
+    const autoStabilize =
+      postDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.AutoStabilizeNegativeHp && r.value === true) ??
+      false;
+
+    let effectiveIsStable = defenderData.isStable;
+    if (newHp < 0 && !effectiveIsStable && autoStabilize) {
+      const latestDnd = getDnD35EntityData(nextState, entityId);
+      nextState = setDnD35EntityData(nextState, entityId, { ...latestDnd, isStable: true });
+      effectiveIsStable = true;
+    }
+
+    const vitality = evaluateVitalityStatus(
+      newHp,
+      defenderData.nonlethalDamage,
+      effectiveIsStable,
+      conIsNull,
+      postDag?.dagResult.deathHpThreshold,
+      { suppressDeathThreshold, hasDiehard }
+    );
+
+    if (vitality.status === 'dead' || (!isPlayer && newHp <= 0 && !suppressDeathThreshold)) {
+      const interception = evaluateLethalDamageInterception({
+        state: nextState,
+        entityId,
+        newHp,
+        ...(lastAttackerId !== undefined ? { killerId: lastAttackerId } : {}),
+        ...(lastInteraction !== undefined ? { interaction: lastInteraction } : {}),
+        ...(postDag !== undefined ? { defenderDag: postDag } : {})
+      });
+      nextState = interception.state;
+      if (!interception.deathPrevented) {
+        nextState = addComponent(nextState, entityId, {
+          type: ComponentType.Death,
+          ...(lastAttackerId !== undefined ? { killerId: lastAttackerId } : {}),
+          ...(lastInteraction !== undefined ? { interaction: lastInteraction } : {})
+        });
+      }
+    }
+  }
+  return nextState;
+}

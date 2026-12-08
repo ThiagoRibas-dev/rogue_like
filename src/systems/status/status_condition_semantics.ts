@@ -1,0 +1,288 @@
+import { parseSuspendStatusKey } from '../../constants/protocol_keys.constants.ts';
+import { getComponent } from '../../core/ecs/ecs_core.ts';
+import type { CampaignData } from '../../types/campaign.types.ts';
+import type { ConditionFlagDefinition } from '../../types/campaign/vocabularies.ts';
+import {
+  ComponentType,
+  type ActiveStatusBreathModeDescriptor,
+  type ActiveStatusContingency,
+  type ActiveStatusDischargePayload,
+  type ActiveStatusEffect,
+  type ActiveStatusOngoingBurn,
+  type StatusEffectPolarity,
+  type StatusEffectsComponent
+} from '../../types/components.types.ts';
+import type { EntityId, GameState } from '../../types/game-state.types.ts';
+import { resolveMergedVocabulary } from '../../utils/vocabulary_registry.ts';
+
+/**
+ * Optional rich metadata attached when registering a dynamic `ActiveStatusEffect`
+ * (such as timed spell buffs, debuffs, or ruleset conditions).
+ */
+export interface ActiveStatusEffectMetadata {
+  readonly displayName?: string | undefined;
+  readonly summary?: string | undefined;
+  readonly polarity?: StatusEffectPolarity | undefined;
+  readonly color?: string | undefined;
+  readonly sourcePath?: string | undefined;
+  readonly casterLevel?: number | undefined;
+  readonly linkedConditionId?: string | undefined;
+  readonly grantedTags?: ReadonlyArray<string> | undefined;
+  readonly isPermanent?: boolean | undefined;
+  readonly replaceExisting?: boolean | undefined;
+  readonly breakOnHitSourceEntityId?: EntityId | undefined;
+  readonly contingency?: ActiveStatusContingency | undefined;
+  readonly dischargePayload?: ActiveStatusDischargePayload | undefined;
+  readonly dynamicEnergyResistances?: Readonly<Record<string, number>> | undefined;
+  readonly remainingTurnLevels?: number | undefined;
+  readonly modalRequiredStanceTag?: string | undefined;
+  readonly expireTurningWhenDepleted?: boolean | undefined;
+  readonly modalSpellId?: string | undefined;
+  readonly activeModeId?: string | undefined;
+  readonly grantedBreathModes?: ReadonlyArray<ActiveStatusBreathModeDescriptor> | undefined;
+  readonly ongoingBurn?: ActiveStatusOngoingBurn | undefined;
+  readonly pendingSecondarySave?: ActiveStatusEffect['pendingSecondarySave'] | undefined;
+}
+
+/** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */
+export const DEFAULT_CONDITION_FLAGS: Readonly<Record<string, ConditionFlagDefinition>> = {
+  skip_turn: {
+    id: 'skip_turn',
+    label: 'Skip Turn',
+    skipsTurn: true,
+    blocksActions: true,
+    blocksMovement: true,
+    blocksReactions: true
+  },
+  cannot_act: {
+    id: 'cannot_act',
+    label: 'Cannot Act',
+    skipsTurn: false,
+    blocksActions: true,
+    blocksMovement: false,
+    blocksReactions: true
+  },
+  immobilized: {
+    id: 'immobilized',
+    label: 'Immobilized',
+    skipsTurn: false,
+    blocksActions: false,
+    blocksMovement: true
+  },
+  silenced: {
+    id: 'silenced',
+    label: 'Silenced',
+    skipsTurn: false,
+    blocksActions: false,
+    blocksMovement: false
+  },
+  blinded: {
+    id: 'blinded',
+    label: 'Blinded',
+    skipsTurn: false,
+    blocksActions: false,
+    blocksMovement: false
+  },
+  paralyzed: {
+    id: 'paralyzed',
+    label: 'Paralyzed',
+    skipsTurn: true,
+    blocksActions: true,
+    blocksMovement: true,
+    blocksReactions: true
+  },
+  stunned: {
+    id: 'stunned',
+    label: 'Stunned',
+    skipsTurn: true,
+    blocksActions: true,
+    blocksMovement: true,
+    blocksReactions: true
+  }
+};
+
+/** Resolved aggregate behavioral semantics projected from an actor's active non-suspended condition flags. */
+export interface ResolvedActorConditionSemantics {
+  readonly activeFlags: ReadonlyArray<string>;
+  readonly skipsTurn: boolean;
+  readonly blocksActions: boolean;
+  readonly blocksMovement: boolean;
+  readonly blocksReactions: boolean;
+  readonly statModifiers: Readonly<Record<string, number>>;
+}
+
+/**
+ * Resolves the merged condition flag registry (`DEFAULT_CONDITION_FLAGS` + `campaign.conditionFlags`).
+ *
+ * @param campaign Optional CampaignData declaring custom condition flags.
+ * @returns Merged condition flag definition dictionary.
+ */
+export function resolveConditionFlags(
+  campaign?: Readonly<CampaignData>
+): Readonly<Record<string, ConditionFlagDefinition>> {
+  return resolveMergedVocabulary(DEFAULT_CONDITION_FLAGS, campaign?.conditionFlags);
+}
+
+/** Precomputed strict suspension sets separating tag-based and effect-ID-based wards. */
+export interface SuspendedStatusSets {
+  readonly tags: ReadonlySet<string>;
+  readonly effects: ReadonlySet<string>;
+}
+
+/** Collects active status-ward suppression tags and effect IDs from `activeEffects`. */
+export function collectSuspendedStatusSets(activeEffects: ReadonlyArray<ActiveStatusEffect>): SuspendedStatusSets {
+  const tags = new Set<string>();
+  const effects = new Set<string>();
+  for (const eff of activeEffects) {
+    if (!eff.grantedTags) continue;
+    for (const rawTag of eff.grantedTags) {
+      const parsed = parseSuspendStatusKey(rawTag);
+      if (!parsed) continue;
+      if (parsed.kind === 'effect') {
+        effects.add(parsed.value);
+      } else {
+        tags.add(parsed.value);
+      }
+    }
+  }
+  return { tags, effects };
+}
+
+/** Checks whether `active` is currently suspended by any active status ward. */
+export function isStatusEffectSuspended(
+  active: ActiveStatusEffect,
+  def: GameState['campaign']['status'][string] | undefined,
+  suspended: SuspendedStatusSets
+): boolean {
+  if (suspended.tags.size === 0 && suspended.effects.size === 0) return false;
+  if (def?.unsuspendable === true) return false;
+  if (active.grantedTags?.some((t) => parseSuspendStatusKey(t) !== undefined)) {
+    return false;
+  }
+
+  if (suspended.effects.has(active.effectId)) {
+    return true;
+  }
+
+  if (suspended.tags.size > 0) {
+    if (def?.tags) {
+      for (const t of def.tags) {
+        const normalized = t.startsWith('effect:') ? t : `effect:${t}`;
+        if (suspended.tags.has(t) || suspended.tags.has(normalized)) {
+          return true;
+        }
+      }
+    }
+    if (active.grantedTags) {
+      for (const t of active.grantedTags) {
+        const normalized = t.startsWith('effect:') ? t : `effect:${t}`;
+        if (suspended.tags.has(t) || suspended.tags.has(normalized)) {
+          return true;
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Evaluates all active non-suspended status effects on `entityId` and resolves their merged
+ * behavioral condition semantics (`skipsTurn`, `blocksActions`, `blocksMovement`, `blocksReactions`,
+ * and additive `statModifiers`) from `DEFAULT_CONDITION_FLAGS` + `campaign.conditionFlags`.
+ *
+ * @param state Readonly GameState.
+ * @param entityId Target actor EntityId.
+ * @returns Aggregated `ResolvedActorConditionSemantics`.
+ */
+export function resolveActorConditionSemantics(
+  state: Readonly<GameState>,
+  entityId: EntityId
+): ResolvedActorConditionSemantics {
+  const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (!statuses || statuses.activeEffects.length === 0) {
+    return {
+      activeFlags: [],
+      skipsTurn: false,
+      blocksActions: false,
+      blocksMovement: false,
+      blocksReactions: false,
+      statModifiers: {}
+    };
+  }
+
+  const registry = resolveConditionFlags(state.campaign);
+  const registryEntries = Object.values(registry);
+  const suspended = collectSuspendedStatusSets(statuses.activeEffects);
+  const activeFlagSet = new Set<string>();
+  let skipsTurn = false;
+  let blocksActions = false;
+  let blocksMovement = false;
+  let blocksReactions = false;
+  const statModifiers: Record<string, number> = {};
+
+  const accumulateFlag = (flagId: string): void => {
+    if (activeFlagSet.has(flagId)) return;
+    activeFlagSet.add(flagId);
+    const flagDef = registry[flagId];
+    if (!flagDef) return;
+    if (flagDef.skipsTurn === true) skipsTurn = true;
+    if (flagDef.blocksActions === true) blocksActions = true;
+    if (flagDef.blocksMovement === true) blocksMovement = true;
+    if (flagDef.blocksReactions === true) blocksReactions = true;
+    if (flagDef.statModifiers) {
+      for (const [statKey, delta] of Object.entries(flagDef.statModifiers)) {
+        statModifiers[statKey] = (statModifiers[statKey] ?? 0) + delta;
+      }
+    }
+  };
+
+  for (const eff of statuses.activeEffects) {
+    const def = state.campaign.status[eff.effectId];
+    if (isStatusEffectSuspended(eff, def, suspended)) continue;
+
+    if (def?.flags?.skipTurn === true) {
+      accumulateFlag('skip_turn');
+    }
+    if (def?.conditionFlags) {
+      for (const flagId of def.conditionFlags) {
+        accumulateFlag(flagId);
+      }
+    }
+    if (eff.linkedConditionId && registry[eff.linkedConditionId] !== undefined) {
+      accumulateFlag(eff.linkedConditionId);
+    }
+    for (const flagDef of registryEntries) {
+      if (flagDef.statusIdsAny && flagDef.statusIdsAny.includes(eff.effectId)) {
+        accumulateFlag(flagDef.id);
+        continue;
+      }
+      if (flagDef.tagsAny && flagDef.tagsAny.length > 0) {
+        const effTags = [...(def?.tags ?? []), ...(eff.grantedTags ?? [])];
+        if (flagDef.tagsAny.some((tag) => effTags.includes(tag))) {
+          accumulateFlag(flagDef.id);
+        }
+      }
+    }
+  }
+
+  return {
+    activeFlags: Array.from(activeFlagSet),
+    skipsTurn,
+    blocksActions,
+    blocksMovement,
+    blocksReactions,
+    statModifiers
+  };
+}
+
+/**
+ * Checks whether any active non-suspended status effect or condition flag on this entity skips its turn.
+ *
+ * @param state The current GameState.
+ * @param entityId The entity to check.
+ * @returns `true` if the entity should skip its turn.
+ */
+export function shouldSkipTurn(state: GameState, entityId: EntityId): boolean {
+  return resolveActorConditionSemantics(state, entityId).skipsTurn;
+}

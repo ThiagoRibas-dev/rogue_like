@@ -38,7 +38,7 @@ import { CharBuilderAbilitiesStep, CharBuilderRaceStep } from './CharBuilderRace
 import { expandDnD35SpriteHints } from './CharBuilderSpritePicker.tsx';
 import { CharBuilderSummaryStep } from './CharBuilderSummaryStep.tsx';
 import { CharBuilderFeatsStep } from './DnD35eSharedFeatsStep.tsx';
-import { CharBuilderManeuversStep } from './DnD35eSharedManeuversStep.tsx';
+import { CharBuilderManeuversStep } from './DnD35eCharBuilderManeuversStep.tsx';
 import { CharBuilderSoulmeldsStep } from './DnD35eSharedSoulmeldsStep.tsx';
 import { CharBuilderSkillsStep } from './DnD35eSharedSkillsStep.tsx';
 import { CharBuilderSpellsStep } from './DnD35eSharedSpellsStep.tsx';

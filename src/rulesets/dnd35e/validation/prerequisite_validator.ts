@@ -1,4 +1,5 @@
 import type { ValidationError } from '../../../types/ruleset.types.ts';
+import { assertNever } from '../../../utils/assert.ts';
 import type { PrerequisiteNode } from '../prerequisites.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
@@ -110,6 +111,10 @@ export function validatePrerequisiteNodeReferences(
     case 'min_initiator_level':
     case 'min_discipline_maneuvers':
     case 'has_tactical_deck_policy':
+    case 'min_movement_speed':
+    case 'min_manifester_level':
       return;
+    default:
+      return assertNever(node);
   }
 }

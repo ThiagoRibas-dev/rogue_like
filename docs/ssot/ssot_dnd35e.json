@@ -462,9 +462,7 @@
     "responsibility": "Shared Preact 2-pane Martial Maneuvers & Stances selector (with discipline filters, fuzzy search, even-level swapping, and inspector) reused by Character Creation and Level-Up.",
     "canonicalEntryPoints": [
       "DnD35eSharedManeuversStepProps",
-      "DnD35eSharedManeuversStep",
-      "CharBuilderManeuversStepProps",
-      "CharBuilderManeuversStep"
+      "DnD35eSharedManeuversStep"
     ],
     "ownershipBoundary": {
       "includes": "Shared maneuver/stance picker UI and CharBuilderManeuversStep wrapper.",
@@ -3966,6 +3964,551 @@
     "antiPatterns": [
       "Never branch on Druid/Ranger/Totemist class IDs for Wild Empathy; read declarative scalingPoolContribution ('wild_empathy_effective_level') and capability:wild_empathy tags."
     ]
+  },
+  "src/rendering/ui/cartridges/dnd35e/DnD35eCharBuilderManeuversStep.tsx": {
+    "domain": "D&D 3.5e: Tactical UI & Character Sheet",
+    "tier": "tier2_ui",
+    "responsibility": "Character Creation wrapper delegating to DnD35eSharedManeuversStep.",
+    "canonicalEntryPoints": [
+      "CharBuilderManeuversStepProps",
+      "CharBuilderManeuversStep"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rendering/ui/cartridges/dnd35e/DnD35eCharBuilderManeuversStep.tsx.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rendering/ui/cartridges/dnd35e/DnD35eCharBuilderManeuversStep.tsx."
+    ]
+  },
+  "src/rendering/ui/cartridges/dnd35e/DnD35eManeuverRowAndInspector.tsx": {
+    "domain": "D&D 3.5e: Tactical UI & Character Sheet",
+    "tier": "tier2_ui",
+    "responsibility": "Maneuver/stance entry row and right-pane inspector components for DnD35eSharedManeuversStep.",
+    "canonicalEntryPoints": [
+      "ALL_MARTIAL_DISCIPLINES",
+      "formatDisciplineName",
+      "formatActionLabel",
+      "ManeuverEntryRow",
+      "ManeuverInspectorPane"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rendering/ui/cartridges/dnd35e/DnD35eManeuverRowAndInspector.tsx.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rendering/ui/cartridges/dnd35e/DnD35eManeuverRowAndInspector.tsx."
+    ]
+  },
+  "src/rendering/ui/cartridges/dnd35e/DnD35eManeuverSubpanes.tsx": {
+    "domain": "D&D 3.5e: Tactical UI & Character Sheet",
+    "tier": "tier2_ui",
+    "responsibility": "Discipline filter bar and even-level maneuver swap card subpanes for DnD35eSharedManeuversStep.",
+    "canonicalEntryPoints": [
+      "FeatManeuverGrantEntry",
+      "ManeuverFilterBar",
+      "ManeuverSwapCard"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rendering/ui/cartridges/dnd35e/DnD35eManeuverSubpanes.tsx.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rendering/ui/cartridges/dnd35e/DnD35eManeuverSubpanes.tsx."
+    ]
+  },
+  "src/rendering/ui/cartridges/dnd35e/dnd35e_level_up_tabs_vm.ts": {
+    "domain": "D&D 3.5e: Tactical UI & Character Sheet",
+    "tier": "tier2_ui",
+    "responsibility": "Level-Up XP eligibility check, default draft factory, ordered tab metadata, and step validation summary builder.",
+    "canonicalEntryPoints": [
+      "LevelUpTabId",
+      "createDefaultLevelUpDraft",
+      "LevelUpTabsProjection",
+      "buildLevelUpTabsMetaAndValidation"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rendering/ui/cartridges/dnd35e/dnd35e_level_up_tabs_vm.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rendering/ui/cartridges/dnd35e/dnd35e_level_up_tabs_vm.ts."
+    ]
+  },
+  "src/rendering/ui/cartridges/dnd35e/dnd35e_level_up_viewmodel.ts": {
+    "domain": "D&D 3.5e: Tactical UI & Character Sheet",
+    "tier": "tier2_ui",
+    "responsibility": "Full view-model computation for DnD35eLevelUpModal (budgets, feat slots, initiator/soulmeld quotas, spell tabs).",
+    "canonicalEntryPoints": [
+      "LevelUpModalViewModel",
+      "computeLevelUpModalViewModel"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rendering/ui/cartridges/dnd35e/dnd35e_level_up_viewmodel.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rendering/ui/cartridges/dnd35e/dnd35e_level_up_viewmodel.ts."
+    ]
+  },
+  "src/rendering/ui/cartridges/dnd35e/dnd35e_maneuver_step_helpers.ts": {
+    "domain": "D&D 3.5e: Tactical UI & Character Sheet",
+    "tier": "tier2_ui",
+    "responsibility": "Filtered maneuver/stance catalog builder, feat-grant parser, swap candidates, and prerequisite evaluator.",
+    "canonicalEntryPoints": [
+      "buildManeuverCatalogState"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rendering/ui/cartridges/dnd35e/dnd35e_maneuver_step_helpers.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rendering/ui/cartridges/dnd35e/dnd35e_maneuver_step_helpers.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/builder/builder_ecl.ts": {
+    "domain": "D&D 3.5e: Character Builder, Progression & Ledger",
+    "tier": "tier2_cartridge",
+    "responsibility": "Racial HD virtual class resolution and CharacterCreationDraft Starting ECL / Dragon Tier summary SPOC.",
+    "canonicalEntryPoints": [
+      "resolveClassOrRacialHdDefinition",
+      "computeCreationDraftEclSummary"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/builder/builder_ecl.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/builder/builder_ecl.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/builder/builder_levelup_commit_helpers.ts": {
+    "domain": "D&D 3.5e: Character Builder, Progression & Ledger",
+    "tier": "tier2_cartridge",
+    "responsibility": "Pre-commit validation helpers for level-up class/ACF/domain trades and feat/maneuver slot rules.",
+    "canonicalEntryPoints": [
+      "validateLevelUpClassAcfAndDomainTrades",
+      "validateLevelUpFeatsAndManeuvers"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/builder/builder_levelup_commit_helpers.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/builder/builder_levelup_commit_helpers.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/builder/builder_levelup_record.ts": {
+    "domain": "D&D 3.5e: Character Builder, Progression & Ledger",
+    "tier": "tier2_cartridge",
+    "responsibility": "HP rolling, levelHistory record construction, and legacy track synthesis during applyLevelUpToActor.",
+    "canonicalEntryPoints": [
+      "buildLevelUpRecordAndUpdatedHistory"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/builder/builder_levelup_record.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/builder/builder_levelup_record.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/builder/builder_types.ts": {
+    "domain": "D&D 3.5e: Character Builder, Progression & Ledger",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical Point-Buy/array constants and CharacterCreationDraft / LevelUpChoice / CreationDraftEclSummary types.",
+    "canonicalEntryPoints": [
+      "CreationDraftEclSummary"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/builder/builder_types.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/builder/builder_types.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/cartridge/dnd35e_damage_processor.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Queued DamageComponent mitigation, delayed damage buffer absorption, vitality status, and lethal interception processor.",
+    "canonicalEntryPoints": [],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/cartridge/dnd35e_damage_processor.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/cartridge/dnd35e_damage_processor.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/cartridge/dnd35e_melee_helpers.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Structural object melee attack resolution and combatant overlay/tag/DAG/action-budget preparation helpers.",
+    "canonicalEntryPoints": [
+      "resolveMeleeAttackAgainstStructuralObject",
+      "PreparedMeleeCombatantsAndBudget",
+      "prepareMeleeAttackCombatantsAndBudget"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/cartridge/dnd35e_melee_helpers.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/cartridge/dnd35e_melee_helpers.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/cartridge/dnd35e_ranged_adapter.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "D&D 3.5e ranged and thrown weapon attack pipeline (range increments, cover denial, Point Blank Shot, composite bows, ammo).",
+    "canonicalEntryPoints": [
+      "DnD35eRangedAttackResult",
+      "resolveDnD35eRangedAttack"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/cartridge/dnd35e_ranged_adapter.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/cartridge/dnd35e_ranged_adapter.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/combat_exchange_roll_phase.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Phase 2 strike roll resolution (Brilliant Energy, incorporeal/crit immunity) and Phase 4-5 post-hit retaliation/cleave followup.",
+    "canonicalEntryPoints": [
+      "StrikeRollPhaseOutcome",
+      "resolveStrikeExchangeRollPhase",
+      "finalizePostHitStrikeFollowup"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/combat_exchange_roll_phase.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/combat_exchange_roll_phase.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/declarative_strike_riders.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Pure evaluators for the 7 declarative DnD35WeaponStrikeRider kinds and delayed secondary save round ticks.",
+    "canonicalEntryPoints": [
+      "EvaluateDeclarativeWeaponStrikeRidersParams",
+      "QueuedDelayedSecondarySaveRider",
+      "QueuedSustainedWeaponDamageRider",
+      "DeclarativeWeaponStrikeRiderEvaluationResult",
+      "evaluateDeclarativeWeaponStrikeRiders",
+      "tickDelayedSecondarySaveRiders"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/declarative_strike_riders.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/declarative_strike_riders.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/floor_hazard_item_utils.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Shared item definition/tag lookup, charge consumption, footwear foot-AC bonus, and tactical floor hazard deployment.",
+    "canonicalEntryPoints": [
+      "resolveMergedItemDefinition",
+      "resolveItemTags",
+      "isTargetCoatableWeaponOrAmmo",
+      "consumeOneChargeOrDestroyActorItem",
+      "resolveFootwearArmorContribution",
+      "addProneCondition"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/floor_hazard_item_utils.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/floor_hazard_item_utils.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/strike_declarative_rider_apply.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Applies evaluated declarative weapon strike riders (aligned damage, conditions, delayed saves, sustained burns) onto defenders.",
+    "canonicalEntryPoints": [
+      "applyDeclarativeWeaponStrikeRidersOnHit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/strike_declarative_rider_apply.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/strike_declarative_rider_apply.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/strike_on_hit_damage.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Collects weapon DR bypass tags and queues base weapon damage, Sneak Attack, weapon riders, and declarative riders onto targets.",
+    "canonicalEntryPoints": [
+      "collectAttackerWeaponStrikeRidersAndBypassTags",
+      "applyOnHitDamageAndDeclarativeRiders"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/strike_on_hit_damage.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/strike_on_hit_damage.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/strike_on_hit_effects.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves weapon coatings, channeled spells, overlay contact triggers, stance healing, and strike maneuver on-hit status/heals.",
+    "canonicalEntryPoints": [
+      "StrikeManeuverOverlay",
+      "applyStrikeWeaponAndManeuverOnHitEffects",
+      "buildQueuedWeaponRiderFrame"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/strike_on_hit_effects.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/strike_on_hit_effects.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/weapon_coating_on_hit.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Evaluates and consumes 1 charge of an active weapon CoatingComponent when a strike hits.",
+    "canonicalEntryPoints": [],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/weapon_coating_on_hit.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/weapon_coating_on_hit.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/weapon_coating_resolver.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves weapon liquid/poison dipping (with 5% natural-1 Poison Use mishap) and Craft (Alchemy) DC 15 potion identification.",
+    "canonicalEntryPoints": [],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/weapon_coating_resolver.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/weapon_coating_resolver.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/companions/command_authority_profile.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves D&D 3.5e multi-domain CommandAuthorityProfile (battle, work, schedule, mount) and overall tier.",
+    "canonicalEntryPoints": [
+      "hasExplicitDnD35EntityData"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/companions/command_authority_profile.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/companions/command_authority_profile.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/companions/companion_advancement.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "Animal companion/familiar advancement tables, Exalted Companion level adjustment, and adjacent spawn tile locator.",
+    "canonicalEntryPoints": [
+      "FALLBACK_FAMILIARS_REGISTRY",
+      "COMPANION_DEFAULT_AI_PROFILE_ID",
+      "COMPANION_INVENTORY_BASE_CAPACITY",
+      "makeAbilityEntry",
+      "findAdjacentCompanionSpawnTile",
+      "resolveExaltedCompanionEffectiveLevel"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/companions/companion_advancement.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/companions/companion_advancement.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/companions/companion_bonds_and_recruitment.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "Cohort recruitment lifecycle, Share Spells bond mirroring, companion PP reserve manifestation, and monstrous/mount acquisition.",
+    "canonicalEntryPoints": [
+      "recruitCohortForMaster",
+      "mirrorSpellOrEffectAcrossCompanionBond",
+      "manifestPowerFromCompanionPpReserve",
+      "acquireOrReplaceMonstrousOrMountCompanion"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/companions/companion_bonds_and_recruitment.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/companions/companion_bonds_and_recruitment.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/companions/companion_leadership_binding.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "Cohort ECL eligibility checks and entity binding helpers for cohorts, followers, and tamed/purchased beasts.",
+    "canonicalEntryPoints": [
+      "evaluateCohortEligibilityForMaster",
+      "bindCohortEntityToMaster",
+      "bindFollowerEntityToMaster",
+      "bindTamedOrPurchasedBeastToMaster"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/companions/companion_leadership_binding.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/companions/companion_leadership_binding.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/companions/companion_respawn.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "Dawn-based respawn marker tracking and WorldClock next-dawn companion respawning.",
+    "canonicalEntryPoints": [
+      "syncDeadCompanionRespawnMarkers",
+      "processPendingDawnCompanionRespawns"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/companions/companion_respawn.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/companions/companion_respawn.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/companions/companion_spawning.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "Upserts linked servant actors, spawns summoned race actors, and activates feat/feature summon ladders.",
+    "canonicalEntryPoints": [
+      "upsertLinkedServantActor",
+      "spawnSummonedRaceActor",
+      "activateFeatLevelSummonUnit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/companions/companion_spawning.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/companions/companion_spawning.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/companions/companion_sync.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "Synchronizes master companion and familiar entities with templates, saves, scaling pools, and familiar master bonuses.",
+    "canonicalEntryPoints": [],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/companions/companion_sync.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/companions/companion_sync.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/companions/leadership_score.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "DMG p. 106 Leadership Score breakdown computation and Epic 26+ table row lookup/extrapolation.",
+    "canonicalEntryPoints": [
+      "LeadershipScoreBreakdown",
+      "lookupDmgLeadershipRow"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/companions/leadership_score.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/companions/leadership_score.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/companions/ride_mount_helpers.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "Ride skill check modifier computation, mounted cover StatModifier projection, and full-cover predicate.",
+    "canonicalEntryPoints": [
+      "SIZE_ORDER",
+      "rollDie",
+      "isMountWarTrained",
+      "resolveMountTaskDef",
+      "applyRiderMountCoverModifier"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/companions/ride_mount_helpers.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/companions/ride_mount_helpers.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/companions/ride_mount_tactics.ts": {
+    "domain": "D&D 3.5e: Companions, Leadership & Mounts",
+    "tier": "tier2_cartridge",
+    "responsibility": "Mount size/anatomy eligibility evaluation, mounted position/movement sync, and Mounted Combat reactive hit negation.",
+    "canonicalEntryPoints": [
+      "evaluateMountEligibility",
+      "syncMountedPositionAndMovementState",
+      "tryMountedCombatReactiveHitNegation"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/companions/ride_mount_tactics.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/companions/ride_mount_tactics.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/progression/ledger_companion_and_mods.ts": {
+    "domain": "D&D 3.5e: Character Builder, Progression & Ledger",
+    "tier": "tier2_cartridge",
+    "responsibility": "Horizon 2 class-granted companion sync, feat-granted maneuver class skills, and actor StatModifier array rebuild.",
+    "canonicalEntryPoints": [
+      "syncClassGrantedCompanionsFromTracks",
+      "applyFeatGrantedManeuversAndClassSkills",
+      "rebuildActorLedgerStatModifiers"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/progression/ledger_companion_and_mods.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/progression/ledger_companion_and_mods.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/progression/ledger_history_accumulator.ts": {
+    "domain": "D&D 3.5e: Character Builder, Progression & Ledger",
+    "tier": "tier2_cartridge",
+    "responsibility": "Deterministic levelHistory accumulators for tracks, Dragon RHD tiers, selections, domains/Devotion trades, and choices.",
+    "canonicalEntryPoints": [
+      "HistoryTracksAndTierResult",
+      "LevelHistoryAccumulatedSelections",
+      "buildTracksAndDragonTierFromHistory",
+      "accumulateLevelHistorySelections",
+      "resolveCumulativeDomainsAndDevotionTrades",
+      "resolveChoiceSelectionsFromHistory"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/progression/ledger_history_accumulator.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/progression/ledger_history_accumulator.ts."
+    ]
   }
 }
-

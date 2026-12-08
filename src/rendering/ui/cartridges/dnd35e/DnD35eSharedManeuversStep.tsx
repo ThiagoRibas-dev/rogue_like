@@ -5,65 +5,14 @@
 
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { getPlayerEntityId } from '../../../../core/ecs/ecs_core.ts';
-import {
-  buildCreationDraftPrerequisiteContext,
-  type CharacterCreationDraft
-} from '../../../../rulesets/dnd35e/character_builder.ts';
-import {
-  computeMaxLearnableManeuverLevel,
-  lookupInitiatorMatrixCount
-} from '../../../../rulesets/dnd35e/combat/initiator.ts';
-import { parseParameterizedFeatId } from '../../../../rulesets/dnd35e/effect_bundle.ts';
-import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../../../../rulesets/dnd35e/prerequisites.ts';
-import {
-  type DnD35ClassDefinition,
-  type DnD35ManeuverDefinition,
-  type DnD35MartialDiscipline,
-  type DnD35SystemContent,
-  getDnD35SystemContent
+import type { PrerequisiteEvalContext } from '../../../../rulesets/dnd35e/prerequisites.ts';
+import type {
+  DnD35ClassDefinition,
+  DnD35SystemContent
 } from '../../../../rulesets/dnd35e/types/dnd35e_system.types.ts';
-import type { GameState } from '../../../../types/game-state.types.ts';
-import { scoreFuzzyTextMatch } from '../../../../utils/fuzzy_match.ts';
-import { Button } from '../../primitives/Button.tsx';
-import { Badge, Chip } from '../../primitives/DataDisplay.tsx';
-import { Select, TextInput } from '../../primitives/FormControls.tsx';
-
-const ALL_MARTIAL_DISCIPLINES: ReadonlyArray<DnD35MartialDiscipline> = [
-  'desert_wind',
-  'devoted_spirit',
-  'diamond_mind',
-  'iron_heart',
-  'setting_sun',
-  'shadow_hand',
-  'stone_dragon',
-  'tiger_claw',
-  'white_raven'
-];
-
-function formatDisciplineName(id: string): string {
-  return id
-    .split('_')
-    .map((w) => (w.length > 0 ? w[0]!.toUpperCase() + w.slice(1) : w))
-    .join(' ');
-}
-
-function formatActionLabel(cost: string): string {
-  switch (cost) {
-    case 'standard':
-      return 'Standard Action';
-    case 'swift':
-      return 'Swift Action';
-    case 'immediate':
-      return 'Immediate Action';
-    case 'full_round':
-      return 'Full-Round Action';
-    case 'move':
-      return 'Move Action';
-    default:
-      return cost;
-  }
-}
+import { buildManeuverCatalogState } from './dnd35e_maneuver_step_helpers.ts';
+import { ManeuverEntryRow, ManeuverInspectorPane } from './DnD35eManeuverRowAndInspector.tsx';
+import { ManeuverFilterBar, ManeuverSwapCard } from './DnD35eManeuverSubpanes.tsx';
 
 /** Props for `<DnD35eSharedManeuversStep />`. */
 export interface DnD35eSharedManeuversStepProps {
@@ -125,72 +74,31 @@ export function DnD35eSharedManeuversStep({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [inspectedId, setInspectedId] = useState<string>('');
 
-  const initProf = classDef?.initiatorProfile;
-  const maxLearnLvl = computeMaxLearnableManeuverLevel(initiatorLevel);
-
-  const featEntries = (selectedFeats ?? [])
-    .map((rawFeat, featIdx) => {
-      const parsed = parseParameterizedFeatId(rawFeat);
-      const featDef = sys.feats[parsed.baseFeatId];
-      if (!featDef?.grantsManeuverSelection) return null;
-      return {
-        featIdx,
-        rawFeat,
-        baseFeatId: parsed.baseFeatId,
-        targetId: parsed.targetId,
-        featDef,
-        grantKind: featDef.grantsManeuverSelection.kind
-      };
-    })
-    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
-
-  const hasFeatManeuverGrants = featEntries.some((f) => f.grantKind === 'maneuver');
-  const hasFeatStanceGrants = featEntries.some((f) => f.grantKind === 'stance');
-
-  const allowedDisciplines: ReadonlyArray<DnD35MartialDiscipline> =
-    featEntries.length > 0 ? ALL_MARTIAL_DISCIPLINES : (initProf?.disciplines ?? []);
-
-  const allDisciplineEntries = Object.values(sys.maneuvers ?? {})
-    .filter((m) => allowedDisciplines.includes(m.discipline))
-    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
-
-  const trimmedQuery = searchQuery.trim();
-  const matchesFilters = (m: DnD35ManeuverDefinition): boolean => {
-    if (disciplineFilter !== 'all' && m.discipline !== disciplineFilter) return false;
-    if (trimmedQuery.length > 0) {
-      const candidate = `${m.name} ${m.discipline} ${m.maneuverType} ${m.description}`;
-      if (scoreFuzzyTextMatch(trimmedQuery, candidate) === null) return false;
-    }
-    return true;
-  };
-
-  const stanceCandidates = allDisciplineEntries.filter((m) => m.maneuverType === 'stance' && matchesFilters(m));
-  const maneuverCandidates = allDisciplineEntries.filter((m) => m.maneuverType !== 'stance' && matchesFilters(m));
-
-  const resolvedInspected =
-    (inspectedId && sys.maneuvers?.[inspectedId]) ||
-    stanceCandidates[0] ||
-    maneuverCandidates[0] ||
-    allDisciplineEntries[0];
-
-  const evaluateCandidatePrereqs = (candidate: DnD35ManeuverDefinition): boolean => {
-    if (candidate.level > maxLearnLvl) return false;
-    if (!candidate.prerequisites) return true;
-    const accM = selectedManeuvers.filter((id) => id !== candidate.id);
-    const accS = selectedStances.filter((id) => id !== candidate.id);
-    const ctx = buildPrereqContext(accM, accS);
-    return evaluatePrerequisiteAST(candidate.prerequisites, ctx);
-  };
-
-  const eligibleSwapReplacements = allDisciplineEntries.filter(
-    (m) =>
-      m.maneuverType !== 'stance' &&
-      m.level <= maxLearnLvl &&
-      (initProf ? initProf.disciplines.includes(m.discipline) : true) &&
-      !priorKnownManeuvers.includes(m.id) &&
-      !selectedManeuvers.includes(m.id) &&
-      evaluateCandidatePrereqs(m)
-  );
+  const {
+    maxLearnLvl,
+    featEntries,
+    hasFeatManeuverGrants,
+    hasFeatStanceGrants,
+    allowedDisciplines,
+    stanceCandidates,
+    maneuverCandidates,
+    resolvedInspected,
+    evaluateCandidatePrereqs,
+    eligibleSwapReplacements,
+    featTargetIds
+  } = buildManeuverCatalogState({
+    sys,
+    classDef,
+    initiatorLevel,
+    priorKnownManeuvers,
+    selectedManeuvers,
+    selectedStances,
+    selectedFeats,
+    disciplineFilter,
+    searchQuery,
+    inspectedId,
+    buildPrereqContext
+  });
 
   const assignFeatGrantTarget = (featIdx: number, baseFeatId: string, nextTargetId: string | null): void => {
     if (!selectedFeats || !onUpdateSelectedFeats) return;
@@ -201,256 +109,84 @@ export function DnD35eSharedManeuversStep({
     onUpdateSelectedFeats(nextFeats);
   };
 
-  const toggleStance = (stanceId: string): void => {
-    setInspectedId(stanceId);
-    if (selectedStances.includes(stanceId)) {
-      onUpdateSelections({
-        selectedManeuvers: [...selectedManeuvers],
-        selectedStances: selectedStances.filter((id) => id !== stanceId),
-        ...(swappedManeuver !== undefined ? { swappedManeuver } : {})
-      });
+  const toggleSelection = (kind: 'stance' | 'maneuver', id: string): void => {
+    setInspectedId(id);
+    const activeList = kind === 'stance' ? selectedStances : selectedManeuvers;
+    const slotLimit = kind === 'stance' ? stanceSlots : maneuverSlots;
+    const buildPayload = (
+      nextList: string[]
+    ): {
+      readonly selectedManeuvers: string[];
+      readonly selectedStances: string[];
+      readonly swappedManeuver?: { readonly removeId: string; readonly addId: string } | undefined;
+    } => ({
+      selectedManeuvers: kind === 'maneuver' ? nextList : [...selectedManeuvers],
+      selectedStances: kind === 'stance' ? nextList : [...selectedStances],
+      ...(swappedManeuver !== undefined ? { swappedManeuver } : {})
+    });
+
+    if (activeList.includes(id)) {
+      onUpdateSelections(buildPayload(activeList.filter((item) => item !== id)));
       return;
     }
-    const existingFeat = featEntries.find((f) => f.grantKind === 'stance' && f.targetId === stanceId);
+    const existingFeat = featEntries.find((f) => f.grantKind === kind && f.targetId === id);
     if (existingFeat && onUpdateSelectedFeats) {
       assignFeatGrantTarget(existingFeat.featIdx, existingFeat.baseFeatId, null);
       return;
     }
-    if (selectedStances.length < stanceSlots) {
-      onUpdateSelections({
-        selectedManeuvers: [...selectedManeuvers],
-        selectedStances: [...selectedStances, stanceId],
-        ...(swappedManeuver !== undefined ? { swappedManeuver } : {})
-      });
+    if (activeList.length < slotLimit) {
+      onUpdateSelections(buildPayload([...activeList, id]));
       return;
     }
-    const unassignedStanceFeat = featEntries.find((f) => f.grantKind === 'stance' && !f.targetId);
-    const fallbackStanceFeat = featEntries.find((f) => f.grantKind === 'stance');
-    const stanceFeat = unassignedStanceFeat ?? fallbackStanceFeat;
-    if (stanceFeat && onUpdateSelectedFeats) {
-      assignFeatGrantTarget(stanceFeat.featIdx, stanceFeat.baseFeatId, stanceId);
+    const featSlot =
+      featEntries.find((f) => f.grantKind === kind && !f.targetId) ?? featEntries.find((f) => f.grantKind === kind);
+    if (featSlot && onUpdateSelectedFeats) {
+      assignFeatGrantTarget(featSlot.featIdx, featSlot.baseFeatId, id);
     }
-  };
-
-  const toggleManeuver = (maneuverId: string): void => {
-    setInspectedId(maneuverId);
-    if (selectedManeuvers.includes(maneuverId)) {
-      onUpdateSelections({
-        selectedManeuvers: selectedManeuvers.filter((id) => id !== maneuverId),
-        selectedStances: [...selectedStances],
-        ...(swappedManeuver !== undefined ? { swappedManeuver } : {})
-      });
-      return;
-    }
-    const existingFeat = featEntries.find((f) => f.grantKind === 'maneuver' && f.targetId === maneuverId);
-    if (existingFeat && onUpdateSelectedFeats) {
-      assignFeatGrantTarget(existingFeat.featIdx, existingFeat.baseFeatId, null);
-      return;
-    }
-    if (selectedManeuvers.length < maneuverSlots) {
-      onUpdateSelections({
-        selectedManeuvers: [...selectedManeuvers, maneuverId],
-        selectedStances: [...selectedStances],
-        ...(swappedManeuver !== undefined ? { swappedManeuver } : {})
-      });
-      return;
-    }
-    const unassignedManeuverFeat = featEntries.find((f) => f.grantKind === 'maneuver' && !f.targetId);
-    const fallbackManeuverFeat = featEntries.find((f) => f.grantKind === 'maneuver');
-    const maneuverFeat = unassignedManeuverFeat ?? fallbackManeuverFeat;
-    if (maneuverFeat && onUpdateSelectedFeats) {
-      assignFeatGrantTarget(maneuverFeat.featIdx, maneuverFeat.baseFeatId, maneuverId);
-    }
-  };
-
-  const featTargetIds = new Set(featEntries.map((f) => f.targetId).filter((id): id is string => Boolean(id)));
-
-  const renderEntryRow = (
-    m: DnD35ManeuverDefinition,
-    kind: 'stance' | 'maneuver',
-    isKnownPrior: boolean,
-    isSelected: boolean,
-    slotsRemaining: number,
-    canAssignToFeat: boolean,
-    onToggle: () => void
-  ): JSX.Element => {
-    const meets = evaluateCandidatePrereqs(m);
-    const isSwappedIn = swappedManeuver?.addId === m.id;
-    const isFeatPicked = featTargetIds.has(m.id);
-    const canAdd = !isKnownPrior && !isSelected && !isSwappedIn && meets && (slotsRemaining > 0 || canAssignToFeat);
-    const statusPrefix = isKnownPrior
-      ? '✔ [Known]'
-      : isSelected || isFeatPicked
-        ? '☑'
-        : isSwappedIn
-          ? '⇄ [Swap]'
-          : meets
-            ? '🟢'
-            : '🔴';
-    const rowClasses = [
-      'ui-dnd-list-row',
-      isSelected || isFeatPicked ? 'ui-dnd-list-row--selected' : '',
-      resolvedInspected?.id === m.id ? 'ui-dnd-list-row--inspected' : ''
-    ]
-      .filter(Boolean)
-      .join(' ');
-
-    return (
-      <div
-        key={`${kind}_${m.id}`}
-        className={rowClasses}
-        role="button"
-        tabIndex={0}
-        onClick={() => setInspectedId(m.id)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setInspectedId(m.id);
-          }
-        }}
-      >
-        <div className="ui-dnd-list-row__main">
-          <span className="ui-dnd-card__title">{`${statusPrefix} ${m.name}`}</span>
-          <span className="ui-dnd-card__sub">
-            {`Lv ${m.level} ${formatDisciplineName(m.discipline)} • ${m.maneuverType.toUpperCase()} • ${formatActionLabel(m.actionCost)}`}
-          </span>
-        </div>
-        <div className="ui-dnd-list-row__actions" onClick={(e) => e.stopPropagation()}>
-          <Button
-            size="sm"
-            variant={isSelected ? 'danger' : isFeatPicked ? 'secondary' : 'primary'}
-            disabled={!isSelected && !isFeatPicked && !canAdd}
-            onClick={onToggle}
-          >
-            {isSelected ? 'Remove' : isFeatPicked ? 'Clear Feat' : 'Select'}
-          </Button>
-        </div>
-      </div>
-    );
   };
 
   return (
     <div className="ui-dnd-wizard-stage">
       <div className="ui-dnd-wizard-pane">
-        <div className="ui-dnd-filter-bar">
-          <div className="ui-dnd-chip-row">
-            <Badge tone="neutral">{`IL ${initiatorLevel} (Max Lv ${maxLearnLvl})`}</Badge>
-            {stanceSlots > 0 ? (
-              <Badge tone={selectedStances.length >= stanceSlots ? 'success' : 'warning'}>
-                {`Stances: ${selectedStances.length} / ${stanceSlots}`}
-              </Badge>
-            ) : null}
-            {maneuverSlots > 0 ? (
-              <Badge tone={selectedManeuvers.length >= maneuverSlots ? 'success' : 'warning'}>
-                {`Maneuvers: ${selectedManeuvers.length} / ${maneuverSlots}`}
-              </Badge>
-            ) : null}
-            {featEntries.map((fe) => {
-              const targetM = fe.targetId ? sys.maneuvers?.[fe.targetId] : undefined;
-              const showDeckPicker =
-                fe.grantKind === 'maneuver' &&
-                fe.targetId !== undefined &&
-                (adeptClassOptions?.length ?? 0) >= 2 &&
-                onUpdateFeatManeuverClassBindings !== undefined;
-              const selectedDeckClassId =
-                (fe.targetId && featManeuverClassBindings?.[fe.targetId]) ?? adeptClassOptions?.[0]?.classId ?? '';
-              return (
-                <div key={`${fe.rawFeat}_${fe.featIdx}`} className="ui-dnd-chip-row">
-                  <Badge tone={targetM ? 'success' : 'warning'}>
-                    {`${fe.featDef.name}: ${targetM?.name ?? 'Select below'}`}
-                  </Badge>
-                  {showDeckPicker && fe.targetId ? (
-                    <Select
-                      ariaLabel={`${targetM?.name ?? fe.targetId} class deck`}
-                      value={selectedDeckClassId}
-                      options={(adeptClassOptions ?? []).map((opt) => ({
-                        value: opt.classId,
-                        label: `${opt.className} (IL ${opt.initiatorLevel})`
-                      }))}
-                      onChange={(nextClassId) => {
-                        onUpdateFeatManeuverClassBindings({
-                          ...(featManeuverClassBindings ?? {}),
-                          [fe.targetId!]: nextClassId
-                        });
-                      }}
-                    />
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-
-          <TextInput
-            type="search"
-            ariaLabel="Search martial maneuvers"
-            placeholder="Search maneuvers or stances by name, discipline, or effect..."
-            value={searchQuery}
-            onInput={setSearchQuery}
-          />
-
-          <div className="ui-dnd-chip-row">
-            <Chip active={disciplineFilter === 'all'} onClick={() => setDisciplineFilter('all')}>
-              All Disciplines
-            </Chip>
-            {allowedDisciplines.map((disc) => (
-              <Chip key={disc} active={disciplineFilter === disc} onClick={() => setDisciplineFilter(disc)}>
-                {formatDisciplineName(disc)}
-              </Chip>
-            ))}
-          </div>
-        </div>
+        <ManeuverFilterBar
+          sys={sys}
+          initiatorLevel={initiatorLevel}
+          maxLearnLvl={maxLearnLvl}
+          stanceSlots={stanceSlots}
+          maneuverSlots={maneuverSlots}
+          selectedStancesCount={selectedStances.length}
+          selectedManeuversCount={selectedManeuvers.length}
+          featEntries={featEntries}
+          adeptClassOptions={adeptClassOptions}
+          featManeuverClassBindings={featManeuverClassBindings}
+          onUpdateFeatManeuverClassBindings={onUpdateFeatManeuverClassBindings}
+          searchQuery={searchQuery}
+          onSearchInput={setSearchQuery}
+          disciplineFilter={disciplineFilter}
+          onDisciplineFilter={setDisciplineFilter}
+          allowedDisciplines={allowedDisciplines}
+        />
 
         {canSwapManeuver && priorKnownManeuvers.length > 0 ? (
-          <div className="ui-dnd-card">
-            <div className="ui-dnd-card__title">Optional Maneuver Swap (Even Level)</div>
-            <div className="ui-dnd-card__row">
-              <Select
-                ariaLabel="Maneuver to replace"
-                value={swappedManeuver?.removeId ?? ''}
-                options={[
-                  { value: '', label: '— No Swap —' },
-                  ...priorKnownManeuvers.map((id) => ({
-                    value: id,
-                    label: sys.maneuvers?.[id]?.name ?? id
-                  }))
-                ]}
-                onChange={(removeId) => {
-                  if (!removeId) {
-                    onUpdateSelections({
-                      selectedManeuvers: [...selectedManeuvers],
-                      selectedStances: [...selectedStances]
-                    });
-                    return;
-                  }
-                  const defaultAdd = swappedManeuver?.addId ?? eligibleSwapReplacements[0]?.id;
-                  if (defaultAdd) {
-                    onUpdateSelections({
-                      selectedManeuvers: [...selectedManeuvers],
-                      selectedStances: [...selectedStances],
-                      swappedManeuver: { removeId, addId: defaultAdd }
-                    });
-                  }
-                }}
-              />
-              {swappedManeuver ? (
-                <Select
-                  ariaLabel="Replacement maneuver"
-                  value={swappedManeuver.addId}
-                  options={eligibleSwapReplacements.map((m) => ({
-                    value: m.id,
-                    label: `${m.name} (Lv ${m.level})`
-                  }))}
-                  onChange={(addId) => {
-                    onUpdateSelections({
-                      selectedManeuvers: [...selectedManeuvers],
-                      selectedStances: [...selectedStances],
-                      swappedManeuver: { removeId: swappedManeuver.removeId, addId }
-                    });
-                  }}
-                />
-              ) : null}
-            </div>
-          </div>
+          <ManeuverSwapCard
+            sys={sys}
+            priorKnownManeuvers={priorKnownManeuvers}
+            eligibleSwapReplacements={eligibleSwapReplacements}
+            swappedManeuver={swappedManeuver}
+            onClearSwap={() =>
+              onUpdateSelections({
+                selectedManeuvers: [...selectedManeuvers],
+                selectedStances: [...selectedStances]
+              })
+            }
+            onSetSwap={(next) =>
+              onUpdateSelections({
+                selectedManeuvers: [...selectedManeuvers],
+                selectedStances: [...selectedStances],
+                swappedManeuver: next
+              })
+            }
+          />
         ) : null}
 
         {stanceSlots > 0 || hasFeatStanceGrants ? (
@@ -464,17 +200,23 @@ export function DnD35eSharedManeuversStep({
               {stanceCandidates.length === 0 ? (
                 <div className="ui-dnd-card__sub">No stances match the active filter.</div>
               ) : (
-                stanceCandidates.map((m) =>
-                  renderEntryRow(
-                    m,
-                    'stance',
-                    priorKnownStances.includes(m.id),
-                    selectedStances.includes(m.id),
-                    stanceSlots - selectedStances.length,
-                    hasFeatStanceGrants,
-                    () => toggleStance(m.id)
-                  )
-                )
+                stanceCandidates.map((m) => (
+                  <ManeuverEntryRow
+                    key={`stance_${m.id}`}
+                    m={m}
+                    kind="stance"
+                    isKnownPrior={priorKnownStances.includes(m.id)}
+                    isSelected={selectedStances.includes(m.id)}
+                    isSwappedIn={swappedManeuver?.addId === m.id}
+                    isFeatPicked={featTargetIds.has(m.id)}
+                    isInspected={resolvedInspected?.id === m.id}
+                    meets={evaluateCandidatePrereqs(m)}
+                    slotsRemaining={stanceSlots - selectedStances.length}
+                    canAssignToFeat={hasFeatStanceGrants}
+                    onInspect={() => setInspectedId(m.id)}
+                    onToggle={() => toggleSelection('stance', m.id)}
+                  />
+                ))
               )}
             </div>
           </>
@@ -491,108 +233,35 @@ export function DnD35eSharedManeuversStep({
               {maneuverCandidates.length === 0 ? (
                 <div className="ui-dnd-card__sub">No maneuvers match the active filter.</div>
               ) : (
-                maneuverCandidates.map((m) =>
-                  renderEntryRow(
-                    m,
-                    'maneuver',
-                    priorKnownManeuvers.includes(m.id),
-                    selectedManeuvers.includes(m.id),
-                    maneuverSlots - selectedManeuvers.length,
-                    hasFeatManeuverGrants,
-                    () => toggleManeuver(m.id)
-                  )
-                )
+                maneuverCandidates.map((m) => (
+                  <ManeuverEntryRow
+                    key={`maneuver_${m.id}`}
+                    m={m}
+                    kind="maneuver"
+                    isKnownPrior={priorKnownManeuvers.includes(m.id)}
+                    isSelected={selectedManeuvers.includes(m.id)}
+                    isSwappedIn={swappedManeuver?.addId === m.id}
+                    isFeatPicked={featTargetIds.has(m.id)}
+                    isInspected={resolvedInspected?.id === m.id}
+                    meets={evaluateCandidatePrereqs(m)}
+                    slotsRemaining={maneuverSlots - selectedManeuvers.length}
+                    canAssignToFeat={hasFeatManeuverGrants}
+                    onInspect={() => setInspectedId(m.id)}
+                    onToggle={() => toggleSelection('maneuver', m.id)}
+                  />
+                ))
               )}
             </div>
           </>
         ) : null}
       </div>
 
-      <div className="ui-dnd-wizard-pane">
-        {resolvedInspected ? (
-          <div className="ui-dnd-card">
-            <div className="ui-dnd-card__title">{resolvedInspected.name}</div>
-            <div className="ui-dnd-chip-row">
-              <Badge tone="neutral">{formatDisciplineName(resolvedInspected.discipline)}</Badge>
-              <Badge tone="neutral">{`Level ${resolvedInspected.level}`}</Badge>
-              <Badge tone="neutral">{resolvedInspected.maneuverType.toUpperCase()}</Badge>
-              <Badge tone="neutral">{formatActionLabel(resolvedInspected.actionCost)}</Badge>
-            </div>
-            <p className="ui-dnd-card__sub">{resolvedInspected.description}</p>
-            {resolvedInspected.strikeProfile ? (
-              <div className="ui-dnd-card__sub">
-                {`Strike Effects:${resolvedInspected.strikeProfile.extraDamageDice ? ` +${resolvedInspected.strikeProfile.extraDamageDice} dmg` : ''}${resolvedInspected.strikeProfile.bypassesAllDrAndHardness ? ' • Ignores DR & Hardness' : ''}${resolvedInspected.strikeProfile.onHitHeal ? ` • Heals ally ${resolvedInspected.strikeProfile.onHitHeal.dice ?? resolvedInspected.strikeProfile.onHitHeal.flatBonus}` : ''}${resolvedInspected.strikeProfile.onHitTargetStatus ? ` • Rider: ${resolvedInspected.strikeProfile.onHitTargetStatus.kind.replace(/_/g, ' ')}` : ''}`}
-              </div>
-            ) : null}
-            <div className="ui-dnd-card__sub">
-              {evaluateCandidatePrereqs(resolvedInspected)
-                ? '🟢 Eligible at current Initiator Level & discipline count.'
-                : resolvedInspected.level > maxLearnLvl
-                  ? `🔴 Requires Initiator Level ${resolvedInspected.level * 2 - 1} (current IL ${initiatorLevel}).`
-                  : '🔴 Discipline maneuver prerequisite not yet met.'}
-            </div>
-          </div>
-        ) : null}
-      </div>
+      <ManeuverInspectorPane
+        inspected={resolvedInspected}
+        eligible={resolvedInspected ? evaluateCandidatePrereqs(resolvedInspected) : false}
+        maxLearnLvl={maxLearnLvl}
+        initiatorLevel={initiatorLevel}
+      />
     </div>
-  );
-}
-
-/** Props for `<CharBuilderManeuversStep />`. */
-export interface CharBuilderManeuversStepProps {
-  readonly state: GameState;
-  readonly draft: CharacterCreationDraft;
-  readonly onUpdateDraft: (next: CharacterCreationDraft) => void;
-}
-
-/**
- * Character Creation Maneuvers & Stances step wrapper delegating to `<DnD35eSharedManeuversStep />`.
- */
-export function CharBuilderManeuversStep({
-  state,
-  draft,
-  onUpdateDraft
-}: CharBuilderManeuversStepProps): JSX.Element | null {
-  const sys = getDnD35SystemContent(state.campaign);
-  const playerId = getPlayerEntityId(state);
-  if (!sys || playerId === undefined) return null;
-
-  const cls = sys.classes[draft.classId];
-  const initProf = cls?.initiatorProfile;
-  const hasManeuverFeat = draft.selectedFeats.some((raw) => {
-    const { baseFeatId } = parseParameterizedFeatId(raw);
-    return sys.feats[baseFeatId]?.grantsManeuverSelection !== undefined;
-  });
-  if (!cls || (!initProf && !hasManeuverFeat)) return null;
-
-  const maneuverSlots = initProf ? lookupInitiatorMatrixCount(initProf.maneuversKnownByLevel, 1) : 0;
-  const stanceSlots = initProf ? lookupInitiatorMatrixCount(initProf.stancesKnownByLevel, 1) : 0;
-  const baseCtx = buildCreationDraftPrerequisiteContext(draft, sys, draft.selectedFeats, [], []);
-
-  return (
-    <DnD35eSharedManeuversStep
-      sys={sys}
-      classDef={cls}
-      initiatorLevel={baseCtx.initiatorLevel ?? 1}
-      maneuverSlots={maneuverSlots}
-      stanceSlots={stanceSlots}
-      canSwapManeuver={false}
-      priorKnownManeuvers={[]}
-      priorKnownStances={[]}
-      selectedManeuvers={draft.selectedManeuvers ?? []}
-      selectedStances={draft.selectedStances ?? []}
-      selectedFeats={draft.selectedFeats}
-      onUpdateSelectedFeats={(nextFeats) => onUpdateDraft({ ...draft, selectedFeats: nextFeats })}
-      buildPrereqContext={(accM, accS) =>
-        buildCreationDraftPrerequisiteContext(draft, sys, draft.selectedFeats, accM, accS)
-      }
-      onUpdateSelections={({ selectedManeuvers, selectedStances }) =>
-        onUpdateDraft({
-          ...draft,
-          selectedManeuvers,
-          selectedStances
-        })
-      }
-    />
   );
 }
