@@ -4,7 +4,7 @@ import { resolveEntityDisplayName } from '../core/ecs/ecs_display.ts';
 import { getActiveRuleset } from '../rulesets/registry.ts';
 import { ComponentType, type MovementModes, type PositionComponent } from '../types/components.types.ts';
 import type { TileDefinition } from '../types/campaign/world.ts';
-import type { GameEvent } from '../types/events.types.ts';
+import { GameEventType, type GameEvent } from '../types/events.types.ts';
 import type { GameState } from '../types/game-state.types.ts';
 import { IntentType } from '../types/intents/intent.enum.ts';
 import type { MoveIntent } from '../types/intents/movement.intents.ts';
@@ -433,7 +433,12 @@ export function processMoveIntent(
           nextState = addMessage(nextState, `You swap places with ${companionName}.`, MessageLogCategory.System);
         }
 
-        return { state: nextState, success: true };
+        const swapEvents: ReadonlyArray<GameEvent> = [
+          { type: GameEventType.EntityMoved, entityId, x: placement.anchorX, y: placement.anchorY },
+          { type: GameEventType.EntityMoved, entityId: blockedByEntityId, x: position.x, y: position.y }
+        ];
+
+        return { state: nextState, success: true, events: swapEvents };
       }
 
       if (dialogueComp) {

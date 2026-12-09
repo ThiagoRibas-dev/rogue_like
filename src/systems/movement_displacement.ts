@@ -732,7 +732,11 @@ export function displaceEntityStep(params: {
     { x: anchorX, y: anchorY },
     context
   );
-  const events = buildTileEnteredEvents(nextState, entityId, anchorX, anchorY, resolvedZ).map((evt) =>
+  const tileEvents = buildTileEnteredEvents(nextState, entityId, anchorX, anchorY, resolvedZ);
+  const rawEvents: ReadonlyArray<GameEvent> = anchorMoved
+    ? [{ type: GameEventType.EntityMoved as const, entityId, x: anchorX, y: anchorY }, ...tileEvents]
+    : tileEvents;
+  const events = rawEvents.map((evt) =>
     context.interaction !== undefined ? { ...evt, interaction: context.interaction } : evt
   );
 

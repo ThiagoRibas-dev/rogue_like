@@ -12,6 +12,7 @@ import {
   type FighterComponent,
   type InteractionChain
 } from '../types/components.types.ts';
+import { GameEventType, type EntityHealedEvent } from '../types/events.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { createInteractionChain } from './interaction_provenance.system.ts';
 
@@ -162,6 +163,19 @@ export function applyHealingWithDelayedBuffer(
           }
         ])
       : undefined;
+
+  if (hpRestored > 0) {
+    const healedEvent: EntityHealedEvent = {
+      type: GameEventType.EntityHealed,
+      entityId,
+      amount: hpRestored,
+      ...(interaction !== undefined ? { interaction } : {})
+    };
+    nextState = {
+      ...nextState,
+      events: [...nextState.events, healedEvent]
+    };
+  }
 
   return {
     state: nextState,

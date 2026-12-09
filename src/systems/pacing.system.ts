@@ -1,3 +1,4 @@
+import { MIN_TURNS_BETWEEN_MAJOR_EVENTS } from '../constants/pacing.constants.ts';
 import { ComponentType } from '../types/components.types.ts';
 import type { MemoryComponent } from '../types/components.types.ts';
 import { getComponent, getPlayerEntityId } from '../core/ecs/ecs_core.ts';
@@ -10,7 +11,12 @@ import { UIMode } from '../types/game-state.types.ts';
  */
 export interface PacingEvaluation {
   readonly allowed: boolean;
-  readonly reason?: 'unsafe_context' | 'insufficient_budget' | 'cooldown_active' | 'foreshadowing_missing';
+  readonly reason?:
+    | 'unsafe_context'
+    | 'insufficient_budget'
+    | 'cooldown_active'
+    | 'major_event_cooldown'
+    | 'foreshadowing_missing';
 }
 
 /**
@@ -40,7 +46,7 @@ export function evaluateForeshadowing(state: Readonly<GameState>, requiredTags: 
 }
 
 /**
- * Evaluates whether a trigger can be fired based on safety context, budget, cooldowns, and foreshadowing requirements.
+ * Evaluates whether a trigger can be fired based on safety context, budget, cooldowns, major-event spacing, and foreshadowing requirements.
  *
  * @param state The current read-only game state.
  * @param trigger The trigger definition to evaluate.
@@ -63,7 +69,7 @@ export function evaluatePacing(state: Readonly<GameState>, trigger: TriggerDefin
     }
   }
 
-  // 3. Cooldown Check
+  // 3. Per-Trigger Cooldown Check
   if (trigger.pacing?.cooldownId) {
     const expirationTurn = state.dramaTracker.activeCooldowns[trigger.pacing.cooldownId] || 0;
     if (state.globalTurn < expirationTurn) {
@@ -71,7 +77,16 @@ export function evaluatePacing(state: Readonly<GameState>, trigger: TriggerDefin
     }
   }
 
-  // 4. Foreshadowing Check
+  // 4. Global Major-Event Spacing Check
+  if (trigger.pacing?.isMajorEvent === true || trigger.pacing?.minTurnsSinceMajor !== undefined) {
+    const minGap = trigger.pacing.minTurnsSinceMajor ?? MIN_TURNS_BETWEEN_MAJOR_EVENTS;
+    const lastMajorTurn = state.dramaTracker.lastMajorEventTurn;
+    if (lastMajorTurn > 0 && state.globalTurn - lastMajorTurn < minGap) {
+      return { allowed: false, reason: 'major_event_cooldown' };
+    }
+  }
+
+  // 5. Foreshadowing Check
   if (trigger.foreshadowing?.requiredKnowledgeTags && trigger.foreshadowing.requiredKnowledgeTags.length > 0) {
     const foreshadowingMet = evaluateForeshadowing(state, trigger.foreshadowing.requiredKnowledgeTags);
     if (!foreshadowingMet) {
@@ -97,13 +112,16 @@ export function applyPacingCosts(state: GameState, trigger: TriggerDefinition): 
     nextActiveCooldowns[trigger.pacing.cooldownId] = state.globalTurn + trigger.pacing.cooldownTurns;
   }
 
+  const isMajorEvent =
+    trigger.pacing.isMajorEvent === true || trigger.pacing.minTurnsSinceMajor !== undefined;
+
   return {
     ...state,
     dramaTracker: {
       ...state.dramaTracker,
       globalBudget: state.dramaTracker.globalBudget - (trigger.pacing.dramaCost || 0),
       activeCooldowns: nextActiveCooldowns,
-      lastMajorEventTurn: state.globalTurn
+      lastMajorEventTurn: isMajorEvent ? state.globalTurn : state.dramaTracker.lastMajorEventTurn
     }
   };
 }

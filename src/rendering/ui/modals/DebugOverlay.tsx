@@ -53,6 +53,8 @@ function formatStandardEvent(event: GameEvent): string {
       return `[${event.type}] Entity ${event.entityId} took ${event.amount} dmg`;
     case GameEventType.EntityDied:
       return `[${event.type}] Entity ${event.victimId} died`;
+    case GameEventType.EntityHealed:
+      return `[${event.type}] Entity ${event.entityId} healed ${event.amount} hp`;
     case GameEventType.ItemPickedUp:
       return `[${event.type}] Entity ${event.entityId} picked up ${event.itemId}`;
     case GameEventType.ItemDropped:

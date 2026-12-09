@@ -219,7 +219,13 @@ export function processPickUpIntent(state: GameState, entityId: EntityId, target
       state: addMessage(nextState, `You collect ${formattedAmount} (${itemName}).`, MessageLogCategory.System),
       success: true,
       energyCost: 100,
-      events: []
+      events: [
+        {
+          type: GameEventType.ItemPickedUp,
+          entityId,
+          itemId: itemEntityId
+        }
+      ]
     };
   }
 
@@ -253,7 +259,13 @@ export function processPickUpIntent(state: GameState, entityId: EntityId, target
   }
 
   const clueComp = getComponent(nextState, itemEntityId, ComponentType.Clue) as ClueComponent | undefined;
-  const events: GameEvent[] = [];
+  const events: GameEvent[] = [
+    {
+      type: GameEventType.ItemPickedUp,
+      entityId,
+      itemId: itemEntityId
+    }
+  ];
   if (clueComp) {
     events.push({
       type: GameEventType.ClueDiscovered,
@@ -285,7 +297,7 @@ export function processDropIntent(
   state: GameState,
   entityId: EntityId,
   itemIndex: number
-): { state: GameState; success: boolean } {
+): { state: GameState; success: boolean; events?: readonly GameEvent[] } {
   const pos = getComponent(state, entityId, ComponentType.Position);
   const inventory = getComponent(state, entityId, ComponentType.Inventory);
   if (!pos || !inventory) return { state, success: false };
@@ -322,7 +334,14 @@ export function processDropIntent(
 
   return {
     state: addMessage(nextState, `You drop the ${itemName}.`, MessageLogCategory.System),
-    success: true
+    success: true,
+    events: [
+      {
+        type: GameEventType.ItemDropped,
+        entityId,
+        itemId: itemEntityId
+      }
+    ]
   };
 }
 

@@ -20,6 +20,7 @@ import { getComponent, addComponent, removeEntity, isPlayerEntity } from '../../
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
 import { updateControllerLink } from '../companion_commands.system.ts';
+import { applyHealingWithDelayedBuffer } from '../delayed_damage.system.ts';
 import { processChangeAreaIntent } from '../map.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { applyStatusEffect } from '../status-effect.system.ts';
@@ -184,11 +185,7 @@ export function applyHealAndCureConsequence(
       consequence.ratio !== undefined ? Math.max(0, Math.round(fighter.maxHp * consequence.ratio)) : 0;
     const totalHeal = flatAmount + ratioAmount;
     if (totalHeal > 0) {
-      const nextHp = Math.min(fighter.maxHp, fighter.hp + totalHeal);
-      nextState = addComponent(nextState, targetEntityId, {
-        ...fighter,
-        hp: nextHp
-      });
+      nextState = applyHealingWithDelayedBuffer(nextState, targetEntityId, totalHeal, fighter.maxHp).state;
     }
   }
 

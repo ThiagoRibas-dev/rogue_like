@@ -461,7 +461,9 @@ export const PacingSchema = z.object({
   domain: z.string().optional(),
   cooldownId: z.string().optional(),
   cooldownTurns: z.number().int().positive().optional(),
-  requiresSafeContext: z.boolean().default(false)
+  requiresSafeContext: z.boolean().default(false),
+  isMajorEvent: z.boolean().optional(),
+  minTurnsSinceMajor: z.number().int().nonnegative().optional()
 });
 
 /** Inferred type for trigger pacing settings. */

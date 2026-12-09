@@ -16,19 +16,25 @@
   },
   "trigger_ambush_pacing_test": {
     "id": "trigger_ambush_pacing_test",
-    "eventType": "AreaEntered",
+    "eventType": "WorldEventFired",
     "pacing": {
       "dramaCost": 1000,
-      "globalCooldownTurns": 50,
-      "categoryCooldownTurns": {
-        "combat": 100
-      }
+      "domain": "combat",
+      "cooldownId": "ambush_combat",
+      "cooldownTurns": 100,
+      "isMajorEvent": true,
+      "minTurnsSinceMajor": 50,
+      "requiresSafeContext": true
     },
     "foreshadowing": {
-      "requiredTags": ["foreshadowed_ambush"],
-      "clearTagsOnExecution": true
+      "requiredKnowledgeTags": ["foreshadowed_ambush"]
     },
-    "conditions": [],
+    "conditions": [
+      {
+        "type": "has_fact",
+        "target": "ambush_pacing_armed"
+      }
+    ],
     "consequences": [
       {
         "type": "spawn_entity",
