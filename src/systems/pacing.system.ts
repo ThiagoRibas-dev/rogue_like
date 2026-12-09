@@ -12,11 +12,7 @@ import { UIMode } from '../types/game-state.types.ts';
 export interface PacingEvaluation {
   readonly allowed: boolean;
   readonly reason?:
-    | 'unsafe_context'
-    | 'insufficient_budget'
-    | 'cooldown_active'
-    | 'major_event_cooldown'
-    | 'foreshadowing_missing';
+    'unsafe_context' | 'insufficient_budget' | 'cooldown_active' | 'major_event_cooldown' | 'foreshadowing_missing';
 }
 
 /**
@@ -112,8 +108,7 @@ export function applyPacingCosts(state: GameState, trigger: TriggerDefinition): 
     nextActiveCooldowns[trigger.pacing.cooldownId] = state.globalTurn + trigger.pacing.cooldownTurns;
   }
 
-  const isMajorEvent =
-    trigger.pacing.isMajorEvent === true || trigger.pacing.minTurnsSinceMajor !== undefined;
+  const isMajorEvent = trigger.pacing.isMajorEvent === true || trigger.pacing.minTurnsSinceMajor !== undefined;
 
   return {
     ...state,
