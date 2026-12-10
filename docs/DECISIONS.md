@@ -1001,6 +1001,39 @@ This document records architectural decisions whose rationale is **non-obvious o
 
 ---
 
+### Documentation Strategy: Two Master Documents with Shared Cadence Spec (2025)
+
+- **Decision**: Adopted a two-master-document strategy for high-level architecture documentation:
+  1. **`ARCHITECTURE.md`** — Engineering reference (how the engine works, implementation patterns, subsystem inventory, extension points, turn lifecycle)
+  2. **`EMERGENT_SYSTEMS_INTERACTION.md`** — Gameplay/design reference (how systems couple to produce emergence, interaction graph, multi-hop chains, event catalog)
+  3. **`SIMULATION_CADENCE.md`** — Single canonical specification for the three-tier simulation cadence (referenced by both master docs)
+- **Rationale**: The codebase had outpaced its documentation. Both ARCHITECTURE.md and EMERGENT_SYSTEMS_INTERACTION.md had overlapping cadence descriptions and shared a blind spot (~15 implemented subsystems documented in neither). Rather than creating 15+ subsystem mirror docs (maintenance burden), we:
+  - Extracted the cadence spec to a single shared file
+  - Added a **Console Subsystems Inventory** table to ARCHITECTURE.md (every file in `src/systems/` — all 147 top-level and subdirectory modules — with purpose, backbone, components, constants)
+  - Added an **Extension Points Registry** (all `registerX` functions + declarative JSON schemas)
+  - Added a **Turn Lifecycle Phase Catalog** (canonical phases from `lifecycle.system.ts`)
+  - Added a **Cross-Reference Index** linking to EMERGENT.md
+  - Added an **Interaction Graph → ARCHITECTURE.md Cross-Reference** to EMERGENT.md
+  - Added an **Event Type Catalog** (all `GameEventType` values with emitters/consumers/payloads)
+  - Added **ARCHITECTURE.md reference column** to the Direct Coupling Matrix
+- **Verification**: Four CI-ready freshness checks ensure the new tables stay in sync with code:
+  1. Every file in `src/systems/` appears in ARCHITECTURE.md Subsystems Inventory (and every documented path exists on disk)
+  2. Every genuine `registerX` function appears in ARCHITECTURE.md Extension Points Registry
+  3. Every `GameEventType` appears in EMERGENT.md Event Type Catalog
+  4. Zero cadence logic in master docs — only references to `SIMULATION_CADENCE.md`
+
+- **Audit (2025)**: A post-update audit against source found and fixed 16 defects across the four documents — two duplicate section-number collisions (§4.5 and the pre-existing §8.3), an inherited wrong rivalry interval (`% 50` vs. the actual `% 25`), an Event Type Catalog missing 19 of 47 enum members with 5 inaccurate payload descriptions, an Extension Points Registry missing the `registerRuleset`/`registerCartridgeUI` cartridge entry points, and a Subsystems Inventory missing 21 subdirectory modules (including all of `physics/`). All four freshness checks now pass with zero missing, zero phantom, and zero unresolved cross-references.
+
+### Emergence Validity Standard: The Author-Independence Test (2025)
+
+- **Decision**: `EMERGENT_SYSTEMS_INTERACTION.md` now opens its design sections with a four-condition test for whether a coupling counts as genuinely emergent — **C1 author independence** (no author declared the connection), **C2 indirection** (systems couple through a shared substrate rather than calling each other), **C3 unexpected composition**, **C4 local coherence**. C1 is the measurable gate.
+- **Measured result**: the authored-consequence surface is effectively empty — **9 `TriggerDefinition`s across all five shipped campaigns**, all one-condition/one-consequence demo or `fail_safe_*` regression scaffolding, with the full `pacing` / `foreshadowing` / `fallbackConsequences` / `TriggerTemplateSchema` machinery implemented but unused. Every cross-system consequence in the running game is therefore engine-generic, placing the architecture in the *Dwarf Fortress* regime (no authored plot protection).
+- **Rationale**: "Coupling" and "emergence" were being conflated. The previous documentation listed *direct call-site* contracts and *mechanism traces* as evidence of emergent gameplay, which cannot distinguish a live capability from a dormant one. The test makes the distinction explicit and re-measurable, and lets the doc annotate dormant machinery (e.g. the `pacing.system.ts` / `trigger.system.ts` rows) instead of implying it is live.
+- **Durable consequence**: any future change that **authors content into `TriggerDefinition`s will begin eroding the C1 surface**. That tradeoff should be an explicit decision, not an accident of adding a quest. The benchmark section of the doc, and the ranked gap list that follows it, exist to make the cost legible.
+- **Also adopted**: `EMERGENT_SYSTEMS_INTERACTION.md` now carries a cross-game benchmark (*Dwarf Fortress* folklore tested precondition-by-precondition against source) and a shortlist of emergent behaviors this architecture specifically enables that *Dwarf Fortress* cannot, since its primitives differ. These are design arguments, not engineering descriptions, and are marked with honest reachability (`Ready` / `Content` / `Primitive`).
+
+---
+
 ### Cartridge Combat, Action-Economy, Unified Maneuver Picker & Companion/Command Spine (Phase 61, Milestone 220)
 
 - **Decision 25: Declarative Action/Attack/Rider Spine, Unified `DnD35eSharedManeuversStep` Feat Picker (`grantsManeuverSelection`), Multiclass Initiator Level & Tier-3 Command/Leadership/Familiar JSON Unification (`action_economy.ts`, `attack_roll.ts`, `charge_resolver.ts`, `combat_exchange_pipeline.ts`, `initiator.ts`, `DnD35eSharedManeuversStep.tsx`, `command_authority.ts`, `companions.ts`, `leadership_resolver.ts`, `handle_animal_resolver.ts`, `ride_mount_resolver.ts`)**:

@@ -141,11 +141,34 @@ Turn management uses `ROT.Scheduler.Action` (wrapped in `src/core/scheduler.ts`)
 - **Cooperative Frame-Budgeted Scheduler (`src/core/scheduler.ts`)**: Slices turn execution against a 4ms budget (`FRAME_BUDGET_MS = 4` measured with `performance.now()`). If a turn storm or multi-actor AI turn exceeds 4ms, the scheduler yields control back to the browser event loop via `setTimeout(..., 0)` while holding `isTurnProcessing = true` and `engine.lock()`. This guarantees the browser can present frames at 60Hz without input interleaving or re-entrant state corruption.
 - **Bounded RTwP Frame Drain & Area-Transition Integrity**: In Real-Time with Pause mode, `rtwpLoop()` accumulates delta time between animation frames and drains turns in bounded sub-steps (`MAX_RTWP_DRAIN_ITERATIONS = 10`, `FRAME_BUDGET_MS = 4`, `MAX_ACCUMULATED_RTWP_TIME = 1000ms`). When changing floors/areas in RTwP mode (`src/systems/map.system.ts`), the engine invokes `resetSchedulerActors()` rather than `clearScheduler()` so stale floor actors are flushed without locking the engine or cancelling the active `requestAnimationFrame` ticker.
 - **Unified Actor Lifecycle Windows (`src/systems/lifecycle.system.ts`)**: Player and AI turns share canonical Console lifecycle hooks (`runActorTurnStart`, `runActorMovementStep`, `resolveActorActionEnergyCost`), resetting per-round Console triggered reaction quotas and delegating optional ruleset turn/step/action-budget hooks through `RulesetContract` (`onActorTurnStart`, `onActorMovementStep`, `resolveActionEnergyCost`).
+
+#### Turn Lifecycle Phase Catalog
+
+Canonical phase ordering contracts from `src/systems/lifecycle.system.ts` (`TURN_WINDOW_START_PHASES`, `TURN_WINDOW_END_PHASES`):
+
+**Turn Start** (`runActorTurnStart`):
+1. `reset_actor_turn_window` — `ActorComponent.actedThisTurn = false`, `movementInProgress = false`, `energySpentThisTurn = 0`
+2. `tick_statuses_and_vitality` — `processStatusEffectsTick`, `processNaturalHealingAndBleedTick`, `processDyingAndStabilizationTick`, `processActorBreathTick`, `processActorLightEmittersTick`, `tickAIAlertnessDecay`, `tickDisguiseSuspicionDecay`
+3. `stabilize_state` — `resolveStateStabilization` (damage → reputation → death → triggers)
+4. `init_decks_and_delayed_buffer` — `ensureActorDecksInitialized`, `markDelayedBufferTurnStart`
+5. `reset_reactions_and_cooldowns` — `resetTriggeredReactionsForNewRound`, AI cooldown tick
+6. `advance_world_cadence_if_player` — (player only) `tickControllerLinksAndOverlays`, `processCrossingsTick`, `tickCorpseDecay`, `processTier2LocalCadence(true)`, `processTier3GlobalCadence(true)`, `applyElapsedWorldHours`, `processLedgerSystem(true)`
+7. `ruleset_on_actor_turn_start` — `RulesetContract.onActorTurnStart`
+
+**Turn End** (`runActorTurnEnd`):
+1. `advance_tactical_decks` — `advanceTacticalDecksAtTurnEnd`
+2. `drain_delayed_damage_buffer` — `drainDelayedDamageBufferAtTurnEnd` → `DamageComponent` with `CONSOLE_DAMAGE_TAG.DelayedBufferDrain`
+3. `ruleset_on_actor_turn_end` — `RulesetContract.onActorTurnEnd`
+4. `evaluate_player_end_conditions` — (player only) `evaluateActorAmbitions`, `evaluateCampaignEndConditions`
+5. `clear_actor_turn_window` — `ActorComponent.actedThisTurn = false`, `movementInProgress = false`, clear `activeTurnEntityId`
+
+**Movement Step** (`runActorMovementStep`):
+1. `mark_movement_in_progress` — `ActorComponent.movementInProgress = true` (if not forced/teleport)
+2. `sync_anchored_fields` — `syncAnchoredFieldsForEntity`
+3. `process_traps` — `processTraps` at destination
+4. `ruleset_on_actor_movement_step` — `RulesetContract.onActorMovementStep`
 - **Event-Cursor State Stabilization (`src/core/state_stabilizer.ts`)**: Iterative stabilization loops advance a strict `processedEventIndex` cursor into `processGlobalTriggers(nextState, processedEventIndex)` so every emitted event is evaluated at most once across cascading reaction/trigger chains without runaway trigger recursion.
-- **Tiered World Simulation Cadence (`src/core/simulation_cadence.ts`)**: Rather than ticking heavy narrative and macro systems on every actor turn sub-step, world simulation is partitioned across three hierarchical cadences:
-  - **Tier 1 (Micro / Immediate)**: Runs every actor turn in the active area: FOV calculation, movement, combat resolution, reactions, anchored spatial fields (`processFieldsTick`), and immediate triggers.
-  - **Tier 2 (Local Narrative)**: Ticks every 10 turns (`LOCAL_NARRATIVE_TICK_INTERVAL = 10`): updates local NPC thought bubbles, decrements dramatic delay counters, decays recent rumors, and cleans expired temporary memories.
-  - **Tier 3 (Macro / Global)**: Executes on coarse intervals: Nemesis & Rivalry hierarchy power struggles (`RIVALRY_TICK_INTERVAL = 25`), Villain Schemes and Phase Block progression (`SCHEME_TICK_INTERVAL = 50`), and Global World Events & Faction Schisms (`WORLD_EVENT_TICK_INTERVAL = 100`).
+- **Tiered World Simulation Cadence (`src/core/simulation_cadence.ts`)**: Rather than ticking heavy narrative and macro systems on every actor turn sub-step, world simulation is partitioned across three hierarchical cadences. See [`SIMULATION_CADENCE.md`](./SIMULATION_CADENCE.md) for the canonical specification.
 
 ### 4.3 Intent → Action → Event Pipeline
 
@@ -153,11 +176,48 @@ All interactions flow through pure data `Intents` pushed into command queues, re
 
 Entity interactions funnel through a unified `ApplyIntent` carrying a `verb` (covering world verbs like `apply`, `throw`, `kick`, `open`, `close`, `lock`, `unlock`, `zap`, ruleset skill verbs like `search`, `disarm`, `heal`, `persuade`, `intimidate`, `feint`, and companion command verbs like `command`, `order_attack`, `order_defend`, `order_follow`, `order_hold`, `order_target`), optional `toolEntityId`, and a polymorphic target.
 
-### 4.4 Determinism & RNG
+---
+
+### 4.4 Extension Points Registry
+
+The following table lists all runtime extension points (registration functions and declarative JSON schemas) that allow cartridges, mods, or editor tools to inject custom behavior without modifying engine code.
+
+**Runtime Registration Functions** (programmatic — called from cartridge/mod bootstrap):
+
+| Extension Point | Registration Function | File | Callback Signature | Use Case |
+|-----------------|-----------------------|------|-------------------|----------|
+| Ruleset Cartridge | `registerRuleset(contract)` | `src/rulesets/registry.ts` | `(contract: RulesetContract) => void` | Register a Tier 2 ruleset cartridge (combat, level-up, lifecycle hooks) |
+| Cartridge UI | `registerCartridgeUI(uiDef)` | `src/rendering/ui/cartridge_ui_registry.ts` | `(uiDef: CartridgeUIDefinition) => void` | Register cartridge-owned UI panels/dock commands without Console branching on `rulesetId` |
+| AI Behavior | `registerAIBehaviorHandler(behaviorId, executor)` | `src/systems/ai.system.ts` | `(behaviorId: string, executor: AIBehaviorFn) => void` | Custom AI behaviors (e.g., unique monster tactics) |
+| Utility Consideration | `registerUtilityConsiderationEvaluator(kindId, fn)` | `src/systems/ai.system.ts` | `(kindId: string, fn: UtilityConsiderationEvaluatorFn) => void` | Custom utility AI inputs (e.g., `my_custom_metric`) |
+| Need Recovery Driver | `registerNeedRecoveryDriver(driverId, fn)` | `src/systems/psychology/needs.system.ts` | `(driverId: string, fn: NeedRecoveryDriverFn) => void` | Custom need mechanics (e.g., mana regeneration from meditation) |
+| Trigger Predicate | `registerTriggerPredicateHandler(predicateKey, fn)` | `src/systems/trigger.system.ts` | `(predicateKey: string, fn: CustomPredicateHandler) => void` | Custom `WHEN/IF` conditions (e.g., `player_has_artifact`) |
+| Trigger Consequence | `registerTriggerConsequenceHandler(actionType, fn)` | `src/systems/trigger/consequence_executor.ts` | `(actionType: string, fn: CustomConsequenceHandler) => void` | Custom `THEN` actions (e.g., `grant_unique_trait`) |
+| Investigation Extractor | `registerInvestigationEventExtractor(eventType, extractor)` | `src/systems/investigation.system.ts` | `(eventType: string, extractor: InvestigationEventExtractor) => () => void` | Custom clue extraction from any event type |
+| Map Invalidation Listener | `registerMapInvalidationListener(listener)` | `src/map/map_invalidation.ts` | `(listener: MapInvalidationListener) => () => void` | React to terrain mutation (e.g., re-bake derived navigation) |
+| Derived World Cache Clearer | `registerDerivedWorldCacheClearer(clearer)` | `src/core/cache_invalidation.ts` | `(clearer: ExposureCacheClearer) => () => void` | Evict cartridge-owned derived caches on world invalidation |
+| Material Palette Registration | `registerMaterialInPalette(palette, materialId)` | `src/map/material_palette.ts` | `(palette: Readonly<MaterialPaletteRegistry>, materialId: string) => { palette, index, alreadyRegistered }` | Add a physical material to the SoA material plane |
+
+**Declarative JSON Schemas** (data-driven — no code change required):
+
+| Extension Point | Declaration | File | Schema | Use Case |
+|-----------------|-------------|------|--------|----------|
+| Thought Definition | Declarative: `campaign.rules.psychology.thoughtDefinitions[slotKey]` | `src/systems/psychology/thoughts.system.ts` | JSON: `{ thoughtId, summaryTemplate, moodDelta, stressDelta?, durationTurns?, maxStacks? }` | Custom thought slots (e.g., `witnessed_ritual`) |
+| Mental Break Kind | Declarative: `campaign.mentalBreakKinds[id]` | `src/systems/psychology/thoughts.system.ts` | JSON: `{ label, category, durationTurns, aiOverrideBehavior?, aggroRadiusOverride?, hpThresholdOverride?, grantedTags? }` | Custom mental breaks (e.g., `possession`) |
+| Inspiration Kind | Declarative: `campaign.inspirationKinds[id]` | `src/systems/psychology/thoughts.system.ts` | JSON: `{ label, category, durationTurns, workRateMultiplier, grantedTags? }` | Custom inspirations (e.g., `divine_favor`) |
+| Deed Reaction Rule | Declarative: `MemoryComponent.deedReactionRules` / entity template `deedReactionRules` / `LawProfile.deedReactionRules` | `src/systems/reputation.system.ts` | JSON: `{ id, label, deedTags[], effectTags?, targetTags?, fameDelta?, infamyDelta?, opinionDelta?, axisDeltas?, addsPersonalGrudge?, barkTexts? }` | Personalized witness responses to deed tags |
+| Value Tag Binding | Declarative: `campaign.rules.psychology.valueTagBindings[valueKey] = tag[]` | `src/systems/reputation.system.ts` | JSON: `{ "courage": ["deed:bravery"], "greed": ["deed:theft"] }` | Core value ↔ deed tag mapping for `CoreValueViolated` |
+| Settlement Category | Declarative: `campaign.settlementCategories[id]` | `src/systems/macro/settlement_registry.ts` | JSON: `{ id, label, demographicProfileId?, spawnWeights?, buildingTemplates? }` | Macro site archetypes (e.g., `mining_outpost`) |
+| Demographic Profile | Declarative: `campaign.demographicProfiles[id]` | `src/systems/macro/settlement_registry.ts` | JSON: `{ id, label, raceDistribution?, classDistribution?, stageTableId? }` | Population composition for macro sites |
+| Stage Table | Declarative: `campaign.stageTables[id]` | `src/systems/macro/settlement_registry.ts` | JSON: `{ id, stages: [{ stageId, minAgeDays?, minAgeYears?, isJuvenile?, canReproduce?, mortalityEnabled? }] }` | Age-structured population lifecycle |
+
+---
+
+### 4.5 Determinism & RNG
 
 A single seeded `ROT.RNG` instance is exported from `src/core/rng.ts`. All Ring 0/1 gameplay randomness (map generation, combat rolls, AI choices, physics) must use this instance to guarantee deterministic replay given the same seed and input sequence. Off-thread Ring 2 macro-world ticks and multi-century Legends synthesis (`src/map/worldgen_continent.ts`, `src/systems/macro/`, `src/worker/world_sim.worker.ts`) use an isolated Mulberry32 PRNG (`createMacroRng(seed, salt)`) so asynchronous macro ticks never perturb `src/core/rng.ts` state.
 
-### 4.5 Save & Persistence
+### 4.6 Save & Persistence
 
 - **State Serialization & Persistence Service**: The immutable `GameState` contains all active data, making serialization to JSON for `localStorage` via `src/core/save.ts` trivial. Persistence is decoupled from inner turn loops via `src/core/persistence_service.ts`: continuous gameplay updates debounce saves (500ms) to avoid stalling frame rates, while transactional checkpoints trigger synchronously on turn completion, game over, RTwP pause/mode switches, area transitions, and `window.beforeunload` flush. Transient visual effect expirations bypass autosaves entirely to prevent redundant I/O churn.
 - **Inactive Areas**: Non-active areas are stored in a compressed/serialized format within `GameState` and swapped into active ECS arrays upon transitions, keeping active queries lightweight.
@@ -165,7 +225,7 @@ A single seeded `ROT.RNG` instance is exported from `src/core/rng.ts`. All Ring 
 - **Authoring Continuum (Static, Blueprint, Dynamic Primitives)**: Campaign data structures are categorized into three levels: **Static** data (directly painted tiles, hand-authored dialogues, factions), **Parameterized Blueprints** (spawn pools, quest templates, procedurally generated areas), and **Dynamic Primitives** (trigger templates, reactions, traits). The Campaign Editor provides visual headers, reference suffixes, and a **Bake** controller to resolve procedural blueprints (like generated maps and tokens) into hand-editable static data. The Campaign Validator mock-compiles dynamic templates using context-aware variable bindings (mapping names to type-appropriate dummy variables or existing entity/item IDs) to run strict schema and integrity checks.
 - **JSON Patch Caveat**: JSON Patches (RFC 6902) work for editor change tracking, but gameplay turn-rewinding requires checkpointing `src/core/rng.ts` state alongside delta patches, otherwise future random results desync.
 
-### 4.6 Campaign Data Dependency Tree
+### 4.7 Campaign Data Dependency Tree
 
 To guide campaign authors and prevent reference errors, the Campaign Editor UI follows a strict left-to-right/top-to-bottom layout order derived from data dependencies. A campaign record must exist in the database (downstream node) before other records (upstream nodes) can select or reference its string ID.
 
@@ -263,7 +323,7 @@ graph TD
 
 This tree is directly mapped in `editor_config.ts`'s `VIEW_GROUPS` layout, guiding the designer from left to right along the Activity Bar.
 
-### 4.7 Web Worker Offload & Background Simulation (`src/worker/`)
+### 4.8 Web Worker Offload & Background Simulation (`src/worker/`)
 
 Computationally intensive operations and persistent Ring 2 background worlds are offloaded to dedicated Web Workers:
 
@@ -272,7 +332,7 @@ Computationally intensive operations and persistent Ring 2 background worlds are
 - **Serializable JSON DTO Boundary (`src/worker/worker.types.ts`)**: All worker requests and responses use pure JSON-serializable DTOs or zero-copy transferable `ArrayBuffer` payloads (with `Set<string>` fields flattened to arrays).
 - **Non-Blocking Progress Streaming**: Workers emit `WorkerProgressPayload` messages during execution, updating the Preact `LoadingOverlay` (`LoadingOverlay.tsx`) at native frame rates.
 
-### 4.8 Performance Telemetry & Hot-Path Memoization Invariants (`src/core/performance.ts`)
+### 4.9 Performance Telemetry & Hot-Path Memoization Invariants (`src/core/performance.ts`)
 
 To prevent frame budget overruns ($>16.6\text{ms}$ render or $>4\text{ms}$ turn slice) and diagnose systemic bottlenecks across 750+ JSON definitions and multi-actor turn cascades:
 
@@ -318,6 +378,163 @@ The game world spans both discrete "Areas" (dungeons, static hubs, multi-Z tower
 - **Dynamic Content**: Enemy templates and features are scaled using trait costs and sub-biome tags, making procedural rooms feel authored.
 - **Scheme Mutability**: Villain schemes can mutate Director parameters (adding encounters, shifting budgets) before generation, providing macro-level world consequences.
 - **Hot Path Dijkstra Mapping**: Computes the shortest path from the player's starting coordinate to all exits/portals in the area using `ROT.Path.Dijkstra`. This path is expanded by a configurable/heuristic radius thickness (the "hot path") where major monsters (`protein`) and hazards/traps (`side`) are preferentially spawned to ensure pacing and danger along critical paths, while fodder (`appetizer`) and loot (`dessert`) scatter uniformly to encourage exploration.
+
+---
+
+### 5.4 Console Subsystems Inventory
+
+The following table inventories **every** file in `src/systems/` (all 147 modules, grouped by top-level file vs. subdirectory module). This is a discoverability index — not a deep dive. Each row links the system file to its primary coupling backbone(s), key component types, and key constants file.
+
+| System File | Purpose (1 line) | Primary Backbone(s) | Key Component(s) | Key Constants |
+|-------------|------------------|---------------------|------------------|---------------|
+| `ai.system.ts` | Composable AI behavior pipeline (hunt, flee, wander, spell, ranged, follow, labor, routine) with utility scoring | Event Ledger, Social/Psychological | `AIComponent`, `MemoryComponent`, `NeedsComponent`, `ScheduleComponent` | `schedule.constants.ts` |
+| `apply.system.ts` | Unified `ApplyIntent` verb resolution (`apply`, `throw`, `kick`, `open`, `close`, `lock`, `unlock`, `zap`, skill verbs) | Event Ledger, Physical | `DamageComponent`, `FieldComponent`, `TagsComponent` | `protocol_keys.constants.ts` |
+| `breath.system.ts` | Breath/submersion tracking (`BreathComponent`), suffocation damage in water/gas | Physical, Social/Psychological | `BreathComponent`, `FieldComponent` | `world_chunk.constants.ts` |
+| `chronicle.system.ts` | `ChronicleComponent` management (PIS, scars, core memories, event excerpts), entity promotion | Social/Psychological, Event Ledger | `ChronicleComponent`, `IdentityComponent`, `MemoryComponent` | `personality.constants.ts` |
+| `combat.system.ts` | Ruleset-delegated melee exchanges, damage mitigation, XP awards via `RulesetContract` | Event Ledger, Physical | `FighterComponent`, `DamageComponent`, `TacticalDoctrineComponent` | `protocol_keys.constants.ts` |
+| `companion_commands.system.ts` | Player companion order verbs (`command`, `order_attack`, `order_follow`, etc.), stance management | Social/Psychological, Event Ledger | `ControllerLinkComponent`, `AIComponent` | `protocol_keys.constants.ts` |
+| `construction.system.ts` | `ConstructionSiteComponent` multi-turn builds, recipe validation, `tickTimedTerrainReverts` | Physical, Event Ledger | `ConstructionSiteComponent`, `TagsComponent` | `world_chunk.constants.ts` |
+| `corpse.system.ts` | Corpse spawning, decay ticking, lootable remains | Physical, Event Ledger | `CorpseComponent`, `TagsComponent` | `lifecycle.constants.ts` |
+| `crime.system.ts` | `LawProfileComponent`, crime bounties, alias linking, jurisdictional resolution | Social/Psychological, Event Ledger | `LawProfileComponent`, `IdentityMaskComponent`, `MemoryComponent` | `social.constants.ts` |
+| `crossing.system.ts` | Zone/area boundary crossing detection, `processCrossingsTick` on turn start | Physical, Event Ledger | `TagsComponent`, `PositionComponent` | `world_chunk.constants.ts` |
+| `currency.system.ts` | Multi-denomination currency, coin decomposition, entity balance tracking | Social/Psychological | `CurrencyComponent`, `ItemComponent` | `currency.constants.ts` |
+| `damage.system.ts` | Aggregates `DamageComponent` → HP loss, on-hit effects, floating text, `DeathComponent` attachment | Event Ledger, Physical | `DamageComponent`, `FighterComponent`, `StatusEffectsComponent` | `pacing.constants.ts` |
+| `death.system.ts` | Death messages, XP, drops, cleanup, `EntityDied`/`NemesisVacancy`/`SchemeNodeDisrupted` events | Event Ledger, Social/Psychological | `DeathComponent`, `NemesisComponent`, `SchemeComponent`, `ChronicleComponent` | `ending.constants.ts`, `nemesis.constants.ts` |
+| `deceased_archive.system.ts` | Soul archival, death disposition, reconstructable snapshots for resurrection | Social/Psychological, Event Ledger | `ChronicleComponent`, `MemoryComponent` | `lifecycle.constants.ts` |
+| `delayed_damage.system.ts` | `DelayedDamageBufferComponent` per-turn drain with `InteractionChain` provenance | Event Ledger, Physical | `DelayedDamageBufferComponent`, `DamageComponent` | `protocol_keys.constants.ts` |
+| `dialogue.system.ts` | Dialogue tree execution, conditional gating via `MemoryComponent`, trigger dispatch | Social/Psychological, Event Ledger | `DialogueComponent`, `MemoryComponent` | `social.constants.ts` |
+| `disguise.system.ts` | `IdentityMaskComponent` suspicion tracking, decay, alias bounty isolation | Social/Psychological, Event Ledger | `IdentityMaskComponent`, `MemoryComponent`, `FactionComponent` | `social.constants.ts` |
+| `durability.system.ts` | Item durability tracking, breakage, repair | Physical | `DurabilityComponent`, `ItemComponent` | `durability.constants.ts` |
+| `effects.system.ts` | `EffectComponent` application, stat modifiers, duration tracking, `StatModifier` resolution | Event Ledger, Physical, Social/Psychological | `EffectComponent`, `StatModifier` | `modifiers.constants.ts` |
+| `environment_tags.ts` | Area/entity tag projection, semantic tag queries for conditional effects | Physical, Social/Psychological | `TagsComponent`, `FieldComponent` | `protocol_keys.constants.ts` |
+| `feedback.system.ts` | Floating combat text, barks, message log categorization | Event Ledger | `MessageLogComponent` | `ui.constants.ts` |
+| `field.system.ts` | `FieldComponent` anchored/stationary zones (fire, smoke, silence), `spawnField`, `syncAnchoredFieldsForEntity` | Physical, Event Ledger | `FieldComponent`, `PositionComponent` | `field.constants.ts` |
+| `gossip.system.ts` | Rumor propagation queue, NPC `rumorPool` delivery, `DEED_GOSSIP_RUMOR_RULE_ID` | Social/Psychological, Event Ledger | `MemoryComponent`, `PendingRumorPropagation` | `knowledge.constants.ts`, `social.constants.ts` |
+| `gravity.system.ts` | Falling physics, `GravityComponent`, pit traps | Physical | `GravityComponent`, `PositionComponent` | `world_chunk.constants.ts` |
+| `healing.system.ts` | Natural healing, bleed ticks, `processNaturalHealingAndBleedTick` | Physical, Event Ledger | `FighterComponent`, `DamageComponent` | `healing.constants.ts` |
+| `hunger.system.ts` | `HungerComponent` satiation/nutrition, separate from `NeedsComponent` | Physical, Social/Psychological | `HungerComponent`, `NeedsComponent` | `hunger.constants.ts` |
+| `inspect.system.ts` | Entity inspection UI data projection, component introspection | Event Ledger | (read-only projection) | `ui.constants.ts` |
+| `intent.system.ts` | Intent queue management, player input mapping, `InputQueue` | Event Ledger | `Intent` queue | `input_queue.constants.ts` |
+| `interaction_provenance.system.ts` | `InteractionChain` provenance tracking for damage/effects/fields | Event Ledger, Physical | `InteractionChain`, `DamageComponent` | `protocol_keys.constants.ts` |
+| `invariant_track.system.ts` | `InvariantTrackComponent` vow/oath/taboo progress tracking | Social/Psychological, Event Ledger | `InvariantTrackComponent`, `MemoryComponent` | `social.constants.ts` |
+| `inventory.system.ts` | Pickup/drop/equip/unequip, `InventoryComponent`/`EquipmentComponent` management | Physical, Social/Psychological | `InventoryComponent`, `EquipmentComponent`, `ItemComponent` | `protocol_keys.constants.ts` |
+| `investigation.system.ts` | Player investigation board, clue/scheme/agreement extraction, `ClueDiscovered` events | Social/Psychological, Event Ledger | `MemoryComponent`, `GameState.investigation` | `investigation.constants.ts` |
+| `knowledge.system.ts` | NPC knowledge propagation, `processKnowledgePropagationEvents`, `tickPendingKnowledge` | Social/Psychological, Event Ledger | `MemoryComponent`, `PendingKnowledgePropagation` | `knowledge.constants.ts` |
+| `language.system.ts` | Language proficiency, translation, communication barriers | Social/Psychological | `LanguageComponent`, `MemoryComponent` | `social.constants.ts` |
+| `ledger.system.ts` | Historical event ledger (`historicalLedger`), `processLedgerSystem` | Event Ledger | `GameState.historicalLedger` | `pacing.constants.ts` |
+| `ledger_queries.ts` | Historical ledger query helpers (filter by type, area, entity, turn range) | Event Ledger | `GameState.historicalLedger` | `pacing.constants.ts` |
+| `lifecycle.system.ts` | Turn-start/end/movement-step windows, `runActorTurnStart`, `runActorTurnEnd`, `runActorMovementStep` | All three | `ActorComponent`, `AIComponent`, `TacticalDoctrineComponent` | `scheduler.constants.ts`, `protocol_keys.constants.ts` |
+| `light_emitter.system.ts` | `LightEmitterComponent` dynamic lighting, FOV integration | Physical | `LightEmitterComponent`, `PositionComponent` | `display.constants.ts` |
+| `map.system.ts` | Area transitions, chunk streaming, `updateStreamingWorldWindow`, FOV updates | Physical, Event Ledger | `PositionComponent`, `TagsComponent` | `world_chunk.constants.ts` |
+| `message.system.ts` | Message log (`addMessage`), categories, formatting | Event Ledger | `MessageLogComponent` | `ui.constants.ts` |
+| `movement.system.ts` | Movement intent resolution, displacement, `runActorMovementStep` integration | Physical, Event Ledger | `PositionComponent`, `ActorComponent` | `protocol_keys.constants.ts` |
+| `movement_cost.ts` | Tile movement cost calculation, terrain modifiers | Physical | `PositionComponent`, `TagsComponent` | `world_chunk.constants.ts` |
+| `movement_displacement.ts` | Forced displacement (knockback, pull, teleport), `DisplacementContext` | Physical, Event Ledger | `PositionComponent`, `ActorComponent` | `protocol_keys.constants.ts` |
+| `movement_footprint.ts` | Multi-tile entity footprint, collision bounds | Physical | `PositionComponent`, `TagsComponent` | `world_chunk.constants.ts` |
+| `nemesis.system.ts` | Nemesis hierarchy entry point, `processNemesisSystem`, cheat death, barks | Social/Psychological, Event Ledger | `NemesisComponent`, `ChronicleComponent` | `nemesis.constants.ts` |
+| `pacing.system.ts` | Drama budget, cooldowns, foreshadowing evaluation, `evaluatePacing`/`applyPacingCosts` | Event Ledger, Social/Psychological | `DramaTracker`, `MemoryComponent` | `pacing.constants.ts` |
+| `personality.system.ts` | Stress accumulation, thought generation, core memory promotion, facet mutation | Social/Psychological, Event Ledger | `MemoryComponent`, `ChronicleComponent` | `personality.constants.ts` |
+| `point_allocation.system.ts` | Character creation point buy, attribute allocation | Social/Psychological | `FighterComponent`, `MemoryComponent` | `protocol_keys.constants.ts` |
+| `procedural-quest.system.ts` | Procedural quest generation from templates, objective tracking | Social/Psychological, Event Ledger | `QuestLogComponent`, `MemoryComponent` | `quest.constants.ts` |
+| `projectile.system.ts` | Ballistic projectiles, collision, `ProjectileComponent` trajectory | Physical, Event Ledger | `ProjectileComponent`, `DamageComponent`, `FieldComponent` | `protocol_keys.constants.ts` |
+| `quest.system.ts` | Quest log management, `processQuestEvent`, objective completion | Social/Psychological, Event Ledger | `QuestLogComponent`, `MemoryComponent` | `quest.constants.ts` |
+| `reaction.system.ts` | Data-driven reactions (`reactions.json`), tag/verb matching, trigger dispatch | Event Ledger, Physical, Social/Psychological | `ReactionComponent`, `TagsComponent` | `protocol_keys.constants.ts` |
+| `religion.system.ts` | `ReligionComponent` deity favor/piety, taboo/virtue deed evaluation | Social/Psychological, Event Ledger | `ReligionComponent`, `MemoryComponent` | `social.constants.ts` |
+| `reputation.system.ts` | Unified deed evaluation (`evaluateWitnessedDeed`), standing, grudges, fame/infamy, secrets | Social/Psychological, Event Ledger | `MemoryComponent`, `FactionComponent`, `IdentityMaskComponent` | `reputation.constants.ts`, `social.constants.ts` |
+| `rest.system.ts` | Rest action, sleep recovery, `ScheduleActivityKind.Sleep` integration | Physical, Social/Psychological | `NeedsComponent`, `ScheduleComponent` | `schedule.constants.ts` |
+| `rivalry.system.ts` | Rivalry hierarchy, `processRivalries`, duel/betrayal scheduling | Social/Psychological, Event Ledger | `RivalryComponent`, `NemesisComponent`, `ChronicleComponent` | `nemesis.constants.ts` |
+| `schedule.system.ts` | `ScheduleComponent` blocks, activity resolution, `resolveActiveScheduleBlock` | Social/Psychological, Physical | `ScheduleComponent`, `NeedsComponent`, `MemoryComponent` | `schedule.constants.ts` |
+| `scheme.system.ts` | Mastermind scheme ticks, `SchemeComponent` phase advancement, minion recruitment | Social/Psychological, Event Ledger, Physical | `SchemeComponent`, `AgreementComponent`, `DirectorBudgetComponent` | `nemesis.constants.ts` |
+| `scheme_compiler.ts` | `PhaseBlock` compilation from `schemeRecipes.json`, dynamic assembly | Social/Psychological | `SchemeComponent`, `SchemeRecipe` | `nemesis.constants.ts` |
+| `shop.system.ts` | `ShopComponent` inventory, pricing, restocking, `replenishShopReadyCash` | Social/Psychological, Physical | `ShopComponent`, `MemoryComponent`, `InventoryComponent` | `trade.constants.ts` |
+| `social.system.ts` | Social graph entry point, bond/opinion calculation, `SocialGraphComponent` | Social/Psychological, Event Ledger | `SocialGraphComponent`, `MemoryComponent` | `social.constants.ts` |
+| `sound.system.ts` | Sound event emission, AI alertness (`Suspicious`/`Alerted`), acoustic investigation | Physical, Social/Psychological, Event Ledger | `AIComponent`, `MemoryComponent` | `schedule.constants.ts` |
+| `stance.system.ts` | Console stance groups, `activeStanceGroups`, self-tag projection, reaction quotas | Event Ledger, Social/Psychological | `TacticalDoctrineComponent`, `TagsComponent` | `protocol_keys.constants.ts` |
+| `status-effect.system.ts` | `StatusEffectsComponent` tick, `resolveActorConditionSemantics` (`skipTurn`, `confused`, `blocksMovement`) | Physical, Social/Psychological, Event Ledger | `StatusEffectsComponent`, `FighterComponent` | `protocol_keys.constants.ts` |
+| `tactical_deck.system.ts` | `TacticalDeckComponent` draw/discard/hand, `random_draw_auto_refresh`, `TacticalDoctrineComponent` | Event Ledger, Social/Psychological | `TacticalDeckComponent`, `TacticalDoctrineComponent` | `protocol_keys.constants.ts` |
+| `targeting.system.ts` | Target selection, `TargetingComponent`, reach/LoS validation | Physical, Event Ledger | `TargetingComponent`, `PositionComponent`, `FighterComponent` | `protocol_keys.constants.ts` |
+| `trigger.system.ts` | Global trigger orchestrator (`WHEN/IF/THEN`), `processGlobalTriggers`, pacing integration | Event Ledger, Social/Psychological | `TriggerDefinition`, `DramaTracker`, `MemoryComponent` | `trigger.constants.ts`, `pacing.constants.ts` |
+| `trigger-composer.system.ts` | Runtime trigger generation from `TriggerTemplate`, variable bindings (`$NEMESIS_NAME`) | Event Ledger, Social/Psychological | `TriggerDefinition`, `TriggerTemplate` | `trigger.constants.ts` |
+| `world_clock.system.ts` | `WorldClockComponent` hour/day/season/year/moon, `applyElapsedWorldHours` | All three | `WorldClockComponent`, `GameState` | `world_clock.constants.ts` |
+| `world_events.system.ts` | Background world events, `processWorldEvents`, faction schisms | Social/Psychological, Event Ledger | `MemoryComponent`, `FactionComponent` | `world_events.constants.ts`, `pacing.constants.ts` |
+| `world_time_skip.ts` | Bulk time advance, `flushMacroWorldSyncForBulkTurns`, catch-up | All three | `GameState`, `MacroWorldState` | `scheduler.constants.ts`, `macro_world.constants.ts` |
+| `zap.system.ts` | Zap/ray intent, line/cone AoE, `ZapComponent` | Physical, Event Ledger | `ZapComponent`, `DamageComponent`, `FieldComponent` | `protocol_keys.constants.ts` |
+| **Subdirectory Entry Points** | | | | |
+| `nemesis/nemesis_tracker.ts` | PIS tracking from events, limbo return timers, vacancy fill coordination | Social/Psychological, Event Ledger | `ChronicleComponent`, `InteractionScoreComponent`, `NemesisComponent` | `nemesis.constants.ts` |
+| `nemesis/nemesis_hierarchy.ts` | Hierarchy slot management, `fillVacancy`, promotion/succession logic | Social/Psychological | `NemesisComponent`, `ChronicleComponent` | `nemesis.constants.ts` |
+| `nemesis/nemesis_adaptation.ts` | Nemesis trait adaptation from player encounters, bark pool selection | Social/Psychological | `NemesisComponent`, `MemoryComponent`, `TagsComponent` | `nemesis.constants.ts` |
+| `nemesis/nemesis_presentation.ts` | Dossier UI data projection, timeline formatting | Social/Psychological | `NemesisComponent`, `ChronicleComponent`, `MemoryComponent` | `nemesis.constants.ts` |
+| `rivalry/rivalry_scheduler.ts` | Event-driven rivalry generation, `generateEventDrivenRivalry` | Social/Psychological, Event Ledger | `RivalryComponent`, `NemesisComponent` | `nemesis.constants.ts` |
+| `rivalry/resolve.ts` | Duel/betrayal resolution, structural mutations (promotion, scarring) | Social/Psychological, Event Ledger | `RivalryComponent`, `NemesisComponent`, `ChronicleComponent` | `nemesis.constants.ts` |
+| `rivalry/query.ts` | Cross-state nemesis/rivalry search (active + sleeping areas) | Social/Psychological | `NemesisComponent`, `RivalryComponent` | `nemesis.constants.ts` |
+| `macro/macro_world.system.ts` | Ring 2 simulation kernel (`advanceMacroWorldTicks`), caravans, armies, weather, ecology | Physical, Event Ledger, Social/Psychological | `MacroWorldState`, `MacroSiteRecord`, `MacroCaravanRecord` | `macro_world.constants.ts` |
+| `macro/macro_world_sync.ts` | Turn-boundary macro sync, `syncMacroWorldAtTurnBoundary`, `flushMacroWorldSyncForBulkTurns` | Event Ledger, Physical | `MacroWorldState`, `GameState` | `macro_world.constants.ts` |
+| `macro/legends_simulator.ts` | Multi-century Legends worldgen input builder, `seedGameStateFromLegends` (Turn-1 figures, grudges, scars) | Social/Psychological, Event Ledger | `persistentEntities`, `MemoryComponent`, `ChronicleComponent` | `macro_world.constants.ts` |
+| `macro/settlement_registry.ts` | Macro site ↔ area binding, shop economy profiles, cohort materialization | Social/Psychological, Physical | `MacroSiteRecord`, `ShopComponent`, `ChronicleComponent` | `macro_world.constants.ts` |
+| `macro/macro_demographics.ts` | Cohort aging/birth/death, `advanceSiteCohortsForTick`, wild ecology | Social/Psychological, Physical | `CohortComponent`, `WildPopulationRecord` | `macro_world.constants.ts` |
+| `macro/population_bridge.ts` | Cohort ↔ ECS promotion (`materializeSiteCohortResidents`), demotion tracking | Social/Psychological, Physical | `ChronicleComponent`, `MemoryComponent`, `NemesisComponent` | `macro_world.constants.ts` |
+| `macro/cohort_identity_synth.ts` | Promoted cohort member identity generation, name/title assignment | Social/Psychological | `IdentityComponent`, `ChronicleComponent` | `macro_world.constants.ts` |
+| `macro/cohort_demotion_helpers.ts` | Demoted entity handling, cohort count reconciliation | Social/Psychological | `CohortComponent`, `ChronicleComponent` | `macro_world.constants.ts` |
+| `labor/designation.system.ts` | `DesignationComponent` mining/logging/farming/construction tiles | Physical, Social/Psychological | `DesignationComponent`, `TagsComponent`, `PositionComponent` | `labor.constants.ts` |
+| `labor/job_registry.ts` | Work order management, tool/skill filters, priority queue | Social/Psychological, Physical | `JobComponent`, `TagsComponent` | `labor.constants.ts` |
+| `labor/job_blackboard.ts` | Worker reservations, claim/release/expiration, `pruneExpiredReservations` | Social/Psychological | `JobReservationComponent` | `labor.constants.ts` |
+| `labor/stockpile.system.ts` | `StockpileComponent` resource storage, capacity, filter tags | Physical, Social/Psychological | `StockpileComponent`, `InventoryComponent` | `labor.constants.ts` |
+| `labor/workshop.system.ts` | `WorkshopComponent` production recipes, input→output, work amount | Physical, Social/Psychological | `WorkshopComponent`, `JobComponent` | `labor.constants.ts` |
+| `labor/settlement.system.ts` | Settlement work zones, colonist assignment, haul tasks | Social/Psychological, Physical | `DesignationComponent`, `StockpileComponent` | `labor.constants.ts` |
+| `ending/ambition.system.ts` | Personal ambition tracking, `evaluateActorAmbitions` | Social/Psychological, Event Ledger | `AmbitionComponent`, `MemoryComponent` | `ending.constants.ts` |
+| `ending/end_condition.system.ts` | Campaign victory/defeat evaluation, `evaluateCampaignEndConditions` | Event Ledger, Social/Psychological | `ActiveCampaignEnding`, `MemoryComponent` | `ending.constants.ts` |
+| `ending/succession.system.ts` | Heir eligibility, `listEligibleSuccessors` | Social/Psychological | `MemoryComponent`, `ChronicleComponent` | `ending.constants.ts` |
+| `ending/item_legacy.system.ts` | Heirloom item history, `ItemLegacyComponent` | Social/Psychological | `ItemLegacyComponent`, `ChronicleComponent` | `ending.constants.ts` |
+| `trigger/consequence_executor.ts` | Consequence action execution (`modify_standing`, `spawn_entity`, `set_tag`, etc.) | Event Ledger, Social/Psychological, Physical | `ConsequenceAction`, `GameState` | `trigger.constants.ts` |
+| `trigger/player.ts` | Player-specific condition predicates | Event Ledger, Social/Psychological | `MemoryComponent`, `FactionComponent` | `trigger.constants.ts` |
+| `trigger/quest.ts` | Quest-specific condition predicates | Event Ledger, Social/Psychological | `QuestLogComponent`, `MemoryComponent` | `trigger.constants.ts` |
+| `trigger/social.ts` | Social condition predicates (standing, grudges, bonds) | Social/Psychological, Event Ledger | `MemoryComponent`, `FactionComponent` | `trigger.constants.ts` |
+| `trigger/social_consequences.ts` | Social consequence actions (standing, relationship axes, grudges) | Social/Psychological, Event Ledger | `MemoryComponent`, `FactionComponent` | `trigger.constants.ts` |
+| `trigger/systemic.ts` | Trap/systemic triggers, physical trap resolution | Physical, Event Ledger | `TagsComponent`, `FieldComponent` | `trigger.constants.ts` |
+| `trigger/systemic_entity.ts` | Entity-based systemic triggers | Physical, Event Ledger | `TagsComponent`, `PositionComponent` | `trigger.constants.ts` |
+| `trigger/ending_predicates.ts` | Campaign ending condition predicates | Event Ledger | `ActiveCampaignEnding` | `trigger.constants.ts` |
+| `psychology/needs.system.ts` | `NeedsComponent` meters (rest, nourishment, shelter, comfort, social, safety), drivers | Physical, Social/Psychological | `NeedsComponent`, `HungerComponent`, `MemoryComponent` | `personality.constants.ts`, `schedule.constants.ts` |
+| `psychology/thoughts.system.ts` | `Thought` decaying stackable thoughts, mood/stress, inspiration/mental break | Social/Psychological, Event Ledger | `MemoryComponent`, `Thought` | `personality.constants.ts` |
+| `psychology/preferences.system.ts` | `PreferencesComponent` taboo tags, personalized deed reactions | Social/Psychological | `PreferencesComponent`, `MemoryComponent` | `personality.constants.ts` |
+| `social/social_graph.system.ts` | `SocialGraphComponent` directed axes (loyalty/fear/respect/debt/resentment/affection), bonds | Social/Psychological, Event Ledger | `SocialGraphComponent`, `MemoryComponent` | `social.constants.ts` |
+| `social/deed_reaction.ts` | `DeedReactionRule` evaluation, personalized witness responses | Social/Psychological, Event Ledger | `MemoryComponent`, `FactionComponent` | `social.constants.ts` |
+| `social/opinion_calculator.ts` | Opinion modifier stacking, decay, `addOpinionModifier` | Social/Psychological | `OpinionModifierEntry`, `MemoryComponent` | `social.constants.ts` |
+| `social/tag_affinity.ts` | Tag-based affinity scoring for social interactions | Social/Psychological | `TagsComponent`, `MemoryComponent` | `social.constants.ts` |
+| `social/secrets_hooks.system.ts` | `SecretRecord` creation, knower propagation, exposure | Social/Psychological, Event Ledger | `SecretRecord`, `MemoryComponent` | `social.constants.ts` |
+| `social/bond_synergies.ts` | Bond type definitions, synergy effects between bonded entities | Social/Psychological | `BondSlotRecord`, `SocialGraphComponent` | `social.constants.ts` |
+| `social/exclusivity.ts` | Bond exclusivity rules (monogamy, rivalry) | Social/Psychological | `SocialGraphComponent`, `BondSlotRecord` | `social.constants.ts` |
+| `social/privacy.ts` | Knowledge privacy gates, willingness to share | Social/Psychological | `MemoryComponent`, `SocialGraphComponent` | `social.constants.ts` |
+| `social/household.system.ts` | Household membership, shared resources, domestic bonds | Social/Psychological | `HouseholdComponent`, `SocialGraphComponent` | `social.constants.ts` |
+| `social/social_action_executor.ts` | Social verb execution (persuade, intimidate, gossip, flirt) | Social/Psychological, Event Ledger | `MemoryComponent`, `SocialGraphComponent` | `social.constants.ts` |
+| `social/procedural_dialogue.ts` | Procedural dialogue generation from social state | Social/Psychological, Event Ledger | `DialogueComponent`, `MemoryComponent` | `social.constants.ts` |
+| `effects/activation_budget.ts` | Effect activation budget tracking, cost management | Event Ledger, Physical | `EffectComponent`, `ActivationBudgetComponent` | `modifiers.constants.ts` |
+| `effects/actor_link_effects.ts` | Effects linked between entities (auras, bonds) | Event Ledger, Social/Psychological | `EffectComponent`, `ActorLinkEffectComponent` | `modifiers.constants.ts` |
+| `effects/spatial_effects.ts` | Spatially anchored effects, radius queries | Physical, Event Ledger | `EffectComponent`, `PositionComponent` | `modifiers.constants.ts` |
+| `combat/friendly_fire.ts` | Friendly fire disposition, companion graduated betrayal curve | Social/Psychological, Event Ledger | `FighterComponent`, `ControllerLinkComponent` | `friendly_fire.constants.ts` |
+| `inventory/equipment_slots.ts` | Equipment slot definitions, `EquipmentSlotInstance[]` | Physical | `EquipmentComponent`, `ItemComponent` | `protocol_keys.constants.ts` |
+| `lifecycle/age_stage.system.ts` | Age stage transitions, mortality checks | Social/Psychological | `ChronicleComponent`, `MemoryComponent` | `lifecycle.constants.ts` |
+| `lifecycle/gestation_egg.system.ts` | Gestation/egg incubation, hatching | Social/Psychological, Physical | `GestationComponent`, `ChronicleComponent` | `lifecycle.constants.ts` |
+| `lifecycle/reproduction.system.ts` | Reproduction, pregnancy, offspring generation | Social/Psychological, Physical | `ReproductionComponent`, `ChronicleComponent` | `lifecycle.constants.ts` |
+| `map/map_generation_spawner.ts` | Entity/portal placement during map generation | Physical | `PositionComponent`, `TagsComponent` | `world_chunk.constants.ts` |
+| `map/chunk_streaming.ts` | Streaming overworld chunk load/unload, prefetch cache eviction, resident window management | Physical, Event Ledger | `PositionComponent`, `GameState.chunkGrid` | `world_chunk.constants.ts` |
+| `map/map_wake_respawn.ts` | Area/chunk wake respawn timer, `EncounterDirector` repopulation, `AreaRespawned` emission | Physical, Event Ledger | `GameState.areas`, `TagsComponent` | `world_chunk.constants.ts` |
+| `map/site_materializer.ts` | Ring 2 site materialization on chunk/area wake: burnt tiles, smoke fields, ember heat, survivors, relics, caravan shops | Physical, Social/Psychological, Event Ledger | `MacroSiteRecord`, `ChronicleComponent`, `ShopComponent`, `FieldComponent` | `macro_world.constants.ts` |
+| `physics/chunk_catchup.ts` | Analytical closed-form sleep catch-up (thermal/fluid/burnout settlement), colony area catch-up | Physical | `WorldChunk`, `GameState.areas` | `world_chunk.constants.ts` |
+| `physics/fluid_physics.ts` | Voxel fluid simulation: depth, flow, pressure, evaporation, mixing | Physical | `WorldChunk` fluid plane | `world_chunk.constants.ts` |
+| `physics/fluid_codec.ts` | Bit-packed fluid kind/depth codec for the SoA fluid plane | Physical | `WorldChunk` fluid plane | `world_chunk.constants.ts` |
+| `physics/temperature_physics.ts` | 3D cellular heat diffusion, ambient convergence, `ignitionTempC` → `burnedTileId` + fire field | Physical | `WorldChunk` temperature plane, `FieldComponent` | `world_chunk.constants.ts` |
+| `scheme/scheme_recruitment.ts` | Minion recruitment, morale/confession/abandonment evaluation, `SchemeEscalated` emission | Social/Psychological, Event Ledger | `SchemeComponent`, `AgreementComponent`, `MemoryComponent` | `nemesis.constants.ts` |
+| `status/status_apply.ts` | Multi-stage status effect application (e.g., delayed poison progression) | Physical, Social/Psychological | `StatusEffectsComponent` | `protocol_keys.constants.ts` |
+| `status/status_condition_semantics.ts` | Rich condition metadata (`blocksActions`, `blocksMovement`, `skipsTurn`, `confused`) for active status effects | Physical, Social/Psychological | `StatusEffectsComponent` | `protocol_keys.constants.ts` |
+| `status/status_mutation_helpers.ts` | Status effect removal/clearing helpers (e.g., stance-gated effect pruning) | Physical, Social/Psychological | `StatusEffectsComponent` | `protocol_keys.constants.ts` |
+| `status/status_tick.ts` | Active status effect turn advancement (duration, stacking, per-turn effects) | Physical, Event Ledger | `StatusEffectsComponent` | `protocol_keys.constants.ts` |
+| `religion/clergy_rites.ts` | Clergy rite eligibility, atonement execution, deity favor adjustments | Social/Psychological, Event Ledger | `ReligionComponent`, `MemoryComponent` | `social.constants.ts` |
+| `ending/ambition_state.ts` | Cycle-free pure ECS helpers for reading/mutating `AmbitionComponent` | Social/Psychological | `AmbitionComponent` | `ending.constants.ts` |
+| `labor/farming.system.ts` | Territory fertility cap computation, farmer/bed/policy bonuses, crop yield | Physical, Social/Psychological | `DesignationComponent`, `StockpileComponent` | `labor.constants.ts` |
+| `labor/pasture.system.ts` | Livestock linking as controlled actors (`ControllerLinkComponent.role = 'livestock'`) | Social/Psychological, Physical | `ControllerLinkComponent`, `ActorComponent` | `labor.constants.ts` |
+| `labor/settlement_economy.system.ts` | Commerce multipliers for civic roles (Shopkeeper, Innkeeper, custom) | Social/Psychological | `ShopComponent`, `MemoryComponent` | `labor.constants.ts` |
+| `labor/settlement_hubs.ts` | Hearthstone governance hub synthesis (territory, policy, production projections) | Social/Psychological | `GameState.households`, `DesignationComponent` | `labor.constants.ts` |
+| `labor/settlement_policy.system.ts` | Merged settlement policy registry (Console defaults + `campaign.policies`) | Social/Psychological | `GameState.settlementPolicies` | `labor.constants.ts` |
 
 ---
 
@@ -448,13 +665,13 @@ The Nemesis Surfacing system makes hierarchy events, rivalries, and combat encou
 - **Runtime Pack Switching & Attributions (`src/core/loader/sprite_pack_loader.ts`, `src/rendering/procedural_sprites.ts`, `src/rendering/ui/settings_attributions.ts`)**: `resolveEffectiveThemeWithPreference` applies `settings.visualFeedback.preferredSpritePack` on top of sprite campaigns (leaving ASCII campaigns ASCII by default), `hydrateCampaignSpritePacksForTheme` loads needed packs on demand when `configureDisplayForCampaign` switches atlases live, and Settings renders both the dynamic pack selector and `Credits & Attributions` cards directly from catalog/pack metadata (`CREDITS.md` mirrors all notices at repo root).
 - **Disk & Coordinate Integrity Validation (`scripts/run-validator.ts`)**: Validates every pack manifest, `catalog.json` cross-reference, PNG existence on disk, and checks that every `[x, y]` coordinate in every sheet stays strictly within the PNG dimensions.
 
-### 8.3 Contextual Verb Illumination
+### 8.4 Contextual Verb Illumination
 
 - `getVerbOptionsForTarget()` in `src/systems/apply.system.ts` returns every engine `Verb` flagged `valid`, delegating validity to `getValidVerbsForTarget()` (including dungeon skill verbs and companion tactical orders `command` / `order_attack` / `order_defend` / `order_follow` / `order_hold` / `order_target`) so interaction resolution has a single source of truth.
 - `GameState.verbMenu.verbOptions` carries that DTO to `renderVerbMenu()`, which lists all verbs: applicable ones are illuminated and numerically numbered, inapplicable ones are dimmed and unselectable. Numbering stays aligned with `availableVerbs`, so keyboard selection logic (`1`–`N` / `Enter`) is unchanged.
 - `verbMenu` is not part of `SerializedGameState` and load forces `VerbMenu → Game`, so the richer DTO is migration-free.
 
-### 8.4 Investigation Board Filtering
+### 8.5 Investigation Board Filtering
 
 - Chips are declared data-first in `src/constants/investigation_filter.constants.ts` (`INVESTIGATION_FILTERS`) with tag, knowledge-type, and suspect-component predicates — no magic strings in the view.
 - `src/rendering/ui/investigation_filters.ui.ts` renders a fixed-height, non-wrapping `#investigation-filters` toolbar so filtering never reflows the panes.
@@ -463,7 +680,7 @@ The Nemesis Surfacing system makes hierarchy events, rivalries, and combat encou
 
 ---
 
-### 8.5 Campaign Editor Developer Tooling (Milestone 76 — M76 Subsystems)
+### 8.6 Campaign Editor Developer Tooling (Milestone 76 — M76 Subsystems)
 
 - **Path Normalization (`src/editor/validation_path.ts`)** — `toFormPath()` unifies dot, bracket, and slash dialects from sub-validators into canonical `/section/index` paths. `isPathPrefix()` and `splitPath()` provide ancestor/descendant queries. No validator assertions were modified; the normalization is applied at ingestion time so existing test assertions remain intact.
 - **Accordion Persistence (`src/editor/validation_navigator.ts` + `zod_form_renderer.ts`)** — A module-level `expandedPaths: Set<string>` survives `renderWorkspace()` DOM replacements. `expandAncestors()` opens all parent sections programmatically for jump-to-error navigation. Each `<details>` wrapper tags its path with `.dataset.fieldPath` for DOM selection by `revealField()`.
@@ -478,7 +695,7 @@ The Nemesis Surfacing system makes hierarchy events, rivalries, and combat encou
   - **Foreign-Key Dropdowns**: `getReferenceOptions()` resolves system-level `archetypeId` choices from `doc.systemContent.archetypes` with `[ARCHETYPE]` badges.
   - **Automated Re-Hydration**: Switching `manifest.rulesetId` or creating blank campaigns triggers dynamic fetching of Tier 2 system content files (`archetypes`, `classes`, `skills`, `feats`, `spells`) via `loadRulesetSystemContent()`.
 
-### 8.6 Tactical Viewport Overlay, Floating Side HUD & Pointer UX (Milestone 77)
+### 8.7 Tactical Viewport Overlay, Floating Side HUD & Pointer UX (Milestone 77)
 
 - **Tactical Viewport Projector (`src/rendering/tactical_snapshot.ts`) & View (`src/rendering/ui/tactical_overlay.ui.ts`)** — Computes `TacticalViewportDTO` during `buildViewportSnapshot()` (player screen-space torchlight origin, visible unit HP ratios, `getFactionRelation` hostility attitudes, active status effect color pips, and Bresenham path preview steps). Rendered onto `<canvas id="tactical-overlay">` inside `#effects-overlay` so `renderer.ts` stays 100% ECS-free and `mountDisplayWithFogOverlay` invariants remain untouched.
 - **Transient Pointer State (`src/core/hover_state.ts`) & Mouse Controller (`src/core/input/mouse_input.ts`)** — Stores hovered world tile coordinates and right-click popover anchors outside `GameState`. Moving the pointer across tiles marks `PresentationDomain.Map` and `PresentationDomain.HUD` dirty only on tile coordinate transitions; left-click dispatches standard `MoveIntent`/`WaitIntent`/`PickUpIntent`/`FireAimedIntent` actions via `queuePlayerIntent()`; right-click opens `UIMode.VerbMenu` anchored near the pointer.
@@ -1356,6 +1573,22 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 3. **Tier-3 Command/Leadership/Familiar JSON Unification, Companion Lifecycle & Cross-Actor Mount Projection (`public/data/rulesets/dnd35e/{command_authority,leadership,familiars}.json`, `command_authority.ts`, `companions.ts`, `leadership_resolver.ts`, `handle_animal_resolver.ts`, `ride_mount_resolver.ts`, `dnd35e_dag_adapter.ts`)**:
    - Evicts duplicate TypeScript tables into canonical Tier-3 JSON registries (`command_authority.json`, `leadership.json`, `familiars.json`) and replaces `if (taskId === ...)` branches in `ride_mount_resolver.ts` with declarative `MountRideTaskDefinition` properties.
    - Implements companion Share Spells (`resolveShareSpellCastOnCompanions`), psicrystal PP reserve transfer (`transferMasterPpToPsicrystal`), Exalted Companion effective level adjustment, familiar/psicrystal/special-mount/feat-summon acquisition, declarative `cohortGrantProfile` cohort recruitment (*Leadership*, *Dragon Cohort*, class-feature *Thralls*), Handle Animal/Wild Empathy parity, Ride mounted combat lifecycle (`Mounted Combat` reactive negation, mounted cover AC + Reflex modifiers, `self:mounted` condition tag), and cross-actor rider-to-mount `StatModifier` projection (`projectToLinkedRole: 'mount'`) in `evaluateDnD35eEntityDAG`.
+
+---
+
+## Cross-Reference Index
+
+| Topic | See Also |
+|-------|----------|
+| Simulation Cadence | [`SIMULATION_CADENCE.md`](./SIMULATION_CADENCE.md), `EMERGENT_SYSTEMS_INTERACTION.md` §1 |
+| Event Pipeline & Ledger | `EMERGENT_SYSTEMS_INTERACTION.md` §1 (Event Ledger backbone) |
+| AI & Social Couplings | `EMERGENT_SYSTEMS_INTERACTION.md` §2 (Interaction Graph, Social/Psychological layer) |
+| Emergent Multi-Hop Chains | `EMERGENT_SYSTEMS_INTERACTION.md` §4 |
+| Direct Coupling Matrix | `EMERGENT_SYSTEMS_INTERACTION.md` §3 |
+| Architectural Gaps | `EMERGENT_SYSTEMS_INTERACTION.md` §8 |
+| Emergence Validity Test (author-independence) | `EMERGENT_SYSTEMS_INTERACTION.md` §5 |
+| Cross-Game Emergence Benchmark (*Dwarf Fortress*) | `EMERGENT_SYSTEMS_INTERACTION.md` §6 |
+| Engine-Specific Emergence Candidates | `EMERGENT_SYSTEMS_INTERACTION.md` §7 |
 
 ---
 
