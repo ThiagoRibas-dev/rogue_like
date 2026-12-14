@@ -24,6 +24,7 @@ export interface PrimitiveLedgerValidation {
   readonly errors: readonly string[];
   readonly knownRuntimeFingerprints: ReadonlySet<string>;
   readonly gapIds: ReadonlySet<string>;
+  readonly openGapIds: ReadonlySet<string>;
   readonly primitiveFamilyIds: ReadonlySet<string>;
 }
 
@@ -108,6 +109,7 @@ export function validatePrimitiveLedgers(
   const errors: string[] = [];
   const knownRuntimeFingerprints = new Set<string>();
   const gapIds = new Set<string>();
+  const openGapIds = new Set<string>();
   const primitiveFamilyIds = new Set<string>();
 
   for (const fileName of readdirSync(auditRoot).sort()) {
@@ -205,6 +207,7 @@ export function validatePrimitiveLedgers(
         continue;
       }
       gapIds.add(gapId);
+      if (parsed['status'] !== 'closed') openGapIds.add(gapId);
 
       const title = parsed['title'];
       if (typeof title !== 'string' || title.length === 0) errors.push(`${label}: title must be non-empty`);
@@ -257,7 +260,7 @@ export function validatePrimitiveLedgers(
     }
   }
 
-  return { errors, knownRuntimeFingerprints, gapIds, primitiveFamilyIds };
+  return { errors, knownRuntimeFingerprints, gapIds, openGapIds, primitiveFamilyIds };
 }
 
 function labelOf(primitiveFamilyIds: ReadonlySet<string>, familyId: string, label: string, errors: string[]): void {

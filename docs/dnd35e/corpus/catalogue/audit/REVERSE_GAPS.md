@@ -164,3 +164,7 @@ The exhaustive campaign-actor evidence rows are in [`campaign-actor-evidence.jso
 - Most item gaps are canonical-source-coverage gaps for mundane and standard equipment.
 - Race, template, class, spell, feat, and domain gaps require per-entry review before being consolidated as content gaps.
 - Campaign actors support reverse-gap context but do not prove rules parity.
+
+## M220 Tier-3 artifact classification (reviewed)
+
+Milestone 220 added three ruleset-root Tier-3 registries: `public/data/rulesets/dnd35e/command_authority.json`, `familiars.json`, and `leadership.json`. These files were evicted from duplicate hardcoded TypeScript tables into canonical Tier-3 JSON, so their mechanics are canonical-source-derived (PHB leadership tables, familiar/psicrystal acquisition, and command-authority tables), not game-authored inventions. They are **not** reverse game-only artifacts and are therefore correctly absent from `reverse-gaps.jsonl`: the ledger's method only indexes domain-registry artifacts (`classes`, `spells`, `feats`, `items`, `psionics`, `monsters`, `races`, `deities`, `rules`), and the validator rejects any reverse-gap row whose artifact has a canonical source match. The **311** game-only total therefore remains valid and unchanged.
