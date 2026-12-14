@@ -68,12 +68,12 @@ The AI campaign generation process uses a **generate → validate → fix → re
 ## 2. Tooling Overview
 
 ### 2.1 Prompt Kit Generator
-**Script:** [`scripts/generate-ai-prompt-kit.ts`](scripts/generate-ai-prompt-kit.ts)
+**Script:** [`scripts/generate-ai-prompt-kit.ts`](scripts/generate-ai-prompt-kit.ts) · **Alias:** `bun run generate:prompt-kit`
 
 Auto-extracts all Zod schemas, cross-reference maps, and valid values into a structured prompt kit that an AI can consume.
 
 ```bash
-bun scripts/generate-ai-prompt-kit.ts
+bun run generate:prompt-kit
 # Creates ./ai-prompt-kit/ with:
 #   schema-contract.md       — All Zod schemas
 #   cross-reference-map.md   — Field-by-field cross-ref table
@@ -84,6 +84,8 @@ bun scripts/generate-ai-prompt-kit.ts
 ```
 
 Run this **after any schema changes** to regenerate the kit.
+
+> **The kit is a gitignored, generated artifact.** `ai-prompt-kit/` is not tracked — it is regenerated from source, so never edit it by hand and never expect a diff from it. `bun run validate:campaigns` enforces parity between the mirrored `default-campaign/` files and `public/data/campaigns/default/`; if it reports a stale mirror, re-run `bun run generate:prompt-kit`.
 
 ### 2.2 Campaign Validator
 **Script:** [`scripts/run-validator.ts`](scripts/run-validator.ts)
@@ -409,7 +411,7 @@ These occur when the JSON structure doesn't match the schema contract.
 
 ```bash
 # 1. Generate the prompt kit (run once, or after schema changes)
-bun scripts/generate-ai-prompt-kit.ts
+bun run generate:prompt-kit
 
 # 2. Create a bootstrap skeleton
 bun scripts/bootstrap-campaign.ts --out-dir ./my-campaign --name "My Campaign"

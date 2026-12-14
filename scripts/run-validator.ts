@@ -227,7 +227,7 @@ function validateAiPromptKitParity(): ParityResult {
 
   if (!existsSync(AI_KIT_DEFAULT_CAMPAIGN)) {
     result.warnings.push(
-      'ai-prompt-kit/ not found — parity check skipped (run `bun scripts/generate-ai-prompt-kit.ts` to generate it).'
+      'ai-prompt-kit/ not found — parity check skipped (run `bun run generate:prompt-kit` to generate it).'
     );
     return result;
   }
@@ -256,7 +256,7 @@ function validateAiPromptKitParity(): ParityResult {
       const kitJson = JSON.parse(readFileSync(kitPath, 'utf-8'));
       if (stableStringify(campaignJson) !== stableStringify(kitJson)) {
         result.errors.push(
-          `ai-prompt-kit/default-campaign/${file} is stale (differs from public/data/campaigns/default/${file}); regenerate with \`bun scripts/generate-ai-prompt-kit.ts\``
+          `ai-prompt-kit/default-campaign/${file} is stale (differs from public/data/campaigns/default/${file}); regenerate with \`bun run generate:prompt-kit\``
         );
       }
     } catch (err) {

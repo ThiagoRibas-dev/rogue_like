@@ -79,7 +79,7 @@ Ensure that the console reports **✅ PASS** before packaging.
 
 If you are using LLMs to help co-author campaign content, you can leverage the AI Prompt Kit:
 
-1. **Generate the Kit**: Run `bun scripts/generate-ai-prompt-kit.ts`. This compiles schemas, constants, and the default campaign into the `ai-prompt-kit/` directory.
+1. **Generate the Kit**: Run `bun run generate:prompt-kit`. This compiles schemas, constants, and the default campaign into the `ai-prompt-kit/` directory — a gitignored, generated artifact that is rebuilt from source rather than edited or committed.
 2. **Context Injection**: Feed the generated markdown files (`schema-contract.md`, `cross-reference-map.md`, `generation-rules.md`) to your LLM.
 3. **Prompting**: Ask the LLM to generate the JSON files matching your campaign concept. Explain that it must follow the dependency order in `generation-rules.md`.
 4. **Validation Loop**: Paste the AI-generated JSONs into your campaign folder, run `bun scripts/run-validator.ts`, and feed any validator errors back to the LLM to fix.

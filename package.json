@@ -16,6 +16,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css,html}\" --cache",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,html}\" --cache",
     "validate:campaigns": "bun scripts/run-validator.ts",
+    "generate:prompt-kit": "bun scripts/generate-ai-prompt-kit.ts",
     "map:ssot": "bun scripts/map-codebase.ts",
     "map:campaign": "bun scripts/visualize-campaign.ts",
     "test": "bun test --parallel --no-isolate"

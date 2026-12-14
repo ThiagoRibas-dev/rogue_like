@@ -59,7 +59,7 @@ scratch/
 vite.config.ts.timestamp-*
 *.tsbuildinfo
 
-# Generated AI prompt kit (regenerate with: bun scripts/generate-ai-prompt-kit.ts)
+# Generated AI prompt kit (regenerate with: bun run generate:prompt-kit)
 ai-prompt-kit/
 
 # AI Studio IDE runtime metadata
