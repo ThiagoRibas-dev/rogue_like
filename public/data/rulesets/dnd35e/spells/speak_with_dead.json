@@ -16,7 +16,7 @@
     ],
     "classification": "spell",
     "castingTime": "10_minutes",
-    "range": "personal",
+    "range": "close",
     "duration": "1 min/level",
     "components": {
       "verbal": true,
@@ -29,8 +29,27 @@
       "casterCosts": []
     },
     "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "single_creature",
+      "validTargetCategories": ["corpse"]
+    },
     "aoeShape": "single",
     "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "speak_with_dead_commune",
+        "targetRole": "primary_target",
+        "validTargetCategories": ["corpse"],
+        "type": "corpse_commune",
+        "questionsPerTwoCl": 1,
+        "cooldownDays": 7,
+        "saveType": "will"
+      }
+    ],
     "effectBundle": {
       "bundleId": "speak_with_dead_bundle",
       "name": "Speak with Dead",

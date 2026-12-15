@@ -9817,5 +9817,24 @@
     "antiPatterns": [
       "Never tick status effects in O(N) single turns when advanceActorStatusEffectsByTurns can batch safe countdowns."
     ]
+  },
+  "src/systems/social/deceased_soul_dialogue.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Tier 1 dead-soul dialogue bridge evaluating deceased soul willingness from GameState.deceasedActors, synthesizing M205 DialogueTrees for Speak with Dead and reluctant-soul resurrection negotiation, and processing corpse question and soul persuasion consequences without spawning ghost entities.",
+    "canonicalEntryPoints": [
+      "evaluateDeceasedSoulWillingness",
+      "buildDeceasedSoulDialogueTree",
+      "startDeceasedSoulDialogue",
+      "answerDeceasedCorpseQuestion",
+      "resolveDeceasedResurrectionNegotiation"
+    ],
+    "ownershipBoundary": {
+      "includes": "Deceased soul willingness evaluation, synthesized dead-soul DialogueTree generation, corpse commune Q&A tracking, and resurrection persuasion checks.",
+      "excludes": "Ruleset-specific resurrection level/Con penalties, reincarnate tables, or spell component costs (owned by Cartridge resurrection resolvers)."
+    },
+    "antiPatterns": [
+      "Never spawn ghost entities on the live map solely to open Speak with Dead or resurrection negotiation dialogues."
+    ]
   }
 }

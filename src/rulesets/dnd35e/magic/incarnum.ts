@@ -35,7 +35,7 @@ import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { DND35E_INCARNUM_KEY, DND35E_RULE_KEY, buildWeaponTag } from '../constants/protocol_keys.constants.ts';
 import { evaluateEffectBundle, parseParameterizedFeatId } from '../effect_bundle.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
-import { evaluateCover } from '../spatial/cover_senses.ts';
+import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData, NaturalWeaponDescriptor, StatModifier } from '../types/dnd35e.types.ts';
@@ -825,7 +825,10 @@ function isValidSoulmeldTeleportDestination(
   if (requiresLoE) {
     const isWallAt = (x: number, y: number): boolean =>
       !isInMapBounds(state.map, x, y) || !(getTileDefAt(state, x, y)?.transparent ?? false);
-    if (evaluateCover(actorPos, { x: targetX, y: targetY }, isWallAt).blocksLineOfEffect) {
+    if (
+      evaluateSpatialCoverInState(state, actorPos, { x: targetX, y: targetY }, { isWallAt, attackerId: actorId })
+        .blocksLineOfEffect
+    ) {
       return false;
     }
   }

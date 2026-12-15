@@ -359,6 +359,69 @@ export interface DnD35EntityData {
   readonly designatedOpponentIds?: ReadonlyArray<number> | undefined;
   /** Cumulative hit counts per target EntityId during the current encounter (`M220`). */
   readonly encounterHitCountsByTarget?: Readonly<Record<string, number>> | undefined;
+  /** Active spell concentration state tracked while maintaining a Concentration-duration spell (`B3.3`). */
+  readonly activeConcentration?: DnD35ActiveConcentrationState | undefined;
+  /** World turn until which Spell Resistance has been voluntarily lowered to 0 (`B3.9`). */
+  readonly srSuppressedUntilTurn?: number | undefined;
+  /** Area ID designated as this caster's Sanctum for Sanctum Spell (`B3.6`). */
+  readonly sanctumAreaId?: string | undefined;
+  /** Active planar phase state (`'ethereal'`, `'blinking'`, `'astral'`) (`B3.15`). */
+  readonly planarPhase?: 'material' | 'ethereal' | 'blinking' | 'astral' | undefined;
+  /** World turn on which the non-material `planarPhase` automatically expires (`B3.15`). */
+  readonly planarPhaseExpiresTurn?: number | undefined;
+  /** Pending Repeat Spell delayed echoes scheduled to fire on a future caster turn start (`B3.4`). */
+  readonly pendingSpellEchoes?: ReadonlyArray<DnD35PendingSpellEcho> | undefined;
+  /** Caster Level of the most recently cast spell for Residual Magic carryover (`B3.10`). */
+  readonly lastCastSpellCl?: number | undefined;
+  /** Spell ID of the most recently cast spell for Residual Magic carryover (`B3.10`). */
+  readonly lastCastSpellId?: string | undefined;
+  /** World turn of the most recently cast spell (`B3.10`). */
+  readonly lastCastSpellTurn?: number | undefined;
+  /** Touch spell imbued into a melee weapon via Smiting Spell (`B3.6`). */
+  readonly imbuedTouchSpell?: DnD35ImbuedTouchSpell | undefined;
+  /** World turn on which combat started for temporal first-round tag evaluation (`B3.7`). */
+  readonly combatStartedTurn?: number | undefined;
+}
+
+/** Active concentration tracking payload stored on `DnD35EntityData.activeConcentration` (`B3.3`). */
+export interface DnD35ActiveConcentrationState {
+  readonly castId: string;
+  readonly spellId: string;
+  readonly spellLevel: number;
+  readonly sourcePath: string;
+  readonly startedTurn: number;
+  readonly spellName?: string | undefined;
+  readonly casterLevel?: number | undefined;
+  readonly maxDurationTurns?: number | undefined;
+  readonly vigorousMotion?: boolean | undefined;
+  readonly requiresStandardActionEachRound?: boolean | undefined;
+  readonly maintainedFieldIds?: ReadonlyArray<number> | undefined;
+  readonly maintainedEntityIds?: ReadonlyArray<number> | undefined;
+  readonly maintainedStatusRefs?: ReadonlyArray<{ readonly entityId: number; readonly effectId: string }> | undefined;
+}
+
+/** Pending Repeat Spell delayed echo queued on `DnD35EntityData.pendingSpellEchoes` (`B3.4`). */
+export interface DnD35PendingSpellEcho {
+  readonly castId: string;
+  readonly spellId: string;
+  readonly classId: string;
+  readonly casterLevel: number;
+  readonly targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined };
+  readonly targetEntityId?: number | undefined;
+  readonly triggerTurn: number;
+  readonly remainingTriggers: number;
+  readonly metamagicFeatIds?: ReadonlyArray<string> | undefined;
+}
+
+/** Touch spell imbued into a melee weapon via Smiting Spell (`B3.6`). */
+export interface DnD35ImbuedTouchSpell {
+  readonly spellId: string;
+  readonly classId: string;
+  readonly casterLevel: number;
+  readonly expiresTurn: number;
+  readonly saveDc: number;
+  readonly itemEntityId?: number | undefined;
+  readonly metamagicFeatIds?: ReadonlyArray<string> | undefined;
 }
 
 /** Unlocked Psi-Like Ability grant stored on an actor (e.g., from Phrenic Creature HD scaling). */

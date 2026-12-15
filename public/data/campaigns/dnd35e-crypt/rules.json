@@ -107,5 +107,26 @@
   "lifeSim": {
     "allowHeirContinuation": true,
     "retireMinAgeYears": 45
+  },
+  "corpse": {
+    "defaultDecayTurns": 200,
+    "notableActorDecayTurns": 144000,
+    "decayTurnsByCreatureType": {
+      "construct": 288000,
+      "dragon": 144000,
+      "undead": 500,
+      "ooze": 20,
+      "elemental": 10
+    },
+    "decayTurnsBySubtype": {
+      "incorporeal": 1,
+      "fire": 30,
+      "cold": 72000
+    },
+    "decayTurnsByAppliedTemplate": {
+      "skeleton": 144000,
+      "zombie": 500,
+      "lich": 288000
+    }
   }
 }

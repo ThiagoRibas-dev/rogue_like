@@ -131,6 +131,8 @@ export interface ItemComponent {
   readonly itemOverlays?: ReadonlyArray<ItemOverlayEntry> | undefined;
   readonly attunedSinceDay?: number | undefined;
   readonly activationBudget?: ActivationBudgetState | undefined;
+  /** Optional item-level caster level override (wands, staves, potions, scrolls) (`B3.10`). */
+  readonly casterLevel?: number | undefined;
 }
 
 /**

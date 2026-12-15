@@ -245,6 +245,8 @@ export function formatPrerequisiteLeafLabel(node: PrerequisiteNode, ctx: Prerequ
       return `${node.mode} speed ${node.minSpeedFt} ft.+`;
     case 'min_manifester_level':
       return `Manifester Level ${node.minManifesterLevel}+`;
+    case 'min_spell_resistance':
+      return `Spell Resistance ${node.minSr}+`;
     case 'not':
       return `Not (${formatPrerequisiteLeafLabel(node.child, ctx)})`;
     case 'and':

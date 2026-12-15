@@ -287,7 +287,9 @@ export function executePsionicPower(
         targetPos.x !== casterPos.x || targetPos.y !== casterPos.y ? targetPos.y : casterPos.y + facingVec.dy;
       const isWallAt = (x: number, y: number): boolean =>
         !isInMapBounds(runningState.map, x, y) || !(getTileDefAt(runningState, x, y)?.transparent ?? false);
-      const coneTiles = computeAoEAffectedSquares('cone', casterPos, { x: aimX, y: aimY }, radiusFt, isWallAt);
+      const coneTiles = computeAoEAffectedSquares('cone', casterPos, { x: aimX, y: aimY }, radiusFt, isWallAt, {
+        state: runningState
+      });
       coneTileSet = new Set(coneTiles.map((sq) => `${sq.x},${sq.y}`));
     }
     for (const candId of runningState.entities) {

@@ -1,0 +1,63 @@
+{
+  "true_resurrection": {
+    "id": "true_resurrection",
+    "name": "True Resurrection",
+    "sourceOrigin": "srd",
+    "description": "Restores life and full hit points to any deceased creature without requiring remains or imposing level loss, up to 10 years per caster level after death.",
+    "level": 9,
+    "levelByClass": {
+      "cleric": 9
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "healing",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "10_minutes",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 25000,
+      "requiredComponentTag": "diamond",
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "true_resurrection_restore",
+        "targetRole": "primary_target",
+        "type": "resurrection",
+        "maxDeadYearsPerCl": 10,
+        "requiresIntactCorpse": false,
+        "requiresAnyRemains": false,
+        "levelLoss": 0,
+        "level1ConLoss": 0,
+        "restoredHpPolicy": "full",
+        "excludedCreatureTypes": [
+          "construct",
+          "undead"
+        ],
+        "excludedCausesOfDeath": [
+          "old_age"
+        ],
+        "allowNonNativeOutsiders": true,
+        "bypassWillingnessCheck": false
+      }
+    ],
+    "tags": [
+      "divine",
+      "healing",
+      "resurrection"
+    ]
+  }
+}

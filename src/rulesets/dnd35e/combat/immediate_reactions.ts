@@ -40,7 +40,7 @@ import {
   findActorResourcePoolDescriptor,
   findSystemResourcePoolDescriptor
 } from '../progression/ledger_resource_pools.ts';
-import { evaluateCover } from '../spatial/cover_senses.ts';
+import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -463,7 +463,8 @@ function isTileValidEvadeDestination(
     if (!isInMapBounds(state.map, x, y)) return true;
     return !getTileDefAt(state, x, y)?.transparent;
   };
-  return !evaluateCover(actorPos, { x: targetX, y: targetY }, isWallAt).blocksLineOfEffect;
+  return !evaluateSpatialCoverInState(state, actorPos, { x: targetX, y: targetY }, { isWallAt, attackerId: actorId })
+    .blocksLineOfEffect;
 }
 
 function tryConsumeImmediatePoolAndAction(

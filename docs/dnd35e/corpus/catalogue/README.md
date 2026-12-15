@@ -1,6 +1,6 @@
 # D&D 3.5e Compendium & Cartridge Catalogue
 
-This directory is a documentation-only cross-reference between the extracted source material in [`docs/dnd35e/corpus/compendium/`](../compendium/) and [`docs/dnd35e/corpus/rules/`](../rules/) and the currently implemented D&D 3.5e cartridge (verified against runtime baseline **M220**, global runtime fingerprint `00c6ca76a34b1ad9e5dae0f9d2e94c2ea2400182d7bb3c36c7a5c470a39d3c78`). It is an **implementation inventory and authoring-triage aid**, not a claim of complete D&D 3.5e rules parity.
+This directory is a documentation-only cross-reference between the extracted source material in [`docs/dnd35e/corpus/compendium/`](../compendium/) and [`docs/dnd35e/corpus/rules/`](../rules/) and the currently implemented D&D 3.5e cartridge (verified against runtime baseline **M221A**, global runtime fingerprint `3cfba7d85ab08f386de1ef3e8b5be811f89fa5737a993306e74276042d42ff32`). It is an **implementation inventory and authoring-triage aid**, not a claim of complete D&D 3.5e rules parity.
 
 ## Documents
 
@@ -9,13 +9,13 @@ This directory is a documentation-only cross-reference between the extracted sou
 | [Audit Contract](../../../archive/2026-12-06/AUDIT_CONTRACT.md) | Authoritative per-entry schema, stable IDs, evidence/readiness rules, lineage invalidation, and registry contracts (archived `2026-12-06`). |
 | [Audit Progress](../../../archive/2026-12-06/AUDIT_PROGRESS.md) | Workstream tracker (`W0`–`W16`), wave history, and chronological execution log (archived `2026-12-06`). |
 | [Audit Validation Snapshot](audit/VALIDATION.md) | Current counts, validator commands, test baselines, and known canonical source defects. |
-| [Gap Backlog](audit/GAP_BACKLOG.md) | Consolidated, dependency-ordered backlog of **88** open Cartridge gaps (**0** open Console gaps; all **118 / 118** Console gaps closed in M219, **65** Cartridge gaps closed in M220 and retained as closed records). |
+| [Gap Backlog](audit/GAP_BACKLOG.md) | Consolidated, dependency-ordered backlog of **73** open Cartridge gaps (**0** open Console gaps; all **118 / 118** Console gaps closed in M219, **80** Cartridge gaps closed across M220 [`65`] and M221A [`15`] and retained as closed records). |
 | [Reverse Gaps](audit/REVERSE_GAPS.md) | Reverse inventory of **311** live Tier-3 game-only artifacts with no canonical source match. |
 | [Class coverage](CLASSES.md) | All 11 PHB compendium classes, their game artifacts, feature coverage, and 360-entry class ledger context. |
 | [Spell coverage](SPELLS.md) | Index to the partitioned catalogue covering all **4,654** canonical spell entries (`275` artifact matches). |
 | [Rules corpus](RULES_CORPUS.md) | Canonical index of all **250** standalone rules pages under `docs/dnd35e/corpus/rules/`. |
 | [Monster coverage](MONSTERS.md) | Index to the partitioned matrix for all **975** monster/template source stubs (`975` `source-blocked`). |
-| [Rules and primitives](RULES_AND_PRIMITIVES.md) | Rule-family matrix, **23 / 23** spell effect-unit dispatch table, and links to all **224** primitive families. |
+| [Rules and primitives](RULES_AND_PRIMITIVES.md) | Rule-family matrix, **27 / 27** spell effect-unit dispatch table, and links to all **224** primitive families. |
 | [Implemented game content](GAME_CONTENT.md) | Reverse catalogue of the current Tier-3 JSON registries and **802** campaign actor evidence records. |
 
 ## Completed Full-Catalogue Audit Summary (`9,473 / 9,473` Reviewed, `0` Pending)
@@ -30,7 +30,7 @@ This directory is a documentation-only cross-reference between the extracted sou
 | `psionics` | 430 | 430 | 16 exact | All 16 shipped `psionic_powers` artifacts match canonical powers (`0` reverse game-only). |
 | `races` | 395 | 395 | 1 exact, 27 alias | Aggregate union of `By Subraces` and `By Book`; legacy `.html` race links are absent from disk. |
 | `rules` | 250 | 250 | 250 `unresolved` (no 1:1 registry) | Covers 5 root pages and 17 populated rule directories (`46` `verified-implemented`). |
-| `spells` | 4,654 | 4,654 | 272 exact, 3 alias | 294 shipped spell artifacts (`19` reverse game-only); all `23 / 23` effect-unit schemas have runtime dispatch. |
+| `spells` | 4,654 | 4,654 | 272 exact, 3 alias | 303 shipped spell artifacts (`19` reverse game-only); all `27 / 27` effect-unit schemas have runtime dispatch. |
 | **Total** | **9,473** | **9,473** | **559 exact · 32 alias · 7 related · 288 unresolved · 8,587 none** | **100% reviewed (`0` pending)** |
 
 ### Canonical Readiness Distribution (`9,473` Entries)
@@ -46,7 +46,7 @@ This directory is a documentation-only cross-reference between the extracted sou
 | `reference-only` | 56 | 0.6% |
 | `console-primitive-missing` | 0 | 0.0% |
 
-- **Primitive Registry & Gap Totals:** **224** audited primitive families (**182 Console** [`177` complete, `5` partial cartridge-blocked] + **42 Cartridge** [`7` complete, `35` partial after the M220 absorption promoted `6` families]), **222** validated primitive fingerprints, and **153** registered primitive gaps (**88** open [`0 Console` + `88` Cartridge, including `2` gaps registered during the M220 absorption] + **65** closed in M220 and retained as closed records; all `118 / 118` Console gaps closed in M219) consolidated in [Gap Backlog](audit/GAP_BACKLOG.md).
+- **Primitive Registry & Gap Totals:** **224** audited primitive families (**182 Console** [`177` complete, `5` partial cartridge-blocked] + **42 Cartridge** [`10` complete, `32` partial after M220 promoted `6` families and Wave 221A promoted `3` additional families]), **222** validated primitive fingerprints, and **153** registered primitive gaps (**73** open [`0 Console` + `73` Cartridge] + **80** closed across M220 [`65`] and M221A [`15`] and retained as closed records; all `118 / 118` Console gaps closed in M219) consolidated in [Gap Backlog](audit/GAP_BACKLOG.md).
 - **Reverse & Campaign Totals:** **311** reverse game-only artifacts ([Reverse Gaps](audit/REVERSE_GAPS.md)) and **802** campaign actor evidence records ([`audit/campaign-actor-evidence.jsonl`](audit/campaign-actor-evidence.jsonl)).
 
 ## How to read the audit ledgers and legacy partition matrices

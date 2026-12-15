@@ -1,0 +1,65 @@
+{
+  "resurrection": {
+    "id": "resurrection",
+    "name": "Resurrection",
+    "sourceOrigin": "srd",
+    "description": "Restores life and complete strength to a deceased creature from even a small portion of remains, up to 10 years per caster level after death.",
+    "level": 7,
+    "levelByClass": {
+      "cleric": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "healing",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "10_minutes",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 10000,
+      "requiredComponentTag": "diamond",
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "resurrection_restore",
+        "targetRole": "primary_target",
+        "type": "resurrection",
+        "maxDeadYearsPerCl": 10,
+        "requiresIntactCorpse": false,
+        "requiresAnyRemains": true,
+        "levelLoss": 1,
+        "level1ConLoss": 2,
+        "restoredHpPolicy": "full",
+        "excludedCreatureTypes": [
+          "construct",
+          "elemental",
+          "outsider",
+          "undead"
+        ],
+        "excludedCausesOfDeath": [
+          "old_age"
+        ],
+        "allowNonNativeOutsiders": false,
+        "bypassWillingnessCheck": false
+      }
+    ],
+    "tags": [
+      "divine",
+      "healing",
+      "resurrection"
+    ]
+  }
+}

@@ -23,7 +23,7 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { rollD20 } from '../math/dice.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import type { CreatureSizeCategory, SensoryProfile } from '../types/dnd35e.types.ts';
-import { evaluateConcealmentAndSenses, evaluateCover, resolveTileLightReading } from './cover_senses.ts';
+import { evaluateConcealmentAndSenses, evaluateSpatialCoverInState, resolveTileLightReading } from './cover_senses.ts';
 import { measureDnD35DistanceFt } from './grid_geometry.ts';
 import { getShallowWaterStealthAndTumblePenalty } from './terrain_traversal_resolver.ts';
 
@@ -140,7 +140,7 @@ function hasDirectHostileObserverWithoutConcealment(
     if (!fighter || fighter.hp <= 0 || !otherPos) continue;
     if (!isHostile(state, actorId, otherId)) continue;
 
-    const cover = evaluateCover(otherPos, actorPos, isWallAt);
+    const cover = evaluateSpatialCoverInState(state, otherPos, actorPos, { isWallAt, attackerId: otherId });
     if (cover.blocksLineOfEffect) continue;
     if (cover.coverState === 'standard' || cover.coverState === 'total') continue;
 
@@ -403,7 +403,7 @@ export function evaluateStealthDetection(
     const distFt = measureDnD35DistanceFt(obsPos.x, obsPos.y, actorPos.x, actorPos.y);
     const distPenalty = -Math.floor(distFt / PERCEPTION_DISTANCE_PENALTY_FT);
     const senses = resolveObserverSensoryProfile(runningState, observerId);
-    const cover = evaluateCover(obsPos, actorPos, isWallAt);
+    const cover = evaluateSpatialCoverInState(runningState, obsPos, actorPos, { isWallAt, attackerId: observerId });
     const obsName = resolveEntityDisplayName(runningState, observerId, `Creature #${observerId}`);
 
     // Tremorsense detects grounded movers within range regardless of Hide

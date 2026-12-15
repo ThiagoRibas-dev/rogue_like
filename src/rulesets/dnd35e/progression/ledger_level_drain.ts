@@ -28,7 +28,8 @@ export function applyPermanentLevelDrain(
     data: DnD35EntityData,
     history: ReadonlyArray<DnD35CharacterLevelRecord>,
     content: DnD35SystemContent
-  ) => DnD35EntityData
+  ) => DnD35EntityData,
+  options?: { readonly xpPolicy?: 'floor' | 'midpoint' | undefined }
 ): { readonly state: GameState; readonly success: boolean; readonly errorReason?: string } {
   const sysContent = state.campaign.systemContent as DnD35SystemContent | undefined;
   if (!sysContent || !sysContent.classes) {
@@ -59,6 +60,11 @@ export function applyPermanentLevelDrain(
   const chassis = aggregateProgressionChassis(updatedData.tracks, conMod, updatedData.levelAdjustment ?? 0);
 
   const newXpFloor = computeXpThresholdForLevel(chassis.ecl);
+  const nextXp =
+    options?.xpPolicy === 'midpoint'
+      ? Math.floor((newXpFloor + computeXpThresholdForLevel(chassis.ecl + 1)) / 2)
+      : Math.min(fighter.xp, newXpFloor);
+
   return {
     state: addComponent(nextState, entityId, {
       ...fighter,
@@ -66,10 +72,71 @@ export function applyPermanentLevelDrain(
       maxHp: chassis.maxHp,
       hp: Math.min(fighter.hp, chassis.maxHp),
       attack: chassis.totalBab,
-      xp: Math.min(fighter.xp, newXpFloor)
+      xp: nextXp
     }),
     success: true
   };
+}
+
+/**
+ * Applies permanent Constitution drain upon raising/resurrecting a 1st-level character (PHB p. 268).
+ * Reduces `abilityScores.con.base` by `conLoss` (default `2`); if Constitution drops to `0`,
+ * marks the creature as dead (`DeathComponent`, `diedOfConZero: true`).
+ */
+export function applyLevel1ResurrectionConDrain(
+  state: GameState,
+  entityId: EntityId,
+  conLoss = 2
+): {
+  readonly state: GameState;
+  readonly newConBase: number | null;
+  readonly diedOfConZero: boolean;
+} {
+  const dndData = getDnD35EntityData(state, entityId);
+  const currentBase = dndData.abilityScores.con.base;
+  if (currentBase === null) {
+    return { state, newConBase: null, diedOfConZero: false };
+  }
+
+  const loss = Math.max(0, Math.floor(conLoss));
+  const nextBase = Math.max(0, currentBase - loss);
+  const updatedDnd: DnD35EntityData = {
+    ...dndData,
+    abilityScores: {
+      ...dndData.abilityScores,
+      con: {
+        ...dndData.abilityScores.con,
+        base: nextBase
+      }
+    }
+  };
+
+  let nextState = setDnD35EntityData(state, entityId, updatedDnd);
+  const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
+
+  if (nextBase <= 0) {
+    if (fighter) {
+      nextState = addComponent(nextState, entityId, { ...fighter, hp: 0 });
+    }
+    nextState = addComponent(nextState, entityId, {
+      type: ComponentType.Death,
+      causeOfDeath: 'constitution_drain'
+    });
+    return { state: nextState, newConBase: 0, diedOfConZero: true };
+  }
+
+  if (fighter) {
+    const newConMod = computeAbilityModifier(computeEffectiveAbilityScore(updatedDnd.abilityScores.con));
+    const chassis = aggregateProgressionChassis(updatedDnd.tracks, newConMod, updatedDnd.levelAdjustment ?? 0);
+    const nextMaxHp = Math.max(1, chassis.maxHp);
+    nextState = addComponent(nextState, entityId, {
+      ...fighter,
+      maxHp: nextMaxHp,
+      hp: Math.min(fighter.hp, nextMaxHp)
+    });
+  }
+
+  return { state: nextState, newConBase: nextBase, diedOfConZero: false };
 }
 
 /**

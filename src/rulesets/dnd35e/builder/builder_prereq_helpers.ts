@@ -1,12 +1,15 @@
+import { resolveActorSpellAndPowerResistance } from '../magic/resistance_resolver.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import { computeEffectiveClassCastingLevel } from '../progression.ts';
+import { evaluateRacialModifiers } from '../races.ts';
 import type {
   DnD35CharacterLevelRecord,
   DnD35EntityData,
   DnD35SpellSchool,
-  HitDieTrack
+  HitDieTrack,
+  StatModifier
 } from '../types/dnd35e.types.ts';
-import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { DnD35ClassDefinition, DnD35RaceDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 /** Minimum class level at which half-casters (Paladin, Ranger) gain a Caster Level (`4`). */
 const HALF_CASTER_MIN_CLASS_LEVEL = 4;
@@ -262,4 +265,77 @@ export function computeMaxSlaCasterLevel(
     }
   }
   return maxSlaCl;
+}
+
+/**
+ * Computes effective Spell Resistance for builder/level-up prerequisite checks (`min_spell_resistance`)
+ * by combining racial/tier/template SR formulas with active/preview SR modifiers.
+ */
+export function computeEffectiveSpellResistanceForPrereqs(params: {
+  readonly baseSpellResistance?: number | undefined;
+  readonly statModifiers?: ReadonlyArray<StatModifier> | undefined;
+  readonly selfTags: ReadonlyArray<string>;
+  readonly raceDef?: Readonly<DnD35RaceDefinition> | undefined;
+  readonly dragonTierSpellResistance?: number | undefined;
+  readonly templateIds?: ReadonlyArray<string> | undefined;
+  readonly featIds?: ReadonlyArray<string> | undefined;
+  readonly suppressedBundleIds?: ReadonlyArray<string> | undefined;
+  readonly characterLevel: number;
+  readonly sysContent?: Readonly<DnD35SystemContent> | undefined;
+}): number {
+  let effectiveBaseSr = params.baseSpellResistance ?? 0;
+  const raceSr = params.dragonTierSpellResistance ?? params.raceDef?.spellResistance;
+  if (raceSr !== undefined) {
+    effectiveBaseSr = Math.max(effectiveBaseSr, raceSr);
+  }
+  if (params.raceDef?.spellResistanceFormula) {
+    const formulaSr =
+      params.raceDef.spellResistanceFormula.base +
+      params.raceDef.spellResistanceFormula.perHitDie * params.characterLevel;
+    effectiveBaseSr = Math.max(effectiveBaseSr, formulaSr);
+  }
+  for (const tplId of params.templateIds ?? []) {
+    const tpl = params.sysContent?.templates?.[tplId];
+    if (!tpl) continue;
+    if (tpl.spellResistanceFormula) {
+      const raw = tpl.spellResistanceFormula.base + tpl.spellResistanceFormula.perHitDie * params.characterLevel;
+      const capped = tpl.spellResistanceFormula.max !== undefined ? Math.min(tpl.spellResistanceFormula.max, raw) : raw;
+      effectiveBaseSr = Math.max(effectiveBaseSr, capped);
+    } else if (tpl.spellResistanceBonus !== undefined) {
+      effectiveBaseSr = Math.max(effectiveBaseSr, tpl.spellResistanceBonus);
+    }
+  }
+
+  const collectedMods: StatModifier[] = [...(params.statModifiers ?? [])];
+  if (params.statModifiers === undefined) {
+    if (params.raceDef) {
+      collectedMods.push(...evaluateRacialModifiers(params.raceDef, params.suppressedBundleIds).statModifiers);
+    }
+    for (const rawFeatId of params.featIds ?? []) {
+      const baseFeatId = rawFeatId.split(':')[0]!;
+      const featDef = params.sysContent?.feats?.[rawFeatId] ?? params.sysContent?.feats?.[baseFeatId];
+      if (!featDef) continue;
+      for (const m of [...(featDef.modifiers ?? []), ...(featDef.effectBundle?.modifiers ?? [])]) {
+        collectedMods.push({
+          targetStat: m.target as StatModifier['targetStat'],
+          value: m.value,
+          bonusType: m.type,
+          sourceId: `${featDef.id}:${m.id}`,
+          sourcePath: `feat:${featDef.id}/${m.id}`,
+          origin: 'ex',
+          ...(m.condition !== undefined ? { condition: m.condition } : {}),
+          ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {})
+        });
+      }
+    }
+  }
+
+  return resolveActorSpellAndPowerResistance({
+    targetDndData: {
+      ...(effectiveBaseSr > 0 ? { spellResistance: effectiveBaseSr } : {})
+    },
+    targetModifiers: collectedMods,
+    targetSelfTags: params.selfTags,
+    domain: 'magic'
+  }).rawSr;
 }

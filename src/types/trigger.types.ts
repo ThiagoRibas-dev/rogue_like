@@ -446,6 +446,14 @@ export const ConsequenceActionSchema = z.discriminatedUnion('type', [
     omenText: z.string().min(1).optional()
   }),
   z.object({
+    type: z.literal('ask_deceased_corpse_question'),
+    questionId: z.string().min(1)
+  }),
+  z.object({
+    type: z.literal('negotiate_deceased_resurrection'),
+    approach: z.enum(['diplomacy', 'shared_faith', 'unfinished_business', 'atonement_plea'])
+  }),
+  z.object({
     type: z.literal('custom_consequence'),
     consequenceId: z.string().min(1),
     params: z.record(z.string(), z.unknown()).optional()

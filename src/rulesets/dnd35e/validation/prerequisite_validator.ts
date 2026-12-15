@@ -113,6 +113,7 @@ export function validatePrerequisiteNodeReferences(
     case 'has_tactical_deck_policy':
     case 'min_movement_speed':
     case 'min_manifester_level':
+    case 'min_spell_resistance':
       return;
     default:
       return assertNever(node);

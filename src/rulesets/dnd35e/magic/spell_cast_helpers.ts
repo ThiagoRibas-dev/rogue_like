@@ -29,9 +29,14 @@ export {
   predictSpellAoEVictims
 } from './target_category_filter.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
-import { getDnD35EntityData, getDnD35ItemDefinition, getDnD35ItemsRegistry } from '../srd_registry.ts';
+import {
+  getDnD35EntityData,
+  getDnD35ItemDefinition,
+  getDnD35ItemsRegistry,
+  setDnD35EntityData
+} from '../srd_registry.ts';
 import type { DnD35ActionBudget, DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
-import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { DnD35MetamagicDescriptor, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
 
 /** Context payload describing a player or AI spell cast request. */
@@ -62,6 +67,13 @@ export interface MetamagicSummary {
   readonly hasNonQuickenMetamagic: boolean;
   readonly rangeMultiplier: number;
   readonly areaMultiplier: number;
+  readonly castingTimeReduction?: DnD35MetamagicDescriptor['castingTimeReduction'] | undefined;
+  readonly delayedEcho?: DnD35MetamagicDescriptor['delayedEcho'] | undefined;
+  readonly damageConversion?: DnD35MetamagicDescriptor['damageConversion'] | undefined;
+  readonly locationCondition?: DnD35MetamagicDescriptor['locationCondition'] | undefined;
+  readonly aoeShapeRemapOptions?: DnD35MetamagicDescriptor['aoeShapeRemapOptions'] | undefined;
+  readonly imbueTouchIntoWeapon?: DnD35MetamagicDescriptor['imbueTouchIntoWeapon'] | undefined;
+  readonly alignmentDamageProfile?: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
 }
 
 /** Computes spell range in 5-ft grid squares for UI targeting and runtime validation. */
@@ -108,6 +120,13 @@ export function summarizeMetamagic(
   let slotBump = 0;
   let rangeMultiplier = 1;
   let areaMultiplier = 1;
+  let castingTimeReduction: DnD35MetamagicDescriptor['castingTimeReduction'] | undefined;
+  let delayedEcho: DnD35MetamagicDescriptor['delayedEcho'] | undefined;
+  let damageConversion: DnD35MetamagicDescriptor['damageConversion'] | undefined;
+  let locationCondition: DnD35MetamagicDescriptor['locationCondition'] | undefined;
+  let aoeShapeRemapOptions: DnD35MetamagicDescriptor['aoeShapeRemapOptions'] | undefined;
+  let imbueTouchIntoWeapon: DnD35MetamagicDescriptor['imbueTouchIntoWeapon'] | undefined;
+  let alignmentDamageProfile: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
 
   for (const fid of featIds ?? []) {
     const isRod = fid.startsWith('rod:');
@@ -157,11 +176,132 @@ export function summarizeMetamagic(
       flags.projectTouch = true;
       hasNonQuicken = true;
     }
+    if (desc.castingTimeReduction) {
+      castingTimeReduction = {
+        ...(desc.castingTimeReduction.eligibleMinCastingTime !== undefined
+          ? { eligibleMinCastingTime: desc.castingTimeReduction.eligibleMinCastingTime }
+          : castingTimeReduction?.eligibleMinCastingTime !== undefined
+            ? { eligibleMinCastingTime: castingTimeReduction.eligibleMinCastingTime }
+            : {}),
+        stepDownMap: {
+          ...(castingTimeReduction?.stepDownMap ?? {}),
+          ...desc.castingTimeReduction.stepDownMap
+        }
+      };
+      hasNonQuicken = true;
+    }
+    if (desc.delayedEcho) {
+      delayedEcho = {
+        delayRounds: Math.max(delayedEcho?.delayRounds ?? 0, desc.delayedEcho.delayRounds),
+        allowRetarget: (delayedEcho?.allowRetarget ?? false) || desc.delayedEcho.allowRetarget,
+        echoCasterLevelDelta: (delayedEcho?.echoCasterLevelDelta ?? 0) + desc.delayedEcho.echoCasterLevelDelta
+      };
+      hasNonQuicken = true;
+    }
+    if (desc.damageConversion) {
+      const nextRatio = desc.damageConversion.splitUntypedRatio ?? damageConversion?.splitUntypedRatio;
+      const nextSplitType = desc.damageConversion.splitDamageType ?? damageConversion?.splitDamageType;
+      const nextBypass =
+        desc.damageConversion.bypassEnergyResistance !== undefined ||
+        damageConversion?.bypassEnergyResistance !== undefined
+          ? (desc.damageConversion.bypassEnergyResistance ?? false) ||
+            (damageConversion?.bypassEnergyResistance ?? false)
+          : undefined;
+      const nextHalfImmunity =
+        desc.damageConversion.halfDamageAgainstImmunity !== undefined ||
+        damageConversion?.halfDamageAgainstImmunity !== undefined
+          ? (desc.damageConversion.halfDamageAgainstImmunity ?? false) ||
+            (damageConversion?.halfDamageAgainstImmunity ?? false)
+          : undefined;
+      const mergedSrcTypes = Array.from(
+        new Set([
+          ...(damageConversion?.requiredSourceDamageTypes ?? []),
+          ...(desc.damageConversion.requiredSourceDamageTypes ?? [])
+        ])
+      );
+      damageConversion = {
+        ...(nextRatio !== undefined ? { splitUntypedRatio: nextRatio } : {}),
+        ...(nextSplitType !== undefined ? { splitDamageType: nextSplitType } : {}),
+        ...(nextBypass !== undefined ? { bypassEnergyResistance: nextBypass } : {}),
+        ...(nextHalfImmunity !== undefined ? { halfDamageAgainstImmunity: nextHalfImmunity } : {}),
+        ...(mergedSrcTypes.length > 0 ? { requiredSourceDamageTypes: mergedSrcTypes } : {})
+      };
+      hasNonQuicken = true;
+    }
+    if (desc.locationCondition) {
+      locationCondition = desc.locationCondition;
+      hasNonQuicken = true;
+    }
+    if (desc.aoeShapeRemapOptions && desc.aoeShapeRemapOptions.length > 0) {
+      aoeShapeRemapOptions = [...(aoeShapeRemapOptions ?? []), ...desc.aoeShapeRemapOptions];
+      hasNonQuicken = true;
+    }
+    if (desc.imbueTouchIntoWeapon) {
+      imbueTouchIntoWeapon = {
+        maxHoldRounds: Math.max(imbueTouchIntoWeapon?.maxHoldRounds ?? 0, desc.imbueTouchIntoWeapon.maxHoldRounds)
+      };
+      hasNonQuicken = true;
+    }
+    if (desc.alignmentDamageProfile) {
+      const nextGood = desc.alignmentDamageProfile.good ?? alignmentDamageProfile?.good;
+      const nextNeutral = desc.alignmentDamageProfile.neutral ?? alignmentDamageProfile?.neutral;
+      const nextEvil = desc.alignmentDamageProfile.evil ?? alignmentDamageProfile?.evil;
+      alignmentDamageProfile = {
+        ...(nextGood !== undefined ? { good: nextGood } : {}),
+        ...(nextNeutral !== undefined ? { neutral: nextNeutral } : {}),
+        ...(nextEvil !== undefined ? { evil: nextEvil } : {})
+      };
+      hasNonQuicken = true;
+    }
     if (desc.actionTimeOverride === 'swift') isQuickened = true;
     else if (desc.actionTimeOverride === 'full_round') hasNonQuicken = true;
   }
 
-  return { flags, slotBump, isQuickened, hasNonQuickenMetamagic: hasNonQuicken, rangeMultiplier, areaMultiplier };
+  return {
+    flags,
+    slotBump,
+    isQuickened,
+    hasNonQuickenMetamagic: hasNonQuicken,
+    rangeMultiplier,
+    areaMultiplier,
+    ...(castingTimeReduction !== undefined ? { castingTimeReduction } : {}),
+    ...(delayedEcho !== undefined ? { delayedEcho } : {}),
+    ...(damageConversion !== undefined ? { damageConversion } : {}),
+    ...(locationCondition !== undefined ? { locationCondition } : {}),
+    ...(aoeShapeRemapOptions !== undefined ? { aoeShapeRemapOptions } : {}),
+    ...(imbueTouchIntoWeapon !== undefined ? { imbueTouchIntoWeapon } : {}),
+    ...(alignmentDamageProfile !== undefined ? { alignmentDamageProfile } : {})
+  };
+}
+
+/**
+ * Resolves the effective casting time of a spell after applying metamagic descriptors
+ * (`Quicken Spell` -> `swift`; `Rapid Spell` `stepDownMap` -> stepped-down time).
+ */
+export function resolveMetamagicEffectiveCastingTime(
+  baseCastingTime: DnD35SpellDefinition['castingTime'],
+  meta: MetamagicSummary
+): DnD35SpellDefinition['castingTime'] {
+  if (meta.isQuickened && baseCastingTime !== 'immediate') {
+    return 'swift';
+  }
+  const stepped = meta.castingTimeReduction?.stepDownMap?.[baseCastingTime];
+  if (stepped) {
+    return stepped as DnD35SpellDefinition['castingTime'];
+  }
+  return baseCastingTime;
+}
+
+/**
+ * Designates or clears an actor's personal Sanctum area ID for *Sanctum Spell* caster-level adjustments (`B3.6`).
+ */
+export function setActorSanctumArea(state: GameState, actorId: EntityId, areaId: string | undefined): GameState {
+  const dndData = getDnD35EntityData(state, actorId);
+  if (areaId === undefined) {
+    const { sanctumAreaId: _cleared, ...rest } = dndData;
+    return setDnD35EntityData(state, actorId, rest);
+  }
+  return setDnD35EntityData(state, actorId, { ...dndData, sanctumAreaId: areaId });
 }
 
 /** Checks whether a metamagic feat's declarative restrictions allow modifying `spell`. */
@@ -493,7 +633,8 @@ export function consumeSpellActionBudget(
 } {
   if (!budget) return { allowed: true };
 
-  if (meta.isQuickened || castingTime === 'swift' || castingTime === 'immediate') {
+  const effectiveCastingTime = resolveMetamagicEffectiveCastingTime(castingTime, meta);
+  if (meta.isQuickened || effectiveCastingTime === 'swift' || effectiveCastingTime === 'immediate') {
     if (budget.swiftRemaining < 1) {
       return {
         allowed: false,
@@ -510,7 +651,7 @@ export function consumeSpellActionBudget(
   const spMetaAction = bypassSpontaneousMetamagicTimeIncrease
     ? 'standard'
     : getSpontaneousMetamagicActionType(isSpontaneous, meta.hasNonQuickenMetamagic);
-  if (castingTime === 'full_round' || castingTime === '1_round' || spMetaAction === 'full_round') {
+  if (effectiveCastingTime === 'full_round' || effectiveCastingTime === '1_round' || spMetaAction === 'full_round') {
     if (budget.standardRemaining < 1 || budget.moveRemaining < 1 || budget.distanceMovedThisRoundFt > 5) {
       return {
         allowed: false,

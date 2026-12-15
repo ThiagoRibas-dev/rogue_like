@@ -370,7 +370,9 @@ export function executeDragonBreathWeaponMode(
             : { x: origin.x + Math.sign(dirX || 1), y: origin.y + Math.sign(dirY) };
       const isWallAt = (x: number, y: number): boolean =>
         !isInMapBounds(nextState.map, x, y) || !(getTileDefAt(nextState, x, y)?.transparent ?? false);
-      const affectedSquares = computeAoEAffectedSquares(effectiveShape, origin, aimTarget, breathRangeFt, isWallAt);
+      const affectedSquares = computeAoEAffectedSquares(effectiveShape, origin, aimTarget, breathRangeFt, isWallAt, {
+        state: nextState
+      });
       aoeTileSet = new Set(affectedSquares.map((sq) => `${sq.x},${sq.y}`));
     }
 

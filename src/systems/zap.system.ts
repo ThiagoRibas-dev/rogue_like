@@ -166,7 +166,10 @@ export function processWandZap(state: GameState, intent: ApplyIntent): { state: 
       ) {
         continue;
       }
-      nextState = applyItemEffect(nextState, intent.entityId, zappable.effectId, itemName, id);
+      nextState = applyItemEffect(nextState, intent.entityId, zappable.effectId, itemName, id, {
+        itemEntityId: intent.toolEntityId,
+        ...(itemDef.category !== undefined ? { itemCategory: itemDef.category } : {})
+      });
       hitSomeone = true;
 
       // Trigger zap reaction

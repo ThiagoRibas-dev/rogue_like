@@ -1,9 +1,18 @@
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';
 import { evaluateDynamicLightAtTile } from '../../../systems/light_emitter.system.ts';
 import { resolveAreaEnvironmentProfile } from '../../../systems/world_clock.system.ts';
-import type { GameState } from '../../../types/game-state.types.ts';
+import {
+  ComponentType,
+  type FieldComponent,
+  type FieldCoverGeometry,
+  type FieldCoverTier,
+  type PositionComponent
+} from '../../../types/components.types.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { getBresenhamLine3D } from '../../../utils/grid.ts';
-import { measureDnD35Distance3DFt } from './grid_geometry.ts';
+import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from './grid_geometry.ts';
 import type { CoverState, IlluminationLevel, SensoryProfile } from '../types/dnd35e.types.ts';
 
 /** AC bonus granted by Standard Cover or Soft Cover (`+4`). */
@@ -231,6 +240,234 @@ export function evaluateCover3D(
     blocksAoO: false,
     blocksLineOfEffect: false
   };
+}
+
+/** Active tactical `FieldComponent` entry carrying declarative `coverGeometry` (`B3.12`). */
+export interface ActiveCoverFieldEntry {
+  readonly entityId: EntityId;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly radiusFt: number;
+  readonly field: FieldComponent;
+  readonly coverGeometry: FieldCoverGeometry;
+}
+
+const COVER_TIER_RANK: Readonly<Record<FieldCoverTier, number>> = {
+  none: 0,
+  soft: 1,
+  standard: 2,
+  improved: 3,
+  total: 4
+};
+
+function resolveCoverResultFromTier(tier: CoverState, forceBlocksLoE: boolean): CoverEvaluationResult {
+  switch (tier) {
+    case 'total':
+      return {
+        coverState: 'total',
+        acBonus: IMPROVED_COVER_AC_BONUS,
+        reflexBonus: IMPROVED_COVER_REFLEX_BONUS,
+        blocksAoO: true,
+        blocksLineOfEffect: true
+      };
+    case 'improved':
+      return {
+        coverState: 'improved',
+        acBonus: IMPROVED_COVER_AC_BONUS,
+        reflexBonus: IMPROVED_COVER_REFLEX_BONUS,
+        blocksAoO: true,
+        blocksLineOfEffect: forceBlocksLoE
+      };
+    case 'standard':
+      return {
+        coverState: 'standard',
+        acBonus: STANDARD_COVER_AC_BONUS,
+        reflexBonus: STANDARD_COVER_REFLEX_BONUS,
+        blocksAoO: true,
+        blocksLineOfEffect: forceBlocksLoE
+      };
+    case 'soft':
+      return {
+        coverState: 'soft',
+        acBonus: STANDARD_COVER_AC_BONUS,
+        reflexBonus: 0,
+        blocksAoO: false,
+        blocksLineOfEffect: forceBlocksLoE
+      };
+    case 'none':
+      return {
+        coverState: 'none',
+        acBonus: 0,
+        reflexBonus: 0,
+        blocksAoO: false,
+        blocksLineOfEffect: forceBlocksLoE
+      };
+  }
+}
+
+/**
+ * Collects all active `FieldComponent` entities on the map carrying declarative `coverGeometry` (`B3.12`).
+ */
+export function collectActiveCoverFields(state: GameState): ReadonlyArray<ActiveCoverFieldEntry> {
+  const entries: ActiveCoverFieldEntry[] = [];
+  for (const entityId of state.entities) {
+    const field = getComponent(state, entityId, ComponentType.Field) as FieldComponent | undefined;
+    if (!field?.coverGeometry) continue;
+    const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
+    if (!pos) continue;
+    entries.push({
+      entityId,
+      x: pos.x,
+      y: pos.y,
+      z: pos.z ?? 0,
+      radiusFt: field.radiusFt ?? 0,
+      field,
+      coverGeometry: field.coverGeometry
+    });
+  }
+  return entries;
+}
+
+function doesCoverFieldInterceptTile(
+  entry: ActiveCoverFieldEntry,
+  x: number,
+  y: number,
+  z: number | undefined,
+  attackerId: EntityId | undefined
+): boolean {
+  if (
+    entry.coverGeometry.directedAgainstEntityId !== undefined &&
+    entry.coverGeometry.directedAgainstEntityId !== attackerId
+  ) {
+    return false;
+  }
+  if (z !== undefined) {
+    const heightVoxels =
+      entry.coverGeometry.heightFt !== undefined
+        ? Math.max(0, Math.floor(entry.coverGeometry.heightFt / FEET_PER_GRID_SQUARE))
+        : 0;
+    if (z < entry.z || z > entry.z + heightVoxels) {
+      return false;
+    }
+  }
+  const radiusTiles = Math.floor(entry.radiusFt / FEET_PER_GRID_SQUARE);
+  if (radiusTiles <= 0) {
+    return entry.x === x && entry.y === y;
+  }
+  return Math.max(Math.abs(entry.x - x), Math.abs(entry.y - y)) <= radiusTiles;
+}
+
+function mergeActiveFieldCoverAlongRay(
+  state: GameState,
+  attackerPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  baseResult: CoverEvaluationResult,
+  options:
+    | {
+        readonly attackerId?: EntityId | undefined;
+        readonly check3D?: boolean | undefined;
+      }
+    | undefined
+): CoverEvaluationResult {
+  if (baseResult.blocksLineOfEffect && baseResult.coverState === 'total') {
+    return baseResult;
+  }
+  const coverFields = collectActiveCoverFields(state);
+  if (coverFields.length === 0) {
+    return baseResult;
+  }
+
+  let bestTier: CoverState = baseResult.coverState;
+  let blocksLoE = baseResult.blocksLineOfEffect;
+  const az = attackerPos.z ?? 0;
+  const tz = targetPos.z ?? 0;
+  const ray = getBresenhamLine3D(attackerPos.x, attackerPos.y, az, targetPos.x, targetPos.y, tz);
+
+  for (let i = 1; i < ray.length; i++) {
+    const pt = ray[i]!;
+    const isTargetEndpoint = pt.x === targetPos.x && pt.y === targetPos.y && (!options?.check3D || pt.z === tz);
+    for (const entry of coverFields) {
+      if (isTargetEndpoint && entry.coverGeometry.directedAgainstEntityId === undefined) {
+        continue;
+      }
+      if (!doesCoverFieldInterceptTile(entry, pt.x, pt.y, options?.check3D ? pt.z : undefined, options?.attackerId)) {
+        continue;
+      }
+      if ((COVER_TIER_RANK[entry.coverGeometry.coverTier] ?? 0) > (COVER_TIER_RANK[bestTier] ?? 0)) {
+        bestTier = entry.coverGeometry.coverTier;
+      }
+      if (entry.coverGeometry.blocksLoE === true || entry.field.blocksLoE === true) {
+        blocksLoE = true;
+      }
+    }
+  }
+
+  return resolveCoverResultFromTier(bestTier, blocksLoE);
+}
+
+/**
+ * State-aware SPOC cover evaluator combining wall geometry (`evaluateCover`) with active
+ * `FieldComponent.coverGeometry` fields along the ray (`B3.12`).
+ */
+export function evaluateSpatialCoverInState(
+  state: GameState,
+  attackerPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  options?: {
+    readonly isWallAt?: ((x: number, y: number) => boolean) | undefined;
+    readonly hasInterveningCreatureAt?: ((x: number, y: number) => boolean) | undefined;
+    readonly isRangedAttack?: boolean | undefined;
+    readonly attackerId?: EntityId | undefined;
+  }
+): CoverEvaluationResult {
+  const wallFn =
+    options?.isWallAt ??
+    ((x: number, y: number): boolean =>
+      !isInMapBounds(state.map, x, y) || !(getTileDefAt(state, x, y)?.transparent ?? false));
+  const baseResult = evaluateCover(
+    attackerPos,
+    targetPos,
+    wallFn,
+    options?.hasInterveningCreatureAt,
+    options?.isRangedAttack ?? false
+  );
+  return mergeActiveFieldCoverAlongRay(state, attackerPos, targetPos, baseResult, {
+    attackerId: options?.attackerId,
+    check3D: false
+  });
+}
+
+/**
+ * State-aware 3D SPOC cover evaluator combining voxel wall geometry (`evaluateCover3D`) with active
+ * `FieldComponent.coverGeometry` fields along the 3D ray (`B3.12`).
+ */
+export function evaluateSpatialCover3DInState(
+  state: GameState,
+  attackerPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  options?: {
+    readonly isWallAt?: ((x: number, y: number, z: number) => boolean) | undefined;
+    readonly hasInterveningCreatureAt?: ((x: number, y: number, z: number) => boolean) | undefined;
+    readonly isRangedAttack?: boolean | undefined;
+    readonly attackerId?: EntityId | undefined;
+  }
+): CoverEvaluationResult {
+  const wallFn =
+    options?.isWallAt ??
+    ((x: number, y: number, z: number): boolean =>
+      !isInMapBounds(state.map, x, y, z) || !(getTileDefAt(state, x, y, z)?.transparent ?? false));
+  const baseResult = evaluateCover3D(
+    attackerPos,
+    targetPos,
+    wallFn,
+    options?.hasInterveningCreatureAt,
+    options?.isRangedAttack ?? false
+  );
+  return mergeActiveFieldCoverAlongRay(state, attackerPos, targetPos, baseResult, {
+    attackerId: options?.attackerId,
+    check3D: true
+  });
 }
 
 /**

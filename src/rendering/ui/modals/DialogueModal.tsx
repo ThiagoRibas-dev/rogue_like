@@ -1,6 +1,7 @@
 import type { JSX, TargetedKeyboardEvent } from 'preact';
 import { useRef } from 'preact/hooks';
 import {
+  DECEASED_SOUL_DIALOGUE_ID,
   PROCEDURAL_HUB_GIFT_NODE_ID,
   PROCEDURAL_HUB_ROOT_NODE_ID,
   PROCEDURAL_HUB_SOCIAL_NODE_ID
@@ -92,7 +93,12 @@ export function DialogueModal(): JSX.Element | null {
       ? rawBaseText
       : obfuscateQuotedSpeechOnly(rawBaseText, activeLanguageId);
 
-  if (!state.activeDialogue.textOverride && npcMemory?.rumorPool && npcMemory.rumorPool.length > 0) {
+  if (
+    treeId !== DECEASED_SOUL_DIALOGUE_ID &&
+    !state.activeDialogue.textOverride &&
+    npcMemory?.rumorPool &&
+    npcMemory.rumorPool.length > 0
+  ) {
     const rumor = npcMemory.rumorPool[0];
     if (rumor) {
       const rumorLine =

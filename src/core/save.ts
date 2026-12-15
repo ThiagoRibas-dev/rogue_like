@@ -472,6 +472,9 @@ export function serializeGameState(state: GameState): SerializedGameState {
           npcEntityId: sanitized.activeDialogue.npcEntityId,
           ...(sanitized.activeDialogue.textOverride !== undefined
             ? { textOverride: sanitized.activeDialogue.textOverride }
+            : {}),
+          ...(sanitized.activeDialogue.deceasedSoulContext !== undefined
+            ? { deceasedSoulContext: sanitized.activeDialogue.deceasedSoulContext }
             : {})
         }
       : undefined,
@@ -832,6 +835,9 @@ export function deserializeGameState(
           npcEntityId: sState.activeDialogue.npcEntityId as EntityId,
           ...(sState.activeDialogue.textOverride !== undefined
             ? { textOverride: sState.activeDialogue.textOverride }
+            : {}),
+          ...(sState.activeDialogue.deceasedSoulContext !== undefined
+            ? { deceasedSoulContext: sState.activeDialogue.deceasedSoulContext }
             : {})
         }
       : undefined,

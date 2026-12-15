@@ -94,6 +94,10 @@ export type PrerequisiteNode =
   | {
       readonly type: 'min_manifester_level';
       readonly minManifesterLevel: number;
+    }
+  | {
+      readonly type: 'min_spell_resistance';
+      readonly minSr: number;
     };
 
 /** Snapshot of an entity's stats used to evaluate a `PrerequisiteNode` AST. */
@@ -138,4 +142,5 @@ export interface PrerequisiteEvalContext {
   readonly movementSpeedsFt?:
     Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> | undefined;
   readonly manifesterLevel?: number | undefined;
+  readonly effectiveSpellResistance?: number | undefined;
 }

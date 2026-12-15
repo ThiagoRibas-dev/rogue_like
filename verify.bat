@@ -67,6 +67,10 @@ for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T2=%%
 powershell -NoProfile -Command "Write-Host ('=> Dead-code check completed in {0:N2} seconds' -f (([long]%T2% - [long]%T1%) / 10000000)) -ForegroundColor Cyan"
 
 echo.
+echo [5b/8] Running orphan runtime-export check...
+call bun run lint:orphans
+
+echo.
 echo [6/8] Running regression tests...
 for /f %%a in ('powershell -NoProfile -Command "(Get-Date).Ticks"') do set T1=%%a
 call bun test --parallel --no-isolate

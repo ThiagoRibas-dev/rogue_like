@@ -38,6 +38,7 @@ import {
   type IdentityComponent,
   type MemoryComponent,
   type PositionComponent,
+  type SummonControlLossPolicy,
   type TagsComponent,
   type TemplateComponent
 } from '../types/components.types.ts';
@@ -121,6 +122,11 @@ export interface ControllerLinkUpdatePatch {
   readonly bondStrength?: number | undefined;
   readonly domesticated?: boolean | undefined;
   readonly careNeedIds?: ReadonlyArray<string> | undefined;
+  readonly controlPoolKey?: string | null | undefined;
+  readonly controlCostHd?: number | null | undefined;
+  readonly sourceCastId?: string | null | undefined;
+  readonly commandRangeFt?: number | null | undefined;
+  readonly onControlLost?: SummonControlLossPolicy | null | undefined;
 }
 
 /**
@@ -217,6 +223,36 @@ export function updateControllerLink(
   const bondStrength = patch.bondStrength !== undefined ? patch.bondStrength : existing?.bondStrength;
   const domesticated = patch.domesticated !== undefined ? patch.domesticated : existing?.domesticated;
   const careNeedIds = patch.careNeedIds !== undefined ? patch.careNeedIds : existing?.careNeedIds;
+  const controlPoolKey =
+    patch.controlPoolKey === null
+      ? undefined
+      : patch.controlPoolKey !== undefined
+        ? patch.controlPoolKey
+        : existing?.controlPoolKey;
+  const controlCostHd =
+    patch.controlCostHd === null
+      ? undefined
+      : patch.controlCostHd !== undefined
+        ? patch.controlCostHd
+        : existing?.controlCostHd;
+  const sourceCastId =
+    patch.sourceCastId === null
+      ? undefined
+      : patch.sourceCastId !== undefined
+        ? patch.sourceCastId
+        : existing?.sourceCastId;
+  const commandRangeFt =
+    patch.commandRangeFt === null
+      ? undefined
+      : patch.commandRangeFt !== undefined
+        ? patch.commandRangeFt
+        : existing?.commandRangeFt;
+  const onControlLost =
+    patch.onControlLost === null
+      ? undefined
+      : patch.onControlLost !== undefined
+        ? patch.onControlLost
+        : existing?.onControlLost;
 
   const nextLink: ControllerLinkComponent = {
     type: ComponentType.ControllerLink,
@@ -246,7 +282,12 @@ export function updateControllerLink(
     ...(followsAcrossAreas !== undefined ? { followsAcrossAreas } : {}),
     ...(bondStrength !== undefined ? { bondStrength } : {}),
     ...(domesticated !== undefined ? { domesticated } : {}),
-    ...(careNeedIds !== undefined ? { careNeedIds } : {})
+    ...(careNeedIds !== undefined ? { careNeedIds } : {}),
+    ...(controlPoolKey !== undefined ? { controlPoolKey } : {}),
+    ...(controlCostHd !== undefined ? { controlCostHd } : {}),
+    ...(sourceCastId !== undefined ? { sourceCastId } : {}),
+    ...(commandRangeFt !== undefined ? { commandRangeFt } : {}),
+    ...(onControlLost !== undefined ? { onControlLost } : {})
   };
 
   return addComponent(state, entityId, nextLink);

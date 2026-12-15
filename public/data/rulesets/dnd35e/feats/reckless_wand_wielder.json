@@ -1,0 +1,21 @@
+{
+  "reckless_wand_wielder": {
+    "id": "reckless_wand_wielder",
+    "name": "Reckless Wand Wielder",
+    "sourceOrigin": "non_srd",
+    "featCategory": "spellcasting",
+    "description": "You can expend an extra charge when activating a wand to increase its effective caster level by +2.",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "craft_wand"
+    },
+    "ruleOverrides": [
+      {
+        "id": "reckless_wand_wielder_cl_bonus",
+        "ruleKey": "wand_extra_charge_cl_bonus",
+        "value": 2
+      }
+    ]
+  }
+}

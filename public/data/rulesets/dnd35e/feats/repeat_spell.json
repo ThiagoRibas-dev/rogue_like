@@ -1,0 +1,18 @@
+{
+  "repeat_spell": {
+    "id": "repeat_spell",
+    "name": "Repeat Spell",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "A repeated spell is automatically cast again at the beginning of your next round on the same location/target, using a spell slot three levels higher.",
+    "isFighterBonusFeat": false,
+    "metamagicDescriptor": {
+      "slotLevelAdjustment": 3,
+      "delayedEcho": {
+        "delayRounds": 1,
+        "allowRetarget": false,
+        "echoCasterLevelDelta": 0
+      }
+    }
+  }
+}

@@ -45,6 +45,9 @@ export interface DnD35ModifierTagCondition {
   readonly anyOf?: ReadonlyArray<DnD35ModifierTagCondition> | undefined;
   readonly allOf?: ReadonlyArray<DnD35ModifierTagCondition> | undefined;
   readonly designatedOpponent?: boolean | undefined;
+  readonly deliveryMode?: 'ray' | 'ranged_touch' | 'melee_touch' | 'area' | undefined;
+  readonly firstDeliveryOnly?: boolean | undefined;
+  readonly combatRoundMax?: number | undefined;
 }
 
 /** Zod schema for tag-matching conditions on declarative modifiers and effect units. */
@@ -61,7 +64,10 @@ export const DnD35ModifierTagConditionSchema: z.ZodType<DnD35ModifierTagConditio
     effectTagsNone: z.array(z.string()).optional(),
     anyOf: z.array(DnD35ModifierTagConditionSchema).optional(),
     allOf: z.array(DnD35ModifierTagConditionSchema).optional(),
-    designatedOpponent: z.boolean().optional()
+    designatedOpponent: z.boolean().optional(),
+    deliveryMode: z.enum(['ray', 'ranged_touch', 'melee_touch', 'area']).optional(),
+    firstDeliveryOnly: z.boolean().optional(),
+    combatRoundMax: z.number().int().positive().optional()
   })
 );
 

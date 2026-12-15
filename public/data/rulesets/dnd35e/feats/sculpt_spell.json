@@ -1,0 +1,19 @@
+{
+  "sculpt_spell": {
+    "id": "sculpt_spell",
+    "name": "Sculpt Spell",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "You can alter an area spell's geometry into a 10-ft radius cylinder, 40-ft cone, 120-ft line, or 20-ft burst (+1 spell slot).",
+    "isFighterBonusFeat": false,
+    "metamagicDescriptor": {
+      "slotLevelAdjustment": 1,
+      "aoeShapeRemapOptions": [
+        { "shape": "cylinder", "radiusFt": 10 },
+        { "shape": "cone", "radiusFt": 40 },
+        { "shape": "line", "radiusFt": 120 },
+        { "shape": "burst", "radiusFt": 20 }
+      ]
+    }
+  }
+}

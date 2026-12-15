@@ -1,0 +1,17 @@
+{
+  "quicken_manifestation": {
+    "id": "quicken_manifestation",
+    "name": "Quicken Manifestation",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Your planar and short-range dimensional transit abilities (such as Dimension Door) no longer end your turn immediately upon arrival.",
+    "isFighterBonusFeat": false,
+    "ruleOverrides": [
+      {
+        "id": "quickened_planar_transit",
+        "ruleKey": "quickened_planar_transit",
+        "value": true
+      }
+    ]
+  }
+}

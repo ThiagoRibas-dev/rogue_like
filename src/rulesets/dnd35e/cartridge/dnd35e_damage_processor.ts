@@ -28,6 +28,7 @@ import {
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
 import { dndFloor } from '../math/multipliers.ts';
+import { onActorDamagedConcentrationCheck } from '../magic/concentration_lifecycle.ts';
 import { getDnD35EntityData, resolveDamageTypeFromTags, setDnD35EntityData } from '../srd_registry.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 
@@ -142,6 +143,19 @@ export function processDnD35eDamage(state: GameState): GameState {
 
     if (totalDamage > 0) {
       nextState = addFloatingText(nextState, entityId, `-${totalDamage}`, '#ff4757');
+    }
+
+    if (totalDamage > 0 || newHp <= 0) {
+      const isContinuousOnly =
+        damageComp.instances.length > 0 &&
+        damageComp.instances.every(
+          (inst) =>
+            inst.tags.includes('ongoing') || inst.tags.includes('continuous') || inst.tags.includes('ongoing_burn')
+        );
+      nextState = onActorDamagedConcentrationCheck(nextState, entityId, totalDamage, {
+        ...(isContinuousOnly ? { isContinuousDamage: true } : {}),
+        ...(newHp <= 0 ? { actorIsLethalOrIncapacitated: true } : {})
+      }).state;
     }
 
     const isPlayer = isPlayerEntity(nextState, entityId);

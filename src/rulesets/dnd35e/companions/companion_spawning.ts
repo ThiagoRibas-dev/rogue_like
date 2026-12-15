@@ -1,20 +1,26 @@
-import { addComponent, createEntity, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, createEntity, getComponent, removeComponent, removeEntity } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { updateControllerLink } from '../../../systems/companion_commands.system.ts';
 import { buildAnatomyEquipmentSlots } from '../../../systems/inventory.system.ts';
 import type { AnatomyBodyPlan } from '../../../systems/inventory/equipment_slots.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import type { CommandTrickId } from '../../../types/command_authority.types.ts';
 import {
   ComponentType,
+  type CompanionStance,
   type ControllerLinkComponent,
   type FighterComponent,
   type PositionComponent,
+  type SummonControlLossPolicy,
   type TagsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { hydrateArchetypeData } from '../archetype_resolver.ts';
 import { STARTER_CLASS_COMPANION_TRICKS } from '../constants/leadership.constants.ts';
 import { evaluateDnD35ActorStatDAG } from '../modifiers/dag_resolver.ts';
-import { getDnD35Race, setDnD35EntityData } from '../srd_registry.ts';
+import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
+import { getDnD35EntityData, getDnD35Race, setDnD35EntityData } from '../srd_registry.ts';
+import { applyCreatureTemplate, syncAppliedTemplatesForTotalHd } from '../templates.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import {
   getDnD35SystemContent,
@@ -149,9 +155,26 @@ export function upsertLinkedServantActor(
   return { state: setDnD35EntityData(nextState, entId, spec.dndData), entityId: entId };
 }
 
+/** Metadata configuring pool-based summon control budgets and concentration/loss policies (`B3.13`, `B3.14`). */
+export interface SummonControlLinkMeta {
+  readonly controlPoolKey?: string | undefined;
+  readonly controlCostHd?: number | undefined;
+  readonly sourceCastId?: string | undefined;
+  readonly commandRangeFt?: number | undefined;
+  readonly onControlLost?: SummonControlLossPolicy | 'unsummon' | 'become_uncontrolled' | undefined;
+}
+
+function normalizeControlLossPolicy(raw: SummonControlLinkMeta['onControlLost']): SummonControlLossPolicy | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === 'unsummon') return 'dismiss';
+  if (raw === 'become_uncontrolled') return 'release_uncontrolled';
+  return raw;
+}
+
 /**
  * Spawns or hydrates a freshly summoned creature directly from a D&D 3.5e `raceDef` at `(x, y)`
- * aligned with `factionId`, attaching authentic HD/HP/AC/attack, movement modes, and anatomy slots.
+ * aligned with `factionId`, optionally applying creature templates (`templateIds`) and summon
+ * control-pool link metadata (`controlLinkMeta`) (`B3.13`, `B3.14`).
  */
 export function spawnSummonedRaceActor(params: {
   readonly state: GameState;
@@ -162,15 +185,40 @@ export function spawnSummonedRaceActor(params: {
   readonly factionId: string;
   readonly controllerEntityId: EntityId;
   readonly expirationTurn: number;
+  readonly templateIds?: ReadonlyArray<string> | undefined;
+  readonly controlLinkMeta?: SummonControlLinkMeta | undefined;
   readonly extraModifiers?: ReadonlyArray<NonNullable<DnD35EntityData['statModifiers']>[number]> | undefined;
   readonly sysContent?: DnD35SystemContent | undefined;
 }): { readonly state: GameState; readonly entityId: EntityId } {
-  const { state, raceDef, x, y, z, factionId, controllerEntityId, expirationTurn, extraModifiers, sysContent } = params;
-  const hydrated = hydrateArchetypeData(
+  const {
+    state,
+    raceDef,
+    x,
+    y,
+    z,
+    factionId,
+    controllerEntityId,
+    expirationTurn,
+    templateIds,
+    controlLinkMeta,
+    extraModifiers,
+    sysContent
+  } = params;
+  const resolvedSys = sysContent ?? getDnD35SystemContent(state.campaign) ?? undefined;
+  let hydrated = hydrateArchetypeData(
     raceDef,
     undefined,
-    sysContent as unknown as Record<string, unknown> | undefined
+    resolvedSys as unknown as Record<string, unknown> | undefined
   );
+  if (templateIds && templateIds.length > 0 && resolvedSys?.templates) {
+    for (const tplId of templateIds) {
+      const tplDef = resolvedSys.templates[tplId];
+      if (tplDef) {
+        hydrated = applyCreatureTemplate(hydrated, tplDef, { sysContent: resolvedSys });
+      }
+    }
+    hydrated = syncAppliedTemplatesForTotalHd(hydrated, resolvedSys);
+  }
   const dndData: DnD35EntityData =
     extraModifiers && extraModifiers.length > 0
       ? { ...hydrated, statModifiers: [...(hydrated.statModifiers ?? []), ...extraModifiers] }
@@ -186,6 +234,9 @@ export function spawnSummonedRaceActor(params: {
     1,
     dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
   );
+  const normalizedLossPolicy = normalizeControlLossPolicy(controlLinkMeta?.onControlLost);
+  const resolvedCostHd =
+    controlLinkMeta?.controlCostHd ?? (controlLinkMeta?.controlPoolKey !== undefined ? totalHd : undefined);
   const [createdState, entId] = createEntity(state);
   let nextState = createdState;
   const comps = [
@@ -202,7 +253,12 @@ export function spawnSummonedRaceActor(params: {
       tags: ['summon', 'temporary_ally'],
       shareInitiative: true,
       stance: 'aggressive' as const,
-      expirationTurn
+      expirationTurn,
+      ...(controlLinkMeta?.controlPoolKey !== undefined ? { controlPoolKey: controlLinkMeta.controlPoolKey } : {}),
+      ...(resolvedCostHd !== undefined ? { controlCostHd: resolvedCostHd } : {}),
+      ...(controlLinkMeta?.sourceCastId !== undefined ? { sourceCastId: controlLinkMeta.sourceCastId } : {}),
+      ...(controlLinkMeta?.commandRangeFt !== undefined ? { commandRangeFt: controlLinkMeta.commandRangeFt } : {}),
+      ...(normalizedLossPolicy !== undefined ? { onControlLost: normalizedLossPolicy } : {})
     },
     { type: ComponentType.AI, profileId: COMPANION_DEFAULT_AI_PROFILE_ID },
     { type: ComponentType.Faction, factionId },
@@ -226,6 +282,182 @@ export function spawnSummonedRaceActor(params: {
   }
   nextState = setDnD35EntityData(nextState, entId, dndData);
   return { state: nextState, entityId: entId };
+}
+
+function applySummonControlLossPolicy(
+  state: GameState,
+  summonId: EntityId,
+  policy: SummonControlLossPolicy
+): GameState {
+  if (!state.entities.includes(summonId)) return state;
+  const name = resolveEntityDisplayName(state, summonId, 'Summoned Creature');
+  if (policy === 'dismiss') {
+    const removed = removeEntity(state, summonId);
+    return addMessage(removed, `${name} vanishes as your control ends.`, MessageLogCategory.System);
+  }
+  let nextState = removeComponent(state, summonId, ComponentType.ControllerLink);
+  if (policy === 'turn_hostile') {
+    nextState = addComponent(nextState, summonId, { type: ComponentType.Faction, factionId: 'monsters' });
+    nextState = addComponent(nextState, summonId, { type: ComponentType.Attitude, attitude: 'hostile' });
+    return addMessage(nextState, `${name} breaks free of your control and turns hostile!`, MessageLogCategory.System);
+  }
+  nextState = addComponent(nextState, summonId, { type: ComponentType.Faction, factionId: 'neutral' });
+  nextState = addComponent(nextState, summonId, { type: ComponentType.Attitude, attitude: 'indifferent' });
+  return addMessage(nextState, `${name} is no longer under your control.`, MessageLogCategory.System);
+}
+
+/**
+ * Releases, dismisses, or turns hostile all minions whose `ControllerLinkComponent.sourceCastId`
+ * matches `castId` when the controller loses concentration or breaks link (`B3.3`, `B3.13`).
+ */
+export function handleSummonControlLostByCastId(state: GameState, controllerId: EntityId, castId: string): GameState {
+  let runningState = state;
+  const snapshot = [...runningState.entities];
+  for (const entId of snapshot) {
+    if (!runningState.entities.includes(entId)) continue;
+    const link = getComponent(runningState, entId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+    if (!link || link.controllerEntityId !== controllerId || link.sourceCastId !== castId) continue;
+    runningState = applySummonControlLossPolicy(runningState, entId, link.onControlLost ?? 'dismiss');
+  }
+  return runningState;
+}
+
+/**
+ * Enforces an HD-based summon/undead control budget (`poolKey`, `maxTotalHd`) for `controllerId`
+ * after spawning `newSummonId`, releasing oldest controlled summons or blocking the new one (`B3.14`).
+ */
+export function enforceSummonControlBudget(
+  state: GameState,
+  controllerId: EntityId,
+  newSummonId: EntityId,
+  budget: {
+    readonly poolKey: string;
+    readonly maxTotalHd: number;
+    readonly overflowPolicy?: 'release_oldest' | 'block_new' | undefined;
+  },
+  _actorCl?: number
+): {
+  readonly state: GameState;
+  readonly allowed: boolean;
+  readonly totalControlledHd: number;
+  readonly releasedEntityIds: ReadonlyArray<EntityId>;
+} {
+  const getCostHd = (s: GameState, id: EntityId): number => {
+    const link = getComponent(s, id, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+    if (link?.controlCostHd !== undefined && link.controlCostHd > 0) return link.controlCostHd;
+    const fighter = getComponent(s, id, ComponentType.Fighter) as FighterComponent | undefined;
+    if (fighter?.level !== undefined && fighter.level > 0) return fighter.level;
+    const dnd = getDnD35EntityData(s, id);
+    return Math.max(
+      1,
+      dnd.tracks.reduce((sum, t) => sum + t.levels, 0)
+    );
+  };
+
+  const controlledInPool: Array<{ readonly id: EntityId; readonly hd: number }> = [];
+  for (const entId of state.entities) {
+    if (entId === newSummonId) continue;
+    const link = getComponent(state, entId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+    if (!link || link.controllerEntityId !== controllerId || link.controlPoolKey !== budget.poolKey) continue;
+    const fighter = getComponent(state, entId, ComponentType.Fighter) as FighterComponent | undefined;
+    const death = getComponent(state, entId, ComponentType.Death);
+    if (death || (fighter && fighter.hp <= 0)) continue;
+    controlledInPool.push({ id: entId, hd: getCostHd(state, entId) });
+  }
+
+  const newCost = getCostHd(state, newSummonId);
+  const existingHd = controlledInPool.reduce((sum, item) => sum + item.hd, 0);
+  let totalHd = existingHd + newCost;
+  let runningState = state;
+  const releasedEntityIds: EntityId[] = [];
+
+  if (totalHd <= budget.maxTotalHd) {
+    return { state: runningState, allowed: true, totalControlledHd: totalHd, releasedEntityIds };
+  }
+
+  if (budget.overflowPolicy === 'block_new') {
+    runningState = applySummonControlLossPolicy(runningState, newSummonId, 'dismiss');
+    return {
+      state: runningState,
+      allowed: false,
+      totalControlledHd: existingHd,
+      releasedEntityIds: [newSummonId]
+    };
+  }
+
+  for (const oldEntry of controlledInPool) {
+    if (totalHd <= budget.maxTotalHd) break;
+    const oldLink = getComponent(runningState, oldEntry.id, ComponentType.ControllerLink) as
+      ControllerLinkComponent | undefined;
+    const policy = oldLink?.onControlLost ?? 'release_uncontrolled';
+    runningState = applySummonControlLossPolicy(runningState, oldEntry.id, policy);
+    releasedEntityIds.push(oldEntry.id);
+    totalHd -= oldEntry.hd;
+  }
+
+  return {
+    state: runningState,
+    allowed: totalHd <= budget.maxTotalHd,
+    totalControlledHd: totalHd,
+    releasedEntityIds
+  };
+}
+
+/**
+ * Issues a tactical stance or target command directly to a controlled summoned creature,
+ * enforcing alive status, ownership, and `ControllerLinkComponent.commandRangeFt` (`B3.14`).
+ */
+export function issueControlledSummonCommand(
+  state: GameState,
+  controllerId: EntityId,
+  summonId: EntityId,
+  command: {
+    readonly stance?: CompanionStance | undefined;
+    readonly commandTargetId?: EntityId | null | undefined;
+  }
+): { readonly state: GameState; readonly ok: boolean; readonly reason?: string | undefined } {
+  const link = getComponent(state, summonId, ComponentType.ControllerLink) as ControllerLinkComponent | undefined;
+  if (!link || link.controllerEntityId !== controllerId) {
+    return { state, ok: false, reason: 'not_controlled' };
+  }
+  const fighter = getComponent(state, summonId, ComponentType.Fighter) as FighterComponent | undefined;
+  const death = getComponent(state, summonId, ComponentType.Death);
+  if (death || (fighter !== undefined && fighter.hp <= 0)) {
+    return { state, ok: false, reason: 'target_dead' };
+  }
+  if (link.commandRangeFt !== undefined) {
+    const ctrlPos = getComponent(state, controllerId, ComponentType.Position) as PositionComponent | undefined;
+    const sumPos = getComponent(state, summonId, ComponentType.Position) as PositionComponent | undefined;
+    if (ctrlPos && sumPos) {
+      const distFt = measureFootprintToFootprintDistanceFt(
+        ctrlPos.x,
+        ctrlPos.y,
+        ctrlPos.footprintWidth ?? 1,
+        ctrlPos.footprintHeight ?? 1,
+        sumPos.x,
+        sumPos.y,
+        sumPos.footprintWidth ?? 1,
+        sumPos.footprintHeight ?? 1
+      );
+      if (distFt > link.commandRangeFt) {
+        const name = resolveEntityDisplayName(state, summonId, 'Summon');
+        return {
+          state: addMessage(
+            state,
+            `${name} is beyond command range (${distFt} ft > ${link.commandRangeFt} ft).`,
+            MessageLogCategory.System
+          ),
+          ok: false,
+          reason: 'out_of_range'
+        };
+      }
+    }
+  }
+  const nextState = updateControllerLink(state, summonId, {
+    ...(command.stance !== undefined ? { stance: command.stance } : {}),
+    ...(command.commandTargetId !== undefined ? { commandTargetId: command.commandTargetId } : {})
+  });
+  return { state: nextState, ok: true };
 }
 
 /**

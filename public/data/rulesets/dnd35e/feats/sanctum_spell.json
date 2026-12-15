@@ -1,0 +1,18 @@
+{
+  "sanctum_spell": {
+    "id": "sanctum_spell",
+    "name": "Sanctum Spell",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "A sanctum spell has an effective spell level +1 higher (up to 9th) if cast inside your sanctum, or -1 lower outside it (+0 spell slot).",
+    "isFighterBonusFeat": false,
+    "metamagicDescriptor": {
+      "slotLevelAdjustment": 0,
+      "locationCondition": {
+        "requiresSanctum": true,
+        "inSanctumEffectiveLevelDelta": 1,
+        "outOfSanctumEffectiveLevelDelta": -1
+      }
+    }
+  }
+}

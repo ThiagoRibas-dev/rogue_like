@@ -16,6 +16,7 @@ import {
   resolveCumulativeDomainsAndDevotionTrades
 } from './progression/ledger_history_accumulator.ts';
 import {
+  applyLevel1ResurrectionConDrain,
   applyNegativeLevelsToActor,
   applyPermanentLevelDrain,
   expireNegativeLevelGraceIfElapsed
@@ -252,9 +253,10 @@ export function rebuildActorStateFromLevelHistory(
 export function applyPermanentLevelDrainToActor(
   state: GameState,
   entityId: EntityId,
-  levelsDrained: number
+  levelsDrained: number,
+  options?: { readonly xpPolicy?: 'floor' | 'midpoint' | undefined }
 ): { readonly state: GameState; readonly success: boolean; readonly errorReason?: string } {
-  return applyPermanentLevelDrain(state, entityId, levelsDrained, rebuildActorStateFromLevelHistory);
+  return applyPermanentLevelDrain(state, entityId, levelsDrained, rebuildActorStateFromLevelHistory, options);
 }
 
 export {
@@ -263,6 +265,7 @@ export {
 } from './progression/ledger_resource_pools.ts';
 
 export {
+  applyLevel1ResurrectionConDrain,
   applyNegativeLevelsToActor,
   buildCombatRuleOverridesFromActiveRules,
   buildSkillTrickEffectModifiers,

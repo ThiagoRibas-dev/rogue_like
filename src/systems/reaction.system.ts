@@ -52,11 +52,15 @@ export interface EntityTagCondition {
   readonly anyOf?: ReadonlyArray<EntityTagCondition> | undefined;
   readonly allOf?: ReadonlyArray<EntityTagCondition> | undefined;
   readonly designatedOpponent?: boolean | undefined;
+  readonly deliveryMode?: 'ray' | 'ranged_touch' | 'melee_touch' | 'area' | undefined;
+  readonly firstDeliveryOnly?: boolean | undefined;
+  readonly combatRoundMax?: number | undefined;
 }
 
 /**
  * Checks if self tags, target tags, and effect tags satisfy an EntityTagCondition.
- * Evaluates selfTagsAll/Any/None, targetTagsAll/Any/None, effectTagsAll/Any/None, and optional anyOf/allOf subconditions.
+ * Evaluates selfTagsAll/Any/None, targetTagsAll/Any/None, effectTagsAll/Any/None,
+ * delivery/temporal metadata, and optional anyOf/allOf subconditions.
  *
  * @param condition The tag condition to evaluate.
  * @param targetTags Optional tags of the opponent/target entity.
@@ -73,6 +77,41 @@ export function matchesEntityTagCondition(
   if (condition.designatedOpponent !== undefined) {
     const isDesignated = Boolean(targetTags?.includes('target:designated_opponent'));
     if (condition.designatedOpponent !== isDesignated) return false;
+  }
+
+  if (condition.deliveryMode !== undefined) {
+    if (!effectTags || !effectTags.includes(`delivery:${condition.deliveryMode}`)) {
+      return false;
+    }
+  }
+
+  if (condition.firstDeliveryOnly !== undefined) {
+    const isFirstDelivery = Boolean(
+      effectTags?.includes('delivery:first_ray') ||
+      (effectTags?.some((t) => t.startsWith('delivery:')) === true && !effectTags.includes('delivery:subsequent_ray'))
+    );
+    if (condition.firstDeliveryOnly !== isFirstDelivery) {
+      return false;
+    }
+  }
+
+  if (condition.combatRoundMax !== undefined) {
+    if (!effectTags) return false;
+    let roundMatched = false;
+    if (effectTags.includes('temporal:first_round_of_combat') && condition.combatRoundMax >= 1) {
+      roundMatched = true;
+    }
+    if (!roundMatched) {
+      for (const tag of effectTags) {
+        if (!tag.startsWith('temporal:combat_round:')) continue;
+        const roundNum = Number.parseInt(tag.slice('temporal:combat_round:'.length), 10);
+        if (Number.isFinite(roundNum) && roundNum <= condition.combatRoundMax) {
+          roundMatched = true;
+          break;
+        }
+      }
+    }
+    if (!roundMatched) return false;
   }
 
   if (condition.selfTagsAll && condition.selfTagsAll.length > 0) {

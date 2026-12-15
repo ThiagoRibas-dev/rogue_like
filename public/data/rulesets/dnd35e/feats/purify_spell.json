@@ -1,0 +1,18 @@
+{
+  "purify_spell": {
+    "id": "purify_spell",
+    "name": "Purify Spell",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "A purified spell deals no damage to good creatures, half damage to neutral creatures, and steps up damage dice by one size against evil creatures (+1 spell slot).",
+    "isFighterBonusFeat": false,
+    "metamagicDescriptor": {
+      "slotLevelAdjustment": 1,
+      "alignmentDamageProfile": {
+        "good": { "multiplier": 0 },
+        "neutral": { "multiplier": 0.5 },
+        "evil": { "multiplier": 1, "dieStepDelta": 1 }
+      }
+    }
+  }
+}

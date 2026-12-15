@@ -1,0 +1,16 @@
+{
+  "smiting_spell": {
+    "id": "smiting_spell",
+    "name": "Smiting Spell",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "You can imbue a touch spell into your melee weapon for up to 1 minute, discharging it automatically on your next successful strike (+1 spell slot).",
+    "isFighterBonusFeat": false,
+    "metamagicDescriptor": {
+      "slotLevelAdjustment": 1,
+      "imbueTouchIntoWeapon": {
+        "maxHoldRounds": 10
+      }
+    }
+  }
+}

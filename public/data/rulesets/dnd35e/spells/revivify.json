@@ -1,0 +1,66 @@
+{
+  "revivify": {
+    "id": "revivify",
+    "name": "Revivify",
+    "sourceOrigin": "non_srd",
+    "description": "Restores life to a creature that died within 1 round without level or Constitution loss, leaving it stable at -1 hit points.",
+    "level": 5,
+    "levelByClass": {
+      "cleric": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "healing",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 1000,
+      "requiredComponentTag": "diamond",
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "revivify_restore",
+        "targetRole": "primary_target",
+        "type": "resurrection",
+        "maxDeadTurnsBase": 1,
+        "requiresIntactCorpse": true,
+        "requiresAnyRemains": true,
+        "levelLoss": 0,
+        "level1ConLoss": 0,
+        "restoredHpPolicy": "minus_one_stable",
+        "excludedCreatureTypes": [
+          "construct",
+          "elemental",
+          "outsider",
+          "undead"
+        ],
+        "excludedCausesOfDeath": [
+          "death_effect",
+          "old_age"
+        ],
+        "allowNonNativeOutsiders": false,
+        "bypassWillingnessCheck": true
+      }
+    ],
+    "tags": [
+      "divine",
+      "healing",
+      "resurrection"
+    ]
+  }
+}

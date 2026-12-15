@@ -9,7 +9,12 @@ import { FriendlyFireDisposition } from '../../constants/friendly_fire.constants
 import { ResponseCurveKind, UtilityConsiderationKind } from '../../constants/schedule.constants.ts';
 import { withEditorMeta, zColor, zRef, zRefArray, zTagArray } from '../editor_metadata.types.ts';
 import { EquipmentSlotEnum } from './item.ts';
-import { ContentSourceOriginSchema, ResourcePoolSpecSchema, ScheduleBlockSchema } from './meta.ts';
+import {
+  ContentSourceOriginSchema,
+  CorpseDecayValueSchema,
+  ResourcePoolSpecSchema,
+  ScheduleBlockSchema
+} from './meta.ts';
 import { KnowledgeItemSchema, RumorItemSchema, LeverageTypeEnum, DeedReactionRuleSchema } from './social.ts';
 import { HusbandryProfileSchema } from './settlement.ts';
 import { EquipmentSlotInstanceSpecSchema } from './vocabularies.ts';
@@ -221,7 +226,8 @@ export const EntityTemplateSchema = z.object({
     .optional(),
   lifeCycle: EntityTemplateLifeCycleSchema.optional(),
   tamingProfile: EntityTemplateTamingProfileSchema.optional(),
-  ambitionIds: zRefArray('ambition', { inlineCreateTarget: 'ambition', workbenchGroup: 'npc_workbench' }).optional()
+  ambitionIds: zRefArray('ambition', { inlineCreateTarget: 'ambition', workbenchGroup: 'npc_workbench' }).optional(),
+  corpseDecayTurns: CorpseDecayValueSchema.optional()
 });
 /** Inferred type for an entity template definition. */
 export type EntityTemplate = z.infer<typeof EntityTemplateSchema>;

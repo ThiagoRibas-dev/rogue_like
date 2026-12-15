@@ -61,7 +61,10 @@ export function processSelectDialogueOptionIntent(
           activeDialogue: {
             treeId: state.activeDialogue.treeId,
             currentNodeId: state.activeDialogue.currentNodeId,
-            npcEntityId: state.activeDialogue.npcEntityId
+            npcEntityId: state.activeDialogue.npcEntityId,
+            ...(state.activeDialogue.deceasedSoulContext !== undefined
+              ? { deceasedSoulContext: state.activeDialogue.deceasedSoulContext }
+              : {})
           }
         }
       : {}),
@@ -171,6 +174,9 @@ export function processSelectDialogueOptionIntent(
         npcEntityId,
         ...(hasConsequenceRouting && activeDialogue?.textOverride !== undefined
           ? { textOverride: activeDialogue.textOverride }
+          : {}),
+        ...(activeDialogue?.deceasedSoulContext !== undefined
+          ? { deceasedSoulContext: activeDialogue.deceasedSoulContext }
           : {})
       }
     },

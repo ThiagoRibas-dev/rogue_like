@@ -419,16 +419,20 @@ export function collectDnD35eSpellSubTargetCandidates(
     const maxMinCl = eligible.reduce((m, e) => Math.max(m, e.minCasterLevel), 0);
     const topTier = eligible.filter((e) => e.minCasterLevel === maxMinCl);
     if (topTier.length > 1) {
-      const candidates: SubTargetCandidateDTO[] = topTier.map((entry) => {
-        const raceName = sysContent?.races?.[entry.raceId]?.name ?? entry.raceId.replace(/_/g, ' ');
-        return {
-          ref: { kind: 'spell_choice', classId: 'summon', spellId: entry.raceId, spellLevel: spell.level },
-          label: raceName,
-          categoryLabel: 'Summon',
-          detail: `Summon ${raceName}`,
-          isEquippedOrNatural: true
-        };
-      });
+      const candidates: SubTargetCandidateDTO[] = topTier
+        .map((entry) => {
+          const entryRaceId = entry.raceId;
+          if (!entryRaceId) return null;
+          const raceName = sysContent?.races?.[entryRaceId]?.name ?? entryRaceId.replace(/_/g, ' ');
+          return {
+            ref: { kind: 'spell_choice' as const, classId: 'summon', spellId: entryRaceId, spellLevel: spell.level },
+            label: raceName,
+            categoryLabel: 'Summon',
+            detail: `Summon ${raceName}`,
+            isEquippedOrNatural: true as const
+          };
+        })
+        .filter((c): c is NonNullable<typeof c> => c !== null);
       return {
         requiresSubTarget: true,
         targetEntityId: actorId,

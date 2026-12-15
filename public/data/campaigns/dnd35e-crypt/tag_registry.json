@@ -1043,5 +1043,50 @@
     "category": "item",
     "color": "#95a5a6",
     "description": "Loose item eligible for autonomous stockpile hauling."
+  },
+  "material_component": {
+    "category": "item",
+    "color": "#38bdf8",
+    "description": "Costly material component consumed during spellcasting."
+  },
+  "gem": {
+    "category": "item",
+    "color": "#7dd3fc",
+    "description": "Precious gemstone usable for trade, crafting, or spellcasting."
+  },
+  "diamond": {
+    "category": "item",
+    "color": "#e0f2fe",
+    "description": "Faceted diamond required for resurrection and high-tier conjuration spells."
+  },
+  "arcane": {
+    "category": "magic",
+    "color": "#60a5fa",
+    "description": "Of arcane magical origin."
+  },
+  "spell:revivify": {
+    "category": "item",
+    "color": "#fef08a",
+    "description": "Spell item tag: spell:revivify."
+  },
+  "spell:raise_dead": {
+    "category": "item",
+    "color": "#fde047",
+    "description": "Spell item tag: spell:raise_dead."
+  },
+  "spell:speak_with_dead": {
+    "category": "item",
+    "color": "#c084fc",
+    "description": "Spell item tag: spell:speak_with_dead."
+  },
+  "spell:blade_barrier": {
+    "category": "item",
+    "color": "#f97316",
+    "description": "Spell item tag: spell:blade_barrier."
+  },
+  "spell:dimensional_anchor": {
+    "category": "item",
+    "color": "#22c55e",
+    "description": "Spell item tag: spell:dimensional_anchor."
   }
 }

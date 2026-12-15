@@ -619,7 +619,20 @@ export interface ControllerLinkComponent {
         readonly sourceId?: string | undefined;
       }>
     | undefined;
+  /** Control pool key for summon/undead control budget accounting (e.g. `'undead_control'`, `B3.13`). */
+  readonly controlPoolKey?: string | undefined;
+  /** HD unit cost consumed from `controlPoolKey` while controlled (`B3.13`). */
+  readonly controlCostHd?: number | undefined;
+  /** Unique cast ID linking concentration/aura lifetime to controlled entities (`B3.3`, `B3.13`). */
+  readonly sourceCastId?: string | undefined;
+  /** Maximum command range in feet from controller to controlled creature (`B3.13`). */
+  readonly commandRangeFt?: number | undefined;
+  /** Behavior when controller loses concentration or control budget (`B3.3`, `B3.13`). */
+  readonly onControlLost?: SummonControlLossPolicy | undefined;
 }
+
+/** Policy governing what happens to a controlled summon/minion when control breaks or expires (`M221A`). */
+export type SummonControlLossPolicy = 'dismiss' | 'release_uncontrolled' | 'turn_hostile';
 
 /**
  * Canonical recharge cycle for modular resource pools.

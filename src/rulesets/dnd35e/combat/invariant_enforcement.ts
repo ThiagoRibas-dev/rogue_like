@@ -203,6 +203,15 @@ export function syncActorInvariantTracksFromEntityData(state: GameState, actorId
     });
   }
 
+  for (const existingEntry of existingTracks) {
+    if (
+      existingEntry.sourcePathPrefix.startsWith('spell:') &&
+      (existingEntry.lockedUntilTurn === undefined || existingEntry.lockedUntilTurn > state.globalTurn)
+    ) {
+      activeTrackIds.push(existingEntry.trackId);
+    }
+  }
+
   return pruneInvariantTracks(nextState, actorId, new Set(activeTrackIds));
 }
 

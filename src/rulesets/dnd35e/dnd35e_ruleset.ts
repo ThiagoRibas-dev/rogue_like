@@ -36,6 +36,7 @@ import {
   initiateDnD35eChargeTargeting,
   validateChargeLine
 } from './combat/charge_resolver.ts';
+import { issueControlledSummonCommand } from './companions/companion_spawning.ts';
 import { resolveBullRushImpact } from './combat/bull_rush_resolver.ts';
 import { resolveSavingThrow } from './combat/damage_vitality.ts';
 import { computeActorCarriedWeightLbs, computeEncumbranceState } from './combat/tactical_doctrine.ts';
@@ -113,6 +114,10 @@ import {
   initiateActiveSpellAbilityTargeting,
   resolveDnD35eSpellItemEffect
 } from './magic/spell_cast_resolver.ts';
+import { voluntarilyReleaseConcentration } from './magic/concentration_lifecycle.ts';
+import { toggleVoluntarySpellResistance } from './magic/resistance_resolver.ts';
+import { completeDnD35eResurrection } from './magic/resurrection_resolver.ts';
+import { setActorSanctumArea } from './magic/spell_cast_helpers.ts';
 import {
   executeSoulmeldTeleport,
   initiateSoulmeldTeleportTargeting,
@@ -594,6 +599,62 @@ export const dnd35eRulesetContract: RulesetContract = {
     if (intent.effectId === 'skill:fast_stealth') {
       return { state: toggleActorFastStealth(state, intent.entityId), success: true };
     }
+    if (intent.effectId === 'dnd35e:lower_spell_resistance') {
+      const dag = evaluateDnD35eEntityDAG(state, intent.entityId);
+      const res = toggleVoluntarySpellResistance(state, intent.entityId, {
+        ...(dag?.ruleOverrides !== undefined ? { ruleOverrides: dag.ruleOverrides } : {})
+      });
+      return { state: res.state, success: res.ok };
+    }
+    if (intent.effectId === 'dnd35e:release_concentration') {
+      const hadConcentration = getDnD35EntityData(state, intent.entityId).activeConcentration !== undefined;
+      return { state: voluntarilyReleaseConcentration(state, intent.entityId), success: hadConcentration };
+    }
+    if (intent.effectId === 'dnd35e:designate_sanctum' || intent.effectId.startsWith('dnd35e:designate_sanctum:')) {
+      const explicitArea = intent.effectId.startsWith('dnd35e:designate_sanctum:')
+        ? intent.effectId.slice('dnd35e:designate_sanctum:'.length).trim()
+        : '';
+      const areaId = explicitArea || state.currentAreaId;
+      if (!areaId) return { state, success: false };
+      const nextState = setActorSanctumArea(state, intent.entityId, areaId);
+      const actorName = resolveEntityDisplayName(nextState, intent.entityId, 'You');
+      return {
+        state: addMessage(
+          nextState,
+          `${actorName} designates "${areaId}" as their arcane sanctum.`,
+          MessageLogCategory.System
+        ),
+        success: true
+      };
+    }
+    if (intent.effectId === 'dnd35e:clear_sanctum') {
+      const nextState = setActorSanctumArea(state, intent.entityId, undefined);
+      const actorName = resolveEntityDisplayName(nextState, intent.entityId, 'You');
+      return {
+        state: addMessage(
+          nextState,
+          `${actorName} releases their arcane sanctum designation.`,
+          MessageLogCategory.System
+        ),
+        success: true
+      };
+    }
+    if (intent.effectId.startsWith('dnd35e:command_summon:')) {
+      const parts = intent.effectId.split(':');
+      const summonIdNum = Number(parts[2]);
+      const stanceRaw = parts[3];
+      const validStance =
+        stanceRaw === 'aggressive' || stanceRaw === 'defensive' || stanceRaw === 'passive' || stanceRaw === 'hold'
+          ? stanceRaw
+          : undefined;
+      if (!Number.isInteger(summonIdNum) || summonIdNum <= 0) {
+        return { state, success: false };
+      }
+      const res = issueControlledSummonCommand(state, intent.entityId, summonIdNum as EntityId, {
+        ...(validStance !== undefined ? { stance: validStance } : {})
+      });
+      return { state: res.state, success: res.ok };
+    }
     if (intent.effectId.startsWith(DND35E_MANEUVER_KEY.EffectPrefixManeuver)) {
       const maneuverId = intent.effectId.slice(DND35E_MANEUVER_KEY.EffectPrefixManeuver.length);
       const sys = getDnD35SystemContent(state.campaign);
@@ -806,6 +867,7 @@ export const dnd35eRulesetContract: RulesetContract = {
   resolveActorDeathDisposition: resolveDnD35eActorDeathDisposition,
   resolveGrudgePolicy: resolveDnD35eGrudgePolicy,
   onActorResurrected: sanitizeDnD35eResurrectedActor,
+  onDeceasedSoulAcceptedResurrection: completeDnD35eResurrection,
   evaluateInterpersonalEligibility: evaluateDnD35eInterpersonalEligibility,
   evaluateBondExclusivityBreach: evaluateDnD35eBondExclusivityBreach,
   evaluateDeedAgainstReligion: evaluateDnD35eDeedAgainstReligion,

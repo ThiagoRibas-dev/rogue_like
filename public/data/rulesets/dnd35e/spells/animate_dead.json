@@ -44,12 +44,23 @@
         "type": "summon",
         "summonPool": [
           {
-            "raceId": "wolf",
-            "templateId": "fiendish",
+            "raceId": "skeleton",
+            "countDice": "1",
+            "minCasterLevel": 1
+          },
+          {
+            "raceId": "zombie",
             "countDice": "1",
             "minCasterLevel": 1
           }
-        ]
+        ],
+        "controlBudget": {
+          "poolKey": "animate_dead",
+          "maxHdPerCl": 4,
+          "commandRangeFt": 60,
+          "overflowPolicy": "release_oldest",
+          "onControlLost": "turn_hostile"
+        }
       }
     ],
     "tags": [

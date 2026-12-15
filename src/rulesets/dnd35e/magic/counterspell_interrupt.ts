@@ -29,7 +29,7 @@ import { useImmediateAction } from '../action_economy_reactions.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/dnd35e_turn_budget.ts';
 import { resolveSkillCheck } from '../skills.ts';
-import { evaluateCover } from '../spatial/cover_senses.ts';
+import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type { DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
@@ -254,7 +254,9 @@ export function evaluateReactiveCounterspellInterrupt(
     const mode = policy.mode ?? 'auto_trigger';
     if (mode === 'pre_arm_next_roll' && policy.preArmed !== true) continue;
 
-    if (evaluateCover(candPos, casterPos, isWallAt).blocksLineOfEffect) continue;
+    if (evaluateSpatialCoverInState(state, candPos, casterPos, { isWallAt, attackerId: candId }).blocksLineOfEffect) {
+      continue;
+    }
 
     const candDag = evaluateDnD35eEntityDAG(state, candId);
     if (!candDag) continue;

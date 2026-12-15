@@ -1,0 +1,60 @@
+{
+  "atonement": {
+    "id": "atonement",
+    "name": "Atonement",
+    "sourceOrigin": "srd",
+    "description": "Removes the burden of misdeeds from the subject, restoring violated vows or class codes and optionally assigning a penance quest.",
+    "level": 5,
+    "levelByClass": {
+      "cleric": 5,
+      "druid": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_hour",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": true,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 500,
+      "xpCost": 500,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "atonement_penance",
+        "targetRole": "primary_target",
+        "type": "penance_assignment",
+        "trackId": "atonement_penance",
+        "label": "Atonement Penance",
+        "durationDays": 7,
+        "completionDeedTags": [
+          "good_deed",
+          "quest_completed"
+        ],
+        "watchedRules": [
+          "no_dishonorable_or_evil_acts"
+        ],
+        "clearsViolatedTrackIds": [],
+        "atonesAllViolatedTracks": true
+      }
+    ],
+    "tags": [
+      "abjuration",
+      "divine",
+      "atonement"
+    ]
+  }
+}

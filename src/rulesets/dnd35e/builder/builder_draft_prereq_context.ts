@@ -16,6 +16,7 @@ import { resolveClassOrRacialHdDefinition, type CharacterCreationDraft } from '.
 import {
   collectActorNaturalWeaponIds,
   computeActorSpellcastingPrereqMetrics,
+  computeEffectiveSpellResistanceForPrereqs,
   countMetamagicAndItemCreationFeats,
   DEFAULT_HAND_COUNT,
   MARILITH_HAND_COUNT
@@ -259,6 +260,15 @@ export function buildCreationDraftPrerequisiteContext(
       sysContent.maneuvers,
       sysContent.feats
     ),
-    tacticalDeckPolicies: collectActorTacticalDeckPolicies(simulatedTracks, sysContent.classes)
+    tacticalDeckPolicies: collectActorTacticalDeckPolicies(simulatedTracks, sysContent.classes),
+    effectiveSpellResistance: computeEffectiveSpellResistanceForPrereqs({
+      selfTags: activeTagsWithFeats,
+      raceDef,
+      dragonTierSpellResistance: tierSnap?.tier.spellResistance,
+      templateIds: draft.templateIds,
+      featIds: allFeats,
+      characterLevel,
+      sysContent
+    })
   };
 }

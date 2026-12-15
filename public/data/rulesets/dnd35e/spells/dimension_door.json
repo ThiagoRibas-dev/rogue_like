@@ -61,6 +61,14 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "dimension_door_transit",
+        "targetRole": "caster",
+        "type": "planar_transit",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 400,
+        "endsCasterTurnAfterTransit": true
       }
     ],
     "tags": [

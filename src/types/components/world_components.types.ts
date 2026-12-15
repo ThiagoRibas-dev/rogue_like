@@ -251,6 +251,21 @@ export interface FieldComponent {
   readonly interaction?: InteractionChain | undefined;
   /** Optional per-field gravity multiplier (`0` = zero-G hover, `< 1` = low-G, `> 1` = high-G). */
   readonly gravityMultiplier?: number | undefined;
+  /** Optional declarative cover geometry provided by this field (e.g., Blade Barrier, Wind Wall, Interposing Hand). */
+  readonly coverGeometry?: FieldCoverGeometry | undefined;
+}
+
+/** Canonical cover tier conferred by a tactical spell or terrain field (`B3.12`). */
+export type FieldCoverTier = 'none' | 'soft' | 'standard' | 'improved' | 'total';
+
+/** Declarative tactical cover geometry attached to a `FieldComponent` (`B3.12`). */
+export interface FieldCoverGeometry {
+  readonly coverTier: FieldCoverTier;
+  readonly blocksLoE?: boolean | undefined;
+  readonly heightFt?: number | undefined;
+  readonly coveragePercent?: number | undefined;
+  /** When set (e.g., Bigby's Interposing Hand), cover applies specifically against attacks from this attacker. */
+  readonly directedAgainstEntityId?: EntityId | undefined;
 }
 
 /**
@@ -403,6 +418,8 @@ export interface CorpseComponent {
   readonly decayTurn: number;
   readonly harvestableTags: ReadonlyArray<string>;
   readonly harvestedTags?: ReadonlyArray<string> | undefined;
+  /** Turn timestamp when Speak with Dead last communed with this corpse (7-day RAW cooldown, `M221A`). */
+  readonly lastSpokenWithTurn?: number | undefined;
 }
 
 /**

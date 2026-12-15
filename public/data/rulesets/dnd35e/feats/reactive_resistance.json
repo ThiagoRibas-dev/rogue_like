@@ -1,0 +1,29 @@
+{
+  "reactive_resistance": {
+    "id": "reactive_resistance",
+    "name": "Reactive Resistance",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Your Spell Resistance increases by +2 against incoming spells and spell-like abilities (requires innate SR).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_spell_resistance",
+      "minSr": 1
+    },
+    "modifiers": [
+      {
+        "id": "reactive_resistance_sr",
+        "target": "spell_resistance_bonus",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [
+      {
+        "id": "reactive_resistance_immediate_toggle",
+        "ruleKey": "immediate_voluntary_sr_toggle",
+        "value": true
+      }
+    ]
+  }
+}

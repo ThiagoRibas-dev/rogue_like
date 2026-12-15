@@ -19,6 +19,7 @@ import type { LevelUpChoice } from './builder_core.ts';
 import {
   collectActorNaturalWeaponIds,
   computeActorSpellcastingPrereqMetrics,
+  computeEffectiveSpellResistanceForPrereqs,
   computeMaxSlaCasterLevel,
   countActorNaturalAttacks,
   countMetamagicAndItemCreationFeats,
@@ -249,6 +250,17 @@ export function buildPostLevelUpPrerequisiteContext(
       sysContent.maneuvers,
       sysContent.feats
     ),
-    tacticalDeckPolicies: collectActorTacticalDeckPolicies(simulatedTracks, sysContent.classes)
+    tacticalDeckPolicies: collectActorTacticalDeckPolicies(simulatedTracks, sysContent.classes),
+    effectiveSpellResistance: computeEffectiveSpellResistanceForPrereqs({
+      baseSpellResistance: dndData.spellResistance,
+      statModifiers: dndData.statModifiers,
+      selfTags: activeTags,
+      raceDef,
+      templateIds: dndData.appliedTemplateIds,
+      featIds: deduplicatedFeats,
+      suppressedBundleIds: dndData.suppressedBundleIds,
+      characterLevel,
+      sysContent
+    })
   };
 }

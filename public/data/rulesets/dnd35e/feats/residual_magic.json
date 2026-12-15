@@ -1,0 +1,22 @@
+{
+  "residual_magic": {
+    "id": "residual_magic",
+    "name": "Residual Magic",
+    "sourceOrigin": "non_srd",
+    "featCategory": "tactical",
+    "description": "When you cast a spell and then activate a scroll or wand of the same spell on the following round, you use your own higher caster level.",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_skill_ranks",
+      "skillId": "spellcraft",
+      "minRanks": 12
+    },
+    "ruleOverrides": [
+      {
+        "id": "residual_magic_cl_carry",
+        "ruleKey": "residual_magic_cl_carry",
+        "value": true
+      }
+    ]
+  }
+}

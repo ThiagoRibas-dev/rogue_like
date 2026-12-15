@@ -1,0 +1,17 @@
+{
+  "sacred_spell": {
+    "id": "sacred_spell",
+    "name": "Sacred Spell",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "Half the damage dealt by a sacred spell results directly from divine power and is not subject to energy resistance or immunity (+2 spell slot).",
+    "isFighterBonusFeat": false,
+    "metamagicDescriptor": {
+      "slotLevelAdjustment": 2,
+      "damageConversion": {
+        "splitUntypedRatio": 0.5,
+        "splitDamageType": "divine"
+      }
+    }
+  }
+}

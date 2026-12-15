@@ -368,7 +368,13 @@ export const DND35E_RULE_KEY = {
   IgnoreSnowIceDifficultTerrain: 'ignore_difficult_terrain:snow_ice',
   FreezeAgingPenalties: 'freeze_aging_penalties',
   ImmuneMagicalAging: 'immune_magical_aging',
-  NegateBleed: 'negate_bleed'
+  NegateBleed: 'negate_bleed',
+  IgnoreMaterialCostGpThreshold: 'ignore_material_cost_gp_threshold',
+  ImmuneConcentrationLoss: 'immune_concentration_loss',
+  ImmediateVoluntarySrToggle: 'immediate_voluntary_sr_toggle',
+  WandExtraChargeClBonus: 'wand_extra_charge_cl_bonus',
+  ResidualMagicClCarry: 'residual_magic_cl_carry',
+  QuickenedPlanarTransit: 'quickened_planar_transit'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -432,6 +438,45 @@ export const DND35E_SPELL_KEY = {
   EffectPrefixSpellAbility: 'spell_ability:',
   VerbSpellRayAttack: 'spell_ray_attack'
 } as const;
+
+/** Canonical D&D 3.5e attack/spell delivery semantic tags (`delivery:*`) (`B3.7`). */
+export const DND35E_DELIVERY_TAG = {
+  Ray: 'delivery:ray',
+  FirstRay: 'delivery:first_ray',
+  SubsequentRay: 'delivery:subsequent_ray',
+  RangedTouch: 'delivery:ranged_touch',
+  MeleeTouch: 'delivery:melee_touch',
+  Area: 'delivery:area'
+} as const;
+
+/** Canonical D&D 3.5e temporal combat-round semantic tags (`temporal:*`) (`B3.7`). */
+export const DND35E_TEMPORAL_TAG = {
+  FirstRoundOfCombat: 'temporal:first_round_of_combat',
+  CombatRoundPrefix: 'temporal:combat_round:'
+} as const;
+
+/** Canonical D&D 3.5e planar phase & transit lock semantic tags (`B3.15`). */
+export const DND35E_TRANSIT_LOCK_TAG = {
+  LockPrefix: 'transit_lock:',
+  LockAll: 'transit_lock:all',
+  DimensionalAnchor: 'transit_lock:dimensional_anchor',
+  DimensionalLock: 'transit_lock:dimensional_lock',
+  BlockedPrefix: 'transit_blocked:',
+  PlanarPhaseEthereal: 'planar_phase:ethereal',
+  PlanarPhaseBlinking: 'planar_phase:blinking',
+  PlanarPhaseAstral: 'planar_phase:astral'
+} as const;
+
+/** Canonical D&D 3.5e energy resistance/immunity bypass tags (e.g. *Searing Spell*) (`B3.5`). */
+export const DND35E_ENERGY_BYPASS_TAG = {
+  EnergyResistance: 'bypass:energy_resistance',
+  EnergyImmunityHalf: 'bypass:energy_immunity_half'
+} as const;
+
+/** Builds a `temporal:combat_round:<round>` semantic effect tag. */
+export function buildCombatRoundTag(round: number): string {
+  return `${DND35E_TEMPORAL_TAG.CombatRoundPrefix}${Math.max(1, Math.floor(round))}`;
+}
 
 /** Canonical D&D 3.5e caster-vs-target relational semantic tags (`relation:*`). */
 export const DND35E_RELATION_TAG = {

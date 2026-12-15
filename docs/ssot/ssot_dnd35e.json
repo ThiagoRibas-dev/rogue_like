@@ -4510,5 +4510,86 @@
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/progression/ledger_history_accumulator.ts."
     ]
+  },
+  "src/rulesets/dnd35e/magic/concentration_lifecycle.ts": {
+    "domain": "D&D 3.5e: Magic, Spellbooks & Psionics",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC managing live D&D 3.5e spell concentration lifecycles: tracking activeConcentration, rolling Concentration checks on damage/distractions, maintaining duration and action costs on turn start, voluntarily releasing concentration, and tearing down maintained fields, summons, statuses, and sourcePath modifiers on break.",
+    "canonicalEntryPoints": [
+      "beginSpellConcentration",
+      "onActorDamagedConcentrationCheck",
+      "tickActorConcentrationOnTurnStart",
+      "voluntarilyReleaseConcentration"
+    ],
+    "ownershipBoundary": {
+      "includes": "Active concentration state lifecycle, damage-triggered Concentration skill checks, turn-start maintenance ticks, and cleanup of concentration-bound effects.",
+      "excludes": "Defensive casting checks during initial spellcast (owned by spell_cast_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never clear activeConcentration directly without routing through concentration_lifecycle.ts so maintained fields, summons, and statuses are torn down atomically."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/planar_transit_resolver.ts": {
+    "domain": "D&D 3.5e: Magic, Spellbooks & Psionics",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC resolving D&D 3.5e planar/dimensional transit spell units (Dimension Door, Teleport, Ethereal Jaunt, Blink, Plane Shift), enforcing dimensional anchor locks, optional turn-end exhaustion with Quicken Manifestation/rule override bypasses, and ethereal/blinking status projection.",
+    "canonicalEntryPoints": [
+      "isActorTransitBlocked",
+      "executeDnD35ePlanarTransit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Planar and dimensional transit execution, anchor validation, turn-end budget enforcement, and ethereal/blink status setup.",
+      "excludes": "General grid pathfinding or mundane tactical movement."
+    },
+    "antiPatterns": [
+      "Never teleport actors directly inside spell_cast_units.ts without routing through executeDnD35ePlanarTransit and isActorTransitBlocked."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/resurrection_resolver.ts": {
+    "domain": "D&D 3.5e: Magic, Spellbooks & Psionics",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC resolving D&D 3.5e resurrection (Revivify, Raise Dead, Resurrection, True Resurrection, Reincarnate, Wish revival) and corpse communion (Speak with Dead) spell units, enforcing time-since-death windows, cause/type exclusions, level or Constitution loss, reincarnate body swaps, and dead-soul M205 dialogue handoffs.",
+    "canonicalEntryPoints": [
+      "resolveDnD35eResurrectionUnit",
+      "completeDnD35eResurrection",
+      "resolveDnD35eCorpseCommuneUnit"
+    ],
+    "ownershipBoundary": {
+      "includes": "D&D 3.5e revival eligibility, soul willingness delegation, level/XP/Con loss math, Reincarnate body replacement, and Speak with Dead Will save/cooldown enforcement.",
+      "excludes": "Tier 1 deceased actor archiving/restoration storage (owned by deceased_archive.system.ts) and generic dead-soul dialogue synthesis (owned by deceased_soul_dialogue.ts)."
+    },
+    "antiPatterns": [
+      "Never restore actors from GameState.deceasedActors directly inside spell_cast_units.ts without applying D&D 3.5e resurrection rules through resurrection_resolver.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/spell_cast_components.ts": {
+    "domain": "D&D 3.5e: Magic, Spellbooks & Psionics",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC validating and consuming D&D 3.5e spell material components, arcane/divine focuses, spell component pouches, Eschew Materials waivers, SLA exemptions, and coin fallback for costly components.",
+    "canonicalEntryPoints": [
+      "validateAndConsumeSpellComponents"
+    ],
+    "ownershipBoundary": {
+      "includes": "Spell material/focus validation, Eschew Materials rule-override waiver evaluation, inventory consumption, and coin fallback deduction.",
+      "excludes": "XP cost expenditure (owned by xp_expenditure.ts) and spell slot expenditure (owned by spell_cast_helpers.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode specific material item IDs or bypass validateAndConsumeSpellComponents when enforcing spell component costs."
+    ]
+  },
+  "src/rulesets/dnd35e/progression/xp_expenditure.ts": {
+    "domain": "D&D 3.5e: Character Builder, Progression & Ledger",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC enforcing D&D 3.5e XP expenditure floors for costly spells, rituals, and item crafting so actors can never drop below their current character level's minimum XP threshold.",
+    "canonicalEntryPoints": [
+      "evaluateAndSpendDnD35eXp"
+    ],
+    "ownershipBoundary": {
+      "includes": "SRD level XP floor calculation and atomic FighterComponent.xp validation and deduction.",
+      "excludes": "XP award distribution from combat or quests (owned by class_features_xp.ts)."
+    },
+    "antiPatterns": [
+      "Never subtract spell or crafting XP costs directly from FighterComponent.xp without routing through evaluateAndSpendDnD35eXp."
+    ]
   }
 }

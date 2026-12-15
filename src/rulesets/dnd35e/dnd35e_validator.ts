@@ -189,19 +189,23 @@ export function validateDnD35eSystemContentIntegrity(
     for (const unit of spellDef.effectUnits) {
       if (unit.type === 'summon') {
         for (const entry of unit.summonPool) {
-          if (Object.keys(sys.races).length > 0 && !sys.races[entry.raceId]) {
+          const entryRaceId = entry.raceId;
+          if (entryRaceId && Object.keys(sys.races).length > 0 && !sys.races[entryRaceId]) {
             errors.push({
               path: `systemContent.spells.${spellKey}.effectUnits.${unit.unitId}.summonPool`,
-              message: `Spell "${spellKey}" summon unit "${unit.unitId}" references unknown race "${entry.raceId}".`,
+              message: `Spell "${spellKey}" summon unit "${unit.unitId}" references unknown race "${entryRaceId}".`,
               severity: 'error'
             });
           }
-          if (entry.templateId && Object.keys(sys.templates).length > 0 && !sys.templates[entry.templateId]) {
-            errors.push({
-              path: `systemContent.spells.${spellKey}.effectUnits.${unit.unitId}.summonPool`,
-              message: `Spell "${spellKey}" summon unit "${unit.unitId}" references unknown template "${entry.templateId}".`,
-              severity: 'error'
-            });
+          const tplIds = [...(entry.templateIds ?? []), ...(entry.templateId ? [entry.templateId] : [])];
+          for (const tplId of tplIds) {
+            if (Object.keys(sys.templates).length > 0 && !sys.templates[tplId]) {
+              errors.push({
+                path: `systemContent.spells.${spellKey}.effectUnits.${unit.unitId}.summonPool`,
+                message: `Spell "${spellKey}" summon unit "${unit.unitId}" references unknown template "${tplId}".`,
+                severity: 'error'
+              });
+            }
           }
         }
       } else if (unit.type === 'form_overlay') {
@@ -214,6 +218,65 @@ export function validateDnD35eSystemContentIntegrity(
             });
           }
         }
+      } else if (unit.type === 'resurrection') {
+        if (unit.reincarnateTableId && !sys.reincarnateTables?.[unit.reincarnateTableId]) {
+          errors.push({
+            path: `systemContent.spells.${spellKey}.effectUnits.${unit.unitId}.reincarnateTableId`,
+            message: `Spell "${spellKey}" resurrection unit "${unit.unitId}" references unknown reincarnateTable "${unit.reincarnateTableId}".`,
+            severity: 'error'
+          });
+        }
+      }
+    }
+  }
+
+  const D100_MIN = 1;
+  const D100_MAX = 100;
+  for (const [tableKey, tableDef] of Object.entries(sys.reincarnateTables ?? {})) {
+    if (tableDef.id !== tableKey) {
+      errors.push({
+        path: `systemContent.reincarnateTables.${tableKey}.id`,
+        message: `Reincarnate table key "${tableKey}" does not match inner id "${tableDef.id}".`,
+        severity: 'error'
+      });
+    }
+    const coveredRolls = new Set<number>();
+    for (let idx = 0; idx < tableDef.entries.length; idx++) {
+      const entry = tableDef.entries[idx]!;
+      if (entry.minRoll > entry.maxRoll) {
+        errors.push({
+          path: `systemContent.reincarnateTables.${tableKey}.entries[${idx}]`,
+          message: `Reincarnate table "${tableKey}" entry "${entry.label}" has minRoll (${entry.minRoll}) > maxRoll (${entry.maxRoll}).`,
+          severity: 'error'
+        });
+      }
+      if (Object.keys(sys.races).length > 0 && !sys.races[entry.raceId]) {
+        errors.push({
+          path: `systemContent.reincarnateTables.${tableKey}.entries[${idx}].raceId`,
+          message: `Reincarnate table "${tableKey}" entry "${entry.label}" references unknown race "${entry.raceId}".`,
+          severity: 'error'
+        });
+      }
+      for (let roll = entry.minRoll; roll <= entry.maxRoll; roll++) {
+        if (coveredRolls.has(roll)) {
+          errors.push({
+            path: `systemContent.reincarnateTables.${tableKey}.entries[${idx}]`,
+            message: `Reincarnate table "${tableKey}" has overlapping d100 roll ${roll}.`,
+            severity: 'error'
+          });
+          break;
+        }
+        coveredRolls.add(roll);
+      }
+    }
+    for (let roll = D100_MIN; roll <= D100_MAX; roll++) {
+      if (!coveredRolls.has(roll)) {
+        errors.push({
+          path: `systemContent.reincarnateTables.${tableKey}.entries`,
+          message: `Reincarnate table "${tableKey}" is missing d100 roll coverage for ${roll}.`,
+          severity: 'error'
+        });
+        break;
       }
     }
   }

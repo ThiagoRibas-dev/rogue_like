@@ -213,6 +213,16 @@ export interface IntentAffordabilityEvaluation {
   readonly reason?: string | undefined;
 }
 
+/** Optional live item activation metadata forwarded to `RulesetContract.resolveItemEffect` (`B3.10`). */
+export interface ItemEffectActivationContext {
+  readonly itemEntityId?: EntityId | undefined;
+  readonly itemCategory?: string | undefined;
+  readonly extraChargesExpended?: number | undefined;
+  readonly extraChargesSpent?: number | undefined;
+  readonly casterLevelOverride?: number | undefined;
+  readonly useActorCasterLevel?: boolean | undefined;
+}
+
 /**
  * Domain-Driven Contract implemented by every pluggable Ruleset Cartridge (`src/rulesets/<rulesetId>/`).
  */
@@ -727,7 +737,8 @@ export interface RulesetContract {
     userId: EntityId,
     effectId: string,
     itemName: string,
-    explicitTargetId?: EntityId
+    explicitTargetId?: EntityId,
+    activationContext?: ItemEffectActivationContext
   ) => GameState | null;
 
   /**
@@ -851,6 +862,21 @@ export interface RulesetContract {
    * so the active Cartridge can sanitize ruleset-specific lethal conditions or transient death state.
    */
   onActorResurrected?(state: GameState, entityId: EntityId): GameState;
+
+  /**
+   * Optional hook invoked when an initially hesitant/reluctant deceased soul agrees to return to life
+   * after player persuasion in `deceased_soul_dialogue.ts` (`M221A`).
+   */
+  onDeceasedSoulAcceptedResurrection?(
+    state: GameState,
+    request: {
+      readonly casterEntityId: EntityId;
+      readonly deceasedEntityId: EntityId;
+      readonly spellId: string;
+      readonly casterLevel: number;
+      readonly targetPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
+    }
+  ): GameState;
 
   /**
    * Optional hook evaluating biological, ontological, or ruleset eligibility for a social interaction category

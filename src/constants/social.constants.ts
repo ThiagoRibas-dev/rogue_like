@@ -290,6 +290,12 @@ export const PROCEDURAL_HUB_SOCIAL_BRANCH_NODE_ID = 'hub_social_branch' as const
 /** Gift selection branch node ID within the synthesized Stage 1 Dynamic Dialogue Hub. */
 export const PROCEDURAL_HUB_GIFT_BRANCH_NODE_ID = 'hub_gift_branch' as const;
 
+/** Canonical dialogue tree ID synthesized for deceased soul commune & resurrection negotiation (`M221A`). */
+export const DECEASED_SOUL_DIALOGUE_ID = '__deceased_soul_dialogue__' as const;
+
+/** Root node ID within the deceased soul dialogue tree (`M221A`). */
+export const DECEASED_SOUL_ROOT_NODE_ID = 'deceased_soul_root' as const;
+
 /** Baseline URR-style conversation patience capacity when an edge has no `currentPatience` initialized (`100`). */
 export const DEFAULT_CONVERSATION_PATIENCE_MAX = 100;
 

@@ -733,10 +733,36 @@ export const CorpseHarvestYieldRuleSchema = z.object({
 });
 export type CorpseHarvestYieldRule = z.infer<typeof CorpseHarvestYieldRuleSchema>;
 
+/** Declarative corpse decay turn duration or `'never'` immortality (`M221A`). */
+export const CorpseDecayValueSchema = z.union([z.number().int().positive(), z.literal('never')]);
+/** Inferred type for corpse decay duration value. */
+export type CorpseDecayValue = z.infer<typeof CorpseDecayValueSchema>;
+
+/** Priority-ordered rule overriding corpse decay duration (`rules.corpse.decayOverrideRules`, `M221A`). */
+export const CorpseDecayOverrideRuleSchema = z.object({
+  priority: z.number().int().default(0),
+  matchArchivedNotable: z.boolean().optional(),
+  matchCreatureTypesAny: z.array(z.string().min(1)).optional(),
+  matchSubtypesAny: z.array(z.string().min(1)).optional(),
+  matchAppliedTemplatesAny: z.array(z.string().min(1)).optional(),
+  matchEntityTemplateIdsAny: z.array(z.string().min(1)).optional(),
+  matchTagsAny: z.array(z.string().min(1)).optional(),
+  decayTurns: CorpseDecayValueSchema
+});
+/** Inferred type for a layered corpse decay override rule. */
+export type CorpseDecayOverrideRule = z.infer<typeof CorpseDecayOverrideRuleSchema>;
+
 /** Declarative corpse decay & harvest configuration (`rules.corpse`, `M219`). */
 export const CorpseRulesConfigSchema = z
   .object({
     defaultDecayTurns: z.number().int().positive().optional(),
+    notableActorDecayTurns: CorpseDecayValueSchema.optional(),
+    decayTurnsByCreatureType: z.record(z.string().min(1), CorpseDecayValueSchema).optional(),
+    decayTurnsBySubtype: z.record(z.string().min(1), CorpseDecayValueSchema).optional(),
+    decayTurnsByTag: z.record(z.string().min(1), CorpseDecayValueSchema).optional(),
+    decayTurnsByAppliedTemplate: z.record(z.string().min(1), CorpseDecayValueSchema).optional(),
+    decayTurnsByEntityTemplateId: z.record(z.string().min(1), CorpseDecayValueSchema).optional(),
+    decayOverrideRules: z.array(CorpseDecayOverrideRuleSchema).optional(),
     suppressCorpseTagsAny: z.array(z.string().min(1)).optional(),
     suppressDecayTagsAny: z.array(z.string().min(1)).optional(),
     harvestYieldRules: z.array(CorpseHarvestYieldRuleSchema).optional()

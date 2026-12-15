@@ -1,6 +1,7 @@
 import { TAG_CAPABILITY_WILD_EMPATHY, TAG_LIFECYCLE_CAPTURED } from '../constants/lifecycle.constants.ts';
 import { HEARTHSTONE_HUB_DIALOGUE_ID, NOTICE_BOARD_HUB_DIALOGUE_ID } from '../constants/settlement.constants.ts';
 import {
+  DECEASED_SOUL_DIALOGUE_ID,
   PROCEDURAL_HUB_DIALOGUE_ID,
   PROCEDURAL_HUB_GIFT_NODE_ID,
   PROCEDURAL_HUB_ROOT_NODE_ID,
@@ -45,6 +46,7 @@ import { processQuestEvent } from './quest.system.ts';
 import { classifyDeityFavorTier } from './religion.system.ts';
 import { canActorOfficiateRite } from './religion/clergy_rites.ts';
 import { isBeastOrNonVerbalCreature } from './social/exclusivity.ts';
+import { buildDeceasedSoulDialogueTree } from './social/deceased_soul_dialogue.ts';
 import { composeProceduralDialogueLine } from './social/procedural_dialogue.ts';
 import { getKnownUnexposedSecretsAbout, getStrongestUsableHook } from './social/secrets_hooks.system.ts';
 import {
@@ -828,6 +830,9 @@ export function resolveDialogueTree(state: GameState, treeId: string, npcEntityI
   if (treeId === PROCEDURAL_HUB_DIALOGUE_ID) {
     return buildProceduralHubDialogueTree(state, npcEntityId);
   }
+  if (treeId === DECEASED_SOUL_DIALOGUE_ID && state.activeDialogue?.deceasedSoulContext) {
+    return buildDeceasedSoulDialogueTree(state, npcEntityId, state.activeDialogue.deceasedSoulContext);
+  }
   const authored = state.campaign.dialogues[treeId];
   if (!authored) {
     const playerId = getPlayerEntityId(state) ?? npcEntityId;
@@ -881,7 +886,7 @@ export function startDialogue(
 
   let stateWithTimesTalked = nextState;
   const memory = getComponent(nextState, targetId, ComponentType.Memory) as MemoryComponent | undefined;
-  if (memory) {
+  if (memory && dialogueId !== DECEASED_SOUL_DIALOGUE_ID) {
     const nextMemory = {
       ...memory,
       timesTalked: (memory.timesTalked ?? 0) + 1

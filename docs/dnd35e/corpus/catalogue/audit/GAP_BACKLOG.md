@@ -1,9 +1,9 @@
 # D&D 3.5e Audit Gap Backlog
 
-This backlog tracks the **88** remaining open Cartridge primitive gaps across the remaining dependency-ordered implementation batches (**Batches 3–9 and 11**), following **Milestone 219**'s closure of all **118 / 118** Tier-1 Console primitive gaps (**Batches 12–16**) and **Milestone 220**'s closure of **65** Cartridge primitive gaps across **Batches 1, 2, and 10**.
+This backlog tracks the **73** remaining open Cartridge primitive gaps across the remaining dependency-ordered implementation batches (**Batches 4–9 and 11**), following **Milestone 219**'s closure of all **118 / 118** Tier-1 Console primitive gaps (**Batches 12–16**), **Milestone 220**'s closure of **65** Cartridge primitive gaps across **Batches 1, 2, and 10**, and **Milestone 221A**'s closure of **15 / 15** Cartridge primitive gaps in **Batch 3**.
 
-- **Open primitive gaps:** `88` (`88` Cartridge across Batches 3–9 and 11 — `86` carried into M220 plus `2` registered during the M220 absorption: `cartridge:item-granted-special-attack-execution` and `cartridge:ammunition-breakage-lifecycle`; `65 / 151` Cartridge gaps in Batches 1, 2, and 10 closed in Milestone 220; `0` Console — all `118 / 118` Console gaps in Batches 12–16 closed across Milestone 219 Waves 219A + 219B)
-- **Ledger reference note:** `gaps-cartridge.jsonl` intentionally retains all `153` Cartridge gap records (including the `65` Batches 1, 2 & 10 IDs closed in M220) until Milestone 222.5 re-audits and promotes the citing domain rows (`validate-audit-catalogue.ts` stays at `0` errors). Those `65` records now carry explicit lifecycle fields — `status: "closed"`, `closedInMilestone: "M220"`, `closedInBatch`, `closureNote`, and batch-mapped `closureEvidence` titles — while the remaining `88` open records carry `status: "open"`; `scripts/validate-audit-catalogue.ts` reports both totals (`153 total (88 open, 65 closed)`).
+- **Open primitive gaps:** `73` (`73` Cartridge across Batches 4–9 and 11; `80 / 153` Cartridge gaps closed across M220 Batches 1, 2, 10 + M221A Batch 3; `0` Console — all `118 / 118` Console gaps in Batches 12–16 closed across Milestone 219 Waves 219A + 219B)
+- **Ledger reference note:** `gaps-cartridge.jsonl` intentionally retains all `153` Cartridge gap records (including the `65` closed in M220 and `15` closed in M221A) until Milestone 222.5 re-audits and promotes the citing domain rows (`validate-audit-catalogue.ts` stays at `0` errors). Those `80` closed records carry explicit lifecycle fields — `status: "closed"`, `closedInMilestone`, `closedInBatch`, `closureNote`, and batch-mapped `closureEvidence` titles — while the remaining `73` open records carry `status: "open"`; `scripts/validate-audit-catalogue.ts` reports both totals (`153 total (73 open, 80 closed)`).
 - **Zero-citation gap review (W15):** `3` open Cartridge gaps remain zero-citation by design (Tier-3 provenance and schema-hygiene checks: `cartridge:extra-content-stage-table-provenance`, `cartridge:noncanonical-reproduction-parameter-provenance`, `cartridge:unimplemented-invariant-watched-rules`).
 
 ## Batch 1 — Live attack, action-economy, and maneuver spine *(Closed — Milestone 220)*
@@ -22,23 +22,13 @@ This backlog tracks the **88** remaining open Cartridge primitive gaps across th
 
 **Verification:** Covered by `tests/dnd35e/combat/m220_combat_movement_riders.test.ts` (`3. Task 220.3 — Movement Speeds & min_movement_speed, Elevation/Fall, Natural Reach, Gravity, 7 Weapon Riders, Breath/Stunning & Break Object`).
 
-## Batch 3 — Spellcasting, metamagic, components, and spatial spell geometry
+## Batch 3 — Spellcasting, metamagic, components, and spatial spell geometry *(Closed — Milestone 221A)*
 
 **Tier:** Cartridge  
-**Gap count:** 15  
-**Gap IDs:** `cartridge:spell-material-focus-enforcement`, `cartridge:spell-xp-cost-and-penance-assignment`, `cartridge:concentration-maintenance-damage-pipeline`, `cartridge:casting-time-reduction-descriptor`, `cartridge:metamagic-descriptor-extensions`, `cartridge:alignment-differentiated-metamagic-damage-unit`, `cartridge:delivery-and-temporal-spell-damage-conditions`, `cartridge:descriptor-conditional-spell-resistance-modifier`, `cartridge:voluntary-sr-setaside-toggle`, `cartridge:item-caster-level-override`, `cartridge:multiplicative-range-modifiers`, `cartridge:spell-created-cover-geometry-and-total-cover-thresholds`, `cartridge:spell-specific-summon-control-budget`, `cartridge:summon-composition-live-verification`, `cartridge:planar-transit-action-surface`
+**Status:** ✅ Closed (`15 / 15` resolved in Milestone 221A; `0` open)  
+**Closed Gap IDs:** `cartridge:spell-material-focus-enforcement`, `cartridge:spell-xp-cost-and-penance-assignment`, `cartridge:concentration-maintenance-damage-pipeline`, `cartridge:casting-time-reduction-descriptor`, `cartridge:metamagic-descriptor-extensions`, `cartridge:alignment-differentiated-metamagic-damage-unit`, `cartridge:delivery-and-temporal-spell-damage-conditions`, `cartridge:descriptor-conditional-spell-resistance-modifier`, `cartridge:voluntary-sr-setaside-toggle`, `cartridge:item-caster-level-override`, `cartridge:multiplicative-range-modifiers`, `cartridge:spell-created-cover-geometry-and-total-cover-thresholds`, `cartridge:spell-specific-summon-control-budget`, `cartridge:summon-composition-live-verification`, `cartridge:planar-transit-action-surface`
 
-**Why this is one batch:** Spell execution, metamagic scaling, SR toggles, component/XP costs, cover geometry, and planar/summon control all converge on `executeDnD35eSpellCast` and its descriptor schemas.
-
-**Dependency order:**
-
-1. `cartridge:spell-material-focus-enforcement`, `cartridge:spell-xp-cost-and-penance-assignment`, and `cartridge:concentration-maintenance-damage-pipeline` — resource and concentration gates.
-2. `cartridge:casting-time-reduction-descriptor`, `cartridge:metamagic-descriptor-extensions`, `cartridge:alignment-differentiated-metamagic-damage-unit`, `cartridge:delivery-and-temporal-spell-damage-conditions`, `cartridge:descriptor-conditional-spell-resistance-modifier`, `cartridge:voluntary-sr-setaside-toggle`, `cartridge:item-caster-level-override`, and `cartridge:multiplicative-range-modifiers` — declarative metamagic and SR/CL descriptors.
-3. `cartridge:spell-created-cover-geometry-and-total-cover-thresholds`, `cartridge:spell-specific-summon-control-budget`, `cartridge:summon-composition-live-verification`, and `cartridge:planar-transit-action-surface` — spatial cover, summon control, and planar transit.
-
-**Shared reuse:** Extend `src/rulesets/dnd35e/magic/spell_cast_resolver.ts`, `src/rulesets/dnd35e/magic/metamagic_dispel.ts`, `src/rulesets/dnd35e/magic/aoe_rest.ts`, `src/rulesets/dnd35e/companions.ts`, and `src/rulesets/dnd35e/types/system/effect_system.types.ts`.
-
-**Completion gate:** Components, XP, concentration, metamagic, SR toggles, spell cover, and summon control resolve through the single spell-cast pipeline with live tests.
+**Verification:** Covered by `tests/dnd35e/magic/dnd35e_spell_integrity_concentration.test.ts` (B3.1–B3.3), `tests/dnd35e/magic/dnd35e_metamagic_sr_item_cl.test.ts` (B3.4–B3.11), and `tests/dnd35e/magic/dnd35e_spatial_cover_summons_transit.test.ts` (B3.12–B3.15).
 
 ## Batch 4 — Creature advancement, template matrices, and lifecycle provenance
 

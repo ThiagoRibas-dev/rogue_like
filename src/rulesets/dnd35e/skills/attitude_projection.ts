@@ -421,8 +421,10 @@ export function resolveDnD35eGrudgePolicy(
 }
 
 /**
- * Sanitizes D&D 3.5e ruleset state (`conditions`, `nonlethalDamage`) when an archived actor is restored to life
- * via `restoreDeceasedActorToWorld`, preventing resurrected creatures from waking up paralyzed, unconscious, or dying.
+ * Sanitizes D&D 3.5e ruleset state (`conditions`, `nonlethalDamage`, and transient spell states)
+ * when an archived actor is restored to life via `restoreDeceasedActorToWorld`, preventing
+ * resurrected creatures from waking up paralyzed, unconscious, dying, or carrying stale concentration,
+ * SR suppression, pending spell echoes, imbued touch charges, or planar phase overlays.
  *
  * @param state Current immutable GameState with `entityId` newly re-hydrated.
  * @param entityId Resurrected actor EntityId.
@@ -433,11 +435,28 @@ export function sanitizeDnD35eResurrectedActor(state: GameState, entityId: Entit
   const cleanedConditions = dndData.conditions.filter((cond) => !RESURRECTION_CLEARED_DND35_CONDITIONS.has(cond));
   const needsConditionUpdate = cleanedConditions.length !== dndData.conditions.length;
   const needsNonlethalReset = (dndData.nonlethalDamage ?? 0) !== 0;
+  const hasTransientSpellState =
+    dndData.activeConcentration !== undefined ||
+    dndData.srSuppressedUntilTurn !== undefined ||
+    (dndData.pendingSpellEchoes !== undefined && dndData.pendingSpellEchoes.length > 0) ||
+    dndData.imbuedTouchSpell !== undefined ||
+    dndData.planarPhase !== undefined ||
+    dndData.planarPhaseExpiresTurn !== undefined;
 
-  if (!needsConditionUpdate && !needsNonlethalReset) return state;
+  if (!needsConditionUpdate && !needsNonlethalReset && !hasTransientSpellState) return state;
+
+  const {
+    activeConcentration: _clearedConcentration,
+    srSuppressedUntilTurn: _clearedSrSuppressed,
+    pendingSpellEchoes: _clearedEchoes,
+    imbuedTouchSpell: _clearedTouch,
+    planarPhase: _clearedPlanarPhase,
+    planarPhaseExpiresTurn: _clearedPlanarExpiry,
+    ...restDnd
+  } = dndData;
 
   return setDnD35EntityData(state, entityId, {
-    ...dndData,
+    ...restDnd,
     conditions: cleanedConditions,
     nonlethalDamage: 0
   });

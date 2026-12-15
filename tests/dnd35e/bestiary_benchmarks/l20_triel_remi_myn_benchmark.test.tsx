@@ -422,9 +422,9 @@ function buildTrielFitheabenL20(
     addedSkillRanks: { diplomacy: 1, concentration: 1 }
   });
 
-  // Grant Triel her authentic Level-20 XP (190,000) before workbench crafting upgrades
+  // Grant Triel authentic mid-Level-20 XP (205,000: above the 190,000 L20 floor, below 210,000 L21) before SRD workbench crafting
   const preCraftF = getComponent(state, trielId, ComponentType.Fighter) as FighterComponent;
-  state = addComponent(state, trielId, { ...preCraftF, xp: 190_000 });
+  state = addComponent(state, trielId, { ...preCraftF, xp: 205_000 });
 
   // Equip authentic magic gear + workbench enchanting + Augment Crystal socket + 2x Nightsticks
   const sword = giveItemToActor(state, trielId, 'masterwork_longsword', true);

@@ -1,0 +1,66 @@
+{
+  "dimensional_anchor": {
+    "id": "dimensional_anchor",
+    "name": "Dimensional Anchor",
+    "sourceOrigin": "srd",
+    "description": "A green ray springs from your outstretched hand, barring the subject from all forms of extradimensional travel and teleportation.",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 4,
+      "wizard": 4,
+      "sorcerer": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "dimensional_anchor_lock",
+        "targetRole": "primary_target",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "dimensional_anchor_bundle",
+          "name": "Dimensional Anchor",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "transit_lock:all",
+            "transit_lock:dimensional_anchor"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "abjuration",
+      "dimensional_lock",
+      "transit_lock"
+    ]
+  }
+}

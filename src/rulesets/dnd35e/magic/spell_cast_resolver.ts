@@ -25,14 +25,20 @@ import {
   ComponentType,
   type DamageComponent,
   type FighterComponent,
+  type ItemComponent,
   type PositionComponent,
   type ReligionComponent,
   type ResourcePoolComponent,
   type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
-import { EngineMode, type EntityId, type GameState } from '../../../types/game-state.types.ts';
+import { EngineMode, type EntityId, type GameState, toEntityId } from '../../../types/game-state.types.ts';
+import type { ItemEffectActivationContext } from '../../../types/ruleset.types.ts';
 import { evaluateActiveSpellAuraContributions } from './spell_aura_resolver.ts';
+import { findPrimaryMeleeWeaponEntityId } from './channel_spell.ts';
+import { beginSpellConcentration } from './concentration_lifecycle.ts';
+import { validateAndConsumeSpellComponents } from './spell_cast_components.ts';
+import { parseSpellDurationTurns } from './spell_duration.ts';
 import {
   evaluateSpellEffectUnitsForTarget,
   evaluateSpellScalingRule,
@@ -45,6 +51,7 @@ import { type DeferredEnemySpellCastContext, evaluateReactiveCounterspellInterru
 import { resolveSpellEffectiveCasterLevel } from './spell_modifiers.ts';
 import { resolveAttackRoll } from '../combat/attack_roll.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { DND35E_BASE_AC, resolveTypedModifiers } from '../modifiers.ts';
 import {
   buildCasterTargetRelationalTags,
@@ -86,10 +93,17 @@ import {
 import { computeAbilityModifier } from '../abilities.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
+import { evaluateAndSpendDnD35eXp } from '../progression/xp_expenditure.ts';
 import { isRiderInFullMountCover } from '../ride_mount_resolver.ts';
 import { measureFootprintToTileDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
-import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import {
+  getDnD35EntityData,
+  getDnD35ItemDefinition,
+  getDnD35ItemsRegistry,
+  setDnD35EntityData
+} from '../srd_registry.ts';
+import type { DnD35PendingSpellEcho } from '../types/dnd35e.types.ts';
 import { type DnD35SystemContent, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 export { computeSpellRangeTiles, summarizeMetamagic, type DnD35SpellCastContext } from './spell_cast_helpers.ts';
@@ -208,10 +222,16 @@ export function executeDnD35eSpellCast(
   });
   const dcMods = casterMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
   const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
-  const dcBonus = resolveTypedModifiers(dcMods, {
-    selfTags: casterDag.selfTags,
-    effectTags: spellEffectTags
-  });
+  const sanctumLevelDelta = meta.locationCondition?.requiresSanctum
+    ? casterDag.dndData.sanctumAreaId === state.currentAreaId
+      ? meta.locationCondition.inSanctumEffectiveLevelDelta
+      : meta.locationCondition.outOfSanctumEffectiveLevelDelta
+    : 0;
+  const dcBonus =
+    resolveTypedModifiers(dcMods, {
+      selfTags: casterDag.selfTags,
+      effectTags: spellEffectTags
+    }) + sanctumLevelDelta;
   const spellPenetrationBonus = resolveTypedModifiers(srPenMods, {
     selfTags: casterDag.selfTags,
     effectTags: spellEffectTags
@@ -369,6 +389,39 @@ export function executeDnD35eSpellCast(
     }
   }
 
+  const compDryRun = validateAndConsumeSpellComponents(state, casterId, spell, casterRules, {
+    dryRun: true,
+    isSpellLikeAbility: spell.classification === 'sp'
+  });
+  if (!compDryRun.ok) {
+    return {
+      state: reportActorActionBlocked(state, casterId, {
+        headText: compDryRun.shortLabel ?? 'Missing Component',
+        logMessage: compDryRun.reason ?? `${spell.name} requires material or focus components.`
+      }),
+      success: false
+    };
+  }
+
+  let totalXpCost = spell.components.xpCost ?? 0;
+  for (const cost of spell.components.casterCosts ?? []) {
+    if (cost.costType === 'xp') {
+      totalXpCost += cost.xpAmount;
+    }
+  }
+  if (totalXpCost > 0) {
+    const xpDryRun = evaluateAndSpendDnD35eXp(state, casterId, totalXpCost, spell.name, { dryRun: true });
+    if (!xpDryRun.ok) {
+      return {
+        state: reportActorActionBlocked(state, casterId, {
+          headText: 'Insufficient XP',
+          logMessage: xpDryRun.reason ?? `${spell.name} requires ${totalXpCost} XP above your level floor.`
+        }),
+        success: false
+      };
+    }
+  }
+
   const slotRes = expendCasterSpellSlot(book, spell, castContext, meta.slotBump, state, casterId, sysContent);
   if (!slotRes.ok) {
     return {
@@ -405,6 +458,13 @@ export function executeDnD35eSpellCast(
     spellbooksByClass: { ...(rawCasterDnd.spellbooksByClass ?? {}), [castContext.classId]: slotRes.updatedBook },
     ...(actionRes.budget !== undefined ? { actionBudget: actionRes.budget } : {})
   });
+  runningState = validateAndConsumeSpellComponents(runningState, casterId, spell, casterRules, {
+    dryRun: false,
+    isSpellLikeAbility: spell.classification === 'sp'
+  }).state;
+  if (totalXpCost > 0) {
+    runningState = evaluateAndSpendDnD35eXp(runningState, casterId, totalXpCost, spell.name, { dryRun: false }).state;
+  }
   for (const cm of costMsgs) {
     runningState = addMessage(runningState, cm, MessageLogCategory.System);
   }
@@ -525,7 +585,10 @@ export function executeDnD35eSpellCast(
     spellPenetrationBonus,
     totalBab: chassis.totalBab,
     meta,
-    castSpellLevel: Math.max(1, effectiveSpellLevel),
+    castSpellLevel: Math.max(1, effectiveSpellLevel + sanctumLevelDelta),
+    classId: book.classId,
+    metamagicFeatIds: subPlan.effectiveMetamagicFeatIds,
+    sanctumLevelDelta,
     ...(castContext.targetItemEntityId !== undefined ? { targetItemEntityId: castContext.targetItemEntityId } : {}),
     ...(castContext.subTarget !== undefined ? { subTarget: castContext.subTarget } : {}),
     sysContent: sysContent ?? undefined
@@ -561,6 +624,18 @@ export function resumeDeferredSpellCast(
   });
 }
 
+function isPlacementOrFieldUnit(u: NonNullable<DnD35SystemContent>['spells'][string]['effectUnits'][number]): boolean {
+  return (
+    u.type === 'spatial_field' ||
+    u.type === 'summon' ||
+    u.type === 'terrain_sculpt' ||
+    u.type === 'fluid_spawn' ||
+    u.type === 'resurrection' ||
+    u.type === 'corpse_commune' ||
+    (u.type === 'planar_transit' && u.targetRole === 'caster')
+  );
+}
+
 function resolveSpellDeliveryAfterCounterspell(params: {
   readonly state: GameState;
   readonly casterId: EntityId;
@@ -576,6 +651,10 @@ function resolveSpellDeliveryAfterCounterspell(params: {
   readonly totalBab: number;
   readonly meta: ReturnType<typeof summarizeMetamagic>;
   readonly castSpellLevel?: number | undefined;
+  readonly classId?: string | undefined;
+  readonly metamagicFeatIds?: ReadonlyArray<string> | undefined;
+  readonly sanctumLevelDelta?: number | undefined;
+  readonly isDelayedEcho?: boolean | undefined;
   readonly targetItemEntityId?: EntityId | undefined;
   readonly subTarget?: DnD35SpellCastContext['subTarget'] | undefined;
   readonly sysContent: DnD35SystemContent | undefined;
@@ -597,12 +676,65 @@ function resolveSpellDeliveryAfterCounterspell(params: {
   const casterDag = evaluateDnD35eEntityDAG(params.state, casterId);
   if (!casterDag) return { state: params.state, success: false };
 
+  let runningState = params.state;
+
+  // Smiting Spell: imbue melee weapon with touch spell instead of discharging immediately.
+  if (meta.imbueTouchIntoWeapon && spell.range === 'touch' && !params.isDelayedEcho) {
+    const casterModsForDc = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
+    const dcModsForImbue = casterModsForDc.filter(
+      (m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc'
+    );
+    const imbueTags = projectSpellEffectTags(spell, meta.flags);
+    const imbueDcBonus =
+      resolveTypedModifiers(dcModsForImbue, { selfTags: casterDag.selfTags, effectTags: imbueTags }) +
+      resolveActorSaveDcBonusFromModifiers(casterDag.dndData, sysContent, casterDag.selfTags, undefined, imbueTags) +
+      (params.sanctumLevelDelta ?? 0);
+    const saveDc = 10 + spell.level + computeAbilityModifier(govAbScore) + imbueDcBonus;
+    const weaponId = params.targetItemEntityId ?? findPrimaryMeleeWeaponEntityId(runningState, casterId);
+    const latestCasterDnd = getDnD35EntityData(runningState, casterId);
+    runningState = setDnD35EntityData(runningState, casterId, {
+      ...latestCasterDnd,
+      imbuedTouchSpell: {
+        spellId: spell.id,
+        classId: params.classId ?? '',
+        casterLevel: effectiveCasterLevel,
+        expiresTurn: (runningState.globalTurn ?? 0) + meta.imbueTouchIntoWeapon.maxHoldRounds,
+        saveDc,
+        ...(weaponId !== undefined ? { itemEntityId: weaponId } : {}),
+        ...(params.metamagicFeatIds && params.metamagicFeatIds.length > 0
+          ? { metamagicFeatIds: params.metamagicFeatIds }
+          : {})
+      }
+    });
+    runningState = addMessage(
+      runningState,
+      `Smiting Spell imbues your weapon with ${spell.name} (held ${meta.imbueTouchIntoWeapon.maxHoldRounds} rounds).`,
+      MessageLogCategory.System
+    );
+    return { state: runningState, success: true };
+  }
+
   const casterMods = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
   const spellEffectTags = projectSpellEffectTags(spell, meta.flags);
   const dcMods = casterMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
   const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
 
-  let runningState = params.state;
+  let sculptAoeOverride:
+    | {
+        readonly shape?: DnD35SystemContent['spells'][string]['aoeShape'] | undefined;
+        readonly radiusFt?: number | undefined;
+      }
+    | undefined;
+  if (meta.aoeShapeRemapOptions && meta.aoeShapeRemapOptions.length > 0) {
+    const requestedShape = params.subTarget?.kind === 'spell_choice' ? params.subTarget.spellId : undefined;
+    const chosen =
+      (requestedShape ? meta.aoeShapeRemapOptions.find((o) => o.shape === requestedShape) : undefined) ??
+      meta.aoeShapeRemapOptions[0];
+    if (chosen) {
+      sculptAoeOverride = { shape: chosen.shape, radiusFt: chosen.radiusFt };
+    }
+  }
+
   const targets = enumerateSpellTargets(
     runningState,
     casterId,
@@ -610,29 +742,38 @@ function resolveSpellDeliveryAfterCounterspell(params: {
     targetPos,
     spell,
     meta.areaMultiplier,
-    meta.flags.judicious
+    meta.flags.judicious,
+    sculptAoeOverride
   );
-  runningState = addMessage(runningState, `You cast ${spell.name}!`, MessageLogCategory.CombatHit);
+  runningState = addMessage(
+    runningState,
+    params.isDelayedEcho ? `Repeat Spell echoes ${spell.name}!` : `You cast ${spell.name}!`,
+    MessageLogCategory.CombatHit
+  );
 
-  const placementUnits = spell.effectUnits.filter(
-    (u) => u.type === 'spatial_field' || u.type === 'summon' || u.type === 'terrain_sculpt' || u.type === 'fluid_spawn'
-  );
+  const placementUnits = spell.effectUnits.filter((u) => isPlacementOrFieldUnit(u));
   const casterSelfUnits = evaluateSpellEffectUnitsForTarget(spell, {
     casterSelfTags: casterDag.selfTags,
     targetTags: casterDag.selfTags,
     extraEffectTags: buildCasterTargetRelationalTags(runningState, casterId, casterId),
     metamagic: meta.flags,
     casterLevel: effectiveCasterLevel
-  }).filter(
-    (u) =>
-      u.type !== 'spatial_field' &&
-      u.type !== 'summon' &&
-      u.type !== 'terrain_sculpt' &&
-      u.type !== 'fluid_spawn' &&
-      u.targetRole === 'caster'
-  );
+  }).filter((u) => !isPlacementOrFieldUnit(u) && u.targetRole === 'caster');
 
   if (placementUnits.length > 0) {
+    const placementDcBonus =
+      resolveTypedModifiers(dcMods, {
+        selfTags: casterDag.selfTags,
+        effectTags: spellEffectTags
+      }) +
+      resolveActorSaveDcBonusFromModifiers(
+        casterDag.dndData,
+        sysContent,
+        casterDag.selfTags,
+        undefined,
+        spellEffectTags
+      ) +
+      (params.sanctumLevelDelta ?? 0);
     runningState = applyResolvedSpellEffectsToTarget({
       state: runningState,
       casterId,
@@ -647,6 +788,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       totalBab,
       saveResultByUnitId: {},
       sysContent,
+      dcBonus: placementDcBonus,
       ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
     });
   }
@@ -778,13 +920,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         ...(targetFighter ? { targetCurrentHp: targetFighter.hp } : {}),
         ...(targetChassis ? { targetHitDice: targetChassis.totalHD } : {})
       }).filter((u) => {
-        if (
-          u.type === 'spatial_field' ||
-          u.type === 'summon' ||
-          u.type === 'terrain_sculpt' ||
-          u.type === 'fluid_spawn' ||
-          u.targetRole === 'caster'
-        ) {
+        if (isPlacementOrFieldUnit(u) || u.targetRole === 'caster') {
           return false;
         }
         if (u.validTargetCategories && u.validTargetCategories.length > 0) {
@@ -833,7 +969,12 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         targetEffectTags
       );
       const effectiveSaveDC =
-        10 + spell.level + computeAbilityModifier(govAbScore) + targetDcBonus + nonlethalFeatDcBonus;
+        10 +
+        spell.level +
+        computeAbilityModifier(govAbScore) +
+        targetDcBonus +
+        nonlethalFeatDcBonus +
+        (params.sanctumLevelDelta ?? 0);
 
       const rollSaveWithOptionalReroll = (
         saveType: 'fort' | 'ref' | 'will',
@@ -914,7 +1055,9 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         totalBab,
         saveResultByUnitId,
         sysContent,
-        dcBonus: targetDcBonus + nonlethalFeatDcBonus,
+        dcBonus: targetDcBonus + nonlethalFeatDcBonus + (params.sanctumLevelDelta ?? 0),
+        ...(meta.damageConversion !== undefined ? { damageConversion: meta.damageConversion } : {}),
+        ...(meta.alignmentDamageProfile !== undefined ? { alignmentDamageProfile: meta.alignmentDamageProfile } : {}),
         ...(params.targetItemEntityId !== undefined ? { targetItemEntityId: params.targetItemEntityId } : {}),
         ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
       });
@@ -922,7 +1065,136 @@ function resolveSpellDeliveryAfterCounterspell(params: {
   }
 
   runningState = processDnD35eDamage(runningState);
+
+  if (spell.duration.toLowerCase().includes('concentration') && !params.isDelayedEcho) {
+    const parsedConc = parseSpellDurationTurns(spell.duration, effectiveCasterLevel, {
+      extend: meta.flags.extend === true,
+      persistent: meta.flags.persistent === true
+    });
+    runningState = beginSpellConcentration(runningState, casterId, {
+      castId,
+      spellId: spell.id,
+      spellLevel: params.castSpellLevel ?? spell.level,
+      spellName: spell.name,
+      sourcePath: `spell:${spell.id}:${castId}`,
+      casterLevel: effectiveCasterLevel,
+      ...(parsedConc.durationTurns > 0 ? { maxDurationTurns: parsedConc.durationTurns } : {})
+    });
+  }
+
+  if (meta.delayedEcho && !params.isDelayedEcho) {
+    const casterDndAfter = getDnD35EntityData(runningState, casterId);
+    const firstAliveTarget = targets.find((id) => id !== casterId);
+    const nextEcho: DnD35PendingSpellEcho = {
+      castId,
+      spellId: spell.id,
+      classId: params.classId ?? '',
+      casterLevel: Math.max(1, effectiveCasterLevel + meta.delayedEcho.echoCasterLevelDelta),
+      targetPos,
+      ...(firstAliveTarget !== undefined ? { targetEntityId: firstAliveTarget } : {}),
+      triggerTurn: (runningState.globalTurn ?? 0) + meta.delayedEcho.delayRounds,
+      remainingTriggers: 1,
+      ...(params.metamagicFeatIds && params.metamagicFeatIds.length > 0
+        ? { metamagicFeatIds: params.metamagicFeatIds }
+        : {})
+    };
+    runningState = setDnD35EntityData(runningState, casterId, {
+      ...casterDndAfter,
+      pendingSpellEchoes: [...(casterDndAfter.pendingSpellEchoes ?? []), nextEcho]
+    });
+  }
+
+  if (!params.isDelayedEcho) {
+    const casterDndAfter = getDnD35EntityData(runningState, casterId);
+    runningState = setDnD35EntityData(runningState, casterId, {
+      ...casterDndAfter,
+      lastCastSpellId: spell.id,
+      lastCastSpellCl: effectiveCasterLevel,
+      lastCastSpellTurn: runningState.globalTurn ?? 0
+    });
+  }
+
   return { state: runningState, success: true };
+}
+
+/**
+ * Fires any due *Repeat Spell* (`pendingSpellEchoes`) scheduled for `casterId` at turn start (`B3.4`).
+ * Pops due echoes before invocation to ensure idempotency across recursive or re-entrant turn ticks.
+ *
+ * @param state Current immutable GameState.
+ * @param casterId Actor whose turn is starting.
+ * @returns Updated GameState.
+ */
+export function processPendingSpellEchoesOnTurnStart(state: GameState, casterId: EntityId): GameState {
+  if (!state.entities.includes(casterId)) return state;
+  const casterDnd = getDnD35EntityData(state, casterId);
+  const echoes = casterDnd.pendingSpellEchoes ?? [];
+  if (echoes.length === 0) return state;
+
+  const currentTurn = state.globalTurn ?? 0;
+  const dueEchoes = echoes.filter((e) => e.triggerTurn <= currentTurn);
+  if (dueEchoes.length === 0) return state;
+
+  const remainingEchoes = echoes.filter((e) => e.triggerTurn > currentTurn);
+  let runningState = setDnD35EntityData(state, casterId, {
+    ...casterDnd,
+    pendingSpellEchoes: remainingEchoes
+  });
+
+  const sysContent = getDnD35SystemContent(runningState.campaign) ?? undefined;
+  for (const echo of dueEchoes) {
+    const spell = sysContent?.spells?.[echo.spellId];
+    const casterPos = getComponent(runningState, casterId, ComponentType.Position) as PositionComponent | undefined;
+    const casterDag = evaluateDnD35eEntityDAG(runningState, casterId);
+    if (!spell || !casterPos || !casterDag) continue;
+
+    const liveTargetPos =
+      echo.targetEntityId !== undefined
+        ? (getComponent(runningState, toEntityId(echo.targetEntityId), ComponentType.Position) as
+            PositionComponent | undefined)
+        : undefined;
+    const resolvedTargetPos = liveTargetPos
+      ? { x: liveTargetPos.x, y: liveTargetPos.y, z: liveTargetPos.z ?? echo.targetPos.z ?? casterPos.z ?? 0 }
+      : { x: echo.targetPos.x, y: echo.targetPos.y, z: echo.targetPos.z ?? casterPos.z ?? 0 };
+
+    const meta = summarizeMetamagic(echo.metamagicFeatIds, sysContent);
+    const govAb =
+      (echo.classId ? casterDag.dndData.spellbooksByClass?.[echo.classId]?.governingAbility : undefined) ?? 'wis';
+    const govAbState = casterDag.dagResult.effectiveAbilities[govAb];
+    const govAbScore =
+      govAbState.base === null
+        ? 10
+        : Math.max(
+            0,
+            govAbState.base + govAbState.inherentBonus - govAbState.damage - govAbState.drain - govAbState.tempPenalty
+          );
+    const govAbMod = casterDag.dagResult.effectiveAbilityModifiers[govAb];
+    const concMod =
+      casterDag.resolvedSkills['concentration']?.totalModifier ??
+      (casterDag.dndData.skillRanks['concentration'] ?? 0) + casterDag.dagResult.effectiveAbilityModifiers.con;
+    const chassis = aggregateProgressionChassis(casterDag.dndData.tracks, 0);
+
+    runningState = resolveSpellDeliveryAfterCounterspell({
+      state: runningState,
+      casterId,
+      casterPos,
+      targetPos: resolvedTargetPos,
+      spell,
+      castId: `${echo.castId}:echo_${currentTurn}`,
+      effectiveCasterLevel: echo.casterLevel,
+      govAbScore,
+      govAbMod,
+      concMod,
+      spellPenetrationBonus: 0,
+      totalBab: chassis.totalBab,
+      meta,
+      classId: echo.classId,
+      isDelayedEcho: true,
+      sysContent
+    }).state;
+  }
+
+  return runningState;
 }
 
 const SPELL_EFFECT_ID_PREFIX = 'spell:';
@@ -931,18 +1203,20 @@ const MIN_MAGIC_ITEM_CASTER_LEVEL = 1;
 const MAGIC_ITEM_CL_PER_SPELL_LEVEL = 2;
 const MAGIC_ITEM_CL_OFFSET = 1;
 const MAGIC_ITEM_ABILITY_MOD_DIVISOR = 2;
+const RESIDUAL_MAGIC_MAX_TURN_GAP = 2;
 
 /**
  * Resolves a declarative `spell:<spellId>` consumable or wand/staff effect onto `explicitTargetId ?? userId`
- * (or AoE victims when the spell defines a non-single area template) using the D&D 3.5e spell effect pipeline
- * and standard DMG minimum item caster level (`max(1, level * 2 - 1)`).
+ * (or AoE victims when the spell defines a non-single area template) using the D&D 3.5e spell effect pipeline,
+ * honoring item `casterLevel`, staff caster-level substitution, *Reckless Wand Wielder*, and *Residual Magic* (`B3.10`).
  */
 export function resolveDnD35eSpellItemEffect(
   state: GameState,
   userId: EntityId,
   effectId: string,
   _itemName: string,
-  explicitTargetId?: EntityId
+  explicitTargetId?: EntityId,
+  activationContext?: ItemEffectActivationContext
 ): GameState | null {
   if (!effectId.startsWith(SPELL_EFFECT_ID_PREFIX)) return null;
   const spellId = effectId.slice(SPELL_EFFECT_ID_PREFIX.length);
@@ -959,26 +1233,96 @@ export function resolveDnD35eSpellItemEffect(
       ? { x: userPosComp.x, y: userPosComp.y }
       : { x: 0, y: 0 };
 
-  const itemCasterLevel = Math.max(
-    MIN_MAGIC_ITEM_CASTER_LEVEL,
-    spell.level * MAGIC_ITEM_CL_PER_SPELL_LEVEL - MAGIC_ITEM_CL_OFFSET
-  );
-  const itemSaveDc = BASE_MAGIC_ITEM_SAVE_DC + spell.level + Math.floor(spell.level / MAGIC_ITEM_ABILITY_MOD_DIVISOR);
+  const itemComp =
+    activationContext?.itemEntityId !== undefined
+      ? (getComponent(state, activationContext.itemEntityId, ComponentType.Item) as ItemComponent | undefined)
+      : undefined;
+  const rawItemDef = itemComp ? getDnD35ItemDefinition(state.campaign, itemComp.itemId) : undefined;
+  const effItemDef = rawItemDef
+    ? resolveEffectiveItemDefinition(rawItemDef, getDnD35ItemsRegistry(state.campaign), itemComp)
+    : undefined;
+
   const noMetamagic = summarizeMetamagic(undefined, sysContent).flags;
   const userDag = evaluateDnD35eEntityDAG(state, userId);
   const spellEffectTags = projectSpellEffectTags(spell, noMetamagic);
   const userTotalBab = userDag ? aggregateProgressionChassis(userDag.dndData.tracks, 0).totalBab : 0;
+
+  let maxActorBookCl = 0;
+  for (const book of Object.values(userDag?.dndData.spellbooksByClass ?? {})) {
+    if (book.effectiveCasterLevel > maxActorBookCl) {
+      maxActorBookCl = book.effectiveCasterLevel;
+    }
+  }
+  const useActorCasterLevel =
+    activationContext?.useActorCasterLevel === true ||
+    activationContext?.itemCategory === 'staff' ||
+    (effItemDef?.tags ?? []).includes('staff');
+
+  const defaultMinItemCl = Math.max(
+    MIN_MAGIC_ITEM_CASTER_LEVEL,
+    spell.level * MAGIC_ITEM_CL_PER_SPELL_LEVEL - MAGIC_ITEM_CL_OFFSET
+  );
+  let itemCasterLevel =
+    activationContext?.casterLevelOverride ??
+    itemComp?.casterLevel ??
+    (useActorCasterLevel && maxActorBookCl > 0 ? Math.max(maxActorBookCl, defaultMinItemCl) : defaultMinItemCl);
+
+  let runningState = state;
+
+  // Residual Magic carryover (`B3.10`): matching spell cast within the previous turn inherits caster's CL.
+  const hasResidualMagic =
+    userDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ResidualMagicClCarry && r.value === true) ??
+    false;
+  if (
+    hasResidualMagic &&
+    userDag?.dndData.lastCastSpellId === spell.id &&
+    userDag.dndData.lastCastSpellCl !== undefined &&
+    userDag.dndData.lastCastSpellTurn !== undefined &&
+    (runningState.globalTurn ?? 0) - userDag.dndData.lastCastSpellTurn <= RESIDUAL_MAGIC_MAX_TURN_GAP
+  ) {
+    itemCasterLevel = Math.max(itemCasterLevel, userDag.dndData.lastCastSpellCl);
+  }
+
+  // Reckless Wand Wielder (`B3.10`): spend extra wand charge(s) for +CL bonus.
+  const isWand =
+    activationContext?.itemCategory === 'wand' ||
+    (effItemDef?.tags ?? []).includes('wand') ||
+    (itemComp?.itemId.includes('wand') ?? false);
+  const extraCharges = Math.max(
+    0,
+    activationContext?.extraChargesExpended ?? activationContext?.extraChargesSpent ?? 0
+  );
+  if (isWand && extraCharges > 0 && userDag) {
+    const wandBonusRule = (userDag.ruleOverrides ?? []).find(
+      (r) => r.ruleKey === DND35E_RULE_KEY.WandExtraChargeClBonus && typeof r.value === 'number'
+    );
+    const hasEnoughCharges =
+      itemComp === undefined || itemComp.charges === undefined || itemComp.charges >= 1 + extraCharges;
+    if (wandBonusRule && typeof wandBonusRule.value === 'number' && hasEnoughCharges) {
+      itemCasterLevel += wandBonusRule.value;
+      if (itemComp && activationContext?.itemEntityId !== undefined && itemComp.charges !== undefined) {
+        runningState = addComponent(runningState, activationContext.itemEntityId, {
+          ...itemComp,
+          charges: Math.max(0, itemComp.charges - extraCharges)
+        });
+      }
+    }
+  }
+
+  const itemSaveDc = BASE_MAGIC_ITEM_SAVE_DC + spell.level + Math.floor(spell.level / MAGIC_ITEM_ABILITY_MOD_DIVISOR);
   const itemAbilityMod = Math.floor(spell.level / MAGIC_ITEM_ABILITY_MOD_DIVISOR);
-  const castId = `item_${state.globalTurn}_${spell.id}`;
+  const castId = `item_${runningState.globalTurn}_${spell.id}`;
 
   const isAreaSpell = spell.aoeShape !== 'single' && spell.aoeRadiusFt > 0;
   const enumeratedTargets =
-    isAreaSpell && userPosComp ? enumerateSpellTargets(state, userId, userPosComp, targetPos, spell, 1, false) : [];
-  const offensiveItemSpell = isOffensiveDnD35Spell(spell, state.campaign.status);
+    isAreaSpell && userPosComp
+      ? enumerateSpellTargets(runningState, userId, userPosComp, targetPos, spell, 1, false)
+      : [];
+  const offensiveItemSpell = isOffensiveDnD35Spell(spell, runningState.campaign.status);
   const targetIds: ReadonlyArray<EntityId> =
     isAreaSpell && userPosComp
       ? enumeratedTargets
-      : canAttackHarmTarget(state, userId, targetId, AttackDeliveryKind.SingleTarget, {
+      : canAttackHarmTarget(runningState, userId, targetId, AttackDeliveryKind.SingleTarget, {
             isOffensive: offensiveItemSpell,
             isExplicitTarget: true,
             allowSelfHit: targetId === userId
@@ -986,7 +1330,6 @@ export function resolveDnD35eSpellItemEffect(
         ? [targetId]
         : [];
 
-  let runningState = state;
   let emittedBundleMsg = spell.effectBundle !== undefined;
 
   for (const currentTargetId of targetIds) {

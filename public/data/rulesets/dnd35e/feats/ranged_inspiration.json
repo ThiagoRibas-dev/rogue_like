@@ -1,0 +1,24 @@
+{
+  "ranged_inspiration": {
+    "id": "ranged_inspiration",
+    "name": "Ranged Inspiration",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Doubles the effective range of your bardic music and divine turning pool abilities.",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "ranged_inspiration_pool_range",
+        "target": "pool_action_range_multiplier",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "pool_action:turning",
+            "pool_action:bardic_music"
+          ]
+        }
+      }
+    ]
+  }
+}

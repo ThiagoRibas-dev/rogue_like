@@ -1,0 +1,65 @@
+{
+  "reincarnate": {
+    "id": "reincarnate",
+    "name": "Reincarnate",
+    "sourceOrigin": "srd",
+    "description": "Brings back a dead creature in a new body rolled from a reincarnation table if the subject died within 1 week.",
+    "level": 4,
+    "levelByClass": {
+      "druid": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "10_minutes",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 1000,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "reincarnate_restore",
+        "targetRole": "primary_target",
+        "type": "resurrection",
+        "maxDeadDaysFlat": 7,
+        "requiresIntactCorpse": false,
+        "requiresAnyRemains": true,
+        "levelLoss": 1,
+        "level1ConLoss": 2,
+        "restoredHpPolicy": "full",
+        "excludedCreatureTypes": [
+          "construct",
+          "elemental",
+          "outsider",
+          "undead"
+        ],
+        "excludedCausesOfDeath": [
+          "death_effect",
+          "old_age"
+        ],
+        "allowNonNativeOutsiders": false,
+        "reincarnateTableId": "humanoid_standard",
+        "bypassWillingnessCheck": false
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "resurrection"
+    ]
+  }
+}

@@ -454,6 +454,18 @@ export interface TargetingContext {
   readonly autoSelectSubTarget?: boolean | undefined;
 }
 
+/** Transient context carried on `GameState.activeDialogue` when conversing with an archived soul or corpse imprint (`M221A`). */
+export interface DeceasedSoulDialogueContext {
+  readonly mode: 'corpse_commune' | 'resurrection_negotiation';
+  readonly casterEntityId: EntityId;
+  readonly spellId: string;
+  readonly casterLevel: number;
+  readonly targetPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
+  readonly questionsRemaining?: number | undefined;
+  readonly askedQuestionIds?: ReadonlyArray<string> | undefined;
+  readonly negotiationAttempted?: boolean | undefined;
+}
+
 /**
  * Immutable shape of the global game state.
  */
@@ -524,6 +536,7 @@ export interface GameState {
         readonly currentNodeId: string;
         readonly npcEntityId: EntityId;
         readonly textOverride?: string;
+        readonly deceasedSoulContext?: DeceasedSoulDialogueContext | undefined;
       }
     | undefined;
   readonly activeTrade?:
@@ -644,6 +657,7 @@ export interface SerializedGameState {
         readonly currentNodeId: string;
         readonly npcEntityId: number;
         readonly textOverride?: string;
+        readonly deceasedSoulContext?: DeceasedSoulDialogueContext | undefined;
       }
     | undefined;
   readonly activeTrade?:

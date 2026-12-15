@@ -13,6 +13,7 @@ import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_s
 import {
   collectActorNaturalWeaponIds,
   computeActorSpellcastingPrereqMetrics,
+  computeEffectiveSpellResistanceForPrereqs,
   computeMaxSlaCasterLevel,
   countActorNaturalAttacks,
   countMetamagicAndItemCreationFeats,
@@ -136,6 +137,17 @@ export function buildPrerequisiteContextForActor(
       ...(sysContent?.feats ? { feats: sysContent.feats } : {})
     }),
     knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(dndData, sysContent?.maneuvers, sysContent?.feats),
-    tacticalDeckPolicies: collectActorTacticalDeckPolicies(dndData.tracks, classRegistry)
+    tacticalDeckPolicies: collectActorTacticalDeckPolicies(dndData.tracks, classRegistry),
+    effectiveSpellResistance: computeEffectiveSpellResistanceForPrereqs({
+      baseSpellResistance: dndData.spellResistance,
+      statModifiers: dndData.statModifiers,
+      selfTags: activeTags,
+      raceDef: raceDefForTags,
+      templateIds: dndData.appliedTemplateIds,
+      featIds: dndData.feats,
+      suppressedBundleIds: dndData.suppressedBundleIds,
+      characterLevel,
+      sysContent
+    })
   };
 }

@@ -12,6 +12,7 @@ import {
   type NeedsComponent
 } from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
+import type { ItemEffectActivationContext } from '../types/ruleset.types.ts';
 import { assertNever } from '../utils/assert.ts';
 import { getEffectiveStats } from '../utils/stats.ts';
 import { applyHealingWithDelayedBuffer } from './delayed_damage.system.ts';
@@ -47,11 +48,19 @@ export function applyItemEffect(
   userId: EntityId,
   effectId: string,
   itemName: string,
-  explicitTargetId?: EntityId
+  explicitTargetId?: EntityId,
+  activationContext?: ItemEffectActivationContext
 ): GameState {
   const activeRuleset = getActiveRuleset(state);
   if (activeRuleset.resolveItemEffect) {
-    const rulesetState = activeRuleset.resolveItemEffect(state, userId, effectId, itemName, explicitTargetId);
+    const rulesetState = activeRuleset.resolveItemEffect(
+      state,
+      userId,
+      effectId,
+      itemName,
+      explicitTargetId,
+      activationContext
+    );
     if (rulesetState !== null) {
       return rulesetState;
     }
@@ -274,7 +283,10 @@ export function processUseItemIntent(
   const verb = isPlayer ? 'use' : 'uses';
   nextState = addMessage(nextState, `${userName} ${verb} the ${itemNameFinal}.`, MessageLogCategory.System);
 
-  nextState = applyItemEffect(nextState, entityId, def.consumable.effectId, itemNameFinal);
+  nextState = applyItemEffect(nextState, entityId, def.consumable.effectId, itemNameFinal, undefined, {
+    itemEntityId,
+    ...(def.category !== undefined ? { itemCategory: def.category } : {})
+  });
 
   const latestItemComp =
     (getComponent(nextState, itemEntityId, ComponentType.Item) as ItemComponent | undefined) ?? itemComp;

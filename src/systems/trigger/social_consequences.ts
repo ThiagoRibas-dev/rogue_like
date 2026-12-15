@@ -32,6 +32,10 @@ import { executeSocialAction } from '../social/social_action_executor.ts';
 import { adjustDirectedSocialAxis, getDirectedSocialAxes } from '../social/social_graph.system.ts';
 import { evaluateWitnessedDeed } from '../reputation.system.ts';
 import { performClergyAtonementRite } from '../religion/clergy_rites.ts';
+import {
+  answerDeceasedCorpseQuestion,
+  resolveDeceasedResurrectionNegotiation
+} from '../social/deceased_soul_dialogue.ts';
 
 const D20_MIN_ROLL = 1;
 const D20_MAX_ROLL = 20;
@@ -642,7 +646,19 @@ export const socialConsequences = {
       ...rest,
       uiMode: modeByModal[consequence.modalMode]
     };
-  }
+  },
+
+  ask_deceased_corpse_question: (
+    state: GameState,
+    _event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'ask_deceased_corpse_question' }>
+  ): GameState => answerDeceasedCorpseQuestion(state, consequence.questionId),
+
+  negotiate_deceased_resurrection: (
+    state: GameState,
+    _event: GameEvent,
+    consequence: Extract<ConsequenceAction, { type: 'negotiate_deceased_resurrection' }>
+  ): GameState => resolveDeceasedResurrectionNegotiation(state, consequence.approach)
 } satisfies Partial<
   Record<
     ConsequenceAction['type'],

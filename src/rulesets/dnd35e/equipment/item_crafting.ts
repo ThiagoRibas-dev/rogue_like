@@ -4,13 +4,13 @@ import { advanceWorldTimeBulk } from '../../../systems/world_time_skip.ts';
 import {
   ComponentType,
   type AttachedItemEffectRecord,
-  type FighterComponent,
   type InventoryComponent,
   type ItemComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { getTurnsPerDay } from '../../../utils/duration.ts';
 import { DND35E_CP_PER_GP } from '../currency.ts';
+import { evaluateAndSpendDnD35eXp } from '../progression/xp_expenditure.ts';
 import { getDnD35ItemDefinition, getDnD35ItemsRegistry, resolveDnD35eRulesetOptions } from '../srd_registry.ts';
 import {
   type DnD35CommonItemEffect,
@@ -551,9 +551,17 @@ export function applyWorkbenchEnchantment(
     rules
   });
   if (options?.freeSandbox !== true) {
-    const fighter = getComponent(nextState, crafterId, ComponentType.Fighter) as FighterComponent | undefined;
-    if (fighter && fighter.xp < costSummary.xpCost) {
-      return { state, success: false, reason: `Insufficient XP (${fighter.xp} < ${costSummary.xpCost}).` };
+    if (costSummary.xpCost > 0) {
+      const xpDryRun = evaluateAndSpendDnD35eXp(nextState, crafterId, costSummary.xpCost, `Craft ${rawDef.name}`, {
+        dryRun: true
+      });
+      if (!xpDryRun.ok) {
+        return {
+          state,
+          success: false,
+          reason: xpDryRun.reason ?? `Insufficient spendable XP (${costSummary.xpCost}).`
+        };
+      }
     }
     if (costSummary.goldCostGp > 0) {
       const debit = addEntityCurrency(nextState, crafterId, -costSummary.goldCostGp * DND35E_CP_PER_GP);
@@ -561,8 +569,16 @@ export function applyWorkbenchEnchantment(
         return { state, success: false, reason: `Insufficient gold (${costSummary.goldCostGp} gp required).` };
       nextState = debit.state;
     }
-    if (fighter && costSummary.xpCost > 0) {
-      nextState = addComponent(nextState, crafterId, { ...fighter, xp: fighter.xp - costSummary.xpCost });
+    if (costSummary.xpCost > 0) {
+      const xpSpend = evaluateAndSpendDnD35eXp(nextState, crafterId, costSummary.xpCost, `Craft ${rawDef.name}`);
+      if (!xpSpend.ok) {
+        return {
+          state,
+          success: false,
+          reason: xpSpend.reason ?? `Insufficient spendable XP (${costSummary.xpCost}).`
+        };
+      }
+      nextState = xpSpend.state;
     }
   }
 

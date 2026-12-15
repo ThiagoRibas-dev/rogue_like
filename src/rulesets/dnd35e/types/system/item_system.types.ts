@@ -216,6 +216,7 @@ export const DnD35ItemDefinitionSchema = ItemDefinitionSchema.extend({
   relicGate: DnD35RelicGateSchema.optional(),
   conditionalPoolBonuses: z.array(DnD35ConditionalPoolBonusSchema).default([]),
   metamagicRodDescriptor: DnD35MetamagicRodDescriptorSchema.optional(),
+  casterLevel: z.number().int().positive().optional(),
   effectBundle: DnD35EffectBundleSchema.optional()
 });
 export type DnD35ItemDefinition = z.infer<typeof DnD35ItemDefinitionSchema>;

@@ -13,6 +13,12 @@ import { locateEntityInWorld } from './ecs_world_storage.ts';
  */
 export function resolveEntityDisplayName(state: Readonly<GameState>, entityId: EntityId, fallback?: string): string {
   const compMap = locateEntityInWorld(state, entityId)?.components;
+  if (!compMap) {
+    const archived = state.deceasedActors?.[String(entityId)];
+    if (archived && archived.displayName.trim().length > 0) {
+      return archived.displayName;
+    }
+  }
   const readComp = <T extends ComponentType>(type: T): Extract<Component, { readonly type: T }> | undefined =>
     compMap?.[type] as Extract<Component, { readonly type: T }> | undefined;
 

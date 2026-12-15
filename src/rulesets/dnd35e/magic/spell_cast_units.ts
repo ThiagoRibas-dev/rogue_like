@@ -9,13 +9,23 @@ import { spawnEntity } from '../../../core/ecs/ecs_spawner.ts';
 import { getTileDefAt, getTileIdAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { scheduleTimedTerrainRevert, sculptTerrainVoxel } from '../../../systems/construction.system.ts';
 import { applyFluidToVoxel, processDirtyFluidChunks } from '../../../systems/physics/fluid_physics.ts';
+import {
+  getActorInvariantTracks,
+  atoneInvariantTrack,
+  upsertInvariantTrack
+} from '../../../systems/invariant_track.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { getTurnsPerDay } from '../../../systems/world_clock.system.ts';
 import {
   ComponentType,
   type EquipmentComponent,
   type FactionComponent,
   type FieldComponent,
+  type FieldCoverGeometry,
+  type FieldCoverTier,
+  type FighterComponent,
+  type InvariantConditionRule,
   type InventoryComponent,
   type ItemComponent,
   type PositionComponent,
@@ -25,7 +35,10 @@ import type { EntityId, GameState, SubTargetRef } from '../../../types/game-stat
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { spawnSummonedRaceActor } from '../companions.ts';
+import { enforceSummonControlBudget, type SummonControlLinkMeta } from '../companions/companion_spawning.ts';
+import { executeDnD35ePlanarTransit } from './planar_transit_resolver.ts';
 import { resolveEffectiveResistanceAgainstEffect } from './resistance_resolver.ts';
+import { resolveDnD35eCorpseCommuneUnit, resolveDnD35eResurrectionUnit } from './resurrection_resolver.ts';
 import { DND35E_IMMUNITY_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
@@ -41,6 +54,26 @@ import { evaluateSpellScalingRule, projectSpellEffectTags } from './spell_effect
 import { DEFAULT_DISPEL_FALLBACK_CL } from './spell_duration.ts';
 import { materializeSummonedCreatureModifiers } from './spell_modifiers.ts';
 import { resolveIterativeSpellStrike } from './spell_strike_resolver.ts';
+
+const VALID_INVARIANT_CONDITION_RULES: ReadonlySet<InvariantConditionRule> = new Set([
+  'no_magic_or_masterwork_gear',
+  'no_armor_or_shield',
+  'no_metal_armor_or_shield',
+  'no_weapon_use',
+  'alignment_must_match_allowed',
+  'deity_alignment_within_one_step',
+  'deity_not_anathema',
+  'no_evil_association',
+  'no_dishonorable_or_evil_acts',
+  'no_nature_desecration',
+  'no_lethal_harm_on_humanoids_or_helpless',
+  'no_lethal_harm_on_living',
+  'no_abandoning_allies'
+]);
+
+function mapFieldCoverTier(raw: 'none' | 'partial' | 'standard' | 'improved' | 'total'): FieldCoverTier {
+  return raw === 'partial' ? 'soft' : raw;
+}
 
 const DEFAULT_FIELD_DURATION_ROUNDS = 10;
 
@@ -69,6 +102,7 @@ export function applySpecialSpellUnit(params: {
   readonly casterAbilityMod: number;
   readonly totalBab: number;
   readonly sysContent: DnD35SystemContent | undefined;
+  readonly dcBonus?: number | undefined;
   readonly subTarget?: SubTargetRef | undefined;
   readonly queueDamage: QueueDamageFn;
   readonly buildDice: BuildDiceFn;
@@ -137,6 +171,12 @@ export function applySpecialSpellUnit(params: {
             (spell.range === 'personal' || spell.range === 'touch' || targetId !== casterId)
           ? targetId
           : undefined;
+      const coverGeometry: FieldCoverGeometry | undefined = unit.coverGeometry
+        ? {
+            coverTier: mapFieldCoverTier(unit.coverGeometry.coverTier),
+            ...(unit.coverGeometry.blocksLoE ? { blocksLoE: true } : {})
+          }
+        : undefined;
       const fieldComp: FieldComponent = {
         type: ComponentType.Field,
         fieldType: unit.fieldType,
@@ -145,8 +185,8 @@ export function applySpecialSpellUnit(params: {
         ...(anchorEntityId !== undefined ? { anchorEntityId } : {}),
         radiusFt: unit.radiusFt * (metamagic.widen ? 2 : 1) * lightRadiusMultiplier,
         sourceEntityId: casterId,
-        blocksLoS: unit.blocksLoS,
-        blocksLoE: unit.blocksLoE,
+        blocksLoS: unit.blocksLoS || (unit.coverGeometry?.blocksLoS ?? false),
+        blocksLoE: unit.blocksLoE || (unit.coverGeometry?.blocksLoE ?? false),
         suppressedTags: unit.suppressedTags,
         ...(unit.movementCostMultiplier !== undefined ? { movementCostMultiplier: unit.movementCostMultiplier } : {}),
         ...(unit.slipperyBalanceDc !== undefined ? { slipperyBalanceDc: unit.slipperyBalanceDc } : {}),
@@ -154,7 +194,8 @@ export function applySpecialSpellUnit(params: {
         spellId: spell.id,
         castId,
         casterLevel,
-        ...(unit.illuminationOverride !== undefined ? { illuminationOverride: unit.illuminationOverride } : {})
+        ...(unit.illuminationOverride !== undefined ? { illuminationOverride: unit.illuminationOverride } : {}),
+        ...(coverGeometry !== undefined ? { coverGeometry } : {})
       };
       let nextState = addComponent(sWithEnt, fieldEntityId, {
         type: ComponentType.Position,
@@ -305,7 +346,8 @@ export function applySpecialSpellUnit(params: {
         (subRaceId ? eligible.find((entry) => entry.raceId === subRaceId) : undefined) ??
         eligible[eligible.length - 1] ??
         unit.summonPool[0];
-      if (!chosen) return runningState;
+      if (!chosen || !chosen.raceId) return runningState;
+      const raceKey = chosen.raceId;
       const durationRounds = unit.durationRoundsScaling
         ? evaluateSpellScalingRule(unit.durationRoundsScaling, casterLevel)
         : Math.max(1, casterLevel);
@@ -313,56 +355,101 @@ export function applySpecialSpellUnit(params: {
       const casterFaction =
         (getComponent(runningState, casterId, ComponentType.Faction) as FactionComponent | undefined)?.factionId ??
         'player';
-      const raceDef = sysContent?.races?.[chosen.raceId];
-      let nextState: GameState;
-      let minionId: EntityId;
-      if (raceDef && !chosen.templateId) {
-        const spawned = spawnSummonedRaceActor({
-          state: runningState,
-          raceDef,
-          x: targetPos.x,
-          y: targetPos.y,
-          z: targetPos.z ?? 0,
-          controllerEntityId: casterId,
-          factionId: casterFaction,
-          expirationTurn,
-          sysContent
-        });
-        nextState = spawned.state;
-        minionId = spawned.entityId;
-      } else {
-        const [spawnedState, spawnedId] = spawnEntity(runningState, chosen.raceId, targetPos.x, targetPos.y);
-        minionId = spawnedId;
-        nextState = addComponent(spawnedState, minionId, {
-          type: ComponentType.Faction,
-          factionId: casterFaction
-        });
-        nextState = addComponent(nextState, minionId, {
-          type: ComponentType.ControllerLink,
-          controllerEntityId: casterId,
-          tags: ['summon', 'temporary_ally'],
-          stance: 'aggressive',
-          expirationTurn
-        });
-      }
+      const raceDef = sysContent?.races?.[raceKey];
+      const templateIds = chosen.templateIds ?? (chosen.templateId !== undefined ? [chosen.templateId] : []);
+      const controlLinkMeta: SummonControlLinkMeta = unit.controlBudget
+        ? {
+            controlPoolKey: unit.controlBudget.poolKey,
+            commandRangeFt: unit.controlBudget.commandRangeFt,
+            sourceCastId: castId,
+            onControlLost: unit.controlBudget.onControlLost
+          }
+        : { sourceCastId: castId };
+      const spawnCount = Math.max(1, evaluateDiceExpression(chosen.countDice ?? '1').total);
       const casterDag = evaluateDnD35eEntityDAG(runningState, casterId);
       const casterMods = casterDag?.statModifiers ?? getDnD35EntityData(runningState, casterId).statModifiers ?? [];
       const summonMods = materializeSummonedCreatureModifiers(spell, unit, casterMods, castId, {
         casterSelfTags: casterDag?.selfTags ?? [],
         metamagic
       });
-      if (summonMods.length > 0) {
-        const minionDnd = getDnD35EntityData(nextState, minionId);
-        nextState = setDnD35EntityData(nextState, minionId, {
-          ...minionDnd,
-          statModifiers: [...(minionDnd.statModifiers ?? []), ...summonMods]
-        });
+
+      let nextState = runningState;
+      let spawnedCount = 0;
+      for (let idx = 0; idx < spawnCount; idx++) {
+        let minionId: EntityId;
+        if (raceDef) {
+          const spawned = spawnSummonedRaceActor({
+            state: nextState,
+            raceDef,
+            x: targetPos.x,
+            y: targetPos.y,
+            z: targetPos.z ?? 0,
+            controllerEntityId: casterId,
+            factionId: casterFaction,
+            expirationTurn,
+            ...(templateIds.length > 0 ? { templateIds } : {}),
+            controlLinkMeta,
+            sysContent
+          });
+          nextState = spawned.state;
+          minionId = spawned.entityId;
+        } else {
+          const [spawnedState, spawnedId] = spawnEntity(nextState, raceKey, targetPos.x, targetPos.y);
+          minionId = spawnedId;
+          nextState = addComponent(spawnedState, minionId, {
+            type: ComponentType.Faction,
+            factionId: casterFaction
+          });
+          nextState = addComponent(nextState, minionId, {
+            type: ComponentType.ControllerLink,
+            controllerEntityId: casterId,
+            tags: ['summon', 'temporary_ally'],
+            stance: 'aggressive',
+            expirationTurn,
+            sourceCastId: castId,
+            ...(unit.controlBudget
+              ? { controlPoolKey: unit.controlBudget.poolKey, commandRangeFt: unit.controlBudget.commandRangeFt }
+              : {})
+          });
+        }
+        if (summonMods.length > 0) {
+          const minionDnd = getDnD35EntityData(nextState, minionId);
+          nextState = setDnD35EntityData(nextState, minionId, {
+            ...minionDnd,
+            statModifiers: [...(minionDnd.statModifiers ?? []), ...summonMods]
+          });
+        }
+        if (unit.controlBudget) {
+          const maxTotalHd = Math.max(
+            1,
+            Math.floor((unit.controlBudget.maxHdPerCl ?? 0) * casterLevel) + (unit.controlBudget.maxFlatHd ?? 0)
+          );
+          const budgetRes = enforceSummonControlBudget(
+            nextState,
+            casterId,
+            minionId,
+            {
+              poolKey: unit.controlBudget.poolKey,
+              maxTotalHd,
+              overflowPolicy: unit.controlBudget.overflowPolicy === 'block' ? 'block_new' : 'release_oldest'
+            },
+            casterLevel
+          );
+          nextState = budgetRes.state;
+          if (!budgetRes.allowed) {
+            continue;
+          }
+        }
+        spawnedCount += 1;
       }
-      nextState = addMessage(
-        nextState,
-        `${spell.name} summons ${raceDef?.name ?? chosen.raceId.replace(/_/g, ' ')}!`,
-        MessageLogCategory.System
-      );
+
+      if (spawnedCount > 0) {
+        nextState = addMessage(
+          nextState,
+          `${spell.name} summons ${spawnedCount > 1 ? `${spawnedCount}x ` : ''}${raceDef?.name ?? raceKey.replace(/_/g, ' ')}!`,
+          MessageLogCategory.System
+        );
+      }
       return nextState;
     }
 
@@ -540,6 +627,86 @@ export function applySpecialSpellUnit(params: {
 
       nextState = processDirtyFluidChunks(nextState);
       return addMessage(nextState, `${spell.name} pours ${unit.fluidKind} across the area!`, MessageLogCategory.System);
+    }
+
+    case 'penance_assignment': {
+      const existingTracks = getActorInvariantTracks(runningState, targetId);
+      let restoredCount = 0;
+      for (const track of existingTracks) {
+        if (track.status !== 'violated') continue;
+        if (unit.atonesAllViolatedTracks || unit.clearsViolatedTrackIds.includes(track.trackId)) {
+          const atoneRes = atoneInvariantTrack(runningState, targetId, track.trackId);
+          runningState = atoneRes.state;
+          if (atoneRes.restored) restoredCount += 1;
+        }
+      }
+
+      const targetDnd = getDnD35EntityData(runningState, targetId);
+      const targetFighter = getComponent(runningState, targetId, ComponentType.Fighter) as FighterComponent | undefined;
+      const trackHd = targetDnd.tracks.reduce((sum, t) => sum + t.levels, 0);
+      const acquiredAtCharacterLevel = Math.max(1, trackHd > 0 ? trackHd : (targetFighter?.level ?? 1));
+      const validWatchedRules = unit.watchedRules.filter((r): r is InvariantConditionRule =>
+        VALID_INVARIANT_CONDITION_RULES.has(r as InvariantConditionRule)
+      );
+      const lockedUntilTurn = (runningState.globalTurn ?? 0) + unit.durationDays * getTurnsPerDay(runningState);
+      runningState = upsertInvariantTrack(runningState, targetId, {
+        trackId: unit.trackId,
+        label: unit.label,
+        sourcePathPrefix: `spell:${spell.id}`,
+        watchedRules: validWatchedRules,
+        ...(unit.completionDeedTags.length > 0 ? { watchedDeedTags: unit.completionDeedTags } : {}),
+        acquiredAtCharacterLevel,
+        atoneable: true,
+        lockedUntilTurn
+      });
+      const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
+      const restoredSuffix = restoredCount > 0 ? ` (restoring ${restoredCount} violated vow(s))` : '';
+      return addMessage(
+        runningState,
+        `${spell.name} assigns ${unit.label} to ${targetName}${restoredSuffix}.`,
+        MessageLogCategory.System
+      );
+    }
+
+    case 'planar_transit': {
+      return executeDnD35ePlanarTransit({
+        state: runningState,
+        casterId,
+        targetId,
+        targetPos,
+        spell,
+        unit,
+        casterLevel,
+        castId,
+        metamagic
+      });
+    }
+
+    case 'resurrection': {
+      return resolveDnD35eResurrectionUnit({
+        state: runningState,
+        casterId,
+        casterLevel,
+        targetPos,
+        ...(targetId !== casterId ? { targetEntityId: targetId } : {}),
+        spell,
+        unit
+      });
+    }
+
+    case 'corpse_commune': {
+      const saveDc = 10 + spell.level + params.casterAbilityMod + (params.dcBonus ?? 0);
+      return resolveDnD35eCorpseCommuneUnit({
+        state: runningState,
+        casterId,
+        casterLevel,
+        saveDc,
+        casterAbilityMod: params.casterAbilityMod,
+        targetPos,
+        ...(targetId !== casterId ? { targetEntityId: targetId } : {}),
+        spell,
+        unit
+      });
     }
 
     default:

@@ -1,0 +1,81 @@
+{
+  "dimensional_lock": {
+    "id": "dimensional_lock",
+    "name": "Dimensional Lock",
+    "sourceOrigin": "srd",
+    "description": "Creates a shimmering emerald barrier that completely blocks extradimensional travel within a 20-foot-radius emanation.",
+    "level": 8,
+    "levelByClass": {
+      "cleric": 8,
+      "wizard": 8,
+      "sorcerer": 8
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 day/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "dimensional_lock_field",
+        "targetRole": "area_occupant",
+        "type": "spatial_field",
+        "fieldType": "dimensional_lock",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "triggerSlipOnTurnStart": false,
+        "suppressedTags": [
+          "teleportation",
+          "planar_transit"
+        ]
+      },
+      {
+        "unitId": "dimensional_lock_occupant_tag",
+        "targetRole": "area_occupant",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "dimensional_lock_bundle",
+          "name": "Dimensional Lock",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "transit_lock:all",
+            "transit_lock:dimensional_lock"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "abjuration",
+      "dimensional_lock",
+      "transit_lock"
+    ]
+  }
+}

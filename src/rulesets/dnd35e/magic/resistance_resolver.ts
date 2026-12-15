@@ -5,13 +5,16 @@
  */
 
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { ComponentType, type StatusEffectsComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
+import { consumeStandardActionFromBudget, createRoundActionBudget, useImmediateAction } from '../action_economy.ts';
+import { DND35E_PSIONICS_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
-import { getDnD35EntityData, resolveDnD35eRulesetOptions } from '../srd_registry.ts';
+import { getDnD35EntityData, resolveDnD35eRulesetOptions, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35RulesetOptions } from '../types/dnd35e_system.types.ts';
 
@@ -24,6 +27,7 @@ export interface EffectiveResistanceResult {
   readonly rawSr: number;
   readonly rawPr: number;
   readonly transparencyActive: boolean;
+  readonly voluntarilyLowered?: boolean | undefined;
 }
 
 /**
@@ -40,7 +44,20 @@ export function resolveActorSpellAndPowerResistance(params: {
   readonly rulesetOptions?: Pick<DnD35RulesetOptions, 'psionicsMagicTransparency'> | undefined;
   readonly activeStatuses?:
     ReadonlyArray<{ readonly effectId: string; readonly casterLevel?: number | undefined }> | undefined;
+  readonly currentTurn?: number | undefined;
 }): EffectiveResistanceResult {
+  const transparencyActive = params.rulesetOptions?.psionicsMagicTransparency ?? true;
+  const suppressedUntil = params.targetDndData.srSuppressedUntilTurn;
+  if (suppressedUntil !== undefined && (params.currentTurn === undefined || params.currentTurn < suppressedUntil)) {
+    return {
+      effectiveResistance: 0,
+      rawSr: 0,
+      rawPr: 0,
+      transparencyActive,
+      voluntarilyLowered: true
+    };
+  }
+
   const mods = params.targetModifiers ?? params.targetDndData.statModifiers ?? [];
   const ctx = {
     ...(params.targetSelfTags !== undefined ? { selfTags: params.targetSelfTags } : {}),
@@ -82,7 +99,21 @@ export function resolveActorSpellAndPowerResistance(params: {
     if (mod.targetStat === 'power_resistance_floor') rawPr = Math.max(rawPr, mod.value);
   }
 
-  const transparencyActive = params.rulesetOptions?.psionicsMagicTransparency ?? true;
+  if (rawSr > 0) {
+    const srBonus = resolveTypedModifiers(
+      mods.filter((m) => m.targetStat === 'spell_resistance_bonus'),
+      ctx
+    );
+    rawSr = Math.max(0, rawSr + srBonus);
+  }
+  if (rawPr > 0) {
+    const prBonus = resolveTypedModifiers(
+      mods.filter((m) => m.targetStat === 'power_resistance_bonus'),
+      ctx
+    );
+    rawPr = Math.max(0, rawPr + prBonus);
+  }
+
   const effectiveResistance = transparencyActive ? Math.max(rawSr, rawPr) : params.domain === 'psionic' ? rawPr : rawSr;
 
   return {
@@ -121,8 +152,87 @@ export function resolveEffectiveResistanceAgainstEffect(
     effectTags: options?.effectTags,
     domain,
     rulesetOptions,
-    activeStatuses: statusComp?.activeEffects
+    activeStatuses: statusComp?.activeEffects,
+    currentTurn: state.globalTurn
   });
+}
+
+/**
+ * Voluntarily lowers (or restores) an actor's Spell Resistance until the start of their next turn (`B3.9`, PHB p. 177).
+ * Standard action by default, or an Immediate action when `useImmediateAction === true` and backed by
+ * `DND35E_RULE_KEY.ImmediateVoluntarySrToggle` (e.g., *Reactive Resistance*).
+ */
+export function toggleVoluntarySpellResistance(
+  state: GameState,
+  actorId: EntityId,
+  options?: {
+    readonly suppressed?: boolean | undefined;
+    readonly useImmediateAction?: boolean | undefined;
+    readonly ruleOverrides?: ReadonlyArray<{ readonly ruleKey: string; readonly value: unknown }> | undefined;
+  }
+): {
+  readonly ok: boolean;
+  readonly state: GameState;
+  readonly actionUsed: 'standard' | 'immediate' | 'none';
+  readonly reason?: string | undefined;
+} {
+  const dndData = getDnD35EntityData(state, actorId);
+  const actorName = resolveEntityDisplayName(state, actorId, 'Actor');
+
+  if (options?.suppressed === false) {
+    const { srSuppressedUntilTurn: _cleared, ...restDnd } = dndData;
+    const nextState = setDnD35EntityData(state, actorId, restDnd);
+    return {
+      ok: true,
+      state: addMessage(nextState, `${actorName} raises Spell Resistance again.`, MessageLogCategory.System),
+      actionUsed: 'none'
+    };
+  }
+
+  const wantsImmediate = options?.useImmediateAction === true;
+  if (wantsImmediate) {
+    const overrides = options?.ruleOverrides ?? [];
+    const canImmediate = overrides.some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.ImmediateVoluntarySrToggle && r.value === true
+    );
+    if (!canImmediate) {
+      return {
+        ok: false,
+        state,
+        actionUsed: 'none',
+        reason: 'Lowering Spell Resistance as an immediate action requires Reactive Resistance.'
+      };
+    }
+  }
+
+  const budget = dndData.actionBudget ?? createRoundActionBudget({ dexModifier: 0 });
+  const isOnTurn = state.activeTurnEntityId === actorId;
+  const actionUsed: 'standard' | 'immediate' = wantsImmediate ? 'immediate' : 'standard';
+  const budgetRes = wantsImmediate ? useImmediateAction(budget, isOnTurn) : consumeStandardActionFromBudget(budget);
+
+  if (!budgetRes.allowed) {
+    return {
+      ok: false,
+      state,
+      actionUsed: 'none',
+      reason: wantsImmediate
+        ? 'No Swift/Immediate action remaining to lower Spell Resistance.'
+        : 'No Standard action remaining to lower Spell Resistance.'
+    };
+  }
+
+  const suppressedUntil = (state.globalTurn ?? 0) + 1;
+  let nextState = setDnD35EntityData(state, actorId, {
+    ...dndData,
+    srSuppressedUntilTurn: suppressedUntil,
+    actionBudget: budgetRes.budget
+  });
+  nextState = addMessage(
+    nextState,
+    `${actorName} voluntarily lowers Spell Resistance until next turn (${actionUsed} action).`,
+    MessageLogCategory.System
+  );
+  return { ok: true, state: nextState, actionUsed };
 }
 
 /**

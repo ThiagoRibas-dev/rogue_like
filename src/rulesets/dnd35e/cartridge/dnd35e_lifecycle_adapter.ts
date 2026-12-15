@@ -35,9 +35,13 @@ import { evaluateAdjacentEnemyReactionsOnMove } from '../combat/immediate_reacti
 import { processPendingSaveRetryOnTurnStart } from '../combat/saving_throw_resolver.ts';
 import { processPendingDawnCompanionRespawns, syncDeadCompanionRespawnMarkers } from '../companions.ts';
 import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { isHostile } from '../../../utils/faction.ts';
 import { expireNegativeLevelGraceIfElapsed } from '../level_ledger.ts';
+import { tickActorConcentrationOnTurnStart } from '../magic/concentration_lifecycle.ts';
+import { tickActorPlanarPhaseOnTurnStart } from '../magic/planar_transit_resolver.ts';
 import { resolveAuraFirstEntrySaveAndSr } from '../magic/spell_aura_resolver.ts';
 import { buildCasterTargetRelationalTags } from '../magic/spell_cast_helpers.ts';
+import { processPendingSpellEchoesOnTurnStart } from '../magic/spell_cast_resolver.ts';
 import { POLARITY_COLORS } from '../magic/spell_duration.ts';
 import { projectSpellEffectTags } from '../magic/spell_effects.ts';
 import { resolveEffectiveResistanceAgainstEffect } from '../magic/resistance_resolver.ts';
@@ -301,8 +305,32 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
     (c) => c !== 'charging' && (!hasUntilTurnStartFf || c !== 'flat_footed')
   );
 
+  const currentTurn = nextState.globalTurn ?? 0;
+  const hasLivingHostile = nextState.entities.some((otherId) => {
+    if (otherId === entityId) return false;
+    const otherFighter = getComponent(nextState, otherId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!otherFighter || otherFighter.hp <= 0) return false;
+    if (getComponent(nextState, otherId, ComponentType.Death) !== undefined) return false;
+    return isHostile(nextState, entityId, otherId);
+  });
+  const clearSrSuppression =
+    dndData.srSuppressedUntilTurn !== undefined && currentTurn >= dndData.srSuppressedUntilTurn;
+  const clearImbuedTouch = dndData.imbuedTouchSpell !== undefined && currentTurn > dndData.imbuedTouchSpell.expiresTurn;
+  const nextSrSuppressedUntilTurn = clearSrSuppression ? undefined : dndData.srSuppressedUntilTurn;
+  const nextImbuedTouchSpell = clearImbuedTouch ? undefined : dndData.imbuedTouchSpell;
+  const nextCombatStartedTurn = hasLivingHostile ? (dndData.combatStartedTurn ?? currentTurn) : undefined;
+  const {
+    srSuppressedUntilTurn: _prevSrSuppressed,
+    imbuedTouchSpell: _prevImbuedTouch,
+    combatStartedTurn: _prevCombatStarted,
+    ...baseDndData
+  } = dndData;
+
   nextState = setDnD35EntityData(nextState, entityId, {
-    ...dndData,
+    ...baseDndData,
+    ...(nextSrSuppressedUntilTurn !== undefined ? { srSuppressedUntilTurn: nextSrSuppressedUntilTurn } : {}),
+    ...(nextImbuedTouchSpell !== undefined ? { imbuedTouchSpell: nextImbuedTouchSpell } : {}),
+    ...(nextCombatStartedTurn !== undefined ? { combatStartedTurn: nextCombatStartedTurn } : {}),
     conditions: refreshedConditions,
     actionBudget: adjustedBudget
   });
@@ -324,6 +352,9 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
   }
   nextState = evaluatePeaceAndMenaceAuras(nextState, entityId);
   nextState = processTurnStartBreathAndOngoingEffects(nextState, entityId);
+  nextState = tickActorPlanarPhaseOnTurnStart(nextState, entityId);
+  nextState = tickActorConcentrationOnTurnStart(nextState, entityId);
+  nextState = processPendingSpellEchoesOnTurnStart(nextState, entityId);
 
   const turnStartFighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
   const isDead = getComponent(nextState, entityId, ComponentType.Death) !== undefined;

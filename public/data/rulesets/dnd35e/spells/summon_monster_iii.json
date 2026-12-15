@@ -30,7 +30,26 @@
       {
         "unitId": "summon_1",
         "type": "summon",
-        "creatureId": "celestial_dire_rat"
+        "summonPool": [
+          {
+            "raceId": "black_bear",
+            "templateId": "celestial",
+            "countDice": "1",
+            "minCasterLevel": 1
+          },
+          {
+            "raceId": "dire_rat",
+            "templateId": "celestial",
+            "countDice": "1d3",
+            "minCasterLevel": 1
+          },
+          {
+            "raceId": "wolf",
+            "templateId": "fiendish",
+            "countDice": "1d3",
+            "minCasterLevel": 1
+          }
+        ]
       }
     ]
   }

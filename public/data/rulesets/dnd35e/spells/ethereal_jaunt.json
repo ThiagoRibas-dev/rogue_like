@@ -1,0 +1,55 @@
+{
+  "ethereal_jaunt": {
+    "id": "ethereal_jaunt",
+    "name": "Ethereal Jaunt",
+    "sourceOrigin": "srd",
+    "description": "You become ethereal, along with your equipment, for 1 round per caster level.",
+    "level": 7,
+    "levelByClass": {
+      "cleric": 7,
+      "wizard": 7,
+      "sorcerer": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "ethereal_jaunt_transit",
+        "targetRole": "caster",
+        "type": "planar_transit",
+        "transitKind": "ethereal_jaunt",
+        "endsCasterTurnAfterTransit": false,
+        "durationRoundsScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0
+        }
+      }
+    ],
+    "tags": [
+      "transmutation",
+      "ethereal",
+      "planar_transit"
+    ]
+  }
+}

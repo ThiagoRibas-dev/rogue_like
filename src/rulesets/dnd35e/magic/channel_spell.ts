@@ -632,3 +632,192 @@ export function dischargeChanneledSpellOnHit(
     riderText
   };
 }
+
+/**
+ * Discharges a *Smiting Spell* (`imbuedTouchSpell`) stored via metamagic onto `defenderId`
+ * on a melee weapon hit, consuming the imbued charge and applying SR, saving throw, and spell effects.
+ */
+export function dischargeImbuedTouchSpellOnHit(
+  state: GameState,
+  attackerId: EntityId,
+  defenderId: EntityId,
+  weaponEntityId: EntityId
+): {
+  readonly state: GameState;
+  readonly discharged: boolean;
+  readonly spellName?: string | undefined;
+  readonly riderText: string;
+} {
+  const attackerDnd = getDnD35EntityData(state, attackerId);
+  const imbued = attackerDnd.imbuedTouchSpell;
+  if (!imbued) {
+    return { state, discharged: false, riderText: '' };
+  }
+  if (imbued.itemEntityId !== undefined && imbued.itemEntityId !== weaponEntityId) {
+    return { state, discharged: false, riderText: '' };
+  }
+  if ((state.globalTurn ?? 0) > imbued.expiresTurn) {
+    const { imbuedTouchSpell: _expired, ...restDnd } = attackerDnd;
+    return { state: setDnD35EntityData(state, attackerId, restDnd), discharged: false, riderText: '' };
+  }
+
+  const { imbuedTouchSpell: _consumed, ...restDnd } = attackerDnd;
+  let runningState = setDnD35EntityData(state, attackerId, restDnd);
+
+  const sysContent = getDnD35SystemContent(runningState.campaign) ?? undefined;
+  const spell = sysContent?.spells?.[imbued.spellId];
+  if (!spell) {
+    return { state: runningState, discharged: true, riderText: '' };
+  }
+
+  const attackerDag = evaluateDnD35eEntityDAG(runningState, attackerId);
+  const defenderDag = evaluateDnD35eEntityDAG(runningState, defenderId);
+  const defenderPos = (getComponent(runningState, defenderId, ComponentType.Position) as
+    PositionComponent | undefined) ?? { x: 0, y: 0 };
+  const casterMods = attackerDag?.statModifiers ?? restDnd.statModifiers ?? [];
+  const metaSummary = summarizeMetamagic(imbued.metamagicFeatIds, sysContent);
+  const spellEffectTags = projectSpellEffectTags(spell, metaSummary.flags);
+  const govAbMod =
+    attackerDag?.dagResult.effectiveAbilityModifiers[
+      restDnd.spellbooksByClass?.[imbued.classId]?.governingAbility ?? 'wis'
+    ] ?? 0;
+
+  runningState = evaluateIncomingMagicOrPsionicReaction(runningState, defenderId, attackerId).state;
+  const postReactionDefenderDag = evaluateDnD35eEntityDAG(runningState, defenderId) ?? defenderDag;
+  const targetSr = resolveEffectiveResistanceAgainstEffect(runningState, defenderId, 'magic', {
+    ...(postReactionDefenderDag
+      ? {
+          targetDndData: postReactionDefenderDag.dndData,
+          targetModifiers: postReactionDefenderDag.statModifiers,
+          targetSelfTags: postReactionDefenderDag.selfTags
+        }
+      : {}),
+    casterSelfTags: attackerDag?.selfTags,
+    effectTags: spellEffectTags
+  }).effectiveResistance;
+
+  if (spell.allowsSpellResistance && targetSr > 0 && defenderId !== attackerId) {
+    const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
+    const srPenBonus = resolveTypedModifiers(srPenMods, {
+      selfTags: attackerDag?.selfTags,
+      targetTags: defenderDag?.selfTags,
+      effectTags: spellEffectTags
+    });
+    const srRes = resolveCastPipeline({
+      classification: spell.classification,
+      spellLevel: spell.level,
+      casterLevel: imbued.casterLevel,
+      keyAbilityScore: 10 + govAbMod * 2,
+      concentrationModifier: 0,
+      targetSpellResistance: targetSr,
+      spellPenetrationBonus: srPenBonus
+    });
+    if (!srRes.succeeded) {
+      runningState = addMessage(
+        runningState,
+        `Target's Spell Resistance resists smited ${spell.name}!`,
+        MessageLogCategory.CombatMiss
+      );
+      return { state: runningState, discharged: true, spellName: spell.name, riderText: ` [${spell.name} Resisted]` };
+    }
+  }
+
+  const targetFighter = getComponent(runningState, defenderId, ComponentType.Fighter) as FighterComponent | undefined;
+  const targetChassis = defenderDag ? aggregateProgressionChassis(defenderDag.dndData.tracks, 0) : undefined;
+  const units = evaluateSpellEffectUnitsForTarget(spell, {
+    casterSelfTags: attackerDag?.selfTags ?? [],
+    targetTags: defenderDag?.selfTags ?? [],
+    metamagic: metaSummary.flags,
+    casterLevel: imbued.casterLevel,
+    ...(targetFighter ? { targetCurrentHp: targetFighter.hp } : {}),
+    ...(targetChassis ? { targetHitDice: targetChassis.totalHD } : {})
+  }).filter(
+    (u) =>
+      u.type !== 'spatial_field' &&
+      u.type !== 'summon' &&
+      u.type !== 'terrain_sculpt' &&
+      u.type !== 'fluid_spawn' &&
+      u.targetRole !== 'caster'
+  );
+
+  const saveResultByUnitId: Record<string, boolean> = {};
+  const contextualSaveDag =
+    defenderDag && attackerDag
+      ? (evaluateDnD35eEntityDAG(runningState, defenderId, {
+          effectTags: spellEffectTags,
+          targetTags: attackerDag.selfTags
+        }) ?? defenderDag)
+      : defenderDag;
+  const topSave = spell.savingThrow;
+  if (topSave && topSave.saveType !== 'none' && contextualSaveDag) {
+    const saveRes = resolveActorSavingThrow({
+      state: runningState,
+      entityId: defenderId,
+      saveType: topSave.saveType,
+      saveModifier: contextualSaveDag.dagResult.saves[topSave.saveType] + (topSave.saveModifier ?? 0),
+      dc: imbued.saveDc,
+      saveEffect: topSave.effect === 'harmless' ? 'none' : topSave.effect
+    });
+    runningState = saveRes.state;
+    saveResultByUnitId['top_level'] = saveRes.success;
+  }
+  for (const u of units) {
+    const uSave = u.savingThrow ?? topSave;
+    if (uSave && uSave.saveType !== 'none' && contextualSaveDag) {
+      const sharesTopSave =
+        saveResultByUnitId['top_level'] !== undefined &&
+        (u.savingThrow === undefined ||
+          (topSave !== undefined &&
+            u.savingThrow.saveType === topSave.saveType &&
+            (u.savingThrow.saveModifier ?? 0) === (topSave.saveModifier ?? 0)));
+      if (sharesTopSave) {
+        saveResultByUnitId[u.unitId] = saveResultByUnitId['top_level']!;
+      } else {
+        const uRes = resolveActorSavingThrow({
+          state: runningState,
+          entityId: defenderId,
+          saveType: uSave.saveType,
+          saveModifier: contextualSaveDag.dagResult.saves[uSave.saveType] + (uSave.saveModifier ?? 0),
+          dc: imbued.saveDc,
+          saveEffect: uSave.effect === 'harmless' ? 'none' : uSave.effect
+        });
+        runningState = uRes.state;
+        saveResultByUnitId[u.unitId] = uRes.success;
+      }
+    }
+  }
+
+  const dmgBeforeComp = getComponent(runningState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
+  const dmgBeforeCount = dmgBeforeComp?.instances.length ?? 0;
+  const casterChassis = aggregateProgressionChassis(restDnd.tracks, 0);
+  runningState = applyResolvedSpellEffectsToTarget({
+    state: runningState,
+    casterId: attackerId,
+    targetId: defenderId,
+    targetPos: { x: defenderPos.x, y: defenderPos.y },
+    spell,
+    units,
+    casterLevel: imbued.casterLevel,
+    castId: `smiting_${runningState.globalTurn}_${spell.id}`,
+    metamagic: metaSummary.flags,
+    casterAbilityMod: govAbMod,
+    totalBab: casterChassis.totalBab,
+    saveResultByUnitId,
+    sysContent,
+    ...(metaSummary.damageConversion !== undefined ? { damageConversion: metaSummary.damageConversion } : {}),
+    ...(metaSummary.alignmentDamageProfile !== undefined
+      ? { alignmentDamageProfile: metaSummary.alignmentDamageProfile }
+      : {})
+  });
+
+  const dmgAfterComp = getComponent(runningState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
+  const addedInstances = (dmgAfterComp?.instances ?? []).slice(dmgBeforeCount);
+  const totalSpellDmg = addedInstances.reduce((sum, inst) => sum + inst.amount, 0);
+  const riderText = totalSpellDmg > 0 ? ` + ${totalSpellDmg} (${spell.name})` : ` [${spell.name} smite discharged]`;
+  runningState = addMessage(
+    runningState,
+    `Smited ${spell.name} discharges on weapon hit${totalSpellDmg > 0 ? ` for ${totalSpellDmg} damage` : ''}!`,
+    MessageLogCategory.CombatHit
+  );
+  return { state: runningState, discharged: true, spellName: spell.name, riderText };
+}

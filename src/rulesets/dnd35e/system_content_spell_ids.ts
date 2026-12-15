@@ -12,6 +12,7 @@ export const SPELL_IDS = [
   'antilife_shell',
   'antimagic_field',
   'astral_projection',
+  'atonement',
   'baleful_polymorph',
   'bane',
   'barkskin',
@@ -80,6 +81,8 @@ export const SPELL_IDS = [
   'detect_thoughts',
   'dictum',
   'dimension_door',
+  'dimensional_anchor',
+  'dimensional_lock',
   'discern_location',
   'disguise_self',
   'disintegrate',
@@ -106,6 +109,7 @@ export const SPELL_IDS = [
   'enlarge_person',
   'entangle',
   'entropic_shield',
+  'ethereal_jaunt',
   'evards_black_tentacles',
   'expeditious_retreat',
   'faerie_fire',
@@ -235,6 +239,7 @@ export const SPELL_IDS = [
   'recitation',
   'reduce_person',
   'regenerate',
+  'reincarnate',
   'remove_blindness_deafness',
   'remove_curse',
   'remove_disease',
@@ -243,6 +248,8 @@ export const SPELL_IDS = [
   'resist_energy',
   'resistance',
   'restoration',
+  'resurrection',
+  'revivify',
   'righteous_might',
   'righteous_wrath_of_the_faithful',
   'sacred_item',
@@ -289,12 +296,14 @@ export const SPELL_IDS = [
   'tongues',
   'transmute_rock_to_mud',
   'triadspell',
+  'true_resurrection',
   'true_strike',
   'valiant_steed',
   'vampiric_touch',
   'virtue',
   'visions_of_the_future',
-  'web'
+  'web',
+  'wish'
 ] as const;
 
 export type DnD35SpellId = (typeof SPELL_IDS)[number];

@@ -1,0 +1,92 @@
+{
+  "humanoid_standard": {
+    "id": "humanoid_standard",
+    "name": "Standard Humanoid Reincarnation Table (PHB p. 270)",
+    "entries": [
+      {
+        "minRoll": 1,
+        "maxRoll": 1,
+        "raceId": "bugbear",
+        "label": "Bugbear",
+        "physicalMods": { "str": 4, "dex": 2, "con": 2 }
+      },
+      {
+        "minRoll": 2,
+        "maxRoll": 13,
+        "raceId": "dwarf",
+        "label": "Dwarf",
+        "physicalMods": { "str": 0, "dex": 0, "con": 2 }
+      },
+      {
+        "minRoll": 14,
+        "maxRoll": 25,
+        "raceId": "elf",
+        "label": "Elf",
+        "physicalMods": { "str": 0, "dex": 2, "con": -2 }
+      },
+      {
+        "minRoll": 26,
+        "maxRoll": 26,
+        "raceId": "gnoll",
+        "label": "Gnoll",
+        "physicalMods": { "str": 4, "dex": 0, "con": 2 }
+      },
+      {
+        "minRoll": 27,
+        "maxRoll": 38,
+        "raceId": "gnome",
+        "label": "Gnome",
+        "physicalMods": { "str": -2, "dex": 0, "con": 2 }
+      },
+      {
+        "minRoll": 39,
+        "maxRoll": 42,
+        "raceId": "goblin",
+        "label": "Goblin",
+        "physicalMods": { "str": -2, "dex": 2, "con": 0 }
+      },
+      {
+        "minRoll": 43,
+        "maxRoll": 52,
+        "raceId": "half_elf",
+        "label": "Half-Elf",
+        "physicalMods": { "str": 0, "dex": 0, "con": 0 }
+      },
+      {
+        "minRoll": 53,
+        "maxRoll": 62,
+        "raceId": "half_orc",
+        "label": "Half-Orc",
+        "physicalMods": { "str": 2, "dex": 0, "con": 0 }
+      },
+      {
+        "minRoll": 63,
+        "maxRoll": 74,
+        "raceId": "halfling",
+        "label": "Halfling",
+        "physicalMods": { "str": -2, "dex": 2, "con": 0 }
+      },
+      {
+        "minRoll": 75,
+        "maxRoll": 90,
+        "raceId": "human",
+        "label": "Human",
+        "physicalMods": { "str": 0, "dex": 0, "con": 0 }
+      },
+      {
+        "minRoll": 91,
+        "maxRoll": 93,
+        "raceId": "kobold",
+        "label": "Kobold",
+        "physicalMods": { "str": -4, "dex": 2, "con": -2 }
+      },
+      {
+        "minRoll": 94,
+        "maxRoll": 100,
+        "raceId": "orc",
+        "label": "Orc",
+        "physicalMods": { "str": 4, "dex": 0, "con": 0 }
+      }
+    ]
+  }
+}

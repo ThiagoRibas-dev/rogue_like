@@ -211,7 +211,58 @@ export const DnD35MetamagicDescriptorSchema = z.object({
   suppressVerbalComponent: z.boolean().optional(),
   suppressSomaticComponent: z.boolean().optional(),
   skipAlliesInAoE: z.boolean().optional(),
-  projectTouchToCloseRange: z.boolean().optional()
+  projectTouchToCloseRange: z.boolean().optional(),
+  castingTimeReduction: z
+    .object({
+      eligibleMinCastingTime: z
+        .enum(['standard', 'full_round', '1_round', '1_minute', '10_minutes', '1_hour'])
+        .optional(),
+      stepDownMap: z.record(z.string(), z.string()).default({})
+    })
+    .optional(),
+  delayedEcho: z
+    .object({
+      delayRounds: z.number().int().positive().default(1),
+      allowRetarget: z.boolean().default(false),
+      echoCasterLevelDelta: z.number().int().default(0)
+    })
+    .optional(),
+  damageConversion: z
+    .object({
+      splitUntypedRatio: z.number().min(0).max(1).optional(),
+      splitDamageType: z.string().optional(),
+      bypassEnergyResistance: z.boolean().optional(),
+      halfDamageAgainstImmunity: z.boolean().optional(),
+      requiredSourceDamageTypes: z.array(z.string()).optional()
+    })
+    .optional(),
+  locationCondition: z
+    .object({
+      requiresSanctum: z.boolean().default(true),
+      inSanctumEffectiveLevelDelta: z.number().int().default(1),
+      outOfSanctumEffectiveLevelDelta: z.number().int().default(-1)
+    })
+    .optional(),
+  aoeShapeRemapOptions: z
+    .array(
+      z.object({
+        shape: z.enum(['single', 'burst', 'spread', 'cone', 'line', 'cylinder', 'emanation', 'wall']),
+        radiusFt: z.number().int().nonnegative()
+      })
+    )
+    .optional(),
+  imbueTouchIntoWeapon: z
+    .object({
+      maxHoldRounds: z.number().int().positive().default(10)
+    })
+    .optional(),
+  alignmentDamageProfile: z
+    .object({
+      good: z.object({ multiplier: z.number().min(0), dieStepDelta: z.number().int().optional() }).optional(),
+      neutral: z.object({ multiplier: z.number().min(0), dieStepDelta: z.number().int().optional() }).optional(),
+      evil: z.object({ multiplier: z.number().min(0), dieStepDelta: z.number().int().optional() }).optional()
+    })
+    .optional()
 });
 export type DnD35MetamagicDescriptor = z.infer<typeof DnD35MetamagicDescriptorSchema>;
 
@@ -541,6 +592,29 @@ export const DnD35FamiliarsRegistrySchema = z.object({
 });
 export type DnD35FamiliarsRegistryData = z.infer<typeof DnD35FamiliarsRegistrySchema>;
 
+/** Zod schema for Tier 3 `reincarnate_tables.json` (`221A.2`). */
+export const DnD35ReincarnateEntrySchema = z.object({
+  minRoll: z.number().int().min(1).max(100),
+  maxRoll: z.number().int().min(1).max(100),
+  raceId: z.string(),
+  label: z.string(),
+  physicalMods: z
+    .object({
+      str: z.number().int().default(0),
+      dex: z.number().int().default(0),
+      con: z.number().int().default(0)
+    })
+    .default({ str: 0, dex: 0, con: 0 })
+});
+export type DnD35ReincarnateEntry = z.infer<typeof DnD35ReincarnateEntrySchema>;
+
+export const DnD35ReincarnateTableSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  entries: z.array(DnD35ReincarnateEntrySchema).default([])
+});
+export type DnD35ReincarnateTable = z.infer<typeof DnD35ReincarnateTableSchema>;
+
 /**
  * Zod schema for the D&D 3.5e System Content ("Core Rulebook") registries loaded from
  * `public/data/rulesets/dnd35e/`.
@@ -569,6 +643,7 @@ export const DnD35SystemContentSchema = z.object({
   speciesCompatibility: z.record(z.string(), SpeciesCompatibilityRuleSchema).default({}),
   settlementCategories: z.record(z.string(), SettlementCategoryDefinitionSchema).default({}),
   demographicProfiles: z.record(z.string(), DemographicProfileDefinitionSchema).default({}),
+  reincarnateTables: z.record(z.string(), DnD35ReincarnateTableSchema).default({}),
   commandAuthority: DnD35CommandAuthoritySchema.optional(),
   leadershipTable: DnD35LeadershipTableSchema.optional(),
   familiars: DnD35FamiliarsRegistrySchema.optional()

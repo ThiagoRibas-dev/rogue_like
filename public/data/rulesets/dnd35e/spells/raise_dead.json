@@ -34,18 +34,17 @@
       {
         "unitId": "raise_dead_restore",
         "targetRole": "primary_target",
-        "type": "healing",
-        "dice": "1d8",
-        "flatBonusScaling": {
-          "baseValue": 0,
-          "perCL": 1,
-          "clStepInterval": 1,
-          "startAboveCL": 0,
-          "maxCap": 15
-        },
-        "invertsForUndead": false,
-        "isTemporaryHp": false,
-        "metamagicScalable": false
+        "type": "resurrection",
+        "maxDeadDaysPerCl": 1,
+        "requiresIntactCorpse": true,
+        "requiresAnyRemains": true,
+        "levelLoss": 1,
+        "level1ConLoss": 2,
+        "restoredHpPolicy": "one_per_hd",
+        "excludedCreatureTypes": ["construct", "elemental", "outsider", "undead"],
+        "excludedCausesOfDeath": ["death_effect", "old_age", "disintegrated"],
+        "allowNonNativeOutsiders": false,
+        "bypassWillingnessCheck": false
       },
       {
         "unitId": "raise_dead_clear_conditions",

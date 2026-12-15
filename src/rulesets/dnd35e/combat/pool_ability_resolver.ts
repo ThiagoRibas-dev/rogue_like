@@ -37,12 +37,12 @@ import {
   resolveResourcePoolActionCost
 } from '../progression/ledger_resource_pools.ts';
 import { applyNegativeLevelsToActor } from '../level_ledger.ts';
-import { evaluateCover } from '../spatial/cover_senses.ts';
+import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
 import {
   measureFootprintToFootprintDistanceFt,
   syncDnD35eActorSpatialFootprint
 } from '../spatial/footprint_resolver.ts';
-import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { resolveTypedModifiers, resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type {
   AbilityId,
@@ -94,6 +94,41 @@ const HEAL_POOL_FALLBACK_MULTIPLIER = 2;
 
 /** Duration in rounds that an armed Smite status persists before expiring if unused (`2`). */
 const ARMED_SMITE_DURATION_ROUNDS = 2;
+
+/**
+ * Resolves an actor's effective range in feet for a pool-activated ability after applying
+ * conditional `pool_action_range_multiplier` StatModifiers (e.g., Ranged Inspiration `x2`, `B3.11`).
+ *
+ * @param state Current immutable GameState.
+ * @param actorId Actor executing the pool ability.
+ * @param baseRangeFt Unmodified pool ability range in feet.
+ * @param poolActionEffectTags Semantic effect tags describing the pool ability (`['pool_action:turning']`, `['pool_action:bardic_music']`, etc.).
+ * @returns Effective range in feet.
+ */
+export function resolveEffectivePoolActionRangeFt(
+  state: GameState,
+  actorId: EntityId,
+  baseRangeFt: number,
+  poolActionEffectTags: ReadonlyArray<string> = []
+): number {
+  const dag = evaluateDnD35eEntityDAG(state, actorId);
+  const dndData = dag?.dndData ?? getDnD35EntityData(state, actorId);
+  const rangeMods = (dag?.statModifiers ?? dndData.statModifiers ?? []).filter(
+    (m) => m.targetStat === 'pool_action_range_multiplier'
+  );
+  if (rangeMods.length === 0) return baseRangeFt;
+  const breakdown = resolveTypedModifiersWithBreakdown(rangeMods, {
+    selfTags: dag?.selfTags ?? [],
+    effectTags: poolActionEffectTags
+  });
+  let multiplier = 1;
+  for (const mod of breakdown.activeModifiers) {
+    if (mod.value > 0) {
+      multiplier *= mod.value;
+    }
+  }
+  return Math.max(5, Math.floor(baseRangeFt * multiplier));
+}
 
 function getEffectiveActorLevel(dndData: DnD35EntityData): number {
   let total = 0;
@@ -167,6 +202,9 @@ function resolveTurnUndeadPool(
   );
   const isGreaterTurning = explicitGreaterTurning === true || poolId.includes('greater');
 
+  const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, TURN_UNDEAD_RANGE_FT, [
+    'pool_action:turning'
+  ]);
   const checkRoll = rollD20('ability_check', chaMod);
   const maxHdAffected = turningLevel + computeTurnCheckMaxHdDelta(checkRoll.total);
   const dmgRoll = evaluateDiceExpression(TURNING_DAMAGE_DICE);
@@ -174,7 +212,7 @@ function resolveTurnUndeadPool(
 
   let nextState = addMessage(
     state,
-    `${abilityLabel}: Turning check ${checkRoll.total} (up to ${maxHdAffected} HD), Turning damage ${remainingHdBudget} HD within ${TURN_UNDEAD_RANGE_FT} ft.`,
+    `${abilityLabel}: Turning check ${checkRoll.total} (up to ${maxHdAffected} HD), Turning damage ${remainingHdBudget} HD within ${effectiveRangeFt} ft.`,
     MessageLogCategory.CombatHit
   );
 
@@ -213,9 +251,9 @@ function resolveTurnUndeadPool(
       pos.footprintWidth ?? 1,
       pos.footprintHeight ?? 1
     );
-    if (distFt > TURN_UNDEAD_RANGE_FT) continue;
+    if (distFt > effectiveRangeFt) continue;
 
-    const cover = evaluateCover(actorPos, pos, isWallAt);
+    const cover = evaluateSpatialCoverInState(nextState, actorPos, pos, { isWallAt });
     if (cover.blocksLineOfEffect) continue;
 
     const undeadCheck = isTargetUndead(nextState, candId);
@@ -264,7 +302,11 @@ function resolveTurnUndeadPool(
   }
 
   if (affectedCount === 0) {
-    nextState = addMessage(nextState, 'No eligible undead within 60 ft were affected.', MessageLogCategory.System);
+    nextState = addMessage(
+      nextState,
+      `No eligible undead within ${effectiveRangeFt} ft were affected.`,
+      MessageLogCategory.System
+    );
   }
 
   return nextState;
@@ -410,9 +452,14 @@ function executeDeclarativePoolAction(
           ? 10 + Math.floor(burstLevel / 2) + abMod
           : 10 + burstLevel + abMod;
 
+      const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, action.rangeFt, [
+        'pool_action:aoe_damage_burst',
+        ...(poolId.includes('turn') || poolId.includes('rebuke') ? ['pool_action:turning'] : [])
+      ]);
+
       let nextState = addMessage(
         state,
-        `${label}: Releases ${burstLevel}${action.damageDiePerLevel} ${action.damageType} burst (${rolledDmg} raw, DC ${saveDc} ${action.saveType.toUpperCase()}) within ${action.rangeFt} ft.`,
+        `${label}: Releases ${burstLevel}${action.damageDiePerLevel} ${action.damageType} burst (${rolledDmg} raw, DC ${saveDc} ${action.saveType.toUpperCase()}) within ${effectiveRangeFt} ft.`,
         MessageLogCategory.CombatHit
       );
       if (!actorPos) return nextState;
@@ -456,8 +503,8 @@ function executeDeclarativePoolAction(
           candPos.footprintWidth ?? 1,
           candPos.footprintHeight ?? 1
         );
-        if (distFt > action.rangeFt) continue;
-        if (evaluateCover(actorPos, candPos, isWallAt).blocksLineOfEffect) continue;
+        if (distFt > effectiveRangeFt) continue;
+        if (evaluateSpatialCoverInState(nextState, actorPos, candPos, { isWallAt }).blocksLineOfEffect) continue;
 
         const targetDag = evaluateDnD35eEntityDAG(nextState, candId);
         const targetSelfTags = targetDag?.selfTags ?? [];
@@ -500,13 +547,28 @@ function executeDeclarativePoolAction(
       }
 
       if (hits === 0) {
-        return addMessage(nextState, `${label}: No valid targets in ${action.rangeFt} ft.`, MessageLogCategory.System);
+        return addMessage(
+          nextState,
+          `${label}: No valid targets in ${effectiveRangeFt} ft.`,
+          MessageLogCategory.System
+        );
       }
       return processDnD35eDamage(nextState);
     }
 
     case 'aoe_ally_buff': {
       let nextState = state;
+      const isBardic =
+        poolId.includes('bardic') ||
+        poolId.includes('inspire') ||
+        poolId.includes('song') ||
+        poolId.includes('music') ||
+        action.effectTags.includes('bardic_music');
+      const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, action.rangeFt, [
+        'pool_action:aoe_ally_buff',
+        ...action.effectTags,
+        ...(isBardic ? ['pool_action:bardic_music'] : [])
+      ]);
       const sourcePath = `pool:${poolId}/${action.statusId}`;
       const statusMods: ReadonlyArray<StatModifier> = action.modifiers.map((m) => ({
         targetStat: m.target,
@@ -539,7 +601,7 @@ function executeDeclarativePoolAction(
             candPos.footprintWidth ?? 1,
             candPos.footprintHeight ?? 1
           );
-          if (distFt > action.rangeFt) continue;
+          if (distFt > effectiveRangeFt) continue;
         }
 
         const candDnd = getDnD35EntityData(nextState, candId);
@@ -803,6 +865,9 @@ function executeDeclarativePoolAction(
     }
 
     case 'aoe_remove_negative_levels_turning': {
+      const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, action.rangeFt, [
+        'pool_action:turning'
+      ]);
       const chaMod = dag?.dagResult.effectiveAbilityModifiers.cha ?? 0;
       const turningLevel = getEffectiveTurningLevel(
         dndData,
@@ -838,7 +903,7 @@ function executeDeclarativePoolAction(
             candPos.footprintWidth ?? 1,
             candPos.footprintHeight ?? 1
           );
-          if (distFt > action.rangeFt) continue;
+          if (distFt > effectiveRangeFt) continue;
         }
         const candDnd = getDnD35EntityData(nextState, candId);
         const candNeg = candDnd.negativeLevels ?? 0;
@@ -851,7 +916,7 @@ function executeDeclarativePoolAction(
 
       return addMessage(
         nextState,
-        `${label}: Turning check ${checkRoll.total} clears ${totalCleared} negative level(s) within ${action.rangeFt} ft.`,
+        `${label}: Turning check ${checkRoll.total} clears ${totalCleared} negative level(s) within ${effectiveRangeFt} ft.`,
         MessageLogCategory.System
       );
     }
@@ -862,6 +927,9 @@ function executeDeclarativePoolAction(
       return addMessage(state, `${label} triggers through its immediate reaction handler.`, MessageLogCategory.System);
 
     case 'ranged_touch_ray': {
+      const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, action.rangeFt, [
+        'pool_action:ranged_touch_ray'
+      ]);
       const totalHd = getEffectiveActorLevel(dndData);
       const diceCount = Math.min(action.maxDice, Math.max(1, Math.floor(totalHd / 2) * action.dicePerTwoHd));
       let bestTargetId = options?.targetEntityId;
@@ -882,7 +950,7 @@ function executeDeclarativePoolAction(
             candPos.footprintWidth ?? 1,
             candPos.footprintHeight ?? 1
           );
-          if (distFt <= action.rangeFt && distFt < bestDist) {
+          if (distFt <= effectiveRangeFt && distFt < bestDist) {
             bestDist = distFt;
             bestTargetId = candId;
           }
@@ -891,7 +959,7 @@ function executeDeclarativePoolAction(
       if (bestTargetId === undefined) {
         return addMessage(
           state,
-          `${label}: No valid hostile target within ${action.rangeFt} ft.`,
+          `${label}: No valid hostile target within ${effectiveRangeFt} ft.`,
           MessageLogCategory.System
         );
       }

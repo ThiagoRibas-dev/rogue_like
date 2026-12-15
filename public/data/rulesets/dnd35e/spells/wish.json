@@ -1,0 +1,63 @@
+{
+  "wish": {
+    "id": "wish",
+    "name": "Wish",
+    "sourceOrigin": "srd",
+    "description": "The mightiest arcane spell, capable of reshaping reality or restoring life without remains at the cost of 5,000 XP.",
+    "level": 9,
+    "levelByClass": {
+      "wizard": 9,
+      "sorcerer": 9
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "universal",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "unlimited",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "xpCost": 5000,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "wish_revive_restore",
+        "targetRole": "primary_target",
+        "type": "resurrection",
+        "maxDeadYearsPerCl": 10,
+        "requiresIntactCorpse": false,
+        "requiresAnyRemains": false,
+        "levelLoss": 0,
+        "level1ConLoss": 0,
+        "restoredHpPolicy": "full",
+        "excludedCreatureTypes": [
+          "construct",
+          "undead"
+        ],
+        "excludedCausesOfDeath": [
+          "old_age"
+        ],
+        "allowNonNativeOutsiders": true,
+        "bypassWillingnessCheck": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "universal",
+      "wish",
+      "resurrection"
+    ]
+  }
+}

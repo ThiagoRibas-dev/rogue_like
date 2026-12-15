@@ -1,0 +1,23 @@
+{
+  "rapid_spell": {
+    "id": "rapid_spell",
+    "name": "Rapid Spell",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "You can cast spells with a casting time of 1 full round or longer more quickly (stepping down one category, e.g., 1 round to 1 standard action) using a spell slot one level higher.",
+    "isFighterBonusFeat": false,
+    "metamagicDescriptor": {
+      "slotLevelAdjustment": 1,
+      "castingTimeReduction": {
+        "eligibleMinCastingTime": "full_round",
+        "stepDownMap": {
+          "full_round": "standard",
+          "1_round": "standard",
+          "1_minute": "1_round",
+          "10_minutes": "1_minute",
+          "1_hour": "10_minutes"
+        }
+      }
+    }
+  }
+}

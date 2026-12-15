@@ -13,6 +13,7 @@ import {
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import type { LanguageComprehensionResult } from '../types/ruleset.types.ts';
 import { resolveMergedVocabulary } from '../utils/vocabulary_registry.ts';
+import { DECEASED_SOUL_DIALOGUE_ID } from '../constants/social.constants.ts';
 import { COMPANION_ORDERS_DIALOGUE_ID } from './companion_commands.system.ts';
 
 /** Canonical language identifier shared by default campaign inhabitants unless overridden. */
@@ -367,7 +368,7 @@ export function evaluateActorDialogueComprehension(
   options?: { readonly isWritten?: boolean }
 ): LanguageComprehensionResult {
   if (
-    dialogueTreeId === COMPANION_ORDERS_DIALOGUE_ID &&
+    (dialogueTreeId === COMPANION_ORDERS_DIALOGUE_ID || dialogueTreeId === DECEASED_SOUL_DIALOGUE_ID) &&
     explicitNodeLanguageId === undefined &&
     explicitTreeLanguageId === undefined
   ) {

@@ -69,6 +69,7 @@ export const DnD35SpellComponentsSchema = z.object({
   xpCost: z.number().int().nonnegative().optional(),
   materialCostGp: z.number().nonnegative().optional(),
   focusCostGp: z.number().nonnegative().optional(),
+  requiredComponentTag: z.string().optional(),
   casterCosts: z.array(DnD35SpellCasterCostSchema).default([])
 });
 export type DnD35SpellComponents = z.infer<typeof DnD35SpellComponentsSchema>;
@@ -229,7 +230,14 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     slipperyBalanceDc: z.number().int().positive().optional(),
     triggerSlipOnTurnStart: z.boolean().default(false),
     suppressedTags: z.array(z.string()).default([]),
-    illuminationOverride: DnD35FieldIlluminationOverrideSchema.optional()
+    illuminationOverride: DnD35FieldIlluminationOverrideSchema.optional(),
+    coverGeometry: z
+      .object({
+        coverTier: z.enum(['none', 'partial', 'standard', 'improved', 'total']).default('standard'),
+        blocksLoS: z.boolean().default(false),
+        blocksLoE: z.boolean().default(false)
+      })
+      .optional()
   }),
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('retaliation_rider'),
@@ -280,12 +288,23 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
         z.object({
           raceId: z.string(),
           templateId: z.string().optional(),
+          templateIds: z.array(z.string()).optional(),
           countDice: z.string().default('1'),
           minCasterLevel: z.number().int().positive().default(1)
         })
       )
-      .default([]),
-    durationRoundsScaling: DnD35SpellScalingRuleSchema.optional()
+      .min(1),
+    durationRoundsScaling: DnD35SpellScalingRuleSchema.optional(),
+    controlBudget: z
+      .object({
+        poolKey: z.string(),
+        maxHdPerCl: z.number().nonnegative().optional(),
+        maxFlatHd: z.number().int().nonnegative().optional(),
+        commandRangeFt: z.number().int().positive().default(60),
+        overflowPolicy: z.enum(['release_oldest', 'block']).default('release_oldest'),
+        onControlLost: z.enum(['turn_hostile', 'unsummon', 'become_uncontrolled']).default('turn_hostile')
+      })
+      .optional()
   }),
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('form_overlay'),
@@ -409,6 +428,52 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
         conditionDurationDice: z.string().optional()
       })
     )
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('penance_assignment'),
+    trackId: z.string().default('atonement_penance'),
+    label: z.string().default('Penance'),
+    durationDays: z.number().int().positive().default(7),
+    completionDeedTags: z.array(z.string()).default([]),
+    watchedRules: z.array(z.string()).default([]),
+    clearsViolatedTrackIds: z.array(z.string()).default([]),
+    atonesAllViolatedTracks: z.boolean().default(true)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('planar_transit'),
+    transitKind: z.enum([
+      'short_range_teleport',
+      'long_range_teleport',
+      'ethereal_jaunt',
+      'blink',
+      'astral_projection'
+    ]),
+    maxRangeFt: z.number().int().nonnegative().optional(),
+    endsCasterTurnAfterTransit: z.boolean().default(false),
+    durationRoundsScaling: DnD35SpellScalingRuleSchema.optional()
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('resurrection'),
+    maxDeadTurnsBase: z.number().int().nonnegative().optional(),
+    maxDeadDaysPerCl: z.number().int().nonnegative().optional(),
+    maxDeadDaysFlat: z.number().int().nonnegative().optional(),
+    maxDeadYearsPerCl: z.number().int().nonnegative().optional(),
+    requiresIntactCorpse: z.boolean().default(true),
+    requiresAnyRemains: z.boolean().default(true),
+    levelLoss: z.number().int().nonnegative().default(1),
+    level1ConLoss: z.number().int().nonnegative().default(2),
+    restoredHpPolicy: z.enum(['minus_one_stable', 'one_per_hd', 'full']).default('full'),
+    excludedCreatureTypes: z.array(z.string()).default([]),
+    excludedCausesOfDeath: z.array(z.string()).default([]),
+    allowNonNativeOutsiders: z.boolean().default(false),
+    reincarnateTableId: z.string().optional(),
+    bypassWillingnessCheck: z.boolean().default(false)
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('corpse_commune'),
+    questionsPerTwoCl: z.number().int().positive().default(1),
+    cooldownDays: z.number().int().positive().default(7),
+    saveType: z.enum(['fort', 'ref', 'will']).default('will')
   })
 ]);
 export type DnD35SpellEffectUnit = z.infer<typeof DnD35SpellEffectUnitSchema>;

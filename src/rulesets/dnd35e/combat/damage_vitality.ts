@@ -1,5 +1,10 @@
 import { rng } from '../../../core/rng.ts';
-import { DR_BYPASS_KEY, hasBypassTag, normalizeBypassTag } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_ENERGY_BYPASS_TAG,
+  DR_BYPASS_KEY,
+  hasBypassTag,
+  normalizeBypassTag
+} from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import type { DamageReductionRule, DnD35DamageType, SaveType, VitalityStatus } from '../types/dnd35e.types.ts';
@@ -110,6 +115,15 @@ export function mitigateIncomingDamage(options: {
   }
 
   if (options.immunities?.includes(options.damageType) === true) {
+    if (options.attackBypassTags.includes(DND35E_ENERGY_BYPASS_TAG.EnergyImmunityHalf)) {
+      const halfDamage = dndFloor(options.rawDamage / 2);
+      return {
+        finalDamage: halfDamage,
+        drAbsorbed: 0,
+        resistanceAbsorbed: options.rawDamage - halfDamage,
+        suppressSecondaryInjuryRiders: halfDamage <= 0
+      };
+    }
     return {
       finalDamage: 0,
       drAbsorbed: 0,
@@ -140,7 +154,8 @@ export function mitigateIncomingDamage(options: {
 
   let resistanceAbsorbed = 0;
   const resistAmount = options.energyResistance?.[options.damageType] ?? 0;
-  if (!isPhysical && resistAmount > 0) {
+  const bypassesEnergyResist = options.attackBypassTags.includes(DND35E_ENERGY_BYPASS_TAG.EnergyResistance);
+  if (!isPhysical && resistAmount > 0 && !bypassesEnergyResist) {
     resistanceAbsorbed = Math.min(workingDamage, resistAmount);
     workingDamage -= resistanceAbsorbed;
   }

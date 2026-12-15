@@ -12,6 +12,7 @@ import {
   type TemplateComponent,
   toItemInstanceId
 } from '../types/components.types.ts';
+import type { CorpseDecayValue } from '../types/campaign/meta.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 import { addMessage, MessageLogCategory } from './message.system.ts';
 
@@ -102,15 +103,147 @@ export function deriveHarvestableCorpseTags(state: Readonly<GameState>, victimId
   return Array.from(harvestable);
 }
 
+/** Options passed to `resolveCorpseDecayTurns` & `spawnCorpseForSlainEntity` (`M221A`). */
+export interface SpawnCorpseOptions {
+  readonly decayTurns?: CorpseDecayValue | undefined;
+  readonly isArchivedNotable?: boolean | undefined;
+}
+
+function decayValueToTurns(value: CorpseDecayValue): number {
+  return value === 'never' ? Number.MAX_SAFE_INTEGER : Math.max(1, value);
+}
+
+/**
+ * Resolves corpse decay duration (in global turns) for `victimId` across 7 ascending specificity layers:
+ * `default` < `notable/archived` < `creatureType` < `subtype/tag` < `appliedTemplate` < `entityTemplate` < `decayOverrideRules` < `suppressDecayTagsAny` / explicit override (`M221A`).
+ *
+ * @param state Readonly GameState.
+ * @param victimId Slain entity ID.
+ * @param options Optional archival notability flag and explicit override.
+ * @returns Effective decay duration in turns (`Number.MAX_SAFE_INTEGER` when `'never'` / decay suppressed).
+ */
+export function resolveCorpseDecayTurns(
+  state: Readonly<GameState>,
+  victimId: EntityId,
+  options?: {
+    readonly isArchivedNotable?: boolean | undefined;
+    readonly explicitDecayTurns?: CorpseDecayValue | undefined;
+  }
+): number {
+  const corpseRules = state.campaign.rules.corpse;
+  const rulesetComp = getComponent(state, victimId, ComponentType.RulesetData) as RulesetDataComponent | undefined;
+  const payload = rulesetComp?.payload;
+  const creatureType = typeof payload?.['creatureType'] === 'string' ? (payload['creatureType'] as string) : undefined;
+  const subtypes = Array.isArray(payload?.['subtypes'])
+    ? (payload['subtypes'] as ReadonlyArray<unknown>).filter((s): s is string => typeof s === 'string')
+    : [];
+  const rawApplied = Array.isArray(payload?.['appliedTemplateIds'])
+    ? payload['appliedTemplateIds']
+    : Array.isArray(payload?.['appliedTemplates'])
+      ? payload['appliedTemplates']
+      : [];
+  const appliedTemplates = (rawApplied as ReadonlyArray<unknown>).filter((t): t is string => typeof t === 'string');
+
+  const templateComp = getComponent(state, victimId, ComponentType.Template) as TemplateComponent | undefined;
+  const entityTemplateId = templateComp?.templateId;
+  const entityTemplate = entityTemplateId ? state.campaign.entities[entityTemplateId] : undefined;
+  const semanticTags = collectVictimSemanticTags(state, victimId);
+
+  // Layer 0: campaign default
+  let effective = corpseRules?.defaultDecayTurns ?? DEFAULT_CORPSE_DECAY_TURNS;
+
+  // Layer 1: archived / notable actor
+  if (options?.isArchivedNotable === true && corpseRules?.notableActorDecayTurns !== undefined) {
+    effective = decayValueToTurns(corpseRules.notableActorDecayTurns);
+  }
+
+  // Layer 2: creatureType
+  if (creatureType && corpseRules?.decayTurnsByCreatureType?.[creatureType] !== undefined) {
+    effective = decayValueToTurns(corpseRules.decayTurnsByCreatureType[creatureType]!);
+  }
+
+  // Layer 3: subtype & semantic tag
+  for (const sub of subtypes) {
+    if (corpseRules?.decayTurnsBySubtype?.[sub] !== undefined) {
+      effective = decayValueToTurns(corpseRules.decayTurnsBySubtype[sub]!);
+    }
+  }
+  for (const tag of semanticTags) {
+    if (corpseRules?.decayTurnsByTag?.[tag] !== undefined) {
+      effective = decayValueToTurns(corpseRules.decayTurnsByTag[tag]!);
+    }
+  }
+
+  // Layer 4: appliedTemplateIds
+  for (const tpl of appliedTemplates) {
+    if (corpseRules?.decayTurnsByAppliedTemplate?.[tpl] !== undefined) {
+      effective = decayValueToTurns(corpseRules.decayTurnsByAppliedTemplate[tpl]!);
+    }
+  }
+
+  // Layer 5: entity template ID map & inline EntityTemplate.corpseDecayTurns
+  if (entityTemplateId && corpseRules?.decayTurnsByEntityTemplateId?.[entityTemplateId] !== undefined) {
+    effective = decayValueToTurns(corpseRules.decayTurnsByEntityTemplateId[entityTemplateId]!);
+  }
+  if (entityTemplate?.corpseDecayTurns !== undefined) {
+    effective = decayValueToTurns(entityTemplate.corpseDecayTurns);
+  }
+
+  // Layer 5b: priority-ordered declarative override rules
+  if (corpseRules?.decayOverrideRules && corpseRules.decayOverrideRules.length > 0) {
+    const sorted = [...corpseRules.decayOverrideRules].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0));
+    for (const rule of sorted) {
+      if (
+        rule.matchArchivedNotable !== undefined &&
+        rule.matchArchivedNotable !== Boolean(options?.isArchivedNotable)
+      ) {
+        continue;
+      }
+      if (rule.matchCreatureTypesAny && (!creatureType || !rule.matchCreatureTypesAny.includes(creatureType))) {
+        continue;
+      }
+      if (rule.matchSubtypesAny && !rule.matchSubtypesAny.some((s) => subtypes.includes(s))) {
+        continue;
+      }
+      if (rule.matchAppliedTemplatesAny && !rule.matchAppliedTemplatesAny.some((t) => appliedTemplates.includes(t))) {
+        continue;
+      }
+      if (
+        rule.matchEntityTemplateIdsAny &&
+        (!entityTemplateId || !rule.matchEntityTemplateIdsAny.includes(entityTemplateId))
+      ) {
+        continue;
+      }
+      if (rule.matchTagsAny && !rule.matchTagsAny.some((t) => semanticTags.includes(t))) {
+        continue;
+      }
+      effective = decayValueToTurns(rule.decayTurns);
+    }
+  }
+
+  // Layer 6: decay-suppression tags & explicit caller override
+  if (
+    semanticTags.includes('corpse:no_decay') ||
+    corpseRules?.suppressDecayTagsAny?.some((t) => semanticTags.includes(t))
+  ) {
+    effective = Number.MAX_SAFE_INTEGER;
+  }
+  if (options?.explicitDecayTurns !== undefined) {
+    effective = decayValueToTurns(options.explicitDecayTurns);
+  }
+
+  return effective;
+}
+
 /**
  * Spawns a world-owned decaying corpse entity carrying `ComponentType.Corpse` at `(x, y)` when
- * a corporeal creature (`victimId`) dies, honoring `rules.corpse.defaultDecayTurns` and `suppressCorpseTagsAny`.
+ * a corporeal creature (`victimId`) dies, honoring 7-layer priority decay overrides and `suppressCorpseTagsAny`.
  *
  * @param state Current immutable GameState.
  * @param victimId Slain entity ID.
  * @param x Death tile X coordinate.
  * @param y Death tile Y coordinate.
- * @param decayTurns Optional custom decay duration in turns (defaults to `rules.corpse.defaultDecayTurns` or `DEFAULT_CORPSE_DECAY_TURNS`).
+ * @param decayTurnsOrOptions Optional custom decay duration or `SpawnCorpseOptions` (`isArchivedNotable`).
  * @returns Updated GameState and optional spawned `corpseEntityId`.
  */
 export function spawnCorpseForSlainEntity(
@@ -118,10 +251,17 @@ export function spawnCorpseForSlainEntity(
   victimId: EntityId,
   x: number,
   y: number,
-  decayTurns?: number
+  decayTurnsOrOptions?: number | SpawnCorpseOptions
 ): { readonly state: GameState; readonly corpseEntityId?: EntityId | undefined } {
   const corpseRules = state.campaign.rules.corpse;
-  const effectiveDecayTurns = decayTurns ?? corpseRules?.defaultDecayTurns ?? DEFAULT_CORPSE_DECAY_TURNS;
+  const explicitDecayTurns =
+    typeof decayTurnsOrOptions === 'number' ? decayTurnsOrOptions : decayTurnsOrOptions?.decayTurns;
+  const isArchivedNotable =
+    typeof decayTurnsOrOptions === 'object' ? decayTurnsOrOptions?.isArchivedNotable : undefined;
+  const effectiveDecayTurns = resolveCorpseDecayTurns(state, victimId, {
+    ...(isArchivedNotable !== undefined ? { isArchivedNotable } : {}),
+    ...(explicitDecayTurns !== undefined ? { explicitDecayTurns } : {})
+  });
 
   const semanticTags = collectVictimSemanticTags(state, victimId);
   if (semanticTags.some((t) => INCORPOREAL_TAGS.has(t))) {
@@ -148,7 +288,9 @@ export function spawnCorpseForSlainEntity(
   const creatureName = resolveEntityDisplayName(state, victimId, sourceTemplateId);
 
   const harvestableTags = deriveHarvestableCorpseTags(state, victimId);
-  const preserveFromDecay = corpseRules?.suppressDecayTagsAny?.some((t) => semanticTags.includes(t)) === true;
+  const preserveFromDecay =
+    effectiveDecayTurns >= Number.MAX_SAFE_INTEGER ||
+    corpseRules?.suppressDecayTagsAny?.some((t) => semanticTags.includes(t)) === true;
 
   const [afterCreate, corpseId] = createEntity(state);
   let nextState = afterCreate;

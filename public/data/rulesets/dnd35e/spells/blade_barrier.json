@@ -49,6 +49,19 @@
         },
         "damageType": "force",
         "metamagicScalable": true
+      },
+      {
+        "unitId": "blade_barrier_field",
+        "targetRole": "primary_target",
+        "type": "spatial_field",
+        "fieldType": "blade_barrier",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "coverGeometry": {
+          "coverTier": "standard",
+          "blocksLoS": false,
+          "blocksLoE": false
+        }
       }
     ],
     "tags": [

@@ -754,5 +754,156 @@
     "weight": 10,
     "baseValue": 500,
     "tags": ["egg", "incubating", "draconic", "haulable"]
+  },
+  "diamond_1000gp": {
+    "spriteId": "item_apple",
+    "id": "diamond_1000gp",
+    "name": "Diamond (1,000 gp)",
+    "unidentifiedName": "Faceted Gem",
+    "description": "A clear faceted 1,000 gp diamond suitable as a material component for Revivify.",
+    "glyph": "*",
+    "fg": "#e0f2fe",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.1,
+    "baseValue": 1000,
+    "tags": ["material_component", "gem", "diamond", "haulable"]
+  },
+  "diamond_5000gp": {
+    "spriteId": "item_apple",
+    "id": "diamond_5000gp",
+    "name": "Diamond (5,000 gp)",
+    "unidentifiedName": "Brilliant Gem",
+    "description": "A radiant 5,000 gp diamond required for Raise Dead.",
+    "glyph": "*",
+    "fg": "#bae6fd",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.1,
+    "baseValue": 5000,
+    "tags": ["material_component", "gem", "diamond", "haulable"]
+  },
+  "diamond_10000gp": {
+    "spriteId": "item_apple",
+    "id": "diamond_10000gp",
+    "name": "Diamond (10,000 gp)",
+    "unidentifiedName": "Imperial Gem",
+    "description": "An imperial-grade 10,000 gp diamond required for Resurrection.",
+    "glyph": "*",
+    "fg": "#7dd3fc",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.1,
+    "baseValue": 10000,
+    "tags": ["material_component", "gem", "diamond", "haulable"]
+  },
+  "diamond_25000gp": {
+    "spriteId": "item_apple",
+    "id": "diamond_25000gp",
+    "name": "Diamond (25,000 gp)",
+    "unidentifiedName": "Sovereign Gem",
+    "description": "A peerless 25,000 gp diamond required for True Resurrection.",
+    "glyph": "*",
+    "fg": "#38bdf8",
+    "bg": "transparent",
+    "category": "tool",
+    "weight": 0.1,
+    "baseValue": 25000,
+    "tags": ["material_component", "gem", "diamond", "haulable"]
+  },
+  "scroll_revivify": {
+    "spriteId": "item_scroll",
+    "id": "scroll_revivify",
+    "name": "Scroll of Revivify",
+    "unidentifiedName": "Divine Scroll",
+    "description": "A divine scroll of Revivify (CL 9th) that revives a freshly fallen creature within 1 round.",
+    "glyph": "?",
+    "fg": "#fef08a",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 0.1,
+    "baseValue": 2125,
+    "casterLevel": 9,
+    "tags": ["magic", "scroll", "divine", "spell:revivify"],
+    "consumable": {
+      "effectId": "spell:revivify",
+      "charges": 1
+    }
+  },
+  "scroll_raise_dead": {
+    "spriteId": "item_scroll",
+    "id": "scroll_raise_dead",
+    "name": "Scroll of Raise Dead",
+    "unidentifiedName": "Divine Scroll",
+    "description": "A divine scroll of Raise Dead (CL 9th) restoring a fallen ally.",
+    "glyph": "?",
+    "fg": "#fde047",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 0.1,
+    "baseValue": 6125,
+    "casterLevel": 9,
+    "tags": ["magic", "scroll", "divine", "spell:raise_dead"],
+    "consumable": {
+      "effectId": "spell:raise_dead",
+      "charges": 1
+    }
+  },
+  "scroll_speak_with_dead": {
+    "spriteId": "item_scroll_2",
+    "id": "scroll_speak_with_dead",
+    "name": "Scroll of Speak with Dead",
+    "unidentifiedName": "Divine Scroll",
+    "description": "A divine scroll of Speak with Dead (CL 5th) for questioning a corpse.",
+    "glyph": "?",
+    "fg": "#c084fc",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 0.1,
+    "baseValue": 375,
+    "casterLevel": 5,
+    "tags": ["magic", "scroll", "divine", "spell:speak_with_dead"],
+    "consumable": {
+      "effectId": "spell:speak_with_dead",
+      "charges": 1
+    }
+  },
+  "scroll_blade_barrier": {
+    "spriteId": "item_scroll",
+    "id": "scroll_blade_barrier",
+    "name": "Scroll of Blade Barrier",
+    "unidentifiedName": "Divine Scroll",
+    "description": "A divine scroll of Blade Barrier (CL 11th) creating a wall of whirling blades that grants cover.",
+    "glyph": "?",
+    "fg": "#f97316",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 0.1,
+    "baseValue": 1650,
+    "casterLevel": 11,
+    "tags": ["magic", "scroll", "divine", "spell:blade_barrier"],
+    "consumable": {
+      "effectId": "spell:blade_barrier",
+      "charges": 1
+    }
+  },
+  "scroll_dimensional_anchor": {
+    "spriteId": "item_scroll_2",
+    "id": "scroll_dimensional_anchor",
+    "name": "Scroll of Dimensional Anchor",
+    "unidentifiedName": "Arcane Scroll",
+    "description": "An arcane scroll of Dimensional Anchor (CL 7th) blocking teleportation and planar transit.",
+    "glyph": "?",
+    "fg": "#22c55e",
+    "bg": "transparent",
+    "category": "consumable",
+    "weight": 0.1,
+    "baseValue": 700,
+    "casterLevel": 7,
+    "tags": ["magic", "scroll", "arcane", "spell:dimensional_anchor"],
+    "consumable": {
+      "effectId": "spell:dimensional_anchor",
+      "charges": 1
+    }
   }
 }

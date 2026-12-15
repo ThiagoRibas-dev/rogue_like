@@ -12,6 +12,7 @@
     "lint:arch": "depcruise src --config .dependency-cruiser.cjs",
     "lint:filelength": "bun scripts/check-file-length.ts",
     "lint:deadcode": "knip --files --dependencies",
+    "lint:orphans": "bun scripts/audit-orphan-exports.ts",
     "lint:scripts": "tsc -p tsconfig.scripts.json --noEmit",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,html}\" --cache",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,html}\" --cache",

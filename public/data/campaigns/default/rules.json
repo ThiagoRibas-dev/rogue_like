@@ -60,6 +60,18 @@
   },
   "corpse": {
     "defaultDecayTurns": 200,
+    "notableActorDecayTurns": "never",
+    "decayTurnsByCreatureType": {
+      "dragon": 43200,
+      "construct": "never",
+      "undead": 50
+    },
+    "decayTurnsBySubtype": {
+      "cold": 14400
+    },
+    "decayTurnsByAppliedTemplate": {
+      "lich": "never"
+    },
     "suppressCorpseTagsAny": ["subtype:incorporeal", "type:elemental"]
   },
   "materials": {

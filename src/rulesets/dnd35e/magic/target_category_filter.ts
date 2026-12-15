@@ -210,14 +210,18 @@ export function computeDnD35eTargetingPreviewTiles(
       if (!def) return true;
       return !def.walkable && def.isOpenAir !== true;
     };
-    return computeAoEAffectedSquares3D(templateShape, origin, targetPos, radiusFt, isWallAt3D);
+    return computeAoEAffectedSquares3D(templateShape, origin, targetPos, radiusFt, isWallAt3D, {
+      state: state as GameState
+    });
   }
 
   const isWallAt2D = (x: number, y: number): boolean => {
     if (!isInMapBounds(state.map, x, y)) return true;
     return !(getTileDefAt(state, x, y)?.walkable ?? false);
   };
-  return computeAoEAffectedSquares(templateShape, origin, targetPos, radiusFt, isWallAt2D).map((sq) => ({
+  return computeAoEAffectedSquares(templateShape, origin, targetPos, radiusFt, isWallAt2D, {
+    state: state as GameState
+  }).map((sq) => ({
     x: sq.x,
     y: sq.y,
     z: targetPos.z
@@ -297,15 +301,22 @@ export function enumerateSpellTargets(
   targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
   spell: DnD35SpellDefinition,
   areaMultiplier: number,
-  skipAllies = false
+  skipAllies = false,
+  aoeOverride?: {
+    readonly shape?: DnD35SpellDefinition['aoeShape'] | undefined;
+    readonly radiusFt?: number | undefined;
+  }
 ): ReadonlyArray<EntityId> {
+  const effectiveShape = aoeOverride?.shape ?? spell.aoeShape;
+  const effectiveRadiusFt = aoeOverride?.radiusFt ?? spell.aoeRadiusFt;
   const isArea =
+    aoeOverride !== undefined ||
     spell.targeting?.mode === 'area' ||
-    spell.aoeShape === 'burst' ||
-    spell.aoeShape === 'spread' ||
-    spell.aoeShape === 'cone' ||
-    spell.aoeShape === 'line' ||
-    spell.aoeShape === 'emanation';
+    effectiveShape === 'burst' ||
+    effectiveShape === 'spread' ||
+    effectiveShape === 'cone' ||
+    effectiveShape === 'line' ||
+    effectiveShape === 'emanation';
   const hasNonCasterUnits =
     spell.effectUnits.length > 0
       ? spell.effectUnits.some((u) => u.type !== 'spatial_field' && u.type !== 'summon' && u.targetRole !== 'caster')
@@ -317,7 +328,7 @@ export function enumerateSpellTargets(
   }
   if (
     (spell.range === 'personal' || spell.targeting?.mode === 'personal') &&
-    (!isArea || spell.aoeRadiusFt <= 0 || !hasNonCasterUnits)
+    (!isArea || effectiveRadiusFt <= 0 || !hasNonCasterUnits)
   ) {
     return [casterId];
   }
@@ -325,7 +336,7 @@ export function enumerateSpellTargets(
   const validCategories = spell.targeting?.validTargetCategories;
   const offensiveSpell = isOffensiveDnD35Spell(spell, state.campaign.status);
   const deliveryKind =
-    isArea && spell.aoeRadiusFt > 0 ? AttackDeliveryKind.AreaEffect : AttackDeliveryKind.SingleTarget;
+    isArea && effectiveRadiusFt > 0 ? AttackDeliveryKind.AreaEffect : AttackDeliveryKind.SingleTarget;
   const excludesCasterFromPersonalAoE =
     spell.range === 'personal' &&
     !(validCategories?.includes('self') ?? false) &&
@@ -346,7 +357,7 @@ export function enumerateSpellTargets(
         skipAllies,
         isExplicitTarget: deliveryKind === AttackDeliveryKind.SingleTarget,
         allowSelfHit:
-          deliveryKind === AttackDeliveryKind.AreaEffect && spell.aoeShape !== 'cone' && !excludesCasterFromPersonalAoE
+          deliveryKind === AttackDeliveryKind.AreaEffect && effectiveShape !== 'cone' && !excludesCasterFromPersonalAoE
       })
     ) {
       return false;
@@ -354,13 +365,13 @@ export function enumerateSpellTargets(
     return true;
   };
 
-  if (isArea && spell.aoeRadiusFt > 0) {
+  if (isArea && effectiveRadiusFt > 0) {
     const shape: AoETemplateShape =
-      spell.aoeShape === 'cone' ||
-      spell.aoeShape === 'line' ||
-      spell.aoeShape === 'burst' ||
-      spell.aoeShape === 'emanation'
-        ? spell.aoeShape
+      effectiveShape === 'cone' ||
+      effectiveShape === 'line' ||
+      effectiveShape === 'burst' ||
+      effectiveShape === 'emanation'
+        ? effectiveShape
         : 'spread';
     const origin =
       shape === 'cone' || shape === 'line' || spell.range === 'personal'
@@ -380,8 +391,9 @@ export function enumerateSpellTargets(
         shape,
         origin,
         { x: targetPos.x, y: targetPos.y, z: targetPos.z ?? casterPos.z ?? 0 },
-        spell.aoeRadiusFt * areaMultiplier,
-        isWallAt3D
+        effectiveRadiusFt * areaMultiplier,
+        isWallAt3D,
+        { state }
       );
       for (const p of affected3D) {
         squareKeys.add(`${p.x},${p.y},${p.z}`);
@@ -395,8 +407,9 @@ export function enumerateSpellTargets(
         shape,
         origin,
         targetPos,
-        spell.aoeRadiusFt * areaMultiplier,
-        isWallAt
+        effectiveRadiusFt * areaMultiplier,
+        isWallAt,
+        { state }
       );
       for (const p of affectedSquares) {
         squareKeys.add(`${p.x},${p.y},0`);

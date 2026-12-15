@@ -1,5 +1,11 @@
+import type { GameState } from '../../../types/game-state.types.ts';
 import { dndFloor } from '../math/multipliers.ts';
-import { evaluateCover, evaluateCover3D } from '../spatial/cover_senses.ts';
+import {
+  evaluateCover,
+  evaluateCover3D,
+  evaluateSpatialCover3DInState,
+  evaluateSpatialCoverInState
+} from '../spatial/cover_senses.ts';
 import { FEET_PER_GRID_SQUARE, measureDnD35Distance3DFt, measureDnD35DistanceFt } from '../spatial/grid_geometry.ts';
 import { getBresenhamLine3D } from '../../../utils/grid.ts';
 import type { DnD35ClassSpellbookState, DnD35PreparedSlotEntry } from '../types/dnd35e.types.ts';
@@ -39,7 +45,8 @@ export function computeAoEAffectedSquares(
   originPos: { readonly x: number; readonly y: number },
   targetPos: { readonly x: number; readonly y: number },
   radiusFt: number,
-  isWallAt: (x: number, y: number) => boolean
+  isWallAt: (x: number, y: number) => boolean,
+  options?: { readonly state?: GameState | undefined }
 ): ReadonlyArray<{ readonly x: number; readonly y: number }> {
   const tileRadius = Math.max(1, dndFloor(radiusFt / FEET_PER_GRID_SQUARE));
   const results: Array<{ readonly x: number; readonly y: number }> = [];
@@ -129,7 +136,9 @@ export function computeAoEAffectedSquares(
         if (dot < 0.7) continue;
       }
 
-      const cover = evaluateCover(originPos, { x, y }, isWallAt);
+      const cover = options?.state
+        ? evaluateSpatialCoverInState(options.state, originPos, { x, y }, { isWallAt })
+        : evaluateCover(originPos, { x, y }, isWallAt);
       if (!cover.blocksLineOfEffect) {
         results.push({ x, y });
       }
@@ -147,7 +156,8 @@ export function computeAoEAffectedSquares3D(
   originPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
   targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined },
   radiusFt: number,
-  isWallAt: (x: number, y: number, z: number) => boolean
+  isWallAt: (x: number, y: number, z: number) => boolean,
+  options?: { readonly state?: GameState | undefined }
 ): ReadonlyArray<{ readonly x: number; readonly y: number; readonly z: number }> {
   const oz = originPos.z ?? 0;
   const tz = targetPos.z ?? oz;
@@ -223,7 +233,9 @@ export function computeAoEAffectedSquares3D(
           const dot = (vx * ux + vy * uy + vz * uz) / vLen;
           if (dot < 0.7) continue;
         }
-        const cover = evaluateCover3D(originPos, { x, y, z }, isWallAt);
+        const cover = options?.state
+          ? evaluateSpatialCover3DInState(options.state, originPos, { x, y, z }, { isWallAt })
+          : evaluateCover3D(originPos, { x, y, z }, isWallAt);
         if (!cover.blocksLineOfEffect) {
           results.push({ x, y, z });
         }

@@ -5,7 +5,7 @@ import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import { ComponentType, type InteractionChain } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
-import { dischargeChanneledSpellOnHit } from '../magic/channel_spell.ts';
+import { dischargeChanneledSpellOnHit, dischargeImbuedTouchSpellOnHit } from '../magic/channel_spell.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ManeuverStrikeProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -67,6 +67,10 @@ export function applyStrikeWeaponAndManeuverOnHitEffects(params: {
     const channeledOutcome = dischargeChanneledSpellOnHit(runningState, attackerId, defenderId, strike.weaponEntityId);
     runningState = channeledOutcome.state;
     riderText += channeledOutcome.riderText;
+
+    const imbuedOutcome = dischargeImbuedTouchSpellOnHit(runningState, attackerId, defenderId, strike.weaponEntityId);
+    runningState = imbuedOutcome.state;
+    riderText += imbuedOutcome.riderText;
 
     const overlayContactOutcome = resolveItemOverlayContactTriggers(
       runningState,

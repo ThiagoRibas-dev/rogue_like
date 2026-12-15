@@ -55,6 +55,21 @@
       "grantedFeats": [],
       "virtualFeatGrants": []
     },
+    "effectUnits": [
+      {
+        "unitId": "blink_planar_transit",
+        "targetRole": "caster",
+        "type": "planar_transit",
+        "transitKind": "blink",
+        "endsCasterTurnAfterTransit": false,
+        "durationRoundsScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0
+        }
+      }
+    ],
     "tags": [
       "arcane",
       "transmutation",

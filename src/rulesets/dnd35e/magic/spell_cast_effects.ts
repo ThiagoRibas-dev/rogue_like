@@ -35,12 +35,16 @@ import { isHostile } from '../../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
   buildBypassTag,
+  buildCombatRoundTag,
   buildNaturalLimbMagicTag,
   buildNaturalLimbTag,
   DND35E_CREATURE_TYPE_TAG,
+  DND35E_DELIVERY_TAG,
+  DND35E_ENERGY_BYPASS_TAG,
   DND35E_IMMUNITY_KEY,
   DND35E_NATURAL_LIMB_KEY,
   DND35E_RULE_KEY,
+  DND35E_TEMPORAL_TAG,
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
 import { resolveAttackRoll } from '../combat/attack_roll.ts';
@@ -62,7 +66,11 @@ import {
   type StatModifier
 } from '../types/dnd35e.types.ts';
 import { applyNegativeLevelsToActor } from '../progression/ledger_level_drain.ts';
-import type { DnD35RaceDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type {
+  DnD35MetamagicDescriptor,
+  DnD35RaceDefinition,
+  DnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition, DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
 import { evaluateMetamagicDamage, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
 import { applyMagicPsionicDamageMitigation } from './resistance_resolver.ts';
@@ -178,6 +186,8 @@ export interface ApplySpellEffectsContext {
   readonly dcBonus?: number | undefined;
   readonly targetItemEntityId?: EntityId | undefined;
   readonly subTarget?: SubTargetRef | undefined;
+  readonly damageConversion?: DnD35MetamagicDescriptor['damageConversion'] | undefined;
+  readonly alignmentDamageProfile?: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
 }
 
 function canFootprintOccupySwapDestination(
@@ -334,12 +344,65 @@ export function buildScaledDiceExpression(baseDice: string, scaledDiceCount: num
   return totalFlat > 0 ? `${count}d${sides}+${totalFlat}` : `${count}d${sides}${totalFlat}`;
 }
 
+const DIE_SIZE_STEPS: ReadonlyArray<number> = [4, 6, 8, 10, 12];
+
+function stepDieSides(baseDice: string, dieStepDelta: number): string {
+  if (dieStepDelta === 0) return baseDice;
+  const normalized = baseDice.replace(/\s+/g, '');
+  const match = /^(\d+)d(\d+)(.*)$/i.exec(normalized);
+  if (!match) return baseDice;
+  const count = match[1] ?? '1';
+  const rawSides = Number.parseInt(match[2] ?? '6', 10);
+  const rest = match[3] ?? '';
+  const idx = DIE_SIZE_STEPS.indexOf(rawSides);
+  if (idx < 0) return baseDice;
+  const nextIdx = Math.max(0, Math.min(DIE_SIZE_STEPS.length - 1, idx + dieStepDelta));
+  return `${count}d${DIE_SIZE_STEPS[nextIdx]}${rest}`;
+}
+
+function resolveAlignmentDamageEntry(
+  state: Readonly<GameState>,
+  targetId: EntityId,
+  profile: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined
+): { readonly multiplier: number; readonly dieStepDelta?: number | undefined } | undefined {
+  if (!profile) return undefined;
+  const targetAlignment = getDnD35EntityData(state as GameState, targetId).alignment;
+  if (!targetAlignment) return undefined;
+  if (targetAlignment.includes('G')) return profile.good;
+  if (targetAlignment.includes('E')) return profile.evil;
+  return profile.neutral;
+}
+
+function buildSpellDeliveryAndTemporalTags(
+  state: Readonly<GameState>,
+  casterId: EntityId,
+  spell: DnD35SpellDefinition
+): ReadonlyArray<string> {
+  const tags: string[] = [];
+  if (spell.aoeShape !== 'single' && spell.aoeRadiusFt > 0) {
+    tags.push(DND35E_DELIVERY_TAG.Area);
+  } else if (spell.range === 'touch') {
+    tags.push(DND35E_DELIVERY_TAG.MeleeTouch);
+  } else if (spell.targeting?.mode === 'ray') {
+    tags.push(DND35E_DELIVERY_TAG.Ray, DND35E_DELIVERY_TAG.RangedTouch, DND35E_DELIVERY_TAG.FirstRay);
+  }
+
+  const combatStartedTurn = getDnD35EntityData(state as GameState, casterId).combatStartedTurn;
+  const round = combatStartedTurn !== undefined ? Math.max(1, (state.globalTurn ?? 0) - combatStartedTurn + 1) : 1;
+  if (round <= 1) {
+    tags.push(DND35E_TEMPORAL_TAG.FirstRoundOfCombat);
+  }
+  tags.push(buildCombatRoundTag(round));
+  return tags;
+}
+
 function queueDamageOnEntity(
   state: GameState,
   targetId: EntityId,
   sourceEntityId: EntityId,
   amount: number,
-  damageType: string
+  damageType: string,
+  extraTags: ReadonlyArray<string> = []
 ): GameState {
   const mitigatedAmount = applyMagicPsionicDamageMitigation(state, targetId, amount);
   if (mitigatedAmount <= 0) return state;
@@ -347,7 +410,7 @@ function queueDamageOnEntity(
   const nextInstance = {
     amount: mitigatedAmount,
     sourceEntityId,
-    tags: [CONSOLE_EFFECT_TAG.Spell, damageType, buildBypassTag(DR_BYPASS_KEY.All)]
+    tags: Array.from(new Set([CONSOLE_EFFECT_TAG.Spell, damageType, buildBypassTag(DR_BYPASS_KEY.All), ...extraTags]))
   };
   return addComponent(state, targetId, {
     type: ComponentType.Damage,
@@ -431,16 +494,24 @@ function applySingleSpellUnit(
 
   switch (unit.type) {
     case 'damage': {
+      const alignEntry = resolveAlignmentDamageEntry(runningState, targetId, ctx.alignmentDamageProfile);
+      if (alignEntry && alignEntry.multiplier <= 0) {
+        return runningState;
+      }
       const diceCount = unit.diceCountScaling ? evaluateSpellScalingRule(unit.diceCountScaling, casterLevel) : 0;
       const flatBonus = unit.flatBonusScaling ? evaluateSpellScalingRule(unit.flatBonusScaling, casterLevel) : 0;
       const projectiles = unit.projectileCountScaling
         ? Math.max(1, evaluateSpellScalingRule(unit.projectileCountScaling, casterLevel))
         : 1;
-      const expr = buildScaledDiceExpression(unit.dice, diceCount, flatBonus);
+      const baseDice = alignEntry?.dieStepDelta ? stepDieSides(unit.dice, alignEntry.dieStepDelta) : unit.dice;
+      const expr = buildScaledDiceExpression(baseDice, diceCount, flatBonus);
       const unitMeta = unit.metamagicScalable ? metamagic : undefined;
       let totalAmt = 0;
       for (let p = 0; p < projectiles; p++) {
         totalAmt += evaluateMetamagicDamage(expr, unitMeta).totalDamage;
+      }
+      if (alignEntry) {
+        totalAmt = Math.floor(totalAmt * alignEntry.multiplier);
       }
       if (saved && saveEffect === 'half') {
         const unitSaveType = unit.savingThrow?.saveType ?? spell.savingThrow?.saveType;
@@ -453,7 +524,48 @@ function applySingleSpellUnit(
             false);
         totalAmt = hasMettle ? 0 : Math.floor(totalAmt / 2);
       }
-      runningState = queueDamageOnEntity(runningState, targetId, casterId, totalAmt, unit.damageType);
+      const deliveryTags = buildSpellDeliveryAndTemporalTags(runningState, casterId, spell);
+      const conv = ctx.damageConversion;
+      const convApplies =
+        conv !== undefined &&
+        (conv.requiredSourceDamageTypes === undefined ||
+          conv.requiredSourceDamageTypes.length === 0 ||
+          conv.requiredSourceDamageTypes.includes(unit.damageType));
+      const bypassTags: string[] = [...deliveryTags];
+      if (convApplies) {
+        if (conv.bypassEnergyResistance) {
+          bypassTags.push(DND35E_ENERGY_BYPASS_TAG.EnergyResistance);
+        }
+        if (conv.halfDamageAgainstImmunity) {
+          bypassTags.push(DND35E_ENERGY_BYPASS_TAG.EnergyImmunityHalf);
+        }
+      }
+      if (convApplies && conv.splitUntypedRatio !== undefined && conv.splitUntypedRatio > 0 && totalAmt > 0) {
+        const splitAmt = Math.floor(totalAmt * conv.splitUntypedRatio);
+        const remainderAmt = Math.max(0, totalAmt - splitAmt);
+        if (remainderAmt > 0) {
+          runningState = queueDamageOnEntity(
+            runningState,
+            targetId,
+            casterId,
+            remainderAmt,
+            unit.damageType,
+            bypassTags
+          );
+        }
+        if (splitAmt > 0) {
+          runningState = queueDamageOnEntity(
+            runningState,
+            targetId,
+            casterId,
+            splitAmt,
+            conv.splitDamageType ?? 'divine',
+            deliveryTags
+          );
+        }
+      } else {
+        runningState = queueDamageOnEntity(runningState, targetId, casterId, totalAmt, unit.damageType, bypassTags);
+      }
       if (!saved && unit.ongoingBurnOnFailedSave) {
         const burnCfg = unit.ongoingBurnOnFailedSave;
         const burnDag = evaluateDnD35eEntityDAG(runningState, targetId);
@@ -874,6 +986,10 @@ function applySingleSpellUnit(
     case 'energy_drain':
     case 'terrain_sculpt':
     case 'fluid_spawn':
+    case 'penance_assignment':
+    case 'planar_transit':
+    case 'resurrection':
+    case 'corpse_commune':
       return applySpecialSpellUnit({
         state: runningState,
         casterId,
@@ -888,6 +1004,7 @@ function applySingleSpellUnit(
         casterAbilityMod: ctx.casterAbilityMod,
         totalBab: ctx.totalBab,
         sysContent,
+        ...(ctx.dcBonus !== undefined ? { dcBonus: ctx.dcBonus } : {}),
         ...(ctx.subTarget !== undefined ? { subTarget: ctx.subTarget } : {}),
         queueDamage: queueDamageOnEntity,
         buildDice: buildScaledDiceExpression
@@ -1509,16 +1626,57 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
   }
 
   if (ctx.units.length === 0 && ctx.spell.damageDice && !ctx.spell.effectBundle) {
-    const rolled = evaluateMetamagicDamage(ctx.spell.damageDice, ctx.metamagic).totalDamage;
-    const saved = ctx.saveResultByUnitId['top_level'] === true;
-    const finalDmg = saved ? Math.floor(rolled / 2) : rolled;
-    runningState = queueDamageOnEntity(
-      runningState,
-      ctx.targetId,
-      ctx.casterId,
-      finalDmg,
-      ctx.spell.damageType ?? 'untyped'
-    );
+    const alignEntry = resolveAlignmentDamageEntry(runningState, ctx.targetId, ctx.alignmentDamageProfile);
+    if (!alignEntry || alignEntry.multiplier > 0) {
+      const diceExpr = alignEntry?.dieStepDelta
+        ? stepDieSides(ctx.spell.damageDice, alignEntry.dieStepDelta)
+        : ctx.spell.damageDice;
+      let rolled = evaluateMetamagicDamage(diceExpr, ctx.metamagic).totalDamage;
+      if (alignEntry) {
+        rolled = Math.floor(rolled * alignEntry.multiplier);
+      }
+      const saved = ctx.saveResultByUnitId['top_level'] === true;
+      const finalDmg = saved ? Math.floor(rolled / 2) : rolled;
+      const damageType = ctx.spell.damageType ?? 'untyped';
+      const deliveryTags = buildSpellDeliveryAndTemporalTags(runningState, ctx.casterId, ctx.spell);
+      const conv = ctx.damageConversion;
+      const convApplies =
+        conv !== undefined &&
+        (conv.requiredSourceDamageTypes === undefined ||
+          conv.requiredSourceDamageTypes.length === 0 ||
+          conv.requiredSourceDamageTypes.includes(damageType));
+      const bypassTags: string[] = [...deliveryTags];
+      if (convApplies) {
+        if (conv.bypassEnergyResistance) bypassTags.push(DND35E_ENERGY_BYPASS_TAG.EnergyResistance);
+        if (conv.halfDamageAgainstImmunity) bypassTags.push(DND35E_ENERGY_BYPASS_TAG.EnergyImmunityHalf);
+      }
+      if (convApplies && conv.splitUntypedRatio !== undefined && conv.splitUntypedRatio > 0 && finalDmg > 0) {
+        const splitAmt = Math.floor(finalDmg * conv.splitUntypedRatio);
+        const remainderAmt = Math.max(0, finalDmg - splitAmt);
+        if (remainderAmt > 0) {
+          runningState = queueDamageOnEntity(
+            runningState,
+            ctx.targetId,
+            ctx.casterId,
+            remainderAmt,
+            damageType,
+            bypassTags
+          );
+        }
+        if (splitAmt > 0) {
+          runningState = queueDamageOnEntity(
+            runningState,
+            ctx.targetId,
+            ctx.casterId,
+            splitAmt,
+            conv.splitDamageType ?? 'divine',
+            deliveryTags
+          );
+        }
+      } else {
+        runningState = queueDamageOnEntity(runningState, ctx.targetId, ctx.casterId, finalDmg, damageType, bypassTags);
+      }
+    }
   }
 
   const spellSourcePath = `spell:${ctx.spell.id}:${ctx.castId}`;

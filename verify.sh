@@ -55,6 +55,11 @@ bun run lint:deadcode
 T2=$(node -e "console.log(Date.now())")
 node -e "console.log('\x1b[36m=> Dead-code check completed in ' + (($T2 - $T1)/1000).toFixed(2) + ' seconds\x1b[0m')"
 
+# [5b/8] Running orphan runtime-export check...
+echo ""
+echo "[5b/8] Running orphan runtime-export check..."
+bun run lint:orphans
+
 # [6/8] Running regression tests...
 echo ""
 echo "[6/8] Running regression tests..."

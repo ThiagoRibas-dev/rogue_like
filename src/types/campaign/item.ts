@@ -97,6 +97,7 @@ export const ItemDefinitionSchema = z.object({
   isArtifact: z.boolean().optional(),
   fixedLoadedWeightLbs: z.number().nonnegative().optional(),
   attunementDaysRequired: z.number().int().positive().optional(),
+  casterLevel: z.number().int().positive().optional(),
   maxSockets: z.number().int().nonnegative().optional(),
   weaponStats: z.unknown().optional(),
   armorStats: z.unknown().optional(),

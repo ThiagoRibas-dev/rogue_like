@@ -6,9 +6,9 @@
     "isFighterBonusFeat": false,
     "ruleOverrides": [
       {
-        "id": "ignore_cheap_material_components",
-        "ruleKey": "ignore_cheap_material_components",
-        "value": true
+        "id": "ignore_material_cost_gp_threshold",
+        "ruleKey": "ignore_material_cost_gp_threshold",
+        "value": 1
       }
     ]
   }

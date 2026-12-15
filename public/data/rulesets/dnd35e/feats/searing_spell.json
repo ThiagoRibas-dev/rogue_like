@@ -1,0 +1,18 @@
+{
+  "searing_spell": {
+    "id": "searing_spell",
+    "name": "Searing Spell",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "A searing fire spell ignores fire resistance and deals half damage even against creatures with fire immunity (+1 spell slot).",
+    "isFighterBonusFeat": false,
+    "metamagicDescriptor": {
+      "slotLevelAdjustment": 1,
+      "damageConversion": {
+        "bypassEnergyResistance": true,
+        "halfDamageAgainstImmunity": true,
+        "requiredSourceDamageTypes": ["fire"]
+      }
+    }
+  }
+}

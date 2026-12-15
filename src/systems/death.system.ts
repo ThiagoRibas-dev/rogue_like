@@ -403,11 +403,16 @@ export function processDeathSystem(state: GameState): GameState {
         if (activeRuleset.onEntityDied) {
           nextState = activeRuleset.onEntityDied(nextState, entityId, pos.x, pos.y, deathComp.killerId);
         }
+        const willArchive = shouldArchiveDeceasedActor(nextState, entityId, deathDisposition);
         if (deathDisposition.spawnsCorpse) {
-          const corpseResult = spawnCorpseForSlainEntity(nextState, entityId, pos.x, pos.y);
+          const corpseResult = spawnCorpseForSlainEntity(nextState, entityId, pos.x, pos.y, {
+            isArchivedNotable: willArchive
+          });
           nextState = corpseResult.state;
           corpseEntityId = corpseResult.corpseEntityId;
         }
+      } else {
+        // Defer archival check below using deathDisposition
       }
 
       // Emit SchemeNodeDisrupted if the dead entity was a minion
