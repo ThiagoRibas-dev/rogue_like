@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { INVARIANT_CONDITION_RULE_VALUES } from '../../../../types/components/actor_components.types.ts';
 import { DeityDefinitionSchema } from '../../../../types/campaign/social.ts';
 import {
   ContentSourceOriginSchema,
@@ -15,6 +16,45 @@ import {
 import { DnD35SpellSchoolSchema, PrerequisiteNodeSchema } from './prerequisite_schema.types.ts';
 
 export { PrerequisiteNodeSchema };
+
+/** Canonical Zod enum for supported invariant rules evaluated by engine & system validator. */
+export const DnD35InvariantConditionRuleSchema = z.enum(INVARIANT_CONDITION_RULE_VALUES);
+export type DnD35InvariantConditionRule = z.infer<typeof DnD35InvariantConditionRuleSchema>;
+
+/** Canonical Zod schema for D&D 3.5e bonus types usable in declarative modifiers. */
+export const DnD35BonusTypeSchema = z.enum([
+  'alchemical',
+  'armor',
+  'armor_enhancement',
+  'base',
+  'circumstance',
+  'competence',
+  'cover',
+  'deflection',
+  'dodge',
+  'enhancement',
+  'exalted',
+  'form_override',
+  'haste',
+  'inherent',
+  'insight',
+  'luck',
+  'morale',
+  'natural_armor',
+  'natural_armor_enhancement',
+  'perfection',
+  'profane',
+  'racial',
+  'resistance',
+  'sacred',
+  'shield',
+  'shield_enhancement',
+  'size',
+  'size_step',
+  'threat_expansion',
+  'untyped'
+]);
+export type DnD35BonusType = z.infer<typeof DnD35BonusTypeSchema>;
 
 /** Composable target categories selectable by spells, effect units, and activated abilities. */
 export const DnD35TargetCategorySchema = z.enum([
@@ -105,6 +145,16 @@ export const DnD35ModifierValueFormulaSchema = z.discriminatedUnion('kind', [
     receptacleId: z.string(),
     multiplier: z.number().default(1),
     flatOffset: z.number().default(0)
+  }),
+  z.object({
+    kind: z.literal('feat_count'),
+    featCategory: z.string().optional(),
+    tagsAny: z.array(z.string()).optional(),
+    tagsAll: z.array(z.string()).optional(),
+    multiplier: z.number().default(1),
+    flatOffset: z.number().default(0),
+    maxCap: z.number().optional(),
+    perLevelCap: z.boolean().optional()
   })
 ]);
 export type DnD35ModifierValueFormula = z.infer<typeof DnD35ModifierValueFormulaSchema>;
@@ -119,46 +169,17 @@ export const DnD35DeclarativeModifierSchema = z.object({
   sameSourceStackKey: z.string().optional(),
   stackWithSameTypeGroup: z.string().optional(),
   targetPoolTag: z.string().optional(),
-  type: z.enum([
-    'alchemical',
-    'armor',
-    'armor_enhancement',
-    'base',
-    'circumstance',
-    'competence',
-    'cover',
-    'deflection',
-    'dodge',
-    'enhancement',
-    'exalted',
-    'form_override',
-    'haste',
-    'inherent',
-    'insight',
-    'luck',
-    'morale',
-    'natural_armor',
-    'natural_armor_enhancement',
-    'perfection',
-    'profane',
-    'racial',
-    'resistance',
-    'sacred',
-    'shield',
-    'shield_enhancement',
-    'size',
-    'size_step',
-    'threat_expansion',
-    'untyped'
-  ]),
+  type: DnD35BonusTypeSchema,
+  bonusTypeByAlignment: z
+    .object({
+      evil: DnD35BonusTypeSchema.default('profane'),
+      other: DnD35BonusTypeSchema.default('sacred')
+    })
+    .optional(),
   effectTags: z.array(z.string()).optional(),
   condition: DnD35ModifierTagConditionSchema.optional()
 });
 export type DnD35DeclarativeModifier = z.infer<typeof DnD35DeclarativeModifierSchema>;
-
-/** Zod schema for canonical D&D 3.5e bonus types usable in declarative modifiers. */
-export const DnD35BonusTypeSchema = DnD35DeclarativeModifierSchema.shape.type;
-export type DnD35BonusType = z.infer<typeof DnD35BonusTypeSchema>;
 
 /** Zod schema for a declarative Rule Override entry inside an Effect Bundle. */
 export const DnD35RuleOverrideEntrySchema = z.object({
@@ -252,7 +273,8 @@ export const DnD35ActivatedAbilityDescriptorSchema = z.object({
       maxCapRule: z.enum(['bab', 'fixed_5', 'class_level']),
       attackDeltaPerPoint: z.number().default(0),
       damageDeltaPerPoint: z.number().default(0),
-      acDeltaPerPoint: z.number().default(0)
+      acDeltaPerPoint: z.number().default(0),
+      twoHandedMultiplier: z.number().positive().optional()
     })
     .optional(),
   chargeCost: z.number().int().positive().optional(),
@@ -333,8 +355,18 @@ export type DnD35ChannelSpellProfile = z.infer<typeof DnD35ChannelSpellProfileSc
 export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('turn_or_rebuke_undead'),
+    mode: z.enum(['turn', 'rebuke', 'by_alignment']).default('by_alignment'),
     isGreaterTurning: z.boolean().default(false),
-    rangeFt: z.number().int().positive().default(60)
+    rangeFt: z.number().int().positive().default(60),
+    levelSourceId: z.string().default('turn_undead_effective_level'),
+    targetCondition: DnD35ModifierTagConditionSchema.optional(),
+    turningDamageDice: z.string().default('2d6'),
+    destroyHdDivisor: z.number().int().positive().default(2),
+    turnResistanceStat: z.string().default('turn_resistance'),
+    turnedStatusId: z.string().default('turned'),
+    rebukedStatusId: z.string().default('rebuked'),
+    commandedStatusId: z.string().default('commanded'),
+    controlPoolKey: z.string().default('commanded_undead')
   }),
   z.object({
     kind: z.literal('aoe_damage_burst'),
@@ -361,12 +393,17 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     durationRounds: z.number().int().positive().default(1),
     effectTags: z.array(z.string()).default([]),
     modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
-    includeSelf: z.boolean().default(false)
+    includeSelf: z.boolean().default(false),
+    targetCondition: DnD35ModifierTagConditionSchema.optional(),
+    performanceTag: z.string().optional(),
+    isMindAffecting: z.boolean().default(false),
+    extraSelfStatusesByTag: z.record(z.string(), z.string()).optional()
   }),
   z.object({
     kind: z.literal('self_heal'),
-    healFormula: z.enum(['character_level', 'level_times_ability_mod', 'class_level']),
-    abilityId: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional()
+    healFormula: z.enum(['character_level', 'level_times_ability_mod', 'class_level', 'ability_modifier_min_one']),
+    abilityId: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    healingSourceKind: z.enum(['pool', 'maneuver']).default('pool')
   }),
   z.object({
     kind: z.literal('arm_smite'),
@@ -413,8 +450,19 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     kind: z.literal('status_buff'),
     statusId: z.string(),
     durationRounds: z.number().int().positive().default(5),
+    abilityDurationStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    minDurationRounds: z.number().int().positive().optional(),
     modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
     ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
+    grantedTags: z.array(z.string()).default([]),
+    targetMode: z.enum(['self', 'chosen_ally', 'self_or_chosen_ally']).default('self'),
+    rangeFt: z.number().int().positive().default(30),
+    bonusTypeByAlignment: z
+      .object({
+        evil: DnD35BonusTypeSchema.default('profane'),
+        other: DnD35BonusTypeSchema.default('sacred')
+      })
+      .optional(),
     alternatePoolTag: z.string().optional(),
     alternatePoolCost: z.number().int().positive().optional()
   }),
@@ -429,7 +477,96 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     alternatePoolCost: z.number().int().positive().default(1)
   }),
   z.object({
-    kind: z.literal('failed_save_reroll')
+    kind: z.literal('roll_reroll'),
+    eligibleRollKinds: z
+      .array(
+        z.enum([
+          'save',
+          'attack',
+          'skill',
+          'ability_check',
+          'damage',
+          'power_damage',
+          'manifester_level_check',
+          'caster_level_check'
+        ])
+      )
+      .default(['save']),
+    triggerCondition: z
+      .object({
+        onFailureOnly: z.boolean().default(true),
+        belowExpectedAverage: z.boolean().optional(),
+        naturalRollMax: z.number().int().positive().optional(),
+        naturalRollMin: z.number().int().positive().optional(),
+        saveTypes: z.array(z.enum(['fort', 'ref', 'will'])).optional(),
+        effectTagsAny: z.array(z.string()).optional()
+      })
+      .default({ onFailureOnly: true }),
+    resolutionMode: z.enum(['accept_second', 'take_higher', 'take_lower']).default('accept_second'),
+    costPerUse: z.number().int().positive().default(1),
+    actionCost: z.enum(['none', 'free', 'immediate', 'swift']).default('free'),
+    bonusDelta: z.number().int().default(0),
+    bonusType: DnD35BonusTypeSchema.default('luck'),
+    label: z.string().optional()
+  }),
+  z.object({
+    kind: z.literal('arm_declared_roll_bonus'),
+    statusId: z.string(),
+    durationRounds: z.number().int().positive().default(10),
+    eligibleRollKinds: z
+      .array(
+        z.enum([
+          'save',
+          'attack',
+          'skill',
+          'ability_check',
+          'damage',
+          'power_damage',
+          'manifester_level_check',
+          'caster_level_check'
+        ])
+      )
+      .min(1),
+    bonusValue: z.number().int(),
+    valueFormula: DnD35ModifierValueFormulaSchema.optional(),
+    bonusType: DnD35BonusTypeSchema.default('luck'),
+    requiresConductPredicate: z.enum(['exalted', 'good', 'lawful']).optional(),
+    requiredSelfTagsAll: z.array(z.string()).optional(),
+    targetMode: z.enum(['self', 'chosen_ally', 'self_or_chosen_ally']).default('self'),
+    rangeFt: z.number().int().positive().default(30)
+  }),
+  z.object({
+    kind: z.literal('wild_shape'),
+    levelSourceId: z.string().default('wild_shape_level'),
+    formDurationHoursPerLevel: z.number().positive().default(1),
+    healPerRestoredHd: z.number().int().nonnegative().default(1),
+    allowedCreatureTypes: z.array(z.string()).default(['animal'])
+  }),
+  z.object({
+    kind: z.literal('animate_corpse_zone'),
+    rangeFt: z.number().int().positive().default(60),
+    levelSourceId: z.string().default('turn_undead_effective_level'),
+    alternatePoolTag: z.string().optional(),
+    alternatePoolCost: z.number().int().positive().default(1),
+    maxHdMultiplier: z.number().int().positive().default(2),
+    recentCorpseThresholdDays: z.number().positive().default(1),
+    recentTemplateId: z.string().default('zombie'),
+    agedTemplateId: z.string().default('skeleton'),
+    controlPoolKey: z.string().default('commanded_undead'),
+    durationRounds: z.number().int().positive().default(10)
+  }),
+  z.object({
+    kind: z.literal('reserve_save_or_condition'),
+    rangeFt: z.number().int().positive().default(30),
+    requiredReserveFormula: DnD35ModifierValueFormulaSchema,
+    minSpellLevel: z.number().int().min(1).max(9).default(1),
+    saveType: z.enum(['fort', 'ref', 'will']).default('will'),
+    saveDcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    statusId: z.string(),
+    durationRounds: z.number().int().positive().default(1),
+    targetCondition: DnD35ModifierTagConditionSchema.optional(),
+    modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+    grantedTags: z.array(z.string()).default([])
   }),
   z.object({
     kind: z.literal('immediate_self_status'),
@@ -491,7 +628,7 @@ export const DnD35ResourcePoolDescriptorSchema = z.object({
   perClassLevel: z.number().nonnegative().optional(),
   maxByClassLevel: z.record(z.string(), z.number().int().nonnegative()).optional(),
   abilityModStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
-  refreshCycle: z.enum(['round', 'encounter', 'short_rest', 'rest_8h', 'on_level_up']).default('rest_8h'),
+  refreshCycle: z.enum(['round', 'encounter', 'short_rest', 'rest_8h', 'daily', 'on_level_up']).default('rest_8h'),
   actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).optional(),
   icon: z.string().optional(),
   poolTags: z.array(z.string()).default([]),
@@ -691,6 +828,68 @@ export const DnD35TeamworkBenefitDescriptorSchema = z.object({
 });
 export type DnD35TeamworkBenefitDescriptor = z.infer<typeof DnD35TeamworkBenefitDescriptorSchema>;
 
+/** Declarative pool action-cost override (e.g., Quicken Turning, Rapid Inspiration). */
+export const DnD35PoolActionCostOverrideSchema = z.object({
+  id: z.string(),
+  targetPoolTagsAny: z.array(z.string()).default([]),
+  targetPoolActionKindsAny: z.array(z.string()).default([]),
+  overrideActionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']),
+  maxUsesPerRound: z.number().int().positive().optional(),
+  requiredSelfTagsAll: z.array(z.string()).optional()
+});
+export type DnD35PoolActionCostOverride = z.infer<typeof DnD35PoolActionCostOverrideSchema>;
+
+/** Declarative performance eligibility override (e.g., Requiem affecting undead despite mind-affecting immunity). */
+export const DnD35PerformanceEligibilityOverrideSchema = z.object({
+  id: z.string(),
+  performanceTag: z.string().optional(),
+  allowTargetTagsAny: z.array(z.string()).min(1),
+  bypassMindAffectingImmunity: z.boolean().default(true)
+});
+export type DnD35PerformanceEligibilityOverride = z.infer<typeof DnD35PerformanceEligibilityOverrideSchema>;
+
+/** Declarative performance duration modifier (e.g., Requiem 0.5x undead duration, Lingering Song +5 rounds). */
+export const DnD35PerformanceDurationModifierSchema = z.object({
+  id: z.string(),
+  performanceTag: z.string().optional(),
+  targetTagsAny: z.array(z.string()).default([]),
+  durationMultiplier: z.number().positive().default(1),
+  bonusRounds: z.number().int().default(0),
+  minDurationRounds: z.number().int().positive().default(1)
+});
+export type DnD35PerformanceDurationModifier = z.infer<typeof DnD35PerformanceDurationModifierSchema>;
+
+/** Declarative Meta-SLA feat descriptor (e.g., Quicken/Empower/Purify Spell-Like Ability). */
+export const DnD35MetaSlaDescriptorSchema = z.object({
+  id: z.string(),
+  usesPerDayPerAbility: z.number().int().positive().default(3),
+  effectiveLevelBump: z.number().int().nonnegative().default(2),
+  maxHalfClCap: z.boolean().default(true),
+  metamagicActionOverride: z.enum(['swift', 'full_round']).optional(),
+  damageMultiplier: z.number().positive().optional(),
+  alignmentDamageProfile: z
+    .object({
+      good: z.object({ multiplier: z.number().min(0) }).optional(),
+      neutral: z.object({ multiplier: z.number().min(0) }).optional(),
+      evil: z.object({ multiplier: z.number().min(0) }).optional()
+    })
+    .optional()
+});
+export type DnD35MetaSlaDescriptor = z.infer<typeof DnD35MetaSlaDescriptorSchema>;
+
+/** Declarative cross-feat adjustment to an existing Tactical Variable Dial (e.g., Quickstaff on Combat Expertise). */
+export const DnD35VariableDialAdjustmentSchema = z.object({
+  id: z.string(),
+  targetAbilityId: z.string(),
+  minDialPoints: z.number().int().nonnegative().default(1),
+  activationCondition: DnD35ModifierTagConditionSchema.optional(),
+  extraAcDelta: z.number().int().default(0),
+  extraDamageDelta: z.number().int().default(0),
+  extraAttackDelta: z.number().int().default(0),
+  maxCapBonus: z.number().int().nonnegative().default(0)
+});
+export type DnD35VariableDialAdjustment = z.infer<typeof DnD35VariableDialAdjustmentSchema>;
+
 /**
  * Universal Zod schema for a named, atomic Effect Bundle (`DnD35EffectBundleSchema`).
  * Reusable across Feats, Class Features, ACFs, Domain Granted Powers, Racial Traits,
@@ -715,6 +914,7 @@ export const DnD35EffectBundleSchema = z.object({
   mountModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
   grantedTags: z.array(z.string()).default([]),
+  grantedLanguages: z.array(z.string()).default([]),
   grantedFeats: z.array(z.string()).default([]),
   virtualFeatGrants: z.array(DnD35FeatGrantDescriptorSchema).default([]),
   bonusFeatPool: z.array(z.string()).optional(),
@@ -723,6 +923,7 @@ export const DnD35EffectBundleSchema = z.object({
   immunities: z.array(z.string()).default([]),
   vulnerabilities: z.array(z.string()).default([]),
   energyResistances: z.record(z.string(), z.number().int().nonnegative()).default({}),
+  energyAbsorption: z.record(z.string(), z.number().int().nonnegative()).default({}),
   damageReduction: DnD35DamageReductionSchema.optional(),
   spellResistance: z.number().int().nonnegative().optional(),
   activatedAbilities: z.array(DnD35ActivatedAbilityDescriptorSchema).default([]),
@@ -735,7 +936,10 @@ export const DnD35EffectBundleSchema = z.object({
   handleAnimalTargetOverride: DnD35HandleAnimalTargetOverrideSchema.optional(),
   teamworkBenefit: DnD35TeamworkBenefitDescriptorSchema.optional(),
   smiteProfile: DnD35SmiteProfileSchema.optional(),
-  resourcePool: DnD35ResourcePoolDescriptorSchema.optional()
+  resourcePool: DnD35ResourcePoolDescriptorSchema.optional(),
+  poolActionCostOverrides: z.array(DnD35PoolActionCostOverrideSchema).default([]),
+  performanceEligibilityOverrides: z.array(DnD35PerformanceEligibilityOverrideSchema).default([]),
+  performanceDurationModifiers: z.array(DnD35PerformanceDurationModifierSchema).default([])
 });
 export type DnD35EffectBundle = z.infer<typeof DnD35EffectBundleSchema>;
 
@@ -744,7 +948,8 @@ export const DnD35ScalingPoolContributionSchema = z.object({
   poolId: z.string(),
   multiplier: z.number().default(1),
   offset: z.number().default(0),
-  minClassLevel: z.number().int().positive().default(1)
+  minClassLevel: z.number().int().positive().default(1),
+  capByCharacterLevel: z.boolean().optional()
 });
 export type DnD35ScalingPoolContribution = z.infer<typeof DnD35ScalingPoolContributionSchema>;
 
@@ -765,6 +970,14 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
   grantedTags: z.array(z.string()).default([]),
+  grantedLanguages: z.array(z.string()).default([]),
+  ageCategoryProjection: z
+    .object({
+      formula: z.enum(['half_class_level', 'class_level']).default('half_class_level'),
+      bonusTierOffset: z.number().int().default(0),
+      rankToAgeCategoryId: z.record(z.string(), z.string())
+    })
+    .optional(),
   grantedFeats: z.array(z.string()).default([]),
   virtualFeatGrants: z.array(DnD35FeatGrantDescriptorSchema).default([]),
   activatedAbilities: z.array(DnD35ActivatedAbilityDescriptorSchema).default([]),
@@ -817,32 +1030,24 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   invariantProfile: z
     .object({
       trackId: z.string(),
-      watchedRules: z.array(
-        z.enum([
-          'no_magic_or_masterwork_gear',
-          'no_armor_or_shield',
-          'no_metal_armor_or_shield',
-          'no_weapon_use',
-          'alignment_must_match_allowed',
-          'deity_alignment_within_one_step',
-          'deity_not_anathema',
-          'no_evil_association',
-          'no_dishonorable_or_evil_acts',
-          'no_nature_desecration',
-          'no_lethal_harm_on_humanoids_or_helpless',
-          'no_lethal_harm_on_living',
-          'no_abandoning_allies'
-        ])
-      ),
+      watchedRules: z.array(DnD35InvariantConditionRuleSchema),
       atoneable: z.boolean().default(true),
       requiresAtonement: z.boolean().optional(),
       gearViolationCooldownHours: z.number().nonnegative().optional(),
       allowedAlignments: z.array(z.string()).optional(),
+      requiredSubordinateAlignments: z.array(z.string()).optional(),
+      subordinateRoles: z.array(z.string()).optional(),
+      subordinateTags: z.array(z.string()).optional(),
+      blocksClassProgressionId: z.string().optional(),
+      forfeitCompanionTags: z.array(z.string()).optional(),
+      temporaryScopeRules: z.array(DnD35InvariantConditionRuleSchema).optional(),
+      fullScopeRules: z.array(DnD35InvariantConditionRuleSchema).optional(),
       forbiddenDeedTags: z.array(z.string()).optional(),
       forbiddenEffectTags: z.array(z.string()).optional(),
       suppressCastingClassId: z.string().optional(),
       suppressFeatureClassId: z.string().optional(),
       suppressFeatureCategories: z.array(z.enum(['ex', 'su', 'sp'])).optional(),
+      fullScopeSuppressFeatureCategories: z.array(z.enum(['ex', 'su', 'sp'])).optional(),
       suppressDomains: z.boolean().optional(),
       onBreakApplyStatusId: z.string().optional(),
       breakDurationTurns: z.number().int().positive().optional()

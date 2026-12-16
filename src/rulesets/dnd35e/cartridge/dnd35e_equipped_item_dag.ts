@@ -30,9 +30,19 @@ export interface EquippedItemDAGContributions {
   readonly grantedTags: ReadonlyArray<string>;
   readonly ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry>;
   readonly immunities: ReadonlyArray<string>;
+  readonly energyResistances: Readonly<Record<string, number>>;
+  readonly energyAbsorption: Readonly<Record<string, number>>;
   readonly maxDexBonusCap: number | undefined;
   readonly armorCheckPenalty: number;
   readonly hasStructuredArmorOrShield: boolean;
+}
+
+function mergeMaxEnergyRecord(target: Record<string, number>, src: Readonly<Record<string, number>>): void {
+  for (const [elem, val] of Object.entries(src)) {
+    if (val > (target[elem] ?? 0)) {
+      target[elem] = val;
+    }
+  }
 }
 
 /** Target stats emitted by weapon effect bundles or enhancements that must be scoped to that specific weapon. */
@@ -94,6 +104,8 @@ export function collectEquippedItemDAGContributions(
       grantedTags: [],
       ruleOverrides: [],
       immunities: [],
+      energyResistances: {},
+      energyAbsorption: {},
       maxDexBonusCap: undefined,
       armorCheckPenalty: 0,
       hasStructuredArmorOrShield: false
@@ -104,6 +116,8 @@ export function collectEquippedItemDAGContributions(
   const grantedTags: string[] = [];
   const ruleOverrides: DnD35RuleOverrideEntry[] = [];
   const immunities: string[] = [];
+  const energyResistances: Record<string, number> = {};
+  const energyAbsorption: Record<string, number> = {};
   let maxDexBonusCap: number | undefined;
   let armorCheckPenalty = 0;
   let hasStructuredArmorOrShield = false;
@@ -246,6 +260,8 @@ export function collectEquippedItemDAGContributions(
       grantedTags.push(...evalRes.grantedTags);
       ruleOverrides.push(...evalRes.ruleOverrides);
       immunities.push(...evalRes.immunities);
+      mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
+      mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
     }
 
     if (itemComp.combinedEffects && itemComp.combinedEffects.length > 0) {
@@ -281,6 +297,8 @@ export function collectEquippedItemDAGContributions(
       grantedTags.push(...evalRes.grantedTags);
       ruleOverrides.push(...evalRes.ruleOverrides);
       immunities.push(...evalRes.immunities);
+      mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
+      mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
     }
 
     for (const overlay of itemComp.itemOverlays ?? []) {
@@ -311,6 +329,8 @@ export function collectEquippedItemDAGContributions(
         grantedTags.push(...evalRes.grantedTags);
         ruleOverrides.push(...evalRes.ruleOverrides);
         immunities.push(...evalRes.immunities);
+        mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
+        mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
       }
     }
 
@@ -327,6 +347,8 @@ export function collectEquippedItemDAGContributions(
         grantedTags.push(...evalRes.grantedTags);
         ruleOverrides.push(...evalRes.ruleOverrides);
         immunities.push(...evalRes.immunities);
+        mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
+        mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
       }
     }
   }
@@ -336,6 +358,8 @@ export function collectEquippedItemDAGContributions(
     grantedTags,
     ruleOverrides,
     immunities: Array.from(new Set(immunities)),
+    energyResistances,
+    energyAbsorption,
     maxDexBonusCap,
     armorCheckPenalty,
     hasStructuredArmorOrShield

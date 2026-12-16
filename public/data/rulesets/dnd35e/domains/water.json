@@ -33,7 +33,20 @@
         "poolId": "domain_turn_water",
         "maxBase": 3,
         "abilityModStat": "cha",
-        "refreshCycle": "rest_8h"
+        "refreshCycle": "rest_8h",
+        "actionCost": "standard",
+        "poolAction": {
+          "kind": "turn_or_rebuke_undead",
+          "mode": "turn",
+          "isGreaterTurning": false,
+          "rangeFt": 60,
+          "levelSourceId": "turn_undead_effective_level",
+          "targetCondition": {
+            "targetTagsAny": [
+              "subtype:fire"
+            ]
+          }
+        }
       }
     },
     "classSkillsAdded": [],
@@ -43,7 +56,20 @@
       "poolId": "domain_turn_water",
       "maxBase": 3,
       "abilityModStat": "cha",
-      "refreshCycle": "rest_8h"
+      "refreshCycle": "rest_8h",
+      "actionCost": "standard",
+      "poolAction": {
+        "kind": "turn_or_rebuke_undead",
+        "mode": "turn",
+        "isGreaterTurning": false,
+        "rangeFt": 60,
+        "levelSourceId": "turn_undead_effective_level",
+        "targetCondition": {
+          "targetTagsAny": [
+            "subtype:fire"
+          ]
+        }
+      }
     },
     "domainSpells": {
       "1": "obscuring_mist",

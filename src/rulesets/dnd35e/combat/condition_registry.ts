@@ -1,5 +1,9 @@
 import type { DnD35ConditionId, StatModifier } from '../types/dnd35e.types.ts';
-import { getLastLoadedDnD35SystemContent, type DnD35ConditionDefinition } from '../types/dnd35e_system.types.ts';
+import {
+  getLastLoadedDnD35SystemContent,
+  type DnD35ConditionDefinition,
+  type DnD35RuleOverrideEntry
+} from '../types/dnd35e_system.types.ts';
 
 /** Default condition penalty prefix for provenance paths. */
 const CONDITION_SOURCE_PREFIX = 'condition:';
@@ -102,6 +106,59 @@ export function buildConditionStatModifiers(
   }
 
   return modifiers;
+}
+
+/**
+ * Collects declarative `ruleOverrides` emitted by active conditions in `conditionEffects`.
+ *
+ * @param conditions Active `DnD35ConditionId` list.
+ * @param conditionRegistry Optional declarative `conditionEffects` registry override.
+ * @returns Array of active `DnD35RuleOverrideEntry` values.
+ */
+export function collectConditionRuleOverrides(
+  conditions: ReadonlyArray<DnD35ConditionId>,
+  conditionRegistry?: Readonly<Record<string, DnD35ConditionDefinition>>
+): ReadonlyArray<DnD35RuleOverrideEntry> {
+  const registry = resolveConditionRegistry(conditionRegistry);
+  const overrides: DnD35RuleOverrideEntry[] = [];
+  for (const condId of conditions) {
+    const def = registry[condId];
+    if (!def) continue;
+    overrides.push(...def.ruleOverrides);
+  }
+  return overrides;
+}
+
+/**
+ * Aggregates non-stacking ability score penalties (`abilityPenaltyGroup`) declared across active conditions.
+ *
+ * @param conditions Active `DnD35ConditionId` list.
+ * @param conditionRegistry Optional declarative `conditionEffects` registry override.
+ * @returns Total `{ strPenalty, dexPenalty }` respecting `abilityPenaltyGroup` non-stacking rules.
+ */
+export function collectConditionAbilityPenalties(
+  conditions: ReadonlyArray<DnD35ConditionId>,
+  conditionRegistry?: Readonly<Record<string, DnD35ConditionDefinition>>
+): { readonly strPenalty: number; readonly dexPenalty: number } {
+  const registry = resolveConditionRegistry(conditionRegistry);
+  const maxStrByGroup: Record<string, number> = {};
+  const maxDexByGroup: Record<string, number> = {};
+  for (const condId of conditions) {
+    const def = registry[condId];
+    if (!def?.abilityPenalties) continue;
+    const groupKey = def.abilityPenaltyGroup ?? condId;
+    if (def.abilityPenalties.str > 0) {
+      maxStrByGroup[groupKey] = Math.max(maxStrByGroup[groupKey] ?? 0, def.abilityPenalties.str);
+    }
+    if (def.abilityPenalties.dex > 0) {
+      maxDexByGroup[groupKey] = Math.max(maxDexByGroup[groupKey] ?? 0, def.abilityPenalties.dex);
+    }
+  }
+  let strPenalty = 0;
+  for (const val of Object.values(maxStrByGroup)) strPenalty += val;
+  let dexPenalty = 0;
+  for (const val of Object.values(maxDexByGroup)) dexPenalty += val;
+  return { strPenalty, dexPenalty };
 }
 
 /**

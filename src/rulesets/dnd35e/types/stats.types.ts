@@ -116,6 +116,16 @@ export type StatModifierValueFormula =
       readonly receptacleId: string;
       readonly multiplier?: number | undefined;
       readonly flatOffset?: number | undefined;
+    }
+  | {
+      readonly kind: 'feat_count';
+      readonly featCategory?: string | undefined;
+      readonly tagsAny?: ReadonlyArray<string> | undefined;
+      readonly tagsAll?: ReadonlyArray<string> | undefined;
+      readonly multiplier?: number | undefined;
+      readonly flatOffset?: number | undefined;
+      readonly maxCap?: number | undefined;
+      readonly perLevelCap?: boolean | undefined;
     };
 
 /**

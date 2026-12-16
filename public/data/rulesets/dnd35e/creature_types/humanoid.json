@@ -8,6 +8,7 @@
     "refCurve": "poor",
     "willCurve": "poor",
     "skillPointsPerLevel": 2,
+    "advancementCrDivisor": 3,
     "defaultTraits": [],
     "immunities": [],
     "hasConstitutionScore": true,

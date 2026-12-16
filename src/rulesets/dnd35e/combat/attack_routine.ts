@@ -29,7 +29,11 @@ import type {
   StatResolutionBreakdown
 } from '../types/dnd35e.types.ts';
 import { computeExpandedCritThreatMin, scaleWeaponDamageDice } from '../equipment_physics.ts';
-import { computeStrikeDoctrineDamageBonus, evaluateTacticalDoctrineModifiers } from './tactical_doctrine.ts';
+import {
+  computeStrikeDoctrineDamageBonus,
+  evaluateTacticalDoctrineModifiers,
+  type TacticalDialDescriptor
+} from './tactical_doctrine.ts';
 
 const WHIRLING_FRENZY_FALLBACK_ATK_PENALTY = -2;
 const DECISIVE_STRIKE_DAMAGE_MULTIPLIER = 2;
@@ -103,6 +107,7 @@ export function resolveActorAttackRoutine(params: {
   readonly ruleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
   readonly defaultNaturalReachFt?: number | undefined;
   readonly ephemeralWeapon?: DnD35EntityData['ephemeralWeapon'] | undefined;
+  readonly tacticalDials?: ReadonlyArray<TacticalDialDescriptor> | undefined;
 }): DnD35ResolvedAttackRoutine {
   const primary = params.resolvedWeapons.primaryWeapon;
   const offHands = params.resolvedWeapons.offHandWeapons;
@@ -122,7 +127,14 @@ export function resolveActorAttackRoutine(params: {
 
   let doctrineAtkPenalty = 0;
   if (params.doctrine) {
-    const doctrineEval = evaluateTacticalDoctrineModifiers(params.doctrine, params.totalBab, primary.handedness, 0);
+    const doctrineEval = evaluateTacticalDoctrineModifiers(
+      params.doctrine,
+      params.totalBab,
+      primary.handedness,
+      0,
+      params.tacticalDials,
+      params.selfTags
+    );
     doctrineAtkPenalty = doctrineEval.attackPenalty;
   }
 
@@ -318,7 +330,9 @@ export function resolveActorAttackRoutine(params: {
         params.totalBab,
         strikeHandedness,
         isNaturalOrUnarmed,
-        wpn.cannotTwoHandStr
+        wpn.cannotTwoHandStr,
+        params.tacticalDials,
+        params.selfTags
       );
       const wpnFinesseBonus =
         wpn.isFinesseEligible === true || wpn.handedness === 'light' || isNaturalOrUnarmed ? finesseDelta : 0;
@@ -411,7 +425,15 @@ export function resolveActorAttackRoutine(params: {
         : 'off_hand';
       const strDmg = computeHandednessStrDamage(dmgAbilityOverrideMod, strikeHandedness);
       const natEffectiveAbilityDelta = hasAtkOverride ? Math.max(finesseDelta, atkAbilityOverrideDelta) : finesseDelta;
-      const doctrineDmg = computeStrikeDoctrineDamageBonus(params.doctrine, params.totalBab, strikeHandedness, true);
+      const doctrineDmg = computeStrikeDoctrineDamageBonus(
+        params.doctrine,
+        params.totalBab,
+        strikeHandedness,
+        true,
+        undefined,
+        params.tacticalDials,
+        params.selfTags
+      );
       const baseCrit = natLimb?.critThreatMin ?? 20;
       const critMin =
         critThreatExpansionSteps > 0 ? computeExpandedCritThreatMin(baseCrit, critThreatExpansionSteps) : baseCrit;

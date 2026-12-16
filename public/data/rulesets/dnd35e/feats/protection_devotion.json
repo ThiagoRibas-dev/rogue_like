@@ -1,0 +1,68 @@
+{
+  "protection_devotion": {
+    "id": "protection_devotion",
+    "name": "Protection Devotion",
+    "sourceOrigin": "non_srd",
+    "featCategory": "domain",
+    "devotionForDomainId": "protection",
+    "description": "Once per day per feat copy (or spend 3 Turn/Rebuke attempts) as an immediate action, grant yourself and allies within 30 ft a sacred (or profane if evil) bonus to AC (+2, scaling +1 per 4 levels up to +7) for 10 rounds. May be taken multiple times; uses stack (Complete Champion p. 61).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "effectBundle": {
+      "bundleId": "feat_protection_devotion",
+      "name": "Protection Devotion",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat_category:domain_devotion"
+      ],
+      "resourcePool": {
+        "poolId": "protection_devotion",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "immediate",
+        "fuelPoolTag": "pool:turn_undead_equivalent",
+        "fuelPoolCost": 3,
+        "poolTags": [
+          "pool:domain_devotion"
+        ],
+        "poolAction": {
+          "kind": "aoe_ally_buff",
+          "rangeFt": 30,
+          "statusId": "protection_devotion_active",
+          "durationRounds": 10,
+          "includeSelf": true,
+          "effectTags": [
+            "devotion:protection"
+          ],
+          "modifiers": [
+            {
+              "id": "protection_devotion_ac",
+              "target": "ac",
+              "value": 2,
+              "valueFormula": {
+                "kind": "level_matrix",
+                "source": "character_level",
+                "valuesByLevel": {
+                  "1": 2, "2": 2, "3": 2, "4": 3,
+                  "5": 3, "6": 3, "7": 3, "8": 4,
+                  "9": 4, "10": 4, "11": 4, "12": 5,
+                  "13": 5, "14": 5, "15": 5, "16": 6,
+                  "17": 6, "18": 6, "19": 6, "20": 7
+                },
+                "defaultValue": 2
+              },
+              "type": "sacred",
+              "bonusTypeByAlignment": {
+                "evil": "profane",
+                "other": "sacred"
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

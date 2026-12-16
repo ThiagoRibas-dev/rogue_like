@@ -546,7 +546,8 @@ export const DEED_TAG = {
   Torture: 'act:torture',
   Slavery: 'act:slavery',
   Betrayal: 'act:betrayal',
-  Apostasy: 'act:apostasy'
+  Apostasy: 'act:apostasy',
+  AbandonAlly: 'act:abandon_ally'
 } as const;
 
 /** Standing thresholds classifying qualitative diegetic standing tiers for `DialogueContextFactBag`. */

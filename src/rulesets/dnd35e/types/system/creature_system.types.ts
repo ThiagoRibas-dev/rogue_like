@@ -83,6 +83,16 @@ export const DnD35TemplateHdMatrixEntrySchema = z.object({
 });
 export type DnD35TemplateHdMatrixEntry = z.infer<typeof DnD35TemplateHdMatrixEntrySchema>;
 
+/** Zod schema for a Spell-Like Ability (SLA) unlock entry on a race, RHD tier, or template. */
+export const DnD35SlaUnlockEntrySchema = z.object({
+  spellId: z.string(),
+  usesPerDay: z.number().int().positive(),
+  casterLevel: z.number().int().positive().optional(),
+  casterLevelFormula: z.enum(['fixed', 'total_hd', 'class_level', 'racial_hd']).optional(),
+  scalingAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).default('cha')
+});
+export type DnD35SlaUnlockEntry = z.infer<typeof DnD35SlaUnlockEntrySchema>;
+
 /** Zod schema for an inherited or acquired template definition (`templates.json`). */
 export const DnD35TemplateSchema = z.object({
   templateId: z.string(),
@@ -90,6 +100,18 @@ export const DnD35TemplateSchema = z.object({
   sourceOrigin: ContentSourceOriginSchema.default('srd'),
   kind: z.enum(['inherited', 'acquired']),
   targetCreatureTypes: z.array(z.string()).optional(),
+  excludedCreatureTypes: z.array(z.string()).optional(),
+  requiredSubtypes: z.array(z.string()).optional(),
+  excludedSubtypes: z.array(z.string()).optional(),
+  minHitDice: z.number().int().positive().optional(),
+  maxHitDice: z.number().int().positive().optional(),
+  requiredEnvironmentTags: z.array(z.string()).optional(),
+  requiredTemplateIds: z.array(z.string()).optional(),
+  excludedTemplateIds: z.array(z.string()).optional(),
+  requiredSelfTagsAll: z.array(z.string()).optional(),
+  requiredSelfTagsNone: z.array(z.string()).optional(),
+  requireLiving: z.boolean().optional(),
+  requireCorporeal: z.boolean().optional(),
   allowedAlignments: z.array(DnD35AlignmentSchema).optional(),
   prerequisites: PrerequisiteNodeSchema.optional(),
   resultCreatureType: z.string().optional(),
@@ -136,6 +158,7 @@ export const DnD35TemplateSchema = z.object({
   powerResistanceBonus: z.number().int().nonnegative().optional(),
   powerPointsBonus: z.number().int().nonnegative().default(0),
   plaUnlocksByHd: z.record(z.string(), z.array(DnD35PlaUnlockEntrySchema)).default({}),
+  slaUnlocksByHd: z.record(z.string(), z.array(DnD35SlaUnlockEntrySchema)).default({}),
   grantedFeats: z.array(z.string()).default([]),
   grantedTags: z.array(z.string()).default([]),
   grantedNaturalWeapons: z.array(NaturalWeaponDescriptorSchema).optional(),
@@ -339,18 +362,7 @@ export const DnD35RaceDefinitionSchema = z.object({
   powerResistance: z.number().int().nonnegative().optional(),
   powerPointsBonus: z.number().int().nonnegative().default(0),
   plaUnlocksByHd: z.record(z.string(), z.array(DnD35PlaUnlockEntrySchema)).default({}),
-  slaUnlocksByTier: z
-    .record(
-      z.string(),
-      z.array(
-        z.object({
-          spellId: z.string(),
-          usesPerDay: z.number().int().positive(),
-          casterLevel: z.number().int().positive().optional()
-        })
-      )
-    )
-    .default({}),
+  slaUnlocksByTier: z.record(z.string(), z.array(DnD35SlaUnlockEntrySchema)).default({}),
   damageReduction: DnD35DamageReductionSchema.optional(),
   energyResistances: z.record(z.string(), z.number().int().nonnegative()).default({}),
   immunities: z.array(z.string()).default([]),
@@ -433,7 +445,17 @@ export const DnD35CreatureTypeEngineSchema = z.object({
     })
     .default({}),
   traitBundles: z.array(DnD35EffectBundleSchema).default([]),
-  constructBonusHpBySize: z.record(SizeCategorySchema, z.number().int().nonnegative()).optional()
+  constructBonusHpBySize: z.record(SizeCategorySchema, z.number().int().nonnegative()).optional(),
+  /** Number of additional Racial Hit Dice equal to +1 CR when advancing a creature of this type (SRD Monster Manual Ch. 4: 2 for Dragon/Outsider, 3 for others). */
+  advancementCrDivisor: z.number().int().positive().default(3),
+  /** Optional non-vocal communication channel ID understood across species of this creature type (e.g. `'animal_speech'`, `'plant_speech'`, `'vermin_speech'`, `'ooze_speech'`). */
+  nonVocalSpeechChannel: z.string().min(1).optional(),
+  /** When true, creatures of this type still require their non-vocal speech channel or magic even if INT >= 3 (e.g. Animal, Plant). */
+  nonVocalEvenWhenIntelligent: z.boolean().default(false),
+  /** Optional display label fallback for magic enabling speech with this creature type (e.g. `'Speak with Dead'`, `'Speak with Vermin'`). */
+  speechMagicFallbackLabel: z.string().min(1).optional(),
+  /** When true, mindless instances of this creature type require dead-commune magic (`lang:speak_creature_type:<typeId>`) to communicate. */
+  requiresDeadCommuneWhenMindless: z.boolean().default(false)
 });
 export type DnD35CreatureTypeEngine = z.infer<typeof DnD35CreatureTypeEngineSchema>;
 

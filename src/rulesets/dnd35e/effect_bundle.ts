@@ -25,6 +25,8 @@ export interface EvaluatedEffectBundleResult {
   readonly classSkillsAdded: ReadonlyArray<string>;
   readonly immunities: ReadonlyArray<string>;
   readonly vulnerabilities: ReadonlyArray<string>;
+  readonly energyResistances: Readonly<Record<string, number>>;
+  readonly energyAbsorption: Readonly<Record<string, number>>;
   readonly activatedAbilities: ReadonlyArray<DnD35ActivatedAbilityDescriptor>;
 }
 
@@ -91,6 +93,8 @@ export function evaluateEffectBundle(
       classSkillsAdded: [],
       immunities: [],
       vulnerabilities: [],
+      energyResistances: {},
+      energyAbsorption: {},
       activatedAbilities: []
     };
   }
@@ -145,6 +149,8 @@ export function evaluateEffectBundle(
     classSkillsAdded: bundle.classSkillsAdded,
     immunities: bundle.immunities,
     vulnerabilities: bundle.vulnerabilities,
+    energyResistances: bundle.energyResistances ?? {},
+    energyAbsorption: bundle.energyAbsorption ?? {},
     activatedAbilities: bundle.activatedAbilities
   };
 }
@@ -196,9 +202,14 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
     immunities: [],
     vulnerabilities: [],
     energyResistances: {},
+    energyAbsorption: {},
     activatedAbilities: featDef.activatedAbilities ?? [],
     specialAttacks: featDef.specialAttacks ?? [],
-    weaponStrikeRiders: featDef.weaponStrikeRiders ?? []
+    weaponStrikeRiders: featDef.weaponStrikeRiders ?? [],
+    grantedLanguages: [],
+    poolActionCostOverrides: [],
+    performanceEligibilityOverrides: [],
+    performanceDurationModifiers: []
   };
 
   if (!targetId) {

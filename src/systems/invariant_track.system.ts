@@ -85,11 +85,20 @@ export function markInvariantTrackViolated(
   entityId: EntityId,
   trackId: string,
   reason: string,
-  options?: { readonly requiresAtonement?: boolean | undefined }
+  options?: {
+    readonly requiresAtonement?: boolean | undefined;
+    readonly violationScope?: 'temporary' | 'full' | undefined;
+  }
 ): { readonly state: GameState; readonly newlyViolated: boolean } {
   const existing = getComponent(state, entityId, ComponentType.InvariantTrack) as InvariantTrackComponent | undefined;
   const target = existing?.tracks.find((t) => t.trackId === trackId);
-  if (!existing || !target || target.status === 'violated') {
+  const requestedScope = options?.violationScope ?? 'full';
+  const isEscalatingTemporaryToFull =
+    target !== undefined &&
+    target.status === 'violated' &&
+    target.violationScope === 'temporary' &&
+    requestedScope === 'full';
+  if (!existing || !target || (target.status === 'violated' && !isEscalatingTemporaryToFull)) {
     return { state, newlyViolated: false };
   }
 
@@ -100,6 +109,7 @@ export function markInvariantTrackViolated(
       return {
         ...rest,
         status: 'violated' as const,
+        violationScope: requestedScope,
         requiresAtonement: true,
         violatedAtTurn: state.globalTurn,
         violationReason: reason
@@ -108,6 +118,7 @@ export function markInvariantTrackViolated(
     return {
       ...t,
       status: 'violated' as const,
+      violationScope: requestedScope,
       violatedAtTurn: state.globalTurn,
       violationReason: reason
     };
@@ -170,7 +181,7 @@ export function atoneInvariantTrack(
 
   const nextTracks = existing.tracks.map((t) => {
     if (t.trackId !== trackId) return t;
-    const { violatedAtTurn: _vt, violationReason: _vr, lockedUntilTurn: _lu, ...rest } = t;
+    const { violatedAtTurn: _vt, violationReason: _vr, violationScope: _vs, lockedUntilTurn: _lu, ...rest } = t;
     return {
       ...rest,
       status: 'active' as const,
@@ -200,7 +211,9 @@ export function atoneInvariantTrack(
  * @returns Updated GameState with any newly breached invariant tracks marked `'violated'`.
  */
 export function evaluateDeedAgainstInvariantTracks(state: GameState, deed: DeedEvaluationPayload): GameState {
-  const activeTracks = getActorInvariantTracks(state, deed.actorId).filter((t) => t.status === 'active');
+  const activeTracks = getActorInvariantTracks(state, deed.actorId).filter(
+    (t) => t.status === 'active' || t.violationScope === 'temporary'
+  );
   if (activeTracks.length === 0) {
     return state;
   }

@@ -228,6 +228,15 @@ export interface ActiveStatusOngoingBurn {
   readonly damageType: string;
 }
 
+/** Serializable 1-use armed roll bonus payload stored on `ActiveStatusEffect` (e.g. *Servant of the Heavens*, *Guidance*). */
+export interface ActiveStatusDeclaredRollBonus {
+  readonly eligibleRollKinds: ReadonlyArray<string>;
+  readonly bonusValue: number;
+  readonly bonusType: string;
+  readonly requiredSelfTagsAll?: ReadonlyArray<string> | undefined;
+  readonly requiresConductPredicate?: 'exalted' | 'good' | 'lawful' | undefined;
+}
+
 /**
  * An instance of a status effect applied to an entity.
  */
@@ -258,6 +267,10 @@ export interface ActiveStatusEffect {
   readonly activeModeId?: string | undefined;
   readonly grantedBreathModes?: ReadonlyArray<ActiveStatusBreathModeDescriptor> | undefined;
   readonly ongoingBurn?: ActiveStatusOngoingBurn | undefined;
+  /** Armed 1-use declared bonus payload consumed on the actor's next matching roll. */
+  readonly declaredRollBonus?: ActiveStatusDeclaredRollBonus | undefined;
+  /** Depleting energy absorption pools keyed by damage type (e.g. `fire: 30`). */
+  readonly energyAbsorptionRemaining?: Readonly<Record<string, number>> | undefined;
   /** Delayed secondary save payload (e.g., 1 minute / 10 rounds poison or delayed strike rider). */
   readonly pendingSecondarySave?:
     | {
@@ -636,8 +649,10 @@ export type SummonControlLossPolicy = 'dismiss' | 'release_uncontrolled' | 'turn
 
 /**
  * Canonical recharge cycle for modular resource pools.
+ * `'daily'` refreshes strictly when the calendar day advances (`currentDay > lastRefreshedDay`),
+ * distinct from `'rest_8h'` which refreshes on every completed 8-hour rest.
  */
-export type ResourceRefreshCycle = 'round' | 'encounter' | 'short_rest' | 'rest_8h' | 'on_level_up';
+export type ResourceRefreshCycle = 'round' | 'encounter' | 'short_rest' | 'rest_8h' | 'daily' | 'on_level_up';
 
 /**
  * Pool entry for modular character resources (rage uses, turn undead, smite, ki).
@@ -648,6 +663,8 @@ export interface ResourcePoolEntry {
   readonly resetOnRest: boolean;
   readonly label?: string | undefined;
   readonly refreshCycle?: ResourceRefreshCycle | undefined;
+  /** Calendar day watermark of the last `'daily'` refresh (prevents double-refreshing on same-day rests). */
+  readonly lastRefreshedDay?: number | undefined;
   readonly actionCost?: 'standard' | 'move' | 'full_round' | 'swift' | 'immediate' | 'free' | 'none' | undefined;
   readonly icon?: string | undefined;
   readonly poolTags?: ReadonlyArray<string> | undefined;
@@ -854,23 +871,34 @@ export interface PointAllocationComponent {
 }
 
 /**
+ * Canonical ordered tuple of every supported `InvariantConditionRule` evaluated by the engine
+ * and enforced by system-content validators.
+ */
+export const INVARIANT_CONDITION_RULE_VALUES = [
+  'no_magic_or_masterwork_gear',
+  'no_armor_or_shield',
+  'no_metal_armor_or_shield',
+  'no_weapon_use',
+  'alignment_must_match_allowed',
+  'deity_alignment_within_one_step',
+  'deity_not_anathema',
+  'no_evil_association',
+  'no_dishonorable_or_evil_acts',
+  'no_nature_desecration',
+  'no_lethal_harm_on_humanoids_or_helpless',
+  'no_lethal_harm_on_living',
+  'no_abandoning_allies',
+  'patron_deity_unchanged'
+] as const;
+
+/** Immutable Set of valid `InvariantConditionRule` strings for O(1) validator checks. */
+export const VALID_INVARIANT_CONDITION_RULES: ReadonlySet<string> = new Set<string>(INVARIANT_CONDITION_RULE_VALUES);
+
+/**
  * Ruleset-agnostic invariant condition rule watched continuously on an actor
  * (e.g., *Vow of Poverty* gear vows, alignment locks, nonviolence / peace oaths).
  */
-export type InvariantConditionRule =
-  | 'no_magic_or_masterwork_gear'
-  | 'no_armor_or_shield'
-  | 'no_metal_armor_or_shield'
-  | 'no_weapon_use'
-  | 'alignment_must_match_allowed'
-  | 'deity_alignment_within_one_step'
-  | 'deity_not_anathema'
-  | 'no_evil_association'
-  | 'no_dishonorable_or_evil_acts'
-  | 'no_nature_desecration'
-  | 'no_lethal_harm_on_humanoids_or_helpless'
-  | 'no_lethal_harm_on_living'
-  | 'no_abandoning_allies';
+export type InvariantConditionRule = (typeof INVARIANT_CONDITION_RULE_VALUES)[number];
 
 /**
  * Single JSON-serializable Invariant Track entry monitoring a progressive feature/vow/template.
@@ -882,6 +910,7 @@ export interface InvariantTrackEntry {
   readonly watchedRules: ReadonlyArray<InvariantConditionRule>;
   readonly watchedDeedTags?: ReadonlyArray<string> | undefined;
   readonly status: 'active' | 'violated';
+  readonly violationScope?: 'temporary' | 'full' | undefined;
   readonly acquiredAtCharacterLevel: number;
   readonly atoneable: boolean;
   readonly allowedAlignments?: ReadonlyArray<string> | undefined;
@@ -907,6 +936,12 @@ export interface InvariantTrackEntry {
   readonly suppressFeatureCategories?: ReadonlyArray<'ex' | 'su' | 'sp'> | undefined;
   /** Whether Cleric granted domain powers and domain spell access are suppressed while violated (`M209`). */
   readonly suppressDomains?: boolean | undefined;
+  /** Class ID blocked from gaining additional levels while this invariant track is `'violated'`. */
+  readonly blocksClassProgressionId?: string | undefined;
+  /** Patron deity ID recorded at acquisition for `patron_deity_unchanged` enforcement. */
+  readonly boundPatronId?: string | undefined;
+  /** Companion link tags forfeited when this track suffers a `'full'` violation (e.g. `['animal_companion']`, `['special_mount']`). */
+  readonly forfeitCompanionTags?: ReadonlyArray<string> | undefined;
 }
 
 /**

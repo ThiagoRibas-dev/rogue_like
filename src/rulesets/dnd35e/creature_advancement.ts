@@ -1,8 +1,13 @@
-import { scaleWeaponDamageDice } from './equipment_physics.ts';
+import { scaleWeaponDamageDice } from './equipment/weapon_scaling.ts';
 import { dndFloor } from './math/multipliers.ts';
 import { SIZE_METRICS } from './spatial/grid_geometry.ts';
-import type { CreatureSizeCategory } from './types/dnd35e.types.ts';
-import type { DnD35Archetype } from './types/dnd35e_system.types.ts';
+import type { CreatureSizeCategory, StatModifier } from './types/dnd35e.types.ts';
+import type {
+  DnD35AdvancementHdEntry,
+  DnD35Archetype,
+  DnD35EffectBundle,
+  DnD35SystemContent
+} from './types/dnd35e_system.types.ts';
 
 interface SizeStatRow {
   readonly str: number;
@@ -11,14 +16,13 @@ interface SizeStatRow {
   readonly naturalArmor: number;
 }
 
+/** Default HD-to-CR divisor when no `creatureTypes[id].advancementCrDivisor` override is configured. */
+const DEFAULT_ADVANCEMENT_CR_DIVISOR = 3;
+
 /**
- * Cumulative size delta benchmarks from Medium (`rankIndex === 0`).
+ * Fallback cumulative size delta benchmarks from Medium (`rankIndex === 0`) used only when
+ * an `advancementByHd` entry omits explicit `abilityDeltas` / `naturalArmorDelta`.
  * Based on SRD "Improving Monsters" Table: Changes to Statistics by Size.
- * Small -> Medium: STR +4, DEX -2, CON +2, NA +0
- * Medium -> Large: STR +8, DEX -2, CON +4, NA +2
- * Large -> Huge: STR +8, DEX -2, CON +4, NA +3
- * Huge -> Gargantuan: STR +8, DEX +0, CON +4, NA +4
- * Gargantuan -> Colossal: STR +8, DEX +0, CON +4, NA +5
  */
 const CUMULATIVE_SIZE_OFFSETS: Readonly<Record<CreatureSizeCategory, SizeStatRow>> = {
   fine: { str: -10, dex: 8, con: -4, naturalArmor: 0 },
@@ -33,64 +37,152 @@ const CUMULATIVE_SIZE_OFFSETS: Readonly<Record<CreatureSizeCategory, SizeStatRow
 };
 
 /**
- * Advances a D&D 3.5e Monster Archetype to a target Hit Dice count,
- * applying size category shifts (if matching an advancementByHd entry),
- * SRD ability adjustments, natural armor scaling, natural weapon dice scaling,
- * BAB, saves, and CR calculations.
+ * Resolves the exact or highest lower-or-equal `DnD35AdvancementHdEntry` from an `advancementByHd` matrix
+ * for the requested Hit Dice total.
  *
- * @param archetype Baseline DnD35Archetype definition.
- * @param targetHitDice New target racial Hit Dice count.
- * @returns Advanced DnD35Archetype.
+ * @param advancementByHd Map of stringified HD thresholds to advancement entries.
+ * @param targetHitDice Current or target Hit Dice count.
+ * @returns Matching `DnD35AdvancementHdEntry`, or `undefined` when none exist.
  */
-export function advanceMonsterByHitDice(archetype: DnD35Archetype, targetHitDice: number): DnD35Archetype {
-  const currentHd = archetype.tracks.reduce((sum, t) => sum + t.levels, 0);
+export function resolveAdvancementEntryForHitDice(
+  advancementByHd: Readonly<Record<string, DnD35AdvancementHdEntry>> | undefined,
+  targetHitDice: number
+): DnD35AdvancementHdEntry | undefined {
+  if (!advancementByHd || Object.keys(advancementByHd).length === 0) return undefined;
   const clampedTargetHd = Math.max(1, targetHitDice);
-  const additionalHd = Math.max(0, clampedTargetHd - currentHd);
+  const directEntry = advancementByHd[String(clampedTargetHd)];
+  if (directEntry) return directEntry;
 
-  // 1. Determine target size category from advancementByHd matrix
-  let targetSize: CreatureSizeCategory = archetype.sizeCategory;
-  let rangeCrAdjustment = 0;
+  const numericKeys = Object.keys(advancementByHd)
+    .map((k) => Number(k))
+    .filter((n) => !Number.isNaN(n))
+    .sort((a, b) => a - b);
+  if (numericKeys.length === 0) return undefined;
 
-  if (archetype.advancementByHd && Object.keys(archetype.advancementByHd).length > 0) {
-    const directEntry = archetype.advancementByHd[String(clampedTargetHd)];
-    if (directEntry) {
-      targetSize = directEntry.sizeCategory;
-      rangeCrAdjustment = directEntry.crAdjustment;
-    } else {
-      const numericKeys = Object.keys(archetype.advancementByHd)
-        .map((k) => Number(k))
-        .filter((n) => !Number.isNaN(n))
-        .sort((a, b) => a - b);
-      if (numericKeys.length > 0) {
-        const lowerOrEqualKeys = numericKeys.filter((k) => k <= clampedTargetHd);
-        const targetKey = lowerOrEqualKeys.length > 0 ? lowerOrEqualKeys[lowerOrEqualKeys.length - 1] : numericKeys[0];
-        const entry = archetype.advancementByHd[String(targetKey)];
-        if (entry) {
-          targetSize = entry.sizeCategory;
-          rangeCrAdjustment = entry.crAdjustment;
-        }
+  const lowerOrEqualKeys = numericKeys.filter((k) => k <= clampedTargetHd);
+  const targetKey = lowerOrEqualKeys.length > 0 ? lowerOrEqualKeys[lowerOrEqualKeys.length - 1] : undefined;
+  return targetKey !== undefined ? advancementByHd[String(targetKey)] : undefined;
+}
+
+/**
+ * Projects explicit `saveBonuses`, `attackBonusDelta`, and `unlockedBundleIds` from a resolved
+ * `DnD35AdvancementHdEntry` into Layer B `StatModifier` entries.
+ *
+ * @param entry Matching HD advancement entry.
+ * @param sourcePathPrefix Provenance path prefix for generated modifiers.
+ * @param candidateBundles Optional bundle definitions (e.g. race `traitBundles`) matched by `unlockedBundleIds`.
+ * @returns Declarative `StatModifier[]`.
+ */
+export function buildAdvancementEntryModifiers(
+  entry: DnD35AdvancementHdEntry | undefined,
+  sourcePathPrefix: string,
+  candidateBundles?: ReadonlyArray<DnD35EffectBundle>
+): ReadonlyArray<StatModifier> {
+  if (!entry) return [];
+  const mods: StatModifier[] = [];
+  const origin = 'ex' as const;
+
+  if (entry.saveBonuses) {
+    const saveEntries: ReadonlyArray<readonly [string, number | undefined]> = [
+      ['fortitude_save', entry.saveBonuses.fort],
+      ['reflex_save', entry.saveBonuses.ref],
+      ['will_save', entry.saveBonuses.will]
+    ];
+    for (const [targetStat, value] of saveEntries) {
+      if (value === undefined || value === 0) continue;
+      mods.push({
+        targetStat,
+        value,
+        bonusType: 'untyped',
+        sourceId: 'hd_advancement',
+        sourcePath: `${sourcePathPrefix}:hd_advancement:${targetStat}`,
+        origin
+      });
+    }
+  }
+
+  if (entry.attackBonusDelta !== undefined && entry.attackBonusDelta !== 0) {
+    mods.push({
+      targetStat: 'attack_bonus',
+      value: entry.attackBonusDelta,
+      bonusType: 'untyped',
+      sourceId: 'hd_advancement',
+      sourcePath: `${sourcePathPrefix}:hd_advancement:attack_bonus`,
+      origin
+    });
+  }
+
+  if (entry.unlockedBundleIds && entry.unlockedBundleIds.length > 0 && candidateBundles) {
+    const unlockedSet = new Set(entry.unlockedBundleIds);
+    for (const bundle of candidateBundles) {
+      if (!unlockedSet.has(bundle.bundleId)) continue;
+      const bundleOrigin: StatModifier['origin'] = bundle.category === 'item' ? 'magical' : 'ex';
+      for (const m of bundle.modifiers) {
+        mods.push({
+          targetStat: m.target,
+          value: m.value,
+          bonusType: m.type,
+          sourceId: bundle.bundleId,
+          sourcePath: `${sourcePathPrefix}:hd_advancement:bundle:${bundle.bundleId}:${m.target}`,
+          origin: bundleOrigin,
+          ...(m.condition !== undefined ? { condition: m.condition } : {}),
+          ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
+          ...(m.bonusTypeByAlignment !== undefined ? { bonusTypeByAlignment: m.bonusTypeByAlignment } : {})
+        });
       }
     }
   }
 
-  // 2. Compute size deltas
+  return mods;
+}
+
+/**
+ * Advances a D&D 3.5e Monster Archetype to a target Hit Dice count,
+ * applying explicit `advancementByHd` matrix entries (size category, `abilityDeltas`,
+ * `naturalArmorDelta`, `footprint`, `naturalWeaponsOverride`, `reachFt`, `crOverride` / `crAdjustment`),
+ * +1 per 4 HD milestone ability increases, and `creatureTypes[id].advancementCrDivisor` scaling.
+ *
+ * @param archetype Baseline `DnD35Archetype` definition.
+ * @param targetHitDice New target racial Hit Dice count.
+ * @param sysContent Optional loaded D&D 3.5e System Content for reading `creatureTypes[id].advancementCrDivisor`.
+ * @returns Advanced `DnD35Archetype`.
+ */
+export function advanceMonsterByHitDice(
+  archetype: DnD35Archetype,
+  targetHitDice: number,
+  sysContent?: Readonly<DnD35SystemContent>
+): DnD35Archetype {
+  const currentHd = archetype.tracks.reduce((sum, t) => sum + t.levels, 0);
+  const clampedTargetHd = Math.max(1, targetHitDice);
+  const additionalHd = Math.max(0, clampedTargetHd - currentHd);
+
+  // 1. Determine explicit advancement matrix entry (exact HD or highest checkpoint <= targetHitDice)
+  const matchedEntry = resolveAdvancementEntryForHitDice(archetype.advancementByHd, clampedTargetHd);
+  const targetSize: CreatureSizeCategory = matchedEntry?.sizeCategory ?? archetype.sizeCategory;
+  const rangeCrAdjustment = matchedEntry?.crAdjustment ?? 0;
+
+  // 2. Compute ability score and natural armor deltas (prefer explicit matrix deltas over cumulative table fallback)
   const currentSizeOffsets = CUMULATIVE_SIZE_OFFSETS[archetype.sizeCategory];
   const targetSizeOffsets = CUMULATIVE_SIZE_OFFSETS[targetSize];
 
-  const deltaStr = targetSizeOffsets.str - currentSizeOffsets.str;
-  const deltaDex = targetSizeOffsets.dex - currentSizeOffsets.dex;
-  const deltaCon = targetSizeOffsets.con - currentSizeOffsets.con;
-  const deltaNatArmor = targetSizeOffsets.naturalArmor - currentSizeOffsets.naturalArmor;
+  const deltaStr = matchedEntry?.abilityDeltas?.str ?? targetSizeOffsets.str - currentSizeOffsets.str;
+  const deltaDex = matchedEntry?.abilityDeltas?.dex ?? targetSizeOffsets.dex - currentSizeOffsets.dex;
+  const deltaCon = matchedEntry?.abilityDeltas?.con ?? targetSizeOffsets.con - currentSizeOffsets.con;
+  const deltaInt = matchedEntry?.abilityDeltas?.int ?? 0;
+  const deltaWis = matchedEntry?.abilityDeltas?.wis ?? 0;
+  const deltaCha = matchedEntry?.abilityDeltas?.cha ?? 0;
+  const deltaNatArmor =
+    matchedEntry?.naturalArmorDelta ?? targetSizeOffsets.naturalArmor - currentSizeOffsets.naturalArmor;
 
-  // 3. Adjust Ability Scores (size deltas + +1 per 4th Hit Die milestone to highest ability score)
+  // 3. Adjust Ability Scores (size/matrix deltas + +1 per 4th Hit Die milestone to highest ability score)
   const earnedHdAbilityIncreases = Math.max(0, dndFloor(clampedTargetHd / 4) - dndFloor(currentHd / 4));
   const rawAdjusted: Record<'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', number | null> = {
     str: archetype.abilityScores.str !== null ? Math.max(1, archetype.abilityScores.str + deltaStr) : null,
     dex: archetype.abilityScores.dex !== null ? Math.max(1, archetype.abilityScores.dex + deltaDex) : null,
     con: archetype.abilityScores.con !== null ? Math.max(1, archetype.abilityScores.con + deltaCon) : null,
-    int: archetype.abilityScores.int,
-    wis: archetype.abilityScores.wis,
-    cha: archetype.abilityScores.cha
+    int: archetype.abilityScores.int !== null ? Math.max(1, archetype.abilityScores.int + deltaInt) : null,
+    wis: archetype.abilityScores.wis !== null ? Math.max(1, archetype.abilityScores.wis + deltaWis) : null,
+    cha: archetype.abilityScores.cha !== null ? Math.max(1, archetype.abilityScores.cha + deltaCha) : null
   };
 
   if (earnedHdAbilityIncreases > 0) {
@@ -116,17 +208,22 @@ export function advanceMonsterByHitDice(archetype: DnD35Archetype, targetHitDice
     }
   }
 
-  const nextAbilityScores = rawAdjusted;
-
   // 4. Scale Natural Armor
   const nextNaturalArmor = Math.max(0, archetype.naturalArmorBonus + deltaNatArmor);
 
-  // 5. Scale Weapon & Natural Attack Dice
+  // 5. Scale Weapon & Natural Attack Dice + apply reachFt / naturalWeaponsOverride
   const nextWeaponDice = scaleWeaponDamageDice(archetype.weaponDice, archetype.sizeCategory, targetSize);
-  const nextNaturalWeapons = archetype.naturalWeapons.map((nw) => ({
-    ...nw,
-    damageDice: scaleWeaponDamageDice(nw.damageDice, archetype.sizeCategory, targetSize)
-  }));
+  const overrideMap = new Map((matchedEntry?.naturalWeaponsOverride ?? []).map((ov) => [ov.id, ov] as const));
+  const nextNaturalWeapons = archetype.naturalWeapons.map((nw) => {
+    const ov = overrideMap.get(nw.id);
+    const scaledDice = ov?.damageDice ?? scaleWeaponDamageDice(nw.damageDice, archetype.sizeCategory, targetSize);
+    const nextReach = ov?.reachFt ?? matchedEntry?.reachFt ?? nw.reachFt;
+    return {
+      ...nw,
+      damageDice: scaledDice,
+      ...(nextReach !== undefined ? { reachFt: nextReach } : {})
+    };
+  });
 
   // 6. Update Hit Die Track
   const firstTrack = archetype.tracks[0];
@@ -140,21 +237,28 @@ export function advanceMonsterByHitDice(archetype: DnD35Archetype, targetHitDice
       ]
     : archetype.tracks;
 
-  // 7. CR adjustment (+1 per size category step up, +1 per 2-4 HD added depending on type)
+  // 7. CR calculation: explicit crOverride wins, else base + size step + creatureType divisor HD scaling + crAdjustment
   const baseCr = archetype.cr ?? 1;
   const sizeStepUp = Math.max(0, SIZE_METRICS[targetSize].rankIndex - SIZE_METRICS[archetype.sizeCategory].rankIndex);
-  const hdCrDivisor = archetype.creatureType === 'dragon' || archetype.creatureType === 'outsider' ? 2 : 3;
-  const hdCrBonus = dndFloor(additionalHd / hdCrDivisor);
-  const computedCr = baseCr + sizeStepUp + hdCrBonus + rangeCrAdjustment;
+  const ctEngine = archetype.creatureType ? sysContent?.creatureTypes?.[archetype.creatureType] : undefined;
+  const hdCrDivisor = ctEngine?.advancementCrDivisor ?? DEFAULT_ADVANCEMENT_CR_DIVISOR;
+  const hdCrBonus = dndFloor(additionalHd / Math.max(1, hdCrDivisor));
+  const computedCr =
+    matchedEntry?.crOverride !== undefined
+      ? matchedEntry.crOverride
+      : baseCr + sizeStepUp + hdCrBonus + rangeCrAdjustment;
+
+  const nextFootprint = matchedEntry?.footprint ?? archetype.footprint;
 
   return {
     ...archetype,
     sizeCategory: targetSize,
-    abilityScores: nextAbilityScores,
+    abilityScores: rawAdjusted,
     tracks: nextTracks,
     naturalArmorBonus: nextNaturalArmor,
     weaponDice: nextWeaponDice,
     naturalWeapons: nextNaturalWeapons,
+    ...(nextFootprint !== undefined ? { footprint: nextFootprint } : {}),
     cr: computedCr
   };
 }

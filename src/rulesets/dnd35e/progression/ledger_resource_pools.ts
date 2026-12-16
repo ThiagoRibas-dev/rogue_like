@@ -1,5 +1,7 @@
 import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
+import { computeCalendarDayFromState } from '../../../core/ecs/ecs_lifecycle.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { canUseTriggeredReactionThisRound } from '../../../systems/stance.system.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -7,26 +9,29 @@ import {
   type ItemComponent,
   type ResourcePoolComponent,
   type ResourcePoolEntry,
-  type StatusEffectsComponent
+  type StatusEffectsComponent,
+  type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
-import { DND35E_POOL_TAG, DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_POOL_TAG, DND35E_PSIONICS_KEY, DND35E_SLA_KEY } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
   findActorBreathWeaponPoolDescriptor,
   resolveActorBreathWeaponModes
 } from '../families/dragon_tier_effects.ts';
+import { collectActorSpellLikeAbilities, normalizeSpellCastingTimeToActionCost } from '../magic/sla_scaling.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { resolveEntitySituationalTagContext } from '../semantic_tags_context.ts';
-import { resolveDnD35eRulesetOptions } from '../srd_registry.ts';
+import { getDnD35EntityData, resolveDnD35eRulesetOptions } from '../srd_registry.ts';
 import type { AbilityId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import {
   DEFAULT_DND35E_RULESET_OPTIONS,
   type DnD35ItemDefinition,
+  type DnD35PoolActionCostOverride,
   type DnD35ResourcePoolDescriptor,
   type DnD35RulesetOptions,
   type DnD35SystemContent,
@@ -82,13 +87,37 @@ export function findActorResourcePoolDescriptor(
       return { poolDesc: rp, label: dom.name };
     }
   }
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
   for (const rawFeatId of dndData.feats ?? []) {
     const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
     const featDef = effectiveSys.feats?.[rawFeatId] ?? effectiveSys.feats?.[baseFeatId];
     const rp = featDef?.effectBundle?.resourcePool;
-    if (rp?.poolId === poolId && featDef) {
-      return { poolDesc: rp, label: featDef.name };
+    if (!featDef || rp?.poolId !== poolId) continue;
+    if (
+      suppressedIds.includes(rawFeatId) ||
+      suppressedIds.includes(featDef.id) ||
+      suppressedIds.includes(rp.poolId) ||
+      (featDef.invariantProfile && suppressedIds.includes(featDef.invariantProfile.trackId))
+    ) {
+      continue;
     }
+    if (featDef.repeatable?.mode === 'stacking') {
+      const matchingCopies = (dndData.feats ?? []).filter((candidateRaw) => {
+        const candidateBase = parseParameterizedFeatId(candidateRaw).baseFeatId;
+        const candidateDef = effectiveSys.feats?.[candidateRaw] ?? effectiveSys.feats?.[candidateBase];
+        return (
+          candidateDef?.effectBundle?.resourcePool?.poolId === poolId &&
+          !suppressedIds.includes(candidateRaw) &&
+          !suppressedIds.includes(candidateDef.id) &&
+          !(candidateDef.invariantProfile && suppressedIds.includes(candidateDef.invariantProfile.trackId))
+        );
+      }).length;
+      return {
+        poolDesc: { ...rp, maxBase: rp.maxBase * Math.max(1, matchingCopies) },
+        label: featDef.name
+      };
+    }
+    return { poolDesc: rp, label: featDef.name };
   }
   for (const tplId of dndData.appliedTemplateIds ?? []) {
     const rsa = effectiveSys.templates?.[tplId]?.rangedSpecialAttack;
@@ -279,7 +308,132 @@ export function resolveResourcePoolActionCost(
       return rp.actionCost;
     }
   }
+  for (const featDef of Object.values(effectiveSys.feats ?? {})) {
+    const rp = featDef.effectBundle?.resourcePool;
+    if (rp?.poolId === poolId && rp.actionCost !== undefined) {
+      return rp.actionCost;
+    }
+  }
   return 'standard';
+}
+
+const ACTION_COST_SPEED_RANK: Readonly<Record<NonNullable<ResourcePoolEntry['actionCost']>, number>> = {
+  none: 0,
+  free: 1,
+  swift: 2,
+  immediate: 3,
+  move: 4,
+  standard: 5,
+  full_round: 6
+};
+
+/** Result of resolving an actor's effective pool action cost after `poolActionCostOverrides`. */
+export interface EffectivePoolActionCostResult {
+  readonly actionCost: NonNullable<ResourcePoolEntry['actionCost']>;
+  readonly appliedOverrideId?: string | undefined;
+  readonly appliedOverrideMaxUsesPerRound?: number | undefined;
+}
+
+/**
+ * Resolves an actor's effective action cost for activating `poolId`, accounting for active
+ * non-suppressed `poolActionCostOverrides` (e.g., *Quicken Turning*, *Rapid Inspiration*)
+ * and per-round override limits stored in `TacticalDoctrineComponent.triggeredUsesThisRound`.
+ */
+export function resolveEffectivePoolActionCost(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  poolId: string,
+  entry?: ResourcePoolEntry,
+  sysContent?: DnD35SystemContent | null
+): EffectivePoolActionCostResult {
+  const effectiveSys = sysContent ?? getLastLoadedDnD35SystemContent();
+  const baseCost = resolveResourcePoolActionCost(poolId, entry, effectiveSys);
+  if (!effectiveSys) {
+    return { actionCost: baseCost };
+  }
+
+  const dndData = getDnD35EntityData(state, actorId);
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+  const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const doctrine = getComponent(state, actorId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  const resolvedDesc =
+    findActorResourcePoolDescriptor(dndData, poolId, effectiveSys, statusComp) ??
+    findSystemResourcePoolDescriptor(poolId, effectiveSys);
+  const poolTags = entry?.poolTags ?? resolvedDesc?.poolDesc.poolTags ?? [];
+  const actionKind = resolvedDesc?.poolDesc.poolAction?.kind;
+
+  const overrides: DnD35PoolActionCostOverride[] = [];
+  for (const rawFeatId of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    if (suppressedIds.includes(rawFeatId) || suppressedIds.includes(baseFeatId)) continue;
+    const featDef = effectiveSys.feats?.[rawFeatId] ?? effectiveSys.feats?.[baseFeatId];
+    if (!featDef) continue;
+    if (featDef.invariantProfile && suppressedIds.includes(featDef.invariantProfile.trackId)) continue;
+    overrides.push(
+      ...(featDef.poolActionCostOverrides ?? []),
+      ...(featDef.effectBundle?.poolActionCostOverrides ?? [])
+    );
+  }
+  for (const domId of dndData.domains ?? []) {
+    if ((dndData.tradedDomainPowers ?? []).includes(domId) || suppressedIds.includes(domId)) continue;
+    const dom = effectiveSys.domains?.[domId];
+    if (dom?.grantedPowerBundle && !suppressedIds.includes(dom.grantedPowerBundle.bundleId)) {
+      overrides.push(...(dom.grantedPowerBundle.poolActionCostOverrides ?? []));
+    }
+  }
+
+  if (overrides.length === 0) {
+    return { actionCost: baseCost };
+  }
+
+  let cachedSelfTags: ReadonlyArray<string> | undefined;
+  let bestCost = baseCost;
+  let appliedOverrideId: string | undefined;
+  let appliedOverrideMaxUsesPerRound: number | undefined;
+
+  for (const ov of overrides) {
+    const hasTagTargets = ov.targetPoolTagsAny.length > 0;
+    const hasKindTargets = ov.targetPoolActionKindsAny.length > 0;
+    if (!hasTagTargets && !hasKindTargets) continue;
+    if (hasTagTargets && !ov.targetPoolTagsAny.some((t) => poolTags.includes(t))) continue;
+    if (hasKindTargets && (actionKind === undefined || !ov.targetPoolActionKindsAny.includes(actionKind))) continue;
+
+    if (ov.requiredSelfTagsAll && ov.requiredSelfTagsAll.length > 0) {
+      if (cachedSelfTags === undefined) {
+        cachedSelfTags = projectDnD35ActorSemanticTags(
+          dndData,
+          [],
+          resolveEntitySituationalTagContext(state as GameState, actorId, dndData),
+          effectiveSys.classes,
+          effectiveSys.skills,
+          effectiveSys.domains,
+          effectiveSys.feats,
+          effectiveSys.conditionEffects
+        );
+      }
+      if (!ov.requiredSelfTagsAll.every((t) => cachedSelfTags!.includes(t))) continue;
+    }
+
+    if (
+      ov.maxUsesPerRound !== undefined &&
+      !canUseTriggeredReactionThisRound(doctrine, `pool_cost_override:${ov.id}`, ov.maxUsesPerRound)
+    ) {
+      continue;
+    }
+
+    if (ACTION_COST_SPEED_RANK[ov.overrideActionCost] < ACTION_COST_SPEED_RANK[bestCost]) {
+      bestCost = ov.overrideActionCost;
+      appliedOverrideId = ov.id;
+      appliedOverrideMaxUsesPerRound = ov.maxUsesPerRound;
+    }
+  }
+
+  return {
+    actionCost: bestCost,
+    ...(appliedOverrideId !== undefined ? { appliedOverrideId } : {}),
+    ...(appliedOverrideMaxUsesPerRound !== undefined ? { appliedOverrideMaxUsesPerRound } : {})
+  };
 }
 
 /** Canonical legacy statModifier target aliases mapped to `ResourcePoolComponent` pool IDs. */
@@ -465,10 +619,16 @@ export function collectActorItemPoolModifiers(
   return { modifiers, selfTags };
 }
 
+function resolvePreservedPoolCurrent(prevEntry: ResourcePoolEntry | undefined, nextMax: number): number {
+  if (!prevEntry) return nextMax;
+  const prevSpent = Math.max(0, prevEntry.max - prevEntry.current);
+  return Math.max(0, Math.min(nextMax, nextMax - prevSpent));
+}
+
 /**
  * Computes a `ResourcePoolComponent` from active class features, domains, Skill Tricks, and
  * campaign Action Point settings, incorporating unconditional pool modifiers and preserving
- * remaining `current` charges across rebuilds/level-ups when `previousPoolComp` is supplied.
+ * spent charges across rebuilds/level-ups when `previousPoolComp` is supplied.
  *
  * @param dndData Actor's hydrated D&D 3.5e entity data.
  * @param sysContent Loaded D&D 3.5e system content.
@@ -485,7 +645,8 @@ export function buildActorResourcePoolsComponent(
     readonly modifiers: ReadonlyArray<StatModifier>;
     readonly selfTags?: ReadonlyArray<string> | undefined;
   },
-  statusComp?: StatusEffectsComponent
+  statusComp?: StatusEffectsComponent,
+  currentDay?: number
 ): ResourcePoolComponent | undefined {
   const pools: Record<string, ResourcePoolEntry> = {};
   const poolMeta: Record<string, PoolMetaRecord> = {};
@@ -596,9 +757,8 @@ export function buildActorResourcePoolsComponent(
       registerPoolMeta(rp.poolId, rp.poolTags, rp.creatureKind);
       const existing = pools[rp.poolId];
       const combinedMax = (existing?.max ?? 0) + max;
-      const prevCurrent = previousPoolComp?.pools[rp.poolId]?.current;
       pools[rp.poolId] = {
-        current: prevCurrent !== undefined ? Math.min(combinedMax, prevCurrent) : combinedMax,
+        current: resolvePreservedPoolCurrent(previousPoolComp?.pools[rp.poolId], combinedMax),
         max: combinedMax,
         resetOnRest: rp.refreshCycle === 'rest_8h' || rp.refreshCycle === 'short_rest',
         label: detail.name,
@@ -626,9 +786,8 @@ export function buildActorResourcePoolsComponent(
     registerPoolMeta(rp.poolId, rp.poolTags, rp.creatureKind);
     const existing = pools[rp.poolId];
     const combinedMax = (existing?.max ?? 0) + max;
-    const prevCurrent = previousPoolComp?.pools[rp.poolId]?.current;
     pools[rp.poolId] = {
-      current: prevCurrent !== undefined ? Math.min(combinedMax, prevCurrent) : combinedMax,
+      current: resolvePreservedPoolCurrent(previousPoolComp?.pools[rp.poolId], combinedMax),
       max: combinedMax,
       resetOnRest: rp.refreshCycle === 'rest_8h' || rp.refreshCycle === 'short_rest',
       ...(domDef?.name !== undefined ? { label: domDef.name } : {}),
@@ -642,11 +801,10 @@ export function buildActorResourcePoolsComponent(
     const existing = pools[upg.poolId];
     if (!existing) continue;
     const nextMax = existing.max + upg.deltaMax;
-    const prevCurrent = previousPoolComp?.pools[upg.poolId]?.current;
     pools[upg.poolId] = {
       ...existing,
       max: nextMax,
-      current: prevCurrent !== undefined ? Math.min(nextMax, prevCurrent) : nextMax
+      current: resolvePreservedPoolCurrent(previousPoolComp?.pools[upg.poolId], nextMax)
     };
   }
 
@@ -672,9 +830,8 @@ export function buildActorResourcePoolsComponent(
     registerPoolMeta(rp.poolId, rp.poolTags, rp.creatureKind);
     const existing = pools[rp.poolId];
     const combinedMax = (existing?.max ?? 0) + max;
-    const prevCurrent = previousPoolComp?.pools[rp.poolId]?.current;
     pools[rp.poolId] = {
-      current: prevCurrent !== undefined ? Math.min(combinedMax, prevCurrent) : combinedMax,
+      current: resolvePreservedPoolCurrent(previousPoolComp?.pools[rp.poolId], combinedMax),
       max: combinedMax,
       resetOnRest: rp.refreshCycle === 'rest_8h' || rp.refreshCycle === 'short_rest',
       label: featDef.name,
@@ -713,9 +870,8 @@ export function buildActorResourcePoolsComponent(
     const poolId = rp?.poolId ?? `skill_trick:${trickId}`;
     const max = Math.max(1, rp?.maxBase ?? 1);
     const refreshCycle = rp?.refreshCycle ?? trickDef.refreshCycle;
-    const prevCurrent = previousPoolComp?.pools[poolId]?.current;
     pools[poolId] = {
-      current: prevCurrent !== undefined ? Math.min(max, prevCurrent) : max,
+      current: resolvePreservedPoolCurrent(previousPoolComp?.pools[poolId], max),
       max,
       resetOnRest: refreshCycle === 'rest_8h',
       label: trickDef.name,
@@ -729,9 +885,8 @@ export function buildActorResourcePoolsComponent(
     const totalHd = aggregateProgressionChassis(dndData.tracks, 0).totalHD;
     const apMax = computeActionPointPoolMax(totalHd, rulesetOptions.actionPointsMode);
     if (apMax > 0) {
-      const prevApCurrent = previousPoolComp?.pools['action_points']?.current;
       pools['action_points'] = {
-        current: prevApCurrent !== undefined ? Math.min(apMax, prevApCurrent) : apMax,
+        current: resolvePreservedPoolCurrent(previousPoolComp?.pools['action_points'], apMax),
         max: apMax,
         resetOnRest: false,
         label: 'Action Points',
@@ -745,9 +900,8 @@ export function buildActorResourcePoolsComponent(
     const bwPoolId = `${BREATH_WEAPON_POOL_PREFIX}${mode.modeId}`;
     registerPoolMeta(bwPoolId, ['breath_weapon']);
     const maxUses = mode.usesPerDay ?? 1;
-    const prevCurrent = previousPoolComp?.pools[bwPoolId]?.current;
     pools[bwPoolId] = {
-      current: prevCurrent !== undefined ? Math.min(maxUses, prevCurrent) : maxUses,
+      current: resolvePreservedPoolCurrent(previousPoolComp?.pools[bwPoolId], maxUses),
       max: maxUses,
       resetOnRest: mode.usesPerDay !== undefined,
       label: mode.name,
@@ -763,15 +917,33 @@ export function buildActorResourcePoolsComponent(
     if (!powerDef || pla.usesPerDay <= 0) continue;
     const poolId = `${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${pla.powerId}`;
     registerPoolMeta(poolId, [DND35E_PSIONICS_KEY.PoolTagPsionic, DND35E_PSIONICS_KEY.PoolTagPsiLikeAbility]);
-    const prevCurrent = previousPoolComp?.pools[poolId]?.current;
     pools[poolId] = {
-      current: prevCurrent !== undefined ? Math.min(pla.usesPerDay, prevCurrent) : pla.usesPerDay,
+      current: resolvePreservedPoolCurrent(previousPoolComp?.pools[poolId], pla.usesPerDay),
       max: pla.usesPerDay,
       resetOnRest: true,
       label: `${powerDef.name} (PLA)`,
       refreshCycle: 'rest_8h',
       actionCost: powerDef.manifestingTime,
       icon: '🧠'
+    };
+  }
+
+  for (const sla of collectActorSpellLikeAbilities(dndData, sysContent)) {
+    if (sla.usesPerDay <= 0) continue;
+    const spellDef = sysContent.spells?.[sla.spellId];
+    const poolId = `${DND35E_SLA_KEY.PoolPrefix}${sla.spellId}`;
+    registerPoolMeta(poolId, [DND35E_POOL_TAG.SpellLikeAbility, DND35E_SLA_KEY.PoolTag]);
+    const prevEntry = previousPoolComp?.pools[poolId];
+    const preservedDay = prevEntry?.lastRefreshedDay ?? currentDay;
+    pools[poolId] = {
+      current: resolvePreservedPoolCurrent(prevEntry, sla.usesPerDay),
+      max: sla.usesPerDay,
+      resetOnRest: false,
+      label: `${spellDef?.name ?? sla.spellId.replace(/_/g, ' ')} (SLA)`,
+      refreshCycle: 'daily',
+      actionCost: normalizeSpellCastingTimeToActionCost(spellDef?.castingTime),
+      icon: '✨',
+      ...(preservedDay !== undefined ? { lastRefreshedDay: preservedDay } : {})
     };
   }
 
@@ -816,20 +988,24 @@ export function buildActorResourcePoolsComponent(
       delete pools[poolId];
       continue;
     }
-    const prevCurrent = previousPoolComp?.pools[poolId]?.current;
     pools[poolId] = {
       ...entry,
       max: adjustedMax,
-      current: prevCurrent !== undefined ? Math.min(adjustedMax, prevCurrent) : adjustedMax
+      current: resolvePreservedPoolCurrent(previousPoolComp?.pools[poolId], adjustedMax)
     };
   }
 
   for (const [poolId, entry] of Object.entries(pools)) {
     const tags = poolMeta[poolId]?.poolTags;
-    if (tags && tags.size > 0) {
+    const preservedDay =
+      entry.refreshCycle === 'daily'
+        ? (entry.lastRefreshedDay ?? previousPoolComp?.pools[poolId]?.lastRefreshedDay ?? currentDay)
+        : entry.lastRefreshedDay;
+    if ((tags && tags.size > 0) || (entry.refreshCycle === 'daily' && preservedDay !== entry.lastRefreshedDay)) {
       pools[poolId] = {
         ...entry,
-        poolTags: [...tags]
+        ...(tags && tags.size > 0 ? { poolTags: [...tags] } : {}),
+        ...(preservedDay !== undefined ? { lastRefreshedDay: preservedDay } : {})
       };
     }
   }
@@ -864,13 +1040,15 @@ export function syncActorResourcePoolsComponent(
   const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   const rulesetOptions = resolveDnD35eRulesetOptions(state.campaign);
   const itemPoolContext = collectActorItemPoolModifiers(state, entityId, dndData, sysContent);
+  const currentDay = computeCalendarDayFromState(state);
   const nextComp = buildActorResourcePoolsComponent(
     dndData,
     sysContent,
     existingComp,
     rulesetOptions,
     itemPoolContext,
-    statusComp
+    statusComp,
+    currentDay
   );
   if (!nextComp) {
     return existingComp ? removeComponent(state, entityId, ComponentType.ResourcePool) : state;

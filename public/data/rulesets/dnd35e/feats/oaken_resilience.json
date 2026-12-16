@@ -1,0 +1,61 @@
+{
+  "oaken_resilience": {
+    "id": "oaken_resilience",
+    "name": "Oaken Resilience",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Spend one daily use of Wild Shape as a free action to gain plant-like resilience (+8 bonus against bull rush/trip and immunity to critical hits, poison, sleep, paralysis, and stun) for 10 minutes (Complete Divine p. 82).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "feature:wild_shape"
+    },
+    "effectBundle": {
+      "bundleId": "feat_oaken_resilience",
+      "name": "Oaken Resilience",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "oaken_resilience",
+        "maxBase": 0,
+        "refreshCycle": "rest_8h",
+        "fuelPoolTag": "pool:wild_shape",
+        "fuelPoolCost": 1,
+        "actionCost": "free",
+        "poolTags": [
+          "pool:wild_feat"
+        ],
+        "poolAction": {
+          "kind": "status_buff",
+          "statusId": "oaken_resilience_active",
+          "durationRounds": 100,
+          "targetMode": "self",
+          "alternatePoolTag": "pool:wild_shape",
+          "alternatePoolCost": 1,
+          "grantedTags": [
+            "status:oaken_resilience",
+            "immunity:critical_hits",
+            "immunity:poison",
+            "immunity:sleep",
+            "immunity:paralysis",
+            "immunity:stun"
+          ],
+          "modifiers": [
+            {
+              "id": "oaken_resilience_fortification",
+              "target": "fortification",
+              "value": 100,
+              "type": "untyped"
+            },
+            {
+              "id": "oaken_resilience_stability",
+              "target": "stability_bonus",
+              "value": 8,
+              "type": "untyped"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

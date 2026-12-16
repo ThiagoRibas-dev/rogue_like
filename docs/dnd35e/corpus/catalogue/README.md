@@ -1,6 +1,6 @@
 # D&D 3.5e Compendium & Cartridge Catalogue
 
-This directory is a documentation-only cross-reference between the extracted source material in [`docs/dnd35e/corpus/compendium/`](../compendium/) and [`docs/dnd35e/corpus/rules/`](../rules/) and the currently implemented D&D 3.5e cartridge (verified against runtime baseline **M221A**, global runtime fingerprint `3cfba7d85ab08f386de1ef3e8b5be811f89fa5737a993306e74276042d42ff32`). It is an **implementation inventory and authoring-triage aid**, not a claim of complete D&D 3.5e rules parity.
+This directory is a documentation-only cross-reference between the extracted source material in [`docs/dnd35e/corpus/compendium/`](../compendium/) and [`docs/dnd35e/corpus/rules/`](../rules/) and the currently implemented D&D 3.5e cartridge (verified against runtime baseline **M221B**, global runtime fingerprint `2adc46ead29a25b44925614cdb0f39fb048c555bda54886ca6ca94e102139a25`). It is an **implementation inventory and authoring-triage aid**, not a claim of complete D&D 3.5e rules parity.
 
 ## Documents
 
@@ -9,7 +9,7 @@ This directory is a documentation-only cross-reference between the extracted sou
 | [Audit Contract](../../../archive/2026-12-06/AUDIT_CONTRACT.md) | Authoritative per-entry schema, stable IDs, evidence/readiness rules, lineage invalidation, and registry contracts (archived `2026-12-06`). |
 | [Audit Progress](../../../archive/2026-12-06/AUDIT_PROGRESS.md) | Workstream tracker (`W0`–`W16`), wave history, and chronological execution log (archived `2026-12-06`). |
 | [Audit Validation Snapshot](audit/VALIDATION.md) | Current counts, validator commands, test baselines, and known canonical source defects. |
-| [Gap Backlog](audit/GAP_BACKLOG.md) | Consolidated, dependency-ordered backlog of **73** open Cartridge gaps (**0** open Console gaps; all **118 / 118** Console gaps closed in M219, **80** Cartridge gaps closed across M220 [`65`] and M221A [`15`] and retained as closed records). |
+| [Gap Backlog](audit/GAP_BACKLOG.md) | Consolidated, dependency-ordered backlog of **36** open Cartridge gaps (**0** open Console gaps; all **118 / 118** Console gaps closed in M219, **117** Cartridge gaps closed across M220 [`65`], M221A [`15`], and M221B [`37`] and retained as closed records). |
 | [Reverse Gaps](audit/REVERSE_GAPS.md) | Reverse inventory of **311** live Tier-3 game-only artifacts with no canonical source match. |
 | [Class coverage](CLASSES.md) | All 11 PHB compendium classes, their game artifacts, feature coverage, and 360-entry class ledger context. |
 | [Spell coverage](SPELLS.md) | Index to the partitioned catalogue covering all **4,654** canonical spell entries (`275` artifact matches). |
@@ -46,7 +46,7 @@ This directory is a documentation-only cross-reference between the extracted sou
 | `reference-only` | 56 | 0.6% |
 | `console-primitive-missing` | 0 | 0.0% |
 
-- **Primitive Registry & Gap Totals:** **224** audited primitive families (**182 Console** [`177` complete, `5` partial cartridge-blocked] + **42 Cartridge** [`10` complete, `32` partial after M220 promoted `6` families and Wave 221A promoted `3` additional families]), **222** validated primitive fingerprints, and **153** registered primitive gaps (**73** open [`0 Console` + `73` Cartridge] + **80** closed across M220 [`65`] and M221A [`15`] and retained as closed records; all `118 / 118` Console gaps closed in M219) consolidated in [Gap Backlog](audit/GAP_BACKLOG.md).
+- **Primitive Registry & Gap Totals:** **224** audited primitive families (**182 Console** [`177` complete, `5` partial cartridge-blocked] + **42 Cartridge**), **222** validated primitive fingerprints, and **153** registered primitive gaps (**36** open [`0 Console` + `36` Cartridge] + **117** closed across M220 [`65`], M221A [`15`], and M221B [`37`] and retained as closed records; all `118 / 118` Console gaps closed in M219) consolidated in [Gap Backlog](audit/GAP_BACKLOG.md).
 - **Reverse & Campaign Totals:** **311** reverse game-only artifacts ([Reverse Gaps](audit/REVERSE_GAPS.md)) and **802** campaign actor evidence records ([`audit/campaign-actor-evidence.jsonl`](audit/campaign-actor-evidence.jsonl)).
 
 ## How to read the audit ledgers and legacy partition matrices

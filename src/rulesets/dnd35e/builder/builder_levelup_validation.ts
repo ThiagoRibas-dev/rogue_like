@@ -4,6 +4,7 @@ import {
   validateActorManeuverAndStanceSelections,
   validateManeuverGrantingFeats
 } from '../combat/initiator.ts';
+import { isClassProgressionBlocked } from '../combat/invariant_scaling.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../prerequisites.ts';
 import {
@@ -67,6 +68,12 @@ export function validateLevelUpStep(
   const nextClassLevel = (existingTrack ? existingTrack.levels : 0) + 1;
 
   if (stepKey === 'class') {
+    if (isClassProgressionBlocked(dndData, classDef.id)) {
+      return {
+        valid: false,
+        reason: `Advancement in ${classDef.name} is blocked by a violated invariant until atoned.`
+      };
+    }
     if (nextClassLevel > classDef.maxLevel) {
       return { valid: false, reason: `Already at maximum level (${classDef.maxLevel}) for ${classDef.name}.` };
     }

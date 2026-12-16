@@ -1,0 +1,32 @@
+{
+  "requiem": {
+    "id": "requiem",
+    "name": "Requiem",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Your bardic music affects undead creatures normally despite their immunity to mind-affecting effects, though such effects last half as long (minimum 1 round) on undead (Libris Mortis p. 29).",
+    "isFighterBonusFeat": false,
+    "performanceEligibilityOverrides": [
+      {
+        "id": "requiem_undead_eligibility",
+        "performanceTag": "bardic_music",
+        "allowTargetTagsAny": [
+          "type:undead"
+        ],
+        "bypassMindAffectingImmunity": true
+      }
+    ],
+    "performanceDurationModifiers": [
+      {
+        "id": "requiem_undead_half_duration",
+        "performanceTag": "bardic_music",
+        "targetTagsAny": [
+          "type:undead"
+        ],
+        "durationMultiplier": 0.5,
+        "bonusRounds": 0,
+        "minDurationRounds": 1
+      }
+    ]
+  }
+}

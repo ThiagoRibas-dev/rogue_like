@@ -86,7 +86,7 @@ describe('Wave 221A (B3.12–B3.15): Spatial Cover Fields, Templated Summons, Co
     const campaign = loadCampaignFromDisk('dnd35e-crypt');
     const baseState = buildGameState(campaign);
 
-    const created = createLiveDnD35eActor(baseState, buildClericDraft('Malakor', 'pelor', 'LN'), {
+    const created = createLiveDnD35eActor(baseState, buildClericDraft('Malakor', 'pelor', 'LG'), {
       isPlayer: true,
       x: 5,
       y: 5
@@ -180,7 +180,7 @@ describe('Wave 221A (B3.12–B3.15): Spatial Cover Fields, Templated Summons, Co
     const campaign = loadCampaignFromDisk('dnd35e-crypt');
     const baseState = buildGameState(campaign);
 
-    const created = createLiveDnD35eActor(baseState, buildClericDraft('Aether', 'pelor', 'LN'), {
+    const created = createLiveDnD35eActor(baseState, buildClericDraft('Aether', 'pelor', 'LG'), {
       isPlayer: true,
       x: 5,
       y: 5

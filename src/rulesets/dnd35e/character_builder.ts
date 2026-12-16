@@ -198,7 +198,9 @@ export function sanitizeDraftOnRaceOrClassChange(
             spellBudget.maxCastableLevel,
             prohibitedSchools,
             domains,
-            alignment
+            alignment,
+            sysContent.domains,
+            { classDef }
           ).selectable;
         })
       : [];

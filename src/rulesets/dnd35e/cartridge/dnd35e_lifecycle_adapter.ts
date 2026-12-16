@@ -1,5 +1,6 @@
 import { addComponent, getComponent, removeComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { computeCalendarDayFromState, refreshResourcePools } from '../../../core/ecs/ecs_lifecycle.ts';
 import { resetPointAllocationTurnFlags } from '../../../systems/point_allocation.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';
@@ -374,7 +375,10 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
         ) ?? false;
       if (fastHealAmt > 0 && (turnStartFighter.hp > minAliveHp || hasSuppressDeathThreshold)) {
         const wasDyingOrUnstable = turnStartFighter.hp <= 0 || fastHealDag.dndData.isStable === false;
-        const healRes = applyDnD35eHealingToActor(nextState, entityId, fastHealAmt, fastHealDag.dagResult.maxHp);
+        const healRes = applyDnD35eHealingToActor(nextState, entityId, fastHealAmt, {
+          maxHpOverride: fastHealDag.dagResult.maxHp,
+          sourceKind: 'fast_healing'
+        });
         nextState = healRes.state;
         if (wasDyingOrUnstable) {
           const curDnd = getDnD35EntityData(nextState, entityId);
@@ -539,14 +543,25 @@ export function onDnD35eActorMovementStep(
 export function onDnD35eWorldHourElapsed(state: GameState, hoursElapsed: number): GameState {
   if (hoursElapsed <= 0) return state;
   let nextState = processPendingDawnCompanionRespawns(state);
+  const currentDay = computeCalendarDayFromState(nextState);
 
   for (const entityId of nextState.entities) {
+    nextState = refreshResourcePools(nextState, entityId, 'daily', currentDay);
     const fighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
     if (!fighter || fighter.hp <= 0) continue;
 
     nextState = expireNegativeLevelGraceIfElapsed(nextState, entityId);
     nextState = reconcileTimedInvariantTrackRecoveries(nextState, entityId);
-    const dndData = getDnD35EntityData(nextState, entityId);
+    let dndData = getDnD35EntityData(nextState, entityId);
+    if (
+      dndData.metaSlaUsesRemainingByKey !== undefined &&
+      dndData.metaSlaLastRefreshedDay !== undefined &&
+      currentDay > dndData.metaSlaLastRefreshedDay
+    ) {
+      const { metaSlaUsesRemainingByKey: _cleared, ...restDnd } = dndData;
+      dndData = { ...restDnd, metaSlaLastRefreshedDay: currentDay };
+      nextState = setDnD35EntityData(nextState, entityId, dndData);
+    }
     if (dndData.nonlethalDamage <= 0) continue;
     if (dndData.abilityScores?.con?.base === null) continue;
 

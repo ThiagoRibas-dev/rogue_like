@@ -101,6 +101,7 @@ export type {
   ActiveStatusDischargePayload,
   ActiveStatusBreathModeDescriptor,
   ActiveStatusOngoingBurn,
+  ActiveStatusDeclaredRollBonus,
   ActiveStatusEffect,
   StatusEffectExpiryReason,
   ExpiredStatusEffectRecord,
@@ -166,6 +167,7 @@ export type {
   WoundEntry,
   WoundComponent
 } from './components/actor_components.types.ts';
+export { VALID_INVARIANT_CONDITION_RULES } from './components/actor_components.types.ts';
 
 // Re-export Item & Equipment Components & Types
 export { toItemInstanceId } from './components/item_components.types.ts';

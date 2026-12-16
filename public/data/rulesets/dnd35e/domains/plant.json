@@ -35,7 +35,21 @@
         "poolId": "domain_rebuke_plant",
         "maxBase": 3,
         "abilityModStat": "cha",
-        "refreshCycle": "rest_8h"
+        "refreshCycle": "rest_8h",
+        "actionCost": "standard",
+        "poolAction": {
+          "kind": "turn_or_rebuke_undead",
+          "mode": "rebuke",
+          "isGreaterTurning": false,
+          "rangeFt": 60,
+          "levelSourceId": "turn_undead_effective_level",
+          "targetCondition": {
+            "targetTagsAny": [
+              "type:plant"
+            ]
+          },
+          "controlPoolKey": "commanded_plants"
+        }
       }
     },
     "classSkillsAdded": [
@@ -47,7 +61,21 @@
       "poolId": "domain_rebuke_plant",
       "maxBase": 3,
       "abilityModStat": "cha",
-      "refreshCycle": "rest_8h"
+      "refreshCycle": "rest_8h",
+      "actionCost": "standard",
+      "poolAction": {
+        "kind": "turn_or_rebuke_undead",
+        "mode": "rebuke",
+        "isGreaterTurning": false,
+        "rangeFt": 60,
+        "levelSourceId": "turn_undead_effective_level",
+        "targetCondition": {
+          "targetTagsAny": [
+            "type:plant"
+          ]
+        },
+        "controlPoolKey": "commanded_plants"
+      }
     },
     "domainSpells": {
       "1": "entangle",

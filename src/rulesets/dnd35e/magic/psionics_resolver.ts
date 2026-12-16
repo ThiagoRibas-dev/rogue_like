@@ -34,9 +34,10 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
 import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
 import { resolveActorSaveDcBonusFromModifiers } from '../combat/invariant_scaling.ts';
+import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import { buildBypassTag, DND35E_PSIONICS_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
-import { evaluateDiceExpression } from '../math/dice.ts';
+import { computeDiceExpressionExpectedAverage, evaluateDiceExpression } from '../math/dice.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
@@ -390,11 +391,44 @@ export function executePsionicPower(
         targetDndData: targetDnd
       });
       if (resCheck.effectiveResistance > 0) {
-        const pen = rollResistancePenetrationCheck({
+        const armedMl = consumeArmedDeclaredRollBonus(runningState, casterId, 'manifester_level_check');
+        runningState = armedMl.state;
+        const mlPenBonus = armedMl.bonusValue;
+        let pen = rollResistancePenetrationCheck({
           casterOrManifesterLevel: scaled.manifesterLevel,
+          penetrationBonus: mlPenBonus,
           targetResistance: resCheck.effectiveResistance,
           forcedRoll: options.forcedPrRoll
         });
+        const mlReroll = tryExecuteDeclarativeRollReroll({
+          state: runningState,
+          entityId: casterId,
+          rollKind: 'manifester_level_check',
+          initialNaturalRoll: pen.naturalRoll,
+          initialTotal: pen.total,
+          succeeded: pen.penetrated,
+          rollLabel: `${power.name} manifester level check vs PR ${resCheck.effectiveResistance}`,
+          rerollFn: (bonusDelta) => {
+            const retry = rollResistancePenetrationCheck({
+              casterOrManifesterLevel: scaled.manifesterLevel,
+              penetrationBonus: mlPenBonus + bonusDelta,
+              targetResistance: resCheck.effectiveResistance
+            });
+            return {
+              naturalRoll: retry.naturalRoll,
+              total: retry.total,
+              succeeded: retry.penetrated
+            };
+          }
+        });
+        runningState = mlReroll.state;
+        if (mlReroll.rerolled) {
+          pen = {
+            naturalRoll: mlReroll.naturalRoll,
+            total: mlReroll.total,
+            penetrated: mlReroll.succeeded
+          };
+        }
         if (!pen.penetrated) {
           runningState = addMessage(
             runningState,
@@ -504,9 +538,11 @@ export function executePsionicPower(
     if (scaled.healDiceCount > 0 || power.healDice) {
       const expr = power.healDice ?? `${scaled.healDiceCount}d${power.healDieSides}`;
       const healTotal = evaluateDiceExpression(expr).total;
-      const healRes = applyDnD35eHealingToActor(runningState, targetId, healTotal);
+      const healRes = applyDnD35eHealingToActor(runningState, targetId, healTotal, { sourceKind: 'psionic' });
       runningState = healRes.state;
-      runningState = addFloatingText(runningState, targetId, `+${healRes.hpRestored} HP`, '#2ecc71');
+      if (healRes.hpRestored > 0) {
+        runningState = addFloatingText(runningState, targetId, `+${healRes.hpRestored} HP`, '#2ecc71');
+      }
     }
 
     if (power.dropHpToNegativeOneOnFailedSave) {
@@ -530,7 +566,30 @@ export function executePsionicPower(
         continue;
       }
       const expr = power.damageDice ?? `${scaled.damageDiceCount}d${power.damageDieSides}`;
-      const rawDmg = Math.floor(evaluateDiceExpression(expr).total * saveMult);
+      const armedDmg = consumeArmedDeclaredRollBonus(runningState, casterId, 'power_damage');
+      runningState = armedDmg.state;
+      const initialRolled = evaluateDiceExpression(expr).total + armedDmg.bonusValue;
+      const expectedAvg = computeDiceExpressionExpectedAverage(expr) + armedDmg.bonusValue;
+      const dmgReroll = tryExecuteDeclarativeRollReroll({
+        state: runningState,
+        entityId: casterId,
+        rollKind: 'power_damage',
+        initialNaturalRoll: initialRolled,
+        initialTotal: initialRolled,
+        expectedAverage: expectedAvg,
+        succeeded: false,
+        rollLabel: `${power.name} damage (${expr})`,
+        rerollFn: (bonusDelta) => {
+          const rerolledDmg = evaluateDiceExpression(expr).total + armedDmg.bonusValue + bonusDelta;
+          return {
+            naturalRoll: rerolledDmg,
+            total: rerolledDmg,
+            succeeded: true
+          };
+        }
+      });
+      runningState = dmgReroll.state;
+      const rawDmg = Math.floor(Math.max(0, dmgReroll.total) * saveMult);
       const dmg = applyMagicPsionicDamageMitigation(runningState, targetId, rawDmg);
       if (dmg > 0) {
         runningState = queuePsionicDamage(runningState, targetId, casterId, dmg, power.damageType ?? 'untyped');

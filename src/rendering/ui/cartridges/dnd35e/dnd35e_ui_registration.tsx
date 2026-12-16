@@ -19,7 +19,8 @@ import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import {
   DND35E_INCARNUM_KEY,
   DND35E_MANEUVER_KEY,
-  DND35E_PSIONICS_KEY
+  DND35E_PSIONICS_KEY,
+  DND35E_SLA_KEY
 } from '../../../../rulesets/dnd35e/constants/protocol_keys.constants.ts';
 import { resolveActorBreathWeaponModes } from '../../../../rulesets/dnd35e/families/dragon_tier_effects.ts';
 import { aggregateProgressionChassis } from '../../../../rulesets/dnd35e/progression.ts';
@@ -328,6 +329,7 @@ export const dnd35eUIDefinition: CartridgeUIDefinition = {
                 payload.id.startsWith(DND35E_MANEUVER_KEY.EffectPrefixManeuver) ||
                 payload.id.startsWith(DND35E_PSIONICS_KEY.EffectPrefixPla) ||
                 payload.id.startsWith(DND35E_PSIONICS_KEY.EffectPrefixPsionic) ||
+                payload.id.startsWith(DND35E_SLA_KEY.EffectPrefix) ||
                 payload.id.startsWith(CONSOLE_EFFECT_ID_PREFIX.ReallocatePoints)
               ? payload.id
               : buildPoolEffectId(payload.id),

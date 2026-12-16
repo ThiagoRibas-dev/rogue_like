@@ -188,6 +188,7 @@ export interface ApplySpellEffectsContext {
   readonly subTarget?: SubTargetRef | undefined;
   readonly damageConversion?: DnD35MetamagicDescriptor['damageConversion'] | undefined;
   readonly alignmentDamageProfile?: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
+  readonly damageMultiplier?: number | undefined;
 }
 
 function canFootprintOccupySwapDestination(
@@ -462,6 +463,7 @@ interface AppliedTargetSpellEffectsTracker {
   modalSpellId?: string | undefined;
   activeModeId?: string | undefined;
   dynamicEnergyResistances?: Record<string, number> | undefined;
+  energyAbsorptionRemaining?: Record<string, number> | undefined;
   grantedBreathModes?: ActiveStatusBreathModeDescriptor[] | undefined;
 }
 
@@ -509,6 +511,9 @@ function applySingleSpellUnit(
       let totalAmt = 0;
       for (let p = 0; p < projectiles; p++) {
         totalAmt += evaluateMetamagicDamage(expr, unitMeta).totalDamage;
+      }
+      if (ctx.damageMultiplier !== undefined && unit.metamagicScalable) {
+        totalAmt = Math.floor(totalAmt * ctx.damageMultiplier);
       }
       if (alignEntry) {
         totalAmt = Math.floor(totalAmt * alignEntry.multiplier);
@@ -671,6 +676,9 @@ function applySingleSpellUnit(
       for (let p = 0; p < projectiles; p++) {
         amount += Math.max(1, evaluateMetamagicDamage(expr, unitMeta).totalDamage);
       }
+      if (ctx.damageMultiplier !== undefined && unit.metamagicScalable) {
+        amount = Math.floor(amount * ctx.damageMultiplier);
+      }
       const hymnBonus = resolveHealingHymnBonus(runningState, casterId);
       if (hymnBonus > 0) {
         amount += hymnBonus;
@@ -691,8 +699,20 @@ function applySingleSpellUnit(
       }
       const fighter = getComponent(runningState, targetId, ComponentType.Fighter) as FighterComponent | undefined;
       if (!fighter) return runningState;
-      const healRes = applyDnD35eHealingToActor(runningState, targetId, amount);
+      const healRes = applyDnD35eHealingToActor(runningState, targetId, amount, {
+        sourceKind: 'spell',
+        ...(spell.subschool !== undefined ? { spellSubschool: spell.subschool } : {}),
+        effectTags: [
+          ...spell.descriptors,
+          `spell:${spell.id}`,
+          `school:${spell.school}`,
+          ...(spell.subschool !== undefined ? [`subschool:${spell.subschool}`] : [])
+        ]
+      });
       runningState = healRes.state;
+      if (healRes.deniedByRule !== undefined) {
+        return runningState;
+      }
       return addMessage(
         runningState,
         `${spell.name} heals ${healRes.hpRestored} HP${healRes.bufferReduced > 0 ? ` and reduces delayed damage by ${healRes.bufferReduced}` : ''}.`,
@@ -705,6 +725,16 @@ function applySingleSpellUnit(
       tracker.modifiers.push(...unitMods);
       for (const gTag of unit.effectBundle.grantedTags) {
         if (!tracker.grantedTags.includes(gTag)) tracker.grantedTags.push(gTag);
+      }
+      if (unit.effectBundle.energyAbsorption) {
+        for (const [el, amt] of Object.entries(unit.effectBundle.energyAbsorption)) {
+          if (amt <= 0) continue;
+          const prevAbs = tracker.energyAbsorptionRemaining ?? {};
+          tracker.energyAbsorptionRemaining = {
+            ...prevAbs,
+            [el]: Math.max(prevAbs[el] ?? 0, amt)
+          };
+        }
       }
       if (unit.chosenEnergyResistance) {
         const cfg = unit.chosenEnergyResistance;
@@ -724,16 +754,29 @@ function applySingleSpellUnit(
           resistVal = Math.max(0, evaluateSpellScalingRule(cfg.scaling, casterLevel));
         }
         if (resistVal > 0) {
-          const prevResMap = tracker.dynamicEnergyResistances ?? {};
-          tracker.dynamicEnergyResistances = {
-            ...prevResMap,
-            [chosenElement]: Math.max(prevResMap[chosenElement] ?? 0, resistVal)
-          };
-          runningState = addMessage(
-            runningState,
-            `${spell.name} grants ${chosenElement} resistance ${resistVal} to ${resolveEntityDisplayName(runningState, targetId, 'Target')}.`,
-            MessageLogCategory.System
-          );
+          if (cfg.mode === 'absorption') {
+            const prevAbs = tracker.energyAbsorptionRemaining ?? {};
+            tracker.energyAbsorptionRemaining = {
+              ...prevAbs,
+              [chosenElement]: Math.max(prevAbs[chosenElement] ?? 0, resistVal)
+            };
+            runningState = addMessage(
+              runningState,
+              `${spell.name} grants ${chosenElement} absorption (${resistVal} pts) to ${resolveEntityDisplayName(runningState, targetId, 'Target')}.`,
+              MessageLogCategory.System
+            );
+          } else {
+            const prevResMap = tracker.dynamicEnergyResistances ?? {};
+            tracker.dynamicEnergyResistances = {
+              ...prevResMap,
+              [chosenElement]: Math.max(prevResMap[chosenElement] ?? 0, resistVal)
+            };
+            runningState = addMessage(
+              runningState,
+              `${spell.name} grants ${chosenElement} resistance ${resistVal} to ${resolveEntityDisplayName(runningState, targetId, 'Target')}.`,
+              MessageLogCategory.System
+            );
+          }
         }
       }
       const toggleAct = unit.effectBundle.activatedAbilities.find((a) => a.toggleGroup !== undefined);
@@ -1614,6 +1657,18 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
     ...(topToggleAct !== undefined ? { modalSpellId: ctx.spell.id, activeModeId: topDefaultAct?.abilityId } : {})
   };
 
+  const topEnergyAbs = ctx.spell.effectBundle?.energyAbsorption;
+  if (topEnergyAbs) {
+    for (const [el, amt] of Object.entries(topEnergyAbs)) {
+      if (amt <= 0) continue;
+      const prevAbs = tracker.energyAbsorptionRemaining ?? {};
+      tracker.energyAbsorptionRemaining = {
+        ...prevAbs,
+        [el]: Math.max(prevAbs[el] ?? 0, amt)
+      };
+    }
+  }
+
   const topMods = materializeTopLevelSpellModifiers(ctx.spell, ctx.castId);
   if (topMods.length > 0) {
     tracker.modifiers.push(...topMods);
@@ -1692,6 +1747,7 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
     tracker.remainingTurnLevels !== undefined ||
     tracker.modalSpellId !== undefined ||
     tracker.dynamicEnergyResistances !== undefined ||
+    tracker.energyAbsorptionRemaining !== undefined ||
     tracker.grantedBreathModes !== undefined
   ) {
     const parsed = parseSpellDurationTurns(ctx.spell.duration, ctx.casterLevel, {
@@ -1716,6 +1772,11 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
       if (tracker.dynamicEnergyResistances) {
         for (const [el, amt] of Object.entries(tracker.dynamicEnergyResistances)) {
           dynamicSummaryParts.push(`Resist ${el} ${amt}`);
+        }
+      }
+      if (tracker.energyAbsorptionRemaining) {
+        for (const [el, amt] of Object.entries(tracker.energyAbsorptionRemaining)) {
+          dynamicSummaryParts.push(`Absorb ${el} ${amt}`);
         }
       }
       if (tracker.grantedBreathModes) {
@@ -1754,6 +1815,9 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
           ...(tracker.activeModeId !== undefined ? { activeModeId: tracker.activeModeId } : {}),
           ...(tracker.dynamicEnergyResistances !== undefined
             ? { dynamicEnergyResistances: tracker.dynamicEnergyResistances }
+            : {}),
+          ...(tracker.energyAbsorptionRemaining !== undefined
+            ? { energyAbsorptionRemaining: tracker.energyAbsorptionRemaining }
             : {}),
           ...(tracker.grantedBreathModes !== undefined ? { grantedBreathModes: tracker.grantedBreathModes } : {}),
           replaceExisting: true

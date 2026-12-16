@@ -315,7 +315,11 @@ export function evaluateLethalDamageInterception(params: {
       });
     }
 
-    const healRes = applyDnD35eHealingToActor(nextState, entityId, healAmount);
+    const healRes = applyDnD35eHealingToActor(nextState, entityId, healAmount, {
+      allowHealDead: true,
+      sourceKind: 'spell',
+      spellSubschool: 'healing'
+    });
     nextState = healRes.state;
     const contingencyBanner = `${(contingencyStatus.displayName ?? 'CONTINGENCY').toUpperCase()}!`;
     nextState = addFloatingText(nextState, entityId, contingencyBanner, '#facc15');

@@ -1,454 +1,357 @@
-# Phase 2 Implementation Plan — Milestone 221A (Wave 221A): Spellcasting Integrity, Metamagic/SR/Cover/Summons, Planar Transit, Resurrection/Afterlife & Orphan-Export Tooling
+# Wave 221B Implementation Plan — 37 Open Cartridge Gaps (Batches 4, 7 & 5)
 
-**Status:** Pass 1 Complete (Architecture + Concrete Interfaces/Schemas + Integration Steps) — Awaiting Explicit User Approval Before Coding  
-**Derived From:** `./docs/research_notes.md` (Pass 3 — All 4 Design & Tooling Decisions Confirmed)  
-**Scope:**
-- **Task 221A.1:** `GAP_BACKLOG` **Batch 3 (`15 / 15` Cartridge Gaps)**
-- **Task 221A.2:** Resurrection, Soul Willingness, Level/Con Loss, Layered Corpse Decay & Afterlife Integration (*Revivify*, *Raise Dead*, *Resurrection*, *True Resurrection*, *Reincarnate*, *Speak with Dead*, *Wish* revival mode)
-- **Task 221A.3:** Wave 221A Audit Catalogue Freshness & Gap-Closure Sync (`gaps-cartridge.jsonl`, `primitives-*.jsonl`, `inventory.json`, `freshness_gate.ts`, `generate:prompt-kit`)
-- **Tooling Addition (Confirmed):** `scripts/audit-orphan-exports.ts` (`bun run lint:orphans`) integrated into **Stage `[5b/8]`** of both `verify.sh` and `verify.bat`
+**Milestone:** Wave 221B (Post-221A Cartridge Hardening — **37 Open Cartridge Gaps**)  
+**Prerequisites:** Phase 1 Research (`docs/research_notes.md`) confirmed across Pass 1 (Batches 4 + 7 — 19 gaps) and Pass 2 (Batch 5 — 18 gaps, including universal source-agnostic `roll_intervention.ts`).  
+**Constraint:** Zero legacy fallback shims — upgrade all affected Tier 3 JSONs cleanly and evict hardcoded TypeScript heuristics.
 
 ---
 
-## 1. Re-Evaluation of Console Generalizations Against Concrete Design
+## 0. Phase 2 Planning Checklist (`AGENTS.md` §1)
 
-Re-testing every Tier 1 Console generalization from Phase 1 against real TypeScript interfaces, Zod schemas, save serialization (`save.ts`), and `lint:arch` boundaries:
-
-| Primitive / Extension | Concrete Code-Level Re-Evaluation | Reuse Contract | Explicit Non-Goals |
-| --- | --- | --- | --- |
-| **1. `FieldComponent.coverGeometry`** (`src/types/components/world_components.types.ts`) | **Still Right.** Additive optional plain-data object on `FieldComponent` (`coverTier`, `blocksLoE`, `heightFt`, `coveragePercent`, `directedAgainstEntityId`). Zero changes to `ecs_core.ts`, `save.ts` (v5 compatible), or `COMPONENT_ARCHIVE_POLICY`. | Any ruleset or campaign trigger creating a `FieldComponent` can declare tactical cover geometry; `FieldComponent` owns lifecycle expiration, rendering, and spatial coordinates. | Tier 1 Console does **not** compute d20 AC/Reflex cover bonuses or *Improved Precise Shot* bypass (those stay in Tier 2 `cover_senses.ts`). |
-| **2. `ControllerLinkComponent` Control-Budget Fields** (`src/types/components/actor_components.types.ts`) | **Still Right.** Adding 5 optional scalar fields (`controlPoolKey?`, `controlCostHd?`, `sourceCastId?`, `commandRangeFt?`, `onControlLost?`) reuses existing area-transition foreign-key transfer and save v5 serialization without a parallel summon registry. | Any ruleset can tag controlled minions/summons with a control-pool key, unit cost, provenance `sourceCastId`, range limit, and loss policy (`dismiss` / `release_uncontrolled` / `turn_hostile`). | Tier 1 Console does **not** enforce D&D 3.5e `4 HD/CL` undead math or spell-level casting checks (owned by Tier 2 `spell_cast_units.ts` / `command_authority.ts`). |
-| **3. `RulesetContract.resolveItemEffect` Optional `activationContext`** (`src/types/ruleset.types.ts`, `effects.system.ts`, `zap.system.ts`) | **Still Right.** Appending optional 6th arg `activationContext?: ItemEffectActivationContext` (`itemEntityId?`, `extraChargesSpent?`, `casterLevelOverride?`, `useActorCasterLevel?`) breaks zero existing callers/tests and gives every Cartridge access to the live item entity instance. | `effects.system.ts#applyItemEffect` and `zap.system.ts#processWandZap` forward `{ itemEntityId }` automatically; callers can pass optional activation modifiers. | Tier 1 Console does **not** evaluate *Reckless Wand Wielder* UMD checks or *Residual Magic* spell-memory windows (owned by Tier 2 `spell_cast_resolver.ts`). |
-| **4. Layered Priority-Ordered Corpse Decay (`CorpseRulesConfigSchema` + `corpse.system.ts#resolveCorpseDecayTurns`)** | **Still Right.** `CorpseComponent.decayTurn` is already a number; adding optional layered override maps/rules on `rules.corpse` and `EntityTemplate.corpseDecayTurns` requires zero `CorpseComponent` migration and gives campaign authors declarative control across 7 specificity layers. | `resolveCorpseDecayTurns(state, victimId, options)` resolves `default` < `notable/archived` < `creatureType` < `subtype/tag` < `appliedTemplate` < `entityTemplate` < `suppressDecayTagsAny` / explicit override. | Tier 1 Console does **not** enforce spell-specific death windows (*Revivify* 1 round vs *Raise Dead* 1 day/CL); those live in Tier 3 spell JSONs evaluated by Tier 2 `resurrection_resolver.ts`. |
-| **5. Tier 1 Dead-Soul Dialogue & Willingness Bridge** (`deceased_archive.system.ts`, `dialogue.system.ts`, `procedural_dialogue.ts`, `DialogueModal.tsx`) | **Still Right — with 1 Concrete Safety Guard.** `DialogueModal.tsx` and `dialogue.actions.ts` already accept arbitrary `treeId` + `npcEntityId`. Adding an optional `archivedDeceasedEntityId?: EntityId` (or resolving via `getDeceasedActorRecord` when `!state.entities.includes(npcEntityId)`) plus `resolveDeceasedSoulDialogueTree` lets `DialogueModal`, `save.ts`, and RTwP pause work out of the box with zero ghost entities on the map! | Any ruleset can call `startDeceasedSoulDialogue(state, casterId, deceasedEntityId, mode, context)` for `'corpse_commune'` or `'resurrection_negotiation'`, using archived `SocialGraph`, `Memory`, `Needs`, `Religion`, and `Preferences` without mutating `state.components`. | Tier 1 Console does **not** compute D&D 3.5e Will saves vs alignment difference, Reincarnate `d100` rolls, or level/Con penalties (owned by Tier 2 `resurrection_resolver.ts`). |
+- [x] **Re-Evaluate Generalizations Against Concrete Design** (§1 — Reuse Contracts & Explicit Non-Goals)
+- [x] **SPOC & Reuse Table + Old-Brain Eviction Map** (§2 — SPOCs scheduled in Step 1 before feature callers)
+- [x] **Declarative Purity & Canonical Schema Audit** (§3 — Zero alias sprawl, zero uncached hot-loop Zod `.parse()`)
+- [x] **Cascading Effects, `lint:arch` Dependency Check & Mandatory Provenance Docs** (§4)
+- [x] **Concrete Execution Plan with Exact Schemas, Interfaces & Integration Snippets** (§5 — Steps 1–7)
+- [x] **Authentic Live-Pipeline Test Strategy** (§6 — 5 focused live-pipeline suites covering all 37 gaps)
+- [x] **Task-Specific Planning Considerations *(Self-Extending)*** (§7 — 5 implementation traps resolved explicitly)
 
 ---
 
-## 2. SPOC & Reuse Table (Scheduled as Step 1 Before Feature Callers)
+## 1. Re-Evaluation of Generalizations Against Concrete Design
 
-| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented & Old-Brain Eviction |
+Re-testing every Tier 1 Console vs. Tier 2 Cartridge boundary now that exact Zod schemas, component fields, and module flows are drafted:
+
+| Generalization / Boundary | Concrete Tier & Files | Reuse Contract | Explicit Non-Goals (Where to Stop) | Re-Evaluated Verdict |
+| --- | --- | --- | --- | --- |
+| **Lifecycle & Reproduction Provenance** (Gaps 5–6) | **Tier 1:** `LifeStageTableSchema` & `SpeciesCompatibilityRuleSchema` in `src/types/lifecycle.types.ts` (`provenance: 'canonical' \| 'simulation_assumption' \| 'homebrew'`, default `'simulation_assumption'`, + optional `sourceReference?: string`). | Shared across `dnd35e`, `default`, and future rulesets so Validators, Campaign Editor, and data authors unambiguously separate ruleset-canonical tables (e.g., PHB Table 6–5) from simulation defaults. **Distinct from `ContentSourceOriginSchema` (`srd \| non_srd \| homebrew`)**, which tracks IP/licensing origin rather than canonical rulebook authority vs. engine simulation assumptions. | Do **not** put D&D-specific citations into the enum; do **not** change runtime aging/reproduction math based on `provenance`. Document rationale thoroughly in `docs/DECISIONS.md`, `docs/ARCHITECTURE.md`, and JSDoc comments in `lifecycle.types.ts`, `lifecycle_resolver.ts`, and `dnd35e_validator.ts`. | **Keep in Tier 1** (Confirmed). |
+| **Tier 1 `'daily'` Resource Refresh Cycle** (Gap 24) | **Tier 1:** `ResourceRefreshCycle` & `ResourcePoolEntry.lastRefreshedDay?: number` in `src/types/components/actor_components.types.ts`, `src/types/campaign/meta.ts`, `src/core/ecs/ecs_lifecycle.ts#refreshResourcePools`. | Any ruleset can mark a pool `refreshCycle: 'daily'` so it refreshes strictly when `readWorldClock(state).day > (entry.lastRefreshedDay ?? -1)` (calendar-day / dawn rollover), distinct from `'rest_8h'`. | Do **not** move D&D 8-hour spell preparation or 15-minute rest rules into Tier 1; Tier 1 only compares `worldClock.day` against `lastRefreshedDay`. | **Keep in Tier 1** (Confirmed). |
+| **Tier 1 `InvariantTrackEntry` & `DEED_TAG.AbandonAlly`** (Gaps 11, 15–17) | **Tier 1:** Additive fields on `InvariantTrackEntry` (`actor_components.types.ts`): `violationScope?: 'temporary' \| 'full'`, `blocksClassProgressionId?: string`, `boundPatronId?: string`, `forfeitCompanionTags?: ReadonlyArray<string>`, `'patron_deity_unchanged'` on `InvariantConditionRule`; `DEED_TAG.AbandonAlly = 'act:abandon_ally'` in `src/constants/social.constants.ts`. | Self-describing serialized oath/vow violation state usable by any ruleset with classes, patrons, or companion oaths. | Do **not** embed D&D alignment grids, deity one-step math, or class-feature category maps in Tier 1. | **Keep in Tier 1** (Confirmed). |
+| **Tier 1 Hotbar Target Hint** (Gap 32) | **Tier 1:** Additive `requiresTargetKind?: 'ally' \| 'enemy' \| 'any_creature'` and `rangeFt?: number` on projected hotbar action entries (`src/types/cartridge_ui.types.ts`), consumed by Console targeting UI (`input_handler.ts` / `dnd35e_ui_hotbar.ts`). | Any ruleset's Cartridge UI adapter can project single-ally or single-target pool actions into the existing Console target picker without custom UI dialogs. | Do **not** put D&D buff math, alignment checks, or spell-resistance logic into Tier 1 targeting UI. | **Keep in Tier 1** (Confirmed). |
+| **Universal Roll Intervention (`roll_intervention.ts`)** (Gaps 33–35) | **Tier 2 Cartridge Leaf SPOC:** `src/rulesets/dnd35e/combat/roll_intervention.ts`, reading Tier 1 `ResourcePoolComponent` & `StatusEffectsComponent`. | Source-agnostic SPOC for **all** rerolls (`roll_reroll`) and armed declared roll bonuses (`arm_declared_roll_bonus`) — Luck feats, Luck/Pride domains, Crusader *Zealous Surge*, destiny/exalted feats, spells (*Guidance*, *Moment of Prescience*), magic items (*Luckblade*). | Keep in Tier 2 because `DnD35BonusType`, `SaveType`, `manifester_level_check`, `power_damage`, and `DnD35ActionBudget` (`immediate`/`free`) are D&D 3.5e laws. Do **not** bloat Tier 1 with d20 roll types. | **Keep in Tier 2** (Confirmed). |
+| **SLA Pipeline, HD Advancement Matrices, Templates, Turning, Zone of Animation, Healing Denial, Condition DAG, Equipped-Item Energy Resistance, Dials, Reserve, Bardic Performance** (Gaps 1–4, 7–10, 12–14, 18–23, 25–31, 36–37) | **Tier 2 Cartridge** + **Tier 3 JSON** (`public/data/rulesets/dnd35e/`). | Composes cleanly with Tier 1 `ResourcePoolComponent`, `StatusEffectsComponent`, `CorpseComponent`, `ControllerLinkComponent`, `TacticalDoctrineComponent`, `ActorComponent.languages`, `applyHealingWithDelayedBuffer`. | Zero Tier 1 leaks; zero content-ID branching in Tier 2 `.ts`. | **Keep in Tier 2 + Tier 3** (Confirmed). |
+
+---
+
+## 2. SPOC & Reuse Table + Old-Brain Eviction Map
+
+> **Scheduling Rule:** All **Step 1** schema extensions and leaf SPOC units (`roll_intervention.ts`, `sla_resolver.ts`, `maneuver_healing.ts` unification, `invariant_condition_rules` canonical enum, `condition_registry.ts` full projection) are built **first** before feature callers.
+
+| Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
 | --- | --- | --- | --- |
-| **Spatial Cover Evaluation (Walls + Creatures + Spell Fields)** | **Extend** `src/rulesets/dnd35e/spatial/cover_senses.ts` (`evaluateSpatialCoverInState`) | `immediate_reactions.ts`, `pool_ability_resolver.ts`, `incarnum.ts`, `counterspell_interrupt.ts`, `aoe_rest.ts`, `stealth_resolver.ts`, ranged/spell combat checks | Eliminates 6+ fragmented tile-only `evaluateCover(..., isWallAt)` calls that ignored spell-created cover fields. |
-| **Summon Hydration & Control Budget Enforcement** | **Extend** `src/rulesets/dnd35e/companions/companion_spawning.ts` (`spawnSummonedRaceActor`, `enforceSummonControlBudget`, `releaseOrDismissControlledSummons`) | `spell_cast_units.ts` (`case 'summon'`), `companion_spawning.ts`, `concentration_lifecycle.ts` | **Old-Brain Eviction:** Evicts the `if (raceDef && !chosen.templateId)` bypass in `spell_cast_units.ts:319` that fell back to unhydrated Console `spawnEntity()`. |
-| **Spell Material / Focus / Divine Focus Enforcement** | **Create** `src/rulesets/dnd35e/magic/spell_cast_components.ts` (`validateAndConsumeSpellComponents`) | `spell_cast_resolver.ts#executeDnD35eSpellCast` | Centralizes inventory/currency checks, consumed vs reusable focus logic, and `ignore_material_cost_gp_threshold` substitution (zero inline component checks). |
-| **D&D 3.5e XP Expenditure (Level-Floor Safe)** | **Create** `src/rulesets/dnd35e/progression/xp_expenditure.ts` (`evaluateAndSpendDnD35eXp`) | `spell_cast_resolver.ts` (spell XP costs), `item_crafting.ts` (item creation XP) | **Old-Brain Eviction:** Replaces inline `fighter.xp - costSummary.xpCost` mutation in `item_crafting.ts:555–565` with shared level-floor-enforcing SPOC. |
-| **Live Concentration Lifecycle & Damage Disruption** | **Create** `src/rulesets/dnd35e/magic/concentration_lifecycle.ts` (delegating roll math to existing `metamagic_dispel.ts#maintainOrDisruptConcentration`) | `spell_cast_resolver.ts` (register), `dnd35e_damage_processor.ts` (damage check), `dnd35e_lifecycle_adapter.ts` (turn tick), `attitude_projection.ts` (resurrection sanitize) | Wires the previously orphaned `maintainOrDisruptConcentration` helper into the live damage/turn/cast pipelines; single cascade cleanup for modifiers + statuses + fields + summons. |
-| **Effective SR / PR (Floor + Additive + Voluntary Set-Aside)** | **Extend** `src/rulesets/dnd35e/magic/resistance_resolver.ts` (`resolveEffectiveResistanceAgainstEffect`, `setActorVoluntarySrLowered`) | `spell_cast_resolver.ts`, `spell_cast_effects.ts`, `dnd35e_lifecycle_adapter.ts:198`, `psionics` callers | Fixes `Math.max(baseSr, condSr)` swallowing additive `spell_resistance_bonus` / `power_resistance_bonus`; guarantees `effectTags` forwarding everywhere. |
-| **Item Spell Activation & CL Override** | **Extend** `src/systems/effects.system.ts`, `src/systems/zap.system.ts`, `src/rulesets/dnd35e/magic/spell_cast_resolver.ts#resolveDnD35eSpellItemEffect` | `processUseItemIntent`, `processWandZap`, direct `applyItemEffect` callers | Evicts hardcoded `Math.max(1, spell.level * 2 - 1)` fallback-only CL; forwards `itemEntityId` + optional extra-charge/CL overrides cleanly. |
-| **Planar Phase, Transit Locks & Planar Transit Action** | **Create** `src/rulesets/dnd35e/magic/planar_transit_resolver.ts` (`isActorTransitBlocked`, `executeDnD35ePlanarTransit`) | `spell_cast_units.ts` (`planar_transit` / `teleport` units), `action_economy.ts` (planar transit action verb), `dnd35e_lifecycle_adapter.ts` | Single transit-lock checker (`transit_blocked:teleport`, `transit_blocked:planar`, `transit_blocked:ethereal`) across spells, SLAs, and action surfaces. |
-| **Layered Priority-Ordered Corpse Decay** | **Extend** `src/systems/corpse.system.ts` (`resolveCorpseDecayTurns`) | `corpse.system.ts#spawnCorpseForSlainEntity`, `death.system.ts` | Replaces flat `defaultDecayTurns ?? 300` with 7-layer priority resolver; zero duplicate decay calculations. |
-| **Dead-Soul Willingness & Procedural Dialogue Bridge** | **Create** `src/systems/social/deceased_soul_dialogue.ts` + **Extend** `src/systems/dialogue.system.ts` & `src/rendering/ui/modals/DialogueModal.tsx` | `resurrection_resolver.ts`, `dialogue.system.ts#resolveDialogueTree`, `social_consequences.ts` | Reuses M205 Ruskin procedural dialogue & `DialogueModal` without spawning map ghosts or duplicating UI. |
-| **Resurrection, Reincarnate, Level/Con Loss & Speak with Dead** | **Create** `src/rulesets/dnd35e/magic/resurrection_resolver.ts` (reusing `deceased_archive.system.ts#restoreDeceasedActorToWorld` + `ledger_level_drain.ts#applyPermanentLevelDrain`) | `spell_cast_units.ts` (`resurrection`, `corpse_commune` units), `social_consequences.ts` (accept resurrection after soul negotiation) | Wires the previously orphaned `restoreDeceasedActorToWorld` SPOC; **Old-Brain Eviction** of fake healing stub in `raise_dead.json` and dummy tag stub in `speak_with_dead.json`. |
-| **Automated Orphan-Export Detection** | **Create** `scripts/audit-orphan-exports.ts` (`bun run lint:orphans`) | `package.json`, `verify.sh` (Stage `5b/8`), `verify.bat` (Stage `5b/8`) | Automatically catches dead exports & test-only runtime orphans across all future milestones. |
+| **Actor Healing & Natural Rest** (Gaps 20–21) | **Extend** `src/rulesets/dnd35e/combat/maneuver_healing.ts#applyDnD35eHealingToActor` | `rest_recovery.ts#applyEightHourRestToActor`, `spell_cast_effects.ts`, `psionics_resolver.ts`, `pool_ability_resolver.ts`, `strike_on_hit_effects.ts` | Eliminates direct `fighter.hp` mutation in `rest_recovery.ts:255–257`; enforces dead-state guard, nonlethal reduction, `DelayedDamageBuffer`, and `deny_healing_subschool` universally. |
+| **Universal Roll Intervention (Rerolls & Declared Bonuses)** (Gaps 33–35) | **Create** leaf SPOC `src/rulesets/dnd35e/combat/roll_intervention.ts` (`consumeArmedDeclaredRollBonus`, `tryExecuteDeclarativeRollReroll`, `armDeclaredRollBonusStatus`) | `saving_throw_resolver.ts`, `attack_roll.ts`, `skills.ts`, `psionics_resolver.ts`, `pool_ability_resolver.ts` | Replaces narrow `failed_save_reroll` and prevents 3 separate luck/destiny/domain reroll silos; wires *Zealous Surge*, *Good Fortune*, *Protected Destiny*, *Psychic Luck*, and *Servant of the Heavens* through ONE SPOC. |
+| **Monster/Template SLA Pipeline & Meta-SLA Budgets** (Gap 4) | **Create** `src/rulesets/dnd35e/magic/sla_resolver.ts` (`collectActorSpellLikeAbilities`, `executeSpellLikeAbility`, `resolveMetaSlaBudget`) | `ledger_resource_pools.ts` (`sla:<spellId>` pools), `dnd35e_ruleset.ts` / `pool_ability_resolver.ts`, `dnd35e_ui_hotbar.ts`, `templates.ts`, `races.ts` | Eliminates dead `slaUnlocksByTier` schema; mirrors `pla:<powerId>` pipeline and feeds directly into `executeSpellCast(..., { isSpellLikeAbility: true })`. |
+| **Condition Modifiers, Rule Overrides & Ability Penalties in DAG** (Gap 22) | **Extend** `src/rulesets/dnd35e/combat/condition_registry.ts` (`buildConditionStatModifiers`, `collectConditionRuleOverrides`, `collectConditionAbilityPenalties`) → wired into `dnd35e_dag_adapter.ts#evaluateDnD35eEntityDAG` | `dnd35e_dag_adapter.ts`, `skill_synergies.ts` (deduplicated), `strike_on_hit_damage.ts`, `skill_verb_helpers.ts` | Eliminates `dnd35e_dag_adapter.ts:833–834` partial AC/melee-only projection and prevents double-counting in `skill_synergies.ts:220`. |
+| **Equipped-Item Energy Resistance & Absorption** (Gap 23) | **Extend** `src/rulesets/dnd35e/cartridge/dnd35e_equipped_item_dag.ts#collectEquippedItemDAGContributions` → merged in `dnd35e_dag_adapter.ts` & `invariant_scaling.ts#resolveEffectiveEnergyResistance` → consumed by `damage_vitality.ts#mitigateIncomingDamage` | `dnd35e_dag_adapter.ts`, `damage_vitality.ts`, `spell_cast_effects.ts`, `dnd35e_ui_sheet.ts` | Fixes silent drop of `evalRes.energyResistances` on items/sockets/relics/enhancements; enforces RAW overlap (`Math.max`) + optional campaign cap & absorption pool. |
+| **Opposed-Alignment Spell Restriction & One-Step Neutrality** (Gaps 12–13) | **Extend** `src/rulesets/dnd35e/combat/invariant_scaling.ts` (`isAlignmentWithinDeityOneStep`, `isSpellOpposedToActorAlignmentPolicy`) | `builder_validation.ts`, `builder_spell_eligibility.ts`, `spell_cast_resolver.ts`, `invariant_enforcement.ts`, `attitude_projection.ts` | Evicts hardcoded `book.classId === 'cleric'` (`spell_cast_resolver.ts:168`), `DIVINE_ALIGNED_RESTRICTED_CLASSES` (`builder_spell_eligibility.ts:5`), and broken `N` vs `NG` one-step check. |
+| **Horizon 2/3 Invariant Suppression, Scaling Pools & Level Gating** (Gaps 10–11, 14–17) | **Extend** `src/rulesets/dnd35e/combat/invariant_scaling.ts` + `invariant_enforcement.ts` + `dnd35e_dag_adapter.ts` + `builder_levelup_commit_helpers.ts` | `onActorInvariantStateChangedHandler`, `evaluateActorAlignmentInvariants`, `applyLevelUpToActor`, `evaluateDnD35eEntityDAG`, `syncActorCompanionsAndFamiliars` | Fixes missing `scalingPool` revocation, missing `class:`/`feature:`/`domain:`/`bundle:` DAG suppression prefixes, unblocked leveling while violated, and Druid `ex`/companion forfeiture gaps. |
+| **Canonical Watched Invariant Rules** (Gap 17) | **Create** `INVARIANT_CONDITION_RULE_VALUES` + `InvariantConditionRuleSchema` (`src/types/components/actor_components.types.ts` / `effect_system.types.ts`) | `effect_system.types.ts`, `spell_system.types.ts:438`, `spell_cast_units.ts:58`, `dnd35e_validator.ts`, `invariant_enforcement.ts` | Eliminates raw `z.array(z.string())` drift in `penance_assignment.watchedRules` and rejects unsupported `watchedRules` at validation time. |
+| **Dynamic Formula Evaluation (`feat_count`)** (Gap 27) | **Extend** `src/rulesets/dnd35e/modifiers/dynamic_formulas.ts#resolveDynamicModifierValues` | `dnd35e_dag_adapter.ts`, `ledger_modifiers.ts` | Single formula evaluator for all dynamic modifiers (*Psionic Body* `+2 HP` per psionic feat, etc.). |
+| **Repeatable Feat Stacking & Feat Scaling Pools** (Gaps 25–26) | **Extend** `ledger_history_accumulator.ts`, `ledger_features_spells.ts`, `ledger_resource_pools.ts` | `buildActorResourcePoolsComponent`, `findActorResourcePoolDescriptor`, `collectActiveClassFeaturesAndPools`, `companion_sync.ts` | Evicts hardcoded `'toughness' \|\| 'extra_turning'`, fixes spent-delta preservation on new copies, and feeds *Natural Bond* into `animal_companion_effective_level` clamped `<= totalHD`. |
+| **Pool Action Execution & Action-Cost Overrides** (Gaps 8–9, 24, 28–29, 31–32, 36–37) | **Extend** `src/rulesets/dnd35e/combat/pool_ability_resolver.ts` (`resolveEffectivePoolActionCost`, `turn_or_rebuke_undead`, `animate_corpse_zone`, `wild_shape`, `reserve_save_or_condition`, upgraded `self_heal` / `status_buff` / `aoe_ally_buff`) | `dnd35e_ruleset.ts`, `dnd35e_ui_hotbar.ts`, `input_handler.ts` | Evicts all string-matching heuristics (`normalizedId === 'wild_shape'`, `'druid'`, `'cleric'`, `raceId.includes('undead')`, `poolId.includes('greater' \| 'bardic' \| 'song' \| 'heal' \| 'rage')`). |
+| **Tactical Dials & Cross-Feat Dial Adjustments** (Gap 30) | **Extend** `src/rulesets/dnd35e/combat/tactical_doctrine.ts` | `extractActorTacticalDials`, `evaluateTacticalDoctrineModifiers`, `dnd35e_ui_hotbar.ts` | Evicts `featDef.id === 'power_attack' \| 'combat_expertise'` hardcoding; reads `twoHandedMultiplier` and `variableDialAdjustments` purely from JSON. |
+| **Creature Advancement, Templates & Language Comprehension** (Gaps 1–3, 18–19) | **Extend** `creature_advancement.ts`, `templates.ts`, `language_comprehension.ts` | `races.ts`, `archetype_resolver.ts`, `lifecycle_resolver.ts`, `dnd35e_ruleset.ts` | Evicts hardcoded `dragon`/`outsider` CR divisor, 26-entry `allClassIds` array, hardcoded `'undead'` RHD curves, and `NON_VOCAL_CREATURE_TYPES` set. |
+
+### Old-Brain Eviction Checklist (Deleted Hardcoded Heuristics)
+1. `src/rulesets/dnd35e/templates.ts:401–468` — Delete 26-entry `allClassIds` array and hardcoded `'undead'` track curve literals; use `track.trackCategory !== 'racial_hd'` + `sysContent.creatureTypes[targetType]`.
+2. `src/rulesets/dnd35e/creature_advancement.ts:74–76` — Delete `creatureType === 'dragon' || creatureType === 'outsider' ? 2 : 3`; read `creatureTypeEngine.advancementCrDivisor` (default `3`) and explicit `entry.crOverride` / `entry.crAdjustment`.
+3. `src/rulesets/dnd35e/combat/pool_ability_resolver.ts:149, 169–185, 203, 457, 561–571, 1282, 1358–1398` — Delete ALL `'cleric'`, `'druid'`, `raceId.includes('undead')`, `con.base === null`, `poolId.includes('greater' | 'turn' | 'rebuke' | 'bardic' | 'inspire' | 'song' | 'music' | 'lay_on_hands' | 'heal' | 'rage')`, `normalizedId === 'wild_shape'`, and `normalizedId === 'healing_hymn'` heuristics after upgrading `classes/{cleric,paladin,druid,bard,barbarian,monk}.json` and `domains/{sun,luck,protection,air,earth,fire,water,plant}.json`.
+4. `src/rulesets/dnd35e/magic/rest_recovery.ts:255–257` — Delete raw `addComponent(nextState, actorId, { ...fighter, hp: ... })` healing bypass; route through `applyDnD35eHealingToActor`.
+5. `src/rulesets/dnd35e/magic/spell_cast_resolver.ts:168–178` & `src/rulesets/dnd35e/progression/builder_spell_eligibility.ts:5–12` — Delete `book.classId === 'cleric'` and `DIVINE_ALIGNED_RESTRICTED_CLASSES`; read declarative `classDef.forbidOpposedAlignmentSpells`.
+6. `src/rulesets/dnd35e/language_comprehension.ts:25–30` — Delete `NON_VOCAL_CREATURE_TYPES` map; read `creatureTypeDef.nonVocalSpeechChannel` and bundle `grantedLanguages`.
+7. `src/rulesets/dnd35e/combat/tactical_doctrine.ts:93–109` — Delete `featDef.id === 'power_attack'` / `'combat_expertise'` branches; read `variableDial.twoHandedMultiplier` and `variableDialAdjustments`.
+8. `src/rulesets/dnd35e/progression/ledger_history_accumulator.ts:109` — Delete `f === 'toughness' || f === 'extra_turning'` hardcoded override; ensure `toughness.json` & `extra_turning.json` carry `repeatable: { mode: 'stacking' }`.
+9. `src/rulesets/dnd35e/types/system/effect_system.types.ts:432` — Replace narrow `kind: 'failed_save_reroll'` with universal `kind: 'roll_reroll'` and upgrade `classes/crusader.json` (*Zealous Surge*) cleanly.
 
 ---
 
 ## 3. Declarative Purity & Canonical Schema Audit
 
-| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes Litmus Test? |
+Every new behavior uses ONE canonical field name (zero alias sprawl) and runs Zod validation only at load/edit boundaries (or via the memoized `WeakMap` in `getDnD35SystemContent`):
+
+| Behavior | Rejected Imperative Shortcut | Chosen Canonical Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
 | --- | --- | --- | --- |
-| **Eschew Materials / Material Substitution (`B3.1`)** | `if (feats.includes('eschew_materials'))` | `RuleOverride` `ruleKey: DND35E_RULE_KEY.IgnoreMaterialCostGpThreshold` (`value: 1` or higher) + `DnD35SpellComponentsSchema.{materialCostGp, focusCostGp, requiredComponentTag}` | **Yes** |
-| **Penance Assignment (`B3.2`)** | Hardcoded `if (spell.id === 'atonement')` | `DnD35SpellEffectUnit` discriminated union variant `type: 'penance_assignment'` (`trackId`, `label`, `durationDays`, `completionDeedTags`, `watchedRules`) writing to `InvariantTrackComponent` | **Yes** |
-| **Concentration Immunity (`B3.3`)** | Hardcoded feat/class check | `RuleOverride` `ruleKey: DND35E_RULE_KEY.ImmuneConcentrationLoss` (`value: true`) + `spell.requiresConcentration?: boolean` (or `duration` containing `'concentration'`) | **Yes** |
-| **Rapid Spell Casting-Time Reduction (`B3.4`)** | `if (featId === 'rapid_spell')` | `DnD35MetamagicDescriptorSchema.castingTimeReduction`: `{ eligibleMinCastingTime, stepDownMap: Record<string, string> }` | **Yes** |
-| **Repeat / Sacred / Sanctum / Sculpt / Searing / Smiting Metamagic (`B3.5`)** | Branching on metamagic feat IDs | Canonical sub-objects on `DnD35MetamagicDescriptorSchema`: `delayedEcho`, `damageConversion`, `locationCondition`, `aoeShapeRemapOptions`, `imbueTouchIntoWeapon` | **Yes** |
-| **Purify Spell / Alignment-Tier Damage (`B3.6`)** | `if (metamagic === 'purify_spell')` | `alignmentDamageProfile: { good?: ..., neutral?: ..., evil?: ... }` (`multiplier`, `dieStepDelta`, `bonusPerDie`) on both `DnD35MetamagicDescriptorSchema` and `DnD35SpellEffectUnit[type='damage']` | **Yes** |
-| **Ray / First-Ray / First-Round Conditions (`B3.7`)** | Ad-hoc boolean flags on combat functions | Canonical projected semantic tags (`delivery:ray`, `delivery:ranged_touch`, `delivery:first_ray`, `delivery:subsequent_ray`, `temporal:first_round_of_combat`) matched by existing `DnD35ModifierTagCondition` + optional `deliveryMode` / `firstDeliveryOnly` / `combatRoundMax` fields | **Yes** |
-| **Descriptor-Conditional SR & Voluntary SR Toggle (`B3.8`, `B3.9`)** | `if (feat === 'psychic_refusal')` / `if (feat === 'reactive_resistance')` | Additive `StatModifier` target `'spell_resistance_bonus'` / `'power_resistance_bonus'` with `condition.effectTagsAny`; `PrerequisiteNode` `{ type: 'min_spell_resistance', minSr }`; `RuleOverride` `ruleKey: DND35E_RULE_KEY.ImmediateVoluntarySrToggle` | **Yes** |
-| **Wand Extra-Charge CL / Residual Magic (`B3.10`)** | Hardcoded feat checks in `resolveDnD35eSpellItemEffect` | `RuleOverride`s `DND35E_RULE_KEY.WandExtraChargeClBonus` (`value: 2`) & `DND35E_RULE_KEY.ResidualMagicClCarry` (`value: true`); `ItemDefinition.casterLevel` / `ItemComponent.casterLevel` | **Yes** |
-| **Multiplicative Range Modifiers (`B3.11`)** | `if (feats.includes('ranged_inspiration')) range *= 2` | `StatModifier` target `'pool_action_range_multiplier'` / `'ability_range_multiplier'` resolved via `resolveTypedModifiersWithBreakdown` | **Yes** |
-| **Spell Cover Geometry (`B3.12`)** | `if (spell.id === 'blade_barrier')` | `FieldComponent.coverGeometry` authored on `DnD35SpellEffectUnit[type='field']` (`coverTier`, `blocksLoE`, `heightFt`, `coveragePercent`, `directedAgainstTarget`) | **Yes** |
-| **Summon Control Budget (`B3.13`)** | Hardcoded `4 * cl` check for `'animate_dead'` | `DnD35SpellEffectUnit[type='summon'].controlBudget`: `{ poolKey, maxHdPerCl?, maxTotalHd?, maxCreatures?, overflowPolicy, commandRangeFt?, commandAction?, onConcentrationLost? }` | **Yes** |
-| **Planar Transit & Dimensional Lock (`B3.15`)** | Hardcoded spell ID checks on teleport/blink | `DnD35SpellEffectUnit[type='planar_transit']` (`transitKind: 'teleport' \| 'ethereal' \| 'planar'`, `destinationPlaneId?`, `durationRounds?`, `allowsSwiftWithOverride?`) + `transit_blocked:*` tags on `StatusEffects` / `FieldComponent.suppressedTags` + `RuleOverride` `DND35E_RULE_KEY.QuickenedPlanarTransit` | **Yes** |
-| **Resurrection, Reincarnate & Speak with Dead (`221A.2`)** | `switch (spell.id)` across 7 spells | `DnD35SpellEffectUnit` discriminated union variants `type: 'resurrection'` & `type: 'corpse_commune'` + Tier 3 `public/data/rulesets/dnd35e/reincarnate_tables.json` loaded in `loader.ts` | **Yes** |
-
-**Hot-Loop Validation Guarantee:** All new Zod schemas (`CorpseRulesConfigSchema`, `DnD35SpellDefinitionSchema`, `DnD35MetamagicDescriptorSchema`, `PrerequisiteNodeSchema`, `DnD35ReincarnateTablesSchema`) are parsed strictly at **campaign load / editor save time** in `src/core/loader.ts` and `scripts/run-validator.ts` — **zero uncached `.parse()` calls** in turn, DAG, damage, or render loops.
-
----
-
-## 4. Detailed Step-by-Step Implementation Architecture & Concrete Contracts
-
-### Step 1 — Tier 1 Console Primitives & Tooling Foundations
-
-#### 1A. `FieldComponent.coverGeometry` (`src/types/components/world_components.types.ts`)
-```ts
-export type FieldCoverTier = 'none' | 'soft' | 'standard' | 'improved' | 'total';
-
-export interface FieldCoverGeometry {
-  readonly coverTier: FieldCoverTier;
-  readonly blocksLoE?: boolean | undefined;
-  readonly heightFt?: number | undefined;
-  readonly coveragePercent?: number | undefined;
-  /** When set (e.g., Bigby's Interposing Hand), cover applies specifically against attacks from this attacker. */
-  readonly directedAgainstEntityId?: EntityId | undefined;
-}
-```
-Add `readonly coverGeometry?: FieldCoverGeometry | undefined;` to `FieldComponent`.
-
-#### 1B. `ControllerLinkComponent` Control-Budget Fields (`src/types/components/actor_components.types.ts`)
-Add optional fields to `ControllerLinkComponent`:
-```ts
-export type SummonControlLossPolicy = 'dismiss' | 'release_uncontrolled' | 'turn_hostile';
-
-// Inside ControllerLinkComponent:
-readonly controlPoolKey?: string | undefined;
-readonly controlCostHd?: number | undefined;
-readonly sourceCastId?: string | undefined;
-readonly commandRangeFt?: number | undefined;
-readonly onControlLost?: SummonControlLossPolicy | undefined;
-```
-
-#### 1C. `CorpseComponent.lastSpokenWithTurn` & Layered Corpse Decay (`src/types/components/world_components.types.ts`, `src/types/campaign/meta.ts`, `src/types/campaign/entity.ts`, `src/systems/corpse.system.ts`, `src/systems/death.system.ts`)
-- Add `readonly lastSpokenWithTurn?: number | undefined;` to `CorpseComponent`.
-- Extend `CorpseRulesConfigSchema` (`src/types/campaign/meta.ts:737`) with additive, priority-layered decay configuration:
-```ts
-export const CorpseDecayValueSchema = z.union([z.number().int().positive(), z.literal('never')]);
-export type CorpseDecayValue = z.infer<typeof CorpseDecayValueSchema>;
-
-export const CorpseDecayOverrideRuleSchema = z.object({
-  priority: z.number().int().default(0),
-  matchArchivedNotable: z.boolean().optional(),
-  matchCreatureTypesAny: z.array(z.string().min(1)).optional(),
-  matchSubtypesAny: z.array(z.string().min(1)).optional(),
-  matchAppliedTemplatesAny: z.array(z.string().min(1)).optional(),
-  matchEntityTemplateIdsAny: z.array(z.string().min(1)).optional(),
-  matchTagsAny: z.array(z.string().min(1)).optional(),
-  decayTurns: CorpseDecayValueSchema
-});
-
-// Added to CorpseRulesConfigSchema:
-notableActorDecayTurns: CorpseDecayValueSchema.optional(),
-decayTurnsByCreatureType: z.record(z.string().min(1), CorpseDecayValueSchema).optional(),
-decayTurnsBySubtype: z.record(z.string().min(1), CorpseDecayValueSchema).optional(),
-decayTurnsByTag: z.record(z.string().min(1), CorpseDecayValueSchema).optional(),
-decayTurnsByAppliedTemplate: z.record(z.string().min(1), CorpseDecayValueSchema).optional(),
-decayTurnsByEntityTemplateId: z.record(z.string().min(1), CorpseDecayValueSchema).optional(),
-decayOverrideRules: z.array(CorpseDecayOverrideRuleSchema).optional(),
-```
-- Add optional `corpseDecayTurns: CorpseDecayValueSchema.optional()` on `EntityTemplateSchema` (`src/types/campaign/entity.ts`).
-- Export `resolveCorpseDecayTurns(state, victimId, options?: { isArchivedNotable?: boolean; explicitDecayTurns?: number }): number` in `src/systems/corpse.system.ts` implementing the strict ascending specificity ladder (Layer 0 `defaultDecayTurns ?? 300` -> Layer 1 `notableActorDecayTurns` -> Layer 2 `creatureType` -> Layer 3 `subtype`/`tag` + `decayOverrideRules` -> Layer 4 `appliedTemplate` -> Layer 5 `entityTemplate` -> Layer 6 `suppressDecayTagsAny` / `'corpse:no_decay'` / explicit override).
-- In `src/systems/death.system.ts`: compute `const willArchive = shouldArchiveDeceasedActor(nextState, entityId, deathDisposition);` *before* `spawnCorpseForSlainEntity` and pass `{ isArchivedNotable: willArchive }`!
-
-#### 1D. `RulesetContract.resolveItemEffect` Optional `activationContext` (`src/types/ruleset.types.ts`, `src/systems/effects.system.ts`, `src/systems/zap.system.ts`, `src/types/components/item_components.types.ts`, `src/types/campaign/item.ts`)
-```ts
-export interface ItemEffectActivationContext {
-  readonly itemEntityId?: EntityId | undefined;
-  readonly extraChargesSpent?: number | undefined;
-  readonly casterLevelOverride?: number | undefined;
-  readonly useActorCasterLevel?: boolean | undefined;
-}
-```
-- Add optional `readonly casterLevel?: number | undefined;` on `ItemComponent` and `casterLevel: z.number().int().positive().optional()` on `ItemDefinitionSchema`.
-- Forward `{ itemEntityId: intent.itemEntityId }` from `effects.system.ts#processUseItemIntent` and `{ itemEntityId: intent.toolEntityId }` from `zap.system.ts#processWandZap`.
-
-#### 1E. Tier 1 Dead-Soul Willingness & Procedural Dialogue Bridge (`src/systems/social/deceased_soul_dialogue.ts`, `src/systems/dialogue.system.ts`, `src/types/game-state.types.ts`, `src/types/trigger.types.ts`, `src/systems/trigger/social_consequences.ts`, `src/rendering/ui/modals/DialogueModal.tsx`, `src/core/save.ts`)
-- Add optional metadata on `GameState.activeDialogue` (preserving save v5 compatibility in `save.ts:468, 828`):
-```ts
-readonly deceasedSoulContext?: {
-  readonly mode: 'corpse_commune' | 'resurrection_negotiation';
-  readonly casterEntityId: EntityId;
-  readonly spellId: string;
-  readonly casterLevel: number;
-  readonly targetPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
-  readonly questionsRemaining?: number | undefined;
-  readonly askedQuestionIds?: ReadonlyArray<string> | undefined;
-  readonly negotiationAttempted?: boolean | undefined;
-} | undefined;
-```
-- Create `src/systems/social/deceased_soul_dialogue.ts`:
-  - `evaluateDeceasedSoulWillingness(state, casterId, deceasedEntityId)`: evaluates archived `SocialGraphComponent` edge (opinion, grudge, bonds), `ReligionComponent` vs caster deity polarity (`evaluateDeityRelationPolarity`), alignment delta, `NeedsComponent`/`MemoryComponent` life satisfaction vs `afterlifeDestinationId`, `AmbitionComponent` unfinished goals, and `casterId === record.killerEntityId` -> returns `{ disposition: 'willing' | 'hesitant' | 'refused', score, reasons: ReadonlyArray<string>, negotiationDc }`.
-  - `buildDeceasedSoulDialogueTree(state, deceasedEntityId, context)`:
-    - `'corpse_commune'` (*Speak with Dead*): synthesizes a dialogue tree listing questions derived from archived `MemoryComponent` (`Who killed you?`, `How did you die?`, `What do you know of...`, `What rumors/secrets did you carry?`), decrementing `questionsRemaining` on each pick and exiting cleanly at `0`.
-    - `'resurrection_negotiation'` (hesitant/refusing soul): opens with a Ruskin-style procedural afterlife greeting citing `afterlifeDestinationId` & relation to caster, offering `[Appeal to Bonds / Shared Faith (Diplomacy DC N)]`, `[Invoke Unfinished Business / Justice]`, `[Promise Atonement]` (if caster was killer), or `[Let Their Soul Rest]`.
-- Add 2 clean discriminated consequences on `ConsequenceActionSchema` (`src/types/trigger.types.ts`):
-  - `{ type: 'ask_deceased_corpse_question', questionId: string }`
-  - `{ type: 'negotiate_deceased_resurrection', approach: 'diplomacy' | 'shared_faith' | 'unfinished_business' | 'atonement_plea' }`
-  handled in `src/systems/trigger/social_consequences.ts` (delegating revival acceptance to `RulesetContract.onDeceasedSoulAcceptedResurrection?` so Tier 1 never imports Tier 2!).
-- Guard `dialogue.system.ts#startDialogue` and `DialogueModal.tsx` when `getDeceasedActorRecord(state, npcEntityId)` is active (skip live `addComponent(state, npcEntityId, Memory)`, fall back to `record.displayName` for speaker header, and read archived `MemoryComponent` / `TagsComponent` safely).
-
-#### 1F. Automated Orphan-Export Detector (`scripts/audit-orphan-exports.ts`, `package.json`, `verify.sh`, `verify.bat`)
-- Uses `typescript` compiler API (`ts.createProgram` from `tsconfig.json` + test files) to:
-  1. Collect all exported runtime `function` symbols across `src/**/*.{ts,tsx}` (skipping `export type`, `interface`, entry files `src/main.ts`, `src/workers/*.ts`, and JSDoc-annotated `@test-helper` / `@public-api` symbols).
-  2. Walk all `import` / `export ... from` / call-site identifier references across `src/` and `tests/` (resolving re-export hubs like `companions.ts` and `command_authority.ts` transitively so re-exported functions used by callers aren't false-flagged!).
-  3. Report:
-     - **Dead runtime exports** (`0` `src/` refs, `0` `tests/` refs)
-     - **Test-only runtime orphans** (`0` `src/` refs, `>= 1` `tests/` refs, listing importing test files)
-  4. Support `--strict` (exits non-zero on findings) and default warning/report mode (exits `0` with concise summary, matching `lint:filelength`).
-- Wire `"lint:orphans": "bun scripts/audit-orphan-exports.ts"` in `package.json`, and add **Stage `[5b/8]`** directly after Stage `[5/8]` (`lint:deadcode`) in both `verify.sh` and `verify.bat`.
+| Explicit HD advancement (Gap 1) | `CUMULATIVE_SIZE_OFFSETS` + hardcoded `dragon`/`outsider` CR divisor | Extend `DnD35AdvancementHdEntrySchema` (`sizeCategory`, `crAdjustment?`, `crOverride?`, `abilityDeltas?`, `naturalArmorDelta?`, `saveBonuses?`, `attackBonusDelta?`, `reachFt?`, `footprint?`, `naturalWeaponsOverride?`, `unlockedBundles?`) + `DnD35CreatureTypeEngineSchema.advancementCrDivisor` | **Yes** |
+| Template eligibility matrix (Gap 2) | Hardcoded `allClassIds` / `'undead'` checks in `templates.ts` | Additive `eligibilityMatrix` fields on `DnD35TemplateSchema` (`excludedCreatureTypes`, `requiredSubtypes`, `excludedSubtypes`, `minHitDice`, `maxHitDice`, `requiredEnvironmentTags`, `requiredTemplateIds`, `excludedTemplateIds`, `requiredSelfTagsAll`, `requiredSelfTagsNone`, `requireLiving`, `requireCorporeal`) + `stripClassLevels` via `trackCategory !== 'racial_hd'` | **Yes** |
+| Class-level age projection (Gap 3) | `if (classId === 'dragon_disciple')` | `DnD35ClassFeatureDetailSchema.ageCategoryProjection?: { formula: 'half_class_level' \| 'class_level', rankToAgeCategoryId: Record<string, string>, bonusTierOffset?: number }` projecting `age_category:<id>` & `age_category_rank:<n>` into `selfTags` & `PrerequisiteEvalContext` | **Yes** |
+| Monster/template SLAs & Meta-SLAs (Gap 4) | Hardcoding `quicken_spell_like_ability` / `empower_spell_like_ability` | `DnD35SlaUnlockEntrySchema` (`spellId`, `usesPerDay`, `casterLevelFormula`, `fixedCasterLevel?`, `scalingAbility?`), `DnD35TemplateSchema.slaUnlocksByHd`, `DnD35EntityData.spellLikeAbilities`, `DnD35FeatDefinitionSchema.metaSlaDescriptor` (`metamagicActionOverride?`, `damageMultiplier?`, `alignmentDamageProfile?`, `usesPerDayPerAbility: 3`, `effectiveLevelBump: 2 \| 4`, `maxHalfClCap: true`) | **Yes** |
+| Lifecycle provenance (Gaps 5–6) | Comments inside JSON files | `LifeStageProvenanceSchema = z.enum(['canonical', 'simulation_assumption', 'homebrew'])` + `sourceReference?: string` on `LifeStageTableSchema` & `SpeciesCompatibilityRuleSchema` | **Yes** |
+| Turning / Rebuking & Zone of Animation (Gaps 7–9) | `poolId.includes('greater')`, `'cleric'`, `raceId.includes('undead')` | Extend `turn_or_rebuke_undead` (`mode: 'turn' \| 'rebuke' \| 'by_alignment'`, `isGreaterTurning`, `rangeFt`, `levelSourceId`, `targetCondition`, `turningDamageDice`, `destroyHdDivisor`, `turnResistanceStat`, `turnedStatusId`, `rebukedStatusId`, `commandedStatusId`) + new `animate_corpse_zone` poolAction (`rangeFt`, `alternatePoolTag`, `alternatePoolCost`, `maxHdMultiplier`, `recentCorpseThresholdDays`, `recentTemplateId`, `agedTemplateId`, `controlPoolKey`) | **Yes** |
+| Religious enforcement, cohort gate, neutrality, opposed spells, revocation (Gaps 10–17) | `DIVINE_ALIGNED_RESTRICTED_CLASSES`, `book.classId === 'cleric'`, `isAlignmentWithinOneStep('N','NG')` | `DnD35ClassDefinitionSchema.forbidOpposedAlignmentSpells: boolean` + `disallowTrueNeutralForNonNeutralDeity: boolean`; `DnD35InvariantProfileSchema`: `requiredSubordinateAlignments`, `subordinateRoles`, `subordinateTags`, `blocksClassProgressionId`, `forfeitCompanionTags`, `violationScopes: { temporary?, full? }`; `InvariantConditionRule` adds `'patron_deity_unchanged'` & implements `'no_abandoning_allies'` via `DEED_TAG.AbandonAlly` | **Yes** |
+| Language knowledge (Gaps 18–19) | `NON_VOCAL_CREATURE_TYPES` | `DnD35CreatureTypeEngineSchema.nonVocalSpeechChannel?: string` + `DnD35EffectBundleSchema.grantedLanguages: string[]` + `DnD35ClassFeatureDetailSchema.grantedLanguages: string[]` | **Yes** |
+| Healing subschool denial (Gaps 20–21) | `if (hasFeat('improved_fortification'))` | `DND35E_RULE_KEY.DenyHealingSubschool = 'deny_healing_subschool'` (`value: 'healing'` or subschool string) evaluated in `applyDnD35eHealingToActor` | **Yes** |
+| Condition DAG & Item Energy Resistance (Gaps 22–23) | Ad-hoc `summarizeConditionEffects` in 3 callers; dropping item resistances | Full `buildConditionStatModifiers` + `ruleOverrides` + `abilityPenalties` in `evaluateDnD35eEntityDAG`; `EquippedItemDAGContributions.energyResistances` + `energyAbsorptionPools` + `DnD35RulesetOptionsSchema.energyResistanceCap` | **Yes** |
+| Self-heal formula, feat scaling pool, repeatable pool, `feat_count` (Gaps 24–27) | `f === 'toughness' \|\| 'extra_turning'` | `self_heal.healFormula` adds `'ability_modifier_min_one'`; `DnD35ScalingPoolContributionSchema.capByCharacterLevel?: boolean` + `DnD35FeatDefinitionSchema.scalingPoolContribution`; `DnD35ModifierValueFormulaSchema` adds `kind: 'feat_count'` | **Yes** |
+| Pool action-cost override, wild shape, cross-feat dials (Gaps 28–30) | `normalizedId === 'wild_shape'`, `featDef.id === 'power_attack'` | `DnD35EffectBundleSchema.poolActionCostOverrides` (`targetPoolTagsAny?`, `targetPoolActionKindsAny?`, `overrideActionCost`, `maxUsesPerRound?`); `poolAction.kind: 'wild_shape'`; `variableDial.twoHandedMultiplier` + `DnD35FeatDefinitionSchema.variableDialAdjustments` | **Yes** |
+| Alignment-typed buffs & single-ally targeting (Gaps 31–32) | Self-only `modal_allocation_buff` | Promote `bonusTypeByAlignment` onto `DnD35DeclarativeModifierSchema`; add `targetMode: 'self' \| 'chosen_ally' \| 'self_or_chosen_ally'` + `rangeFt` to `status_buff` | **Yes** |
+| Universal roll intervention (Gaps 33–35) | Separate `failed_save_reroll` + `luck_reroll_pool` | `arm_declared_roll_bonus` + unified `roll_reroll` (`eligibleRollKinds`, `triggerCondition`, `resolutionMode`, `costPerUse`, `actionCost`, `bonusDelta`, `bonusType`) in `roll_intervention.ts` | **Yes** |
+| Reserve save-or-condition & Bardic performance (Gaps 36–37) | `poolId.includes('bardic' \| 'song')` | `reserve_save_or_condition` poolAction; `aoe_ally_buff` `targetCondition` + `performanceTag` + `DnD35EffectBundleSchema.performanceEligibilityOverrides` & `performanceDurationModifiers` | **Yes** |
 
 ---
 
-### Step 2 — Cartridge Spellcasting Integrity, XP Expenditure & Live Concentration (`B3.1`, `B3.2`, `B3.3`)
+## 4. Cascading Effects, `lint:arch` Dependency Check & Mandatory Documentation
 
-1. **New Protocol Keys (`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`):**
-   - `DND35E_RULE_KEY.IgnoreMaterialCostGpThreshold = 'ignore_material_cost_gp_threshold'`
-   - `DND35E_RULE_KEY.ImmuneConcentrationLoss = 'immune_concentration_loss'`
-   - `DND35E_RULE_KEY.ImmediateVoluntarySrToggle = 'immediate_voluntary_sr_toggle'`
-   - `DND35E_RULE_KEY.WandExtraChargeClBonus = 'wand_extra_charge_cl_bonus'`
-   - `DND35E_RULE_KEY.ResidualMagicClCarry = 'residual_magic_cl_carry'`
-   - `DND35E_RULE_KEY.QuickenedPlanarTransit = 'quickened_planar_transit'`
-   - `DND35E_DELIVERY_TAG` (`delivery:ray`, `delivery:ranged_touch`, `delivery:melee_touch`, `delivery:first_ray`, `delivery:subsequent_ray`, `delivery:area`)
-   - `DND35E_TEMPORAL_TAG` (`temporal:first_round_of_combat`)
-   - `DND35E_TRANSIT_LOCK_TAG` (`transit_blocked:teleport`, `transit_blocked:planar`, `transit_blocked:ethereal`)
+### 4.1 `lint:arch` Downward Dependency Verification
+- **Tier 1 (`src/types/`, `src/constants/`, `src/core/ecs/ecs_lifecycle.ts`):** Only imports from `src/types/` & `src/constants/`. Never imports from `src/rulesets/`.
+- **New Cartridge Leaf Modules:**
+  - `src/rulesets/dnd35e/combat/roll_intervention.ts` — imports ONLY from `src/types/`, `src/core/ecs/`, `src/core/rng.ts`, `src/systems/message.system.ts`, `src/rulesets/dnd35e/types/`, `src/rulesets/dnd35e/constants/`, `src/rulesets/dnd35e/srd_registry.ts`, `src/rulesets/dnd35e/progression/ledger_resource_pools.ts`. Imported cleanly by `saving_throw_resolver.ts`, `attack_roll.ts`, `skills.ts`, `psionics_resolver.ts`, `pool_ability_resolver.ts` (ZERO cycles!).
+  - `src/rulesets/dnd35e/magic/sla_resolver.ts` — imports from `spell_cast_resolver.ts` & `srd_registry.ts`; imported by `pool_ability_resolver.ts` and `dnd35e_ruleset.ts` (ZERO cycles!).
+- **Save-Schema Compatibility:** All new fields on `ResourcePoolEntry`, `InvariantTrackEntry`, `ActiveStatusEffect`, and `DnD35EntityData` are optional additive fields with safe defaults; existing save files deserialize with zero breakage.
 
-2. **New Serializable Fields on `DnD35EntityData` (`src/rulesets/dnd35e/types/dnd35e.types.ts`):**
-```ts
-export interface DnD35ActiveConcentrationState {
-  readonly castId: string;
-  readonly spellId: string;
-  readonly spellLevel: number;
-  readonly casterLevel: number;
-  readonly sourcePath: string;
-  readonly startedTurn: number;
-  readonly maxDurationTurns?: number | undefined;
-  readonly requiresStandardActionEachRound: boolean;
-}
-
-export interface DnD35PendingSpellEcho {
-  readonly echoId: string;
-  readonly spellId: string;
-  readonly casterLevel: number;
-  readonly triggerTurn: number;
-  readonly targetEntityId?: number | undefined;
-  readonly targetPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined } | undefined;
-  readonly appliedMetamagicIds?: ReadonlyArray<string> | undefined;
-}
-
-export interface DnD35ImbuedTouchSpell {
-  readonly spellId: string;
-  readonly casterLevel: number;
-  readonly expiresOnTurn: number;
-  readonly weaponItemEntityId?: number | undefined;
-}
-
-// Additive optional fields on DnD35EntityData:
-readonly activeConcentration?: DnD35ActiveConcentrationState | undefined;
-readonly srSuppressedUntilTurn?: number | undefined;
-readonly sanctumAreaId?: string | undefined;
-readonly planarPhase?: 'material' | 'ethereal' | 'astral' | 'shadow' | string | undefined;
-readonly planarPhaseExpiresTurn?: number | undefined;
-readonly pendingSpellEchoes?: ReadonlyArray<DnD35PendingSpellEcho> | undefined;
-readonly lastCastSpellCl?: number | undefined;
-readonly lastCastSpellId?: string | undefined;
-readonly lastCastSpellTurn?: number | undefined;
-readonly imbuedTouchSpell?: DnD35ImbuedTouchSpell | undefined;
-readonly combatStartedTurn?: number | undefined;
-```
-
-3. **Material & Focus Component Enforcement (`src/rulesets/dnd35e/magic/spell_cast_components.ts`):**
-   - `validateAndConsumeSpellComponents(state, casterId, spell, dag, options)`:
-     - Checks `spell.components.material`, `materialCostGp`, `focus`, `focusCostGp`, `divineFocus`, `requiredComponentTag`, and `casterCosts` (`material_gp`, `focus_gp`).
-     - Evaluates `DND35E_RULE_KEY.IgnoreMaterialCostGpThreshold` (e.g. *Eschew Materials* = `1` gp): suppresses inexpensive (`<= threshold`) non-costly material components automatically.
-     - For `divineFocus: true`: verifies actor carries an item tagged `'holy_symbol'` / `'divine_focus'` (unless `skipComponentCheck` test/SLA mode, since SLAs have no V/S/M/DF per PHB p. 180!).
-     - For costly material (`materialCostGp > 0`): matches carried inventory item by `requiredComponentTag` / value (`itemDef.value >= materialCostGp` or `'spell_component:diamond'` + gp value) and **consumes** it (or deducts equivalent currency if campaign `allowGoldComponentSubstitution` fallback is active and no dedicated gem item exists, with strict item-first priority!).
-     - For costly focus (`focusCostGp > 0`): verifies carried inventory item exists and is **reusable (not consumed)**.
-     - Never checks components when `spell.classification === 'sp'` (Spell-Like Ability) or `isSpellLikeAbility === true`.
-
-4. **Shared XP Expenditure & Penance Assignment (`src/rulesets/dnd35e/progression/xp_expenditure.ts` + `spell_cast_units.ts`):**
-   - `evaluateAndSpendDnD35eXp(state, actorId, xpCost, options?)`: computes `levelFloor = computeXpThresholdForLevel(ecl)`, verifies `fighter.xp - xpCost >= levelFloor` (cannot drop a level by spending XP per PHB p. 174 / DMG p. 282), deducts `xpCost` atomically, and logs message.
-   - Route `item_crafting.ts:555–565` and `spell_cast_resolver.ts` (`spell.components.xpCost` + `casterCosts[costType='xp']`) through `evaluateAndSpendDnD35eXp`.
-   - Support new `DnD35SpellEffectUnit` variant `type: 'penance_assignment'` (`trackId`, `label`, `durationDays`, `completionDeedTags`, `watchedRules`) creating a timed `InvariantTrackComponent` entry on the target (e.g. *Atonement*).
-
-5. **Live Concentration Maintenance & Disruption (`src/rulesets/dnd35e/magic/concentration_lifecycle.ts`):**
-   - `beginSpellConcentration(state, casterId, config)`: terminates any previous `activeConcentration`, writes new `activeConcentration`.
-   - `terminateActiveConcentration(state, casterId, reason)`: clears `activeConcentration`, revokes modifiers via `revokeModifiersByPathPrefix(mods, sourcePath)`, removes `StatusEffects` with matching `sourcePath` / `castId`, removes `FieldComponent` entities with `field.castId === castId`, and invokes `handleSummonControlLostByCastId(state, casterId, castId)`.
-   - `onActorDamagedConcentrationCheck(state, victimId, netDamage, options?: { isContinuousDamage?: boolean; forcedRoll?: number })`: hooked into `dnd35e_damage_processor.ts#processDnD35eDamage` right after DR/ER/immunity and `DelayedDamageBuffer` interception! Checks `DND35E_RULE_KEY.ImmuneConcentrationLoss`, calls `maintainOrDisruptConcentration` (halving `netDamage` when `isContinuousDamage === true`), and invokes `terminateActiveConcentration` on failure.
-   - `tickActorConcentrationOnTurnStart(state, entityId)`: invoked in `onDnD35eActorTurnStart`; expires if `maxDurationTurns` elapsed or caster is incapacitated (`unconscious` / `paralyzed` / `stunned` / `dazed` / `dying`).
-   - Also expose `voluntarilyReleaseConcentration(state, entityId)` action helper.
+### 4.2 Cascading Effects Audit Across Exact Files
+- **Upstream:** `public/data/rulesets/dnd35e/{classes,domains,feats,creature_types,races,templates,stage_tables.json,species_compatibility.json}`, `public/data/campaigns/default/{stage_tables.json,species_compatibility.json}`, `src/rulesets/dnd35e/system_content_feat_ids.ts` (register every new feat JSON ID so the loader & validator include them!).
+- **Downstream:** `dnd35e_dag_adapter.ts`, `dnd35e_ui_hotbar.ts`, `dnd35e_ui_sheet.ts`, `dnd35e_validator.ts`, `scripts/run-validator.ts`, `skill_synergies.ts` (deduplication!), `strike_on_hit_damage.ts`, `damage_vitality.ts`, `companion_sync.ts`, `builder_hydrator_levelup.ts`.
+- **Lateral & Mandatory Documentation:**
+  1. **User-Mandated Lifecycle Provenance Documentation:**
+     - `docs/DECISIONS.md` — Add a dedicated ADR (**ADR: Lifecycle & Reproduction Table Provenance vs. Content Source Origin**) explaining *why* `provenance: 'canonical' | 'simulation_assumption' | 'homebrew'` + `sourceReference` exists orthogonally to `ContentSourceOriginSchema` (`srd | non_srd | homebrew`), citing the PHB Table 6–5 split vs. simulation-only tables (`orc`, `wolf`, `horse`, `poultry`, `bovine`, `dragon_external`, `ageless`) and noncanonical reproduction parameters (`baseConceptionChance`, `gestationDays`, `carrierSlot`).
+     - `docs/ARCHITECTURE.md` — Document the provenance contract in the Lifecycle & Reproduction section and the Universal Roll-Intervention (`roll_intervention.ts`) + SLA (`sla_resolver.ts`) architecture.
+     - **In-code JSDoc & inline comments** in `src/types/lifecycle.types.ts`, `src/rulesets/dnd35e/lifecycle_resolver.ts`, and `src/rulesets/dnd35e/dnd35e_validator.ts` explicitly warning future contributors why `provenance` exists and how to tag newly added stage tables / compatibility rules.
+  2. **SSOT & Backlog Parity:** Update `docs/ssot/ssot_dnd35e.json` & `docs/ssot/ssot_console.json`, run `bun scripts/map-codebase.ts` to regenerate `docs/SSOT_*.md` (0 SSOT parity errors), and mark resolved Wave 221B gaps in `docs/dnd35e/corpus/catalogue/audit/GAP_BACKLOG.md` & `docs/MILESTONES.md`.
 
 ---
 
-### Step 3 — Metamagic Extensions, Delivery/Temporal Tags, SR Overhaul, Item CL & Range Multipliers (`B3.4`–`B3.11`)
+## 5. Step-by-Step Execution Plan & Exact Schemas / Snippets
 
-1. **Metamagic Descriptor Schema Extensions (`src/rulesets/dnd35e/types/dnd35e_system.types.ts` + `spell_cast_helpers.ts` + `spell_cast_effects.ts` + `spell_cast_resolver.ts`):**
-   - `castingTimeReduction?: { eligibleMinCastingTime: DnD35CastingTime; stepDownMap: Record<string, DnD35CastingTime> }` (*Rapid Spell* `B3.4`).
-   - `delayedEcho?: { delayRounds: number; allowRetarget: boolean; echoCasterLevelDelta?: number }` (*Repeat Spell* `B3.5` — queues `DnD35PendingSpellEcho` processed at caster's `onDnD35eActorTurnStart`!).
-   - `damageConversion?: { splitUntypedRatio?: number; splitDamageType?: string; bypassEnergyResistance?: boolean; halfDamageAgainstImmunity?: boolean; requiredSourceDamageTypes?: string[] }` (*Sacred Spell* 50% divine/untyped, *Searing Spell* fire bypasses resistance & deals half to fire-immune `B3.5`).
-   - `locationCondition?: { requiresSanctum: boolean; inSanctumEffectiveLevelDelta: number; outOfSanctumEffectiveLevelDelta: number; inSanctumClDelta?: number }` (*Sanctum Spell* `B3.5`, paired with `setActorSanctumArea(state, actorId, areaId)`).
-   - `aoeShapeRemapOptions?: ReadonlyArray<{ shape: DnD35AoEShape; radiusFt?: number; count?: number }>` (*Sculpt Spell* `B3.5`).
-   - `imbueTouchIntoWeapon?: { maxHoldRounds: number }` (*Smiting Spell* `B3.5` — stores `imbuedTouchSpell` discharged on next melee hit in `dnd35e_combat_adapter.ts`!).
-   - `alignmentDamageProfile?: { good?: AlignmentDamageTier; neutral?: AlignmentDamageTier; evil?: AlignmentDamageTier; lawful?: AlignmentDamageTier; chaotic?: AlignmentDamageTier }` (*Purify Spell* / *Damning Darkness* `B3.6` — `multiplier?: number`, `dieStepDelta?: number`, `bonusPerDie?: number`; evaluated identically for spells, SLAs, and spell-trigger items!).
+### Step 1 — Tier 1 Console Primitives, Protocol Constants & Core Zod Schemas (Foundation First)
+1. **`src/types/lifecycle.types.ts`** (Gaps 5–6):
+   ```ts
+   /**
+    * Distinguishes whether a lifecycle/reproduction table reflects published ruleset canon
+    * (e.g., D&D 3.5e PHB Table 6-5 aging thresholds) vs. an engine simulation default authored
+    * to keep ecology/husbandry/crossbreeding playable when rulesets omit numbers (e.g., conception
+    * probabilities, gestation lengths, livestock lifespans).
+    *
+    * NOTE: Intentionally orthogonal to `ContentSourceOriginSchema` (`'srd' | 'non_srd' | 'homebrew'`),
+    * which tracks IP/licensing origin rather than ruleset-canonical vs. simulation-assumed parameters.
+    */
+   export const LifecycleProvenanceSchema = z.enum(['canonical', 'simulation_assumption', 'homebrew']);
+   export type LifecycleProvenance = z.infer<typeof LifecycleProvenanceSchema>;
+   ```
+   - Add `provenance: LifecycleProvenanceSchema.default('simulation_assumption')` and `sourceReference: z.string().min(1).optional()` to BOTH `LifeStageTableSchema` and `SpeciesCompatibilityRuleSchema`.
+2. **`src/types/components/actor_components.types.ts`**, **`src/types/campaign/meta.ts`**, **`src/constants/social.constants.ts`**, **`src/core/ecs/ecs_lifecycle.ts`**, **`src/types/cartridge_ui.types.ts`**:
+   - Add `'daily'` to `ResourceRefreshCycle` and `lastRefreshedDay?: number` to `ResourcePoolEntry`.
+   - Update `refreshResourcePools(state, entityId, cycle)` in `src/core/ecs/ecs_lifecycle.ts`: when `cycle === 'daily'`, read `currentDay = state.worldClock?.day ?? 0`, refresh pools with `refreshCycle === 'daily'` when `entry.lastRefreshedDay === undefined || currentDay > entry.lastRefreshedDay`, and stamp `lastRefreshedDay: currentDay`.
+   - Add `DEED_TAG.AbandonAlly = 'act:abandon_ally'` to `src/constants/social.constants.ts`.
+   - Export `INVARIANT_CONDITION_RULE_VALUES` (`as const`) including `'patron_deity_unchanged'`, and derive `InvariantConditionRule` from it.
+   - Extend `InvariantTrackEntry` with optional `violationScope?: 'temporary' | 'full'`, `blocksClassProgressionId?: string`, `boundPatronId?: string`, `forfeitCompanionTags?: ReadonlyArray<string>`.
+   - Extend `ActiveStatusEffect` with optional `declaredRollBonus?: { readonly eligibleRollKinds: ReadonlyArray<string>; readonly bonusValue: number; readonly bonusType: string; readonly requiredSelfTagsAll?: ReadonlyArray<string>; readonly requiresConductPredicate?: 'exalted' | 'good' | 'lawful' }` and `energyAbsorptionRemaining?: Readonly<Record<string, number>>`.
+   - Add optional `requiresTargetKind?: 'ally' | 'enemy' | 'any_creature'` and `rangeFt?: number` on projected hotbar action items in `src/types/cartridge_ui.types.ts`.
+3. **`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`**:
+   - Add canonical constants: `DND35E_RULE_KEY.DenyHealingSubschool = 'deny_healing_subschool'`, `DND35E_POOL_TAG.WildShape = 'pool:wild_shape'`, `DND35E_POOL_TAG.BardicMusic = 'pool:bardic_music'`, `DND35E_POOL_TAG.LuckReroll = 'pool:luck_reroll'`, `DND35E_TAG_PREFIX.AgeCategory = 'age_category:'`, `DND35E_TAG_PREFIX.AgeCategoryRank = 'age_category_rank:'`, `DND35E_SLA_KEY = { PoolPrefix: 'sla:', EffectPrefix: 'sla:', PoolTag: 'spell_like_ability' }`.
+4. **Tier 2 System Schemas (`base_system.types.ts`, `creature_system.types.ts`, `effect_system.types.ts`, `spell_system.types.ts`, `dnd35e_system.types.ts`, `dnd35e.types.ts`)**:
+   - `base_system.types.ts`: Expand `DnD35AdvancementHdEntrySchema` (`sizeCategory`, `crAdjustment?`, `crOverride?`, `abilityDeltas?`, `naturalArmorDelta?`, `saveBonuses?`, `attackBonusDelta?`, `reachFt?`, `footprint?`, `naturalWeaponsOverride?`, `unlockedBundles?`); add `energyResistanceCap?: number` to `DnD35RulesetOptionsSchema`.
+   - `creature_system.types.ts`: Add `DnD35SlaUnlockEntrySchema`; add `slaUnlocksByHd` & eligibility matrix fields (`excludedCreatureTypes`, `requiredSubtypes`, `excludedSubtypes`, `minHitDice`, `maxHitDice`, `requiredEnvironmentTags`, `requiredTemplateIds`, `excludedTemplateIds`, `requiredSelfTagsAll`, `requiredSelfTagsNone`, `requireLiving`, `requireCorporeal`) to `DnD35TemplateSchema`; add `advancementCrDivisor` & `nonVocalSpeechChannel` to `DnD35CreatureTypeEngineSchema`.
+   - `effect_system.types.ts`:
+     - Add `feat_count` variant to `DnD35ModifierValueFormulaSchema`.
+     - Add optional `bonusTypeByAlignment` to `DnD35DeclarativeModifierSchema`.
+     - Add `twoHandedMultiplier` to `DnD35ActivatedAbilityDescriptorSchema.variableDial`.
+     - Add `DnD35PoolActionCostOverrideSchema`, `DnD35PerformanceEligibilityOverrideSchema`, `DnD35PerformanceDurationModifierSchema`, `grantedLanguages`, `energyAbsorption` onto `DnD35EffectBundleSchema`.
+     - Add `capByCharacterLevel?: boolean` to `DnD35ScalingPoolContributionSchema`.
+     - Update `DnD35ResourcePoolDescriptorSchema.refreshCycle` to include `'daily'`.
+     - Update `DnD35PoolActionDescriptorSchema`:
+       - Expand `turn_or_rebuke_undead` (`mode`, `levelSourceId`, `targetCondition`, `turningDamageDice`, `destroyHdDivisor`, `turnResistanceStat`, `turnedStatusId`, `rebukedStatusId`, `commandedStatusId`).
+       - Expand `self_heal` (`healFormula` adds `'ability_modifier_min_one'`).
+       - Expand `status_buff` (`targetMode: 'self' | 'chosen_ally' | 'self_or_chosen_ally'`, `rangeFt`).
+       - Expand `aoe_ally_buff` (`targetCondition?`, `performanceTag?`, `isMindAffecting?`).
+       - Replace `failed_save_reroll` with universal **`roll_reroll`** (`eligibleRollKinds`, `triggerCondition`, `resolutionMode`, `costPerUse`, `actionCost`, `bonusDelta`, `bonusType`).
+       - Add **`arm_declared_roll_bonus`**, **`wild_shape`**, **`animate_corpse_zone`**, and **`reserve_save_or_condition`**.
+     - Expand `DnD35ClassFeatureDetailSchema`: add `grantedLanguages`, `ageCategoryProjection`; expand `invariantProfile` with `requiredSubordinateAlignments`, `subordinateRoles`, `subordinateTags`, `blocksClassProgressionId`, `forfeitCompanionTags`, `temporaryScope` / `fullScope`, and canonical `InvariantConditionRuleSchema` (`'patron_deity_unchanged'` included).
+   - `spell_system.types.ts`: Replace `penance_assignment.watchedRules: z.array(z.string())` with `z.array(InvariantConditionRuleSchema)`.
+   - `dnd35e_system.types.ts`: Add `forbidOpposedAlignmentSpells` & `disallowTrueNeutralForNonNeutralDeity` to `DnD35ClassDefinitionSchema`; add `scalingPoolContribution`, `metaSlaDescriptor`, `variableDialAdjustments`, `poolActionCostOverrides`, `performanceEligibilityOverrides`, `performanceDurationModifiers` to `DnD35FeatDefinitionSchema`.
+   - `dnd35e.types.ts`: Add `DnD35ActorSpellLikeAbilityEntry` + `spellLikeAbilities?: ReadonlyArray<DnD35ActorSpellLikeAbilityEntry>` + `metaSlaUsesRemainingByKey?: Readonly<Record<string, number>>` onto `DnD35EntityData`; add `energyResistances?: Readonly<Record<string, number>>` onto `DnD35ResolvedActorStats`.
 
-2. **Delivery & Temporal Tag Projection (`B3.7`):**
-   - In `spell_cast_effects.ts`: inside `for (let p = 0; p < projectiles; p++)`, project `delivery:ray` / `delivery:ranged_touch` / `delivery:melee_touch` / `delivery:area` and `p === 0 ? 'delivery:first_ray' : 'delivery:subsequent_ray'` into `effectTags`, and project `temporal:first_round_of_combat` into `selfTags` / `effectTags` when `combatStartedTurn !== undefined && state.globalTurn <= combatStartedTurn` (or round 1 of encounter).
-   - Add optional `deliveryMode?: string`, `firstDeliveryOnly?: boolean`, `combatRoundMax?: number` on `DnD35ModifierTagConditionSchema` evaluated in `stacking_engine.ts` / `matchesModifierCondition`.
+### Step 2 — Batch 4 Core Resolvers (Advancement, Templates, Age Projection, SLA Pipeline, Provenance Validation)
+1. **`src/rulesets/dnd35e/creature_advancement.ts`** (Gap 1):
+   - Read exact `advancementByHd[String(targetHd)]` (falling back cleanly to highest key `<= targetHd` only for transitional steps when authored as checkpoints, while applying explicit `abilityDeltas`, `naturalArmorDelta`, `saveBonuses`, `attackBonusDelta`, `reachFt`, `footprint`, `naturalWeaponsOverride`, `unlockedBundles`, and `crOverride`/`crAdjustment`).
+   - Replace hardcoded `dragon`/`outsider` divisor with `sysContent?.creatureTypes?.[creatureType]?.advancementCrDivisor ?? 3`.
+2. **`src/rulesets/dnd35e/templates.ts`** (Gap 2):
+   - Expand `validateTemplatePrerequisites(dndData, template, context)` to check every new eligibility matrix field (`excludedCreatureTypes`, `requiredSubtypes`, `excludedSubtypes`, `minHitDice`, `maxHitDice`, `requiredEnvironmentTags`, `requiredTemplateIds`, `excludedTemplateIds`, `requiredSelfTagsAll`, `requiredSelfTagsNone`, `requireLiving`, `requireCorporeal`, and `applicationKind` timing rules when `context.phase` is provided).
+   - Evict `allClassIds` 26-entry array & hardcoded `'undead'` curves in `applyCreatureTemplate` → filter tracks via `track.trackCategory !== 'racial_hd'` and derive `hitDieSides`/`babCurve`/`fortCurve`/`refCurve`/`willCurve`/`skillPointsPerLevel` from `sysContent.creatureTypes[newType]`.
+   - Hydrate `template.slaUnlocksByHd` into `dndData.spellLikeAbilities` (matching `plaUnlocksByHd` pattern!).
+3. **Class-Level Age Category Projection** (Gap 3):
+   - In `src/rulesets/dnd35e/progression/ledger_features_spells.ts` & `dnd35e_dag_adapter.ts`, evaluate `feature.ageCategoryProjection` from class levels to compute effective `ageCategoryId` / `ageCategoryRank`, projecting `age_category:<id>` and `age_category_rank:<n>` into `selfTags` and passing `ageCategoryId` / `ageCategoryRank` into `PrerequisiteEvalContext`.
+4. **`src/rulesets/dnd35e/magic/sla_resolver.ts`** (Gap 4 — new SPOC):
+   - `collectActorSpellLikeAbilities(dndData, sysContent)` merges `race.slaUnlocksByTier` (matching current tier / HD) + `template.slaUnlocksByHd` + `dndData.spellLikeAbilities`.
+   - `ledger_resource_pools.ts` synthesizes `sla:<spellId>` pools (tagged `pool:spell_like_ability`, `refreshCycle: 'daily'`), and `dnd35e_ui_hotbar.ts` projects them cleanly.
+   - `executeSpellLikeAbility(state, casterId, spellId, options)` verifies pool charges, resolves SRD SLA CL (`casterLevelFormula` or fixed), optionally applies a Meta-SLA feat (`quicken_spell_like_ability`, `empower_spell_like_ability`, `purify_spell_like_ability` via `metaSlaDescriptor`: enforces `maxSpellLevel <= Math.floor(cl / 2) - levelGap` and `3/day` per-SLA-per-feat budget), spends swift/standard action, and delegates execution to `executeSpellCast(..., { isSpellLikeAbility: true, bypassSlotSpend: true })`.
+5. **`src/rulesets/dnd35e/lifecycle_resolver.ts` & `dnd35e_validator.ts`** (Gaps 5–6, 17):
+   - Add detailed provenance documentation comments to `lifecycle_resolver.ts` and `dnd35e_validator.ts`.
+   - In `dnd35e_validator.ts`: validate that every `stageTables` and `speciesCompatibility` entry has explicit `provenance`, warn/error if `provenance === 'canonical'` lacks `sourceReference`, and **reject** any `watchedRules` entry across classes/feats/templates/spells not in `INVARIANT_CONDITION_RULE_VALUES`.
 
-3. **SR Floor + Additive Bonus + Voluntary Set-Aside + `min_spell_resistance` Prerequisite (`B3.8`, `B3.9`):**
-   - `resistance_resolver.ts`:
-     - First check `dndData.srSuppressedUntilTurn !== undefined && state.globalTurn < dndData.srSuppressedUntilTurn` -> return `{ effectiveResistance: 0, voluntarilyLowered: true, ... }`.
-     - Compute `floorSr = Math.max(baseSr, resolveTypedModifiers(floorMods, ctx))` and `additiveSr = resolveTypedModifiers(additiveMods, ctx)` (`spell_resistance_bonus` / `power_resistance_bonus`) -> `effective = Math.max(0, floorSr + additiveSr)`.
-     - Export `toggleVoluntarySpellResistance(state, actorId, options?: { useImmediateAction?: boolean })`: consumes standard action (or immediate action if `DND35E_RULE_KEY.ImmediateVoluntarySrToggle` is active), sets `srSuppressedUntilTurn = state.globalTurn + 1`, and clears automatically in `onDnD35eActorTurnStart`.
-   - Add `{ type: 'min_spell_resistance', minSr: number }` across all 5 exhaustive `PrerequisiteNode` files (`prerequisite_types.ts`, `prerequisite_schema.types.ts`, `prerequisites.ts`, `prerequisite_validator.ts`, `DnD35eInspector.tsx`).
+### Step 3 — Batch 7 Core Resolvers (Turning/Rebuking, Zone of Animation, Religious Invariants, Languages)
+1. **Declarative Turning/Rebuking & Zone of Animation** (Gaps 7–9) in `src/rulesets/dnd35e/combat/pool_ability_resolver.ts`:
+   - Rewrite `turn_or_rebuke_undead` execution: zero hardcoded `'cleric'`, zero `raceId.includes('undead')`, zero `con.base === null`, zero `poolId.includes('greater')`.
+   - Resolve `mode` (`'turn' | 'rebuke'` or `'by_alignment'` → Evil rebukes, else turns), effective level from `action.levelSourceId` (`scalingPools`), turning check `1d20 + CHA + modifiers` → SRD Table 8–9 max HD offset (`-4..+4`), turning damage `roll(turningDamageDice) + effectiveLevel + CHA`, target eligibility via `matchesEntityTagCondition(targetTags, action.targetCondition)` (default `{ targetTagsAll: ['type:undead'] }`), turn resistance from `action.turnResistanceStat` (`turn_resistance`), closest-first sorting, and outcomes:
+     - `turn`: if `effectiveTargetHd <= Math.floor(effectiveLevel / destroyHdDivisor)` or `action.isGreaterTurning` → **destroyed**; else apply `turnedStatusId` (`'turned'`, 10 rounds).
+     - `rebuke`: if `effectiveTargetHd <= Math.floor(effectiveLevel / destroyHdDivisor)` and within command HD cap (`effectiveLevel`) → **commanded** (`upsertLinkedServantActor` + `controlPoolKey: 'commanded_undead'`); else apply `rebukedStatusId` (`'rebuked'` / cowering, 10 rounds).
+   - Add `animate_corpse_zone` execution (*Zone of Animation*): spends `alternatePoolTag` (`pool:turn_undead_equivalent`), scans `CorpseComponent` entities within `rangeFt`, respects total HD cap (`maxHdMultiplier * effectiveTurningLevel`), compares `(state.turn - corpse.diedAtTurn)` against `recentCorpseThresholdDays * TURNS_PER_DAY` to apply `recentTemplateId` (`'zombie'`) vs. `agedTemplateId` (`'skeleton'`), spawns via `upsertLinkedServantActor`, removes consumed corpse, and enforces `enforceSummonControlBudget`.
+2. **Religious Invariants, Neutrality, Opposed Spells, Level Gating & Patron Revocation** (Gaps 10–17):
+   - `invariant_scaling.ts`:
+     - Fix `isAlignmentWithinDeityOneStep(actorAlignment, deityAlignment, disallowTrueNeutralForNonNeutralDeity)`: when `disallowTrueNeutralForNonNeutralDeity` is true, `actorAlignment === 'N'` is ONLY allowed if `deityAlignment === 'N'` (SRD PHB p. 32!).
+     - Export `isSpellOpposedToActorAlignmentPolicy(spellDescriptors, actorAlignment, deityAlignment, classDef)` — single SPOC for `builder_spell_eligibility.ts`, `spell_cast_resolver.ts`, and `attitude_projection.ts`.
+     - Expand `computeInvariantProfileSuppressionTokens` to emit: suppressed `scalingPoolContribution.poolId` tokens, `feat:<id>` & `bundle:<bundleId>` tokens (including patron-bound feats), and scope-specific (`temporary` vs `full`) `feature:<classId>:<featureId>` tokens.
+   - `invariant_enforcement.ts`:
+     - Add subordinate cohort alignment evaluator (`requiredSubordinateAlignments` scoped to `ControllerLinkComponent.role` in `subordinateRoles` or `tags` in `subordinateTags` — distinguishing accepted subordinates from ordinary adventuring companions!).
+     - Add `'patron_deity_unchanged'` evaluator (compares `dndData.deityId` against `track.boundPatronId`; violates on apostasy/deity switch and restores on atonement/return!).
+     - Add `'no_abandoning_allies'` deed evaluator matching `DEED_TAG.AbandonAlly` in `attitude_projection.ts#evaluateDeedAgainstInvariants`.
+     - In `onActorInvariantStateChangedHandler`: rebuild Horizon-2 derived `scalingPools` & `activeClassFeatures` (filtering suppressed features/pools), sync companion forfeiture (`forfeitCompanionTags` → dismiss/unlink forfeited companions via `syncActorCompanionsAndFamiliars`), and ensure Horizon-3 `dnd35e_dag_adapter.ts:705–719` suppresses ALL prefixes (`feat:`, `template:`, `class:`, `feature:`, `domain:`, `bundle:`)!
+   - `builder_levelup_commit_helpers.ts` & `builder_hydrator_levelup.ts`:
+     - Reject leveling into `classId` when an active `InvariantTrackComponent` entry has `status === 'violated'` and `blocksClassProgressionId === classId`.
+3. **Declarative Language Knowledge** (Gaps 18–19):
+   - `language_comprehension.ts`: Evict `NON_VOCAL_CREATURE_TYPES`; derive speech channel from `sysContent.creatureTypes[creatureType]?.nonVocalSpeechChannel`, merge `grantedLanguages` from active `effectBundles` / `classFeatures` / `ActorComponent.languages` / `dndData.languages`.
 
-4. **Item CL Override (`B3.10`) & Multiplicative Pool Range Modifiers (`B3.11`):**
-   - `resolveDnD35eSpellItemEffect`: read `itemComp?.casterLevel ?? itemDef?.casterLevel ?? Math.max(1, spell.level * 2 - 1)`, apply `extraChargesSpent` CL bonus when `DND35E_RULE_KEY.WandExtraChargeClBonus` is active (deducting extra charges from `itemComp`), apply actor CL substitution when `DND35E_RULE_KEY.ResidualMagicClCarry` is active and `lastCastSpellId === spell.id && state.globalTurn - lastCastSpellTurn <= 1`, and honor explicit `activationContext.casterLevelOverride`.
-   - `pool_ability_resolver.ts`: add helper `resolveEffectivePoolActionRangeFt(state, actorId, baseRangeFt, effectTags)` multiplying `baseRangeFt` by resolved `pool_action_range_multiplier` / `ability_range_multiplier` `StatModifier`s (`product` or `resolveTypedModifiers` defaulting to `1`) and route `aoe_damage_burst`, `aoe_ally_buff`, `aoe_remove_negative_levels_turning`, `ranged_touch_ray`, and `turn_or_rebuke_undead` through it.
+### Step 4 — Batch 5 Core Engine SPOCs (Healing, Condition DAG, Equipped-Item Resistance, Daily Refresh, Formulas & Pools)
+1. **Unified Healing & Subschool Denial** (Gaps 20–21):
+   - Extend `applyDnD35eHealingToActor(state, targetId, amount, options)` in `src/rulesets/dnd35e/combat/maneuver_healing.ts`:
+     - Accept `options?: { sourceKind?: 'spell' | 'potion' | 'natural_rest' | 'regeneration' | 'maneuver' | 'pool'; spellSubschool?: string; effectTags?: ReadonlyArray<string>; maxHpOverride?: number; allowHealDead?: boolean }`.
+     - Dead-state guard: refuse healing if `ComponentType.Death` is present or `fighter.vitalityState === 'dead'` (unless `allowHealDead` is explicitly true — resurrection uses `resurrection_resolver.ts`).
+     - Subschool denial guard: inspect active DAG `ruleOverrides` for `ruleKey === DND35E_RULE_KEY.DenyHealingSubschool`; if `options.spellSubschool` matches (e.g. `'healing'`), block healing (`appliedHp: 0`, `deniedByRule: 'deny_healing_subschool'`) and log clear combat feedback — while letting `'natural_rest'`, `'maneuver'`, `'pool'`, or non-`healing` subschool spells (*Repair Damage*) pass through cleanly!
+   - Refactor `src/rulesets/dnd35e/magic/rest_recovery.ts:255–257` to call `applyDnD35eHealingToActor(nextState, actorId, restHealAmount, { sourceKind: 'natural_rest', maxHpOverride: effectiveMaxHp })`, AND invoke `refreshResourcePools(nextState, actorId, 'daily')` when the calendar day advanced during rest!
+2. **Full Condition DAG Projection** (Gap 22):
+   - In `src/rulesets/dnd35e/combat/condition_registry.ts`, add `collectConditionRuleOverrides(conditions, registry)` and `collectConditionAbilityPenalties(conditions, registry)` alongside `buildConditionStatModifiers(conditions, registry)`.
+   - In `src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts:833–834`, replace the 2-line `acPenalty`/`meleeAttackPenalty` shortcut with full injection of `buildConditionStatModifiers(...)` into `allModifiers`, `collectConditionRuleOverrides(...)` into `allRuleOverrides`, and `collectConditionAbilityPenalties(...)` into ability penalty resolution.
+   - Deduplicate `src/rulesets/dnd35e/skills/skill_synergies.ts:220`: skip appending `buildConditionStatModifiers` when `statModifiers` already contain `sourcePath.startsWith('condition:')`!
+3. **Equipped-Item Energy Resistance & Absorption DAG Projection** (Gap 23):
+   - In `src/rulesets/dnd35e/cartridge/dnd35e_equipped_item_dag.ts`, add `energyResistances: Record<string, number>` (merged via `Math.max` per energy type across items, sockets, relics, enhancements) and `energyAbsorption: Record<string, number>` onto `EquippedItemDAGContributions`.
+   - Merge `itemDag.energyResistances` into `DnD35ResolvedActorStats.energyResistances` in `dnd35e_dag_adapter.ts` and `resolveEffectiveEnergyResistance` in `invariant_scaling.ts`.
+   - In `src/rulesets/dnd35e/combat/damage_vitality.ts#mitigateIncomingDamage`, apply optional campaign `rulesetOptions.energyResistanceCap` and deplete any matching active `energyAbsorptionRemaining` pool before applying HP damage.
+4. **Dynamic `feat_count` Formula, Feat Scaling Pools & Repeatable Pool Stacking** (Gaps 25–27):
+   - `dynamic_formulas.ts`: implement `case 'feat_count'` filtering `dndData.feats` against `sysContent.feats[id]` by `category?`, `tagsAny?`, `tagsAll?`, computing `Math.min(cap, count * multiplier + flatOffset)`.
+   - `ledger_features_spells.ts`: aggregate `featDef.scalingPoolContribution` into `scalingPools`, clamping `<= totalHd` whenever `capByCharacterLevel === true` (*Natural Bond*).
+   - `ledger_history_accumulator.ts:109`: remove hardcoded `'toughness' || 'extra_turning'` check; rely strictly on `featDef?.repeatable?.mode === 'stacking'`.
+   - `ledger_resource_pools.ts`: fix `buildActorResourcePoolsComponent` to compute `prevSpent = Math.max(0, prevMax - prevCurrent)` and set `nextCurrent = Math.max(0, combinedMax - prevSpent)` when a repeatable feat gains a new copy; fix `findActorResourcePoolDescriptor` to sum `maxBase` across ALL owned copies of a stacking repeatable feat.
 
----
+### Step 5 — Batch 5 Interactive Combat & Utility Resolvers (Roll Intervention, Action-Cost Overrides, Wild Shape, Dials, Buffs, Reserve, Bardic)
+1. **Universal Roll-Intervention SPOC (`src/rulesets/dnd35e/combat/roll_intervention.ts`)** (Gaps 33–35):
+   ```ts
+   export type DnD35RollKind =
+     | 'save'
+     | 'attack'
+     | 'skill'
+     | 'ability_check'
+     | 'damage'
+     | 'power_damage'
+     | 'manifester_level_check'
+     | 'caster_level_check';
 
-### Step 4 — Spell-Created Cover Geometry, Summon Control Budgets & Planar Transit (`B3.12`, `B3.13`, `B3.14`, `B3.15`)
+   export interface RollRerollRequest {
+     readonly state: GameState;
+     readonly entityId: EntityId;
+     readonly rollKind: DnD35RollKind;
+     readonly initialNaturalRoll: number;
+     readonly initialTotal: number;
+     readonly succeeded?: boolean | undefined;
+     readonly saveType?: SaveType | undefined;
+     readonly effectTags?: ReadonlyArray<string> | undefined;
+     readonly allowReroll?: boolean | undefined;
+     readonly rerollFn: () => { readonly naturalRoll: number; readonly total: number; readonly succeeded?: boolean | undefined };
+   }
+   ```
+   - `armDeclaredRollBonusStatus(...)`: called by `pool_ability_resolver.ts` on `arm_declared_roll_bonus`; checks optional `requiresConductPredicate` / `requiredSelfTagsAll`, spends 1 pool use, and applies a 1-use `ActiveStatusEffect` with `declaredRollBonus`.
+   - `consumeArmedDeclaredRollBonus(state, entityId, rollKind)`: inspects active statuses for a matching `declaredRollBonus`, returns `{ state, bonusValue, bonusType, sourceName }`, and consumes (removes) the status! Wired into `saving_throw_resolver.ts`, `attack_roll.ts`, `skills.ts`, `psionics_resolver.ts`.
+   - `tryExecuteDeclarativeRollReroll(req)`: scans active `roll_reroll` resource pools (from classes, domains, feats, items) with `current >= costPerUse`, filters by `eligibleRollKinds`, `triggerCondition` (`onFailureOnly`, `naturalRollMax`, `naturalRollMin`, `saveTypes`, `effectTagsAny`), enforces `actionCost` (`'immediate'` checks & consumes `actionBudget.immediateUsedOffTurn` / swift budget!), consumes `costPerUse`, executes `req.rerollFn()` ONCE (strict anti-recursion guard: never triggers a second reroll on the same roll!), resolves `'accept_second' | 'take_higher' | 'take_lower'`, and logs combat feedback.
+   - Wired into `saving_throw_resolver.ts` (replacing old `findAvailableFailedSaveRerollPool`), `attack_roll.ts`, `skills.ts`, and `psionics_resolver.ts` (power damage & ML checks).
+2. **Pool Action-Cost Overrides, Declarative `wild_shape`, `self_heal`, Ally Buffs, Reserve & Bardic Performance** (Gaps 24, 28–29, 31–32, 36–37) in `src/rulesets/dnd35e/combat/pool_ability_resolver.ts` & `dnd35e_ui_hotbar.ts`:
+   - `resolveEffectivePoolActionCost(state, actorId, poolId, poolDesc, baseCost)`: scans active `effectBundle.poolActionCostOverrides` & feat `poolActionCostOverrides`; matches by `targetPoolTagsAny` or `targetPoolActionKindsAny`; checks `maxUsesPerRound` via `TacticalDoctrineComponent.triggeredUsesThisRound`; returns overridden `actionCost` (also projected onto `dnd35e_ui_hotbar.ts`!).
+   - `case 'wild_shape'`: delegates to `wild_shape.ts` reading effective level from `action.levelSourceId` (`wild_shape_level`) with zero `'druid'` or `normalizedId === 'wild_shape'` checks!
+   - `case 'self_heal'`: add `'ability_modifier_min_one'` → `Math.max(1, abilityMod)` routed through `applyDnD35eHealingToActor(..., { sourceKind: 'pool' })`.
+   - `case 'status_buff'`: honor `targetMode` (`'self' | 'chosen_ally' | 'self_or_chosen_ally'`) + `rangeFt` using `options.targetEntityId`; project `requiresTargetKind: 'ally'` in `dnd35e_ui_hotbar.ts`.
+   - Per-recipient `bonusTypeByAlignment` resolution helper shared by `aoe_ally_buff`, `status_buff`, and `modal_allocation_buff` (reads each recipient's `alignment` → `evil` vs `other`).
+   - `case 'reserve_save_or_condition'`: evaluates `requiredReserveFormula` (`highest_available_spell_level`), verifies target within `rangeFt`, rolls target save (`resolveActorSavingThrow`), and on fail applies `statusId` + scaled `modifiers` (`-spellLevel` Spot) + `grantedTags` (`concealment_from_target`).
+   - `case 'aoe_ally_buff'`: check `targetCondition` + `isMindAffecting` immunity (`mind_affecting`) on each ally; apply active feat `performanceEligibilityOverrides` (e.g., *Requiem* unlocking `type:undead` even for mind-affecting performances!) and `performanceDurationModifiers` (e.g., `0.5x` floor min 1 for undead via *Requiem*, or `+5` rounds via *Lingering Song*).
+3. **Cross-Feat Variable Dial Adjustments** (Gap 30) in `src/rulesets/dnd35e/combat/tactical_doctrine.ts`:
+   - Evict `featDef.id === 'power_attack'` / `'combat_expertise'` hardcoding.
+   - Read `variableDial.twoHandedMultiplier` directly from JSON (`power_attack.json`).
+   - Scan owned feats for `variableDialAdjustments` targeting `dial.abilityId`: when `dialPoints >= adj.minDialPoints` and `matchesEntityTagCondition(selfTags, adj.activationCondition)` (e.g., `wielding:quarterstaff`), apply `extraAcDelta` / `extraDamageDelta` / `maxCapBonus` with full `sourcePath` provenance!
 
-1. **Spell-Created Cover Geometry (`B3.12`):**
-   - Extend `DnD35SpellEffectUnit[type='field']` in `spell_system.types.ts` with optional `coverGeometry` (`coverTier`, `blocksLoE`, `heightFt`, `coveragePercent`, `directedAgainstTarget`).
-   - In `spell_cast_units.ts`: copy `coverGeometry` onto spawned `FieldComponent` (setting `directedAgainstEntityId: targetId` when `directedAgainstTarget: true`, e.g., *Bigby's Interposing Hand*).
-   - In `src/rulesets/dnd35e/spatial/cover_senses.ts`: implement `evaluateSpatialCoverInState(state, origin, target, options?: { attackerId?: EntityId; defenderId?: EntityId; attackerHeightFt?: number; defenderHeightFt?: number })`:
-     - Pre-collect active `FieldComponent` entities carrying `coverGeometry` once per raycast (hot-loop safe!).
-     - Run base `evaluateCover` / `evaluateCover3D` for walls + intervening creatures, then intersect the ray with active cover fields (checking `directedAgainstEntityId` match, `heightFt`, and `coveragePercent >= 100` -> `'total'` / `blocksLoE: true`), returning the highest cover tier (`none < soft < standard < improved < total`).
-   - Route all 6+ callers (`immediate_reactions.ts`, `pool_ability_resolver.ts`, `incarnum.ts`, `counterspell_interrupt.ts`, `aoe_rest.ts`, `stealth_resolver.ts`) through `evaluateSpatialCoverInState`.
+### Step 6 — Tier 3 JSON Upgrades, Provenance Tagging & Showcase Content
+1. **Lifecycle Provenance Tagging** (Gaps 5–6):
+   - Tag every entry in `public/data/rulesets/dnd35e/stage_tables.json` (`human`, `dwarf`, `elf`, `gnome`, `half_elf`, `half_orc`, `halfling` → `provenance: 'canonical'`, `sourceReference: 'D&D 3.5e PHB Table 6-5'`; `orc`, `wolf`, `riding_dog`, `horse`, `poultry`, `bovine`, `dragon_external`, `ageless` → `provenance: 'simulation_assumption'`).
+   - Tag all 11 pair rules in `public/data/rulesets/dnd35e/species_compatibility.json` → `provenance: 'simulation_assumption'`.
+   - Sync `public/data/campaigns/default/{stage_tables.json,species_compatibility.json}` with matching `provenance` fields.
+2. **Creature Types, Classes, Domains & Core Feats Upgrades** (Evicting all heuristics):
+   - `creature_types/*.json`: add `advancementCrDivisor` (`2` on `dragon.json` & `outsider.json`, `3` on others) and `nonVocalSpeechChannel` (`'animal_speech'` on `animal.json`, `'plant_speech'` on `plant.json`, `'vermin_speech'` on `vermin.json`, `'ooze_speech'` on `ooze.json`).
+   - `classes/cleric.json`: add `forbidOpposedAlignmentSpells: true`, `disallowTrueNeutralForNonNeutralDeity: true`, `blocksClassProgressionId: 'cleric'`, explicit `turn_or_rebuke_undead` fields (`mode: 'by_alignment'`, `levelSourceId: 'turn_undead_effective_level'`).
+   - `classes/druid.json`: add `forbidOpposedAlignmentSpells: true`, `blocksClassProgressionId: 'druid'`, temporary vs. full violation scopes (`metal_armor` = `temporary` 24h vs. `nature_desecration` = `full` including `ex` + `forfeitCompanionTags: ['animal_companion']`), `poolTags: ['pool:wild_shape']` & `poolAction: { kind: 'wild_shape', levelSourceId: 'wild_shape_level' }`, and `rage` `poolAction`.
+   - `classes/paladin.json`: add `blocksClassProgressionId: 'paladin'`, `requiredSubordinateAlignments` for cohorts/followers (`subordinateRoles: ['retainer']`, `subordinateTags: ['cohort', 'follower']`), `forfeitCompanionTags: ['special_mount']`, explicit `poolAction` on `turn_undead` and `lay_on_hands`.
+   - `classes/bard.json`, `classes/barbarian.json`, `classes/monk.json`, `classes/crusader.json`: add explicit `poolAction` & `poolTags` (`pool:bardic_music`, `roll_reroll` on *Zealous Surge*, `self_heal` on *Wholeness of Body*, etc.).
+   - `domains/{sun,luck,protection,air,earth,fire,water,plant}.json`: wire explicit `poolAction` (`isGreaterTurning: true`, `roll_reroll` for *Good Fortune*, `status_buff` `targetMode: 'self_or_chosen_ally'` for *Protective Ward*, elemental turning targets).
+   - `feats/{power_attack,combat_expertise,toughness,extra_turning,quicken_spell_like_ability,empower_spell_like_ability}.json`: add `twoHandedMultiplier: 2` on `power_attack.json`, `repeatable: { mode: 'stacking' }` on `toughness.json` & `extra_turning.json`, `metaSlaDescriptor` on `quicken_spell_like_ability.json` & `empower_spell_like_ability.json`.
+3. **Author Missing Canonical Showcase Feats & Register in `system_content_feat_ids.ts`** (18 feats):
+   - Batch 4/7: `purify_spell_like_ability.json`, `zone_of_animation.json`, `servant_of_the_heavens.json` (also serves as patron-bound feat showcase for Gap 16 + declared luck bonus for Gap 33!).
+   - Batch 5: `improved_fortification.json`, `second_wind.json`, `natural_bond.json`, `protection_devotion.json`, `psionic_body.json`, `quicken_turning.json`, `rapid_inspiration.json`, `oaken_resilience.json`, `quickstaff.json`, `protective_ward.json`, `psychic_luck.json`, `protected_destiny.json`, `shadow_veil.json`, `requiem.json`.
+   - Register all newly authored feat IDs in `src/rulesets/dnd35e/system_content_feat_ids.ts` so `loader.ts` and `scripts/run-validator.ts` load and validate every single file.
 
-2. **Summon Hydration Fix & Control Budgets (`B3.13`, `B3.14`):**
-   - Extend `DnD35SpellEffectUnit[type='summon']` in `spell_system.types.ts` with optional `controlBudget`:
-     ```ts
-     controlBudget: z.object({
-       poolKey: z.string().min(1),
-       maxHdPerCl: z.number().positive().optional(),
-       maxTotalHd: z.number().int().positive().optional(),
-       maxCreatures: z.number().int().positive().optional(),
-       overflowPolicy: z.enum(['release_oldest', 'block']).default('release_oldest'),
-       commandRangeFt: z.number().int().positive().optional(),
-       commandAction: z.enum(['free', 'move', 'standard', 'swift']).default('free'),
-       onConcentrationLost: z.enum(['dismiss', 'release_uncontrolled', 'turn_hostile']).default('dismiss')
-     }).optional()
-     ```
-   - Fix `spawnSummonedRaceActor` in `companion_spawning.ts` to accept `templateIds?: ReadonlyArray<string>` (applying templates via `applyDnD35eTemplateToActor`!) and `controlLinkMeta`.
-   - Fix `spell_cast_units.ts:319` to ALWAYS route summons (with OR without `templateId`, plus legacy `creatureId` fallback lookup) through `spawnSummonedRaceActor`, then call `enforceSummonControlBudget(runningState, casterId, spawnedId, unit.controlBudget, cl)`!
-   - Export `issueControlledSummonCommand(state, casterId, summonId, order)` enforcing `commandRangeFt` and `commandAction` cost, and `handleSummonControlLostByCastId(state, casterId, castId)` called by `terminateActiveConcentration`.
-
-3. **Planar Transit Action Surface (`B3.15`):**
-   - Create `src/rulesets/dnd35e/magic/planar_transit_resolver.ts`:
-     - `isActorTransitBlocked(state, actorId, transitKind)`: checks actor `TagsComponent`, active `StatusEffects.grantedTags`, and active `FieldComponent.suppressedTags` at actor's tile for `transit_blocked:all` or `transit_blocked:${transitKind}` (*Dimensional Anchor*, *Dimensional Lock*).
-     - `executeDnD35ePlanarTransit(state, actorId, request: { transitKind: 'teleport' | 'ethereal' | 'planar'; destinationPos?: ...; destinationPlaneId?: string; durationRounds?: number; actionCost?: 'standard' | 'swift' | 'free'; sourceId: string })`: verifies transit lock, resolves action cost (`swift` when `DND35E_RULE_KEY.QuickenedPlanarTransit` applies), updates `PositionComponent` (via Tier 1 displacement helper with `mode: 'teleport'`) or `DnD35EntityData.planarPhase` / `planarPhaseExpiresTurn`, and logs diegetic outcome.
-   - Add `type: 'planar_transit'` unit to `DnD35SpellEffectUnitSchema` and handle in `spell_cast_units.ts`.
-
----
-
-### Step 5 — Resurrection, Reincarnate, Soul Willingness & Dead-Soul Dialogue (`Task 221A.2`)
-
-1. **Extend `applyPermanentLevelDrain` (`src/rulesets/dnd35e/progression/ledger_level_drain.ts`):**
-   - Add optional 5th param `options?: { xpPolicy?: 'floor' | 'midpoint' }` (defaulting to `'floor'` so existing energy-drain tests are unchanged; `'midpoint'` sets `xp = Math.min(fighter.xp, Math.floor((xp(newEcl) + xp(newEcl + 1)) / 2))` per PHB p. 268).
-   - Export `applyLevel1ResurrectionConDrain(state, entityId, conLoss, rebuildFn)` handling 1st-level actors (`history.length <= 1` -> `con.base -= conLoss`, failing cleanly if `con.base === null || con.base <= conLoss`).
-
-2. **Add Tier 3 Reincarnate Table Registry (`public/data/rulesets/dnd35e/reincarnate_tables.json` + `src/core/loader.ts` + `DnD35SystemContent`):**
-   - Author PHB p. 270 `d100` `humanoid_standard` table mapping roll ranges to canonical race IDs already present in `public/data/rulesets/dnd35e/races/` (verified against loaded race IDs by `scripts/run-validator.ts`!).
-
-3. **Create `src/rulesets/dnd35e/magic/resurrection_resolver.ts`:**
-   - Handles two new `DnD35SpellEffectUnit` discriminated union variants:
-     - `type: 'resurrection'`:
-       ```ts
-       {
-         type: 'resurrection',
-         maxDeadTurnsBase?: number, // e.g. 1 for Revivify
-         maxDeadDaysPerCl?: number, // e.g. 1 for Raise Dead
-         maxDeadDaysFlat?: number,  // e.g. 7 for Reincarnate
-         maxDeadYearsPerCl?: number, // e.g. 10 for Resurrection / True Resurrection
-         requiresIntactCorpse: boolean,
-         requiresAnyRemains: boolean,
-         levelLoss: number, // 0 for Revivify / True Resurrection, 1 for Raise Dead / Resurrection / Reincarnate
-         level1ConLoss: number, // 2 for Raise Dead / Resurrection / Reincarnate
-         restoredHpPolicy: 'minus_one_stable' | 'one_per_hd' | 'full',
-         excludedCreatureTypes: ReadonlyArray<string>,
-         excludedCausesOfDeath: ReadonlyArray<string>, // e.g. ['old_age', 'death_effect']
-         allowNonNativeOutsiders?: boolean,
-         reincarnateTableId?: string,
-         bypassWillingnessCheck?: boolean // false for all RAW spells; optional campaign toggle
-       }
-       ```
-     - `type: 'corpse_commune'` (*Speak with Dead*):
-       ```ts
-       {
-         type: 'corpse_commune',
-         questionsPerTwoCl: number,
-         cooldownDays: number, // 7 days RAW
-         willSaveIfAlignmentDiffers: boolean
-       }
-       ```
-   - Execution flow for `resolveDnD35eResurrectionUnit`:
-     1. Locate `DeceasedActorArchiveRecord` (via target corpse's `CorpseComponent.sourceEntityId`, or direct `deceasedEntityId` target for *True Resurrection* / *Wish*).
-     2. Validate death-time window against `state.globalTurn - record.diedAtTurn` (`getTurnsPerDay(state)`), corpse/remains presence, `record.disposition` (`soul_destroyed` fails; `banished_native_plane` fails; non-native outsiders require `allowNonNativeOutsiders`), `record.causeOfDeath` (`CAUSE_OF_DEATH_OLD_AGE`, `'death_effect'`), and archived `creatureType` (`construct`, `undead`, `elemental`, `outsider`).
-     3. Run `evaluateDeceasedSoulWillingness(state, casterId, record.entityId)`:
-        - `'willing'` -> execute `completeDnD35eResurrection(...)` immediately!
-        - `'hesitant'` or `'refused'` -> open Tier 1 `startDeceasedSoulDialogue(state, casterId, record.entityId, 'resurrection_negotiation', ...)` so the soul speaks diegetically and can be persuaded or decline!
-     4. `completeDnD35eResurrection`:
-        - Calls Tier 1 `restoreDeceasedActorToWorld(state, record.entityId, targetPos, { restoredHp, removeCorpse: true, bypassResurrectableCheck })` (which also triggers `sanitizeDnD35eResurrectedActor`, updated to clear `activeConcentration`, `srSuppressedUntilTurn`, `pendingSpellEchoes`, `imbuedTouchSpell`).
-        - Applies `levelLoss` (`applyPermanentLevelDrain(..., { xpPolicy: 'midpoint' })`) or Level-1 `applyLevel1ResurrectionConDrain`, or *Reincarnate* physical racial swap (`reincarnateTableId` rolling via deterministic `rng.getUniformInt(1, 100)`), and sets final HP (`-1` stable for *Revivify*, `totalHd` for *Raise Dead*, `maxHp` for *Resurrection* / *True Resurrection* / *Reincarnate*).
-        - Records a positive opinion modifier (`resurrected_by`) in `SocialGraphComponent` when restored!
-   - Execution flow for `resolveDnD35eCorpseCommuneUnit` (*Speak with Dead*):
-     1. Validate target has `CorpseComponent`, is not undead/construct, and `corpse.lastSpokenWithTurn === undefined || state.globalTurn - corpse.lastSpokenWithTurn >= cooldownTurns`.
-     2. If caster alignment differs from archived alignment, roll corpse Will save (`1d20 + archivedWillSave vs spellDc`); on success, corpse resists and sets `lastSpokenWithTurn`.
-     3. Stamp `corpse.lastSpokenWithTurn = state.globalTurn` and open Tier 1 `startDeceasedSoulDialogue(state, casterId, corpse.sourceEntityId, 'corpse_commune', { questionsRemaining: Math.max(1, Math.floor(cl / 2)) })`.
-
----
-
-### Step 6 — Tier 3 Content Authoring & `default` Campaign Showcase
-
-- **Author / Upgrade Spell JSONs (`public/data/rulesets/dnd35e/spells/`):**
-  - Upgrade `raise_dead.json` (real `resurrection` unit + `5000 gp` diamond component).
-  - Upgrade `speak_with_dead.json` (real `corpse_commune` unit).
-  - Author `revivify.json`, `resurrection.json`, `true_resurrection.json`, `reincarnate.json`, `wish.json` (revival mode + `5000 XP`).
-  - Upgrade `blade_barrier.json` (`coverGeometry` field), `summon_monster_iii.json` (canonical `summonPool` with `templateId: "celestial"`), `animate_dead.json` (`controlBudget` `4 HD/CL`), `dimension_door.json` (real `planar_transit` unit).
-  - Author / verify representative Batch 3 showcase spells & feats as needed (`dimensional_anchor.json`, `dimensional_lock.json`, `ethereal_jaunt.json`, `eschew_materials.json`, `rapid_spell.json`, `repeat_spell.json`, `sacred_spell.json`, `sanctum_spell.json`, `sculpt_spell.json`, `searing_spell.json`, `smiting_spell.json`, `purify_spell.json`, `psychic_refusal.json`, `reactive_resistance.json`, `reckless_wand_wielder.json`, `residual_magic.json`, `ranged_inspiration.json`, `quicken_manifestation.json`, `atonement.json`).
-- **Author `public/data/rulesets/dnd35e/reincarnate_tables.json`.**
-- **Update `public/data/campaigns/default/`:**
-  - Add diamond material items (`diamond_1000gp`, `diamond_5000gp`, `diamond_10000gp`, `diamond_25000gp`) and scrolls (`scroll_revivify`, `scroll_raise_dead`, `scroll_speak_with_dead`, `scroll_blade_barrier`, `scroll_dimensional_anchor`) to merchant/temple stock.
-  - Showcase layered `rules.corpse` decay overrides (`defaultDecayTurns: 300`, `notableActorDecayTurns: 144000`, `decayTurnsByCreatureType: { dragon: 28800 }`).
-
----
-
-### Step 7 — Authentic Live-Pipeline Tests, Verification & Task 221A.3 Catalogue Freshness Sync
-
-- **Authentic Live-Pipeline Test Suites (zero synthetic `DnD35EntityData` shortcut blobs):**
-  1. `tests/rulesets/dnd35e/m221a_spell_integrity_concentration.test.ts`: Builds real characters via `applyCharacterCreationToPlayer` + chronological `applyLevelUpToActor`, equips real inventory components/holy symbols, tests material/focus/Eschew Materials enforcement, XP debit with level-floor blocking (both spellcast & `item_crafting.ts`), *Atonement* penance `InvariantTrackComponent`, and live `processDnD35eDamage` -> `onActorDamagedConcentrationCheck` (including *Steely Resolve* delay, DR zero-damage skip, continuous half-damage DC, and full `sourcePath` + field + summon teardown on failure).
-  2. `tests/rulesets/dnd35e/m221a_metamagic_sr_itemcl_range.test.ts`: Exercises *Rapid Spell* casting-time reduction, *Repeat*/*Sacred*/*Sanctum*/*Sculpt*/*Searing*/*Smiting*/*Purify* metamagic through live `executeDnD35eSpellCast`, delivery/first-ray/first-round tags, additive `spell_resistance_bonus` stacking over base SR, voluntary SR toggle + `min_spell_resistance` prerequisite, wand activation via live `processWandZap` / `processUseItemIntent` with `itemEntityId` CL + extra-charge CL override + *Residual Magic*, and multiplicative range modifier on `pool_ability_resolver.ts`.
-  3. `tests/rulesets/dnd35e/m221a_cover_summons_planar.test.ts`: Casts *Blade Barrier* / directional cover field and verifies `evaluateSpatialCoverInState` across combat/AoE/reactions, casts templated *Summon Monster* & *Animate Dead* verifying full hydrated `DnD35EntityData` + template application + HD/creature control-budget overflow + command range + concentration-drop control loss, and executes *Dimension Door* / *Ethereal Jaunt* blocked by *Dimensional Anchor* / *Dimensional Lock* and swift-cast with *Quicken Manifestation*.
-  4. `tests/rulesets/dnd35e/m221a_resurrection_afterlife_corpse.test.ts`: Real combat kill through `processDeathSystem` -> layered priority corpse decay verification -> `GameState.deceasedActors` archive -> *Speak with Dead* corpse-imprint Will save & `DialogueModal` question flow (zero map ghosts, 1-week cooldown) -> *Revivify* (1-round window, -1 HP stable, 0 level loss), *Raise Dead* (-1 level + midpoint XP, Level-1 `-2 CON`, death-effect/old-age/undead rejection), *Resurrection*, *True Resurrection* (no remains, outsider support), *Reincarnate* (racial body swap preserving mental stats/social graph/EntityId), *Wish* (5,000 XP), and hesitant-soul procedural dialogue negotiation (swaying vs refusal).
-  5. `tests/scripts/audit_orphan_exports.test.ts`: Verifies `scripts/audit-orphan-exports.ts` detects dead exports, detects test-only runtime orphans, resolves re-export hubs, and respects `@test-helper` / `@public-api` tags.
-- **Task 221A.3 — Audit Catalogue Freshness & Prompt Kit Sync:**
-  - Close all 15 Batch 3 rows in `docs/dnd35e/corpus/catalogue/audit/gaps-cartridge.jsonl` with verbatim live-test evidence.
-  - Update governing SPOC/schema paths in `primitives-cartridge.jsonl` & `primitives-console.jsonl`.
-  - Refresh fingerprints (`normalize_primitive_fingerprints.ts`, `inventory.json`, `review_lineage.ts`) and verify `bun scripts/validate-audit-catalogue.ts` exits `0` with `0` stale records (without promoting corpus rows outside M222.5).
-  - Run `bun run generate:prompt-kit`, `bun run map:ssot`, and full `./verify.sh` (all 8 stages + new Stage `5b/8` `lint:orphans`).
-
----
-
-## 5. Cascading Effects & Architectural Dependency Check (`lint:arch`)
-
-- **Downward Dependencies Preserved:**
-  - `src/systems/social/deceased_soul_dialogue.ts` -> imports ONLY `src/systems/`, `src/core/ecs/`, `src/types/`, `src/constants/` (never imports `src/rulesets/dnd35e/`!).
-  - `src/systems/trigger/social_consequences.ts` -> invokes optional `getActiveRuleset(state).onDeceasedSoulAcceptedResurrection?` hook (IoC, zero upward Cartridge import).
-  - `src/rendering/ui/modals/DialogueModal.tsx` -> reads `getDeceasedActorRecord` from `src/systems/deceased_archive.system.ts` (standard `rendering -> systems` downward edge).
-  - `src/rulesets/dnd35e/magic/*` -> downward into `src/rulesets/dnd35e/types/`, `src/rulesets/dnd35e/constants/`, `src/systems/`, `src/core/`.
-- **Save Schema (`CURRENT_SAVE_SCHEMA_VERSION = 5`, `CURRENT_ARCHIVE_SCHEMA_VERSION = 1`):** 100% additive optional fields; zero breaking migration. `save.ts` serializes/deserializes optional `activeDialogue.deceasedSoulContext` cleanly.
-- **SSOT & Docs Parity:** Update `docs/ssot/ssot_console.json` & `docs/ssot/ssot_dnd35e.json` for all newly created `.ts` files and regenerate `docs/SSOT_*.md` via `bun scripts/map-codebase.ts`.
-
----
-
-## 6. Task-Specific Planning Considerations *(Self-Extending)*
-
-Five concrete implementation traps & edge cases resolved explicitly before writing code:
-
-1. **Trap 1 — `DialogueModal` & `save.ts` Handling Archived `npcEntityId` Safely:**
-   - *Risk:* `DialogueModal.tsx:70` calls `resolveEntityDisplayName(state, npcEntityId)` and `dialogue.system.ts:883` writes `Memory.timesTalked` into `state.components`. For an archived soul (`!state.entities.includes(npcEntityId)`), `addComponent` would create a phantom live entity entry in `state.components`, and `resolveEntityDisplayName` might fall back to `"Entity #42"`.
-   - *Resolution:* Update `resolveEntityDisplayName` (`src/core/ecs/ecs_display.ts`) to check `state.deceasedActors?.[String(entityId)]?.displayName` when no live components exist; guard `startDialogue` and `DialogueModal` when `activeDialogue.deceasedSoulContext !== undefined` so zero writes hit `state.components`; serialize `deceasedSoulContext` via conditional spread in `save.ts:468, 828` honoring `exactOptionalPropertyTypes: true`.
-2. **Trap 2 — Re-Entrant Concentration Break & Summon Cleanup Ordering:**
-   - *Risk:* If a caster takes lethal damage in `processDnD35eDamage`, calling `terminateActiveConcentration` after `DeathComponent` is attached or mid-loop could try to mutate a removed entity or trigger duplicate field removals.
-   - *Resolution:* In `processDnD35eDamage`, run `onActorDamagedConcentrationCheck` immediately after net damage is subtracted from HP and **before** `removeEntity` runs (and if the caster dies or drops to `<= 0` HP / unconscious, concentration breaks automatically without rolling!). Also guard `terminateActiveConcentration` to check entity presence before removing fields/summons.
-3. **Trap 3 — `Reincarnate` Racial Swap Without Corrupting Horizon-1 `levelHistory`:**
-   - *Risk:* `rebuildActorFromLevelHistory` rebuilds stats from `dndData.levelHistory` + `dndData.raceId`. If *Reincarnate* directly mutates derived stats instead of updating `dndData.raceId` and adjusting physical base ability scores by `(newRaceMod - oldRaceMod)` before calling `rebuildActorFromLevelHistory`, the next level-up would revert the body swap!
-   - *Resolution:* *Reincarnate* swaps `dndData.raceId = newRaceId`, transfers racial physical ability adjustments (`str`/`dex`/`con`) cleanly while preserving `int`/`wis`/`cha` and `levelHistory`, updates `sizeCategory`, `movementModes`, `naturalWeapons`, `senses`, `TagsComponent`, and `RenderableComponent` from the new `DnD35RaceDefinition`, and calls `rebuildActorFromLevelHistory` so Horizon-1/2/3 stay 100% consistent across future level-ups.
-4. **Trap 4 — `evaluateSpatialCoverInState` Hot-Loop Performance:**
-   - *Risk:* Calling `evaluateSpatialCoverInState` inside `aoe_rest.ts` (for every tile of a 20-ft burst) could scan `state.entities` `O(N * tiles)` times per cast if cover fields are re-queried on every tile.
-   - *Resolution:* Export a lightweight `collectActiveCoverFields(state)` helper returning `ReadonlyArray<ActiveCoverField>` and accept optional `precomputedCoverFields?: ReadonlyArray<ActiveCoverField>` on `evaluateSpatialCoverInState`, so AoE loops collect active cover fields **once per cast** (`O(N)` once, `O(F)` tiny check per tile where `F` is usually `0..3`!).
-5. **Trap 5 — `scripts/audit-orphan-exports.ts` Zero False Positives Across Re-Export Hubs & Windows/Linux:**
-   - *Risk:* Barrel/facade files (`companions.ts`, `command_authority.ts`, `types/components.types.ts`) re-export symbols from sub-modules; naive string grep would flag the original sub-module function as "only used by facade" or miss indirect calls, and Windows backslashes in `verify.bat` could break path matching.
-   - *Resolution:* Normalize all paths to POSIX forward slashes (`path.posix`), use TypeScript's `ts.TypeChecker` / `Program` to build an import-graph resolving `export { foo } from './bar'` chains transitively, filter strictly to runtime `function` declarations/const-arrow-function exports (excluding pure types, interfaces, enums, constants, and `src/main.ts` / worker entries), and respect `@test-helper` / `@public-api` JSDoc tags.
+### Step 7 — Mandatory Documentation, SSOT Sync & 8-Stage Verification
+- Write the **Lifecycle Provenance ADR** in `docs/DECISIONS.md` and update `docs/ARCHITECTURE.md` & `docs/MILESTONES.md`.
+- Update `docs/ssot/ssot_dnd35e.json` & `docs/ssot/ssot_console.json` for new modules (`roll_intervention.ts`, `sla_resolver.ts`) and run `bun scripts/map-codebase.ts`.
+- Run `./verify.sh` (all 8 stages: `tsc`, `format`, `lint`, `lint:arch`, `lint:deadcode`, `bun test`, `build`, `scripts/run-validator.ts`) to 0 errors.
 
 ---
 
-## Phase 2 Implementation Plan Checklist Verification
+## 6. Authentic Live-Pipeline Test Strategy (`AGENTS.md` §1)
 
-- [x] **Re-Evaluate Generalizations Against Concrete Design:** Re-verified all 5 Tier 1 extensions with explicit reuse contracts and non-goals (Section 1).
-- [x] **SPOC & Reuse Table:** Mapped all 12 canonical SPOC units, scheduled SPOC extensions as Step 1 before feature callers, and explicitly planned Old-Brain Eviction for `spell_cast_units.ts:319`, `item_crafting.ts:555`, `raise_dead.json`, and `speak_with_dead.json` (Section 2).
-- [x] **Declarative Purity & Canonical Schema Audit:** Verified all 14 behaviors pass the "New Content Mod" Litmus Test with zero alias sprawl and zero uncached Zod `.parse()` in hot loops (Section 3).
-- [x] **Cascading Effects & Dependency Check:** Verified `lint:arch` downward dependencies, save v5 additive compatibility, `default` campaign showcase, prompt-kit, and SSOT map regeneration (Section 5).
-- [x] **Authentic Live-Pipeline Test Strategy:** Planned 5 live-pipeline test suites using real character creation, level-up, equipment, combat/damage, death archival, spellcasting, and dialogue entry points (Step 7).
-- [x] **Task-Specific Planning Considerations *(Self-Extending)*:** Identified and resolved 5 concrete implementation traps before coding (Section 6).
+All integration tests construct real actors through `applyCharacterCreationToPlayer`, chronological `applyLevelUpToActor`, real equipment equipping, and live Console/Cartridge hooks (zero synthetic `DnD35EntityData` shortcut blobs):
+
+1. **`tests/dnd35e/creatures/dnd35e_advancement_templates_sla_provenance.test.ts`** (Batch 4 — Gaps 1–6):
+   - Explicit HD advancement matrix (ability/NA/save/attack/reach/footprint/CR overrides & creature-type CR divisor).
+   - Template eligibility matrix rejection & acceptance (excluded types, subtypes, HD bounds, environment/self tags, living/corporeal checks, non-hardcoded `stripClassLevels` via `creatureTypes`).
+   - Class-level age category projection into `selfTags` & prerequisite evaluation.
+   - Live SLA activation pipeline (`sla:<spellId>` pool hydration, `executeSpellLikeAbility`, Meta-SLA 3/day budget + swift action + CL/2 cap via `quicken_spell_like_ability`, `empower_spell_like_ability`, `purify_spell_like_ability`).
+   - Lifecycle & reproduction provenance validation (canonical PHB Table 6–5 vs. `simulation_assumption`, validator rejection of canonical without `sourceReference`).
+2. **`tests/dnd35e/religion/dnd35e_turning_zone_animation_languages.test.ts`** (Batch 7A — Gaps 7–9, 18–19):
+   - Live-leveled Cleric Turn Undead (check roll, HD cap, `2d6 + level + CHA` pool, closest-first targeting, `turned` status vs. Destroy) & Evil Cleric Rebuke/Command Undead + Sun Domain Greater Turning.
+   - *Zone of Animation* live execution spending Rebuke Undead to animate fresh corpse (`<= 1 day` → Zombie) vs. aged corpse (`> 1 day` → Skeleton) within `2 * commandable` HD cap.
+   - Declarative language comprehension via `dnd35eRulesetContract.evaluateLanguageComprehension` (creature-type `nonVocalSpeechChannel`, bundle `grantedLanguages`, campaign custom language).
+3. **`tests/dnd35e/religion/dnd35e_religious_invariants_revocation.test.ts`** (Batch 7B — Gaps 10–17):
+   - True Neutral Cleric neutrality clause (`N` rejected for `NG` deity, allowed for `N` deity).
+   - Opposed-alignment spell restriction unified in builder AND live casting (Cleric & Druid alike).
+   - Level progression gating blocking class level-up while violated, restored after Atonement.
+   - Cohort/retainer subordinate alignment gate vs. ordinary adventuring companion distinction.
+   - Druid temporary metal-armor violation vs. full nature-desecration violation (revoking `ex` features, `scalingPools`, and forfeiting `animal_companion`).
+   - Patron-bound feat (`servant_of_the_heavens`) revocation on deity change (`patron_deity_unchanged`) and full Horizon 2+3 restoration on Atonement.
+   - `no_abandoning_allies` violation on `DEED_TAG.AbandonAlly` + validator rejection of unsupported `watchedRules`.
+4. **`tests/dnd35e/combat/dnd35e_healing_condition_item_dag.test.ts`** (Batch 5A — Gaps 20–23):
+   - Unified rest healing routed through `applyDnD35eHealingToActor` (nonlethal, Delayed Damage Buffer, dead-state refusal).
+   - *Improved Fortification* (`deny_healing_subschool: 'healing'`) blocking *Cure Light Wounds* while allowing 8-hour natural rest, pool self-heals, and non-healing-subschool repair.
+   - Full Condition DAG projection across AC, saves, skills, movement, ranged attacks, and `ruleOverrides` with **explicit assertion of zero double-counting on skill checks**.
+   - Equipped-item energy resistance overlap (`Math.max`), campaign cap (`rulesetOptions.energyResistanceCap`), and absorption pool depletion in `mitigateIncomingDamage`.
+5. **`tests/dnd35e/combat/dnd35e_pools_dials_roll_intervention_bardic.test.ts`** (Batch 5B — Gaps 24–37):
+   - *Second Wind* (`ability_modifier_min_one` + `'daily'` calendar-day refresh: same-day second rest does NOT refresh, next-day rollover DOES).
+   - *Natural Bond* (`scalingPoolContribution` + `capByCharacterLevel: true` clamping effective Druid level `<= totalHD`).
+   - Repeatable *Protection Devotion* stacking per copy preserving spent delta on level-up + per-recipient sacred/profane `bonusTypeByAlignment`.
+   - *Psionic Body* (`feat_count` dynamic formula scaling HP per psionic feat).
+   - *Quicken Turning* & *Rapid Inspiration* (`poolActionCostOverrides` → swift action) + *Oaken Resilience* spending `pool:wild_shape`.
+   - *Quickstaff* cross-feat `variableDialAdjustment` boosting *Combat Expertise* AC when wielding quarterstaff at `>= 2` dial points.
+   - *Protective Ward* single-ally `status_buff` targeting (`chosen_ally` within range).
+   - Universal `roll_intervention.ts`: *Servant of the Heavens* (`arm_declared_roll_bonus`), *Psychic Luck* (`roll_reroll` on power damage & ML checks), *Protected Destiny* (`roll_reroll` `naturalRollMax: 1` ignoring nat 2 failures), Crusader *Zealous Surge* & Luck Domain *Good Fortune* parity.
+   - *Shadow Veil* (`reserve_save_or_condition` gated by 2nd-level illusion spell) & *Requiem* (bardic performance affecting `type:undead` at `0.5x` duration).
+
+---
+
+## 7. Task-Specific Planning Considerations *(Self-Extending)*
+
+### P1. Preventing Double-Counting When Condition Modifiers Enter the Live Stat DAG (Gap 22)
+- **Risk:** `skill_synergies.ts:220` already invokes `buildConditionStatModifiers(conditions)` independently. Once `dnd35e_dag_adapter.ts` injects full `buildConditionStatModifiers(...)` into `allModifiers`, skill checks would suffer double penalties (e.g., `-4` instead of `-2` when `shaken`).
+- **Resolution:** In `dnd35e_dag_adapter.ts`, replace lines 833–834 (`acPenalty`/`meleeAttackPenalty`) with `buildConditionStatModifiers(dndData.conditions, sysContent?.conditionEffects)`. In `skill_synergies.ts:220`, check `const hasConditionModsFromDag = dagModifiers.some((m) => m.sourcePath.startsWith('condition:'))` and only compute fallback condition mods when `dagModifiers` were NOT passed from `evaluateDnD35eEntityDAG`. Add a dedicated regression assertion in Suite 4 (`shaken` gives exactly `-2` to Attack, Saves, and Skills).
+
+### P2. Anti-Recursion & Action-Economy Guard in Universal `roll_intervention.ts` (Gaps 33–35)
+- **Risk:** If a reroll invokes `resolveActorSavingThrow` or `resolveAttackRoll` recursively, a second reroll pool could fire on the same roll, or an immediate-action reroll could fire twice in one round.
+- **Resolution:** Every caller passes `allowReroll: false` inside `rerollFn` (matching `saving_throw_resolver.ts`'s pattern) AND `tryExecuteDeclarativeRollReroll` enforces an explicit `if (req.allowReroll === false) return undefined` guard. When `poolAction.actionCost === 'immediate'`, `tryExecuteDeclarativeRollReroll` verifies `!actionBudget.immediateUsedOffTurn` (or `swiftRemaining > 0` on own turn) and consumes it atomically alongside `consumeResourcePool(..., costPerUse)`.
+
+### P3. Horizon 2 vs. Horizon 3 Invariant Suppression & Restoration Round-Trip (Gaps 14–16)
+- **Risk:** If `onActorInvariantStateChangedHandler` mutates `dndData.feats` or `levelHistory` when a patron-bound feat is revoked, Atonement can never cleanly restore it; conversely, if it leaves `dndData.statModifiers` or `dndData.scalingPools` stale, revoked bonuses keep applying.
+- **Resolution:** Never touch Horizon 1 (`levelHistory`, `feats`). On violation/atonement: (1) update `dndData.suppressedBundleIds` from `computeInvariantProfileSuppressionTokens`; (2) recompute Horizon 2 `scalingPools` & `activeClassFeatures` via `collectActiveClassFeaturesAndPools` skipping suppressed feature/pool tokens; (3) filter Horizon 3 `baseStatMods` in `dnd35e_dag_adapter.ts` against ALL suppressed prefixes (`feat:`, `template:`, `class:`, `feature:`, `domain:`, `bundle:`). On Atonement, clearing `suppressedBundleIds` and re-running `collectActiveClassFeaturesAndPools` restores 100% of original stats, scaling pools, and feat benefits losslessly!
+
+### P4. `'daily'` Refresh Cycle Monotonicity Across Same-Day Rests & Time Skips (Gap 24)
+- **Risk:** Players resting 8 hours twice inside the same calendar day (e.g., 01:00–09:00 and 10:00–18:00) would accidentally refresh a `1/day` pool twice if `'daily'` refreshed blindly inside `applyEightHourRestToActor`.
+- **Resolution:** `ResourcePoolEntry.lastRefreshedDay` records `state.worldClock?.day ?? 0` on initial hydration and every `'daily'` refresh. `refreshResourcePools(state, entityId, 'daily')` is strictly monotonic: it refreshes only when `currentDay > (entry.lastRefreshedDay ?? -1)` (so two rests on Day 1 do NOT double-refresh, whereas resting overnight from Day 1 → Day 2 or advancing time via `world_time_skip` across midnight refreshes cleanly once per day!).
+
+### P5. `systemContent` `WeakMap` Cache Freshness for New Registries (`stageTables`, `speciesCompatibility`, `creatureTypes`, `domains`)
+- **Risk:** `isCachedEntryFresh` in `dnd35e_system.types.ts:673–682` checks `feats`, `items`, `spells`, `classes`, `skills`, `races` references, so tests overriding `stageTables`, `speciesCompatibility`, `creatureTypes`, `domains`, or `templates` on a cloned `systemContent` could hit a stale cache if not careful.
+- **Resolution:** Include `templatesRef`, `domainsRef`, `creatureTypesRef`, `stageTablesRef`, and `speciesCompatibilityRef` in `CachedSystemContentEntry` / `isCachedEntryFresh` (`dnd35e_system.types.ts`) so cache invalidation is 100% sound for every registry touched in Wave 221B!
+
+---
+
+**STOP HERE (Phase 2 Gate):** Please review `./docs/implementation_plan.md` and approve (or request adjustments) before I begin Phase 3 implementation.

@@ -25,7 +25,8 @@
             "maxCapRule": "bab",
             "attackDeltaPerPoint": -1,
             "damageDeltaPerPoint": 1,
-            "acDeltaPerPoint": 0
+            "acDeltaPerPoint": 0,
+            "twoHandedMultiplier": 2
           }
         }
       ]

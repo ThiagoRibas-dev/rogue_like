@@ -4,7 +4,6 @@ import {
   CONSOLE_TRAIT_TAG
 } from '../../../constants/protocol_keys.constants.ts';
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
-import { DND35E_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
 import {
   DEFAULT_SHARED_LANGUAGE_ID,
   getActorKnownLanguages,
@@ -19,24 +18,10 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { LanguageComprehensionResult } from '../../../types/ruleset.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { collectActorGrantedLanguages } from '../combat/invariant_scaling.ts';
+import { DND35E_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
-
-/** Creature types that cannot speak normal humanoid tongues without specific creature-type magic. */
-const NON_VOCAL_CREATURE_TYPES: Readonly<Record<string, string>> = {
-  animal: 'animal_speech',
-  plant: 'plant_speech',
-  vermin: 'animal_speech',
-  ooze: 'animal_speech'
-};
-
-/** Fallback human-readable plural nouns for non-vocal creature types when no active status display name exists. */
-const CREATURE_TYPE_PLURALS: Readonly<Record<string, string>> = {
-  animal: 'Animals',
-  plant: 'Plants',
-  vermin: 'Vermin',
-  ooze: 'Oozes',
-  undead: 'Dead'
-};
+import { type DnD35SystemContent, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 function resolveTagComprehensionSourceName(
   state: Readonly<GameState>,
@@ -54,9 +39,15 @@ function resolveTagComprehensionSourceName(
   return fallbackLabel;
 }
 
-function formatCreatureTypeSpeechFallback(creatureType: string): string {
-  const plural =
-    CREATURE_TYPE_PLURALS[creatureType] ?? `${creatureType.charAt(0).toUpperCase()}${creatureType.slice(1)}s`;
+const DEAD_COMMUNE_DEFAULT_TYPE = 'undead';
+
+function formatCreatureTypeSpeechFallback(creatureType: string, sysContent: DnD35SystemContent | undefined): string {
+  const ctDef = sysContent?.creatureTypes?.[creatureType];
+  if (ctDef?.speechMagicFallbackLabel) {
+    return ctDef.speechMagicFallbackLabel;
+  }
+  const typeName = ctDef?.name ?? `${creatureType.charAt(0).toUpperCase()}${creatureType.slice(1)}`;
+  const plural = typeName.endsWith('s') ? `${typeName}es` : `${typeName}s`;
   return `Speak with ${plural}`;
 }
 
@@ -64,9 +55,9 @@ function formatCreatureTypeSpeechFallback(creatureType: string): string {
  * Evaluates whether `listenerId` can understand `speakerId` under D&D 3.5e rules:
  * - Animals, plants, vermin, oozes, and mindless/dead undead require declarative creature-type
  *   communication tags (`lang:speak_creature_type:<type>`) such as *Speak with Animals/Plants/Dead*.
- * - Spoken languages check `ActorComponent.languages`, `DnD35EntityData.languages`, and race languages,
- *   plus Layer B spell/trait tags (`lang:speak_all` for *Tongues*, `lang:comprehend_all` for
- *   *Comprehend Languages*, or `trait:telepathy`).
+ * - Spoken languages check `ActorComponent.languages`, `DnD35EntityData.languages`, and race/class/template
+ *   granted languages (`collectActorGrantedLanguages`), plus Layer B spell/trait tags
+ *   (`lang:speak_all` for *Tongues*, `lang:comprehend_all` for *Comprehend Languages*, or `trait:telepathy`).
  *
  * @param state Current readonly GameState.
  * @param listenerId Listening actor EntityId.
@@ -81,6 +72,7 @@ export function evaluateDnD35eLanguageComprehension(
   effectiveLanguageIds: ReadonlyArray<string>
 ): LanguageComprehensionResult {
   const gameState = state as GameState;
+  const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
   const listenerDag = evaluateDnD35eEntityDAG(gameState, listenerId);
   const speakerDag = evaluateDnD35eEntityDAG(gameState, speakerId);
   const listenerDnd = listenerDag?.dndData ?? getDnD35EntityData(gameState, listenerId);
@@ -88,51 +80,50 @@ export function evaluateDnD35eLanguageComprehension(
 
   const listenerTags = listenerDag?.selfTags ?? [];
   const speakerTags = speakerDag?.selfTags ?? [];
+  const listenerGrantedLanguages = collectActorGrantedLanguages(listenerDnd, sysContent);
+  const speakerGrantedLanguages = collectActorGrantedLanguages(speakerDnd, sysContent);
   const speakerFighter = getComponent(state, speakerId, ComponentType.Fighter) as FighterComponent | undefined;
   const speakerType =
     speakerDnd.creatureType ??
     speakerTags.find((t) => t.startsWith(DND35E_TAG_PREFIX.Type))?.slice(DND35E_TAG_PREFIX.Type.length);
 
-  // 1. Dead targets or mindless undead require Speak with Dead (`lang:speak_creature_type:undead`)
+  const speakerTypeDef = speakerType !== undefined ? sysContent?.creatureTypes?.[speakerType] : undefined;
+
+  // 1. Dead targets or mindless dead-commune creature types require Speak with Dead (`lang:speak_creature_type:<type>`)
   const isSpeakerDead = speakerFighter !== undefined && speakerFighter.hp <= 0;
-  const isMindlessUndead = speakerType === 'undead' && speakerDnd.abilityScores?.int?.base === null;
-  if (isSpeakerDead || isMindlessUndead) {
+  const isMindlessDeadCommune =
+    speakerTypeDef?.requiresDeadCommuneWhenMindless === true && speakerDnd.abilityScores?.int?.base === null;
+  if (isSpeakerDead || isMindlessDeadCommune) {
+    const communeType = isMindlessDeadCommune && speakerType !== undefined ? speakerType : DEAD_COMMUNE_DEFAULT_TYPE;
     const langId = effectiveLanguageIds[0] ?? 'dead_speech';
-    const speakDeadTag = buildSpeakCreatureTypeTag('undead');
+    const speakDeadTag = buildSpeakCreatureTypeTag(communeType);
+    const fallbackLabel = formatCreatureTypeSpeechFallback(communeType, sysContent);
     if (listenerTags.includes(speakDeadTag)) {
       return {
         understood: true,
         canSpeakBack: true,
         activeLanguageId: langId,
         comprehendedViaMagic: true,
-        comprehensionReason: resolveTagComprehensionSourceName(
-          state,
-          listenerId,
-          speakDeadTag,
-          formatCreatureTypeSpeechFallback('undead')
-        )
+        comprehensionReason: resolveTagComprehensionSourceName(state, listenerId, speakDeadTag, fallbackLabel)
       };
     }
     return {
       understood: false,
       canSpeakBack: false,
       activeLanguageId: langId,
-      comprehensionReason: 'Requires Speak with Dead to commune with the dead.'
+      comprehensionReason: `Requires ${fallbackLabel} to commune with the dead.`
     };
   }
 
-  // 2. Non-speaking creature types (Animals, Plants, Vermin, Oozes) unless explicitly intelligent (INT >= 3)
+  // 2. Non-speaking creature types unless explicitly intelligent (INT >= 3) and permitted to speak when intelligent
   const speakerInt = speakerDnd.abilityScores?.int?.base ?? null;
   const isIntelligentNonHumanoid =
-    speakerInt !== null && speakerInt >= 3 && speakerType !== 'animal' && speakerType !== 'plant';
-  const nonVocalLanguage = speakerType !== undefined ? NON_VOCAL_CREATURE_TYPES[speakerType] : undefined;
+    speakerInt !== null && speakerInt >= 3 && speakerTypeDef?.nonVocalEvenWhenIntelligent !== true;
+  const nonVocalLanguage = speakerTypeDef?.nonVocalSpeechChannel;
   if (speakerType !== undefined && nonVocalLanguage !== undefined && !isIntelligentNonHumanoid) {
     const requiredTag = buildSpeakCreatureTypeTag(speakerType);
     const langId = (effectiveLanguageIds[0] ?? nonVocalLanguage).trim().toLowerCase();
-    const directListenerLangs = new Set([
-      ...getActorKnownLanguages(state, listenerId),
-      ...(listenerDnd.languages ?? []).map((l) => l.trim().toLowerCase())
-    ]);
+    const directListenerLangs = new Set([...getActorKnownLanguages(state, listenerId), ...listenerGrantedLanguages]);
     if (
       listenerTags.includes(requiredTag) ||
       listenerTags.includes(CONSOLE_TRAIT_TAG.Telepathy) ||
@@ -145,7 +136,7 @@ export function evaluateDnD35eLanguageComprehension(
             state,
             listenerId,
             requiredTag,
-            formatCreatureTypeSpeechFallback(speakerType)
+            formatCreatureTypeSpeechFallback(speakerType, sysContent)
           );
       return {
         understood: true,
@@ -169,7 +160,7 @@ export function evaluateDnD35eLanguageComprehension(
     new Set([
       ...effectiveLanguageIds.map((l) => l.trim().toLowerCase()),
       ...getActorKnownLanguages(state, speakerId),
-      ...(speakerDnd.languages ?? []).map((l) => l.trim().toLowerCase())
+      ...speakerGrantedLanguages
     ])
   );
   const targetLang =
@@ -198,11 +189,24 @@ export function evaluateDnD35eLanguageComprehension(
     };
   }
 
+  const speakerSuppressed = speakerDnd.suppressedBundleIds ?? [];
+  const speakerHasUniversalSpeech =
+    speakerTags.includes(CONSOLE_LANG_TAG.SpeakAll) ||
+    (speakerDnd.appliedTemplateIds ?? []).some(
+      (tplId) => !speakerSuppressed.includes(tplId) && sysContent?.templates?.[tplId]?.grantsAllLanguages === true
+    );
+  if (speakerHasUniversalSpeech) {
+    return {
+      understood: true,
+      canSpeakBack: true,
+      activeLanguageId: targetLang,
+      comprehendedViaMagic: true,
+      comprehensionReason: 'Universal Speech'
+    };
+  }
+
   const rawListenerLangs = Array.from(
-    new Set([
-      ...getActorKnownLanguages(state, listenerId),
-      ...(listenerDnd.languages ?? []).map((l) => l.trim().toLowerCase())
-    ])
+    new Set([...getActorKnownLanguages(state, listenerId), ...listenerGrantedLanguages])
   );
   const listenerLangs = rawListenerLangs.length > 0 ? rawListenerLangs : [DEFAULT_SHARED_LANGUAGE_ID];
 
@@ -234,6 +238,6 @@ export function evaluateDnD35eLanguageComprehension(
     understood: false,
     canSpeakBack: false,
     activeLanguageId: targetLang,
-    comprehensionReason: `You do not speak ${getLanguageDisplayName(targetLang)}.`
+    comprehensionReason: `You do not speak ${getLanguageDisplayName(targetLang, state.campaign)}.`
   };
 }

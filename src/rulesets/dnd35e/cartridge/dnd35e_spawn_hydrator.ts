@@ -11,6 +11,7 @@ import {
   hydrateArchetypeData,
   hydrateRaceAsArchetype
 } from '../archetype_resolver.ts';
+import { advanceMonsterByHitDice } from '../creature_advancement.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import { DND35E_BASE_AC } from '../modifiers.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
@@ -42,7 +43,7 @@ function isSimpleAbilityScoresInput(raw: unknown): raw is RawAbilityScoresInput 
 }
 
 function normalizeTemplateRulesetOverrides(raw: Record<string, unknown>): Partial<DnD35EntityData> {
-  const { classLevels: _cl, templates: _tpls, abilityScores: rawAbilities, ...rest } = raw;
+  const { classLevels: _cl, templates: _tpls, targetHitDice: _thd, abilityScores: rawAbilities, ...rest } = raw;
 
   const out: Record<string, unknown> = { ...rest };
   if (isSimpleAbilityScoresInput(rawAbilities)) {
@@ -83,6 +84,13 @@ export function onDnD35eEntitySpawned(state: GameState, entityId: EntityId): Gam
     ? (rawRulesetData['classLevels'] as ReadonlyArray<RawClassLevelSpec>)
     : undefined;
 
+  const parsedSysContent = getDnD35SystemContent(state.campaign);
+  const rawTargetHd = rawRulesetData?.['targetHitDice'];
+  const targetHitDice =
+    typeof rawTargetHd === 'number' && Number.isFinite(rawTargetHd) && rawTargetHd > 0
+      ? Math.floor(rawTargetHd)
+      : undefined;
+
   let baseData: DnD35EntityData | undefined;
   let resolvedCr: number | undefined;
 
@@ -92,10 +100,15 @@ export function onDnD35eEntitySpawned(state: GameState, entityId: EntityId): Gam
     resolvedCr = hydratedArch.cr;
     baseData = hydrateArchetypeData(hydratedArch, undefined, sysContent);
   } else {
-    const arch = getDnD35Archetype(sysContent, archetypeKey) ?? getDnD35Archetype(sysContent, 'default_creature');
-    if (arch) {
-      resolvedCr = arch.cr;
-      baseData = hydrateArchetypeData(arch, undefined, sysContent);
+    const baseArch = getDnD35Archetype(sysContent, archetypeKey) ?? getDnD35Archetype(sysContent, 'default_creature');
+    if (baseArch) {
+      const baseHd = baseArch.tracks.reduce((sum, t) => sum + t.levels, 0);
+      const effectiveArch =
+        targetHitDice !== undefined && targetHitDice > baseHd
+          ? advanceMonsterByHitDice(baseArch, targetHitDice, parsedSysContent ?? undefined)
+          : baseArch;
+      resolvedCr = effectiveArch.cr;
+      baseData = hydrateArchetypeData(effectiveArch, undefined, sysContent);
     }
   }
 
@@ -115,7 +128,6 @@ export function onDnD35eEntitySpawned(state: GameState, entityId: EntityId): Gam
     };
   }
 
-  const parsedSysContent = getDnD35SystemContent(state.campaign);
   const templateIds = Array.isArray(rawRulesetData?.['templates'])
     ? (rawRulesetData['templates'] as ReadonlyArray<string>)
     : undefined;

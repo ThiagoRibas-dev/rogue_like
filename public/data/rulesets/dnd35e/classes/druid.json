@@ -24,6 +24,7 @@
     "castingTradition": "divine",
     "spellAcquisitionMode": "prayerbook_full_list",
     "castingKeyAbility": "wis",
+    "forbidOpposedAlignmentSpells": true,
     "allowedAlignments": [
       "NG",
       "LN",
@@ -69,6 +70,9 @@
         "name": "Nature Sense",
         "category": "ex",
         "description": "+2 bonus on Knowledge (nature) and Survival checks.",
+        "grantedLanguages": [
+          "druidic"
+        ],
         "invariantProfile": {
           "trackId": "druid_oath",
           "atoneable": true,
@@ -86,9 +90,25 @@
             "no_metal_armor_or_shield",
             "no_nature_desecration"
           ],
+          "temporaryScopeRules": [
+            "no_metal_armor_or_shield"
+          ],
+          "fullScopeRules": [
+            "alignment_must_match_allowed",
+            "no_nature_desecration"
+          ],
+          "blocksClassProgressionId": "druid",
+          "forfeitCompanionTags": [
+            "animal_companion"
+          ],
           "suppressCastingClassId": "druid",
           "suppressFeatureClassId": "druid",
           "suppressFeatureCategories": [
+            "su",
+            "sp"
+          ],
+          "fullScopeSuppressFeatureCategories": [
+            "ex",
             "su",
             "sp"
           ]
@@ -120,12 +140,32 @@
         "grantedTags": [
           "feature:wild_shape"
         ],
+        "scalingPoolContribution": {
+          "poolId": "wild_shape_level",
+          "multiplier": 1,
+          "offset": 0,
+          "minClassLevel": 5
+        },
         "resourcePool": {
           "poolId": "wild_shape",
           "maxBase": 1,
           "refreshCycle": "rest_8h",
           "actionCost": "standard",
-          "icon": "🐾"
+          "icon": "🐾",
+          "poolTags": [
+            "pool:wild_shape"
+          ],
+          "poolAction": {
+            "kind": "wild_shape",
+            "levelSourceId": "wild_shape_level",
+            "formDurationHoursPerLevel": 1,
+            "healPerRestoredHd": 1,
+            "allowedCreatureTypes": [
+              "animal",
+              "plant",
+              "elemental"
+            ]
+          }
         }
       },
       "wild_shape_2": {
@@ -138,7 +178,10 @@
           "maxBase": 1,
           "refreshCycle": "rest_8h",
           "actionCost": "standard",
-          "icon": "🐾"
+          "icon": "🐾",
+          "poolTags": [
+            "pool:wild_shape"
+          ]
         }
       },
       "wild_shape_3": {
@@ -151,7 +194,10 @@
           "maxBase": 1,
           "refreshCycle": "rest_8h",
           "actionCost": "standard",
-          "icon": "🐾"
+          "icon": "🐾",
+          "poolTags": [
+            "pool:wild_shape"
+          ]
         }
       },
       "wild_shape_4": {
@@ -164,7 +210,10 @@
           "maxBase": 1,
           "refreshCycle": "rest_8h",
           "actionCost": "standard",
-          "icon": "🐾"
+          "icon": "🐾",
+          "poolTags": [
+            "pool:wild_shape"
+          ]
         }
       },
       "wild_shape_5": {
@@ -177,7 +226,10 @@
           "maxBase": 1,
           "refreshCycle": "rest_8h",
           "actionCost": "standard",
-          "icon": "🐾"
+          "icon": "🐾",
+          "poolTags": [
+            "pool:wild_shape"
+          ]
         }
       },
       "wild_shape_6": {
@@ -190,7 +242,10 @@
           "maxBase": 1,
           "refreshCycle": "rest_8h",
           "actionCost": "standard",
-          "icon": "🐾"
+          "icon": "🐾",
+          "poolTags": [
+            "pool:wild_shape"
+          ]
         }
       },
       "venom_immunity": {
@@ -241,7 +296,28 @@
           "poolId": "rage",
           "maxBase": 1,
           "perClassLevel": 0.2,
-          "refreshCycle": "rest_8h"
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:rage"
+          ],
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "rage_active",
+            "durationRounds": 3,
+            "abilityDurationStat": "con",
+            "minDurationRounds": 1,
+            "targetMode": "self",
+            "grantedTags": [
+              "status:raging"
+            ],
+            "modifiers": [
+              { "id": "rage_str", "target": "str", "value": 4, "type": "morale" },
+              { "id": "rage_con", "target": "con", "value": 4, "type": "morale" },
+              { "id": "rage_will", "target": "will", "value": 2, "type": "morale" },
+              { "id": "rage_ac", "target": "ac", "value": -2, "type": "untyped" }
+            ]
+          }
         }
       },
       "shapeshift": {

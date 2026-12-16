@@ -48,6 +48,7 @@ export interface DnD35ResolvedActorStats {
   readonly flankingBonus?: number | undefined;
   readonly initiativeBonus?: number | undefined;
   readonly initiative?: number | undefined;
+  readonly energyResistances?: Readonly<Record<string, number>> | undefined;
 }
 
 /**
@@ -256,6 +257,9 @@ export interface DnD35EntityData {
   readonly levelAdjustment?: number | undefined;
   readonly spellResistance?: number | undefined;
   readonly powerResistance?: number | undefined;
+  readonly spellLikeAbilities?: ReadonlyArray<DnD35ActorSpellLikeAbilityEntry> | undefined;
+  readonly metaSlaUsesRemainingByKey?: Readonly<Record<string, number>> | undefined;
+  readonly metaSlaLastRefreshedDay?: number | undefined;
   readonly psiLikeAbilities?: ReadonlyArray<DnD35ActorPsiLikeAbilityEntry> | undefined;
   readonly knownPsionicPowersByClass?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
   readonly senses?: SensoryProfile | undefined;
@@ -422,6 +426,17 @@ export interface DnD35ImbuedTouchSpell {
   readonly saveDc: number;
   readonly itemEntityId?: number | undefined;
   readonly metamagicFeatIds?: ReadonlyArray<string> | undefined;
+}
+
+/** Unlocked Spell-Like Ability grant stored on an actor (e.g., from Racial Traits or Templates). */
+export interface DnD35ActorSpellLikeAbilityEntry {
+  readonly spellId: string;
+  readonly usesPerDay: number;
+  readonly casterLevelFormula: 'total_hd' | 'class_level' | 'racial_hd' | 'fixed';
+  readonly fixedCasterLevel?: number | undefined;
+  readonly classId?: string | undefined;
+  readonly scalingAbility: AbilityId;
+  readonly sourceId: string;
 }
 
 /** Unlocked Psi-Like Ability grant stored on an actor (e.g., from Phrenic Creature HD scaling). */

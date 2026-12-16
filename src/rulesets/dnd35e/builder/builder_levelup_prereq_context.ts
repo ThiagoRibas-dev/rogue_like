@@ -12,7 +12,7 @@ import {
 } from '../progression.ts';
 import { collectClassChoiceFeats } from '../progression/ledger_choices.ts';
 import { evaluateRacialModifiers } from '../races.ts';
-import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
+import { projectDnD35ActorSemanticTags, resolveActorAgeCategoryProjection } from '../semantic_tags.ts';
 import type { AbilityId, DnD35CharacterLevelRecord, DnD35EntityData, HitDieTrack } from '../types/dnd35e.types.ts';
 import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { LevelUpChoice } from './builder_core.ts';
@@ -201,6 +201,7 @@ export function buildPostLevelUpPrerequisiteContext(
   );
 
   const handCount = dndData.anatomyBodyPlan === 'marilith_6arm' ? MARILITH_HAND_COUNT : DEFAULT_HAND_COUNT;
+  const ageProj = resolveActorAgeCategoryProjection(simulatedDndForTags, sysContent.classes);
 
   return {
     abilityScores,
@@ -230,7 +231,7 @@ export function buildPostLevelUpPrerequisiteContext(
     handCount,
     naturalArmorBonus: dndData.naturalArmorBonus,
     flySpeedFt: dndData.movementModes?.fly ?? 0,
-    maxSlaCasterLevel: computeMaxSlaCasterLevel(dndData, characterLevel, sysContent),
+    maxSlaCasterLevel: computeMaxSlaCasterLevel(simulatedDndForTags, characterLevel, sysContent),
     metamagicOrItemCreationFeatCount: countMetamagicAndItemCreationFeats(deduplicatedFeats, sysContent),
     spellCountBySchool: castingMetrics.spellCountBySchool,
     maxSpellLevelBySchool: castingMetrics.maxSpellLevelBySchool,
@@ -261,6 +262,8 @@ export function buildPostLevelUpPrerequisiteContext(
       suppressedBundleIds: dndData.suppressedBundleIds,
       characterLevel,
       sysContent
-    })
+    }),
+    ...(ageProj.ageCategoryId !== undefined ? { ageCategoryId: ageProj.ageCategoryId } : {}),
+    ...(ageProj.ageCategoryRank !== undefined ? { ageCategoryRank: ageProj.ageCategoryRank } : {})
   };
 }

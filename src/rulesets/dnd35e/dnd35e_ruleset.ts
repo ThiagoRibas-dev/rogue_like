@@ -93,6 +93,10 @@ import { executeHarrierHarryCommand, HARRIER_COMMAND_RANGE_FT } from './combat/h
 import { executeDnD35eManeuverInitiation } from './combat/maneuver_resolver.ts';
 import { executeDnD35eResourcePoolAbility } from './combat/pool_ability_resolver.ts';
 import {
+  findActorResourcePoolDescriptor,
+  findSystemResourcePoolDescriptor
+} from './progression/ledger_resource_pools.ts';
+import {
   buildChannelSpellPickerCandidates,
   channelSpellIntoWeapon,
   findActiveChannelSpellProfile,
@@ -150,11 +154,14 @@ import {
   DND35E_PSIONICS_KEY,
   DND35E_REACTION_KEY,
   DND35E_RULE_KEY,
+  DND35E_SLA_KEY,
   DND35E_SPELL_KEY,
   DND35E_TRAIT_TAG
 } from './constants/protocol_keys.constants.ts';
 import { executePsionicPower, initiatePsionicAbilityUse } from './magic/psionics_resolver.ts';
 import { parsePsionicEffectId } from './magic/psionics_scaling.ts';
+import { executeSpellLikeAbility, initiateSpellLikeAbilityUse } from './magic/sla_resolver.ts';
+import { parseSlaEffectId } from './magic/sla_scaling.ts';
 import {
   canDnD35eActorPerformIntent,
   evaluateDnD35eActorIntentAffordability,
@@ -401,6 +408,17 @@ export const dnd35eRulesetContract: RulesetContract = {
         ...(context.spellId !== undefined ? { poolId: context.spellId } : {})
       });
     }
+    if (context.verb === DND35E_SLA_KEY.VerbActivateSla && context.spellId) {
+      return executeSpellLikeAbility(
+        state,
+        actorId,
+        { x: targetPos.x, y: targetPos.y, ...(targetPos.z !== undefined ? { z: targetPos.z } : {}) },
+        {
+          spellId: context.spellId,
+          ...(context.metamagicFeatIds !== undefined ? { metaFeatIds: context.metamagicFeatIds } : {})
+        }
+      );
+    }
     if (
       (context.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
         context.verb === DND35E_PSIONICS_KEY.VerbActivatePla) &&
@@ -506,6 +524,33 @@ export const dnd35eRulesetContract: RulesetContract = {
         };
       }
       return executeDnD35eManeuverInitiation(state, actorId, maneuverId, targetId);
+    }
+    if (context.verb === 'pool_ability' && context.convertedSpellId) {
+      const targetZ = targetPos.z ?? 0;
+      const occupants = getEntitiesAtPosition(state, targetPos.x, targetPos.y, targetZ);
+      const requireEnemy = context.isOffensive === true;
+      const targetId = occupants.find((id) => {
+        const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
+        if (!fighter || fighter.hp <= 0) return false;
+        if (requireEnemy) return id !== actorId && isHostile(state, actorId, id);
+        return id === actorId || !isHostile(state, actorId, id);
+      });
+      if (targetId === undefined) {
+        return {
+          state: reportActorActionBlocked(state, actorId, {
+            headText: 'No Target',
+            logMessage: requireEnemy
+              ? 'Select a living hostile target in range.'
+              : 'Select a living ally (or yourself) in range.',
+            dedupeKey: `${actorId}:pool_ability:no_target`
+          }),
+          success: false
+        };
+      }
+      return executeDnD35eResourcePoolAbility(state, actorId, context.convertedSpellId, {
+        targetEntityId: targetId,
+        targetPos: { x: targetPos.x, y: targetPos.y }
+      });
     }
     return { state, success: false };
   },
@@ -701,11 +746,49 @@ export const dnd35eRulesetContract: RulesetContract = {
     if (intent.effectId.startsWith(DND35E_SPELL_KEY.EffectPrefixSpellAbility)) {
       return initiateActiveSpellAbilityTargeting(state, intent.entityId, intent.effectId);
     }
+    if (parseSlaEffectId(intent.effectId)) {
+      return initiateSpellLikeAbilityUse(state, intent.entityId, intent.effectId);
+    }
     if (parsePsionicEffectId(intent.effectId)) {
       return initiatePsionicAbilityUse(state, intent.entityId, intent.effectId);
     }
     if (intent.effectId.startsWith(CONSOLE_EFFECT_ID_PREFIX.Pool)) {
       const poolId = intent.effectId.slice(CONSOLE_EFFECT_ID_PREFIX.Pool.length);
+      const sys = getDnD35SystemContent(state.campaign) ?? undefined;
+      const dndData = getDnD35EntityData(state, intent.entityId);
+      const resolvedDesc =
+        findActorResourcePoolDescriptor(dndData, poolId, sys) ?? findSystemResourcePoolDescriptor(poolId, sys);
+      const poolAction = resolvedDesc?.poolDesc.poolAction;
+      const needsAllyTarget =
+        (poolAction?.kind === 'status_buff' || poolAction?.kind === 'arm_declared_roll_bonus') &&
+        (poolAction.targetMode === 'chosen_ally' || poolAction.targetMode === 'self_or_chosen_ally');
+      const needsEnemyTarget = poolAction?.kind === 'reserve_save_or_condition';
+      if (needsAllyTarget || needsEnemyTarget) {
+        const pos = getComponent(state, intent.entityId, ComponentType.Position);
+        if (!pos) return { state, success: false };
+        const maxRangeTiles = Math.max(1, Math.floor(poolAction.rangeFt / FEET_PER_GRID_SQUARE));
+        return {
+          state: addMessage(
+            {
+              ...state,
+              targetingMode: {
+                active: true,
+                x: pos.x,
+                y: pos.y,
+                maxRangeTiles,
+                context: {
+                  verb: 'pool_ability',
+                  convertedSpellId: poolId,
+                  ...(needsEnemyTarget ? { isOffensive: true, skipAllies: true } : { isOffensive: false })
+                }
+              }
+            },
+            `Select a target within ${poolAction.rangeFt} ft for ${resolvedDesc?.label ?? poolId.replace(/_/g, ' ')}.`,
+            MessageLogCategory.System
+          ),
+          success: true
+        };
+      }
       return executeDnD35eResourcePoolAbility(state, intent.entityId, poolId);
     }
     const parsedItemAbility = parseItemAbilityEffectId(intent.effectId);

@@ -8,6 +8,7 @@
     "refCurve": "good",
     "willCurve": "good",
     "skillPointsPerLevel": 6,
+    "advancementCrDivisor": 2,
     "classSkills": [
       "concentration",
       "diplomacy",

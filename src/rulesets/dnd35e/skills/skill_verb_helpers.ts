@@ -7,6 +7,8 @@ import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abiliti
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { tryDischargeActiveStatusReaction } from '../combat/immediate_reactions.ts';
 import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
+import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
+import { DND35E_POOL_TAG } from '../constants/protocol_keys.constants.ts';
 import { evaluateDnD35ActorStatDAG } from '../modifiers.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
 import {
@@ -333,7 +335,7 @@ export function resolveActorSkillCheckWithReactions(
     ...(forcedD20 !== undefined ? { forcedD20 } : {}),
     autoApplyModifiers: false
   });
-  const nextState = dischargeRes.state;
+  let nextState = dischargeRes.state;
   if (dischargeRes.promptedForReaction) {
     const dndData = getDnD35EntityData(nextState, actorId);
     return {
@@ -355,10 +357,27 @@ export function resolveActorSkillCheckWithReactions(
       deferred: true
     };
   }
-  const extraModifiers: ReadonlyArray<StatModifier> = dischargeRes.grantedModifiers;
+  const armedBonus = takeMode === 'roll' ? consumeArmedDeclaredRollBonus(nextState, actorId, 'skill') : undefined;
+  if (armedBonus) {
+    nextState = armedBonus.state;
+  }
+  const armedModifier: ReadonlyArray<StatModifier> =
+    armedBonus && armedBonus.bonusValue !== 0
+      ? [
+          {
+            targetStat: skillId as StatModifier['targetStat'],
+            value: armedBonus.bonusValue,
+            bonusType: armedBonus.bonusType ?? 'luck',
+            sourceId: 'declared:roll_bonus',
+            sourcePath: 'status:declared_roll_bonus/skill',
+            origin: 'su'
+          }
+        ]
+      : [];
+  const extraModifiers: ReadonlyArray<StatModifier> = [...dischargeRes.grantedModifiers, ...armedModifier];
   const dischargedEffectIds: ReadonlyArray<string> = dischargeRes.dischargedEffectIds;
 
-  const evalRes = evaluateActorSkillCheck(
+  let evalRes = evaluateActorSkillCheck(
     nextState,
     actorId,
     skillId,
@@ -368,6 +387,60 @@ export function resolveActorSkillCheckWithReactions(
     forcedD20,
     extraModifiers
   );
+
+  if (takeMode === 'roll' && evalRes.check.allowed) {
+    let rerolledEval: ReturnType<typeof evaluateActorSkillCheck> | undefined;
+    const rerollRes = tryExecuteDeclarativeRollReroll({
+      state: nextState,
+      entityId: actorId,
+      rollKind: 'skill',
+      initialNaturalRoll: evalRes.check.naturalRoll,
+      initialTotal: evalRes.check.totalRoll,
+      succeeded: evalRes.check.success,
+      ...(effectTags !== undefined ? { effectTags } : {}),
+      rollLabel: `${skillId.replace(/_/g, ' ')} check vs DC ${dc}`,
+      rerollFn: (bonusDelta) => {
+        const deltaMods: ReadonlyArray<StatModifier> =
+          bonusDelta !== 0
+            ? [
+                ...extraModifiers,
+                {
+                  targetStat: skillId as StatModifier['targetStat'],
+                  value: bonusDelta,
+                  bonusType: 'luck',
+                  sourceId: 'reroll:bonus',
+                  sourcePath: `${DND35E_POOL_TAG.LuckReroll}/bonus`,
+                  origin: 'su'
+                }
+              ]
+            : extraModifiers;
+        const retry = evaluateActorSkillCheck(
+          nextState,
+          actorId,
+          skillId,
+          dc,
+          'roll',
+          effectTags,
+          undefined,
+          deltaMods
+        );
+        rerolledEval = retry;
+        return {
+          naturalRoll: retry.check.naturalRoll,
+          total: retry.check.totalRoll,
+          succeeded: retry.check.success
+        };
+      }
+    });
+    nextState = rerollRes.state;
+    if (
+      rerollRes.rerolled &&
+      rerolledEval &&
+      (rerollRes.total !== evalRes.check.totalRoll || rerollRes.naturalRoll !== evalRes.check.naturalRoll)
+    ) {
+      evalRes = rerolledEval;
+    }
+  }
 
   return {
     state: nextState,

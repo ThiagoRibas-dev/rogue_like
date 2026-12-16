@@ -16,7 +16,12 @@ import type {
   StatModifier,
   TemporaryDamageReductionEntry
 } from '../types/dnd35e.types.ts';
-import type { DnD35InvariantProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type {
+  DnD35ClassDefinition,
+  DnD35InvariantProfile,
+  DnD35SpellDefinition,
+  DnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
 
 /** Canonical default ability score enhancement order for VoP-style tiered bonuses. */
 export const DEFAULT_VOW_ABILITY_ENHANCEMENT_ORDER: ReadonlyArray<AbilityId> = [
@@ -36,6 +41,9 @@ export const FEAT_HD_DR_SOURCE_PREFIX = 'feat:hd_dr:';
 
 /** Prefix placed in `suppressedBundleIds` when a class's spellcasting is suppressed by a broken invariant track. */
 export const SUPPRESSED_CASTING_PREFIX = 'casting:';
+
+/** Prefix placed in `suppressedBundleIds` when further advancement in a class is blocked by a violated invariant. */
+export const BLOCK_PROGRESSION_PREFIX = 'block_progression:';
 
 /** Collected declarative invariant profile plus its owning content descriptor. */
 export interface CollectedInvariantProfile {
@@ -65,17 +73,55 @@ const ALIGNMENT_GRID_COORDS: Readonly<Record<DnD35Alignment, { readonly lc: numb
   CE: { lc: 1, ge: 1 }
 };
 
+const LONG_TO_SHORT_ALIGNMENT: Readonly<Record<string, DnD35Alignment>> = {
+  lawful_good: 'LG',
+  neutral_good: 'NG',
+  chaotic_good: 'CG',
+  lawful_neutral: 'LN',
+  neutral: 'N',
+  true_neutral: 'N',
+  chaotic_neutral: 'CN',
+  lawful_evil: 'LE',
+  neutral_evil: 'NE',
+  chaotic_evil: 'CE'
+};
+
+/**
+ * Normalizes any D&D 3.5e alignment string (e.g. `'NG'`, `'neutral_good'`, `'True Neutral'`)
+ * into its canonical 9-point `DnD35Alignment` code (`'LG' | 'NG' | ... | 'CE'`), or `undefined` if unrecognized.
+ */
+export function normalizeDnD35AlignmentCode(raw: string | undefined): DnD35Alignment | undefined {
+  if (!raw) return undefined;
+  const upper = raw.trim().toUpperCase();
+  if (upper in ALIGNMENT_GRID_COORDS) return upper as DnD35Alignment;
+  const snake = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  return LONG_TO_SHORT_ALIGNMENT[snake];
+}
+
 /**
  * Checks whether `actorAlignment` is within one step of `targetAlignment` on the 9-point D&D 3.5e
  * Law-Chaos / Good-Evil grid (Manhattan distance <= 1, i.e., identical or orthogonally adjacent).
+ *
+ * When `disallowTrueNeutralForNonNeutralDeity` is `true` (SRD PHB p. 32 Cleric rule), a True Neutral (`'N'`)
+ * character may only worship a True Neutral (`'N'`) deity — being adjacent (`'LN'`, `'NG'`, `'CN'`, `'NE'`)
+ * does not qualify.
  */
 export function isAlignmentWithinOneStep(
-  actorAlignment: DnD35Alignment | undefined,
-  targetAlignment: DnD35Alignment | undefined
+  actorAlignment: DnD35Alignment | string | undefined,
+  targetAlignment: DnD35Alignment | string | undefined,
+  disallowTrueNeutralForNonNeutralDeity = false
 ): boolean {
-  if (!actorAlignment || !targetAlignment) return true;
-  const a = ALIGNMENT_GRID_COORDS[actorAlignment];
-  const b = ALIGNMENT_GRID_COORDS[targetAlignment];
+  const normActor = normalizeDnD35AlignmentCode(actorAlignment);
+  const normTarget = normalizeDnD35AlignmentCode(targetAlignment);
+  if (!normActor || !normTarget) return true;
+  if (disallowTrueNeutralForNonNeutralDeity && normActor === 'N' && normTarget !== 'N') {
+    return false;
+  }
+  const a = ALIGNMENT_GRID_COORDS[normActor];
+  const b = ALIGNMENT_GRID_COORDS[normTarget];
   if (!a || !b) return true;
   return Math.abs(a.lc - b.lc) + Math.abs(a.ge - b.ge) <= 1;
 }
@@ -85,17 +131,90 @@ export function isAlignmentWithinOneStep(
  * opposed to a given 9-point alignment per PHB p. 33 ("Chaotic, Evil, Good, and Lawful Spells").
  */
 export function getOpposedAlignmentDescriptors(alignment: DnD35Alignment | string | undefined): ReadonlyArray<string> {
-  if (!alignment || alignment === 'N') return [];
+  const norm = normalizeDnD35AlignmentCode(alignment);
+  if (!norm || norm === 'N') return [];
   const opposed: string[] = [];
-  if (alignment.startsWith('L')) opposed.push('chaotic', 'chaos');
-  if (alignment.startsWith('C')) opposed.push('lawful', 'law');
-  if (alignment.endsWith('G')) opposed.push('evil');
-  if (alignment.endsWith('E')) opposed.push('good');
+  if (norm.startsWith('L')) opposed.push('chaotic', 'chaos');
+  if (norm.startsWith('C')) opposed.push('lawful', 'law');
+  if (norm.endsWith('G')) opposed.push('evil');
+  if (norm.endsWith('E')) opposed.push('good');
   return opposed;
 }
 
 /**
- * Computes all bundle, feature, domain, pool, and casting token IDs suppressed when `profile` is violated.
+ * Single Point of Control checking whether a spell's alignment descriptors (`[Good]`, `[Evil]`,
+ * `[Lawful]`, `[Chaotic]`) are forbidden by `classDef.forbidOpposedAlignmentSpells` relative to
+ * the actor's alignment and optional patron deity alignment (PHB p. 33).
+ */
+export function isSpellOpposedToActorAlignmentPolicy(
+  spell: Pick<DnD35SpellDefinition, 'descriptors'>,
+  actorAlignment: DnD35Alignment | undefined,
+  classDef: DnD35ClassDefinition | undefined,
+  deityAlignment?: DnD35Alignment
+): { readonly allowed: boolean; readonly reason?: string } {
+  if (!classDef?.forbidOpposedAlignmentSpells) {
+    return { allowed: true };
+  }
+  const descriptors = (spell.descriptors ?? []).map((d) => d.toLowerCase());
+  if (descriptors.length === 0) return { allowed: true };
+
+  const opposed = new Set<string>([
+    ...getOpposedAlignmentDescriptors(actorAlignment),
+    ...getOpposedAlignmentDescriptors(deityAlignment)
+  ]);
+  if (opposed.size === 0) return { allowed: true };
+
+  if (opposed.has('evil') && descriptors.includes('evil')) {
+    return { allowed: false, reason: "Cannot cast [Evil] spells opposed to your or your patron deity's ethos" };
+  }
+  if (opposed.has('good') && descriptors.includes('good')) {
+    return { allowed: false, reason: "Cannot cast [Good] spells opposed to your or your patron deity's ethos" };
+  }
+  if (
+    (opposed.has('chaotic') || opposed.has('chaos')) &&
+    (descriptors.includes('chaotic') || descriptors.includes('chaos'))
+  ) {
+    return { allowed: false, reason: "Cannot cast [Chaotic] spells opposed to your or your patron deity's ethos" };
+  }
+  if (
+    (opposed.has('lawful') || opposed.has('law')) &&
+    (descriptors.includes('lawful') || descriptors.includes('law'))
+  ) {
+    return { allowed: false, reason: "Cannot cast [Lawful] spells opposed to your or your patron deity's ethos" };
+  }
+  return { allowed: true };
+}
+
+/**
+ * Checks whether a modifier's `sourcePath` or `sourceId` matches any active suppression token.
+ */
+export function isSourcePathSuppressed(
+  sourcePath: string | undefined,
+  sourceId: string | undefined,
+  suppressedIds: ReadonlyArray<string>
+): boolean {
+  if (suppressedIds.length === 0) return false;
+  const sp = sourcePath ?? '';
+  const sidAttr = sourceId ?? '';
+  return suppressedIds.some(
+    (sid) =>
+      sp === sid ||
+      sp.startsWith(`feat:${sid}/`) ||
+      sp.startsWith(`feat:${sid}:`) ||
+      sp.startsWith(`template:${sid}/`) ||
+      sp.startsWith(`class:${sid}:`) ||
+      sp.startsWith(`class:${sid}/`) ||
+      sp.includes(`/feature:${sid}/`) ||
+      sp.includes(`/domain:${sid}/`) ||
+      sp.startsWith(`bundle:${sid}/`) ||
+      sp.startsWith(`bundle:${sid}:`) ||
+      sidAttr.startsWith(`feat:${sid}:`)
+  );
+}
+
+/**
+ * Computes all bundle, feature, domain, scaling-pool, progression-block, and casting token IDs
+ * suppressed when `profile` is violated (`violationScope`: `'temporary'` preserves progression/companions).
  */
 export function computeInvariantProfileSuppressionTokens(
   dndData: DnD35EntityData,
@@ -103,11 +222,22 @@ export function computeInvariantProfileSuppressionTokens(
   profile: DnD35InvariantProfile | undefined,
   trackId: string,
   ownerId?: string,
-  sourcePathPrefix?: string
+  sourcePathPrefix?: string,
+  violationScope: 'temporary' | 'full' = 'full'
 ): ReadonlyArray<string> {
   const tokens = new Set<string>([trackId]);
-  if (ownerId) tokens.add(ownerId);
-  if (sourcePathPrefix) {
+  const hasClassFeatureScope = profile?.suppressFeatureClassId !== undefined;
+  if (ownerId && !hasClassFeatureScope) {
+    tokens.add(ownerId);
+    const featDef = sysContent?.feats?.[ownerId];
+    if (featDef?.effectBundle?.bundleId) {
+      tokens.add(featDef.effectBundle.bundleId);
+    }
+    if (featDef?.scalingPoolContribution?.poolId) {
+      tokens.add(featDef.scalingPoolContribution.poolId);
+    }
+  }
+  if (sourcePathPrefix && !hasClassFeatureScope) {
     const prefixParts = sourcePathPrefix.split(':');
     if (prefixParts.length > 1 && prefixParts[1]) {
       tokens.add(prefixParts[1].split('/')[0]!);
@@ -119,10 +249,19 @@ export function computeInvariantProfileSuppressionTokens(
     tokens.add(`${SUPPRESSED_CASTING_PREFIX}${profile.suppressCastingClassId}`);
   }
 
+  if (violationScope !== 'temporary' && profile.blocksClassProgressionId) {
+    tokens.add(`${BLOCK_PROGRESSION_PREFIX}${profile.blocksClassProgressionId}`);
+  }
+
   if (profile.suppressFeatureClassId && sysContent?.classes) {
     const classDef = sysContent.classes[profile.suppressFeatureClassId];
     if (classDef) {
-      const allowedCats = profile.suppressFeatureCategories;
+      const allowedCats =
+        violationScope === 'full' &&
+        profile.fullScopeSuppressFeatureCategories !== undefined &&
+        profile.fullScopeSuppressFeatureCategories.length > 0
+          ? profile.fullScopeSuppressFeatureCategories
+          : profile.suppressFeatureCategories;
       for (const [fid, detail] of Object.entries(classDef.featureDetails)) {
         if (
           !allowedCats ||
@@ -132,6 +271,9 @@ export function computeInvariantProfileSuppressionTokens(
           tokens.add(fid);
           if (detail.resourcePool?.poolId) {
             tokens.add(detail.resourcePool.poolId);
+          }
+          if (detail.scalingPoolContribution?.poolId) {
+            tokens.add(detail.scalingPoolContribution.poolId);
           }
         }
       }
@@ -163,6 +305,104 @@ export function computeInvariantProfileSuppressionTokens(
 export function isClassCastingSuppressed(dndData: DnD35EntityData, classId: string): boolean {
   const suppressed = dndData.suppressedBundleIds ?? [];
   return suppressed.includes(`${SUPPRESSED_CASTING_PREFIX}${classId}`);
+}
+
+/**
+ * Checks whether taking new levels in `classId` is blocked by an active violated invariant on `dndData`.
+ */
+export function isClassProgressionBlocked(dndData: DnD35EntityData, classId: string): boolean {
+  const suppressed = dndData.suppressedBundleIds ?? [];
+  return suppressed.includes(`${BLOCK_PROGRESSION_PREFIX}${classId}`);
+}
+
+/**
+ * Collects all normalized language IDs granted across an actor's explicit languages,
+ * active class features (e.g. `druidic`), domains, races, templates, and feats while skipping suppressed sources.
+ */
+export function collectActorGrantedLanguages(
+  dndData: DnD35EntityData,
+  sysContent: Readonly<DnD35SystemContent> | undefined,
+  suppressedIds: ReadonlyArray<string> = dndData.suppressedBundleIds ?? []
+): ReadonlyArray<string> {
+  const langs = new Set<string>();
+  const addLang = (raw: string): void => {
+    const norm = raw.trim().toLowerCase();
+    if (norm.length > 0) langs.add(norm);
+  };
+
+  for (const l of dndData.languages ?? []) addLang(l);
+  if (!sysContent) return Array.from(langs);
+
+  if (dndData.raceId) {
+    const race = sysContent.races?.[dndData.raceId];
+    if (race) {
+      for (const l of race.automaticLanguages ?? []) addLang(l);
+      for (const tb of race.traitBundles ?? []) {
+        if (!suppressedIds.includes(tb.bundleId)) {
+          for (const l of tb.grantedLanguages ?? []) addLang(l);
+        }
+      }
+      const tiers = race.rhdProgression?.tiers ?? [];
+      const curTier = dndData.ageCategoryId ? tiers.find((t) => t.tierId === dndData.ageCategoryId) : undefined;
+      if (curTier) {
+        for (const t of tiers) {
+          if (t.tierIndex > curTier.tierIndex) continue;
+          for (const ub of t.unlockedBundles ?? []) {
+            if (!suppressedIds.includes(ub.bundleId)) {
+              for (const l of ub.grantedLanguages ?? []) addLang(l);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  for (const tplId of dndData.appliedTemplateIds ?? []) {
+    if (suppressedIds.includes(tplId)) continue;
+    const tpl = sysContent.templates?.[tplId];
+    if (!tpl) continue;
+    for (const sq of tpl.specialQualityBundles ?? []) {
+      if (!suppressedIds.includes(sq.bundleId)) {
+        for (const l of sq.grantedLanguages ?? []) addLang(l);
+      }
+    }
+  }
+
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes?.[track.trackId];
+    if (!cls) continue;
+    for (const fid of collectClassFeaturesUpToLevel(cls, track.levels, dndData.selectedAcfs ?? [])) {
+      if (suppressedIds.includes(fid)) continue;
+      for (const l of cls.featureDetails[fid]?.grantedLanguages ?? []) addLang(l);
+    }
+  }
+
+  const tradedPowers = new Set(dndData.tradedDomainPowers ?? []);
+  for (const domId of dndData.domains ?? []) {
+    if (suppressedIds.includes(domId) || tradedPowers.has(domId)) continue;
+    const bundle = sysContent.domains?.[domId]?.grantedPowerBundle;
+    if (bundle && !suppressedIds.includes(bundle.bundleId)) {
+      for (const l of bundle.grantedLanguages ?? []) addLang(l);
+    }
+  }
+
+  for (const rawFeatId of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    const featDef = sysContent.feats?.[rawFeatId] ?? sysContent.feats?.[baseFeatId];
+    if (!featDef) continue;
+    if (
+      suppressedIds.includes(rawFeatId) ||
+      suppressedIds.includes(featDef.id) ||
+      (featDef.effectBundle && suppressedIds.includes(featDef.effectBundle.bundleId)) ||
+      (featDef.invariantProfile && suppressedIds.includes(featDef.invariantProfile.trackId))
+    ) {
+      continue;
+    }
+    for (const l of featDef.effectBundle?.grantedLanguages ?? []) addLang(l);
+  }
+
+  return Array.from(langs);
 }
 
 /**

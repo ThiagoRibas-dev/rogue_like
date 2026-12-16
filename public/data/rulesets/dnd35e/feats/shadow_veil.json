@@ -1,0 +1,73 @@
+{
+  "shadow_veil": {
+    "id": "shadow_veil",
+    "name": "Shadow Veil",
+    "sourceOrigin": "non_srd",
+    "featCategory": "reserve",
+    "description": "As long as you have a 2nd-level or higher illusion spell available to cast, you can obscure one foe's vision within 30 ft (Will negates) for 1 round, imposing a penalty on Spot checks equal to the reserve spell's level and granting concealment against that foe, plus a +1 competence bonus to Hide checks (Complete Mage p. 47).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "shadow_veil_hide",
+        "target": "skill:hide",
+        "value": 1,
+        "type": "competence"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_shadow_veil",
+      "name": "Shadow Veil",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat_category:reserve"
+      ],
+      "resourcePool": {
+        "poolId": "shadow_veil",
+        "maxBase": 1,
+        "refreshCycle": "round",
+        "unlimitedUses": true,
+        "actionCost": "standard",
+        "poolTags": [
+          "pool:reserve_feat"
+        ],
+        "poolAction": {
+          "kind": "reserve_save_or_condition",
+          "rangeFt": 30,
+          "requiredReserveFormula": {
+            "kind": "highest_available_spell_level",
+            "requiredSchools": [
+              "illusion"
+            ],
+            "minSpellLevel": 2,
+            "multiplier": 1
+          },
+          "minSpellLevel": 2,
+          "saveType": "will",
+          "saveDcAbility": "int",
+          "statusId": "shadow_veil_obscured",
+          "durationRounds": 1,
+          "grantedTags": [
+            "concealment_from_target"
+          ],
+          "modifiers": [
+            {
+              "id": "shadow_veil_spot_penalty",
+              "target": "skill:spot",
+              "value": -2,
+              "valueFormula": {
+                "kind": "highest_available_spell_level",
+                "requiredSchools": [
+                  "illusion"
+                ],
+                "minSpellLevel": 2,
+                "multiplier": -1
+              },
+              "type": "untyped"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

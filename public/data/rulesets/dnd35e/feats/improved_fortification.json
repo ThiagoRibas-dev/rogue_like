@@ -1,0 +1,29 @@
+{
+  "improved_fortification": {
+    "id": "improved_fortification",
+    "name": "Improved Fortification",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain immunity to critical hits and sneak attacks (100% fortification), but you lose the ability to be healed by spells of the healing subschool (Eberron Campaign Setting p. 55).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "min_bab",
+      "minBab": 6
+    },
+    "modifiers": [
+      {
+        "id": "improved_fortification_pct",
+        "target": "fortification",
+        "value": 100,
+        "type": "untyped"
+      }
+    ],
+    "ruleOverrides": [
+      {
+        "id": "improved_fortification_deny_healing",
+        "ruleKey": "deny_healing_subschool",
+        "value": "healing"
+      }
+    ]
+  }
+}

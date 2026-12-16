@@ -1,6 +1,8 @@
 import { getAllocatedPoints } from '../../../systems/point_allocation.system.ts';
 import type { PointAllocationComponent } from '../../../types/components.types.ts';
+import { assertNever } from '../../../utils/assert.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import type { DnD35EntityData, StatModifier, StatModifierValueFormula } from '../types/dnd35e.types.ts';
 import type { DnD35DomainDefinition, DnD35SpellDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
@@ -303,6 +305,38 @@ export function resolveDynamicModifierValues(
         const computed = pts * (mod.valueFormula.multiplier ?? 1) + (mod.valueFormula.flatOffset ?? 0);
         return computed === mod.value ? mod : { ...mod, value: computed };
       }
+      case 'feat_count': {
+        const formula = mod.valueFormula;
+        let matchedCount = 0;
+        for (const rawFeatId of dndData.feats ?? []) {
+          const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+          const featDef = sysContent?.feats?.[rawFeatId] ?? sysContent?.feats?.[baseFeatId];
+          if (!featDef) continue;
+          if (formula.featCategory !== undefined && featDef.featCategory !== formula.featCategory) continue;
+          const tags = featDef.effectBundle?.grantedTags ?? [];
+          if (formula.tagsAny !== undefined && formula.tagsAny.length > 0) {
+            if (!formula.tagsAny.some((t) => tags.includes(t))) continue;
+          }
+          if (formula.tagsAll !== undefined && formula.tagsAll.length > 0) {
+            if (!formula.tagsAll.every((t) => tags.includes(t))) continue;
+          }
+          matchedCount += 1;
+        }
+        let computed = matchedCount * (formula.multiplier ?? 1) + (formula.flatOffset ?? 0);
+        if (formula.maxCap !== undefined) {
+          computed = Math.min(formula.maxCap, computed);
+        }
+        if (formula.perLevelCap === true) {
+          const totalHd = Math.max(
+            1,
+            dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
+          );
+          computed = Math.min(totalHd, computed);
+        }
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
+      default:
+        return assertNever(mod.valueFormula);
     }
   });
 }

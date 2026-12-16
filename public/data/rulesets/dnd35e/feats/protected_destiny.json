@@ -1,0 +1,42 @@
+{
+  "protected_destiny": {
+    "id": "protected_destiny",
+    "name": "Protected Destiny",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Once per day, when you roll a natural 1 on a saving throw, you may immediately reroll that saving throw and accept the second result (Races of Destiny p. 152).",
+    "isFighterBonusFeat": false,
+    "effectBundle": {
+      "bundleId": "feat_protected_destiny",
+      "name": "Protected Destiny",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat_category:luck"
+      ],
+      "resourcePool": {
+        "poolId": "protected_destiny_reroll",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "free",
+        "poolTags": [
+          "pool:luck_reroll"
+        ],
+        "poolAction": {
+          "kind": "roll_reroll",
+          "eligibleRollKinds": [
+            "save"
+          ],
+          "triggerCondition": {
+            "onFailureOnly": true,
+            "naturalRollMax": 1
+          },
+          "resolutionMode": "accept_second",
+          "costPerUse": 1,
+          "actionCost": "free",
+          "label": "Protected Destiny"
+        }
+      }
+    }
+  }
+}

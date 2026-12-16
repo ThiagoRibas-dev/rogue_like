@@ -101,6 +101,8 @@ export const DND35E_TAG_PREFIX = {
   CompanionAbility: 'companion_ability:',
   Relation: 'relation:',
   WeaponBypassPrefix: 'weapon_bypass:',
+  AgeCategory: 'age_category:',
+  AgeCategoryRank: 'age_category_rank:',
   SourceSpell: 'spell:',
   SourceItem: 'item:',
   SourceStatus: 'status:'
@@ -332,7 +334,11 @@ export type DnD35ScalingPoolKey = (typeof DND35E_SCALING_POOL_KEY)[keyof typeof 
 
 /** Canonical D&D 3.5e resource-pool capability tags (`pool:*`). */
 export const DND35E_POOL_TAG = {
-  TurnUndeadEquivalent: 'pool:turn_undead_equivalent'
+  TurnUndeadEquivalent: 'pool:turn_undead_equivalent',
+  WildShape: 'pool:wild_shape',
+  BardicMusic: 'pool:bardic_music',
+  LuckReroll: 'pool:luck_reroll',
+  SpellLikeAbility: 'pool:spell_like_ability'
 } as const;
 
 /** Canonical D&D 3.5e semantic ability family and companion-ability tags. */
@@ -374,7 +380,8 @@ export const DND35E_RULE_KEY = {
   ImmediateVoluntarySrToggle: 'immediate_voluntary_sr_toggle',
   WandExtraChargeClBonus: 'wand_extra_charge_cl_bonus',
   ResidualMagicClCarry: 'residual_magic_cl_carry',
-  QuickenedPlanarTransit: 'quickened_planar_transit'
+  QuickenedPlanarTransit: 'quickened_planar_transit',
+  DenyHealingSubschool: 'deny_healing_subschool'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -420,6 +427,14 @@ export const DND35E_PSIONICS_KEY = {
   ReactivePrStatusPrefix: 'reactive_pr:',
   ReactiveSrStatusPrefix: 'reactive_sr:',
   HalfMagicPsionicDamageStatusId: 'half_magic_psionic_damage'
+} as const;
+
+/** Canonical D&D 3.5e Spell-Like Ability (SLA) pool & action constants (`Wave 221B`). */
+export const DND35E_SLA_KEY = {
+  PoolPrefix: 'sla:',
+  EffectPrefix: 'sla:',
+  VerbActivateSla: 'activate_sla',
+  PoolTag: 'spell_like_ability'
 } as const;
 
 /** Canonical D&D 3.5e declarative immediate-reaction targeting & status keys. */

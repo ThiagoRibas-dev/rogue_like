@@ -1,5 +1,6 @@
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { refreshResourcePools } from '../../../core/ecs/ecs_lifecycle.ts';
+import { getActorInvariantTracks } from '../../../systems/invariant_track.system.ts';
 import { ComponentType, type FighterComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
@@ -39,6 +40,20 @@ export function applyLevelUpToActor(
   const raceDef = dndData.raceId ? sysContent.races[dndData.raceId] : undefined;
   const { classDef, isRacialHd } = resolveClassOrRacialHdDefinition(choice.classId, raceDef, sysContent);
   if (!classDef) return { state, success: false, errorReason: `Unknown class "${choice.classId}".` };
+
+  const blockingTrack = getActorInvariantTracks(state, entityId).find(
+    (track) =>
+      track.status === 'violated' &&
+      track.violationScope !== 'temporary' &&
+      track.blocksClassProgressionId === classDef.id
+  );
+  if (blockingTrack) {
+    return {
+      state,
+      success: false,
+      errorReason: `Advancement in ${classDef.name} is blocked by violated invariant "${blockingTrack.label}" until atoned.`
+    };
+  }
 
   const existingTrack = dndData.tracks.find((t) => t.trackId === classDef.id);
   const prevClassLevel = existingTrack ? existingTrack.levels : 0;

@@ -34,7 +34,18 @@
       "resourcePool": {
         "poolId": "domain_greater_turning",
         "maxBase": 1,
-        "refreshCycle": "rest_8h"
+        "refreshCycle": "rest_8h",
+        "actionCost": "standard",
+        "poolTags": [
+          "pool:greater_turning"
+        ],
+        "poolAction": {
+          "kind": "turn_or_rebuke_undead",
+          "mode": "turn",
+          "isGreaterTurning": true,
+          "rangeFt": 60,
+          "levelSourceId": "turn_undead_effective_level"
+        }
       }
     },
     "classSkillsAdded": [],
@@ -43,7 +54,18 @@
     "resourcePool": {
       "poolId": "domain_greater_turning",
       "maxBase": 1,
-      "refreshCycle": "rest_8h"
+      "refreshCycle": "rest_8h",
+      "actionCost": "standard",
+      "poolTags": [
+        "pool:greater_turning"
+      ],
+      "poolAction": {
+        "kind": "turn_or_rebuke_undead",
+        "mode": "turn",
+        "isGreaterTurning": true,
+        "rangeFt": 60,
+        "levelSourceId": "turn_undead_effective_level"
+      }
     },
     "domainSpells": {
       "1": "endure_elements",

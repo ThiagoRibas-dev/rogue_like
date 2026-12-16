@@ -61,7 +61,9 @@ export function rebuildActorStateFromLevelHistory(
     sel.selectedAcfs,
     sysContent.classes,
     currentData.spentLiteracySkillPoints ?? false,
-    suppressedIds
+    suppressedIds,
+    sel.rebuiltFeats,
+    sysContent.feats
   );
 
   const domRes = resolveCumulativeDomainsAndDevotionTrades(
@@ -129,13 +131,15 @@ export function rebuildActorStateFromLevelHistory(
     if (!sel.rebuiltFeats.includes(f)) sel.rebuiltFeats.push(f);
   }
 
+  const deityAlignment = currentData.deityId ? sysContent.deities?.[currentData.deityId]?.deityAlignment : undefined;
   const spellbooksByClass = buildActorSpellbooksByClass(
     nextTracks,
     levelHistory,
     domRes.effectiveDomains,
     currentData.prohibitedSchools ?? [],
     sysContent,
-    currentData.alignment
+    currentData.alignment,
+    deityAlignment
   );
   for (const sb of Object.values(spellbooksByClass)) {
     for (const spId of sb.knownSpellIds) sel.spellsSet.add(spId);

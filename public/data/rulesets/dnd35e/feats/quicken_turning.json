@@ -1,0 +1,27 @@
+{
+  "quicken_turning": {
+    "id": "quicken_turning",
+    "name": "Quicken Turning",
+    "sourceOrigin": "non_srd",
+    "featCategory": "divine",
+    "description": "You can turn or rebuke undead as a swift (free) action once per round instead of a standard action (Complete Divine p. 84).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "feature:turn_or_rebuke"
+    },
+    "poolActionCostOverrides": [
+      {
+        "id": "quicken_turning_override",
+        "targetPoolTagsAny": [
+          "pool:turn_undead_equivalent"
+        ],
+        "targetPoolActionKindsAny": [
+          "turn_or_rebuke_undead"
+        ],
+        "overrideActionCost": "swift",
+        "maxUsesPerRound": 1
+      }
+    ]
+  }
+}

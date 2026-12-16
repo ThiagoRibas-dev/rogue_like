@@ -99,10 +99,33 @@ export const LifeStageEntrySchema = z.object({
 /** Inferred type for a single life-stage entry. */
 export type LifeStageEntry = z.infer<typeof LifeStageEntrySchema>;
 
+/**
+ * Provenance classification distinguishing whether a biological lifecycle or crossbreeding table
+ * reflects published ruleset canon versus an engine simulation assumption.
+ *
+ * WHY THIS EXISTS (orthogonal to `ContentSourceOriginSchema`):
+ * `ContentSourceOriginSchema` (`'srd' | 'non_srd' | 'homebrew'`) tracks IP/licensing origin.
+ * In tabletop rulesets such as D&D 3.5e, PHB Table 6-5 gives canonical aging thresholds for the
+ * 7 core PC races (`provenance: 'canonical'`), while the ruleset omits lifespans/conception chances/
+ * gestation periods for monsters, livestock (`wolf`, `horse`, `bovine`), or crossbreeding hybrids.
+ * Those ecology/husbandry numbers are authored with `provenance: 'simulation_assumption'` so
+ * data authors, validators, and UI inspectors never confuse playable simulation defaults with SRD canon.
+ */
+export const LifecycleProvenanceSchema = z.enum(['canonical', 'simulation_assumption', 'homebrew']);
+/** Inferred type for lifecycle/reproduction table provenance. */
+export type LifecycleProvenance = z.infer<typeof LifecycleProvenanceSchema>;
+
 /** Declarative species aging & maturation stage table (`stage_tables.json`). */
 export const LifeStageTableSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
+  /**
+   * Explicitly tags whether age thresholds come from published ruleset canon (`'canonical'`),
+   * simulation defaults for playable ecology/husbandry (`'simulation_assumption'`), or custom content (`'homebrew'`).
+   */
+  provenance: LifecycleProvenanceSchema.default('simulation_assumption'),
+  /** Optional rulebook/edition citation (recommended/verified when `provenance === 'canonical'`, e.g., `'D&D 3.5e PHB Table 6-5'`). */
+  sourceReference: z.string().min(1).optional(),
   /** `'rhd_tier_external'` exempts true dragons / elemental tiers from humanoid aging frailty while keeping birthTurn & reproduction readiness. */
   progressionMode: z.enum(['standard', 'rhd_tier_external']).default('standard'),
   mortalityEnabled: z.boolean().default(true),
@@ -166,6 +189,13 @@ export type GenderPairingMatrixEntry = z.infer<typeof GenderPairingMatrixEntrySc
 /** Declarative species-pair compatibility, gender matrix, gestation/egg, and weighted crossbreeding rule (`species_compatibility.json`). */
 export const SpeciesCompatibilityRuleSchema = z.object({
   id: z.string().min(1),
+  /**
+   * Explicitly tags whether conception odds, gestation days, and crossbreeding pairing rules reflect
+   * ruleset canon (`'canonical'`), playable simulation assumptions (`'simulation_assumption'`), or custom content (`'homebrew'`).
+   */
+  provenance: LifecycleProvenanceSchema.default('simulation_assumption'),
+  /** Optional rulebook/source citation when parameters originate from a published source. */
+  sourceReference: z.string().min(1).optional(),
   speciesA: z.string().min(1),
   speciesB: z.string().min(1),
   compatible: z.boolean().default(true),

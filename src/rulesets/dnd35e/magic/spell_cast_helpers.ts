@@ -35,7 +35,7 @@ import {
   getDnD35ItemsRegistry,
   setDnD35EntityData
 } from '../srd_registry.ts';
-import type { DnD35ActionBudget, DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
+import type { AbilityId, DnD35ActionBudget, DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
 import type { DnD35MetamagicDescriptor, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
 
@@ -57,6 +57,13 @@ export interface DnD35SpellCastContext {
   readonly metamagicRodEntityId?: EntityId | undefined;
   readonly targetItemEntityId?: EntityId | undefined;
   readonly subTarget?: SubTargetRef | undefined;
+  readonly isSpellLikeAbility?: boolean | undefined;
+  readonly bypassSlotSpend?: boolean | undefined;
+  readonly casterLevelOverride?: number | undefined;
+  readonly actionTimeOverride?: DnD35SpellDefinition['castingTime'] | undefined;
+  readonly slaSaveAbilityId?: AbilityId | undefined;
+  readonly metaDamageMultiplier?: number | undefined;
+  readonly metaAlignmentDamageProfile?: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
 }
 
 /** Aggregated metamagic state computed from active feat IDs. */

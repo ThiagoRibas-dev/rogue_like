@@ -74,7 +74,43 @@
           "poolId": "bardic_music",
           "maxBase": 0,
           "perClassLevel": 1,
-          "refreshCycle": "rest_8h"
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolTags": [
+            "pool:bardic_music"
+          ],
+          "poolAction": {
+            "kind": "aoe_ally_buff",
+            "rangeFt": 60,
+            "statusId": "inspire_courage_active",
+            "durationRounds": 5,
+            "includeSelf": true,
+            "performanceTag": "bardic_music",
+            "isMindAffecting": true,
+            "extraSelfStatusesByTag": {
+              "trait:healing_hymn": "healing_hymn_active"
+            },
+            "effectTags": [
+              "bardic_music",
+              "compulsion",
+              "mind_affecting",
+              "sonic"
+            ],
+            "modifiers": [
+              {
+                "id": "inspire_courage_attack",
+                "target": "attack",
+                "value": 1,
+                "type": "competence"
+              },
+              {
+                "id": "inspire_courage_damage",
+                "target": "damage",
+                "value": 1,
+                "type": "competence"
+              }
+            ]
+          }
         }
       },
       "bardic_knowledge": {

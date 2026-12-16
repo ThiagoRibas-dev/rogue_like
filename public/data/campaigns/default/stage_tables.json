@@ -2,6 +2,8 @@
   "human": {
     "id": "human",
     "label": "Human",
+    "provenance": "canonical",
+    "sourceReference": "D&D 3.5e PHB Table 6-5",
     "progressionMode": "standard",
     "mortalityEnabled": true,
     "maxAgeBaseYears": 70,
@@ -73,6 +75,7 @@
   "wolf": {
     "id": "wolf",
     "label": "Wolf",
+    "provenance": "simulation_assumption",
     "progressionMode": "standard",
     "mortalityEnabled": true,
     "maxAgeBaseDays": 1440,
@@ -117,6 +120,7 @@
   "poultry": {
     "id": "poultry",
     "label": "Poultry",
+    "provenance": "simulation_assumption",
     "progressionMode": "standard",
     "mortalityEnabled": true,
     "maxAgeBaseDays": 600,
@@ -134,6 +138,7 @@
   "bovine": {
     "id": "bovine",
     "label": "Cattle",
+    "provenance": "simulation_assumption",
     "progressionMode": "standard",
     "mortalityEnabled": true,
     "maxAgeBaseDays": 1800,
@@ -149,6 +154,7 @@
   "ageless": {
     "id": "ageless",
     "label": "Ageless",
+    "provenance": "simulation_assumption",
     "progressionMode": "standard",
     "mortalityEnabled": false,
     "defaultBirthMode": "live",

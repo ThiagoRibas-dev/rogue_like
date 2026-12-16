@@ -8,6 +8,7 @@
     "refCurve": "poor",
     "willCurve": "good",
     "skillPointsPerLevel": 2,
+    "advancementCrDivisor": 3,
     "defaultTraits": [
       "darkvision_60"
     ],

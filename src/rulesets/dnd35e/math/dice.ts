@@ -76,6 +76,32 @@ export function evaluateDiceExpression(expression: string): DiceRollResult {
 }
 
 /**
+ * Computes the analytical expected average of a D&D 3.5e dice expression
+ * (e.g., `"3d6+2"` -> `12.5`, `"5d6"` -> `17.5`, `"10"` -> `10`).
+ *
+ * @param expression Dice notation string.
+ * @returns Expected numeric mean of the dice expression.
+ */
+export function computeDiceExpressionExpectedAverage(expression: string): number {
+  const normalized = expression.replace(/\s+/g, '');
+  const match = DICE_EXPRESSION_REGEX.exec(normalized);
+  if (!match) {
+    const parsedConstant = Number.parseInt(normalized, 10);
+    return Number.isNaN(parsedConstant) ? 0 : parsedConstant;
+  }
+
+  const count = Number.parseInt(match[1] ?? '1', 10);
+  const sides = Number.parseInt(match[2] ?? '6', 10);
+  const keepHighestRaw = match[3] !== undefined ? Number.parseInt(match[3], 10) : count;
+  const keepCount = Math.max(0, Math.min(count, keepHighestRaw));
+  const sign = match[4] === '-' ? -1 : 1;
+  const flatMagnitude = match[5] !== undefined ? Number.parseInt(match[5], 10) : 0;
+  const flatModifier = sign * flatMagnitude;
+
+  return keepCount * ((sides + 1) / 2) + flatModifier;
+}
+
+/**
  * Checks whether a given `D20RollMode` enforces natural 1 automatic failure
  * and natural 20 automatic success per D&D 3.5e SRD rules.
  *

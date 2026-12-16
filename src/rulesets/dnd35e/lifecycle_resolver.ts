@@ -82,6 +82,16 @@ function hasExplicitDnD35EntityData(state: Readonly<GameState>, entityId: Entity
 /**
  * Resolves a D&D 3.5e ruleset-authored `LifeStageTable` by ID from `systemContent.stageTables`.
  *
+ * Epistemic Provenance Note (`LifecycleProvenanceSchema` vs. `ContentSourceOriginSchema`):
+ * Life-stage aging thresholds and crossbreeding tables use `LifecycleProvenanceSchema`
+ * (`'canonical' | 'simulation_assumption' | 'homebrew'`), which is intentionally orthogonal to
+ * copyright/publication source tags (`ContentSourceOriginSchema`: `'srd' | 'non_srd' | 'homebrew'`).
+ * Published D&D 3.5e rules establish mature/venerable aging tables for PC races (`PHB`/`SRD`) and
+ * true-dragon age categories (`Draconomicon`/`SRD`), leaving juvenile milestones, lifespans for
+ * unprinted monsters, and most cross-species fertility ratios unspecified; `'simulation_assumption'`
+ * transparently flags engine extrapolations while requiring `'canonical'` entries to carry a
+ * non-empty `sourceReference`.
+ *
  * @param state Current readonly GameState.
  * @param stageTableId Canonical stage table identifier (e.g. `'human'`, `'elf'`, `'dragon_external'`).
  * @returns Matching `LifeStageTable` or `undefined`.
@@ -95,6 +105,9 @@ export function resolveDnD35eLifeStageTable(
 
 /**
  * Returns all D&D 3.5e ruleset-authored `SpeciesCompatibilityRule`s from `systemContent.speciesCompatibility`.
+ * Entries preserve `provenance` (`LifecycleProvenanceSchema`) + optional `sourceReference` so callers
+ * and validators can distinguish canonical SRD/supplement hybrids (e.g., Half-Elf, Half-Orc, Half-Dragon)
+ * from simulation assumptions.
  *
  * @param state Current readonly GameState.
  * @returns Readonly array of compatibility rules.

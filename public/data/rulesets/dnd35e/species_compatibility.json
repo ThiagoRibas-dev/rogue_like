@@ -1,6 +1,7 @@
 {
   "human_same": {
     "id": "human_same",
+    "provenance": "simulation_assumption",
     "speciesA": "human",
     "speciesB": "human",
     "compatible": true,
@@ -30,6 +31,7 @@
   },
   "human_elf_hybrid": {
     "id": "human_elf_hybrid",
+    "provenance": "simulation_assumption",
     "speciesA": "human",
     "speciesB": "elf",
     "compatible": true,
@@ -85,6 +87,7 @@
   },
   "human_orc_hybrid": {
     "id": "human_orc_hybrid",
+    "provenance": "simulation_assumption",
     "speciesA": "human",
     "speciesB": "orc",
     "compatible": true,
@@ -130,6 +133,7 @@
   },
   "red_dragon_humanoid_hybrid": {
     "id": "red_dragon_humanoid_hybrid",
+    "provenance": "simulation_assumption",
     "speciesA": "dragon_red",
     "speciesB": "type:humanoid",
     "compatible": true,
@@ -170,6 +174,7 @@
   },
   "gold_dragon_humanoid_hybrid": {
     "id": "gold_dragon_humanoid_hybrid",
+    "provenance": "simulation_assumption",
     "speciesA": "dragon_gold",
     "speciesB": "type:humanoid",
     "compatible": true,
@@ -210,6 +215,7 @@
   },
   "black_dragon_humanoid_hybrid": {
     "id": "black_dragon_humanoid_hybrid",
+    "provenance": "simulation_assumption",
     "speciesA": "dragon_black",
     "speciesB": "type:humanoid",
     "compatible": true,
@@ -250,6 +256,7 @@
   },
   "silver_dragon_humanoid_hybrid": {
     "id": "silver_dragon_humanoid_hybrid",
+    "provenance": "simulation_assumption",
     "speciesA": "dragon_silver",
     "speciesB": "type:humanoid",
     "compatible": true,
@@ -290,6 +297,7 @@
   },
   "celestial_humanoid_hybrid": {
     "id": "celestial_humanoid_hybrid",
+    "provenance": "simulation_assumption",
     "speciesA": "type:outsider",
     "speciesB": "human",
     "compatible": true,
@@ -335,6 +343,7 @@
   },
   "wolf_litter": {
     "id": "wolf_litter",
+    "provenance": "simulation_assumption",
     "speciesA": "wolf",
     "speciesB": "wolf",
     "compatible": true,
@@ -364,6 +373,7 @@
   },
   "chicken_clutch": {
     "id": "chicken_clutch",
+    "provenance": "simulation_assumption",
     "speciesA": "poultry",
     "speciesB": "poultry",
     "compatible": true,
@@ -395,6 +405,7 @@
   },
   "bovine_calf": {
     "id": "bovine_calf",
+    "provenance": "simulation_assumption",
     "speciesA": "bovine",
     "speciesB": "bovine",
     "compatible": true,

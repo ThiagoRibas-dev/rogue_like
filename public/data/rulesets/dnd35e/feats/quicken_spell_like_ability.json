@@ -8,6 +8,13 @@
       "type": "min_sla_caster_level",
       "minCasterLevel": 10
     },
+    "metaSlaDescriptor": {
+      "id": "quicken_spell_like_ability",
+      "usesPerDayPerAbility": 3,
+      "effectiveLevelBump": 4,
+      "maxHalfClCap": true,
+      "metamagicActionOverride": "swift"
+    },
     "ruleOverrides": [
       {
         "id": "quicken_sla_3_per_day",

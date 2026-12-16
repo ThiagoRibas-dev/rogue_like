@@ -1595,6 +1595,22 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.59 Creature Advancement, Maintenance DAG, Universal Roll Interventions, Divine Invariants & Epistemic Lifecycle Provenance (Phase 61, Milestone 221 Wave 221B)
+
+1. **Explicit HD Advancement, Template Eligibility, SLA/Meta-SLA & Epistemic Lifecycle Provenance (`creature_advancement.ts`, `archetype_resolver.ts`, `templates.ts`, `lifecycle_resolver.ts`, `dnd35e_validator.ts`, `magic/{sla_scaling,sla_resolver}.ts`, `public/data/rulesets/dnd35e/{stage_tables,species_compatibility}.json`)**:
+   - `advanceMonsterByHitDice` and `applyCreatureTemplate` resolve explicit per-HD advancement matrices (`Rule #18`), declarative template eligibility matrices (type/subtype/HD/alignment/conflict rules), and class-level age-category projection.
+   - `sla_scaling.ts` and `sla_resolver.ts` execute monster/racial/class Spell-Like Abilities and daily Meta-SLA (`Quicken SLA`, `Empower SLA`) usage budgets (`metaSlaUsesRemainingByKey`), projected directly into `DnD35eQuickcastOverlay` via `dnd35e_quickcast_model.ts`.
+   - **Epistemic Lifecycle Provenance (`LifecycleProvenanceSchema` vs. `ContentSourceOriginSchema`)**: `stage_tables.json` and `species_compatibility.json` carry `provenance: 'canonical' | 'simulation_assumption' | 'homebrew'` plus optional `sourceReference` (enforced non-empty for `'canonical'` rows in `validateDnD35eSystemContentIntegrity`), keeping **epistemic rules-fidelity** strictly orthogonal to **legal/publication origin** (`ContentSourceOriginSchema`: `'srd' | 'non_srd' | 'homebrew'`).
+2. **Single-Pass Maintenance, Condition & Equipped-Item DAG, Scaling Pools & Universal Roll-Intervention SPOC (`combat/{maneuver_healing,condition_registry,pool_ability_resolver,roll_intervention}.ts`, `magic/rest_recovery.ts`, `cartridge/{dnd35e_dag_adapter,dnd35e_equipped_item_dag}.ts`)**:
+   - Healing and natural rest share a single SPOC honoring `healing_subschool_denied` and ability-modifier self-heal formulas; condition modifiers (including SRD `-2` saves on fear/sickened and `-2` damage on sickened) and equipped-item energy resistances project into the Stat DAG once with zero double-counting.
+   - `pool_ability_resolver.ts` and `ledger_resource_pools.ts` support feat-to-scaling-pool contributions, repeatable feat stacking per copy, `owned_feat_count` dynamic formulas, feat-granted pool action-cost overrides, Wild Shape feat expenditure, cross-feat `variableDialAdjustments`, alignment-conditional / single-ally buffs, reserve-gated saves/conditions, and Bardic Performance eligibility/duration modifiers.
+   - `roll_intervention.ts` (`tryExecuteDeclarativeRollReroll`, `resolveDeclaredRollBonus`) provides the single Cartridge SPOC for d20 rerolls and pre-roll declared luck bonuses across attacks (`combat_exchange_roll_phase.ts`), saving throws (`saving_throw_resolver.ts`), and skill checks (`skill_verb_helpers.ts`) with trigger-condition scoping and `allowReroll: false` anti-recursion.
+3. **Turning Attribution, Dual-Scope Religious Invariants, Patron Favor & Language Comprehension (`combat/{invariant_enforcement,invariant_scaling}.ts`, `systems/invariant_track.system.ts`, `skills/{attitude_projection,language_comprehension}.ts`, `magic/spell_cast_units.ts`)**:
+   - Unifies Turn/Rebuke Undead semantic attribution (`turning_undead` event/pool attribution) and rebuke-driven corpse animation composition; enforces religious class alignment/neutrality/cohort gates, opposed-alignment casting blocks, level-progression gating, patron-favor feat/pool revocation & restoration, and dual-scope (`'temporary'` vs. `'full'`) invariant suppression with class-feature category scoping (`['su', 'sp']` leaving `'ex'` intact) and forbidden-deed escalation from `'temporary'` to `'full'`.
+   - Declares canonical language metadata (`languages.json`, `language_comprehension.ts`) verified live across speak/read/understand comprehension checks.
+
+---
+
 ## Cross-Reference Index
 
 | Topic | See Also |

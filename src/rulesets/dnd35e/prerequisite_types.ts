@@ -143,4 +143,6 @@ export interface PrerequisiteEvalContext {
     Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> | undefined;
   readonly manifesterLevel?: number | undefined;
   readonly effectiveSpellResistance?: number | undefined;
+  readonly ageCategoryId?: string | undefined;
+  readonly ageCategoryRank?: number | undefined;
 }

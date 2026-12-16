@@ -1,0 +1,43 @@
+{
+  "protective_ward": {
+    "id": "protective_ward",
+    "name": "Protective Ward",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Once per day as a standard action, grant a chosen ally within 30 ft a +2 sacred bonus to Armor Class and saving throws for 5 rounds.",
+    "isFighterBonusFeat": false,
+    "effectBundle": {
+      "bundleId": "feat_protective_ward",
+      "name": "Protective Ward",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "feat_protective_ward_pool",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "standard",
+        "poolAction": {
+          "kind": "status_buff",
+          "statusId": "feat_protective_ward_active",
+          "durationRounds": 5,
+          "targetMode": "chosen_ally",
+          "rangeFt": 30,
+          "modifiers": [
+            {
+              "id": "protective_ward_ac",
+              "target": "ac",
+              "value": 2,
+              "type": "sacred"
+            },
+            {
+              "id": "protective_ward_saves",
+              "target": "all_saves",
+              "value": 2,
+              "type": "sacred"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

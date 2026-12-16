@@ -216,6 +216,8 @@ export interface UIHotbarSlot {
         readonly convertedSpellId?: string | undefined;
         readonly remainingCount?: number | undefined;
         readonly verb?: string | undefined;
+        readonly requiresTargetKind?: 'ally' | 'enemy' | 'any_creature' | undefined;
+        readonly rangeFt?: number | undefined;
       }
     | undefined;
 }

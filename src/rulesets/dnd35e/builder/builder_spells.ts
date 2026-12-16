@@ -105,7 +105,8 @@ export function computeClassSpellSelectionBudget(
           prohibitedSchools,
           domainIds,
           alignment,
-          sysContent.domains
+          sysContent.domains,
+          { classDef }
         ).selectable &&
         getSpellLevelForClass(sp, classDef.id, domainIds, [], sysContent.domains) === lvl
     );
@@ -212,7 +213,8 @@ export function validateClassSpellSelection(
       prohibitedSchools,
       domainIds,
       alignment,
-      sysContent.domains
+      sysContent.domains,
+      { classDef: sysContent.classes[budget.classId] }
     );
     if (!sel.selectable) {
       return { valid: false, reason: `${sp.name}: ${sel.reason ?? 'Not selectable'}` };

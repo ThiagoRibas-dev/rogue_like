@@ -1,10 +1,10 @@
 # D&D 3.5e Audit Gap Backlog
 
-This backlog tracks the **73** remaining open Cartridge primitive gaps across the remaining dependency-ordered implementation batches (**Batches 4–9 and 11**), following **Milestone 219**'s closure of all **118 / 118** Tier-1 Console primitive gaps (**Batches 12–16**), **Milestone 220**'s closure of **65** Cartridge primitive gaps across **Batches 1, 2, and 10**, and **Milestone 221A**'s closure of **15 / 15** Cartridge primitive gaps in **Batch 3**.
+This backlog tracks the **36** remaining open Cartridge primitive gaps across the remaining dependency-ordered implementation batches (**Batches 6, 8, 9, and 11**), following **Milestone 219**'s closure of all **118 / 118** Tier-1 Console primitive gaps (**Batches 12–16**), **Milestone 220**'s closure of **65** Cartridge primitive gaps across **Batches 1, 2, and 10**, **Milestone 221A**'s closure of **15 / 15** Cartridge primitive gaps in **Batch 3**, and **Milestone 221B**'s closure of **37 / 37** Cartridge primitive gaps across **Batches 4, 5, and 7**.
 
-- **Open primitive gaps:** `73` (`73` Cartridge across Batches 4–9 and 11; `80 / 153` Cartridge gaps closed across M220 Batches 1, 2, 10 + M221A Batch 3; `0` Console — all `118 / 118` Console gaps in Batches 12–16 closed across Milestone 219 Waves 219A + 219B)
-- **Ledger reference note:** `gaps-cartridge.jsonl` intentionally retains all `153` Cartridge gap records (including the `65` closed in M220 and `15` closed in M221A) until Milestone 222.5 re-audits and promotes the citing domain rows (`validate-audit-catalogue.ts` stays at `0` errors). Those `80` closed records carry explicit lifecycle fields — `status: "closed"`, `closedInMilestone`, `closedInBatch`, `closureNote`, and batch-mapped `closureEvidence` titles — while the remaining `73` open records carry `status: "open"`; `scripts/validate-audit-catalogue.ts` reports both totals (`153 total (73 open, 80 closed)`).
-- **Zero-citation gap review (W15):** `3` open Cartridge gaps remain zero-citation by design (Tier-3 provenance and schema-hygiene checks: `cartridge:extra-content-stage-table-provenance`, `cartridge:noncanonical-reproduction-parameter-provenance`, `cartridge:unimplemented-invariant-watched-rules`).
+- **Open primitive gaps:** `36` (`36` Cartridge across Batches 6, 8, 9, and 11; `117 / 153` Cartridge gaps closed across M220 Batches 1, 2, 10 + M221A Batch 3 + M221B Batches 4, 5, 7; `0` Console — all `118 / 118` Console gaps in Batches 12–16 closed across Milestone 219 Waves 219A + 219B)
+- **Ledger reference note:** `gaps-cartridge.jsonl` intentionally retains all `153` Cartridge gap records (including the `65` closed in M220, `15` closed in M221A, and `37` closed in M221B) until Milestone 222.5 re-audits and promotes the citing domain rows (`validate-audit-catalogue.ts` stays at `0` errors). Those `117` closed records carry explicit lifecycle fields — `status: "closed"`, `closedInMilestone`, `closedInBatch`, `closureNote`, and batch-mapped `closureEvidence` titles — while the remaining `36` open records carry `status: "open"`; `scripts/validate-audit-catalogue.ts` reports both totals (`153 total (36 open, 117 closed)`).
+- **Zero-citation gap review (W15):** All `3` zero-citation Cartridge provenance/hygiene gaps (`cartridge:extra-content-stage-table-provenance`, `cartridge:noncanonical-reproduction-parameter-provenance`, `cartridge:unimplemented-invariant-watched-rules`) were closed in **Milestone 221B** (`0` open zero-citation gaps remain).
 
 ## Batch 1 — Live attack, action-economy, and maneuver spine *(Closed — Milestone 220)*
 
@@ -30,41 +30,21 @@ This backlog tracks the **73** remaining open Cartridge primitive gaps across th
 
 **Verification:** Covered by `tests/dnd35e/magic/dnd35e_spell_integrity_concentration.test.ts` (B3.1–B3.3), `tests/dnd35e/magic/dnd35e_metamagic_sr_item_cl.test.ts` (B3.4–B3.11), and `tests/dnd35e/magic/dnd35e_spatial_cover_summons_transit.test.ts` (B3.12–B3.15).
 
-## Batch 4 — Creature advancement, template matrices, and lifecycle provenance
+## Batch 4 — Creature advancement, template matrices, and lifecycle provenance *(Closed — Milestone 221B)*
 
 **Tier:** Cartridge / Tier 3 collaboration  
-**Gap count:** 6  
-**Gap IDs:** `cartridge:creature-advancement-explicit-hd-matrices`, `cartridge:template-eligibility-matrix`, `cartridge:class-level-age-category-projection`, `cartridge:monster-sla-activation-pipeline`, `cartridge:extra-content-stage-table-provenance`, `cartridge:noncanonical-reproduction-parameter-provenance`
+**Status:** ✅ Closed (`6 / 6` resolved in Milestone 221B; `0` open)  
+**Closed Gap IDs:** `cartridge:creature-advancement-explicit-hd-matrices`, `cartridge:template-eligibility-matrix`, `cartridge:class-level-age-category-projection`, `cartridge:monster-sla-activation-pipeline`, `cartridge:extra-content-stage-table-provenance`, `cartridge:noncanonical-reproduction-parameter-provenance`
 
-**Why this is one batch:** Explicit HD-by-HD advancement, template eligibility, age-category projection, monster SLAs, and Tier-3 lifecycle provenance govern creature synthesis and M212 lifecycle/reproduction transparency.
+**Verification:** Covered by `tests/dnd35e/creatures/dnd35e_advancement_templates_sla_provenance.test.ts` (Gaps 1–6).
 
-**Dependency order:**
-
-1. `cartridge:creature-advancement-explicit-hd-matrices` and `cartridge:template-eligibility-matrix` — explicit HD/level matrices and declarative template eligibility.
-2. `cartridge:class-level-age-category-projection` and `cartridge:monster-sla-activation-pipeline` — class-scaled age categories and monster SLA execution.
-3. `cartridge:extra-content-stage-table-provenance` and `cartridge:noncanonical-reproduction-parameter-provenance` — explicit Tier-3 provenance markers distinguishing canonical PHB tables from simulation-only defaults.
-
-**Shared reuse:** Extend `src/rulesets/dnd35e/creature_advancement.ts`, `src/rulesets/dnd35e/archetype_resolver.ts`, `src/rulesets/dnd35e/lifecycle_resolver.ts`, `src/rulesets/dnd35e/magic/spell_cast_resolver.ts`, and `public/data/rulesets/dnd35e/stage_tables.json`.
-
-**Completion gate:** Creature advancement, templates, SLAs, and simulation-only vs. canonical life-stage/reproduction rows are authored declaratively with explicit provenance.
-
-## Batch 5 — Actor maintenance, condition DAG projection, and declarative effects/pools
+## Batch 5 — Actor maintenance, condition DAG projection, and declarative effects/pools *(Closed — Milestone 221B)*
 
 **Tier:** Cartridge / Console integration  
-**Gap count:** 18  
-**Gap IDs:** `cartridge:healing-rest-spoc-unification`, `cartridge:healing-subschool-healing-denial`, `cartridge:condition-modifier-dag-integration`, `cartridge:equipped-item-energy-resistance-dag-projection`, `cartridge:ability-modifier-self-heal-formula`, `cartridge:feat-to-scaling-pool-contribution`, `cartridge:repeatable-feat-pool-stacking-per-copy`, `cartridge:owned-feat-count-value-formula`, `cartridge:feat-granted-pool-action-cost-override`, `cartridge:wild-shape-use-feat-expenditure`, `cartridge:cross-feat-variable-dial-reference`, `cartridge:ally-buff-alignment-conditional-bonus-typing`, `cartridge:single-ally-activated-buff-targeting`, `cartridge:declared-luck-bonus-roll-choice`, `cartridge:luck-reroll-economy`, `cartridge:reroll-trigger-condition-scoping`, `cartridge:reserve-gated-save-or-condition-activation`, `cartridge:performance-eligibility-and-duration-modifiers`
+**Status:** ✅ Closed (`18 / 18` resolved in Milestone 221B; `0` open)  
+**Closed Gap IDs:** `cartridge:healing-rest-spoc-unification`, `cartridge:healing-subschool-healing-denial`, `cartridge:condition-modifier-dag-integration`, `cartridge:equipped-item-energy-resistance-dag-projection`, `cartridge:ability-modifier-self-heal-formula`, `cartridge:feat-to-scaling-pool-contribution`, `cartridge:repeatable-feat-pool-stacking-per-copy`, `cartridge:owned-feat-count-value-formula`, `cartridge:feat-granted-pool-action-cost-override`, `cartridge:wild-shape-use-feat-expenditure`, `cartridge:cross-feat-variable-dial-reference`, `cartridge:ally-buff-alignment-conditional-bonus-typing`, `cartridge:single-ally-activated-buff-targeting`, `cartridge:declared-luck-bonus-roll-choice`, `cartridge:luck-reroll-economy`, `cartridge:reroll-trigger-condition-scoping`, `cartridge:reserve-gated-save-or-condition-activation`, `cartridge:performance-eligibility-and-duration-modifiers`
 
-**Why this is one batch:** Healing/rest SPOCs, condition and resistance DAG projections, pool stacking/formulas, reroll conditions, and conditional buffs share the same stat DAG and resource-pool lifecycle.
-
-**Dependency order:**
-
-1. `cartridge:healing-rest-spoc-unification`, `cartridge:healing-subschool-healing-denial`, `cartridge:condition-modifier-dag-integration`, `cartridge:equipped-item-energy-resistance-dag-projection`, and `cartridge:ability-modifier-self-heal-formula` — unify maintenance and DAG projection.
-2. `cartridge:feat-to-scaling-pool-contribution`, `cartridge:repeatable-feat-pool-stacking-per-copy`, `cartridge:owned-feat-count-value-formula`, `cartridge:feat-granted-pool-action-cost-override`, `cartridge:wild-shape-use-feat-expenditure`, and `cartridge:cross-feat-variable-dial-reference` — generalize pool stacking and feat pool scaling.
-3. `cartridge:ally-buff-alignment-conditional-bonus-typing`, `cartridge:single-ally-activated-buff-targeting`, `cartridge:declared-luck-bonus-roll-choice`, `cartridge:luck-reroll-economy`, `cartridge:reroll-trigger-condition-scoping`, `cartridge:reserve-gated-save-or-condition-activation`, and `cartridge:performance-eligibility-and-duration-modifiers` — conditional buff, reroll, and reserve triggers.
-
-**Shared reuse:** Extend `src/rulesets/dnd35e/combat/maneuver_healing.ts`, `src/rulesets/dnd35e/combat/condition_registry.ts`, `src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts`, `src/rulesets/dnd35e/combat/pool_ability_resolver.ts`, and `src/core/ecs/ecs_lifecycle.ts`.
-
-**Completion gate:** Rest/healing, condition/item DAG projections, repeatable feat pools, and conditional buffs/rerolls resolve through one lifecycle with live tests.
+**Verification:** Covered by `tests/dnd35e/combat/dnd35e_healing_condition_item_dag.test.ts` (Gaps 20–23) and `tests/dnd35e/combat/dnd35e_pools_dials_roll_intervention_bardic.test.ts` (Gaps 24–37).
 
 ## Batch 6 — Prerequisites, class/feat predicates, and subsystem hooks
 
@@ -84,23 +64,13 @@ This backlog tracks the **73** remaining open Cartridge primitive gaps across th
 
 **Completion gate:** Prerequisites, feat-authored tactical/skill/sense surfaces, and subsystem tracks resolve declaratively without TypeScript content-ID branches.
 
-## Batch 7 — Divine, turning, religious enforcement, and language semantics
+## Batch 7 — Divine, turning, religious enforcement, and language semantics *(Closed — Milestone 221B)*
 
 **Tier:** Cartridge  
-**Gap count:** 13  
-**Gap IDs:** `cartridge:divine-pool-live-turning-verification`, `cartridge:turning-undead-semantic-attribution`, `cartridge:rebuke-driven-corpse-animation-composition`, `cartridge:religious-class-cohort-alignment-gate`, `cartridge:religious-class-level-progression-gating`, `cartridge:religious-class-neutrality-alignment-clause`, `cartridge:religious-class-opposed-alignment-casting-restriction`, `cartridge:religious-class-scaling-pool-revocation`, `cartridge:religious-class-violation-suppression-scope`, `cartridge:feat-benefit-patron-favor-revocation-restoration`, `cartridge:unimplemented-invariant-watched-rules`, `cartridge:declarative-language-knowledge-metadata`, `cartridge:language-comprehension-live-verification`
+**Status:** ✅ Closed (`13 / 13` resolved in Milestone 221B; `0` open)  
+**Closed Gap IDs:** `cartridge:divine-pool-live-turning-verification`, `cartridge:turning-undead-semantic-attribution`, `cartridge:rebuke-driven-corpse-animation-composition`, `cartridge:religious-class-cohort-alignment-gate`, `cartridge:religious-class-level-progression-gating`, `cartridge:religious-class-neutrality-alignment-clause`, `cartridge:religious-class-opposed-alignment-casting-restriction`, `cartridge:religious-class-scaling-pool-revocation`, `cartridge:religious-class-violation-suppression-scope`, `cartridge:feat-benefit-patron-favor-revocation-restoration`, `cartridge:unimplemented-invariant-watched-rules`, `cartridge:declarative-language-knowledge-metadata`, `cartridge:language-comprehension-live-verification`
 
-**Why this is one batch:** Turning/rebuking semantics, religious class/invariant enforcement, patron favor revocation, and language knowledge share declarative alignment, invariant, and semantic-attribution boundaries.
-
-**Dependency order:**
-
-1. `cartridge:divine-pool-live-turning-verification`, `cartridge:turning-undead-semantic-attribution`, and `cartridge:rebuke-driven-corpse-animation-composition` — deterministic turning and rebuke composition.
-2. `cartridge:religious-class-cohort-alignment-gate`, `cartridge:religious-class-level-progression-gating`, `cartridge:religious-class-neutrality-alignment-clause`, `cartridge:religious-class-opposed-alignment-casting-restriction`, `cartridge:religious-class-scaling-pool-revocation`, `cartridge:religious-class-violation-suppression-scope`, `cartridge:feat-benefit-patron-favor-revocation-restoration`, and `cartridge:unimplemented-invariant-watched-rules` — complete invariant and patron enforcement.
-3. `cartridge:declarative-language-knowledge-metadata` and `cartridge:language-comprehension-live-verification` — declarative language knowledge and live tests.
-
-**Shared reuse:** Extend `src/rulesets/dnd35e/combat/invariant_enforcement.ts`, `src/rulesets/dnd35e/religion_hooks.ts`, `src/rulesets/dnd35e/magic/spell_cast_resolver.ts`, `src/systems/religion.system.ts`, and `src/systems/language.system.ts`.
-
-**Completion gate:** Turning, religious invariants, patron favor revocation, and language comprehension are data-driven, enforced at runtime, and live-tested.
+**Verification:** Covered by `tests/dnd35e/religion/dnd35e_turning_zone_animation_languages.test.ts` (Gaps 7–9, 18–19) and `tests/dnd35e/religion/dnd35e_religious_invariants_revocation.test.ts` (Gaps 10–17).
 
 ## Batch 8 — Psionics augmentation, focus, XP, plane, permanence, and wish-like resolution
 

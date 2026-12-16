@@ -85,7 +85,28 @@
         "resourcePool": {
           "poolId": "rage",
           "maxBase": 1,
-          "refreshCycle": "rest_8h"
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolTags": [
+            "pool:rage"
+          ],
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "rage_active",
+            "durationRounds": 3,
+            "abilityDurationStat": "con",
+            "minDurationRounds": 1,
+            "targetMode": "self",
+            "grantedTags": [
+              "status:raging"
+            ],
+            "modifiers": [
+              { "id": "rage_str", "target": "str", "value": 4, "type": "morale" },
+              { "id": "rage_con", "target": "con", "value": 4, "type": "morale" },
+              { "id": "rage_will", "target": "will", "value": 2, "type": "morale" },
+              { "id": "rage_ac", "target": "ac", "value": -2, "type": "untyped" }
+            ]
+          }
         }
       },
       "uncanny_dodge": {

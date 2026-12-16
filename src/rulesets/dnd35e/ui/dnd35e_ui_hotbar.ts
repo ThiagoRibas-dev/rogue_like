@@ -30,11 +30,12 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { UIActionEconomyPip, UIHotbarSlot, UIStanceModeEntry } from '../../../types/ui_adapter.types.ts';
 import { isHandWieldSlot } from '../../../utils/equipment.ts';
 import { canAffordActionCost } from '../action_economy.ts';
-import { extractActorTacticalDials } from '../combat/tactical_doctrine.ts';
+import { extractActorTacticalDials, resolveEffectiveTacticalDialEvaluation } from '../combat/tactical_doctrine.ts';
 import {
   DND35E_INCARNUM_KEY,
   DND35E_MANEUVER_KEY,
   DND35E_PSIONICS_KEY,
+  DND35E_SLA_KEY,
   DND35E_SPELL_KEY
 } from '../constants/protocol_keys.constants.ts';
 import { collectActiveSpellActivatedAbilities, collectActiveSpellStanceOptions } from '../magic/spell_effects.ts';
@@ -50,6 +51,7 @@ import {
 import {
   findActorResourcePoolDescriptor,
   findSystemResourcePoolDescriptor,
+  resolveEffectivePoolActionCost,
   resolveResourcePoolActionCost
 } from '../progression/ledger_resource_pools.ts';
 import { getDnD35ItemDefinition, getDnD35ItemsRegistry } from '../srd_registry.ts';
@@ -94,7 +96,8 @@ export function buildActorStanceModes(
   sysFeats?: Readonly<Record<string, DnD35FeatDefinition>>,
   auraStanceOptions?: ReadonlyArray<ConsoleStanceGroupOption>,
   sysClasses?: Readonly<Record<string, DnD35ClassDefinition>>,
-  canToggle2HGrip = false
+  canToggle2HGrip = false,
+  selfTags?: ReadonlyArray<string>
 ): ReadonlyArray<UIStanceModeEntry> {
   const modes: UIStanceModeEntry[] = [];
   const addedModeIds = new Set<string>();
@@ -104,15 +107,22 @@ export function buildActorStanceModes(
     modes.push({ id, label, isActive, ...(groupId ? { groupId } : {}), tooltipText });
   };
 
-  for (const dial of extractActorTacticalDials(dndData.feats ?? [], sysFeats, dndData.suppressedBundleIds ?? [])) {
+  for (const dial of extractActorTacticalDials(
+    dndData.feats ?? [],
+    sysFeats,
+    dndData.suppressedBundleIds ?? [],
+    selfTags
+  )) {
     const settingVal = doctrine?.settings?.[dial.abilityId] ?? doctrine?.settings?.[`${dial.abilityId}_dial`];
     let currentVal = typeof settingVal === 'number' ? settingVal : 0;
     if (currentVal === 0 && dial.legacyPropertyKey !== undefined && doctrine) {
       const legacyVal = doctrine[dial.legacyPropertyKey];
       if (typeof legacyVal === 'number') currentVal = legacyVal;
     }
-    const maxVal = dial.maxCapRule === 'fixed_5' ? Math.min(5, bab) : bab;
+    const evaluated = resolveEffectiveTacticalDialEvaluation(dial, currentVal, bab, selfTags);
+    const maxVal = evaluated.maxCap;
     const label = dial.name ?? dial.abilityId.replace(/_/g, ' ');
+    const bonusNote = evaluated.extraAcDelta > 0 ? `, +${evaluated.extraAcDelta} Dodge AC synergy` : '';
     addedModeIds.add(dial.abilityId);
     modes.push({
       id: dial.abilityId,
@@ -121,7 +131,7 @@ export function buildActorStanceModes(
       numericValue: currentVal,
       minNumericValue: dial.min,
       maxNumericValue: maxVal,
-      tooltipText: `${label} (Current: ${currentVal}, Max: ${maxVal})`
+      tooltipText: `${label} (Current: ${currentVal}, Max: ${maxVal}${bonusNote})`
     });
   }
 
@@ -208,6 +218,7 @@ export function buildActorStanceModes(
 }
 
 function getPoolAbilityIcon(poolId: string): string {
+  if (poolId.startsWith(DND35E_SLA_KEY.PoolPrefix)) return '✨';
   const n = poolId.toLowerCase();
   if (n.includes('turn') || n.includes('rebuke')) return '☀️';
   if (n.includes('rage')) return '🔥';
@@ -379,7 +390,11 @@ export function buildActorHotbarSlots(
           )
         : 0;
     const displayName = entry.label ?? poolId.replace(/_/g, ' ');
-    const actionType = ACTION_COST_LABELS[resolveResourcePoolActionCost(poolId, entry, sys)] ?? 'Standard Action';
+    const effectiveCost =
+      state && entityId !== undefined
+        ? resolveEffectivePoolActionCost(state, entityId, poolId, entry, sys).actionCost
+        : resolveResourcePoolActionCost(poolId, entry, sys);
+    const actionType = ACTION_COST_LABELS[effectiveCost] ?? 'Standard Action';
     const statusCompForPool =
       state && entityId !== undefined
         ? (getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined)
@@ -418,6 +433,22 @@ export function buildActorHotbarSlots(
     const isDisabled =
       bwCooldown > 0 ||
       (isUnlimited ? false : entry.current <= 0 && (fuelTag === undefined || fuelAvailable < fuelCost));
+    const targetMode =
+      poolAction?.kind === 'status_buff' || poolAction?.kind === 'arm_declared_roll_bonus'
+        ? poolAction.targetMode
+        : undefined;
+    const actionRangeFt =
+      poolAction?.kind === 'status_buff' ||
+      poolAction?.kind === 'arm_declared_roll_bonus' ||
+      poolAction?.kind === 'reserve_save_or_condition'
+        ? poolAction.rangeFt
+        : undefined;
+    const requiresTargetKind =
+      targetMode === 'chosen_ally' || targetMode === 'self_or_chosen_ally'
+        ? ('ally' as const)
+        : poolAction?.kind === 'reserve_save_or_condition'
+          ? ('enemy' as const)
+          : undefined;
     pushCand(
       slotLabel,
       entry.icon ?? getPoolAbilityIcon(poolId),
@@ -425,7 +456,9 @@ export function buildActorHotbarSlots(
       {
         kind: 'ability',
         id: poolId,
-        remainingCount: entry.max > 0 ? entry.current : Math.floor(fuelAvailable / fuelCost)
+        remainingCount: entry.max > 0 ? entry.current : Math.floor(fuelAvailable / fuelCost),
+        ...(requiresTargetKind !== undefined ? { requiresTargetKind } : {}),
+        ...(actionRangeFt !== undefined ? { rangeFt: actionRangeFt } : {})
       },
       isDisabled
     );

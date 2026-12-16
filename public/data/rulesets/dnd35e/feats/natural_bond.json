@@ -1,0 +1,17 @@
+{
+  "natural_bond": {
+    "id": "natural_bond",
+    "name": "Natural Bond",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Add +3 to your effective druid level for determining the abilities and bonus Hit Dice of your animal companion, up to a maximum equal to your character level (Complete Adventurer p. 111).",
+    "isFighterBonusFeat": false,
+    "scalingPoolContribution": {
+      "poolId": "animal_companion_effective_level",
+      "multiplier": 0,
+      "offset": 3,
+      "minClassLevel": 1,
+      "capByCharacterLevel": true
+    }
+  }
+}

@@ -7,6 +7,8 @@ import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { applyHealingWithDelayedBuffer } from '../../../systems/delayed_damage.system.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   ComponentType,
   type DelayedDamageHealPriority,
@@ -17,10 +19,21 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ManeuverDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { DND35E_DEATH_HP_THRESHOLD } from './damage_vitality.ts';
+
+/** Options controlling healing provenance, subschool denial, and dead-state handling. */
+export interface ApplyDnD35HealingOptions {
+  readonly maxHpOverride?: number | undefined;
+  readonly sourceKind?:
+    'spell' | 'psionic' | 'pool' | 'natural_rest' | 'fast_healing' | 'maneuver' | 'item' | 'class_ability' | undefined;
+  readonly spellSubschool?: string | undefined;
+  readonly effectTags?: ReadonlyArray<string> | undefined;
+  readonly allowHealDead?: boolean | undefined;
+}
 
 /**
  * Resolves the actor's active Steely Resolve healing split preference
@@ -36,32 +49,81 @@ export function resolveSteelyResolveHealPriority(state: GameState, actorId: Enti
 }
 
 /**
- * Applies healing to `targetId`, splitting between HP and any active `DelayedDamageBuffer` according
- * to the actor's toggleable priority (`hp_first` vs `buffer_first`), reducing nonlethal damage cleanly,
+ * Applies healing to `targetId`, enforcing dead-state refusal and `deny_healing_subschool` overrides
+ * (such as *Improved Fortification* blocking Conjuration [Healing] spells while permitting Repair or natural rest),
+ * splitting between HP and any active `DelayedDamageBuffer` according to priority, reducing nonlethal damage cleanly,
  * and emitting floating combat text.
  */
 export function applyDnD35eHealingToActor(
   state: GameState,
   targetId: EntityId,
   amount: number,
-  maxHpOverride?: number
-): { readonly state: GameState; readonly hpRestored: number; readonly bufferReduced: number } {
+  optionsOrMaxHp?: number | ApplyDnD35HealingOptions
+): {
+  readonly state: GameState;
+  readonly hpRestored: number;
+  readonly bufferReduced: number;
+  readonly deniedByRule?: string | undefined;
+} {
   if (amount <= 0) return { state, hpRestored: 0, bufferReduced: 0 };
   const fighter = getComponent(state, targetId, ComponentType.Fighter) as FighterComponent | undefined;
   if (!fighter) return { state, hpRestored: 0, bufferReduced: 0 };
 
-  const dag = maxHpOverride === undefined ? evaluateDnD35eEntityDAG(state, targetId) : undefined;
-  const effectiveMaxHp = Math.max(fighter.maxHp, maxHpOverride ?? dag?.dagResult.maxHp ?? fighter.maxHp);
+  const opts: ApplyDnD35HealingOptions =
+    typeof optionsOrMaxHp === 'number' ? { maxHpOverride: optionsOrMaxHp } : (optionsOrMaxHp ?? {});
+
+  const dag = evaluateDnD35eEntityDAG(state, targetId);
+  const targetDnd = dag?.dndData ?? getDnD35EntityData(state, targetId);
+
+  if (opts.allowHealDead !== true) {
+    const deathComp = getComponent(state, targetId, ComponentType.Death);
+    const suppressDeathThreshold =
+      dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SuppressHpDeathThreshold && r.value === true) ??
+      false;
+    const deathThreshold = dag?.dagResult.deathHpThreshold ?? DND35E_DEATH_HP_THRESHOLD;
+    const isConNull = targetDnd.abilityScores.con.base === null;
+    const isDeadHp = isConNull ? fighter.hp <= 0 : fighter.hp <= deathThreshold;
+    if (deathComp !== undefined || (!suppressDeathThreshold && isDeadHp)) {
+      return { state, hpRestored: 0, bufferReduced: 0 };
+    }
+  }
+
+  if (opts.spellSubschool !== undefined && opts.allowHealDead !== true) {
+    const normalizedSubschool = opts.spellSubschool.trim().toLowerCase();
+    const deniedRule = (dag?.ruleOverrides ?? []).find(
+      (ro) =>
+        ro.ruleKey === DND35E_RULE_KEY.DenyHealingSubschool &&
+        String(ro.value).trim().toLowerCase() === normalizedSubschool &&
+        (ro.condition === undefined ||
+          matchesEntityTagCondition(ro.condition, undefined, opts.effectTags, dag?.selfTags))
+    );
+    if (deniedRule) {
+      const targetName = resolveEntityDisplayName(state, targetId, 'Creature');
+      const blockedState = addMessage(
+        state,
+        `${targetName} cannot be healed by ${opts.spellSubschool} effects.`,
+        MessageLogCategory.System
+      );
+      return {
+        state: blockedState,
+        hpRestored: 0,
+        bufferReduced: 0,
+        deniedByRule: DND35E_RULE_KEY.DenyHealingSubschool
+      };
+    }
+  }
+
+  const effectiveMaxHp = Math.max(fighter.maxHp, opts.maxHpOverride ?? dag?.dagResult.maxHp ?? fighter.maxHp);
   const priority = resolveSteelyResolveHealPriority(state, targetId);
   const splitRes = applyHealingWithDelayedBuffer(state, targetId, amount, effectiveMaxHp, priority);
   let nextState = splitRes.state;
 
-  const targetDnd = getDnD35EntityData(nextState, targetId);
-  if (targetDnd.nonlethalDamage > 0) {
-    const reducedNonlethal = Math.min(targetDnd.nonlethalDamage, amount);
+  const postSplitDnd = getDnD35EntityData(nextState, targetId);
+  if (postSplitDnd.nonlethalDamage > 0) {
+    const reducedNonlethal = Math.min(postSplitDnd.nonlethalDamage, amount);
     nextState = setDnD35EntityData(nextState, targetId, {
-      ...targetDnd,
-      nonlethalDamage: targetDnd.nonlethalDamage - reducedNonlethal
+      ...postSplitDnd,
+      nonlethalDamage: postSplitDnd.nonlethalDamage - reducedNonlethal
     });
   }
 

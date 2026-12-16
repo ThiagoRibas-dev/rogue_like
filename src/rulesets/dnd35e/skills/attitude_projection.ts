@@ -839,7 +839,7 @@ export function evaluateDnD35eDeedAgainstInvariants(
 
   const breaches: RulesetInvariantDeedBreach[] = [];
   for (const track of invComp.tracks) {
-    if (track.status !== 'active') continue;
+    if (track.status !== 'active' && track.violationScope !== 'temporary') continue;
     const rules = track.watchedRules ?? [];
 
     const matchedForbiddenDeed = (track.forbiddenDeedTags ?? []).find((t) => deedTagSet.has(t));
@@ -888,6 +888,14 @@ export function evaluateDnD35eDeedAgainstInvariants(
       breaches.push({
         trackId: track.trackId,
         reason: 'Committed a gross desecration of nature violating the Druidic Oath'
+      });
+      continue;
+    }
+
+    if (rules.includes('no_abandoning_allies') && deedTagSet.has(DEED_TAG.AbandonAlly)) {
+      breaches.push({
+        trackId: track.trackId,
+        reason: `Abandoned an ally in violation of ${track.label}`
       });
       continue;
     }

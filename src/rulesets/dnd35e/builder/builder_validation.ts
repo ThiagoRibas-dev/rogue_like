@@ -128,7 +128,11 @@ export function validateCharacterCreationStep(
         }
       } else if (
         deityDef.oneStepAlignmentRule !== false &&
-        !isAlignmentWithinOneStep(draft.alignment, deityDef.deityAlignment)
+        !isAlignmentWithinOneStep(
+          draft.alignment,
+          deityDef.deityAlignment,
+          classDef.disallowTrueNeutralForNonNeutralDeity === true
+        )
       ) {
         return {
           valid: false,

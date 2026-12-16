@@ -1,4 +1,5 @@
 import { validateActorManeuverAndStanceSelections, validateManeuverGrantingFeats } from '../combat/initiator.ts';
+import { isClassProgressionBlocked } from '../combat/invariant_scaling.ts';
 import { evaluatePrerequisiteAST } from '../prerequisites.ts';
 import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { resolveDnD35eRulesetOptions } from '../srd_registry.ts';
@@ -24,6 +25,13 @@ export function validateLevelUpClassAcfAndDomainTrades(
 ):
   | { readonly valid: true; readonly combinedAcfs: ReadonlyArray<string>; readonly nextCharLevel: number }
   | { readonly valid: false; readonly errorReason: string } {
+  if (isClassProgressionBlocked(dndData, classDef.id)) {
+    return {
+      valid: false,
+      errorReason: `Advancement in ${classDef.name} is blocked by a violated invariant until atoned.`
+    };
+  }
+
   if (nextClassLevel > classDef.maxLevel) {
     return {
       valid: false,

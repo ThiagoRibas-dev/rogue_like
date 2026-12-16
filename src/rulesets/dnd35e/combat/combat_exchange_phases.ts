@@ -19,7 +19,7 @@ import { evaluateDnD35eElevationCombat } from '../spatial/dnd35e_spatial_3d.ts';
 import { evaluateEntityFlankingTarget } from '../spatial/flanking_graph.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { isActorDusted } from '../spatial/stealth_resolver.ts';
-import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35EntityData, resolveDnD35eRulesetOptions, setDnD35EntityData } from '../srd_registry.ts';
 import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type { DnD35DamageType, DnD35EntityData, OnHitRiderDescriptor, SensoryProfile } from '../types/dnd35e.types.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
@@ -302,12 +302,14 @@ export function resolveNaturalWeaponOnHitRiders(params: {
   let runningState = params.state;
   const { defenderData } = params;
   const effectiveDefenderDr = resolveEffectiveDamageReduction(defenderData);
+  const energyResistanceCap = resolveDnD35eRulesetOptions(runningState.campaign).energyResistanceCap;
   const physMitigation = mitigateIncomingDamage({
     rawDamage: params.rawPhysicalDamage,
     damageType: params.weaponDamageType,
     attackBypassTags: params.bypassTags,
     ...(effectiveDefenderDr !== undefined ? { damageReduction: effectiveDefenderDr } : {}),
     energyResistance: resolveEffectiveEnergyResistance(defenderData),
+    ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
     immunities: defenderData.immunities,
     vulnerabilities: defenderData.vulnerabilities
   });

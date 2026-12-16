@@ -1,0 +1,44 @@
+{
+  "psychic_luck": {
+    "id": "psychic_luck",
+    "name": "Psychic Luck",
+    "sourceOrigin": "non_srd",
+    "featCategory": "psionic",
+    "description": "Once per day as an immediate action, expend a luck reroll to reroll a psionic power damage roll or manifester level check (must accept the second result).",
+    "isFighterBonusFeat": false,
+    "effectBundle": {
+      "bundleId": "feat_psychic_luck",
+      "name": "Psychic Luck",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat_category:luck",
+        "feat_category:psionic"
+      ],
+      "resourcePool": {
+        "poolId": "psychic_luck_reroll",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "immediate",
+        "poolTags": [
+          "pool:luck_reroll"
+        ],
+        "poolAction": {
+          "kind": "roll_reroll",
+          "eligibleRollKinds": [
+            "power_damage",
+            "manifester_level_check"
+          ],
+          "triggerCondition": {
+            "onFailureOnly": false,
+            "belowExpectedAverage": true
+          },
+          "resolutionMode": "accept_second",
+          "costPerUse": 1,
+          "actionCost": "immediate",
+          "label": "Psychic Luck"
+        }
+      }
+    }
+  }
+}

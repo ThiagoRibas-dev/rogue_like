@@ -15,8 +15,10 @@ import {
   buildDnD35eQuickcastModel,
   type QuickcastBreathModeTile,
   type QuickcastMetaBreathToggle,
+  type QuickcastMetaSlaToggle,
   type QuickcastModifierToggle,
   type QuickcastPsionicTile,
+  type QuickcastSlaTile,
   type QuickcastSpellTile
 } from '../../../../rulesets/dnd35e/ui/dnd35e_quickcast_model.ts';
 import type { EntityId, GameState } from '../../../../types/game-state.types.ts';
@@ -72,6 +74,7 @@ export interface DnD35eQuickcastOverlayProps {
  */
 export function DnD35eQuickcastOverlay({ state }: DnD35eQuickcastOverlayProps): JSX.Element {
   const [activeModifierIds, setActiveModifierIds] = useState<ReadonlyArray<string>>([]);
+  const [activeMetaSlaFeatIds, setActiveMetaSlaFeatIds] = useState<ReadonlyArray<string>>([]);
   const [collapsedClassIds, setCollapsedClassIds] = useState<ReadonlyArray<string>>([]);
   const [draftEssentia, setDraftEssentia] = useState<Readonly<Record<string, number>> | null>(null);
   const [augmentPpByPowerId, setAugmentPpByPowerId] = useState<Readonly<Record<string, number>>>({});
@@ -94,7 +97,8 @@ export function DnD35eQuickcastOverlay({ state }: DnD35eQuickcastOverlayProps): 
   const model = buildDnD35eQuickcastModel(state, playerId, {
     activeModifierIds,
     collapsedClassIds,
-    augmentPpByPowerId
+    augmentPpByPowerId,
+    activeMetaSlaFeatIds
   });
 
   const handleToggleModifier = (mod: QuickcastModifierToggle): void => {
@@ -166,9 +170,21 @@ export function DnD35eQuickcastOverlay({ state }: DnD35eQuickcastOverlayProps): 
     });
   };
 
+  const handleToggleMetaSla = (toggle: QuickcastMetaSlaToggle): void => {
+    setActiveMetaSlaFeatIds((prev) =>
+      prev.includes(toggle.featId) ? prev.filter((id) => id !== toggle.featId) : [...prev, toggle.featId]
+    );
+  };
+
+  const handleCastSlaTile = (tile: QuickcastSlaTile): void => {
+    const live = getGameState() ?? state;
+    initiatePoolAbilityFromUI(live, playerId, tile.effectId, tile.spellName);
+  };
+
   const incarnum = model.incarnum;
   const psionics = model.psionics;
   const breath = model.breath;
+  const sla = model.sla;
   const liveEssentiaMap: Record<string, number> = {};
   for (const r of incarnum?.receptacles ?? []) {
     liveEssentiaMap[r.meldId] = r.allocatedPoints;
@@ -204,17 +220,21 @@ export function DnD35eQuickcastOverlay({ state }: DnD35eQuickcastOverlayProps): 
 
   return (
     <ModalShell
-      title={psionics || breath ? 'Quickcast Abilities' : incarnum ? 'Quickcast & Meldshaping' : 'Quickcast Spells'}
+      title={
+        psionics || breath || sla ? 'Quickcast Abilities' : incarnum ? 'Quickcast & Meldshaping' : 'Quickcast Spells'
+      }
       subtitle={
         breath
-          ? 'Dragon Breath Weapons, Meta-Breath, Psionics & Meldshaping'
+          ? 'Dragon Breath Weapons, Meta-Breath, SLAs, Psionics & Meldshaping'
           : psionics && incarnum
             ? 'Spells, Psionics / PLAs & Essentia Reinvestment'
             : psionics
               ? 'Spells, Psionic Powers & Auto-Augmented PLAs'
-              : incarnum
-                ? 'Spells, Metamagic & Swift Essentia Reinvestment'
-                : 'Metamagic & Spontaneous Casting'
+              : sla
+                ? 'Spells, Spell-Like Abilities & Meta-SLA'
+                : incarnum
+                  ? 'Spells, Metamagic & Swift Essentia Reinvestment'
+                  : 'Metamagic & Spontaneous Casting'
       }
       size="lg"
       showHelpHint
@@ -236,12 +256,56 @@ export function DnD35eQuickcastOverlay({ state }: DnD35eQuickcastOverlayProps): 
           </div>
         ) : null}
 
-        {model.sections.length === 0 && !incarnum && !psionics && !breath ? (
+        {model.sections.length === 0 && !incarnum && !psionics && !breath && !sla ? (
           <div className="ui-dnd-card__sub">
-            No active spellcasting classes, breath weapons, psionics, or shaped soulmelds.
+            No active spellcasting classes, spell-like abilities, breath weapons, psionics, or shaped soulmelds.
           </div>
         ) : (
           <div className="ui-dnd-card-list">
+            {sla ? (
+              <Accordion
+                key="__sla__"
+                title="SPELL-LIKE ABILITIES & META-SLA"
+                badge={<Badge tone="info">{`${sla.tiles.length} SLA(s)`}</Badge>}
+                expanded={!sla.isCollapsed}
+                onToggle={(expanded) => handleToggleClass('__sla__', expanded)}
+              >
+                <div className="ui-dnd-card-list">
+                  {sla.metaToggles.length > 0 ? (
+                    <div className="ui-dnd-quickcast-tray" role="group" aria-label="Meta-SLA Feats">
+                      {sla.metaToggles.map((mt) => (
+                        <Chip
+                          key={mt.featId}
+                          active={mt.isActive}
+                          title={`${mt.name}: +${mt.effectiveLevelBump} CL cap bump (${mt.usesPerDayPerAbility}/day per SLA)`}
+                          onClick={() => handleToggleMetaSla(mt)}
+                        >
+                          {`${mt.isActive ? '☑' : '☐'} ${mt.name}`}
+                        </Chip>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="ui-dnd-quickcast-tiles">
+                    {sla.tiles.map((tile) => (
+                      <button
+                        key={tile.effectId}
+                        type="button"
+                        disabled={tile.isDisabled}
+                        title={`${tile.spellName} (Lv ${tile.baseLevel}, CL ${tile.casterLevel}, DC ${tile.saveDc}, ${tile.actionCost}, Range: ${tile.rangeLabel})${tile.blockedReason ? ` — ${tile.blockedReason}` : ''}`}
+                        className={`ui-dnd-quickcast-tile ui-dnd-quickcast-tile--${tile.school}`}
+                        onClick={() => handleCastSlaTile(tile)}
+                      >
+                        <span aria-hidden="true">{SCHOOL_GLYPHS[tile.school] ?? '✨'}</span>
+                        <span>{`${tile.spellName} (DC ${tile.saveDc})`}</span>
+                        <span className="ui-dnd-quickcast-count">
+                          {tile.isUnlimited ? '∞' : `${tile.remainingUses}/${tile.maxUses}`}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </Accordion>
+            ) : null}
             {breath ? (
               <Accordion
                 key="__breath__"

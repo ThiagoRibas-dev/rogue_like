@@ -1,8 +1,9 @@
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { ComponentType, type DamageComponent, type ItemComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { resolveAttackRoll } from '../combat/attack_roll.ts';
+import { resolveAttackRoll, type AttackResolutionResult } from '../combat/attack_roll.ts';
 import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_resolver.ts';
+import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
@@ -197,9 +198,14 @@ export function resolveDnD35eRangedAttack(
     }
   }
 
+  let nextState = state;
+  const armedBonus = consumeArmedDeclaredRollBonus(nextState, attackerId, 'attack');
+  nextState = armedBonus.state;
+  const effectiveAttackBonus = totalAttackBonus + armedBonus.bonusValue;
+
   const targetAC = defenderEval.dagResult.acBreakdown.fullAC + effectiveCoverAcBonus;
-  const rollResult = resolveAttackRoll({
-    attackBonus: totalAttackBonus,
+  let rollResult: AttackResolutionResult = resolveAttackRoll({
+    attackBonus: effectiveAttackBonus,
     targetAC,
     weaponDice: options.weaponDice,
     strModifier: effectiveStrDamageBonus,
@@ -214,9 +220,48 @@ export function resolveDnD35eRangedAttack(
     ...(options.rerollOnMiss !== undefined ? { rerollOnMiss: options.rerollOnMiss } : {})
   });
 
+  if (!rollResult.missedDueToConcealment && options.take10OnAttackRoll !== true) {
+    let rerolledOutcome: AttackResolutionResult | undefined;
+    const rerollRes = tryExecuteDeclarativeRollReroll({
+      state: nextState,
+      entityId: attackerId,
+      rollKind: 'attack',
+      initialNaturalRoll: rollResult.naturalAttackRoll,
+      initialTotal: rollResult.totalAttackRoll,
+      succeeded: rollResult.hit,
+      rollLabel: 'ranged attack',
+      rerollFn: (bonusDelta) => {
+        const retry = resolveAttackRoll({
+          attackBonus: effectiveAttackBonus + bonusDelta,
+          targetAC,
+          weaponDice: options.weaponDice,
+          strModifier: effectiveStrDamageBonus,
+          handedness: 'one_handed',
+          flatDamageBonus: pbsBonus,
+          critThreatMin: options.critThreatMin ?? 20,
+          critMultiplier: options.critMultiplier ?? 2,
+          ...(options.forcedConfirmRoll !== undefined ? { forcedConfirmRoll: options.forcedConfirmRoll } : {})
+        });
+        rerolledOutcome = retry;
+        return {
+          naturalRoll: retry.naturalAttackRoll,
+          total: retry.totalAttackRoll,
+          succeeded: retry.hit
+        };
+      }
+    });
+    nextState = rerollRes.state;
+    if (
+      rerollRes.rerolled &&
+      rerolledOutcome &&
+      (rerollRes.total !== rollResult.totalAttackRoll || rerollRes.naturalRoll !== rollResult.naturalAttackRoll)
+    ) {
+      rollResult = { ...rerolledOutcome, rerolledMiss: true };
+    }
+  }
+
   const hit = rollResult.hit;
   const totalDamage = hit ? rollResult.totalDamage : 0;
-  let nextState = state;
   if (hit && totalDamage > 0) {
     const existingDmg = getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
     const inst = {
@@ -253,7 +298,7 @@ export function resolveDnD35eRangedAttack(
     effectiveConcealmentPercent,
     pointBlankBonusApplied: isPointBlank && pbsBonus > 0,
     effectiveStrDamageBonus,
-    totalAttackBonus,
+    totalAttackBonus: effectiveAttackBonus,
     totalDamage,
     ammoRemainingAfter,
     weaponReturned,

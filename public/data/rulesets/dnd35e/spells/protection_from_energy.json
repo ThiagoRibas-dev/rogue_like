@@ -41,30 +41,55 @@
     },
     "aoeShape": "single",
     "aoeRadiusFt": 0,
-    "effectBundle": {
-      "bundleId": "prot_energy_bundle",
-      "name": "Protection from Energy",
-      "category": "trait",
-      "usageMode": "passive",
-      "modifiers": [],
-      "ruleOverrides": [
-        {
-          "id": "prot_energy_override",
-          "ruleKey": "absorb_energy_active",
-          "value": true
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "protection_from_energy_choice",
+        "targetRole": "primary_target",
+        "chosenEnergyResistance": {
+          "mode": "absorption",
+          "scaling": {
+            "baseValue": 0,
+            "perCL": 12,
+            "clStepInterval": 1,
+            "startAboveCL": 0,
+            "maxCap": 120
+          },
+          "defaultElement": "fire",
+          "allowedElements": [
+            "fire",
+            "cold",
+            "electricity",
+            "acid",
+            "sonic"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "prot_energy_bundle",
+          "name": "Protection from Energy",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "id": "prot_energy_override",
+              "ruleKey": "absorb_energy_active",
+              "value": true
+            }
+          ],
+          "grantedTags": [
+            "protection_from_energy_active"
+          ],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "classSkillsAdded": [],
+          "grantedFeats": [],
+          "virtualFeatGrants": []
         }
-      ],
-      "grantedTags": [
-        "protection_from_energy_active"
-      ],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {},
-      "activatedAbilities": [],
-      "classSkillsAdded": [],
-      "grantedFeats": [],
-      "virtualFeatGrants": []
-    },
+      }
+    ],
     "tags": [
       "arcane",
       "divine",

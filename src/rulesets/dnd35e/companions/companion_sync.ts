@@ -1,4 +1,5 @@
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { getActorInvariantTracks } from '../../../systems/invariant_track.system.ts';
 import { ComponentType, type FighterComponent, type PositionComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { hydrateArchetypeData } from '../archetype_resolver.ts';
@@ -195,10 +196,20 @@ export function syncActorCompanionsAndFamiliars(state: GameState, masterEntityId
     entries.push({ id: `fam_${dndData.familiarId}`, raceId: dndData.familiarId, tags: ['familiar'] });
   }
 
+  const forfeitedTagSet = new Set<string>();
+  for (const track of getActorInvariantTracks(state, masterEntityId)) {
+    if (track.status === 'violated' && track.violationScope !== 'temporary') {
+      for (const tag of track.forfeitCompanionTags ?? []) {
+        forfeitedTagSet.add(tag);
+      }
+    }
+  }
+
   let nextState = state;
   const sysContent = getDnD35SystemContent(nextState.campaign);
   for (const entry of entries) {
     if (entry.awaitingRespawnSinceDay !== undefined) continue;
+    if (entry.tags.some((t) => forfeitedTagSet.has(t))) continue;
     const raceDef = getDnD35Race(sysContent as unknown as Record<string, unknown> | undefined, entry.raceId);
     if (raceDef) {
       nextState = syncSingleCompanionEntry(

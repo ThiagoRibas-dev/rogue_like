@@ -248,22 +248,72 @@ export function collectActorNaturalWeaponIds(
  * Computes maximum Spell-Like Ability (SLA) Caster Level on an actor.
  */
 export function computeMaxSlaCasterLevel(
-  dndData: DnD35EntityData,
+  dndData: Pick<DnD35EntityData, 'raceId' | 'tracks' | 'appliedTemplateIds' | 'spellLikeAbilities' | 'ageCategoryId'>,
   characterLevel: number,
   sysContent?: Readonly<DnD35SystemContent>
 ): number {
   let maxSlaCl = 0;
+  const racialHd = (dndData.tracks ?? [])
+    .filter((t) => t.trackCategory === 'racial_hd')
+    .reduce((sum, t) => sum + t.levels, 0);
+  const classLevel = Math.max(0, characterLevel - racialHd);
+
+  const evalSlaCl = (
+    formula: 'fixed' | 'total_hd' | 'class_level' | 'racial_hd' | undefined,
+    fixedCl: number | undefined
+  ): number => {
+    if (formula === 'fixed') return fixedCl ?? 1;
+    if (formula === 'class_level') return Math.max(1, classLevel);
+    if (formula === 'racial_hd') return Math.max(1, racialHd);
+    return fixedCl !== undefined && formula === undefined ? fixedCl : Math.max(1, characterLevel);
+  };
+
+  for (const sla of dndData.spellLikeAbilities ?? []) {
+    maxSlaCl = Math.max(maxSlaCl, evalSlaCl(sla.casterLevelFormula, sla.fixedCasterLevel));
+  }
+
   const raceDef = dndData.raceId ? sysContent?.races[dndData.raceId] : undefined;
-  for (const bundle of raceDef?.traitBundles ?? []) {
-    if (bundle.category === 'sp' || bundle.usageMode === 'spell_like') {
-      maxSlaCl = Math.max(maxSlaCl, characterLevel);
-    }
-    for (const ab of bundle.activatedAbilities ?? []) {
-      if (ab.spellLikeSpellId !== undefined) {
+  if (raceDef) {
+    for (const bundle of raceDef.traitBundles ?? []) {
+      if (bundle.category === 'sp' || bundle.usageMode === 'spell_like') {
         maxSlaCl = Math.max(maxSlaCl, characterLevel);
+      }
+      for (const ab of bundle.activatedAbilities ?? []) {
+        if (ab.spellLikeSpellId !== undefined) {
+          maxSlaCl = Math.max(maxSlaCl, characterLevel);
+        }
+      }
+    }
+    const activeTier = dndData.ageCategoryId
+      ? raceDef.rhdProgression?.tiers?.find((t) => t.tierId === dndData.ageCategoryId)
+      : undefined;
+    for (const [tierKey, grants] of Object.entries(raceDef.slaUnlocksByTier ?? {})) {
+      const numericKey = Number(tierKey);
+      const isNumeric = !Number.isNaN(numericKey);
+      const matches =
+        tierKey === 'all' ||
+        (activeTier !== undefined &&
+          (tierKey === activeTier.tierId || (isNumeric && numericKey <= activeTier.tierIndex))) ||
+        (activeTier === undefined && isNumeric && numericKey <= characterLevel);
+      if (!matches) continue;
+      for (const grant of grants) {
+        maxSlaCl = Math.max(maxSlaCl, evalSlaCl(grant.casterLevelFormula, grant.casterLevel));
       }
     }
   }
+
+  for (const tplId of dndData.appliedTemplateIds ?? []) {
+    const tpl = sysContent?.templates?.[tplId];
+    if (!tpl) continue;
+    for (const [hdKey, grants] of Object.entries(tpl.slaUnlocksByHd ?? {})) {
+      const minHd = Number(hdKey);
+      if (Number.isNaN(minHd) || characterLevel < minHd) continue;
+      for (const grant of grants) {
+        maxSlaCl = Math.max(maxSlaCl, evalSlaCl(grant.casterLevelFormula, grant.casterLevel));
+      }
+    }
+  }
+
   return maxSlaCl;
 }
 

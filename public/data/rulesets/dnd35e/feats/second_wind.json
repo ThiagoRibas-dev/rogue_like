@@ -1,0 +1,28 @@
+{
+  "second_wind": {
+    "id": "second_wind",
+    "name": "Second Wind",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Once per calendar day as a swift action, catch your breath and heal hit points equal to your Constitution modifier (minimum 1 HP).",
+    "isFighterBonusFeat": true,
+    "effectBundle": {
+      "bundleId": "feat_second_wind",
+      "name": "Second Wind",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "second_wind",
+        "maxBase": 1,
+        "refreshCycle": "daily",
+        "actionCost": "swift",
+        "poolAction": {
+          "kind": "self_heal",
+          "healFormula": "ability_modifier_min_one",
+          "abilityId": "con",
+          "healingSourceKind": "pool"
+        }
+      }
+    }
+  }
+}

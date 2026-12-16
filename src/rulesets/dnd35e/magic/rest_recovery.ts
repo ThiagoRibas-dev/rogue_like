@@ -8,7 +8,7 @@
  */
 
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
-import { refreshResourcePools } from '../../../core/ecs/ecs_lifecycle.ts';
+import { computeCalendarDayFromState, refreshResourcePools } from '../../../core/ecs/ecs_lifecycle.ts';
 import { getPlayerCompanions } from '../../../systems/companion_commands.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
@@ -32,6 +32,7 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
+import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
 import { syncActorIncarnumState } from './incarnum.ts';
 import { processPendingDawnCompanionRespawns } from '../companions.ts';
 import { DND35E_ARMOR_TAG, DND35E_IMMUNITY_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
@@ -244,8 +245,15 @@ export function applyEightHourRestToActor(
 
   const statusComp = getComponent(nextState, actorId, ComponentType.StatusEffects) as
     StatusEffectsComponent | undefined;
-  if (statusComp && statusComp.activeEffects.some((e) => REST_CURED_STATUS_IDS.has(e.effectId))) {
-    const remainingStatuses = statusComp.activeEffects.filter((e) => !REST_CURED_STATUS_IDS.has(e.effectId));
+  if (
+    statusComp &&
+    statusComp.activeEffects.some(
+      (e) => REST_CURED_STATUS_IDS.has(e.effectId) || e.effectId.startsWith('item_energy_absorption:')
+    )
+  ) {
+    const remainingStatuses = statusComp.activeEffects.filter(
+      (e) => !REST_CURED_STATUS_IDS.has(e.effectId) && !e.effectId.startsWith('item_energy_absorption:')
+    );
     nextState = addComponent(nextState, actorId, { ...statusComp, activeEffects: remainingStatuses });
   }
 
@@ -253,11 +261,17 @@ export function applyEightHourRestToActor(
   const isLiving = healedAbilities.con.base !== null && dag?.dagResult.abilityBreakdowns?.con?.effectiveScore !== null;
   if (isLiving) {
     const effectiveMaxHp = Math.max(fighter.maxHp, dag?.dagResult.maxHp ?? fighter.maxHp);
-    const healedHp = Math.min(effectiveMaxHp, fighter.hp + effectiveHd * mult);
-    nextState = addComponent(nextState, actorId, { ...fighter, hp: healedHp, maxHp: effectiveMaxHp });
+    if (fighter.maxHp !== effectiveMaxHp) {
+      nextState = addComponent(nextState, actorId, { ...fighter, maxHp: effectiveMaxHp });
+    }
+    nextState = applyDnD35eHealingToActor(nextState, actorId, effectiveHd * mult, {
+      sourceKind: 'natural_rest',
+      maxHpOverride: effectiveMaxHp
+    }).state;
   }
 
   const sysContent = getDnD35SystemContent(nextState.campaign);
+  const currentDay = computeCalendarDayFromState(nextState);
   if (sysContent) {
     const existingPools = getComponent(nextState, actorId, ComponentType.ResourcePool) as
       ResourcePoolComponent | undefined;
@@ -266,7 +280,9 @@ export function applyEightHourRestToActor(
       sysContent,
       existingPools,
       resolveDnD35eRulesetOptions(nextState.campaign),
-      collectActorItemPoolModifiers(nextState, actorId, updatedDndData, sysContent)
+      collectActorItemPoolModifiers(nextState, actorId, updatedDndData, sysContent),
+      statusComp,
+      currentDay
     );
     if (existingPools || rebuiltPools) {
       nextState = addComponent(nextState, actorId, {
@@ -279,7 +295,8 @@ export function applyEightHourRestToActor(
     }
     nextState = syncActorIncarnumState(nextState, actorId, updatedDndData, sysContent);
   }
-  nextState = refreshResourcePools(nextState, actorId, 'rest_8h');
+  nextState = refreshResourcePools(nextState, actorId, 'rest_8h', currentDay);
+  nextState = refreshResourcePools(nextState, actorId, 'daily', currentDay);
   nextState = recoverActorTacticalDecks(nextState, actorId);
 
   const actorInv = getComponent(nextState, actorId, ComponentType.Inventory) as InventoryComponent | undefined;
@@ -289,7 +306,8 @@ export function applyEightHourRestToActor(
     ...(actorEquip?.slots.map((s) => s.equippedItem).filter((id): id is EntityId => id !== null) ?? [])
   ]);
   for (const itemEntityId of ownedItemIds) {
-    nextState = refreshResourcePools(nextState, itemEntityId, 'rest_8h');
+    nextState = refreshResourcePools(nextState, itemEntityId, 'rest_8h', currentDay);
+    nextState = refreshResourcePools(nextState, itemEntityId, 'daily', currentDay);
     const itemComp = getComponent(nextState, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
     const rawDef = itemComp ? getDnD35ItemDefinition(nextState.campaign, itemComp.itemId) : undefined;
     const effDef = rawDef

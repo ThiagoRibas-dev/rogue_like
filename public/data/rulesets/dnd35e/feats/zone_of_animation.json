@@ -1,0 +1,47 @@
+{
+  "zone_of_animation": {
+    "id": "zone_of_animation",
+    "name": "Zone of Animation",
+    "sourceOrigin": "non_srd",
+    "featCategory": "divine",
+    "description": "Spend a Rebuke Undead attempt as a standard action to animate corpses within 60 ft as zombies (<= 1 day old) or skeletons (> 1 day old), up to twice your commandable undead HD limit (Libris Mortis p. 31).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "feature:turn_or_rebuke"
+    },
+    "effectBundle": {
+      "bundleId": "feat_zone_of_animation",
+      "name": "Zone of Animation",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat:zone_of_animation"
+      ],
+      "resourcePool": {
+        "poolId": "zone_of_animation",
+        "maxBase": 0,
+        "refreshCycle": "rest_8h",
+        "fuelPoolTag": "pool:turn_undead_equivalent",
+        "fuelPoolCost": 1,
+        "actionCost": "standard",
+        "poolTags": [
+          "pool:turning_fueled"
+        ],
+        "poolAction": {
+          "kind": "animate_corpse_zone",
+          "rangeFt": 60,
+          "levelSourceId": "turn_undead_effective_level",
+          "alternatePoolTag": "pool:turn_undead_equivalent",
+          "alternatePoolCost": 1,
+          "maxHdMultiplier": 2,
+          "recentCorpseThresholdDays": 1,
+          "recentTemplateId": "zombie",
+          "agedTemplateId": "skeleton",
+          "controlPoolKey": "commanded_undead",
+          "durationRounds": 10
+        }
+      }
+    }
+  }
+}

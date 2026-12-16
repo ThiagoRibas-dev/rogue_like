@@ -1,0 +1,613 @@
+/**
+ * @file Universal Declarative Roll-Intervention SPOC (`roll_intervention.ts`).
+ * Single Point of Contact for:
+ * 1. `armDeclaredRollBonusStatus` — arms a 1-use declared roll bonus status (e.g. *Servant of the Heavens*,
+ *    *Good Fortune*, *Protected Destiny*) on self or an eligible ally.
+ * 2. `consumeArmedDeclaredRollBonus` — resolves & consumes any matching armed roll bonus prior to a d20/damage roll.
+ * 3. `tryExecuteDeclarativeRollReroll` — evaluates and executes any active declarative `roll_reroll` resource pool
+ *    across saving throws, attack rolls, skill checks, ability checks, damage rolls, power damage, and ML/CL checks,
+ *    with strict anti-recursion guarding, immediate/swift action enforcement, and `accept_second | take_higher | take_lower`
+ *    resolution.
+ */
+
+import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
+import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
+import { addFloatingText } from '../../../systems/damage.system.ts';
+import { getActorInvariantTracks } from '../../../systems/invariant_track.system.ts';
+import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import {
+  ComponentType,
+  type ActiveStatusDeclaredRollBonus,
+  type ActiveStatusEffect,
+  type EquipmentComponent,
+  type ItemComponent,
+  type ResourcePoolComponent,
+  type StatusEffectsComponent
+} from '../../../types/components.types.ts';
+import { EngineMode, type EntityId, type GameState } from '../../../types/game-state.types.ts';
+import { createRoundActionBudget } from '../action_economy.ts';
+import { useImmediateAction } from '../action_economy_reactions.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
+import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
+import type { BonusType, SaveType, StatModifier } from '../types/dnd35e.types.ts';
+import {
+  getDnD35SystemContent,
+  type DnD35ItemDefinition,
+  type DnD35PoolActionDescriptor,
+  type DnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
+
+/** Canonical D&D 3.5e roll categories eligible for declarative rerolls and armed declared bonuses. */
+export type DnD35RollKind =
+  | 'save'
+  | 'attack'
+  | 'skill'
+  | 'ability_check'
+  | 'damage'
+  | 'power_damage'
+  | 'manifester_level_check'
+  | 'caster_level_check';
+
+/** Normalized outcome returned by a caller-supplied `rerollFn` callback. */
+export interface RollRerollOutcome {
+  readonly naturalRoll: number;
+  readonly total: number;
+  readonly succeeded?: boolean | undefined;
+}
+
+/** Input parameters for the universal `tryExecuteDeclarativeRollReroll` SPOC. */
+export interface RollRerollRequest {
+  readonly state: GameState;
+  readonly entityId: EntityId;
+  readonly rollKind: DnD35RollKind;
+  readonly initialNaturalRoll: number;
+  readonly initialTotal: number;
+  readonly expectedAverage?: number | undefined;
+  readonly succeeded?: boolean | undefined;
+  readonly saveType?: SaveType | undefined;
+  readonly effectTags?: ReadonlyArray<string> | undefined;
+  readonly allowReroll?: boolean | undefined;
+  readonly rollLabel?: string | undefined;
+  readonly rerollFn: (bonusDelta: number) => RollRerollOutcome;
+}
+
+/** Outcome returned by `tryExecuteDeclarativeRollReroll`. */
+export interface RollRerollResult {
+  readonly state: GameState;
+  readonly rerolled: boolean;
+  readonly naturalRoll: number;
+  readonly total: number;
+  readonly succeeded: boolean;
+  readonly rerolledByFeatureName?: string | undefined;
+  readonly poolId?: string | undefined;
+}
+
+/** Result returned by `consumeArmedDeclaredRollBonus`. */
+export interface ConsumedDeclaredRollBonusResult {
+  readonly state: GameState;
+  readonly bonusValue: number;
+  readonly bonusType?: BonusType | undefined;
+  readonly consumedCount: number;
+  readonly sourceNames: ReadonlyArray<string>;
+}
+
+function actorSatisfiesConductPredicate(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  predicate: 'exalted' | 'good' | 'lawful' | undefined
+): boolean {
+  if (predicate === undefined) return true;
+  const dndData = getDnD35EntityData(state, entityId);
+  const alignment = (dndData.alignment ?? '').toUpperCase();
+  if (predicate === 'lawful') {
+    return alignment.startsWith('L');
+  }
+  if (predicate === 'good') {
+    return alignment.endsWith('G');
+  }
+  // 'exalted' requires Good alignment and no violated moral/exalted invariant tracks.
+  if (!alignment.endsWith('G')) return false;
+  const tracks = getActorInvariantTracks(state, entityId);
+  return !tracks.some((t) => t.status === 'violated');
+}
+
+function getActorSelfTagsLightweight(
+  state: Readonly<GameState>,
+  entityId: EntityId,
+  sysContent: DnD35SystemContent | undefined
+): ReadonlyArray<string> {
+  const dndData = getDnD35EntityData(state, entityId);
+  return projectDnD35ActorSemanticTags(
+    dndData,
+    [],
+    undefined,
+    sysContent?.classes,
+    sysContent?.skills,
+    sysContent?.domains,
+    sysContent?.feats,
+    sysContent?.conditionEffects
+  );
+}
+
+/**
+ * Arms a single-use `ActiveStatusEffect.declaredRollBonus` (e.g., *Servant of the Heavens*,
+ * *Luck Domain* declared luck roll, *Protected Destiny*) onto `targetId`.
+ * Note: Pool charges and action cost are expected to have been consumed cleanly by the caller (`pool_ability_resolver.ts`).
+ */
+export function armDeclaredRollBonusStatus(params: {
+  readonly state: GameState;
+  readonly sourceEntityId: EntityId;
+  readonly targetEntityId: EntityId;
+  readonly poolId: string;
+  readonly label: string;
+  readonly action: Extract<DnD35PoolActionDescriptor, { readonly kind: 'arm_declared_roll_bonus' }>;
+}): { readonly state: GameState; readonly armed: boolean } {
+  const { state, sourceEntityId, targetEntityId, poolId, label, action } = params;
+  const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
+
+  if (!actorSatisfiesConductPredicate(state, targetEntityId, action.requiresConductPredicate)) {
+    const targetName = resolveEntityDisplayName(state, targetEntityId, 'Target');
+    return {
+      state: addMessage(
+        state,
+        `${label}: ${targetName} does not uphold the ${action.requiresConductPredicate ?? 'required'} conduct predicate.`,
+        MessageLogCategory.System
+      ),
+      armed: false
+    };
+  }
+
+  if (action.requiredSelfTagsAll && action.requiredSelfTagsAll.length > 0) {
+    const selfTags = getActorSelfTagsLightweight(state, targetEntityId, sysContent);
+    const missing = action.requiredSelfTagsAll.some((tag) => !selfTags.includes(tag));
+    if (missing) {
+      const targetName = resolveEntityDisplayName(state, targetEntityId, 'Target');
+      return {
+        state: addMessage(
+          state,
+          `${label}: ${targetName} does not meet required trait tags.`,
+          MessageLogCategory.System
+        ),
+        armed: false
+      };
+    }
+  }
+
+  let resolvedBonusValue = action.bonusValue;
+  if (action.valueFormula !== undefined) {
+    const sourceDnd = getDnD35EntityData(state, sourceEntityId);
+    const evaluated = resolveDynamicModifierValues(
+      [
+        {
+          targetStat: 'saves',
+          value: action.bonusValue,
+          valueFormula: action.valueFormula,
+          bonusType: action.bonusType,
+          sourceId: `${poolId}:${action.statusId}`,
+          sourcePath: `pool:${poolId}/${action.statusId}`,
+          origin: 'su'
+        }
+      ],
+      sourceDnd,
+      sysContent
+    );
+    resolvedBonusValue = evaluated[0]?.value ?? action.bonusValue;
+  }
+
+  const declaredPayload: ActiveStatusDeclaredRollBonus = {
+    eligibleRollKinds: action.eligibleRollKinds,
+    bonusValue: resolvedBonusValue,
+    bonusType: action.bonusType,
+    ...(action.requiredSelfTagsAll !== undefined && action.requiredSelfTagsAll.length > 0
+      ? { requiredSelfTagsAll: action.requiredSelfTagsAll }
+      : {}),
+    ...(action.requiresConductPredicate !== undefined
+      ? { requiresConductPredicate: action.requiresConductPredicate }
+      : {})
+  };
+
+  const sourcePath = `pool:${poolId}/${action.statusId}`;
+  let nextState = applyStatusEffect(
+    state,
+    targetEntityId,
+    action.statusId,
+    action.durationRounds,
+    sourceEntityId,
+    undefined,
+    {
+      displayName: label,
+      sourcePath,
+      replaceExisting: true,
+      polarity: 'buff',
+      declaredRollBonus: declaredPayload
+    }
+  );
+
+  const sign = resolvedBonusValue >= 0 ? `+${resolvedBonusValue}` : `${resolvedBonusValue}`;
+  const kindsLabel = action.eligibleRollKinds.join('/');
+  const targetName = resolveEntityDisplayName(nextState, targetEntityId, 'Target');
+  nextState = addFloatingText(nextState, targetEntityId, `${sign} ${action.bonusType.toUpperCase()}`, '#ffd166');
+  nextState = addMessage(
+    nextState,
+    `${label}: ${targetName} is blessed with a one-use ${sign} ${action.bonusType} bonus on their next ${kindsLabel} roll (${action.durationRounds} rounds).`,
+    MessageLogCategory.System
+  );
+  return { state: nextState, armed: true };
+}
+
+/**
+ * Inspects `entityId`'s active `StatusEffectsComponent` for any armed 1-use `declaredRollBonus`
+ * matching `rollKind`, validates conduct/tag predicates, removes the consumed status entry(ies),
+ * and resolves the net stacking bonus according to D&D 3.5e bonus-type stacking rules.
+ */
+export function consumeArmedDeclaredRollBonus(
+  state: GameState,
+  entityId: EntityId,
+  rollKind: DnD35RollKind
+): ConsumedDeclaredRollBonusResult {
+  const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (!statusComp || statusComp.activeEffects.length === 0) {
+    return { state, bonusValue: 0, consumedCount: 0, sourceNames: [] };
+  }
+
+  const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
+  let cachedSelfTags: ReadonlyArray<string> | undefined;
+  const matchedEffects: ActiveStatusEffect[] = [];
+  const keptEffects: ActiveStatusEffect[] = [];
+
+  for (const eff of statusComp.activeEffects) {
+    const decl = eff.declaredRollBonus;
+    if (!decl || !decl.eligibleRollKinds.includes(rollKind)) {
+      keptEffects.push(eff);
+      continue;
+    }
+    if (!actorSatisfiesConductPredicate(state, entityId, decl.requiresConductPredicate)) {
+      keptEffects.push(eff);
+      continue;
+    }
+    if (decl.requiredSelfTagsAll && decl.requiredSelfTagsAll.length > 0) {
+      if (cachedSelfTags === undefined) {
+        cachedSelfTags = getActorSelfTagsLightweight(state, entityId, sysContent);
+      }
+      if (!decl.requiredSelfTagsAll.every((t) => cachedSelfTags!.includes(t))) {
+        keptEffects.push(eff);
+        continue;
+      }
+    }
+    matchedEffects.push(eff);
+  }
+
+  if (matchedEffects.length === 0) {
+    return { state, bonusValue: 0, consumedCount: 0, sourceNames: [] };
+  }
+
+  let nextState = state;
+  if (keptEffects.length === 0) {
+    nextState = removeComponent(nextState, entityId, ComponentType.StatusEffects);
+  } else {
+    nextState = addComponent(nextState, entityId, { ...statusComp, activeEffects: keptEffects });
+  }
+
+  const targetStatForRollKind =
+    rollKind === 'attack'
+      ? 'attack'
+      : rollKind === 'save'
+        ? 'saves'
+        : rollKind === 'damage' || rollKind === 'power_damage'
+          ? 'damage'
+          : rollKind === 'caster_level_check' || rollKind === 'manifester_level_check'
+            ? 'caster_level'
+            : rollKind === 'ability_check'
+              ? 'ability_check'
+              : 'skills';
+  const modifiers: StatModifier[] = matchedEffects.map((eff, idx) => ({
+    targetStat: targetStatForRollKind,
+    value: eff.declaredRollBonus!.bonusValue,
+    bonusType: eff.declaredRollBonus!.bonusType as BonusType,
+    sourceId: `declared:${eff.effectId}:${idx}`,
+    sourcePath: eff.sourcePath ?? `status:${eff.effectId}`,
+    origin: 'su'
+  }));
+  const netBonus = resolveTypedModifiers(modifiers);
+  const firstType = matchedEffects[0]!.declaredRollBonus!.bonusType as BonusType;
+  const sourceNames = matchedEffects.map((e) => e.displayName ?? e.effectId.replace(/_/g, ' '));
+  const actorName = resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`);
+  const sign = netBonus >= 0 ? `+${netBonus}` : `${netBonus}`;
+  nextState = addMessage(
+    nextState,
+    `${sourceNames.join(', ')}: ${actorName} expends armed declared bonus (${sign} ${firstType}) on ${rollKind.replace(/_/g, ' ')}.`,
+    MessageLogCategory.System
+  );
+
+  return {
+    state: nextState,
+    bonusValue: netBonus,
+    bonusType: firstType,
+    consumedCount: matchedEffects.length,
+    sourceNames
+  };
+}
+
+interface RerollPoolCandidate {
+  readonly poolId: string;
+  readonly featureName: string;
+  readonly action: Extract<DnD35PoolActionDescriptor, { readonly kind: 'roll_reroll' }>;
+}
+
+function collectEligibleRollRerollCandidates(
+  state: GameState,
+  entityId: EntityId,
+  sysContent: DnD35SystemContent
+): ReadonlyArray<RerollPoolCandidate> {
+  const poolComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const pools = poolComp?.pools;
+  if (!pools) return [];
+
+  const dndData = getDnD35EntityData(state, entityId);
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+  const results: RerollPoolCandidate[] = [];
+  const seenPoolIds = new Set<string>();
+
+  const tryPush = (poolId: string, featureName: string, action: DnD35PoolActionDescriptor | undefined): void => {
+    if (!action || action.kind !== 'roll_reroll') return;
+    if (seenPoolIds.has(poolId)) return;
+    const entry = pools[poolId];
+    const hasCharges = entry?.unlimitedUses === true || (entry?.current ?? 0) >= action.costPerUse;
+    if (!hasCharges) return;
+    seenPoolIds.add(poolId);
+    results.push({ poolId, featureName, action });
+  };
+
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes[track.trackId];
+    if (!cls) continue;
+    for (const detail of Object.values(cls.featureDetails ?? {})) {
+      const rp = detail.resourcePool;
+      if (!rp?.poolAction) continue;
+      if (suppressedIds.includes(detail.id) || suppressedIds.includes(rp.poolId)) continue;
+      if (!(dndData.activeClassFeatures ?? []).includes(detail.id)) continue;
+      tryPush(rp.poolId, detail.name, rp.poolAction);
+    }
+  }
+
+  for (const domId of dndData.domains ?? []) {
+    if (dndData.tradedDomainPowers?.includes(domId) || suppressedIds.includes(domId)) continue;
+    const dom = sysContent.domains[domId];
+    const rp = dom?.resourcePool ?? dom?.grantedPowerBundle?.resourcePool;
+    if (!dom || !rp?.poolAction) continue;
+    if (suppressedIds.includes(rp.poolId)) continue;
+    tryPush(rp.poolId, dom.name, rp.poolAction);
+  }
+
+  for (const rawFeatId of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    if (suppressedIds.includes(rawFeatId) || suppressedIds.includes(baseFeatId)) continue;
+    const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
+    if (!featDef) continue;
+    if (featDef.invariantProfile && suppressedIds.includes(featDef.invariantProfile.trackId)) continue;
+    const rp = featDef.effectBundle?.resourcePool;
+    if (!rp?.poolAction || suppressedIds.includes(rp.poolId)) continue;
+    tryPush(rp.poolId, featDef.name, rp.poolAction);
+  }
+
+  if (dndData.raceId) {
+    const race = sysContent.races?.[dndData.raceId];
+    if (race) {
+      for (const tb of race.traitBundles ?? []) {
+        if (suppressedIds.includes(tb.bundleId)) continue;
+        const rp = tb.resourcePool;
+        if (!rp?.poolAction || suppressedIds.includes(rp.poolId)) continue;
+        tryPush(rp.poolId, tb.name, rp.poolAction);
+      }
+      const tiers = race.rhdProgression?.tiers ?? [];
+      const curTier = dndData.ageCategoryId ? tiers.find((t) => t.tierId === dndData.ageCategoryId) : undefined;
+      if (curTier) {
+        for (const t of tiers) {
+          if (t.tierIndex > curTier.tierIndex) continue;
+          for (const ub of t.unlockedBundles ?? []) {
+            if (suppressedIds.includes(ub.bundleId)) continue;
+            const rp = ub.resourcePool;
+            if (!rp?.poolAction || suppressedIds.includes(rp.poolId)) continue;
+            tryPush(rp.poolId, ub.name, rp.poolAction);
+          }
+        }
+      }
+    }
+  }
+
+  for (const tplId of dndData.appliedTemplateIds ?? []) {
+    if (suppressedIds.includes(tplId)) continue;
+    const tpl = sysContent.templates?.[tplId];
+    if (!tpl) continue;
+    if (tpl.invariantProfile && suppressedIds.includes(tpl.invariantProfile.trackId)) continue;
+    for (const sq of tpl.specialQualityBundles ?? []) {
+      if (suppressedIds.includes(sq.bundleId)) continue;
+      const rp = sq.resourcePool;
+      if (!rp?.poolAction || suppressedIds.includes(rp.poolId)) continue;
+      tryPush(rp.poolId, sq.name, rp.poolAction);
+    }
+  }
+
+  const equipComp = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (equipComp) {
+    const itemsReg = getDnD35ItemsRegistry(state.campaign);
+    for (const slot of equipComp.slots) {
+      if (slot.equippedItem === null) continue;
+      const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+      if (!itemComp) continue;
+      const rawDef = itemsReg[itemComp.itemId] as DnD35ItemDefinition | undefined;
+      if (!rawDef) continue;
+      const effDef = resolveEffectiveItemDefinition(rawDef, itemsReg, itemComp);
+      const rp = effDef.effectBundle?.resourcePool;
+      if (rp?.poolAction && !suppressedIds.includes(rp.poolId)) {
+        tryPush(rp.poolId, effDef.name, rp.poolAction);
+      }
+    }
+  }
+
+  return results;
+}
+
+function matchesRerollTriggerCondition(
+  action: Extract<DnD35PoolActionDescriptor, { readonly kind: 'roll_reroll' }>,
+  req: RollRerollRequest
+): boolean {
+  const tc = action.triggerCondition;
+  if (tc.onFailureOnly && req.succeeded === true) {
+    return false;
+  }
+  if (tc.belowExpectedAverage === true) {
+    if (req.expectedAverage !== undefined) {
+      if (req.initialTotal >= req.expectedAverage) {
+        return false;
+      }
+    } else if (req.succeeded === true) {
+      return false;
+    }
+  }
+  if (tc.naturalRollMax !== undefined && req.initialNaturalRoll > tc.naturalRollMax) {
+    return false;
+  }
+  if (tc.naturalRollMin !== undefined && req.initialNaturalRoll < tc.naturalRollMin) {
+    return false;
+  }
+  if (tc.saveTypes && tc.saveTypes.length > 0 && req.rollKind === 'save') {
+    if (!req.saveType || !tc.saveTypes.includes(req.saveType)) {
+      return false;
+    }
+  }
+  if (tc.effectTagsAny && tc.effectTagsAny.length > 0) {
+    const rollTags = req.effectTags ?? [];
+    if (!tc.effectTagsAny.some((t) => rollTags.includes(t))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Universal SPOC for executing any declarative `roll_reroll` intervention (e.g., *Zealous Surge*,
+ * *Good Fortune*, *Protected Destiny*, *Psychic Luck*). Enforces single-reroll anti-recursion,
+ * checks immediate/swift action economy if `actionCost` is `'immediate'` or `'swift'`,
+ * consumes `costPerUse` charges, and evaluates `accept_second | take_higher | take_lower`.
+ */
+export function tryExecuteDeclarativeRollReroll(req: RollRerollRequest): RollRerollResult {
+  const initialSucceeded = req.succeeded ?? false;
+  if (req.allowReroll === false) {
+    return {
+      state: req.state,
+      rerolled: false,
+      naturalRoll: req.initialNaturalRoll,
+      total: req.initialTotal,
+      succeeded: initialSucceeded
+    };
+  }
+
+  const sysContent = getDnD35SystemContent(req.state.campaign);
+  if (!sysContent) {
+    return {
+      state: req.state,
+      rerolled: false,
+      naturalRoll: req.initialNaturalRoll,
+      total: req.initialTotal,
+      succeeded: initialSucceeded
+    };
+  }
+
+  const candidates = collectEligibleRollRerollCandidates(req.state, req.entityId, sysContent);
+  for (const candidate of candidates) {
+    const { action } = candidate;
+    if (!action.eligibleRollKinds.includes(req.rollKind)) continue;
+    if (!matchesRerollTriggerCondition(action, req)) continue;
+
+    let runningState = req.state;
+    if (action.actionCost === 'immediate' || action.actionCost === 'swift') {
+      const dndData = getDnD35EntityData(runningState, req.entityId);
+      const isTurnBasedActive = runningState.engineMode === EngineMode.TurnBased || dndData.actionBudget !== undefined;
+      if (isTurnBasedActive) {
+        const budget = dndData.actionBudget ?? createRoundActionBudget({ dexModifier: 0 });
+        const isOnTurn = action.actionCost === 'swift' ? true : runningState.activeTurnEntityId === req.entityId;
+        const immRes = useImmediateAction(budget, isOnTurn);
+        if (!immRes.allowed) {
+          continue;
+        }
+        runningState = setDnD35EntityData(runningState, req.entityId, { ...dndData, actionBudget: immRes.budget });
+      }
+    }
+
+    const poolEntry = (
+      getComponent(runningState, req.entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined
+    )?.pools[candidate.poolId];
+    if (poolEntry?.unlimitedUses !== true) {
+      const consumed = consumeResourcePool(runningState, req.entityId, candidate.poolId, action.costPerUse);
+      if (!consumed.allowed) continue;
+      runningState = consumed.state;
+    }
+
+    const rerollOutcome = req.rerollFn(action.bonusDelta);
+    let chosen = rerollOutcome;
+    if (action.resolutionMode === 'take_higher') {
+      chosen =
+        rerollOutcome.total >= req.initialTotal
+          ? rerollOutcome
+          : {
+              naturalRoll: req.initialNaturalRoll,
+              total: req.initialTotal,
+              succeeded: initialSucceeded
+            };
+    } else if (action.resolutionMode === 'take_lower') {
+      chosen =
+        rerollOutcome.total <= req.initialTotal
+          ? rerollOutcome
+          : {
+              naturalRoll: req.initialNaturalRoll,
+              total: req.initialTotal,
+              succeeded: initialSucceeded
+            };
+    }
+
+    const finalSucceeded = chosen.succeeded ?? initialSucceeded;
+    const displayLabel = action.label ?? candidate.featureName;
+    const rollDesc = req.rollLabel ?? req.rollKind.replace(/_/g, ' ');
+    const deltaNote =
+      action.bonusDelta !== 0
+        ? ` (${action.bonusDelta > 0 ? `+${action.bonusDelta}` : action.bonusDelta} ${action.bonusType})`
+        : '';
+    const outcomeNote =
+      req.succeeded !== undefined || chosen.succeeded !== undefined
+        ? finalSucceeded
+          ? ' -> SUCCESS!'
+          : ' -> FAILED'
+        : '';
+    runningState = addMessage(
+      runningState,
+      `${displayLabel}: Rerolled ${rollDesc}${deltaNote} (${req.initialTotal} -> ${rerollOutcome.total}, kept ${chosen.total})${outcomeNote}`,
+      finalSucceeded ? MessageLogCategory.CombatHit : MessageLogCategory.CombatMiss
+    );
+
+    return {
+      state: runningState,
+      rerolled: true,
+      naturalRoll: chosen.naturalRoll,
+      total: chosen.total,
+      succeeded: finalSucceeded,
+      rerolledByFeatureName: displayLabel,
+      poolId: candidate.poolId
+    };
+  }
+
+  return {
+    state: req.state,
+    rerolled: false,
+    naturalRoll: req.initialNaturalRoll,
+    total: req.initialTotal,
+    succeeded: initialSucceeded
+  };
+}

@@ -8,6 +8,7 @@ import {
   type DamageComponent,
   type FighterComponent,
   type InteractionChain,
+  type StatusEffectsComponent,
   type StructuralComponent
 } from '../../../types/components.types.ts';
 import { GameEventType } from '../../../types/events.types.ts';
@@ -29,7 +30,12 @@ import {
 } from '../constants/protocol_keys.constants.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import { onActorDamagedConcentrationCheck } from '../magic/concentration_lifecycle.ts';
-import { getDnD35EntityData, resolveDamageTypeFromTags, setDnD35EntityData } from '../srd_registry.ts';
+import {
+  getDnD35EntityData,
+  resolveDamageTypeFromTags,
+  resolveDnD35eRulesetOptions,
+  setDnD35EntityData
+} from '../srd_registry.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 
 /**
@@ -74,6 +80,11 @@ export function processDnD35eDamage(state: GameState): GameState {
 
     const defenderDag = evaluateDnD35eEntityDAG(nextState, entityId);
     const defenderData = defenderDag?.dndData ?? getDnD35EntityData(nextState, entityId);
+    const energyResistanceCap = resolveDnD35eRulesetOptions(nextState.campaign).energyResistanceCap;
+    const initialStatusComp = getComponent(nextState, entityId, ComponentType.StatusEffects) as
+      StatusEffectsComponent | undefined;
+    let updatedActiveEffects = initialStatusComp ? [...initialStatusComp.activeEffects] : undefined;
+    let absorptionModified = false;
     const halvesWeaponDamage =
       defenderDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.HalvesWeaponDamage && r.value === true) ??
       false;
@@ -101,20 +112,69 @@ export function processDnD35eDamage(state: GameState): GameState {
       const effectiveRawDamage =
         halvesWeaponDamage && isPhysicalAttack ? dndFloor(preHalvedDamage / 2) : preHalvedDamage;
       const effectiveDefenderDr = resolveEffectiveDamageReduction(defenderData);
+      const itemCapForElem = defenderDag?.equippedItemEnergyAbsorption?.[dmgType] ?? 0;
+      const itemAbsEffectId = `item_energy_absorption:${dmgType}`;
+      if (itemCapForElem > 0 && !(updatedActiveEffects ?? []).some((e) => e.effectId === itemAbsEffectId)) {
+        updatedActiveEffects = [
+          ...(updatedActiveEffects ?? []),
+          {
+            effectId: itemAbsEffectId,
+            duration: 1,
+            isPermanent: true,
+            sourceEntityId: entityId,
+            displayName: `Item ${dmgType} absorption`,
+            polarity: 'buff',
+            energyAbsorptionRemaining: { [dmgType]: itemCapForElem }
+          }
+        ];
+        absorptionModified = true;
+      }
+      const absorptionAvailable = (updatedActiveEffects ?? []).reduce((sum, eff) => {
+        if (eff.duration <= 0 && eff.isPermanent !== true) return sum;
+        return sum + (eff.energyAbsorptionRemaining?.[dmgType] ?? 0);
+      }, 0);
       const mitigated = mitigateIncomingDamage({
         rawDamage: effectiveRawDamage,
         damageType: dmgType,
         attackBypassTags: inst.tags,
         ...(effectiveDefenderDr !== undefined ? { damageReduction: effectiveDefenderDr } : {}),
         energyResistance: resolveEffectiveEnergyResistance(defenderData),
+        ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
+        ...(absorptionAvailable > 0 ? { energyAbsorptionAvailable: absorptionAvailable } : {}),
         immunities: defenderData.immunities,
         vulnerabilities: defenderData.vulnerabilities
       });
+      if (mitigated.absorptionAbsorbed > 0 && updatedActiveEffects) {
+        let remainingToConsume = mitigated.absorptionAbsorbed;
+        updatedActiveEffects = updatedActiveEffects.map((eff) => {
+          if (remainingToConsume <= 0) return eff;
+          if (eff.duration <= 0 && eff.isPermanent !== true) return eff;
+          const avail = eff.energyAbsorptionRemaining?.[dmgType] ?? 0;
+          if (avail <= 0) return eff;
+          const consumed = Math.min(avail, remainingToConsume);
+          remainingToConsume -= consumed;
+          absorptionModified = true;
+          return {
+            ...eff,
+            energyAbsorptionRemaining: {
+              ...eff.energyAbsorptionRemaining,
+              [dmgType]: avail - consumed
+            }
+          };
+        });
+      }
       bufferableDamage += mitigated.finalDamage;
       if (inst.interaction !== undefined) lastInteraction = inst.interaction;
       const instOriginator =
         inst.interaction !== undefined ? resolveInteractionOriginator(inst.interaction) : inst.sourceEntityId;
       if (instOriginator !== undefined) lastAttackerId = instOriginator;
+    }
+
+    if (absorptionModified && updatedActiveEffects) {
+      nextState = addComponent(nextState, entityId, {
+        type: ComponentType.StatusEffects,
+        activeEffects: updatedActiveEffects
+      });
     }
 
     const bufRes = absorbDamageIntoDelayedBuffer(nextState, entityId, bufferableDamage);

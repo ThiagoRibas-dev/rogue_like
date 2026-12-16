@@ -283,8 +283,10 @@ export function spawnCorpseForSlainEntity(
     return { state };
   }
 
+  const sourceRaceId =
+    typeof rulesetComp?.payload?.['raceId'] === 'string' ? (rulesetComp.payload['raceId'] as string) : undefined;
   const templateComp = getComponent(state, victimId, ComponentType.Template) as TemplateComponent | undefined;
-  const sourceTemplateId = templateComp?.templateId ?? 'unknown_creature';
+  const sourceTemplateId = templateComp?.templateId ?? sourceRaceId ?? 'unknown_creature';
   const creatureName = resolveEntityDisplayName(state, victimId, sourceTemplateId);
 
   const harvestableTags = deriveHarvestableCorpseTags(state, victimId);
@@ -313,8 +315,10 @@ export function spawnCorpseForSlainEntity(
     type: ComponentType.Corpse,
     sourceEntityId: victimId,
     sourceTemplateId,
+    ...(sourceRaceId !== undefined ? { sourceRaceId } : {}),
     creatureName,
     ...(creatureType !== undefined ? { creatureType } : {}),
+    diedAtTurn: nextState.globalTurn,
     decayTurn: preserveFromDecay ? Number.MAX_SAFE_INTEGER : nextState.globalTurn + Math.max(1, effectiveDecayTurns),
     harvestableTags,
     harvestedTags: []

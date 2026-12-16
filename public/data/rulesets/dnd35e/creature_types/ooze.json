@@ -8,6 +8,8 @@
     "refCurve": "poor",
     "willCurve": "poor",
     "skillPointsPerLevel": 2,
+    "advancementCrDivisor": 3,
+    "nonVocalSpeechChannel": "ooze_speech",
     "defaultTraits": [
       "blind",
       "blindsight_60"

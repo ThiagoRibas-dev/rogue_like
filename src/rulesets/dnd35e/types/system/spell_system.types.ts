@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ContentSourceOriginSchema, DnD35DamageTypeSchema } from './base_system.types.ts';
 import {
   DnD35EffectBundleSchema,
+  DnD35InvariantConditionRuleSchema,
   DnD35ModifierTagConditionSchema,
   DnD35SpellStrikeDescriptorSchema,
   DnD35TargetCategorySchema
@@ -214,6 +215,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
             })
           )
           .optional(),
+        mode: z.enum(['resistance', 'absorption']).default('resistance'),
         defaultElement: DnD35DamageTypeSchema.default('fire'),
         allowedElements: z.array(DnD35DamageTypeSchema).default(['fire', 'cold', 'electricity', 'acid', 'sonic'])
       })
@@ -435,7 +437,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     label: z.string().default('Penance'),
     durationDays: z.number().int().positive().default(7),
     completionDeedTags: z.array(z.string()).default([]),
-    watchedRules: z.array(z.string()).default([]),
+    watchedRules: z.array(DnD35InvariantConditionRuleSchema).default([]),
     clearsViolatedTrackIds: z.array(z.string()).default([]),
     atonesAllViolatedTracks: z.boolean().default(true)
   }),

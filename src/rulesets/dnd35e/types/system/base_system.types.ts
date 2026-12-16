@@ -171,10 +171,42 @@ export const NaturalWeaponDescriptorSchema = z.object({
 /** Inferred type for natural weapon descriptors. */
 export type NaturalWeaponDescriptor = z.infer<typeof NaturalWeaponDescriptorSchema>;
 
-/** Zod schema for an explicit Hit Dice advancement entry. */
+/** Zod schema for an explicit Hit Dice advancement entry supporting RAW monster advancement deltas and overrides. */
 export const DnD35AdvancementHdEntrySchema = z.object({
   sizeCategory: SizeCategorySchema,
-  crAdjustment: z.number().nonnegative()
+  crAdjustment: z.number().nonnegative().optional(),
+  crOverride: z.number().nonnegative().optional(),
+  abilityDeltas: z
+    .object({
+      str: z.number().int().optional(),
+      dex: z.number().int().optional(),
+      con: z.number().int().optional(),
+      int: z.number().int().optional(),
+      wis: z.number().int().optional(),
+      cha: z.number().int().optional()
+    })
+    .optional(),
+  naturalArmorDelta: z.number().int().optional(),
+  saveBonuses: z
+    .object({
+      fort: z.number().int().optional(),
+      ref: z.number().int().optional(),
+      will: z.number().int().optional()
+    })
+    .optional(),
+  attackBonusDelta: z.number().int().optional(),
+  reachFt: z.number().int().nonnegative().optional(),
+  footprint: DnD35FootprintDimensionsSchema.optional(),
+  naturalWeaponsOverride: z
+    .array(
+      z.object({
+        id: z.string(),
+        damageDice: z.string(),
+        reachFt: z.number().int().positive().optional()
+      })
+    )
+    .optional(),
+  unlockedBundleIds: z.array(z.string()).optional()
 });
 /** Inferred type for explicit Hit Dice advancement entries. */
 export type DnD35AdvancementHdEntry = z.infer<typeof DnD35AdvancementHdEntrySchema>;
@@ -227,7 +259,8 @@ export const DnD35RulesetOptionsSchema = z.object({
     .enum(['all_su_and_sla', 'evil_only', 'preserve_breath_weapon'])
     .default('all_su_and_sla'),
   psionicsMagicTransparency: z.boolean().default(true),
-  craftingTimeMode: z.enum(['instant_workbench', 'simulated_downtime']).default('instant_workbench')
+  craftingTimeMode: z.enum(['instant_workbench', 'simulated_downtime']).default('instant_workbench'),
+  energyResistanceCap: z.number().int().nonnegative().optional()
 });
 /** Inferred type for campaign-configurable D&D 3.5e ruleset options. */
 export type DnD35RulesetOptions = z.infer<typeof DnD35RulesetOptionsSchema>;

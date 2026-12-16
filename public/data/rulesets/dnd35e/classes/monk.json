@@ -151,7 +151,13 @@
           "poolId": "wholeness_of_body",
           "maxBase": 0,
           "perClassLevel": 2,
-          "refreshCycle": "rest_8h"
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "self_heal",
+            "healFormula": "class_level",
+            "healingSourceKind": "pool"
+          }
         }
       },
       "diamond_soul": {

@@ -1,0 +1,25 @@
+{
+  "purify_spell_like_ability": {
+    "id": "purify_spell_like_ability",
+    "name": "Purify Spell-Like Ability",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "Three times per day, purify a spell-like ability so it deals no damage to good creatures, half damage to neutral creatures, and full damage to evil creatures (+1 effective spell level bump; Book of Exalted Deeds p. 44).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_sla_caster_level",
+      "minCasterLevel": 4
+    },
+    "metaSlaDescriptor": {
+      "id": "purify_spell_like_ability",
+      "usesPerDayPerAbility": 3,
+      "effectiveLevelBump": 1,
+      "maxHalfClCap": true,
+      "alignmentDamageProfile": {
+        "good": { "multiplier": 0 },
+        "neutral": { "multiplier": 0.5 },
+        "evil": { "multiplier": 1 }
+      }
+    }
+  }
+}

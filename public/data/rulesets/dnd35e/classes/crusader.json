@@ -188,7 +188,17 @@
           "refreshCycle": "rest_8h",
           "actionCost": "free",
           "poolAction": {
-            "kind": "failed_save_reroll"
+            "kind": "roll_reroll",
+            "eligibleRollKinds": [
+              "save"
+            ],
+            "triggerCondition": {
+              "onFailureOnly": true
+            },
+            "resolutionMode": "accept_second",
+            "costPerUse": 1,
+            "actionCost": "free",
+            "label": "Zealous Surge"
           }
         }
       },

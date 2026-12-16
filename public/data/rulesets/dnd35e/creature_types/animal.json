@@ -8,6 +8,9 @@
     "refCurve": "good",
     "willCurve": "poor",
     "skillPointsPerLevel": 2,
+    "advancementCrDivisor": 3,
+    "nonVocalSpeechChannel": "animal_speech",
+    "nonVocalEvenWhenIntelligent": true,
     "defaultTraits": [
       "low_light_vision",
       "scent"

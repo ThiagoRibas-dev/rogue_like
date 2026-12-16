@@ -55,6 +55,20 @@
             "no_evil_association",
             "no_dishonorable_or_evil_acts"
           ],
+          "requiredSubordinateAlignments": [
+            "LG"
+          ],
+          "subordinateRoles": [
+            "retainer"
+          ],
+          "subordinateTags": [
+            "cohort",
+            "follower"
+          ],
+          "blocksClassProgressionId": "paladin",
+          "forfeitCompanionTags": [
+            "special_mount"
+          ],
           "suppressCastingClassId": "paladin",
           "suppressFeatureClassId": "paladin",
           "suppressFeatureCategories": [
@@ -127,7 +141,14 @@
           "maxBase": 2,
           "perClassLevel": 2,
           "abilityModStat": "cha",
-          "refreshCycle": "rest_8h"
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "self_heal",
+            "healFormula": "level_times_ability_mod",
+            "abilityId": "cha",
+            "healingSourceKind": "pool"
+          }
         }
       },
       "aura_of_courage": {
@@ -169,9 +190,17 @@
           "maxBase": 3,
           "abilityModStat": "cha",
           "refreshCycle": "rest_8h",
+          "actionCost": "standard",
           "poolTags": [
             "pool:turn_undead_equivalent"
-          ]
+          ],
+          "poolAction": {
+            "kind": "turn_or_rebuke_undead",
+            "mode": "turn",
+            "isGreaterTurning": false,
+            "rangeFt": 60,
+            "levelSourceId": "turn_undead_effective_level"
+          }
         }
       },
       "charging_smite": {

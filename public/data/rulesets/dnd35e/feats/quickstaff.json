@@ -1,0 +1,30 @@
+{
+  "quickstaff": {
+    "id": "quickstaff",
+    "name": "Quickstaff",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "When wielding a quarterstaff and using Combat Expertise for at least a -2 penalty to attack rolls, you gain an additional +2 dodge bonus to Armor Class (Complete Warrior p. 111).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "combat_expertise"
+    },
+    "variableDialAdjustments": [
+      {
+        "id": "quickstaff_combat_expertise_ac",
+        "targetAbilityId": "combat_expertise_dial",
+        "minDialPoints": 2,
+        "activationCondition": {
+          "selfTagsAll": [
+            "wielding:quarterstaff"
+          ]
+        },
+        "extraAcDelta": 2,
+        "extraDamageDelta": 0,
+        "extraAttackDelta": 0,
+        "maxCapBonus": 0
+      }
+    ]
+  }
+}

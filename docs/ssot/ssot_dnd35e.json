@@ -4591,5 +4591,62 @@
     "antiPatterns": [
       "Never subtract spell or crafting XP costs directly from FighterComponent.xp without routing through evaluateAndSpendDnD35eXp."
     ]
+  },
+  "src/rulesets/dnd35e/combat/roll_intervention.ts": {
+    "domain": "D&D 3.5e: Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Universal D&D 3.5e Roll-Intervention SPOC unifying all d20 rerolls (Luck Domain, Protected Destiny, Scoundrel's Luck, Better Lucky than Good), trigger-condition scoping (on_fail_only, on_natural_1_only, any_roll), anti-recursion guards, and declared pre-roll luck bonuses across attack rolls, saving throws, and skill checks.",
+    "canonicalEntryPoints": [
+      "tryExecuteDeclarativeRollReroll",
+      "armDeclaredRollBonusStatus",
+      "consumeArmedDeclaredRollBonus"
+    ],
+    "ownershipBoundary": {
+      "includes": "Declarative reroll eligibility, trigger condition matching, pool charge deduction, anti-recursion enforcement, and armed pre-roll declared luck bonus consumption.",
+      "excludes": "Roll resolution math for attacks (combat_exchange_roll_phase.ts), saving throws (saving_throw_resolver.ts), or skills (skill_verb_helpers.ts)."
+    },
+    "antiPatterns": [
+      "Never implement ad-hoc feat-specific or domain-specific reroll loops outside tryExecuteDeclarativeRollReroll.",
+      "Never omit allowReroll: false when invoking a reroll callback."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/sla_scaling.ts": {
+    "domain": "D&D 3.5e: Magic, Spellbooks & Psionics",
+    "tier": "tier2_cartridge",
+    "responsibility": "Pure D&D 3.5e Spell-Like Ability (SLA) and Meta-SLA (Quicken SLA, Empower SLA, Purify SLA) scaling, effect-ID encoding, caster-level derivation, casting-time normalization, and daily Meta-SLA use budget calculation.",
+    "canonicalEntryPoints": [
+      "collectActorSpellLikeAbilities",
+      "resolveSlaCasterLevel",
+      "collectActorMetaSlaFeats",
+      "validateMetaSlaApplication",
+      "resolveMetaSlaBudgetRemaining",
+      "parseSlaEffectId",
+      "buildSlaEffectId",
+      "normalizeSpellCastingTimeToActionCost",
+      "getSlaCalendarDay"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure SLA inventory projection, CL calculation, Meta-SLA spell-level cap validation, and per-calendar-day Meta-SLA budget math.",
+      "excludes": "Mutating actor state or executing spell effect units (owned by sla_resolver.ts and spell_cast_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode Meta-SLA feat IDs or duplicate SLA caster-level derivation outside sla_scaling.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/sla_resolver.ts": {
+    "domain": "D&D 3.5e: Magic, Spellbooks & Psionics",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SPOC initiating and executing D&D 3.5e monster, racial, and class Spell-Like Abilities (SLAs) with daily pool deduction, Meta-SLA budget consumption, action-cost overrides, and delegation into executeDnD35eSpellCast with component/ASF exemptions.",
+    "canonicalEntryPoints": [
+      "initiateSpellLikeAbilityUse",
+      "executeSpellLikeAbility"
+    ],
+    "ownershipBoundary": {
+      "includes": "SLA targeting/execution entry points, daily SLA charge expenditure, Meta-SLA usage deduction, and SLA spell-cast option forwarding.",
+      "excludes": "Pure SLA/Meta-SLA scaling and validation math (owned by sla_scaling.ts) and core spell unit execution (owned by spell_cast_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never execute SLAs by mutating spell slots or bypassing executeSpellLikeAbility / executeDnD35eSpellCast."
+    ]
   }
 }

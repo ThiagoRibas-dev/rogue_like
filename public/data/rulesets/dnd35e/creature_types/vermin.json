@@ -8,6 +8,9 @@
     "refCurve": "poor",
     "willCurve": "poor",
     "skillPointsPerLevel": 2,
+    "advancementCrDivisor": 3,
+    "nonVocalSpeechChannel": "vermin_speech",
+    "speechMagicFallbackLabel": "Speak with Vermin",
     "defaultTraits": [
       "darkvision_60"
     ],

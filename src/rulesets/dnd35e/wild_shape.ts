@@ -50,8 +50,15 @@ export interface WildShapeFormDefinition {
     Readonly<Record<string, { readonly width: number; readonly height: number } | undefined>> | undefined;
 }
 
-export function isWildShapeFormEligible(druidLevel: number, form: WildShapeFormDefinition): boolean {
+export function isWildShapeFormEligible(
+  druidLevel: number,
+  form: WildShapeFormDefinition,
+  allowedCreatureTypes?: ReadonlyArray<string>
+): boolean {
   if (druidLevel < 5) return false;
+  if (allowedCreatureTypes !== undefined && !allowedCreatureTypes.includes(form.creatureType)) {
+    return false;
+  }
   const s = form.sizeCategory;
   if (form.creatureType === 'animal') {
     if (s === 'small' || s === 'medium') return druidLevel >= 5;
@@ -192,7 +199,8 @@ export function deriveWildShapeFormFromRace(raceDef: DnD35RaceDefinition): WildS
 export function selectBestEligibleWildShapeForm(
   druidLevel: number,
   races: Readonly<Record<string, DnD35RaceDefinition>>,
-  preferredFormId?: string
+  preferredFormId?: string,
+  allowedCreatureTypes?: ReadonlyArray<string>
 ): WildShapeFormDefinition | null {
   const getRaceHd = (r: DnD35RaceDefinition): number =>
     Math.max(1, r.rhdProgression?.baseHdCount || r.racialHitDice?.count || 1);
@@ -202,7 +210,9 @@ export function selectBestEligibleWildShapeForm(
     if (!preferredRace) return null;
     const form = deriveWildShapeFormFromRace(preferredRace);
     if (!form) return null;
-    return getRaceHd(preferredRace) <= druidLevel && isWildShapeFormEligible(druidLevel, form) ? form : null;
+    return getRaceHd(preferredRace) <= druidLevel && isWildShapeFormEligible(druidLevel, form, allowedCreatureTypes)
+      ? form
+      : null;
   }
 
   const eligible: Array<{ readonly form: WildShapeFormDefinition; readonly score: number }> = [];
@@ -210,7 +220,7 @@ export function selectBestEligibleWildShapeForm(
     const form = deriveWildShapeFormFromRace(raceDef);
     if (!form) continue;
     const hd = getRaceHd(raceDef);
-    if (hd > druidLevel || !isWildShapeFormEligible(druidLevel, form)) continue;
+    if (hd > druidLevel || !isWildShapeFormEligible(druidLevel, form, allowedCreatureTypes)) continue;
     const score = hd * 100 + form.physicalScores.str + form.naturalArmorBonus;
     eligible.push({ form, score });
   }
@@ -230,12 +240,13 @@ export function executeWildShapePoolActivation(params: {
   readonly druidLevel: number;
   readonly races: Readonly<Record<string, DnD35RaceDefinition>>;
   readonly label: string;
+  readonly allowedCreatureTypes?: ReadonlyArray<string> | undefined;
   readonly consumeActionAndCharge: (
     s: GameState,
     spendCharge: boolean
   ) => { readonly state: GameState; readonly allowed: boolean };
 }): { readonly state: GameState; readonly success: boolean } {
-  const { state, actorId, druidLevel, races, label, consumeActionAndCharge } = params;
+  const { state, actorId, druidLevel, races, label, allowedCreatureTypes, consumeActionAndCharge } = params;
   const existingOverlay = getComponent(state, actorId, ComponentType.PropertyOverlay) as
     PropertyOverlayComponent | undefined;
   const isReverting = existingOverlay?.source.startsWith('wild_shape:') === true;
@@ -251,7 +262,7 @@ export function executeWildShapePoolActivation(params: {
     };
   }
 
-  const form = selectBestEligibleWildShapeForm(druidLevel, races);
+  const form = selectBestEligibleWildShapeForm(druidLevel, races, undefined, allowedCreatureTypes);
   if (!form) {
     return {
       state: addMessage(

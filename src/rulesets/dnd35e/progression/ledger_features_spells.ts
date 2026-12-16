@@ -1,7 +1,7 @@
 import { isSpellAlignmentAllowedForActor } from '../builder/builder_spells.ts';
 import { collectActorDomainSpellIds } from '../magic/spellbook_slots.ts';
 import { collectClassFeaturesUpToLevel, computeEffectiveClassCastingLevel, getClassLevelRow } from '../progression.ts';
-import { isActivationConditionMet } from '../effect_bundle.ts';
+import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
 import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type {
   DnD35Alignment,
@@ -11,7 +11,7 @@ import type {
   HitDieTrack,
   StatModifier
 } from '../types/dnd35e.types.ts';
-import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { DnD35ClassDefinition, DnD35FeatDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
 /** Flat HP penalty per negative level (-5 HP per PHB p. 308). */
 export const HP_PENALTY_PER_NEGATIVE_LEVEL = 5;
@@ -34,7 +34,10 @@ export function collectActiveClassFeaturesAndPools(
   selectedAcfs: ReadonlyArray<string>,
   classRegistry: Readonly<Record<string, DnD35ClassDefinition>>,
   spentLiteracySkillPoints = false,
-  suppressedBundleIds: ReadonlyArray<string> = []
+  suppressedBundleIds: ReadonlyArray<string> = [],
+  feats: ReadonlyArray<string> = [],
+  featRegistry?: Readonly<Record<string, DnD35FeatDefinition>>,
+  totalHdOverride?: number
 ): AggregatedClassFeaturesAndPools {
   const grantedTags = new Set<string>();
   const hasLiterateClass = tracks.some((t) => {
@@ -90,6 +93,32 @@ export function collectActiveClassFeaturesAndPools(
     }
   }
 
+  if (featRegistry && feats.length > 0) {
+    const totalHd =
+      totalHdOverride ??
+      Math.max(
+        1,
+        tracks.reduce((sum, t) => sum + t.levels, 0)
+      );
+    for (const rawFeatId of feats) {
+      const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+      const featDef = featRegistry[rawFeatId] ?? featRegistry[baseFeatId];
+      const fc = featDef?.scalingPoolContribution;
+      if (!featDef || !fc) continue;
+      if (
+        suppressedBundleIds.includes(rawFeatId) ||
+        suppressedBundleIds.includes(featDef.id) ||
+        suppressedBundleIds.includes(fc.poolId) ||
+        (featDef.invariantProfile && suppressedBundleIds.includes(featDef.invariantProfile.trackId))
+      ) {
+        continue;
+      }
+      const prevVal = scalingPools[fc.poolId] ?? 0;
+      const sumVal = prevVal + Math.max(0, Math.floor(fc.multiplier + fc.offset));
+      scalingPools[fc.poolId] = fc.capByCharacterLevel === true ? Math.min(totalHd, sumVal) : sumVal;
+    }
+  }
+
   return {
     activeFeatureIds,
     scalingPools,
@@ -108,7 +137,8 @@ export function buildActorSpellbooksByClass(
   domains: ReadonlyArray<string>,
   prohibitedSchools: ReadonlyArray<DnD35SpellSchool>,
   sysContent: DnD35SystemContent,
-  alignment?: DnD35Alignment
+  alignment?: DnD35Alignment,
+  deityAlignment?: DnD35Alignment
 ): Readonly<Record<string, DnD35ClassSpellbookState>> {
   const spellbooks: Record<string, DnD35ClassSpellbookState> = {};
 
@@ -148,7 +178,7 @@ export function buildActorSpellbooksByClass(
     if (spellAcquisitionMode === 'prayerbook_full_list') {
       if (maxCastableSpellLevel >= 0) {
         for (const spell of Object.values(sysContent.spells)) {
-          if (!isSpellAlignmentAllowedForActor(spell, classDef.id, alignment).allowed) {
+          if (!isSpellAlignmentAllowedForActor(spell, classDef.id, alignment, { classDef, deityAlignment }).allowed) {
             continue;
           }
           const classLvl = spell.levelByClass[classDef.id];
@@ -164,7 +194,10 @@ export function buildActorSpellbooksByClass(
             maxCastableSpellLevel
           )) {
             const spDef = sysContent.spells[domSpellId];
-            if (!spDef || isSpellAlignmentAllowedForActor(spDef, classDef.id, alignment).allowed) {
+            if (
+              !spDef ||
+              isSpellAlignmentAllowedForActor(spDef, classDef.id, alignment, { classDef, deityAlignment }).allowed
+            ) {
               knownSet.add(domSpellId);
             }
           }

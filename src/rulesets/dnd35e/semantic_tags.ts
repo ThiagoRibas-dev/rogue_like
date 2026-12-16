@@ -130,6 +130,58 @@ export function buildCreatureTypeAndSubtypeModifiers(
 }
 
 /**
+ * Resolves effective dragon/racial age category and numeric rank from `ageCategoryId` on the entity
+ * or any active class feature declaring `ageCategoryProjection` (e.g., Dragon Disciple half-level progression).
+ *
+ * @param dndData Entity data containing tracks, `activeClassFeatures`, and optional `ageCategoryId`.
+ * @param classRegistry Optional loaded class definitions.
+ * @returns Resolved `{ ageCategoryId?, ageCategoryRank? }`.
+ */
+export function resolveActorAgeCategoryProjection(
+  dndData: Pick<DnD35EntityData, 'tracks' | 'activeClassFeatures' | 'ageCategoryId'>,
+  classRegistry?: Readonly<Record<string, DnD35ClassDefinition>>
+): { readonly ageCategoryId?: string | undefined; readonly ageCategoryRank?: number | undefined } {
+  let ageCategoryId = dndData.ageCategoryId;
+  let ageCategoryRank: number | undefined;
+
+  if (classRegistry) {
+    const activeSet = new Set(dndData.activeClassFeatures ?? []);
+    for (const track of dndData.tracks ?? []) {
+      const classDef = classRegistry[track.trackId];
+      if (!classDef) continue;
+      for (const featId of activeSet) {
+        const detail = classDef.featureDetails?.[featId];
+        const proj = detail?.ageCategoryProjection;
+        if (!proj) continue;
+        const rawRank = proj.formula === 'half_class_level' ? Math.floor(track.levels / 2) : track.levels;
+        const effectiveRank = rawRank + (proj.bonusTierOffset ?? 0);
+        if (ageCategoryRank === undefined || effectiveRank > ageCategoryRank) {
+          ageCategoryRank = effectiveRank;
+          const directMatch = proj.rankToAgeCategoryId[String(effectiveRank)];
+          if (directMatch !== undefined) {
+            ageCategoryId = directMatch;
+          } else {
+            const numericKeys = Object.keys(proj.rankToAgeCategoryId)
+              .map((k) => Number(k))
+              .filter((n) => !Number.isNaN(n) && n <= effectiveRank)
+              .sort((a, b) => a - b);
+            const highestKey = numericKeys.length > 0 ? numericKeys[numericKeys.length - 1] : undefined;
+            if (highestKey !== undefined) {
+              ageCategoryId = proj.rankToAgeCategoryId[String(highestKey)];
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    ...(ageCategoryId !== undefined ? { ageCategoryId } : {}),
+    ...(ageCategoryRank !== undefined ? { ageCategoryRank } : {})
+  };
+}
+
+/**
  * Projects semantic creature type, subtype, size, literacy, active class feature, and situational
  * equipment/load tags (`type:<creatureType>`, `subtype:<subtype>`, `size:<sizeCategory>`,
  * `trait:literate`, `trait:illiterate`, `feature:<id>`, `armor:<category>`, `load:<category>`)
@@ -255,6 +307,14 @@ export function projectDnD35ActorSemanticTags(
     } else {
       tags.add(`${DND35E_TAG_PREFIX.Feature}${featId}`);
     }
+  }
+
+  const ageProjection = resolveActorAgeCategoryProjection(dndData, classRegistry);
+  if (ageProjection.ageCategoryId !== undefined) {
+    tags.add(`${DND35E_TAG_PREFIX.AgeCategory}${ageProjection.ageCategoryId}`);
+  }
+  if (ageProjection.ageCategoryRank !== undefined) {
+    tags.add(`${DND35E_TAG_PREFIX.AgeCategoryRank}${ageProjection.ageCategoryRank}`);
   }
 
   const tradedPowers = dndData.tradedDomainPowers ?? [];

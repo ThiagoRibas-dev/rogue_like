@@ -1,5 +1,10 @@
 import { computeAbilityModifier, computeEffectiveAbilityScore, createAbilityScoreState } from './abilities.ts';
 import { hydrateRaceAsArchetype } from './archetype/race_hydrator.ts';
+import {
+  advanceMonsterByHitDice,
+  buildAdvancementEntryModifiers,
+  resolveAdvancementEntryForHitDice
+} from './creature_advancement.ts';
 import { synthesizeDragonFromRaceTier, synthesizeElementalFromRaceTier } from './family_synthesizer.ts';
 import { buildHitDieTrackFromClass } from './progression.ts';
 import {
@@ -7,14 +12,17 @@ import {
   collectActiveGrantedAndVirtualFeats
 } from './progression/ledger_modifiers.ts';
 import { collectActiveClassFeaturesAndPools } from './progression/ledger_features_spells.ts';
-import { evaluateRacialModifiers } from './races.ts';
+import { collectRaceSlaUnlocks, evaluateRacialModifiers } from './races.ts';
 import { buildCreatureTypeAndSubtypeModifiers } from './semantic_tags.ts';
 import type { AbilityScoresRecord, DnD35EntityData, StatModifier } from './types/dnd35e.types.ts';
 import type {
   DnD35Archetype,
   DnD35ClassDefinition,
+  DnD35CreatureTypeEngine,
   DnD35DomainDefinition,
-  DnD35RaceDefinition
+  DnD35FeatDefinition,
+  DnD35RaceDefinition,
+  DnD35SystemContent
 } from './types/dnd35e_system.types.ts';
 
 export * from './archetype/race_hydrator.ts';
@@ -57,7 +65,7 @@ export function hydrateArchetypeData(
   levelOverride?: number,
   systemContent?: Record<string, unknown>
 ): DnD35EntityData {
-  const archetype: DnD35Archetype =
+  let archetype: DnD35Archetype =
     'archetypeId' in archetypeOrRace ? archetypeOrRace : hydrateRaceAsArchetype(systemContent, archetypeOrRace);
 
   const raceDef: DnD35RaceDefinition | undefined =
@@ -92,7 +100,16 @@ export function hydrateArchetypeData(
         ...archetype.tracks.slice(1)
       ];
     } else {
-      const { explicitBab: _b, explicitFort: _f, explicitRef: _r, explicitWill: _w, ...curveTrack } = first;
+      const baseTotalHd = archetype.tracks.reduce((sum, t) => sum + t.levels, 0);
+      if (overriddenLevels > baseTotalHd) {
+        archetype = advanceMonsterByHitDice(
+          archetype,
+          overriddenLevels,
+          systemContent as unknown as DnD35SystemContent | undefined
+        );
+      }
+      const advFirst = archetype.tracks[0]!;
+      const { explicitBab: _b, explicitFort: _f, explicitRef: _r, explicitWill: _w, ...curveTrack } = advFirst;
       tracks = [{ ...curveTrack, levels: overriddenLevels }, ...archetype.tracks.slice(1)];
     }
   }
@@ -133,15 +150,51 @@ export function hydrateArchetypeData(
     tracks.some((t) => t.trackCategory === 'pc' || t.trackCategory === 'npc' || t.trackCategory === 'prestige')
   ) {
     const domainsDict = (systemContent?.['domains'] as Record<string, DnD35DomainDefinition> | undefined) ?? {};
-    const featPoolSummary = collectActiveClassFeaturesAndPools(tracks, [], classesDict);
+    const featsDict = systemContent?.['feats'] as Record<string, DnD35FeatDefinition> | undefined;
+    const featPoolSummary = collectActiveClassFeaturesAndPools(
+      tracks,
+      [],
+      classesDict,
+      false,
+      [],
+      archetype.feats ?? [],
+      featsDict
+    );
     classAndDomainMods = buildClassAndDomainEffectModifiers(tracks, [], [], classesDict, domainsDict);
     grantedFeats = collectActiveGrantedAndVirtualFeats(tracks, [], [], classesDict, domainsDict);
     scalingPools = featPoolSummary.scalingPools;
     activeClassFeatures = featPoolSummary.activeFeatureIds;
   }
 
+  const totalHd = Math.max(
+    1,
+    tracks.reduce((sum, t) => sum + t.levels, 0)
+  );
+  const creatureTypeDef = archetype.creatureType
+    ? (systemContent?.['creatureTypes'] as Record<string, DnD35CreatureTypeEngine> | undefined)?.[
+        archetype.creatureType
+      ]
+    : undefined;
+  const advancementEntry = resolveAdvancementEntryForHitDice(archetype.advancementByHd, totalHd);
+  const candidateBundles = [...(raceDef?.traitBundles ?? []), ...(creatureTypeDef?.traitBundles ?? [])];
+  const advancementMods = buildAdvancementEntryModifiers(
+    advancementEntry,
+    `archetype:${archetype.archetypeId}`,
+    candidateBundles
+  );
+  const spellLikeAbilities = raceDef ? collectRaceSlaUnlocks(raceDef, totalHd) : undefined;
+  const effectiveNaturalWeapons = (archetype.naturalWeapons ?? []).map((nw) => {
+    const ov = advancementEntry?.naturalWeaponsOverride?.find((o) => o.id === nw.id);
+    const nextReach = ov?.reachFt ?? advancementEntry?.reachFt ?? nw.reachFt;
+    return {
+      ...nw,
+      ...(ov !== undefined ? { damageDice: ov.damageDice } : {}),
+      ...(nextReach !== undefined ? { reachFt: nextReach } : {})
+    };
+  });
+
   const mergedFeats = Array.from(new Set([...archetype.feats, ...grantedFeats]));
-  const allStatModifiers = [...providerMods, ...racialMods.statModifiers, ...classAndDomainMods];
+  const allStatModifiers = [...providerMods, ...racialMods.statModifiers, ...advancementMods, ...classAndDomainMods];
 
   return {
     archetypeId: archetype.archetypeId,
@@ -162,6 +215,7 @@ export function hydrateArchetypeData(
     immunities: archetype.immunities,
     vulnerabilities: archetype.vulnerabilities,
     ...(archetype.spellResistance !== undefined ? { spellResistance: archetype.spellResistance } : {}),
+    ...(spellLikeAbilities !== undefined ? { spellLikeAbilities } : {}),
     nonlethalDamage: 0,
     tempHp: 0,
     isStable: true,
@@ -192,7 +246,7 @@ export function hydrateArchetypeData(
         }
       : {}),
     anatomyBodyPlan: archetype.anatomyBodyPlan ?? 'humanoid_biped',
-    naturalWeapons: archetype.naturalWeapons ?? [],
+    naturalWeapons: effectiveNaturalWeapons,
     hasPounce: archetype.hasPounce ?? false,
     singleActionsOnly: archetype.singleActionsOnly ?? false,
     ...(archetype.isCompletelyFillingSpace !== undefined

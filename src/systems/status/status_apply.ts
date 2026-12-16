@@ -134,6 +134,9 @@ export function applyStatusEffect(
     ...(metadata?.dynamicEnergyResistances !== undefined
       ? { dynamicEnergyResistances: metadata.dynamicEnergyResistances }
       : {}),
+    ...(metadata?.energyAbsorptionRemaining !== undefined
+      ? { energyAbsorptionRemaining: metadata.energyAbsorptionRemaining }
+      : {}),
     ...(metadata?.remainingTurnLevels !== undefined ? { remainingTurnLevels: metadata.remainingTurnLevels } : {}),
     ...(metadata?.modalRequiredStanceTag !== undefined
       ? { modalRequiredStanceTag: metadata.modalRequiredStanceTag }
@@ -145,6 +148,7 @@ export function applyStatusEffect(
     ...(metadata?.activeModeId !== undefined ? { activeModeId: metadata.activeModeId } : {}),
     ...(metadata?.grantedBreathModes !== undefined ? { grantedBreathModes: metadata.grantedBreathModes } : {}),
     ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {}),
+    ...(metadata?.declaredRollBonus !== undefined ? { declaredRollBonus: metadata.declaredRollBonus } : {}),
     ...(metadata?.pendingSecondarySave !== undefined ? { pendingSecondarySave: metadata.pendingSecondarySave } : {})
   };
 

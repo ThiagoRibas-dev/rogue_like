@@ -194,6 +194,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     };
   }
 
+  runningState = rollPhase.state;
   const { rollResult, targetAC, targetImmuneToCrits } = rollPhase;
 
   const dmgRes = applyOnHitDamageAndDeclarativeRiders({

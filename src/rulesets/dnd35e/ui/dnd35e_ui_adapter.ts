@@ -10,6 +10,7 @@ import {
   ComponentType,
   type EquipmentComponent,
   type InventoryComponent,
+  type ItemComponent,
   type ResourcePoolComponent,
   type StatusEffectsComponent,
   type TacticalDoctrineComponent
@@ -33,6 +34,7 @@ import { canToggleTwoHandedGrip } from '../equipment_physics.ts';
 import { DND35E_CP_PER_GP, DND35E_DEFAULT_CURRENCY_CONFIG } from '../currency.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { collectActiveSpellStanceOptions } from '../magic/spell_effects.ts';
+import { getDnD35ItemsRegistry } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { buildActorActionPips, buildActorHotbarSlots, buildActorStanceModes } from './dnd35e_ui_hotbar.ts';
 import { buildAnatomicalSlotsFromEquipment, mapEntityItemToUI } from './dnd35e_ui_projection.ts';
@@ -163,6 +165,24 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
     const spellStanceOptions = collectActiveSpellStanceOptions(statusComp, sys ?? undefined);
     const combinedStanceOptions = [...(auraContrib?.stanceGroupOptions ?? []), ...spellStanceOptions];
     const allow2HGrip = state && entityId !== undefined ? canToggleTwoHandedGrip(state, entityId) : false;
+    let stanceSelfTags: string[] | undefined;
+    if (state && entityId !== undefined) {
+      const equipComp = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+      if (equipComp) {
+        stanceSelfTags = [];
+        const itemsReg = getDnD35ItemsRegistry(state.campaign);
+        for (const slot of equipComp.slots) {
+          if (slot.equippedItem === null || slot.suppressed === true) continue;
+          const ic = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+          if (!ic) continue;
+          const def = itemsReg[ic.itemId];
+          if (def?.category === 'weapon') {
+            stanceSelfTags.push(`wielding:${def.id}`);
+            if (def.baseItemId) stanceSelfTags.push(`wielding:${def.baseItemId}`);
+          }
+        }
+      }
+    }
     return {
       activeBank,
       totalBanks: TOTAL_HOTBAR_BANKS,
@@ -174,7 +194,8 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
         sys?.feats,
         combinedStanceOptions,
         sys?.classes,
-        allow2HGrip
+        allow2HGrip,
+        stanceSelfTags
       ),
       slots: buildActorHotbarSlots(dndData, state, entityId, resourcePools),
       actionPips: buildActorActionPips(dndData)

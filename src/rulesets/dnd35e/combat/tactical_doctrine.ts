@@ -1,4 +1,5 @@
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import {
   ComponentType,
   type EquipmentComponent,
@@ -10,7 +11,11 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import type { CreatureSizeCategory } from '../types/dnd35e.types.ts';
-import type { DnD35FeatDefinition, DnD35ItemDefinition } from '../types/dnd35e_system.types.ts';
+import type {
+  DnD35FeatDefinition,
+  DnD35ItemDefinition,
+  DnD35ModifierTagCondition
+} from '../types/dnd35e_system.types.ts';
 import type { AttackRollParams } from './attack_roll.ts';
 
 /** Minimum whole ranks in Tumble required for enhanced defensive fighting (+3 / +6 Dodge AC). */
@@ -20,6 +25,20 @@ const FIXED_CAP_FIVE = 5;
 
 /** Attack roll penalty incurred when executing Monk's Decisive Strike stance (`2`, PHB II p. 51). */
 export const DECISIVE_STRIKE_ATTACK_PENALTY = 2;
+
+/**
+ * Cross-feat adjustment modifier applied to an active Tactical Dial (e.g., *Quickstaff* granting `+2`
+ * extra dodge AC when Combat Expertise uses 2+ points while wielding a quarterstaff).
+ */
+export interface TacticalDialAdjustment {
+  readonly id: string;
+  readonly minDialPoints: number;
+  readonly activationCondition?: DnD35ModifierTagCondition | undefined;
+  readonly extraAcDelta: number;
+  readonly extraDamageDelta: number;
+  readonly extraAttackDelta: number;
+  readonly maxCapBonus: number;
+}
 
 /**
  * Declarative descriptor for a variable doctrine dial (e.g., Power Attack, Combat Expertise).
@@ -34,9 +53,10 @@ export interface TacticalDialDescriptor {
   readonly acDeltaPerPoint: number;
   readonly twoHandedMultiplier?: number | undefined;
   readonly legacyPropertyKey?: 'powerAttackAmount' | 'combatExpertiseAmount' | undefined;
+  readonly adjustments?: ReadonlyArray<TacticalDialAdjustment> | undefined;
 }
 
-/** Canonical fallback doctrine dials for SRD feats. */
+/** Canonical fallback doctrine dials for SRD feats (also mapping legacy component properties). */
 export const CANONICAL_TACTICAL_DIALS: ReadonlyArray<TacticalDialDescriptor> = [
   {
     abilityId: 'power_attack',
@@ -62,14 +82,57 @@ export const CANONICAL_TACTICAL_DIALS: ReadonlyArray<TacticalDialDescriptor> = [
 ];
 
 /**
+ * Resolves the effective dial cap and any triggered flat bonuses from cross-feat `adjustments`
+ * (such as *Quickstaff* adding +2 dodge AC when Combat Expertise >= 2 and `wielding:quarterstaff` is active).
+ */
+export function resolveEffectiveTacticalDialEvaluation(
+  dial: TacticalDialDescriptor,
+  dialValue: number,
+  bab: number,
+  selfTags?: ReadonlyArray<string>
+): {
+  readonly maxCap: number;
+  readonly clampedValue: number;
+  readonly extraAcDelta: number;
+  readonly extraDamageDelta: number;
+  readonly extraAttackDelta: number;
+} {
+  let baseCap = dial.maxCapRule === 'fixed_5' ? Math.min(FIXED_CAP_FIVE, bab) : bab;
+  const activeAdjustments = (dial.adjustments ?? []).filter((adj) =>
+    adj.activationCondition === undefined
+      ? true
+      : selfTags !== undefined && matchesEntityTagCondition(adj.activationCondition, undefined, undefined, selfTags)
+  );
+  for (const adj of activeAdjustments) {
+    baseCap += adj.maxCapBonus;
+  }
+  const clampedValue = dialValue > 0 ? Math.max(dial.min, Math.min(dialValue, baseCap)) : 0;
+  let extraAcDelta = 0;
+  let extraDamageDelta = 0;
+  let extraAttackDelta = 0;
+  if (clampedValue > 0) {
+    for (const adj of activeAdjustments) {
+      if (clampedValue >= adj.minDialPoints) {
+        extraAcDelta += adj.extraAcDelta;
+        extraDamageDelta += adj.extraDamageDelta;
+        extraAttackDelta += adj.extraAttackDelta;
+      }
+    }
+  }
+  return { maxCap: baseCap, clampedValue, extraAcDelta, extraDamageDelta, extraAttackDelta };
+}
+
+/**
  * Extracts active `TacticalDialDescriptor` entries declaratively from an actor's owned feats
  * (`featDef.activatedAbilities[].variableDial` or `featDef.effectBundle.activatedAbilities[].variableDial`),
- * falling back to `CANONICAL_TACTICAL_DIALS` only when no feat registry is provided.
+ * attaching cross-feat `variableDialAdjustments` filtered against `selfTags` when provided,
+ * and falling back to `CANONICAL_TACTICAL_DIALS` only when no feat registry is provided.
  */
 export function extractActorTacticalDials(
   featIds: ReadonlyArray<string>,
   featRegistry: Readonly<Record<string, DnD35FeatDefinition>> | undefined,
-  suppressedBundleIds: ReadonlyArray<string> = []
+  suppressedBundleIds: ReadonlyArray<string> = [],
+  selfTags?: ReadonlyArray<string>
 ): ReadonlyArray<TacticalDialDescriptor> {
   if (!featRegistry) {
     const ownedSet = new Set(featIds.map((f) => (f.includes(':') ? f.split(':')[0]! : f)));
@@ -77,21 +140,64 @@ export function extractActorTacticalDials(
       (d) => ownedSet.has(d.abilityId) && !suppressedBundleIds.includes(d.abilityId)
     );
   }
+
+  const adjustmentsByTargetAbility = new Map<string, TacticalDialAdjustment[]>();
+  for (const rawFeatId of featIds) {
+    const baseFeatId = rawFeatId.includes(':') ? rawFeatId.split(':')[0]! : rawFeatId;
+    const featDef = featRegistry[rawFeatId] ?? featRegistry[baseFeatId];
+    if (!featDef) continue;
+    if (
+      suppressedBundleIds.includes(rawFeatId) ||
+      suppressedBundleIds.includes(featDef.id) ||
+      (featDef.invariantProfile && suppressedBundleIds.includes(featDef.invariantProfile.trackId))
+    ) {
+      continue;
+    }
+    for (const adj of featDef.variableDialAdjustments ?? []) {
+      if (
+        selfTags !== undefined &&
+        adj.activationCondition !== undefined &&
+        !matchesEntityTagCondition(adj.activationCondition, undefined, undefined, selfTags)
+      ) {
+        continue;
+      }
+      const list = adjustmentsByTargetAbility.get(adj.targetAbilityId) ?? [];
+      list.push({
+        id: adj.id,
+        minDialPoints: adj.minDialPoints,
+        ...(adj.activationCondition !== undefined ? { activationCondition: adj.activationCondition } : {}),
+        extraAcDelta: adj.extraAcDelta,
+        extraDamageDelta: adj.extraDamageDelta,
+        extraAttackDelta: adj.extraAttackDelta,
+        maxCapBonus: adj.maxCapBonus
+      });
+      adjustmentsByTargetAbility.set(adj.targetAbilityId, list);
+    }
+  }
+
   const dials: TacticalDialDescriptor[] = [];
 
   for (const rawFeatId of featIds) {
     const baseFeatId = rawFeatId.includes(':') ? rawFeatId.split(':')[0]! : rawFeatId;
     const featDef = featRegistry[rawFeatId] ?? featRegistry[baseFeatId];
     if (!featDef) continue;
-    if (suppressedBundleIds.includes(rawFeatId) || suppressedBundleIds.includes(featDef.id)) continue;
+    if (
+      suppressedBundleIds.includes(rawFeatId) ||
+      suppressedBundleIds.includes(featDef.id) ||
+      (featDef.invariantProfile && suppressedBundleIds.includes(featDef.invariantProfile.trackId))
+    ) {
+      continue;
+    }
 
     const activated = [...(featDef.activatedAbilities ?? []), ...(featDef.effectBundle?.activatedAbilities ?? [])];
 
     for (const act of activated) {
       const vd = act.variableDial;
       if (!vd) continue;
-      const isPowerAttack = featDef.id === 'power_attack';
-      const isCombatExpertise = featDef.id === 'combat_expertise';
+      const canonical = CANONICAL_TACTICAL_DIALS.find((c) => c.abilityId === featDef.id);
+      const twoHandedMultiplier = vd.twoHandedMultiplier ?? canonical?.twoHandedMultiplier;
+      const legacyPropertyKey = canonical?.legacyPropertyKey;
+      const adjustments = adjustmentsByTargetAbility.get(featDef.id) ?? adjustmentsByTargetAbility.get(act.abilityId);
       dials.push({
         abilityId: featDef.id,
         name: featDef.name ?? act.name,
@@ -100,12 +206,9 @@ export function extractActorTacticalDials(
         attackDeltaPerPoint: vd.attackDeltaPerPoint,
         damageDeltaPerPoint: vd.damageDeltaPerPoint,
         acDeltaPerPoint: vd.acDeltaPerPoint,
-        ...(isPowerAttack ? { twoHandedMultiplier: 2 } : {}),
-        ...(isPowerAttack
-          ? { legacyPropertyKey: 'powerAttackAmount' }
-          : isCombatExpertise
-            ? { legacyPropertyKey: 'combatExpertiseAmount' }
-            : {})
+        ...(twoHandedMultiplier !== undefined ? { twoHandedMultiplier } : {}),
+        ...(legacyPropertyKey !== undefined ? { legacyPropertyKey } : {}),
+        ...(adjustments && adjustments.length > 0 ? { adjustments } : {})
       });
     }
   }
@@ -116,14 +219,16 @@ export function extractActorTacticalDials(
 /**
  * Evaluates attack roll and damage/AC adjustments resulting from active tactical doctrines
  * (Power Attack, Combat Expertise, Fighting Defensively, Total Defense), including 5-rank
- * Tumble synergy (`+3` Dodge AC when Fighting Defensively, `+6` Dodge AC in Total Defense).
+ * Tumble synergy (`+3` Dodge AC when Fighting Defensively, `+6` Dodge AC in Total Defense)
+ * and cross-feat `variableDialAdjustments`.
  */
 export function evaluateTacticalDoctrineModifiers(
   doctrine: TacticalDoctrineComponent,
   bab: number,
   handedness: 'light' | 'one_handed' | 'two_handed',
   tumbleRanks = 0,
-  customDials?: ReadonlyArray<TacticalDialDescriptor>
+  customDials?: ReadonlyArray<TacticalDialDescriptor>,
+  selfTags?: ReadonlyArray<string>
 ): {
   readonly attackPenalty: number;
   readonly damageBonus: number;
@@ -158,9 +263,8 @@ export function evaluateTacticalDoctrineModifiers(
     }
 
     if (dialValue > 0) {
-      let maxCap = bab;
-      if (dial.maxCapRule === 'fixed_5') maxCap = Math.min(FIXED_CAP_FIVE, bab);
-      const clamped = Math.max(dial.min, Math.min(dialValue, maxCap));
+      const evaluated = resolveEffectiveTacticalDialEvaluation(dial, dialValue, bab, selfTags);
+      const clamped = evaluated.clampedValue;
       if (clamped > 0) {
         if (dial.attackDeltaPerPoint !== 0) attackPenalty += clamped * Math.abs(dial.attackDeltaPerPoint);
         if (dial.acDeltaPerPoint > 0) dodgeAcBonus += clamped * dial.acDeltaPerPoint;
@@ -171,6 +275,10 @@ export function evaluateTacticalDoctrineModifiers(
             damageBonus += clamped * dial.damageDeltaPerPoint;
           }
         }
+        dodgeAcBonus += evaluated.extraAcDelta;
+        damageBonus += evaluated.extraDamageDelta;
+        if (evaluated.extraAttackDelta < 0) attackPenalty += Math.abs(evaluated.extraAttackDelta);
+        else if (evaluated.extraAttackDelta > 0) attackPenalty -= evaluated.extraAttackDelta;
       }
     }
   }
@@ -202,7 +310,8 @@ export function computeStrikeDoctrineDamageBonus(
   strikeHandedness: AttackRollParams['handedness'],
   isNaturalOrUnarmed: boolean,
   cannotTwoHandStr?: boolean,
-  customDials?: ReadonlyArray<TacticalDialDescriptor>
+  customDials?: ReadonlyArray<TacticalDialDescriptor>,
+  selfTags?: ReadonlyArray<string>
 ): number {
   if (!doctrine) return 0;
   const dials = customDials ?? CANONICAL_TACTICAL_DIALS;
@@ -221,9 +330,8 @@ export function computeStrikeDoctrineDamageBonus(
     }
     if (dialValue <= 0) continue;
 
-    let maxCap = bab;
-    if (dial.maxCapRule === 'fixed_5') maxCap = Math.min(FIXED_CAP_FIVE, bab);
-    const clamped = Math.max(dial.min, Math.min(dialValue, maxCap));
+    const evaluated = resolveEffectiveTacticalDialEvaluation(dial, dialValue, bab, selfTags);
+    const clamped = evaluated.clampedValue;
     if (clamped <= 0) continue;
 
     if (!isNaturalOrUnarmed && (strikeHandedness === 'light' || strikeHandedness === 'off_hand')) {
@@ -237,6 +345,7 @@ export function computeStrikeDoctrineDamageBonus(
     } else {
       totalDmgBonus += clamped * dial.damageDeltaPerPoint;
     }
+    totalDmgBonus += evaluated.extraDamageDelta;
   }
 
   return totalDmgBonus;

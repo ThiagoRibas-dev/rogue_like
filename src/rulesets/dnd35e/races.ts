@@ -4,12 +4,14 @@ import { resolveDragonTierSnapshot } from './families/dragon_tier_effects.ts';
 import { evaluateEffectBundle } from './effect_bundle.ts';
 import type {
   DnD35ActorPsiLikeAbilityEntry,
+  DnD35ActorSpellLikeAbilityEntry,
   DnD35EntityData,
   HitDieTrack,
   StatModifier
 } from './types/dnd35e.types.ts';
 import type {
   DnD35CreatureTypeEngine,
+  DnD35ProgressionTier,
   DnD35RaceDefinition,
   DnD35SubtypeDefinition
 } from './types/dnd35e_system.types.ts';
@@ -284,6 +286,7 @@ export function applyRaceToActorChassis(
     }
   }
   const psiLikeAbilities = plaMap.size > 0 ? Array.from(plaMap.values()) : base.psiLikeAbilities;
+  const spellLikeAbilities = collectRaceSlaUnlocks(race, totalHd, tierSnap?.tier, base.spellLikeAbilities);
 
   // Sensory Profile
   const darkvisionRangeFt = Math.max(
@@ -411,6 +414,7 @@ export function applyRaceToActorChassis(
     ...(tierSpellRes !== undefined ? { spellResistance: tierSpellRes } : {}),
     ...(powerResistance !== undefined ? { powerResistance } : {}),
     ...(psiLikeAbilities !== undefined ? { psiLikeAbilities } : {}),
+    ...(spellLikeAbilities !== undefined ? { spellLikeAbilities } : {}),
     senses,
     movementModes: effectiveMove,
     levelAdjustment: effectiveLa,
@@ -427,4 +431,54 @@ export function applyRaceToActorChassis(
     statModifiers: finalStatModifiers,
     ecl
   };
+}
+
+/**
+ * Collects unlocked Spell-Like Abilities (`race.slaUnlocksByTier`) for the actor's
+ * current Hit Dice or RHD progression tier and merges them with any pre-existing SLAs.
+ *
+ * @param race Race definition holding `slaUnlocksByTier`.
+ * @param totalHd Actor's total Hit Dice.
+ * @param activeTier Optional active RHD tier (e.g., Dragon age category).
+ * @param existingSlas Optional pre-existing SLAs to merge with.
+ * @returns Merged `DnD35ActorSpellLikeAbilityEntry[]`, or `existingSlas` when empty.
+ */
+export function collectRaceSlaUnlocks(
+  race: DnD35RaceDefinition,
+  totalHd: number,
+  activeTier?: Pick<DnD35ProgressionTier, 'tierId' | 'tierIndex'>,
+  existingSlas?: ReadonlyArray<DnD35ActorSpellLikeAbilityEntry>
+): ReadonlyArray<DnD35ActorSpellLikeAbilityEntry> | undefined {
+  const slaMap = new Map<string, DnD35ActorSpellLikeAbilityEntry>();
+  for (const prevSla of existingSlas ?? []) {
+    slaMap.set(prevSla.spellId, prevSla);
+  }
+  for (const [tierKey, grants] of Object.entries(race.slaUnlocksByTier ?? {})) {
+    const numericKey = Number(tierKey);
+    const isNumeric = !Number.isNaN(numericKey);
+    const matches =
+      tierKey === 'all' ||
+      (activeTier !== undefined &&
+        (tierKey === activeTier.tierId || (isNumeric && numericKey <= activeTier.tierIndex))) ||
+      (activeTier === undefined && isNumeric && numericKey <= totalHd);
+    if (!matches) continue;
+    for (const grant of grants) {
+      const prev = slaMap.get(grant.spellId);
+      const resolvedFormula: DnD35ActorSpellLikeAbilityEntry['casterLevelFormula'] =
+        grant.casterLevelFormula ?? (grant.casterLevel !== undefined ? 'fixed' : 'total_hd');
+      slaMap.set(grant.spellId, {
+        spellId: grant.spellId,
+        usesPerDay: Math.max(prev?.usesPerDay ?? 0, grant.usesPerDay),
+        casterLevelFormula: resolvedFormula,
+        ...(grant.casterLevel !== undefined
+          ? { fixedCasterLevel: grant.casterLevel }
+          : prev?.fixedCasterLevel !== undefined
+            ? { fixedCasterLevel: prev.fixedCasterLevel }
+            : {}),
+        scalingAbility: grant.scalingAbility,
+        sourceId: race.id
+      });
+    }
+  }
+  return slaMap.size > 0 ? Array.from(slaMap.values()) : existingSlas;
 }

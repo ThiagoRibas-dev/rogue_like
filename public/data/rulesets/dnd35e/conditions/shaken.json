@@ -8,6 +8,7 @@
     "grantedTags": ["condition:shaken", "condition:fear"],
     "modifiers": [
       { "id": "shaken_attack", "target": "attack", "value": -2, "type": "untyped" },
+      { "id": "shaken_saves", "target": "saves", "value": -2, "type": "untyped" },
       { "id": "shaken_skills", "target": "skills", "value": -2, "type": "untyped" }
     ],
     "ruleOverrides": []

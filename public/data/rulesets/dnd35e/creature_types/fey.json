@@ -8,6 +8,7 @@
     "refCurve": "good",
     "willCurve": "good",
     "skillPointsPerLevel": 6,
+    "advancementCrDivisor": 3,
     "defaultTraits": [
       "low_light_vision"
     ],

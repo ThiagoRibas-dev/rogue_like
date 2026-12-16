@@ -8,6 +8,9 @@
     "refCurve": "poor",
     "willCurve": "good",
     "skillPointsPerLevel": 4,
+    "advancementCrDivisor": 3,
+    "speechMagicFallbackLabel": "Speak with Dead",
+    "requiresDeadCommuneWhenMindless": true,
     "defaultTraits": [
       "darkvision_60"
     ],

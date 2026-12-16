@@ -75,6 +75,8 @@ export function resolveClassOrRacialHdDefinition(
     isNpcClass: false,
     castingMode: 'none',
     castingTradition: 'none',
+    forbidOpposedAlignmentSpells: false,
+    disallowTrueNeutralForNonNeutralDeity: false,
     grantsLiteracy: true,
     proficiencies: {
       weapons: ctEngine?.weaponProficiencies ?? ['natural'],

@@ -16,6 +16,7 @@ import { finalizeStrikeAcfStateUpdates, type resolveSmiteAndChargeContext } from
 import { resolveNaturalWeaponOnHitRiders, resolveOnDropCleaveFollowup } from './combat_exchange_phases.ts';
 import { resolveMeleeHitExaltedAndAuraTriggers } from './invariant_enforcement.ts';
 import { applyPostStrikeRetaliationPhase } from './retaliation_resolver.ts';
+import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from './roll_intervention.ts';
 
 type SmiteAndChargeContext = ReturnType<typeof resolveSmiteAndChargeContext>;
 
@@ -27,6 +28,7 @@ export type StrikeRollPhaseOutcome =
     }
   | {
       readonly hit: true;
+      readonly state: GameState;
       readonly targetAC: number;
       readonly targetImmuneToCrits: boolean;
       readonly rollResult: AttackResolutionResult;
@@ -124,8 +126,14 @@ export function resolveStrikeExchangeRollPhase(params: {
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}swarm`) ||
     isIncorporealWithoutGhostTouch;
 
-  const rollResult = resolveAttackRoll({
-    attackBonus: effectiveAttackBonus + smiteCtx.smiteAttackBonus,
+  const armedBonus = consumeArmedDeclaredRollBonus(runningState, attackerId, 'attack');
+  runningState = armedBonus.state;
+  const effectiveRollAttackBonus = effectiveAttackBonus + smiteCtx.smiteAttackBonus + armedBonus.bonusValue;
+  const hasBlindFight =
+    attackerEval.hasBlindFight || (smiteCtx.rerollIncorporealMissChance && isIncorporealWithoutGhostTouch);
+
+  let rollResult = resolveAttackRoll({
+    attackBonus: effectiveRollAttackBonus,
     targetAC,
     weaponDice: strike.weaponDice,
     strModifier: 0,
@@ -135,8 +143,7 @@ export function resolveStrikeExchangeRollPhase(params: {
     critThreatMin: strike.critThreatMin,
     critMultiplier: strike.critMultiplier,
     targetImmuneToCrits,
-    hasBlindFight:
-      attackerEval.hasBlindFight || (smiteCtx.rerollIncorporealMissChance && isIncorporealWithoutGhostTouch),
+    hasBlindFight,
     ...(defenderEval.dagResult.fortificationPercent !== undefined
       ? { fortificationPercent: defenderEval.dagResult.fortificationPercent }
       : {}),
@@ -144,11 +151,56 @@ export function resolveStrikeExchangeRollPhase(params: {
     ...(forcedAttackRoll !== undefined ? { forcedAttackRoll } : {})
   });
 
+  if (!rollResult.missedDueToConcealment) {
+    let rerolledOutcome: AttackResolutionResult | undefined;
+    const rerollRes = tryExecuteDeclarativeRollReroll({
+      state: runningState,
+      entityId: attackerId,
+      rollKind: 'attack',
+      initialNaturalRoll: rollResult.naturalAttackRoll,
+      initialTotal: rollResult.totalAttackRoll,
+      succeeded: rollResult.hit,
+      rollLabel: strikeLabel,
+      rerollFn: (bonusDelta) => {
+        const retry = resolveAttackRoll({
+          attackBonus: effectiveRollAttackBonus + bonusDelta,
+          targetAC,
+          weaponDice: strike.weaponDice,
+          strModifier: 0,
+          handedness: 'one_handed',
+          flatDamageBonus:
+            strike.strDamageBonus + strike.doctrineDamageBonus + strike.flatDamageBonus + smiteCtx.smiteDamageBonus,
+          critThreatMin: strike.critThreatMin,
+          critMultiplier: strike.critMultiplier,
+          targetImmuneToCrits,
+          hasBlindFight,
+          ...(defenderEval.dagResult.fortificationPercent !== undefined
+            ? { fortificationPercent: defenderEval.dagResult.fortificationPercent }
+            : {})
+        });
+        rerolledOutcome = retry;
+        return {
+          naturalRoll: retry.naturalAttackRoll,
+          total: retry.totalAttackRoll,
+          succeeded: retry.hit
+        };
+      }
+    });
+    runningState = rerollRes.state;
+    if (
+      rerollRes.rerolled &&
+      rerolledOutcome &&
+      (rerollRes.total !== rollResult.totalAttackRoll || rerollRes.naturalRoll !== rollResult.naturalAttackRoll)
+    ) {
+      rollResult = rerolledOutcome;
+    }
+  }
+
   if (!rollResult.hit) {
     const missReason = rollResult.missedDueToConcealment ? ' (Missed due to Concealment!)' : '';
     runningState = addMessage(
       runningState,
-      `[d20: ${rollResult.naturalAttackRoll} + ${effectiveAttackBonus + smiteCtx.smiteAttackBonus} = ${rollResult.totalAttackRoll} vs AC ${targetAC}] ${strikeLabel} misses${missReason}!`,
+      `[d20: ${rollResult.naturalAttackRoll} + ${effectiveRollAttackBonus} = ${rollResult.totalAttackRoll} vs AC ${targetAC}] ${strikeLabel} misses${missReason}!`,
       MessageLogCategory.CombatMiss
     );
     runningState = finalizeStrikeAcfStateUpdates({
@@ -163,7 +215,7 @@ export function resolveStrikeExchangeRollPhase(params: {
     return { hit: false, state: runningState };
   }
 
-  return { hit: true, targetAC, targetImmuneToCrits, rollResult };
+  return { hit: true, state: runningState, targetAC, targetImmuneToCrits, rollResult };
 }
 
 /**

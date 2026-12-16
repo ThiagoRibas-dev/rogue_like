@@ -20,6 +20,8 @@
     "castingTradition": "divine",
     "spellAcquisitionMode": "prayerbook_full_list",
     "castingKeyAbility": "wis",
+    "forbidOpposedAlignmentSpells": true,
+    "disallowTrueNeutralForNonNeutralDeity": true,
     "proficiencies": {
       "weapons": [
         "simple"
@@ -49,6 +51,7 @@
           ],
           "suppressCastingClassId": "cleric",
           "suppressFeatureClassId": "cleric",
+          "blocksClassProgressionId": "cleric",
           "suppressFeatureCategories": [
             "ex",
             "su",
@@ -114,8 +117,10 @@
           "actionCost": "standard",
           "poolAction": {
             "kind": "turn_or_rebuke_undead",
+            "mode": "by_alignment",
             "isGreaterTurning": false,
-            "rangeFt": 60
+            "rangeFt": 60,
+            "levelSourceId": "turn_undead_effective_level"
           }
         }
       },

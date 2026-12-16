@@ -7,7 +7,11 @@ import {
 } from '../constants/world_clock.constants.ts';
 import { invalidateDerivedWorldCaches } from '../core/cache_invalidation.ts';
 import { addComponent, getComponent, isPlayerEntity, queryEntities, removeComponent } from '../core/ecs/ecs_core.ts';
-import { refreshActorAndEquipmentResourcePools, tickControllerLinksAndOverlays } from '../core/ecs/ecs_lifecycle.ts';
+import {
+  computeCalendarDayFromState,
+  refreshActorAndEquipmentResourcePools,
+  tickControllerLinksAndOverlays
+} from '../core/ecs/ecs_lifecycle.ts';
 import { resolveSimulationCadenceConfig, type ResolvedSimulationCadenceConfig } from '../core/simulation_cadence.ts';
 import {
   ComponentType,
@@ -303,12 +307,17 @@ function refreshResourcePoolsForBulkElapsedTurns(
   const prevHours = (Math.max(0, prevTurn) * secondsPerGlobalTurn) / secondsPerHour;
   const nextHours = (Math.max(0, nextTurn) * secondsPerGlobalTurn) / secondsPerHour;
   const crossedRest = Math.floor(nextHours / LONG_REST_REFRESH_HOURS) > Math.floor(prevHours / LONG_REST_REFRESH_HOURS);
-  const crossedDay = Math.floor(nextHours / DAILY_REFRESH_HOURS) > Math.floor(prevHours / DAILY_REFRESH_HOURS);
+  const crossedDay =
+    Math.floor(nextHours / DAILY_REFRESH_HOURS) > Math.floor(prevHours / DAILY_REFRESH_HOURS) ||
+    computeCalendarDayFromState(state) > computeCalendarDayFromState({ ...state, globalTurn: prevTurn });
   if (!crossedRest && !crossedDay) return state;
 
   const cycles: ResourceRefreshCycle[] = [];
   if (crossedRest || crossedDay) {
     cycles.push('short_rest', 'rest_8h');
+  }
+  if (crossedDay) {
+    cycles.push('daily');
   }
 
   let nextState = state;

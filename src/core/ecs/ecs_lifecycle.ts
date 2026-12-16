@@ -1,5 +1,12 @@
 import { formatActorResourcePoolKey, formatItemResourcePoolKey } from '../../constants/protocol_keys.constants.ts';
 import {
+  DEFAULT_CLOCK_START_HOUR,
+  DEFAULT_HOURS_PER_DAY,
+  DEFAULT_SECONDS_PER_TURN,
+  MINUTES_PER_HOUR,
+  SECONDS_PER_MINUTE
+} from '../../constants/world_clock.constants.ts';
+import {
   ComponentType,
   type ControllerLinkComponent,
   type EquipmentComponent,
@@ -12,6 +19,18 @@ import {
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { addComponent, getComponent, removeComponent, removeEntity } from './ecs_core.ts';
+
+/** Computes the 1-based calendar day index from `GameState.globalTurn` and campaign `worldClock` settings. */
+export function computeCalendarDayFromState(state: Readonly<GameState>): number {
+  const clockCfg = state.campaign?.rules?.worldClock;
+  const startHour = clockCfg?.startHour ?? DEFAULT_CLOCK_START_HOUR;
+  const hoursPerDay = clockCfg?.hoursPerDay ?? DEFAULT_HOURS_PER_DAY;
+  const secondsPerTurn = clockCfg?.secondsPerGlobalTurn ?? DEFAULT_SECONDS_PER_TURN;
+  const startOffsetSeconds = startHour * MINUTES_PER_HOUR * SECONDS_PER_MINUTE;
+  const totalSeconds = startOffsetSeconds + Math.max(0, state.globalTurn || 0) * secondsPerTurn;
+  const secondsPerDay = Math.max(1, hoursPerDay * MINUTES_PER_HOUR * SECONDS_PER_MINUTE);
+  return Math.floor(totalSeconds / secondsPerDay) + 1;
+}
 
 /**
  * Restores any equipment slots marked `suppressed: true` on `entityId` (for example after an
@@ -198,27 +217,59 @@ export function consumeResourcePool(
 
 /**
  * Refreshes all resource pools on an entity matching the specified refresh cycle.
+ * `'daily'` pools refresh strictly once per calendar-day rollover (`currentDay > lastRefreshedDay`)
+ * rather than on every `'rest_8h'` cycle.
  *
  * @param state Current GameState.
  * @param entityId Target entity ID.
- * @param cycle Refresh cycle trigger ('round' | 'encounter' | 'short_rest' | 'rest_8h' | 'on_level_up').
+ * @param cycle Refresh cycle trigger ('round' | 'encounter' | 'short_rest' | 'rest_8h' | 'daily' | 'on_level_up').
+ * @param currentDayOverride Optional pre-computed 1-based world clock day from `readWorldClock(state).day`.
  * @returns Updated GameState.
  */
-export function refreshResourcePools(state: GameState, entityId: EntityId, cycle: ResourceRefreshCycle): GameState {
+export function refreshResourcePools(
+  state: GameState,
+  entityId: EntityId,
+  cycle: ResourceRefreshCycle,
+  currentDayOverride?: number
+): GameState {
   const poolComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
   if (!poolComp) return state;
 
+  const currentDay = currentDayOverride ?? computeCalendarDayFromState(state);
   const nextPools: Record<string, ResourcePoolEntry> = {};
   let changed = false;
 
   for (const [poolId, entry] of Object.entries(poolComp.pools)) {
-    const isLevelOnlyPool = entry.refreshCycle === 'on_level_up';
-    const matchesCycle = isLevelOnlyPool
-      ? cycle === 'on_level_up'
-      : entry.refreshCycle === cycle ||
-        cycle === 'rest_8h' ||
-        (cycle === 'short_rest' && (entry.refreshCycle === 'encounter' || entry.refreshCycle === 'round')) ||
-        (cycle === 'encounter' && entry.refreshCycle === 'round');
+    if (entry.refreshCycle === 'on_level_up') {
+      if (cycle === 'on_level_up' && entry.current !== entry.max) {
+        nextPools[poolId] = { ...entry, current: entry.max };
+        changed = true;
+      } else {
+        nextPools[poolId] = entry;
+      }
+      continue;
+    }
+
+    if (entry.refreshCycle === 'daily') {
+      const canAdvanceDay = entry.lastRefreshedDay === undefined || currentDay > entry.lastRefreshedDay;
+      if (cycle === 'daily' && canAdvanceDay) {
+        if (entry.current !== entry.max || entry.lastRefreshedDay !== currentDay) {
+          nextPools[poolId] = { ...entry, current: entry.max, lastRefreshedDay: currentDay };
+          changed = true;
+        } else {
+          nextPools[poolId] = entry;
+        }
+      } else {
+        nextPools[poolId] = entry;
+      }
+      continue;
+    }
+
+    const matchesCycle =
+      entry.refreshCycle === cycle ||
+      cycle === 'rest_8h' ||
+      (cycle === 'short_rest' && (entry.refreshCycle === 'encounter' || entry.refreshCycle === 'round')) ||
+      (cycle === 'encounter' && entry.refreshCycle === 'round');
     if (matchesCycle && entry.current !== entry.max) {
       nextPools[poolId] = { ...entry, current: entry.max };
       changed = true;
@@ -241,14 +292,16 @@ export function refreshResourcePools(state: GameState, entityId: EntityId, cycle
  * @param state Current GameState.
  * @param entityId Target actor entity ID.
  * @param cycle Refresh cycle trigger.
+ * @param currentDayOverride Optional pre-computed 1-based world clock day.
  * @returns Updated GameState.
  */
 export function refreshActorAndEquipmentResourcePools(
   state: GameState,
   entityId: EntityId,
-  cycle: ResourceRefreshCycle
+  cycle: ResourceRefreshCycle,
+  currentDayOverride?: number
 ): GameState {
-  let nextState = refreshResourcePools(state, entityId, cycle);
+  let nextState = refreshResourcePools(state, entityId, cycle, currentDayOverride);
 
   const visitedItems = new Set<EntityId>();
   const inventory = getComponent(nextState, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
@@ -263,7 +316,7 @@ export function refreshActorAndEquipmentResourcePools(
   }
 
   for (const itemEntityId of visitedItems) {
-    nextState = refreshResourcePools(nextState, itemEntityId, cycle);
+    nextState = refreshResourcePools(nextState, itemEntityId, cycle, currentDayOverride);
   }
 
   return nextState;

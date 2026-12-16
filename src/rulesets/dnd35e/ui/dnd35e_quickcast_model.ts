@@ -21,7 +21,7 @@ import {
   computeBreathAbilityDamageCount,
   resolveBreathWeaponSaveDc
 } from '../combat/breath_weapon_resolver.ts';
-import { DND35E_INCARNUM_KEY, DND35E_PSIONICS_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_INCARNUM_KEY, DND35E_PSIONICS_KEY, DND35E_SLA_KEY } from '../constants/protocol_keys.constants.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
   resolveActorBreathWeaponModes,
@@ -36,6 +36,16 @@ import {
   resolveSoulmeldTeleportProfile
 } from '../magic/incarnum.ts';
 import { resolvePsionicPowerScale } from '../magic/psionics_scaling.ts';
+import {
+  buildSlaEffectId,
+  collectActorMetaSlaFeats,
+  collectActorSpellLikeAbilities,
+  getSlaCalendarDay,
+  normalizeSpellCastingTimeToActionCost,
+  resolveMetaSlaBudgetRemaining,
+  resolveSlaCasterLevel,
+  validateMetaSlaApplication
+} from '../magic/sla_scaling.ts';
 import {
   computeClassLevelSlotSummaries,
   getSpontaneousConversionTargets,
@@ -60,6 +70,7 @@ export interface QuickcastUIState {
   readonly activeModifierIds: ReadonlyArray<string>;
   readonly collapsedClassIds: ReadonlyArray<string>;
   readonly augmentPpByPowerId?: Readonly<Record<string, number>> | undefined;
+  readonly activeMetaSlaFeatIds?: ReadonlyArray<string> | undefined;
 }
 
 export interface QuickcastSpellTile {
@@ -183,12 +194,45 @@ export interface QuickcastBreathSection {
   readonly modes: ReadonlyArray<QuickcastBreathModeTile>;
 }
 
+export interface QuickcastMetaSlaToggle {
+  readonly featId: string;
+  readonly name: string;
+  readonly effectiveLevelBump: number;
+  readonly usesPerDayPerAbility: number;
+  readonly isActive: boolean;
+}
+
+export interface QuickcastSlaTile {
+  readonly effectId: string;
+  readonly spellId: string;
+  readonly spellName: string;
+  readonly school: string;
+  readonly baseLevel: number;
+  readonly casterLevel: number;
+  readonly saveDc: number;
+  readonly rangeLabel: string;
+  readonly actionCost: string;
+  readonly remainingUses: number;
+  readonly maxUses: number;
+  readonly isUnlimited?: boolean | undefined;
+  readonly appliedMetaFeatIds: ReadonlyArray<string>;
+  readonly blockedReason?: string | undefined;
+  readonly isDisabled: boolean;
+}
+
+export interface QuickcastSlaSection {
+  readonly isCollapsed: boolean;
+  readonly metaToggles: ReadonlyArray<QuickcastMetaSlaToggle>;
+  readonly tiles: ReadonlyArray<QuickcastSlaTile>;
+}
+
 export interface QuickcastPanelViewModel {
   readonly modifiers: ReadonlyArray<QuickcastModifierToggle>;
   readonly sections: ReadonlyArray<QuickcastClassSection>;
   readonly incarnum?: QuickcastIncarnumSection | undefined;
   readonly psionics?: QuickcastPsionicsSection | undefined;
   readonly breath?: QuickcastBreathSection | undefined;
+  readonly sla?: QuickcastSlaSection | undefined;
 }
 
 function makeTile(
@@ -703,11 +747,108 @@ export function buildDnD35eQuickcastModel(
     };
   }
 
+  let sla: QuickcastSlaSection | undefined;
+  const slaEntries = collectActorSpellLikeAbilities(dndData, sys ?? undefined);
+  if (slaEntries.length > 0) {
+    const currentDay = getSlaCalendarDay(state);
+    const activeMetaSlaIds = uiState.activeMetaSlaFeatIds ?? [];
+    const activeMetaSlaSet = new Set(activeMetaSlaIds);
+    const metaSlaFeats = collectActorMetaSlaFeats(dndData, sys ?? undefined);
+    const metaToggles: QuickcastMetaSlaToggle[] = metaSlaFeats.map((entry) => ({
+      featId: entry.featId,
+      name: entry.featName,
+      effectiveLevelBump: entry.descriptor.effectiveLevelBump,
+      usesPerDayPerAbility: entry.descriptor.usesPerDayPerAbility,
+      isActive: activeMetaSlaSet.has(entry.featId)
+    }));
+
+    const effectiveAbilities = dag?.dagResult.effectiveAbilities ?? dndData.abilityScores;
+    const tiles: QuickcastSlaTile[] = [];
+    for (const slaEntry of slaEntries) {
+      const spellDef = sys?.spells?.[slaEntry.spellId];
+      if (!spellDef) continue;
+      const cl = resolveSlaCasterLevel(slaEntry, dndData);
+      const saveAb = slaEntry.scalingAbility ?? 'cha';
+      const abMod =
+        dag?.dagResult.effectiveAbilityModifiers[saveAb] ??
+        computeAbilityModifier(effectiveAbilities?.[saveAb]?.base ?? 10);
+      const saveDc = BASE_SPELL_DC + spellDef.level + abMod;
+
+      const poolId = `${DND35E_SLA_KEY.PoolPrefix}${slaEntry.spellId}`;
+      const poolEntry = poolComp?.pools[poolId];
+      const isUnlimited = poolEntry?.unlimitedUses === true || slaEntry.usesPerDay <= 0;
+      const maxUses = poolEntry?.max ?? slaEntry.usesPerDay;
+      const remainingUses = isUnlimited ? -1 : (poolEntry?.current ?? slaEntry.usesPerDay);
+
+      const selectedMetaIds = metaToggles.filter((t) => t.isActive).map((t) => t.featId);
+      const metaValidation = validateMetaSlaApplication(
+        dndData,
+        spellDef,
+        cl,
+        selectedMetaIds,
+        sys ?? undefined,
+        currentDay
+      );
+      const actionCost = normalizeSpellCastingTimeToActionCost(
+        metaValidation.valid ? (metaValidation.actionOverride ?? spellDef.castingTime) : spellDef.castingTime
+      );
+      const canAfford = canAffordActionCost(dndData.actionBudget, actionCost);
+
+      let blockedReason = metaValidation.valid ? undefined : metaValidation.reason;
+      if (blockedReason === undefined && !isUnlimited && remainingUses <= 0) {
+        blockedReason = 'No daily uses remaining.';
+      } else if (blockedReason === undefined && !canAfford) {
+        blockedReason = `Insufficient action budget (${actionCost}).`;
+      }
+
+      // Compute per-feat daily remaining note if Meta-SLA feats exist
+      const metaRemNotes = metaSlaFeats
+        .filter((f) => activeMetaSlaSet.has(f.featId))
+        .map(
+          (f) =>
+            `${f.featName} ${resolveMetaSlaBudgetRemaining(dndData, f.featId, spellDef.id, f.descriptor, currentDay)}/${f.descriptor.usesPerDayPerAbility}`
+        );
+
+      const effectId = buildSlaEffectId(
+        spellDef.id,
+        metaValidation.valid ? metaValidation.appliedFeatIds : selectedMetaIds
+      );
+      tiles.push({
+        effectId,
+        spellId: spellDef.id,
+        spellName: metaRemNotes.length > 0 ? `${spellDef.name} [${metaRemNotes.join(', ')}]` : spellDef.name,
+        school: spellDef.school,
+        baseLevel: spellDef.level,
+        casterLevel: cl,
+        saveDc,
+        rangeLabel: spellDef.range,
+        actionCost,
+        remainingUses,
+        maxUses,
+        ...(isUnlimited ? { isUnlimited: true } : {}),
+        appliedMetaFeatIds: metaValidation.valid ? metaValidation.appliedFeatIds : [],
+        ...(blockedReason !== undefined ? { blockedReason } : {}),
+        isDisabled: !metaValidation.valid || (!isUnlimited && remainingUses <= 0) || !canAfford
+      });
+    }
+
+    tiles.sort((a, b) => a.baseLevel - b.baseLevel || a.spellName.localeCompare(b.spellName));
+
+    if (tiles.length > 0) {
+      sla = {
+        isCollapsed: collapsedSet.has('__sla__'),
+        metaToggles,
+        tiles
+      };
+    }
+  }
+
   return {
     modifiers,
     sections,
     ...(incarnum !== undefined ? { incarnum } : {}),
     ...(psionics !== undefined ? { psionics } : {}),
-    ...(breath !== undefined ? { breath } : {})
+    ...(breath !== undefined ? { breath } : {}),
+    ...(sla !== undefined ? { sla } : {})
   };
 }

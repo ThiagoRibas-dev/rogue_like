@@ -109,7 +109,11 @@ export function CharBuilderClassOptions({
                 (deity.allowedAlignments && deity.allowedAlignments.length > 0
                   ? deity.allowedAlignments.includes(draft.alignment)
                   : deity.oneStepAlignmentRule === false ||
-                    isAlignmentWithinOneStep(draft.alignment, deity.deityAlignment));
+                    isAlignmentWithinOneStep(
+                      draft.alignment,
+                      deity.deityAlignment,
+                      activeCls.disallowTrueNeutralForNonNeutralDeity === true
+                    ));
               return (
                 <Chip
                   key={deity.id}

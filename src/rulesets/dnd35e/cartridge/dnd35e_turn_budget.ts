@@ -15,6 +15,7 @@ import {
   DND35E_PSIONICS_KEY,
   DND35E_REACTION_KEY,
   DND35E_RULE_KEY,
+  DND35E_SLA_KEY,
   DND35E_SPELL_KEY,
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
@@ -48,9 +49,17 @@ import {
 } from '../action_economy.ts';
 import { evaluateVitalityStatus } from '../combat/damage_vitality.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
-import { resolveResourcePoolActionCost } from '../progression/ledger_resource_pools.ts';
+import { resolveEffectivePoolActionCost, resolveResourcePoolActionCost } from '../progression/ledger_resource_pools.ts';
 import { parseReallocatePointsEffectId, resolveSoulmeldTeleportProfile } from '../magic/incarnum.ts';
 import { parsePsionicEffectId, resolvePsionicPowerScale } from '../magic/psionics_scaling.ts';
+import {
+  collectActorSpellLikeAbilities,
+  getSlaCalendarDay,
+  normalizeSpellCastingTimeToActionCost,
+  parseSlaEffectId,
+  resolveSlaCasterLevel,
+  validateMetaSlaApplication
+} from '../magic/sla_scaling.ts';
 import { findActiveSpellAbilityEntry } from '../magic/spell_effects.ts';
 import { computeTacticalLandSpeedWithArmor, resolveDnD35eActorSpatialProfile } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
@@ -449,6 +458,7 @@ export function resolveDnD35eActionEnergyCost(
             state.targetingMode.context?.verb === DND35E_INCARNUM_KEY.VerbSoulmeldTeleport ||
             state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
             state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbActivatePla ||
+            state.targetingMode.context?.verb === DND35E_SLA_KEY.VerbActivateSla ||
             state.targetingMode.context?.verb === DND35E_SPELL_KEY.VerbSpellRayAttack))
       ) {
         return hasAnyRoundActionsRemaining(currentBudget)
@@ -459,6 +469,21 @@ export function resolveDnD35eActionEnergyCost(
         return finalizeBudgetForEngineMode(state, intent.entityId, dndData, preActionBudget, currentBudget);
       }
       {
+        const parsedSla = parseSlaEffectId(intent.effectId);
+        if (parsedSla) {
+          const sys = getDnD35SystemContent(state.campaign) ?? undefined;
+          const spellDef = sys?.spells?.[parsedSla.spellId];
+          const slaEntry = collectActorSpellLikeAbilities(dndData, sys).find((e) => e.spellId === parsedSla.spellId);
+          const slaCl = slaEntry ? resolveSlaCasterLevel(slaEntry, dndData) : 1;
+          const metaCheck = spellDef
+            ? validateMetaSlaApplication(dndData, spellDef, slaCl, parsedSla.metaFeatIds, sys, getSlaCalendarDay(state))
+            : undefined;
+          const actionCost = normalizeSpellCastingTimeToActionCost(metaCheck?.actionOverride ?? spellDef?.castingTime);
+          const slaRes = consumeActionCostFromBudget(currentBudget, actionCost);
+          return slaRes.allowed
+            ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, slaRes.budget)
+            : clearBudgetAndEndRound(state, intent.entityId, dndData);
+        }
         const parsedPsionic = parsePsionicEffectId(intent.effectId);
         if (parsedPsionic) {
           const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[parsedPsionic.powerId];
@@ -562,6 +587,33 @@ export function resolveDnD35eActionEnergyCost(
         const tpRes = consumeActionCostFromBudget(currentBudget, resolvedTp?.actionCost ?? 'standard');
         return tpRes.allowed
           ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, tpRes.budget)
+          : clearBudgetAndEndRound(state, intent.entityId, dndData);
+      }
+      if (
+        intent.type === IntentType.FireAimed &&
+        state.targetingMode?.context?.verb === DND35E_SLA_KEY.VerbActivateSla &&
+        state.targetingMode.context.spellId
+      ) {
+        const sys = getDnD35SystemContent(state.campaign) ?? undefined;
+        const spellDef = sys?.spells?.[state.targetingMode.context.spellId];
+        const slaEntry = collectActorSpellLikeAbilities(dndData, sys).find(
+          (e) => e.spellId === state.targetingMode?.context?.spellId
+        );
+        const slaCl = slaEntry ? resolveSlaCasterLevel(slaEntry, dndData) : 1;
+        const metaCheck = spellDef
+          ? validateMetaSlaApplication(
+              dndData,
+              spellDef,
+              slaCl,
+              state.targetingMode.context.metamagicFeatIds ?? [],
+              sys,
+              getSlaCalendarDay(state)
+            )
+          : undefined;
+        const slaCost = normalizeSpellCastingTimeToActionCost(metaCheck?.actionOverride ?? spellDef?.castingTime);
+        const slaRes = consumeActionCostFromBudget(currentBudget, slaCost);
+        return slaRes.allowed
+          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, slaRes.budget)
           : clearBudgetAndEndRound(state, intent.entityId, dndData);
       }
       if (
@@ -788,6 +840,63 @@ export function evaluateDnD35eActorIntentAffordability(
         const res = consumeActionCostFromBudget(budget, resolvedTp.actionCost);
         return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
+      const parsedSla = parseSlaEffectId(intent.effectId);
+      if (parsedSla) {
+        const sys = getDnD35SystemContent(state.campaign) ?? undefined;
+        const spellDef = sys?.spells?.[parsedSla.spellId];
+        if (!spellDef) {
+          return {
+            allowed: false,
+            headText: 'Unknown SLA',
+            reason: `Unknown Spell-Like Ability "${parsedSla.spellId}".`
+          };
+        }
+        const dndData = getDnD35EntityData(state, intent.entityId);
+        const slaEntry = collectActorSpellLikeAbilities(dndData, sys).find((e) => e.spellId === parsedSla.spellId);
+        if (!slaEntry) {
+          return {
+            allowed: false,
+            headText: 'Unavailable',
+            reason: `${spellDef.name} is not an active Spell-Like Ability on this actor.`
+          };
+        }
+        const poolComp = getComponent(state, intent.entityId, ComponentType.ResourcePool) as
+          ResourcePoolComponent | undefined;
+        const poolId = `${DND35E_SLA_KEY.PoolPrefix}${spellDef.id}`;
+        const remaining = poolComp?.pools[poolId]?.current ?? slaEntry.usesPerDay;
+        if (remaining <= 0) {
+          return {
+            allowed: false,
+            headText: '0 Uses',
+            reason: `${spellDef.name} (SLA): No daily uses remaining.`
+          };
+        }
+        const slaCl = resolveSlaCasterLevel(slaEntry, dndData);
+        const metaCheck = validateMetaSlaApplication(
+          dndData,
+          spellDef,
+          slaCl,
+          parsedSla.metaFeatIds,
+          sys,
+          getSlaCalendarDay(state)
+        );
+        if (!metaCheck.valid) {
+          return {
+            allowed: false,
+            headText: metaCheck.shortLabel ?? 'Invalid Meta-SLA',
+            reason: metaCheck.reason ?? `Cannot apply Meta-SLA feats to ${spellDef.name}.`
+          };
+        }
+        const actionCost = normalizeSpellCastingTimeToActionCost(metaCheck.actionOverride ?? spellDef.castingTime);
+        const res = consumeActionCostFromBudget(budget, actionCost);
+        return res.allowed
+          ? { allowed: true }
+          : {
+              allowed: false,
+              headText: res.shortLabel,
+              reason: `${spellDef.name} (SLA): Required ${actionCost} action is unavailable.`
+            };
+      }
       const parsedPsionic = parsePsionicEffectId(intent.effectId);
       if (parsedPsionic) {
         const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[parsedPsionic.powerId];
@@ -892,7 +1001,13 @@ export function evaluateDnD35eActorIntentAffordability(
         ? (getComponent(state, intent.entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined)
         : undefined;
       const actionCost = poolId
-        ? resolveResourcePoolActionCost(poolId, poolComp?.pools[poolId], getDnD35SystemContent(state.campaign))
+        ? resolveEffectivePoolActionCost(
+            state,
+            intent.entityId,
+            poolId,
+            poolComp?.pools[poolId],
+            getDnD35SystemContent(state.campaign)
+          ).actionCost
         : intent.effectId.startsWith('shapeshift')
           ? 'swift'
           : 'standard';
@@ -922,6 +1037,34 @@ export function evaluateDnD35eActorIntentAffordability(
       return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
     }
     case IntentType.MeleeAttack: {
+      if (
+        state.targetingMode?.active &&
+        state.targetingMode.context?.verb === DND35E_SLA_KEY.VerbActivateSla &&
+        state.targetingMode.context.spellId
+      ) {
+        const sys = getDnD35SystemContent(state.campaign) ?? undefined;
+        const spellDef = sys?.spells?.[state.targetingMode.context.spellId];
+        const dndData = getDnD35EntityData(state, intent.entityId);
+        const slaEntry = collectActorSpellLikeAbilities(dndData, sys).find(
+          (e) => e.spellId === state.targetingMode?.context?.spellId
+        );
+        const slaCl = slaEntry ? resolveSlaCasterLevel(slaEntry, dndData) : 1;
+        const metaCheck = spellDef
+          ? validateMetaSlaApplication(
+              dndData,
+              spellDef,
+              slaCl,
+              state.targetingMode.context.metamagicFeatIds ?? [],
+              sys,
+              getSlaCalendarDay(state)
+            )
+          : undefined;
+        const sRes = consumeActionCostFromBudget(
+          budget,
+          normalizeSpellCastingTimeToActionCost(metaCheck?.actionOverride ?? spellDef?.castingTime)
+        );
+        return sRes.allowed ? { allowed: true } : { allowed: false, headText: sRes.shortLabel, reason: sRes.reason };
+      }
       if (
         state.targetingMode?.active &&
         (state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||

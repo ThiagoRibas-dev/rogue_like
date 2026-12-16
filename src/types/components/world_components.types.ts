@@ -413,8 +413,12 @@ export interface CorpseComponent {
   readonly type: ComponentType.Corpse;
   readonly sourceEntityId?: EntityId | undefined;
   readonly sourceTemplateId: string;
+  /** Original creature race ID used to animate the corpse's true base form. */
+  readonly sourceRaceId?: string | undefined;
   readonly creatureName: string;
   readonly creatureType?: string | undefined;
+  /** Turn timestamp when this corpse was created (used for recency checks such as Zombie vs Skeleton). */
+  readonly diedAtTurn?: number | undefined;
   readonly decayTurn: number;
   readonly harvestableTags: ReadonlyArray<string>;
   readonly harvestedTags?: ReadonlyArray<string> | undefined;

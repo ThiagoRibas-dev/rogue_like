@@ -21,7 +21,7 @@ import { evaluateSpellScalingRule, projectSpellEffectTags } from '../magic/spell
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
-import { getDnD35EntityData, getDnD35ItemsRegistry } from '../srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemsRegistry, resolveDnD35eRulesetOptions } from '../srd_registry.ts';
 import type { DamageReductionRule, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35DamageType } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
@@ -63,6 +63,7 @@ export function resolveRetaliationRiders(params: {
   readonly defenderName: string;
   readonly attackerDr?: DamageReductionRule | undefined;
   readonly attackerEnergyResistance?: Readonly<Record<string, number>> | undefined;
+  readonly energyResistanceCap?: number | undefined;
   readonly attackerImmunities?: ReadonlyArray<string> | undefined;
   readonly attackerVulnerabilities?: ReadonlyArray<string> | undefined;
   readonly forcedDiceTotal?: number | undefined;
@@ -111,6 +112,7 @@ export function resolveRetaliationRiders(params: {
       ],
       ...(effectiveDr !== undefined ? { damageReduction: effectiveDr } : {}),
       ...(params.attackerEnergyResistance !== undefined ? { energyResistance: params.attackerEnergyResistance } : {}),
+      ...(params.energyResistanceCap !== undefined ? { energyResistanceCap: params.energyResistanceCap } : {}),
       ...(params.attackerImmunities !== undefined ? { immunities: params.attackerImmunities } : {}),
       ...(params.attackerVulnerabilities !== undefined ? { vulnerabilities: params.attackerVulnerabilities } : {})
     });
@@ -218,6 +220,7 @@ export function applyPostStrikeRetaliationPhase(
     const attackerName = resolveEntityDisplayName(runningState, attackerId, 'Attacker');
     const defenderName = resolveEntityDisplayName(runningState, defenderId, 'Defender');
 
+    const energyResistanceCap = resolveDnD35eRulesetOptions(runningState.campaign).energyResistanceCap;
     const retResult = resolveRetaliationRiders({
       activeRiders: combinedRiders,
       defenderDoctrine,
@@ -227,6 +230,7 @@ export function applyPostStrikeRetaliationPhase(
       defenderName,
       attackerDr: resolveEffectiveDamageReduction(attackerData),
       attackerEnergyResistance: resolveEffectiveEnergyResistance(attackerData),
+      ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
       attackerImmunities: attackerData.immunities,
       attackerVulnerabilities: attackerData.vulnerabilities
     });

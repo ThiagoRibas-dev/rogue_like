@@ -9,7 +9,8 @@ import type { PrerequisiteEvalContext } from '../prerequisites.ts';
 import { buildHitDieTrackFromClass, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { collectClassChoiceFeats } from '../progression/ledger_choices.ts';
 import { evaluateRacialModifiers } from '../races.ts';
-import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { resolveActorAgeCategoryProjection } from '../semantic_tags.ts';
+import { DND35E_TAG_PREFIX, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type { AbilityId, HitDieTrack } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveClassOrRacialHdDefinition, type CharacterCreationDraft } from './builder_core.ts';
@@ -17,6 +18,7 @@ import {
   collectActorNaturalWeaponIds,
   computeActorSpellcastingPrereqMetrics,
   computeEffectiveSpellResistanceForPrereqs,
+  computeMaxSlaCasterLevel,
   countMetamagicAndItemCreationFeats,
   DEFAULT_HAND_COUNT,
   MARILITH_HAND_COUNT
@@ -207,6 +209,32 @@ export function buildCreationDraftPrerequisiteContext(
   );
 
   const characterLevel = Math.max(1, (raceDef.rhdProgression?.baseHdCount ?? 0) + 1);
+  const ageProj = resolveActorAgeCategoryProjection(
+    {
+      tracks: simulatedTracks,
+      activeClassFeatures: activeFeatures,
+      ...(tierSnap?.tier.tierId !== undefined ? { ageCategoryId: tierSnap.tier.tierId } : {})
+    },
+    sysContent.classes
+  );
+  if (ageProj.ageCategoryId !== undefined) {
+    tags.add(`${DND35E_TAG_PREFIX.AgeCategory}${ageProj.ageCategoryId}`);
+  }
+  if (ageProj.ageCategoryRank !== undefined) {
+    tags.add(`${DND35E_TAG_PREFIX.AgeCategoryRank}${ageProj.ageCategoryRank}`);
+  }
+  const finalActiveTags = Array.from(tags);
+  const maxSlaCasterLevel = computeMaxSlaCasterLevel(
+    {
+      raceId: raceDef.id,
+      tracks: simulatedTracks,
+      ...(draft.templateIds !== undefined ? { appliedTemplateIds: draft.templateIds } : {}),
+      ...(tierSnap?.tier.tierId !== undefined ? { ageCategoryId: tierSnap.tier.tierId } : {})
+    },
+    characterLevel,
+    sysContent
+  );
+
   const handCount = raceDef.anatomyBodyPlan === 'marilith_6arm' ? MARILITH_HAND_COUNT : DEFAULT_HAND_COUNT;
   let naturalAttackCount = 0;
   for (const nw of raceDef.naturalWeapons ?? []) {
@@ -223,7 +251,7 @@ export function buildCreationDraftPrerequisiteContext(
     },
     skillRanks: draft.skillRanks,
     feats: allFeats,
-    tags: activeTagsWithFeats,
+    tags: finalActiveTags,
     casterLevel: castingMetrics.casterLevel,
     sizeCategory: raceDef.size,
     alignment: draft.alignment,
@@ -245,7 +273,7 @@ export function buildCreationDraftPrerequisiteContext(
     handCount,
     naturalArmorBonus: raceDef.naturalArmorBonus ?? 0,
     flySpeedFt: raceDef.movementModes?.fly ?? 0,
-    maxSlaCasterLevel: 0,
+    maxSlaCasterLevel,
     metamagicOrItemCreationFeatCount: countMetamagicAndItemCreationFeats(allFeats, sysContent),
     spellCountBySchool: castingMetrics.spellCountBySchool,
     maxSpellLevelBySchool: castingMetrics.maxSpellLevelBySchool,
@@ -262,13 +290,15 @@ export function buildCreationDraftPrerequisiteContext(
     ),
     tacticalDeckPolicies: collectActorTacticalDeckPolicies(simulatedTracks, sysContent.classes),
     effectiveSpellResistance: computeEffectiveSpellResistanceForPrereqs({
-      selfTags: activeTagsWithFeats,
+      selfTags: finalActiveTags,
       raceDef,
       dragonTierSpellResistance: tierSnap?.tier.spellResistance,
       templateIds: draft.templateIds,
       featIds: allFeats,
       characterLevel,
       sysContent
-    })
+    }),
+    ...(ageProj.ageCategoryId !== undefined ? { ageCategoryId: ageProj.ageCategoryId } : {}),
+    ...(ageProj.ageCategoryRank !== undefined ? { ageCategoryRank: ageProj.ageCategoryRank } : {})
   };
 }

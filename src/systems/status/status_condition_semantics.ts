@@ -8,6 +8,7 @@ import {
   type ActiveStatusContingency,
   type ActiveStatusDischargePayload,
   type ActiveStatusEffect,
+  type ActiveStatusDeclaredRollBonus,
   type ActiveStatusOngoingBurn,
   type StatusEffectPolarity,
   type StatusEffectsComponent
@@ -34,6 +35,7 @@ export interface ActiveStatusEffectMetadata {
   readonly contingency?: ActiveStatusContingency | undefined;
   readonly dischargePayload?: ActiveStatusDischargePayload | undefined;
   readonly dynamicEnergyResistances?: Readonly<Record<string, number>> | undefined;
+  readonly energyAbsorptionRemaining?: Readonly<Record<string, number>> | undefined;
   readonly remainingTurnLevels?: number | undefined;
   readonly modalRequiredStanceTag?: string | undefined;
   readonly expireTurningWhenDepleted?: boolean | undefined;
@@ -41,6 +43,7 @@ export interface ActiveStatusEffectMetadata {
   readonly activeModeId?: string | undefined;
   readonly grantedBreathModes?: ReadonlyArray<ActiveStatusBreathModeDescriptor> | undefined;
   readonly ongoingBurn?: ActiveStatusOngoingBurn | undefined;
+  readonly declaredRollBonus?: ActiveStatusDeclaredRollBonus | undefined;
   readonly pendingSecondarySave?: ActiveStatusEffect['pendingSecondarySave'] | undefined;
 }
 

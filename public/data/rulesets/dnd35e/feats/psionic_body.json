@@ -1,0 +1,24 @@
+{
+  "psionic_body": {
+    "id": "psionic_body",
+    "name": "Psionic Body",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "You gain +2 hit points for every psionic feat you possess, including Psionic Body itself (XPH / SRD).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "psionic_body_hp",
+        "target": "max_hp",
+        "value": 2,
+        "valueFormula": {
+          "kind": "feat_count",
+          "featCategory": "psionic",
+          "multiplier": 2,
+          "flatOffset": 0
+        },
+        "type": "untyped"
+      }
+    ]
+  }
+}

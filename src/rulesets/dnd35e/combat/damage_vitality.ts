@@ -96,6 +96,8 @@ export function mitigateIncomingDamage(options: {
   readonly attackBypassTags: ReadonlyArray<string>;
   readonly damageReduction?: DamageReductionRule;
   readonly energyResistance?: Readonly<Record<string, number>>;
+  readonly energyResistanceCap?: number | undefined;
+  readonly energyAbsorptionAvailable?: number | undefined;
   readonly immunities?: ReadonlyArray<string>;
   readonly vulnerabilities?: ReadonlyArray<string>;
   readonly objectHardness?: number;
@@ -103,6 +105,7 @@ export function mitigateIncomingDamage(options: {
   readonly finalDamage: number;
   readonly drAbsorbed: number;
   readonly resistanceAbsorbed: number;
+  readonly absorptionAbsorbed: number;
   readonly suppressSecondaryInjuryRiders: boolean;
 } {
   if (options.rawDamage <= 0) {
@@ -110,6 +113,7 @@ export function mitigateIncomingDamage(options: {
       finalDamage: 0,
       drAbsorbed: 0,
       resistanceAbsorbed: 0,
+      absorptionAbsorbed: 0,
       suppressSecondaryInjuryRiders: true
     };
   }
@@ -121,6 +125,7 @@ export function mitigateIncomingDamage(options: {
         finalDamage: halfDamage,
         drAbsorbed: 0,
         resistanceAbsorbed: options.rawDamage - halfDamage,
+        absorptionAbsorbed: 0,
         suppressSecondaryInjuryRiders: halfDamage <= 0
       };
     }
@@ -128,6 +133,7 @@ export function mitigateIncomingDamage(options: {
       finalDamage: 0,
       drAbsorbed: 0,
       resistanceAbsorbed: options.rawDamage,
+      absorptionAbsorbed: 0,
       suppressSecondaryInjuryRiders: true
     };
   }
@@ -152,12 +158,23 @@ export function mitigateIncomingDamage(options: {
     }
   }
 
+  let absorptionAbsorbed = 0;
   let resistanceAbsorbed = 0;
-  const resistAmount = options.energyResistance?.[options.damageType] ?? 0;
+  const rawResistAmount = options.energyResistance?.[options.damageType] ?? 0;
+  const resistAmount =
+    options.energyResistanceCap !== undefined
+      ? Math.min(rawResistAmount, Math.max(0, options.energyResistanceCap))
+      : rawResistAmount;
   const bypassesEnergyResist = options.attackBypassTags.includes(DND35E_ENERGY_BYPASS_TAG.EnergyResistance);
-  if (!isPhysical && resistAmount > 0 && !bypassesEnergyResist) {
-    resistanceAbsorbed = Math.min(workingDamage, resistAmount);
-    workingDamage -= resistanceAbsorbed;
+  if (!isPhysical && !bypassesEnergyResist) {
+    if (options.energyAbsorptionAvailable !== undefined && options.energyAbsorptionAvailable > 0 && workingDamage > 0) {
+      absorptionAbsorbed = Math.min(workingDamage, options.energyAbsorptionAvailable);
+      workingDamage -= absorptionAbsorbed;
+    }
+    if (resistAmount > 0 && workingDamage > 0) {
+      resistanceAbsorbed = Math.min(workingDamage, resistAmount);
+      workingDamage -= resistanceAbsorbed;
+    }
   }
 
   if (options.objectHardness !== undefined && options.objectHardness > 0) {
@@ -175,6 +192,7 @@ export function mitigateIncomingDamage(options: {
     finalDamage: Math.max(0, workingDamage),
     drAbsorbed,
     resistanceAbsorbed,
+    absorptionAbsorbed,
     suppressSecondaryInjuryRiders
   };
 }

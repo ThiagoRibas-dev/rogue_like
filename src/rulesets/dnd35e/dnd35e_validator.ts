@@ -1,4 +1,5 @@
 import type { CampaignData } from '../../types/campaign.types.ts';
+import { VALID_INVARIANT_CONDITION_RULES } from '../../types/components/actor_components.types.ts';
 import type { ValidationError } from '../../types/ruleset.types.ts';
 import { getDnD35Archetype } from './archetype_resolver.ts';
 import { STARTING_EQUIPMENT_PACKAGES } from './builder/starting_packages.ts';
@@ -377,9 +378,156 @@ export function validateDnD35eSystemContentIntegrity(
         }
       }
     }
+    if (Object.keys(sys.spells).length > 0) {
+      for (const [hdKey, grants] of Object.entries(tplDef.slaUnlocksByHd ?? {})) {
+        for (const grant of grants) {
+          if (!sys.spells[grant.spellId]) {
+            errors.push({
+              path: `systemContent.templates.${tplKey}.slaUnlocksByHd.${hdKey}`,
+              message: `Template "${tplKey}" references unknown spell "${grant.spellId}" in slaUnlocksByHd.`,
+              severity: 'error'
+            });
+          }
+        }
+      }
+    }
+    if (tplDef.invariantProfile) {
+      validateInvariantRuleList(
+        tplDef.invariantProfile.watchedRules,
+        `systemContent.templates.${tplKey}.invariantProfile.watchedRules`,
+        errors
+      );
+      validateInvariantRuleList(
+        tplDef.invariantProfile.temporaryScopeRules,
+        `systemContent.templates.${tplKey}.invariantProfile.temporaryScopeRules`,
+        errors
+      );
+      validateInvariantRuleList(
+        tplDef.invariantProfile.fullScopeRules,
+        `systemContent.templates.${tplKey}.invariantProfile.fullScopeRules`,
+        errors
+      );
+    }
+  }
+
+  for (const [raceKey, raceDef] of Object.entries(sys.races)) {
+    if (Object.keys(sys.spells).length > 0) {
+      for (const [tierKey, grants] of Object.entries(raceDef.slaUnlocksByTier ?? {})) {
+        for (const grant of grants) {
+          if (!sys.spells[grant.spellId]) {
+            errors.push({
+              path: `systemContent.races.${raceKey}.slaUnlocksByTier.${tierKey}`,
+              message: `Race "${raceKey}" references unknown spell "${grant.spellId}" in slaUnlocksByTier.`,
+              severity: 'error'
+            });
+          }
+        }
+      }
+    }
+  }
+
+  for (const [classKey, classDef] of Object.entries(sys.classes)) {
+    for (const [featKey, detail] of Object.entries(classDef.featureDetails ?? {})) {
+      if (!detail.invariantProfile) continue;
+      validateInvariantRuleList(
+        detail.invariantProfile.watchedRules,
+        `systemContent.classes.${classKey}.featureDetails.${featKey}.invariantProfile.watchedRules`,
+        errors
+      );
+      validateInvariantRuleList(
+        detail.invariantProfile.temporaryScopeRules,
+        `systemContent.classes.${classKey}.featureDetails.${featKey}.invariantProfile.temporaryScopeRules`,
+        errors
+      );
+      validateInvariantRuleList(
+        detail.invariantProfile.fullScopeRules,
+        `systemContent.classes.${classKey}.featureDetails.${featKey}.invariantProfile.fullScopeRules`,
+        errors
+      );
+    }
+  }
+
+  for (const [featKey, featDef] of Object.entries(sys.feats)) {
+    if (!featDef.invariantProfile) continue;
+    validateInvariantRuleList(
+      featDef.invariantProfile.watchedRules,
+      `systemContent.feats.${featKey}.invariantProfile.watchedRules`,
+      errors
+    );
+    validateInvariantRuleList(
+      featDef.invariantProfile.temporaryScopeRules,
+      `systemContent.feats.${featKey}.invariantProfile.temporaryScopeRules`,
+      errors
+    );
+    validateInvariantRuleList(
+      featDef.invariantProfile.fullScopeRules,
+      `systemContent.feats.${featKey}.invariantProfile.fullScopeRules`,
+      errors
+    );
+  }
+
+  for (const [spellKey, spellDef] of Object.entries(sys.spells)) {
+    for (const unit of spellDef.effectUnits) {
+      if (unit.type === 'penance_assignment') {
+        validateInvariantRuleList(
+          unit.watchedRules,
+          `systemContent.spells.${spellKey}.effectUnits.${unit.unitId}.watchedRules`,
+          errors
+        );
+      }
+    }
+  }
+
+  /**
+   * Epistemic Provenance Verification (`LifecycleProvenanceSchema` vs. `ContentSourceOriginSchema`):
+   * `stageTables` and `speciesCompatibility` carry `LifecycleProvenanceSchema`
+   * (`'canonical' | 'simulation_assumption' | 'homebrew'`) separately from copyright/source
+   * metadata (`'srd' | 'non_srd' | 'homebrew'`). Canonical lifecycle tables MUST cite a concrete
+   * `sourceReference` (e.g. `'SRD PHB p. 109'`, `'Draconomicon p. 142'`).
+   */
+  for (const [tableKey, tableDef] of Object.entries(sys.stageTables ?? {})) {
+    if (
+      tableDef.provenance === 'canonical' &&
+      (!tableDef.sourceReference || tableDef.sourceReference.trim().length === 0)
+    ) {
+      errors.push({
+        path: `systemContent.stageTables.${tableKey}.sourceReference`,
+        message: `Stage table "${tableKey}" marked provenance="canonical" requires a non-empty sourceReference.`,
+        severity: 'error'
+      });
+    }
+  }
+  for (const [ruleKey, ruleDef] of Object.entries(sys.speciesCompatibility ?? {})) {
+    if (
+      ruleDef.provenance === 'canonical' &&
+      (!ruleDef.sourceReference || ruleDef.sourceReference.trim().length === 0)
+    ) {
+      errors.push({
+        path: `systemContent.speciesCompatibility.${ruleKey}.sourceReference`,
+        message: `Species compatibility rule "${ruleKey}" marked provenance="canonical" requires a non-empty sourceReference.`,
+        severity: 'error'
+      });
+    }
   }
 
   return errors;
+}
+
+function validateInvariantRuleList(
+  rules: ReadonlyArray<string> | undefined,
+  path: string,
+  errors: ValidationError[]
+): void {
+  if (!rules) return;
+  for (const rule of rules) {
+    if (!VALID_INVARIANT_CONDITION_RULES.has(rule)) {
+      errors.push({
+        path,
+        message: `Unknown InvariantConditionRule "${rule}" (expected canonical entry from VALID_INVARIANT_CONDITION_RULES).`,
+        severity: 'error'
+      });
+    }
+  }
 }
 
 /**

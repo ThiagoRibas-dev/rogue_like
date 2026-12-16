@@ -31,7 +31,24 @@
       "resourcePool": {
         "poolId": "domain_good_fortune",
         "maxBase": 1,
-        "refreshCycle": "rest_8h"
+        "refreshCycle": "rest_8h",
+        "actionCost": "free",
+        "poolAction": {
+          "kind": "roll_reroll",
+          "eligibleRollKinds": [
+            "save",
+            "attack",
+            "skill",
+            "ability_check"
+          ],
+          "triggerCondition": {
+            "onFailureOnly": true
+          },
+          "resolutionMode": "accept_second",
+          "costPerUse": 1,
+          "actionCost": "free",
+          "label": "Good Fortune"
+        }
       }
     },
     "classSkillsAdded": [],
@@ -40,7 +57,24 @@
     "resourcePool": {
       "poolId": "domain_good_fortune",
       "maxBase": 1,
-      "refreshCycle": "rest_8h"
+      "refreshCycle": "rest_8h",
+      "actionCost": "free",
+      "poolAction": {
+        "kind": "roll_reroll",
+        "eligibleRollKinds": [
+          "save",
+          "attack",
+          "skill",
+          "ability_check"
+        ],
+        "triggerCondition": {
+          "onFailureOnly": true
+        },
+        "resolutionMode": "accept_second",
+        "costPerUse": 1,
+        "actionCost": "free",
+        "label": "Good Fortune"
+      }
     },
     "domainSpells": {
       "1": "entropic_shield",

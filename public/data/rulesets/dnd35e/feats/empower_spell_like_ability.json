@@ -8,6 +8,13 @@
       "type": "min_sla_caster_level",
       "minCasterLevel": 6
     },
+    "metaSlaDescriptor": {
+      "id": "empower_spell_like_ability",
+      "usesPerDayPerAbility": 3,
+      "effectiveLevelBump": 2,
+      "maxHalfClCap": true,
+      "damageMultiplier": 1.5
+    },
     "ruleOverrides": [
       {
         "id": "empower_sla_3_per_day",

@@ -1,0 +1,59 @@
+{
+  "servant_of_the_heavens": {
+    "id": "servant_of_the_heavens",
+    "name": "Servant of the Heavens",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "Swear allegiance to an archon patron of Celestia. Once per day as a free action, declare a +1 luck bonus on any one roll or check (Book of Exalted Deeds p. 46). Revoked if you abandon your patron deity or commit evil acts until you atone.",
+    "isFighterBonusFeat": false,
+    "invariantProfile": {
+      "trackId": "servant_of_the_heavens_oath",
+      "atoneable": true,
+      "requiresAtonement": true,
+      "watchedRules": [
+        "patron_deity_unchanged",
+        "no_dishonorable_or_evil_acts"
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_servant_of_the_heavens",
+      "name": "Servant of the Heavens",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat:servant_of_the_heavens",
+        "feat_category:exalted"
+      ],
+      "modifiers": [
+        {
+          "id": "servant_of_the_heavens_diplomacy",
+          "target": "skill:diplomacy",
+          "value": 1,
+          "type": "sacred"
+        }
+      ],
+      "resourcePool": {
+        "poolId": "servant_of_the_heavens_luck",
+        "maxBase": 1,
+        "refreshCycle": "daily",
+        "actionCost": "free",
+        "poolAction": {
+          "kind": "arm_declared_roll_bonus",
+          "statusId": "servant_of_the_heavens_armed",
+          "durationRounds": 10,
+          "eligibleRollKinds": [
+            "save",
+            "attack",
+            "skill",
+            "ability_check"
+          ],
+          "bonusValue": 1,
+          "bonusType": "luck",
+          "requiresConductPredicate": "exalted",
+          "targetMode": "self",
+          "rangeFt": 5
+        }
+      }
+    }
+  }
+}

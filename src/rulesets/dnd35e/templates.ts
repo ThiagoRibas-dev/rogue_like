@@ -9,6 +9,7 @@ import type {
   AbilityScoresRecord,
   DamageReductionRule,
   DnD35ActorPsiLikeAbilityEntry,
+  DnD35ActorSpellLikeAbilityEntry,
   DnD35Alignment,
   DnD35EntityData,
   HitDieTrack,
@@ -69,20 +70,38 @@ function flipAlignmentGoodEvilAxis(
 }
 const MIN_TEMPLATE_ADJUSTED_CR = 0.125;
 
+/** Optional environmental and lifecycle phase context for template eligibility validation. */
+export interface TemplatePrerequisiteContext {
+  readonly phase?: 'creation' | 'runtime' | 'levelup' | undefined;
+  readonly environmentTags?: ReadonlyArray<string> | undefined;
+  readonly selfTags?: ReadonlyArray<string> | undefined;
+}
+
 /**
- * Validates whether a creature (`DnD35EntityData`) satisfies all SRD prerequisites
- * (`targetCreatureTypes`, `allowedAlignments`, and declarative `prerequisites` AST) for a template.
+ * Validates whether a creature (`DnD35EntityData`) satisfies all declarative prerequisites
+ * (`targetCreatureTypes`, `excludedCreatureTypes`, `requiredSubtypes`, `excludedSubtypes`,
+ * `minHitDice`, `maxHitDice`, `requiredEnvironmentTags`, `requiredTemplateIds`, `excludedTemplateIds`,
+ * `requiredSelfTagsAll`, `requiredSelfTagsNone`, `requireLiving`, `requireCorporeal`,
+ * `allowedAlignments`, and `prerequisites` AST) for a template.
  *
  * @param base Base creature `DnD35EntityData`.
  * @param template Template definition.
  * @param sysContent Optional D&D 3.5e system content for caster level & proficiency evaluation.
+ * @param context Optional lifecycle phase, environment tags, and precomputed self tags.
  * @returns `{ valid: boolean; reason?: string }`.
  */
 export function validateTemplatePrerequisites(
   base: DnD35EntityData,
   template: DnD35Template,
-  sysContent?: Readonly<DnD35SystemContent>
+  sysContent?: Readonly<DnD35SystemContent>,
+  context?: TemplatePrerequisiteContext
 ): { readonly valid: boolean; readonly reason?: string } {
+  if (context?.phase === 'runtime' && template.kind === 'inherited') {
+    return {
+      valid: false,
+      reason: `Inherited template "${template.name}" can only be applied at character/creature creation.`
+    };
+  }
   if (
     template.targetCreatureTypes &&
     template.targetCreatureTypes.length > 0 &&
@@ -95,6 +114,96 @@ export function validateTemplatePrerequisites(
     };
   }
   if (
+    template.excludedCreatureTypes &&
+    template.excludedCreatureTypes.length > 0 &&
+    base.creatureType &&
+    template.excludedCreatureTypes.includes(base.creatureType)
+  ) {
+    return {
+      valid: false,
+      reason: `Template "${template.name}" excludes creature type "${base.creatureType}".`
+    };
+  }
+  const subtypes = base.subtypes ?? [];
+  if (template.requiredSubtypes && template.requiredSubtypes.length > 0) {
+    const missing = template.requiredSubtypes.filter((s) => !subtypes.includes(s));
+    if (missing.length > 0) {
+      return {
+        valid: false,
+        reason: `Template "${template.name}" requires subtypes: ${missing.join(', ')}.`
+      };
+    }
+  }
+  if (template.excludedSubtypes && template.excludedSubtypes.length > 0) {
+    const blocked = template.excludedSubtypes.find((s) => subtypes.includes(s));
+    if (blocked !== undefined) {
+      return {
+        valid: false,
+        reason: `Template "${template.name}" is incompatible with subtype "${blocked}".`
+      };
+    }
+  }
+  if (template.requireLiving) {
+    const isNonLivingType = base.creatureType === 'undead' || base.creatureType === 'construct';
+    if (isNonLivingType || base.abilityScores.con.base === null) {
+      return {
+        valid: false,
+        reason: `Template "${template.name}" requires a living creature with a Constitution score.`
+      };
+    }
+  }
+  if (template.requireCorporeal && subtypes.includes('incorporeal')) {
+    return {
+      valid: false,
+      reason: `Template "${template.name}" requires a corporeal creature.`
+    };
+  }
+  const totalHd = base.tracks.reduce((sum, t) => sum + t.levels, 0);
+  if (template.minHitDice !== undefined && totalHd < template.minHitDice) {
+    return {
+      valid: false,
+      reason: `Template "${template.name}" requires at least ${template.minHitDice} Hit Dice (has ${totalHd}).`
+    };
+  }
+  if (template.maxHitDice !== undefined && totalHd > template.maxHitDice) {
+    return {
+      valid: false,
+      reason: `Template "${template.name}" cannot be applied above ${template.maxHitDice} Hit Dice (has ${totalHd}).`
+    };
+  }
+  const appliedTemplates = base.appliedTemplateIds ?? [];
+  if (template.requiredTemplateIds && template.requiredTemplateIds.length > 0) {
+    const missingTpl = template.requiredTemplateIds.filter((id) => !appliedTemplates.includes(id));
+    if (missingTpl.length > 0) {
+      return {
+        valid: false,
+        reason: `Template "${template.name}" requires prior template(s): ${missingTpl.join(', ')}.`
+      };
+    }
+  }
+  if (template.excludedTemplateIds && template.excludedTemplateIds.length > 0) {
+    const conflictTpl = template.excludedTemplateIds.find((id) => appliedTemplates.includes(id));
+    if (conflictTpl !== undefined) {
+      return {
+        valid: false,
+        reason: `Template "${template.name}" is mutually exclusive with template "${conflictTpl}".`
+      };
+    }
+  }
+  if (
+    template.requiredEnvironmentTags &&
+    template.requiredEnvironmentTags.length > 0 &&
+    context?.environmentTags !== undefined
+  ) {
+    const missingEnv = template.requiredEnvironmentTags.filter((tag) => !context.environmentTags!.includes(tag));
+    if (missingEnv.length > 0) {
+      return {
+        valid: false,
+        reason: `Template "${template.name}" requires environment tags: ${missingEnv.join(', ')}.`
+      };
+    }
+  }
+  if (
     template.allowedAlignments &&
     template.allowedAlignments.length > 0 &&
     base.alignment !== undefined &&
@@ -105,9 +214,32 @@ export function validateTemplatePrerequisites(
       reason: `Template "${template.name}" requires alignment in: ${template.allowedAlignments.join(', ')}.`
     };
   }
-  if (template.prerequisites) {
+  const needsPrereqCtx =
+    template.prerequisites !== undefined ||
+    (template.requiredSelfTagsAll !== undefined && template.requiredSelfTagsAll.length > 0) ||
+    (template.requiredSelfTagsNone !== undefined && template.requiredSelfTagsNone.length > 0);
+  if (needsPrereqCtx) {
     const prereqCtx = buildPrerequisiteContextForActor(base, sysContent?.classes ?? {}, sysContent);
-    if (!evaluatePrerequisiteAST(template.prerequisites, prereqCtx)) {
+    const selfTags = context?.selfTags ?? prereqCtx.tags;
+    if (template.requiredSelfTagsAll && template.requiredSelfTagsAll.length > 0) {
+      const missingTag = template.requiredSelfTagsAll.find((t) => !selfTags.includes(t));
+      if (missingTag !== undefined) {
+        return {
+          valid: false,
+          reason: `Template "${template.name}" requires tag "${missingTag}".`
+        };
+      }
+    }
+    if (template.requiredSelfTagsNone && template.requiredSelfTagsNone.length > 0) {
+      const forbiddenTag = template.requiredSelfTagsNone.find((t) => selfTags.includes(t));
+      if (forbiddenTag !== undefined) {
+        return {
+          valid: false,
+          reason: `Template "${template.name}" forbids tag "${forbiddenTag}".`
+        };
+      }
+    }
+    if (template.prerequisites && !evaluatePrerequisiteAST(template.prerequisites, prereqCtx)) {
       return {
         valid: false,
         reason: `Template "${template.name}" prerequisites not met.`
@@ -117,12 +249,13 @@ export function validateTemplatePrerequisites(
   return { valid: true };
 }
 
-function computeTemplateSrPrAndPlaAtHd(
+function computeTemplateSrPrAndAbilitiesAtHd(
   template: DnD35Template,
   effectiveTotalHd: number,
   initialSr: number | undefined,
   initialPr: number | undefined,
-  plaMap: Map<string, DnD35ActorPsiLikeAbilityEntry>
+  plaMap: Map<string, DnD35ActorPsiLikeAbilityEntry>,
+  slaMap: Map<string, DnD35ActorSpellLikeAbilityEntry>
 ): {
   readonly spellResistance: number | undefined;
   readonly powerResistance: number | undefined;
@@ -166,6 +299,24 @@ function computeTemplateSrPrAndPlaAtHd(
     }
   }
 
+  for (const [hdStr, grants] of Object.entries(template.slaUnlocksByHd ?? {})) {
+    const minHd = Number(hdStr);
+    if (Number.isNaN(minHd) || effectiveTotalHd < minHd) continue;
+    for (const grant of grants) {
+      const prev = slaMap.get(grant.spellId);
+      const resolvedFormula: DnD35ActorSpellLikeAbilityEntry['casterLevelFormula'] =
+        grant.casterLevelFormula ?? (grant.casterLevel !== undefined ? 'fixed' : 'total_hd');
+      slaMap.set(grant.spellId, {
+        spellId: grant.spellId,
+        usesPerDay: Math.max(prev?.usesPerDay ?? 0, grant.usesPerDay),
+        casterLevelFormula: resolvedFormula,
+        ...(grant.casterLevel !== undefined ? { fixedCasterLevel: grant.casterLevel } : {}),
+        scalingAbility: grant.scalingAbility,
+        sourceId: template.templateId
+      });
+    }
+  }
+
   return { spellResistance, powerResistance };
 }
 
@@ -203,8 +354,8 @@ export function resolveTemplateHdMatrixEntry(
 }
 
 /**
- * Canonical SPOC syncing HD-scaled SR, PR, DR, energy resistances, and `plaUnlocksByHd` across all applied templates
- * whenever total Hit Dice change (creation, level-up, permanent level drain).
+ * Canonical SPOC syncing HD-scaled SR, PR, DR, energy resistances, `plaUnlocksByHd`, and `slaUnlocksByHd`
+ * across all applied templates whenever total Hit Dice change (creation, level-up, permanent level drain).
  */
 export function syncAppliedTemplatesForTotalHd(
   dndData: DnD35EntityData,
@@ -235,11 +386,23 @@ export function syncAppliedTemplatesForTotalHd(
     if (prevPla.sourceId !== undefined && appliedSet.has(prevPla.sourceId)) continue;
     plaMap.set(prevPla.powerId, prevPla);
   }
+  const slaMap = new Map<string, DnD35ActorSpellLikeAbilityEntry>();
+  for (const prevSla of dndData.spellLikeAbilities ?? []) {
+    if (appliedSet.has(prevSla.sourceId)) continue;
+    slaMap.set(prevSla.spellId, prevSla);
+  }
 
   for (const tplId of appliedIds) {
     const tpl = sysContent.templates?.[tplId];
     if (!tpl) continue;
-    const res = computeTemplateSrPrAndPlaAtHd(tpl, effectiveTotalHd, spellResistance, powerResistance, plaMap);
+    const res = computeTemplateSrPrAndAbilitiesAtHd(
+      tpl,
+      effectiveTotalHd,
+      spellResistance,
+      powerResistance,
+      plaMap,
+      slaMap
+    );
     spellResistance = res.spellResistance;
     powerResistance = res.powerResistance;
 
@@ -278,10 +441,12 @@ export function syncAppliedTemplatesForTotalHd(
   }
 
   const nextPlas = plaMap.size > 0 ? Array.from(plaMap.values()) : undefined;
+  const nextSlas = slaMap.size > 0 ? Array.from(slaMap.values()) : undefined;
   const {
     spellResistance: _oldSr,
     powerResistance: _oldPr,
     psiLikeAbilities: _oldPlas,
+    spellLikeAbilities: _oldSlas,
     damageReduction: _oldDr,
     energyResistance: _oldEr,
     ...rest
@@ -292,7 +457,8 @@ export function syncAppliedTemplatesForTotalHd(
     ...(damageReduction !== undefined ? { damageReduction } : {}),
     ...(spellResistance !== undefined ? { spellResistance } : {}),
     ...(powerResistance !== undefined ? { powerResistance } : {}),
-    ...(nextPlas !== undefined ? { psiLikeAbilities: nextPlas } : {})
+    ...(nextPlas !== undefined ? { psiLikeAbilities: nextPlas } : {}),
+    ...(nextSlas !== undefined ? { spellLikeAbilities: nextSlas } : {})
   };
 }
 
@@ -310,6 +476,7 @@ export function applyCreatureTemplate(
   template: DnD35Template,
   options?: {
     readonly enforcePrerequisites?: boolean;
+    readonly prerequisiteContext?: TemplatePrerequisiteContext;
     readonly sysContent?: Readonly<DnD35SystemContent>;
     readonly effectiveTotalHdOverride?: number | undefined;
     readonly rulesetOptions?: Pick<DnD35RulesetOptions, 'sanctifiedStripAbilitiesPolicy'> | undefined;
@@ -326,7 +493,7 @@ export function applyCreatureTemplate(
     );
   }
   if (options?.enforcePrerequisites) {
-    const check = validateTemplatePrerequisites(base, template, options.sysContent);
+    const check = validateTemplatePrerequisites(base, template, options.sysContent, options.prerequisiteContext);
     if (!check.valid) {
       throw new Error(check.reason ?? `Template "${template.name}" prerequisites not met.`);
     }
@@ -398,39 +565,12 @@ export function applyCreatureTemplate(
     }
   }
 
-  const allClassIds: ReadonlyArray<string> = [
-    'barbarian',
-    'bard',
-    'cleric',
-    'druid',
-    'fighter',
-    'monk',
-    'paladin',
-    'ranger',
-    'rogue',
-    'sorcerer',
-    'wizard',
-    'warrior',
-    'expert',
-    'adept',
-    'aristocrat',
-    'commoner',
-    'arcane_archer',
-    'assassin',
-    'blackguard',
-    'dragon_disciple',
-    'duelist',
-    'dwarven_defender',
-    'eldritch_knight',
-    'loremaster',
-    'mystic_theurge',
-    'shadowdancer'
-  ];
   const isClassTrack = (t: HitDieTrack): boolean =>
-    t.trackCategory === 'pc' ||
-    t.trackCategory === 'npc' ||
-    t.trackCategory === 'prestige' ||
-    allClassIds.includes(t.trackId);
+    t.trackCategory !== 'racial_hd' &&
+    (t.trackCategory === 'pc' ||
+      t.trackCategory === 'npc' ||
+      t.trackCategory === 'prestige' ||
+      options?.sysContent?.classes?.[t.trackId] !== undefined);
 
   const racialTracks = base.tracks.filter((t) => !isClassTrack(t));
   const baseRacialLevels =
@@ -442,28 +582,30 @@ export function applyCreatureTemplate(
       : 1;
   let nextTracks: ReadonlyArray<HitDieTrack> = base.tracks;
   const shouldStripClassLevels = template.stripClassLevels === true;
+  const targetCtEngine = creatureType ? options?.sysContent?.creatureTypes?.[creatureType] : undefined;
 
   if (shouldStripClassLevels) {
     const hdMult = template.hdMultiplier ?? 1;
     const bonusHd = template.bonusHitDice ?? 0;
-    const undeadHd = Math.max(1, Math.floor(baseRacialLevels * hdMult) + bonusHd);
+    const convertedHd = Math.max(1, Math.floor(baseRacialLevels * hdMult) + bonusHd);
     nextTracks = [
       {
-        trackId: 'undead',
-        levels: undeadHd,
-        hitDieSides: template.hitDieOverride ?? UNDEAD_HIT_DIE_SIDES,
-        babCurve: 'half',
-        fortCurve: 'poor',
-        refCurve: 'poor',
-        willCurve: 'good',
-        skillPointsPerLevel: 0,
+        trackId: creatureType ?? 'undead',
+        levels: convertedHd,
+        hitDieSides: template.hitDieOverride ?? targetCtEngine?.hitDieSides ?? UNDEAD_HIT_DIE_SIDES,
+        babCurve: targetCtEngine?.babCurve ?? 'half',
+        fortCurve: targetCtEngine?.fortCurve ?? 'poor',
+        refCurve: targetCtEngine?.refCurve ?? 'poor',
+        willCurve: targetCtEngine?.willCurve ?? 'good',
+        skillPointsPerLevel: targetCtEngine?.skillPointsPerLevel ?? 0,
         trackCategory: 'racial_hd'
       }
     ];
-  } else if (creatureType === 'undead') {
+  } else if (creatureType === 'undead' || template.hitDieOverride !== undefined) {
+    const overrideDie = template.hitDieOverride ?? targetCtEngine?.hitDieSides ?? UNDEAD_HIT_DIE_SIDES;
     nextTracks = base.tracks.map((track) => ({
       ...track,
-      hitDieSides: template.hitDieOverride ?? UNDEAD_HIT_DIE_SIDES
+      hitDieSides: overrideDie
     }));
   }
 
@@ -526,14 +668,20 @@ export function applyCreatureTemplate(
   for (const prevPla of base.psiLikeAbilities ?? []) {
     plaMap.set(prevPla.powerId, prevPla);
   }
-  const { spellResistance, powerResistance } = computeTemplateSrPrAndPlaAtHd(
+  const slaMap = new Map<string, DnD35ActorSpellLikeAbilityEntry>();
+  for (const prevSla of base.spellLikeAbilities ?? []) {
+    slaMap.set(prevSla.spellId, prevSla);
+  }
+  const { spellResistance, powerResistance } = computeTemplateSrPrAndAbilitiesAtHd(
     template,
     effectiveTotalHd,
     base.spellResistance,
     base.powerResistance,
-    plaMap
+    plaMap,
+    slaMap
   );
   const psiLikeAbilities = plaMap.size > 0 ? Array.from(plaMap.values()) : base.psiLikeAbilities;
+  const spellLikeAbilities = slaMap.size > 0 ? Array.from(slaMap.values()) : base.spellLikeAbilities;
 
   const stripFeatCategorySet = new Set(template.stripFeatCategories ?? []);
   const filteredBaseFeats = (base.feats ?? []).filter((fid) => {
@@ -655,6 +803,7 @@ export function applyCreatureTemplate(
     spellResistance,
     ...(powerResistance !== undefined ? { powerResistance } : {}),
     ...(psiLikeAbilities !== undefined ? { psiLikeAbilities } : {}),
+    ...(spellLikeAbilities !== undefined ? { spellLikeAbilities } : {}),
     feats,
     naturalWeapons,
     levelAdjustment,

@@ -7,7 +7,7 @@ import {
 import type { PrerequisiteEvalContext } from '../prerequisites.ts';
 import { evaluateRacialModifiers } from '../races.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
-import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
+import { projectDnD35ActorSemanticTags, resolveActorAgeCategoryProjection } from '../semantic_tags.ts';
 import type { AbilityId, DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import {
@@ -98,6 +98,7 @@ export function buildPrerequisiteContextForActor(
   );
 
   const handCount = dndData.anatomyBodyPlan === 'marilith_6arm' ? MARILITH_HAND_COUNT : DEFAULT_HAND_COUNT;
+  const ageProj = resolveActorAgeCategoryProjection(dndData, classRegistry);
 
   return {
     abilityScores,
@@ -148,6 +149,8 @@ export function buildPrerequisiteContextForActor(
       suppressedBundleIds: dndData.suppressedBundleIds,
       characterLevel,
       sysContent
-    })
+    }),
+    ...(ageProj.ageCategoryId !== undefined ? { ageCategoryId: ageProj.ageCategoryId } : {}),
+    ...(ageProj.ageCategoryRank !== undefined ? { ageCategoryRank: ageProj.ageCategoryRank } : {})
   };
 }

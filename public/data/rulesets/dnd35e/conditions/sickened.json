@@ -6,6 +6,8 @@
     "grantedTags": ["condition:sickened"],
     "modifiers": [
       { "id": "sickened_attack", "target": "attack", "value": -2, "type": "untyped" },
+      { "id": "sickened_damage", "target": "damage", "value": -2, "type": "untyped" },
+      { "id": "sickened_saves", "target": "saves", "value": -2, "type": "untyped" },
       { "id": "sickened_skills", "target": "skills", "value": -2, "type": "untyped" }
     ],
     "ruleOverrides": []

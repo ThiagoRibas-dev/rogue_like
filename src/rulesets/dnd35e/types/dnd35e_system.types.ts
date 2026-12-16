@@ -23,10 +23,16 @@ import {
   DnD35HandleAnimalTargetOverrideSchema,
   DnD35HdTieredFeatEffectSchema,
   DnD35InvariantProfileSchema,
+  DnD35MetaSlaDescriptorSchema,
+  DnD35PerformanceDurationModifierSchema,
+  DnD35PerformanceEligibilityOverrideSchema,
+  DnD35PoolActionCostOverrideSchema,
   DnD35RuleOverrideEntrySchema,
+  DnD35ScalingPoolContributionSchema,
   DnD35SpecialAttackUnitSchema,
   DnD35SummonLadderDescriptorSchema,
   DnD35TeamworkBenefitDescriptorSchema,
+  DnD35VariableDialAdjustmentSchema,
   DnD35WeaponStrikeRiderSchema,
   PrerequisiteNodeSchema
 } from './system/effect_system.types.ts';
@@ -103,6 +109,8 @@ export const DnD35ClassDefinitionSchema = z.object({
   spellAcquisitionMode: z.enum(['none', 'spellbook_scribed', 'spontaneous_known', 'prayerbook_full_list']).optional(),
   castingKeyAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
   allowedAlignments: z.array(DnD35AlignmentSchema).optional(),
+  forbidOpposedAlignmentSpells: z.boolean().default(false),
+  disallowTrueNeutralForNonNeutralDeity: z.boolean().default(false),
   startingGoldDice: z.string().optional(),
   averageStartingGoldGp: z.number().nonnegative().optional(),
   defaultStartingPackageId: z.string().optional(),
@@ -421,6 +429,12 @@ export const DnD35FeatDefinitionSchema = z.object({
     PrerequisiteNodeSchema.optional()
   ),
   effectBundle: DnD35EffectBundleSchema.optional(),
+  scalingPoolContribution: DnD35ScalingPoolContributionSchema.optional(),
+  metaSlaDescriptor: DnD35MetaSlaDescriptorSchema.optional(),
+  variableDialAdjustments: z.array(DnD35VariableDialAdjustmentSchema).default([]),
+  poolActionCostOverrides: z.array(DnD35PoolActionCostOverrideSchema).default([]),
+  performanceEligibilityOverrides: z.array(DnD35PerformanceEligibilityOverrideSchema).default([]),
+  performanceDurationModifiers: z.array(DnD35PerformanceDurationModifierSchema).default([]),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   mountModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
@@ -665,6 +679,11 @@ interface CachedSystemContentEntry {
   readonly classesRef: unknown;
   readonly skillsRef: unknown;
   readonly racesRef: unknown;
+  readonly templatesRef: unknown;
+  readonly domainsRef: unknown;
+  readonly creatureTypesRef: unknown;
+  readonly stageTablesRef: unknown;
+  readonly speciesCompatibilityRef: unknown;
 }
 
 const systemContentCache = new WeakMap<object, CachedSystemContentEntry>();
@@ -677,7 +696,12 @@ function isCachedEntryFresh(rawRef: Record<string, unknown>, entry: CachedSystem
     entry.spellsRef === rawRef['spells'] &&
     entry.classesRef === rawRef['classes'] &&
     entry.skillsRef === rawRef['skills'] &&
-    entry.racesRef === rawRef['races']
+    entry.racesRef === rawRef['races'] &&
+    entry.templatesRef === rawRef['templates'] &&
+    entry.domainsRef === rawRef['domains'] &&
+    entry.creatureTypesRef === rawRef['creatureTypes'] &&
+    entry.stageTablesRef === rawRef['stageTables'] &&
+    entry.speciesCompatibilityRef === rawRef['speciesCompatibility']
   );
 }
 
@@ -689,7 +713,12 @@ function buildCacheEntry(rawRef: Record<string, unknown>, parsed: DnD35SystemCon
     spellsRef: rawRef['spells'],
     classesRef: rawRef['classes'],
     skillsRef: rawRef['skills'],
-    racesRef: rawRef['races']
+    racesRef: rawRef['races'],
+    templatesRef: rawRef['templates'],
+    domainsRef: rawRef['domains'],
+    creatureTypesRef: rawRef['creatureTypes'],
+    stageTablesRef: rawRef['stageTables'],
+    speciesCompatibilityRef: rawRef['speciesCompatibility']
   };
 }
 

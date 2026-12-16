@@ -64,6 +64,7 @@ import {
   expendCasterSpellSlot,
   isCasterThreatenedInMelee,
   matchesTargetCategoryFilter,
+  type MetamagicSubstitutionPlan,
   planMetamagicSubstitutions,
   summarizeMetamagic,
   validateMetamagicForSpell
@@ -84,10 +85,10 @@ import {
 } from '../constants/protocol_keys.constants.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
+import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import {
-  collectActorInvariantProfiles,
-  getOpposedAlignmentDescriptors,
   isClassCastingSuppressed,
+  isSpellOpposedToActorAlignmentPolicy,
   resolveActorSaveDcBonusFromModifiers
 } from '../combat/invariant_scaling.ts';
 import { computeAbilityModifier } from '../abilities.ts';
@@ -104,7 +105,11 @@ import {
   setDnD35EntityData
 } from '../srd_registry.ts';
 import type { DnD35PendingSpellEcho } from '../types/dnd35e.types.ts';
-import { type DnD35SystemContent, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import {
+  type DnD35MetamagicDescriptor,
+  type DnD35SystemContent,
+  getDnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
 
 export { computeSpellRangeTiles, summarizeMetamagic, type DnD35SpellCastContext } from './spell_cast_helpers.ts';
 
@@ -142,15 +147,16 @@ export function executeDnD35eSpellCast(
     };
   }
 
-  const book = (casterDag.dndData.spellbooksByClass ?? {})[castContext.classId];
-  if (!book) {
+  const isSla = castContext.isSpellLikeAbility === true;
+  const book = isSla ? undefined : (casterDag.dndData.spellbooksByClass ?? {})[castContext.classId];
+  if (!isSla && !book) {
     return {
       state: addMessage(state, 'No matching spellbook class found.', MessageLogCategory.System),
       success: false
     };
   }
 
-  if (isClassCastingSuppressed(casterDag.dndData, book.classId)) {
+  if (book && isClassCastingSuppressed(casterDag.dndData, book.classId)) {
     return {
       state: reportActorActionBlocked(state, casterId, {
         headText: 'Casting Lost',
@@ -160,36 +166,38 @@ export function executeDnD35eSpellCast(
     };
   }
 
-  const castingClassDef = sysContent?.classes[book.classId];
-  if (castingClassDef?.castingTradition === 'divine' && spell.descriptors.length > 0) {
-    const classInvariant = collectActorInvariantProfiles(casterDag.dndData, sysContent ?? undefined).find(
-      (p) =>
-        p.profile.suppressCastingClassId === book.classId &&
-        p.profile.watchedRules.includes('deity_alignment_within_one_step')
+  const castingClassDef = book ? sysContent?.classes[book.classId] : undefined;
+  if (book && castingClassDef?.forbidOpposedAlignmentSpells && spell.descriptors.length > 0) {
+    const religion = getComponent(state, casterId, ComponentType.Religion) as ReligionComponent | undefined;
+    const effectiveDeityId = religion?.deityOrPatronId ?? casterDag.dndData.deityId;
+    const deityDef = effectiveDeityId ? sysContent?.deities?.[effectiveDeityId] : undefined;
+    const policyCheck = isSpellOpposedToActorAlignmentPolicy(
+      spell,
+      casterDag.dndData.alignment,
+      castingClassDef,
+      deityDef?.deityAlignment
     );
-    if (classInvariant || book.classId === 'cleric') {
-      const religion = getComponent(state, casterId, ComponentType.Religion) as ReligionComponent | undefined;
-      const effectiveDeityId = religion?.deityOrPatronId ?? casterDag.dndData.deityId;
-      const deityDef = effectiveDeityId ? sysContent?.deities?.[effectiveDeityId] : undefined;
-      const opposed = new Set<string>([
-        ...getOpposedAlignmentDescriptors(casterDag.dndData.alignment),
-        ...getOpposedAlignmentDescriptors(deityDef?.deityAlignment)
-      ]);
-      const matchedOpposed = spell.descriptors.find((d) => opposed.has(d.toLowerCase()));
-      if (matchedOpposed) {
-        return {
-          state: reportActorActionBlocked(state, casterId, {
-            headText: 'Opposed Ethos',
-            logMessage: `Cannot cast ${spell.name}: [${matchedOpposed}] descriptor is opposed to your or your patron deity's alignment.`
-          }),
-          success: false
-        };
-      }
+    if (!policyCheck.allowed) {
+      return {
+        state: reportActorActionBlocked(state, casterId, {
+          headText: 'Opposed Ethos',
+          logMessage: `Cannot cast ${spell.name}: ${policyCheck.reason ?? 'opposed alignment descriptor'}.`
+        }),
+        success: false
+      };
     }
   }
 
-  const baseSpellLevel = castContext.spellLevel ?? spell.levelByClass[book.classId] ?? spell.level;
-  const subPlan = planMetamagicSubstitutions(state, casterId, castContext, baseSpellLevel, book, sysContent);
+  const baseSpellLevel = castContext.spellLevel ?? (book ? spell.levelByClass[book.classId] : undefined) ?? spell.level;
+  const subPlan: MetamagicSubstitutionPlan =
+    isSla || !book
+      ? {
+          ok: true,
+          effectiveMetamagicFeatIds: [],
+          slotFreeFeatIds: new Set<string>(),
+          poolSpends: []
+        }
+      : planMetamagicSubstitutions(state, casterId, castContext, baseSpellLevel, book, sysContent);
   if (!subPlan.ok) {
     return {
       state: reportActorActionBlocked(state, casterId, {
@@ -199,27 +207,32 @@ export function executeDnD35eSpellCast(
       success: false
     };
   }
-  const metaValidation = validateMetamagicForSpell(spell, subPlan.effectiveMetamagicFeatIds, sysContent);
-  if (!metaValidation.valid) {
-    return {
-      state: reportActorActionBlocked(state, casterId, {
-        headText: 'Invalid Metamagic',
-        logMessage: metaValidation.reason ?? 'Metamagic cannot modify this spell.'
-      }),
-      success: false
-    };
+  if (!isSla) {
+    const metaValidation = validateMetamagicForSpell(spell, subPlan.effectiveMetamagicFeatIds, sysContent);
+    if (!metaValidation.valid) {
+      return {
+        state: reportActorActionBlocked(state, casterId, {
+          headText: 'Invalid Metamagic',
+          logMessage: metaValidation.reason ?? 'Metamagic cannot modify this spell.'
+        }),
+        success: false
+      };
+    }
   }
 
   const meta = summarizeMetamagic(subPlan.effectiveMetamagicFeatIds, sysContent, subPlan.slotFreeFeatIds);
   const casterMods = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
   const spellEffectTags = projectSpellEffectTags(spell, meta.flags);
   const casterChassis = aggregateProgressionChassis(casterDag.dndData.tracks, 0);
-  const effectiveCasterLevel = resolveSpellEffectiveCasterLevel(spell, book.effectiveCasterLevel, casterMods, {
-    casterSelfTags: casterDag.selfTags,
-    metamagic: meta.flags,
-    actorTotalHd: casterChassis.totalHD,
-    castingClassId: book.classId
-  });
+  const effectiveCasterLevel =
+    castContext.casterLevelOverride !== undefined
+      ? Math.max(1, castContext.casterLevelOverride)
+      : resolveSpellEffectiveCasterLevel(spell, book!.effectiveCasterLevel, casterMods, {
+          casterSelfTags: casterDag.selfTags,
+          metamagic: meta.flags,
+          actorTotalHd: casterChassis.totalHD,
+          castingClassId: book!.classId
+        });
   const dcMods = casterMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
   const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
   const sanctumLevelDelta = meta.locationCondition?.requiresSanctum
@@ -287,7 +300,8 @@ export function executeDnD35eSpellCast(
     (casterDag.dndData.activeClassFeatures ?? []).includes('metamagic_specialist') ||
     (casterDag.dndData.feats ?? []).includes('metamagic_specialist');
   const shouldUseMetamagicSpecialist =
-    book.castingMode === 'spontaneous' &&
+    !isSla &&
+    book?.castingMode === 'spontaneous' &&
     meta.hasNonQuickenMetamagic &&
     !meta.isQuickened &&
     hasMetamagicSpecialistTrait &&
@@ -312,11 +326,11 @@ export function executeDnD35eSpellCast(
   const grantedQuickenMax = Math.max(directQuickenMax, auraQuickenMax);
   const effectiveSpellLevel = baseSpellLevel + meta.slotBump;
   const useGrantedQuicken =
+    !isSla &&
     !meta.isQuickened &&
     grantedQuickenMax > 0 &&
     effectiveSpellLevel <= grantedQuickenMax &&
     (effectiveBudget === undefined || effectiveBudget.swiftRemaining >= 1);
-  const effectiveMetaForBudget = useGrantedQuicken ? { ...meta, isQuickened: true } : meta;
 
   const casterRules = [
     ...collectActiveFeatRuleOverrides(
@@ -340,22 +354,27 @@ export function executeDnD35eSpellCast(
     (r) => r.ruleKey === DND35E_RULE_KEY.RapidSpontaneousDomainCasting && r.value === true
   );
   const isSpontaneousDomainConversion =
+    !isSla &&
     castContext.convertedSpellId !== undefined &&
     casterDag.dndData.spontaneousDomainId !== undefined &&
     spell.levelByDomain?.[casterDag.dndData.spontaneousDomainId] !== undefined;
-  let effectiveCastingTime = spell.castingTime;
-  if (hasRapidSpontaneousDomainCasting && isSpontaneousDomainConversion) {
+  let effectiveCastingTime = castContext.actionTimeOverride ?? spell.castingTime;
+  if (!isSla && hasRapidSpontaneousDomainCasting && isSpontaneousDomainConversion) {
     if (effectiveCastingTime === 'full_round' || effectiveCastingTime === '1_round') {
       effectiveCastingTime = 'standard';
     } else if (effectiveCastingTime === 'standard') {
       effectiveCastingTime = 'swift';
     }
   }
+  const effectiveMetaForBudget =
+    useGrantedQuicken || (effectiveCastingTime === 'swift' && !meta.isQuickened)
+      ? { ...meta, isQuickened: true }
+      : meta;
 
   const actionRes = consumeSpellActionBudget(
     effectiveBudget,
     effectiveCastingTime,
-    book.castingMode === 'spontaneous',
+    !isSla && book?.castingMode === 'spontaneous',
     effectiveMetaForBudget,
     shouldUseMetamagicSpecialist || (hasRapidSpontaneousDomainCasting && isSpontaneousDomainConversion)
   );
@@ -370,28 +389,30 @@ export function executeDnD35eSpellCast(
   }
 
   const rawCasterDndPre = getDnD35EntityData(state, casterId);
-  for (const cost of spell.components.casterCosts ?? []) {
-    if (cost.costType === 'ability_sacrifice' && cost.timing === 'on_cast') {
-      const abState = rawCasterDndPre.abilityScores[cost.ability];
-      const effScore =
-        abState.base === null
-          ? null
-          : abState.base + abState.inherentBonus - abState.damage - abState.drain - abState.tempPenalty;
-      if (effScore === null || effScore <= 1) {
-        return {
-          state: reportActorActionBlocked(state, casterId, {
-            headText: 'Low Ability Score',
-            logMessage: `${spell.name} requires a ${cost.ability.toUpperCase()} sacrifice the caster cannot pay.`
-          }),
-          success: false
-        };
+  if (!isSla) {
+    for (const cost of spell.components.casterCosts ?? []) {
+      if (cost.costType === 'ability_sacrifice' && cost.timing === 'on_cast') {
+        const abState = rawCasterDndPre.abilityScores[cost.ability];
+        const effScore =
+          abState.base === null
+            ? null
+            : abState.base + abState.inherentBonus - abState.damage - abState.drain - abState.tempPenalty;
+        if (effScore === null || effScore <= 1) {
+          return {
+            state: reportActorActionBlocked(state, casterId, {
+              headText: 'Low Ability Score',
+              logMessage: `${spell.name} requires a ${cost.ability.toUpperCase()} sacrifice the caster cannot pay.`
+            }),
+            success: false
+          };
+        }
       }
     }
   }
 
   const compDryRun = validateAndConsumeSpellComponents(state, casterId, spell, casterRules, {
     dryRun: true,
-    isSpellLikeAbility: spell.classification === 'sp'
+    isSpellLikeAbility: isSla || spell.classification === 'sp'
   });
   if (!compDryRun.ok) {
     return {
@@ -403,10 +424,12 @@ export function executeDnD35eSpellCast(
     };
   }
 
-  let totalXpCost = spell.components.xpCost ?? 0;
-  for (const cost of spell.components.casterCosts ?? []) {
-    if (cost.costType === 'xp') {
-      totalXpCost += cost.xpAmount;
+  let totalXpCost = isSla ? 0 : (spell.components.xpCost ?? 0);
+  if (!isSla) {
+    for (const cost of spell.components.casterCosts ?? []) {
+      if (cost.costType === 'xp') {
+        totalXpCost += cost.xpAmount;
+      }
     }
   }
   if (totalXpCost > 0) {
@@ -422,7 +445,10 @@ export function executeDnD35eSpellCast(
     }
   }
 
-  const slotRes = expendCasterSpellSlot(book, spell, castContext, meta.slotBump, state, casterId, sysContent);
+  const slotRes =
+    isSla || castContext.bypassSlotSpend || !book
+      ? { ok: true as const, updatedBook: book }
+      : expendCasterSpellSlot(book, spell, castContext, meta.slotBump, state, casterId, sysContent);
   if (!slotRes.ok) {
     return {
       state: reportActorActionBlocked(state, casterId, {
@@ -436,31 +462,40 @@ export function executeDnD35eSpellCast(
   const rawCasterDnd = getDnD35EntityData(state, casterId);
   const nextCasterAbilities = { ...rawCasterDnd.abilityScores };
   const costMsgs: string[] = [];
-  for (const cost of spell.components.casterCosts ?? []) {
-    if (cost.costType !== 'ability_sacrifice' || cost.timing !== 'on_cast') continue;
-    const abCur = nextCasterAbilities[cost.ability];
-    if (abCur.base === null) continue;
-    const rollAmt = Math.max(1, evaluateDiceExpression(cost.diceFormula).total);
-    nextCasterAbilities[cost.ability] = {
-      ...abCur,
-      ...(cost.harmKind === 'damage'
-        ? { damage: abCur.damage + rollAmt }
-        : cost.harmKind === 'penalty'
-          ? { tempPenalty: abCur.tempPenalty + rollAmt }
-          : { drain: abCur.drain + rollAmt })
-    };
-    costMsgs.push(`${spell.name}: Caster sacrifices ${rollAmt} ${cost.ability.toUpperCase()} ${cost.harmKind}.`);
+  if (!isSla) {
+    for (const cost of spell.components.casterCosts ?? []) {
+      if (cost.costType !== 'ability_sacrifice' || cost.timing !== 'on_cast') continue;
+      const abCur = nextCasterAbilities[cost.ability];
+      if (abCur.base === null) continue;
+      const rollAmt = Math.max(1, evaluateDiceExpression(cost.diceFormula).total);
+      nextCasterAbilities[cost.ability] = {
+        ...abCur,
+        ...(cost.harmKind === 'damage'
+          ? { damage: abCur.damage + rollAmt }
+          : cost.harmKind === 'penalty'
+            ? { tempPenalty: abCur.tempPenalty + rollAmt }
+            : { drain: abCur.drain + rollAmt })
+      };
+      costMsgs.push(`${spell.name}: Caster sacrifices ${rollAmt} ${cost.ability.toUpperCase()} ${cost.harmKind}.`);
+    }
   }
 
   let runningState = setDnD35EntityData(state, casterId, {
     ...rawCasterDnd,
     abilityScores: nextCasterAbilities,
-    spellbooksByClass: { ...(rawCasterDnd.spellbooksByClass ?? {}), [castContext.classId]: slotRes.updatedBook },
+    ...(book !== undefined && slotRes.updatedBook !== undefined
+      ? {
+          spellbooksByClass: {
+            ...(rawCasterDnd.spellbooksByClass ?? {}),
+            [castContext.classId]: slotRes.updatedBook
+          }
+        }
+      : {}),
     ...(actionRes.budget !== undefined ? { actionBudget: actionRes.budget } : {})
   });
   runningState = validateAndConsumeSpellComponents(runningState, casterId, spell, casterRules, {
     dryRun: false,
-    isSpellLikeAbility: spell.classification === 'sp'
+    isSpellLikeAbility: isSla || spell.classification === 'sp'
   }).state;
   if (totalXpCost > 0) {
     runningState = evaluateAndSpendDnD35eXp(runningState, casterId, totalXpCost, spell.name, { dryRun: false }).state;
@@ -488,7 +523,8 @@ export function executeDnD35eSpellCast(
     );
   }
 
-  const govAbState = casterDag.dagResult.effectiveAbilities[book.governingAbility];
+  const govAbilityId = isSla ? (castContext.slaSaveAbilityId ?? 'cha') : book!.governingAbility;
+  const govAbState = casterDag.dagResult.effectiveAbilities[govAbilityId];
   const govAbScore =
     govAbState.base === null
       ? 10
@@ -496,13 +532,19 @@ export function executeDnD35eSpellCast(
           0,
           govAbState.base + govAbState.inherentBonus - govAbState.damage - govAbState.drain - govAbState.tempPenalty
         );
-  const govAbMod = casterDag.dagResult.effectiveAbilityModifiers[book.governingAbility];
-  const asfPercent = book.castingTradition === 'arcane' ? collectEquippedArcaneSpellFailure(runningState, casterId) : 0;
+  const govAbMod = casterDag.dagResult.effectiveAbilityModifiers[govAbilityId];
+  const asfPercent =
+    isSla || !book
+      ? 0
+      : book.castingTradition === 'arcane'
+        ? collectEquippedArcaneSpellFailure(runningState, casterId)
+        : 0;
 
   const isThreatened =
     !meta.isQuickened &&
-    spell.castingTime !== 'swift' &&
-    spell.castingTime !== 'immediate' &&
+    !effectiveMetaForBudget.isQuickened &&
+    effectiveCastingTime !== 'swift' &&
+    effectiveCastingTime !== 'immediate' &&
     isCasterThreatenedInMelee(runningState, casterId, casterPos);
   const combatCastingBonus = isThreatened && (casterDag.dndData.feats ?? []).includes('combat_casting') ? 4 : 0;
   const concRes = casterDag.resolvedSkills['concentration'];
@@ -513,13 +555,13 @@ export function executeDnD35eSpellCast(
     combatCastingBonus;
 
   const basePipe = resolveCastPipeline({
-    classification: spell.classification,
+    classification: isSla ? 'sp' : spell.classification,
     spellLevel: spell.level,
     casterLevel: effectiveCasterLevel,
     keyAbilityScore: govAbScore,
     concentrationModifier: concMod,
-    hasVerbalComponent: spell.components.verbal && !meta.flags.silent,
-    hasSomaticComponent: spell.components.somatic && !meta.flags.still,
+    hasVerbalComponent: !isSla && spell.components.verbal && !meta.flags.silent,
+    hasSomaticComponent: !isSla && spell.components.somatic && !meta.flags.still,
     arcaneSpellFailurePercent: asfPercent,
     isCasterDeafened: casterDag.dndData.conditions.includes('deafened'),
     castDefensively: isThreatened,
@@ -586,9 +628,16 @@ export function executeDnD35eSpellCast(
     totalBab: chassis.totalBab,
     meta,
     castSpellLevel: Math.max(1, effectiveSpellLevel + sanctumLevelDelta),
-    classId: book.classId,
+    classId: book?.classId ?? castContext.classId,
     metamagicFeatIds: subPlan.effectiveMetamagicFeatIds,
     sanctumLevelDelta,
+    ...(isSla ? { isSla: true } : {}),
+    ...(castContext.metaDamageMultiplier !== undefined
+      ? { metaDamageMultiplier: castContext.metaDamageMultiplier }
+      : {}),
+    ...(castContext.metaAlignmentDamageProfile !== undefined
+      ? { metaAlignmentDamageProfile: castContext.metaAlignmentDamageProfile }
+      : {}),
     ...(castContext.targetItemEntityId !== undefined ? { targetItemEntityId: castContext.targetItemEntityId } : {}),
     ...(castContext.subTarget !== undefined ? { subTarget: castContext.subTarget } : {}),
     sysContent: sysContent ?? undefined
@@ -655,6 +704,9 @@ function resolveSpellDeliveryAfterCounterspell(params: {
   readonly metamagicFeatIds?: ReadonlyArray<string> | undefined;
   readonly sanctumLevelDelta?: number | undefined;
   readonly isDelayedEcho?: boolean | undefined;
+  readonly isSla?: boolean | undefined;
+  readonly metaDamageMultiplier?: number | undefined;
+  readonly metaAlignmentDamageProfile?: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
   readonly targetItemEntityId?: EntityId | undefined;
   readonly subTarget?: DnD35SpellCastContext['subTarget'] | undefined;
   readonly sysContent: DnD35SystemContent | undefined;
@@ -760,6 +812,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
     casterLevel: effectiveCasterLevel
   }).filter((u) => !isPlacementOrFieldUnit(u) && u.targetRole === 'caster');
 
+  const effAlignmentProfile = params.metaAlignmentDamageProfile ?? meta.alignmentDamageProfile;
+
   if (placementUnits.length > 0) {
     const placementDcBonus =
       resolveTypedModifiers(dcMods, {
@@ -789,6 +843,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       saveResultByUnitId: {},
       sysContent,
       dcBonus: placementDcBonus,
+      ...(params.metaDamageMultiplier !== undefined ? { damageMultiplier: params.metaDamageMultiplier } : {}),
+      ...(effAlignmentProfile !== undefined ? { alignmentDamageProfile: effAlignmentProfile } : {}),
       ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
     });
   }
@@ -822,6 +878,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       saveResultByUnitId: {},
       sysContent,
       dcBonus: casterSelfDcBonus,
+      ...(params.metaDamageMultiplier !== undefined ? { damageMultiplier: params.metaDamageMultiplier } : {}),
+      ...(effAlignmentProfile !== undefined ? { alignmentDamageProfile: effAlignmentProfile } : {}),
       ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
     });
   }
@@ -1057,7 +1115,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         sysContent,
         dcBonus: targetDcBonus + nonlethalFeatDcBonus + (params.sanctumLevelDelta ?? 0),
         ...(meta.damageConversion !== undefined ? { damageConversion: meta.damageConversion } : {}),
-        ...(meta.alignmentDamageProfile !== undefined ? { alignmentDamageProfile: meta.alignmentDamageProfile } : {}),
+        ...(effAlignmentProfile !== undefined ? { alignmentDamageProfile: effAlignmentProfile } : {}),
+        ...(params.metaDamageMultiplier !== undefined ? { damageMultiplier: params.metaDamageMultiplier } : {}),
         ...(params.targetItemEntityId !== undefined ? { targetItemEntityId: params.targetItemEntityId } : {}),
         ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
       });
@@ -1104,7 +1163,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
     });
   }
 
-  if (!params.isDelayedEcho) {
+  if (!params.isDelayedEcho && !params.isSla) {
     const casterDndAfter = getDnD35EntityData(runningState, casterId);
     runningState = setDnD35EntityData(runningState, casterId, {
       ...casterDndAfter,
@@ -1655,16 +1714,49 @@ export function executeActiveSpellRayAttack(
     if (targetSr > 0) {
       const casterMods = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
       const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
-      const penBonus = resolveTypedModifiers(srPenMods, {
-        selfTags: casterDag.selfTags,
-        targetTags: targetDag.selfTags,
-        effectTags: spellEffectTags
-      });
-      const penRes = rollResistancePenetrationCheck({
+      const armedClBonus = consumeArmedDeclaredRollBonus(runningState, actorId, 'caster_level_check');
+      runningState = armedClBonus.state;
+      const penBonus =
+        resolveTypedModifiers(srPenMods, {
+          selfTags: casterDag.selfTags,
+          targetTags: targetDag.selfTags,
+          effectTags: spellEffectTags
+        }) + armedClBonus.bonusValue;
+      let penRes = rollResistancePenetrationCheck({
         casterOrManifesterLevel: entry.casterLevel,
         penetrationBonus: penBonus,
         targetResistance: targetSr
       });
+      const clReroll = tryExecuteDeclarativeRollReroll({
+        state: runningState,
+        entityId: actorId,
+        rollKind: 'caster_level_check',
+        initialNaturalRoll: penRes.naturalRoll,
+        initialTotal: penRes.total,
+        succeeded: penRes.penetrated,
+        effectTags: spellEffectTags,
+        rollLabel: `${entry.ability.name} caster level check vs SR ${targetSr}`,
+        rerollFn: (bonusDelta) => {
+          const retry = rollResistancePenetrationCheck({
+            casterOrManifesterLevel: entry.casterLevel,
+            penetrationBonus: penBonus + bonusDelta,
+            targetResistance: targetSr
+          });
+          return {
+            naturalRoll: retry.naturalRoll,
+            total: retry.total,
+            succeeded: retry.penetrated
+          };
+        }
+      });
+      runningState = clReroll.state;
+      if (clReroll.rerolled) {
+        penRes = {
+          naturalRoll: clReroll.naturalRoll,
+          total: clReroll.total,
+          penetrated: clReroll.succeeded
+        };
+      }
       if (!penRes.penetrated) {
         runningState = addMessage(
           runningState,

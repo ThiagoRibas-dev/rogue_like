@@ -106,7 +106,7 @@ export function accumulateLevelHistorySelections(
     for (const f of rec.selectedFeats) {
       const baseId = f.includes(':') ? f.split(':')[0]! : f;
       const featDef = sysContent.feats?.[f] ?? sysContent.feats?.[baseId];
-      const isStacking = featDef?.repeatable?.mode === 'stacking' || f === 'toughness' || f === 'extra_turning';
+      const isStacking = featDef?.repeatable?.mode === 'stacking';
       if (isStacking || !rebuiltFeats.includes(f)) {
         rebuiltFeats.push(f);
       }

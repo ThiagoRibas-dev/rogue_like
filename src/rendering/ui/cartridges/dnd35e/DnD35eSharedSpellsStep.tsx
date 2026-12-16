@@ -108,7 +108,8 @@ export function DnD35eSharedSpellsStep({
         prohibitedSchools,
         domains,
         alignment,
-        sys.domains
+        sys.domains,
+        { classDef: sys.classes[classId] }
       ).selectable
   );
 
@@ -148,7 +149,8 @@ export function DnD35eSharedSpellsStep({
               prohibitedSchools,
               domains,
               alignment,
-              sys.domains
+              sys.domains,
+              { classDef: sys.classes[classId] }
             );
             const effLvl = check.effectiveLevel ?? spell.level;
             if (effectiveFilter !== 'all' && effLvl !== effectiveFilter) return null;

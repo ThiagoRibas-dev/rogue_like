@@ -1,20 +1,15 @@
 /**
  * @file Acyclic Single-Point-of-Contact (SPOC) Actor Saving Throw Resolver (`resolveActorSavingThrow`).
  * Wraps pure `resolveSavingThrow` (`damage_vitality.ts`) with declarative `Mettle` (`mettle_fort_will_negate`),
- * `Evasion`, and automatic `failed_save_reroll` resource pool consumption (e.g., Crusader *Zealous Surge*).
+ * `Evasion`, and automatic `roll_reroll` resource pool consumption (e.g., Crusader *Zealous Surge*).
  * Intentionally does NOT import `dnd35e_dag_adapter.ts` so `spell_aura_resolver.ts` and all combat/magic
  * modules can call it without circular dependencies.
  */
 
 import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
-import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import {
-  ComponentType,
-  type ResourcePoolComponent,
-  type StatusEffectsComponent
-} from '../../../types/components.types.ts';
+import { ComponentType, type StatusEffectsComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
@@ -27,6 +22,7 @@ import type { SaveType } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveSavingThrow } from './damage_vitality.ts';
 import { evaluateSaveImmediateReaction } from './immediate_reactions.ts';
+import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from './roll_intervention.ts';
 
 /** Parameters for resolving an actor's saving throw through the canonical SPOC resolver. */
 export interface ActorSavingThrowParams {
@@ -90,48 +86,12 @@ function actorHasDeclarativeMettle(state: GameState, entityId: EntityId): boolea
   return false;
 }
 
-function findAvailableFailedSaveRerollPool(
-  state: GameState,
-  entityId: EntityId
-): { readonly poolId: string; readonly featureName: string } | undefined {
-  const sysContent = getDnD35SystemContent(state.campaign);
-  if (!sysContent) return undefined;
-  const pools = (getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined)?.pools;
-  if (!pools) return undefined;
-  const dndData = getDnD35EntityData(state, entityId);
-  const suppressedIds = dndData.suppressedBundleIds ?? [];
-
-  for (const track of dndData.tracks) {
-    if (track.levels <= 0) continue;
-    const cls = sysContent.classes[track.trackId];
-    if (!cls) continue;
-    for (const detail of Object.values(cls.featureDetails ?? {})) {
-      const rp = detail.resourcePool;
-      if (rp?.poolAction?.kind !== 'failed_save_reroll') continue;
-      if (suppressedIds.includes(detail.id)) continue;
-      if (!(dndData.activeClassFeatures ?? []).includes(detail.id)) continue;
-      if ((pools[rp.poolId]?.current ?? 0) > 0) {
-        return { poolId: rp.poolId, featureName: detail.name };
-      }
-    }
-  }
-  for (const rawFeat of dndData.feats ?? []) {
-    const { baseFeatId } = parseParameterizedFeatId(rawFeat);
-    if (suppressedIds.includes(baseFeatId) || suppressedIds.includes(rawFeat)) continue;
-    const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
-    const rp = featDef?.effectBundle?.resourcePool;
-    if (rp?.poolAction?.kind === 'failed_save_reroll' && (pools[rp.poolId]?.current ?? 0) > 0) {
-      return { poolId: rp.poolId, featureName: featDef?.name ?? rp.poolId };
-    }
-  }
-  return undefined;
-}
-
 /**
  * Resolves a D&D 3.5e saving throw for `entityId` through one canonical SPOC pipeline:
- * 1. Evaluates initial save via `resolveSavingThrow` (`Evasion` / `Improved Evasion` / `Mettle`).
- * 2. On failure (when `allowReroll !== false`), checks active declarative `failed_save_reroll`
- *    resource pools (e.g., Crusader *Zealous Surge*), consumes 1 use, rerolls, and logs the retry.
+ * 1. Evaluates immediate save reactions and consumes any armed declared `'save'` roll bonus.
+ * 2. Evaluates initial save via `resolveSavingThrow` (`Evasion` / `Improved Evasion` / `Mettle`).
+ * 3. When `allowReroll !== false`, routes through `tryExecuteDeclarativeRollReroll` for any active
+ *    declarative `roll_reroll` resource pool (e.g., Crusader *Zealous Surge*, Luck Domain, *Protected Destiny*).
  */
 export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSavingThrowResult {
   const reactionRes =
@@ -147,7 +107,7 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
           ...(params.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: params.forcedNaturalRoll } : {}),
           allowAutoPausePrompt: params.allowAutoPausePrompt === true
         });
-  const runningState = reactionRes.state;
+  let runningState = reactionRes.state;
   if (reactionRes.promptedForReaction) {
     return {
       state: runningState,
@@ -158,7 +118,9 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
       deferred: true
     };
   }
-  const effectiveSaveModifier = params.saveModifier + reactionRes.saveBonus;
+  const armedBonus = consumeArmedDeclaredRollBonus(runningState, params.entityId, 'save');
+  runningState = armedBonus.state;
+  const effectiveSaveModifier = params.saveModifier + reactionRes.saveBonus + armedBonus.bonusValue;
 
   const saveEffect = params.saveEffect ?? 'negates';
   const isReflexHalfDamageEffect = params.saveType === 'ref' && (saveEffect === 'half' || saveEffect === 'partial');
@@ -179,7 +141,39 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
     ...(params.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: params.forcedNaturalRoll } : {})
   });
 
-  if (initial.success || params.allowReroll === false) {
+  let rerollDamageMultiplier: 0 | 0.5 | 1 | undefined;
+  const rerollRes = tryExecuteDeclarativeRollReroll({
+    state: runningState,
+    entityId: params.entityId,
+    rollKind: 'save',
+    initialNaturalRoll: initial.naturalRoll,
+    initialTotal: initial.total,
+    succeeded: initial.success,
+    saveType: params.saveType,
+    ...(params.effectTags !== undefined ? { effectTags: params.effectTags } : {}),
+    ...(params.allowReroll !== undefined ? { allowReroll: params.allowReroll } : {}),
+    rollLabel: `${params.saveType.toUpperCase()} save vs DC ${params.dc}`,
+    rerollFn: (bonusDelta) => {
+      const retry = resolveSavingThrow({
+        saveType: params.saveType,
+        baseSave: effectiveSaveModifier + bonusDelta,
+        abilityModifier: 0,
+        dc: params.dc,
+        isReflexHalfDamageEffect,
+        ...(params.evasionTier !== undefined ? { evasionTier: params.evasionTier } : {}),
+        isFortOrWillPartialEffect,
+        hasMettle
+      });
+      rerollDamageMultiplier = retry.damageMultiplier;
+      return {
+        naturalRoll: retry.naturalRoll,
+        total: retry.total,
+        succeeded: retry.success
+      };
+    }
+  });
+
+  if (!rerollRes.rerolled) {
     const withRetry = !initial.success ? maybeScheduleNextRoundSaveRetry(runningState, params) : runningState;
     return {
       state: withRetry,
@@ -190,44 +184,19 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
     };
   }
 
-  const rerollCandidate = findAvailableFailedSaveRerollPool(runningState, params.entityId);
-  if (!rerollCandidate) {
-    const withRetry = maybeScheduleNextRoundSaveRetry(runningState, params);
-    return {
-      state: withRetry,
-      success: initial.success,
-      naturalRoll: initial.naturalRoll,
-      total: initial.total,
-      damageMultiplier: initial.damageMultiplier
-    };
-  }
-
-  const consumed = consumeResourcePool(runningState, params.entityId, rerollCandidate.poolId, 1);
-  const reroll = resolveSavingThrow({
-    saveType: params.saveType,
-    baseSave: effectiveSaveModifier,
-    abilityModifier: 0,
-    dc: params.dc,
-    isReflexHalfDamageEffect,
-    ...(params.evasionTier !== undefined ? { evasionTier: params.evasionTier } : {}),
-    isFortOrWillPartialEffect,
-    hasMettle
-  });
-
-  const withMsg = addMessage(
-    consumed.state,
-    `${rerollCandidate.featureName}: Rerolled failed ${params.saveType.toUpperCase()} save (${reroll.total} vs DC ${params.dc}) -> ${reroll.success ? 'SUCCESS!' : 'FAILED'}`,
-    reroll.success ? MessageLogCategory.CombatHit : MessageLogCategory.CombatMiss
-  );
-  const nextState = !reroll.success ? maybeScheduleNextRoundSaveRetry(withMsg, params) : withMsg;
+  const keptInitial = rerollRes.total === initial.total && rerollRes.naturalRoll === initial.naturalRoll;
+  const finalDamageMultiplier = keptInitial
+    ? initial.damageMultiplier
+    : (rerollDamageMultiplier ?? initial.damageMultiplier);
+  const nextState = !rerollRes.succeeded ? maybeScheduleNextRoundSaveRetry(rerollRes.state, params) : rerollRes.state;
 
   return {
     state: nextState,
-    success: reroll.success,
-    naturalRoll: reroll.naturalRoll,
-    total: reroll.total,
-    damageMultiplier: reroll.damageMultiplier,
-    rerolledByFeatureName: rerollCandidate.featureName
+    success: rerollRes.succeeded,
+    naturalRoll: rerollRes.naturalRoll,
+    total: rerollRes.total,
+    damageMultiplier: finalDamageMultiplier,
+    ...(rerollRes.rerolledByFeatureName !== undefined ? { rerolledByFeatureName: rerollRes.rerolledByFeatureName } : {})
   };
 }
 
