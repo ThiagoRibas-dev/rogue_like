@@ -68,3 +68,6 @@ ai-prompt-kit/
 # Reversible documentation cleanup quarantine
 .trash/
 .staging/
+
+# Harness scratch directory
+.dsh-tmp/
