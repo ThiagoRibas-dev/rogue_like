@@ -8,7 +8,7 @@
     "fg": "#a67c52",
     "bg": "transparent",
     "category": "armor",
-    "weight": 2,
+    "weight": 2.5,
     "baseValue": 205,
     "armorStats": {
       "armorCategory": "shield",
@@ -29,7 +29,6 @@
     },
     "specialMaterial": "darkwood",
     "tags": [
-      "shield",
       "shield",
       "material:darkwood"
     ],

@@ -31,15 +31,29 @@
       "modifiers": [
         {
           "id": "mod_0",
-          "target": "attack",
+          "target": "strike_attack",
           "value": 1,
-          "type": "enhancement"
+          "type": "enhancement",
+          "condition": {
+            "effectTagsAny": [
+              "natural_limb:all",
+              "weapon:unarmed_strike",
+              "weapon:natural"
+            ]
+          }
         },
         {
           "id": "mod_1",
-          "target": "damage",
+          "target": "strike_damage",
           "value": 1,
-          "type": "enhancement"
+          "type": "enhancement",
+          "condition": {
+            "effectTagsAny": [
+              "natural_limb:all",
+              "weapon:unarmed_strike",
+              "weapon:natural"
+            ]
+          }
         }
       ]
     },

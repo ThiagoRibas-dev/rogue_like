@@ -1,0 +1,55 @@
+{
+  "invisible_needle": {
+    "id": "invisible_needle",
+    "name": "Invisible Needle",
+    "sourceOrigin": "non_srd",
+    "featCategory": "reserve",
+    "description": "As long as you have a force spell of 3rd level or higher available, hurl a needle of pure force as a standard action and gain +1 competence bonus to caster level for force spells (Complete Mage p. 44).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_caster_level",
+      "minCasterLevel": 5
+    },
+    "modifiers": [
+      {
+        "id": "invisible_needle_cl",
+        "target": "caster_level",
+        "value": 1,
+        "type": "competence",
+        "condition": {
+          "effectTagsAny": [
+            "descriptor:force"
+          ]
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_invisible_needle",
+      "name": "Invisible Needle",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat_category:reserve"
+      ],
+      "resourcePool": {
+        "poolId": "invisible_needle",
+        "maxBase": 1,
+        "refreshCycle": "round",
+        "unlimitedUses": true,
+        "actionCost": "standard",
+        "poolTags": [
+          "pool:reserve_feat"
+        ],
+        "poolAction": {
+          "kind": "ranged_touch_ray",
+          "rangeFt": 30,
+          "dicePerTwoHd": 1,
+          "maxDice": 9,
+          "dieSides": 4,
+          "damageType": "force",
+          "targetTagsAll": []
+        }
+      }
+    }
+  }
+}

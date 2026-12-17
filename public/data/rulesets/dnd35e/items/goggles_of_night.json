@@ -28,10 +28,17 @@
       "category": "su",
       "usageMode": "passive",
       "description": "Grants 60-foot darkvision.",
-      "modifiers": [],
-      "grantedSenses": {
-        "darkvisionFt": 60
-      }
+      "modifiers": [
+        {
+          "id": "goggles_darkvision",
+          "target": "sense_range:darkvision",
+          "value": 60,
+          "type": "untyped"
+        }
+      ],
+      "grantedTags": [
+        "trait:darkvision"
+      ]
     },
     "spriteId": "item_ankh"
   }

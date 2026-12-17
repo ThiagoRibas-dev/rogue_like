@@ -26,14 +26,60 @@
       "bundleId": "item_boots_of_speed",
       "name": "Boots of Speed",
       "category": "su",
-      "usageMode": "passive",
+      "usageMode": "activated",
       "description": "Activating the boots as a free action grants the benefits of Haste for up to 10 rounds per day.",
-      "modifiers": [
+      "modifiers": [],
+      "resourcePool": {
+        "poolId": "boots_of_speed_haste",
+        "maxBase": 10,
+        "refreshCycle": "rest_8h",
+        "actionCost": "free"
+      },
+      "activatedAbilities": [
         {
-          "id": "mod_0",
-          "target": "speed",
-          "value": 10,
-          "type": "enhancement"
+          "abilityId": "boots_of_speed_haste",
+          "name": "Boots of Speed (Haste)",
+          "shortLabel": "Haste",
+          "actionCost": "free",
+          "usageLimitPoolId": "boots_of_speed_haste",
+          "chargeCost": 1,
+          "grantedOverlayTurns": 1,
+          "grantedOverlayTags": [
+            "haste_active",
+            "effect_group:haste_extra_attack"
+          ],
+          "grantedOverlayModifiers": [
+            {
+              "id": "boots_haste_atk",
+              "target": "attack",
+              "value": 1,
+              "type": "untyped"
+            },
+            {
+              "id": "boots_haste_ac",
+              "target": "ac",
+              "value": 1,
+              "type": "dodge"
+            },
+            {
+              "id": "boots_haste_ref",
+              "target": "ref",
+              "value": 1,
+              "type": "dodge"
+            },
+            {
+              "id": "boots_haste_speed",
+              "target": "speed",
+              "value": 30,
+              "type": "enhancement"
+            },
+            {
+              "id": "boots_haste_extra_attack",
+              "target": "extra_full_bab_attacks",
+              "value": 1,
+              "type": "haste"
+            }
+          ]
         }
       ]
     },

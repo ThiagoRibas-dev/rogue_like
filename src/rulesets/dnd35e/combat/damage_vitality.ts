@@ -381,3 +381,29 @@ export function resolveSavingThrow(options: {
     damageMultiplier
   };
 }
+
+/**
+ * Absorbs incoming damage into D&D 3.5e Temporary Hit Points before real Hit Points are reduced
+ * (SRD Injury & Death: temporary hit points are lost first, leaving real HP intact).
+ *
+ * @param currentTempHp Actor's current Temporary Hit Points pool.
+ * @param incomingDamage Post-mitigation incoming damage points.
+ * @returns Absorbed temporary HP amount, remaining `tempHp`, and overflow damage to real HP.
+ */
+export function absorbDamageIntoTempHp(
+  currentTempHp: number,
+  incomingDamage: number
+): {
+  readonly absorbed: number;
+  readonly remainingTempHp: number;
+  readonly overflowDamage: number;
+} {
+  const safeTemp = Math.max(0, Math.floor(currentTempHp));
+  const safeDmg = Math.max(0, Math.floor(incomingDamage));
+  const absorbed = Math.min(safeTemp, safeDmg);
+  return {
+    absorbed,
+    remainingTempHp: safeTemp - absorbed,
+    overflowDamage: safeDmg - absorbed
+  };
+}

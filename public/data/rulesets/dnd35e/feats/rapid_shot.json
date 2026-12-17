@@ -18,6 +18,38 @@
         }
       ]
     },
+    "modifiers": [
+      {
+        "id": "rapid_shot_extra_attack",
+        "target": "extra_full_bab_attacks",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "stance:rapid_shot"
+          ],
+          "effectTagsAny": [
+            "ranged",
+            "attack:ranged"
+          ]
+        }
+      },
+      {
+        "id": "rapid_shot_penalty",
+        "target": "attack",
+        "value": -2,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "stance:rapid_shot"
+          ],
+          "effectTagsAny": [
+            "ranged",
+            "attack:ranged"
+          ]
+        }
+      }
+    ],
     "ruleOverrides": [
       {
         "id": "rapid_shot_extra_ranged_attack",

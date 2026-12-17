@@ -503,7 +503,8 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
           'damage',
           'power_damage',
           'manifester_level_check',
-          'caster_level_check'
+          'caster_level_check',
+          'initiative'
         ])
       )
       .default(['save']),
@@ -538,7 +539,8 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
           'damage',
           'power_damage',
           'manifester_level_check',
-          'caster_level_check'
+          'caster_level_check',
+          'initiative'
         ])
       )
       .min(1),

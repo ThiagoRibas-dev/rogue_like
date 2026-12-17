@@ -14,6 +14,7 @@ import {
 import { GameEventType } from '../../../types/events.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import {
+  absorbDamageIntoTempHp,
   evaluateVitalityStatus,
   mitigateIncomingDamage,
   PHYSICAL_DAMAGE_TYPES,
@@ -186,15 +187,19 @@ export function processDnD35eDamage(
     }
 
     const bufRes = absorbDamageIntoDelayedBuffer(nextState, entityId, bufferableDamage);
-    nextState = bufRes.state;
     const totalDamage = bufRes.overflowDamage + unbufferableDrainDamage;
-
-    const latestFighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent;
-    const newHp = latestFighter.hp - totalDamage;
-    nextState = addComponent(nextState, entityId, { ...latestFighter, hp: newHp });
-    if (bufRes.absorbed > 0) {
-      nextState = addFloatingText(nextState, entityId, `${bufRes.absorbed} DELAYED`, '#fbbf24');
+    nextState = bufRes.state;
+    const latestDnd = getDnD35EntityData(nextState, entityId);
+    const tempRes = absorbDamageIntoTempHp(latestDnd.tempHp ?? 0, totalDamage);
+    if (tempRes.absorbed > 0) {
+      nextState = setDnD35EntityData(nextState, entityId, { ...latestDnd, tempHp: tempRes.remainingTempHp });
+      nextState = addFloatingText(nextState, entityId, `-${tempRes.absorbed} TEMP HP`, '#38bdf8');
     }
+    const hpDamage = tempRes.overflowDamage;
+    const latestFighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent;
+    const newHp = latestFighter.hp - hpDamage;
+    nextState = addComponent(nextState, entityId, { ...latestFighter, hp: newHp });
+    if (bufRes.absorbed > 0) nextState = addFloatingText(nextState, entityId, `${bufRes.absorbed} DELAYED`, '#fbbf24');
     nextState = {
       ...nextState,
       events: [
@@ -209,18 +214,16 @@ export function processDnD35eDamage(
       ]
     };
 
-    if (totalDamage > 0) {
-      nextState = addFloatingText(nextState, entityId, `-${totalDamage}`, '#ff4757');
-    }
+    if (hpDamage > 0) nextState = addFloatingText(nextState, entityId, `-${hpDamage}`, '#ff4757');
 
-    if (totalDamage > 0 || newHp <= 0) {
+    if (hpDamage > 0 || newHp <= 0) {
       const isContinuousOnly =
         damageComp.instances.length > 0 &&
         damageComp.instances.every(
           (inst) =>
             inst.tags.includes('ongoing') || inst.tags.includes('continuous') || inst.tags.includes('ongoing_burn')
         );
-      nextState = onActorDamagedConcentrationCheck(nextState, entityId, totalDamage, {
+      nextState = onActorDamagedConcentrationCheck(nextState, entityId, hpDamage, {
         ...(isContinuousOnly ? { isContinuousDamage: true } : {}),
         ...(newHp <= 0 ? { actorIsLethalOrIncapacitated: true } : {})
       }).state;

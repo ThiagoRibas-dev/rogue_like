@@ -9,6 +9,7 @@
     "bg": "transparent",
     "category": "armor",
     "weight": 15,
+    "fixedLoadedWeightLbs": 15,
     "baseValue": 2500,
     "tags": [
       "magic",
@@ -20,7 +21,8 @@
       "attackBonus": 0,
       "defenseBonus": 0,
       "maxHpBonus": 0,
-      "carryBonus": 20
+      "carryBonus": 20,
+      "carryWeightBonusLbs": 250
     },
     "effectBundle": {
       "bundleId": "item_bag_of_holding_type_i",

@@ -1,0 +1,41 @@
+{
+  "lucky_start": {
+    "id": "lucky_start",
+    "name": "Lucky Start",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Once per day as a free no-action trigger, expend a luck reroll to reroll an initiative check (Complete Scoundrel p. 79).",
+    "isFighterBonusFeat": false,
+    "effectBundle": {
+      "bundleId": "feat_lucky_start",
+      "name": "Lucky Start",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat_category:luck"
+      ],
+      "resourcePool": {
+        "poolId": "lucky_start_reroll",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "none",
+        "poolTags": [
+          "pool:luck_reroll"
+        ],
+        "poolAction": {
+          "kind": "roll_reroll",
+          "eligibleRollKinds": [
+            "initiative"
+          ],
+          "triggerCondition": {
+            "onFailureOnly": false
+          },
+          "resolutionMode": "accept_second",
+          "costPerUse": 1,
+          "actionCost": "none",
+          "label": "Lucky Start"
+        }
+      }
+    }
+  }
+}

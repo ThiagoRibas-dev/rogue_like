@@ -4,6 +4,45 @@
     "name": "Endurance",
     "description": "+4 bonus on checks or saves to resist nonlethal damage from swimming, running, forced marches, starvation, thirst, or hot/cold environments; may sleep in light or medium armor without becoming fatigued.",
     "isFighterBonusFeat": false,
+    "effectBundle": {
+      "bundleId": "feat_endurance",
+      "name": "Endurance",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:sleep_without_armor_fatigue"
+      ],
+      "modifiers": [
+        {
+          "id": "endurance_swim",
+          "target": "skill:swim",
+          "value": 4,
+          "type": "untyped",
+          "condition": {
+            "effectTagsAny": [
+              "nonlethal",
+              "endurance"
+            ]
+          }
+        },
+        {
+          "id": "endurance_fort",
+          "target": "fort",
+          "value": 4,
+          "type": "untyped",
+          "condition": {
+            "effectTagsAny": [
+              "env:heat",
+              "env:cold",
+              "env:starvation",
+              "env:thirst",
+              "env:forced_march",
+              "env:suffocation"
+            ]
+          }
+        }
+      ]
+    },
     "ruleOverrides": [
       {
         "id": "sleep_in_medium_armor",

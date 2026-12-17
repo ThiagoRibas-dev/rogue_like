@@ -7,6 +7,7 @@ import {
   type EquipmentComponent,
   type InventoryComponent,
   type ItemComponent,
+  type LightEmitterComponent,
   type ResourcePoolComponent,
   type ResourcePoolEntry,
   type StatusEffectsComponent,
@@ -1108,9 +1109,44 @@ export function buildActorResourcePoolsComponent(
   };
 }
 
+function syncActorFeatLightAura(
+  state: GameState,
+  entityId: EntityId,
+  dndData: DnD35EntityData,
+  sysContent: DnD35SystemContent
+): GameState {
+  const suppressed = new Set(dndData.suppressedBundleIds ?? []);
+  let maxAuraFt = 0;
+  for (const rawFeatId of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
+    if (!featDef?.lightAuraRadiusFt || featDef.lightAuraRadiusFt <= 0) continue;
+    const bundleId = featDef.effectBundle?.bundleId;
+    if (suppressed.has(featDef.id) || (bundleId !== undefined && suppressed.has(bundleId))) continue;
+    if (featDef.lightAuraRadiusFt > maxAuraFt) {
+      maxAuraFt = featDef.lightAuraRadiusFt;
+    }
+  }
+  const existing = getComponent(state, entityId, ComponentType.LightEmitter) as LightEmitterComponent | undefined;
+  if (maxAuraFt > 0) {
+    return addComponent(state, entityId, {
+      type: ComponentType.LightEmitter,
+      radiusFt: maxAuraFt,
+      shadowyRadiusFt: maxAuraFt * 2,
+      isLit: existing?.isLit ?? true,
+      requiresIgnition: false
+    });
+  }
+  if (existing !== undefined && existing.requiresIgnition === false && existing.fuelTurns === undefined) {
+    return removeComponent(state, entityId, ComponentType.LightEmitter);
+  }
+  return state;
+}
+
 /**
  * Synchronizes an entity's `ComponentType.ResourcePool` in `GameState` from declared class and domain
- * `resourcePool` definitions, removing the component if no pools remain active.
+ * `resourcePool` definitions, removing the component if no pools remain active, and projects passive
+ * feat light auras onto `ComponentType.LightEmitter`.
  *
  * @param state Current immutable GameState.
  * @param entityId Target actor EntityId.
@@ -1124,11 +1160,14 @@ export function syncActorResourcePoolsComponent(
   dndData: DnD35EntityData,
   sysContent: DnD35SystemContent
 ): GameState {
-  const existingComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
-  const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
-  const rulesetOptions = resolveDnD35eRulesetOptions(state.campaign);
-  const itemPoolContext = collectActorItemPoolModifiers(state, entityId, dndData, sysContent);
-  const currentDay = computeCalendarDayFromState(state);
+  const stateWithAura = syncActorFeatLightAura(state, entityId, dndData, sysContent);
+  const existingComp = getComponent(stateWithAura, entityId, ComponentType.ResourcePool) as
+    ResourcePoolComponent | undefined;
+  const statusComp = getComponent(stateWithAura, entityId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  const rulesetOptions = resolveDnD35eRulesetOptions(stateWithAura.campaign);
+  const itemPoolContext = collectActorItemPoolModifiers(stateWithAura, entityId, dndData, sysContent);
+  const currentDay = computeCalendarDayFromState(stateWithAura);
   const nextComp = buildActorResourcePoolsComponent(
     dndData,
     sysContent,
@@ -1139,7 +1178,7 @@ export function syncActorResourcePoolsComponent(
     currentDay
   );
   if (!nextComp) {
-    return existingComp ? removeComponent(state, entityId, ComponentType.ResourcePool) : state;
+    return existingComp ? removeComponent(stateWithAura, entityId, ComponentType.ResourcePool) : stateWithAura;
   }
-  return addComponent(state, entityId, nextComp);
+  return addComponent(stateWithAura, entityId, nextComp);
 }

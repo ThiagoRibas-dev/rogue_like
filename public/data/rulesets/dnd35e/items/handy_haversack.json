@@ -23,7 +23,8 @@
       "attackBonus": 0,
       "defenseBonus": 0,
       "maxHpBonus": 0,
-      "carryBonus": 12
+      "carryBonus": 12,
+      "carryWeightBonusLbs": 120
     },
     "effectBundle": {
       "bundleId": "item_handy_haversack",

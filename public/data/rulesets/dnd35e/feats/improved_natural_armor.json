@@ -24,7 +24,7 @@
     "modifiers": [
       {
         "id": "mod_0",
-        "target": "ac",
+        "target": "natural_armor",
         "value": 1,
         "type": "untyped"
       }

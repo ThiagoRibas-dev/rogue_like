@@ -185,46 +185,60 @@ export function parseParameterizedFeatId(rawFeatId: string): {
  * @param targetId Optional target identifier (weapon ID, skill ID, spell school, or special ability).
  * @returns Universal `DnD35EffectBundle`.
  */
+function mergeById<T extends { readonly id: string }>(primary: ReadonlyArray<T>, secondary: ReadonlyArray<T>): T[] {
+  if (secondary.length === 0) return [...primary];
+  if (primary.length === 0) return [...secondary];
+  const seen = new Set(primary.map((e) => e.id));
+  const extras = secondary.filter((e) => !seen.has(e.id));
+  return extras.length === 0 ? [...primary] : [...primary, ...extras];
+}
+
 export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?: string): DnD35EffectBundle {
-  const baseBundle: DnD35EffectBundle = featDef.effectBundle ?? {
-    bundleId: featDef.id,
-    name: featDef.name,
-    category: 'feat',
-    usageMode: 'passive',
-    description: featDef.description,
-    modifiers: featDef.modifiers ?? [],
-    mountModifiers: featDef.mountModifiers ?? [],
-    ruleOverrides: featDef.ruleOverrides ?? [],
-    grantedTags: [],
-    grantedFeats: [],
-    virtualFeatGrants: [],
-    classSkillsAdded: [],
-    immunities: [],
-    vulnerabilities: [],
-    energyResistances: {},
-    energyAbsorption: {},
-    activatedAbilities: featDef.activatedAbilities ?? [],
-    specialAttacks: featDef.specialAttacks ?? [],
-    weaponStrikeRiders: featDef.weaponStrikeRiders ?? [],
-    grantedLanguages: [],
-    poolActionCostOverrides: [],
-    performanceEligibilityOverrides: [],
-    performanceDurationModifiers: [],
-    grantedSocialActions: [],
-    sneakAttackRiders: featDef.sneakAttackRiders ?? [],
-    tacticalOptions: featDef.tacticalOptions ?? [],
-    spellListExpansions: featDef.spellListExpansions ?? [],
-    skillActionCostOverrides: featDef.skillActionCostOverrides ?? [],
-    substanceDetectionProfiles: featDef.substanceDetectionProfiles ?? [],
-    ...(featDef.essentiaPoolBonus !== undefined ? { essentiaPoolBonus: featDef.essentiaPoolBonus } : {}),
-    ...(featDef.essentiaReceptacle !== undefined ? { essentiaReceptacle: featDef.essentiaReceptacle } : {}),
-    ...(featDef.manifestedWeaponProfile !== undefined
-      ? { manifestedWeaponProfile: featDef.manifestedWeaponProfile }
-      : {}),
-    ...(featDef.itemCreationProfile !== undefined ? { itemCreationProfile: featDef.itemCreationProfile } : {}),
-    ...(featDef.ritualProfile !== undefined ? { ritualProfile: featDef.ritualProfile } : {}),
-    ...(featDef.stealArcanaDomains !== undefined ? { stealArcanaDomains: featDef.stealArcanaDomains } : {})
-  };
+  const baseBundle: DnD35EffectBundle = featDef.effectBundle
+    ? {
+        ...featDef.effectBundle,
+        modifiers: mergeById(featDef.effectBundle.modifiers, featDef.modifiers ?? []),
+        ruleOverrides: mergeById(featDef.effectBundle.ruleOverrides, featDef.ruleOverrides ?? [])
+      }
+    : {
+        bundleId: featDef.id,
+        name: featDef.name,
+        category: 'feat',
+        usageMode: 'passive',
+        description: featDef.description,
+        modifiers: featDef.modifiers ?? [],
+        mountModifiers: featDef.mountModifiers ?? [],
+        ruleOverrides: featDef.ruleOverrides ?? [],
+        grantedTags: [],
+        grantedFeats: [],
+        virtualFeatGrants: [],
+        classSkillsAdded: [],
+        immunities: [],
+        vulnerabilities: [],
+        energyResistances: {},
+        energyAbsorption: {},
+        activatedAbilities: featDef.activatedAbilities ?? [],
+        specialAttacks: featDef.specialAttacks ?? [],
+        weaponStrikeRiders: featDef.weaponStrikeRiders ?? [],
+        grantedLanguages: [],
+        poolActionCostOverrides: [],
+        performanceEligibilityOverrides: [],
+        performanceDurationModifiers: [],
+        grantedSocialActions: [],
+        sneakAttackRiders: featDef.sneakAttackRiders ?? [],
+        tacticalOptions: featDef.tacticalOptions ?? [],
+        spellListExpansions: featDef.spellListExpansions ?? [],
+        skillActionCostOverrides: featDef.skillActionCostOverrides ?? [],
+        substanceDetectionProfiles: featDef.substanceDetectionProfiles ?? [],
+        ...(featDef.essentiaPoolBonus !== undefined ? { essentiaPoolBonus: featDef.essentiaPoolBonus } : {}),
+        ...(featDef.essentiaReceptacle !== undefined ? { essentiaReceptacle: featDef.essentiaReceptacle } : {}),
+        ...(featDef.manifestedWeaponProfile !== undefined
+          ? { manifestedWeaponProfile: featDef.manifestedWeaponProfile }
+          : {}),
+        ...(featDef.itemCreationProfile !== undefined ? { itemCreationProfile: featDef.itemCreationProfile } : {}),
+        ...(featDef.ritualProfile !== undefined ? { ritualProfile: featDef.ritualProfile } : {}),
+        ...(featDef.stealArcanaDomains !== undefined ? { stealArcanaDomains: featDef.stealArcanaDomains } : {})
+      };
 
   if (!targetId) {
     return baseBundle;

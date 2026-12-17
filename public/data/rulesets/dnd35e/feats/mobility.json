@@ -23,7 +23,13 @@
         "id": "mod_0",
         "target": "ac",
         "value": 4,
-        "type": "dodge"
+        "type": "dodge",
+        "condition": {
+          "effectTagsAny": [
+            "aoo:movement",
+            "attack:aoo"
+          ]
+        }
       }
     ]
   }

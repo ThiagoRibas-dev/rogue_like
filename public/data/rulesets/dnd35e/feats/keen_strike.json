@@ -1,0 +1,59 @@
+{
+  "keen_strike": {
+    "id": "keen_strike",
+    "name": "Keen Strike",
+    "sourceOrigin": "srd",
+    "featCategory": "combat",
+    "description": "Your unarmed strike has a critical threat range of 18-20 and can deal slashing damage (Epic Level Handbook / SRD).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 23
+        },
+        {
+          "type": "min_ability",
+          "ability": "wis",
+          "minScore": 23
+        },
+        {
+          "type": "has_feat",
+          "featId": "improved_unarmed_strike"
+        },
+        {
+          "type": "has_feat",
+          "featId": "stunning_fist"
+        },
+        {
+          "type": "has_feat",
+          "featId": "improved_critical"
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "keen_strike_threat",
+        "target": "crit_threat_doubling",
+        "value": 1,
+        "type": "threat_expansion",
+        "condition": {
+          "effectTagsAny": [
+            "weapon:unarmed_strike"
+          ]
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_keen_strike",
+      "name": "Keen Strike",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "unarmed_damage_type:slashing"
+      ]
+    }
+  }
+}
