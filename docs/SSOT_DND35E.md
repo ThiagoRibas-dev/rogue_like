@@ -28,6 +28,7 @@
 - [D&D 3.5e: Races, Templates, Bestiary & Companions (11 files)](#d-d-3-5e-races-templates-bestiary-companions)
 - [D&D 3.5e: Ruleset Definitions & Math (2 files)](#d-d-3-5e-ruleset-definitions-math)
 - [D&D 3.5e: Ruleset Types & Schemas (9 files)](#d-d-3-5e-ruleset-types-schemas)
+- [D&D 3.5e: Skill System (2 files)](#d-d-3-5e-skill-system)
 - [D&D 3.5e: Skills, Social Insight & Afterlife (1 files)](#d-d-3-5e-skills-social-insight-afterlife)
 - [D&D 3.5e: Social, Trade, Integrity & Skills (1 files)](#d-d-3-5e-social-trade-integrity-skills)
 - [D&D 3.5e: Tactical UI & Character Sheet (41 files)](#d-d-3-5e-tactical-ui-character-sheet)
@@ -440,6 +441,15 @@
 | `src/rulesets/dnd35e/types/system/item_system.types.ts` | `tier2_types` | Structured schemas and types for D&D 3.5e weapons, armors, shields, special materials, magical properties, and item definitions. | `DnD35SpecialMaterialSchema`, `DnD35SpecialMaterial`, `DnD35WeaponStatsSchema`, `DnD35WeaponStats`, `DnD35ArmorStatsSchema`, `DnD35ArmorStats`, `DnD35MagicalPropertiesSchema`, `DnD35MagicalProperties`, `DnD35ItemDefinitionSchema`, `DnD35ItemDefinition` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/types/system/item_system.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/types/system/item_system.types.ts. |
 | `src/rulesets/dnd35e/types/system/prerequisite_schema.types.ts` | `tier2_types` | Recursive Zod schema for declarative D&D 3.5e PrerequisiteNode ASTs. | `PrerequisiteNodeSchema` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/types/system/prerequisite_schema.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/types/system/prerequisite_schema.types.ts. |
 | `src/rulesets/dnd35e/types/system/spell_system.types.ts` | `tier2_types` | Tag-driven modular schemas and types for D&D 3.5e spells, CL scaling rules, caster costs, multi-role targeting, and effect units. | `DnD35SpellScalingRuleSchema`, `DnD35SpellScalingRule`, `DnD35SpellCasterCostSchema`, `DnD35SpellCasterCost`, `DnD35SpellComponentsSchema`, `DnD35SpellComponents`, `DnD35SpellSavingThrowSchema`, `DnD35SpellSavingThrow`, `DnD35SpellTargetingSchema`, `DnD35SpellTargeting`, `DnD35SpellEffectUnitSchema`, `DnD35SpellEffectUnit`, `DnD35SpellDefinitionSchema`, `DnD35SpellDefinition` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/types/system/spell_system.types.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/types/system/spell_system.types.ts. |
+
+## D&D 3.5e: Skill System
+
+**Modules in this domain:** 2
+
+| File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `src/rulesets/dnd35e/skills/living_world_field_skills.ts` | `tier2_cartridge` | Resolves D&D 3.5e field and livelihood skill tasks (Profession work week, Sleight of Hand, Survival foraging/tracking) via resolveActorSkillCheckWithReactions and Tier 1 executeDowntimeActivity. | `SurvivalEnvironmentTier`, `resolveProfessionWorkWeek`, `resolveSleightOfHandCheck`, `resolveSurvivalForageOrTrack` | **Includes:** PHB DC ladders, work-week wages, witness Spot checks, and Survival foraging/tracking resolution.<br>**Excludes:** Ad-hoc bulk time/satiation/bounty mutation loops (delegate via executeDowntimeActivity). | • Never reimplement bulk time or satiation loops inline when executeDowntimeActivity exists. |
+| `src/rulesets/dnd35e/skills/living_world_intel_skills.ts` | `tier2_cartridge` | Resolves D&D 3.5e intelligence and document skill checks (Decipher Script, Forgery, Gather Information) via resolveActorSkillCheckWithReactions and Tier 1 executeDowntimeActivity. | `LivingWorldSkillResult`, `GatherInfoTier`, `resolveDecipherScriptCheck`, `resolveForgeryCheck`, `resolveGatherInformationCheck` | **Includes:** PHB DC ladders, currency pre-checks, time/gold costs, and rumor knowledge grants for Decipher Script, Forgery, and Gather Information.<br>**Excludes:** Ad-hoc bulk time/currency mutation loops (delegate via executeDowntimeActivity). | • Never reimplement bulk time or currency loops inline when executeDowntimeActivity exists. |
 
 ## D&D 3.5e: Skills, Social Insight & Afterlife
 

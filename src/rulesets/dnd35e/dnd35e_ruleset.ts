@@ -226,7 +226,7 @@ function projectDnD35eInspectStats(
   }
 
   const { acBreakdown, saves } = dag.dagResult;
-  const totalBab = aggregateProgressionChassis(dag.dndData.tracks, 0).totalBab;
+  const totalBab = dag.dagResult.effectiveBab ?? aggregateProgressionChassis(dag.dndData.tracks, 0).totalBab;
   const formattedBab = formatSignedBonus(totalBab);
   return [
     { label: 'HP', value: `${fighter.hp}/${stats.maxHp}` },

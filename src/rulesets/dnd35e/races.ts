@@ -25,6 +25,43 @@ export interface AppliedRaceResult {
   readonly ecl: number;
 }
 
+/**
+ * Resolves automatic languages for a race definition: respects explicit `race.automaticLanguages`
+ * when declared, suppresses default `'common'` for mindless or non-vocal creature types, and keeps
+ * `['common']` fallback for vocal intelligent humanoids.
+ */
+export function resolveRaceAutomaticLanguages(
+  race: Pick<DnD35RaceDefinition, 'automaticLanguages'>,
+  creatureTypeEngine?: Pick<DnD35CreatureTypeEngine, 'hasIntelligenceScore' | 'nonVocalEvenWhenIntelligent'>
+): ReadonlyArray<string> {
+  if (race.automaticLanguages !== undefined) {
+    return race.automaticLanguages;
+  }
+  if (creatureTypeEngine?.hasIntelligenceScore === false || creatureTypeEngine?.nonVocalEvenWhenIntelligent === true) {
+    return [];
+  }
+  return ['common'];
+}
+
+/** Collects tag-scoped incoming damage multipliers declared across race and active subtypes. */
+export function collectRaceIncomingDamageMultipliers(
+  race: Pick<DnD35RaceDefinition, 'incomingDamageMultipliers'> | undefined,
+  subtypes: ReadonlyArray<string>,
+  subtypesRegistry?: Readonly<Record<string, DnD35SubtypeDefinition>>
+): ReadonlyArray<{ readonly effectTagsAny: ReadonlyArray<string>; readonly multiplier: number }> {
+  const out: Array<{ readonly effectTagsAny: ReadonlyArray<string>; readonly multiplier: number }> = [
+    ...(race?.incomingDamageMultipliers ?? [])
+  ];
+  if (subtypesRegistry) {
+    for (const subId of subtypes) {
+      const subDef = subtypesRegistry[subId];
+      if (!subDef?.incomingDamageMultipliers?.length) continue;
+      out.push(...subDef.incomingDamageMultipliers);
+    }
+  }
+  return out;
+}
+
 /** Minimum intelligence score for sentient playable characters (`3`). */
 const MIN_SENTIENT_INT = 3;
 
@@ -360,9 +397,10 @@ export function applyRaceToActorChassis(
   const finalStatModifiers = [...statModifiers, ...(tierSnap?.unlockedModifiers ?? [])];
 
   const ecl = totalHd + effectiveLa;
+  const raceAutoLangs = resolveRaceAutomaticLanguages(race, creatureTypeEngine);
   const mergedLanguages =
-    (base.languages?.length ?? 0) > 0 || (race.automaticLanguages?.length ?? 0) > 0
-      ? Array.from(new Set([...(base.languages ?? []), ...(race.automaticLanguages ?? [])]))
+    (base.languages?.length ?? 0) > 0 || raceAutoLangs.length > 0
+      ? Array.from(new Set([...(base.languages ?? []), ...raceAutoLangs]))
       : undefined;
 
   const tierSpellRes = tierSnap?.tier.spellResistance ?? spellResistance;
@@ -395,6 +433,7 @@ export function applyRaceToActorChassis(
   }
   const mergedImmunities = Array.from(immunitySet);
   const mergedVulnerabilities = Array.from(vulnerabilitySet);
+  const mergedMultipliers = collectRaceIncomingDamageMultipliers(race, allSubtypes, options?.subtypesRegistry);
 
   const updatedEntityData: DnD35EntityData = {
     ...base,
@@ -403,6 +442,7 @@ export function applyRaceToActorChassis(
     subtypes: allSubtypes,
     ...(mergedImmunities.length > 0 ? { immunities: mergedImmunities } : {}),
     ...(mergedVulnerabilities.length > 0 ? { vulnerabilities: mergedVulnerabilities } : {}),
+    ...(mergedMultipliers.length > 0 ? { incomingDamageMultipliers: mergedMultipliers } : {}),
     ...(tierSnap !== undefined ? { ageCategoryId: tierSnap.tier.tierId } : {}),
     ...(mergedLanguages !== undefined ? { languages: mergedLanguages } : {}),
     sizeCategory: effectiveSize,

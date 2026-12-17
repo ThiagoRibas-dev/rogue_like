@@ -9,7 +9,9 @@
       "sorcerer": 4,
       "bard": 3
     },
-    "levelByDomain": {},
+    "levelByDomain": {
+      "trickery": 4
+    },
     "levelByAccessTag": {},
     "school": "enchantment",
     "subschool": "compulsion",
@@ -25,7 +27,7 @@
       "somatic": true,
       "material": true,
       "focus": false,
-      "divineFocus": false,
+      "divineFocus": true,
       "sacrifice": false,
       "corrupt": false,
       "casterCosts": []

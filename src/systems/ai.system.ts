@@ -66,6 +66,7 @@ import {
   resolveScheduleTargetAnchor
 } from './schedule.system.ts';
 import { getDirectedSocialEdge } from './social/social_graph.system.ts';
+import { resolveActorConditionSemantics } from './status-effect.system.ts';
 
 const COHESION_SATURATION_ALLIES = 3;
 const RELATIONSHIP_AXIS_SATURATION = 100;
@@ -577,6 +578,14 @@ export function processAITurn(state: GameState, entityId: EntityId): { intent: I
           state
         };
       }
+    }
+    return { intent: null, state };
+  }
+
+  if (resolveActorConditionSemantics(state, entityId).causesForcedFlee) {
+    const fleeIntent = fleeBehavior(state, entityId, { threshold: Number.MAX_SAFE_INTEGER });
+    if (fleeIntent && canActorPerformIntent(state, fleeIntent)) {
+      return { intent: fleeIntent, state };
     }
     return { intent: null, state };
   }

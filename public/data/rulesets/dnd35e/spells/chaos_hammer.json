@@ -40,18 +40,35 @@
       {
         "unitId": "chaos_hammer_dmg",
         "targetRole": "area_occupant",
+        "condition": {
+          "targetTagsNone": [
+            "alignment:chaotic"
+          ]
+        },
         "savingThrow": {
           "saveType": "will",
           "effect": "half"
         },
         "type": "damage",
         "dice": "1d8",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 0.5,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "maxCap": 5
+        },
         "damageType": "untyped",
         "metamagicScalable": true
       },
       {
         "unitId": "chaos_hammer_slow",
         "targetRole": "area_occupant",
+        "condition": {
+          "targetTagsNone": [
+            "alignment:chaotic"
+          ]
+        },
         "savingThrow": {
           "saveType": "will",
           "effect": "negates"

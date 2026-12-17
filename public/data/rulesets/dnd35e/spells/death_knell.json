@@ -46,6 +46,7 @@
       {
         "unitId": "death_knell_caster_buff",
         "targetRole": "caster",
+        "requiresPrimaryTargetFail": true,
         "type": "stat_bundle",
         "effectBundle": {
           "bundleId": "death_knell_buff",
@@ -78,6 +79,16 @@
           "energyResistances": {},
           "activatedAbilities": []
         }
+      },
+      {
+        "unitId": "death_knell_temp_hp",
+        "targetRole": "caster",
+        "requiresPrimaryTargetFail": true,
+        "type": "healing",
+        "dice": "1d8",
+        "invertsForUndead": false,
+        "isTemporaryHp": true,
+        "metamagicScalable": false
       }
     ],
     "tags": [

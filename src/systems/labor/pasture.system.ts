@@ -40,6 +40,26 @@ export type HusbandryVerb = 'feed' | HusbandryYieldVerb | string;
 /** Set of all built-in livestock husbandry verbs. */
 export const HUSBANDRY_VERBS: ReadonlySet<string> = new Set<string>(['feed', 'milk', 'shear', 'collect_egg']);
 
+/** Builds a fresh `HusbandryComponent` from a declarative `HusbandryProfile` at `spawnTurn`. */
+export function createHusbandryComponentFromProfile(profile: HusbandryProfile, spawnTurn: number): HusbandryComponent {
+  const lastYieldTurnByVerb: Record<string, number> = {};
+  const readyYieldByVerb: Record<string, boolean> = {};
+  for (const y of profile.yields) {
+    lastYieldTurnByVerb[y.verb] = spawnTurn;
+    readyYieldByVerb[y.verb] = false;
+  }
+  return {
+    type: ComponentType.Husbandry,
+    speciesTag: profile.speciesTag,
+    lastFedTurn: spawnTurn,
+    isFed: true,
+    quality: 1.0,
+    lastYieldTurnByVerb,
+    readyYieldByVerb,
+    lastUpdatedTurn: spawnTurn
+  };
+}
+
 /** Result of executing a husbandry verb (`feed`, `milk`, `shear`, `collect_egg`) on a livestock Actor. */
 export interface HusbandryVerbResult {
   readonly state: GameState;

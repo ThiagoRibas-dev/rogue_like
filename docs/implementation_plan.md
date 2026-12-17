@@ -1,205 +1,231 @@
-# Implementation Plan — Wave 221C Audit Remediation & `UseAbility` Handler Inversion
+# Phase 2 Implementation Plan — Milestone 222: Tier-3 Parity Remediation, Exhaustive Content Intake & SRD Bestiary
 
-*Phase 2 Plan (`AGENTS.md`) — Consolidates all findings from the Wave 221C post-implementation audit together with the scoped Cartridge `UseAbility` handler-inversion refactor.*
+> **Status:** Phase 2 Implementation Plan Ready for Approval (Baseline commit: `7aff862c6`, `9,473 / 9,473` complete / `0` pending, `0 / 153` open Cartridge gaps, `0 / 118` open Console gaps).  
+> **Confirmed Phase 1 Decisions:** `Q1` (5+ sub-waves), `Q2` (Option B — exhaustive intake of all `406` `authorable-now` entries broken into sub-waves), `Q3` (Option B — Tier-3 Bestiary/Livestock + canonical SRD backfill into matching `docs/dnd35e/corpus/compendium/monsters/**/*.md` stubs), `Q4` (Tier-1 Console + Tier-2 Cartridge primitives where warranted), `Q5` (verify & promote the `12` `declared-only` races).
 
----
+## Phase 2 Checklist (`AGENTS.md`)
 
-## 1. Objectives & Scope
-
-1. **Invert `IntentType.UseAbility` + Targeting Dispatch (`dnd35e` Cartridge IoC):** Replace the 4 parallel `if/else` prefix & targeting-verb chains duplicated across `dnd35e_turn_budget.ts` (1,334L) and `dnd35e_ruleset.ts` (1,101L) with a single compile-time-enforced `DnD35eUseAbilityHandler` registry, preventing forgotten turn-budget hooks and affordability/energy-cost drift permanently.
-2. **Fix All Functional Bugs & Missing Runtime Wiring Identified in the Audit:**
-   - Batch 9 (`pact_magic`, `shadow_magic`, `truename_magic`) turn-budget action costs + aimed targeting support.
-   - Quicken Power `metaSum.actionOverride` parity across affordability, energy cost, and targeting confirmation.
-   - `triggerStatusEffectRelease` + `lethal_interception.ts` execution of `releasePowerId`, `releaseSpellId`, `releaseConditionId`, and `releaseDamageDice`/`releaseDamageType`.
-   - Broken stat-target strings: `shadow_magic.ts:243` (`'skill_concentration'` → canonical `'skill:concentration'` + `'skill_all'`) and `pact_magic.ts:153` (`'skill'` → canonical `'skill_all'`).
-   - Vestige `companionGrant` spawning & pact-expiry cleanup in `pact_magic.ts` (and removal of the tautological `DEFAULT_BINDER_ABILITY_COOLDOWN_FLOOR > 0` check).
-   - Live runtime wiring for all 6 orphan/test-only Wave 221C exports (`canLearnShadowMystery`, `computeShadowcasterPathBonusFeats`, `dismissActorEffect`, `executeActivePerceptionCheck`, `resolveEffectiveScentDetectionRangeFt`, `recordVestigeDisobedience`) and `isFreeXpSource` item-wish activation.
-3. **Modularize the 5 Oversized Wave 221C Files (`<= 250L` target, strictly `< 300L` ESLint cap):** Split `pact_magic.ts` (452L), `psionic_focus.ts` (378L), `wish_effect_resolver.ts` (357L), `steal_arcana.ts` (353L), and `taint.ts` (345L) into focused cohesive modules.
-4. **Close Remaining Purity, Raw-String, Validator, UI, `default` Campaign Showcase & Audit Catalogue Gaps:**
-   - Replace raw static tag/stat/field/ruleKey strings in Wave 221C modules with `DND35E_*` protocol constants.
-   - Remove the 2 remaining content-ID leftovers (`ledger_choices.ts:113` `'class:ranger'`, `spell_cast_resolver.ts:334,567` `'metamagic_specialist'`), plus stale JSDoc in `tactical_doctrine.ts:117`.
-   - Add remaining `dnd35e_validator.ts` checks (`spellListExpansions`, `skillActionCostOverrides`, `wishDescriptor`, `releasePowerId`/`releaseSpellId`).
-   - Render Psionic Focus badge, PLA augmentation `−/+` stepper, and XP cost badge in `DnD35eQuickcastOverlay.tsx` + `dnd35e_quickcast_model.ts`.
-   - Update `public/data/campaigns/default/` showcase (`areas.json`, `items.json`, `entities.json`).
-   - Update `primitives-cartridge.jsonl` with Wave 221C SPOCs, schemas, `testEvidence`, and new/updated primitive families, regenerate SSOT via `bun scripts/map-codebase.ts`, and re-verify all 8 stages of `./verify.sh` + `validate-audit-catalogue.ts`.
+- [x] **Re-Evaluate Generalizations Against Concrete Design (§2):** Validated concrete interfaces, Zod schemas, reuse contracts, and explicit non-goals across all 5 Tier-1/Tier-2 primitives (`executeDowntimeActivity`, `DEFAULT_CONDITION_FLAGS` / `DnD35ConditionId` parity, `incomingDamageMultipliers`, `stageTableId`/`defaultHusbandryProfile` hydration + non-vocal animal language fix, and `living_world_skill_checks.ts`).
+- [x] **SPOC & Reuse Table (§3):** Scheduled all canonical SPOC creations/extensions as Step 1 of Wave 222A with zero parallel pipelines and explicit legacy/default evictions.
+- [x] **Declarative Purity & Canonical Schema Audit (§4):** Confirmed zero content-ID branches and verified that every behavior passes the **"New Content Mod" Litmus Test**.
+- [x] **Cascading Effects & Dependency Check (§5):** Verified downward dependency rules (`lint:arch`), SSOT parity (`ssot_console.json`, `ssot_dnd35e.json`), `system_content_files.ts` / `system_content_*_ids.ts` `<300L` modularity, `run-validator.ts` parity, and `validate-audit-catalogue.ts` freshness + `0 pending` gates.
+- [x] **Authentic Live-Pipeline Test Strategy (§7):** Module-cached `DnD35SystemContent` once per file, testing through `executeDnD35eSpellCast`, `manifestDnD35ePower`, `applyCharacterCreationToPlayer`, `applyLevelUpToActor`, `onDnD35eEntitySpawned`, `mitigateIncomingDamage`, and `executeDowntimeActivity`.
+- [x] **Task-Specific Planning Considerations *(Self-Extending)* (§8):** Resolved 5 concrete implementation edge cases (`exactOptionalPropertyTypes` spreads, `DnD35ConditionId` switch exhaustiveness, `system_content_*_ids.ts` `<300L` splits, `source_inventory.ts` monster stub classifier upgrade for Q3 Option B, and the 0 verified-deities guardrail).
 
 ---
 
-## 2. Phase 2 Checklist — Generalization, SPOC, Declarative Purity & Cascading Effects
+## 1. Master Sub-Wave Architecture (`222A` → `222E`)
 
-### 2.1 Re-Evaluating Generalizations Against Concrete Design
+Each sub-wave executes sequentially, ends with focused live-pipeline tests + `run-validator.ts` + `tsc --noEmit` + `lint` + `lint:arch`, and leaves a clean, verifiable increment:
 
-| Proposed Generalization | Tier & Boundary | Reuse Contract | Explicit Non-Goals (Where to Stop) | Verdict |
-| --- | --- | --- | --- | --- |
-| **`DnD35eUseAbilityHandler<TParsed>` Registry** (`ability_dispatch_registry.ts` + `ability_handler.types.ts`) | **Tier 2 Cartridge (`src/rulesets/dnd35e/cartridge/`)** | Every `IntentType.UseAbility` family registers ONE handler owning `parse`, `resolveCostAndPreflight`, `execute`, optional `targetingVerbs`, `resolveTargetedActionCost`, and `executeTargeted`. Both `dnd35e_turn_budget.ts` and `dnd35e_ruleset.ts` delegate exclusively through `findAbilityHandler` / `findAbilityHandlerByTargetingVerb`. | Do **not** push to Tier 1 Console (no second cartridge needs identical sub-dispatch yet). Do **not** absorb `Move`, `MeleeAttack`, `FireAimed`, `CastSpell`, or `Apply` intents (distinct lifecycles). | **Adopt (Tier 2 Cartridge)** |
-| **Leaf `action_budget_hydration.ts` Extraction** | **Tier 2 Cartridge (`src/rulesets/dnd35e/cartridge/`)** | Houses pure leaf budget/speed helpers (`hydrateEntityRoundActionBudget`, `isEntityCurrentlyOnTurn`, `computeActorTacticalLandSpeedFt`, `hasEquippedQuickDrawContainer`) imported by combat/magic resolvers without depending on `ability_dispatch_registry.ts` or `dnd35e_turn_budget.ts`. | Do **not** move intent affordability or energy-cost consumption into the leaf module. | **Adopt (Required for `lint:arch` acyclicity)** |
-| **Acyclic `triggerStatusEffectRelease` Payload Dispatcher** | **Tier 2 Cartridge (`effect_lifecycle_resolver.ts` + caller callback / `lethal_interception.ts`)** | `effect_lifecycle_resolver.ts` atomically consumes charges/effects and directly resolves leaf-safe payloads (`releaseConditionId`, `releaseDamageDice`/`releaseDamageType`, `bonusHealDice`), while accepting an optional `dispatchSpawned` callback (or returning `spawnedPowerIds`/`spawnedSpellIds` executed by `lethal_interception.ts` via `executePsionicPower` / `executeDnD35eSpellCast` with `bypassCost: true`). | Never import `psionics_resolver.ts` or `spell_cast_resolver.ts` from `effect_lifecycle_resolver.ts` (would introduce a cycle). | **Adopt** |
+| Sub-Wave | Scope | Deliverables | Primary Readiness Targets |
+| :--- | :--- | :--- | :--- |
+| **`222A`** | **Tier-1 / Tier-2 Q4 Primitives + Task 222.1 (`declared-only` Spells & Psionics)** | Step 1: 5 Tier-1/Tier-2 primitives (`executeDowntimeActivity`, `DEFAULT_CONDITION_FLAGS` + `DnD35ConditionId` 14-condition parity, `incomingDamageMultipliers`, Race lifecycle/husbandry + non-vocal language guard, `living_world_skill_checks.ts`).<br/>Step 2: Remediate & live-test **`219` `declared-only` spells** (`air_walk.json` effect fix + 39 clause/domain/range/targeting discrepancies) & **`10` `declared-only` psionic powers**. | `219` spells + `10` psionics (`declared-only` → `verified-implemented`) |
+| **`222B`** | **Task 222.2 (`declared-only` Non-Magic) + `90` Already-Shipped M220–M221C Artifacts** | Audit, remediate clause/wiring gaps, and live-test **`103` `declared-only` feats**, **`20` items** (14 items + 6 enhancements), **`12` classes**, **`12` races** (per Q5), **`14` rules** (incl. fixing `decipher_script.json` DC 25/30), **`90` already-shipped M220–M221C artifacts** still sitting in `cartridge-primitive-missing` (`75` feats, `7` psionics, `3` classes, `3` spells, `2` items), and **`2` shipped `authorable-now` feats** (`sacredvow`, `rapidshot`). *(`19` `declared-only` deities remain below `verified-implemented`.)* | `161` `declared-only` + `90` shipped `missing` + `2` shipped `authorable-now` → `verified-implemented` |
+| **`222C-1`** | **Task 222.3 Part 1 — Exhaustive `authorable-now` Spells (`175`) & Psionics (`19`)** | Author modular Tier-3 JSONs + register IDs + add batched live `executeDnD35eSpellCast` / `manifestDnD35ePower` test suites for all **`175` `authorable-now` spells** and **`19` `authorable-now` psionic powers**. | `194` `authorable-now` → `verified-implemented` |
+| **`222C-2`** | **Task 222.3 Part 2 — Exhaustive `authorable-now` Feats (`105`) & Items (`63`)** | Author Tier-3 JSONs + register IDs + add batched live creation/equip/combat/casting test suites for all remaining **`105` `authorable-now` feats** and **`63` `authorable-now` items**. | `168` `authorable-now` → `verified-implemented` |
+| **`222C-3`** | **Task 222.3 Part 3 — Exhaustive `authorable-now` Classes (`22`) & Rules (`2`)** | Author Tier-3 JSONs + register IDs + chronological `applyLevelUpToActor` / substitution variant tests for all **`22` `authorable-now` classes** (inc. *ToB* `warblade`/`swordsage`, *Incarnum* `incarnate`/`soulborn`, *Core/Comp* `archivist`/`beguiler`/`duskblade`/`favoredsoul`/`warmage` + 13 PrCs) & **`2` rules** (`unearthedelementalvariants`, `unearthedenvironmentalvariants`). *(`18` `authorable-now` deities stay available for M223 pantheons.)* | `24` `authorable-now` → `verified-implemented` |
+| **`222D`** | **Task 222.4 — SRD Bestiary, Domestic Livestock, Mounts, Swarm & Compendium Backfill (Q3 Option B)** | Fix drifted `wolf.json`, `riding_dog.json`, and animal `automaticLanguages`; author `~38` missing SRD `races/*.json` (14 livestock/mounts, 12 predators/swarm, ~12 archetypes), `subtypes/swarm.json`, `ovine`/`caprine`/`porcine` in `stage_tables.json` & `species_compatibility.json`, **AND** upgrade `source_inventory.ts` + backfill full SRD statblock markdown into matching `docs/dnd35e/corpus/compendium/monsters/**/*.md` stubs with live hydration/combat tests. | `~40–50` `monsters` (`source-blocked` → `verified-implemented`) + livestock/pasture parity |
+| **`222E`** | **Task 222.5 — Full Corpus Re-Audit & Final Verification** | Run `recompute-primitive-fingerprints.ts` → `refreshCompletedRowLineage()` → `audit-dnd35e-corpus.ts` → curated `lane_patch.ts` promotions → `validate-audit-catalogue.ts` (`0 pending`, `0` errors) → sync `VALIDATION.md`, `REVERSE_GAPS.md`, `RULES_AND_PRIMITIVES.md`, `MILESTONES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `SSOT_*.md` → full 8-stage verification (`./verify.sh` + `--timeout 15000`). | Deterministic ledger promotion & `0` parity errors |
 
-### 2.2 SPOC & Reuse Table (with Old-Brain Eviction)
+---
+
+## 2. Concrete Primitive Designs & Reuse Contracts (Q4)
+
+### Primitive 1 *(NEW Tier-1 Console SPOC)*: `executeDowntimeActivity` (`src/systems/downtime_activity.system.ts`)
+
+Unifies multi-minute/hour/week living-world downtime tasks (crafting/working a profession, foraging, gathering rumors/intel, forging/deciphering documents, petty sleight-of-hand crimes) atop existing Console primitives without duplicating time/money/hunger/knowledge updates across D&D verbs:
+
+```typescript
+// src/systems/downtime_activity.system.ts
+import { addComponent, getComponent } from '../core/ecs/ecs_core.ts';
+import { addEntityCurrency } from './currency.system.ts';
+import { applySatiationGain } from './hunger.system.ts';
+import { addMessage, MessageLogCategory } from './message.system.ts';
+import { advanceWorldTimeBulk } from './world_time_skip.ts';
+import { recordCrimeBounty, type RecordCrimeBountyInput } from './crime.system.ts';
+import { ComponentType, type MemoryComponent } from '../types/components.types.ts';
+import type { EntityId, GameState } from '../types/game-state.types.ts';
+
+export interface DowntimeKnowledgeGrant {
+  readonly id: string;
+  readonly type: 'rumor' | 'location' | 'weakness' | 'secret';
+  readonly description: string;
+  readonly tags: ReadonlyArray<string>;
+}
+
+export interface DowntimeActivitySpec {
+  readonly actorId: EntityId;
+  readonly turnsElapsed: number;
+  readonly currencyDeltaBaseUnits?: number | undefined;
+  readonly satiationDelta?: number | undefined;
+  readonly satiationCapMultiplier?: number | undefined;
+  readonly grantKnowledge?: DowntimeKnowledgeGrant | undefined;
+  readonly crimeOffense?: RecordCrimeBountyInput | undefined;
+  readonly logMessage?: string | undefined;
+  readonly playerId?: EntityId | undefined;
+}
+
+export interface DowntimeActivityResult {
+  readonly state: GameState;
+  readonly succeeded: boolean;
+  readonly turnsAdvanced: number;
+  readonly interruptedReason?: string | undefined;
+  readonly newCurrencyBalance?: number | undefined;
+  readonly bountyRecorded: boolean;
+}
+```
+
+- **Reuse Contract:** Validates affordability first if `currencyDeltaBaseUnits < 0` via `addEntityCurrency` (failing cleanly before advancing world time); advances world time via `advanceWorldTimeBulk`; applies optional `applySatiationGain`, `MemoryComponent.knowledge` grant, `recordCrimeBounty`, and chronicle message.
+- **Explicit Non-Goals:** Contains **zero** D&D DC math, dice expressions, GP conversion multipliers, or skill names—all ruleset tables live in Tier-2 `living_world_skill_checks.ts`.
+
+### Primitive 2 *(EXTENDED Tier-1 + Tier-2 + Tier-3)*: Condition Flags & SRD `DnD35ConditionId` Parity
+
+1. **Tier-1 Console (`src/types/campaign/vocabularies.ts` & `src/systems/status/status_condition_semantics.ts`):**
+   - Extend `ConditionFlagDefinitionSchema` with optional `causesForcedFlee?: boolean` and `grantsInvisibility?: boolean` (default omitted/`false`).
+   - Add `causesForcedFlee: boolean` and `grantsInvisibility: boolean` to `ResolvedActorConditionSemantics`.
+   - Register `'invisible'`, `'cowering'`, `'forced_flee'`, and `'knocked_down'` in `DEFAULT_CONDITION_FLAGS`.
+2. **Tier-2 Cartridge (`src/rulesets/dnd35e/types/dnd35e.types.ts:163`):**
+   - Extend `DnD35ConditionId` with all 14 missing SRD condition IDs identified by `rules:conditions`:
+     `'ability_damaged' | 'ability_drained' | 'blown_away' | 'checked' | 'cowering' | 'dead' | 'disabled' | 'dying' | 'energy_drained' | 'incorporeal' | 'invisible' | 'knocked_down' | 'stable' | 'turned'`.
+3. **Tier-3 System Content (`public/data/rulesets/dnd35e/conditions/*.json`):**
+   - Author the 14 missing declarative condition JSONs with canonical SRD modifiers, `flags`, and `escalationGroup`/`escalationOrder` chains (e.g., `cowering` / `panicked`, `disabled` / `dying` / `dead`), registering each in `system_content_files.ts`.
+   - *Explicit Non-Goal:* `rules:conditions` also cites `condition-modifier-dag-integration` — note M221B already implemented `buildConditionStatModifiers` / `collectConditionRuleOverrides` into `dag_resolver.ts` (`cartridge:condition-modifier-dag-integration` closed in M221B).
+
+### Primitive 3 *(EXTENDED Tier-2 Generic Mitigation)*: Tag-Scoped `incomingDamageMultipliers`
+
+Instead of hardcoding swarm or special-material checks in `damage_vitality.ts` (`mitigateIncomingDamage`), add a reusable declarative multiplier rule on `DnD35SubtypeDefinitionSchema` (`creature_system.types.ts:467`), `DnD35RaceDefinitionSchema`, and `DnD35EntityData` (`dnd35e.types.ts`):
+
+```typescript
+// src/rulesets/dnd35e/types/system/effect_system.types.ts (shared schema)
+export const DnD35IncomingDamageMultiplierSchema = z.object({
+  effectTagsAny: z.array(z.string().min(1)).min(1),
+  multiplier: z.number().min(0).max(5)
+});
+export type DnD35IncomingDamageMultiplier = z.infer<typeof DnD35IncomingDamageMultiplierSchema>;
+```
+
+- Evaluated generically inside `mitigateIncomingDamage` right after Immunity/Vulnerability: if any rule's `effectTagsAny` intersects `options.attackBypassTags` (plus caller-supplied delivery/AoE tags like `'aoe'`, `'weapon'`, `'melee'`), multiply via `dndFloor(amount * rule.multiplier)` (with `0` yielding immunity + `suppressSecondaryInjuryRiders: true`).
+- **Payoff (`subtypes/swarm.json`):** A Tiny swarm authors `{ effectTagsAny: ['weapon'], multiplier: 0.5 }` + `{ effectTagsAny: ['aoe'], multiplier: 1.5 }` and any custom swarm subtype works purely in JSON with zero TypeScript swarm checks.
+
+### Primitive 4 *(EXTENDED Tier-2 Hydrator Bridge)*: Race `stageTableId`, `defaultHusbandryProfile`, & Non-Vocal Animal Language Guard
+
+- Extend `DnD35RaceDefinitionSchema` (`creature_system.types.ts:306`) with two optional fields reusing existing Tier-1 schemas (`src/types/campaign/settlement.ts:102`):
+  - `stageTableId: z.string().min(1).optional()`
+  - `defaultHusbandryProfile: HusbandryProfileSchema.optional()`
+- Update `onDnD35eEntitySpawned` (`dnd35e_spawn_hydrator.ts:154`):
+  - Prefer `resolvedRace?.stageTableId` before `(isExternalRhdTier ? 'dragon_external' : dndData.raceId)` when attaching `ComponentType.LifeCycle`.
+  - If `getComponent(nextState, entityId, ComponentType.Husbandry) === undefined`, resolve `template.husbandryProfile ?? resolvedRace?.defaultHusbandryProfile` and attach `ComponentType.Husbandry` (so spawned `cow`, `sheep`, `goat`, `pig`, `chicken` actors are immediately pasture/yield-ready for M223).
+- Fix `automaticLanguages` schema default pollution (`creature_system.types.ts:380`): change `.default(['common'])` to `.optional()` (returning `[]` when omitted for creature types where `nonVocalEvenWhenIntelligent || !hasIntelligenceScore`, while keeping `['common']` fallback for humanoid/playable races or preserving explicitly authored `race.automaticLanguages`), and audit/fix existing animal JSONs (`wolf`, `riding_dog`, `badger`, `rat`, `viper`, etc.).
+
+### Primitive 5 *(NEW Tier-2 Cartridge SPOC)*: `src/rulesets/dnd35e/skills/living_world_skill_checks.ts`
+
+Houses pure SRD resolvers for the 6 missing living-world skill pages, wired into `resolveDnD35eSkillVerb` (`skill_verbs.ts`) + `executeDowntimeActivity` (`downtime_activity.system.ts`):
+- `resolveDecipherScriptCheck` (PHB DC 25 standard / DC 30 exotic; fixes `public/data/rulesets/dnd35e/skills/decipher_script.json` DC 20 → DC 25/30)
+- `resolveForgeryCheck` (`1d4 × 10` min duration, secret check DC vs. opposed examiner Forgery check)
+- `resolveGatherInformationCheck` (`1d4 + 1` hours, `1d10` gp cost, DC 10/15/20/25/30 tiers + `KnowledgeItem` rumor grant via `executeDowntimeActivity`)
+- `resolveProfessionWorkWeek` (7 days downtime, `Math.floor(checkTotal / 2)` gp earned converted to base currency via `currency.ts` + `executeDowntimeActivity`)
+- `resolveSleightOfHandCheck` (DC 20 pickpocket/palm opposed by Spot, optional witness `recordCrimeBounty` hook via `executeDowntimeActivity`)
+- `resolveSurvivalForageOrTrack` (DC 10 normal / +5 inhospitable / +10 barren, `1 + floor((check - dc) / 2)` daily rations + satiation via `executeDowntimeActivity`, plus Track DC check).
+
+---
+
+## 3. SPOC & Reuse Table
 
 | Operation / Concern | Canonical SPOC Unit (Reuse / Extend / Create) | Call Sites Routed Through It | Bypass / Duplication Prevented |
-| --- | --- | --- | --- |
-| Round action-budget hydration & on-turn check | **Create (Extract)** `src/rulesets/dnd35e/cartridge/action_budget_hydration.ts` | All 15 combat/magic/cartridge callers + `dnd35e_turn_budget.ts` | Eliminates reverse dependency from resolvers back into `dnd35e_turn_budget.ts`, unlocking acyclic handler inversion |
-| `UseAbility` prefix parsing, cost/preflight, execution & targeting confirmation | **Create** `src/rulesets/dnd35e/cartridge/ability_handler.types.ts` + `ability_dispatch_registry.ts` (plus thin grouped handler modules `ability_handlers_magic.ts`, `ability_handlers_tactical.ts`) | `dnd35e_turn_budget.ts` (`evaluateIntentAffordability`, `resolveDnD35eActionEnergyCost`) & `dnd35e_ruleset.ts` (`resolveUseAbility`, `resolveAimedAction`) | **Old-Brain Eviction:** deletes all 4 duplicated `if/else` prefix & targeting-verb chains (~300+ lines removed across both files) |
-| Vestige companion spawn & expiry cleanup | **Reuse** `upsertLinkedServantActor` / `spawnSummonedRaceActor` in `companions/companion_spawning.ts` | `pact_magic.ts` (`bindVestige`) & `dnd35e_lifecycle_adapter.ts` (expired bound-vestige pruning) | Prevents bespoke entity-spawning logic inside `pact_magic.ts` |
-| Active Spot/Listen perception checks | **Reuse** `executeActivePerceptionCheck` in `skills/perception_check_resolver.ts` | `skill_verbs.ts` (`spot` / `listen` verbs) & `dnd35e_turn_budget.ts` (`Apply` verb action cost via `resolveActiveSkillActionCost`) | Wires orphaned `perception_check_resolver.ts` into live gameplay |
-| Wind-adjusted Scent range | **Reuse** `resolveEffectiveScentDetectionRangeFt` in `spatial/sense_resolver.ts` | `spatial/cover_senses.ts` (Scent detection & pinpoint range evaluation) | Eliminates hardcoded flat `scentRangeFt` ignoring wind/conditions |
-| Shadowcaster mystery learning gate & path bonus feats | **Reuse** `canLearnShadowMystery` & `computeShadowcasterPathBonusFeats` in `magic/shadow_magic.ts` | `builder/builder_validation.ts` (mystery selection check) & `builder/builder_feats.ts` (Shadowcaster path bonus feat slots) | Eliminates dead export `canLearnShadowMystery` and test-only `computeShadowcasterPathBonusFeats` |
-| Manual effect dismissal (`dismissible: true`) | **Reuse** `dismissActorEffect` in `magic/effect_lifecycle_resolver.ts` | Registered `dismiss_effect:<effectId>` handler in `ability_dispatch_registry.ts` | Wires test-only `dismissActorEffect` into live `UseAbility` dispatch |
-| Item-triggered Wish (`isFreeXpSource: true`) | **Reuse** `executeWishLikeEffect` in `magic/wish_effect_resolver.ts` | `equipment/item_activation.ts` (when an activated item ability or spell has `wishDescriptor`, passes `isFreeXpSource: true`) | Prevents double-charging or blocking item wishes (e.g. *Ring of Three Wishes*) on caster XP |
-
-### 2.3 Declarative Purity & Canonical Schema Audit
-
-| Behavior | Rejected Imperative Shortcut | Chosen Declarative / Protocol Mechanism | Passes "New Content Mod" Litmus Test? |
-| --- | --- | --- | --- |
-| Favored Enemy default owner provenance (`ledger_choices.ts:113`) | `defaultFavoredEnemyOwner ?? 'class:ranger'` | `defaultFavoredEnemyOwner ?? DND35E_SOURCE_PREFIX.FeatureFavoredEnemy` (or derive owner from first class track carrying a `favored_enemy` choice feature, falling back to generic `'feature:favored_enemy'`) | **Yes** |
-| Spontaneous metamagic no-time-increase pool (`spell_cast_resolver.ts:334,567`) | Hardcoded `poolComp?.pools['metamagic_specialist']` / `p.label === 'Metamagic Specialist'` | Match any resource pool whose descriptor carries `grantsRuleKey: DND35E_RULE_KEY.SpontaneousMetamagicNoTimeIncrease` or `selfTag: DND35E_TRAIT_TAG.MetamagicSpecialist` (keeping pool ID lookup strictly declarative from actor pools/class features, consuming that matched `poolId`) | **Yes** |
-| Concentration, all-skills, saves, silence & condition targets across Batch 6/8/9 | Raw strings `'skill_concentration'`, `'skill'`, `'skill:concentration'`, `'skill_all'`, `'skill_check'`, `'save_all'`, `'max_hp'`, `'dr_amount'`, `'field_silence'`, `'component:verbal'`, `'unconscious'`, `'pact_binding_check'` | Add missing canonical keys to `DND35E_STAT_TARGET`, `DND35E_FIELD_TAG`, `DND35E_COMPONENT_TAG`, `DND35E_CONDITION_ID`, and `DND35E_PACT_KEY` in `src/rulesets/dnd35e/constants/protocol_keys.constants.ts` and import everywhere | **Yes** |
-
-### 2.4 Cascading Effects Matrix & Dependency Plan
-
-| Change | Upstream | Downstream | Lateral |
-| --- | --- | --- | --- |
-| Extract `action_budget_hydration.ts` | 15 combat/magic/cartridge callers update import path directly to `action_budget_hydration.ts` (NOT re-exported through `dnd35e_turn_budget.ts` for internal callers) | `dnd35e_turn_budget.ts` imports leaf helpers cleanly | Register in `docs/ssot/ssot_dnd35e.json` & run `map-codebase.ts` |
-| Add `ability_dispatch_registry.ts` + handlers | `dnd35e_turn_budget.ts` & `dnd35e_ruleset.ts` delegate `UseAbility` + targeting confirmation | Existing `UseAbility` & targeting tests must remain 100% green; new `processIntent` tests verify every Batch 9 / Quicken / `dismiss_effect` path | Update `docs/ssot/ssot_dnd35e.json`; verify `lint:arch` = 0 cycles |
-| Fix `shadow_magic.ts:243` & `pact_magic.ts:153` stat targets + `companionGrant` | `dnd35e_dag_adapter.ts`, `skill_synergies.ts`, `companion_spawning.ts` | Shadowcaster defensive Concentration rolls now receive `skill:concentration` & `skill_all` bonuses; Binder disobedience penalties now reduce skill checks; bound vestiges with `companionGrant` spawn/clean up companions | Update `m221c_batch9_alternate_magic.test.ts` to assert real skill check reduction & companion spawn |
-| Fix `triggerStatusEffectRelease` + `lethal_interception.ts` | `psionics_resolver.ts` / `spell_cast_resolver.ts` (`contingency_psionic`) | `on_lethal_hp_threshold` executes `releasePowerId`/`releaseSpellId` (`bypassCost: true`) and applies `releaseConditionId` / `releaseDamageDice` | Update `m221c_batch8_psionics_and_wish.test.ts` to test live lethal interception executing stored contingent power |
-| Modularize 5 >300L files into `<=250L` modules | Importers updated (or original file kept as thin `<=240L` public SPOC importing new internal helper module to preserve existing import paths) | Zero ESLint `max-lines` warnings across all Wave 221C files; zero Knip / orphan export regressions | Register all new helper `.ts` files in `docs/ssot/ssot_dnd35e.json` & regenerate `docs/SSOT_DND35E.md` |
-| Validator, UI, `default` campaign & `primitives-cartridge.jsonl` | `dnd35e_validator.ts`, `dnd35e_quickcast_model.ts`, `DnD35eQuickcastOverlay.tsx`, `public/data/campaigns/default/*.json` | `run-validator.ts` validates all 5 campaigns with 0 errors/warnings; Quickcast renders Focus + PLA Aug stepper + XP badge; `validate-audit-catalogue.ts` exits `0` with updated SPOCs/schemas/evidence | Recompute `runtimeFingerprint` LAST after Prettier formatting |
+| :--- | :--- | :--- | :--- |
+| Multi-turn downtime time + gold + satiation + knowledge + bounty | **Create** `executeDowntimeActivity` (`src/systems/downtime_activity.system.ts`) | `living_world_skill_checks.ts`, `skill_verbs.ts`, M223 downtime actions | Ad-hoc calls to `advanceWorldTimeBulk` + `addEntityCurrency` + `applySatiationGain` per skill |
+| Condition flags & SRD 39-condition parity | **Extend** `DEFAULT_CONDITION_FLAGS` (`status_condition_semantics.ts`) + `DnD35ConditionId` (`dnd35e.types.ts`) | `condition_registry.ts`, `status_apply.ts`, UI status badges, `conditions/*.json` | Hardcoded string checks for `'invisible'`, `'cowering'`, `'dying'` |
+| Tag-scoped damage multipliers (Swarm & future subtypes) | **Extend** `mitigateIncomingDamage` (`damage_vitality.ts`) via `incomingDamageMultipliers` | `dnd35e_combat_adapter.ts`, `spell_cast_effects.ts`, `subtypes/swarm.json` | Bespoke `if (subtypes.includes('swarm'))` branches |
+| Race-to-actor LifeCycle, Husbandry & non-vocal language rules | **Extend** `onDnD35eEntitySpawned` (`dnd35e_spawn_hydrator.ts`) + `races.ts` | Creature spawn hydration & M223 livestock/pasture spawns | Copy-pasting `husbandryProfile` into every livestock entity template |
+| 6 missing SRD living-world skill checks | **Create** `living_world_skill_checks.ts` wired into `resolveDnD35eSkillVerb` (`skill_verbs.ts`) | Active skill verbs, dialogue/downtime triggers | Inline DCs in tests or UI components |
+| Spell / Psionic / Feat / Class / Item remediation & intake | **Reuse** `executeDnD35eSpellCast`, `manifestDnD35ePower`, `applyCharacterCreationToPlayer`, `applyLevelUpToActor`, `system_content_files.ts` | All Waves `222A`–`222D` | Synthetic `DnD35EntityData` test shortcuts |
+| Corpus audit promotion (`222E`) | **Extend** `source_inventory.ts` (Q3 Option B monster quality check) + **Reuse** `refreshCompletedRowLineage()`, `audit-dnd35e-corpus.ts`, `lane_patch.ts`, `validate-audit-catalogue.ts` | Wave `222E` full ledger sync | Manual JSONL edits bypassing `validate-audit-catalogue.ts` |
 
 ---
 
-## 3. Concrete Step-by-Step Execution Plan
+## 4. Declarative Purity & Canonical Schema Audit
 
-### Step 1 — Extract Leaf `action_budget_hydration.ts` & Build `UseAbility` Handler Registry (Inversion)
-1. **Create `src/rulesets/dnd35e/cartridge/action_budget_hydration.ts`** (`<= 190L`):
-   - Move `FULL_ROUND_ENERGY_COST`, `isEntityCurrentlyOnTurn`, `hasEquippedQuickDrawContainer`, `hydrateEntityRoundActionBudget`, `computeActorTacticalLandSpeedFt` out of `dnd35e_turn_budget.ts`.
-   - Update all 15 internal `src/rulesets/dnd35e/**` callers (`dnd35e_combat_adapter.ts`, `dnd35e_lifecycle_adapter.ts`, `dnd35e_melee_helpers.ts`, `harrier_orders.ts`, `charge_resolver.ts`, `immediate_reactions.ts`, `lethal_interception.ts`, `maneuver_resolver.ts`, `pool_ability_resolver.ts`, `channel_spell.ts`, `counterspell_interrupt.ts`, `pending_reaction_resolver.ts`, `rest_recovery.ts`, `spell_cast_resolver.ts`, `shapeshift.ts`) to import directly from `action_budget_hydration.ts`.
-   - Keep re-exports in `dnd35e_turn_budget.ts` ONLY if external tests import them from `dnd35e_turn_budget.ts` (zero cycles because internal resolvers no longer import `dnd35e_turn_budget.ts`).
-2. **Create `src/rulesets/dnd35e/cartridge/ability_handler.types.ts`** (`<= 70L`):
-   - Define `DnD35eUseAbilityPreflightResult` (`allowed`, `actionCost`, `headText?`, `reason?`, `selfManagedBudget?`, `isFullRoundRequiresZeroMove?`) and `DnD35eUseAbilityHandler<TParsed>` (`id`, `parse`, `targetingVerbs?`, `resolveCostAndPreflight`, `execute`, `resolveTargetedActionCost?`, `executeTargeted?`).
-3. **Create focused handler modules (`<= 240L` each) + composition table:**
-   - `src/rulesets/dnd35e/cartridge/ability_handlers_magic.ts`: Handlers for:
-     - `sla:` (SLA + Meta-SLA preflight, targeting, execution)
-     - `psi:` / `pla:` (Psionics + PLA + Metapsionics — **fixes Quicken Power `metaSum.actionOverride`** in BOTH affordability, energy cost, AND targeting confirmation!)
-     - `spell_ability:` (Active spell rays)
-     - `bind_vestige:` (standard ritual or `:rushed` full-round)
-     - `suppress_vestige_sign:` (`swift` action!)
-     - `use_vestige_ability:` (reads `ability.actionCost`; if `ability.targetScope !== 'self'`, enters `targetingMode` with verb `DND35E_PACT_KEY.VerbUseVestigeAbility` and executes targeted via `executeTargeted`!)
-     - `cast_shadow_mystery:` (reads `mystery.castingTime`; if `mystery.targetScope !== 'self'`, enters `targetingMode` with verb `DND35E_SHADOW_MAGIC_KEY.VerbCastMystery` and executes targeted!)
-     - `recite_truename_utterance:` (reads `utterance.speakingTime`; supports `:reversed`, optional target selection via `targetingMode` with verb `DND35E_TRUENAME_KEY.VerbReciteUtterance`, resolving target entity / item at `targetPos`!)
-     - `dismiss_effect:` (`standard` action — wires `dismissActorEffect` live!)
-     - `dnd35e:lower_spell_resistance` (`standard`), `dnd35e:release_concentration` (`free`), `dnd35e:designate_sanctum` / `dnd35e:clear_sanctum` (`free`), `channel_spell` (`move`).
-   - `src/rulesets/dnd35e/cartridge/ability_handlers_tactical.ts`: Handlers for:
-     - `charge` (`full_round`, zero move), `item_ability:` (with `selfManagedBudget: true`), `reallocate_points:` (`swift`), `soulmeld:` (teleport targeting), `maneuver:` (personal/stance direct, strike targeting), `harrier_harry` (`swift` + targeting), `dnd35e:command_summon:` (`free` / `move` per summon control rules), `skill:stealth` (`free`), `skill:fast_stealth` (`free`), `shapeshift` (`swift`), `pool:` (`resolveEffectivePoolActionCost` + ally/enemy targeting).
-   - `src/rulesets/dnd35e/cartridge/ability_dispatch_registry.ts` (`<= 90L`): Ordered `DND35E_USE_ABILITY_HANDLERS` array, `findDnD35eAbilityHandler(effectId)` (returns `{ handler, parsed }`), and `findDnD35eAbilityHandlerByTargetingVerb(verb)`.
-4. **Evict Old-Brain `if/else` chains from `dnd35e_turn_budget.ts` & `dnd35e_ruleset.ts`:**
-   - In `dnd35e_turn_budget.ts`:
-     - `evaluateIntentAffordability` (`case IntentType.UseAbility`): single ~25-line lookup via `findDnD35eAbilityHandler(intent.effectId)` + `consumeActionCostFromBudget`.
-     - Targeting-mode overrides (`L809–817`, `L1080–1087`, `L1121–1129`): single lookup via `findDnD35eAbilityHandlerByTargetingVerb(verb)?.resolveTargetedActionCost?.(...)`.
-     - `resolveDnD35eActionEnergyCost` (`case IntentType.UseAbility`): checks `state.pendingSubTargetSelection` OR `state.targetingMode?.active && findDnD35eAbilityHandlerByTargetingVerb(...)` (returns `energyCost: 0` cleanly without hardcoded verb list!), checks `budgetAlreadyMutated`, else calls `handler.resolveCostAndPreflight(...)` and consumes `actionCost` ONLY when `!selfManagedBudget`.
-   - In `dnd35e_ruleset.ts`:
-     - `resolveUseAbility`: delegates to `findDnD35eAbilityHandler(intent.effectId)`.
-     - `resolveAimedAction`: delegates owned targeting verbs to `findDnD35eAbilityHandlerByTargetingVerb(context.verb)?.executeTargeted(...)` (keeping `cast_spell` directly handled since `CastSpell` is its own intent).
-
-### Step 2 — Fix Functional Bugs & Wire All 6 Orphan/Test-Only Exports + Item Wishes
-1. **Protocol Constants (`src/rulesets/dnd35e/constants/protocol_keys.constants.ts`):**
-   - Add canonical constants for `DND35E_STAT_TARGET` (`SkillConcentration: 'skill:concentration'`, `SkillAll: 'skill_all'`, `SkillCheck: 'skill_check'`, `SaveAll: 'save_all'`, `MaxHp: 'max_hp'`, `DrAmount: 'dr_amount'`, `Attack: 'attack'`, `Damage: 'damage'`, `Ac: 'ac'`, `Initiative: 'initiative'`, `PactBindingCheck: 'pact_binding_check'`), `DND35E_FIELD_TAG.Silence: 'field_silence'`, `DND35E_COMPONENT_TAG.Verbal: 'component:verbal'`, `DND35E_CONDITION_ID.Unconscious: 'unconscious'`, `DND35E_LIFECYCLE_KEY.VerbDismissEffect: 'dismiss_effect'`, `DND35E_PACT_KEY.VerbDisobeyVestige: 'disobey_vestige'`.
-   - Replace every raw string flagged in the audit across `pact_magic.ts`, `shadow_magic.ts`, `truename_magic.ts`, `alternate_magic_helpers.ts`, `psionic_focus.ts`, and `taint.ts`.
-2. **Fix Buggy `targetStat` Strings & Vestige `companionGrant`:**
-   - `shadow_magic.ts`: filter `m.targetStat === DND35E_STAT_TARGET.SkillConcentration || m.targetStat === DND35E_STAT_TARGET.SkillAll`.
-   - `pact_magic.ts`: emit `DND35E_STAT_TARGET.SkillAll` (`'skill_all'`) instead of `'skill'` for Poor-Pact disobedience penalties; remove tautological `DEFAULT_BINDER_ABILITY_COOLDOWN_FLOOR > 0`; spawn `vestige.companionGrant` in `bindVestige` via `spawnSummonedRaceActor` (`companions/companion_spawning.ts`) linked with `pact_vestige:<vestigeId>` castId & 24h duration, and prune expired vestige companions when pacts expire in `dnd35e_lifecycle_adapter.ts`.
-   - Wire `recordVestigeDisobedience` into the `disobey_vestige:<vestigeId>` handler (or Pact influence check hook) so runtime actors/scripts can trigger Poor-Pact disobedience cleanly (zero test-only exports).
-3. **Fix `triggerStatusEffectRelease` + `lethal_interception.ts`:**
-   - In `effect_lifecycle_resolver.ts`: execute leaf-safe `tr.releaseConditionId` (via `applyStatusEffect` with `tr.releaseDurationRounds ?? 1`), `tr.releaseDamageDice`/`tr.releaseDamageType` (via `evaluateDiceExpression` logged/applied cleanly or returned in a structured payload), and accept an optional `onSpawnedEffect?: { readonly executePower?: (state: GameState, powerId: string) => GameState; readonly executeSpell?: (state: GameState, spellId: string) => GameState }` callback.
-   - In `lethal_interception.ts`: pass `onSpawnedEffect` (or iterate `relRes.spawnedPowerIds` / `relRes.spawnedSpellIds`) to actually manifest/cast triggered contingent powers/spells with `bypassCost: true`! (Verify `lint:arch` remains 0 cycles; if `lethal_interception.ts` cannot import `psionics_resolver.ts` directly without a cycle, check `psionics_resolver.ts` imports first and use a tiny acyclic bridge or `applyResolvedSpellEffectsToTarget` + power unit evaluation.)
-4. **Wire Remaining Orphan/Test-Only Exports & Item Wishes:**
-   - `canLearnShadowMystery`: call in `builder/builder_validation.ts` (validating newly chosen Shadowcaster mysteries) and test explicitly in `m221c_batch9_alternate_magic.test.ts`.
-   - `computeShadowcasterPathBonusFeats`: call in `builder/builder_feats.ts` (`computeLevelUpFeatSlots`) so leveling Shadowcasters receive their earned `floor(distinctPaths / 2)` bonus feat slots automatically when crossing path thresholds.
-   - `executeActivePerceptionCheck`: wire `spot` and `listen` verbs in `skill_verbs.ts` (calling `executeActivePerceptionCheck`) and hook `resolveActiveSkillActionCost` for `'spot'` and `'listen'` in `dnd35e_turn_budget.ts` (`case IntentType.Apply`), so *Quick Reconnoiter* works end-to-end via live `Apply` intents!
-   - `resolveEffectiveScentDetectionRangeFt`: call inside `spatial/cover_senses.ts` (when computing Scent detection / pinpoint range) so wind direction & downwind/upwind modifiers actually affect live stealth/detection!
-   - `isFreeXpSource` item wishes: in `equipment/item_activation.ts`, when an item ability triggers a spell or power carrying `wishDescriptor`, pass `wishRequest: { ..., isFreeXpSource: true }` so *Ring of Three Wishes* / wish items never debit the wielder's XP.
-5. **Clean Up Remaining Purity Leftovers:**
-   - `progression/ledger_choices.ts:113`: replace `'class:ranger'` fallback with generic `'feature:favored_enemy'`.
-   - `magic/spell_cast_resolver.ts:334,567`: resolve the spontaneous-metamagic-no-time-increase pool declaratively by scanning actor resource pools / class feature pool definitions granting `DND35E_RULE_KEY.SpontaneousMetamagicNoTimeIncrease` or `DND35E_TRAIT_TAG.MetamagicSpecialist`, consuming that matched `poolId` instead of hardcoded `'metamagic_specialist'`.
-   - `combat/tactical_doctrine.ts:117`: remove stale JSDoc reference to `CANONICAL_TACTICAL_DIALS`.
-
-### Step 3 — Modularize the 5 Oversized New Wave 221C Files (`<= 250L` Each)
-Keep each public SPOC file at its existing import path (`<= 240L`) and extract cohesive internal helpers (`<= 240L`) with zero circular dependencies and zero orphan exports:
-1. **`pact_magic.ts` (452L → ~220L)** + **`pact_magic_dag.ts` (~180L):** Extract `resolveEffectiveBinderLevel`, `materializeAugmentationModifiers`, `collectActorPactMagicDAGContributions`, and `checkVestigeSpecialRequirements` into `pact_magic_dag.ts` (keeping `bindVestige`, `toggleVestigeSignSuppression`, `recordVestigeDisobedience`, `executeVestigeGrantedAbility` in `pact_magic.ts`).
-2. **`psionic_focus.ts` (378L → ~220L)** + **`metapsionic_resolver.ts` (~160L):** Extract `MetapsionicSummary`, `summarizeMetapsionics`, and `resolvePsionicFocusRiders` into `metapsionic_resolver.ts` (updating direct callers cleanly; keeping focus gain/expend/clear/sync in `psionic_focus.ts`).
-3. **`wish_effect_resolver.ts` (357L → ~210L)** + **`wish_effect_handlers.ts` (~170L):** Extract the per-kind resolution handlers (`inherent_ability_bonus`, `resurrection`, `planar_transit`, `heal_and_cure`, `grant_stat_bundle`, `restore_spent_xp`) into `wish_effect_handlers.ts`.
-4. **`steal_arcana.ts` (353L → ~210L)** + **`steal_arcana_state.ts` (~150L):** Extract `resolveActorStealArcanaCapabilities`, `appendStolenArcanaWithCap`, `pruneExpiredStolenArcana`, `findStolenArcanaEntryForSpellOrPower`, and `consumeStolenArcanaEntry` into `steal_arcana_state.ts`.
-5. **`taint.ts` (345L → ~190L)** + **`taint_summary.ts` (~170L):** Extract `TaintSeverityTier`, `ActorTaintThresholds`, `ActorTaintSummary`, `isActorTaintImmune`, `resolveActorTaintSummary`, and `detectActorTaintAura` into `taint_summary.ts` (keeping `applyTaintDelta` mutation & side-effects in `taint.ts`).
-
-### Step 4 — Validator, Quickcast UI, `default` Campaign Showcase & Audit Catalogue Sync
-1. **`src/rulesets/dnd35e/dnd35e_validator.ts`:** Add integrity validation for:
-   - `feat.spellListExpansions` / `effectBundle.spellListExpansions` (non-empty spell/domain/list references exist in `sys.spells` / `sys.domains` / `sys.classes`);
-   - `feat.skillActionCostOverrides` (referenced `skillId` exists in `sys.skills`);
-   - `spell.wishDescriptor` & `power.wishDescriptor` (non-empty `options`, unique `option.id`s);
-   - `effectLifecycle.triggerRelease.releasePowerId` / `releaseSpellId` (referenced IDs exist in `sys.psionicPowers` / `sys.spells`).
-2. **Quickcast UI (`src/rulesets/dnd35e/ui/dnd35e_quickcast_model.ts` + `src/rendering/ui/cartridges/dnd35e/DnD35eQuickcastOverlay.tsx`):**
-   - Add `readonly xpCost: number;` onto `QuickcastPsionicTile` (0 for PLAs, `powerDef.xpCost` for manifested powers).
-   - In `DnD35eQuickcastOverlay.tsx`:
-     - Show Focus status badge in the Psionics accordion header (`Focus ${psionics.psionicFocusCurrent}/${psionics.psionicFocusMax}` when `psionicFocusMax > 0`).
-     - Render the `− / +` augmentation stepper on `plaTiles` whenever `tile.canAugment` is true (matching `manifestedTiles`).
-     - Render an XP badge (`${tile.xpCost} XP`) on psionic tiles when `tile.xpCost > 0`.
-3. **`public/data/campaigns/default/` Showcase Updates (`AGENTS.md` §5):**
-   - `areas.json`: set explicit `settlementCategoryId` values across showcase hubs (e.g., `safe_hub` already has `small_town`; add `village` / `small_city` on appropriate hub/bastion areas so settlement-size predicates and *Resourceful Buyer* / *Animate City* are live-testable).
-   - `items.json`: tag organic food/corpse items with `organic` / `corpse` where applicable and add a showcase recoverable-ammunition item (`ammunitionBreakage`) + showcase magic/psionic/alt-magic items so `default` actively demonstrates Wave 221C features (validate via `run-validator.ts`).
-4. **Audit Catalogue & SSOT Sync:**
-   - Update `docs/ssot/ssot_dnd35e.json` with every new/split module from Steps 1 & 3, and run `bun scripts/map-codebase.ts` (`0` SSOT parity errors).
-   - Update `docs/dnd35e/corpus/catalogue/audit/primitives-cartridge.jsonl` to record Wave 221C's new SPOCs, schemas, `runtimeEntryPoints`, `testEvidence`, and closed `missingCapabilities` (and register new families if appropriate for Pact Magic / Shadow Magic / Truenaming / Taint / Wish-like / Settlement Economy without breaking `validate-audit-catalogue.ts` invariants), then recompute `runtimeFingerprint` across `inventory.json`, `primitives-console.jsonl`, and `primitives-cartridge.jsonl` **after** final formatting.
+| Behavior | Rejected Imperative Shortcut | Chosen Declarative Schema / JSON Mechanism | Passes "New Content Mod" Litmus Test? |
+| :--- | :--- | :--- | :--- |
+| Swarm damage reductions & AoE vulnerabilities | `if (subtypes.includes('swarm'))` in `damage_vitality.ts` | `incomingDamageMultipliers` on `DnD35SubtypeDefinitionSchema` (`subtypes/swarm.json`) + `mitigateIncomingDamage` | **Yes** — any new subtype authors multipliers in JSON |
+| Livestock growth & pasture produce on SRD animals | Hardcoding `cow`/`sheep` species IDs in `dnd35e_spawn_hydrator.ts` | Optional `stageTableId` + `defaultHusbandryProfile` on `DnD35RaceDefinitionSchema` (`races/*.json`) | **Yes** — modded farm/mount races inherit lifecycle & yields automatically |
+| Non-speaking animals lacking Common | `if (race.id === 'wolf') languages = []` | Omit `'common'` default when `creatureType.nonVocalEvenWhenIntelligent || !hasIntelligenceScore` + explicit `automaticLanguages: []` on animals | **Yes** — derives strictly from `creature_types/*.json` |
+| Invisible / Cowering / Knocked-Down condition semantics | Hardcoded UI/AI `statusIds` checks | `ConditionFlagDefinitionSchema` (`grantsInvisibility`, `causesForcedFlee`) + `conditions/*.json` | **Yes** — new campaign conditions reuse identical flags |
+| All `~600+` spells, powers, feats, items, classes, races, monsters | Per-ID branches in `spell_cast_resolver.ts` / `builder` | Pure Zod-validated Tier-3 JSON files registered in `system_content_files.ts` & `*_ids.ts` | **Yes** — 0 content-ID branches added |
 
 ---
 
-## 4. Authentic Live-Pipeline Verification Strategy
+## 5. Cascading Effects & Dependency Check
 
-Extend the Wave 221C test suites with **real `processIntent` / `dnd35eRulesetContract`** assertions (not just direct helper calls):
-1. **`tests/dnd35e/m221c_batch9_alternate_magic.test.ts`:**
-   - Drive `bind_vestige:`, `bind_vestige:<id>:rushed`, `suppress_vestige_sign:` (after spending a standard action — proving swift affordability!), `use_vestige_ability:` (targeted enemy via `targetingMode` + `resolveAimedAction`), `cast_shadow_mystery:` (targeted enemy via `targetingMode` + `resolveAimedAction`), `recite_truename_utterance:` (targeted ally/enemy & `:reversed` via `targetingMode` + `resolveAimedAction`) through `evaluateActorIntentAffordability`, `resolveUseAbility`, `resolveAimedAction`, and `resolveActionEnergyCost`.
-   - Assert Poor-Pact disobedience penalty reduces actual resolved skill checks (`skill_all`), Shadowcaster defensive Concentration check includes `skill:concentration` bonuses, Vestige `companionGrant` spawns and despawns on expiry, and `canLearnShadowMystery` + `computeShadowcasterPathBonusFeats` execute inside builder validation & level-up feat slot computation.
-2. **`tests/dnd35e/m221c_batch8_psionics_and_wish.test.ts`:**
-   - Drive Quickened psionic power through BOTH `evaluateActorIntentAffordability`, `resolveActionEnergyCost`, AND targeting confirmation — verifying swift action cost everywhere.
-   - Drive `dismiss_effect:<id>` via `IntentType.UseAbility`.
-   - Trigger *Contingency (Psionic)* via live `lethal_interception` (`on_lethal_hp_threshold`) and assert the stored `releasePowerId` / `releaseConditionId` actually executes.
-   - Verify item-triggered Wish with `isFreeXpSource: true` debits `0` XP.
-3. **`tests/dnd35e/m221c_batch6_feats_senses_stances.test.ts`:**
-   - Drive `spot` / `listen` via `IntentType.Apply` (`skill_verbs.ts` + `dnd35e_turn_budget.ts`) with *Quick Reconnoiter* (1st free, 2nd move).
-   - Verify downwind/upwind Scent range through `cover_senses.ts`.
-4. **Add targeted unit test for `ability_dispatch_registry.ts`:** Verify zero prefix collisions and deterministic handler matching across all registered `UseAbility` prefixes.
-5. **Run Full Verification Gate:**
-   - `bun scripts/map-codebase.ts`
-   - `bunx tsc --noEmit`
-   - `bun run format:check` / `bun run lint` (0 errors, **0 `max-lines` warnings on any Wave 221C file**)
-   - `bun run lint:arch` (0 violations)
-   - `bun run lint:deadcode` (Knip clean)
-   - `bun scripts/audit-orphan-exports.ts --verbose` (**0 dead and 0 test-only Wave 221C exports**)
-   - `bun run scripts/run-validator.ts` (0 errors, 0 warnings across all 5 campaigns)
-   - `bun test --timeout 15000 --parallel --no-isolate` (all pass, 0 fail)
-   - `bun run build`
-   - `bun run scripts/validate-audit-catalogue.ts` (exit 0, `0 open` gaps, `0` freshness errors)
+- **Downward Dependencies (`lint:arch`):**
+  - `downtime_activity.system.ts` lives in `src/systems/` and imports only `core/`, sibling `systems/`, and `types/` (never `rulesets/`).
+  - `living_world_skill_checks.ts` lives in `src/rulesets/dnd35e/skills/` and calls `executeDowntimeActivity` downward into `src/systems/`.
+  - No circular dependencies introduced.
+- **Registry & Disk Parity (`run-validator.ts`):** Every added JSON file under `public/data/rulesets/dnd35e/{spells,psionic_powers,feats,items,classes,races,subtypes,conditions}/` must be registered in `src/rulesets/dnd35e/system_content_files.ts` and `system_content_{feat,item,spell}_ids.ts`. Notice `system_content_spell_ids.ts` & `system_content_feat_ids.ts` will grow substantially in `222C-1` and `222C-2` — we will keep each file `< 300` lines by splitting into cohesive sub-arrays if any file approaches 280 lines.
+- **SSOT Sync (`docs/ssot/`):** Register new `.ts` files (`downtime_activity.system.ts`, `living_world_skill_checks.ts`, split ID arrays) in `docs/ssot/ssot_console.json` & `docs/ssot/ssot_dnd35e.json` and run `bun scripts/map-codebase.ts`.
+- **Stage Tables & Campaign Compatibility:** Adding `ovine`, `caprine`, and `porcine` lifecycle/crossbreeding entries to `public/data/rulesets/dnd35e/stage_tables.json` & `species_compatibility.json` (plus `public/data/campaigns/default/` showcase alignment if applicable) checked via `run-validator.ts`.
+- **Exhaustive `DnD35ConditionId` Audit:** Adding 14 IDs to `DnD35ConditionId` requires updating any `switch (condId)` ending in `assertNever` so `tsc --noEmit` stays at 0 errors.
 
 ---
 
-## 5. Task-Specific Planning Considerations *(Self-Extending)*
+## 6. Detailed Implementation Breakdown by Sub-Wave
 
-1. **Direct Import Migration for `action_budget_hydration.ts` (`lint:arch`):** All 15 combat/magic callers MUST update their imports directly to `action_budget_hydration.ts` rather than going through a re-export in `dnd35e_turn_budget.ts`, otherwise `dependency-cruiser` will still detect a cycle between `dnd35e_turn_budget.ts` → `ability_dispatch_registry.ts` → `maneuver_resolver.ts` → `dnd35e_turn_budget.ts`.
-2. **Preventing `effect_lifecycle_resolver.ts` ↔ `psionics_resolver.ts` Cycles:** Keep `effect_lifecycle_resolver.ts` strictly leaf-level (never importing `psionics_resolver.ts` or `spell_cast_resolver.ts`). Pass the spawned-power/spell executor via callback from `lethal_interception.ts` (verifying `lethal_interception.ts` does not create a cycle with `psionics_resolver.ts` — if it would, evaluate power/spell effect units via the acyclic `spell_cast_effects.ts` / `alternate_magic_helpers.ts` bridge).
-3. **Preventing Double Action-Budget Consumption (`selfManagedBudget`):** Handlers whose `execute` internally mutates `actionBudget` (such as `item_ability:`, `bind_vestige:`, `suppress_vestige_sign:`, `use_vestige_ability:`, `cast_shadow_mystery:`, `recite_truename_utterance:`) MUST set `selfManagedBudget: true` (or remove internal consumption and let `dnd35e_turn_budget.ts` be the single consumer). Standardizing on `dnd35e_turn_budget.ts` consuming budget for normal intents while respecting `budgetAlreadyMutated || selfManagedBudget` prevents both double-charging and accidental standard-action charging on free actions.
-4. **Deterministic Prefix Ordering in `DND35E_USE_ABILITY_HANDLERS`:** Specific prefixes (`dnd35e:designate_sanctum:`, `channel_spell:`, `bind_vestige:`) must precede any shorter prefix, and `pool:` must remain last before default fallback.
-5. **Audit Fingerprint Ordering:** Recompute `runtimeFingerprint` in `inventory.json`, `primitives-console.jsonl`, and `primitives-cartridge.jsonl` as the **very final step** after `bun run format` / `bun run lint` so Prettier never invalidates file hashes.
+### Wave `222A` — Step 1: Tier-1 / Tier-2 Q4 Primitives + Step 2: `declared-only` Spells (`219`) & Psionic Powers (`10`)
+
+1. **Step 1A — Create Tier-1 Console SPOC `src/systems/downtime_activity.system.ts`:**
+   - Implement `executeDowntimeActivity(state, spec)` with conditional spreads (`exactOptionalPropertyTypes`), currency check before time skip, `advanceWorldTimeBulk`, `applySatiationGain`, `MemoryComponent.knowledge`, and optional `recordCrimeBounty`.
+   - Register in `docs/ssot/ssot_console.json`.
+2. **Step 1B — Extend Tier-1 Condition Flags & Tier-2 `DnD35ConditionId` + `14` Condition JSONs:**
+   - Edit `src/types/campaign/vocabularies.ts` & `src/systems/status/status_condition_semantics.ts` (`causesForcedFlee`, `grantsInvisibility`, `DEFAULT_CONDITION_FLAGS` entries).
+   - Edit `src/rulesets/dnd35e/types/dnd35e.types.ts` adding the 14 missing SRD condition IDs and grep/update any exhaustive `switch` checks.
+   - Author the 14 `public/data/rulesets/dnd35e/conditions/<id>.json` files and register in `system_content_files.ts`.
+3. **Step 1C — Extend `damage_vitality.ts` (`incomingDamageMultipliers`), `creature_system.types.ts` (`stageTableId`, `defaultHusbandryProfile`, `automaticLanguages` optional), & `dnd35e_spawn_hydrator.ts` / `races.ts`:**
+   - Wire `incomingDamageMultipliers` in `effect_system.types.ts`, `creature_system.types.ts`, `dnd35e.types.ts`, `races.ts` (aggregating subtype + race multipliers), and `damage_vitality.ts` (`mitigateIncomingDamage`).
+   - Wire `stageTableId`, `defaultHusbandryProfile`, and non-vocal language filtering in `dnd35e_spawn_hydrator.ts` & `races.ts`.
+4. **Step 1D — Create `src/rulesets/dnd35e/skills/living_world_skill_checks.ts` + wire into `skill_verbs.ts` + fix `decipher_script.json`:**
+   - Implement the 6 living-world skill checks and register in `docs/ssot/ssot_dnd35e.json`.
+5. **Step 2 — Remediate & Live-Test `219` `declared-only` Spells + `10` `declared-only` Psionic Powers:**
+   - Inspect all `39` spell discrepancies & `air_walk.json` (plus `9` psionic discrepancies from `spells.jsonl` / `psionics.jsonl` evidence), fix every discrepant `.json` field (e.g., `air_walk` walk-on-air movement/trait bundle + `effectUnits`, *Mass Cure* domain lists & selective targeting, range/duration/save/SR alignment, psionic augmentation scaling on the 10 `declared-only` powers).
+   - Write batched live-pipeline tests (`tests/dnd35e/magic/m222_declared_spells_*.test.ts` and `m222_declared_psionics.test.ts`) verifying every single one of the `219` spells via `executeDnD35eSpellCast` and all `10` powers via `manifestDnD35ePower` (plus live Q4 primitive tests!).
+
+### Wave `222B` — Task 222.2 (`declared-only` Non-Magic) + `90` Already-Shipped M220–M221C Artifacts
+- Inspect all remaining `declared-only` entries in `feats.jsonl` (`103`), `items.jsonl` (`20`), `classes.jsonl` (`12`), `races.jsonl` (`12`), `rules.jsonl` (`14`), plus the `90` already-shipped artifacts sitting in `cartridge-primitive-missing` (`75` feats, `7` psionics, `3` classes [`binder`, `shadowcaster`, `truenamer`], `3` spells [`animate_city`, `detect_taint`, `wish`], `2` items [`elixir_of_fire_breath`, `robe_of_scintillating_colors`]) and `2` shipped `authorable-now` feats (`sacredvow`, `rapidshot`).
+- Remediate all audited JSON discrepancies (e.g., `33` feat discrepancies, `12` race trait checks per Q5, class progression/feature checks across the 12 classes, item enhancement & equipped modifier checks across the 20 items).
+- Write batched live-pipeline tests (`tests/dnd35e/m222b_declared_feats_items.test.ts`, `m222b_declared_classes_races_rules.test.ts`, `m222b_shipped_m220_m221c_parity.test.ts`) exercising creation, level-up, equipment, skill checks (`living_world_skill_checks.ts`), and conditions (`rules:conditions`).
+
+### Waves `222C-1`, `222C-2`, & `222C-3` — Task 222.3 Exhaustive `406` `authorable-now` Intake (Q2 Option B)
+- **`222C-1`:** Author all `175` `authorable-now` spells + `19` `authorable-now` psionic powers → register in `system_content_spell_ids_*.ts` (`<300L`) & `system_content_files.ts` → batched live casting/manifestation tests (`tests/dnd35e/magic/m222c_authorable_spells_*.test.ts`, `m222c_authorable_psionics.test.ts`).
+- **`222C-2`:** Author all `105` remaining `authorable-now` feats + `63` `authorable-now` items → register IDs → batched live creation/equip/combat/activation tests.
+- **`222C-3`:** Author all `22` `authorable-now` classes (*ToB* `warblade`/`swordsage`, *Incarnum* `incarnate`/`soulborn`, *Comp/UA* `archivist`/`beguiler`/`duskblade`/`favoredsoul`/`warmage` + 13 prestige/base classes) + `2` `authorable-now` rules (`unearthedelementalvariants`, `unearthedenvironmentalvariants`) → chronological `applyLevelUpToActor` tests. *(`18` `authorable-now` deities remain un-promoted per the 0-verified-deities guardrail.)*
+
+### Wave `222D` — Task 222.4 SRD Bestiary, Livestock, Mounts, Swarm & Compendium Backfill (Q3 Option B)
+- Repair drifted existing animals (`wolf.json` 50 ft + Scent + Trip rider, `riding_dog.json`, and strip spurious `common` from non-speaking animals).
+- Author `subtypes/swarm.json` (using `incomingDamageMultipliers`, immunities, distraction trait bundle), `ovine`/`caprine`/`porcine` entries in `stage_tables.json` & `species_compatibility.json`, and all `~38` missing SRD `races/*.json`:
+  - **Livestock & Mounts (14):** `cow`, `sheep`, `goat`, `pig`, `chicken`, `mule`, `donkey`, `light_horse`, `heavy_horse`, `light_warhorse`, `heavy_warhorse`, `pony`, `war_pony`, `camel` (with `stageTableId` + `defaultHusbandryProfile` where applicable).
+  - **Wilderness Predators & Ecology (12):** `rat_swarm`, `brown_bear`, `boar`, `dire_boar`, `wolverine`, `giant_eagle`, `constrictor_snake`, `monstrous_scorpion`, `ankheg`, `bulette`, `griffon`, `wyvern` (explicit `advancementByHd`, `senses`, `cr`, `naturalWeapons`).
+  - **Cultural & Dungeon Archetypes (~12):** `lizardfolk`, `troglodyte`, `ogre_mage`, `vampire_spawn`, `mohrg`, `nightwalker`, plus mid-CR planar outsiders (`lantern_archon`, `hound_archon`, `imp`, `quasit`, `bearded_devil`, `vrock`).
+- **Compendium Monster Backfill (Q3 Option B):** Update `scripts/audit-dnd35e-corpus/source_inventory.ts` (`extractMonsterEntries` & `classifyBaseDocumentQuality` `case 'monsters':`) so monster pages with complete canonical SRD statblock headers (`## Stat Block` + Hit Dice + Armor Class + Abilities) classify as `'complete'` instead of hardcoded `'stub'`, and backfill full SRD statblocks into the `~40–50` matching `docs/dnd35e/corpus/compendium/monsters/**/*.md` files! Verify all via live `onDnD35eEntitySpawned`, `advanceMonsterByHitDice`, combat, swarm mitigation, and husbandry tests.
+
+### Wave `222E` — Task 222.5 Re-Audit, Readiness Promotion & 8-Stage Verification
+- Check `recompute-primitive-fingerprints.ts` + refresh `refreshCompletedRowLineage()` **before** running `audit-dnd35e-corpus.ts`.
+- Run curated `lane_patch.ts` promotions across verified `declared-only`, `authorable-now`, `90` newly shipped `cartridge-primitive-missing`, and `~40–50` backfilled `monsters` entries (never promoting `deities:*` to `verified-implemented`).
+- Run `bun run scripts/validate-audit-catalogue.ts` (expecting `0` errors, `9,473` complete / `0` pending) and sync `VALIDATION.md`, `REVERSE_GAPS.md`, `RULES_AND_PRIMITIVES.md`, `MILESTONES.md`, `ARCHITECTURE.md`, `DECISIONS.md`, and `SSOT_*.md`.
+- Run all 8 verification stages (`./verify.sh` + `bun test --timeout 15000 --parallel --no-isolate`).
 
 ---
 
-## 6. Re-plan If
+## 7. Authentic Live-Pipeline Test Strategy
 
-- `bun run lint:arch` reports a cycle involving `lethal_interception.ts` ↔ `psionics_resolver.ts` or `ability_dispatch_registry.ts` that cannot be resolved cleanly via `action_budget_hydration.ts` or a leaf callback.
-- Any existing `UseAbility` test relies on undocumented `dnd35e_turn_budget.ts` side effects (e.g., `energyCost` quirks in RTwP mode) that conflict with the unified `DnD35eUseAbilityHandler` contract.
-- `validate-audit-catalogue.ts` rejects newly added `familyId` entries in `primitives-cartridge.jsonl` due to manifest/inventory cross-checks (in which case update existing families' `spoc`/`schemas`/`runtimeEntryPoints`/`testEvidence`/`missingCapabilities` and document exact schema requirements before adding brand-new family IDs).
+- **No Synthetic Shortcut Blobs:** Every spell/psionic test calls `executeDnD35eSpellCast` / `manifestDnD35ePower`; every feat/class/race/item test goes through `applyCharacterCreationToPlayer`, chronological `applyLevelUpToActor`, real equip, and live combat/skill/Check hooks; every monster/livestock/swarm test spawns actors via `onDnD35eEntitySpawned` (`hydrateDnD35eActor`) and exercises `advanceMonsterByHitDice`, `mitigateIncomingDamage`, and `executeDowntimeActivity`.
+- **Module-Cached `DnD35SystemContent`:** Load `getDnD35SystemContent()` once per test file (not inside each `test()` block) and group assertions sensibly into table-driven suites so `bun test` stays fast and clean under parallel execution.
 
 ---
 
-## 7. Phase 2 Gate — Ready for Approval
+## 8. Task-Specific Planning Considerations *(Self-Extending)*
 
-Please review `./docs/implementation_plan.md` and confirm if you approve proceeding to **Phase 3 (Implementation)**!
+1. **`exactOptionalPropertyTypes: true` Compliance:** All new optional fields (`DowntimeActivitySpec`, `ConditionFlagDefinition`, `DnD35RaceDefinitionSchema` bridge fields, `applyRace` output) must use conditional object spreads rather than assigning `undefined`.
+2. **Exhaustive `DnD35ConditionId` Switch Safety:** Extending `DnD35ConditionId` with 14 SRD values may hit exhaustive `switch` statements in `src/rulesets/dnd35e/` or UI mappers; grep `DnD35ConditionId` in Step 1B of Wave `222A` before finishing edits.
+3. **`system_content_*_ids.ts` `< 300L` Hygiene:** Adding `~175+` spell IDs (`222C-1`) and `~105+` feat IDs (`222C-2`) will push `system_content_spell_ids.ts` / `system_content_feat_ids.ts` past 300 lines unless sharded cleanly (e.g., alphabetical/pack arrays imported by `system_content_spell_ids.ts`), preserving `0` `max-lines` lint warnings.
+4. **`source_inventory.ts` Monster Classifier (`Q3` Option B):** `scripts/audit-dnd35e-corpus/source_inventory.ts:442-448` currently hardcodes every monster document to `'stub'`. Updating `extractMonsterEntries` + `classifyBaseDocumentQuality` to recognize backfilled `## Stat Block` markdown lets only the canonical backfilled monsters become `sourceQuality: 'complete'` while the untouched `~925` stub files remain `'stub'` / `'source-blocked'`.
+5. **Deity Honest-Guardrail Preservation:** Both `19` `declared-only` deities and `18` `authorable-now` deities stay strictly below `verified-implemented` across all of Milestone 222 (`validate-audit-catalogue.ts` rejects any `deities:*` row with `readiness === 'verified-implemented'`). M222 focuses on validating deity domain/cleric mechanics while leaving pantheon authoring for Milestone 223.

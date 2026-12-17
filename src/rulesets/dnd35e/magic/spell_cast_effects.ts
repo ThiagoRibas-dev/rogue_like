@@ -502,13 +502,18 @@ function applySingleSpellUnit(
       if (alignEntry && alignEntry.multiplier <= 0) {
         return runningState;
       }
-      const diceCount = unit.diceCountScaling ? evaluateSpellScalingRule(unit.diceCountScaling, casterLevel) : 0;
-      const flatBonus = unit.flatBonusScaling ? evaluateSpellScalingRule(unit.flatBonusScaling, casterLevel) : 0;
-      const projectiles = unit.projectileCountScaling
-        ? Math.max(1, evaluateSpellScalingRule(unit.projectileCountScaling, casterLevel))
-        : 1;
-      const baseDice = alignEntry?.dieStepDelta ? stepDieSides(unit.dice, alignEntry.dieStepDelta) : unit.dice;
-      const expr = buildScaledDiceExpression(baseDice, diceCount, flatBonus);
+      const usePartialSaveDice = saved && saveEffect === 'partial' && unit.partialSaveDamageDice !== undefined;
+      const diceCount =
+        !usePartialSaveDice && unit.diceCountScaling ? evaluateSpellScalingRule(unit.diceCountScaling, casterLevel) : 0;
+      const flatBonus =
+        !usePartialSaveDice && unit.flatBonusScaling ? evaluateSpellScalingRule(unit.flatBonusScaling, casterLevel) : 0;
+      const projectiles =
+        !usePartialSaveDice && unit.projectileCountScaling
+          ? Math.max(1, evaluateSpellScalingRule(unit.projectileCountScaling, casterLevel))
+          : 1;
+      const rawUnitDice = usePartialSaveDice ? unit.partialSaveDamageDice! : unit.dice;
+      const baseDice = alignEntry?.dieStepDelta ? stepDieSides(rawUnitDice, alignEntry.dieStepDelta) : rawUnitDice;
+      const expr = usePartialSaveDice ? baseDice : buildScaledDiceExpression(baseDice, diceCount, flatBonus);
       const unitMeta = unit.metamagicScalable ? metamagic : undefined;
       let totalAmt = 0;
       for (let p = 0; p < projectiles; p++) {

@@ -9836,5 +9836,23 @@
     "antiPatterns": [
       "Never spawn ghost entities on the live map solely to open Speak with Dead or resurrection negotiation dialogues."
     ]
+  },
+  "src/systems/downtime_activity.system.ts": {
+    "domain": "Core Console: ECS Systems & Simulation",
+    "tier": "tier1_console",
+    "responsibility": "Atomic Tier 1 Console downtime activity SPOC orchestrating bulk world time advancement, currency credit/debit, satiation gain, MemoryComponent knowledge grants, crime bounties, and chronicle logging.",
+    "canonicalEntryPoints": [
+      "DowntimeActivitySpec",
+      "DowntimeActivityResult",
+      "executeDowntimeActivity"
+    ],
+    "ownershipBoundary": {
+      "includes": "Atomic multi-turn Console state orchestration across advanceWorldTimeBulk, addEntityCurrency, applySatiationGain, MemoryComponent.knowledge, and recordCrimeBounty.",
+      "excludes": "Ruleset skill DC tables, check modifiers, or dice expressions (owned by Tier 2 Cartridge skill resolvers)."
+    },
+    "antiPatterns": [
+      "Never advance world time before validating negative currency affordability.",
+      "Never hardcode D&D skill IDs or DC ladders inside src/systems/downtime_activity.system.ts."
+    ]
   }
 }

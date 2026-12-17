@@ -33,6 +33,17 @@
       "saveType": "ref",
       "effect": "half"
     },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30,
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0,
+        "maxCap": 20
+      }
+    },
     "aoeShape": "single",
     "aoeRadiusFt": 0,
     "effectUnits": [

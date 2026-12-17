@@ -9,7 +9,9 @@
       "druid": 6,
       "bard": 5
     },
-    "levelByDomain": {},
+    "levelByDomain": {
+      "healing": 5
+    },
     "levelByAccessTag": {},
     "school": "conjuration",
     "subschool": "healing",
@@ -32,6 +34,22 @@
     "savingThrow": {
       "saveType": "will",
       "effect": "half"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30,
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0,
+        "minCap": 1
+      },
+      "validTargetCategories": [
+        "ally",
+        "self",
+        "enemy"
+      ]
     },
     "aoeShape": "burst",
     "aoeRadiusFt": 30,

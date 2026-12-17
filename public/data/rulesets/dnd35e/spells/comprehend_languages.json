@@ -24,7 +24,7 @@
       "somatic": true,
       "material": true,
       "focus": false,
-      "divineFocus": false,
+      "divineFocus": true,
       "sacrifice": false,
       "corrupt": false,
       "casterCosts": []

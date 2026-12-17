@@ -1,0 +1,10 @@
+{
+  "energy_drained": {
+    "id": "energy_drained",
+    "name": "Energy Drained",
+    "description": "The character has gained one or more negative levels (-1 on attack rolls, saving throws, skill checks, ability checks, and effective level per negative level).",
+    "grantedTags": ["condition:energy_drained"],
+    "modifiers": [],
+    "ruleOverrides": []
+  }
+}

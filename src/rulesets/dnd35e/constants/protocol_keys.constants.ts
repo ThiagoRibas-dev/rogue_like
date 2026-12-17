@@ -435,7 +435,8 @@ export const DND35E_RULE_KEY = {
   TaintImmunity: 'taint_immunity',
   TaintUseChaThresholds: 'taint_use_cha_thresholds',
   TwoBladedMindBlade: 'two_bladed_mind_blade',
-  AllowTake10ManifesterLevelCheck: 'allow_take10_manifester_level_check'
+  AllowTake10ManifesterLevelCheck: 'allow_take10_manifester_level_check',
+  BabEqualsCharacterLevel: 'bab_equals_character_level'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -738,6 +739,16 @@ export const DND35E_IMMUNITY_KEY = {
 
 /** Union of canonical D&D 3.5e immunity keys. */
 export type DnD35ImmunityKey = (typeof DND35E_IMMUNITY_KEY)[keyof typeof DND35E_IMMUNITY_KEY];
+
+/** Canonical D&D 3.5e living-world skill verb keys dispatched via `skill_verbs.ts`. */
+export const DND35E_LIVING_SKILL_VERB = {
+  DecipherScript: 'decipher_script',
+  Forgery: 'forgery',
+  GatherInformation: 'gather_information',
+  ProfessionWork: 'work_profession',
+  SleightOfHand: 'sleight_of_hand',
+  SurvivalForage: 'forage_survival'
+} as const;
 
 /**
  * Builds a `weapon:<weaponId>` semantic effect tag.

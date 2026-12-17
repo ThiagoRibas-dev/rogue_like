@@ -692,7 +692,7 @@ export function executeDnD35eSpellCast(
       concMod,
       dcBonus,
       spellPenetrationBonus,
-      totalBab: chassis.totalBab,
+      totalBab: casterDag.dagResult.effectiveBab ?? chassis.totalBab,
       castId
     }
   );
@@ -712,7 +712,7 @@ export function executeDnD35eSpellCast(
     govAbMod,
     concMod,
     spellPenetrationBonus,
-    totalBab: chassis.totalBab,
+    totalBab: casterDag.dagResult.effectiveBab ?? chassis.totalBab,
     meta,
     castSpellLevel: Math.max(1, effectiveSpellLevel + sanctumLevelDelta),
     classId: book?.classId ?? castContext.classId,
@@ -940,6 +940,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
     metamagic: meta.flags,
     casterLevel: effectiveCasterLevel
   }).filter((u) => !isPlacementOrFieldUnit(u) && u.targetRole === 'caster');
+  const immediateCasterUnits = casterSelfUnits.filter((u) => !u.requiresPrimaryTargetFail);
+  const conditionalCasterUnits = casterSelfUnits.filter((u) => u.requiresPrimaryTargetFail === true);
 
   const effAlignmentProfile = params.metaAlignmentDamageProfile ?? meta.alignmentDamageProfile;
 
@@ -978,7 +980,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
     });
   }
 
-  if (casterSelfUnits.length > 0) {
+  const applyCasterUnits = (unitsToApply: ReadonlyArray<(typeof immediateCasterUnits)[number]>): void => {
     const casterSelfDcBonus =
       resolveTypedModifiers(dcMods, {
         selfTags: casterDag.selfTags,
@@ -998,7 +1000,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       targetId: casterId,
       targetPos: { x: casterPos.x, y: casterPos.y },
       spell,
-      units: casterSelfUnits,
+      units: unitsToApply,
       casterLevel: effectiveCasterLevel,
       castId,
       metamagic: meta.flags,
@@ -1011,6 +1013,10 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       ...(effAlignmentProfile !== undefined ? { alignmentDamageProfile: effAlignmentProfile } : {}),
       ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
     });
+  };
+
+  if (immediateCasterUnits.length > 0) {
+    applyCasterUnits(immediateCasterUnits);
   }
 
   if (targets.length === 0 && placementUnits.length === 0 && casterSelfUnits.length === 0) {
@@ -1019,6 +1025,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       success: true
     };
   }
+
+  let anyPrimaryTargetFailedSave = false;
 
   for (const rawTargetId of targets) {
     if (rawTargetId !== casterId) {
@@ -1249,7 +1257,14 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         ...(params.targetItemEntityId !== undefined ? { targetItemEntityId: params.targetItemEntityId } : {}),
         ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
       });
+      if (targetId !== casterId && units.some((u) => saveResultByUnitId[u.unitId] !== true)) {
+        anyPrimaryTargetFailedSave = true;
+      }
     }
+  }
+
+  if (anyPrimaryTargetFailedSave && conditionalCasterUnits.length > 0) {
+    applyCasterUnits(conditionalCasterUnits);
   }
 
   runningState = processDnD35eDamage(runningState);

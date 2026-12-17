@@ -28,6 +28,7 @@ import { generateActorPreferences } from '../../systems/psychology/preferences.s
 import { buildInitialLaborProfile } from '../../systems/labor/job_registry.ts';
 import { registerWorkshop } from '../../systems/labor/workshop.system.ts';
 import { createLifeCycleComponentForActor } from '../../systems/lifecycle/age_stage.system.ts';
+import { createHusbandryComponentFromProfile } from '../../systems/labor/pasture.system.ts';
 import { seedShopReadyCashFields } from '../../systems/macro/settlement_registry.ts';
 import { bindActorSchedulePlaces } from '../../systems/schedule.system.ts';
 import { TAG_PREFIX_SPECIES } from '../../constants/lifecycle.constants.ts';
@@ -522,23 +523,11 @@ export function spawnEntity(
   }
 
   if (template.husbandryProfile) {
-    const spawnTurn = nextState.globalTurn ?? 0;
-    const lastYieldTurnByVerb: Record<string, number> = {};
-    const readyYieldByVerb: Record<string, boolean> = {};
-    for (const y of template.husbandryProfile.yields) {
-      lastYieldTurnByVerb[y.verb] = spawnTurn;
-      readyYieldByVerb[y.verb] = false;
-    }
-    nextState = addComponent(nextState, entityId, {
-      type: ComponentType.Husbandry,
-      speciesTag: template.husbandryProfile.speciesTag,
-      lastFedTurn: spawnTurn,
-      isFed: true,
-      quality: 1.0,
-      lastYieldTurnByVerb,
-      readyYieldByVerb,
-      lastUpdatedTurn: spawnTurn
-    });
+    nextState = addComponent(
+      nextState,
+      entityId,
+      createHusbandryComponentFromProfile(template.husbandryProfile, nextState.globalTurn ?? 0)
+    );
   }
 
   if (template.lifeCycle !== undefined && getComponent(nextState, entityId, ComponentType.LifeCycle) === undefined) {

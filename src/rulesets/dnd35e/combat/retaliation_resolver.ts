@@ -66,6 +66,8 @@ export function resolveRetaliationRiders(params: {
   readonly energyResistanceCap?: number | undefined;
   readonly attackerImmunities?: ReadonlyArray<string> | undefined;
   readonly attackerVulnerabilities?: ReadonlyArray<string> | undefined;
+  readonly attackerIncomingDamageMultipliers?:
+    ReadonlyArray<{ readonly effectTagsAny: ReadonlyArray<string>; readonly multiplier: number }> | undefined;
   readonly forcedDiceTotal?: number | undefined;
 }): RetaliationResolutionResult {
   if (params.activeRiders.length === 0) {
@@ -114,7 +116,10 @@ export function resolveRetaliationRiders(params: {
       ...(params.attackerEnergyResistance !== undefined ? { energyResistance: params.attackerEnergyResistance } : {}),
       ...(params.energyResistanceCap !== undefined ? { energyResistanceCap: params.energyResistanceCap } : {}),
       ...(params.attackerImmunities !== undefined ? { immunities: params.attackerImmunities } : {}),
-      ...(params.attackerVulnerabilities !== undefined ? { vulnerabilities: params.attackerVulnerabilities } : {})
+      ...(params.attackerVulnerabilities !== undefined ? { vulnerabilities: params.attackerVulnerabilities } : {}),
+      ...(params.attackerIncomingDamageMultipliers !== undefined
+        ? { incomingDamageMultipliers: params.attackerIncomingDamageMultipliers }
+        : {})
     });
 
     totalDamageToAttacker += mitigated.finalDamage;
@@ -232,7 +237,10 @@ export function applyPostStrikeRetaliationPhase(
       attackerEnergyResistance: resolveEffectiveEnergyResistance(attackerData),
       ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
       attackerImmunities: attackerData.immunities,
-      attackerVulnerabilities: attackerData.vulnerabilities
+      attackerVulnerabilities: attackerData.vulnerabilities,
+      ...(attackerData.incomingDamageMultipliers !== undefined
+        ? { attackerIncomingDamageMultipliers: attackerData.incomingDamageMultipliers }
+        : {})
     });
 
     if (retResult.updatedDefenderDoctrine) {

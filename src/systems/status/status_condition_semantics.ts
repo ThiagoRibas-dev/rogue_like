@@ -111,6 +111,45 @@ export const DEFAULT_CONDITION_FLAGS: Readonly<Record<string, ConditionFlagDefin
     blocksActions: true,
     blocksMovement: true,
     blocksReactions: true
+  },
+  cowering: {
+    id: 'cowering',
+    label: 'Cowering',
+    skipsTurn: false,
+    blocksActions: true,
+    blocksMovement: true,
+    blocksReactions: true,
+    statusIdsAny: ['cowering'],
+    tagsAny: ['condition:cowering']
+  },
+  forced_flee: {
+    id: 'forced_flee',
+    label: 'Forced Flee',
+    skipsTurn: false,
+    blocksActions: false,
+    blocksMovement: false,
+    causesForcedFlee: true,
+    statusIdsAny: ['forced_flee', 'turned'],
+    tagsAny: ['condition:forced_flee', 'condition:turned']
+  },
+  invisible: {
+    id: 'invisible',
+    label: 'Invisible',
+    skipsTurn: false,
+    blocksActions: false,
+    blocksMovement: false,
+    grantsInvisibility: true,
+    statusIdsAny: ['invisible', 'invisible_active'],
+    tagsAny: ['condition:invisible', 'trait:invisible']
+  },
+  knocked_down: {
+    id: 'knocked_down',
+    label: 'Knocked Down',
+    skipsTurn: false,
+    blocksActions: false,
+    blocksMovement: false,
+    statusIdsAny: ['knocked_down'],
+    tagsAny: ['condition:knocked_down']
   }
 };
 
@@ -121,6 +160,8 @@ export interface ResolvedActorConditionSemantics {
   readonly blocksActions: boolean;
   readonly blocksMovement: boolean;
   readonly blocksReactions: boolean;
+  readonly causesForcedFlee: boolean;
+  readonly grantsInvisibility: boolean;
   readonly statModifiers: Readonly<Record<string, number>>;
 }
 
@@ -220,6 +261,8 @@ export function resolveActorConditionSemantics(
       blocksActions: false,
       blocksMovement: false,
       blocksReactions: false,
+      causesForcedFlee: false,
+      grantsInvisibility: false,
       statModifiers: {}
     };
   }
@@ -232,6 +275,8 @@ export function resolveActorConditionSemantics(
   let blocksActions = false;
   let blocksMovement = false;
   let blocksReactions = false;
+  let causesForcedFlee = false;
+  let grantsInvisibility = false;
   const statModifiers: Record<string, number> = {};
 
   const accumulateFlag = (flagId: string): void => {
@@ -243,6 +288,8 @@ export function resolveActorConditionSemantics(
     if (flagDef.blocksActions === true) blocksActions = true;
     if (flagDef.blocksMovement === true) blocksMovement = true;
     if (flagDef.blocksReactions === true) blocksReactions = true;
+    if (flagDef.causesForcedFlee === true) causesForcedFlee = true;
+    if (flagDef.grantsInvisibility === true) grantsInvisibility = true;
     if (flagDef.statModifiers) {
       for (const [statKey, delta] of Object.entries(flagDef.statModifiers)) {
         statModifiers[statKey] = (statModifiers[statKey] ?? 0) + delta;
@@ -285,6 +332,8 @@ export function resolveActorConditionSemantics(
     blocksActions,
     blocksMovement,
     blocksReactions,
+    causesForcedFlee,
+    grantsInvisibility,
     statModifiers
   };
 }

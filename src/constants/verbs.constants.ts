@@ -62,7 +62,13 @@ export type KnownVerb =
   | 'feed'
   | 'milk'
   | 'shear'
-  | 'collect_egg';
+  | 'collect_egg'
+  | 'decipher_script'
+  | 'forgery'
+  | 'gather_information'
+  | 'work_profession'
+  | 'sleight_of_hand'
+  | 'forage_survival';
 
 /**
  * Canonical interaction verb type supporting both built-in verbs and open data-driven campaign verbs.
@@ -133,5 +139,11 @@ export const VERBS: ReadonlyArray<KnownVerb> = [
   'feed',
   'milk',
   'shear',
-  'collect_egg'
+  'collect_egg',
+  'decipher_script',
+  'forgery',
+  'gather_information',
+  'work_profession',
+  'sleight_of_hand',
+  'forage_survival'
 ];

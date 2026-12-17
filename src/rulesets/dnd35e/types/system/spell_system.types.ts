@@ -128,6 +128,8 @@ const SpellEffectUnitBaseSchema = z.object({
   allowsSpellResistance: z.boolean().optional(),
   /** Upper HD bound relative to effective Caster Level (`targetHitDice <= casterLevel + maxHdRelativeToCl`), e.g. for Holy Word / Blasphemy. */
   maxHdRelativeToCl: z.number().int().optional(),
+  /** When true on a `targetRole: 'caster'` unit, only applies if >= 1 non-caster target fails its saving throw (e.g., Death Knell). */
+  requiresPrimaryTargetFail: z.boolean().optional(),
   /** When this unit is active on >= 1 target, projects this tag onto the caster's selfTags (e.g. tether:battletide:enemy_affected). */
   emitsTetherTagToCaster: z.string().optional()
 });
@@ -158,6 +160,7 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
   SpellEffectUnitBaseSchema.extend({
     type: z.literal('damage'),
     dice: z.string(),
+    partialSaveDamageDice: z.string().optional(),
     diceCountScaling: DnD35SpellScalingRuleSchema.optional(),
     flatBonusScaling: DnD35SpellScalingRuleSchema.optional(),
     projectileCountScaling: DnD35SpellScalingRuleSchema.optional(),

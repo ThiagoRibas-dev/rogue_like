@@ -360,7 +360,10 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     });
   }
   const sizeAtkMod = SIZE_METRICS[sizeResult.sizeCategory].attackAndAcModifier;
-  const attackBonus = chassis.totalBab + strMod + sizeAtkMod + resolveTypedModifiers(attackMods, stageContext);
+  const effectiveTotalBab = input.babEqualsCharacterLevel
+    ? Math.max(chassis.totalBab, chassis.totalHD)
+    : chassis.totalBab;
+  const attackBonus = effectiveTotalBab + strMod + sizeAtkMod + resolveTypedModifiers(attackMods, stageContext);
 
   const damageMods = modsByStat['damage'] ?? [];
   const damageBonus = strMod + resolveTypedModifiers(damageMods, stageContext);
@@ -460,6 +463,7 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     touchAcResolution,
     flatFootedAcResolution,
     attackBonus,
+    effectiveBab: effectiveTotalBab,
     damageBonus,
     maxHp,
     deathHpThreshold,

@@ -6,7 +6,7 @@
     "discipline": "psychometabolism",
     "level": 8,
     "basePpCost": 15,
-    "manifestingTime": "standard",
+    "manifestingTime": "full_round",
     "rangeType": "touch",
     "areaShape": "single",
     "targetScope": "ally",
@@ -15,8 +15,29 @@
     "saveEffect": "none",
     "allowsPowerResistance": false,
     "scalingAbility": "wis",
-    "baseDurationRounds": 10,
+    "xpCost": 50,
+    "baseDurationRounds": 0,
     "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "fusion_ac",
+        "target": "ac",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "fusion_attack",
+        "target": "attack",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "fusion_saves",
+        "target": "saves",
+        "value": 2,
+        "type": "untyped"
+      }
+    ],
     "description": "Temporarily merges yourself and a willing creature into one combined form combining abilities and actions."
   }
 }

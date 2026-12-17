@@ -18,13 +18,33 @@
     "saveEffect": "negates",
     "allowsPowerResistance": true,
     "scalingAbility": "cha",
-    "appliesStatusId": "frightened",
-    "baseDurationRounds": 10,
+    "appliesStatusId": "forced_flee",
+    "baseDurationRounds": 0,
     "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "aversion_attack",
+        "target": "attack",
+        "value": -2,
+        "type": "untyped"
+      },
+      {
+        "id": "aversion_saves",
+        "target": "saves",
+        "value": -2,
+        "type": "untyped"
+      },
+      {
+        "id": "aversion_skills",
+        "target": "skills",
+        "value": -2,
+        "type": "untyped"
+      }
+    ],
     "augmentation": {
       "ppPerStep": 2,
-      "saveDcBonusPerStep": 1,
-      "summaryText": "+1 Save DC per 2 additional PP."
+      "durationRoundsPerStep": 600,
+      "summaryText": "+1 hour duration per 2 additional PP."
     },
     "description": "Implants a powerful mental revulsion, compelling the target to stay away (Will negates)."
   }

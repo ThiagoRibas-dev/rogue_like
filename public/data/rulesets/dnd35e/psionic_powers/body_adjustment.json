@@ -6,7 +6,7 @@
     "discipline": "psychometabolism",
     "level": 3,
     "basePpCost": 5,
-    "manifestingTime": "standard",
+    "manifestingTime": "full_round",
     "rangeType": "personal",
     "areaShape": "single",
     "targetScope": "self",

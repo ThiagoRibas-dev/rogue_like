@@ -63,7 +63,7 @@
       "immunities": [
         "death_effects",
         "energy_drain",
-        "negative_energy"
+        "negative"
       ],
       "vulnerabilities": [],
       "energyResistances": {},

@@ -13,7 +13,21 @@ import {
   findActiveHarrierCompanion,
   HARRIER_COMMAND_RANGE_FT
 } from './combat/harrier_orders.ts';
-import { DND35E_ABILITY_TAG, DND35E_DETECT_KEY } from './constants/protocol_keys.constants.ts';
+import {
+  DND35E_ABILITY_TAG,
+  DND35E_DETECT_KEY,
+  DND35E_LIVING_SKILL_VERB
+} from './constants/protocol_keys.constants.ts';
+import {
+  resolveDecipherScriptCheck,
+  resolveForgeryCheck,
+  resolveGatherInformationCheck
+} from './skills/living_world_intel_skills.ts';
+import {
+  resolveProfessionWorkWeek,
+  resolveSleightOfHandCheck,
+  resolveSurvivalForageOrTrack
+} from './skills/living_world_field_skills.ts';
 import { executeAuraDetectionSweep } from './magic/aura_detection_resolver.ts';
 import { executeActivePerceptionCheck } from './skills/perception_check_resolver.ts';
 import { aggregateProgressionChassis } from './progression.ts';
@@ -95,6 +109,32 @@ export function resolveDnD35eSkillVerb(
     }
     return executeHarrierHarryCommand(state, intent.entityId, targetEntityId);
   }
+  if (intent.verb === DND35E_LIVING_SKILL_VERB.DecipherScript) {
+    const res = resolveDecipherScriptCheck(state, intent.entityId);
+    return { state: res.state, success: res.success };
+  }
+  if (intent.verb === DND35E_LIVING_SKILL_VERB.Forgery) {
+    const examinerId = intent.target.type === 'entity' ? intent.target.entityId : undefined;
+    const res = resolveForgeryCheck(state, intent.entityId, examinerId !== undefined ? { examinerId } : {});
+    return { state: res.state, success: res.success };
+  }
+  if (intent.verb === DND35E_LIVING_SKILL_VERB.GatherInformation) {
+    const res = resolveGatherInformationCheck(state, intent.entityId);
+    return { state: res.state, success: res.success };
+  }
+  if (intent.verb === DND35E_LIVING_SKILL_VERB.ProfessionWork) {
+    const res = resolveProfessionWorkWeek(state, intent.entityId);
+    return { state: res.state, success: res.success };
+  }
+  if (intent.verb === DND35E_LIVING_SKILL_VERB.SleightOfHand) {
+    const observerId = intent.target.type === 'entity' ? intent.target.entityId : undefined;
+    const res = resolveSleightOfHandCheck(state, intent.entityId, observerId !== undefined ? { observerId } : {});
+    return { state: res.state, success: res.success };
+  }
+  if (intent.verb === DND35E_LIVING_SKILL_VERB.SurvivalForage) {
+    const res = resolveSurvivalForageOrTrack(state, intent.entityId);
+    return { state: res.state, success: res.success };
+  }
   return resolveDungeonSkillVerb(state, intent) ?? resolveSocialCombatSkillVerb(state, intent);
 }
 
@@ -108,7 +148,13 @@ export function getDnD35eValidVerbsForTarget(
 ): ReadonlyArray<Verb> {
   const verbs = new Set<Verb>();
 
-  if (target.type === 'tile') {
+  if (target.type === 'self') {
+    verbs.add(DND35E_LIVING_SKILL_VERB.DecipherScript);
+    verbs.add(DND35E_LIVING_SKILL_VERB.Forgery);
+    verbs.add(DND35E_LIVING_SKILL_VERB.GatherInformation);
+    verbs.add(DND35E_LIVING_SKILL_VERB.ProfessionWork);
+    verbs.add(DND35E_LIVING_SKILL_VERB.SurvivalForage);
+  } else if (target.type === 'tile') {
     verbs.add('search');
     const sourcePos = getComponent(state, sourceEntityId, ComponentType.Position);
     const targetZ = target.z ?? sourcePos?.z ?? 0;
@@ -166,6 +212,10 @@ export function getDnD35eValidVerbsForTarget(
       verbs.add('feint');
       verbs.add('heal');
       verbs.add('apply');
+      if (target.entityId !== sourceEntityId) {
+        verbs.add(DND35E_LIVING_SKILL_VERB.SleightOfHand);
+        verbs.add(DND35E_LIVING_SKILL_VERB.Forgery);
+      }
     }
     const targetFighter = getComponent(state, target.entityId, ComponentType.Fighter) as FighterComponent | undefined;
     if (

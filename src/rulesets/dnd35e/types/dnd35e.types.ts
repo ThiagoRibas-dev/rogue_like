@@ -35,6 +35,7 @@ export interface DnD35ResolvedActorStats {
   readonly touchAcResolution: StatResolutionBreakdown;
   readonly flatFootedAcResolution: StatResolutionBreakdown;
   readonly attackBonus: number;
+  readonly effectiveBab?: number | undefined;
   readonly damageBonus: number;
   readonly maxHp: number;
   readonly deathHpThreshold?: number | undefined;
@@ -161,18 +162,27 @@ export type VitalityStatus = 'healthy' | 'staggered' | 'disabled' | 'dying' | 's
 
 /** Canonical D&D 3.5e condition identifiers. */
 export type DnD35ConditionId =
+  | 'ability_damaged'
+  | 'ability_drained'
   | 'asleep'
   | 'blinded'
+  | 'blown_away'
   | 'bound'
   | 'calmed'
   | 'charging'
   | 'charmed'
+  | 'checked'
   | 'confused'
+  | 'cowering'
   | 'dazed'
   | 'dazzled'
+  | 'dead'
   | 'deafened'
+  | 'disabled'
   | 'diseased'
   | 'dominated'
+  | 'dying'
+  | 'energy_drained'
   | 'entangled'
   | 'exhausted'
   | 'fascinated'
@@ -181,6 +191,9 @@ export type DnD35ConditionId =
   | 'frightened'
   | 'grappled'
   | 'helpless'
+  | 'incorporeal'
+  | 'invisible'
+  | 'knocked_down'
   | 'nauseated'
   | 'panicked'
   | 'paralyzed'
@@ -190,8 +203,10 @@ export type DnD35ConditionId =
   | 'shaken'
   | 'sickened'
   | 'slowed'
+  | 'stable'
   | 'staggered'
   | 'stunned'
+  | 'turned'
   | 'unconscious';
 
 /** Capability classification governing Antimagic, SR, AoO, and Concentration rules. */
@@ -239,6 +254,8 @@ export interface DnD35EntityData {
   readonly energyResistance: Readonly<Record<string, number>>;
   readonly immunities: ReadonlyArray<string>;
   readonly vulnerabilities: ReadonlyArray<string>;
+  readonly incomingDamageMultipliers?:
+    ReadonlyArray<{ readonly effectTagsAny: ReadonlyArray<string>; readonly multiplier: number }> | undefined;
   readonly nonlethalDamage: number;
   readonly tempHp: number;
   readonly isStable: boolean;

@@ -259,7 +259,7 @@ export function resolveOnDropCleaveFollowup(
         {
           amount: cleaveRes.totalDamage,
           sourceEntityId: attackerId,
-          tags: ['melee', 'physical', strike.weaponDamageType, ...strike.bypassTags]
+          tags: ['weapon', 'melee', 'physical', strike.weaponDamageType, ...strike.bypassTags]
         }
       ]
     });
@@ -313,7 +313,10 @@ export function resolveNaturalWeaponOnHitRiders(params: {
     energyResistance: resolveEffectiveEnergyResistance(defenderData),
     ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
     immunities: defenderData.immunities,
-    vulnerabilities: defenderData.vulnerabilities
+    vulnerabilities: defenderData.vulnerabilities,
+    ...(defenderData.incomingDamageMultipliers !== undefined
+      ? { incomingDamageMultipliers: defenderData.incomingDamageMultipliers }
+      : {})
   });
   const defenderConNull = defenderData.abilityScores.con.base === null;
   const activeAttackerMods = params.attackerEval.statModifiers ?? params.attackerData.statModifiers ?? [];

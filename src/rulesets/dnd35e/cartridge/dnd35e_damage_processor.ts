@@ -147,7 +147,10 @@ export function processDnD35eDamage(
         ...(energyResistanceCap !== undefined ? { energyResistanceCap } : {}),
         ...(absorptionAvailable > 0 ? { energyAbsorptionAvailable: absorptionAvailable } : {}),
         immunities: defenderData.immunities,
-        vulnerabilities: defenderData.vulnerabilities
+        vulnerabilities: defenderData.vulnerabilities,
+        ...(defenderData.incomingDamageMultipliers !== undefined
+          ? { incomingDamageMultipliers: defenderData.incomingDamageMultipliers }
+          : {})
       });
       if (mitigated.absorptionAbsorbed > 0 && updatedActiveEffects) {
         let remainingToConsume = mitigated.absorptionAbsorbed;

@@ -204,6 +204,13 @@ export const DnD35ConditionAbilityPenaltiesSchema = z.object({
   dex: z.number().int().nonnegative().default(0)
 });
 
+/** Zod schema for a declarative tag-scoped incoming damage multiplier (e.g. Swarm half-weapon / 1.5x AoE). */
+export const DnD35IncomingDamageMultiplierSchema = z.object({
+  effectTagsAny: z.array(z.string().min(1)).min(1),
+  multiplier: z.number().min(0).max(5)
+});
+export type DnD35IncomingDamageMultiplier = z.infer<typeof DnD35IncomingDamageMultiplierSchema>;
+
 /** Zod schema for a declarative D&D 3.5e condition definition (`conditions/<id>.json`). */
 export const DnD35ConditionDefinitionSchema = z.object({
   id: z.string(),

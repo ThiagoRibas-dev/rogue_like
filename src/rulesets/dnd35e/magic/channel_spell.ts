@@ -598,6 +598,7 @@ export function dischargeChanneledSpellOnHit(
   const dmgBeforeCount = dmgBeforeComp?.instances.length ?? 0;
 
   const casterChassis = aggregateProgressionChassis(attackerDnd.tracks, 0);
+  const effectiveBab = attackerDag?.dagResult.effectiveBab ?? casterChassis.totalBab;
   runningState = applyResolvedSpellEffectsToTarget({
     state: runningState,
     casterId: attackerId,
@@ -609,7 +610,7 @@ export function dischargeChanneledSpellOnHit(
     castId: `channel_${runningState.globalTurn}_${spell.id}`,
     metamagic: meta.flags,
     casterAbilityMod: govAbMod,
-    totalBab: casterChassis.totalBab,
+    totalBab: effectiveBab,
     saveResultByUnitId,
     sysContent
   });
@@ -790,6 +791,7 @@ export function dischargeImbuedTouchSpellOnHit(
   const dmgBeforeComp = getComponent(runningState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
   const dmgBeforeCount = dmgBeforeComp?.instances.length ?? 0;
   const casterChassis = aggregateProgressionChassis(restDnd.tracks, 0);
+  const effectiveBab = attackerDag?.dagResult.effectiveBab ?? casterChassis.totalBab;
   runningState = applyResolvedSpellEffectsToTarget({
     state: runningState,
     casterId: attackerId,
@@ -801,7 +803,7 @@ export function dischargeImbuedTouchSpellOnHit(
     castId: `smiting_${runningState.globalTurn}_${spell.id}`,
     metamagic: metaSummary.flags,
     casterAbilityMod: govAbMod,
-    totalBab: casterChassis.totalBab,
+    totalBab: effectiveBab,
     saveResultByUnitId,
     sysContent,
     ...(metaSummary.damageConversion !== undefined ? { damageConversion: metaSummary.damageConversion } : {}),

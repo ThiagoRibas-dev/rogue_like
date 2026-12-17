@@ -5295,5 +5295,42 @@
     "antiPatterns": [
       "Never spend caster XP or perform anti-Wish-duplication checks inside wish_effect_handlers.ts."
     ]
+  },
+  "src/rulesets/dnd35e/skills/living_world_intel_skills.ts": {
+    "domain": "D&D 3.5e: Skill System",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves D&D 3.5e intelligence and document skill checks (Decipher Script, Forgery, Gather Information) via resolveActorSkillCheckWithReactions and Tier 1 executeDowntimeActivity.",
+    "canonicalEntryPoints": [
+      "LivingWorldSkillResult",
+      "GatherInfoTier",
+      "resolveDecipherScriptCheck",
+      "resolveForgeryCheck",
+      "resolveGatherInformationCheck"
+    ],
+    "ownershipBoundary": {
+      "includes": "PHB DC ladders, currency pre-checks, time/gold costs, and rumor knowledge grants for Decipher Script, Forgery, and Gather Information.",
+      "excludes": "Ad-hoc bulk time/currency mutation loops (delegate via executeDowntimeActivity)."
+    },
+    "antiPatterns": [
+      "Never reimplement bulk time or currency loops inline when executeDowntimeActivity exists."
+    ]
+  },
+  "src/rulesets/dnd35e/skills/living_world_field_skills.ts": {
+    "domain": "D&D 3.5e: Skill System",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves D&D 3.5e field and livelihood skill tasks (Profession work week, Sleight of Hand, Survival foraging/tracking) via resolveActorSkillCheckWithReactions and Tier 1 executeDowntimeActivity.",
+    "canonicalEntryPoints": [
+      "SurvivalEnvironmentTier",
+      "resolveProfessionWorkWeek",
+      "resolveSleightOfHandCheck",
+      "resolveSurvivalForageOrTrack"
+    ],
+    "ownershipBoundary": {
+      "includes": "PHB DC ladders, work-week wages, witness Spot checks, and Survival foraging/tracking resolution.",
+      "excludes": "Ad-hoc bulk time/satiation/bounty mutation loops (delegate via executeDowntimeActivity)."
+    },
+    "antiPatterns": [
+      "Never reimplement bulk time or satiation loops inline when executeDowntimeActivity exists."
+    ]
   }
 }

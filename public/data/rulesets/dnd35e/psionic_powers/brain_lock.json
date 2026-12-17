@@ -18,14 +18,9 @@
     "saveEffect": "negates",
     "allowsPowerResistance": true,
     "scalingAbility": "int",
-    "appliesStatusId": "stunned",
+    "appliesStatusId": "dazed",
     "baseDurationRounds": 1,
     "durationPerMlRounds": 1,
-    "augmentation": {
-      "ppPerStep": 2,
-      "saveDcBonusPerStep": 1,
-      "summaryText": "+1 Save DC per 2 additional PP."
-    },
     "description": "Mentally paralyzes higher cognitive motor action, leaving the target unable to take physical actions (Will negates)."
   }
 }

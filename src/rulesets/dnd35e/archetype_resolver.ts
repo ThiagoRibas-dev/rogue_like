@@ -11,7 +11,12 @@ import {
   collectActiveGrantedAndVirtualFeats
 } from './progression/ledger_modifiers.ts';
 import { collectActiveClassFeaturesAndPools } from './progression/ledger_features_spells.ts';
-import { collectRaceSlaUnlocks, evaluateRacialModifiers } from './races.ts';
+import {
+  collectRaceIncomingDamageMultipliers,
+  collectRaceSlaUnlocks,
+  evaluateRacialModifiers,
+  resolveRaceAutomaticLanguages
+} from './races.ts';
 import { buildCreatureTypeAndSubtypeModifiers } from './semantic_tags.ts';
 import type { AbilityScoresRecord, DnD35EntityData, StatModifier } from './types/dnd35e.types.ts';
 import type {
@@ -21,6 +26,7 @@ import type {
   DnD35DomainDefinition,
   DnD35FeatDefinition,
   DnD35RaceDefinition,
+  DnD35SubtypeDefinition,
   DnD35SystemContent
 } from './types/dnd35e_system.types.ts';
 
@@ -194,6 +200,9 @@ export function hydrateArchetypeData(
 
   const mergedFeats = Array.from(new Set([...archetype.feats, ...grantedFeats]));
   const allStatModifiers = [...providerMods, ...racialMods.statModifiers, ...advancementMods, ...classAndDomainMods];
+  const subtypesDict = systemContent?.['subtypes'] as Record<string, DnD35SubtypeDefinition> | undefined;
+  const incomingDamageMultipliers = collectRaceIncomingDamageMultipliers(raceDef, subtypes, subtypesDict);
+  const autoLangs = raceDef ? resolveRaceAutomaticLanguages(raceDef, creatureTypeDef) : undefined;
 
   return {
     archetypeId: archetype.archetypeId,
@@ -213,6 +222,7 @@ export function hydrateArchetypeData(
     energyResistance: archetype.energyResistance,
     immunities: archetype.immunities,
     vulnerabilities: archetype.vulnerabilities,
+    ...(incomingDamageMultipliers.length > 0 ? { incomingDamageMultipliers } : {}),
     ...(archetype.spellResistance !== undefined ? { spellResistance: archetype.spellResistance } : {}),
     ...(spellLikeAbilities !== undefined ? { spellLikeAbilities } : {}),
     nonlethalDamage: 0,
@@ -223,9 +233,7 @@ export function hydrateArchetypeData(
     skillRanks: archetype.skillRanks,
     ...(archetype.creatureType !== undefined ? { creatureType: archetype.creatureType } : {}),
     subtypes,
-    ...(raceDef?.automaticLanguages && raceDef.automaticLanguages.length > 0
-      ? { languages: [...raceDef.automaticLanguages] }
-      : {}),
+    ...(autoLangs && autoLangs.length > 0 ? { languages: [...autoLangs] } : {}),
     levelAdjustment: archetype.levelAdjustment ?? 0,
     ...(scalingPools !== undefined ? { scalingPools } : {}),
     ...(activeClassFeatures !== undefined ? { activeClassFeatures } : {}),

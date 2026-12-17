@@ -44,9 +44,19 @@
         "type": "summon",
         "summonPool": [
           {
-            "raceId": "shadow",
+            "raceId": "ghoul",
             "countDice": "1",
             "minCasterLevel": 1
+          },
+          {
+            "raceId": "ghast",
+            "countDice": "1",
+            "minCasterLevel": 12
+          },
+          {
+            "raceId": "mummy",
+            "countDice": "1",
+            "minCasterLevel": 15
           }
         ]
       }

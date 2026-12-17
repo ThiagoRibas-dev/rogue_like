@@ -1209,6 +1209,18 @@ function evaluateDnD35eEntityDAGInternal(
           mergedSelfTags
         ))
   );
+  const babEqualsCharacterLevel = combinedRuleOverrides.some(
+    (r) =>
+      r.ruleKey === DND35E_RULE_KEY.BabEqualsCharacterLevel &&
+      r.value === true &&
+      (!r.condition ||
+        matchesEntityTagCondition(
+          r.condition,
+          contextOverride?.targetTags,
+          contextOverride?.effectTags,
+          mergedSelfTags
+        ))
+  );
 
   let dagContext: StatQueryContext = {
     ...contextOverride,
@@ -1243,6 +1255,7 @@ function evaluateDnD35eEntityDAGInternal(
     shieldBonus: dndData.shieldBonus,
     maxDexBonus: maxDexCap,
     baseMaxHp: fighter.maxHp > 0 ? fighter.maxHp : undefined,
+    ...(babEqualsCharacterLevel ? { babEqualsCharacterLevel: true } : {}),
     baseSpeed: actor?.speed ?? DND35E_DEFAULT_SPEED,
     ...(dndData.movementModes !== undefined ? { baseMovementSpeeds: dndData.movementModes } : {}),
     isIncorporeal,
@@ -1357,13 +1370,16 @@ function evaluateDnD35eEntityDAGInternal(
     finalWeapons.offHandWeapons.length > 0 && finalWeapons.offHandWeapons.every((w) => w.handedness === 'light');
   const activeCombatRules = buildCombatRuleOverridesFromActiveRules(combinedRuleOverrides, offHandIsLight);
 
+  const effectiveTotalBab = babEqualsCharacterLevel
+    ? Math.max(rawChassis.totalBab, rawChassis.totalHD)
+    : rawChassis.totalBab;
   const attackRoutine = resolveActorAttackRoutine({
     resolvedWeapons: finalWeapons,
     naturalWeapons: naturalLimbs,
     defaultNaturalReachFt: SIZE_METRICS[dagResult.effectiveSize].naturalReachLongFt,
     ...(dndData.ephemeralWeapon !== undefined ? { ephemeralWeapon: dndData.ephemeralWeapon } : {}),
     ...(dndData.manifestedWeapon !== undefined ? { manifestedWeapon: dndData.manifestedWeapon } : {}),
-    totalBab: rawChassis.totalBab,
+    totalBab: effectiveTotalBab,
     baseAttackModifier: baseActorAttackBonus,
     strModifier: strMod,
     dexModifier: dexMod,

@@ -17,7 +17,11 @@ import { getEffectiveStats } from '../../utils/stats.ts';
 import { appendInteractionFrame, createInteractionChain } from '../interaction_provenance.system.ts';
 import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { evaluateStatusSecondaryStageTick } from './status_apply.ts';
-import { collectSuspendedStatusSets, isStatusEffectSuspended } from './status_condition_semantics.ts';
+import {
+  collectSuspendedStatusSets,
+  isStatusEffectSuspended,
+  resolveActorConditionSemantics
+} from './status_condition_semantics.ts';
 import {
   appendExpiredStatusHistory,
   buildExpiryMessage,
@@ -35,17 +39,7 @@ function isSightAnchorVisible(state: Readonly<GameState>, observerId: EntityId, 
   const anchorPos = getComponent(state, anchorId, ComponentType.Position);
   if (!observerPos || !anchorPos) return false;
 
-  const anchorStatuses = getComponent(state, anchorId, ComponentType.StatusEffects) as
-    StatusEffectsComponent | undefined;
-  if (
-    anchorStatuses?.activeEffects.some(
-      (e) =>
-        e.effectId === 'invisible' ||
-        e.effectId === 'invisible_active' ||
-        e.grantedTags?.includes('condition:invisible') ||
-        e.grantedTags?.includes('trait:invisible')
-    )
-  ) {
+  if (resolveActorConditionSemantics(state, anchorId).grantsInvisibility) {
     return false;
   }
   const anchorTags = getComponent(state, anchorId, ComponentType.Tags)?.tags ?? [];

@@ -33,7 +33,8 @@
       "effect": "harmless"
     },
     "targeting": {
-      "mode": "area",
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30,
       "maxTargetsScaling": {
         "baseValue": 0,
         "perCL": 1,

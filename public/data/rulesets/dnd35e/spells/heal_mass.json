@@ -7,7 +7,9 @@
     "levelByClass": {
       "cleric": 9
     },
-    "levelByDomain": {},
+    "levelByDomain": {
+      "healing": 9
+    },
     "levelByAccessTag": {},
     "school": "conjuration",
     "subschool": "healing",

@@ -17,10 +17,12 @@ import {
   SaveCurveIdSchema,
   SizeCategorySchema
 } from './base_system.types.ts';
+import { HusbandryProfileSchema } from '../../../../types/campaign/settlement.ts';
 import {
   DnD35DeclarativeModifierSchema,
   DnD35EffectBundleSchema,
   DnD35EssentiaReceptacleDescriptorSchema,
+  DnD35IncomingDamageMultiplierSchema,
   DnD35InvariantProfileSchema,
   DnD35RacialConditionalModifierSchema,
   DnD35RuleOverrideEntrySchema,
@@ -369,6 +371,7 @@ export const DnD35RaceDefinitionSchema = z.object({
   energyResistances: z.record(z.string(), z.number().int().nonnegative()).default({}),
   immunities: z.array(z.string()).default([]),
   vulnerabilities: z.array(z.string()).default([]),
+  incomingDamageMultipliers: z.array(DnD35IncomingDamageMultiplierSchema).default([]),
   saveBonuses: z
     .object({ fort: z.number().int().optional(), ref: z.number().int().optional(), will: z.number().int().optional() })
     .optional(),
@@ -377,7 +380,9 @@ export const DnD35RaceDefinitionSchema = z.object({
   essentiaPoolBonus: z.number().int().nonnegative().optional(),
   essentiaReceptacles: z.array(DnD35EssentiaReceptacleDescriptorSchema).optional(),
   weaponFamiliarityIds: z.array(z.string()).default([]),
-  automaticLanguages: z.array(z.string()).default(['common']),
+  automaticLanguages: z.array(z.string()).optional(),
+  stageTableId: z.string().min(1).optional(),
+  defaultHusbandryProfile: HusbandryProfileSchema.optional(),
   anatomyBodyPlan: z.enum(['humanoid_biped', 'quadruped', 'marilith_6arm', 'avian', 'serpentine']).optional(),
   naturalWeapons: z.array(NaturalWeaponDescriptorSchema).default([]),
   defaultEquipment: z.array(DnD35DefaultEquipmentEntrySchema).default([]),
@@ -470,6 +475,7 @@ export const DnD35SubtypeDefinitionSchema = z.object({
   description: z.string(),
   immunities: z.array(z.string()).default([]),
   vulnerabilities: z.array(z.string()).default([]),
+  incomingDamageMultipliers: z.array(DnD35IncomingDamageMultiplierSchema).default([]),
   grantedTags: z.array(z.string()).default([]),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),

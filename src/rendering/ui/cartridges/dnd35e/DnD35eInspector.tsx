@@ -15,6 +15,7 @@ import {
   type PrerequisiteNode
 } from '../../../../rulesets/dnd35e/prerequisites.ts';
 import { computeSkillSynergyBonus, getSkillsGrantedSynergyBy } from '../../../../rulesets/dnd35e/skills.ts';
+import { resolveRaceAutomaticLanguages } from '../../../../rulesets/dnd35e/races.ts';
 import { ALL_ABILITY_IDS } from '../../../../rulesets/dnd35e/types/dnd35e.types.ts';
 import {
   type ContentSourceOrigin,
@@ -23,7 +24,8 @@ import {
   type DnD35SkillDefinition,
   type DnD35SpellDefinition,
   type DnD35SystemContent,
-  formatContentSourceOrigin
+  formatContentSourceOrigin,
+  getLastLoadedDnD35SystemContent
 } from '../../../../rulesets/dnd35e/types/dnd35e_system.types.ts';
 import { assertNever } from '../../../../utils/assert.ts';
 import { Badge } from '../../primitives/DataDisplay.tsx';
@@ -313,7 +315,11 @@ export function DnD35eRaceInspector({ race, eclSummary }: DnD35eRaceInspectorPro
   for (const mod of race.conditionalModifiers) {
     traits.push(`${mod.id}: ${formatSigned(mod.value)} ${mod.type} bonus to ${mod.target}`);
   }
-  traits.push(`Automatic Languages: ${race.automaticLanguages.join(', ')}`);
+  const autoLangs = resolveRaceAutomaticLanguages(
+    race,
+    getLastLoadedDnD35SystemContent()?.creatureTypes?.[race.creatureType]
+  );
+  traits.push(`Automatic Languages: ${autoLangs.length > 0 ? autoLangs.join(', ') : 'None'}`);
 
   const raceLa = eclSummary?.raceLa ?? race.levelAdjustment;
   const templateLa = eclSummary?.templateLa ?? 0;

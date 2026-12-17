@@ -35,26 +35,33 @@
     },
     "aoeShape": "single",
     "aoeRadiusFt": 0,
-    "effectBundle": {
-      "bundleId": "air_walk_bundle",
-      "name": "Air Walk",
-      "category": "trait",
-      "usageMode": "passive",
-      "modifiers": [],
-      "ruleOverrides": [],
-      "grantedTags": [
-        "air_walk_active",
-        "trait:walk_on_air"
-      ],
-      "grantedFeats": [],
-      "virtualFeatGrants": [],
-      "classSkillsAdded": [],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {},
-      "activatedAbilities": []
-    },
-    "effectUnits": [],
+    "effectUnits": [
+      {
+        "type": "stat_bundle",
+        "unitId": "air_walk_effect",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "air_walk_bundle",
+          "name": "Air Walk",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "air_walk_active",
+            "trait:walk_on_air",
+            "terrain:airborne"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
     "tags": [
       "transmutation",
       "air",

@@ -7,7 +7,9 @@
     "levelByClass": {
       "cleric": 8
     },
-    "levelByDomain": {},
+    "levelByDomain": {
+      "chaos": 8
+    },
     "levelByAccessTag": {},
     "school": "abjuration",
     "descriptors": [
@@ -15,14 +17,14 @@
     ],
     "classification": "spell",
     "castingTime": "standard",
-    "range": "touch",
+    "range": "personal",
     "duration": "1 round/level",
     "components": {
       "verbal": true,
       "somatic": true,
       "material": false,
-      "focus": false,
-      "divineFocus": true,
+      "focus": true,
+      "divineFocus": false,
       "sacrifice": false,
       "corrupt": false,
       "casterCosts": []
@@ -34,45 +36,56 @@
     },
     "aoeShape": "emanation",
     "aoeRadiusFt": 20,
-    "effectBundle": {
-      "bundleId": "cloak_of_chaos_bundle",
-      "name": "Cloak of Chaos",
-      "category": "trait",
-      "usageMode": "passive",
-      "modifiers": [
-        {
-          "id": "coc_ac",
-          "target": "ac",
-          "value": 4,
-          "type": "deflection"
-        },
-        {
-          "id": "coc_saves",
-          "target": "saves",
-          "value": 4,
-          "type": "resistance"
-        },
-        {
-          "id": "coc_sr",
-          "target": "spell_resistance",
-          "value": 25,
-          "type": "untyped"
+    "effectUnits": [
+      {
+        "unitId": "cloak_of_chaos_ward",
+        "targetRole": "area_occupant",
+        "type": "stat_bundle",
+        "effectBundle": {
+          "bundleId": "cloak_of_chaos_bundle",
+          "name": "Cloak of Chaos",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "coc_ac",
+              "target": "ac",
+              "value": 4,
+              "type": "deflection"
+            },
+            {
+              "id": "coc_saves",
+              "target": "saves",
+              "value": 4,
+              "type": "resistance"
+            },
+            {
+              "id": "coc_sr",
+              "target": "spell_resistance",
+              "value": 25,
+              "type": "untyped",
+              "condition": {
+                "effectTagsAny": [
+                  "descriptor:lawful"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "cloak_of_chaos_active",
+            "ward:chaos"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
         }
-      ],
-      "ruleOverrides": [],
-      "grantedTags": [
-        "cloak_of_chaos_active",
-        "ward:chaos"
-      ],
-      "grantedFeats": [],
-      "virtualFeatGrants": [],
-      "classSkillsAdded": [],
-      "immunities": [],
-      "vulnerabilities": [],
-      "energyResistances": {},
-      "activatedAbilities": []
-    },
-    "effectUnits": [],
+      }
+    ],
     "tags": [
       "abjuration",
       "chaotic",

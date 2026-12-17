@@ -43,6 +43,7 @@
         },
         "type": "damage",
         "dice": "2d6",
+        "partialSaveDamageDice": "5d6",
         "diceCountScaling": {
           "baseValue": 0,
           "perCL": 2,

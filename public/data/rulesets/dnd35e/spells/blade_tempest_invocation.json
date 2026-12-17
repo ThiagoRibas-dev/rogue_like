@@ -20,7 +20,7 @@
     ],
     "classification": "spell",
     "castingTime": "standard",
-    "range": "close",
+    "range": "personal",
     "duration": "1 round/level",
     "components": {
       "verbal": true,

@@ -100,6 +100,8 @@ export function mitigateIncomingDamage(options: {
   readonly energyAbsorptionAvailable?: number | undefined;
   readonly immunities?: ReadonlyArray<string>;
   readonly vulnerabilities?: ReadonlyArray<string>;
+  readonly incomingDamageMultipliers?:
+    ReadonlyArray<{ readonly effectTagsAny: ReadonlyArray<string>; readonly multiplier: number }> | undefined;
   readonly objectHardness?: number;
 }): {
   readonly finalDamage: number;
@@ -141,6 +143,20 @@ export function mitigateIncomingDamage(options: {
   let workingDamage = options.rawDamage;
   if (options.vulnerabilities?.includes(options.damageType) === true) {
     workingDamage = dndFloor(workingDamage * VULNERABILITY_MULTIPLIER);
+  }
+  for (const multRule of options.incomingDamageMultipliers ?? []) {
+    if (multRule.effectTagsAny.some((tag) => options.attackBypassTags.includes(tag))) {
+      workingDamage = dndFloor(workingDamage * multRule.multiplier);
+      if (workingDamage <= 0) {
+        return {
+          finalDamage: 0,
+          drAbsorbed: 0,
+          resistanceAbsorbed: options.rawDamage,
+          absorptionAbsorbed: 0,
+          suppressSecondaryInjuryRiders: true
+        };
+      }
+    }
   }
 
   let drAbsorbed = 0;

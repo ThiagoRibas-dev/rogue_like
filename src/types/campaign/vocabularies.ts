@@ -369,6 +369,8 @@ export const ConditionFlagDefinitionSchema = z.object({
   blocksMovement: z.boolean().default(false),
   skipsTurn: z.boolean().default(false),
   blocksReactions: z.boolean().optional(),
+  causesForcedFlee: z.boolean().optional(),
+  grantsInvisibility: z.boolean().optional(),
   statModifiers: z.record(z.string(), z.number()).optional(),
   statusIdsAny: z.array(z.string().min(1)).optional(),
   tagsAny: zTagArray().optional()

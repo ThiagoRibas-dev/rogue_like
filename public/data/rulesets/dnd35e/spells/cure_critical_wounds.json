@@ -9,7 +9,9 @@
       "druid": 5,
       "bard": 4
     },
-    "levelByDomain": {},
+    "levelByDomain": {
+      "healing": 4
+    },
     "levelByAccessTag": {},
     "school": "conjuration",
     "subschool": "healing",

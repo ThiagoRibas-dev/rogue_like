@@ -13,7 +13,7 @@
     "descriptors": [],
     "classification": "spell",
     "castingTime": "immediate",
-    "range": "close",
+    "range": "touch",
     "duration": "1 round/level",
     "components": {
       "verbal": true,

@@ -663,6 +663,18 @@ export function executePsionicPower(
       }
     }
 
+    if (power.maxTargetHp !== undefined) {
+      const targetFighter = getComponent(runningState, targetId, ComponentType.Fighter) as FighterComponent | undefined;
+      if (targetFighter && targetFighter.hp > power.maxTargetHp) {
+        runningState = addMessage(
+          runningState,
+          `${power.name} fails: target HP (${targetFighter.hp}) exceeds ${power.maxTargetHp} HP limit.`,
+          MessageLogCategory.CombatMiss
+        );
+        continue;
+      }
+    }
+
     let saved = false;
     let saveMult: 0 | 0.5 | 1 = 1;
     if (power.saveType !== 'none' && targetId !== casterId) {
@@ -704,16 +716,17 @@ export function executePsionicPower(
     }
 
     if (
-      power.modifiers.length > 0 ||
-      power.grantedPrFormulaBase !== undefined ||
-      power.halvesIncomingMagicOrPsionicDamage
+      (!saved || power.saveEffect !== 'negates') &&
+      (power.modifiers.length > 0 ||
+        power.grantedPrFormulaBase !== undefined ||
+        power.halvesIncomingMagicOrPsionicDamage)
     ) {
       const sourcePath = `${options.isPsiLikeAbility ? 'pla' : 'psionic'}:${power.id}`;
       const latestTgt = getDnD35EntityData(runningState, targetId);
       const cleanedMods = revokeModifiersByPathPrefix(latestTgt.statModifiers ?? [], sourcePath);
       const emittedMods: StatModifier[] = power.modifiers.map((m) => ({
         targetStat: m.target,
-        value: m.value + scaled.modifierValueBonus,
+        value: m.value < 0 ? m.value - scaled.modifierValueBonus : m.value + scaled.modifierValueBonus,
         bonusType: m.type,
         sourceId: `${sourcePath}:${m.id}`,
         sourcePath: `${sourcePath}/${m.id}`,
@@ -730,6 +743,7 @@ export function executePsionicPower(
           ? `${DND35E_PSIONICS_KEY.ReactivePrStatusPrefix}${power.id}`
           : `psionic_${power.id}`;
       const potency = power.grantedPrFormulaBase !== undefined ? scaled.grantedPr : 1 + scaled.modifierValueBonus;
+      const isDebuffPower = offensivePower || power.modifiers.some((m) => m.value < 0);
       runningState = applyStatusEffect(
         runningState,
         targetId,
@@ -742,7 +756,7 @@ export function executePsionicPower(
           sourcePath,
           casterLevel: potency,
           replaceExisting: true,
-          polarity: 'buff'
+          polarity: isDebuffPower ? 'debuff' : 'buff'
         }
       );
       if (power.halvesIncomingMagicOrPsionicDamage) {

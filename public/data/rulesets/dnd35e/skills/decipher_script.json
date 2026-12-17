@@ -13,10 +13,19 @@
     "actions": [
       {
         "actionId": "decipher_archaic_writing",
-        "name": "Decipher Archaic Writing or Cipher",
+        "name": "Decipher Archaic Writing or Cipher (Standard)",
         "actionCost": "none",
-        "dc": 20,
-        "description": "Interpret a single page of text written in an unfamiliar or ancient dialect, or solve a coded cipher.",
+        "dc": 25,
+        "description": "Interpret a single page of text written in a standard unfamiliar script (PHB p. 71).",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "decipher_exotic_writing",
+        "name": "Decipher Exotic Script or Cipher",
+        "actionCost": "none",
+        "dc": 30,
+        "description": "Interpret a single page of text written in the oldest, most arcane, or exotic script (PHB p. 71).",
         "onSuccessModifiers": [],
         "onSuccessRuleOverrides": []
       }

@@ -80,6 +80,7 @@ export const DnD35PsionicPowerDefinitionSchema = z.object({
   baseHealDiceCount: z.number().int().nonnegative().default(0),
   healDieSides: z.number().int().positive().default(12),
   appliesStatusId: z.string().optional(),
+  maxTargetHp: z.number().int().positive().optional(),
   baseDurationRounds: z.number().int().nonnegative().default(1),
   durationPerMlRounds: z.number().int().nonnegative().default(0),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),

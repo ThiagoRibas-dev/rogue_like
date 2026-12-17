@@ -25,7 +25,7 @@
       "corrupt": false,
       "casterCosts": []
     },
-    "allowsSpellResistance": true,
+    "allowsSpellResistance": false,
     "savingThrow": {
       "saveType": "will",
       "effect": "negates"

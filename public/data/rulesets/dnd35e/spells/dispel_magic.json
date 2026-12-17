@@ -8,9 +8,9 @@
       "wizard": 3,
       "sorcerer": 3,
       "cleric": 3,
+      "druid": 4,
       "bard": 3,
-      "paladin": 3,
-      "ranger": 4
+      "paladin": 3
     },
     "levelByDomain": {
       "magic": 3
