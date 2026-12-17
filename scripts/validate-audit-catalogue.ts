@@ -23,6 +23,7 @@ function readAuditManifest(): Record<string, unknown> {
 }
 
 function main(): void {
+  const allowPending = process.argv.includes('--allow-pending');
   const errors: string[] = [];
   const manifest = readAuditManifest();
   const runtimeFingerprint = manifest['runtimeFingerprint'];
@@ -36,6 +37,8 @@ function main(): void {
   const gapIds = primitiveLedger.gapIds;
   const entryIds = new Set<string>();
   let totalRows = 0;
+  let completeRows = 0;
+  let pendingRows = 0;
 
   for (const domain of DOMAIN_IDS) {
     const rows = readJsonLines(join(AUDIT_ROOT, `${domain}.jsonl`));
@@ -43,11 +46,19 @@ function main(): void {
     rows.forEach((row, index): void => {
       const rowErrors = validateSourceEntry(row, domain, globalRuntimeFingerprint, knownRuntimeFingerprints, gapIds);
       for (const error of rowErrors) errors.push(`${domain}.jsonl[${index}]: ${error}`);
-      if (isRecord(row) && typeof row['entryId'] === 'string') {
-        if (entryIds.has(row['entryId'])) errors.push(`duplicate entryId: ${row['entryId']}`);
-        entryIds.add(row['entryId']);
+      if (isRecord(row)) {
+        if (row['reviewStatus'] === 'complete') completeRows += 1;
+        if (row['reviewStatus'] === 'pending' || row['readiness'] === 'not-reviewed') pendingRows += 1;
+        if (typeof row['entryId'] === 'string') {
+          if (entryIds.has(row['entryId'])) errors.push(`duplicate entryId: ${row['entryId']}`);
+          entryIds.add(row['entryId']);
+        }
       }
     });
+  }
+
+  if (!allowPending && pendingRows > 0) {
+    errors.push(`${pendingRows} domain row(s) are pending/not-reviewed (pass --allow-pending only during initial intake)`);
   }
 
   errors.push(...validateCampaignActorEvidence(entryIds));
@@ -79,6 +90,7 @@ function main(): void {
   }
 
   console.log(`Audit catalogue validated: ${totalRows} domain entries, ${entryIds.size} unique IDs`);
+  console.log(`Review status: ${completeRows} complete, ${pendingRows} pending`);
   console.log(`Primitive families: ${primitiveLedger.primitiveFamilyIds.size}`);
   console.log(`Primitive gaps: ${gapIds.size} total (${primitiveLedger.openGapIds.size} open, ${gapIds.size - primitiveLedger.openGapIds.size} closed)`);
   console.log(`Known primitive fingerprints: ${knownRuntimeFingerprints.size}`);
