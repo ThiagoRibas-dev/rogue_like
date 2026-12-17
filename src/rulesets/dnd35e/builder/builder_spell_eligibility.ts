@@ -32,9 +32,10 @@ export function getSpellLevelForClass(
   classId: string,
   domainIds: ReadonlyArray<string> = [],
   actorAccessTags: ReadonlyArray<string> = [],
-  domainRegistry?: Readonly<Record<string, { readonly domainSpells?: Readonly<Record<string, string>> } | undefined>>
+  domainRegistry?: Readonly<Record<string, { readonly domainSpells?: Readonly<Record<string, string>> } | undefined>>,
+  expandedSpellLevels?: Readonly<Record<string, number>>
 ): number | null {
-  const classLevel = spell.levelByClass[classId];
+  const classLevel = spell.levelByClass[classId] ?? expandedSpellLevels?.[spell.id];
   if (classLevel !== undefined) return classLevel;
   if (domainIds.length > 0) {
     for (const domId of domainIds) {
@@ -76,9 +77,17 @@ export function isSpellSelectableForDraft(
   options?: {
     readonly classDef?: DnD35ClassDefinition | undefined;
     readonly deityAlignment?: DnD35Alignment | undefined;
+    readonly expandedSpellLevels?: Readonly<Record<string, number>> | undefined;
   }
 ): { readonly selectable: boolean; readonly effectiveLevel: number | null; readonly reason?: string } {
-  const effectiveLevel = getSpellLevelForClass(spell, classId, domainIds, [], domainRegistry);
+  const effectiveLevel = getSpellLevelForClass(
+    spell,
+    classId,
+    domainIds,
+    [],
+    domainRegistry,
+    options?.expandedSpellLevels
+  );
   if (effectiveLevel === null) {
     return { selectable: false, effectiveLevel: null, reason: 'Not on class spell list' };
   }

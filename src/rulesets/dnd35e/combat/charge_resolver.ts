@@ -19,14 +19,15 @@ import {
   type FighterComponent,
   type MovementModes,
   type PositionComponent,
-  type PropertyOverlayComponent
+  type PropertyOverlayComponent,
+  type ResourcePoolComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { isInMapBounds } from '../../../map/map_accessor.ts';
 import { resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { computeActorTacticalLandSpeedFt } from '../cartridge/dnd35e_turn_budget.ts';
+import { computeActorTacticalLandSpeedFt } from '../cartridge/action_budget_hydration.ts';
 import {
   isWithinMeleeReachBand,
   measureFootprintToFootprintDistanceFt,
@@ -35,8 +36,11 @@ import {
 } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
-import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_PSIONICS_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
+import { expendPsionicFocus } from '../magic/psionic_focus.ts';
 import { CHARGE_MOVEMENT_MIN_FT } from './combat_acf_riders.ts';
 import { applyConditionWithEscalation } from './maneuvers_conditions.ts';
 
@@ -159,7 +163,8 @@ function computeBresenhamSteps(
 export function validateChargeLine(
   state: GameState,
   attackerId: EntityId,
-  defenderId: EntityId
+  defenderId: EntityId,
+  options?: { readonly waypointPos?: { readonly x: number; readonly y: number } | undefined }
 ): ChargeValidationResult {
   const fail = (reason: string, shortLabel = 'Cannot Charge'): ChargeValidationResult => ({
     valid: false,
@@ -257,12 +262,36 @@ export function validateChargeLine(
     defW,
     defH
   );
-  const rawSteps = computeBresenhamSteps(
-    attackerPos.x,
-    attackerPos.y,
-    attackerPos.x + nearestDelta.dx,
-    attackerPos.y + nearestDelta.dy
-  );
+  let rawSteps: ReadonlyArray<{ readonly dx: number; readonly dy: number }>;
+  if (options?.waypointPos) {
+    const wp = options.waypointPos;
+    const chargeRider = resolvePsionicFocusRiders(
+      attackerData,
+      getDnD35SystemContent(state.campaign),
+      'on_charge',
+      attackerData.armedPsionicFocusRiderFeatIds ?? attackerData.feats
+    );
+    const poolComp = getComponent(state, attackerId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+    const focusCur = poolComp?.pools[DND35E_PSIONICS_KEY.PsionicFocusPoolId]?.current ?? 0;
+    if (!chargeRider.allowChargeTurn || chargeRider.totalFocusCost <= 0) {
+      return fail('Making a turn during a Charge requires Psionic Charge.', 'Turn Blocked');
+    }
+    if (focusCur < chargeRider.totalFocusCost) {
+      return fail('Psionic Charge requires expending Psionic Focus.', 'No Focus');
+    }
+    const leg2Delta = computeRectNearestDelta(wp.x, wp.y, atkW, atkH, defenderPos.x, defenderPos.y, defW, defH);
+    rawSteps = [
+      ...computeBresenhamSteps(attackerPos.x, attackerPos.y, wp.x, wp.y),
+      ...computeBresenhamSteps(wp.x, wp.y, wp.x + leg2Delta.dx, wp.y + leg2Delta.dy)
+    ];
+  } else {
+    rawSteps = computeBresenhamSteps(
+      attackerPos.x,
+      attackerPos.y,
+      attackerPos.x + nearestDelta.dx,
+      attackerPos.y + nearestDelta.dy
+    );
+  }
 
   const validSteps: Array<{ readonly dx: number; readonly dy: number }> = [];
   let simPos: PositionComponent = attackerPos;
@@ -456,9 +485,10 @@ function computeActualChargeDistanceMovedFt(
 export function executeDnD35eChargeAction(
   state: GameState,
   attackerId: EntityId,
-  defenderId: EntityId
+  defenderId: EntityId,
+  options?: { readonly waypointPos?: { readonly x: number; readonly y: number } | undefined }
 ): { readonly state: GameState; readonly success: boolean } {
-  const validation = validateChargeLine(state, attackerId, defenderId);
+  const validation = validateChargeLine(state, attackerId, defenderId, options);
   if (!validation.valid) {
     return {
       state: reportActorActionBlocked(state, attackerId, {
@@ -478,8 +508,22 @@ export function executeDnD35eChargeAction(
 
   // Apply 'charging' condition (-2 AC) immediately before displacement so AoOs observe the penalty (P3.2)
   const preDnd = getDnD35EntityData(state, attackerId);
-  const preChargeState = setDnD35EntityData(state, attackerId, {
-    ...preDnd,
+  let focusPreState = state;
+  if (options?.waypointPos) {
+    const cRider = resolvePsionicFocusRiders(
+      preDnd,
+      getDnD35SystemContent(state.campaign),
+      'on_charge',
+      preDnd.armedPsionicFocusRiderFeatIds ?? preDnd.feats
+    );
+    const exp = expendPsionicFocus(focusPreState, attackerId, Math.max(1, cRider.totalFocusCost));
+    if (!exp.success) {
+      return { state: focusPreState, success: false };
+    }
+    focusPreState = exp.state;
+  }
+  const preChargeState = setDnD35EntityData(focusPreState, attackerId, {
+    ...getDnD35EntityData(focusPreState, attackerId),
     conditions: applyConditionWithEscalation(preDnd.conditions, 'charging')
   });
 

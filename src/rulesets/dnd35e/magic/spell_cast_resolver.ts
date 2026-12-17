@@ -13,6 +13,7 @@ import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
+import { consumeStolenArcanaEntry, findStolenArcanaEntryForSpellOrPower } from '../combat/steal_arcana_state.ts';
 import {
   applyMagicPsionicDamageMitigation,
   resolveEffectiveResistanceAgainstEffect,
@@ -46,7 +47,11 @@ import {
   projectSpellEffectTags
 } from './spell_effects.ts';
 import { applyResolvedSpellEffectsToTarget, buildScaledDiceExpression } from './spell_cast_effects.ts';
+import { resolveItemConsumeSpecialAttackGrants } from '../combat/breath_weapon_resolver.ts';
+import { CONSOLE_SETTLEMENT_TAG_PREFIX } from '../../../constants/protocol_keys.constants.ts';
 import { evaluateSpellTurningInterception } from './spell_turning.ts';
+import { applyPermanenceToActiveEffect } from './effect_lifecycle_resolver.ts';
+import { executeWishLikeEffect } from './wish_effect_resolver.ts';
 import { type DeferredEnemySpellCastContext, evaluateReactiveCounterspellInterrupt } from './counterspell_interrupt.ts';
 import { resolveSpellEffectiveCasterLevel } from './spell_modifiers.ts';
 import { resolveAttackRoll } from '../combat/attack_roll.ts';
@@ -74,7 +79,7 @@ import { resolveCastPipeline } from './spellcasting.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget } from '../cartridge/action_budget_hydration.ts';
 import {
   buildBypassTag,
   DND35E_IMMUNITY_KEY,
@@ -147,9 +152,35 @@ export function executeDnD35eSpellCast(
     };
   }
 
+  if (spell.minSettlementCategoryId !== undefined) {
+    const minSettlementTag = `${CONSOLE_SETTLEMENT_TAG_PREFIX.MinCategory}${spell.minSettlementCategoryId}`;
+    if (!casterDag.selfTags.includes(minSettlementTag)) {
+      return {
+        state: reportActorActionBlocked(state, casterId, {
+          headText: 'Settlement Too Small',
+          logMessage: `Cannot cast ${spell.name}: requires a settlement of at least "${spell.minSettlementCategoryId}" scale.`
+        }),
+        success: false
+      };
+    }
+  }
+  if (spell.castCondition !== undefined && !matchesEntityTagCondition(spell.castCondition, casterDag.selfTags)) {
+    return {
+      state: reportActorActionBlocked(state, casterId, {
+        headText: 'Condition Unmet',
+        logMessage: `Cannot cast ${spell.name}: required casting conditions are not met.`
+      }),
+      success: false
+    };
+  }
+
   const isSla = castContext.isSpellLikeAbility === true;
   const book = isSla ? undefined : (casterDag.dndData.spellbooksByClass ?? {})[castContext.classId];
-  if (!isSla && !book) {
+  const stolenSpellEntry = !isSla
+    ? findStolenArcanaEntryForSpellOrPower(casterDag.dndData, spell.id, state.globalTurn, 'spell')
+    : undefined;
+  const useStolenSpell = !isSla && !book && stolenSpellEntry !== undefined;
+  if (!isSla && !book && !useStolenSpell) {
     return {
       state: addMessage(state, 'No matching spellbook class found.', MessageLogCategory.System),
       success: false
@@ -188,7 +219,10 @@ export function executeDnD35eSpellCast(
     }
   }
 
-  const baseSpellLevel = castContext.spellLevel ?? (book ? spell.levelByClass[book.classId] : undefined) ?? spell.level;
+  const baseSpellLevel =
+    castContext.spellLevel ??
+    (book ? (spell.levelByClass[book.classId] ?? book.expandedSpellLevels?.[spell.id]) : undefined) ??
+    spell.level;
   const subPlan: MetamagicSubstitutionPlan =
     isSla || !book
       ? {
@@ -227,12 +261,14 @@ export function executeDnD35eSpellCast(
   const effectiveCasterLevel =
     castContext.casterLevelOverride !== undefined
       ? Math.max(1, castContext.casterLevelOverride)
-      : resolveSpellEffectiveCasterLevel(spell, book!.effectiveCasterLevel, casterMods, {
-          casterSelfTags: casterDag.selfTags,
-          metamagic: meta.flags,
-          actorTotalHd: casterChassis.totalHD,
-          castingClassId: book!.classId
-        });
+      : useStolenSpell && stolenSpellEntry !== undefined
+        ? Math.max(1, stolenSpellEntry.casterOrManifesterLevel)
+        : resolveSpellEffectiveCasterLevel(spell, book!.effectiveCasterLevel, casterMods, {
+            casterSelfTags: casterDag.selfTags,
+            metamagic: meta.flags,
+            actorTotalHd: casterChassis.totalHD,
+            castingClassId: book!.classId
+          });
   const dcMods = casterMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
   const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');
   const sanctumLevelDelta = meta.locationCondition?.requiresSanctum
@@ -294,11 +330,50 @@ export function executeDnD35eSpellCast(
   }
 
   const poolComp = getComponent(state, casterId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
-  const metamagicPool = poolComp?.pools['metamagic_specialist'];
+  let matchedMetamagicPoolId: string | undefined;
+  if (sysContent && poolComp) {
+    const matchesMetamagicSource = (
+      entry:
+        | {
+            readonly ruleOverrides?: ReadonlyArray<{ readonly ruleKey: string; readonly value: unknown }> | undefined;
+            readonly grantedTags?: ReadonlyArray<string> | undefined;
+            readonly resourcePool?: { readonly poolId: string } | undefined;
+          }
+        | undefined
+    ): string | undefined => {
+      if (!entry) return undefined;
+      const hasRule =
+        (entry.ruleOverrides ?? []).some(
+          (r) => r.ruleKey === DND35E_RULE_KEY.SpontaneousMetamagicNoTimeIncrease && r.value === true
+        ) || (entry.grantedTags ?? []).includes(DND35E_TRAIT_TAG.MetamagicSpecialist);
+      if (!hasRule || !entry.resourcePool) return undefined;
+      return poolComp.pools[entry.resourcePool.poolId] !== undefined ? entry.resourcePool.poolId : undefined;
+    };
+    for (const track of casterDag.dndData.tracks) {
+      if (track.levels <= 0) continue;
+      const cls = sysContent.classes[track.trackId];
+      if (!cls) continue;
+      for (const fDetail of Object.values(cls.featureDetails)) {
+        matchedMetamagicPoolId = matchesMetamagicSource(fDetail);
+        if (matchedMetamagicPoolId) break;
+      }
+      if (matchedMetamagicPoolId) break;
+    }
+    if (!matchedMetamagicPoolId) {
+      for (const fid of casterDag.dndData.feats ?? []) {
+        const fDef = sysContent.feats[fid] ?? sysContent.feats[fid.split(':')[0] ?? fid];
+        matchedMetamagicPoolId = matchesMetamagicSource(fDef?.effectBundle);
+        if (matchedMetamagicPoolId) break;
+      }
+    }
+  }
+  const metamagicPool = matchedMetamagicPoolId ? poolComp?.pools[matchedMetamagicPoolId] : undefined;
   const hasMetamagicSpecialistTrait =
     casterDag.selfTags.includes(DND35E_TRAIT_TAG.MetamagicSpecialist) ||
-    (casterDag.dndData.activeClassFeatures ?? []).includes('metamagic_specialist') ||
-    (casterDag.dndData.feats ?? []).includes('metamagic_specialist');
+    (casterDag.ruleOverrides?.some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.SpontaneousMetamagicNoTimeIncrease && r.value === true
+    ) ??
+      false);
   const shouldUseMetamagicSpecialist =
     !isSla &&
     book?.castingMode === 'spontaneous' &&
@@ -424,7 +499,7 @@ export function executeDnD35eSpellCast(
     };
   }
 
-  let totalXpCost = isSla ? 0 : (spell.components.xpCost ?? 0);
+  let totalXpCost = isSla || spell.wishDescriptor !== undefined ? 0 : (spell.components.xpCost ?? 0);
   if (!isSla) {
     for (const cost of spell.components.casterCosts ?? []) {
       if (cost.costType === 'xp') {
@@ -445,10 +520,15 @@ export function executeDnD35eSpellCast(
     }
   }
 
-  const slotRes =
+  let effectiveStolenEntry = useStolenSpell ? stolenSpellEntry : undefined;
+  let slotRes =
     isSla || castContext.bypassSlotSpend || !book
       ? { ok: true as const, updatedBook: book }
       : expendCasterSpellSlot(book, spell, castContext, meta.slotBump, state, casterId, sysContent);
+  if (!slotRes.ok && stolenSpellEntry !== undefined) {
+    effectiveStolenEntry = stolenSpellEntry;
+    slotRes = { ok: true as const, updatedBook: book };
+  }
   if (!slotRes.ok) {
     return {
       state: reportActorActionBlocked(state, casterId, {
@@ -504,6 +584,9 @@ export function executeDnD35eSpellCast(
     runningState = addMessage(runningState, cm, MessageLogCategory.System);
   }
   runningState = commitMetamagicSubstitutions(runningState, casterId, subPlan);
+  if (effectiveStolenEntry) {
+    runningState = consumeStolenArcanaEntry(runningState, casterId, effectiveStolenEntry.id);
+  }
 
   if (useGrantedQuicken) {
     runningState = addMessage(
@@ -513,17 +596,17 @@ export function executeDnD35eSpellCast(
     );
   }
 
-  if (shouldUseMetamagicSpecialist) {
-    const poolRes = consumeResourcePool(runningState, casterId, 'metamagic_specialist', 1);
+  if (shouldUseMetamagicSpecialist && matchedMetamagicPoolId) {
+    const poolRes = consumeResourcePool(runningState, casterId, matchedMetamagicPoolId, 1);
     runningState = poolRes.state;
     runningState = addMessage(
       runningState,
-      'Metamagic Specialist: Spontaneous metamagic cast as standard action.',
+      `${metamagicPool?.label ?? 'Metamagic Specialist'}: Spontaneous metamagic cast as standard action.`,
       MessageLogCategory.CombatHit
     );
   }
 
-  const govAbilityId = isSla ? (castContext.slaSaveAbilityId ?? 'cha') : book!.governingAbility;
+  const govAbilityId = isSla || !book ? (castContext.slaSaveAbilityId ?? 'cha') : book.governingAbility;
   const govAbState = casterDag.dagResult.effectiveAbilities[govAbilityId];
   const govAbScore =
     govAbState.base === null
@@ -546,13 +629,17 @@ export function executeDnD35eSpellCast(
     effectiveCastingTime !== 'swift' &&
     effectiveCastingTime !== 'immediate' &&
     isCasterThreatenedInMelee(runningState, casterId, casterPos);
-  const combatCastingBonus = isThreatened && (casterDag.dndData.feats ?? []).includes('combat_casting') ? 4 : 0;
-  const concRes = casterDag.resolvedSkills['concentration'];
-  const concMod =
-    (concRes
-      ? concRes.totalModifier
-      : (casterDag.dndData.skillRanks['concentration'] ?? 0) + casterDag.dagResult.effectiveAbilityModifiers.con) +
-    combatCastingBonus;
+  const defensiveEffectTags = ['cast_defensively'];
+  if (casterDag.selfTags.includes('condition:grappled')) defensiveEffectTags.push('condition:grappled');
+  if (casterDag.selfTags.includes('condition:pinned')) defensiveEffectTags.push('condition:pinned');
+  const defensiveDag =
+    isThreatened || defensiveEffectTags.length > 1
+      ? (evaluateDnD35eEntityDAG(runningState, casterId, { effectTags: defensiveEffectTags }) ?? casterDag)
+      : casterDag;
+  const concRes = defensiveDag.resolvedSkills['concentration'];
+  const concMod = concRes
+    ? concRes.totalModifier
+    : (defensiveDag.dndData.skillRanks['concentration'] ?? 0) + defensiveDag.dagResult.effectiveAbilityModifiers.con;
 
   const basePipe = resolveCastPipeline({
     classification: isSla ? 'sp' : spell.classification,
@@ -640,6 +727,7 @@ export function executeDnD35eSpellCast(
       : {}),
     ...(castContext.targetItemEntityId !== undefined ? { targetItemEntityId: castContext.targetItemEntityId } : {}),
     ...(castContext.subTarget !== undefined ? { subTarget: castContext.subTarget } : {}),
+    ...(castContext.wishRequest !== undefined ? { wishRequest: castContext.wishRequest } : {}),
     sysContent: sysContent ?? undefined
   });
 }
@@ -709,6 +797,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
   readonly metaAlignmentDamageProfile?: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
   readonly targetItemEntityId?: EntityId | undefined;
   readonly subTarget?: DnD35SpellCastContext['subTarget'] | undefined;
+  readonly wishRequest?: DnD35SpellCastContext['wishRequest'] | undefined;
   readonly sysContent: DnD35SystemContent | undefined;
 }): { readonly state: GameState; readonly success: boolean } {
   const {
@@ -802,6 +891,46 @@ function resolveSpellDeliveryAfterCounterspell(params: {
     params.isDelayedEcho ? `Repeat Spell echoes ${spell.name}!` : `You cast ${spell.name}!`,
     MessageLogCategory.CombatHit
   );
+
+  if (spell.wishDescriptor !== undefined) {
+    const wishRes = executeWishLikeEffect({
+      state: runningState,
+      casterId,
+      targetPos,
+      effectId: spell.id,
+      effectName: spell.name,
+      descriptor: spell.wishDescriptor,
+      casterOrManifesterLevel: effectiveCasterLevel,
+      sourcePath: `spell:${spell.id}:${castId}`,
+      request: params.wishRequest,
+      duplicateSpell: (s, dupSpellId, dupClassId) => {
+        const prevDnd = getDnD35EntityData(s, casterId);
+        const dupRes = executeDnD35eSpellCast(
+          prevDnd.actionBudget ? setDnD35EntityData(s, casterId, { ...prevDnd, actionBudget: undefined }) : s,
+          casterId,
+          targetPos,
+          { classId: dupClassId, spellId: dupSpellId, bypassSlotSpend: true, casterLevelOverride: effectiveCasterLevel }
+        );
+        const afterDnd = getDnD35EntityData(dupRes.state, casterId);
+        const restored = prevDnd.actionBudget
+          ? setDnD35EntityData(dupRes.state, casterId, { ...afterDnd, actionBudget: prevDnd.actionBudget })
+          : dupRes.state;
+        return { state: restored, success: dupRes.success };
+      }
+    });
+    return { state: wishRes.state, success: wishRes.success };
+  }
+  if (spell.effectLifecycle !== undefined) {
+    const lifeTargetId = targets[0] ?? casterId;
+    runningState = applyPermanenceToActiveEffect(
+      runningState,
+      casterId,
+      lifeTargetId,
+      spell.effectLifecycle,
+      `spell:${spell.id}:${castId}`,
+      { casterLevel: effectiveCasterLevel }
+    ).state;
+  }
 
   const placementUnits = spell.effectUnits.filter((u) => isPlacementOrFieldUnit(u));
   const casterSelfUnits = evaluateSpellEffectUnitsForTarget(spell, {
@@ -1277,6 +1406,16 @@ export function resolveDnD35eSpellItemEffect(
   explicitTargetId?: EntityId,
   activationContext?: ItemEffectActivationContext
 ): GameState | null {
+  if (activationContext?.itemEntityId !== undefined) {
+    const ic = getComponent(state, activationContext.itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+    const rawDef = ic ? getDnD35ItemDefinition(state.campaign, ic.itemId) : undefined;
+    const effDef = rawDef
+      ? resolveEffectiveItemDefinition(rawDef, getDnD35ItemsRegistry(state.campaign), ic)
+      : undefined;
+    if (effDef?.specialAttacks?.some((u) => u.trigger === 'on_consume_grant')) {
+      return resolveItemConsumeSpecialAttackGrants(state, userId, effDef);
+    }
+  }
   if (!effectId.startsWith(SPELL_EFFECT_ID_PREFIX)) return null;
   const spellId = effectId.slice(SPELL_EFFECT_ID_PREFIX.length);
   const sysContent = getDnD35SystemContent(state.campaign);
@@ -1328,6 +1467,28 @@ export function resolveDnD35eSpellItemEffect(
 
   let runningState = state;
 
+  if (spell.wishDescriptor !== undefined) {
+    const wishRes = executeWishLikeEffect({
+      state: runningState,
+      casterId: userId,
+      targetPos,
+      effectId: spell.id,
+      effectName: spell.name,
+      descriptor: spell.wishDescriptor,
+      casterOrManifesterLevel: itemCasterLevel,
+      sourcePath: `item:${itemComp?.itemId ?? spell.id}`,
+      request: { targetEntityId: targetId, isFreeXpSource: true },
+      duplicateSpell: (s, dupSpellId, dupClassId) =>
+        executeDnD35eSpellCast(s, userId, targetPos, {
+          classId: dupClassId,
+          spellId: dupSpellId,
+          bypassSlotSpend: true,
+          casterLevelOverride: itemCasterLevel
+        })
+    });
+    return wishRes.state;
+  }
+
   // Residual Magic carryover (`B3.10`): matching spell cast within the previous turn inherits caster's CL.
   const hasResidualMagic =
     userDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ResidualMagicClCarry && r.value === true) ??
@@ -1343,10 +1504,7 @@ export function resolveDnD35eSpellItemEffect(
   }
 
   // Reckless Wand Wielder (`B3.10`): spend extra wand charge(s) for +CL bonus.
-  const isWand =
-    activationContext?.itemCategory === 'wand' ||
-    (effItemDef?.tags ?? []).includes('wand') ||
-    (itemComp?.itemId.includes('wand') ?? false);
+  const isWand = activationContext?.itemCategory === 'wand' || (effItemDef?.tags ?? []).includes('wand');
   const extraCharges = Math.max(
     0,
     activationContext?.extraChargesExpended ?? activationContext?.extraChargesSpent ?? 0

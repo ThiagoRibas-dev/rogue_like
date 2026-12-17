@@ -22,6 +22,13 @@ export function validateDnD35eSystemContentIntegrity(
 ): ReadonlyArray<ValidationError> {
   const errors: ValidationError[] = [];
 
+  const aliasClassIds = new Set<string>();
+  for (const clsDef of Object.values(sys.classes)) {
+    for (const aliasId of clsDef.spellListAliasIds) {
+      aliasClassIds.add(aliasId);
+    }
+  }
+
   validateDnD35eClassesRacesTemplates(sys, errors);
 
   // 6. Validate Feats, Spells, Skills, CreatureTypes & Subtypes: ID parity & Prerequisite AST
@@ -54,6 +61,7 @@ export function validateDnD35eSystemContentIntegrity(
         });
       }
     }
+    validateFeatExpansionsAndSkillOverrides(featKey, featDef, aliasClassIds, sys, errors);
   }
 
   for (const [trickKey, trickDef] of Object.entries(sys.skillTricks ?? {})) {
@@ -229,6 +237,14 @@ export function validateDnD35eSystemContentIntegrity(
         }
       }
     }
+    validateWishAndLifecycleDescriptors(
+      `systemContent.spells.${spellKey}`,
+      `Spell "${spellKey}"`,
+      spellDef.wishDescriptor,
+      spellDef.effectLifecycle,
+      sys,
+      errors
+    );
   }
 
   const D100_MIN = 1;
@@ -361,6 +377,44 @@ export function validateDnD35eSystemContentIntegrity(
       errors.push({
         path: `systemContent.psionicPowers.${powerKey}.id`,
         message: `Psionic power key "${powerKey}" does not match inner id "${powerDef.id}".`,
+        severity: 'error'
+      });
+    }
+    validateWishAndLifecycleDescriptors(
+      `systemContent.psionicPowers.${powerKey}`,
+      `Psionic power "${powerKey}"`,
+      powerDef.wishDescriptor,
+      powerDef.effectLifecycle,
+      sys,
+      errors
+    );
+  }
+
+  for (const [vestigeKey, vestigeDef] of Object.entries(sys.vestiges ?? {})) {
+    if (vestigeDef.id !== vestigeKey) {
+      errors.push({
+        path: `systemContent.vestiges.${vestigeKey}.id`,
+        message: `Vestige key "${vestigeKey}" does not match inner id "${vestigeDef.id}".`,
+        severity: 'error'
+      });
+    }
+  }
+
+  for (const [mysteryKey, mysteryDef] of Object.entries(sys.shadowMysteries ?? {})) {
+    if (mysteryDef.id !== mysteryKey) {
+      errors.push({
+        path: `systemContent.shadowMysteries.${mysteryKey}.id`,
+        message: `Shadow mystery key "${mysteryKey}" does not match inner id "${mysteryDef.id}".`,
+        severity: 'error'
+      });
+    }
+  }
+
+  for (const [utteranceKey, utteranceDef] of Object.entries(sys.truenameUtterances ?? {})) {
+    if (utteranceDef.id !== utteranceKey) {
+      errors.push({
+        path: `systemContent.truenameUtterances.${utteranceKey}.id`,
+        message: `Truename utterance key "${utteranceKey}" does not match inner id "${utteranceDef.id}".`,
         severity: 'error'
       });
     }
@@ -530,6 +584,130 @@ function validateInvariantRuleList(
   }
 }
 
+function validateFeatExpansionsAndSkillOverrides(
+  featKey: string,
+  featDef: DnD35SystemContent['feats'][string],
+  aliasClassIds: ReadonlySet<string>,
+  sys: Readonly<DnD35SystemContent>,
+  errors: ValidationError[]
+): void {
+  const expansions = [...(featDef.spellListExpansions ?? []), ...(featDef.effectBundle?.spellListExpansions ?? [])];
+  const hasDomains = Object.keys(sys.domains).length > 0;
+  const hasClasses = Object.keys(sys.classes).length > 0;
+  const hasSpells = Object.keys(sys.spells).length > 0;
+  for (const exp of expansions) {
+    if (hasDomains) {
+      for (const domId of exp.sourceDomainIds) {
+        if (!sys.domains[domId]) {
+          errors.push({
+            path: `systemContent.feats.${featKey}.spellListExpansions`,
+            message: `Feat "${featKey}" spellListExpansions references unknown domain "${domId}".`,
+            severity: 'error'
+          });
+        }
+      }
+    }
+    if (hasClasses) {
+      for (const clsId of exp.targetClassIds) {
+        if (!sys.classes[clsId] && !aliasClassIds.has(clsId)) {
+          errors.push({
+            path: `systemContent.feats.${featKey}.spellListExpansions`,
+            message: `Feat "${featKey}" spellListExpansions references unknown class "${clsId}".`,
+            severity: 'error'
+          });
+        }
+      }
+    }
+    if (hasSpells) {
+      for (const spellList of Object.values(exp.spellIdsByLevel)) {
+        for (const sId of spellList) {
+          if (!sys.spells[sId]) {
+            errors.push({
+              path: `systemContent.feats.${featKey}.spellListExpansions`,
+              message: `Feat "${featKey}" spellListExpansions references unknown spell "${sId}".`,
+              severity: 'error'
+            });
+          }
+        }
+      }
+    }
+  }
+  if (Object.keys(sys.skills).length > 0) {
+    const overrides = [
+      ...(featDef.skillActionCostOverrides ?? []),
+      ...(featDef.effectBundle?.skillActionCostOverrides ?? [])
+    ];
+    for (const ovr of overrides) {
+      if (!sys.skills[ovr.skillId]) {
+        errors.push({
+          path: `systemContent.feats.${featKey}.skillActionCostOverrides`,
+          message: `Feat "${featKey}" skillActionCostOverrides references unknown skill "${ovr.skillId}".`,
+          severity: 'error'
+        });
+      }
+    }
+  }
+}
+
+function validateWishAndLifecycleDescriptors(
+  basePath: string,
+  ownerLabel: string,
+  wishDescriptor: DnD35SystemContent['spells'][string]['wishDescriptor'],
+  effectLifecycle: DnD35SystemContent['spells'][string]['effectLifecycle'],
+  sys: Readonly<DnD35SystemContent>,
+  errors: ValidationError[]
+): void {
+  if (wishDescriptor) {
+    const seenOptions = new Set<string>();
+    for (const opt of wishDescriptor.options) {
+      if (opt.optionId.trim().length === 0) {
+        errors.push({
+          path: `${basePath}.wishDescriptor.options`,
+          message: `${ownerLabel} wishDescriptor contains an empty optionId.`,
+          severity: 'error'
+        });
+      } else if (seenOptions.has(opt.optionId)) {
+        errors.push({
+          path: `${basePath}.wishDescriptor.options`,
+          message: `${ownerLabel} wishDescriptor has duplicate optionId "${opt.optionId}".`,
+          severity: 'error'
+        });
+      }
+      seenOptions.add(opt.optionId);
+    }
+    if (
+      wishDescriptor.defaultOptionId !== undefined &&
+      wishDescriptor.options.length > 0 &&
+      !seenOptions.has(wishDescriptor.defaultOptionId)
+    ) {
+      errors.push({
+        path: `${basePath}.wishDescriptor.defaultOptionId`,
+        message: `${ownerLabel} wishDescriptor defaultOptionId "${wishDescriptor.defaultOptionId}" matches no declared option.`,
+        severity: 'error'
+      });
+    }
+  }
+  const rel = effectLifecycle?.triggerRelease;
+  if (
+    rel?.releasePowerId !== undefined &&
+    Object.keys(sys.psionicPowers ?? {}).length > 0 &&
+    !sys.psionicPowers?.[rel.releasePowerId]
+  ) {
+    errors.push({
+      path: `${basePath}.effectLifecycle.triggerRelease.releasePowerId`,
+      message: `${ownerLabel} triggerRelease references unknown psionic power "${rel.releasePowerId}".`,
+      severity: 'error'
+    });
+  }
+  if (rel?.releaseSpellId !== undefined && Object.keys(sys.spells).length > 0 && !sys.spells[rel.releaseSpellId]) {
+    errors.push({
+      path: `${basePath}.effectLifecycle.triggerRelease.releaseSpellId`,
+      message: `${ownerLabel} triggerRelease references unknown spell "${rel.releaseSpellId}".`,
+      severity: 'error'
+    });
+  }
+}
+
 /**
  * Validates a D&D 3.5e campaign and its hydrated System Content registries.
  *
@@ -601,6 +779,25 @@ export function checkDnD35eRuleset(campaign: Readonly<CampaignData>): ReadonlyAr
         message: `Class "${classDef.id}" references unknown defaultStartingPackageId "${classDef.defaultStartingPackageId}".`,
         severity: 'error'
       });
+    }
+  }
+
+  const mergedSettlementCategories = {
+    ...(sys.settlementCategories ?? {}),
+    ...(campaign.settlementCategories ?? {})
+  };
+  if (Object.keys(mergedSettlementCategories).length > 0) {
+    for (const [spellKey, spellDef] of Object.entries(sys.spells)) {
+      if (
+        spellDef.minSettlementCategoryId !== undefined &&
+        !mergedSettlementCategories[spellDef.minSettlementCategoryId]
+      ) {
+        errors.push({
+          path: `systemContent.spells.${spellKey}.minSettlementCategoryId`,
+          message: `Spell "${spellKey}" references unknown minSettlementCategoryId "${spellDef.minSettlementCategoryId}".`,
+          severity: 'error'
+        });
+      }
     }
   }
 

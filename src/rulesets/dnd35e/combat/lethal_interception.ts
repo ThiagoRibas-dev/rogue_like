@@ -18,15 +18,19 @@ import {
   type FighterComponent,
   type InteractionChain,
   type PositionComponent,
+  type ResourcePoolComponent,
   type StatusEffectsComponent,
   type TacticalDoctrineComponent
 } from '../../../types/components.types.ts';
 import { type EntityId, type GameState, type PendingReactionOption } from '../../../types/game-state.types.ts';
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { useImmediateAction } from '../action_economy_reactions.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { triggerStatusEffectRelease } from '../magic/effect_lifecycle_resolver.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
 import { applyResolvedSpellEffectsToTarget } from '../magic/spell_cast_effects.ts';
 import { computeSpellRangeTiles, expendCasterSpellSlot, summarizeMetamagic } from '../magic/spell_cast_helpers.ts';
 import { evaluateSpellEffectUnitsForTarget } from '../magic/spell_effects.ts';
@@ -40,7 +44,7 @@ import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
-import { DND35E_DEATH_HP_THRESHOLD, evaluateVitalityStatus } from './damage_vitality.ts';
+import { DND35E_DEATH_HP_THRESHOLD, evaluateVitalityStatus, resolveSavingThrow } from './damage_vitality.ts';
 import { applyDnD35eHealingToActor } from './maneuver_healing.ts';
 
 const DEFAULT_CONTINGENCY_HEAL_PER_CL = 10;
@@ -253,6 +257,8 @@ export function evaluateLethalDamageInterception(params: {
   readonly state: GameState;
   readonly entityId: EntityId;
   readonly newHp: number;
+  readonly incomingDamage?: number | undefined;
+  readonly forcedDefensiveSaveRoll?: number | undefined;
   readonly killerId?: EntityId | undefined;
   readonly interaction?: InteractionChain | undefined;
   readonly defenderDag?: DnD35EntityDAGResult | undefined;
@@ -265,10 +271,82 @@ export function evaluateLethalDamageInterception(params: {
   const initialDag = params.defenderDag ?? evaluateDnD35eEntityDAG(nextState, entityId);
   const deathThreshold = initialDag?.dagResult.deathHpThreshold ?? DND35E_DEATH_HP_THRESHOLD;
 
-  // 1. Dormant Contingency Watcher (e.g. Fortunate Fate)
+  // 1. Dormant Contingency Watcher (e.g. Fortunate Fate) & Generic Trigger-Release Watchers (Gap 25)
+  const relSysContent = getDnD35SystemContent(nextState.campaign) ?? undefined;
+  const relRes = triggerStatusEffectRelease(nextState, entityId, 'on_lethal_hp_threshold', {
+    onSpawnedEffect: ({ state: s, actorId: targetId, effect, triggerRelease }) => {
+      let updated = s;
+      const cl = Math.max(1, effect.casterLevel ?? 1);
+      if (triggerRelease.releasePowerId) {
+        const power = relSysContent?.psionicPowers?.[triggerRelease.releasePowerId];
+        if (power) {
+          if (power.healDice || power.baseHealDiceCount > 0) {
+            const expr = power.healDice ?? `${power.baseHealDiceCount}d${power.healDieSides}`;
+            const healTotal = Math.max(1, evaluateDiceExpression(expr).total);
+            updated = applyDnD35eHealingToActor(updated, targetId, healTotal, {
+              allowHealDead: true,
+              sourceKind: 'psionic'
+            }).state;
+          }
+          if (power.modifiers.length > 0) {
+            const sourcePath = `psionic:${power.id}`;
+            const curTgt = getDnD35EntityData(updated, targetId);
+            const cleanedMods = revokeModifiersByPathPrefix(curTgt.statModifiers ?? [], sourcePath);
+            const mods = power.modifiers.map((m) => ({
+              targetStat: m.target,
+              value: m.value,
+              bonusType: m.type,
+              sourceId: `${sourcePath}:${m.id}`,
+              sourcePath: `${sourcePath}/${m.id}`,
+              origin: 'su' as const
+            }));
+            updated = setDnD35EntityData(updated, targetId, { ...curTgt, statModifiers: [...cleanedMods, ...mods] });
+          }
+          updated = addMessage(
+            updated,
+            `[Contingency] ${targetName}'s contingent ${power.name} manifests!`,
+            MessageLogCategory.CombatHit
+          );
+        }
+      }
+      if (triggerRelease.releaseSpellId) {
+        const spell = relSysContent?.spells?.[triggerRelease.releaseSpellId];
+        if (spell) {
+          const tgtPos = getComponent(updated, targetId, ComponentType.Position) as PositionComponent | undefined;
+          const pos = tgtPos ? { x: tgtPos.x, y: tgtPos.y } : { x: 0, y: 0 };
+          const units = evaluateSpellEffectUnitsForTarget(spell, {
+            casterLevel: cl,
+            metamagic: summarizeMetamagic(undefined, relSysContent).flags
+          });
+          updated = applyResolvedSpellEffectsToTarget({
+            state: updated,
+            casterId: effect.sourceEntityId ?? targetId,
+            targetId,
+            targetPos: pos,
+            spell,
+            units,
+            casterLevel: cl,
+            castId: `contingency_release_${updated.globalTurn}_${spell.id}`,
+            metamagic: summarizeMetamagic(undefined, relSysContent).flags,
+            casterAbilityMod: 0,
+            totalBab: 0,
+            saveResultByUnitId: {},
+            sysContent: relSysContent
+          });
+          updated = addMessage(
+            updated,
+            `[Contingency] ${targetName}'s contingent ${spell.name} discharges!`,
+            MessageLogCategory.CombatHit
+          );
+        }
+      }
+      return updated;
+    }
+  });
+  nextState = relRes.state;
   const statuses = getComponent(nextState, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   const contingencyStatus = statuses?.activeEffects.find(
-    (eff) => eff.contingency?.trigger === 'on_lethal_hp_threshold' && eff.duration > 0
+    (eff) => eff.contingency?.trigger === 'on_lethal_hp_threshold' && (eff.duration > 0 || eff.isPermanent === true)
   );
 
   if (contingencyStatus?.contingency) {
@@ -378,6 +456,61 @@ export function evaluateLethalDamageInterception(params: {
       promptedForReaction: false,
       resultingHp: currentHp
     };
+  }
+
+  // 2.5. Defensive Roll (Rogue special ability / class selection) — once per day/pool charge when blow would drop HP <= 0
+  const incomingDamage = params.incomingDamage ?? 0;
+  const hasDefensiveRoll =
+    liveDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.DefensiveRollInterception && r.value === true) ??
+    false;
+  const poolComp = getComponent(nextState, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const defensivePool = poolComp?.pools['defensive_roll'];
+  if (hasDefensiveRoll && incomingDamage > 0 && defensivePool && defensivePool.current > 0 && latestFighter) {
+    const spent = consumeResourcePool(nextState, entityId, 'defensive_roll', 1);
+    if (spent.allowed) {
+      nextState = spent.state;
+      const refMod = liveDag?.dagResult.saves.ref ?? 0;
+      const saveOutcome = resolveSavingThrow({
+        saveType: 'ref',
+        baseSave: refMod,
+        abilityModifier: 0,
+        dc: incomingDamage,
+        ...(params.forcedDefensiveSaveRoll !== undefined ? { forcedNaturalRoll: params.forcedDefensiveSaveRoll } : {})
+      });
+      if (saveOutcome.success) {
+        const reducedAmount = Math.floor(incomingDamage / 2);
+        const restoredHp = Math.min(latestFighter.maxHp, latestFighter.hp + reducedAmount);
+        nextState = addComponent(nextState, entityId, { ...latestFighter, hp: restoredHp });
+        nextState = addFloatingText(nextState, entityId, 'DEFENSIVE ROLL!', '#38bdf8');
+        nextState = addMessage(
+          nextState,
+          `${targetName} executes a Defensive Roll (Reflex ${saveOutcome.total} vs DC ${incomingDamage}), halving the blow (${reducedAmount} damage prevented)!`,
+          MessageLogCategory.CombatHit
+        );
+        const postDefVitality = evaluateVitalityStatus(
+          restoredHp,
+          getDnD35EntityData(nextState, entityId).nonlethalDamage,
+          getDnD35EntityData(nextState, entityId).isStable,
+          conIsNull,
+          liveDag?.dagResult.deathHpThreshold ?? deathThreshold,
+          { suppressDeathThreshold: activeSuppress, hasDiehard: false }
+        );
+        if (postDefVitality.status !== 'dead' && (isPlayerEntity(nextState, entityId) || restoredHp > 0)) {
+          return {
+            state: nextState,
+            deathPrevented: true,
+            promptedForReaction: false,
+            resultingHp: restoredHp
+          };
+        }
+      } else {
+        nextState = addMessage(
+          nextState,
+          `${targetName} fails a Defensive Roll (Reflex ${saveOutcome.total} vs DC ${incomingDamage}).`,
+          MessageLogCategory.CombatHit
+        );
+      }
+    }
   }
 
   // 3. Armed Immediate Reaction Spells (victim first, then nearby living allies)

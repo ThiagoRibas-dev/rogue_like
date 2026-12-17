@@ -1,0 +1,34 @@
+{
+  "bend_reality": {
+    "id": "bend_reality",
+    "name": "Bend Reality",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 7,
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "unlimited",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 1,
+    "wishDescriptor": {
+      "defaultOptionId": "heal_and_cure",
+      "baseXpCost": 300,
+      "maxDuplicatedLevel": 6,
+      "maxNonListLevel": 4,
+      "forbidDuplicateWishLike": true,
+      "partialSuccessPolicy": "abort_atomic",
+      "options": [
+        { "optionId": "duplicate_power", "kind": "duplicate_power", "xpCost": 300, "maxSpellOrPowerLevel": 6 },
+        { "optionId": "duplicate_spell", "kind": "duplicate_spell", "xpCost": 300, "maxSpellOrPowerLevel": 6 },
+        { "optionId": "heal_and_cure", "kind": "heal_and_cure", "xpCost": 300, "flatHeal": 80, "cureConditionIds": ["blinded", "deafened", "paralyzed", "stunned", "nauseated", "sickened"] }
+      ]
+    },
+    "description": "Draws upon latent cosmic potential for 300 XP to duplicate a power/spell up to 6th level or undo harmful effects (XPH p. 79)."
+  }
+}

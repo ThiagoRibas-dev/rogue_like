@@ -38,7 +38,7 @@ describe('Milestone 113: Complete 50-Skill Matrix & Active Dungeon/Combat Skill 
     expect(sys).not.toBeNull();
     if (!sys) return;
 
-    expect(Object.keys(sys.skills).length).toBe(51);
+    expect(Object.keys(sys.skills).length).toBe(55);
 
     // Verify 8 new skills are present
     const newSkillIds = [
@@ -56,9 +56,9 @@ describe('Milestone 113: Complete 50-Skill Matrix & Active Dungeon/Combat Skill 
       expect(sys.skills[id]?.id).toBe(id);
     }
 
-    // Verify all 10 Knowledge skills
+    // Verify all 11 Knowledge skills
     const knowledgeSkills = Object.keys(sys.skills).filter((s) => s.startsWith('knowledge_'));
-    expect(knowledgeSkills.length).toBe(10);
+    expect(knowledgeSkills.length).toBe(11);
     expect(knowledgeSkills.sort()).toEqual([
       'knowledge_arcana',
       'knowledge_architecture',
@@ -69,6 +69,7 @@ describe('Milestone 113: Complete 50-Skill Matrix & Active Dungeon/Combat Skill 
       'knowledge_nature',
       'knowledge_nobility',
       'knowledge_planes',
+      'knowledge_psionics',
       'knowledge_religion'
     ]);
   });

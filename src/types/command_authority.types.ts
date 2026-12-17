@@ -50,7 +50,12 @@ export type MountRideTaskId =
   | 'fast_mount_dismount'
   | 'stand_on_mount'
   | 'unconscious_control'
-  | 'attack_from_cover';
+  | 'attack_from_cover'
+  | 'unseat_opponent'
+  | 'swim_while_mounted_calm'
+  | 'swim_while_mounted_rough'
+  | 'swim_while_mounted_stormy'
+  | 'enter_water_on_land_mount';
 
 /** Saddle category fitted on a mount (`none` = bareback `-5` penalty, `military` = `+2` stay in saddle). */
 export type MountSaddleKind = 'none' | 'riding' | 'military';
@@ -135,7 +140,7 @@ export interface MountRideTaskDefinition {
   readonly id: MountRideTaskId;
   readonly name: string;
   readonly dc: number;
-  readonly actionCost: 'free' | 'move' | 'none';
+  readonly actionCost: 'free' | 'move' | 'standard' | 'none';
   readonly description: string;
   readonly bypassedIfWarTrained?: boolean | undefined;
   readonly requiresWarTrained?: boolean | undefined;

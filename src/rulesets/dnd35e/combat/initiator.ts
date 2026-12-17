@@ -22,6 +22,7 @@ import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import type {
   DnD35ClassDefinition,
   DnD35FeatDefinition,
+  DnD35ItemDefinition,
   DnD35ManeuverDefinition,
   DnD35MartialDiscipline,
   DnD35SystemContent
@@ -39,6 +40,44 @@ export const DISCIPLINE_KEY_SKILL_MAP: Readonly<Record<DnD35MartialDiscipline, s
   tiger_claw: 'jump',
   white_raven: 'diplomacy'
 };
+
+/** Canonical Tome of Battle mapping from martial discipline ID to its preferred weapon IDs. */
+export const DISCIPLINE_PREFERRED_WEAPONS_MAP: Readonly<Record<DnD35MartialDiscipline, ReadonlyArray<string>>> = {
+  desert_wind: ['scimitar', 'light_mace', 'light_pick', 'spear', 'falchion'],
+  devoted_spirit: ['falchion', 'greatclub', 'longsword', 'maul'],
+  diamond_mind: ['rapier', 'shortspear', 'trident', 'bastard_sword', 'katana'],
+  iron_heart: ['bastard_sword', 'dwarven_waraxe', 'longsword', 'two_bladed_sword'],
+  setting_sun: ['short_sword', 'quarterstaff', 'nunchaku', 'unarmed_strike'],
+  shadow_hand: ['dagger', 'short_sword', 'sai', 'siangham', 'unarmed_strike', 'spiked_chain'],
+  stone_dragon: ['greatsword', 'greataxe', 'heavy_mace', 'unarmed_strike'],
+  tiger_claw: ['kukri', 'kama', 'handaxe', 'greataxe', 'claw', 'unarmed_strike'],
+  white_raven: ['battleaxe', 'greatsword', 'halberd', 'longsword', 'warhammer']
+};
+
+/**
+ * Collects all martial disciplines that recognize a weapon (from explicit `preferredWeaponDisciplineTags`
+ * on `weaponDef` plus the canonical `DISCIPLINE_PREFERRED_WEAPONS_MAP`).
+ */
+export function collectWeaponDisciplineTags(
+  weaponDef: Pick<DnD35ItemDefinition, 'id' | 'baseItemId' | 'preferredWeaponDisciplineTags'> | undefined,
+  baseWeaponId?: string,
+  weaponId?: string
+): ReadonlyArray<DnD35MartialDiscipline> {
+  const result = new Set<DnD35MartialDiscipline>(weaponDef?.preferredWeaponDisciplineTags ?? []);
+  const candidateIds = new Set<string>(
+    [weaponDef?.id, weaponDef?.baseItemId, baseWeaponId, weaponId].filter(
+      (id): id is string => id !== undefined && id.length > 0
+    )
+  );
+  for (const [disc, wpns] of Object.entries(DISCIPLINE_PREFERRED_WEAPONS_MAP) as Array<
+    [DnD35MartialDiscipline, ReadonlyArray<string>]
+  >) {
+    if (wpns.some((w) => candidateIds.has(w))) {
+      result.add(disc);
+    }
+  }
+  return Array.from(result);
+}
 
 const MAX_MANEUVER_LEVEL = 9;
 

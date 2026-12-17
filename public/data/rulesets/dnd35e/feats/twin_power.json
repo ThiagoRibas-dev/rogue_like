@@ -1,0 +1,15 @@
+{
+  "twin_power": {
+    "id": "twin_power",
+    "name": "Twin Power",
+    "sourceOrigin": "srd",
+    "featCategory": "metapsionic",
+    "description": "Expend your psionic focus and pay +6 PP to manifest a power twice simultaneously against its targets (XPH p. 52).",
+    "isFighterBonusFeat": false,
+    "metapsionicDescriptor": {
+      "ppFee": 6,
+      "focusCost": 1,
+      "twinResolution": true
+    }
+  }
+}

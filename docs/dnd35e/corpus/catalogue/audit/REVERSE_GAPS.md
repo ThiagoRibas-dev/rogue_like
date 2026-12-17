@@ -21,6 +21,7 @@ classes, spells, feats, items, psionics, monsters, races, deities, rules
 | Registry | Game-only artifacts |
 | :--- | ---: |
 | `items` | 226 |
+| `skills` | 55 |
 | `races` | 28 |
 | `domains` | 22 |
 | `spells` | 19 |
@@ -28,7 +29,7 @@ classes, spells, feats, items, psionics, monsters, races, deities, rules
 | `templates` | 7 |
 | `feats` | 2 |
 | `psionic_powers` | 0 |
-| **Total** | **311** |
+| **Total** | **366** |
 
 The exhaustive row data is in [`reverse-gaps.jsonl`](reverse-gaps.jsonl).
 

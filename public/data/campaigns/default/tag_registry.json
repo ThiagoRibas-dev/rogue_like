@@ -508,5 +508,10 @@
     "category": "item",
     "color": "#ef4444",
     "description": "Infused with draconic heritage or dragonfire."
+  },
+  "organic": {
+    "category": "item",
+    "color": "#84cc16",
+    "description": "Organic biological matter consumable by scavenging traits."
   }
 }

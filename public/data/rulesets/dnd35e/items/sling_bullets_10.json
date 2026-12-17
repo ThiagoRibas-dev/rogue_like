@@ -16,6 +16,12 @@
       "ammunition",
       "ammo:sling_bullet"
     ],
+    "ammunitionBreakage": {
+      "destroyOnHit": true,
+      "missBreakChancePercent": 50,
+      "recoverableOnMissSurvive": true,
+      "stripCoatingOnRecover": true
+    },
     "spriteId": "dcss_item_weapon_ranged_sling_bullet_1_new"
   }
 }

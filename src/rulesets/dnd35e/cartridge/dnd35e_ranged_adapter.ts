@@ -1,10 +1,18 @@
-import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
-import { ComponentType, type DamageComponent, type ItemComponent } from '../../../types/components.types.ts';
+import { addComponent, createEntity, getComponent } from '../../../core/ecs/ecs_core.ts';
+import { rng } from '../../../core/rng.ts';
+import {
+  ComponentType,
+  toItemInstanceId,
+  type DamageComponent,
+  type ItemComponent,
+  type PositionComponent,
+  type RenderableComponent
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from '../combat/attack_roll.ts';
 import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_resolver.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
-import { getDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
 
@@ -34,6 +42,8 @@ export interface DnD35eRangedAttackResult {
   readonly totalAttackBonus: number;
   readonly totalDamage: number;
   readonly ammoRemainingAfter: number;
+  readonly ammoOutcome?: 'destroyed_on_hit' | 'broken_on_miss' | 'recovered_on_floor' | 'none' | undefined;
+  readonly recoveredAmmoEntityId?: EntityId | undefined;
   readonly weaponReturned: boolean;
   readonly rerolledMiss: boolean;
   readonly reason?: string | undefined;
@@ -82,6 +92,7 @@ export function resolveDnD35eRangedAttack(
     readonly rerollOnMiss?:
       { readonly bonusDelta?: number | undefined; readonly forcedReroll?: number | undefined } | undefined;
     readonly take10OnAttackRoll?: boolean | undefined;
+    readonly forcedBreakageRollPercent?: number | undefined;
   }
 ): DnD35eRangedAttackResult {
   const makeAbortResult = (
@@ -101,6 +112,7 @@ export function resolveDnD35eRangedAttack(
     totalAttackBonus: 0,
     totalDamage: 0,
     ammoRemainingAfter,
+    ammoOutcome: 'none',
     weaponReturned: false,
     rerolledMiss: false,
     reason
@@ -277,8 +289,59 @@ export function resolveDnD35eRangedAttack(
   }
 
   const weaponReturned = options.weaponCategory === 'thrown' && options.returning === true;
+  let ammoOutcome: 'destroyed_on_hit' | 'broken_on_miss' | 'recovered_on_floor' | 'none' = 'none';
+  let recoveredAmmoEntityId: EntityId | undefined;
   if (options.ammoItemEntityId !== undefined && !weaponReturned) {
+    const ammoComp = getComponent(nextState, options.ammoItemEntityId, ComponentType.Item) as ItemComponent | undefined;
+    const ammoDef = ammoComp ? getDnD35ItemDefinition(nextState.campaign, ammoComp.itemId) : undefined;
+    const ammoRenderable = getComponent(nextState, options.ammoItemEntityId, ComponentType.Renderable) as
+      RenderableComponent | undefined;
+    const breakage = ammoDef?.ammunitionBreakage;
     nextState = consumeOneChargeOrDestroyActorItem(nextState, attackerId, options.ammoItemEntityId);
+
+    if (ammoComp && breakage) {
+      if (hit && breakage.destroyOnHit) {
+        ammoOutcome = 'destroyed_on_hit';
+      } else if (!hit) {
+        const rollPct = options.forcedBreakageRollPercent ?? Math.floor(rng.getUniform() * 100) + 1;
+        const breaksOnMiss = rollPct <= breakage.missBreakChancePercent;
+        if (breaksOnMiss || !breakage.recoverableOnMissSurvive) {
+          ammoOutcome = 'broken_on_miss';
+        } else {
+          const defPos = getComponent(nextState, defenderId, ComponentType.Position) as PositionComponent | undefined;
+          const [afterSpawn, floorAmmoId] = createEntity(nextState);
+          nextState = addComponent(afterSpawn, floorAmmoId, {
+            type: ComponentType.Position,
+            x: defPos?.x ?? 0,
+            y: defPos?.y ?? 0,
+            ...(defPos?.z !== undefined ? { z: defPos.z } : {})
+          });
+          nextState = addComponent(nextState, floorAmmoId, {
+            type: ComponentType.Item,
+            itemId: ammoComp.itemId,
+            instanceId: toItemInstanceId(`${ammoComp.itemId}_recovered_${floorAmmoId}`),
+            charges: 1,
+            ...(ammoComp.casterLevel !== undefined ? { casterLevel: ammoComp.casterLevel } : {}),
+            ...(ammoComp.enhancements !== undefined ? { enhancements: [...ammoComp.enhancements] } : {})
+          });
+          if (ammoRenderable) {
+            nextState = addComponent(nextState, floorAmmoId, ammoRenderable);
+          } else if (ammoDef) {
+            nextState = addComponent(nextState, floorAmmoId, {
+              type: ComponentType.Renderable,
+              glyph: ammoDef.glyph,
+              fg: ammoDef.fg,
+              bg: ammoDef.bg
+            });
+          }
+          // Surviving recovered floor ammo strips consumable weapon coatings when stripCoatingOnRecover !== false
+          ammoOutcome = 'recovered_on_floor';
+          recoveredAmmoEntityId = floorAmmoId;
+        }
+      }
+    } else if (ammoComp) {
+      ammoOutcome = hit ? 'destroyed_on_hit' : 'broken_on_miss';
+    }
   }
   const ammoRemainingAfter =
     effectiveAmmoRemaining !== undefined
@@ -301,6 +364,8 @@ export function resolveDnD35eRangedAttack(
     totalAttackBonus: effectiveAttackBonus,
     totalDamage,
     ammoRemainingAfter,
+    ammoOutcome,
+    ...(recoveredAmmoEntityId !== undefined ? { recoveredAmmoEntityId } : {}),
     weaponReturned,
     rerolledMiss: rollResult.rerolledMiss === true
   };

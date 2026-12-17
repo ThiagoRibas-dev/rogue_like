@@ -1611,6 +1611,23 @@ Per `AGENTS.md` Rule 21 (Zero Content-ID or Bespoke-Property Branching) and [`do
 
 ---
 
+### 9.60 Cartridge Completion Wave 221C: Alternate Magic, Psionics, Subsystems, Settlement Economy & Purity Sweep (Phase 61, Milestone 221C)
+
+1. **Six Targeted Tier 1 Console Extensions & Zero Content-ID Purity (`src/types/`, `src/core/`, `src/systems/`, `src/rulesets/dnd35e/`)**:
+   - Extended Tier 1 Console primitives (`ResourcePoolEntry.lockedUntilRest` & `manualRechargeOnly`, `TacticalCardState` deck-recovery, organic nutrition `DigestibleNutrientProfile` without item-ID hardcoding, `ActiveStatusEffect` `dismissible`/`maxCharges`/`remainingCharges`/`triggerRelease`/`isPermanent`, and `SettlementEconomyResolver` policies) alongside `sourcePath` Option 3 domain provenance (`class:/feat:/status:`) eliminating Tier-2 content-ID checks across 25 sites.
+2. **M220 Residuals & Settlement Social Economy (`equipment/item_activation.ts`, `cartridge/dnd35e_ranged_adapter.ts`, `ride_mount_resolver.ts`, `settlement_economy_resolver.ts`)**:
+   - Added item-granted special-attack execution, canonical 50% miss-breakage ammunition lifecycle, all 17 Ride tasks with *PHB* p. 80 footnote-1 RAW ACP parity (`fast_mount_dismount`), settlement community-size/GP-limit predicates, and temporary social attitude shifts.
+3. **Batch 6 Feats, Taint, Soulknife/Incarnum, Spellthief, Rituals & Item Construction (`combat/{tactical_options,opposed_social,steal_arcana}.ts`, `spatial/sense_resolver.ts`, `magic/{taint,manifested_weapon,ritual_resolver,incarnum}.ts`, `equipment/item_construction.ts`)**:
+   - Added `min_manifester_level` and `class_selection` prerequisite ASTs, feat-authored tactical dials (`Heedless Charge` AC redirection, *Raptor School*), maritime opposed Intimidate decay, Scent & *Scorpion's Sense* overlays, prayerbook list expansions, Quick Reconnoiter free Spot/Listen, ingested save scoping, Martial Stances/Preferred Weapons, HoH Corruption/Depravity Taint, Mind Blade & Rapid Meldshaping, Spellthief/Psithief stealing, and cooperative XP rituals/relic crafting.
+4. **Batch 8 Psionics, XP/Permanence, Interplanar Travel & Wish-Like Effects (`magic/{psionic_focus,psionic_pp_surcharge,aura_detection_resolver,effect_lifecycle_resolver,wish_effect_resolver,planar_transit_resolver}.ts`)**:
+   - Delivered the full XPH Psionic Focus economy (`manualRechargeOnly: true`), Psicrystal max-2 capacity, explicit PLA augmentation steppers, 55 skills (`knowledge_psionics`, `psicraft`, `use_psionic_device`, `truespeak`), Take-10 ML checks, Inbound PP surcharge (*Psionic Hole*), Metapsionic stacking fees, *Psychic Renewal*, *Sense Quintessence* & `min_affiliation`, non-restorable Psionic XP economy, Permanence/Dismissal/Trigger Release, Dream/Demiplane/Astral Seed planar transit with *Transdimensional Power* & O(1) gestation, and declarative *Wish / Miracle / Bend Reality / Reality Revision*.
+5. **Batch 9 Alternate Class Magic (`magic/{alternate_magic_helpers,pact_magic,pact_magic_dag,shadow_magic,truename_magic}.ts`, `classes/{binder,shadowcaster,truenamer}.json`)**:
+   - Implemented **Pact Magic** (24h Soul Binding surviving 8h rest, rushed `-10` poor pact, Suppress Sign, disobedience `-1` stacking, Pact Augmentation, 5-round cooldowns, DAG & companion sync in `pact_magic_dag.ts`), **Shadow Magic** (*Tome of Magic* RAW: dual MAD Int cast gate / Cha Save DC, Spell `1/day` → SLA `2/day` → Su `3/day` escalation, duplicate-mystery daily uses without inflating `floor(distinctPaths / 2)` bonus feats, biological *Sustaining Shadow*, zero Magic Points), and **Truename Magic** (all 3 Lexicons, Law of Resistance `+2/success` reset on 8h rest, cross-entity Law of Sequence, vocal-only silence gate).
+6. **Inverted `UseAbility` Dispatch & Acyclic Modularization (`cartridge/{ability_dispatch_registry,ability_handler.types,action_budget_hydration,ability_handlers_*}.ts`, `magic/{metapsionic_resolver,wish_effect_handlers,taint_summary}.ts`, `combat/steal_arcana_state.ts`)**:
+   - Inverted `IntentType.UseAbility` and targeting-verb dispatch out of monolithic `if/else` chains in `dnd35e_turn_budget.ts` and `dnd35e_ruleset.ts` into the ordered registry in `ability_dispatch_registry.ts` backed by 5 handler modules and acyclic leaf hydration (`action_budget_hydration.ts`), keeping all Wave 221C and dispatch SPOC files strictly under 300 lines with `0` open Cartridge gaps (`153 / 153` closed).
+
+---
+
 ## Cross-Reference Index
 
 | Topic | See Also |

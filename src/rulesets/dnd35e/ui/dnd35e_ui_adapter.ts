@@ -33,6 +33,8 @@ import { computeEncumbranceState } from '../combat/tactical_doctrine.ts';
 import { canToggleTwoHandedGrip } from '../equipment_physics.ts';
 import { DND35E_CP_PER_GP, DND35E_DEFAULT_CURRENCY_CONFIG } from '../currency.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
+import { collectWeaponDisciplineTags } from '../combat/initiator.ts';
+import { DND35E_MARTIAL_STANCE_TAG } from '../constants/protocol_keys.constants.ts';
 import { collectActiveSpellStanceOptions } from '../magic/spell_effects.ts';
 import { getDnD35ItemsRegistry } from '../srd_registry.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -179,6 +181,9 @@ export class DnD35UIAdapter implements ICartridgeUIAdapter {
           if (def?.category === 'weapon') {
             stanceSelfTags.push(`wielding:${def.id}`);
             if (def.baseItemId) stanceSelfTags.push(`wielding:${def.baseItemId}`);
+            for (const disc of collectWeaponDisciplineTags(def, def.baseItemId, def.id)) {
+              stanceSelfTags.push(`${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${disc}`);
+            }
           }
         }
       }

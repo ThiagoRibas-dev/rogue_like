@@ -1,0 +1,81 @@
+{
+  "scourge_of_the_seas": {
+    "id": "scourge_of_the_seas",
+    "name": "Scourge of the Seas",
+    "sourceOrigin": "non_srd",
+    "description": "Once per day while aboard a maritime vessel, demoralize enemies aboard an opposing vessel within sighting range using Intimidate against HD + Wisdom modifier; fear lasts while you remain in sight and 1 round after (Stormwrack p. 93).",
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "cha",
+          "minScore": 15
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "intimidate",
+          "minRanks": 4
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_scourge_of_the_seas",
+      "name": "Scourge of the Seas",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "scourge_of_the_seas",
+        "maxBase": 1,
+        "refreshCycle": "daily",
+        "actionCost": "standard",
+        "poolTags": [
+          "social_attack",
+          "fear"
+        ],
+        "poolAction": {
+          "kind": "opposed_social_attack",
+          "attackerSkillId": "intimidate",
+          "defenderResistanceMode": "level_plus_wis",
+          "rangeFt": 120,
+          "useVesselSightingRange": true,
+          "requiresTargetTagsAny": [
+            "context:maritime"
+          ],
+          "outcomeTiers": [
+            {
+              "minMargin": 10,
+              "statusId": "panicked",
+              "escalateFear": true,
+              "durationRounds": 10,
+              "sightAnchored": true,
+              "afterSightLostRounds": 1
+            },
+            {
+              "minMargin": 1,
+              "statusId": "frightened",
+              "escalateFear": true,
+              "durationRounds": 10,
+              "sightAnchored": true,
+              "afterSightLostRounds": 1
+            },
+            {
+              "minMargin": 0,
+              "maxMargin": 0,
+              "statusId": "shaken",
+              "escalateFear": true,
+              "durationRounds": 10,
+              "sightAnchored": true,
+              "afterSightLostRounds": 1
+            }
+          ]
+        }
+      }
+    },
+    "tags": [
+      "general",
+      "social"
+    ]
+  }
+}

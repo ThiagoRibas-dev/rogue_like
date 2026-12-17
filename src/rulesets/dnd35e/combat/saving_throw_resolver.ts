@@ -12,13 +12,14 @@ import { addMessage, MessageLogCategory } from '../../../systems/message.system.
 import { ComponentType, type StatusEffectsComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
-import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { DND35E_RULE_KEY, DND35E_VECTOR_TAG } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import type { SaveType } from '../types/dnd35e.types.ts';
+import type { SaveType, StatModifier } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveSavingThrow } from './damage_vitality.ts';
 import { evaluateSaveImmediateReaction } from './immediate_reactions.ts';
@@ -38,6 +39,8 @@ export interface ActorSavingThrowParams {
   readonly allowReroll?: boolean | undefined;
   readonly effectId?: string | undefined;
   readonly effectTags?: ReadonlyArray<string> | undefined;
+  readonly deliveryVector?: 'ingested' | 'inhaled' | 'injury' | 'contact' | undefined;
+  readonly conditionalEffectModsAlreadyApplied?: boolean | undefined;
   readonly sourceEntityId?: number | undefined;
   /** When true, permits `auto_pause_prompt` discharge wards to suspend this save with `deferred: true`. */
   readonly allowAutoPausePrompt?: boolean | undefined;
@@ -86,6 +89,82 @@ function actorHasDeclarativeMettle(state: GameState, entityId: EntityId): boolea
   return false;
 }
 
+const DELIVERY_VECTOR_TAG_MAP: Readonly<Record<NonNullable<ActorSavingThrowParams['deliveryVector']>, string>> = {
+  ingested: DND35E_VECTOR_TAG.Ingested,
+  inhaled: DND35E_VECTOR_TAG.Inhaled,
+  injury: DND35E_VECTOR_TAG.Injury,
+  contact: DND35E_VECTOR_TAG.Contact
+};
+
+function computeMarginalConditionalSaveBonus(
+  state: GameState,
+  entityId: EntityId,
+  saveType: SaveType,
+  effectiveEffectTags: ReadonlyArray<string>
+): number {
+  if (effectiveEffectTags.length === 0) return 0;
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const dndData = getDnD35EntityData(state, entityId);
+  const selfTags = projectDnD35ActorSemanticTags(
+    dndData,
+    [],
+    undefined,
+    sysContent?.classes,
+    sysContent?.skills,
+    sysContent?.domains,
+    sysContent?.feats,
+    sysContent?.conditionEffects
+  );
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+  const condMods: StatModifier[] = [];
+  const seen = new Set<string>();
+  const pushCondMod = (m: StatModifier): void => {
+    if (m.targetStat !== 'saves' && m.targetStat !== saveType) return;
+    if (!m.condition?.effectTagsAny?.length) return;
+    const key = `${m.sourcePath ?? m.sourceId}|${m.targetStat}|${m.value}|${m.bonusType}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    condMods.push(m);
+  };
+
+  const compiledPaths = (dndData.statModifiers ?? [])
+    .map((m) => m.sourcePath ?? m.sourceId ?? '')
+    .filter((s) => s.length > 0);
+  for (const m of dndData.statModifiers ?? []) pushCondMod(m);
+  if (sysContent) {
+    for (const rawFeat of dndData.feats ?? []) {
+      const { baseFeatId } = parseParameterizedFeatId(rawFeat);
+      if (suppressedIds.includes(rawFeat) || suppressedIds.includes(baseFeatId)) continue;
+      const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
+      if (!featDef) continue;
+      const bundleId = featDef.effectBundle?.bundleId;
+      const alreadyCompiled = compiledPaths.some(
+        (sp) =>
+          sp.startsWith(`feat:${rawFeat}`) ||
+          sp.startsWith(`feat:${featDef.id}`) ||
+          sp.startsWith(`bundle:${featDef.id}`) ||
+          (bundleId !== undefined && sp.startsWith(`bundle:${bundleId}`))
+      );
+      if (alreadyCompiled) continue;
+      for (const m of [...(featDef.modifiers ?? []), ...(featDef.effectBundle?.modifiers ?? [])]) {
+        pushCondMod({
+          targetStat: m.target as StatModifier['targetStat'],
+          value: m.value,
+          bonusType: m.type,
+          sourceId: `${featDef.id}:${m.id}`,
+          sourcePath: `feat:${featDef.id}/${m.id}`,
+          origin: 'ex',
+          ...(m.condition !== undefined ? { condition: m.condition } : {})
+        });
+      }
+    }
+  }
+  if (condMods.length === 0) return 0;
+  const baseline = resolveTypedModifiers(condMods, { selfTags });
+  const withTags = resolveTypedModifiers(condMods, { selfTags, effectTags: effectiveEffectTags });
+  return withTags - baseline;
+}
+
 /**
  * Resolves a D&D 3.5e saving throw for `entityId` through one canonical SPOC pipeline:
  * 1. Evaluates immediate save reactions and consumes any armed declared `'save'` roll bonus.
@@ -94,15 +173,30 @@ function actorHasDeclarativeMettle(state: GameState, entityId: EntityId): boolea
  *    declarative `roll_reroll` resource pool (e.g., Crusader *Zealous Surge*, Luck Domain, *Protected Destiny*).
  */
 export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSavingThrowResult {
+  const effectiveEffectTags =
+    params.deliveryVector !== undefined || (params.effectTags && params.effectTags.length > 0)
+      ? Array.from(
+          new Set([
+            ...(params.effectTags ?? []),
+            ...(params.deliveryVector !== undefined ? [DELIVERY_VECTOR_TAG_MAP[params.deliveryVector]] : [])
+          ])
+        )
+      : undefined;
+  const marginalConditionalBonus =
+    effectiveEffectTags && params.conditionalEffectModsAlreadyApplied !== true
+      ? computeMarginalConditionalSaveBonus(params.state, params.entityId, params.saveType, effectiveEffectTags)
+      : 0;
+  const baseSaveWithConditionals = params.saveModifier + marginalConditionalBonus;
+
   const reactionRes =
     params.skipReactionPrompts === true
       ? { state: params.state, saveBonus: 0, promptedForReaction: false }
       : evaluateSaveImmediateReaction(params.state, params.entityId, params.saveType, {
           dc: params.dc,
-          saveModifier: params.saveModifier,
+          saveModifier: baseSaveWithConditionals,
           ...(params.saveEffect !== undefined ? { saveEffect: params.saveEffect } : {}),
           ...(params.effectId !== undefined ? { effectId: params.effectId } : {}),
-          ...(params.effectTags !== undefined ? { effectTags: params.effectTags } : {}),
+          ...(effectiveEffectTags !== undefined ? { effectTags: effectiveEffectTags } : {}),
           ...(params.sourceEntityId !== undefined ? { sourceEntityId: params.sourceEntityId } : {}),
           ...(params.forcedNaturalRoll !== undefined ? { forcedNaturalRoll: params.forcedNaturalRoll } : {}),
           allowAutoPausePrompt: params.allowAutoPausePrompt === true
@@ -120,7 +214,7 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
   }
   const armedBonus = consumeArmedDeclaredRollBonus(runningState, params.entityId, 'save');
   runningState = armedBonus.state;
-  const effectiveSaveModifier = params.saveModifier + reactionRes.saveBonus + armedBonus.bonusValue;
+  const effectiveSaveModifier = baseSaveWithConditionals + reactionRes.saveBonus + armedBonus.bonusValue;
 
   const saveEffect = params.saveEffect ?? 'negates';
   const isReflexHalfDamageEffect = params.saveType === 'ref' && (saveEffect === 'half' || saveEffect === 'partial');
@@ -150,7 +244,7 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
     initialTotal: initial.total,
     succeeded: initial.success,
     saveType: params.saveType,
-    ...(params.effectTags !== undefined ? { effectTags: params.effectTags } : {}),
+    ...(effectiveEffectTags !== undefined ? { effectTags: effectiveEffectTags } : {}),
     ...(params.allowReroll !== undefined ? { allowReroll: params.allowReroll } : {}),
     rollLabel: `${params.saveType.toUpperCase()} save vs DC ${params.dc}`,
     rerollFn: (bonusDelta) => {

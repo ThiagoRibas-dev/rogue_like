@@ -247,6 +247,8 @@ export function formatPrerequisiteLeafLabel(node: PrerequisiteNode, ctx: Prerequ
       return `Manifester Level ${node.minManifesterLevel}+`;
     case 'min_spell_resistance':
       return `Spell Resistance ${node.minSr}+`;
+    case 'min_affiliation':
+      return `${node.affiliationId.replace(/_/g, ' ')} Affiliation ${node.minScore}+`;
     case 'not':
       return `Not (${formatPrerequisiteLeafLabel(node.child, ctx)})`;
     case 'and':

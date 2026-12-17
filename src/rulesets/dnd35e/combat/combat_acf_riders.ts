@@ -15,11 +15,12 @@ import {
   syncSpatialFlankingGraph
 } from '../spatial/flanking_graph.ts';
 import {
-  DND35E_ALIGNMENT_TAG,
   DND35E_FEATURE_TAG,
+  DND35E_SCALING_POOL_KEY,
   DND35E_STATUS_TAG,
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import type { AbilityId, DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35SmiteProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 
@@ -48,25 +49,6 @@ const RAGE_WILL_BASE = 2;
 const RAGE_WILL_GREATER = 3;
 const RAGE_WILL_MIGHTY = 4;
 const RAGE_AC_PENALTY = -2;
-
-/** Default backward-compatible Paladin Smite Evil profile when JSON omits explicit `smiteProfile`. */
-const DEFAULT_PALADIN_SMITE_PROFILE: DnD35SmiteProfile = {
-  smiteId: 'smite_evil',
-  name: 'Smite Evil',
-  armedStatusId: SMITE_EVIL_ACTIVE_STATUS_ID,
-  poolId: 'smite_evil',
-  alternatePoolCost: 1,
-  actionCost: 'free',
-  targetCondition: { targetTagsAny: [DND35E_ALIGNMENT_TAG.Evil] },
-  attackAbility: 'cha',
-  damageScalingSource: 'scaling_pool',
-  damageScalingId: 'smite_evil_damage_level',
-  chargeMultiplierTag: DND35E_TRAIT_TAG.ChargingSmite,
-  chargeDamageMultiplier: 3,
-  refundOnMissOrInvalidCharge: false,
-  doubleBonusDamageOnNat20WithoutConfirm: false,
-  rerollIncorporealMissChance: false
-};
 
 /** Resolved Smite & Charging Smite attack/damage context for a single strike. */
 export interface SmiteStrikeContext {
@@ -117,7 +99,6 @@ export function collectActiveSmiteProfiles(
     }
   }
 
-  pushProfile(DEFAULT_PALADIN_SMITE_PROFILE);
   return collected;
 }
 
@@ -222,13 +203,19 @@ export function resolveSmiteAndChargeContext(params: {
  */
 export function resolveSneakAttackDiceCount(
   attackerData: DnD35EntityData,
-  attackerSelfTags: ReadonlyArray<string>
+  attackerSelfTags: ReadonlyArray<string>,
+  statModifiers?: ReadonlyArray<StatModifier>
 ): number {
-  const poolDice = attackerData.scalingPools?.['sneak_attack_dice'] ?? 0;
-  if (poolDice > 0) return poolDice;
-
-  const featureSneakDice = attackerSelfTags.filter((t) => t.startsWith(DND35E_FEATURE_TAG.SneakAttackPrefix)).length;
-  return featureSneakDice;
+  const poolDice = attackerData.scalingPools?.[DND35E_SCALING_POOL_KEY.SneakAttackDice] ?? 0;
+  const baseDice =
+    poolDice > 0 ? poolDice : attackerSelfTags.filter((t) => t.startsWith(DND35E_FEATURE_TAG.SneakAttackPrefix)).length;
+  const modDice = statModifiers
+    ? resolveTypedModifiers(
+        statModifiers.filter((m) => m.targetStat === DND35E_SCALING_POOL_KEY.SneakAttackDice),
+        { selfTags: attackerSelfTags }
+      )
+    : 0;
+  return baseDice + Math.max(0, modDice);
 }
 
 /**
@@ -246,7 +233,13 @@ export function resolvePrecisionDamageOnHit(params: {
   readonly fortificationNegated: boolean;
   readonly concealmentMissChance: number;
   readonly attackerSelfTags: ReadonlyArray<string>;
-}): { readonly damage: number; readonly diceUsed: number; readonly usedPenetratingStrike: boolean } {
+  readonly sacrificedSneakDice?: number | undefined;
+}): {
+  readonly damage: number;
+  readonly diceUsed: number;
+  readonly usedPenetratingStrike: boolean;
+  readonly sneakAttackQualified: boolean;
+} {
   const {
     sneakAttackDice,
     isFlanking,
@@ -254,35 +247,55 @@ export function resolvePrecisionDamageOnHit(params: {
     targetImmuneToCrits,
     fortificationNegated,
     concealmentMissChance,
-    attackerSelfTags
+    attackerSelfTags,
+    sacrificedSneakDice
   } = params;
 
   if (sneakAttackDice <= 0 || concealmentMissChance > 0) {
-    return { damage: 0, diceUsed: 0, usedPenetratingStrike: false };
+    return { damage: 0, diceUsed: 0, usedPenetratingStrike: false, sneakAttackQualified: false };
   }
 
   if (!isFlanking && !isTargetDeniedDex) {
-    return { damage: 0, diceUsed: 0, usedPenetratingStrike: false };
+    return { damage: 0, diceUsed: 0, usedPenetratingStrike: false, sneakAttackQualified: false };
   }
 
   const hasPenetratingStrike =
     attackerSelfTags.includes(DND35E_TRAIT_TAG.PenetratingStrike) ||
     attackerSelfTags.includes(DND35E_FEATURE_TAG.PenetratingStrike);
 
+  const sacrifice = Math.max(0, Math.floor(sacrificedSneakDice ?? 0));
   if (targetImmuneToCrits || fortificationNegated) {
     if (isFlanking && hasPenetratingStrike) {
       const halfDice = Math.floor(sneakAttackDice / 2);
       if (halfDice <= 0) {
-        return { damage: 0, diceUsed: 0, usedPenetratingStrike: false };
+        return { damage: 0, diceUsed: 0, usedPenetratingStrike: false, sneakAttackQualified: false };
       }
-      const roll = evaluateDiceExpression(`${halfDice}d6`);
-      return { damage: Math.max(0, roll.total), diceUsed: halfDice, usedPenetratingStrike: true };
+      const effectiveDice = Math.max(0, halfDice - sacrifice);
+      if (effectiveDice <= 0) {
+        return { damage: 0, diceUsed: 0, usedPenetratingStrike: true, sneakAttackQualified: true };
+      }
+      const roll = evaluateDiceExpression(`${effectiveDice}d6`);
+      return {
+        damage: Math.max(0, roll.total),
+        diceUsed: effectiveDice,
+        usedPenetratingStrike: true,
+        sneakAttackQualified: true
+      };
     }
-    return { damage: 0, diceUsed: 0, usedPenetratingStrike: false };
+    return { damage: 0, diceUsed: 0, usedPenetratingStrike: false, sneakAttackQualified: false };
   }
 
-  const roll = evaluateDiceExpression(`${sneakAttackDice}d6`);
-  return { damage: Math.max(0, roll.total), diceUsed: sneakAttackDice, usedPenetratingStrike: false };
+  const effectiveDice = Math.max(0, sneakAttackDice - sacrifice);
+  if (effectiveDice <= 0) {
+    return { damage: 0, diceUsed: 0, usedPenetratingStrike: false, sneakAttackQualified: true };
+  }
+  const roll = evaluateDiceExpression(`${effectiveDice}d6`);
+  return {
+    damage: Math.max(0, roll.total),
+    diceUsed: effectiveDice,
+    usedPenetratingStrike: false,
+    sneakAttackQualified: true
+  };
 }
 
 /**
@@ -303,8 +316,8 @@ export function finalizeStrikeAcfStateUpdates(params: {
   let runningState = params.state;
   const { attackerId, defenderId, attackerSelfTags, hit, smiteCtx, isDecisiveStrike } = params;
 
-  if (smiteCtx.isSmiteAttempt) {
-    const profile = smiteCtx.activeProfile ?? DEFAULT_PALADIN_SMITE_PROFILE;
+  if (smiteCtx.isSmiteAttempt && smiteCtx.activeProfile) {
+    const profile = smiteCtx.activeProfile;
     runningState = removeStatusEffectById(runningState, attackerId, profile.armedStatusId);
     const shouldRefund =
       (smiteCtx.isChargingSmiteAttack || profile.refundOnMissOrInvalidCharge) && (!hit || !smiteCtx.smiteTargetMatched);

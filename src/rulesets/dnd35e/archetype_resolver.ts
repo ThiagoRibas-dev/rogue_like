@@ -5,7 +5,6 @@ import {
   buildAdvancementEntryModifiers,
   resolveAdvancementEntryForHitDice
 } from './creature_advancement.ts';
-import { synthesizeDragonFromRaceTier, synthesizeElementalFromRaceTier } from './family_synthesizer.ts';
 import { buildHitDieTrackFromClass } from './progression.ts';
 import {
   buildClassAndDomainEffectModifiers,
@@ -366,24 +365,14 @@ export function getDnD35Archetype(
     return hydrateRaceAsArchetype(systemContent, races[archetypeId]!);
   }
 
-  if (archetypeId.startsWith('dragon_')) {
-    const parts = archetypeId.split('_');
-    if (parts.length >= 3) {
-      const dragonRace = races?.[`dragon_${parts[1]!}`];
-      const ageCategoryId = parts.slice(2).join('_');
-      if (dragonRace?.rhdProgression?.tiers?.some((t) => t.tierId === ageCategoryId)) {
-        return synthesizeDragonFromRaceTier(dragonRace, ageCategoryId);
-      }
-    }
-  }
-
-  if (archetypeId.startsWith('elemental_')) {
-    const parts = archetypeId.split('_');
-    if (parts.length >= 3) {
-      const elementalRace = races?.[`elemental_${parts[1]}`];
-      const stepId = parts.slice(2).join('_');
-      if (elementalRace?.rhdProgression?.tiers?.some((t) => t.tierId === stepId)) {
-        return synthesizeElementalFromRaceTier(elementalRace, stepId);
+  if (races) {
+    for (const race of Object.values(races)) {
+      if (!race.rhdProgression?.tiers?.length) continue;
+      const prefix = `${race.id}_`;
+      if (!archetypeId.startsWith(prefix)) continue;
+      const tierId = archetypeId.slice(prefix.length);
+      if (race.rhdProgression.tiers.some((t) => t.tierId === tierId)) {
+        return hydrateRaceAsArchetype(systemContent, race, { tierId });
       }
     }
   }

@@ -220,6 +220,7 @@ export interface ActiveStatusBreathModeDescriptor {
   readonly dcOverride?: number | undefined;
   readonly applyConditionId?: string | undefined;
   readonly conditionDurationDice?: string | undefined;
+  readonly usagePoolId?: string | undefined;
 }
 
 /** Serializable per-turn ongoing burn rider on an active status effect (e.g. catch-on-fire or clinging breath). */
@@ -283,6 +284,40 @@ export interface ActiveStatusEffect {
         readonly damageDice?: string | undefined;
       }
     | undefined;
+  /** Whether the creator/bearer may dismiss this status effect manually (Gap 25). */
+  readonly dismissible?: boolean | undefined;
+  /** Remaining expendable charges for charge-gated effects (Gap 25). */
+  readonly remainingCharges?: number | undefined;
+  /** Maximum charges restored upon `chargeRefreshCycle` (Gap 25). */
+  readonly maxCharges?: number | undefined;
+  /** Lifecycle refresh cadence resetting `remainingCharges` back to `maxCharges` (Gap 25). */
+  readonly chargeRefreshCycle?: ResourceRefreshCycle | undefined;
+  /** Declarative trigger-release payload fired on matching event windows (Gap 25). */
+  readonly triggerRelease?: ActiveStatusTriggerRelease | undefined;
+  /** Anchor entity that must remain visible to keep this effect frozen without expiring (Gap 4). */
+  readonly sightAnchoredToEntityId?: EntityId | undefined;
+  /** Rounds remaining after sight to `sightAnchoredToEntityId` is lost (Gap 4). */
+  readonly afterSightLostRounds?: number | undefined;
+  /** Active countdown once sight to `sightAnchoredToEntityId` has been lost (Gap 4). */
+  readonly sightLostRemainingRounds?: number | undefined;
+}
+
+/**
+ * Trigger-release metadata stored on an active status effect so event windows can discharge it declaratively.
+ */
+export interface ActiveStatusTriggerRelease {
+  readonly triggerWindows: ReadonlyArray<string>;
+  readonly actionCost: 'free' | 'immediate' | 'none';
+  readonly consumesCharge: boolean;
+  readonly releasePowerId?: string | undefined;
+  readonly releaseSpellId?: string | undefined;
+  readonly releaseConditionId?: string | undefined;
+  readonly releaseDamageDice?: string | undefined;
+  readonly releaseDamageType?: string | undefined;
+  readonly releaseDurationRounds?: number | undefined;
+  readonly healDice?: string | undefined;
+  readonly cureConditionIds?: ReadonlyArray<string> | undefined;
+  readonly exclusiveGroup?: string | undefined;
 }
 
 /** Canonical reason codes recorded when an `ActiveStatusEffect` leaves an entity. */
@@ -486,6 +521,18 @@ export interface DiscoveredSocialInsightRecord {
   readonly source: SocialInsightDiscoverySource;
 }
 
+/** Two-phase timestamped attitude shift record on a directed social edge (Gap 35). */
+export interface TemporaryAttitudeShiftRecord {
+  readonly shiftId: string;
+  readonly label: string;
+  readonly appliedTurn: number;
+  readonly expiresAtTurn: number;
+  readonly startingAttitude: AttitudeTier;
+  readonly shiftedAttitude: AttitudeTier;
+  readonly postExpiryAttitude?: AttitudeTier | undefined;
+  readonly postExpiryExpiresAtTurn?: number | undefined;
+}
+
 /** Sparse directed social edge from the owning actor (`observer`) toward `targetEntityId`. */
 export interface DirectedSocialEdge {
   readonly targetEntityId: EntityId;
@@ -505,6 +552,8 @@ export interface DirectedSocialEdge {
   readonly actionCooldownsUntilHour?: Readonly<Record<string, number>> | undefined;
   /** AwSW-style encounter momentum counter for gating high-stakes actions within an active conversation. */
   readonly encounterPositiveMomentum?: number | undefined;
+  /** Active/decaying temporary attitude shifts evaluated read-only against `state.globalTurn` (Gap 35). */
+  readonly temporaryAttitudeShifts?: ReadonlyArray<TemporaryAttitudeShiftRecord> | undefined;
 }
 
 /**
@@ -671,6 +720,8 @@ export interface ResourcePoolEntry {
   readonly unlimitedUses?: boolean | undefined;
   readonly fuelPoolTag?: string | undefined;
   readonly fuelPoolCost?: number | undefined;
+  /** When true, `refreshResourcePools` skips auto-filling this pool (e.g., XPH `psionic_focus`). */
+  readonly manualRechargeOnly?: boolean | undefined;
 }
 
 /** Projected natural healing rate and bleed-negation summary on `ResourcePoolComponent` (`M219`). */
@@ -860,6 +911,11 @@ export interface PointAllocationPoolState {
   readonly capacityByReceptacle: Readonly<Record<string, number>>;
   readonly defaultCapacity: number;
   readonly reallocatedThisRound?: boolean | undefined;
+  /** Receptacles whose allocated points cannot be decreased until the next 8h rest (Gap 11). */
+  readonly lockedReceptacleIds?: ReadonlyArray<string> | undefined;
+  /** Temporary overcharges/overrides keyed by receptacle ID (`expiresTurn` exclusive, Gap 11). */
+  readonly effectivePointOverrides?:
+    Readonly<Record<string, { readonly points: number; readonly expiresTurn: number }>> | undefined;
 }
 
 /**

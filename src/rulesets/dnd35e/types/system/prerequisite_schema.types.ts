@@ -129,6 +129,11 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
     z.object({
       type: z.literal('min_spell_resistance'),
       minSr: z.number().int().positive()
+    }),
+    z.object({
+      type: z.literal('min_affiliation'),
+      affiliationId: z.string(),
+      minScore: z.number().int().nonnegative()
     })
   ])
 );

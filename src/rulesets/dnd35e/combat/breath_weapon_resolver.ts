@@ -1,23 +1,30 @@
 import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
+import { has3DLineOfSight } from '../../../map/fov_3d.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { resolveCardinalFacingVector } from '../../../systems/movement_footprint.ts';
-import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
+import { applyStatusEffect, removeStatusEffect } from '../../../systems/status-effect.system.ts';
 import {
   ComponentType,
   type DamageComponent,
+  type EquipmentComponent,
   type FighterComponent,
+  type ItemComponent,
+  type ItemOverlayEntry,
   type PositionComponent,
+  type ResourcePoolComponent,
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
-import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
+import { processDnD35eDamage } from '../cartridge/dnd35e_damage_processor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_BREATH_KEY, DND35E_FEATURE_TAG } from '../constants/protocol_keys.constants.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
   findActorBreathWeaponPoolDescriptor,
@@ -29,12 +36,25 @@ import { evaluateDiceExpression } from '../math/dice.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
-import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import type { AbilityId, DnD35ConditionId, DnD35EntityData, DnD35ResolvedActorStats } from '../types/dnd35e.types.ts';
+import {
+  getDnD35EntityData,
+  getDnD35ItemDefinition,
+  getDnD35ItemsRegistry,
+  setDnD35EntityData
+} from '../srd_registry.ts';
+import type {
+  AbilityId,
+  DnD35ConditionId,
+  DnD35EntityData,
+  DnD35ResolvedActorStats,
+  StatModifier
+} from '../types/dnd35e.types.ts';
 import {
   getDnD35SystemContent,
   type DnD35BreathWeaponMode,
   type DnD35FeatDefinition,
+  type DnD35ItemDefinition,
+  type DnD35SpecialAttackUnit,
   type DnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
 import { applyConditionWithEscalation } from './condition_registry.ts';
@@ -224,7 +244,7 @@ export function processTurnStartBreathAndOngoingEffects(state: GameState, entity
     nextState = processDnD35eDamage(nextState);
   }
 
-  return nextState;
+  return processTurnStartItemSpecialAttacks(nextState, entityId);
 }
 
 /**
@@ -250,7 +270,8 @@ export function executeDragonBreathWeaponMode(
   if (!mode || !sysContent) return state;
 
   const actorName = resolveEntityDisplayName(state, actorId, 'Dragon');
-  if ((dndData.breathCooldownRemainingRounds ?? 0) > 0) {
+  const usesRechargeClock = mode.rechargeDice !== '0' && mode.usagePoolId === undefined;
+  if (usesRechargeClock && (dndData.breathCooldownRemainingRounds ?? 0) > 0) {
     return addMessage(
       state,
       `${actorName}'s breath weapon is recharging (${dndData.breathCooldownRemainingRounds} round(s) remaining).`,
@@ -258,7 +279,26 @@ export function executeDragonBreathWeaponMode(
     );
   }
 
-  const dag = evaluateDnD35eEntityDAG(state, actorId);
+  let preSpentState = state;
+  if (mode.usagePoolId !== undefined) {
+    const spent = consumeResourcePool(preSpentState, actorId, mode.usagePoolId, 1);
+    if (!spent.allowed) {
+      return addMessage(
+        preSpentState,
+        `${actorName} has no remaining uses of ${mode.name}.`,
+        MessageLogCategory.System
+      );
+    }
+    preSpentState = spent.state;
+    const poolCompAfter = getComponent(preSpentState, actorId, ComponentType.ResourcePool) as
+      ResourcePoolComponent | undefined;
+    if ((poolCompAfter?.pools[mode.usagePoolId]?.current ?? 0) <= 0) {
+      const grantStatusId = `item_consume_special:${mode.modeId}`;
+      preSpentState = removeStatusEffect(preSpentState, actorId, grantStatusId, 'removed');
+    }
+  }
+
+  const dag = evaluateDnD35eEntityDAG(preSpentState, actorId);
   const totalHd = Math.max(
     1,
     dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
@@ -278,8 +318,10 @@ export function executeDragonBreathWeaponMode(
   const metaShapeOverride = activeMetaProfiles.find((p) => p.shapeOverride !== undefined)?.shapeOverride;
   const effectiveShape = metaShapeOverride ?? mode.shape;
 
-  const rechargeRoll = options?.forcedRechargeRoll ?? Math.max(1, evaluateDiceExpression(mode.rechargeDice).total);
-  const totalCooldown = Math.max(1, rechargeRoll + metaExtraCooldown);
+  const rechargeRoll = usesRechargeClock
+    ? (options?.forcedRechargeRoll ?? Math.max(1, evaluateDiceExpression(mode.rechargeDice).total))
+    : 0;
+  const totalCooldown = usesRechargeClock ? Math.max(1, rechargeRoll + metaExtraCooldown) : 0;
 
   const raceDef = dndData.raceId ? sysContent.races[dndData.raceId] : undefined;
   const tierSnap =
@@ -292,7 +334,7 @@ export function executeDragonBreathWeaponMode(
     const bladeDice = `${bladeDiceCount}${mode.dieType}`;
     const nextDnd: DnD35EntityData = {
       ...dndData,
-      breathCooldownRemainingRounds: totalCooldown,
+      ...(usesRechargeClock ? { breathCooldownRemainingRounds: totalCooldown } : {}),
       ephemeralWeapon: {
         sourceId: `breath:${mode.modeId}`,
         name: mode.name,
@@ -303,10 +345,10 @@ export function executeDragonBreathWeaponMode(
         useIterativeBab: true,
         maxAttacks: mode.maxIterativeAttacks ?? 4,
         excludesNaturalWeaponIds: mode.excludesNaturalWeaponIds,
-        expiresOnTurn: state.globalTurn + (mode.durationRounds ?? 1)
+        expiresOnTurn: preSpentState.globalTurn + (mode.durationRounds ?? 1)
       }
     };
-    let nextState = setDnD35EntityData(state, actorId, nextDnd);
+    let nextState = setDnD35EntityData(preSpentState, actorId, nextDnd);
     nextState = addFloatingText(nextState, actorId, mode.name.toUpperCase(), '#a855f7');
     return addMessage(
       nextState,
@@ -315,10 +357,12 @@ export function executeDragonBreathWeaponMode(
     );
   }
 
-  let nextState = setDnD35EntityData(state, actorId, {
-    ...dndData,
-    breathCooldownRemainingRounds: totalCooldown
-  });
+  let nextState = usesRechargeClock
+    ? setDnD35EntityData(preSpentState, actorId, {
+        ...dndData,
+        breathCooldownRemainingRounds: totalCooldown
+      })
+    : preSpentState;
 
   const actorPos = getComponent(nextState, actorId, ComponentType.Position) as PositionComponent | undefined;
   const effSize = dag?.dagResult.effectiveSize ?? dndData.sizeCategory;
@@ -592,18 +636,23 @@ export function executeDragonBreathWeaponMode(
  */
 export function executeDnD35eSpecialAttackUnit(params: {
   readonly unit: {
-    readonly attackId: string;
+    readonly id?: string | undefined;
+    readonly attackId?: string | undefined;
     readonly name: string;
     readonly kind: string;
     readonly saveType?: 'fort' | 'ref' | 'will' | 'none' | undefined;
     readonly dcBase?: number | undefined;
     readonly dcAbility?: AbilityId | undefined;
-    readonly dcScaling?: 'half_hd' | 'full_hd' | 'fixed' | undefined;
+    readonly dcScaling?: 'half_hd' | 'full_hd' | 'fixed' | 'none' | undefined;
     readonly saveEffect?: 'negates' | 'half' | 'partial' | 'none' | undefined;
+    readonly saveOutcome?: 'negates' | 'half' | 'partial' | undefined;
     readonly damageDice?: string | undefined;
     readonly damageType?: string | undefined;
     readonly conditionId?: string | undefined;
     readonly abilityDamage?: { readonly ability: AbilityId; readonly dice: string } | undefined;
+    readonly abilityDamageStat?: AbilityId | undefined;
+    readonly abilityDamageDice?: string | undefined;
+    readonly negativeLevels?: number | undefined;
     readonly negativeLevelsDice?: string | undefined;
   };
   readonly attackerHd: number;
@@ -624,7 +673,7 @@ export function executeDnD35eSpecialAttackUnit(params: {
   const hdContribution =
     unit.dcScaling === 'full_hd'
       ? Math.max(1, params.attackerHd)
-      : unit.dcScaling === 'fixed'
+      : unit.dcScaling === 'fixed' || unit.dcScaling === 'none'
         ? 0
         : dndFloor(Math.max(1, params.attackerHd) / BREATH_DC_HD_DIVISOR);
   const saveDc = dcBase + hdContribution + params.attackerAbilityMod + (params.specialAbilitySaveDcBonus ?? 0);
@@ -632,7 +681,7 @@ export function executeDnD35eSpecialAttackUnit(params: {
   const hasSave = unit.saveType !== undefined && unit.saveType !== 'none';
   const natRoll = params.forcedSaveRoll ?? 10;
   const saveSucceeded = hasSave && natRoll !== 1 && (natRoll === 20 || natRoll + params.targetSaveModifier >= saveDc);
-  const saveEffect = unit.saveEffect ?? 'negates';
+  const saveEffect = unit.saveOutcome ?? unit.saveEffect ?? 'negates';
 
   const rawDamage = unit.damageDice ? Math.max(1, evaluateDiceExpression(unit.damageDice).total) : 0;
   const damageDealt =
@@ -648,12 +697,15 @@ export function executeDnD35eSpecialAttackUnit(params: {
 
   const negatesSecondary = saveSucceeded && (saveEffect === 'negates' || saveEffect === 'half');
   const appliedConditionId = !negatesSecondary && unit.conditionId ? unit.conditionId : null;
-  const abilityDamageDealt =
-    !negatesSecondary && unit.abilityDamage ? Math.max(1, evaluateDiceExpression(unit.abilityDamage.dice).total) : 0;
-  const negativeLevelsApplied =
-    !negatesSecondary && unit.negativeLevelsDice
-      ? Math.max(1, evaluateDiceExpression(unit.negativeLevelsDice).total)
-      : 0;
+  const abDice = unit.abilityDamageDice ?? unit.abilityDamage?.dice;
+  const abilityDamageDealt = !negatesSecondary && abDice ? Math.max(1, evaluateDiceExpression(abDice).total) : 0;
+  const negativeLevelsApplied = !negatesSecondary
+    ? unit.negativeLevels !== undefined
+      ? unit.negativeLevels
+      : unit.negativeLevelsDice
+        ? Math.max(1, evaluateDiceExpression(unit.negativeLevelsDice).total)
+        : 0
+    : 0;
 
   return {
     saveDc,
@@ -663,4 +715,367 @@ export function executeDnD35eSpecialAttackUnit(params: {
     abilityDamageDealt,
     negativeLevelsApplied
   };
+}
+
+const ITEM_SPECIAL_RAMP_PREFIX = 'item_special_ramp:';
+const ITEM_RAMP_ROUND_TAG_PREFIX = 'ramping_concealment_round:';
+
+/**
+ * Stateful live execution of a declarative `DnD35SpecialAttackUnit` against targeted or AoE enemies (`Gap 31`).
+ */
+export function executeLiveDnD35eSpecialAttackUnit(
+  state: GameState,
+  attackerId: EntityId,
+  unit: DnD35SpecialAttackUnit,
+  options?: { readonly targetEntityId?: EntityId | undefined; readonly forcedSaveRoll?: number | undefined }
+): { readonly state: GameState; readonly affectedTargetIds: ReadonlyArray<EntityId> } {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const attackerDnd = getDnD35EntityData(state, attackerId);
+  const attackerDag = evaluateDnD35eEntityDAG(state, attackerId);
+  const attackerHd = Math.max(
+    1,
+    attackerDnd.tracks.reduce((sum, t) => sum + t.levels, 0)
+  );
+  const abilityMod = unit.dcAbility ? (attackerDag?.dagResult.effectiveAbilityModifiers[unit.dcAbility] ?? 0) : 0;
+  const hdContrib =
+    unit.dcScaling === 'full_hd'
+      ? attackerHd
+      : unit.dcScaling === 'none'
+        ? 0
+        : dndFloor(attackerHd / BREATH_DC_HD_DIVISOR);
+  const effectTags = Array.from(new Set([`special_attack:${unit.kind}`, ...unit.effectTags]));
+  const bonusDc = sysContent
+    ? resolveActorSaveDcBonusFromModifiers(attackerDnd, sysContent, attackerDag?.selfTags ?? [], undefined, effectTags)
+    : 0;
+  const saveDc = unit.dcBase + hdContrib + abilityMod + bonusDc;
+
+  const targetIds: EntityId[] = [];
+  if (options?.targetEntityId !== undefined) {
+    targetIds.push(options.targetEntityId);
+  } else {
+    const attackerPos = getComponent(state, attackerId, ComponentType.Position) as PositionComponent | undefined;
+    for (const candId of state.entities) {
+      if (candId === attackerId) continue;
+      if (
+        !canAttackHarmTarget(state, attackerId, candId, AttackDeliveryKind.Breath, {
+          isOffensive: true,
+          allowSelfHit: false
+        })
+      ) {
+        continue;
+      }
+      const candPos = getComponent(state, candId, ComponentType.Position) as PositionComponent | undefined;
+      if (attackerPos && candPos && unit.rangeFt > 0) {
+        const distFt = measureFootprintToFootprintDistanceFt(
+          attackerPos.x,
+          attackerPos.y,
+          attackerPos.footprintWidth ?? 1,
+          attackerPos.footprintHeight ?? 1,
+          candPos.x,
+          candPos.y,
+          candPos.footprintWidth ?? 1,
+          candPos.footprintHeight ?? 1
+        );
+        if (distFt > unit.rangeFt) continue;
+        if (
+          (unit.kind === 'gaze' || unit.shape === 'line' || unit.shape === 'cone') &&
+          !has3DLineOfSight(
+            state,
+            attackerPos.x,
+            attackerPos.y,
+            attackerPos.z ?? 0,
+            candPos.x,
+            candPos.y,
+            candPos.z ?? 0
+          )
+        ) {
+          continue;
+        }
+      }
+      targetIds.push(candId);
+    }
+  }
+
+  let runningState = state;
+  const affectedTargetIds: EntityId[] = [];
+  for (const tid of targetIds) {
+    const tName = resolveEntityDisplayName(runningState, tid, 'Target');
+    let saveSucceeded = false;
+    let damageMult = 1;
+    if (unit.saveType !== undefined) {
+      const targetDag = evaluateDnD35eEntityDAG(runningState, tid, { effectTags });
+      const saveMod = targetDag?.dagResult.saves[unit.saveType] ?? 0;
+      const saveRes = resolveActorSavingThrow({
+        state: runningState,
+        entityId: tid,
+        saveType: unit.saveType,
+        saveModifier: saveMod,
+        dc: saveDc,
+        saveEffect: unit.saveOutcome,
+        effectId: `special_attack:${unit.id}`,
+        effectTags,
+        sourceEntityId: attackerId,
+        ...(options?.forcedSaveRoll !== undefined ? { forcedNaturalRoll: options.forcedSaveRoll } : {})
+      });
+      runningState = saveRes.state;
+      saveSucceeded = saveRes.success;
+      damageMult = saveRes.damageMultiplier;
+    }
+
+    if (unit.damageDice && damageMult > 0) {
+      const rawDmg = Math.max(1, evaluateDiceExpression(unit.damageDice).total);
+      const dmgAmt = damageMult === 0.5 ? Math.max(1, dndFloor(rawDmg / 2)) : rawDmg;
+      const existingDmg = getComponent(runningState, tid, ComponentType.Damage) as DamageComponent | undefined;
+      runningState = addComponent(runningState, tid, {
+        type: ComponentType.Damage,
+        instances: [
+          ...(existingDmg?.instances ?? []),
+          { amount: dmgAmt, sourceEntityId: attackerId, tags: [...effectTags, unit.damageType ?? 'untyped'] }
+        ]
+      });
+      runningState = processDnD35eDamage(runningState);
+    }
+
+    const blocksSecondary = saveSucceeded && (unit.saveOutcome === 'negates' || unit.saveOutcome === 'half');
+    if (!blocksSecondary) {
+      affectedTargetIds.push(tid);
+      if (unit.conditionId) {
+        const dur = unit.conditionDurationDice
+          ? Math.max(1, evaluateDiceExpression(unit.conditionDurationDice).total)
+          : unit.conditionDurationRounds;
+        const tDnd = getDnD35EntityData(runningState, tid);
+        runningState = setDnD35EntityData(runningState, tid, {
+          ...tDnd,
+          conditions: applyConditionWithEscalation(tDnd.conditions, unit.conditionId as DnD35ConditionId)
+        });
+        runningState = applyStatusEffect(
+          runningState,
+          tid,
+          `special_attack:${unit.id}:${unit.conditionId}`,
+          dur,
+          attackerId,
+          undefined,
+          {
+            displayName: unit.name,
+            linkedConditionId: unit.conditionId,
+            replaceExisting: true,
+            polarity: 'debuff'
+          }
+        );
+        runningState = addMessage(
+          runningState,
+          `${tName} is ${unit.conditionId} for ${dur} round(s) (${unit.name})!`,
+          MessageLogCategory.CombatHit
+        );
+      }
+      if (unit.abilityDamageStat && unit.abilityDamageDice) {
+        const abDmg = Math.max(1, evaluateDiceExpression(unit.abilityDamageDice).total);
+        const tDnd = getDnD35EntityData(runningState, tid);
+        const score = tDnd.abilityScores[unit.abilityDamageStat];
+        if (score.base !== null) {
+          runningState = setDnD35EntityData(runningState, tid, {
+            ...tDnd,
+            abilityScores: {
+              ...tDnd.abilityScores,
+              [unit.abilityDamageStat]: { ...score, damage: score.damage + abDmg }
+            }
+          });
+        }
+      }
+      if (unit.negativeLevels !== undefined && unit.negativeLevels > 0) {
+        const tDnd = getDnD35EntityData(runningState, tid);
+        runningState = setDnD35EntityData(runningState, tid, {
+          ...tDnd,
+          negativeLevels: (tDnd.negativeLevels ?? 0) + unit.negativeLevels
+        });
+      }
+    }
+  }
+  return { state: runningState, affectedTargetIds };
+}
+
+function buildRampingConcealmentOverlay(
+  itemComp: ItemComponent,
+  unit: DnD35SpecialAttackUnit,
+  actorId: EntityId,
+  roundIdx: number,
+  remainingTurns: number
+): ItemOverlayEntry {
+  const ramp = unit.rampingConcealmentPerRound ?? [0];
+  const val = ramp[Math.min(Math.max(0, roundIdx), ramp.length - 1)] ?? 0;
+  const mod: StatModifier = {
+    targetStat: 'miss_chance',
+    value: val,
+    bonusType: 'untyped',
+    sourceId: `${ITEM_SPECIAL_RAMP_PREFIX}${itemComp.itemId}:${unit.id}`,
+    sourcePath: `item:${itemComp.itemId}/special:${unit.id}`
+  };
+  return {
+    overlayId: `${ITEM_SPECIAL_RAMP_PREFIX}${unit.id}`,
+    sourceId: `${ITEM_SPECIAL_RAMP_PREFIX}${unit.id}`,
+    sourcePath: `item:${itemComp.itemId}/special:${unit.id}`,
+    applierId: actorId,
+    remainingTurns,
+    grantedTags: [
+      `${ITEM_RAMP_ROUND_TAG_PREFIX}${roundIdx}`,
+      ...(unit.lightRadiusFt ? [`light_radius:${unit.lightRadiusFt}`] : [])
+    ],
+    statModifiers: [mod]
+  };
+}
+
+/**
+ * Executes item-authored `specialAttacks` matching `triggerFilter` (`'on_activate' | 'on_hit' | 'passive_gaze'`).
+ */
+export function activateItemSpecialAttacks(
+  state: GameState,
+  actorId: EntityId,
+  itemEntityId: EntityId,
+  itemDef: DnD35ItemDefinition,
+  triggerFilter: 'on_activate' | 'on_hit' | 'passive_gaze',
+  options?: { readonly targetEntityId?: EntityId | undefined; readonly forcedSaveRoll?: number | undefined }
+): GameState {
+  const units = (itemDef.specialAttacks ?? []).filter((u) => u.trigger === triggerFilter);
+  if (units.length === 0) return state;
+
+  let runningState = state;
+  for (const unit of units) {
+    if (
+      triggerFilter === 'on_activate' &&
+      unit.rampingConcealmentPerRound &&
+      unit.rampingConcealmentPerRound.length > 0
+    ) {
+      const itemComp = getComponent(runningState, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
+      if (itemComp) {
+        const dur = unit.grantDurationRounds ?? 10;
+        const overlay = buildRampingConcealmentOverlay(itemComp, unit, actorId, 0, dur);
+        const nextOverlays = [
+          ...(itemComp.itemOverlays ?? []).filter((o) => o.overlayId !== overlay.overlayId),
+          overlay
+        ];
+        runningState = addComponent(runningState, itemEntityId, { ...itemComp, itemOverlays: nextOverlays });
+      }
+    }
+    runningState = executeLiveDnD35eSpecialAttackUnit(runningState, actorId, unit, options).state;
+  }
+  return runningState;
+}
+
+/**
+ * Advances active ramping special-attack item overlays (`rampingConcealmentPerRound`) and passive gazes at Turn Start (`Gap 31`).
+ */
+export function processTurnStartItemSpecialAttacks(state: GameState, entityId: EntityId): GameState {
+  const eq = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (!eq) return state;
+
+  let runningState = state;
+  const registry = getDnD35ItemsRegistry(runningState.campaign);
+  for (const slot of eq.slots) {
+    if (slot.equippedItem === null) continue;
+    const itemComp = getComponent(runningState, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+    const rawDef = itemComp ? getDnD35ItemDefinition(runningState.campaign, itemComp.itemId) : undefined;
+    if (!itemComp || !rawDef) continue;
+    const effDef = resolveEffectiveItemDefinition(rawDef, registry, itemComp);
+
+    const activeOverlays = itemComp.itemOverlays ?? [];
+    let overlayChanged = false;
+    const updatedOverlays: ItemOverlayEntry[] = [];
+    for (const ov of activeOverlays) {
+      if (!ov.overlayId.startsWith(ITEM_SPECIAL_RAMP_PREFIX)) {
+        updatedOverlays.push(ov);
+        continue;
+      }
+      const unitId = ov.overlayId.slice(ITEM_SPECIAL_RAMP_PREFIX.length);
+      const unit = effDef.specialAttacks?.find((u) => u.id === unitId);
+      const nextRemaining = ov.remainingTurns - 1;
+      overlayChanged = true;
+      if (!unit || nextRemaining <= 0) {
+        continue;
+      }
+      const roundTag = ov.grantedTags?.find((t) => t.startsWith(ITEM_RAMP_ROUND_TAG_PREFIX));
+      const curRound = roundTag ? Number.parseInt(roundTag.slice(ITEM_RAMP_ROUND_TAG_PREFIX.length), 10) || 0 : 0;
+      const nextOv = buildRampingConcealmentOverlay(itemComp, unit, entityId, curRound + 1, nextRemaining);
+      updatedOverlays.push(nextOv);
+      runningState = executeLiveDnD35eSpecialAttackUnit(runningState, entityId, unit).state;
+    }
+    if (overlayChanged) {
+      const latestComp =
+        (getComponent(runningState, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined) ?? itemComp;
+      const { itemOverlays: _dropped, ...restItem } = latestComp;
+      runningState = addComponent(runningState, slot.equippedItem, {
+        ...restItem,
+        ...(updatedOverlays.length > 0 ? { itemOverlays: updatedOverlays } : {})
+      });
+    }
+
+    if (effDef.specialAttacks?.some((u) => u.trigger === 'passive_gaze')) {
+      runningState = activateItemSpecialAttacks(runningState, entityId, slot.equippedItem, effDef, 'passive_gaze');
+    }
+  }
+  return runningState;
+}
+
+/**
+ * Grants temporary breath-weapon / special-attack pool uses when consuming an item with `on_consume_grant` units (`Gap 31`).
+ */
+export function resolveItemConsumeSpecialAttackGrants(
+  state: GameState,
+  userId: EntityId,
+  itemDef: DnD35ItemDefinition
+): GameState {
+  const grants = (itemDef.specialAttacks ?? []).filter((u) => u.trigger === 'on_consume_grant');
+  if (grants.length === 0) return state;
+
+  let runningState = state;
+  for (const unit of grants) {
+    const uses = unit.grantPoolUses ?? 3;
+    const dur = unit.grantDurationRounds ?? 600;
+    const poolId = unit.usagePoolId ?? `item_special:${unit.id}`;
+    const existingPools = getComponent(runningState, userId, ComponentType.ResourcePool) as
+      ResourcePoolComponent | undefined;
+    runningState = addComponent(runningState, userId, {
+      type: ComponentType.ResourcePool,
+      pools: {
+        ...(existingPools?.pools ?? {}),
+        [poolId]: {
+          current: uses,
+          max: uses,
+          resetOnRest: false,
+          label: unit.name,
+          refreshCycle: 'daily'
+        }
+      }
+    });
+
+    const matchDice = /^(\d+)d(4|6|8|10|12)$/i.exec((unit.damageDice ?? '4d6').trim());
+    const diceCountOverride = matchDice ? Number.parseInt(matchDice[1]!, 10) : 4;
+    const dieType = (matchDice ? `d${matchDice[2]}` : 'd6') as 'd4' | 'd6' | 'd8' | 'd10' | 'd12';
+    runningState = applyStatusEffect(runningState, userId, `item_consume_special:${unit.id}`, dur, userId, undefined, {
+      displayName: unit.name,
+      replaceExisting: true,
+      polarity: 'buff',
+      grantedBreathModes: [
+        {
+          modeId: unit.id,
+          name: unit.name,
+          shape: unit.shape === 'line' ? 'line' : 'cone',
+          baseRangeFt: unit.rangeFt || 25,
+          damageTypes: [unit.damageType ?? 'fire'],
+          dieType,
+          diceCountOverride,
+          saveType: unit.saveType ?? 'ref',
+          saveEffect: unit.saveOutcome === 'half' ? 'half' : 'negates',
+          rechargeDice: unit.cooldownDice ?? '0',
+          dcOverride: unit.dcBase,
+          usagePoolId: poolId
+        }
+      ]
+    });
+    runningState = addMessage(
+      runningState,
+      `${resolveEntityDisplayName(runningState, userId, 'Creature')} gains ${uses} uses of ${unit.name} (${unit.damageDice ?? '4d6'} ${unit.damageType ?? 'fire'}).`,
+      MessageLogCategory.System
+    );
+  }
+  return runningState;
 }

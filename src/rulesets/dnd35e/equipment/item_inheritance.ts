@@ -1,6 +1,13 @@
 import type { ItemComponent } from '../../../types/components.types.ts';
+import { DND35E_PROFICIENCY_TAG } from '../constants/protocol_keys.constants.ts';
 import type { DnD35DamageType, DnD35EntityData } from '../types/dnd35e.types.ts';
-import type { DnD35ClassDefinition, DnD35ItemDefinition, DnD35ItemEnhancement } from '../types/dnd35e_system.types.ts';
+import {
+  type DnD35ClassDefinition,
+  type DnD35FeatDefinition,
+  type DnD35ItemDefinition,
+  type DnD35ItemEnhancement,
+  getLastLoadedDnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
 import type { SpecialMaterialType } from './special_materials.ts';
 
 const NONPROFICIENCY_ATTACK_PENALTY = -4;
@@ -208,6 +215,78 @@ export function resolveEffectiveItemDefinition(
   return effective;
 }
 
+function hasDeclarativeWeaponProficiencyFromFeats(
+  feats: ReadonlyArray<string>,
+  effectiveCategory: 'simple' | 'martial' | 'exotic',
+  weaponIdsToCheck: ReadonlyArray<string>,
+  featRegistry?: Readonly<Record<string, DnD35FeatDefinition>>
+): boolean {
+  const effectiveFeats = featRegistry ?? getLastLoadedDnD35SystemContent()?.feats;
+  if (!effectiveFeats) return false;
+
+  const filterAllows = (filter: 'simple' | 'martial' | 'exotic' | undefined): boolean => {
+    if (filter === undefined) return true;
+    if (effectiveCategory === 'exotic') return filter === 'exotic';
+    if (effectiveCategory === 'martial') return filter === 'martial' || filter === 'exotic';
+    return true;
+  };
+
+  for (const rawFeat of feats) {
+    const colonIdx = rawFeat.indexOf(':');
+    const baseId = colonIdx !== -1 ? rawFeat.slice(0, colonIdx) : rawFeat;
+    let featDef = effectiveFeats[rawFeat] ?? effectiveFeats[baseId];
+    let targetSuffix = colonIdx !== -1 ? rawFeat.slice(colonIdx + 1) : undefined;
+    if (!featDef) {
+      for (const candidate of Object.values(effectiveFeats)) {
+        if (
+          candidate.effectBundle?.category === 'proficiency' &&
+          candidate.repeatable?.targetCategory === 'weapon' &&
+          rawFeat.startsWith(`${candidate.id}_`)
+        ) {
+          featDef = candidate;
+          targetSuffix = rawFeat.slice(candidate.id.length + 1);
+          break;
+        }
+      }
+    }
+    if (!featDef || featDef.effectBundle?.category !== 'proficiency') continue;
+    if (targetSuffix !== undefined && featDef.repeatable?.targetCategory === 'weapon') {
+      if (
+        (targetSuffix === 'all' || weaponIdsToCheck.includes(targetSuffix)) &&
+        filterAllows(featDef.repeatable.weaponProficiencyFilter)
+      ) {
+        return true;
+      }
+      continue;
+    }
+    const gTags = featDef.effectBundle.grantedTags;
+    if (effectiveCategory === 'exotic') {
+      if (gTags.includes(DND35E_PROFICIENCY_TAG.WeaponExotic) || gTags.includes(DND35E_PROFICIENCY_TAG.Exotic))
+        return true;
+    } else if (effectiveCategory === 'martial') {
+      if (gTags.includes(DND35E_PROFICIENCY_TAG.WeaponMartial) || gTags.includes(DND35E_PROFICIENCY_TAG.Martial))
+        return true;
+    } else if (
+      gTags.includes(DND35E_PROFICIENCY_TAG.WeaponSimple) ||
+      gTags.includes(DND35E_PROFICIENCY_TAG.Simple) ||
+      gTags.includes(DND35E_PROFICIENCY_TAG.WeaponMartial) ||
+      gTags.includes(DND35E_PROFICIENCY_TAG.Martial)
+    ) {
+      return true;
+    }
+    if (
+      weaponIdsToCheck.some(
+        (wId) =>
+          gTags.includes(`${DND35E_PROFICIENCY_TAG.Prefix}${wId}`) ||
+          gTags.includes(`${DND35E_PROFICIENCY_TAG.WeaponPrefix}${wId}`)
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Evaluates the nonproficiency attack penalty (`0` or `-4`) for a weapon based on its
  * resolved grip handedness and the actor's proficiencies/racial familiarity.
@@ -220,12 +299,16 @@ export function evaluateNonproficiencyPenalty(
   dndData: Partial<DnD35EntityData> | undefined,
   familiaritySubtypes: ReadonlyArray<string> = [],
   proficiencyCategory?: 'simple' | 'martial' | 'exotic',
-  classesRegistry?: Readonly<Record<string, DnD35ClassDefinition>>
+  classesRegistry?: Readonly<Record<string, DnD35ClassDefinition>>,
+  featRegistry?: Readonly<Record<string, DnD35FeatDefinition>>
 ): number {
   const feats = dndData?.feats ?? [];
-  const weaponIdsToCheck = Array.from(
-    new Set([...(weaponItemId ? [weaponItemId] : []), ...(baseWeaponId ? [baseWeaponId] : [])])
-  );
+  const itemRegistry = getLastLoadedDnD35SystemContent()?.items;
+  const rawWeaponIds = [...(weaponItemId ? [weaponItemId] : []), ...(baseWeaponId ? [baseWeaponId] : [])];
+  const equivalentIds = rawWeaponIds
+    .map((wId) => itemRegistry?.[wId]?.weaponStats?.proficiencyEquivalentWeaponId)
+    .filter((id): id is string => id !== undefined);
+  const weaponIdsToCheck = Array.from(new Set([...rawWeaponIds, ...equivalentIds]));
   const isDeityWeapon =
     dndData?.deityFavoredWeaponId !== undefined && weaponIdsToCheck.includes(dndData.deityFavoredWeaponId);
 
@@ -245,18 +328,34 @@ export function evaluateNonproficiencyPenalty(
     }
   }
 
-  if (effectiveCategory === 'exotic') {
-    const hasExoticProficiency = feats.some(
-      (f) =>
-        f === 'exotic_weapon_proficiency' ||
-        weaponIdsToCheck.some(
-          (wId) =>
-            f === `exotic_weapon_proficiency_${wId}` ||
-            f === `exotic_weapon_proficiency:${wId}` ||
-            f === `proficiency:weapon:${wId}`
-        )
+  const profTags = dndData?.grantedProficiencyTags ?? [];
+  const hasExplicitProficiencyTag =
+    (effectiveCategory === 'simple' &&
+      (profTags.includes(DND35E_PROFICIENCY_TAG.Simple) ||
+        profTags.includes(DND35E_PROFICIENCY_TAG.WeaponSimple) ||
+        profTags.includes(DND35E_PROFICIENCY_TAG.Martial) ||
+        profTags.includes(DND35E_PROFICIENCY_TAG.WeaponMartial))) ||
+    (effectiveCategory === 'martial' &&
+      (profTags.includes(DND35E_PROFICIENCY_TAG.Martial) || profTags.includes(DND35E_PROFICIENCY_TAG.WeaponMartial))) ||
+    (effectiveCategory === 'exotic' &&
+      (profTags.includes(DND35E_PROFICIENCY_TAG.Exotic) || profTags.includes(DND35E_PROFICIENCY_TAG.WeaponExotic))) ||
+    weaponIdsToCheck.some(
+      (wId) =>
+        profTags.includes(`${DND35E_PROFICIENCY_TAG.Prefix}${wId}`) ||
+        profTags.includes(`${DND35E_PROFICIENCY_TAG.WeaponPrefix}${wId}`) ||
+        feats.includes(`${DND35E_PROFICIENCY_TAG.WeaponPrefix}${wId}`) ||
+        feats.includes(`${DND35E_PROFICIENCY_TAG.Prefix}${wId}`)
     );
-    return hasExoticProficiency ? 0 : NONPROFICIENCY_ATTACK_PENALTY;
+  if (hasExplicitProficiencyTag) {
+    return 0;
+  }
+
+  if (hasDeclarativeWeaponProficiencyFromFeats(feats, effectiveCategory, weaponIdsToCheck, featRegistry)) {
+    return 0;
+  }
+
+  if (effectiveCategory === 'exotic') {
+    return NONPROFICIENCY_ATTACK_PENALTY;
   }
 
   // Simple or Martial proficiency check when classesRegistry and class tracks are present
@@ -264,35 +363,6 @@ export function evaluateNonproficiencyPenalty(
     (t) => t.levels > 0 && t.trackCategory !== 'racial_hd' && classesRegistry?.[t.trackId] !== undefined
   );
   if (!classesRegistry || classTracks.length === 0) {
-    return 0;
-  }
-
-  const hasSpecificOrCategoryFeat = feats.some(
-    (f) =>
-      (effectiveCategory === 'martial' && f === 'martial_weapon_proficiency') ||
-      (effectiveCategory === 'simple' && f === 'simple_weapon_proficiency') ||
-      weaponIdsToCheck.some(
-        (wId) =>
-          f === `martial_weapon_proficiency_${wId}` ||
-          f === `martial_weapon_proficiency:${wId}` ||
-          f === `simple_weapon_proficiency:${wId}` ||
-          f === `proficiency:weapon:${wId}` ||
-          f === `exotic_weapon_proficiency:${wId}`
-      )
-  );
-  if (hasSpecificOrCategoryFeat) {
-    return 0;
-  }
-
-  const profTags = dndData?.grantedProficiencyTags ?? [];
-  if (
-    (effectiveCategory === 'simple' &&
-      (profTags.includes('proficiency:simple') || profTags.includes('proficiency:martial'))) ||
-    (effectiveCategory === 'martial' && profTags.includes('proficiency:martial')) ||
-    weaponIdsToCheck.some(
-      (wId) => profTags.includes(`proficiency:${wId}`) || profTags.includes(`proficiency:weapon:${wId}`)
-    )
-  ) {
     return 0;
   }
 

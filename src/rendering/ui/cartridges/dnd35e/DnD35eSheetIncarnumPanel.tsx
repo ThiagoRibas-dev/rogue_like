@@ -189,11 +189,15 @@ export function DnD35eSheetIncarnumPanel({ state, playerId }: DnD35eSheetIncarnu
                   {eligibleChakras.map((chId) => {
                     const chDef = CHAKRA_SLOT_DEFINITIONS[chId];
                     const isBoundHere = boundChakra === chId;
+                    const isRapidShaped = (dndData.rapidShapedSoulmeldIds ?? []).includes(meldId);
                     const bindDisabled =
-                      !isBoundHere && boundChakra === undefined && activeBindCount >= summary.maxChakraBinds;
-                    const lockHint = chDef.locksEquipmentSlot
-                      ? `Locks ${chDef.equipmentSlotType} slot`
-                      : 'Virtual (no gear lock)';
+                      isRapidShaped ||
+                      (!isBoundHere && boundChakra === undefined && activeBindCount >= summary.maxChakraBinds);
+                    const lockHint = isRapidShaped
+                      ? 'Reshaped mid-day (cannot bind until 8h rest)'
+                      : chDef.locksEquipmentSlot
+                        ? `Locks ${chDef.equipmentSlotType} slot`
+                        : 'Virtual (no gear lock)';
                     return (
                       <Chip
                         key={chId}
@@ -208,6 +212,45 @@ export function DnD35eSheetIncarnumPanel({ state, playerId }: DnD35eSheetIncarnu
                   })}
                 </div>
               ) : null}
+            </div>
+          );
+        })}
+
+        {summary.extraReceptacles.map((rec) => {
+          const allocated = pool?.allocations[rec.receptacleId] ?? 0;
+          const cap = pool?.capacityByReceptacle[rec.receptacleId] ?? summary.baseEssentiaCapacity + rec.capacityBonus;
+          const isLocked = (pool?.lockedReceptacleIds ?? []).includes(rec.receptacleId);
+          return (
+            <div key={rec.receptacleId} className="ui-dnd-card">
+              <div className="ui-dnd-card__row">
+                <span className="ui-dnd-card__title">
+                  {rec.label}
+                  {isLocked ? ' 🔒 (Locked until rest)' : ''}
+                </span>
+                <div className="ui-dnd-list-row__actions">
+                  {totalEssentia > 0 ? (
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!canReallocate || isLocked || allocated <= 0}
+                        onClick={() => handleStepEssentia(rec.receptacleId, -1, cap)}
+                      >
+                        −
+                      </Button>
+                      <Badge tone="neutral">{`${allocated}/${cap}`}</Badge>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!canReallocate || allocated >= cap || freeEssentia <= 0}
+                        onClick={() => handleStepEssentia(rec.receptacleId, 1, cap)}
+                      >
+                        +
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+              </div>
             </div>
           );
         })}

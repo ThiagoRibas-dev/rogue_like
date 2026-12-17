@@ -3,7 +3,7 @@ import type { FriendlyFirePolicy } from '../constants/friendly_fire.constants.ts
 import type { Verb } from '../constants/verbs.constants.ts';
 import type { CampaignData, CurrencyConfig, StatusEffectDefinition, WorldClockConfig } from './campaign.types.ts';
 import type { DemographicProfileDefinition, SettlementCategoryDefinition } from './campaign/settlement_demographics.ts';
-import type { DeityDefinition } from './campaign/social.ts';
+import type { DeityDefinition, SocialActionDefinition } from './campaign/social.ts';
 import type { SettlementRoleDefinition } from './campaign/vocabularies.ts';
 import type { CommandAuthorityProfile, CommandGranularityTier } from './command_authority.types.ts';
 import type {
@@ -954,6 +954,50 @@ export interface RulesetContract {
   resolveSpeciesCompatibilityRules?(state: Readonly<GameState>): ReadonlyArray<SpeciesCompatibilityRule>;
 
   /**
+   * Optional hook returning actor-scoped settlement economy adjustments (e.g. category GP-limit step shifts
+   * from *Resourceful Buyer* / regional feats) without mutating shared area state (`Gap 34`).
+   */
+  resolveActorSettlementEconomyModifiers?(
+    state: Readonly<GameState>,
+    actorId: EntityId,
+    context: {
+      readonly areaId: string;
+      readonly transactionKind: 'buy' | 'sell' | 'lookup';
+    }
+  ): ActorSettlementEconomyModifiers;
+
+  /**
+   * Optional hook returning ruleset/feat-granted social actions available to `initiatorId` (`Gap 35`).
+   */
+  resolveActorSocialActions?(
+    state: Readonly<GameState>,
+    initiatorId: EntityId,
+    targetId: EntityId
+  ): ReadonlyArray<SocialActionDefinition>;
+
+  /**
+   * Optional hook resolving a dynamic attitude check shift (e.g., Diplomacy DC ladder / *Social Agility*)
+   * into a bounded attitude outcome and optional temporary two-phase regression (`Gap 35`).
+   */
+  resolveSocialAttitudeShift?(
+    state: Readonly<GameState>,
+    request: {
+      readonly actorId: EntityId;
+      readonly targetId: EntityId;
+      readonly actionDef: SocialActionDefinition;
+      readonly checkTotal: number;
+      readonly startingAttitude: AttitudeTier;
+    }
+  ): {
+    readonly success: boolean;
+    readonly shiftedAttitude?: AttitudeTier | undefined;
+    readonly durationTurns?: number | undefined;
+    readonly postExpiryAttitude?: AttitudeTier | undefined;
+    readonly postExpiryDurationTurns?: number | undefined;
+    readonly message?: string | undefined;
+  } | null;
+
+  /**
    * Optional hook resolving ruleset-specific biological reproduction parameters (additive `fertility`/`virility`,
    * species keys, gestation multiplier, or ontological block reason) for `resolveReproductionAttempt` (`M212`).
    */
@@ -1324,4 +1368,11 @@ export interface ActorDeathDispositionResult {
   readonly spawnsCorpse: boolean;
   readonly shouldArchive?: boolean | undefined;
   readonly deathMessage?: string | undefined;
+}
+
+/** Per-actor settlement economy modifiers returned by `RulesetContract.resolveActorSettlementEconomyModifiers?`. */
+export interface ActorSettlementEconomyModifiers {
+  readonly settlementCategoryStepBonus?: number | undefined;
+  readonly gpLimitMultiplier?: number | undefined;
+  readonly gpLimitFlatBonusInBaseUnits?: number | undefined;
 }

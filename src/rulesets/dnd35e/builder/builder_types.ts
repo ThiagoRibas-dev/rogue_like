@@ -74,6 +74,7 @@ export interface CharacterCreationDraft {
   readonly selectedFeats: ReadonlyArray<string>;
   readonly knownSpells: ReadonlyArray<string>;
   readonly equipmentPackageId: string;
+  readonly affiliations?: Readonly<Record<string, number>> | undefined;
   readonly equipmentMode?: 'preset' | 'custom' | undefined;
   readonly customStartingBudgetCp?: number | undefined;
   readonly customStartingBudgetRolled?: boolean | undefined;
@@ -85,6 +86,8 @@ export interface CharacterCreationDraft {
   readonly familiarId?: string | undefined;
   readonly animalCompanionId?: string | undefined;
   readonly addedDomains?: ReadonlyArray<string> | undefined;
+  readonly domainGrantSources?: Readonly<Record<string, string>> | undefined;
+  readonly favoredEnemyGrantSources?: Readonly<Record<string, string>> | undefined;
   readonly tradedDomainPowers?: ReadonlyArray<string> | undefined;
   readonly tradedDomainsForDevotion?:
     ReadonlyArray<{ readonly domainId: string; readonly devotionFeatId: string }> | undefined;
@@ -92,6 +95,7 @@ export interface CharacterCreationDraft {
   readonly selectedStances?: ReadonlyArray<string> | undefined;
   readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
   readonly selectedSoulmelds?: ReadonlyArray<string> | undefined;
+  readonly selectedShadowMysteries?: ReadonlyArray<string> | undefined;
   readonly primaryAmbitionId?: string | undefined;
 }
 
@@ -116,6 +120,8 @@ export interface LevelUpChoice {
   readonly familiarId?: string | undefined;
   readonly animalCompanionId?: string | undefined;
   readonly addedDomains?: ReadonlyArray<string> | undefined;
+  readonly domainGrantSources?: Readonly<Record<string, string>> | undefined;
+  readonly favoredEnemyGrantSources?: Readonly<Record<string, string>> | undefined;
   readonly tradedDomainPowers?: ReadonlyArray<string> | undefined;
   readonly tradedDomainsForDevotion?:
     ReadonlyArray<{ readonly domainId: string; readonly devotionFeatId: string }> | undefined;
@@ -125,6 +131,7 @@ export interface LevelUpChoice {
   readonly swappedManeuver?: { readonly removeId: string; readonly addId: string } | undefined;
   readonly featManeuverClassBindings?: Readonly<Record<string, string>> | undefined;
   readonly selectedSoulmelds?: ReadonlyArray<string> | undefined;
+  readonly selectedShadowMysteries?: ReadonlyArray<string> | undefined;
 }
 
 /** Live starting ECL & trait summary for a `CharacterCreationDraft`. */

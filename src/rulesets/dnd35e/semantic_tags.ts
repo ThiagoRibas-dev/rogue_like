@@ -2,12 +2,17 @@ import { projectConsoleStanceSelfTags } from '../../systems/stance.system.ts';
 import {
   DND35E_ALIGNMENT_TAG,
   DND35E_CREATURE_TYPE_TAG,
+  DND35E_FEATURE_TAG,
+  DND35E_MANEUVER_KEY,
+  DND35E_MARTIAL_STANCE_TAG,
+  DND35E_STEAL_ARCANA_TAG,
   DND35E_SUBTYPE_TAG,
   DND35E_TAG_PREFIX,
   DND35E_TERRAIN_TAG,
   DND35E_TRAIT_TAG
 } from './constants/protocol_keys.constants.ts';
 import { evaluateEffectBundle, isActivationConditionMet, parseParameterizedFeatId } from './effect_bundle.ts';
+import { resolveActorTaintSummary } from './magic/taint_summary.ts';
 import { appendSourcePath } from './modifiers.ts';
 import {
   HEAVY_ARMOR_BONUS_THRESHOLD,
@@ -21,6 +26,7 @@ import type {
   DnD35CreatureTypeEngine,
   DnD35DomainDefinition,
   DnD35FeatDefinition,
+  DnD35ManeuverDefinition,
   DnD35SkillDefinition,
   DnD35SubtypeDefinition
 } from './types/dnd35e_system.types.ts';
@@ -205,7 +211,8 @@ export function projectDnD35ActorSemanticTags(
   skillRegistry?: Readonly<Record<string, DnD35SkillDefinition>>,
   domainRegistry?: Readonly<Record<string, DnD35DomainDefinition>>,
   featRegistry?: Readonly<Record<string, DnD35FeatDefinition>>,
-  conditionRegistry?: Readonly<Record<string, DnD35ConditionDefinition>>
+  conditionRegistry?: Readonly<Record<string, DnD35ConditionDefinition>>,
+  maneuverRegistry?: Readonly<Record<string, DnD35ManeuverDefinition>>
 ): ReadonlyArray<string> {
   const tags = new Set<string>(existingTags);
   tags.add(`${DND35E_TAG_PREFIX.Size}${dndData.sizeCategory}`);
@@ -309,6 +316,11 @@ export function projectDnD35ActorSemanticTags(
     }
   }
 
+  for (const selId of dndData.classFeatureSelections ?? dndData.rogueSpecialAbilities ?? []) {
+    tags.add(`${DND35E_FEATURE_TAG.Prefix}${selId}`);
+    tags.add(`${DND35E_FEATURE_TAG.ClassSelectionPrefix}${selId}`);
+  }
+
   const ageProjection = resolveActorAgeCategoryProjection(dndData, classRegistry);
   if (ageProjection.ageCategoryId !== undefined) {
     tags.add(`${DND35E_TAG_PREFIX.AgeCategory}${ageProjection.ageCategoryId}`);
@@ -381,7 +393,8 @@ export function projectDnD35ActorSemanticTags(
     tags.add('movement:fly');
   }
 
-  if (dndData.hasPounce === true || dndData.activeClassFeatures?.includes('pounce') === true) {
+  if (dndData.hasPounce === true || tags.has(DND35E_TRAIT_TAG.Pounce)) {
+    tags.add(DND35E_TRAIT_TAG.Pounce);
     tags.add(DND35E_TRAIT_TAG.SpecialAttack);
     tags.add('special_attack:pounce');
   }
@@ -432,6 +445,15 @@ export function projectDnD35ActorSemanticTags(
   if (situationalContext?.doctrine) {
     for (const stanceTag of projectConsoleStanceSelfTags(situationalContext.doctrine)) {
       tags.add(stanceTag);
+    }
+    const activeStanceId = situationalContext.doctrine.activeStanceGroups?.[DND35E_MANEUVER_KEY.StanceGroupMartial];
+    const activeStanceDef = activeStanceId ? maneuverRegistry?.[activeStanceId] : undefined;
+    if (activeStanceDef) {
+      tags.add(DND35E_MARTIAL_STANCE_TAG.Active);
+      tags.add(`${DND35E_MARTIAL_STANCE_TAG.DisciplinePrefix}${activeStanceDef.discipline}`);
+      for (const sTag of activeStanceDef.stanceProfile?.grantedTags ?? []) {
+        tags.add(sTag);
+      }
     }
   }
 
@@ -498,6 +520,17 @@ export function projectDnD35ActorSemanticTags(
 
   for (const envTag of situationalContext?.environmentContextTags ?? []) {
     tags.add(envTag);
+  }
+
+  const taintSummary = resolveActorTaintSummary(dndData, undefined, Array.from(tags));
+  for (const tTag of taintSummary.emittedTags) {
+    tags.add(tTag);
+  }
+  for (const entry of dndData.stolenArcana ?? []) {
+    if (entry.kind === 'spell') tags.add(DND35E_STEAL_ARCANA_TAG.HasStolenSpell);
+    else if (entry.kind === 'power') tags.add(DND35E_STEAL_ARCANA_TAG.HasStolenPower);
+    else if (entry.kind === 'spell_effect') tags.add(DND35E_STEAL_ARCANA_TAG.HasStolenEffect);
+    else if (entry.kind === 'energy_resistance') tags.add(DND35E_STEAL_ARCANA_TAG.HasStolenEnergyRes);
   }
 
   return Array.from(tags);

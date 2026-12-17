@@ -367,7 +367,7 @@ export function DnD35eQuickcastOverlay({ state }: DnD35eQuickcastOverlayProps): 
                 title="PSIONICS & PSI-LIKE ABILITIES"
                 badge={
                   <Badge tone="info">
-                    {`PP ${psionics.powerPointsCurrent}/${psionics.powerPointsMax} • ML ${psionics.manifesterLevel}`}
+                    {`PP ${psionics.powerPointsCurrent}/${psionics.powerPointsMax} • ML ${psionics.manifesterLevel}${psionics.psionicFocusMax > 0 ? ` • Focus ${psionics.psionicFocusCurrent}/${psionics.psionicFocusMax}` : ''}`}
                   </Badge>
                 }
                 expanded={!psionics.isCollapsed}
@@ -377,22 +377,45 @@ export function DnD35eQuickcastOverlay({ state }: DnD35eQuickcastOverlayProps): 
                   {psionics.plaTiles.length > 0 ? (
                     <>
                       <div className="ui-dnd-card__sub">Psi-Like Abilities (Auto-Augmented to Manifester Level)</div>
-                      <div className="ui-dnd-quickcast-tiles">
-                        {psionics.plaTiles.map((tile) => (
-                          <button
-                            key={tile.effectId}
-                            type="button"
-                            disabled={tile.isDisabled}
-                            title={`${tile.powerName} (${tile.discipline} Lv ${tile.level}, ${tile.actionCost}, ML ${tile.manifesterLevel}, DC ${tile.saveDc}${tile.augmentationSummary ? `, Auto-Aug: ${tile.augmentationSummary}` : ''})`}
-                            className="ui-dnd-quickcast-tile ui-dnd-quickcast-tile--divination"
-                            onClick={() => handleCastPsionicTile(tile)}
-                          >
-                            <span aria-hidden="true">{DISCIPLINE_GLYPHS[tile.discipline] ?? '🧠'}</span>
-                            <span>{`${tile.powerName} (DC ${tile.saveDc})`}</span>
-                            <span className="ui-dnd-quickcast-count">{`${tile.remainingUses}/${tile.maxUses}`}</span>
-                          </button>
-                        ))}
-                      </div>
+                      {psionics.plaTiles.map((tile) => (
+                        <div key={tile.effectId} className="ui-dnd-card">
+                          <div className="ui-dnd-card__row">
+                            <button
+                              type="button"
+                              disabled={tile.isDisabled}
+                              title={`${tile.powerName} (${tile.discipline} Lv ${tile.level}, ${tile.actionCost}, ML ${tile.manifesterLevel}, DC ${tile.saveDc}${tile.augmentationSummary ? `, Auto-Aug: ${tile.augmentationSummary}` : ''})`}
+                              className="ui-dnd-quickcast-tile ui-dnd-quickcast-tile--divination"
+                              onClick={() => handleCastPsionicTile(tile)}
+                            >
+                              <span aria-hidden="true">{DISCIPLINE_GLYPHS[tile.discipline] ?? '🧠'}</span>
+                              <span>{`${tile.powerName} (DC ${tile.saveDc})`}</span>
+                              <span className="ui-dnd-quickcast-count">{`${tile.remainingUses}/${tile.maxUses}`}</span>
+                            </button>
+                            {tile.xpCost > 0 ? <Badge tone="warning">{`${tile.xpCost} XP`}</Badge> : null}
+                            {tile.canAugment ? (
+                              <div className="ui-dnd-list-row__actions" aria-label={`Augment PLA ${tile.powerName}`}>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={tile.augmentPp <= 0}
+                                  onClick={() => handleAdjustAugmentPp(tile.powerId, -1, tile.maxAugmentPp)}
+                                >
+                                  −
+                                </Button>
+                                <Badge tone="neutral">{`+${tile.augmentPp} Aug`}</Badge>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  disabled={tile.augmentPp >= tile.maxAugmentPp}
+                                  onClick={() => handleAdjustAugmentPp(tile.powerId, 1, tile.maxAugmentPp)}
+                                >
+                                  +
+                                </Button>
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      ))}
                     </>
                   ) : null}
                   {psionics.manifestedTiles.length > 0 ? (
@@ -414,6 +437,7 @@ export function DnD35eQuickcastOverlay({ state }: DnD35eQuickcastOverlayProps): 
                                 <span>{`${tile.powerName} (DC ${tile.saveDc})`}</span>
                                 <span className="ui-dnd-quickcast-count">{`${totalPp} PP`}</span>
                               </button>
+                              {tile.xpCost > 0 ? <Badge tone="warning">{`${tile.xpCost} XP`}</Badge> : null}
                               {tile.canAugment ? (
                                 <div className="ui-dnd-list-row__actions" aria-label={`Augment ${tile.powerName}`}>
                                   <Button

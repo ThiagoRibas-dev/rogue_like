@@ -5,13 +5,14 @@ import {
 } from '../combat/initiator.ts';
 import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveDragonTierSnapshot } from '../families/dragon_tier_effects.ts';
+import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
 import type { PrerequisiteEvalContext } from '../prerequisites.ts';
 import { buildHitDieTrackFromClass, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { collectClassChoiceFeats } from '../progression/ledger_choices.ts';
 import { evaluateRacialModifiers } from '../races.ts';
 import { resolveActorAgeCategoryProjection } from '../semantic_tags.ts';
 import { DND35E_TAG_PREFIX, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
-import type { AbilityId, HitDieTrack } from '../types/dnd35e.types.ts';
+import type { AbilityId, DnD35ActorPsiLikeAbilityEntry, HitDieTrack } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveClassOrRacialHdDefinition, type CharacterCreationDraft } from './builder_core.ts';
 import {
@@ -94,6 +95,8 @@ export function buildCreationDraftPrerequisiteContext(
       feats: accumulatedFeatsThisStep,
       tags: [],
       casterLevel: 0,
+      manifesterLevel: 0,
+      ...(draft.affiliations !== undefined ? { affiliations: draft.affiliations } : {}),
       sizeCategory: raceDef?.size ?? 'medium',
       alignment: draft.alignment,
       raceId: draft.raceId
@@ -241,6 +244,50 @@ export function buildCreationDraftPrerequisiteContext(
     naturalAttackCount += nw.count ?? 1;
   }
 
+  const draftPlaList: DnD35ActorPsiLikeAbilityEntry[] = [];
+  const pushUnlockedPlas = (
+    unlocks:
+      | Readonly<
+          Record<
+            string,
+            ReadonlyArray<{
+              readonly powerId: string;
+              readonly usesPerDay: number;
+              readonly manifesterLevelSource: DnD35ActorPsiLikeAbilityEntry['manifesterLevelSource'];
+              readonly scalingAbility: AbilityId;
+            }>
+          >
+        >
+      | undefined,
+    sourceId: string
+  ): void => {
+    for (const [hdStr, grants] of Object.entries(unlocks ?? {})) {
+      const minHd = Number(hdStr);
+      if (Number.isNaN(minHd) || characterLevel < minHd) continue;
+      for (const grant of grants) {
+        draftPlaList.push({
+          powerId: grant.powerId,
+          usesPerDay: grant.usesPerDay,
+          manifesterLevelSource: grant.manifesterLevelSource,
+          scalingAbility: grant.scalingAbility,
+          sourceId
+        });
+      }
+    }
+  };
+  pushUnlockedPlas(raceDef.plaUnlocksByHd, raceDef.id);
+  for (const tplId of draft.templateIds ?? []) {
+    const tpl = sysContent.templates?.[tplId];
+    if (tpl) pushUnlockedPlas(tpl.plaUnlocksByHd, tpl.templateId);
+  }
+  const simulatedManifesterLevel = computeActorManifesterLevel(
+    {
+      tracks: simulatedTracks,
+      ...(draftPlaList.length > 0 ? { psiLikeAbilities: draftPlaList } : {})
+    },
+    sysContent
+  );
+
   return {
     abilityScores,
     totalBab: classDef.progression[0]?.bab ?? 0,
@@ -279,6 +326,8 @@ export function buildCreationDraftPrerequisiteContext(
     maxSpellLevelBySchool: castingMetrics.maxSpellLevelBySchool,
     ...(draft.arcaneSchool !== undefined ? { arcaneSchool: draft.arcaneSchool } : {}),
     initiatorLevel: computeActorInitiatorLevel({ tracks: simulatedTracks, feats: allFeats }, sysContent),
+    manifesterLevel: simulatedManifesterLevel,
+    ...(draft.affiliations !== undefined ? { affiliations: draft.affiliations } : {}),
     knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(
       {
         knownManeuvers: overrideManeuvers ?? draft.selectedManeuvers ?? [],

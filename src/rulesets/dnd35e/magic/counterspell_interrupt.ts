@@ -27,11 +27,11 @@ import { isHostile } from '../../../utils/faction.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { useImmediateAction } from '../action_economy_reactions.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { resolveSkillCheck } from '../skills.ts';
 import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type { DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
@@ -185,8 +185,11 @@ export function commitCounterspellSlotReaction(params: {
   if (!immRes.allowed && state.engineMode === EngineMode.TurnBased) return { state, countered: false };
 
   const hasImproved =
-    reactorDag.selfTags.includes('trait:improved_counterspell') ||
-    (reactorDag.dndData.feats ?? []).includes('improved_counterspell');
+    reactorDag.selfTags.includes(DND35E_TRAIT_TAG.ImprovedCounterspell) ||
+    (reactorDag.ruleOverrides?.some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.CounterspellSameSchoolHigherLevel && r.value === true
+    ) ??
+      false);
   const selectedSlot = findBestCounterspellSlot(
     state,
     reactorId,
@@ -266,7 +269,10 @@ export function evaluateReactiveCounterspellInterrupt(
 
     const hasImproved =
       candDag.selfTags.includes(DND35E_TRAIT_TAG.ImprovedCounterspell) ||
-      (candDag.dndData.feats ?? []).includes('improved_counterspell');
+      (candDag.ruleOverrides?.some(
+        (r) => r.ruleKey === DND35E_RULE_KEY.CounterspellSameSchoolHigherLevel && r.value === true
+      ) ??
+        false);
     const selectedSlot = findBestCounterspellSlot(state, candId, spell, hasImproved, sysContent);
     if (!selectedSlot) continue;
 

@@ -193,9 +193,12 @@ export function computeRideCheckModifier(
       : 0;
   const illSuitedPenalty = mountTags.includes('mount:ill_suited') ? RIDE_ILL_SUITED_MOUNT_PENALTY : 0;
 
-  // SRD Ride table footnote 1: Armor check penalty applies ONLY when taskDef.appliesArmorCheckPenalty === true
+  // PHB p. 80 footnote 1 RAW: Armor check penalty applies ONLY when taskDef.appliesArmorCheckPenalty === true,
+  // guarded against double-subtraction if Ride skill resolution already baked ACP into `acpApplied`.
   const rawRiderAcp = riderDag?.armorCheckPenalty ?? riderDag?.resolvedSkills['jump']?.acpApplied ?? 0;
-  const taskAcp = taskDef?.appliesArmorCheckPenalty === true ? -Math.abs(rawRiderAcp) : 0;
+  const alreadyAppliedRideAcp = Math.abs(riderDag?.resolvedSkills['ride']?.acpApplied ?? 0);
+  const taskAcp =
+    taskDef?.appliesArmorCheckPenalty === true && alreadyAppliedRideAcp === 0 ? -Math.abs(rawRiderAcp) : 0;
 
   let modifier = baseRide + barebackPenalty + militarySaddleBonus + illSuitedPenalty + taskAcp;
   const notes: string[] = [`Ride ${baseRide >= 0 ? `+${baseRide}` : baseRide}`];

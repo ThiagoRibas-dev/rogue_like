@@ -30,10 +30,13 @@ export function hydrateRaceAsArchetype(
   }
 ): DnD35Archetype {
   if (options?.tierId) {
-    if (raceDef.id.startsWith('dragon_')) {
+    const kind =
+      raceDef.rhdProgression?.tierSynthesizerKind ??
+      (raceDef.creatureType === 'dragon' || raceDef.creatureType === 'elemental' ? raceDef.creatureType : undefined);
+    if (kind === 'dragon') {
       return synthesizeDragonFromRaceTier(raceDef, options.tierId);
     }
-    if (raceDef.id.startsWith('elemental_')) {
+    if (kind === 'elemental') {
       return synthesizeElementalFromRaceTier(raceDef, options.tierId);
     }
   }

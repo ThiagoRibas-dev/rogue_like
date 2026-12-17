@@ -21,6 +21,8 @@ import {
 } from '../combat/damage_vitality.ts';
 import { resolveEffectiveEnergyResistance } from '../combat/invariant_scaling.ts';
 import { evaluateLethalDamageInterception } from '../combat/lethal_interception.ts';
+import { triggerRitualPartnerDeathReactions } from '../magic/ritual_resolver.ts';
+import { clearPsionicFocusOnZeroPpOrSleep } from '../magic/psionic_focus.ts';
 import { applySrdObjectAttackDamage } from '../combat/object_durability_resolver.ts';
 import {
   DND35E_MANEUVER_KEY,
@@ -47,7 +49,10 @@ import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
  * @param state The current GameState.
  * @returns Updated GameState.
  */
-export function processDnD35eDamage(state: GameState): GameState {
+export function processDnD35eDamage(
+  state: GameState,
+  options?: { readonly forcedDefensiveSaveRoll?: number | undefined }
+): GameState {
   let nextState = state;
   for (const entityId of state.entities) {
     const damageComp = getComponent(nextState, entityId, ComponentType.Damage) as DamageComponent | undefined;
@@ -247,23 +252,39 @@ export function processDnD35eDamage(state: GameState): GameState {
       { suppressDeathThreshold, hasDiehard }
     );
 
-    if (vitality.status === 'dead' || (!isPlayer && newHp <= 0 && !suppressDeathThreshold)) {
+    const isLethalOutcome = vitality.status === 'dead' || (!isPlayer && newHp <= 0 && !suppressDeathThreshold);
+    const mayAttemptDefensiveRoll =
+      newHp <= 0 &&
+      totalDamage > 0 &&
+      (postDag?.ruleOverrides?.some(
+        (r) => r.ruleKey === DND35E_RULE_KEY.DefensiveRollInterception && r.value === true
+      ) ??
+        false);
+    if (isLethalOutcome || mayAttemptDefensiveRoll) {
       const interception = evaluateLethalDamageInterception({
         state: nextState,
         entityId,
         newHp,
+        incomingDamage: totalDamage,
         ...(lastAttackerId !== undefined ? { killerId: lastAttackerId } : {}),
         ...(lastInteraction !== undefined ? { interaction: lastInteraction } : {}),
-        ...(postDag !== undefined ? { defenderDag: postDag } : {})
+        ...(postDag !== undefined ? { defenderDag: postDag } : {}),
+        ...(options?.forcedDefensiveSaveRoll !== undefined
+          ? { forcedDefensiveSaveRoll: options.forcedDefensiveSaveRoll }
+          : {})
       });
       nextState = interception.state;
-      if (!interception.deathPrevented) {
+      if (isLethalOutcome && !interception.deathPrevented) {
         nextState = addComponent(nextState, entityId, {
           type: ComponentType.Death,
           ...(lastAttackerId !== undefined ? { killerId: lastAttackerId } : {}),
           ...(lastInteraction !== undefined ? { interaction: lastInteraction } : {})
         });
+        nextState = triggerRitualPartnerDeathReactions(nextState, entityId);
       }
+    }
+    if (newHp < 0 || vitality.status === 'stable' || vitality.status === 'dead') {
+      nextState = clearPsionicFocusOnZeroPpOrSleep(nextState, entityId, 'unconscious');
     }
   }
   return nextState;

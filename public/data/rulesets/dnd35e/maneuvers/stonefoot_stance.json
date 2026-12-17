@@ -1,0 +1,41 @@
+{
+  "stonefoot_stance": {
+    "id": "stonefoot_stance",
+    "name": "Stonefoot Stance",
+    "sourceOrigin": "non_srd",
+    "discipline": "stone_dragon",
+    "level": 1,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Root yourself against larger foes, gaining a +2 dodge bonus to AC against creatures at least one size category larger and +2 on Strength checks (Tome of Battle p. 85).",
+    "initiationCondition": {
+      "selfTagsAll": [
+        "terrain:solid_ground"
+      ]
+    },
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "stonefoot_dodge_ac_large",
+          "target": "ac",
+          "value": 2,
+          "type": "dodge",
+          "condition": {
+            "targetTagsAny": [
+              "size:large",
+              "size:huge",
+              "size:gargantuan",
+              "size:colossal"
+            ]
+          }
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:stonefoot_stance"
+      ]
+    }
+  }
+}

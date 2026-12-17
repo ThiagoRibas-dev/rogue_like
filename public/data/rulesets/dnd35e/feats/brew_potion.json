@@ -3,6 +3,7 @@
     "id": "brew_potion",
     "name": "Brew Potion",
     "description": "Create a potion of any 3rd-level or lower spell that you know and that targets one or more creatures.",
+    "featCategory": "item_creation",
     "isFighterBonusFeat": false,
     "prerequisites": {
       "type": "min_caster_level",

@@ -52,7 +52,31 @@ export function buildLevelUpRecordAndUpdatedHistory(
       : {}),
     ...(choice.learnedSpellsByClass !== undefined ? { learnedSpellsByClass: choice.learnedSpellsByClass } : {}),
     ...(choice.addedDomains !== undefined && choice.addedDomains.length > 0
-      ? { addedDomains: choice.addedDomains }
+      ? {
+          addedDomains: choice.addedDomains,
+          domainGrantSources: Object.fromEntries(
+            choice.addedDomains.map((d) => [d, choice.domainGrantSources?.[d] ?? `class:${classDef.id}`])
+          )
+        }
+      : {}),
+    ...(choice.favoredEnemyAdded !== undefined || choice.favoredEnemyBoosted !== undefined
+      ? {
+          favoredEnemyGrantSources: {
+            ...(choice.favoredEnemyGrantSources ?? {}),
+            ...(choice.favoredEnemyAdded !== undefined
+              ? {
+                  [choice.favoredEnemyAdded]:
+                    choice.favoredEnemyGrantSources?.[choice.favoredEnemyAdded] ?? `class:${classDef.id}`
+                }
+              : {}),
+            ...(choice.favoredEnemyBoosted !== undefined
+              ? {
+                  [choice.favoredEnemyBoosted]:
+                    choice.favoredEnemyGrantSources?.[choice.favoredEnemyBoosted] ?? `class:${classDef.id}`
+                }
+              : {})
+          }
+        }
       : {}),
     ...(choice.tradedDomainPowers !== undefined && choice.tradedDomainPowers.length > 0
       ? { tradedDomainPowers: choice.tradedDomainPowers }

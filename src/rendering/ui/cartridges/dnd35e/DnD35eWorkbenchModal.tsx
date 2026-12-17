@@ -12,6 +12,12 @@ import { getGameState, setGameState } from '../../../../core/game-loop.ts';
 import { markAllDomainsDirty } from '../../../../core/presentation_queue.ts';
 import { DND35E_CP_PER_GP } from '../../../../rulesets/dnd35e/currency.ts';
 import {
+  computeItemConstructionCost,
+  executeItemConstruction
+} from '../../../../rulesets/dnd35e/equipment/item_construction.ts';
+import { getDnD35EntityData } from '../../../../rulesets/dnd35e/srd_registry.ts';
+import { parseParameterizedFeatId } from '../../../../rulesets/dnd35e/effect_bundle.ts';
+import {
   applyWorkbenchEnchantment,
   attachSocketToItem,
   computeArmorOrWeaponBasePriceGp,
@@ -75,6 +81,13 @@ export function DnD35eWorkbenchModal({ state }: DnD35eWorkbenchModalProps): JSX.
   const inventory = getComponent(state, playerId, ComponentType.Inventory) as InventoryComponent | undefined;
   const equipment = getComponent(state, playerId, ComponentType.Equipment) as EquipmentComponent | undefined;
   const fighter = getComponent(state, playerId, ComponentType.Fighter) as FighterComponent | undefined;
+  const playerDnd = getDnD35EntityData(state, playerId);
+  const itemCreationFeats = (playerDnd.feats ?? [])
+    .map((fid) => {
+      const baseId = parseParameterizedFeatId(fid).baseFeatId;
+      return sys?.feats?.[fid] ?? sys?.feats?.[baseId];
+    })
+    .filter((f): f is NonNullable<typeof f> => Boolean(f?.itemCreationProfile ?? f?.effectBundle?.itemCreationProfile));
   const playerGoldGp = Math.floor(getEntityCurrencyBalance(state, playerId) / DND35E_CP_PER_GP);
 
   const candidateItemIds = useMemo(() => {
@@ -168,6 +181,37 @@ export function DnD35eWorkbenchModal({ state }: DnD35eWorkbenchModalProps): JSX.
                 </Button>
               );
             })}
+            {itemCreationFeats.length > 0 && (
+              <div className="ui-stack-sm">
+                <strong>Item Construction</strong>
+                {itemCreationFeats.map((featDef) => {
+                  const prof = featDef.itemCreationProfile ?? featDef.effectBundle?.itemCreationProfile;
+                  if (!prof) return null;
+                  const sampleCost = computeItemConstructionCost(prof, 1, Math.max(1, fighter?.level ?? 1));
+                  return (
+                    <Button
+                      key={featDef.id}
+                      size="sm"
+                      disabled={prof.requiresDeityLink === true && !playerDnd.deityId}
+                      onClick={() =>
+                        runMutation((live) =>
+                          executeItemConstruction(live, playerId, {
+                            featId: featDef.id,
+                            itemKind: prof.kind,
+                            customName: `${featDef.name} Item`,
+                            spellOrPowerLevel: 1,
+                            casterLevel: Math.max(1, fighter?.level ?? 1),
+                            ...(playerDnd.deityId ? { deityId: playerDnd.deityId } : {})
+                          })
+                        )
+                      }
+                    >
+                      Craft ({sampleCost.goldCostGp} gp / {sampleCost.xpCost} xp)
+                    </Button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         }
         right={

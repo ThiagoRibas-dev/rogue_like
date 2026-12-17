@@ -1,4 +1,4 @@
-import { getAllocatedPoints } from '../../../systems/point_allocation.system.ts';
+import { getEffectiveAllocatedPoints } from '../../../systems/point_allocation.system.ts';
 import type { PointAllocationComponent } from '../../../types/components.types.ts';
 import { assertNever } from '../../../utils/assert.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
@@ -10,6 +10,7 @@ import type { DnD35DomainDefinition, DnD35SpellDefinition, DnD35SystemContent } 
 export interface DynamicFormulaRuntimeContext {
   readonly delayedDamageBufferedAmount?: number | undefined;
   readonly pointAllocations?: PointAllocationComponent | undefined;
+  readonly currentTurn?: number | undefined;
 }
 
 function spellMatchesValueFormula(
@@ -297,10 +298,10 @@ export function resolveDynamicModifierValues(
         return computed === mod.value ? mod : { ...mod, value: computed };
       }
       case 'allocated_points': {
-        const pts = getAllocatedPoints(
-          runtimeContext?.pointAllocations,
-          mod.valueFormula.poolId,
-          mod.valueFormula.receptacleId
+        const pts = getEffectiveAllocatedPoints(
+          runtimeContext?.pointAllocations?.pools[mod.valueFormula.poolId],
+          mod.valueFormula.receptacleId,
+          runtimeContext?.currentTurn
         );
         const computed = pts * (mod.valueFormula.multiplier ?? 1) + (mod.valueFormula.flatOffset ?? 0);
         return computed === mod.value ? mod : { ...mod, value: computed };
@@ -332,6 +333,18 @@ export function resolveDynamicModifierValues(
             dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
           );
           computed = Math.min(totalHd, computed);
+        }
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
+      case 'taint_score': {
+        const formula = mod.valueFormula;
+        const cScore = Math.max(0, dndData.taint?.corruption ?? 0);
+        const dScore = Math.max(0, dndData.taint?.depravity ?? 0);
+        const rawScore =
+          formula.axis === 'corruption' ? cScore : formula.axis === 'depravity' ? dScore : Math.max(cScore, dScore);
+        let computed = rawScore * (formula.multiplier ?? 1) + (formula.flatOffset ?? 0);
+        if (formula.maxCap !== undefined) {
+          computed = Math.min(formula.maxCap, computed);
         }
         return computed === mod.value ? mod : { ...mod, value: computed };
       }

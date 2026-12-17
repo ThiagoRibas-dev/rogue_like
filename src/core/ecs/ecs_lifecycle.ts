@@ -15,7 +15,8 @@ import {
   type PropertyOverlayComponent,
   type ResourcePoolComponent,
   type ResourcePoolEntry,
-  type ResourceRefreshCycle
+  type ResourceRefreshCycle,
+  type StatusEffectsComponent
 } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import { addComponent, getComponent, removeComponent, removeEntity } from './ecs_core.ts';
@@ -226,6 +227,42 @@ export function consumeResourcePool(
  * @param currentDayOverride Optional pre-computed 1-based world clock day from `readWorldClock(state).day`.
  * @returns Updated GameState.
  */
+function matchesRefreshCycle(entryCycle: ResourceRefreshCycle, cycle: ResourceRefreshCycle): boolean {
+  if (entryCycle === 'on_level_up') return cycle === 'on_level_up';
+  if (entryCycle === 'daily') return cycle === 'daily';
+  return (
+    entryCycle === cycle ||
+    cycle === 'rest_8h' ||
+    (cycle === 'short_rest' && (entryCycle === 'encounter' || entryCycle === 'round')) ||
+    (cycle === 'encounter' && entryCycle === 'round')
+  );
+}
+
+/**
+ * Restores `remainingCharges = maxCharges` on active status effects whose `chargeRefreshCycle`
+ * matches `cycle` (`Gap 25`).
+ */
+export function refreshStatusEffectCharges(
+  state: GameState,
+  entityId: EntityId,
+  cycle: ResourceRefreshCycle
+): GameState {
+  const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (!statuses || statuses.activeEffects.length === 0) return state;
+
+  let changed = false;
+  const nextActive = statuses.activeEffects.map((eff) => {
+    if (eff.chargeRefreshCycle === undefined || eff.maxCharges === undefined) return eff;
+    if (!matchesRefreshCycle(eff.chargeRefreshCycle, cycle)) return eff;
+    if (eff.remainingCharges === eff.maxCharges) return eff;
+    changed = true;
+    return { ...eff, remainingCharges: eff.maxCharges };
+  });
+
+  if (!changed) return state;
+  return addComponent(state, entityId, { ...statuses, activeEffects: nextActive });
+}
+
 export function refreshResourcePools(
   state: GameState,
   entityId: EntityId,
@@ -233,56 +270,64 @@ export function refreshResourcePools(
   currentDayOverride?: number
 ): GameState {
   const poolComp = getComponent(state, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
-  if (!poolComp) return state;
+  let nextState = state;
 
-  const currentDay = currentDayOverride ?? computeCalendarDayFromState(state);
-  const nextPools: Record<string, ResourcePoolEntry> = {};
-  let changed = false;
+  if (poolComp) {
+    const currentDay = currentDayOverride ?? computeCalendarDayFromState(state);
+    const nextPools: Record<string, ResourcePoolEntry> = {};
+    let changed = false;
 
-  for (const [poolId, entry] of Object.entries(poolComp.pools)) {
-    if (entry.refreshCycle === 'on_level_up') {
-      if (cycle === 'on_level_up' && entry.current !== entry.max) {
+    for (const [poolId, entry] of Object.entries(poolComp.pools)) {
+      if (entry.manualRechargeOnly === true) {
+        nextPools[poolId] = entry;
+        continue;
+      }
+      if (entry.refreshCycle === 'on_level_up') {
+        if (cycle === 'on_level_up' && entry.current !== entry.max) {
+          nextPools[poolId] = { ...entry, current: entry.max };
+          changed = true;
+        } else {
+          nextPools[poolId] = entry;
+        }
+        continue;
+      }
+
+      if (entry.refreshCycle === 'daily') {
+        const canAdvanceDay = entry.lastRefreshedDay === undefined || currentDay > entry.lastRefreshedDay;
+        if (cycle === 'daily' && canAdvanceDay) {
+          if (entry.current !== entry.max || entry.lastRefreshedDay !== currentDay) {
+            nextPools[poolId] = { ...entry, current: entry.max, lastRefreshedDay: currentDay };
+            changed = true;
+          } else {
+            nextPools[poolId] = entry;
+          }
+        } else {
+          nextPools[poolId] = entry;
+        }
+        continue;
+      }
+
+      if (
+        entry.refreshCycle !== undefined &&
+        matchesRefreshCycle(entry.refreshCycle, cycle) &&
+        entry.current !== entry.max
+      ) {
         nextPools[poolId] = { ...entry, current: entry.max };
         changed = true;
       } else {
         nextPools[poolId] = entry;
       }
-      continue;
     }
 
-    if (entry.refreshCycle === 'daily') {
-      const canAdvanceDay = entry.lastRefreshedDay === undefined || currentDay > entry.lastRefreshedDay;
-      if (cycle === 'daily' && canAdvanceDay) {
-        if (entry.current !== entry.max || entry.lastRefreshedDay !== currentDay) {
-          nextPools[poolId] = { ...entry, current: entry.max, lastRefreshedDay: currentDay };
-          changed = true;
-        } else {
-          nextPools[poolId] = entry;
-        }
-      } else {
-        nextPools[poolId] = entry;
-      }
-      continue;
-    }
-
-    const matchesCycle =
-      entry.refreshCycle === cycle ||
-      cycle === 'rest_8h' ||
-      (cycle === 'short_rest' && (entry.refreshCycle === 'encounter' || entry.refreshCycle === 'round')) ||
-      (cycle === 'encounter' && entry.refreshCycle === 'round');
-    if (matchesCycle && entry.current !== entry.max) {
-      nextPools[poolId] = { ...entry, current: entry.max };
-      changed = true;
-    } else {
-      nextPools[poolId] = entry;
+    if (changed) {
+      nextState = addComponent(nextState, entityId, {
+        ...poolComp,
+        pools: nextPools
+      });
     }
   }
 
-  if (!changed) return state;
-  return addComponent(state, entityId, {
-    ...poolComp,
-    pools: nextPools
-  });
+  return refreshStatusEffectCharges(nextState, entityId, cycle);
 }
 
 /**

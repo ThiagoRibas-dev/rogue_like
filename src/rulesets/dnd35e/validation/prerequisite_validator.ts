@@ -114,6 +114,7 @@ export function validatePrerequisiteNodeReferences(
     case 'min_movement_speed':
     case 'min_manifester_level':
     case 'min_spell_resistance':
+    case 'min_affiliation':
       return;
     default:
       return assertNever(node);

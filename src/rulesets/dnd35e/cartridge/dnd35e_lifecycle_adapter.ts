@@ -33,9 +33,16 @@ import {
   reconcileTimedInvariantTrackRecoveries
 } from '../combat/invariant_enforcement.ts';
 import { evaluateAdjacentEnemyReactionsOnMove } from '../combat/immediate_reactions.ts';
+import { pruneExpiredStolenArcana } from '../combat/steal_arcana_state.ts';
 import { processPendingSaveRetryOnTurnStart } from '../combat/saving_throw_resolver.ts';
 import { processPendingDawnCompanionRespawns, syncDeadCompanionRespawnMarkers } from '../companions.ts';
-import { DND35E_MANEUVER_KEY, DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { handleSummonControlLostByCastId } from '../companions/companion_spawning.ts';
+import {
+  DND35E_MANEUVER_KEY,
+  DND35E_PACT_KEY,
+  DND35E_RULE_KEY,
+  DND35E_TRAIT_TAG
+} from '../constants/protocol_keys.constants.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { expireNegativeLevelGraceIfElapsed } from '../level_ledger.ts';
 import { tickActorConcentrationOnTurnStart } from '../magic/concentration_lifecycle.ts';
@@ -62,12 +69,12 @@ import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35ConditionId } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
+import { hydrateEntityRoundActionBudget } from './action_budget_hydration.ts';
 import {
   canDnD35eActorPerformIntent,
   evaluateDnD35eActorIntentAffordability,
   hasDnD35eActorActedThisTurn,
   hasDnD35eActorMovementInProgress,
-  hydrateEntityRoundActionBudget,
   resolveDnD35eActionEnergyCost
 } from './dnd35e_turn_budget.ts';
 
@@ -356,6 +363,22 @@ export function onDnD35eActorTurnStart(state: GameState, entityId: EntityId): Ga
   nextState = tickActorPlanarPhaseOnTurnStart(nextState, entityId);
   nextState = tickActorConcentrationOnTurnStart(nextState, entityId);
   nextState = processPendingSpellEchoesOnTurnStart(nextState, entityId);
+  nextState = pruneExpiredStolenArcana(nextState, entityId);
+  const preVestiges = getDnD35EntityData(nextState, entityId).boundVestiges;
+  if (preVestiges && preVestiges.some((b) => b.expiresAtTurn <= currentTurn)) {
+    const activeVestiges = preVestiges.filter((b) => b.expiresAtTurn > currentTurn);
+    for (const exp of preVestiges) {
+      if (exp.expiresAtTurn <= currentTurn) {
+        nextState = handleSummonControlLostByCastId(
+          nextState,
+          entityId,
+          `${DND35E_PACT_KEY.CompanionCastPrefix}${exp.vestigeId}`
+        );
+      }
+    }
+    const postVestigeDnd = getDnD35EntityData(nextState, entityId);
+    nextState = setDnD35EntityData(nextState, entityId, { ...postVestigeDnd, boundVestiges: activeVestiges });
+  }
 
   const turnStartFighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent | undefined;
   const isDead = getComponent(nextState, entityId, ComponentType.Death) !== undefined;

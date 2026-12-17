@@ -2,7 +2,8 @@
   "miracle": {
     "id": "miracle",
     "name": "Miracle",
-    "description": "Requests divine intervention to duplicate other spells, undo catastrophe, or reshape reality.",
+    "sourceOrigin": "srd",
+    "description": "Requests divine intervention to duplicate cleric spells (0 XP), heal and purge conditions, raise the fallen, or reshape reality for 5,000 XP (PHB p. 254).",
     "level": 9,
     "levelByClass": {
       "cleric": 9
@@ -23,69 +24,34 @@
       "divineFocus": false,
       "sacrifice": false,
       "corrupt": false,
-      "xpCost": 5000,
+      "xpCost": 0,
       "casterCosts": []
     },
     "allowsSpellResistance": false,
     "aoeShape": "single",
     "aoeRadiusFt": 0,
-    "effectUnits": [
-      {
-        "unitId": "miracle_cure",
-        "targetRole": "primary_target",
-        "type": "condition",
-        "conditionId": "none",
-        "curesConditions": [
-          "blinded",
-          "deafened",
-          "diseased",
-          "paralyzed",
-          "stunned",
-          "exhausted",
-          "fatigued",
-          "shaken",
-          "frightened",
-          "panicked",
-          "nauseated",
-          "sickened"
-        ]
-      },
-      {
-        "unitId": "miracle_boon",
-        "targetRole": "primary_target",
-        "type": "stat_bundle",
-        "effectBundle": {
-          "bundleId": "miracle_bundle",
-          "name": "Miracle",
-          "category": "trait",
-          "usageMode": "passive",
-          "modifiers": [],
-          "ruleOverrides": [
-            {
-              "id": "miracle_rule",
-              "ruleKey": "miracle_intervention_active",
-              "value": true,
-              "priority": 10
-            }
-          ],
-          "grantedTags": [
-            "miracle_blessed"
-          ],
-          "grantedFeats": [],
-          "virtualFeatGrants": [],
-          "classSkillsAdded": [],
-          "immunities": [],
-          "vulnerabilities": [],
-          "energyResistances": {},
-          "activatedAbilities": []
-        }
-      }
-    ],
-    "tags": [
-      "divine",
-      "evocation",
-      "reality_warp",
-      "miracle"
-    ]
+    "effectUnits": [],
+    "wishDescriptor": {
+      "defaultOptionId": "heal_and_cure",
+      "baseXpCost": 0,
+      "maxDuplicatedLevel": 8,
+      "maxNonListLevel": 7,
+      "forbidDuplicateWishLike": true,
+      "partialSuccessPolicy": "best_effort_partial",
+      "options": [
+        { "optionId": "duplicate_spell", "kind": "duplicate_spell", "xpCost": 0, "maxSpellOrPowerLevel": 8 },
+        {
+          "optionId": "heal_and_cure",
+          "kind": "heal_and_cure",
+          "xpCost": 0,
+          "flatHeal": 150,
+          "cureConditionIds": ["blinded", "deafened", "diseased", "paralyzed", "stunned", "exhausted", "fatigued", "shaken", "frightened", "panicked", "nauseated", "sickened"]
+        },
+        { "optionId": "major_boon", "kind": "grant_stat_bundle", "xpCost": 5000, "durationRounds": 100, "grantedModifiers": [{ "id": "miracle_luck", "target": "save_all", "value": 4, "type": "luck" }] },
+        { "optionId": "resurrection", "kind": "resurrection", "xpCost": 5000 },
+        { "optionId": "inherent_bonus", "kind": "inherent_ability_bonus", "xpCost": 5000, "inherentCapTotal": 5 }
+      ]
+    },
+    "tags": ["divine", "evocation", "reality_warp", "miracle"]
   }
 }

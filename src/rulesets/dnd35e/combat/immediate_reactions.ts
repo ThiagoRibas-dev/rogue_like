@@ -32,7 +32,7 @@ import type {
 } from '../../../types/game-state.types.ts';
 import { isHostile } from '../../../utils/faction.ts';
 import { useImmediateAction } from '../action_economy_reactions.ts';
-import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget, isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_PSIONICS_KEY, DND35E_REACTION_KEY } from '../constants/protocol_keys.constants.ts';
 import { parsePsionicEffectId, resolvePsionicPowerScale } from '../magic/psionics_scaling.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
@@ -170,7 +170,7 @@ export function tryDischargeActiveStatusReaction(
   let totalSaveBonus = 0;
 
   for (const eff of statusComp.activeEffects) {
-    if (!eff.dischargePayload || eff.duration <= 0) continue;
+    if (!eff.dischargePayload || (eff.duration <= 0 && eff.isPermanent !== true)) continue;
     if (options?.forceImmediatePromptChoice && eff.effectId !== options.forceImmediatePromptChoice) continue;
     if (!matchesDischargeTriggerWindow(eff.dischargePayload.triggerWindows, triggerWindow)) continue;
 

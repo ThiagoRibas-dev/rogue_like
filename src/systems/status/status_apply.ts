@@ -149,7 +149,19 @@ export function applyStatusEffect(
     ...(metadata?.grantedBreathModes !== undefined ? { grantedBreathModes: metadata.grantedBreathModes } : {}),
     ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {}),
     ...(metadata?.declaredRollBonus !== undefined ? { declaredRollBonus: metadata.declaredRollBonus } : {}),
-    ...(metadata?.pendingSecondarySave !== undefined ? { pendingSecondarySave: metadata.pendingSecondarySave } : {})
+    ...(metadata?.pendingSecondarySave !== undefined ? { pendingSecondarySave: metadata.pendingSecondarySave } : {}),
+    ...(metadata?.dismissible !== undefined ? { dismissible: metadata.dismissible } : {}),
+    ...(metadata?.remainingCharges !== undefined ? { remainingCharges: metadata.remainingCharges } : {}),
+    ...(metadata?.maxCharges !== undefined ? { maxCharges: metadata.maxCharges } : {}),
+    ...(metadata?.chargeRefreshCycle !== undefined ? { chargeRefreshCycle: metadata.chargeRefreshCycle } : {}),
+    ...(metadata?.triggerRelease !== undefined ? { triggerRelease: metadata.triggerRelease } : {}),
+    ...(metadata?.sightAnchoredToEntityId !== undefined
+      ? { sightAnchoredToEntityId: metadata.sightAnchoredToEntityId }
+      : {}),
+    ...(metadata?.afterSightLostRounds !== undefined ? { afterSightLostRounds: metadata.afterSightLostRounds } : {}),
+    ...(metadata?.sightLostRemainingRounds !== undefined
+      ? { sightLostRemainingRounds: metadata.sightLostRemainingRounds }
+      : {})
   };
 
   let nextState = state;
@@ -203,7 +215,21 @@ export function applyStatusEffect(
           ...(metadata?.modalSpellId !== undefined ? { modalSpellId: metadata.modalSpellId } : {}),
           ...(metadata?.activeModeId !== undefined ? { activeModeId: metadata.activeModeId } : {}),
           ...(metadata?.grantedBreathModes !== undefined ? { grantedBreathModes: metadata.grantedBreathModes } : {}),
-          ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {})
+          ...(metadata?.ongoingBurn !== undefined ? { ongoingBurn: metadata.ongoingBurn } : {}),
+          ...(metadata?.dismissible !== undefined ? { dismissible: metadata.dismissible } : {}),
+          ...(metadata?.remainingCharges !== undefined ? { remainingCharges: metadata.remainingCharges } : {}),
+          ...(metadata?.maxCharges !== undefined ? { maxCharges: metadata.maxCharges } : {}),
+          ...(metadata?.chargeRefreshCycle !== undefined ? { chargeRefreshCycle: metadata.chargeRefreshCycle } : {}),
+          ...(metadata?.triggerRelease !== undefined ? { triggerRelease: metadata.triggerRelease } : {}),
+          ...(metadata?.sightAnchoredToEntityId !== undefined
+            ? { sightAnchoredToEntityId: metadata.sightAnchoredToEntityId }
+            : {}),
+          ...(metadata?.afterSightLostRounds !== undefined
+            ? { afterSightLostRounds: metadata.afterSightLostRounds }
+            : {}),
+          ...(metadata?.sightLostRemainingRounds !== undefined
+            ? { sightLostRemainingRounds: metadata.sightLostRemainingRounds }
+            : {})
         };
       }
     } else {

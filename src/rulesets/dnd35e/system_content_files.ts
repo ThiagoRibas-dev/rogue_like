@@ -6,6 +6,7 @@ import { SPELL_IDS } from './system_content_spell_ids.ts';
 const CLASS_IDS: ReadonlyArray<string> = [
   'barbarian',
   'bard',
+  'binder',
   'cleric',
   'crusader',
   'druid',
@@ -14,7 +15,11 @@ const CLASS_IDS: ReadonlyArray<string> = [
   'paladin',
   'ranger',
   'rogue',
+  'shadowcaster',
   'sorcerer',
+  'soulknife',
+  'spellthief',
+  'truenamer',
   'wizard',
   'warrior',
   'expert',
@@ -95,6 +100,7 @@ const SKILL_IDS: ReadonlyArray<string> = [
   'knowledge_nature',
   'knowledge_nobility',
   'knowledge_planes',
+  'knowledge_psionics',
   'knowledge_religion',
   'listen',
   'martial_lore',
@@ -102,6 +108,7 @@ const SKILL_IDS: ReadonlyArray<string> = [
   'open_lock',
   'perform',
   'profession',
+  'psicraft',
   'ride',
   'search',
   'sense_motive',
@@ -111,8 +118,10 @@ const SKILL_IDS: ReadonlyArray<string> = [
   'spot',
   'survival',
   'swim',
+  'truespeak',
   'tumble',
   'use_magic_device',
+  'use_psionic_device',
   'use_rope'
 ];
 
@@ -136,14 +145,20 @@ const TEMPLATE_IDS: ReadonlyArray<string> = [
 ];
 
 const PSIONIC_POWER_IDS: ReadonlyArray<string> = [
+  'astral_seed',
   'aversion',
+  'bend_reality',
   'body_adjustment',
   'brain_lock',
+  'contingency_psionic',
   'defensive_precognition',
+  'dream_travel',
   'empty_mind',
   'energy_current',
   'force_screen',
   'fusion',
+  'genesis',
+  'incarnate',
   'intellect_fortress',
   'microcosm',
   'mind_thrust',
@@ -151,6 +166,7 @@ const PSIONIC_POWER_IDS: ReadonlyArray<string> = [
   'psionic_dominate',
   'psionic_teleport',
   'psychic_crush',
+  'reality_revision',
   'tower_of_iron_will'
 ];
 
@@ -294,14 +310,19 @@ const SKILL_TRICK_IDS: ReadonlyArray<string> = ['collector_of_stories'];
 const SOULMELD_IDS: ReadonlyArray<string> = ['blink_shirt', 'girallon_arms', 'incarnate_avatar', 'unicorn_horn'];
 
 const MANEUVER_IDS: ReadonlyArray<string> = [
+  'assassin_stance',
+  'child_of_shadow',
   'crusaders_strike',
   'divine_surge',
   'douse_the_flames',
+  'flame_s_blessing',
+  'island_of_blades',
   'leading_the_attack',
   'martial_spirit',
   'mountain_hammer',
   'revitalizing_strike',
   'stone_bones',
+  'stonefoot_stance',
   'vanguard_strike',
   'white_raven_strike'
 ];
@@ -365,6 +386,16 @@ const DEITY_IDS: ReadonlyArray<string> = [
   'yondalla'
 ];
 
+const VESTIGE_IDS: ReadonlyArray<string> = ['amon', 'naberius'];
+
+const SHADOW_MYSTERY_IDS: ReadonlyArray<string> = ['steel_shadows', 'life_fades', 'arrow_of_dusk'];
+
+const TRUENAME_UTTERANCE_IDS: ReadonlyArray<string> = [
+  'word_of_nurturing_minor',
+  'fortify_armour',
+  'fog_from_the_void'
+];
+
 /**
  * Canonical list of System Content JSON file descriptors for the `dnd35e` ruleset cartridge.
  * Multiple descriptors sharing the same `key` are shallow-merged by `loader.ts`, `tests/helpers.ts`, and `run-validator.ts`.
@@ -379,6 +410,9 @@ export const DND35E_SYSTEM_CONTENT_FILES: ReadonlyArray<RulesetSystemFileDescrip
   ...FEAT_IDS.map((id) => ({ key: 'feats', filename: `feats/${id}.json` })),
   ...MANEUVER_IDS.map((id) => ({ key: 'maneuvers', filename: `maneuvers/${id}.json` })),
   ...PSIONIC_POWER_IDS.map((id) => ({ key: 'psionicPowers', filename: `psionic_powers/${id}.json` })),
+  ...VESTIGE_IDS.map((id) => ({ key: 'vestiges', filename: `vestiges/${id}.json` })),
+  ...SHADOW_MYSTERY_IDS.map((id) => ({ key: 'shadowMysteries', filename: `shadow_mysteries/${id}.json` })),
+  ...TRUENAME_UTTERANCE_IDS.map((id) => ({ key: 'truenameUtterances', filename: `truename_utterances/${id}.json` })),
   ...SPELL_IDS.map((id) => ({ key: 'spells', filename: `spells/${id}.json` })),
   ...TEMPLATE_IDS.map((id) => ({ key: 'templates', filename: `templates/${id}.json` })),
   ...RACE_IDS.map((id) => ({ key: 'races', filename: `races/${id}.json` })),

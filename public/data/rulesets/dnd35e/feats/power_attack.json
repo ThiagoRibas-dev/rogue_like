@@ -26,7 +26,8 @@
             "attackDeltaPerPoint": -1,
             "damageDeltaPerPoint": 1,
             "acDeltaPerPoint": 0,
-            "twoHandedMultiplier": 2
+            "twoHandedMultiplier": 2,
+            "legacyPropertyKey": "powerAttackAmount"
           }
         }
       ]

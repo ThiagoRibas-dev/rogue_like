@@ -1,0 +1,15 @@
+{
+  "unconditional_power": {
+    "id": "unconditional_power",
+    "name": "Unconditional Power",
+    "sourceOrigin": "srd",
+    "featCategory": "metapsionic",
+    "description": "Expend your psionic focus and pay +8 PP to manifest a power even while dazed, stunned, nauseated, or otherwise incapacitated (XPH p. 52).",
+    "isFighterBonusFeat": false,
+    "metapsionicDescriptor": {
+      "ppFee": 8,
+      "focusCost": 1,
+      "unconditionalManifest": true
+    }
+  }
+}

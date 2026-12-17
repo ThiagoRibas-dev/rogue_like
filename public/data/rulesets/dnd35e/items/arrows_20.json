@@ -16,6 +16,12 @@
       "ammunition",
       "ammo:arrow"
     ],
+    "ammunitionBreakage": {
+      "destroyOnHit": true,
+      "missBreakChancePercent": 50,
+      "recoverableOnMissSurvive": true,
+      "stripCoatingOnRecover": true
+    },
     "spriteId": "dcss_item_weapon_ranged_elven_arrow"
   }
 }

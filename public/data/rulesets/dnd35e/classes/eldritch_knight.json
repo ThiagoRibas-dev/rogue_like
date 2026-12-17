@@ -38,6 +38,7 @@
         "id": "ek_bonus_fighter_feat",
         "name": "Bonus Fighter Feat",
         "category": "bonus_feat",
+        "bonusFeatSlotCategory": "fighter_bonus",
         "description": "Choose a bonus feat from the Fighter bonus feat list at 1st level."
       },
       "ek_arcane_spellcasting_1": {

@@ -501,6 +501,7 @@ describe('Milestone 137: Core Class ACF Expansion (Druid, Sorcerer, Bard)', () =
         tracks: [bardTrack],
         selectedAcfs: ['bard_bardic_knack_1'],
         activeClassFeatures: ['bardic_knack'],
+        scalingPools: { bardic_knack_level: 6 },
         skillRanks: {
           perform: 9,
           bluff: 1 // 1 rank invested < knack floor of 3

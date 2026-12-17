@@ -5,17 +5,19 @@
  * singular melee orchestrator `resolveDnD35eMeleeAttack` (Rule #23).
  */
 
+import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { toggleConsoleStanceGroup } from '../../../systems/stance.system.ts';
-import { expendTacticalDeckCard } from '../../../systems/tactical_deck.system.ts';
+import { expendTacticalDeckCard, recoverSingleTacticalDeckCard } from '../../../systems/tactical_deck.system.ts';
 import {
   ComponentType,
   type FighterComponent,
   type PropertyOverlayComponent,
+  type ResourcePoolComponent,
   type StructuralComponent,
   type TacticalDeckComponent,
   type TacticalDoctrineComponent,
@@ -26,8 +28,9 @@ import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
-import { DND35E_MANEUVER_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
+import { hydrateEntityRoundActionBudget } from '../cartridge/action_budget_hydration.ts';
+import { DND35E_MANEUVER_KEY, DND35E_PSIONICS_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
+import { clearPsionicFocusOnZeroPpOrSleep, expendPsionicFocus } from '../magic/psionic_focus.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
 import { isTargetWithinMeleeReach } from '../spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -270,4 +273,97 @@ export function executeDnD35eManeuverInitiation(
   }
 
   return { state, success: false, reason: `Unsupported maneuver type "${maneuverDef.maneuverType}".` };
+}
+
+/**
+ * Atomically recovers a single expended martial maneuver as a swift action by expending Psionic Focus
+ * and `maneuver.level * ppPerManeuverLevel` Power Points (*Psychic Renewal*, Gap 22).
+ */
+export function recoverSingleMartialManeuver(
+  state: GameState,
+  actorId: EntityId,
+  maneuverId: string,
+  options?: {
+    readonly focusCost?: number | undefined;
+    readonly ppPerManeuverLevel?: number | undefined;
+    readonly skipActionCost?: boolean | undefined;
+  }
+): { readonly state: GameState; readonly success: boolean; readonly reason?: string } {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const maneuverDef = sysContent?.maneuvers?.[maneuverId];
+  if (!maneuverDef) {
+    const msg = `Unknown martial maneuver "${maneuverId}".`;
+    return { state: addMessage(state, msg, MessageLogCategory.System), success: false, reason: msg };
+  }
+  const deckComp = getComponent(state, actorId, ComponentType.TacticalDeck) as TacticalDeckComponent | undefined;
+  const owningDeckEntry = Object.entries(deckComp?.decks ?? {}).find(([, deck]) =>
+    deck.expendedIds.includes(maneuverId)
+  );
+  if (!owningDeckEntry) {
+    const msg = `${maneuverDef.name} is not currently expended.`;
+    return {
+      state: reportActorActionBlocked(state, actorId, { headText: 'Not Expended', logMessage: msg }),
+      success: false,
+      reason: msg
+    };
+  }
+
+  const focusCost = Math.max(0, options?.focusCost ?? 1);
+  const ppCost = Math.max(0, maneuverDef.level * (options?.ppPerManeuverLevel ?? 1));
+  const poolComp = getComponent(state, actorId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const focusCur = poolComp?.pools[DND35E_PSIONICS_KEY.PsionicFocusPoolId]?.current ?? 0;
+  const ppCur = poolComp?.pools[DND35E_PSIONICS_KEY.PowerPointsPoolId]?.current ?? 0;
+  if (focusCur < focusCost) {
+    const msg = `${maneuverDef.name}: Requires Psionic Focus (${focusCur}/${focusCost}).`;
+    return {
+      state: reportActorActionBlocked(state, actorId, { headText: 'No Focus', logMessage: msg }),
+      success: false,
+      reason: msg
+    };
+  }
+  if (ppCur < ppCost) {
+    const msg = `${maneuverDef.name}: Requires ${ppCost} Power Points (have ${ppCur}).`;
+    return {
+      state: reportActorActionBlocked(state, actorId, { headText: 'No Power Points', logMessage: msg }),
+      success: false,
+      reason: msg
+    };
+  }
+
+  const dndData = getDnD35EntityData(state, actorId);
+  let nextState = state;
+  if (options?.skipActionCost !== true) {
+    const budget = dndData.actionBudget ?? hydrateEntityRoundActionBudget(state, actorId);
+    const budgetRes = consumeActionCostFromBudget(budget, 'swift');
+    if (!budgetRes.allowed) {
+      const msg = budgetRes.reason ?? 'Requires a Swift action.';
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: budgetRes.shortLabel ?? 'No Swift',
+          logMessage: msg
+        }),
+        success: false,
+        reason: msg
+      };
+    }
+    nextState = setDnD35EntityData(nextState, actorId, { ...dndData, actionBudget: budgetRes.budget });
+  }
+
+  const expFocus = expendPsionicFocus(nextState, actorId, focusCost);
+  if (!expFocus.success) return { state, success: false, reason: 'Insufficient Psionic Focus.' };
+  nextState = expFocus.state;
+  if (ppCost > 0) {
+    nextState = consumeResourcePool(nextState, actorId, DND35E_PSIONICS_KEY.PowerPointsPoolId, ppCost).state;
+    nextState = clearPsionicFocusOnZeroPpOrSleep(nextState, actorId, 'zero_pp_check');
+  }
+  const [owningDeckId] = owningDeckEntry;
+  const recovered = recoverSingleTacticalDeckCard(nextState, actorId, owningDeckId, maneuverId);
+  return {
+    state: addMessage(
+      recovered.state,
+      `Recovered ${maneuverDef.name} via Psychic Renewal (${ppCost} PP).`,
+      MessageLogCategory.System
+    ),
+    success: recovered.recovered
+  };
 }

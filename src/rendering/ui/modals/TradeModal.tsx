@@ -230,7 +230,7 @@ export function TradeModal(): JSX.Element | null {
                 const sellPrice = getEffectiveItemPriceInBaseUnits(state, def, npcId, playerId, true);
                 const buybackEligibility =
                   isBuyable && sellPrice > 0
-                    ? evaluateMerchantBuybackEligibility(state, npcId, def, sellPrice)
+                    ? evaluateMerchantBuybackEligibility(state, npcId, def, sellPrice, playerId)
                     : { allowed: false };
                 const sellDisabled = isEquipped || !buybackEligibility.allowed;
                 const sellButtonLabel = isEquipped

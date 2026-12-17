@@ -17,7 +17,7 @@ import type {
   SettlementCategoryDefinition
 } from '../../types/campaign/settlement_demographics.ts';
 import type { ShopComponent } from '../../types/components.types.ts';
-import type { GameState } from '../../types/game-state.types.ts';
+import type { EntityId, GameState } from '../../types/game-state.types.ts';
 import type { LifeStageTable } from '../../types/lifecycle.types.ts';
 import type { LegendsWorldgenInput, MacroSimCampaignContext, MacroSiteRecord } from '../../types/macro_world.types.ts';
 import { computeSettlementReadyCashCapBaseUnits } from './macro_demographics.ts';
@@ -180,6 +180,59 @@ export function resolveMacroSiteForArea(
 }
 
 /**
+ * Returns all merged `SettlementCategoryDefinition` entries sorted ascending by `sizeRank`
+ * (falling back to `minAdultPopulation`, then `gpLimitInBaseUnits`) (`Gap 33`–`34`).
+ */
+export function getOrderedSettlementCategories(
+  state: Readonly<GameState>
+): ReadonlyArray<SettlementCategoryDefinition> {
+  return Object.values(resolveAllSettlementCategories(state)).sort((a, b) => {
+    const rankDiff = (a.sizeRank ?? a.minAdultPopulation) - (b.sizeRank ?? b.minAdultPopulation);
+    if (rankDiff !== 0) return rankDiff;
+    return a.gpLimitInBaseUnits - b.gpLimitInBaseUnits;
+  });
+}
+
+/**
+ * Resolves the canonical `SettlementCategoryDefinition` governing `areaId` (via linked `MacroSiteRecord`,
+ * `AreaDefinition.settlementCategoryId`, or site default), returning `undefined` for wilderness areas (`Gap 33`).
+ */
+export function resolveAreaSettlementCategory(
+  state: Readonly<GameState>,
+  areaId: string = state.currentAreaId
+):
+  | {
+      readonly category: SettlementCategoryDefinition;
+      readonly orderedIndex: number;
+      readonly orderedCategories: ReadonlyArray<SettlementCategoryDefinition>;
+      readonly site?: MacroSiteRecord | undefined;
+    }
+  | undefined {
+  const areaDef = state.campaign.areas[areaId];
+  const site = resolveMacroSiteForArea(state, areaId);
+  const categoryId =
+    site?.settlementCategoryId ??
+    areaDef?.settlementCategoryId ??
+    (site !== undefined ? state.campaign.rules.macroWorld?.defaultSettlementCategoryId : undefined);
+  if (!categoryId) return undefined;
+
+  const category = resolveSettlementCategory(state, categoryId);
+  if (!category) return undefined;
+
+  const orderedCategories = getOrderedSettlementCategories(state);
+  const orderedIndex = Math.max(
+    0,
+    orderedCategories.findIndex((c) => c.id === category.id)
+  );
+  return {
+    category,
+    orderedIndex,
+    orderedCategories,
+    ...(site !== undefined ? { site } : {})
+  };
+}
+
+/**
  * Canonical SPOC resolving settlement economic constraints (`gpLimitInBaseUnits`, per-shop ready cash,
  * linked `MacroSiteRecord`, and `DemographicProfileDefinition`) for a shop in an area.
  * Returns `undefined` when neither a site nor `AreaDefinition.settlementCategoryId` binds a settlement tier,
@@ -188,7 +241,9 @@ export function resolveMacroSiteForArea(
 export function resolveShopEconomyProfile(
   state: Readonly<GameState>,
   shop?: Readonly<ShopComponent>,
-  areaId: string = state.currentAreaId
+  areaId: string = state.currentAreaId,
+  actorId?: EntityId,
+  transactionKind: 'buy' | 'sell' | 'lookup' = 'lookup'
 ): ShopEconomyProfile | undefined {
   const areaDef = state.campaign.areas[areaId];
   const explicitSite = shop?.macroSiteId !== undefined ? state.macroWorld?.sites[shop.macroSiteId] : undefined;
@@ -200,8 +255,24 @@ export function resolveShopEconomyProfile(
     (site !== undefined ? state.campaign.rules.macroWorld?.defaultSettlementCategoryId : undefined);
   if (!categoryId) return undefined;
 
-  const category = resolveSettlementCategory(state, categoryId);
-  if (!category) return undefined;
+  const baseCategory = resolveSettlementCategory(state, categoryId);
+  if (!baseCategory) return undefined;
+
+  const orderedCategories = getOrderedSettlementCategories(state);
+  const baseIdx = Math.max(
+    0,
+    orderedCategories.findIndex((c) => c.id === baseCategory.id)
+  );
+  const actorMod =
+    actorId !== undefined
+      ? getActiveRuleset(state as GameState).resolveActorSettlementEconomyModifiers?.(state, actorId, {
+          areaId,
+          transactionKind
+        })
+      : undefined;
+  const stepBonus = actorMod?.settlementCategoryStepBonus ?? 0;
+  const effectiveIdx = Math.min(Math.max(0, baseIdx + stepBonus), Math.max(0, orderedCategories.length - 1));
+  const category = orderedCategories[effectiveIdx] ?? baseCategory;
 
   const midpointAdults = Math.max(1, Math.floor((category.minAdultPopulation + category.maxAdultPopulation) / 2));
   const adultPopulation = site?.adultPopulation ?? site?.population ?? midpointAdults;
@@ -215,6 +286,11 @@ export function resolveShopEconomyProfile(
 
   const currentCap = shop?.readyCashCapBaseUnits ?? defaultCap;
   const currentRemaining = shop?.readyCashRemainingBaseUnits ?? currentCap;
+  const gpLimitInBaseUnits = Math.max(
+    0,
+    Math.floor(category.gpLimitInBaseUnits * (actorMod?.gpLimitMultiplier ?? 1)) +
+      (actorMod?.gpLimitFlatBonusInBaseUnits ?? 0)
+  );
 
   return {
     areaId,
@@ -222,7 +298,7 @@ export function resolveShopEconomyProfile(
     ...(site !== undefined ? { site } : {}),
     ...(profile !== undefined ? { profile } : {}),
     adultPopulation,
-    gpLimitInBaseUnits: category.gpLimitInBaseUnits,
+    gpLimitInBaseUnits,
     defaultReadyCashCapBaseUnits: defaultCap,
     currentReadyCashRemainingBaseUnits: currentRemaining,
     currentReadyCashCapBaseUnits: currentCap

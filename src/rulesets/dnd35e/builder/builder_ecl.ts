@@ -75,6 +75,7 @@ export function resolveClassOrRacialHdDefinition(
     isNpcClass: false,
     castingMode: 'none',
     castingTradition: 'none',
+    spellListAliasIds: [],
     forbidOpposedAlignmentSpells: false,
     disallowTrueNeutralForNonNeutralDeity: false,
     grantsLiteracy: true,

@@ -79,8 +79,16 @@ import { linkAliasBountiesToTrueActor } from '../crime.system.ts';
 import { addTimedThought, resolveConfiguredThought } from '../psychology/thoughts.system.ts';
 import { evaluateWitnessedDeed } from '../reputation.system.ts';
 import { getEffectiveWorldClockConfig } from '../world_clock.system.ts';
+import { collectConsoleActorSemanticTags } from '../environment_tags.ts';
+import { evaluateActorDialogueComprehension } from '../language.system.ts';
+import { resolveAreaSettlementCategory } from '../macro/settlement_registry.ts';
+import { applyStatusEffect } from '../status-effect.system.ts';
 import { evaluateActorBondExclusivityBreaches, evaluateActorInterpersonalEligibility } from './exclusivity.ts';
-import { computeDirectedOpinion, reconcileGrudgeIfForgiven } from './opinion_calculator.ts';
+import {
+  computeDirectedOpinion,
+  reconcileGrudgeIfForgiven,
+  resolveEffectiveActorAttitude
+} from './opinion_calculator.ts';
 import { evaluateLocationPrivacy } from './privacy.ts';
 import { composeProceduralDialogueLine } from './procedural_dialogue.ts';
 import {
@@ -98,6 +106,7 @@ import {
 import {
   addOpinionModifier,
   addOrUpdateSocialBond,
+  addTemporaryAttitudeShift,
   adjustDirectedSocialAxis,
   getDirectedSocialEdge,
   getEffectiveStandingBetween,
@@ -712,6 +721,74 @@ export function resolveSocialActions(
 }
 
 /**
+ * Merges campaign `socialActions`, `DEFAULT_SOCIAL_ACTIONS`, and ruleset/feat-granted social actions
+ * available to `initiatorId` toward `targetId` (`Gap 35`).
+ */
+export function resolveActorAvailableSocialActions(
+  state: Readonly<GameState>,
+  initiatorId: EntityId,
+  targetId: EntityId
+): ReadonlyArray<SocialActionDefinition> {
+  const baseActions = resolveSocialActions(state.campaign);
+  const rulesetActions =
+    getActiveRuleset(state as GameState).resolveActorSocialActions?.(state, initiatorId, targetId) ?? [];
+  if (rulesetActions.length === 0) return baseActions;
+  const seen = new Set(baseActions.map((a) => a.id));
+  return [...baseActions, ...rulesetActions.filter((a) => !seen.has(a.id))];
+}
+
+function collectActorCombinedSemanticTags(state: Readonly<GameState>, actorId: EntityId): ReadonlySet<string> {
+  const consoleTags = collectConsoleActorSemanticTags(state, actorId);
+  const rulesetTags = getActiveRuleset(state as GameState).projectActorSemanticTags?.(state, actorId) ?? [];
+  return new Set([...consoleTags, ...rulesetTags]);
+}
+
+function evaluateSocialActionContextPredicates(
+  state: Readonly<GameState>,
+  initiatorId: EntityId,
+  targetId: EntityId,
+  actionDef: Readonly<SocialActionDefinition>
+): { readonly allowed: boolean; readonly visibleInHub: boolean; readonly blockedReason?: string } {
+  const selfTags = collectActorCombinedSemanticTags(state, initiatorId);
+  if (actionDef.requiredSelfTagsAll?.some((t) => !selfTags.has(t))) {
+    return { allowed: false, visibleInHub: false, blockedReason: 'You lack the required capability for that action.' };
+  }
+  if (actionDef.requiredSelfTagsAny && actionDef.requiredSelfTagsAny.length > 0) {
+    if (!actionDef.requiredSelfTagsAny.some((t) => selfTags.has(t))) {
+      return {
+        allowed: false,
+        visibleInHub: false,
+        blockedReason: 'You lack the required capability for that action.'
+      };
+    }
+  }
+  if (actionDef.requiredSelfTagsNone?.some((t) => selfTags.has(t))) {
+    return { allowed: false, visibleInHub: false, blockedReason: 'Blocked by an incompatible state.' };
+  }
+  if (actionDef.allowedStartingAttitudes && actionDef.allowedStartingAttitudes.length > 0) {
+    const starting = resolveEffectiveActorAttitude(state, targetId, initiatorId).attitude;
+    if (!actionDef.allowedStartingAttitudes.includes(starting)) {
+      return {
+        allowed: false,
+        visibleInHub: false,
+        blockedReason: `Not possible while their attitude is ${starting}.`
+      };
+    }
+  }
+  if (actionDef.requiresSettlement === true && resolveAreaSettlementCategory(state) === undefined) {
+    return { allowed: false, visibleInHub: false, blockedReason: 'Only available inside a settlement.' };
+  }
+  if (actionDef.requiresLanguageBarrier === true) {
+    const initUnderstands = evaluateActorDialogueComprehension(state, initiatorId, targetId).understood;
+    const targetUnderstands = evaluateActorDialogueComprehension(state, targetId, initiatorId).understood;
+    if (initUnderstands && targetUnderstands) {
+      return { allowed: false, visibleInHub: false, blockedReason: 'You already share a language with them.' };
+    }
+  }
+  return { allowed: true, visibleInHub: true };
+}
+
+/**
  * Looks up a single `SocialActionDefinition` by ID from the campaign or Console defaults.
  */
 export function getSocialActionDefinition(
@@ -917,6 +994,15 @@ export function evaluateSocialActionAvailability(
     };
   }
 
+  const contextGate = evaluateSocialActionContextPredicates(state, initiatorId, targetId, actionDef);
+  if (!contextGate.allowed) {
+    return {
+      available: false,
+      visibleInHub: contextGate.visibleInHub,
+      ...(contextGate.blockedReason !== undefined ? { blockedReason: contextGate.blockedReason } : {})
+    };
+  }
+
   return {
     available: true,
     visibleInHub: true
@@ -1110,7 +1196,9 @@ export function executeSocialAction(
   actionId: string,
   options: ExecuteSocialActionOptions = {}
 ): ExecuteSocialActionResult {
-  const actionDef = getSocialActionDefinition(state.campaign, actionId);
+  const actionDef =
+    resolveActorAvailableSocialActions(state, initiatorId, targetId).find((a) => a.id === actionId) ??
+    getSocialActionDefinition(state.campaign, actionId);
   if (!actionDef) {
     const msg = `Unknown social action "${actionId}".`;
     return {
@@ -1144,6 +1232,19 @@ export function executeSocialAction(
   );
   if (!eligibility.allowed) {
     const reason = eligibility.reason ?? 'That social action is not possible with this target.';
+    return {
+      state: addMessage(state, reason, MessageLogCategory.System),
+      success: false,
+      outcome: 'blocked',
+      replyText: reason,
+      blockedReason: reason,
+      events: []
+    };
+  }
+
+  const contextGate = evaluateSocialActionContextPredicates(state, initiatorId, targetId, actionDef);
+  if (!contextGate.allowed) {
+    const reason = contextGate.blockedReason ?? 'That social action is not currently available.';
     return {
       state: addMessage(state, reason, MessageLogCategory.System),
       success: false,
@@ -1496,8 +1597,24 @@ export function executeSocialAction(
     const baseDc = actionDef.baseDc ?? 12;
     const activeRuleset = getActiveRuleset(nextState);
     if (actionDef.skillId !== undefined && activeRuleset.evaluateDialogueSkillCheck) {
+      let typeDcDelta = 0;
+      if (actionDef.differentCreatureTypeDcDelta !== undefined && actionDef.differentCreatureTypeDcDelta !== 0) {
+        const initTypes = Array.from(collectActorCombinedSemanticTags(nextState, initiatorId)).filter((t) =>
+          t.startsWith('type:')
+        );
+        const targetTypes = Array.from(collectActorCombinedSemanticTags(nextState, targetId)).filter((t) =>
+          t.startsWith('type:')
+        );
+        if (initTypes.length > 0 && targetTypes.length > 0 && !initTypes.some((t) => targetTypes.includes(t))) {
+          typeDcDelta = actionDef.differentCreatureTypeDcDelta;
+        }
+      }
+      const startingAttitude = resolveEffectiveActorAttitude(nextState, targetId, initiatorId).attitude;
       const facetDcOffset = Math.round((npcResistance - DEFAULT_FACET_NEUTRAL - traitBonus) / 5);
-      const effectiveDc = Math.max(MIN_EFFECTIVE_SOCIAL_DC, baseDc + facetDcOffset - inlineHookDcReduction);
+      const effectiveDc = Math.max(
+        MIN_EFFECTIVE_SOCIAL_DC,
+        baseDc + facetDcOffset - inlineHookDcReduction + typeDcDelta
+      );
       const checkRes = activeRuleset.evaluateDialogueSkillCheck(
         nextState,
         initiatorId,
@@ -1508,6 +1625,44 @@ export function executeSocialAction(
       nextState = checkRes.state;
       actionSucceeded = checkRes.success;
       skillBreakdownPrefix = checkRes.breakdown;
+
+      if (
+        (actionDef.dcFormula === 'diplomacy_attitude_ladder' || actionDef.temporaryAttitudeShift !== undefined) &&
+        activeRuleset.resolveSocialAttitudeShift
+      ) {
+        const shiftOutcome = activeRuleset.resolveSocialAttitudeShift(nextState, {
+          actorId: initiatorId,
+          targetId,
+          actionDef,
+          checkTotal: checkRes.rollTotal,
+          startingAttitude
+        });
+        if (shiftOutcome) {
+          actionSucceeded = shiftOutcome.success;
+          if (shiftOutcome.shiftedAttitude !== undefined && actionDef.temporaryAttitudeShift !== undefined) {
+            const appliedTurn = nextState.globalTurn ?? 0;
+            const expiresAtTurn = appliedTurn + actionDef.temporaryAttitudeShift.durationTurns;
+            const postDuration =
+              shiftOutcome.postExpiryDurationTurns ?? actionDef.temporaryAttitudeShift.postExpiryDurationTurns;
+            const postExpiryExpiresAtTurn =
+              shiftOutcome.postExpiryAttitude !== undefined && postDuration !== undefined
+                ? expiresAtTurn + postDuration
+                : undefined;
+            nextState = addTemporaryAttitudeShift(nextState, targetId, initiatorId, {
+              shiftId: `action:${actionDef.id}`,
+              label: actionDef.name,
+              appliedTurn,
+              expiresAtTurn,
+              startingAttitude,
+              shiftedAttitude: shiftOutcome.shiftedAttitude,
+              ...(shiftOutcome.postExpiryAttitude !== undefined
+                ? { postExpiryAttitude: shiftOutcome.postExpiryAttitude }
+                : {}),
+              ...(postExpiryExpiresAtTurn !== undefined ? { postExpiryExpiresAtTurn } : {})
+            });
+          }
+        }
+      }
     } else {
       let initiatorPower = SOCIAL_CONTEST_BASE_POWER + inlineHookPowerBonus;
       initiatorPower += getEffectiveStandingBetween(nextState, targetId, initiatorId);
@@ -1856,6 +2011,41 @@ export function executeSocialAction(
       careNeedIds,
       ...(nextRole !== undefined ? { role: nextRole } : {})
     });
+  }
+
+  // 9d. Wave 221C temporary language comprehension & settlement supplier access rewards
+  if (actionSucceeded && actionDef.grantsTemporaryComprehension) {
+    nextState = applyStatusEffect(
+      nextState,
+      initiatorId,
+      'social_intuitive_comprehension',
+      actionDef.grantsTemporaryComprehension.durationTurns,
+      targetId,
+      undefined,
+      {
+        displayName: actionDef.name,
+        polarity: 'buff',
+        grantedTags: ['lang:comprehend_all'],
+        sourcePath: `social_action:${actionDef.id}`
+      }
+    );
+  }
+  if (actionSucceeded && actionDef.grantsSupplierAccess) {
+    const stepBonus = actionDef.grantsSupplierAccess.categoryStepBonus ?? 1;
+    nextState = applyStatusEffect(
+      nextState,
+      initiatorId,
+      'social_supplier_access',
+      actionDef.grantsSupplierAccess.durationTurns,
+      targetId,
+      undefined,
+      {
+        displayName: actionDef.name,
+        polarity: 'buff',
+        grantedTags: ['social:supplier_access', `supplier_step:${stepBonus}`],
+        sourcePath: `social_action:${actionDef.id}`
+      }
+    );
   }
 
   // Update merchant sessionMarkupModifier on intimidate / persuade for trade parity

@@ -20,6 +20,7 @@ import {
 import {
   DnD35DeclarativeModifierSchema,
   DnD35EffectBundleSchema,
+  DnD35EssentiaReceptacleDescriptorSchema,
   DnD35InvariantProfileSchema,
   DnD35RacialConditionalModifierSchema,
   DnD35RuleOverrideEntrySchema,
@@ -288,6 +289,7 @@ export type DnD35ProgressionTier = z.infer<typeof DnD35ProgressionTierSchema>;
 /** Zod schema for a creature's Racial Hit Dice (RHD) progression track (`rhdProgression` on `DnD35RaceDefinitionSchema`). */
 export const DnD35RhdProgressionSchema = z.object({
   baseHdCount: z.number().int().nonnegative().default(0),
+  tierSynthesizerKind: z.enum(['dragon', 'elemental']).optional(),
   saveCurveOverrides: z
     .object({
       fortCurve: SaveCurveIdSchema.optional(),
@@ -372,6 +374,8 @@ export const DnD35RaceDefinitionSchema = z.object({
     .optional(),
   conditionalModifiers: z.array(DnD35RacialConditionalModifierSchema).default([]),
   traitBundles: z.array(DnD35EffectBundleSchema).default([]),
+  essentiaPoolBonus: z.number().int().nonnegative().optional(),
+  essentiaReceptacles: z.array(DnD35EssentiaReceptacleDescriptorSchema).optional(),
   weaponFamiliarityIds: z.array(z.string()).default([]),
   automaticLanguages: z.array(z.string()).default(['common']),
   anatomyBodyPlan: z.enum(['humanoid_biped', 'quadruped', 'marilith_6arm', 'avian', 'serpentine']).optional(),

@@ -27,7 +27,7 @@ import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
 import { resolveEffectiveResistanceAgainstEffect } from './resistance_resolver.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget } from '../cartridge/action_budget_hydration.ts';
 import { DND35E_ABILITY_TAG } from '../constants/protocol_keys.constants.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';

@@ -69,6 +69,31 @@ export function getSpellRarityTier(spell: Pick<DnD35SpellDefinition, 'tags'> | R
   return 'common';
 }
 
+function resolveSpellLevelForScribingClass(
+  spell: Readonly<{
+    readonly id?: string | undefined;
+    readonly levelByClass?: Readonly<Record<string, number>> | undefined;
+  }>,
+  classId: string,
+  classRegistry:
+    Readonly<Record<string, Readonly<{ readonly spellListAliasIds?: ReadonlyArray<string> | undefined }>>> | undefined,
+  expandedSpellLevels?: Readonly<Record<string, number>>
+): number | undefined {
+  if (spell.levelByClass?.[classId] !== undefined) {
+    return spell.levelByClass[classId];
+  }
+  if (spell.id && expandedSpellLevels?.[spell.id] !== undefined) {
+    return expandedSpellLevels[spell.id];
+  }
+  const aliases = classRegistry?.[classId]?.spellListAliasIds ?? [];
+  for (const aliasId of aliases) {
+    if (spell.levelByClass?.[aliasId] !== undefined) {
+      return spell.levelByClass[aliasId];
+    }
+  }
+  return undefined;
+}
+
 function resolveSpellbookScribingClassIds(state: Readonly<GameState>, actorId: EntityId): ReadonlyArray<string> {
   const sys = getDnD35SystemContent(state.campaign);
   const dndData = resolveEntityDnD35Data(state, actorId);
@@ -76,7 +101,7 @@ function resolveSpellbookScribingClassIds(state: Readonly<GameState>, actorId: E
   for (const t of dndData.tracks) {
     if (t.levels <= 0) continue;
     const cls = sys?.classes[t.trackId];
-    if (cls?.spellAcquisitionMode === 'spellbook_scribed' || (!cls && t.trackId === 'wizard')) {
+    if (cls?.spellAcquisitionMode === 'spellbook_scribed') {
       classIds.push(t.trackId);
     }
   }
@@ -146,13 +171,15 @@ export function spawnArcaneCasterSpellbookLoot(
     return { state, storedSpellIds: [] };
   }
 
-  const primaryClassId = scribingClassIds[0] ?? 'wizard';
+  const primaryClassId = scribingClassIds[0]!;
   const effectiveCasterLevel = Math.max(1, spellbookCasterLevels, dndData.cr ?? 1);
   const maxSpellLevel = Math.min(9, Math.max(1, Math.ceil(effectiveCasterLevel / 2)));
   const isBossOrNemesis = getComponent(state, casterEntityId, ComponentType.Nemesis) as NemesisComponent | undefined;
 
   const allClassSpells = Object.values(sys?.spells ?? {}).filter((sp) => {
-    const classLvl = sp.levelByClass?.[primaryClassId] ?? (primaryClassId === 'wizard' ? sp.level : undefined);
+    const hasScopedMap = sp.levelByClass !== undefined && Object.keys(sp.levelByClass).length > 0;
+    const classLvl =
+      resolveSpellLevelForScribingClass(sp, primaryClassId, sys?.classes) ?? (!hasScopedMap ? sp.level : undefined);
     return classLvl !== undefined && classLvl <= maxSpellLevel;
   });
 
@@ -305,7 +332,7 @@ export function transcribeSpellFromBook(
     };
   }
 
-  const primaryClassId = scribingClassIds[0] ?? 'wizard';
+  const primaryClassId = scribingClassIds[0]!;
   const dndData = resolveEntityDnD35Data(state, actorId);
   const alreadyKnown = new Set<string>([
     ...(dndData.knownSpells ?? []),
@@ -332,8 +359,12 @@ export function transcribeSpellFromBook(
     if (!def.levelByClass || Object.keys(def.levelByClass).length === 0) return true;
     return scribingClassIds.some(
       (cid) =>
-        def.levelByClass?.[cid] !== undefined ||
-        (cid === 'wizard' && def.levelByClass?.['sorcerer_wizard'] !== undefined)
+        resolveSpellLevelForScribingClass(
+          def,
+          cid,
+          sys?.classes,
+          dndData.spellbooksByClass?.[cid]?.expandedSpellLevels
+        ) !== undefined
     );
   };
 
@@ -397,7 +428,9 @@ export function transcribeSpellFromBook(
 
   const spellDef = sys?.spells[targetSpellId];
   const spellLevel =
-    spellDef?.levelByClass?.[primaryClassId] ?? spellDef?.levelByClass?.['wizard'] ?? spellDef?.level ?? 1;
+    (spellDef ? resolveSpellLevelForScribingClass(spellDef, primaryClassId, sys?.classes) : undefined) ??
+    spellDef?.level ??
+    1;
   const dc = SPELLCRAFT_TRANSCRIBE_BASE_DC + Math.max(0, spellLevel);
 
   const dag = evaluateDnD35eEntityDAG(state, actorId);
@@ -407,7 +440,7 @@ export function transcribeSpellFromBook(
 
   const d20 = rollD20('skill_check', spellcraftMod, options?.forcedD20);
   const totalRoll = d20.total;
-  const actorName = resolveEntityDisplayName(state, actorId, 'The wizard');
+  const actorName = resolveEntityDisplayName(state, actorId, 'The spellcaster');
   const spellName = spellDef?.name ?? targetSpellId;
 
   if (totalRoll < dc) {

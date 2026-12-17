@@ -59,8 +59,7 @@ export function sanitizeDraftOnRaceOrClassChange(
       ? allowedAlignments[0]!
       : draft.alignment;
 
-  const baseFeatures1 = collectClassFeaturesUpToLevel(classDef, 1, []);
-  const hasArcaneSchoolBase = baseFeatures1.includes('arcane_school_specialization');
+  const hasArcaneSchoolBase = classDef.supportsArcaneSchoolSpecialization === true;
   const arcaneSchool = hasArcaneSchoolBase ? (draft.arcaneSchool ?? 'universal') : undefined;
 
   const selectedAcfs = draft.selectedAcfs.filter((id) => {
@@ -73,7 +72,9 @@ export function sanitizeDraftOnRaceOrClassChange(
   });
   const activeFeatures = collectClassFeaturesUpToLevel(classDef, 1, selectedAcfs);
 
-  const hasDomains = activeFeatures.includes('cleric_domains');
+  const domainQuota =
+    classDef.grantsDomainCount ??
+    (activeFeatures.some((fId) => classDef.featureDetails?.[fId]?.grantsChoiceKind === 'domains') ? 2 : 0);
   const grantsFamiliar = activeFeatures.some(
     (fId) => classDef.featureDetails?.[fId]?.scalingPoolContribution?.poolId === 'familiar_master_effective_level'
   );
@@ -81,14 +82,27 @@ export function sanitizeDraftOnRaceOrClassChange(
     const contrib = classDef.featureDetails?.[fId]?.scalingPoolContribution;
     return contrib?.poolId === 'animal_companion_effective_level' && (contrib.minClassLevel ?? 1) <= 1;
   });
-  const hasArcaneSchool = activeFeatures.includes('arcane_school_specialization');
-  const hasFavoredEnemy = activeFeatures.some((fId) => fId.startsWith('favored_enemy_'));
+  const hasArcaneSchool = classDef.supportsArcaneSchoolSpecialization === true;
+  const hasFavoredEnemy = activeFeatures.some(
+    (fId) => classDef.featureDetails?.[fId]?.grantsChoiceKind === 'favored_enemy'
+  );
 
-  const domains = hasDomains ? draft.domains.slice(0, 2) : [];
-  const deityFavoredWeaponId =
-    hasDomains && domains.includes('war') ? (draft.deityFavoredWeaponId ?? 'longsword') : undefined;
+  const domains = domainQuota > 0 ? draft.domains.slice(0, domainQuota) : [];
+  const needsFavoredWeapon = domains.some(
+    (dId) => sysContent.domains[dId]?.grantsDeityFavoredWeaponProficiencyAndFocus === true
+  );
+  const deityDef = draft.deityId ? sysContent.deities?.[draft.deityId] : undefined;
+  const deityFavoredWeaponId = needsFavoredWeapon
+    ? (draft.deityFavoredWeaponId ??
+      deityDef?.favoredWeaponId ??
+      Object.values(sysContent.deities ?? {}).find((d) => domains.some((dom) => d.domains.includes(dom)))
+        ?.favoredWeaponId)
+    : undefined;
   const familiarId = grantsFamiliar ? draft.familiarId : undefined;
-  const animalCompanionId = grantsAnimalCompanion ? (draft.animalCompanionId ?? 'wolf') : undefined;
+  const fallbackCompanionRaceId =
+    classDef.defaultAnimalCompanionId ??
+    Object.values(sysContent.races ?? {}).find((r) => r.creatureType === 'animal')?.id;
+  const animalCompanionId = grantsAnimalCompanion ? (draft.animalCompanionId ?? fallbackCompanionRaceId) : undefined;
   const prohibitedSchools = hasArcaneSchool && arcaneSchool !== 'universal' ? draft.prohibitedSchools : [];
   const favoredEnemyType = hasFavoredEnemy ? (draft.favoredEnemyType ?? 'undead') : undefined;
 

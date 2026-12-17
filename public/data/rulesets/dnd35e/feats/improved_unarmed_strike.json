@@ -4,6 +4,15 @@
     "name": "Improved Unarmed Strike",
     "description": "Considered armed even when unarmed; unarmed strikes do not provoke Attacks of Opportunity and can deal lethal damage.",
     "isFighterBonusFeat": true,
+    "effectBundle": {
+      "bundleId": "feat_improved_unarmed_strike",
+      "name": "Improved Unarmed Strike",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:unarmed_strike_armed"
+      ]
+    },
     "ruleOverrides": [
       {
         "id": "unarmed_strike_armed",

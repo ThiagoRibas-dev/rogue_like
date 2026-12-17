@@ -21,10 +21,10 @@ import { isHostile } from '../../../utils/faction.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { rollD20 } from '../math/dice.ts';
-import { getDnD35EntityData } from '../srd_registry.ts';
 import type { CreatureSizeCategory, SensoryProfile } from '../types/dnd35e.types.ts';
 import { evaluateConcealmentAndSenses, evaluateSpatialCoverInState, resolveTileLightReading } from './cover_senses.ts';
 import { measureDnD35DistanceFt } from './grid_geometry.ts';
+import { resolveActorEffectiveSensoryProfile, resolveEffectiveScentDetectionRangeFt } from './sense_resolver.ts';
 import { getShallowWaterStealthAndTumblePenalty } from './terrain_traversal_resolver.ts';
 
 /** SRD penalty to Hide and Move Silently when moving at full speed instead of half-speed (`-5`). */
@@ -101,18 +101,7 @@ function getCurrentWorldRound(state: Readonly<GameState>): number {
 }
 
 function resolveObserverSensoryProfile(state: GameState, observerId: EntityId): SensoryProfile {
-  const dag = evaluateDnD35eEntityDAG(state, observerId);
-  const directSenses = getDnD35EntityData(state, observerId).senses;
-  const senses = directSenses ?? dag?.dndData.senses;
-  const tags = dag?.selfTags ?? [];
-  return {
-    lowLightVision: senses?.lowLightVision ?? tags.includes(DND35E_TRAIT_TAG.LowLightVision),
-    darkvisionRangeFt: senses?.darkvisionRangeFt ?? (tags.includes(DND35E_TRAIT_TAG.Darkvision) ? 60 : 0),
-    blindsenseRangeFt: senses?.blindsenseRangeFt ?? 0,
-    blindsightRangeFt: senses?.blindsightRangeFt ?? 0,
-    tremorsenseRangeFt: senses?.tremorsenseRangeFt ?? (tags.includes(DND35E_TRAIT_TAG.Tremorsense) ? 60 : 0),
-    scentRangeFt: senses?.scentRangeFt ?? (tags.includes(DND35E_TRAIT_TAG.Scent) ? DEFAULT_SCENT_RANGE_FT : 0)
-  };
+  return resolveActorEffectiveSensoryProfile(state, observerId);
 }
 
 function isTileOpaqueWall(state: Readonly<GameState>, x: number, y: number): boolean {
@@ -126,7 +115,7 @@ function hasDirectHostileObserverWithoutConcealment(
   actorPos: PositionComponent,
   selfTags: ReadonlyArray<string>
 ): boolean {
-  if (selfTags.includes(DND35E_TRAIT_TAG.HideInPlainSight) || selfTags.includes('feat:hide_in_plain_sight')) {
+  if (selfTags.includes(DND35E_TRAIT_TAG.HideInPlainSight)) {
     return false;
   }
   const lightReading = resolveTileLightReading(state, actorPos.x, actorPos.y);
@@ -361,8 +350,7 @@ export function evaluateStealthDetection(
 
   const actorDag = evaluateDnD35eEntityDAG(state, stealthActorId);
   const actorSelfTags = actorDag?.selfTags ?? [];
-  const hasHideInPlainSight =
-    actorSelfTags.includes(DND35E_TRAIT_TAG.HideInPlainSight) || actorSelfTags.includes('feat:hide_in_plain_sight');
+  const hasHideInPlainSight = actorSelfTags.includes(DND35E_TRAIT_TAG.HideInPlainSight);
   const actorModes = getEntityMovementModes(state, stealthActorId);
   const actorGrounded = (actorModes?.fly ?? 0) <= 0;
   const lightReading = resolveTileLightReading(state, actorPos.x, actorPos.y);
@@ -430,8 +418,13 @@ export function evaluateStealthDetection(
       };
     }
 
-    // Scent detects presence within 30 ft (pinpointing at 5 ft)
-    if (senses.scentRangeFt >= distFt) {
+    // Scent detects presence within effective Scent range (pinpointing at 5 ft)
+    const effScentRangeFt = resolveEffectiveScentDetectionRangeFt({
+      baseScentRangeFt: senses.scentRangeFt,
+      targetModifiers: actorDag?.statModifiers,
+      targetSelfTags: actorSelfTags
+    });
+    if (effScentRangeFt >= distFt) {
       runningState = alertObserverAI(runningState, observerId, actorPos);
       if (distFt <= 5) {
         return {
@@ -446,10 +439,16 @@ export function evaluateStealthDetection(
 
     // Visual detection when observer has unobstructed Line of Effect
     if (!cover.blocksLineOfEffect) {
-      const concealment = evaluateConcealmentAndSenses(lightReading.level, obsPos, actorPos, senses, {
-        ...(actorSelfTags.includes(DND35E_TRAIT_TAG.Invisible) ? { targetInvisible: true } : {}),
-        targetGrounded: actorGrounded
-      });
+      const concealment = evaluateConcealmentAndSenses(
+        lightReading.level,
+        obsPos,
+        actorPos,
+        { ...senses, scentRangeFt: effScentRangeFt },
+        {
+          ...(actorSelfTags.includes(DND35E_TRAIT_TAG.Invisible) ? { targetInvisible: true } : {}),
+          targetGrounded: actorGrounded
+        }
+      );
 
       const hasHideEnablingCondition =
         hasHideInPlainSight ||
@@ -578,3 +577,5 @@ export function applyFlourPouchDust(
 
   return { state: nextState, dustedEntityIds };
 }
+
+export { resolveActiveSkillActionCost } from '../skills/active_skill_action.ts';

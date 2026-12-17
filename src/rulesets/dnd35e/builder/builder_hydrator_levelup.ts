@@ -124,13 +124,24 @@ export function applyLevelUpToActor(
   const hpGain = Math.max(1, rawRoll + nextConMod);
   const nextChassis = aggregateProgressionChassis(updatedData.tracks, nextConMod, updatedData.levelAdjustment ?? 0);
 
-  const dataWithSoulmelds =
+  const withSoulmelds =
     choice.selectedSoulmelds && choice.selectedSoulmelds.length > 0
       ? {
           ...updatedData,
           shapedSoulmelds: Array.from(new Set([...(updatedData.shapedSoulmelds ?? []), ...choice.selectedSoulmelds]))
         }
       : updatedData;
+  const existingMysteriesForClass = withSoulmelds.knownShadowMysteriesByClass?.[classDef.id] ?? [];
+  const dataWithSoulmelds =
+    choice.selectedShadowMysteries && choice.selectedShadowMysteries.length > 0
+      ? {
+          ...withSoulmelds,
+          knownShadowMysteriesByClass: {
+            ...(withSoulmelds.knownShadowMysteriesByClass ?? {}),
+            [classDef.id]: [...existingMysteriesForClass, ...choice.selectedShadowMysteries]
+          }
+        }
+      : withSoulmelds;
 
   let nextState = setDnD35EntityData(state, entityId, dataWithSoulmelds);
   nextState = syncActorResourcePoolsComponent(nextState, entityId, dataWithSoulmelds, sysContent);

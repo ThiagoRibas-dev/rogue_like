@@ -126,6 +126,13 @@ export type StatModifierValueFormula =
       readonly flatOffset?: number | undefined;
       readonly maxCap?: number | undefined;
       readonly perLevelCap?: boolean | undefined;
+    }
+  | {
+      readonly kind: 'taint_score';
+      readonly axis: 'corruption' | 'depravity' | 'higher';
+      readonly multiplier?: number | undefined;
+      readonly flatOffset?: number | undefined;
+      readonly maxCap?: number | undefined;
     };
 
 /**

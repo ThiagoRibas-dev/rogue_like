@@ -181,5 +181,7 @@ export function evaluatePrerequisiteAST(node: PrerequisiteNode, context: Prerequ
       return (context.manifesterLevel ?? 0) >= node.minManifesterLevel;
     case 'min_spell_resistance':
       return (context.effectiveSpellResistance ?? 0) >= node.minSr;
+    case 'min_affiliation':
+      return (context.affiliations?.[node.affiliationId] ?? 0) >= node.minScore;
   }
 }

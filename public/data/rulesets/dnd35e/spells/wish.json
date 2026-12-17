@@ -3,7 +3,7 @@
     "id": "wish",
     "name": "Wish",
     "sourceOrigin": "srd",
-    "description": "The mightiest arcane spell, capable of reshaping reality or restoring life without remains at the cost of 5,000 XP.",
+    "description": "The mightiest arcane spell, capable of duplicating spells up to 8th level, granting +1..+5 inherent ability bonuses, restoring life, or reshaping reality (PHB p. 302).",
     "level": 9,
     "levelByClass": {
       "wizard": 9,
@@ -25,39 +25,29 @@
       "divineFocus": false,
       "sacrifice": false,
       "corrupt": false,
-      "xpCost": 5000,
+      "xpCost": 0,
       "casterCosts": []
     },
     "allowsSpellResistance": true,
     "aoeShape": "single",
     "aoeRadiusFt": 0,
-    "effectUnits": [
-      {
-        "unitId": "wish_revive_restore",
-        "targetRole": "primary_target",
-        "type": "resurrection",
-        "maxDeadYearsPerCl": 10,
-        "requiresIntactCorpse": false,
-        "requiresAnyRemains": false,
-        "levelLoss": 0,
-        "level1ConLoss": 0,
-        "restoredHpPolicy": "full",
-        "excludedCreatureTypes": [
-          "construct",
-          "undead"
-        ],
-        "excludedCausesOfDeath": [
-          "old_age"
-        ],
-        "allowNonNativeOutsiders": true,
-        "bypassWillingnessCheck": false
-      }
-    ],
-    "tags": [
-      "arcane",
-      "universal",
-      "wish",
-      "resurrection"
-    ]
+    "effectUnits": [],
+    "wishDescriptor": {
+      "defaultOptionId": "resurrection",
+      "baseXpCost": 5000,
+      "maxDuplicatedLevel": 8,
+      "maxNonListLevel": 6,
+      "forbidDuplicateWishLike": true,
+      "partialSuccessPolicy": "abort_atomic",
+      "options": [
+        { "optionId": "duplicate_spell", "kind": "duplicate_spell", "xpCost": 5000, "maxSpellOrPowerLevel": 8 },
+        { "optionId": "inherent_bonus", "kind": "inherent_ability_bonus", "xpCost": 5000, "inherentCapTotal": 5 },
+        { "optionId": "resurrection", "kind": "resurrection", "xpCost": 5000 },
+        { "optionId": "planar_transit", "kind": "planar_transit", "xpCost": 5000 },
+        { "optionId": "heal_and_cure", "kind": "heal_and_cure", "xpCost": 5000, "flatHeal": 150, "cureConditionIds": ["blinded", "deafened", "paralyzed", "stunned", "nauseated", "sickened"] },
+        { "optionId": "restore_spent_xp", "kind": "restore_spent_xp", "xpCost": 5000 }
+      ]
+    },
+    "tags": ["arcane", "universal", "wish", "resurrection"]
   }
 }

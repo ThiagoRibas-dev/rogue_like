@@ -24,6 +24,7 @@
     "castingTradition": "divine",
     "spellAcquisitionMode": "prayerbook_full_list",
     "castingKeyAbility": "wis",
+    "defaultAnimalCompanionId": "wolf",
     "forbidOpposedAlignmentSpells": true,
     "allowedAlignments": [
       "NG",

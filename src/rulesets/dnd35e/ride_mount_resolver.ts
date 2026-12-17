@@ -54,7 +54,7 @@ export interface RideMountActionOutcome {
   readonly modifier: number;
   readonly total: number;
   readonly dc: number;
-  readonly actionCost: 'free' | 'move' | 'none';
+  readonly actionCost: 'free' | 'move' | 'standard' | 'none';
   readonly spurDamageDealt?: number | undefined;
   readonly fallDamageTaken?: number | undefined;
   readonly message: string;
@@ -149,7 +149,7 @@ export function executeRideMountTask(
   const total = roll + modifier;
   const success = total >= taskDef.dc;
   let nextState = state;
-  const resolvedActionCost: 'free' | 'move' | 'none' =
+  const resolvedActionCost: 'free' | 'move' | 'standard' | 'none' =
     !success && taskDef.onFailFallbackActionCost !== undefined ? taskDef.onFailFallbackActionCost : taskDef.actionCost;
   let spurDamageDealt: number | undefined;
   let fallDamageTaken: number | undefined;

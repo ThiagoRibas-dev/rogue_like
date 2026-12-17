@@ -126,20 +126,19 @@ function isDefenderImmuneToFlanking(
 
   const hasImprovedUncannyDodge =
     defenderTags.includes(DND35E_FEATURE_TAG.ImprovedUncannyDodge) ||
-    defenderTags.includes(DND35E_TRAIT_TAG.ImprovedUncannyDodge) ||
-    (defenderData.activeClassFeatures?.includes('improved_uncanny_dodge') ?? false);
+    defenderTags.includes(DND35E_TRAIT_TAG.ImprovedUncannyDodge);
   if (!hasImprovedUncannyDodge) {
     return false;
   }
 
   const defTracks = defenderData.tracks ?? [];
-  const atkTracks = attackerData.tracks ?? [];
   const defUncannyLvl =
     defenderData.scalingPools?.['uncanny_dodge_effective_level'] ?? defTracks.reduce((sum, t) => sum + t.levels, 0);
   const atkRogueLvl =
+    attackerData.scalingPools?.['outflank_effective_level'] ??
     attackerData.scalingPools?.['uncanny_dodge_effective_level'] ??
     attackerData.scalingPools?.['sneak_attack_dice'] ??
-    atkTracks.filter((t) => t.trackId === 'rogue').reduce((sum, t) => sum + t.levels, 0);
+    0;
   return atkRogueLvl < defUncannyLvl + UNCANNY_DODGE_OUTFLANK_MARGIN;
 }
 

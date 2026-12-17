@@ -3,10 +3,26 @@
     "id": "scribe_scroll",
     "name": "Scribe Scroll",
     "description": "Create a scroll of any spell that you know.",
+    "featCategory": "item_creation",
     "isFighterBonusFeat": false,
     "prerequisites": {
       "type": "min_caster_level",
       "minCasterLevel": 1
+    },
+    "effectBundle": {
+      "bundleId": "feat_scribe_scroll",
+      "name": "Scribe Scroll",
+      "category": "feat",
+      "usageMode": "passive",
+      "itemCreationProfile": {
+        "kind": "scroll",
+        "baseGpFactor": 12.5,
+        "xpDivisor": 25,
+        "zeroLevelFactor": 0.5,
+        "minXpCost": 1,
+        "cooperativeXpAllowed": true,
+        "baseDaysPerThousandGp": 1
+      }
     }
   }
 }

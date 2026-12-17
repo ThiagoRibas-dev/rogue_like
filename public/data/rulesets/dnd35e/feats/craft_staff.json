@@ -3,6 +3,7 @@
     "id": "craft_staff",
     "name": "Craft Staff",
     "description": "Create any magic staff whose prerequisites you meet.",
+    "featCategory": "item_creation",
     "isFighterBonusFeat": false,
     "prerequisites": {
       "type": "min_caster_level",

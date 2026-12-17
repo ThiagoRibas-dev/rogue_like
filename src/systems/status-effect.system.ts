@@ -9,6 +9,8 @@ export {
 
 export {
   breakStatusEffectsOnHitBySource,
+  consumeStatusEffectCharge,
+  dismissStatusEffect,
   hasPerTurnStatusActivity,
   neutralizePendingSecondaryStatuses,
   pruneStatusEffectsMissingRequiredStance,

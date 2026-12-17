@@ -1,9 +1,9 @@
 # D&D 3.5e Audit Gap Backlog
 
-This backlog tracks the **36** remaining open Cartridge primitive gaps across the remaining dependency-ordered implementation batches (**Batches 6, 8, 9, and 11**), following **Milestone 219**'s closure of all **118 / 118** Tier-1 Console primitive gaps (**Batches 12–16**), **Milestone 220**'s closure of **65** Cartridge primitive gaps across **Batches 1, 2, and 10**, **Milestone 221A**'s closure of **15 / 15** Cartridge primitive gaps in **Batch 3**, and **Milestone 221B**'s closure of **37 / 37** Cartridge primitive gaps across **Batches 4, 5, and 7**.
+This backlog tracks all **153** registered Cartridge primitive gaps across the dependency-ordered implementation batches (**Batches 1–11**), following **Milestone 219**'s closure of all **118 / 118** Tier-1 Console primitive gaps (**Batches 12–16**), **Milestone 220**'s closure of **65** Cartridge primitive gaps (**Batches 1, 2, 10**), **Milestone 221A**'s closure of **15 / 15** Cartridge gaps (**Batch 3**), **Milestone 221B**'s closure of **37 / 37** Cartridge gaps (**Batches 4, 5, 7**), and **Milestone 221C**'s closure of the final **36 / 36** Cartridge primitive gaps (**Batches 6, 8, 9, 11** + M220 residuals + `ride-canonical-task-and-acp-parity` Caveat C1).
 
-- **Open primitive gaps:** `36` (`36` Cartridge across Batches 6, 8, 9, and 11; `117 / 153` Cartridge gaps closed across M220 Batches 1, 2, 10 + M221A Batch 3 + M221B Batches 4, 5, 7; `0` Console — all `118 / 118` Console gaps in Batches 12–16 closed across Milestone 219 Waves 219A + 219B)
-- **Ledger reference note:** `gaps-cartridge.jsonl` intentionally retains all `153` Cartridge gap records (including the `65` closed in M220, `15` closed in M221A, and `37` closed in M221B) until Milestone 222.5 re-audits and promotes the citing domain rows (`validate-audit-catalogue.ts` stays at `0` errors). Those `117` closed records carry explicit lifecycle fields — `status: "closed"`, `closedInMilestone`, `closedInBatch`, `closureNote`, and batch-mapped `closureEvidence` titles — while the remaining `36` open records carry `status: "open"`; `scripts/validate-audit-catalogue.ts` reports both totals (`153 total (36 open, 117 closed)`).
+- **Open primitive gaps:** `0` (`0` open Cartridge across Batches 1–11 — **`153 / 153` Cartridge gaps closed** across M220 [`65`], M221A [`15`], M221B [`37`], and M221C [`36`]; `0` open Console — all `118 / 118` Console gaps in Batches 12–16 closed across Milestone 219 Waves 219A + 219B)
+- **Ledger reference note:** `gaps-cartridge.jsonl` retains all `153` Cartridge gap records with explicit lifecycle fields (`status: "closed"`, `closedInMilestone`, `closedInBatch`, `closureNote`, and verbatim `closureEvidence` titles) until Milestone 222.5 re-audits and promotes the citing domain rows (`validate-audit-catalogue.ts` exits `0` with `153 total (0 open, 153 closed)`).
 - **Zero-citation gap review (W15):** All `3` zero-citation Cartridge provenance/hygiene gaps (`cartridge:extra-content-stage-table-provenance`, `cartridge:noncanonical-reproduction-parameter-provenance`, `cartridge:unimplemented-invariant-watched-rules`) were closed in **Milestone 221B** (`0` open zero-citation gaps remain).
 
 ## Batch 1 — Live attack, action-economy, and maneuver spine *(Closed — Milestone 220)*
@@ -46,23 +46,13 @@ This backlog tracks the **36** remaining open Cartridge primitive gaps across th
 
 **Verification:** Covered by `tests/dnd35e/combat/dnd35e_healing_condition_item_dag.test.ts` (Gaps 20–23) and `tests/dnd35e/combat/dnd35e_pools_dials_roll_intervention_bardic.test.ts` (Gaps 24–37).
 
-## Batch 6 — Prerequisites, class/feat predicates, and subsystem hooks
+## Batch 6 — Prerequisites, class/feat predicates, and subsystem hooks *(Closed — Milestone 221C)*
 
 **Tier:** Cartridge / Tier 3 collaboration  
-**Gap count:** 14  
-**Gap IDs:** `cartridge:manifester-level-prerequisite-node`, `cartridge:class-feature-selection-predicate-and-riders`, `cartridge:feat-authored-tactical-option-sets`, `cartridge:feat-authored-opposed-social-attack`, `cartridge:feat-granted-sense-activation-and-overlay`, `cartridge:feat-granted-class-domain-spell-list-expansion`, `cartridge:free-action-active-skill-surface`, `cartridge:ingestion-vector-conditional-saves`, `cartridge:martial-stance-and-discipline-tags`, `cartridge:taint-subsystem`, `cartridge:soulknife-mind-blade-and-essentia-investment`, `cartridge:soulmeld-reshape-activation`, `cartridge:spellthief-steal-spell`, `cartridge:ritual-and-item-construction-subsystem`
+**Status:** ✅ Closed (`14 / 14` resolved in Milestone 221C; `0` open)  
+**Closed Gap IDs:** `cartridge:manifester-level-prerequisite-node`, `cartridge:class-feature-selection-predicate-and-riders`, `cartridge:feat-authored-tactical-option-sets`, `cartridge:feat-authored-opposed-social-attack`, `cartridge:feat-granted-sense-activation-and-overlay`, `cartridge:feat-granted-class-domain-spell-list-expansion`, `cartridge:free-action-active-skill-surface`, `cartridge:ingestion-vector-conditional-saves`, `cartridge:martial-stance-and-discipline-tags`, `cartridge:taint-subsystem`, `cartridge:soulknife-mind-blade-and-essentia-investment`, `cartridge:soulmeld-reshape-activation`, `cartridge:spellthief-steal-spell`, `cartridge:ritual-and-item-construction-subsystem`
 
-**Why this is one batch:** Missing prerequisite nodes, feat-authored tactical/sense/spell-list predicates, and specialized subsystems (Taint, Soulknife/Incarnum, Spellthief, item construction) belong together so declarative schemas stay unified.
-
-**Dependency order:**
-
-1. `cartridge:manifester-level-prerequisite-node` and `cartridge:class-feature-selection-predicate-and-riders` — prerequisite and class-feature predicate primitives.
-2. `cartridge:feat-authored-tactical-option-sets`, `cartridge:feat-authored-opposed-social-attack`, `cartridge:feat-granted-sense-activation-and-overlay`, `cartridge:feat-granted-class-domain-spell-list-expansion`, `cartridge:free-action-active-skill-surface`, `cartridge:ingestion-vector-conditional-saves`, and `cartridge:martial-stance-and-discipline-tags` — declarative feat predicates and overlays.
-3. `cartridge:taint-subsystem`, `cartridge:soulknife-mind-blade-and-essentia-investment`, `cartridge:soulmeld-reshape-activation`, `cartridge:spellthief-steal-spell`, and `cartridge:ritual-and-item-construction-subsystem` — subsystem resolvers.
-
-**Shared reuse:** Extend `src/rulesets/dnd35e/builder/builder_validation.ts`, `src/rulesets/dnd35e/progression/ledger_modifiers.ts`, `src/rulesets/dnd35e/magic/incarnum.ts`, and `src/rulesets/dnd35e/types/system/effect_system.types.ts`.
-
-**Completion gate:** Prerequisites, feat-authored tactical/skill/sense surfaces, and subsystem tracks resolve declaratively without TypeScript content-ID branches.
+**Verification:** Covered by `tests/dnd35e/m221c_batch6_feats_senses_stances.test.ts` (Gaps 1–9) and `tests/dnd35e/m221c_batch6_subsystems.test.ts` (Gaps 10–14).
 
 ## Batch 7 — Divine, turning, religious enforcement, and language semantics *(Closed — Milestone 221B)*
 
@@ -72,41 +62,21 @@ This backlog tracks the **36** remaining open Cartridge primitive gaps across th
 
 **Verification:** Covered by `tests/dnd35e/religion/dnd35e_turning_zone_animation_languages.test.ts` (Gaps 7–9, 18–19) and `tests/dnd35e/religion/dnd35e_religious_invariants_revocation.test.ts` (Gaps 10–17).
 
-## Batch 8 — Psionics augmentation, focus, XP, plane, permanence, and wish-like resolution
+## Batch 8 — Psionics augmentation, focus, XP, plane, permanence, and wish-like resolution *(Closed — Milestone 221C)*
 
 **Tier:** Cartridge / Tier 3 collaboration  
-**Gap count:** 13  
-**Gap IDs:** `cartridge:psionic-focus-subsystem`, `cartridge:psionic-focus-economy`, `cartridge:psionic-pla-augmentation-selection`, `cartridge:psionic-skill-registry-extension`, `cartridge:take10-manifester-level-checks`, `cartridge:inbound-pp-surcharge-on-manifesters`, `cartridge:metapsionic-fee-economy`, `cartridge:swift-pp-fueled-maneuver-recovery`, `cartridge:quintessence-substance-layer`, `cartridge:psionic-xp-cost-economy`, `cartridge:psionic-permanence-trigger-release-economy`, `cartridge:psionic-interplanar-resolution`, `cartridge:wish-like-effect-resolution`
+**Status:** ✅ Closed (`13 / 13` resolved in Milestone 221C; `0` open)  
+**Closed Gap IDs:** `cartridge:psionic-focus-subsystem`, `cartridge:psionic-focus-economy`, `cartridge:psionic-pla-augmentation-selection`, `cartridge:psionic-skill-registry-extension`, `cartridge:take10-manifester-level-checks`, `cartridge:inbound-pp-surcharge-on-manifesters`, `cartridge:metapsionic-fee-economy`, `cartridge:swift-pp-fueled-maneuver-recovery`, `cartridge:quintessence-substance-layer`, `cartridge:psionic-xp-cost-economy`, `cartridge:psionic-permanence-trigger-release-economy`, `cartridge:psionic-interplanar-resolution`, `cartridge:wish-like-effect-resolution`
 
-**Why this is one batch:** Psionic manifestation is already live-verified, so the remaining psionic blockers cluster around focus economy, PLA augmentation selection, metapsionic PP fees, XP costs, permanence, interplanar behavior, and wish-like resolution.
+**Verification:** Covered by `tests/dnd35e/m221c_batch8_psionics_and_wish.test.ts` (Gaps 15–27).
 
-**Dependency order:**
-
-1. `cartridge:psionic-focus-subsystem`, `cartridge:psionic-focus-economy`, `cartridge:psionic-pla-augmentation-selection`, and `cartridge:psionic-skill-registry-extension` — focus state, augmentation choice, and psionic skills.
-2. `cartridge:take10-manifester-level-checks`, `cartridge:inbound-pp-surcharge-on-manifesters`, `cartridge:metapsionic-fee-economy`, `cartridge:swift-pp-fueled-maneuver-recovery`, and `cartridge:quintessence-substance-layer` — PP fee/surcharge and psionic action hooks.
-3. `cartridge:psionic-xp-cost-economy`, `cartridge:psionic-permanence-trigger-release-economy`, `cartridge:psionic-interplanar-resolution`, and `cartridge:wish-like-effect-resolution` — XP, permanence, planar, and wish-like laws.
-
-**Shared reuse:** Extend `src/rulesets/dnd35e/magic/psionics_resolver.ts`, `src/rulesets/dnd35e/combat/pool_ability_resolver.ts`, `src/rulesets/dnd35e/skills.ts`, `src/rulesets/dnd35e/action_economy.ts`, and `src/rulesets/dnd35e/types/dnd35e.types.ts`.
-
-**Completion gate:** Psionic focus, augmentation, fees, XP, permanence, interplanar targeting, and wish-like outcomes resolve declaratively and pass live tests.
-
-## Batch 9 — Alternate class magic primitives
+## Batch 9 — Alternate class magic primitives *(Closed — Milestone 221C)*
 
 **Tier:** Cartridge / Tier 3 collaboration  
-**Gap count:** 3  
-**Gap IDs:** `cartridge:pact-magic-vestige-binding-resolution`, `cartridge:shadow-mystery-binding-resolution`, `cartridge:truename-utterance-recitation-resolution`
+**Status:** ✅ Closed (`3 / 3` resolved in Milestone 221C; `0` open)  
+**Closed Gap IDs:** `cartridge:pact-magic-vestige-binding-resolution`, `cartridge:shadow-mystery-binding-resolution` (*Tome of Magic* RAW: dual MAD Int cast gate / Cha Save DC, Spell `1/day` → SLA `2/day` → Su `3/day`, duplicate-mystery uses without inflating `floor(distinctPaths / 2)` bonus feats, biological *Sustaining Shadow*, zero Magic Points), `cartridge:truename-utterance-recitation-resolution`
 
-**Why this is one batch:** Binder, Shadowcaster, and Truenamer each need declarative class-magic descriptors plus a generic Cartridge resolver and resource owner rather than per-class hardcoding.
-
-**Dependency order:**
-
-1. `cartridge:pact-magic-vestige-binding-resolution` — vestige descriptors, binding action/check economy, sign state, and pact augmentation.
-2. `cartridge:shadow-mystery-binding-resolution` — mystery/path descriptors, prerequisites, uses, and Magic Points.
-3. `cartridge:truename-utterance-recitation-resolution` — utterance/truename descriptors, recitation classes, and Law of Resistance/Names checks.
-
-**Shared reuse:** Extend `src/rulesets/dnd35e/progression/spellbook_builder.ts`, `src/rulesets/dnd35e/magic/spell_cast_resolver.ts`, `src/rulesets/dnd35e/progression/ledger_modifiers.ts`, `src/core/ecs/ecs_lifecycle.ts`, and the live spell-cast entry point.
-
-**Completion gate:** All three alternate casting systems are declared and resolved through generic Cartridge primitives without feature-name branches.
+**Verification:** Covered by `tests/dnd35e/m221c_batch9_alternate_magic.test.ts` (Gaps 28–30).
 
 ## Batch 10 — Companions, mounts, Ride, Handle Animal, and Leadership/Command Authority *(Closed — Milestone 220)*
 
@@ -116,22 +86,13 @@ This backlog tracks the **36** remaining open Cartridge primitive gaps across th
 
 **Verification:** Covered by `tests/dnd35e/combat/m220_maneuvers_companions_command.test.ts` (`2. Task 220.5 — Tier 3 Command Authority / Leadership / Familiars JSON, Companion/Familiar/Mount/Cohort Lifecycle` and `3. Task 220.6 — Handle Animal / Wild Empathy, Ride & Mounted Combat Lifecycle, Cross-Actor Mount Projection & Group Command`).
 
-## Batch 11 — Settlement economy/social actions and declarative purity remediation
+## Batch 11 — Settlement economy/social actions, M220 residuals, and declarative purity remediation *(Closed — Milestone 221C)*
 
 **Tier:** Cartridge / Tier 2 code  
-**Gap count:** 4  
-**Gap IDs:** `cartridge:settlement-community-size-eligibility`, `cartridge:settlement-economy-per-actor-modifiers`, `cartridge:feat-granted-social-action-with-settlement-lookup`, `cartridge:declarative-content-id-branch-removal`
+**Status:** ✅ Closed (`6 / 6` gaps + M220 Ride caveat C1 resolved in Milestone 221C; `0` open)  
+**Closed Gap IDs:** `cartridge:settlement-community-size-eligibility`, `cartridge:settlement-economy-per-actor-modifiers`, `cartridge:feat-granted-social-action-with-settlement-lookup`, `cartridge:declarative-content-id-branch-removal`, `cartridge:item-granted-special-attack-execution`, `cartridge:ammunition-breakage-lifecycle` (plus `cartridge:ride-canonical-task-and-acp-parity` caveat cleared to *PHB* p. 80 footnote-1 RAW parity)
 
-**Why this is one batch:** Settlement purchase-limit/community-size predicates close the Cartridge economy gap, and `cartridge:declarative-content-id-branch-removal` lands last after concrete primitive batches so remaining Tier-2 content-ID branches can be retired cleanly.
-
-**Dependency order:**
-
-1. `cartridge:settlement-community-size-eligibility`, `cartridge:settlement-economy-per-actor-modifiers`, and `cartridge:feat-granted-social-action-with-settlement-lookup` — settlement size/limit predicates and temporary social attitude changes.
-2. `cartridge:declarative-content-id-branch-removal` — audit and remove remaining Tier-3 content-ID branches in `src/rulesets/dnd35e/`.
-
-**Shared reuse:** Extend `src/rulesets/dnd35e/settlement_economy_resolver.ts`, `src/rulesets/dnd35e/effect_bundle.ts`, `src/rulesets/dnd35e/modifiers/stacking_engine.ts`, and `src/rulesets/dnd35e/progression/ledger_modifiers.ts`.
-
-**Completion gate:** Settlement size/limit modifiers resolve declaratively and no D&D 3.5e Cartridge branch infers a general capability from a Tier-3 content ID.
+**Verification:** Covered by `tests/dnd35e/m221c_residuals_and_batch11.test.ts` (Gaps 31–36 + Caveat C1).
 
 ## Batch 12 — Console declarative configuration and schema gaps *(Closed — Milestone 219)*
 

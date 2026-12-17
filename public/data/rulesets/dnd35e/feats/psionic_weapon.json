@@ -1,0 +1,16 @@
+{
+  "psionic_weapon": {
+    "id": "psionic_weapon",
+    "name": "Psionic Weapon",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "Expend your psionic focus before making a melee attack to deal +2d6 extra damage on that attack; focus is lost even if you miss (XPH p. 50).",
+    "isFighterBonusFeat": true,
+    "psionicFocusRider": {
+      "trigger": "on_weapon_strike",
+      "focusCost": 1,
+      "bonusDamageDice": "2d6",
+      "damageType": "untyped"
+    }
+  }
+}

@@ -20,6 +20,7 @@ export interface SyncPointAllocationPoolConfig {
   readonly defaultCapacity: number;
   readonly capacityByReceptacle: Readonly<Record<string, number>>;
   readonly validReceptacleIds: ReadonlyArray<string>;
+  readonly lockedReceptacleIds?: ReadonlyArray<string> | undefined;
 }
 
 /**
@@ -31,6 +32,23 @@ export function getAllocatedPoints(
   receptacleId: string
 ): number {
   return Math.max(0, comp?.pools[poolId]?.allocations[receptacleId] ?? 0);
+}
+
+/**
+ * Returns effective invested points for `receptacleId`, honoring active non-expired
+ * `effectivePointOverrides` (e.g. *Psycarnum Infusion*) when higher/present (`Gap 11`).
+ */
+export function getEffectiveAllocatedPoints(
+  pool: PointAllocationPoolState | undefined,
+  receptacleId: string,
+  currentTurn?: number
+): number {
+  if (!pool) return 0;
+  const base = Math.max(0, pool.allocations[receptacleId] ?? 0);
+  const override = pool.effectivePointOverrides?.[receptacleId];
+  if (!override) return base;
+  if (currentTurn !== undefined && override.expiresTurn <= currentTurn) return base;
+  return Math.max(base, Math.floor(override.points));
 }
 
 /**
@@ -76,13 +94,24 @@ export function syncPointAllocationPool(
     }
   }
 
+  const validSet = new Set(config.validReceptacleIds);
+  const mergedLocks = Array.from(
+    new Set([
+      ...(prevPool?.lockedReceptacleIds ?? []).filter((id) => validSet.has(id)),
+      ...(config.lockedReceptacleIds ?? []).filter((id) => validSet.has(id))
+    ])
+  );
   const nextPool: PointAllocationPoolState = {
     poolId: config.poolId,
     totalPoints,
     allocations: clampedAllocations,
     capacityByReceptacle: { ...config.capacityByReceptacle },
     defaultCapacity,
-    ...(prevPool?.reallocatedThisRound === true ? { reallocatedThisRound: true } : {})
+    ...(prevPool?.reallocatedThisRound === true ? { reallocatedThisRound: true } : {}),
+    ...(mergedLocks.length > 0 ? { lockedReceptacleIds: mergedLocks } : {}),
+    ...(prevPool?.effectivePointOverrides !== undefined
+      ? { effectivePointOverrides: prevPool.effectivePointOverrides }
+      : {})
   };
 
   return addComponent(state, entityId, {
@@ -107,6 +136,18 @@ export function reallocatePoolPoints(
   }
   if (pool.reallocatedThisRound === true) {
     return { state, success: false, reason: `Point allocation pool "${poolId}" was already reallocated this round.` };
+  }
+
+  for (const lockedId of pool.lockedReceptacleIds ?? []) {
+    const prevAmount = Math.max(0, Math.floor(pool.allocations[lockedId] ?? 0));
+    const nextAmount = Math.floor(requestedAllocations[lockedId] ?? 0);
+    if (nextAmount < prevAmount) {
+      return {
+        state,
+        success: false,
+        reason: `Receptacle "${lockedId}" is locked until rest and cannot be reduced below ${prevAmount}.`
+      };
+    }
   }
 
   let totalRequested = 0;
@@ -159,12 +200,84 @@ export function resetPointAllocationTurnFlags(state: GameState, entityId: Entity
   const existing = getComponent(state, entityId, ComponentType.PointAllocation) as PointAllocationComponent | undefined;
   if (!existing) return state;
 
+  const currentTurn = state.globalTurn || 0;
   let changed = false;
   const nextPools: Record<string, PointAllocationPoolState> = {};
   for (const [key, pool] of Object.entries(existing.pools)) {
-    if (pool.reallocatedThisRound === true) {
+    let updatedPool = pool;
+    let poolChanged = false;
+    if (updatedPool.reallocatedThisRound === true) {
+      const { reallocatedThisRound: _cleared, ...rest } = updatedPool;
+      updatedPool = rest;
+      poolChanged = true;
+    }
+    if (updatedPool.effectivePointOverrides) {
+      const activeOverrides: Record<string, { readonly points: number; readonly expiresTurn: number }> = {};
+      let anyExpired = false;
+      for (const [rId, entry] of Object.entries(updatedPool.effectivePointOverrides)) {
+        if (entry.expiresTurn > currentTurn) {
+          activeOverrides[rId] = entry;
+        } else {
+          anyExpired = true;
+        }
+      }
+      if (anyExpired) {
+        poolChanged = true;
+        const { effectivePointOverrides: _dropped, ...rest } = updatedPool;
+        updatedPool =
+          Object.keys(activeOverrides).length > 0 ? { ...rest, effectivePointOverrides: activeOverrides } : rest;
+      }
+    }
+    if (poolChanged) changed = true;
+    nextPools[key] = updatedPool;
+  }
+
+  return changed ? addComponent(state, entityId, { type: ComponentType.PointAllocation, pools: nextPools }) : state;
+}
+
+/**
+ * Sets a temporary effective point override (e.g., *Psycarnum Infusion*) on `receptacleId` until `expiresTurn`.
+ */
+export function setPointAllocationTemporaryOverride(
+  state: GameState,
+  entityId: EntityId,
+  poolId: string,
+  receptacleId: string,
+  points: number,
+  expiresTurn: number
+): GameState {
+  const existing = getComponent(state, entityId, ComponentType.PointAllocation) as PointAllocationComponent | undefined;
+  const pool = existing?.pools[poolId];
+  if (!existing || !pool) return state;
+
+  return addComponent(state, entityId, {
+    type: ComponentType.PointAllocation,
+    pools: {
+      ...existing.pools,
+      [poolId]: {
+        ...pool,
+        effectivePointOverrides: {
+          ...(pool.effectivePointOverrides ?? {}),
+          [receptacleId]: { points: Math.max(0, Math.floor(points)), expiresTurn }
+        }
+      }
+    }
+  });
+}
+
+/**
+ * Clears daily `lockedReceptacleIds` across all mutable point pools on `entityId` during an 8-hour rest (`Gap 11`).
+ */
+export function resetPointAllocationRestLocks(state: GameState, entityId: EntityId): GameState {
+  const existing = getComponent(state, entityId, ComponentType.PointAllocation) as PointAllocationComponent | undefined;
+  if (!existing) return state;
+
+  let changed = false;
+  const nextPools: Record<string, PointAllocationPoolState> = {};
+  for (const [key, pool] of Object.entries(existing.pools)) {
+    if (pool.lockedReceptacleIds && pool.lockedReceptacleIds.length > 0) {
       changed = true;
-      const { reallocatedThisRound: _cleared, ...rest } = pool;
+      const { lockedReceptacleIds: _cleared, ...rest } = pool;
       nextPools[key] = rest;
     } else {
       nextPools[key] = pool;

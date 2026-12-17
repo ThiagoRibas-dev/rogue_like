@@ -327,7 +327,9 @@ export type AreaDefinition = z.infer<typeof AreaDefinitionSchema>;
 export const VesselContextConfigSchema = z.object({
   aboardVessel: z.boolean(),
   vesselType: z.string().min(1).optional(),
-  vesselId: z.string().min(1).optional()
+  vesselId: z.string().min(1).optional(),
+  sightingRangeFt: z.number().int().positive().optional(),
+  maritimeContext: z.boolean().optional()
 });
 /** Inferred type for area vessel context metadata. */
 export type VesselContextConfig = z.infer<typeof VesselContextConfigSchema>;

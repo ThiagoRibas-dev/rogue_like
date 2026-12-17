@@ -444,8 +444,10 @@ export interface TargetingContext {
   readonly classId?: string | undefined;
   readonly slotId?: string | undefined;
   readonly spellLevel?: number | undefined;
+  readonly requestedAugmentPp?: number | undefined;
   readonly convertedSpellId?: string | undefined;
   readonly metamagicFeatIds?: ReadonlyArray<string> | undefined;
+  readonly metapsionicFeatIds?: ReadonlyArray<string> | undefined;
   readonly aoeShape?: 'single' | 'burst' | 'emanation' | 'spread' | 'cone' | 'line' | 'cylinder' | 'wall' | undefined;
   readonly skipAllies?: boolean | undefined;
   readonly isOffensive?: boolean | undefined;

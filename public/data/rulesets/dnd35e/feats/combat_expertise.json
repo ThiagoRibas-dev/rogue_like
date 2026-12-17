@@ -25,7 +25,8 @@
             "maxCapRule": "fixed_5",
             "attackDeltaPerPoint": -1,
             "damageDeltaPerPoint": 0,
-            "acDeltaPerPoint": 1
+            "acDeltaPerPoint": 1,
+            "legacyPropertyKey": "combatExpertiseAmount"
           }
         }
       ]

@@ -126,18 +126,26 @@ export function validateLevelUpStep(
     ]);
     const newFeatures = currFeatures.filter((f) => !prevFeatures.includes(f));
 
-    if (newFeatures.includes('combat_style') && !choice.combatStyle) {
+    const hasCombatStyleChoice = newFeatures.some(
+      (f) =>
+        classDef.featureDetails[f]?.grantsChoiceKind === 'combat_style' ||
+        classDef.featureDetails[f]?.combatStyleFeatByChoice !== undefined
+    );
+    if (hasCombatStyleChoice && !choice.combatStyle) {
       return {
         valid: false,
         reason: `${classDef.name} at level ${nextClassLevel} must choose a Combat Style (Archery or Two-Weapon).`
       };
     }
 
-    if (newFeatures.some((f) => f.startsWith('favored_enemy_'))) {
+    if (newFeatures.some((f) => classDef.featureDetails[f]?.grantsChoiceKind === 'favored_enemy')) {
       if (!choice.favoredEnemyAdded) {
         return { valid: false, reason: `${classDef.name} at level ${nextClassLevel} must select a new Favored Enemy.` };
       }
-      if (prevFeatures.some((f) => f.startsWith('favored_enemy_')) && !choice.favoredEnemyBoosted) {
+      if (
+        prevFeatures.some((f) => classDef.featureDetails[f]?.grantsChoiceKind === 'favored_enemy') &&
+        !choice.favoredEnemyBoosted
+      ) {
         return {
           valid: false,
           reason: `${classDef.name} at level ${nextClassLevel} must increase bonus against an existing Favored Enemy.`
@@ -171,8 +179,10 @@ export function validateLevelUpStep(
       return { valid: false, reason: `${classDef.name} at level ${nextClassLevel} must select an Animal Companion.` };
     }
 
-    const rogueSpecialFeatId = newFeatures.find((f) => f.startsWith('rogue_special_ability_'));
-    if (rogueSpecialFeatId && !choice.rogueSpecialAbility) {
+    const specialAbilityFeatId = newFeatures.find(
+      (f) => classDef.featureDetails[f]?.grantsChoiceKind === 'special_ability'
+    );
+    if (specialAbilityFeatId && !choice.rogueSpecialAbility) {
       return { valid: false, reason: `${classDef.name} at level ${nextClassLevel} must choose a Special Ability.` };
     }
     const prcSlots = getEligibleBaseCastingClassesForPrestige(

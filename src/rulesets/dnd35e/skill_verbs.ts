@@ -13,7 +13,9 @@ import {
   findActiveHarrierCompanion,
   HARRIER_COMMAND_RANGE_FT
 } from './combat/harrier_orders.ts';
-import { DND35E_ABILITY_TAG } from './constants/protocol_keys.constants.ts';
+import { DND35E_ABILITY_TAG, DND35E_DETECT_KEY } from './constants/protocol_keys.constants.ts';
+import { executeAuraDetectionSweep } from './magic/aura_detection_resolver.ts';
+import { executeActivePerceptionCheck } from './skills/perception_check_resolver.ts';
 import { aggregateProgressionChassis } from './progression.ts';
 import { measureFootprintToFootprintDistanceFt } from './spatial/footprint_resolver.ts';
 import { resolveMonsterLoreCheck, TAKE_10_VALUE, UMD_ACTIVATE_WAND_DC } from './skills.ts';
@@ -33,24 +35,6 @@ export * from './skills/skill_verb_helpers.ts';
 export * from './skills/dungeon_skill_verbs.ts';
 export * from './skills/social_combat_skill_verbs.ts';
 
-/** Class track IDs that natively grant arcane or divine Spell Trigger wand activation without a UMD check. */
-const SPELL_TRIGGER_CLASS_TRACK_IDS: ReadonlyArray<string> = [
-  'wizard',
-  'sorcerer',
-  'cleric',
-  'druid',
-  'bard',
-  'paladin',
-  'ranger',
-  'archmage',
-  'loremaster',
-  'eldritch_knight',
-  'arcane_trickster',
-  'mystic_theurge',
-  'thaumaturgist',
-  'hierophant'
-];
-
 /**
  * Resolves D&D 3.5e active dungeon and combat skill verbs (`search`, `unlock`, `disarm`, `heal`, `persuade`, `intimidate`, `feint`).
  */
@@ -58,6 +42,15 @@ export function resolveDnD35eSkillVerb(
   state: GameState,
   intent: ApplyIntent
 ): { state: GameState; success: boolean; events?: readonly GameEvent[] } | null {
+  if (intent.verb === DND35E_DETECT_KEY.VerbDetectAuras) {
+    const res = executeAuraDetectionSweep(state, intent.entityId);
+    return { state: res.state, success: res.detectMagicActive || res.substances.length > 0 };
+  }
+  if (intent.verb === 'spot' || intent.verb === 'listen') {
+    const skillId: 'spot' | 'listen' = intent.verb === 'spot' ? 'spot' : 'listen';
+    const res = executeActivePerceptionCheck(state, intent.entityId, skillId, { skipBudgetConsume: true });
+    return { state: res.state, success: res.success };
+  }
   if (intent.verb === 'charge') {
     let targetEntityId: EntityId | undefined;
     if (intent.target.type === 'entity') {
@@ -248,9 +241,11 @@ export function validateDnD35eWandActivation(
       if (t.levels <= 0) return false;
       const classId = t.trackId ?? (t as { readonly classId?: string | undefined }).classId;
       if (classId === undefined) return false;
+      if ((dndData.spellbooksByClass?.[classId] ?? undefined) !== undefined) return true;
       const classDef = sysContent?.classes?.[classId];
+      if (!classDef) return false;
       return (
-        (classDef !== undefined && classDef.castingMode !== 'none') || SPELL_TRIGGER_CLASS_TRACK_IDS.includes(classId)
+        classDef.castingMode !== 'none' || classDef.progression.some((row) => row.advancesSpellcasting !== undefined)
       );
     });
     if (hasSpellTriggerClass) {

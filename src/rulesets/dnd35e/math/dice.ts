@@ -102,6 +102,26 @@ export function computeDiceExpressionExpectedAverage(expression: string): number
 }
 
 /**
+ * Computes the maximum possible total of a dice expression (every die at its highest face),
+ * e.g. `"3d6+2"` -> `20`. Honors keep-highest (`kh`) by counting only kept dice.
+ */
+export function computeDiceExpressionMaximum(expression: string): number {
+  const normalized = expression.replace(/\s+/g, '');
+  const match = DICE_EXPRESSION_REGEX.exec(normalized);
+  if (!match) {
+    const parsedConstant = Number.parseInt(normalized, 10);
+    return Number.isNaN(parsedConstant) ? 0 : parsedConstant;
+  }
+  const count = Number.parseInt(match[1] ?? '1', 10);
+  const sides = Number.parseInt(match[2] ?? '6', 10);
+  const keepHighestRaw = match[3] !== undefined ? Number.parseInt(match[3], 10) : count;
+  const keepCount = Math.max(0, Math.min(count, keepHighestRaw));
+  const sign = match[4] === '-' ? -1 : 1;
+  const flatMagnitude = match[5] !== undefined ? Number.parseInt(match[5], 10) : 0;
+  return keepCount * sides + sign * flatMagnitude;
+}
+
+/**
  * Checks whether a given `D20RollMode` enforces natural 1 automatic failure
  * and natural 20 automatic success per D&D 3.5e SRD rules.
  *

@@ -133,6 +133,7 @@ export interface SkillCheckParams {
   readonly isThreatenedOrDistracted?: boolean;
   readonly carriesPenaltyOnFailure?: boolean;
   readonly forcedNaturalRoll?: number;
+  readonly allowTake10UnderStress?: boolean | undefined;
   readonly minSkillRanksFloor?: number | undefined;
   readonly context?: StatQueryContext | undefined;
 }

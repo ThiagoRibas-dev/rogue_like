@@ -59,6 +59,7 @@ export type DnD35ManeuverStrikeProfile = z.infer<typeof DnD35ManeuverStrikeProfi
 export const DnD35ManeuverStanceProfileSchema = z.object({
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
+  grantedTags: z.array(z.string()).default([]),
   onMeleeHitHeal: z
     .object({
       flatBonus: z.number().int().positive(),

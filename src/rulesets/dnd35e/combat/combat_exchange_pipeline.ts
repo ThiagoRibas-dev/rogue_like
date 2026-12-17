@@ -4,7 +4,13 @@ import type { InteractionChain } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_STATUS_TAG } from '../constants/protocol_keys.constants.ts';
+import { isAttackBlockedByPlanarPhase } from '../magic/planar_transit_resolver.ts';
+import { resolvePsionicFocusRiders } from '../magic/metapsionic_resolver.ts';
+import { expendPsionicFocus } from '../magic/psionic_focus.ts';
+import { setDnD35EntityData } from '../srd_registry.ts';
 import { breakActorStealth } from '../spatial/stealth_resolver.ts';
+import { resolveOpportunistFollowups } from './opportunist_reaction.ts';
+import { syncTacticalOptionLedgerForStrike } from './tactical_options.ts';
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
@@ -56,6 +62,7 @@ export interface StrikeExchangeParams {
   readonly isChargeAttack?: boolean | undefined;
   readonly interaction?: InteractionChain | undefined;
   readonly strikeOverlay?: StrikeManeuverOverlay | undefined;
+  readonly isOpportunistReaction?: boolean | undefined;
 }
 
 /** Result of executing a single strike exchange. */
@@ -148,6 +155,20 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     extraBypassTags: params.strikeOverlay?.extraBypassTags,
     sysContent
   });
+  const planarCheck = isAttackBlockedByPlanarPhase(attackerData, defenderData, bypassTags);
+  if (planarCheck.blocked) {
+    return {
+      state: addMessage(
+        runningState,
+        planarCheck.reason ?? 'Planar phase prevents contact.',
+        MessageLogCategory.CombatMiss
+      ),
+      hit: false,
+      defenderHpRemaining: currentDefenderHp,
+      cleavesUsedThisTurn: cleavesCount,
+      foeDropped: false
+    };
+  }
 
   const weaponDamageType = strike.weaponDamageType;
   const strikeDmgMult =
@@ -164,6 +185,32 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     abilityModifiers: attackerEval.dagResult.effectiveAbilityModifiers,
     sysContent
   });
+
+  let psionicStrikeBonusDice: string | undefined;
+  let psionicStrikeDamageType: string | undefined;
+  if ((attackerData.armedPsionicFocusRiderFeatIds?.length ?? 0) > 0) {
+    const strikeRider = resolvePsionicFocusRiders(
+      attackerData,
+      sysContent,
+      'on_weapon_strike',
+      attackerData.armedPsionicFocusRiderFeatIds
+    );
+    const remainingArmed = attackerData.armedPsionicFocusRiderFeatIds!.filter(
+      (id) => !strikeRider.appliedFeatIds.includes(id)
+    );
+    runningState = setDnD35EntityData(runningState, attackerId, {
+      ...attackerData,
+      armedPsionicFocusRiderFeatIds: remainingArmed.length > 0 ? remainingArmed : undefined
+    });
+    if (strikeRider.totalFocusCost > 0) {
+      const expFocus = expendPsionicFocus(runningState, attackerId, strikeRider.totalFocusCost);
+      if (expFocus.success) {
+        runningState = expFocus.state;
+        psionicStrikeBonusDice = strikeRider.bonusDamageDice;
+        psionicStrikeDamageType = strikeRider.damageType;
+      }
+    }
+  }
 
   const rollPhase = resolveStrikeExchangeRollPhase({
     state: runningState,
@@ -186,7 +233,15 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
 
   if (!rollPhase.hit) {
     return {
-      state: rollPhase.state,
+      state: syncTacticalOptionLedgerForStrike({
+        state: rollPhase.state,
+        attackerId,
+        defenderId,
+        hit: false,
+        isChargeAttack: params.isChargeAttack === true || attackerSelfTags.includes('stance:charge'),
+        selfTags: attackerSelfTags,
+        sysContent
+      }),
       hit: false,
       defenderHpRemaining: currentDefenderHp,
       cleavesUsedThisTurn: cleavesCount,
@@ -220,7 +275,9 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     strikeOverlay: params.strikeOverlay,
     attackerWeaponRiders,
     strikeWeaponTags,
-    forcedRiderSaveRoll: params.forcedRiderSaveRoll
+    forcedRiderSaveRoll: params.forcedRiderSaveRoll,
+    psionicStrikeBonusDice,
+    psionicStrikeDamageType
   });
   runningState = dmgRes.state;
 
@@ -277,11 +334,33 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
     forcedRiderSaveRoll: params.forcedRiderSaveRoll
   });
 
-  return {
-    state: followup.state,
+  const opp =
+    !params.isOpportunistReaction && currentDefenderHp > 0 && totalDealt > 0
+      ? resolveOpportunistFollowups({
+          state: followup.state,
+          primaryAttackerId: attackerId,
+          defenderId,
+          defenderHpRemaining: currentDefenderHp,
+          defenderSelfTags,
+          defenderEval,
+          forcedAttackRoll: params.forcedAttackRoll,
+          executeStrike: executeCombatStrikeExchange
+        })
+      : { state: followup.state, defenderHpRemaining: currentDefenderHp };
+  const ledgerState = syncTacticalOptionLedgerForStrike({
+    state: opp.state,
+    attackerId,
+    defenderId,
     hit: true,
-    defenderHpRemaining: currentDefenderHp,
+    isChargeAttack: params.isChargeAttack === true || attackerSelfTags.includes('stance:charge'),
+    selfTags: attackerSelfTags,
+    sysContent
+  });
+  return {
+    state: ledgerState,
+    hit: true,
+    defenderHpRemaining: opp.defenderHpRemaining,
     cleavesUsedThisTurn: followup.cleavesCount,
-    foeDropped: followup.foeDropped
+    foeDropped: followup.foeDropped || opp.defenderHpRemaining <= 0
   };
 }

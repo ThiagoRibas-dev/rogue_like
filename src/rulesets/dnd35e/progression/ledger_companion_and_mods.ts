@@ -130,13 +130,16 @@ export function rebuildActorLedgerStatModifiers(params: {
   readonly nextTracks: ReadonlyArray<HitDieTrack>;
   readonly selectedAcfs: ReadonlyArray<string>;
   readonly effectiveDomains: ReadonlyArray<string>;
+  readonly domainGrantSources?: Readonly<Record<string, string>> | undefined;
   readonly effectiveTradedPowers: ReadonlyArray<string>;
   readonly suppressedIds: ReadonlyArray<string>;
   readonly activeTags: ReadonlyArray<string>;
   readonly rebuiltFeats: ReadonlyArray<string>;
+  readonly classFeatureSelections?: ReadonlyArray<string> | undefined;
   readonly skillRanks: Readonly<Record<string, number>>;
   readonly learnedSkillTricks: ReadonlyArray<string>;
   readonly favoredEnemies: ReadonlyArray<{ readonly creatureType: string; readonly bonus: number }>;
+  readonly favoredEnemyGrantSources?: Readonly<Record<string, string>> | undefined;
   readonly familiarId: string | undefined;
   readonly scalingPools: Readonly<Record<string, number>>;
   readonly sysContent: DnD35SystemContent;
@@ -154,13 +157,16 @@ export function rebuildActorLedgerStatModifiers(params: {
     nextTracks,
     selectedAcfs,
     effectiveDomains,
+    domainGrantSources,
     effectiveTradedPowers,
     suppressedIds,
     activeTags,
     rebuiltFeats,
+    classFeatureSelections,
     skillRanks,
     learnedSkillTricks,
     favoredEnemies,
+    favoredEnemyGrantSources,
     familiarId,
     scalingPools,
     sysContent,
@@ -188,14 +194,27 @@ export function rebuildActorLedgerStatModifiers(params: {
     sysContent.domains,
     suppressedIds,
     activeTags,
-    effectiveTradedPowers
+    effectiveTradedPowers,
+    domainGrantSources,
+    classFeatureSelections
   );
+  const favoredEnemyOwnerTrack = nextTracks.find((t) => {
+    const cls = sysContent.classes[t.trackId];
+    return (
+      cls &&
+      Object.values(cls.featureDetails).some(
+        (fd) => fd.grantsChoiceKind === 'favored_enemy' || fd.id.includes('favored_enemy')
+      )
+    );
+  });
   const choiceMods = buildClassChoiceModifiers(
     favoredEnemies,
     familiarId,
     currentData.companions,
     scalingPools,
-    sysContent
+    sysContent,
+    favoredEnemyGrantSources,
+    favoredEnemyOwnerTrack ? `class:${favoredEnemyOwnerTrack.trackId}` : undefined
   );
   const featMods = buildFeatEffectModifiers(rebuiltFeats, sysContent.feats, suppressedIds, activeTags);
   const knowledgeDevotionMods = sysContent.skills

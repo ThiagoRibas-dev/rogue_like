@@ -7,7 +7,7 @@ The Ride skill represents your ability to handle mounts in combat and difficult 
 
 *   **Key Ability:** Dexterity (Dex)
 *   **Trained Only:** No
-*   **Armor Check Penalty:** Yes (applied directly to Ride checks)
+*   **Armor Check Penalty:** Yes — **Fast Mount or Dismount only** (PHB p. 80 footnote 1: Armor Check Penalty applies ONLY when attempting a fast mount or dismount; all other Ride checks ignore ACP).
 
 ---
 

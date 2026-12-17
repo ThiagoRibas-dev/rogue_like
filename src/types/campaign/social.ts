@@ -425,6 +425,42 @@ export const SocialActionDefinitionSchema = z
     nonVerbal: z.boolean().default(false),
     requiresKnownSecret: z.boolean().optional(),
     requiresUsableHook: z.boolean().optional(),
+    requiredSelfTagsAll: z.array(z.string().min(1)).optional(),
+    requiredSelfTagsAny: z.array(z.string().min(1)).optional(),
+    requiredSelfTagsNone: z.array(z.string().min(1)).optional(),
+    allowedStartingAttitudes: z
+      .array(z.enum(['hostile', 'unfriendly', 'indifferent', 'neutral', 'friendly', 'helpful']))
+      .optional(),
+    requiresSettlement: z.boolean().optional(),
+    requiresLanguageBarrier: z.boolean().optional(),
+    dcFormula: z.enum(['fixed', 'diplomacy_attitude_ladder', 'intimidate_opposed']).optional(),
+    differentCreatureTypeDcDelta: z.number().int().optional(),
+    actionCost: z.enum(['standard', 'full_round', 'minute', 'narrative']).optional(),
+    actionDurationTurns: z.number().int().positive().optional(),
+    temporaryAttitudeShift: z
+      .object({
+        durationTurns: z.number().int().positive(),
+        postExpiryStepDelta: z.number().int().optional(),
+        postExpiryDurationTurns: z.number().int().positive().optional(),
+        maxStepUp: z.number().int().positive().optional()
+      })
+      .strict()
+      .optional(),
+    grantsTemporaryComprehension: z
+      .object({
+        durationTurns: z.number().int().positive(),
+        targetScoped: z.boolean().default(true)
+      })
+      .strict()
+      .optional(),
+    grantsSupplierAccess: z
+      .object({
+        durationTurns: z.number().int().positive(),
+        categoryStepBonus: z.number().int().optional(),
+        markupMultiplier: z.number().positive().optional()
+      })
+      .strict()
+      .optional(),
     onSuccess: SocialActionOpinionOutcomeSchema.optional(),
     onFailure: SocialActionOpinionOutcomeSchema.optional()
   })

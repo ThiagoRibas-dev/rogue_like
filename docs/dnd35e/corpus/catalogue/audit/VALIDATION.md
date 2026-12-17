@@ -1,6 +1,6 @@
 # Audit validation snapshot
 
-This file records the deterministic validation state for the D&D 3.5e corpus catalogue audit workspace after **Wave 221B (M221B)** implementation & hardening (closing `37` additional Cartridge advancement/maintenance/DAG/reroll/divine/invariant/language gaps across Batches 4, 5, and 7 on top of the `65` M220 and `15` M221A closures for `117` closed Cartridge gaps total; all `118 / 118` Tier-1 Console gaps remain closed from Milestone 219; runtime baseline **M221B**). It is a workspace status snapshot, not a game-parity claim.
+This file records the deterministic validation state for the D&D 3.5e corpus catalogue audit workspace after **Wave 221C (M221C)** implementation & closure (closing all `36 / 36` remaining open Cartridge gaps across Batches 6, 8, 9, 11 + M220 residuals and resolving Caveat C1 on `cartridge:ride-canonical-task-and-acp-parity`, completing all `153 / 153` registered Cartridge gaps on top of the `118 / 118` Tier-1 Console gaps closed in Milestone 219; runtime baseline **M221C**). It is a workspace status snapshot, not a game-parity claim.
 
 ## Commands
 
@@ -18,19 +18,19 @@ bun test
 bun run scripts/run-validator.ts
 ```
 
-## Current audit baselines (Wave 221B / Post-M221B Hardening)
+## Current audit baselines (Wave 221C / Post-M221C Closure)
 
 | Item | Value |
 | :--- | ---: |
 | Canonical domain entries | 9,473 (`9,473` complete / `0` pending) |
 | Unique canonical entry IDs | 9,473 |
 | Domain duplicate IDs | 0 |
-| Global runtime fingerprint (`inventory.json`) | `2adc46ead29a25b44925614cdb0f39fb048c555bda54886ca6ca94e102139a25` |
-| Primitive families | 224 (`182` Console [`177` complete, `5` partial cartridge-blocked] + `42` Cartridge [`10` complete, `32` partial; family promotion pass scheduled in M221C/M222.5]) |
-| Registered primitive gaps | 153 (`36` open [`0` Console + `36` Cartridge] + `117` Cartridge records closed across M220 [`65`], M221A [`15`], and M221B [`37`] and retained for the M222.5 re-audit; all `118 / 118` Console gaps closed in M219) |
+| Global runtime fingerprint (`inventory.json`) | `7c3550f1c490538741c6d67b278e9e5bc534f06ac52a5a4a27ff0453ae6f424a` |
+| Primitive families | 224 (`182` Console [`177` complete, `5` partial pending console-side M222.5 sync] + `42` Cartridge [`42` complete, `0` partial]) |
+| Registered primitive gaps | 153 (`0` open [`0` Console + `0` Cartridge] — all `153` Cartridge records closed across M220 [`65`], M221A [`15`], M221B [`37`], and M221C [`36`] and retained for the M222.5 re-audit; all `118 / 118` Console gaps closed in M219) |
 | Known primitive fingerprints | 222 |
-| Reverse game-only artifacts | 311 |
-| Campaign actor evidence rows | 802 |
+| Reverse game-only artifacts | 366 |
+| Campaign actor evidence rows | 813 |
 
 ### Readiness distribution (`9,473` entries)
 
@@ -47,27 +47,27 @@ bun run scripts/run-validator.ts
 
 ### Reverse & campaign classification counts
 
-- Reverse game-only artifacts (`311`): `items` `226`, `races` `28`, `domains` `22`, `spells` `19`, `classes` `7`, `templates` `7`, `feats` `2`, `psionic_powers` `0`.
-- Campaign actor evidence (`802`): `campaign-only` `710`, `canonical-and-ruleset` `75`, `ruleset-artifact` `17`, `canonical-source-backed` `0`.
+- Reverse game-only artifacts (`366`): `items` `226`, `skills` `55`, `races` `28`, `domains` `22`, `spells` `19`, `classes` `7`, `templates` `7`, `feats` `2`, `psionic_powers` `0`.
+- Campaign actor evidence (`813`): `campaign-only` `721`, `canonical-and-ruleset` `75`, `ruleset-artifact` `17`, `canonical-source-backed` `0`.
 
 ## Primitive & gap validation notes
 
 - All Cartridge and Console primitive-family fingerprints are recomputed from governing SPOC/schema file lists against the current working tree; `scripts/validate-audit-catalogue.ts` also runs a **freshness gate** (`scripts/validate-audit-catalogue/freshness_gate.ts`) that independently recomputes the global fingerprint and every family fingerprint from disk and rejects any recorded value that is not live, closing the prior blind spot where a self-consistent stale registry could pass validation.
 - `scripts/validate-audit-catalogue.ts` validates schema compliance, unique entry IDs, source/artifact paths, presence rules, pending/completed evidence constraints, primitive gap references, zero-empty `primitiveGapIds` on `*-primitive-missing` rows, reverse-gap isolation, inventory manifest totals, and the freshness gate.
 - All `118 / 118` Tier-1 Console primitive gaps (`console:*` across Batches 12–16) are closed and verified with verbatim passing live test citations in `audit/console-primitives/*.jsonl`. Only `5` Console families remain `partial`, each strictly blocked on open `cartridge:*` gaps (`actor-life-stage-and-aging`, `command-authority-and-gambit-control`, `gestation-and-egg-incubation`, `settlement-and-homestead-governance`, `social-action-execution`).
-- Cartridge gap lifecycle: the `117` closed records carry `status: "closed"`, `closedInMilestone` (`"M220"` [`65`], `"M221A"` [`15`], or `"M221B"` [`37`]), `closedInBatch`, `closureNote`, and batch-mapped `closureEvidence` titles; the `36` open records carry `status: "open"`. `cartridge:ride-canonical-task-and-acp-parity` additionally carries a `closureCaveat` documenting that three canonical Ride tasks and uniform ACP parity remain unimplemented despite the batch closure.
+- Cartridge gap lifecycle: all `153` records carry `status: "closed"`, `closedInMilestone` (`"M220"` [`65`], `"M221A"` [`15`], `"M221B"` [`37`], or `"M221C"` [`36`]), `closedInBatch`, `closureNote`, and batch-mapped `closureEvidence` titles (`0` open gaps remain). Caveat C1 on `cartridge:ride-canonical-task-and-acp-parity` is resolved (`17` Ride tasks + *PHB* p. 80 footnote-1 RAW ACP parity), and `cartridge:shadow-mystery-binding-resolution` is aligned strictly with *Tome of Magic* RAW (zero Magic Points).
 - `affectedFamilies` is required for all registered Cartridge gap records; all `3` zero-citation Cartridge provenance/hygiene gaps were closed in M221B (`0` open zero-citation gaps remain).
 - Console primitive families are authored in `audit/console-primitives/*.jsonl` and merged deterministically via `scripts/merge-console-primitives.ts` into `primitives-console.jsonl`.
 - Console primitive gaps are authored in `audit/console-gaps/*.jsonl` and merged deterministically via `scripts/merge-console-gaps.ts` into `gaps-console.jsonl` (currently empty: `0` open Console gaps).
 
-## Current test & verification status (Wave 221B Hardening)
+## Current test & verification status (Wave 221C Closure)
 
-- **`bun run scripts/validate-audit-catalogue.ts`**: exit `0` — `9473 domain entries, 9473 unique IDs`, `224` primitive families, `153` registered primitive gaps (`36` open — `0` Console + `36` Cartridge — + `117` Cartridge closed across M220 [`65`], M221A [`15`], and M221B [`37`] and retained), `222` known primitive fingerprints, `311` reverse game-only artifacts, `802` campaign actor evidence records, with the freshness gate confirming every recorded fingerprint is live.
-- **`bun test`**: **880 pass, 0 fail, 16,416 expect() calls across 136 files** (re-verified live on the Wave 221B working tree).
-- **`bun run scripts/run-validator.ts`**: **5 campaigns, 0 errors, 0 warnings**; `1,071` ruleset files on disk (`0` orphans, `100%` key parity); `784` source files across SSOT registries & docs (`100%` architectural coverage).
-- **`bun run lint:arch`**: exit `0` — `0` dependency violations (`794` modules, `7,266` dependencies cruised).
+- **`bun run scripts/validate-audit-catalogue.ts`**: exit `0` — `9473 domain entries, 9473 unique IDs`, `224` primitive families (`42 / 42` Cartridge families `complete` with `0` unresolved capabilities), `153` registered primitive gaps (`0` open — `0` Console + `0` Cartridge — and `153` Cartridge closed across M220 [`65`], M221A [`15`], M221B [`37`], and M221C [`36`] and retained), `222` known primitive fingerprints, `366` reverse game-only artifacts, `813` campaign actor evidence records, with the freshness gate confirming every recorded fingerprint is live.
+- **`bun test --timeout 15000 --parallel --no-isolate`**: **924 pass, 0 fail across 142 files** (verified live on the post-M221C + handler-inversion tree; default 5000ms `./verify.sh` timeout hit 9 cold-load timeouts under heavy parallel load with 0 assertion failures).
+- **`bun run scripts/run-validator.ts`**: **5 campaigns, 0 errors, 0 warnings**; `1,153` ruleset files on disk (`0` orphans, `100%` key parity); `48` `ai-prompt-kit` mirror files; `821` source files across SSOT registries & docs (`100%` architectural coverage).
+- **`bun run lint:arch`**: exit `0` — `0` dependency violations (`831` modules, `7,759` dependencies).
 - **`bun run lint:deadcode`**: exit `0`.
-- **`bun run lint:orphans`**: exit `0` (`0` Wave 221B test-only or dead exports).
+- **`bun run build`**: exit `0` (`862` modules transformed).
 - **`bun x tsc --noEmit`**: exit `0`.
 
 ## Publication guardrails

@@ -11,7 +11,12 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { DND35E_CREATURE_TYPE_TAG, DND35E_FEATURE_TAG } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_CREATURE_TYPE_TAG,
+  DND35E_FEATURE_TAG,
+  DND35E_RULE_KEY,
+  DND35E_TRAIT_TAG
+} from '../constants/protocol_keys.constants.ts';
 import { rollD20 } from '../math/dice.ts';
 import {
   consumeOneChargeOrDestroyActorItem,
@@ -129,7 +134,9 @@ export function resolveDipWeaponCoating(params: {
     const dag = evaluateDnD35eEntityDAG(nextState, actorId);
     const hasPoisonUse =
       (dag?.selfTags.includes(DND35E_FEATURE_TAG.PoisonUse) ?? false) ||
-      (dag?.dndData.activeClassFeatures?.includes('poison_use') ?? false);
+      (dag?.selfTags.includes(DND35E_TRAIT_TAG.PoisonUse) ?? false) ||
+      (dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SafePoisonApplication && r.value === true) ??
+        false);
     if (!hasPoisonUse) {
       const mishapRoll = rollD20('ability_check', 0, params.forcedMishapD20);
       if (mishapRoll.naturalRoll === POISON_APPLICATION_MISHAP_NATURAL_ROLL) {

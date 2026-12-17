@@ -21,27 +21,6 @@ const HALF_CASTER_CL_DIVISOR = 2;
 export const MARILITH_HAND_COUNT = 6;
 export const DEFAULT_HAND_COUNT = 2;
 
-/** Canonical Item Creation & Metamagic feat IDs for Loremaster / prerequisite pool counting. */
-const ITEM_CREATION_AND_METAMAGIC_FEAT_IDS: ReadonlySet<string> = new Set([
-  'empower_spell',
-  'enlarge_spell',
-  'extend_spell',
-  'heighten_spell',
-  'maximize_spell',
-  'quicken_spell',
-  'silent_spell',
-  'still_spell',
-  'widen_spell',
-  'brew_potion',
-  'craft_magic_arms_and_armor',
-  'craft_rod',
-  'craft_staff',
-  'craft_wand',
-  'craft_wondrous_item',
-  'forge_ring',
-  'scribe_scroll'
-]);
-
 /**
  * Computes the effective Caster Level for a single class track per D&D 3.5e SRD rules.
  */
@@ -54,8 +33,12 @@ function computeSingleClassCasterLevel(
   if (classDef.castingMode === 'none') return 0;
   const effectiveLevel = computeEffectiveClassCastingLevel(tracks, classDef, classRegistry, levelHistory);
   if (effectiveLevel <= 0) return 0;
-  if (classDef.id === 'paladin' || classDef.id === 'ranger') {
+  const formula = classDef.casterLevelFormula ?? 'full';
+  if (formula === 'half_from_4') {
     return effectiveLevel >= HALF_CASTER_MIN_CLASS_LEVEL ? dndFloor(effectiveLevel / HALF_CASTER_CL_DIVISOR) : 0;
+  }
+  if (formula === 'half') {
+    return dndFloor(effectiveLevel / HALF_CASTER_CL_DIVISOR);
   }
   return effectiveLevel;
 }
@@ -71,7 +54,11 @@ export function countMetamagicAndItemCreationFeats(
   for (const featId of feats) {
     const baseId = featId.split(':')[0]!;
     const featDef = sysContent?.feats[baseId];
-    if (featDef?.metamagicDescriptor !== undefined || ITEM_CREATION_AND_METAMAGIC_FEAT_IDS.has(baseId)) {
+    if (
+      featDef?.metamagicDescriptor !== undefined ||
+      featDef?.featCategory === 'metamagic' ||
+      featDef?.featCategory === 'item_creation'
+    ) {
       count++;
     }
   }
@@ -165,9 +152,10 @@ export function computeActorSpellcastingPrereqMetrics(
     }
 
     if (sysContent) {
+      const bookExpanded = spellbooksByClass?.[classDef.id]?.expandedSpellLevels;
       if (classDef.spellAcquisitionMode === 'prayerbook_full_list') {
         for (const [spellId, spellDef] of Object.entries(sysContent.spells)) {
-          const lvl = spellDef.levelByClass[classDef.id];
+          const lvl = spellDef.levelByClass[classDef.id] ?? bookExpanded?.[spellId];
           if (lvl !== undefined && lvl <= highestSlot) {
             recordSpellSchool(spellId, lvl);
           }
@@ -192,7 +180,7 @@ export function computeActorSpellcastingPrereqMetrics(
         for (const spellId of knownIds) {
           const spellDef = sysContent.spells[spellId];
           if (!spellDef) continue;
-          const lvl = spellDef.levelByClass[classDef.id] ?? spellDef.level;
+          const lvl = spellDef.levelByClass[classDef.id] ?? bookExpanded?.[spellId] ?? spellDef.level;
           if (lvl <= highestSlot) {
             recordSpellSchool(spellId, lvl);
           }

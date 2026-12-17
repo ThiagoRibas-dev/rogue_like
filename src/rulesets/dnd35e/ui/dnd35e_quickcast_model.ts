@@ -145,6 +145,7 @@ export interface QuickcastPsionicTile {
   readonly maxUses: number;
   readonly actionCost: string;
   readonly saveDc: number;
+  readonly xpCost: number;
   readonly augmentationSummary: string;
   readonly canAugment: boolean;
   readonly isDisabled: boolean;
@@ -154,6 +155,8 @@ export interface QuickcastPsionicsSection {
   readonly powerPointsCurrent: number;
   readonly powerPointsMax: number;
   readonly manifesterLevel: number;
+  readonly psionicFocusCurrent: number;
+  readonly psionicFocusMax: number;
   readonly isCollapsed: boolean;
   readonly plaTiles: ReadonlyArray<QuickcastPsionicTile>;
   readonly manifestedTiles: ReadonlyArray<QuickcastPsionicTile>;
@@ -569,27 +572,40 @@ export function buildDnD35eQuickcastModel(
       if (!powerDef) continue;
       const scale = resolvePsionicPowerScale(dndData, powerDef, { isPsiLikeAbility: true });
       maxObservedMl = Math.max(maxObservedMl, scale.manifesterLevel);
+      const explicitPlaAug = augmentMap[pla.powerId] ?? dndData.plaSelectedAugmentPpByPowerId?.[pla.powerId];
+      const maxPlaAug = Math.max(0, scale.manifesterLevel - powerDef.basePpCost);
+      const plaScale =
+        explicitPlaAug !== undefined
+          ? resolvePsionicPowerScale(dndData, powerDef, {
+              isPsiLikeAbility: true,
+              requestedAugmentPp: Math.min(maxPlaAug, explicitPlaAug)
+            })
+          : scale;
       const poolEntry = poolComp?.pools[`${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${pla.powerId}`];
       const rem = poolEntry?.current ?? pla.usesPerDay;
       const maxU = poolEntry?.max ?? pla.usesPerDay;
       const canAct = canAffordActionCost(dndData.actionBudget, powerDef.manifestingTime);
       plaTiles.push({
-        effectId: `${DND35E_PSIONICS_KEY.EffectPrefixPla}${powerDef.id}`,
+        effectId:
+          explicitPlaAug !== undefined
+            ? `${DND35E_PSIONICS_KEY.EffectPrefixPla}${powerDef.id}=${plaScale.augmentPpSpent}`
+            : `${DND35E_PSIONICS_KEY.EffectPrefixPla}${powerDef.id}`,
         powerId: powerDef.id,
         powerName: powerDef.name,
         discipline: powerDef.discipline,
         level: powerDef.level,
         isPla: true,
         basePpCost: powerDef.basePpCost,
-        augmentPp: scale.augmentPpSpent,
-        maxAugmentPp: Math.max(0, scale.manifesterLevel - powerDef.basePpCost),
+        augmentPp: plaScale.augmentPpSpent,
+        maxAugmentPp: maxPlaAug,
         manifesterLevel: scale.manifesterLevel,
         remainingUses: rem,
         maxUses: maxU,
         actionCost: powerDef.manifestingTime,
-        saveDc: scale.saveDc,
+        saveDc: plaScale.saveDc,
+        xpCost: 0,
         augmentationSummary: powerDef.augmentation?.summaryText ?? '',
-        canAugment: false,
+        canAugment: powerDef.augmentation !== undefined && maxPlaAug > 0,
         isDisabled: rem <= 0 || !canAct
       });
     }
@@ -634,6 +650,7 @@ export function buildDnD35eQuickcastModel(
         maxUses: maxPp,
         actionCost: powerDef.manifestingTime,
         saveDc: scale.saveDc,
+        xpCost: powerDef.xpCost,
         augmentationSummary: powerDef.augmentation?.summaryText ?? '',
         canAugment: powerDef.augmentation !== undefined && maxMlAug > 0,
         isDisabled: curPp < scale.ppSpentFromPool || scale.exceedsManifesterCap || !canAct
@@ -647,6 +664,8 @@ export function buildDnD35eQuickcastModel(
       powerPointsCurrent: curPp,
       powerPointsMax: maxPp,
       manifesterLevel: maxObservedMl,
+      psionicFocusCurrent: poolComp?.pools[DND35E_PSIONICS_KEY.PsionicFocusPoolId]?.current ?? 0,
+      psionicFocusMax: poolComp?.pools[DND35E_PSIONICS_KEY.PsionicFocusPoolId]?.max ?? 0,
       isCollapsed: collapsedSet.has('__psionics__'),
       plaTiles,
       manifestedTiles

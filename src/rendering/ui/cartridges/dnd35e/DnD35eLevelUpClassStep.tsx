@@ -23,15 +23,6 @@ import { resolveClassFeatureLabel } from './CharBuilderClassStep.tsx';
 /** Hit Dice interval for ability score increases (`4`). */
 export const ABILITY_INCREASE_HD_STEP = 4;
 
-const FALLBACK_ROGUE_SPECIAL_ABILITIES: ReadonlyArray<string> = [
-  'crippling_strike',
-  'defensive_roll',
-  'improved_evasion',
-  'opportunist',
-  'skill_mastery',
-  'slippery_mind'
-];
-
 /** Props for `<DnD35eLevelUpClassStep />`. */
 export interface DnD35eLevelUpClassStepProps {
   readonly dndData: DnD35EntityData;
@@ -127,10 +118,10 @@ export function DnD35eLevelUpClassStep({
     (dndData.companions ?? []).some((c) => c.tags.includes('animal_companion'));
   const companions = Object.values(sys.races ?? {}).filter((r) => r.companionTags?.includes('animal_companion'));
 
-  const rogueFeatId = newFeatures.find((f: string): boolean => f.startsWith('rogue_special_ability_'));
-  const roguePool = rogueFeatId
-    ? (activeCls.featureDetails[rogueFeatId]?.bonusFeatPool ?? FALLBACK_ROGUE_SPECIAL_ABILITIES)
-    : [];
+  const rogueFeatId = newFeatures.find(
+    (f: string): boolean => activeCls.featureDetails[f]?.grantsChoiceKind === 'special_ability'
+  );
+  const roguePool = rogueFeatId ? (activeCls.featureDetails[rogueFeatId]?.bonusFeatPool ?? []) : [];
 
   return (
     <div className="ui-dnd-wizard-stage">

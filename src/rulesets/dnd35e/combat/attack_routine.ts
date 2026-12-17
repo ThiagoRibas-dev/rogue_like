@@ -5,15 +5,19 @@ import {
   buildNaturalLimbMagicTag,
   buildNaturalLimbTag,
   buildWeaponTag,
+  DND35E_MARTIAL_STANCE_TAG,
   DND35E_NATURAL_LIMB_KEY,
   DND35E_RULE_KEY,
   DND35E_STATUS_TAG,
   DND35E_TAG_PREFIX,
+  DND35E_TRAIT_TAG,
   DND35E_WIELDING_TAG,
   DR_BYPASS_KEY
 } from '../constants/protocol_keys.constants.ts';
+import { collectWeaponDisciplineTags } from './initiator.ts';
 import type { ResolvedActorWeapons } from '../equipment_physics.ts';
 import type { DnD35DamageType, DnD35RuleOverrideEntry, DnD35WeaponDamageRider } from '../types/dnd35e_system.types.ts';
+import type { DnD35TacticalOption } from '../types/system/effect_system.types.ts';
 import { type AttackRollParams, computeHandednessStrDamage } from './attack_roll.ts';
 import {
   buildFullAttackSequence,
@@ -107,23 +111,39 @@ export function resolveActorAttackRoutine(params: {
   readonly ruleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry> | undefined;
   readonly defaultNaturalReachFt?: number | undefined;
   readonly ephemeralWeapon?: DnD35EntityData['ephemeralWeapon'] | undefined;
+  readonly manifestedWeapon?: DnD35EntityData['manifestedWeapon'] | undefined;
   readonly tacticalDials?: ReadonlyArray<TacticalDialDescriptor> | undefined;
+  readonly tacticalOptions?: ReadonlyArray<DnD35TacticalOption> | undefined;
 }): DnD35ResolvedAttackRoutine {
   const primary = params.resolvedWeapons.primaryWeapon;
   const offHands = params.resolvedWeapons.offHandWeapons;
   const excludedNatIds = params.ephemeralWeapon?.excludesNaturalWeaponIds ?? [];
   const filteredNaturals = (params.naturalWeapons ?? []).filter((nw) => !excludedNatIds.includes(nw.id));
-  const hasImprovedUnarmed = params.selfTags?.includes('feat:improved_unarmed_strike') ?? false;
+  const hasImprovedUnarmed =
+    (params.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.UnarmedStrikeArmed && r.value === true) ??
+      false) ||
+    (params.selfTags?.includes(DND35E_TRAIT_TAG.UnarmedStrikeArmed) ?? false);
   const isPureNaturalRoutine =
-    !primary.isArmed && !params.ephemeralWeapon && !hasImprovedUnarmed && filteredNaturals.length > 0;
+    !primary.isArmed &&
+    !params.ephemeralWeapon &&
+    !params.manifestedWeapon &&
+    !hasImprovedUnarmed &&
+    filteredNaturals.length > 0;
   const finesseDelta =
     params.hasWeaponFinesse === true && params.dexModifier !== undefined
       ? Math.max(0, params.dexModifier - params.strModifier)
       : 0;
 
-  const hasOffHand = offHands.length > 0;
-  const offHandIsLight = hasOffHand && offHands.every((w) => w.handedness === 'light');
-  const offHandWeaponIds = offHands.map((w) => w.weaponItemId);
+  const hasManifestedOffHand =
+    offHands.length === 0 &&
+    Boolean(params.manifestedWeapon?.dualWieldMode && !primary.isArmed && !params.ephemeralWeapon);
+  const hasOffHand = offHands.length > 0 || hasManifestedOffHand;
+  const offHandIsLight = hasManifestedOffHand
+    ? true
+    : offHands.length > 0 && offHands.every((w) => w.handedness === 'light');
+  const offHandWeaponIds = hasManifestedOffHand
+    ? [params.manifestedWeapon!.formId]
+    : offHands.map((w) => w.weaponItemId);
 
   let doctrineAtkPenalty = 0;
   if (params.doctrine) {
@@ -133,7 +153,8 @@ export function resolveActorAttackRoutine(params: {
       primary.handedness,
       0,
       params.tacticalDials,
-      params.selfTags
+      params.selfTags,
+      params.tacticalOptions
     );
     doctrineAtkPenalty = doctrineEval.attackPenalty;
   }
@@ -234,11 +255,21 @@ export function resolveActorAttackRoutine(params: {
       params.deityFavoredWeaponId !== undefined &&
       (strikeBaseWeaponId === params.deityFavoredWeaponId || strikeWeaponId === params.deityFavoredWeaponId);
 
+    const weaponDisciplineTags = isManufactured
+      ? collectWeaponDisciplineTags(undefined, strikeBaseWeaponId, strikeWeaponId).map(
+          (d) => `${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${d}`
+        )
+      : strikeBaseWeaponId === 'unarmed_strike' || strikeBaseWeaponId === 'claw'
+        ? collectWeaponDisciplineTags(undefined, strikeBaseWeaponId, strikeWeaponId).map(
+            (d) => `${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${d}`
+          )
+        : [];
     const strikeEffectTags: string[] = [
       ...(strikeBaseWeaponId !== undefined ? [buildWeaponTag(strikeBaseWeaponId)] : []),
       ...(strikeWeaponId !== undefined && strikeWeaponId !== strikeBaseWeaponId
         ? [buildWeaponTag(strikeWeaponId)]
         : []),
+      ...weaponDisciplineTags,
       ...(isFavoredWeaponStrike ? [DND35E_WIELDING_TAG.DeityFavoredWeapon] : []),
       ...(naturalLimbKey !== undefined
         ? [
@@ -321,6 +352,17 @@ export function resolveActorAttackRoutine(params: {
 
       const strikeHandedness: AttackRollParams['handedness'] = isOffHand ? 'off_hand' : wpn.handedness;
       const isNaturalOrUnarmed = !wpn.isArmed;
+      let bonusDexDamage = 0;
+      if (params.ruleOverrides && params.dexModifier !== undefined && params.dexModifier > 0) {
+        const hasDexBonusDmg = params.ruleOverrides.some(
+          (ro) =>
+            ro.ruleKey === DND35E_RULE_KEY.WeaponDamageAbilityDex &&
+            ro.value === true &&
+            (!ro.condition ||
+              matchesEntityTagCondition(ro.condition, params.targetTags, strikeEffectTags, params.selfTags))
+        );
+        if (hasDexBonusDmg) bonusDexDamage = params.dexModifier;
+      }
       const strDmg =
         !isOffHand && wpn.cannotTwoHandStr && strikeHandedness === 'two_handed'
           ? computeHandednessStrDamage(dmgAbilityOverrideMod, 'one_handed')
@@ -381,34 +423,71 @@ export function resolveActorAttackRoutine(params: {
       })();
       const isEphemeralStrike = params.ephemeralWeapon !== undefined && entry.attackSource === 'manufactured_primary';
       const effectiveEphemeral = isEphemeralStrike ? params.ephemeralWeapon : undefined;
+      const activeManifested =
+        !effectiveEphemeral &&
+        !primary.isArmed &&
+        params.manifestedWeapon &&
+        (entry.attackSource === 'manufactured_primary' ||
+          (params.manifestedWeapon.dualWieldMode && entry.attackSource === 'manufactured_offhand'))
+          ? params.manifestedWeapon
+          : undefined;
+      const manifestedMagicTag = activeManifested && activeManifested.enhancementBonus > 0 ? [DR_BYPASS_KEY.Magic] : [];
 
       strikes.push({
         index: strikes.length,
-        label: effectiveEphemeral ? effectiveEphemeral.name : wpn.weaponName,
+        label: effectiveEphemeral ? effectiveEphemeral.name : activeManifested ? activeManifested.name : wpn.weaponName,
         attackSource: entry.attackSource,
         handedness: strikeHandedness,
-        isNaturalOrUnarmed: isEphemeralStrike ? false : isNaturalOrUnarmed,
+        isNaturalOrUnarmed: isEphemeralStrike || activeManifested ? false : isNaturalOrUnarmed,
         attackBonus:
           entry.attackBonus +
-          (effectiveEphemeral ? 0 : wpn.attackBonus + wpn.sizeAttackPenalty + wpn.nonproficiencyPenalty) +
+          (effectiveEphemeral
+            ? 0
+            : activeManifested
+              ? activeManifested.enhancementBonus
+              : wpn.attackBonus + wpn.sizeAttackPenalty + wpn.nonproficiencyPenalty) +
           effectiveAbilityBonusDelta +
           strikeAttackMod,
-        weaponDice: effectiveEphemeral ? effectiveEphemeral.damageDice : resolvedUnarmedDice,
+        weaponDice: effectiveEphemeral
+          ? effectiveEphemeral.damageDice
+          : activeManifested
+            ? activeManifested.damageDice
+            : resolvedUnarmedDice,
         weaponDamageType: effectiveEphemeral
           ? ((effectiveEphemeral.damageTypes[0] ?? 'untyped') as DnD35DamageType)
-          : wpn.weaponDamageType,
+          : activeManifested
+            ? activeManifested.damageType
+            : wpn.weaponDamageType,
         strDamageBonus: effectiveEphemeral && !effectiveEphemeral.addStrToDamage ? 0 : strDmg,
         doctrineDamageBonus: effectiveEphemeral ? 0 : doctrineDmg,
-        flatDamageBonus: params.flatDamageBonus + (effectiveEphemeral ? 0 : wpn.damageBonus) + strikeDamageMod,
-        critThreatMin: effectiveEphemeral ? 20 : critMin,
-        critMultiplier: effectiveEphemeral ? 2 : wpn.critMultiplier,
-        bypassTags: effectiveEphemeral ? [...effectiveEphemeral.damageTypes] : strikeBypassTags,
-        damageRiders: effectiveEphemeral ? undefined : wpn.damageRiders,
+        flatDamageBonus:
+          params.flatDamageBonus +
+          (effectiveEphemeral ? 0 : activeManifested ? activeManifested.enhancementBonus : wpn.damageBonus) +
+          strikeDamageMod +
+          bonusDexDamage,
+        critThreatMin: effectiveEphemeral ? 20 : activeManifested ? activeManifested.critThreatMin : critMin,
+        critMultiplier: effectiveEphemeral
+          ? 2
+          : activeManifested
+            ? activeManifested.critMultiplier
+            : wpn.critMultiplier,
+        bypassTags: effectiveEphemeral
+          ? [...effectiveEphemeral.damageTypes]
+          : activeManifested
+            ? Array.from(new Set([activeManifested.damageType, ...manifestedMagicTag]))
+            : strikeBypassTags,
+        damageRiders: effectiveEphemeral || activeManifested ? undefined : wpn.damageRiders,
         critThreatBreakdown,
-        weaponId: effectiveEphemeral ? effectiveEphemeral.sourceId : wpn.weaponItemId,
-        baseWeaponId: effectiveEphemeral ? effectiveEphemeral.sourceId : (wpn.baseWeaponId ?? wpn.weaponItemId),
-        ...(wpn.itemEntityId !== undefined && !effectiveEphemeral ? { weaponEntityId: wpn.itemEntityId } : {}),
-        ...(wpn.slotId !== undefined && !effectiveEphemeral ? { weaponSlotId: wpn.slotId } : {}),
+        weaponId: effectiveEphemeral ? effectiveEphemeral.sourceId : activeManifested ? 'mind_blade' : wpn.weaponItemId,
+        baseWeaponId: effectiveEphemeral
+          ? effectiveEphemeral.sourceId
+          : activeManifested
+            ? 'mind_blade'
+            : (wpn.baseWeaponId ?? wpn.weaponItemId),
+        ...(wpn.itemEntityId !== undefined && !effectiveEphemeral && !activeManifested
+          ? { weaponEntityId: wpn.itemEntityId }
+          : {}),
+        ...(wpn.slotId !== undefined && !effectiveEphemeral && !activeManifested ? { weaponSlotId: wpn.slotId } : {}),
         ...(wpn.reachFt !== undefined ? { reachFt: wpn.reachFt } : {}),
         ...(wpn.strikesAdjacent !== undefined ? { strikesAdjacent: wpn.strikesAdjacent } : {}),
         ...(effectiveEphemeral?.isTouchAttack ? { isTouchAttack: true } : {}),

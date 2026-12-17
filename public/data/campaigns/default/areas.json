@@ -338,6 +338,7 @@
     "name": "Twilight Borderlands Road",
     "generatorType": "digger",
     "dangerRating": 1,
+    "settlementCategoryId": "thorp",
     "crBudget": 12,
     "encounterProfileId": "standard_dungeon",
     "environmentType": "outdoors",
@@ -368,6 +369,7 @@
     "name": "Highwatch Bastion",
     "generatorType": "static",
     "dangerRating": 2,
+    "settlementCategoryId": "hamlet",
     "environmentType": "outdoors",
     "tags": [
       "watchtower",

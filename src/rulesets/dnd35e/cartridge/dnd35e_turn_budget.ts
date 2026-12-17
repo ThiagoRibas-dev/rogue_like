@@ -1,35 +1,11 @@
-import {
-  CONSOLE_ACTION_EFFECT_ID,
-  CONSOLE_EFFECT_ID_PREFIX,
-  parseItemAbilityEffectId
-} from '../../../constants/protocol_keys.constants.ts';
-import { DEFAULT_ACTOR_TURN_DURATION, HALF_ROUND_ENERGY_COST } from '../../../constants/scheduler.constants.ts';
+import { HALF_ROUND_ENERGY_COST } from '../../../constants/scheduler.constants.ts';
 import { getComponent } from '../../../core/ecs/ecs_core.ts';
 import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
-import { isEquipmentSlotBlocked } from '../../../systems/inventory/equipment_slots.ts';
-import {
-  DND35E_ARMOR_TAG,
-  DND35E_INCARNUM_KEY,
-  DND35E_LOAD_TAG,
-  DND35E_MANEUVER_KEY,
-  DND35E_PSIONICS_KEY,
-  DND35E_REACTION_KEY,
-  DND35E_RULE_KEY,
-  DND35E_SLA_KEY,
-  DND35E_SPELL_KEY,
-  DND35E_TRAIT_TAG
-} from '../constants/protocol_keys.constants.ts';
 import {
   ComponentType,
-  type EquipmentComponent,
-  type FighterComponent,
   type InventoryComponent,
   type ItemComponent,
-  type PointAllocationComponent,
-  type PositionComponent,
-  type PropertyOverlayComponent,
-  type ResourcePoolComponent,
-  type StatusEffectsComponent
+  type PositionComponent
 } from '../../../types/components.types.ts';
 import { EngineMode, type EntityId, type GameState, UIMode } from '../../../types/game-state.types.ts';
 import { IntentType } from '../../../types/intents/intent.enum.ts';
@@ -37,37 +13,35 @@ import type { Intent } from '../../../types/intents/intent.union.ts';
 import type { IntentAffordabilityEvaluation } from '../../../types/ruleset.types.ts';
 import { assertNever } from '../../../utils/assert.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
-import { resolveItemAbilityDescriptor } from '../equipment/item_activation.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import type { DnD35ItemDefinition } from '../types/dnd35e_system.types.ts';
 import {
   consumeActionCostFromBudget,
   consumeMoveActionFromBudget,
   consumeMovementStepFt,
-  consumeStandardActionFromBudget,
-  createRoundActionBudget
+  consumeStandardActionFromBudget
 } from '../action_economy.ts';
-import { evaluateVitalityStatus } from '../combat/damage_vitality.ts';
-import { resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
-import { resolveEffectivePoolActionCost, resolveResourcePoolActionCost } from '../progression/ledger_resource_pools.ts';
-import { parseReallocatePointsEffectId, resolveSoulmeldTeleportProfile } from '../magic/incarnum.ts';
-import { parsePsionicEffectId, resolvePsionicPowerScale } from '../magic/psionics_scaling.ts';
-import {
-  collectActorSpellLikeAbilities,
-  getSlaCalendarDay,
-  normalizeSpellCastingTimeToActionCost,
-  parseSlaEffectId,
-  resolveSlaCasterLevel,
-  validateMetaSlaApplication
-} from '../magic/sla_scaling.ts';
-import { findActiveSpellAbilityEntry } from '../magic/spell_effects.ts';
-import { computeTacticalLandSpeedWithArmor, resolveDnD35eActorSpatialProfile } from '../spatial/footprint_resolver.ts';
+import { resolveDnD35eActorSpatialProfile } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
-import { isActorHalfSpeedStealthing } from '../spatial/stealth_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import type { DnD35ActionBudget, StatModifier } from '../types/dnd35e.types.ts';
-import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
-import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
+import type { DnD35ActionBudget } from '../types/dnd35e.types.ts';
+import { consumeActiveSkillActionUse, resolveActiveSkillActionCost } from '../skills/active_skill_action.ts';
+import { findDnD35eAbilityHandler, findDnD35eAbilityHandlerByTargetingVerb } from './ability_dispatch_registry.ts';
+import {
+  computeActorTacticalLandSpeedFt,
+  FULL_ROUND_ENERGY_COST,
+  hasEquippedQuickDrawContainer,
+  hydrateEntityRoundActionBudget,
+  isEntityCurrentlyOnTurn
+} from './action_budget_hydration.ts';
+
+export {
+  computeActorTacticalLandSpeedFt,
+  FULL_ROUND_ENERGY_COST,
+  hasEquippedQuickDrawContainer,
+  hydrateEntityRoundActionBudget,
+  isEntityCurrentlyOnTurn
+};
 
 /** Verbs permitted instantaneously without turn action costs while in Trade UI mode. */
 const TRADE_MODE_FREE_VERBS: ReadonlySet<string> = new Set([
@@ -84,15 +58,6 @@ function isFreeTradeModeIntent(state: GameState, intent: Intent): boolean {
   return state.uiMode === UIMode.Trade && intent.type === IntentType.Apply && TRADE_MODE_FREE_VERBS.has(intent.verb);
 }
 
-/** Standard full round energy cost (`100` = 6.0s in RTwP). */
-export const FULL_ROUND_ENERGY_COST = DEFAULT_ACTOR_TURN_DURATION;
-
-/** Baseline D&D 3.5e land speed in feet (`30 ft` = `6` five-foot squares per Move action). */
-const BASELINE_LAND_SPEED_FT = 30;
-
-/** Overloaded tactical speed (`5 ft` stagger) when carrying more than Heavy Load maximum. */
-const OVERLOADED_TACTICAL_SPEED_FT = 5;
-
 /** Tile registry baseline movement cost representing unobstructed normal terrain (`100`). */
 const NORMAL_TILE_MOVEMENT_COST = 100;
 
@@ -102,40 +67,8 @@ const DIFFICULT_TERRAIN_MOVEMENT_MULTIPLIER = 2;
 /** Movement cost multiplier while squeezing (`2x`, stacks multiplicatively with Difficult Terrain). */
 const SQUEEZING_MOVEMENT_MULTIPLIER = 2;
 
-/** Declarative tag identifying quick-draw belt/bandoleer containers (`bandoleer`, `potion_belt`, `masterwork_*`). */
-const QUICK_DRAW_CONTAINER_TAG = 'quick_draw_container';
-
 /** Maximum item weight (lbs) retrievable as a free action from a quick-draw container (`3` lbs). */
 const QUICK_DRAW_CONTAINER_MAX_ITEM_WEIGHT_LBS = 3;
-
-/**
- * Canonical SPOC check for whether `entityId` is currently executing its own active turn
- * (governing D&D 3.5e on-turn swift vs off-turn immediate action consumption).
- */
-export function isEntityCurrentlyOnTurn(state: Readonly<GameState>, entityId: EntityId): boolean {
-  return state.activeTurnEntityId === entityId;
-}
-
-/**
- * Checks whether an actor currently has at least one equipped item carrying the declarative
- * `'quick_draw_container'` tag (e.g. `bandoleer`, `potion_belt`, `masterwork_bandoleer`, `masterwork_potion_belt`).
- */
-export function hasEquippedQuickDrawContainer(state: GameState, entityId: EntityId): boolean {
-  const equipment = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
-  if (!equipment) return false;
-  for (const slot of equipment.slots) {
-    if (slot.equippedItem === null || slot.suppressed === true || isEquipmentSlotBlocked(slot)) continue;
-    const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
-    if (!itemComp) continue;
-    const rawDef = state.campaign.items[itemComp.itemId] as DnD35ItemDefinition | undefined;
-    if (!rawDef) continue;
-    const itemDef = resolveEffectiveItemDefinition(rawDef, state.campaign.items, itemComp);
-    if ((itemDef.tags ?? []).includes(QUICK_DRAW_CONTAINER_TAG)) {
-      return true;
-    }
-  }
-  return false;
-}
 
 function isItemEligibleForQuickDrawContainer(state: GameState, entityId: EntityId, itemIndex: number): boolean {
   const inv = getComponent(state, entityId, ComponentType.Inventory) as InventoryComponent | undefined;
@@ -150,116 +83,6 @@ function isItemEligibleForQuickDrawContainer(state: GameState, entityId: EntityI
   if (itemDef.armorStats !== undefined) return false;
   if (itemDef.equippable?.slot === 'two_handed' || tags.includes('two_handed')) return false;
   return (itemDef.weight ?? 0) <= QUICK_DRAW_CONTAINER_MAX_ITEM_WEIGHT_LBS;
-}
-
-function sumExtraActionModifier(
-  mods: ReadonlyArray<StatModifier>,
-  targetStat: string,
-  selfTags: ReadonlyArray<string>
-): number {
-  const matching = mods.filter((m) => m.targetStat === targetStat);
-  if (matching.length === 0) return 0;
-  return resolveTypedModifiersWithBreakdown(matching, { selfTags }).total;
-}
-
-/**
- * Hydrates a fresh 6-second round `DnD35ActionBudget` dynamically from an entity's traits,
- * conditions, vitality state, off-turn immediate usage, and `StatModifier` extra-action bonuses.
- *
- * @param state Current immutable GameState.
- * @param entityId The actor entity ID.
- * @returns Initialized `DnD35ActionBudget`.
- */
-export function hydrateEntityRoundActionBudget(state: GameState, entityId: EntityId): DnD35ActionBudget {
-  const dag = evaluateDnD35eEntityDAG(state, entityId);
-  const dndData = dag?.dndData ?? getDnD35EntityData(state, entityId);
-  const fighter = getComponent(state, entityId, ComponentType.Fighter) as FighterComponent | undefined;
-  const conIsNull = dndData.abilityScores?.con?.base === null;
-  const suppressDeathThreshold =
-    dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.SuppressHpDeathThreshold && r.value === true) ??
-    false;
-  const hasDiehard =
-    dag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.ActWhileNegativeHp && r.value === true) ?? false;
-  const vitality = fighter
-    ? evaluateVitalityStatus(
-        fighter.hp,
-        dndData.nonlethalDamage,
-        dndData.isStable,
-        conIsNull,
-        dag?.dagResult.deathHpThreshold,
-        { suppressDeathThreshold, hasDiehard }
-      )
-    : { status: 'healthy' as const };
-
-  const dexMod =
-    dag?.dagResult.effectiveAbilityModifiers.dex ?? Math.floor(((dndData.abilityScores?.dex?.base ?? 10) - 10) / 2);
-  const selfTags = dag?.selfTags ?? [];
-  const mods = dag?.statModifiers ?? dndData.statModifiers ?? [];
-  const conditions = dndData.conditions ?? [];
-
-  const hasReflexes =
-    (dndData.feats?.includes('combat_reflexes') ?? false) || selfTags.includes('feat:combat_reflexes');
-  const isFlatFooted = conditions.includes('flat_footed') || selfTags.includes('condition:flat_footed');
-  const isNauseated = conditions.includes('nauseated') || selfTags.includes('condition:nauseated');
-  const singleActionOnly =
-    dndData.singleActionsOnly === true ||
-    conditions.includes('staggered') ||
-    selfTags.includes('single_actions_only') ||
-    selfTags.includes(DND35E_TRAIT_TAG.SingleActionsOnly) ||
-    selfTags.includes('condition:staggered') ||
-    vitality.status === 'staggered' ||
-    vitality.status === 'disabled';
-
-  return createRoundActionBudget({
-    dexModifier: dexMod,
-    hasCombatReflexes: hasReflexes,
-    isFlatFooted,
-    immediateUsedOffTurn: dndData.actionBudget?.immediateUsedOffTurn === true,
-    singleActionOnly,
-    isNauseated,
-    extraStandardActions: sumExtraActionModifier(mods, 'extra_standard_actions', selfTags),
-    extraMoveActions: sumExtraActionModifier(mods, 'extra_move_actions', selfTags),
-    extraSwiftActions: sumExtraActionModifier(mods, 'extra_swift_actions', selfTags),
-    extraAoO: sumExtraActionModifier(mods, 'extra_aoo', selfTags)
-  });
-}
-
-/** Computes an actor's effective tactical land speed in feet after armor/encumbrance and speed bonuses. */
-export function computeActorTacticalLandSpeedFt(
-  state: GameState,
-  entityId: EntityId,
-  baseLandSpeedFt: number | undefined
-): number {
-  const actor = getComponent(state, entityId, ComponentType.Actor);
-  const overlay = getComponent(state, entityId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined;
-  const dagEval = evaluateDnD35eEntityDAG(state, entityId);
-  const selfTags = dagEval?.selfTags ?? [];
-  if (selfTags.includes(DND35E_LOAD_TAG.Overloaded)) {
-    return OVERLOADED_TACTICAL_SPEED_FT;
-  }
-  const baseActorSpeed = actor?.speed ?? FULL_ROUND_ENERGY_COST;
-  const resolvedSpeed = dagEval?.dagResult.speed ?? baseActorSpeed;
-  const speedBonusFt = resolvedSpeed - baseActorSpeed;
-  const effectiveLandFt = overlay?.movementModesOverride?.land ?? baseLandSpeedFt ?? BASELINE_LAND_SPEED_FT;
-  const unadjustedSpeedFt = effectiveLandFt + speedBonusFt;
-  const isMediumOrHeavyArmor =
-    selfTags.includes(DND35E_ARMOR_TAG.Medium) ||
-    selfTags.includes(DND35E_ARMOR_TAG.Heavy) ||
-    selfTags.includes(DND35E_LOAD_TAG.Medium) ||
-    selfTags.includes(DND35E_LOAD_TAG.Heavy);
-  const hasUnencumberedSpeedTrait = selfTags.includes(DND35E_TRAIT_TAG.UnencumberedSpeed);
-  const armorAdjustedFt = computeTacticalLandSpeedWithArmor(
-    unadjustedSpeedFt,
-    isMediumOrHeavyArmor,
-    hasUnencumberedSpeedTrait
-  );
-  if (isActorHalfSpeedStealthing(state, entityId)) {
-    return Math.max(
-      FEET_PER_GRID_SQUARE,
-      Math.floor(armorAdjustedFt / 2 / FEET_PER_GRID_SQUARE) * FEET_PER_GRID_SQUARE
-    );
-  }
-  return armorAdjustedFt;
 }
 
 function hasAnyRoundActionsRemaining(budget: DnD35ActionBudget): boolean {
@@ -442,24 +265,11 @@ export function resolveDnD35eActionEnergyCost(
       );
     }
 
-    case IntentType.UseAbility:
-      if (intent.effectId.startsWith(CONSOLE_EFFECT_ID_PREFIX.ItemAbility)) {
-        return hasAnyRoundActionsRemaining(currentBudget)
-          ? { state, energyCost: 0 }
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
+    case IntentType.UseAbility: {
       if (
         state.pendingSubTargetSelection !== undefined ||
         (state.targetingMode?.active &&
-          (state.targetingMode.context?.verb === DND35E_REACTION_KEY.VerbImmediateEvadeTeleport ||
-            state.targetingMode.context?.verb === 'charge' ||
-            state.targetingMode.context?.verb === 'order_harry' ||
-            state.targetingMode.context?.verb === 'initiate_maneuver' ||
-            state.targetingMode.context?.verb === DND35E_INCARNUM_KEY.VerbSoulmeldTeleport ||
-            state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
-            state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbActivatePla ||
-            state.targetingMode.context?.verb === DND35E_SLA_KEY.VerbActivateSla ||
-            state.targetingMode.context?.verb === DND35E_SPELL_KEY.VerbSpellRayAttack))
+          findDnD35eAbilityHandlerByTargetingVerb(state.targetingMode.context?.verb) !== undefined)
       ) {
         return hasAnyRoundActionsRemaining(currentBudget)
           ? { state, energyCost: 0 }
@@ -468,83 +278,18 @@ export function resolveDnD35eActionEnergyCost(
       if (budgetAlreadyMutated) {
         return finalizeBudgetForEngineMode(state, intent.entityId, dndData, preActionBudget, currentBudget);
       }
-      {
-        const parsedSla = parseSlaEffectId(intent.effectId);
-        if (parsedSla) {
-          const sys = getDnD35SystemContent(state.campaign) ?? undefined;
-          const spellDef = sys?.spells?.[parsedSla.spellId];
-          const slaEntry = collectActorSpellLikeAbilities(dndData, sys).find((e) => e.spellId === parsedSla.spellId);
-          const slaCl = slaEntry ? resolveSlaCasterLevel(slaEntry, dndData) : 1;
-          const metaCheck = spellDef
-            ? validateMetaSlaApplication(dndData, spellDef, slaCl, parsedSla.metaFeatIds, sys, getSlaCalendarDay(state))
-            : undefined;
-          const actionCost = normalizeSpellCastingTimeToActionCost(metaCheck?.actionOverride ?? spellDef?.castingTime);
-          const slaRes = consumeActionCostFromBudget(currentBudget, actionCost);
-          return slaRes.allowed
-            ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, slaRes.budget)
-            : clearBudgetAndEndRound(state, intent.entityId, dndData);
-        }
-        const parsedPsionic = parsePsionicEffectId(intent.effectId);
-        if (parsedPsionic) {
-          const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[parsedPsionic.powerId];
-          const pRes = consumeActionCostFromBudget(currentBudget, powerDef?.manifestingTime ?? 'standard');
-          return pRes.allowed
-            ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, pRes.budget)
-            : clearBudgetAndEndRound(state, intent.entityId, dndData);
-        }
-      }
-      if (intent.effectId.startsWith(DND35E_MANEUVER_KEY.EffectPrefixManeuver)) {
-        const mId = intent.effectId.slice(DND35E_MANEUVER_KEY.EffectPrefixManeuver.length);
-        const mDef = getDnD35SystemContent(state.campaign)?.maneuvers?.[mId];
-        const mCost = mDef?.actionCost ?? 'standard';
-        const mRes = consumeActionCostFromBudget(currentBudget, mCost);
-        return mRes.allowed
-          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, mRes.budget)
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
-      if (intent.effectId === 'channel_spell' || intent.effectId.startsWith('channel_spell:')) {
-        const mvRes = consumeActionCostFromBudget(currentBudget, 'move');
-        return mvRes.allowed
-          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, mvRes.budget)
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
-      if (intent.effectId === 'harrier_harry') {
-        const swRes = consumeActionCostFromBudget(currentBudget, 'swift');
-        return swRes.allowed
-          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, swRes.budget)
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
-      if (intent.effectId.startsWith(CONSOLE_EFFECT_ID_PREFIX.ReallocatePoints)) {
-        const swRes = consumeActionCostFromBudget(currentBudget, 'swift');
-        return swRes.allowed
-          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, swRes.budget)
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
-      if (intent.effectId.startsWith(DND35E_INCARNUM_KEY.EffectPrefixSoulmeld)) {
+      const matched = findDnD35eAbilityHandler(intent.effectId);
+      const preflight = matched?.handler.resolveCostAndPreflight(state, intent.entityId, matched.parsed);
+      if (preflight?.selfManagedBudget === true) {
         return hasAnyRoundActionsRemaining(currentBudget)
           ? { state, energyCost: 0 }
           : clearBudgetAndEndRound(state, intent.entityId, dndData);
       }
-      if (intent.effectId.startsWith(CONSOLE_EFFECT_ID_PREFIX.Pool)) {
-        const poolId = intent.effectId.slice(CONSOLE_EFFECT_ID_PREFIX.Pool.length);
-        const poolComp = getComponent(state, intent.entityId, ComponentType.ResourcePool) as
-          ResourcePoolComponent | undefined;
-        const actionCost = resolveResourcePoolActionCost(
-          poolId,
-          poolComp?.pools[poolId],
-          getDnD35SystemContent(state.campaign)
-        );
-        const res = consumeActionCostFromBudget(currentBudget, actionCost);
-        return res.allowed
-          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, res.budget)
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
-      {
-        const stdRes = consumeStandardActionFromBudget(currentBudget);
-        return stdRes.allowed
-          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, stdRes.budget)
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
+      const costRes = consumeActionCostFromBudget(currentBudget, preflight?.actionCost ?? 'standard');
+      return costRes.allowed
+        ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, costRes.budget)
+        : clearBudgetAndEndRound(state, intent.entityId, dndData);
+    }
 
     case IntentType.MeleeAttack:
     case IntentType.FireAimed:
@@ -560,102 +305,41 @@ export function resolveDnD35eActionEnergyCost(
       if (budgetAlreadyMutated) {
         return finalizeBudgetForEngineMode(state, intent.entityId, dndData, preActionBudget, currentBudget);
       }
-      if (intent.type === IntentType.Apply && intent.verb === 'order_harry') {
-        const swRes = consumeActionCostFromBudget(currentBudget, 'swift');
-        return swRes.allowed
-          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, swRes.budget)
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
-      if (intent.type === IntentType.FireAimed && state.targetingMode?.context?.verb === 'initiate_maneuver') {
-        const mId = state.targetingMode.context.convertedSpellId;
-        const mDef = mId ? getDnD35SystemContent(state.campaign)?.maneuvers?.[mId] : undefined;
-        const mCost = mDef?.actionCost ?? 'standard';
-        const mRes = consumeActionCostFromBudget(currentBudget, mCost);
-        return mRes.allowed
-          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, mRes.budget)
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
+      const activeTargeting = (preActionState ?? state).targetingMode;
       if (
-        intent.type === IntentType.FireAimed &&
-        state.targetingMode?.context?.verb === DND35E_INCARNUM_KEY.VerbSoulmeldTeleport &&
-        state.targetingMode.context.spellId
+        (intent.type === IntentType.FireAimed || intent.type === IntentType.MeleeAttack) &&
+        activeTargeting?.active &&
+        activeTargeting.context
       ) {
-        const meldDef = getDnD35SystemContent(state.campaign)?.soulmelds?.[state.targetingMode.context.spellId];
-        const pointComp = getComponent(state, intent.entityId, ComponentType.PointAllocation) as
-          PointAllocationComponent | undefined;
-        const resolvedTp = meldDef ? resolveSoulmeldTeleportProfile(dndData, pointComp, meldDef) : undefined;
-        const tpRes = consumeActionCostFromBudget(currentBudget, resolvedTp?.actionCost ?? 'standard');
-        return tpRes.allowed
-          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, tpRes.budget)
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
-      if (
-        intent.type === IntentType.FireAimed &&
-        state.targetingMode?.context?.verb === DND35E_SLA_KEY.VerbActivateSla &&
-        state.targetingMode.context.spellId
-      ) {
-        const sys = getDnD35SystemContent(state.campaign) ?? undefined;
-        const spellDef = sys?.spells?.[state.targetingMode.context.spellId];
-        const slaEntry = collectActorSpellLikeAbilities(dndData, sys).find(
-          (e) => e.spellId === state.targetingMode?.context?.spellId
-        );
-        const slaCl = slaEntry ? resolveSlaCasterLevel(slaEntry, dndData) : 1;
-        const metaCheck = spellDef
-          ? validateMetaSlaApplication(
-              dndData,
-              spellDef,
-              slaCl,
-              state.targetingMode.context.metamagicFeatIds ?? [],
-              sys,
-              getSlaCalendarDay(state)
-            )
-          : undefined;
-        const slaCost = normalizeSpellCastingTimeToActionCost(metaCheck?.actionOverride ?? spellDef?.castingTime);
-        const slaRes = consumeActionCostFromBudget(currentBudget, slaCost);
-        return slaRes.allowed
-          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, slaRes.budget)
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
-      if (
-        intent.type === IntentType.FireAimed &&
-        (state.targetingMode?.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
-          state.targetingMode?.context?.verb === DND35E_PSIONICS_KEY.VerbActivatePla) &&
-        state.targetingMode.context.spellId
-      ) {
-        const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[state.targetingMode.context.spellId];
-        const pRes = consumeActionCostFromBudget(currentBudget, powerDef?.manifestingTime ?? 'standard');
-        return pRes.allowed
-          ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, pRes.budget)
-          : clearBudgetAndEndRound(state, intent.entityId, dndData);
-      }
-      {
-        const rayTargeting = (preActionState ?? state).targetingMode;
-        if (
-          intent.type === IntentType.FireAimed &&
-          rayTargeting?.active &&
-          rayTargeting.context?.verb === DND35E_SPELL_KEY.VerbSpellRayAttack &&
-          rayTargeting.context.spellId &&
-          rayTargeting.context.slotId
-        ) {
-          const statusComp = getComponent(state, intent.entityId, ComponentType.StatusEffects) as
-            StatusEffectsComponent | undefined;
-          const entry = findActiveSpellAbilityEntry(
-            statusComp,
-            getDnD35SystemContent(state.campaign) ?? undefined,
-            rayTargeting.context.spellId,
-            rayTargeting.context.slotId
-          );
-          const rayCost = entry?.ability.actionCost ?? 'standard';
-          const rayRes = consumeActionCostFromBudget(currentBudget, rayCost);
-          return rayRes.allowed
-            ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, rayRes.budget)
+        const targetHandler = findDnD35eAbilityHandlerByTargetingVerb(activeTargeting.context.verb);
+        if (targetHandler?.resolveTargetedActionCost) {
+          const targetCost = targetHandler.resolveTargetedActionCost(state, intent.entityId, activeTargeting.context);
+          const costRes = consumeActionCostFromBudget(currentBudget, targetCost.actionCost);
+          return costRes.allowed
+            ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, costRes.budget)
             : clearBudgetAndEndRound(state, intent.entityId, dndData);
         }
       }
-      const stdRes = consumeStandardActionFromBudget(currentBudget);
+      const isPerceptionVerb =
+        intent.type === IntentType.Apply &&
+        (intent.verb === 'search' || intent.verb === 'spot' || intent.verb === 'listen');
+      const skillRefState = preActionState ?? state;
+      const defaultSkillCost = intent.type === IntentType.Apply && intent.verb === 'search' ? 'standard' : 'move';
+      const skillBudgetRes = isPerceptionVerb
+        ? resolveActiveSkillActionCost(skillRefState, intent.entityId, intent.verb, defaultSkillCost)
+        : undefined;
+      const doctrineChangedByVerb =
+        preActionState !== undefined &&
+        getComponent(preActionState, intent.entityId, ComponentType.TacticalDoctrine) !==
+          getComponent(state, intent.entityId, ComponentType.TacticalDoctrine);
+      const stdRes = consumeActionCostFromBudget(currentBudget, skillBudgetRes?.actionCost ?? 'standard');
+      const budgetedState =
+        skillBudgetRes?.overrideKey && !doctrineChangedByVerb
+          ? consumeActiveSkillActionUse(state, intent.entityId, skillBudgetRes.overrideKey)
+          : state;
       return stdRes.allowed
-        ? finalizeBudgetForEngineMode(state, intent.entityId, dndData, currentBudget, stdRes.budget)
-        : clearBudgetAndEndRound(state, intent.entityId, dndData);
+        ? finalizeBudgetForEngineMode(budgetedState, intent.entityId, dndData, currentBudget, stdRes.budget)
+        : clearBudgetAndEndRound(budgetedState, intent.entityId, dndData);
     }
 
     case IntentType.EquipItem: {
@@ -768,312 +452,56 @@ export function evaluateDnD35eActorIntentAffordability(
           };
     }
     case IntentType.UseAbility: {
-      if (intent.effectId === CONSOLE_ACTION_EFFECT_ID.Charge) {
-        const canCharge =
-          budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
-        return canCharge
+      const matched = findDnD35eAbilityHandler(intent.effectId);
+      if (matched) {
+        const preflight = matched.handler.resolveCostAndPreflight(state, intent.entityId, matched.parsed);
+        if (!preflight.allowed) {
+          return {
+            allowed: false,
+            ...(preflight.headText !== undefined ? { headText: preflight.headText } : {}),
+            ...(preflight.reason !== undefined ? { reason: preflight.reason } : {})
+          };
+        }
+        const costRes = consumeActionCostFromBudget(budget, preflight.actionCost);
+        return costRes.allowed
           ? { allowed: true }
           : {
               allowed: false,
-              headText: 'No Full-Round Action',
-              reason:
-                '[Charge] Charge requires a Full-Round action (both Standard and Move actions available and 0 ft moved).'
+              headText: preflight.headText ?? costRes.shortLabel,
+              reason: preflight.reason ?? costRes.reason
             };
       }
-      const parsedItemAbility = parseItemAbilityEffectId(intent.effectId);
-      if (parsedItemAbility) {
-        const match = resolveItemAbilityDescriptor(
-          state,
-          parsedItemAbility.itemEntityId as EntityId,
-          parsedItemAbility.abilityId
-        );
-        const cost = match?.ability.actionCost ?? 'standard';
-        if (
-          cost === 'standard' &&
-          state.targetingMode?.active &&
-          (state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
-            state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbActivatePla) &&
-          state.targetingMode.context.spellId
-        ) {
-          const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[state.targetingMode.context.spellId];
-          const pRes = consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard');
-          return pRes.allowed ? { allowed: true } : { allowed: false, headText: pRes.shortLabel, reason: pRes.reason };
-        }
-        const res = consumeActionCostFromBudget(budget, cost);
-        return res.allowed
-          ? { allowed: true }
-          : {
-              allowed: false,
-              headText: res.shortLabel,
-              reason: match ? `${match.ability.name}: Required ${cost} action unavailable.` : res.reason
-            };
-      }
-      const parsedRealloc = parseReallocatePointsEffectId(intent.effectId);
-      if (parsedRealloc && parsedRealloc.poolId === DND35E_INCARNUM_KEY.EssentiaPoolId) {
-        const pointComp = getComponent(state, intent.entityId, ComponentType.PointAllocation) as
-          PointAllocationComponent | undefined;
-        if (pointComp?.pools[DND35E_INCARNUM_KEY.EssentiaPoolId]?.reallocatedThisRound === true) {
-          return {
-            allowed: false,
-            headText: 'Already Reallocated',
-            reason: 'Essentia can only be reallocated once per round.'
-          };
-        }
-        const res = consumeActionCostFromBudget(budget, 'swift');
-        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-      }
-      if (intent.effectId.startsWith(DND35E_INCARNUM_KEY.EffectPrefixSoulmeld)) {
-        const meldId = intent.effectId.slice(DND35E_INCARNUM_KEY.EffectPrefixSoulmeld.length);
-        const meldDef = getDnD35SystemContent(state.campaign)?.soulmelds?.[meldId];
-        const pointComp = getComponent(state, intent.entityId, ComponentType.PointAllocation) as
-          PointAllocationComponent | undefined;
-        const resolvedTp = meldDef
-          ? resolveSoulmeldTeleportProfile(getDnD35EntityData(state, intent.entityId), pointComp, meldDef)
-          : undefined;
-        if (!resolvedTp) {
-          return {
-            allowed: false,
-            headText: 'Cannot Activate',
-            reason: 'Soulmeld teleportation profile is not active.'
-          };
-        }
-        const res = consumeActionCostFromBudget(budget, resolvedTp.actionCost);
-        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-      }
-      const parsedSla = parseSlaEffectId(intent.effectId);
-      if (parsedSla) {
-        const sys = getDnD35SystemContent(state.campaign) ?? undefined;
-        const spellDef = sys?.spells?.[parsedSla.spellId];
-        if (!spellDef) {
-          return {
-            allowed: false,
-            headText: 'Unknown SLA',
-            reason: `Unknown Spell-Like Ability "${parsedSla.spellId}".`
-          };
-        }
-        const dndData = getDnD35EntityData(state, intent.entityId);
-        const slaEntry = collectActorSpellLikeAbilities(dndData, sys).find((e) => e.spellId === parsedSla.spellId);
-        if (!slaEntry) {
-          return {
-            allowed: false,
-            headText: 'Unavailable',
-            reason: `${spellDef.name} is not an active Spell-Like Ability on this actor.`
-          };
-        }
-        const poolComp = getComponent(state, intent.entityId, ComponentType.ResourcePool) as
-          ResourcePoolComponent | undefined;
-        const poolId = `${DND35E_SLA_KEY.PoolPrefix}${spellDef.id}`;
-        const remaining = poolComp?.pools[poolId]?.current ?? slaEntry.usesPerDay;
-        if (remaining <= 0) {
-          return {
-            allowed: false,
-            headText: '0 Uses',
-            reason: `${spellDef.name} (SLA): No daily uses remaining.`
-          };
-        }
-        const slaCl = resolveSlaCasterLevel(slaEntry, dndData);
-        const metaCheck = validateMetaSlaApplication(
-          dndData,
-          spellDef,
-          slaCl,
-          parsedSla.metaFeatIds,
-          sys,
-          getSlaCalendarDay(state)
-        );
-        if (!metaCheck.valid) {
-          return {
-            allowed: false,
-            headText: metaCheck.shortLabel ?? 'Invalid Meta-SLA',
-            reason: metaCheck.reason ?? `Cannot apply Meta-SLA feats to ${spellDef.name}.`
-          };
-        }
-        const actionCost = normalizeSpellCastingTimeToActionCost(metaCheck.actionOverride ?? spellDef.castingTime);
-        const res = consumeActionCostFromBudget(budget, actionCost);
-        return res.allowed
-          ? { allowed: true }
-          : {
-              allowed: false,
-              headText: res.shortLabel,
-              reason: `${spellDef.name} (SLA): Required ${actionCost} action is unavailable.`
-            };
-      }
-      const parsedPsionic = parsePsionicEffectId(intent.effectId);
-      if (parsedPsionic) {
-        const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[parsedPsionic.powerId];
-        if (!powerDef) {
-          return {
-            allowed: false,
-            headText: 'Unknown Power',
-            reason: `Unknown psionic power "${parsedPsionic.powerId}".`
-          };
-        }
-        const dndData = getDnD35EntityData(state, intent.entityId);
-        const isPla = parsedPsionic.mode === 'pla';
-        const scaled = resolvePsionicPowerScale(dndData, powerDef, {
-          isPsiLikeAbility: isPla,
-          ...(parsedPsionic.explicitAugmentPp !== undefined
-            ? { requestedAugmentPp: parsedPsionic.explicitAugmentPp }
-            : {})
-        });
-        if (scaled.exceedsManifesterCap) {
-          return {
-            allowed: false,
-            headText: 'Exceeds ML Cap',
-            reason: `${powerDef.name}: Total expenditure (${powerDef.basePpCost + (parsedPsionic.explicitAugmentPp ?? 0)} PP) exceeds Manifester Level cap (${scaled.manifesterLevel}).`
-          };
-        }
-        const poolComp = getComponent(state, intent.entityId, ComponentType.ResourcePool) as
-          ResourcePoolComponent | undefined;
-        const poolId = isPla
-          ? `${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${powerDef.id}`
-          : DND35E_PSIONICS_KEY.PowerPointsPoolId;
-        const chargeCost = isPla ? 1 : scaled.ppSpentFromPool;
-        const currentPool = poolComp?.pools[poolId]?.current ?? 0;
-        if (currentPool < chargeCost) {
-          return {
-            allowed: false,
-            headText: isPla ? '0 Uses' : 'No Power Points',
-            reason: isPla
-              ? `${powerDef.name}: No daily Psi-Like Ability uses remaining.`
-              : `${powerDef.name}: Insufficient Power Points (requires ${chargeCost} PP, have ${currentPool}).`
-          };
-        }
-        const res = consumeActionCostFromBudget(budget, powerDef.manifestingTime);
-        return res.allowed
-          ? { allowed: true }
-          : {
-              allowed: false,
-              headText: res.shortLabel,
-              reason: `${powerDef.name}: Required ${powerDef.manifestingTime} action is unavailable.`
-            };
-      }
-      if (intent.effectId.startsWith(DND35E_MANEUVER_KEY.EffectPrefixManeuver)) {
-        const mId = intent.effectId.slice(DND35E_MANEUVER_KEY.EffectPrefixManeuver.length);
-        const mDef = getDnD35SystemContent(state.campaign)?.maneuvers?.[mId];
-        if (!mDef) return { allowed: true };
-        const res = consumeActionCostFromBudget(budget, mDef.actionCost);
-        return res.allowed
-          ? { allowed: true }
-          : {
-              allowed: false,
-              headText: res.shortLabel,
-              reason: `Cannot initiate ${mDef.name}: requires a ${mDef.actionCost} action.`
-            };
-      }
-      if (intent.effectId === 'harrier_harry') {
-        const res = consumeActionCostFromBudget(budget, 'swift');
-        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-      }
-      if (intent.effectId === 'channel_spell' || intent.effectId.startsWith('channel_spell:')) {
-        const res = consumeActionCostFromBudget(budget, 'move');
-        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-      }
-      if (intent.effectId.startsWith(DND35E_SPELL_KEY.EffectPrefixSpellAbility)) {
-        const rest = intent.effectId.slice(DND35E_SPELL_KEY.EffectPrefixSpellAbility.length);
-        const sep = rest.indexOf(':');
-        if (sep <= 0 || sep >= rest.length - 1) {
-          return { allowed: false, headText: 'Cannot Use', reason: 'Invalid spell ability identifier.' };
-        }
-        const spellId = rest.slice(0, sep);
-        const abilityId = rest.slice(sep + 1);
-        const statusComp = getComponent(state, intent.entityId, ComponentType.StatusEffects) as
-          StatusEffectsComponent | undefined;
-        const entry = findActiveSpellAbilityEntry(
-          statusComp,
-          getDnD35SystemContent(state.campaign) ?? undefined,
-          spellId,
-          abilityId
-        );
-        if (!entry?.ability.rangedTouchRay) {
-          return {
-            allowed: false,
-            headText: 'Cannot Use',
-            reason: 'Active spell ray ability is no longer available.'
-          };
-        }
-        const res = consumeActionCostFromBudget(budget, entry.ability.actionCost);
-        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-      }
-      const poolId = intent.effectId.startsWith(CONSOLE_EFFECT_ID_PREFIX.Pool)
-        ? intent.effectId.slice(CONSOLE_EFFECT_ID_PREFIX.Pool.length)
-        : undefined;
-      const poolComp = poolId
-        ? (getComponent(state, intent.entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined)
-        : undefined;
-      const actionCost = poolId
-        ? resolveEffectivePoolActionCost(
+      const stdRes = consumeStandardActionFromBudget(budget);
+      return stdRes.allowed
+        ? { allowed: true }
+        : { allowed: false, headText: stdRes.shortLabel, reason: stdRes.reason };
+    }
+    case IntentType.MeleeAttack:
+    case IntentType.FireAimed: {
+      if (state.targetingMode?.active && state.targetingMode.context) {
+        const targetHandler = findDnD35eAbilityHandlerByTargetingVerb(state.targetingMode.context.verb);
+        if (targetHandler?.resolveTargetedActionCost) {
+          const targetCost = targetHandler.resolveTargetedActionCost(
             state,
             intent.entityId,
-            poolId,
-            poolComp?.pools[poolId],
-            getDnD35SystemContent(state.campaign)
-          ).actionCost
-        : intent.effectId.startsWith('shapeshift')
-          ? 'swift'
-          : 'standard';
-      if (actionCost === 'full_round') {
-        const canFullRound =
-          budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
-        return canFullRound
-          ? { allowed: true }
-          : {
+            state.targetingMode.context
+          );
+          if (!targetCost.allowed) {
+            return {
               allowed: false,
-              headText: 'No Full-Round Action',
-              reason: 'Requires a Full-Round action (both Standard and Move actions available and 0 ft moved).'
+              ...(targetCost.headText !== undefined ? { headText: targetCost.headText } : {}),
+              ...(targetCost.reason !== undefined ? { reason: targetCost.reason } : {})
             };
-      }
-      if (
-        actionCost === 'standard' &&
-        state.targetingMode?.active &&
-        (state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
-          state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbActivatePla) &&
-        state.targetingMode.context.spellId
-      ) {
-        const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[state.targetingMode.context.spellId];
-        const pRes = consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard');
-        return pRes.allowed ? { allowed: true } : { allowed: false, headText: pRes.shortLabel, reason: pRes.reason };
-      }
-      const res = consumeActionCostFromBudget(budget, actionCost);
-      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-    }
-    case IntentType.MeleeAttack: {
-      if (
-        state.targetingMode?.active &&
-        state.targetingMode.context?.verb === DND35E_SLA_KEY.VerbActivateSla &&
-        state.targetingMode.context.spellId
-      ) {
-        const sys = getDnD35SystemContent(state.campaign) ?? undefined;
-        const spellDef = sys?.spells?.[state.targetingMode.context.spellId];
-        const dndData = getDnD35EntityData(state, intent.entityId);
-        const slaEntry = collectActorSpellLikeAbilities(dndData, sys).find(
-          (e) => e.spellId === state.targetingMode?.context?.spellId
-        );
-        const slaCl = slaEntry ? resolveSlaCasterLevel(slaEntry, dndData) : 1;
-        const metaCheck = spellDef
-          ? validateMetaSlaApplication(
-              dndData,
-              spellDef,
-              slaCl,
-              state.targetingMode.context.metamagicFeatIds ?? [],
-              sys,
-              getSlaCalendarDay(state)
-            )
-          : undefined;
-        const sRes = consumeActionCostFromBudget(
-          budget,
-          normalizeSpellCastingTimeToActionCost(metaCheck?.actionOverride ?? spellDef?.castingTime)
-        );
-        return sRes.allowed ? { allowed: true } : { allowed: false, headText: sRes.shortLabel, reason: sRes.reason };
-      }
-      if (
-        state.targetingMode?.active &&
-        (state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
-          state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbActivatePla) &&
-        state.targetingMode.context.spellId
-      ) {
-        const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[state.targetingMode.context.spellId];
-        const pRes = consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard');
-        return pRes.allowed ? { allowed: true } : { allowed: false, headText: pRes.shortLabel, reason: pRes.reason };
+          }
+          const costRes = consumeActionCostFromBudget(budget, targetCost.actionCost);
+          return costRes.allowed
+            ? { allowed: true }
+            : {
+                allowed: false,
+                headText: targetCost.headText ?? costRes.shortLabel,
+                reason: targetCost.reason ?? costRes.reason
+              };
+        }
       }
       const res = consumeStandardActionFromBudget(budget);
       return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
@@ -1098,97 +526,24 @@ export function evaluateDnD35eActorIntentAffordability(
                 '[Charge] Charge requires a Full-Round action (both Standard and Move actions available and 0 ft moved).'
             };
       }
-      if (
-        state.targetingMode?.active &&
-        (state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
-          state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbActivatePla) &&
-        state.targetingMode.context.spellId
-      ) {
-        const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[state.targetingMode.context.spellId];
-        const pRes = consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard');
-        return pRes.allowed ? { allowed: true } : { allowed: false, headText: pRes.shortLabel, reason: pRes.reason };
-      }
-      const res = consumeStandardActionFromBudget(budget);
-      return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-    }
-    case IntentType.FireAimed: {
-      if (
-        state.targetingMode?.active &&
-        (state.targetingMode.context?.verb === DND35E_REACTION_KEY.VerbImmediateEvadeTeleport ||
-          state.targetingMode.context?.verb === 'order_harry')
-      ) {
-        const res = consumeActionCostFromBudget(budget, 'swift');
-        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-      }
-      if (state.targetingMode?.active && state.targetingMode.context?.verb === 'channel_spell') {
-        const res = consumeActionCostFromBudget(budget, 'move');
-        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-      }
-      if (state.targetingMode?.active && state.targetingMode.context?.verb === 'charge') {
-        const canCharge =
-          budget.standardRemaining >= 1 && budget.moveRemaining >= 1 && budget.distanceMovedThisRoundFt === 0;
-        return canCharge
-          ? { allowed: true }
-          : {
-              allowed: false,
-              headText: 'No Full-Round Action',
-              reason:
-                '[Charge] Charge requires a Full-Round action (both Standard and Move actions available and 0 ft moved).'
-            };
-      }
-      if (state.targetingMode?.active && state.targetingMode.context?.verb === 'initiate_maneuver') {
-        const mId = state.targetingMode.context.convertedSpellId;
-        const mDef = mId ? getDnD35SystemContent(state.campaign)?.maneuvers?.[mId] : undefined;
-        const mCost = mDef?.actionCost ?? 'standard';
-        const res = consumeActionCostFromBudget(budget, mCost);
-        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
-      }
-      if (
-        state.targetingMode?.active &&
-        state.targetingMode.context?.verb === DND35E_INCARNUM_KEY.VerbSoulmeldTeleport &&
-        state.targetingMode.context.spellId
-      ) {
-        const meldDef = getDnD35SystemContent(state.campaign)?.soulmelds?.[state.targetingMode.context.spellId];
-        const pointComp = getComponent(state, intent.entityId, ComponentType.PointAllocation) as
-          PointAllocationComponent | undefined;
-        const resolvedTp = meldDef
-          ? resolveSoulmeldTeleportProfile(getDnD35EntityData(state, intent.entityId), pointComp, meldDef)
-          : undefined;
-        if (!resolvedTp) {
-          return {
-            allowed: false,
-            headText: 'Cannot Activate',
-            reason: 'Soulmeld teleportation profile is not active.'
-          };
+      if (state.targetingMode?.active && state.targetingMode.context) {
+        const targetHandler = findDnD35eAbilityHandlerByTargetingVerb(state.targetingMode.context.verb);
+        if (targetHandler?.resolveTargetedActionCost) {
+          const targetCost = targetHandler.resolveTargetedActionCost(
+            state,
+            intent.entityId,
+            state.targetingMode.context
+          );
+          const costRes = consumeActionCostFromBudget(budget, targetCost.actionCost);
+          return costRes.allowed
+            ? { allowed: true }
+            : { allowed: false, headText: costRes.shortLabel, reason: costRes.reason };
         }
-        const res = consumeActionCostFromBudget(budget, resolvedTp.actionCost);
-        return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
-      if (
-        state.targetingMode?.active &&
-        (state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
-          state.targetingMode.context?.verb === DND35E_PSIONICS_KEY.VerbActivatePla) &&
-        state.targetingMode.context.spellId
-      ) {
-        const powerDef = getDnD35SystemContent(state.campaign)?.psionicPowers?.[state.targetingMode.context.spellId];
-        const pRes = consumeActionCostFromBudget(budget, powerDef?.manifestingTime ?? 'standard');
-        return pRes.allowed ? { allowed: true } : { allowed: false, headText: pRes.shortLabel, reason: pRes.reason };
-      }
-      if (
-        state.targetingMode?.active &&
-        state.targetingMode.context?.verb === DND35E_SPELL_KEY.VerbSpellRayAttack &&
-        state.targetingMode.context.spellId &&
-        state.targetingMode.context.slotId
-      ) {
-        const statusComp = getComponent(state, intent.entityId, ComponentType.StatusEffects) as
-          StatusEffectsComponent | undefined;
-        const entry = findActiveSpellAbilityEntry(
-          statusComp,
-          getDnD35SystemContent(state.campaign) ?? undefined,
-          state.targetingMode.context.spellId,
-          state.targetingMode.context.slotId
-        );
-        const res = consumeActionCostFromBudget(budget, entry?.ability.actionCost ?? 'standard');
+      if (intent.verb === 'search' || intent.verb === 'spot' || intent.verb === 'listen') {
+        const defaultSkillCost = intent.verb === 'search' ? 'standard' : 'move';
+        const costRes = resolveActiveSkillActionCost(state, intent.entityId, intent.verb, defaultSkillCost);
+        const res = consumeActionCostFromBudget(budget, costRes.actionCost);
         return res.allowed ? { allowed: true } : { allowed: false, headText: res.shortLabel, reason: res.reason };
       }
       const res = consumeStandardActionFromBudget(budget);

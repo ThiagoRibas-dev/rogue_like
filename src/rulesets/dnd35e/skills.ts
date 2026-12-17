@@ -43,20 +43,13 @@ export function getBardicKnackFloor(dndData: {
   readonly activeClassFeatures?: ReadonlyArray<string> | undefined;
   readonly feats?: ReadonlyArray<string> | undefined;
   readonly scalingPools?: Readonly<Record<string, number>> | undefined;
+  readonly selfTags?: ReadonlyArray<string> | undefined;
 }): number | undefined {
   const poolLevel = dndData.scalingPools?.['bardic_knack_level'] ?? 0;
-  const hasKnack =
-    poolLevel > 0 ||
-    (dndData.activeClassFeatures ?? []).includes('bardic_knack') ||
-    (dndData.feats ?? []).includes('bardic_knack');
-  if (!hasKnack) return undefined;
-
   if (poolLevel > 0) {
     return Math.max(1, Math.floor(poolLevel / 2));
   }
-  const bardTrack = (dndData.tracks ?? []).find((t) => t.trackId === 'bard');
-  const bardLevel = bardTrack ? bardTrack.levels : (dndData.tracks ?? []).reduce((sum, t) => sum + t.levels, 0);
-  return Math.max(1, Math.floor(bardLevel / 2));
+  return undefined;
 }
 
 /**
@@ -94,7 +87,10 @@ export function resolveSkillCheck(params: SkillCheckParams): SkillCheckResult {
 
   const takeMode = params.takeMode ?? 'roll';
   if (takeMode === 'take10') {
-    if (params.isThreatenedOrDistracted === true || params.definition.take10Allowed === false) {
+    if (
+      (params.isThreatenedOrDistracted === true && params.allowTake10UnderStress !== true) ||
+      params.definition.take10Allowed === false
+    ) {
       return {
         allowed: false,
         blockedReason: 'take_10_prohibited',
@@ -141,7 +137,13 @@ export function resolveSkillCheck(params: SkillCheckParams): SkillCheckResult {
   let naturalRoll: number;
   let durationMultiplier = 1;
   if (takeMode === 'take10') {
-    naturalRoll = TAKE_10_VALUE;
+    const take10Delta = params.modifiers
+      ? resolveTypedModifiers(
+          params.modifiers.filter((m) => m.targetStat === 'take10_base_value'),
+          params.context
+        )
+      : 0;
+    naturalRoll = TAKE_10_VALUE + take10Delta;
   } else if (takeMode === 'take20') {
     naturalRoll = TAKE_20_VALUE;
     durationMultiplier = TAKE_20_DURATION_MULTIPLIER;

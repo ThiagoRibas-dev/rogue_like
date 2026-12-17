@@ -167,23 +167,14 @@ export function computeFirstLevelFeatSlotBudget(
           poolType: detail.bonusFeatSlotCategory,
           label: detail.name ?? `Bonus Feat (${fId})`
         });
-      } else if (fId.startsWith('fighter_bonus_feat')) {
-        fighterBonusSlots = 1;
+      } else if (detail?.bonusFeatPool && detail.bonusFeatPool.length > 0) {
         slots.push({
           slotIndex: slotIndex++,
-          poolType: 'fighter_bonus',
-          label: 'Fighter Bonus Feat'
+          poolType: 'monk_bonus',
+          label: detail.name ?? `Bonus Feat (${fId})`,
+          allowedFeatIds: detail.bonusFeatPool,
+          ignorePrerequisites: true
         });
-      } else {
-        if (detail?.bonusFeatPool && detail.bonusFeatPool.length > 0) {
-          slots.push({
-            slotIndex: slotIndex++,
-            poolType: 'monk_bonus',
-            label: detail.name ?? `Bonus Feat (${fId})`,
-            allowedFeatIds: detail.bonusFeatPool,
-            ignorePrerequisites: true
-          });
-        }
       }
     }
   }
@@ -227,6 +218,7 @@ export interface LevelUpFeatSlotOptions {
   readonly suppressedIds?: ReadonlyArray<string> | undefined;
   readonly appliedTemplateIds?: ReadonlyArray<string> | undefined;
   readonly templateRegistry?: Readonly<Record<string, DnD35Template>> | undefined;
+  readonly shadowcasterPathBonusFeatDelta?: number | undefined;
 }
 
 /**
@@ -369,18 +361,6 @@ export function computeLevelUpFeatSlots(
         poolType: detail.bonusFeatSlotCategory,
         label: detail.name ?? `Bonus Feat (${classDef.name} ${nextClassLevel})`
       });
-    } else if (fId.startsWith('fighter_bonus_feat') || fId === 'ek_bonus_fighter_feat') {
-      slots.push({
-        slotIndex: slotIndex++,
-        poolType: 'fighter_bonus',
-        label: `Fighter Bonus Feat (${classDef.name} ${nextClassLevel})`
-      });
-    } else if (fId.startsWith('wizard_bonus_feat')) {
-      slots.push({
-        slotIndex: slotIndex++,
-        poolType: 'wizard_bonus',
-        label: 'Wizard Bonus Feat (Metamagic / Item Creation)'
-      });
     } else if (detail?.bonusFeatPool && detail.bonusFeatPool.length > 0) {
       slots.push({
         slotIndex: slotIndex++,
@@ -400,6 +380,16 @@ export function computeLevelUpFeatSlots(
           label: `${detail.name} Bonus Feat (${t + 1})`
         });
       }
+    }
+  }
+
+  if ((options?.shadowcasterPathBonusFeatDelta ?? 0) > 0) {
+    for (let i = 0; i < (options?.shadowcasterPathBonusFeatDelta ?? 0); i++) {
+      slots.push({
+        slotIndex: slotIndex++,
+        poolType: 'general',
+        label: `Shadowcaster Path Bonus Feat (${i + 1})`
+      });
     }
   }
 

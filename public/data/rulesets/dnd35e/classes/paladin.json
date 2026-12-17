@@ -17,6 +17,7 @@
       "sense_motive"
     ],
     "castingMode": "prepared",
+    "casterLevelFormula": "half_from_4",
     "castingTradition": "divine",
     "spellAcquisitionMode": "prayerbook_full_list",
     "castingKeyAbility": "wis",
@@ -103,6 +104,27 @@
           "poolId": "smite_evil",
           "maxBase": 1,
           "refreshCycle": "rest_8h"
+        },
+        "smiteProfile": {
+          "smiteId": "smite_evil",
+          "name": "Smite Evil",
+          "armedStatusId": "pool_smite_evil_active",
+          "poolId": "smite_evil",
+          "alternatePoolCost": 1,
+          "actionCost": "free",
+          "targetCondition": {
+            "targetTagsAny": [
+              "alignment:evil"
+            ]
+          },
+          "attackAbility": "cha",
+          "damageScalingSource": "scaling_pool",
+          "damageScalingId": "smite_evil_damage_level",
+          "chargeMultiplierTag": "trait:charging_smite",
+          "chargeDamageMultiplier": 3,
+          "refundOnMissOrInvalidCharge": false,
+          "doubleBonusDamageOnNat20WithoutConfirm": false,
+          "rerollIncorporealMissChance": false
         }
       },
       "divine_grace": {

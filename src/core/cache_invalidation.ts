@@ -4,7 +4,6 @@
  * (exposure index, cross-area caches), and flags active FOV for recomputation.
  */
 
-import { clearFlowFieldCache } from '../ai/flow_field.ts';
 import { notifyMapInvalidationListeners } from '../map/map_invalidation.ts';
 import { clearRegionGraphCache } from '../map/region_graph.ts';
 import type { GameState } from '../types/game-state.types.ts';
@@ -29,7 +28,6 @@ export function registerDerivedWorldCacheClearer(clearer: ExposureCacheClearer):
  */
 export function invalidateDerivedWorldCaches(state: GameState, areaId?: string): GameState {
   clearRegionGraphCache();
-  clearFlowFieldCache();
   for (const clearer of additionalDerivedCacheClearers) {
     clearer(areaId);
   }

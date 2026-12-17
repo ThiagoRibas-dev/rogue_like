@@ -325,6 +325,41 @@
       "epic": true,
       "description": "Hang alongside your mount for cover while still attacking and casting spells without penalty.",
       "setsMountCoverMode": "attack_from_cover"
+    },
+    "unseat_opponent": {
+      "id": "unseat_opponent",
+      "name": "Unseat Opponent",
+      "dc": 10,
+      "actionCost": "standard",
+      "description": "Attempt to knock an opponent out of their saddle (DC 10 + opponent's Ride modifier)."
+    },
+    "swim_while_mounted_calm": {
+      "id": "swim_while_mounted_calm",
+      "name": "Swim While Mounted (Calm Water)",
+      "dc": 10,
+      "actionCost": "move",
+      "description": "Direct your mount while swimming through calm water (failure halves swim speed and applies -5 Swim; fail by 5+ unseats rider)."
+    },
+    "swim_while_mounted_rough": {
+      "id": "swim_while_mounted_rough",
+      "name": "Swim While Mounted (Rough Water)",
+      "dc": 15,
+      "actionCost": "move",
+      "description": "Direct your mount while swimming through rough or underwater currents (failure halves swim speed and applies -5 Swim; fail by 5+ unseats rider)."
+    },
+    "swim_while_mounted_stormy": {
+      "id": "swim_while_mounted_stormy",
+      "name": "Swim While Mounted (Stormy Water)",
+      "dc": 20,
+      "actionCost": "move",
+      "description": "Direct your mount while swimming through stormy water (failure halves swim speed and applies -5 Swim; fail by 5+ unseats rider)."
+    },
+    "enter_water_on_land_mount": {
+      "id": "enter_water_on_land_mount",
+      "name": "Enter Water on Land Mount",
+      "dc": 15,
+      "actionCost": "move",
+      "description": "Coax a land mount into deep water (failure causes the mount to refuse; fail by 5+ throws the rider)."
     }
   },
   "rules": [

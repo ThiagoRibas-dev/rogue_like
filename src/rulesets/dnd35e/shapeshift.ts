@@ -13,7 +13,7 @@ import {
   type TacticalDoctrineComponent
 } from '../../types/components.types.ts';
 import { EngineMode, type EntityId, type GameState } from '../../types/game-state.types.ts';
-import { createRoundActionBudget } from './action_economy.ts';
+import { hydrateEntityRoundActionBudget } from './cartridge/action_budget_hydration.ts';
 import { syncDnD35eActorSpatialFootprint } from './spatial/footprint_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from './srd_registry.ts';
 import type { DnD35EntityData, StatModifier } from './types/dnd35e.types.ts';
@@ -200,16 +200,7 @@ export function executeDruidShapeshift(
 
   let nextBudget = dndData.actionBudget;
   if (state.engineMode === EngineMode.TurnBased || nextBudget !== undefined) {
-    const dexMod = Math.floor(((dndData.abilityScores?.dex?.base ?? 10) - 10) / 2);
-    const activeBudget =
-      nextBudget ??
-      createRoundActionBudget({
-        dexModifier: dexMod,
-        hasCombatReflexes: dndData.feats?.includes('combat_reflexes') ?? false,
-        isFlatFooted: dndData.conditions?.includes('flat_footed') ?? false,
-        singleActionOnly: dndData.singleActionsOnly === true || (dndData.conditions?.includes('staggered') ?? false),
-        isNauseated: dndData.conditions?.includes('nauseated') ?? false
-      });
+    const activeBudget = nextBudget ?? hydrateEntityRoundActionBudget(state, actorId);
     if (activeBudget.swiftRemaining < 1) {
       return {
         state: addMessage(state, 'No Swift Action remaining this round to Shapeshift.', MessageLogCategory.System),

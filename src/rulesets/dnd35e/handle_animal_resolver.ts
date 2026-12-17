@@ -65,14 +65,6 @@ function resolveEffectiveAnimalCompanionLevelForLeader(leaderDnd: DnD35EntityDat
   if (poolLevel !== undefined && poolLevel > 0) {
     return poolLevel;
   }
-  let druidLevels = 0;
-  let rangerLevels = 0;
-  for (const track of leaderDnd.tracks) {
-    if (track.trackId === 'druid') druidLevels += track.levels;
-    if (track.trackId === 'ranger') rangerLevels += track.levels;
-  }
-  const effectiveFromTracks = druidLevels + (rangerLevels >= 4 ? Math.floor(rangerLevels / 2) : 0);
-  if (effectiveFromTracks > 0) return effectiveFromTracks;
   return leaderDnd.animalCompanionId ? 1 : 0;
 }
 
@@ -820,10 +812,9 @@ export function resolveWildEmpathyCheck(
     };
   }
 
-  const wildEmpathyClassLevels = leaderDnd.tracks
-    .filter((t) => t.trackId === 'druid' || t.trackId === 'ranger' || t.trackId === 'beastmaster')
-    .reduce((sum, t) => sum + t.levels, 0);
-  const effectiveLevel = Math.max(1, wildEmpathyClassLevels || (leaderDnd.scalingPools?.['wild_empathy_level'] ?? 1));
+  const wildEmpathyPool =
+    leaderDnd.scalingPools?.['wild_empathy_effective_level'] ?? leaderDnd.scalingPools?.['wild_empathy_level'];
+  const effectiveLevel = Math.max(1, wildEmpathyPool ?? 1);
   const chaMod = leaderDag?.dagResult.effectiveAbilityModifiers.cha ?? 0;
   const handleAnimalRanks = leaderDnd.skillRanks['handle_animal'] ?? 0;
   const synergyBonus = handleAnimalRanks >= 5 ? 2 : 0;

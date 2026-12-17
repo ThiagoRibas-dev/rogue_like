@@ -28,11 +28,8 @@ import {
   rebuildActorStateFromLevelHistory,
   syncActorResourcePoolsComponent
 } from '../level_ledger.ts';
-import {
-  aggregateProgressionChassis,
-  buildHitDieTrackFromClass,
-  collectClassFeaturesUpToLevel
-} from '../progression.ts';
+import { aggregateProgressionChassis, buildHitDieTrackFromClass } from '../progression.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { applyRaceToActorChassis } from '../races.ts';
 import { applyCreatureTemplate } from '../templates.ts';
 import { syncActorIncarnumState } from '../magic/incarnum.ts';
@@ -95,6 +92,7 @@ export function applyCharacterCreationToPlayer(
 
   const withBaseAbilities: DnD35EntityData = {
     ...currentData,
+    ...(draft.affiliations !== undefined ? { affiliations: draft.affiliations } : {}),
     abilityScores: rawBaseScores,
     naturalArmorBonus: 0,
     tracks: [],
@@ -143,8 +141,7 @@ export function applyCharacterCreationToPlayer(
 
   const equipPkg =
     STARTING_EQUIPMENT_PACKAGES.find((p) => p.id === draft.equipmentPackageId) ?? STARTING_EQUIPMENT_PACKAGES[0]!;
-  const activeFeatures = collectClassFeaturesUpToLevel(classDef, 1, draft.selectedAcfs);
-  const hasPounce = activeFeatures.includes('pounce') || withRace.hasPounce === true;
+  const hasPounce = activeTags.includes(DND35E_TRAIT_TAG.Pounce) || withRace.hasPounce === true;
   const grantedFeats = collectActiveGrantedAndVirtualFeats(
     nextTracks,
     draft.selectedAcfs,
@@ -218,6 +215,13 @@ export function applyCharacterCreationToPlayer(
   const effectiveFavoredWeaponId = draft.deityFavoredWeaponId ?? selectedDeity?.favoredWeaponId;
 
   const initialHistory: DnD35CharacterLevelRecord[] = [];
+  const initialDomainGrantSources: Record<string, string> = {};
+  for (const domId of draft.domains) {
+    initialDomainGrantSources[domId] = `class:${classDef.id}`;
+  }
+  const initialFavoredEnemySources: Record<string, string> =
+    draft.favoredEnemyType !== undefined ? { [draft.favoredEnemyType]: `class:${classDef.id}` } : {};
+
   if (isRacialHd) {
     const totalInitRhd = Math.max(1, existingRhdCount);
     for (let hdIdx = 1; hdIdx <= totalInitRhd; hdIdx++) {
@@ -265,7 +269,13 @@ export function applyCharacterCreationToPlayer(
       ...(validReadiedManeuvers.length > 0 ? { readiedManeuvers: validReadiedManeuvers } : {}),
       ...(effectiveFavoredWeaponId !== undefined ? { deityFavoredWeaponId: effectiveFavoredWeaponId } : {}),
       ...(draft.combatStyle !== undefined ? { combatStyle: draft.combatStyle } : {}),
-      ...(draft.favoredEnemyType !== undefined ? { favoredEnemyAdded: draft.favoredEnemyType } : {}),
+      ...(draft.favoredEnemyType !== undefined
+        ? {
+            favoredEnemyAdded: draft.favoredEnemyType,
+            favoredEnemyGrantSources: initialFavoredEnemySources
+          }
+        : {}),
+      ...(draft.domains.length > 0 ? { domainGrantSources: initialDomainGrantSources } : {}),
       ...(draft.familiarId !== undefined ? { familiarId: draft.familiarId } : {}),
       ...(draft.animalCompanionId !== undefined ? { animalCompanionId: draft.animalCompanionId } : {})
     });
@@ -280,6 +290,8 @@ export function applyCharacterCreationToPlayer(
     selectedAcfs: draft.selectedAcfs,
     baseDomains: draft.domains,
     domains: draft.domains,
+    ...(draft.domains.length > 0 ? { domainGrantSources: initialDomainGrantSources } : {}),
+    ...(draft.favoredEnemyType !== undefined ? { favoredEnemyGrantSources: initialFavoredEnemySources } : {}),
     ...(rawDeityId && rawDeityId.length > 0 ? { deityId: rawDeityId } : {}),
     ...(effectiveFavoredWeaponId !== undefined ? { deityFavoredWeaponId: effectiveFavoredWeaponId } : {}),
     ...(draft.familiarId !== undefined ? { familiarId: draft.familiarId } : {}),
@@ -314,6 +326,9 @@ export function applyCharacterCreationToPlayer(
     feats: mergedFeats,
     knownSpells: draft.knownSpells,
     preparedSpells: draft.knownSpells,
+    ...(draft.selectedShadowMysteries && draft.selectedShadowMysteries.length > 0
+      ? { knownShadowMysteriesByClass: { [classDef.id]: [...draft.selectedShadowMysteries] } }
+      : {}),
     weaponDice: draft.equipmentMode === 'custom' ? '1d3' : equipPkg.weaponDice,
     weaponDamageType: draft.equipmentMode === 'custom' ? 'bludgeoning' : equipPkg.weaponDamageType,
     armorBonus: draft.equipmentMode === 'custom' ? 0 : equipPkg.armorBonus,

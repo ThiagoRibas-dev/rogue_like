@@ -147,7 +147,11 @@ export function reconcilePreparedSlots(
     if (!spellsRegistry) return spellLevel === 0 ? legacyPool.shift() : undefined;
     const idx = legacyPool.findIndex((spId) => {
       const def = spellsRegistry[spId];
-      return (def?.levelByClass?.[book.classId] ?? def?.levelByClass?.['sorcerer_wizard']) === spellLevel;
+      return (
+        (def?.levelByClass?.[book.classId] ??
+          book.expandedSpellLevels?.[spId] ??
+          def?.levelByClass?.['sorcerer_wizard']) === spellLevel
+      );
     });
     return idx === -1 ? undefined : legacyPool.splice(idx, 1)[0];
   };

@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { ContentSourceOriginSchema, DnD35DamageTypeSchema } from './base_system.types.ts';
-import { DnD35DeclarativeModifierSchema } from './effect_system.types.ts';
+import {
+  DnD35DeclarativeModifierSchema,
+  DnD35EffectLifecycleDescriptorSchema,
+  DnD35PlanarTransitDescriptorSchema,
+  DnD35WishLikeDescriptorSchema
+} from './effect_system.types.ts';
 
 /** Canonical XPH Psionic discipline identifiers. */
 export const DnD35PsionicDisciplineSchema = z.enum([
@@ -23,6 +28,7 @@ export const DnD35PsionicAugmentationSchema = z.object({
   durationRoundsPerStep: z.number().int().nonnegative().default(0),
   saveDcBonusPerStep: z.number().int().nonnegative().default(0),
   grantedPrPerStep: z.number().int().nonnegative().default(0),
+  xpCostPerStep: z.number().int().nonnegative().default(0),
   summaryText: z.string().default('')
 });
 export type DnD35PsionicAugmentation = z.infer<typeof DnD35PsionicAugmentationSchema>;
@@ -52,7 +58,7 @@ export const DnD35PsionicPowerDefinitionSchema = z.object({
   level: z.number().int().min(1).max(9),
   basePpCost: z.number().int().positive(),
   manifestingTime: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free']).default('standard'),
-  rangeType: z.enum(['personal', 'touch', 'close', 'medium', 'long', 'fixed_ft']).default('close'),
+  rangeType: z.enum(['personal', 'touch', 'close', 'medium', 'long', 'fixed_ft', 'unlimited']).default('close'),
   rangeFt: z.number().int().nonnegative().optional(),
   areaShape: z.enum(['single', 'cone', 'burst_self']).default('single'),
   areaRadiusFt: z.number().int().positive().optional(),
@@ -80,11 +86,48 @@ export const DnD35PsionicPowerDefinitionSchema = z.object({
   dropHpToNegativeOneOnFailedSave: z.boolean().default(false),
   grantedPrFormulaBase: z.number().int().nonnegative().optional(),
   halvesIncomingMagicOrPsionicDamage: z.boolean().default(false),
+  xpCost: z.number().int().nonnegative().default(0),
+  allowExtraXpSpend: z.boolean().default(false),
+  maxExtraXpSpend: z.number().int().nonnegative().optional(),
+  restoresSpentXp: z.boolean().default(false),
+  effectLifecycle: DnD35EffectLifecycleDescriptorSchema.optional(),
+  planarTransit: DnD35PlanarTransitDescriptorSchema.optional(),
+  wishDescriptor: DnD35WishLikeDescriptorSchema.optional(),
   augmentation: DnD35PsionicAugmentationSchema.optional(),
   immediateReaction: DnD35PsionicImmediateReactionSchema.optional(),
   description: z.string()
 });
 export type DnD35PsionicPowerDefinition = z.infer<typeof DnD35PsionicPowerDefinitionSchema>;
+
+/** Declarative Psionic Focus expenditure rider on Psionic feats (`Gaps 15-16`). */
+export const DnD35PsionicFocusRiderSchema = z.object({
+  trigger: z.enum(['on_manifest_power', 'on_weapon_strike', 'on_charge', 'on_ranged_deflect', 'on_maneuver_recovery']),
+  focusCost: z.number().int().positive().default(1),
+  saveDcBonus: z.number().int().default(0),
+  bonusDamageDice: z.string().optional(),
+  damageType: DnD35DamageTypeSchema.optional(),
+  allowChargeTurn: z.boolean().default(false),
+  deflectRangedAttack: z.boolean().default(false),
+  replacesFeatId: z.string().optional()
+});
+export type DnD35PsionicFocusRider = z.infer<typeof DnD35PsionicFocusRiderSchema>;
+
+/** Declarative Metapsionic feat descriptor (`Gap 21`). */
+export const DnD35MetapsionicDescriptorSchema = z.object({
+  ppFee: z.number().int().nonnegative(),
+  focusCost: z.number().int().nonnegative().default(1),
+  actionOverride: z.enum(['swift']).optional(),
+  damageMultiplier: z.number().positive().optional(),
+  maximizeDice: z.boolean().default(false),
+  extendDurationMultiplier: z.number().positive().optional(),
+  splitRayCount: z.number().int().min(2).optional(),
+  twinResolution: z.boolean().default(false),
+  unconditionalManifest: z.boolean().default(false),
+  negativeEnergyUndeadMode: z.boolean().default(false),
+  transdimensionalBypass: z.boolean().default(false),
+  requiresDiscipline: DnD35PsionicDisciplineSchema.optional()
+});
+export type DnD35MetapsionicDescriptor = z.infer<typeof DnD35MetapsionicDescriptorSchema>;
 
 /** Declarative HD-unlocked Psi-Like Ability grant on a template or race (`plaUnlocksByHd`). */
 export const DnD35PlaUnlockEntrySchema = z.object({

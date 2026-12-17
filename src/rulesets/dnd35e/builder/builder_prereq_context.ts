@@ -5,6 +5,7 @@ import {
   countKnownManeuversByDiscipline
 } from '../combat/initiator.ts';
 import type { PrerequisiteEvalContext } from '../prerequisites.ts';
+import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
 import { evaluateRacialModifiers } from '../races.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { projectDnD35ActorSemanticTags, resolveActorAgeCategoryProjection } from '../semantic_tags.ts';
@@ -137,6 +138,8 @@ export function buildPrerequisiteContextForActor(
       classes: classRegistry,
       ...(sysContent?.feats ? { feats: sysContent.feats } : {})
     }),
+    manifesterLevel: computeActorManifesterLevel(dndData, { classes: classRegistry }),
+    ...(dndData.affiliations !== undefined ? { affiliations: dndData.affiliations } : {}),
     knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(dndData, sysContent?.maneuvers, sysContent?.feats),
     tacticalDeckPolicies: collectActorTacticalDeckPolicies(dndData.tracks, classRegistry),
     effectiveSpellResistance: computeEffectiveSpellResistanceForPrereqs({

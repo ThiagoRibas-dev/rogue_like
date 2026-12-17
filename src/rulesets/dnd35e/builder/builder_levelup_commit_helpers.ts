@@ -1,5 +1,6 @@
 import { validateActorManeuverAndStanceSelections, validateManeuverGrantingFeats } from '../combat/initiator.ts';
 import { isClassProgressionBlocked } from '../combat/invariant_scaling.ts';
+import { canLearnShadowMystery, computeShadowcasterPathBonusFeats } from '../magic/shadow_magic.ts';
 import { evaluatePrerequisiteAST } from '../prerequisites.ts';
 import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { resolveDnD35eRulesetOptions } from '../srd_registry.ts';
@@ -167,6 +168,52 @@ export function validateLevelUpFeatsAndManeuvers(
   choice: LevelUpChoice,
   sysContent: DnD35SystemContent
 ): { readonly valid: true } | { readonly valid: false; readonly errorReason: string } {
+  const baseMysteriesForClass = dndData.knownShadowMysteriesByClass?.[classDef.id] ?? [];
+  let simulatedMysteryDnd: Pick<DnD35EntityData, 'knownShadowMysteriesByClass'> & {
+    readonly tracks: ReadonlyArray<Pick<HitDieTrack, 'trackId' | 'levels'>>;
+  } = {
+    knownShadowMysteriesByClass: dndData.knownShadowMysteriesByClass,
+    tracks: dndData.tracks.some((t) => t.trackId === classDef.id)
+      ? dndData.tracks.map((t) => ({
+          trackId: t.trackId,
+          levels: t.trackId === classDef.id ? nextClassLevel : t.levels
+        }))
+      : [
+          ...dndData.tracks.map((t) => ({ trackId: t.trackId, levels: t.levels })),
+          { trackId: classDef.id, levels: nextClassLevel }
+        ]
+  };
+  if (choice.selectedShadowMysteries && choice.selectedShadowMysteries.length > 0) {
+    const accumMysteries = [...baseMysteriesForClass];
+    for (const mId of choice.selectedShadowMysteries) {
+      const check = canLearnShadowMystery(
+        {
+          ...simulatedMysteryDnd,
+          knownShadowMysteriesByClass: {
+            ...(simulatedMysteryDnd.knownShadowMysteriesByClass ?? {}),
+            [classDef.id]: accumMysteries
+          }
+        },
+        sysContent,
+        mId
+      );
+      if (!check.allowed) {
+        return { valid: false, errorReason: check.reason ?? `Cannot learn shadow mystery "${mId}".` };
+      }
+      accumMysteries.push(mId);
+    }
+    simulatedMysteryDnd = {
+      ...simulatedMysteryDnd,
+      knownShadowMysteriesByClass: {
+        ...(simulatedMysteryDnd.knownShadowMysteriesByClass ?? {}),
+        [classDef.id]: accumMysteries
+      }
+    };
+  }
+  const prevPathFeats = computeShadowcasterPathBonusFeats(dndData, sysContent).bonusFeatsEarned;
+  const nextPathFeats = computeShadowcasterPathBonusFeats(simulatedMysteryDnd, sysContent).bonusFeatsEarned;
+  const shadowcasterPathBonusFeatDelta = Math.max(0, nextPathFeats - prevPathFeats);
+
   const ownedAcq = buildOwnedFeatAcquisitionLevelMap(dndData);
   const allowedFeatSlots = computeLevelUpFeatSlots(
     classDef,
@@ -180,7 +227,8 @@ export function validateLevelUpFeatsAndManeuvers(
       currentSelectedFeats: choice.selectedFeats,
       suppressedIds: dndData.suppressedBundleIds,
       appliedTemplateIds: dndData.appliedTemplateIds,
-      templateRegistry: sysContent.templates
+      templateRegistry: sysContent.templates,
+      shadowcasterPathBonusFeatDelta
     }
   );
   if (choice.selectedFeats.length > allowedFeatSlots.length) {

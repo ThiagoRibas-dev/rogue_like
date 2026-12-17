@@ -243,11 +243,16 @@ export function rollResistancePenetrationCheck(params: {
   readonly penetrationBonus?: number | undefined;
   readonly targetResistance: number;
   readonly forcedRoll?: number | undefined;
+  readonly take10?: boolean | undefined;
 }): { readonly penetrated: boolean; readonly total: number; readonly naturalRoll: number } {
   if (params.targetResistance <= 0) {
     return { penetrated: true, total: 0, naturalRoll: 0 };
   }
   const modifier = params.casterOrManifesterLevel + (params.penetrationBonus ?? 0);
+  if (params.take10 === true && params.forcedRoll === undefined) {
+    const total = 10 + modifier;
+    return { penetrated: total >= params.targetResistance, total, naturalRoll: 10 };
+  }
   const res = rollD20('caster_level_check', modifier, params.forcedRoll);
   return {
     penetrated: res.total >= params.targetResistance,

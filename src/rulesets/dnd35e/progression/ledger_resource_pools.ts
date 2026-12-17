@@ -14,7 +14,13 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
-import { DND35E_POOL_TAG, DND35E_PSIONICS_KEY, DND35E_SLA_KEY } from '../constants/protocol_keys.constants.ts';
+import {
+  DND35E_POOL_TAG,
+  DND35E_PSIONICS_KEY,
+  DND35E_SHADOW_MAGIC_KEY,
+  DND35E_SLA_KEY
+} from '../constants/protocol_keys.constants.ts';
+import { buildShadowMysteryPoolDefinitions } from '../magic/shadow_magic.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import {
   BREATH_WEAPON_POOL_PREFIX,
@@ -55,6 +61,8 @@ export function findActorResourcePoolDescriptor(
     | 'raceId'
     | 'ageCategoryId'
     | 'suppressedBundleIds'
+    | 'classFeatureSelections'
+    | 'rogueSpecialAbilities'
   >,
   poolId: string,
   sysContent?: DnD35SystemContent | null,
@@ -72,7 +80,13 @@ export function findActorResourcePoolDescriptor(
     if (track.levels <= 0) continue;
     const cls = effectiveSys.classes?.[track.trackId];
     if (!cls) continue;
-    const activeFeats = collectClassFeaturesUpToLevel(cls, track.levels, dndData.selectedAcfs ?? []);
+    const activeFeats = Array.from(
+      new Set([
+        ...collectClassFeaturesUpToLevel(cls, track.levels, dndData.selectedAcfs ?? []),
+        ...(dndData.classFeatureSelections ?? []),
+        ...(dndData.rogueSpecialAbilities ?? [])
+      ])
+    );
     for (const detail of Object.values(cls.featureDetails ?? {})) {
       if (detail.resourcePool?.poolId === poolId && activeFeats.includes(detail.id)) {
         return { poolDesc: detail.resourcePool, label: detail.name, owningClassId: cls.id };
@@ -143,6 +157,19 @@ export function findActorResourcePoolDescriptor(
         }
       };
     }
+  }
+  if (poolId === DND35E_PSIONICS_KEY.PsionicFocusPoolId) {
+    return {
+      label: 'Psionic Focus',
+      poolDesc: {
+        poolId: DND35E_PSIONICS_KEY.PsionicFocusPoolId,
+        maxBase: 1,
+        refreshCycle: 'encounter',
+        actionCost: 'full_round',
+        poolTags: [DND35E_PSIONICS_KEY.PoolTagPsionic],
+        poolAction: { kind: 'gain_psionic_focus', concentrationDc: 20 }
+      }
+    };
   }
   if (poolId.startsWith(BREATH_WEAPON_POOL_PREFIX)) {
     const actorBw = findActorBreathWeaponPoolDescriptor(dndData, poolId, effectiveSys, statusComp);
@@ -248,6 +275,19 @@ export function findSystemResourcePoolDescriptor(
         }
       };
     }
+  }
+  if (poolId === DND35E_PSIONICS_KEY.PsionicFocusPoolId) {
+    return {
+      label: 'Psionic Focus',
+      poolDesc: {
+        poolId: DND35E_PSIONICS_KEY.PsionicFocusPoolId,
+        maxBase: 1,
+        refreshCycle: 'encounter',
+        actionCost: 'full_round',
+        poolTags: [DND35E_PSIONICS_KEY.PoolTagPsionic],
+        poolAction: { kind: 'gain_psionic_focus', concentrationDc: 20 }
+      }
+    };
   }
   if (poolId.startsWith(BREATH_WEAPON_POOL_PREFIX)) {
     const modeId = poolId.slice(BREATH_WEAPON_POOL_PREFIX.length);
@@ -409,7 +449,8 @@ export function resolveEffectivePoolActionCost(
           effectiveSys.skills,
           effectiveSys.domains,
           effectiveSys.feats,
-          effectiveSys.conditionEffects
+          effectiveSys.conditionEffects,
+          effectiveSys.maneuvers
         );
       }
       if (!ov.requiredSelfTagsAll.every((t) => cachedSelfTags!.includes(t))) continue;
@@ -507,6 +548,7 @@ function resolvePoolModifierBonus(
     `${poolId}_uses`,
     `${poolId}_per_day`,
     `${poolId}_attempts_per_day`,
+    `resource_pool_max:${poolId}`,
     ...(POOL_MODIFIER_TARGET_ALIASES[poolId] ?? [])
   ]);
   const resolvePreferredTargetPool = (targetStat: string): string | undefined => {
@@ -729,7 +771,13 @@ export function buildActorResourcePoolsComponent(
     const classDef = sysContent.classes[track.trackId];
     if (!classDef) continue;
 
-    const trackFeatures = collectClassFeaturesUpToLevel(classDef, track.levels, dndData.selectedAcfs ?? []);
+    const trackFeatures = Array.from(
+      new Set([
+        ...collectClassFeaturesUpToLevel(classDef, track.levels, dndData.selectedAcfs ?? []),
+        ...(dndData.classFeatureSelections ?? []),
+        ...(dndData.rogueSpecialAbilities ?? [])
+      ])
+    );
     for (const featId of trackFeatures) {
       if (suppressedIds.includes(featId)) continue;
       const detail = classDef.featureDetails[featId];
@@ -947,6 +995,21 @@ export function buildActorResourcePoolsComponent(
     };
   }
 
+  for (const [poolId, shadowPool] of Object.entries(buildShadowMysteryPoolDefinitions(dndData, sysContent))) {
+    const mysteryId = poolId.slice(DND35E_SHADOW_MAGIC_KEY.PoolPrefix.length);
+    const mysteryDef = sysContent.shadowMysteries?.[mysteryId];
+    registerPoolMeta(poolId, [DND35E_SHADOW_MAGIC_KEY.TagShadowcaster]);
+    pools[poolId] = {
+      current: resolvePreservedPoolCurrent(previousPoolComp?.pools[poolId], shadowPool.max),
+      max: shadowPool.max,
+      resetOnRest: shadowPool.resetOnRest,
+      label: mysteryDef?.name ?? mysteryId.replace(/_/g, ' '),
+      refreshCycle: 'rest_8h',
+      actionCost: mysteryDef?.castingTime ?? 'standard',
+      icon: '🌑'
+    };
+  }
+
   const combinedPoolModifiers = [...(dndData.statModifiers ?? []), ...(itemPoolContext?.modifiers ?? [])];
   const orderedForPp = Array.from(new Set([...Object.keys(pools), DND35E_PSIONICS_KEY.PowerPointsPoolId]));
   const ppBonus = resolvePoolModifierBonus(
@@ -992,6 +1055,31 @@ export function buildActorResourcePoolsComponent(
       ...entry,
       max: adjustedMax,
       current: resolvePreservedPoolCurrent(previousPoolComp?.pools[poolId], adjustedMax)
+    };
+  }
+
+  const hasPsionicReserve =
+    pools[DND35E_PSIONICS_KEY.PowerPointsPoolId] !== undefined ||
+    (dndData.psiLikeAbilities?.length ?? 0) > 0 ||
+    (dndData.scalingPools?.[DND35E_PSIONICS_KEY.ManifesterLevelPoolId] ?? 0) > 0 ||
+    (dndData.scalingPools?.[DND35E_PSIONICS_KEY.PowerPointsPoolId] ?? 0) > 0;
+  if (hasPsionicReserve && pools[DND35E_PSIONICS_KEY.PsionicFocusPoolId] === undefined) {
+    const focusCapBonus = resolveTypedModifiers(
+      combinedPoolModifiers.filter((m) => m.targetStat === DND35E_PSIONICS_KEY.PsionicFocusMaxStat),
+      ...(itemPoolContext?.selfTags !== undefined ? [{ selfTags: itemPoolContext.selfTags }] : [])
+    );
+    const maxFocus = 1 + Math.max(0, focusCapBonus);
+    const prevFocus = previousPoolComp?.pools[DND35E_PSIONICS_KEY.PsionicFocusPoolId];
+    registerPoolMeta(DND35E_PSIONICS_KEY.PsionicFocusPoolId, [DND35E_PSIONICS_KEY.PoolTagPsionic]);
+    pools[DND35E_PSIONICS_KEY.PsionicFocusPoolId] = {
+      current: Math.min(prevFocus?.current ?? 0, maxFocus),
+      max: maxFocus,
+      resetOnRest: false,
+      manualRechargeOnly: true,
+      label: 'Psionic Focus',
+      refreshCycle: 'encounter',
+      actionCost: 'full_round',
+      icon: '🔷'
     };
   }
 

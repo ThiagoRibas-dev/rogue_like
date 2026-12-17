@@ -14,71 +14,14 @@ import {
 } from '../../../types/components.types.ts';
 import { EngineMode, type EntityId, type GameState } from '../../../types/game-state.types.ts';
 import { consumeActionCostFromBudget, createRoundActionBudget, grantExtraActionToBudget } from '../action_economy.ts';
-import {
-  getDnD35EntityData,
-  getDnD35ItemDefinition,
-  getDnD35ItemsRegistry,
-  setDnD35EntityData
-} from '../srd_registry.ts';
+import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { StatModifier } from '../types/dnd35e.types.ts';
-import {
-  type DnD35ActivatedAbilityDescriptor,
-  type DnD35ItemDefinition,
-  getDnD35SystemContent
-} from '../types/dnd35e_system.types.ts';
-import { collectItemEnhancementIds, resolveEffectiveItemDefinition } from './item_inheritance.ts';
+import { activateItemSpecialAttacks } from '../combat/breath_weapon_resolver.ts';
+import { resolveItemAbilityDescriptor, type ResolvedItemAbilityMatch } from './item_ability_lookup.ts';
+
+export { resolveItemAbilityDescriptor, type ResolvedItemAbilityMatch };
 
 const DEFAULT_ITEM_OVERLAY_TURNS = 5;
-
-/** Resolved item ability descriptor paired with its optional owning `ResourcePool` config. */
-export interface ResolvedItemAbilityMatch {
-  readonly itemComp: ItemComponent;
-  readonly itemDef: DnD35ItemDefinition;
-  readonly ability: DnD35ActivatedAbilityDescriptor;
-  readonly resourcePool?: NonNullable<DnD35ItemDefinition['effectBundle']>['resourcePool'] | undefined;
-}
-
-/** Looks up an activated ability descriptor and its resource pool on an item or its enhancements. */
-export function resolveItemAbilityDescriptor(
-  state: GameState,
-  itemEntityId: EntityId,
-  abilityId: string
-): ResolvedItemAbilityMatch | undefined {
-  const itemComp = getComponent(state, itemEntityId, ComponentType.Item) as ItemComponent | undefined;
-  const rawDef = itemComp ? getDnD35ItemDefinition(state.campaign, itemComp.itemId) : undefined;
-  if (!itemComp || !rawDef) return undefined;
-  const itemDef = resolveEffectiveItemDefinition(rawDef, getDnD35ItemsRegistry(state.campaign), itemComp);
-
-  if (itemDef.effectBundle) {
-    const found = itemDef.effectBundle.activatedAbilities.find((a) => a.abilityId === abilityId);
-    if (found) {
-      return {
-        itemComp,
-        itemDef,
-        ability: found,
-        ...(itemDef.effectBundle.resourcePool ? { resourcePool: itemDef.effectBundle.resourcePool } : {})
-      };
-    }
-  }
-
-  const enhReg = getDnD35SystemContent(state.campaign)?.itemEnhancements ?? {};
-  const enhIds = collectItemEnhancementIds(itemDef, itemComp);
-  for (const enhId of enhIds) {
-    const bundle = enhReg[enhId]?.effectBundle;
-    if (!bundle) continue;
-    const found = bundle.activatedAbilities.find((a) => a.abilityId === abilityId);
-    if (found) {
-      return {
-        itemComp,
-        itemDef,
-        ability: found,
-        ...(bundle.resourcePool ? { resourcePool: bundle.resourcePool } : {})
-      };
-    }
-  }
-
-  return undefined;
-}
 
 /**
  * Activates a declarative item or enhancement ability (e.g. *Belt of Battle* action grants or *Blurring* armor),
@@ -208,6 +151,10 @@ export function activateEquippedItemAbility(
     };
     const nextOverlays = [...(latestComp.itemOverlays ?? []).filter((o) => o.sourceId !== ability.abilityId), overlay];
     nextState = addComponent(nextState, itemEntityId, { ...latestComp, itemOverlays: nextOverlays });
+  }
+
+  if (match.itemDef.specialAttacks?.some((u) => u.trigger === 'on_activate')) {
+    nextState = activateItemSpecialAttacks(nextState, actorId, itemEntityId, match.itemDef, 'on_activate');
   }
 
   return {

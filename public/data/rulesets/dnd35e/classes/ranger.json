@@ -26,9 +26,11 @@
       "use_rope"
     ],
     "castingMode": "prepared",
+    "casterLevelFormula": "half_from_4",
     "castingTradition": "divine",
     "spellAcquisitionMode": "prayerbook_full_list",
     "castingKeyAbility": "wis",
+    "defaultAnimalCompanionId": "wolf",
     "proficiencies": {
       "weapons": [
         "simple",
@@ -46,6 +48,7 @@
         "id": "favored_enemy_1",
         "name": "Favored Enemy",
         "category": "ex",
+        "grantsChoiceKind": "favored_enemy",
         "description": "+2 bonus on Bluff, Listen, Sense Motive, Spot, Survival, and weapon damage rolls against a chosen creature type (+2 at 5th, 10th, 15th, 20th)."
       },
       "track": {
@@ -61,6 +64,7 @@
         "id": "combat_style",
         "name": "Combat Style (Archery or Two-Weapon)",
         "category": "ex",
+        "grantsChoiceKind": "combat_style",
         "description": "Gain Rapid Shot (Archery) or Two-Weapon Fighting (Two-Weapon) while wearing light or no armor.",
         "activationCondition": {
           "selfTagsNone": [
@@ -173,6 +177,7 @@
         "id": "favored_enemy_2",
         "name": "2nd Favored Enemy",
         "category": "ex",
+        "grantsChoiceKind": "favored_enemy",
         "description": "Select an additional favored enemy type and increase an existing favored enemy bonus by +2."
       },
       "woodland_stride": {
@@ -191,6 +196,7 @@
         "id": "favored_enemy_3",
         "name": "3rd Favored Enemy",
         "category": "ex",
+        "grantsChoiceKind": "favored_enemy",
         "description": "Select an additional favored enemy type and increase an existing favored enemy bonus by +2."
       },
       "camouflage": {
@@ -203,12 +209,14 @@
         "id": "favored_enemy_4",
         "name": "4th Favored Enemy",
         "category": "ex",
+        "grantsChoiceKind": "favored_enemy",
         "description": "Select an additional favored enemy type and increase an existing favored enemy bonus by +2."
       },
       "favored_enemy_5": {
         "id": "favored_enemy_5",
         "name": "5th Favored Enemy",
         "category": "ex",
+        "grantsChoiceKind": "favored_enemy",
         "description": "Select an additional favored enemy type and increase an existing favored enemy bonus by +2."
       }
     },

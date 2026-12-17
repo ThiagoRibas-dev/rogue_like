@@ -179,7 +179,18 @@
         "id": "poison_use",
         "name": "Poison Use",
         "category": "ex",
-        "description": "Trained in the use of poison and never risk accidentally poisoning yourself when applying it to a blade."
+        "description": "Trained in the use of poison and never risk accidentally poisoning yourself when applying it to a blade.",
+        "grantedTags": [
+          "feature:poison_use",
+          "trait:poison_use"
+        ],
+        "ruleOverrides": [
+          {
+            "id": "poison_use_safe",
+            "ruleKey": "safe_poison_application",
+            "value": true
+          }
+        ]
       },
       "fiendish_servant": {
         "id": "fiendish_servant",

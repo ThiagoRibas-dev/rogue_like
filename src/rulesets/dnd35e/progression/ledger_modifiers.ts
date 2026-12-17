@@ -15,6 +15,22 @@ import type {
   DnD35SkillTrickDefinition
 } from '../types/dnd35e_system.types.ts';
 
+function resolveFallbackDomainOwnerRoot(
+  tracks: ReadonlyArray<HitDieTrack>,
+  classRegistry: Readonly<Record<string, DnD35ClassDefinition>>
+): string | undefined {
+  for (const track of tracks) {
+    if (track.levels <= 0) continue;
+    const cls = classRegistry[track.trackId];
+    if (!cls) continue;
+    if ((cls.grantsDomainCount ?? 0) > 0) return `class:${cls.id}`;
+    if (Object.values(cls.featureDetails).some((fd) => fd.grantsBonusDomain !== undefined)) {
+      return `class:${cls.id}`;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Collects all active granted and virtual feats from class features and domain granted power bundles,
  * respecting `suppressedBundleIds` and `activationCondition` tag checks (e.g. Ranger Combat Style in light/no armor).
@@ -27,9 +43,11 @@ export function collectActiveGrantedAndVirtualFeats(
   domainRegistry: Readonly<Record<string, DnD35DomainDefinition>>,
   suppressedBundleIds: ReadonlyArray<string> = [],
   activeSelfTags?: ReadonlyArray<string>,
-  tradedDomainPowers: ReadonlyArray<string> = []
+  tradedDomainPowers: ReadonlyArray<string> = [],
+  domainGrantSources?: Readonly<Record<string, string>>
 ): ReadonlyArray<string> {
   const granted = new Set<string>();
+  const fallbackDomainRoot = resolveFallbackDomainOwnerRoot(tracks, classRegistry);
 
   for (const track of tracks) {
     const classDef = classRegistry[track.trackId];
@@ -52,9 +70,11 @@ export function collectActiveGrantedAndVirtualFeats(
     if (!domainDef) continue;
     if (domainDef.grantedPowerBundle) {
       if (suppressedBundleIds.includes(domainDef.grantedPowerBundle.bundleId)) continue;
+      const ownerRoot = domainGrantSources?.[domainId] ?? fallbackDomainRoot;
+      const domainRoot = ownerRoot ? appendSourcePath(ownerRoot, `domain:${domainDef.id}`) : `domain:${domainDef.id}`;
       const evalRes = evaluateEffectBundle(
         domainDef.grantedPowerBundle,
-        appendSourcePath('class:cleric', `domain:${domainDef.id}`),
+        domainRoot,
         suppressedBundleIds,
         activeSelfTags
       );
@@ -80,14 +100,23 @@ export function buildClassAndDomainEffectModifiers(
   domainRegistry: Readonly<Record<string, DnD35DomainDefinition>>,
   suppressedBundleIds: ReadonlyArray<string> = [],
   activeSelfTags?: ReadonlyArray<string>,
-  tradedDomainPowers: ReadonlyArray<string> = []
+  tradedDomainPowers: ReadonlyArray<string> = [],
+  domainGrantSources?: Readonly<Record<string, string>>,
+  extraClassFeatureIds: ReadonlyArray<string> = []
 ): ReadonlyArray<StatModifier> {
   const modifiers: StatModifier[] = [];
+  const fallbackDomainRoot = resolveFallbackDomainOwnerRoot(tracks, classRegistry);
 
   for (const track of tracks) {
     const classDef = classRegistry[track.trackId];
     if (!classDef) continue;
-    const activeFeatures = collectClassFeaturesUpToLevel(classDef, track.levels, selectedAcfs);
+    const levelFeatures = collectClassFeaturesUpToLevel(classDef, track.levels, selectedAcfs);
+    const activeFeatures =
+      extraClassFeatureIds.length > 0
+        ? Array.from(
+            new Set([...levelFeatures, ...extraClassFeatureIds.filter((f) => classDef.featureDetails[f] !== undefined)])
+          )
+        : levelFeatures;
     for (const featId of activeFeatures) {
       if (suppressedBundleIds.includes(featId)) continue;
       const detail = classDef.featureDetails[featId];
@@ -154,7 +183,8 @@ export function buildClassAndDomainEffectModifiers(
     if (tradedDomainPowers.includes(domainId) || suppressedBundleIds.includes(domainId)) continue;
     const domainDef = domainRegistry[domainId];
     if (!domainDef) continue;
-    const domainRoot = appendSourcePath('class:cleric', `domain:${domainDef.id}`);
+    const ownerRoot = domainGrantSources?.[domainId] ?? fallbackDomainRoot;
+    const domainRoot = ownerRoot ? appendSourcePath(ownerRoot, `domain:${domainDef.id}`) : `domain:${domainDef.id}`;
     if (domainDef.grantedPowerBundle) {
       const evalRes = evaluateEffectBundle(
         domainDef.grantedPowerBundle,
@@ -282,7 +312,8 @@ export function collectActiveClassAndDomainRuleOverrides(
   domainRegistry: Readonly<Record<string, DnD35DomainDefinition>> | undefined,
   suppressedBundleIds: ReadonlyArray<string> = [],
   activeSelfTags?: ReadonlyArray<string>,
-  tradedDomainPowers: ReadonlyArray<string> = []
+  tradedDomainPowers: ReadonlyArray<string> = [],
+  extraClassFeatureIds: ReadonlyArray<string> = []
 ): ReadonlyArray<DnD35RuleOverrideEntry> {
   const overrides: DnD35RuleOverrideEntry[] = [];
 
@@ -290,7 +321,16 @@ export function collectActiveClassAndDomainRuleOverrides(
     for (const track of tracks) {
       const classDef = classRegistry[track.trackId];
       if (!classDef) continue;
-      const activeFeatures = collectClassFeaturesUpToLevel(classDef, track.levels, selectedAcfs);
+      const levelFeatures = collectClassFeaturesUpToLevel(classDef, track.levels, selectedAcfs);
+      const activeFeatures =
+        extraClassFeatureIds.length > 0
+          ? Array.from(
+              new Set([
+                ...levelFeatures,
+                ...extraClassFeatureIds.filter((f) => classDef.featureDetails[f] !== undefined)
+              ])
+            )
+          : levelFeatures;
       for (const featureId of activeFeatures) {
         if (suppressedBundleIds.includes(featureId)) continue;
         const detail = classDef.featureDetails[featureId];

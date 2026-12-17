@@ -1,4 +1,123 @@
 {
+  "src/rulesets/dnd35e/magic/taint.ts": {
+    "domain": "D&D 3.5e: Magic, Spells, Psionics & Effects",
+    "tier": "tier2_cartridge",
+    "responsibility": "Dual-axis Heroes of Horror Taint mutation SPOC applying Corruption/Depravity deltas with threshold transition alerts.",
+    "canonicalEntryPoints": [
+      "TaintDeltaResult",
+      "applyTaintDelta"
+    ],
+    "ownershipBoundary": {
+      "includes": "Atomic Corruption/Depravity mutation and threshold escalation logging.",
+      "excludes": "Read-only threshold/severity resolution and aura detection (owned by taint_summary.ts)."
+    },
+    "antiPatterns": [
+      "Never mutate Taint scores outside applyTaintDelta."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/manifested_weapon.ts": {
+    "domain": "D&D 3.5e: Magic, Spells, Psionics & Effects",
+    "tier": "tier2_cartridge",
+    "responsibility": "Generalized Manifested Weapon engine (Soulknife Mind Blade, Twin Blades, Psychic Strike charge/discharge, and Psycarnum Blade essentia dice).",
+    "canonicalEntryPoints": [
+      "materializeManifestedWeapon",
+      "chargeManifestedWeaponPsychicStrike",
+      "dismissManifestedWeapon",
+      "consumeManifestedWeaponPsychicStrikeOnHit",
+      "resolveManifestedWeaponEssentiaBonusDice"
+    ],
+    "ownershipBoundary": {
+      "includes": "Persistent manifested weapon lifecycle and Psychic Strike charge/discharge.",
+      "excludes": "Attack routine iterative construction (handled in attack_routine.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode Soulknife class ID; resolve via manifestedWeaponProfile."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/steal_arcana.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Spellthief and Psithief Steal Arcana on-hit execution SPOC stripping spell slots, psionic powers/PP, active buffs, and energy resistances.",
+    "canonicalEntryPoints": [
+      "executeStealArcanaOnHit"
+    ],
+    "ownershipBoundary": {
+      "includes": "Sneak-attack arcana theft resolution and state mutation.",
+      "excludes": "Readiness projection, capacity eviction, and stolen entry storage helpers (owned by steal_arcana_state.ts)."
+    },
+    "antiPatterns": [
+      "Never block zero-remainder-dice Sneak Attack riders."
+    ]
+  },
+  "src/rulesets/dnd35e/equipment/item_construction.ts": {
+    "domain": "D&D 3.5e: Equipment, Weapons & Encumbrance",
+    "tier": "tier2_cartridge",
+    "responsibility": "Declarative item construction engine for Scrolls (with 0-level 0.5 factor and min 1 XP), Epic Scrolls, Martial Scripts, Psionic Tattoos, and Sanctified Relics.",
+    "canonicalEntryPoints": [
+      "ItemConstructionRequest",
+      "ItemConstructionCostSummary",
+      "ItemConstructionResult",
+      "computeItemConstructionCost",
+      "executeItemConstruction"
+    ],
+    "ownershipBoundary": {
+      "includes": "New consumable/relic creation, cooperative prerequisite substitution, and cooperative XP validation.",
+      "excludes": "Upgrading existing host weapons/armor/MIC items (owned by item_crafting.ts)."
+    },
+    "antiPatterns": [
+      "Never deduct XP from contributor A when contributor B would breach their current-level XP floor."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/ritual_resolver.ts": {
+    "domain": "D&D 3.5e: Magic, Spells, Psionics & Effects",
+    "tier": "tier2_cartridge",
+    "responsibility": "Performed Ritual lifecycle and Blood Bond partner-death vengeance engine.",
+    "canonicalEntryPoints": [
+      "RitualExecutionResult",
+      "executeDeclarativeRitual",
+      "triggerRitualPartnerDeathReactions"
+    ],
+    "ownershipBoundary": {
+      "includes": "Skill-gated cooperative party rituals, 24h turns-per-day buffs, and blood-bond vengeance reactions.",
+      "excludes": "Death interception or damage mitigation (handled in dnd35e_damage_processor.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode ritual feat IDs or fixed-turn 24h constants instead of getTurnsPerDay(state)."
+    ]
+  },
+  "src/rulesets/dnd35e/equipment/item_ability_lookup.ts": {
+    "domain": "D&D 3.5e: Equipment, Weapons & Encumbrance",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic leaf resolver looking up declarative activated ability descriptors and owning resource pools on items and item enhancements.",
+    "canonicalEntryPoints": [
+      "ResolvedItemAbilityMatch",
+      "resolveItemAbilityDescriptor"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly lookup of item/enhancement activatedAbilities and pool metadata.",
+      "excludes": "Executing activated abilities or triggering item special attacks (owned by item_activation.ts)."
+    },
+    "antiPatterns": [
+      "Never import combat/breath_weapon_resolver modules into item_ability_lookup.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/settlement_economy_resolver.ts": {
+    "domain": "D&D 3.5e: Social, Trade, Integrity & Skills",
+    "tier": "tier2_cartridge",
+    "responsibility": "Cartridge adapter evaluating actor-scoped settlement GP limit category steps, feat/item-granted social actions, and D&D 3.5e PHB p. 72 Diplomacy attitude shifts with temporary regression.",
+    "canonicalEntryPoints": [
+      "resolveDnD35eActorSettlementEconomyModifiers",
+      "resolveDnD35eActorSocialActions",
+      "resolveDnD35eSocialAttitudeShift"
+    ],
+    "ownershipBoundary": {
+      "includes": "D&D 3.5e settlement GP limit modifiers, feat-granted social actions, and Diplomacy DC ladder math.",
+      "excludes": "Core Console trade UI/buyback enforcement or social graph persistence."
+    },
+    "antiPatterns": [
+      "Never hardcode resourceful_buyer or wanderers_diplomacy feat IDs; resolve via declarative StatModifiers and grantedSocialActions."
+    ]
+  },
   "src/rulesets/dnd35e/families/dragon_tier_effects.ts": {
     "domain": "D&D 3.5e: Monster Engines & Templates",
     "tier": "tier2_cartridge",
@@ -1023,10 +1142,8 @@
   "src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts": {
     "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
     "tier": "tier2_cartridge",
-    "responsibility": "Hydrates per-entity 5-tier round action budgets and resolves symmetric TurnBased intent energy costs and availability.",
+    "responsibility": "Resolves symmetric TurnBased intent energy costs and availability, delegating IntentType.UseAbility overrides and preflight to ability_dispatch_registry.ts and leaf hydration to action_budget_hydration.ts.",
     "canonicalEntryPoints": [
-      "FULL_ROUND_ENERGY_COST",
-      "hydrateEntityRoundActionBudget",
       "finalizeBudgetAfterAction",
       "resolveDnD35eActionEnergyCost",
       "evaluateDnD35eActorIntentAffordability",
@@ -1035,11 +1152,11 @@
       "hasDnD35eActorMovementInProgress"
     ],
     "ownershipBoundary": {
-      "includes": "Pure implementation and exports for src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts.",
-      "excludes": "External state mutation or unrelated subsystem logic."
+      "includes": "TurnBased action energy costs, affordability evaluation, and budget finalization.",
+      "excludes": "Leaf round-budget hydration (owned by action_budget_hydration.ts) and ability prefix dispatch (owned by ability_dispatch_registry.ts)."
     },
     "antiPatterns": [
-      "Do not duplicate or bypass exports from src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts."
+      "Never add raw effectId if/else chains in dnd35e_turn_budget.ts; register a DnD35eUseAbilityHandler instead."
     ]
   },
   "src/rulesets/dnd35e/character_builder.ts": {
@@ -1481,6 +1598,22 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/retaliation_resolver.ts."
     ]
   },
+  "src/rulesets/dnd35e/combat/opportunist_reaction.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves Opportunist (`OpportunityStrikeOnAllyHit`) Attacks of Opportunity from threatening allies against a defender just struck in melee.",
+    "canonicalEntryPoints": [
+      "OpportunistStrikeExecutor",
+      "resolveOpportunistFollowups"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/opportunist_reaction.ts.",
+      "excludes": "Primary melee strike resolution (owned by combat_exchange_pipeline.ts)."
+    },
+    "antiPatterns": [
+      "Do not duplicate Opportunist reaction logic outside resolveOpportunistFollowups."
+    ]
+  },
   "src/rulesets/dnd35e/combat/tactical_doctrine.ts": {
     "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
     "tier": "tier2_cartridge",
@@ -1497,6 +1630,27 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/combat/tactical_doctrine.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/tactical_options.ts": {
+    "domain": "D&D 3.5e: Layer 5 — Combat, Maneuvers & Damage",
+    "tier": "tier2_cartridge",
+    "responsibility": "Evaluates declarative feat-authored tactical option sets (dial penalty redirection and setup/payoff tactical ledger state).",
+    "canonicalEntryPoints": [
+      "TACTICAL_OPTION_SETTING_PREFIX",
+      "collectActorTacticalOptions",
+      "resolveDialPenaltyRedirect",
+      "recordTacticalOptionSetup",
+      "consumeTacticalOptionPayoff",
+      "collectActiveTacticalLedgerModifiers",
+      "syncTacticalOptionLedgerForStrike"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/combat/tactical_options.ts.",
+      "excludes": "Core Power Attack / Combat Expertise dial math (owned by tactical_doctrine.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode Shock Trooper or Raptor School feat IDs; evaluate DnD35TacticalOption schemas declaratively."
     ]
   },
   "src/rulesets/dnd35e/companions.ts": {
@@ -1625,7 +1779,6 @@
     "tier": "tier2_cartridge",
     "responsibility": "Activates declarative item and enhancement abilities using ResourcePool charges and action-budget grants or temporary overlays.",
     "canonicalEntryPoints": [
-      "resolveItemAbilityDescriptor",
       "activateEquippedItemAbility"
     ],
     "ownershipBoundary": {
@@ -2342,7 +2495,6 @@
     "tier": "tier2_cartridge",
     "responsibility": "Canonical SRD base weapon catalogs, weapon group resolvers, and weapon/armor/shield proficiency evaluators for prerequisite ASTs.",
     "canonicalEntryPoints": [
-      "getEquivalentBowWeaponId",
       "hasTargetedFeatInList",
       "evaluateProficiencyPrerequisite"
     ],
@@ -2702,6 +2854,39 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/skills/monster_lore_tracker.ts."
     ]
   },
+  "src/rulesets/dnd35e/skills/active_skill_action.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic leaf resolver for declarative `skillActionCostOverrides` and per-round free-action skill usage tracking.",
+    "canonicalEntryPoints": [
+      "ActiveSkillActionCost",
+      "ActiveSkillActionCostResolution",
+      "resolveActiveSkillActionCost",
+      "consumeActiveSkillActionUse"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure action-cost resolution and usage tracking for active skill checks.",
+      "excludes": "Full skill check roll/reaction execution (owned by perception_check_resolver.ts / skill_verb_helpers.ts)."
+    },
+    "antiPatterns": [
+      "Keep active_skill_action.ts acyclic so dnd35e_turn_budget.ts can import it without cycles."
+    ]
+  },
+  "src/rulesets/dnd35e/skills/perception_check_resolver.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Executes active Spot/Listen/Search perception checks with resolved free/move/standard action cost and budget deduction.",
+    "canonicalEntryPoints": [
+      "executeActivePerceptionCheck"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/skills/perception_check_resolver.ts.",
+      "excludes": "Low-level action cost lookup (owned by active_skill_action.ts)."
+    },
+    "antiPatterns": [
+      "Do not import perception_check_resolver.ts from dnd35e_turn_budget.ts or stealth_resolver.ts."
+    ]
+  },
   "src/rulesets/dnd35e/skills/skill_constants.ts": {
     "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
     "tier": "tier2_cartridge",
@@ -2915,6 +3100,24 @@
     },
     "antiPatterns": [
       "Never branch on race IDs; inspect semantic trait tags (`trait:light_blindness`)."
+    ]
+  },
+  "src/rulesets/dnd35e/spatial/sense_resolver.ts": {
+    "domain": "D&D 3.5e: Layer 3 — Spatial Geometry & Senses",
+    "tier": "tier2_cartridge",
+    "responsibility": "Unified SPOC for actor effective SensoryProfile synthesis, Scent detection range math, sense_overlay activation, and proximity sense sweeps.",
+    "canonicalEntryPoints": [
+      "resolveActorEffectiveSensoryProfile",
+      "resolveEffectiveScentDetectionRangeFt",
+      "executeSenseOverlayPoolAction",
+      "executeProximitySenseSweep"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/spatial/sense_resolver.ts.",
+      "excludes": "Stealth check state/cadence (owned by stealth_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never duplicate inline SensoryProfile construction in stealth or combat modules."
     ]
   },
   "src/rulesets/dnd35e/spatial/stealth_resolver.ts": {
@@ -3666,6 +3869,54 @@
       "Do not hardcode Tier 3 soulmeld or class IDs in schema literals."
     ]
   },
+  "src/rulesets/dnd35e/types/system/pact_magic_system.types.ts": {
+    "domain": "D&D 3.5e: Tome of Magic Pact Magic & Vestiges",
+    "tier": "tier2_cartridge",
+    "responsibility": "Zod schemas for declarative Vestiges, vestige-granted abilities, Pact Augmentations, and class Pact Binder profiles.",
+    "canonicalEntryPoints": [
+      "DnD35VestigeDefinitionSchema",
+      "DnD35ClassPactBinderProfileSchema"
+    ],
+    "ownershipBoundary": {
+      "includes": "Zod schema contracts for Pact Magic vestiges and binder class progressions.",
+      "excludes": "Runtime soul binding, sign suppression, and cooldown enforcement (owned by pact_magic.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode specific vestige IDs or binder class IDs in schema logic."
+    ]
+  },
+  "src/rulesets/dnd35e/types/system/shadow_magic_system.types.ts": {
+    "domain": "D&D 3.5e: Tome of Magic Shadow Magic (RAW)",
+    "tier": "tier2_cartridge",
+    "responsibility": "Zod schemas for Tome of Magic RAW Shadowcaster mysteries, path chains, Spell->SLA->Su progressions, and dual MAD profiles.",
+    "canonicalEntryPoints": [
+      "DnD35ShadowMysteryDefinitionSchema",
+      "DnD35ClassShadowMagicProfileSchema"
+    ],
+    "ownershipBoundary": {
+      "includes": "Declarative Shadow Magic mystery and class profile schemas (no Magic Points pool).",
+      "excludes": "Runtime mystery casting and daily use tracking (owned by shadow_magic.ts)."
+    },
+    "antiPatterns": [
+      "Never reintroduce invented Magic Point pools contradicting Tome of Magic RAW."
+    ]
+  },
+  "src/rulesets/dnd35e/types/system/truename_magic_system.types.ts": {
+    "domain": "D&D 3.5e: Tome of Magic Truename Magic & Utterances",
+    "tier": "tier2_cartridge",
+    "responsibility": "Zod schemas for Lexicon of the Evolving Mind, Crafted Tool, and Perfected Map utterances and Truenamer profiles.",
+    "canonicalEntryPoints": [
+      "DnD35TruenameUtteranceDefinitionSchema",
+      "DnD35ClassTruenamerProfileSchema"
+    ],
+    "ownershipBoundary": {
+      "includes": "Zod schema definitions for truenaming utterances (normal/reversed modes) and class progressions.",
+      "excludes": "Law of Resistance, Law of Sequence, and Truespeak DC runtime checks (owned by truename_magic.ts)."
+    },
+    "antiPatterns": [
+      "Never share separate cooldown pools across normal and reversed forms; Law of Resistance tracks the utterance."
+    ]
+  },
   "src/rulesets/dnd35e/magic/incarnum.ts": {
     "domain": "D&D 3.5e: Magic of Incarnum & Chakra Binds",
     "tier": "tier2_cartridge",
@@ -3781,6 +4032,159 @@
     },
     "antiPatterns": [
       "Do not import heavy combat or lifecycle modules here; keep psionics_scaling.ts an acyclic leaf module."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/aura_detection_resolver.ts": {
+    "domain": "D&D 3.5e: Aura & Custom Substance Detection",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves 3-round concentration escalation sweeps for magical/psionic auras and declarative substanceDetectionProfiles[] (Gap 23, Thoon Quintessence).",
+    "canonicalEntryPoints": [
+      "executeAuraDetectionSweep"
+    ],
+    "ownershipBoundary": {
+      "includes": "3-round escalation aura/substance scans driven by detect_magic_active and substanceDetectionProfiles.",
+      "excludes": "Generic trap/hidden door Search checks (owned by dungeon_skill_verbs.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode substance IDs like quintessence; read declarative substanceDetectionProfiles."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/effect_lifecycle_resolver.ts": {
+    "domain": "D&D 3.5e: Effect Permanence, Dismissal & Trigger-Release",
+    "tier": "tier2_cartridge",
+    "responsibility": "Handles permanent status application/upgrading, dismissible ownership checks, and anti-recursion triggerRelease dispatch across spells and psionics.",
+    "canonicalEntryPoints": [
+      "dismissActorEffect",
+      "applyPermanenceToActiveEffect",
+      "triggerStatusEffectRelease"
+    ],
+    "ownershipBoundary": {
+      "includes": "Status permanence, creator dismissal, charge consumption, and triggerRelease execution.",
+      "excludes": "Core status tick/expire mechanics (owned by Tier 1 status_tick.ts)."
+    },
+    "antiPatterns": [
+      "Always consume charge/effect BEFORE executing triggered release payloads to prevent infinite recursion."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/wish_effect_resolver.ts": {
+    "domain": "D&D 3.5e: Declarative Wish / Miracle / Reality Revision",
+    "tier": "tier2_cartridge",
+    "responsibility": "Unified data-driven resolver for wish-like spells, psionic powers, and items enforcing duplication caps, +5 cumulative inherent caps, per-option XP charges, and partial-success policies.",
+    "canonicalEntryPoints": [
+      "executeWishLikeEffect"
+    ],
+    "ownershipBoundary": {
+      "includes": "Wish option selection, +5 inherent cap, anti-wish-duplication, and delegation to spell/power/resurrection/transit/XP resolvers.",
+      "excludes": "Content-ID branches for wish, miracle, bend_reality, or reality_revision."
+    },
+    "antiPatterns": [
+      "Never charge XP both in spell_cast_resolver and inside wish_effect_resolver."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/alternate_magic_helpers.ts": {
+    "domain": "D&D 3.5e: Alternate Magic Shared Delivery SPOC",
+    "tier": "tier2_cartridge",
+    "responsibility": "Shared spatial field suppression checks (Silence/Antimagic), cross-entity status prefix scans, and declarative effect delegation to spell_cast_effects.ts.",
+    "canonicalEntryPoints": [
+      "isActorUnderSpatialSuppression",
+      "applyDeclarativeMagicEffects",
+      "hasActiveStatusPrefixAcrossEntities"
+    ],
+    "ownershipBoundary": {
+      "includes": "Declarative spellEffectUnits/effectBundle application and spatial suppression checks shared by Pact, Shadow, and Truename resolvers.",
+      "excludes": "System-specific pact, mystery, or truename rules (owned by their dedicated modules)."
+    },
+    "antiPatterns": [
+      "Do not duplicate spell_cast_effects damage, healing, or save logic inside alternate magic modules."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/pact_magic.ts": {
+    "domain": "D&D 3.5e: Tome of Magic Pact Magic & Vestige Binding",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves Soul Binding rituals (rushed -10 vs standard), Good vs Poor pacts, Suppress Sign, stacking -1 disobedience penalties, 24h duration surviving 8h rest, and modifiable cooldowns.",
+    "canonicalEntryPoints": [
+      "bindVestige",
+      "toggleVestigeSignSuppression",
+      "recordVestigeDisobedience",
+      "executeVestigeGrantedAbility"
+    ],
+    "ownershipBoundary": {
+      "includes": "Runtime vestige binding, sign suppression, companion synchronization delegation, and cooldown management.",
+      "excludes": "EBL calculation and DAG projection (owned by pact_magic_dag.ts) and Rest system orchestration (owned by rest_recovery.ts)."
+    },
+    "antiPatterns": [
+      "Never wipe active 24h bound vestiges during 8-hour rest recovery."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/shadow_magic.ts": {
+    "domain": "D&D 3.5e: Tome of Magic Shadow Magic (RAW)",
+    "tier": "tier2_cartridge",
+    "responsibility": "Implements Tome of Magic RAW dual MAD (Int cast gate, Cha Save DC), Spell->SLA->Su progression, duplicate-mystery daily-use stacking without inflating floor(distinctPaths/2) bonus feats, and Fundamental usage pools.",
+    "canonicalEntryPoints": [
+      "resolveShadowcasterClassState",
+      "resolveShadowMysteryModeAndUses",
+      "computeShadowcasterPathBonusFeats",
+      "canLearnShadowMystery",
+      "buildShadowMysteryPoolDefinitions",
+      "castShadowMystery"
+    ],
+    "ownershipBoundary": {
+      "includes": "Shadowcaster mystery learning gates, mode escalation, pool computation, and casting pipeline.",
+      "excludes": "Any Magic Points economy contradicting Tome of Magic RAW."
+    },
+    "antiPatterns": [
+      "Never count duplicate mystery picks toward distinct path count for bonus feats."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/truename_magic.ts": {
+    "domain": "D&D 3.5e: Tome of Magic Truename Magic & Utterances",
+    "tier": "tier2_cartridge",
+    "responsibility": "Implements Lexicon Truespeak DCs, personal truename +2 DC/+4 check bonus, Law of Resistance (+2 per prior success today, shared across normal/reversed and reset on 8h rest), cross-entity Law of Sequence, and vocal-only silence gate.",
+    "canonicalEntryPoints": [
+      "resolveTruenamerLevel",
+      "isBlockedByLawOfSequence",
+      "computeTruespeakDc",
+      "reciteTruenameUtterance"
+    ],
+    "ownershipBoundary": {
+      "includes": "Truespeak DC checks, Law of Resistance tracking, Law of Sequence scans, and normal/reversed utterance execution.",
+      "excludes": "Armor Arcane Spell Failure checks (utterances use vocal Truespeak only)."
+    },
+    "antiPatterns": [
+      "Never increment Law of Resistance on failed Truespeak checks or Law of Sequence blocks."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/psionic_focus.ts": {
+    "domain": "D&D 3.5e: XPH Psionic Focus & Metapsionics Economizer",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic leaf SPOC managing psionic_focus pools (initialCurrent 0), status:psionically_focused projection, DC 20 Concentration focusing, and zero-PP/sleep/unconscious drop hooks.",
+    "canonicalEntryPoints": [
+      "syncPsionicFocusStatus",
+      "gainPsionicFocus",
+      "expendPsionicFocus",
+      "clearPsionicFocusOnZeroPpOrSleep"
+    ],
+    "ownershipBoundary": {
+      "includes": "Psionic Focus lifecycle and Concentration focusing check.",
+      "excludes": "Declarative focus/metapsionic feat aggregation (owned by metapsionic_resolver.ts) and power execution (owned by psionics_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never auto-fill psionic_focus on rest or level-up; never import heavy UI or registry modules."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/psionic_pp_surcharge.ts": {
+    "domain": "D&D 3.5e: Inbound Psionic PP Surcharge",
+    "tier": "tier2_cartridge",
+    "responsibility": "Applies target-declared inbound_psionic_pp_surcharge modifiers (Psionic Hole) against external manifesters under drain_reserve or surcharge_or_negate policy.",
+    "canonicalEntryPoints": [
+      "applyInboundPpSurcharge"
+    ],
+    "ownershipBoundary": {
+      "includes": "Inbound PP surcharge deduction and zero-PP focus drop delegation.",
+      "excludes": "Power manifestation scaling or targeting (owned by psionics_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Do not apply inbound surcharge when targetId === casterId."
     ]
   },
   "src/rulesets/dnd35e/magic/psionics_resolver.ts": {
@@ -4647,6 +5051,249 @@
     },
     "antiPatterns": [
       "Never execute SLAs by mutating spell slots or bypassing executeSpellLikeAbility / executeDnD35eSpellCast."
+    ]
+  },
+  "src/rulesets/dnd35e/cartridge/action_budget_hydration.ts": {
+    "domain": "D&D 3.5e: Cartridge Hooks & Adapters",
+    "tier": "tier2_cartridge",
+    "responsibility": "Leaf D&D 3.5e action-budget hydration and movement-speed computation SPOC preventing circular dependencies between runtime resolvers and ability dispatch handlers.",
+    "canonicalEntryPoints": [
+      "FULL_ROUND_ENERGY_COST",
+      "isEntityCurrentlyOnTurn",
+      "hasEquippedQuickDrawContainer",
+      "hydrateEntityRoundActionBudget",
+      "computeActorTacticalLandSpeedFt"
+    ],
+    "ownershipBoundary": {
+      "includes": "Actor turn-state checks, round action budget hydration, Quick Draw container detection, and tactical land speed calculation.",
+      "excludes": "Turn lifecycle mutation and IntentType.UseAbility dispatching (owned by dnd35e_turn_budget.ts and ability_dispatch_registry.ts)."
+    },
+    "antiPatterns": [
+      "Never import ability handlers or turn_budget orchestrators from action_budget_hydration.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/cartridge/ability_handler.types.ts": {
+    "domain": "D&D 3.5e: Cartridge Hooks & Adapters",
+    "tier": "tier2_cartridge",
+    "responsibility": "Type contracts for inverted D&D 3.5e IntentType.UseAbility dispatch handlers covering action-cost overrides, energy-cost derivation, preflight gating, targeting verbs, and execution.",
+    "canonicalEntryPoints": [
+      "DnD35UseAbilityActionCost",
+      "DnD35eUseAbilityPreflightResult",
+      "DnD35eUseAbilityHandler"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly typed contracts for inverted UseAbility handler modules.",
+      "excludes": "Concrete effectId prefix parsers or runtime execution handlers."
+    },
+    "antiPatterns": [
+      "Never duplicate UseAbility if/else chains outside DnD35eUseAbilityHandler."
+    ]
+  },
+  "src/rulesets/dnd35e/cartridge/ability_dispatch_registry.ts": {
+    "domain": "D&D 3.5e: Cartridge Hooks & Adapters",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical ordered registry matching IntentType.UseAbility effectId prefixes and targeting verbs to modular DnD35eUseAbilityHandler implementations.",
+    "canonicalEntryPoints": [
+      "DND35E_USE_ABILITY_HANDLERS",
+      "MatchedDnD35eAbilityHandler",
+      "findDnD35eAbilityHandler",
+      "findDnD35eAbilityHandlerByTargetingVerb"
+    ],
+    "ownershipBoundary": {
+      "includes": "Single-source ordered handler registry and targeting-verb lookup.",
+      "excludes": "Inline ability parsing or subsystem execution logic."
+    },
+    "antiPatterns": [
+      "Never bypass findDnD35eAbilityHandler in turn budget or ruleset dispatch paths."
+    ]
+  },
+  "src/rulesets/dnd35e/cartridge/ability_handlers_alt_magic.ts": {
+    "domain": "D&D 3.5e: Cartridge Hooks & Adapters",
+    "tier": "tier2_cartridge",
+    "responsibility": "Inverted UseAbility handlers for Tome of Magic Pact Magic (vestige binding, sign suppression, disobedience, vestige abilities), Shadow Magic mysteries, and Truenaming utterances.",
+    "canonicalEntryPoints": [
+      "bindVestigeHandler",
+      "suppressVestigeSignHandler",
+      "disobeyVestigeHandler",
+      "useVestigeAbilityHandler",
+      "shadowMysteryHandler",
+      "truenameUtteranceHandler"
+    ],
+    "ownershipBoundary": {
+      "includes": "UseAbility prefix parsing, action-cost/preflight checks, and aimed delegation for alternate magic subsystems.",
+      "excludes": "Core pact, shadow, and truename resolution math."
+    },
+    "antiPatterns": [
+      "Never add raw switch branches in dnd35e_turn_budget.ts for alternate magic verbs."
+    ]
+  },
+  "src/rulesets/dnd35e/cartridge/ability_handlers_combat.ts": {
+    "domain": "D&D 3.5e: Cartridge Hooks & Adapters",
+    "tier": "tier2_cartridge",
+    "responsibility": "Inverted UseAbility handlers for Charge, Martial Maneuvers, Harrier Harry orders, and tactical Combat Expertise/Stance toggles.",
+    "canonicalEntryPoints": [
+      "pickLivingTargetAtPos",
+      "chargeUseAbilityHandler",
+      "martialManeuverHandler",
+      "harrierHarryHandler",
+      "tacticalToggleHandler"
+    ],
+    "ownershipBoundary": {
+      "includes": "Combat/tactical UseAbility handler descriptors and shared living-target selection at aimed positions.",
+      "excludes": "Melee attack roll pipelines and maneuver recovery math."
+    },
+    "antiPatterns": [
+      "Never duplicate dead/living occupant scanning across UseAbility handlers."
+    ]
+  },
+  "src/rulesets/dnd35e/cartridge/ability_handlers_magic.ts": {
+    "domain": "D&D 3.5e: Cartridge Hooks & Adapters",
+    "tier": "tier2_cartridge",
+    "responsibility": "Inverted UseAbility handlers for Spell-Granted abilities, Channel Spell, Dismiss Effect, and Metamagic/Domain-conversion toggle/cycle controls.",
+    "canonicalEntryPoints": [
+      "spellAbilityUseHandler",
+      "channelSpellUseHandler",
+      "dismissEffectHandler",
+      "spellStateControlHandler"
+    ],
+    "ownershipBoundary": {
+      "includes": "Standard spell-control UseAbility preflight, budget checks, and execution dispatch.",
+      "excludes": "Core spell casting resolution (owned by spell_cast_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never execute dismiss_effect outside executeEffectDismissal via dismissEffectHandler."
+    ]
+  },
+  "src/rulesets/dnd35e/cartridge/ability_handlers_psionics.ts": {
+    "domain": "D&D 3.5e: Cartridge Hooks & Adapters",
+    "tier": "tier2_cartridge",
+    "responsibility": "Inverted UseAbility handlers for Psi-Like Abilities (PLAs) and Manifested Psionic Powers, including Quicken Power action overrides and augmentation preflight.",
+    "canonicalEntryPoints": [
+      "slaUseAbilityHandler",
+      "psionicUseAbilityHandler"
+    ],
+    "ownershipBoundary": {
+      "includes": "SLA and Psionic power UseAbility prefix matching, Quicken swift-action affordability, and aimed execution.",
+      "excludes": "PP surcharge and power DC/damage resolution (owned by psionics_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never ignore Quicken Power swift action overrides during turn budget preflight."
+    ]
+  },
+  "src/rulesets/dnd35e/cartridge/ability_handlers_tactical.ts": {
+    "domain": "D&D 3.5e: Cartridge Hooks & Adapters",
+    "tier": "tier2_cartridge",
+    "responsibility": "Inverted UseAbility handlers for activated item abilities, Incarnum essentia/point reallocation, soulmeld short-range teleports, and generic resource pool abilities.",
+    "canonicalEntryPoints": [
+      "itemAbilityUseHandler",
+      "reallocateEssentiaHandler",
+      "soulmeldTeleportHandler",
+      "resourcePoolUseAbilityHandler"
+    ],
+    "ownershipBoundary": {
+      "includes": "Item-granted, Incarnum, and ResourcePool UseAbility handler adapters.",
+      "excludes": "Pool deduction, Incarnum capacity math, and planar transit execution."
+    },
+    "antiPatterns": [
+      "Never bypass pool_ability_resolver.ts for generic pool action execution."
+    ]
+  },
+  "src/rulesets/dnd35e/combat/steal_arcana_state.ts": {
+    "domain": "D&D 3.5e: Combat & Tactical Action Resolution",
+    "tier": "tier2_cartridge",
+    "responsibility": "Pure state projection and storage SPOC for Spellthief/Psithief Steal Arcana capabilities, 1-hour expiry pruning, cap eviction, and stolen entry lookup/consumption.",
+    "canonicalEntryPoints": [
+      "readStealArcanaEntityData",
+      "writeStealArcanaEntityData",
+      "ActorStealArcanaCapabilities",
+      "resolveActorStealArcanaCapabilities",
+      "appendStolenArcanaWithCap",
+      "pruneExpiredStolenArcana",
+      "findStolenArcanaEntryForSpellOrPower",
+      "consumeStolenArcanaEntry"
+    ],
+    "ownershipBoundary": {
+      "includes": "Steal Arcana ECS state read/write helpers and stored stolenArcana entry management.",
+      "excludes": "On-hit combat theft resolution (owned by steal_arcana.ts)."
+    },
+    "antiPatterns": [
+      "Never retain expired stolenArcana entries past their 1-hour duration."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/metapsionic_resolver.ts": {
+    "domain": "D&D 3.5e: XPH Psionic Focus & Metapsionics Economizer",
+    "tier": "tier2_cartridge",
+    "responsibility": "Resolves declarative Psionic Focus riders and Metapsionic feat summaries (Empower, Maximize, Quicken, Extend, Burrowing, Unconditional Power) from actor feats.",
+    "canonicalEntryPoints": [
+      "ResolvedPsionicFocusRiderSummary",
+      "MetapsionicSummary",
+      "resolvePsionicFocusRiders",
+      "summarizeMetapsionics"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure aggregation of psionic focus riders and metapsionic PP surcharge/action overrides.",
+      "excludes": "Runtime psionic focus pool mutation (owned by psionic_focus.ts)."
+    },
+    "antiPatterns": [
+      "Never hardcode metapsionic feat IDs inside psionics_resolver.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/pact_magic_dag.ts": {
+    "domain": "D&D 3.5e: Tome of Magic Pact Magic & Vestige Binding",
+    "tier": "tier2_cartridge",
+    "responsibility": "Effective Binder Level derivation, vestige/pact-augmentation DAG stat/tag/resistance contributions, special-requirement checks, and vestige companion synchronization.",
+    "canonicalEntryPoints": [
+      "ActorPactMagicDAGContributions",
+      "actorHasFeatOrClassRuleOverride",
+      "resolveEffectiveBinderLevel",
+      "collectActorPactMagicDAGContributions",
+      "checkVestigeSpecialRequirements",
+      "syncVestigeGrantedCompanion"
+    ],
+    "ownershipBoundary": {
+      "includes": "Acyclic Pact Magic DAG projection, EBL/vestige requirement validation, and companion sync.",
+      "excludes": "Binding checks, cooldown consumption, and vestige ability execution (owned by pact_magic.ts)."
+    },
+    "antiPatterns": [
+      "Never project Pact Magic modifiers or vestige companions outside pact_magic_dag.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/taint_summary.ts": {
+    "domain": "D&D 3.5e: Magic, Spells, Psionics & Effects",
+    "tier": "tier2_cartridge",
+    "responsibility": "Acyclic read-only Heroes of Horror Taint summary SPOC evaluating taint_immunity, dual-axis Corruption/Depravity severity tiers/tags/penalties, and aura detection.",
+    "canonicalEntryPoints": [
+      "TaintSeverityTier",
+      "ActorTaintThresholds",
+      "ActorTaintSummary",
+      "TaintAuraDetectionEntry",
+      "readTaintEntityData",
+      "isActorTaintImmune",
+      "resolveActorTaintSummary",
+      "detectActorTaintAura"
+    ],
+    "ownershipBoundary": {
+      "includes": "Read-only Taint threshold calculation, tag projection, and Taint aura detection.",
+      "excludes": "Mutating actor Taint scores (owned by taint.ts)."
+    },
+    "antiPatterns": [
+      "Never duplicate Taint threshold tables outside resolveActorTaintSummary."
+    ]
+  },
+  "src/rulesets/dnd35e/magic/wish_effect_handlers.ts": {
+    "domain": "D&D 3.5e: Declarative Wish / Miracle / Reality Revision",
+    "tier": "tier2_cartridge",
+    "responsibility": "Executes individual Wish/Miracle/Reality Revision option kinds (duplicate spell/power, +5 inherent bonuses, resurrection, heal & cure, planar transit, stat bundles, XP restoration).",
+    "canonicalEntryPoints": [
+      "WishHandlerExecutionParams",
+      "resolveWishOptionOutcome"
+    ],
+    "ownershipBoundary": {
+      "includes": "Option-kind switching and downstream spell/power/resurrection/transit/status application.",
+      "excludes": "XP validation/spending and atomic partial-success rollback (owned by wish_effect_resolver.ts)."
+    },
+    "antiPatterns": [
+      "Never spend caster XP or perform anti-Wish-duplication checks inside wish_effect_handlers.ts."
     ]
   }
 }

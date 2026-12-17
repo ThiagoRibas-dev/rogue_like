@@ -3,6 +3,7 @@
     "id": "forge_ring",
     "name": "Forge Ring",
     "description": "Create any magic ring whose prerequisites you meet.",
+    "featCategory": "item_creation",
     "isFighterBonusFeat": false,
     "prerequisites": {
       "type": "min_caster_level",

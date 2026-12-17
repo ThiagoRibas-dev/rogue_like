@@ -13,6 +13,7 @@ import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
 import { forEachWorldEntity, mapAllWorldEntityComponents } from '../../core/ecs/ecs_world_traversal.ts';
 import {
   type ActorDeathDisposition,
+  type AttitudeTier,
   type BondSlotRecord,
   type Component,
   ComponentType,
@@ -24,6 +25,7 @@ import {
   type OpinionModifierEntry,
   type SocialGraphComponent,
   type SocialInsightDiscoverySource,
+  type TemporaryAttitudeShiftRecord,
   type TemplateComponent
 } from '../../types/components.types.ts';
 import type { DeceasedActorArchiveRecord, EntityId, GameState } from '../../types/game-state.types.ts';
@@ -809,6 +811,55 @@ function isProtectedEdge(edge: DirectedSocialEdge): boolean {
   return edge.bonds.length > 0 || edge.targetMemorial !== undefined;
 }
 
+/**
+ * Evaluates the latest active two-phase temporary attitude shift on `edge` at `currentTurn` (`Gap 35`).
+ */
+export function evaluateActiveTemporaryAttitudeShift(
+  edge: DirectedSocialEdge | undefined,
+  currentTurn: number
+): { readonly attitude: AttitudeTier; readonly label: string } | undefined {
+  const shifts = edge?.temporaryAttitudeShifts;
+  if (!shifts || shifts.length === 0) return undefined;
+  for (let i = shifts.length - 1; i >= 0; i--) {
+    const shift = shifts[i]!;
+    if (currentTurn >= shift.appliedTurn && currentTurn < shift.expiresAtTurn) {
+      return { attitude: shift.shiftedAttitude, label: shift.label };
+    }
+    if (
+      shift.postExpiryAttitude !== undefined &&
+      shift.postExpiryExpiresAtTurn !== undefined &&
+      currentTurn >= shift.expiresAtTurn &&
+      currentTurn < shift.postExpiryExpiresAtTurn
+    ) {
+      return { attitude: shift.postExpiryAttitude, label: shift.label };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Appends or replaces a timestamped two-phase `TemporaryAttitudeShiftRecord` on `observerId -> targetId` (`Gap 35`).
+ */
+export function addTemporaryAttitudeShift(
+  state: GameState,
+  observerId: EntityId,
+  targetId: EntityId,
+  shift: TemporaryAttitudeShiftRecord
+): GameState {
+  if (observerId === targetId) return state;
+  const currentTurn = state.globalTurn ?? 0;
+  const graph =
+    (getComponent(state, observerId, ComponentType.SocialGraph) as SocialGraphComponent | undefined) ??
+    createDefaultSocialGraphComponent();
+  const edge = getOrCreateSocialEdge(graph, targetId, currentTurn);
+  const filtered = (edge.temporaryAttitudeShifts ?? []).filter((s) => s.shiftId !== shift.shiftId);
+  return writeSocialEdge(state, observerId, graph, {
+    ...edge,
+    lastInteractionTurn: currentTurn,
+    temporaryAttitudeShifts: [...filtered, shift]
+  });
+}
+
 function hasNonZeroAxis(axes: Readonly<Record<string, number>>): boolean {
   for (const val of Object.values(axes)) {
     if (Math.abs(val) >= SOCIAL_AXIS_EPSILON) return true;
@@ -863,6 +914,13 @@ export function pruneSocialGraphFromComponents(
       changed = true;
     }
 
+    const activeShifts = (edge.temporaryAttitudeShifts ?? []).filter(
+      (s) => (s.postExpiryExpiresAtTurn ?? s.expiresAtTurn) > currentTurn
+    );
+    if (activeShifts.length !== (edge.temporaryAttitudeShifts?.length ?? 0)) {
+      changed = true;
+    }
+
     const isReachable = reachableEntityIds.has(edge.targetEntityId);
     if (!isReachable) {
       if (!shouldKeepUnreachableEdge(edge, activeMods, currentTurn, turnsPerDay)) {
@@ -873,14 +931,19 @@ export function pruneSocialGraphFromComponents(
       !hasNonZeroAxis(edge.axes) &&
       activeMods.length === 0 &&
       edge.bonds.length === 0 &&
-      !edge.targetMemorial
+      !edge.targetMemorial &&
+      activeShifts.length === 0
     ) {
       changed = true;
       continue;
     }
 
-    const nextEdge: DirectedSocialEdge =
+    let nextEdge: DirectedSocialEdge =
       activeMods.length !== edge.opinionModifiers.length ? { ...edge, opinionModifiers: activeMods } : edge;
+    if (activeShifts.length !== (nextEdge.temporaryAttitudeShifts?.length ?? 0)) {
+      const { temporaryAttitudeShifts: _droppedShifts, ...restEdge } = nextEdge;
+      nextEdge = activeShifts.length > 0 ? { ...restEdge, temporaryAttitudeShifts: activeShifts } : restEdge;
+    }
     keptEdges.push([key, nextEdge]);
   }
 

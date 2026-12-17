@@ -220,6 +220,69 @@ export function removeStatusEffect(
 }
 
 /**
+ * Dismisses a `dismissible === true` status effect by `effectId`, firing expiry callbacks
+ * so associated `sourcePath` modifiers revoke cleanly (`Gap 25`).
+ */
+export function dismissStatusEffect(
+  state: GameState,
+  entityId: EntityId,
+  effectId: string
+): { readonly state: GameState; readonly dismissed: boolean } {
+  const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const target = statuses?.activeEffects.find((eff) => eff.effectId === effectId);
+  if (!statuses || !target || target.dismissible !== true) {
+    return { state, dismissed: false };
+  }
+  return {
+    state: removeStatusEffect(state, entityId, effectId, 'removed'),
+    dismissed: true
+  };
+}
+
+/**
+ * Spends `count` charge(s) from a charge-bearing `ActiveStatusEffect` (`Gap 25`).
+ * Optionally expires and notifies listeners when depleted (`expireWhenDepleted === true`).
+ */
+export function consumeStatusEffectCharge(
+  state: GameState,
+  entityId: EntityId,
+  effectId: string,
+  count: number = 1,
+  expireWhenDepleted: boolean = false
+): { readonly state: GameState; readonly consumed: boolean; readonly remainingCharges: number } {
+  const statuses = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (!statuses || count <= 0) {
+    return { state, consumed: false, remainingCharges: 0 };
+  }
+  const index = statuses.activeEffects.findIndex((eff) => eff.effectId === effectId);
+  if (index < 0) {
+    return { state, consumed: false, remainingCharges: 0 };
+  }
+  const target = statuses.activeEffects[index]!;
+  const current = target.remainingCharges ?? 0;
+  if (current < count) {
+    return { state, consumed: false, remainingCharges: current };
+  }
+  const nextRemaining = current - count;
+  if (nextRemaining <= 0 && expireWhenDepleted) {
+    return {
+      state: removeStatusEffect(state, entityId, effectId, 'removed'),
+      consumed: true,
+      remainingCharges: 0
+    };
+  }
+  const nextEffects = statuses.activeEffects.map((eff, i) =>
+    i === index ? { ...eff, remainingCharges: nextRemaining } : eff
+  );
+  const nextState = commitStatusEffectsComponent(state, entityId, nextEffects, statuses.expiredHistory ?? []);
+  return {
+    state: nextState,
+    consumed: true,
+    remainingCharges: nextRemaining
+  };
+}
+
+/**
  * Returns `true` when at least one active, non-suspended status effect on `entityId` requires per-turn
  * evaluation (`perTurnDamage`, `perTurnHeal`, or an unresolved `secondaryTriggerAfterTurns`).
  */
@@ -229,6 +292,7 @@ export function hasPerTurnStatusActivity(state: Readonly<GameState>, entityId: E
   const suspended = collectSuspendedStatusSets(statuses.activeEffects);
 
   return statuses.activeEffects.some((eff) => {
+    if (eff.sightAnchoredToEntityId !== undefined) return true;
     const def = state.campaign.status[eff.effectId];
     if (!def) return false;
     if (isStatusEffectSuspended(eff, def, suspended)) return false;

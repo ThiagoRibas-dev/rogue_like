@@ -8,7 +8,7 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { tryDischargeActiveStatusReaction } from '../combat/immediate_reactions.ts';
 import { summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
-import { DND35E_POOL_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_POOL_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { evaluateDnD35ActorStatDAG } from '../modifiers.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
 import {
@@ -268,8 +268,13 @@ export function evaluateActorSkillCheck(
   const keyAbilityModifier = resolvedSkill?.keyAbilityModifier ?? dagResult.effectiveAbilityModifiers[keyAbility];
 
   const activeModifiers = resolvedSkill?.modifierBreakdown.activeModifiers ?? [];
-  const combinedModifiers =
-    extraModifiers && extraModifiers.length > 0 ? [...activeModifiers, ...extraModifiers] : activeModifiers;
+  const take10Mods = (entityDag?.statModifiers ?? dndData.statModifiers ?? []).filter(
+    (m) => m.targetStat === 'take10_base_value'
+  );
+  const combinedModifiers = [...activeModifiers, ...take10Mods, ...(extraModifiers ?? [])];
+  const allowTake10UnderStress =
+    entityDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.AllowTake10UnderStress && r.value === true) ??
+    false;
   const triggeredSkillTrickIds = Array.from(
     new Set(
       combinedModifiers
@@ -293,6 +298,7 @@ export function evaluateActorSkillCheck(
       ...(effectTags && effectTags.length > 0 ? { effectTags } : {})
     },
     ...(forcedD20 !== undefined ? { forcedNaturalRoll: forcedD20 } : {}),
+    ...(allowTake10UnderStress ? { allowTake10UnderStress: true } : {}),
     ...(knackFloor !== undefined ? { minSkillRanksFloor: knackFloor } : {})
   });
 

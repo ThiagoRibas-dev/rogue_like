@@ -41,6 +41,10 @@ export interface ActiveSpellAuraContributions {
   readonly grantedTags: ReadonlyArray<string>;
   readonly darkvisionRangeFt: number;
   readonly lowLightVision: boolean;
+  readonly blindsenseRangeFt: number;
+  readonly blindsightRangeFt: number;
+  readonly tremorsenseRangeFt: number;
+  readonly scentRangeFt: number;
   readonly retaliationRiders: ReadonlyArray<ActiveRetaliationRiderEntry>;
   readonly stanceGroupOptions: ReadonlyArray<ConsoleStanceGroupOption>;
   readonly quickenMaxSpellLevel: number;
@@ -87,39 +91,35 @@ export function evaluateActiveSpellAuraContributions(
   entityId: EntityId,
   occupantSelfTags: ReadonlyArray<string> = []
 ): ActiveSpellAuraContributions {
+  const emptyAuraContributions: ActiveSpellAuraContributions = {
+    modifiers: [],
+    grantedTags: [],
+    darkvisionRangeFt: 0,
+    lowLightVision: false,
+    blindsenseRangeFt: 0,
+    blindsightRangeFt: 0,
+    tremorsenseRangeFt: 0,
+    scentRangeFt: 0,
+    retaliationRiders: [],
+    stanceGroupOptions: [],
+    quickenMaxSpellLevel: -1,
+    activeAuras: []
+  };
   const pos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
-  if (!pos) {
-    return {
-      modifiers: [],
-      grantedTags: [],
-      darkvisionRangeFt: 0,
-      lowLightVision: false,
-      retaliationRiders: [],
-      stanceGroupOptions: [],
-      quickenMaxSpellLevel: -1,
-      activeAuras: []
-    };
-  }
+  if (!pos) return emptyAuraContributions;
 
   const sys = getDnD35SystemContent(state.campaign);
-  if (!sys) {
-    return {
-      modifiers: [],
-      grantedTags: [],
-      darkvisionRangeFt: 0,
-      lowLightVision: false,
-      retaliationRiders: [],
-      stanceGroupOptions: [],
-      quickenMaxSpellLevel: -1,
-      activeAuras: []
-    };
-  }
+  if (!sys) return emptyAuraContributions;
 
   const activeFields = queryActiveFieldsAtPosition(state, pos.x, pos.y);
   const modifiers: StatModifier[] = [];
   const grantedTags: string[] = [];
   let darkvisionRangeFt = 0;
   let lowLightVision = false;
+  let blindsenseRangeFt = 0;
+  let blindsightRangeFt = 0;
+  let tremorsenseRangeFt = 0;
+  let scentRangeFt = 0;
   const retaliationRiders: ActiveRetaliationRiderEntry[] = [];
   const stanceGroupOptions: ConsoleStanceGroupOption[] = [];
   let quickenMaxSpellLevel = -1;
@@ -173,13 +173,18 @@ export function evaluateActiveSpellAuraContributions(
           fieldTags.push(t);
         }
         if (unit.effectBundle.grantedSenses) {
-          darkvisionRangeFt = Math.max(darkvisionRangeFt, unit.effectBundle.grantedSenses.darkvisionRangeFt ?? 0);
-          if (unit.effectBundle.grantedSenses.lowLightVision) {
-            lowLightVision = true;
-          }
-          if ((unit.effectBundle.grantedSenses.darkvisionRangeFt ?? 0) > 0) {
-            fieldNotes.push(`Darkvision ${unit.effectBundle.grantedSenses.darkvisionRangeFt} ft`);
-          }
+          const gs = unit.effectBundle.grantedSenses;
+          darkvisionRangeFt = Math.max(darkvisionRangeFt, gs.darkvisionRangeFt ?? 0);
+          blindsenseRangeFt = Math.max(blindsenseRangeFt, gs.blindsenseRangeFt ?? 0);
+          blindsightRangeFt = Math.max(blindsightRangeFt, gs.blindsightRangeFt ?? 0);
+          tremorsenseRangeFt = Math.max(tremorsenseRangeFt, gs.tremorsenseRangeFt ?? 0);
+          scentRangeFt = Math.max(scentRangeFt, gs.scentRangeFt ?? 0);
+          if (gs.lowLightVision) lowLightVision = true;
+          if ((gs.darkvisionRangeFt ?? 0) > 0) fieldNotes.push(`Darkvision ${gs.darkvisionRangeFt} ft`);
+          if ((gs.blindsenseRangeFt ?? 0) > 0) fieldNotes.push(`Blindsense ${gs.blindsenseRangeFt} ft`);
+          if ((gs.blindsightRangeFt ?? 0) > 0) fieldNotes.push(`Blindsight ${gs.blindsightRangeFt} ft`);
+          if ((gs.tremorsenseRangeFt ?? 0) > 0) fieldNotes.push(`Tremorsense ${gs.tremorsenseRangeFt} ft`);
+          if ((gs.scentRangeFt ?? 0) > 0) fieldNotes.push(`Scent ${gs.scentRangeFt} ft`);
         }
         for (const act of unit.effectBundle.activatedAbilities) {
           if (act.toggleGroup) {
@@ -243,6 +248,10 @@ export function evaluateActiveSpellAuraContributions(
     grantedTags: Array.from(new Set(grantedTags)),
     darkvisionRangeFt,
     lowLightVision,
+    blindsenseRangeFt,
+    blindsightRangeFt,
+    tremorsenseRangeFt,
+    scentRangeFt,
     retaliationRiders,
     stanceGroupOptions,
     quickenMaxSpellLevel,

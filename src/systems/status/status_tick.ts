@@ -1,6 +1,8 @@
 import { CONSOLE_DAMAGE_TAG, parseSuspendStatusKey } from '../../constants/protocol_keys.constants.ts';
 import { addComponent, getComponent, isPlayerEntity } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
+import { has3DLineOfSight } from '../../map/fov_3d.ts';
+import { getActiveRuleset } from '../../rulesets/registry.ts';
 import {
   ComponentType,
   type ActiveStatusEffect,
@@ -24,6 +26,47 @@ import {
   notifyExpiredStatusEffects,
   pruneStatusEffectsMissingRequiredStance
 } from './status_mutation_helpers.ts';
+
+function isSightAnchorVisible(state: Readonly<GameState>, observerId: EntityId, anchorId: EntityId): boolean {
+  const anchorFighter = getComponent(state, anchorId, ComponentType.Fighter);
+  if (!anchorFighter || anchorFighter.hp <= 0) return false;
+
+  const observerPos = getComponent(state, observerId, ComponentType.Position);
+  const anchorPos = getComponent(state, anchorId, ComponentType.Position);
+  if (!observerPos || !anchorPos) return false;
+
+  const anchorStatuses = getComponent(state, anchorId, ComponentType.StatusEffects) as
+    StatusEffectsComponent | undefined;
+  if (
+    anchorStatuses?.activeEffects.some(
+      (e) =>
+        e.effectId === 'invisible' ||
+        e.effectId === 'invisible_active' ||
+        e.grantedTags?.includes('condition:invisible') ||
+        e.grantedTags?.includes('trait:invisible')
+    )
+  ) {
+    return false;
+  }
+  const anchorTags = getComponent(state, anchorId, ComponentType.Tags)?.tags ?? [];
+  if (anchorTags.includes('condition:invisible') || anchorTags.includes('trait:invisible')) {
+    return false;
+  }
+  const rulesetTags = getActiveRuleset(state as GameState).projectActorSemanticTags?.(state, anchorId) ?? [];
+  if (rulesetTags.includes('condition:invisible') || rulesetTags.includes('trait:invisible')) {
+    return false;
+  }
+
+  return has3DLineOfSight(
+    state,
+    observerPos.x,
+    observerPos.y,
+    observerPos.z ?? 0,
+    anchorPos.x,
+    anchorPos.y,
+    anchorPos.z ?? 0
+  );
+}
 
 function tickActorStatusEffectsSingleTurn(state: GameState, entityId: EntityId): GameState {
   let nextState = pruneStatusEffectsMissingRequiredStance(state, entityId).state;
@@ -103,7 +146,34 @@ function tickActorStatusEffectsSingleTurn(state: GameState, entityId: EntityId):
       }
     }
 
-    if (active.isPermanent === true) {
+    if (active.sightAnchoredToEntityId !== undefined) {
+      const seen = isSightAnchorVisible(nextState, entityId, active.sightAnchoredToEntityId);
+      if (seen) {
+        const { sightLostRemainingRounds: _cleared, ...restActive } = active;
+        nextActiveEffects.push({
+          ...restActive,
+          ...(def?.secondaryTriggerAfterTurns !== undefined
+            ? { elapsedTurns: nextElapsed, secondaryResolved: nextSecondaryResolved }
+            : {})
+        });
+      } else {
+        const countdown = active.sightLostRemainingRounds ?? active.afterSightLostRounds ?? active.duration;
+        if (countdown > 1) {
+          nextActiveEffects.push({
+            ...active,
+            sightLostRemainingRounds: countdown - 1,
+            ...(def?.secondaryTriggerAfterTurns !== undefined
+              ? { elapsedTurns: nextElapsed, secondaryResolved: nextSecondaryResolved }
+              : {})
+          });
+        } else {
+          expiredEffects.push(active);
+          if (isPlayer) {
+            nextState = addMessage(nextState, buildExpiryMessage(nextState, active), MessageLogCategory.System);
+          }
+        }
+      }
+    } else if (active.isPermanent === true) {
       nextActiveEffects.push({
         ...active,
         ...(def?.secondaryTriggerAfterTurns !== undefined

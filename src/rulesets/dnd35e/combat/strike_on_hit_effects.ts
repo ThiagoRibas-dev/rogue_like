@@ -2,14 +2,21 @@ import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { appendInteractionFrame } from '../../../systems/interaction_provenance.system.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
-import { ComponentType, type InteractionChain } from '../../../types/components.types.ts';
+import { ComponentType, type InteractionChain, type ItemComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { DND35E_MANEUVER_KEY } from '../constants/protocol_keys.constants.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { dischargeChanneledSpellOnHit, dischargeImbuedTouchSpellOnHit } from '../magic/channel_spell.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
-import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+import {
+  getDnD35EntityData,
+  getDnD35ItemDefinition,
+  getDnD35ItemsRegistry,
+  setDnD35EntityData
+} from '../srd_registry.ts';
 import type { DnD35ManeuverStrikeProfile, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
+import { activateItemSpecialAttacks } from './breath_weapon_resolver.ts';
 import { applyAndConsumeWeaponCoatingOnHit } from './floor_hazard_resolver.ts';
 import { resolveItemOverlayContactTriggers } from './item_overlay_triggers.ts';
 import {
@@ -84,6 +91,28 @@ export function applyStrikeWeaponAndManeuverOnHitEffects(params: {
     runningState = overlayContactOutcome.state;
     bonusDamage += overlayContactOutcome.bonusDamage;
     riderText += overlayContactOutcome.riderText;
+
+    const wpnItem = getComponent(runningState, strike.weaponEntityId, ComponentType.Item) as ItemComponent | undefined;
+    const rawWpnDef = wpnItem ? getDnD35ItemDefinition(runningState.campaign, wpnItem.itemId) : undefined;
+    if (wpnItem && rawWpnDef) {
+      const effWpnDef = resolveEffectiveItemDefinition(
+        rawWpnDef,
+        getDnD35ItemsRegistry(runningState.campaign),
+        wpnItem
+      );
+      if (effWpnDef.specialAttacks?.some((u) => u.trigger === 'on_hit')) {
+        runningState = activateItemSpecialAttacks(
+          runningState,
+          attackerId,
+          strike.weaponEntityId,
+          effWpnDef,
+          'on_hit',
+          {
+            targetEntityId: defenderId
+          }
+        );
+      }
+    }
   }
 
   const stanceHealOutcome = resolveActiveMartialStanceOnHitHeal(

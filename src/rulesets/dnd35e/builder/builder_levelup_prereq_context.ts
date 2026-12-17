@@ -5,6 +5,7 @@ import {
   countKnownManeuversByDiscipline
 } from '../combat/initiator.ts';
 import type { PrerequisiteEvalContext } from '../prerequisites.ts';
+import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
 import {
   aggregateProgressionChassis,
   buildHitDieTrackFromClass,
@@ -237,6 +238,8 @@ export function buildPostLevelUpPrerequisiteContext(
     maxSpellLevelBySchool: castingMetrics.maxSpellLevelBySchool,
     ...(dndData.arcaneSchool !== undefined ? { arcaneSchool: dndData.arcaneSchool } : {}),
     initiatorLevel: computeActorInitiatorLevel({ tracks: simulatedTracks, feats: deduplicatedFeats }, sysContent),
+    manifesterLevel: computeActorManifesterLevel(simulatedDndForTags, sysContent),
+    ...(dndData.affiliations !== undefined ? { affiliations: dndData.affiliations } : {}),
     knownManeuverCountByDiscipline: countKnownManeuversByDiscipline(
       {
         knownManeuvers: Array.from(

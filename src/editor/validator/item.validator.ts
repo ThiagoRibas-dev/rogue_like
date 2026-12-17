@@ -4,10 +4,17 @@ import type { ValidationError } from './validator.types.ts';
 function isValidItemEffectRef(
   effectId: string,
   campaignEffects: Readonly<Record<string, unknown>>,
-  sysSpells: Readonly<Record<string, unknown>> | undefined
+  sysSpells: Readonly<Record<string, unknown>> | undefined,
+  item?: { readonly id?: string; readonly specialAttacks?: ReadonlyArray<{ readonly id?: string }> },
+  sysItems?: Readonly<Record<string, { readonly specialAttacks?: ReadonlyArray<{ readonly id?: string }> }>>
 ): boolean {
   if (effectId.startsWith('spell:')) {
     return Boolean(sysSpells?.[effectId.slice('spell:'.length)]);
+  }
+  if (effectId.startsWith('item_special:')) {
+    const sa = item?.specialAttacks ?? (item?.id !== undefined ? sysItems?.[item.id]?.specialAttacks : undefined);
+    const expectedId = effectId.slice('item_special:'.length);
+    return Boolean(sa && (sa.some((u) => u.id === expectedId) || (item?.id === expectedId && sa.length > 0)));
   }
   return Boolean(campaignEffects[effectId]);
 }
@@ -18,8 +25,10 @@ function isValidItemEffectRef(
  */
 export async function validateItems(campaign: Readonly<CampaignData>): Promise<ValidationError[]> {
   const errors: ValidationError[] = [];
-  const sysSpells = (campaign.systemContent as Record<string, unknown> | undefined)?.['spells'] as
-    Record<string, unknown> | undefined;
+  const sysContent = campaign.systemContent as Record<string, unknown> | undefined;
+  const sysSpells = sysContent?.['spells'] as Record<string, unknown> | undefined;
+  const sysItems = sysContent?.['items'] as
+    Record<string, { readonly specialAttacks?: ReadonlyArray<{ readonly id?: string }> }> | undefined;
 
   for (const item of Object.values(campaign.items)) {
     const isKeyItem = item.tags?.includes('key_item') || item.tags?.includes('unique');
@@ -32,7 +41,10 @@ export async function validateItems(campaign: Readonly<CampaignData>): Promise<V
       });
     }
 
-    if (item.consumable?.effectId && !isValidItemEffectRef(item.consumable.effectId, campaign.effects, sysSpells)) {
+    if (
+      item.consumable?.effectId &&
+      !isValidItemEffectRef(item.consumable.effectId, campaign.effects, sysSpells, item, sysItems)
+    ) {
       errors.push({
         severity: 'error',
         message: `Item "${item.id}" references non-existent consumable effectId "${item.consumable.effectId}".`,

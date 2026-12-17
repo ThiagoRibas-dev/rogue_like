@@ -259,6 +259,7 @@ export const DnD35RulesetOptionsSchema = z.object({
     .enum(['all_su_and_sla', 'evil_only', 'preserve_breath_weapon'])
     .default('all_su_and_sla'),
   psionicsMagicTransparency: z.boolean().default(true),
+  inboundPpSurchargePolicy: z.enum(['drain_reserve', 'surcharge_or_negate']).default('drain_reserve'),
   craftingTimeMode: z.enum(['instant_workbench', 'simulated_downtime']).default('instant_workbench'),
   energyResistanceCap: z.number().int().nonnegative().optional()
 });

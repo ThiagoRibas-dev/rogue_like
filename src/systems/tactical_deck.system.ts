@@ -188,3 +188,38 @@ export function recoverActorTacticalDecks(
   if (!changed) return state;
   return addComponent(state, entityId, { ...comp, decks: nextDecks });
 }
+
+/**
+ * Recovers a single previously expended card back into `grantedIds` for `deckId` on `entityId`.
+ *
+ * @param state Current `GameState`.
+ * @param entityId Target actor `EntityId`.
+ * @param deckId Target deck key.
+ * @param cardId Expended card identifier to recover.
+ * @returns Updated `GameState` and `recovered` boolean (`false` if card was not in `expendedIds`).
+ */
+export function recoverSingleTacticalDeckCard(
+  state: GameState,
+  entityId: EntityId,
+  deckId: string,
+  cardId: string
+): { readonly state: GameState; readonly recovered: boolean } {
+  const comp = getComponent(state, entityId, ComponentType.TacticalDeck) as TacticalDeckComponent | undefined;
+  const deck = comp?.decks[deckId];
+  if (!comp || !deck || !deck.expendedIds.includes(cardId)) {
+    return { state, recovered: false };
+  }
+
+  const nextDeck: TacticalDeckState = {
+    ...deck,
+    expendedIds: deck.expendedIds.filter((id) => id !== cardId),
+    grantedIds: deck.grantedIds.includes(cardId) ? deck.grantedIds : [...deck.grantedIds, cardId]
+  };
+  return {
+    state: addComponent(state, entityId, {
+      ...comp,
+      decks: { ...comp.decks, [deckId]: nextDeck }
+    }),
+    recovered: true
+  };
+}

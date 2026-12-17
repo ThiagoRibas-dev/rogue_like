@@ -2,15 +2,8 @@ import {
   DND35E_DEFAULT_FRIENDLY_FIRE_POLICY,
   type FriendlyFirePolicy
 } from '../../constants/friendly_fire.constants.ts';
-import {
-  CONSOLE_ACTION_EFFECT_ID,
-  CONSOLE_EFFECT_ID_PREFIX,
-  parseItemAbilityEffectId
-} from '../../constants/protocol_keys.constants.ts';
 import { addComponent, getComponent } from '../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../core/ecs/ecs_display.ts';
-import { getEntitiesAtPosition } from '../../core/ecs/ecs_spatial.ts';
-import { reportActorActionBlocked } from '../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../systems/message.system.ts';
 import { ComponentType, type FighterComponent } from '../../types/components.types.ts';
 import type { EntityId, GameState } from '../../types/game-state.types.ts';
@@ -21,7 +14,10 @@ import type {
   RulesetSystemFileDescriptor,
   ViewGroup
 } from '../../types/ruleset.types.ts';
-import { isHostile } from '../../utils/faction.ts';
+import {
+  findDnD35eAbilityHandler,
+  findDnD35eAbilityHandlerByTargetingVerb
+} from './cartridge/ability_dispatch_registry.ts';
 import { processDnD35eDamage, resolveDnD35eMeleeAttack } from './cartridge/dnd35e_combat_adapter.ts';
 import { onDnD35eStatusEffectExpired, projectDnD35eActiveEffects } from './cartridge/dnd35e_active_effects.ts';
 import {
@@ -31,12 +27,7 @@ import {
 } from './cartridge/dnd35e_dag_adapter.ts';
 import { evaluateActorGearInvariants, onActorInvariantStateChangedHandler } from './combat/invariant_enforcement.ts';
 import { onDnD35eEntitySpawned } from './cartridge/dnd35e_spawn_hydrator.ts';
-import {
-  executeDnD35eChargeAction,
-  initiateDnD35eChargeTargeting,
-  validateChargeLine
-} from './combat/charge_resolver.ts';
-import { issueControlledSummonCommand } from './companions/companion_spawning.ts';
+import { validateChargeLine } from './combat/charge_resolver.ts';
 import { resolveBullRushImpact } from './combat/bull_rush_resolver.ts';
 import { resolveSavingThrow } from './combat/damage_vitality.ts';
 import { computeActorCarriedWeightLbs, computeEncumbranceState } from './combat/tactical_doctrine.ts';
@@ -88,46 +79,15 @@ import {
   sanitizeDnD35eResurrectedActor
 } from './skills/attitude_projection.ts';
 import { getDnD35EntityData, setDnD35EntityData } from './srd_registry.ts';
-import { executeAbruptJauntTeleport } from './combat/immediate_reactions.ts';
-import { executeHarrierHarryCommand, HARRIER_COMMAND_RANGE_FT } from './combat/harrier_orders.ts';
-import { executeDnD35eManeuverInitiation } from './combat/maneuver_resolver.ts';
-import { executeDnD35eResourcePoolAbility } from './combat/pool_ability_resolver.ts';
 import {
-  findActorResourcePoolDescriptor,
-  findSystemResourcePoolDescriptor
-} from './progression/ledger_resource_pools.ts';
-import {
-  buildChannelSpellPickerCandidates,
-  channelSpellIntoWeapon,
-  findActiveChannelSpellProfile,
-  findPrimaryMeleeWeaponEntityId
-} from './magic/channel_spell.ts';
-import { FEET_PER_GRID_SQUARE } from './spatial/grid_geometry.ts';
-import { activateEquippedItemAbility } from './equipment/item_activation.ts';
-import { executeDruidShapeshift, type DnD35ShapeshiftFormId } from './shapeshift.ts';
-import {
-  resolveActorMeleeReachBand,
-  resolveDnD35eActorSpatialProfile,
-  syncDnD35eActorSpatialFootprint
-} from './spatial/footprint_resolver.ts';
-import { toggleActorFastStealth, toggleActorStealth } from './spatial/stealth_resolver.ts';
+  resolveDnD35eActorSettlementEconomyModifiers,
+  resolveDnD35eActorSocialActions,
+  resolveDnD35eSocialAttitudeShift
+} from './settlement_economy_resolver.ts';
+import { resolveDnD35eActorSpatialProfile, syncDnD35eActorSpatialFootprint } from './spatial/footprint_resolver.ts';
 import { evaluateActorTileHazardOccupation } from './spatial/terrain_traversal_resolver.ts';
-import {
-  executeActiveSpellRayAttack,
-  executeDnD35eSpellCast,
-  initiateActiveSpellAbilityTargeting,
-  resolveDnD35eSpellItemEffect
-} from './magic/spell_cast_resolver.ts';
-import { voluntarilyReleaseConcentration } from './magic/concentration_lifecycle.ts';
-import { toggleVoluntarySpellResistance } from './magic/resistance_resolver.ts';
+import { executeDnD35eSpellCast, resolveDnD35eSpellItemEffect } from './magic/spell_cast_resolver.ts';
 import { completeDnD35eResurrection } from './magic/resurrection_resolver.ts';
-import { setActorSanctumArea } from './magic/spell_cast_helpers.ts';
-import {
-  executeSoulmeldTeleport,
-  initiateSoulmeldTeleportTargeting,
-  parseReallocatePointsEffectId,
-  reallocateActorEssentia
-} from './magic/incarnum.ts';
 import { collectDnD35eSpellSubTargetCandidates } from './magic/spell_subtarget.ts';
 import { syncActorResourcePoolsComponent } from './level_ledger.ts';
 import {
@@ -146,22 +106,7 @@ import {
 import { spawnArcaneCasterSpellbookLoot } from './magic/spellbook_loot.ts';
 import { DND35E_SYSTEM_CONTENT_FILES } from './system_content_files.ts';
 import { getDnD35SystemContent, parseDnD35SystemContent } from './types/dnd35e_system.types.ts';
-
-import {
-  DND35E_CREATURE_TYPE_TAG,
-  DND35E_INCARNUM_KEY,
-  DND35E_MANEUVER_KEY,
-  DND35E_PSIONICS_KEY,
-  DND35E_REACTION_KEY,
-  DND35E_RULE_KEY,
-  DND35E_SLA_KEY,
-  DND35E_SPELL_KEY,
-  DND35E_TRAIT_TAG
-} from './constants/protocol_keys.constants.ts';
-import { executePsionicPower, initiatePsionicAbilityUse } from './magic/psionics_resolver.ts';
-import { parsePsionicEffectId } from './magic/psionics_scaling.ts';
-import { executeSpellLikeAbility, initiateSpellLikeAbilityUse } from './magic/sla_resolver.ts';
-import { parseSlaEffectId } from './magic/sla_scaling.ts';
+import { DND35E_CREATURE_TYPE_TAG, DND35E_RULE_KEY, DND35E_TRAIT_TAG } from './constants/protocol_keys.constants.ts';
 import {
   canDnD35eActorPerformIntent,
   evaluateDnD35eActorIntentAffordability,
@@ -400,415 +345,15 @@ export const dnd35eRulesetContract: RulesetContract = {
         ...(context.subTarget !== undefined ? { subTarget: context.subTarget } : {})
       });
     }
-    if (context.verb === DND35E_SPELL_KEY.VerbSpellRayAttack && context.spellId && context.slotId) {
-      return executeActiveSpellRayAttack(state, actorId, targetPos, context.spellId, context.slotId);
-    }
-    if (context.verb === DND35E_REACTION_KEY.VerbImmediateEvadeTeleport) {
-      return executeAbruptJauntTeleport(state, actorId, targetPos.x, targetPos.y, true, {
-        ...(context.spellId !== undefined ? { poolId: context.spellId } : {})
-      });
-    }
-    if (context.verb === DND35E_SLA_KEY.VerbActivateSla && context.spellId) {
-      return executeSpellLikeAbility(
-        state,
-        actorId,
-        { x: targetPos.x, y: targetPos.y, ...(targetPos.z !== undefined ? { z: targetPos.z } : {}) },
-        {
-          spellId: context.spellId,
-          ...(context.metamagicFeatIds !== undefined ? { metaFeatIds: context.metamagicFeatIds } : {})
-        }
-      );
-    }
-    if (
-      (context.verb === DND35E_PSIONICS_KEY.VerbManifestPower ||
-        context.verb === DND35E_PSIONICS_KEY.VerbActivatePla) &&
-      context.spellId
-    ) {
-      return executePsionicPower(
-        state,
-        actorId,
-        { x: targetPos.x, y: targetPos.y, ...(targetPos.z !== undefined ? { z: targetPos.z } : {}) },
-        {
-          powerId: context.spellId,
-          isPsiLikeAbility: context.verb === DND35E_PSIONICS_KEY.VerbActivatePla,
-          ...(context.spellLevel !== undefined ? { requestedAugmentPp: context.spellLevel } : {})
-        }
-      );
-    }
-    if (context.verb === DND35E_INCARNUM_KEY.VerbSoulmeldTeleport && context.spellId) {
-      return executeSoulmeldTeleport(state, actorId, context.spellId, targetPos.x, targetPos.y);
-    }
-    if (context.verb === 'charge') {
-      const targetZ = targetPos.z ?? 0;
-      const occupants = getEntitiesAtPosition(state, targetPos.x, targetPos.y, targetZ);
-      const targetId =
-        occupants.find((id) => {
-          if (id === actorId) return false;
-          const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-          return fighter !== undefined && fighter.hp > 0 && isHostile(state, actorId, id);
-        }) ??
-        occupants.find((id) => {
-          if (id === actorId) return false;
-          const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-          return fighter !== undefined && fighter.hp > 0;
-        });
-      if (targetId === undefined) {
-        return {
-          state: addMessage(state, '[Charge] Select a living target to Charge.', MessageLogCategory.System),
-          success: false
-        };
-      }
-      return executeDnD35eChargeAction(state, actorId, targetId);
-    }
-    if (context.verb === 'channel_spell' && context.subTarget?.kind === 'spell_choice') {
-      const weaponId = findPrimaryMeleeWeaponEntityId(state, actorId);
-      if (weaponId === undefined) {
-        return {
-          state: reportActorActionBlocked(state, actorId, {
-            headText: 'No Melee Weapon',
-            logMessage: 'Channel Spell: Equip a melee weapon first.',
-            dedupeKey: `${actorId}:channel_spell:no_weapon`
-          }),
-          success: false
-        };
-      }
-      return channelSpellIntoWeapon(state, actorId, weaponId, context.subTarget.classId, context.subTarget.spellId, {
-        slotId: context.subTarget.slotId,
-        spellLevel: context.subTarget.spellLevel
-      });
-    }
-    if (context.verb === 'order_harry') {
-      const targetZ = targetPos.z ?? 0;
-      const occupants = getEntitiesAtPosition(state, targetPos.x, targetPos.y, targetZ);
-      const targetId = occupants.find((id) => {
-        if (id === actorId) return false;
-        const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-        return fighter !== undefined && fighter.hp > 0 && isHostile(state, actorId, id);
-      });
-      if (targetId === undefined) {
-        return {
-          state: reportActorActionBlocked(state, actorId, {
-            headText: 'No Target',
-            logMessage: '[Harry] Select a living hostile target within 30 ft.',
-            dedupeKey: `${actorId}:harry:no_target`
-          }),
-          success: false
-        };
-      }
-      return executeHarrierHarryCommand(state, actorId, targetId);
-    }
-    if (context.verb === 'initiate_maneuver' && context.convertedSpellId) {
-      const maneuverId = context.convertedSpellId;
-      const targetZ = targetPos.z ?? 0;
-      const occupants = getEntitiesAtPosition(state, targetPos.x, targetPos.y, targetZ);
-      const targetId =
-        occupants.find((id) => {
-          if (id === actorId) return false;
-          const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-          return fighter !== undefined && fighter.hp > 0 && isHostile(state, actorId, id);
-        }) ??
-        occupants.find((id) => {
-          if (id === actorId) return false;
-          const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-          if (fighter !== undefined && fighter.hp > 0) return true;
-          return getComponent(state, id, ComponentType.Structural) !== undefined;
-        });
-      if (targetId === undefined) {
-        return {
-          state: reportActorActionBlocked(state, actorId, {
-            headText: 'No Target',
-            logMessage: 'Select an adjacent target to initiate your martial strike.',
-            dedupeKey: `${actorId}:maneuver:no_target`
-          }),
-          success: false
-        };
-      }
-      return executeDnD35eManeuverInitiation(state, actorId, maneuverId, targetId);
-    }
-    if (context.verb === 'pool_ability' && context.convertedSpellId) {
-      const targetZ = targetPos.z ?? 0;
-      const occupants = getEntitiesAtPosition(state, targetPos.x, targetPos.y, targetZ);
-      const requireEnemy = context.isOffensive === true;
-      const targetId = occupants.find((id) => {
-        const fighter = getComponent(state, id, ComponentType.Fighter) as FighterComponent | undefined;
-        if (!fighter || fighter.hp <= 0) return false;
-        if (requireEnemy) return id !== actorId && isHostile(state, actorId, id);
-        return id === actorId || !isHostile(state, actorId, id);
-      });
-      if (targetId === undefined) {
-        return {
-          state: reportActorActionBlocked(state, actorId, {
-            headText: 'No Target',
-            logMessage: requireEnemy
-              ? 'Select a living hostile target in range.'
-              : 'Select a living ally (or yourself) in range.',
-            dedupeKey: `${actorId}:pool_ability:no_target`
-          }),
-          success: false
-        };
-      }
-      return executeDnD35eResourcePoolAbility(state, actorId, context.convertedSpellId, {
-        targetEntityId: targetId,
-        targetPos: { x: targetPos.x, y: targetPos.y }
-      });
+    const targetHandler = findDnD35eAbilityHandlerByTargetingVerb(context.verb);
+    if (targetHandler?.executeTargeted) {
+      return targetHandler.executeTargeted(state, actorId, targetPos, context);
     }
     return { state, success: false };
   },
   resolveUseAbility(state, intent) {
-    if (intent.effectId === CONSOLE_ACTION_EFFECT_ID.Charge) {
-      return initiateDnD35eChargeTargeting(state, intent.entityId);
-    }
-    if (intent.effectId === 'channel_spell' || intent.effectId.startsWith('channel_spell:')) {
-      const sys = getDnD35SystemContent(state.campaign) ?? undefined;
-      const match = findActiveChannelSpellProfile(state, intent.entityId, sys);
-      if (!match) {
-        return {
-          state: addMessage(state, 'No active Channel Spell class ability found.', MessageLogCategory.System),
-          success: false
-        };
-      }
-      const weaponId = findPrimaryMeleeWeaponEntityId(state, intent.entityId);
-      if (weaponId === undefined) {
-        return {
-          state: reportActorActionBlocked(state, intent.entityId, {
-            headText: 'No Melee Weapon',
-            logMessage: `${match.profile.name}: Equip a melee weapon first.`,
-            dedupeKey: `${intent.entityId}:channel_spell:no_weapon`
-          }),
-          success: false
-        };
-      }
-      if (intent.effectId.startsWith('channel_spell:')) {
-        const parts = intent.effectId.split(':');
-        const classId = parts[1];
-        const spellId = parts[2];
-        const slotId = parts[3];
-        if (classId && spellId) {
-          return channelSpellIntoWeapon(state, intent.entityId, weaponId, classId, spellId, {
-            ...(slotId ? { slotId } : {})
-          });
-        }
-      }
-      const candidates = buildChannelSpellPickerCandidates(state, intent.entityId, match.profile, sys);
-      if (candidates.length === 0) {
-        return {
-          state: reportActorActionBlocked(state, intent.entityId, {
-            headText: 'No Spell Slots',
-            logMessage: `${match.profile.name}: No eligible creature-targeting spells available to channel.`,
-            dedupeKey: `${intent.entityId}:channel_spell:no_slots`
-          }),
-          success: false
-        };
-      }
-      const actorPos = getComponent(state, intent.entityId, ComponentType.Position) ?? { x: 0, y: 0, z: 0 };
-      return {
-        state: {
-          ...state,
-          pendingSubTargetSelection: {
-            actorId: intent.entityId,
-            targetEntityId: intent.entityId,
-            targetPos: { x: actorPos.x, y: actorPos.y, ...(actorPos.z !== undefined ? { z: actorPos.z } : {}) },
-            promptTitle: `${match.profile.name} — Choose Spell`,
-            context: { verb: 'channel_spell' },
-            candidates
-          }
-        },
-        success: true
-      };
-    }
-    if (intent.effectId === 'harrier_harry') {
-      const pos = getComponent(state, intent.entityId, ComponentType.Position);
-      if (!pos) return { state, success: false };
-      return {
-        state: addMessage(
-          {
-            ...state,
-            targetingMode: {
-              active: true,
-              x: pos.x,
-              y: pos.y,
-              maxRangeTiles: Math.floor(HARRIER_COMMAND_RANGE_FT / FEET_PER_GRID_SQUARE),
-              context: { verb: 'order_harry' }
-            }
-          },
-          'Select a hostile target within 30 ft for your Harrier to Harry.',
-          MessageLogCategory.System
-        ),
-        success: true
-      };
-    }
-    if (intent.effectId === 'skill:stealth') {
-      const res = toggleActorStealth(state, intent.entityId);
-      return { state: res.state, success: res.reason === undefined };
-    }
-    if (intent.effectId === 'skill:fast_stealth') {
-      return { state: toggleActorFastStealth(state, intent.entityId), success: true };
-    }
-    if (intent.effectId === 'dnd35e:lower_spell_resistance') {
-      const dag = evaluateDnD35eEntityDAG(state, intent.entityId);
-      const res = toggleVoluntarySpellResistance(state, intent.entityId, {
-        ...(dag?.ruleOverrides !== undefined ? { ruleOverrides: dag.ruleOverrides } : {})
-      });
-      return { state: res.state, success: res.ok };
-    }
-    if (intent.effectId === 'dnd35e:release_concentration') {
-      const hadConcentration = getDnD35EntityData(state, intent.entityId).activeConcentration !== undefined;
-      return { state: voluntarilyReleaseConcentration(state, intent.entityId), success: hadConcentration };
-    }
-    if (intent.effectId === 'dnd35e:designate_sanctum' || intent.effectId.startsWith('dnd35e:designate_sanctum:')) {
-      const explicitArea = intent.effectId.startsWith('dnd35e:designate_sanctum:')
-        ? intent.effectId.slice('dnd35e:designate_sanctum:'.length).trim()
-        : '';
-      const areaId = explicitArea || state.currentAreaId;
-      if (!areaId) return { state, success: false };
-      const nextState = setActorSanctumArea(state, intent.entityId, areaId);
-      const actorName = resolveEntityDisplayName(nextState, intent.entityId, 'You');
-      return {
-        state: addMessage(
-          nextState,
-          `${actorName} designates "${areaId}" as their arcane sanctum.`,
-          MessageLogCategory.System
-        ),
-        success: true
-      };
-    }
-    if (intent.effectId === 'dnd35e:clear_sanctum') {
-      const nextState = setActorSanctumArea(state, intent.entityId, undefined);
-      const actorName = resolveEntityDisplayName(nextState, intent.entityId, 'You');
-      return {
-        state: addMessage(
-          nextState,
-          `${actorName} releases their arcane sanctum designation.`,
-          MessageLogCategory.System
-        ),
-        success: true
-      };
-    }
-    if (intent.effectId.startsWith('dnd35e:command_summon:')) {
-      const parts = intent.effectId.split(':');
-      const summonIdNum = Number(parts[2]);
-      const stanceRaw = parts[3];
-      const validStance =
-        stanceRaw === 'aggressive' || stanceRaw === 'defensive' || stanceRaw === 'passive' || stanceRaw === 'hold'
-          ? stanceRaw
-          : undefined;
-      if (!Number.isInteger(summonIdNum) || summonIdNum <= 0) {
-        return { state, success: false };
-      }
-      const res = issueControlledSummonCommand(state, intent.entityId, summonIdNum as EntityId, {
-        ...(validStance !== undefined ? { stance: validStance } : {})
-      });
-      return { state: res.state, success: res.ok };
-    }
-    if (intent.effectId.startsWith(DND35E_MANEUVER_KEY.EffectPrefixManeuver)) {
-      const maneuverId = intent.effectId.slice(DND35E_MANEUVER_KEY.EffectPrefixManeuver.length);
-      const sys = getDnD35SystemContent(state.campaign);
-      const mDef = sys?.maneuvers?.[maneuverId];
-      if (!mDef) {
-        return {
-          state: addMessage(state, `Unknown martial maneuver "${maneuverId}".`, MessageLogCategory.System),
-          success: false
-        };
-      }
-      if (mDef.range === 'personal' || mDef.maneuverType === 'stance') {
-        return executeDnD35eManeuverInitiation(state, intent.entityId, maneuverId);
-      }
-      const pos = getComponent(state, intent.entityId, ComponentType.Position);
-      if (!pos) return { state, success: false };
-      const reachBand = resolveActorMeleeReachBand(state, intent.entityId);
-      const maxRangeTiles = Math.max(1, Math.floor(reachBand.maxReachFt / FEET_PER_GRID_SQUARE));
-      return {
-        state: addMessage(
-          {
-            ...state,
-            targetingMode: {
-              active: true,
-              x: pos.x,
-              y: pos.y,
-              maxRangeTiles,
-              context: { verb: 'initiate_maneuver', convertedSpellId: maneuverId }
-            }
-          },
-          `Select a melee target for ${mDef.name}.`,
-          MessageLogCategory.System
-        ),
-        success: true
-      };
-    }
-    const parsedRealloc = parseReallocatePointsEffectId(intent.effectId);
-    if (parsedRealloc && parsedRealloc.poolId === DND35E_INCARNUM_KEY.EssentiaPoolId) {
-      return reallocateActorEssentia(state, intent.entityId, parsedRealloc.allocations);
-    }
-    if (intent.effectId.startsWith(DND35E_INCARNUM_KEY.EffectPrefixSoulmeld)) {
-      const meldId = intent.effectId.slice(DND35E_INCARNUM_KEY.EffectPrefixSoulmeld.length);
-      return initiateSoulmeldTeleportTargeting(state, intent.entityId, meldId);
-    }
-    if (intent.effectId.startsWith(DND35E_SPELL_KEY.EffectPrefixSpellAbility)) {
-      return initiateActiveSpellAbilityTargeting(state, intent.entityId, intent.effectId);
-    }
-    if (parseSlaEffectId(intent.effectId)) {
-      return initiateSpellLikeAbilityUse(state, intent.entityId, intent.effectId);
-    }
-    if (parsePsionicEffectId(intent.effectId)) {
-      return initiatePsionicAbilityUse(state, intent.entityId, intent.effectId);
-    }
-    if (intent.effectId.startsWith(CONSOLE_EFFECT_ID_PREFIX.Pool)) {
-      const poolId = intent.effectId.slice(CONSOLE_EFFECT_ID_PREFIX.Pool.length);
-      const sys = getDnD35SystemContent(state.campaign) ?? undefined;
-      const dndData = getDnD35EntityData(state, intent.entityId);
-      const resolvedDesc =
-        findActorResourcePoolDescriptor(dndData, poolId, sys) ?? findSystemResourcePoolDescriptor(poolId, sys);
-      const poolAction = resolvedDesc?.poolDesc.poolAction;
-      const needsAllyTarget =
-        (poolAction?.kind === 'status_buff' || poolAction?.kind === 'arm_declared_roll_bonus') &&
-        (poolAction.targetMode === 'chosen_ally' || poolAction.targetMode === 'self_or_chosen_ally');
-      const needsEnemyTarget = poolAction?.kind === 'reserve_save_or_condition';
-      if (needsAllyTarget || needsEnemyTarget) {
-        const pos = getComponent(state, intent.entityId, ComponentType.Position);
-        if (!pos) return { state, success: false };
-        const maxRangeTiles = Math.max(1, Math.floor(poolAction.rangeFt / FEET_PER_GRID_SQUARE));
-        return {
-          state: addMessage(
-            {
-              ...state,
-              targetingMode: {
-                active: true,
-                x: pos.x,
-                y: pos.y,
-                maxRangeTiles,
-                context: {
-                  verb: 'pool_ability',
-                  convertedSpellId: poolId,
-                  ...(needsEnemyTarget ? { isOffensive: true, skipAllies: true } : { isOffensive: false })
-                }
-              }
-            },
-            `Select a target within ${poolAction.rangeFt} ft for ${resolvedDesc?.label ?? poolId.replace(/_/g, ' ')}.`,
-            MessageLogCategory.System
-          ),
-          success: true
-        };
-      }
-      return executeDnD35eResourcePoolAbility(state, intent.entityId, poolId);
-    }
-    const parsedItemAbility = parseItemAbilityEffectId(intent.effectId);
-    if (parsedItemAbility) {
-      return activateEquippedItemAbility(
-        state,
-        intent.entityId,
-        parsedItemAbility.itemEntityId as EntityId,
-        parsedItemAbility.abilityId
-      );
-    }
-    if (intent.effectId.startsWith('shapeshift:')) {
-      const formId = intent.effectId.slice('shapeshift:'.length) as DnD35ShapeshiftFormId;
-      return executeDruidShapeshift(state, intent.entityId, formId);
-    }
-    if (intent.effectId.startsWith('shapeshift_')) {
-      const formId = intent.effectId.slice('shapeshift_'.length) as DnD35ShapeshiftFormId;
-      return executeDruidShapeshift(state, intent.entityId, formId);
-    }
-    return null;
+    const matched = findDnD35eAbilityHandler(intent.effectId);
+    return matched ? matched.handler.execute(state, intent.entityId, matched.parsed) : null;
   },
   resolveActorSpatialProfile: resolveDnD35eActorSpatialProfile,
   syncActorSpatialFootprint: syncDnD35eActorSpatialFootprint,
@@ -964,6 +509,9 @@ export const dnd35eRulesetContract: RulesetContract = {
   resolveSpeciesCompatibilityRules: resolveDnD35eSpeciesCompatibilityRules,
   resolveSettlementCategory: resolveDnD35eSettlementCategory,
   resolveAllSettlementCategories: resolveDnD35eAllSettlementCategories,
+  resolveActorSettlementEconomyModifiers: resolveDnD35eActorSettlementEconomyModifiers,
+  resolveActorSocialActions: resolveDnD35eActorSocialActions,
+  resolveSocialAttitudeShift: resolveDnD35eSocialAttitudeShift,
   resolveDemographicProfile: resolveDnD35eDemographicProfile,
   resolveAllDemographicProfiles: resolveDnD35eAllDemographicProfiles,
   resolveReproductionParams: resolveDnD35eReproductionParams,

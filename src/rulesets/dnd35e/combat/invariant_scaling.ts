@@ -5,6 +5,7 @@
  */
 
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { DND35E_ENERGY_RESISTANCE_STAT_PREFIX } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { appendSourcePath } from '../modifiers.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
@@ -34,7 +35,7 @@ export const DEFAULT_VOW_ABILITY_ENHANCEMENT_ORDER: ReadonlyArray<AbilityId> = [
 ];
 
 /** Prefix marking stat modifiers carrying feat-granted energy resistances. */
-export const ENERGY_RESISTANCE_STAT_PREFIX = 'energy_resistance:';
+export const ENERGY_RESISTANCE_STAT_PREFIX = DND35E_ENERGY_RESISTANCE_STAT_PREFIX;
 
 /** Default sourcePath prefix marking temporary DR granted by HD-tiered feats. */
 export const FEAT_HD_DR_SOURCE_PREFIX = 'feat:hd_dr:';
@@ -206,6 +207,7 @@ export function isSourcePathSuppressed(
       sp.startsWith(`class:${sid}/`) ||
       sp.includes(`/feature:${sid}/`) ||
       sp.includes(`/domain:${sid}/`) ||
+      sp.startsWith(`domain:${sid}/`) ||
       sp.startsWith(`bundle:${sid}/`) ||
       sp.startsWith(`bundle:${sid}:`) ||
       sidAttr.startsWith(`feat:${sid}:`)

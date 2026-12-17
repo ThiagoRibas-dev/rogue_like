@@ -37,6 +37,7 @@
     "naturalArmorBonus": 6,
     "rhdProgression": {
       "baseHdCount": 2,
+      "tierSynthesizerKind": "elemental",
       "saveCurveOverrides": {
         "fortCurve": "good",
         "refCurve": "poor",

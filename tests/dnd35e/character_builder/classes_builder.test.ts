@@ -64,6 +64,7 @@ import {
 import { getDnD35EntityData } from '../../../src/rulesets/dnd35e/srd_registry.ts';
 import { getDnD35SystemContent } from '../../../src/rulesets/dnd35e/types/dnd35e_system.types.ts';
 import { ComponentType, type FighterComponent } from '../../../src/types/components.types.ts';
+import { DND35E_TRAIT_TAG } from '../../../src/rulesets/dnd35e/constants/protocol_keys.constants.ts';
 import { buildGameState, loadCampaignFromDisk } from '../../_helpers/fixtures.ts';
 
 describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, ACFs, Domains & Character Builder', () => {
@@ -80,6 +81,7 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
     expect(baseClasses.map((c) => c.id).sort()).toEqual([
       'barbarian',
       'bard',
+      'binder',
       'cleric',
       'crusader',
       'druid',
@@ -88,8 +90,12 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
       'paladin',
       'ranger',
       'rogue',
+      'shadowcaster',
       'sorcerer',
+      'soulknife',
+      'spellthief',
       'totemist',
+      'truenamer',
       'wizard'
     ]);
 
@@ -642,8 +648,8 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
     expect(sys.races['gelatinous_cube']?.isPlayableRace).toBe(false);
     expect(sys.races['beholder']?.isPlayableRace).toBe(false);
 
-    // 2. All 51 D&D skills loaded with synergies, actions, and Take 10/20 flags
-    expect(Object.keys(sys.skills).length).toBe(51);
+    // 2. All 55 D&D skills loaded with synergies, actions, and Take 10/20 flags
+    expect(Object.keys(sys.skills).length).toBe(55);
     const bluffTargets = getSkillsGrantedSynergyBy('bluff', sys.skills);
     expect(bluffTargets).toContain('diplomacy');
     expect(bluffTargets).toContain('disguise');
@@ -1021,7 +1027,7 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
         activeClassFeatures: ['pounce', 'rage_1', 'illiteracy'],
         hasPounce: false
       } as unknown as DnD35EntityData;
-      const tags = projectDnD35ActorSemanticTags(dndWithPounce, []);
+      const tags = projectDnD35ActorSemanticTags(dndWithPounce, [DND35E_TRAIT_TAG.Pounce]);
       expect(tags).toContain('special_attack:pounce');
       expect(tags).toContain('trait:special_attack');
     });

@@ -2,10 +2,12 @@ import { z } from 'zod';
 import { ContentSourceOriginSchema, DnD35DamageTypeSchema } from './base_system.types.ts';
 import {
   DnD35EffectBundleSchema,
+  DnD35EffectLifecycleDescriptorSchema,
   DnD35InvariantConditionRuleSchema,
   DnD35ModifierTagConditionSchema,
   DnD35SpellStrikeDescriptorSchema,
-  DnD35TargetCategorySchema
+  DnD35TargetCategorySchema,
+  DnD35WishLikeDescriptorSchema
 } from './effect_system.types.ts';
 
 /**
@@ -476,6 +478,15 @@ export const DnD35SpellEffectUnitSchema = z.discriminatedUnion('type', [
     questionsPerTwoCl: z.number().int().positive().default(1),
     cooldownDays: z.number().int().positive().default(7),
     saveType: z.enum(['fort', 'ref', 'will']).default('will')
+  }),
+  SpellEffectUnitBaseSchema.extend({
+    type: z.literal('modify_taint'),
+    mode: z.enum(['inflict', 'dispel', 'detect']).default('detect'),
+    axis: z.enum(['corruption', 'depravity', 'both']).default('both'),
+    delta: z.number().int().optional(),
+    removeDice: z.string().optional(),
+    saveType: z.enum(['fort', 'ref', 'will']).optional(),
+    rangeFt: z.number().int().positive().default(60)
   })
 ]);
 export type DnD35SpellEffectUnit = z.infer<typeof DnD35SpellEffectUnitSchema>;
@@ -534,6 +545,10 @@ export const DnD35SpellDefinitionSchema = z.object({
   effectBundle: DnD35EffectBundleSchema.optional(),
   effectUnits: z.array(DnD35SpellEffectUnitSchema).default([]),
   immediateReaction: DnD35ImmediateSpellReactionSchema.optional(),
+  castCondition: DnD35ModifierTagConditionSchema.optional(),
+  minSettlementCategoryId: z.string().optional(),
+  effectLifecycle: DnD35EffectLifecycleDescriptorSchema.optional(),
+  wishDescriptor: DnD35WishLikeDescriptorSchema.optional(),
   tags: z.array(z.string()).default([])
 });
 export type DnD35SpellDefinition = z.infer<typeof DnD35SpellDefinitionSchema>;

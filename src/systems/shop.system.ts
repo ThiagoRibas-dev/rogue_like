@@ -120,7 +120,7 @@ export function executeBuyItem(
   }
 
   const latestShop = getComponent(nextState, shopEntityId, ComponentType.Shop) as ShopComponent;
-  const shopEco = resolveShopEconomyProfile(nextState, latestShop, nextState.currentAreaId);
+  const shopEco = resolveShopEconomyProfile(nextState, latestShop, nextState.currentAreaId, buyerId, 'buy');
   const nextShop = applyShopReadyCashDelta(
     shopEco,
     {
@@ -226,7 +226,7 @@ export function executeSellItem(
     };
   }
 
-  const eligibility = evaluateMerchantBuybackEligibility(state, shopEntityId, itemDef, sellPrice);
+  const eligibility = evaluateMerchantBuybackEligibility(state, shopEntityId, itemDef, sellPrice, sellerId);
   if (!eligibility.allowed) {
     return {
       state: addMessage(

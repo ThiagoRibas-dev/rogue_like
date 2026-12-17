@@ -1,4 +1,10 @@
+import { DND35E_PROFICIENCY_TAG } from './constants/protocol_keys.constants.ts';
 import type { PrerequisiteEvalContext, PrerequisiteNode } from './prerequisite_types.ts';
+import {
+  type DnD35FeatDefinition,
+  type DnD35ItemDefinition,
+  getLastLoadedDnD35SystemContent
+} from './types/dnd35e_system.types.ts';
 
 /** Targets for weapon feats that are universally proficient per D&D 3.5e SRD. */
 const AUTO_PROFICIENT_WEAPON_TARGETS: ReadonlySet<string> = new Set([
@@ -19,90 +25,103 @@ const AUTO_PROFICIENT_WEAPON_TARGETS: ReadonlySet<string> = new Set([
   'spikes'
 ]);
 
-/** Canonical SRD Simple Weapon IDs for fallback category resolution. */
-const SRD_SIMPLE_WEAPON_IDS: ReadonlySet<string> = new Set([
-  'gauntlet',
-  'unarmed_strike',
-  'dagger',
-  'punching_dagger',
-  'spiked_gauntlet',
-  'light_mace',
-  'Mace, Light',
-  'mace_light',
-  'sickle',
-  'club',
-  'heavy_mace',
-  'mace_heavy',
-  'morningstar',
-  'shortspear',
-  'longspear',
-  'quarterstaff',
-  'spear',
-  'heavy_crossbow',
-  'crossbow_heavy',
-  'light_crossbow',
-  'crossbow_light',
-  'dart',
-  'javelin',
-  'sling'
-]);
+function getEquivalentWeaponId(
+  weaponId: string,
+  itemRegistry?: Readonly<Record<string, DnD35ItemDefinition>>
+): string | undefined {
+  const registry = itemRegistry ?? getLastLoadedDnD35SystemContent()?.items;
+  return registry?.[weaponId]?.weaponStats?.proficiencyEquivalentWeaponId;
+}
 
-/** Canonical SRD Martial Weapon IDs for fallback category resolution. */
-const SRD_MARTIAL_WEAPON_IDS: ReadonlySet<string> = new Set([
-  'throwing_axe',
-  'light_hammer',
-  'handaxe',
-  'kukri',
-  'light_pick',
-  'sap',
-  'short_sword',
-  'battleaxe',
-  'flail',
-  'longsword',
-  'heavy_pick',
-  'rapier',
-  'scimitar',
-  'trident',
-  'warhammer',
-  'falchion',
-  'glaive',
-  'greataxe',
-  'greatclub',
-  'heavy_flail',
-  'greatsword',
-  'guisarme',
-  'halberd',
-  'lance',
-  'ranseur',
-  'scythe',
-  'longbow',
-  'composite_longbow',
-  'shortbow',
-  'composite_shortbow'
-]);
+function collectProficiencyTagsFromFeats(
+  feats: ReadonlyArray<string>,
+  featRegistry: Readonly<Record<string, DnD35FeatDefinition>> | undefined
+): ReadonlyArray<string> {
+  if (!featRegistry) return [];
+  const tags: string[] = [];
+  for (const rawFeatId of feats) {
+    const colonIdx = rawFeatId.indexOf(':');
+    const baseId = colonIdx !== -1 ? rawFeatId.slice(0, colonIdx) : rawFeatId;
+    const featDef = featRegistry[rawFeatId] ?? featRegistry[baseId];
+    if (!featDef || featDef.effectBundle?.category !== 'proficiency') continue;
+    const targetSuffix = colonIdx !== -1 ? rawFeatId.slice(colonIdx + 1) : undefined;
+    if (targetSuffix !== undefined && featDef.repeatable?.targetCategory === 'weapon') {
+      if (targetSuffix === 'all') {
+        tags.push(...featDef.effectBundle.grantedTags);
+      } else {
+        tags.push(
+          `${DND35E_PROFICIENCY_TAG.Prefix}${targetSuffix}`,
+          `${DND35E_PROFICIENCY_TAG.WeaponPrefix}${targetSuffix}`
+        );
+      }
+      continue;
+    }
+    if (featDef.repeatable?.mode !== 'targeted') {
+      tags.push(...featDef.effectBundle.grantedTags);
+    }
+  }
+  return tags;
+}
 
-/**
- * Returns the composite/standard bow equivalent ID if applicable per SRD rules.
- */
-export function getEquivalentBowWeaponId(weaponId: string): string | undefined {
-  if (weaponId === 'longbow') return 'composite_longbow';
-  if (weaponId === 'composite_longbow') return 'longbow';
-  if (weaponId === 'shortbow') return 'composite_shortbow';
-  if (weaponId === 'composite_shortbow') return 'shortbow';
-  return undefined;
+function hasTargetedWeaponProficiencyFromFeats(
+  feats: ReadonlyArray<string>,
+  targetWeaponId: string,
+  equivWeaponId: string | undefined,
+  featRegistry: Readonly<Record<string, DnD35FeatDefinition>> | undefined,
+  weaponCategory: 'simple' | 'martial' | 'exotic' | undefined
+): boolean {
+  if (!featRegistry) return false;
+  const weaponMatches = (suffix: string): boolean =>
+    suffix === targetWeaponId || (equivWeaponId !== undefined && suffix === equivWeaponId);
+  const categoryAllowed = (filter: 'simple' | 'martial' | 'exotic' | undefined): boolean => {
+    if (filter === undefined || weaponCategory === undefined) return true;
+    if (weaponCategory === 'exotic') return filter === 'exotic';
+    if (weaponCategory === 'martial') return filter === 'martial' || filter === 'exotic';
+    return true;
+  };
+  for (const rawFeatId of feats) {
+    const colonIdx = rawFeatId.indexOf(':');
+    if (colonIdx !== -1) {
+      const baseId = rawFeatId.slice(0, colonIdx);
+      const suffix = rawFeatId.slice(colonIdx + 1);
+      const featDef = featRegistry[baseId];
+      if (
+        featDef?.effectBundle?.category === 'proficiency' &&
+        featDef.repeatable?.targetCategory === 'weapon' &&
+        weaponMatches(suffix) &&
+        categoryAllowed(featDef.repeatable.weaponProficiencyFilter)
+      ) {
+        return true;
+      }
+      continue;
+    }
+    for (const featDef of Object.values(featRegistry)) {
+      if (
+        featDef.effectBundle?.category === 'proficiency' &&
+        featDef.repeatable?.targetCategory === 'weapon' &&
+        rawFeatId.startsWith(`${featDef.id}_`)
+      ) {
+        const suffix = rawFeatId.slice(featDef.id.length + 1);
+        if (weaponMatches(suffix) && categoryAllowed(featDef.repeatable.weaponProficiencyFilter)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
 }
 
 /**
  * Checks whether `feats` contains `baseFeatId` parameterized for `targetId`
- * (including SRD composite bow equivalence).
+ * (including declarative `proficiencyEquivalentWeaponId` equivalence).
  */
 export function hasTargetedFeatInList(feats: ReadonlyArray<string>, baseFeatId: string, targetId: string): boolean {
   if (feats.includes(`${baseFeatId}:${targetId}`) || feats.includes(`${baseFeatId}_${targetId}`)) {
     return true;
   }
-  const equivBow = getEquivalentBowWeaponId(targetId);
-  if (equivBow !== undefined) {
-    return feats.includes(`${baseFeatId}:${equivBow}`) || feats.includes(`${baseFeatId}_${equivBow}`);
+  const equivWeaponId = getEquivalentWeaponId(targetId);
+  if (equivWeaponId !== undefined) {
+    return feats.includes(`${baseFeatId}:${equivWeaponId}`) || feats.includes(`${baseFeatId}_${equivWeaponId}`);
   }
   return false;
 }
@@ -118,49 +137,52 @@ export function evaluateProficiencyPrerequisite(
   const weaponIds = context.proficientWeaponIds ?? [];
   const armorCats = context.proficientArmorCategories ?? [];
   const shieldCats = context.proficientShieldCategories ?? [];
+  const sys = getLastLoadedDnD35SystemContent();
+  const profTags = new Set<string>([...context.tags, ...collectProficiencyTagsFromFeats(context.feats, sys?.feats)]);
 
   switch (node.scope) {
     case 'martial_all':
       return (
         categories.includes('martial') ||
-        context.tags.includes('proficiency:martial') ||
-        context.feats.includes('martial_weapon_proficiency_all')
+        profTags.has(DND35E_PROFICIENCY_TAG.Martial) ||
+        profTags.has(DND35E_PROFICIENCY_TAG.WeaponMartial)
       );
     case 'simple_all':
       return (
         categories.includes('simple') ||
-        context.tags.includes('proficiency:simple') ||
-        context.feats.includes('simple_weapon_proficiency')
+        profTags.has(DND35E_PROFICIENCY_TAG.Simple) ||
+        profTags.has(DND35E_PROFICIENCY_TAG.WeaponSimple)
       );
     case 'armor_light':
       return (
         armorCats.includes('light') ||
-        context.tags.includes('proficiency:armor_light') ||
-        context.feats.includes('armor_proficiency_light')
+        profTags.has(DND35E_PROFICIENCY_TAG.LegacyArmorLight) ||
+        profTags.has(DND35E_PROFICIENCY_TAG.ArmorLight)
       );
     case 'armor_medium':
       return (
         armorCats.includes('medium') ||
-        context.tags.includes('proficiency:armor_medium') ||
-        context.feats.includes('armor_proficiency_medium')
+        profTags.has(DND35E_PROFICIENCY_TAG.LegacyArmorMedium) ||
+        profTags.has(DND35E_PROFICIENCY_TAG.ArmorMedium)
       );
     case 'armor_heavy':
       return (
         armorCats.includes('heavy') ||
-        context.tags.includes('proficiency:armor_heavy') ||
-        context.feats.includes('armor_proficiency_heavy')
+        profTags.has(DND35E_PROFICIENCY_TAG.LegacyArmorHeavy) ||
+        profTags.has(DND35E_PROFICIENCY_TAG.ArmorHeavy)
       );
     case 'shield':
       return (
         shieldCats.includes('shield') ||
-        context.tags.includes('proficiency:shields') ||
-        context.feats.includes('shield_proficiency')
+        profTags.has(DND35E_PROFICIENCY_TAG.LegacyShields) ||
+        profTags.has(DND35E_PROFICIENCY_TAG.ShieldAny) ||
+        profTags.has(DND35E_PROFICIENCY_TAG.LegacyShield)
       );
     case 'tower_shield':
       return (
         shieldCats.includes('tower') ||
-        context.tags.includes('proficiency:tower_shield') ||
-        context.feats.includes('tower_shield_proficiency')
+        profTags.has(DND35E_PROFICIENCY_TAG.LegacyTowerShield) ||
+        profTags.has(DND35E_PROFICIENCY_TAG.ShieldTower)
       );
     case 'selected_weapon':
     case 'weapon': {
@@ -173,28 +195,41 @@ export function evaluateProficiencyPrerequisite(
       }
       if (AUTO_PROFICIENT_WEAPON_TARGETS.has(targetWeaponId)) return true;
       if (weaponIds.includes(targetWeaponId)) return true;
-      const equivBow = getEquivalentBowWeaponId(targetWeaponId);
-      if (equivBow !== undefined && weaponIds.includes(equivBow)) return true;
+      const equivWeaponId = getEquivalentWeaponId(targetWeaponId, sys?.items);
+      if (equivWeaponId !== undefined && weaponIds.includes(equivWeaponId)) return true;
+      const weaponCategory = sys?.items?.[targetWeaponId]?.weaponStats?.proficiencyCategory;
       if (
-        hasTargetedFeatInList(context.feats, 'exotic_weapon_proficiency', targetWeaponId) ||
-        hasTargetedFeatInList(context.feats, 'martial_weapon_proficiency', targetWeaponId) ||
-        context.tags.includes(`proficiency:${targetWeaponId}`)
+        profTags.has(`${DND35E_PROFICIENCY_TAG.Prefix}${targetWeaponId}`) ||
+        profTags.has(`${DND35E_PROFICIENCY_TAG.WeaponPrefix}${targetWeaponId}`) ||
+        (equivWeaponId !== undefined &&
+          (profTags.has(`${DND35E_PROFICIENCY_TAG.Prefix}${equivWeaponId}`) ||
+            profTags.has(`${DND35E_PROFICIENCY_TAG.WeaponPrefix}${equivWeaponId}`))) ||
+        hasTargetedWeaponProficiencyFromFeats(context.feats, targetWeaponId, equivWeaponId, sys?.feats, weaponCategory)
       ) {
         return true;
       }
-      if (SRD_SIMPLE_WEAPON_IDS.has(targetWeaponId)) {
+      if (weaponCategory === 'simple') {
         return (
           categories.includes('simple') ||
-          context.tags.includes('proficiency:simple') ||
-          context.feats.includes('simple_weapon_proficiency') ||
+          categories.includes('martial') ||
+          profTags.has(DND35E_PROFICIENCY_TAG.Simple) ||
+          profTags.has(DND35E_PROFICIENCY_TAG.WeaponSimple) ||
           (context.proficientWeaponCategories === undefined && context.proficientWeaponIds === undefined)
         );
       }
-      if (SRD_MARTIAL_WEAPON_IDS.has(targetWeaponId)) {
+      if (weaponCategory === 'martial') {
         return (
           categories.includes('martial') ||
-          context.tags.includes('proficiency:martial') ||
+          profTags.has(DND35E_PROFICIENCY_TAG.Martial) ||
+          profTags.has(DND35E_PROFICIENCY_TAG.WeaponMartial) ||
           (context.proficientWeaponCategories === undefined && context.proficientWeaponIds === undefined)
+        );
+      }
+      if (weaponCategory === 'exotic') {
+        return (
+          categories.includes('exotic') ||
+          profTags.has(DND35E_PROFICIENCY_TAG.Exotic) ||
+          profTags.has(DND35E_PROFICIENCY_TAG.WeaponExotic)
         );
       }
       return categories.includes('exotic');

@@ -74,8 +74,43 @@ import {
   type HusbandryVerb
 } from './labor/pasture.system.ts';
 import { advanceWorkshopBillWork } from './labor/workshop.system.ts';
+import { CONSOLE_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { CanonicalNeedKey } from '../constants/personality.constants.ts';
+import { collectConsoleActorSemanticTags } from './environment_tags.ts';
+import { satisfyActorNeed } from './psychology/needs.system.ts';
 import { getTileDefAt } from '../map/map_accessor.ts';
 import type { LaborProfileComponent } from '../types/components.types.ts';
+const ORGANIC_EDIBLE_TAGS: ReadonlyArray<string> = ['organic', 'food', 'corpse', 'carrion', 'spoiled'];
+const ORGANIC_SCAVENGE_NOURISHMENT_GAIN = 25;
+
+/**
+ * Evaluates whether `actorId` can eat `targetEntityId` via organic-scavenging traits
+ * (`trait:eat_any_organic_matter`) even when the item lacks `consumable` metadata (`Gap 8`).
+ */
+export function evaluateActorItemEdibility(
+  state: Readonly<GameState>,
+  actorId: EntityId,
+  targetEntityId: EntityId
+): boolean {
+  const consoleTags = collectConsoleActorSemanticTags(state, actorId);
+  const rulesetTags = getActiveRuleset(state as GameState).projectActorSemanticTags?.(state, actorId) ?? [];
+  const hasTrait =
+    consoleTags.includes(CONSOLE_TRAIT_TAG.EatAnyOrganicMatter) ||
+    rulesetTags.includes(CONSOLE_TRAIT_TAG.EatAnyOrganicMatter);
+  if (!hasTrait) return false;
+
+  if (getComponent(state, targetEntityId, ComponentType.Corpse) !== undefined) {
+    return true;
+  }
+  const targetTags = getComponent(state, targetEntityId, ComponentType.Tags) as TagsComponent | undefined;
+  if (targetTags?.tags.some((t) => ORGANIC_EDIBLE_TAGS.includes(t))) {
+    return true;
+  }
+  const itemComp = getComponent(state, targetEntityId, ComponentType.Item) as ItemComponent | undefined;
+  const itemDef = itemComp ? state.campaign.items[itemComp.itemId] : undefined;
+  return itemDef?.tags?.some((t) => ORGANIC_EDIBLE_TAGS.includes(t)) ?? false;
+}
+
 /** Physical and touch-based interaction verbs that require target proximity within actor reach. */
 export const TOUCH_INTERACTION_VERBS: ReadonlySet<Verb> = new Set<Verb>([
   'open',
@@ -910,7 +945,10 @@ export function processApplyIntent(
             nextState = addMessage(nextState, `${actorName} uses ${itemName}.`, MessageLogCategory.System);
           }
         }
-        nextState = applyItemEffect(nextState, intent.entityId, itemDef.consumable.effectId, itemName, targetActorId);
+        nextState = applyItemEffect(nextState, intent.entityId, itemDef.consumable.effectId, itemName, targetActorId, {
+          itemEntityId: consumableEntityId,
+          ...(itemDef.category !== undefined ? { itemCategory: itemDef.category } : {})
+        });
 
         const latestItemComp =
           (getComponent(nextState, consumableEntityId, ComponentType.Item) as ItemComponent | undefined) ?? itemComp;
@@ -949,6 +987,57 @@ export function processApplyIntent(
           events: [resolvedEvent]
         };
       }
+    }
+
+    const organicTargetId =
+      consumableEntityId ?? (intent.target.type === 'entity' ? intent.target.entityId : undefined);
+    if (
+      intent.verb === 'eat' &&
+      organicTargetId !== undefined &&
+      evaluateActorItemEdibility(state, intent.entityId, organicTargetId)
+    ) {
+      const targetItem = getComponent(state, organicTargetId, ComponentType.Item) as ItemComponent | undefined;
+      const targetItemDef = targetItem ? state.campaign.items[targetItem.itemId] : undefined;
+      const targetDisplay = resolveEntityDisplayName(state, organicTargetId, targetItemDef?.name ?? 'organic matter');
+      let nextState = satisfyActorNeed(
+        state,
+        intent.entityId,
+        CanonicalNeedKey.Nourishment,
+        ORGANIC_SCAVENGE_NOURISHMENT_GAIN
+      );
+      if (isPlayerEntity(nextState, intent.entityId)) {
+        nextState = addMessage(nextState, `You devour the ${targetDisplay}.`, MessageLogCategory.System);
+      }
+
+      const remainingCharges = (targetItem?.charges ?? 1) - 1;
+      if (targetItem && remainingCharges > 0) {
+        nextState = addComponent(nextState, organicTargetId, {
+          ...targetItem,
+          charges: remainingCharges
+        });
+      } else {
+        const inv = getComponent(nextState, intent.entityId, ComponentType.Inventory) as InventoryComponent | undefined;
+        if (inv && inv.items.includes(organicTargetId)) {
+          nextState = addComponent(nextState, intent.entityId, {
+            ...inv,
+            items: inv.items.filter((id) => id !== organicTargetId)
+          });
+        }
+        nextState = removeEntity(nextState, organicTargetId);
+      }
+
+      const resolvedEvent: ApplyResolvedEvent = {
+        type: GameEventType.ApplyResolved,
+        entityId: intent.entityId,
+        verb: intent.verb,
+        target: intent.target,
+        toolEntityId: intent.toolEntityId
+      };
+      return {
+        state: nextState,
+        success: true,
+        events: [resolvedEvent]
+      };
     }
   }
 
@@ -996,6 +1085,11 @@ function collectRawValidVerbsForTarget(
         if (itemDef.consumable) {
           validVerbs.add('apply');
           validVerbs.add('drink');
+          if (evaluateActorItemEdibility(state, sourceEntityId, toolEntityId)) {
+            validVerbs.add('eat');
+          }
+        } else if (evaluateActorItemEdibility(state, sourceEntityId, toolEntityId)) {
+          validVerbs.add('eat');
         }
         if (isDisguiseToolItem(state, toolEntityId)) {
           validVerbs.add('apply');
@@ -1028,6 +1122,9 @@ function collectRawValidVerbsForTarget(
   if (target.type === 'entity') {
     if (canHarvestCorpseEntity(state, target.entityId)) {
       validVerbs.add('harvest');
+    }
+    if (evaluateActorItemEdibility(state, sourceEntityId, target.entityId)) {
+      validVerbs.add('eat');
     }
     if (isAltarOrShrineEntity(state, target.entityId)) {
       validVerbs.add('pray');

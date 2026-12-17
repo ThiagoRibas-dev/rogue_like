@@ -1,0 +1,37 @@
+{
+  "reality_revision": {
+    "id": "reality_revision",
+    "name": "Reality Revision",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 9,
+    "basePpCost": 17,
+    "manifestingTime": "standard",
+    "rangeType": "unlimited",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 1,
+    "wishDescriptor": {
+      "defaultOptionId": "inherent_bonus",
+      "baseXpCost": 5000,
+      "maxDuplicatedLevel": 8,
+      "maxNonListLevel": 6,
+      "forbidDuplicateWishLike": true,
+      "partialSuccessPolicy": "abort_atomic",
+      "options": [
+        { "optionId": "duplicate_power", "kind": "duplicate_power", "xpCost": 5000, "maxSpellOrPowerLevel": 8 },
+        { "optionId": "duplicate_spell", "kind": "duplicate_spell", "xpCost": 5000, "maxSpellOrPowerLevel": 8 },
+        { "optionId": "inherent_bonus", "kind": "inherent_ability_bonus", "xpCost": 5000, "inherentCapTotal": 5 },
+        { "optionId": "resurrection", "kind": "resurrection", "xpCost": 5000 },
+        { "optionId": "planar_transit", "kind": "planar_transit", "xpCost": 5000 },
+        { "optionId": "restore_spent_xp", "kind": "restore_spent_xp", "xpCost": 5000 }
+      ]
+    },
+    "description": "Most potent form of psionic wishing (5,000 XP): duplicate powers up to 8th level, grant +1..+5 inherent bonuses, restore life, or restore spent XP (XPH p. 128)."
+  }
+}

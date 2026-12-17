@@ -1,3 +1,4 @@
+import { DND35E_FEATURE_TAG } from '../constants/protocol_keys.constants.ts';
 import { isActivationConditionMet } from '../effect_bundle.ts';
 import { appendSourcePath } from '../modifiers.ts';
 import type { DnD35CompanionEntry, StatModifier } from '../types/dnd35e.types.ts';
@@ -105,17 +106,21 @@ export function buildClassChoiceModifiers(
   familiarId?: string,
   companions?: ReadonlyArray<DnD35CompanionEntry>,
   scalingPools: Readonly<Record<string, number>> = {},
-  sysContent?: DnD35SystemContent
+  sysContent?: DnD35SystemContent,
+  favoredEnemyGrantSources?: Readonly<Record<string, string>>,
+  defaultFavoredEnemyOwner?: string
 ): ReadonlyArray<StatModifier> {
   const modifiers: StatModifier[] = [];
+  const fallbackOwner = defaultFavoredEnemyOwner ?? DND35E_FEATURE_TAG.FavoredEnemy;
 
   for (const { creatureType, bonus } of favoredEnemies) {
     const targetTag = creatureType.includes(':') ? creatureType : `type:${creatureType}`;
-    const sourcePath = appendSourcePath('class:ranger', `feature:favored_enemy/${creatureType}`);
+    const ownerRoot = favoredEnemyGrantSources?.[creatureType] ?? fallbackOwner;
+    const sourcePath = appendSourcePath(ownerRoot, `feature:favored_enemy/${creatureType}`);
     const cond = { targetTagsAny: [targetTag] };
 
     modifiers.push({
-      sourceId: `ranger_favored_enemy_dmg_${creatureType}`,
+      sourceId: `favored_enemy_dmg_${creatureType}`,
       targetStat: 'strike_damage',
       value: bonus,
       bonusType: 'untyped',
@@ -125,7 +130,7 @@ export function buildClassChoiceModifiers(
 
     for (const sk of FAVORED_ENEMY_SKILLS) {
       modifiers.push({
-        sourceId: `ranger_favored_enemy_${sk}_${creatureType}`,
+        sourceId: `favored_enemy_${sk}_${creatureType}`,
         targetStat: `skill:${sk}`,
         value: bonus,
         bonusType: 'untyped',

@@ -18,6 +18,7 @@ import {
 } from '../../../systems/rest.system.ts';
 import { resetTriggeredReactionsForNewRound } from '../../../systems/stance.system.ts';
 import { recoverActorTacticalDecks } from '../../../systems/tactical_deck.system.ts';
+import { resetPointAllocationRestLocks } from '../../../systems/point_allocation.system.ts';
 import { formatWorldClockShort, readWorldClock } from '../../../systems/world_clock.system.ts';
 import type { BulkTimeAdvanceResult } from '../../../systems/world_time_skip.ts';
 import {
@@ -31,9 +32,10 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget } from '../cartridge/action_budget_hydration.ts';
 import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
 import { syncActorIncarnumState } from './incarnum.ts';
+import { clearPsionicFocusOnZeroPpOrSleep } from './psionic_focus.ts';
 import { processPendingDawnCompanionRespawns } from '../companions.ts';
 import { DND35E_ARMOR_TAG, DND35E_IMMUNITY_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { evaluateEffectBundle } from '../effect_bundle.ts';
@@ -56,6 +58,7 @@ import {
   type AbilityId,
   type DnD35ClassSpellbookState,
   type DnD35ConditionId,
+  type DnD35EntityData,
   type StatModifier
 } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35ItemDefinition } from '../types/dnd35e_system.types.ts';
@@ -235,10 +238,14 @@ export function applyEightHourRestToActor(
     nextConditions = [...nextConditions, 'fatigued'];
   }
 
-  let updatedDndData = {
-    ...dndData,
+  const { rapidShapedSoulmeldIds: _clearedRapid, ...dndWithoutRapid } = dndData;
+  const activeVestiges = (dndData.boundVestiges ?? []).filter((b) => b.expiresAtTurn > nextState.globalTurn);
+  let updatedDndData: DnD35EntityData = {
+    ...dndWithoutRapid,
     abilityScores: healedAbilities,
     conditions: nextConditions,
+    ...(dndData.boundVestiges !== undefined ? { boundVestiges: activeVestiges } : {}),
+    ...(dndData.lawOfResistanceCountByUtteranceId !== undefined ? { lawOfResistanceCountByUtteranceId: {} } : {}),
     ...(booksChanged ? { spellbooksByClass: refreshedBooks } : {})
   };
   nextState = setDnD35EntityData(nextState, actorId, updatedDndData);
@@ -293,10 +300,12 @@ export function applyEightHourRestToActor(
         }
       });
     }
+    nextState = resetPointAllocationRestLocks(nextState, actorId);
     nextState = syncActorIncarnumState(nextState, actorId, updatedDndData, sysContent);
   }
   nextState = refreshResourcePools(nextState, actorId, 'rest_8h', currentDay);
   nextState = refreshResourcePools(nextState, actorId, 'daily', currentDay);
+  nextState = clearPsionicFocusOnZeroPpOrSleep(nextState, actorId, 'sleep');
   nextState = recoverActorTacticalDecks(nextState, actorId);
 
   const actorInv = getComponent(nextState, actorId, ComponentType.Inventory) as InventoryComponent | undefined;

@@ -9,7 +9,14 @@
         "id": "mod_0",
         "target": "skill:concentration",
         "value": 4,
-        "type": "untyped"
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "cast_defensively",
+            "condition:grappled",
+            "condition:pinned"
+          ]
+        }
       }
     ]
   }

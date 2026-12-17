@@ -25,6 +25,7 @@ export const BREATH_WEAPON_POOL_PREFIX = 'breath_weapon:';
 /** Resolved breath weapon mode combining racial/age-tier modes and active spell-granted breath modes. */
 export interface ResolvedActorBreathMode extends DnD35BreathWeaponMode {
   readonly dcOverride?: number | undefined;
+  readonly usagePoolId?: string | undefined;
 }
 
 function collectStatusGrantedBreathModes(statusComp?: StatusEffectsComponent): ReadonlyArray<ResolvedActorBreathMode> {
@@ -60,7 +61,8 @@ function collectStatusGrantedBreathModes(statusComp?: StatusEffectsComponent): R
         grantedTags: [],
         ...(gm.applyConditionId !== undefined ? { applyConditionId: gm.applyConditionId } : {}),
         ...(gm.conditionDurationDice !== undefined ? { conditionDurationDice: gm.conditionDurationDice } : {}),
-        ...(gm.dcOverride !== undefined ? { dcOverride: gm.dcOverride } : {})
+        ...(gm.dcOverride !== undefined ? { dcOverride: gm.dcOverride } : {}),
+        ...(gm.usagePoolId !== undefined ? { usagePoolId: gm.usagePoolId } : {})
       });
     }
   }

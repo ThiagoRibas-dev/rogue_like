@@ -32,15 +32,13 @@ export function synthesizeElementalFromRaceTier(elementalRace: DnD35RaceDefiniti
     cha: (baseScores.cha ?? 11) + tier.abilityAdjustmentsDelta.cha
   };
 
-  const elementId = elementalRace.id.replace(/^elemental_/, '');
-  const isHeavyElement = elementId === 'earth' || elementId === 'water';
-  const fortCurve = elementalRace.rhdProgression.saveCurveOverrides?.fortCurve ?? (isHeavyElement ? 'good' : 'poor');
-  const refCurve = elementalRace.rhdProgression.saveCurveOverrides?.refCurve ?? (isHeavyElement ? 'poor' : 'good');
+  const fortCurve = elementalRace.rhdProgression.saveCurveOverrides?.fortCurve ?? 'poor';
+  const refCurve = elementalRace.rhdProgression.saveCurveOverrides?.refCurve ?? 'good';
   const willCurve = elementalRace.rhdProgression.saveCurveOverrides?.willCurve ?? 'poor';
   const slamWeapon = tier.unlockedNaturalWeapons[0] ?? elementalRace.naturalWeapons[0]!;
 
   return {
-    archetypeId: `elemental_${elementId}_${stepId}`,
+    archetypeId: `${elementalRace.id}_${stepId}`,
     sizeCategory: tier.sizeCategory,
     abilityScores: scaledScores,
     tracks: [
@@ -78,7 +76,7 @@ export function synthesizeElementalFromRaceTier(elementalRace: DnD35RaceDefiniti
       darkvisionRangeFt: 60,
       blindsenseRangeFt: 0,
       blindsightRangeFt: 0,
-      tremorsenseRangeFt: elementId === 'earth' ? 60 : 0,
+      tremorsenseRangeFt: 0,
       scentRangeFt: 0
     },
     naturalWeapons: tier.unlockedNaturalWeapons.length > 0 ? tier.unlockedNaturalWeapons : elementalRace.naturalWeapons,

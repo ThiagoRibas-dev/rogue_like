@@ -4,6 +4,7 @@ import { addComponent, getComponent, removeEntity } from '../../../core/ecs/ecs_
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
+import { resolveAreaVesselContext } from '../../../systems/environment_tags.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { reportActorActionBlocked } from '../../../systems/feedback.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
@@ -18,6 +19,7 @@ import {
   type DamageComponent,
   type FactionComponent,
   type FighterComponent,
+  type PointAllocationComponent,
   type PositionComponent,
   type ResourcePoolComponent,
   type StatusEffectsComponent,
@@ -30,9 +32,14 @@ import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget } from '../cartridge/dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget } from '../cartridge/action_budget_hydration.ts';
 import { enforceSummonControlBudget, spawnSummonedRaceActor } from '../companions/companion_spawning.ts';
-import { buildBypassTag, DND35E_SCALING_POOL_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
+import {
+  buildBypassTag,
+  DND35E_INCARNUM_KEY,
+  DND35E_SCALING_POOL_KEY,
+  DR_BYPASS_KEY
+} from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { collectPoolIdsMatchingTag } from '../magic/spell_cast_helpers.ts';
 import { computeClassLevelSlotSummaries, reconcilePreparedSlots } from '../magic/spellbook_slots.ts';
@@ -45,18 +52,31 @@ import {
   resolveEffectivePoolActionCost
 } from '../progression/ledger_resource_pools.ts';
 import { applyNegativeLevelsToActor } from '../level_ledger.ts';
+import { executeSoulmeldReshape } from '../magic/incarnum.ts';
+import {
+  chargeManifestedWeaponPsychicStrike,
+  dismissManifestedWeapon,
+  materializeManifestedWeapon
+} from '../magic/manifested_weapon.ts';
+import { gainPsionicFocus } from '../magic/psionic_focus.ts';
+import { executeDeclarativeRitual } from '../magic/ritual_resolver.ts';
+import { recoverSingleMartialManeuver } from './maneuver_resolver.ts';
+import { applyTaintDelta } from '../magic/taint.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
+import { resolveActorSkillCheckWithReactions } from '../skills/skill_verb_helpers.ts';
 import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
 import {
   measureFootprintToFootprintDistanceFt,
   syncDnD35eActorSpatialFootprint
 } from '../spatial/footprint_resolver.ts';
+import { executeProximitySenseSweep, executeSenseOverlayPoolAction } from '../spatial/sense_resolver.ts';
 import { resolveTypedModifiers, resolveTypedModifiersWithBreakdown } from '../modifiers/stacking_engine.ts';
 import { getDnD35EntityData, getDnD35Race, setDnD35EntityData } from '../srd_registry.ts';
 import type {
   AbilityId,
   BonusType,
   DnD35ClassSpellbookState,
+  DnD35ConditionId,
   DnD35EntityData,
   StatModifier,
   TemporaryDamageReductionEntry
@@ -70,6 +90,7 @@ import {
 } from '../types/dnd35e_system.types.ts';
 import { executeWildShapePoolActivation } from '../wild_shape.ts';
 import { executeDragonBreathWeaponMode, executeMetaBreathToggle } from './breath_weapon_resolver.ts';
+import { applyConditionWithEscalation } from './condition_registry.ts';
 import { executeImmediateSelfStatusReaction, initiateImmediateEvadeTeleportTargeting } from './immediate_reactions.ts';
 import { applyDnD35eHealingToActor } from './maneuver_healing.ts';
 import { armDeclaredRollBonusStatus } from './roll_intervention.ts';
@@ -427,6 +448,17 @@ export interface ResourcePoolExecutionOptions {
   readonly targetEntityId?: EntityId | undefined;
   readonly targetPos?: { readonly x: number; readonly y: number } | undefined;
   readonly sacrificeSteps?: number | undefined;
+  readonly forcedAttackerRoll?: number | undefined;
+  readonly forcedDefenderRoll?: number | undefined;
+  readonly formId?: string | undefined;
+  readonly unshapeMeldId?: string | undefined;
+  readonly shapeMeldId?: string | undefined;
+  readonly receptacleId?: string | undefined;
+  readonly participantIds?: ReadonlyArray<EntityId> | undefined;
+  readonly cooperativeXpContributors?:
+    ReadonlyArray<{ readonly entityId: EntityId; readonly xpShare: number }> | undefined;
+  readonly advanceTime?: boolean | undefined;
+  readonly maneuverId?: string | undefined;
 }
 
 function orderPoolIdsWithPreference(matchingSet: ReadonlySet<string>, preferredPoolId?: string): string[] {
@@ -1739,6 +1771,350 @@ function executeDeclarativePoolAction(
       );
     }
 
+    case 'sense_overlay':
+      return executeSenseOverlayPoolAction(state, actorId, action, label);
+
+    case 'proximity_sense_sweep':
+      return executeProximitySenseSweep(state, actorId, action, label);
+
+    case 'opposed_social_attack': {
+      const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
+      const vesselCtx = resolveAreaVesselContext(state);
+      const effectiveRangeFt =
+        action.useVesselSightingRange && vesselCtx?.sightingRangeFt !== undefined
+          ? vesselCtx.sightingRangeFt
+          : action.rangeFt;
+      const actorPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+      if (!actorPos) {
+        return addMessage(state, `${label}: Cannot determine position for social attack.`, MessageLogCategory.System);
+      }
+
+      const candidateIds: EntityId[] = [];
+      for (const eid of state.entities) {
+        if (eid === actorId) continue;
+        if (options?.targetEntityId !== undefined && eid !== options.targetEntityId) continue;
+        const fighter = getComponent(state, eid, ComponentType.Fighter) as FighterComponent | undefined;
+        const pos = getComponent(state, eid, ComponentType.Position) as PositionComponent | undefined;
+        if (!fighter || fighter.hp <= 0 || !pos || !isHostile(state, actorId, eid)) continue;
+        if (
+          measureFootprintToFootprintDistanceFt(
+            actorPos.x,
+            actorPos.y,
+            actorPos.footprintWidth ?? 1,
+            actorPos.footprintHeight ?? 1,
+            pos.x,
+            pos.y,
+            pos.footprintWidth ?? 1,
+            pos.footprintHeight ?? 1
+          ) <= effectiveRangeFt
+        ) {
+          candidateIds.push(eid);
+        }
+      }
+
+      if (candidateIds.length === 0) {
+        return addMessage(
+          state,
+          `${label}: No eligible hostile targets within ${effectiveRangeFt} ft.`,
+          MessageLogCategory.System
+        );
+      }
+
+      const atkCheck = resolveActorSkillCheckWithReactions(
+        state,
+        actorId,
+        action.attackerSkillId,
+        0,
+        'roll',
+        undefined,
+        options?.forcedAttackerRoll
+      );
+      let nextState = atkCheck.state;
+      const attackerTotal = atkCheck.check.totalRoll;
+      let affectedCount = 0;
+
+      for (const targetId of candidateIds) {
+        const targetEval = evaluateDnD35eEntityDAG(nextState, targetId);
+        const targetTags = targetEval?.selfTags ?? [];
+        if (
+          action.requiresTargetTagsAny.length > 0 &&
+          !action.requiresTargetTagsAny.some((tag) => targetTags.includes(tag))
+        ) {
+          continue;
+        }
+
+        let defenderTotal = 0;
+        if (action.defenderResistanceMode === 'skill') {
+          const defCheck = resolveActorSkillCheckWithReactions(
+            nextState,
+            targetId,
+            action.defenderSkillId ?? 'sense_motive',
+            0,
+            'roll',
+            undefined,
+            options?.forcedDefenderRoll
+          );
+          nextState = defCheck.state;
+          defenderTotal = defCheck.check.totalRoll;
+        } else {
+          const targetDnd = targetEval?.dndData ?? getDnD35EntityData(nextState, targetId);
+          const targetHd = getEffectiveActorLevel(targetDnd);
+          const targetWisMod = targetEval?.dagResult.effectiveAbilityModifiers.wis ?? 0;
+          const defRoll = rollD20('ability_check', targetHd + targetWisMod, options?.forcedDefenderRoll);
+          defenderTotal = defRoll.total;
+        }
+
+        const margin = attackerTotal - defenderTotal;
+        const matchedTier = action.outcomeTiers.find(
+          (t) =>
+            (t.minMargin === undefined || margin >= t.minMargin) && (t.maxMargin === undefined || margin <= t.maxMargin)
+        );
+        if (!matchedTier) continue;
+
+        const targetDndNow = getDnD35EntityData(nextState, targetId);
+        let appliedStatusId = matchedTier.statusId;
+        if (matchedTier.escalateFear) {
+          const updatedConds = applyConditionWithEscalation(
+            targetDndNow.conditions,
+            matchedTier.statusId as DnD35ConditionId,
+            sysContent?.conditionEffects
+          );
+          const newlyAdded = updatedConds.find((c) => !targetDndNow.conditions.includes(c));
+          if (newlyAdded) appliedStatusId = newlyAdded;
+          nextState = setDnD35EntityData(nextState, targetId, { ...targetDndNow, conditions: updatedConds });
+        }
+
+        nextState = applyStatusEffect(
+          nextState,
+          targetId,
+          appliedStatusId,
+          matchedTier.durationRounds,
+          actorId,
+          undefined,
+          {
+            linkedConditionId: appliedStatusId,
+            replaceExisting: true,
+            polarity: 'debuff',
+            ...(matchedTier.sightAnchored
+              ? { sightAnchoredToEntityId: actorId, afterSightLostRounds: matchedTier.afterSightLostRounds }
+              : {})
+          }
+        );
+        affectedCount += 1;
+        nextState = addFloatingText(nextState, targetId, appliedStatusId.toUpperCase(), '#f97316');
+      }
+
+      return addMessage(
+        nextState,
+        `${label}: Opposed ${action.attackerSkillId} (${attackerTotal}) affected ${affectedCount} target(s) within ${effectiveRangeFt} ft.`,
+        affectedCount > 0 ? MessageLogCategory.CombatHit : MessageLogCategory.System
+      );
+    }
+
+    case 'modify_taint': {
+      const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
+      let targetId: EntityId | undefined = action.targetMode === 'self' ? actorId : options?.targetEntityId;
+      if (targetId === undefined && action.targetMode === 'chosen_target') {
+        const actorPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+        let bestDist = action.rangeFt + 1;
+        for (const eid of state.entities) {
+          if (eid === actorId || !isHostile(state, actorId, eid)) continue;
+          const fighter = getComponent(state, eid, ComponentType.Fighter) as FighterComponent | undefined;
+          const pos = getComponent(state, eid, ComponentType.Position) as PositionComponent | undefined;
+          if (!fighter || fighter.hp <= 0 || !pos || !actorPos) continue;
+          const dist = measureFootprintToFootprintDistanceFt(
+            actorPos.x,
+            actorPos.y,
+            actorPos.footprintWidth ?? 1,
+            actorPos.footprintHeight ?? 1,
+            pos.x,
+            pos.y,
+            pos.footprintWidth ?? 1,
+            pos.footprintHeight ?? 1
+          );
+          if (dist <= action.rangeFt && dist < bestDist) {
+            bestDist = dist;
+            targetId = eid;
+          }
+        }
+      }
+      if (targetId === undefined) {
+        return addMessage(state, `${label}: No valid target within ${action.rangeFt} ft.`, MessageLogCategory.System);
+      }
+      let nextState = state;
+      if (action.saveType && targetId !== actorId) {
+        const atkDag = evaluateDnD35eEntityDAG(nextState, actorId);
+        const atkDnd = atkDag?.dndData ?? getDnD35EntityData(nextState, actorId);
+        const hd = getEffectiveActorLevel(atkDnd);
+        const abMod = atkDag?.dagResult.effectiveAbilityModifiers[action.saveAbility ?? 'cha'] ?? 0;
+        const dc = 10 + (action.saveDcFormula === '10_plus_level_plus_ability' ? hd : Math.floor(hd / 2)) + abMod;
+        const defDag = evaluateDnD35eEntityDAG(nextState, targetId);
+        const baseSave = defDag?.dagResult.saves[action.saveType] ?? 0;
+        const saveRes = resolveActorSavingThrow({
+          state: nextState,
+          entityId: targetId,
+          saveType: action.saveType,
+          saveModifier: baseSave,
+          dc,
+          forcedNaturalRoll: options?.forcedSaveRoll,
+          allowReroll: true
+        });
+        nextState = saveRes.state;
+        if (saveRes.success) {
+          return addMessage(
+            nextState,
+            `${label}: Target succeeded on ${action.saveType.toUpperCase()} save (DC ${dc}).`,
+            MessageLogCategory.System
+          );
+        }
+      }
+      const taintRes = applyTaintDelta(nextState, targetId, {
+        axis: action.axis,
+        delta: action.delta,
+        reasonLabel: label,
+        explicitDndData: getDnD35EntityData(nextState, targetId)
+      });
+      nextState = taintRes.state;
+      if (action.statusId) {
+        const sourcePath = `pool:${poolId}`;
+        const updatedTarget = getDnD35EntityData(nextState, targetId);
+        const rawMods: StatModifier[] = action.modifiers.map((m) => ({
+          targetStat: m.target,
+          value: m.value,
+          ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
+          bonusType: m.type,
+          sourceId: `${poolId}:${m.id}`,
+          sourcePath: `${sourcePath}/${m.id}`,
+          origin: 'su',
+          ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
+          ...(m.condition !== undefined ? { condition: m.condition } : {})
+        }));
+        const resolvedMods = resolveDynamicModifierValues(rawMods, updatedTarget, sysContent).map(
+          ({ valueFormula: _f, ...staticMod }): StatModifier => staticMod
+        );
+        const cleaned = revokeModifiersByPathPrefix(updatedTarget.statModifiers ?? [], sourcePath);
+        nextState = setDnD35EntityData(nextState, targetId, {
+          ...updatedTarget,
+          statModifiers: [...cleaned, ...resolvedMods]
+        });
+        nextState = applyStatusEffect(
+          nextState,
+          targetId,
+          action.statusId,
+          action.durationRounds ?? POOL_BUFF_DURATION_ROUNDS,
+          actorId,
+          undefined,
+          { displayName: label, sourcePath, replaceExisting: true, polarity: 'buff' }
+        );
+      }
+      return nextState;
+    }
+
+    case 'essentia_capacity_override': {
+      const pc = getComponent(state, actorId, ComponentType.PointAllocation) as PointAllocationComponent | undefined;
+      const essPool = pc?.pools[DND35E_INCARNUM_KEY.EssentiaPoolId];
+      if (!pc || !essPool) {
+        return addMessage(state, `${label}: No active Essentia pool to overcharge.`, MessageLogCategory.System);
+      }
+      const targetRec =
+        options?.receptacleId ??
+        Object.keys(essPool.capacityByReceptacle).find((id) =>
+          action.targetReceptacleFilter === 'feat_only'
+            ? id.startsWith(DND35E_INCARNUM_KEY.FeatReceptaclePrefix)
+            : action.targetReceptacleFilter === 'soulmeld_only'
+              ? !id.startsWith(DND35E_INCARNUM_KEY.FeatReceptaclePrefix) &&
+                !id.startsWith(DND35E_INCARNUM_KEY.ClassReceptaclePrefix)
+              : !(essPool.lockedReceptacleIds ?? []).includes(id)
+        ) ??
+        Object.keys(essPool.capacityByReceptacle)[0];
+      if (!targetRec) {
+        return addMessage(state, `${label}: No eligible Essentia receptacle found.`, MessageLogCategory.System);
+      }
+      const cap = essPool.capacityByReceptacle[targetRec] ?? essPool.defaultCapacity;
+      const updatedPool = {
+        ...essPool,
+        effectivePointOverrides: {
+          ...(essPool.effectivePointOverrides ?? {}),
+          [targetRec]: { points: cap, expiresTurn: state.globalTurn + action.durationRounds }
+        }
+      };
+      const nextState = addComponent(state, actorId, {
+        ...pc,
+        pools: { ...pc.pools, [DND35E_INCARNUM_KEY.EssentiaPoolId]: updatedPool }
+      });
+      return addMessage(
+        nextState,
+        `${label}: ${targetRec} treated at full Essentia capacity (${cap}) for ${action.durationRounds} round(s).`,
+        MessageLogCategory.System
+      );
+    }
+
+    case 'manifest_weapon_action': {
+      if (action.subAction === 'charge_psychic_strike') {
+        return chargeManifestedWeaponPsychicStrike(state, actorId).state;
+      }
+      if (action.subAction === 'dismiss') {
+        return dismissManifestedWeapon(state, actorId);
+      }
+      return materializeManifestedWeapon(state, actorId, options?.formId ?? action.formId).state;
+    }
+
+    case 'reshape_soulmeld': {
+      if (!options?.unshapeMeldId || !options?.shapeMeldId) {
+        return addMessage(
+          state,
+          `${label}: Specify unshape and target soulmeld IDs to reshape.`,
+          MessageLogCategory.System
+        );
+      }
+      return executeSoulmeldReshape(state, actorId, options.unshapeMeldId, options.shapeMeldId, {
+        actionCost: action.actionCost,
+        blocksChakraBindUntilRest: action.blocksChakraBindUntilRest,
+        consumeAction: false
+      }).state;
+    }
+
+    case 'perform_ritual': {
+      const sysContent = getDnD35SystemContent(state.campaign);
+      const dnd = getDnD35EntityData(state, actorId);
+      let foundProfile = undefined;
+      for (const rawFeatId of dnd.feats ?? []) {
+        const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+        const fDef = sysContent?.feats?.[rawFeatId] ?? sysContent?.feats?.[baseFeatId];
+        const rp = fDef?.ritualProfile ?? fDef?.effectBundle?.ritualProfile;
+        if (rp && rp.ritualId === action.ritualId) {
+          foundProfile = rp;
+          break;
+        }
+      }
+      if (!foundProfile) {
+        return addMessage(
+          state,
+          `${label}: No active ritual profile found for "${action.ritualId}".`,
+          MessageLogCategory.System
+        );
+      }
+      return executeDeclarativeRitual(state, actorId, foundProfile, {
+        participantIds: options?.participantIds,
+        cooperativeXpContributors: options?.cooperativeXpContributors,
+        advanceTime: options?.advanceTime
+      }).state;
+    }
+
+    case 'gain_psionic_focus':
+      return gainPsionicFocus(state, actorId, { concentrationDc: action.concentrationDc, skipActionCost: true }).state;
+
+    case 'recover_single_maneuver': {
+      if (!options?.maneuverId) {
+        return addMessage(state, `${label}: Specify a maneuver ID to recover.`, MessageLogCategory.System);
+      }
+      return recoverSingleMartialManeuver(state, actorId, options.maneuverId, {
+        focusCost: action.focusCost,
+        ppPerManeuverLevel: action.ppPerManeuverLevel,
+        skipActionCost: true
+      }).state;
+    }
+
     default:
       return assertNever(action);
   }
@@ -1791,6 +2167,30 @@ export function executeDnD35eResourcePoolAbility(
     };
   }
 
+  if (poolAction?.kind === 'gain_psionic_focus') {
+    const gainRes = gainPsionicFocus(state, actorId, {
+      concentrationDc: poolAction.concentrationDc,
+      actionCost,
+      ...(options?.forcedSaveRoll !== undefined ? { forcedRoll: options.forcedSaveRoll } : {})
+    });
+    return { state: gainRes.state, success: gainRes.success };
+  }
+  if (poolAction?.kind === 'recover_single_maneuver') {
+    if (!options?.maneuverId) {
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'No Maneuver',
+          logMessage: `${label}: Specify a maneuver ID to recover.`
+        }),
+        success: false
+      };
+    }
+    const recRes = recoverSingleMartialManeuver(state, actorId, options.maneuverId, {
+      focusCost: poolAction.focusCost,
+      ppPerManeuverLevel: poolAction.ppPerManeuverLevel
+    });
+    return { state: recRes.state, success: recRes.success };
+  }
   if (poolAction?.kind === 'immediate_self_status') {
     return executeImmediateSelfStatusReaction(state, actorId, {
       poolId,
@@ -1830,6 +2230,30 @@ export function executeDnD35eResourcePoolAbility(
         state: reportActorActionBlocked(state, actorId, {
           headText: 'Invalid Target',
           logMessage: `${label}: ${targetRes.reason ?? 'No valid ally target in range.'}`
+        }),
+        success: false
+      };
+    }
+  }
+
+  if (poolAction?.kind === 'reshape_soulmeld') {
+    if (!options?.unshapeMeldId || !options?.shapeMeldId) {
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'Invalid Reshape',
+          logMessage: `${label}: Specify both unshape and target soulmeld IDs before reshaping.`
+        }),
+        success: false
+      };
+    }
+    const dryRes = executeSoulmeldReshape(state, actorId, options.unshapeMeldId, options.shapeMeldId, {
+      consumeAction: false
+    });
+    if (!dryRes.success) {
+      return {
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'Reshape Blocked',
+          logMessage: dryRes.reason ?? `${label}: Cannot reshape soulmeld.`
         }),
         success: false
       };

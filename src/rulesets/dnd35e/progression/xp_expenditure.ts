@@ -10,7 +10,16 @@ import { addMessage, MessageLogCategory } from '../../../systems/message.system.
 import { ComponentType, type FighterComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { aggregateProgressionChassis, computeXpThresholdForLevel } from '../progression.ts';
-import { getDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
+
+/** Structured result of cooperative N-contributor XP validation and expenditure (`Gap 14`). */
+export interface DnD35CooperativeXpExpenditureResult {
+  readonly state: GameState;
+  readonly ok: boolean;
+  readonly totalSpentXp: number;
+  readonly failedEntityId?: EntityId | undefined;
+  readonly reason?: string | undefined;
+}
 
 /** Structured result of validating or spending XP against an actor's current-level XP floor. */
 export interface DnD35XpExpenditureResult {
@@ -108,6 +117,15 @@ export function evaluateAndSpendDnD35eXp(
     ...fighter,
     xp: currentXp - xpCost
   });
+  const updatedDnd = getDnD35EntityData(nextState, actorId);
+  const prevSummary = updatedDnd.xpExpenditureSummary ?? { totalSpentXp: 0, restorableSpentXp: 0 };
+  nextState = setDnD35EntityData(nextState, actorId, {
+    ...updatedDnd,
+    xpExpenditureSummary: {
+      totalSpentXp: prevSummary.totalSpentXp + xpCost,
+      restorableSpentXp: prevSummary.restorableSpentXp + xpCost
+    }
+  });
   nextState = addMessage(nextState, `${reasonLabel} expends ${xpCost} XP.`, MessageLogCategory.System);
 
   return {
@@ -117,4 +135,73 @@ export function evaluateAndSpendDnD35eXp(
     levelFloorXp,
     spentXp: xpCost
   };
+}
+
+/**
+ * Validates all N contributors via dry-run against each contributor's level XP floor FIRST;
+ * if any contributor fails, aborts cleanly without deducting XP from anyone (`Gap 14`).
+ */
+export function evaluateAndSpendCooperativeDnD35eXp(
+  state: GameState,
+  contributors: ReadonlyArray<{ readonly entityId: EntityId; readonly xpShare: number }>,
+  reasonLabel: string,
+  options?: { readonly dryRun?: boolean | undefined }
+): DnD35CooperativeXpExpenditureResult {
+  let plannedTotal = 0;
+  for (const contrib of contributors) {
+    const share = Math.max(0, Math.floor(contrib.xpShare));
+    const check = evaluateAndSpendDnD35eXp(state, contrib.entityId, share, reasonLabel, { dryRun: true });
+    if (!check.ok) {
+      return {
+        state,
+        ok: false,
+        totalSpentXp: 0,
+        failedEntityId: contrib.entityId,
+        reason: check.reason
+      };
+    }
+    plannedTotal += share;
+  }
+
+  if (options?.dryRun === true || plannedTotal <= 0) {
+    return { state, ok: true, totalSpentXp: plannedTotal };
+  }
+
+  let nextState = state;
+  for (const contrib of contributors) {
+    const share = Math.max(0, Math.floor(contrib.xpShare));
+    if (share <= 0) continue;
+    nextState = evaluateAndSpendDnD35eXp(nextState, contrib.entityId, share, reasonLabel, { dryRun: false }).state;
+  }
+  return { state: nextState, ok: true, totalSpentXp: plannedTotal };
+}
+
+/**
+ * Restores previously spent XP (capped by `xpExpenditureSummary.restorableSpentXp`), strictly isolated
+ * from HP healing and level drain recovery (`Gap 24`, wired in `221C-C`).
+ * @public-api
+ */
+export function restoreSpentDnD35eXp(
+  state: GameState,
+  actorId: EntityId,
+  maxRestoreXp: number,
+  reasonLabel: string
+): { readonly state: GameState; readonly restoredXp: number } {
+  const fighter = getComponent(state, actorId, ComponentType.Fighter) as FighterComponent | undefined;
+  const dndData = getDnD35EntityData(state, actorId);
+  const summary = dndData.xpExpenditureSummary;
+  if (!fighter || !summary || summary.restorableSpentXp <= 0 || maxRestoreXp <= 0) {
+    return { state, restoredXp: 0 };
+  }
+  const restoredXp = Math.min(Math.floor(maxRestoreXp), summary.restorableSpentXp);
+  let nextState = addComponent(state, actorId, { ...fighter, xp: fighter.xp + restoredXp });
+  nextState = setDnD35EntityData(nextState, actorId, {
+    ...dndData,
+    xpExpenditureSummary: {
+      ...summary,
+      restorableSpentXp: Math.max(0, summary.restorableSpentXp - restoredXp)
+    }
+  });
+  nextState = addMessage(nextState, `${reasonLabel} restores ${restoredXp} spent XP.`, MessageLogCategory.System);
+  return { state: nextState, restoredXp };
 }

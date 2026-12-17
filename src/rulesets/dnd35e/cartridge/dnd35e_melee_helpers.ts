@@ -16,7 +16,7 @@ import type { DnD35ActionBudget, DnD35EntityData } from '../types/dnd35e.types.t
 import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { resolveEffectiveEntityDataWithOverlays } from '../wild_shape.ts';
 import { evaluateDnD35eEntityDAG, type DnD35EntityDAGResult } from './dnd35e_dag_adapter.ts';
-import { hydrateEntityRoundActionBudget } from './dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget } from './action_budget_hydration.ts';
 
 /** Maximum distance in feet (`5`) moved in a round that still allows a Full-Attack action (PHB p. 144). */
 const FIVE_FOOT_STEP_MAX_DISTANCE_FT = 5;

@@ -270,7 +270,7 @@ describe('Milestone 220 — Tasks 220.4, 220.5 & 220.6 (Unified Maneuver Feat Pi
 
     // 1. Tier 3 JSON Command Authority & Leadership Table
     expect(Object.keys(DND35E_COMMAND_AUTHORITY_MATRIX.tricks ?? {}).length).toBe(13);
-    expect(Object.keys(DND35E_COMMAND_AUTHORITY_MATRIX.mountTasks ?? {}).length).toBe(12);
+    expect(Object.keys(DND35E_COMMAND_AUTHORITY_MATRIX.mountTasks ?? {}).length).toBe(17);
     expect(DMG_LEADERSHIP_TABLE.length).toBe(25);
     expect(DND35E_COMMAND_AUTHORITY_MATRIX.mountTasks?.['spur_mount']?.spurExponentialDamage).toBe(true);
     expect(
@@ -545,7 +545,7 @@ describe('Milestone 220 — Tasks 220.4, 220.5 & 220.6 (Unified Maneuver Feat Pi
     const elig = evaluateMountEligibility(state, leaderId, mountId);
     expect(elig.eligible).toBe(true);
 
-    const fastMountRes = executeRideMountTask(state, leaderId, mountId, 'fast_mount');
+    const fastMountRes = executeRideMountTask(state, leaderId, mountId, 'fast_mount_dismount');
     state = fastMountRes.state;
 
     const syncMountRes = syncMountedPositionAndMovementState(state, leaderId, mountId, 20);

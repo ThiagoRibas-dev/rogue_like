@@ -1,0 +1,78 @@
+{
+  "savvy_rogue": {
+    "id": "savvy_rogue",
+    "name": "Savvy Rogue",
+    "sourceOrigin": "non_srd",
+    "description": "Upgrades your Rogue special abilities: Skill Mastery allows Take 12 instead of 10, Defensive Roll gains +1 daily use, Crippling Strike affects sneak-immune foes, Opportunist gains +2 attack, and Slippery Mind gains +2 on rerolls (Complete Scoundrel p. 80).",
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "feature:sneak_attack_1d6"
+    },
+    "effectBundle": {
+      "bundleId": "feat_savvy_rogue",
+      "name": "Savvy Rogue",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:savvy_rogue_crippling"
+      ],
+      "modifiers": [
+        {
+          "id": "savvy_rogue_skill_mastery_take12",
+          "target": "take10_base_value",
+          "value": 2,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": [
+              "class_selection:skill_mastery"
+            ]
+          }
+        },
+        {
+          "id": "savvy_rogue_defensive_roll_extra_use",
+          "target": "resource_pool_max:defensive_roll",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": [
+              "class_selection:defensive_roll"
+            ]
+          }
+        },
+        {
+          "id": "savvy_rogue_opportunist_attack",
+          "target": "attack",
+          "value": 2,
+          "type": "circumstance",
+          "condition": {
+            "selfTagsAll": [
+              "class_selection:opportunist"
+            ],
+            "effectTagsAny": [
+              "action:opportunist_aoo"
+            ]
+          }
+        },
+        {
+          "id": "savvy_rogue_slippery_mind_save",
+          "target": "saves",
+          "value": 2,
+          "type": "circumstance",
+          "condition": {
+            "selfTagsAll": [
+              "class_selection:slippery_mind"
+            ],
+            "effectTagsAny": [
+              "school:enchantment"
+            ]
+          }
+        }
+      ]
+    },
+    "tags": [
+      "general",
+      "stealth"
+    ]
+  }
+}

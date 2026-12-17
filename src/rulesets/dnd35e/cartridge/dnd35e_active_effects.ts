@@ -1,4 +1,4 @@
-import { addComponent, getComponent, isPlayerEntity } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, isPlayerEntity, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import {
@@ -9,6 +9,7 @@ import {
   type FighterComponent,
   type ItemComponent,
   type PropertyOverlayComponent,
+  type ResourcePoolComponent,
   type StatusEffectsComponent,
   type StatusEffectPolarity,
   type TacticalDoctrineComponent
@@ -71,11 +72,36 @@ export function onDnD35eStatusEffectExpired(
   entityId: EntityId,
   expiredEffect: ActiveStatusEffect
 ): GameState {
-  if (!expiredEffect.sourcePath && !expiredEffect.linkedConditionId) {
+  const grantedUsagePools = (expiredEffect.grantedBreathModes ?? [])
+    .map((m) => m.usagePoolId)
+    .filter((id): id is string => id !== undefined && id.length > 0);
+  if (!expiredEffect.sourcePath && !expiredEffect.linkedConditionId && grantedUsagePools.length === 0) {
     return state;
   }
 
   let nextState = state;
+  if (grantedUsagePools.length > 0) {
+    const poolComp = getComponent(nextState, entityId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+    if (poolComp) {
+      const remainingPools = { ...poolComp.pools };
+      let poolRemoved = false;
+      for (const poolId of grantedUsagePools) {
+        if (remainingPools[poolId] !== undefined) {
+          delete remainingPools[poolId];
+          poolRemoved = true;
+        }
+      }
+      if (poolRemoved) {
+        nextState =
+          Object.keys(remainingPools).length > 0
+            ? addComponent(nextState, entityId, { ...poolComp, pools: remainingPools })
+            : removeComponent(nextState, entityId, ComponentType.ResourcePool);
+      }
+    }
+    if (!expiredEffect.sourcePath && !expiredEffect.linkedConditionId) {
+      return nextState;
+    }
+  }
   const dndData = getDnD35EntityData(nextState, entityId);
   let nextModifiers = dndData.statModifiers ?? [];
   let nextTempDr = dndData.temporaryDamageReductions ?? [];

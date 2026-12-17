@@ -2,7 +2,7 @@ import { isSpellAlignmentAllowedForActor } from '../builder/builder_spells.ts';
 import { collectActorDomainSpellIds } from '../magic/spellbook_slots.ts';
 import { collectClassFeaturesUpToLevel, computeEffectiveClassCastingLevel, getClassLevelRow } from '../progression.ts';
 import { isActivationConditionMet, parseParameterizedFeatId } from '../effect_bundle.ts';
-import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_FEATURE_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type {
   DnD35Alignment,
   DnD35CharacterLevelRecord,
@@ -11,7 +11,12 @@ import type {
   HitDieTrack,
   StatModifier
 } from '../types/dnd35e.types.ts';
-import type { DnD35ClassDefinition, DnD35FeatDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type {
+  DnD35ClassDefinition,
+  DnD35FeatDefinition,
+  DnD35SpellDefinition,
+  DnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
 
 /** Flat HP penalty per negative level (-5 HP per PHB p. 308). */
 export const HP_PENALTY_PER_NEGATIVE_LEVEL = 5;
@@ -37,7 +42,8 @@ export function collectActiveClassFeaturesAndPools(
   suppressedBundleIds: ReadonlyArray<string> = [],
   feats: ReadonlyArray<string> = [],
   featRegistry?: Readonly<Record<string, DnD35FeatDefinition>>,
-  totalHdOverride?: number
+  totalHdOverride?: number,
+  classFeatureSelections: ReadonlyArray<string> = []
 ): AggregatedClassFeaturesAndPools {
   const grantedTags = new Set<string>();
   const hasLiterateClass = tracks.some((t) => {
@@ -57,7 +63,14 @@ export function collectActiveClassFeaturesAndPools(
     if (track.levels <= 0) continue;
     const classDef = classRegistry[track.trackId];
     if (!classDef) continue;
-    const trackFeatures = collectClassFeaturesUpToLevel(classDef, track.levels, selectedAcfs);
+    const levelFeatures = collectClassFeaturesUpToLevel(classDef, track.levels, selectedAcfs);
+    const chosenFeatures = classFeatureSelections.filter(
+      (id) => classDef.featureDetails[id] !== undefined && !levelFeatures.includes(id)
+    );
+    for (const fId of chosenFeatures) {
+      grantedTags.add(`${DND35E_FEATURE_TAG.ClassSelectionPrefix}${fId}`);
+    }
+    const trackFeatures = [...levelFeatures, ...chosenFeatures];
     for (const featId of trackFeatures) {
       if (suppressedBundleIds.includes(featId)) continue;
       const detail = classDef.featureDetails[featId];
@@ -126,6 +139,50 @@ export function collectActiveClassFeaturesAndPools(
   };
 }
 
+/** Collects feat-granted spell-list expansions (`spellId -> lowest spell level`) for `classDef`. */
+export function collectFeatExpandedClassSpells(
+  classDef: DnD35ClassDefinition,
+  feats: ReadonlyArray<string>,
+  suppressedBundleIds: ReadonlyArray<string>,
+  sysContent: DnD35SystemContent
+): Readonly<Record<string, number>> {
+  const expanded: Record<string, number> = {};
+  const recordSpell = (spellId: string, lvl: number): void => {
+    if (Number.isNaN(lvl) || lvl < 0) return;
+    if (expanded[spellId] === undefined || lvl < expanded[spellId]) expanded[spellId] = lvl;
+  };
+  for (const rawFeat of feats) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeat);
+    if (suppressedBundleIds.includes(rawFeat) || suppressedBundleIds.includes(baseFeatId)) continue;
+    const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
+    if (!featDef) continue;
+    const expansions = [...(featDef.spellListExpansions ?? []), ...(featDef.effectBundle?.spellListExpansions ?? [])];
+    for (const exp of expansions) {
+      if (exp.targetClassIds.length > 0 && !exp.targetClassIds.includes(classDef.id)) continue;
+      if (exp.targetCastingTradition && exp.targetCastingTradition !== classDef.castingTradition) continue;
+      for (const [lvlStr, ids] of Object.entries(exp.spellIdsByLevel)) {
+        const lvl = Number(lvlStr);
+        for (const spId of ids) recordSpell(spId, lvl);
+      }
+      for (const domId of exp.sourceDomainIds) {
+        const domDef = sysContent.domains[domId];
+        if (!domDef) continue;
+        for (const [lvlStr, spId] of Object.entries(domDef.domainSpells)) recordSpell(spId, Number(lvlStr));
+      }
+    }
+  }
+  return expanded;
+}
+
+/** Resolves effective spell level on an actor's class list including feat-expanded spells. */
+export function resolveSpellLevelForActorClass(
+  spell: Pick<DnD35SpellDefinition, 'id' | 'levelByClass'>,
+  classId: string,
+  expandedSpellLevels?: Readonly<Record<string, number>>
+): number | undefined {
+  return spell.levelByClass[classId] ?? expandedSpellLevels?.[spell.id];
+}
+
 /**
  * Reconstructs isolated per-class spellbooks (`spellbooksByClass`) across all spellcasting classes
  * owned by an actor, respecting Prestige Class `advancesSpellcasting` target selections and
@@ -138,7 +195,9 @@ export function buildActorSpellbooksByClass(
   prohibitedSchools: ReadonlyArray<DnD35SpellSchool>,
   sysContent: DnD35SystemContent,
   alignment?: DnD35Alignment,
-  deityAlignment?: DnD35Alignment
+  deityAlignment?: DnD35Alignment,
+  feats: ReadonlyArray<string> = [],
+  suppressedBundleIds: ReadonlyArray<string> = []
 ): Readonly<Record<string, DnD35ClassSpellbookState>> {
   const spellbooks: Record<string, DnD35ClassSpellbookState> = {};
 
@@ -172,6 +231,7 @@ export function buildActorSpellbooksByClass(
             : 'spellbook_scribed';
 
     const knownSet = new Set<string>();
+    const expandedSpellLevels = collectFeatExpandedClassSpells(classDef, feats, suppressedBundleIds, sysContent);
     const grantsDomainSlots =
       row?.domainSpellSlots !== undefined || classDef.progression.some((r) => r.domainSpellSlots !== undefined);
 
@@ -181,7 +241,7 @@ export function buildActorSpellbooksByClass(
           if (!isSpellAlignmentAllowedForActor(spell, classDef.id, alignment, { classDef, deityAlignment }).allowed) {
             continue;
           }
-          const classLvl = spell.levelByClass[classDef.id];
+          const classLvl = resolveSpellLevelForActorClass(spell, classDef.id, expandedSpellLevels);
           if (classLvl !== undefined && classLvl <= maxCastableSpellLevel) {
             knownSet.add(spell.id);
           }
@@ -206,7 +266,10 @@ export function buildActorSpellbooksByClass(
     } else {
       if (spellAcquisitionMode === 'spellbook_scribed' && maxCastableSpellLevel >= 0) {
         for (const spell of Object.values(sysContent.spells)) {
-          if (spell.levelByClass[classDef.id] === 0 && !prohibitedSchools.includes(spell.school as DnD35SpellSchool)) {
+          if (
+            resolveSpellLevelForActorClass(spell, classDef.id, expandedSpellLevels) === 0 &&
+            !prohibitedSchools.includes(spell.school as DnD35SpellSchool)
+          ) {
             knownSet.add(spell.id);
           }
         }
@@ -224,7 +287,7 @@ export function buildActorSpellbooksByClass(
         if (advancesThisClass) {
           for (const spId of rec.learnedSpells) {
             const spDef = sysContent.spells[spId];
-            if (!spDef || spDef.levelByClass[classDef.id] !== undefined) {
+            if (!spDef || resolveSpellLevelForActorClass(spDef, classDef.id, expandedSpellLevels) !== undefined) {
               knownSet.add(spId);
             }
           }
@@ -243,6 +306,7 @@ export function buildActorSpellbooksByClass(
       knownSpellIds: Array.from(knownSet),
       preparedSpellIds: [],
       spellsPerDay,
+      ...(Object.keys(expandedSpellLevels).length > 0 ? { expandedSpellLevels } : {}),
       ...(row?.domainSpellSlots !== undefined ? { domainSpellSlots: row.domainSpellSlots } : {})
     };
   }

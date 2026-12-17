@@ -1,0 +1,15 @@
+{
+  "quicken_power": {
+    "id": "quicken_power",
+    "name": "Quicken Power",
+    "sourceOrigin": "srd",
+    "featCategory": "metapsionic",
+    "description": "Expend your psionic focus and pay +6 PP (cannot exceed Manifester Level) to manifest a power as a swift action (XPH p. 50).",
+    "isFighterBonusFeat": false,
+    "metapsionicDescriptor": {
+      "ppFee": 6,
+      "focusCost": 1,
+      "actionOverride": "swift"
+    }
+  }
+}

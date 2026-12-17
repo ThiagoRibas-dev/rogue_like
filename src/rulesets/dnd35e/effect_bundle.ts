@@ -209,7 +209,21 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
     grantedLanguages: [],
     poolActionCostOverrides: [],
     performanceEligibilityOverrides: [],
-    performanceDurationModifiers: []
+    performanceDurationModifiers: [],
+    grantedSocialActions: [],
+    sneakAttackRiders: featDef.sneakAttackRiders ?? [],
+    tacticalOptions: featDef.tacticalOptions ?? [],
+    spellListExpansions: featDef.spellListExpansions ?? [],
+    skillActionCostOverrides: featDef.skillActionCostOverrides ?? [],
+    substanceDetectionProfiles: featDef.substanceDetectionProfiles ?? [],
+    ...(featDef.essentiaPoolBonus !== undefined ? { essentiaPoolBonus: featDef.essentiaPoolBonus } : {}),
+    ...(featDef.essentiaReceptacle !== undefined ? { essentiaReceptacle: featDef.essentiaReceptacle } : {}),
+    ...(featDef.manifestedWeaponProfile !== undefined
+      ? { manifestedWeaponProfile: featDef.manifestedWeaponProfile }
+      : {}),
+    ...(featDef.itemCreationProfile !== undefined ? { itemCreationProfile: featDef.itemCreationProfile } : {}),
+    ...(featDef.ritualProfile !== undefined ? { ritualProfile: featDef.ritualProfile } : {}),
+    ...(featDef.stealArcanaDomains !== undefined ? { stealArcanaDomains: featDef.stealArcanaDomains } : {})
   };
 
   if (!targetId) {

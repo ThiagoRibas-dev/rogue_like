@@ -2,6 +2,8 @@
 
 *Research & Functional Architecture Document — Defining the Engine-Level Mechanical Building Blocks of D&D 3.5e (`/docs/rules/`) and Their Separation from Data-Driven Content.*
 
+> **Historical Design Context (Pre-M221):** Written during early D&D 3.5e architecture design, this document uses legacy labels (`Tier 1 Rules Engine`, `Tier 2 System Content`, `Tier 3 Campaign Content`, and pre-cartridge file paths like `zap.system.ts`). In the current codebase, the canonical tier model is **Tier 1 Console** (`src/core/`, `src/systems/`) → **Tier 2 Ruleset Cartridge** (`src/rulesets/dnd35e/`) → **Tier 3 System Content** (`public/data/rulesets/dnd35e/`), with live capability mappings maintained in [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) and [`RULES_AND_PRIMITIVES.md`](../dnd35e/corpus/catalogue/RULES_AND_PRIMITIVES.md).
+
 ---
 
 ## 0. The Core Architectural Boundary: Rules Engine vs. System Content vs. Campaign Content

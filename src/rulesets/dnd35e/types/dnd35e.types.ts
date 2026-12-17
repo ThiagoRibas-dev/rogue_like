@@ -74,12 +74,15 @@ export interface DnD35CharacterLevelRecord {
   readonly favoredEnemyAdded?: string | undefined;
   readonly favoredEnemyBoosted?: string | undefined;
   readonly rogueSpecialAbility?: string | undefined;
+  readonly classFeatureSelections?: ReadonlyArray<string> | undefined;
   readonly deityId?: string | undefined;
   readonly deityOfferedDomains?: ReadonlyArray<string> | undefined;
   readonly deityFavoredWeaponId?: string | undefined;
   readonly familiarId?: string | undefined;
   readonly animalCompanionId?: string | undefined;
   readonly addedDomains?: ReadonlyArray<string> | undefined;
+  readonly domainGrantSources?: Readonly<Record<string, string>> | undefined;
+  readonly favoredEnemyGrantSources?: Readonly<Record<string, string>> | undefined;
   readonly tradedDomainPowers?: ReadonlyArray<string> | undefined;
   readonly tradedDomainsForDevotion?:
     ReadonlyArray<{ readonly domainId: string; readonly devotionFeatId: string }> | undefined;
@@ -116,6 +119,7 @@ export interface DnD35ClassSpellbookState {
   readonly knownSpellIds: ReadonlyArray<string>;
   readonly preparedSpellIds: ReadonlyArray<string>;
   readonly spellsPerDay: Readonly<Record<string, number>>;
+  readonly expandedSpellLevels?: Readonly<Record<string, number>> | undefined;
   readonly domainSpellSlots?: Readonly<Record<string, number>> | undefined;
   readonly preparedSlots?: ReadonlyArray<DnD35PreparedSlotEntry> | undefined;
   readonly spontaneousSlotsUsedByLevel?: Readonly<Record<string, number>> | undefined;
@@ -276,6 +280,8 @@ export interface DnD35EntityData {
   readonly selectedAcfs?: ReadonlyArray<string> | undefined;
   readonly domains?: ReadonlyArray<string> | undefined;
   readonly baseDomains?: ReadonlyArray<string> | undefined;
+  readonly domainGrantSources?: Readonly<Record<string, string>> | undefined;
+  readonly favoredEnemyGrantSources?: Readonly<Record<string, string>> | undefined;
   readonly tradedDomainPowers?: ReadonlyArray<string> | undefined;
   readonly tradedDomainsForDevotion?:
     ReadonlyArray<{ readonly domainId: string; readonly devotionFeatId: string }> | undefined;
@@ -369,10 +375,26 @@ export interface DnD35EntityData {
   readonly srSuppressedUntilTurn?: number | undefined;
   /** Area ID designated as this caster's Sanctum for Sanctum Spell (`B3.6`). */
   readonly sanctumAreaId?: string | undefined;
-  /** Active planar phase state (`'ethereal'`, `'blinking'`, `'astral'`) (`B3.15`). */
-  readonly planarPhase?: 'material' | 'ethereal' | 'blinking' | 'astral' | undefined;
+  /** Active planar phase state (`'ethereal'`, `'blinking'`, `'astral'`, `'dream'`, `'demiplane'`) (`B3.15`, `Gap 26`). */
+  readonly planarPhase?: 'material' | 'ethereal' | 'blinking' | 'astral' | 'dream' | 'demiplane' | undefined;
   /** World turn on which the non-material `planarPhase` automatically expires (`B3.15`). */
   readonly planarPhaseExpiresTurn?: number | undefined;
+  /** Return anchor & silver-cord record created during Astral / Dream / Demiplane projection (`Gap 26`). */
+  readonly planarCordAnchor?:
+    | {
+        readonly phase: 'astral' | 'dream' | 'ethereal' | 'demiplane';
+        readonly originPos: { readonly x: number; readonly y: number; readonly z?: number | undefined };
+      }
+    | undefined;
+  /** O(1) turn-stamped gestation tracker (e.g. *Astral Seed* 10 days, *Genesis* 1-week casting, `Gap 26`). */
+  readonly pendingPlanarGestation?:
+    | {
+        readonly transitId: string;
+        readonly plane: 'demiplane' | 'astral_seed';
+        readonly completesAtTurn: number;
+        readonly label: string;
+      }
+    | undefined;
   /** Pending Repeat Spell delayed echoes scheduled to fire on a future caster turn start (`B3.4`). */
   readonly pendingSpellEchoes?: ReadonlyArray<DnD35PendingSpellEcho> | undefined;
   /** Caster Level of the most recently cast spell for Residual Magic carryover (`B3.10`). */
@@ -385,6 +407,128 @@ export interface DnD35EntityData {
   readonly imbuedTouchSpell?: DnD35ImbuedTouchSpell | undefined;
   /** World turn on which combat started for temporal first-round tag evaluation (`B3.7`). */
   readonly combatStartedTurn?: number | undefined;
+  /** Generic class feature selections chosen on level-up (e.g. Rogue special abilities, Gap 2). */
+  readonly classFeatureSelections?: ReadonlyArray<string> | undefined;
+  /** Cross-round setup/payoff state ledger for feat-authored Tactical Option Sets (`Gap 3`). */
+  readonly tacticalStateLedger?:
+    | Readonly<
+        Record<
+          string,
+          {
+            readonly optionId: string;
+            readonly stacks: number;
+            readonly targetEntityId?: number | undefined;
+            readonly recordedTurn: number;
+            readonly expiresAtTurn: number;
+            readonly metadata?: Readonly<Record<string, number | string>> | undefined;
+          }
+        >
+      >
+    | undefined;
+  /** Dual-axis Heroes of Horror Taint state (Corruption & Depravity scores + symptoms, Gap 10). */
+  readonly taint?: DnD35ActorTaintState | undefined;
+  /** Active Soulknife Mind Blade / manifested weapon state persisting across combat turns (Gap 11). */
+  readonly manifestedWeapon?: DnD35ActiveManifestedWeaponState | undefined;
+  /** Per-power explicit PLA augmentation PP selection overriding XPH default auto-augment (`Gap 17`). */
+  readonly plaSelectedAugmentPpByPowerId?: Readonly<Record<string, number>> | undefined;
+  /** Armed psionic focus rider feat IDs queued for the actor's next weapon strike or charge (`Gap 16`). */
+  readonly armedPsionicFocusRiderFeatIds?: ReadonlyArray<string> | undefined;
+  /** Affiliation scores keyed by organization ID (e.g. `{ thoon: 6 }`) evaluated by `min_affiliation` (`Gap 23`). */
+  readonly affiliations?: Readonly<Record<string, number>> | undefined;
+  /** Custom detectable substance potency scores keyed by substance ID (e.g. `{ quintessence: 4 }`, `Gap 23`). */
+  readonly substancePotencies?: Readonly<Record<string, number>> | undefined;
+  /** Soulmeld IDs shaped mid-play via Rapid Meldshaping; blocked from chakra binding until 8h rest (Gap 12). */
+  readonly rapidShapedSoulmeldIds?: ReadonlyArray<string> | undefined;
+  /** Spellthief / Psithief stolen spells, powers, effects, and energy resistances (Gap 13). */
+  readonly stolenArcana?: ReadonlyArray<DnD35StolenArcanaEntry> | undefined;
+  /** Active performed ritual bonds & partner-death vengeance triggers (Gap 14). */
+  readonly activeRitualBonds?: ReadonlyArray<DnD35ActiveRitualBond> | undefined;
+  /** Cumulative XP spent for spells/psionics/rituals/crafting and restorable reserve (Gaps 14, 24). */
+  readonly xpExpenditureSummary?: DnD35XpExpenditureSummary | undefined;
+  /** Active bound vestiges with 24h duration, pact result, Suppress Sign toggle, and ability cooldowns (Gap 28). */
+  readonly boundVestiges?: ReadonlyArray<DnD35BoundVestigeState> | undefined;
+  /** Known Shadowcaster fundamentals and mysteries per class ID; duplicates grant extra daily uses (Gap 29). */
+  readonly knownShadowMysteriesByClass?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
+  /** Known Truenamer utterances per class ID (Gap 30). */
+  readonly knownTruenameUtterancesByClass?: Readonly<Record<string, ReadonlyArray<string>>> | undefined;
+  /** Entity IDs whose personal truenames are known by this actor (+4 Truespeak check bonus, Gap 30). */
+  readonly knownPersonalTruenameEntityIds?: ReadonlyArray<number> | undefined;
+  /** Prior successful Truename utterance count today per utteranceId (Law of Resistance +2 DC each, Gap 30). */
+  readonly lawOfResistanceCountByUtteranceId?: Readonly<Record<string, number>> | undefined;
+}
+
+/** Dual-axis Heroes of Horror Taint state stored on `DnD35EntityData.taint` (`Gap 10`). */
+export interface DnD35ActorTaintState {
+  readonly corruption: number;
+  readonly depravity: number;
+  readonly mildCorruptionSymptom?: string | undefined;
+  readonly moderateCorruptionSymptom?: string | undefined;
+  readonly severeCorruptionSymptom?: string | undefined;
+  readonly mildDepravitySymptom?: string | undefined;
+  readonly moderateDepravitySymptom?: string | undefined;
+  readonly severeDepravitySymptom?: string | undefined;
+}
+
+/** Active manifested weapon state stored on `DnD35EntityData.manifestedWeapon` (`Gap 11`). */
+export interface DnD35ActiveManifestedWeaponState {
+  readonly profileId: string;
+  readonly name: string;
+  readonly formId: string;
+  readonly damageDice: string;
+  readonly damageType: DnD35DamageType;
+  readonly critThreatMin: number;
+  readonly critMultiplier: number;
+  readonly enhancementBonus: number;
+  readonly weaponTags: ReadonlyArray<string>;
+  readonly dualWieldMode: boolean;
+  readonly psychicStrikeCharged: boolean;
+  readonly psychicStrikeDice: number;
+  readonly activeEnhancementIds: ReadonlyArray<string>;
+}
+
+/** Stolen spell/power/effect/resistance ledger entry stored on `DnD35EntityData.stolenArcana` (`Gap 13`). */
+export interface DnD35StolenArcanaEntry {
+  readonly id: string;
+  readonly kind: 'spell' | 'power' | 'spell_effect' | 'energy_resistance';
+  readonly spellOrPowerId?: string | undefined;
+  readonly level: number;
+  readonly casterOrManifesterLevel: number;
+  readonly sourceEntityId: number;
+  readonly expiresAtTurn: number;
+  readonly energyElement?: string | undefined;
+  readonly energyResistanceValue?: number | undefined;
+  readonly statusId?: string | undefined;
+  readonly stolenModifiers?: ReadonlyArray<StatModifier> | undefined;
+  readonly stolenTags?: ReadonlyArray<string> | undefined;
+  readonly stolenPowerPoints?: number | undefined;
+}
+
+/** Active ritual bond record stored on `DnD35EntityData.activeRitualBonds` (`Gap 14`). */
+export interface DnD35ActiveRitualBond {
+  readonly ritualId: string;
+  readonly partnerIds: ReadonlyArray<number>;
+  readonly expiresAtTurn: number;
+  readonly vengeanceStatusId?: string | undefined;
+  readonly vengeanceDurationRounds?: number | undefined;
+  readonly vengeanceModifiers?: ReadonlyArray<StatModifier> | undefined;
+}
+
+/** Cumulative XP expenditure summary stored on `DnD35EntityData.xpExpenditureSummary` (`Gaps 14, 24`). */
+export interface DnD35XpExpenditureSummary {
+  readonly totalSpentXp: number;
+  readonly restorableSpentXp: number;
+}
+
+/** Active Vestige Pact binding entry stored on `DnD35EntityData.boundVestiges` (`Gap 28`). */
+export interface DnD35BoundVestigeState {
+  readonly vestigeId: string;
+  readonly boundTurn: number;
+  readonly expiresAtTurn: number;
+  readonly goodPact: boolean;
+  readonly signSuppressed: boolean;
+  readonly disobedienceCount: number;
+  readonly cooldownEndsTurnByAbilityId?: Readonly<Record<string, number>> | undefined;
+  readonly activeAugmentations?: ReadonlyArray<string> | undefined;
 }
 
 /** Active concentration tracking payload stored on `DnD35EntityData.activeConcentration` (`B3.3`). */

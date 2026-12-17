@@ -380,7 +380,7 @@
     "bg": "transparent",
     "category": "tool",
     "weight": 1,
-    "tags": ["bones", "quest_item"]
+    "tags": ["bones", "organic", "quest_item"]
   },
   "stone_boulder": {
     "spriteId": "tile_large_rock_1",
@@ -588,7 +588,7 @@
     "category": "tool",
     "weight": 3,
     "baseValue": 8,
-    "tags": ["feed:livestock", "haulable"]
+    "tags": ["feed:livestock", "organic", "haulable"]
   },
   "fresh_milk": {
     "spriteId": "item_red_potion",

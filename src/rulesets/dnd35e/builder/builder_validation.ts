@@ -9,6 +9,7 @@ import { isAlignmentWithinOneStep } from '../combat/invariant_scaling.ts';
 import { DND35E_CP_PER_GP, DND35E_DEFAULT_CURRENCY_CONFIG } from '../currency.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluatePrerequisiteAST, type PrerequisiteEvalContext } from '../prerequisites.ts';
+import { canLearnShadowMystery } from '../magic/shadow_magic.ts';
 import { collectClassFeaturesUpToLevel } from '../progression.ts';
 import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import {
@@ -105,7 +106,9 @@ export function validateCharacterCreationStep(
       }
     }
     const activeFeatures = collectClassFeaturesUpToLevel(classDef, 1, draft.selectedAcfs);
-    const hasDomainsFeature = activeFeatures.includes('cleric_domains') || activeFeatures.includes('deity_domains');
+    const hasDomainsFeature =
+      (classDef.grantsDomainCount ?? 0) > 0 ||
+      activeFeatures.some((fId) => classDef.featureDetails[fId]?.grantsChoiceKind === 'domains');
     const rawDeityId = draft.deityId?.trim();
     const deityDef = rawDeityId && rawDeityId.length > 0 ? sysContent.deities?.[rawDeityId] : undefined;
     if (rawDeityId && rawDeityId.length > 0 && !deityDef) {
@@ -141,8 +144,9 @@ export function validateCharacterCreationStep(
       }
     }
     if (hasDomainsFeature) {
-      if (draft.domains.length !== 2) {
-        return { valid: false, reason: 'Clerics must select exactly 2 deity domains.' };
+      const requiredDomainCount = classDef.grantsDomainCount ?? 2;
+      if (draft.domains.length !== requiredDomainCount) {
+        return { valid: false, reason: `${classDef.name}s must select exactly ${requiredDomainCount} deity domains.` };
       }
       for (const domainId of draft.domains) {
         if (deityDef && !deityDef.domains.includes(domainId)) {
@@ -160,11 +164,14 @@ export function validateCharacterCreationStep(
         }
       }
       const effectiveFavoredWeaponId = draft.deityFavoredWeaponId ?? deityDef?.favoredWeaponId;
-      if (draft.domains.includes('war') && !effectiveFavoredWeaponId) {
-        return { valid: false, reason: "Clerics with the War domain must select their deity's favored weapon." };
+      const requiresFavoredWeapon = draft.domains.some(
+        (dId) => sysContent.domains[dId]?.grantsDeityFavoredWeaponProficiencyAndFocus === true
+      );
+      if (requiresFavoredWeapon && !effectiveFavoredWeaponId) {
+        return { valid: false, reason: "Clerics with a War-style domain must select their deity's favored weapon." };
       }
     }
-    if (activeFeatures.includes('arcane_school_specialization')) {
+    if (classDef.supportsArcaneSchoolSpecialization === true) {
       const schoolCheck = validateSpecialistSchoolSelection(draft.arcaneSchool ?? 'universal', draft.prohibitedSchools);
       if (!schoolCheck.valid) return schoolCheck;
     }
@@ -176,7 +183,9 @@ export function validateCharacterCreationStep(
     if (grantsAnimalCompanion && !draft.animalCompanionId) {
       return { valid: false, reason: `${classDef.name} must select a 1st-level Animal Companion.` };
     }
-    const grantsFavoredEnemy = activeFeatures.some((fId) => fId.startsWith('favored_enemy_'));
+    const grantsFavoredEnemy = activeFeatures.some(
+      (fId) => classDef.featureDetails[fId]?.grantsChoiceKind === 'favored_enemy'
+    );
     if (grantsFavoredEnemy && !draft.favoredEnemyType) {
       return { valid: false, reason: `${classDef.name} must select a 1st-level Favored Enemy.` };
     }
@@ -313,6 +322,23 @@ export function validateCharacterCreationStep(
 
   if (stepId === 'spells') {
     if (!classDef || !raceDef) return { valid: true };
+    if (draft.selectedShadowMysteries && draft.selectedShadowMysteries.length > 0) {
+      const accum: string[] = [];
+      for (const mId of draft.selectedShadowMysteries) {
+        const check = canLearnShadowMystery(
+          {
+            tracks: [{ trackId: classDef.id, levels: 1 }],
+            knownShadowMysteriesByClass: { [classDef.id]: accum }
+          },
+          sysContent,
+          mId
+        );
+        if (!check.allowed) {
+          return { valid: false, reason: check.reason ?? `Cannot learn shadow mystery "${mId}".` };
+        }
+        accum.push(mId);
+      }
+    }
     const intMod = computeAbilityModifier(draft.baseAbilityScores.int + (raceDef.abilityAdjustments.int ?? 0));
     const spellBudget = computeClassSpellSelectionBudget(
       classDef,

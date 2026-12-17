@@ -18,6 +18,10 @@
     "allowsPowerResistance": false,
     "scalingAbility": "int",
     "baseDurationRounds": 1,
-    "description": "Instantly transports yourself across vast distances or across the battlefield."
+    "planarTransit": {
+      "transitKind": "long_range_teleport",
+      "linkedWillingMaxTargets": 3
+    },
+    "description": "Instantly transports yourself and linked willing allies across vast distances (XPH p. 136)."
   }
 }

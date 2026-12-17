@@ -56,6 +56,17 @@ export function rebuildActorStateFromLevelHistory(
   const sel = accumulateLevelHistorySelections(levelHistory, sysContent);
   const suppressedIds = tierSyncedCurrentData.suppressedBundleIds ?? [];
 
+  const {
+    deityFavoredWeaponId,
+    combatStyle,
+    familiarId,
+    animalCompanionId,
+    favoredEnemies,
+    favoredEnemyGrantSources,
+    rogueSpecialAbilities,
+    classFeatureSelections
+  } = resolveChoiceSelectionsFromHistory(currentData, levelHistory);
+
   const featurePoolSummary = collectActiveClassFeaturesAndPools(
     nextTracks,
     sel.selectedAcfs,
@@ -63,7 +74,9 @@ export function rebuildActorStateFromLevelHistory(
     currentData.spentLiteracySkillPoints ?? false,
     suppressedIds,
     sel.rebuiltFeats,
-    sysContent.feats
+    sysContent.feats,
+    undefined,
+    classFeatureSelections
   );
 
   const domRes = resolveCumulativeDomainsAndDevotionTrades(
@@ -85,6 +98,7 @@ export function rebuildActorStateFromLevelHistory(
       ? { spontaneousDomainId: domRes.resolvedSpontaneousDomainId }
       : {}),
     activeClassFeatures: featurePoolSummary.activeFeatureIds,
+    ...(classFeatureSelections.length > 0 ? { classFeatureSelections } : {}),
     scalingPools: featurePoolSummary.scalingPools
   };
   const activeTags = projectDnD35ActorSemanticTags(
@@ -105,14 +119,12 @@ export function rebuildActorStateFromLevelHistory(
     sysContent.domains,
     suppressedIds,
     activeTags,
-    domRes.effectiveTradedPowers
+    domRes.effectiveTradedPowers,
+    domRes.domainGrantSources
   );
   for (const f of bundleGrantedFeats) {
     if (!sel.rebuiltFeats.includes(f)) sel.rebuiltFeats.push(f);
   }
-
-  const { deityFavoredWeaponId, combatStyle, familiarId, animalCompanionId, favoredEnemies, rogueSpecialAbilities } =
-    resolveChoiceSelectionsFromHistory(currentData, levelHistory);
 
   const choiceFeats = collectClassChoiceFeats(
     featurePoolSummary.activeFeatureIds,
@@ -122,7 +134,7 @@ export function rebuildActorStateFromLevelHistory(
     familiarId,
     currentData.companions,
     featurePoolSummary.scalingPools,
-    rogueSpecialAbilities,
+    classFeatureSelections,
     sysContent,
     activeTags,
     domRes.effectiveTradedPowers
@@ -139,7 +151,9 @@ export function rebuildActorStateFromLevelHistory(
     currentData.prohibitedSchools ?? [],
     sysContent,
     currentData.alignment,
-    deityAlignment
+    deityAlignment,
+    sel.rebuiltFeats,
+    suppressedIds
   );
   for (const sb of Object.values(spellbooksByClass)) {
     for (const spId of sb.knownSpellIds) sel.spellsSet.add(spId);
@@ -159,13 +173,16 @@ export function rebuildActorStateFromLevelHistory(
     nextTracks,
     selectedAcfs: sel.selectedAcfs,
     effectiveDomains: domRes.effectiveDomains,
+    domainGrantSources: domRes.domainGrantSources,
     effectiveTradedPowers: domRes.effectiveTradedPowers,
     suppressedIds,
     activeTags,
     rebuiltFeats: sel.rebuiltFeats,
+    classFeatureSelections,
     skillRanks: sel.skillRanks,
     learnedSkillTricks: sel.learnedSkillTricks,
     favoredEnemies,
+    favoredEnemyGrantSources,
     familiarId,
     scalingPools: featurePoolSummary.scalingPools,
     sysContent,
@@ -213,6 +230,7 @@ export function rebuildActorStateFromLevelHistory(
       tracks: nextTracks,
       baseDomains: domRes.baseDomains,
       domains: domRes.effectiveDomains,
+      ...(Object.keys(domRes.domainGrantSources).length > 0 ? { domainGrantSources: domRes.domainGrantSources } : {}),
       ...(domRes.effectiveTradedPowers.length > 0 ? { tradedDomainPowers: domRes.effectiveTradedPowers } : {}),
       ...(domRes.devotionTrades.length > 0 ? { tradedDomainsForDevotion: domRes.devotionTrades } : {}),
       ...(domRes.resolvedSpontaneousDomainId !== undefined
@@ -242,7 +260,9 @@ export function rebuildActorStateFromLevelHistory(
       ...(animalCompanionId !== undefined ? { animalCompanionId } : {}),
       companions: syncedCompanions,
       favoredEnemies,
+      ...(Object.keys(favoredEnemyGrantSources).length > 0 ? { favoredEnemyGrantSources } : {}),
       rogueSpecialAbilities,
+      ...(classFeatureSelections.length > 0 ? { classFeatureSelections } : {}),
       temporaryDamageReductions: modResult.temporaryDamageReductions,
       statModifiers: modResult.statModifiers
     },

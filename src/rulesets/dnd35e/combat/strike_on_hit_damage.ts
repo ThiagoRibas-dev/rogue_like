@@ -4,15 +4,24 @@ import {
   ComponentType,
   type DamageComponent,
   type DamageInstance,
-  type InteractionChain
+  type InteractionChain,
+  type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_FEATURE_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import {
+  consumeManifestedWeaponPsychicStrikeOnHit,
+  resolveManifestedWeaponEssentiaBonusDice
+} from '../magic/manifested_weapon.ts';
+import { executeStealArcanaOnHit } from '../combat/steal_arcana.ts';
+import { resolveActorStealArcanaCapabilities } from '../combat/steal_arcana_state.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
-import type { DnD35EntityData } from '../types/dnd35e.types.ts';
-import type { DnD35SystemContent } from '../types/dnd35e_system.types.ts';
-import type { DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
+import { setDnD35EntityData } from '../srd_registry.ts';
+import type { AbilityScoresRecord, DnD35EntityData } from '../types/dnd35e.types.ts';
+import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import type { DnD35SneakAttackRider, DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
 import type { AttackResolutionResult } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
 import {
@@ -78,6 +87,82 @@ export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
   return { attackerWeaponRiders, strikeWeaponTags, bypassTags };
 }
 
+function collectActiveSneakAttackRiders(
+  attackerData: DnD35EntityData,
+  suppressedIds: ReadonlyArray<string>,
+  sysContent: DnD35SystemContent | null
+): ReadonlyArray<DnD35SneakAttackRider> {
+  if (!sysContent) return [];
+  const riders: DnD35SneakAttackRider[] = [];
+  const seen = new Set<string>();
+  const pushRider = (r: DnD35SneakAttackRider): void => {
+    if (seen.has(r.id)) return;
+    seen.add(r.id);
+    riders.push(r);
+  };
+  const selectedFeatures = Array.from(
+    new Set([
+      ...(attackerData.activeClassFeatures ?? []),
+      ...(attackerData.classFeatureSelections ?? []),
+      ...(attackerData.rogueSpecialAbilities ?? [])
+    ])
+  );
+  for (const track of attackerData.tracks ?? []) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes[track.trackId];
+    if (!cls) continue;
+    for (const fId of selectedFeatures) {
+      if (suppressedIds.includes(fId)) continue;
+      for (const r of cls.featureDetails[fId]?.sneakAttackRiders ?? []) {
+        pushRider(r);
+      }
+    }
+  }
+  for (const rawFeat of attackerData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeat);
+    if (suppressedIds.includes(rawFeat) || suppressedIds.includes(baseFeatId)) continue;
+    const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
+    if (!featDef) continue;
+    for (const r of featDef.sneakAttackRiders ?? []) pushRider(r);
+    for (const r of featDef.effectBundle?.sneakAttackRiders ?? []) pushRider(r);
+  }
+  return riders;
+}
+
+function findMatchingStealArcanaRider(
+  riders: ReadonlyArray<DnD35SneakAttackRider>,
+  state: Readonly<GameState>,
+  attackerData: DnD35EntityData,
+  defenderId: EntityId,
+  defenderData: DnD35EntityData,
+  availableSneakDice: number,
+  sysContent: DnD35SystemContent | null
+): DnD35SneakAttackRider | undefined {
+  const defStatus = getComponent(state, defenderId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const caps = resolveActorStealArcanaCapabilities(attackerData, sysContent);
+  for (const r of riders) {
+    if (!r.stealArcanaKind || !caps.domains.has(r.stealArcanaKind) || r.sacrificedSneakDice > availableSneakDice)
+      continue;
+    if (r.stealArcanaKind === 'spell' && Object.keys(defenderData.spellbooksByClass ?? {}).length > 0) return r;
+    if (
+      r.stealArcanaKind === 'power' &&
+      Object.values(defenderData.knownPsionicPowersByClass ?? {}).some((l) => l.length > 0)
+    )
+      return r;
+    if (
+      r.stealArcanaKind === 'spell_effect' &&
+      defStatus?.activeEffects.some((e) => e.polarity === 'buff' && e.duration > 0)
+    )
+      return r;
+    if (
+      r.stealArcanaKind === 'energy_resistance' &&
+      Object.values(defenderData.energyResistance ?? {}).some((v) => v > 0)
+    )
+      return r;
+  }
+  return undefined;
+}
+
 /**
  * Queues base weapon damage, maneuver extra dice, Sneak Attack/precision damage, weapon elemental riders,
  * and declarative weapon strike riders onto `defenderId`.
@@ -106,6 +191,8 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
   readonly attackerWeaponRiders: ReadonlyArray<DnD35WeaponStrikeRider>;
   readonly strikeWeaponTags: ReadonlyArray<string>;
   readonly forcedRiderSaveRoll: number | undefined;
+  readonly psionicStrikeBonusDice?: string | undefined;
+  readonly psionicStrikeDamageType?: string | undefined;
 }): {
   readonly state: GameState;
   readonly multipliedBaseDamage: number;
@@ -134,7 +221,9 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     strikeOverlay,
     attackerWeaponRiders,
     strikeWeaponTags,
-    forcedRiderSaveRoll
+    forcedRiderSaveRoll,
+    psionicStrikeBonusDice,
+    psionicStrikeDamageType
   } = params;
 
   let runningState = params.state;
@@ -157,6 +246,20 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
 
   let riderText = smiteCtx.smiteDamageBonus > 0 ? ` [Smite +${smiteCtx.smiteDamageBonus}]` : '';
   let totalRiderDamage = 0;
+
+  if (psionicStrikeBonusDice) {
+    const psiExtra = Math.max(0, evaluateDiceExpression(psionicStrikeBonusDice).total);
+    if (psiExtra > 0) {
+      newInstances.push({
+        amount: psiExtra,
+        sourceEntityId: attackerId,
+        tags: ['psionic', psionicStrikeDamageType ?? 'untyped', ...bypassTags],
+        interaction: hitChain
+      });
+      totalRiderDamage += psiExtra;
+      riderText += ` + ${psiExtra} (Psionic Weapon)`;
+    }
+  }
 
   if (strikeOverlay?.extraDamageDice) {
     const maneuverExtra = Math.max(0, evaluateDiceExpression(strikeOverlay.extraDamageDice).total);
@@ -184,14 +287,33 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     nonFlatFootedDeniedDex ||
     (defenderCond.losesDexToAC && !defenderHasUncanny);
 
+  const sysContent = getDnD35SystemContent(runningState.campaign);
+  const sneakDiceCount = resolveSneakAttackDiceCount(attackerData, attackerSelfTags, attackerEval.statModifiers);
+  const allSneakRiders = collectActiveSneakAttackRiders(
+    attackerData,
+    attackerData.suppressedBundleIds ?? [],
+    sysContent
+  );
+  const zeroSacrificeRiders = allSneakRiders.filter((r) => r.sacrificedSneakDice === 0);
+  const stealRider = findMatchingStealArcanaRider(
+    allSneakRiders,
+    runningState,
+    attackerData,
+    defenderId,
+    defenderData,
+    sneakDiceCount,
+    sysContent
+  );
+
   const sneakRes = resolvePrecisionDamageOnHit({
-    sneakAttackDice: resolveSneakAttackDiceCount(attackerData, attackerSelfTags),
+    sneakAttackDice: sneakDiceCount,
     isFlanking,
     isTargetDeniedDex,
     targetImmuneToCrits,
     fortificationNegated: rollResult.precisionNegated === true,
     concealmentMissChance,
-    attackerSelfTags
+    attackerSelfTags,
+    ...(stealRider !== undefined ? { sacrificedSneakDice: stealRider.sacrificedSneakDice } : {})
   });
   if (sneakRes.damage > 0) {
     newInstances.push({
@@ -202,6 +324,76 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     });
     totalRiderDamage += sneakRes.damage;
     riderText += ` + ${sneakRes.damage} ${sneakRes.usedPenetratingStrike ? 'Penetrating' : 'Sneak'} (${sneakRes.diceUsed}d6)`;
+  }
+
+  if (sneakRes.sneakAttackQualified && stealRider) {
+    const stealRes = executeStealArcanaOnHit(runningState, attackerId, defenderId, stealRider, sysContent);
+    runningState = stealRes.state;
+    if (stealRes.stolen) {
+      riderText += ` [${stealRider.name}: ${stealRes.stolen.spellOrPowerId ?? stealRes.stolen.kind}]`;
+    }
+  }
+
+  if (zeroSacrificeRiders.length > 0 && (isFlanking || isTargetDeniedDex) && sneakDiceCount > 0) {
+    let nextDefScores: AbilityScoresRecord | undefined;
+    let riderLabel = '';
+    for (const saRider of zeroSacrificeRiders) {
+      const qualified =
+        sneakRes.diceUsed > 0 ||
+        (targetImmuneToCrits &&
+          saRider.appliesToSneakImmuneWithTag !== undefined &&
+          attackerSelfTags.includes(saRider.appliesToSneakImmuneWithTag));
+      if (!qualified) continue;
+      if (saRider.abilityDamageStat && saRider.abilityDamageAmount && saRider.abilityDamageAmount > 0) {
+        const curScores = nextDefScores ?? defenderData.abilityScores;
+        const stat = curScores[saRider.abilityDamageStat];
+        if (stat.base !== null) {
+          nextDefScores = {
+            ...curScores,
+            [saRider.abilityDamageStat]: { ...stat, damage: stat.damage + saRider.abilityDamageAmount }
+          };
+          riderLabel += ` [${saRider.name}: ${saRider.abilityDamageAmount} ${saRider.abilityDamageStat.toUpperCase()} dmg]`;
+        }
+      }
+    }
+    if (nextDefScores) {
+      runningState = setDnD35EntityData(runningState, defenderId, {
+        ...defenderData,
+        abilityScores: nextDefScores
+      });
+      riderText += riderLabel;
+    }
+  }
+
+  if (attackerData.manifestedWeapon && (strike.baseWeaponId === 'mind_blade' || strike.weaponId === 'mind_blade')) {
+    if (attackerData.manifestedWeapon.psychicStrikeCharged) {
+      const psRes = consumeManifestedWeaponPsychicStrikeOnHit(runningState, attackerId, defenderSelfTags);
+      runningState = psRes.state;
+      if (psRes.bonusDamage > 0) {
+        newInstances.push({
+          amount: psRes.bonusDamage,
+          sourceEntityId: attackerId,
+          tags: ['melee', 'mind_affecting', 'psychic'],
+          interaction: hitChain
+        });
+        totalRiderDamage += psRes.bonusDamage;
+        riderText += ` + ${psRes.bonusDamage} Psychic Strike (${psRes.diceUsed}d8)`;
+      }
+    }
+    const essDice = resolveManifestedWeaponEssentiaBonusDice(attackerEval.statModifiers ?? [], attackerSelfTags);
+    if (essDice > 0) {
+      const essDmg = Math.max(0, evaluateDiceExpression(`${essDice}d6`).total);
+      if (essDmg > 0) {
+        newInstances.push({
+          amount: essDmg,
+          sourceEntityId: attackerId,
+          tags: ['melee', 'mind_affecting', weaponDamageType, ...bypassTags],
+          interaction: hitChain
+        });
+        totalRiderDamage += essDmg;
+        riderText += ` + ${essDmg} Psycarnum (${essDice}d6)`;
+      }
+    }
   }
 
   if (strike.damageRiders && strike.damageRiders.length > 0) {

@@ -75,6 +75,7 @@ import { addMessage, MessageLogCategory } from '../message.system.ts';
 import { classifyDeityFavorTier, resolveDeityDefinition } from '../religion.system.ts';
 import { getTurnsPerDay } from '../world_clock.system.ts';
 import {
+  evaluateActiveTemporaryAttitudeShift,
   evaluateOpinionModifierValue,
   getDirectedSocialEdge,
   getDiscoveredSocialInsight,
@@ -858,10 +859,13 @@ export function resolveEffectiveActorAttitude(
       )
     : unadjustedBase;
 
+  const temporaryShift = evaluateActiveTemporaryAttitudeShift(edge, state.globalTurn ?? 0);
+  const shiftedBaseline = temporaryShift !== undefined ? temporaryShift.attitude : baseAttitude;
+
   const effectiveAttitude =
     projected.magicFloorApplied !== undefined
-      ? higherAttitude(baseAttitude, projected.magicFloorApplied)
-      : baseAttitude;
+      ? higherAttitude(shiftedBaseline, projected.magicFloorApplied)
+      : shiftedBaseline;
 
   return {
     attitude: effectiveAttitude,

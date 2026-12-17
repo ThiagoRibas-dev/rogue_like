@@ -20,17 +20,27 @@ import {
   DnD35DeityDefinitionSchema,
   DnD35DomainDefinitionSchema,
   DnD35EffectBundleSchema,
+  DnD35EssentiaReceptacleDescriptorSchema,
   DnD35HandleAnimalTargetOverrideSchema,
   DnD35HdTieredFeatEffectSchema,
   DnD35InvariantProfileSchema,
+  DnD35ItemCreationProfileSchema,
+  DnD35ManifestedWeaponProfileSchema,
   DnD35MetaSlaDescriptorSchema,
   DnD35PerformanceDurationModifierSchema,
   DnD35PerformanceEligibilityOverrideSchema,
   DnD35PoolActionCostOverrideSchema,
+  DnD35RitualProfileSchema,
   DnD35RuleOverrideEntrySchema,
   DnD35ScalingPoolContributionSchema,
+  DnD35SkillActionCostOverrideSchema,
+  DnD35SneakAttackRiderSchema,
   DnD35SpecialAttackUnitSchema,
+  DnD35SpellListExpansionSchema,
+  DnD35StealArcanaDomainSchema,
+  DnD35StealArcanaProfileSchema,
   DnD35SummonLadderDescriptorSchema,
+  DnD35TacticalOptionSchema,
   DnD35TeamworkBenefitDescriptorSchema,
   DnD35VariableDialAdjustmentSchema,
   DnD35WeaponStrikeRiderSchema,
@@ -56,6 +66,7 @@ export * from './system/base_system.types.ts';
 
 // Re-export effect types and schemas
 export * from './system/effect_system.types.ts';
+import { DnD35SubstanceDetectionProfileSchema } from './system/effect_system.types.ts';
 
 // Re-export creature and race types and schemas
 export * from './system/creature_system.types.ts';
@@ -67,11 +78,27 @@ export * from './system/item_system.types.ts';
 export * from './system/spell_system.types.ts';
 import { DnD35SpellDefinitionSchema } from './system/spell_system.types.ts';
 export * from './system/psionics_system.types.ts';
-import { DnD35PsionicPowerDefinitionSchema } from './system/psionics_system.types.ts';
+import {
+  DnD35MetapsionicDescriptorSchema,
+  DnD35PsionicFocusRiderSchema,
+  DnD35PsionicPowerDefinitionSchema
+} from './system/psionics_system.types.ts';
 
 // Re-export maneuver types and schemas
 export * from './system/maneuver_system.types.ts';
 import { DnD35ClassInitiatorProfileSchema, DnD35ManeuverDefinitionSchema } from './system/maneuver_system.types.ts';
+export * from './system/pact_magic_system.types.ts';
+import { DnD35ClassPactBinderProfileSchema, DnD35VestigeDefinitionSchema } from './system/pact_magic_system.types.ts';
+export * from './system/shadow_magic_system.types.ts';
+import {
+  DnD35ClassShadowMagicProfileSchema,
+  DnD35ShadowMysteryDefinitionSchema
+} from './system/shadow_magic_system.types.ts';
+export * from './system/truename_magic_system.types.ts';
+import {
+  DnD35ClassTruenamerProfileSchema,
+  DnD35TruenameUtteranceDefinitionSchema
+} from './system/truename_magic_system.types.ts';
 
 /** Zod schema for a single row in a class's level-by-level progression table (levels 1..maxLevel). */
 export const DnD35ClassLevelRowSchema = z.object({
@@ -104,6 +131,10 @@ export const DnD35ClassDefinitionSchema = z.object({
   classSkills: z.array(z.string()).default([]),
   grantsLiteracy: z.boolean().default(true),
   supportsArcaneSchoolSpecialization: z.boolean().optional(),
+  grantsDomainCount: z.number().int().positive().optional(),
+  casterLevelFormula: z.enum(['full', 'half_from_4', 'half']).optional(),
+  spellListAliasIds: z.array(z.string()).default([]),
+  defaultAnimalCompanionId: z.string().optional(),
   castingMode: z.enum(['none', 'prepared', 'spontaneous', 'innate']).default('none'),
   castingTradition: z.enum(['none', 'arcane', 'divine']).default('none'),
   spellAcquisitionMode: z.enum(['none', 'spellbook_scribed', 'spontaneous_known', 'prayerbook_full_list']).optional(),
@@ -126,7 +157,14 @@ export const DnD35ClassDefinitionSchema = z.object({
   featureDetails: z.record(z.string(), DnD35ClassFeatureDetailSchema).default({}),
   acfSwaps: z.array(DnD35AcfSwapSchema).default([]),
   initiatorProfile: DnD35ClassInitiatorProfileSchema.optional(),
-  meldshaperProfile: DnD35ClassMeldshaperProfileSchema.optional()
+  meldshaperProfile: DnD35ClassMeldshaperProfileSchema.optional(),
+  essentiaPoolBonus: z.number().int().nonnegative().optional(),
+  essentiaReceptacles: z.array(DnD35EssentiaReceptacleDescriptorSchema).optional(),
+  manifestedWeaponProfile: DnD35ManifestedWeaponProfileSchema.optional(),
+  stealArcanaProfile: DnD35StealArcanaProfileSchema.optional(),
+  pactBinderProfile: DnD35ClassPactBinderProfileSchema.optional(),
+  shadowMagicProfile: DnD35ClassShadowMagicProfileSchema.optional(),
+  truenamerProfile: DnD35ClassTruenamerProfileSchema.optional()
 });
 /** Inferred type for a declarative class definition. */
 export type DnD35ClassDefinition = z.infer<typeof DnD35ClassDefinitionSchema>;
@@ -323,6 +361,7 @@ export const DnD35FeatDefinitionSchema = z.object({
       'domain',
       'tactical',
       'psionic',
+      'metapsionic',
       'incarnum'
     ])
     .optional(),
@@ -440,7 +479,20 @@ export const DnD35FeatDefinitionSchema = z.object({
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
   activatedAbilities: z.array(DnD35ActivatedAbilityDescriptorSchema).default([]),
   specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),
-  weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([])
+  weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([]),
+  sneakAttackRiders: z.array(DnD35SneakAttackRiderSchema).default([]),
+  tacticalOptions: z.array(DnD35TacticalOptionSchema).default([]),
+  spellListExpansions: z.array(DnD35SpellListExpansionSchema).default([]),
+  skillActionCostOverrides: z.array(DnD35SkillActionCostOverrideSchema).default([]),
+  essentiaPoolBonus: z.number().int().nonnegative().optional(),
+  essentiaReceptacle: DnD35EssentiaReceptacleDescriptorSchema.optional(),
+  manifestedWeaponProfile: DnD35ManifestedWeaponProfileSchema.optional(),
+  itemCreationProfile: DnD35ItemCreationProfileSchema.optional(),
+  ritualProfile: DnD35RitualProfileSchema.optional(),
+  stealArcanaDomains: z.array(DnD35StealArcanaDomainSchema).optional(),
+  substanceDetectionProfiles: z.array(DnD35SubstanceDetectionProfileSchema).default([]),
+  psionicFocusRider: DnD35PsionicFocusRiderSchema.optional(),
+  metapsionicDescriptor: DnD35MetapsionicDescriptorSchema.optional()
 });
 /** Inferred type for a declarative feat definition. */
 export type DnD35FeatDefinition = z.infer<typeof DnD35FeatDefinitionSchema>;
@@ -506,7 +558,7 @@ export const DnD35CommandAuthoritySchema = z.object({
       id: z.string(),
       name: z.string(),
       dc: z.number().int(),
-      actionCost: z.enum(['free', 'move', 'none']),
+      actionCost: z.enum(['free', 'move', 'standard', 'none']),
       description: z.string(),
       bypassedIfWarTrained: z.boolean().optional(),
       requiresWarTrained: z.boolean().optional(),
@@ -644,6 +696,9 @@ export const DnD35SystemContentSchema = z.object({
   maneuvers: z.record(z.string(), DnD35ManeuverDefinitionSchema).default({}),
   soulmelds: z.record(z.string(), DnD35SoulmeldDefinitionSchema).default({}),
   psionicPowers: z.record(z.string(), DnD35PsionicPowerDefinitionSchema).default({}),
+  vestiges: z.record(z.string(), DnD35VestigeDefinitionSchema).default({}),
+  shadowMysteries: z.record(z.string(), DnD35ShadowMysteryDefinitionSchema).default({}),
+  truenameUtterances: z.record(z.string(), DnD35TruenameUtteranceDefinitionSchema).default({}),
   items: z.record(z.string(), DnD35ItemDefinitionSchema).default({}),
   itemEnhancements: z.record(z.string(), DnD35ItemEnhancementSchema).default({}),
   craftingRules: z.record(z.string(), DnD35CraftingRulesSchema).default({}),
@@ -684,6 +739,9 @@ interface CachedSystemContentEntry {
   readonly creatureTypesRef: unknown;
   readonly stageTablesRef: unknown;
   readonly speciesCompatibilityRef: unknown;
+  readonly vestigesRef: unknown;
+  readonly shadowMysteriesRef: unknown;
+  readonly truenameUtterancesRef: unknown;
 }
 
 const systemContentCache = new WeakMap<object, CachedSystemContentEntry>();
@@ -701,7 +759,10 @@ function isCachedEntryFresh(rawRef: Record<string, unknown>, entry: CachedSystem
     entry.domainsRef === rawRef['domains'] &&
     entry.creatureTypesRef === rawRef['creatureTypes'] &&
     entry.stageTablesRef === rawRef['stageTables'] &&
-    entry.speciesCompatibilityRef === rawRef['speciesCompatibility']
+    entry.speciesCompatibilityRef === rawRef['speciesCompatibility'] &&
+    entry.vestigesRef === rawRef['vestiges'] &&
+    entry.shadowMysteriesRef === rawRef['shadowMysteries'] &&
+    entry.truenameUtterancesRef === rawRef['truenameUtterances']
   );
 }
 
@@ -718,7 +779,10 @@ function buildCacheEntry(rawRef: Record<string, unknown>, parsed: DnD35SystemCon
     domainsRef: rawRef['domains'],
     creatureTypesRef: rawRef['creatureTypes'],
     stageTablesRef: rawRef['stageTables'],
-    speciesCompatibilityRef: rawRef['speciesCompatibility']
+    speciesCompatibilityRef: rawRef['speciesCompatibility'],
+    vestigesRef: rawRef['vestiges'],
+    shadowMysteriesRef: rawRef['shadowMysteries'],
+    truenameUtterancesRef: rawRef['truenameUtterances']
   };
 }
 

@@ -110,6 +110,7 @@
     "naturalArmorBonus": 7,
     "rhdProgression": {
       "baseHdCount": 8,
+      "tierSynthesizerKind": "dragon",
       "tiers": [
         {
           "tierId": "wyrmling",

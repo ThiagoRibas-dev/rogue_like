@@ -11,12 +11,15 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import type { CreatureSizeCategory } from '../types/dnd35e.types.ts';
-import type {
-  DnD35FeatDefinition,
-  DnD35ItemDefinition,
-  DnD35ModifierTagCondition
+import {
+  type DnD35FeatDefinition,
+  type DnD35ItemDefinition,
+  type DnD35ModifierTagCondition,
+  getLastLoadedDnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
+import type { DnD35TacticalOption } from '../types/system/effect_system.types.ts';
 import type { AttackRollParams } from './attack_roll.ts';
+import { resolveDialPenaltyRedirect } from './tactical_options.ts';
 
 /** Minimum whole ranks in Tumble required for enhanced defensive fighting (+3 / +6 Dodge AC). */
 const TUMBLE_SYNERGY_MIN_RANKS = 5;
@@ -56,30 +59,15 @@ export interface TacticalDialDescriptor {
   readonly adjustments?: ReadonlyArray<TacticalDialAdjustment> | undefined;
 }
 
-/** Canonical fallback doctrine dials for SRD feats (also mapping legacy component properties). */
-export const CANONICAL_TACTICAL_DIALS: ReadonlyArray<TacticalDialDescriptor> = [
-  {
-    abilityId: 'power_attack',
-    name: 'Power Attack',
-    min: 0,
-    maxCapRule: 'bab',
-    attackDeltaPerPoint: -1,
-    damageDeltaPerPoint: 1,
-    acDeltaPerPoint: 0,
-    twoHandedMultiplier: 2,
-    legacyPropertyKey: 'powerAttackAmount'
-  },
-  {
-    abilityId: 'combat_expertise',
-    name: 'Combat Expertise',
-    min: 0,
-    maxCapRule: 'fixed_5',
-    attackDeltaPerPoint: -1,
-    damageDeltaPerPoint: 0,
-    acDeltaPerPoint: 1,
-    legacyPropertyKey: 'combatExpertiseAmount'
-  }
-];
+function collectRegistryVariableDials(
+  featRegistry?: Readonly<Record<string, DnD35FeatDefinition>>,
+  suppressedBundleIds: ReadonlyArray<string> = [],
+  selfTags?: ReadonlyArray<string>
+): ReadonlyArray<TacticalDialDescriptor> {
+  const effectiveRegistry = featRegistry ?? getLastLoadedDnD35SystemContent()?.feats;
+  if (!effectiveRegistry) return [];
+  return extractActorTacticalDials(Object.keys(effectiveRegistry), effectiveRegistry, suppressedBundleIds, selfTags);
+}
 
 /**
  * Resolves the effective dial cap and any triggered flat bonuses from cross-feat `adjustments`
@@ -125,8 +113,7 @@ export function resolveEffectiveTacticalDialEvaluation(
 /**
  * Extracts active `TacticalDialDescriptor` entries declaratively from an actor's owned feats
  * (`featDef.activatedAbilities[].variableDial` or `featDef.effectBundle.activatedAbilities[].variableDial`),
- * attaching cross-feat `variableDialAdjustments` filtered against `selfTags` when provided,
- * and falling back to `CANONICAL_TACTICAL_DIALS` only when no feat registry is provided.
+ * attaching cross-feat `variableDialAdjustments` filtered against `selfTags` when provided.
  */
 export function extractActorTacticalDials(
   featIds: ReadonlyArray<string>,
@@ -134,17 +121,15 @@ export function extractActorTacticalDials(
   suppressedBundleIds: ReadonlyArray<string> = [],
   selfTags?: ReadonlyArray<string>
 ): ReadonlyArray<TacticalDialDescriptor> {
-  if (!featRegistry) {
-    const ownedSet = new Set(featIds.map((f) => (f.includes(':') ? f.split(':')[0]! : f)));
-    return CANONICAL_TACTICAL_DIALS.filter(
-      (d) => ownedSet.has(d.abilityId) && !suppressedBundleIds.includes(d.abilityId)
-    );
+  const effectiveRegistry = featRegistry ?? getLastLoadedDnD35SystemContent()?.feats;
+  if (!effectiveRegistry) {
+    return [];
   }
 
   const adjustmentsByTargetAbility = new Map<string, TacticalDialAdjustment[]>();
   for (const rawFeatId of featIds) {
     const baseFeatId = rawFeatId.includes(':') ? rawFeatId.split(':')[0]! : rawFeatId;
-    const featDef = featRegistry[rawFeatId] ?? featRegistry[baseFeatId];
+    const featDef = effectiveRegistry[rawFeatId] ?? effectiveRegistry[baseFeatId];
     if (!featDef) continue;
     if (
       suppressedBundleIds.includes(rawFeatId) ||
@@ -179,7 +164,7 @@ export function extractActorTacticalDials(
 
   for (const rawFeatId of featIds) {
     const baseFeatId = rawFeatId.includes(':') ? rawFeatId.split(':')[0]! : rawFeatId;
-    const featDef = featRegistry[rawFeatId] ?? featRegistry[baseFeatId];
+    const featDef = effectiveRegistry[rawFeatId] ?? effectiveRegistry[baseFeatId];
     if (!featDef) continue;
     if (
       suppressedBundleIds.includes(rawFeatId) ||
@@ -194,9 +179,8 @@ export function extractActorTacticalDials(
     for (const act of activated) {
       const vd = act.variableDial;
       if (!vd) continue;
-      const canonical = CANONICAL_TACTICAL_DIALS.find((c) => c.abilityId === featDef.id);
-      const twoHandedMultiplier = vd.twoHandedMultiplier ?? canonical?.twoHandedMultiplier;
-      const legacyPropertyKey = canonical?.legacyPropertyKey;
+      const twoHandedMultiplier = vd.twoHandedMultiplier;
+      const legacyPropertyKey = vd.legacyPropertyKey;
       const adjustments = adjustmentsByTargetAbility.get(featDef.id) ?? adjustmentsByTargetAbility.get(act.abilityId);
       dials.push({
         abilityId: featDef.id,
@@ -228,11 +212,13 @@ export function evaluateTacticalDoctrineModifiers(
   handedness: 'light' | 'one_handed' | 'two_handed',
   tumbleRanks = 0,
   customDials?: ReadonlyArray<TacticalDialDescriptor>,
-  selfTags?: ReadonlyArray<string>
+  selfTags?: ReadonlyArray<string>,
+  tacticalOptions?: ReadonlyArray<DnD35TacticalOption>
 ): {
   readonly attackPenalty: number;
   readonly damageBonus: number;
   readonly dodgeAcBonus: number;
+  readonly acPenalty: number;
   readonly canAttack: boolean;
 } {
   const hasTumbleSynergy = dndFloor(tumbleRanks) >= TUMBLE_SYNERGY_MIN_RANKS;
@@ -242,6 +228,7 @@ export function evaluateTacticalDoctrineModifiers(
       attackPenalty: 0,
       damageBonus: 0,
       dodgeAcBonus: hasTumbleSynergy ? 6 : 4,
+      acPenalty: 0,
       canAttack: false
     };
   }
@@ -249,8 +236,9 @@ export function evaluateTacticalDoctrineModifiers(
   let attackPenalty = 0;
   let damageBonus = 0;
   let dodgeAcBonus = 0;
+  let acPenalty = 0;
 
-  const dials = customDials ?? CANONICAL_TACTICAL_DIALS;
+  const dials = customDials ?? collectRegistryVariableDials(undefined, [], selfTags);
   for (const dial of dials) {
     let dialValue = 0;
     if (doctrine.settings) {
@@ -266,7 +254,24 @@ export function evaluateTacticalDoctrineModifiers(
       const evaluated = resolveEffectiveTacticalDialEvaluation(dial, dialValue, bab, selfTags);
       const clamped = evaluated.clampedValue;
       if (clamped > 0) {
-        if (dial.attackDeltaPerPoint !== 0) attackPenalty += clamped * Math.abs(dial.attackDeltaPerPoint);
+        if (dial.attackDeltaPerPoint !== 0) {
+          const dialAtkPen = clamped * Math.abs(dial.attackDeltaPerPoint);
+          const redirect =
+            tacticalOptions && tacticalOptions.length > 0
+              ? resolveDialPenaltyRedirect({
+                  options: tacticalOptions,
+                  sourceDialId: dial.abilityId,
+                  dialPoints: clamped,
+                  selfTags: selfTags ?? [],
+                  doctrineSettings: doctrine.settings
+                })
+              : { redirectToAc: false };
+          if (redirect.redirectToAc) {
+            acPenalty -= dialAtkPen;
+          } else {
+            attackPenalty += dialAtkPen;
+          }
+        }
         if (dial.acDeltaPerPoint > 0) dodgeAcBonus += clamped * dial.acDeltaPerPoint;
         if (dial.damageDeltaPerPoint > 0) {
           if (handedness === 'two_handed') {
@@ -296,6 +301,7 @@ export function evaluateTacticalDoctrineModifiers(
     attackPenalty: -attackPenalty,
     damageBonus,
     dodgeAcBonus,
+    acPenalty,
     canAttack: true
   };
 }
@@ -314,7 +320,7 @@ export function computeStrikeDoctrineDamageBonus(
   selfTags?: ReadonlyArray<string>
 ): number {
   if (!doctrine) return 0;
-  const dials = customDials ?? CANONICAL_TACTICAL_DIALS;
+  const dials = customDials ?? collectRegistryVariableDials(undefined, [], selfTags);
   let totalDmgBonus = 0;
 
   for (const dial of dials) {

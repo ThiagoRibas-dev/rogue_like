@@ -10,6 +10,8 @@ import {
   type ActiveStatusEffect,
   type ActiveStatusDeclaredRollBonus,
   type ActiveStatusOngoingBurn,
+  type ActiveStatusTriggerRelease,
+  type ResourceRefreshCycle,
   type StatusEffectPolarity,
   type StatusEffectsComponent
 } from '../../types/components.types.ts';
@@ -45,6 +47,14 @@ export interface ActiveStatusEffectMetadata {
   readonly ongoingBurn?: ActiveStatusOngoingBurn | undefined;
   readonly declaredRollBonus?: ActiveStatusDeclaredRollBonus | undefined;
   readonly pendingSecondarySave?: ActiveStatusEffect['pendingSecondarySave'] | undefined;
+  readonly dismissible?: boolean | undefined;
+  readonly remainingCharges?: number | undefined;
+  readonly maxCharges?: number | undefined;
+  readonly chargeRefreshCycle?: ResourceRefreshCycle | undefined;
+  readonly triggerRelease?: ActiveStatusTriggerRelease | undefined;
+  readonly sightAnchoredToEntityId?: EntityId | undefined;
+  readonly afterSightLostRounds?: number | undefined;
+  readonly sightLostRemainingRounds?: number | undefined;
 }
 
 /** Built-in Console condition flag semantics extended declaratively via `campaign.conditionFlags`. */

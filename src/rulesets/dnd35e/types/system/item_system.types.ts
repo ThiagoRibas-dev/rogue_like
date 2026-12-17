@@ -6,11 +6,13 @@ import {
   DnD35DamageTypeSchema,
   OnHitRiderDescriptorSchema
 } from './base_system.types.ts';
+import { DnD35MartialDisciplineSchema } from './maneuver_system.types.ts';
 import {
   DnD35BonusTypeSchema,
   DnD35ConditionalPoolBonusSchema,
   DnD35EffectBundleSchema,
-  DnD35ModifierTagConditionSchema
+  DnD35ModifierTagConditionSchema,
+  DnD35SpecialAttackUnitSchema
 } from './effect_system.types.ts';
 
 /** Canonical D&D 3.5e special material types. */
@@ -200,6 +202,15 @@ export const DnD35MagicalPropertiesSchema = z.object({
 });
 export type DnD35MagicalProperties = z.infer<typeof DnD35MagicalPropertiesSchema>;
 
+/** Declarative ammunition breakage & floor-recovery profile (`Gap 32`). */
+export const DnD35AmmunitionBreakageSchema = z.object({
+  destroyOnHit: z.boolean().default(true),
+  missBreakChancePercent: z.number().int().min(0).max(100).default(50),
+  recoverableOnMissSurvive: z.boolean().default(true),
+  stripCoatingOnRecover: z.boolean().default(true)
+});
+export type DnD35AmmunitionBreakage = z.infer<typeof DnD35AmmunitionBreakageSchema>;
+
 /** Complete D&D 3.5e Item Definition schema (`public/data/rulesets/dnd35e/items/<id>.json`). */
 export const DnD35ItemDefinitionSchema = ItemDefinitionSchema.extend({
   sourceOrigin: ContentSourceOriginSchema.default('srd'),
@@ -217,6 +228,9 @@ export const DnD35ItemDefinitionSchema = ItemDefinitionSchema.extend({
   conditionalPoolBonuses: z.array(DnD35ConditionalPoolBonusSchema).default([]),
   metamagicRodDescriptor: DnD35MetamagicRodDescriptorSchema.optional(),
   casterLevel: z.number().int().positive().optional(),
+  ammunitionBreakage: DnD35AmmunitionBreakageSchema.optional(),
+  specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),
+  preferredWeaponDisciplineTags: z.array(DnD35MartialDisciplineSchema).default([]),
   effectBundle: DnD35EffectBundleSchema.optional()
 });
 export type DnD35ItemDefinition = z.infer<typeof DnD35ItemDefinitionSchema>;

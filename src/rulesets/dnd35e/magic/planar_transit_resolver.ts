@@ -1,7 +1,8 @@
 /**
- * @file D&D 3.5e Planar Transit & Dimensional Lock Resolver (`B3.15`).
- * Handles *Dimension Door*, *Teleport*, *Ethereal Jaunt*, *Blink*, *Astral Projection*,
- * and *Dimensional Anchor* / *Dimensional Lock* checks (`DND35E_TRANSIT_LOCK_TAG`).
+ * @file D&D 3.5e Planar Transit & Dimensional Lock Resolver (`B3.15`, `Gap 26`).
+ * Handles *Dimension Door*, *Teleport*, *Psionic Teleport*, *Ethereal Jaunt*, *Blink*,
+ * *Astral Projection*, *Dream Travel*, *Astral Seed*, *Genesis*, silver-cord return anchors,
+ * O(1) turn-stamped gestation timers, planar-phase barriers, and *Dimensional Lock* checks.
  */
 
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
@@ -10,6 +11,7 @@ import { patchSpatialIndexForEntity } from '../../../core/ecs/ecs_spatial.ts';
 import { isInMapBounds } from '../../../map/map_accessor.ts';
 import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { getTurnsPerDay } from '../../../systems/world_clock.system.ts';
 import {
   type ActiveStatusEffect,
   ComponentType,
@@ -18,11 +20,13 @@ import {
   type TagsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { assertNever } from '../../../utils/assert.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { DND35E_RULE_KEY, DND35E_TRANSIT_LOCK_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_PSIONICS_KEY, DND35E_RULE_KEY, DND35E_TRANSIT_LOCK_TAG } from '../constants/protocol_keys.constants.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
+import type { DnD35PlanarTransitDescriptor } from '../types/system/effect_system.types.ts';
 import type { DnD35SpellDefinition, DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
 import { EXTEND_METAMAGIC_DURATION_MULTIPLIER, parseSpellDurationTurns } from './spell_duration.ts';
 import { evaluateSpellScalingRule } from './spell_effects.ts';
@@ -41,8 +45,8 @@ export interface PlanarTransitMetamagicInput {
   readonly flags?: { readonly extend?: boolean | undefined } | undefined;
 }
 
-/** Field `suppressedTags` values that bar extradimensional travel / planar transit (*Dimensional Lock*). */
 const FIELD_SUPPRESSED_TRANSIT_TAGS: ReadonlySet<string> = new Set(['teleportation', 'planar_transit']);
+const PHASE_BARRIER_SET: ReadonlySet<string> = new Set(['ethereal', 'astral', 'dream', 'demiplane']);
 
 function collectFieldTransitLockTagsAtPos(
   state: Readonly<GameState>,
@@ -66,36 +70,21 @@ function collectFieldTransitLockTagsAtPos(
 function collectActorTransitTags(state: Readonly<GameState>, actorId: EntityId): ReadonlyArray<string> {
   const tags = new Set<string>();
   const tagComp = getComponent(state, actorId, ComponentType.Tags) as TagsComponent | undefined;
-  for (const t of tagComp?.tags ?? []) {
-    tags.add(t);
-  }
+  for (const t of tagComp?.tags ?? []) tags.add(t);
   const statusComp = getComponent(state, actorId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
   for (const eff of statusComp?.activeEffects ?? []) {
-    for (const t of eff.grantedTags ?? []) {
-      tags.add(t);
-    }
+    for (const t of eff.grantedTags ?? []) tags.add(t);
   }
   const dag = evaluateDnD35eEntityDAG(state as GameState, actorId);
-  for (const t of dag?.selfTags ?? []) {
-    tags.add(t);
-  }
+  for (const t of dag?.selfTags ?? []) tags.add(t);
   const pos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
   if (pos) {
-    for (const lockTag of collectFieldTransitLockTagsAtPos(state, pos.x, pos.y, pos.z ?? 0)) {
-      tags.add(lockTag);
-    }
+    for (const lockTag of collectFieldTransitLockTagsAtPos(state, pos.x, pos.y, pos.z ?? 0)) tags.add(lockTag);
   }
   return Array.from(tags);
 }
 
-/**
- * Checks whether an actor is barred from extradimensional travel or teleportation by
- * `transit_lock:*` tags (*Dimensional Anchor*, *Dimensional Lock*, etc.).
- *
- * @param state Readonly GameState.
- * @param actorId Actor entity ID to inspect.
- * @returns Lock status and matching transit-lock tags.
- */
+/** Checks whether an actor is barred from extradimensional travel or teleportation by `transit_lock:*` tags. */
 export function isActorTransitBlocked(state: Readonly<GameState>, actorId: EntityId): TransitLockCheckResult {
   const matchedTags = collectActorTransitTags(state, actorId).filter(
     (tag) =>
@@ -104,9 +93,7 @@ export function isActorTransitBlocked(state: Readonly<GameState>, actorId: Entit
       tag === DND35E_TRANSIT_LOCK_TAG.DimensionalLock ||
       tag.startsWith(DND35E_TRANSIT_LOCK_TAG.LockPrefix)
   );
-  if (matchedTags.length === 0) {
-    return { blocked: false, matchedTags };
-  }
+  if (matchedTags.length === 0) return { blocked: false, matchedTags };
   const actorName = resolveEntityDisplayName(state, actorId, `Entity #${actorId}`);
   return {
     blocked: true,
@@ -123,19 +110,266 @@ function resolvePlanarPhaseTag(phase: NonNullable<DnD35EntityData['planarPhase']
       return DND35E_TRANSIT_LOCK_TAG.PlanarPhaseBlinking;
     case 'astral':
       return DND35E_TRANSIT_LOCK_TAG.PlanarPhaseAstral;
+    case 'dream':
+      return DND35E_TRANSIT_LOCK_TAG.PlanarPhaseDream;
+    case 'demiplane':
+      return DND35E_TRANSIT_LOCK_TAG.PlanarPhaseDemiplane;
     case 'material':
       return undefined;
+    default:
+      return assertNever(phase);
   }
 }
 
-/**
- * Executes a declarative `planar_transit` spell effect unit (*Dimension Door*, *Teleport*,
- * *Ethereal Jaunt*, *Blink*, *Astral Projection*), respecting dimensional locks and
- * `DND35E_RULE_KEY.QuickenedPlanarTransit` (*Quicken Manifestation*).
- *
- * @param params Transit resolution inputs.
- * @returns Updated GameState.
- */
+/** Checks if planar phase differences block an attack/power between `attacker` and `defender` unless `transdimensional` bypass applies. */
+export function isAttackBlockedByPlanarPhase(
+  attackerData: Pick<DnD35EntityData, 'planarPhase'>,
+  defenderData: Pick<DnD35EntityData, 'planarPhase'>,
+  effectTags?: ReadonlyArray<string> | undefined
+): { readonly blocked: boolean; readonly reason?: string } {
+  const aPhase = attackerData.planarPhase ?? 'material';
+  const dPhase = defenderData.planarPhase ?? 'material';
+  if (aPhase === dPhase) return { blocked: false };
+  if (effectTags?.includes(DND35E_PSIONICS_KEY.MetapsionicTagTransdimensional)) return { blocked: false };
+  if (PHASE_BARRIER_SET.has(aPhase) || PHASE_BARRIER_SET.has(dPhase)) {
+    return { blocked: true, reason: `Planar phase separation (${aPhase} vs ${dPhase}) prevents direct contact.` };
+  }
+  return { blocked: false };
+}
+
+/** Shared generalized planar transit resolver for spells, psionic powers, PLAs & linked willing allies (`Gap 26`). */
+export function executePlanarTransitEffect(params: {
+  readonly state: GameState;
+  readonly casterId: EntityId;
+  readonly targetId: EntityId;
+  readonly targetPos: { readonly x: number; readonly y: number; readonly z?: number | undefined };
+  readonly effectId: string;
+  readonly effectName: string;
+  readonly descriptor: DnD35PlanarTransitDescriptor;
+  readonly casterOrManifesterLevel: number;
+  readonly sourcePath: string;
+  readonly durationRoundsOverride?: number | undefined;
+  readonly linkedTargetIds?: ReadonlyArray<EntityId> | undefined;
+}): { readonly state: GameState; readonly success: boolean } {
+  const {
+    state,
+    casterId,
+    targetId,
+    targetPos,
+    effectId,
+    effectName,
+    descriptor,
+    casterOrManifesterLevel,
+    sourcePath
+  } = params;
+  const casterLock = isActorTransitBlocked(state, casterId);
+  if (casterLock.blocked) {
+    return {
+      state: addMessage(
+        state,
+        casterLock.reason ?? `${effectName} fails: caster is dimensionally anchored.`,
+        MessageLogCategory.CombatMiss
+      ),
+      success: false
+    };
+  }
+
+  let nextState = state;
+  const recipients = Array.from(
+    new Set([targetId, ...(params.linkedTargetIds ?? []).slice(0, descriptor.linkedWillingMaxTargets)])
+  );
+
+  if (descriptor.transitKind === 'short_range_teleport' || descriptor.transitKind === 'long_range_teleport') {
+    const casterPos = getComponent(nextState, targetId, ComponentType.Position) as PositionComponent | undefined;
+    const destZ = targetPos.z ?? casterPos?.z ?? 0;
+    if (!isInMapBounds(nextState.map, targetPos.x, targetPos.y, destZ)) {
+      return {
+        state: addMessage(nextState, `${effectName} fails: destination is out of bounds.`, MessageLogCategory.System),
+        success: false
+      };
+    }
+    const destLocks = collectFieldTransitLockTagsAtPos(nextState, targetPos.x, targetPos.y, destZ);
+    if (destLocks.length > 0) {
+      return {
+        state: addMessage(
+          nextState,
+          `${effectName} fails: destination is barred against extradimensional travel (${destLocks[0]}).`,
+          MessageLogCategory.CombatMiss
+        ),
+        success: false
+      };
+    }
+    if (casterPos && descriptor.maxRangeFt !== undefined && descriptor.maxRangeFt > 0) {
+      const distSquares = Math.max(Math.abs(targetPos.x - casterPos.x), Math.abs(targetPos.y - casterPos.y));
+      if (distSquares * FEET_PER_GRID_SQUARE > descriptor.maxRangeFt) {
+        return {
+          state: addMessage(
+            nextState,
+            `${effectName} fails: destination exceeds maximum range of ${descriptor.maxRangeFt} ft.`,
+            MessageLogCategory.System
+          ),
+          success: false
+        };
+      }
+    }
+
+    for (const rid of recipients) {
+      const rLock = rid !== casterId ? isActorTransitBlocked(nextState, rid) : casterLock;
+      if (rLock.blocked) {
+        nextState = addMessage(
+          nextState,
+          `${rLock.reason ?? 'Target anchored'} — left behind by ${effectName}.`,
+          MessageLogCategory.CombatMiss
+        );
+        continue;
+      }
+      const prevPos = getComponent(nextState, rid, ComponentType.Position) as PositionComponent | undefined;
+      const nextPos: PositionComponent = {
+        ...(prevPos ?? { type: ComponentType.Position }),
+        type: ComponentType.Position,
+        x: targetPos.x,
+        y: targetPos.y,
+        ...(destZ !== 0 || prevPos?.z !== undefined ? { z: destZ } : {})
+      };
+      nextState = addComponent(nextState, rid, nextPos);
+      nextState = {
+        ...nextState,
+        spatialIndex: patchSpatialIndexForEntity(nextState.spatialIndex, rid, prevPos, nextPos)
+      };
+      nextState = addMessage(
+        nextState,
+        `${effectName} transports ${resolveEntityDisplayName(nextState, rid, `Actor #${rid}`)} to (${targetPos.x}, ${targetPos.y})!`,
+        MessageLogCategory.System
+      );
+    }
+
+    if (descriptor.endsCasterTurnAfterTransit) {
+      const casterDag = evaluateDnD35eEntityDAG(nextState, casterId);
+      const isQuickened =
+        casterDag?.ruleOverrides?.some(
+          (ro) => ro.ruleKey === DND35E_RULE_KEY.QuickenedPlanarTransit && ro.value === true
+        ) ?? false;
+      if (!isQuickened) {
+        const casterDnd = getDnD35EntityData(nextState, casterId);
+        const pb = casterDnd.actionBudget;
+        nextState = setDnD35EntityData(nextState, casterId, {
+          ...casterDnd,
+          actionBudget: {
+            standardRemaining: 0,
+            moveRemaining: 0,
+            movementRemainingFt: 0,
+            swiftRemaining: 0,
+            immediateUsedOffTurn: pb?.immediateUsedOffTurn ?? false,
+            fiveFootStepAvailable: false,
+            canMoveFurtherThisRound: false,
+            distanceMovedThisRoundFt: pb?.distanceMovedThisRoundFt ?? 0,
+            aooRemaining: pb?.aooRemaining ?? 1,
+            aooMax: pb?.aooMax ?? 1,
+            isFlatFooted: pb?.isFlatFooted ?? false,
+            hasCombatReflexes: pb?.hasCombatReflexes ?? false,
+            reactorsThisOpportunity: pb?.reactorsThisOpportunity ?? [],
+            movementAoOReactorsThisRound: pb?.movementAoOReactorsThisRound ?? [],
+            hasActedThisRound: true
+          }
+        });
+      }
+    }
+    return { state: nextState, success: true };
+  }
+
+  if (descriptor.gestationDays > 0) {
+    const tDnd = getDnD35EntityData(nextState, targetId);
+    const turns = descriptor.gestationDays * getTurnsPerDay(nextState);
+    const completesAtTurn = (nextState.globalTurn ?? 0) + turns;
+    nextState = setDnD35EntityData(nextState, targetId, {
+      ...tDnd,
+      pendingPlanarGestation: {
+        transitId: effectId,
+        plane: descriptor.transitKind === 'astral_seed' ? 'astral_seed' : 'demiplane',
+        completesAtTurn,
+        label: effectName
+      }
+    });
+    return {
+      state: addMessage(
+        nextState,
+        `${effectName} begins (${descriptor.gestationDays} day gestation, completes turn ${completesAtTurn}).`,
+        MessageLogCategory.System
+      ),
+      success: true
+    };
+  }
+
+  const nextPhase: Exclude<NonNullable<DnD35EntityData['planarPhase']>, 'material'> = descriptor.transitKind ===
+  'ethereal_jaunt'
+    ? 'ethereal'
+    : descriptor.transitKind === 'blink'
+      ? 'blinking'
+      : descriptor.transitKind === 'dream'
+        ? 'dream'
+        : descriptor.transitKind === 'demiplane'
+          ? 'demiplane'
+          : 'astral';
+  const durationRounds =
+    params.durationRoundsOverride ??
+    (descriptor.durationHours !== undefined
+      ? Math.max(1, Math.round((descriptor.durationHours / 24) * getTurnsPerDay(nextState)))
+      : Math.max(
+          1,
+          (descriptor.durationRoundsBase ?? 0) + (descriptor.durationRoundsPerMl ?? 1) * casterOrManifesterLevel
+        ));
+  const expiresTurn = (nextState.globalTurn ?? 0) + durationRounds;
+  const phaseTag = resolvePlanarPhaseTag(nextPhase);
+
+  for (const rid of recipients) {
+    const rLock = rid !== casterId ? isActorTransitBlocked(nextState, rid) : casterLock;
+    if (rLock.blocked) {
+      nextState = addMessage(
+        nextState,
+        `${rLock.reason ?? 'Target anchored'} — skipped by ${effectName}.`,
+        MessageLogCategory.CombatMiss
+      );
+      continue;
+    }
+    const rPos = getComponent(nextState, rid, ComponentType.Position) as PositionComponent | undefined;
+    const rDnd = getDnD35EntityData(nextState, rid);
+    nextState = setDnD35EntityData(nextState, rid, {
+      ...rDnd,
+      planarPhase: nextPhase,
+      planarPhaseExpiresTurn: expiresTurn,
+      ...(descriptor.createSilverCord && rPos && nextPhase !== 'blinking'
+        ? {
+            planarCordAnchor: {
+              phase: nextPhase,
+              originPos: { x: rPos.x, y: rPos.y, ...(rPos.z !== undefined ? { z: rPos.z } : {}) }
+            }
+          }
+        : {})
+    });
+    const statusComp = getComponent(nextState, rid, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+    const nextStatus: ActiveStatusEffect = {
+      effectId,
+      displayName: effectName,
+      duration: durationRounds,
+      polarity: 'buff',
+      casterLevel: casterOrManifesterLevel,
+      sourcePath,
+      ...(phaseTag !== undefined ? { grantedTags: [phaseTag] } : {})
+    };
+    nextState = addComponent(nextState, rid, {
+      type: ComponentType.StatusEffects,
+      activeEffects: [...(statusComp?.activeEffects ?? []).filter((e) => e.effectId !== effectId), nextStatus]
+    });
+    nextState = addMessage(
+      nextState,
+      `${resolveEntityDisplayName(nextState, rid, `Actor #${rid}`)} shifts into ${nextPhase} phase (${effectName}, ${durationRounds} rd).`,
+      MessageLogCategory.System
+    );
+  }
+  return { state: nextState, success: true };
+}
+
+/** Executes a declarative `planar_transit` spell effect unit via `executePlanarTransitEffect`. */
 export function executeDnD35ePlanarTransit(params: {
   readonly state: GameState;
   readonly casterId: EntityId;
@@ -147,168 +381,84 @@ export function executeDnD35ePlanarTransit(params: {
   readonly castId: string;
   readonly metamagic?: PlanarTransitMetamagicInput | undefined;
 }): GameState {
-  const { state, casterId, targetId, targetPos, spell, unit, casterLevel, castId } = params;
+  const extend = params.metamagic?.extend === true || params.metamagic?.flags?.extend === true;
+  const baseRounds = params.unit.durationRoundsScaling
+    ? evaluateSpellScalingRule(params.unit.durationRoundsScaling, params.casterLevel)
+    : parseSpellDurationTurns(params.spell.duration, params.casterLevel, { extend: false }).durationTurns;
+  return executePlanarTransitEffect({
+    state: params.state,
+    casterId: params.casterId,
+    targetId: params.targetId,
+    targetPos: params.targetPos,
+    effectId: `spell:${params.spell.id}`,
+    effectName: params.spell.name,
+    descriptor: {
+      transitKind: params.unit.transitKind,
+      endsCasterTurnAfterTransit: params.unit.endsCasterTurnAfterTransit,
+      createSilverCord: params.unit.transitKind === 'astral_projection',
+      gestationDays: 0,
+      linkedWillingMaxTargets: 0,
+      ...(params.unit.maxRangeFt !== undefined ? { maxRangeFt: params.unit.maxRangeFt } : {})
+    },
+    casterOrManifesterLevel: params.casterLevel,
+    sourcePath: `spell:${params.spell.id}:${params.castId}`,
+    durationRoundsOverride: Math.max(1, baseRounds * (extend ? EXTEND_METAMAGIC_DURATION_MULTIPLIER : 1))
+  }).state;
+}
 
-  const casterLock = isActorTransitBlocked(state, casterId);
-  if (casterLock.blocked) {
-    return addMessage(
-      state,
-      casterLock.reason ?? `${spell.name} fails: caster is dimensionally anchored.`,
-      MessageLogCategory.CombatMiss
-    );
-  }
-  if (targetId !== casterId) {
-    const targetLock = isActorTransitBlocked(state, targetId);
-    if (targetLock.blocked) {
-      return addMessage(
-        state,
-        targetLock.reason ?? `${spell.name} fails: target is dimensionally anchored.`,
-        MessageLogCategory.CombatMiss
-      );
-    }
-  }
-
-  let nextState = state;
-  const targetName = resolveEntityDisplayName(nextState, targetId, `Entity #${targetId}`);
-
-  if (unit.transitKind === 'short_range_teleport' || unit.transitKind === 'long_range_teleport') {
-    const prevPos = getComponent(nextState, targetId, ComponentType.Position) as PositionComponent | undefined;
-    const destZ = targetPos.z ?? prevPos?.z ?? 0;
-    if (!isInMapBounds(nextState.map, targetPos.x, targetPos.y, destZ)) {
-      return addMessage(nextState, `${spell.name} fails: destination is out of bounds.`, MessageLogCategory.System);
-    }
-
-    const destLocks = collectFieldTransitLockTagsAtPos(nextState, targetPos.x, targetPos.y, destZ);
-    if (destLocks.length > 0) {
-      return addMessage(
-        nextState,
-        `${spell.name} fails: destination is barred against extradimensional travel (${destLocks[0]}).`,
-        MessageLogCategory.CombatMiss
-      );
-    }
-
-    if (prevPos && unit.maxRangeFt !== undefined && unit.maxRangeFt > 0) {
-      const distSquares = Math.max(Math.abs(targetPos.x - prevPos.x), Math.abs(targetPos.y - prevPos.y));
-      if (distSquares * FEET_PER_GRID_SQUARE > unit.maxRangeFt) {
-        return addMessage(
-          nextState,
-          `${spell.name} fails: destination exceeds maximum range of ${unit.maxRangeFt} ft.`,
-          MessageLogCategory.System
-        );
-      }
-    }
-
+/** Returns an actor along their silver cord anchor back to `material` phase at `originPos` (`Gap 26`). */
+export function returnFromPlanarTransit(state: GameState, actorId: EntityId): GameState {
+  const dndData = getDnD35EntityData(state, actorId);
+  const { planarPhase: _p, planarPhaseExpiresTurn: _e, planarCordAnchor: anchor, ...rest } = dndData;
+  let nextState = setDnD35EntityData(state, actorId, rest);
+  if (anchor) {
+    const prevPos = getComponent(nextState, actorId, ComponentType.Position) as PositionComponent | undefined;
     const nextPos: PositionComponent = {
       ...(prevPos ?? { type: ComponentType.Position }),
       type: ComponentType.Position,
-      x: targetPos.x,
-      y: targetPos.y,
-      ...(destZ !== 0 || prevPos?.z !== undefined ? { z: destZ } : {})
+      x: anchor.originPos.x,
+      y: anchor.originPos.y,
+      ...(anchor.originPos.z !== undefined ? { z: anchor.originPos.z } : {})
     };
-    nextState = addComponent(nextState, targetId, nextPos);
+    nextState = addComponent(nextState, actorId, nextPos);
     nextState = {
       ...nextState,
-      spatialIndex: patchSpatialIndexForEntity(nextState.spatialIndex, targetId, prevPos, nextPos)
+      spatialIndex: patchSpatialIndexForEntity(nextState.spatialIndex, actorId, prevPos, nextPos)
     };
-
-    if (unit.endsCasterTurnAfterTransit) {
-      const casterDag = evaluateDnD35eEntityDAG(nextState, casterId);
-      const isQuickened =
-        casterDag?.ruleOverrides?.some(
-          (ro) => ro.ruleKey === DND35E_RULE_KEY.QuickenedPlanarTransit && ro.value === true
-        ) ?? false;
-
-      if (!isQuickened) {
-        const casterDnd = getDnD35EntityData(nextState, casterId);
-        const prevBudget = casterDnd.actionBudget;
-        nextState = setDnD35EntityData(nextState, casterId, {
-          ...casterDnd,
-          actionBudget: {
-            standardRemaining: 0,
-            moveRemaining: 0,
-            movementRemainingFt: 0,
-            swiftRemaining: 0,
-            immediateUsedOffTurn: prevBudget?.immediateUsedOffTurn ?? false,
-            fiveFootStepAvailable: false,
-            canMoveFurtherThisRound: false,
-            distanceMovedThisRoundFt: prevBudget?.distanceMovedThisRoundFt ?? 0,
-            aooRemaining: prevBudget?.aooRemaining ?? 1,
-            aooMax: prevBudget?.aooMax ?? 1,
-            isFlatFooted: prevBudget?.isFlatFooted ?? false,
-            hasCombatReflexes: prevBudget?.hasCombatReflexes ?? false,
-            reactorsThisOpportunity: prevBudget?.reactorsThisOpportunity ?? [],
-            movementAoOReactorsThisRound: prevBudget?.movementAoOReactorsThisRound ?? [],
-            hasActedThisRound: true
-          }
-        });
-      }
-    }
-
-    return addMessage(
-      nextState,
-      `${spell.name} transports ${targetName} to (${targetPos.x}, ${targetPos.y})!`,
-      MessageLogCategory.System
-    );
   }
-
-  const nextPhase: NonNullable<DnD35EntityData['planarPhase']> =
-    unit.transitKind === 'ethereal_jaunt' ? 'ethereal' : unit.transitKind === 'blink' ? 'blinking' : 'astral';
-  const extend = params.metamagic?.extend === true || params.metamagic?.flags?.extend === true;
-  const baseRounds = unit.durationRoundsScaling
-    ? evaluateSpellScalingRule(unit.durationRoundsScaling, casterLevel)
-    : parseSpellDurationTurns(spell.duration, casterLevel, { extend: false }).durationTurns;
-  const durationRounds = Math.max(1, baseRounds * (extend ? EXTEND_METAMAGIC_DURATION_MULTIPLIER : 1));
-  const expiresTurn = (nextState.globalTurn ?? 0) + durationRounds;
-
-  const targetDnd = getDnD35EntityData(nextState, targetId);
-  nextState = setDnD35EntityData(nextState, targetId, {
-    ...targetDnd,
-    planarPhase: nextPhase,
-    planarPhaseExpiresTurn: expiresTurn
-  });
-
-  const phaseTag = resolvePlanarPhaseTag(nextPhase);
-  const statusComp = getComponent(nextState, targetId, ComponentType.StatusEffects) as
-    StatusEffectsComponent | undefined;
-  const statusId = `spell:${spell.id}`;
-  const filteredEffects = (statusComp?.activeEffects ?? []).filter((e) => e.effectId !== statusId);
-  const nextStatus: ActiveStatusEffect = {
-    effectId: statusId,
-    displayName: spell.name,
-    duration: durationRounds,
-    polarity: 'buff',
-    casterLevel,
-    sourcePath: `spell:${spell.id}:${castId}`,
-    ...(phaseTag !== undefined ? { grantedTags: [phaseTag] } : {})
-  };
-  nextState = addComponent(nextState, targetId, {
-    type: ComponentType.StatusEffects,
-    activeEffects: [...filteredEffects, nextStatus]
-  });
-
   return addMessage(
     nextState,
-    `${targetName} shifts into the ${nextPhase} phase (${spell.name}, ${durationRounds} rounds).`,
+    `${resolveEntityDisplayName(nextState, actorId, `Actor #${actorId}`)} returns along their silver cord to the Material Plane.`,
     MessageLogCategory.System
   );
 }
 
-/**
- * Expires timed `planarPhase` overlays (*Ethereal Jaunt*, *Blink*, *Astral Projection*)
- * at the start of an actor's turn once `state.globalTurn >= dndData.planarPhaseExpiresTurn`.
- *
- * @param state Current GameState.
- * @param entityId Actor entity ID whose turn is starting.
- * @returns Updated GameState.
- */
+/** Expires timed `planarPhase` overlays and completes O(1) planar gestations at turn start (`Gap 26`). */
 export function tickActorPlanarPhaseOnTurnStart(state: GameState, entityId: EntityId): GameState {
-  const dndData = getDnD35EntityData(state, entityId);
-  if (dndData.planarPhaseExpiresTurn === undefined || state.globalTurn < dndData.planarPhaseExpiresTurn) {
-    return state;
+  let nextState = state;
+  const dndData = getDnD35EntityData(nextState, entityId);
+  if (dndData.pendingPlanarGestation && nextState.globalTurn >= dndData.pendingPlanarGestation.completesAtTurn) {
+    const done = dndData.pendingPlanarGestation;
+    const { pendingPlanarGestation: _cleared, ...restG } = dndData;
+    nextState = setDnD35EntityData(nextState, entityId, {
+      ...restG,
+      ...(done.plane === 'demiplane' ? { planarPhase: 'demiplane' as const } : {})
+    });
+    nextState = addMessage(nextState, `${done.label} completes (${done.plane})!`, MessageLogCategory.System);
   }
-  const expiredPhase = dndData.planarPhase ?? 'planar';
-  const { planarPhase: _clearedPhase, planarPhaseExpiresTurn: _clearedExpiry, ...rest } = dndData;
-  const nextState = setDnD35EntityData(state, entityId, rest);
-  const actorName = resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`);
-  return addMessage(nextState, `${actorName} returns from the ${expiredPhase} phase.`, MessageLogCategory.System);
+  const postData = getDnD35EntityData(nextState, entityId);
+  if (postData.planarPhaseExpiresTurn !== undefined && nextState.globalTurn >= postData.planarPhaseExpiresTurn) {
+    if (postData.planarCordAnchor) {
+      return returnFromPlanarTransit(nextState, entityId);
+    }
+    const expiredPhase = postData.planarPhase ?? 'planar';
+    const { planarPhase: _clearedPhase, planarPhaseExpiresTurn: _clearedExpiry, ...rest } = postData;
+    nextState = setDnD35EntityData(nextState, entityId, rest);
+    nextState = addMessage(
+      nextState,
+      `${resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`)} returns from the ${expiredPhase} phase.`,
+      MessageLogCategory.System
+    );
+  }
+  return nextState;
 }

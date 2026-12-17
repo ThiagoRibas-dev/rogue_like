@@ -52,7 +52,7 @@ import { getKnownUnexposedSecretsAbout, getStrongestUsableHook } from './social/
 import {
   evaluateSocialActionAvailability,
   getGiftableInventoryItems,
-  resolveSocialActions
+  resolveActorAvailableSocialActions
 } from './social/social_action_executor.ts';
 import { shouldSkipTurn } from './status-effect.system.ts';
 import { getEffectiveWorldClockConfig, getTurnsPerDay } from './world_clock.system.ts';
@@ -274,7 +274,7 @@ function buildProceduralSocialBranchNode(
   greetingText: string,
   returnNodeId: string
 ): DialogueNode {
-  const allActions = resolveSocialActions(state.campaign);
+  const allActions = resolveActorAvailableSocialActions(state, listenerId, npcEntityId);
   const strongestHook = getStrongestUsableHook(state, listenerId, npcEntityId);
   const options: DialogueOption[] = [];
 

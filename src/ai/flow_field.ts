@@ -1,3 +1,4 @@
+import { registerDerivedWorldCacheClearer } from '../core/cache_invalidation.ts';
 import { canTraverseVerticalTiles, getTileDefAt, isInMapBounds, isMultiZMap } from '../map/map_accessor.ts';
 import { registerMapInvalidationListener } from '../map/map_invalidation.ts';
 import { buildOrUpdateRegionGraph, getRegionKeyAt, type RegionGraph } from '../map/region_graph.ts';
@@ -45,6 +46,10 @@ const flowFieldCache = new Map<string, FlowField3D>();
 
 registerMapInvalidationListener((event) => {
   invalidateFlowFieldsForArea(event.areaId);
+});
+
+registerDerivedWorldCacheClearer(() => {
+  clearFlowFieldCache();
 });
 
 /**

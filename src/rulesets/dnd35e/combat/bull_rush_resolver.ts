@@ -8,7 +8,7 @@ import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { resolveTypedModifiersWithBreakdown } from '../modifiers.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
-import { DND35E_FEATURE_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import type { StatModifier } from '../types/dnd35e.types.ts';
 import { resolveCombatManeuver } from './maneuvers_conditions.ts';
 
@@ -21,13 +21,8 @@ const IMPROVED_BULL_RUSH_FALLBACK_BONUS = 4;
 /** Baseline racial/structural stability bonus (`+4`) against Bull Rush checks (`trait:stability`). */
 const BULL_RUSH_STABILITY_BONUS = 4;
 
-/** Dungeon Crasher Tier 1 wall-slam damage dice count (`4d6`) and STR multiplier (`2x`). */
-const DUNGEON_CRASHER_T1_DICE = 4;
+/** Default Dungeon Crasher STR multiplier (`2x`) when dice modifier omits a multiplier. */
 const DUNGEON_CRASHER_T1_STR_MULT = 2;
-
-/** Dungeon Crasher Tier 2 wall-slam damage dice count (`8d6`) and STR multiplier (`3x`). */
-const DUNGEON_CRASHER_T2_DICE = 8;
-const DUNGEON_CRASHER_T2_STR_MULT = 3;
 
 /** Result of resolving a spatial Bull Rush maneuver and optional obstacle impact damage. */
 export interface BullRushImpactResult {
@@ -59,12 +54,6 @@ export function resolveDungeonCrasherProfile(
       diceCount: modDice,
       strMultiplier: Math.max(1, modMult > 0 ? modMult : DUNGEON_CRASHER_T1_STR_MULT)
     };
-  }
-  if (selfTags.includes(DND35E_TRAIT_TAG.DungeonCrasher2)) {
-    return { diceCount: DUNGEON_CRASHER_T2_DICE, strMultiplier: DUNGEON_CRASHER_T2_STR_MULT };
-  }
-  if (selfTags.includes(DND35E_TRAIT_TAG.DungeonCrasher1) || selfTags.includes(DND35E_FEATURE_TAG.DungeonCrasher)) {
-    return { diceCount: DUNGEON_CRASHER_T1_DICE, strMultiplier: DUNGEON_CRASHER_T1_STR_MULT };
   }
   return { diceCount: 0, strMultiplier: 0 };
 }

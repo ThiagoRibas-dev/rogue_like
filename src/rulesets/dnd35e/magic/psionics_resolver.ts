@@ -32,28 +32,46 @@ import { consumeActionCostFromBudget } from '../action_economy.ts';
 import { processDnD35eDamage } from '../cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { evaluateIncomingMagicOrPsionicReaction } from '../combat/immediate_reactions.ts';
+import { consumeStolenArcanaEntry, findStolenArcanaEntryForSpellOrPower } from '../combat/steal_arcana_state.ts';
 import { applyDnD35eHealingToActor } from '../combat/maneuver_healing.ts';
 import { resolveActorSaveDcBonusFromModifiers } from '../combat/invariant_scaling.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';
-import { buildBypassTag, DND35E_PSIONICS_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
-import { computeDiceExpressionExpectedAverage, evaluateDiceExpression } from '../math/dice.ts';
+import {
+  buildBypassTag,
+  DND35E_PSIONICS_KEY,
+  DND35E_RULE_KEY,
+  DR_BYPASS_KEY
+} from '../constants/protocol_keys.constants.ts';
+import {
+  computeDiceExpressionExpectedAverage,
+  computeDiceExpressionMaximum,
+  evaluateDiceExpression
+} from '../math/dice.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
+import { evaluateAndSpendDnD35eXp, restoreSpentDnD35eXp } from '../progression/xp_expenditure.ts';
 import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData, StatModifier } from '../types/dnd35e.types.ts';
 import { type DnD35PsionicPowerDefinition, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import { computeAoEAffectedSquares } from './aoe_rest.ts';
+import { applyPermanenceToActiveEffect } from './effect_lifecycle_resolver.ts';
+import { executePlanarTransitEffect, isAttackBlockedByPlanarPhase } from './planar_transit_resolver.ts';
 import { buildDnD35eTargetingSpec, isOffensiveDnD35PsionicPower } from './target_category_filter.ts';
 import { parsePsionicEffectId, resolvePsionicPowerScale } from './psionics_scaling.ts';
+import { resolvePsionicFocusRiders, summarizeMetapsionics } from './metapsionic_resolver.ts';
+import { clearPsionicFocusOnZeroPpOrSleep, expendPsionicFocus } from './psionic_focus.ts';
+import { applyInboundPpSurcharge } from './psionic_pp_surcharge.ts';
 import {
   applyMagicPsionicDamageMitigation,
   resolveEffectiveResistanceAgainstEffect,
   rollResistancePenetrationCheck
 } from './resistance_resolver.ts';
+import { executeDnD35eSpellCast } from './spell_cast_resolver.ts';
+import { executeWishLikeEffect, type WishEffectRequest } from './wish_effect_resolver.ts';
 
 function queuePsionicDamage(
   state: GameState,
@@ -83,7 +101,8 @@ function resolvePowerRangeTiles(power: DnD35PsionicPowerDefinition, ml: number):
   if (power.rangeType === 'touch') return 1;
   if (power.rangeType === 'close') return Math.max(1, Math.floor((25 + Math.floor(ml / 2) * 5) / FEET_PER_GRID_SQUARE));
   if (power.rangeType === 'medium') return Math.max(1, Math.floor((100 + ml * 10) / FEET_PER_GRID_SQUARE));
-  if (power.rangeType === 'long') return Math.max(1, Math.floor((400 + ml * 40) / FEET_PER_GRID_SQUARE));
+  if (power.rangeType === 'long' || power.rangeType === 'unlimited')
+    return Math.max(1, Math.floor((400 + ml * 40) / FEET_PER_GRID_SQUARE));
   return Math.max(1, Math.floor((power.rangeFt ?? 30) / FEET_PER_GRID_SQUARE));
 }
 
@@ -106,6 +125,14 @@ export interface ExecutePsionicPowerOptions {
   readonly powerId: string;
   readonly isPsiLikeAbility: boolean;
   readonly requestedAugmentPp?: number | undefined;
+  readonly metapsionicFeatIds?: ReadonlyArray<string> | undefined;
+  readonly focusRiderFeatIds?: ReadonlyArray<string> | undefined;
+  readonly take10MlCheck?: boolean | undefined;
+  readonly bypassCost?: boolean | undefined;
+  readonly requestedExtraXp?: number | undefined;
+  readonly targetEffectId?: string | undefined;
+  readonly linkedTargetIds?: ReadonlyArray<EntityId> | undefined;
+  readonly wishRequest?: WishEffectRequest | undefined;
   readonly manifesterLevelOverride?: number | undefined;
   readonly forcedPrRoll?: number | undefined;
   readonly forcedSaveRoll?: number | undefined;
@@ -139,14 +166,27 @@ export function initiatePsionicAbilityUse(
     return executePsionicPower(state, actorId, targetPos, {
       powerId: power.id,
       isPsiLikeAbility: parsed.mode === 'pla',
-      requestedAugmentPp: parsed.explicitAugmentPp
+      requestedAugmentPp: parsed.explicitAugmentPp,
+      ...(parsed.metapsionicFeatIds !== undefined ? { metapsionicFeatIds: parsed.metapsionicFeatIds } : {})
     });
   }
 
   const dndData = getDnD35EntityData(state, actorId);
+  const initMeta = summarizeMetapsionics(dndData, sys, parsed.metapsionicFeatIds, power.discipline);
+  if (!initMeta.valid) {
+    return {
+      state: reportActorActionBlocked(state, actorId, {
+        headText: 'Invalid Metapsionic',
+        logMessage: `${power.name}: ${initMeta.reason ?? 'Invalid metapsionic selection.'}`,
+        dedupeKey: `${actorId}:psionics:${power.id}:meta`
+      }),
+      success: false
+    };
+  }
   const scaled = resolvePsionicPowerScale(dndData, power, {
     isPsiLikeAbility: parsed.mode === 'pla',
-    requestedAugmentPp: parsed.explicitAugmentPp
+    requestedAugmentPp: parsed.explicitAugmentPp,
+    metapsionicPpFee: initMeta.ppFee
   });
   if (scaled.exceedsManifesterCap) {
     return {
@@ -168,7 +208,8 @@ export function initiatePsionicAbilityUse(
     baseContext: {
       verb,
       spellId: power.id,
-      spellLevel: parsed.explicitAugmentPp ?? 0
+      ...(parsed.explicitAugmentPp !== undefined ? { requestedAugmentPp: parsed.explicitAugmentPp } : {}),
+      ...(parsed.metapsionicFeatIds !== undefined ? { metapsionicFeatIds: parsed.metapsionicFeatIds } : {})
     },
     ...(normalizedAoeShape !== undefined ? { aoeShape: normalizedAoeShape } : {}),
     aoeRadiusFt: power.areaShape === 'single' ? 0 : (power.areaRadiusFt ?? 20),
@@ -218,12 +259,50 @@ export function executePsionicPower(
   }
 
   const casterDnd = getDnD35EntityData(state, casterId);
+  const stolenPower = !options.isPsiLikeAbility
+    ? findStolenArcanaEntryForSpellOrPower(casterDnd, power.id, state.globalTurn, 'power')
+    : undefined;
+  const poolId = options.isPsiLikeAbility
+    ? `${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${power.id}`
+    : DND35E_PSIONICS_KEY.PowerPointsPoolId;
+  const poolComp = getComponent(state, casterId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
+  const meta = summarizeMetapsionics(casterDnd, sys, options.metapsionicFeatIds, power.discipline);
+  if (!meta.valid) {
+    return {
+      state: reportActorActionBlocked(state, casterId, {
+        headText: 'Invalid Metapsionic',
+        logMessage: `${power.name}: ${meta.reason ?? 'Invalid metapsionic selection.'}`,
+        dedupeKey: `${casterId}:psionics:${power.id}:meta`
+      }),
+      success: false
+    };
+  }
+  const focusRider = resolvePsionicFocusRiders(casterDnd, sys, 'on_manifest_power', options.focusRiderFeatIds);
+  const focusNeeded = meta.focusCost + focusRider.totalFocusCost;
+  if (focusNeeded > 0 && (poolComp?.pools[DND35E_PSIONICS_KEY.PsionicFocusPoolId]?.current ?? 0) < focusNeeded) {
+    return {
+      state: reportActorActionBlocked(state, casterId, {
+        headText: 'No Psionic Focus',
+        logMessage: `${power.name}: Requires ${focusNeeded} Psionic Focus.`,
+        dedupeKey: `${casterId}:psionics:${power.id}:focus`
+      }),
+      success: false
+    };
+  }
+  const manifestAction = meta.actionOverride ?? power.manifestingTime;
   const scaled = resolvePsionicPowerScale(casterDnd, power, {
     isPsiLikeAbility: options.isPsiLikeAbility,
     requestedAugmentPp: options.requestedAugmentPp,
-    manifesterLevelOverride: options.manifesterLevelOverride
+    metapsionicPpFee: meta.ppFee,
+    manifesterLevelOverride:
+      options.manifesterLevelOverride ?? (stolenPower !== undefined ? stolenPower.casterOrManifesterLevel : undefined)
   });
-  if (scaled.exceedsManifesterCap) {
+  const knownCasterPowers = Object.values(casterDnd.knownPsionicPowersByClass ?? {}).flat();
+  const useStolenPower =
+    stolenPower !== undefined &&
+    !options.isPsiLikeAbility &&
+    (!knownCasterPowers.includes(power.id) || (poolComp?.pools[poolId]?.current ?? 0) < scaled.ppSpentFromPool);
+  if (!useStolenPower && scaled.exceedsManifesterCap) {
     return {
       state: reportActorActionBlocked(state, casterId, {
         headText: 'Exceeds ML Cap',
@@ -234,14 +313,34 @@ export function executePsionicPower(
     };
   }
 
+  const extraXp = power.allowExtraXpSpend
+    ? Math.min(Math.max(0, options.requestedExtraXp ?? 0), power.maxExtraXpSpend ?? Number.MAX_SAFE_INTEGER)
+    : 0;
+  const totalXpCost =
+    options.isPsiLikeAbility || options.bypassCost || power.wishDescriptor !== undefined
+      ? 0
+      : power.xpCost + scaled.augmentSteps * (power.augmentation?.xpCostPerStep ?? 0) + extraXp;
+  if (totalXpCost > 0) {
+    const xpDry = evaluateAndSpendDnD35eXp(state, casterId, totalXpCost, power.name, { dryRun: true });
+    if (!xpDry.ok) {
+      return {
+        state: reportActorActionBlocked(state, casterId, {
+          headText: 'Insufficient XP',
+          logMessage: xpDry.reason ?? `${power.name}: Requires ${totalXpCost} XP above level floor.`
+        }),
+        success: false
+      };
+    }
+  }
+
   const budget = casterDnd.actionBudget;
-  if (budget) {
-    const costRes = consumeActionCostFromBudget(budget, power.manifestingTime);
+  if (budget && !options.bypassCost) {
+    const costRes = consumeActionCostFromBudget(budget, manifestAction);
     if (!costRes.allowed) {
       return {
         state: reportActorActionBlocked(state, casterId, {
           headText: costRes.shortLabel ?? 'No Action',
-          logMessage: costRes.reason ?? `${power.name}: No ${power.manifestingTime} action remaining.`,
+          logMessage: costRes.reason ?? `${power.name}: No ${manifestAction} action remaining.`,
           dedupeKey: `${casterId}:psionics:${power.id}:action`
         }),
         success: false
@@ -249,12 +348,8 @@ export function executePsionicPower(
     }
   }
 
-  const poolId = options.isPsiLikeAbility
-    ? `${DND35E_PSIONICS_KEY.PsiLikeAbilityPoolPrefix}${power.id}`
-    : DND35E_PSIONICS_KEY.PowerPointsPoolId;
   const chargeCost = options.isPsiLikeAbility ? 1 : scaled.ppSpentFromPool;
-  const poolComp = getComponent(state, casterId, ComponentType.ResourcePool) as ResourcePoolComponent | undefined;
-  if ((poolComp?.pools[poolId]?.current ?? 0) < chargeCost) {
+  if (!options.bypassCost && !useStolenPower && (poolComp?.pools[poolId]?.current ?? 0) < chargeCost) {
     return {
       state: reportActorActionBlocked(state, casterId, {
         headText: options.isPsiLikeAbility ? '0 Uses' : 'No Power Points',
@@ -265,10 +360,23 @@ export function executePsionicPower(
     };
   }
 
-  let runningState = consumeResourcePool(state, casterId, poolId, chargeCost).state;
+  let runningState = options.bypassCost
+    ? state
+    : useStolenPower
+      ? consumeStolenArcanaEntry(state, casterId, stolenPower.id)
+      : consumeResourcePool(state, casterId, poolId, chargeCost).state;
+  if (!options.bypassCost && focusNeeded > 0) {
+    runningState = expendPsionicFocus(runningState, casterId, focusNeeded).state;
+  }
+  if (!options.bypassCost && !options.isPsiLikeAbility && !useStolenPower) {
+    runningState = clearPsionicFocusOnZeroPpOrSleep(runningState, casterId, 'zero_pp_check');
+  }
+  if (totalXpCost > 0) {
+    runningState = evaluateAndSpendDnD35eXp(runningState, casterId, totalXpCost, power.name, { dryRun: false }).state;
+  }
   const latestCasterDnd = getDnD35EntityData(runningState, casterId);
-  if (latestCasterDnd.actionBudget) {
-    const nextBudget = consumeActionCostFromBudget(latestCasterDnd.actionBudget, power.manifestingTime).budget;
+  if (!options.bypassCost && latestCasterDnd.actionBudget) {
+    const nextBudget = consumeActionCostFromBudget(latestCasterDnd.actionBudget, manifestAction).budget;
     runningState = setDnD35EntityData(runningState, casterId, { ...latestCasterDnd, actionBudget: nextBudget });
   }
 
@@ -364,6 +472,14 @@ export function executePsionicPower(
   }
 
   const casterName = resolveEntityDisplayName(runningState, casterId, `Actor #${casterId}`);
+  const effDurationRounds = Math.floor(scaled.durationRounds * (meta.extendDurationMultiplier ?? 1));
+  const preCasterDag = evaluateDnD35eEntityDAG(runningState, casterId);
+  const allowTake10Ml =
+    options.take10MlCheck !== false &&
+    (preCasterDag?.ruleOverrides?.some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.AllowTake10ManifesterLevelCheck && r.value === true
+    ) ??
+      false);
   const modeLabel = options.isPsiLikeAbility ? 'PLA' : `${scaled.ppSpentFromPool} PP`;
   runningState = addMessage(
     runningState,
@@ -371,13 +487,119 @@ export function executePsionicPower(
     MessageLogCategory.System
   );
 
+  if (power.wishDescriptor !== undefined) {
+    const wishRes = executeWishLikeEffect({
+      state: runningState,
+      casterId,
+      targetPos,
+      effectId: power.id,
+      effectName: power.name,
+      descriptor: power.wishDescriptor,
+      casterOrManifesterLevel: scaled.manifesterLevel,
+      sourcePath: `psionic:${power.id}`,
+      request: options.wishRequest,
+      duplicateSpell: (s, dupSpellId, dupClassId) => {
+        const prevDnd = getDnD35EntityData(s, casterId);
+        const dupRes = executeDnD35eSpellCast(
+          prevDnd.actionBudget ? setDnD35EntityData(s, casterId, { ...prevDnd, actionBudget: undefined }) : s,
+          casterId,
+          targetPos,
+          {
+            classId: dupClassId,
+            spellId: dupSpellId,
+            bypassSlotSpend: true,
+            casterLevelOverride: scaled.manifesterLevel
+          }
+        );
+        const afterDnd = getDnD35EntityData(dupRes.state, casterId);
+        return {
+          state: prevDnd.actionBudget
+            ? setDnD35EntityData(dupRes.state, casterId, { ...afterDnd, actionBudget: prevDnd.actionBudget })
+            : dupRes.state,
+          success: dupRes.success
+        };
+      },
+      duplicatePower: (s, dupPowerId) =>
+        executePsionicPower(s, casterId, targetPos, {
+          powerId: dupPowerId,
+          isPsiLikeAbility: false,
+          bypassCost: true,
+          manifesterLevelOverride: scaled.manifesterLevel
+        })
+    });
+    return { state: wishRes.state, success: wishRes.success };
+  }
+
+  if (power.planarTransit !== undefined) {
+    const tr = executePlanarTransitEffect({
+      state: runningState,
+      casterId,
+      targetId: targets[0] ?? casterId,
+      targetPos,
+      effectId: `psionic:${power.id}`,
+      effectName: power.name,
+      descriptor: power.planarTransit,
+      casterOrManifesterLevel: scaled.manifesterLevel,
+      sourcePath: `psionic:${power.id}`,
+      ...(options.linkedTargetIds !== undefined ? { linkedTargetIds: options.linkedTargetIds } : {})
+    });
+    return { state: tr.state, success: tr.success };
+  }
+
+  if (power.effectLifecycle !== undefined) {
+    const lifeRes = applyPermanenceToActiveEffect(
+      runningState,
+      casterId,
+      targets[0] ?? casterId,
+      power.effectLifecycle,
+      `psionic:${power.id}`,
+      { targetEffectId: options.targetEffectId, casterLevel: scaled.manifesterLevel }
+    );
+    runningState = lifeRes.state;
+  }
+
+  if (power.restoresSpentXp) {
+    runningState = restoreSpentDnD35eXp(
+      runningState,
+      targets[0] ?? casterId,
+      Math.max(100, extraXp * 10),
+      power.name
+    ).state;
+  }
+
+  const metaPhaseTags = meta.transdimensionalBypass ? [DND35E_PSIONICS_KEY.MetapsionicTagTransdimensional] : undefined;
   for (const targetId of targets) {
+    if (!options.isPsiLikeAbility && targetId !== casterId) {
+      const surchargeRes = applyInboundPpSurcharge(runningState, casterId, targetId);
+      runningState = surchargeRes.state;
+      if (surchargeRes.negated) {
+        runningState = addMessage(
+          runningState,
+          `${power.name} is negated by ${resolveEntityDisplayName(runningState, targetId, `Actor #${targetId}`)}'s inbound Power Point surcharge (${surchargeRes.surcharge} PP).`,
+          MessageLogCategory.CombatMiss
+        );
+        continue;
+      }
+    }
     if (targetId !== casterId) {
       runningState = evaluateIncomingMagicOrPsionicReaction(runningState, targetId, casterId).state;
     }
 
     const targetDnd = getDnD35EntityData(runningState, targetId);
-    if (power.descriptors.includes('mind_affecting') && targetDnd.immunities.includes('mind_affecting')) {
+    const phaseCheck = isAttackBlockedByPlanarPhase(casterDnd, targetDnd, metaPhaseTags);
+    if (phaseCheck.blocked) {
+      runningState = addMessage(
+        runningState,
+        phaseCheck.reason ?? `${power.name} cannot cross planar phases.`,
+        MessageLogCategory.CombatMiss
+      );
+      continue;
+    }
+    if (
+      power.descriptors.includes('mind_affecting') &&
+      targetDnd.immunities.includes('mind_affecting') &&
+      !(meta.negativeEnergyUndeadMode && targetDnd.creatureType === 'undead')
+    ) {
       runningState = addMessage(
         runningState,
         `${resolveEntityDisplayName(runningState, targetId, `Actor #${targetId}`)} is immune to mind-affecting powers.`,
@@ -398,7 +620,8 @@ export function executePsionicPower(
           casterOrManifesterLevel: scaled.manifesterLevel,
           penetrationBonus: mlPenBonus,
           targetResistance: resCheck.effectiveResistance,
-          forcedRoll: options.forcedPrRoll
+          forcedRoll: options.forcedPrRoll,
+          ...(allowTake10Ml ? { take10: true } : {})
         });
         const mlReroll = tryExecuteDeclarativeRollReroll({
           state: runningState,
@@ -468,7 +691,7 @@ export function executePsionicPower(
         entityId: targetId,
         saveType: power.saveType,
         saveModifier: saveMod,
-        dc: scaled.saveDc + powerDcBonus,
+        dc: scaled.saveDc + powerDcBonus + focusRider.saveDcBonus,
         saveEffect: power.saveEffect,
         forcedNaturalRoll: options.forcedSaveRoll,
         effectId: power.id,
@@ -511,7 +734,7 @@ export function executePsionicPower(
         runningState,
         targetId,
         statusId,
-        Math.max(1, scaled.durationRounds),
+        Math.max(1, effDurationRounds),
         casterId,
         undefined,
         {
@@ -527,7 +750,7 @@ export function executePsionicPower(
           runningState,
           targetId,
           DND35E_PSIONICS_KEY.HalfMagicPsionicDamageStatusId,
-          Math.max(1, scaled.durationRounds),
+          Math.max(1, effDurationRounds),
           casterId,
           undefined,
           { displayName: `${power.name} (1/2 Dmg)`, sourcePath, replaceExisting: true, polarity: 'buff' }
@@ -568,7 +791,9 @@ export function executePsionicPower(
       const expr = power.damageDice ?? `${scaled.damageDiceCount}d${power.damageDieSides}`;
       const armedDmg = consumeArmedDeclaredRollBonus(runningState, casterId, 'power_damage');
       runningState = armedDmg.state;
-      const initialRolled = evaluateDiceExpression(expr).total + armedDmg.bonusValue;
+      const initialRolled =
+        (meta.maximizeDice ? computeDiceExpressionMaximum(expr) : evaluateDiceExpression(expr).total) +
+        armedDmg.bonusValue;
       const expectedAvg = computeDiceExpressionExpectedAverage(expr) + armedDmg.bonusValue;
       const dmgReroll = tryExecuteDeclarativeRollReroll({
         state: runningState,
@@ -589,15 +814,17 @@ export function executePsionicPower(
         }
       });
       runningState = dmgReroll.state;
-      const rawDmg = Math.floor(Math.max(0, dmgReroll.total) * saveMult);
+      const rawDmg = Math.floor(
+        Math.max(0, dmgReroll.total + scaled.damageFlatBonus) * saveMult * (meta.damageMultiplier ?? 1)
+      );
       const dmg = applyMagicPsionicDamageMitigation(runningState, targetId, rawDmg);
-      if (dmg > 0) {
+      for (let pass = 0; pass < (meta.twinResolution ? 2 : 1) && dmg > 0; pass++) {
         runningState = queuePsionicDamage(runningState, targetId, casterId, dmg, power.damageType ?? 'untyped');
       }
     }
 
     if (power.appliesStatusId && (!saved || power.saveEffect === 'none')) {
-      const dur = Math.max(1, scaled.durationRounds);
+      const dur = Math.max(1, effDurationRounds);
       runningState = applyStatusEffect(runningState, targetId, power.appliesStatusId, dur, casterId, undefined, {
         displayName: power.name,
         linkedConditionId: power.appliesStatusId,

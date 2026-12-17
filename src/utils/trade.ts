@@ -197,10 +197,11 @@ export function evaluateMerchantBuybackEligibility(
   state: Readonly<GameState>,
   shopEntityId: EntityId,
   itemDef: Pick<ItemDefinition, 'baseValue' | 'currencyUnit' | 'name' | 'id'>,
-  effectiveSellPrice: number
+  effectiveSellPrice: number,
+  sellerId?: EntityId
 ): MerchantBuybackEligibility {
   const shop = getComponent(state, shopEntityId, ComponentType.Shop) as ShopComponent | undefined;
-  const economyProfile = resolveShopEconomyProfile(state, shop, state.currentAreaId);
+  const economyProfile = resolveShopEconomyProfile(state, shop, state.currentAreaId, sellerId, 'sell');
   if (!economyProfile) {
     return { allowed: true };
   }

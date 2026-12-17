@@ -112,7 +112,18 @@
         "id": "poison_use",
         "name": "Poison Use",
         "category": "ex",
-        "description": "Trained in the use of poison and never at risk of accidentally poisoning oneself when applying poison to a blade."
+        "description": "Trained in the use of poison and never at risk of accidentally poisoning oneself when applying poison to a blade.",
+        "grantedTags": [
+          "feature:poison_use",
+          "trait:poison_use"
+        ],
+        "ruleOverrides": [
+          {
+            "id": "poison_use_safe",
+            "ruleKey": "safe_poison_application",
+            "value": true
+          }
+        ]
       },
       "uncanny_dodge": {
         "id": "uncanny_dodge",

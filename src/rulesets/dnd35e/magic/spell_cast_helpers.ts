@@ -38,6 +38,7 @@ import {
 import type { AbilityId, DnD35ActionBudget, DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
 import type { DnD35MetamagicDescriptor, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
+import type { WishEffectRequest } from './wish_effect_resolver.ts';
 
 /** Context payload describing a player or AI spell cast request. */
 export interface DnD35SpellCastContext {
@@ -64,6 +65,7 @@ export interface DnD35SpellCastContext {
   readonly slaSaveAbilityId?: AbilityId | undefined;
   readonly metaDamageMultiplier?: number | undefined;
   readonly metaAlignmentDamageProfile?: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
+  readonly wishRequest?: WishEffectRequest | undefined;
 }
 
 /** Aggregated metamagic state computed from active feat IDs. */
@@ -735,6 +737,7 @@ export function expendCasterSpellSlot(
         castContext.spellLevel ??
         (dndData.spontaneousDomainId ? spell.levelByDomain?.[dndData.spontaneousDomainId] : undefined) ??
         spell.levelByClass[book.classId] ??
+        book.expandedSpellLevels?.[spell.id] ??
         spell.level;
       targetIdx = hydratedSlots.findIndex(
         (s) => !s.expended && s.preparedSpellId !== undefined && s.slotKind !== 'domain' && s.spellLevel >= targetLevel
@@ -766,7 +769,8 @@ export function expendCasterSpellSlot(
     return { ok: true, updatedBook: { ...book, preparedSlots: hydratedSlots, preparedSpellIds } };
   }
 
-  const baseLevel = castContext.spellLevel ?? spell.levelByClass[book.classId] ?? spell.level;
+  const baseLevel =
+    castContext.spellLevel ?? spell.levelByClass[book.classId] ?? book.expandedSpellLevels?.[spell.id] ?? spell.level;
   const effectiveLevel = baseLevel + slotBump;
   if (effectiveLevel > 9 || effectiveLevel > book.maxCastableSpellLevel) {
     return {

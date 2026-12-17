@@ -38,6 +38,7 @@ import { resolveDnD35eMeleeAttack } from '../../../src/rulesets/dnd35e/cartridge
 import { resolveDnD35eActionEnergyCost } from '../../../src/rulesets/dnd35e/cartridge/dnd35e_turn_budget.ts';
 import { dnd35eRulesetContract } from '../../../src/rulesets/dnd35e/dnd35e_ruleset.ts';
 import { buildHitDieTrackFromClass } from '../../../src/rulesets/dnd35e/progression.ts';
+import { buildClassAndDomainEffectModifiers } from '../../../src/rulesets/dnd35e/progression/ledger_modifiers.ts';
 import {
   DISTRACTED_FLANKED_STATUS_ID,
   evaluateEntityFlankingTarget,
@@ -46,7 +47,7 @@ import {
   syncSpatialFlankingGraph
 } from '../../../src/rulesets/dnd35e/spatial/flanking_graph.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../../../src/rulesets/dnd35e/srd_registry.ts';
-import type { DnD35EntityData, HitDieTrack } from '../../../src/rulesets/dnd35e/types/dnd35e.types.ts';
+import type { DnD35EntityData, HitDieTrack, StatModifier } from '../../../src/rulesets/dnd35e/types/dnd35e.types.ts';
 import { getDnD35SystemContent } from '../../../src/rulesets/dnd35e/types/dnd35e_system.types.ts';
 import { buildActorStanceModes } from '../../../src/rulesets/dnd35e/ui/dnd35e_ui_hotbar.ts';
 import type { CampaignData } from '../../../src/types/campaign.types.ts';
@@ -72,6 +73,22 @@ function makeClassTrack(campaign: CampaignData, classId: string, levels: number)
     throw new Error(`Missing classDef '${classId}' in test fixture`);
   }
   return buildHitDieTrackFromClass(classDef, levels);
+}
+
+/** Builds Fighter class-feature `StatModifier`s through the real ledger helper (Dungeon Crasher ACF swaps). */
+function buildFighterCrasherModifiers(
+  campaign: CampaignData,
+  fighterLevels: number,
+  selectedAcfs: ReadonlyArray<string>
+): ReadonlyArray<StatModifier> {
+  const sys = getDnD35SystemContent(campaign)!;
+  return buildClassAndDomainEffectModifiers(
+    [makeClassTrack(campaign, 'fighter', fighterLevels)],
+    selectedAcfs,
+    [],
+    sys.classes,
+    sys.domains
+  );
 }
 
 function makeSimpleStrike(overrides: Partial<DnD35ResolvedStrikeProfile> = {}): DnD35ResolvedStrikeProfile {
@@ -434,7 +451,8 @@ describe('Milestone 136 — Active ACF Mechanical Pipeline, Relational Flanking 
     const t1Data = makeDnd35Data(state, fighterId, {
       abilityScores: str18Scores,
       tracks: [makeClassTrack(campaign, 'fighter', 2)],
-      activeClassFeatures: ['dungeon_crasher_1']
+      activeClassFeatures: ['dungeon_crasher_1'],
+      statModifiers: buildFighterCrasherModifiers(campaign, 2, ['fighter_dungeon_crasher_2'])
     });
     const t1State = setDnD35EntityData(state, fighterId, t1Data);
     const t1Res = resolveBullRushImpact(t1State, {
@@ -454,7 +472,8 @@ describe('Milestone 136 — Active ACF Mechanical Pipeline, Relational Flanking 
     const t2Data = makeDnd35Data(state, fighterId, {
       abilityScores: str18Scores,
       tracks: [makeClassTrack(campaign, 'fighter', 6)],
-      activeClassFeatures: ['dungeon_crasher_1', 'dungeon_crasher_2']
+      activeClassFeatures: ['dungeon_crasher_1', 'dungeon_crasher_2'],
+      statModifiers: buildFighterCrasherModifiers(campaign, 6, ['fighter_dungeon_crasher_2', 'fighter_dungeon_crasher_6'])
     });
     const t2State = setDnD35EntityData(state, fighterId, t2Data);
     const t2Res = resolveBullRushImpact(t2State, {
@@ -520,7 +539,7 @@ describe('Milestone 136 — Active ACF Mechanical Pipeline, Relational Flanking 
     const paladinData = makeDnd35Data(state, paladinId, {
       abilityScores: { ...basePaladinScores, cha: { ...basePaladinScores.cha, base: 16 } }, // +3 CHA
       tracks: [makeClassTrack(campaign, 'paladin', 4)],
-      activeClassFeatures: ['charging_smite'],
+      activeClassFeatures: ['smite_evil_1', 'charging_smite'],
       scalingPools: { smite_evil_damage_level: 4 }
     });
     state = setDnD35EntityData(state, paladinId, paladinData);
@@ -535,7 +554,8 @@ describe('Milestone 136 — Active ACF Mechanical Pipeline, Relational Flanking 
       attackerSelfTags: ['status:pool_smite_evil_active', 'trait:charging_smite'],
       defenderSelfTags: ['alignment:evil'],
       attackerChaMod: 3,
-      isChargeAttack: true
+      isChargeAttack: true,
+      sysContent: getDnD35SystemContent(campaign)
     });
     expect(smiteCtx.smiteAttackBonus).toBe(3);
     expect(smiteCtx.smiteDamageBonus).toBe(12); // 3 * level 4

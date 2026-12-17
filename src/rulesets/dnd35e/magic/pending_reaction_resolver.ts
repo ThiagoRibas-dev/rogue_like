@@ -12,7 +12,7 @@ import type { GameState, PendingReactionDeferredContext } from '../../../types/g
 import { IntentType } from '../../../types/intents/intent.enum.ts';
 import { consumeStandardActionFromBudget } from '../action_economy.ts';
 import { resolveDnD35eMeleeAttack } from '../cartridge/dnd35e_combat_adapter.ts';
-import { isEntityCurrentlyOnTurn } from '../cartridge/dnd35e_turn_budget.ts';
+import { isEntityCurrentlyOnTurn } from '../cartridge/action_budget_hydration.ts';
 import { executeIncomingReactionOption, tryDischargeActiveStatusReaction } from '../combat/immediate_reactions.ts';
 import { executeArmedImmediateSpellOption } from '../combat/lethal_interception.ts';
 import { resolveActorSavingThrow } from '../combat/saving_throw_resolver.ts';

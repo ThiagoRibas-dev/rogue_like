@@ -24,7 +24,7 @@ import {
   resolveMeleeAttackAgainstStructuralObject
 } from './dnd35e_melee_helpers.ts';
 import { resolveDnD35eRangedAttack } from './dnd35e_ranged_adapter.ts';
-import { hydrateEntityRoundActionBudget } from './dnd35e_turn_budget.ts';
+import { hydrateEntityRoundActionBudget } from './action_budget_hydration.ts';
 
 export { processDnD35eDamage, resolveDnD35eRangedAttack };
 

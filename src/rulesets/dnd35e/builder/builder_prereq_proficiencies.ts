@@ -1,6 +1,88 @@
-import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import {
+  type DnD35ClassDefinition,
+  type DnD35FeatDefinition,
+  type DnD35SystemContent,
+  getLastLoadedDnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
 import type { HitDieTrack } from '../types/dnd35e.types.ts';
-import { DND35E_CREATURE_TYPE_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_CREATURE_TYPE_TAG, DND35E_PROFICIENCY_TAG } from '../constants/protocol_keys.constants.ts';
+
+function applyProficiencyTagToSets(
+  tag: string,
+  weaponCategories: Set<'simple' | 'martial' | 'exotic'>,
+  weaponIds: Set<string>,
+  armorCategories: Set<'light' | 'medium' | 'heavy'>,
+  shieldCategories: Set<'shield' | 'tower'>
+): void {
+  if (!tag.startsWith(DND35E_PROFICIENCY_TAG.Prefix)) return;
+  switch (tag) {
+    case DND35E_PROFICIENCY_TAG.Simple:
+    case DND35E_PROFICIENCY_TAG.WeaponSimple:
+      weaponCategories.add('simple');
+      return;
+    case DND35E_PROFICIENCY_TAG.Martial:
+    case DND35E_PROFICIENCY_TAG.WeaponMartial:
+      weaponCategories.add('martial');
+      return;
+    case DND35E_PROFICIENCY_TAG.Exotic:
+    case DND35E_PROFICIENCY_TAG.WeaponExotic:
+      weaponCategories.add('exotic');
+      return;
+    case DND35E_PROFICIENCY_TAG.LegacyArmorLight:
+    case DND35E_PROFICIENCY_TAG.ArmorLight:
+      armorCategories.add('light');
+      return;
+    case DND35E_PROFICIENCY_TAG.LegacyArmorMedium:
+    case DND35E_PROFICIENCY_TAG.ArmorMedium:
+      armorCategories.add('medium');
+      return;
+    case DND35E_PROFICIENCY_TAG.LegacyArmorHeavy:
+    case DND35E_PROFICIENCY_TAG.ArmorHeavy:
+      armorCategories.add('heavy');
+      return;
+    case DND35E_PROFICIENCY_TAG.LegacyShields:
+    case DND35E_PROFICIENCY_TAG.LegacyShield:
+    case DND35E_PROFICIENCY_TAG.ShieldAny:
+      shieldCategories.add('shield');
+      return;
+    case DND35E_PROFICIENCY_TAG.LegacyTowerShield:
+    case DND35E_PROFICIENCY_TAG.ShieldTower:
+      shieldCategories.add('tower');
+      shieldCategories.add('shield');
+      return;
+    default: {
+      const suffix = tag.startsWith(DND35E_PROFICIENCY_TAG.WeaponPrefix)
+        ? tag.slice(DND35E_PROFICIENCY_TAG.WeaponPrefix.length)
+        : tag.slice(DND35E_PROFICIENCY_TAG.Prefix.length);
+      if (suffix.length > 0) weaponIds.add(suffix);
+    }
+  }
+}
+
+function findMatchingProficiencyFeatDef(
+  rawFeatId: string,
+  featRegistry: Readonly<Record<string, DnD35FeatDefinition>> | undefined
+): { readonly featDef: DnD35FeatDefinition; readonly targetSuffix?: string | undefined } | undefined {
+  if (!featRegistry) return undefined;
+  const colonIdx = rawFeatId.indexOf(':');
+  if (colonIdx !== -1) {
+    const baseId = rawFeatId.slice(0, colonIdx);
+    const featDef = featRegistry[rawFeatId] ?? featRegistry[baseId];
+    return featDef ? { featDef, targetSuffix: rawFeatId.slice(colonIdx + 1) } : undefined;
+  }
+  const direct = featRegistry[rawFeatId];
+  if (direct) return { featDef: direct };
+  for (const featDef of Object.values(featRegistry)) {
+    if (
+      featDef.effectBundle?.category === 'proficiency' &&
+      featDef.repeatable?.targetCategory === 'weapon' &&
+      rawFeatId.startsWith(`${featDef.id}_`)
+    ) {
+      return { featDef, targetSuffix: rawFeatId.slice(featDef.id.length + 1) };
+    }
+  }
+  return undefined;
+}
 
 /**
  * Extracts weapon, armor, and shield proficiency categories and specific weapon IDs for an actor.
@@ -77,52 +159,27 @@ export function collectActorProficiencies(
     weaponCategories.add('martial');
   }
 
-  if (tags.includes('proficiency:simple') || feats.includes('simple_weapon_proficiency')) {
-    weaponCategories.add('simple');
-  }
-  if (tags.includes('proficiency:martial') || feats.includes('martial_weapon_proficiency_all')) {
-    weaponCategories.add('martial');
-  }
-  if (tags.includes('proficiency:armor_light') || feats.includes('armor_proficiency_light')) {
-    armorCategories.add('light');
-  }
-  if (tags.includes('proficiency:armor_medium') || feats.includes('armor_proficiency_medium')) {
-    armorCategories.add('medium');
-  }
-  if (tags.includes('proficiency:armor_heavy') || feats.includes('armor_proficiency_heavy')) {
-    armorCategories.add('heavy');
-  }
-  if (tags.includes('proficiency:shields') || feats.includes('shield_proficiency')) {
-    shieldCategories.add('shield');
-  }
-  if (tags.includes('proficiency:tower_shield') || feats.includes('tower_shield_proficiency')) {
-    shieldCategories.add('tower');
+  const effectiveSys = sysContent ?? getLastLoadedDnD35SystemContent() ?? undefined;
+  for (const tag of tags) {
+    applyProficiencyTagToSets(tag, weaponCategories, weaponIds, armorCategories, shieldCategories);
   }
 
   for (const featId of feats) {
-    if (featId.startsWith('martial_weapon_proficiency:') || featId.startsWith('exotic_weapon_proficiency:')) {
-      const targetWeapon = featId.split(':')[1];
-      if (targetWeapon) weaponIds.add(targetWeapon);
-    } else if (featId.startsWith('martial_weapon_proficiency_')) {
-      weaponIds.add(featId.slice('martial_weapon_proficiency_'.length));
-    } else if (featId.startsWith('exotic_weapon_proficiency_')) {
-      weaponIds.add(featId.slice('exotic_weapon_proficiency_'.length));
+    const match = findMatchingProficiencyFeatDef(featId, effectiveSys?.feats);
+    if (!match || match.featDef.effectBundle?.category !== 'proficiency') continue;
+    if (match.targetSuffix && match.featDef.repeatable?.targetCategory === 'weapon') {
+      if (match.targetSuffix === 'all') {
+        for (const tag of match.featDef.effectBundle.grantedTags) {
+          applyProficiencyTagToSets(tag, weaponCategories, weaponIds, armorCategories, shieldCategories);
+        }
+      } else {
+        weaponIds.add(match.targetSuffix);
+      }
+      continue;
     }
-  }
-
-  for (const tag of tags) {
-    if (tag.startsWith('proficiency:')) {
-      const suffix = tag.slice('proficiency:'.length);
-      if (
-        suffix !== 'simple' &&
-        suffix !== 'martial' &&
-        suffix !== 'armor_light' &&
-        suffix !== 'armor_medium' &&
-        suffix !== 'armor_heavy' &&
-        suffix !== 'shields' &&
-        suffix !== 'tower_shield'
-      ) {
-        weaponIds.add(suffix);
+    if (match.featDef.repeatable?.mode !== 'targeted') {
+      for (const tag of match.featDef.effectBundle.grantedTags) {
+        applyProficiencyTagToSets(tag, weaponCategories, weaponIds, armorCategories, shieldCategories);
       }
     }
   }

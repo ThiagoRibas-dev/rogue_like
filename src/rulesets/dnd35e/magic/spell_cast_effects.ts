@@ -189,6 +189,8 @@ export interface ApplySpellEffectsContext {
   readonly damageConversion?: DnD35MetamagicDescriptor['damageConversion'] | undefined;
   readonly alignmentDamageProfile?: DnD35MetamagicDescriptor['alignmentDamageProfile'] | undefined;
   readonly damageMultiplier?: number | undefined;
+  readonly statusIdOverride?: string | undefined;
+  readonly sourcePathOverride?: string | undefined;
 }
 
 function canFootprintOccupySwapDestination(
@@ -1033,6 +1035,7 @@ function applySingleSpellUnit(
     case 'planar_transit':
     case 'resurrection':
     case 'corpse_commune':
+    case 'modify_taint':
       return applySpecialSpellUnit({
         state: runningState,
         casterId,
@@ -1734,7 +1737,8 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
     }
   }
 
-  const spellSourcePath = `spell:${ctx.spell.id}:${ctx.castId}`;
+  const spellSourcePath = ctx.sourcePathOverride ?? `spell:${ctx.spell.id}:${ctx.castId}`;
+  const spellStatusId = ctx.statusIdOverride ?? `spell:${ctx.spell.id}`;
   const isExtended = ctx.metamagic.extend === true;
   const isPersistent = ctx.metamagic.persistent === true;
   const activeClock = getEffectiveWorldClockConfig(runningState);
@@ -1788,7 +1792,7 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
       runningState = applyStatusEffect(
         runningState,
         ctx.targetId,
-        `spell:${ctx.spell.id}`,
+        spellStatusId,
         parsed.isPermanent ? 1 : parsed.durationTurns,
         ctx.casterId,
         undefined,
@@ -1855,7 +1859,7 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
         targetRole: entry.unit.targetRole
       });
       const summary = formatSpellModifiersSummary([], { linkedConditionId: entry.conditionId });
-      const condStatusId = singleCond ? `spell:${ctx.spell.id}` : `spell:${ctx.spell.id}:${entry.unitId}`;
+      const condStatusId = singleCond ? spellStatusId : `${spellStatusId}:${entry.unitId}`;
       runningState = applyStatusEffect(
         runningState,
         ctx.targetId,

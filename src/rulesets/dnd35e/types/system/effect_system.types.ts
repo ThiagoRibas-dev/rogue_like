@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { INVARIANT_CONDITION_RULE_VALUES } from '../../../../types/components/actor_components.types.ts';
-import { DeityDefinitionSchema } from '../../../../types/campaign/social.ts';
+import { DeityDefinitionSchema, SocialActionDefinitionSchema } from '../../../../types/campaign/social.ts';
 import {
   ContentSourceOriginSchema,
   DnD35AlignmentSchema,
@@ -155,6 +155,13 @@ export const DnD35ModifierValueFormulaSchema = z.discriminatedUnion('kind', [
     flatOffset: z.number().default(0),
     maxCap: z.number().optional(),
     perLevelCap: z.boolean().optional()
+  }),
+  z.object({
+    kind: z.literal('taint_score'),
+    axis: z.enum(['corruption', 'depravity', 'higher']).default('higher'),
+    multiplier: z.number().default(1),
+    flatOffset: z.number().default(0),
+    maxCap: z.number().optional()
   })
 ]);
 export type DnD35ModifierValueFormula = z.infer<typeof DnD35ModifierValueFormulaSchema>;
@@ -274,7 +281,8 @@ export const DnD35ActivatedAbilityDescriptorSchema = z.object({
       attackDeltaPerPoint: z.number().default(0),
       damageDeltaPerPoint: z.number().default(0),
       acDeltaPerPoint: z.number().default(0),
-      twoHandedMultiplier: z.number().positive().optional()
+      twoHandedMultiplier: z.number().positive().optional(),
+      legacyPropertyKey: z.enum(['powerAttackAmount', 'combatExpertiseAmount']).optional()
     })
     .optional(),
   chargeCost: z.number().int().positive().optional(),
@@ -606,6 +614,86 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('toggle_meta_breath'),
     featId: z.string()
+  }),
+  z.object({
+    kind: z.literal('opposed_social_attack'),
+    attackerSkillId: z.string(),
+    defenderResistanceMode: z.enum(['skill', 'level_plus_wis']).default('level_plus_wis'),
+    defenderSkillId: z.string().optional(),
+    rangeFt: z.number().int().positive().default(120),
+    useVesselSightingRange: z.boolean().default(false),
+    requiresTargetTagsAny: z.array(z.string()).default([]),
+    outcomeTiers: z
+      .array(
+        z.object({
+          minMargin: z.number().int().optional(),
+          maxMargin: z.number().int().optional(),
+          statusId: z.string(),
+          escalateFear: z.boolean().default(true),
+          durationRounds: z.number().int().positive().default(10),
+          sightAnchored: z.boolean().default(false),
+          afterSightLostRounds: z.number().int().positive().default(1)
+        })
+      )
+      .min(1)
+  }),
+  z.object({
+    kind: z.literal('sense_overlay'),
+    senseType: z.enum(['scent', 'darkvision', 'blindsense', 'blindsight', 'tremorsense', 'low_light']),
+    rangeFt: z.number().int().positive().default(30),
+    durationMinutesPerHd: z.number().positive().default(1),
+    statusId: z.string(),
+    grantsSelfTag: z.string().optional()
+  }),
+  z.object({
+    kind: z.literal('proximity_sense_sweep'),
+    senseType: z.enum(['darkvision', 'blindsense', 'blindsight', 'tremorsense', 'scent']),
+    rangeFt: z.number().int().positive().default(30),
+    maxDarkvisionOverrideFt: z.number().int().positive().optional(),
+    requiredSelfTagsAny: z.array(z.string()).default([])
+  }),
+  z.object({
+    kind: z.literal('modify_taint'),
+    axis: z.enum(['corruption', 'depravity', 'both']).default('both'),
+    delta: z.number().int().default(1),
+    targetMode: z.enum(['self', 'chosen_target']).default('chosen_target'),
+    rangeFt: z.number().int().positive().default(5),
+    saveType: z.enum(['fort', 'ref', 'will']).optional(),
+    saveDcFormula: z.enum(['10_plus_half_hd_plus_ability', '10_plus_level_plus_ability']).optional(),
+    saveAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    statusId: z.string().optional(),
+    durationRounds: z.number().int().positive().optional(),
+    modifiers: z.array(DnD35DeclarativeModifierSchema).default([])
+  }),
+  z.object({
+    kind: z.literal('essentia_capacity_override'),
+    durationRounds: z.number().int().positive().default(1),
+    requiresPsionicFocus: z.boolean().default(true),
+    targetReceptacleFilter: z.enum(['any_unlocked', 'feat_only', 'soulmeld_only']).default('any_unlocked')
+  }),
+  z.object({
+    kind: z.literal('manifest_weapon_action'),
+    subAction: z.enum(['materialize', 'reshape', 'charge_psychic_strike', 'dismiss']).default('materialize'),
+    formId: z.string().optional()
+  }),
+  z.object({
+    kind: z.literal('reshape_soulmeld'),
+    actionCost: z.enum(['full_round', 'standard', 'move', 'swift']).default('full_round'),
+    provokesAoO: z.boolean().default(true),
+    blocksChakraBindUntilRest: z.boolean().default(true)
+  }),
+  z.object({
+    kind: z.literal('perform_ritual'),
+    ritualId: z.string()
+  }),
+  z.object({
+    kind: z.literal('gain_psionic_focus'),
+    concentrationDc: z.number().int().positive().default(20)
+  }),
+  z.object({
+    kind: z.literal('recover_single_maneuver'),
+    focusCost: z.number().int().nonnegative().default(1),
+    ppPerManeuverLevel: z.number().int().nonnegative().default(1)
   })
 ]);
 export type DnD35PoolActionDescriptor = z.infer<typeof DnD35PoolActionDescriptorSchema>;
@@ -671,6 +759,13 @@ export const DnD35SpecialAttackUnitSchema = z.object({
   damageType: DnD35DamageTypeSchema.optional(),
   conditionId: z.string().optional(),
   conditionDurationRounds: z.number().int().positive().default(3),
+  conditionDurationDice: z.string().optional(),
+  effectTags: z.array(z.string()).default([]),
+  trigger: z.enum(['on_activate', 'on_hit', 'on_consume_grant', 'passive_gaze']).optional(),
+  grantPoolUses: z.number().int().positive().optional(),
+  grantDurationRounds: z.number().int().positive().optional(),
+  rampingConcealmentPerRound: z.array(z.number().int().nonnegative()).optional(),
+  lightRadiusFt: z.number().int().nonnegative().optional(),
   abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
   abilityDamageDice: z.string().optional(),
   negativeLevels: z.number().int().positive().optional(),
@@ -895,6 +990,255 @@ export type DnD35VariableDialAdjustment = z.infer<typeof DnD35VariableDialAdjust
  * Reusable across Feats, Class Features, ACFs, Domain Granted Powers, Racial Traits,
  * Creature Types, Subtypes, and Templates.
  */
+export const DnD35SneakAttackRiderSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  sacrificedSneakDice: z.number().int().nonnegative().default(0),
+  abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+  abilityDamageAmount: z.number().int().positive().optional(),
+  conditionId: z.string().optional(),
+  durationRounds: z.number().int().positive().optional(),
+  stealArcanaKind: z.enum(['spell', 'power', 'spell_effect', 'energy_resistance']).optional(),
+  appliesToSneakImmuneWithTag: z.string().optional()
+});
+export type DnD35SneakAttackRider = z.infer<typeof DnD35SneakAttackRiderSchema>;
+
+export const DnD35TacticalOptionSchema = z.object({
+  optionId: z.string(),
+  name: z.string(),
+  kind: z.enum(['dial_penalty_redirect', 'setup_charge_payoff', 'bab_substitution', 'spell_rehearsal']),
+  requiredCondition: DnD35ModifierTagConditionSchema.optional(),
+  sourceDialId: z.string().optional(),
+  redirectPenaltyFrom: z.enum(['attack']).optional(),
+  redirectPenaltyTo: z.enum(['ac']).optional(),
+  minDialPoints: z.number().int().positive().optional(),
+  setupTrigger: z.enum(['on_attack', 'on_hit', 'on_charge', 'on_spell_cast', 'on_dodge_or_move']).optional(),
+  payoffTrigger: z.enum(['on_attack', 'on_charge', 'on_spell_cast', 'passive_turn']).optional(),
+  payoffBonusPerStep: z.number().int().default(1),
+  maxStacks: z.number().int().positive().default(5),
+  expiresAfterRounds: z.number().int().positive().default(1),
+  grantedModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+  grantedTags: z.array(z.string()).default([])
+});
+export type DnD35TacticalOption = z.infer<typeof DnD35TacticalOptionSchema>;
+
+export const DnD35SpellListExpansionSchema = z.object({
+  targetClassIds: z.array(z.string()).default([]),
+  targetCastingTradition: z.enum(['arcane', 'divine']).optional(),
+  sourceDomainIds: z.array(z.string()).default([]),
+  spellIdsByLevel: z.record(z.string(), z.array(z.string())).default({}),
+  grantsDomainPower: z.boolean().default(false)
+});
+export type DnD35SpellListExpansion = z.infer<typeof DnD35SpellListExpansionSchema>;
+
+export const DnD35SkillActionCostOverrideSchema = z.object({
+  skillId: z.string(),
+  actionCost: z.enum(['free', 'swift', 'move', 'standard']),
+  usesPerRound: z.number().int().positive().default(1),
+  condition: DnD35ModifierTagConditionSchema.optional()
+});
+export type DnD35SkillActionCostOverride = z.infer<typeof DnD35SkillActionCostOverrideSchema>;
+
+/** Declarative Incarnum Essentia receptacle descriptor for feats/classes (`Gap 11`). */
+export const DnD35EssentiaReceptacleDescriptorSchema = z.object({
+  receptacleId: z.string(),
+  label: z.string(),
+  lockUntilRest: z.boolean().default(true),
+  capacityBonus: z.number().int().default(0),
+  perPointModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+  perPointTags: z.array(z.string()).default([])
+});
+export type DnD35EssentiaReceptacleDescriptor = z.infer<typeof DnD35EssentiaReceptacleDescriptorSchema>;
+
+/** Declarative Soulknife / Call Weaponry manifested weapon profile (`Gap 11`). */
+export const DnD35ManifestedWeaponProfileSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  formActionCost: z.enum(['move', 'standard', 'free', 'swift']).default('move'),
+  psychicStrikeActionCost: z.enum(['move', 'standard', 'free', 'swift']).default('move'),
+  defaultFormId: z.string(),
+  forms: z
+    .array(
+      z.object({
+        formId: z.string(),
+        name: z.string(),
+        damageDice: z.string(),
+        damageType: DnD35DamageTypeSchema.default('slashing'),
+        critThreatMin: z.number().int().min(15).max(20).default(19),
+        critMultiplier: z.number().int().min(2).max(4).default(2),
+        isLight: z.boolean().default(false),
+        allowsDualWieldRuleKey: z.boolean().default(false)
+      })
+    )
+    .min(1),
+  enhancementByClassLevel: z.record(z.string(), z.number().int().nonnegative()).default({}),
+  psychicStrikeDiceByClassLevel: z.record(z.string(), z.number().int().nonnegative()).default({}),
+  scalingPoolId: z.string().optional(),
+  essentiaReceptacleId: z.string().optional()
+});
+export type DnD35ManifestedWeaponProfile = z.infer<typeof DnD35ManifestedWeaponProfileSchema>;
+
+/** Declarative Spellthief Steal Arcana profile (`Gap 13`). */
+export const DnD35StealArcanaDomainSchema = z.enum(['spell', 'power', 'spell_effect', 'energy_resistance']);
+export type DnD35StealArcanaDomain = z.infer<typeof DnD35StealArcanaDomainSchema>;
+
+export const DnD35StealArcanaProfileSchema = z.object({
+  domains: z.array(DnD35StealArcanaDomainSchema).min(1),
+  scalingPoolId: z.string().optional(),
+  minClassLevel: z.number().int().positive().default(1),
+  storageDurationTurns: z.number().int().positive().default(600),
+  stolenEffectMaxRoundsPerLevel: z.number().int().positive().default(10)
+});
+export type DnD35StealArcanaProfile = z.infer<typeof DnD35StealArcanaProfileSchema>;
+
+/** Declarative Item Creation feat profile (`Gap 14`). */
+export const DnD35ItemCreationProfileSchema = z.object({
+  kind: z.enum(['scroll', 'epic_scroll', 'martial_script', 'psionic_tattoo', 'sanctified_relic']),
+  baseGpFactor: z.number().positive().default(12.5),
+  xpDivisor: z.number().positive().default(25),
+  zeroLevelFactor: z.number().positive().default(0.5),
+  minXpCost: z.number().int().positive().default(1),
+  maxSpellOrPowerLevel: z.number().int().min(0).max(9).optional(),
+  requiresDeityLink: z.boolean().optional(),
+  cooperativeXpAllowed: z.boolean().default(true),
+  baseDaysPerThousandGp: z.number().positive().default(1)
+});
+export type DnD35ItemCreationProfile = z.infer<typeof DnD35ItemCreationProfileSchema>;
+
+/** Declarative Performed Ritual descriptor (`Gap 14`). */
+export const DnD35RitualProfileSchema = z.object({
+  ritualId: z.string(),
+  name: z.string(),
+  minSkillRanks: z.record(z.string(), z.number().int().nonnegative()).default({}),
+  gpCost: z.number().nonnegative().default(0),
+  xpCost: z.number().int().nonnegative().default(0),
+  durationHours: z.number().positive().default(24),
+  castTimeMinutes: z.number().positive().default(10),
+  cooperativeXpAllowed: z.boolean().default(true),
+  requiresBloodBondPartners: z.boolean().optional(),
+  statusId: z.string().default('ritual_blessing_active'),
+  grantedModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+  grantedTags: z.array(z.string()).default([]),
+  vengeanceOnPartnerDeath: z
+    .object({
+      statusId: z.string().default('ritual_blood_bond_vengeance'),
+      durationRounds: z.number().int().positive().default(10),
+      modifiers: z.array(DnD35DeclarativeModifierSchema).default([])
+    })
+    .optional()
+});
+export type DnD35RitualProfile = z.infer<typeof DnD35RitualProfileSchema>;
+
+/** Declarative 3-round concentration substance detection profile (e.g., Thoon Quintessence, `Gap 23`). */
+export const DnD35SubstanceDetectionProfileSchema = z.object({
+  substanceId: z.string(),
+  name: z.string(),
+  requiresDetectMagicActive: z.boolean().default(true),
+  revealPresenceRound: z.number().int().min(1).max(3).default(1),
+  revealPotencyRound: z.number().int().min(1).max(3).default(3),
+  rangeFt: z.number().int().positive().default(60),
+  potencyThresholds: z
+    .array(
+      z.object({
+        label: z.string(),
+        minAmount: z.number().int().nonnegative(),
+        maxAmount: z.number().int().nonnegative().optional()
+      })
+    )
+    .default([])
+});
+export type DnD35SubstanceDetectionProfile = z.infer<typeof DnD35SubstanceDetectionProfileSchema>;
+
+/** Declarative permanence, dismissal, charge-refresh & trigger-release lifecycle descriptor (`Gap 25`). */
+export const DnD35EffectLifecycleDescriptorSchema = z.object({
+  effectId: z.string(),
+  displayName: z.string().optional(),
+  isPermanent: z.boolean().default(false),
+  dismissible: z.boolean().default(false),
+  maxCharges: z.number().int().positive().optional(),
+  chargeRefreshCycle: z.enum(['round', 'encounter', 'short_rest', 'rest_8h', 'daily', 'on_level_up']).optional(),
+  grantsPermanentTags: z.array(z.string()).default([]),
+  makeTargetExistingEffectPermanent: z.boolean().default(false),
+  triggerRelease: z
+    .object({
+      triggerWindows: z.array(z.string()).min(1),
+      actionCost: z.enum(['free', 'immediate', 'none']).default('immediate'),
+      consumesCharge: z.boolean().default(true),
+      releasePowerId: z.string().optional(),
+      releaseSpellId: z.string().optional(),
+      releaseConditionId: z.string().optional(),
+      releaseDamageDice: z.string().optional(),
+      releaseDamageType: DnD35DamageTypeSchema.optional(),
+      releaseDurationRounds: z.number().int().positive().optional(),
+      healDice: z.string().optional(),
+      cureConditionIds: z.array(z.string()).optional(),
+      exclusiveGroup: z.string().optional()
+    })
+    .optional()
+});
+export type DnD35EffectLifecycleDescriptor = z.infer<typeof DnD35EffectLifecycleDescriptorSchema>;
+
+/** Declarative planar transit, dreamscape, silver cord & demiplane gestation descriptor (`Gap 26`). */
+export const DnD35PlanarTransitDescriptorSchema = z.object({
+  transitKind: z.enum([
+    'short_range_teleport',
+    'long_range_teleport',
+    'ethereal_jaunt',
+    'blink',
+    'astral_projection',
+    'dream',
+    'demiplane',
+    'astral_seed'
+  ]),
+  maxRangeFt: z.number().int().nonnegative().optional(),
+  endsCasterTurnAfterTransit: z.boolean().default(false),
+  durationRoundsBase: z.number().int().nonnegative().optional(),
+  durationRoundsPerMl: z.number().int().nonnegative().optional(),
+  durationHours: z.number().positive().optional(),
+  createSilverCord: z.boolean().default(false),
+  gestationDays: z.number().int().nonnegative().default(0),
+  linkedWillingMaxTargets: z.number().int().nonnegative().default(0)
+});
+export type DnD35PlanarTransitDescriptor = z.infer<typeof DnD35PlanarTransitDescriptorSchema>;
+
+/** Single authored option inside a Wish/Miracle/Bend Reality/Reality Revision descriptor (`Gap 27`). */
+export const DnD35WishOptionSchema = z.object({
+  optionId: z.string(),
+  kind: z.enum([
+    'duplicate_spell',
+    'duplicate_power',
+    'inherent_ability_bonus',
+    'resurrection',
+    'planar_transit',
+    'heal_and_cure',
+    'grant_stat_bundle',
+    'restore_spent_xp'
+  ]),
+  xpCost: z.number().int().nonnegative().default(0),
+  maxSpellOrPowerLevel: z.number().int().min(0).max(9).optional(),
+  allowOutOfListMaxLevel: z.number().int().min(0).max(9).optional(),
+  inherentCapTotal: z.number().int().min(1).max(5).default(5),
+  flatHeal: z.number().int().nonnegative().optional(),
+  cureConditionIds: z.array(z.string()).default([]),
+  grantedModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+  durationRounds: z.number().int().nonnegative().optional(),
+  planarTransit: DnD35PlanarTransitDescriptorSchema.optional()
+});
+export type DnD35WishOption = z.infer<typeof DnD35WishOptionSchema>;
+
+/** Shared declarative Wish-like / Reality Revision descriptor for spells, powers & items (`Gap 27`). */
+export const DnD35WishLikeDescriptorSchema = z.object({
+  defaultOptionId: z.string().optional(),
+  baseXpCost: z.number().int().nonnegative().default(0),
+  maxDuplicatedLevel: z.number().int().min(0).max(9).default(8),
+  maxNonListLevel: z.number().int().min(0).max(9).default(6),
+  forbidDuplicateWishLike: z.boolean().default(true),
+  partialSuccessPolicy: z.enum(['best_effort_partial', 'abort_atomic']).default('best_effort_partial'),
+  isFreeXpSource: z.boolean().default(false),
+  options: z.array(DnD35WishOptionSchema).default([])
+});
+export type DnD35WishLikeDescriptor = z.infer<typeof DnD35WishLikeDescriptorSchema>;
+
 export const DnD35EffectBundleSchema = z.object({
   bundleId: z.string(),
   name: z.string().default(''),
@@ -939,7 +1283,19 @@ export const DnD35EffectBundleSchema = z.object({
   resourcePool: DnD35ResourcePoolDescriptorSchema.optional(),
   poolActionCostOverrides: z.array(DnD35PoolActionCostOverrideSchema).default([]),
   performanceEligibilityOverrides: z.array(DnD35PerformanceEligibilityOverrideSchema).default([]),
-  performanceDurationModifiers: z.array(DnD35PerformanceDurationModifierSchema).default([])
+  performanceDurationModifiers: z.array(DnD35PerformanceDurationModifierSchema).default([]),
+  grantedSocialActions: z.array(SocialActionDefinitionSchema).default([]),
+  sneakAttackRiders: z.array(DnD35SneakAttackRiderSchema).default([]),
+  tacticalOptions: z.array(DnD35TacticalOptionSchema).default([]),
+  spellListExpansions: z.array(DnD35SpellListExpansionSchema).default([]),
+  skillActionCostOverrides: z.array(DnD35SkillActionCostOverrideSchema).default([]),
+  essentiaPoolBonus: z.number().int().nonnegative().optional(),
+  essentiaReceptacle: DnD35EssentiaReceptacleDescriptorSchema.optional(),
+  manifestedWeaponProfile: DnD35ManifestedWeaponProfileSchema.optional(),
+  itemCreationProfile: DnD35ItemCreationProfileSchema.optional(),
+  ritualProfile: DnD35RitualProfileSchema.optional(),
+  stealArcanaDomains: z.array(DnD35StealArcanaDomainSchema).optional(),
+  substanceDetectionProfiles: z.array(DnD35SubstanceDetectionProfileSchema).default([])
 });
 export type DnD35EffectBundle = z.infer<typeof DnD35EffectBundleSchema>;
 
@@ -986,6 +1342,7 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   resourcePool: DnD35ResourcePoolDescriptorSchema.optional(),
   bonusFeatPool: z.array(z.string()).optional(),
   bonusFeatSlotCategory: z.enum(['fighter_bonus', 'wizard_bonus', 'general']).optional(),
+  grantsChoiceKind: z.enum(['domains', 'favored_enemy', 'combat_style', 'special_ability']).optional(),
   grantsBonusDomain: z
     .object({
       preferredDomainId: z.string().optional(),
@@ -1011,6 +1368,7 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   smiteProfile: DnD35SmiteProfileSchema.optional(),
   channelSpellProfile: DnD35ChannelSpellProfileSchema.optional(),
   passiveAura: DnD35PassiveAuraSchema.optional(),
+  sneakAttackRiders: z.array(DnD35SneakAttackRiderSchema).default([]),
   delayedDamageCapacityByLevel: z.record(z.string(), z.number().int().nonnegative()).optional(),
   companionGrant: z
     .object({

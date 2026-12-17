@@ -38,7 +38,20 @@ export const CONSOLE_TRAIT_TAG = {
   WaterBreathing: 'trait:water_breathing',
   Telepathy: 'trait:telepathy',
   Immovable: 'trait:immovable',
-  ImmovableBare: 'immovable'
+  ImmovableBare: 'immovable',
+  EatAnyOrganicMatter: 'trait:eat_any_organic_matter'
+} as const;
+
+/** Settlement context tags emitted by `environment_tags.ts` (Gap 33). */
+export const CONSOLE_SETTLEMENT_TAG = {
+  InSettlement: 'context:in_settlement'
+} as const;
+
+/** Prefixes for settlement semantic tags (`settlement:category:<id>`, etc.). */
+export const CONSOLE_SETTLEMENT_TAG_PREFIX = {
+  Category: 'settlement:category:',
+  MinCategory: 'settlement:min_category:',
+  SizeRank: 'settlement:size_rank:'
 } as const;
 
 /** Union of canonical Tier 1 biological/physical trait tags. */
@@ -163,7 +176,8 @@ export const CONSOLE_ENVIRONMENT_TAG_PREFIX = {
 
 /** Canonical vessel location context semantic tags. */
 export const CONSOLE_VESSEL_TAG = {
-  AboardVessel: 'context:aboard_vessel'
+  AboardVessel: 'context:aboard_vessel',
+  Maritime: 'context:maritime'
 } as const;
 
 /** Canonical depth thresholds (in inches) projected as `surface:<material>:min_<n>in` semantic tags. */

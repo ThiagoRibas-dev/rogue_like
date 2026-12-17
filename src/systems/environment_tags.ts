@@ -5,13 +5,21 @@
 
 import {
   CONSOLE_ENVIRONMENT_TAG_PREFIX,
+  CONSOLE_SETTLEMENT_TAG,
+  CONSOLE_SETTLEMENT_TAG_PREFIX,
   CONSOLE_VESSEL_TAG,
   SURFACE_DEPTH_THRESHOLDS_INCHES
 } from '../constants/protocol_keys.constants.ts';
+import { resolveAreaSettlementCategory } from './macro/settlement_registry.ts';
 import { getComponent } from '../core/ecs/ecs_core.ts';
 import { getTileDefAt } from '../map/map_accessor.ts';
 import type { SurfaceLayerConfig, VesselContextConfig } from '../types/campaign/world.ts';
-import { ComponentType, type PositionComponent, type TagsComponent } from '../types/components.types.ts';
+import {
+  ComponentType,
+  type PositionComponent,
+  type StatusEffectsComponent,
+  type TagsComponent
+} from '../types/components.types.ts';
 import type { EntityId, GameState } from '../types/game-state.types.ts';
 
 /**
@@ -87,6 +95,9 @@ export function projectVesselContextTags(vesselContext: VesselContextConfig | un
   if (!vesselContext || vesselContext.aboardVessel !== true) return [];
 
   const tags = new Set<string>([CONSOLE_VESSEL_TAG.AboardVessel]);
+  if (vesselContext.maritimeContext === true) {
+    tags.add(CONSOLE_VESSEL_TAG.Maritime);
+  }
   const vesselType = vesselContext.vesselType?.trim().toLowerCase();
   if (vesselType && vesselType.length > 0) {
     tags.add(`${CONSOLE_ENVIRONMENT_TAG_PREFIX.VesselType}${vesselType}`);
@@ -100,7 +111,34 @@ export function projectVesselContextTags(vesselContext: VesselContextConfig | un
 }
 
 /**
- * Projects all Tier 1 terrain surface-layer and vessel-context semantic tags for an entity at its current position.
+ * Projects settlement size semantic tags (`context:in_settlement`, `settlement:category:<id>`,
+ * `settlement:min_category:<id>`, `settlement:size_rank:<n>`) for `areaId` (`Gap 33`).
+ * Returns `[]` for wilderness or unbound areas.
+ */
+export function projectSettlementContextTags(
+  state: Readonly<GameState>,
+  areaId: string = state.currentAreaId
+): ReadonlyArray<string> {
+  const resolved = resolveAreaSettlementCategory(state, areaId);
+  if (!resolved) return [];
+
+  const tags = new Set<string>([
+    CONSOLE_SETTLEMENT_TAG.InSettlement,
+    `${CONSOLE_SETTLEMENT_TAG_PREFIX.Category}${resolved.category.id}`,
+    `${CONSOLE_SETTLEMENT_TAG_PREFIX.SizeRank}${resolved.category.sizeRank ?? resolved.orderedIndex}`
+  ]);
+  for (let i = 0; i <= resolved.orderedIndex; i++) {
+    const tier = resolved.orderedCategories[i];
+    if (tier) {
+      tags.add(`${CONSOLE_SETTLEMENT_TAG_PREFIX.MinCategory}${tier.id}`);
+    }
+  }
+  return Array.from(tags);
+}
+
+/**
+ * Projects all Tier 1 terrain surface-layer, vessel-context, and settlement-context semantic tags
+ * for an entity at its current position.
  *
  * @param state Current readonly `GameState`.
  * @param entityId Subject actor entity ID.
@@ -112,9 +150,9 @@ export function projectActorEnvironmentContextTags(
 ): ReadonlyArray<string> {
   const surfaceTags = projectSurfaceLayerTags(resolveActorSurfaceLayerContext(state, entityId));
   const vesselTags = projectVesselContextTags(resolveAreaVesselContext(state));
-  if (surfaceTags.length === 0) return vesselTags;
-  if (vesselTags.length === 0) return surfaceTags;
-  return Array.from(new Set([...surfaceTags, ...vesselTags]));
+  const settlementTags = projectSettlementContextTags(state);
+  if (surfaceTags.length === 0 && vesselTags.length === 0 && settlementTags.length === 0) return [];
+  return Array.from(new Set([...surfaceTags, ...vesselTags, ...settlementTags]));
 }
 
 /**
@@ -126,9 +164,10 @@ export function projectActorEnvironmentContextTags(
  */
 export function collectConsoleActorSemanticTags(state: Readonly<GameState>, entityId: EntityId): ReadonlyArray<string> {
   const tagsComp = getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined;
+  const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  const statusGrantedTags = (statusComp?.activeEffects ?? []).flatMap((eff) => eff.grantedTags ?? []);
   const baseTags = tagsComp?.tags ?? [];
   const envTags = projectActorEnvironmentContextTags(state, entityId);
-  if (envTags.length === 0) return [...baseTags];
-  if (baseTags.length === 0) return envTags;
-  return Array.from(new Set([...baseTags, ...envTags]));
+  if (baseTags.length === 0 && statusGrantedTags.length === 0 && envTags.length === 0) return [];
+  return Array.from(new Set([...baseTags, ...statusGrantedTags, ...envTags]));
 }

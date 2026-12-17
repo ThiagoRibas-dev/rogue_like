@@ -327,7 +327,7 @@ describe('Milestone 167: D&D 3.5e Mechanics, Modifier Targets, Magic Item Spells
     const sys = getDnD35SystemContent(sharedCampaign)!;
 
     const emptySpells = Object.values(sys.spells).filter(
-      (s) => s.effectUnits.length === 0 && !s.effectBundle && !s.damageDice
+      (s) => s.effectUnits.length === 0 && !s.effectBundle && !s.damageDice && !s.wishDescriptor && !s.effectLifecycle
     );
     expect(emptySpells.map((s) => s.id)).toEqual([]);
 

@@ -72,7 +72,17 @@
         "id": "trapfinding",
         "name": "Trapfinding",
         "category": "ex",
-        "description": "Use the Search skill to locate traps with DC > 20 and Disable Device to disarm magic traps."
+        "description": "Use the Search skill to locate traps with DC > 20 and Disable Device to disarm magic traps.",
+        "grantedTags": [
+          "trait:trapfinding"
+        ],
+        "ruleOverrides": [
+          {
+            "id": "rogue_trapfinding",
+            "ruleKey": "trapfinding",
+            "value": true
+          }
+        ]
       },
       "evasion": {
         "id": "evasion",
@@ -97,6 +107,7 @@
         "id": "rogue_special_ability_1",
         "name": "Rogue Special Ability",
         "category": "ex",
+        "grantsChoiceKind": "special_ability",
         "description": "Select from Crippling Strike (2 STR damage), Defensive Roll, Improved Evasion, Opportunist, Skill Mastery, or Slippery Mind.",
         "bonusFeatPool": [
           "crippling_strike",
@@ -111,6 +122,7 @@
         "id": "rogue_special_ability_2",
         "name": "Rogue Special Ability",
         "category": "ex",
+        "grantsChoiceKind": "special_ability",
         "description": "Select from Crippling Strike (2 STR damage), Defensive Roll, Improved Evasion, Opportunist, Skill Mastery, or Slippery Mind.",
         "bonusFeatPool": [
           "crippling_strike",
@@ -125,6 +137,7 @@
         "id": "rogue_special_ability_3",
         "name": "Rogue Special Ability",
         "category": "ex",
+        "grantsChoiceKind": "special_ability",
         "description": "Select from Crippling Strike (2 STR damage), Defensive Roll, Improved Evasion, Opportunist, Skill Mastery, or Slippery Mind.",
         "bonusFeatPool": [
           "crippling_strike",
@@ -139,6 +152,7 @@
         "id": "rogue_special_ability_4",
         "name": "Rogue Special Ability",
         "category": "ex",
+        "grantsChoiceKind": "special_ability",
         "description": "Select from Crippling Strike (2 STR damage), Defensive Roll, Improved Evasion, Opportunist, Skill Mastery, or Slippery Mind.",
         "bonusFeatPool": [
           "crippling_strike",
@@ -153,37 +167,93 @@
         "id": "crippling_strike",
         "name": "Crippling Strike",
         "category": "ex",
-        "description": "Sneak attacks also deal 2 points of Strength damage to the target."
+        "description": "Sneak attacks also deal 2 points of Strength damage to the target.",
+        "grantedTags": [
+          "feature:crippling_strike"
+        ],
+        "sneakAttackRiders": [
+          {
+            "id": "crippling_strike",
+            "name": "Crippling Strike",
+            "sacrificedSneakDice": 0,
+            "abilityDamageStat": "str",
+            "abilityDamageAmount": 2,
+            "appliesToSneakImmuneWithTag": "trait:savvy_rogue_crippling"
+          }
+        ]
       },
       "defensive_roll": {
         "id": "defensive_roll",
         "name": "Defensive Roll",
         "category": "ex",
-        "description": "Roll with a potentially lethal blow to take half damage on a successful Reflex save."
+        "description": "Roll with a potentially lethal blow to take half damage on a successful Reflex save.",
+        "grantedTags": [
+          "feature:defensive_roll"
+        ],
+        "resourcePool": {
+          "poolId": "defensive_roll",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h"
+        },
+        "ruleOverrides": [
+          {
+            "id": "rogue_defensive_roll_interception",
+            "ruleKey": "defensive_roll_interception",
+            "value": true
+          }
+        ]
       },
       "improved_evasion": {
         "id": "improved_evasion",
         "name": "Improved Evasion",
         "category": "ex",
-        "description": "Take no damage on a successful Reflex save and only half damage on a failed save."
+        "description": "Take no damage on a successful Reflex save and only half damage on a failed save.",
+        "grantedTags": [
+          "feature:improved_evasion",
+          "trait:improved_evasion"
+        ]
       },
       "opportunist": {
         "id": "opportunist",
         "name": "Opportunist",
         "category": "ex",
-        "description": "Make an attack of opportunity against an opponent who has just been struck in melee by an ally."
+        "description": "Make an attack of opportunity against an opponent who has just been struck in melee by an ally.",
+        "grantedTags": [
+          "feature:opportunist"
+        ],
+        "ruleOverrides": [
+          {
+            "id": "rogue_opportunist_aoo",
+            "ruleKey": "opportunist_aoo_on_ally_hit",
+            "value": true
+          }
+        ]
       },
       "skill_mastery": {
         "id": "skill_mastery",
         "name": "Skill Mastery",
         "category": "ex",
-        "description": "Take 10 on chosen skills even under stress and adverse conditions."
+        "description": "Take 10 on chosen skills even under stress and adverse conditions.",
+        "grantedTags": [
+          "feature:skill_mastery"
+        ],
+        "ruleOverrides": [
+          {
+            "id": "rogue_skill_mastery_take10",
+            "ruleKey": "allow_take10_under_stress",
+            "value": true
+          }
+        ]
       },
       "slippery_mind": {
         "id": "slippery_mind",
         "name": "Slippery Mind",
         "category": "ex",
-        "description": "Gain a second saving throw on the following round against enchantment spells and effects."
+        "description": "Gain a second saving throw on the following round against enchantment spells and effects.",
+        "grantedTags": [
+          "feature:slippery_mind",
+          "trait:slippery_mind"
+        ]
       },
       "penetrating_strike": {
         "id": "penetrating_strike",

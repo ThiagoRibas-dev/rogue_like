@@ -1,0 +1,48 @@
+{
+  "shock_trooper": {
+    "id": "shock_trooper",
+    "name": "Shock Trooper",
+    "sourceOrigin": "non_srd",
+    "description": "Tactical feat granting Directed Bull Rush, Domino Rush, and Heedless Charge (redirect at least 5 points of Power Attack penalty from attack rolls to AC on a charge) (Complete Warrior p. 112).",
+    "featCategory": "tactical",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 6
+        },
+        {
+          "type": "has_feat",
+          "featId": "power_attack"
+        },
+        {
+          "type": "has_feat",
+          "featId": "improved_bull_rush"
+        }
+      ]
+    },
+    "tacticalOptions": [
+      {
+        "optionId": "heedless_charge",
+        "name": "Heedless Charge",
+        "kind": "dial_penalty_redirect",
+        "sourceDialId": "power_attack",
+        "redirectPenaltyFrom": "attack",
+        "redirectPenaltyTo": "ac",
+        "minDialPoints": 5,
+        "requiredCondition": {
+          "selfTagsAny": [
+            "stance:charge"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "tactical",
+      "combat",
+      "fighter_bonus"
+    ]
+  }
+}

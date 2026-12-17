@@ -120,6 +120,51 @@
         "description": "Hang alongside your mount for cover while still attacking and casting spells without penalty.",
         "onSuccessModifiers": [],
         "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "unseat_opponent",
+        "name": "Unseat Opponent",
+        "actionCost": "standard",
+        "dc": 10,
+        "description": "Knock an opposing rider out of their saddle (DC 10 + target's Ride bonus).",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "swim_while_mounted_calm",
+        "name": "Swim While Mounted (Calm)",
+        "actionCost": "move",
+        "dc": 10,
+        "description": "Control your mount while swimming in calm water (fail = half swim speed, -5 Swim; fail by 5+ = unsaddled).",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "swim_while_mounted_rough",
+        "name": "Swim While Mounted (Rough/Underwater)",
+        "actionCost": "move",
+        "dc": 15,
+        "description": "Control your mount while swimming in rough water (fail = half swim speed, -5 Swim; fail by 5+ = unsaddled).",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "swim_while_mounted_stormy",
+        "name": "Swim While Mounted (Stormy)",
+        "actionCost": "move",
+        "dc": 20,
+        "description": "Control your mount while swimming in stormy water (fail = half swim speed, -5 Swim; fail by 5+ = unsaddled).",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
+      },
+      {
+        "actionId": "enter_water_on_land_mount",
+        "name": "Enter Water on Land Mount",
+        "actionCost": "move",
+        "dc": 15,
+        "description": "Coax a land mount into deep water (fail = mount refuses; fail by 5+ = mount balks and throws rider).",
+        "onSuccessModifiers": [],
+        "onSuccessRuleOverrides": []
       }
     ],
     "rankThresholdModifiers": []

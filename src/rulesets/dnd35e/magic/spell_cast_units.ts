@@ -40,6 +40,8 @@ import { enforceSummonControlBudget, type SummonControlLinkMeta } from '../compa
 import { executeDnD35ePlanarTransit } from './planar_transit_resolver.ts';
 import { resolveEffectiveResistanceAgainstEffect } from './resistance_resolver.ts';
 import { resolveDnD35eCorpseCommuneUnit, resolveDnD35eResurrectionUnit } from './resurrection_resolver.ts';
+import { applyTaintDelta } from './taint.ts';
+import { detectActorTaintAura } from './taint_summary.ts';
 import { DND35E_IMMUNITY_KEY, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { collectActiveClassAndDomainRuleOverrides, collectActiveFeatRuleOverrides } from '../level_ledger.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
@@ -692,6 +694,34 @@ export function applySpecialSpellUnit(params: {
         spell,
         unit
       });
+    }
+
+    case 'modify_taint': {
+      if (unit.mode === 'detect') {
+        const auras = detectActorTaintAura(runningState, casterId, unit.rangeFt);
+        const summary =
+          auras.length === 0
+            ? `${spell.name}: No tainted auras detected within ${unit.rangeFt} ft.`
+            : `${spell.name}: Detected ${auras.map((a) => `${a.name} (C:${a.corruption}/D:${a.depravity}, ${a.maxSeverity})`).join(', ')}.`;
+        return addMessage(runningState, summary, MessageLogCategory.System);
+      }
+      if (unit.mode === 'inflict' && saved) {
+        return addMessage(runningState, `${spell.name}: Target resisted taint.`, MessageLogCategory.System);
+      }
+      const delta =
+        unit.mode === 'dispel'
+          ? -(unit.removeDice
+              ? Math.max(1, evaluateDiceExpression(unit.removeDice).total)
+              : Math.max(1, Math.abs(unit.delta ?? 1)))
+          : (unit.delta ?? 1);
+      const targetDnd = getDnD35EntityData(runningState, targetId);
+      const res = applyTaintDelta(runningState, targetId, {
+        axis: unit.axis,
+        delta,
+        reasonLabel: spell.name,
+        explicitDndData: targetDnd
+      });
+      return res.state;
     }
 
     default:

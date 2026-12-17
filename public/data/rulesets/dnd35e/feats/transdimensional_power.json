@@ -1,0 +1,15 @@
+{
+  "transdimensional_power": {
+    "id": "transdimensional_power",
+    "name": "Transdimensional Power",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metapsionic",
+    "description": "Expend your psionic focus and pay +2 PP so your power affects incorporeal, ethereal, and plane-shifted creatures at full effect.",
+    "isFighterBonusFeat": false,
+    "metapsionicDescriptor": {
+      "ppFee": 2,
+      "focusCost": 1,
+      "transdimensionalBypass": true
+    }
+  }
+}

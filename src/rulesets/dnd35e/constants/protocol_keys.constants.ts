@@ -105,7 +105,8 @@ export const DND35E_TAG_PREFIX = {
   AgeCategoryRank: 'age_category_rank:',
   SourceSpell: 'spell:',
   SourceItem: 'item:',
-  SourceStatus: 'status:'
+  SourceStatus: 'status:',
+  Immune: 'immune:'
 } as const;
 
 /** Canonical D&D 3.5e equipped armor weight category semantic tags. */
@@ -157,6 +158,11 @@ export type DnD35SubtypeTag = (typeof DND35E_SUBTYPE_TAG)[keyof typeof DND35E_SU
 
 /** Canonical D&D 3.5e engine-evaluated class feature semantic tags (`feature:*`). */
 export const DND35E_FEATURE_TAG = {
+  Prefix: 'feature:',
+  ClassSelectionPrefix: 'class_selection:',
+  FreeSkillUsePrefix: 'free_skill:',
+  OpportunistUseKey: 'opportunist',
+  OpportunistActionTag: 'action:opportunist_aoo',
   PoisonUse: 'feature:poison_use',
   Evasion: 'feature:evasion',
   ImprovedEvasion: 'feature:improved_evasion',
@@ -166,7 +172,8 @@ export const DND35E_FEATURE_TAG = {
   ChargingSmite: 'feature:charging_smite',
   PenetratingStrike: 'feature:penetrating_strike',
   DistractingAttack: 'feature:distracting_attack',
-  SneakAttackPrefix: 'feature:sneak_attack_'
+  SneakAttackPrefix: 'feature:sneak_attack_',
+  FavoredEnemy: 'feature:favored_enemy'
 } as const;
 
 /** Union of canonical D&D 3.5e class feature tags. */
@@ -185,6 +192,29 @@ export const DND35E_STATUS_TAG = {
 export type DnD35StatusTag = (typeof DND35E_STATUS_TAG)[keyof typeof DND35E_STATUS_TAG];
 
 /** Canonical D&D 3.5e alignment axis semantic tags. */
+/** Canonical `proficiency:*` semantic tags granted by proficiency feats/classes (legacy aliases kept for old saves). */
+export const DND35E_PROFICIENCY_TAG = {
+  Prefix: 'proficiency:',
+  WeaponPrefix: 'proficiency:weapon:',
+  Simple: 'proficiency:simple',
+  Martial: 'proficiency:martial',
+  Exotic: 'proficiency:exotic',
+  WeaponSimple: 'proficiency:weapon:simple',
+  WeaponMartial: 'proficiency:weapon:martial',
+  WeaponExotic: 'proficiency:weapon:exotic',
+  ArmorLight: 'proficiency:armor:light',
+  ArmorMedium: 'proficiency:armor:medium',
+  ArmorHeavy: 'proficiency:armor:heavy',
+  LegacyArmorLight: 'proficiency:armor_light',
+  LegacyArmorMedium: 'proficiency:armor_medium',
+  LegacyArmorHeavy: 'proficiency:armor_heavy',
+  ShieldAny: 'proficiency:shield:any',
+  ShieldTower: 'proficiency:shield:tower',
+  LegacyShield: 'proficiency:shield',
+  LegacyShields: 'proficiency:shields',
+  LegacyTowerShield: 'proficiency:tower_shield'
+} as const;
+
 export const DND35E_ALIGNMENT_TAG = {
   Lawful: 'alignment:lawful',
   Chaotic: 'alignment:chaotic',
@@ -298,7 +328,16 @@ export const DND35E_TRAIT_TAG = {
   Tongues: 'trait:tongues',
   Track: 'trait:track',
   TrueSeeing: 'trait:true_seeing',
-  WalkOnAir: 'trait:walk_on_air'
+  WalkOnAir: 'trait:walk_on_air',
+  UnarmedStrikeArmed: 'trait:unarmed_strike_armed',
+  PoisonUse: 'trait:poison_use',
+  Trapfinding: 'trait:trapfinding',
+  ImprovedEvasion: 'trait:improved_evasion',
+  SlipperyMind: 'trait:slippery_mind',
+  EatAnyOrganicMatter: 'trait:eat_any_organic_matter',
+  SavvyRogueCrippling: 'trait:savvy_rogue_crippling',
+  TaintImmunity: 'trait:taint_immunity',
+  TaintUseChaThresholds: 'trait:taint_use_cha_thresholds'
 } as const;
 
 /** Union of canonical engine-evaluated D&D 3.5e mechanical trait tags. */
@@ -381,7 +420,22 @@ export const DND35E_RULE_KEY = {
   WandExtraChargeClBonus: 'wand_extra_charge_cl_bonus',
   ResidualMagicClCarry: 'residual_magic_cl_carry',
   QuickenedPlanarTransit: 'quickened_planar_transit',
-  DenyHealingSubschool: 'deny_healing_subschool'
+  DenyHealingSubschool: 'deny_healing_subschool',
+  BonusAooFromDex: 'bonus_aoo_from_dex',
+  AooWhileFlatFooted: 'aoo_while_flat_footed',
+  UnarmedStrikeArmed: 'unarmed_strike_armed',
+  CounterspellSameSchoolHigherLevel: 'counterspell_same_school_higher_level',
+  SpontaneousMetamagicNoTimeIncrease: 'spontaneous_metamagic_no_time_increase',
+  SafePoisonApplication: 'safe_poison_application',
+  Trapfinding: 'trapfinding',
+  AllowTake10UnderStress: 'allow_take10_under_stress',
+  DefensiveRollInterception: 'defensive_roll_interception',
+  OpportunityStrikeOnAllyHit: 'opportunist_aoo_on_ally_hit',
+  WeaponDamageAbilityDex: 'weapon_damage_ability_dex',
+  TaintImmunity: 'taint_immunity',
+  TaintUseChaThresholds: 'taint_use_cha_thresholds',
+  TwoBladedMindBlade: 'two_bladed_mind_blade',
+  AllowTake10ManifesterLevelCheck: 'allow_take10_manifester_level_check'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -409,12 +463,47 @@ export const DND35E_INCARNUM_KEY = {
   EssentiaPoolId: 'essentia',
   OverlayPrefixChakra: 'chakra:',
   EffectPrefixSoulmeld: 'soulmeld:',
-  VerbSoulmeldTeleport: 'soulmeld_teleport'
+  VerbSoulmeldTeleport: 'soulmeld_teleport',
+  FeatReceptaclePrefix: 'feat:',
+  ClassReceptaclePrefix: 'class:',
+  EssentiaCapacityStat: 'essentia_capacity',
+  MindBladeReceptacleId: 'class:mind_blade',
+  MindBladeWeaponTag: 'weapon:mind_blade',
+  PsychicStrikeStatusId: 'psychic_strike_charged'
+} as const;
+
+/** Canonical D&D 3.5e Taint (Heroes of Horror) semantic tags (`Gap 10`). */
+export const DND35E_TAINT_TAG = {
+  Tainted: 'tainted',
+  CorruptionPrefix: 'taint:corruption:',
+  DepravityPrefix: 'taint:depravity:',
+  SeverityNone: 'none',
+  SeverityMild: 'mild',
+  SeverityModerate: 'moderate',
+  SeveritySevere: 'severe',
+  Immune: DND35E_TRAIT_TAG.TaintImmunity,
+  UseChaThresholds: DND35E_TRAIT_TAG.TaintUseChaThresholds
+} as const;
+
+/** Canonical D&D 3.5e Spellthief Steal Arcana status/tag constants (`Gap 13`). */
+export const DND35E_STEAL_ARCANA_TAG = {
+  HasStolenSpell: 'arcana:has_stolen_spell',
+  HasStolenPower: 'arcana:has_stolen_power',
+  HasStolenEffect: 'arcana:has_stolen_effect',
+  HasStolenEnergyRes: 'arcana:has_stolen_energy_resistance'
+} as const;
+
+/** Canonical D&D 3.5e Ritual & Sanctified Relic protocol keys (`Gap 14`). */
+export const DND35E_RITUAL_TAG = {
+  BloodBondPrefix: 'ritual:blood_bond:',
+  BloodBondVengeanceStatusId: 'ritual_blood_bond_vengeance',
+  SanctifiedRelicPrefix: 'relic:deity:'
 } as const;
 
 /** Canonical D&D 3.5e XPH Psionics & Psi-Like Ability constants. */
 export const DND35E_PSIONICS_KEY = {
   PowerPointsPoolId: 'power_points',
+  ManifesterLevelPoolId: 'manifester_level',
   EffectPrefixPsionic: 'psionic:',
   EffectPrefixPla: 'pla:',
   PsiLikeAbilityPoolPrefix: 'pla:',
@@ -426,7 +515,14 @@ export const DND35E_PSIONICS_KEY = {
   PoolTagPsiLikeAbility: 'psi_like_ability',
   ReactivePrStatusPrefix: 'reactive_pr:',
   ReactiveSrStatusPrefix: 'reactive_sr:',
-  HalfMagicPsionicDamageStatusId: 'half_magic_psionic_damage'
+  HalfMagicPsionicDamageStatusId: 'half_magic_psionic_damage',
+  PsionicFocusPoolId: 'psionic_focus',
+  PsionicFocusMaxStat: 'psionic_focus_max',
+  PsionicFocusStatusId: 'psionically_focused',
+  TagPsionicallyFocused: 'status:psionically_focused',
+  InboundPpSurchargeStat: 'inbound_psionic_pp_surcharge',
+  MetapsionicTagTransdimensional: 'metapsionic:transdimensional',
+  EffectMetaDelimiter: '|meta='
 } as const;
 
 /** Canonical D&D 3.5e Spell-Like Ability (SLA) pool & action constants (`Wave 221B`). */
@@ -479,7 +575,9 @@ export const DND35E_TRANSIT_LOCK_TAG = {
   BlockedPrefix: 'transit_blocked:',
   PlanarPhaseEthereal: 'planar_phase:ethereal',
   PlanarPhaseBlinking: 'planar_phase:blinking',
-  PlanarPhaseAstral: 'planar_phase:astral'
+  PlanarPhaseAstral: 'planar_phase:astral',
+  PlanarPhaseDream: 'planar_phase:dream',
+  PlanarPhaseDemiplane: 'planar_phase:demiplane'
 } as const;
 
 /** Canonical D&D 3.5e energy resistance/immunity bypass tags (e.g. *Searing Spell*) (`B3.5`). */
@@ -500,7 +598,124 @@ export const DND35E_RELATION_TAG = {
   WearsCasterHolySymbol: 'relation:wears_caster_holy_symbol'
 } as const;
 
-/** Union of canonical D&D 3.5e declarative rule keys. */
+/** Canonical D&D 3.5e hazard/attack delivery-vector tags (`vector:*`) (`Gap 8`). */
+export const DND35E_VECTOR_TAG = {
+  Ingested: 'vector:ingested',
+  Inhaled: 'vector:inhaled',
+  Injury: 'vector:injury',
+  Contact: 'vector:contact'
+} as const;
+
+/** Canonical D&D 3.5e martial stance & preferred-discipline tags (`Gap 9`). */
+export const DND35E_MARTIAL_STANCE_TAG = {
+  Active: 'martial_stance:active',
+  DisciplinePrefix: 'martial_stance:discipline:',
+  WieldingDisciplinePrefix: 'wielding:discipline_weapon:',
+  StanceGroupId: 'martial_stance'
+} as const;
+
+/** Canonical D&D 3.5e sensory range & scent-modifier StatModifier target keys (`Gap 5`). */
+export const DND35E_SENSE_STAT_KEY = {
+  Darkvision: 'sense_range:darkvision',
+  Blindsense: 'sense_range:blindsense',
+  Blindsight: 'sense_range:blindsight',
+  Tremorsense: 'sense_range:tremorsense',
+  Scent: 'sense_range:scent',
+  IncomingScentDelta: 'incoming_scent_range_delta',
+  IncomingScentMultiplier: 'incoming_scent_range_multiplier'
+} as const;
+
+/** Canonical prefix for `StatModifier.targetStat` energy resistance targets (`energy_resistance:<element>`). */
+export const DND35E_ENERGY_RESISTANCE_STAT_PREFIX = 'energy_resistance:';
+
+/** Canonical D&D 3.5e Aura & Substance Detection keys (`Gap 23`). */
+export const DND35E_DETECT_KEY = {
+  SenseDetectMagic: 'senses:detect_magic',
+  RuleDetectMagicActive: 'detect_magic_active',
+  VerbDetectAuras: 'detect_auras',
+  SubstanceTagPrefix: 'substance:',
+  ConcentrationRoundKey: 'aura_detect_round'
+} as const;
+
+/** Canonical D&D 3.5e Effect Lifecycle & Planar Transit keys (`Gaps 25-26`). */
+export const DND35E_LIFECYCLE_KEY = {
+  TagPermanentEffect: 'effect:permanent',
+  TagDismissibleEffect: 'effect:dismissible',
+  PhaseDream: 'dream',
+  PhaseDemiplane: 'demiplane',
+  VerbDismissEffect: 'dismiss_effect'
+} as const;
+
+/** Canonical D&D 3.5e Pact Magic & Vestige Binding keys (`Gap 28`). */
+export const DND35E_PACT_KEY = {
+  EblPoolId: 'effective_binder_level',
+  PactCooldownStat: 'vestige_cooldown_rounds',
+  PactBindingCheckStat: 'pact_binding_check',
+  SuppressSignRule: 'suppress_vestige_sign',
+  IgnoreSpecialRequirementsRule: 'ignore_vestige_special_requirements',
+  TagBoundVestige: 'pact:bound_vestige',
+  TagPoorPactPrefix: 'pact:poor_pact:',
+  SourcePathPrefix: 'pact:vestige:',
+  CompanionCastPrefix: 'pact_vestige:',
+  AugmentationSourcePrefix: 'pact:augmentation:',
+  VerbBindVestige: 'bind_vestige',
+  VerbSuppressSign: 'suppress_vestige_sign',
+  VerbUseVestigeAbility: 'use_vestige_ability',
+  VerbDisobeyVestige: 'disobey_vestige'
+} as const;
+
+/** Canonical D&D 3.5e `StatModifier.targetStat`, spatial field, component, and condition IDs (`Wave 221C`). */
+export const DND35E_STAT_TARGET = {
+  SkillConcentration: 'skill:concentration',
+  SkillAll: 'skill_all',
+  SkillCheck: 'skill_check',
+  SaveAll: 'save_all',
+  MaxHp: 'max_hp',
+  DrAmount: 'dr_amount',
+  Attack: 'attack',
+  Damage: 'damage',
+  Ac: 'ac',
+  Initiative: 'initiative'
+} as const;
+
+/** Canonical D&D 3.5e spatial suppression field tags (`FieldComponent.fieldId` / effect IDs). */
+export const DND35E_FIELD_TAG = {
+  Silence: 'field_silence'
+} as const;
+
+/** Canonical D&D 3.5e spell/utterance/ritual component tags. */
+export const DND35E_COMPONENT_TAG = {
+  Verbal: 'component:verbal',
+  Somatic: 'component:somatic'
+} as const;
+
+/** Canonical D&D 3.5e condition IDs referenced across lifecycle/psionics resolvers. */
+export const DND35E_CONDITION_ID = {
+  Unconscious: 'unconscious',
+  Asleep: 'asleep'
+} as const;
+
+/** Canonical D&D 3.5e Shadow Magic & Mysteries keys (`Gap 29`, Tome of Magic RAW). */
+export const DND35E_SHADOW_MAGIC_KEY = {
+  TagShadowcaster: 'magic:shadowcaster',
+  TagFundamentalPrefix: 'shadow:fundamental:',
+  TagMysteryPrefix: 'shadow:mystery:',
+  PoolPrefix: 'shadow_mystery:',
+  SourcePathPrefix: 'shadow:mystery:',
+  VerbCastMystery: 'cast_shadow_mystery'
+} as const;
+
+/** Canonical D&D 3.5e Truename Magic & Utterances keys (`Gap 30`). */
+export const DND35E_TRUENAME_KEY = {
+  SkillTruespeak: 'truespeak',
+  TagTruenamer: 'magic:truenamer',
+  UtteranceStatusPrefix: 'truename:utterance:',
+  SourcePathPrefix: 'truename:utterance:',
+  LawOfSequenceBlockReason: 'law_of_sequence_active',
+  VerbReciteUtterance: 'recite_truename_utterance'
+} as const;
+
+/** Union of canonical D&D 3.5e rule keys. */
 export type DnD35RuleKey = (typeof DND35E_RULE_KEY)[keyof typeof DND35E_RULE_KEY];
 
 /** Canonical D&D 3.5e immunity keys checked across rest, combat, and condition resolvers. */

@@ -180,21 +180,34 @@ export function resolveCumulativeDomainsAndDevotionTrades(
 ): {
   readonly baseDomains: ReadonlyArray<string>;
   readonly effectiveDomains: ReadonlyArray<string>;
+  readonly domainGrantSources: Readonly<Record<string, string>>;
   readonly effectiveTradedPowers: ReadonlyArray<string>;
   readonly devotionTrades: ReadonlyArray<{ readonly domainId: string; readonly devotionFeatId: string }>;
   readonly resolvedSpontaneousDomainId: string | undefined;
 } {
   const baseDomains = currentData.baseDomains ?? currentData.domains ?? [];
   const domainSet = new Set<string>(baseDomains);
+  const domainGrantSources: Record<string, string> = { ...(currentData.domainGrantSources ?? {}) };
   const tradedPowerSet = new Set<string>(
     currentData.baseDomains === undefined ? (currentData.tradedDomainPowers ?? []) : []
   );
   const devotionTrades: Array<{ readonly domainId: string; readonly devotionFeatId: string }> = [];
   for (const rec of levelHistory) {
-    for (const dId of rec.addedDomains ?? []) domainSet.add(dId);
+    for (const dId of rec.addedDomains ?? []) {
+      domainSet.add(dId);
+      domainGrantSources[dId] = rec.domainGrantSources?.[dId] ?? domainGrantSources[dId] ?? `class:${rec.classId}`;
+    }
+    if (rec.domainGrantSources) {
+      for (const [dId, owner] of Object.entries(rec.domainGrantSources)) {
+        if (domainSet.has(dId)) {
+          domainGrantSources[dId] = owner;
+        }
+      }
+    }
     for (const pId of rec.tradedDomainPowers ?? []) tradedPowerSet.add(pId);
     for (const trade of rec.tradedDomainsForDevotion ?? []) {
       domainSet.delete(trade.domainId);
+      delete domainGrantSources[trade.domainId];
       tradedPowerSet.delete(trade.domainId);
       if (!devotionTrades.some((t) => t.domainId === trade.domainId)) {
         devotionTrades.push(trade);
@@ -216,6 +229,7 @@ export function resolveCumulativeDomainsAndDevotionTrades(
         const prefId = detail.grantsBonusDomain.preferredDomainId;
         if (!domainSet.has(prefId) && !devotionTrades.some((t) => t.domainId === prefId)) {
           domainSet.add(prefId);
+          domainGrantSources[prefId] = domainGrantSources[prefId] ?? `class:${track.trackId}`;
         }
       }
       if (detail.spontaneousConversionFixedDomainId) {
@@ -227,13 +241,14 @@ export function resolveCumulativeDomainsAndDevotionTrades(
   return {
     baseDomains,
     effectiveDomains: Array.from(domainSet),
+    domainGrantSources,
     effectiveTradedPowers: Array.from(tradedPowerSet),
     devotionTrades,
     resolvedSpontaneousDomainId: fixedSpontaneousDomainId ?? currentData.spontaneousDomainId
   };
 }
 
-/** Resolves favored enemies, rogue special abilities, and legacy choice IDs from `levelHistory`. */
+/** Resolves favored enemies, class feature selections, and legacy choice IDs from `levelHistory`. */
 export function resolveChoiceSelectionsFromHistory(
   currentData: DnD35EntityData,
   levelHistory: ReadonlyArray<DnD35CharacterLevelRecord>
@@ -243,7 +258,9 @@ export function resolveChoiceSelectionsFromHistory(
   readonly familiarId: string | undefined;
   readonly animalCompanionId: string | undefined;
   readonly favoredEnemies: ReadonlyArray<{ readonly creatureType: string; readonly bonus: number }>;
+  readonly favoredEnemyGrantSources: Readonly<Record<string, string>>;
   readonly rogueSpecialAbilities: ReadonlyArray<string>;
+  readonly classFeatureSelections: ReadonlyArray<string>;
 } {
   const deityFavoredWeaponId =
     levelHistory.find((r) => r.deityFavoredWeaponId)?.deityFavoredWeaponId ?? currentData.deityFavoredWeaponId;
@@ -253,6 +270,7 @@ export function resolveChoiceSelectionsFromHistory(
     levelHistory.find((r) => r.animalCompanionId)?.animalCompanionId ?? currentData.animalCompanionId;
 
   const feMap = new Map<string, number>();
+  const favoredEnemyGrantSources: Record<string, string> = { ...(currentData.favoredEnemyGrantSources ?? {}) };
   const hasHistoryFavoredEnemies = levelHistory.some(
     (r) => r.favoredEnemyAdded !== undefined || r.favoredEnemyBoosted !== undefined
   );
@@ -262,18 +280,27 @@ export function resolveChoiceSelectionsFromHistory(
   for (const rec of levelHistory) {
     if (rec.favoredEnemyAdded) {
       feMap.set(rec.favoredEnemyAdded, Math.max(HISTORY_FAVORED_ENEMY_STEP, feMap.get(rec.favoredEnemyAdded) ?? 0));
+      favoredEnemyGrantSources[rec.favoredEnemyAdded] =
+        rec.favoredEnemyGrantSources?.[rec.favoredEnemyAdded] ??
+        favoredEnemyGrantSources[rec.favoredEnemyAdded] ??
+        `class:${rec.classId}`;
     }
     if (rec.favoredEnemyBoosted) {
       feMap.set(
         rec.favoredEnemyBoosted,
         (feMap.get(rec.favoredEnemyBoosted) ?? HISTORY_FAVORED_ENEMY_STEP) + HISTORY_FAVORED_ENEMY_STEP
       );
+      if (rec.favoredEnemyGrantSources?.[rec.favoredEnemyBoosted]) {
+        favoredEnemyGrantSources[rec.favoredEnemyBoosted] = rec.favoredEnemyGrantSources[rec.favoredEnemyBoosted]!;
+      }
     }
   }
   const favoredEnemies = Array.from(feMap.entries()).map(([creatureType, bonus]) => ({ creatureType, bonus }));
-  const rogueSpecialAbilities = Array.from(
+  const classFeatureSelections = Array.from(
     new Set([
+      ...(currentData.classFeatureSelections ?? []),
       ...(currentData.rogueSpecialAbilities ?? []),
+      ...levelHistory.flatMap((r) => r.classFeatureSelections ?? []),
       ...levelHistory.map((r) => r.rogueSpecialAbility).filter((a): a is string => Boolean(a))
     ])
   );
@@ -284,6 +311,8 @@ export function resolveChoiceSelectionsFromHistory(
     familiarId,
     animalCompanionId,
     favoredEnemies,
-    rogueSpecialAbilities
+    favoredEnemyGrantSources,
+    rogueSpecialAbilities: classFeatureSelections,
+    classFeatureSelections
   };
 }

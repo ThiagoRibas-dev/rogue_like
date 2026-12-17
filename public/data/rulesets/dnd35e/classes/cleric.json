@@ -17,6 +17,7 @@
       "spellcraft"
     ],
     "castingMode": "prepared",
+    "grantsDomainCount": 2,
     "castingTradition": "divine",
     "spellAcquisitionMode": "prayerbook_full_list",
     "castingKeyAbility": "wis",
@@ -64,12 +65,14 @@
         "id": "cleric_domains",
         "name": "Cleric Domains",
         "category": "ex",
+        "grantsChoiceKind": "domains",
         "description": "Choose two divine domains, gaining their granted powers, domain skill additions, and domain spell access."
       },
       "deity_domains": {
         "id": "deity_domains",
         "name": "Deity Domains (2)",
         "category": "su",
+        "grantsChoiceKind": "domains",
         "description": "Choose two deity domains, gaining their granted powers and +1 domain spell slot per spell level (1st-9th)."
       },
       "spontaneous_casting": {

@@ -38,6 +38,7 @@ export const SettlementCategoryDefinitionSchema = z.object({
   label: z.string().min(1),
   minAdultPopulation: z.number().int().nonnegative(),
   maxAdultPopulation: z.number().int().positive(),
+  sizeRank: z.number().int().nonnegative().optional(),
   nonAdultMultiplier: z.number().min(1).max(3).default(DEFAULT_NON_ADULT_MULTIPLIER),
   gpLimitInBaseUnits: z.number().int().nonnegative(),
   readyCashFormulaDivisor: z.number().positive().default(DEFAULT_READY_CASH_FORMULA_DIVISOR),

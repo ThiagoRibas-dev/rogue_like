@@ -27,6 +27,7 @@ import {
   repairRuinedItem,
   spikeDoorWithWedge
 } from '../../../systems/durability.system.ts';
+import { DND35E_RULE_KEY, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
   deployTacticalFloorHazardItem,
@@ -190,12 +191,16 @@ export function resolveDungeonSkillVerb(
 ): { state: GameState; success: boolean; events?: readonly GameEvent[] } | null {
   switch (intent.verb) {
     case 'search': {
-      const {
-        state: afterSkillState,
-        check,
-        dndData
-      } = resolveActorSkillCheckWithReactions(state, intent.entityId, 'search', DEFAULT_TRAP_SEARCH_DC);
-      const hasTrapfinding = (dndData.activeClassFeatures ?? []).includes('trapfinding');
+      const { state: afterSkillState, check } = resolveActorSkillCheckWithReactions(
+        state,
+        intent.entityId,
+        'search',
+        DEFAULT_TRAP_SEARCH_DC
+      );
+      const searchDag = evaluateDnD35eEntityDAG(afterSkillState, intent.entityId);
+      const hasTrapfinding =
+        (searchDag?.selfTags.includes(DND35E_TRAIT_TAG.Trapfinding) ?? false) ||
+        (searchDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.Trapfinding && r.value === true) ?? false);
 
       const centerPos: { readonly x: number; readonly y: number } | undefined =
         intent.target.type === 'tile'
@@ -329,11 +334,12 @@ export function resolveDungeonSkillVerb(
           : undefined;
       const trapDc = DEFAULT_TRAP_DISABLE_DC;
 
-      const {
-        state: afterSkillState,
-        check,
-        dndData
-      } = resolveActorSkillCheckWithReactions(state, intent.entityId, 'disable_device', trapDc);
+      const { state: afterSkillState, check } = resolveActorSkillCheckWithReactions(
+        state,
+        intent.entityId,
+        'disable_device',
+        trapDc
+      );
       if (!check.allowed) {
         return {
           state: addMessage(
@@ -345,7 +351,10 @@ export function resolveDungeonSkillVerb(
         };
       }
 
-      const hasTrapfinding = (dndData.activeClassFeatures ?? []).includes('trapfinding');
+      const disarmDag = evaluateDnD35eEntityDAG(afterSkillState, intent.entityId);
+      const hasTrapfinding =
+        (disarmDag?.selfTags.includes(DND35E_TRAIT_TAG.Trapfinding) ?? false) ||
+        (disarmDag?.ruleOverrides?.some((r) => r.ruleKey === DND35E_RULE_KEY.Trapfinding && r.value === true) ?? false);
       const isMagicTrap = trapComp?.triggerId.includes('magic') === true;
       const disarmOutcome = resolveDisableTrapCheck(check.totalRoll, trapDc, isMagicTrap, hasTrapfinding);
 

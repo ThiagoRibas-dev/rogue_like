@@ -186,6 +186,7 @@
         "category": "ex",
         "description": "Can make a full attack at the end of a charge.",
         "grantedTags": [
+          "trait:pounce",
           "trait:special_attack",
           "special_attack:pounce",
           "feature:pounce"

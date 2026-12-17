@@ -441,7 +441,9 @@ export function sanitizeDnD35eResurrectedActor(state: GameState, entityId: Entit
     (dndData.pendingSpellEchoes !== undefined && dndData.pendingSpellEchoes.length > 0) ||
     dndData.imbuedTouchSpell !== undefined ||
     dndData.planarPhase !== undefined ||
-    dndData.planarPhaseExpiresTurn !== undefined;
+    dndData.planarPhaseExpiresTurn !== undefined ||
+    dndData.planarCordAnchor !== undefined ||
+    dndData.pendingPlanarGestation !== undefined;
 
   if (!needsConditionUpdate && !needsNonlethalReset && !hasTransientSpellState) return state;
 
@@ -452,6 +454,8 @@ export function sanitizeDnD35eResurrectedActor(state: GameState, entityId: Entit
     imbuedTouchSpell: _clearedTouch,
     planarPhase: _clearedPlanarPhase,
     planarPhaseExpiresTurn: _clearedPlanarExpiry,
+    planarCordAnchor: _clearedCordAnchor,
+    pendingPlanarGestation: _clearedGestation,
     ...restDnd
   } = dndData;
 
