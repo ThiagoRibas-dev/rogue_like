@@ -244,7 +244,7 @@ export function buildFeatEffectModifiers(
     const instanceSuffix = featDef.repeatable?.mode === 'stacking' || occurrence > 1 ? `#${occurrence}` : '';
     const featRoot = `feat:${rawFeatId}${instanceSuffix}`;
 
-    if (featDef.modifiers.length > 0) {
+    if (featDef.modifiers.length > 0 && !featDef.effectBundle) {
       const topLevelResolved = resolveFeatEffectBundle({ ...featDef, effectBundle: undefined }, targetId);
       for (const mod of topLevelResolved.modifiers) {
         modifiers.push({

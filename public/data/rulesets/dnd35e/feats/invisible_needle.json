@@ -7,8 +7,9 @@
     "description": "As long as you have a force spell of 3rd level or higher available, hurl a needle of pure force as a standard action and gain +1 competence bonus to caster level for force spells (Complete Mage p. 44).",
     "isFighterBonusFeat": false,
     "prerequisites": {
-      "type": "min_caster_level",
-      "minCasterLevel": 5
+      "type": "min_spell_level",
+      "tradition": "any",
+      "minSpellLevel": 3
     },
     "modifiers": [
       {
@@ -42,12 +43,22 @@
         ],
         "poolAction": {
           "kind": "ranged_touch_ray",
-          "rangeFt": 30,
+          "rangeFt": 15,
+          "rangeFtPerReserveLevel": 5,
           "dicePerTwoHd": 1,
           "maxDice": 9,
           "dieSides": 4,
           "damageType": "force",
-          "targetTagsAll": []
+          "targetTagsAll": [],
+          "useRegularRangedAttack": true,
+          "minSpellLevel": 3,
+          "requiredReserveFormula": {
+            "kind": "highest_available_spell_level",
+            "minSpellLevel": 3,
+            "requiredDescriptors": [
+              "force"
+            ]
+          }
         }
       }
     }

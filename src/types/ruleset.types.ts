@@ -382,6 +382,14 @@ export interface RulesetContract {
   ): ReadonlyArray<{ readonly value: string; readonly color: string }>;
 
   /**
+   * Optional hook invoked when an actor enters combat/encounter start to hydrate combat budgets and roll initiative.
+   * @param state The current GameState.
+   * @param entityId The actor entering combat.
+   * @returns Updated GameState.
+   */
+  onCombatStart?(state: GameState, entityId: EntityId): GameState;
+
+  /**
    * Optional hook invoked at the start of an actor's turn (after status ticks and Console reaction resets).
    * @param state The current GameState.
    * @param entityId The actor whose turn is starting.

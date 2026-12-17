@@ -18,7 +18,7 @@
       "cha": -4
     },
     "darkvisionFt": 120,
-    "naturalArmorBonus": 4,
+    "naturalArmorBonus": 0,
     "rhdProgression": {
       "baseHdCount": 0,
       "tiers": []

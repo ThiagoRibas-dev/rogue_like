@@ -28,7 +28,8 @@
             "initiative"
           ],
           "triggerCondition": {
-            "onFailureOnly": false
+            "onFailureOnly": false,
+            "naturalRollMax": 10
           },
           "resolutionMode": "accept_second",
           "costPerUse": 1,

@@ -377,6 +377,7 @@ export interface LightEmitterComponent {
   readonly maxFuelTurns?: number | undefined;
   readonly isLit: boolean;
   readonly requiresIgnition?: boolean | undefined;
+  readonly sourceTag?: string | undefined;
 }
 
 /** Canonical object size scale for structural doors, containers, and items. */

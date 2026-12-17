@@ -479,7 +479,11 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
       })
       .optional(),
     alternatePoolTag: z.string().optional(),
-    alternatePoolCost: z.number().int().positive().optional()
+    alternatePoolCost: z.number().int().positive().optional(),
+    requiredReserveFormula: DnD35ModifierValueFormulaSchema.optional(),
+    minSpellLevel: z.number().int().min(1).max(9).optional(),
+    rangeFtPerReserveLevel: z.number().int().positive().optional(),
+    toggleOffIfActive: z.boolean().optional()
   }),
   z.object({
     kind: z.literal('shed_negative_level_will'),
@@ -606,7 +610,11 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     maxDice: z.number().int().positive().default(10),
     dieSides: z.number().int().positive().default(6),
     damageType: z.string().default('untyped'),
-    targetTagsAll: z.array(z.string()).default([])
+    targetTagsAll: z.array(z.string()).default([]),
+    requiredReserveFormula: DnD35ModifierValueFormulaSchema.optional(),
+    minSpellLevel: z.number().int().min(1).max(9).optional(),
+    rangeFtPerReserveLevel: z.number().int().positive().optional(),
+    useRegularRangedAttack: z.boolean().optional()
   }),
   z.object({
     kind: z.literal('con_sacrifice_touch_heal'),

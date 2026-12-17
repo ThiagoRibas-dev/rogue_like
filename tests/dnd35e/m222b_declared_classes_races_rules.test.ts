@@ -6,6 +6,8 @@ import { applyLevelUpToActor } from '../../src/rulesets/dnd35e/builder/builder_h
 import { processDnD35eDamage } from '../../src/rulesets/dnd35e/cartridge/dnd35e_combat_adapter.ts';
 import { evaluateDnD35eEntityDAG } from '../../src/rulesets/dnd35e/cartridge/dnd35e_dag_adapter.ts';
 import { createRoundActionBudget } from '../../src/rulesets/dnd35e/action_economy.ts';
+import { getDnD35ItemsRegistry } from '../../src/rulesets/dnd35e/srd_registry.ts';
+import { getDnD35SystemContent } from '../../src/rulesets/dnd35e/types/dnd35e_system.types.ts';
 import {
   DND35E_CP_PER_EP,
   DND35E_CP_PER_GP,
@@ -21,7 +23,6 @@ import { aggregateProgressionChassis } from '../../src/rulesets/dnd35e/progressi
 import { getDnD35EntityData, setDnD35EntityData } from '../../src/rulesets/dnd35e/srd_registry.ts';
 import { evaluateConcealmentAndSenses } from '../../src/rulesets/dnd35e/spatial/cover_senses.ts';
 import type { DnD35Alignment, DnD35ConditionId } from '../../src/rulesets/dnd35e/types/dnd35e.types.ts';
-import { getDnD35SystemContent } from '../../src/rulesets/dnd35e/types/dnd35e_system.types.ts';
 import {
   convertCurrency,
   decomposeToCoins,
@@ -334,16 +335,16 @@ describe('Wave 222B — Declared-Only Classes, Races & Rules Live Pipeline Parit
     }> = [
       { id: 'human', type: 'humanoid', size: 'medium', rhd: 0, la: 0 },
       { id: 'tiefling', type: 'outsider', size: 'medium', rhd: 0, la: 1 },
-      { id: 'svirfneblin', type: 'humanoid', size: 'small', rhd: 0, la: 3, minNatAc: 4 },
+      { id: 'svirfneblin', type: 'humanoid', size: 'small', rhd: 0, la: 3, minNatAc: 0 },
       { id: 'hobgoblin', type: 'humanoid', size: 'medium', rhd: 0, la: 1 },
       { id: 'kobold', type: 'humanoid', size: 'small', rhd: 0, la: 0, minNatAc: 1 },
       { id: 'orc', type: 'humanoid', size: 'medium', rhd: 0, la: 0 },
-      { id: 'hill_giant', type: 'giant', size: 'large', rhd: 12, la: 0, minNatAc: 9 },
-      { id: 'stone_giant', type: 'giant', size: 'large', rhd: 14, la: 0, minNatAc: 11 },
-      { id: 'mind_flayer', type: 'aberration', size: 'medium', rhd: 8, la: 0, minSr: 25, minNatAc: 3 },
-      { id: 'minotaur', type: 'monstrous_humanoid', size: 'large', rhd: 6, la: 0, minNatAc: 5 },
-      { id: 'ogre', type: 'giant', size: 'large', rhd: 4, la: 0, minNatAc: 5 },
-      { id: 'troll', type: 'giant', size: 'large', rhd: 6, la: 0, minNatAc: 5 }
+      { id: 'hill_giant', type: 'giant', size: 'large', rhd: 12, la: 4, minNatAc: 9 },
+      { id: 'stone_giant', type: 'giant', size: 'large', rhd: 14, la: 4, minNatAc: 11 },
+      { id: 'mind_flayer', type: 'aberration', size: 'medium', rhd: 8, la: 7, minSr: 25, minNatAc: 3 },
+      { id: 'minotaur', type: 'monstrous_humanoid', size: 'large', rhd: 6, la: 2, minNatAc: 5 },
+      { id: 'ogre', type: 'giant', size: 'large', rhd: 4, la: 2, minNatAc: 5 },
+      { id: 'troll', type: 'giant', size: 'large', rhd: 6, la: 5, minNatAc: 5 }
     ];
 
     for (const rc of raceCases) {
@@ -365,10 +366,91 @@ describe('Wave 222B — Declared-Only Classes, Races & Rules Live Pipeline Parit
       if (rc.minNatAc !== undefined) {
         expect(dag.dagResult.naturalArmorBreakdown.total).toBeGreaterThanOrEqual(rc.minNatAc);
       }
+      if (rc.id === 'svirfneblin') {
+        // Svirfneblin receives +4 racial dodge AC (NOT natural armor — SRD MM p. 132)
+        expect(dag.dagResult.naturalArmorBreakdown.total).toBe(0);
+        expect(dag.dagResult.acResolution.activeModifiers.some((m) => m.bonusType === 'dodge' && m.value === 4)).toBe(true);
+      }
       if (rc.minSr !== undefined) {
         expect(dnd.spellResistance ?? 0).toBeGreaterThanOrEqual(rc.minSr);
       }
     }
+
+    // Haste 2x base land speed cap: Dwarf (20 ft base) under haste_active +30 ft enhancement caps at 40 ft (not 50 ft);
+    // Human (30 ft base) gets full +30 ft -> 60 ft. Also verify Boots of Speed uses daily refreshCycle.
+    const itemsReg = getDnD35ItemsRegistry(campaign);
+    expect(itemsReg['boots_of_speed']?.effectBundle?.resourcePool?.refreshCycle).toBe('daily');
+    const dwarfActor = createHeroForTrackTest({
+      raceId: 'dwarf',
+      classId: 'fighter',
+      alignment: 'LG',
+      abilityScores: { str: 14, dex: 12, con: 14, int: 10, wis: 12, cha: 10 }
+    });
+    let hastedDwarf = applyStatusEffect(
+      dwarfActor.state,
+      dwarfActor.playerId,
+      'hasted',
+      5,
+      dwarfActor.playerId,
+      undefined,
+      {
+        displayName: 'Haste',
+        grantedTags: ['haste_active']
+      }
+    );
+    const dwarfDnd = getDnD35EntityData(hastedDwarf, dwarfActor.playerId);
+    hastedDwarf = setDnD35EntityData(hastedDwarf, dwarfActor.playerId, {
+      ...dwarfDnd,
+      statModifiers: [
+        ...(dwarfDnd.statModifiers ?? []),
+        {
+          targetStat: 'speed',
+          value: 30,
+          bonusType: 'enhancement',
+          sourceId: 'haste_speed',
+          sourcePath: 'spell:haste/speed',
+          origin: 'magical'
+        }
+      ]
+    });
+    const dwarfDag = evaluateDnD35eEntityDAG(hastedDwarf, dwarfActor.playerId)!;
+    expect(dwarfDag.dagResult.derivedMovementSpeedsFt.land).toBe(40); // Capped at 2x 20 ft base speed!
+
+    const humanActor = createHeroForTrackTest({
+      raceId: 'human',
+      classId: 'fighter',
+      alignment: 'LG',
+      abilityScores: { str: 14, dex: 12, con: 14, int: 10, wis: 12, cha: 10 }
+    });
+    let hastedHuman = applyStatusEffect(
+      humanActor.state,
+      humanActor.playerId,
+      'hasted',
+      5,
+      humanActor.playerId,
+      undefined,
+      {
+        displayName: 'Haste',
+        grantedTags: ['haste_active']
+      }
+    );
+    const humanDnd = getDnD35EntityData(hastedHuman, humanActor.playerId);
+    hastedHuman = setDnD35EntityData(hastedHuman, humanActor.playerId, {
+      ...humanDnd,
+      statModifiers: [
+        ...(humanDnd.statModifiers ?? []),
+        {
+          targetStat: 'speed',
+          value: 30,
+          bonusType: 'enhancement',
+          sourceId: 'haste_speed',
+          sourcePath: 'spell:haste/speed',
+          origin: 'magical'
+        }
+      ]
+    });
+    const humanDag = evaluateDnD35eEntityDAG(hastedHuman, humanActor.playerId)!;
+    expect(humanDag.dagResult.derivedMovementSpeedsFt.land).toBe(60); // Full +30 ft enhancement on 30 ft base
   });
 
   test('All 14 Declared-Only Rules: Temp HP absorbed first, Blindsight/Blindsense, Low-Light Vision, Currency, Arcane/Divine Casting, School Tags, 222A Skills & 48 Conditions', () => {
@@ -414,6 +496,66 @@ describe('Wave 222B — Declared-Only Classes, Races & Rules Live Pipeline Parit
     state = processDnD35eDamage(state);
     expect(getDnD35EntityData(state, pid).tempHp).toBe(0);
     expect((getComponent(state, pid, ComponentType.Fighter) as FighterComponent).hp).toBe(hpBefore - 5);
+
+    // 1b. Temp HP + Concentration check: taking damage absorbed 100% by tempHp STILL triggers Concentration disruption!
+    let concState = setDnD35EntityData(state, pid, {
+      ...getDnD35EntityData(state, pid),
+      tempHp: 30,
+      activeConcentration: {
+        castId: 'conc_test_detect_magic',
+        spellId: 'detect_magic',
+        spellName: 'Detect Magic',
+        spellLevel: 0,
+        sourcePath: 'spell:detect_magic/cast:conc_test_detect_magic',
+        remainingRounds: 5,
+        actionCostPerRound: 'standard'
+      }
+    });
+    concState = addComponent(concState, pid, {
+      type: ComponentType.Damage,
+      instances: [{ amount: 25, damageType: 'slashing', tags: ['slashing'], sourceEntityId: pid }]
+    });
+    const afterConcDmg = processDnD35eDamage(concState);
+    expect(getDnD35EntityData(afterConcDmg, pid).tempHp).toBe(5);
+    // DC = 10 + 25 = 35 -> level 1 Cleric fails Concentration even though real HP was untouched!
+    expect(getDnD35EntityData(afterConcDmg, pid).activeConcentration).toBeUndefined();
+
+    // 1c. Defensive Roll + Temp HP: real Rogue L10 progression picks defensive_roll; never over-heals real HP!
+    const rog0 = createHeroForTrackTest({
+      raceId: 'human',
+      classId: 'rogue',
+      alignment: 'CN',
+      abilityScores: { str: 10, dex: 18, con: 12, int: 12, wis: 10, cha: 10 }
+    });
+    let rogState = rog0.state;
+    for (let lvl = 2; lvl <= 10; lvl++) {
+      const lvlRes = applyLevelUpToActor(rogState, rog0.playerId, {
+        classId: 'rogue',
+        hpMethod: 'average',
+        addedSkillRanks: {},
+        selectedFeats: [],
+        ...(lvl === 10 ? { rogueSpecialAbility: 'defensive_roll' } : {})
+      });
+      expect(lvlRes.success).toBe(true);
+      rogState = lvlRes.state;
+    }
+    const rogPreHp = 2; // 2 real HP + 8 temp HP before taking 10 total dmg (8 absorbed by tempHp, 2 real HP -> 0 HP)
+    rogState = setDnD35EntityData(rogState, rog0.playerId, {
+      ...getDnD35EntityData(rogState, rog0.playerId),
+      tempHp: 8
+    });
+    rogState = addComponent(rogState, rog0.playerId, {
+      ...(getComponent(rogState, rog0.playerId, ComponentType.Fighter) as FighterComponent),
+      hp: rogPreHp
+    });
+    rogState = addComponent(rogState, rog0.playerId, {
+      type: ComponentType.Damage,
+      instances: [{ amount: 10, damageType: 'slashing', tags: ['melee', 'physical', 'slashing'], sourceEntityId: rog0.playerId }]
+    });
+    const rogAfterDmg = processDnD35eDamage(rogState, { forcedDefensiveSaveRoll: 20 });
+    // Reduced amount = floor(10/2) = 5 -> caps real HP restoration at realHpDamageApplied (2 -> hp=2), refunds 3 to tempHp!
+    expect((getComponent(rogAfterDmg, rog0.playerId, ComponentType.Fighter) as FighterComponent).hp).toBe(rogPreHp);
+    expect(getDnD35EntityData(rogAfterDmg, rog0.playerId).tempHp).toBe(3);
 
     // 2. Blindsight & Blindsense + Low-Light Vision
     const blindsightRes = evaluateConcealmentAndSenses(

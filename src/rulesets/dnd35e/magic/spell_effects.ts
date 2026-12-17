@@ -1,7 +1,7 @@
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import type { ConsoleStanceGroupOption } from '../../../systems/stance.system.ts';
 import type { ActiveStatusEffect, StatusEffectsComponent } from '../../../types/components.types.ts';
-import { DND35E_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
+import { DND35E_COMBAT_EFFECT_TAG, DND35E_TAG_PREFIX } from '../constants/protocol_keys.constants.ts';
 import { appendSourcePath } from '../modifiers/provenance.ts';
 import type { BonusType, StatModifier } from '../types/dnd35e.types.ts';
 import type { DnD35ActivatedAbilityDescriptor, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -27,7 +27,8 @@ import type { MetamagicSpellModifiers } from './metamagic_dispel.ts';
  */
 export function projectSpellEffectTags(
   spell: DnD35SpellDefinition,
-  metamagic?: MetamagicSpellModifiers
+  metamagic?: MetamagicSpellModifiers,
+  options?: { readonly castingTradition?: 'arcane' | 'divine' | 'none' | undefined }
 ): ReadonlyArray<string> {
   const tags = new Set<string>();
 
@@ -85,6 +86,18 @@ export function projectSpellEffectTags(
 
   for (const tag of spell.tags) {
     tags.add(tag);
+  }
+  if (options?.castingTradition === 'arcane') {
+    tags.add(DND35E_COMBAT_EFFECT_TAG.TraditionArcane);
+  } else if (options?.castingTradition === 'divine') {
+    tags.add(DND35E_COMBAT_EFFECT_TAG.TraditionDivine);
+  } else {
+    if (spell.tags.includes('arcane')) {
+      tags.add(DND35E_COMBAT_EFFECT_TAG.TraditionArcane);
+    }
+    if (spell.tags.includes('divine')) {
+      tags.add(DND35E_COMBAT_EFFECT_TAG.TraditionDivine);
+    }
   }
   if (spell.levelByDomain) {
     for (const domId of Object.keys(spell.levelByDomain)) {

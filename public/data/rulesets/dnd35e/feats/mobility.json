@@ -26,8 +26,7 @@
         "type": "dodge",
         "condition": {
           "effectTagsAny": [
-            "aoo:movement",
-            "attack:aoo"
+            "aoo:movement"
           ]
         }
       }

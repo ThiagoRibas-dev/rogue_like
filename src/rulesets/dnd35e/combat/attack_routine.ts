@@ -5,6 +5,7 @@ import {
   buildNaturalLimbMagicTag,
   buildNaturalLimbTag,
   buildWeaponTag,
+  DND35E_COMBAT_EFFECT_TAG,
   DND35E_MARTIAL_STANCE_TAG,
   DND35E_NATURAL_LIMB_KEY,
   DND35E_RULE_KEY,
@@ -169,13 +170,20 @@ export function resolveActorAttackRoutine(params: {
   const whirlingFallbackPenalty = whirlingActive && !hasWhirlingAtkMod ? WHIRLING_FRENZY_FALLBACK_ATK_PENALTY : 0;
   const whirlingFallbackExtra = whirlingActive && !hasWhirlingExtraMod ? 1 : 0;
 
-  const primaryWeaponTags = primary.weaponItemId
-    ? [`weapon:${primary.weaponItemId}`, ...(primary.baseWeaponId ? [`weapon:${primary.baseWeaponId}`] : [])]
-    : undefined;
+  const primaryEffectTags: string[] = [];
+  if (primary.weaponItemId) {
+    primaryEffectTags.push(`weapon:${primary.weaponItemId}`);
+    if (primary.baseWeaponId) {
+      primaryEffectTags.push(`weapon:${primary.baseWeaponId}`);
+    }
+  }
+  if (primary.isRanged === true) {
+    primaryEffectTags.push(DND35E_COMBAT_EFFECT_TAG.Ranged, DND35E_COMBAT_EFFECT_TAG.AttackRanged);
+  }
   const extraFullBabFromMods = resolveTypedModifiers(extraFullBabMods, {
     selfTags: params.selfTags,
     targetTags: params.targetTags,
-    effectTags: primaryWeaponTags
+    ...(primaryEffectTags.length > 0 ? { effectTags: primaryEffectTags } : {})
   });
   const extraPrimaryFullBabAttacks = Math.max(
     0,
@@ -433,6 +441,22 @@ export function resolveActorAttackRoutine(params: {
           : undefined;
       const manifestedMagicTag = activeManifested && activeManifested.enhancementBonus > 0 ? [DR_BYPASS_KEY.Magic] : [];
 
+      const unarmedDamageTypeOverride =
+        !wpn.isArmed && params.selfTags
+          ? (params.selfTags
+              .find((t) => t.startsWith(DND35E_TAG_PREFIX.UnarmedDamageType))
+              ?.slice(DND35E_TAG_PREFIX.UnarmedDamageType.length) as DnD35DamageType | undefined)
+          : undefined;
+      const resolvedWeaponDamageType: DnD35DamageType = effectiveEphemeral
+        ? ((effectiveEphemeral.damageTypes[0] ?? 'untyped') as DnD35DamageType)
+        : activeManifested
+          ? activeManifested.damageType
+          : (unarmedDamageTypeOverride ?? wpn.weaponDamageType);
+      const resolvedStrikeBypassTags =
+        unarmedDamageTypeOverride !== undefined && !strikeBypassTags.includes(unarmedDamageTypeOverride)
+          ? [...strikeBypassTags, unarmedDamageTypeOverride]
+          : strikeBypassTags;
+
       strikes.push({
         index: strikes.length,
         label: effectiveEphemeral ? effectiveEphemeral.name : activeManifested ? activeManifested.name : wpn.weaponName,
@@ -453,11 +477,7 @@ export function resolveActorAttackRoutine(params: {
           : activeManifested
             ? activeManifested.damageDice
             : resolvedUnarmedDice,
-        weaponDamageType: effectiveEphemeral
-          ? ((effectiveEphemeral.damageTypes[0] ?? 'untyped') as DnD35DamageType)
-          : activeManifested
-            ? activeManifested.damageType
-            : wpn.weaponDamageType,
+        weaponDamageType: resolvedWeaponDamageType,
         strDamageBonus: effectiveEphemeral && !effectiveEphemeral.addStrToDamage ? 0 : strDmg,
         doctrineDamageBonus: effectiveEphemeral ? 0 : doctrineDmg,
         flatDamageBonus:
@@ -475,7 +495,7 @@ export function resolveActorAttackRoutine(params: {
           ? [...effectiveEphemeral.damageTypes]
           : activeManifested
             ? Array.from(new Set([activeManifested.damageType, ...manifestedMagicTag]))
-            : strikeBypassTags,
+            : resolvedStrikeBypassTags,
         damageRiders: effectiveEphemeral || activeManifested ? undefined : wpn.damageRiders,
         critThreatBreakdown,
         weaponId: effectiveEphemeral ? effectiveEphemeral.sourceId : activeManifested ? 'mind_blade' : wpn.weaponItemId,

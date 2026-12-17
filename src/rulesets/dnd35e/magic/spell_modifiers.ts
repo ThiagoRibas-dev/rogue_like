@@ -28,12 +28,15 @@ export function resolveSpellEffectiveCasterLevel(
     readonly metamagic?: MetamagicSpellModifiers;
     readonly actorTotalHd?: number;
     readonly castingClassId?: string;
+    readonly castingTradition?: 'arcane' | 'divine' | 'none' | undefined;
   }
 ): number {
   const clMods = casterModifiers.filter((m) => m.targetStat === 'caster_level');
   if (clMods.length === 0) return baseCasterLevel;
 
-  const baseEffectTags = projectSpellEffectTags(spell, context?.metamagic);
+  const baseEffectTags = projectSpellEffectTags(spell, context?.metamagic, {
+    ...(context?.castingTradition !== undefined ? { castingTradition: context.castingTradition } : {})
+  });
   const effectTags = context?.castingClassId
     ? [...baseEffectTags, `casting_class:${context.castingClassId}`]
     : baseEffectTags;

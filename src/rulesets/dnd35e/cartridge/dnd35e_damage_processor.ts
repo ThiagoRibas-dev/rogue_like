@@ -41,6 +41,8 @@ import {
 } from '../srd_registry.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 
+const TEMP_HP_ABSORB_TEXT_COLOR = '#38bdf8';
+
 /**
  * Processes queued `DamageComponent` instances on entities for the `dnd35e` cartridge,
  * applying `mitigateIncomingDamage` (`DR`, Energy Resistance, Immunity/Vulnerability) and
@@ -193,7 +195,7 @@ export function processDnD35eDamage(
     const tempRes = absorbDamageIntoTempHp(latestDnd.tempHp ?? 0, totalDamage);
     if (tempRes.absorbed > 0) {
       nextState = setDnD35EntityData(nextState, entityId, { ...latestDnd, tempHp: tempRes.remainingTempHp });
-      nextState = addFloatingText(nextState, entityId, `-${tempRes.absorbed} TEMP HP`, '#38bdf8');
+      nextState = addFloatingText(nextState, entityId, `-${tempRes.absorbed} TEMP HP`, TEMP_HP_ABSORB_TEXT_COLOR);
     }
     const hpDamage = tempRes.overflowDamage;
     const latestFighter = getComponent(nextState, entityId, ComponentType.Fighter) as FighterComponent;
@@ -216,14 +218,14 @@ export function processDnD35eDamage(
 
     if (hpDamage > 0) nextState = addFloatingText(nextState, entityId, `-${hpDamage}`, '#ff4757');
 
-    if (hpDamage > 0 || newHp <= 0) {
+    if (totalDamage > 0 || newHp <= 0) {
       const isContinuousOnly =
         damageComp.instances.length > 0 &&
         damageComp.instances.every(
           (inst) =>
             inst.tags.includes('ongoing') || inst.tags.includes('continuous') || inst.tags.includes('ongoing_burn')
         );
-      nextState = onActorDamagedConcentrationCheck(nextState, entityId, hpDamage, {
+      nextState = onActorDamagedConcentrationCheck(nextState, entityId, totalDamage, {
         ...(isContinuousOnly ? { isContinuousDamage: true } : {}),
         ...(newHp <= 0 ? { actorIsLethalOrIncapacitated: true } : {})
       }).state;
@@ -272,6 +274,8 @@ export function processDnD35eDamage(
         entityId,
         newHp,
         incomingDamage: totalDamage,
+        realHpDamageApplied: hpDamage,
+        tempHpAbsorbed: tempRes.absorbed,
         ...(lastAttackerId !== undefined ? { killerId: lastAttackerId } : {}),
         ...(lastInteraction !== undefined ? { interaction: lastInteraction } : {}),
         ...(postDag !== undefined ? { defenderDag: postDag } : {}),

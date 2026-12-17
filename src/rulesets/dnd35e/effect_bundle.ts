@@ -198,7 +198,42 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
     ? {
         ...featDef.effectBundle,
         modifiers: mergeById(featDef.effectBundle.modifiers, featDef.modifiers ?? []),
-        ruleOverrides: mergeById(featDef.effectBundle.ruleOverrides, featDef.ruleOverrides ?? [])
+        mountModifiers: mergeById(featDef.effectBundle.mountModifiers, featDef.mountModifiers ?? []),
+        ruleOverrides: mergeById(featDef.effectBundle.ruleOverrides, featDef.ruleOverrides ?? []),
+        activatedAbilities: [...featDef.effectBundle.activatedAbilities, ...(featDef.activatedAbilities ?? [])],
+        specialAttacks: [...featDef.effectBundle.specialAttacks, ...(featDef.specialAttacks ?? [])],
+        weaponStrikeRiders: [...featDef.effectBundle.weaponStrikeRiders, ...(featDef.weaponStrikeRiders ?? [])],
+        sneakAttackRiders: [...featDef.effectBundle.sneakAttackRiders, ...(featDef.sneakAttackRiders ?? [])],
+        tacticalOptions: [...featDef.effectBundle.tacticalOptions, ...(featDef.tacticalOptions ?? [])],
+        spellListExpansions: [...featDef.effectBundle.spellListExpansions, ...(featDef.spellListExpansions ?? [])],
+        skillActionCostOverrides: [
+          ...featDef.effectBundle.skillActionCostOverrides,
+          ...(featDef.skillActionCostOverrides ?? [])
+        ],
+        substanceDetectionProfiles: [
+          ...featDef.effectBundle.substanceDetectionProfiles,
+          ...(featDef.substanceDetectionProfiles ?? [])
+        ],
+        ...(featDef.effectBundle.essentiaPoolBonus !== undefined || featDef.essentiaPoolBonus !== undefined
+          ? {
+              essentiaPoolBonus: (featDef.effectBundle.essentiaPoolBonus ?? 0) + (featDef.essentiaPoolBonus ?? 0)
+            }
+          : {}),
+        ...(featDef.effectBundle.essentiaReceptacle === undefined && featDef.essentiaReceptacle !== undefined
+          ? { essentiaReceptacle: featDef.essentiaReceptacle }
+          : {}),
+        ...(featDef.effectBundle.manifestedWeaponProfile === undefined && featDef.manifestedWeaponProfile !== undefined
+          ? { manifestedWeaponProfile: featDef.manifestedWeaponProfile }
+          : {}),
+        ...(featDef.effectBundle.itemCreationProfile === undefined && featDef.itemCreationProfile !== undefined
+          ? { itemCreationProfile: featDef.itemCreationProfile }
+          : {}),
+        ...(featDef.effectBundle.ritualProfile === undefined && featDef.ritualProfile !== undefined
+          ? { ritualProfile: featDef.ritualProfile }
+          : {}),
+        ...(featDef.effectBundle.stealArcanaDomains === undefined && featDef.stealArcanaDomains !== undefined
+          ? { stealArcanaDomains: featDef.stealArcanaDomains }
+          : {})
       }
     : {
         bundleId: featDef.id,

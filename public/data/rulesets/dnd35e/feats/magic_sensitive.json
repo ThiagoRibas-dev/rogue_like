@@ -7,8 +7,9 @@
     "description": "As long as you have a 3rd-level or higher divination spell available, detect magical auras within 5 ft per spell level and gain +1 competence bonus to caster level for divination spells (Complete Mage p. 44).",
     "isFighterBonusFeat": false,
     "prerequisites": {
-      "type": "min_caster_level",
-      "minCasterLevel": 5
+      "type": "min_spell_level",
+      "tradition": "any",
+      "minSpellLevel": 3
     },
     "modifiers": [
       {
@@ -27,18 +28,37 @@
       "bundleId": "feat_magic_sensitive",
       "name": "Magic Sensitive",
       "category": "feat",
-      "usageMode": "passive",
+      "usageMode": "activated",
       "grantedTags": [
-        "feat_category:reserve",
-        "senses:detect_magic"
+        "feat_category:reserve"
       ],
-      "ruleOverrides": [
-        {
-          "id": "magic_sensitive_detect",
-          "ruleKey": "detect_magic_active",
-          "value": true
+      "resourcePool": {
+        "poolId": "magic_sensitive",
+        "maxBase": 1,
+        "refreshCycle": "round",
+        "unlimitedUses": true,
+        "actionCost": "standard",
+        "poolTags": [
+          "pool:reserve_feat"
+        ],
+        "poolAction": {
+          "kind": "status_buff",
+          "statusId": "magic_sensitive_detect_magic",
+          "durationRounds": 1,
+          "grantedTags": [
+            "senses:detect_magic"
+          ],
+          "minSpellLevel": 3,
+          "rangeFtPerReserveLevel": 5,
+          "requiredReserveFormula": {
+            "kind": "highest_available_spell_level",
+            "minSpellLevel": 3,
+            "requiredSchools": [
+              "divination"
+            ]
+          }
         }
-      ]
+      }
     }
   }
 }

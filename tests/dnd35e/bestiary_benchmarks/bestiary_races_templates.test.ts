@@ -217,7 +217,7 @@ describe('Phase 22: D&D 3.5e System Content Pillar 1 (Milestones 106-109)', () =
       expect(halfDragonMinotaur.immunities).toContain('fire');
       expect(halfDragonMinotaur.naturalWeapons?.some((w) => w.id === 'claw')).toBe(true);
       expect(halfDragonMinotaur.naturalWeapons?.some((w) => w.id === 'bite')).toBe(true);
-      expect(halfDragonMinotaur.levelAdjustment).toBe(3);
+      expect(halfDragonMinotaur.levelAdjustment).toBe(5); // Minotaur LA +2 + Half-Dragon LA +3
     });
   });
 

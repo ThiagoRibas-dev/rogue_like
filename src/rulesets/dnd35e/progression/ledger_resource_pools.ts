@@ -1109,6 +1109,9 @@ export function buildActorResourcePoolsComponent(
   };
 }
 
+const FEAT_LIGHT_AURA_SOURCE_TAG = 'feat_light_aura';
+const SHADOWY_LIGHT_RADIUS_MULTIPLIER = 2;
+
 function syncActorFeatLightAura(
   state: GameState,
   entityId: EntityId,
@@ -1122,22 +1125,32 @@ function syncActorFeatLightAura(
     const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
     if (!featDef?.lightAuraRadiusFt || featDef.lightAuraRadiusFt <= 0) continue;
     const bundleId = featDef.effectBundle?.bundleId;
-    if (suppressed.has(featDef.id) || (bundleId !== undefined && suppressed.has(bundleId))) continue;
+    if (
+      suppressed.has(rawFeatId) ||
+      suppressed.has(featDef.id) ||
+      (bundleId !== undefined && suppressed.has(bundleId))
+    ) {
+      continue;
+    }
     if (featDef.lightAuraRadiusFt > maxAuraFt) {
       maxAuraFt = featDef.lightAuraRadiusFt;
     }
   }
   const existing = getComponent(state, entityId, ComponentType.LightEmitter) as LightEmitterComponent | undefined;
   if (maxAuraFt > 0) {
+    if (existing !== undefined && existing.sourceTag !== FEAT_LIGHT_AURA_SOURCE_TAG && existing.radiusFt >= maxAuraFt) {
+      return state;
+    }
     return addComponent(state, entityId, {
       type: ComponentType.LightEmitter,
       radiusFt: maxAuraFt,
-      shadowyRadiusFt: maxAuraFt * 2,
+      shadowyRadiusFt: maxAuraFt * SHADOWY_LIGHT_RADIUS_MULTIPLIER,
       isLit: existing?.isLit ?? true,
-      requiresIgnition: false
+      requiresIgnition: false,
+      sourceTag: FEAT_LIGHT_AURA_SOURCE_TAG
     });
   }
-  if (existing !== undefined && existing.requiresIgnition === false && existing.fuelTurns === undefined) {
+  if (existing !== undefined && existing.sourceTag === FEAT_LIGHT_AURA_SOURCE_TAG) {
     return removeComponent(state, entityId, ComponentType.LightEmitter);
   }
   return state;

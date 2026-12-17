@@ -33,8 +33,10 @@ import {
   reconcileTimedInvariantTrackRecoveries
 } from '../combat/invariant_enforcement.ts';
 import { evaluateAdjacentEnemyReactionsOnMove } from '../combat/immediate_reactions.ts';
+import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
 import { pruneExpiredStolenArcana } from '../combat/steal_arcana_state.ts';
 import { processPendingSaveRetryOnTurnStart } from '../combat/saving_throw_resolver.ts';
+import { rollD20 } from '../math/dice.ts';
 import { processPendingDawnCompanionRespawns, syncDeadCompanionRespawnMarkers } from '../companions.ts';
 import { handleSummonControlLostByCastId } from '../companions/companion_spawning.ts';
 import {
@@ -603,4 +605,105 @@ export function onDnD35eWorldHourElapsed(state: GameState, hoursElapsed: number)
   }
 
   return nextState;
+}
+
+/** Expected average value of an unmodified d20 roll (`10.5`) used for initiative reroll heuristics. */
+const D20_EXPECTED_AVERAGE = 10.5;
+
+/** Result returned by `resolveDnD35eInitiativeRoll`. */
+export interface DnD35eInitiativeRollResult {
+  readonly state: GameState;
+  readonly naturalRoll: number;
+  readonly initiativeBonus: number;
+  readonly total: number;
+  readonly rerolled: boolean;
+  readonly rerolledByFeatureName?: string | undefined;
+}
+
+/**
+ * Resolves a D&D 3.5e Initiative check (`1d20 + initiativeBonus`), consuming any armed
+ * `declaredRollBonus` for `'initiative'` and invoking `tryExecuteDeclarativeRollReroll`
+ * so luck/reroll feats such as *Lucky Start* execute live at combat start.
+ *
+ * @param state Current immutable GameState.
+ * @param entityId Actor rolling initiative.
+ * @param options Optional deterministic roll overrides for tests.
+ * @returns Updated GameState and resolved initiative check breakdown.
+ */
+export function resolveDnD35eInitiativeRoll(
+  state: GameState,
+  entityId: EntityId,
+  options?: {
+    readonly forcedNaturalRoll?: number | undefined;
+    readonly forcedRerollNaturalRoll?: number | undefined;
+  }
+): DnD35eInitiativeRollResult {
+  const dag = evaluateDnD35eEntityDAG(state, entityId);
+  const baseInitBonus = dag?.dagResult.initiativeBonus ?? 0;
+
+  const armed = consumeArmedDeclaredRollBonus(state, entityId, 'initiative');
+  let nextState = armed.state;
+  const totalBonus = baseInitBonus + armed.bonusValue;
+
+  const initialNatural =
+    options?.forcedNaturalRoll !== undefined ? options.forcedNaturalRoll : rollD20('initiative', 0).naturalRoll;
+  const initialTotal = initialNatural + totalBonus;
+
+  const rerollRes = tryExecuteDeclarativeRollReroll({
+    state: nextState,
+    entityId,
+    rollKind: 'initiative',
+    initialNaturalRoll: initialNatural,
+    initialTotal,
+    expectedAverage: D20_EXPECTED_AVERAGE + totalBonus,
+    rollLabel: 'initiative check',
+    rerollFn: (bonusDelta) => {
+      const retryNat =
+        options?.forcedRerollNaturalRoll !== undefined
+          ? options.forcedRerollNaturalRoll
+          : rollD20('initiative', 0).naturalRoll;
+      return {
+        naturalRoll: retryNat,
+        total: retryNat + totalBonus + bonusDelta,
+        succeeded: true
+      };
+    }
+  });
+  nextState = rerollRes.state;
+
+  const actorName = resolveEntityDisplayName(nextState, entityId, `Actor #${entityId}`);
+  const sign = totalBonus >= 0 ? `+${totalBonus}` : `${totalBonus}`;
+  nextState = addMessage(
+    nextState,
+    `${actorName} rolls Initiative: ${rerollRes.total} (d20 ${rerollRes.naturalRoll} ${sign}).`,
+    MessageLogCategory.System
+  );
+
+  return {
+    state: nextState,
+    naturalRoll: rerollRes.naturalRoll,
+    initiativeBonus: totalBonus,
+    total: rerollRes.total,
+    rerolled: rerollRes.rerolled,
+    ...(rerollRes.rerolledByFeatureName !== undefined ? { rerolledByFeatureName: rerollRes.rerolledByFeatureName } : {})
+  };
+}
+
+/**
+ * D&D 3.5e Combat-Start hook: hydrates the actor's round action budget (including Combat Reflexes
+ * `aooMax`) and resolves their initial combat Initiative roll (triggering declarative rerolls
+ * such as *Lucky Start*).
+ *
+ * @param state Current immutable GameState.
+ * @param entityId Actor entering combat.
+ * @returns Updated GameState.
+ */
+export function onDnD35eCombatStart(state: GameState, entityId: EntityId): GameState {
+  const freshBudget = hydrateEntityRoundActionBudget(state, entityId);
+  const dndData = getDnD35EntityData(state, entityId);
+  const hydratedState = setDnD35EntityData(state, entityId, {
+    ...dndData,
+    actionBudget: freshBudget
+  });
+  return resolveDnD35eInitiativeRoll(hydratedState, entityId).state;
 }

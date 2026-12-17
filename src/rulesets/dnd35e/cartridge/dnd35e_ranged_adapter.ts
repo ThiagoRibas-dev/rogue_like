@@ -12,9 +12,15 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from '../combat/attack_roll.ts';
 import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_resolver.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
+import { DND35E_COMBAT_EFFECT_TAG } from '../constants/protocol_keys.constants.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { aggregateProgressionChassis } from '../progression.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
+
+/** Iterative BAB step interval (`5`, PHB p. 139). */
+const ITERATIVE_BAB_STEP = 5;
 
 /** Range increment penalty per full range increment (`-2`, PHB p. 114). */
 const RANGE_INCREMENT_PENALTY_STEP = -2;
@@ -46,6 +52,8 @@ export interface DnD35eRangedAttackResult {
   readonly recoveredAmmoEntityId?: EntityId | undefined;
   readonly weaponReturned: boolean;
   readonly rerolledMiss: boolean;
+  readonly shotsFired: number;
+  readonly hitsCount: number;
   readonly reason?: string | undefined;
 }
 
@@ -93,6 +101,8 @@ export function resolveDnD35eRangedAttack(
       { readonly bonusDelta?: number | undefined; readonly forcedReroll?: number | undefined } | undefined;
     readonly take10OnAttackRoll?: boolean | undefined;
     readonly forcedBreakageRollPercent?: number | undefined;
+    readonly isFullAttack?: boolean | undefined;
+    readonly forceSingleShot?: boolean | undefined;
   }
 ): DnD35eRangedAttackResult {
   const makeAbortResult = (
@@ -115,6 +125,8 @@ export function resolveDnD35eRangedAttack(
     ammoOutcome: 'none',
     weaponReturned: false,
     rerolledMiss: false,
+    shotsFired: 0,
+    hitsCount: 0,
     reason
   });
 
@@ -144,7 +156,11 @@ export function resolveDnD35eRangedAttack(
 
   const defenderData = getDnD35EntityData(state, defenderId);
   const isPointBlank = options.distanceFt <= POINT_BLANK_RANGE_MAX_FT;
-  const rangedEffectTags = ['ranged', 'attack:ranged', ...(isPointBlank ? ['range:point_blank', 'point_blank'] : [])];
+  const rangedEffectTags = [
+    DND35E_COMBAT_EFFECT_TAG.Ranged,
+    DND35E_COMBAT_EFFECT_TAG.AttackRanged,
+    ...(isPointBlank ? ['range:point_blank', 'point_blank'] : [])
+  ];
   const isDesignatedOpponent = defenderData.designatedOpponentIds?.includes(attackerId) === true;
 
   const attackerEval = evaluateDnD35eEntityDAG(state, attackerId, {
@@ -210,151 +226,199 @@ export function resolveDnD35eRangedAttack(
     }
   }
 
+  const extraFullBabMods = (attackerEval.statModifiers ?? []).filter((m) => m.targetStat === 'extra_full_bab_attacks');
+  const extraFullBabAttacks =
+    options.forceSingleShot === true
+      ? 0
+      : Math.max(
+          0,
+          resolveTypedModifiers(extraFullBabMods, {
+            selfTags: attackerEval.selfTags,
+            targetTags: defenderEval.selfTags,
+            effectTags: rangedEffectTags
+          })
+        );
+  const totalBab =
+    attackerEval.dagResult.effectiveBab ?? aggregateProgressionChassis(attackerEval.dndData.tracks, 0).totalBab;
+  const iterativeCount =
+    options.isFullAttack === true && options.forceSingleShot !== true
+      ? Math.max(1, Math.floor(Math.max(0, totalBab - 1) / ITERATIVE_BAB_STEP) + 1)
+      : 1;
+  const shotPenalties: number[] = [];
+  for (let i = 0; i < extraFullBabAttacks; i++) {
+    shotPenalties.push(0);
+  }
+  for (let i = 0; i < iterativeCount; i++) {
+    shotPenalties.push(-i * ITERATIVE_BAB_STEP);
+  }
+
   let nextState = state;
   const armedBonus = consumeArmedDeclaredRollBonus(nextState, attackerId, 'attack');
   nextState = armedBonus.state;
   const effectiveAttackBonus = totalAttackBonus + armedBonus.bonusValue;
-
   const targetAC = defenderEval.dagResult.acBreakdown.fullAC + effectiveCoverAcBonus;
-  let rollResult: AttackResolutionResult = resolveAttackRoll({
-    attackBonus: effectiveAttackBonus,
-    targetAC,
-    weaponDice: options.weaponDice,
-    strModifier: effectiveStrDamageBonus,
-    handedness: 'one_handed',
-    flatDamageBonus: pbsBonus,
-    critThreatMin: options.critThreatMin ?? 20,
-    critMultiplier: options.critMultiplier ?? 2,
-    concealmentMissChancePercent: effectiveConcealmentPercent,
-    ...(options.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
-    ...(options.forcedConfirmRoll !== undefined ? { forcedConfirmRoll: options.forcedConfirmRoll } : {}),
-    ...(options.take10OnAttackRoll !== undefined ? { take10OnAttackRoll: options.take10OnAttackRoll } : {}),
-    ...(options.rerollOnMiss !== undefined ? { rerollOnMiss: options.rerollOnMiss } : {})
-  });
-
-  if (!rollResult.missedDueToConcealment && options.take10OnAttackRoll !== true) {
-    let rerolledOutcome: AttackResolutionResult | undefined;
-    const rerollRes = tryExecuteDeclarativeRollReroll({
-      state: nextState,
-      entityId: attackerId,
-      rollKind: 'attack',
-      initialNaturalRoll: rollResult.naturalAttackRoll,
-      initialTotal: rollResult.totalAttackRoll,
-      succeeded: rollResult.hit,
-      rollLabel: 'ranged attack',
-      rerollFn: (bonusDelta) => {
-        const retry = resolveAttackRoll({
-          attackBonus: effectiveAttackBonus + bonusDelta,
-          targetAC,
-          weaponDice: options.weaponDice,
-          strModifier: effectiveStrDamageBonus,
-          handedness: 'one_handed',
-          flatDamageBonus: pbsBonus,
-          critThreatMin: options.critThreatMin ?? 20,
-          critMultiplier: options.critMultiplier ?? 2,
-          ...(options.forcedConfirmRoll !== undefined ? { forcedConfirmRoll: options.forcedConfirmRoll } : {})
-        });
-        rerolledOutcome = retry;
-        return {
-          naturalRoll: retry.naturalAttackRoll,
-          total: retry.totalAttackRoll,
-          succeeded: retry.hit
-        };
-      }
-    });
-    nextState = rerollRes.state;
-    if (
-      rerollRes.rerolled &&
-      rerolledOutcome &&
-      (rerollRes.total !== rollResult.totalAttackRoll || rerollRes.naturalRoll !== rollResult.naturalAttackRoll)
-    ) {
-      rollResult = { ...rerolledOutcome, rerolledMiss: true };
-    }
-  }
-
-  const hit = rollResult.hit;
-  const totalDamage = hit ? rollResult.totalDamage : 0;
-  if (hit && totalDamage > 0) {
-    const existingDmg = getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
-    const inst = {
-      amount: totalDamage,
-      sourceEntityId: attackerId,
-      tags: ['ranged', 'physical', 'piercing']
-    };
-    nextState = addComponent(nextState, defenderId, {
-      type: ComponentType.Damage,
-      instances: [...(existingDmg?.instances ?? []), inst]
-    });
-    nextState = processDnD35eDamage(nextState);
-  }
-
   const weaponReturned = options.weaponCategory === 'thrown' && options.returning === true;
+
+  let remainingAmmoCounter = effectiveAmmoRemaining;
+  let shotsFired = 0;
+  let hitsCount = 0;
+  let anyCritConfirmed = false;
+  let anyRerolledMiss = false;
+  let cumulativeDamage = 0;
   let ammoOutcome: 'destroyed_on_hit' | 'broken_on_miss' | 'recovered_on_floor' | 'none' = 'none';
   let recoveredAmmoEntityId: EntityId | undefined;
-  if (options.ammoItemEntityId !== undefined && !weaponReturned) {
-    const ammoComp = getComponent(nextState, options.ammoItemEntityId, ComponentType.Item) as ItemComponent | undefined;
-    const ammoDef = ammoComp ? getDnD35ItemDefinition(nextState.campaign, ammoComp.itemId) : undefined;
-    const ammoRenderable = getComponent(nextState, options.ammoItemEntityId, ComponentType.Renderable) as
-      RenderableComponent | undefined;
-    const breakage = ammoDef?.ammunitionBreakage;
-    nextState = consumeOneChargeOrDestroyActorItem(nextState, attackerId, options.ammoItemEntityId);
 
-    if (ammoComp && breakage) {
-      if (hit && breakage.destroyOnHit) {
-        ammoOutcome = 'destroyed_on_hit';
-      } else if (!hit) {
-        const rollPct = options.forcedBreakageRollPercent ?? Math.floor(rng.getUniform() * 100) + 1;
-        const breaksOnMiss = rollPct <= breakage.missBreakChancePercent;
-        if (breaksOnMiss || !breakage.recoverableOnMissSurvive) {
-          ammoOutcome = 'broken_on_miss';
-        } else {
-          const defPos = getComponent(nextState, defenderId, ComponentType.Position) as PositionComponent | undefined;
-          const [afterSpawn, floorAmmoId] = createEntity(nextState);
-          nextState = addComponent(afterSpawn, floorAmmoId, {
-            type: ComponentType.Position,
-            x: defPos?.x ?? 0,
-            y: defPos?.y ?? 0,
-            ...(defPos?.z !== undefined ? { z: defPos.z } : {})
+  for (let shotIdx = 0; shotIdx < shotPenalties.length; shotIdx++) {
+    if (remainingAmmoCounter !== undefined && remainingAmmoCounter < 1 && !weaponReturned) {
+      break;
+    }
+    const shotAttackBonus =
+      effectiveAttackBonus + (shotIdx === 0 ? 0 : -armedBonus.bonusValue) + shotPenalties[shotIdx]!;
+    let rollResult: AttackResolutionResult = resolveAttackRoll({
+      attackBonus: shotAttackBonus,
+      targetAC,
+      weaponDice: options.weaponDice,
+      strModifier: effectiveStrDamageBonus,
+      handedness: 'one_handed',
+      flatDamageBonus: pbsBonus,
+      critThreatMin: options.critThreatMin ?? 20,
+      critMultiplier: options.critMultiplier ?? 2,
+      concealmentMissChancePercent: effectiveConcealmentPercent,
+      ...(options.forcedAttackRoll !== undefined ? { forcedAttackRoll: options.forcedAttackRoll } : {}),
+      ...(options.forcedConfirmRoll !== undefined ? { forcedConfirmRoll: options.forcedConfirmRoll } : {}),
+      ...(options.take10OnAttackRoll !== undefined ? { take10OnAttackRoll: options.take10OnAttackRoll } : {}),
+      ...(options.rerollOnMiss !== undefined ? { rerollOnMiss: options.rerollOnMiss } : {})
+    });
+
+    if (!rollResult.missedDueToConcealment && options.take10OnAttackRoll !== true) {
+      let rerolledOutcome: AttackResolutionResult | undefined;
+      const rerollRes = tryExecuteDeclarativeRollReroll({
+        state: nextState,
+        entityId: attackerId,
+        rollKind: 'attack',
+        initialNaturalRoll: rollResult.naturalAttackRoll,
+        initialTotal: rollResult.totalAttackRoll,
+        succeeded: rollResult.hit,
+        rollLabel: 'ranged attack',
+        rerollFn: (bonusDelta) => {
+          const retry = resolveAttackRoll({
+            attackBonus: shotAttackBonus + bonusDelta,
+            targetAC,
+            weaponDice: options.weaponDice,
+            strModifier: effectiveStrDamageBonus,
+            handedness: 'one_handed',
+            flatDamageBonus: pbsBonus,
+            critThreatMin: options.critThreatMin ?? 20,
+            critMultiplier: options.critMultiplier ?? 2,
+            ...(options.forcedConfirmRoll !== undefined ? { forcedConfirmRoll: options.forcedConfirmRoll } : {})
           });
-          nextState = addComponent(nextState, floorAmmoId, {
-            type: ComponentType.Item,
-            itemId: ammoComp.itemId,
-            instanceId: toItemInstanceId(`${ammoComp.itemId}_recovered_${floorAmmoId}`),
-            charges: 1,
-            ...(ammoComp.casterLevel !== undefined ? { casterLevel: ammoComp.casterLevel } : {}),
-            ...(ammoComp.enhancements !== undefined ? { enhancements: [...ammoComp.enhancements] } : {})
-          });
-          if (ammoRenderable) {
-            nextState = addComponent(nextState, floorAmmoId, ammoRenderable);
-          } else if (ammoDef) {
-            nextState = addComponent(nextState, floorAmmoId, {
-              type: ComponentType.Renderable,
-              glyph: ammoDef.glyph,
-              fg: ammoDef.fg,
-              bg: ammoDef.bg
-            });
-          }
-          // Surviving recovered floor ammo strips consumable weapon coatings when stripCoatingOnRecover !== false
-          ammoOutcome = 'recovered_on_floor';
-          recoveredAmmoEntityId = floorAmmoId;
+          rerolledOutcome = retry;
+          return {
+            naturalRoll: retry.naturalAttackRoll,
+            total: retry.totalAttackRoll,
+            succeeded: retry.hit
+          };
         }
+      });
+      nextState = rerollRes.state;
+      if (
+        rerollRes.rerolled &&
+        rerolledOutcome &&
+        (rerollRes.total !== rollResult.totalAttackRoll || rerollRes.naturalRoll !== rollResult.naturalAttackRoll)
+      ) {
+        rollResult = { ...rerolledOutcome, rerolledMiss: true };
       }
-    } else if (ammoComp) {
-      ammoOutcome = hit ? 'destroyed_on_hit' : 'broken_on_miss';
+    }
+
+    shotsFired++;
+    const shotHit = rollResult.hit;
+    const shotDamage = shotHit ? rollResult.totalDamage : 0;
+    if (shotHit) {
+      hitsCount++;
+      cumulativeDamage += shotDamage;
+    }
+    if (rollResult.isCriticalConfirmed) anyCritConfirmed = true;
+    if (rollResult.rerolledMiss === true) anyRerolledMiss = true;
+
+    if (shotHit && shotDamage > 0) {
+      const existingDmg = getComponent(nextState, defenderId, ComponentType.Damage) as DamageComponent | undefined;
+      const inst = {
+        amount: shotDamage,
+        sourceEntityId: attackerId,
+        tags: [DND35E_COMBAT_EFFECT_TAG.Ranged, 'physical', 'piercing']
+      };
+      nextState = addComponent(nextState, defenderId, {
+        type: ComponentType.Damage,
+        instances: [...(existingDmg?.instances ?? []), inst]
+      });
+      nextState = processDnD35eDamage(nextState);
+    }
+
+    if (options.ammoItemEntityId !== undefined && !weaponReturned) {
+      const ammoComp = getComponent(nextState, options.ammoItemEntityId, ComponentType.Item) as
+        ItemComponent | undefined;
+      const ammoDef = ammoComp ? getDnD35ItemDefinition(nextState.campaign, ammoComp.itemId) : undefined;
+      const ammoRenderable = getComponent(nextState, options.ammoItemEntityId, ComponentType.Renderable) as
+        RenderableComponent | undefined;
+      const breakage = ammoDef?.ammunitionBreakage;
+      nextState = consumeOneChargeOrDestroyActorItem(nextState, attackerId, options.ammoItemEntityId);
+
+      if (ammoComp && breakage) {
+        if (shotHit && breakage.destroyOnHit) {
+          ammoOutcome = 'destroyed_on_hit';
+        } else if (!shotHit) {
+          const rollPct = options.forcedBreakageRollPercent ?? Math.floor(rng.getUniform() * 100) + 1;
+          const breaksOnMiss = rollPct <= breakage.missBreakChancePercent;
+          if (breaksOnMiss || !breakage.recoverableOnMissSurvive) {
+            ammoOutcome = 'broken_on_miss';
+          } else {
+            const defPos = getComponent(nextState, defenderId, ComponentType.Position) as PositionComponent | undefined;
+            const [afterSpawn, floorAmmoId] = createEntity(nextState);
+            nextState = addComponent(afterSpawn, floorAmmoId, {
+              type: ComponentType.Position,
+              x: defPos?.x ?? 0,
+              y: defPos?.y ?? 0,
+              ...(defPos?.z !== undefined ? { z: defPos.z } : {})
+            });
+            nextState = addComponent(nextState, floorAmmoId, {
+              type: ComponentType.Item,
+              itemId: ammoComp.itemId,
+              instanceId: toItemInstanceId(`${ammoComp.itemId}_recovered_${floorAmmoId}`),
+              charges: 1,
+              ...(ammoComp.casterLevel !== undefined ? { casterLevel: ammoComp.casterLevel } : {}),
+              ...(ammoComp.enhancements !== undefined ? { enhancements: [...ammoComp.enhancements] } : {})
+            });
+            if (ammoRenderable) {
+              nextState = addComponent(nextState, floorAmmoId, ammoRenderable);
+            } else if (ammoDef) {
+              nextState = addComponent(nextState, floorAmmoId, {
+                type: ComponentType.Renderable,
+                glyph: ammoDef.glyph,
+                fg: ammoDef.fg,
+                bg: ammoDef.bg
+              });
+            }
+            ammoOutcome = 'recovered_on_floor';
+            recoveredAmmoEntityId = floorAmmoId;
+          }
+        }
+      } else if (ammoComp) {
+        ammoOutcome = shotHit ? 'destroyed_on_hit' : 'broken_on_miss';
+      }
+    }
+
+    if (remainingAmmoCounter !== undefined && !weaponReturned) {
+      remainingAmmoCounter = Math.max(0, remainingAmmoCounter - 1);
     }
   }
-  const ammoRemainingAfter =
-    effectiveAmmoRemaining !== undefined
-      ? weaponReturned
-        ? effectiveAmmoRemaining
-        : Math.max(0, effectiveAmmoRemaining - 1)
-      : 0;
+
+  const ammoRemainingAfter = remainingAmmoCounter ?? 0;
 
   return {
     state: nextState,
     allowed: true,
-    hit,
-    isCriticalConfirmed: rollResult.isCriticalConfirmed,
+    hit: hitsCount > 0,
+    isCriticalConfirmed: anyCritConfirmed,
     rangePenalty,
     firingIntoMeleePenalty,
     effectiveCoverAcBonus,
@@ -362,11 +426,13 @@ export function resolveDnD35eRangedAttack(
     pointBlankBonusApplied: isPointBlank && pbsBonus > 0,
     effectiveStrDamageBonus,
     totalAttackBonus: effectiveAttackBonus,
-    totalDamage,
+    totalDamage: cumulativeDamage,
     ammoRemainingAfter,
     ammoOutcome,
     ...(recoveredAmmoEntityId !== undefined ? { recoveredAmmoEntityId } : {}),
     weaponReturned,
-    rerolledMiss: rollResult.rerolledMiss === true
+    rerolledMiss: anyRerolledMiss,
+    shotsFired,
+    hitsCount
   };
 }

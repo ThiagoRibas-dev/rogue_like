@@ -98,6 +98,8 @@ export const DND35E_TAG_PREFIX = {
   Pool: 'pool:',
   Effect: 'effect:',
   Ability: 'ability:',
+  UnarmedDamageType: 'unarmed_damage_type:',
+  Tradition: 'tradition:',
   CompanionAbility: 'companion_ability:',
   Relation: 'relation:',
   WeaponBypassPrefix: 'weapon_bypass:',
@@ -337,11 +339,27 @@ export const DND35E_TRAIT_TAG = {
   EatAnyOrganicMatter: 'trait:eat_any_organic_matter',
   SavvyRogueCrippling: 'trait:savvy_rogue_crippling',
   TaintImmunity: 'trait:taint_immunity',
-  TaintUseChaThresholds: 'trait:taint_use_cha_thresholds'
+  TaintUseChaThresholds: 'trait:taint_use_cha_thresholds',
+  SleepInMediumArmorNoFatigue: 'trait:sleep_in_medium_armor_no_fatigue'
 } as const;
 
 /** Union of canonical engine-evaluated D&D 3.5e mechanical trait tags. */
 export type DnD35TraitTag = (typeof DND35E_TRAIT_TAG)[keyof typeof DND35E_TRAIT_TAG];
+
+/** Canonical D&D 3.5e contextual combat, stance, and casting tradition effect tags. */
+export const DND35E_COMBAT_EFFECT_TAG = {
+  AooMovement: 'aoo:movement',
+  AttackAoo: 'attack:aoo',
+  Ranged: 'ranged',
+  AttackRanged: 'attack:ranged',
+  StanceRapidShot: 'stance:rapid_shot',
+  HasteActive: 'haste_active',
+  TraditionArcane: 'tradition:arcane',
+  TraditionDivine: 'tradition:divine'
+} as const;
+
+/** Union of canonical D&D 3.5e combat/tradition effect tags. */
+export type DnD35CombatEffectTag = (typeof DND35E_COMBAT_EFFECT_TAG)[keyof typeof DND35E_COMBAT_EFFECT_TAG];
 
 /** Immutable Set of every valid canonical armor category tag for validator parity checks. */
 export const VALID_DND35E_ARMOR_TAGS: ReadonlySet<string> = new Set<string>(Object.values(DND35E_ARMOR_TAG));

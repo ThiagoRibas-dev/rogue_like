@@ -50,6 +50,31 @@
         }
       }
     ],
+    "effectBundle": {
+      "bundleId": "feat_rapid_shot",
+      "name": "Rapid Shot",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "rapid_shot_stance",
+        "maxBase": 1,
+        "refreshCycle": "round",
+        "unlimitedUses": true,
+        "actionCost": "free",
+        "poolTags": [
+          "pool:combat_stance"
+        ],
+        "poolAction": {
+          "kind": "status_buff",
+          "statusId": "stance_rapid_shot",
+          "durationRounds": 10,
+          "toggleOffIfActive": true,
+          "grantedTags": [
+            "stance:rapid_shot"
+          ]
+        }
+      }
+    },
     "ruleOverrides": [
       {
         "id": "rapid_shot_extra_ranged_attack",

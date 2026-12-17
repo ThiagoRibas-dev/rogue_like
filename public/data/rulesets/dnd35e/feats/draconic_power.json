@@ -15,9 +15,7 @@
       "name": "Draconic Power",
       "category": "feat",
       "usageMode": "passive",
-      "grantedTags": [
-        "feat_category:draconic"
-      ],
+      "grantedTags": [],
       "modifiers": [
         {
           "id": "draconic_power_cl",
@@ -25,6 +23,9 @@
           "value": 1,
           "type": "untyped",
           "condition": {
+            "effectTagsAll": [
+              "tradition:arcane"
+            ],
             "effectTagsAny": [
               "descriptor:acid",
               "descriptor:cold",
@@ -40,6 +41,9 @@
           "value": 1,
           "type": "untyped",
           "condition": {
+            "effectTagsAll": [
+              "tradition:arcane"
+            ],
             "effectTagsAny": [
               "descriptor:acid",
               "descriptor:cold",

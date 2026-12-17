@@ -1,6 +1,6 @@
 import { AttackDeliveryKind } from '../../../constants/friendly_fire.constants.ts';
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
-import { addComponent, getComponent, removeEntity } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent, removeComponent, removeEntity } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { consumeResourcePool } from '../../../core/ecs/ecs_lifecycle.ts';
 import { canAttackHarmTarget } from '../../../systems/combat/friendly_fire.ts';
@@ -1204,6 +1204,52 @@ function executeDeclarativePoolAction(
           .recipientId ?? actorId;
       const recRawDnd = getDnD35EntityData(state, recipientId);
       const sourcePath = `pool:${poolId}/${action.statusId}`;
+      if (action.toggleOffIfActive === true) {
+        const existingStatuses = getComponent(state, recipientId, ComponentType.StatusEffects) as
+          StatusEffectsComponent | undefined;
+        if (existingStatuses?.activeEffects.some((e) => e.effectId === action.statusId)) {
+          const remaining = existingStatuses.activeEffects.filter((e) => e.effectId !== action.statusId);
+          let toggledState =
+            remaining.length === 0
+              ? removeComponent(state, recipientId, ComponentType.StatusEffects)
+              : addComponent(state, recipientId, { ...existingStatuses, activeEffects: remaining });
+          const cleaned = revokeModifiersByPathPrefix(recRawDnd.statModifiers ?? [], sourcePath);
+          if (cleaned.length !== (recRawDnd.statModifiers ?? []).length) {
+            toggledState = setDnD35EntityData(toggledState, recipientId, { ...recRawDnd, statModifiers: cleaned });
+          }
+          return addMessage(toggledState, `Deactivated ${label}.`, MessageLogCategory.System);
+        }
+      }
+      let reserveRangeNote = '';
+      if (action.requiredReserveFormula !== undefined) {
+        const reserveLevel =
+          resolveDynamicModifierValues(
+            [
+              {
+                targetStat: 'attack',
+                value: 0,
+                valueFormula: action.requiredReserveFormula,
+                bonusType: 'untyped',
+                sourceId: poolId,
+                sourcePath: `pool:${poolId}`,
+                origin: 'su'
+              }
+            ],
+            dndData,
+            sysContent
+          )[0]?.value ?? 0;
+        const minLvl = action.minSpellLevel ?? 1;
+        if (reserveLevel < minLvl) {
+          return addMessage(
+            state,
+            `${label}: Requires an available spell level of ${minLvl}+ in reserve.`,
+            MessageLogCategory.System
+          );
+        }
+        if (action.rangeFtPerReserveLevel !== undefined) {
+          reserveRangeNote = `, ${reserveLevel * action.rangeFtPerReserveLevel} ft range`;
+        }
+      }
       const cleanedMods = revokeModifiersByPathPrefix(recRawDnd.statModifiers ?? [], sourcePath);
       const abDurMod =
         action.abilityDurationStat !== undefined
@@ -1247,8 +1293,8 @@ function executeDeclarativePoolAction(
       return addMessage(
         nextState,
         recipientId === actorId
-          ? `Activated ${label} (${effectiveDuration} rounds).`
-          : `Activated ${label} on ${recName} (${effectiveDuration} rounds).`,
+          ? `Activated ${label} (${effectiveDuration} rounds${reserveRangeNote}).`
+          : `Activated ${label} on ${recName} (${effectiveDuration} rounds${reserveRangeNote}).`,
         MessageLogCategory.System
       );
     }
@@ -1499,12 +1545,69 @@ function executeDeclarativePoolAction(
     }
 
     case 'ranged_touch_ray': {
-      const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, action.rangeFt, [
+      const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
+      let baseRangeFt = action.rangeFt;
+      let diceCount: number;
+      if (action.requiredReserveFormula !== undefined) {
+        const reserveLevel =
+          resolveDynamicModifierValues(
+            [
+              {
+                targetStat: 'attack',
+                value: 0,
+                valueFormula: action.requiredReserveFormula,
+                bonusType: 'untyped',
+                sourceId: poolId,
+                sourcePath: `pool:${poolId}`,
+                origin: 'su'
+              }
+            ],
+            dndData,
+            sysContent
+          )[0]?.value ?? 0;
+        const minLvl = action.minSpellLevel ?? 1;
+        if (reserveLevel < minLvl) {
+          return addMessage(
+            state,
+            `${label}: Requires an available spell level of ${minLvl}+ in reserve.`,
+            MessageLogCategory.System
+          );
+        }
+        if (action.rangeFtPerReserveLevel !== undefined) {
+          baseRangeFt = reserveLevel * action.rangeFtPerReserveLevel;
+        }
+        diceCount = Math.min(action.maxDice, Math.max(1, reserveLevel));
+      } else {
+        const totalHd = getEffectiveActorLevel(dndData);
+        diceCount = Math.min(action.maxDice, Math.max(1, Math.floor(totalHd / 2) * action.dicePerTwoHd));
+      }
+      const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, baseRangeFt, [
         'pool_action:ranged_touch_ray'
       ]);
-      const totalHd = getEffectiveActorLevel(dndData);
-      const diceCount = Math.min(action.maxDice, Math.max(1, Math.floor(totalHd / 2) * action.dicePerTwoHd));
       let bestTargetId = options?.targetEntityId;
+      if (bestTargetId !== undefined && actorPos) {
+        const explicitTargetPos = getComponent(state, bestTargetId, ComponentType.Position) as
+          PositionComponent | undefined;
+        if (explicitTargetPos) {
+          const explicitDistFt = measureFootprintToFootprintDistanceFt(
+            actorPos.x,
+            actorPos.y,
+            actorPos.footprintWidth ?? 1,
+            actorPos.footprintHeight ?? 1,
+            explicitTargetPos.x,
+            explicitTargetPos.y,
+            explicitTargetPos.footprintWidth ?? 1,
+            explicitTargetPos.footprintHeight ?? 1
+          );
+          if (explicitDistFt > effectiveRangeFt) {
+            return addMessage(
+              state,
+              `${label}: Target is out of range (${explicitDistFt} ft > ${effectiveRangeFt} ft).`,
+              MessageLogCategory.System
+            );
+          }
+        }
+      }
       if (bestTargetId === undefined) {
         let bestDist = Number.POSITIVE_INFINITY;
         for (const candId of state.entities) {
@@ -1544,16 +1647,20 @@ function executeDeclarativePoolAction(
         return addMessage(state, `${label}: ${targetName} is unaffected by the ray.`, MessageLogCategory.CombatMiss);
       }
       const dexMod = dag?.dagResult.effectiveAbilityModifiers.dex ?? 0;
-      const bab = dag?.dagResult.attackBonus ?? 0;
-      const touchAc = targetDag?.dagResult.acBreakdown.touchAC ?? 10;
+      const bab = dag?.dagResult.effectiveBab ?? dag?.dagResult.attackBonus ?? 0;
+      const useRegularAc = action.useRegularRangedAttack === true;
+      const targetAc = useRegularAc
+        ? (targetDag?.dagResult.acBreakdown.fullAC ?? 10)
+        : (targetDag?.dagResult.acBreakdown.touchAC ?? 10);
+      const acLabel = useRegularAc ? 'AC' : 'Touch AC';
       const atkRoll =
         options?.forcedSaveRoll !== undefined
           ? options.forcedSaveRoll + dexMod + bab
           : rollD20('attack', dexMod + bab).total;
-      if (atkRoll < touchAc) {
+      if (atkRoll < targetAc) {
         return addMessage(
           state,
-          `${label}: Ranged touch attack (${atkRoll}) misses ${targetName} (Touch AC ${touchAc}).`,
+          `${label}: ${useRegularAc ? 'Ranged attack' : 'Ranged touch attack'} (${atkRoll}) misses ${targetName} (${acLabel} ${targetAc}).`,
           MessageLogCategory.CombatMiss
         );
       }
@@ -1566,13 +1673,13 @@ function executeDeclarativePoolAction(
           {
             amount: dmgTotal,
             sourceEntityId: actorId,
-            tags: ['ranged_touch', 'light_ray', action.damageType]
+            tags: useRegularAc ? ['ranged', action.damageType] : ['ranged_touch', 'light_ray', action.damageType]
           }
         ]
       });
       nextState = addMessage(
         nextState,
-        `${label}: Strikes ${targetName} (${atkRoll} vs Touch AC ${touchAc}) for ${dmgTotal} (${diceCount}d${action.dieSides}) damage!`,
+        `${label}: Strikes ${targetName} (${atkRoll} vs ${acLabel} ${targetAc}) for ${dmgTotal} (${diceCount}d${action.dieSides}) damage!`,
         MessageLogCategory.CombatHit
       );
       return processDnD35eDamage(nextState);
@@ -2260,14 +2367,21 @@ export function executeDnD35eResourcePoolAbility(
     }
   }
 
-  if (poolAction?.kind === 'reserve_save_or_condition') {
+  const reserveFormulaCheck =
+    poolAction?.kind === 'reserve_save_or_condition'
+      ? { formula: poolAction.requiredReserveFormula, minSpellLevel: poolAction.minSpellLevel }
+      : (poolAction?.kind === 'ranged_touch_ray' || poolAction?.kind === 'status_buff') &&
+          poolAction.requiredReserveFormula !== undefined
+        ? { formula: poolAction.requiredReserveFormula, minSpellLevel: poolAction.minSpellLevel ?? 1 }
+        : undefined;
+  if (reserveFormulaCheck !== undefined) {
     const reserveLevel =
       resolveDynamicModifierValues(
         [
           {
             targetStat: 'attack',
             value: 0,
-            valueFormula: poolAction.requiredReserveFormula,
+            valueFormula: reserveFormulaCheck.formula,
             bonusType: 'untyped',
             sourceId: poolId,
             sourcePath: `pool:${poolId}`,
@@ -2277,14 +2391,45 @@ export function executeDnD35eResourcePoolAbility(
         dndData,
         sysContent
       )[0]?.value ?? 0;
-    if (reserveLevel < poolAction.minSpellLevel) {
+    if (reserveLevel < reserveFormulaCheck.minSpellLevel) {
       return {
         state: reportActorActionBlocked(state, actorId, {
-          headText: `Requires Lv ${poolAction.minSpellLevel}+`,
-          logMessage: `${label}: Requires an available spell level of ${poolAction.minSpellLevel}+ in reserve.`
+          headText: `Requires Lv ${reserveFormulaCheck.minSpellLevel}+`,
+          logMessage: `${label}: Requires an available spell level of ${reserveFormulaCheck.minSpellLevel}+ in reserve.`
         }),
         success: false
       };
+    }
+    if (
+      poolAction?.kind === 'ranged_touch_ray' &&
+      options?.targetEntityId !== undefined &&
+      poolAction.rangeFtPerReserveLevel !== undefined
+    ) {
+      const effectiveRayRangeFt = Math.max(5, reserveLevel * poolAction.rangeFtPerReserveLevel);
+      const actorPos = getComponent(state, actorId, ComponentType.Position) as PositionComponent | undefined;
+      const targetPos = getComponent(state, options.targetEntityId, ComponentType.Position) as
+        PositionComponent | undefined;
+      if (actorPos && targetPos) {
+        const distFt = measureFootprintToFootprintDistanceFt(
+          actorPos.x,
+          actorPos.y,
+          Math.max(1, actorPos.footprintWidth ?? 1),
+          Math.max(1, actorPos.footprintHeight ?? 1),
+          targetPos.x,
+          targetPos.y,
+          Math.max(1, targetPos.footprintWidth ?? 1),
+          Math.max(1, targetPos.footprintHeight ?? 1)
+        );
+        if (distFt > effectiveRayRangeFt) {
+          return {
+            state: reportActorActionBlocked(state, actorId, {
+              headText: 'Out of Range',
+              logMessage: `${label}: Target is ${distFt} ft away (max range ${effectiveRayRangeFt} ft).`
+            }),
+            success: false
+          };
+        }
+      }
     }
   }
 

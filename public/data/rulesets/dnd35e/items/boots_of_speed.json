@@ -32,7 +32,7 @@
       "resourcePool": {
         "poolId": "boots_of_speed_haste",
         "maxBase": 10,
-        "refreshCycle": "rest_8h",
+        "refreshCycle": "daily",
         "actionCost": "free"
       },
       "activatedAbilities": [

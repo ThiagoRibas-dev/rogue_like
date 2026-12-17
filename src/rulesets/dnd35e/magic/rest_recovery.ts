@@ -79,6 +79,7 @@ const FAST_REST_DIVISOR = 4;
 const TWO_HOURS_IN_ROUNDS = Math.max(1, Math.floor(EIGHT_HOURS_IN_ROUNDS / FAST_REST_DIVISOR));
 const FAST_REST_TAG = DND35E_TRAIT_TAG.Sleep2hFullRest;
 const NO_ARMOR_SLEEP_FATIGUE_TAG = DND35E_TRAIT_TAG.SleepWithoutArmorFatigue;
+const NO_MEDIUM_ARMOR_SLEEP_FATIGUE_TAG = DND35E_TRAIT_TAG.SleepInMediumArmorNoFatigue;
 const MEDIUM_ARMOR_TAG = DND35E_ARMOR_TAG.Medium;
 const HEAVY_ARMOR_TAG = DND35E_ARMOR_TAG.Heavy;
 const FATIGUE_IMMUNITY_ID = DND35E_IMMUNITY_KEY.Fatigue;
@@ -230,10 +231,14 @@ export function applyEightHourRestToActor(
   const preRestDag = evaluateDnD35eEntityDAG(nextState, actorId);
   const preRestTags = preRestDag?.selfTags ?? [];
   const preRestImmunities = preRestDag?.dndData.immunities ?? [];
+  const wearingMediumArmor = preRestTags.includes(MEDIUM_ARMOR_TAG);
+  const wearingHeavyArmor = preRestTags.includes(HEAVY_ARMOR_TAG);
+  const exemptAllArmorFatigue = preRestTags.includes(NO_ARMOR_SLEEP_FATIGUE_TAG);
+  const exemptMediumArmorFatigue = preRestTags.includes(NO_MEDIUM_ARMOR_SLEEP_FATIGUE_TAG);
   const suffersArmorSleepFatigue =
-    (preRestTags.includes(MEDIUM_ARMOR_TAG) || preRestTags.includes(HEAVY_ARMOR_TAG)) &&
-    !preRestTags.includes(NO_ARMOR_SLEEP_FATIGUE_TAG) &&
-    !preRestImmunities.includes(FATIGUE_IMMUNITY_ID);
+    !preRestImmunities.includes(FATIGUE_IMMUNITY_ID) &&
+    !exemptAllArmorFatigue &&
+    (wearingHeavyArmor || (wearingMediumArmor && !exemptMediumArmorFatigue));
   if (suffersArmorSleepFatigue && !nextConditions.includes('fatigued')) {
     nextConditions = [...nextConditions, 'fatigued'];
   }

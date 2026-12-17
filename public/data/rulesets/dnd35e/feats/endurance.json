@@ -10,7 +10,7 @@
       "category": "feat",
       "usageMode": "passive",
       "grantedTags": [
-        "trait:sleep_without_armor_fatigue"
+        "trait:sleep_in_medium_armor_no_fatigue"
       ],
       "modifiers": [
         {
@@ -42,13 +42,6 @@
           }
         }
       ]
-    },
-    "ruleOverrides": [
-      {
-        "id": "sleep_in_medium_armor",
-        "ruleKey": "sleep_in_medium_armor",
-        "value": true
-      }
-    ]
+    }
   }
 }

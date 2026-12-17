@@ -115,6 +115,7 @@ import {
   onDnD35eActorMovementStep,
   onDnD35eActorTurnEnd,
   onDnD35eActorTurnStart,
+  onDnD35eCombatStart,
   onDnD35eWorldHourElapsed,
   resolveDnD35eActionEnergyCost
 } from './cartridge/dnd35e_lifecycle_adapter.ts';
@@ -310,6 +311,7 @@ export const dnd35eRulesetContract: RulesetContract = {
   getValidRulesetVerbsForTarget: getDnD35eValidVerbsForTarget,
   validateWandActivation: validateDnD35eWandActivation,
   projectInspectLoreLines: projectDnD35eInspectLoreLines,
+  onCombatStart: onDnD35eCombatStart,
   onActorTurnStart: onDnD35eActorTurnStart,
   onActorTurnEnd: onDnD35eActorTurnEnd,
   onActorMovementStep: onDnD35eActorMovementStep,

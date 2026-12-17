@@ -256,7 +256,10 @@ export function executeDnD35eSpellCast(
 
   const meta = summarizeMetamagic(subPlan.effectiveMetamagicFeatIds, sysContent, subPlan.slotFreeFeatIds);
   const casterMods = casterDag.statModifiers ?? casterDag.dndData.statModifiers ?? [];
-  const spellEffectTags = projectSpellEffectTags(spell, meta.flags);
+  const castingTradition = castingClassDef?.castingTradition;
+  const spellEffectTags = projectSpellEffectTags(spell, meta.flags, {
+    ...(castingTradition !== undefined && castingTradition !== 'none' ? { castingTradition } : {})
+  });
   const casterChassis = aggregateProgressionChassis(casterDag.dndData.tracks, 0);
   const effectiveCasterLevel =
     castContext.casterLevelOverride !== undefined
@@ -267,7 +270,8 @@ export function executeDnD35eSpellCast(
             casterSelfTags: casterDag.selfTags,
             metamagic: meta.flags,
             actorTotalHd: casterChassis.totalHD,
-            castingClassId: book!.classId
+            castingClassId: book!.classId,
+            ...(castingTradition !== undefined && castingTradition !== 'none' ? { castingTradition } : {})
           });
   const dcMods = casterMods.filter((m) => m.targetStat === 'spell_save_dc' || m.targetStat === 'spell_dc');
   const srPenMods = casterMods.filter((m) => m.targetStat === 'caster_level_check_vs_sr');

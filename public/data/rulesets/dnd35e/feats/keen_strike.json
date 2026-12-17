@@ -29,7 +29,16 @@
         },
         {
           "type": "has_feat",
-          "featId": "improved_critical"
+          "featId": "improved_critical",
+          "targetId": "unarmed_strike"
+        },
+        {
+          "type": "min_character_level",
+          "minLevel": 21
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:ki_strike_adamantine"
         }
       ]
     },
@@ -37,7 +46,7 @@
       {
         "id": "keen_strike_threat",
         "target": "crit_threat_doubling",
-        "value": 1,
+        "value": 2,
         "type": "threat_expansion",
         "condition": {
           "effectTagsAny": [

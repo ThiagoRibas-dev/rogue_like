@@ -258,6 +258,8 @@ export function evaluateLethalDamageInterception(params: {
   readonly entityId: EntityId;
   readonly newHp: number;
   readonly incomingDamage?: number | undefined;
+  readonly realHpDamageApplied?: number | undefined;
+  readonly tempHpAbsorbed?: number | undefined;
   readonly forcedDefensiveSaveRoll?: number | undefined;
   readonly killerId?: EntityId | undefined;
   readonly interaction?: InteractionChain | undefined;
@@ -479,8 +481,23 @@ export function evaluateLethalDamageInterception(params: {
       });
       if (saveOutcome.success) {
         const reducedAmount = Math.floor(incomingDamage / 2);
-        const restoredHp = Math.min(latestFighter.maxHp, latestFighter.hp + reducedAmount);
+        const realHpRestoreCap =
+          params.realHpDamageApplied !== undefined
+            ? Math.min(reducedAmount, params.realHpDamageApplied)
+            : reducedAmount;
+        const restoredHp = Math.min(latestFighter.maxHp, latestFighter.hp + realHpRestoreCap);
         nextState = addComponent(nextState, entityId, { ...latestFighter, hp: restoredHp });
+        const tempHpRefund =
+          params.tempHpAbsorbed !== undefined
+            ? Math.min(params.tempHpAbsorbed, Math.max(0, reducedAmount - realHpRestoreCap))
+            : 0;
+        if (tempHpRefund > 0) {
+          const curDnd = getDnD35EntityData(nextState, entityId);
+          nextState = setDnD35EntityData(nextState, entityId, {
+            ...curDnd,
+            tempHp: (curDnd.tempHp ?? 0) + tempHpRefund
+          });
+        }
         nextState = addFloatingText(nextState, entityId, 'DEFENSIVE ROLL!', '#38bdf8');
         nextState = addMessage(
           nextState,

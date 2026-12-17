@@ -75,6 +75,7 @@ export interface EquippedWeaponProfile {
   readonly cannotTwoHandStr?: boolean | undefined;
   readonly isExotic1HMartial2H?: boolean | undefined;
   readonly reachFt?: number | undefined;
+  readonly isRanged?: boolean | undefined;
   readonly strikesAdjacent?: boolean | undefined;
   readonly attackBonus: number;
   readonly sizeAttackPenalty: number;
@@ -359,6 +360,10 @@ export function parseEquippedItem(
   );
   const damageBonus = Math.max(MIN_WEAPON_DAMAGE_BONUS, enhBonus - weaponPenalty);
   const hasReachTag = itemTags.includes('reach_10ft') || itemTags.includes('reach');
+  const isRanged =
+    itemTags.includes('ranged') ||
+    itemTags.includes('weapon_ranged') ||
+    (weaponStats?.rangeIncrementFt !== undefined && weaponStats.rangeIncrementFt > 0);
 
   return {
     isArmed: true,
@@ -382,6 +387,7 @@ export function parseEquippedItem(
     cannotTwoHandStr,
     isExotic1HMartial2H,
     reachFt: weaponStats?.reachFt ?? (hasReachTag ? 10 : 5),
+    isRanged,
     strikesAdjacent: weaponStats?.strikesAdjacent ?? !hasReachTag,
     attackBonus,
     sizeAttackPenalty: wieldProfile.attackPenalty,
