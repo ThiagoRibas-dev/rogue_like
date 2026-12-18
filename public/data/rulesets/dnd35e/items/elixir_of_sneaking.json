@@ -1,0 +1,26 @@
+{
+  "elixir_of_sneaking": {
+    "id": "elixir_of_sneaking",
+    "name": "Elixir of Sneaking",
+    "unidentifiedName": "Shimmering Elixir",
+    "description": "Drinking this elixir grants a +10 competence bonus on Move Silently checks for 1 hour (DMG p. 255).",
+    "glyph": "!",
+    "fg": "#8b5cf6",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "consumable",
+    "weight": 0,
+    "baseValue": 250,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "potion",
+      "alchemical"
+    ],
+    "consumable": {
+      "effectId": "elixir_of_sneaking_dose",
+      "charges": 1
+    },
+    "spriteId": "dcss_item_potion_black_new"
+  }
+}

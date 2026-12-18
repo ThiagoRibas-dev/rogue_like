@@ -1,0 +1,45 @@
+{
+  "dwarven_plate": {
+    "id": "dwarven_plate",
+    "baseItemId": "full_plate",
+    "name": "Dwarven Plate",
+    "unidentifiedName": "Adamantine Full Plate",
+    "description": "Nonmagical masterwork full plate crafted of adamantine (heavy, +8 AC, Max Dex +1, ACP -5, ASF 35%, grants DR 3/-; DMG p. 220).",
+    "glyph": "[",
+    "fg": "#94a3b8",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 50,
+    "baseValue": 16500,
+    "currencyUnit": "gp",
+    "tags": [
+      "armor",
+      "heavy",
+      "metal",
+      "material:adamantine"
+    ],
+    "equippable": {
+      "slot": "torso",
+      "attackBonus": 0,
+      "defenseBonus": 8,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "armorStats": {
+      "armorCategory": "heavy",
+      "armorBonus": 8,
+      "maxDexBonus": 1,
+      "armorCheckPenalty": -5,
+      "arcaneSpellFailure": 35,
+      "speed30Ft": 20,
+      "speed20Ft": 15
+    },
+    "specialMaterial": "adamantine",
+    "magicalProperties": {
+      "enhancementBonus": 0,
+      "isMasterwork": true
+    },
+    "spriteId": "dcss_item_armor_torso_plate_mail_1"
+  }
+}

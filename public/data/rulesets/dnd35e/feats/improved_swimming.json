@@ -1,0 +1,22 @@
+{
+  "improved_swimming": {
+    "id": "improved_swimming",
+    "name": "Improved Swimming",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You can swim half your speed as a move action or your full speed as a full-round action (Complete Adventurer p. 110).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_skill_ranks",
+      "skillId": "swim",
+      "minRanks": 6
+    },
+    "ruleOverrides": [
+      {
+        "id": "improved_swimming_step_up",
+        "ruleKey": "swim_speed_step_up",
+        "value": true
+      }
+    ]
+  }
+}

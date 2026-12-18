@@ -1,0 +1,47 @@
+{
+  "axiomatic_heritage": {
+    "id": "axiomatic_heritage",
+    "name": "Axiomatic Heritage",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain a +4 bonus on Will saving throws against enchantment (charm) effects and a +1 bonus on saves against spells and spell-like abilities of chaotic creatures (Planar Handbook p. 37).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "alignment_in",
+      "allowedAlignments": [
+        "LG",
+        "NG",
+        "LN",
+        "N",
+        "LE",
+        "NE"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "axiomatic_heritage_charm",
+        "target": "will",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "effect:charm",
+            "subschool:charm"
+          ]
+        }
+      },
+      {
+        "id": "axiomatic_heritage_chaotic",
+        "target": "save_all",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "alignment:chaotic",
+            "subtype:chaotic"
+          ]
+        }
+      }
+    ]
+  }
+}

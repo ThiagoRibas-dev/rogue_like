@@ -1,0 +1,43 @@
+{
+  "indomitable_soul": {
+    "id": "indomitable_soul",
+    "name": "Indomitable Soul",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Whenever you make a Will save against a mind-affecting or fear effect, you roll twice and take the better result (Player’s Handbook II p. 80).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "endurance"
+        },
+        {
+          "type": "has_feat",
+          "featId": "iron_will"
+        }
+      ]
+    },
+    "nextRoundSaveRetry": {
+      "requiredTagsAny": [
+        "effect:mind_affecting",
+        "effect:fear"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "indomitable_soul_will",
+        "target": "will",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "effect:mind_affecting",
+            "effect:fear"
+          ]
+        }
+      }
+    ]
+  }
+}

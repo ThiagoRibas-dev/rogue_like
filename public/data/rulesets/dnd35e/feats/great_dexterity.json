@@ -1,0 +1,21 @@
+{
+  "great_dexterity": {
+    "id": "great_dexterity",
+    "name": "Great Dexterity",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Your Dexterity score increases by 1 point. Can be taken multiple times; effects stack (ELH p. 57).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "modifiers": [
+      {
+        "id": "great_dexterity_mod",
+        "target": "dex",
+        "value": 1,
+        "type": "inherent"
+      }
+    ]
+  }
+}

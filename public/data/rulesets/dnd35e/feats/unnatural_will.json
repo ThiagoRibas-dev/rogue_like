@@ -1,0 +1,43 @@
+{
+  "unnatural_will": {
+    "id": "unnatural_will",
+    "name": "Unnatural Will",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Add your Charisma modifier to all Will saving throws against fear effects; stacks with your Wisdom modifier (Heroes of Horror p. 124).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "cha",
+          "minScore": 12
+        },
+        {
+          "type": "has_feat",
+          "featId": "iron_will"
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "unnatural_will_fear",
+        "target": "will",
+        "value": 0,
+        "valueFormula": {
+          "kind": "ability_modifier",
+          "ability": "cha"
+        },
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "effect:fear",
+            "descriptor:fear",
+            "fear"
+          ]
+        }
+      }
+    ]
+  }
+}

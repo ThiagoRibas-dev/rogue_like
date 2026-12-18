@@ -1,0 +1,30 @@
+{
+  "recover_breath": {
+    "id": "recover_breath",
+    "name": "Recover Breath",
+    "sourceOrigin": "non_srd",
+    "featCategory": "monster",
+    "description": "Reduces the cooldown interval between uses of your breath weapon by 1 round (minimum 1 round; Draconomicon p. 73).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "con",
+          "minScore": 17
+        },
+        {
+          "type": "has_tag",
+          "tag": "trait:breath_weapon"
+        }
+      ]
+    },
+    "metaBreathProfile": {
+      "toggleId": "recover_breath",
+      "name": "Recover Breath",
+      "damageMultiplier": 1,
+      "cooldownDeltaRounds": -1
+    }
+  }
+}

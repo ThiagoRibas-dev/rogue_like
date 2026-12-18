@@ -1,0 +1,21 @@
+{
+  "armor_skin": {
+    "id": "armor_skin",
+    "name": "Armor Skin",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "You gain a +1 natural armor bonus to Armor Class, or your existing natural armor bonus increases by 1. May be taken multiple times; effects stack (ELH p. 50).",
+    "isFighterBonusFeat": true,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "modifiers": [
+      {
+        "id": "armor_skin_nac",
+        "target": "ac",
+        "value": 1,
+        "type": "natural_armor_enhancement"
+      }
+    ]
+  }
+}

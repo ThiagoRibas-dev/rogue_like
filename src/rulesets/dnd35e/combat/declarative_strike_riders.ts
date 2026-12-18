@@ -1,3 +1,4 @@
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { evaluateDiceExpression, rollD20 } from '../math/dice.ts';
 import type { AbilityId } from '../types/stats.types.ts';
 import type { DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
@@ -15,6 +16,7 @@ export interface EvaluateDeclarativeWeaponStrikeRidersParams {
   readonly attackerHd: number;
   readonly attackerAbilityMods: Readonly<Record<AbilityId, number>>;
   readonly defenderSaveMods: Readonly<Record<'fort' | 'ref' | 'will', number>>;
+  readonly attackerTags?: ReadonlyArray<string> | undefined;
   readonly defenderTags: ReadonlyArray<string>;
   readonly weaponTags: ReadonlyArray<string>;
   readonly priorHitsOnTarget: number;
@@ -52,6 +54,11 @@ export interface DeclarativeWeaponStrikeRiderEvaluationResult {
     readonly conditionId: string;
     readonly durationRounds: number;
   }>;
+  readonly appliedAbilityDamages: ReadonlyArray<{
+    readonly ability: AbilityId;
+    readonly amount: number;
+  }>;
+  readonly clearAlternateFormStatuses: boolean;
   readonly bonusAlignedDamage: number;
   readonly alignedDamageTypes: ReadonlyArray<string>;
   readonly extraWeaponAttacksGranted: number;
@@ -72,6 +79,8 @@ export function evaluateDeclarativeWeaponStrikeRiders(
   params: EvaluateDeclarativeWeaponStrikeRidersParams
 ): DeclarativeWeaponStrikeRiderEvaluationResult {
   const appliedConditions: Array<{ readonly conditionId: string; readonly durationRounds: number }> = [];
+  const appliedAbilityDamages: Array<{ readonly ability: AbilityId; readonly amount: number }> = [];
+  let clearAlternateFormStatuses = false;
   let bonusAlignedDamage = 0;
   const alignedDamageTypes: string[] = [];
   let extraWeaponAttacksGranted = 0;
@@ -88,16 +97,39 @@ export function evaluateDeclarativeWeaponStrikeRiders(
 
     switch (rider.kind) {
       case 'crit_gated_save': {
-        if (!params.isCriticalConfirmed) break;
+        if (rider.requireCritical !== false && !params.isCriticalConfirmed) break;
+        if (
+          rider.weaponCondition &&
+          !matchesEntityTagCondition(rider.weaponCondition, params.defenderTags, params.weaponTags, params.attackerTags)
+        ) {
+          break;
+        }
+        if (
+          rider.targetCondition &&
+          !matchesEntityTagCondition(rider.targetCondition, params.defenderTags, params.weaponTags, params.attackerTags)
+        ) {
+          break;
+        }
         const abilityMod = rider.dcAbility !== undefined ? (params.attackerAbilityMods[rider.dcAbility] ?? 0) : 0;
         const halfHd = rider.dcHalfHd === true ? Math.floor(params.attackerHd / 2) : 0;
         const saveDc = rider.dcBase + abilityMod + halfHd;
         const saveRes = rollD20('save', params.defenderSaveMods[rider.saveType] ?? 0, params.forcedSaveRoll);
         if (saveRes.total < saveDc) {
-          appliedConditions.push({
-            conditionId: rider.conditionId,
-            durationRounds: rider.durationRounds ?? 1
-          });
+          if (rider.conditionId !== undefined) {
+            appliedConditions.push({
+              conditionId: rider.conditionId,
+              durationRounds: rider.durationRounds ?? 1
+            });
+          }
+          if (rider.abilityDamageStat !== undefined && rider.abilityDamageDice !== undefined) {
+            const abDmg = Math.max(0, evaluateDiceExpression(rider.abilityDamageDice).total);
+            if (abDmg > 0) {
+              appliedAbilityDamages.push({ ability: rider.abilityDamageStat, amount: abDmg });
+            }
+          }
+          if (rider.clearAlternateFormStatuses === true) {
+            clearAlternateFormStatuses = true;
+          }
         }
         break;
       }
@@ -128,7 +160,7 @@ export function evaluateDeclarativeWeaponStrikeRiders(
         if (matchesTags) {
           const rollTotal = evaluateDiceExpression(rider.damageDice).total;
           bonusAlignedDamage += rollTotal;
-          alignedDamageTypes.push(rider.alignmentTag);
+          alignedDamageTypes.push(rider.alignmentTag ?? rider.damageType);
         }
         break;
       }
@@ -160,6 +192,8 @@ export function evaluateDeclarativeWeaponStrikeRiders(
 
   return {
     appliedConditions,
+    appliedAbilityDamages,
+    clearAlternateFormStatuses,
     bonusAlignedDamage,
     alignedDamageTypes,
     extraWeaponAttacksGranted,

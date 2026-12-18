@@ -1,0 +1,24 @@
+{
+  "inside_connection": {
+    "id": "inside_connection",
+    "name": "Inside Connection",
+    "sourceOrigin": "non_srd",
+    "featCategory": "skill",
+    "description": "You gain a +4 circumstance bonus on Diplomacy and Gather Information checks when dealing with members of your chosen organization (Races of Destiny p. 152).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "inside_connection_diplomacy",
+        "target": "skill:diplomacy",
+        "value": 4,
+        "type": "circumstance"
+      },
+      {
+        "id": "inside_connection_gather",
+        "target": "skill:gather_information",
+        "value": 4,
+        "type": "circumstance"
+      }
+    ]
+  }
+}

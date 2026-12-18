@@ -1,0 +1,124 @@
+{
+  "clan_prestige": {
+    "id": "clan_prestige",
+    "name": "Clan Prestige",
+    "sourceOrigin": "non_srd",
+    "featCategory": "skill",
+    "description": "You gain a +4 bonus on Charisma-based skill checks when interacting with members of your clan or other dwarves (Races of Stone p. 137).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "dwarf"
+          ]
+        },
+        {
+          "type": "min_ability",
+          "ability": "cha",
+          "minScore": 13
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "clan_prestige_bluff",
+        "target": "skill:bluff",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:dwarf",
+            "race:dwarf"
+          ]
+        }
+      },
+      {
+        "id": "clan_prestige_diplomacy",
+        "target": "skill:diplomacy",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:dwarf",
+            "race:dwarf"
+          ]
+        }
+      },
+      {
+        "id": "clan_prestige_disguise",
+        "target": "skill:disguise",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:dwarf",
+            "race:dwarf"
+          ]
+        }
+      },
+      {
+        "id": "clan_prestige_gather_information",
+        "target": "skill:gather_information",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:dwarf",
+            "race:dwarf"
+          ]
+        }
+      },
+      {
+        "id": "clan_prestige_handle_animal",
+        "target": "skill:handle_animal",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:dwarf",
+            "race:dwarf"
+          ]
+        }
+      },
+      {
+        "id": "clan_prestige_intimidate",
+        "target": "skill:intimidate",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:dwarf",
+            "race:dwarf"
+          ]
+        }
+      },
+      {
+        "id": "clan_prestige_perform",
+        "target": "skill:perform",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:dwarf",
+            "race:dwarf"
+          ]
+        }
+      },
+      {
+        "id": "clan_prestige_use_magic_device",
+        "target": "skill:use_magic_device",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:dwarf",
+            "race:dwarf"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "reinforced_wings": {
+    "id": "reinforced_wings",
+    "name": "Reinforced Wings",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You can fly while wearing medium armor or carrying a medium load (Races of the Dragon p. 100).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 13
+        },
+        {
+          "type": "min_fly_speed",
+          "minSpeedFt": 10
+        }
+      ]
+    },
+    "ruleOverrides": [
+      {
+        "id": "reinforced_wings_med_fly",
+        "ruleKey": "fly_in_medium_armor_or_load",
+        "value": true
+      }
+    ]
+  }
+}

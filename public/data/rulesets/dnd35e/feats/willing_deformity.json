@@ -1,0 +1,26 @@
+{
+  "willing_deformity": {
+    "id": "willing_deformity",
+    "name": "Willing Deformity",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Through deliberate scarification or ritual mutilation, you gain a +3 bonus on Intimidate checks (Heroes of Horror p. 125 / Book of Vile Darkness p. 50).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "alignment_in",
+      "allowedAlignments": [
+        "LE",
+        "NE",
+        "CE"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "willing_deformity_intimidate",
+        "target": "skill:intimidate",
+        "value": 3,
+        "type": "untyped"
+      }
+    ]
+  }
+}

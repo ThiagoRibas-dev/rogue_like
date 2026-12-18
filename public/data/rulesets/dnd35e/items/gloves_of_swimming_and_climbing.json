@@ -1,0 +1,49 @@
+{
+  "gloves_of_swimming_and_climbing": {
+    "id": "gloves_of_swimming_and_climbing",
+    "name": "Gloves of Swimming and Climbing",
+    "unidentifiedName": "Lightweight Gloves",
+    "description": "Grants a +5 competence bonus on Swim checks and Climb checks (DMG p. 257).",
+    "glyph": "\"",
+    "fg": "#0ea5e9",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 6250,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:arm"
+    ],
+    "equippable": {
+      "slot": "arm",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:gloves_of_swimming_and_climbing",
+      "name": "Gloves of Swimming and Climbing",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "gloves_swim",
+          "target": "skill:swim",
+          "value": 5,
+          "type": "competence"
+        },
+        {
+          "id": "gloves_climb",
+          "target": "skill:climb",
+          "value": 5,
+          "type": "competence"
+        }
+      ]
+    },
+    "spriteId": "dcss_item_armor_hands_gauntlet_1"
+  }
+}

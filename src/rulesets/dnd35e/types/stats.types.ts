@@ -109,6 +109,12 @@ export type StatModifierValueFormula =
       readonly kind: 'ability_modifier';
       readonly ability: AbilityId;
       readonly minZero?: boolean | undefined;
+      readonly multiplier?: number | undefined;
+    }
+  | {
+      readonly kind: 'total_hd';
+      readonly multiplier?: number | undefined;
+      readonly flatOffset?: number | undefined;
     }
   | {
       readonly kind: 'allocated_points';

@@ -276,7 +276,23 @@ export function applyEightHourRestToActor(
     if (fighter.maxHp !== effectiveMaxHp) {
       nextState = addComponent(nextState, actorId, { ...fighter, maxHp: effectiveMaxHp });
     }
-    nextState = applyDnD35eHealingToActor(nextState, actorId, effectiveHd * mult, {
+    const restTags = dag?.selfTags ?? [];
+    const restMods = dag?.statModifiers ?? [];
+    const healMultMod = resolveTypedModifiers(
+      restMods.filter((m) => m.targetStat === 'natural_healing_multiplier'),
+      { selfTags: restTags }
+    );
+    const hasDoubleHealTag = restTags.includes(DND35E_TRAIT_TAG.DoubleNaturalHealing);
+    const effectiveHealMult = Math.max(1, healMultMod, hasDoubleHealTag ? 2 : 1);
+    const flatRestHealBonus = Math.max(
+      0,
+      resolveTypedModifiers(
+        restMods.filter((m) => m.targetStat === 'natural_healing_rest_bonus'),
+        { selfTags: restTags }
+      )
+    );
+    const totalNaturalRestHeal = Math.max(1, effectiveHd * mult * effectiveHealMult + flatRestHealBonus);
+    nextState = applyDnD35eHealingToActor(nextState, actorId, totalNaturalRestHeal, {
       sourceKind: 'natural_rest',
       maxHpOverride: effectiveMaxHp
     }).state;

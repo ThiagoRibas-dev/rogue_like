@@ -1,0 +1,45 @@
+{
+  "mithral_shirt": {
+    "id": "mithral_shirt",
+    "baseItemId": "chain_shirt",
+    "name": "Mithral Shirt",
+    "unidentifiedName": "Fine Mithral Chain Shirt",
+    "description": "Extremely light mithral chain shirt (light armor, +4 AC, Max Dex +6, ACP 0, ASF 10%, 10 lb; DMG p. 220).",
+    "glyph": "[",
+    "fg": "#cbd5e1",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 10,
+    "baseValue": 1100,
+    "currencyUnit": "gp",
+    "tags": [
+      "armor",
+      "light",
+      "metal",
+      "material:mithral"
+    ],
+    "equippable": {
+      "slot": "torso",
+      "attackBonus": 0,
+      "defenseBonus": 4,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "armorStats": {
+      "armorCategory": "light",
+      "armorBonus": 4,
+      "maxDexBonus": 6,
+      "armorCheckPenalty": 0,
+      "arcaneSpellFailure": 10,
+      "speed30Ft": 30,
+      "speed20Ft": 20
+    },
+    "specialMaterial": "mithral",
+    "magicalProperties": {
+      "enhancementBonus": 0,
+      "isMasterwork": true
+    },
+    "spriteId": "item_leather_armor"
+  }
+}

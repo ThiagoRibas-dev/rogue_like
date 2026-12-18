@@ -1,0 +1,45 @@
+{
+  "hand_of_the_mage": {
+    "id": "hand_of_the_mage",
+    "name": "Hand of the Mage",
+    "unidentifiedName": "Mummified Hand Pendant",
+    "description": "Allows the wearer to utilize mage hand at will (CL 2nd; DMG p. 258).",
+    "glyph": "\"",
+    "fg": "#a855f7",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 2,
+    "baseValue": 900,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:neck"
+    ],
+    "equippable": {
+      "slot": "neck",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:hand_of_the_mage",
+      "name": "Hand of the Mage",
+      "category": "sp",
+      "usageMode": "activated",
+      "activatedAbilities": [
+        {
+          "abilityId": "hand_of_the_mage_cast",
+          "name": "Mage Hand",
+          "shortLabel": "Mage Hand",
+          "actionCost": "standard",
+          "spellLikeSpellId": "mage_hand",
+          "spellLikeCasterLevel": 2
+        }
+      ]
+    },
+    "spriteId": "item_ankh"
+  }
+}

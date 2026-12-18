@@ -1,0 +1,33 @@
+{
+  "favored_magic_foe": {
+    "id": "favored_magic_foe",
+    "name": "Favored Magic Foe",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "Against your chosen favored creature type, you gain a +2 bonus on saving throws against their spells and spell-like abilities and +1 to the save DC of your spells against them (Complete Mage p. 42).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "modifiers": [
+      {
+        "id": "favored_magic_foe_save",
+        "target": "save_all",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "effect:spell",
+            "effect:spell_like"
+          ]
+        }
+      },
+      {
+        "id": "favored_magic_foe_dc",
+        "target": "spell_dc",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

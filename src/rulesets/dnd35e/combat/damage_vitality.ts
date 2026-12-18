@@ -163,10 +163,21 @@ export function mitigateIncomingDamage(options: {
   let suppressSecondaryInjuryRiders = false;
   const isPhysical = PHYSICAL_DAMAGE_TYPES.includes(options.damageType);
 
+  const DR_REDUCE_TAG_PREFIX = 'dr_reduce:';
+  let drReductionAmount = 0;
+  for (const tag of options.attackBypassTags) {
+    if (!tag.startsWith(DR_REDUCE_TAG_PREFIX)) continue;
+    const parsed = Number(tag.slice(DR_REDUCE_TAG_PREFIX.length));
+    if (!Number.isNaN(parsed) && parsed > 0) {
+      drReductionAmount += parsed;
+    }
+  }
+
   if (isPhysical && options.damageReduction !== undefined && options.damageReduction.amount > 0) {
     const bypassed = doesAttackBypassDR(options.damageReduction, options.attackBypassTags);
     if (!bypassed) {
-      drAbsorbed = Math.min(workingDamage, options.damageReduction.amount);
+      const effectiveDrAmount = Math.max(0, options.damageReduction.amount - drReductionAmount);
+      drAbsorbed = Math.min(workingDamage, effectiveDrAmount);
       workingDamage -= drAbsorbed;
       if (workingDamage <= 0) {
         suppressSecondaryInjuryRiders = true;
@@ -200,7 +211,8 @@ export function mitigateIncomingDamage(options: {
         hasBypassTag(options.attackBypassTags, DR_BYPASS_KEY.Hardness20)) &&
       options.objectHardness < ADAMANTINE_BYPASS_HARDNESS_MAX;
     if (!bypassAllHardness && !adamantineBypass) {
-      workingDamage = Math.max(0, workingDamage - options.objectHardness);
+      const effectiveHardness = Math.max(0, options.objectHardness - drReductionAmount);
+      workingDamage = Math.max(0, workingDamage - effectiveHardness);
     }
   }
 

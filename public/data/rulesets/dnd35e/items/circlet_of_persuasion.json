@@ -1,0 +1,91 @@
+{
+  "circlet_of_persuasion": {
+    "id": "circlet_of_persuasion",
+    "name": "Circlet of Persuasion",
+    "unidentifiedName": "Silver Headband",
+    "description": "Grants a +3 competence bonus on the wearer’s Charisma-based checks (DMG p. 252).",
+    "glyph": "\"",
+    "fg": "#e2e8f0",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 4500,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:head"
+    ],
+    "equippable": {
+      "slot": "head",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:circlet_of_persuasion",
+      "name": "Circlet of Persuasion",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "circlet_persuasion_cha_check",
+          "target": "cha_check",
+          "value": 3,
+          "type": "competence"
+        },
+        {
+          "id": "circlet_persuasion_bluff",
+          "target": "skill:bluff",
+          "value": 3,
+          "type": "competence"
+        },
+        {
+          "id": "circlet_persuasion_diplomacy",
+          "target": "skill:diplomacy",
+          "value": 3,
+          "type": "competence"
+        },
+        {
+          "id": "circlet_persuasion_disguise",
+          "target": "skill:disguise",
+          "value": 3,
+          "type": "competence"
+        },
+        {
+          "id": "circlet_persuasion_gather_information",
+          "target": "skill:gather_information",
+          "value": 3,
+          "type": "competence"
+        },
+        {
+          "id": "circlet_persuasion_handle_animal",
+          "target": "skill:handle_animal",
+          "value": 3,
+          "type": "competence"
+        },
+        {
+          "id": "circlet_persuasion_intimidate",
+          "target": "skill:intimidate",
+          "value": 3,
+          "type": "competence"
+        },
+        {
+          "id": "circlet_persuasion_perform",
+          "target": "skill:perform",
+          "value": 3,
+          "type": "competence"
+        },
+        {
+          "id": "circlet_persuasion_use_magic_device",
+          "target": "skill:use_magic_device",
+          "value": 3,
+          "type": "competence"
+        }
+      ]
+    },
+    "spriteId": "dcss_item_armor_headgear_crested_helmet"
+  }
+}

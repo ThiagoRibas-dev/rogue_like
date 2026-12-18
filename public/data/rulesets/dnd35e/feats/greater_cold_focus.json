@@ -1,0 +1,28 @@
+{
+  "greater_cold_focus": {
+    "id": "greater_cold_focus",
+    "name": "Greater Cold Focus",
+    "sourceOrigin": "non_srd",
+    "featCategory": "spellcasting",
+    "description": "Add an additional +1 to the saving throw DC for all spells you cast with the cold descriptor; stacks with Cold Focus (Frostburn p. 48).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "cold_focus"
+    },
+    "modifiers": [
+      {
+        "id": "greater_cold_focus_dc",
+        "target": "spell_dc",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "descriptor:cold",
+            "damage_type:cold"
+          ]
+        }
+      }
+    ]
+  }
+}

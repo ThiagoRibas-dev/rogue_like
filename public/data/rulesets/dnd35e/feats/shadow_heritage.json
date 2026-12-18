@@ -1,0 +1,36 @@
+{
+  "shadow_heritage": {
+    "id": "shadow_heritage",
+    "name": "Shadow Heritage",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain a +3 bonus on Hide and Move Silently checks when in darkness or shadowy illumination (Planar Handbook p. 41).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "shadow_heritage_hide",
+        "target": "skill:hide",
+        "value": 3,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "lighting:dim",
+            "lighting:darkness"
+          ]
+        }
+      },
+      {
+        "id": "shadow_heritage_ms",
+        "target": "skill:move_silently",
+        "value": 3,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "lighting:dim",
+            "lighting:darkness"
+          ]
+        }
+      }
+    ]
+  }
+}

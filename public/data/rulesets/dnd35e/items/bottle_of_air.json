@@ -1,0 +1,38 @@
+{
+  "bottle_of_air": {
+    "id": "bottle_of_air",
+    "name": "Bottle of Air",
+    "unidentifiedName": "Corked Glass Bottle",
+    "description": "Continually renews breathable air inside, allowing its possessor to breathe underwater, in vacuum, or amid harmful gases (DMG p. 250).",
+    "glyph": "!",
+    "fg": "#38bdf8",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "tool",
+    "weight": 2,
+    "baseValue": 7250,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous"
+    ],
+    "equippable": {
+      "slot": "hand",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:bottle_of_air",
+      "name": "Bottle of Air",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:water_breathing",
+        "trait:protected_from_gas_and_vacuum"
+      ]
+    },
+    "spriteId": "dcss_item_potion_cyan_new"
+  }
+}

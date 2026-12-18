@@ -1,0 +1,38 @@
+{
+  "periapt_of_proof_against_poison": {
+    "id": "periapt_of_proof_against_poison",
+    "name": "Periapt of Proof against Poison",
+    "unidentifiedName": "Black Gem Pendant",
+    "description": "Grants the wearer complete immunity to poison (DMG p. 263).",
+    "glyph": "\"",
+    "fg": "#22c55e",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 27000,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:neck"
+    ],
+    "equippable": {
+      "slot": "neck",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:periapt_of_proof_against_poison",
+      "name": "Periapt of Proof against Poison",
+      "category": "item",
+      "usageMode": "passive",
+      "immunities": [
+        "poison"
+      ]
+    },
+    "spriteId": "item_ankh"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "improved_toughness": {
+    "id": "improved_toughness",
+    "name": "Improved Toughness",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain a number of bonus hit points equal to your current Hit Dice, gaining +1 additional HP each time you gain a Hit Die (Complete Warrior p. 101 / MM3-5).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "min_base_save",
+      "save": "fort",
+      "minValue": 2
+    },
+    "modifiers": [
+      {
+        "id": "improved_toughness_hp",
+        "target": "max_hp",
+        "value": 0,
+        "valueFormula": {
+          "kind": "total_hd"
+        },
+        "type": "untyped"
+      }
+    ]
+  }
+}

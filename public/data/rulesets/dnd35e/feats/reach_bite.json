@@ -1,0 +1,29 @@
+{
+  "reach_bite": {
+    "id": "reach_bite",
+    "name": "Reach Bite",
+    "sourceOrigin": "non_srd",
+    "featCategory": "monster",
+    "description": "Your reach with your bite attack extends by an additional 5 feet (Lords of Madness p. 28).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "str",
+      "minScore": 28
+    },
+    "modifiers": [
+      {
+        "id": "reach_bite_ft",
+        "target": "natural_weapon_reach",
+        "value": 5,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "weapon:bite",
+            "natural_limb:bite"
+          ]
+        }
+      }
+    ]
+  }
+}

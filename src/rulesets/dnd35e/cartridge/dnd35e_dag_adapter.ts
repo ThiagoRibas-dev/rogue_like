@@ -24,7 +24,6 @@ import {
   resolveActorSurfaceLayerContext
 } from '../../../systems/environment_tags.ts';
 import { resolveAreaEnvironmentProfile } from '../../../systems/world_clock.system.ts';
-import { isHostile } from '../../../utils/faction.ts';
 import {
   ComponentType,
   type ControllerLinkComponent,
@@ -73,6 +72,7 @@ import { resolveTruenamerLevel } from '../magic/truename_magic.ts';
 import { isActorTaintImmune, resolveActorTaintSummary } from '../magic/taint_summary.ts';
 import { projectConsoleStanceSelfTags } from '../../../systems/stance.system.ts';
 import {
+  DND35E_COMBAT_EFFECT_TAG,
   DND35E_FEATURE_TAG,
   DND35E_MANEUVER_KEY,
   DND35E_MARTIAL_STANCE_TAG,
@@ -104,8 +104,14 @@ import {
 } from '../level_ledger.ts';
 import { DND35E_BASE_AC, evaluateDnD35ActorStatDAG } from '../modifiers.ts';
 import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
-import { measureDnD35Distance3DFt, SIZE_METRICS } from '../spatial/grid_geometry.ts';
+import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
+import {
+  collectPassiveAuraContributions,
+  computePassiveAuraSourcesCacheSignature,
+  resolveSaveAbilityOverrides
+} from './dnd35e_passive_aura_helper.ts';
 import { projectDnD35ActorSemanticTags, resolveEntitySituationalTagContext } from '../semantic_tags.ts';
 import { getBardicKnackFloor } from '../skills.ts';
 import {
@@ -193,6 +199,7 @@ interface CachedEntityDAGEntry {
   readonly renownSignature: string;
   readonly religionSignature: string;
   readonly lifeStageSignature: string;
+  readonly passiveAuraSignature: string;
   readonly fieldEntries: ReadonlyArray<ActiveFieldSnapshotEntry>;
   readonly result: DnD35EntityDAGResult | undefined;
 }
@@ -498,9 +505,10 @@ export function evaluateDnD35eEntityDAG(
   const isSqueezing = posRef?.isSqueezing === true;
   const envProfile = resolveAreaEnvironmentProfile(state);
   const fieldEntries = getActiveFieldsForComponents(state);
-  const hasAnyFields = fieldEntries.length > 0;
-  const posX = hasAnyFields ? posRef?.x : undefined;
-  const posY = hasAnyFields ? posRef?.y : undefined;
+  const passiveAuraSignature = computePassiveAuraSourcesCacheSignature(state, getDnD35SystemContent(state.campaign));
+  const posDependent = fieldEntries.length > 0 || passiveAuraSignature.length > 0;
+  const posX = posDependent ? posRef?.x : undefined;
+  const posY = posDependent ? posRef?.y : undefined;
   const surfaceLayer = resolveActorSurfaceLayerContext(state, entityId);
   const surfaceLayerKey = surfaceLayer ? `${surfaceLayer.material}:${surfaceLayer.depthInches}` : '';
   const settlementSignature = projectSettlementContextTags(state).join('|');
@@ -540,7 +548,10 @@ export function evaluateDnD35eEntityDAG(
     cached.renownSignature === renownSignature &&
     cached.religionSignature === religionSignature &&
     cached.lifeStageSignature === lifeStageSignature &&
-    (!hasAnyFields || (cached.factionRef === factionRef && cached.posX === posX && cached.posY === posY)) &&
+    cached.passiveAuraSignature === passiveAuraSignature &&
+    cached.factionRef === (posDependent ? factionRef : undefined) &&
+    cached.posX === posX &&
+    cached.posY === posY &&
     areFieldSnapshotsEqual(cached.fieldEntries, fieldEntries) &&
     areEquippedItemsEqual(cached.equippedItemRefs, equippedItemRefs) &&
     areEquippedItemsEqual(cached.inventoryItemRefs, inventoryItemRefs) &&
@@ -582,7 +593,7 @@ export function evaluateDnD35eEntityDAG(
     inventoryItemRefs,
     templateRef,
     identityName: identityRef?.name,
-    factionRef,
+    factionRef: posDependent ? factionRef : undefined,
     isSqueezing,
     posX,
     posY,
@@ -599,6 +610,7 @@ export function evaluateDnD35eEntityDAG(
     renownSignature,
     religionSignature,
     lifeStageSignature,
+    passiveAuraSignature,
     fieldEntries,
     result
   });
@@ -615,13 +627,23 @@ function evaluateDnD35eEntityDAGInternal(
   if (!fighter) return undefined;
   const actor = getComponent(state, entityId, ComponentType.Actor);
 
+  const overlayComp = getComponent(state, entityId, ComponentType.PropertyOverlay) as
+    PropertyOverlayComponent | undefined;
   const dndData =
-    prehydrated?.dndData ??
-    resolveEffectiveEntityDataWithOverlays(
-      getDnD35EntityData(state, entityId),
-      getComponent(state, entityId, ComponentType.PropertyOverlay) as PropertyOverlayComponent | undefined
-    );
-  const existingTags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+    prehydrated?.dndData ?? resolveEffectiveEntityDataWithOverlays(getDnD35EntityData(state, entityId), overlayComp);
+  const baseTags = (getComponent(state, entityId, ComponentType.Tags) as TagsComponent | undefined)?.tags ?? [];
+  const overlayGrantedTags: string[] = [
+    ...(overlayComp?.grantedTags ?? []),
+    ...(overlayComp?.layers?.flatMap((l) => l.grantedTags ?? []) ?? [])
+  ];
+  const overlaySuppressedTags = new Set<string>([
+    ...(overlayComp?.suppressedTags ?? []),
+    ...(overlayComp?.layers?.flatMap((l) => l.suppressedTags ?? []) ?? [])
+  ]);
+  const existingTags =
+    overlayGrantedTags.length > 0 || overlaySuppressedTags.size > 0
+      ? Array.from(new Set([...baseTags, ...overlayGrantedTags])).filter((t) => !overlaySuppressedTags.has(t))
+      : baseTags;
   const situationalContext = resolveEntitySituationalTagContext(state, entityId, dndData);
   const sysContent = getDnD35SystemContent(state.campaign);
   const selfTags =
@@ -702,65 +724,9 @@ function evaluateDnD35eEntityDAGInternal(
   const incarnumContrib = collectActorIncarnumDAGContributions(dndData, sysContent, preItemTags);
   const pactContrib = collectActorPactMagicDAGContributions(dndData, sysContent, state.globalTurn ?? 0);
   const auraContrib = evaluateActiveSpellAuraContributions(state, entityId, preItemTags);
-  const passiveAuraModifiers: StatModifier[] = [];
-  const passiveAuraGrantedTags: string[] = [];
-  if (sysContent?.classes) {
-    const targetPos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
-    for (const sourceId of state.entities) {
-      const sourceFighter = getComponent(state, sourceId, ComponentType.Fighter) as FighterComponent | undefined;
-      if (!sourceFighter || sourceFighter.hp <= 0) continue;
-      if (sourceId !== entityId && isHostile(state, entityId, sourceId)) continue;
-      const sourceDnd = getDnD35EntityData(state, sourceId);
-      if (sourceDnd.tracks.length === 0) continue;
-      const sourcePos = getComponent(state, sourceId, ComponentType.Position) as PositionComponent | undefined;
-      const sourceSuppressed = sourceDnd.suppressedBundleIds ?? [];
-
-      for (const track of sourceDnd.tracks) {
-        if (track.levels <= 0) continue;
-        const cls = sysContent.classes[track.trackId];
-        if (!cls) continue;
-        const activeFids = collectClassFeaturesUpToLevel(cls, track.levels, sourceDnd.selectedAcfs ?? []);
-        for (const fid of activeFids) {
-          if (sourceSuppressed.includes(fid)) continue;
-          const aura = cls.featureDetails[fid]?.passiveAura;
-          if (!aura) continue;
-          if (sourceId === entityId && !aura.includeSelf) continue;
-          if (aura.requiresDesignatedLeader && sourceDnd.designatedLeaderEntityId !== entityId) continue;
-          if (sourceId !== entityId && targetPos && sourcePos) {
-            const sMaxX = sourcePos.x + (sourcePos.footprintWidth ?? 1) - 1;
-            const sMaxY = sourcePos.y + (sourcePos.footprintHeight ?? 1) - 1;
-            const tMaxX = targetPos.x + (targetPos.footprintWidth ?? 1) - 1;
-            const tMaxY = targetPos.y + (targetPos.footprintHeight ?? 1) - 1;
-            const nearSx = Math.max(sourcePos.x, Math.min(sMaxX, targetPos.x));
-            const nearSy = Math.max(sourcePos.y, Math.min(sMaxY, targetPos.y));
-            const nearTx = Math.max(targetPos.x, Math.min(tMaxX, nearSx));
-            const nearTy = Math.max(targetPos.y, Math.min(tMaxY, nearSy));
-            const distFt = measureDnD35Distance3DFt(nearSx, nearSy, sourcePos.z ?? 0, nearTx, nearTy, targetPos.z ?? 0);
-            if (distFt > aura.radiusFt) continue;
-          }
-          const auraSourcePath = `aura:feature/${sourceId}:${aura.auraId}`;
-          const rawAuraMods: StatModifier[] = aura.modifiers.map((m) => ({
-            targetStat: m.target,
-            value: m.value,
-            ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
-            bonusType: m.type,
-            sourceId: `${aura.auraId}:${m.id}`,
-            sourcePath: `${auraSourcePath}/${m.id}`,
-            origin: 'su',
-            ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
-            ...(m.condition !== undefined ? { condition: m.condition } : {})
-          }));
-          const resolvedAuraMods = resolveDynamicModifierValues(rawAuraMods, sourceDnd, sysContent).map(
-            ({ valueFormula: _resolvedFormula, ...staticMod }): StatModifier => staticMod
-          );
-          passiveAuraModifiers.push(...resolvedAuraMods);
-          for (const gTag of aura.grantedTags) {
-            if (!passiveAuraGrantedTags.includes(gTag)) passiveAuraGrantedTags.push(gTag);
-          }
-        }
-      }
-    }
-  }
+  const passiveAuraContrib = collectPassiveAuraContributions(state, entityId, sysContent);
+  const passiveAuraModifiers = passiveAuraContrib.modifiers;
+  const passiveAuraGrantedTags = passiveAuraContrib.grantedTags;
   const baseStatMods = (dndData.statModifiers ?? []).filter((m) => {
     const sp = m.sourcePath ?? '';
     if (sp.startsWith('feat:') && sp.includes('/skill:')) return false;
@@ -1197,31 +1163,44 @@ function evaluateDnD35eEntityDAGInternal(
           }))
         ]
       : preLifeStageRuleOverrides;
-  const includeShieldInTouchAc = combinedRuleOverrides.some(
-    (r) =>
-      r.ruleKey === DND35E_RULE_KEY.AddShieldBonusToTouchAc &&
-      r.value === true &&
-      (!r.condition ||
-        matchesEntityTagCondition(
-          r.condition,
-          contextOverride?.targetTags,
-          contextOverride?.effectTags,
-          mergedSelfTags
-        ))
-  );
-  const babEqualsCharacterLevel = combinedRuleOverrides.some(
-    (r) =>
-      r.ruleKey === DND35E_RULE_KEY.BabEqualsCharacterLevel &&
-      r.value === true &&
-      (!r.condition ||
-        matchesEntityTagCondition(
-          r.condition,
-          contextOverride?.targetTags,
-          contextOverride?.effectTags,
-          mergedSelfTags
-        ))
-  );
+  const hasActiveRuleOverride = (ruleKey: string): boolean =>
+    combinedRuleOverrides.some(
+      (r) =>
+        r.ruleKey === ruleKey &&
+        r.value === true &&
+        (!r.condition ||
+          matchesEntityTagCondition(
+            r.condition,
+            contextOverride?.targetTags,
+            contextOverride?.effectTags,
+            mergedSelfTags
+          ))
+    );
+  const includeShieldInTouchAc = hasActiveRuleOverride(DND35E_RULE_KEY.AddShieldBonusToTouchAc);
+  const babEqualsCharacterLevel = hasActiveRuleOverride(DND35E_RULE_KEY.BabEqualsCharacterLevel);
+  const allowFlyInMediumArmorOrLoad = hasActiveRuleOverride(DND35E_RULE_KEY.FlyInMediumArmorOrLoad);
+  const swimSpeedStepUp = hasActiveRuleOverride(DND35E_RULE_KEY.SwimSpeedStepUp);
+  const ignoreRapidShotPenalty = hasActiveRuleOverride(DND35E_RULE_KEY.IgnoreRapidShotPenalty);
+  const retainBucklerShieldAcOnOffhand = hasActiveRuleOverride(DND35E_RULE_KEY.RetainBucklerShieldAcOnOffhand);
+  const hasOffHandOrTwoHandedWeapon =
+    resolvedWeapons.offHandWeapons.length > 0 || resolvedWeapons.primaryWeapon.handedness === 'two_handed';
+  if (ignoreRapidShotPenalty && !mergedSelfTags.includes(DND35E_TRAIT_TAG.IgnoreRapidShotPenalty)) {
+    mergedSelfTags = [...mergedSelfTags, DND35E_TRAIT_TAG.IgnoreRapidShotPenalty];
+  }
+  if (
+    hasOffHandOrTwoHandedWeapon &&
+    !retainBucklerShieldAcOnOffhand &&
+    !mergedSelfTags.includes(DND35E_COMBAT_EFFECT_TAG.BucklerOffhandSuppressed)
+  ) {
+    mergedSelfTags = [...mergedSelfTags, DND35E_COMBAT_EFFECT_TAG.BucklerOffhandSuppressed];
+  }
 
+  const saveAbilityOverrides = resolveSaveAbilityOverrides(
+    combinedRuleOverrides,
+    mergedSelfTags,
+    contextOverride?.targetTags,
+    contextOverride?.effectTags
+  );
   let dagContext: StatQueryContext = {
     ...contextOverride,
     selfTags: mergedSelfTags,
@@ -1264,6 +1243,9 @@ function evaluateDnD35eEntityDAGInternal(
         (!mergedSelfTags.includes('self:balancing') ||
           mergedSelfTags.includes(DND35E_TRAIT_TAG.BalanceUncannyFlatFooted))) ||
       mergedSelfTags.includes(DND35E_FEATURE_TAG.UncannyDodge),
+    ...(saveAbilityOverrides !== undefined ? { saveAbilityOverrides } : {}),
+    ...(allowFlyInMediumArmorOrLoad ? { allowFlyInMediumArmorOrLoad: true } : {}),
+    ...(swimSpeedStepUp ? { swimSpeedStepUp: true } : {}),
     statModifiers: mods,
     context: ctx
   });
@@ -1282,7 +1264,12 @@ function evaluateDnD35eEntityDAGInternal(
     dndData.anatomyBodyPlan === 'quadruped'
   );
   const effectiveMaxDexCap = minDefined(itemContrib.maxDexBonusCap, effectiveEncumbrance.maxDexBonus);
-  const effectiveAcp = Math.min(itemContrib.armorCheckPenalty, effectiveEncumbrance.acp);
+  const acpReductionMods = resolvedExtraModifiers.filter((m) => m.targetStat === 'armor_check_penalty_reduction');
+  const acpReduction =
+    acpReductionMods.length > 0 ? Math.max(0, resolveTypedModifiers(acpReductionMods, dagContext)) : 0;
+  const reducedItemAcp =
+    itemContrib.armorCheckPenalty < 0 ? Math.min(0, itemContrib.armorCheckPenalty + acpReduction) : 0;
+  const effectiveAcp = Math.min(reducedItemAcp, effectiveEncumbrance.acp);
   const effectiveLoadTag = `${DND35E_TAG_PREFIX.Load}${effectiveEncumbrance.loadTier}`;
   const loadTierChanged = !mergedSelfTags.includes(effectiveLoadTag);
 
@@ -1427,17 +1414,25 @@ function evaluateDnD35eEntityDAGInternal(
   );
   const grantedLangs = collectActorGrantedLanguages(dndData, sysContent ?? undefined, suppressedIds);
   const existingLangs = dndData.languages ?? [];
-  const mergedLanguages = Array.from(new Set([...existingLangs, ...grantedLangs]));
+  const mergedLanguages = Array.from(new Set([...existingLangs, ...grantedLangs, ...itemContrib.grantedLanguages]));
   const hasExtraLanguages = mergedLanguages.length > existingLangs.length;
   const hasExtraImmunities =
     itemContrib.immunities.length > 0 || incarnumContrib.immunities.length > 0 || statusSpellImmunities.length > 0;
+  const hasExtraItemDr = itemContrib.temporaryDamageReductions.length > 0;
+  const mergedTempDr = hasExtraItemDr
+    ? [...(dndData.temporaryDamageReductions ?? []), ...itemContrib.temporaryDamageReductions]
+    : undefined;
+  const effectiveItemSr = Math.max(dndData.spellResistance ?? 0, itemContrib.spellResistance);
+  const hasExtraItemSr = itemContrib.spellResistance > (dndData.spellResistance ?? 0);
   const mergedDndData: DnD35EntityData =
-    hasExtraImmunities || hasExtraEnergyRes || hasExtraLanguages
+    hasExtraImmunities || hasExtraEnergyRes || hasExtraLanguages || hasExtraItemDr || hasExtraItemSr
       ? {
           ...dndData,
           ...(hasExtraImmunities ? { immunities: mergedImmunities } : {}),
           ...(hasExtraEnergyRes ? { energyResistance: mergedEnergyResistance } : {}),
-          ...(hasExtraLanguages ? { languages: mergedLanguages } : {})
+          ...(hasExtraLanguages ? { languages: mergedLanguages } : {}),
+          ...(mergedTempDr !== undefined ? { temporaryDamageReductions: mergedTempDr } : {}),
+          ...(hasExtraItemSr ? { spellResistance: effectiveItemSr } : {})
         }
       : dndData;
 

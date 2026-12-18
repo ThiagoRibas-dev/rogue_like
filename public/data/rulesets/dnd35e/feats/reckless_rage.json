@@ -1,0 +1,59 @@
+{
+  "reckless_rage": {
+    "id": "reckless_rage",
+    "name": "Reckless Rage",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "While raging, you take an additional -2 penalty to AC in exchange for an additional +2 Strength and +2 Constitution (Races of Stone p. 143).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "con",
+          "minScore": 13
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:rage"
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "reckless_rage_str",
+        "target": "str",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "status:rage_active"
+          ]
+        }
+      },
+      {
+        "id": "reckless_rage_con",
+        "target": "con",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "status:rage_active"
+          ]
+        }
+      },
+      {
+        "id": "reckless_rage_ac",
+        "target": "ac",
+        "value": -2,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "status:rage_active"
+          ]
+        }
+      }
+    ]
+  }
+}

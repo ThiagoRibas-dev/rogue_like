@@ -1,0 +1,37 @@
+{
+  "sustaining_spoon": {
+    "id": "sustaining_spoon",
+    "name": "Sustaining Spoon",
+    "unidentifiedName": "Horn Spoon",
+    "description": "When placed in an empty container, fills it with thick nourishing gruel sufficient to feed up to four humans for a day (DMG p. 267).",
+    "glyph": "\"",
+    "fg": "#d97706",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "tool",
+    "weight": 0,
+    "baseValue": 5400,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous"
+    ],
+    "equippable": {
+      "slot": "hand",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:sustaining_spoon",
+      "name": "Sustaining Spoon",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:sustenance"
+      ]
+    },
+    "spriteId": "item_ankh"
+  }
+}

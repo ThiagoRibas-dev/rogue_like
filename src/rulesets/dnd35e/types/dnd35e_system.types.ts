@@ -27,6 +27,7 @@ import {
   DnD35ItemCreationProfileSchema,
   DnD35ManifestedWeaponProfileSchema,
   DnD35MetaSlaDescriptorSchema,
+  DnD35PassiveAuraSchema,
   DnD35PerformanceDurationModifierSchema,
   DnD35PerformanceEligibilityOverrideSchema,
   DnD35PoolActionCostOverrideSchema,
@@ -318,7 +319,8 @@ export const DnD35ResourceSubstitutedMetamagicSchema = z.object({
   baseCost: z.number().int().nonnegative().default(1),
   costPerSlotBump: z.number().int().positive().default(1),
   allowedCastingTraditions: z.array(z.enum(['arcane', 'divine'])).optional(),
-  requiresOwnedTargetFeat: z.boolean().default(true)
+  requiresOwnedTargetFeat: z.boolean().default(true),
+  excludedMetamagicFeatIds: z.array(z.string()).default([])
 });
 export type DnD35ResourceSubstitutedMetamagic = z.infer<typeof DnD35ResourceSubstitutedMetamagicSchema>;
 
@@ -463,6 +465,7 @@ export const DnD35FeatDefinitionSchema = z.object({
   summonEffectUnit: DnD35SummonLadderDescriptorSchema.optional(),
   handleAnimalTargetOverride: DnD35HandleAnimalTargetOverrideSchema.optional(),
   teamworkBenefit: DnD35TeamworkBenefitDescriptorSchema.optional(),
+  passiveAura: DnD35PassiveAuraSchema.optional(),
   prerequisites: z.preprocess(
     (val) => (Array.isArray(val) && val.length === 0 ? undefined : val),
     PrerequisiteNodeSchema.optional()

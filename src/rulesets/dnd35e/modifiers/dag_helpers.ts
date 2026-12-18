@@ -1,8 +1,10 @@
 import type {
+  AbilityId,
   AbilityScoresRecord,
   CreatureSizeCategory,
   HitDieTrack,
   OriginLayer,
+  SaveType,
   StatModifier,
   StatQueryContext,
   StatResolutionBreakdown
@@ -27,6 +29,9 @@ export interface DnD35ActorStatDAGInput {
   readonly babEqualsCharacterLevel?: boolean | undefined;
   readonly isIncorporeal?: boolean | undefined;
   readonly hasUncannyDodge?: boolean | undefined;
+  readonly saveAbilityOverrides?: Readonly<Partial<Record<SaveType, AbilityId>>> | undefined;
+  readonly allowFlyInMediumArmorOrLoad?: boolean | undefined;
+  readonly swimSpeedStepUp?: boolean | undefined;
   readonly statModifiers?: ReadonlyArray<StatModifier> | undefined;
   readonly context?: StatQueryContext | undefined;
 }

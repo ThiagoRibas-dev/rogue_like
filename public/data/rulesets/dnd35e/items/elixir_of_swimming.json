@@ -1,0 +1,26 @@
+{
+  "elixir_of_swimming": {
+    "id": "elixir_of_swimming",
+    "name": "Elixir of Swimming",
+    "unidentifiedName": "Shimmering Elixir",
+    "description": "Drinking this elixir grants a +10 competence bonus on Swim checks for 1 hour (DMG p. 255).",
+    "glyph": "!",
+    "fg": "#0ea5e9",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "consumable",
+    "weight": 0,
+    "baseValue": 250,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "potion",
+      "alchemical"
+    ],
+    "consumable": {
+      "effectId": "elixir_of_swimming_dose",
+      "charges": 1
+    },
+    "spriteId": "dcss_item_potion_cyan_new"
+  }
+}

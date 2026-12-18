@@ -1,0 +1,43 @@
+{
+  "eyes_of_the_eagle": {
+    "id": "eyes_of_the_eagle",
+    "name": "Eyes of the Eagle",
+    "unidentifiedName": "Crystal Lenses",
+    "description": "Crystal lenses worn over the eyes granting a +5 competence bonus on Spot checks (DMG p. 256).",
+    "glyph": "\"",
+    "fg": "#fbbf24",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 2500,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:head"
+    ],
+    "equippable": {
+      "slot": "head",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:eyes_of_the_eagle",
+      "name": "Eyes of the Eagle",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "eyes_eagle_spot",
+          "target": "skill:spot",
+          "value": 5,
+          "type": "competence"
+        }
+      ]
+    },
+    "spriteId": "item_ankh"
+  }
+}

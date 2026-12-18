@@ -129,10 +129,6 @@ export function computeHandleAnimalCheckContext(
 ): HandleAnimalCheckContext {
   const leaderDnd = getDnD35EntityData(state as GameState, leaderId);
   const leaderDag = evaluateDnD35eEntityDAG(state as GameState, leaderId);
-  const ranks = leaderDnd.skillRanks['handle_animal'] ?? 0;
-  const chaModifier = leaderDag?.dagResult.effectiveAbilityModifiers.cha ?? 0;
-  const totalSkillModifier = leaderDag?.resolvedSkills['handle_animal']?.totalModifier ?? chaModifier + ranks;
-
   const link = getComponent(state as GameState, targetId, ComponentType.ControllerLink) as
     ControllerLinkComponent | undefined;
   const fighter = getComponent(state as GameState, targetId, ComponentType.Fighter) as FighterComponent | undefined;
@@ -141,6 +137,19 @@ export function computeHandleAnimalCheckContext(
   const targetDnd = isHydratedTarget ? getDnD35EntityData(state as GameState, targetId) : undefined;
   const targetDag = isHydratedTarget ? evaluateDnD35eEntityDAG(state as GameState, targetId) : null;
   const sys = getDnD35SystemContent(state.campaign);
+
+  const ranks = leaderDnd.skillRanks['handle_animal'] ?? 0;
+  const baseChaMod = leaderDag?.dagResult.effectiveAbilityModifiers.cha ?? 0;
+  const chaCheckMods = (leaderDag?.statModifiers ?? []).filter((m) => m.targetStat === 'cha_check');
+  const chaCheckBonus =
+    chaCheckMods.length > 0
+      ? resolveTypedModifiers(chaCheckMods, {
+          selfTags: leaderDag?.selfTags ?? [],
+          ...(targetDag ? { targetTags: targetDag.selfTags } : {})
+        })
+      : 0;
+  const chaModifier = baseChaMod + chaCheckBonus;
+  const totalSkillModifier = leaderDag?.resolvedSkills['handle_animal']?.totalModifier ?? chaModifier + ranks;
 
   const allTags = [...new Set([...(link?.tags ?? []), ...(tagsComp?.tags ?? []), ...(targetDag?.selfTags ?? [])])];
 

@@ -1,0 +1,35 @@
+{
+  "brand_of_the_nine_hells": {
+    "id": "brand_of_the_nine_hells",
+    "name": "Brand of the Nine Hells",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Swearing fealty to an archdevil grants a +2 profane bonus on Intimidate checks and saves against mind-affecting effects (Fiendish Codex II p. 82).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "alignment_in",
+      "allowedAlignments": [
+        "LE"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "brand_nine_hells_intimidate",
+        "target": "skill:intimidate",
+        "value": 2,
+        "type": "profane"
+      },
+      {
+        "id": "brand_nine_hells_mind",
+        "target": "save_all",
+        "value": 2,
+        "type": "profane",
+        "condition": {
+          "effectTagsAny": [
+            "effect:mind_affecting"
+          ]
+        }
+      }
+    ]
+  }
+}

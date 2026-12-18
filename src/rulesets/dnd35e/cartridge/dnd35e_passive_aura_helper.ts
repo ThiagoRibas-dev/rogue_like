@@ -1,0 +1,240 @@
+/**
+ * @file Declarative proximity passive-aura aggregation (class features, feats, equipped items)
+ * and unconditional save-ability override resolution for the D&D 3.5e Stat DAG adapter.
+ */
+
+import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import {
+  ComponentType,
+  type EquipmentComponent,
+  type FighterComponent,
+  type ItemComponent,
+  type PositionComponent
+} from '../../../types/components.types.ts';
+import type { EntityId, GameState } from '../../../types/game-state.types.ts';
+import { isHostile } from '../../../utils/faction.ts';
+import { DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
+import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
+import { collectClassFeaturesUpToLevel } from '../progression.ts';
+import { measureDnD35Distance3DFt } from '../spatial/grid_geometry.ts';
+import { getDnD35EntityData, getDnD35ItemsRegistry } from '../srd_registry.ts';
+import type { AbilityId, DnD35EntityData, SaveType, StatModifier } from '../types/dnd35e.types.ts';
+import type { DnD35PassiveAura, DnD35RuleOverrideEntry, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+
+/** Aggregated proximity passive-aura modifiers and tags projected onto a recipient actor. */
+export interface PassiveAuraContributions {
+  readonly modifiers: ReadonlyArray<StatModifier>;
+  readonly grantedTags: ReadonlyArray<string>;
+}
+
+const VALID_ABILITY_IDS: ReadonlySet<string> = new Set<AbilityId>(['str', 'dex', 'con', 'int', 'wis', 'cha']);
+
+function isAbilityId(value: unknown): value is AbilityId {
+  return typeof value === 'string' && VALID_ABILITY_IDS.has(value);
+}
+
+function collectSourcePassiveAuras(
+  state: GameState,
+  sourceId: EntityId,
+  sourceDnd: DnD35EntityData,
+  sysContent: DnD35SystemContent
+): ReadonlyArray<{ readonly kindPrefix: string; readonly aura: DnD35PassiveAura }> {
+  const results: Array<{ readonly kindPrefix: string; readonly aura: DnD35PassiveAura }> = [];
+  const suppressed = sourceDnd.suppressedBundleIds ?? [];
+
+  for (const track of sourceDnd.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes[track.trackId];
+    if (!cls) continue;
+    const activeFids = collectClassFeaturesUpToLevel(cls, track.levels, sourceDnd.selectedAcfs ?? []);
+    for (const fid of activeFids) {
+      if (suppressed.includes(fid)) continue;
+      const aura = cls.featureDetails[fid]?.passiveAura;
+      if (aura) results.push({ kindPrefix: 'aura:feature', aura });
+    }
+  }
+
+  for (const rawFeatId of sourceDnd.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    if (suppressed.includes(rawFeatId) || suppressed.includes(baseFeatId)) continue;
+    const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
+    if (!featDef) continue;
+    if (featDef.passiveAura) {
+      results.push({ kindPrefix: 'aura:feat', aura: featDef.passiveAura });
+    }
+    const bundleAura = featDef.effectBundle?.passiveAura;
+    if (bundleAura && !suppressed.includes(featDef.effectBundle?.bundleId ?? '')) {
+      results.push({ kindPrefix: 'aura:feat', aura: bundleAura });
+    }
+  }
+
+  const equipment = getComponent(state, sourceId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (equipment) {
+    const mergedItems = getDnD35ItemsRegistry(state.campaign);
+    for (const slot of equipment.slots) {
+      if (slot.equippedItem === null || slot.suppressed === true || slot.lockedByOverlayId !== undefined) continue;
+      const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+      if (!itemComp) continue;
+      const rawDef = mergedItems[itemComp.itemId];
+      if (!rawDef) continue;
+      const itemDef = resolveEffectiveItemDefinition(rawDef, mergedItems, itemComp);
+      const itemAura = itemDef.effectBundle?.passiveAura;
+      if (itemAura && !suppressed.includes(itemDef.effectBundle?.bundleId ?? '')) {
+        results.push({ kindPrefix: 'aura:item', aura: itemAura });
+      }
+    }
+  }
+
+  return results;
+}
+
+const passiveAuraSignatureCache = new WeakMap<object, string>();
+
+/**
+ * Computes a WeakMap-cached signature of all active passive-aura bearers and their positions
+ * for the current `state.components` snapshot. Returns `""` when no passive auras exist so
+ * callers can skip position-sensitive DAG cache invalidation in the common case.
+ *
+ * @param state Current game state.
+ * @param sysContent Loaded D&D 3.5e system content.
+ * @returns Compact deterministic signature string (empty when no passive auras are active).
+ */
+export function computePassiveAuraSourcesCacheSignature(
+  state: GameState,
+  sysContent: DnD35SystemContent | null | undefined
+): string {
+  if (!sysContent) return '';
+  const cached = passiveAuraSignatureCache.get(state.components);
+  if (cached !== undefined) return cached;
+
+  const parts: string[] = [];
+  for (const sourceId of state.entities) {
+    const sourceFighter = getComponent(state, sourceId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!sourceFighter || sourceFighter.hp <= 0) continue;
+    const sourceDnd = getDnD35EntityData(state, sourceId);
+    const sourceAuras = collectSourcePassiveAuras(state, sourceId, sourceDnd, sysContent);
+    if (sourceAuras.length === 0) continue;
+    const pos = getComponent(state, sourceId, ComponentType.Position) as PositionComponent | undefined;
+    const auraIds = sourceAuras.map((a) => a.aura.auraId).join(',');
+    parts.push(`${sourceId}:${pos?.x ?? ''},${pos?.y ?? ''},${pos?.z ?? 0}:${auraIds}`);
+  }
+  const sig = parts.join('|');
+  passiveAuraSignatureCache.set(state.components, sig);
+  return sig;
+}
+
+/**
+ * Collects passive proximity aura modifiers and granted tags from all allied living actors
+ * across class features, feats, and equipped items within aura radius of `entityId`.
+ *
+ * @param state Current game state.
+ * @param entityId Recipient actor entity ID.
+ * @param sysContent Loaded D&D 3.5e system content.
+ * @returns Aggregated `StatModifier`s and granted semantic tags.
+ */
+export function collectPassiveAuraContributions(
+  state: GameState,
+  entityId: EntityId,
+  sysContent: DnD35SystemContent | null | undefined
+): PassiveAuraContributions {
+  if (!sysContent) return { modifiers: [], grantedTags: [] };
+
+  const modifiers: StatModifier[] = [];
+  const grantedTags: string[] = [];
+  const targetPos = getComponent(state, entityId, ComponentType.Position) as PositionComponent | undefined;
+
+  for (const sourceId of state.entities) {
+    const sourceFighter = getComponent(state, sourceId, ComponentType.Fighter) as FighterComponent | undefined;
+    if (!sourceFighter || sourceFighter.hp <= 0) continue;
+    if (sourceId !== entityId && isHostile(state, entityId, sourceId)) continue;
+    const sourceDnd = getDnD35EntityData(state, sourceId);
+    const sourceAuras = collectSourcePassiveAuras(state, sourceId, sourceDnd, sysContent);
+    if (sourceAuras.length === 0) continue;
+
+    const sourcePos = getComponent(state, sourceId, ComponentType.Position) as PositionComponent | undefined;
+    for (const { kindPrefix, aura } of sourceAuras) {
+      if (sourceId === entityId && !aura.includeSelf) continue;
+      if (aura.requiresDesignatedLeader && sourceDnd.designatedLeaderEntityId !== entityId) continue;
+      if (sourceId !== entityId && targetPos && sourcePos) {
+        const sMaxX = sourcePos.x + (sourcePos.footprintWidth ?? 1) - 1;
+        const sMaxY = sourcePos.y + (sourcePos.footprintHeight ?? 1) - 1;
+        const tMaxX = targetPos.x + (targetPos.footprintWidth ?? 1) - 1;
+        const tMaxY = targetPos.y + (targetPos.footprintHeight ?? 1) - 1;
+        const nearSx = Math.max(sourcePos.x, Math.min(sMaxX, targetPos.x));
+        const nearSy = Math.max(sourcePos.y, Math.min(sMaxY, targetPos.y));
+        const nearTx = Math.max(targetPos.x, Math.min(tMaxX, nearSx));
+        const nearTy = Math.max(targetPos.y, Math.min(tMaxY, nearSy));
+        const distFt = measureDnD35Distance3DFt(nearSx, nearSy, sourcePos.z ?? 0, nearTx, nearTy, targetPos.z ?? 0);
+        if (distFt > aura.radiusFt) continue;
+      }
+
+      const auraSourcePath = `${kindPrefix}/${sourceId}:${aura.auraId}`;
+      const rawAuraMods: StatModifier[] = aura.modifiers.map((m) => ({
+        targetStat: m.target,
+        value: m.value,
+        ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
+        bonusType: m.type,
+        sourceId: `${aura.auraId}:${m.id}`,
+        sourcePath: `${auraSourcePath}/${m.id}`,
+        origin: 'su',
+        ...(m.effectTags !== undefined ? { effectTags: m.effectTags } : {}),
+        ...(m.condition !== undefined ? { condition: m.condition } : {})
+      }));
+      const resolvedAuraMods = resolveDynamicModifierValues(rawAuraMods, sourceDnd, sysContent).map(
+        ({ valueFormula: _resolvedFormula, ...staticMod }): StatModifier => staticMod
+      );
+      modifiers.push(...resolvedAuraMods);
+      for (const gTag of aura.grantedTags) {
+        if (!grantedTags.includes(gTag)) grantedTags.push(gTag);
+      }
+    }
+  }
+
+  return { modifiers, grantedTags };
+}
+
+/**
+ * Resolves active `save_ability_override:<fort|ref|will>` rule overrides into a save-ability map
+ * for Stage 4 DAG evaluation (e.g. *Insightful Reflexes* substituting INT for DEX on Reflex saves).
+ *
+ * @param ruleOverrides Combined active rule overrides on the actor.
+ * @param selfTags Actor's active semantic self-tags.
+ * @param targetTags Optional opposing target tags.
+ * @param effectTags Optional active effect tags.
+ * @returns Partial save-to-ability override map, or `undefined` if none apply.
+ */
+export function resolveSaveAbilityOverrides(
+  ruleOverrides: ReadonlyArray<DnD35RuleOverrideEntry>,
+  selfTags: ReadonlyArray<string>,
+  targetTags?: ReadonlyArray<string>,
+  effectTags?: ReadonlyArray<string>
+): Readonly<Partial<Record<SaveType, AbilityId>>> | undefined {
+  const keyToSave: ReadonlyArray<readonly [string, SaveType]> = [
+    [DND35E_RULE_KEY.SaveAbilityOverrideFort, 'fort'],
+    [DND35E_RULE_KEY.SaveAbilityOverrideRef, 'ref'],
+    [DND35E_RULE_KEY.SaveAbilityOverrideWill, 'will']
+  ];
+  const overrides: Partial<Record<SaveType, AbilityId>> = {};
+  const bestPriority: Partial<Record<SaveType, number>> = {};
+  let hasAny = false;
+
+  for (const [ruleKey, saveType] of keyToSave) {
+    for (const ro of ruleOverrides) {
+      if (ro.ruleKey !== ruleKey || !isAbilityId(ro.value)) continue;
+      if (ro.condition && !matchesEntityTagCondition(ro.condition, targetTags, effectTags, selfTags)) {
+        continue;
+      }
+      const prevPriority = bestPriority[saveType] ?? -Infinity;
+      if (ro.priority >= prevPriority) {
+        bestPriority[saveType] = ro.priority;
+        overrides[saveType] = ro.value;
+        hasAny = true;
+      }
+    }
+  }
+
+  return hasAny ? overrides : undefined;
+}

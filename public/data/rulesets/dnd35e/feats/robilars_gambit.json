@@ -1,0 +1,84 @@
+{
+  "robilars_gambit": {
+    "id": "robilars_gambit",
+    "name": "Robilar’s Gambit",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "At the start of your action, adopt Robilar’s Gambit: foes gain a +4 bonus on attack and damage rolls against you, and each attack swing against you provokes an attack of opportunity after it resolves (Player’s Handbook II p. 82).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "combat_reflexes"
+        },
+        {
+          "type": "min_bab",
+          "minBab": 12
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "robilars_gambit_enemy_atk",
+        "target": "target_grants_attacker_attack_bonus",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "stance:robilars_gambit"
+          ]
+        }
+      },
+      {
+        "id": "robilars_gambit_enemy_dmg",
+        "target": "target_grants_attacker_damage_bonus",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "stance:robilars_gambit"
+          ]
+        }
+      }
+    ],
+    "ruleOverrides": [
+      {
+        "id": "robilars_gambit_aoo",
+        "ruleKey": "provoke_post_strike_aoo",
+        "value": true,
+        "condition": {
+          "selfTagsAny": [
+            "stance:robilars_gambit"
+          ]
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_robilars_gambit",
+      "name": "Robilar’s Gambit",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "robilars_gambit_stance",
+        "maxBase": 1,
+        "refreshCycle": "round",
+        "unlimitedUses": true,
+        "actionCost": "free",
+        "poolTags": [
+          "pool:combat_stance"
+        ],
+        "poolAction": {
+          "kind": "status_buff",
+          "statusId": "stance_robilars_gambit",
+          "durationRounds": 1,
+          "toggleOffIfActive": true,
+          "grantedTags": [
+            "stance:robilars_gambit"
+          ]
+        }
+      }
+    }
+  }
+}

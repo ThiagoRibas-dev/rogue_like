@@ -1,0 +1,31 @@
+{
+  "shape_breath": {
+    "id": "shape_breath",
+    "name": "Shape Breath",
+    "sourceOrigin": "non_srd",
+    "featCategory": "monster",
+    "description": "You can reshape a cone breath weapon into a line (twice as long) or a line breath weapon into a cone (half as long), increasing wait time by 1 round (Draconomicon p. 73).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "con",
+          "minScore": 13
+        },
+        {
+          "type": "has_tag",
+          "tag": "trait:breath_weapon"
+        }
+      ]
+    },
+    "metaBreathProfile": {
+      "toggleId": "shape_breath",
+      "name": "Shape Breath",
+      "damageMultiplier": 1,
+      "extraCooldownRounds": 1,
+      "shapeOverride": "line"
+    }
+  }
+}

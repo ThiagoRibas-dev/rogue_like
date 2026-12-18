@@ -9,18 +9,28 @@
 import { addComponent, getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
-import { ComponentType, type StatusEffectsComponent } from '../../../types/components.types.ts';
+import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
+import { canUseTriggeredReactionThisRound, incrementTriggeredReactionUse } from '../../../systems/stance.system.ts';
+import {
+  ComponentType,
+  type EquipmentComponent,
+  type ItemComponent,
+  type StatusEffectsComponent,
+  type TacticalDoctrineComponent
+} from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
-import { DND35E_RULE_KEY, DND35E_VECTOR_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_PSIONICS_KEY, DND35E_RULE_KEY, DND35E_VECTOR_TAG } from '../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
+import { resolveDynamicModifierValues } from '../modifiers/dynamic_formulas.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { projectDnD35ActorSemanticTags } from '../semantic_tags.ts';
-import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
-import type { SaveType, StatModifier } from '../types/dnd35e.types.ts';
-import { getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
+import type { AbilityId, DnD35EntityData, SaveType, StatModifier } from '../types/dnd35e.types.ts';
+import { getDnD35SystemContent, type DnD35RuleOverrideEntry } from '../types/dnd35e_system.types.ts';
+import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { resolveSavingThrow } from './damage_vitality.ts';
 import { evaluateSaveImmediateReaction } from './immediate_reactions.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from './roll_intervention.ts';
@@ -96,6 +106,89 @@ const DELIVERY_VECTOR_TAG_MAP: Readonly<Record<NonNullable<ActorSavingThrowParam
   contact: DND35E_VECTOR_TAG.Contact
 };
 
+const VALID_SAVE_ABILITY_IDS: ReadonlySet<string> = new Set<AbilityId>(['str', 'dex', 'con', 'int', 'wis', 'cha']);
+
+const SAVE_DEFAULT_ABILITY: Readonly<Record<SaveType, AbilityId>> = {
+  fort: 'con',
+  ref: 'dex',
+  will: 'wis'
+};
+
+const SAVE_OVERRIDE_RULE_KEY: Readonly<Record<SaveType, string>> = {
+  fort: DND35E_RULE_KEY.SaveAbilityOverrideFort,
+  ref: DND35E_RULE_KEY.SaveAbilityOverrideRef,
+  will: DND35E_RULE_KEY.SaveAbilityOverrideWill
+};
+
+function collectFeatAndClassRuleOverridesForSave(
+  dndData: DnD35EntityData,
+  sysContent: ReturnType<typeof getDnD35SystemContent>
+): ReadonlyArray<DnD35RuleOverrideEntry> {
+  if (!sysContent) return [];
+  const suppressedIds = dndData.suppressedBundleIds ?? [];
+  const overrides: DnD35RuleOverrideEntry[] = [];
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const cls = sysContent.classes[track.trackId];
+    if (!cls) continue;
+    for (const fid of dndData.activeClassFeatures ?? []) {
+      if (suppressedIds.includes(fid)) continue;
+      const detail = cls.featureDetails[fid];
+      if (detail?.ruleOverrides?.length) overrides.push(...detail.ruleOverrides);
+    }
+  }
+  for (const rawFeat of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeat);
+    if (suppressedIds.includes(rawFeat) || suppressedIds.includes(baseFeatId)) continue;
+    const featDef = sysContent.feats[rawFeat] ?? sysContent.feats[baseFeatId];
+    if (!featDef) continue;
+    if (featDef.ruleOverrides?.length) overrides.push(...featDef.ruleOverrides);
+    if (featDef.effectBundle?.ruleOverrides?.length) overrides.push(...featDef.effectBundle.ruleOverrides);
+  }
+  return overrides;
+}
+
+function resolveEffectiveSaveAbilityModifier(
+  state: GameState,
+  entityId: EntityId,
+  dndData: DnD35EntityData,
+  selfTags: ReadonlyArray<string>,
+  ability: AbilityId
+): number {
+  const score = dndData.abilityScores?.[ability];
+  const baseEff = score ? computeEffectiveAbilityScore(score) : null;
+  if (baseEff === null) return 0;
+  const prefixedTarget = `ability:${ability}`;
+  const abMods: StatModifier[] = (dndData.statModifiers ?? []).filter(
+    (m) => m.targetStat === ability || m.targetStat === prefixedTarget
+  );
+  const equip = getComponent(state, entityId, ComponentType.Equipment) as EquipmentComponent | undefined;
+  if (equip) {
+    const mergedItems = getDnD35ItemsRegistry(state.campaign);
+    for (const slot of equip.slots) {
+      if (slot.equippedItem === null || slot.suppressed === true || slot.lockedByOverlayId !== undefined) continue;
+      const itemComp = getComponent(state, slot.equippedItem, ComponentType.Item) as ItemComponent | undefined;
+      const rawDef = itemComp ? mergedItems[itemComp.itemId] : undefined;
+      if (!itemComp || !rawDef) continue;
+      const effDef = resolveEffectiveItemDefinition(rawDef, mergedItems, itemComp);
+      for (const m of effDef.effectBundle?.modifiers ?? []) {
+        if (m.target !== ability && m.target !== prefixedTarget) continue;
+        abMods.push({
+          targetStat: ability,
+          value: m.value,
+          bonusType: m.type,
+          sourceId: `item:${effDef.id}:${m.id}`,
+          sourcePath: `item:${effDef.id}/${m.id}`,
+          origin: 'su',
+          ...(m.condition !== undefined ? { condition: m.condition } : {})
+        });
+      }
+    }
+  }
+  const bonus = abMods.length > 0 ? resolveTypedModifiers(abMods, { selfTags }) : 0;
+  return computeAbilityModifier(Math.max(0, baseEff + bonus));
+}
+
 function computeMarginalConditionalSaveBonus(
   state: GameState,
   entityId: EntityId,
@@ -150,6 +243,7 @@ function computeMarginalConditionalSaveBonus(
         pushCondMod({
           targetStat: m.target as StatModifier['targetStat'],
           value: m.value,
+          ...(m.valueFormula !== undefined ? { valueFormula: m.valueFormula } : {}),
           bonusType: m.type,
           sourceId: `${featDef.id}:${m.id}`,
           sourcePath: `feat:${featDef.id}/${m.id}`,
@@ -159,10 +253,115 @@ function computeMarginalConditionalSaveBonus(
       }
     }
   }
-  if (condMods.length === 0) return 0;
-  const baseline = resolveTypedModifiers(condMods, { selfTags });
-  const withTags = resolveTypedModifiers(condMods, { selfTags, effectTags: effectiveEffectTags });
-  return withTags - baseline;
+
+  const resolveEffectiveSaveAbilityMod = (ability: AbilityId): number =>
+    resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, ability);
+
+  let bonusDelta = 0;
+  if (condMods.length > 0) {
+    const resolvedCondMods = resolveDynamicModifierValues(condMods, dndData, sysContent).map((m) => {
+      if (m.valueFormula?.kind === 'ability_modifier') {
+        const effAbMod = resolveEffectiveSaveAbilityMod(m.valueFormula.ability);
+        const clamped = m.valueFormula.minZero ? Math.max(0, effAbMod) : effAbMod;
+        return { ...m, value: Math.trunc(clamped * (m.valueFormula.multiplier ?? 1)) };
+      }
+      return m;
+    });
+    const baseline = resolveTypedModifiers(resolvedCondMods, { selfTags });
+    const withTags = resolveTypedModifiers(resolvedCondMods, { selfTags, effectTags: effectiveEffectTags });
+    bonusDelta += withTags - baseline;
+  }
+
+  const ruleKey = SAVE_OVERRIDE_RULE_KEY[saveType];
+  const ruleOverrides = collectFeatAndClassRuleOverridesForSave(dndData, sysContent);
+  let overrideAbility: AbilityId | undefined;
+  let bestPrio = -Infinity;
+  for (const ro of ruleOverrides) {
+    if (ro.ruleKey !== ruleKey || typeof ro.value !== 'string' || !VALID_SAVE_ABILITY_IDS.has(ro.value)) continue;
+    if (!ro.condition?.effectTagsAny?.length) continue;
+    if (!matchesEntityTagCondition(ro.condition, undefined, effectiveEffectTags, selfTags)) continue;
+    if (ro.priority >= bestPrio) {
+      bestPrio = ro.priority;
+      overrideAbility = ro.value as AbilityId;
+    }
+  }
+  if (overrideAbility !== undefined) {
+    const defaultAbility = SAVE_DEFAULT_ABILITY[saveType];
+    const defaultMod = resolveEffectiveSaveAbilityMod(defaultAbility);
+    const overrideMod = resolveEffectiveSaveAbilityMod(overrideAbility);
+    bonusDelta += overrideMod - defaultMod;
+  }
+
+  return bonusDelta;
+}
+
+const PSIONIC_SAVE_EFFECT_TAGS: ReadonlySet<string> = new Set([
+  DND35E_PSIONICS_KEY.PoolTagPsionic,
+  'origin:psionic',
+  'power',
+  DND35E_PSIONICS_KEY.PoolTagPsiLikeAbility
+]);
+
+const FORCE_OF_WILL_REACTION_KEY = 'substitute_will_for_psionic_saves';
+
+function trySubstituteWillForPsionicSave(
+  state: GameState,
+  entityId: EntityId,
+  saveType: SaveType,
+  saveModifier: number,
+  effectiveEffectTags: ReadonlyArray<string> | undefined
+): { readonly state: GameState; readonly saveType: SaveType; readonly saveModifier: number } {
+  if (saveType === 'will' || !effectiveEffectTags?.some((t) => PSIONIC_SAVE_EFFECT_TAGS.has(t))) {
+    return { state, saveType, saveModifier };
+  }
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const dndData = getDnD35EntityData(state, entityId);
+  const hasPsionicCapacity =
+    Object.values(dndData.knownPsionicPowersByClass ?? {}).some((l) => l.length > 0) ||
+    (dndData.psiLikeAbilities?.length ?? 0) > 0 ||
+    (dndData.scalingPools?.[DND35E_PSIONICS_KEY.PowerPointsPoolId] ?? 0) > 0;
+  if (hasPsionicCapacity) return { state, saveType, saveModifier };
+
+  const selfTags = projectDnD35ActorSemanticTags(
+    dndData,
+    [],
+    undefined,
+    sysContent?.classes,
+    sysContent?.skills,
+    sysContent?.domains,
+    sysContent?.feats,
+    sysContent?.conditionEffects
+  );
+  const ruleOverrides = collectFeatAndClassRuleOverridesForSave(dndData, sysContent);
+  const hasSubRule = ruleOverrides.some(
+    (ro) =>
+      ro.ruleKey === DND35E_RULE_KEY.SubstituteWillForPsionicSaves &&
+      ro.value === true &&
+      (!ro.condition || matchesEntityTagCondition(ro.condition, undefined, effectiveEffectTags, selfTags))
+  );
+  const doctrine = getComponent(state, entityId, ComponentType.TacticalDoctrine) as
+    TacticalDoctrineComponent | undefined;
+  if (!hasSubRule || !canUseTriggeredReactionThisRound(doctrine, FORCE_OF_WILL_REACTION_KEY, 1)) {
+    return { state, saveType, saveModifier };
+  }
+
+  const conMod = resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, 'con');
+  const dexMod = resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, 'dex');
+  const wisMod = resolveEffectiveSaveAbilityModifier(state, entityId, dndData, selfTags, 'wis');
+  const chassis = aggregateProgressionChassis(dndData.tracks ?? [], conMod);
+  const origSaveMods = (dndData.statModifiers ?? []).filter((m) => m.targetStat === saveType);
+  const willSaveMods = (dndData.statModifiers ?? []).filter((m) => m.targetStat === 'will');
+  const origBonus = origSaveMods.length > 0 ? resolveTypedModifiers(origSaveMods, { selfTags }) : 0;
+  const willBonus = willSaveMods.length > 0 ? resolveTypedModifiers(willSaveMods, { selfTags }) : 0;
+  const rawOriginal = chassis.baseSaves[saveType] + (saveType === 'fort' ? conMod : dexMod) + origBonus;
+  const rawWill = chassis.baseSaves.will + wisMod + willBonus;
+  const substitutedMod = saveModifier + (rawWill - rawOriginal);
+  if (substitutedMod <= saveModifier) {
+    return { state, saveType, saveModifier };
+  }
+  const nextDoctrine = incrementTriggeredReactionUse(doctrine, FORCE_OF_WILL_REACTION_KEY);
+  const nextState = addComponent(state, entityId, nextDoctrine);
+  return { state: nextState, saveType: 'will', saveModifier: substitutedMod };
 }
 
 /**
@@ -182,16 +381,24 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
           ])
         )
       : undefined;
+  const psionicSub = trySubstituteWillForPsionicSave(
+    params.state,
+    params.entityId,
+    params.saveType,
+    params.saveModifier,
+    effectiveEffectTags
+  );
+  const resolvedSaveType = psionicSub.saveType;
   const marginalConditionalBonus =
     effectiveEffectTags && params.conditionalEffectModsAlreadyApplied !== true
-      ? computeMarginalConditionalSaveBonus(params.state, params.entityId, params.saveType, effectiveEffectTags)
+      ? computeMarginalConditionalSaveBonus(psionicSub.state, params.entityId, resolvedSaveType, effectiveEffectTags)
       : 0;
-  const baseSaveWithConditionals = params.saveModifier + marginalConditionalBonus;
+  const baseSaveWithConditionals = psionicSub.saveModifier + marginalConditionalBonus;
 
   const reactionRes =
     params.skipReactionPrompts === true
-      ? { state: params.state, saveBonus: 0, promptedForReaction: false }
-      : evaluateSaveImmediateReaction(params.state, params.entityId, params.saveType, {
+      ? { state: psionicSub.state, saveBonus: 0, promptedForReaction: false }
+      : evaluateSaveImmediateReaction(psionicSub.state, params.entityId, resolvedSaveType, {
           dc: params.dc,
           saveModifier: baseSaveWithConditionals,
           ...(params.saveEffect !== undefined ? { saveEffect: params.saveEffect } : {}),
@@ -217,14 +424,14 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
   const effectiveSaveModifier = baseSaveWithConditionals + reactionRes.saveBonus + armedBonus.bonusValue;
 
   const saveEffect = params.saveEffect ?? 'negates';
-  const isReflexHalfDamageEffect = params.saveType === 'ref' && (saveEffect === 'half' || saveEffect === 'partial');
+  const isReflexHalfDamageEffect = resolvedSaveType === 'ref' && (saveEffect === 'half' || saveEffect === 'partial');
   const isFortOrWillPartialEffect =
-    (params.saveType === 'fort' || params.saveType === 'will') && (saveEffect === 'half' || saveEffect === 'partial');
+    (resolvedSaveType === 'fort' || resolvedSaveType === 'will') && (saveEffect === 'half' || saveEffect === 'partial');
   const hasMettle =
     params.hasMettle ?? (isFortOrWillPartialEffect ? actorHasDeclarativeMettle(runningState, params.entityId) : false);
 
   const initial = resolveSavingThrow({
-    saveType: params.saveType,
+    saveType: resolvedSaveType,
     baseSave: effectiveSaveModifier,
     abilityModifier: 0,
     dc: params.dc,
@@ -243,13 +450,13 @@ export function resolveActorSavingThrow(params: ActorSavingThrowParams): ActorSa
     initialNaturalRoll: initial.naturalRoll,
     initialTotal: initial.total,
     succeeded: initial.success,
-    saveType: params.saveType,
+    saveType: resolvedSaveType,
     ...(effectiveEffectTags !== undefined ? { effectTags: effectiveEffectTags } : {}),
     ...(params.allowReroll !== undefined ? { allowReroll: params.allowReroll } : {}),
-    rollLabel: `${params.saveType.toUpperCase()} save vs DC ${params.dc}`,
+    rollLabel: `${resolvedSaveType.toUpperCase()} save vs DC ${params.dc}`,
     rerollFn: (bonusDelta) => {
       const retry = resolveSavingThrow({
-        saveType: params.saveType,
+        saveType: resolvedSaveType,
         baseSave: effectiveSaveModifier + bonusDelta,
         abilityModifier: 0,
         dc: params.dc,

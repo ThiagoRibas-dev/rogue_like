@@ -1,0 +1,26 @@
+{
+  "elixir_of_love": {
+    "id": "elixir_of_love",
+    "name": "Elixir of Love",
+    "unidentifiedName": "Sweet Rose Vial",
+    "description": "Causes the drinker to become charmed with the first creature seen after drinking (as charm person, Will DC 14 negates, lasts 1d3 hours; DMG p. 255).",
+    "glyph": "!",
+    "fg": "#ec4899",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "consumable",
+    "weight": 0,
+    "baseValue": 150,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "potion",
+      "alchemical"
+    ],
+    "consumable": {
+      "effectId": "spell:charm_person",
+      "charges": 1
+    },
+    "spriteId": "item_red_potion"
+  }
+}

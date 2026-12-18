@@ -9,6 +9,7 @@ import {
   DR_BYPASS_KEY,
   hasBypassTag
 } from '../constants/protocol_keys.constants.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import type { DnD35DamageType, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from './attack_roll.ts';
 import type { DnD35ResolvedStrikeProfile } from './attack_routine.ts';
@@ -126,9 +127,25 @@ export function resolveStrikeExchangeRollPhase(params: {
     defenderSelfTags.includes(`${DND35E_TAG_PREFIX.Subtype}swarm`) ||
     isIncorporealWithoutGhostTouch;
 
+  const defenderGrantCtx = { selfTags: defenderSelfTags, targetTags: attackerSelfTags };
+  const defenderStatMods = defenderEval.statModifiers ?? [];
+  const targetGrantAtkMods = defenderStatMods.filter((m) => m.targetStat === 'target_grants_attacker_attack_bonus');
+  const targetGrantDmgMods = defenderStatMods.filter((m) => m.targetStat === 'target_grants_attacker_damage_bonus');
+  const targetGrantedAtkBonus =
+    targetGrantAtkMods.length > 0 ? resolveTypedModifiers(targetGrantAtkMods, defenderGrantCtx) : 0;
+  const targetGrantedDmgBonus =
+    targetGrantDmgMods.length > 0 ? resolveTypedModifiers(targetGrantDmgMods, defenderGrantCtx) : 0;
+
   const armedBonus = consumeArmedDeclaredRollBonus(runningState, attackerId, 'attack');
   runningState = armedBonus.state;
-  const effectiveRollAttackBonus = effectiveAttackBonus + smiteCtx.smiteAttackBonus + armedBonus.bonusValue;
+  const effectiveRollAttackBonus =
+    effectiveAttackBonus + smiteCtx.smiteAttackBonus + armedBonus.bonusValue + targetGrantedAtkBonus;
+  const effectiveFlatDamageBonus =
+    strike.strDamageBonus +
+    strike.doctrineDamageBonus +
+    strike.flatDamageBonus +
+    smiteCtx.smiteDamageBonus +
+    targetGrantedDmgBonus;
   const hasBlindFight =
     attackerEval.hasBlindFight || (smiteCtx.rerollIncorporealMissChance && isIncorporealWithoutGhostTouch);
 
@@ -138,8 +155,7 @@ export function resolveStrikeExchangeRollPhase(params: {
     weaponDice: strike.weaponDice,
     strModifier: 0,
     handedness: 'one_handed',
-    flatDamageBonus:
-      strike.strDamageBonus + strike.doctrineDamageBonus + strike.flatDamageBonus + smiteCtx.smiteDamageBonus,
+    flatDamageBonus: effectiveFlatDamageBonus,
     critThreatMin: strike.critThreatMin,
     critMultiplier: strike.critMultiplier,
     targetImmuneToCrits,
@@ -168,8 +184,7 @@ export function resolveStrikeExchangeRollPhase(params: {
           weaponDice: strike.weaponDice,
           strModifier: 0,
           handedness: 'one_handed',
-          flatDamageBonus:
-            strike.strDamageBonus + strike.doctrineDamageBonus + strike.flatDamageBonus + smiteCtx.smiteDamageBonus,
+          flatDamageBonus: effectiveFlatDamageBonus,
           critThreatMin: strike.critThreatMin,
           critMultiplier: strike.critMultiplier,
           targetImmuneToCrits,

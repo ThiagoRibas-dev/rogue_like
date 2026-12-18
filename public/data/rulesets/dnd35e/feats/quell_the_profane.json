@@ -1,0 +1,61 @@
+{
+  "quell_the_profane": {
+    "id": "quell_the_profane",
+    "name": "Quell the Profane",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "Whenever you score a critical hit against an evil creature with a proficient melee weapon, the target must make a Fortitude save (DC 10 + 1/2 character level + Cha mod) or take 1d4+1 temporary Strength damage (Book of Exalted Deeds p. 45).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 13
+        },
+        {
+          "type": "has_feat",
+          "featId": "power_attack"
+        },
+        {
+          "type": "has_feat",
+          "featId": "resounding_blow"
+        },
+        {
+          "type": "min_bab",
+          "minBab": 8
+        }
+      ]
+    },
+    "weaponStrikeRiders": [
+      {
+        "kind": "crit_gated_save",
+        "id": "quell_the_profane_rider",
+        "requireCritical": true,
+        "saveType": "fort",
+        "dcBase": 10,
+        "dcHalfHd": true,
+        "dcAbility": "cha",
+        "durationRounds": 1,
+        "abilityDamageStat": "str",
+        "abilityDamageDice": "1d4+1",
+        "weaponCondition": {
+          "effectTagsAll": [
+            "proficiency:weapon_proficient"
+          ],
+          "effectTagsNone": [
+            "ranged",
+            "attack:ranged"
+          ]
+        },
+        "targetCondition": {
+          "targetTagsAny": [
+            "alignment:evil",
+            "subtype:evil"
+          ]
+        }
+      }
+    ]
+  }
+}

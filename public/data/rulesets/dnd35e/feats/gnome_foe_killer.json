@@ -1,0 +1,34 @@
+{
+  "gnome_foe_killer": {
+    "id": "gnome_foe_killer",
+    "name": "Gnome Foe Killer",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "You gain a +2 racial bonus on weapon damage rolls against kobolds and goblinoids (Races of Stone p. 141).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "race_in",
+      "allowedRaces": [
+        "gnome"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "gnome_foe_killer_dmg",
+        "target": "damage",
+        "value": 2,
+        "type": "racial",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:goblinoid",
+            "subtype:reptilian",
+            "race:kobold",
+            "race:goblin",
+            "race:hobgoblin",
+            "race:bugbear"
+          ]
+        }
+      }
+    ]
+  }
+}

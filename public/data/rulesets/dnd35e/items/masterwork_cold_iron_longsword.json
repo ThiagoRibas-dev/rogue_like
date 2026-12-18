@@ -1,0 +1,37 @@
+{
+  "masterwork_cold_iron_longsword": {
+    "id": "masterwork_cold_iron_longsword",
+    "baseItemId": "longsword",
+    "name": "Masterwork Cold Iron Longsword",
+    "unidentifiedName": "Cold Iron Longsword",
+    "description": "Nonmagical masterwork cold iron longsword (+1 enhancement on attack rolls; bypasses DR/cold iron; DMG p. 226).",
+    "glyph": "/",
+    "fg": "#94a3b8",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "weapon",
+    "weight": 4,
+    "baseValue": 330,
+    "currencyUnit": "gp",
+    "tags": [
+      "weapon",
+      "martial",
+      "one_handed",
+      "slashing",
+      "bypass:cold_iron"
+    ],
+    "equippable": {
+      "slot": "hand",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "specialMaterial": "cold_iron",
+    "magicalProperties": {
+      "enhancementBonus": 0,
+      "isMasterwork": true
+    },
+    "spriteId": "item_long_sword"
+  }
+}

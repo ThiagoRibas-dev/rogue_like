@@ -1,0 +1,22 @@
+{
+  "positive_energy_resistance": {
+    "id": "positive_energy_resistance",
+    "name": "Positive Energy Resistance",
+    "sourceOrigin": "non_srd",
+    "featCategory": "monster",
+    "description": "You gain resistance 10 against positive energy effects such as cure spells (Libris Mortis p. 29).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "type:undead"
+    },
+    "modifiers": [
+      {
+        "id": "positive_energy_res_10",
+        "target": "energy_resistance:positive",
+        "value": 10,
+        "type": "untyped"
+      }
+    ]
+  }
+}

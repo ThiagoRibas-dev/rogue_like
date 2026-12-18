@@ -1,0 +1,66 @@
+{
+  "moradins_smile": {
+    "id": "moradins_smile",
+    "name": "Moradin’s Smile",
+    "sourceOrigin": "non_srd",
+    "featCategory": "skill",
+    "description": "Through the favor of Moradin, you gain a +2 bonus on all Charisma-based skill checks (Races of Stone p. 142).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "race_in",
+      "allowedRaces": [
+        "dwarf"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "moradins_smile_bluff",
+        "target": "skill:bluff",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "moradins_smile_diplomacy",
+        "target": "skill:diplomacy",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "moradins_smile_disguise",
+        "target": "skill:disguise",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "moradins_smile_gather_information",
+        "target": "skill:gather_information",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "moradins_smile_handle_animal",
+        "target": "skill:handle_animal",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "moradins_smile_intimidate",
+        "target": "skill:intimidate",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "moradins_smile_perform",
+        "target": "skill:perform",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "moradins_smile_use_magic_device",
+        "target": "skill:use_magic_device",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

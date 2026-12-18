@@ -1,0 +1,63 @@
+{
+  "righteous_strike": {
+    "id": "righteous_strike",
+    "name": "Righteous Strike",
+    "sourceOrigin": "srd",
+    "featCategory": "combat",
+    "description": "Your unarmed strikes are treated as axiomatic (law-aligned, bypassing DR/lawful, and dealing +2d6 damage against chaotic creatures; ELH p. 66).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "wis",
+          "minScore": 19
+        },
+        {
+          "type": "has_feat",
+          "featId": "improved_unarmed_strike"
+        },
+        {
+          "type": "has_feat",
+          "featId": "stunning_fist"
+        },
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LG",
+            "LN",
+            "LE"
+          ]
+        }
+      ]
+    },
+    "weaponStrikeRiders": [
+      {
+        "kind": "aligned_damage",
+        "id": "righteous_strike_axiomatic",
+        "alignmentTag": "lawful",
+        "requiredTargetTagsAny": [
+          "alignment:chaotic",
+          "subtype:chaotic"
+        ],
+        "damageDice": "2d6",
+        "damageType": "untyped",
+        "weaponCondition": {
+          "effectTagsAny": [
+            "weapon:unarmed_strike"
+          ]
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat:righteous_strike",
+      "name": "Righteous Strike",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "bypass:lawful"
+      ]
+    }
+  }
+}

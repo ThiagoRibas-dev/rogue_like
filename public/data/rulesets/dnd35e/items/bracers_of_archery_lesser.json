@@ -1,0 +1,57 @@
+{
+  "bracers_of_archery_lesser": {
+    "id": "bracers_of_archery_lesser",
+    "name": "Bracers of Archery, Lesser",
+    "unidentifiedName": "Etched Leather Wristbands",
+    "description": "Grants proficiency with all bows (except crossbows), or a +1 competence bonus on attack rolls with bows if already proficient (DMG p. 250).",
+    "glyph": "\"",
+    "fg": "#9b59b6",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 1,
+    "baseValue": 5000,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:arm"
+    ],
+    "equippable": {
+      "slot": "arm",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:bracers_of_archery_lesser",
+      "name": "Bracers of Archery, Lesser",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": [
+        "proficiency:weapon:shortbow",
+        "proficiency:weapon:longbow",
+        "proficiency:weapon:composite_shortbow",
+        "proficiency:weapon:composite_longbow"
+      ],
+      "modifiers": [
+        {
+          "id": "bracers_archery_lesser_atk",
+          "target": "attack",
+          "value": 1,
+          "type": "competence",
+          "condition": {
+            "effectTagsAny": [
+              "weapon:shortbow",
+              "weapon:longbow",
+              "weapon:composite_shortbow",
+              "weapon:composite_longbow"
+            ]
+          }
+        }
+      ]
+    },
+    "spriteId": "item_ankh"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "force_of_will": {
+    "id": "force_of_will",
+    "name": "Force of Will",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Once per round, when targeted by a psionic effect allowing a Fortitude or Reflex save, you may make a Will save instead (XPH p. 46).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "iron_will"
+    },
+    "ruleOverrides": [
+      {
+        "id": "force_of_will_psionic_sub",
+        "ruleKey": "substitute_will_for_psionic_saves",
+        "value": true
+      }
+    ]
+  }
+}

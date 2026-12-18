@@ -1,0 +1,30 @@
+{
+  "blood_calls_to_blood": {
+    "id": "blood_calls_to_blood",
+    "name": "Blood Calls to Blood",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Your fiendish heritage grants a +2 bonus on saving throws against spells, spell-like abilities, and supernatural attacks of outsiders with the evil subtype (Heroes of Horror p. 120).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_spell_level",
+      "tradition": "arcane",
+      "minSpellLevel": 1,
+      "castingMode": "spontaneous"
+    },
+    "modifiers": [
+      {
+        "id": "blood_calls_to_blood_save",
+        "target": "save_all",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:evil",
+            "type:outsider"
+          ]
+        }
+      }
+    ]
+  }
+}

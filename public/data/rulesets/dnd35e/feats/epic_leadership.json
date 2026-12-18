@@ -1,0 +1,32 @@
+{
+  "epic_leadership": {
+    "id": "epic_leadership",
+    "name": "Epic Leadership",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Expands your Leadership score beyond 25, attracting epic-tier cohorts and followers (ELH p. 55).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "cha",
+          "minScore": 25
+        },
+        {
+          "type": "has_feat",
+          "featId": "leadership"
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "epic_leadership_score",
+        "target": "leadership_score",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

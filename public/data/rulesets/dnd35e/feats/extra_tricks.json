@@ -1,0 +1,21 @@
+{
+  "extra_tricks": {
+    "id": "extra_tricks",
+    "name": "Extra Tricks",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "A creature with this feat can learn three more tricks via Handle Animal than normal. Can be taken multiple times (Complete Adventurer p. 109).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "modifiers": [
+      {
+        "id": "extra_tricks_capacity",
+        "target": "companion_trick_slots",
+        "value": 3,
+        "type": "untyped"
+      }
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "adamantine_battleaxe": {
+    "id": "adamantine_battleaxe",
+    "baseItemId": "battleaxe",
+    "name": "Adamantine Battleaxe",
+    "unidentifiedName": "Adamantine Battleaxe",
+    "description": "Nonmagical masterwork battleaxe forged of adamantine (+1 enhancement on attack rolls; bypasses DR/adamantine and hardness less than 20; DMG p. 226).",
+    "glyph": "/",
+    "fg": "#bdc3c7",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "weapon",
+    "weight": 6,
+    "baseValue": 3010,
+    "currencyUnit": "gp",
+    "tags": [
+      "weapon",
+      "martial",
+      "one_handed",
+      "slashing",
+      "bypass:adamantine",
+      "bypass:hardness_20"
+    ],
+    "equippable": {
+      "slot": "hand",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "specialMaterial": "adamantine",
+    "magicalProperties": {
+      "enhancementBonus": 0,
+      "isMasterwork": true
+    },
+    "spriteId": "dcss_item_weapon_battle_axe_1"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "veteran_knowledge": {
+    "id": "veteran_knowledge",
+    "name": "Veteran Knowledge",
+    "sourceOrigin": "non_srd",
+    "featCategory": "skill",
+    "description": "You gain a +5 bonus on Knowledge checks made to gain a strategic battlefield advantage (Heroes of Battle p. 99).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 2
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_history",
+          "minRanks": 1
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "veteran_knowledge_history",
+        "target": "skill:knowledge_history",
+        "value": 5,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "context:tactical_advantage"
+          ]
+        }
+      }
+    ]
+  }
+}

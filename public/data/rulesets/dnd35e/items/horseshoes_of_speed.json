@@ -1,0 +1,43 @@
+{
+  "horseshoes_of_speed": {
+    "id": "horseshoes_of_speed",
+    "name": "Horseshoes of Speed",
+    "unidentifiedName": "Iron Horseshoes (Set of 4)",
+    "description": "When affixed to an animal’s hooves, increases base land speed by +30 feet (enhancement bonus; DMG p. 260).",
+    "glyph": "\"",
+    "fg": "#38bdf8",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 12,
+    "baseValue": 3000,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:foot"
+    ],
+    "equippable": {
+      "slot": "foot",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:horseshoes_of_speed",
+      "name": "Horseshoes of Speed",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "horseshoes_speed_mod",
+          "target": "speed",
+          "value": 30,
+          "type": "enhancement"
+        }
+      ]
+    },
+    "spriteId": "dcss_item_armor_feet_boots_1_brown_new"
+  }
+}

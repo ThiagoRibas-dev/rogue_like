@@ -1,0 +1,40 @@
+{
+  "unholy_strike": {
+    "id": "unholy_strike",
+    "name": "Unholy Strike",
+    "sourceOrigin": "srd",
+    "featCategory": "combat",
+    "description": "Any weapon you wield is treated as unholy (evil-aligned, bypassing DR/evil, and dealing +2d6 damage against good creatures; ELH p. 68).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "alignment_in",
+      "allowedAlignments": [
+        "LE",
+        "NE",
+        "CE"
+      ]
+    },
+    "weaponStrikeRiders": [
+      {
+        "kind": "aligned_damage",
+        "id": "unholy_strike_evil",
+        "alignmentTag": "evil",
+        "requiredTargetTagsAny": [
+          "alignment:good",
+          "subtype:good"
+        ],
+        "damageDice": "2d6",
+        "damageType": "untyped"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat:unholy_strike",
+      "name": "Unholy Strike",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "bypass:evil"
+      ]
+    }
+  }
+}

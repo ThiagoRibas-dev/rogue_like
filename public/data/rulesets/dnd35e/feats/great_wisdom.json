@@ -1,0 +1,21 @@
+{
+  "great_wisdom": {
+    "id": "great_wisdom",
+    "name": "Great Wisdom",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Your Wisdom score increases by 1 point. Can be taken multiple times; effects stack (ELH p. 57).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "modifiers": [
+      {
+        "id": "great_wisdom_mod",
+        "target": "wis",
+        "value": 1,
+        "type": "inherent"
+      }
+    ]
+  }
+}

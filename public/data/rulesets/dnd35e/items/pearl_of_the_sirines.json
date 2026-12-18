@@ -1,0 +1,46 @@
+{
+  "pearl_of_the_sirines": {
+    "id": "pearl_of_the_sirines",
+    "name": "Pearl of the Sirines",
+    "unidentifiedName": "Lustrous Sea Pearl",
+    "description": "Allows the bearer to breathe in water and swim at a speed of 60 feet without underwater attack penalties (DMG p. 263).",
+    "glyph": "\"",
+    "fg": "#22d3ee",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 15300,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:neck"
+    ],
+    "equippable": {
+      "slot": "neck",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:pearl_of_the_sirines",
+      "name": "Pearl of the Sirines",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:water_breathing"
+      ],
+      "modifiers": [
+        {
+          "id": "pearl_sirines_swim_speed",
+          "target": "swim_speed",
+          "value": 60,
+          "type": "enhancement"
+        }
+      ]
+    },
+    "spriteId": "item_ankh"
+  }
+}

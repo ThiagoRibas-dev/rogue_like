@@ -1,0 +1,18 @@
+{
+  "unspeakable_vow": {
+    "id": "unspeakable_vow",
+    "name": "Unspeakable Vow",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain a +2 profane bonus on Intimidate checks (Drow of the Underdark p. 53).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "unspeakable_vow_intimidate",
+        "target": "skill:intimidate",
+        "value": 2,
+        "type": "profane"
+      }
+    ]
+  }
+}

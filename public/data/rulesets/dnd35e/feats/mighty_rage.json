@@ -1,0 +1,38 @@
+{
+  "mighty_rage": {
+    "id": "mighty_rage",
+    "name": "Mighty Rage",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "When you rage, your bonuses improve to +8 Strength, +8 Constitution, and +4 morale on Will saves (ELH p. 64).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 21
+        },
+        {
+          "type": "min_ability",
+          "ability": "con",
+          "minScore": 21
+        },
+        {
+          "type": "has_tag",
+          "tag": "trait:greater_rage"
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat:mighty_rage",
+      "name": "Mighty Rage",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:mighty_rage"
+      ]
+    }
+  }
+}

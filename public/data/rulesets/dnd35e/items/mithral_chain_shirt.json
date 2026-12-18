@@ -4,7 +4,7 @@
     "baseItemId": "chain_shirt",
     "name": "Mithral Chain Shirt",
     "unidentifiedName": "Mithral Chain Shirt",
-    "description": "Mithral Chain Shirt (light, +4 AC, ACP -2, ASF 20%).",
+    "description": "Mithral Chain Shirt (light, +4 AC, Max Dex +6, ACP 0, ASF 10%).",
     "glyph": "[",
     "fg": "#95a5a6",
     "bg": "transparent",

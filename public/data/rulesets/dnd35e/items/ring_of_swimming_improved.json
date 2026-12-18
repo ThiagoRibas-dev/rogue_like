@@ -1,0 +1,43 @@
+{
+  "ring_of_swimming_improved": {
+    "id": "ring_of_swimming_improved",
+    "name": "Ring of Swimming, Improved",
+    "unidentifiedName": "Magic Ring",
+    "description": "Continually grants the wearer a +10 competence bonus on Swim checks (DMG p. 232).",
+    "glyph": "=",
+    "fg": "#9b59b6",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 10000,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "ring",
+      "slot:finger"
+    ],
+    "equippable": {
+      "slot": "finger",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:ring_of_swimming_improved",
+      "name": "Ring of Swimming, Improved",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "ring_of_swimming_improved_mod",
+          "target": "skill:swim",
+          "value": 10,
+          "type": "competence"
+        }
+      ]
+    },
+    "spriteId": "dcss_item_amulet_ring_cyan"
+  }
+}

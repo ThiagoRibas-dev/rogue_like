@@ -1,0 +1,31 @@
+{
+  "aberration_blood": {
+    "id": "aberration_blood",
+    "name": "Aberration Blood",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Your aberrant ancestry manifests physically, granting a +2 racial bonus on Grapple, Escape Artist, Swim, or Spot checks (Lords of Madness p. 178).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "type:humanoid"
+    },
+    "modifiers": [
+      {
+        "id": "aberration_blood_grapple",
+        "target": "grapple",
+        "value": 2,
+        "type": "racial"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat:aberration_blood",
+      "name": "Aberration Blood",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:aberrant"
+      ]
+    }
+  }
+}

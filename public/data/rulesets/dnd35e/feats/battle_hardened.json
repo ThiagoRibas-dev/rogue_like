@@ -1,0 +1,44 @@
+{
+  "battle_hardened": {
+    "id": "battle_hardened",
+    "name": "Battle Hardened",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "You gain a +4 bonus on saving throws against fear effects and a +2 bonus on initiative checks (Races of Stone p. 136).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "dwarf"
+          ]
+        },
+        {
+          "type": "min_bab",
+          "minBab": 4
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "battle_hardened_fear",
+        "target": "save_all",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "effect:fear"
+          ]
+        }
+      },
+      {
+        "id": "battle_hardened_init",
+        "target": "initiative",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

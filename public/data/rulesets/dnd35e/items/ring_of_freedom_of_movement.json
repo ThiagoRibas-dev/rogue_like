@@ -1,0 +1,41 @@
+{
+  "ring_of_freedom_of_movement": {
+    "id": "ring_of_freedom_of_movement",
+    "name": "Ring of Freedom of Movement",
+    "unidentifiedName": "Plain Gold Band",
+    "description": "Allows the wearer to act as if continually under the effect of a freedom of movement spell (DMG p. 232).",
+    "glyph": "=",
+    "fg": "#facc15",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 40000,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "ring",
+      "slot:finger"
+    ],
+    "equippable": {
+      "slot": "finger",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:ring_of_freedom_of_movement",
+      "name": "Ring of Freedom of Movement",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:freedom_of_movement"
+      ],
+      "immunities": [
+        "paralysis"
+      ]
+    },
+    "spriteId": "dcss_item_amulet_ring_cyan"
+  }
+}

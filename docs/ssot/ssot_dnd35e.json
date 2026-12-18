@@ -1124,6 +1124,23 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/cartridge/dnd35e_lifecycle_adapter.ts."
     ]
   },
+  "src/rulesets/dnd35e/cartridge/dnd35e_passive_aura_helper.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Collects declarative proximity passive-aura modifiers and tags from allied class features, feats, and equipped items, and resolves unconditional save-ability overrides for the D&D 3.5e Stat DAG adapter.",
+    "canonicalEntryPoints": [
+      "PassiveAuraContributions",
+      "collectPassiveAuraContributions",
+      "resolveSaveAbilityOverrides"
+    ],
+    "ownershipBoundary": {
+      "includes": "Proximity aura projection across class features, feats, and equipped items plus save_ability_override rule evaluation.",
+      "excludes": "Spatial zone/hazard entity lifecycles or direct DAG stage execution."
+    },
+    "antiPatterns": [
+      "Do not duplicate passive aura collection or save ability override resolution outside src/rulesets/dnd35e/cartridge/dnd35e_passive_aura_helper.ts."
+    ]
+  },
   "src/rulesets/dnd35e/cartridge/dnd35e_spawn_hydrator.ts": {
     "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
     "tier": "tier2_cartridge",
@@ -3192,7 +3209,7 @@
   "src/rulesets/dnd35e/system_content_feat_ids.ts": {
     "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
     "tier": "tier2_cartridge",
-    "responsibility": "Canonical SRD Feat ID catalog for modular D&D 3.5e feat JSON loading.",
+    "responsibility": "Canonical SRD Feat ID catalog aggregating A-G, H-Q, and R-Z shards for modular D&D 3.5e feat JSON loading.",
     "canonicalEntryPoints": [
       "FEAT_IDS"
     ],
@@ -3202,6 +3219,51 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/system_content_feat_ids.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/system_content_feat_ids_a_to_g.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Alphabetical feat ID shard (A-G) aggregated by system_content_feat_ids.ts.",
+    "canonicalEntryPoints": [
+      "FEAT_IDS_A_TO_G"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly array of canonical A-G feat IDs.",
+      "excludes": "Feat loading or resolution logic."
+    },
+    "antiPatterns": [
+      "Import FEAT_IDS from system_content_feat_ids.ts outside shard aggregation."
+    ]
+  },
+  "src/rulesets/dnd35e/system_content_feat_ids_h_to_q.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Alphabetical feat ID shard (H-Q) aggregated by system_content_feat_ids.ts.",
+    "canonicalEntryPoints": [
+      "FEAT_IDS_H_TO_Q"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly array of canonical H-Q feat IDs.",
+      "excludes": "Feat loading or resolution logic."
+    },
+    "antiPatterns": [
+      "Import FEAT_IDS from system_content_feat_ids.ts outside shard aggregation."
+    ]
+  },
+  "src/rulesets/dnd35e/system_content_feat_ids_r_to_z.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Alphabetical feat ID shard (R-Z) aggregated by system_content_feat_ids.ts.",
+    "canonicalEntryPoints": [
+      "FEAT_IDS_R_TO_Z"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly array of canonical R-Z feat IDs.",
+      "excludes": "Feat loading or resolution logic."
+    },
+    "antiPatterns": [
+      "Import FEAT_IDS from system_content_feat_ids.ts outside shard aggregation."
     ]
   },
   "src/rulesets/dnd35e/system_content_files.ts": {
@@ -3222,7 +3284,7 @@
   "src/rulesets/dnd35e/system_content_item_ids.ts": {
     "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
     "tier": "tier2_cartridge",
-    "responsibility": "Canonical SRD Item ID catalog for modular D&D 3.5e item JSON loading.",
+    "responsibility": "Canonical SRD Item ID catalog aggregating A-H and I-Z shards for modular D&D 3.5e item JSON loading.",
     "canonicalEntryPoints": [
       "ITEM_IDS"
     ],
@@ -3232,6 +3294,36 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/system_content_item_ids.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/system_content_item_ids_a_to_h.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Alphabetical item ID shard (A-H) aggregated by system_content_item_ids.ts.",
+    "canonicalEntryPoints": [
+      "ITEM_IDS_A_TO_H"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly array of canonical A-H item IDs.",
+      "excludes": "Item loading or resolution logic."
+    },
+    "antiPatterns": [
+      "Import ITEM_IDS from system_content_item_ids.ts outside shard aggregation."
+    ]
+  },
+  "src/rulesets/dnd35e/system_content_item_ids_i_to_z.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Alphabetical item ID shard (I-Z) aggregated by system_content_item_ids.ts.",
+    "canonicalEntryPoints": [
+      "ITEM_IDS_I_TO_Z"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly array of canonical I-Z item IDs.",
+      "excludes": "Item loading or resolution logic."
+    },
+    "antiPatterns": [
+      "Import ITEM_IDS from system_content_item_ids.ts outside shard aggregation."
     ]
   },
   "src/rulesets/dnd35e/system_content_psionic_ids.ts": {
@@ -3309,6 +3401,22 @@
     },
     "antiPatterns": [
       "Import SPELL_IDS from system_content_spell_ids.ts outside shard aggregation."
+    ]
+  },
+  "src/rulesets/dnd35e/system_content_world_ids.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical SRD Race and Condition ID catalogs imported by system_content_files.ts.",
+    "canonicalEntryPoints": [
+      "RACE_IDS",
+      "CONDITION_IDS"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly arrays of canonical race and condition IDs.",
+      "excludes": "Race or condition loading or resolution logic."
+    },
+    "antiPatterns": [
+      "Import DND35E_SYSTEM_CONTENT_FILES from system_content_files.ts outside ID shard aggregation."
     ]
   },
   "src/rulesets/dnd35e/templates.ts": {

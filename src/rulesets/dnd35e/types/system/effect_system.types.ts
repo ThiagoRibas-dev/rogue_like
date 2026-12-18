@@ -137,7 +137,13 @@ export const DnD35ModifierValueFormulaSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('ability_modifier'),
     ability: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']),
-    minZero: z.boolean().optional()
+    minZero: z.boolean().optional(),
+    multiplier: z.number().optional()
+  }),
+  z.object({
+    kind: z.literal('total_hd'),
+    multiplier: z.number().default(1),
+    flatOffset: z.number().default(0)
   }),
   z.object({
     kind: z.literal('allocated_points'),
@@ -797,13 +803,18 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('crit_gated_save'),
     id: z.string(),
+    requireCritical: z.boolean().default(true),
     saveType: z.enum(['fort', 'ref', 'will']),
     dcBase: z.number().int().default(10),
     dcHalfHd: z.boolean().default(true),
     dcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
-    conditionId: z.string(),
+    conditionId: z.string().optional(),
     durationRounds: z.number().int().positive().default(1),
-    weaponCondition: DnD35ModifierTagConditionSchema.optional()
+    abilityDamageStat: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+    abilityDamageDice: z.string().optional(),
+    clearAlternateFormStatuses: z.boolean().optional(),
+    weaponCondition: DnD35ModifierTagConditionSchema.optional(),
+    targetCondition: DnD35ModifierTagConditionSchema.optional()
   }),
   z.object({
     kind: z.literal('delayed_secondary_save'),
@@ -829,7 +840,7 @@ export const DnD35WeaponStrikeRiderSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('aligned_damage'),
     id: z.string(),
-    alignmentTag: z.enum(['good', 'evil', 'lawful', 'chaotic']),
+    alignmentTag: z.enum(['good', 'evil', 'lawful', 'chaotic']).optional(),
     requiredTargetTagsAny: z.array(z.string()).default([]),
     damageDice: z.string().default('2d6'),
     damageType: DnD35DamageTypeSchema.default('positive'),
@@ -1315,7 +1326,8 @@ export const DnD35EffectBundleSchema = z.object({
   itemCreationProfile: DnD35ItemCreationProfileSchema.optional(),
   ritualProfile: DnD35RitualProfileSchema.optional(),
   stealArcanaDomains: z.array(DnD35StealArcanaDomainSchema).optional(),
-  substanceDetectionProfiles: z.array(DnD35SubstanceDetectionProfileSchema).default([])
+  substanceDetectionProfiles: z.array(DnD35SubstanceDetectionProfileSchema).default([]),
+  passiveAura: DnD35PassiveAuraSchema.optional()
 });
 export type DnD35EffectBundle = z.infer<typeof DnD35EffectBundleSchema>;
 

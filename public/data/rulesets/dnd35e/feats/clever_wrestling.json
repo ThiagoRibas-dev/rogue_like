@@ -1,0 +1,42 @@
+{
+  "clever_wrestling": {
+    "id": "clever_wrestling",
+    "name": "Clever Wrestling",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "When grappling an opponent larger than Medium, you gain a +2 circumstance bonus on grapple checks to escape a grapple or pin (Draconomicon / Complete Warrior).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "improved_unarmed_strike"
+        },
+        {
+          "type": "size_in",
+          "allowedSizes": [
+            "small",
+            "medium"
+          ]
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "clever_wrestling_grapple",
+        "target": "grapple",
+        "value": 2,
+        "type": "circumstance",
+        "condition": {
+          "targetTagsAny": [
+            "size:large",
+            "size:huge",
+            "size:gargantuan",
+            "size:colossal"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "rod_of_metamagic_enlarge_lesser": {
+    "id": "rod_of_metamagic_enlarge_lesser",
+    "name": "Metamagic Rod, Enlarge (Lesser)",
+    "unidentifiedName": "Runed Iron Rod",
+    "description": "Cast up to three spells per day (up to 3rd level) as though using the Enlarge Spell feat without increasing spell slot level (DMG p. 236).",
+    "glyph": "/",
+    "fg": "#e67e22",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "tool",
+    "weight": 5,
+    "baseValue": 3000,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "rod",
+      "metamagic_rod:enlarge"
+    ],
+    "metamagicRodDescriptor": {
+      "metamagicFeatId": "enlarge_spell",
+      "maxSpellLevel": 3,
+      "usesPerDay": 3
+    },
+    "spriteId": "dcss_item_rod_rod_0_new"
+  }
+}

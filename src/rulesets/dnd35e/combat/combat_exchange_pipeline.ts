@@ -148,6 +148,7 @@ export function executeCombatStrikeExchange(params: StrikeExchangeParams): Strik
 
   const sysContent = getDnD35SystemContent(runningState.campaign);
   const { attackerWeaponRiders, strikeWeaponTags, bypassTags } = collectAttackerWeaponStrikeRidersAndBypassTags({
+    state: runningState,
     attackerData,
     attackerSelfTags,
     defenderSelfTags,

@@ -1,0 +1,18 @@
+{
+  "thri_kreen_carapace": {
+    "id": "thri_kreen_carapace",
+    "name": "Thri-Kreen Carapace",
+    "sourceOrigin": "non_srd",
+    "featCategory": "psionic",
+    "description": "Your natural chitinous armor hardens, adding +1 to your natural armor bonus (Complete Psionic p. 62).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "thri_kreen_carapace_nac",
+        "target": "ac",
+        "value": 1,
+        "type": "natural_armor_enhancement"
+      }
+    ]
+  }
+}

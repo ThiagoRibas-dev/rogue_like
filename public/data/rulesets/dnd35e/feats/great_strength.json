@@ -1,0 +1,21 @@
+{
+  "great_strength": {
+    "id": "great_strength",
+    "name": "Great Strength",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Your Strength score increases by 1 point. Can be taken multiple times; effects stack (ELH p. 57).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "modifiers": [
+      {
+        "id": "great_strength_mod",
+        "target": "str",
+        "value": 1,
+        "type": "inherent"
+      }
+    ]
+  }
+}

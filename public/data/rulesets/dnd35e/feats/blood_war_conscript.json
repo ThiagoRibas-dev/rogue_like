@@ -1,0 +1,44 @@
+{
+  "blood_war_conscript": {
+    "id": "blood_war_conscript",
+    "name": "Blood War Conscript",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "Against lawful or good enemies, you gain a +1 profane bonus on attack and weapon damage rolls (Fiendish Codex I p. 84).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "alignment_in",
+      "allowedAlignments": [
+        "LE",
+        "NE",
+        "CE"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "blood_war_conscript_atk",
+        "target": "attack",
+        "value": 1,
+        "type": "profane",
+        "condition": {
+          "targetTagsAny": [
+            "alignment:lawful",
+            "alignment:good"
+          ]
+        }
+      },
+      {
+        "id": "blood_war_conscript_dmg",
+        "target": "damage",
+        "value": 1,
+        "type": "profane",
+        "condition": {
+          "targetTagsAny": [
+            "alignment:lawful",
+            "alignment:good"
+          ]
+        }
+      }
+    ]
+  }
+}

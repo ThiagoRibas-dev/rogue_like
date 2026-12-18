@@ -1,0 +1,45 @@
+{
+  "hat_of_disguise": {
+    "id": "hat_of_disguise",
+    "name": "Hat of Disguise",
+    "unidentifiedName": "Unassuming Hat",
+    "description": "Allows the wearer to alter her appearance at will as with disguise self (CL 1st; DMG p. 258).",
+    "glyph": "\"",
+    "fg": "#c084fc",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 1800,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:head"
+    ],
+    "equippable": {
+      "slot": "head",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:hat_of_disguise",
+      "name": "Hat of Disguise",
+      "category": "sp",
+      "usageMode": "activated",
+      "activatedAbilities": [
+        {
+          "abilityId": "hat_of_disguise_cast",
+          "name": "Disguise Self",
+          "shortLabel": "Disguise",
+          "actionCost": "standard",
+          "spellLikeSpellId": "disguise_self",
+          "spellLikeCasterLevel": 1
+        }
+      ]
+    },
+    "spriteId": "dcss_item_armor_headgear_crested_helmet"
+  }
+}

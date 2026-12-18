@@ -1,0 +1,53 @@
+{
+  "lens_of_detection": {
+    "id": "lens_of_detection",
+    "name": "Lens of Detection",
+    "unidentifiedName": "Framed Crystal Prism",
+    "description": "Grants a +5 bonus on Search checks and a +5 bonus on Survival checks when tracking (DMG p. 261).",
+    "glyph": "\"",
+    "fg": "#facc15",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "tool",
+    "weight": 1,
+    "baseValue": 3500,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous"
+    ],
+    "equippable": {
+      "slot": "hand",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:lens_of_detection",
+      "name": "Lens of Detection",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "lens_detection_search",
+          "target": "skill:search",
+          "value": 5,
+          "type": "untyped"
+        },
+        {
+          "id": "lens_detection_survival_track",
+          "target": "skill:survival",
+          "value": 5,
+          "type": "untyped",
+          "condition": {
+            "effectTagsAny": [
+              "context:tracking"
+            ]
+          }
+        }
+      ]
+    },
+    "spriteId": "item_ankh"
+  }
+}

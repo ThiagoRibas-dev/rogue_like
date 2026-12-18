@@ -1,0 +1,27 @@
+{
+  "gift_of_grace": {
+    "id": "gift_of_grace",
+    "name": "Gift of Grace",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "You can share your Divine Grace saving throw bonus with nearby allies (Book of Exalted Deeds p. 43).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "feature:divine_grace"
+    },
+    "passiveAura": {
+      "auraId": "gift_of_grace_aura",
+      "radiusFt": 30,
+      "includeSelf": false,
+      "modifiers": [
+        {
+          "id": "gift_of_grace_ally_save",
+          "target": "save_all",
+          "value": 2,
+          "type": "sacred"
+        }
+      ]
+    }
+  }
+}

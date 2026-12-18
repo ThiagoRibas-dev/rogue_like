@@ -458,5 +458,361 @@
       "usageMode": "passive",
       "grantedTags": ["item:divine_focus", "item:sanctified"]
     }
+  },
+  "axiomatic": {
+    "id": "axiomatic",
+    "name": "Axiomatic",
+    "description": "An axiomatic weapon is lawfully aligned, bypasses DR/lawful, deals an extra 2d6 points of damage against chaotic creatures, and bestows one negative level on any chaotic creature wielding it (DMG p. 223).",
+    "appliesTo": ["melee_weapon", "ranged_weapon", "thrown_weapon"],
+    "casterLevel": 7,
+    "auraSchool": "evocation",
+    "bonusEquivalent": 2,
+    "damageRiders": [
+      {
+        "id": "axiomatic_hit",
+        "trigger": "on_hit",
+        "dice": "2d6",
+        "damageType": "untyped",
+        "condition": {
+          "targetTagsAny": ["alignment:chaotic", "subtype:chaotic"]
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "item_enh:axiomatic",
+      "name": "Axiomatic",
+      "category": "item",
+      "usageMode": "passive",
+      "description": "Law-aligned weapon bypassing DR/lawful; chaotic wielders take 1 negative level.",
+      "grantedTags": ["bypass:lawful"],
+      "modifiers": [
+        {
+          "id": "axiomatic_chaotic_wielder_penalty",
+          "target": "negative_levels",
+          "value": 1,
+          "type": "untyped",
+          "condition": {
+            "selfTagsAny": ["alignment:chaotic"]
+          }
+        }
+      ]
+    }
+  },
+  "brilliant_energy": {
+    "id": "brilliant_energy",
+    "name": "Brilliant Energy",
+    "description": "A brilliant energy weapon sheds light as a torch (20-foot radius) and passes through nonliving matter, ignoring armor and shield bonuses to AC while unable to harm undead, constructs, or objects (DMG p. 224).",
+    "appliesTo": ["melee_weapon", "ranged_weapon", "thrown_weapon"],
+    "casterLevel": 16,
+    "auraSchool": "transmutation",
+    "bonusEquivalent": 4,
+    "effectBundle": {
+      "bundleId": "item_enh:brilliant_energy",
+      "name": "Brilliant Energy",
+      "category": "item",
+      "usageMode": "passive",
+      "description": "Ignores armor and shield bonuses to AC (nonliving matter) and emits 20-foot light.",
+      "grantedTags": ["bypass:brilliant_energy", "light_source:20ft"]
+    }
+  },
+  "distance": {
+    "id": "distance",
+    "name": "Distance",
+    "description": "This property doubles the normal range increment of a ranged weapon (DMG p. 224).",
+    "appliesTo": ["ranged_weapon", "thrown_weapon"],
+    "casterLevel": 6,
+    "auraSchool": "divination",
+    "bonusEquivalent": 1,
+    "rangeIncrementMultiplier": 2
+  },
+  "throwing": {
+    "id": "throwing",
+    "name": "Throwing",
+    "description": "A melee weapon crafted with this ability gains a range increment of 10 feet and can be thrown by a wielder proficient in its normal use (DMG p. 225).",
+    "appliesTo": ["melee_weapon"],
+    "casterLevel": 5,
+    "auraSchool": "transmutation",
+    "bonusEquivalent": 1,
+    "grantsThrownRangeIncrementFt": 10
+  },
+  "shadow": {
+    "id": "shadow",
+    "name": "Shadow",
+    "description": "This armor is jet black and blurs the wearer whenever she tries to hide, granting a +5 competence bonus on Hide checks (DMG p. 219).",
+    "appliesTo": ["armor"],
+    "casterLevel": 5,
+    "auraSchool": "illusion",
+    "bonusEquivalent": 0,
+    "flatCostGp": 3750,
+    "effectBundle": {
+      "bundleId": "item_enh:shadow",
+      "name": "Shadow",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "shadow_hide",
+          "target": "skill:hide",
+          "value": 5,
+          "type": "competence"
+        }
+      ]
+    }
+  },
+  "shadow_improved": {
+    "id": "shadow_improved",
+    "name": "Shadow, Improved",
+    "description": "As shadow armor, except it grants a +10 competence bonus on Hide checks (DMG p. 219).",
+    "appliesTo": ["armor"],
+    "casterLevel": 10,
+    "auraSchool": "illusion",
+    "bonusEquivalent": 0,
+    "flatCostGp": 15000,
+    "effectBundle": {
+      "bundleId": "item_enh:shadow_improved",
+      "name": "Shadow, Improved",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "shadow_improved_hide",
+          "target": "skill:hide",
+          "value": 10,
+          "type": "competence"
+        }
+      ]
+    }
+  },
+  "shadow_greater": {
+    "id": "shadow_greater",
+    "name": "Shadow, Greater",
+    "description": "As shadow armor, except it grants a +15 competence bonus on Hide checks (DMG p. 219).",
+    "appliesTo": ["armor"],
+    "casterLevel": 15,
+    "auraSchool": "illusion",
+    "bonusEquivalent": 0,
+    "flatCostGp": 33750,
+    "effectBundle": {
+      "bundleId": "item_enh:shadow_greater",
+      "name": "Shadow, Greater",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "shadow_greater_hide",
+          "target": "skill:hide",
+          "value": 15,
+          "type": "competence"
+        }
+      ]
+    }
+  },
+  "silent_moves": {
+    "id": "silent_moves",
+    "name": "Silent Moves",
+    "description": "This armor dampens sound around its wearer, granting a +5 competence bonus on Move Silently checks (DMG p. 219).",
+    "appliesTo": ["armor"],
+    "casterLevel": 5,
+    "auraSchool": "illusion",
+    "bonusEquivalent": 0,
+    "flatCostGp": 3750,
+    "effectBundle": {
+      "bundleId": "item_enh:silent_moves",
+      "name": "Silent Moves",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "silent_moves_skill",
+          "target": "skill:move_silently",
+          "value": 5,
+          "type": "competence"
+        }
+      ]
+    }
+  },
+  "silent_moves_improved": {
+    "id": "silent_moves_improved",
+    "name": "Silent Moves, Improved",
+    "description": "As silent moves armor, except it grants a +10 competence bonus on Move Silently checks (DMG p. 219).",
+    "appliesTo": ["armor"],
+    "casterLevel": 10,
+    "auraSchool": "illusion",
+    "bonusEquivalent": 0,
+    "flatCostGp": 15000,
+    "effectBundle": {
+      "bundleId": "item_enh:silent_moves_improved",
+      "name": "Silent Moves, Improved",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "silent_moves_improved_skill",
+          "target": "skill:move_silently",
+          "value": 10,
+          "type": "competence"
+        }
+      ]
+    }
+  },
+  "silent_moves_greater": {
+    "id": "silent_moves_greater",
+    "name": "Silent Moves, Greater",
+    "description": "As silent moves armor, except it grants a +15 competence bonus on Move Silently checks (DMG p. 219).",
+    "appliesTo": ["armor"],
+    "casterLevel": 15,
+    "auraSchool": "illusion",
+    "bonusEquivalent": 0,
+    "flatCostGp": 33750,
+    "effectBundle": {
+      "bundleId": "item_enh:silent_moves_greater",
+      "name": "Silent Moves, Greater",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "silent_moves_greater_skill",
+          "target": "skill:move_silently",
+          "value": 15,
+          "type": "competence"
+        }
+      ]
+    }
+  },
+  "slick": {
+    "id": "slick",
+    "name": "Slick",
+    "description": "Slick armor seems coated at all times with a slightly greasy oil, granting a +5 competence bonus on Escape Artist checks (DMG p. 219).",
+    "appliesTo": ["armor"],
+    "casterLevel": 4,
+    "auraSchool": "conjuration",
+    "bonusEquivalent": 0,
+    "flatCostGp": 3750,
+    "effectBundle": {
+      "bundleId": "item_enh:slick",
+      "name": "Slick",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "slick_escape_artist",
+          "target": "skill:escape_artist",
+          "value": 5,
+          "type": "competence"
+        }
+      ]
+    }
+  },
+  "slick_improved": {
+    "id": "slick_improved",
+    "name": "Slick, Improved",
+    "description": "As slick armor, except it grants a +10 competence bonus on Escape Artist checks (DMG p. 219).",
+    "appliesTo": ["armor"],
+    "casterLevel": 10,
+    "auraSchool": "conjuration",
+    "bonusEquivalent": 0,
+    "flatCostGp": 15000,
+    "effectBundle": {
+      "bundleId": "item_enh:slick_improved",
+      "name": "Slick, Improved",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "slick_improved_escape_artist",
+          "target": "skill:escape_artist",
+          "value": 10,
+          "type": "competence"
+        }
+      ]
+    }
+  },
+  "slick_greater": {
+    "id": "slick_greater",
+    "name": "Slick, Greater",
+    "description": "As slick armor, except it grants a +15 competence bonus on Escape Artist checks (DMG p. 219).",
+    "appliesTo": ["armor"],
+    "casterLevel": 15,
+    "auraSchool": "conjuration",
+    "bonusEquivalent": 0,
+    "flatCostGp": 33750,
+    "effectBundle": {
+      "bundleId": "item_enh:slick_greater",
+      "name": "Slick, Greater",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "slick_greater_escape_artist",
+          "target": "skill:escape_artist",
+          "value": 15,
+          "type": "competence"
+        }
+      ]
+    }
+  },
+  "spell_resistance_13": {
+    "id": "spell_resistance_13",
+    "name": "Spell Resistance (13)",
+    "description": "This property grants the armor or shield wearer spell resistance 13 while worn (DMG p. 219).",
+    "appliesTo": ["armor", "shield"],
+    "casterLevel": 15,
+    "auraSchool": "abjuration",
+    "bonusEquivalent": 2,
+    "effectBundle": {
+      "bundleId": "item_enh:spell_resistance_13",
+      "name": "Spell Resistance (13)",
+      "category": "item",
+      "usageMode": "passive",
+      "spellResistance": 13
+    }
+  },
+  "spell_resistance_15": {
+    "id": "spell_resistance_15",
+    "name": "Spell Resistance (15)",
+    "description": "This property grants the armor or shield wearer spell resistance 15 while worn (DMG p. 219).",
+    "appliesTo": ["armor", "shield"],
+    "casterLevel": 15,
+    "auraSchool": "abjuration",
+    "bonusEquivalent": 3,
+    "effectBundle": {
+      "bundleId": "item_enh:spell_resistance_15",
+      "name": "Spell Resistance (15)",
+      "category": "item",
+      "usageMode": "passive",
+      "spellResistance": 15
+    }
+  },
+  "spell_resistance_17": {
+    "id": "spell_resistance_17",
+    "name": "Spell Resistance (17)",
+    "description": "This property grants the armor or shield wearer spell resistance 17 while worn (DMG p. 219).",
+    "appliesTo": ["armor", "shield"],
+    "casterLevel": 15,
+    "auraSchool": "abjuration",
+    "bonusEquivalent": 4,
+    "effectBundle": {
+      "bundleId": "item_enh:spell_resistance_17",
+      "name": "Spell Resistance (17)",
+      "category": "item",
+      "usageMode": "passive",
+      "spellResistance": 17
+    }
+  },
+  "spell_resistance_19": {
+    "id": "spell_resistance_19",
+    "name": "Spell Resistance (19)",
+    "description": "This property grants the armor or shield wearer spell resistance 19 while worn (DMG p. 219).",
+    "appliesTo": ["armor", "shield"],
+    "casterLevel": 15,
+    "auraSchool": "abjuration",
+    "bonusEquivalent": 5,
+    "effectBundle": {
+      "bundleId": "item_enh:spell_resistance_19",
+      "name": "Spell Resistance (19)",
+      "category": "item",
+      "usageMode": "passive",
+      "spellResistance": 19
+    }
   }
 }

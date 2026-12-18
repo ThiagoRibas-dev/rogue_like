@@ -1,0 +1,35 @@
+{
+  "greater_corrupt_spell_focus": {
+    "id": "greater_corrupt_spell_focus",
+    "name": "Greater Corrupt Spell Focus",
+    "sourceOrigin": "non_srd",
+    "featCategory": "spellcasting",
+    "description": "Add an additional +1 to the saving throw DC of all spells you cast with a corrupt component (Heroes of Horror p. 122).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "alignment_in",
+      "allowedAlignments": [
+        "LN",
+        "N",
+        "CN",
+        "LE",
+        "NE",
+        "CE"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "greater_corrupt_spell_focus_dc",
+        "target": "spell_dc",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "descriptor:corrupt",
+            "component:corrupt"
+          ]
+        }
+      }
+    ]
+  }
+}

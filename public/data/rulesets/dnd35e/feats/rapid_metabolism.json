@@ -1,0 +1,28 @@
+{
+  "rapid_metabolism": {
+    "id": "rapid_metabolism",
+    "name": "Rapid Metabolism",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "You naturally heal an additional number of hit points per day equal to double your Constitution bonus (XPH p. 51).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "con",
+      "minScore": 13
+    },
+    "modifiers": [
+      {
+        "id": "rapid_metabolism_heal",
+        "target": "natural_healing_rest_bonus",
+        "value": 0,
+        "valueFormula": {
+          "kind": "ability_modifier",
+          "ability": "con",
+          "multiplier": 2
+        },
+        "type": "untyped"
+      }
+    ]
+  }
+}

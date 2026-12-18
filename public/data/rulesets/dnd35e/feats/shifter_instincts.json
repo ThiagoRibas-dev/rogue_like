@@ -1,0 +1,36 @@
+{
+  "shifter_instincts": {
+    "id": "shifter_instincts",
+    "name": "Shifter Instincts",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain a +1 bonus on Listen, Sense Motive, and Spot checks, and a +2 bonus on initiative checks (Monster Manual III / Eberron Campaign Setting).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "shifter_instincts_listen",
+        "target": "skill:listen",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "shifter_instincts_sense",
+        "target": "skill:sense_motive",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "shifter_instincts_spot",
+        "target": "skill:spot",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "shifter_instincts_init",
+        "target": "initiative",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

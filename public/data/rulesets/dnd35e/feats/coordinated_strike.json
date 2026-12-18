@@ -1,0 +1,29 @@
+{
+  "coordinated_strike": {
+    "id": "coordinated_strike",
+    "name": "Coordinated Strike",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "During any round in which your animal companion or special mount attacks an opponent in melee, you gain a +1 competence bonus on melee attack rolls against that opponent (Races of the Wild p. 150).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_skill_ranks",
+      "skillId": "handle_animal",
+      "minRanks": 5
+    },
+    "modifiers": [
+      {
+        "id": "coordinated_strike_atk",
+        "target": "attack",
+        "value": 1,
+        "type": "competence",
+        "condition": {
+          "effectTagsNone": [
+            "ranged",
+            "attack:ranged"
+          ]
+        }
+      }
+    ]
+  }
+}

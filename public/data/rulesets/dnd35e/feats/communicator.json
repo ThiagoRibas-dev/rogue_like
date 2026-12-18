@@ -1,0 +1,46 @@
+{
+  "communicator": {
+    "id": "communicator",
+    "name": "Communicator",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Grants spell-like abilities as a 1st-level caster: 1/day arcane mark and comprehend languages (Complete Arcane p. 77).",
+    "isFighterBonusFeat": false,
+    "effectBundle": {
+      "bundleId": "feat:communicator",
+      "name": "Communicator",
+      "category": "sp",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "sla:communicator",
+        "maxBase": 2,
+        "refreshCycle": "daily",
+        "poolTags": [
+          "spell_like_ability"
+        ]
+      },
+      "activatedAbilities": [
+        {
+          "abilityId": "communicator_arcane_mark",
+          "name": "Arcane Mark",
+          "shortLabel": "Arcane Mark",
+          "actionCost": "standard",
+          "usageLimitPoolId": "sla:communicator",
+          "chargeCost": 1,
+          "spellLikeSpellId": "arcane_mark",
+          "spellLikeCasterLevel": 1
+        },
+        {
+          "abilityId": "communicator_comprehend",
+          "name": "Comprehend Languages",
+          "shortLabel": "Comprehend",
+          "actionCost": "standard",
+          "usageLimitPoolId": "sla:communicator",
+          "chargeCost": 1,
+          "spellLikeSpellId": "comprehend_languages",
+          "spellLikeCasterLevel": 1
+        }
+      ]
+    }
+  }
+}

@@ -5,11 +5,13 @@ import {
   type DamageComponent,
   type DamageInstance,
   type InteractionChain,
+  type ItemComponent,
   type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_FEATURE_TAG, DND35E_TRAIT_TAG } from '../constants/protocol_keys.constants.ts';
+import { collectItemEnhancementIds, resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import {
   consumeManifestedWeaponPsychicStrikeOnHit,
   resolveManifestedWeaponEssentiaBonusDice
@@ -18,7 +20,7 @@ import { executeStealArcanaOnHit } from '../combat/steal_arcana.ts';
 import { resolveActorStealArcanaCapabilities } from '../combat/steal_arcana_state.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
-import { setDnD35EntityData } from '../srd_registry.ts';
+import { getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
 import type { AbilityScoresRecord, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35SystemContent } from '../types/dnd35e_system.types.ts';
 import type { DnD35SneakAttackRider, DnD35WeaponStrikeRider } from '../types/system/effect_system.types.ts';
@@ -40,6 +42,7 @@ type SmiteAndChargeContext = ReturnType<typeof resolveSmiteAndChargeContext>;
  * for an individual strike.
  */
 export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
+  readonly state?: GameState | undefined;
   readonly attackerData: DnD35EntityData;
   readonly attackerSelfTags: ReadonlyArray<string>;
   readonly defenderSelfTags: ReadonlyArray<string>;
@@ -51,20 +54,55 @@ export function collectAttackerWeaponStrikeRidersAndBypassTags(params: {
   readonly strikeWeaponTags: ReadonlyArray<string>;
   readonly bypassTags: ReadonlyArray<string>;
 } {
-  const { attackerData, attackerSelfTags, defenderSelfTags, strike, extraBypassTags, sysContent } = params;
+  const { state, attackerData, attackerSelfTags, defenderSelfTags, strike, extraBypassTags, sysContent } = params;
   const attackerWeaponRiders: DnD35WeaponStrikeRider[] = [];
   if (sysContent?.feats) {
     for (const rawFeatId of attackerData.feats ?? []) {
       const baseFeatId = rawFeatId.split(':')[0] ?? rawFeatId;
       const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseFeatId];
-      if (featDef?.weaponStrikeRiders) {
+      if (featDef?.weaponStrikeRiders?.length) {
         attackerWeaponRiders.push(...featDef.weaponStrikeRiders);
+      }
+      if (featDef?.effectBundle?.weaponStrikeRiders?.length) {
+        attackerWeaponRiders.push(...featDef.effectBundle.weaponStrikeRiders);
+      }
+    }
+  }
+  if (state && strike.weaponEntityId !== undefined) {
+    const itemComp = getComponent(state, strike.weaponEntityId, ComponentType.Item) as ItemComponent | undefined;
+    if (itemComp) {
+      const mergedItems = getDnD35ItemsRegistry(state.campaign);
+      const rawDef = mergedItems[itemComp.itemId];
+      if (rawDef) {
+        const effDef = resolveEffectiveItemDefinition(rawDef, mergedItems, itemComp);
+        if (effDef.weaponStrikeRiders?.length) {
+          attackerWeaponRiders.push(...effDef.weaponStrikeRiders);
+        }
+        if (effDef.effectBundle?.weaponStrikeRiders?.length) {
+          attackerWeaponRiders.push(...effDef.effectBundle.weaponStrikeRiders);
+        }
+        const sysEnhs = sysContent?.itemEnhancements ?? {};
+        for (const enhId of collectItemEnhancementIds(effDef, itemComp)) {
+          const enh = sysEnhs[enhId];
+          if (enh?.weaponStrikeRiders?.length) {
+            attackerWeaponRiders.push(...enh.weaponStrikeRiders);
+          }
+          if (enh?.effectBundle?.weaponStrikeRiders?.length) {
+            attackerWeaponRiders.push(...enh.effectBundle.weaponStrikeRiders);
+          }
+        }
       }
     }
   }
   const strikeWeaponTags = [
     strike.weaponId ?? '',
     strike.baseWeaponId ?? '',
+    strike.weaponId ? `weapon:${strike.weaponId}` : '',
+    strike.baseWeaponId ? `weapon:${strike.baseWeaponId}` : '',
+    ...(strike.isProficient !== false ? ['proficiency:weapon_proficient'] : []),
+    ...(strike.isRanged === true ? ['ranged', 'attack:ranged'] : []),
+    `damage_type:${strike.weaponDamageType}`,
+    strike.weaponDamageType,
     strike.isNaturalOrUnarmed ? 'natural' : 'manufactured'
   ].filter(Boolean);
   const riderBypassTags: string[] = [];

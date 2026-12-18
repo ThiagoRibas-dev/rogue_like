@@ -536,6 +536,16 @@ export function planMetamagicSubstitutions(
         poolSpends
       };
     }
+    if (subRule.excludedMetamagicFeatIds?.includes(sub.targetMetamagicFeatId)) {
+      return {
+        ok: false,
+        shortLabel: 'Excluded Metamagic',
+        reason: `${subFeatDef.name} cannot be used with ${sub.targetMetamagicFeatId}.`,
+        effectiveMetamagicFeatIds: featIds,
+        slotFreeFeatIds: slotFree,
+        poolSpends
+      };
+    }
     if (subRule.requiresOwnedTargetFeat && !actorFeats.includes(sub.targetMetamagicFeatId)) {
       return {
         ok: false,

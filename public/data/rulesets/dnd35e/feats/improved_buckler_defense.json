@@ -1,0 +1,21 @@
+{
+  "improved_buckler_defense": {
+    "id": "improved_buckler_defense",
+    "name": "Improved Buckler Defense",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "When attacking with an off-hand weapon, you retain your buckler’s shield bonus to Armor Class (Complete Warrior p. 100).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "has_proficiency",
+      "scope": "shield"
+    },
+    "ruleOverrides": [
+      {
+        "id": "improved_buckler_defense_retain",
+        "ruleKey": "retain_buckler_shield_ac_on_offhand",
+        "value": true
+      }
+    ]
+  }
+}

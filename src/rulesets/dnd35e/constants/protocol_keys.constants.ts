@@ -340,7 +340,14 @@ export const DND35E_TRAIT_TAG = {
   SavvyRogueCrippling: 'trait:savvy_rogue_crippling',
   TaintImmunity: 'trait:taint_immunity',
   TaintUseChaThresholds: 'trait:taint_use_cha_thresholds',
-  SleepInMediumArmorNoFatigue: 'trait:sleep_in_medium_armor_no_fatigue'
+  SleepInMediumArmorNoFatigue: 'trait:sleep_in_medium_armor_no_fatigue',
+  DoubleNaturalHealing: 'trait:double_natural_healing',
+  NegateBleed: 'trait:negate_bleed',
+  ReadMagic: 'trait:read_magic',
+  ProtectedFromGasAndVacuum: 'trait:protected_from_gas_and_vacuum',
+  HeatEnduranceLevel3: 'trait:heat_endurance_level_3',
+  TracklessSoftStep: 'trait:trackless_soft_step',
+  IgnoreRapidShotPenalty: 'trait:ignore_rapid_shot_penalty'
 } as const;
 
 /** Union of canonical engine-evaluated D&D 3.5e mechanical trait tags. */
@@ -353,6 +360,7 @@ export const DND35E_COMBAT_EFFECT_TAG = {
   Ranged: 'ranged',
   AttackRanged: 'attack:ranged',
   StanceRapidShot: 'stance:rapid_shot',
+  BucklerOffhandSuppressed: 'buckler_offhand_suppressed',
   HasteActive: 'haste_active',
   TraditionArcane: 'tradition:arcane',
   TraditionDivine: 'tradition:divine'
@@ -454,7 +462,16 @@ export const DND35E_RULE_KEY = {
   TaintUseChaThresholds: 'taint_use_cha_thresholds',
   TwoBladedMindBlade: 'two_bladed_mind_blade',
   AllowTake10ManifesterLevelCheck: 'allow_take10_manifester_level_check',
-  BabEqualsCharacterLevel: 'bab_equals_character_level'
+  BabEqualsCharacterLevel: 'bab_equals_character_level',
+  SaveAbilityOverrideFort: 'save_ability_override:fort',
+  SaveAbilityOverrideRef: 'save_ability_override:ref',
+  SaveAbilityOverrideWill: 'save_ability_override:will',
+  RetainBucklerShieldAcOnOffhand: 'retain_buckler_shield_ac_on_offhand',
+  IgnoreRapidShotPenalty: 'ignore_rapid_shot_penalty',
+  ProvokePostStrikeAoo: 'provoke_post_strike_aoo',
+  SubstituteWillForPsionicSaves: 'substitute_will_for_psionic_saves',
+  FlyInMediumArmorOrLoad: 'fly_in_medium_armor_or_load',
+  SwimSpeedStepUp: 'swim_speed_step_up'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */

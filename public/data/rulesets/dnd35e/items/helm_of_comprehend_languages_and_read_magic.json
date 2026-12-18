@@ -1,0 +1,49 @@
+{
+  "helm_of_comprehend_languages_and_read_magic": {
+    "id": "helm_of_comprehend_languages_and_read_magic",
+    "name": "Helm of Comprehend Languages and Read Magic",
+    "unidentifiedName": "Plain Steel Helm",
+    "description": "Grants the wearer the ability to understand spoken and written languages and read magical writing continuously (comprehend languages and read magic; DMG p. 259).",
+    "glyph": "\"",
+    "fg": "#60a5fa",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 3,
+    "baseValue": 5200,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:head"
+    ],
+    "equippable": {
+      "slot": "head",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:helm_of_comprehend_languages_and_read_magic",
+      "name": "Helm of Comprehend Languages and Read Magic",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:read_magic",
+        "trait:tongues"
+      ],
+      "activatedAbilities": [
+        {
+          "abilityId": "helm_comprehend_languages",
+          "name": "Comprehend Languages",
+          "shortLabel": "Comprehend",
+          "actionCost": "standard",
+          "spellLikeSpellId": "comprehend_languages",
+          "spellLikeCasterLevel": 4
+        }
+      ]
+    },
+    "spriteId": "dcss_item_armor_headgear_crested_helmet"
+  }
+}

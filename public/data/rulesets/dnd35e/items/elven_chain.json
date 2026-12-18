@@ -1,0 +1,45 @@
+{
+  "elven_chain": {
+    "id": "elven_chain",
+    "baseItemId": "chainmail",
+    "name": "Elven Chain",
+    "unidentifiedName": "Fine Mithral Chainmail",
+    "description": "Extremely light mithral chainmail treated as light armor (+5 AC, Max Dex +4, ACP -2, ASF 20%, speed 30 ft; DMG p. 220).",
+    "glyph": "[",
+    "fg": "#cbd5e1",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 20,
+    "baseValue": 4150,
+    "currencyUnit": "gp",
+    "tags": [
+      "armor",
+      "light",
+      "metal",
+      "material:mithral"
+    ],
+    "equippable": {
+      "slot": "torso",
+      "attackBonus": 0,
+      "defenseBonus": 5,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "armorStats": {
+      "armorCategory": "light",
+      "armorBonus": 5,
+      "maxDexBonus": 4,
+      "armorCheckPenalty": -2,
+      "arcaneSpellFailure": 20,
+      "speed30Ft": 30,
+      "speed20Ft": 20
+    },
+    "specialMaterial": "mithral",
+    "magicalProperties": {
+      "enhancementBonus": 0,
+      "isMasterwork": true
+    },
+    "spriteId": "item_leather_armor"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "rapidstrike": {
+    "id": "rapidstrike",
+    "name": "Rapidstrike",
+    "sourceOrigin": "non_srd",
+    "featCategory": "monster",
+    "description": "When making a full attack with a pair of natural weapons, make one extra attack with one of those natural weapons at a -5 penalty (Draconomicon p. 73).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "dex",
+          "minScore": 9
+        },
+        {
+          "type": "min_natural_attacks",
+          "minCount": 2
+        },
+        {
+          "type": "min_bab",
+          "minBab": 10
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "rapidstrike_extra_nat",
+        "target": "extra_natural_attacks",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

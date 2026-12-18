@@ -1,0 +1,31 @@
+{
+  "arcane_defense": {
+    "id": "arcane_defense",
+    "name": "Arcane Defense",
+    "sourceOrigin": "non_srd",
+    "featCategory": "spellcasting",
+    "description": "Choose a school of magic in which you have Spell Focus; you gain a +3 bonus on saving throws against spells from that school (Complete Arcane p. 73).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "school"
+    },
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "spell_focus"
+    },
+    "modifiers": [
+      {
+        "id": "arcane_defense_save",
+        "target": "save_all",
+        "value": 3,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "effect:spell"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "yondallas_sense": {
+    "id": "yondallas_sense",
+    "name": "Yondalla’s Sense",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You add your Wisdom modifier on initiative checks in addition to your Dexterity modifier (Races of the Wild p. 152).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "race_in",
+      "allowedRaces": [
+        "halfling"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "yondallas_sense_init",
+        "target": "initiative",
+        "value": 0,
+        "valueFormula": {
+          "kind": "ability_modifier",
+          "ability": "wis"
+        },
+        "type": "untyped"
+      }
+    ]
+  }
+}

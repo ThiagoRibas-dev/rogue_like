@@ -63,7 +63,14 @@ export function resolveAllEquippedWeaponProfiles(
     if (!itemComp) return true;
     const rawDef = state.campaign.items[itemComp.itemId] as DnD35ItemDefinition | undefined;
     if (!rawDef) return false;
-    return isItemAnimatedHandFree(resolveEffectiveItemDefinition(rawDef, state.campaign.items, itemComp));
+    const effDef = resolveEffectiveItemDefinition(rawDef, state.campaign.items, itemComp);
+    if (isItemAnimatedHandFree(effDef)) return true;
+    return (
+      effDef.armorStats?.armorCategory === 'shield' &&
+      (effDef.tags?.includes('buckler') === true ||
+        effDef.id.includes('buckler') ||
+        effDef.baseItemId?.includes('buckler') === true)
+    );
   };
 
   const primarySlot = pickPrimaryWeaponHandSlot(handSlots, state, wielderSize, dndData, true);

@@ -1,0 +1,24 @@
+{
+  "mountaineer": {
+    "id": "mountaineer",
+    "name": "Mountaineer",
+    "sourceOrigin": "non_srd",
+    "featCategory": "skill",
+    "description": "You get a +2 bonus on all Climb and Survival checks (Frostburn p. 49).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "mountaineer_climb",
+        "target": "skill:climb",
+        "value": 2,
+        "type": "untyped"
+      },
+      {
+        "id": "mountaineer_survival",
+        "target": "skill:survival",
+        "value": 2,
+        "type": "untyped"
+      }
+    ]
+  }
+}

@@ -519,6 +519,21 @@
     "color": "#3498db",
     "description": "SRD item property tag: metamagic_rod:quicken."
   },
+  "metamagic_rod:enlarge": {
+    "category": "item",
+    "color": "#3498db",
+    "description": "SRD item property tag: metamagic_rod:enlarge."
+  },
+  "metamagic_rod:maximize": {
+    "category": "item",
+    "color": "#3498db",
+    "description": "SRD item property tag: metamagic_rod:maximize."
+  },
+  "metamagic_rod:silent": {
+    "category": "item",
+    "color": "#3498db",
+    "description": "SRD item property tag: metamagic_rod:silent."
+  },
   "staff": {
     "category": "item",
     "color": "#3498db",

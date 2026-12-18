@@ -1,0 +1,38 @@
+{
+  "improved_speed": {
+    "id": "improved_speed",
+    "name": "Improved Speed",
+    "sourceOrigin": "non_srd",
+    "featCategory": "monster",
+    "description": "Your fly speed (if any) increases by 20 feet, and all other movement speeds increase by 10 feet (Draconomicon p. 71).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 13
+        },
+        {
+          "type": "has_tag",
+          "tag": "type:dragon"
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "improved_speed_fly",
+        "target": "fly_speed",
+        "value": 20,
+        "type": "untyped"
+      },
+      {
+        "id": "improved_speed_land",
+        "target": "speed",
+        "value": 10,
+        "type": "untyped"
+      }
+    ]
+  }
+}

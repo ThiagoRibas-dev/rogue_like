@@ -308,7 +308,6 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
   const chassis = aggregateProgressionChassis(input.tracks, conMod);
   const strMod = effectiveAbilityModifiersPartial.str;
   const dexMod = effectiveAbilityModifiersPartial.dex;
-  const wisMod = effectiveAbilityModifiersPartial.wis;
 
   const sharedSaveMods = modsByStat['saves'] ?? [];
   const fortBreakdown = resolveTypedModifiersWithBreakdown(
@@ -324,33 +323,40 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     stageContext
   );
 
+  const fortAbilityId = input.saveAbilityOverrides?.fort ?? 'con';
+  const refAbilityId = input.saveAbilityOverrides?.ref ?? 'dex';
+  const willAbilityId = input.saveAbilityOverrides?.will ?? 'wis';
+  const fortAbilityMod = effectiveAbilityModifiersPartial[fortAbilityId];
+  const refAbilityMod = effectiveAbilityModifiersPartial[refAbilityId];
+  const willAbilityMod = effectiveAbilityModifiersPartial[willAbilityId];
+
   const saves: Record<SaveType, number> = {
-    fort: chassis.baseSaves.fort + conMod + fortBreakdown.total,
-    ref: chassis.baseSaves.ref + dexMod + refBreakdown.total,
-    will: chassis.baseSaves.will + wisMod + willBreakdown.total
+    fort: chassis.baseSaves.fort + fortAbilityMod + fortBreakdown.total,
+    ref: chassis.baseSaves.ref + refAbilityMod + refBreakdown.total,
+    will: chassis.baseSaves.will + willAbilityMod + willBreakdown.total
   };
   const saveBreakdowns: Record<SaveType, DnD35SaveResolution> = {
     fort: {
       saveType: 'fort',
       baseSave: chassis.baseSaves.fort,
-      abilityId: 'con',
-      abilityModifier: conMod,
+      abilityId: fortAbilityId,
+      abilityModifier: fortAbilityMod,
       modifierBreakdown: fortBreakdown,
       total: saves.fort
     },
     ref: {
       saveType: 'ref',
       baseSave: chassis.baseSaves.ref,
-      abilityId: 'dex',
-      abilityModifier: dexMod,
+      abilityId: refAbilityId,
+      abilityModifier: refAbilityMod,
       modifierBreakdown: refBreakdown,
       total: saves.ref
     },
     will: {
       saveType: 'will',
       baseSave: chassis.baseSaves.will,
-      abilityId: 'wis',
-      abilityModifier: wisMod,
+      abilityId: willAbilityId,
+      abilityModifier: willAbilityMod,
       modifierBreakdown: willBreakdown,
       total: saves.will
     }
@@ -436,14 +442,24 @@ export function evaluateDnD35ActorStatDAG(input: DnD35ActorStatDAGInput): DnD35R
     [...(modsByStat['speed:burrow'] ?? []), ...(modsByStat['burrow_speed'] ?? [])],
     stageContext
   );
+  const selfTags = stageContext.selfTags ?? [];
+  const hasHeavyArmorOrLoad = selfTags.includes('armor:heavy') || selfTags.includes('load:heavy');
+  const hasMediumArmorOrLoad = selfTags.includes('armor:medium') || selfTags.includes('load:medium');
+  const flyBlockedByArmorOrLoad =
+    hasHeavyArmorOrLoad || (hasMediumArmorOrLoad && input.allowFlyInMediumArmorOrLoad !== true);
+  const rawFlySpeed =
+    baseMovement.fly !== undefined || flyModTotal > 0 ? Math.max(0, (baseMovement.fly ?? 0) + flyModTotal) : undefined;
+  const effectiveFlySpeed = rawFlySpeed !== undefined ? (flyBlockedByArmorOrLoad ? 0 : rawFlySpeed) : undefined;
+  const rawSwimSpeed =
+    baseMovement.swim !== undefined || swimModTotal > 0
+      ? Math.max(0, (baseMovement.swim ?? 0) + swimModTotal)
+      : undefined;
+  const effectiveSwimSpeed =
+    input.swimSpeedStepUp === true ? Math.max(rawSwimSpeed ?? 0, Math.floor(landSpeedFt / 2)) : rawSwimSpeed;
   const derivedMovementSpeedsFt: Readonly<Partial<Record<'land' | 'fly' | 'swim' | 'climb' | 'burrow', number>>> = {
     land: landSpeedFt,
-    ...(baseMovement.fly !== undefined || flyModTotal > 0
-      ? { fly: Math.max(0, (baseMovement.fly ?? 0) + flyModTotal) }
-      : {}),
-    ...(baseMovement.swim !== undefined || swimModTotal > 0
-      ? { swim: Math.max(0, (baseMovement.swim ?? 0) + swimModTotal) }
-      : {}),
+    ...(effectiveFlySpeed !== undefined ? { fly: effectiveFlySpeed } : {}),
+    ...(effectiveSwimSpeed !== undefined ? { swim: effectiveSwimSpeed } : {}),
     ...(baseMovement.climb !== undefined || climbModTotal > 0
       ? { climb: Math.max(0, (baseMovement.climb ?? 0) + climbModTotal) }
       : {}),

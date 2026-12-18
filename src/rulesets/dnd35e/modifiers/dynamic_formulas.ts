@@ -294,7 +294,16 @@ export function resolveDynamicModifierValues(
         const rawScore = dndData.abilityScores?.[mod.valueFormula.ability];
         const effScore = rawScore ? computeEffectiveAbilityScore(rawScore) : null;
         const abMod = computeAbilityModifier(effScore);
-        const computed = mod.valueFormula.minZero ? Math.max(0, abMod) : abMod;
+        const clamped = mod.valueFormula.minZero ? Math.max(0, abMod) : abMod;
+        const computed = Math.trunc(clamped * (mod.valueFormula.multiplier ?? 1));
+        return computed === mod.value ? mod : { ...mod, value: computed };
+      }
+      case 'total_hd': {
+        const totalHd = Math.max(
+          1,
+          dndData.tracks.reduce((sum, t) => sum + t.levels, 0)
+        );
+        const computed = Math.trunc(totalHd * (mod.valueFormula.multiplier ?? 1) + (mod.valueFormula.flatOffset ?? 0));
         return computed === mod.value ? mod : { ...mod, value: computed };
       }
       case 'allocated_points': {

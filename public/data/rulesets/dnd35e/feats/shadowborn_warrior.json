@@ -1,0 +1,49 @@
+{
+  "shadowborn_warrior": {
+    "id": "shadowborn_warrior",
+    "name": "Shadowborn Warrior",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "You gain a +2 insight bonus on initiative checks in darkness or shadowy illumination and +1 dodge AC while benefiting from concealment in shadow (Drow of the Underdark p. 52).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "blind_fight"
+        },
+        {
+          "type": "has_feat",
+          "featId": "dodge"
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "shadowborn_warrior_init",
+        "target": "initiative",
+        "value": 2,
+        "type": "insight",
+        "condition": {
+          "selfTagsAny": [
+            "lighting:dim",
+            "lighting:darkness"
+          ]
+        }
+      },
+      {
+        "id": "shadowborn_warrior_ac",
+        "target": "ac",
+        "value": 1,
+        "type": "dodge",
+        "condition": {
+          "selfTagsAny": [
+            "lighting:dim",
+            "lighting:darkness"
+          ]
+        }
+      }
+    ]
+  }
+}

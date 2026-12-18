@@ -74,6 +74,8 @@ export interface DnD35ResolvedStrikeProfile {
   readonly damageMultiplier?: number | undefined;
   readonly isTouchAttack?: boolean | undefined;
   readonly isEnergyAttack?: boolean | undefined;
+  readonly isProficient?: boolean | undefined;
+  readonly isRanged?: boolean | undefined;
 }
 
 /**
@@ -272,11 +274,21 @@ export function resolveActorAttackRoutine(params: {
             (d) => `${DND35E_MARTIAL_STANCE_TAG.WieldingDisciplinePrefix}${d}`
           )
         : [];
+    const hasWeaponFocusOnStrike =
+      (strikeBaseWeaponId !== undefined &&
+        params.selfTags?.includes(`feat:weapon_focus:${strikeBaseWeaponId}`) === true) ||
+      (strikeWeaponId !== undefined && params.selfTags?.includes(`feat:weapon_focus:${strikeWeaponId}`) === true);
+    const activeWpnForProf =
+      entry.attackSource === 'manufactured_offhand' ? (offWeapon ?? primary) : isManufactured ? primary : undefined;
+    const isProficientWithStrike = !isManufactured || (activeWpnForProf?.nonproficiencyPenalty ?? 0) === 0;
+
     const strikeEffectTags: string[] = [
       ...(strikeBaseWeaponId !== undefined ? [buildWeaponTag(strikeBaseWeaponId)] : []),
       ...(strikeWeaponId !== undefined && strikeWeaponId !== strikeBaseWeaponId
         ? [buildWeaponTag(strikeWeaponId)]
         : []),
+      ...(hasWeaponFocusOnStrike ? ['attack:weapon_focus'] : []),
+      ...(isProficientWithStrike ? ['proficiency:weapon_proficient'] : []),
       ...weaponDisciplineTags,
       ...(isFavoredWeaponStrike ? [DND35E_WIELDING_TAG.DeityFavoredWeapon] : []),
       ...(naturalLimbKey !== undefined
@@ -332,25 +344,53 @@ export function resolveActorAttackRoutine(params: {
     let strikeDamageMod = 0;
     let critThreatExpansionSteps = 0;
     let critThreatBreakdown: StatResolutionBreakdown | undefined;
+    let strikeDrPenetration = 0;
+    let chargePowerAttackMultiplierBonus = 0;
+    let strikeNaturalReachBonus = 0;
+    const isCharging =
+      params.selfTags?.includes('condition:charging') === true || params.selfTags?.includes('stance:charge') === true;
 
     if (strikeCandidateMods.length > 0) {
+      const strikeCtx = { selfTags: params.selfTags, targetTags: params.targetTags, effectTags: strikeEffectTags };
       const atkBreakdown = resolveTypedModifiersWithBreakdown(
         strikeCandidateMods.filter((m) => m.targetStat === 'strike_attack'),
-        { selfTags: params.selfTags, targetTags: params.targetTags, effectTags: strikeEffectTags }
+        strikeCtx
       );
       strikeAttackMod = atkBreakdown.total;
 
       const dmgBreakdown = resolveTypedModifiersWithBreakdown(
         strikeCandidateMods.filter((m) => m.targetStat === 'strike_damage'),
-        { selfTags: params.selfTags, targetTags: params.targetTags, effectTags: strikeEffectTags }
+        strikeCtx
       );
       strikeDamageMod = dmgBreakdown.total;
 
       critThreatBreakdown = resolveTypedModifiersWithBreakdown(
         strikeCandidateMods.filter((m) => m.targetStat === 'crit_threat_doubling'),
-        { selfTags: params.selfTags, targetTags: params.targetTags, effectTags: strikeEffectTags }
+        strikeCtx
       );
       critThreatExpansionSteps = critThreatBreakdown.total;
+
+      const drPenMods = strikeCandidateMods.filter((m) => m.targetStat === 'strike_dr_penetration');
+      if (drPenMods.length > 0) {
+        strikeDrPenetration = Math.max(0, resolveTypedModifiersWithBreakdown(drPenMods, strikeCtx).total);
+      }
+
+      if (isCharging) {
+        const paMultMods = strikeCandidateMods.filter((m) => m.targetStat === 'charge_power_attack_multiplier_bonus');
+        if (paMultMods.length > 0) {
+          chargePowerAttackMultiplierBonus = Math.max(
+            0,
+            resolveTypedModifiersWithBreakdown(paMultMods, strikeCtx).total
+          );
+        }
+      }
+
+      if (!isManufactured) {
+        const natReachMods = strikeCandidateMods.filter((m) => m.targetStat === 'natural_weapon_reach');
+        if (natReachMods.length > 0) {
+          strikeNaturalReachBonus = Math.max(0, resolveTypedModifiersWithBreakdown(natReachMods, strikeCtx).total);
+        }
+      }
     }
 
     if (entry.attackSource === 'manufactured_primary' || entry.attackSource === 'manufactured_offhand') {
@@ -382,7 +422,8 @@ export function resolveActorAttackRoutine(params: {
         isNaturalOrUnarmed,
         wpn.cannotTwoHandStr,
         params.tacticalDials,
-        params.selfTags
+        params.selfTags,
+        chargePowerAttackMultiplierBonus
       );
       const wpnFinesseBonus =
         wpn.isFinesseEligible === true || wpn.handedness === 'light' || isNaturalOrUnarmed ? finesseDelta : 0;
@@ -403,13 +444,15 @@ export function resolveActorAttackRoutine(params: {
       const extraWeaponBypassTags = (params.selfTags ?? [])
         .filter((t) => t.startsWith(DND35E_TAG_PREFIX.WeaponBypassPrefix))
         .map((t) => t.slice(DND35E_TAG_PREFIX.WeaponBypassPrefix.length));
+      const drReduceTag = strikeDrPenetration > 0 ? [`dr_reduce:${strikeDrPenetration}`] : [];
       const strikeBypassTags =
-        hasMagicWeaponTag || extraWeaponBypassTags.length > 0
+        hasMagicWeaponTag || extraWeaponBypassTags.length > 0 || drReduceTag.length > 0
           ? Array.from(
               new Set([
                 ...wpn.bypassTags,
                 ...(hasMagicWeaponTag ? [DR_BYPASS_KEY.Magic] : []),
-                ...extraWeaponBypassTags
+                ...extraWeaponBypassTags,
+                ...drReduceTag
               ])
             )
           : wpn.bypassTags;
@@ -511,7 +554,9 @@ export function resolveActorAttackRoutine(params: {
         ...(wpn.reachFt !== undefined ? { reachFt: wpn.reachFt } : {}),
         ...(wpn.strikesAdjacent !== undefined ? { strikesAdjacent: wpn.strikesAdjacent } : {}),
         ...(effectiveEphemeral?.isTouchAttack ? { isTouchAttack: true } : {}),
-        ...(effectiveEphemeral ? { isEnergyAttack: true } : {})
+        ...(effectiveEphemeral ? { isEnergyAttack: true } : {}),
+        isProficient: isProficientWithStrike,
+        ...(wpn.isRanged === true && !effectiveEphemeral && !activeManifested ? { isRanged: true } : {})
       });
     } else {
       const isPrimary = entry.attackSource === 'natural_primary';
@@ -531,7 +576,8 @@ export function resolveActorAttackRoutine(params: {
         true,
         undefined,
         params.tacticalDials,
-        params.selfTags
+        params.selfTags,
+        chargePowerAttackMultiplierBonus
       );
       const baseCrit = natLimb?.critThreatMin ?? 20;
       const critMin =
@@ -581,9 +627,37 @@ export function resolveActorAttackRoutine(params: {
         ...(natLimb?.riders !== undefined ? { onHitRiders: natLimb.riders } : {}),
         critThreatBreakdown,
         naturalWeaponId: entry.naturalWeaponId,
-        reachFt: natLimb?.reachFt ?? params.defaultNaturalReachFt ?? 5,
-        strikesAdjacent: true
+        reachFt: (natLimb?.reachFt ?? params.defaultNaturalReachFt ?? 5) + strikeNaturalReachBonus,
+        strikesAdjacent: true,
+        isProficient: true
       });
+    }
+  }
+
+  const extraNatAttackMods = (params.statModifiers ?? []).filter((m) => m.targetStat === 'extra_natural_attacks');
+  if (extraNatAttackMods.length > 0 && filteredNaturals.length > 0) {
+    const extraNatCount = Math.max(
+      0,
+      resolveTypedModifiers(extraNatAttackMods, {
+        selfTags: params.selfTags,
+        targetTags: params.targetTags
+      })
+    );
+    const countByNaturalId: Record<string, number> = {};
+    for (const nw of filteredNaturals) {
+      countByNaturalId[nw.id] = (countByNaturalId[nw.id] ?? 0) + nw.count;
+    }
+    const pairedNaturalId = filteredNaturals.find((nw) => (countByNaturalId[nw.id] ?? 0) >= 2)?.id;
+    const templateStrike = pairedNaturalId ? strikes.find((s) => s.naturalWeaponId === pairedNaturalId) : undefined;
+    if (extraNatCount > 0 && templateStrike) {
+      for (let extraIdx = 1; extraIdx <= extraNatCount; extraIdx++) {
+        strikes.push({
+          ...templateStrike,
+          index: strikes.length,
+          label: `${templateStrike.label} (Rapidstrike #${extraIdx})`,
+          attackBonus: templateStrike.attackBonus - extraIdx * 5
+        });
+      }
     }
   }
 

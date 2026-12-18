@@ -1,0 +1,130 @@
+{
+  "breastplate_of_command": {
+    "id": "breastplate_of_command",
+    "baseItemId": "breastplate",
+    "name": "Breastplate of Command",
+    "unidentifiedName": "Gilded Steel Breastplate",
+    "description": "This +2 breastplate grants a +2 competence bonus on Charisma checks, Charisma-based skill checks, and Leadership score, and projects a 360-foot aura inspiring friendly allies (+2 morale bonus on saves vs. fear; DMG p. 220).",
+    "glyph": "[",
+    "fg": "#f59e0b",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 30,
+    "baseValue": 25400,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "armor",
+      "medium",
+      "metal"
+    ],
+    "equippable": {
+      "slot": "torso",
+      "attackBonus": 0,
+      "defenseBonus": 5,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "armorStats": {
+      "armorCategory": "medium",
+      "armorBonus": 5,
+      "maxDexBonus": 3,
+      "armorCheckPenalty": -3,
+      "arcaneSpellFailure": 25,
+      "speed30Ft": 20,
+      "speed20Ft": 15
+    },
+    "magicalProperties": {
+      "enhancementBonus": 2,
+      "isMasterwork": true
+    },
+    "effectBundle": {
+      "bundleId": "item:breastplate_of_command",
+      "name": "Breastplate of Command",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "breastplate_cmd_cha_check",
+          "target": "cha_check",
+          "value": 2,
+          "type": "competence"
+        },
+        {
+          "id": "breastplate_cmd_bluff",
+          "target": "skill:bluff",
+          "value": 2,
+          "type": "competence"
+        },
+        {
+          "id": "breastplate_cmd_diplomacy",
+          "target": "skill:diplomacy",
+          "value": 2,
+          "type": "competence"
+        },
+        {
+          "id": "breastplate_cmd_disguise",
+          "target": "skill:disguise",
+          "value": 2,
+          "type": "competence"
+        },
+        {
+          "id": "breastplate_cmd_gather_information",
+          "target": "skill:gather_information",
+          "value": 2,
+          "type": "competence"
+        },
+        {
+          "id": "breastplate_cmd_handle_animal",
+          "target": "skill:handle_animal",
+          "value": 2,
+          "type": "competence"
+        },
+        {
+          "id": "breastplate_cmd_intimidate",
+          "target": "skill:intimidate",
+          "value": 2,
+          "type": "competence"
+        },
+        {
+          "id": "breastplate_cmd_perform",
+          "target": "skill:perform",
+          "value": 2,
+          "type": "competence"
+        },
+        {
+          "id": "breastplate_cmd_use_magic_device",
+          "target": "skill:use_magic_device",
+          "value": 2,
+          "type": "competence"
+        },
+        {
+          "id": "breastplate_cmd_leadership",
+          "target": "leadership_score",
+          "value": 2,
+          "type": "competence"
+        }
+      ],
+      "passiveAura": {
+        "auraId": "breastplate_of_command_aura",
+        "radiusFt": 360,
+        "includeSelf": false,
+        "modifiers": [
+          {
+            "id": "breastplate_cmd_ally_fear",
+            "target": "save_all",
+            "value": 2,
+            "type": "morale",
+            "condition": {
+              "effectTagsAny": [
+                "effect:fear"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "spriteId": "dcss_item_armor_torso_plate_mail_1"
+  }
+}

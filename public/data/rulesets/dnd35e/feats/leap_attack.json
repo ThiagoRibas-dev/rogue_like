@@ -1,0 +1,38 @@
+{
+  "leap_attack": {
+    "id": "leap_attack",
+    "name": "Leap Attack",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "When jumping at least 10 feet as part of a charge while using Power Attack, increase the extra damage from Power Attack by +100% (Complete Adventurer p. 110).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "jump",
+          "minRanks": 8
+        },
+        {
+          "type": "has_feat",
+          "featId": "power_attack"
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "leap_attack_pa_mult",
+        "target": "charge_power_attack_multiplier_bonus",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "condition:charging",
+            "stance:charge"
+          ]
+        }
+      }
+    ]
+  }
+}

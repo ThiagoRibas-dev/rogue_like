@@ -317,10 +317,12 @@ export function computeStrikeDoctrineDamageBonus(
   isNaturalOrUnarmed: boolean,
   cannotTwoHandStr?: boolean,
   customDials?: ReadonlyArray<TacticalDialDescriptor>,
-  selfTags?: ReadonlyArray<string>
+  selfTags?: ReadonlyArray<string>,
+  chargePowerAttackMultiplierBonus?: number
 ): number {
   if (!doctrine) return 0;
   const dials = customDials ?? collectRegistryVariableDials(undefined, [], selfTags);
+  const multBonus = Math.max(0, chargePowerAttackMultiplierBonus ?? 0);
   let totalDmgBonus = 0;
 
   for (const dial of dials) {
@@ -345,11 +347,12 @@ export function computeStrikeDoctrineDamageBonus(
     }
 
     if (strikeHandedness === 'two_handed' || strikeHandedness === 'primary_natural_sole') {
+      const effectiveTwoHandedMult = (dial.twoHandedMultiplier ?? 2) + multBonus;
       totalDmgBonus += cannotTwoHandStr
-        ? clamped * dial.damageDeltaPerPoint
-        : clamped * dial.damageDeltaPerPoint * (dial.twoHandedMultiplier ?? 2);
+        ? clamped * dial.damageDeltaPerPoint * (1 + multBonus)
+        : clamped * dial.damageDeltaPerPoint * effectiveTwoHandedMult;
     } else {
-      totalDmgBonus += clamped * dial.damageDeltaPerPoint;
+      totalDmgBonus += clamped * dial.damageDeltaPerPoint * (1 + multBonus);
     }
     totalDmgBonus += evaluated.extraDamageDelta;
   }

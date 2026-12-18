@@ -43,6 +43,9 @@
           "selfTagsAny": [
             "stance:rapid_shot"
           ],
+          "selfTagsNone": [
+            "trait:ignore_rapid_shot_penalty"
+          ],
           "effectTagsAny": [
             "ranged",
             "attack:ranged"

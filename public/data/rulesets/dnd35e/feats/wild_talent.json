@@ -1,0 +1,30 @@
+{
+  "wild_talent": {
+    "id": "wild_talent",
+    "name": "Wild Talent",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Your latent psionic power awakens, designating you as a psionic character and granting a reserve of 2 power points (XPH p. 52).",
+    "isFighterBonusFeat": false,
+    "effectBundle": {
+      "bundleId": "feat:wild_talent",
+      "name": "Wild Talent",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:naturally_psionic",
+        "subtype:psionic"
+      ],
+      "resourcePool": {
+        "poolId": "power_points",
+        "maxBase": 2,
+        "refreshCycle": "rest_8h",
+        "actionCost": "free",
+        "poolTags": [
+          "psionic",
+          "pool:psionic"
+        ]
+      }
+    }
+  }
+}

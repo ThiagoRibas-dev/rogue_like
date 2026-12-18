@@ -1,5 +1,6 @@
+import { getComponent, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
-import type { DamageInstance, InteractionChain } from '../../../types/components.types.ts';
+import { ComponentType, type DamageInstance, type InteractionChain } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { DnD35EntityDAGResult } from '../cartridge/dnd35e_dag_adapter.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
@@ -58,6 +59,7 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
     attackerHd: attackerHdTotal,
     attackerAbilityMods: attackerEval.dagResult.effectiveAbilityModifiers,
     defenderSaveMods: defenderEval.dagResult.saves,
+    attackerTags: attackerEval.selfTags,
     defenderTags: defenderSelfTags,
     weaponTags: strikeWeaponTags,
     priorHitsOnTarget,
@@ -86,7 +88,7 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
     riderText += ` + ${riderEval.bonusAlignedDamage} ${dmgTag}`;
   }
 
-  if (riderEval.appliedConditions.length > 0) {
+  if (riderEval.appliedConditions.length > 0 || riderEval.appliedAbilityDamages.length > 0) {
     const curDefNow = getDnD35EntityData(runningState, defenderId);
     const nextDefConds = [...(curDefNow.conditions ?? [])];
     for (const cond of riderEval.appliedConditions) {
@@ -94,10 +96,31 @@ export function applyDeclarativeWeaponStrikeRidersOnHit(params: {
       if (!nextDefConds.includes(condId)) nextDefConds.push(condId);
       riderText += ` [${cond.conditionId.toUpperCase()}]`;
     }
+    let nextAbilities = curDefNow.abilityScores;
+    if (riderEval.appliedAbilityDamages.length > 0 && nextAbilities) {
+      const mutableAbilities = { ...nextAbilities };
+      for (const abDmg of riderEval.appliedAbilityDamages) {
+        const curScore = mutableAbilities[abDmg.ability];
+        if (curScore && curScore.base !== null) {
+          mutableAbilities[abDmg.ability] = { ...curScore, damage: curScore.damage + abDmg.amount };
+          riderText += ` [-${abDmg.amount} ${abDmg.ability.toUpperCase()}]`;
+        }
+      }
+      nextAbilities = mutableAbilities;
+    }
     runningState = setDnD35EntityData(runningState, defenderId, {
       ...curDefNow,
-      conditions: nextDefConds
+      conditions: nextDefConds,
+      abilityScores: nextAbilities
     });
+  }
+
+  if (riderEval.clearAlternateFormStatuses) {
+    const existingOverlay = getComponent(runningState, defenderId, ComponentType.PropertyOverlay);
+    if (existingOverlay !== undefined) {
+      runningState = removeComponent(runningState, defenderId, ComponentType.PropertyOverlay);
+      riderText += ' [REVERTED FORM]';
+    }
   }
 
   for (const qSave of riderEval.queuedDelayedSaves) {

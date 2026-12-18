@@ -1,0 +1,59 @@
+{
+  "periapt_of_wound_closure": {
+    "id": "periapt_of_wound_closure",
+    "name": "Periapt of Wound Closure",
+    "unidentifiedName": "Bright Red Stone Pendant",
+    "description": "Automatically stabilizes the wearer at -1 to -9 HP, doubles natural healing rate during rest, and prevents bleeding wounds from continuing to bleed (DMG p. 264).",
+    "glyph": "\"",
+    "fg": "#ef4444",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 15000,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:neck"
+    ],
+    "equippable": {
+      "slot": "neck",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:periapt_of_wound_closure",
+      "name": "Periapt of Wound Closure",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:double_natural_healing",
+        "trait:negate_bleed"
+      ],
+      "modifiers": [
+        {
+          "id": "periapt_wound_closure_heal_mult",
+          "target": "natural_healing_multiplier",
+          "value": 2,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [
+        {
+          "id": "periapt_wound_closure_stabilize",
+          "ruleKey": "auto_stabilize_negative_hp",
+          "value": true
+        },
+        {
+          "id": "periapt_wound_closure_bleed",
+          "ruleKey": "negate_bleed",
+          "value": true
+        }
+      ]
+    },
+    "spriteId": "item_ankh"
+  }
+}

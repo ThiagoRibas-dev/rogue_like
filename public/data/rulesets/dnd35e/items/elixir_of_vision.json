@@ -1,0 +1,26 @@
+{
+  "elixir_of_vision": {
+    "id": "elixir_of_vision",
+    "name": "Elixir of Vision",
+    "unidentifiedName": "Shimmering Elixir",
+    "description": "Drinking this elixir grants a +10 competence bonus on Search checks for 1 hour (DMG p. 255).",
+    "glyph": "!",
+    "fg": "#eab308",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "consumable",
+    "weight": 0,
+    "baseValue": 250,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "potion",
+      "alchemical"
+    ],
+    "consumable": {
+      "effectId": "elixir_of_vision_dose",
+      "charges": 1
+    },
+    "spriteId": "item_orange_potion"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "improved_heat_endurance": {
+    "id": "improved_heat_endurance",
+    "name": "Improved Heat Endurance",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain fire resistance 5 (or increase existing fire resistance by 5) and endure extreme heat up to 180°F without Fortitude saves (Sandstorm p. 51).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_base_save",
+      "save": "fort",
+      "minValue": 6
+    },
+    "modifiers": [
+      {
+        "id": "improved_heat_endurance_fire_res",
+        "target": "energy_resistance:fire",
+        "value": 5,
+        "type": "untyped"
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat:improved_heat_endurance",
+      "name": "Improved Heat Endurance",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:heat_endurance_level_3"
+      ]
+    }
+  }
+}

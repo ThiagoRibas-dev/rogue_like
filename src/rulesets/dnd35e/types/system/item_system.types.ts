@@ -12,7 +12,8 @@ import {
   DnD35ConditionalPoolBonusSchema,
   DnD35EffectBundleSchema,
   DnD35ModifierTagConditionSchema,
-  DnD35SpecialAttackUnitSchema
+  DnD35SpecialAttackUnitSchema,
+  DnD35WeaponStrikeRiderSchema
 } from './effect_system.types.ts';
 
 /** Canonical D&D 3.5e special material types. */
@@ -108,8 +109,11 @@ export const DnD35ItemEnhancementSchema = z.object({
   requiredSpells: z.array(z.string()).default([]),
   bonusEquivalent: z.number().int().min(0).max(5).default(1),
   flatCostGp: z.number().nonnegative().optional(),
+  rangeIncrementMultiplier: z.number().positive().optional(),
+  grantsThrownRangeIncrementFt: z.number().int().positive().optional(),
   damageRiders: z.array(DnD35WeaponDamageRiderSchema).default([]),
   onHitRiders: z.array(OnHitRiderDescriptorSchema).default([]),
+  weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([]),
   effectBundle: DnD35EffectBundleSchema.optional()
 });
 export type DnD35ItemEnhancement = z.infer<typeof DnD35ItemEnhancementSchema>;
@@ -230,6 +234,7 @@ export const DnD35ItemDefinitionSchema = ItemDefinitionSchema.extend({
   casterLevel: z.number().int().positive().optional(),
   ammunitionBreakage: DnD35AmmunitionBreakageSchema.optional(),
   specialAttacks: z.array(DnD35SpecialAttackUnitSchema).default([]),
+  weaponStrikeRiders: z.array(DnD35WeaponStrikeRiderSchema).default([]),
   preferredWeaponDisciplineTags: z.array(DnD35MartialDisciplineSchema).default([]),
   effectBundle: DnD35EffectBundleSchema.optional()
 });

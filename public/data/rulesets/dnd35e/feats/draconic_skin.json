@@ -1,0 +1,18 @@
+{
+  "draconic_skin": {
+    "id": "draconic_skin",
+    "name": "Draconic Skin",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Your skin takes on the toughness of your draconic heritage, increasing your natural armor bonus by +1 (Complete Arcane p. 78 / Races of the Dragon p. 102).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "draconic_skin_nac",
+        "target": "ac",
+        "value": 1,
+        "type": "natural_armor_enhancement"
+      }
+    ]
+  }
+}

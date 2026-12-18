@@ -1,0 +1,25 @@
+{
+  "menacing_demeanor": {
+    "id": "menacing_demeanor",
+    "name": "Menacing Demeanor",
+    "sourceOrigin": "non_srd",
+    "featCategory": "skill",
+    "description": "You gain a +4 bonus on Intimidate checks (Races of Destiny p. 152).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "race_in",
+      "allowedRaces": [
+        "half_orc",
+        "orc"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "menacing_demeanor_intimidate",
+        "target": "skill:intimidate",
+        "value": 4,
+        "type": "untyped"
+      }
+    ]
+  }
+}

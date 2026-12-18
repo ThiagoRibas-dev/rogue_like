@@ -1,0 +1,24 @@
+{
+  "cold_focus": {
+    "id": "cold_focus",
+    "name": "Cold Focus",
+    "sourceOrigin": "non_srd",
+    "featCategory": "spellcasting",
+    "description": "Add +1 to the saving throw DC for all spells you cast with the cold descriptor (Frostburn p. 47).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "cold_focus_dc",
+        "target": "spell_dc",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "descriptor:cold",
+            "damage_type:cold"
+          ]
+        }
+      }
+    ]
+  }
+}

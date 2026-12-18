@@ -1,0 +1,72 @@
+{
+  "master_of_knowledge": {
+    "id": "master_of_knowledge",
+    "name": "Master of Knowledge",
+    "sourceOrigin": "non_srd",
+    "featCategory": "skill",
+    "description": "You gain a +1 bonus on all Knowledge skill checks (Heroes of Horror p. 123).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "master_of_knowledge_knowledge_arcana",
+        "target": "skill:knowledge_arcana",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "master_of_knowledge_knowledge_architecture",
+        "target": "skill:knowledge_architecture",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "master_of_knowledge_knowledge_dungeoneering",
+        "target": "skill:knowledge_dungeoneering",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "master_of_knowledge_knowledge_geography",
+        "target": "skill:knowledge_geography",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "master_of_knowledge_knowledge_history",
+        "target": "skill:knowledge_history",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "master_of_knowledge_knowledge_local",
+        "target": "skill:knowledge_local",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "master_of_knowledge_knowledge_nature",
+        "target": "skill:knowledge_nature",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "master_of_knowledge_knowledge_nobility",
+        "target": "skill:knowledge_nobility",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "master_of_knowledge_knowledge_religion",
+        "target": "skill:knowledge_religion",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "master_of_knowledge_knowledge_the_planes",
+        "target": "skill:knowledge_the_planes",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

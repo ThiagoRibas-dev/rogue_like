@@ -1,0 +1,38 @@
+{
+  "deformity_skin": {
+    "id": "deformity_skin",
+    "name": "Deformity (Skin)",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Your skin has grown coarse and tough, granting a +1 natural armor bonus to AC (Heroes of Horror p. 121).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LE",
+            "NE",
+            "CE"
+          ]
+        },
+        {
+          "type": "has_feat",
+          "featId": "willing_deformity"
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "deformity_skin_nac",
+        "target": "ac",
+        "value": 1,
+        "type": "natural_armor_enhancement"
+      }
+    ]
+  }
+}

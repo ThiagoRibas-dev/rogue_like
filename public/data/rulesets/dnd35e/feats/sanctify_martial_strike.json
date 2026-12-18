@@ -1,0 +1,72 @@
+{
+  "sanctify_martial_strike": {
+    "id": "sanctify_martial_strike",
+    "name": "Sanctify Martial Strike",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "Attacks with your focused weapon count as good-aligned for overcoming DR and deal +1 damage to evil creatures (+1d4 to evil outsiders and evil undead; Book of Exalted Deeds p. 46).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "weapon"
+    },
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "cha",
+          "minScore": 15
+        },
+        {
+          "type": "has_feat",
+          "featId": "weapon_focus"
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "sanctify_martial_strike_evil",
+        "target": "damage",
+        "value": 1,
+        "type": "sacred",
+        "condition": {
+          "effectTagsAny": [
+            "attack:weapon_focus"
+          ],
+          "targetTagsAny": [
+            "alignment:evil",
+            "subtype:evil"
+          ]
+        }
+      }
+    ],
+    "weaponStrikeRiders": [
+      {
+        "kind": "aligned_damage",
+        "id": "sanctify_martial_strike_outsider_undead",
+        "alignmentTag": "good",
+        "requiredTargetTagsAny": [
+          "type:undead",
+          "type:outsider"
+        ],
+        "damageDice": "1d4",
+        "damageType": "positive",
+        "weaponCondition": {
+          "effectTagsAny": [
+            "attack:weapon_focus"
+          ]
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat:sanctify_martial_strike",
+      "name": "Sanctify Martial Strike",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "bypass:good"
+      ]
+    }
+  }
+}

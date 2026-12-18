@@ -1,0 +1,21 @@
+{
+  "great_charisma": {
+    "id": "great_charisma",
+    "name": "Great Charisma",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Your Charisma score increases by 1 point. Can be taken multiple times; effects stack (ELH p. 57).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "modifiers": [
+      {
+        "id": "great_charisma_mod",
+        "target": "cha",
+        "value": 1,
+        "type": "inherent"
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "sense_weakness": {
+    "id": "sense_weakness",
+    "name": "Sense Weakness",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "When attacking with a weapon for which you have Weapon Focus, you ignore up to 5 points of the target’s damage reduction or object hardness (Draconomicon p. 73).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "int",
+          "minScore": 13
+        },
+        {
+          "type": "has_feat",
+          "featId": "combat_expertise"
+        },
+        {
+          "type": "has_feat",
+          "featId": "weapon_focus"
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "sense_weakness_dr_pen",
+        "target": "strike_dr_penetration",
+        "value": 5,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "attack:weapon_focus"
+          ]
+        }
+      }
+    ]
+  }
+}

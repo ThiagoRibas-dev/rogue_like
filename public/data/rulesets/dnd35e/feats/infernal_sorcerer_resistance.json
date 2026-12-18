@@ -1,0 +1,29 @@
+{
+  "infernal_sorcerer_resistance": {
+    "id": "infernal_sorcerer_resistance",
+    "name": "Infernal Sorcerer Resistance",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain resistance to acid and resistance to cold equal to twice the number of infernal heritage feats you possess (minimum 5; Player’s Handbook II p. 80).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_class_level",
+      "classId": "sorcerer",
+      "minLevel": 1
+    },
+    "modifiers": [
+      {
+        "id": "infernal_sorc_acid",
+        "target": "energy_resistance:acid",
+        "value": 5,
+        "type": "untyped"
+      },
+      {
+        "id": "infernal_sorc_cold",
+        "target": "energy_resistance:cold",
+        "value": 5,
+        "type": "untyped"
+      }
+    ]
+  }
+}

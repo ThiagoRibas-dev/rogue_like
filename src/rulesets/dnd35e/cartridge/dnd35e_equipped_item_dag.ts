@@ -3,6 +3,7 @@ import { readWorldClock } from '../../../systems/world_clock.system.ts';
 import { ComponentType, type EquipmentComponent, type ItemComponent } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import type { NaturalWeaponLimbEntry } from '../combat/attack_resolver.ts';
+import { DND35E_COMBAT_EFFECT_TAG } from '../constants/protocol_keys.constants.ts';
 import { resolveCraftingRules, validateSocketAttachment } from '../equipment/item_crafting.ts';
 import { computeMaterialEquipmentStats } from '../equipment/special_materials.ts';
 import {
@@ -20,9 +21,14 @@ import type {
   CreatureSizeCategory,
   DnD35EntityData,
   NaturalWeaponDescriptor,
-  StatModifier
+  StatModifier,
+  TemporaryDamageReductionEntry
 } from '../types/dnd35e.types.ts';
-import { type DnD35RuleOverrideEntry, getDnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import {
+  type DnD35EffectBundle,
+  type DnD35RuleOverrideEntry,
+  getDnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
 
 /** Result of evaluating equipped item DAG contributions across active anatomical slots. */
 export interface EquippedItemDAGContributions {
@@ -32,6 +38,9 @@ export interface EquippedItemDAGContributions {
   readonly immunities: ReadonlyArray<string>;
   readonly energyResistances: Readonly<Record<string, number>>;
   readonly energyAbsorption: Readonly<Record<string, number>>;
+  readonly temporaryDamageReductions: ReadonlyArray<TemporaryDamageReductionEntry>;
+  readonly spellResistance: number;
+  readonly grantedLanguages: ReadonlyArray<string>;
   readonly maxDexBonusCap: number | undefined;
   readonly armorCheckPenalty: number;
   readonly hasStructuredArmorOrShield: boolean;
@@ -106,6 +115,9 @@ export function collectEquippedItemDAGContributions(
       immunities: [],
       energyResistances: {},
       energyAbsorption: {},
+      temporaryDamageReductions: [],
+      spellResistance: 0,
+      grantedLanguages: [],
       maxDexBonusCap: undefined,
       armorCheckPenalty: 0,
       hasStructuredArmorOrShield: false
@@ -118,9 +130,34 @@ export function collectEquippedItemDAGContributions(
   const immunities: string[] = [];
   const energyResistances: Record<string, number> = {};
   const energyAbsorption: Record<string, number> = {};
+  const temporaryDamageReductions: TemporaryDamageReductionEntry[] = [];
+  const grantedLanguages: string[] = [];
+  let spellResistance = 0;
   let maxDexBonusCap: number | undefined;
   let armorCheckPenalty = 0;
   let hasStructuredArmorOrShield = false;
+
+  const applyBundleDrAndSr = (bundle: DnD35EffectBundle, sourcePath: string): void => {
+    if (bundle.damageReduction && bundle.damageReduction.amount > 0) {
+      temporaryDamageReductions.push({
+        sourcePath: `${sourcePath}/dr`,
+        amount: bundle.damageReduction.amount,
+        bypassTags: bundle.damageReduction.bypassTags,
+        ...(bundle.damageReduction.requireAllTags !== undefined
+          ? { requireAllTags: bundle.damageReduction.requireAllTags }
+          : {})
+      });
+    }
+    if (bundle.spellResistance !== undefined && bundle.spellResistance > spellResistance) {
+      spellResistance = bundle.spellResistance;
+    }
+    for (const lang of bundle.grantedLanguages ?? []) {
+      const norm = lang.trim().toLowerCase();
+      if (norm.length > 0 && !grantedLanguages.includes(norm)) {
+        grantedLanguages.push(norm);
+      }
+    }
+  };
 
   const mergedItems = getDnD35ItemsRegistry(state.campaign);
   const sysContent = getDnD35SystemContent(state.campaign) ?? undefined;
@@ -145,6 +182,14 @@ export function collectEquippedItemDAGContributions(
       hasStructuredArmorOrShield = true;
       const isShield =
         itemDef.armorStats.armorCategory === 'shield' || itemDef.armorStats.armorCategory === 'tower_shield';
+      const isBuckler =
+        isShield &&
+        (itemTags.includes('buckler') ||
+          itemDef.id.includes('buckler') ||
+          itemDef.baseItemId?.includes('buckler') === true);
+      const bucklerCond = isBuckler
+        ? { condition: { selfTagsNone: [DND35E_COMBAT_EFFECT_TAG.BucklerOffhandSuppressed] } }
+        : {};
       const targetSubStat = isShield ? 'worn_shield_bonus' : 'worn_armor_bonus';
       const baseType = isShield ? 'shield' : 'armor';
       const enhType = isShield ? 'shield_enhancement' : 'armor_enhancement';
@@ -158,7 +203,8 @@ export function collectEquippedItemDAGContributions(
           sourceId: `${itemRoot}:${baseType}`,
           sourcePath: `${itemRoot}/${baseType}`,
           origin: 'mundane',
-          ...(isGhostTouch ? { effectTags: ['ghost_touch', 'force'] } : {})
+          ...(isGhostTouch ? { effectTags: ['ghost_touch', 'force'] } : {}),
+          ...bucklerCond
         });
       }
       if (enhVal > 0) {
@@ -169,7 +215,8 @@ export function collectEquippedItemDAGContributions(
           sourceId: `${itemRoot}:${enhType}`,
           sourcePath: `${itemRoot}/${enhType}`,
           origin: 'su',
-          ...(isGhostTouch ? { effectTags: ['ghost_touch', 'force'] } : {})
+          ...(isGhostTouch ? { effectTags: ['ghost_touch', 'force'] } : {}),
+          ...bucklerCond
         });
       }
       if (itemDef.armorStats.maxDexBonus !== null && itemDef.armorStats.maxDexBonus !== undefined) {
@@ -189,6 +236,21 @@ export function collectEquippedItemDAGContributions(
                 ? 1
                 : 0;
         armorCheckPenalty += Math.min(0, rawAcp + matReduction);
+      }
+      const isAdamantine =
+        itemDef.specialMaterial === 'adamantine' ||
+        itemTags.includes('adamantine') ||
+        itemTags.includes('material:adamantine');
+      const armorCat = itemDef.armorStats.armorCategory;
+      if (isAdamantine && (armorCat === 'light' || armorCat === 'medium' || armorCat === 'heavy')) {
+        const adamantineDr = computeMaterialEquipmentStats('adamantine', armorCat).grantedDrAmount;
+        if (adamantineDr > 0) {
+          temporaryDamageReductions.push({
+            sourcePath: `${itemRoot}/material:adamantine/dr`,
+            amount: adamantineDr,
+            bypassTags: ['-']
+          });
+        }
       }
     }
 
@@ -262,6 +324,9 @@ export function collectEquippedItemDAGContributions(
       immunities.push(...evalRes.immunities);
       mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
       mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
+      if (evalRes.isActive) {
+        applyBundleDrAndSr(itemDef.effectBundle, itemRoot);
+      }
     }
 
     if (itemComp.combinedEffects && itemComp.combinedEffects.length > 0) {
@@ -299,6 +364,9 @@ export function collectEquippedItemDAGContributions(
       immunities.push(...evalRes.immunities);
       mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
       mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
+      if (evalRes.isActive) {
+        applyBundleDrAndSr(socketDef.effectBundle, `${itemRoot}/socket:${socketDef.id}`);
+      }
     }
 
     for (const overlay of itemComp.itemOverlays ?? []) {
@@ -331,6 +399,9 @@ export function collectEquippedItemDAGContributions(
         immunities.push(...evalRes.immunities);
         mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
         mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
+        if (evalRes.isActive) {
+          applyBundleDrAndSr(itemDef.relicGate.relicEffectBundle, `${itemRoot}/relic`);
+        }
       }
     }
 
@@ -349,6 +420,9 @@ export function collectEquippedItemDAGContributions(
         immunities.push(...evalRes.immunities);
         mergeMaxEnergyRecord(energyResistances, evalRes.energyResistances);
         mergeMaxEnergyRecord(energyAbsorption, evalRes.energyAbsorption);
+        if (evalRes.isActive) {
+          applyBundleDrAndSr(enh.effectBundle, enhRoot);
+        }
       }
     }
   }
@@ -360,6 +434,9 @@ export function collectEquippedItemDAGContributions(
     immunities: Array.from(new Set(immunities)),
     energyResistances,
     energyAbsorption,
+    temporaryDamageReductions,
+    spellResistance,
+    grantedLanguages,
     maxDexBonusCap,
     armorCheckPenalty,
     hasStructuredArmorOrShield

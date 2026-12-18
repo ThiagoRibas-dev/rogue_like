@@ -14,17 +14,23 @@ import {
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { matchesEntityTagCondition } from '../../../systems/reaction.system.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
-import { buildBypassTag, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
+import { buildBypassTag, DND35E_RULE_KEY, DR_BYPASS_KEY } from '../constants/protocol_keys.constants.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { evaluateSpellScalingRule, projectSpellEffectTags } from '../magic/spell_effects.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
-import { measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
+import { isTargetWithinMeleeReach, measureFootprintToFootprintDistanceFt } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
-import { getDnD35EntityData, getDnD35ItemsRegistry, resolveDnD35eRulesetOptions } from '../srd_registry.ts';
+import {
+  getDnD35EntityData,
+  getDnD35ItemsRegistry,
+  resolveDnD35eRulesetOptions,
+  setDnD35EntityData
+} from '../srd_registry.ts';
 import type { DamageReductionRule, DnD35EntityData } from '../types/dnd35e.types.ts';
 import { getDnD35SystemContent, type DnD35DamageType } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
+import { resolveAttackRoll } from './attack_roll.ts';
 import { mitigateIncomingDamage, resolveEffectiveDamageReduction } from './damage_vitality.ts';
 import { resolveEffectiveEnergyResistance } from './invariant_scaling.ts';
 import { resolveItemOverlayContactTriggers } from './item_overlay_triggers.ts';
@@ -295,6 +301,92 @@ export function applyPostStrikeRetaliationPhase(
         defenderSelfTags
       );
       runningState = triggerRes.state;
+    }
+  }
+
+  const defenderFighter = getComponent(runningState, defenderId, ComponentType.Fighter) as
+    { readonly hp: number } | undefined;
+  const defenderEval =
+    attackerId !== defenderId && (defenderFighter === undefined || defenderFighter.hp > 0)
+      ? evaluateDnD35eEntityDAG(runningState, defenderId)
+      : undefined;
+  const provokesPostStrikeAoo =
+    defenderEval?.ruleOverrides?.some(
+      (ro) =>
+        ro.ruleKey === DND35E_RULE_KEY.ProvokePostStrikeAoo &&
+        ro.value === true &&
+        (!ro.condition || matchesEntityTagCondition(ro.condition, undefined, undefined, defenderEval.selfTags))
+    ) ?? false;
+  if (
+    provokesPostStrikeAoo &&
+    defenderEval &&
+    isTargetWithinMeleeReach(runningState, defenderId, attackerId, defenderEval).inReach
+  ) {
+    const aooBudget = Math.max(1, defenderEval.dndData.actionBudget?.aooMax ?? 1);
+    const aooRemaining = defenderEval.dndData.actionBudget?.aooRemaining;
+    const hasAooRemaining = aooRemaining === undefined || aooRemaining > 0;
+    const defenderDoctrine = getComponent(runningState, defenderId, ComponentType.TacticalDoctrine) as
+      TacticalDoctrineComponent | undefined;
+    const aooStrike = defenderEval.attackRoutine.strikes[0];
+    if (
+      aooStrike &&
+      hasAooRemaining &&
+      canUseTriggeredReactionThisRound(defenderDoctrine, DND35E_RULE_KEY.ProvokePostStrikeAoo, aooBudget)
+    ) {
+      const attackerEval = evaluateDnD35eEntityDAG(runningState, attackerId);
+      const attackerAc = attackerEval?.dagResult.acBreakdown.fullAC ?? 10;
+      const aooRoll = resolveAttackRoll({
+        attackBonus: aooStrike.attackBonus,
+        targetAC: attackerAc,
+        weaponDice: aooStrike.weaponDice,
+        strModifier: 0,
+        handedness: 'one_handed',
+        flatDamageBonus: aooStrike.strDamageBonus + aooStrike.doctrineDamageBonus + aooStrike.flatDamageBonus,
+        critThreatMin: aooStrike.critThreatMin,
+        critMultiplier: aooStrike.critMultiplier
+      });
+      const updatedDoctrine = incrementTriggeredReactionUse(defenderDoctrine, DND35E_RULE_KEY.ProvokePostStrikeAoo);
+      runningState = addComponent(runningState, defenderId, updatedDoctrine);
+      if (defenderEval.dndData.actionBudget && defenderEval.dndData.actionBudget.aooRemaining > 0) {
+        const curDefDnd = getDnD35EntityData(runningState, defenderId);
+        if (curDefDnd.actionBudget) {
+          runningState = setDnD35EntityData(runningState, defenderId, {
+            ...curDefDnd,
+            actionBudget: {
+              ...curDefDnd.actionBudget,
+              aooRemaining: Math.max(0, curDefDnd.actionBudget.aooRemaining - 1)
+            }
+          });
+        }
+      }
+      const defenderName = resolveEntityDisplayName(runningState, defenderId, 'Defender');
+      const attackerName = resolveEntityDisplayName(runningState, attackerId, 'Attacker');
+      if (aooRoll.hit && aooRoll.totalDamage > 0) {
+        const attackerExistingDmg = getComponent(runningState, attackerId, ComponentType.Damage) as
+          DamageComponent | undefined;
+        runningState = addComponent(runningState, attackerId, {
+          type: ComponentType.Damage,
+          instances: [
+            ...(attackerExistingDmg?.instances ?? []),
+            {
+              amount: aooRoll.totalDamage,
+              sourceEntityId: defenderId,
+              tags: ['melee', 'aoo', aooStrike.weaponDamageType, ...aooStrike.bypassTags]
+            }
+          ]
+        });
+        runningState = addMessage(
+          runningState,
+          `${defenderName} executes a retaliatory Attack of Opportunity against ${attackerName} for ${aooRoll.totalDamage} damage!`,
+          MessageLogCategory.CombatHit
+        );
+      } else {
+        runningState = addMessage(
+          runningState,
+          `${defenderName}'s retaliatory Attack of Opportunity against ${attackerName} misses.`,
+          MessageLogCategory.CombatMiss
+        );
+      }
     }
   }
   return runningState;

@@ -1,0 +1,45 @@
+{
+  "ring_of_blinking": {
+    "id": "ring_of_blinking",
+    "name": "Ring of Blinking",
+    "unidentifiedName": "Flickering Silver Ring",
+    "description": "On command, makes the wearer blink as with the blink spell (CL 7th; DMG p. 231).",
+    "glyph": "=",
+    "fg": "#a855f7",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 27000,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "ring",
+      "slot:finger"
+    ],
+    "equippable": {
+      "slot": "finger",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:ring_of_blinking",
+      "name": "Ring of Blinking",
+      "category": "sp",
+      "usageMode": "activated",
+      "activatedAbilities": [
+        {
+          "abilityId": "ring_of_blinking_cast",
+          "name": "Blink",
+          "shortLabel": "Blink",
+          "actionCost": "standard",
+          "spellLikeSpellId": "blink",
+          "spellLikeCasterLevel": 7
+        }
+      ]
+    },
+    "spriteId": "dcss_item_amulet_ring_cyan"
+  }
+}

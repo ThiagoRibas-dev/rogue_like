@@ -1,0 +1,47 @@
+{
+  "anarchic_heritage": {
+    "id": "anarchic_heritage",
+    "name": "Anarchic Heritage",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain a +4 bonus on saving throws against polymorph or petrification effects and a +1 bonus on saves against spells and spell-like abilities of lawful creatures (Planar Handbook p. 37).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "alignment_in",
+      "allowedAlignments": [
+        "NG",
+        "CG",
+        "N",
+        "CN",
+        "NE",
+        "CE"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "anarchic_heritage_poly",
+        "target": "save_all",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "effect:polymorph",
+            "effect:petrification"
+          ]
+        }
+      },
+      {
+        "id": "anarchic_heritage_lawful",
+        "target": "save_all",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "alignment:lawful",
+            "subtype:lawful"
+          ]
+        }
+      }
+    ]
+  }
+}

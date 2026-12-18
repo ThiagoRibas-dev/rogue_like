@@ -1,0 +1,43 @@
+{
+  "goggles_of_minute_seeing": {
+    "id": "goggles_of_minute_seeing",
+    "name": "Goggles of Minute Seeing",
+    "unidentifiedName": "Crystal Goggles",
+    "description": "Crystal lenses granting a +5 competence bonus on Search checks to find secret doors, traps, and similar close-range details (DMG p. 258).",
+    "glyph": "\"",
+    "fg": "#eab308",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 1250,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:head"
+    ],
+    "equippable": {
+      "slot": "head",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:goggles_of_minute_seeing",
+      "name": "Goggles of Minute Seeing",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "goggles_minute_search",
+          "target": "skill:search",
+          "value": 5,
+          "type": "competence"
+        }
+      ]
+    },
+    "spriteId": "item_ankh"
+  }
+}

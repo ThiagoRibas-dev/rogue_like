@@ -1,0 +1,20 @@
+{
+  "quicken_legacy": {
+    "id": "quicken_legacy",
+    "name": "Quicken Legacy",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Activate one chosen spell-like or command-activated legacy ability as a swift action up to three times per day (Weapons of Legacy p. 15).",
+    "isFighterBonusFeat": false,
+    "poolActionCostOverrides": [
+      {
+        "id": "quicken_legacy_swift",
+        "targetPoolTagsAny": [
+          "pool:legacy_ability"
+        ],
+        "overrideActionCost": "swift",
+        "maxUsesPerRound": 1
+      }
+    ]
+  }
+}

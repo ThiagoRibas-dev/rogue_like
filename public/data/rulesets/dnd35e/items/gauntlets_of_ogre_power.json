@@ -1,0 +1,43 @@
+{
+  "gauntlets_of_ogre_power": {
+    "id": "gauntlets_of_ogre_power",
+    "name": "Gauntlets of Ogre Power",
+    "unidentifiedName": "Iron-Studded Gauntlets",
+    "description": "Tough iron-studded gauntlets that grant the wearer a +2 enhancement bonus to Strength (DMG p. 257).",
+    "glyph": "\"",
+    "fg": "#9b59b6",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 4,
+    "baseValue": 4000,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:arm"
+    ],
+    "equippable": {
+      "slot": "arm",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:gauntlets_of_ogre_power",
+      "name": "Gauntlets of Ogre Power",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "gauntlets_ogre_str",
+          "target": "str",
+          "value": 2,
+          "type": "enhancement"
+        }
+      ]
+    },
+    "spriteId": "dcss_item_armor_hands_gauntlet_1"
+  }
+}

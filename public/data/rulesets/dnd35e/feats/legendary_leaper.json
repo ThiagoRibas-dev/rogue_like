@@ -1,0 +1,23 @@
+{
+  "legendary_leaper": {
+    "id": "legendary_leaper",
+    "name": "Legendary Leaper",
+    "sourceOrigin": "srd",
+    "featCategory": "skill",
+    "description": "You need only move 5 feet in a straight line to make a running jump (ELH p. 62).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_skill_ranks",
+      "skillId": "jump",
+      "minRanks": 24
+    },
+    "modifiers": [
+      {
+        "id": "legendary_leaper_bonus",
+        "target": "skill:jump",
+        "value": 4,
+        "type": "untyped"
+      }
+    ]
+  }
+}

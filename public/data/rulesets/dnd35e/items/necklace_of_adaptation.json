@@ -1,0 +1,43 @@
+{
+  "necklace_of_adaptation": {
+    "id": "necklace_of_adaptation",
+    "name": "Necklace of Adaptation",
+    "unidentifiedName": "Platinum Medallion Chain",
+    "description": "Wraps the wearer in a shell of fresh air, granting immunity to harmful vapors, gases, and inhaled poisons, and enabling breathing underwater or in vacuum (DMG p. 263).",
+    "glyph": "\"",
+    "fg": "#38bdf8",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 9000,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:neck"
+    ],
+    "equippable": {
+      "slot": "neck",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:necklace_of_adaptation",
+      "name": "Necklace of Adaptation",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:protected_from_gas_and_vacuum",
+        "trait:water_breathing"
+      ],
+      "immunities": [
+        "gas",
+        "inhaled_poison"
+      ]
+    },
+    "spriteId": "dcss_item_amulet_artefact_urand_air_new"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "silver_dagger_masterwork": {
+    "id": "silver_dagger_masterwork",
+    "baseItemId": "dagger",
+    "name": "Silver Dagger, Masterwork",
+    "unidentifiedName": "Silvered Dagger",
+    "description": "Nonmagical masterwork alchemical silver dagger (+1 enhancement on attack rolls; bypasses DR/silver; DMG p. 226).",
+    "glyph": "/",
+    "fg": "#e2e8f0",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "weapon",
+    "weight": 1,
+    "baseValue": 322,
+    "currencyUnit": "gp",
+    "tags": [
+      "weapon",
+      "simple",
+      "light",
+      "piercing",
+      "bypass:silver"
+    ],
+    "equippable": {
+      "slot": "hand",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "specialMaterial": "silver",
+    "magicalProperties": {
+      "enhancementBonus": 0,
+      "isMasterwork": true
+    },
+    "spriteId": "item_dagger"
+  }
+}

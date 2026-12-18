@@ -1,0 +1,333 @@
+{
+  "belt_of_dwarvenkind": {
+    "id": "belt_of_dwarvenkind",
+    "name": "Belt of Dwarvenkind",
+    "unidentifiedName": "Rune-Stamped Leather Belt",
+    "description": "Grants Dwarven language, +4 competence on Charisma checks with dwarves (+2 with gnomes/halflings, -2 with others), and for non-dwarves +2 enhancement to Constitution, 60-ft darkvision, stonecunning (+2 Search on stonework), and +2 resistance on saves vs. poison, spells, and spell-like effects (DMG p. 248).",
+    "glyph": "\"",
+    "fg": "#d97706",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 1,
+    "baseValue": 14900,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:waist"
+    ],
+    "equippable": {
+      "slot": "waist",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:belt_of_dwarvenkind",
+      "name": "Belt of Dwarvenkind",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:darkvision"
+      ],
+      "grantedLanguages": [
+        "dwarven"
+      ],
+      "modifiers": [
+        {
+          "id": "belt_dwarf_vs_dwarf_cha_check",
+          "target": "cha_check",
+          "value": 4,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_dwarf_bluff",
+          "target": "skill:bluff",
+          "value": 4,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_dwarf_diplomacy",
+          "target": "skill:diplomacy",
+          "value": 4,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_dwarf_disguise",
+          "target": "skill:disguise",
+          "value": 4,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_dwarf_gather_information",
+          "target": "skill:gather_information",
+          "value": 4,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_dwarf_handle_animal",
+          "target": "skill:handle_animal",
+          "value": 4,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_dwarf_intimidate",
+          "target": "skill:intimidate",
+          "value": 4,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_dwarf_perform",
+          "target": "skill:perform",
+          "value": 4,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_dwarf_use_magic_device",
+          "target": "skill:use_magic_device",
+          "value": 4,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_gnm_cha_check",
+          "target": "cha_check",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:gnome",
+              "subtype:halfling",
+              "race:gnome",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_gnm_bluff",
+          "target": "skill:bluff",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:gnome",
+              "subtype:halfling",
+              "race:gnome",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_gnm_diplomacy",
+          "target": "skill:diplomacy",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:gnome",
+              "subtype:halfling",
+              "race:gnome",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_gnm_disguise",
+          "target": "skill:disguise",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:gnome",
+              "subtype:halfling",
+              "race:gnome",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_gnm_gather_information",
+          "target": "skill:gather_information",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:gnome",
+              "subtype:halfling",
+              "race:gnome",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_gnm_handle_animal",
+          "target": "skill:handle_animal",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:gnome",
+              "subtype:halfling",
+              "race:gnome",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_gnm_intimidate",
+          "target": "skill:intimidate",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:gnome",
+              "subtype:halfling",
+              "race:gnome",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_gnm_perform",
+          "target": "skill:perform",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:gnome",
+              "subtype:halfling",
+              "race:gnome",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_vs_gnm_use_magic_device",
+          "target": "skill:use_magic_device",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "targetTagsAny": [
+              "subtype:gnome",
+              "subtype:halfling",
+              "race:gnome",
+              "race:halfling"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_con",
+          "target": "con",
+          "value": 2,
+          "type": "enhancement",
+          "condition": {
+            "selfTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_darkvision",
+          "target": "sense_range:darkvision",
+          "value": 60,
+          "type": "untyped",
+          "condition": {
+            "selfTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_stonecunning",
+          "target": "skill:search",
+          "value": 2,
+          "type": "competence",
+          "condition": {
+            "selfTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ],
+            "effectTagsAny": [
+              "context:stonework"
+            ]
+          }
+        },
+        {
+          "id": "belt_dwarf_saves",
+          "target": "save_all",
+          "value": 2,
+          "type": "resistance",
+          "condition": {
+            "selfTagsNone": [
+              "subtype:dwarf",
+              "race:dwarf"
+            ],
+            "effectTagsAny": [
+              "effect:poison",
+              "effect:spell",
+              "effect:spell_like"
+            ]
+          }
+        }
+      ]
+    },
+    "spriteId": "item_ankh"
+  }
+}

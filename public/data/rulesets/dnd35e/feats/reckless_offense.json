@@ -1,0 +1,67 @@
+{
+  "reckless_offense": {
+    "id": "reckless_offense",
+    "name": "Reckless Offense",
+    "sourceOrigin": "srd",
+    "featCategory": "combat",
+    "description": "When attacking in melee, you may take a -4 penalty to AC to gain a +2 bonus on melee attack rolls until your next turn (XPH p. 51).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "min_bab",
+      "minBab": 1
+    },
+    "modifiers": [
+      {
+        "id": "reckless_offense_ac",
+        "target": "ac",
+        "value": -4,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "stance:reckless_offense"
+          ]
+        }
+      },
+      {
+        "id": "reckless_offense_atk",
+        "target": "attack",
+        "value": 2,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "stance:reckless_offense"
+          ],
+          "effectTagsNone": [
+            "ranged",
+            "attack:ranged"
+          ]
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_reckless_offense",
+      "name": "Reckless Offense",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "reckless_offense_toggle",
+        "maxBase": 1,
+        "refreshCycle": "round",
+        "unlimitedUses": true,
+        "actionCost": "free",
+        "poolTags": [
+          "pool:combat_stance"
+        ],
+        "poolAction": {
+          "kind": "status_buff",
+          "statusId": "stance_reckless_offense",
+          "durationRounds": 1,
+          "toggleOffIfActive": true,
+          "grantedTags": [
+            "stance:reckless_offense"
+          ]
+        }
+      }
+    }
+  }
+}

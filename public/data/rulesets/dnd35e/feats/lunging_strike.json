@@ -1,0 +1,52 @@
+{
+  "lunging_strike": {
+    "id": "lunging_strike",
+    "name": "Lunging Strike",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "As a full-round action, make a single melee strike with a +5-foot bonus to reach (Player’s Handbook II p. 80).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "min_bab",
+      "minBab": 6
+    },
+    "modifiers": [
+      {
+        "id": "lunging_strike_reach",
+        "target": "natural_weapon_reach",
+        "value": 5,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "stance:lunging_strike"
+          ]
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat_lunging_strike",
+      "name": "Lunging Strike",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "lunging_strike_stance",
+        "maxBase": 1,
+        "refreshCycle": "round",
+        "unlimitedUses": true,
+        "actionCost": "full_round",
+        "poolTags": [
+          "pool:combat_stance"
+        ],
+        "poolAction": {
+          "kind": "status_buff",
+          "statusId": "stance_lunging_strike",
+          "durationRounds": 1,
+          "toggleOffIfActive": true,
+          "grantedTags": [
+            "stance:lunging_strike"
+          ]
+        }
+      }
+    }
+  }
+}

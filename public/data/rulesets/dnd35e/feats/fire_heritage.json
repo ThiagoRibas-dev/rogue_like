@@ -1,0 +1,30 @@
+{
+  "fire_heritage": {
+    "id": "fire_heritage",
+    "name": "Fire Heritage",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain a +1 bonus on initiative checks, and your unarmed attacks and natural weapons deal +1 fire damage (Planar Handbook p. 39).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "fire_heritage_init",
+        "target": "initiative",
+        "value": 1,
+        "type": "untyped"
+      },
+      {
+        "id": "fire_heritage_nat_dmg",
+        "target": "damage",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "weapon:unarmed_strike",
+            "weapon:natural"
+          ]
+        }
+      }
+    ]
+  }
+}

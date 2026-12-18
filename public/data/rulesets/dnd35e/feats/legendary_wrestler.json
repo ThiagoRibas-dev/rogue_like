@@ -1,0 +1,42 @@
+{
+  "legendary_wrestler": {
+    "id": "legendary_wrestler",
+    "name": "Legendary Wrestler",
+    "sourceOrigin": "srd",
+    "featCategory": "combat",
+    "description": "You gain a +10 bonus on all grapple checks (ELH p. 63).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 21
+        },
+        {
+          "type": "min_ability",
+          "ability": "dex",
+          "minScore": 21
+        },
+        {
+          "type": "has_feat",
+          "featId": "improved_unarmed_strike"
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "escape_artist",
+          "minRanks": 15
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "legendary_wrestler_grapple",
+        "target": "grapple",
+        "value": 10,
+        "type": "untyped"
+      }
+    ]
+  }
+}

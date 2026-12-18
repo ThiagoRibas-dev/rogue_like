@@ -16,5 +16,41 @@
     "duration": 3000,
     "message": "{target} drinks the herbal contraceptive tonic.",
     "tags": ["alchemical"]
+  },
+  "elixir_of_hiding_dose": {
+    "id": "elixir_of_hiding_dose",
+    "type": "apply_status",
+    "value": 0,
+    "statusId": "elixir_of_hiding",
+    "duration": 600,
+    "message": "{target} drinks an Elixir of Hiding (+10 competence bonus on Hide checks for 1 hour).",
+    "tags": ["magic", "elixir"]
+  },
+  "elixir_of_sneaking_dose": {
+    "id": "elixir_of_sneaking_dose",
+    "type": "apply_status",
+    "value": 0,
+    "statusId": "elixir_of_sneaking",
+    "duration": 600,
+    "message": "{target} drinks an Elixir of Sneaking (+10 competence bonus on Move Silently checks for 1 hour).",
+    "tags": ["magic", "elixir"]
+  },
+  "elixir_of_swimming_dose": {
+    "id": "elixir_of_swimming_dose",
+    "type": "apply_status",
+    "value": 0,
+    "statusId": "elixir_of_swimming",
+    "duration": 600,
+    "message": "{target} drinks an Elixir of Swimming (+10 competence bonus on Swim checks for 1 hour).",
+    "tags": ["magic", "elixir"]
+  },
+  "elixir_of_vision_dose": {
+    "id": "elixir_of_vision_dose",
+    "type": "apply_status",
+    "value": 0,
+    "statusId": "elixir_of_vision",
+    "duration": 600,
+    "message": "{target} drinks an Elixir of Vision (+10 competence bonus on Search checks for 1 hour).",
+    "tags": ["magic", "elixir"]
   }
 }

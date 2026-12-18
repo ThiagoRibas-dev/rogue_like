@@ -262,8 +262,11 @@ function resolveTurnUndeadPool(
   const effectiveMode: 'turn' | 'rebuke' =
     action.mode === 'by_alignment' ? (dndData.alignment?.endsWith('E') ? 'rebuke' : 'turn') : action.mode;
 
+  const chaCheckMods = (dag?.statModifiers ?? []).filter((m) => m.targetStat === 'cha_check');
+  const chaCheckBonus =
+    chaCheckMods.length > 0 ? resolveTypedModifiers(chaCheckMods, { selfTags: dag?.selfTags ?? [] }) : 0;
   const effectiveRangeFt = resolveEffectivePoolActionRangeFt(state, actorId, action.rangeFt, ['pool_action:turning']);
-  const checkRoll = rollD20('ability_check', chaMod);
+  const checkRoll = rollD20('ability_check', chaMod + chaCheckBonus);
   const maxHdAffected = turningLevel + computeTurnCheckMaxHdDelta(checkRoll.total);
   const dmgRoll = evaluateDiceExpression(action.turningDamageDice || TURNING_DAMAGE_DICE);
   let remainingHdBudget = Math.max(0, dmgRoll.total + turningLevel * TURNING_DAMAGE_PER_LEVEL + chaMod);

@@ -1,0 +1,17 @@
+{
+  "insightful_reflexes": {
+    "id": "insightful_reflexes",
+    "name": "Insightful Reflexes",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You add your Intelligence modifier instead of your Dexterity modifier to Reflex saving throws (Complete Adventurer p. 110).",
+    "isFighterBonusFeat": false,
+    "ruleOverrides": [
+      {
+        "id": "insightful_reflexes_int_ref",
+        "ruleKey": "save_ability_override:ref",
+        "value": "int"
+      }
+    ]
+  }
+}

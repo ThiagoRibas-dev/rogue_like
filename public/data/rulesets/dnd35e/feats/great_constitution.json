@@ -1,0 +1,21 @@
+{
+  "great_constitution": {
+    "id": "great_constitution",
+    "name": "Great Constitution",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Your Constitution score increases by 1 point. Can be taken multiple times; effects stack (ELH p. 57).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "modifiers": [
+      {
+        "id": "great_constitution_mod",
+        "target": "con",
+        "value": 1,
+        "type": "inherent"
+      }
+    ]
+  }
+}

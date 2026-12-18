@@ -1,0 +1,38 @@
+{
+  "legendary_climber": {
+    "id": "legendary_climber",
+    "name": "Legendary Climber",
+    "sourceOrigin": "srd",
+    "featCategory": "skill",
+    "description": "You ignore check penalties applied for accelerated or rapid climbing (ELH p. 62).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "dex",
+          "minScore": 21
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "balance",
+          "minRanks": 12
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "climb",
+          "minRanks": 24
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "legendary_climber_bonus",
+        "target": "skill:climb",
+        "value": 5,
+        "type": "untyped"
+      }
+    ]
+  }
+}

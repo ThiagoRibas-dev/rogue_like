@@ -1,0 +1,29 @@
+{
+  "force_of_personality": {
+    "id": "force_of_personality",
+    "name": "Force of Personality",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You add your Charisma modifier instead of your Wisdom modifier to Will saving throws against mind-affecting spells and abilities (Complete Adventurer p. 109).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "cha",
+      "minScore": 13
+    },
+    "ruleOverrides": [
+      {
+        "id": "force_of_personality_cha_will",
+        "ruleKey": "save_ability_override:will",
+        "value": "cha",
+        "condition": {
+          "effectTagsAny": [
+            "effect:mind_affecting",
+            "descriptor:mind_affecting",
+            "mind_affecting"
+          ]
+        }
+      }
+    ]
+  }
+}

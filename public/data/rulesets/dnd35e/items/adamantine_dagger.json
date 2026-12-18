@@ -1,0 +1,38 @@
+{
+  "adamantine_dagger": {
+    "id": "adamantine_dagger",
+    "baseItemId": "dagger",
+    "name": "Adamantine Dagger",
+    "unidentifiedName": "Adamantine Dagger",
+    "description": "Nonmagical masterwork dagger forged of adamantine (+1 enhancement on attack rolls; bypasses DR/adamantine and hardness less than 20; DMG p. 226).",
+    "glyph": "/",
+    "fg": "#bdc3c7",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "weapon",
+    "weight": 1,
+    "baseValue": 3002,
+    "currencyUnit": "gp",
+    "tags": [
+      "weapon",
+      "simple",
+      "light",
+      "piercing",
+      "bypass:adamantine",
+      "bypass:hardness_20"
+    ],
+    "equippable": {
+      "slot": "hand",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "specialMaterial": "adamantine",
+    "magicalProperties": {
+      "enhancementBonus": 0,
+      "isMasterwork": true
+    },
+    "spriteId": "item_dagger"
+  }
+}

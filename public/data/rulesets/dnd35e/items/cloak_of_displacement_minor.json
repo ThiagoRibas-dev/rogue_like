@@ -1,0 +1,46 @@
+{
+  "cloak_of_displacement_minor": {
+    "id": "cloak_of_displacement_minor",
+    "name": "Cloak of Displacement, Minor",
+    "unidentifiedName": "Shimmering Cloak",
+    "description": "Continually distorts light waves around the wearer, granting a 20% miss chance on attacks against the wearer as per blur (DMG p. 253).",
+    "glyph": "\"",
+    "fg": "#a855f7",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 1,
+    "baseValue": 24000,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:back"
+    ],
+    "equippable": {
+      "slot": "back",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:cloak_of_displacement_minor",
+      "name": "Cloak of Displacement, Minor",
+      "category": "item",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:blurred"
+      ],
+      "modifiers": [
+        {
+          "id": "cloak_disp_minor_miss",
+          "target": "miss_chance",
+          "value": 20,
+          "type": "untyped"
+        }
+      ]
+    },
+    "spriteId": "dcss_item_armor_back_cloak_2"
+  }
+}

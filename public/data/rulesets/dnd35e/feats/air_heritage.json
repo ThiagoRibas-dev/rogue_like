@@ -1,0 +1,30 @@
+{
+  "air_heritage": {
+    "id": "air_heritage",
+    "name": "Air Heritage",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Your racial fly speed increases by 30 feet (up to double normal) and you gain a +4 bonus on saving throws against air spells and effects (Planar Handbook p. 37).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "air_heritage_fly_speed",
+        "target": "fly_speed",
+        "value": 30,
+        "type": "untyped"
+      },
+      {
+        "id": "air_heritage_save_air",
+        "target": "save_all",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "descriptor:air",
+            "effect:air"
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "vest_of_escape": {
+    "id": "vest_of_escape",
+    "name": "Vest of Escape",
+    "unidentifiedName": "Simple Silk Vest",
+    "description": "Secret pockets contain masterwork lockpicks granting a +4 competence bonus on Open Lock checks, and the vest grants a +6 competence bonus on Escape Artist checks (DMG p. 268).",
+    "glyph": "\"",
+    "fg": "#6366f1",
+    "bg": "transparent",
+    "sourceOrigin": "srd",
+    "category": "armor",
+    "weight": 0,
+    "baseValue": 5200,
+    "currencyUnit": "gp",
+    "tags": [
+      "magic",
+      "wondrous",
+      "slot:torso"
+    ],
+    "equippable": {
+      "slot": "torso",
+      "attackBonus": 0,
+      "defenseBonus": 0,
+      "maxHpBonus": 0,
+      "carryBonus": 0
+    },
+    "effectBundle": {
+      "bundleId": "item:vest_of_escape",
+      "name": "Vest of Escape",
+      "category": "item",
+      "usageMode": "passive",
+      "modifiers": [
+        {
+          "id": "vest_escape_open_lock",
+          "target": "skill:open_lock",
+          "value": 4,
+          "type": "competence"
+        },
+        {
+          "id": "vest_escape_escape_artist",
+          "target": "skill:escape_artist",
+          "value": 6,
+          "type": "competence"
+        }
+      ]
+    },
+    "spriteId": "dcss_item_armor_torso_robe_1_new"
+  }
+}

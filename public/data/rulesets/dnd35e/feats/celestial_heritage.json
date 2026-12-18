@@ -1,0 +1,46 @@
+{
+  "celestial_heritage": {
+    "id": "celestial_heritage",
+    "name": "Celestial Heritage",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain a +4 bonus on Fortitude saving throws against disease and a +1 bonus on saves against spells and spell-like abilities of evil creatures (Planar Handbook p. 38).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "alignment_in",
+      "allowedAlignments": [
+        "LG",
+        "NG",
+        "CG",
+        "LN",
+        "N",
+        "CN"
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "celestial_heritage_disease",
+        "target": "fort",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "effect:disease"
+          ]
+        }
+      },
+      {
+        "id": "celestial_heritage_evil",
+        "target": "save_all",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "alignment:evil",
+            "subtype:evil"
+          ]
+        }
+      }
+    ]
+  }
+}

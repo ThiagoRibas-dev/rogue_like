@@ -1,0 +1,26 @@
+{
+  "metamagic_song": {
+    "id": "metamagic_song",
+    "name": "Metamagic Song",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "Spend bardic music uses equal to a metamagic feat’s spell-level adjustment to apply that metamagic to a spontaneously cast arcane spell without increasing its slot level (cannot be used with Silent Spell; Races of Stone p. 142).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "feature:bardic_music"
+    },
+    "resourceSubstitutedMetamagic": {
+      "requiredPoolTag": "pool:bardic_music",
+      "baseCost": 0,
+      "costPerSlotBump": 1,
+      "allowedCastingTraditions": [
+        "arcane"
+      ],
+      "requiresOwnedTargetFeat": false,
+      "excludedMetamagicFeatIds": [
+        "silent_spell"
+      ]
+    }
+  }
+}

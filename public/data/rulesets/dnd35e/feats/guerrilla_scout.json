@@ -1,0 +1,18 @@
+{
+  "guerrilla_scout": {
+    "id": "guerrilla_scout",
+    "name": "Guerrilla Scout",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You gain a +1 bonus on initiative checks, and Listen and Spot ranks cost 1 skill point even when cross-class (Heroes of Battle p. 97).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "guerrilla_scout_init",
+        "target": "initiative",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

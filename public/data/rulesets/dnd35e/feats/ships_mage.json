@@ -1,0 +1,23 @@
+{
+  "ships_mage": {
+    "id": "ships_mage",
+    "name": "Ship’s Mage",
+    "sourceOrigin": "non_srd",
+    "featCategory": "spellcasting",
+    "description": "Add +1 to your caster level for all spells you cast while aboard your bonded ship (Stormwrack p. 94).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_skill_ranks",
+      "skillId": "spellcraft",
+      "minRanks": 4
+    },
+    "modifiers": [
+      {
+        "id": "ships_mage_cl",
+        "target": "caster_level",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

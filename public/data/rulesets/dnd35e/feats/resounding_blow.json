@@ -1,0 +1,51 @@
+{
+  "resounding_blow": {
+    "id": "resounding_blow",
+    "name": "Resounding Blow",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "Whenever you score a critical hit with a proficient melee weapon, the target must succeed on a Will save (DC 10 + 1/2 character level + Cha mod) or cower for 1 round (Book of Exalted Deeds p. 45).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 13
+        },
+        {
+          "type": "has_feat",
+          "featId": "power_attack"
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "intimidate",
+          "minRanks": 7
+        }
+      ]
+    },
+    "weaponStrikeRiders": [
+      {
+        "kind": "crit_gated_save",
+        "id": "resounding_blow_rider",
+        "requireCritical": true,
+        "saveType": "will",
+        "dcBase": 10,
+        "dcHalfHd": true,
+        "dcAbility": "cha",
+        "conditionId": "cowering",
+        "durationRounds": 1,
+        "weaponCondition": {
+          "effectTagsAll": [
+            "proficiency:weapon_proficient"
+          ],
+          "effectTagsNone": [
+            "ranged",
+            "attack:ranged"
+          ]
+        }
+      }
+    ]
+  }
+}

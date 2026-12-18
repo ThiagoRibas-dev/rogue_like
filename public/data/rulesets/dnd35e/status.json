@@ -119,5 +119,69 @@
     "statModifiers": {
       "speed": -50
     }
+  },
+  "elixir_of_hiding": {
+    "id": "elixir_of_hiding",
+    "name": "Elixir of Hiding",
+    "description": "Grants a +10 competence bonus on Hide checks for 1 hour.",
+    "color": "#6366f1",
+    "detrimental": false,
+    "customStatModifiers": [
+      {
+        "id": "elixir_of_hiding_skill",
+        "targetStat": "skill:hide",
+        "value": 10,
+        "bonusType": "competence",
+        "category": "general"
+      }
+    ]
+  },
+  "elixir_of_sneaking": {
+    "id": "elixir_of_sneaking",
+    "name": "Elixir of Sneaking",
+    "description": "Grants a +10 competence bonus on Move Silently checks for 1 hour.",
+    "color": "#8b5cf6",
+    "detrimental": false,
+    "customStatModifiers": [
+      {
+        "id": "elixir_of_sneaking_skill",
+        "targetStat": "skill:move_silently",
+        "value": 10,
+        "bonusType": "competence",
+        "category": "general"
+      }
+    ]
+  },
+  "elixir_of_swimming": {
+    "id": "elixir_of_swimming",
+    "name": "Elixir of Swimming",
+    "description": "Grants a +10 competence bonus on Swim checks for 1 hour.",
+    "color": "#0ea5e9",
+    "detrimental": false,
+    "customStatModifiers": [
+      {
+        "id": "elixir_of_swimming_skill",
+        "targetStat": "skill:swim",
+        "value": 10,
+        "bonusType": "competence",
+        "category": "general"
+      }
+    ]
+  },
+  "elixir_of_vision": {
+    "id": "elixir_of_vision",
+    "name": "Elixir of Vision",
+    "description": "Grants a +10 competence bonus on Search checks for 1 hour.",
+    "color": "#eab308",
+    "detrimental": false,
+    "customStatModifiers": [
+      {
+        "id": "elixir_of_vision_skill",
+        "targetStat": "skill:search",
+        "value": 10,
+        "bonusType": "competence",
+        "category": "general"
+      }
+    ]
   }
 }

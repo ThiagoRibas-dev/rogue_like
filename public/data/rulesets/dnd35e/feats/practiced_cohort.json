@@ -1,0 +1,32 @@
+{
+  "practiced_cohort": {
+    "id": "practiced_cohort",
+    "name": "Practiced Cohort",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Your cohort gained from Leadership gains any teamwork benefit for which you qualify (Heroes of Battle p. 98).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "cha",
+          "minScore": 15
+        },
+        {
+          "type": "has_feat",
+          "featId": "leadership"
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "practiced_cohort_leadership",
+        "target": "leadership_score",
+        "value": 1,
+        "type": "untyped"
+      }
+    ]
+  }
+}

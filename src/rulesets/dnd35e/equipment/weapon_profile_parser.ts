@@ -63,6 +63,8 @@ export interface EquippedWeaponProfile {
   readonly weaponSize: CreatureSizeCategory;
   readonly weaponDice: string;
   readonly weaponDamageType: DnD35DamageType;
+  readonly rangeIncrementFt?: number | undefined;
+  readonly isThrown?: boolean | undefined;
   readonly baseCritThreatMin?: number | undefined;
   readonly critThreatMin: number;
   readonly critMultiplier: number;
@@ -258,11 +260,19 @@ export function parseEquippedItem(
     (state.campaign.systemContent?.['itemEnhancements'] as Record<string, DnD35ItemEnhancement> | undefined) ?? {};
   const damageRiders: DnD35WeaponDamageRider[] = [];
   const enhancementsList = collectItemEnhancementIds(baseItemDef, itemComp);
+  let rangeIncrementMultiplier = 1;
+  let grantedThrownRangeFt: number | undefined;
   for (const enhId of enhancementsList) {
     const enh = sysEnhancements[enhId];
     if (!isEnhancementCompatibleWithDamageType(enh, damageType)) continue;
     if (enh?.damageRiders) damageRiders.push(...enh.damageRiders);
     if (enh?.effectBundle?.grantedTags) bypassTags.push(...enh.effectBundle.grantedTags);
+    if (enh?.rangeIncrementMultiplier !== undefined && enh.rangeIncrementMultiplier > 0) {
+      rangeIncrementMultiplier *= enh.rangeIncrementMultiplier;
+    }
+    if (enh?.grantsThrownRangeIncrementFt !== undefined && enh.grantsThrownRangeIncrementFt > 0) {
+      grantedThrownRangeFt = Math.max(grantedThrownRangeFt ?? 0, enh.grantsThrownRangeIncrementFt);
+    }
   }
 
   const baneType = magicalProps?.baneCreatureType;
@@ -360,10 +370,17 @@ export function parseEquippedItem(
   );
   const damageBonus = Math.max(MIN_WEAPON_DAMAGE_BONUS, enhBonus - weaponPenalty);
   const hasReachTag = itemTags.includes('reach_10ft') || itemTags.includes('reach');
+  const rawRangeIncrementFt = weaponStats?.rangeIncrementFt ?? grantedThrownRangeFt;
+  const effectiveRangeIncrementFt =
+    rawRangeIncrementFt !== undefined
+      ? Math.max(5, Math.floor(rawRangeIncrementFt * rangeIncrementMultiplier))
+      : undefined;
+  const isThrown =
+    weaponStats?.weaponCategory === 'thrown' || itemTags.includes('thrown') || grantedThrownRangeFt !== undefined;
   const isRanged =
     itemTags.includes('ranged') ||
     itemTags.includes('weapon_ranged') ||
-    (weaponStats?.rangeIncrementFt !== undefined && weaponStats.rangeIncrementFt > 0);
+    (effectiveRangeIncrementFt !== undefined && effectiveRangeIncrementFt > 0);
 
   return {
     isArmed: true,
@@ -375,6 +392,8 @@ export function parseEquippedItem(
     weaponSize,
     weaponDice: scaledDice,
     weaponDamageType: damageType,
+    ...(effectiveRangeIncrementFt !== undefined ? { rangeIncrementFt: effectiveRangeIncrementFt } : {}),
+    ...(isThrown ? { isThrown: true } : {}),
     baseCritThreatMin,
     critThreatMin,
     critMultiplier,

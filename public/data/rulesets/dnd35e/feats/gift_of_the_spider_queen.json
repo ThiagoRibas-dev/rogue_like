@@ -1,0 +1,42 @@
+{
+  "gift_of_the_spider_queen": {
+    "id": "gift_of_the_spider_queen",
+    "name": "Gift of the Spider Queen",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "As an immediate action, combine your racial drow spell-like abilities (darkness, faerie fire) to create mirror image or conceal yourself (Drow of the Underdark p. 50).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "race_in",
+      "allowedRaces": [
+        "drow"
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat:gift_of_the_spider_queen",
+      "name": "Gift of the Spider Queen",
+      "category": "sp",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "sla:gift_of_the_spider_queen",
+        "maxBase": 1,
+        "refreshCycle": "daily",
+        "poolTags": [
+          "spell_like_ability"
+        ]
+      },
+      "activatedAbilities": [
+        {
+          "abilityId": "spider_queen_mirror",
+          "name": "Spider Queen Mirror Image",
+          "shortLabel": "Spider Mirror",
+          "actionCost": "immediate",
+          "usageLimitPoolId": "sla:gift_of_the_spider_queen",
+          "chargeCost": 1,
+          "spellLikeSpellId": "mirror_image",
+          "spellLikeCasterLevel": 3
+        }
+      ]
+    }
+  }
+}

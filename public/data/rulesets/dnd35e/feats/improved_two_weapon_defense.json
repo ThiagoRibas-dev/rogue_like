@@ -1,0 +1,60 @@
+{
+  "improved_two_weapon_defense": {
+    "id": "improved_two_weapon_defense",
+    "name": "Improved Two-Weapon Defense",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "When wielding two weapons or a double weapon, gain a +2 shield bonus to AC (+4 when fighting defensively or using total defense; Complete Warrior p. 101).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "dex",
+          "minScore": 17
+        },
+        {
+          "type": "has_feat",
+          "featId": "two_weapon_defense"
+        },
+        {
+          "type": "has_feat",
+          "featId": "two_weapon_fighting"
+        },
+        {
+          "type": "min_bab",
+          "minBab": 6
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "itwd_ac",
+        "target": "ac",
+        "value": 2,
+        "type": "shield",
+        "condition": {
+          "selfTagsAll": [
+            "wielding:two_weapons"
+          ]
+        }
+      },
+      {
+        "id": "itwd_ac_def",
+        "target": "ac",
+        "value": 4,
+        "type": "shield",
+        "condition": {
+          "selfTagsAll": [
+            "wielding:two_weapons"
+          ],
+          "selfTagsAny": [
+            "stance:fighting_defensively",
+            "stance:total_defense"
+          ]
+        }
+      }
+    ]
+  }
+}

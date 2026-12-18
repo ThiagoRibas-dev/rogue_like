@@ -1,0 +1,21 @@
+{
+  "great_intelligence": {
+    "id": "great_intelligence",
+    "name": "Great Intelligence",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Your Intelligence score increases by 1 point. Can be taken multiple times; effects stack (ELH p. 57).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "modifiers": [
+      {
+        "id": "great_intelligence_mod",
+        "target": "int",
+        "value": 1,
+        "type": "inherent"
+      }
+    ]
+  }
+}

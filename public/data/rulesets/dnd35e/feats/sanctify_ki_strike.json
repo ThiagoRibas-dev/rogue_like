@@ -1,0 +1,68 @@
+{
+  "sanctify_ki_strike": {
+    "id": "sanctify_ki_strike",
+    "name": "Sanctify Ki Strike",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "Your unarmed strikes count as good-aligned for overcoming DR and deal +1 damage to evil creatures (+1d4 to evil outsiders and evil undead; Book of Exalted Deeds p. 46).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "improved_unarmed_strike"
+        },
+        {
+          "type": "min_ability",
+          "ability": "cha",
+          "minScore": 15
+        }
+      ]
+    },
+    "modifiers": [
+      {
+        "id": "sanctify_ki_strike_evil",
+        "target": "damage",
+        "value": 1,
+        "type": "sacred",
+        "condition": {
+          "effectTagsAny": [
+            "weapon:unarmed_strike"
+          ],
+          "targetTagsAny": [
+            "alignment:evil",
+            "subtype:evil"
+          ]
+        }
+      }
+    ],
+    "weaponStrikeRiders": [
+      {
+        "kind": "aligned_damage",
+        "id": "sanctify_ki_strike_outsider_undead",
+        "alignmentTag": "good",
+        "requiredTargetTagsAny": [
+          "type:undead",
+          "type:outsider"
+        ],
+        "damageDice": "1d4",
+        "damageType": "positive",
+        "weaponCondition": {
+          "effectTagsAny": [
+            "weapon:unarmed_strike"
+          ]
+        }
+      }
+    ],
+    "effectBundle": {
+      "bundleId": "feat:sanctify_ki_strike",
+      "name": "Sanctify Ki Strike",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "bypass:good"
+      ]
+    }
+  }
+}

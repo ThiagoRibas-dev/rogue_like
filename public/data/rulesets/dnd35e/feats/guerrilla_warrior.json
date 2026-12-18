@@ -1,0 +1,24 @@
+{
+  "guerrilla_warrior": {
+    "id": "guerrilla_warrior",
+    "name": "Guerrilla Warrior",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "When wearing light or medium armor, reduce the armor check penalty by 1 (minimum 0); Hide and Move Silently ranks cost 1 skill point (Heroes of Battle p. 97).",
+    "isFighterBonusFeat": false,
+    "modifiers": [
+      {
+        "id": "guerrilla_warrior_acp",
+        "target": "armor_check_penalty_reduction",
+        "value": 1,
+        "type": "untyped",
+        "condition": {
+          "selfTagsAny": [
+            "armor:light",
+            "armor:medium"
+          ]
+        }
+      }
+    ]
+  }
+}
