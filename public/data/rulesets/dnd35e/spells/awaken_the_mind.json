@@ -1,0 +1,88 @@
+{
+  "awaken_the_mind": {
+    "id": "awaken_the_mind",
+    "name": "Awaken the Mind",
+    "sourceOrigin": "non_srd",
+    "description": "Grants an animal-intelligence creature +8 Intelligence and +4 Wisdom and Charisma.",
+    "level": 4,
+    "levelByClass": {
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 hour",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 1000,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "atm_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "awaken_the_mind_bundle",
+          "name": "Awaken the Mind",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "atm_int",
+              "target": "int",
+              "value": 8,
+              "type": "untyped"
+            },
+            {
+              "id": "atm_wis",
+              "target": "wis",
+              "value": 4,
+              "type": "untyped"
+            },
+            {
+              "id": "atm_cha",
+              "target": "cha",
+              "value": 4,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "awaken_the_mind_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "buff"
+    ]
+  }
+}

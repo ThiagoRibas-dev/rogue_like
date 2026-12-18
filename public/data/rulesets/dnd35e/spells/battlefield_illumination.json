@@ -1,0 +1,67 @@
+{
+  "battlefield_illumination": {
+    "id": "battlefield_illumination",
+    "name": "Battlefield Illumination",
+    "sourceOrigin": "non_srd",
+    "description": "Raises illumination within an 80-ft-radius cylinder by one step to bright light.",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 4,
+      "druid": 4,
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "light"
+    ],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "long",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "cylinder",
+    "aoeRadiusFt": 80,
+    "effectUnits": [
+      {
+        "unitId": "battlefield_illumination_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "illumination_zone",
+        "radiusFt": 80,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "illuminationOverride": {
+          "level": "bright",
+          "spellLevel": 4,
+          "descriptors": [
+            "light"
+          ],
+          "yieldsToDescriptors": [
+            "darkness"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "evocation",
+      "light",
+      "spatial_field"
+    ]
+  }
+}

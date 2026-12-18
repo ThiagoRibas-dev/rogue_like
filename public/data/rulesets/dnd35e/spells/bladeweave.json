@@ -1,0 +1,63 @@
+{
+  "bladeweave": {
+    "id": "bladeweave",
+    "name": "Bladeweave",
+    "sourceOrigin": "non_srd",
+    "description": "Hypnotic blade patterns grant a free melee touch daze (Will negates) whenever attacking.",
+    "level": 2,
+    "levelByClass": {
+      "bard": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "illusion",
+    "subschool": "pattern",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bladeweave_overlay",
+        "type": "item_overlay",
+        "targetRole": "caster",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "bladeweave_active",
+        "triggerDescriptor": {
+          "triggerType": "touch_or_hit",
+          "charges": 3,
+          "saveType": "will",
+          "onFailedSaveConditionId": "dazed",
+          "onFailedSaveDurationFormula": "1 round"
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "illusion",
+      "melee",
+      "daze"
+    ]
+  }
+}

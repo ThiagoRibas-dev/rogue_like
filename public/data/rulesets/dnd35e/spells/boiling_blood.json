@@ -1,0 +1,61 @@
+{
+  "boiling_blood": {
+    "id": "boiling_blood",
+    "name": "Boiling Blood",
+    "sourceOrigin": "non_srd",
+    "description": "Target’s blood boils, dealing 2d6 fire damage (1 round + 1/3 CL, max 7 rounds; Fort reduces to 1 round).",
+    "level": 2,
+    "levelByClass": {
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "fire"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 round + 1 round/3 levels",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "partial"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "boiling_blood_dmg",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "2d6",
+        "damageType": "fire",
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "fire",
+      "damage"
+    ]
+  }
+}

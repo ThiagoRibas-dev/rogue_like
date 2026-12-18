@@ -1,0 +1,53 @@
+{
+  "accuracy": {
+    "id": "accuracy",
+    "name": "Accuracy",
+    "sourceOrigin": "non_srd",
+    "description": "Doubles the range increment of touched thrown or projectile weapons.",
+    "level": 1,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:warmage": 1,
+      "tradition:wu_jen": 1
+    },
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "accuracy_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "accuracy_doubled_range"
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "ranged",
+      "item_buff"
+    ]
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "burrow": {
+    "id": "burrow",
+    "name": "Burrow",
+    "sourceOrigin": "non_srd",
+    "description": "Touched creature gains a 30-ft burrow speed through earth and loose rock (20 ft in medium/heavy load).",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 3,
+      "druid": 2,
+      "ranger": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "burrow_speed",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "burrow_bundle",
+          "name": "Burrow",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bur_speed",
+              "target": "speed:burrow",
+              "value": 30,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "burrow_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "movement"
+    ]
+  }
+}

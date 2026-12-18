@@ -1,0 +1,69 @@
+{
+  "arcane_mark": {
+    "id": "arcane_mark",
+    "name": "Arcane Mark",
+    "sourceOrigin": "srd",
+    "description": "Inscribes your personal magical rune (visible or invisible).",
+    "level": 0,
+    "levelByClass": {
+      "sorcerer": 0,
+      "wizard": 0
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:hexblade": 1,
+      "tradition:wu_jen": 0
+    },
+    "school": "universal",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "fixed",
+    "duration": "permanent",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "arcane_mark_tag",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "arcane_mark_bundle",
+          "name": "Arcane Mark",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "arcane_mark_inscribed"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "universal"
+    ]
+  }
+}

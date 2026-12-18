@@ -1,0 +1,66 @@
+{
+  "aspect_of_the_icy_hunter": {
+    "id": "aspect_of_the_icy_hunter",
+    "name": "Aspect of the Icy Hunter",
+    "sourceOrigin": "non_srd",
+    "description": "Takes winter wolf form and grants 20 temporary hit points.",
+    "level": 4,
+    "levelByClass": {
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "subschool": "polymorph",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "icy_hunter_form",
+        "type": "form_overlay",
+        "targetRole": "caster",
+        "overlayMode": "polymorph",
+        "allowedCreatureTypes": [
+          "magical_beast"
+        ],
+        "grantsExAbilities": true,
+        "grantsSuAbilities": false,
+        "freeActionFormShift": false
+      },
+      {
+        "unitId": "icy_hunter_thp",
+        "type": "healing",
+        "targetRole": "caster",
+        "dice": "20",
+        "isTemporaryHp": true,
+        "invertsForUndead": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "polymorph",
+      "temp_hp"
+    ]
+  }
+}

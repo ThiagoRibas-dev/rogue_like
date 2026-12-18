@@ -1,0 +1,50 @@
+{
+  "bless_weapon_swift": {
+    "id": "bless_weapon_swift",
+    "name": "Bless Weapon, Swift",
+    "sourceOrigin": "non_srd",
+    "description": "Swiftly makes a weapon good-aligned (+1 to bypass DR vs evil) and auto-confirms crits against evil for 1 round.",
+    "level": 1,
+    "levelByClass": {
+      "paladin": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "touch",
+    "duration": "1 round",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bless_weapon_swift_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "bypass:good"
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "good",
+      "weapon_buff"
+    ]
+  }
+}

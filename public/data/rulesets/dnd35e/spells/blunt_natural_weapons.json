@@ -1,0 +1,87 @@
+{
+  "blunt_natural_weapons": {
+    "id": "blunt_natural_weapons",
+    "name": "Blunt Natural Weapons",
+    "sourceOrigin": "non_srd",
+    "description": "Reduces target’s natural weapon damage dice by 1 step per 5 CL (Fort negates).",
+    "level": 3,
+    "levelByClass": {
+      "assassin": 3,
+      "bard": 3,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "blunt_natural_weapons_debuff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "statScalingRules": {
+          "natural_damage_size_step": {
+            "baseValue": 0,
+            "perCL": -1,
+            "clStepInterval": 5,
+            "startAboveCL": 0,
+            "minCap": -4,
+            "maxCap": -1
+          }
+        },
+        "effectBundle": {
+          "bundleId": "blunt_natural_weapons_bundle",
+          "name": "Blunt Natural Weapons",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bnw_step",
+              "target": "natural_damage_size_step",
+              "value": -1,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "blunt_natural_weapons_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "debuff"
+    ]
+  }
+}

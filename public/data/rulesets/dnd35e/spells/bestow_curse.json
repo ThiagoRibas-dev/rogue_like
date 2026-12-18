@@ -1,0 +1,92 @@
+{
+  "bestow_curse": {
+    "id": "bestow_curse",
+    "name": "Bestow Curse",
+    "sourceOrigin": "srd",
+    "description": "Bestows a permanent curse imposing -4 on attack rolls, saves, ability checks, and skill checks.",
+    "level": 3,
+    "levelByClass": {
+      "blackguard": 3,
+      "cleric": 3,
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "permanent",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bestow_curse_penalty",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "bestow_curse_bundle",
+          "name": "Bestow Curse",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "curse_atk",
+              "target": "attack",
+              "value": -4,
+              "type": "untyped"
+            },
+            {
+              "id": "curse_save",
+              "target": "saves",
+              "value": -4,
+              "type": "untyped"
+            },
+            {
+              "id": "curse_skill",
+              "target": "skill_all",
+              "value": -4,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "bestow_curse_active",
+            "curse:undispellable"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "necromancy",
+      "curse",
+      "debuff"
+    ]
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "aspect_of_the_deity_lesser": {
+    "id": "aspect_of_the_deity_lesser",
+    "name": "Aspect of the Deity, Lesser",
+    "sourceOrigin": "non_srd",
+    "description": "Grants +4 enhancement to Charisma and acid, cold, and electricity resistance 10.",
+    "level": 4,
+    "levelByClass": {
+      "paladin": 4,
+      "cleric": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "aotd_lesser_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "aspect_of_the_deity_lesser_bundle",
+          "name": "Lesser Aspect of the Deity",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "aotdl_cha",
+              "target": "cha",
+              "value": 4,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "aspect_of_the_deity_lesser_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {
+            "acid": 10,
+            "cold": 10,
+            "electricity": 10
+          },
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "good",
+      "buff"
+    ]
+  }
+}

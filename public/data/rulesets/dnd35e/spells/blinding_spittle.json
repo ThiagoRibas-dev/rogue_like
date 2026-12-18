@@ -1,0 +1,48 @@
+{
+  "blinding_spittle": {
+    "id": "blinding_spittle",
+    "name": "Blinding Spittle",
+    "sourceOrigin": "non_srd",
+    "description": "Ranged touch (-4 penalty) blinds one sighted creature until washed.",
+    "level": 2,
+    "levelByClass": {
+      "druid": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "blinding_spittle_cond",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "blinded",
+        "duration": "10 minutes"
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "blind",
+      "ranged_touch"
+    ]
+  }
+}

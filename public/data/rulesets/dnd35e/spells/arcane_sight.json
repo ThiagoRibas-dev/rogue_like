@@ -1,0 +1,76 @@
+{
+  "arcane_sight": {
+    "id": "arcane_sight",
+    "name": "Arcane Sight",
+    "sourceOrigin": "srd",
+    "description": "Allows you to see magical auras within 120 ft and identify spellcasting capacity.",
+    "level": 3,
+    "levelByClass": {
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:hexblade": 3
+    },
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "arcane_sight_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "arcane_sight_bundle",
+          "name": "Arcane Sight",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "priority": 10,
+              "id": "as_det",
+              "ruleKey": "detect_magic_active",
+              "value": true
+            }
+          ],
+          "grantedTags": [
+            "arcane_sight_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divination",
+      "detection"
+    ]
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "bonerattle": {
+    "id": "bonerattle",
+    "name": "Bonerattle",
+    "sourceOrigin": "non_srd",
+    "description": "Resonating sonic blast shakes bones, dealing 1d4 sonic damage per CL (max 5d4, Fort half).",
+    "level": 1,
+    "levelByClass": {
+      "bard": 1,
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "sonic"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "half"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bonerattle_dmg",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "1d4",
+        "damageType": "sonic",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 5
+        },
+        "condition": {
+          "targetTagsNone": [
+            "type:ooze",
+            "type:elemental",
+            "type:plant",
+            "subtype:incorporeal"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "evocation",
+      "sonic",
+      "damage"
+    ]
+  }
+}

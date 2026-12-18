@@ -1,0 +1,55 @@
+{
+  "blade_thirst": {
+    "id": "blade_thirst",
+    "name": "Blade Thirst",
+    "sourceOrigin": "non_srd",
+    "description": "Imbues a slashing weapon with blue flames, granting a +3 enhancement bonus.",
+    "level": 3,
+    "levelByClass": {
+      "ranger": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "touch",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "blade_thirst_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "enhancementScaling": {
+          "baseValue": 3,
+          "perCL": 0,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 3,
+          "maxCap": 3
+        },
+        "emitsTargetItemTag": "blade_thirst_active"
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "weapon_buff"
+    ]
+  }
+}

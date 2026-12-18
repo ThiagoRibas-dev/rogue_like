@@ -1,0 +1,85 @@
+{
+  "armor_lock": {
+    "id": "armor_lock",
+    "name": "Armor Lock",
+    "sourceOrigin": "non_srd",
+    "description": "Stiffens target armor, slowing speed to 10 ft and denying Dexterity bonus to AC.",
+    "level": 1,
+    "levelByClass": {
+      "bard": 1,
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:hexblade": 1
+    },
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "armor_lock_flat",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "flat_footed",
+        "duration": "1 round/level"
+      },
+      {
+        "unitId": "armor_lock_slow",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "armor_lock_bundle",
+          "name": "Armor Lock",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "al_spd",
+              "target": "speed",
+              "value": -20,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "armor_lock_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "debuff"
+    ]
+  }
+}

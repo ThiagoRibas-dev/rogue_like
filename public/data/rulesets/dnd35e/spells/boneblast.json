@@ -1,0 +1,60 @@
+{
+  "boneblast": {
+    "id": "boneblast",
+    "name": "Boneblast",
+    "sourceOrigin": "non_srd",
+    "description": "Snaps a bone in the touched creature, dealing 1d3 Constitution damage (Fort half).",
+    "level": 2,
+    "levelByClass": {
+      "blackguard": 1,
+      "cleric": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [
+      "evil"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "half"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "boneblast_con",
+        "type": "ability_harm",
+        "targetRole": "primary_target",
+        "ability": "con",
+        "harmKind": "damage",
+        "dice": "1d3",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "half"
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "necromancy",
+      "evil",
+      "ability_damage"
+    ]
+  }
+}

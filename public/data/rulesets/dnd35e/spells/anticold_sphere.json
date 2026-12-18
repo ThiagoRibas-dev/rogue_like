@@ -1,0 +1,87 @@
+{
+  "anticold_sphere": {
+    "id": "anticold_sphere",
+    "name": "Anticold Sphere",
+    "sourceOrigin": "non_srd",
+    "description": "10-ft emanation grants immunity to cold and hedges out cold creatures.",
+    "level": 5,
+    "levelByClass": {
+      "druid": 5,
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "anticold_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "field_anticold_sphere",
+        "radiusFt": 10,
+        "anchorToCaster": true,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [
+          "subtype:cold"
+        ]
+      },
+      {
+        "unitId": "anticold_ward",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "anticold_sphere_bundle",
+          "name": "Anticold Sphere",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "anticold_sphere_active",
+            "immune:cold"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [
+            "cold"
+          ],
+          "vulnerabilities": [],
+          "energyResistances": {
+            "cold": 999
+          },
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "abjuration",
+      "cold",
+      "ward"
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "acid_orb_lesser": {
+    "id": "acid_orb_lesser",
+    "name": "Acid Orb, Lesser",
+    "sourceOrigin": "non_srd",
+    "description": "Fires an orb of acid for 1d8 acid damage (+1d8 per 2 CL beyond 1st, max 5d8).",
+    "level": 1,
+    "levelByClass": {
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:warmage": 1
+    },
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [
+      "acid"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "acid_orb_lesser_dmg",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "1d8",
+        "damageType": "acid",
+        "diceCountScaling": {
+          "baseValue": 1,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 1,
+          "maxCap": 5
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "acid",
+      "ranged_touch"
+    ]
+  }
+}

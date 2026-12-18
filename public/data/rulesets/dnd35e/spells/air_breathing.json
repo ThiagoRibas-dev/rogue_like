@@ -1,0 +1,74 @@
+{
+  "air_breathing": {
+    "id": "air_breathing",
+    "name": "Air Breathing",
+    "sourceOrigin": "non_srd",
+    "description": "Allows aquatic creatures touched to breathe air freely for 2 hours/level.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3,
+      "druid": 3,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "air"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "2 hours/level",
+    "components": {
+      "verbal": false,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "air_breathing_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "air_breathing_bundle",
+          "name": "Air Breathing",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "air_breathing_active",
+            "breath:air"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "air"
+    ]
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "big_sky": {
+    "id": "big_sky",
+    "name": "Big Sky",
+    "sourceOrigin": "non_srd",
+    "description": "30-ft aura gives allies +2 morale attack and +4 vs fear while causing foes to flee (frightened).",
+    "level": 5,
+    "levelByClass": {
+      "druid": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "fear",
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally",
+        "enemy"
+      ]
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "big_sky_allies",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "validTargetCategories": [
+          "self",
+          "ally"
+        ],
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "harmless"
+        },
+        "effectBundle": {
+          "bundleId": "big_sky_boon_bundle",
+          "name": "Big Sky",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bs_atk",
+              "target": "attack",
+              "value": 2,
+              "type": "morale"
+            },
+            {
+              "id": "bs_fear_save",
+              "target": "saves",
+              "value": 4,
+              "type": "morale",
+              "condition": {
+                "effectTagsAny": [
+                  "descriptor:fear",
+                  "fear"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "big_sky_boon_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "big_sky_enemies",
+        "type": "condition",
+        "targetRole": "secondary_enemy",
+        "validTargetCategories": [
+          "enemy"
+        ],
+        "conditionId": "frightened",
+        "duration": "1 round/level",
+        "eachRoundSaveRetry": true,
+        "savingThrow": {
+          "saveType": "will",
+          "effect": "negates"
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "enchantment",
+      "fear",
+      "aura"
+    ]
+  }
+}

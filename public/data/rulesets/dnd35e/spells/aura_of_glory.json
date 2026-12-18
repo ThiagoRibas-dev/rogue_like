@@ -1,0 +1,59 @@
+{
+  "aura_of_glory": {
+    "id": "aura_of_glory",
+    "name": "Aura of Glory",
+    "sourceOrigin": "non_srd",
+    "description": "Removes all fear effects from allies within 10 ft.",
+    "level": 2,
+    "levelByClass": {
+      "paladin": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "personal",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "aura_glory_cure",
+        "type": "condition",
+        "targetRole": "secondary_ally",
+        "conditionId": "none",
+        "curesConditions": [
+          "shaken",
+          "frightened",
+          "panicked",
+          "cowering"
+        ]
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "fear_removal"
+    ]
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "attune_form": {
+    "id": "attune_form",
+    "name": "Attune Form",
+    "sourceOrigin": "non_srd",
+    "description": "Attunes touched creatures to current plane, negating harmful planar traits.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3,
+      "druid": 3,
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "2 hours/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "attune_form_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "attune_form_bundle",
+          "name": "Attune Form",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "attune_form_active",
+            "planar_attuned"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "planar"
+    ]
+  }
+}

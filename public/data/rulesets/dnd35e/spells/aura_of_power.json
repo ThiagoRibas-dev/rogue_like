@@ -1,0 +1,90 @@
+{
+  "aura_of_power": {
+    "id": "aura_of_power",
+    "name": "Aura of Power",
+    "sourceOrigin": "non_srd",
+    "description": "Grants +4 natural armor, +2 damage on natural attacks, and +2 supernatural ability DCs.",
+    "level": 6,
+    "levelByClass": {
+      "cleric": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "aura_power_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "aura_of_power_bundle",
+          "name": "Aura of Power",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "aop_na",
+              "target": "natural_armor",
+              "value": 4,
+              "type": "untyped"
+            },
+            {
+              "id": "aop_dmg",
+              "target": "strike_damage",
+              "value": 2,
+              "type": "untyped",
+              "condition": {
+                "effectTagsAny": [
+                  "natural_weapon"
+                ]
+              }
+            },
+            {
+              "id": "aop_dc",
+              "target": "special_ability_save_dc",
+              "value": 2,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "aura_of_power_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "buff"
+    ]
+  }
+}

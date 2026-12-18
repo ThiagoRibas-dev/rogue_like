@@ -1,0 +1,112 @@
+{
+  "antidragon_aura_greater": {
+    "id": "antidragon_aura_greater",
+    "name": "Antidragon Aura, Greater",
+    "sourceOrigin": "non_srd",
+    "description": "20-ft burst grants +4 deflection AC, +4 resistance saves, SR 25 vs dragons, and 1d6 Str retaliation.",
+    "level": 8,
+    "levelByClass": {
+      "cleric": 8
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "focusCostGp": 500,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "antidragon_greater_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "antidragon_aura_greater_bundle",
+          "name": "Antidragon Aura, Greater",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "adag_ac",
+              "target": "ac",
+              "value": 4,
+              "type": "deflection"
+            },
+            {
+              "id": "adag_saves",
+              "target": "saves",
+              "value": 4,
+              "type": "resistance"
+            },
+            {
+              "id": "adag_sr",
+              "target": "spell_resistance",
+              "value": 25,
+              "type": "untyped",
+              "condition": {
+                "selfTagsAny": [
+                  "type:dragon",
+                  "subtype:dragonblood"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "antidragon_aura_greater_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [
+            "mind_affecting"
+          ],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "antidragon_greater_ret",
+        "type": "retaliation_rider",
+        "targetRole": "secondary_ally",
+        "triggerCondition": "melee_adjacent",
+        "dice": "1d6",
+        "damageType": "untyped",
+        "bypassesDr": true
+      }
+    ],
+    "tags": [
+      "divine",
+      "abjuration",
+      "ward",
+      "aura"
+    ]
+  }
+}

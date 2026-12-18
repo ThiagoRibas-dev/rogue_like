@@ -1,0 +1,125 @@
+{
+  "crown_of_clarity": {
+    "id": "crown_of_clarity",
+    "name": "Crown of Clarity",
+    "sourceOrigin": "non_srd",
+    "description": "Grants +2 competence on Listen and Spot checks; can discharge as immediate action for +8.",
+    "level": 2,
+    "levelByClass": {
+      "druid": 3,
+      "ranger": 2,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "crown_of_clarity_passive",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "crown_of_clarity_bundle",
+          "name": "Crown of Clarity",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "coc_listen",
+              "target": "skill:listen",
+              "value": 2,
+              "type": "competence"
+            },
+            {
+              "id": "coc_spot",
+              "target": "skill:spot",
+              "value": 2,
+              "type": "competence"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "crown_of_clarity_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "crown_of_clarity_discharge",
+        "type": "discharge_buff",
+        "targetRole": "primary_target",
+        "triggerWindows": [
+          "on_skill_check"
+        ],
+        "durationRoundsAfterDischarge": 1,
+        "actionCost": "immediate",
+        "effectBundle": {
+          "bundleId": "crown_of_clarity_surge_bundle",
+          "name": "Crown of Clarity Surge",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "cocs_listen",
+              "target": "skill:listen",
+              "value": 8,
+              "type": "competence"
+            },
+            {
+              "id": "cocs_spot",
+              "target": "skill:spot",
+              "value": 8,
+              "type": "competence"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "crown_of_clarity_surge_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "divination",
+      "senses"
+    ]
+  }
+}

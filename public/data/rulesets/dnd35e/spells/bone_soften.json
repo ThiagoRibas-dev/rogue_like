@@ -1,0 +1,94 @@
+{
+  "bone_soften": {
+    "id": "bone_soften",
+    "name": "Bone Soften",
+    "sourceOrigin": "non_srd",
+    "description": "Grants DR 5/- vs bludgeoning and +20 Escape Artist, but inflicts -4 Str and Con (min 1).",
+    "level": 2,
+    "levelByClass": {
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bone_soften_bundle",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "bone_soften_bundle",
+          "name": "Bone Soften",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bs_str",
+              "target": "str",
+              "value": -4,
+              "type": "circumstance"
+            },
+            {
+              "id": "bs_con",
+              "target": "con",
+              "value": -4,
+              "type": "circumstance"
+            },
+            {
+              "id": "bs_esc",
+              "target": "skill:escape_artist",
+              "value": 20,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "bone_soften_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "damageReduction": {
+            "amount": 5,
+            "bypassTags": [
+              "slashing",
+              "piercing"
+            ]
+          }
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "debuff"
+    ]
+  }
+}

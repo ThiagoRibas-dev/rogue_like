@@ -1,0 +1,62 @@
+{
+  "blazing_star": {
+    "id": "blazing_star",
+    "name": "Blazing Star",
+    "sourceOrigin": "non_srd",
+    "description": "40-ft-radius flash blinds creatures in the area for 1d4 minutes (Reflex negates).",
+    "level": 3,
+    "levelByClass": {
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "light"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 40,
+    "effectUnits": [
+      {
+        "unitId": "blazing_star_blind",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "blinded",
+        "duration": "1d4 minutes"
+      }
+    ],
+    "tags": [
+      "arcane",
+      "evocation",
+      "light",
+      "blind"
+    ]
+  }
+}

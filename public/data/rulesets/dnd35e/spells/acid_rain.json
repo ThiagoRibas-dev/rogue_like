@@ -1,0 +1,70 @@
+{
+  "acid_rain": {
+    "id": "acid_rain",
+    "name": "Acid Rain",
+    "sourceOrigin": "non_srd",
+    "description": "Acid downpour deals 7d6 acid damage and leaves slick muddy terrain for 1 round/level.",
+    "level": 5,
+    "levelByClass": {
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [
+      "acid"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 10,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "cylinder",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "acid_rain_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "7d6",
+        "damageType": "acid"
+      },
+      {
+        "unitId": "acid_rain_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "field_acid_rain_slick",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "movementCostMultiplier": 2,
+        "slipperyBalanceDc": 10,
+        "triggerSlipOnTurnStart": true,
+        "suppressedTags": []
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "acid",
+      "area"
+    ]
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "dimension_shuffle": {
+    "id": "dimension_shuffle",
+    "name": "Dimension Shuffle",
+    "sourceOrigin": "non_srd",
+    "description": "Teleports up to 1 creature/level within 30 ft of another spot up to 30 ft away (Will negates unwilling).",
+    "level": 5,
+    "levelByClass": {
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "teleportation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30,
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0,
+        "minCap": 1
+      },
+      "validTargetCategories": [
+        "ally",
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "dimension_shuffle_transit",
+        "type": "planar_transit",
+        "targetRole": "primary_target",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 30,
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "teleportation"
+    ]
+  }
+}

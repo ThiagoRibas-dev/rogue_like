@@ -1,0 +1,71 @@
+{
+  "accelerated_movement": {
+    "id": "accelerated_movement",
+    "name": "Accelerated Movement",
+    "sourceOrigin": "non_srd",
+    "description": "Move at normal speed while using Balance, Climb, Hide, Move Silently, or Tumble without penalty.",
+    "level": 1,
+    "levelByClass": {
+      "bard": 1,
+      "ranger": 1,
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": false,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "accel_move_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "accelerated_movement_bundle",
+          "name": "Accelerated Movement",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "accelerated_movement_active",
+            "ignore_stealth_move_penalty"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "mobility"
+    ]
+  }
+}

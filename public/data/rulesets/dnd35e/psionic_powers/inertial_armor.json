@@ -1,0 +1,41 @@
+{
+  "inertial_armor": {
+    "id": "inertial_armor",
+    "name": "Inertial Armor",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 1,
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "force"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "inertial_armor_ac",
+        "target": "ac",
+        "value": 4,
+        "type": "armor",
+        "effectTags": [
+          "descriptor:force",
+          "force"
+        ]
+      }
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "modifierValuePerStep": 1,
+      "summaryText": "+1 armor bonus to AC per 2 additional PP."
+    },
+    "description": "Surrounds you with a tangible field of force granting a +4 armor bonus to AC for 1 hr/level (+1 per 2 additional PP), effective against incorporeal touch attacks."
+  }
+}

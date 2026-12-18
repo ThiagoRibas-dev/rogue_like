@@ -1,0 +1,69 @@
+{
+  "caustic_bile": {
+    "id": "caustic_bile",
+    "name": "Caustic Bile",
+    "sourceOrigin": "non_srd",
+    "description": "5-ft-radius eruption of greenish acid deals 1d6 acid/level (max 10d6, Reflex half).",
+    "level": 4,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "domain_ref:hunger": 4
+    },
+    "school": "evocation",
+    "descriptors": [
+      "acid"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "half"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 5,
+    "effectUnits": [
+      {
+        "unitId": "caustic_bile_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "1d6",
+        "damageType": "acid",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 10
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "acid",
+      "aoe"
+    ]
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "blood_blister": {
+    "id": "blood_blister",
+    "name": "Blood Blister",
+    "sourceOrigin": "non_srd",
+    "description": "Painful facial blisters inflict -1 Will and -4 to Charisma-based skill checks (Fort negates).",
+    "level": 1,
+    "levelByClass": {
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "blood_blister_debuff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "blood_blister_bundle",
+          "name": "Blood Blister",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bb_will",
+              "target": "will",
+              "value": -1,
+              "type": "untyped"
+            },
+            {
+              "id": "bb_bluff",
+              "target": "skill:bluff",
+              "value": -4,
+              "type": "circumstance"
+            },
+            {
+              "id": "bb_dip",
+              "target": "skill:diplomacy",
+              "value": -4,
+              "type": "circumstance"
+            },
+            {
+              "id": "bb_intimidate",
+              "target": "skill:intimidate",
+              "value": -4,
+              "type": "circumstance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "blood_blister_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "debuff"
+    ]
+  }
+}

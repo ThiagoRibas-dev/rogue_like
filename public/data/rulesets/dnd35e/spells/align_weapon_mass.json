@@ -1,0 +1,55 @@
+{
+  "align_weapon_mass": {
+    "id": "align_weapon_mass",
+    "name": "Align Weapon, Mass",
+    "sourceOrigin": "non_srd",
+    "description": "Makes multiple weapons bypass alignment-based damage reduction.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30,
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "align_weapon_mass_ov",
+        "type": "item_overlay",
+        "targetRole": "secondary_ally",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "weapon:aligned"
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "weapon_buff"
+    ]
+  }
+}

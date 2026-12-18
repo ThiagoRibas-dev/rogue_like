@@ -1,0 +1,35 @@
+{
+  "precognition_offensive": {
+    "id": "precognition_offensive",
+    "name": "Precognition, Offensive",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 1,
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "wis",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 10,
+    "modifiers": [
+      {
+        "id": "precog_off_atk",
+        "target": "attack",
+        "value": 1,
+        "type": "insight"
+      }
+    ],
+    "augmentation": {
+      "ppPerStep": 3,
+      "modifierValuePerStep": 1,
+      "summaryText": "+1 insight bonus on attack rolls per 3 additional PP (swift action with +6 PP)."
+    },
+    "description": "Grants a +1 insight bonus on your attack rolls for 1 min/level (+1 per 3 additional PP)."
+  }
+}

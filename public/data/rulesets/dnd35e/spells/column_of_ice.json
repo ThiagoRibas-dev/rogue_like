@@ -1,0 +1,76 @@
+{
+  "column_of_ice": {
+    "id": "column_of_ice",
+    "name": "Column of Ice",
+    "sourceOrigin": "non_srd",
+    "description": "10-ft-radius column of ice rises from ground, creating a slippery surface and slamming targets for 4d6 bludgeoning.",
+    "level": 4,
+    "levelByClass": {
+      "druid": 4,
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "permanent",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "cylinder",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "column_of_ice_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "ice_column",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "slipperyBalanceDc": 10
+      },
+      {
+        "unitId": "column_of_ice_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "4d6",
+        "damageType": "bludgeoning"
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "conjuration",
+      "cold",
+      "spatial_field"
+    ]
+  }
+}

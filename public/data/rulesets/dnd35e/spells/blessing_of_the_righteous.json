@@ -1,0 +1,86 @@
+{
+  "blessing_of_the_righteous": {
+    "id": "blessing_of_the_righteous",
+    "name": "Blessing of the Righteous",
+    "sourceOrigin": "non_srd",
+    "description": "Allies within 40 ft deal +1d6 holy damage and gain good-aligned attacks.",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 4,
+      "paladin": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 40,
+    "effectUnits": [
+      {
+        "unitId": "botr_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "blessing_of_the_righteous_bundle",
+          "name": "Blessing of the Righteous",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "botr_dmg",
+              "target": "damage",
+              "value": 3,
+              "type": "sacred"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "bypass:good",
+            "bonus_damage:1d6:positive"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "good",
+      "aura"
+    ]
+  }
+}

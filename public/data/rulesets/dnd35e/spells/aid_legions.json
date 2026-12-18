@@ -1,0 +1,110 @@
+{
+  "aid_legions": {
+    "id": "aid_legions",
+    "name": "Aid, Legion's",
+    "sourceOrigin": "non_srd",
+    "description": "Allies in a 20-ft burst gain +1 morale attack/fear saves and 1d8+CL temp HP (max +20).",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "none",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "aid_legions_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "aid_legions_bundle",
+          "name": "Legion's Aid",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "aid_leg_atk",
+              "target": "attack",
+              "value": 1,
+              "type": "morale"
+            },
+            {
+              "id": "aid_leg_fear",
+              "target": "saves",
+              "value": 1,
+              "type": "morale",
+              "condition": {
+                "effectTagsAny": [
+                  "fear",
+                  "descriptor:fear"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "aid_legions_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "aid_legions_thp",
+        "type": "healing",
+        "targetRole": "secondary_ally",
+        "dice": "1d8",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "maxCap": 20
+        },
+        "isTemporaryHp": true,
+        "invertsForUndead": false
+      }
+    ],
+    "tags": [
+      "divine",
+      "enchantment",
+      "morale_buff",
+      "temp_hp"
+    ]
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "battlemagic_perception": {
+    "id": "battlemagic_perception",
+    "name": "Battlemagic Perception",
+    "sourceOrigin": "non_srd",
+    "description": "Grants +5 competence to Spellcraft and senses enemy spellcasting within 100 ft for counterspelling.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "battlemagic_perception_skill",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "battlemagic_perception_bundle",
+          "name": "Battlemagic Perception",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bmp_spellcraft",
+              "target": "skill:spellcraft",
+              "value": 5,
+              "type": "competence"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "battlemagic_perception_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "battlemagic_perception_counter",
+        "type": "discharge_buff",
+        "targetRole": "caster",
+        "triggerWindows": [
+          "on_enemy_spell_cast"
+        ],
+        "durationRoundsAfterDischarge": 1,
+        "actionCost": "free",
+        "effectBundle": {
+          "bundleId": "battlemagic_counter_ready_bundle",
+          "name": "Battlemagic Counter",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "counterspell_free_action_ready"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "divination",
+      "counterspell"
+    ]
+  }
+}

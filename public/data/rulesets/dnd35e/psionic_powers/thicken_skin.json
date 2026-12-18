@@ -1,0 +1,35 @@
+{
+  "thicken_skin": {
+    "id": "thicken_skin",
+    "name": "Thicken Skin",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "con",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [
+      {
+        "id": "thicken_skin_na",
+        "target": "natural_armor",
+        "value": 1,
+        "type": "natural_armor_enhancement"
+      }
+    ],
+    "augmentation": {
+      "ppPerStep": 3,
+      "modifierValuePerStep": 1,
+      "summaryText": "+1 enhancement bonus to natural armor/AC per 3 additional PP (swift action with +6 PP)."
+    },
+    "description": "Thickens skin or natural armor, granting a +1 enhancement bonus to AC for 10 min/level (+1 per 3 additional PP)."
+  }
+}

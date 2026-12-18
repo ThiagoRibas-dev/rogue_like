@@ -1,0 +1,102 @@
+{
+  "bo_of_water": {
+    "id": "bo_of_water",
+    "name": "Bo of Water",
+    "sourceOrigin": "non_srd",
+    "description": "Conjures a 6-ft magical +1 water quarterstaff dealing 1d8 + 1 per 2 CL damage (max +10).",
+    "level": 2,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:shugenja": 2
+    },
+    "school": "evocation",
+    "descriptors": [
+      "water"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bo_of_water_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "statScalingRules": {
+          "strike_damage": {
+            "baseValue": 0,
+            "perCL": 1,
+            "clStepInterval": 2,
+            "startAboveCL": 0,
+            "minCap": 1,
+            "maxCap": 10
+          }
+        },
+        "effectBundle": {
+          "bundleId": "bo_of_water_bundle",
+          "name": "Bo of Water",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bow_atk",
+              "target": "strike_attack",
+              "value": 1,
+              "type": "enhancement",
+              "condition": {
+                "effectTagsAny": [
+                  "weapon:melee"
+                ]
+              }
+            },
+            {
+              "id": "bow_dmg",
+              "target": "strike_damage",
+              "value": 1,
+              "type": "enhancement",
+              "condition": {
+                "effectTagsAny": [
+                  "weapon:melee"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "bypass:magic"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "water",
+      "weapon"
+    ]
+  }
+}

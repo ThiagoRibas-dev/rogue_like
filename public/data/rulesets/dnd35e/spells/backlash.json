@@ -1,0 +1,108 @@
+{
+  "backlash": {
+    "id": "backlash",
+    "name": "Backlash",
+    "sourceOrigin": "non_srd",
+    "description": "Protects a 40-ft spread of ground against defiling magic, dealing 1d6+1 per 2 CL (max 5d6+5) damage.",
+    "level": 1,
+    "levelByClass": {
+      "druid": 1,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 day/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "half"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 40,
+    "effectUnits": [
+      {
+        "unitId": "backlash_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "field_backlash",
+        "radiusFt": 40,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [
+          "spellcasting:surge"
+        ],
+        "auraEffectBundle": {
+          "bundleId": "backlash_aura_bundle",
+          "name": "Backlash Field",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "backlash_conc",
+              "target": "skill:concentration",
+              "value": -2,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "backlash_field_affected"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "backlash_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "1d6",
+        "damageType": "untyped",
+        "diceCountScaling": {
+          "baseValue": 1,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 2,
+          "maxCap": 5
+        },
+        "flatBonusScaling": {
+          "baseValue": 1,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 2,
+          "maxCap": 5
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "abjuration",
+      "ward"
+    ]
+  }
+}

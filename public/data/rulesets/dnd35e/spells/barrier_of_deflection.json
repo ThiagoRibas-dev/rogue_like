@@ -1,0 +1,86 @@
+{
+  "barrier_of_deflection": {
+    "id": "barrier_of_deflection",
+    "name": "Barrier of Deflection",
+    "sourceOrigin": "non_srd",
+    "description": "Invisible force shield grants +4 deflection AC and 1d6 force backlash to melee attackers.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "force"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "barrier_of_deflection_ac",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "barrier_of_deflection_bundle",
+          "name": "Barrier of Deflection",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bod_ac",
+              "target": "ac",
+              "value": 4,
+              "type": "deflection"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "barrier_of_deflection_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "barrier_of_deflection_retaliation",
+        "type": "retaliation_rider",
+        "targetRole": "primary_target",
+        "triggerCondition": "melee_or_spell_adjacent",
+        "dice": "1d6",
+        "damageType": "force",
+        "bypassesDr": true,
+        "maxUsesPerRound": 3
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "evocation",
+      "force",
+      "defense"
+    ]
+  }
+}

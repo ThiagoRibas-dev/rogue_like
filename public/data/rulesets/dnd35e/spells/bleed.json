@@ -1,0 +1,94 @@
+{
+  "bleed": {
+    "id": "bleed",
+    "name": "Bleed",
+    "sourceOrigin": "non_srd",
+    "description": "Thins a living creature’s blood so piercing/slashing hits inflict +1 Con damage.",
+    "level": 5,
+    "levelByClass": {
+      "blackguard": 4,
+      "cleric": 5,
+      "druid": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bleed_debuff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct",
+            "type:plant",
+            "type:ooze"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "bleed_bundle",
+          "name": "Bleed",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "bleed_active",
+            "wound:bleed_con_1"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "bleed_con_harm",
+        "type": "ability_harm",
+        "targetRole": "primary_target",
+        "ability": "con",
+        "dice": "1d1",
+        "harmKind": "damage",
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct",
+            "type:plant",
+            "type:ooze"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "necromancy",
+      "debuff"
+    ]
+  }
+}

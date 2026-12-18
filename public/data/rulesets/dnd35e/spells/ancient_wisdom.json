@@ -1,0 +1,77 @@
+{
+  "ancient_wisdom": {
+    "id": "ancient_wisdom",
+    "name": "Ancient Wisdom",
+    "sourceOrigin": "non_srd",
+    "description": "Lawful good creature touched gains DR 5/evil for 1 round/level.",
+    "level": 2,
+    "levelByClass": {
+      "paladin": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "ancient_wisdom_dr",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "ancient_wisdom_bundle",
+          "name": "Ancient Wisdom",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "ancient_wisdom_active",
+            "dr:5/evil"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "damageReduction": {
+            "amount": 5,
+            "bypassTags": [
+              "magic"
+            ]
+          }
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "abjuration",
+      "good",
+      "dr"
+    ]
+  }
+}

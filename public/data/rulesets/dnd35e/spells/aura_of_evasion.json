@@ -1,0 +1,88 @@
+{
+  "aura_of_evasion": {
+    "id": "aura_of_evasion",
+    "name": "Aura of Evasion",
+    "sourceOrigin": "non_srd",
+    "description": "10-ft emanation grants evasion (or +4 Reflex bonus if already possessed) against breath weapons.",
+    "level": 5,
+    "levelByClass": {
+      "cleric": 5,
+      "sorcerer": 6,
+      "wizard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 500,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "aura_evasion_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "aura_of_evasion_bundle",
+          "name": "Aura of Evasion",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "aoe_breath_ref",
+              "target": "ref",
+              "value": 4,
+              "type": "untyped",
+              "condition": {
+                "effectTagsAny": [
+                  "breath_weapon"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "aura_of_evasion_active",
+            "evasion:breath_weapons"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "abjuration",
+      "aura",
+      "defense"
+    ]
+  }
+}

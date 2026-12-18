@@ -1,0 +1,86 @@
+{
+  "bulls_strength_mass": {
+    "id": "bulls_strength_mass",
+    "name": "Bull's Strength, Mass",
+    "sourceOrigin": "srd",
+    "description": "Grants multiple subjects a +4 enhancement bonus to Strength for 1 min/level.",
+    "level": 6,
+    "levelByClass": {
+      "cleric": 6,
+      "druid": 6,
+      "sorcerer": 6,
+      "wizard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30,
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "bulls_mass_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "bulls_strength_mass_bundle",
+          "name": "Bull's Strength, Mass",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bsm_str",
+              "target": "str",
+              "value": 4,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "bulls_strength_mass_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "buff"
+    ]
+  }
+}

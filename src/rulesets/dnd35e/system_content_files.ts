@@ -1,6 +1,7 @@
 import type { RulesetSystemFileDescriptor } from '../../types/ruleset.types.ts';
 import { FEAT_IDS } from './system_content_feat_ids.ts';
 import { ITEM_IDS } from './system_content_item_ids.ts';
+import { PSIONIC_POWER_IDS } from './system_content_psionic_ids.ts';
 import { SPELL_IDS } from './system_content_spell_ids.ts';
 
 const CLASS_IDS: ReadonlyArray<string> = [
@@ -142,32 +143,6 @@ const TEMPLATE_IDS: ReadonlyArray<string> = [
   'vampire',
   'ghost',
   'wyrm_of_war'
-];
-
-const PSIONIC_POWER_IDS: ReadonlyArray<string> = [
-  'astral_seed',
-  'aversion',
-  'bend_reality',
-  'body_adjustment',
-  'brain_lock',
-  'contingency_psionic',
-  'defensive_precognition',
-  'dream_travel',
-  'empty_mind',
-  'energy_current',
-  'force_screen',
-  'fusion',
-  'genesis',
-  'incarnate',
-  'intellect_fortress',
-  'microcosm',
-  'mind_thrust',
-  'psionic_blast',
-  'psionic_dominate',
-  'psionic_teleport',
-  'psychic_crush',
-  'reality_revision',
-  'tower_of_iron_will'
 ];
 
 const CREATURE_TYPE_IDS: ReadonlyArray<string> = [

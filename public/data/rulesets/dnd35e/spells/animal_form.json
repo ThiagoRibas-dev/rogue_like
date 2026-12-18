@@ -1,0 +1,64 @@
+{
+  "animal_form": {
+    "id": "animal_form",
+    "name": "Animal Form",
+    "sourceOrigin": "non_srd",
+    "description": "Transforms you into a natural animal up to your HD.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 4,
+      "druid": 3,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "subschool": "polymorph",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "animal_form_poly",
+        "type": "form_overlay",
+        "targetRole": "caster",
+        "overlayMode": "polymorph",
+        "allowedCreatureTypes": [
+          "animal"
+        ],
+        "maxHitDiceScaling": {
+          "baseValue": 0,
+          "perCL": 1
+        },
+        "grantsExAbilities": false,
+        "grantsSuAbilities": false,
+        "freeActionFormShift": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "polymorph"
+    ]
+  }
+}

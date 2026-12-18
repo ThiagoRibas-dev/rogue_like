@@ -1,0 +1,44 @@
+{
+  "conceal_thoughts": {
+    "id": "conceal_thoughts",
+    "name": "Conceal Thoughts",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 1,
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [
+      {
+        "id": "conceal_bluff",
+        "target": "skill:bluff",
+        "value": 10,
+        "type": "circumstance"
+      },
+      {
+        "id": "conceal_mind_read_save",
+        "target": "saves",
+        "value": 4,
+        "type": "untyped",
+        "condition": {
+          "effectTagsAny": [
+            "school:divination",
+            "mind_affecting"
+          ]
+        }
+      }
+    ],
+    "description": "Shields a willing subject’s thoughts for 1 hr/level, granting +10 circumstance bonus on Bluff and +4 save bonus against mind-reading."
+  }
+}

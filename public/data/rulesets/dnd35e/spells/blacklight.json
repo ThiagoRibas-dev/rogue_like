@@ -1,0 +1,71 @@
+{
+  "blacklight": {
+    "id": "blacklight",
+    "name": "Blacklight",
+    "sourceOrigin": "non_srd",
+    "description": "Creates a 20-ft-radius emanation of impenetrable total darkness that only you can see through.",
+    "level": 3,
+    "levelByClass": {
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "domain_ref:darkness": 3
+    },
+    "school": "evocation",
+    "descriptors": [
+      "darkness"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "blacklight_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "darkness_zone",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "blocksLoS": true,
+        "blocksLoE": false,
+        "illuminationOverride": {
+          "level": "darkness",
+          "spellLevel": 3,
+          "descriptors": [
+            "darkness"
+          ],
+          "yieldsToDescriptors": [
+            "light"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "evocation",
+      "darkness",
+      "spatial_field"
+    ]
+  }
+}

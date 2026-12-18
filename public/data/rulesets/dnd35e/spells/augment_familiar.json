@@ -1,0 +1,101 @@
+{
+  "augment_familiar": {
+    "id": "augment_familiar",
+    "name": "Augment Familiar",
+    "sourceOrigin": "non_srd",
+    "description": "Familiar gains +4 enhancement to Str, Dex, Con, DR 5/magic, and +2 resistance to saves.",
+    "level": 2,
+    "levelByClass": {
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:hexblade": 1
+    },
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "augment_fam_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "augment_familiar_bundle",
+          "name": "Augment Familiar",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "af_str",
+              "target": "str",
+              "value": 4,
+              "type": "enhancement"
+            },
+            {
+              "id": "af_dex",
+              "target": "dex",
+              "value": 4,
+              "type": "enhancement"
+            },
+            {
+              "id": "af_con",
+              "target": "con",
+              "value": 4,
+              "type": "enhancement"
+            },
+            {
+              "id": "af_saves",
+              "target": "saves",
+              "value": 2,
+              "type": "resistance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "augment_familiar_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "damageReduction": {
+            "amount": 5,
+            "bypassTags": [
+              "magic"
+            ]
+          }
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "buff"
+    ]
+  }
+}

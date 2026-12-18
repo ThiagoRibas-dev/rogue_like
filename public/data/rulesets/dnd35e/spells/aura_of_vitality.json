@@ -1,0 +1,94 @@
+{
+  "aura_of_vitality": {
+    "id": "aura_of_vitality",
+    "name": "Aura of Vitality",
+    "sourceOrigin": "non_srd",
+    "description": "Subjects gain a +4 morale bonus to Strength, Dexterity, and Constitution.",
+    "level": 7,
+    "levelByClass": {
+      "druid": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30,
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "aov_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "aura_of_vitality_bundle",
+          "name": "Aura of Vitality",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "aov_str",
+              "target": "str",
+              "value": 4,
+              "type": "morale"
+            },
+            {
+              "id": "aov_dex",
+              "target": "dex",
+              "value": 4,
+              "type": "morale"
+            },
+            {
+              "id": "aov_con",
+              "target": "con",
+              "value": 4,
+              "type": "morale"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "aura_of_vitality_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "morale_buff"
+    ]
+  }
+}

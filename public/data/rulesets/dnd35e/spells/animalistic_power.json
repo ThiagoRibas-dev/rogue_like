@@ -1,0 +1,93 @@
+{
+  "animalistic_power": {
+    "id": "animalistic_power",
+    "name": "Animalistic Power",
+    "sourceOrigin": "non_srd",
+    "description": "Subject gains a +2 enhancement bonus to Strength, Dexterity, and Constitution.",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "druid": 2,
+      "ranger": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:duskblade": 2
+    },
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "ap_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "animalistic_power_bundle",
+          "name": "Animalistic Power",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "ap_str",
+              "target": "str",
+              "value": 2,
+              "type": "enhancement"
+            },
+            {
+              "id": "ap_dex",
+              "target": "dex",
+              "value": 2,
+              "type": "enhancement"
+            },
+            {
+              "id": "ap_con",
+              "target": "con",
+              "value": 2,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "animalistic_power_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "buff"
+    ]
+  }
+}

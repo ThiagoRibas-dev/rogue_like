@@ -1,0 +1,71 @@
+{
+  "daze_monster": {
+    "id": "daze_monster",
+    "name": "Daze Monster",
+    "sourceOrigin": "srd",
+    "description": "Living creature of 6 HD or less loses its next action unless it makes a Will save.",
+    "level": 2,
+    "levelByClass": {
+      "bard": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 round",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "single_creature",
+      "maxTargetHitDice": 6,
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "daze_monster_cond",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "dazed",
+        "duration": "1 round",
+        "maxTargetHitDice": 6,
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "enchantment",
+      "daze"
+    ]
+  }
+}

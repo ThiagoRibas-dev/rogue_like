@@ -1,0 +1,80 @@
+{
+  "divine_agility": {
+    "id": "divine_agility",
+    "name": "Divine Agility",
+    "sourceOrigin": "non_srd",
+    "description": "Grants a living creature touched a +10 enhancement bonus to Dexterity.",
+    "level": 5,
+    "levelByClass": {
+      "cleric": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "divine_agility_dex",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "divine_agility_bundle",
+          "name": "Divine Agility",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "da_dex",
+              "target": "dex",
+              "value": 10,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "divine_agility_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "ability_buff"
+    ]
+  }
+}

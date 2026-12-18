@@ -1,0 +1,94 @@
+{
+  "condemnation": {
+    "id": "condemnation",
+    "name": "Condemnation",
+    "sourceOrigin": "non_srd",
+    "description": "Targeted outsider is stunned for 1 round and has its Spell Resistance reduced by 10 (Will negates).",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 5,
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "condemnation_stun",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "stunned",
+        "duration": "1 round",
+        "condition": {
+          "targetTagsAny": [
+            "type:outsider"
+          ]
+        }
+      },
+      {
+        "unitId": "condemnation_sr_drop",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "condition": {
+          "targetTagsAny": [
+            "type:outsider"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "condemnation_bundle",
+          "name": "Condemnation",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "cond_sr",
+              "target": "spell_resistance",
+              "value": -10,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "condemnation_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "abjuration",
+      "anti_outsider"
+    ]
+  }
+}

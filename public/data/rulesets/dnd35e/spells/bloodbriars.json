@@ -1,0 +1,78 @@
+{
+  "bloodbriars": {
+    "id": "bloodbriars",
+    "name": "Bloodbriars",
+    "sourceOrigin": "non_srd",
+    "description": "Invisible mystical briars snare one creature, dealing 1d8 damage whenever it moves.",
+    "level": 4,
+    "levelByClass": {
+      "druid": 4,
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bloodbriars_snare",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "1d8",
+        "damageType": "slashing"
+      },
+      {
+        "unitId": "bloodbriars_tag",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "bloodbriars_bundle",
+          "name": "Bloodbriars",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "bloodbriars_active",
+            "hazard:movement_thorns"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "evocation",
+      "debuff"
+    ]
+  }
+}

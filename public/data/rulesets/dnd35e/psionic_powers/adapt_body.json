@@ -1,0 +1,30 @@
+{
+  "adapt_body": {
+    "id": "adapt_body",
+    "name": "Adapt Body",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 5,
+    "basePpCost": 9,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "con",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 600,
+    "modifiers": [],
+    "description": "Your body automatically adapts to hostile underwater, extreme heat/cold, or airless environments and halves continuous environmental energy damage (1 hr/level).",
+    "halvesIncomingMagicOrPsionicDamage": true,
+    "grantedTags": [
+      "adapt_body_active",
+      "environmental:adapted",
+      "breath:water",
+      "breath:vacuum"
+    ]
+  }
+}

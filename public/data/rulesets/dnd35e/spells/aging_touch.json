@@ -1,0 +1,72 @@
+{
+  "aging_touch": {
+    "id": "aging_touch",
+    "name": "Aging Touch",
+    "sourceOrigin": "non_srd",
+    "description": "Living creature touched takes 1 Str, Dex, and Con damage and ages one category.",
+    "level": 3,
+    "levelByClass": {
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "aging_str",
+        "type": "ability_harm",
+        "targetRole": "primary_target",
+        "ability": "str",
+        "harmKind": "damage",
+        "dice": "1",
+        "minimumScore": 1
+      },
+      {
+        "unitId": "aging_dex",
+        "type": "ability_harm",
+        "targetRole": "primary_target",
+        "ability": "dex",
+        "harmKind": "damage",
+        "dice": "1",
+        "minimumScore": 1
+      },
+      {
+        "unitId": "aging_con",
+        "type": "ability_harm",
+        "targetRole": "primary_target",
+        "ability": "con",
+        "harmKind": "damage",
+        "dice": "1",
+        "minimumScore": 1
+      }
+    ],
+    "tags": [
+      "arcane",
+      "necromancy",
+      "ability_damage"
+    ]
+  }
+}

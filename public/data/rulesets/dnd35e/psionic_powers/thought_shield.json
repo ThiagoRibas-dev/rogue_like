@@ -1,0 +1,40 @@
+{
+  "thought_shield": {
+    "id": "thought_shield",
+    "name": "Thought Shield",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 2,
+    "basePpCost": 3,
+    "manifestingTime": "immediate",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "cha",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "grantedPrFormulaBase": 13,
+    "modifiers": [],
+    "augmentation": {
+      "ppPerStep": 1,
+      "durationRoundsPerStep": 1,
+      "grantedPrPerStep": 1,
+      "summaryText": "+1 round duration and +1 Power Resistance per additional PP."
+    },
+    "immediateReaction": {
+      "triggerWindows": [
+        "on_incoming_psionic_or_spell"
+      ],
+      "grantedPrBase": 13,
+      "durationRounds": 1,
+      "floatingText": "THOUGHT SHIELD!"
+    },
+    "description": "Fortifies your mind as an immediate action, granting Power Resistance 13 (+1 duration and +1 PR per additional PP) against mind-affecting powers."
+  }
+}

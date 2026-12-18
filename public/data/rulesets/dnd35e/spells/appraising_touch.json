@@ -1,0 +1,75 @@
+{
+  "appraising_touch": {
+    "id": "appraising_touch",
+    "name": "Appraising Touch",
+    "sourceOrigin": "non_srd",
+    "description": "Grants a +10 insight bonus on Appraise checks for 1 hour/level.",
+    "level": 1,
+    "levelByClass": {
+      "bard": 1,
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "appraising_touch_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "appraising_touch_bundle",
+          "name": "Appraising Touch",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "app_touch_bonus",
+              "target": "skill:appraise",
+              "value": 10,
+              "type": "insight"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "appraising_touch_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divination",
+      "skill_buff"
+    ]
+  }
+}

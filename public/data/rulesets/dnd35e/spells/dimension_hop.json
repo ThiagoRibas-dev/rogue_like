@@ -1,0 +1,56 @@
+{
+  "dimension_hop": {
+    "id": "dimension_hop",
+    "name": "Dimension Hop",
+    "sourceOrigin": "non_srd",
+    "description": "Instantly teleports touched creature 5 ft per 2 caster levels to an unoccupied space.",
+    "level": 2,
+    "levelByClass": {
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:duskblade": 2
+    },
+    "school": "conjuration",
+    "subschool": "teleportation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "dimension_hop_transit",
+        "type": "planar_transit",
+        "targetRole": "primary_target",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 30,
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "teleportation"
+    ]
+  }
+}

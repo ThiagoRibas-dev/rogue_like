@@ -1,0 +1,80 @@
+{
+  "apparition": {
+    "id": "apparition",
+    "name": "Apparition",
+    "sourceOrigin": "non_srd",
+    "description": "Subject takes on a terrifying visage that renders foes who see it shaken.",
+    "level": 2,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:wu_jen": 2
+    },
+    "school": "illusion",
+    "subschool": "phantasm",
+    "descriptors": [
+      "fear",
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "touch",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "apparition_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "apparition_bundle",
+          "name": "Apparition",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "apparition_visage",
+            "aura:fear_shaken"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "apparition_shaken",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "shaken",
+        "curesConditions": []
+      }
+    ],
+    "tags": [
+      "arcane",
+      "illusion",
+      "fear",
+      "mind_affecting"
+    ]
+  }
+}

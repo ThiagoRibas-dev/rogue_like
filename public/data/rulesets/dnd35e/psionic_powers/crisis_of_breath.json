@@ -1,0 +1,32 @@
+{
+  "crisis_of_breath": {
+    "id": "crisis_of_breath",
+    "name": "Crisis of Breath",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "subdiscipline": "compulsion",
+    "level": 3,
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "appliesStatusId": "disabled",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [],
+    "augmentation": {
+      "ppPerStep": 2,
+      "saveDcBonusPerStep": 1,
+      "summaryText": "+1 save DC per 2 additional PP and expands eligible breathing creature types."
+    },
+    "description": "Compels the target to purge its air and disrupts breathing for 1 round/level unless it spends actions gasping (Will negates)."
+  }
+}

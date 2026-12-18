@@ -1,0 +1,65 @@
+{
+  "acid_storm": {
+    "id": "acid_storm",
+    "name": "Acid Storm",
+    "sourceOrigin": "non_srd",
+    "description": "Acid shower in a 20-ft cylinder deals 1d6/CL (max 15d6) acid damage.",
+    "level": 6,
+    "levelByClass": {
+      "sorcerer": 6,
+      "wizard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [
+      "acid"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 10,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "half"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "cylinder",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "acid_storm_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "1d6",
+        "damageType": "acid",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "maxCap": 15
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "acid",
+      "area"
+    ]
+  }
+}

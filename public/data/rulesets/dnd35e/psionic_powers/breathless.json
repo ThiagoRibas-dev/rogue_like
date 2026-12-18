@@ -1,0 +1,28 @@
+{
+  "breathless": {
+    "id": "breathless",
+    "name": "Breathless",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 3,
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": true,
+    "scalingAbility": "con",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [],
+    "description": "Alters your body so you no longer need to breathe and cannot be harmed by inhaled substances for 10 min/level.",
+    "grantedTags": [
+      "breathless_active",
+      "immunity:suffocation",
+      "immunity:inhaled_poison"
+    ]
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "anvil_of_the_kami": {
+    "id": "anvil_of_the_kami",
+    "name": "Anvil of the Kami",
+    "sourceOrigin": "non_srd",
+    "description": "Substitutes for any spell of 5th level or lower when crafting a magic item.",
+    "level": 3,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:shugenja": 3
+    },
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_hour",
+    "range": "personal",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "anvil_kami_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "anvil_of_the_kami_bundle",
+          "name": "Anvil of the Kami",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "crafting:spell_substitute_5"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "crafting"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "breath_of_the_black_dragon": {
+    "id": "breath_of_the_black_dragon",
+    "name": "Breath of the Black Dragon",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 6,
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "cone",
+    "areaRadiusFt": 25,
+    "targetScope": "area_enemies",
+    "descriptors": [
+      "acid"
+    ],
+    "saveType": "ref",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "con",
+    "damageType": "acid",
+    "baseDamageDiceCount": 11,
+    "damageDieSides": 6,
+    "baseDurationRounds": 1,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 1,
+      "summaryText": "+1d6 acid damage per additional PP."
+    },
+    "description": "Breathes a cone of vitriolic acid dealing 11d6 acid damage (+1d6 per additional PP), Reflex half."
+  }
+}

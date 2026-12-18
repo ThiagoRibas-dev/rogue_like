@@ -1,0 +1,53 @@
+{
+  "baleful_transposition": {
+    "id": "baleful_transposition",
+    "name": "Baleful Transposition",
+    "sourceOrigin": "non_srd",
+    "description": "Instantly swaps the positions of two creatures (Will negates).",
+    "level": 2,
+    "levelByClass": {
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "teleportation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "baleful_trans_swap",
+        "type": "swap_positions",
+        "targetRole": "primary_target",
+        "requireWillingAlly": false,
+        "provokesAoO": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "teleportation"
+    ]
+  }
+}

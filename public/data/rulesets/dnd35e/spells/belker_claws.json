@@ -1,0 +1,61 @@
+{
+  "belker_claws": {
+    "id": "belker_claws",
+    "name": "Belker Claws",
+    "sourceOrigin": "non_srd",
+    "description": "Smoky claws tear a living target from inside for 3d4 slashing damage per round (1 round/3 CL, max 4 rounds).",
+    "level": 2,
+    "levelByClass": {
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "air"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 round/3 levels",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "half"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "belker_claws_dmg",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "3d4",
+        "damageType": "slashing",
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "air",
+      "melee_touch"
+    ]
+  }
+}

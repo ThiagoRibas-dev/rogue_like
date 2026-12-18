@@ -1,0 +1,56 @@
+{
+  "arcane_lock_improved": {
+    "id": "arcane_lock_improved",
+    "name": "Arcane Lock, Improved",
+    "sourceOrigin": "non_srd",
+    "description": "Magically locks a portal while attuning up to 1 ally/CL who may pass freely.",
+    "level": 3,
+    "levelByClass": {
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "touch",
+    "duration": "permanent",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "arcane_lock_imp_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "field_arcane_lock_improved",
+        "radiusFt": 5,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [
+          "portal:open",
+          "knock:standard"
+        ],
+        "movementCostMultiplier": 4
+      }
+    ],
+    "tags": [
+      "arcane",
+      "abjuration",
+      "lock"
+    ]
+  }
+}

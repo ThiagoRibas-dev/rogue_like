@@ -1,0 +1,30 @@
+{
+  "chameleon": {
+    "id": "chameleon",
+    "name": "Chameleon",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "basePpCost": 1,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 100,
+    "modifiers": [
+      {
+        "id": "chameleon_hide",
+        "target": "skill:hide",
+        "value": 10,
+        "type": "enhancement"
+      }
+    ],
+    "description": "Skin and gear blend with surroundings, granting a +10 enhancement bonus on Hide checks for 10 min/level."
+  }
+}

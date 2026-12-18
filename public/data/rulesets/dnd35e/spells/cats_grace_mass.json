@@ -1,0 +1,95 @@
+{
+  "cats_grace_mass": {
+    "id": "cats_grace_mass",
+    "name": "Cat's Grace, Mass",
+    "sourceOrigin": "srd",
+    "description": "Grants 1 creature/level within 30 ft a +4 enhancement bonus to Dexterity.",
+    "level": 6,
+    "levelByClass": {
+      "bard": 6,
+      "druid": 6,
+      "sorcerer": 6,
+      "wizard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30,
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 1,
+        "startAboveCL": 0,
+        "minCap": 1
+      },
+      "validTargetCategories": [
+        "self",
+        "ally",
+        "creature"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "cats_grace_mass_dex",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "cats_grace_mass_bundle",
+          "name": "Cat's Grace, Mass",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "cgm_dex",
+              "target": "dex",
+              "value": 4,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "cats_grace_mass_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "ability_buff",
+      "mass"
+    ]
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "calders_starry_sky": {
+    "id": "calders_starry_sky",
+    "name": "Calder's Starry Sky",
+    "sourceOrigin": "non_srd",
+    "description": "Projects true star positions overhead, granting +5 circumstance bonus to Survival navigation checks.",
+    "level": 1,
+    "levelByClass": {
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "10_minutes",
+    "range": "close",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 5,
+    "effectUnits": [
+      {
+        "unitId": "calders_starry_sky_nav",
+        "type": "stat_bundle",
+        "targetRole": "area_occupant",
+        "effectBundle": {
+          "bundleId": "calders_starry_sky_bundle",
+          "name": "Calder's Starry Sky",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "css_surv",
+              "target": "skill:survival",
+              "value": 5,
+              "type": "circumstance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "calders_starry_sky_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divination",
+      "navigation"
+    ]
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "arcane_spellsurge": {
+    "id": "arcane_spellsurge",
+    "name": "Arcane Spellsurge",
+    "sourceOrigin": "non_srd",
+    "description": "Reduces casting times of standard-action arcane spells to swift actions for 1 round/level.",
+    "level": 7,
+    "levelByClass": {
+      "sorcerer": 7,
+      "wizard": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:wu_jen": 7
+    },
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "arcane_spellsurge_quicken",
+        "type": "quicken_cast_grant",
+        "targetRole": "caster",
+        "maxSpellLevelScaling": {
+          "baseValue": 9,
+          "perCL": 0
+        }
+      },
+      {
+        "unitId": "arcane_spellsurge_tag",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "arcane_spellsurge_bundle",
+          "name": "Arcane Spellsurge",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "arcane_spellsurge_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "action_economy"
+    ]
+  }
+}

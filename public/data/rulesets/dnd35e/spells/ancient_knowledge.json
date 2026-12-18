@@ -1,0 +1,99 @@
+{
+  "ancient_knowledge": {
+    "id": "ancient_knowledge",
+    "name": "Ancient Knowledge",
+    "sourceOrigin": "non_srd",
+    "description": "Discharges as an immediate action for a +5 insight bonus on a Knowledge check.",
+    "level": 1,
+    "levelByClass": {
+      "bard": 1,
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_minute",
+    "range": "personal",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "focusCostGp": 100,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "ancient_knowledge_discharge",
+        "type": "discharge_buff",
+        "targetRole": "caster",
+        "triggerWindows": [
+          "on_skill_check"
+        ],
+        "durationRoundsAfterDischarge": 0,
+        "actionCost": "immediate",
+        "effectBundle": {
+          "bundleId": "ancient_knowledge_bundle",
+          "name": "Ancient Knowledge",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "ak_ka",
+              "target": "skill:knowledge_arcana",
+              "value": 5,
+              "type": "insight"
+            },
+            {
+              "id": "ak_kh",
+              "target": "skill:knowledge_history",
+              "value": 5,
+              "type": "insight"
+            },
+            {
+              "id": "ak_kn",
+              "target": "skill:knowledge_nature",
+              "value": 5,
+              "type": "insight"
+            },
+            {
+              "id": "ak_kr",
+              "target": "skill:knowledge_religion",
+              "value": 5,
+              "type": "insight"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "ancient_knowledge_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divination",
+      "discharge_buff"
+    ]
+  }
+}

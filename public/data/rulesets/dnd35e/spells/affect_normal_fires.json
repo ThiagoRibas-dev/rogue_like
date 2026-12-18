@@ -1,0 +1,60 @@
+{
+  "affect_normal_fires": {
+    "id": "affect_normal_fires",
+    "name": "Affect Normal Fires",
+    "sourceOrigin": "non_srd",
+    "description": "Controls brightness and spread of nonmagical fires in a 10-ft radius.",
+    "level": 1,
+    "levelByClass": {
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "spread",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "affect_fires_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "field_affect_normal_fires",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [],
+        "illuminationOverride": {
+          "level": "bright",
+          "spellLevel": 1,
+          "descriptors": [],
+          "yieldsToDescriptors": [
+            "darkness"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "light"
+    ]
+  }
+}

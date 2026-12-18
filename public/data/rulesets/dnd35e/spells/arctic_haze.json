@@ -1,0 +1,72 @@
+{
+  "arctic_haze": {
+    "id": "arctic_haze",
+    "name": "Arctic Haze",
+    "sourceOrigin": "non_srd",
+    "description": "30-ft fog of ice shards obscures sight and deals 4 cold/slashing damage per round.",
+    "level": 3,
+    "levelByClass": {
+      "druid": 3,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "half"
+    },
+    "targeting": {
+      "mode": "area"
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "arctic_haze_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "field_arctic_haze",
+        "radiusFt": 30,
+        "anchorToCaster": false,
+        "blocksLoS": true,
+        "blocksLoE": false,
+        "suppressedTags": []
+      },
+      {
+        "unitId": "arctic_haze_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "4",
+        "damageType": "cold"
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "conjuration",
+      "cold",
+      "concealment"
+    ]
+  }
+}

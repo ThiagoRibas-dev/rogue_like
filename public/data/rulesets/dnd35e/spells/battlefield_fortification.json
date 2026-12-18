@@ -1,0 +1,55 @@
+{
+  "battlefield_fortification": {
+    "id": "battlefield_fortification",
+    "name": "Battlefield Fortification",
+    "sourceOrigin": "non_srd",
+    "description": "Reshapes earthen ground into a shallow defensive trench or berm.",
+    "level": 4,
+    "levelByClass": {
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "earth"
+    ],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "line",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "battlefield_fortification_sculpt",
+        "type": "terrain_sculpt",
+        "targetRole": "caster",
+        "sculptMode": "shape",
+        "requiredSourceTags": [
+          "terrain"
+        ],
+        "targetTileId": "stone_floor",
+        "radiusTiles": 1
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "earth",
+      "terrain"
+    ]
+  }
+}

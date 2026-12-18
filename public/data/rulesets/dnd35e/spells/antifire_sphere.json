@@ -1,0 +1,86 @@
+{
+  "antifire_sphere": {
+    "id": "antifire_sphere",
+    "name": "Antifire Sphere",
+    "sourceOrigin": "non_srd",
+    "description": "10-ft emanation around touched creature grants immunity to fire damage and hedges out fire creatures.",
+    "level": 5,
+    "levelByClass": {
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "antifire_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "field_antifire_sphere",
+        "radiusFt": 10,
+        "anchorToCaster": true,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [
+          "subtype:fire"
+        ]
+      },
+      {
+        "unitId": "antifire_ward",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "antifire_sphere_bundle",
+          "name": "Antifire Sphere",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "antifire_sphere_active",
+            "immune:fire"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [
+            "fire"
+          ],
+          "vulnerabilities": [],
+          "energyResistances": {
+            "fire": 999
+          },
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "abjuration",
+      "ward"
+    ]
+  }
+}

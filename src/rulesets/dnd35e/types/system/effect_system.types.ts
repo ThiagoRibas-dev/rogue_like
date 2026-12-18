@@ -1200,6 +1200,7 @@ export const DnD35PlanarTransitDescriptorSchema = z.object({
   transitKind: z.enum([
     'short_range_teleport',
     'long_range_teleport',
+    'swap_positions',
     'ethereal_jaunt',
     'blink',
     'astral_projection',
@@ -1214,7 +1215,9 @@ export const DnD35PlanarTransitDescriptorSchema = z.object({
   durationHours: z.number().positive().optional(),
   createSilverCord: z.boolean().default(false),
   gestationDays: z.number().int().nonnegative().default(0),
-  linkedWillingMaxTargets: z.number().int().nonnegative().default(0)
+  linkedWillingMaxTargets: z.number().int().nonnegative().default(0),
+  requireWillingAlly: z.boolean().optional(),
+  provokesAoO: z.boolean().optional()
 });
 export type DnD35PlanarTransitDescriptor = z.infer<typeof DnD35PlanarTransitDescriptorSchema>;
 

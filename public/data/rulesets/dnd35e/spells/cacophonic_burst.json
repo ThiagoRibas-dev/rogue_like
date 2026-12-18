@@ -1,0 +1,71 @@
+{
+  "cacophonic_burst": {
+    "id": "cacophonic_burst",
+    "name": "Cacophonic Burst",
+    "sourceOrigin": "non_srd",
+    "description": "20-ft-radius burst of discordant noise deals 1d6 sonic/CL (max 15d6, Reflex half).",
+    "level": 5,
+    "levelByClass": {
+      "bard": 5,
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "sonic"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "half"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "cacophonic_burst_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "1d6",
+        "damageType": "sonic",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 15
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "evocation",
+      "sonic",
+      "aoe"
+    ]
+  }
+}

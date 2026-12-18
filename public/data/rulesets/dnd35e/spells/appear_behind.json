@@ -1,0 +1,51 @@
+{
+  "appear_behind": {
+    "id": "appear_behind",
+    "name": "Appear Behind",
+    "sourceOrigin": "non_srd",
+    "description": "Instantly teleports you directly behind an opponent within 25 ft.",
+    "level": 3,
+    "levelByClass": {
+      "bard": 3,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "subschool": "teleportation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "appear_behind_transit",
+        "type": "planar_transit",
+        "targetRole": "caster",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 25,
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "teleportation"
+    ]
+  }
+}

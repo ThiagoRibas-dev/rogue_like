@@ -1,0 +1,54 @@
+{
+  "create_bad_corpse_dust": {
+    "id": "create_bad_corpse_dust",
+    "name": "Create Bad-Corpse Dust",
+    "sourceOrigin": "non_srd",
+    "description": "Creates a permanent line barrier that blocks corporeal undead from crossing.",
+    "level": 6,
+    "levelByClass": {
+      "cleric": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "1_hour",
+    "range": "personal",
+    "duration": "permanent",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "wall",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "bad_corpse_dust_barrier",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "anti_undead_barrier",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [
+          "type:undead"
+        ]
+      }
+    ],
+    "tags": [
+      "divine",
+      "necromancy",
+      "anti_undead",
+      "barrier"
+    ]
+  }
+}

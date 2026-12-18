@@ -1,0 +1,51 @@
+{
+  "armor_piercing_missile": {
+    "id": "armor_piercing_missile",
+    "name": "Armor Piercing Missile",
+    "sourceOrigin": "non_srd",
+    "description": "Enchanted projectiles resolve as ranged touch attacks, ignoring armor and natural armor.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "apm_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "weapon:armor_piercing_touch"
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "enchantment",
+      "ranged",
+      "item_buff"
+    ]
+  }
+}

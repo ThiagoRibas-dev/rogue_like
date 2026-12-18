@@ -1,0 +1,82 @@
+{
+  "arcane_sight_greater": {
+    "id": "arcane_sight_greater",
+    "name": "Arcane Sight, Greater",
+    "sourceOrigin": "srd",
+    "description": "Automatically identifies all active spells and magical effects on creatures and objects in sight.",
+    "level": 7,
+    "levelByClass": {
+      "sorcerer": 7,
+      "wizard": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "arcane_sight_greater_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "arcane_sight_greater_bundle",
+          "name": "Arcane Sight, Greater",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "priority": 10,
+              "id": "asg_detect",
+              "ruleKey": "detect_magic_active",
+              "value": true
+            },
+            {
+              "priority": 10,
+              "id": "asg_see_inv",
+              "ruleKey": "negate_invisibility_concealment",
+              "value": true
+            }
+          ],
+          "grantedTags": [
+            "arcane_sight_greater_active",
+            "senses:detect_magic",
+            "senses:see_invisibility"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divination",
+      "detection"
+    ]
+  }
+}

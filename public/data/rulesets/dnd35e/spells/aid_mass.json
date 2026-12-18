@@ -1,0 +1,106 @@
+{
+  "aid_mass": {
+    "id": "aid_mass",
+    "name": "Aid, Mass",
+    "sourceOrigin": "non_srd",
+    "description": "Grants allies +1 morale attack and saves vs fear plus 1d8+CL temporary HP (max 1d8+15).",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "aid_mass_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "aid_mass_bundle",
+          "name": "Mass Aid",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "am_atk",
+              "target": "attack",
+              "value": 1,
+              "type": "morale"
+            },
+            {
+              "id": "am_fear",
+              "target": "saves",
+              "value": 1,
+              "type": "morale",
+              "condition": {
+                "effectTagsAny": [
+                  "fear",
+                  "descriptor:fear"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "aid_mass_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "aid_mass_thp",
+        "type": "healing",
+        "targetRole": "secondary_ally",
+        "dice": "1d8",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "maxCap": 15
+        },
+        "isTemporaryHp": true,
+        "invertsForUndead": false
+      }
+    ],
+    "tags": [
+      "divine",
+      "enchantment",
+      "morale_buff",
+      "temp_hp"
+    ]
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "call_of_honor": {
+    "id": "call_of_honor",
+    "name": "Call of Honor",
+    "sourceOrigin": "non_srd",
+    "description": "Grants hobgoblins within a 30-ft spread +2 morale bonus to attack and damage rolls.",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "area",
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 2,
+        "clStepInterval": 1,
+        "startAboveCL": 0,
+        "minCap": 2
+      },
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "call_of_honor_buff",
+        "type": "stat_bundle",
+        "targetRole": "area_occupant",
+        "condition": {
+          "targetTagsAny": [
+            "race:hobgoblin",
+            "subtype:goblinoid"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "call_of_honor_bundle",
+          "name": "Call of Honor",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "coh_atk",
+              "target": "attack",
+              "value": 2,
+              "type": "morale"
+            },
+            {
+              "id": "coh_dmg",
+              "target": "damage",
+              "value": 2,
+              "type": "morale"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "call_of_honor_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "morale"
+    ]
+  }
+}

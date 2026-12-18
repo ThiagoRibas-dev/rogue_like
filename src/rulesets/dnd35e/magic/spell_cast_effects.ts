@@ -6,10 +6,9 @@
 import { CONSOLE_EFFECT_TAG } from '../../../constants/protocol_keys.constants.ts';
 import { addComponent, getComponent, queryEntities, removeComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
-import { getEntitiesAtPosition } from '../../../core/ecs/ecs_spatial.ts';
-import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { addFloatingText } from '../../../systems/damage.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
+import { isHostile } from '../../../utils/faction.ts';
 import { applyStatusEffect } from '../../../systems/status-effect.system.ts';
 import { getEffectiveWorldClockConfig } from '../../../systems/world_clock.system.ts';
 import {
@@ -31,7 +30,6 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState, SubTargetRef } from '../../../types/game-state.types.ts';
 import { assertNever } from '../../../utils/assert.ts';
-import { isHostile } from '../../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import {
   buildBypassTag,
@@ -62,17 +60,21 @@ import { applyAbilityScoreLoss, computeEffectiveAbilityScore, evaluateAbilityCol
 import {
   ALL_ABILITY_IDS,
   type AbilityScoresRecord,
+  type DamageReductionRule,
   type DnD35ConditionId,
-  type StatModifier
+  type StatModifier,
+  type TemporaryDamageReductionEntry
 } from '../types/dnd35e.types.ts';
 import { applyNegativeLevelsToActor } from '../progression/ledger_level_drain.ts';
 import type {
+  DnD35EffectBundle,
   DnD35MetamagicDescriptor,
   DnD35RaceDefinition,
   DnD35SystemContent
 } from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition, DnD35SpellEffectUnit } from '../types/system/spell_system.types.ts';
 import { evaluateMetamagicDamage, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
+import { executePositionSwap } from './planar_transit_resolver.ts';
 import { applyMagicPsionicDamageMitigation } from './resistance_resolver.ts';
 import { applySpecialSpellUnit } from './spell_cast_units.ts';
 import { initializeSpellTurningPool } from './spell_turning.ts';
@@ -193,42 +195,54 @@ export interface ApplySpellEffectsContext {
   readonly sourcePathOverride?: string | undefined;
 }
 
-function canFootprintOccupySwapDestination(
-  state: GameState,
-  anchorX: number,
-  anchorY: number,
-  width: number,
-  height: number,
-  z: number,
-  ignoredIds: ReadonlySet<EntityId>
-): boolean {
-  const safeW = Math.max(1, width);
-  const safeH = Math.max(1, height);
-  for (let dy = 0; dy < safeH; dy++) {
-    for (let dx = 0; dx < safeW; dx++) {
-      const tx = anchorX + dx;
-      const ty = anchorY + dy;
-      if (!isInMapBounds(state.map, tx, ty, z)) {
-        return false;
-      }
-      const tileDef = getTileDefAt(state, tx, ty, z);
-      if (!tileDef || !tileDef.walkable) {
-        return false;
-      }
-      const occupants = getEntitiesAtPosition(state, tx, ty, z);
-      for (const occId of occupants) {
-        if (ignoredIds.has(occId)) continue;
-        const isBlocking =
-          getComponent(state, occId, ComponentType.Fighter) !== undefined ||
-          getComponent(state, occId, ComponentType.Actor) !== undefined ||
-          getComponent(state, occId, ComponentType.Structural) !== undefined;
-        if (isBlocking) {
-          return false;
-        }
-      }
-    }
+function extractEffectBundleDamageReduction(bundle: DnD35EffectBundle): DamageReductionRule | undefined {
+  if (bundle.damageReduction !== undefined && bundle.damageReduction.amount > 0) {
+    return {
+      amount: bundle.damageReduction.amount,
+      bypassTags: bundle.damageReduction.bypassTags,
+      ...(bundle.damageReduction.requireAllTags !== undefined
+        ? { requireAllTags: bundle.damageReduction.requireAllTags }
+        : {})
+    };
   }
-  return true;
+  const drMod = bundle.modifiers.find((m) => m.target === 'dr' && m.value > 0);
+  if (!drMod) return undefined;
+  const bypassOverride = bundle.ruleOverrides.find((r) => r.ruleKey === 'dr_bypass_tags');
+  const rawBypass = bypassOverride?.value;
+  const bypassTags: string[] =
+    typeof rawBypass === 'string' && rawBypass.trim().length > 0
+      ? rawBypass
+          .split(',')
+          .map((t) => t.trim())
+          .filter((t) => t.length > 0)
+      : [];
+  return {
+    amount: drMod.value,
+    bypassTags
+  };
+}
+
+function appendSpellTemporaryDamageReduction(
+  state: GameState,
+  targetId: EntityId,
+  spellSourcePath: string,
+  drRule: DamageReductionRule
+): GameState {
+  if (drRule.amount <= 0) return state;
+  const targetDnd = getDnD35EntityData(state, targetId);
+  const existing = (targetDnd.temporaryDamageReductions ?? []).filter(
+    (entry) => entry.sourcePath !== spellSourcePath && !entry.sourcePath.startsWith(`${spellSourcePath}/`)
+  );
+  const nextEntry: TemporaryDamageReductionEntry = {
+    sourcePath: spellSourcePath,
+    amount: drRule.amount,
+    bypassTags: drRule.bypassTags,
+    ...(drRule.requireAllTags !== undefined ? { requireAllTags: drRule.requireAllTags } : {})
+  };
+  return setDnD35EntityData(state, targetId, {
+    ...targetDnd,
+    temporaryDamageReductions: [...existing, nextEntry]
+  });
 }
 
 const MAX_ITEM_OVERLAY_ENHANCEMENT = 5;
@@ -457,6 +471,7 @@ interface AppliedTargetSpellEffectsTracker {
     readonly unit: Extract<DnD35SpellEffectUnit, { type: 'condition' }>;
   }>;
   hasAbilityHarm: boolean;
+  hasTemporaryDr?: boolean | undefined;
   contingency?: ActiveStatusContingency | undefined;
   dischargePayload?: ActiveStatusDischargePayload | undefined;
   remainingTurnLevels?: number | undefined;
@@ -798,6 +813,12 @@ function applySingleSpellUnit(
         }
       }
       runningState = appendTargetModifiers(runningState, targetId, spell.id, castId, unitMods);
+      const unitDr = extractEffectBundleDamageReduction(unit.effectBundle);
+      if (unitDr !== undefined) {
+        const drSourcePath = ctx.sourcePathOverride ?? `spell:${spell.id}:${castId}`;
+        runningState = appendSpellTemporaryDamageReduction(runningState, targetId, drSourcePath, unitDr);
+        tracker.hasTemporaryDr = true;
+      }
       const clearsDrain = unit.effectBundle.ruleOverrides.some(
         (r) => r.ruleKey === 'clears_negative_levels_and_ability_drain' && r.value === true
       );
@@ -1536,71 +1557,14 @@ function applySingleSpellUnit(
     }
 
     case 'swap_positions': {
-      if (targetId === casterId) return runningState;
-      if (unit.requireWillingAlly && isHostile(runningState, casterId, targetId)) {
-        const targetName = resolveEntityDisplayName(runningState, targetId, 'Target');
-        return addMessage(
-          runningState,
-          `${spell.name}: Hostile ${targetName} refuses tactical position swap.`,
-          MessageLogCategory.CombatMiss
-        );
-      }
-      const casterPos = getComponent(runningState, casterId, ComponentType.Position) as PositionComponent | undefined;
-      const otherPos = getComponent(runningState, targetId, ComponentType.Position) as PositionComponent | undefined;
-      if (!casterPos || !otherPos) return runningState;
-      const casterW = Math.max(1, casterPos.footprintWidth ?? 1);
-      const casterH = Math.max(1, casterPos.footprintHeight ?? 1);
-      const otherW = Math.max(1, otherPos.footprintWidth ?? 1);
-      const otherH = Math.max(1, otherPos.footprintHeight ?? 1);
-      const swapPairIds = new Set<EntityId>([casterId, targetId]);
-      const casterFitsAtOther = canFootprintOccupySwapDestination(
-        runningState,
-        otherPos.x,
-        otherPos.y,
-        casterW,
-        casterH,
-        otherPos.z ?? 0,
-        swapPairIds
-      );
-      const otherFitsAtCaster = canFootprintOccupySwapDestination(
-        runningState,
-        casterPos.x,
-        casterPos.y,
-        otherW,
-        otherH,
-        casterPos.z ?? 0,
-        swapPairIds
-      );
-      const casterName = resolveEntityDisplayName(runningState, casterId, 'Caster');
-      const otherName = resolveEntityDisplayName(runningState, targetId, 'Ally');
-      if (!casterFitsAtOther || !otherFitsAtCaster) {
-        return addMessage(
-          runningState,
-          `${spell.name}: Insufficient clear space to swap positions between ${casterName} and ${otherName}.`,
-          MessageLogCategory.CombatMiss
-        );
-      }
-      const nextCasterPos: PositionComponent = {
-        ...casterPos,
-        x: otherPos.x,
-        y: otherPos.y,
-        ...(otherPos.z !== undefined ? { z: otherPos.z } : {})
-      };
-      const nextOtherPos: PositionComponent = {
-        ...otherPos,
-        x: casterPos.x,
-        y: casterPos.y,
-        ...(casterPos.z !== undefined ? { z: casterPos.z } : {})
-      };
-      runningState = addComponent(runningState, casterId, nextCasterPos);
-      runningState = addComponent(runningState, targetId, nextOtherPos);
-      runningState = syncDnD35eActorSpatialFootprint(runningState, casterId);
-      runningState = syncDnD35eActorSpatialFootprint(runningState, targetId);
-      return addMessage(
-        runningState,
-        `${spell.name}: ${casterName} and ${otherName} swap positions cleanly${unit.provokesAoO ? '' : ' without provoking AoOs'}!`,
-        MessageLogCategory.System
-      );
+      return executePositionSwap({
+        state: runningState,
+        casterId,
+        targetId,
+        effectName: spell.name,
+        requireWillingAlly: unit.requireWillingAlly,
+        provokesAoO: unit.provokesAoO
+      }).state;
     }
 
     case 'grant_breath_weapon': {
@@ -1682,6 +1646,12 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
     tracker.modifiers.push(...topMods);
     runningState = appendTargetModifiers(runningState, ctx.targetId, ctx.spell.id, ctx.castId, topMods);
   }
+  const topDr = ctx.spell.effectBundle ? extractEffectBundleDamageReduction(ctx.spell.effectBundle) : undefined;
+  if (topDr !== undefined) {
+    const topDrSourcePath = ctx.sourcePathOverride ?? `spell:${ctx.spell.id}:${ctx.castId}`;
+    runningState = appendSpellTemporaryDamageReduction(runningState, ctx.targetId, topDrSourcePath, topDr);
+    tracker.hasTemporaryDr = true;
+  }
 
   for (const unit of ctx.units) {
     const saved = ctx.saveResultByUnitId[unit.unitId] === true;
@@ -1751,6 +1721,7 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
   if (
     tracker.modifiers.length > 0 ||
     tracker.grantedTags.length > 0 ||
+    tracker.hasTemporaryDr === true ||
     tracker.contingency !== undefined ||
     tracker.dischargePayload !== undefined ||
     tracker.remainingTurnLevels !== undefined ||

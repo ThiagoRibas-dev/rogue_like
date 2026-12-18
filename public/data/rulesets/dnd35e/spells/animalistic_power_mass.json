@@ -1,0 +1,98 @@
+{
+  "animalistic_power_mass": {
+    "id": "animalistic_power_mass",
+    "name": "Animalistic Power, Mass",
+    "sourceOrigin": "non_srd",
+    "description": "Grants multiple subjects a +2 enhancement bonus to Str, Dex, and Con.",
+    "level": 7,
+    "levelByClass": {
+      "cleric": 7,
+      "druid": 7,
+      "sorcerer": 7,
+      "wizard": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30,
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "ap_mass_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "animalistic_power_mass_bundle",
+          "name": "Animalistic Power, Mass",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "apm_str",
+              "target": "str",
+              "value": 2,
+              "type": "enhancement"
+            },
+            {
+              "id": "apm_dex",
+              "target": "dex",
+              "value": 2,
+              "type": "enhancement"
+            },
+            {
+              "id": "apm_con",
+              "target": "con",
+              "value": 2,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "animalistic_power_mass_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "buff"
+    ]
+  }
+}

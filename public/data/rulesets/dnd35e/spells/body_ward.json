@@ -1,0 +1,83 @@
+{
+  "body_ward": {
+    "id": "body_ward",
+    "name": "Body Ward",
+    "sourceOrigin": "non_srd",
+    "description": "Wards touched creature against the next 5 points of physical ability damage.",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "druid": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "body_ward_prot",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "body_ward_bundle",
+          "name": "Body Ward",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bw_save_ward",
+              "target": "saves",
+              "value": 5,
+              "type": "resistance",
+              "condition": {
+                "effectTagsAny": [
+                  "poison",
+                  "disease",
+                  "ability_damage"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "body_ward_active",
+            "ward:ability_damage_5"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "abjuration",
+      "ward"
+    ]
+  }
+}

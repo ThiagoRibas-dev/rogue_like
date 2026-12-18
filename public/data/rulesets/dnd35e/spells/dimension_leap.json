@@ -1,0 +1,54 @@
+{
+  "dimension_leap": {
+    "id": "dimension_leap",
+    "name": "Dimension Leap",
+    "sourceOrigin": "non_srd",
+    "description": "Instantly teleports you 10 ft per caster level to a visible destination.",
+    "level": 2,
+    "levelByClass": {
+      "bard": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "teleportation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "dimension_leap_transit",
+        "type": "planar_transit",
+        "targetRole": "caster",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 100,
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "teleportation"
+    ]
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "angry_ache": {
+    "id": "angry_ache",
+    "name": "Angry Ache",
+    "sourceOrigin": "non_srd",
+    "description": "Subject takes -2 circumstance penalty on attack rolls per 4 caster levels (max -10).",
+    "level": 1,
+    "levelByClass": {
+      "assassin": 1,
+      "cleric": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "domain_ref:pain": 1
+    },
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "angry_ache_debuff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "statScalingRules": {
+          "attack": {
+            "baseValue": -2,
+            "perCL": -2,
+            "clStepInterval": 4,
+            "startAboveCL": 4,
+            "minCap": -10,
+            "maxCap": -2
+          }
+        },
+        "effectBundle": {
+          "bundleId": "angry_ache_bundle",
+          "name": "Angry Ache",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "aa_atk_pen",
+              "target": "attack",
+              "value": -2,
+              "type": "circumstance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "angry_ache_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "necromancy",
+      "debuff"
+    ]
+  }
+}

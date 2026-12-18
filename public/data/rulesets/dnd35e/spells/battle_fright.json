@@ -1,0 +1,70 @@
+{
+  "battle_fright": {
+    "id": "battle_fright",
+    "name": "Battle Fright",
+    "sourceOrigin": "non_srd",
+    "description": "Living enemies in a 60-ft burst flee in fear while concentrated upon.",
+    "level": 4,
+    "levelByClass": {
+      "bard": 4,
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [
+      "fear",
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "1_minute",
+    "range": "long",
+    "duration": "concentration",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 3000,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "unitId": "battle_fright_fear",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "frightened",
+        "duration": "1 min/level",
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "necromancy",
+      "fear",
+      "war"
+    ]
+  }
+}

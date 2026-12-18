@@ -1,0 +1,64 @@
+{
+  "cone_of_dimness": {
+    "id": "cone_of_dimness",
+    "name": "Cone of Dimness",
+    "sourceOrigin": "non_srd",
+    "description": "60-ft cone of shadow blinds targets (Will negates; saving later reduces blindness to 20% miss chance).",
+    "level": 3,
+    "levelByClass": {
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "illusion",
+    "subschool": "phantasm",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "fixed",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "cone",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "unitId": "cone_of_dimness_blind",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "blinded",
+        "duration": "1 round/level",
+        "eachRoundSaveRetry": true
+      }
+    ],
+    "tags": [
+      "arcane",
+      "illusion",
+      "blind",
+      "cone"
+    ]
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "benign_transposition": {
+    "id": "benign_transposition",
+    "name": "Benign Transposition",
+    "sourceOrigin": "non_srd",
+    "description": "Two willing creatures of Large size or smaller instantaneously swap positions without provoking AoOs.",
+    "level": 1,
+    "levelByClass": {
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "teleportation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "benign_transposition_swap",
+        "type": "swap_positions",
+        "targetRole": "primary_target",
+        "requireWillingAlly": true,
+        "provokesAoO": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "teleportation",
+      "tactical"
+    ]
+  }
+}

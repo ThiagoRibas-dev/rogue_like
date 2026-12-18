@@ -1,0 +1,80 @@
+{
+  "anger_of_the_noonday_sun": {
+    "id": "anger_of_the_noonday_sun",
+    "name": "Anger of the Noonday Sun",
+    "sourceOrigin": "non_srd",
+    "description": "20-ft burst blinds sighted creatures (Ref negates) and deals 1d6/2 CL (max 10d6) light/positive damage to undead.",
+    "level": 6,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:shugenja": 6
+    },
+    "school": "evocation",
+    "descriptors": [
+      "light"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "noonday_blind",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "blinded",
+        "duration": "1 min/level"
+      },
+      {
+        "unitId": "noonday_undead_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "1d6",
+        "damageType": "positive",
+        "diceCountScaling": {
+          "baseValue": 1,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 2,
+          "maxCap": 10
+        },
+        "condition": {
+          "targetTagsAny": [
+            "type:undead",
+            "type:ooze"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "light",
+      "blind"
+    ]
+  }
+}

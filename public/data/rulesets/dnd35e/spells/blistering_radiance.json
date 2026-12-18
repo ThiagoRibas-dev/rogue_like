@@ -1,0 +1,72 @@
+{
+  "blistering_radiance": {
+    "id": "blistering_radiance",
+    "name": "Blistering Radiance",
+    "sourceOrigin": "non_srd",
+    "description": "50-ft spread dazzles all sighted creatures and deals 2d6 fire damage (Fort half).",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 5,
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "fire",
+      "light"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 50,
+    "effectUnits": [
+      {
+        "unitId": "blistering_radiance_dazzle",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "dazzled",
+        "duration": "1 round/level"
+      },
+      {
+        "unitId": "blistering_radiance_fire",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "2d6",
+        "damageType": "fire",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "half"
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "evocation",
+      "fire",
+      "light"
+    ]
+  }
+}

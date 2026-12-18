@@ -1,0 +1,72 @@
+{
+  "aura_against_flame": {
+    "id": "aura_against_flame",
+    "name": "Aura against Flame",
+    "sourceOrigin": "non_srd",
+    "description": "Cool blue mist grants fire resistance 10 and snuffs out small nonmagical flames.",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "druid": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [
+      "water"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "aura_flame_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "aura_against_flame_bundle",
+          "name": "Aura against Flame",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "aura_against_flame_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {
+            "fire": 10
+          },
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "abjuration",
+      "defense",
+      "fire_resistance"
+    ]
+  }
+}

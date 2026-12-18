@@ -1,0 +1,69 @@
+{
+  "dimension_step": {
+    "id": "dimension_step",
+    "name": "Dimension Step",
+    "sourceOrigin": "non_srd",
+    "description": "Teleports 1 willing ally/3 CL a distance equal to its base land speed without provoking AoOs.",
+    "level": 3,
+    "levelByClass": {
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "teleportation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30,
+      "maxTargetsScaling": {
+        "baseValue": 0,
+        "perCL": 1,
+        "clStepInterval": 3,
+        "startAboveCL": 0,
+        "minCap": 1
+      },
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "dimension_step_transit",
+        "type": "planar_transit",
+        "targetRole": "primary_target",
+        "transitKind": "short_range_teleport",
+        "maxRangeFt": 30,
+        "endsCasterTurnAfterTransit": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "teleportation"
+    ]
+  }
+}

@@ -84,6 +84,7 @@ export const DnD35PsionicPowerDefinitionSchema = z.object({
   baseDurationRounds: z.number().int().nonnegative().default(1),
   durationPerMlRounds: z.number().int().nonnegative().default(0),
   modifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
+  grantedTags: z.array(z.string()).default([]),
   dropHpToNegativeOneOnFailedSave: z.boolean().default(false),
   grantedPrFormulaBase: z.number().int().nonnegative().optional(),
   halvesIncomingMagicOrPsionicDamage: z.boolean().default(false),

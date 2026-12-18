@@ -1,0 +1,95 @@
+{
+  "aerial_alacrity": {
+    "id": "aerial_alacrity",
+    "name": "Aerial Alacrity",
+    "sourceOrigin": "non_srd",
+    "description": "Increases fly speed by 30 ft and grants +1 dodge AC and Reflex saves while airborne.",
+    "level": 4,
+    "levelByClass": {
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "personal",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "aerial_alacrity_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "aerial_alacrity_bundle",
+          "name": "Aerial Alacrity",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "aa_spd",
+              "target": "speed",
+              "value": 30,
+              "type": "enhancement"
+            },
+            {
+              "id": "aa_ac",
+              "target": "ac",
+              "value": 1,
+              "type": "dodge",
+              "condition": {
+                "selfTagsAny": [
+                  "terrain:airborne"
+                ]
+              }
+            },
+            {
+              "id": "aa_ref",
+              "target": "ref",
+              "value": 1,
+              "type": "dodge",
+              "condition": {
+                "selfTagsAny": [
+                  "terrain:airborne"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "aerial_alacrity_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "flight"
+    ]
+  }
+}

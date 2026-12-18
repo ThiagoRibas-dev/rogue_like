@@ -46,6 +46,29 @@ export interface CombatManeuverParams {
   readonly forcedTouchRoll?: number | undefined;
   readonly forcedOpposedRolls?: { readonly rollA: number; readonly rollB: number } | undefined;
   readonly overrides?: ManeuverRuleOverrides | undefined;
+  readonly attackerStatModifiers?: ReadonlyArray<StatModifier> | undefined;
+  readonly defenderStatModifiers?: ReadonlyArray<StatModifier> | undefined;
+  readonly attackerSelfTags?: ReadonlyArray<string> | undefined;
+  readonly defenderSelfTags?: ReadonlyArray<string> | undefined;
+}
+
+/**
+ * Resolves typed `StatModifier` bonuses targeting a specific combat maneuver (e.g. `'grapple'`
+ * from *Grip of Iron* or `'trip'`/`'bull_rush'` from tactical buffs).
+ *
+ * @param maneuver Combat maneuver identifier.
+ * @param statModifiers Active `StatModifier`s on the actor.
+ * @param selfTags Optional active semantic self-tags.
+ * @returns Stacked typed maneuver bonus.
+ */
+export function resolveManeuverStatBonus(
+  maneuver: CombatManeuverType,
+  statModifiers: ReadonlyArray<StatModifier> = [],
+  selfTags: ReadonlyArray<string> = []
+): number {
+  const matching = statModifiers.filter((m) => m.targetStat === maneuver);
+  if (matching.length === 0) return 0;
+  return resolveTypedModifiersWithBreakdown(matching, { selfTags }).total;
 }
 
 /** Result of resolving a 4-step special combat maneuver. */
@@ -124,18 +147,31 @@ export function resolveCombatManeuver(params: CombatManeuverParams): CombatManeu
   const baselineFeatBonus = params.hasImprovedManeuverFeat === true ? 4 : 0;
   const overrideOpposedBonus = params.overrides?.opposedBonus ?? 0;
 
+  const atkStatModBonus = resolveManeuverStatBonus(
+    params.maneuver,
+    params.attackerStatModifiers,
+    params.attackerSelfTags
+  );
+  const defStatModBonus = resolveManeuverStatBonus(
+    params.maneuver,
+    params.defenderStatModifiers,
+    params.defenderSelfTags
+  );
+
   const atkMod =
     (includeBab ? params.attackerBab : 0) +
     params.attackerStrMod +
     atkSizeMod +
     baselineFeatBonus +
     overrideOpposedBonus +
+    atkStatModBonus +
     singleLimbPenalty;
   const defMod =
     (includeBab ? params.defenderBab : 0) +
     params.defenderStrOrDexMod +
     defSizeMod +
-    (params.defenderStabilityBonus ?? 0);
+    (params.defenderStabilityBonus ?? 0) +
+    defStatModBonus;
 
   const opposed = resolveOpposedCheck(atkMod, defMod, params.forcedOpposedRolls);
   const opposedSuccess = opposed.winner === 'A';

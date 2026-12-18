@@ -1,0 +1,74 @@
+{
+  "breath_weapon_admixture": {
+    "id": "breath_weapon_admixture",
+    "name": "Breath Weapon Admixture",
+    "sourceOrigin": "non_srd",
+    "description": "Adds an equal amount of acid, cold, electricity, or fire damage to your breath weapon.",
+    "level": 9,
+    "levelByClass": {
+      "sorcerer": 9,
+      "wizard": 9
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": false,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bwa_grant",
+        "type": "grant_breath_weapon",
+        "targetRole": "caster",
+        "defaultModeId": "bwa_admixture",
+        "diceCountScaling": {
+          "baseValue": 10,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 0,
+          "minCap": 10,
+          "maxCap": 22
+        },
+        "modes": [
+          {
+            "modeId": "bwa_admixture",
+            "name": "Admixed Breath Weapon",
+            "shape": "cone",
+            "baseRangeFt": 60,
+            "damageTypes": [
+              "fire",
+              "acid"
+            ],
+            "dieType": "d10",
+            "saveType": "ref",
+            "saveEffect": "half",
+            "rechargeDice": "1d4"
+          }
+        ]
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "breath_weapon"
+    ]
+  }
+}

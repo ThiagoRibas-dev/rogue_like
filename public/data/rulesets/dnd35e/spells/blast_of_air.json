@@ -1,0 +1,62 @@
+{
+  "blast_of_air": {
+    "id": "blast_of_air",
+    "name": "Blast of Air",
+    "sourceOrigin": "non_srd",
+    "description": "Cone of swirling air blinds creatures for 1 round unless they succeed on a Reflex save.",
+    "level": 1,
+    "levelByClass": {
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "air"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "cone",
+    "aoeRadiusFt": 25,
+    "effectUnits": [
+      {
+        "unitId": "blast_of_air_blind",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "blinded",
+        "duration": "1 round"
+      }
+    ],
+    "tags": [
+      "arcane",
+      "evocation",
+      "air",
+      "blind"
+    ]
+  }
+}

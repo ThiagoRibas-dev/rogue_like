@@ -1,0 +1,71 @@
+{
+  "arrow_mind": {
+    "id": "arrow_mind",
+    "name": "Arrow Mind",
+    "sourceOrigin": "non_srd",
+    "description": "Threatens squares within 5 ft while wielding a bow and prevents provoking AoOs when shooting.",
+    "level": 1,
+    "levelByClass": {
+      "ranger": 1,
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "immediate",
+    "range": "personal",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "arrow_mind_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "arrow_mind_bundle",
+          "name": "Arrow Mind",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "arrow_mind_active",
+            "arrow_mind_threaten_bow",
+            "no_ranged_aoo"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "divination",
+      "ranged"
+    ]
+  }
+}

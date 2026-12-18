@@ -1,0 +1,31 @@
+{
+  "recall_agony": {
+    "id": "recall_agony",
+    "name": "Recall Agony",
+    "sourceOrigin": "srd",
+    "discipline": "clairsentience",
+    "level": 2,
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 2,
+    "damageDieSides": 6,
+    "baseDurationRounds": 1,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 1,
+      "summaryText": "+1d6 damage per additional PP (+1 save DC per extra 2d6)."
+    },
+    "description": "Impinges past or future wounds onto a foe, dealing 2d6 points of damage (+1d6 per additional PP), Will half."
+  }
+}

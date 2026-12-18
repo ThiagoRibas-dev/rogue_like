@@ -1,0 +1,64 @@
+{
+  "bless_water": {
+    "id": "bless_water",
+    "name": "Bless Water",
+    "sourceOrigin": "srd",
+    "description": "Imbues a pint of water with positive energy, turning it into a flask of holy water.",
+    "level": 1,
+    "levelByClass": {
+      "cleric": 1,
+      "paladin": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "1_minute",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 25,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "object_or_creature",
+      "validTargetCategories": [
+        "object",
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bless_water_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "any",
+        "emitsTargetItemTag": "holy_water"
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "good",
+      "item_buff"
+    ]
+  }
+}

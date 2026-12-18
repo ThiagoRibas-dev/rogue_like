@@ -23,7 +23,9 @@ import type {
 import { computeAbilityModifier, computeEffectiveAbilityScore } from '../abilities.ts';
 import { getActorEverClassSkillIds } from '../builder/builder_core.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
+import { resolveManeuverStatBonus } from '../combat/maneuvers_conditions.ts';
 import { aggregateProgressionChassis, computeXpThresholdForLevel } from '../progression.ts';
+import { SIZE_METRICS } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData } from '../srd_registry.ts';
 import { getBardicKnackFloor, resolveActorSkillsSnapshot } from '../skills.ts';
 import type { AbilityScoreState, DnD35EntityData } from '../types/dnd35e.types.ts';
@@ -249,7 +251,11 @@ export function projectCharacterSheetData(actor: unknown): UICharacterSheetModel
     flatFootedAc: ac?.flatFootedAC ?? BASE_AC_SCORE,
     babTotal: chassis.totalBab,
     initiativeBonus: evalResult?.dagResult.initiativeBonus ?? dexMod,
-    grappleBonus: chassis.totalBab + strMod,
+    grappleBonus:
+      chassis.totalBab +
+      strMod +
+      SIZE_METRICS[evalResult?.dagResult.effectiveSize ?? dndData.sizeCategory ?? 'medium'].specialSizeModifier +
+      resolveManeuverStatBonus('grapple', evalResult?.statModifiers ?? dndData.statModifiers, evalResult?.selfTags),
     combatSummary: attackGroups.map((g) => ({
       title: g.label,
       attackBonus: g.attackBonuses,

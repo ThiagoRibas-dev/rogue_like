@@ -1,0 +1,77 @@
+{
+  "blindscorch": {
+    "id": "blindscorch",
+    "name": "Blindscorch",
+    "sourceOrigin": "non_srd",
+    "description": "Searing crimson flames deal 1d4 fire/level (max 10d4) and blind the target permanently (Fort partial).",
+    "level": 4,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "domain_ref:smoldering_spirit": 4
+    },
+    "school": "evocation",
+    "descriptors": [
+      "fire"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "partial"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "blindscorch_dmg",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "1d4",
+        "damageType": "fire",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 10
+        },
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "half"
+        }
+      },
+      {
+        "unitId": "blindscorch_blind",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "blinded",
+        "duration": "permanent",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "fire",
+      "blind"
+    ]
+  }
+}

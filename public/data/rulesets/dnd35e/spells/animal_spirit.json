@@ -1,0 +1,97 @@
+{
+  "animal_spirit": {
+    "id": "animal_spirit",
+    "name": "Animal Spirit",
+    "sourceOrigin": "non_srd",
+    "description": "Grants touched ally low-light vision, scent, and +2 insight on Wisdom checks/skills when activated.",
+    "level": 2,
+    "levelByClass": {
+      "druid": 2,
+      "ranger": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [
+      "incarnum"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "animal_spirit_discharge",
+        "type": "discharge_buff",
+        "targetRole": "primary_target",
+        "triggerWindows": [
+          "on_skill_check"
+        ],
+        "durationRoundsAfterDischarge": 10,
+        "actionCost": "immediate",
+        "effectBundle": {
+          "bundleId": "animal_spirit_bundle",
+          "name": "Animal Spirit",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "asp_listen",
+              "target": "skill:listen",
+              "value": 2,
+              "type": "insight"
+            },
+            {
+              "id": "asp_spot",
+              "target": "skill:spot",
+              "value": 2,
+              "type": "insight"
+            },
+            {
+              "id": "asp_surv",
+              "target": "skill:survival",
+              "value": 2,
+              "type": "insight"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "sense:low_light_vision",
+            "sense:scent",
+            "animal_spirit_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "divination",
+      "incarnum",
+      "sensory"
+    ]
+  }
+}

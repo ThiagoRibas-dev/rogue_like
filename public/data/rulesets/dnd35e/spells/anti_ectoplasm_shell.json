@@ -1,0 +1,77 @@
+{
+  "anti_ectoplasm_shell": {
+    "id": "anti_ectoplasm_shell",
+    "name": "Anti-Ectoplasm Shell",
+    "sourceOrigin": "non_srd",
+    "description": "10-ft radius mobile barrier hedges out ectoplasmic creatures.",
+    "level": 6,
+    "levelByClass": {
+      "sorcerer": 6,
+      "wizard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "anti_ecto_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "field_anti_ectoplasm_shell",
+        "radiusFt": 10,
+        "anchorToCaster": true,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [
+          "ectoplasmic"
+        ]
+      },
+      {
+        "unitId": "anti_ecto_ward",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "anti_ectoplasm_shell_bundle",
+          "name": "Anti-Ectoplasm Shell",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "anti_ectoplasm_shell_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "abjuration",
+      "ward"
+    ]
+  }
+}

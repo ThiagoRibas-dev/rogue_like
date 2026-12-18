@@ -1,0 +1,83 @@
+{
+  "balor_nimbus": {
+    "id": "balor_nimbus",
+    "name": "Balor Nimbus",
+    "sourceOrigin": "non_srd",
+    "description": "Flames wreathe your body, dealing 6d6 fire damage per round to grappling foes.",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "domain_ref:abyss": 4
+    },
+    "school": "transmutation",
+    "descriptors": [
+      "fire"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "balor_nimbus_aura",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "balor_nimbus_bundle",
+          "name": "Balor Nimbus",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "balor_nimbus_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "balor_nimbus_retaliation",
+        "type": "retaliation_rider",
+        "targetRole": "caster",
+        "triggerCondition": "any_hit",
+        "dice": "6d6",
+        "damageType": "fire",
+        "bypassesDr": false,
+        "maxUsesPerRound": 1
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "fire"
+    ]
+  }
+}

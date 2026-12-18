@@ -1,0 +1,108 @@
+{
+  "armor_of_darkness": {
+    "id": "armor_of_darkness",
+    "name": "Armor of Darkness",
+    "sourceOrigin": "non_srd",
+    "description": "Grants +4 (+1 per 3 CL above 7th, max +8) deflection AC, darkvision 60 ft, +2 saves vs good/light, +4 turn resistance.",
+    "level": 4,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "domain_ref:darkness": 4
+    },
+    "school": "abjuration",
+    "descriptors": [
+      "darkness"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "aod_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "statScalingRules": {
+          "ac": {
+            "baseValue": 4,
+            "perCL": 1,
+            "clStepInterval": 3,
+            "startAboveCL": 7,
+            "minCap": 4,
+            "maxCap": 8
+          }
+        },
+        "effectBundle": {
+          "bundleId": "armor_of_darkness_bundle",
+          "name": "Armor of Darkness",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "aod_ac",
+              "target": "ac",
+              "value": 4,
+              "type": "deflection"
+            },
+            {
+              "id": "aod_sv",
+              "target": "saves",
+              "value": 2,
+              "type": "untyped",
+              "condition": {
+                "effectTagsAny": [
+                  "light",
+                  "descriptor:light",
+                  "descriptor:good",
+                  "alignment:good"
+                ]
+              }
+            },
+            {
+              "id": "aod_darkvision",
+              "target": "sense_range:darkvision",
+              "value": 60,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "armor_of_darkness_active",
+            "sense:darkvision_60"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "abjuration",
+      "darkness",
+      "defense"
+    ]
+  }
+}

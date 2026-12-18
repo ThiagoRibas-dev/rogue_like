@@ -1,0 +1,91 @@
+{
+  "augment_truefriend": {
+    "id": "augment_truefriend",
+    "name": "Augment Truefriend",
+    "sourceOrigin": "non_srd",
+    "description": "Grants +2 enhancement bonus to Strength, Dexterity, and Constitution.",
+    "level": 2,
+    "levelByClass": {
+      "bard": 2,
+      "cleric": 2,
+      "druid": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "aug_tf_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "augment_truefriend_bundle",
+          "name": "Augment Truefriend",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "aug_tf_str",
+              "target": "str",
+              "value": 2,
+              "type": "enhancement"
+            },
+            {
+              "id": "aug_tf_dex",
+              "target": "dex",
+              "value": 2,
+              "type": "enhancement"
+            },
+            {
+              "id": "aug_tf_con",
+              "target": "con",
+              "value": 2,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "augment_truefriend_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "buff"
+    ]
+  }
+}

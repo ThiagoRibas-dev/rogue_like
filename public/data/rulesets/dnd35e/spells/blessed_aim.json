@@ -1,0 +1,90 @@
+{
+  "blessed_aim": {
+    "id": "blessed_aim",
+    "name": "Blessed Aim",
+    "sourceOrigin": "non_srd",
+    "description": "Grants allies within a 50-ft-radius spread centered on you a +2 morale bonus on ranged attacks.",
+    "level": 1,
+    "levelByClass": {
+      "blackguard": 1,
+      "cleric": 1,
+      "paladin": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 50,
+    "effectUnits": [
+      {
+        "unitId": "blessed_aim_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "blessed_aim_bundle",
+          "name": "Blessed Aim",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "ba_ranged_atk",
+              "target": "attack",
+              "value": 2,
+              "type": "morale",
+              "condition": {
+                "effectTagsAny": [
+                  "attack:ranged",
+                  "weapon:ranged"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "blessed_aim_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "divination",
+      "ranged",
+      "aura"
+    ]
+  }
+}

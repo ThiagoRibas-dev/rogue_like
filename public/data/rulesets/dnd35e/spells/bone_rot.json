@@ -1,0 +1,74 @@
+{
+  "bone_rot": {
+    "id": "bone_rot",
+    "name": "Bone Rot",
+    "sourceOrigin": "non_srd",
+    "description": "Damages up to 4 corporeal undead within 20 ft for 2d6 damage (4d6 for skeletal undead, Will negates).",
+    "level": 2,
+    "levelByClass": {
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 20,
+      "maxTargetsScaling": {
+        "baseValue": 4,
+        "perCL": 0,
+        "clStepInterval": 1,
+        "startAboveCL": 0
+      },
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bone_rot_dmg",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "2d6",
+        "damageType": "untyped",
+        "condition": {
+          "targetTagsAny": [
+            "type:undead"
+          ],
+          "targetTagsNone": [
+            "subtype:incorporeal"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "necromancy",
+      "anti_undead"
+    ]
+  }
+}

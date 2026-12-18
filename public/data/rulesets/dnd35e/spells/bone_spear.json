@@ -1,0 +1,56 @@
+{
+  "bone_spear": {
+    "id": "bone_spear",
+    "name": "Bone Spear",
+    "sourceOrigin": "non_srd",
+    "description": "Conjures a flying bone spear striking automatically each round for 1d6 + 1/CL piercing/force (max +15).",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 round/2 levels",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bone_spear_dmg",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "1d6",
+        "damageType": "piercing",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 15
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "conjuration",
+      "damage"
+    ]
+  }
+}

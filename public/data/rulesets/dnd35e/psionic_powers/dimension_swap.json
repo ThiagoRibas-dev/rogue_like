@@ -1,0 +1,32 @@
+{
+  "dimension_swap": {
+    "id": "dimension_swap",
+    "name": "Dimension Swap",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "subdiscipline": "teleportation",
+    "level": 2,
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "ally",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [],
+    "planarTransit": {
+      "transitKind": "swap_positions",
+      "maxRangeFt": 60,
+      "endsCasterTurnAfterTransit": false,
+      "linkedWillingMaxTargets": 0,
+      "requireWillingAlly": true,
+      "provokesAoO": false
+    },
+    "description": "Instantaneously teleports to swap positions with a willing ally within Close range."
+  }
+}

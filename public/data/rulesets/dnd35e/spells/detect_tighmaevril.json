@@ -1,0 +1,75 @@
+{
+  "detect_tighmaevril": {
+    "id": "detect_tighmaevril",
+    "name": "Detect Tighmaevril",
+    "sourceOrigin": "non_srd",
+    "description": "Detects the presence and concentration of bloodsilver/tighmaevril in a 60-ft cone.",
+    "level": 4,
+    "levelByClass": {
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": false,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "cone",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "unitId": "detect_tigh_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "detect_tighmaevril_bundle",
+          "name": "Detect Tighmaevril",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "priority": 10,
+              "id": "dt_sense",
+              "ruleKey": "detect_magic_active",
+              "value": true
+            }
+          ],
+          "grantedTags": [
+            "detect_tighmaevril_active",
+            "sense:detect_tighmaevril"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divination",
+      "detection"
+    ]
+  }
+}

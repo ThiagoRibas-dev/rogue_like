@@ -1,0 +1,82 @@
+{
+  "blessings_of_isora": {
+    "id": "blessings_of_isora",
+    "name": "Blessings of Isora",
+    "sourceOrigin": "non_srd",
+    "description": "Vortex grants DR 20/+4 vs ranged, DR 20/+2 vs melee, and +10 circumstance vs grapple.",
+    "level": 4,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:shugenja": 4
+    },
+    "school": "evocation",
+    "descriptors": [
+      "air"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 5,
+    "effectUnits": [
+      {
+        "unitId": "isora_wind_dr",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "blessings_of_isora_bundle",
+          "name": "Blessings of Isora",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "isora_grapple",
+              "target": "skill:escape_artist",
+              "value": 10,
+              "type": "circumstance"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "blessings_of_isora_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": [],
+          "damageReduction": {
+            "amount": 20,
+            "bypassTags": [
+              "magic"
+            ]
+          }
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "air",
+      "defense"
+    ]
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "brumal_stiffening": {
+    "id": "brumal_stiffening",
+    "name": "Brumal Stiffening",
+    "sourceOrigin": "non_srd",
+    "description": "Makes targeted weapon brittle, reducing hardness by 5 and risking shatter on a natural 1.",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "druid": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "brumal_stiffening_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "brumal_stiffening_brittle"
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "cold",
+      "debuff"
+    ]
+  }
+}

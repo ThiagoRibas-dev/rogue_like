@@ -1,0 +1,61 @@
+{
+  "aching_dread": {
+    "id": "aching_dread",
+    "name": "Aching Dread",
+    "sourceOrigin": "non_srd",
+    "description": "Enemies in a 10-ft burst become shaken with dread.",
+    "level": 1,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:cerebrant": 1
+    },
+    "school": "necromancy",
+    "descriptors": [
+      "fear",
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "aching_dread_fear",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "shaken",
+        "duration": "1 round/level"
+      }
+    ],
+    "tags": [
+      "necromancy",
+      "fear",
+      "mind_affecting",
+      "debuff"
+    ]
+  }
+}

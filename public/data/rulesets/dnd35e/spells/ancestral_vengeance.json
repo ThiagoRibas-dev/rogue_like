@@ -1,0 +1,82 @@
+{
+  "ancestral_vengeance": {
+    "id": "ancestral_vengeance",
+    "name": "Ancestral Vengeance",
+    "sourceOrigin": "non_srd",
+    "description": "Ancestral blow deals 1d6/2 CL (max 5d6) or 1d6/CL (max 10d6) vs undead (Fort half).",
+    "level": 2,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:shaman_oa": 2,
+      "domain_ref:ancestor": 2
+    },
+    "school": "conjuration",
+    "subschool": "summoning",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "half"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "ancestral_vengeance_living",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "1d6",
+        "damageType": "untyped",
+        "diceCountScaling": {
+          "baseValue": 1,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 2,
+          "maxCap": 5
+        },
+        "condition": {
+          "targetTagsNone": [
+            "type:undead"
+          ]
+        }
+      },
+      {
+        "unitId": "ancestral_vengeance_undead",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "1d6",
+        "damageType": "untyped",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "maxCap": 10
+        },
+        "condition": {
+          "targetTagsAny": [
+            "type:undead"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "conjuration",
+      "damage"
+    ]
+  }
+}

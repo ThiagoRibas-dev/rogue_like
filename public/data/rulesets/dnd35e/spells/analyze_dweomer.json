@@ -1,0 +1,75 @@
+{
+  "analyze_dweomer": {
+    "id": "analyze_dweomer",
+    "name": "Analyze Dweomer",
+    "sourceOrigin": "srd",
+    "description": "Discern all spells and magical properties present in creatures or objects within sight.",
+    "level": 6,
+    "levelByClass": {
+      "bard": 6,
+      "sorcerer": 6,
+      "wizard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "analyze_dweomer_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "analyze_dweomer_bundle",
+          "name": "Analyze Dweomer",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [
+            {
+              "priority": 10,
+              "id": "ad_identify",
+              "ruleKey": "identify_magic_items_active",
+              "value": true
+            }
+          ],
+          "grantedTags": [
+            "analyze_dweomer_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divination",
+      "detection"
+    ]
+  }
+}

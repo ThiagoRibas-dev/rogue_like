@@ -1,0 +1,82 @@
+{
+  "bloodlust": {
+    "id": "bloodlust",
+    "name": "Bloodlust",
+    "sourceOrigin": "non_srd",
+    "description": "Target gains +4 enhancement to Strength and 1 extra full-BAB attack per round.",
+    "level": 3,
+    "levelByClass": {
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bloodlust_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "bloodlust_bundle",
+          "name": "Bloodlust",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bl_str",
+              "target": "str",
+              "value": 4,
+              "type": "enhancement"
+            },
+            {
+              "id": "bl_extra_atk",
+              "target": "extra_full_bab_attacks",
+              "value": 1,
+              "type": "haste"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "bloodlust_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "buff",
+      "haste"
+    ]
+  }
+}

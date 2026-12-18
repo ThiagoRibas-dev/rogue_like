@@ -1,0 +1,89 @@
+{
+  "bone_spurs": {
+    "id": "bone_spurs",
+    "name": "Bone Spurs",
+    "sourceOrigin": "non_srd",
+    "description": "Bone spurs burst from target dealing 4d6 damage, 2 Dex damage, dazed & prone (2d6 on Fort save).",
+    "level": 5,
+    "levelByClass": {
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [
+      "evil"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/4 levels",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "partial"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bone_spurs_dmg",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "4d6",
+        "partialSaveDamageDice": "2d6",
+        "damageType": "piercing",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "partial"
+        },
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct"
+          ]
+        }
+      },
+      {
+        "unitId": "bone_spurs_dex",
+        "type": "ability_harm",
+        "targetRole": "primary_target",
+        "ability": "dex",
+        "harmKind": "damage",
+        "dice": "2",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        }
+      },
+      {
+        "unitId": "bone_spurs_prone",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "prone",
+        "duration": "1 round",
+        "savingThrow": {
+          "saveType": "fort",
+          "effect": "negates"
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "necromancy",
+      "evil",
+      "damage"
+    ]
+  }
+}

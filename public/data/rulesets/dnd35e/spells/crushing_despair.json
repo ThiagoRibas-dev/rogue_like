@@ -1,0 +1,108 @@
+{
+  "crushing_despair": {
+    "id": "crushing_despair",
+    "name": "Crushing Despair / Emotion (Despair)",
+    "sourceOrigin": "srd",
+    "description": "30-ft cone inflicts -2 penalty on attacks, saves, ability checks, skill checks, and weapon damage.",
+    "level": 4,
+    "levelByClass": {
+      "bard": 3,
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:wu_jen": 4,
+      "domain_ref:hatred": 4
+    },
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "fixed",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "cone",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "crushing_despair_debuff",
+        "type": "stat_bundle",
+        "targetRole": "area_occupant",
+        "effectBundle": {
+          "bundleId": "crushing_despair_bundle",
+          "name": "Crushing Despair",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "cd_atk",
+              "target": "attack",
+              "value": -2,
+              "type": "untyped"
+            },
+            {
+              "id": "cd_save",
+              "target": "saves",
+              "value": -2,
+              "type": "untyped"
+            },
+            {
+              "id": "cd_skill",
+              "target": "skill_all",
+              "value": -2,
+              "type": "untyped"
+            },
+            {
+              "id": "cd_dmg",
+              "target": "damage",
+              "value": -2,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "crushing_despair_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "enchantment",
+      "debuff",
+      "cone"
+    ]
+  }
+}

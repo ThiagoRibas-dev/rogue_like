@@ -1,0 +1,27 @@
+{
+  "telekinetic_thrust": {
+    "id": "telekinetic_thrust",
+    "name": "Telekinetic Thrust",
+    "sourceOrigin": "srd",
+    "discipline": "psychokinesis",
+    "level": 3,
+    "basePpCost": 5,
+    "manifestingTime": "standard",
+    "rangeType": "medium",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "int",
+    "damageDice": "1d6",
+    "damageType": "bludgeoning",
+    "baseDurationRounds": 1,
+    "augmentation": {
+      "ppPerStep": 1,
+      "summaryText": "+25 lb total target weight limit per additional PP."
+    },
+    "description": "Hurls objects or creatures telekinetically up to 10 ft/level, dealing impact damage (Will negates)."
+  }
+}

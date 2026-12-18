@@ -1,0 +1,76 @@
+{
+  "abolish_shadows": {
+    "id": "abolish_shadows",
+    "name": "Abolish Shadows",
+    "sourceOrigin": "non_srd",
+    "description": "30-ft burst deals 1d6/CL (max 10d6) to shadow creatures and dispels shadow/darkness magic.",
+    "level": 3,
+    "levelByClass": {
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "abolish_shadows_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "1d6",
+        "damageType": "untyped",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "maxCap": 10
+        },
+        "condition": {
+          "targetTagsAny": [
+            "subtype:shadow",
+            "type:undead"
+          ]
+        }
+      },
+      {
+        "unitId": "abolish_shadows_dispel",
+        "type": "dispel",
+        "targetRole": "area_occupant",
+        "maxCasterLevelBonus": 10,
+        "revokesPathPrefix": "spell:"
+      }
+    ],
+    "tags": [
+      "arcane",
+      "abjuration",
+      "dispel"
+    ]
+  }
+}

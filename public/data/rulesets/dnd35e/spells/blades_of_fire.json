@@ -1,0 +1,69 @@
+{
+  "blades_of_fire": {
+    "id": "blades_of_fire",
+    "name": "Blades of Fire",
+    "sourceOrigin": "non_srd",
+    "description": "Sheathes up to two wielded melee weapons in flames dealing +1d8 extra fire damage for 1 round.",
+    "level": 1,
+    "levelByClass": {
+      "ranger": 1,
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:warmage": 2
+    },
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [
+      "fire"
+    ],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "touch",
+    "duration": "1 round",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "blades_of_fire_overlay",
+        "type": "item_overlay",
+        "targetRole": "caster",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "fire_damage:1d8",
+        "allMatchingOption": {
+          "label": "Wielded Melee Weapons",
+          "filterOverride": "weapon"
+        },
+        "triggerDescriptor": {
+          "triggerType": "touch_or_hit",
+          "charges": 4,
+          "damageDice": "1d8",
+          "damageType": "fire"
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "conjuration",
+      "fire",
+      "weapon_buff"
+    ]
+  }
+}

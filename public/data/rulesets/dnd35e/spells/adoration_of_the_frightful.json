@@ -1,0 +1,104 @@
+{
+  "adoration_of_the_frightful": {
+    "id": "adoration_of_the_frightful",
+    "name": "Adoration of the Frightful",
+    "sourceOrigin": "non_srd",
+    "description": "60-ft aura causes frightened foes to cower and others to become charmed.",
+    "level": 3,
+    "levelByClass": {
+      "bard": 3,
+      "cleric": 3,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:hexblade": 2
+    },
+    "school": "enchantment",
+    "subschool": "charm",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy"
+      ]
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "unitId": "adoration_self",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "adoration_of_the_frightful_bundle",
+          "name": "Adoration of the Frightful",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "adoration_of_the_frightful_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "adoration_cower",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "cowering",
+        "duration": "1 min/level",
+        "condition": {
+          "targetTagsAny": [
+            "condition:shaken",
+            "condition:frightened",
+            "condition:panicked"
+          ]
+        }
+      },
+      {
+        "unitId": "adoration_charm",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "charmed",
+        "duration": "1 min/level"
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "enchantment",
+      "mind_affecting",
+      "aura"
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "cold_orb_lesser": {
+    "id": "cold_orb_lesser",
+    "name": "Cold Orb, Lesser",
+    "sourceOrigin": "non_srd",
+    "description": "Fires an orb of cold dealing 1d8 cold damage (+1d8 per 2 CL beyond 1st, max 5d8; no SR/no save).",
+    "level": 1,
+    "levelByClass": {
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:warmage": 1
+    },
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": true,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "cold_orb_lesser_dmg",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "1d8",
+        "damageType": "cold",
+        "diceCountScaling": {
+          "baseValue": 1,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 1,
+          "maxCap": 5
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "cold",
+      "ranged_touch"
+    ]
+  }
+}

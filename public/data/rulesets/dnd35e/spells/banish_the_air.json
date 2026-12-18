@@ -1,0 +1,73 @@
+{
+  "banish_the_air": {
+    "id": "banish_the_air",
+    "name": "Banish the Air",
+    "sourceOrigin": "non_srd",
+    "description": "Drives air from a 50-ft-radius cylinder, causing suffocation and fatigue.",
+    "level": 8,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:shugenja": 8
+    },
+    "school": "evocation",
+    "descriptors": [
+      "air"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "long",
+    "duration": "concentration",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "cylinder",
+    "aoeRadiusFt": 50,
+    "effectUnits": [
+      {
+        "unitId": "banish_the_air_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "vacuum_zone",
+        "radiusFt": 50,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false
+      },
+      {
+        "unitId": "banish_the_air_suffocate",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "fatigued",
+        "duration": "1 round/level",
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "evocation",
+      "air",
+      "spatial_field"
+    ]
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "aura_of_cold_lesser": {
+    "id": "aura_of_cold_lesser",
+    "name": "Aura of Cold, Lesser",
+    "sourceOrigin": "non_srd",
+    "description": "5-ft emanation deals 1d6 cold damage each round to adjacent creatures.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3,
+      "druid": 3,
+      "paladin": 3,
+      "ranger": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy"
+      ]
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 5,
+    "effectUnits": [
+      {
+        "unitId": "aura_cold_lesser_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "1d6",
+        "damageType": "cold"
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "cold",
+      "aura"
+    ]
+  }
+}

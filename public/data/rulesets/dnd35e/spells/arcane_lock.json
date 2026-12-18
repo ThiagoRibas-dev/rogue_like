@@ -1,0 +1,57 @@
+{
+  "arcane_lock": {
+    "id": "arcane_lock",
+    "name": "Arcane Lock",
+    "sourceOrigin": "srd",
+    "description": "Magically seals a door, chest, or portal against unauthorized entry.",
+    "level": 2,
+    "levelByClass": {
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:wu_jen": 2
+    },
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "permanent",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "arcane_lock_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "field_arcane_lock",
+        "radiusFt": 5,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [
+          "portal:open"
+        ],
+        "movementCostMultiplier": 4
+      }
+    ],
+    "tags": [
+      "arcane",
+      "abjuration",
+      "lock"
+    ]
+  }
+}

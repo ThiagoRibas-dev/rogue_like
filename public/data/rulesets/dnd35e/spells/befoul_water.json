@@ -1,0 +1,72 @@
+{
+  "befoul_water": {
+    "id": "befoul_water",
+    "name": "Befoul Water",
+    "sourceOrigin": "non_srd",
+    "description": "Corrupts water in a 10-ft radius with vile negative energy dealing 1d6 damage to living creatures.",
+    "level": 2,
+    "levelByClass": {},
+    "levelByDomain": {
+      "water": 2
+    },
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [
+      "evil"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "befoul_water_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "befouled_water",
+        "radiusFt": 10,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false
+      },
+      {
+        "unitId": "befoul_water_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "1d6",
+        "damageType": "negative",
+        "condition": {
+          "targetTagsNone": [
+            "type:undead"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "necromancy",
+      "evil",
+      "water"
+    ]
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "bloodfreeze_arrow": {
+    "id": "bloodfreeze_arrow",
+    "name": "Bloodfreeze Arrow",
+    "sourceOrigin": "non_srd",
+    "description": "Transforms a masterwork arrow or bolt to ice dealing +2d6 cold and paralyzing on failed Fortitude save.",
+    "level": 4,
+    "levelByClass": {
+      "assassin": 4,
+      "ranger": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": false,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "partial"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bloodfreeze_arrow_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "bloodfreeze_arrow_armed",
+        "triggerDescriptor": {
+          "triggerType": "touch_or_hit",
+          "charges": 1,
+          "damageDice": "2d6",
+          "damageType": "cold",
+          "saveType": "fort",
+          "onFailedSaveConditionId": "paralyzed",
+          "onFailedSaveDurationFormula": "1 round/level"
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "cold",
+      "paralyze"
+    ]
+  }
+}

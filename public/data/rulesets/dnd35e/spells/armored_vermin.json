@@ -1,0 +1,91 @@
+{
+  "armored_vermin": {
+    "id": "armored_vermin",
+    "name": "Armored Vermin",
+    "sourceOrigin": "non_srd",
+    "description": "Increases natural armor of up to three vermin by +2 (+1 per 3 CL beyond 4th, max +5).",
+    "level": 4,
+    "levelByClass": {
+      "cleric": 4,
+      "druid": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "validTargetCategories": [
+        "ally"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "armored_vermin_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "statScalingRules": {
+          "natural_armor": {
+            "baseValue": 2,
+            "perCL": 1,
+            "clStepInterval": 3,
+            "startAboveCL": 4,
+            "minCap": 2,
+            "maxCap": 5
+          }
+        },
+        "effectBundle": {
+          "bundleId": "armored_vermin_bundle",
+          "name": "Armored Vermin",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "av_na",
+              "target": "natural_armor",
+              "value": 2,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "armored_vermin_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "buff"
+    ]
+  }
+}

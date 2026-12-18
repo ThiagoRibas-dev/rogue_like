@@ -1,0 +1,57 @@
+{
+  "bleeding": {
+    "id": "bleeding",
+    "name": "Bleeding",
+    "sourceOrigin": "non_srd",
+    "description": "Wounded target bleeds for 1 negative energy damage initially/each round (Fortitude negates).",
+    "level": 1,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:maho_tsukai": 1
+    },
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "5 minutes",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bleeding_wound",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "1",
+        "damageType": "untyped",
+        "condition": {
+          "targetTagsNone": [
+            "type:undead",
+            "type:construct"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "necromancy",
+      "damage"
+    ]
+  }
+}

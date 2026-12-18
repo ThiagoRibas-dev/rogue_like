@@ -1,0 +1,70 @@
+{
+  "bat_accident": {
+    "id": "bat_accident",
+    "name": "Bat Accident",
+    "sourceOrigin": "non_srd",
+    "description": "Drops caustic bat guano in a 5-ft spread, nauseating targets and dealing 1d6 acid damage.",
+    "level": 2,
+    "levelByClass": {
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [
+      "acid"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 5,
+    "effectUnits": [
+      {
+        "unitId": "bat_accident_acid",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "1d6",
+        "damageType": "acid"
+      },
+      {
+        "unitId": "bat_accident_nausea",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "nauseated",
+        "duration": "1 round/level"
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "acid",
+      "debuff"
+    ]
+  }
+}

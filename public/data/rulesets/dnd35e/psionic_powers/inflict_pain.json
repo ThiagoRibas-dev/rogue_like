@@ -1,0 +1,49 @@
+{
+  "inflict_pain": {
+    "id": "inflict_pain",
+    "name": "Inflict Pain",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 2,
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "close",
+    "areaShape": "single",
+    "targetScope": "hostile",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "partial",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "inflict_pain_atk",
+        "target": "attack",
+        "value": -4,
+        "type": "untyped"
+      },
+      {
+        "id": "inflict_pain_skills",
+        "target": "skill_all",
+        "value": -4,
+        "type": "untyped"
+      },
+      {
+        "id": "inflict_pain_checks",
+        "target": "ability_check",
+        "value": -4,
+        "type": "untyped"
+      }
+    ],
+    "augmentation": {
+      "ppPerStep": 2,
+      "saveDcBonusPerStep": 1,
+      "summaryText": "+1 save DC and +1 additional target per 2 additional PP."
+    },
+    "description": "Racks a foe with agony for 1 round/level, imposing a -4 penalty on attack rolls, skill checks, and ability checks (Will partial)."
+  }
+}

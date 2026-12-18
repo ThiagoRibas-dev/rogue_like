@@ -7,8 +7,8 @@
 
 import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { resolveEntityDisplayName } from '../../../core/ecs/ecs_display.ts';
-import { patchSpatialIndexForEntity } from '../../../core/ecs/ecs_spatial.ts';
-import { isInMapBounds } from '../../../map/map_accessor.ts';
+import { getEntitiesAtPosition, patchSpatialIndexForEntity } from '../../../core/ecs/ecs_spatial.ts';
+import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { queryActiveFieldsAtPosition } from '../../../systems/field.system.ts';
 import { addMessage, MessageLogCategory } from '../../../systems/message.system.ts';
 import { getTurnsPerDay } from '../../../systems/world_clock.system.ts';
@@ -21,8 +21,10 @@ import {
 } from '../../../types/components.types.ts';
 import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { assertNever } from '../../../utils/assert.ts';
+import { isHostile } from '../../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG } from '../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_PSIONICS_KEY, DND35E_RULE_KEY, DND35E_TRANSIT_LOCK_TAG } from '../constants/protocol_keys.constants.ts';
+import { syncDnD35eActorSpatialFootprint } from '../spatial/footprint_resolver.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../srd_registry.ts';
 import type { DnD35EntityData } from '../types/dnd35e.types.ts';
@@ -137,6 +139,175 @@ export function isAttackBlockedByPlanarPhase(
   return { blocked: false };
 }
 
+function canFootprintOccupySwapDestination(
+  state: GameState,
+  anchorX: number,
+  anchorY: number,
+  width: number,
+  height: number,
+  z: number,
+  ignoredIds: ReadonlySet<EntityId>
+): boolean {
+  const safeW = Math.max(1, width);
+  const safeH = Math.max(1, height);
+  for (let dy = 0; dy < safeH; dy++) {
+    for (let dx = 0; dx < safeW; dx++) {
+      const tx = anchorX + dx;
+      const ty = anchorY + dy;
+      if (!isInMapBounds(state.map, tx, ty, z)) {
+        return false;
+      }
+      const tileDef = getTileDefAt(state, tx, ty, z);
+      if (!tileDef || !tileDef.walkable) {
+        return false;
+      }
+      const occupants = getEntitiesAtPosition(state, tx, ty, z);
+      for (const occId of occupants) {
+        if (ignoredIds.has(occId)) continue;
+        const isBlocking =
+          getComponent(state, occId, ComponentType.Fighter) !== undefined ||
+          getComponent(state, occId, ComponentType.Actor) !== undefined ||
+          getComponent(state, occId, ComponentType.Structural) !== undefined;
+        if (isBlocking) {
+          return false;
+        }
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Shared SPOC for tactical position swaps across spells (*Benign Transposition*, *Baleful Transposition*,
+ * *Protective Interposition*) and psionic powers (*Dimension Swap*).
+ * Validates dimensional anchors, willing-ally constraints, and destination footprint clearance.
+ */
+export function executePositionSwap(params: {
+  readonly state: GameState;
+  readonly casterId: EntityId;
+  readonly targetId: EntityId;
+  readonly effectName: string;
+  readonly requireWillingAlly: boolean;
+  readonly provokesAoO: boolean;
+  readonly maxRangeFt?: number | undefined;
+}): { readonly state: GameState; readonly swapped: boolean } {
+  const { state, casterId, targetId, effectName, requireWillingAlly, provokesAoO, maxRangeFt } = params;
+  if (targetId === casterId) return { state, swapped: false };
+
+  const casterLock = isActorTransitBlocked(state, casterId);
+  if (casterLock.blocked) {
+    return {
+      state: addMessage(
+        state,
+        casterLock.reason ?? `${effectName}: Caster is anchored against position swaps.`,
+        MessageLogCategory.CombatMiss
+      ),
+      swapped: false
+    };
+  }
+  const targetLock = isActorTransitBlocked(state, targetId);
+  if (targetLock.blocked) {
+    return {
+      state: addMessage(
+        state,
+        targetLock.reason ?? `${effectName}: Target is anchored against position swaps.`,
+        MessageLogCategory.CombatMiss
+      ),
+      swapped: false
+    };
+  }
+  if (requireWillingAlly && isHostile(state, casterId, targetId)) {
+    const targetName = resolveEntityDisplayName(state, targetId, 'Target');
+    return {
+      state: addMessage(
+        state,
+        `${effectName}: Hostile ${targetName} refuses tactical position swap.`,
+        MessageLogCategory.CombatMiss
+      ),
+      swapped: false
+    };
+  }
+
+  const casterPos = getComponent(state, casterId, ComponentType.Position) as PositionComponent | undefined;
+  const otherPos = getComponent(state, targetId, ComponentType.Position) as PositionComponent | undefined;
+  if (!casterPos || !otherPos) return { state, swapped: false };
+
+  if (maxRangeFt !== undefined && maxRangeFt > 0) {
+    const distSquares = Math.max(Math.abs(otherPos.x - casterPos.x), Math.abs(otherPos.y - casterPos.y));
+    if (distSquares * FEET_PER_GRID_SQUARE > maxRangeFt) {
+      return {
+        state: addMessage(
+          state,
+          `${effectName} fails: target exceeds maximum swap range of ${maxRangeFt} ft.`,
+          MessageLogCategory.System
+        ),
+        swapped: false
+      };
+    }
+  }
+
+  const casterW = Math.max(1, casterPos.footprintWidth ?? 1);
+  const casterH = Math.max(1, casterPos.footprintHeight ?? 1);
+  const otherW = Math.max(1, otherPos.footprintWidth ?? 1);
+  const otherH = Math.max(1, otherPos.footprintHeight ?? 1);
+  const swapPairIds = new Set<EntityId>([casterId, targetId]);
+  const casterFitsAtOther = canFootprintOccupySwapDestination(
+    state,
+    otherPos.x,
+    otherPos.y,
+    casterW,
+    casterH,
+    otherPos.z ?? 0,
+    swapPairIds
+  );
+  const otherFitsAtCaster = canFootprintOccupySwapDestination(
+    state,
+    casterPos.x,
+    casterPos.y,
+    otherW,
+    otherH,
+    casterPos.z ?? 0,
+    swapPairIds
+  );
+  const casterName = resolveEntityDisplayName(state, casterId, 'Caster');
+  const otherName = resolveEntityDisplayName(state, targetId, 'Ally');
+  if (!casterFitsAtOther || !otherFitsAtCaster) {
+    return {
+      state: addMessage(
+        state,
+        `${effectName}: Insufficient clear space to swap positions between ${casterName} and ${otherName}.`,
+        MessageLogCategory.CombatMiss
+      ),
+      swapped: false
+    };
+  }
+
+  const nextCasterPos: PositionComponent = {
+    ...casterPos,
+    x: otherPos.x,
+    y: otherPos.y,
+    ...(otherPos.z !== undefined ? { z: otherPos.z } : {})
+  };
+  const nextOtherPos: PositionComponent = {
+    ...otherPos,
+    x: casterPos.x,
+    y: casterPos.y,
+    ...(casterPos.z !== undefined ? { z: casterPos.z } : {})
+  };
+  let nextState = addComponent(state, casterId, nextCasterPos);
+  nextState = addComponent(nextState, targetId, nextOtherPos);
+  nextState = syncDnD35eActorSpatialFootprint(nextState, casterId);
+  nextState = syncDnD35eActorSpatialFootprint(nextState, targetId);
+  return {
+    state: addMessage(
+      nextState,
+      `${effectName}: ${casterName} and ${otherName} swap positions cleanly${provokesAoO ? '' : ' without provoking AoOs'}!`,
+      MessageLogCategory.System
+    ),
+    swapped: true
+  };
+}
+
 /** Shared generalized planar transit resolver for spells, psionic powers, PLAs & linked willing allies (`Gap 26`). */
 export function executePlanarTransitEffect(params: {
   readonly state: GameState;
@@ -175,6 +346,20 @@ export function executePlanarTransitEffect(params: {
   }
 
   let nextState = state;
+  if (descriptor.transitKind === 'swap_positions') {
+    const swapTargetId = targetId !== casterId ? targetId : (params.linkedTargetIds?.[0] ?? targetId);
+    const swapRes = executePositionSwap({
+      state: nextState,
+      casterId,
+      targetId: swapTargetId,
+      effectName,
+      requireWillingAlly: descriptor.requireWillingAlly ?? true,
+      provokesAoO: descriptor.provokesAoO ?? false,
+      ...(descriptor.maxRangeFt !== undefined ? { maxRangeFt: descriptor.maxRangeFt } : {})
+    });
+    return { state: swapRes.state, success: swapRes.swapped };
+  }
+
   const recipients = Array.from(
     new Set([targetId, ...(params.linkedTargetIds ?? []).slice(0, descriptor.linkedWillingMaxTargets)])
   );

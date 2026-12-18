@@ -1,0 +1,102 @@
+{
+  "aspect_of_the_deity": {
+    "id": "aspect_of_the_deity",
+    "name": "Aspect of the Deity",
+    "sourceOrigin": "non_srd",
+    "description": "Takes on celestial qualities: +4 Cha, darkvision 60 ft, resistance 20 (acid/cold/elec), DR 10/magic, SR 25.",
+    "level": 6,
+    "levelByClass": {
+      "cleric": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:apostle_of_peace": 6,
+      "tradition:exalted_arcanist": 6
+    },
+    "school": "transmutation",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "aotd_buff",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "aspect_of_the_deity_bundle",
+          "name": "Aspect of the Deity",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "aotd_cha",
+              "target": "cha",
+              "value": 4,
+              "type": "enhancement"
+            },
+            {
+              "id": "aotd_sr",
+              "target": "spell_resistance",
+              "value": 25,
+              "type": "untyped"
+            },
+            {
+              "id": "aotd_darkvision",
+              "target": "sense_range:darkvision",
+              "value": 60,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "aspect_of_the_deity_active",
+            "sense:darkvision_60"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {
+            "acid": 20,
+            "cold": 20,
+            "electricity": 20
+          },
+          "activatedAbilities": [],
+          "damageReduction": {
+            "amount": 10,
+            "bypassTags": [
+              "magic"
+            ]
+          }
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "good",
+      "buff"
+    ]
+  }
+}

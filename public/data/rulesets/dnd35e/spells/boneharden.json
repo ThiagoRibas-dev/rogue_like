@@ -1,0 +1,84 @@
+{
+  "boneharden": {
+    "id": "boneharden",
+    "name": "Boneharden",
+    "sourceOrigin": "non_srd",
+    "description": "Hardens target creature’s bones, causing aching joints that inflict -4 Dexterity (Fort negates).",
+    "level": 2,
+    "levelByClass": {
+      "druid": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "boneharden_dex",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "condition": {
+          "targetTagsNone": [
+            "type:ooze",
+            "type:elemental",
+            "type:plant",
+            "type:construct"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "boneharden_bundle",
+          "name": "Boneharden",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bh_dex",
+              "target": "dex",
+              "value": -4,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "boneharden_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "debuff"
+    ]
+  }
+}

@@ -718,6 +718,7 @@ export function executePsionicPower(
     if (
       (!saved || power.saveEffect !== 'negates') &&
       (power.modifiers.length > 0 ||
+        (power.grantedTags?.length ?? 0) > 0 ||
         power.grantedPrFormulaBase !== undefined ||
         power.halvesIncomingMagicOrPsionicDamage)
     ) {
@@ -755,6 +756,7 @@ export function executePsionicPower(
           displayName: power.name,
           sourcePath,
           casterLevel: potency,
+          ...(power.grantedTags && power.grantedTags.length > 0 ? { grantedTags: power.grantedTags } : {}),
           replaceExisting: true,
           polarity: isDebuffPower ? 'debuff' : 'buff'
         }
@@ -842,7 +844,7 @@ export function executePsionicPower(
       runningState = applyStatusEffect(runningState, targetId, power.appliesStatusId, dur, casterId, undefined, {
         displayName: power.name,
         linkedConditionId: power.appliesStatusId,
-        polarity: 'debuff'
+        polarity: offensivePower ? 'debuff' : 'buff'
       });
     }
   }

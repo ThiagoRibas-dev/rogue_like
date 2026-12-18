@@ -1,0 +1,57 @@
+{
+  "create_barrier_of_naach_tith": {
+    "id": "create_barrier_of_naach_tith",
+    "name": "Create Barrier of Naach-Tith",
+    "sourceOrigin": "non_srd",
+    "description": "Raises a spherical force barrier blocking both line of effect and spellcasting across it.",
+    "level": 6,
+    "levelByClass": {
+      "sorcerer": 6,
+      "wizard": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "10_minutes",
+    "range": "medium",
+    "duration": "1d4+4 hours",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "wall",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "naach_tith_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "abjuration_barrier",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": true,
+        "coverGeometry": {
+          "coverTier": "total",
+          "blocksLoS": false,
+          "blocksLoE": true
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "abjuration",
+      "barrier",
+      "spatial_field"
+    ]
+  }
+}

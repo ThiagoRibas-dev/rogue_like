@@ -1,0 +1,68 @@
+{
+  "aspect_of_the_platinum_dragon": {
+    "id": "aspect_of_the_platinum_dragon",
+    "name": "Aspect of the Platinum Dragon",
+    "sourceOrigin": "non_srd",
+    "description": "Takes aspect of Bahamut form and grants 110 temporary hit points.",
+    "level": 7,
+    "levelByClass": {
+      "sorcerer": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "subschool": "polymorph",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "plat_dragon_form",
+        "type": "form_overlay",
+        "targetRole": "caster",
+        "overlayMode": "polymorph",
+        "allowedCreatureTypes": [
+          "dragon"
+        ],
+        "grantsExAbilities": true,
+        "grantsSuAbilities": true,
+        "freeActionFormShift": false
+      },
+      {
+        "unitId": "plat_dragon_thp",
+        "type": "healing",
+        "targetRole": "caster",
+        "dice": "110",
+        "isTemporaryHp": true,
+        "invertsForUndead": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "polymorph",
+      "good",
+      "temp_hp"
+    ]
+  }
+}

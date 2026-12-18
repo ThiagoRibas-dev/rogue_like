@@ -1,0 +1,120 @@
+{
+  "antidragon_aura": {
+    "id": "antidragon_aura",
+    "name": "Antidragon Aura",
+    "sourceOrigin": "non_srd",
+    "description": "Grants subjects a +2 luck bonus (+1 per 4 CL above 5th, max +5) to AC and saves against dragons.",
+    "level": 3,
+    "levelByClass": {
+      "cleric": 3,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 25,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "multi_creature",
+      "maxClusterSpanFt": 30,
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "antidragon_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "statScalingRules": {
+          "ac": {
+            "baseValue": 2,
+            "perCL": 1,
+            "clStepInterval": 4,
+            "startAboveCL": 5,
+            "minCap": 2,
+            "maxCap": 5
+          },
+          "saves": {
+            "baseValue": 2,
+            "perCL": 1,
+            "clStepInterval": 4,
+            "startAboveCL": 5,
+            "minCap": 2,
+            "maxCap": 5
+          }
+        },
+        "effectBundle": {
+          "bundleId": "antidragon_aura_bundle",
+          "name": "Antidragon Aura",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "ad_ac",
+              "target": "ac",
+              "value": 2,
+              "type": "luck",
+              "condition": {
+                "targetTagsAny": [
+                  "type:dragon"
+                ]
+              }
+            },
+            {
+              "id": "ad_saves",
+              "target": "saves",
+              "value": 2,
+              "type": "luck",
+              "condition": {
+                "targetTagsAny": [
+                  "type:dragon"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "antidragon_aura_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "abjuration",
+      "ward"
+    ]
+  }
+}

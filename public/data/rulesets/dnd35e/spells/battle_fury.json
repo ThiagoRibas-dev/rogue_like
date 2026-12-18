@@ -1,0 +1,106 @@
+{
+  "battle_fury": {
+    "id": "battle_fury",
+    "name": "Battle Fury",
+    "sourceOrigin": "non_srd",
+    "description": "Grants allies in a 60-ft burst +2 morale Str/Con, +1 Will, and -2 AC as rage.",
+    "level": 3,
+    "levelByClass": {
+      "bard": 3,
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "1_minute",
+    "range": "long",
+    "duration": "concentration",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 2500,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "ally",
+        "self"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "unitId": "battle_fury_buff",
+        "type": "stat_bundle",
+        "targetRole": "area_occupant",
+        "effectBundle": {
+          "bundleId": "battle_fury_bundle",
+          "name": "Battle Fury",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "bf_str",
+              "target": "str",
+              "value": 2,
+              "type": "morale"
+            },
+            {
+              "id": "bf_con",
+              "target": "con",
+              "value": 2,
+              "type": "morale"
+            },
+            {
+              "id": "bf_will",
+              "target": "will",
+              "value": 1,
+              "type": "morale"
+            },
+            {
+              "id": "bf_ac",
+              "target": "ac",
+              "value": -2,
+              "type": "untyped"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "battle_fury_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "enchantment",
+      "war",
+      "buff"
+    ]
+  }
+}

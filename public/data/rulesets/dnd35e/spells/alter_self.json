@@ -1,0 +1,65 @@
+{
+  "alter_self": {
+    "id": "alter_self",
+    "name": "Alter Self",
+    "sourceOrigin": "srd",
+    "description": "Assume the form of a creature of the same type up to 5 HD (clamped by CL).",
+    "level": 2,
+    "levelByClass": {
+      "assassin": 2,
+      "bard": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:hexblade": 2,
+      "tradition:wu_jen": 2
+    },
+    "school": "transmutation",
+    "subschool": "polymorph",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "alter_self_form",
+        "type": "form_overlay",
+        "targetRole": "caster",
+        "overlayMode": "polymorph",
+        "allowedCreatureTypes": [],
+        "maxHitDiceScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "maxCap": 5
+        },
+        "grantsExAbilities": false,
+        "grantsSuAbilities": false,
+        "freeActionFormShift": false
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "polymorph"
+    ]
+  }
+}

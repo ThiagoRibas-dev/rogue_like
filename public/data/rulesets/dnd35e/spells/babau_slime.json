@@ -1,0 +1,59 @@
+{
+  "babau_slime": {
+    "id": "babau_slime",
+    "name": "Babau Slime",
+    "sourceOrigin": "non_srd",
+    "description": "Coats subject in corrosive slime dealing 1d8 acid damage to unarmed/natural/touch attackers.",
+    "level": 1,
+    "levelByClass": {
+      "druid": 1,
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "domain_ref:abyss": 3
+    },
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "babau_slime_ret",
+        "type": "retaliation_rider",
+        "targetRole": "primary_target",
+        "triggerCondition": "melee_adjacent",
+        "dice": "1d8",
+        "damageType": "acid",
+        "bypassesDr": true
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "retaliation",
+      "acid"
+    ]
+  }
+}

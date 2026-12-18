@@ -1,0 +1,71 @@
+{
+  "bone_chill": {
+    "id": "bone_chill",
+    "name": "Bone Chill",
+    "sourceOrigin": "non_srd",
+    "description": "Ray encases corporeal undead in ice, paralyzing them (Fort negates, SR No).",
+    "level": 2,
+    "levelByClass": {
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "necromancy",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "savingThrow": {
+      "saveType": "fort",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "ray",
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bone_chill_hold",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "paralyzed",
+        "duration": "1 round/level",
+        "eachRoundSaveRetry": true,
+        "condition": {
+          "targetTagsAny": [
+            "type:undead"
+          ],
+          "targetTagsNone": [
+            "subtype:incorporeal"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "necromancy",
+      "cold",
+      "anti_undead"
+    ]
+  }
+}

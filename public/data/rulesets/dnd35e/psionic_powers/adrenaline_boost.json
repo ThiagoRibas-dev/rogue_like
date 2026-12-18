@@ -1,0 +1,41 @@
+{
+  "adrenaline_boost": {
+    "id": "adrenaline_boost",
+    "name": "Adrenaline Boost",
+    "sourceOrigin": "non_srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "basePpCost": 1,
+    "manifestingTime": "swift",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "con",
+    "baseDurationRounds": 1,
+    "durationPerMlRounds": 0,
+    "modifiers": [
+      {
+        "id": "adrenaline_str",
+        "target": "str",
+        "value": 2,
+        "type": "insight"
+      },
+      {
+        "id": "adrenaline_dex",
+        "target": "dex",
+        "value": 2,
+        "type": "insight"
+      }
+    ],
+    "augmentation": {
+      "ppPerStep": 3,
+      "modifierValuePerStep": 1,
+      "summaryText": "+1 insight bonus to Strength and Dexterity per 3 additional PP."
+    },
+    "description": "Grants a +2 insight bonus to Strength and Dexterity for 1 round as a swift action (+1 per 3 additional PP)."
+  }
+}

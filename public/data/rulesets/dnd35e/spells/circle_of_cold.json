@@ -1,0 +1,85 @@
+{
+  "circle_of_cold": {
+    "id": "circle_of_cold",
+    "name": "Circle of Cold",
+    "sourceOrigin": "non_srd",
+    "description": "10-ft burst centered on caster deals 1d6 cold/CL (max 10d6) and paralyzes foes for 1 round (Ref partial).",
+    "level": 4,
+    "levelByClass": {
+      "sorcerer": 4,
+      "wizard": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "evocation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "ref",
+      "effect": "partial"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "circle_of_cold_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "1d6",
+        "damageType": "cold",
+        "diceCountScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 10
+        },
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "half"
+        }
+      },
+      {
+        "unitId": "circle_of_cold_paralyze",
+        "type": "condition",
+        "targetRole": "area_occupant",
+        "conditionId": "paralyzed",
+        "duration": "1 round",
+        "savingThrow": {
+          "saveType": "ref",
+          "effect": "negates"
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "evocation",
+      "cold",
+      "aoe",
+      "paralyze"
+    ]
+  }
+}

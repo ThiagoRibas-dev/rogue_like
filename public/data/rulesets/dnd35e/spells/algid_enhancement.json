@@ -1,0 +1,132 @@
+{
+  "algid_enhancement": {
+    "id": "algid_enhancement",
+    "name": "Algid Enhancement",
+    "sourceOrigin": "non_srd",
+    "description": "Cold creatures gain +1 deflection AC, +1 attack, +2 saves vs fire (+1 per 3 CL), and 1d8 temp HP (+1 per 3 CL).",
+    "level": 6,
+    "levelByClass": {
+      "cleric": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "close",
+    "duration": "24 hours",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "multi_creature",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "algid_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "statScalingRules": {
+          "ac": {
+            "baseValue": 1,
+            "perCL": 1,
+            "clStepInterval": 3,
+            "startAboveCL": 1
+          },
+          "attack": {
+            "baseValue": 1,
+            "perCL": 1,
+            "clStepInterval": 3,
+            "startAboveCL": 1
+          },
+          "saves": {
+            "baseValue": 2,
+            "perCL": 1,
+            "clStepInterval": 3,
+            "startAboveCL": 1
+          }
+        },
+        "effectBundle": {
+          "bundleId": "algid_enhancement_bundle",
+          "name": "Algid Enhancement",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "alg_ac",
+              "target": "ac",
+              "value": 1,
+              "type": "deflection"
+            },
+            {
+              "id": "alg_atk",
+              "target": "attack",
+              "value": 1,
+              "type": "enhancement"
+            },
+            {
+              "id": "alg_fire",
+              "target": "saves",
+              "value": 2,
+              "type": "untyped",
+              "condition": {
+                "effectTagsAny": [
+                  "fire",
+                  "descriptor:fire"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "algid_enhancement_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      },
+      {
+        "unitId": "algid_thp",
+        "type": "healing",
+        "targetRole": "secondary_ally",
+        "dice": "1d8",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 3,
+          "startAboveCL": 0
+        },
+        "isTemporaryHp": true,
+        "invertsForUndead": false
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "cold",
+      "buff"
+    ]
+  }
+}

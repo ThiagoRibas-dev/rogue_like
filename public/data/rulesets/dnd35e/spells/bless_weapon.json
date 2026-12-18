@@ -1,0 +1,52 @@
+{
+  "bless_weapon": {
+    "id": "bless_weapon",
+    "name": "Bless Weapon",
+    "sourceOrigin": "srd",
+    "description": "Weapon bypasses evil/magic DR as good-aligned +1 weapon and auto-confirms threats vs evil.",
+    "level": 1,
+    "levelByClass": {
+      "paladin": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "domain_ref:glory": 2
+    },
+    "school": "transmutation",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bless_weapon_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "bypass:good"
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "good",
+      "weapon_buff"
+    ]
+  }
+}

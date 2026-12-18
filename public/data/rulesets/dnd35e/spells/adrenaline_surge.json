@@ -1,0 +1,83 @@
+{
+  "adrenaline_surge": {
+    "id": "adrenaline_surge",
+    "name": "Adrenaline Surge",
+    "sourceOrigin": "non_srd",
+    "description": "Your summoned creatures in range gain +4 enhancement bonus to Strength.",
+    "level": 2,
+    "levelByClass": {
+      "druid": 2,
+      "sorcerer": 2,
+      "wizard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "ally"
+      ]
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "adrenaline_surge_buff",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "adrenaline_surge_bundle",
+          "name": "Adrenaline Surge",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "ads_str",
+              "target": "str",
+              "value": 4,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "adrenaline_surge_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "transmutation",
+      "summon_buff"
+    ]
+  }
+}

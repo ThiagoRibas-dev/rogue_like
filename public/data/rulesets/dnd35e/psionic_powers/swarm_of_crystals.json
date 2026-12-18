@@ -1,0 +1,32 @@
+{
+  "swarm_of_crystals": {
+    "id": "swarm_of_crystals",
+    "name": "Swarm of Crystals",
+    "sourceOrigin": "srd",
+    "discipline": "metacreativity",
+    "subdiscipline": "creation",
+    "level": 2,
+    "basePpCost": 3,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 15,
+    "areaShape": "cone",
+    "areaRadiusFt": 15,
+    "targetScope": "area_enemies",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "damageType": "slashing",
+    "baseDamageDiceCount": 3,
+    "damageDieSides": 4,
+    "baseDurationRounds": 1,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 1,
+      "summaryText": "+1d4 slashing damage per additional PP."
+    },
+    "description": "Sprays thousands of razor-sharp crystal shards in a 15-ft cone dealing 3d4 slashing damage (+1d4 per additional PP), no save or PR."
+  }
+}

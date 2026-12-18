@@ -1,0 +1,57 @@
+{
+  "aura_of_cold_greater": {
+    "id": "aura_of_cold_greater",
+    "name": "Aura of Cold, Greater",
+    "sourceOrigin": "non_srd",
+    "description": "10-ft emanation deals 2d6 cold damage each round to all creatures within 10 ft.",
+    "level": 7,
+    "levelByClass": {
+      "cleric": 7,
+      "druid": 7
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "cold"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy"
+      ]
+    },
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "aura_cold_greater_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "2d6",
+        "damageType": "cold"
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "cold",
+      "aura"
+    ]
+  }
+}

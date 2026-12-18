@@ -1,0 +1,60 @@
+{
+  "blade_of_blood": {
+    "id": "blade_of_blood",
+    "name": "Blade of Blood",
+    "sourceOrigin": "non_srd",
+    "description": "Infuses a weapon with baleful energy dealing +1d6 damage (+3d6 if caster sacrifices 5 HP) on the next hit.",
+    "level": 1,
+    "levelByClass": {
+      "assassin": 1,
+      "blackguard": 1,
+      "cleric": 1,
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:duskblade": 1
+    },
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "swift",
+    "range": "touch",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "blade_of_blood_overlay",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "weapon",
+        "emitsTargetItemTag": "blade_of_blood_charged",
+        "triggerDescriptor": {
+          "triggerType": "touch_or_hit",
+          "charges": 1,
+          "damageDice": "1d6",
+          "damageType": "negative"
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "necromancy",
+      "weapon_buff"
+    ]
+  }
+}

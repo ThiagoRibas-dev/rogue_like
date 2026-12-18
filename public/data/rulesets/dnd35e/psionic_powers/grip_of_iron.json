@@ -1,0 +1,35 @@
+{
+  "grip_of_iron": {
+    "id": "grip_of_iron",
+    "name": "Grip of Iron",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 1,
+    "basePpCost": 1,
+    "manifestingTime": "immediate",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "str",
+    "baseDurationRounds": 0,
+    "durationPerMlRounds": 1,
+    "modifiers": [
+      {
+        "id": "grip_of_iron_grapple",
+        "target": "grapple",
+        "value": 4,
+        "type": "enhancement"
+      }
+    ],
+    "augmentation": {
+      "ppPerStep": 4,
+      "modifierValuePerStep": 2,
+      "summaryText": "+2 enhancement bonus on grapple checks per 4 additional PP."
+    },
+    "description": "Manifested as an immediate action, grants a +4 enhancement bonus on grapple checks for 1 round/level (+2 per 4 additional PP)."
+  }
+}

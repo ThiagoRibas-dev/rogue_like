@@ -1,0 +1,78 @@
+{
+  "antiplant_shell": {
+    "id": "antiplant_shell",
+    "name": "Antiplant Shell",
+    "sourceOrigin": "srd",
+    "description": "10-ft emanation keeps animated plants and plant creatures at bay.",
+    "level": 4,
+    "levelByClass": {
+      "druid": 4
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:wu_jen": 4
+    },
+    "school": "abjuration",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "emanation",
+    "aoeRadiusFt": 10,
+    "effectUnits": [
+      {
+        "unitId": "antiplant_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "field_antiplant_shell",
+        "radiusFt": 10,
+        "anchorToCaster": true,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "suppressedTags": [
+          "type:plant"
+        ]
+      },
+      {
+        "unitId": "antiplant_ward",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "effectBundle": {
+          "bundleId": "antiplant_shell_bundle",
+          "name": "Antiplant Shell",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "antiplant_shell_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "abjuration",
+      "ward"
+    ]
+  }
+}

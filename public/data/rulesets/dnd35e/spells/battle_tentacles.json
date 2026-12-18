@@ -1,0 +1,67 @@
+{
+  "battle_tentacles": {
+    "id": "battle_tentacles",
+    "name": "Battle Tentacles",
+    "sourceOrigin": "non_srd",
+    "description": "Spined black tentacles slow enemies by half and slash foes in a 20-ft spread for 2d6+4 damage.",
+    "level": 5,
+    "levelByClass": {
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "conjuration",
+    "subschool": "creation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "medium",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "enemy"
+      ]
+    },
+    "aoeShape": "spread",
+    "aoeRadiusFt": 20,
+    "effectUnits": [
+      {
+        "unitId": "battle_tentacles_field",
+        "type": "spatial_field",
+        "targetRole": "caster",
+        "fieldType": "battle_tentacles",
+        "radiusFt": 20,
+        "anchorToCaster": false,
+        "blocksLoS": false,
+        "blocksLoE": false,
+        "movementCostMultiplier": 2
+      },
+      {
+        "unitId": "battle_tentacles_dmg",
+        "type": "damage",
+        "targetRole": "area_occupant",
+        "dice": "2d6+4",
+        "damageType": "slashing"
+      }
+    ],
+    "tags": [
+      "arcane",
+      "conjuration",
+      "spatial_field",
+      "damage"
+    ]
+  }
+}

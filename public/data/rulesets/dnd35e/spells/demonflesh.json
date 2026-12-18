@@ -1,0 +1,88 @@
+{
+  "demonflesh": {
+    "id": "demonflesh",
+    "name": "Demonflesh",
+    "sourceOrigin": "non_srd",
+    "description": "Thickens your flesh for +1 natural armor enhancement per 5 CL (min +1, max +4).",
+    "level": 1,
+    "levelByClass": {
+      "blackguard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "domain_ref:demonic": 1
+    },
+    "school": "transmutation",
+    "descriptors": [
+      "evil"
+    ],
+    "classification": "spell",
+    "castingTime": "1_minute",
+    "range": "personal",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "demonflesh_na",
+        "type": "stat_bundle",
+        "targetRole": "caster",
+        "statScalingRules": {
+          "natural_armor": {
+            "baseValue": 0,
+            "perCL": 1,
+            "clStepInterval": 5,
+            "startAboveCL": 0,
+            "minCap": 1,
+            "maxCap": 4
+          }
+        },
+        "effectBundle": {
+          "bundleId": "demonflesh_bundle",
+          "name": "Demonflesh",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "df_na",
+              "target": "natural_armor",
+              "value": 1,
+              "type": "natural_armor_enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "demonflesh_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "evil",
+      "defense"
+    ]
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "clarity_of_purpose": {
+    "id": "clarity_of_purpose",
+    "name": "Clarity of Purpose",
+    "sourceOrigin": "non_srd",
+    "description": "Allies within a 30-ft burst gain a +4 morale bonus on Initiative checks.",
+    "level": 2,
+    "levelByClass": {
+      "bard": 2
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:shugenja": 2
+    },
+    "school": "enchantment",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "full_round",
+    "range": "personal",
+    "duration": "1 round/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "targeting": {
+      "mode": "area",
+      "validTargetCategories": [
+        "self",
+        "ally"
+      ]
+    },
+    "aoeShape": "burst",
+    "aoeRadiusFt": 30,
+    "effectUnits": [
+      {
+        "unitId": "clarity_of_purpose_init",
+        "type": "stat_bundle",
+        "targetRole": "secondary_ally",
+        "effectBundle": {
+          "bundleId": "clarity_of_purpose_bundle",
+          "name": "Clarity of Purpose",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "cop_init",
+              "target": "initiative",
+              "value": 4,
+              "type": "morale"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "clarity_of_purpose_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "enchantment",
+      "initiative",
+      "aura"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "ultrablast": {
+    "id": "ultrablast",
+    "name": "Ultrablast",
+    "sourceOrigin": "srd",
+    "discipline": "telepathy",
+    "level": 7,
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "fixed_ft",
+    "rangeFt": 15,
+    "areaShape": "burst_self",
+    "areaRadiusFt": 15,
+    "targetScope": "area_enemies",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "saveType": "will",
+    "saveEffect": "half",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "damageType": "untyped",
+    "baseDamageDiceCount": 13,
+    "damageDieSides": 6,
+    "baseDurationRounds": 1,
+    "augmentation": {
+      "ppPerStep": 1,
+      "damageDicePerStep": 1,
+      "summaryText": "+1d6 damage per additional PP."
+    },
+    "description": "Releases a horrid psychic shriek in a 15-ft-radius spread centered on you, dealing 13d6 damage (+1d6 per additional PP) to enemies (Will half)."
+  }
+}

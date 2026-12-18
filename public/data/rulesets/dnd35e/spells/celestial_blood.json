@@ -1,0 +1,113 @@
+{
+  "celestial_blood": {
+    "id": "celestial_blood",
+    "name": "Celestial Blood",
+    "sourceOrigin": "srd",
+    "description": "Nonevil creature gains resistance 10 to acid/cold/electricity, +4 vs poison, and DR 10/evil.",
+    "level": 6,
+    "levelByClass": {
+      "cleric": 6
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "domain_ref:pleasure": 6
+    },
+    "school": "abjuration",
+    "descriptors": [
+      "good"
+    ],
+    "classification": "spell",
+    "castingTime": "1_round",
+    "range": "touch",
+    "duration": "1 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "celestial_blood_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "condition": {
+          "targetTagsNone": [
+            "alignment:evil"
+          ]
+        },
+        "effectBundle": {
+          "bundleId": "celestial_blood_bundle",
+          "name": "Celestial Blood",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "cb_acid",
+              "target": "energy_resistance:acid",
+              "value": 10,
+              "type": "untyped"
+            },
+            {
+              "id": "cb_cold",
+              "target": "energy_resistance:cold",
+              "value": 10,
+              "type": "untyped"
+            },
+            {
+              "id": "cb_elec",
+              "target": "energy_resistance:electricity",
+              "value": 10,
+              "type": "untyped"
+            },
+            {
+              "id": "cb_poison",
+              "target": "saves",
+              "value": 4,
+              "type": "untyped",
+              "condition": {
+                "effectTagsAny": [
+                  "poison"
+                ]
+              }
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "celestial_blood_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {
+            "acid": 10,
+            "cold": 10,
+            "electricity": 10
+          },
+          "activatedAbilities": [],
+          "damageReduction": {
+            "amount": 10,
+            "bypassTags": [
+              "evil"
+            ]
+          }
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "abjuration",
+      "good",
+      "defense"
+    ]
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "death_coil": {
+    "id": "death_coil",
+    "name": "Death Coil",
+    "sourceOrigin": "non_srd",
+    "description": "Coil of negative energy deals 2d8 + 1/CL (max +10) negative damage to living creatures or heals undead.",
+    "level": 3,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:healer_warcraft": 3,
+      "tradition:necromancer_warcraft": 3
+    },
+    "school": "necromancy",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "half"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "death_coil_harm",
+        "type": "damage",
+        "targetRole": "primary_target",
+        "dice": "2d8",
+        "damageType": "negative",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 10
+        },
+        "condition": {
+          "targetTagsNone": [
+            "type:undead"
+          ]
+        }
+      },
+      {
+        "unitId": "death_coil_heal_undead",
+        "type": "healing",
+        "targetRole": "primary_target",
+        "dice": "2d8",
+        "flatBonusScaling": {
+          "baseValue": 0,
+          "perCL": 1,
+          "clStepInterval": 1,
+          "startAboveCL": 0,
+          "minCap": 1,
+          "maxCap": 10
+        },
+        "invertsForUndead": false,
+        "condition": {
+          "targetTagsAny": [
+            "type:undead"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "necromancy",
+      "negative"
+    ]
+  }
+}

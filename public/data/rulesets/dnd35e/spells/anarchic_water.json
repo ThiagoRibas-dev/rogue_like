@@ -1,0 +1,64 @@
+{
+  "anarchic_water": {
+    "id": "anarchic_water",
+    "name": "Anarchic Water",
+    "sourceOrigin": "non_srd",
+    "description": "Imbues a flask of water with chaotic energy dealing 2d4 damage to lawful outsiders.",
+    "level": 1,
+    "levelByClass": {
+      "cleric": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [
+      "chaotic"
+    ],
+    "classification": "spell",
+    "castingTime": "1_minute",
+    "range": "touch",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": true,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "materialCostGp": 25,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "anarchic_water_ov",
+        "type": "item_overlay",
+        "targetRole": "primary_target",
+        "targetItemFilter": "any",
+        "emitsTargetItemTag": "anarchic_water",
+        "triggerDescriptor": {
+          "triggerType": "touch_or_hit",
+          "targetTagsAny": [
+            "type:outsider"
+          ],
+          "charges": 1,
+          "damageDice": "2d4",
+          "damageType": "untyped"
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "chaotic",
+      "item_buff"
+    ]
+  }
+}

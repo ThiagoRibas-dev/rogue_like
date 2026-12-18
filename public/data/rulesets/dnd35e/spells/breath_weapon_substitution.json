@@ -1,0 +1,73 @@
+{
+  "breath_weapon_substitution": {
+    "id": "breath_weapon_substitution",
+    "name": "Breath Weapon Substitution",
+    "sourceOrigin": "non_srd",
+    "description": "Substitutes acid, cold, electricity, or fire for your breath weapon’s energy type.",
+    "level": 5,
+    "levelByClass": {
+      "sorcerer": 5,
+      "wizard": 5
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "transmutation",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "personal",
+    "duration": "instantaneous",
+    "components": {
+      "verbal": false,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": false,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "targeting": {
+      "mode": "personal"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "bws_grant",
+        "type": "grant_breath_weapon",
+        "targetRole": "caster",
+        "defaultModeId": "bws_substituted",
+        "diceCountScaling": {
+          "baseValue": 6,
+          "perCL": 1,
+          "clStepInterval": 2,
+          "startAboveCL": 0,
+          "minCap": 6,
+          "maxCap": 16
+        },
+        "modes": [
+          {
+            "modeId": "bws_substituted",
+            "name": "Substituted Breath Weapon",
+            "shape": "cone",
+            "baseRangeFt": 30,
+            "damageTypes": [
+              "cold"
+            ],
+            "dieType": "d8",
+            "saveType": "ref",
+            "saveEffect": "half",
+            "rechargeDice": "1d4"
+          }
+        ]
+      }
+    ],
+    "tags": [
+      "arcane",
+      "transmutation",
+      "breath_weapon"
+    ]
+  }
+}

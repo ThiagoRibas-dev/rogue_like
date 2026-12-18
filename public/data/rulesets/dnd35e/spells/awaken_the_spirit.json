@@ -1,0 +1,87 @@
+{
+  "awaken_the_spirit": {
+    "id": "awaken_the_spirit",
+    "name": "Awaken the Spirit",
+    "sourceOrigin": "non_srd",
+    "description": "Touched item grants +6 (+2/CL, max +20) enhancement bonus to skill checks.",
+    "level": 1,
+    "levelByClass": {},
+    "levelByDomain": {},
+    "levelByAccessTag": {
+      "tradition:shugenja": 1
+    },
+    "school": "transmutation",
+    "descriptors": [
+      "air"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 hour",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "ats_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "statScalingRules": {
+          "skill_all": {
+            "baseValue": 6,
+            "perCL": 2,
+            "clStepInterval": 1,
+            "startAboveCL": 0,
+            "minCap": 6,
+            "maxCap": 20
+          }
+        },
+        "effectBundle": {
+          "bundleId": "awaken_the_spirit_bundle",
+          "name": "Awaken the Spirit",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "ats_skill",
+              "target": "skill_all",
+              "value": 6,
+              "type": "enhancement"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "awaken_the_spirit_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "transmutation",
+      "air",
+      "skill_buff"
+    ]
+  }
+}

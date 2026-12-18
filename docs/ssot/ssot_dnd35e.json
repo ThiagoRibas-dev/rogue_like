@@ -3234,12 +3234,29 @@
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/system_content_item_ids.ts."
     ]
   },
+  "src/rulesets/dnd35e/system_content_psionic_ids.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical D&D 3.5e Psionic Power ID catalog for modular psionic_powers JSON loading.",
+    "canonicalEntryPoints": [
+      "PSIONIC_POWER_IDS",
+      "DnD35PsionicPowerId"
+    ],
+    "ownershipBoundary": {
+      "includes": "Pure implementation and exports for src/rulesets/dnd35e/system_content_psionic_ids.ts.",
+      "excludes": "External state mutation or unrelated subsystem logic."
+    },
+    "antiPatterns": [
+      "Do not duplicate or bypass exports from src/rulesets/dnd35e/system_content_psionic_ids.ts."
+    ]
+  },
   "src/rulesets/dnd35e/system_content_spell_ids.ts": {
     "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
     "tier": "tier2_cartridge",
-    "responsibility": "Canonical SRD Spell ID catalog for modular D&D 3.5e spell JSON loading.",
+    "responsibility": "Canonical SRD Spell ID catalog aggregating A-B, C-H, and I-Z shards for modular D&D 3.5e spell JSON loading.",
     "canonicalEntryPoints": [
-      "SPELL_IDS"
+      "SPELL_IDS",
+      "DnD35SpellId"
     ],
     "ownershipBoundary": {
       "includes": "Pure implementation and exports for src/rulesets/dnd35e/system_content_spell_ids.ts.",
@@ -3247,6 +3264,51 @@
     },
     "antiPatterns": [
       "Do not duplicate or bypass exports from src/rulesets/dnd35e/system_content_spell_ids.ts."
+    ]
+  },
+  "src/rulesets/dnd35e/system_content_spell_ids_a_to_b.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Alphabetical spell ID shard (A-B) aggregated by system_content_spell_ids.ts.",
+    "canonicalEntryPoints": [
+      "SPELL_IDS_A_TO_B"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly array of canonical A-B spell IDs.",
+      "excludes": "Spell loading or resolution logic."
+    },
+    "antiPatterns": [
+      "Import SPELL_IDS from system_content_spell_ids.ts outside shard aggregation."
+    ]
+  },
+  "src/rulesets/dnd35e/system_content_spell_ids_c_to_h.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Alphabetical spell ID shard (C-H) aggregated by system_content_spell_ids.ts.",
+    "canonicalEntryPoints": [
+      "SPELL_IDS_C_TO_H"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly array of canonical C-H spell IDs.",
+      "excludes": "Spell loading or resolution logic."
+    },
+    "antiPatterns": [
+      "Import SPELL_IDS from system_content_spell_ids.ts outside shard aggregation."
+    ]
+  },
+  "src/rulesets/dnd35e/system_content_spell_ids_i_to_z.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Alphabetical spell ID shard (I-Z) aggregated by system_content_spell_ids.ts.",
+    "canonicalEntryPoints": [
+      "SPELL_IDS_I_TO_Z"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly array of canonical I-Z spell IDs.",
+      "excludes": "Spell loading or resolution logic."
+    },
+    "antiPatterns": [
+      "Import SPELL_IDS from system_content_spell_ids.ts outside shard aggregation."
     ]
   },
   "src/rulesets/dnd35e/templates.ts": {

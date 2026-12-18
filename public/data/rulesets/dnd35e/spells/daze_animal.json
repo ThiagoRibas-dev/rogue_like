@@ -1,0 +1,69 @@
+{
+  "daze_animal": {
+    "id": "daze_animal",
+    "name": "Daze Animal",
+    "sourceOrigin": "non_srd",
+    "description": "Dazes one Medium or smaller animal of 4 HD or less for 1 round (Will negates).",
+    "level": 0,
+    "levelByClass": {
+      "druid": 0
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "enchantment",
+    "subschool": "compulsion",
+    "descriptors": [
+      "mind_affecting"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "1 round",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "negates"
+    },
+    "targeting": {
+      "mode": "single_creature",
+      "maxTargetHitDice": 4,
+      "validTargetCategories": [
+        "enemy",
+        "creature"
+      ]
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "daze_animal_cond",
+        "type": "condition",
+        "targetRole": "primary_target",
+        "conditionId": "dazed",
+        "duration": "1 round",
+        "maxTargetHitDice": 4,
+        "condition": {
+          "targetTagsAny": [
+            "type:animal"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "divine",
+      "enchantment",
+      "daze",
+      "animal"
+    ]
+  }
+}

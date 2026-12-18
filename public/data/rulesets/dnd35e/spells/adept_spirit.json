@@ -1,0 +1,103 @@
+{
+  "adept_spirit": {
+    "id": "adept_spirit",
+    "name": "Adept Spirit",
+    "sourceOrigin": "non_srd",
+    "description": "Grants +1 insight CL and +2 insight on Will saves, Concentration, and Intelligence checks/skills for 1 min when discharged.",
+    "level": 2,
+    "levelByClass": {
+      "cleric": 2,
+      "sorcerer": 3,
+      "wizard": 3
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [
+      "incarnum"
+    ],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "touch",
+    "duration": "1 hour/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": true,
+    "savingThrow": {
+      "saveType": "will",
+      "effect": "harmless"
+    },
+    "aoeShape": "single",
+    "aoeRadiusFt": 0,
+    "effectUnits": [
+      {
+        "unitId": "adept_spirit_buff",
+        "type": "stat_bundle",
+        "targetRole": "primary_target",
+        "effectBundle": {
+          "bundleId": "adept_spirit_bundle",
+          "name": "Adept Spirit",
+          "category": "trait",
+          "usageMode": "passive",
+          "modifiers": [
+            {
+              "id": "as_cl",
+              "target": "caster_level",
+              "value": 1,
+              "type": "insight"
+            },
+            {
+              "id": "as_will",
+              "target": "will",
+              "value": 2,
+              "type": "insight"
+            },
+            {
+              "id": "as_conc",
+              "target": "skill:concentration",
+              "value": 2,
+              "type": "insight"
+            },
+            {
+              "id": "as_k_arc",
+              "target": "skill:knowledge_arcana",
+              "value": 2,
+              "type": "insight"
+            },
+            {
+              "id": "as_spellcraft",
+              "target": "skill:spellcraft",
+              "value": 2,
+              "type": "insight"
+            }
+          ],
+          "ruleOverrides": [],
+          "grantedTags": [
+            "adept_spirit_active"
+          ],
+          "grantedFeats": [],
+          "virtualFeatGrants": [],
+          "classSkillsAdded": [],
+          "immunities": [],
+          "vulnerabilities": [],
+          "energyResistances": {},
+          "activatedAbilities": []
+        }
+      }
+    ],
+    "tags": [
+      "arcane",
+      "divine",
+      "divination",
+      "incarnum"
+    ]
+  }
+}
