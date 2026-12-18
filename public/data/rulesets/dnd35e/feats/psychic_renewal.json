@@ -1,0 +1,29 @@
+{
+  "psychic_renewal": {
+    "id": "psychic_renewal",
+    "name": "Psychic Renewal",
+    "sourceOrigin": "non_srd",
+    "featCategory": "psionic",
+    "description": "Expend your psionic focus and spend Power Points equal to a martial maneuver's level as a swift action to immediately recover that expended maneuver.",
+    "isFighterBonusFeat": false,
+    "effectBundle": {
+      "bundleId": "feat_psychic_renewal",
+      "name": "Psychic Renewal",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "psychic_renewal",
+        "maxBase": 1,
+        "refreshCycle": "round",
+        "actionCost": "swift",
+        "unlimitedUses": true,
+        "poolTags": ["psionic", "maneuver_recovery"],
+        "poolAction": {
+          "kind": "recover_single_maneuver",
+          "focusCost": 1,
+          "ppPerManeuverLevel": 1
+        }
+      }
+    }
+  }
+}

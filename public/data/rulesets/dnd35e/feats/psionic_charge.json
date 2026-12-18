@@ -1,0 +1,15 @@
+{
+  "psionic_charge": {
+    "id": "psionic_charge",
+    "name": "Psionic Charge",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "Expend your psionic focus when charging to make a single turn of up to 90 degrees during your movement (XPH p. 50).",
+    "isFighterBonusFeat": true,
+    "psionicFocusRider": {
+      "trigger": "on_charge",
+      "focusCost": 1,
+      "allowChargeTurn": true
+    }
+  }
+}

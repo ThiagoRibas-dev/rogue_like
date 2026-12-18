@@ -1,0 +1,33 @@
+{
+  "resourceful_buyer": {
+    "id": "resourceful_buyer",
+    "name": "Resourceful Buyer",
+    "sourceOrigin": "non_srd",
+    "description": "You treat any settlement as one category larger when locating and purchasing goods, raising its effective gold piece limit (Races of Destiny p. 154).",
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "min_skill_ranks",
+      "skillId": "appraise",
+      "minRanks": 1
+    },
+    "modifiers": [
+      {
+        "id": "resourceful_buyer_gp_limit_step",
+        "target": "settlement_gp_limit_category_steps",
+        "value": 1,
+        "type": "untyped",
+        "sameSourceStackKey": "settlement_size_category_step",
+        "condition": {
+          "effectTagsAny": [
+            "transaction:buy",
+            "transaction:lookup"
+          ]
+        }
+      }
+    ],
+    "tags": [
+      "economy",
+      "settlement"
+    ]
+  }
+}

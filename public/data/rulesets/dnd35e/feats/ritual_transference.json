@@ -1,0 +1,49 @@
+{
+  "ritual_transference": {
+    "id": "ritual_transference",
+    "name": "Ritual Transference",
+    "sourceOrigin": "non_srd",
+    "description": "Perform a cooperative XP ritual sharing 50 XP across participants to empower caster level checks for 24 hours (PHB II / DMG II).",
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "min_skill_ranks",
+      "skillId": "spellcraft",
+      "minRanks": 5
+    },
+    "effectBundle": {
+      "bundleId": "feat_ritual_transference",
+      "name": "Ritual Transference",
+      "category": "feat",
+      "usageMode": "activated",
+      "ritualProfile": {
+        "ritualId": "ritual_transference",
+        "name": "Ritual Transference",
+        "minSkillRanks": {
+          "spellcraft": 5
+        },
+        "gpCost": 25,
+        "xpCost": 50,
+        "durationHours": 24,
+        "castTimeMinutes": 10,
+        "cooperativeXpAllowed": true,
+        "statusId": "ritual_transference_active",
+        "grantedModifiers": [
+          { "id": "ritual_transference_sr", "target": "caster_level_check_vs_sr", "value": 2, "type": "sacred" }
+        ],
+        "grantedTags": ["ritual:transference"]
+      },
+      "resourcePool": {
+        "poolId": "ritual_transference",
+        "maxBase": 1,
+        "refreshCycle": "daily",
+        "actionCost": "full_round",
+        "poolTags": ["ritual"],
+        "poolAction": {
+          "kind": "perform_ritual",
+          "ritualId": "ritual_transference"
+        }
+      }
+    },
+    "tags": ["general", "ritual"]
+  }
+}

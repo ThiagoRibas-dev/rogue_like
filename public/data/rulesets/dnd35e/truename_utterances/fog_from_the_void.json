@@ -1,0 +1,46 @@
+{
+  "fog_from_the_void": {
+    "id": "fog_from_the_void",
+    "name": "Fog from the Void",
+    "sourceOrigin": "third_party",
+    "lexicon": "perfected_map",
+    "level": 1,
+    "speakingTime": "standard",
+    "rangeFt": 100,
+    "areaRadiusFt": 20,
+    "hasReversedForm": false,
+    "normalEffect": {
+      "summary": "Calls freezing mist over a 20-ft radius, dealing 2d4 cold damage and imposing -2 attack.",
+      "targetScope": "area",
+      "saveType": "ref",
+      "saveEffect": "half",
+      "allowsSpellResistance": true,
+      "duration": "5 rounds",
+      "spellEffectUnits": [
+        {
+          "type": "damage",
+          "unitId": "fog_void_cold",
+          "targetRole": "area_occupant",
+          "dice": "2d4",
+          "damageType": "cold"
+        }
+      ],
+      "effectBundle": {
+        "bundleId": "fog_from_the_void_bundle",
+        "name": "Fog from the Void",
+        "category": "trait",
+        "usageMode": "passive",
+        "modifiers": [
+          { "id": "fog_void_atk", "target": "attack", "value": -2, "type": "untyped" }
+        ],
+        "ruleOverrides": [],
+        "grantedTags": ["env:obscuring_mist"],
+        "immunities": [],
+        "vulnerabilities": [],
+        "energyResistances": {},
+        "activatedAbilities": []
+      }
+    },
+    "description": "1st-level Perfected Map utterance reshaping a local zone with chilling fog (Tome of Magic p. 256)."
+  }
+}

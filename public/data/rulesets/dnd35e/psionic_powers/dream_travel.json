@@ -1,0 +1,28 @@
+{
+  "dream_travel": {
+    "id": "dream_travel",
+    "name": "Dream Travel",
+    "sourceOrigin": "srd",
+    "discipline": "psychoportation",
+    "level": 7,
+    "basePpCost": 13,
+    "manifestingTime": "standard",
+    "rangeType": "touch",
+    "areaShape": "single",
+    "targetScope": "creature",
+    "descriptors": [],
+    "saveType": "will",
+    "saveEffect": "negates",
+    "allowsPowerResistance": true,
+    "scalingAbility": "cha",
+    "baseDurationRounds": 10,
+    "durationPerMlRounds": 1,
+    "planarTransit": {
+      "transitKind": "dream",
+      "durationHours": 1,
+      "createSilverCord": true,
+      "linkedWillingMaxTargets": 4
+    },
+    "description": "Projects you and willing allies along the Region of Dreams while preserving a return cord (XPH p. 98)."
+  }
+}

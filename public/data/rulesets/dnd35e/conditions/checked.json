@@ -1,0 +1,10 @@
+{
+  "checked": {
+    "id": "checked",
+    "name": "Checked",
+    "description": "Prevented from achieving forward motion by an obstacle or strong wind; flying creatures are blown back 1d6 x 5 feet.",
+    "grantedTags": ["condition:checked"],
+    "modifiers": [],
+    "ruleOverrides": []
+  }
+}

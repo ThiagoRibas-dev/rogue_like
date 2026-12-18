@@ -1,0 +1,100 @@
+{
+  "wanderers_diplomacy": {
+    "id": "wanderers_diplomacy",
+    "name": "Wanderer's Diplomacy",
+    "sourceOrigin": "non_srd",
+    "description": "Grants three specialized tactical social actions: Canny Merchant (temporary +1 settlement tier supplier access), Intuitive Communication (bluff past language barriers, +5 DC across creature types), and Social Agility (full-round Diplomacy shift with temporary regression) (PHB II p. 85).",
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "bluff",
+          "minRanks": 4
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "diplomacy",
+          "minRanks": 4
+        }
+      ]
+    },
+    "modifiers": [],
+    "effectBundle": {
+      "bundleId": "feat_wanderers_diplomacy",
+      "name": "Wanderer's Diplomacy",
+      "category": "feat",
+      "usageMode": "passive",
+      "modifiers": [],
+      "grantedSocialActions": [
+        {
+          "id": "canny_merchant",
+          "name": "Canny Merchant (Locate Supplier)",
+          "description": "Use Diplomacy in a settlement to access merchants as if the community were one category larger for 24 hours.",
+          "category": "friendly",
+          "eligibilityCategory": "general",
+          "skillId": "diplomacy",
+          "baseDc": 15,
+          "patienceCost": 20,
+          "cooldownHours": 24,
+          "requiresSettlement": true,
+          "actionCost": "minute",
+          "actionDurationTurns": 600,
+          "grantsSupplierAccess": {
+            "durationTurns": 14400,
+            "categoryStepBonus": 1
+          }
+        },
+        {
+          "id": "intuitive_communication",
+          "name": "Intuitive Communication",
+          "description": "Use Bluff (DC 20, or DC 25 against a different creature type) to convey complex concepts across a language barrier.",
+          "category": "friendly",
+          "eligibilityCategory": "general",
+          "skillId": "bluff",
+          "baseDc": 20,
+          "differentCreatureTypeDcDelta": 5,
+          "patienceCost": 15,
+          "cooldownHours": 1,
+          "requiresLanguageBarrier": true,
+          "nonVerbal": true,
+          "actionCost": "minute",
+          "actionDurationTurns": 100,
+          "grantsTemporaryComprehension": {
+            "durationTurns": 100,
+            "targetScoped": true
+          }
+        },
+        {
+          "id": "social_agility",
+          "name": "Social Agility",
+          "description": "As a full-round action, rush a Diplomacy check to temporarily improve an Unfriendly or Indifferent target's attitude by 1 step for 1 minute before dropping 1 step below baseline for 1 hour.",
+          "category": "friendly",
+          "eligibilityCategory": "general",
+          "skillId": "diplomacy",
+          "baseDc": 15,
+          "dcFormula": "diplomacy_attitude_ladder",
+          "allowedStartingAttitudes": [
+            "unfriendly",
+            "indifferent"
+          ],
+          "patienceCost": 25,
+          "cooldownHours": 1,
+          "actionCost": "full_round",
+          "actionDurationTurns": 1,
+          "temporaryAttitudeShift": {
+            "durationTurns": 10,
+            "postExpiryStepDelta": -1,
+            "postExpiryDurationTurns": 600,
+            "maxStepUp": 1
+          }
+        }
+      ]
+    },
+    "tags": [
+      "social",
+      "diplomacy"
+    ]
+  }
+}

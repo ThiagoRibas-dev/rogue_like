@@ -1,0 +1,53 @@
+{
+  "detect_taint": {
+    "id": "detect_taint",
+    "name": "Detect Taint",
+    "sourceOrigin": "non_srd",
+    "description": "You sense the presence and severity of Corruption and Depravity within 60 feet (Heroes of Horror p. 129).",
+    "level": 1,
+    "levelByClass": {
+      "cleric": 1,
+      "druid": 1,
+      "paladin": 1,
+      "sorcerer": 1,
+      "wizard": 1
+    },
+    "levelByDomain": {},
+    "levelByAccessTag": {},
+    "school": "divination",
+    "descriptors": [],
+    "classification": "spell",
+    "castingTime": "standard",
+    "range": "close",
+    "duration": "10 min/level",
+    "components": {
+      "verbal": true,
+      "somatic": true,
+      "material": false,
+      "focus": false,
+      "divineFocus": true,
+      "sacrifice": false,
+      "corrupt": false,
+      "casterCosts": []
+    },
+    "allowsSpellResistance": false,
+    "aoeShape": "cone",
+    "aoeRadiusFt": 60,
+    "effectUnits": [
+      {
+        "type": "modify_taint",
+        "unitId": "detect_taint_scan",
+        "targetRole": "caster",
+        "mode": "detect",
+        "axis": "both",
+        "rangeFt": 60
+      }
+    ],
+    "tags": [
+      "divine",
+      "arcane",
+      "divination",
+      "taint"
+    ]
+  }
+}

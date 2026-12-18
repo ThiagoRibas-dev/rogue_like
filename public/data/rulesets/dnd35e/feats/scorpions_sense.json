@@ -1,0 +1,52 @@
+{
+  "scorpions_sense": {
+    "id": "scorpions_sense",
+    "name": "Scorpion's Sense",
+    "sourceOrigin": "non_srd",
+    "description": "Grants 10-foot tremorsense, or lets you focus tremorsense out to 20 feet for 1 minute per HD (Sandstorm p. 52).",
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "wis",
+      "minScore": 13
+    },
+    "effectBundle": {
+      "bundleId": "feat_scorpions_sense",
+      "name": "Scorpion's Sense",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:tremorsense"
+      ],
+      "grantedSenses": {
+        "tremorsenseRangeFt": 10
+      },
+      "modifiers": [
+        {
+          "id": "scorpions_sense_base",
+          "target": "sense_range:tremorsense",
+          "value": 10,
+          "type": "untyped"
+        }
+      ],
+      "resourcePool": {
+        "poolId": "scorpions_sense",
+        "maxBase": 1,
+        "refreshCycle": "daily",
+        "actionCost": "swift",
+        "poolAction": {
+          "kind": "sense_overlay",
+          "senseType": "tremorsense",
+          "rangeFt": 20,
+          "durationMinutesPerHd": 1,
+          "statusId": "sense_overlay_scorpions_sense",
+          "grantsSelfTag": "trait:tremorsense"
+        }
+      }
+    },
+    "tags": [
+      "general",
+      "senses"
+    ]
+  }
+}

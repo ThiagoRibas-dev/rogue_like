@@ -1,0 +1,28 @@
+{
+  "child_of_shadow": {
+    "id": "child_of_shadow",
+    "name": "Child of Shadow",
+    "sourceOrigin": "non_srd",
+    "discipline": "shadow_hand",
+    "level": 1,
+    "maneuverType": "stance",
+    "classification": "su",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Shadows cloak you as you move, granting 20% concealment (Tome of Battle p. 76).",
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "child_of_shadow_concealment",
+          "target": "concealment",
+          "value": 20,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:child_of_shadow"
+      ]
+    }
+  }
+}

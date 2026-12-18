@@ -1,0 +1,49 @@
+{
+  "amon": {
+    "id": "amon",
+    "name": "Amon",
+    "title": "The Void Before the Stars",
+    "sourceOrigin": "third_party",
+    "level": 1,
+    "bindingDc": 20,
+    "signDescription": "A pair of curved ram's horns sprouts from your forehead.",
+    "influenceDescription": "Amon makes you sullen and hostile toward lawful creatures and worshippers of deities.",
+    "grantedTags": ["senses:darkvision:60", "vestige:amon"],
+    "modifiers": [],
+    "ruleOverrides": [],
+    "grantedAbilities": [
+      {
+        "abilityId": "fire_breath",
+        "name": "Fire Breath",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "cooldownRounds": 5,
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "allowsSpellResistance": false,
+        "description": "Exhales a 30-ft line of fire dealing 1d6 fire damage per EBL (5-round cooldown).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "amon_fire_breath_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "diceCountScaling": {
+              "baseValue": 0,
+              "perCL": 1,
+              "clStepInterval": 1,
+              "startAboveCL": 0,
+              "minCap": 1,
+              "maxCap": 10
+            },
+            "damageType": "fire"
+          }
+        ]
+      }
+    ],
+    "description": "1st-level vestige granting Darkvision, Ram Attack, and Fire Breath (Tome of Magic p. 22)."
+  }
+}

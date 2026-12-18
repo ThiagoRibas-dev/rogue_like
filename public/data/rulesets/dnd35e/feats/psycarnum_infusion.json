@@ -1,0 +1,40 @@
+{
+  "psycarnum_infusion": {
+    "id": "psycarnum_infusion",
+    "name": "Psycarnum Infusion",
+    "sourceOrigin": "non_srd",
+    "description": "Once per round, infuse a soulmeld or Incarnum feat receptacle so it functions at full essentia capacity until the start of your next turn (Magic of Incarnum p. 40).",
+    "featCategory": "incarnum",
+    "prerequisites": {
+      "type": "has_tag",
+      "tag": "trait:naturally_psionic"
+    },
+    "essentiaPoolBonus": 1,
+    "effectBundle": {
+      "bundleId": "feat_psycarnum_infusion",
+      "name": "Psycarnum Infusion",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "psycarnum_infusion",
+        "maxBase": 1,
+        "refreshCycle": "round",
+        "actionCost": "swift",
+        "unlimitedUses": true,
+        "poolTags": [
+          "incarnum"
+        ],
+        "poolAction": {
+          "kind": "essentia_capacity_override",
+          "durationRounds": 1,
+          "requiresPsionicFocus": false,
+          "targetReceptacleFilter": "any_unlocked"
+        }
+      }
+    },
+    "tags": [
+      "incarnum",
+      "psionic"
+    ]
+  }
+}

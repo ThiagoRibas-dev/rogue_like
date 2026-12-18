@@ -1,0 +1,36 @@
+{
+  "contingency_psionic": {
+    "id": "contingency_psionic",
+    "name": "Contingency, Psionic",
+    "sourceOrigin": "srd",
+    "discipline": "psychometabolism",
+    "level": 6,
+    "basePpCost": 11,
+    "manifestingTime": "standard",
+    "rangeType": "personal",
+    "areaShape": "single",
+    "targetScope": "self",
+    "descriptors": [],
+    "saveType": "none",
+    "saveEffect": "none",
+    "allowsPowerResistance": false,
+    "scalingAbility": "int",
+    "baseDurationRounds": 100,
+    "xpCost": 15,
+    "effectLifecycle": {
+      "effectId": "psionic_contingency_ward",
+      "displayName": "Psionic Contingency",
+      "isPermanent": false,
+      "dismissible": true,
+      "maxCharges": 1,
+      "triggerRelease": {
+        "triggerWindows": ["on_will_save", "on_lethal_hp_threshold", "on_custom_trigger"],
+        "actionCost": "free",
+        "consumesCharge": true,
+        "releasePowerId": "body_adjustment",
+        "healDice": "2d12"
+      }
+    },
+    "description": "Binds a companion power that discharges automatically when its trigger condition occurs (XPH p. 86)."
+  }
+}

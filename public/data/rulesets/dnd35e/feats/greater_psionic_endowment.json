@@ -1,0 +1,20 @@
+{
+  "greater_psionic_endowment": {
+    "id": "greater_psionic_endowment",
+    "name": "Greater Psionic Endowment",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "Expend your psionic focus when manifesting a power to add +2 to its save DC instead of +1 (XPH p. 47).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "psionic_endowment"
+    },
+    "psionicFocusRider": {
+      "trigger": "on_manifest_power",
+      "focusCost": 1,
+      "saveDcBonus": 2,
+      "replacesFeatId": "psionic_endowment"
+    }
+  }
+}

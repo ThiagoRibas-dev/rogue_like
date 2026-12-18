@@ -1,0 +1,30 @@
+{
+  "sanctify_relic": {
+    "id": "sanctify_relic",
+    "name": "Sanctify Relic",
+    "sourceOrigin": "non_srd",
+    "description": "Create sanctified relics linked to your patron deity (Complete Divine p. 84).",
+    "featCategory": "item_creation",
+    "prerequisites": {
+      "type": "min_caster_level",
+      "minCasterLevel": 5
+    },
+    "effectBundle": {
+      "bundleId": "feat_sanctify_relic",
+      "name": "Sanctify Relic",
+      "category": "feat",
+      "usageMode": "passive",
+      "itemCreationProfile": {
+        "kind": "sanctified_relic",
+        "baseGpFactor": 50,
+        "xpDivisor": 25,
+        "zeroLevelFactor": 1,
+        "minXpCost": 1,
+        "requiresDeityLink": true,
+        "cooperativeXpAllowed": true,
+        "baseDaysPerThousandGp": 1
+      }
+    },
+    "tags": ["item_creation", "divine"]
+  }
+}

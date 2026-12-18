@@ -1,0 +1,45 @@
+{
+  "sapphire_fist": {
+    "id": "sapphire_fist",
+    "name": "Sapphire Fist",
+    "sourceOrigin": "non_srd",
+    "description": "Invest essentia into this feat to gain an insight bonus to unarmed damage and Stunning Fist save DC equal to the invested essentia; locked until rest once invested (Magic of Incarnum p. 40).",
+    "featCategory": "incarnum",
+    "prerequisites": {
+      "type": "has_feat",
+      "featId": "stunning_fist"
+    },
+    "essentiaPoolBonus": 1,
+    "essentiaReceptacle": {
+      "receptacleId": "feat:sapphire_fist",
+      "label": "Sapphire Fist (+dmg/DC)",
+      "lockUntilRest": true,
+      "capacityBonus": 0,
+      "perPointModifiers": [
+        {
+          "id": "sapphire_fist_damage",
+          "target": "strike_damage",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "feat:sapphire_fist",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight",
+          "condition": {
+            "effectTagsAny": [
+              "weapon:unarmed_strike"
+            ]
+          }
+        }
+      ],
+      "perPointTags": []
+    },
+    "tags": [
+      "incarnum",
+      "combat"
+    ]
+  }
+}

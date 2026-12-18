@@ -1,0 +1,46 @@
+{
+  "song_of_the_white_raven": {
+    "id": "song_of_the_white_raven",
+    "name": "Song of the White Raven",
+    "sourceOrigin": "non_srd",
+    "description": "While in a White Raven stance, you can activate Bardic Music Inspire Courage as a swift action and stack Crusader/Warblade and Bard levels for Inspire Courage progression (Tome of Battle p. 32).",
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "white_raven",
+          "minCount": 1
+        },
+        {
+          "type": "has_tag",
+          "tag": "feature:bardic_music"
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_song_of_the_white_raven",
+      "name": "Song of the White Raven",
+      "category": "feat",
+      "usageMode": "passive",
+      "poolActionCostOverrides": [
+        {
+          "id": "song_of_the_white_raven_swift_bardic",
+          "targetPoolTagsAny": [
+            "pool:bardic_music"
+          ],
+          "overrideActionCost": "swift",
+          "requiredSelfTagsAll": [
+            "martial_stance:discipline:white_raven"
+          ]
+        }
+      ]
+    },
+    "tags": [
+      "general",
+      "martial",
+      "white_raven"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "psionic_meditation": {
+    "id": "psionic_meditation",
+    "name": "Psionic Meditation",
+    "sourceOrigin": "srd",
+    "featCategory": "psionic",
+    "description": "You can become psionically focused as a move action instead of a full-round action (XPH p. 50).",
+    "isFighterBonusFeat": false,
+    "poolActionCostOverrides": [
+      {
+        "id": "psionic_meditation_move_focus",
+        "targetPoolTagsAny": ["psionic"],
+        "targetPoolActionKindsAny": ["gain_psionic_focus"],
+        "overrideActionCost": "move"
+      }
+    ]
+  }
+}

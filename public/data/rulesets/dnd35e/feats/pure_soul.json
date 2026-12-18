@@ -1,0 +1,40 @@
+{
+  "pure_soul": {
+    "id": "pure_soul",
+    "name": "Pure Soul",
+    "sourceOrigin": "non_srd",
+    "description": "Your spirit resists all planar and unnatural corruption; you are completely immune to Taint (Corruption and Depravity) and gain no taint score (Heroes of Horror p. 124).",
+    "featCategory": "general",
+    "prerequisites": {
+      "type": "alignment_in",
+      "allowedAlignments": [
+        "LG",
+        "NG",
+        "CG",
+        "LN",
+        "N",
+        "CN"
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_pure_soul",
+      "name": "Pure Soul",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "trait:taint_immunity"
+      ],
+      "ruleOverrides": [
+        {
+          "id": "pure_soul_taint_immunity",
+          "ruleKey": "taint_immunity",
+          "value": true
+        }
+      ]
+    },
+    "tags": [
+      "general",
+      "taint"
+    ]
+  }
+}

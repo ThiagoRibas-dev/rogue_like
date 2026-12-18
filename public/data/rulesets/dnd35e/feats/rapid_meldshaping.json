@@ -1,0 +1,38 @@
+{
+  "rapid_meldshaping": {
+    "id": "rapid_meldshaping",
+    "name": "Rapid Meldshaping",
+    "sourceOrigin": "non_srd",
+    "description": "Once per day as a full-round action (provoking attacks of opportunity), unshape one soulmeld and shape a different eligible soulmeld; the newly shaped soulmeld cannot be bound to a chakra until you rest (Magic of Incarnum p. 40).",
+    "featCategory": "incarnum",
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "con",
+      "minScore": 13
+    },
+    "effectBundle": {
+      "bundleId": "feat_rapid_meldshaping",
+      "name": "Rapid Meldshaping",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "rapid_meldshaping",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "full_round",
+        "poolTags": [
+          "incarnum"
+        ],
+        "poolAction": {
+          "kind": "reshape_soulmeld",
+          "actionCost": "full_round",
+          "provokesAoO": true,
+          "blocksChakraBindUntilRest": true
+        }
+      }
+    },
+    "tags": [
+      "incarnum"
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "blown_away": {
+    "id": "blown_away",
+    "name": "Blown Away",
+    "description": "Depending on size, a creature knocked off its feet by wind rolls away and takes nonlethal damage, knocked prone at destination.",
+    "grantedTags": ["condition:blown_away", "condition:prone"],
+    "modifiers": [
+      { "id": "blown_away_attack", "target": "attack", "value": -4, "type": "untyped" },
+      { "id": "blown_away_ac", "target": "ac", "value": -4, "type": "untyped" }
+    ],
+    "ruleOverrides": [
+      { "id": "blown_away_blocks_charge", "ruleKey": "blocks_charge", "value": true, "priority": 10 }
+    ]
+  }
+}

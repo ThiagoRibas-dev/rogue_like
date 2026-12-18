@@ -1,0 +1,30 @@
+{
+  "sense_quintessence": {
+    "id": "sense_quintessence",
+    "name": "Sense Quintessence",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "When using Detect Magic and concentrating for 3 rounds, discern Thoon quintessence and read its potency rating (Monster Manual V).",
+    "prerequisites": {
+      "type": "min_affiliation",
+      "affiliationId": "thoon",
+      "minScore": 5
+    },
+    "substanceDetectionProfiles": [
+      {
+        "substanceId": "quintessence",
+        "name": "Quintessence",
+        "requiresDetectMagicActive": true,
+        "revealPresenceRound": 1,
+        "revealPotencyRound": 3,
+        "rangeFt": 60,
+        "potencyThresholds": [
+          { "label": "trace", "minAmount": 1, "maxAmount": 2 },
+          { "label": "moderate", "minAmount": 3, "maxAmount": 6 },
+          { "label": "strong", "minAmount": 7, "maxAmount": 12 },
+          { "label": "overwhelming", "minAmount": 13 }
+        ]
+      }
+    ]
+  }
+}

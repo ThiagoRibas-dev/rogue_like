@@ -1,0 +1,50 @@
+{
+  "raptor_school": {
+    "id": "raptor_school",
+    "name": "Raptor School",
+    "sourceOrigin": "non_srd",
+    "description": "Tactical feat granting Eagle's Swoop, Hawk's Tumble, and Falcon's Dive maneuvers triggered by charge and tactical positioning setup (Complete Warrior p. 111).",
+    "featCategory": "tactical",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "wis",
+          "minScore": 13
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "jump",
+          "minRanks": 5
+        }
+      ]
+    },
+    "tacticalOptions": [
+      {
+        "optionId": "eagles_swoop",
+        "name": "Eagle's Swoop",
+        "kind": "setup_charge_payoff",
+        "setupTrigger": "on_charge",
+        "payoffTrigger": "on_attack",
+        "payoffBonusPerStep": 2,
+        "maxStacks": 2,
+        "expiresAfterRounds": 2,
+        "grantedModifiers": [
+          {
+            "id": "raptor_swoop_damage",
+            "target": "damage",
+            "value": 2,
+            "type": "untyped"
+          }
+        ]
+      }
+    ],
+    "tags": [
+      "tactical",
+      "combat",
+      "fighter_bonus"
+    ]
+  }
+}
