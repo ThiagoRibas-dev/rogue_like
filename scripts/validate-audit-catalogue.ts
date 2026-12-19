@@ -35,20 +35,30 @@ function main(): void {
   errors.push(...primitiveLedger.errors);
   const knownRuntimeFingerprints = primitiveLedger.knownRuntimeFingerprints;
   const gapIds = primitiveLedger.gapIds;
+  const openGapIds = primitiveLedger.openGapIds;
   const entryIds = new Set<string>();
   let totalRows = 0;
   let completeRows = 0;
   let pendingRows = 0;
+  let legacyUnverifiedRows = 0;
 
   for (const domain of DOMAIN_IDS) {
     const rows = readJsonLines(join(AUDIT_ROOT, `${domain}.jsonl`));
     totalRows += rows.length;
     rows.forEach((row, index): void => {
-      const rowErrors = validateSourceEntry(row, domain, globalRuntimeFingerprint, knownRuntimeFingerprints, gapIds);
+      const rowErrors = validateSourceEntry(
+        row,
+        domain,
+        globalRuntimeFingerprint,
+        knownRuntimeFingerprints,
+        gapIds,
+        openGapIds
+      );
       for (const error of rowErrors) errors.push(`${domain}.jsonl[${index}]: ${error}`);
       if (isRecord(row)) {
         if (row['reviewStatus'] === 'complete') completeRows += 1;
         if (row['reviewStatus'] === 'pending' || row['readiness'] === 'not-reviewed') pendingRows += 1;
+        if (row['reviewStatus'] === 'legacy-unverified') legacyUnverifiedRows += 1;
         if (typeof row['entryId'] === 'string') {
           if (entryIds.has(row['entryId'])) errors.push(`duplicate entryId: ${row['entryId']}`);
           entryIds.add(row['entryId']);
@@ -59,6 +69,11 @@ function main(): void {
 
   if (!allowPending && pendingRows > 0) {
     errors.push(`${pendingRows} domain row(s) are pending/not-reviewed (pass --allow-pending only during initial intake)`);
+  }
+  if (!allowPending && legacyUnverifiedRows > 0) {
+    errors.push(
+      `${legacyUnverifiedRows} domain row(s) are legacy-unverified due to runtime drift (re-verify or refresh lineage)`
+    );
   }
 
   errors.push(...validateCampaignActorEvidence(entryIds));
@@ -90,7 +105,7 @@ function main(): void {
   }
 
   console.log(`Audit catalogue validated: ${totalRows} domain entries, ${entryIds.size} unique IDs`);
-  console.log(`Review status: ${completeRows} complete, ${pendingRows} pending`);
+  console.log(`Review status: ${completeRows} complete, ${pendingRows} pending, ${legacyUnverifiedRows} legacy-unverified`);
   console.log(`Primitive families: ${primitiveLedger.primitiveFamilyIds.size}`);
   console.log(`Primitive gaps: ${gapIds.size} total (${primitiveLedger.openGapIds.size} open, ${gapIds.size - primitiveLedger.openGapIds.size} closed)`);
   console.log(`Known primitive fingerprints: ${knownRuntimeFingerprints.size}`);

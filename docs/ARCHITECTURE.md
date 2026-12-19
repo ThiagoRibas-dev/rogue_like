@@ -383,7 +383,7 @@ The game world spans both discrete "Areas" (dungeons, static hubs, multi-Z tower
 
 ### 5.4 Console Subsystems Inventory
 
-The following table inventories **every** file in `src/systems/` (all 147 modules, grouped by top-level file vs. subdirectory module). This is a discoverability index — not a deep dive. Each row links the system file to its primary coupling backbone(s), key component types, and key constants file.
+The following table inventories **every** file in `src/systems/` (all 149 modules, grouped by top-level file vs. subdirectory module). This is a discoverability index — not a deep dive. Each row links the system file to its primary coupling backbone(s), key component types, and key constants file.
 
 | System File | Purpose (1 line) | Primary Backbone(s) | Key Component(s) | Key Constants |
 |-------------|------------------|---------------------|------------------|---------------|
@@ -404,6 +404,7 @@ The following table inventories **every** file in `src/systems/` (all 147 module
 | `delayed_damage.system.ts` | `DelayedDamageBufferComponent` per-turn drain with `InteractionChain` provenance | Event Ledger, Physical | `DelayedDamageBufferComponent`, `DamageComponent` | `protocol_keys.constants.ts` |
 | `dialogue.system.ts` | Dialogue tree execution, conditional gating via `MemoryComponent`, trigger dispatch | Social/Psychological, Event Ledger | `DialogueComponent`, `MemoryComponent` | `social.constants.ts` |
 | `disguise.system.ts` | `IdentityMaskComponent` suspicion tracking, decay, alias bounty isolation | Social/Psychological, Event Ledger | `IdentityMaskComponent`, `MemoryComponent`, `FactionComponent` | `social.constants.ts` |
+| `downtime_activity.system.ts` | Ruleset-delegated downtime/crafting activity execution and bulk-time advancement | Physical, Event Ledger | `ActorComponent`, `InventoryComponent` | `protocol_keys.constants.ts` |
 | `durability.system.ts` | Item durability tracking, breakage, repair | Physical | `DurabilityComponent`, `ItemComponent` | `durability.constants.ts` |
 | `effects.system.ts` | `EffectComponent` application, stat modifiers, duration tracking, `StatModifier` resolution | Event Ledger, Physical, Social/Psychological | `EffectComponent`, `StatModifier` | `modifiers.constants.ts` |
 | `environment_tags.ts` | Area/entity tag projection, semantic tag queries for conditional effects | Physical, Social/Psychological | `TagsComponent`, `FieldComponent` | `protocol_keys.constants.ts` |

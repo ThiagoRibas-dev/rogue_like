@@ -1,171 +1,144 @@
-# Wave 222D — Research Notes (Phase 1: Pass 2 — Updated Post-Architecture Discussion)
+# Wave 222E (Task 222.5) — Research Notes (Phase 1: Pass 2 — Confirmed Decisions & Lineage Safeguards)
 
-**Milestone / Task:** Wave 222D (Task 222.4 — `docs/MILESTONES.md:2949–2953`)  
-**Title:** SRD Bestiary, Domestic Livestock, Mounts, Swarm & `compendium/monsters/` Backfill  
-**Deferred Follow-Up Logged:** Task 222.6 (`docs/MILESTONES.md`) — *Emergent Reproduction Overrides, Dynamic Hybrid Synthesis, Pasture AI & Genealogy Graph*  
-**Status:** Phase 1 Research Pass 2 — Incorporating User Architectural Review, Awaiting Final Gate-1 Confirmation (`AGENTS.md` §1)
-
----
-
-## 1. Executive Summary & Baseline Inventory
-
-A full read-only audit of `public/data/rulesets/dnd35e/`, `src/rulesets/dnd35e/`, `src/systems/labor/`, `src/systems/lifecycle/`, `src/ai/`, `scripts/audit-dnd35e-corpus/`, `public/data/campaigns/default/`, and `docs/dnd35e/corpus/compendium/monsters/` established the exact starting baseline and separated **Wave 222D scope** from the deferred **Task 222.6** simulation primitives:
-
-| Surface | Current State | Key Gap for Wave 222D |
-| --- | --- | --- |
-| `public/data/rulesets/dnd35e/races/` | **138** JSON files (`64` playable, `74` monstrous) | **37** of the milestone's named creatures already exist; **32** unambiguous creatures are missing across Buckets 1–3 (`33–38` depending on `bison`, `falcon`, and mid-CR planar outsiders). **19** existing non-vocal/mindless races erroneously hardcode `"automaticLanguages": ["common"]`; **`wolf.json`**, **`riding_dog.json`**, and ~10 other animals/vermin/oozes have SRD speed, ability, sense, or CR drifts. |
-| `public/data/rulesets/dnd35e/subtypes/` | **20** JSON files (`SUBTYPE_IDS` in `system_content_files.ts`) | **`swarm.json` is missing** (even though `combat_exchange_roll_phase.ts:127` and `ride_mount_tactics.ts:69` already check `subtype:swarm`). |
-| `DnD35IncomingDamageMultiplierSchema` & `mitigateIncomingDamage` | Supports `effectTagsAny` + `multiplier` only (`effect_system.types.ts:214`, `damage_vitality.ts:147`) | Cannot express Tiny Swarm's *"half damage from slashing and piercing weapons (not AoE/splash)"* without optional `effectTagsAll` and `effectTagsNone`. Also `dnd35e_ranged_adapter.ts:387` hardcodes `'piercing'` instead of the weapon's actual `damageType`. |
-| `pasture.system.ts` & `default/entities.json` livestock | `resolveActorHusbandryProfile` (`:78`) only reads `campaign.entities[tpl.templateId]?.husbandryProfile`; `yields` checks only `requiresFed` (`:338`); `dairy_cow`/`wool_sheep`/`barn_chicken` lack `raceId` & `lifeCycle` | **Three Anti-Silo Fixes Needed Now:** (1) Add Tier-1 `RulesetContract.resolveActorHusbandryProfile?` fallback so race-hydrated livestock work in pastures; (2) Add Layer-A tag predicates (`requiredSelfTagsAll?`, `requiredSelfTagsNone?`) to `HusbandryYield` & `HusbandryVerbDefinition` evaluated against live projected tags (`gender:*`, `stage:*`, `species:*`) so calves/bulls aren't milked and future hybrids emergently inherit verbs; (3) Bind `default` campaign `dairy_cow`/`wool_sheep`/`barn_chicken` to canonical `raceId`, `lifeCycle`, and `species:*` tags. |
-| `stage_tables.json` & `species_compatibility.json` | Has `wolf`, `riding_dog`, `horse`, `poultry`, `bovine`, `dragon_external`, `ageless`; compat pairs `wolf_litter`, `chicken_clutch`, `bovine_calf` | Missing **`ovine`**, **`caprine`**, and **`porcine`** lifecycle stage tables and compatibility rules (`ovine_lamb`, `caprine_kid`, `porcine_litter`, plus `horse_foal`). |
-| `docs/dnd35e/corpus/compendium/monsters/` & `source_inventory.ts` | **975** rows in `monsters.jsonl` — **100% (`975/975`)** currently forced to `sourceQuality: 'stub'`, `readiness: 'source-blocked'` | `source_inventory.ts:330–335` & `442–448` unconditionally return `'stub'`. Legacy stubs also suffer from misfiled CR folders (`cr_16/Donkey.md`, `cr_25/Pony.md`, `cr_25/Owl.md`), duplicate pairs (`Rat Swarm.md` + `SWARM RAT.md`), and ~12 missing SRD animal `.md` files. |
+**Milestone / Task:** Wave 222E (Task 222.5 — `docs/MILESTONES.md:2954`)  
+**Title:** Full Corpus Re-Audit, Readiness Promotion, Lineage Wipe Prevention & Final Verification  
+**Sequencing Confirmed:** Execute Wave 222E now; **Task 222.6** (*Emergent Reproduction Overrides, Dynamic Hybrid Synthesis, Pasture AI & Genealogy Graph*) follows immediately after Wave 222E (before M223).  
+**Status:** Phase 1 Research Pass 2 — Incorporating User Architectural Decisions, Ready for Gate-1 Final Confirmation (`AGENTS.md` §1)
 
 ---
 
-## 2. Livestock, Breeding & Emergent Story Architecture Audit (Summary of Discussion)
+## 1. Executive Summary & Live Workspace Audit
 
-Testing the current engine against three concrete emergent scenarios — **(1) a regular cow's biological & behavioral life**, **(2) a mad-mage ritual declaring `male human + female bovine → minotaur` or `male pig + female bovine → cow-pig`**, and **(3) a *Familicide* artifact killing every living blood relative of a target** — surfaced exact architectural boundaries:
+A read-only diagnostic pass over `scripts/audit-dnd35e-corpus/`, `scripts/validate-audit-catalogue/`, `docs/dnd35e/corpus/catalogue/audit/`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and git baseline `f18b4e8` (pre-Wave 222D) established the exact state of the D&D 3.5e corpus audit workspace after Waves **222A, 222B, 222C-1, 222C-2, 222C-3, and 222D**:
 
-### 2.1 What Already Uses General Primitives
-- **Universal Actor Symmetry (`Rule #18`):** Livestock are standard ECS Actors (`Tags`, `LifeCycle`, `Husbandry`, `Memory`, `Preferences`, `ControllerLink`, `RulesetData`).
-- **Tag-Driven Pastures, Feed & Custom Verbs:** `PastureZone.speciesTags`, `feedTags`, and `campaign.husbandryVerbs` already operate via semantic tags.
-- **Unified Reproduction Pipeline (`reproduction.system.ts` + `gestation_egg.system.ts`):** Livestock share the same reproduction engine as humanoids (`genderMatrix`, `canReproduce`, additive `fertility`/`virility` `StatModifier`s, live birth vs. egg laying + incubation, blended psychology/preferences, `parent`/`child` bonds, household `livestockEntityIds` enrollment, and Cartridge `onOffspringSynthesized`).
-
-### 2.2 Agreed Scope Split — Wave 222D vs. Deferred Task 222.6
-
-To keep Wave 222D laser-focused while preventing new silos from being baked into 14+ livestock races:
-
-- **In Scope for Wave 222D (Foundational Anti-Silo Wiring):**
-  1. Tier-1 `RulesetContract.resolveActorHusbandryProfile?` fallback + composable tag-matched `husbandryVerbs` resolution in `pasture.system.ts`.
-  2. Layer-A tag predicates (`requiredSelfTagsAll?`, `requiredSelfTagsNone?`) on `HusbandryYield` & `HusbandryVerbDefinition`, evaluated against live projected tags (`TagsComponent` + `age_stage` `stage:*`/`gender:*` + `ruleset.resolveActorEffectiveTags`).
-  3. Canonical `species:*` tag alignment (`species:bovine`, `species:ovine`, `species:caprine`, `species:porcine`, `species:poultry`, `species:equine`) across new `races/*.json`, `stage_tables.json`, `species_compatibility.json`, and `default/entities.json` (`dairy_cow`, `wool_sheep`, `barn_chicken` bound to real `raceId` + `lifeCycle`).
-  4. All Wave 222D Bestiary, Swarm (`subtypes/swarm.json` + multi-tag damage multipliers + Swarm combat primitives), Drifted-Race repairs (19 races), and `compendium/monsters/` backfill + `source_inventory.ts` upgrade.
-- **Deferred to Task 222.6 (`docs/MILESTONES.md`, scheduled right after Wave 222E / before M223):**
-  1. **Layer-3 Runtime Compatibility Map Overrides:** Extending `collectAllSpeciesCompatibilityRules` (`reproduction.system.ts:178`) with scoped, `sourcePath`-revocable runtime `SpeciesCompatibilityRule` providers (world/area rituals, artifacts, or status effects with optional `expiresAtTurn` and `bypassOntologyGate?: boolean`) so magical effects declaratively add/override pairings (e.g., *man + cow → minotaur*, *male pig + female bovine → cow-pig*, or bloodline curses) using the exact existing `SpeciesCompatibilityRule` schema.
-  2. **Dynamic Parent-Blending Offspring Synthesis & Race-Based Delivery:** Lifting `gestation_egg.system.ts:447`'s hard requirement on pre-authored `campaign.entities[templateId]` and adding a declarative `synthesisMode: 'blend_parents'` synthesis path (`PropertyOverlay` + unioned `species:*` tags + blended abilities/natural weapons/yields).
-  3. **Pasture-Zone AI & Autonomous Livestock Breeding:** Making `wander.behavior.ts` / `routine.behavior.ts` respect `ControllerLink.assignedZoneId` (`PastureZone`) and wiring compatible-pair `resolveReproductionAttempt` triggers into pasture daily catch-up and/or a rancher `"breed"` command.
-  4. **Immutable Genealogy / Heritage Graph (`GameState.genealogy` + `genealogy.system.ts`):** Compact JSON-serializable biological parentage ledger (`{ entityId, parentIds, birthTurn, speciesKey, raceId?, bloodlineTags }`) surviving death/despawn/severed social bonds, plus pure BFS bloodline queries (`getAncestors`, `getDescendants`, `getBloodRelatives`) for *Familicide*, bloodline curses, dynastic claims, and livestock pedigrees.
+| Surface | Pre-222D Baseline (`f18b4e8`) | Current Disk State (`9095155`) | Root Cause / Action Planned for Wave 222E |
+| :--- | :--- | :--- | :--- |
+| **Canonical Domain Entries** | `9,473` (`0` pending) | `9,485` (`+12` new Wave 222D monster `.md` files; **`1,566` pending**) | Forensic comparison against `f18b4e8` proved **100% (`1,481 / 1,481`)** of unintended wipes were `wipedGlobal` (`wipedFamily = 0`): rows with `mechanicFamilies: []` (`source-blocked`, `reference-only`, and `9` `rules` rows) fell back to `globalRuntimeFingerprint` and were destructively reset by `applyAuditReviewLineage` when `audit-dnd35e-corpus.ts` ran after `.ts` edits. The remaining `85` pending rows are the `73` genuinely backfilled `stub → complete` monster `.md` pages + `12` newly added monster `.md` pages. |
+| **Lineage Wipe Prevention (NEW — 3-Layer Safeguard)** | Destructive `resetReviewState` on any runtime drift; no pre-flight staleness check | Failed twice across waves | Implement permanent 3-layer safeguard across `review_lineage.ts`, `audit-dnd35e-corpus.ts`, `lane_generator.ts`, and `validate-audit-catalogue.ts` (see §3 below), plus assign real `mechanicFamilies` to the `9` `rules` rows currently carrying `[]`. |
+| **Primitive Families (`224` total)** | `182` Console (`177` complete, `5` partial) + `42` Cartridge (`42` complete) | **`83` stale fingerprints** (`42` Console + `41` Cartridge); `5` Console families still `partial` | All `5` `partial` Console families cite strictly `closed` Cartridge gaps (`M221A/B/C`). Promote all `5` in `console-primitives/*.jsonl` → `merge-console-primitives.ts` + recompute `primitives-cartridge.jsonl` → **`224 / 224` complete** with live fingerprints. |
+| **Primitive Gaps (`153` Cartridge, `0` Console)** | `153` closed, `0` open | **3 broken symbol anchors** in `gaps-cartridge.jsonl` | `companions.ts#upsertLinkedServantActor` moved to `companions/companion_spawning.ts#upsertLinkedServantActor` (`auditRegistryAnchors()` → `3` diagnostics). Fix all `3` anchors → `0` diagnostics. |
+| **Registry Index (`registry_index.ts`)** | `366` reverse game-only artifacts | `426` simulated reverse game-only artifacts | Fix **3 structural indexer defects**: (1) `RULES_SKILL_TITLE_PREFIX = 'skill:'` never matches after `normalizeAuditTitle` strips `:` (leaving all `55` skills in `reverse-gaps.jsonl` and all `39` `rules:skill*` rows with `presence: 'none'`); (2) `item_enhancements.json` (`38` enhancements) is unindexed because `readRegistryObjects` only walks directories; (3) missing deterministic aliases for `1` class (`Jester (base)`), `10` spells (inverted/slash titles), `8` Ring pages, `4` Metamagic Rod pages, and `Spell Resistance` (`13/15/17/19`). |
+| **Promotion & Reclassification Scope (Confirmed)** | `409` `declared-only`, `406` `authorable-now`, `388` `cartridge-primitive-missing`, `5,841` `composition-required`, `2,210` `source-blocked` | Verified across `16` live `m222*.test.ts` suites | Promote **`996` verified entries** to `verified-implemented` (`390` `declared-only`, `386` `authorable-now`, `90` shipped `cartridge-primitive-missing`, `45` Wave 222C-3 newly authored feats from `composition-required`, `85` backfilled `complete` monsters); reclassify **`298` unshipped `cartridge-primitive-missing`** → `composition-required` (`primitiveGapIds: []`, yielding `0` `cartridge-primitive-missing` matching `0` open gaps); reclassify **`2` DMG item rule excerpts** (`Light Generation`, `Multiple Different Abilities`) → `reference-only`; keep **`0` deities** `verified-implemented`. |
+| **Engineering & SSOT Docs** | Last synced at M221C (`821` source files) | `src/systems/downtime_activity.system.ts` missing from `docs/ARCHITECTURE.md`; `VALIDATION.md`, `REVERSE_GAPS.md`, `RULES_AND_PRIMITIVES.md`, `DECISIONS.md` stale | Sync all catalogue markdown docs, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` (`Decision 29`), `docs/SSOT_*.md`, `ai-prompt-kit`, and `docs/MILESTONES.md`. |
 
 ---
 
-## 3. Phase 1 Checklist
+## 2. Phase 1 Checklist
 
-### 3.1 Console Generalization & Anti-Silo Trade-Off Check
+### 2.1 Console Generalization & Anti-Silo Trade-Off Check
 
-| Feature / Silo | Candidate Console / Cartridge Primitive | Why Generalize (Reuse & Mod Leverage) | Why Not / Boundaries (Risks & Exclusions) | Verdict |
-| --- | --- | --- | --- | --- |
-| **Race-hydrated Livestock Husbandry Profile Lookup** (`pasture.system.ts:78` ignores `race.defaultHusbandryProfile`) | **Tier-1 Console:** Optional `RulesetContract.resolveActorHusbandryProfile?(state, entityId): HusbandryProfile \| undefined` fallback inside `pasture.system.ts#resolveActorHusbandryProfile`. | Zero save bloat (avoids copying static `HusbandryProfile` onto every `HusbandryComponent`). Keeps Tier-1 `pasture.system.ts` ruleset-agnostic while unlocking all 6 pasture/apply call sites for race-hydrated livestock and future cartridges. | Campaign template `husbandryProfile` still takes precedence for campaign overrides. Do not store static yield arrays inside `HusbandryComponent`. | **GENERALIZE (Wave 222D — Tier-1 `RulesetContract`)** |
-| **Biologically Conditioned Husbandry Yields & Verbs** (calves/bulls currently milkable; hybrids need tag-composable verbs) | **Tier-1 Console:** Add optional Layer-A predicates `requiredSelfTagsAll?: string[]` and `requiredSelfTagsNone?: string[]` to `HusbandryYieldSchema` & `HusbandryVerbDefinitionSchema`, evaluated against live projected tags (`Tags` + `age_stage` `stage:*`/`gender:*` + Cartridge `resolveActorEffectiveTags`). | Uses the exact same Layer-A tag predicate algebra as `StatModifier`/`RuleOverride` (`AGENTS.md` Rule #19). Naturally gates milking to `['gender:female', 'stage:adult']`, egg-laying to `['gender:female', 'stage:adult']`, shearing to `['stage:adult']`, and lets future hybrids/spells emergently inherit verbs via tags. | Keep strictly to tag predicates (zero hardcoded gender/stage strings in `pasture.system.ts`). Legacy yields omitting predicates remain 100% backward compatible (preserving existing tests). | **GENERALIZE (Wave 222D — Tier-1 Tag Predicates)** |
-| **Swarm & Multi-Tag Incoming Damage Mitigation** (`Tiny` 0.5x piercing/slashing weapons vs `Diminutive/Fine` 0x weapons vs `1.5x` AoE/splash) | **Tier-2 Cartridge:** Extend `DnD35IncomingDamageMultiplierSchema` (`effect_system.types.ts:214`) & `mitigateIncomingDamage` (`damage_vitality.ts:147`) with optional `effectTagsAll?: string[]` and `effectTagsNone?: string[]`; fix `dnd35e_ranged_adapter.ts:387` to pass weapon `damageType` instead of hardcoding `'piercing'`. | Expresses Tiny Swarms, Diminutive/Fine Swarms, plants/oozes/objects, and campaign mods purely in JSON with zero `.ts` branches. Fixing ranged damage types ensures Slings (`bludgeoning`) deal full 1.0x damage to Tiny Swarms while Arrows (`piercing`) deal 0.5x. | Keep in Tier-2 D&D 3.5e Cartridge (`damage_vitality.ts`). Optional fields guarantee full backward compatibility. | **EXTEND EXISTING TIER-2 PRIMITIVE (Wave 222D)** |
-| **Natural Attack Types (`hoof`, `swarm`), Swarm Distraction & Single-Target Spell Immunity** | **Tier-2 Cartridge:** Extend `NaturalWeaponDescriptorSchema.naturalType` (`'hoof'`, `'swarm'`) + optional `autoHit?: boolean`; add optional `appliedConditionId?: DnD35ConditionId` + `durationRounds?: number` to `OnHitRiderDescriptorSchema`; add `DND35E_RULE_KEY.ImmuneToSingleTargetSpells` on `subtypes/swarm.json`. | Horses/ponies/mules/camels attack with `hoof`; swarms attack with `swarm` (`autoHit: true`). `appliedConditionId: 'nauseated'` unlocks Rat Swarm Distraction (Ex) and Troglodyte Stench declaratively; `ImmuneToSingleTargetSpells` enforces SRD Swarm spell immunity via `RuleOverride` (`Rule #17`). | Do not build a multi-tile swarm-space-overlap movement engine in Wave 222D; keep combat resolution flat and serializable. | **EXTEND EXISTING TIER-2 PRIMITIVES (Wave 222D)** |
-| **Runtime Compatibility Map Overrides, Dynamic `blend_parents` Hybridization, Pasture AI & Genealogy Graph** | **Tier-1 Console:** Layer-3 runtime `SpeciesCompatibilityRule` providers + `synthesisMode: 'blend_parents'` + `assignedZoneId` AI + `GameState.genealogy` graph. | Unlocks *man + cow → minotaur*, *cow-pig* dynamic hybridization, autonomous cattle herding/breeding, and *Familicide* bloodline traversal as pure Console primitives. | Too large to bundle inside a Bestiary + Corpus backfill wave without risking scope bloat and regression sprawl. | **DEFER TO TASK 222.6 (Logged in `docs/MILESTONES.md`)** |
-| **Monster Corpus Quality & Statblock Extractor** (`scripts/audit-dnd35e-corpus/source_inventory.ts`) | **Audit Tooling:** Upgrade `classifyBaseDocumentQuality('monsters', doc)` and `extractMonsterEntries` to evaluate real SRD statblock Markdown structure; add inverted monster title aliases in `registry_index.ts`. | Replaces hardcoded `'stub'` classification for all 975 rows with truthful `complete`/`partial`/`stub` scoring, unblocking Wave 222E parity review. | Preserve legacy `sourcePath` paths on existing stubs (in-place backfill) so `monsters.jsonl` `entryId` lineage stays intact for Wave 222E. | **EXTEND EXISTING AUDIT TOOLING (Wave 222D)** |
-| **Base Agricultural Yield Items (`fresh_milk`, `raw_wool`, `barn_egg`, `fertilized_egg`)** | **Tier-3 System Content vs Campaign-Only:** Currently duplicated in `default` and `shroudgarde`, absent from `public/data/rulesets/dnd35e/items/`. | Promoting them to Tier-3 `public/data/rulesets/dnd35e/items/` lets any D&D 3.5e campaign spawn race-backed livestock and harvest yields without missing-item failures. | Verify campaign override precedence in `loader.ts` & `run-validator.ts` in Phase 2 so `default`/`shroudgarde` definitions merge cleanly. | **RECOMMEND PROMOTE TO TIER-3 (Confirm in §6)** |
+Wave 222E modifies **audit tooling, catalogue ledgers, and documentation** (zero gameplay runtime changes in `src/`). The generalization check therefore evaluates the audit/validation SPOCs under `scripts/audit-dnd35e-corpus/` and `scripts/validate-audit-catalogue/`:
 
----
-
-### 3.2 Existing Primitives & Fragmentation Audit (SPOC)
-
-1. **`resolveActorHusbandryProfile` (`src/systems/labor/pasture.system.ts:78`) — FRAGMENTED (Fix Step 1):**
-   - **6 call sites:** `assignLivestockToPasture` (`:141`), `getValidHusbandryVerbsForEntity` (`:319`), `executeHusbandryVerb` (`:368`), `applyPastureHusbandryCatchUp` (`:531`, `:575`), `apply.system.ts` (`:245`).
-   - **Consolidation:** Route fallback through `ruleset.resolveActorHusbandryProfile?.(state, entityId)` inside `resolveActorHusbandryProfile` AND add a shared helper `collectActorHusbandryTags(state, entityId)` (merging `TagsComponent`, `HusbandryComponent.speciesTag`, `age_stage` projected `stage:*`/`gender:*`, and `ruleset.resolveActorEffectiveTags`) so both `getValidHusbandryVerbsForEntity` and `executeHusbandryVerb` evaluate `requiredSelfTagsAll`/`requiredSelfTagsNone` identically.
-2. **`mitigateIncomingDamage` (`src/rulesets/dnd35e/combat/damage_vitality.ts:93`) — CANONICAL SPOC (Extend Step 1):**
-   - Called from `dnd35e_damage_processor.ts:144` and `retaliation_resolver.ts:116`.
-   - **Ranged damage tag bug:** `dnd35e_ranged_adapter.ts:387` hardcodes `'piercing'`; route actual weapon `damageType` into queued damage tags. Also verify `breath_weapon_resolver.ts` and `psionics_resolver.ts` emit `DND35E_DELIVERY_TAG.Area` on AoE effects so Swarm `1.5x` AoE damage applies uniformly.
-3. **`collectRaceIncomingDamageMultipliers` (`src/rulesets/dnd35e/races.ts:47`) — CANONICAL SPOC (Reuse):**
-   - Already merges race + subtype multipliers across `races.ts:437` and `archetype_resolver.ts:204`.
-4. **`resolveRaceAutomaticLanguages` (`src/rulesets/dnd35e/races.ts:33`) — CANONICAL SPOC (Data Repair):**
-   - Already enforces the non-vocal/mindless guard across `races.ts`, `archetype_resolver.ts`, and `DnD35eInspector.tsx`; bypassed only because 19 legacy `races/*.json` files explicitly hardcode `"automaticLanguages": ["common"]`.
-5. **`advanceMonsterByHitDice` (`src/rulesets/dnd35e/creature_advancement.ts`) — CANONICAL SPOC (Reuse):**
-   - New races author explicit `advancementByHitDice` tables consumed directly by `archetype_resolver.ts:110`.
-6. **`extractMonsterEntries` + `classifyBaseDocumentQuality` (`scripts/audit-dnd35e-corpus/source_inventory.ts:330, 442`) — CANONICAL SPOC (Upgrade):**
-   - Paired with `registry_index.ts` aliases for inverted compendium names (`SWARM RAT`, `EAGLE GIANT`, `GOLEM IRON/STONE/FLESH/CLAY`, `DEMON BALOR/MARILITH`, `DEVIL PIT FIEND`, `DWARF DUERGAR`, `ELF DROW`, `GIANT HILL`).
+| Feature / Silo | Candidate Tooling Primitive | Why Generalize (Reuse & Maintenance Leverage) | Why Not / Boundaries (Risks & Exclusions) | Verdict |
+| :--- | :--- | :--- | :--- | :--- |
+| **Preventing Repeated Review-Lineage Wipes** (`1,481` rows wiped twice across waves whenever `.ts` files changed before running `audit-dnd35e-corpus.ts`) | **3-Layer Lineage Safeguard** across `review_lineage.ts`, `audit-dnd35e-corpus.ts`, `lane_generator.ts`, and `validate-audit-catalogue.ts` (source-scoped carry-forward for `source-blocked`/`reference-only`, fail-closed primitive staleness pre-flight, and non-destructive `legacy-unverified` demotion on runtime drift). | Permanently eliminates accidental loss of human-reviewed audit rows across every future milestone while keeping strict freshness enforcement (`validate-audit-catalogue.ts` still fails on `legacy-unverified > 0` or stale fingerprints). Reuses the existing `'legacy-unverified'` status already defined in `AuditSourceEntry` and `domain_entries.ts`. | Never auto-carry forward rows whose **`sourceBlob`** or **`sourceQuality`** changed (genuine source-doc edits MUST still reset to `pending`/`not-reviewed`), and never allow `legacy-unverified` rows to pass `validate-audit-catalogue.ts` without `--allow-pending`. | **GENERALIZE IN AUDIT SPOCs (Wave 222E)** |
+| **Closed-Gap Consistency Enforcement** (`cartridge-primitive-missing` rows citing only closed gaps) | Extend `validateSourceEntry` in `scripts/validate-audit-catalogue/domain_entries.ts` to accept `openGapIds` and require `*-primitive-missing` rows to cite at least one **open** gap ID. | Makes it mechanically impossible for `0` open gaps to silently coexist with stale `cartridge-primitive-missing` / `console-primitive-missing` rows after future closure waves. | Keep `gapIds` (including closed gaps) valid for historical gap references; enforce `openGapIds` strictly on rows claiming `*-primitive-missing` readiness. | **EXTEND VALIDATOR SPOC (Wave 222E)** |
+| **Single-File JSON Dictionary Indexing** (`item_enhancements.json` omitted because `readRegistryObjects` only scans directories) | Extend `RegistryDefinition` + `readRegistryObjects` in `scripts/audit-dnd35e-corpus/registry_index.ts` to support both directory registries and single-file `.json` dictionary registries (`statSync(root).isFile()`). | Immediately indexes all `38` entries in `public/data/rulesets/dnd35e/item_enhancements.json` without a bespoke enhancement loader and supports future single-file domain registries cleanly. | Do **not** index internal rules tables (`crafting_rules.json`, `leadership.json`, `command_authority.json`) that lack 1:1 canonical corpus rows—only domain-mapped registries (`items` ↔ `item_enhancements`). | **GENERALIZE IN `registry_index.ts` (Wave 222E)** |
+| **Skill Title Prefix Normalization Bug** (`RULES_SKILL_TITLE_PREFIX = 'skill:'` never fires after `normalizeAuditTitle` strips `:`) | Fix `rulesSkillTitleVariants` in `scripts/audit-dnd35e-corpus/registry_index.ts` to match raw `title` (`/^\s*skill:\s*(.+)$/i`) before `normalizeAuditTitle`. | Fixes all `39` `rules:skill*` rows and removes `~39` false-positive skills from `reverse-gaps.jsonl` in 4 lines while remaining strictly exact (zero fuzzy matching). | Never broaden beyond `domain === 'rules'` and explicit `Skill:` titles. | **FIX EXISTING SPOC IN `registry_index.ts` (Wave 222E)** |
+| **Curated Promotion Patching** | Reuse `scripts/audit-dnd35e-corpus/lane_patch.ts#applyReviewPatch` + `lane_generator.ts#refreshCompletedRowLineage`. | Enforces exact `sourceBlob` matching, forbids mutating generated source/artifact fields, rejects duplicate/unknown `entryId`s, and emits deterministic sorted JSONL. | Do **not** build an automatic blind promoter that marks every `presence !== 'none'` row `verified-implemented`—every promotion must cite explicit live-pipeline test evidence and honor the zero-deity guardrail. | **REUSE `lane_patch.ts` + `lane_generator.ts` (Wave 222E)** |
 
 ---
 
-### 3.3 Three-Tier & Declarative Purity Check
+### 2.2 Existing Primitives & Fragmentation Audit (SPOC)
 
-| Layer | Wave 222D Artifacts | "New Content Mod" Litmus Test |
-| --- | --- | --- |
-| **Tier 1 — Core Console** | `RulesetContract.resolveActorHusbandryProfile?` (`src/types/ruleset.types.ts`); `requiredSelfTagsAll?` / `requiredSelfTagsNone?` on `HusbandryYieldSchema` & `HusbandryVerbDefinitionSchema`; shared `collectActorHusbandryTags` + fallback in `pasture.system.ts`. | Author adds a new milking/shearing/egg-laying creature or custom husbandry verb in JSON with tag conditions — **zero `.ts` edits**. |
-| **Tier 2 — Ruleset Cartridge** | `DnD35IncomingDamageMultiplierSchema` (`effectTagsAll?`, `effectTagsNone?`), `mitigateIncomingDamage`, `NaturalWeaponDescriptorSchema` (`'hoof'`, `'swarm'`, `autoHit?`), `OnHitRiderDescriptorSchema` (`appliedConditionId?`, `durationRounds?`), `DND35E_RULE_KEY.ImmuneToSingleTargetSpells`, `dnd35e_ranged_adapter.ts` damage-type fix, `dnd35e` `resolveActorHusbandryProfile`, `SUBTYPE_IDS` (`'swarm'`), `RACE_IDS` registration. | Author adds a Diminutive Spider Swarm, Fine Locust Swarm, or Stench monster in JSON — **zero `.ts` edits**. |
-| **Tier 3 — System Content (JSON)** | `subtypes/swarm.json`, `stage_tables.json` (`ovine`, `caprine`, `porcine`), `species_compatibility.json` (`ovine_lamb`, `caprine_kid`, `porcine_litter`, `horse_foal`), `~33–38` new `races/*.json`, `~19–22` repaired `races/*.json`, (optional 4 agricultural trade-good `items/*.json`), and `default/entities.json` livestock `raceId`/`lifeCycle` alignment. | Pure Zod-validated JSON; zero content-ID branches in `.ts`. |
-
----
-
-### 3.4 Cascading Effects Matrix (`Upstream / Downstream / Lateral`)
-
-| Planned Change | Upstream (Callers, Loaders, Fixtures, Tests) | Downstream (Renderers, Validators, Serializers, Saves, Audits) | Lateral (Sibling JSONs, Campaigns, Docs, SSOT) |
-| --- | --- | --- | --- |
-| **Add `subtypes/swarm.json` + `'swarm'` in `SUBTYPE_IDS`** | `system_content_files.ts`, `loader.ts`, `tests/helpers.ts`, `run-validator.ts`. | **`tests/dnd35e/bestiary_benchmarks/bestiary_races_templates.test.ts:232`** asserts `expect(Object.keys(subtypesRaw).length).toBe(20)` → update to `21` + assert `swarm` subtype. | `docs/SSOT_DND35E.md` if new `.ts` files added. |
-| **Repair `wolf.json`, `riding_dog.json`, and 17 other drifted races** | `applyRaceToActorChassis`, `hydrateArchetypeData`, `advanceMonsterByHitDice`. | Verify `bestiary_races_templates.test.ts:298` (`advanceMonsterByHitDice(wolf, 4)`) and `protocol_keys_and_hygiene.test.ts:428` stay green. Check any Riding Dog tests for even `{4,4,4,-8,2,-4}` ability adjustments. | `DnD35eInspector.tsx` accurately shows no languages for mindless/non-vocal creatures. |
-| **Add `~33–38` new `races/*.json` + `RACE_IDS`** | `system_content_world_ids.ts` (`194L` → `~230L`, `<300L`), `loader.ts`, `run-validator.ts`. | `bestiary_races_templates.test.ts:68` (`>= 75`) stays green. Corpus audit links exact matches. | `registry_index.ts` aliases for inverted compendium names. |
-| **Extend `HusbandryYield` / `HusbandryVerbDefinition` with `requiredSelfTagsAll/None` + `RulesetContract.resolveActorHusbandryProfile?` + bind `default` livestock to `raceId`/`lifeCycle`** | `src/types/campaign/settlement.ts`, `vocabularies.ts`, `src/types/ruleset.types.ts`, `pasture.system.ts`, `dnd35e_ruleset.ts`. | **CRITICAL TEST CHECK:** `tests/economy/homestead_farming_livestock.test.ts` and `tests/social/lifecycle_reproduction_taming.test.ts` spawn `dairy_cow` and immediately test `milk` — when binding `default/entities.json` `dairy_cow` to `lifeCycle` + `requiredSelfTagsAll: ['gender:female', 'stage:adult']`, ensure `dairy_cow` template specifies `lifeCycle: { stageTableId: 'bovine', initialStageId: 'adult', genderId: 'female' }` (and `barn_chicken` `female` `adult`) so existing homestead tests pass deterministically AND bulls/calves are authentically unmilkable! | `public/data/campaigns/default/entities.json`, `stage_tables.json`, `species_compatibility.json`; `shroudgarde` campaign remains compatible because `requiredSelfTags*` are optional. |
-| **Extend `DnD35IncomingDamageMultiplierSchema` (`effectTagsAll?`, `effectTagsNone?`) & Swarm combat primitives** | `races.ts`, `archetype_resolver.ts`, `dnd35e_damage_processor.ts`, `damage_vitality.ts`, `combat_exchange_roll_phase.ts`, `combat_exchange_phases.ts`, `spell_cast_resolver.ts`, `dnd35e_ranged_adapter.ts`. | All new fields optional → 100% backward compatible with `m222a_primitives_skills_conditions.test.ts` and save files. | Verify `breath_weapon_resolver.ts` & `psionics_resolver.ts` `'delivery:area'` tags. |
-| **Add `ovine`, `caprine`, `porcine` to `stage_tables.json` & `species_compatibility.json`** | `loader.ts`, `run-validator.ts`, `reproduction.system.ts`, `age_stage.system.ts`. | Verify `run-validator.ts` passes across both `default` and `dnd35e-crypt` campaigns. | Sync `default` campaign showcase entities/tables where appropriate. |
-| **Upgrade `source_inventory.ts` + backfill `compendium/monsters/**/*.md`** | `scripts/audit-dnd35e-corpus.ts`, `lane_generator.ts`, `validate-audit-catalogue.ts`. | Regenerates `monsters.jsonl`, `inventory.json`, `summary.md` with stable `sourcePath`/`entryId` for Wave 222E. | `docs/MILESTONES.md` progress notes in Phase 4. |
+1. **Console Primitive Partition Merger:** `scripts/merge-console-primitives.ts` — merges `audit/console-primitives/*.jsonl` → `primitives-console.jsonl` with live fingerprints. *(Always edit partition files, never `primitives-console.jsonl` directly.)*
+2. **Console Gap Partition Merger:** `scripts/merge-console-gaps.ts` — merges `audit/console-gaps/*.jsonl` → `gaps-console.jsonl` (`0` rows).
+3. **Cartridge Primitive Fingerprint Recomputer:** `scripts/recompute-primitive-fingerprints.ts` — recomputes `runtimeFingerprint` in `primitives-cartridge.jsonl` from governing `spoc` + `schemas` files.
+4. **Lineage Refresher & Anchor Auditor:** `scripts/audit-dnd35e-corpus/lane_generator.ts` — `auditRegistryAnchors()`, `detectChangedPrimitiveFamilies()`, `refreshCompletedRowLineage()`. *(Note: extend `refreshCompletedRowLineage()` to also support explicitly refreshing `'legacy-unverified'` rows only when called during an intentional refresh, OR keep it strictly on `'complete'` rows while `lane_patch.ts` re-completes reviewed rows.)*
+5. **Corpus Inventory Generator:** `scripts/audit-dnd35e-corpus.ts` — re-extracts all 9 domains, applies `registry_index.ts` + `applyAuditReviewLineage`, regenerates `reverse-gaps.jsonl`, `campaign-actor-evidence.jsonl`, and `inventory.json`.
+6. **Review Lineage Policy:** `scripts/audit-dnd35e-corpus/review_lineage.ts` — single owner of `applyAuditReviewLineage`.
+7. **Review Patch Applicator:** `scripts/apply-audit-lane-patch.ts` (`lane_patch.ts#applyReviewPatch`).
+8. **Catalogue Validator & Freshness Gate:** `scripts/validate-audit-catalogue.ts` + `domain_entries.ts` + `primitive_records.ts` + `freshness_gate.ts` + `test_references.ts`.
+9. **SSOT & Prompt-Kit Regenerators:** `scripts/map-codebase.ts`, `scripts/ssot_parity.ts`, `scripts/generate-ai-prompt-kit.ts`, `scripts/run-validator.ts`.
 
 ---
 
-## 4. Detailed Bestiary & Corpus Audits
+### 2.3 Three-Tier & Declarative Purity Check
 
-### 4.1 Existing 19 Non-Vocal / Mindless Races Carrying `"automaticLanguages": ["common"]`
-1. `basilisk.json` (Int 2 Magical Beast)
-2. `black_bear.json` (Int 2 Animal; speed `30` → SRD `40`)
-3. `clay_golem.json` (Int `null` Construct)
-4. `dire_bear.json` (Int 2 Animal; speed `30` → SRD `40`)
-5. `dire_rat.json` (Int 1 Animal; speed `30` → SRD `40`, `climb: 20`)
-6. `dire_wolf.json` (Int 2 Animal; speed `30` → SRD `50`)
-7. `flesh_golem.json` (Int `null` Construct)
-8. `gelatinous_cube.json` (Int `null` Ooze; speed `30` → SRD `15`)
-9. `giant_centipede.json` (Int `null` Vermin; speed `30` → SRD `40`, `climb: 40`)
-10. `giant_fire_beetle.json` (Int `null` Vermin)
-11. `giant_spider.json` (Int `null` Vermin; add `climb: 20`)
-12. `iron_golem.json` (Int `null` Construct)
-13. `owlbear.json` (Int 2 Magical Beast)
-14. `rust_monster.json` (Int 2 Aberration; speed `30` → SRD `40`)
-15. `skeleton.json` (Int `null` Undead)
-16. `stirge.json` (Int 1 Magical Beast; speed `30` → SRD `10`, `fly: 40`)
-17. `stone_golem.json` (Int `null` Construct)
-18. `wolf.json` (Int 2 Animal; speed `30` → SRD `50`, `senses: { lowLightVision: true, scent: true }`, `stageTableId: "wolf"`, racial `+4 Survival` tracking by scent)
-19. `zombie.json` (Int `null` Undead)
-
-**Additional existing animal repairs:**
-- `riding_dog.json`: even SRD racial ability adjustments `{ str: 4, dex: 4, con: 4, int: -8, wis: 2, cha: -4 }`, `cr: 1`, `senses: { lowLightVision: true, scent: true }`, `stageTableId: "riding_dog"`, `automaticLanguages: []`.
-- `badger.json`: `movementModes: { land: 30, burrow: 10 }`, `cr: 0.5`, `senses: { lowLightVision: true, scent: true }`.
-- Familiar/small animals (`bat`, `cat`, `eagle`, `hawk`, `owl`, `rat`, `raven`, `toad`, `viper`, `weasel`): verify `automaticLanguages: []`, `cr`, `movementModes`, and `senses`.
-
-### 4.2 Exact Wave 222D New Bestiary Roster (`32` Unambiguous Missing + Optional Additions)
-
-| Bucket | Already Exists on Disk | Unambiguous Missing | Optional Additions (Confirm in §6) |
-| --- | --- | --- | --- |
-| **Bucket 1 — Livestock, Burden & Mounts** (`14` missing) | `riding_dog` (repair) | `cow`, `sheep`, `goat`, `pig`, `chicken`, `mule`, `donkey`, `light_horse`, `heavy_horse`, `light_warhorse`, `heavy_warhorse`, `pony`, `war_pony`, `camel` | `bison` (SRD CR 2, `cr_2/Bison.md` already in compendium!) |
-| **Bucket 2 — Wilderness Predators & Ecology** (`12` missing) | `wolf`, `dire_wolf`, `black_bear`, `dire_bear`, `badger`, `owl`, `hawk`, `eagle`, `viper`, `giant_spider`, `owlbear`, `manticore`, `troll`, `ettin`, `hill_giant` | `rat_swarm`, `brown_bear`, `boar`, `dire_boar`, `wolverine`, `giant_eagle`, `constrictor_snake`, `monstrous_scorpion`, `ankheg`, `bulette`, `griffon`, `wyvern` | `falcon` (SRD Hawk covers Falcons; recommend keeping `hawk` canonical unless distinct `falcon` desired) |
-| **Bucket 3 — Cultural & Dungeon Archetypes** (`6` missing) | `kobold`, `goblin`, `hobgoblin`, `bugbear`, `orc`, `gnoll`, `duergar`, `drow`, `gargoyle`, `minotaur`, `ogre`, `mind_flayer`, `wight`, `wraith`, `mummy`, `iron_golem`, `stone_golem`, `flesh_golem`, `clay_golem`, `balor`, `pit_fiend`, `marilith` | `lizardfolk`, `troglodyte`, `ogre_mage`, `vampire_spawn`, `mohrg`, `nightwalker` | Mid-CR iconic planar outsiders (`dretch` CR 2, `lantern_archon` CR 2, `bearded_devil` CR 5, `vrock` CR 9 — brings total to `37` matching `~38` target!) |
-
-### 4.3 `compendium/monsters/` Structural Findings
-- **Misfiled legacy CR folders:** `cr_16/Donkey.md` (CR 1/6), `cr_25/Pony.md` (CR 1/4), `cr_25/Owl.md` (CR 1/4), `cr_12/Rat.md` (CR 1/8), `cr_5/Badger.md` & `cr_5/Eagle.md` (CR 1/2), `cr_3/Dog.md` & `cr_3/Hawk.md` (CR 1/3). Backfilling **in-place** preserves `monsters.jsonl` `sourcePath`/`entryId` stability for Wave 222E.
-- **Duplicate pairs:** `cr_2/Rat Swarm.md` + `cr_2/SWARM RAT.md`, `cr_1/Drow.md` + `cr_1/ELF DROW.md`, `cr_7/Hill Giant.md` + `cr_7/GIANT HILL.md`.
-- **Missing `.md` files for SRD Wave 222D animals:** `Light Horse`, `Heavy Horse`, `Light Warhorse`, `Heavy Warhorse`, `War Pony`, `Riding Dog`, `Black Bear`, `Brown Bear`, `Constrictor Snake`, `Viper`, `Monstrous Spider`, `Monstrous Scorpion` → create in accurate CR folders (`under_1/`, `cr_1/`, `cr_2/`, `cr_4/`). Non-SRD PHB domestic livestock (`Cow`, `Sheep`, `Goat`, `Pig`, `Chicken`) stay out of the SRD compendium folder.
+| Layer | Wave 222E Touches | "New Content Mod" Litmus Test |
+| :--- | :--- | :--- |
+| **Tier 1 — Core Console (`src/core/`, `src/systems/`, `src/types/`)** | **None.** Zero gameplay runtime edits in Wave 222E. | N/A |
+| **Tier 2 — Ruleset Cartridge (`src/rulesets/dnd35e/`)** | **None.** Zero cartridge gameplay edits in Wave 222E. | N/A |
+| **Tier 3 — System Content (`public/data/rulesets/dnd35e/`)** | **None.** All Tier-3 content was authored and live-tested in Waves 222A–222D. | N/A |
+| **Audit Tooling & Docs (`scripts/`, `docs/`)** | `registry_index.ts`, `review_lineage.ts`, `audit-dnd35e-corpus.ts`, `validate-audit-catalogue.ts`, `domain_entries.ts`, `console-primitives/*.jsonl`, `primitives-*.jsonl`, `gaps-cartridge.jsonl`, `audit/*.jsonl`, `inventory.json`, and synced markdown docs. | Adding a new enhancement to `item_enhancements.json` or a new skill to `skills/` automatically indexes into the corpus audit with zero `.ts` edits once `registry_index.ts` is fixed; running `audit-dnd35e-corpus.ts` after `.ts` edits can no longer wipe human reviews. |
 
 ---
 
-## 5. Task-Specific Research Considerations *(Self-Extending)*
+### 2.4 Cascading Effects Matrix (`Upstream / Downstream / Lateral`)
 
-1. **Deterministic Gender/Stage on `default` Campaign Livestock Fixtures:** Adding `requiredSelfTagsAll: ['gender:female', 'stage:adult']` to `milk` and `collect_egg` is biologically authentic, **but** any existing test (`homestead_farming_livestock.test.ts`) spawning `dairy_cow` or `barn_chicken` must deterministically spawn an adult female cow/hen (via explicit `lifeCycle: { stageTableId: 'bovine', initialStageId: 'adult', genderId: 'female' }` on `dairy_cow` and `poultry`/`adult`/`female` on `barn_chicken`), while generic `races/cow.json` rolls gender naturally (`female`/`male`) so bulls cannot be milked and calves cannot be milked until maturing to `adult`!
-2. **Canonical `species:*` Tag Harmony Between Husbandry & Reproduction:** `default/entities.json` uses `species:bovine`, `species:ovine`, `species:poultry` and `species_compatibility.json` uses `bovine`, `poultry` — while `onDnD35eOffspringSynthesized` stamps `species:${targetRaceId}`. Ensuring `races/cow.json` carries `species:bovine`, `races/sheep.json` carries `species:ovine`, `races/goat.json` carries `species:caprine`, `races/pig.json` carries `species:porcine`, `races/chicken.json` carries `species:poultry`, and horses/ponies/donkeys/mules carry `species:equine` guarantees seamless matching across `PastureZone`, `husbandryVerbs`, `stage_tables.json`, and `species_compatibility.json`.
-3. **Agricultural Yield Item Availability Across Campaigns:** `fresh_milk`, `raw_wool`, `barn_egg`, and `fertilized_egg` exist in `default` and `shroudgarde` campaigns, NOT in `public/data/rulesets/dnd35e/items/`. Promoting those 4 mundane items into Tier-3 `public/data/rulesets/dnd35e/items/` guarantees race-hydrated livestock never fail to spawn yields in `dnd35e-crypt` or new campaigns.
-4. **Swarm Single-Target Spell Immunity Exception (SRD Mind-Affecting Hive Mind):** SRD Swarm Subtype grants immunity to single-target spells *except* mind-affecting spells against swarms with an Intelligence score and hive mind. Expressing `DND35E_RULE_KEY.ImmuneToSingleTargetSpells` as a `RuleOverride` on `subtypes/swarm.json` cleanly blocks single-target spells on Int 2 `rat_swarm` while remaining extensible via `condition` tags for future hive-mind swarms.
-5. **SRD Statblock Verification Discipline:** Every new and repaired monster statblock (HD, BAB, Grapple, Saves, AC, Speed, Attacks, Special Attacks/Qualities, Abilities, Skills, Feats, CR, Advancement) will be cross-checked against canonical 3.5e SRD (`srd.dndtools.org` / `realmshelps.net`) before Phase 3 authoring.
+| Planned Change | Upstream (Callers, Inputs, Fixtures, Tests) | Downstream (Validators, Serializers, Gates, Audits) | Lateral (Sibling Docs, SSOT, Prompt Kit, CI) |
+| :--- | :--- | :--- | :--- |
+| **3-Layer Lineage Wipe Prevention (`review_lineage.ts`, `audit-dnd35e-corpus.ts`, `validate-audit-catalogue.ts`)** | `scripts/audit-dnd35e-corpus.ts`, `scripts/prepare-audit-lanes.ts`, `scripts/validate-audit-catalogue.ts`. | `audit-dnd35e-corpus.ts` fails closed if primitive fingerprints are stale (`--allow-stale-primitives` opt-in); `source-blocked`/`reference-only` rows auto-carry across `.ts` edits when `sourceBlob` & `sourceQuality` are unchanged; runtime-stale rows demote non-destructively to `'legacy-unverified'`; `validate-audit-catalogue.ts` rejects `legacyUnverifiedRows > 0` (unless `--allow-pending`). | Add unit tests for `applyAuditReviewLineage` + closed-gap validation to prevent regressions! |
+| **Require Open Gap IDs on `*-primitive-missing` Rows (`domain_entries.ts`)** | `scripts/validate-audit-catalogue.ts` passes `primitiveLedger.openGapIds` into `validateSourceEntry`. | Rejects any `cartridge-primitive-missing` / `console-primitive-missing` row whose cited `primitiveGapIds` are all `closed`. | Directly aligns with reclassifying the `298` unshipped rows → `composition-required` (`0` `cartridge-primitive-missing`, `0` open gaps). |
+| **Fix `registry_index.ts` (`Skill:` prefix, `item_enhancements.json`, deterministic aliases)** | `scripts/audit-dnd35e-corpus.ts`, `reverse_gaps.ts`, `campaign_actor_evidence.ts`, `tests/dnd35e/m222d_bestiary_swarm_livestock.test.ts` (imports `buildArtifactIndex` / `findArtifactMatches`). | Updates `gameArtifacts` & `presence` on affected rows in `classes.jsonl`, `spells.jsonl`, `items.jsonl`, `rules.jsonl`; shrinks `reverse-gaps.jsonl` substantially (`skills`, `spells`, `classes`, `items`). | Verify `m222d_bestiary_swarm_livestock.test.ts` stays green; update `REVERSE_GAPS.md` and `VALIDATION.md`. |
+| **Promote `5` `partial` Console families in `console-primitives/*.jsonl` + recompute `224` fingerprints + fix `3` `#upsertLinkedServantActor` anchors** | `scripts/merge-console-primitives.ts`, `scripts/recompute-primitive-fingerprints.ts`, `gaps-cartridge.jsonl`. | `224 / 224` primitive families `complete`, `0` stale fingerprints, `0` `auditRegistryAnchors()` diagnostics. | Update `VALIDATION.md`, `RULES_AND_PRIMITIVES.md`, `M218_M220_CATALOGUE_STATUS.md`, `GAP_BACKLOG.md`. |
+| **Restore `f18b4e8` lineage + apply Wave 222E promotions (`996` → `verified-implemented`, `298` → `composition-required`, `2` → `reference-only`, `9` `rules` `mechanicFamilies`)** | All `9` `audit/*.jsonl` ledgers + `inventory.json`. | Drops `pending` from `1,566` → `0`; `legacy-unverified: 0`; `cartridge-primitive-missing: 0`; `verified-implemented` grows `163 → 1,159`; `0` deities `verified-implemented`. | Sync `VALIDATION.md`, `RULES_AND_PRIMITIVES.md`, `M218_M220_CATALOGUE_STATUS.md`, `MILESTONES.md`. |
+| **Sync `ARCHITECTURE.md`, `DECISIONS.md`, `SSOT_*.md`, `ai-prompt-kit`** | `bun scripts/map-codebase.ts`, `bun run generate:prompt-kit`. | `ssot_parity.ts` + `run-validator.ts` confirm `100%` SSOT & prompt-kit parity; full 8-stage `./verify.sh`. | All architecture freshness invariants restored (`src/systems/downtime_activity.system.ts` added to `ARCHITECTURE.md`). |
 
 ---
 
-## 6. Final Gate-1 Confirmation Checklist
+## 3. Root Cause & Permanent 3-Layer Prevention of Lineage Wipes
 
-The scope split between **Wave 222D** and **Task 222.6** is now recorded in both `docs/MILESTONES.md` and this document. Please confirm (or adjust) these **5 recommended Wave 222D defaults** to unlock **Phase 2 (`docs/implementation_plan.md`)**:
+Forensic diffing of `f18b4e8` against current disk ledgers proved **100% (`1,481 / 1,481`)** of unintended wipes came from `wipedGlobal` (`wipedFamily = 0`):
 
-1. **Roster Additions (`37` new races total):** Include SRD **`bison`** (CR 2) + keep SRD **`hawk`** canonical (no redundant `falcon.json`) + add **4 mid-CR iconic planar outsiders** (`dretch` CR 2, `lantern_archon` CR 2, `bearded_devil` CR 5, `vrock` CR 9) alongside the 32 unambiguous missing creatures.
-2. **All 19 Drifted Races:** Repair all 19 non-vocal/mindless `"automaticLanguages": ["common"]` races + the SRD speed/sense/ability fixes listed in §4.1.
-3. **Swarm Combat Primitives:** Include all 3 lightweight declarative Tier-2 extensions (`effectTagsAll`/`effectTagsNone` + ranged damage-type fix, `hoof`/`swarm` + `autoHit` + `appliedConditionId` for Distraction `nauseated`, and `DND35E_RULE_KEY.ImmuneToSingleTargetSpells` on `subtypes/swarm.json`).
-4. **Agricultural Yield Items:** Promote `fresh_milk`, `raw_wool`, `barn_egg`, and `fertilized_egg` to Tier-3 `public/data/rulesets/dnd35e/items/`.
-5. **`compendium/monsters/` Backfill:** Backfill matching existing Wave 222D stubs **in-place** (keeping legacy `sourcePath`/`entryId` stable for Wave 222E) + create new accurate-CR `.md` files for the ~12 missing SRD Wave 222D monsters, keeping non-SRD PHB domestic livestock out of the SRD compendium folder.
+| Domain | Kept | `wipedGlobal` (`mechanicFamilies: []`) | `wipedFamily` | `wipedQual` (`stub → complete`) | New `.md` Files |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `spells` | `4,492` | `162` (`source-blocked`) | `0` | `0` | `0` |
+| `feats` | `1,964` | `2` (`source-blocked`) | `0` | `0` | `0` |
+| `items` | `400` | `5` (`reference-only`) | `0` | `0` | `0` |
+| `monsters` | `0` | `902` (`source-blocked`) | `0` | `73` (Wave 222D backfills) | `12` (Wave 222D new) |
+| `races` | `12` | `383` (`source-blocked` / `reference-only`) | `0` | `0` | `0` |
+| `rules` | `223` | `27` (`18` `source-blocked`/`reference-only` + `9` others) | `0` | `0` | `0` |
+| **Total** | **`7,091`** | **`1,481` (100% preventable)** | **`0`** | **`73` (legitimate)** | **`12` (legitimate)** |
+
+### Permanent 3-Layer Fix
+
+1. **Layer 1 — Source-Scoped Carry-Forward (`scripts/audit-dnd35e-corpus/review_lineage.ts`):**
+   - For `previous.readiness === 'source-blocked' || previous.readiness === 'reference-only'` where `previous.sourceBlob === current.sourceBlob` and `previous.sourceQuality === current.sourceQuality`, changing a `.ts` file cannot unblock a missing/stub `.md` page or convert a glossary/rule excerpt into a gameplay object. `applyAuditReviewLineage` automatically carries the review forward and stamps `reviewedRuntimeFingerprint = globalRuntimeFingerprint`.
+   - Assign real governing `mechanicFamilies` to the `9` non-`source-blocked`/non-`reference-only` `rules` rows that currently have `[]` (`rules:dice`, `rules:roundingfractions`, `rules:thecoremechanic`, `rules:vitalstatistics`, `rules:toolspointbuycalc`, `rules:epicobstacles`, `rules:objects`, `rules:planes`, `rules:treasure`), so **zero** runtime-dependent rows across all `9,485` entries depend on `globalRuntimeFingerprint`.
+2. **Layer 2 — Fail-Closed Primitive Staleness Pre-Flight (`scripts/audit-dnd35e-corpus.ts`):**
+   - Before modifying any domain ledger, call `detectChangedPrimitiveFamilies()`.
+   - If any primitive family fingerprint on disk is stale relative to the live working tree, exit `1` with an actionable error listing the count of stale Console/Cartridge families and the exact refresh commands (`merge-console-primitives.ts`, `recompute-primitive-fingerprints.ts`, `refreshCompletedRowLineage`), overridable only with an explicit `--allow-stale-primitives` flag.
+3. **Layer 3 — Non-Destructive Runtime Drift (`review_lineage.ts` + `validate-audit-catalogue.ts`):**
+   - When **`sourceBlob`** or **`sourceQuality`** changes (like the `73` backfilled monster `.md` pages), reset to `reviewStatus: 'pending'` / `readiness: 'not-reviewed'` (the source canon itself changed and requires review).
+   - When **only** **`reviewedRuntimeFingerprint`** goes stale while `sourceBlob` and `sourceQuality` are unchanged, demote `reviewStatus` to **`'legacy-unverified'`** while **preserving** `readiness`, `mechanicFamilies`, `primitiveGapIds`, `evidence`, `confidence`, and `reviewedSourceBlob` — never destroying prior manual review work.
+   - Update `scripts/validate-audit-catalogue.ts` to count `legacyUnverifiedRows` and fail validation whenever `legacyUnverifiedRows > 0` (unless `--allow-pending`), so stale reviews can neither be silently lost nor silently pass validation.
+
+---
+
+## 4. Confirmed Quantitative Breakdown of Wave 222E Promotions & Reclassifications
+
+| Bucket | Count | Target Readiness | Evidence / Guardrail |
+| :--- | ---: | :--- | :--- |
+| `declared-only` (non-deity: `219` spells, `103` feats, `20` items, `12` classes, `12` races, `14` rules, `10` psionics) | **`390`** | `verified-implemented` | `m222a_declared_*`, `m222a_primitives_skills_conditions`, `m222b_declared_*` |
+| `authorable-now` (non-deity, non-snippet: `175` spells, `107` feats, `61` items, `22` classes, `19` psionics, `2` UA race rules) | **`386`** | `verified-implemented` | `m222c_authorable_*`, `m222c2_authorable_*`, `m222c3_*` |
+| `cartridge-primitive-missing` shipped (`75` feats, `7` psionics, `3` classes, `3` spells, `2` items) | **`90`** | `verified-implemented` | `m222b_shipped_m220_m221c_parity`, `m222c2_authorable_feats`, `m222c_authorable_psionics` |
+| `composition-required` newly authored in Wave 222C-3 (`45` Epic/Luck/Warblade/Incarnum/Sudden/prereq feats) | **`45`** | `verified-implemented` | `m222c3_{base_classes,prestige_classes_epic}`, `m222b_declared_feats` |
+| Backfilled `complete` monsters (`73` in-place + `12` new `.md`, `85 / 85` artifact-matched) | **`85`** | `verified-implemented` | `m222d_bestiary_swarm_livestock`, `bestiary_races_templates` |
+| **Total Promoted to `verified-implemented`** | **`+996`** | **`163 → 1,159`** | All backed by live-pipeline `tests/dnd35e/` suites |
+| Unshipped `cartridge-primitive-missing` (`4` classes, `133` spells, `99` feats, `32` items, `18` psionics, `12` rules — all cited gaps `100%` closed) | **`298`** | **`composition-required`** (`primitiveGapIds: []`) | Confirmed Option A: eliminates `0` open gaps vs. `298` missing contradiction (`cartridge-primitive-missing: 0`) |
+| DMG non-item rule excerpts (`items:lightgeneration`, `items:multipledifferentabilities`) | **`2`** | **`reference-only`** | Confirmed: DMG weapon-glow probability & multi-ability pricing rule notes |
+| Sparse monster stubs (`902` rows: `28` with live artifacts, `874` without) | **`902`** | **`source-blocked`** (unchanged) | Preserves corpus epistemic honesty until full statblocks are backfilled |
+| Deities (`19` `declared-only`, `18` `authorable-now`, `1` `source-blocked`) | **`38`** | **Unchanged (`0` `verified-implemented`)** | Strict publication guardrail; deferred to M223 |
+
+---
+
+## 5. Task-Specific Research Considerations *(Self-Extending Checklist)*
+
+- [x] **T1 — Recovering `1,481` unintentionally wiped rows from `f18b4e8` + permanent 3-layer lineage safeguard:** Verified `100%` were `wipedGlobal`; designed Layers 1–3 (`source-blocked`/`reference-only` source-scoped carry-forward, fail-closed primitive staleness pre-flight, non-destructive `'legacy-unverified'` demotion + validator enforcement) and identified all `9` remaining `rules` rows needing explicit `mechanicFamilies`.
+- [x] **T2 — Reclassifying `298` unshipped `cartridge-primitive-missing` rows & enforcing open-gap validation:** Confirmed Option A (`→ composition-required`, `primitiveGapIds: []`, preserving historical closed gap IDs in `evidence`) + extending `domain_entries.ts` so `*-primitive-missing` requires at least one open gap ID.
+- [x] **T3 — Fixing `3` `registry_index.ts` defects (`Skill:` colon bug, `item_enhancements.json`, deterministic aliases):** Confirmed exact fix paths (`rulesSkillTitleVariants` on raw `title`, single-file JSON support in `readRegistryObjects`, deterministic aliases for `Jester (base)`, `10` spells, `8` Rings, `4` Metamagic Rods, `Spell Resistance 13–19`). Confirmed `m222d_bestiary_swarm_livestock.test.ts` is the only test importing `registry_index.ts`.
+- [x] **T4 — `45` Wave 222C-3 feats, `2` DMG item snippets & zero-deity guardrail:** Confirmed all `45` newly matched feats, confirmed `Light_Generation.md` & `Multiple_Different_Abilities.md` are DMG rules snippets (`→ reference-only`), confirmed `0 / 38` deities promoted.
+- [x] **T5 — Anchor hygiene, `5` Console families, docs & `./verify.sh` parity:** Confirmed `3` stale `#upsertLinkedServantActor` anchors in `gaps-cartridge.jsonl`, `5` `partial` Console families ready for `complete` (`224 / 224` total), missing `src/systems/downtime_activity.system.ts` in `docs/ARCHITECTURE.md`, and `Decision 29` summary needed in `docs/DECISIONS.md`.
+
+---
+
+## 6. Gate-1 Ready Status
+
+All Gate-1 decisions are resolved and recorded above:
+1. **Wave 222E now** (Task 222.6 next).
+2. **Permanent 3-layer lineage wipe prevention** included in Wave 222E.
+3. **Unshipped `298` `cartridge-primitive-missing` rows** reclassified to `composition-required` (`cartridge-primitive-missing: 0`) + validator enforces open-gap citations.
+4. **`registry_index.ts` fixes + `45` Wave 222C-3 feats + `2` DMG item snippets (`reference-only`) + `0` deities promoted** confirmed.
+
+*Awaiting User confirmation of Pass 2 before writing Phase 2 (`./docs/implementation_plan.md`).*

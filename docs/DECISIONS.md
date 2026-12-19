@@ -1080,5 +1080,15 @@ This document records architectural decisions whose rationale is **non-obvious o
 
 ---
 
+### Milestone 222: Tier-3 Content Intake, SRD Bestiary/Husbandry & 3-Layer Audit Lineage Protection (Phase 61, Waves 222A–222E)
 
+- **Decision 29: Declarative Content-Scale Parity, Universal Husbandry/Swarm Primitives & 3-Layer Audit-Lineage Wipe Prevention (`scripts/audit-dnd35e-corpus/{review_lineage,registry_index}.ts`, `scripts/audit-dnd35e-corpus.ts`, `scripts/validate-audit-catalogue/{domain_entries,reverse_gap_records}.ts`, `scripts/validate-audit-catalogue.ts`)**:
+  - **Tier-1/Tier-2 Declarative Parity (Waves 222A–222D):** Expanded the D&D 3.5e Tier-3 registries (`1,661` ruleset files: `367` feats, `481` spells, `42` psionic powers, `308` items, `38` enhancements, `58` classes, `175` races, `48` conditions, `21` subtypes including `swarm`, `55` skills, `22` domains, `16` templates) using pure declarative fields (`incomingDamageMultipliers`, `resolveActorHusbandryProfile?`, tag-gated husbandry yields, Epic BAB/Save thresholds, dual-ability casting, full-list/aliased spellbooks) with zero content-ID branches and `85` backfilled canonical SRD monster statblocks.
+  - **3-Layer Audit-Lineage Wipe Prevention (Wave 222E):** After repeated wipes where running `audit-dnd35e-corpus.ts` against stale primitive fingerprints reset `1,481` unchanged `mechanicFamilies: []` rows via `globalRuntimeFingerprint` fallback:
+    1. *Layer 1 (`review_lineage.ts`):* `source-blocked` and `reference-only` reviews with empty `mechanicFamilies` depend solely on `sourceBlob` + `sourceQuality` and auto-carry forward to the live `globalRuntimeFingerprint`.
+    2. *Layer 2 (`audit-dnd35e-corpus.ts`):* Pre-flight guard calls `detectChangedPrimitiveFamilies()` and fails closed on stale primitive registries unless `--allow-stale-primitives` is explicitly passed.
+    3. *Layer 3 (`review_lineage.ts` + `validate-audit-catalogue.ts`):* Runtime-only drift (unchanged source, stale fingerprint) demotes non-destructively to `'legacy-unverified'` preserving all recorded review fields, and strict validation fails whenever `legacyUnverifiedRows > 0`.
+  - **Open-Gap, Reverse-Gap & Deterministic Indexer Fixes (Wave 222E):** `validateSourceEntry` now requires complete `*-primitive-missing` rows to cite at least one **open** gap (`openGapIds`); fixed dead-code `isStringArray` → `Array.isArray` on `gameArtifacts` in `reverse_gap_records.ts`; updated `registry_index.ts` to match `Skill:` on raw titles before normalization, index single-file `item_enhancements.json`, and map deterministic aliases for `classes` (`jesterbase`), `spells` (`17` inverted/slash titles), rings, metamagic rods, and Spell Resistance enhancement tiers.
+  - **Rationale:** Permanently eliminates silent review-lineage loss, keeps all `224 / 224` primitive families `complete` with `0` open gaps and `9,485 / 9,485` domain rows `complete` (`1,159` `verified-implemented`, `0` `cartridge-primitive-missing`, `0` deities `verified-implemented`), and makes future corpus re-audits fail-closed and deterministic.
 
+---

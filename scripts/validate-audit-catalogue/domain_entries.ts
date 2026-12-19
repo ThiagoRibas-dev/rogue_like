@@ -86,6 +86,7 @@ function isRuntimeFingerprintLineageValid(
  * @param globalRuntimeFingerprint Current whole-audit runtime fingerprint.
  * @param knownRuntimeFingerprints Current known primitive-family fingerprints.
  * @param gapIds Known primitive gap IDs.
+ * @param openGapIds Currently open primitive gap IDs.
  * @returns Human-readable validation errors.
  */
 export function validateSourceEntry(
@@ -93,7 +94,8 @@ export function validateSourceEntry(
   domain: AuditDomainId,
   globalRuntimeFingerprint: string,
   knownRuntimeFingerprints: ReadonlySet<string>,
-  gapIds: ReadonlySet<string>
+  gapIds: ReadonlySet<string>,
+  openGapIds: ReadonlySet<string> = gapIds
 ): readonly string[] {
   const errors: string[] = [];
   if (!isRecord(record)) return ['record is not an object'];
@@ -220,8 +222,12 @@ export function validateSourceEntry(
     ) {
       errors.push('complete rows must cite a live runtime fingerprint');
     }
-    if (PRIMITIVE_GAP_READINESSES.includes(readiness as AuditReadiness) && primitiveGapIdList.length === 0) {
-      errors.push('primitive-missing rows must cite primitive gap IDs');
+    if (PRIMITIVE_GAP_READINESSES.includes(readiness as AuditReadiness)) {
+      if (primitiveGapIdList.length === 0) {
+        errors.push('primitive-missing rows must cite primitive gap IDs');
+      } else if (!primitiveGapIdList.some((gapId) => openGapIds.has(gapId))) {
+        errors.push('primitive-missing rows must cite at least one open primitive gap ID');
+      }
     }
   }
 

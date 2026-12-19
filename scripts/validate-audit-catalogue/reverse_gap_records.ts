@@ -22,7 +22,7 @@ export function validateReverseGaps(globalRuntimeFingerprint: string): readonly 
 
   for (const domain of DOMAIN_IDS) {
     for (const parsed of readJsonLines(join(AUDIT_ROOT, `${domain}.jsonl`))) {
-      if (!isRecord(parsed) || !isStringArray(parsed['gameArtifacts'])) continue;
+      if (!isRecord(parsed) || !Array.isArray(parsed['gameArtifacts'])) continue;
       for (const artifact of parsed['gameArtifacts']) {
         if (!isRecord(artifact)) continue;
         const registry = artifact['registry'];

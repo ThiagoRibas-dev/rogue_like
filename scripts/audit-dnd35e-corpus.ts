@@ -23,6 +23,7 @@ import {
   loadKnownRuntimeFingerprints,
   loadPreviousAuditRecords
 } from './audit-dnd35e-corpus/review_lineage.ts';
+import { detectChangedPrimitiveFamilies } from './audit-dnd35e-corpus/lane_generator.ts';
 import {
   extractDomainEntries,
   normalizeAuditTitle,
@@ -127,7 +128,25 @@ function writeJsonLines(path: string, records: readonly unknown[]): void {
   writeFileSync(path, content.length > 0 ? `${content}\n` : '', 'utf8');
 }
 
+function assertFreshPrimitiveRegistries(): void {
+  if (process.argv.includes('--allow-stale-primitives')) return;
+  const stale = detectChangedPrimitiveFamilies();
+  if (stale.length === 0) return;
+  const staleConsole = stale.filter((entry) => entry.tier === 'console').length;
+  const staleCartridge = stale.filter((entry) => entry.tier === 'cartridge').length;
+  throw new Error(
+    `Refusing to overwrite domain ledgers while ${stale.length} primitive family fingerprint(s) are stale ` +
+      `(${staleConsole} Console, ${staleCartridge} Cartridge).\n` +
+      `Refresh primitive registries first:\n` +
+      `  1. bun run scripts/merge-console-primitives.ts\n` +
+      `  2. bun run scripts/recompute-primitive-fingerprints.ts docs/dnd35e/corpus/catalogue/audit/primitives-cartridge.jsonl\n` +
+      `  3. Refresh completed row lineage (refreshCompletedRowLineage)\n` +
+      `Or pass --allow-stale-primitives to run explicitly (runtime-stale rows will be preserved as legacy-unverified).`
+  );
+}
+
 function main(): void {
+  assertFreshPrimitiveRegistries();
   mkdirSync(OUTPUT_ROOT, { recursive: true });
   const blobMap = buildGitBlobMap();
   const artifactIndex = buildArtifactIndex();

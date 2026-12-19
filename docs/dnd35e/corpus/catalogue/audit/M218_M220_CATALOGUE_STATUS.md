@@ -1,5 +1,7 @@
 # M218–M220 Catalogue Currency Review
 
+> **Wave 222E (Task 222.5) Absorption Closure:** The M218–M220 currency backlog documented below is **fully absorbed**. All `224 / 224` primitive families (`182` Console + `42` Cartridge) are `complete` with live fingerprints, `0` open gaps remain, all `9,485 / 9,485` domain rows are `complete` (`0` pending, `0` `legacy-unverified`, `1,159` `verified-implemented`, `0` deities `verified-implemented`), and 3-layer lineage wipe prevention guards future runs. See [`VALIDATION.md`](VALIDATION.md) for current metrics.
+
 Reviewed HEAD: `edde89485` (`fix(lint): enforce prerequisite validator exhaustiveness and modularize M220 files`).
 
 ## Verdict

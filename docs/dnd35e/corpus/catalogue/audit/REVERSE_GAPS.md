@@ -20,81 +20,47 @@ classes, spells, feats, items, psionics, monsters, races, deities, rules
 
 | Registry | Game-only artifacts |
 | :--- | ---: |
-| `items` | 226 |
-| `skills` | 55 |
-| `races` | 28 |
+| `items` | 221 |
+| `races` | 69 |
 | `domains` | 22 |
-| `spells` | 19 |
+| `skills` | 18 |
 | `classes` | 7 |
 | `templates` | 7 |
+| `item_enhancements` | 5 |
+| `spells` | 5 |
 | `feats` | 2 |
 | `psionic_powers` | 0 |
-| **Total** | **366** |
+| **Total** | **356** |
 
 The exhaustive row data is in [`reverse-gaps.jsonl`](reverse-gaps.jsonl).
 
-## Items — 226 game-only artifacts
+## Items — 221 game-only artifacts
 
 The full item list is stored in the ledger. The majority are mundane equipment and standard loadout artifacts outside the current canonical item compendium: weapons, armor, shields, adventuring gear, alchemical items, coins, gems, potions, wands/scrolls/staves, rings, rods, and masterwork or material variants.
 
 This is a source-coverage result, not an implementation failure. It means the current `compendium/items/` source does not contain a canonical row for these implemented artifacts, or only contains a related magical-item family that does not justify an exact match.
 
-## Races — 28 game-only artifacts
+## Item enhancements — 5 game-only artifacts
 
-These live race-registry artifacts had no exact source match after race aliases and the monsters domain accounted for source-backed creatures.
+Indexed from `public/data/rulesets/dnd35e/item_enhancements.json` (`38` total enhancements; `33` matched to `items.jsonl`, `5` non-corpus/splatbook enhancements): `blurring`, `durable`, `greater_blurring`, `restful`, and `sanctified`.
 
-| Artifact ID | Artifact name |
-| :--- | :--- |
-| `elemental_air` | Air Elemental |
-| `balor` | Balor |
-| `black_bear` | Black Bear |
-| `dragon_blue` | Blue Dragon |
-| `dragon_brass` | Brass Dragon |
-| `dragon_bronze` | Bronze Dragon |
-| `clay_golem` | Clay Golem |
-| `dragon_copper` | Copper Dragon |
-| `elemental_earth` | Earth Elemental |
-| `elemental_fire` | Fire Elemental |
-| `fire_giant` | Fire Giant |
-| `flesh_golem` | Flesh Golem |
-| `frost_giant` | Frost Giant |
-| `giant_centipede` | Giant Centipede |
-| `giant_fire_beetle` | Giant Fire Beetle |
-| `giant_spider` | Giant Spider |
-| `dragon_gold` | Gold Dragon |
-| `dragon_green` | Green Dragon |
-| `dragon_iron` | Iron Dragon |
-| `iron_golem` | Iron Golem |
-| `marilith` | Marilith |
-| `pit_fiend` | Pit Fiend |
-| `dragon_purple` | Purple Dragon |
-| `riding_dog` | Riding Dog |
-| `dragon_silver` | Silver Dragon |
-| `stone_golem` | Stone Golem |
-| `viper` | Viper |
-| `elemental_water` | Water Elemental |
+## Skills — 18 game-only artifacts
 
-## Spells — 19 game-only artifacts
+Fixing `rulesSkillTitleVariants` in `registry_index.ts` matched `37` of `55` skills directly to `Skill: <Name>` corpus pages; the remaining `18` are specialized sub-skills (`craft_alchemy`, `craft_armorsmithing`, `craft_bowmaking`, `craft_trapmaking`, `craft_weaponsmithing`, `knowledge_arcana`, `knowledge_architecture`, `knowledge_dungeoneering`, `knowledge_geography`, `knowledge_history`, `knowledge_local`, `knowledge_nature`, `knowledge_nobility`, `knowledge_psionics`, `knowledge_religion`, `knowledge_planes`) and subsystem skills (`martial_lore`, `truespeak`).
+
+## Races — 69 game-only artifacts
+
+Includes Wave 222C-3 UA elemental/environmental variant races (`47` variants, represented under `rules:unearthedelementalvariants` / `rules:unearthedenvironmentalvariants`), Wave 222D domestic livestock (`chicken`, `cow`, `goat`, `pig`, `sheep`), and core non-corpus monster races (`elemental_*`, dragons, giants, vermin). See [`reverse-gaps.jsonl`](reverse-gaps.jsonl) for the exhaustive 69-row list.
+
+## Spells — 5 game-only artifacts
+
+After adding all `17` exact inverted/slash canonical corpus aliases to `SPELL_ALIASES` in Wave 222E, only `5` non-corpus/custom spells remain:
 
 | Artifact ID | Artifact name |
 | :--- | :--- |
-| `blade_tempest_invocation` | Blade Tempest Invocation |
 | `breath_of_life` | Breath of Life |
-| `crushing_hand` | Crushing Hand |
 | `delay_disease` | Delay Disease |
-| `greater_dispel_magic` | Greater Dispel Magic |
-| `greater_invisibility` | Greater Invisibility |
-| `greater_magic_fang` | Greater Magic Fang |
-| `greater_magic_weapon` | Greater Magic Weapon |
-| `greater_teleport` | Greater Teleport |
 | `irians_light` | Irian's Light |
-| `lesser_restoration` | Lesser Restoration |
-| `cure_critical_wounds_mass` | Mass Cure Critical Wounds |
-| `cure_light_wounds_mass` | Mass Cure Light Wounds |
-| `heal_mass` | Mass Heal |
-| `inflict_light_wounds_mass` | Mass Inflict Light Wounds |
-| `reduce_person` | Reduce Person |
-| `mass_resist_energy` | Resist Energy, Mass |
 | `superior_resistance` | Resistance, Superior |
 | `triadspell` | Triadspell |
 
@@ -137,35 +103,35 @@ Domains are unresolved in the canonical domain ledgers because the deity corpus 
 
 ## Campaign actor evidence
 
-Campaign actors are evidence only and are not counted as generic monster or rules parity. The current evidence ledger records **802** actors.
+Campaign actors are evidence only and are not counted as generic monster or rules parity. The current evidence ledger records **816** actors.
 
 | Campaign | Actors |
 | :--- | ---: |
 | `megacampaign` | 677 |
 | `realms-of-shroudgarde` | 57 |
-| `shroudgarde` | 32 |
-| `default` | 18 |
-| `dnd35e-crypt` | 18 |
-| **Total** | **802** |
+| `shroudgarde` | 36 |
+| `default` | 26 |
+| `dnd35e-crypt` | 20 |
+| **Total** | **816** |
 
 Classification counts:
 
 | Classification | Actors |
 | :--- | ---: |
-| `campaign-only` | 710 |
-| `canonical-and-ruleset` | 75 |
-| `ruleset-artifact` | 17 |
+| `campaign-only` | 713 |
+| `canonical-and-ruleset` | 100 |
+| `ruleset-artifact` | 3 |
 | `canonical-source-backed` | 0 |
 
 The exhaustive campaign-actor evidence rows are in [`campaign-actor-evidence.jsonl`](campaign-actor-evidence.jsonl).
 
 ## Audit conclusion
 
-- The reverse-gap ledger is deterministic and validated.
+- The reverse-gap ledger is deterministic and validated (disjointness enforced by `reverse_gap_records.ts`).
 - Most item gaps are canonical-source-coverage gaps for mundane and standard equipment.
-- Race, template, class, spell, feat, and domain gaps require per-entry review before being consolidated as content gaps.
+- Race gaps reflect UA variant races (`47`), domestic livestock (`5`), and non-corpus monster races.
 - Campaign actors support reverse-gap context but do not prove rules parity.
 
 ## M220 Tier-3 artifact classification (reviewed)
 
-Milestone 220 added three ruleset-root Tier-3 registries: `public/data/rulesets/dnd35e/command_authority.json`, `familiars.json`, and `leadership.json`. These files were evicted from duplicate hardcoded TypeScript tables into canonical Tier-3 JSON, so their mechanics are canonical-source-derived (PHB leadership tables, familiar/psicrystal acquisition, and command-authority tables), not game-authored inventions. They are **not** reverse game-only artifacts and are therefore correctly absent from `reverse-gaps.jsonl`: the ledger's method only indexes domain-registry artifacts (`classes`, `spells`, `feats`, `items`, `psionics`, `monsters`, `races`, `deities`, `rules`), and the validator rejects any reverse-gap row whose artifact has a canonical source match. The **311** game-only total therefore remains valid and unchanged.
+Milestone 220 added three ruleset-root Tier-3 registries: `public/data/rulesets/dnd35e/command_authority.json`, `familiars.json`, and `leadership.json`. These files were evicted from duplicate hardcoded TypeScript tables into canonical Tier-3 JSON, so their mechanics are canonical-source-derived (PHB leadership tables, familiar/psicrystal acquisition, and command-authority tables), not game-authored inventions. They are **not** reverse game-only artifacts and are therefore correctly absent from `reverse-gaps.jsonl`: the ledger's method only indexes domain-registry artifacts (`classes`, `spells`, `feats`, `items`, `item_enhancements`, `psionics`, `monsters`, `races`, `deities`, `rules`), and the validator rejects any reverse-gap row whose artifact has a canonical source match.

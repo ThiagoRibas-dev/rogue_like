@@ -120,18 +120,39 @@ function resetReviewState(current: AuditSourceEntry): AuditSourceEntry {
   };
 }
 
+const SOURCE_ONLY_READINESSES: ReadonlySet<AuditReadiness> = new Set<AuditReadiness>([
+  'source-blocked',
+  'reference-only'
+]);
+
+function markRuntimeStaleReview(current: AuditSourceEntry, previous: AuditSourceEntry): AuditSourceEntry {
+  return {
+    ...current,
+    mechanicFamilies: previous.mechanicFamilies,
+    primitiveGapIds: previous.primitiveGapIds,
+    evidence: previous.evidence,
+    readiness: previous.readiness,
+    reviewedSourceBlob: previous.reviewedSourceBlob,
+    reviewedRuntimeFingerprint: previous.reviewedRuntimeFingerprint,
+    confidence: previous.confidence,
+    reviewStatus: 'legacy-unverified'
+  };
+}
+
 /**
- * Reuses a prior manual review only when source quality and reviewed runtime lineage are unchanged.
+ * Reuses a prior manual review when source quality and source blob are unchanged.
  *
- * A path-only move is safe because the stable ID and source blob still match. A source
- * quality, source blob, reviewed runtime fingerprint, or governing-family fingerprint
- * change forces a fresh review rather than carrying forward an unsupported readiness claim.
+ * - Layer 1: `source-blocked` and `reference-only` reviews with no governing `mechanicFamilies`
+ *   depend strictly on `sourceBlob` + `sourceQuality`, so they auto-carry to the live global fingerprint.
+ * - Source invalidation: changes to `sourceQuality` or `sourceBlob` force a clean reset to `'pending'`.
+ * - Layer 3: runtime-only drift (unchanged source, stale primitive/global fingerprint) demotes
+ *   non-destructively to `'legacy-unverified'` while preserving all recorded review metadata.
  *
  * @param current Newly generated entry record.
  * @param previous Prior ledger record for the same stable entry ID.
  * @param globalRuntimeFingerprint Current whole-audit runtime fingerprint.
  * @param knownRuntimeFingerprints Current primitive-family fingerprints.
- * @returns Current record with either reused or reset review fields.
+ * @returns Current record with reused, auto-carried, legacy-unverified, or reset review fields.
  */
 export function applyAuditReviewLineage(
   current: AuditSourceEntry,
@@ -139,11 +160,27 @@ export function applyAuditReviewLineage(
   globalRuntimeFingerprint: string,
   knownRuntimeFingerprints: ReadonlySet<string>
 ): AuditSourceEntry {
-  if (!previous || previous.reviewStatus !== 'complete') return resetReviewState(current);
+  if (!previous || (previous.reviewStatus !== 'complete' && previous.reviewStatus !== 'legacy-unverified')) {
+    return resetReviewState(current);
+  }
   if (previous.sourceQuality !== current.sourceQuality) return resetReviewState(current);
   if (previous.reviewedSourceBlob !== current.sourceBlob) return resetReviewState(current);
   if (previous.readiness === 'not-reviewed') return resetReviewState(current);
   if (previous.reviewedRuntimeFingerprint === null) return resetReviewState(current);
+
+  if (SOURCE_ONLY_READINESSES.has(previous.readiness) && previous.mechanicFamilies.length === 0) {
+    return {
+      ...current,
+      mechanicFamilies: previous.mechanicFamilies,
+      primitiveGapIds: previous.primitiveGapIds,
+      evidence: previous.evidence,
+      readiness: previous.readiness,
+      reviewedSourceBlob: previous.reviewedSourceBlob,
+      reviewedRuntimeFingerprint: globalRuntimeFingerprint,
+      confidence: previous.confidence,
+      reviewStatus: 'complete'
+    };
+  }
 
   const recordedFingerprints =
     previous.reviewedRuntimeFingerprint === globalRuntimeFingerprint
@@ -154,7 +191,7 @@ export function applyAuditReviewLineage(
     recordedFingerprints.every(
       (fingerprint) => fingerprint === globalRuntimeFingerprint || knownRuntimeFingerprints.has(fingerprint)
     );
-  if (!hasLiveRuntimeLineage) return resetReviewState(current);
+  if (!hasLiveRuntimeLineage) return markRuntimeStaleReview(current, previous);
 
   return {
     ...current,
@@ -165,6 +202,6 @@ export function applyAuditReviewLineage(
     reviewedSourceBlob: previous.reviewedSourceBlob,
     reviewedRuntimeFingerprint: previous.reviewedRuntimeFingerprint,
     confidence: previous.confidence,
-    reviewStatus: previous.reviewStatus
+    reviewStatus: previous.reviewStatus === 'legacy-unverified' ? 'legacy-unverified' : 'complete'
   };
 }

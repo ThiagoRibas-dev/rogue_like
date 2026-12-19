@@ -46,7 +46,8 @@
       },
       "presence": {
         "exact": 50,
-        "none": 310
+        "none": 309,
+        "alias": 1
       }
     },
     {
@@ -93,9 +94,9 @@
         "partial": 763
       },
       "presence": {
-        "none": 4195,
+        "none": 4178,
         "exact": 456,
-        "alias": 3
+        "alias": 20
       }
     },
     {
@@ -180,9 +181,9 @@
         "partial": 39
       },
       "presence": {
-        "none": 352,
-        "exact": 44,
-        "alias": 2,
+        "none": 306,
+        "exact": 70,
+        "alias": 22,
         "related": 7
       }
     },
@@ -267,9 +268,9 @@
         "complete": 85
       },
       "presence": {
-        "none": 876,
+        "none": 874,
         "exact": 93,
-        "alias": 18
+        "alias": 20
       }
     },
     {
@@ -349,12 +350,13 @@
         "partial": 82
       },
       "presence": {
-        "none": 250
+        "none": 213,
+        "exact": 37
       }
     }
   ],
   "totalCanonicalEntries": 9485,
-  "totalReverseGameOnlyArtifacts": 427,
-  "totalCampaignActorEvidenceRecords": 815,
-  "runtimeFingerprint": "c3c2b7d07cd82a83ccab334a8ec97c660044e29e61ebbf302fc08bac74bc6ff3"
+  "totalReverseGameOnlyArtifacts": 356,
+  "totalCampaignActorEvidenceRecords": 816,
+  "runtimeFingerprint": "6c9d12bcd7916459f984437af79b7caddd4bed0702d8a0f47b141b81559d098a"
 }
