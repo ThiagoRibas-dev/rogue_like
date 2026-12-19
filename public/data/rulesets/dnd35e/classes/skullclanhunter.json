@@ -1,0 +1,300 @@
+{
+  "skullclanhunter": {
+    "id": "skullclanhunter",
+    "name": "Skullclan Hunter",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 6,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "bluff",
+      "climb",
+      "craft",
+      "decipher_script",
+      "diplomacy",
+      "disable_device",
+      "disguise",
+      "escape_artist",
+      "forgery",
+      "gather_information",
+      "hide",
+      "intimidate",
+      "jump",
+      "knowledge_arcana",
+      "knowledge_religion",
+      "listen",
+      "move_silently",
+      "open_lock",
+      "search",
+      "sense_motive",
+      "spot",
+      "swim",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LG",
+            "NG",
+            "CG"
+          ]
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_religion",
+          "minRanks": 8
+        },
+        {
+          "type": "has_tag",
+          "tag": "special_attack:turn_undead"
+        },
+        {
+          "type": "min_scaling_pool",
+          "poolId": "sneak_attack_dice",
+          "minValue": 2
+        }
+      ]
+    },
+    "featureDetails": {
+      "track_undead": {
+        "id": "track_undead",
+        "name": "Track Undead",
+        "category": "ex",
+        "description": "Gain a bonus to locate and track undead creatures."
+      },
+      "divine_strike": {
+        "id": "divine_strike",
+        "name": "Divine Strike",
+        "category": "su",
+        "description": "Apply sneak attack damage even to undead normally immune to critical hits.",
+        "grantedTags": [
+          "sneak_bypass_crit_immune:type:undead"
+        ]
+      },
+      "immunity_undead_fear": {
+        "id": "immunity_undead_fear",
+        "name": "Immunity to Undead Fear",
+        "category": "ex",
+        "description": "Immune to fear effects created by undead.",
+        "grantedTags": [
+          "immunity:fear_undead"
+        ]
+      },
+      "sneak_attack": {
+        "id": "sneak_attack",
+        "name": "Sneak Attack",
+        "category": "ex",
+        "description": "+1d6 sneak attack damage at Lv3, 6, and 9.",
+        "scalingPoolContribution": {
+          "poolId": "sneak_attack_dice",
+          "multiplier": 0.34,
+          "offset": 0,
+          "minClassLevel": 3
+        },
+        "grantedTags": [
+          "trait:special_attack",
+          "special_attack:sneak_attack"
+        ]
+      },
+      "immunity_disease": {
+        "id": "immunity_disease",
+        "name": "Immunity to Disease",
+        "category": "ex",
+        "description": "Immune to all diseases.",
+        "grantedTags": [
+          "immunity:disease"
+        ]
+      },
+      "protection_from_evil": {
+        "id": "protection_from_evil",
+        "name": "Protection from Evil",
+        "category": "su",
+        "description": "+2 deflection bonus to AC and +2 resistance bonus on saves against evil creatures.",
+        "modifiers": [
+          {
+            "id": "skull_pfe_ac",
+            "target": "ac",
+            "value": 2,
+            "type": "deflection",
+            "condition": {
+              "targetTagsAny": [
+                "alignment:evil"
+              ]
+            }
+          },
+          {
+            "id": "skull_pfe_saves",
+            "target": "saves",
+            "value": 2,
+            "type": "resistance",
+            "condition": {
+              "targetTagsAny": [
+                "alignment:evil"
+              ]
+            }
+          }
+        ]
+      },
+      "sword_of_light": {
+        "id": "sword_of_light",
+        "name": "Sword of Light",
+        "category": "su",
+        "description": "Weapons you wield count as good, silver, and magic for overcoming DR.",
+        "grantedTags": [
+          "weapon_bypass:good",
+          "weapon_bypass:silver",
+          "weapon_bypass:magic"
+        ]
+      },
+      "immunity_paralysis": {
+        "id": "immunity_paralysis",
+        "name": "Immunity to Paralysis",
+        "category": "ex",
+        "description": "Immune to paralysis effects.",
+        "grantedTags": [
+          "immunity:paralysis"
+        ]
+      },
+      "immunity_ability_damage_drain": {
+        "id": "immunity_ability_damage_drain",
+        "name": "Immunity to Ability Damage/Drain",
+        "category": "ex",
+        "description": "Immune to ability damage and ability drain.",
+        "grantedTags": [
+          "immunity:ability_drain"
+        ]
+      },
+      "sword_of_darkness": {
+        "id": "sword_of_darkness",
+        "name": "Sword of Darkness",
+        "category": "su",
+        "description": "Weapons you wield strike incorporeal creatures as ghost touch weapons.",
+        "grantedTags": [
+          "weapon_bypass:ghost_touch"
+        ]
+      },
+      "immunity_energy_drain": {
+        "id": "immunity_energy_drain",
+        "name": "Immunity to Energy Drain",
+        "category": "ex",
+        "description": "Immune to energy drain and negative levels.",
+        "grantedTags": [
+          "immunity:energy_drain"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "track_undead"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "divine_strike"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "immunity_undead_fear",
+          "sneak_attack"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "immunity_disease",
+          "protection_from_evil"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "sword_of_light"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 4,
+        "fortSave": 2,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "sneak_attack"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 5,
+        "fortSave": 2,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "immunity_paralysis"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 6,
+        "fortSave": 2,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "immunity_ability_damage_drain"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 6,
+        "fortSave": 3,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "sneak_attack",
+          "sword_of_darkness"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 7,
+        "fortSave": 3,
+        "refSave": 7,
+        "willSave": 7,
+        "features": [
+          "immunity_energy_drain"
+        ]
+      }
+    ]
+  }
+}

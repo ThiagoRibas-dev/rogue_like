@@ -1,0 +1,58 @@
+{
+  "overwhelming_critical": {
+    "id": "overwhelming_critical",
+    "name": "Overwhelming Critical",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Deal an extra +1d6 (x2), +2d6 (x3), or +3d6 (x4) damage on a confirmed critical hit with the selected weapon (ELH p. 62).",
+    "isFighterBonusFeat": true,
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "weapon"
+    },
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_character_level",
+          "minLevel": 21
+        },
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 23
+        },
+        {
+          "type": "has_feat",
+          "featId": "cleave"
+        },
+        {
+          "type": "has_feat",
+          "featId": "great_cleave"
+        },
+        {
+          "type": "has_feat",
+          "featId": "improved_critical"
+        },
+        {
+          "type": "has_feat",
+          "featId": "power_attack"
+        },
+        {
+          "type": "has_feat",
+          "featId": "weapon_focus"
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_overwhelming_critical",
+      "name": "Overwhelming Critical",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:epic",
+        "epic:overwhelming_critical:{target}"
+      ]
+    }
+  }
+}

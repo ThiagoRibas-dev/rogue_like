@@ -9,7 +9,9 @@
       "wizard": 5,
       "sorcerer": 5,
       "bard": 4,
-      "paladin": 4
+      "paladin": 4,
+      "beguiler": 5,
+      "jesterbase": 5
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

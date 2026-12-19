@@ -1,0 +1,29 @@
+{
+  "punishing_stance": {
+    "id": "punishing_stance",
+    "name": "Punishing Stance",
+    "sourceOrigin": "non_srd",
+    "discipline": "iron_heart",
+    "level": 1,
+    "maneuverType": "stance",
+    "classification": "ex",
+    "actionCost": "swift",
+    "range": "personal",
+    "description": "Adopt an aggressive fighting posture that adds +1d6 damage to melee weapon attacks while imposing a -2 penalty to AC (Tome of Battle p. 69).",
+    "stanceProfile": {
+      "modifiers": [
+        {
+          "id": "punishing_stance_ac_penalty",
+          "target": "ac",
+          "value": -2,
+          "type": "untyped"
+        }
+      ],
+      "ruleOverrides": [],
+      "grantedTags": [
+        "stance:punishing_stance",
+        "bonus_melee_damage_1d6"
+      ]
+    }
+  }
+}

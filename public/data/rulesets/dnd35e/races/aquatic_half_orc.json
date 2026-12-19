@@ -1,0 +1,99 @@
+{
+  "aquatic_half_orc": {
+    "id": "aquatic_half_orc",
+    "name": "Aquatic Half-Orc",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "orc",
+      "human",
+      "aquatic"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 2,
+      "dex": 0,
+      "con": 0,
+      "int": -2,
+      "wis": 0,
+      "cha": -2
+    },
+    "darkvisionFt": 60,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "barbarian",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "aquatic_swim",
+        "name": "Natural Swimmer",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+8 racial bonus on Swim checks; can always take 10 on Swim.",
+        "grantedTags": [
+          "trait:natural_swimmer"
+        ],
+        "modifiers": [
+          {
+            "id": "aquatic_swim_bonus",
+            "target": "skill:swim",
+            "value": 8,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "emissaries",
+        "name": "Emissaries",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Diplomacy and Gather Information checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "aq_ho_dip",
+            "target": "skill:diplomacy",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "aq_ho_gi",
+            "target": "skill:gather_information",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "orc",
+      "aquan"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd",
+    "movementModes": {
+      "land": 30,
+      "swim": 30
+    }
+  }
+}

@@ -18,6 +18,7 @@ import {
   DND35E_FEATURE_TAG,
   DND35E_SCALING_POOL_KEY,
   DND35E_STATUS_TAG,
+  DND35E_TAG_PREFIX,
   DND35E_TRAIT_TAG
 } from '../constants/protocol_keys.constants.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
@@ -233,6 +234,7 @@ export function resolvePrecisionDamageOnHit(params: {
   readonly fortificationNegated: boolean;
   readonly concealmentMissChance: number;
   readonly attackerSelfTags: ReadonlyArray<string>;
+  readonly targetSelfTags?: ReadonlyArray<string> | undefined;
   readonly sacrificedSneakDice?: number | undefined;
 }): {
   readonly damage: number;
@@ -248,6 +250,7 @@ export function resolvePrecisionDamageOnHit(params: {
     fortificationNegated,
     concealmentMissChance,
     attackerSelfTags,
+    targetSelfTags,
     sacrificedSneakDice
   } = params;
 
@@ -263,8 +266,19 @@ export function resolvePrecisionDamageOnHit(params: {
     attackerSelfTags.includes(DND35E_TRAIT_TAG.PenetratingStrike) ||
     attackerSelfTags.includes(DND35E_FEATURE_TAG.PenetratingStrike);
 
+  const hasCritImmuneBypass =
+    targetImmuneToCrits &&
+    !fortificationNegated &&
+    targetSelfTags !== undefined &&
+    targetSelfTags.length > 0 &&
+    attackerSelfTags.some((tag) => {
+      if (!tag.startsWith(DND35E_TAG_PREFIX.SneakBypassCritImmunePrefix)) return false;
+      const bypassTag = tag.slice(DND35E_TAG_PREFIX.SneakBypassCritImmunePrefix.length);
+      return targetSelfTags.includes(bypassTag);
+    });
+
   const sacrifice = Math.max(0, Math.floor(sacrificedSneakDice ?? 0));
-  if (targetImmuneToCrits || fortificationNegated) {
+  if ((targetImmuneToCrits || fortificationNegated) && !hasCritImmuneBypass) {
     if (isFlanking && hasPenetratingStrike) {
       const halfDice = Math.floor(sneakAttackDice / 2);
       if (halfDice <= 0) {

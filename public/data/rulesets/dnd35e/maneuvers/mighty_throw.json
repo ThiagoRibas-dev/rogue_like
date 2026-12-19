@@ -1,0 +1,18 @@
+{
+  "mighty_throw": {
+    "id": "mighty_throw",
+    "name": "Mighty Throw",
+    "sourceOrigin": "non_srd",
+    "discipline": "setting_sun",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Use your opponent's momentum with a melee touch attack and opposed trip attempt (+4 bonus) to throw the foe up to 10 feet prone (Tome of Battle p. 73).",
+    "strikeProfile": {
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false
+    }
+  }
+}

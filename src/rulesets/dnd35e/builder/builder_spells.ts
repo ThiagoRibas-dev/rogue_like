@@ -19,7 +19,8 @@ export {
 export interface ClassSpellSelectionBudget {
   readonly classId: string;
   readonly className: string;
-  readonly spellAcquisitionMode: 'none' | 'spellbook_scribed' | 'spontaneous_known' | 'prayerbook_full_list';
+  readonly spellAcquisitionMode:
+    'none' | 'spellbook_scribed' | 'spontaneous_known' | 'prayerbook_full_list' | 'spontaneous_full_list';
   readonly requiresManualSelection: boolean;
   readonly prevEffectiveCasterLevel: number;
   readonly nextEffectiveCasterLevel: number;
@@ -79,7 +80,7 @@ export function computeClassSpellSelectionBudget(
     }
   }
 
-  if (maxCastableLevel < 0 || mode === 'prayerbook_full_list') {
+  if (maxCastableLevel < 0 || mode === 'prayerbook_full_list' || mode === 'spontaneous_full_list') {
     return {
       classId: classDef.id,
       className: classDef.name,

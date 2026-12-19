@@ -5,7 +5,8 @@
     "description": "Opens a portal summoning 2d4 Large elementals, followed in 10 minutes by 1d4 Huge, and then 1 Greater elemental.",
     "level": 9,
     "levelByClass": {
-      "druid": 9
+      "druid": 9,
+      "warmage": 9
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

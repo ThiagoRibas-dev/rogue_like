@@ -1,0 +1,34 @@
+{
+  "epic_prowess": {
+    "id": "epic_prowess",
+    "name": "Epic Prowess",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "You gain a +1 untyped bonus on all attack rolls. May be taken multiple times; effects stack (ELH p. 55).",
+    "isFighterBonusFeat": true,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "prerequisites": {
+      "type": "min_character_level",
+      "minLevel": 21
+    },
+    "effectBundle": {
+      "bundleId": "feat_epic_prowess",
+      "name": "Epic Prowess",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:epic"
+      ],
+      "modifiers": [
+        {
+          "id": "epic_prowess_atk",
+          "target": "attack",
+          "value": 1,
+          "type": "untyped"
+        }
+      ]
+    }
+  }
+}

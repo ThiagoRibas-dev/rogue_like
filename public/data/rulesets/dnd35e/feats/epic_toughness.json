@@ -1,0 +1,34 @@
+{
+  "epic_toughness": {
+    "id": "epic_toughness",
+    "name": "Epic Toughness",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "You gain +30 hit points. May be taken multiple times; effects stack (ELH p. 56).",
+    "isFighterBonusFeat": true,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "prerequisites": {
+      "type": "min_character_level",
+      "minLevel": 21
+    },
+    "effectBundle": {
+      "bundleId": "feat_epic_toughness",
+      "name": "Epic Toughness",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:epic"
+      ],
+      "modifiers": [
+        {
+          "id": "epic_toughness_hp",
+          "target": "max_hp",
+          "value": 30,
+          "type": "untyped"
+        }
+      ]
+    }
+  }
+}

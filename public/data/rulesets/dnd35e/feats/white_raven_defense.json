@@ -1,0 +1,24 @@
+{
+  "white_raven_defense": {
+    "id": "white_raven_defense",
+    "name": "White Raven Defense",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "While in a White Raven stance, adjacent allies gain a +1 bonus to AC (Tome of Battle p. 33).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "white_raven",
+      "minCount": 1
+    },
+    "effectBundle": {
+      "bundleId": "feat_white_raven_defense",
+      "name": "White Raven Defense",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "tob:white_raven_defense"
+      ]
+    }
+  }
+}

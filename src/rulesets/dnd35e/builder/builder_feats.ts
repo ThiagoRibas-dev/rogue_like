@@ -17,6 +17,7 @@ export interface FeatSlotDescriptor {
   readonly label: string;
   readonly allowedFeatIds?: ReadonlyArray<string> | undefined;
   readonly allowedFeatCategories?: ReadonlyArray<string> | undefined;
+  readonly allowedFeatTags?: ReadonlyArray<string> | undefined;
   readonly ignorePrerequisites?: boolean | undefined;
 }
 
@@ -57,8 +58,18 @@ export function isFeatAllowedInSlot(featDef: DnD35FeatDefinition, slot: FeatSlot
     }
     return false;
   }
-  if (slot.allowedFeatCategories && slot.allowedFeatCategories.length > 0) {
-    return featDef.featCategory !== undefined && slot.allowedFeatCategories.includes(featDef.featCategory);
+  if (
+    (slot.allowedFeatCategories && slot.allowedFeatCategories.length > 0) ||
+    (slot.allowedFeatTags && slot.allowedFeatTags.length > 0)
+  ) {
+    const matchesCategory =
+      slot.allowedFeatCategories !== undefined &&
+      featDef.featCategory !== undefined &&
+      slot.allowedFeatCategories.includes(featDef.featCategory);
+    const matchesTag =
+      slot.allowedFeatTags !== undefined &&
+      (featDef.effectBundle?.grantedTags ?? []).some((t) => slot.allowedFeatTags!.includes(t));
+    return matchesCategory || matchesTag;
   }
 
   switch (slot.poolType) {
@@ -173,7 +184,23 @@ export function computeFirstLevelFeatSlotBudget(
           poolType: 'monk_bonus',
           label: detail.name ?? `Bonus Feat (${fId})`,
           allowedFeatIds: detail.bonusFeatPool,
-          ignorePrerequisites: true
+          ignorePrerequisites: detail.bonusFeatPoolIgnorePrerequisites ?? true
+        });
+      } else if (
+        (detail?.bonusFeatAllowedCategories && detail.bonusFeatAllowedCategories.length > 0) ||
+        (detail?.bonusFeatAllowedTags && detail.bonusFeatAllowedTags.length > 0)
+      ) {
+        slots.push({
+          slotIndex: slotIndex++,
+          poolType: 'general',
+          label: detail.name ?? `Bonus Feat (${fId})`,
+          ...(detail.bonusFeatAllowedCategories !== undefined && detail.bonusFeatAllowedCategories.length > 0
+            ? { allowedFeatCategories: detail.bonusFeatAllowedCategories }
+            : {}),
+          ...(detail.bonusFeatAllowedTags !== undefined && detail.bonusFeatAllowedTags.length > 0
+            ? { allowedFeatTags: detail.bonusFeatAllowedTags }
+            : {}),
+          ignorePrerequisites: detail.bonusFeatPoolIgnorePrerequisites ?? false
         });
       }
     }
@@ -367,7 +394,23 @@ export function computeLevelUpFeatSlots(
         poolType: 'monk_bonus',
         label: detail.name ?? `Bonus Feat (${fId})`,
         allowedFeatIds: detail.bonusFeatPool,
-        ignorePrerequisites: true
+        ignorePrerequisites: detail.bonusFeatPoolIgnorePrerequisites ?? true
+      });
+    } else if (
+      (detail?.bonusFeatAllowedCategories && detail.bonusFeatAllowedCategories.length > 0) ||
+      (detail?.bonusFeatAllowedTags && detail.bonusFeatAllowedTags.length > 0)
+    ) {
+      slots.push({
+        slotIndex: slotIndex++,
+        poolType: 'general',
+        label: detail.name ?? `Bonus Feat (${fId})`,
+        ...(detail.bonusFeatAllowedCategories !== undefined && detail.bonusFeatAllowedCategories.length > 0
+          ? { allowedFeatCategories: detail.bonusFeatAllowedCategories }
+          : {}),
+        ...(detail.bonusFeatAllowedTags !== undefined && detail.bonusFeatAllowedTags.length > 0
+          ? { allowedFeatTags: detail.bonusFeatAllowedTags }
+          : {}),
+        ignorePrerequisites: detail.bonusFeatPoolIgnorePrerequisites ?? false
       });
     }
 

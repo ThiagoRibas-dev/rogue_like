@@ -37,6 +37,48 @@ export const DND35E_XP_STEP_MULTIPLIER = 1000;
 /** Minimum Hit Points gained per Hit Die regardless of negative CON modifier (`1`). */
 const MIN_HP_PER_HIT_DIE = 1;
 
+/** Maximum total Hit Dice accruing non-epic class BAB and base save curve increments (SRD Epic Level rules). */
+const PRE_EPIC_HD_CAP = 20;
+
+/** Total Hit Dice threshold where SRD Epic Attack Bonus begins (`+1` at 21 HD, `+1` every 2 HD thereafter). */
+const EPIC_ATTACK_THRESHOLD_HD = 21;
+
+/** Total Hit Dice threshold where SRD Epic Save Bonus begins (`+1` at 22 HD, `+1` every 2 HD thereafter). */
+const EPIC_SAVE_THRESHOLD_HD = 22;
+
+/** HD offset for Epic Attack Bonus (`floor((HD - 19) / 2)`). */
+const EPIC_ATTACK_HD_OFFSET = 19;
+
+/** HD offset for Epic Save Bonus (`floor((HD - 20) / 2)`). */
+const EPIC_SAVE_HD_OFFSET = 20;
+
+/** Divisor for SRD Epic Attack and Save progression (`2`). */
+const EPIC_BONUS_DIVISOR = 2;
+
+/**
+ * Computes the SRD Epic Attack Bonus for a character with `totalHd` Hit Dice.
+ * Returns `0` for `totalHd <= 20`, `+1` at `21`, `+2` at `23`, `+3` at `25`, etc.
+ *
+ * @param totalHd Total Hit Dice across all class and racial HD tracks.
+ * @returns Epic Attack Bonus.
+ */
+export function computeEpicAttackBonus(totalHd: number): number {
+  const safeHd = Math.max(0, dndFloor(totalHd));
+  return safeHd >= EPIC_ATTACK_THRESHOLD_HD ? dndFloor((safeHd - EPIC_ATTACK_HD_OFFSET) / EPIC_BONUS_DIVISOR) : 0;
+}
+
+/**
+ * Computes the SRD Epic Save Bonus for a character with `totalHd` Hit Dice.
+ * Returns `0` for `totalHd <= 21`, `+1` at `22`, `+2` at `24`, etc.
+ *
+ * @param totalHd Total Hit Dice across all class and racial HD tracks.
+ * @returns Epic Save Bonus applied to Fortitude, Reflex, and Will.
+ */
+export function computeEpicSaveBonus(totalHd: number): number {
+  const safeHd = Math.max(0, dndFloor(totalHd));
+  return safeHd >= EPIC_SAVE_THRESHOLD_HD ? dndFloor((safeHd - EPIC_SAVE_HD_OFFSET) / EPIC_BONUS_DIVISOR) : 0;
+}
+
 /**
  * Evaluates a Base Attack Bonus (`BAB`) progression curve for a given track level $L$.
  * - `full`: $L$
@@ -138,6 +180,7 @@ export function aggregateProgressionChassis(
   flatBonusHp = 0
 ): AggregatedChassis {
   let totalHD = 0;
+  let remainingPreEpicHd = PRE_EPIC_HD_CAP;
   let totalBab = 0;
   let fortSave = 0;
   let refSave = 0;
@@ -149,11 +192,29 @@ export function aggregateProgressionChassis(
     const levels = Math.max(0, dndFloor(track.levels));
     if (levels === 0) continue;
 
+    const preEpicContribution = Math.min(levels, remainingPreEpicHd);
+    remainingPreEpicHd = Math.max(0, remainingPreEpicHd - preEpicContribution);
     totalHD += levels;
-    totalBab += track.explicitBab !== undefined ? track.explicitBab : evaluateBabCurve(track.babCurve, levels);
-    fortSave += track.explicitFort !== undefined ? track.explicitFort : evaluateSaveCurve(track.fortCurve, levels);
-    refSave += track.explicitRef !== undefined ? track.explicitRef : evaluateSaveCurve(track.refCurve, levels);
-    willSave += track.explicitWill !== undefined ? track.explicitWill : evaluateSaveCurve(track.willCurve, levels);
+
+    if (preEpicContribution > 0) {
+      const useExplicit = preEpicContribution === levels;
+      totalBab +=
+        useExplicit && track.explicitBab !== undefined
+          ? track.explicitBab
+          : evaluateBabCurve(track.babCurve, preEpicContribution);
+      fortSave +=
+        useExplicit && track.explicitFort !== undefined
+          ? track.explicitFort
+          : evaluateSaveCurve(track.fortCurve, preEpicContribution);
+      refSave +=
+        useExplicit && track.explicitRef !== undefined
+          ? track.explicitRef
+          : evaluateSaveCurve(track.refCurve, preEpicContribution);
+      willSave +=
+        useExplicit && track.explicitWill !== undefined
+          ? track.explicitWill
+          : evaluateSaveCurve(track.willCurve, preEpicContribution);
+    }
 
     const avgRollPerSubsequentDie = dndFloor(track.hitDieSides / 2) + 1;
     for (let i = 0; i < levels; i++) {
@@ -164,6 +225,13 @@ export function aggregateProgressionChassis(
   }
 
   const effectiveHD = Math.max(1, totalHD);
+  const epicAttackBonus = computeEpicAttackBonus(effectiveHD);
+  const epicSaveBonus = computeEpicSaveBonus(effectiveHD);
+  totalBab += epicAttackBonus;
+  fortSave += epicSaveBonus;
+  refSave += epicSaveBonus;
+  willSave += epicSaveBonus;
+
   const ecl = Math.max(1, effectiveHD + Math.max(0, dndFloor(levelAdjustment)));
   const xpCurrentFloor = computeXpThresholdForLevel(ecl);
   const xpNextLevelThreshold = computeXpThresholdForLevel(ecl + 1);

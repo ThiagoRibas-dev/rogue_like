@@ -3403,6 +3403,21 @@
       "Import SPELL_IDS from system_content_spell_ids.ts outside shard aggregation."
     ]
   },
+  "src/rulesets/dnd35e/system_content_class_ids.ts": {
+    "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical D&D 3.5e Class ID catalog imported by system_content_files.ts.",
+    "canonicalEntryPoints": [
+      "CLASS_IDS"
+    ],
+    "ownershipBoundary": {
+      "includes": "Readonly array of canonical base, NPC, and prestige class IDs.",
+      "excludes": "Class loading or progression resolution logic."
+    },
+    "antiPatterns": [
+      "Import DND35E_SYSTEM_CONTENT_FILES from system_content_files.ts outside ID shard aggregation."
+    ]
+  },
   "src/rulesets/dnd35e/system_content_world_ids.ts": {
     "domain": "D&D 3.5e: Cartridge Adapters, Core & Validation",
     "tier": "tier2_cartridge",

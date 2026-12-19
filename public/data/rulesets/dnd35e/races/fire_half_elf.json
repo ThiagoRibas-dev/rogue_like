@@ -1,0 +1,76 @@
+{
+  "fire_half_elf": {
+    "id": "fire_half_elf",
+    "name": "Fire Half-Elf",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "elf",
+      "human"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 0,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "lowLightVision": true,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {
+      "will": 2
+    },
+    "conditionalModifiers": [
+      {
+        "id": "fire_he_atk_vs_water",
+        "target": "attack",
+        "value": 1,
+        "type": "racial",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:water"
+          ]
+        }
+      },
+      {
+        "id": "fire_he_save_vs_water",
+        "target": "saves",
+        "value": -1,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "subtype:water"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "elven"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd"
+  }
+}

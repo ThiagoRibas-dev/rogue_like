@@ -1,0 +1,35 @@
+{
+  "knight_of_stars": {
+    "id": "knight_of_stars",
+    "name": "Knight of Stars",
+    "sourceOrigin": "non_srd",
+    "featCategory": "exalted",
+    "description": "Once per day, call upon an eladrin patron to gain a +1 luck bonus on any single attack roll, saving throw, or check (Book of Exalted Deeds p. 44).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "alignment_in",
+      "allowedAlignments": [
+        "LG",
+        "NG",
+        "CG"
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_knight_of_stars",
+      "name": "Knight of Stars",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "exalted:eladrin_patron",
+        "feat_category:exalted"
+      ],
+      "resourcePool": {
+        "poolId": "knight_of_stars_luck",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "free",
+        "label": "Knight of Stars (+1 Luck)"
+      }
+    }
+  }
+}

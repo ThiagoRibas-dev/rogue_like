@@ -1,0 +1,61 @@
+{
+  "cobalt_power": {
+    "id": "cobalt_power",
+    "name": "Cobalt Power",
+    "sourceOrigin": "non_srd",
+    "featCategory": "incarnum",
+    "description": "Gain 1 point of essentia. Invest essentia to gain an insight bonus equal to invested essentia on Power Attack damage and bull rush, overrun, and sunder attempts (Magic of Incarnum p. 36).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 13
+        },
+        {
+          "type": "min_ability",
+          "ability": "con",
+          "minScore": 13
+        },
+        {
+          "type": "has_feat",
+          "featId": "power_attack"
+        }
+      ]
+    },
+    "essentiaPoolBonus": 1,
+    "essentiaReceptacle": {
+      "receptacleId": "feat:cobalt_power",
+      "label": "Cobalt Power (+PA dmg)",
+      "lockUntilRest": true,
+      "capacityBonus": 0,
+      "perPointModifiers": [
+        {
+          "id": "cobalt_power_dmg",
+          "target": "damage",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "feat:cobalt_power",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight"
+        }
+      ],
+      "perPointTags": []
+    },
+    "effectBundle": {
+      "bundleId": "feat_cobalt_power",
+      "name": "Cobalt Power",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "incarnum:cobalt_power"
+      ]
+    }
+  }
+}

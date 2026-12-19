@@ -1373,7 +1373,17 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   scalingPoolContribution: DnD35ScalingPoolContributionSchema.optional(),
   resourcePool: DnD35ResourcePoolDescriptorSchema.optional(),
   bonusFeatPool: z.array(z.string()).optional(),
+  bonusFeatPoolIgnorePrerequisites: z.boolean().optional(),
+  bonusFeatAllowedCategories: z.array(z.string().min(1)).optional(),
+  bonusFeatAllowedTags: z.array(z.string().min(1)).optional(),
   bonusFeatSlotCategory: z.enum(['fighter_bonus', 'wizard_bonus', 'general']).optional(),
+  effectiveClassLevelContribution: z
+    .object({
+      targetClassId: z.string().min(1),
+      offset: z.number().int().default(0),
+      minClassLevel: z.number().int().min(1).default(1)
+    })
+    .optional(),
   grantsChoiceKind: z.enum(['domains', 'favored_enemy', 'combat_style', 'special_ability']).optional(),
   grantsBonusDomain: z
     .object({

@@ -1,0 +1,91 @@
+{
+  "jungle_halfling": {
+    "id": "jungle_halfling",
+    "name": "Jungle Halfling",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "halfling"
+    ],
+    "size": "small",
+    "baseLandSpeedFt": 20,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 2,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "barbarian",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {},
+    "conditionalModifiers": [
+      {
+        "id": "attack_thrown_weapons",
+        "target": "attack",
+        "value": 1,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "thrown",
+            "sling"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [
+      {
+        "bundleId": "poison_use",
+        "name": "Poison Use",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Never risk poisoning yourself when applying poison to a weapon; +2 Fortitude vs poison.",
+        "grantedTags": [
+          "trait:poison_use"
+        ],
+        "modifiers": [
+          {
+            "id": "jng_hl_poison_fort",
+            "target": "fort",
+            "value": 2,
+            "type": "racial",
+            "condition": {
+              "effectTagsAny": [
+                "poison"
+              ]
+            }
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [
+      "throwing_axe",
+      "handaxe",
+      "shortbow"
+    ],
+    "automaticLanguages": [
+      "common",
+      "halfling"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd"
+  }
+}

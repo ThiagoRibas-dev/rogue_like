@@ -5,7 +5,8 @@
     "description": "Projects a dazzling beam of intense sunlight each round (up to 1 beam per 3 CL, max 6) that permanently blinds creatures (4d6 damage, Reflex half/negates) and deals 1d6 damage per CL (max 20d6) to undead, fungi, mold, oozes, and slimes, destroying sunlight-vulnerable undead.",
     "level": 7,
     "levelByClass": {
-      "druid": 7
+      "druid": 7,
+      "warmage": 7
     },
     "levelByDomain": {
       "sun": 7

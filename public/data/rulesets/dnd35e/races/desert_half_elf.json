@@ -1,0 +1,95 @@
+{
+  "desert_half_elf": {
+    "id": "desert_half_elf",
+    "name": "Desert Half-Elf",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "elf",
+      "human"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 0,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "lowLightVision": true,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {
+      "will": 2
+    },
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "heat_endurance",
+        "name": "Heat Endurance",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+4 racial bonus on Fortitude saves to resist hot weather or exposure.",
+        "grantedTags": [
+          "trait:heat_endurance"
+        ],
+        "modifiers": [
+          {
+            "id": "desert_heat_fort",
+            "target": "fort",
+            "value": 4,
+            "type": "racial",
+            "condition": {
+              "effectTagsAny": [
+                "environment:heat"
+              ]
+            }
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "desert_he_sm",
+        "name": "Caravan Judge",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Sense Motive checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "des_he_sm",
+            "target": "skill:sense_motive",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "elven"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd"
+  }
+}

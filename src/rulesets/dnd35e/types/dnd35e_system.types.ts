@@ -138,8 +138,13 @@ export const DnD35ClassDefinitionSchema = z.object({
   defaultAnimalCompanionId: z.string().optional(),
   castingMode: z.enum(['none', 'prepared', 'spontaneous', 'innate']).default('none'),
   castingTradition: z.enum(['none', 'arcane', 'divine']).default('none'),
-  spellAcquisitionMode: z.enum(['none', 'spellbook_scribed', 'spontaneous_known', 'prayerbook_full_list']).optional(),
+  spellAcquisitionMode: z
+    .enum(['none', 'spellbook_scribed', 'spontaneous_known', 'prayerbook_full_list', 'spontaneous_full_list'])
+    .optional(),
   castingKeyAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+  saveDcAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+  bonusSlotsAbility: z.enum(['str', 'dex', 'con', 'int', 'wis', 'cha']).optional(),
+  addsDomainSpellsToKnown: z.boolean().optional(),
   allowedAlignments: z.array(DnD35AlignmentSchema).optional(),
   forbidOpposedAlignmentSpells: z.boolean().default(false),
   disallowTrueNeutralForNonNeutralDeity: z.boolean().default(false),

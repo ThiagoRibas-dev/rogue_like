@@ -1,0 +1,136 @@
+{
+  "archmage": {
+    "id": "archmage",
+    "name": "Archmage",
+    "sourceOrigin": "srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 4,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft_alchemy",
+      "knowledge_arcana",
+      "knowledge_architecture",
+      "knowledge_dungeoneering",
+      "knowledge_geography",
+      "knowledge_history",
+      "knowledge_local",
+      "knowledge_nature",
+      "knowledge_nobility",
+      "knowledge_planes",
+      "knowledge_psionics",
+      "knowledge_religion",
+      "profession",
+      "search",
+      "spellcraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_arcana",
+          "minRanks": 15
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "spellcraft",
+          "minRanks": 15
+        },
+        {
+          "type": "has_feat",
+          "featId": "skill_focus",
+          "targetId": "spellcraft"
+        },
+        {
+          "type": "min_feat_count",
+          "distinctTargetsForFeatId": "spell_focus",
+          "minCount": 2
+        },
+        {
+          "type": "min_spell_level",
+          "tradition": "arcane",
+          "minSpellLevel": 7
+        },
+        {
+          "type": "min_spell_level",
+          "tradition": "arcane",
+          "minSpellLevel": 5,
+          "minDistinctSchools": 5
+        }
+      ]
+    },
+    "featureDetails": {
+      "high_arcana": {
+        "id": "high_arcana",
+        "name": "High Arcana",
+        "category": "su",
+        "description": "Select one High Arcana ability (permanent spell slot sacrifice tracked via sacrificedSpellSlotsByClass).",
+        "grantedTags": [
+          "feature:high_arcana"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "high_arcana"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 3,
+        "features": [
+          "high_arcana"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 3,
+        "bab": 1,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 3,
+        "features": [
+          "high_arcana"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 4,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "high_arcana"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 5,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "high_arcana"
+        ],
+        "advancesSpellcasting": "arcane"
+      }
+    ]
+  }
+}

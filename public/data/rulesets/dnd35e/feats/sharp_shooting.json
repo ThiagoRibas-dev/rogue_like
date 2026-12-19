@@ -1,0 +1,35 @@
+{
+  "sharp_shooting": {
+    "id": "sharp_shooting",
+    "name": "Sharp-Shooting",
+    "sourceOrigin": "non_srd",
+    "featCategory": "combat",
+    "description": "Targets with cover gain only half the normal AC bonus (+2 instead of +4) against your ranged attacks (Complete Warrior p. 105).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "point_blank_shot"
+        },
+        {
+          "type": "has_feat",
+          "featId": "precise_shot"
+        },
+        {
+          "type": "min_bab",
+          "minBab": 3
+        }
+      ]
+    },
+    "ruleOverrides": [
+      {
+        "id": "sharp_shooting_halve_cover",
+        "ruleKey": "halve_cover_ac_bonus",
+        "value": true,
+        "priority": 20
+      }
+    ]
+  }
+}

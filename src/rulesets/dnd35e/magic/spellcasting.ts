@@ -156,6 +156,7 @@ export interface CastResolutionParams {
   readonly targetSpellResistance?: number;
   readonly spellPenetrationBonus?: number;
   readonly dcBonus?: number;
+  readonly saveDcAbilityModifier?: number;
   readonly forcedConcentrationRoll?: number;
   readonly forcedSrRoll?: number;
 }
@@ -287,7 +288,7 @@ export function resolveCastPipeline(params: CastResolutionParams): CastResolutio
     }
   }
 
-  const keyMod = computeAbilityModifier(params.keyAbilityScore);
+  const keyMod = params.saveDcAbilityModifier ?? computeAbilityModifier(params.keyAbilityScore);
   const saveDC = SPELL_SAVE_BASE_DC + params.spellLevel + keyMod + (params.dcBonus ?? 0);
 
   return {

@@ -7,7 +7,7 @@ import {
 import type { PrerequisiteEvalContext } from '../prerequisites.ts';
 import { computeActorManifesterLevel } from '../magic/psionics_scaling.ts';
 import { evaluateRacialModifiers } from '../races.ts';
-import { aggregateProgressionChassis } from '../progression.ts';
+import { aggregateProgressionChassis, collectClassFeaturesUpToLevel } from '../progression.ts';
 import { projectDnD35ActorSemanticTags, resolveActorAgeCategoryProjection } from '../semantic_tags.ts';
 import type { AbilityId, DnD35EntityData } from '../types/dnd35e.types.ts';
 import type { DnD35ClassDefinition, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
@@ -17,6 +17,7 @@ import {
   computeEffectiveSpellResistanceForPrereqs,
   computeMaxSlaCasterLevel,
   countActorNaturalAttacks,
+  countFeatsByCategoryAndTag,
   countMetamagicAndItemCreationFeats,
   DEFAULT_HAND_COUNT,
   MARILITH_HAND_COUNT
@@ -75,7 +76,21 @@ export function buildPrerequisiteContextForActor(
       }
     }
   }
+  for (const track of dndData.tracks) {
+    if (track.levels <= 0) continue;
+    const tDef = classRegistry[track.trackId];
+    if (!tDef) continue;
+    const features = collectClassFeaturesUpToLevel(tDef, track.levels, dndData.selectedAcfs ?? []);
+    for (const fId of features) {
+      const contrib = tDef.featureDetails[fId]?.effectiveClassLevelContribution;
+      if (!contrib || track.levels < contrib.minClassLevel) continue;
+      const computed = Math.max(0, track.levels + contrib.offset);
+      const existing = classLevels[contrib.targetClassId] ?? 0;
+      classLevels[contrib.targetClassId] = existing + computed;
+    }
+  }
   characterLevel = Math.max(1, characterLevel);
+  const featCounts = countFeatsByCategoryAndTag(dndData.feats, sysContent);
 
   const profs = collectActorProficiencies(
     dndData.tracks,
@@ -131,6 +146,9 @@ export function buildPrerequisiteContextForActor(
     flySpeedFt: dndData.movementModes?.fly ?? 0,
     maxSlaCasterLevel: computeMaxSlaCasterLevel(dndData, characterLevel, sysContent),
     metamagicOrItemCreationFeatCount: countMetamagicAndItemCreationFeats(dndData.feats, sysContent),
+    featCountByCategory: featCounts.featCountByCategory,
+    featCountByTag: featCounts.featCountByTag,
+    ...(dndData.scalingPools !== undefined ? { scalingPools: dndData.scalingPools } : {}),
     spellCountBySchool: castingMetrics.spellCountBySchool,
     maxSpellLevelBySchool: castingMetrics.maxSpellLevelBySchool,
     ...(dndData.arcaneSchool !== undefined ? { arcaneSchool: dndData.arcaneSchool } : {}),

@@ -464,9 +464,9 @@ export function buildDnD35eQuickcastModel(
   for (const [classId, book] of Object.entries(classBooks)) {
     const classDef = sys?.classes?.[classId];
     const effectiveAbilities = dag?.dagResult.effectiveAbilities ?? dndData.abilityScores;
-    const govAbScore = effectiveAbilities?.[book.governingAbility]?.base ?? 10;
-    const govAbMod =
-      dag?.dagResult.effectiveAbilityModifiers[book.governingAbility] ?? computeAbilityModifier(govAbScore);
+    const saveDcAbilityId = book.saveDcAbility ?? book.governingAbility;
+    const govAbScore = effectiveAbilities?.[saveDcAbilityId]?.base ?? 10;
+    const govAbMod = dag?.dagResult.effectiveAbilityModifiers[saveDcAbilityId] ?? computeAbilityModifier(govAbScore);
     const summaries = computeClassLevelSlotSummaries(book, dndData, effectiveAbilities, sys);
 
     const effectiveCastingMode: 'prepared' | 'spontaneous' | 'innate' =

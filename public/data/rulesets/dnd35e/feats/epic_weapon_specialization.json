@@ -1,0 +1,48 @@
+{
+  "epic_weapon_specialization": {
+    "id": "epic_weapon_specialization",
+    "name": "Epic Weapon Specialization",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Add a +4 bonus to all damage rolls you make using the selected weapon (ELH p. 56).",
+    "isFighterBonusFeat": true,
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "weapon"
+    },
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_character_level",
+          "minLevel": 21
+        },
+        {
+          "type": "has_feat",
+          "featId": "epic_weapon_focus"
+        },
+        {
+          "type": "has_feat",
+          "featId": "greater_weapon_specialization"
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_epic_weapon_specialization",
+      "name": "Epic Weapon Specialization",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:epic"
+      ],
+      "modifiers": [
+        {
+          "id": "epic_ws_dmg",
+          "target": "damage",
+          "value": 4,
+          "type": "untyped"
+        }
+      ]
+    }
+  }
+}

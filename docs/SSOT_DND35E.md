@@ -6,7 +6,7 @@
 
 - [D&D 3.5e: Alternate Magic Shared Delivery SPOC (1 files)](#d-d-3-5e-alternate-magic-shared-delivery-spoc)
 - [D&D 3.5e: Aura & Custom Substance Detection (1 files)](#d-d-3-5e-aura-custom-substance-detection)
-- [D&D 3.5e: Cartridge Adapters, Core & Validation (55 files)](#d-d-3-5e-cartridge-adapters-core-validation)
+- [D&D 3.5e: Cartridge Adapters, Core & Validation (56 files)](#d-d-3-5e-cartridge-adapters-core-validation)
 - [D&D 3.5e: Cartridge Hooks & Adapters (8 files)](#d-d-3-5e-cartridge-hooks-adapters)
 - [D&D 3.5e: Character Builder, Progression & Ledger (32 files)](#d-d-3-5e-character-builder-progression-ledger)
 - [D&D 3.5e: Combat & Tactical Action Resolution (5 files)](#d-d-3-5e-combat-tactical-action-resolution)
@@ -61,7 +61,7 @@
 
 ## D&D 3.5e: Cartridge Adapters, Core & Validation
 
-**Modules in this domain:** 55
+**Modules in this domain:** 56
 
 | File | Tier | Responsibility | Canonical Entry Points | Ownership Boundary (Includes / Excludes) | Anti-Patterns |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -103,6 +103,7 @@
 | `src/rulesets/dnd35e/skills/specialized_skill_checks.ts` | `tier2_cartridge` | Pure d20 resolvers for Diplomacy, Monster Lore, Disable Device, Open Lock, Search, Heal, Spellcraft, Demoralize, and Feint. | `resolveDiplomacyCheck`, `resolveMonsterLoreCheck`, `resolveDisableTrapCheck`, `resolveOpenLockCheck`, `resolveDemoralizeCheck`, `resolveFeintCheck` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/skills/specialized_skill_checks.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/skills/specialized_skill_checks.ts. |
 | `src/rulesets/dnd35e/skills/trade_social_checks.ts` | `tier2_cartridge` | Provides D&D 3.5e social skill and trade resolvers: evaluateDnD35eTradePriceModifier, resolveDnD35eTradeSocialSkill (Appraise, Diplomacy, Bluff, Intimidate), and dialogue skill checks. | `evaluateDnD35eTradePriceModifier`, `resolveDnD35eTradeSocialSkill`, `evaluateDnD35eDialogueSkillCheck`, `getDnD35eActorSkillModifier` | **Includes:** Pure implementation and exports for src/rulesets/dnd35e/skills/trade_social_checks.ts.<br>**Excludes:** External state mutation or unrelated subsystem logic. | • Do not duplicate or bypass exports from src/rulesets/dnd35e/skills/trade_social_checks.ts. |
 | `src/rulesets/dnd35e/srd_registry.ts` | `tier2_cartridge` | Single Source of Truth for entity data get/set facade, equipped item bonus extraction, damage tag resolution, and system content registry lookups. | `getDnD35EntityData`, `setDnD35EntityData`, `getEquippedItemBonuses`, `resolveDamageTypeFromTags`, `getDnD35Race`, `getDnD35Template`, `getDnD35CreatureTypeEngine`, `getDnD35Subtype` | **Includes:** Retrieving and persisting DnD35EntityData on ECS entities, extracting equipment bonuses, and querying systemContent registries.<br>**Excludes:** Effect bundle evaluation (owned by effect_bundle.ts), live tag projection (owned by semantic_tags.ts), and archetype hydration (owned by archetype_resolver.ts). | • Do not duplicate or bypass exports from src/rulesets/dnd35e/srd_registry.ts. |
+| `src/rulesets/dnd35e/system_content_class_ids.ts` | `tier2_cartridge` | Canonical D&D 3.5e Class ID catalog imported by system_content_files.ts. | `CLASS_IDS` | **Includes:** Readonly array of canonical base, NPC, and prestige class IDs.<br>**Excludes:** Class loading or progression resolution logic. | • Import DND35E_SYSTEM_CONTENT_FILES from system_content_files.ts outside ID shard aggregation. |
 | `src/rulesets/dnd35e/system_content_feat_ids_a_to_g.ts` | `tier2_cartridge` | Alphabetical feat ID shard (A-G) aggregated by system_content_feat_ids.ts. | `FEAT_IDS_A_TO_G` | **Includes:** Readonly array of canonical A-G feat IDs.<br>**Excludes:** Feat loading or resolution logic. | • Import FEAT_IDS from system_content_feat_ids.ts outside shard aggregation. |
 | `src/rulesets/dnd35e/system_content_feat_ids_h_to_q.ts` | `tier2_cartridge` | Alphabetical feat ID shard (H-Q) aggregated by system_content_feat_ids.ts. | `FEAT_IDS_H_TO_Q` | **Includes:** Readonly array of canonical H-Q feat IDs.<br>**Excludes:** Feat loading or resolution logic. | • Import FEAT_IDS from system_content_feat_ids.ts outside shard aggregation. |
 | `src/rulesets/dnd35e/system_content_feat_ids_r_to_z.ts` | `tier2_cartridge` | Alphabetical feat ID shard (R-Z) aggregated by system_content_feat_ids.ts. | `FEAT_IDS_R_TO_Z` | **Includes:** Readonly array of canonical R-Z feat IDs.<br>**Excludes:** Feat loading or resolution logic. | • Import FEAT_IDS from system_content_feat_ids.ts outside shard aggregation. |

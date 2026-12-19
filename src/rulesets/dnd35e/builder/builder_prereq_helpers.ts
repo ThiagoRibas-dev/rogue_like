@@ -1,6 +1,7 @@
 import { resolveActorSpellAndPowerResistance } from '../magic/resistance_resolver.ts';
 import { dndFloor } from '../math/multipliers.ts';
 import { computeEffectiveClassCastingLevel } from '../progression.ts';
+import { resolveSpellLevelForActorClass } from '../progression/ledger_features_spells.ts';
 import { evaluateRacialModifiers } from '../races.ts';
 import type {
   DnD35CharacterLevelRecord,
@@ -66,6 +67,48 @@ export function countMetamagicAndItemCreationFeats(
 }
 
 /**
+ * Counts how many feats an actor holds per `featCategory` and per `grantedTags` tag
+ * (deduplicated per feat so a feat carrying both `featCategory: 'luck'` and
+ * `grantedTags: ['feat_category:luck']` counts once).
+ */
+export function countFeatsByCategoryAndTag(
+  feats: ReadonlyArray<string>,
+  sysContent?: Readonly<DnD35SystemContent>
+): {
+  readonly featCountByCategory: Readonly<Record<string, number>>;
+  readonly featCountByTag: Readonly<Record<string, number>>;
+} {
+  const featCountByCategory: Record<string, number> = {};
+  const featCountByTag: Record<string, number> = {};
+  if (!sysContent) {
+    return { featCountByCategory, featCountByTag };
+  }
+  for (const rawFeatId of feats) {
+    const baseId = rawFeatId.split(':')[0]!;
+    const featDef = sysContent.feats[rawFeatId] ?? sysContent.feats[baseId];
+    if (!featDef) continue;
+    const seenCategories = new Set<string>();
+    const seenTags = new Set<string>();
+    if (featDef.featCategory !== undefined) {
+      seenCategories.add(featDef.featCategory);
+    }
+    for (const tag of featDef.effectBundle?.grantedTags ?? []) {
+      seenTags.add(tag);
+      if (tag.startsWith('feat_category:')) {
+        seenCategories.add(tag.slice('feat_category:'.length));
+      }
+    }
+    for (const cat of seenCategories) {
+      featCountByCategory[cat] = (featCountByCategory[cat] ?? 0) + 1;
+    }
+    for (const tag of seenTags) {
+      featCountByTag[tag] = (featCountByTag[tag] ?? 0) + 1;
+    }
+  }
+  return { featCountByCategory, featCountByTag };
+}
+
+/**
  * Computes casting metrics (caster level, max arcane/divine prepared/spontaneous spell levels,
  * and known/accessible spell counts and max levels by school) across all tracks.
  */
@@ -124,7 +167,8 @@ export function computeActorSpellcastingPrereqMetrics(
       highestCasterLevel = classCl;
     }
 
-    const row = classDef.progression.find((r) => r.level === effectiveLevel);
+    const clampedLevel = Math.min(classDef.maxLevel, effectiveLevel);
+    const row = classDef.progression.find((r) => r.level === clampedLevel);
     if (!row || !row.spellsPerDay) continue;
     let highestSlot = -1;
     for (const [lvlKey, slots] of Object.entries(row.spellsPerDay)) {
@@ -153,24 +197,30 @@ export function computeActorSpellcastingPrereqMetrics(
 
     if (sysContent) {
       const bookExpanded = spellbooksByClass?.[classDef.id]?.expandedSpellLevels;
-      if (classDef.spellAcquisitionMode === 'prayerbook_full_list') {
+      if (
+        classDef.spellAcquisitionMode === 'prayerbook_full_list' ||
+        classDef.spellAcquisitionMode === 'spontaneous_full_list'
+      ) {
         for (const [spellId, spellDef] of Object.entries(sysContent.spells)) {
-          const lvl = spellDef.levelByClass[classDef.id] ?? bookExpanded?.[spellId];
+          const lvl = resolveSpellLevelForActorClass(spellDef, classDef.id, bookExpanded, classDef.spellListAliasIds);
           if (lvl !== undefined && lvl <= highestSlot) {
             recordSpellSchool(spellId, lvl);
           }
         }
-        for (const domId of domains) {
-          const domDef = sysContent.domains[domId];
-          if (!domDef) continue;
-          for (const [lvlKey, spellId] of Object.entries(domDef.domainSpells)) {
-            const lvl = Number(lvlKey);
-            if (!Number.isNaN(lvl) && lvl <= highestSlot) {
-              recordSpellSchool(spellId, lvl);
+        if (classDef.spellAcquisitionMode === 'prayerbook_full_list' || classDef.addsDomainSpellsToKnown === true) {
+          for (const domId of domains) {
+            const domDef = sysContent.domains[domId];
+            if (!domDef) continue;
+            for (const [lvlKey, spellId] of Object.entries(domDef.domainSpells)) {
+              const lvl = Number(lvlKey);
+              if (!Number.isNaN(lvl) && lvl <= highestSlot) {
+                recordSpellSchool(spellId, lvl);
+              }
             }
           }
         }
-      } else {
+      }
+      if (classDef.spellAcquisitionMode !== 'prayerbook_full_list') {
         const knownIds = new Set<string>(spellbooksByClass?.[classDef.id]?.knownSpellIds ?? []);
         if (addedSpellsForClass && addedSpellsForClass.classId === classDef.id) {
           for (const sId of addedSpellsForClass.spellIds) {
@@ -180,7 +230,9 @@ export function computeActorSpellcastingPrereqMetrics(
         for (const spellId of knownIds) {
           const spellDef = sysContent.spells[spellId];
           if (!spellDef) continue;
-          const lvl = spellDef.levelByClass[classDef.id] ?? bookExpanded?.[spellId] ?? spellDef.level;
+          const lvl =
+            resolveSpellLevelForActorClass(spellDef, classDef.id, bookExpanded, classDef.spellListAliasIds) ??
+            spellDef.level;
           if (lvl <= highestSlot) {
             recordSpellSchool(spellId, lvl);
           }

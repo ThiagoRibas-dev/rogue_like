@@ -1,48 +1,10 @@
 import type { RulesetSystemFileDescriptor } from '../../types/ruleset.types.ts';
+import { CLASS_IDS } from './system_content_class_ids.ts';
 import { FEAT_IDS } from './system_content_feat_ids.ts';
 import { ITEM_IDS } from './system_content_item_ids.ts';
 import { PSIONIC_POWER_IDS } from './system_content_psionic_ids.ts';
 import { SPELL_IDS } from './system_content_spell_ids.ts';
 import { CONDITION_IDS, RACE_IDS } from './system_content_world_ids.ts';
-
-const CLASS_IDS: ReadonlyArray<string> = [
-  'barbarian',
-  'bard',
-  'binder',
-  'cleric',
-  'crusader',
-  'druid',
-  'fighter',
-  'monk',
-  'paladin',
-  'ranger',
-  'rogue',
-  'shadowcaster',
-  'sorcerer',
-  'soulknife',
-  'spellthief',
-  'truenamer',
-  'wizard',
-  'warrior',
-  'expert',
-  'adept',
-  'aristocrat',
-  'commoner',
-  'arcane_archer',
-  'assassin',
-  'blackguard',
-  'dragon_disciple',
-  'duelist',
-  'dwarven_defender',
-  'eldritch_knight',
-  'loremaster',
-  'mystic_theurge',
-  'shadowdancer',
-  'ordained_champion',
-  'knight_of_the_raven',
-  'righteous_cohort_of_kiri_jolith',
-  'totemist'
-];
 
 const DOMAIN_IDS: ReadonlyArray<string> = [
   'air',
@@ -201,12 +163,16 @@ const MANEUVER_IDS: ReadonlyArray<string> = [
   'island_of_blades',
   'leading_the_attack',
   'martial_spirit',
+  'mighty_throw',
   'mountain_hammer',
+  'punishing_stance',
   'revitalizing_strike',
+  'sapphire_nightmare_blade',
   'stone_bones',
   'stonefoot_stance',
   'vanguard_strike',
-  'white_raven_strike'
+  'white_raven_strike',
+  'wolf_fang_strike'
 ];
 
 const DEITY_IDS: ReadonlyArray<string> = [

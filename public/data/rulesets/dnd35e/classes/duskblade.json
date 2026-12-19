@@ -1,0 +1,659 @@
+{
+  "duskblade": {
+    "id": "duskblade",
+    "name": "Duskblade",
+    "sourceOrigin": "non_srd",
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "climb",
+      "concentration",
+      "craft",
+      "decipher_script",
+      "jump",
+      "knowledge_arcana",
+      "knowledge_architecture",
+      "knowledge_dungeoneering",
+      "knowledge_geography",
+      "knowledge_history",
+      "knowledge_local",
+      "knowledge_nature",
+      "knowledge_nobility",
+      "knowledge_planes",
+      "knowledge_psionics",
+      "knowledge_religion",
+      "ride",
+      "sense_motive",
+      "spellcraft",
+      "swim"
+    ],
+    "castingMode": "spontaneous",
+    "castingTradition": "arcane",
+    "spellAcquisitionMode": "spontaneous_known",
+    "castingKeyAbility": "int",
+    "proficiencies": {
+      "weapons": [
+        "simple",
+        "martial"
+      ],
+      "armor": [
+        "light",
+        "medium",
+        "heavy"
+      ],
+      "shields": [
+        "shields"
+      ]
+    },
+    "featureDetails": {
+      "armored_mage_light": {
+        "id": "armored_mage_light",
+        "name": "Armored Mage (Light)",
+        "category": "ex",
+        "description": "Ignore arcane spell failure from light armor and light shields.",
+        "ruleOverrides": [
+          {
+            "id": "duskblade_ignore_asf_light",
+            "ruleKey": "ignore_asf_light_armor",
+            "value": true,
+            "priority": 10
+          },
+          {
+            "id": "duskblade_ignore_asf_light_shield",
+            "ruleKey": "ignore_asf_light_shield",
+            "value": true,
+            "priority": 10
+          }
+        ]
+      },
+      "armored_mage_medium": {
+        "id": "armored_mage_medium",
+        "name": "Armored Mage (Medium)",
+        "category": "ex",
+        "description": "Ignore arcane spell failure from medium armor.",
+        "ruleOverrides": [
+          {
+            "id": "duskblade_ignore_asf_medium",
+            "ruleKey": "ignore_asf_medium_armor",
+            "value": true,
+            "priority": 10
+          }
+        ]
+      },
+      "armored_mage_heavy_shield": {
+        "id": "armored_mage_heavy_shield",
+        "name": "Armored Mage (Heavy Shield)",
+        "category": "ex",
+        "description": "Ignore arcane spell failure from heavy shields.",
+        "ruleOverrides": [
+          {
+            "id": "duskblade_ignore_asf_heavy_shield",
+            "ruleKey": "ignore_asf_heavy_shield",
+            "value": true,
+            "priority": 10
+          }
+        ]
+      },
+      "arcane_attunement": {
+        "id": "arcane_attunement",
+        "name": "Arcane Attunement",
+        "category": "sp",
+        "usageMode": "spell_like",
+        "description": "Use minor utility SLAs 3 + Int modifier times per day.",
+        "resourcePool": {
+          "poolId": "arcane_attunement",
+          "maxBase": 3,
+          "maxBonusAbility": "int",
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard"
+        }
+      },
+      "combat_casting_bonus": {
+        "id": "combat_casting_bonus",
+        "name": "Combat Casting",
+        "category": "bonus_feat",
+        "description": "Gain Combat Casting as a bonus feat.",
+        "grantedFeats": [
+          "combat_casting"
+        ]
+      },
+      "arcane_channeling": {
+        "id": "arcane_channeling",
+        "name": "Arcane Channeling",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Cast a touch spell through a melee attack against a single target.",
+        "channelSpellProfile": {
+          "channelId": "duskblade_arcane_channeling",
+          "name": "Arcane Channeling",
+          "actionCost": "standard",
+          "maxStoredSpells": 1,
+          "durationTurns": 1,
+          "allowedCastTimes": [
+            "free",
+            "swift",
+            "immediate",
+            "move",
+            "standard"
+          ],
+          "requiresCreatureTarget": true,
+          "singleTargetOverride": true,
+          "dischargeMode": "next_hit"
+        }
+      },
+      "arcane_channeling_full_attack": {
+        "id": "arcane_channeling_full_attack",
+        "name": "Arcane Channeling (Full Attack)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Channel a touch spell into every melee attack of a full-attack action.",
+        "channelSpellProfile": {
+          "channelId": "duskblade_arcane_channeling_full",
+          "name": "Arcane Channeling (Full Attack)",
+          "actionCost": "full_round",
+          "maxStoredSpells": 1,
+          "durationTurns": 1,
+          "allowedCastTimes": [
+            "free",
+            "swift",
+            "immediate",
+            "move",
+            "standard"
+          ],
+          "requiresCreatureTarget": true,
+          "singleTargetOverride": true,
+          "dischargeMode": "all_hits_this_round"
+        }
+      },
+      "quick_cast": {
+        "id": "quick_cast",
+        "name": "Quick Cast",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Cast one spell per use as a swift action.",
+        "resourcePool": {
+          "poolId": "quick_cast",
+          "maxBase": 1,
+          "maxByClassLevel": {
+            "5": 1,
+            "6": 1,
+            "7": 1,
+            "8": 1,
+            "9": 1,
+            "10": 2,
+            "11": 2,
+            "12": 2,
+            "13": 2,
+            "14": 2,
+            "15": 3,
+            "16": 3,
+            "17": 3,
+            "18": 3,
+            "19": 3,
+            "20": 4
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift"
+        }
+      },
+      "spell_power_2": {
+        "id": "spell_power_2",
+        "name": "Spell Power +2",
+        "category": "ex",
+        "description": "+2 bonus on checks to overcome SR after a successful melee hit."
+      },
+      "spell_power_3": {
+        "id": "spell_power_3",
+        "name": "Spell Power +3",
+        "category": "ex",
+        "description": "+3 bonus on checks to overcome SR after a successful melee hit."
+      },
+      "spell_power_4": {
+        "id": "spell_power_4",
+        "name": "Spell Power +4",
+        "category": "ex",
+        "description": "+4 bonus on checks to overcome SR after a successful melee hit."
+      },
+      "spell_power_5": {
+        "id": "spell_power_5",
+        "name": "Spell Power +5",
+        "category": "ex",
+        "description": "+5 bonus on checks to overcome SR after a successful melee hit."
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "armored_mage_light",
+          "arcane_attunement"
+        ],
+        "spellsPerDay": {
+          "0": 3,
+          "1": 2
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 2
+        }
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "features": [
+          "combat_casting_bonus"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 3
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 3
+        }
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "features": [
+          "arcane_channeling"
+        ],
+        "spellsPerDay": {
+          "0": 5,
+          "1": 4
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 4
+        }
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "armored_mage_medium"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 5
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5
+        }
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "quick_cast"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 5,
+          "2": 2
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 1
+        }
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "features": [
+          "spell_power_2"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 3
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 2
+        }
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "features": [
+          "armored_mage_heavy_shield"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 5
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 3
+        }
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 6,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 7,
+          "2": 6
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4
+        }
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 6,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 7,
+          "2": 6,
+          "3": 2
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 1
+        }
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 7,
+        "features": [
+          "quick_cast"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 8,
+          "2": 7,
+          "3": 3
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 2
+        }
+      },
+      {
+        "level": 11,
+        "bab": 11,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 7,
+        "features": [
+          "spell_power_3"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 8,
+          "2": 7,
+          "3": 5
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 3
+        }
+      },
+      {
+        "level": 12,
+        "bab": 12,
+        "fortSave": 8,
+        "refSave": 4,
+        "willSave": 8,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 8,
+          "2": 8,
+          "3": 6
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 4
+        }
+      },
+      {
+        "level": 13,
+        "bab": 13,
+        "fortSave": 8,
+        "refSave": 4,
+        "willSave": 8,
+        "features": [
+          "arcane_channeling_full_attack"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 9,
+          "2": 8,
+          "3": 6,
+          "4": 2
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 4,
+          "4": 1
+        }
+      },
+      {
+        "level": 14,
+        "bab": 14,
+        "fortSave": 9,
+        "refSave": 4,
+        "willSave": 9,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 9,
+          "2": 8,
+          "3": 7,
+          "4": 3
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 4,
+          "4": 2
+        }
+      },
+      {
+        "level": 15,
+        "bab": 15,
+        "fortSave": 9,
+        "refSave": 5,
+        "willSave": 9,
+        "features": [
+          "quick_cast"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 9,
+          "2": 8,
+          "3": 7,
+          "4": 5
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 4,
+          "4": 3
+        }
+      },
+      {
+        "level": 16,
+        "bab": 16,
+        "fortSave": 10,
+        "refSave": 5,
+        "willSave": 10,
+        "features": [
+          "spell_power_4"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 9,
+          "2": 9,
+          "3": 8,
+          "4": 6
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 4,
+          "4": 4
+        }
+      },
+      {
+        "level": 17,
+        "bab": 17,
+        "fortSave": 10,
+        "refSave": 5,
+        "willSave": 10,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 10,
+          "2": 9,
+          "3": 8,
+          "4": 6,
+          "5": 2
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 1
+        }
+      },
+      {
+        "level": 18,
+        "bab": 18,
+        "fortSave": 11,
+        "refSave": 6,
+        "willSave": 11,
+        "features": [
+          "spell_power_5"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 10,
+          "2": 9,
+          "3": 8,
+          "4": 7,
+          "5": 3
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 2
+        }
+      },
+      {
+        "level": 19,
+        "bab": 19,
+        "fortSave": 11,
+        "refSave": 6,
+        "willSave": 11,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 10,
+          "2": 10,
+          "3": 9,
+          "4": 7,
+          "5": 5
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 3
+        }
+      },
+      {
+        "level": 20,
+        "bab": 20,
+        "fortSave": 12,
+        "refSave": 6,
+        "willSave": 12,
+        "features": [
+          "quick_cast"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 10,
+          "2": 10,
+          "3": 10,
+          "4": 8,
+          "5": 6
+        },
+        "spellsKnown": {
+          "0": 2,
+          "1": 5,
+          "2": 4,
+          "3": 4,
+          "4": 4,
+          "5": 4
+        }
+      }
+    ]
+  }
+}

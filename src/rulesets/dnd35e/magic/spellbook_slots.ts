@@ -84,8 +84,13 @@ export function computeClassLevelSlotSummaries(
   effectiveAbilities: AbilityScoresRecord | undefined,
   systemContent: DnD35SystemContent | undefined
 ): ReadonlyArray<SpellLevelSlotSummary> {
-  const abScore = effectiveAbilities?.[book.governingAbility]?.base ?? 10;
-  const abMod = computeAbilityModifier(abScore);
+  const maxSpellAbilityId = book.governingAbility;
+  const bonusSlotAbilityId = book.bonusSlotsAbility ?? book.governingAbility;
+  const saveDcAbilityId = book.saveDcAbility ?? book.governingAbility;
+  const abScore = effectiveAbilities?.[maxSpellAbilityId]?.base ?? 10;
+  const bonusSlotScore = effectiveAbilities?.[bonusSlotAbilityId]?.base ?? abScore;
+  const saveDcScore = effectiveAbilities?.[saveDcAbilityId]?.base ?? abScore;
+  const saveDcMod = computeAbilityModifier(saveDcScore);
   const classDef = systemContent?.classes?.[book.classId];
   const rawTrackLevel = dndData.tracks?.find((t) => t.trackId === book.classId)?.levels ?? 1;
   const effectiveProgressionLevel = Math.max(
@@ -101,8 +106,10 @@ export function computeClassLevelSlotSummaries(
     if (baseRaw === undefined && lvl > 0) continue;
     const baseSlots = baseRaw ?? 0;
     const canCast = canCastSpellOfLevel(abScore, lvl) && (baseSlots > 0 || (lvl > 0 && baseRaw !== undefined));
-    const bonusSlots = canCast && lvl > 0 ? computeBonusSpellSlots(abScore, lvl) : 0;
-    const generalSlots = canCast ? baseSlots + bonusSlots : 0;
+    const bonusSlots = canCast && lvl > 0 ? computeBonusSpellSlots(bonusSlotScore, lvl) : 0;
+    const ledgerBonus = canCast ? (book.bonusSlotsByLevel?.[lvlKey] ?? 0) : 0;
+    const ledgerSacrificed = canCast ? (book.sacrificedSlotsByLevel?.[lvlKey] ?? 0) : 0;
+    const generalSlots = canCast ? Math.max(0, baseSlots + bonusSlots + ledgerBonus - ledgerSacrificed) : 0;
     const progDomainSlots = progRow?.domainSpellSlots?.[lvlKey] ?? book.domainSpellSlots?.[lvlKey] ?? 0;
     const domainSlots = progDomainSlots > 0 && (dndData.domains?.length ?? 0) > 0 && canCast ? progDomainSlots : 0;
     const specialistSlots =
@@ -117,12 +124,12 @@ export function computeClassLevelSlotSummaries(
     summaries.push({
       spellLevel: lvl,
       baseSlots,
-      bonusSlots,
+      bonusSlots: bonusSlots + ledgerBonus,
       generalSlots,
       domainSlots,
       specialistSlots,
       totalSlots: generalSlots + domainSlots + specialistSlots,
-      saveDc: 10 + lvl + abMod,
+      saveDc: 10 + lvl + saveDcMod,
       canCast
     });
   }

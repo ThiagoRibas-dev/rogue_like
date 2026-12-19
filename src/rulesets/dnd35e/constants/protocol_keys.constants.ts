@@ -103,6 +103,7 @@ export const DND35E_TAG_PREFIX = {
   CompanionAbility: 'companion_ability:',
   Relation: 'relation:',
   WeaponBypassPrefix: 'weapon_bypass:',
+  SneakBypassCritImmunePrefix: 'sneak_bypass_crit_immune:',
   AgeCategory: 'age_category:',
   AgeCategoryRank: 'age_category_rank:',
   SourceSpell: 'spell:',
@@ -347,7 +348,17 @@ export const DND35E_TRAIT_TAG = {
   ProtectedFromGasAndVacuum: 'trait:protected_from_gas_and_vacuum',
   HeatEnduranceLevel3: 'trait:heat_endurance_level_3',
   TracklessSoftStep: 'trait:trackless_soft_step',
-  IgnoreRapidShotPenalty: 'trait:ignore_rapid_shot_penalty'
+  IgnoreRapidShotPenalty: 'trait:ignore_rapid_shot_penalty',
+  Breathless: 'trait:breathless',
+  ImprovedStonecunning: 'trait:improved_stonecunning',
+  NaturalSwimmer: 'trait:natural_swimmer',
+  HoldBreath: 'trait:hold_breath',
+  ColdEndurance: 'trait:cold_endurance',
+  Icecunning: 'trait:icecunning',
+  HeatEndurance: 'trait:heat_endurance',
+  NaturalClimber: 'trait:natural_climber',
+  DexToClimb: 'trait:dex_to_climb',
+  AltitudeAdaptation: 'trait:altitude_adaptation'
 } as const;
 
 /** Union of canonical engine-evaluated D&D 3.5e mechanical trait tags. */
@@ -471,7 +482,16 @@ export const DND35E_RULE_KEY = {
   ProvokePostStrikeAoo: 'provoke_post_strike_aoo',
   SubstituteWillForPsionicSaves: 'substitute_will_for_psionic_saves',
   FlyInMediumArmorOrLoad: 'fly_in_medium_armor_or_load',
-  SwimSpeedStepUp: 'swim_speed_step_up'
+  SwimSpeedStepUp: 'swim_speed_step_up',
+  IgnoreAsfLightArmor: 'ignore_asf_light_armor',
+  IgnoreAsfMediumArmor: 'ignore_asf_medium_armor',
+  IgnoreAsfHeavyArmor: 'ignore_asf_heavy_armor',
+  IgnoreAsfLightShield: 'ignore_asf_light_shield',
+  IgnoreAsfHeavyShield: 'ignore_asf_heavy_shield',
+  IgnoreMediumArmorSpeedPenalty: 'ignore_medium_armor_speed_penalty',
+  NoRangedAoo: 'no_provoke_ranged_aoo',
+  HalveCoverAcBonus: 'halve_cover_ac_bonus',
+  RangedPrecisionRangeFt: 'ranged_precision_range_ft'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */

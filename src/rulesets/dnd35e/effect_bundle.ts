@@ -276,6 +276,12 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
       };
 
   if (!targetId) {
+    if (baseBundle.grantedTags.some((t) => t.includes('{target}'))) {
+      return {
+        ...baseBundle,
+        grantedTags: baseBundle.grantedTags.filter((t) => !t.includes('{target}'))
+      };
+    }
     return baseBundle;
   }
 
@@ -360,7 +366,9 @@ export function resolveFeatEffectBundle(featDef: DnD35FeatDefinition, targetId?:
     return mod;
   });
 
-  const nextGrantedTags = [...baseBundle.grantedTags];
+  const nextGrantedTags = baseBundle.grantedTags.map((tag) =>
+    tag.includes('{target}') ? tag.replaceAll('{target}', targetId) : tag
+  );
   if (isWeaponTargeted && baseBundle.category === 'proficiency') {
     nextGrantedTags.push(`proficiency:weapon:${targetId}`);
   }

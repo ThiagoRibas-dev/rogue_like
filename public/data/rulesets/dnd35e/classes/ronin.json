@@ -1,0 +1,206 @@
+{
+  "ronin": {
+    "id": "ronin",
+    "name": "Ronin",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "bluff",
+      "craft",
+      "disguise",
+      "intimidate",
+      "knowledge_history",
+      "knowledge_nobility",
+      "ride",
+      "sense_motive"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "NG",
+            "CG",
+            "N",
+            "CN",
+            "NE",
+            "CE"
+          ]
+        },
+        {
+          "type": "min_bab",
+          "minBab": 6
+        },
+        {
+          "type": "has_feat",
+          "featId": "exotic_weapon_proficiency",
+          "targetId": "bastard_sword"
+        }
+      ]
+    },
+    "featureDetails": {
+      "infamy": {
+        "id": "infamy",
+        "name": "Infamy",
+        "category": "ex",
+        "description": "-4 penalty on Charisma-based checks with lawful authority."
+      },
+      "ex_samurai_recovery": {
+        "id": "ex_samurai_recovery",
+        "name": "Former Samurai",
+        "category": "ex",
+        "description": "Ex-samurai retain partial progression of former class abilities."
+      },
+      "sneak_attack": {
+        "id": "sneak_attack",
+        "name": "Sneak Attack",
+        "category": "ex",
+        "description": "+1d6 sneak attack damage at Lv1, 4, 7, and 10.",
+        "scalingPoolContribution": {
+          "poolId": "sneak_attack_dice",
+          "multiplier": 0.34,
+          "offset": 0.67,
+          "minClassLevel": 1
+        },
+        "grantedTags": [
+          "trait:special_attack",
+          "special_attack:sneak_attack"
+        ]
+      },
+      "banzai_charge": {
+        "id": "banzai_charge",
+        "name": "Banzai Charge",
+        "category": "ex",
+        "description": "Trade up to BAB of AC for extra melee damage on a charge."
+      },
+      "ronin_bonus_feat": {
+        "id": "ronin_bonus_feat",
+        "name": "Ronin Bonus Feat",
+        "category": "bonus_feat",
+        "description": "Select an archery or mounted combat feat from the Ronin bonus feat list.",
+        "bonusFeatPool": [
+          "far_shot",
+          "improved_precise_shot",
+          "manyshot",
+          "mounted_archery",
+          "mounted_combat",
+          "point_blank_shot",
+          "precise_shot",
+          "rapid_shot",
+          "ride_by_attack",
+          "shot_on_the_run",
+          "spirited_charge",
+          "trample"
+        ],
+        "bonusFeatPoolIgnorePrerequisites": false
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "infamy",
+          "ex_samurai_recovery",
+          "sneak_attack"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "banzai_charge"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "features": []
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "sneak_attack"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "ronin_bonus_feat"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": []
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "sneak_attack"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 2,
+        "features": []
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "ronin_bonus_feat"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "sneak_attack"
+        ]
+      }
+    ]
+  }
+}

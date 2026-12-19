@@ -1,0 +1,44 @@
+{
+  "fast_healing": {
+    "id": "fast_healing",
+    "name": "Fast Healing",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "You gain fast healing 3, or increase existing fast healing by 3. May be taken multiple times; effects stack (ELH p. 57).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "stacking"
+    },
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_character_level",
+          "minLevel": 21
+        },
+        {
+          "type": "min_ability",
+          "ability": "con",
+          "minScore": 25
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_fast_healing",
+      "name": "Fast Healing",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:epic"
+      ],
+      "modifiers": [
+        {
+          "id": "epic_fast_healing",
+          "target": "fast_healing",
+          "value": 3,
+          "type": "untyped"
+        }
+      ]
+    }
+  }
+}

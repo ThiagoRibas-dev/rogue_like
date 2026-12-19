@@ -1,0 +1,33 @@
+{
+  "penetrate_damage_reduction": {
+    "id": "penetrate_damage_reduction",
+    "name": "Penetrate Damage Reduction",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Your melee strikes overcome damage reduction keyed to the selected special material (ELH p. 62).",
+    "isFighterBonusFeat": true,
+    "repeatable": {
+      "mode": "targeted",
+      "allowedTargets": [
+        "adamantine",
+        "cold_iron",
+        "silver",
+        "byeshk"
+      ]
+    },
+    "prerequisites": {
+      "type": "min_character_level",
+      "minLevel": 21
+    },
+    "effectBundle": {
+      "bundleId": "feat_penetrate_damage_reduction",
+      "name": "Penetrate Damage Reduction",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:epic",
+        "weapon_bypass:{target}"
+      ]
+    }
+  }
+}

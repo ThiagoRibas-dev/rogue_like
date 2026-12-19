@@ -1,0 +1,583 @@
+{
+  "favoredsoul": {
+    "id": "favoredsoul",
+    "name": "Favored Soul",
+    "sourceOrigin": "non_srd",
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "diplomacy",
+      "heal",
+      "jump",
+      "knowledge_arcana",
+      "profession",
+      "sense_motive",
+      "spellcraft"
+    ],
+    "castingMode": "spontaneous",
+    "castingTradition": "divine",
+    "spellAcquisitionMode": "spontaneous_known",
+    "castingKeyAbility": "cha",
+    "saveDcAbility": "wis",
+    "spellListAliasIds": [
+      "cleric"
+    ],
+    "proficiencies": {
+      "weapons": [
+        "simple"
+      ],
+      "armor": [
+        "light",
+        "medium"
+      ],
+      "shields": [
+        "shields"
+      ]
+    },
+    "featureDetails": {
+      "deitys_weapon_focus": {
+        "id": "deitys_weapon_focus",
+        "name": "Deity's Weapon Focus",
+        "category": "bonus_feat",
+        "description": "Gain Weapon Focus with your deity's favored weapon.",
+        "grantedTags": [
+          "feature:deitys_weapon_focus"
+        ]
+      },
+      "energy_resistance_10": {
+        "id": "energy_resistance_10",
+        "name": "Energy Resistance 10",
+        "category": "ex",
+        "description": "Gain energy resistance 10 to a chosen energy type (5th, 10th, 15th)."
+      },
+      "deitys_weapon_specialization": {
+        "id": "deitys_weapon_specialization",
+        "name": "Deity's Weapon Specialization",
+        "category": "bonus_feat",
+        "description": "Gain Weapon Specialization with your deity's favored weapon, ignoring the Fighter 4 prerequisite.",
+        "grantedTags": [
+          "feature:deitys_weapon_specialization"
+        ]
+      },
+      "favored_soul_wings": {
+        "id": "favored_soul_wings",
+        "name": "Wings",
+        "category": "ex",
+        "description": "Gain feathered (good) or batlike (evil) wings granting a 60 ft fly speed.",
+        "grantedTags": [
+          "movement:fly_60"
+        ]
+      },
+      "favored_soul_dr": {
+        "id": "favored_soul_dr",
+        "name": "Damage Reduction",
+        "category": "ex",
+        "description": "Gain DR 10/cold iron (chaotic) or DR 10/silver (lawful).",
+        "grantedTags": [
+          "feature:favored_soul_dr"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [],
+        "spellsPerDay": {
+          "0": 5,
+          "1": 3
+        },
+        "spellsKnown": {
+          "0": 4,
+          "1": 3
+        }
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 4
+        },
+        "spellsKnown": {
+          "0": 5,
+          "1": 3
+        }
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "deitys_weapon_focus"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 5
+        },
+        "spellsKnown": {
+          "0": 5,
+          "1": 4
+        }
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 3
+        },
+        "spellsKnown": {
+          "0": 6,
+          "1": 4,
+          "2": 3
+        }
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "energy_resistance_10"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 4
+        },
+        "spellsKnown": {
+          "0": 6,
+          "1": 5,
+          "2": 3
+        }
+      },
+      {
+        "level": 6,
+        "bab": 4,
+        "fortSave": 5,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 5,
+          "3": 3
+        },
+        "spellsKnown": {
+          "0": 7,
+          "1": 5,
+          "2": 4,
+          "3": 3
+        }
+      },
+      {
+        "level": 7,
+        "bab": 5,
+        "fortSave": 5,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 4
+        },
+        "spellsKnown": {
+          "0": 7,
+          "1": 6,
+          "2": 4,
+          "3": 3
+        }
+      },
+      {
+        "level": 8,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 5,
+          "4": 3
+        },
+        "spellsKnown": {
+          "0": 8,
+          "1": 6,
+          "2": 5,
+          "3": 4,
+          "4": 3
+        }
+      },
+      {
+        "level": 9,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 4
+        },
+        "spellsKnown": {
+          "0": 8,
+          "1": 6,
+          "2": 5,
+          "3": 4,
+          "4": 3
+        }
+      },
+      {
+        "level": 10,
+        "bab": 7,
+        "fortSave": 7,
+        "refSave": 7,
+        "willSave": 7,
+        "features": [
+          "energy_resistance_10"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 5,
+          "5": 3
+        },
+        "spellsKnown": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 5,
+          "4": 4,
+          "5": 3
+        }
+      },
+      {
+        "level": 11,
+        "bab": 8,
+        "fortSave": 7,
+        "refSave": 7,
+        "willSave": 7,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 4
+        },
+        "spellsKnown": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 5,
+          "4": 4,
+          "5": 3
+        }
+      },
+      {
+        "level": 12,
+        "bab": 9,
+        "fortSave": 8,
+        "refSave": 8,
+        "willSave": 8,
+        "features": [
+          "deitys_weapon_specialization"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 5,
+          "6": 3
+        },
+        "spellsKnown": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 5,
+          "5": 4,
+          "6": 3
+        }
+      },
+      {
+        "level": 13,
+        "bab": 9,
+        "fortSave": 8,
+        "refSave": 8,
+        "willSave": 8,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 4
+        },
+        "spellsKnown": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 5,
+          "5": 4,
+          "6": 3
+        }
+      },
+      {
+        "level": 14,
+        "bab": 10,
+        "fortSave": 9,
+        "refSave": 9,
+        "willSave": 9,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 5,
+          "7": 3
+        },
+        "spellsKnown": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 5,
+          "6": 4,
+          "7": 3
+        }
+      },
+      {
+        "level": 15,
+        "bab": 11,
+        "fortSave": 9,
+        "refSave": 9,
+        "willSave": 9,
+        "features": [
+          "energy_resistance_10"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 4
+        },
+        "spellsKnown": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 5,
+          "6": 4,
+          "7": 3
+        }
+      },
+      {
+        "level": 16,
+        "bab": 12,
+        "fortSave": 10,
+        "refSave": 10,
+        "willSave": 10,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 5,
+          "8": 3
+        },
+        "spellsKnown": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 5,
+          "7": 4,
+          "8": 3
+        }
+      },
+      {
+        "level": 17,
+        "bab": 12,
+        "fortSave": 10,
+        "refSave": 10,
+        "willSave": 10,
+        "features": [
+          "favored_soul_wings"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 4
+        },
+        "spellsKnown": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 5,
+          "7": 4,
+          "8": 3
+        }
+      },
+      {
+        "level": 18,
+        "bab": 13,
+        "fortSave": 11,
+        "refSave": 11,
+        "willSave": 11,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 5,
+          "9": 3
+        },
+        "spellsKnown": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 5,
+          "8": 4,
+          "9": 3
+        }
+      },
+      {
+        "level": 19,
+        "bab": 14,
+        "fortSave": 11,
+        "refSave": 11,
+        "willSave": 11,
+        "features": [],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 4
+        },
+        "spellsKnown": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 5,
+          "8": 4,
+          "9": 3
+        }
+      },
+      {
+        "level": 20,
+        "bab": 15,
+        "fortSave": 12,
+        "refSave": 12,
+        "willSave": 12,
+        "features": [
+          "favored_soul_dr"
+        ],
+        "spellsPerDay": {
+          "0": 6,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 6,
+          "9": 6
+        },
+        "spellsKnown": {
+          "0": 9,
+          "1": 6,
+          "2": 6,
+          "3": 6,
+          "4": 6,
+          "5": 6,
+          "6": 6,
+          "7": 6,
+          "8": 5,
+          "9": 4
+        }
+      }
+    ]
+  }
+}

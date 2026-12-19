@@ -8,7 +8,8 @@
       "wizard": 1,
       "sorcerer": 1,
       "cleric": 1,
-      "paladin": 1
+      "paladin": 1,
+      "duskblade": 1
     },
     "levelByDomain": {
       "war": 1

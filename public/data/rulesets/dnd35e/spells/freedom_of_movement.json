@@ -8,7 +8,9 @@
       "cleric": 4,
       "druid": 4,
       "ranger": 4,
-      "bard": 4
+      "bard": 4,
+      "beguiler": 4,
+      "jesterbase": 4
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

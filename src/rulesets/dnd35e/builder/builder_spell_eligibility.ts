@@ -33,9 +33,23 @@ export function getSpellLevelForClass(
   domainIds: ReadonlyArray<string> = [],
   actorAccessTags: ReadonlyArray<string> = [],
   domainRegistry?: Readonly<Record<string, { readonly domainSpells?: Readonly<Record<string, string>> } | undefined>>,
-  expandedSpellLevels?: Readonly<Record<string, number>>
+  expandedSpellLevels?: Readonly<Record<string, number>>,
+  spellListAliasIds?: ReadonlyArray<string>
 ): number | null {
-  const classLevel = spell.levelByClass[classId] ?? expandedSpellLevels?.[spell.id];
+  let classLevel = spell.levelByClass[classId];
+  if (classLevel === undefined) {
+    const aliases = spellListAliasIds ?? getLastLoadedDnD35SystemContent()?.classes?.[classId]?.spellListAliasIds;
+    if (aliases) {
+      for (const aliasId of aliases) {
+        const aliasLvl = spell.levelByClass[aliasId];
+        if (aliasLvl !== undefined) {
+          classLevel = aliasLvl;
+          break;
+        }
+      }
+    }
+  }
+  classLevel = classLevel ?? expandedSpellLevels?.[spell.id];
   if (classLevel !== undefined) return classLevel;
   if (domainIds.length > 0) {
     for (const domId of domainIds) {
@@ -86,7 +100,8 @@ export function isSpellSelectableForDraft(
     domainIds,
     [],
     domainRegistry,
-    options?.expandedSpellLevels
+    options?.expandedSpellLevels,
+    options?.classDef?.spellListAliasIds
   );
   if (effectiveLevel === null) {
     return { selectable: false, effectiveLevel: null, reason: 'Not on class spell list' };
@@ -113,7 +128,7 @@ export function isSpellSelectableForDraft(
  */
 export function resolveClassSpellAcquisitionMode(
   classDef: DnD35ClassDefinition | undefined
-): 'none' | 'spellbook_scribed' | 'spontaneous_known' | 'prayerbook_full_list' {
+): 'none' | 'spellbook_scribed' | 'spontaneous_known' | 'prayerbook_full_list' | 'spontaneous_full_list' {
   if (!classDef || classDef.castingMode === 'none' || classDef.castingTradition === 'none') {
     return 'none';
   }

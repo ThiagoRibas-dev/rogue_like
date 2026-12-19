@@ -5,7 +5,9 @@
     "sourceOrigin": "non_srd",
     "description": "Doubles the range increment of touched thrown or projectile weapons.",
     "level": 1,
-    "levelByClass": {},
+    "levelByClass": {
+      "warmage": 1
+    },
     "levelByDomain": {},
     "levelByAccessTag": {
       "tradition:warmage": 1,

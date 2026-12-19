@@ -55,6 +55,7 @@ import {
   measureFootprintToFootprintDistanceFt,
   syncDnD35eActorSpatialFootprint
 } from '../spatial/footprint_resolver.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
 import { getDnD35EntityData, getDnD35ItemsRegistry, setDnD35EntityData } from '../srd_registry.ts';
 import { applyAbilityScoreLoss, computeEffectiveAbilityScore, evaluateAbilityCollapseState } from '../abilities.ts';
 import {
@@ -81,7 +82,8 @@ import { initializeSpellTurningPool } from './spell_turning.ts';
 import {
   evaluateSpellScalingRule,
   materializeSpellUnitModifiers,
-  materializeTopLevelSpellModifiers
+  materializeTopLevelSpellModifiers,
+  projectSpellEffectTags
 } from './spell_effects.ts';
 import {
   classifyEffectPolarity,
@@ -193,6 +195,8 @@ export interface ApplySpellEffectsContext {
   readonly damageMultiplier?: number | undefined;
   readonly statusIdOverride?: string | undefined;
   readonly sourcePathOverride?: string | undefined;
+  readonly casterStatModifiers?: ReadonlyArray<StatModifier> | undefined;
+  readonly casterSelfTags?: ReadonlyArray<string> | undefined;
 }
 
 function extractEffectBundleDamageReduction(bundle: DnD35EffectBundle): DamageReductionRule | undefined {
@@ -482,6 +486,28 @@ interface AppliedTargetSpellEffectsTracker {
   dynamicEnergyResistances?: Record<string, number> | undefined;
   energyAbsorptionRemaining?: Record<string, number> | undefined;
   grantedBreathModes?: ActiveStatusBreathModeDescriptor[] | undefined;
+  appliedSpellDamageBonus?: boolean | undefined;
+}
+
+function resolveOncePerTargetSpellDamageBonus(
+  ctx: ApplySpellEffectsContext,
+  tracker: AppliedTargetSpellEffectsTracker,
+  damageType: string
+): number {
+  if (tracker.appliedSpellDamageBonus === true) return 0;
+  const casterMods = ctx.casterStatModifiers;
+  if (!casterMods || casterMods.length === 0) return 0;
+  const dmgMods = casterMods.filter((m) => m.targetStat === 'spell_damage');
+  if (dmgMods.length === 0) return 0;
+  const effectTags = Array.from(new Set([...projectSpellEffectTags(ctx.spell, ctx.metamagic), damageType]));
+  const bonus = resolveTypedModifiers(dmgMods, {
+    ...(ctx.casterSelfTags !== undefined ? { selfTags: ctx.casterSelfTags } : {}),
+    effectTags
+  });
+  if (bonus !== 0) {
+    tracker.appliedSpellDamageBonus = true;
+  }
+  return bonus;
 }
 
 function applySingleSpellUnit(
@@ -534,6 +560,7 @@ function applySingleSpellUnit(
       for (let p = 0; p < projectiles; p++) {
         totalAmt += evaluateMetamagicDamage(expr, unitMeta).totalDamage;
       }
+      totalAmt = Math.max(0, totalAmt + resolveOncePerTargetSpellDamageBonus(ctx, tracker, unit.damageType));
       if (ctx.damageMultiplier !== undefined && unit.metamagicScalable) {
         totalAmt = Math.floor(totalAmt * ctx.damageMultiplier);
       }
@@ -1665,12 +1692,13 @@ export function applyResolvedSpellEffectsToTarget(ctx: ApplySpellEffectsContext)
         ? stepDieSides(ctx.spell.damageDice, alignEntry.dieStepDelta)
         : ctx.spell.damageDice;
       let rolled = evaluateMetamagicDamage(diceExpr, ctx.metamagic).totalDamage;
+      const damageType = ctx.spell.damageType ?? 'untyped';
+      rolled = Math.max(0, rolled + resolveOncePerTargetSpellDamageBonus(ctx, tracker, damageType));
       if (alignEntry) {
         rolled = Math.floor(rolled * alignEntry.multiplier);
       }
       const saved = ctx.saveResultByUnitId['top_level'] === true;
       const finalDmg = saved ? Math.floor(rolled / 2) : rolled;
-      const damageType = ctx.spell.damageType ?? 'untyped';
       const deliveryTags = buildSpellDeliveryAndTemporalTags(runningState, ctx.casterId, ctx.spell);
       const conv = ctx.damageConversion;
       const convApplies =

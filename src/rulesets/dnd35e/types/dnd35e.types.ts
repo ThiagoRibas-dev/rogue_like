@@ -92,6 +92,8 @@ export interface DnD35CharacterLevelRecord {
   readonly readiedManeuvers?: ReadonlyArray<string> | undefined;
   readonly swappedManeuver?: { readonly removeId: string; readonly addId: string } | undefined;
   readonly featManeuverClassBindings?: Readonly<Record<string, string>> | undefined;
+  readonly sacrificedSpellSlotsByClass?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
+  readonly bonusSpellSlotsByClass?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
 }
 
 /** Kind of spell slot available in D&D 3.5e Grimoires. */
@@ -113,8 +115,11 @@ export interface DnD35ClassSpellbookState {
   readonly classId: string;
   readonly castingMode: 'prepared' | 'spontaneous' | 'innate';
   readonly castingTradition: 'arcane' | 'divine';
-  readonly spellAcquisitionMode: 'spellbook_scribed' | 'spontaneous_known' | 'prayerbook_full_list';
+  readonly spellAcquisitionMode:
+    'spellbook_scribed' | 'spontaneous_known' | 'prayerbook_full_list' | 'spontaneous_full_list';
   readonly governingAbility: AbilityId;
+  readonly saveDcAbility?: AbilityId | undefined;
+  readonly bonusSlotsAbility?: AbilityId | undefined;
   readonly effectiveCasterLevel: number;
   readonly maxCastableSpellLevel: number;
   readonly knownSpellIds: ReadonlyArray<string>;
@@ -122,6 +127,8 @@ export interface DnD35ClassSpellbookState {
   readonly spellsPerDay: Readonly<Record<string, number>>;
   readonly expandedSpellLevels?: Readonly<Record<string, number>> | undefined;
   readonly domainSpellSlots?: Readonly<Record<string, number>> | undefined;
+  readonly sacrificedSlotsByLevel?: Readonly<Record<string, number>> | undefined;
+  readonly bonusSlotsByLevel?: Readonly<Record<string, number>> | undefined;
   readonly preparedSlots?: ReadonlyArray<DnD35PreparedSlotEntry> | undefined;
   readonly spontaneousSlotsUsedByLevel?: Readonly<Record<string, number>> | undefined;
   readonly spontaneousCastTimestampsByLevel?: Readonly<Record<string, ReadonlyArray<number>>> | undefined;

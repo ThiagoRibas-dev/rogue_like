@@ -174,19 +174,28 @@ export function collectFeatExpandedClassSpells(
   return expanded;
 }
 
-/** Resolves effective spell level on an actor's class list including feat-expanded spells. */
+/** Resolves effective spell level on an actor's class list including optional alias lists and feat-expanded spells. */
 export function resolveSpellLevelForActorClass(
   spell: Pick<DnD35SpellDefinition, 'id' | 'levelByClass'>,
   classId: string,
-  expandedSpellLevels?: Readonly<Record<string, number>>
+  expandedSpellLevels?: Readonly<Record<string, number>>,
+  spellListAliasIds?: ReadonlyArray<string>
 ): number | undefined {
-  return spell.levelByClass[classId] ?? expandedSpellLevels?.[spell.id];
+  const direct = spell.levelByClass[classId];
+  if (direct !== undefined) return direct;
+  if (spellListAliasIds) {
+    for (const aliasId of spellListAliasIds) {
+      const aliasLvl = spell.levelByClass[aliasId];
+      if (aliasLvl !== undefined) return aliasLvl;
+    }
+  }
+  return expandedSpellLevels?.[spell.id];
 }
 
 /**
  * Reconstructs isolated per-class spellbooks (`spellbooksByClass`) across all spellcasting classes
  * owned by an actor, respecting Prestige Class `advancesSpellcasting` target selections and
- * Divine Prayerbook full-list access rules.
+ * Divine Prayerbook / Spontaneous full-list access rules.
  */
 export function buildActorSpellbooksByClass(
   tracks: ReadonlyArray<HitDieTrack>,
@@ -221,7 +230,8 @@ export function buildActorSpellbooksByClass(
       .filter((n) => !Number.isNaN(n));
     const maxCastableSpellLevel = slotLevels.length > 0 ? Math.max(...slotLevels) : -1;
 
-    const spellAcquisitionMode: 'spellbook_scribed' | 'spontaneous_known' | 'prayerbook_full_list' =
+    const spellAcquisitionMode:
+      'spellbook_scribed' | 'spontaneous_known' | 'prayerbook_full_list' | 'spontaneous_full_list' =
       classDef.spellAcquisitionMode && classDef.spellAcquisitionMode !== 'none'
         ? classDef.spellAcquisitionMode
         : classDef.castingTradition === 'divine' && classDef.castingMode === 'prepared'
@@ -232,21 +242,22 @@ export function buildActorSpellbooksByClass(
 
     const knownSet = new Set<string>();
     const expandedSpellLevels = collectFeatExpandedClassSpells(classDef, feats, suppressedBundleIds, sysContent);
+    const aliasIds = classDef.spellListAliasIds;
     const grantsDomainSlots =
       row?.domainSpellSlots !== undefined || classDef.progression.some((r) => r.domainSpellSlots !== undefined);
 
-    if (spellAcquisitionMode === 'prayerbook_full_list') {
+    if (spellAcquisitionMode === 'prayerbook_full_list' || spellAcquisitionMode === 'spontaneous_full_list') {
       if (maxCastableSpellLevel >= 0) {
         for (const spell of Object.values(sysContent.spells)) {
           if (!isSpellAlignmentAllowedForActor(spell, classDef.id, alignment, { classDef, deityAlignment }).allowed) {
             continue;
           }
-          const classLvl = resolveSpellLevelForActorClass(spell, classDef.id, expandedSpellLevels);
+          const classLvl = resolveSpellLevelForActorClass(spell, classDef.id, expandedSpellLevels, aliasIds);
           if (classLvl !== undefined && classLvl <= maxCastableSpellLevel) {
             knownSet.add(spell.id);
           }
         }
-        if (grantsDomainSlots && domains.length > 0) {
+        if ((grantsDomainSlots || classDef.addsDomainSpellsToKnown === true) && domains.length > 0) {
           for (const domSpellId of collectActorDomainSpellIds(
             domains,
             sysContent.domains,
@@ -263,14 +274,38 @@ export function buildActorSpellbooksByClass(
           }
         }
       }
-    } else {
+    }
+
+    if (spellAcquisitionMode !== 'prayerbook_full_list') {
       if (spellAcquisitionMode === 'spellbook_scribed' && maxCastableSpellLevel >= 0) {
         for (const spell of Object.values(sysContent.spells)) {
           if (
-            resolveSpellLevelForActorClass(spell, classDef.id, expandedSpellLevels) === 0 &&
+            resolveSpellLevelForActorClass(spell, classDef.id, expandedSpellLevels, aliasIds) === 0 &&
             !prohibitedSchools.includes(spell.school as DnD35SpellSchool)
           ) {
             knownSet.add(spell.id);
+          }
+        }
+      }
+      if (
+        spellAcquisitionMode === 'spontaneous_known' &&
+        classDef.addsDomainSpellsToKnown === true &&
+        domains.length > 0
+      ) {
+        if (maxCastableSpellLevel >= 0) {
+          for (const domSpellId of collectActorDomainSpellIds(
+            domains,
+            sysContent.domains,
+            sysContent.spells,
+            maxCastableSpellLevel
+          )) {
+            const spDef = sysContent.spells[domSpellId];
+            if (
+              !spDef ||
+              isSpellAlignmentAllowedForActor(spDef, classDef.id, alignment, { classDef, deityAlignment }).allowed
+            ) {
+              knownSet.add(domSpellId);
+            }
           }
         }
       }
@@ -287,10 +322,31 @@ export function buildActorSpellbooksByClass(
         if (advancesThisClass) {
           for (const spId of rec.learnedSpells) {
             const spDef = sysContent.spells[spId];
-            if (!spDef || resolveSpellLevelForActorClass(spDef, classDef.id, expandedSpellLevels) !== undefined) {
+            if (
+              !spDef ||
+              resolveSpellLevelForActorClass(spDef, classDef.id, expandedSpellLevels, aliasIds) !== undefined ||
+              spellAcquisitionMode === 'spontaneous_full_list'
+            ) {
               knownSet.add(spId);
             }
           }
+        }
+      }
+    }
+
+    const sacrificedSlotsByLevel: Record<string, number> = {};
+    const bonusSlotsByLevel: Record<string, number> = {};
+    for (const rec of levelHistory) {
+      const sac = rec.sacrificedSpellSlotsByClass?.[classDef.id];
+      if (sac) {
+        for (const [lvlKey, delta] of Object.entries(sac)) {
+          if (delta > 0) sacrificedSlotsByLevel[lvlKey] = (sacrificedSlotsByLevel[lvlKey] ?? 0) + delta;
+        }
+      }
+      const bon = rec.bonusSpellSlotsByClass?.[classDef.id];
+      if (bon) {
+        for (const [lvlKey, delta] of Object.entries(bon)) {
+          if (delta > 0) bonusSlotsByLevel[lvlKey] = (bonusSlotsByLevel[lvlKey] ?? 0) + delta;
         }
       }
     }
@@ -306,6 +362,10 @@ export function buildActorSpellbooksByClass(
       knownSpellIds: Array.from(knownSet),
       preparedSpellIds: [],
       spellsPerDay,
+      ...(classDef.saveDcAbility !== undefined ? { saveDcAbility: classDef.saveDcAbility } : {}),
+      ...(classDef.bonusSlotsAbility !== undefined ? { bonusSlotsAbility: classDef.bonusSlotsAbility } : {}),
+      ...(Object.keys(sacrificedSlotsByLevel).length > 0 ? { sacrificedSlotsByLevel } : {}),
+      ...(Object.keys(bonusSlotsByLevel).length > 0 ? { bonusSlotsByLevel } : {}),
       ...(Object.keys(expandedSpellLevels).length > 0 ? { expandedSpellLevels } : {}),
       ...(row?.domainSpellSlots !== undefined ? { domainSpellSlots: row.domainSpellSlots } : {})
     };

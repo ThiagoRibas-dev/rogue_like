@@ -8,7 +8,9 @@
       "wizard": 1,
       "sorcerer": 1,
       "cleric": 1,
-      "bard": 1
+      "bard": 1,
+      "duskblade": 1,
+      "jesterbase": 1
     },
     "levelByDomain": {
       "death": 1

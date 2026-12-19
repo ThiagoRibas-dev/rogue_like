@@ -8,7 +8,10 @@
       "wizard": 1,
       "sorcerer": 1,
       "cleric": 1,
-      "druid": 1
+      "druid": 1,
+      "beguiler": 1,
+      "duskblade": 1,
+      "jesterbase": 1
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

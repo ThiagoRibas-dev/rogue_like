@@ -1,0 +1,83 @@
+{
+  "fire_elf": {
+    "id": "fire_elf",
+    "name": "Fire Elf",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "elf"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 2,
+      "con": -2,
+      "int": 2,
+      "wis": 0,
+      "cha": -2
+    },
+    "lowLightVision": true,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "wizard",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {
+      "fire": 5
+    },
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {
+      "will": 2
+    },
+    "conditionalModifiers": [
+      {
+        "id": "fire_atk_vs_water",
+        "target": "attack",
+        "value": 1,
+        "type": "racial",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:water"
+          ]
+        }
+      },
+      {
+        "id": "fire_save_vs_water_cold",
+        "target": "saves",
+        "value": -2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "subtype:water",
+            "subtype:cold"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [
+      "longsword",
+      "rapier",
+      "longbow",
+      "shortbow"
+    ],
+    "automaticLanguages": [
+      "common",
+      "elven"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd"
+  }
+}

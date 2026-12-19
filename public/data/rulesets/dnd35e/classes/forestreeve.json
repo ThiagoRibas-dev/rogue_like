@@ -1,0 +1,208 @@
+{
+  "forestreeve": {
+    "id": "forestreeve",
+    "name": "Forest Reeve",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "climb",
+      "craft",
+      "handle_animal",
+      "heal",
+      "hide",
+      "intimidate",
+      "jump",
+      "knowledge_geography",
+      "knowledge_nature",
+      "listen",
+      "move_silently",
+      "search",
+      "spot",
+      "survival",
+      "swim",
+      "use_rope"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 5
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_nature",
+          "minRanks": 2
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "listen",
+          "minRanks": 4
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "spot",
+          "minRanks": 4
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "survival",
+          "minRanks": 6
+        },
+        {
+          "type": "has_feat",
+          "featId": "endurance"
+        },
+        {
+          "type": "has_feat",
+          "featId": "track"
+        }
+      ]
+    },
+    "featureDetails": {
+      "earths_defender": {
+        "id": "earths_defender",
+        "name": "Earth's Defender",
+        "category": "su",
+        "description": "Weapon enhancement pool (+1 at Lv1, +2 at Lv3, +3 at Lv5).",
+        "scalingPoolContribution": {
+          "poolId": "earths_defender_bonus",
+          "multiplier": 0.5,
+          "offset": 0.5,
+          "minClassLevel": 1
+        }
+      },
+      "fast_movement": {
+        "id": "fast_movement",
+        "name": "Fast Movement",
+        "category": "ex",
+        "description": "+10 ft land speed.",
+        "modifiers": [
+          {
+            "id": "forest_reeve_speed",
+            "target": "speed",
+            "value": 10,
+            "type": "untyped"
+          }
+        ]
+      },
+      "natures_rejuvenation": {
+        "id": "natures_rejuvenation",
+        "name": "Nature's Rejuvenation",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Heal self or allies once per day at Lv2, 2/day at Lv4, 3/day at Lv5.",
+        "resourcePool": {
+          "poolId": "natures_rejuvenation",
+          "maxBase": 1,
+          "maxByClassLevel": {
+            "2": 1,
+            "3": 1,
+            "4": 2,
+            "5": 3
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard"
+        }
+      },
+      "woodland_stride": {
+        "id": "woodland_stride",
+        "name": "Woodland Stride",
+        "category": "ex",
+        "description": "Move through natural undergrowth at full speed.",
+        "grantedTags": [
+          "feature:woodland_stride"
+        ]
+      },
+      "swift_tracker": {
+        "id": "swift_tracker",
+        "name": "Swift Tracker",
+        "category": "ex",
+        "description": "Track at full speed without penalty.",
+        "grantedTags": [
+          "feature:swift_tracker"
+        ]
+      },
+      "camouflage": {
+        "id": "camouflage",
+        "name": "Camouflage",
+        "category": "ex",
+        "description": "Use Hide in natural terrain without cover or concealment.",
+        "grantedTags": [
+          "feature:camouflage"
+        ]
+      },
+      "whispers_of_the_forest": {
+        "id": "whispers_of_the_forest",
+        "name": "Whispers of the Forest",
+        "category": "su",
+        "description": "Commune briefly with the forest to gather local knowledge."
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 2,
+        "willSave": 0,
+        "features": [
+          "earths_defender",
+          "fast_movement"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 0,
+        "refSave": 3,
+        "willSave": 0,
+        "features": [
+          "natures_rejuvenation",
+          "woodland_stride"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 1,
+        "refSave": 3,
+        "willSave": 1,
+        "features": [
+          "earths_defender",
+          "swift_tracker"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 1,
+        "features": [
+          "natures_rejuvenation",
+          "camouflage"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 1,
+        "features": [
+          "earths_defender",
+          "natures_rejuvenation",
+          "whispers_of_the_forest"
+        ]
+      }
+    ]
+  }
+}

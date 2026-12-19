@@ -1,0 +1,24 @@
+{
+  "tiger_blooded": {
+    "id": "tiger_blooded",
+    "name": "Tiger Blooded",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "While shifting or raging, push opponents 5 feet back when hitting them with a Tiger Claw strike (Tome of Battle p. 33).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_discipline_maneuvers",
+      "discipline": "tiger_claw",
+      "minCount": 1
+    },
+    "effectBundle": {
+      "bundleId": "feat_tiger_blooded",
+      "name": "Tiger Blooded",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "tob:tiger_blooded"
+      ]
+    }
+  }
+}

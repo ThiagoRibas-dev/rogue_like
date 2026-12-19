@@ -1,0 +1,30 @@
+{
+  "healers_luck": {
+    "id": "healers_luck",
+    "name": "Healer's Luck",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Gain 1 luck reroll per day to reroll a healing spell or effect die roll (Complete Scoundrel p. 79).",
+    "isFighterBonusFeat": false,
+    "effectBundle": {
+      "bundleId": "feat_healers_luck",
+      "name": "Healer's Luck",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat_category:luck",
+        "luck:healers_luck"
+      ],
+      "resourcePool": {
+        "poolId": "healers_luck_reroll",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "immediate",
+        "poolTags": [
+          "pool:luck_reroll"
+        ],
+        "label": "Healer's Luck"
+      }
+    }
+  }
+}

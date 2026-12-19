@@ -9,7 +9,8 @@
       "bard": 1,
       "cleric": 1,
       "sorcerer": 1,
-      "wizard": 1
+      "wizard": 1,
+      "beguiler": 1
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

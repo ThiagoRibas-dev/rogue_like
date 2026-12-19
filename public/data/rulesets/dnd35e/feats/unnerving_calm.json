@@ -1,0 +1,34 @@
+{
+  "unnerving_calm": {
+    "id": "unnerving_calm",
+    "name": "Unnerving Calm",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You may substitute a Concentration check for an Intimidate check in a duel of wills (Tome of Battle p. 33).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "diamond_mind",
+          "minCount": 1
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "concentration",
+          "minRanks": 1
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_unnerving_calm",
+      "name": "Unnerving Calm",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "tob:unnerving_calm"
+      ]
+    }
+  }
+}

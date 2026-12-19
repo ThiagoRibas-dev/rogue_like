@@ -189,7 +189,8 @@ export function evaluateActorAuraEntrySaves(state: GameState, occupantId: Entity
       let dcBonus = 0;
       if (sourceDag) {
         const spellbooks = Object.values(sourceDag.dndData.spellbooksByClass ?? {});
-        const governingAbility = spellbooks[0]?.governingAbility ?? 'wis';
+        const firstBook = spellbooks[0];
+        const governingAbility = firstBook?.saveDcAbility ?? firstBook?.governingAbility ?? 'wis';
         casterAbMod = sourceDag.dagResult.effectiveAbilityModifiers[governingAbility] ?? casterAbMod;
         const auraEffectTags = projectSpellEffectTags(spell);
         const sourceMods = sourceDag.statModifiers ?? sourceDag.dndData.statModifiers ?? [];

@@ -1,0 +1,434 @@
+{
+  "warblade": {
+    "id": "warblade",
+    "name": "Warblade",
+    "sourceOrigin": "non_srd",
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 12,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "climb",
+      "concentration",
+      "craft",
+      "diplomacy",
+      "intimidate",
+      "jump",
+      "knowledge_history",
+      "knowledge_local",
+      "martial_lore",
+      "swim",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "proficiencies": {
+      "weapons": [
+        "simple",
+        "martial"
+      ],
+      "armor": [
+        "light",
+        "medium"
+      ],
+      "shields": [
+        "shields"
+      ]
+    },
+    "initiatorProfile": {
+      "deckId": "warblade_maneuvers",
+      "disciplines": [
+        "diamond_mind",
+        "iron_heart",
+        "stone_dragon",
+        "tiger_claw",
+        "white_raven"
+      ],
+      "refreshPolicy": "action_recovery",
+      "fullInitiatorProgression": true,
+      "maneuversKnownByLevel": {
+        "1": 3,
+        "2": 4,
+        "3": 5,
+        "4": 5,
+        "5": 6,
+        "6": 6,
+        "7": 7,
+        "8": 7,
+        "9": 8,
+        "10": 8,
+        "11": 9,
+        "12": 9,
+        "13": 10,
+        "14": 10,
+        "15": 11,
+        "16": 11,
+        "17": 12,
+        "18": 12,
+        "19": 13,
+        "20": 13
+      },
+      "maneuversReadiedByLevel": {
+        "1": 3,
+        "2": 3,
+        "3": 3,
+        "4": 4,
+        "5": 4,
+        "6": 4,
+        "7": 4,
+        "8": 4,
+        "9": 4,
+        "10": 5,
+        "11": 5,
+        "12": 5,
+        "13": 5,
+        "14": 5,
+        "15": 6,
+        "16": 6,
+        "17": 6,
+        "18": 6,
+        "19": 6,
+        "20": 7
+      },
+      "stancesKnownByLevel": {
+        "1": 1,
+        "2": 1,
+        "3": 1,
+        "4": 2,
+        "5": 2,
+        "6": 2,
+        "7": 2,
+        "8": 2,
+        "9": 2,
+        "10": 3,
+        "11": 3,
+        "12": 3,
+        "13": 3,
+        "14": 3,
+        "15": 3,
+        "16": 4,
+        "17": 4,
+        "18": 4,
+        "19": 4,
+        "20": 4
+      },
+      "swapManeuverAtLevels": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16,
+        18,
+        20
+      ]
+    },
+    "featureDetails": {
+      "battle_clarity": {
+        "id": "battle_clarity",
+        "name": "Battle Clarity (Reflex Saves)",
+        "category": "ex",
+        "description": "Add Intelligence bonus (minimum +0) as an insight bonus on Reflex saves while not flat-footed.",
+        "modifiers": [
+          {
+            "id": "battle_clarity_ref",
+            "target": "ref",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "int",
+              "minZero": true
+            },
+            "type": "insight",
+            "condition": {
+              "selfTagsNone": [
+                "status:cond_flat_footed"
+              ]
+            }
+          }
+        ]
+      },
+      "weapon_aptitude": {
+        "id": "weapon_aptitude",
+        "name": "Weapon Aptitude",
+        "category": "ex",
+        "description": "Qualify for Fighter-only feats as a Fighter of your Warblade level -2.",
+        "effectiveClassLevelContribution": {
+          "targetClassId": "fighter",
+          "offset": -2,
+          "minClassLevel": 3
+        }
+      },
+      "uncanny_dodge": {
+        "id": "uncanny_dodge",
+        "name": "Uncanny Dodge",
+        "category": "ex",
+        "description": "Retain Dexterity bonus to AC when flat-footed.",
+        "grantedTags": [
+          "feature:uncanny_dodge"
+        ]
+      },
+      "battle_ardor": {
+        "id": "battle_ardor",
+        "name": "Battle Ardor",
+        "category": "ex",
+        "description": "Add Intelligence bonus on rolls to confirm critical hits."
+      },
+      "warblade_bonus_feat": {
+        "id": "warblade_bonus_feat",
+        "name": "Warblade Bonus Feat",
+        "category": "bonus_feat",
+        "description": "Select a bonus feat from the Warblade bonus feat list.",
+        "bonusFeatPool": [
+          "acrobatic",
+          "agile",
+          "athletic",
+          "blade_meditation",
+          "blind_fight",
+          "combat_reflexes",
+          "diehard",
+          "endurance",
+          "great_fortitude",
+          "improved_initiative",
+          "iron_will",
+          "ironheart_aura",
+          "lightning_reflexes",
+          "quick_draw",
+          "run",
+          "stone_power",
+          "tiger_blooded",
+          "unnerving_calm",
+          "white_raven_defense"
+        ],
+        "bonusFeatPoolIgnorePrerequisites": false
+      },
+      "improved_uncanny_dodge": {
+        "id": "improved_uncanny_dodge",
+        "name": "Improved Uncanny Dodge",
+        "category": "ex",
+        "description": "Cannot be flanked except by a rogue 4+ levels higher.",
+        "grantedTags": [
+          "feature:improved_uncanny_dodge"
+        ]
+      },
+      "battle_cunning": {
+        "id": "battle_cunning",
+        "name": "Battle Cunning",
+        "category": "ex",
+        "description": "Add Intelligence bonus to damage against flat-footed or flanked foes."
+      },
+      "battle_skill": {
+        "id": "battle_skill",
+        "name": "Battle Skill",
+        "category": "ex",
+        "description": "Add Intelligence bonus on opposed checks to bull rush, disarm, feint, overrun, sunder, or trip."
+      },
+      "battle_mastery": {
+        "id": "battle_mastery",
+        "name": "Battle Mastery",
+        "category": "ex",
+        "description": "Add Intelligence bonus on attack and damage rolls for attacks of opportunity."
+      },
+      "stance_mastery": {
+        "id": "stance_mastery",
+        "name": "Stance Mastery",
+        "category": "ex",
+        "description": "Benefit from two martial stances simultaneously."
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "battle_clarity",
+          "weapon_aptitude"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "uncanny_dodge"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "battle_ardor"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": []
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "warblade_bonus_feat"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "improved_uncanny_dodge"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "battle_cunning"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 2,
+        "features": []
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "warblade_bonus_feat"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "features": []
+      },
+      {
+        "level": 11,
+        "bab": 11,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "battle_skill"
+        ]
+      },
+      {
+        "level": 12,
+        "bab": 12,
+        "fortSave": 8,
+        "refSave": 4,
+        "willSave": 4,
+        "features": []
+      },
+      {
+        "level": 13,
+        "bab": 13,
+        "fortSave": 8,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "warblade_bonus_feat"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 14,
+        "bab": 14,
+        "fortSave": 9,
+        "refSave": 4,
+        "willSave": 4,
+        "features": []
+      },
+      {
+        "level": 15,
+        "bab": 15,
+        "fortSave": 9,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "battle_mastery"
+        ]
+      },
+      {
+        "level": 16,
+        "bab": 16,
+        "fortSave": 10,
+        "refSave": 5,
+        "willSave": 5,
+        "features": []
+      },
+      {
+        "level": 17,
+        "bab": 17,
+        "fortSave": 10,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "warblade_bonus_feat"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 18,
+        "bab": 18,
+        "fortSave": 11,
+        "refSave": 6,
+        "willSave": 6,
+        "features": []
+      },
+      {
+        "level": 19,
+        "bab": 19,
+        "fortSave": 11,
+        "refSave": 6,
+        "willSave": 6,
+        "features": []
+      },
+      {
+        "level": 20,
+        "bab": 20,
+        "fortSave": 12,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "stance_mastery"
+        ]
+      }
+    ]
+  }
+}

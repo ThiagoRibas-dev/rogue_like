@@ -5,7 +5,8 @@
     "description": "Any opponent attempting to strike or directly attack the warded creature, even with a targeted spell, must make a Will save or take no action.",
     "level": 1,
     "levelByClass": {
-      "cleric": 1
+      "cleric": 1,
+      "jesterbase": 1
     },
     "levelByDomain": {
       "protection": 1

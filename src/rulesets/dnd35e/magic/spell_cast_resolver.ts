@@ -96,7 +96,6 @@ import {
   isSpellOpposedToActorAlignmentPolicy,
   resolveActorSaveDcBonusFromModifiers
 } from '../combat/invariant_scaling.ts';
-import { computeAbilityModifier } from '../abilities.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { evaluateAndSpendDnD35eXp } from '../progression/xp_expenditure.ts';
@@ -611,6 +610,8 @@ export function executeDnD35eSpellCast(
   }
 
   const govAbilityId = isSla || !book ? (castContext.slaSaveAbilityId ?? 'cha') : book.governingAbility;
+  const saveDcAbilityId =
+    isSla || !book ? (castContext.slaSaveAbilityId ?? 'cha') : (book.saveDcAbility ?? book.governingAbility);
   const govAbState = casterDag.dagResult.effectiveAbilities[govAbilityId];
   const govAbScore =
     govAbState.base === null
@@ -619,12 +620,12 @@ export function executeDnD35eSpellCast(
           0,
           govAbState.base + govAbState.inherentBonus - govAbState.damage - govAbState.drain - govAbState.tempPenalty
         );
-  const govAbMod = casterDag.dagResult.effectiveAbilityModifiers[govAbilityId];
+  const govAbMod = casterDag.dagResult.effectiveAbilityModifiers[saveDcAbilityId];
   const asfPercent =
     isSla || !book
       ? 0
       : book.castingTradition === 'arcane'
-        ? collectEquippedArcaneSpellFailure(runningState, casterId)
+        ? collectEquippedArcaneSpellFailure(runningState, casterId, casterDag.ruleOverrides)
         : 0;
 
   const isThreatened =
@@ -657,6 +658,7 @@ export function executeDnD35eSpellCast(
     isCasterDeafened: casterDag.dndData.conditions.includes('deafened'),
     castDefensively: isThreatened,
     dcBonus,
+    saveDcAbilityModifier: govAbMod,
     spellPenetrationBonus
   });
 
@@ -834,7 +836,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       resolveTypedModifiers(dcModsForImbue, { selfTags: casterDag.selfTags, effectTags: imbueTags }) +
       resolveActorSaveDcBonusFromModifiers(casterDag.dndData, sysContent, casterDag.selfTags, undefined, imbueTags) +
       (params.sanctumLevelDelta ?? 0);
-    const saveDc = 10 + spell.level + computeAbilityModifier(govAbScore) + imbueDcBonus;
+    const saveDc = 10 + spell.level + govAbMod + imbueDcBonus;
     const weaponId = params.targetItemEntityId ?? findPrimaryMeleeWeaponEntityId(runningState, casterId);
     const latestCasterDnd = getDnD35EntityData(runningState, casterId);
     runningState = setDnD35EntityData(runningState, casterId, {
@@ -978,6 +980,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       saveResultByUnitId: {},
       sysContent,
       dcBonus: placementDcBonus,
+      casterStatModifiers: casterDag.statModifiers,
+      casterSelfTags: casterDag.selfTags,
       ...(params.metaDamageMultiplier !== undefined ? { damageMultiplier: params.metaDamageMultiplier } : {}),
       ...(effAlignmentProfile !== undefined ? { alignmentDamageProfile: effAlignmentProfile } : {}),
       ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
@@ -1013,6 +1017,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
       saveResultByUnitId: {},
       sysContent,
       dcBonus: casterSelfDcBonus,
+      casterStatModifiers: casterDag.statModifiers,
+      casterSelfTags: casterDag.selfTags,
       ...(params.metaDamageMultiplier !== undefined ? { damageMultiplier: params.metaDamageMultiplier } : {}),
       ...(effAlignmentProfile !== undefined ? { alignmentDamageProfile: effAlignmentProfile } : {}),
       ...(params.subTarget !== undefined ? { subTarget: params.subTarget } : {})
@@ -1168,12 +1174,7 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         targetEffectTags
       );
       const effectiveSaveDC =
-        10 +
-        spell.level +
-        computeAbilityModifier(govAbScore) +
-        targetDcBonus +
-        nonlethalFeatDcBonus +
-        (params.sanctumLevelDelta ?? 0);
+        10 + spell.level + govAbMod + targetDcBonus + nonlethalFeatDcBonus + (params.sanctumLevelDelta ?? 0);
 
       const rollSaveWithOptionalReroll = (
         saveType: 'fort' | 'ref' | 'will',
@@ -1255,6 +1256,8 @@ function resolveSpellDeliveryAfterCounterspell(params: {
         saveResultByUnitId,
         sysContent,
         dcBonus: targetDcBonus + nonlethalFeatDcBonus + (params.sanctumLevelDelta ?? 0),
+        casterStatModifiers: casterDag.statModifiers,
+        casterSelfTags: casterDag.selfTags,
         ...(meta.damageConversion !== undefined ? { damageConversion: meta.damageConversion } : {}),
         ...(effAlignmentProfile !== undefined ? { alignmentDamageProfile: effAlignmentProfile } : {}),
         ...(params.metaDamageMultiplier !== undefined ? { damageMultiplier: params.metaDamageMultiplier } : {}),
@@ -1365,8 +1368,9 @@ export function processPendingSpellEchoesOnTurnStart(state: GameState, casterId:
       : { x: echo.targetPos.x, y: echo.targetPos.y, z: echo.targetPos.z ?? casterPos.z ?? 0 };
 
     const meta = summarizeMetamagic(echo.metamagicFeatIds, sysContent);
-    const govAb =
-      (echo.classId ? casterDag.dndData.spellbooksByClass?.[echo.classId]?.governingAbility : undefined) ?? 'wis';
+    const echoBook = echo.classId ? casterDag.dndData.spellbooksByClass?.[echo.classId] : undefined;
+    const govAb = echoBook?.governingAbility ?? 'wis';
+    const saveDcAb = echoBook?.saveDcAbility ?? govAb;
     const govAbState = casterDag.dagResult.effectiveAbilities[govAb];
     const govAbScore =
       govAbState.base === null
@@ -1375,7 +1379,7 @@ export function processPendingSpellEchoesOnTurnStart(state: GameState, casterId:
             0,
             govAbState.base + govAbState.inherentBonus - govAbState.damage - govAbState.drain - govAbState.tempPenalty
           );
-    const govAbMod = casterDag.dagResult.effectiveAbilityModifiers[govAb];
+    const govAbMod = casterDag.dagResult.effectiveAbilityModifiers[saveDcAb];
     const concMod =
       casterDag.resolvedSkills['concentration']?.totalModifier ??
       (casterDag.dndData.skillRanks['concentration'] ?? 0) + casterDag.dagResult.effectiveAbilityModifiers.con;

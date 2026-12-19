@@ -1,0 +1,19 @@
+{
+  "wolf_fang_strike": {
+    "id": "wolf_fang_strike",
+    "name": "Wolf Fang Strike",
+    "sourceOrigin": "non_srd",
+    "discipline": "tiger_claw",
+    "level": 1,
+    "maneuverType": "strike",
+    "classification": "ex",
+    "actionCost": "standard",
+    "range": "melee_attack",
+    "description": "Strike simultaneously with two wielded weapons at a -2 penalty each as a single standard action (Tome of Battle p. 90).",
+    "strikeProfile": {
+      "extraDamageDice": "1d6",
+      "bypassesAllDrAndHardness": false,
+      "allowStructuralTarget": false
+    }
+  }
+}

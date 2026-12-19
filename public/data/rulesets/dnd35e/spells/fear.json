@@ -7,7 +7,8 @@
     "levelByClass": {
       "wizard": 4,
       "sorcerer": 4,
-      "bard": 3
+      "bard": 3,
+      "jesterbase": 4
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

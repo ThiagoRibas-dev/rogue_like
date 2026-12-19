@@ -7,7 +7,8 @@
     "levelByClass": {
       "wizard": 9,
       "sorcerer": 9,
-      "druid": 9
+      "druid": 9,
+      "beguiler": 9
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

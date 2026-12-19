@@ -1,0 +1,101 @@
+{
+  "jungle_gnome": {
+    "id": "jungle_gnome",
+    "name": "Jungle Gnome",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "gnome"
+    ],
+    "size": "small",
+    "baseLandSpeedFt": 20,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 0,
+      "con": 2,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "lowLightVision": true,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "bard",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {
+      "fort": 2,
+      "ref": 2,
+      "will": 2
+    },
+    "conditionalModifiers": [
+      {
+        "id": "attack_vs_kobolds_goblinoids",
+        "target": "attack",
+        "value": 1,
+        "type": "racial",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:reptilian",
+            "kobold",
+            "subtype:goblinoid",
+            "goblinoid"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [
+      {
+        "bundleId": "jungle_gnome_river",
+        "name": "River Trader",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Climb, Swim, and Use Rope checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "jng_gn_climb",
+            "target": "skill:climb",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "jng_gn_swim",
+            "target": "skill:swim",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "jng_gn_rope",
+            "target": "skill:use_rope",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [
+      "gnome_hooked_hammer"
+    ],
+    "automaticLanguages": [
+      "common",
+      "gnome"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd"
+  }
+}

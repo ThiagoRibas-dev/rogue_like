@@ -1,0 +1,142 @@
+{
+  "arctic_goblin": {
+    "id": "arctic_goblin",
+    "name": "Arctic Goblin",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "goblinoid"
+    ],
+    "size": "small",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 0,
+      "con": 2,
+      "int": 0,
+      "wis": 0,
+      "cha": -2
+    },
+    "defaultAbilityScores": {
+      "str": 11,
+      "dex": 13,
+      "con": 12,
+      "int": 10,
+      "wis": 9,
+      "cha": 6
+    },
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [
+      {
+        "classId": "warrior",
+        "levels": 1
+      }
+    ],
+    "levelAdjustment": 0,
+    "favoredClass": "rogue",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "cold_endurance",
+        "name": "Cold Endurance",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+4 racial bonus on Fortitude saves to resist cold weather or exposure.",
+        "grantedTags": [
+          "trait:cold_endurance"
+        ],
+        "modifiers": [
+          {
+            "id": "arctic_cold_fort",
+            "target": "fort",
+            "value": 4,
+            "type": "racial",
+            "condition": {
+              "effectTagsAny": [
+                "environment:cold"
+              ]
+            }
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "arctic_goblin_guile",
+        "name": "Scavenger Guile",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Bluff and Sleight of Hand checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "arc_gob_bluff",
+            "target": "skill:bluff",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "arc_gob_soh",
+            "target": "skill:sleight_of_hand",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "goblin"
+    ],
+    "naturalWeapons": [],
+    "defaultEquipment": [
+      {
+        "itemId": "morningstar",
+        "equipSlot": "main_hand"
+      },
+      {
+        "itemId": "leather_armor",
+        "equipSlot": "torso"
+      },
+      {
+        "itemId": "light_wooden_shield",
+        "equipSlot": "off_hand"
+      },
+      {
+        "itemId": "shortbow"
+      }
+    ],
+    "weaponDice": "1d4",
+    "weaponDamageType": "slashing",
+    "weaponCritThreatMin": 19,
+    "weaponCritMultiplier": 2,
+    "weaponBypassTags": [
+      "slashing"
+    ],
+    "armorBonus": 2,
+    "shieldBonus": 1,
+    "feats": [
+      "alertness"
+    ],
+    "skillRanks": {
+      "hide": 4,
+      "spot": 2
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 0.33,
+    "sourceOrigin": "non_srd",
+    "lowLightVision": true
+  }
+}

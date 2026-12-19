@@ -1,0 +1,119 @@
+{
+  "fire_hobgoblin": {
+    "id": "fire_hobgoblin",
+    "name": "Fire Hobgoblin",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "goblinoid"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 2,
+      "con": 2,
+      "int": 2,
+      "wis": 0,
+      "cha": -2
+    },
+    "defaultAbilityScores": {
+      "str": 13,
+      "dex": 13,
+      "con": 14,
+      "int": 10,
+      "wis": 9,
+      "cha": 8
+    },
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [
+      {
+        "classId": "warrior",
+        "levels": 1
+      }
+    ],
+    "levelAdjustment": 1,
+    "favoredClass": "fighter",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {
+      "fire": 5
+    },
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [
+      {
+        "id": "fire_atk_vs_water",
+        "target": "attack",
+        "value": 1,
+        "type": "racial",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:water"
+          ]
+        }
+      },
+      {
+        "id": "fire_save_vs_water_cold",
+        "target": "saves",
+        "value": -2,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "subtype:water",
+            "subtype:cold"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "goblin"
+    ],
+    "naturalWeapons": [],
+    "defaultEquipment": [
+      {
+        "itemId": "longsword",
+        "equipSlot": "main_hand"
+      },
+      {
+        "itemId": "studded_leather_armor",
+        "equipSlot": "torso"
+      },
+      {
+        "itemId": "light_steel_shield",
+        "equipSlot": "off_hand"
+      },
+      {
+        "itemId": "javelin"
+      }
+    ],
+    "weaponDice": "1d8",
+    "weaponDamageType": "slashing",
+    "weaponCritThreatMin": 19,
+    "weaponCritMultiplier": 2,
+    "weaponBypassTags": [
+      "slashing"
+    ],
+    "armorBonus": 3,
+    "shieldBonus": 1,
+    "feats": [
+      "alertness"
+    ],
+    "skillRanks": {
+      "spot": 2
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 0.5,
+    "sourceOrigin": "non_srd",
+    "lowLightVision": true
+  }
+}

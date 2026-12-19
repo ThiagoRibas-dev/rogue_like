@@ -1,0 +1,34 @@
+{
+  "good_karma": {
+    "id": "good_karma",
+    "name": "Good Karma",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Gain 1 luck reroll per day to redirect an attack aimed at an adjacent ally to yourself (Complete Scoundrel p. 78).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_character_level",
+      "minLevel": 3
+    },
+    "effectBundle": {
+      "bundleId": "feat_good_karma",
+      "name": "Good Karma",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat_category:luck",
+        "luck:good_karma"
+      ],
+      "resourcePool": {
+        "poolId": "good_karma_reroll",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "immediate",
+        "poolTags": [
+          "pool:luck_reroll"
+        ],
+        "label": "Good Karma"
+      }
+    }
+  }
+}

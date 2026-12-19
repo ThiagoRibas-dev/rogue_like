@@ -6,7 +6,8 @@
     "level": 6,
     "levelByClass": {
       "cleric": 6,
-      "bard": 6
+      "bard": 6,
+      "jesterbase": 6
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

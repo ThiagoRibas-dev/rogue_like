@@ -1,0 +1,45 @@
+{
+  "survivors_luck": {
+    "id": "survivors_luck",
+    "name": "Survivor's Luck",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Gain 1 luck reroll per day to reroll a saving throw (Complete Scoundrel p. 81).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_character_level",
+      "minLevel": 6
+    },
+    "effectBundle": {
+      "bundleId": "feat_survivors_luck",
+      "name": "Survivor's Luck",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat_category:luck"
+      ],
+      "resourcePool": {
+        "poolId": "survivors_luck_reroll",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "immediate",
+        "poolTags": [
+          "pool:luck_reroll"
+        ],
+        "poolAction": {
+          "kind": "roll_reroll",
+          "eligibleRollKinds": [
+            "save"
+          ],
+          "triggerCondition": {
+            "onFailureOnly": true
+          },
+          "resolutionMode": "accept_second",
+          "costPerUse": 1,
+          "actionCost": "immediate",
+          "label": "Survivor's Luck"
+        }
+      }
+    }
+  }
+}

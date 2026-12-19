@@ -5,7 +5,8 @@
     "description": "Ranged attacks against you suffer a 20% miss chance.",
     "level": 1,
     "levelByClass": {
-      "cleric": 1
+      "cleric": 1,
+      "jesterbase": 1
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

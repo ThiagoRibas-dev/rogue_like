@@ -5,7 +5,8 @@
     "description": "Whirling blades deal 1d6 force damage per caster level (max 15d6) and provide cover.",
     "level": 6,
     "levelByClass": {
-      "cleric": 6
+      "cleric": 6,
+      "warmage": 6
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

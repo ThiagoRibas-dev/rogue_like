@@ -1,0 +1,57 @@
+{
+  "midnight_dodge": {
+    "id": "midnight_dodge",
+    "name": "Midnight Dodge",
+    "sourceOrigin": "non_srd",
+    "featCategory": "incarnum",
+    "description": "Gain 1 point of essentia. Invest essentia to gain a dodge bonus to AC against one designated opponent equal to invested essentia; counts as Dodge for prerequisites (Magic of Incarnum p. 39).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "dex",
+          "minScore": 13
+        },
+        {
+          "type": "min_ability",
+          "ability": "con",
+          "minScore": 13
+        }
+      ]
+    },
+    "essentiaPoolBonus": 1,
+    "essentiaReceptacle": {
+      "receptacleId": "feat:midnight_dodge",
+      "label": "Midnight Dodge (+AC)",
+      "lockUntilRest": true,
+      "capacityBonus": 0,
+      "perPointModifiers": [
+        {
+          "id": "midnight_dodge_ac",
+          "target": "ac",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "feat:midnight_dodge",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "dodge"
+        }
+      ],
+      "perPointTags": []
+    },
+    "effectBundle": {
+      "bundleId": "feat_midnight_dodge",
+      "name": "Midnight Dodge",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "incarnum:midnight_dodge"
+      ]
+    }
+  }
+}

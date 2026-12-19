@@ -1,0 +1,33 @@
+{
+  "dire_charge": {
+    "id": "dire_charge",
+    "name": "Dire Charge",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "If you charge a foe during the first round of combat, you can make a full attack against the opponent you charge (ELH p. 54).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_character_level",
+          "minLevel": 21
+        },
+        {
+          "type": "has_feat",
+          "featId": "improved_initiative"
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_dire_charge",
+      "name": "Dire Charge",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:epic",
+        "epic:dire_charge"
+      ]
+    }
+  }
+}

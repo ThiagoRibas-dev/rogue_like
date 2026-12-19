@@ -1,0 +1,203 @@
+{
+  "jobber": {
+    "id": "jobber",
+    "name": "Jobber",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 6,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "appraise",
+      "bluff",
+      "climb",
+      "decipher_script",
+      "diplomacy",
+      "disguise",
+      "escape_artist",
+      "forgery",
+      "gather_information",
+      "hide",
+      "jump",
+      "listen",
+      "move_silently",
+      "open_lock",
+      "perform",
+      "profession",
+      "search",
+      "sense_motive",
+      "sleight_of_hand",
+      "spot",
+      "tumble",
+      "use_rope"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "halfling",
+            "aquatic_halfling",
+            "arctic_halfling",
+            "desert_halfling",
+            "jungle_halfling",
+            "water_halfling"
+          ]
+        },
+        {
+          "type": "min_bab",
+          "minBab": 3
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "appraise",
+          "minRanks": 4
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "diplomacy",
+          "minRanks": 6
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "gather_information",
+          "minRanks": 4
+        },
+        {
+          "type": "has_feat",
+          "featId": "alertness"
+        },
+        {
+          "type": "has_tag",
+          "tag": "trait:literate"
+        }
+      ]
+    },
+    "featureDetails": {
+      "favored_mark": {
+        "id": "favored_mark",
+        "name": "Favored Mark",
+        "category": "ex",
+        "description": "+2/+4/+6 bonus on social and Appraise checks against marks."
+      },
+      "friendly_smile": {
+        "id": "friendly_smile",
+        "name": "Friendly Smile",
+        "category": "ex",
+        "description": "+5 bonus on Diplomacy checks.",
+        "modifiers": [
+          {
+            "id": "friendly_smile_dip",
+            "target": "skill:diplomacy",
+            "value": 5,
+            "type": "untyped"
+          }
+        ]
+      },
+      "sneak_attack": {
+        "id": "sneak_attack",
+        "name": "Sneak Attack",
+        "category": "ex",
+        "description": "+1d6 sneak attack damage at Lv2 and Lv4.",
+        "scalingPoolContribution": {
+          "poolId": "sneak_attack_dice",
+          "multiplier": 0.5,
+          "offset": 0,
+          "minClassLevel": 2
+        },
+        "grantedTags": [
+          "trait:special_attack",
+          "special_attack:sneak_attack"
+        ]
+      },
+      "hide_in_plain_sight": {
+        "id": "hide_in_plain_sight",
+        "name": "Hide in Plain Sight",
+        "category": "ex",
+        "description": "Hide even while observed in crowds or urban terrain.",
+        "grantedTags": [
+          "feature:hide_in_plain_sight"
+        ]
+      },
+      "fast_friend": {
+        "id": "fast_friend",
+        "name": "Fast Friend",
+        "category": "ex",
+        "description": "Make Diplomacy checks rapidly to shift attitudes."
+      },
+      "detect_wealth": {
+        "id": "detect_wealth",
+        "name": "Detect Wealth",
+        "category": "ex",
+        "description": "Accurately gauge the value of items and wealth carried by marks."
+      },
+      "seal_the_deal": {
+        "id": "seal_the_deal",
+        "name": "Seal the Deal",
+        "category": "ex",
+        "description": "Secure exceptionally favorable trade terms once per encounter."
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "favored_mark",
+          "friendly_smile"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "sneak_attack"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "favored_mark",
+          "hide_in_plain_sight",
+          "fast_friend"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "sneak_attack",
+          "detect_wealth"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "favored_mark",
+          "seal_the_deal"
+        ]
+      }
+    ]
+  }
+}

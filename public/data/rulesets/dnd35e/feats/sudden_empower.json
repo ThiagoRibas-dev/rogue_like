@@ -1,0 +1,28 @@
+{
+  "sudden_empower": {
+    "id": "sudden_empower",
+    "name": "Sudden Empower",
+    "sourceOrigin": "non_srd",
+    "featCategory": "metamagic",
+    "description": "Once per day, apply Empower Spell to a spell without increasing its spell slot level or casting time (Complete Arcane p. 83).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_feat_count",
+      "featCategory": "metamagic",
+      "minCount": 1
+    },
+    "effectBundle": {
+      "bundleId": "feat_sudden_empower",
+      "name": "Sudden Empower",
+      "category": "feat",
+      "usageMode": "activated",
+      "resourcePool": {
+        "poolId": "sudden_empower_uses",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "free",
+        "label": "Sudden Empower"
+      }
+    }
+  }
+}

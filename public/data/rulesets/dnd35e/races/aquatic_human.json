@@ -1,0 +1,74 @@
+{
+  "aquatic_human": {
+    "id": "aquatic_human",
+    "name": "Aquatic Human",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "human",
+      "aquatic"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 0,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": true,
+    "extraSkillPointsFirstLevel": 4,
+    "extraSkillPointsPerLevel": 1,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "aquatic_swim",
+        "name": "Natural Swimmer",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+8 racial bonus on Swim checks; can always take 10 on Swim.",
+        "grantedTags": [
+          "trait:natural_swimmer"
+        ],
+        "modifiers": [
+          {
+            "id": "aquatic_swim_bonus",
+            "target": "skill:swim",
+            "value": 8,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "aquan"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd",
+    "movementModes": {
+      "land": 30,
+      "swim": 30
+    },
+    "lowLightVision": true
+  }
+}

@@ -7,7 +7,8 @@
     "level": 4,
     "levelByClass": {
       "sorcerer": 4,
-      "wizard": 4
+      "wizard": 4,
+      "warmage": 4
     },
     "levelByDomain": {},
     "levelByAccessTag": {

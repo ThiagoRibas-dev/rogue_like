@@ -1,0 +1,75 @@
+{
+  "jungle_elf": {
+    "id": "jungle_elf",
+    "name": "Jungle Elf",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "elf"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 2,
+      "con": -2,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "lowLightVision": true,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "wizard",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {
+      "will": 2
+    },
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "jungle_elf_lore",
+        "name": "Forgotten Lore",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Knowledge (history) checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "jng_elf_hist",
+            "target": "skill:knowledge_history",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [
+      "handaxe",
+      "rapier",
+      "short_sword",
+      "shortbow"
+    ],
+    "automaticLanguages": [
+      "common",
+      "elven"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd"
+  }
+}

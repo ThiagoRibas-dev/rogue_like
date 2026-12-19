@@ -39,7 +39,10 @@ export type PrerequisiteNode =
     }
   | {
       readonly type: 'min_feat_count';
-      readonly pool: 'metamagic_or_item_creation';
+      readonly pool?: 'metamagic_or_item_creation' | undefined;
+      readonly featCategory?: string | undefined;
+      readonly featTag?: string | undefined;
+      readonly distinctTargetsForFeatId?: string | undefined;
       readonly minCount: number;
     }
   | { readonly type: 'has_tag'; readonly tag: string }
@@ -71,6 +74,7 @@ export type PrerequisiteNode =
       readonly castingMode?: 'prepared' | 'spontaneous' | 'any' | undefined;
       readonly school?: DnD35SpellSchool | undefined;
       readonly minSchoolSpellCount?: number | undefined;
+      readonly minDistinctSchools?: number | undefined;
     }
   | {
       readonly type: 'race_in';
@@ -103,6 +107,11 @@ export type PrerequisiteNode =
       readonly type: 'min_affiliation';
       readonly affiliationId: string;
       readonly minScore: number;
+    }
+  | {
+      readonly type: 'min_scaling_pool';
+      readonly poolId: string;
+      readonly minValue: number;
     };
 
 /** Snapshot of an entity's stats used to evaluate a `PrerequisiteNode` AST. */
@@ -151,4 +160,7 @@ export interface PrerequisiteEvalContext {
   readonly affiliations?: Readonly<Record<string, number>> | undefined;
   readonly ageCategoryId?: string | undefined;
   readonly ageCategoryRank?: number | undefined;
+  readonly featCountByCategory?: Readonly<Record<string, number>> | undefined;
+  readonly featCountByTag?: Readonly<Record<string, number>> | undefined;
+  readonly scalingPools?: Readonly<Record<string, number>> | undefined;
 }

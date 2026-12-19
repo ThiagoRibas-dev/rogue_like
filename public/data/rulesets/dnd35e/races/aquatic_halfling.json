@@ -1,0 +1,93 @@
+{
+  "aquatic_halfling": {
+    "id": "aquatic_halfling",
+    "name": "Aquatic Halfling",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "halfling",
+      "aquatic"
+    ],
+    "size": "small",
+    "baseLandSpeedFt": 20,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 2,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "rogue",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {
+      "fort": 1,
+      "ref": 1,
+      "will": 1
+    },
+    "conditionalModifiers": [
+      {
+        "id": "attack_thrown_weapons",
+        "target": "attack",
+        "value": 1,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "thrown",
+            "sling"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [
+      {
+        "bundleId": "aquatic_swim",
+        "name": "Natural Swimmer",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+8 racial bonus on Swim checks; can always take 10 on Swim.",
+        "grantedTags": [
+          "trait:natural_swimmer"
+        ],
+        "modifiers": [
+          {
+            "id": "aquatic_swim_bonus",
+            "target": "skill:swim",
+            "value": 8,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "halfling",
+      "aquan"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd",
+    "movementModes": {
+      "land": 20,
+      "swim": 20
+    },
+    "lowLightVision": true
+  }
+}

@@ -5,7 +5,8 @@
     "description": "Concentration for up to 4 rounds creates a destructive vortex collapsing one creature per round (Fort save negates).",
     "level": 9,
     "levelByClass": {
-      "cleric": 9
+      "cleric": 9,
+      "warmage": 9
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

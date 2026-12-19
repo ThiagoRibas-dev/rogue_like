@@ -1,0 +1,295 @@
+{
+  "urbansavant": {
+    "id": "urbansavant",
+    "name": "Urban Savant",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "bluff",
+      "climb",
+      "concentration",
+      "decipher_script",
+      "diplomacy",
+      "gather_information",
+      "hide",
+      "knowledge_arcana",
+      "knowledge_architecture",
+      "knowledge_dungeoneering",
+      "knowledge_geography",
+      "knowledge_history",
+      "knowledge_local",
+      "knowledge_nature",
+      "knowledge_nobility",
+      "knowledge_planes",
+      "knowledge_psionics",
+      "knowledge_religion",
+      "listen",
+      "move_silently",
+      "profession",
+      "search",
+      "sense_motive",
+      "speak_language",
+      "spellcraft",
+      "spot",
+      "tumble",
+      "use_magic_device"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "has_feat",
+          "featId": "favored"
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "has_tag",
+              "tag": "feature:bardic_knowledge"
+            },
+            {
+              "type": "min_skill_ranks",
+              "skillId": "knowledge_history",
+              "minRanks": 2
+            }
+          ]
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "and",
+              "children": [
+                {
+                  "type": "min_skill_ranks",
+                  "skillId": "knowledge_dungeoneering",
+                  "minRanks": 8
+                },
+                {
+                  "type": "min_skill_ranks",
+                  "skillId": "knowledge_local",
+                  "minRanks": 2
+                },
+                {
+                  "type": "min_skill_ranks",
+                  "skillId": "knowledge_nature",
+                  "minRanks": 2
+                }
+              ]
+            },
+            {
+              "type": "and",
+              "children": [
+                {
+                  "type": "min_skill_ranks",
+                  "skillId": "knowledge_local",
+                  "minRanks": 8
+                },
+                {
+                  "type": "min_skill_ranks",
+                  "skillId": "knowledge_dungeoneering",
+                  "minRanks": 2
+                },
+                {
+                  "type": "min_skill_ranks",
+                  "skillId": "knowledge_nature",
+                  "minRanks": 2
+                }
+              ]
+            },
+            {
+              "type": "and",
+              "children": [
+                {
+                  "type": "min_skill_ranks",
+                  "skillId": "knowledge_nature",
+                  "minRanks": 8
+                },
+                {
+                  "type": "min_skill_ranks",
+                  "skillId": "knowledge_dungeoneering",
+                  "minRanks": 2
+                },
+                {
+                  "type": "min_skill_ranks",
+                  "skillId": "knowledge_local",
+                  "minRanks": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "featureDetails": {
+      "armored_mage_light": {
+        "id": "armored_mage_light",
+        "name": "Armored Mage (Light)",
+        "category": "ex",
+        "description": "Ignore arcane spell failure from light armor.",
+        "ruleOverrides": [
+          {
+            "id": "urbansavant_ignore_asf_light",
+            "ruleKey": "ignore_asf_light_armor",
+            "value": true,
+            "priority": 10
+          }
+        ]
+      },
+      "urban_savvy": {
+        "id": "urban_savvy",
+        "name": "Urban Savvy",
+        "category": "ex",
+        "description": "Analyze foes with Knowledge checks to uncover strengths, weaknesses, and bonus damage."
+      },
+      "urban_empathy": {
+        "id": "urban_empathy",
+        "name": "Urban Empathy",
+        "category": "ex",
+        "description": "Calm and sway city-dwelling crowds and creatures."
+      },
+      "continuing_education": {
+        "id": "continuing_education",
+        "name": "Continuing Education",
+        "category": "ex",
+        "description": "+1/+2/+3 bonus on Knowledge checks (Lv2/6/10)."
+      },
+      "eyes_of_the_city": {
+        "id": "eyes_of_the_city",
+        "name": "Eyes of the City",
+        "category": "ex",
+        "description": "Gain low-light vision in urban environments.",
+        "grantedTags": [
+          "sense:low_light_vision"
+        ]
+      },
+      "pierce_deception": {
+        "id": "pierce_deception",
+        "name": "Pierce Deception",
+        "category": "ex",
+        "description": "Automatically spot illusions and disguises after brief study."
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "armored_mage_light",
+          "urban_savvy"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "urban_empathy",
+          "continuing_education"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 3,
+        "bab": 1,
+        "fortSave": 1,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "urban_savvy"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 4,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "eyes_of_the_city"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 5,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "urban_savvy"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 6,
+        "bab": 3,
+        "fortSave": 2,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "continuing_education"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 7,
+        "bab": 3,
+        "fortSave": 2,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "urban_savvy"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 8,
+        "bab": 4,
+        "fortSave": 2,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "pierce_deception"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 9,
+        "bab": 4,
+        "fortSave": 3,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "urban_savvy"
+        ],
+        "advancesSpellcasting": "arcane"
+      },
+      {
+        "level": 10,
+        "bab": 5,
+        "fortSave": 3,
+        "refSave": 7,
+        "willSave": 7,
+        "features": [
+          "continuing_education"
+        ]
+      }
+    ]
+  }
+}

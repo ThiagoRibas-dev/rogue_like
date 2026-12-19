@@ -6,7 +6,8 @@
     "level": 8,
     "levelByClass": {
       "cleric": 8,
-      "druid": 8
+      "druid": 8,
+      "warmage": 7
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

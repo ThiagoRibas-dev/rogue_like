@@ -12,9 +12,10 @@ import type { EntityId, GameState } from '../../../types/game-state.types.ts';
 import { resolveAttackRoll, type AttackResolutionResult } from '../combat/attack_roll.ts';
 import { consumeOneChargeOrDestroyActorItem } from '../combat/floor_hazard_resolver.ts';
 import { consumeArmedDeclaredRollBonus, tryExecuteDeclarativeRollReroll } from '../combat/roll_intervention.ts';
-import { DND35E_COMBAT_EFFECT_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_COMBAT_EFFECT_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
+import { evaluateDiceExpression } from '../math/dice.ts';
 import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
-import { aggregateProgressionChassis } from '../progression.ts';
+import { aggregateProgressionChassis, getIterativeBabSequence } from '../progression.ts';
 import { getDnD35EntityData, getDnD35ItemDefinition } from '../srd_registry.ts';
 import { evaluateDnD35eEntityDAG } from './dnd35e_dag_adapter.ts';
 import { processDnD35eDamage } from './dnd35e_damage_processor.ts';
@@ -54,7 +55,18 @@ export interface DnD35eRangedAttackResult {
   readonly rerolledMiss: boolean;
   readonly shotsFired: number;
   readonly hitsCount: number;
+  readonly rangedPrecisionDiceUsed?: number | undefined;
   readonly reason?: string | undefined;
+}
+
+/**
+ * Returns `true` if making a ranged weapon attack provokes Attacks of Opportunity
+ * (`false` when actor possesses `no_provoke_ranged_aoo`, e.g. Order of the Bow Initiate Close Combat Shot).
+ */
+export function doesRangedAttackProvokeAoo(state: GameState, actorId: EntityId): boolean {
+  const evalRes = evaluateDnD35eEntityDAG(state, actorId);
+  if (!evalRes) return true;
+  return !(evalRes.ruleOverrides ?? []).some((r) => r.ruleKey === DND35E_RULE_KEY.NoRangedAoo && r.value === true);
 }
 
 /**
@@ -103,6 +115,7 @@ export function resolveDnD35eRangedAttack(
     readonly forcedBreakageRollPercent?: number | undefined;
     readonly isFullAttack?: boolean | undefined;
     readonly forceSingleShot?: boolean | undefined;
+    readonly isRangedPrecisionShot?: boolean | undefined;
   }
 ): DnD35eRangedAttackResult {
   const makeAbortResult = (
@@ -203,7 +216,10 @@ export function resolveDnD35eRangedAttack(
   const rangePenalty = incrementsBeyondFirst * RANGE_INCREMENT_PENALTY_STEP;
   const firingIntoMeleePenalty =
     options.targetEngagedInMelee === true && !hasPreciseShot ? FIRING_INTO_MELEE_PENALTY : 0;
-  const effectiveCoverAcBonus = deniesCover ? 0 : Math.max(0, options.coverAcBonus ?? 0);
+  const halvesCover =
+    !deniesCover && rules.some((r) => r.ruleKey === DND35E_RULE_KEY.HalveCoverAcBonus && r.value === true);
+  const rawCoverBonus = Math.max(0, options.coverAcBonus ?? 0);
+  const effectiveCoverAcBonus = deniesCover ? 0 : halvesCover ? Math.floor(rawCoverBonus / 2) : rawCoverBonus;
   const effectiveConcealmentPercent =
     hasImprovedPreciseShot && options.isTotalConcealment !== true
       ? 0
@@ -226,9 +242,26 @@ export function resolveDnD35eRangedAttack(
     }
   }
 
+  const maxPrecisionRangeFt = rules.reduce((acc, r) => {
+    if (r.ruleKey === DND35E_RULE_KEY.RangedPrecisionRangeFt && typeof r.value === 'number') {
+      return Math.max(acc, r.value);
+    }
+    return acc;
+  }, POINT_BLANK_RANGE_MAX_FT);
+  const rangedPrecisionActive =
+    options.isRangedPrecisionShot === true &&
+    options.isFullAttack !== true &&
+    options.distanceFt <= maxPrecisionRangeFt;
+  const rangedPrecisionPoolDice = attackerEval.dndData.scalingPools?.['ranged_precision_dice'] ?? 0;
+  const defenderCritImmune =
+    defenderEval.selfTags.includes('immune:critical_hits') ||
+    (defenderEval.dndData.immunities ?? []).includes('critical_hits');
+  const canApplyRangedPrecision =
+    rangedPrecisionActive && rangedPrecisionPoolDice > 0 && !defenderCritImmune && effectiveConcealmentPercent === 0;
+
   const extraFullBabMods = (attackerEval.statModifiers ?? []).filter((m) => m.targetStat === 'extra_full_bab_attacks');
   const extraFullBabAttacks =
-    options.forceSingleShot === true
+    options.forceSingleShot === true || rangedPrecisionActive
       ? 0
       : Math.max(
           0,
@@ -241,8 +274,8 @@ export function resolveDnD35eRangedAttack(
   const totalBab =
     attackerEval.dagResult.effectiveBab ?? aggregateProgressionChassis(attackerEval.dndData.tracks, 0).totalBab;
   const iterativeCount =
-    options.isFullAttack === true && options.forceSingleShot !== true
-      ? Math.max(1, Math.floor(Math.max(0, totalBab - 1) / ITERATIVE_BAB_STEP) + 1)
+    options.isFullAttack === true && options.forceSingleShot !== true && !rangedPrecisionActive
+      ? getIterativeBabSequence(totalBab).length
       : 1;
   const shotPenalties: number[] = [];
   for (let i = 0; i < extraFullBabAttacks; i++) {
@@ -265,6 +298,7 @@ export function resolveDnD35eRangedAttack(
   let anyCritConfirmed = false;
   let anyRerolledMiss = false;
   let cumulativeDamage = 0;
+  let rangedPrecisionDiceUsed = 0;
   let ammoOutcome: 'destroyed_on_hit' | 'broken_on_miss' | 'recovered_on_floor' | 'none' = 'none';
   let recoveredAmmoEntityId: EntityId | undefined;
 
@@ -332,7 +366,12 @@ export function resolveDnD35eRangedAttack(
 
     shotsFired++;
     const shotHit = rollResult.hit;
-    const shotDamage = shotHit ? rollResult.totalDamage : 0;
+    let precisionBonus = 0;
+    if (shotHit && canApplyRangedPrecision && shotIdx === 0) {
+      precisionBonus = Math.max(0, evaluateDiceExpression(`${rangedPrecisionPoolDice}d8`).total);
+      rangedPrecisionDiceUsed = rangedPrecisionPoolDice;
+    }
+    const shotDamage = shotHit ? rollResult.totalDamage + precisionBonus : 0;
     if (shotHit) {
       hitsCount++;
       cumulativeDamage += shotDamage;
@@ -433,6 +472,7 @@ export function resolveDnD35eRangedAttack(
     weaponReturned,
     rerolledMiss: anyRerolledMiss,
     shotsFired,
-    hitsCount
+    hitsCount,
+    ...(rangedPrecisionDiceUsed > 0 ? { rangedPrecisionDiceUsed } : {})
   };
 }

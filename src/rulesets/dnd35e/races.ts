@@ -392,7 +392,8 @@ export function applyRaceToActorChassis(
       : [])
   ];
 
-  const racialBonusFeats = race.defaultClassLevels && race.defaultClassLevels.length > 0 ? [] : (race.feats ?? []);
+  const legacyClasslessFeats = race.defaultClassLevels && race.defaultClassLevels.length > 0 ? [] : (race.feats ?? []);
+  const racialBonusFeats = [...legacyClasslessFeats, ...(race.racialBonusFeats ?? [])];
   const feats = Array.from(new Set([...(base.feats ?? []), ...racialBonusFeats, ...(tierSnap?.unlockedFeats ?? [])]));
   const finalStatModifiers = [...statModifiers, ...(tierSnap?.unlockedModifiers ?? [])];
 

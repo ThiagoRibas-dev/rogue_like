@@ -1,0 +1,144 @@
+{
+  "aquatic_goblin": {
+    "id": "aquatic_goblin",
+    "name": "Aquatic Goblin",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "goblinoid",
+      "aquatic"
+    ],
+    "size": "small",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 0,
+      "con": 2,
+      "int": 0,
+      "wis": 0,
+      "cha": -2
+    },
+    "defaultAbilityScores": {
+      "str": 11,
+      "dex": 13,
+      "con": 12,
+      "int": 10,
+      "wis": 9,
+      "cha": 6
+    },
+    "darkvisionFt": 60,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [
+      {
+        "classId": "warrior",
+        "levels": 1
+      }
+    ],
+    "levelAdjustment": 0,
+    "favoredClass": "rogue",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "aquatic_swim",
+        "name": "Natural Swimmer",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+8 racial bonus on Swim checks; can always take 10 on Swim.",
+        "grantedTags": [
+          "trait:natural_swimmer"
+        ],
+        "modifiers": [
+          {
+            "id": "aquatic_swim_bonus",
+            "target": "skill:swim",
+            "value": 8,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "aquatic_goblin_thievery",
+        "name": "Thievery",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Disable Device and Sleight of Hand checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "aq_gob_dd",
+            "target": "skill:disable_device",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "aq_gob_soh",
+            "target": "skill:sleight_of_hand",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "goblin",
+      "aquan"
+    ],
+    "naturalWeapons": [],
+    "defaultEquipment": [
+      {
+        "itemId": "morningstar",
+        "equipSlot": "main_hand"
+      },
+      {
+        "itemId": "leather_armor",
+        "equipSlot": "torso"
+      },
+      {
+        "itemId": "light_wooden_shield",
+        "equipSlot": "off_hand"
+      },
+      {
+        "itemId": "shortbow"
+      }
+    ],
+    "weaponDice": "1d4",
+    "weaponDamageType": "slashing",
+    "weaponCritThreatMin": 19,
+    "weaponCritMultiplier": 2,
+    "weaponBypassTags": [
+      "slashing"
+    ],
+    "armorBonus": 2,
+    "shieldBonus": 1,
+    "feats": [
+      "alertness"
+    ],
+    "skillRanks": {
+      "hide": 4,
+      "move_silently": 2,
+      "spot": 2
+    },
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "cr": 0.33,
+    "sourceOrigin": "non_srd",
+    "movementModes": {
+      "land": 30,
+      "swim": 30
+    }
+  }
+}

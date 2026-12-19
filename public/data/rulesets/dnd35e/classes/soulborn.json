@@ -1,0 +1,418 @@
+{
+  "soulborn": {
+    "id": "soulborn",
+    "name": "Soulborn",
+    "sourceOrigin": "non_srd",
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "allowedAlignments": [
+      "LG",
+      "CG",
+      "LE",
+      "CE"
+    ],
+    "classSkills": [
+      "climb",
+      "concentration",
+      "craft",
+      "handle_animal",
+      "heal",
+      "jump",
+      "knowledge_arcana",
+      "knowledge_planes",
+      "profession",
+      "ride",
+      "spellcraft",
+      "swim"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "proficiencies": {
+      "weapons": [
+        "simple",
+        "martial"
+      ],
+      "armor": [
+        "light",
+        "medium",
+        "heavy"
+      ],
+      "shields": [
+        "shields"
+      ]
+    },
+    "meldshaperProfile": {
+      "meldshaperListId": "soulborn",
+      "governingAbility": "con",
+      "soulmeldsByClassLevel": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 2,
+        "9": 2,
+        "10": 2,
+        "11": 2,
+        "12": 3,
+        "13": 3,
+        "14": 3,
+        "15": 3,
+        "16": 4,
+        "17": 4,
+        "18": 4,
+        "19": 4,
+        "20": 5
+      },
+      "essentiaByClassLevel": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0,
+        "6": 1,
+        "7": 1,
+        "8": 2,
+        "9": 2,
+        "10": 3,
+        "11": 3,
+        "12": 4,
+        "13": 4,
+        "14": 5,
+        "15": 5,
+        "16": 6,
+        "17": 7,
+        "18": 8,
+        "19": 9,
+        "20": 10
+      },
+      "chakraBindsByClassLevel": {
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0,
+        "6": 0,
+        "7": 0,
+        "8": 1,
+        "9": 1,
+        "10": 1,
+        "11": 1,
+        "12": 1,
+        "13": 1,
+        "14": 2,
+        "15": 2,
+        "16": 2,
+        "17": 2,
+        "18": 3,
+        "19": 3,
+        "20": 3
+      },
+      "unlockedChakrasByClassLevel": {
+        "8": [
+          "crown",
+          "feet",
+          "hands"
+        ],
+        "14": [
+          "arms",
+          "brow",
+          "shoulders"
+        ],
+        "18": [
+          "throat",
+          "waist"
+        ]
+      }
+    },
+    "featureDetails": {
+      "aura_alignment": {
+        "id": "aura_alignment",
+        "name": "Aura",
+        "category": "ex",
+        "description": "Strong aura corresponding to your extreme alignment."
+      },
+      "smite_opposition": {
+        "id": "smite_opposition",
+        "name": "Smite Opposition",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Smite creatures whose alignment opposes at least one component of yours.",
+        "resourcePool": {
+          "poolId": "smite_opposition",
+          "maxBase": 1,
+          "maxByClassLevel": {
+            "1": 1,
+            "2": 1,
+            "3": 1,
+            "4": 1,
+            "5": 2,
+            "6": 2,
+            "7": 2,
+            "8": 2,
+            "9": 2,
+            "10": 3,
+            "11": 3,
+            "12": 3,
+            "13": 3,
+            "14": 3,
+            "15": 4,
+            "16": 4,
+            "17": 4,
+            "18": 4,
+            "19": 4,
+            "20": 5
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "free"
+        }
+      },
+      "incarnum_defense": {
+        "id": "incarnum_defense",
+        "name": "Incarnum Defense",
+        "category": "su",
+        "description": "Gain an alignment-keyed immunity (fear for LG, paralysis for CG, exhaustion for LE, ability penalties for CE)."
+      },
+      "bonus_incarnum_feat": {
+        "id": "bonus_incarnum_feat",
+        "name": "Bonus Incarnum Feat",
+        "category": "bonus_feat",
+        "description": "Select any incarnum feat whose prerequisites you meet.",
+        "bonusFeatAllowedCategories": [
+          "incarnum"
+        ],
+        "bonusFeatPoolIgnorePrerequisites": false
+      },
+      "share_incarnum_defense": {
+        "id": "share_incarnum_defense",
+        "name": "Share Incarnum Defense",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Share your Incarnum Defense immunity with adjacent allies.",
+        "resourcePool": {
+          "poolId": "share_incarnum_defense",
+          "maxBase": 1,
+          "maxByClassLevel": {
+            "9": 1,
+            "10": 1,
+            "11": 1,
+            "12": 1,
+            "13": 2,
+            "14": 2,
+            "15": 2,
+            "16": 2,
+            "17": 3,
+            "18": 3,
+            "19": 3,
+            "20": 3
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard"
+        }
+      },
+      "timeless_body": {
+        "id": "timeless_body",
+        "name": "Timeless Body",
+        "category": "ex",
+        "description": "No longer suffer ability penalties for aging."
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "aura_alignment",
+          "smite_opposition"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "incarnum_defense"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "bonus_incarnum_feat"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": []
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "smite_opposition"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": []
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "bonus_incarnum_feat"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 2,
+        "features": []
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "share_incarnum_defense"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "smite_opposition"
+        ]
+      },
+      {
+        "level": 11,
+        "bab": 11,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "bonus_incarnum_feat"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 12,
+        "bab": 12,
+        "fortSave": 8,
+        "refSave": 4,
+        "willSave": 4,
+        "features": []
+      },
+      {
+        "level": 13,
+        "bab": 13,
+        "fortSave": 8,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "share_incarnum_defense"
+        ]
+      },
+      {
+        "level": 14,
+        "bab": 14,
+        "fortSave": 9,
+        "refSave": 4,
+        "willSave": 4,
+        "features": []
+      },
+      {
+        "level": 15,
+        "bab": 15,
+        "fortSave": 9,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "smite_opposition"
+        ]
+      },
+      {
+        "level": 16,
+        "bab": 16,
+        "fortSave": 10,
+        "refSave": 5,
+        "willSave": 5,
+        "features": []
+      },
+      {
+        "level": 17,
+        "bab": 17,
+        "fortSave": 10,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "share_incarnum_defense"
+        ]
+      },
+      {
+        "level": 18,
+        "bab": 18,
+        "fortSave": 11,
+        "refSave": 6,
+        "willSave": 6,
+        "features": []
+      },
+      {
+        "level": 19,
+        "bab": 19,
+        "fortSave": 11,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "timeless_body"
+        ]
+      },
+      {
+        "level": 20,
+        "bab": 20,
+        "fortSave": 12,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "smite_opposition"
+        ]
+      }
+    ]
+  }
+}

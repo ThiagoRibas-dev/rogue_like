@@ -132,6 +132,8 @@ export interface LevelUpChoice {
   readonly featManeuverClassBindings?: Readonly<Record<string, string>> | undefined;
   readonly selectedSoulmelds?: ReadonlyArray<string> | undefined;
   readonly selectedShadowMysteries?: ReadonlyArray<string> | undefined;
+  readonly sacrificedSpellSlotsByClass?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
+  readonly bonusSpellSlotsByClass?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
 }
 
 /** Live starting ECL & trait summary for a `CharacterCreationDraft`. */

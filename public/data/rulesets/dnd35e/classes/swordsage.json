@@ -1,0 +1,493 @@
+{
+  "swordsage": {
+    "id": "swordsage",
+    "name": "Swordsage",
+    "sourceOrigin": "non_srd",
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 6,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "climb",
+      "concentration",
+      "craft",
+      "heal",
+      "hide",
+      "intimidate",
+      "jump",
+      "knowledge_history",
+      "knowledge_local",
+      "knowledge_nature",
+      "knowledge_nobility",
+      "listen",
+      "martial_lore",
+      "move_silently",
+      "profession",
+      "ride",
+      "sense_motive",
+      "swim",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "proficiencies": {
+      "weapons": [
+        "simple",
+        "martial"
+      ],
+      "armor": [
+        "light"
+      ],
+      "shields": []
+    },
+    "initiatorProfile": {
+      "deckId": "swordsage_maneuvers",
+      "disciplines": [
+        "desert_wind",
+        "diamond_mind",
+        "setting_sun",
+        "shadow_hand",
+        "stone_dragon",
+        "tiger_claw"
+      ],
+      "refreshPolicy": "action_recovery",
+      "fullInitiatorProgression": true,
+      "maneuversKnownByLevel": {
+        "1": 6,
+        "2": 7,
+        "3": 8,
+        "4": 9,
+        "5": 10,
+        "6": 11,
+        "7": 12,
+        "8": 13,
+        "9": 14,
+        "10": 15,
+        "11": 16,
+        "12": 17,
+        "13": 18,
+        "14": 19,
+        "15": 20,
+        "16": 21,
+        "17": 22,
+        "18": 23,
+        "19": 24,
+        "20": 25
+      },
+      "maneuversReadiedByLevel": {
+        "1": 4,
+        "2": 4,
+        "3": 5,
+        "4": 5,
+        "5": 6,
+        "6": 6,
+        "7": 6,
+        "8": 7,
+        "9": 7,
+        "10": 8,
+        "11": 8,
+        "12": 8,
+        "13": 9,
+        "14": 9,
+        "15": 10,
+        "16": 10,
+        "17": 10,
+        "18": 11,
+        "19": 11,
+        "20": 12
+      },
+      "stancesKnownByLevel": {
+        "1": 1,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "5": 3,
+        "6": 3,
+        "7": 3,
+        "8": 3,
+        "9": 4,
+        "10": 4,
+        "11": 4,
+        "12": 4,
+        "13": 4,
+        "14": 5,
+        "15": 5,
+        "16": 5,
+        "17": 5,
+        "18": 5,
+        "19": 5,
+        "20": 6
+      },
+      "swapManeuverAtLevels": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        14,
+        16,
+        18,
+        20
+      ]
+    },
+    "featureDetails": {
+      "quick_to_act": {
+        "id": "quick_to_act",
+        "name": "Quick to Act",
+        "category": "ex",
+        "description": "+1 bonus on initiative checks (+1 per 5 levels, max +5).",
+        "modifiers": [
+          {
+            "id": "swordsage_quick_to_act",
+            "target": "initiative",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
+      },
+      "discipline_focus_weapon_focus": {
+        "id": "discipline_focus_weapon_focus",
+        "name": "Discipline Focus (Weapon Focus)",
+        "category": "ex",
+        "description": "Gain Weapon Focus with all associated weapons of one chosen discipline."
+      },
+      "swordsage_ac_bonus": {
+        "id": "swordsage_ac_bonus",
+        "name": "AC Bonus",
+        "category": "ex",
+        "description": "Add Wisdom bonus (minimum +0) to AC in light or no armor with no shield.",
+        "modifiers": [
+          {
+            "id": "swordsage_wis_ac",
+            "target": "ac",
+            "value": 0,
+            "valueFormula": {
+              "kind": "ability_modifier",
+              "ability": "wis",
+              "minZero": true
+            },
+            "type": "untyped",
+            "condition": {
+              "selfTagsAny": [
+                "armor:none",
+                "armor:light"
+              ],
+              "selfTagsAll": [
+                "shield:none"
+              ]
+            }
+          }
+        ]
+      },
+      "discipline_focus_insightful_strike": {
+        "id": "discipline_focus_insightful_strike",
+        "name": "Discipline Focus (Insightful Strike)",
+        "category": "ex",
+        "description": "Add Wisdom bonus to damage with strikes from one chosen discipline."
+      },
+      "discipline_focus_insightful_strike_2": {
+        "id": "discipline_focus_insightful_strike_2",
+        "name": "Discipline Focus (Insightful Strike II)",
+        "category": "ex",
+        "description": "Choose a second discipline for Insightful Strike."
+      },
+      "sense_magic": {
+        "id": "sense_magic",
+        "name": "Sense Magic",
+        "category": "su",
+        "description": "Identify magic items after prolonged study."
+      },
+      "discipline_focus_defensive_stance": {
+        "id": "discipline_focus_defensive_stance",
+        "name": "Discipline Focus (Defensive Stance)",
+        "category": "ex",
+        "description": "+2 bonus on saves while in a stance of your chosen discipline."
+      },
+      "discipline_focus_defensive_stance_2": {
+        "id": "discipline_focus_defensive_stance_2",
+        "name": "Discipline Focus (Defensive Stance II)",
+        "category": "ex",
+        "description": "Choose a second discipline for Defensive Stance."
+      },
+      "evasion": {
+        "id": "evasion",
+        "name": "Evasion",
+        "category": "ex",
+        "description": "Take no damage on a successful Reflex save for half damage.",
+        "grantedTags": [
+          "feature:evasion"
+        ]
+      },
+      "improved_evasion": {
+        "id": "improved_evasion",
+        "name": "Improved Evasion",
+        "category": "ex",
+        "description": "Take only half damage on a failed Reflex save for half damage.",
+        "grantedTags": [
+          "feature:improved_evasion"
+        ]
+      },
+      "dual_boost": {
+        "id": "dual_boost",
+        "name": "Dual Boost",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Initiate two boost maneuvers with a single swift action (3/day).",
+        "resourcePool": {
+          "poolId": "dual_boost",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift"
+        }
+      },
+      "quick_to_act_2": {
+        "id": "quick_to_act_2",
+        "name": "Quick to Act +2",
+        "category": "ex",
+        "description": "Initiative bonus increases to +2.",
+        "modifiers": [
+          {
+            "id": "swordsage_quick_to_act_2",
+            "target": "initiative",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
+      },
+      "quick_to_act_3": {
+        "id": "quick_to_act_3",
+        "name": "Quick to Act +3",
+        "category": "ex",
+        "description": "Initiative bonus increases to +3.",
+        "modifiers": [
+          {
+            "id": "swordsage_quick_to_act_3",
+            "target": "initiative",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
+      },
+      "quick_to_act_4": {
+        "id": "quick_to_act_4",
+        "name": "Quick to Act +4",
+        "category": "ex",
+        "description": "Initiative bonus increases to +4.",
+        "modifiers": [
+          {
+            "id": "swordsage_quick_to_act_4",
+            "target": "initiative",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
+      },
+      "quick_to_act_5": {
+        "id": "quick_to_act_5",
+        "name": "Quick to Act +5",
+        "category": "ex",
+        "description": "Initiative bonus increases to +5.",
+        "modifiers": [
+          {
+            "id": "swordsage_quick_to_act_5",
+            "target": "initiative",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "quick_to_act",
+          "discipline_focus_weapon_focus"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "swordsage_ac_bonus"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 3,
+        "willSave": 3,
+        "features": []
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "discipline_focus_insightful_strike"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "quick_to_act_2"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 4,
+        "fortSave": 2,
+        "refSave": 5,
+        "willSave": 5,
+        "features": []
+      },
+      {
+        "level": 7,
+        "bab": 5,
+        "fortSave": 2,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "sense_magic"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 6,
+        "fortSave": 2,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "discipline_focus_defensive_stance"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 6,
+        "fortSave": 3,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "evasion"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 7,
+        "fortSave": 3,
+        "refSave": 7,
+        "willSave": 7,
+        "features": [
+          "quick_to_act_3"
+        ]
+      },
+      {
+        "level": 11,
+        "bab": 8,
+        "fortSave": 3,
+        "refSave": 7,
+        "willSave": 7,
+        "features": []
+      },
+      {
+        "level": 12,
+        "bab": 9,
+        "fortSave": 4,
+        "refSave": 8,
+        "willSave": 8,
+        "features": [
+          "discipline_focus_insightful_strike_2"
+        ]
+      },
+      {
+        "level": 13,
+        "bab": 9,
+        "fortSave": 4,
+        "refSave": 8,
+        "willSave": 8,
+        "features": []
+      },
+      {
+        "level": 14,
+        "bab": 10,
+        "fortSave": 4,
+        "refSave": 9,
+        "willSave": 9,
+        "features": []
+      },
+      {
+        "level": 15,
+        "bab": 11,
+        "fortSave": 5,
+        "refSave": 9,
+        "willSave": 9,
+        "features": [
+          "quick_to_act_4"
+        ]
+      },
+      {
+        "level": 16,
+        "bab": 12,
+        "fortSave": 5,
+        "refSave": 10,
+        "willSave": 10,
+        "features": [
+          "discipline_focus_defensive_stance_2"
+        ]
+      },
+      {
+        "level": 17,
+        "bab": 12,
+        "fortSave": 5,
+        "refSave": 10,
+        "willSave": 10,
+        "features": [
+          "improved_evasion"
+        ]
+      },
+      {
+        "level": 18,
+        "bab": 13,
+        "fortSave": 6,
+        "refSave": 11,
+        "willSave": 11,
+        "features": []
+      },
+      {
+        "level": 19,
+        "bab": 14,
+        "fortSave": 6,
+        "refSave": 11,
+        "willSave": 11,
+        "features": []
+      },
+      {
+        "level": 20,
+        "bab": 15,
+        "fortSave": 6,
+        "refSave": 12,
+        "willSave": 12,
+        "features": [
+          "quick_to_act_5",
+          "dual_boost"
+        ]
+      }
+    ]
+  }
+}

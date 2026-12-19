@@ -93,10 +93,22 @@ export function validatePrerequisiteNodeReferences(
         });
       }
       return;
+    case 'min_feat_count':
+      if (
+        node.distinctTargetsForFeatId !== undefined &&
+        Object.keys(sys.feats).length > 0 &&
+        !sys.feats[node.distinctTargetsForFeatId]
+      ) {
+        errors.push({
+          path: `${basePath}.distinctTargetsForFeatId`,
+          message: `Prerequisite references unknown feat "${node.distinctTargetsForFeatId}".`,
+          severity: 'error'
+        });
+      }
+      return;
     case 'min_ability':
     case 'min_bab':
     case 'min_base_save':
-    case 'min_feat_count':
     case 'has_tag':
     case 'min_caster_level':
     case 'min_character_level':
@@ -115,6 +127,7 @@ export function validatePrerequisiteNodeReferences(
     case 'min_manifester_level':
     case 'min_spell_resistance':
     case 'min_affiliation':
+    case 'min_scaling_pool':
       return;
     default:
       return assertNever(node);

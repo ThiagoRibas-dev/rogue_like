@@ -47,7 +47,10 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
     }),
     z.object({
       type: z.literal('min_feat_count'),
-      pool: z.enum(['metamagic_or_item_creation']),
+      pool: z.enum(['metamagic_or_item_creation']).optional(),
+      featCategory: z.string().min(1).optional(),
+      featTag: z.string().min(1).optional(),
+      distinctTargetsForFeatId: z.string().min(1).optional(),
       minCount: z.number().int().positive()
     }),
     z.object({ type: z.literal('has_tag'), tag: z.string() }),
@@ -104,7 +107,8 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
       minSpellLevel: z.number().int().min(0).max(9),
       castingMode: z.enum(['prepared', 'spontaneous', 'any']).optional(),
       school: DnD35SpellSchoolSchema.optional(),
-      minSchoolSpellCount: z.number().int().positive().optional()
+      minSchoolSpellCount: z.number().int().positive().optional(),
+      minDistinctSchools: z.number().int().positive().optional()
     }),
     z.object({ type: z.literal('race_in'), allowedRaces: z.array(z.string()) }),
     z.object({ type: z.literal('min_initiator_level'), minLevel: z.number().int().positive() }),
@@ -134,6 +138,11 @@ export const PrerequisiteNodeSchema: z.ZodType<PrerequisiteNode> = z.lazy(() =>
       type: z.literal('min_affiliation'),
       affiliationId: z.string(),
       minScore: z.number().int().nonnegative()
+    }),
+    z.object({
+      type: z.literal('min_scaling_pool'),
+      poolId: z.string().min(1),
+      minValue: z.number().int().nonnegative()
     })
   ])
 );

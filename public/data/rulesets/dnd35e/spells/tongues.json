@@ -9,7 +9,8 @@
       "bard": 2,
       "cleric": 4,
       "sorcerer": 3,
-      "wizard": 3
+      "wizard": 3,
+      "jesterbase": 3
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

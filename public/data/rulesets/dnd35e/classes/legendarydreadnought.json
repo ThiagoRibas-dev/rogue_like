@@ -1,0 +1,287 @@
+{
+  "legendarydreadnought": {
+    "id": "legendarydreadnought",
+    "name": "Legendary Dreadnought",
+    "sourceOrigin": "srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 12,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "climb",
+      "craft",
+      "intimidate",
+      "jump",
+      "swim"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 23
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "intimidate",
+          "minRanks": 15
+        },
+        {
+          "type": "has_feat",
+          "featId": "combat_reflexes"
+        },
+        {
+          "type": "has_feat",
+          "featId": "great_cleave"
+        },
+        {
+          "type": "has_feat",
+          "featId": "improved_bull_rush"
+        },
+        {
+          "type": "has_feat",
+          "featId": "improved_critical"
+        }
+      ]
+    },
+    "featureDetails": {
+      "unstoppable": {
+        "id": "unstoppable",
+        "name": "Unstoppable",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "+20 bonus on Strength checks to break objects, bull rush, overrun, or grapple checks.",
+        "resourcePool": {
+          "poolId": "unstoppable",
+          "maxBase": 1,
+          "maxByClassLevel": {
+            "1": 1,
+            "2": 1,
+            "3": 1,
+            "4": 1,
+            "5": 1,
+            "6": 2,
+            "7": 2,
+            "8": 2,
+            "9": 2,
+            "10": 2
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "free"
+        }
+      },
+      "unmovable": {
+        "id": "unmovable",
+        "name": "Unmovable",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "+20 bonus to resist bull rush, trip, or grapple attempts.",
+        "resourcePool": {
+          "poolId": "unmovable",
+          "maxBase": 1,
+          "maxByClassLevel": {
+            "2": 1,
+            "3": 1,
+            "4": 1,
+            "5": 1,
+            "6": 1,
+            "7": 2,
+            "8": 2,
+            "9": 2,
+            "10": 2
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "free"
+        }
+      },
+      "shrug_off_punishment": {
+        "id": "shrug_off_punishment",
+        "name": "Shrug Off Punishment",
+        "category": "ex",
+        "description": "Gain +12 maximum hit points (taken at Lv3 and Lv8).",
+        "modifiers": [
+          {
+            "id": "shrug_off_punishment_hp",
+            "target": "max_hp",
+            "value": 12,
+            "type": "untyped"
+          }
+        ]
+      },
+      "thick_skinned": {
+        "id": "thick_skinned",
+        "name": "Thick Skinned",
+        "category": "ex",
+        "description": "Gain DR 3/- (stacks with itself at Lv4 and Lv9).",
+        "modifiers": [
+          {
+            "id": "thick_skinned_dr",
+            "target": "dr",
+            "value": 3,
+            "type": "untyped",
+            "stackWithSameTypeGroup": "thick_skinned"
+          }
+        ]
+      },
+      "legendary_dreadnought_bonus_feat": {
+        "id": "legendary_dreadnought_bonus_feat",
+        "name": "Legendary Dreadnought Bonus Feat",
+        "category": "bonus_feat",
+        "description": "Select an epic bonus feat from the Legendary Dreadnought list.",
+        "bonusFeatPool": [
+          "armor_skin",
+          "devastating_critical",
+          "dire_charge",
+          "epic_fortitude",
+          "epic_prowess",
+          "epic_toughness",
+          "epic_weapon_focus",
+          "epic_weapon_specialization",
+          "fast_healing",
+          "great_constitution",
+          "great_strength",
+          "improved_combat_reflexes",
+          "overwhelming_critical",
+          "penetrate_damage_reduction"
+        ],
+        "bonusFeatPoolIgnorePrerequisites": false
+      },
+      "shrug_off_punishment_2": {
+        "id": "shrug_off_punishment_2",
+        "name": "Shrug Off Punishment (II)",
+        "category": "ex",
+        "description": "Gain an additional +12 maximum hit points at 8th level.",
+        "modifiers": [
+          {
+            "id": "shrug_off_punishment_hp_2",
+            "target": "max_hp",
+            "value": 12,
+            "type": "untyped"
+          }
+        ]
+      },
+      "thick_skinned_2": {
+        "id": "thick_skinned_2",
+        "name": "Thick Skinned (II)",
+        "category": "ex",
+        "description": "Gain an additional DR 3/- (stacks with Thick Skinned).",
+        "modifiers": [
+          {
+            "id": "thick_skinned_dr_2",
+            "target": "dr",
+            "value": 3,
+            "type": "untyped",
+            "stackWithSameTypeGroup": "thick_skinned"
+          }
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "unstoppable"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "unmovable"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "shrug_off_punishment"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "thick_skinned"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "legendary_dreadnought_bonus_feat"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 6,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "unstoppable"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "unmovable"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "shrug_off_punishment_2"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "thick_skinned_2"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "legendary_dreadnought_bonus_feat"
+        ],
+        "bonusFeatSlot": true
+      }
+    ]
+  }
+}

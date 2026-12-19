@@ -8,7 +8,8 @@
       "cleric": 3,
       "druid": 3,
       "wizard": 4,
-      "sorcerer": 4
+      "sorcerer": 4,
+      "warmage": 4
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

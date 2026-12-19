@@ -1,0 +1,56 @@
+{
+  "better_lucky_than_good": {
+    "id": "better_lucky_than_good",
+    "name": "Better Lucky Than Good",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Gain 1 luck reroll per day; once per day you can treat a natural 1 on an attack roll as a natural 20 (Complete Scoundrel p. 75).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_character_level",
+          "minLevel": 6
+        },
+        {
+          "type": "min_feat_count",
+          "featTag": "feat_category:luck",
+          "minCount": 2
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_better_lucky_than_good",
+      "name": "Better Lucky Than Good",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat_category:luck"
+      ],
+      "resourcePool": {
+        "poolId": "better_lucky_than_good_reroll",
+        "maxBase": 1,
+        "refreshCycle": "rest_8h",
+        "actionCost": "immediate",
+        "poolTags": [
+          "pool:luck_reroll"
+        ],
+        "poolAction": {
+          "kind": "roll_reroll",
+          "eligibleRollKinds": [
+            "attack"
+          ],
+          "triggerCondition": {
+            "onFailureOnly": true,
+            "naturalRollMax": 1
+          },
+          "resolutionMode": "accept_second",
+          "costPerUse": 1,
+          "actionCost": "immediate",
+          "label": "Better Lucky Than Good"
+        }
+      }
+    }
+  }
+}

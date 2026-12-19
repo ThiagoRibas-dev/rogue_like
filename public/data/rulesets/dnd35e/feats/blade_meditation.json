@@ -1,0 +1,46 @@
+{
+  "blade_meditation": {
+    "id": "blade_meditation",
+    "name": "Blade Meditation",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Choose a martial discipline you know; gain +1 damage and +1 save DC on maneuvers of that discipline and +2 on its key skill (Tome of Battle p. 28).",
+    "isFighterBonusFeat": false,
+    "repeatable": {
+      "mode": "targeted",
+      "allowedTargets": [
+        "desert_wind",
+        "devoted_spirit",
+        "diamond_mind",
+        "iron_heart",
+        "setting_sun",
+        "shadow_hand",
+        "stone_dragon",
+        "tiger_claw",
+        "white_raven"
+      ]
+    },
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 4
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "minCount": 1
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_blade_meditation",
+      "name": "Blade Meditation",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "tob:blade_meditation:{target}"
+      ]
+    }
+  }
+}

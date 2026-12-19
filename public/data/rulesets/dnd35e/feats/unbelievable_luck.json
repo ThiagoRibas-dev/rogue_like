@@ -1,0 +1,29 @@
+{
+  "unbelievable_luck": {
+    "id": "unbelievable_luck",
+    "name": "Unbelievable Luck",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Gain 2 luck rerolls per day and a +2 luck bonus to your lowest base saving throw (Complete Scoundrel p. 81).",
+    "isFighterBonusFeat": false,
+    "effectBundle": {
+      "bundleId": "feat_unbelievable_luck",
+      "name": "Unbelievable Luck",
+      "category": "feat",
+      "usageMode": "activated",
+      "grantedTags": [
+        "feat_category:luck"
+      ],
+      "resourcePool": {
+        "poolId": "unbelievable_luck_reroll",
+        "maxBase": 2,
+        "refreshCycle": "rest_8h",
+        "actionCost": "immediate",
+        "poolTags": [
+          "pool:luck_reroll"
+        ],
+        "label": "Unbelievable Luck"
+      }
+    }
+  }
+}

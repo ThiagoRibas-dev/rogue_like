@@ -80,6 +80,25 @@ export function evaluatePrerequisiteAST(node: PrerequisiteNode, context: Prerequ
       return context.feats.some((f) => f.startsWith(`${node.featId}:`) || f.startsWith(`${node.featId}_`));
     }
     case 'min_feat_count': {
+      if (node.distinctTargetsForFeatId !== undefined) {
+        const prefixColon = `${node.distinctTargetsForFeatId}:`;
+        const prefixUnder = `${node.distinctTargetsForFeatId}_`;
+        const targets = new Set<string>();
+        for (const rawFeat of context.feats) {
+          if (rawFeat.startsWith(prefixColon)) {
+            targets.add(rawFeat.slice(prefixColon.length));
+          } else if (rawFeat.startsWith(prefixUnder)) {
+            targets.add(rawFeat.slice(prefixUnder.length));
+          }
+        }
+        return targets.size >= node.minCount;
+      }
+      if (node.featCategory !== undefined) {
+        return (context.featCountByCategory?.[node.featCategory] ?? 0) >= node.minCount;
+      }
+      if (node.featTag !== undefined) {
+        return (context.featCountByTag?.[node.featTag] ?? 0) >= node.minCount;
+      }
       if (context.metamagicOrItemCreationFeatCount !== undefined) {
         return context.metamagicOrItemCreationFeatCount >= node.minCount;
       }
@@ -135,6 +154,12 @@ export function evaluatePrerequisiteAST(node: PrerequisiteNode, context: Prerequ
           return false;
         }
       }
+      if (node.minDistinctSchools !== undefined) {
+        const schoolsMeetingLevel = Object.values(context.maxSpellLevelBySchool ?? {}).filter(
+          (maxLvl) => maxLvl !== undefined && maxLvl >= node.minSpellLevel
+        ).length;
+        if (schoolsMeetingLevel < node.minDistinctSchools) return false;
+      }
       const mode = node.castingMode ?? 'any';
       if (mode === 'spontaneous') {
         const spA = context.maxSpontaneousArcaneSpellLevel ?? -1;
@@ -183,5 +208,7 @@ export function evaluatePrerequisiteAST(node: PrerequisiteNode, context: Prerequ
       return (context.effectiveSpellResistance ?? 0) >= node.minSr;
     case 'min_affiliation':
       return (context.affiliations?.[node.affiliationId] ?? 0) >= node.minScore;
+    case 'min_scaling_pool':
+      return (context.scalingPools?.[node.poolId] ?? 0) >= node.minValue;
   }
 }

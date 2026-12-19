@@ -23,6 +23,7 @@ import {
   computeEffectiveSpellResistanceForPrereqs,
   computeMaxSlaCasterLevel,
   countActorNaturalAttacks,
+  countFeatsByCategoryAndTag,
   countMetamagicAndItemCreationFeats,
   DEFAULT_HAND_COUNT,
   MARILITH_HAND_COUNT
@@ -160,7 +161,24 @@ export function buildPostLevelUpPrerequisiteContext(
       }
     }
   }
+  for (const track of simulatedTracks) {
+    if (track.levels <= 0) continue;
+    const tDef = sysContent.classes[track.trackId];
+    if (!tDef) continue;
+    const features = collectClassFeaturesUpToLevel(tDef, track.levels, [
+      ...(dndData.selectedAcfs ?? []),
+      ...(choice.selectedAcfs ?? [])
+    ]);
+    for (const fId of features) {
+      const contrib = tDef.featureDetails[fId]?.effectiveClassLevelContribution;
+      if (!contrib || track.levels < contrib.minClassLevel) continue;
+      const computed = Math.max(0, track.levels + contrib.offset);
+      const existing = classLevels[contrib.targetClassId] ?? 0;
+      classLevels[contrib.targetClassId] = existing + computed;
+    }
+  }
   characterLevel = Math.max(1, characterLevel);
+  const featCounts = countFeatsByCategoryAndTag(deduplicatedFeats, sysContent);
 
   const profs = collectActorProficiencies(
     simulatedTracks,
@@ -234,6 +252,9 @@ export function buildPostLevelUpPrerequisiteContext(
     flySpeedFt: dndData.movementModes?.fly ?? 0,
     maxSlaCasterLevel: computeMaxSlaCasterLevel(simulatedDndForTags, characterLevel, sysContent),
     metamagicOrItemCreationFeatCount: countMetamagicAndItemCreationFeats(deduplicatedFeats, sysContent),
+    featCountByCategory: featCounts.featCountByCategory,
+    featCountByTag: featCounts.featCountByTag,
+    ...(dndData.scalingPools !== undefined ? { scalingPools: dndData.scalingPools } : {}),
     spellCountBySchool: castingMetrics.spellCountBySchool,
     maxSpellLevelBySchool: castingMetrics.maxSpellLevelBySchool,
     ...(dndData.arcaneSchool !== undefined ? { arcaneSchool: dndData.arcaneSchool } : {}),

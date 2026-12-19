@@ -5,7 +5,8 @@
     "description": "You give the subject a single command, which it obeys to the best of its ability for 1 round (approach, drop, fall, flee, halt).",
     "level": 1,
     "levelByClass": {
-      "cleric": 1
+      "cleric": 1,
+      "jesterbase": 1
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

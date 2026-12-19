@@ -219,7 +219,10 @@ export function executeArmedImmediateSpellOption(params: {
   const targetPos = targetPosComp
     ? { x: targetPosComp.x, y: targetPosComp.y, z: targetPosComp.z ?? 0 }
     : { x: 0, y: 0 };
-  const govAbMod = reactorDag.dagResult.effectiveAbilityModifiers[slotCandidate.book.governingAbility] ?? 0;
+  const govAbMod =
+    reactorDag.dagResult.effectiveAbilityModifiers[
+      slotCandidate.book.saveDcAbility ?? slotCandidate.book.governingAbility
+    ] ?? 0;
   const castId = `imm_${nextState.globalTurn}_${nextState.messages.length}_${spell.id}`;
 
   nextState = applyResolvedSpellEffectsToTarget({

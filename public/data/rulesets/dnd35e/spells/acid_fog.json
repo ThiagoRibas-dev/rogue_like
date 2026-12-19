@@ -6,7 +6,8 @@
     "level": 6,
     "levelByClass": {
       "wizard": 6,
-      "sorcerer": 6
+      "sorcerer": 6,
+      "warmage": 6
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

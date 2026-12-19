@@ -1,0 +1,96 @@
+{
+  "aquatic_half_elf": {
+    "id": "aquatic_half_elf",
+    "name": "Aquatic Half-Elf",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "elf",
+      "human",
+      "aquatic"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 0,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "lowLightVision": true,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "any",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {
+      "will": 2
+    },
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "aquatic_swim",
+        "name": "Natural Swimmer",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+8 racial bonus on Swim checks; can always take 10 on Swim.",
+        "grantedTags": [
+          "trait:natural_swimmer"
+        ],
+        "modifiers": [
+          {
+            "id": "aquatic_swim_bonus",
+            "target": "skill:swim",
+            "value": 8,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "aquatic_half_elf_survival",
+        "name": "Undersea Traveler",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Survival checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "aq_he_surv",
+            "target": "skill:survival",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "elven",
+      "aquan"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd",
+    "movementModes": {
+      "land": 30,
+      "swim": 40
+    }
+  }
+}

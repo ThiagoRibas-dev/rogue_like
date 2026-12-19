@@ -79,23 +79,34 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
     const prestigeClasses = Object.values(sys.classes).filter((c) => c.isPrestige);
 
     expect(baseClasses.map((c) => c.id).sort()).toEqual([
+      'archivist',
       'barbarian',
       'bard',
+      'beguiler',
       'binder',
       'cleric',
       'crusader',
       'druid',
+      'duskblade',
+      'favoredsoul',
       'fighter',
+      'incarnate',
+      'jesterbase',
       'monk',
+      'mystic',
       'paladin',
       'ranger',
       'rogue',
       'shadowcaster',
       'sorcerer',
+      'soulborn',
       'soulknife',
       'spellthief',
+      'swordsage',
       'totemist',
       'truenamer',
+      'warblade',
+      'warmage',
       'wizard'
     ]);
 
@@ -109,18 +120,29 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
 
     expect(prestigeClasses.map((c) => c.id).sort()).toEqual([
       'arcane_archer',
+      'archmage',
       'assassin',
       'blackguard',
       'dragon_disciple',
       'duelist',
       'dwarven_defender',
       'eldritch_knight',
+      'forestreeve',
+      'fortunesfriend',
+      'jobber',
       'knight_of_the_raven',
+      'legendarydreadnought',
       'loremaster',
+      'mamluk',
       'mystic_theurge',
       'ordained_champion',
+      'orderofthebowinitiate',
       'righteous_cohort_of_kiri_jolith',
-      'shadowdancer'
+      'ronin',
+      'shadowdancer',
+      'skullclanhunter',
+      'urbansavant',
+      'wonderworker'
     ]);
 
     expect(Object.keys(sys.domains).length).toBe(22);
@@ -636,9 +658,9 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
     expect(sys).not.toBeNull();
     if (!sys) return;
 
-    // 1. 17 Playable Races (14 base/monster + 3 playable dragons) tagged with isPlayableRace === true, while monstrous races default to false
+    // 1. 64 Playable Races (14 base/monster + 3 playable dragons + 47 UA variant races) tagged with isPlayableRace === true, while monstrous races default to false
     const playableRaces = Object.values(sys.races).filter((r) => r.isPlayableRace);
-    expect(playableRaces.length).toBe(17);
+    expect(playableRaces.length).toBe(64);
     expect(sys.races['human']?.isPlayableRace).toBe(true);
     expect(sys.races['dwarf']?.isPlayableRace).toBe(true);
     expect(sys.races['tiefling']?.isPlayableRace).toBe(true);

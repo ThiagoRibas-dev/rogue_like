@@ -9,7 +9,8 @@
       "sorcerer": 6,
       "cleric": 6,
       "druid": 6,
-      "bard": 5
+      "bard": 5,
+      "beguiler": 6
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

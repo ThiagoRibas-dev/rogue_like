@@ -1,0 +1,34 @@
+{
+  "bonus_essentia": {
+    "id": "bonus_essentia",
+    "name": "Bonus Essentia",
+    "sourceOrigin": "non_srd",
+    "featCategory": "incarnum",
+    "description": "Gain 1 point of essentia, or 2 points if you have the ability to shape soulmelds (Magic of Incarnum p. 35).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "con",
+          "minScore": 13
+        },
+        {
+          "type": "min_character_level",
+          "minLevel": 6
+        }
+      ]
+    },
+    "essentiaPoolBonus": 1,
+    "effectBundle": {
+      "bundleId": "feat_bonus_essentia",
+      "name": "Bonus Essentia",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "incarnum:bonus_essentia"
+      ]
+    }
+  }
+}

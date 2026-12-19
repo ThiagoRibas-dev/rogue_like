@@ -1,0 +1,70 @@
+{
+  "cobalt_charge": {
+    "id": "cobalt_charge",
+    "name": "Cobalt Charge",
+    "sourceOrigin": "non_srd",
+    "featCategory": "incarnum",
+    "description": "Gain 1 point of essentia. Invest essentia to gain an insight bonus equal to invested essentia on attack and damage rolls when charging (Magic of Incarnum p. 35).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "con",
+      "minScore": 13
+    },
+    "essentiaPoolBonus": 1,
+    "essentiaReceptacle": {
+      "receptacleId": "feat:cobalt_charge",
+      "label": "Cobalt Charge (+Charge)",
+      "lockUntilRest": true,
+      "capacityBonus": 0,
+      "perPointModifiers": [
+        {
+          "id": "cobalt_charge_atk",
+          "target": "attack",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "feat:cobalt_charge",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight",
+          "condition": {
+            "effectTagsAny": [
+              "combat:charge"
+            ]
+          }
+        },
+        {
+          "id": "cobalt_charge_dmg",
+          "target": "damage",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "feat:cobalt_charge",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight",
+          "condition": {
+            "effectTagsAny": [
+              "combat:charge"
+            ]
+          }
+        }
+      ],
+      "perPointTags": []
+    },
+    "effectBundle": {
+      "bundleId": "feat_cobalt_charge",
+      "name": "Cobalt Charge",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "incarnum:cobalt_charge"
+      ]
+    }
+  }
+}

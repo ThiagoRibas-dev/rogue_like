@@ -5,7 +5,8 @@
     "description": "Turns up to four acorns into fire grenades (1d6 fire/CL max 4d6 each) or eight holly berries into contact bombs.",
     "level": 6,
     "levelByClass": {
-      "druid": 6
+      "druid": 6,
+      "warmage": 6
     },
     "levelByDomain": {},
     "levelByAccessTag": {},

@@ -1,0 +1,31 @@
+{
+  "epic_fortitude": {
+    "id": "epic_fortitude",
+    "name": "Epic Fortitude",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "You gain a +4 untyped bonus on all Fortitude saving throws (ELH p. 55).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_character_level",
+      "minLevel": 21
+    },
+    "effectBundle": {
+      "bundleId": "feat_epic_fortitude",
+      "name": "Epic Fortitude",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:epic"
+      ],
+      "modifiers": [
+        {
+          "id": "epic_fortitude_save",
+          "target": "fort",
+          "value": 4,
+          "type": "untyped"
+        }
+      ]
+    }
+  }
+}

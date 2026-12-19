@@ -1,0 +1,300 @@
+{
+  "mamluk": {
+    "id": "mamluk",
+    "name": "Mamluk",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 12,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "climb",
+      "craft",
+      "diplomacy",
+      "handle_animal",
+      "heal",
+      "intimidate",
+      "jump",
+      "knowledge_geography",
+      "knowledge_history",
+      "knowledge_local",
+      "knowledge_nobility",
+      "ride",
+      "search",
+      "sense_motive",
+      "spot",
+      "survival"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LG",
+            "LN",
+            "LE"
+          ]
+        },
+        {
+          "type": "min_bab",
+          "minBab": 5
+        },
+        {
+          "type": "min_base_save",
+          "save": "fort",
+          "minValue": 4
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_history",
+          "minRanks": 4
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "survival",
+          "minRanks": 4
+        },
+        {
+          "type": "has_feat",
+          "featId": "great_fortitude"
+        },
+        {
+          "type": "has_feat",
+          "featId": "toughness"
+        }
+      ]
+    },
+    "featureDetails": {
+      "hardened": {
+        "id": "hardened",
+        "name": "Hardened",
+        "category": "ex",
+        "description": "Ignore speed penalties from medium armor and resist extreme heat.",
+        "ruleOverrides": [
+          {
+            "id": "mamluk_ignore_medium_speed",
+            "ruleKey": "ignore_medium_armor_speed_penalty",
+            "value": true,
+            "priority": 10
+          }
+        ]
+      },
+      "authority": {
+        "id": "authority",
+        "name": "Authority",
+        "category": "ex",
+        "description": "+2 bonus on Intimidate and Diplomacy checks.",
+        "modifiers": [
+          {
+            "id": "mamluk_auth_intimidate",
+            "target": "skill:intimidate",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "mamluk_auth_diplomacy",
+            "target": "skill:diplomacy",
+            "value": 2,
+            "type": "untyped"
+          }
+        ]
+      },
+      "endurance_bonus": {
+        "id": "endurance_bonus",
+        "name": "Endurance",
+        "category": "bonus_feat",
+        "description": "Gain Endurance as a bonus feat.",
+        "grantedFeats": [
+          "endurance"
+        ]
+      },
+      "rally": {
+        "id": "rally",
+        "name": "Rally",
+        "category": "ex",
+        "description": "Project a morale aura (+1/+2/+3 at Lv3/6/9)."
+      },
+      "iron_focus": {
+        "id": "iron_focus",
+        "name": "Iron Focus",
+        "category": "ex",
+        "description": "+4 bonus on saving throws against fear.",
+        "modifiers": [
+          {
+            "id": "mamluk_iron_focus",
+            "target": "saves",
+            "value": 4,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": [
+                "fear"
+              ]
+            }
+          }
+        ]
+      },
+      "toughness_bonus": {
+        "id": "toughness_bonus",
+        "name": "Toughness",
+        "category": "bonus_feat",
+        "description": "Gain Toughness as a bonus feat.",
+        "grantedFeats": [
+          "toughness"
+        ]
+      },
+      "zealot": {
+        "id": "zealot",
+        "name": "Zealot",
+        "category": "ex",
+        "description": "+2 bonus on saving throws against mind-affecting, sleep, paralysis, stun, and death effects."
+      },
+      "war_hardened": {
+        "id": "war_hardened",
+        "name": "War Hardened",
+        "category": "ex",
+        "description": "Move at unencumbered speed even in heavy armor.",
+        "grantedTags": [
+          "trait:unencumbered_speed"
+        ]
+      },
+      "diehard_bonus": {
+        "id": "diehard_bonus",
+        "name": "Diehard",
+        "category": "bonus_feat",
+        "description": "Gain Diehard as a bonus feat.",
+        "grantedFeats": [
+          "diehard"
+        ]
+      },
+      "desert_survivor": {
+        "id": "desert_survivor",
+        "name": "Desert Survivor",
+        "category": "ex",
+        "description": "Thrive in arid environments on minimal water."
+      },
+      "fanaticism": {
+        "id": "fanaticism",
+        "name": "Fanaticism",
+        "category": "ex",
+        "description": "Gain DR 2/- through sheer martial devotion.",
+        "modifiers": [
+          {
+            "id": "mamluk_fanaticism_dr",
+            "target": "dr",
+            "value": 2,
+            "type": "untyped"
+          }
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "hardened"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "authority"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "endurance_bonus",
+          "rally"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "iron_focus"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "toughness_bonus"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "rally",
+          "zealot"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "war_hardened"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "diehard_bonus"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "rally",
+          "desert_survivor"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "fanaticism"
+        ]
+      }
+    ]
+  }
+}

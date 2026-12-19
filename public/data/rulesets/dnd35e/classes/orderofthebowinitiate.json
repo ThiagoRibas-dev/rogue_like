@@ -1,0 +1,223 @@
+{
+  "orderofthebowinitiate": {
+    "id": "orderofthebowinitiate",
+    "name": "Order of the Bow Initiate",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "climb",
+      "craft",
+      "knowledge_religion",
+      "ride",
+      "spot",
+      "swim"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 5
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "craft_bowmaking",
+          "minRanks": 5
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_religion",
+          "minRanks": 2
+        },
+        {
+          "type": "has_feat",
+          "featId": "point_blank_shot"
+        },
+        {
+          "type": "has_feat",
+          "featId": "precise_shot"
+        },
+        {
+          "type": "has_feat",
+          "featId": "rapid_shot"
+        },
+        {
+          "type": "has_feat",
+          "featId": "weapon_focus",
+          "targetIdsAny": [
+            "longbow",
+            "shortbow",
+            "composite_longbow",
+            "composite_shortbow"
+          ]
+        }
+      ]
+    },
+    "featureDetails": {
+      "ranged_precision": {
+        "id": "ranged_precision",
+        "name": "Ranged Precision",
+        "category": "ex",
+        "description": "Deal +1d8 precision damage per odd level with a single careful bow shot within 30 ft (60 ft at Lv10).",
+        "scalingPoolContribution": {
+          "poolId": "ranged_precision_dice",
+          "multiplier": 0.5,
+          "offset": 0.5,
+          "minClassLevel": 1
+        }
+      },
+      "close_combat_shot": {
+        "id": "close_combat_shot",
+        "name": "Close Combat Shot",
+        "category": "ex",
+        "description": "Making a ranged attack with a bow does not provoke attacks of opportunity.",
+        "ruleOverrides": [
+          {
+            "id": "oobi_no_ranged_aoo",
+            "ruleKey": "no_provoke_ranged_aoo",
+            "value": true,
+            "priority": 10
+          }
+        ]
+      },
+      "greater_weapon_focus_bow": {
+        "id": "greater_weapon_focus_bow",
+        "name": "Greater Weapon Focus",
+        "category": "bonus_feat",
+        "description": "Gain Greater Weapon Focus with your chosen bow.",
+        "grantedFeats": [
+          "greater_weapon_focus"
+        ]
+      },
+      "sharp_shooting_bonus": {
+        "id": "sharp_shooting_bonus",
+        "name": "Sharp-Shooting",
+        "category": "bonus_feat",
+        "description": "Gain Sharp-Shooting as a bonus feat (halves cover AC bonus).",
+        "grantedFeats": [
+          "sharp_shooting"
+        ]
+      },
+      "extended_precision": {
+        "id": "extended_precision",
+        "name": "Extended Precision",
+        "category": "ex",
+        "description": "Ranged Precision range extends to 60 feet.",
+        "ruleOverrides": [
+          {
+            "id": "oobi_precision_range_60",
+            "ruleKey": "ranged_precision_range_ft",
+            "value": 60,
+            "priority": 20
+          }
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "ranged_precision"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 0,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "close_combat_shot"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 1,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "ranged_precision"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "greater_weapon_focus_bow"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "ranged_precision"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 2,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "sharp_shooting_bonus"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 2,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "ranged_precision"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 2,
+        "refSave": 6,
+        "willSave": 6,
+        "features": []
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 3,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "ranged_precision"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 3,
+        "refSave": 7,
+        "willSave": 7,
+        "features": [
+          "extended_precision"
+        ]
+      }
+    ]
+  }
+}

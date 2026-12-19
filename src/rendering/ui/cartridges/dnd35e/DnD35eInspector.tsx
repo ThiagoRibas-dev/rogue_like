@@ -191,8 +191,19 @@ export function formatPrerequisiteLeafLabel(node: PrerequisiteNode, ctx: Prerequ
       }
       return `Feat: ${node.featId}`;
     }
-    case 'min_feat_count':
-      return `${node.minCount}+ ${node.pool.replace(/_/g, ' ')} feats`;
+    case 'min_feat_count': {
+      const label =
+        node.pool !== undefined
+          ? node.pool.replace(/_/g, ' ')
+          : node.distinctTargetsForFeatId !== undefined
+            ? `distinct ${node.distinctTargetsForFeatId.replace(/_/g, ' ')}`
+            : node.featCategory !== undefined
+              ? node.featCategory.replace(/_/g, ' ')
+              : node.featTag !== undefined
+                ? node.featTag.replace(/_/g, ' ')
+                : 'matching';
+      return `${node.minCount}+ ${label} feats`;
+    }
     case 'min_caster_level':
       return `Caster Level ${node.minCasterLevel}+`;
     case 'min_class_level':
@@ -251,6 +262,8 @@ export function formatPrerequisiteLeafLabel(node: PrerequisiteNode, ctx: Prerequ
       return `Spell Resistance ${node.minSr}+`;
     case 'min_affiliation':
       return `${node.affiliationId.replace(/_/g, ' ')} Affiliation ${node.minScore}+`;
+    case 'min_scaling_pool':
+      return `${node.poolId.replace(/_/g, ' ')} ${node.minValue}+`;
     case 'not':
       return `Not (${formatPrerequisiteLeafLabel(node.child, ctx)})`;
     case 'and':

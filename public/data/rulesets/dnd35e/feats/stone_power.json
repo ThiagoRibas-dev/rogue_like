@@ -1,0 +1,34 @@
+{
+  "stone_power": {
+    "id": "stone_power",
+    "name": "Stone Power",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "Take up to a -5 penalty on melee attack rolls to gain twice that number as temporary hit points (max 10) for 1 round (Tome of Battle p. 32).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 13
+        },
+        {
+          "type": "min_discipline_maneuvers",
+          "discipline": "stone_dragon",
+          "minCount": 1
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_stone_power",
+      "name": "Stone Power",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "tob:stone_power"
+      ]
+    }
+  }
+}

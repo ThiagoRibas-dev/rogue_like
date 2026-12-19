@@ -1,0 +1,108 @@
+{
+  "arctic_halfling": {
+    "id": "arctic_halfling",
+    "name": "Arctic Halfling",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "halfling"
+    ],
+    "size": "small",
+    "baseLandSpeedFt": 20,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 2,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "ranger",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {
+      "fort": 1,
+      "ref": 1,
+      "will": 1
+    },
+    "conditionalModifiers": [
+      {
+        "id": "attack_thrown_weapons",
+        "target": "attack",
+        "value": 1,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "thrown",
+            "sling"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [
+      {
+        "bundleId": "cold_endurance",
+        "name": "Cold Endurance",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+4 racial bonus on Fortitude saves to resist cold weather or exposure.",
+        "grantedTags": [
+          "trait:cold_endurance"
+        ],
+        "modifiers": [
+          {
+            "id": "arctic_cold_fort",
+            "target": "fort",
+            "value": 4,
+            "type": "racial",
+            "condition": {
+              "effectTagsAny": [
+                "environment:cold"
+              ]
+            }
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "arctic_halfling_swim",
+        "name": "Cold-Water Swimmer",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Swim checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "arc_hl_swim",
+            "target": "skill:swim",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "halfling"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd"
+  }
+}

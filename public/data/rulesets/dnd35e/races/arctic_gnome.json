@@ -1,0 +1,125 @@
+{
+  "arctic_gnome": {
+    "id": "arctic_gnome",
+    "name": "Arctic Gnome",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "gnome"
+    ],
+    "size": "small",
+    "baseLandSpeedFt": 20,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 0,
+      "con": 2,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "lowLightVision": true,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "bard",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {
+      "fort": 2,
+      "ref": 2,
+      "will": 2
+    },
+    "conditionalModifiers": [
+      {
+        "id": "dodge_vs_giants",
+        "target": "ac",
+        "value": 4,
+        "type": "dodge",
+        "condition": {
+          "targetTagsAny": [
+            "type:giant",
+            "giant"
+          ]
+        }
+      },
+      {
+        "id": "attack_vs_kobolds_goblinoids",
+        "target": "attack",
+        "value": 1,
+        "type": "racial",
+        "condition": {
+          "targetTagsAny": [
+            "subtype:reptilian",
+            "kobold",
+            "subtype:goblinoid",
+            "goblinoid"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [
+      {
+        "bundleId": "cold_endurance",
+        "name": "Cold Endurance",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+4 racial bonus on Fortitude saves to resist cold weather or exposure.",
+        "grantedTags": [
+          "trait:cold_endurance"
+        ],
+        "modifiers": [
+          {
+            "id": "arctic_cold_fort",
+            "target": "fort",
+            "value": 4,
+            "type": "racial",
+            "condition": {
+              "effectTagsAny": [
+                "environment:cold"
+              ]
+            }
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "arctic_gnome_sm",
+        "name": "Keen Judge",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Sense Motive checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "arc_gnome_sm",
+            "target": "skill:sense_motive",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [
+      "gnome_hooked_hammer"
+    ],
+    "automaticLanguages": [
+      "common",
+      "gnome"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd"
+  }
+}

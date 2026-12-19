@@ -96,6 +96,12 @@ export function buildLevelUpRecordAndUpdatedHistory(
     ...(choice.swappedManeuver !== undefined ? { swappedManeuver: choice.swappedManeuver } : {}),
     ...(choice.featManeuverClassBindings !== undefined && Object.keys(choice.featManeuverClassBindings).length > 0
       ? { featManeuverClassBindings: choice.featManeuverClassBindings }
+      : {}),
+    ...(choice.sacrificedSpellSlotsByClass !== undefined && Object.keys(choice.sacrificedSpellSlotsByClass).length > 0
+      ? { sacrificedSpellSlotsByClass: choice.sacrificedSpellSlotsByClass }
+      : {}),
+    ...(choice.bonusSpellSlotsByClass !== undefined && Object.keys(choice.bonusSpellSlotsByClass).length > 0
+      ? { bonusSpellSlotsByClass: choice.bonusSpellSlotsByClass }
       : {})
   };
 

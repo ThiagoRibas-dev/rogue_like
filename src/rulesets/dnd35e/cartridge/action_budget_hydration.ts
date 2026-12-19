@@ -168,8 +168,12 @@ export function computeActorTacticalLandSpeedFt(
   const speedBonusFt = resolvedSpeed - baseActorSpeed;
   const effectiveLandFt = overlay?.movementModesOverride?.land ?? baseLandSpeedFt ?? BASELINE_LAND_SPEED_FT;
   const unadjustedSpeedFt = effectiveLandFt + speedBonusFt;
+  const ignoreMediumArmorSpeedPenalty =
+    dagEval?.ruleOverrides?.some(
+      (r) => r.ruleKey === DND35E_RULE_KEY.IgnoreMediumArmorSpeedPenalty && r.value === true
+    ) ?? false;
   const isMediumOrHeavyArmor =
-    selfTags.includes(DND35E_ARMOR_TAG.Medium) ||
+    (selfTags.includes(DND35E_ARMOR_TAG.Medium) && !ignoreMediumArmorSpeedPenalty) ||
     selfTags.includes(DND35E_ARMOR_TAG.Heavy) ||
     selfTags.includes(DND35E_LOAD_TAG.Medium) ||
     selfTags.includes(DND35E_LOAD_TAG.Heavy);

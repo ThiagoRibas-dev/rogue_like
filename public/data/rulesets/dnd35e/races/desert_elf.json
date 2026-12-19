@@ -1,0 +1,104 @@
+{
+  "desert_elf": {
+    "id": "desert_elf",
+    "name": "Desert Elf",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "elf"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 2,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "lowLightVision": true,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "wizard",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {
+      "will": 2
+    },
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "heat_endurance",
+        "name": "Heat Endurance",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+4 racial bonus on Fortitude saves to resist hot weather or exposure.",
+        "grantedTags": [
+          "trait:heat_endurance"
+        ],
+        "modifiers": [
+          {
+            "id": "desert_heat_fort",
+            "target": "fort",
+            "value": 4,
+            "type": "racial",
+            "condition": {
+              "effectTagsAny": [
+                "environment:heat"
+              ]
+            }
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "desert_elf_nomad",
+        "name": "Nomad Rider",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Handle Animal and Ride checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "des_elf_ha",
+            "target": "skill:handle_animal",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "des_elf_ride",
+            "target": "skill:ride",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [
+      "scimitar",
+      "rapier",
+      "shortbow"
+    ],
+    "automaticLanguages": [
+      "common",
+      "elven"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd"
+  }
+}

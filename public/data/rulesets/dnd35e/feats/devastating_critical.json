@@ -1,0 +1,42 @@
+{
+  "devastating_critical": {
+    "id": "devastating_critical",
+    "name": "Devastating Critical",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "On a confirmed critical hit with the selected weapon, the target must succeed on a Fortitude save (DC 10 + 1/2 HD + Str) or die instantly (ELH p. 53).",
+    "isFighterBonusFeat": true,
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "weapon"
+    },
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_character_level",
+          "minLevel": 21
+        },
+        {
+          "type": "min_ability",
+          "ability": "str",
+          "minScore": 25
+        },
+        {
+          "type": "has_feat",
+          "featId": "overwhelming_critical"
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_devastating_critical",
+      "name": "Devastating Critical",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:epic",
+        "epic:devastating_critical:{target}"
+      ]
+    }
+  }
+}

@@ -8,7 +8,8 @@
     "levelByClass": {
       "ranger": 1,
       "sorcerer": 1,
-      "wizard": 1
+      "wizard": 1,
+      "warmage": 2
     },
     "levelByDomain": {},
     "levelByAccessTag": {

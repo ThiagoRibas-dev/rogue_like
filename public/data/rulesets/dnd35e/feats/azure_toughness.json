@@ -1,0 +1,47 @@
+{
+  "azure_toughness": {
+    "id": "azure_toughness",
+    "name": "Azure Toughness",
+    "sourceOrigin": "non_srd",
+    "featCategory": "incarnum",
+    "description": "Gain 1 point of essentia. Invest essentia into this feat to gain 3 temporary hit points per point invested (Magic of Incarnum p. 35).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_ability",
+      "ability": "con",
+      "minScore": 13
+    },
+    "essentiaPoolBonus": 1,
+    "essentiaReceptacle": {
+      "receptacleId": "feat:azure_toughness",
+      "label": "Azure Toughness (+3 HP/essentia)",
+      "lockUntilRest": true,
+      "capacityBonus": 0,
+      "perPointModifiers": [
+        {
+          "id": "azure_toughness_hp",
+          "target": "max_hp",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "feat:azure_toughness",
+            "multiplier": 3,
+            "flatOffset": 0
+          },
+          "type": "untyped"
+        }
+      ],
+      "perPointTags": []
+    },
+    "effectBundle": {
+      "bundleId": "feat_azure_toughness",
+      "name": "Azure Toughness",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "incarnum:azure_toughness"
+      ]
+    }
+  }
+}

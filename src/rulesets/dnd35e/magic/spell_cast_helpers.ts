@@ -19,7 +19,7 @@ import type { EntityId, GameState, SubTargetRef } from '../../../types/game-stat
 import { isHostile } from '../../../utils/faction.ts';
 import { parseParameterizedFeatId } from '../effect_bundle.ts';
 import { resolveEffectiveItemDefinition } from '../equipment/item_inheritance.ts';
-import { DND35E_RELATION_TAG } from '../constants/protocol_keys.constants.ts';
+import { DND35E_RELATION_TAG, DND35E_RULE_KEY } from '../constants/protocol_keys.constants.ts';
 import { getSpontaneousMetamagicActionType, type MetamagicSpellModifiers } from './metamagic_dispel.ts';
 import { computeClassLevelSlotSummaries, reconcilePreparedSlots } from './spellbook_slots.ts';
 
@@ -36,7 +36,16 @@ import {
   setDnD35EntityData
 } from '../srd_registry.ts';
 import type { AbilityId, DnD35ActionBudget, DnD35ClassSpellbookState } from '../types/dnd35e.types.ts';
-import type { DnD35MetamagicDescriptor, DnD35SystemContent } from '../types/dnd35e_system.types.ts';
+import {
+  collectActiveClassAndDomainRuleOverrides,
+  collectActiveFeatRuleOverrides
+} from '../progression/ledger_modifiers.ts';
+import {
+  type DnD35MetamagicDescriptor,
+  type DnD35RuleOverrideEntry,
+  type DnD35SystemContent,
+  getDnD35SystemContent
+} from '../types/dnd35e_system.types.ts';
 import type { DnD35SpellDefinition } from '../types/system/spell_system.types.ts';
 import type { WishEffectRequest } from './wish_effect_resolver.ts';
 
@@ -810,10 +819,41 @@ export function expendCasterSpellSlot(
   };
 }
 
-/** Sums equipped armor + shield Arcane Spell Failure % (capped at 100%). */
-export function collectEquippedArcaneSpellFailure(state: GameState, casterId: EntityId): number {
+/** Sums equipped armor + shield Arcane Spell Failure % (capped at 100%), honoring Armored Mage ruleOverrides. */
+export function collectEquippedArcaneSpellFailure(
+  state: GameState,
+  casterId: EntityId,
+  ruleOverrides?: ReadonlyArray<DnD35RuleOverrideEntry>
+): number {
   const equip = getComponent(state, casterId, ComponentType.Equipment) as EquipmentComponent | undefined;
   if (!equip) return 0;
+  const resolveFallbackRuleOverrides = (): ReadonlyArray<DnD35RuleOverrideEntry> => {
+    const sys = getDnD35SystemContent(state.campaign);
+    if (!sys) return [];
+    const dnd = getDnD35EntityData(state, casterId);
+    return [
+      ...collectActiveClassAndDomainRuleOverrides(
+        dnd.tracks,
+        dnd.selectedAcfs ?? [],
+        dnd.domains ?? [],
+        sys.classes,
+        sys.domains,
+        dnd.suppressedBundleIds ?? [],
+        undefined,
+        dnd.tradedDomainPowers ?? [],
+        dnd.classFeatureSelections ?? dnd.rogueSpecialAbilities ?? []
+      ),
+      ...collectActiveFeatRuleOverrides(dnd.feats, sys.feats, dnd.suppressedBundleIds ?? [])
+    ];
+  };
+  const effectiveRules: ReadonlyArray<DnD35RuleOverrideEntry> = ruleOverrides ?? resolveFallbackRuleOverrides();
+  const hasRule = (key: string): boolean => effectiveRules.some((r) => r.ruleKey === key && r.value === true);
+  const ignoreLightArmor = hasRule(DND35E_RULE_KEY.IgnoreAsfLightArmor);
+  const ignoreMediumArmor = hasRule(DND35E_RULE_KEY.IgnoreAsfMediumArmor);
+  const ignoreHeavyArmor = hasRule(DND35E_RULE_KEY.IgnoreAsfHeavyArmor);
+  const ignoreLightShield = hasRule(DND35E_RULE_KEY.IgnoreAsfLightShield);
+  const ignoreHeavyShield = hasRule(DND35E_RULE_KEY.IgnoreAsfHeavyShield);
+
   let totalAsf = 0;
   for (const slot of equip.slots) {
     if (slot.equippedItem === null || slot.suppressed === true) continue;
@@ -823,7 +863,31 @@ export function collectEquippedArcaneSpellFailure(state: GameState, casterId: En
     const def = rawDef
       ? resolveEffectiveItemDefinition(rawDef, getDnD35ItemsRegistry(state.campaign), itemComp)
       : undefined;
-    totalAsf += def?.armorStats?.arcaneSpellFailure ?? 0;
+    const armorStats = def?.armorStats;
+    const asf = armorStats?.arcaneSpellFailure ?? 0;
+    if (asf <= 0 || !armorStats) continue;
+
+    if (armorStats.armorCategory === 'light' && (ignoreLightArmor || ignoreMediumArmor || ignoreHeavyArmor)) continue;
+    if (armorStats.armorCategory === 'medium' && (ignoreMediumArmor || ignoreHeavyArmor)) continue;
+    if (armorStats.armorCategory === 'heavy' && ignoreHeavyArmor) continue;
+    if (armorStats.armorCategory === 'shield') {
+      const lowerId = (def?.id ?? itemComp.itemId).toLowerCase();
+      const lowerName = (def?.name ?? '').toLowerCase();
+      const tags = (def?.tags ?? []).map((t) => t.toLowerCase());
+      const isTowerShield =
+        tags.includes('tower_shield') || lowerId.includes('tower_shield') || lowerName.includes('tower shield');
+      if (isTowerShield) {
+        totalAsf += asf;
+        continue;
+      }
+      const isHeavyShield =
+        armorStats.armorBonus >= 2 ||
+        lowerId.includes('heavy') ||
+        lowerName.includes('heavy') ||
+        tags.includes('heavy_shield');
+      if (isHeavyShield ? ignoreHeavyShield : ignoreLightShield || ignoreHeavyShield) continue;
+    }
+    totalAsf += asf;
   }
   return Math.min(100, totalAsf);
 }

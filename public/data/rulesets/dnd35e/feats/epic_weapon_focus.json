@@ -1,0 +1,44 @@
+{
+  "epic_weapon_focus": {
+    "id": "epic_weapon_focus",
+    "name": "Epic Weapon Focus",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "Add a +2 bonus to all attack rolls you make using the selected weapon (ELH p. 56).",
+    "isFighterBonusFeat": true,
+    "repeatable": {
+      "mode": "targeted",
+      "targetCategory": "weapon"
+    },
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_character_level",
+          "minLevel": 21
+        },
+        {
+          "type": "has_feat",
+          "featId": "greater_weapon_focus"
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_epic_weapon_focus",
+      "name": "Epic Weapon Focus",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:epic"
+      ],
+      "modifiers": [
+        {
+          "id": "epic_wf_atk",
+          "target": "attack",
+          "value": 2,
+          "type": "untyped"
+        }
+      ]
+    }
+  }
+}

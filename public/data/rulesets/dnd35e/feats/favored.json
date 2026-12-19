@@ -1,0 +1,37 @@
+{
+  "favored": {
+    "id": "favored",
+    "name": "Favored",
+    "sourceOrigin": "non_srd",
+    "featCategory": "general",
+    "description": "You have special standing within an organization, gaining a +2 untyped bonus on Diplomacy and Gather Information checks (Cityscape p. 60).",
+    "isFighterBonusFeat": false,
+    "prerequisites": {
+      "type": "min_character_level",
+      "minLevel": 1
+    },
+    "effectBundle": {
+      "bundleId": "feat_favored",
+      "name": "Favored",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "organization:favored"
+      ],
+      "modifiers": [
+        {
+          "id": "favored_diplomacy",
+          "target": "skill:diplomacy",
+          "value": 2,
+          "type": "untyped"
+        },
+        {
+          "id": "favored_gather_info",
+          "target": "skill:gather_information",
+          "value": 2,
+          "type": "untyped"
+        }
+      ]
+    }
+  }
+}

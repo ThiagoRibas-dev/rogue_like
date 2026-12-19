@@ -9,7 +9,9 @@
       "sorcerer": 0,
       "cleric": 0,
       "druid": 0,
-      "bard": 0
+      "bard": 0,
+      "warmage": 0,
+      "jesterbase": 0
     },
     "levelByDomain": {},
     "levelByAccessTag": {},
@@ -47,8 +49,12 @@
         "illuminationOverride": {
           "level": "bright",
           "spellLevel": 0,
-          "descriptors": ["light"],
-          "yieldsToDescriptors": ["darkness"]
+          "descriptors": [
+            "light"
+          ],
+          "yieldsToDescriptors": [
+            "darkness"
+          ]
         }
       }
     ],

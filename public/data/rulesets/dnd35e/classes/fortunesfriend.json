@@ -1,0 +1,167 @@
+{
+  "fortunesfriend": {
+    "id": "fortunesfriend",
+    "name": "Fortune's Friend",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 6,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "balance",
+      "bluff",
+      "climb",
+      "craft",
+      "decipher_script",
+      "diplomacy",
+      "disable_device",
+      "disguise",
+      "escape_artist",
+      "gather_information",
+      "hide",
+      "jump",
+      "listen",
+      "move_silently",
+      "open_lock",
+      "perform",
+      "profession",
+      "search",
+      "sleight_of_hand",
+      "spot",
+      "swim",
+      "tumble",
+      "use_magic_device",
+      "use_rope"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 3
+        },
+        {
+          "type": "min_skill_count_at_ranks",
+          "skillPrefix": "",
+          "minRanks": 8,
+          "minCount": 1
+        },
+        {
+          "type": "has_tag",
+          "tag": "feat_category:luck"
+        }
+      ]
+    },
+    "featureDetails": {
+      "easy_luck": {
+        "id": "easy_luck",
+        "name": "Easy Luck",
+        "category": "ex",
+        "description": "Spend luck rerolls with lower action overhead."
+      },
+      "extra_fortune": {
+        "id": "extra_fortune",
+        "name": "Extra Fortune",
+        "category": "ex",
+        "description": "Gain +1/+2/+3 daily luck rerolls at Lv1/3/5.",
+        "scalingPoolContribution": {
+          "poolId": "luck_rerolls",
+          "multiplier": 0.5,
+          "offset": 0.5,
+          "minClassLevel": 1
+        }
+      },
+      "more_luck_than_skill": {
+        "id": "more_luck_than_skill",
+        "name": "More Luck Than Skill",
+        "category": "ex",
+        "description": "Use luck rerolls on skill checks even untrained."
+      },
+      "bonus_luck_feat": {
+        "id": "bonus_luck_feat",
+        "name": "Bonus Luck Feat",
+        "category": "bonus_feat",
+        "description": "Select any luck feat whose prerequisites you meet.",
+        "bonusFeatAllowedTags": [
+          "feat_category:luck"
+        ],
+        "bonusFeatPoolIgnorePrerequisites": false
+      },
+      "fortunes_favorite": {
+        "id": "fortunes_favorite",
+        "name": "Fortune's Favorite",
+        "category": "ex",
+        "description": "Gain extra leeway when rerolling failed checks."
+      },
+      "lucky_strike": {
+        "id": "lucky_strike",
+        "name": "Lucky Strike",
+        "category": "ex",
+        "description": "Spend a luck reroll to add bonus damage or confirm a critical hit."
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 2,
+        "willSave": 0,
+        "features": [
+          "easy_luck",
+          "extra_fortune",
+          "more_luck_than_skill"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 3,
+        "willSave": 0,
+        "features": [
+          "bonus_luck_feat"
+        ],
+        "advancesSpellcasting": "any",
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 3,
+        "bab": 1,
+        "fortSave": 1,
+        "refSave": 3,
+        "willSave": 1,
+        "features": [
+          "extra_fortune",
+          "fortunes_favorite"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 1,
+        "features": [
+          "bonus_luck_feat"
+        ],
+        "advancesSpellcasting": "any",
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 5,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 1,
+        "features": [
+          "extra_fortune",
+          "lucky_strike"
+        ]
+      }
+    ]
+  }
+}

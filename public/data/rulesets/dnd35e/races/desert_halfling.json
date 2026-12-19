@@ -1,0 +1,114 @@
+{
+  "desert_halfling": {
+    "id": "desert_halfling",
+    "name": "Desert Halfling",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "halfling"
+    ],
+    "size": "small",
+    "baseLandSpeedFt": 20,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 2,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "rogue",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "saveBonuses": {
+      "fort": 1,
+      "ref": 1,
+      "will": 1
+    },
+    "conditionalModifiers": [
+      {
+        "id": "attack_thrown_weapons",
+        "target": "attack",
+        "value": 1,
+        "type": "racial",
+        "condition": {
+          "effectTagsAny": [
+            "thrown",
+            "sling"
+          ]
+        }
+      }
+    ],
+    "traitBundles": [
+      {
+        "bundleId": "heat_endurance",
+        "name": "Heat Endurance",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+4 racial bonus on Fortitude saves to resist hot weather or exposure.",
+        "grantedTags": [
+          "trait:heat_endurance"
+        ],
+        "modifiers": [
+          {
+            "id": "desert_heat_fort",
+            "target": "fort",
+            "value": 4,
+            "type": "racial",
+            "condition": {
+              "effectTagsAny": [
+                "environment:heat"
+              ]
+            }
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "desert_hl_stealth",
+        "name": "Sand Stealth",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Hide and Sleight of Hand checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "des_hl_hide",
+            "target": "skill:hide",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "des_hl_soh",
+            "target": "skill:sleight_of_hand",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "halfling"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd"
+  }
+}

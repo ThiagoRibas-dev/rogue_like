@@ -394,6 +394,7 @@ export const DnD35RaceDefinitionSchema = z.object({
   armorBonus: z.number().int().nonnegative().optional(),
   shieldBonus: z.number().int().nonnegative().optional(),
   feats: z.array(z.string()).default([]),
+  racialBonusFeats: z.array(z.string()).default([]),
   skillRanks: z.record(z.string(), z.number().nonnegative()).default({}),
   hasPounce: z.boolean().default(false),
   singleActionsOnly: z.boolean().default(false),

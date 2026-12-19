@@ -9,7 +9,8 @@
       "sorcerer": 2,
       "cleric": 2,
       "druid": 2,
-      "paladin": 2
+      "paladin": 2,
+      "duskblade": 2
     },
     "levelByDomain": {
       "strength": 2

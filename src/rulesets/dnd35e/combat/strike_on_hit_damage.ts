@@ -351,6 +351,7 @@ export function applyOnHitDamageAndDeclarativeRiders(params: {
     fortificationNegated: rollResult.precisionNegated === true,
     concealmentMissChance,
     attackerSelfTags,
+    targetSelfTags: defenderSelfTags,
     ...(stealRider !== undefined ? { sacrificedSneakDice: stealRider.sacrificedSneakDice } : {})
   });
   if (sneakRes.damage > 0) {

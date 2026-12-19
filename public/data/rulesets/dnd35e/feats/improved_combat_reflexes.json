@@ -1,0 +1,45 @@
+{
+  "improved_combat_reflexes": {
+    "id": "improved_combat_reflexes",
+    "name": "Improved Combat Reflexes",
+    "sourceOrigin": "srd",
+    "featCategory": "general",
+    "description": "There is no limit to the number of attacks of opportunity you can make in one round (ELH p. 58).",
+    "isFighterBonusFeat": true,
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_character_level",
+          "minLevel": 21
+        },
+        {
+          "type": "min_ability",
+          "ability": "dex",
+          "minScore": 21
+        },
+        {
+          "type": "has_feat",
+          "featId": "combat_reflexes"
+        }
+      ]
+    },
+    "effectBundle": {
+      "bundleId": "feat_improved_combat_reflexes",
+      "name": "Improved Combat Reflexes",
+      "category": "feat",
+      "usageMode": "passive",
+      "grantedTags": [
+        "feat_category:epic"
+      ],
+      "ruleOverrides": [
+        {
+          "id": "epic_unlimited_aoo",
+          "ruleKey": "unlimited_aoo",
+          "value": true,
+          "priority": 30
+        }
+      ]
+    }
+  }
+}

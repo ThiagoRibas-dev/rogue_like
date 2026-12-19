@@ -321,7 +321,7 @@ export function channelSpellIntoWeapon(
   }
 
   const casterDag = evaluateDnD35eEntityDAG(state, actorId);
-  const govAbMod = casterDag?.dagResult.effectiveAbilityModifiers[book.governingAbility] ?? 0;
+  const govAbMod = casterDag?.dagResult.effectiveAbilityModifiers[book.saveDcAbility ?? book.governingAbility] ?? 0;
   const casterMods = casterDag?.statModifiers ?? dndData.statModifiers ?? [];
   const meta = summarizeMetamagic(undefined, sysContent);
   const chassis = aggregateProgressionChassis(dndData.tracks, 0);
@@ -460,9 +460,10 @@ export function dischargeChanneledSpellOnHit(
   const casterMods = attackerDag?.statModifiers ?? attackerDnd.statModifiers ?? [];
   const meta = summarizeMetamagic(undefined, sysContent ?? undefined);
   const spellEffectTags = projectSpellEffectTags(spell, meta.flags);
+  const payloadBook = attackerDnd.spellbooksByClass?.[payload.classId];
   const govAbMod =
     attackerDag?.dagResult.effectiveAbilityModifiers[
-      attackerDnd.spellbooksByClass?.[payload.classId]?.governingAbility ?? 'wis'
+      payloadBook?.saveDcAbility ?? payloadBook?.governingAbility ?? 'wis'
     ] ?? 0;
 
   // Check Spell Resistance (including conditional SR modifiers & PR <-> SR transparency)
@@ -678,9 +679,10 @@ export function dischargeImbuedTouchSpellOnHit(
   const casterMods = attackerDag?.statModifiers ?? restDnd.statModifiers ?? [];
   const metaSummary = summarizeMetamagic(imbued.metamagicFeatIds, sysContent);
   const spellEffectTags = projectSpellEffectTags(spell, metaSummary.flags);
+  const imbuedBook = restDnd.spellbooksByClass?.[imbued.classId];
   const govAbMod =
     attackerDag?.dagResult.effectiveAbilityModifiers[
-      restDnd.spellbooksByClass?.[imbued.classId]?.governingAbility ?? 'wis'
+      imbuedBook?.saveDcAbility ?? imbuedBook?.governingAbility ?? 'wis'
     ] ?? 0;
 
   runningState = evaluateIncomingMagicOrPsionicReaction(runningState, defenderId, attackerId).state;

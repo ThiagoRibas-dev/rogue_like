@@ -1,0 +1,139 @@
+{
+  "wonderworker": {
+    "id": "wonderworker",
+    "name": "Wonderworker",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 3,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "diplomacy",
+      "heal",
+      "knowledge_arcana",
+      "knowledge_nature",
+      "knowledge_religion",
+      "profession",
+      "sense_motive",
+      "spellcraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LG",
+            "NG",
+            "CG"
+          ]
+        },
+        {
+          "type": "min_base_save",
+          "save": "will",
+          "minValue": 5
+        },
+        {
+          "type": "min_feat_count",
+          "featCategory": "exalted",
+          "minCount": 2
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "has_feat",
+              "featId": "servant_of_the_heavens"
+            },
+            {
+              "type": "has_feat",
+              "featId": "knight_of_stars"
+            },
+            {
+              "type": "has_feat",
+              "featId": "favored_of_the_companions"
+            }
+          ]
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "min_spell_level",
+              "tradition": "any",
+              "minSpellLevel": 3
+            },
+            {
+              "type": "min_manifester_level",
+              "minManifesterLevel": 5
+            }
+          ]
+        }
+      ]
+    },
+    "featureDetails": {
+      "bonus_exalted_feat": {
+        "id": "bonus_exalted_feat",
+        "name": "Bonus Exalted Feat",
+        "category": "bonus_feat",
+        "description": "Select any exalted feat whose prerequisites you meet.",
+        "bonusFeatAllowedCategories": [
+          "exalted"
+        ],
+        "bonusFeatPoolIgnorePrerequisites": false
+      },
+      "wonderworker_bonus_spells": {
+        "id": "wonderworker_bonus_spells",
+        "name": "Bonus Spell Slots",
+        "category": "ex",
+        "description": "Gain bonus spell slots per day (tracked via bonusSpellSlotsByClass) without advancing caster level.",
+        "grantedTags": [
+          "feature:wonderworker_bonus_spells"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "bonus_exalted_feat",
+          "wonderworker_bonus_spells"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 3,
+        "features": [
+          "bonus_exalted_feat",
+          "wonderworker_bonus_spells"
+        ],
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 3,
+        "bab": 1,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 3,
+        "features": [
+          "bonus_exalted_feat",
+          "wonderworker_bonus_spells"
+        ],
+        "bonusFeatSlot": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "arctic_half_orc": {
+    "id": "arctic_half_orc",
+    "name": "Arctic Half-Orc",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "orc",
+      "human"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 2,
+      "dex": 0,
+      "con": 0,
+      "int": -2,
+      "wis": 0,
+      "cha": -2
+    },
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "barbarian",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "cold_endurance",
+        "name": "Cold Endurance",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+4 racial bonus on Fortitude saves to resist cold weather or exposure.",
+        "grantedTags": [
+          "trait:cold_endurance"
+        ],
+        "modifiers": [
+          {
+            "id": "arctic_cold_fort",
+            "target": "fort",
+            "value": 4,
+            "type": "racial",
+            "condition": {
+              "effectTagsAny": [
+                "environment:cold"
+              ]
+            }
+          }
+        ],
+        "ruleOverrides": []
+      },
+      {
+        "bundleId": "arctic_ho_diplomacy",
+        "name": "Tribal Emissary",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "+2 racial bonus on Diplomacy checks.",
+        "grantedTags": [],
+        "modifiers": [
+          {
+            "id": "arc_ho_dip",
+            "target": "skill:diplomacy",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "orc"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false,
+    "sourceOrigin": "non_srd",
+    "lowLightVision": true
+  }
+}

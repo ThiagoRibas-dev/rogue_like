@@ -1,0 +1,615 @@
+{
+  "archivist": {
+    "id": "archivist",
+    "name": "Archivist",
+    "sourceOrigin": "non_srd",
+    "isPrestige": false,
+    "maxLevel": 20,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "decipher_script",
+      "diplomacy",
+      "gather_information",
+      "heal",
+      "knowledge_arcana",
+      "knowledge_architecture",
+      "knowledge_dungeoneering",
+      "knowledge_geography",
+      "knowledge_history",
+      "knowledge_local",
+      "knowledge_nature",
+      "knowledge_nobility",
+      "knowledge_planes",
+      "knowledge_psionics",
+      "knowledge_religion",
+      "profession",
+      "search",
+      "spellcraft"
+    ],
+    "castingMode": "prepared",
+    "castingTradition": "divine",
+    "spellAcquisitionMode": "spellbook_scribed",
+    "castingKeyAbility": "int",
+    "bonusSlotsAbility": "wis",
+    "spellListAliasIds": [
+      "cleric"
+    ],
+    "proficiencies": {
+      "weapons": [
+        "simple"
+      ],
+      "armor": [
+        "light",
+        "medium"
+      ],
+      "shields": []
+    },
+    "featureDetails": {
+      "scribe_scroll": {
+        "id": "scribe_scroll",
+        "name": "Scribe Scroll",
+        "category": "bonus_feat",
+        "description": "Gain Scribe Scroll as a bonus feat.",
+        "grantedFeats": [
+          "scribe_scroll"
+        ]
+      },
+      "dark_knowledge": {
+        "id": "dark_knowledge",
+        "name": "Dark Knowledge (Tactics)",
+        "category": "ex",
+        "usageMode": "activated",
+        "description": "Expends a Knowledge check to grant allies tactical bonuses (3 + floor(level/3) times per day).",
+        "grantedTags": [
+          "feature:dark_knowledge"
+        ],
+        "resourcePool": {
+          "poolId": "dark_knowledge",
+          "maxBase": 3,
+          "maxByClassLevel": {
+            "1": 3,
+            "2": 3,
+            "3": 4,
+            "4": 4,
+            "5": 4,
+            "6": 5,
+            "7": 5,
+            "8": 5,
+            "9": 6,
+            "10": 6,
+            "11": 6,
+            "12": 7,
+            "13": 7,
+            "14": 7,
+            "15": 8,
+            "16": 8,
+            "17": 8,
+            "18": 9,
+            "19": 9,
+            "20": 9
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "move"
+        }
+      },
+      "dark_knowledge_puissance": {
+        "id": "dark_knowledge_puissance",
+        "name": "Dark Knowledge (Puissance)",
+        "category": "ex",
+        "description": "Grant allies a bonus on saving throws."
+      },
+      "dark_knowledge_foe": {
+        "id": "dark_knowledge_foe",
+        "name": "Dark Knowledge (Foe)",
+        "category": "ex",
+        "description": "Grant allies bonus damage against studied foes."
+      },
+      "dark_knowledge_dread_secret": {
+        "id": "dark_knowledge_dread_secret",
+        "name": "Dark Knowledge (Dread Secret)",
+        "category": "ex",
+        "description": "Daze or stun a studied foe."
+      },
+      "dark_knowledge_foreknowledge": {
+        "id": "dark_knowledge_foreknowledge",
+        "name": "Dark Knowledge (Foreknowledge)",
+        "category": "ex",
+        "description": "Grant allies an insight bonus to AC."
+      },
+      "lore_mastery": {
+        "id": "lore_mastery",
+        "name": "Lore Mastery",
+        "category": "ex",
+        "description": "Gain a +2 bonus on Decipher Script and Knowledge checks.",
+        "modifiers": [
+          {
+            "id": "lore_mastery_decipher",
+            "target": "skill:decipher_script",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "lore_mastery_religion",
+            "target": "skill:knowledge_religion",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "lore_mastery_planes",
+            "target": "skill:knowledge_planes",
+            "value": 2,
+            "type": "untyped"
+          }
+        ]
+      },
+      "lore_mastery_2": {
+        "id": "lore_mastery_2",
+        "name": "Lore Mastery (7th)",
+        "category": "ex",
+        "description": "Additional +2 bonus on Knowledge (arcana) and Knowledge (dungeoneering) checks.",
+        "modifiers": [
+          {
+            "id": "lore_mastery_arcana",
+            "target": "skill:knowledge_arcana",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "lore_mastery_dungeoneering",
+            "target": "skill:knowledge_dungeoneering",
+            "value": 2,
+            "type": "untyped"
+          }
+        ]
+      },
+      "lore_mastery_3": {
+        "id": "lore_mastery_3",
+        "name": "Lore Mastery (13th)",
+        "category": "ex",
+        "description": "Additional +2 bonus on Knowledge (nature) and Knowledge (history) checks.",
+        "modifiers": [
+          {
+            "id": "lore_mastery_nature",
+            "target": "skill:knowledge_nature",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "lore_mastery_history",
+            "target": "skill:knowledge_history",
+            "value": 2,
+            "type": "untyped"
+          }
+        ]
+      },
+      "lore_mastery_4": {
+        "id": "lore_mastery_4",
+        "name": "Lore Mastery (17th)",
+        "category": "ex",
+        "description": "Additional +2 bonus on Knowledge (local) and Knowledge (architecture) checks.",
+        "modifiers": [
+          {
+            "id": "lore_mastery_local",
+            "target": "skill:knowledge_local",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "lore_mastery_architecture",
+            "target": "skill:knowledge_architecture",
+            "value": 2,
+            "type": "untyped"
+          }
+        ]
+      },
+      "still_mind": {
+        "id": "still_mind",
+        "name": "Still Mind",
+        "category": "ex",
+        "description": "+2 bonus on saving throws against enchantment spells and effects.",
+        "modifiers": [
+          {
+            "id": "archivist_still_mind_save",
+            "target": "saves",
+            "value": 2,
+            "type": "untyped",
+            "condition": {
+              "effectTagsAny": [
+                "school:enchantment"
+              ]
+            }
+          }
+        ]
+      },
+      "archivist_bonus_feat": {
+        "id": "archivist_bonus_feat",
+        "name": "Archivist Bonus Feat",
+        "category": "bonus_feat",
+        "description": "Select a bonus feat from Skill Focus (Knowledge), Spell Focus, metamagic, or item creation feats.",
+        "bonusFeatPool": [
+          "skill_focus",
+          "spell_focus",
+          "empower_spell",
+          "enlarge_spell",
+          "extend_spell",
+          "heighten_spell",
+          "maximize_spell",
+          "quicken_spell",
+          "silent_spell",
+          "still_spell",
+          "widen_spell",
+          "sudden_empower",
+          "sudden_enlarge",
+          "sudden_maximize",
+          "sudden_widen",
+          "scribe_scroll",
+          "brew_potion",
+          "craft_wand",
+          "craft_wondrous_item"
+        ],
+        "bonusFeatPoolIgnorePrerequisites": false
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "scribe_scroll",
+          "dark_knowledge"
+        ],
+        "spellsPerDay": {
+          "0": 3,
+          "1": 2
+        }
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "features": [
+          "lore_mastery"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 3
+        }
+      },
+      {
+        "level": 3,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "features": [],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 3,
+          "2": 2
+        }
+      },
+      {
+        "level": 4,
+        "bab": 2,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "still_mind"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 4,
+          "2": 3
+        }
+      },
+      {
+        "level": 5,
+        "bab": 2,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "dark_knowledge_puissance"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 4,
+          "2": 3,
+          "3": 2
+        }
+      },
+      {
+        "level": 6,
+        "bab": 3,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "features": [],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 4,
+          "2": 4,
+          "3": 3
+        }
+      },
+      {
+        "level": 7,
+        "bab": 3,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "features": [
+          "lore_mastery_2"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 4,
+          "3": 3,
+          "4": 2
+        }
+      },
+      {
+        "level": 8,
+        "bab": 4,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 6,
+        "features": [
+          "dark_knowledge_foe"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 4,
+          "3": 4,
+          "4": 3
+        }
+      },
+      {
+        "level": 9,
+        "bab": 4,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 6,
+        "features": [],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 3,
+          "5": 2
+        }
+      },
+      {
+        "level": 10,
+        "bab": 5,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 7,
+        "features": [
+          "archivist_bonus_feat"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 4,
+          "4": 4,
+          "5": 3
+        },
+        "bonusFeatSlot": true
+      },
+      {
+        "level": 11,
+        "bab": 5,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 7,
+        "features": [
+          "dark_knowledge_dread_secret"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 4,
+          "5": 3,
+          "6": 2
+        }
+      },
+      {
+        "level": 12,
+        "bab": 6,
+        "fortSave": 8,
+        "refSave": 4,
+        "willSave": 8,
+        "features": [],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 4,
+          "5": 4,
+          "6": 3
+        }
+      },
+      {
+        "level": 13,
+        "bab": 6,
+        "fortSave": 8,
+        "refSave": 4,
+        "willSave": 8,
+        "features": [
+          "lore_mastery_3"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 5,
+          "5": 4,
+          "6": 3,
+          "7": 2
+        }
+      },
+      {
+        "level": 14,
+        "bab": 7,
+        "fortSave": 9,
+        "refSave": 4,
+        "willSave": 9,
+        "features": [
+          "dark_knowledge_foreknowledge"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 5,
+          "5": 4,
+          "6": 4,
+          "7": 3
+        }
+      },
+      {
+        "level": 15,
+        "bab": 7,
+        "fortSave": 9,
+        "refSave": 5,
+        "willSave": 9,
+        "features": [],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 5,
+          "5": 5,
+          "6": 4,
+          "7": 3,
+          "8": 2
+        }
+      },
+      {
+        "level": 16,
+        "bab": 8,
+        "fortSave": 10,
+        "refSave": 5,
+        "willSave": 10,
+        "features": [],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 5,
+          "5": 5,
+          "6": 4,
+          "7": 4,
+          "8": 3
+        }
+      },
+      {
+        "level": 17,
+        "bab": 8,
+        "fortSave": 10,
+        "refSave": 5,
+        "willSave": 10,
+        "features": [
+          "lore_mastery_4"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 5,
+          "5": 5,
+          "6": 5,
+          "7": 4,
+          "8": 3,
+          "9": 2
+        }
+      },
+      {
+        "level": 18,
+        "bab": 9,
+        "fortSave": 11,
+        "refSave": 6,
+        "willSave": 11,
+        "features": [],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 5,
+          "5": 5,
+          "6": 5,
+          "7": 4,
+          "8": 4,
+          "9": 3
+        }
+      },
+      {
+        "level": 19,
+        "bab": 9,
+        "fortSave": 11,
+        "refSave": 6,
+        "willSave": 11,
+        "features": [],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 5,
+          "5": 5,
+          "6": 5,
+          "7": 5,
+          "8": 4,
+          "9": 4
+        }
+      },
+      {
+        "level": 20,
+        "bab": 10,
+        "fortSave": 12,
+        "refSave": 6,
+        "willSave": 12,
+        "features": [
+          "archivist_bonus_feat"
+        ],
+        "spellsPerDay": {
+          "0": 4,
+          "1": 5,
+          "2": 5,
+          "3": 5,
+          "4": 5,
+          "5": 5,
+          "6": 5,
+          "7": 5,
+          "8": 5,
+          "9": 5
+        },
+        "bonusFeatSlot": true
+      }
+    ]
+  }
+}
