@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CampaignEditor } from '../../../editor/campaign_editor.ts';
 import { buildDefaultCampaignRecord, formatReadableNameFromId } from '../../../editor/default_record_builder.ts';
 import { type CampaignData, CampaignCategorySchemas } from '../../../types/campaign.types.ts';
@@ -66,9 +66,15 @@ export function InlineReferenceDrawer(): JSX.Element | null {
   const [idError, setIdError] = useState<string | null>(null);
   const [scratchVersion, setScratchVersion] = useState<number>(0);
 
+  const prevScratchRef = useRef<typeof scratchSession>(scratchSession);
+
   useEffect(() => {
-    setDraftIdOverride(null);
-    setIdError(null);
+    const prev = prevScratchRef.current;
+    prevScratchRef.current = scratchSession;
+    if (prev !== null && prev !== scratchSession) {
+      setDraftIdOverride(null);
+      setIdError(null);
+    }
     if (!scratchSession) return;
     return scratchSession.scratch.onChange(() => {
       setScratchVersion((v) => v + 1);

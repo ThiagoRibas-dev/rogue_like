@@ -41,8 +41,26 @@ import { spawnEntity } from '../../src/core/ecs/ecs_spawner.ts';
 import { EntityTemplateSchema } from '../../src/types/campaign/entity.ts';
 import { buildOpenArenaState, loadCampaignFromDisk } from '../_helpers/fixtures.ts';
 
+const DEFAULT_WAIT_TIMEOUT_MS = 1500;
+const DEEP_VALIDATION_WAIT_TIMEOUT_MS = 4000;
+const DEFAULT_WAIT_POLL_MS = 15;
+
 async function flushPreact(): Promise<void> {
   await new Promise<void>((resolve) => setTimeout(resolve, 110));
+}
+
+async function waitFor(
+  predicate: () => boolean,
+  timeoutMs: number = DEFAULT_WAIT_TIMEOUT_MS,
+  pollMs: number = DEFAULT_WAIT_POLL_MS
+): Promise<void> {
+  const deadline = performance.now() + timeoutMs;
+  while (!predicate()) {
+    if (performance.now() >= deadline) {
+      return;
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, pollMs));
+  }
 }
 
 interface DomGlobalsBackup {
@@ -115,13 +133,16 @@ describe('Milestone 217 — Campaign Editor UX Overhaul UI Integration', () => {
       editorStore.setCommandPaletteOpen(true);
 
       render(<CommandPaletteModal />, container);
-      await flushPreact();
+      await waitFor(() => container.querySelector<HTMLInputElement>('.ui-editor-palette__input') !== null);
       const input = container.querySelector<HTMLInputElement>('.ui-editor-palette__input');
       expect(input).not.toBeNull();
 
       input!.value = 'Deity & Law';
       input!.dispatchEvent(new domWindow.InputEvent('input', { bubbles: true, data: 'Deity & Law' }));
-      await flushPreact();
+      await waitFor(() => {
+        const candidate = container.querySelector<HTMLButtonElement>('.ui-editor-palette__item');
+        return candidate?.textContent?.includes('Deity & Law Workbench') ?? false;
+      });
 
       const firstItem = container.querySelector<HTMLButtonElement>('.ui-editor-palette__item');
       expect(firstItem?.textContent).toContain('Deity & Law Workbench');
@@ -142,11 +163,15 @@ describe('Milestone 217 — Campaign Editor UX Overhaul UI Integration', () => {
       const firstEntityId = Object.keys(doc.entities)[0]!;
       editor.applyOperations([{ op: 'add', path: `/entities/${firstEntityId}/scheduleId`, value: 'missing_sched_ui' }]);
       editorStore.bindController(editor);
-      await editorStore.runDeepValidation(editor.getDocument(), editor);
+      await waitFor(() => editorStore.getSnapshot().deepReport !== null, DEEP_VALIDATION_WAIT_TIMEOUT_MS);
       editorStore.setValidationDockOpen(true);
 
       render(<ValidationDock />, container);
-      await flushPreact();
+      await waitFor(() =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('.ui-editor-validation-dock__quick-fixes button')).some(
+          (b) => b.textContent?.includes('Create schedule')
+        )
+      );
       const fixButtons = Array.from(
         container.querySelectorAll<HTMLButtonElement>('.ui-editor-validation-dock__quick-fixes button')
       );
@@ -183,7 +208,9 @@ describe('Milestone 217 — Campaign Editor UX Overhaul UI Integration', () => {
         </div>,
         container
       );
-      await flushPreact();
+      await waitFor(() =>
+        Array.from(container.querySelectorAll<HTMLButtonElement>('button')).some((b) => b.textContent?.includes('+ New'))
+      );
 
       const newBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
         b.textContent?.includes('+ New')
@@ -191,8 +218,9 @@ describe('Milestone 217 — Campaign Editor UX Overhaul UI Integration', () => {
       expect(newBtn).toBeDefined();
       newBtn!.click();
       expect(editorStore.getSnapshot().inlineDrawer).not.toBeNull();
-      await flushPreact();
-      await flushPreact();
+      await waitFor(
+        () => container.querySelector<HTMLInputElement>('.ui-editor-inline-drawer input[aria-label="New Record ID"]') !== null
+      );
 
       const drawer = container.querySelector('.ui-editor-inline-drawer');
       expect(drawer).not.toBeNull();

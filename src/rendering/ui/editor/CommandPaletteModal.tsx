@@ -48,7 +48,7 @@ export function CommandPaletteModal(): JSX.Element | null {
   const [filterKind, setFilterKind] = useState<PaletteFilter>('all');
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const wasOpenRef = useRef<boolean>(false);
+  const wasOpenRef = useRef<boolean>(isOpen);
 
   useEffect(() => {
     if (!isOpen) {
